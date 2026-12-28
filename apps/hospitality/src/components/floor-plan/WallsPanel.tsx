@@ -33,22 +33,28 @@ type CoordKey = "x1" | "y1" | "x2" | "y2";
 const clampTo = (v: number, max: number) => Math.min(Math.max(v, 0), max);
 
 /**
- * A number the wall takes once it is typed in full: on Enter, or when the field is left. Snapping
- * each keystroke would turn the "3" of 300 into 0.
+ * A number the wall takes at once when it fits as typed, and otherwise adjusted, on Enter or when
+ * the field is left. Adjusting each keystroke would turn the "3" of 300 into 0.
  */
 function CommittedNumber({
   label,
   value,
+  adjust,
   onCommit,
 }: {
   label: string;
   value: number;
+  adjust: (typed: number) => number;
   onCommit: (value: number) => void;
 }) {
   const [draft, setDraft] = useState<string | null>(null);
+  const numberIn = (text: string | null) => {
+    const typed = Number(text);
+    return text?.trim() && Number.isFinite(typed) ? typed : null;
+  };
   const commit = () => {
-    const typed = Number(draft);
-    if (draft?.trim() && Number.isFinite(typed)) onCommit(typed);
+    const typed = numberIn(draft);
+    if (typed !== null) onCommit(adjust(typed));
     setDraft(null);
   };
   return (
@@ -56,7 +62,11 @@ function CommittedNumber({
       label={label}
       type="number"
       value={draft ?? value}
-      onChange={(e) => setDraft(e.target.value)}
+      onChange={(e) => {
+        setDraft(e.target.value);
+        const typed = numberIn(e.target.value);
+        if (typed !== null && adjust(typed) === typed) onCommit(typed);
+      }}
       onBlur={commit}
       onKeyDown={(e) => {
         if (e.key === "Enter") commit();
@@ -93,7 +103,8 @@ export function WallsPanel({
     <CommittedNumber
       label={label}
       value={wall[key]}
-      onCommit={(n) => patch({ [key]: clampTo(snapToGrid(n), max) })}
+      adjust={(n) => clampTo(snapToGrid(n), max)}
+      onCommit={(n) => patch({ [key]: n })}
     />
   );
 
@@ -136,7 +147,8 @@ export function WallsPanel({
           <CommittedNumber
             label={t("floorPlan.walls.thickness")}
             value={selected.thickness}
-            onCommit={(n) => patch({ thickness: clampThickness(n) })}
+            adjust={clampThickness}
+            onCommit={(thickness) => patch({ thickness })}
           />
           <Button
             onClick={() => {

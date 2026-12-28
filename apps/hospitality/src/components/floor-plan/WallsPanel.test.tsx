@@ -63,11 +63,23 @@ describe("WallsPanel", () => {
     function Editor() {
       const [current, setCurrent] = useState(walls);
       return (
-        <WallsPanel walls={current} selectedId="wall-1" onChange={setCurrent} onSelect={vi.fn()} />
+        <>
+          <WallsPanel
+            walls={current}
+            selectedId="wall-1"
+            onChange={setCurrent}
+            onSelect={vi.fn()}
+          />
+          <output data-testid="saved-x2">{current[0]!.x2}</output>
+        </>
       );
     }
     render(<Editor />);
     const endX = screen.getByLabelText("End X");
+    await user.clear(endX);
+    await user.type(endX, "400");
+    // A number that needs no snapping is taken at once, so Save is ready without leaving the field.
+    expect(screen.getByTestId("saved-x2")).toHaveTextContent("400");
     await user.clear(endX);
     await user.type(endX, "415");
     expect(endX).toHaveValue(415);
