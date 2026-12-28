@@ -117,6 +117,23 @@ describe.skipIf(!DATABASE_URL)("mergeGuestPhones (real Postgres)", () => {
     });
   });
 
+  it("keeps when each moved booking last changed", async () => {
+    const { keep, absorb } = await seedPair();
+    // A cancelled booking's last change is read as its cancel time.
+    const cancelledAt = new Date("2026-05-02T09:30:15.123Z");
+    await inVenue(() =>
+      prisma.reservation.updateMany({
+        where: { venueId, guestId: absorb.id },
+        data: { status: "CANCELLED", updatedAt: cancelledAt },
+      })
+    );
+    expect(await run(true)).toMatchObject({ merged: [{ survivorId: keep.id }], failed: [] });
+    const moved = await inVenue(() => prisma.reservation.findMany({ where: { venueId } }));
+    expect(moved).toMatchObject([
+      { guestId: keep.id, status: "CANCELLED", updatedAt: cancelledAt },
+    ]);
+  });
+
   it("moves a win-back claim over when the kept profile has none", async () => {
     const keep = await addGuest("Ana", "+15551234567", { visitCount: 2 });
     const absorb = await addGuest("Ana R", "+1 555 123 4567", {});
