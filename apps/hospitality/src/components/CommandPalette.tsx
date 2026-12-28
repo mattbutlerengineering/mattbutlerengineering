@@ -106,6 +106,7 @@ function matchTable<T extends { id: string; name?: string | null; tableNumber?: 
     (t) => t.tableNumber === ref,
     (t) => t.name === ref,
     (t) => t.name?.toLowerCase() === ref.toLowerCase(),
+    (t) => t.tableNumber?.toLowerCase() === ref.toLowerCase(),
   ];
   for (const predicate of predicates) {
     const matches = tables.filter(predicate);
