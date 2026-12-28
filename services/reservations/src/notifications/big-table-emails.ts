@@ -1,3 +1,4 @@
+import { longDate } from "./venue-time.js";
 import { escapeHtml } from "./email-content.js";
 import type { ClosureEmailInput } from "./port.js";
 
@@ -12,13 +13,6 @@ export interface ProposalNotice {
   /** Venue-local calendar date, `YYYY-MM-DD`. */
   requestedDate: string;
   partySize: number;
-}
-
-/** A calendar date in words; formatted in UTC so it never shifts a day. */
-function longDate(isoDate: string): string {
-  return new Intl.DateTimeFormat("en-US", { dateStyle: "full", timeZone: "UTC" }).format(
-    new Date(`${isoDate}T00:00:00.000Z`)
-  );
 }
 
 export function proposalEmail(notice: ProposalNotice, link: string): ClosureEmailInput {

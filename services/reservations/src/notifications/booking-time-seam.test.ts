@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { buildBookingEmailContent } from "./booking-email-content.js";
-import { calendarSequence, toVenueLocalTime } from "./venue-time.js";
+import { calendarSequence, longDate, toVenueLocalTime } from "./venue-time.js";
 import type { BookingNotificationInput } from "./port.js";
 
 // 2026-05-10T23:00Z is 7:00 PM in New York (EDT, UTC-4).
@@ -72,7 +72,7 @@ describe("venue-local booking time", () => {
 
   it("email shows the venue-local time with timezone label, not the ISO instant", () => {
     const { html } = buildBookingEmailContent(input, "confirmation", base);
-    expect(html).toContain("2026-05-10 at 7:00 PM EDT");
+    expect(html).toContain("Sunday, May 10, 2026 at 7:00 PM EDT");
     expect(html).not.toContain("T23:00");
   });
 
@@ -86,7 +86,7 @@ describe("venue-local booking time", () => {
     };
 
     const { html, ical } = buildBookingEmailContent(pacificInput, "confirmation", base);
-    expect(html).toContain("2026-12-27 at 9:30 AM PST");
+    expect(html).toContain("Sunday, December 27, 2026 at 9:30 AM PST");
     expect(ical).toMatch(/^DTSTART:20261227T173000Z$/m);
     expect(ical).not.toContain("noreply@mbe.dev");
     expect(ical).not.toContain("ORGANIZER");
@@ -99,7 +99,7 @@ describe("venue-local booking time", () => {
       date: "2026-12-27",
       startTime: "2026-12-27T17:30:00.000Z",
       endTime: "2026-12-27T19:15:00.000Z",
-      expected: "2026-12-27 at 9:30 AM PST",
+      expected: "Sunday, December 27, 2026 at 9:30 AM PST",
       expectedTz: "PST",
     },
     {
@@ -108,7 +108,7 @@ describe("venue-local booking time", () => {
       date: "2026-07-14",
       startTime: "2026-07-15T02:30:00.000Z",
       endTime: "2026-07-15T04:15:00.000Z",
-      expected: "2026-07-14 at 7:30 PM PDT",
+      expected: "Tuesday, July 14, 2026 at 7:30 PM PDT",
       expectedTz: "PDT",
     },
     {
@@ -117,7 +117,7 @@ describe("venue-local booking time", () => {
       date: "2026-05-10",
       startTime: "2026-05-10T23:00:00.000Z",
       endTime: "2026-05-11T01:00:00.000Z",
-      expected: "2026-05-10 at 7:00 PM EDT",
+      expected: "Sunday, May 10, 2026 at 7:00 PM EDT",
       expectedTz: "EDT",
     },
     {
@@ -126,7 +126,7 @@ describe("venue-local booking time", () => {
       date: "2026-12-27",
       startTime: "2026-12-27T17:30:00.000Z",
       endTime: "2026-12-27T19:15:00.000Z",
-      expected: "2026-12-27 at 12:30 PM EST",
+      expected: "Sunday, December 27, 2026 at 12:30 PM EST",
       expectedTz: "EST",
     },
   ])(
@@ -149,7 +149,7 @@ describe("venue-local booking time", () => {
           expect(ical).toBeDefined();
           const dtstart = parseIcsUtcToInstant(ical!, "DTSTART");
           const converted = formatInstantInZone(dtstart, venueTimezone);
-          expect(html).toContain(`${converted.date} at ${converted.timeWithZone}`);
+          expect(html).toContain(`${longDate(converted.date)} at ${converted.timeWithZone}`);
           expect(ical).not.toContain("noreply@mbe.dev");
           expect(ical).not.toContain("ORGANIZER");
         }

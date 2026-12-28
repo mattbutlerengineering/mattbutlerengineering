@@ -1,7 +1,7 @@
 import type { BookingNotificationInput } from "./port.js";
 import { escapeHtml, sanitizeUrl } from "./sanitize.js";
 import { escapeIcalText } from "./ical.js";
-import { formatVenueLocalTimeWithZone } from "./venue-time.js";
+import { formatVenueLocalTimeWithZone, longDate } from "./venue-time.js";
 import { buildManageUrl } from "./manage-url.js";
 import { emailedManageToken } from "../services/manage-token.js";
 
@@ -85,7 +85,7 @@ export function buildBookingEmail(
   const lines = [
     `<h1>${copy.heading}</h1>`,
     `<p><strong>${escapeHtml(input.venueName)}</strong></p>`,
-    `<p>${when.date} at ${when.displayWithZone} — Party of ${input.partySize}</p>`,
+    `<p>${longDate(when.date)} at ${when.displayWithZone} — Party of ${input.partySize}</p>`,
   ];
 
   if (copy.includeAddress && input.venueAddress) {
