@@ -279,6 +279,11 @@ describe("venue-knowledge repository (cross-venue and audience isolation, #12946
     const tea = await save("Notre thé vert bio");
     expect(await ask("Vous avez du thé ?")).toEqual([tea]);
     expect(await ask("thé".normalize("NFD"))).toEqual([tea]);
+    // An English "the" is not tea, and "mas" typed plainly is as empty a word as "más".
+    await save("Ask at the desk");
+    expect(await ask("Vous avez du thé ?")).toEqual([tea]);
+    await save("Abrimos más tarde los domingos");
+    expect(await ask("¿hay mas sillas?")).toEqual([]);
   });
 
   it("acquires a venue advisory lock after set_config before counting and creating", async () => {

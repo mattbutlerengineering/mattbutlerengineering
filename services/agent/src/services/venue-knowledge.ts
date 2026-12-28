@@ -206,7 +206,7 @@ const FILLER_WORDS: ReadonlySet<string> = new Set(
     "you your",
     "al algun alguna como con cual cuando de del donde el en es esta hay la las lo los me mi para por",
     "puedo que se si su sus tengo tienen un una y",
-    "cómo cuál cuándo cuánto dónde está están más qué sí también",
+    "cómo cuál cuándo cuánto dónde está están estan más mas qué sí también tambien cuanto",
     "au aux avec avez ce combien dans des du elle est et il je les leur ma mes mon nous ou où par",
     "peut peux pour puis quand que quel quelle qui sur une vos votre vous",
   ].flatMap((line) => line.split(" "))
@@ -229,7 +229,9 @@ function isSameRoot(a: string, b: string): boolean {
 
 /** How much of what a question is about `text` mentions; 0 when it mentions none of it. */
 function mentionScore(terms: readonly string[], text: string): number {
-  const words = [...new Set(tokenize(text).map(singular))];
+  // The article goes before its accentless twin "thé" (tea) looks the same.
+  const typed = wordsOf(text).filter((word) => word !== "the");
+  const words = [...new Set(typed.map((word) => singular(fold(word))))];
   return terms.reduce((score, term) => {
     if (words.includes(term)) return score + WHOLE_WORD_POINTS;
     return words.some((word) => isSameRoot(word, term)) ? score + SAME_ROOT_POINTS : score;
