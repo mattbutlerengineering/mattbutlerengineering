@@ -171,6 +171,7 @@ export {
   type SharedBlockTarget,
   type ValidateConfigV2Options,
 } from "./validate-config-v2.js";
+export { regularScheduleOn } from "./regular-schedule.js";
 export {
   projectLegacyOperatingHoursV2,
   projectLegacyOperatingHoursV2 as projectLegacyOperatingHours,
