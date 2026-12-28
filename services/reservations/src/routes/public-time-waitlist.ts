@@ -323,7 +323,9 @@ export const publicTimeWaitlistRoutes: FastifyPluginAsync = async (fastify) => {
             ...createProblemDetails(
               409,
               "Offer Unavailable",
-              "This table is no longer available to claim."
+              result.keptPlace
+                ? "This table is no longer available. You’re still on the waitlist, and we’ll text you if one opens for this time."
+                : "This table is no longer available to claim."
             ),
             ...(result.code ? { code: result.code } : {}),
           });

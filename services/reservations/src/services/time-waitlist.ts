@@ -90,6 +90,11 @@ export interface TimeWaitlistStore {
   ): Promise<TimeWaitlistEntryRecord | null>;
   /** Back to WAITING, only while this very offer stands; false when it no longer does. */
   revertOffered(id: string, claimToken: string): Promise<boolean>;
+  /**
+   * Back to WAITING, in the place they had, when the offered table has gone. The token stays, so
+   * the texted link still finds them. False when the entry is no longer in the `from` state.
+   */
+  returnToLine(id: string, claimToken: string, from: "OFFERED" | "CLAIMED"): Promise<boolean>;
   markClaimed(id: string): Promise<TimeWaitlistEntryRecord | null>;
   markExpired(id: string): Promise<TimeWaitlistEntryRecord | null>;
   markCancelled(
@@ -141,7 +146,6 @@ export interface TimeWaitlistServiceDeps {
     },
     sessionId: string
   ): Promise<CreateHoldResult>;
-  releaseHold?: (holdId: string, sessionId: string) => Promise<boolean>;
   /** Told of each claimed hold, so that its table moves on if the guest never books (#14291). */
   watchHold?: (hold: ReservationHold) => Promise<void>;
 }
@@ -164,6 +168,8 @@ export type ClaimTimeWaitlistResult =
       ok: false;
       reason: "not_found" | "offer_expired" | "not_offered" | "no_longer_available";
       code?: ReasonCode;
+      /** The guest is back in line, in the place they had. */
+      keptPlace?: boolean;
     };
 
 function isRecordNotFound(err: unknown): boolean {
@@ -243,6 +249,13 @@ function createPrismaTimeWaitlistStore(): TimeWaitlistStore {
       });
       return result.count > 0;
     },
+    async returnToLine(id, claimToken, from) {
+      const result = await prisma.timeWaitlistEntry.updateMany({
+        where: { id, status: from, claimToken },
+        data: { status: "WAITING", offerExpiresAt: null },
+      });
+      return result.count > 0;
+    },
     async markClaimed(id) {
       try {
         return await prisma.timeWaitlistEntry.update({
@@ -319,8 +332,7 @@ function createPrismaTimeWaitlistStore(): TimeWaitlistStore {
 }
 
 export function createTimeWaitlistService(deps: TimeWaitlistServiceDeps) {
-  const { store, loadSnapshot, notifyOffer, scheduleExpiry, createHold, releaseHold, watchHold } =
-    deps;
+  const { store, loadSnapshot, notifyOffer, scheduleExpiry, createHold, watchHold } = deps;
 
   async function checkEligibility(
     venueId: string,
@@ -628,6 +640,10 @@ export function createTimeWaitlistService(deps: TimeWaitlistServiceDeps) {
     if (entry.status === "EXPIRED") {
       return { ok: false, reason: "offer_expired" };
     }
+    if (entry.status === "WAITING") {
+      // Their offered table went to someone else, and they opened the same link again.
+      return { ok: false, reason: "no_longer_available", keptPlace: true };
+    }
     if (entry.status !== "OFFERED") {
       return { ok: false, reason: "not_offered" };
     }
@@ -662,48 +678,41 @@ export function createTimeWaitlistService(deps: TimeWaitlistServiceDeps) {
           { window }
         );
     if (pipeline.outcome !== "available") {
-      return { ok: false, reason: "no_longer_available", code: pipeline.code };
+      const keptPlace = await store.returnToLine(entry.id, claimToken, "OFFERED");
+      // A later guest may still fit: offer them the time now, not when this offer would have run out.
+      if (keptPlace) await processFreedTime(venueId, entry.serviceDate, entry.requestedTime, now);
+      return { ok: false, reason: "no_longer_available", code: pipeline.code, keptPlace };
     }
+
+    // Claimed before the hold is made: a second tap, refused by the first one's own hold, then
+    // finds a claim it may not undo.
+    const claimed = await store.markClaimed(entry.id);
+    if (!claimed) return { ok: false, reason: "not_offered" };
 
     const sessionId = randomUUID();
-    const holdResult = await createHold(
-      {
-        venueId,
-        date: entry.serviceDate,
-        time: start.toISOString(),
-        partySize: entry.partySize,
-      },
-      sessionId
-    );
-    if (!holdResult.success) {
-      return { ok: false, reason: "no_longer_available" };
-    }
-
-    const rollbackHold = async (msg: string) => {
-      if (!releaseHold) return;
-      await releaseHold(holdResult.hold.id, sessionId).catch((releaseErr) => {
+    let holdResult: CreateHoldResult;
+    try {
+      holdResult = await createHold(
+        {
+          venueId,
+          date: entry.serviceDate,
+          time: start.toISOString(),
+          partySize: entry.partySize,
+        },
+        sessionId
+      );
+    } catch (err) {
+      await store.returnToLine(entry.id, claimToken, "CLAIMED").catch((undoErr: unknown) => {
         serviceLog().warn(
-          {
-            err: releaseErr,
-            venueId,
-            holdId: holdResult.hold.id,
-            timeWaitlistEntryId: entry.id,
-          },
-          msg
+          { err: undoErr, venueId, timeWaitlistEntryId: entry.id },
+          "could not give a guest their waitlist place back after a failed claim"
         );
       });
-    };
-
-    let claimed: TimeWaitlistEntryRecord | null;
-    try {
-      claimed = await store.markClaimed(entry.id);
-    } catch (err) {
-      await rollbackHold("failed to release hold after time-waitlist claim error");
       throw err;
     }
-    if (!claimed) {
-      await rollbackHold("failed to release hold after time-waitlist claim race");
-      return { ok: false, reason: "not_offered" };
+    if (!holdResult.success) {
+      const keptPlace = await store.returnToLine(entry.id, claimToken, "CLAIMED");
+      return { ok: false, reason: "no_longer_available", keptPlace };
     }
 
     await watchHold?.(holdResult.hold);
@@ -776,6 +785,5 @@ export function createDefaultTimeWaitlistService(
     scheduleExpiry: wiring.scheduleExpiry,
     watchHold: wiring.watchHold,
     createHold: (input, sessionId) => holdService.create(input, sessionId),
-    releaseHold: (holdId, sessionId) => holdService.release(holdId, sessionId),
   });
 }

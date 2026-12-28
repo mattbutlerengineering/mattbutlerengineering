@@ -332,6 +332,23 @@ describe("Time-based waitlist routes (ADR-042)", () => {
         payload: { claimToken: "tok-blocked" },
       });
       expect(blocked.statusCode).toBe(409);
+      expect(blocked.json().detail).toBe("This table is no longer available to claim.");
+
+      vi.mocked(timeWaitlistService.claimOffer).mockResolvedValueOnce({
+        ok: false,
+        reason: "no_longer_available",
+        code: "no_table",
+        keptPlace: true,
+      });
+      const taken = await app.inject({
+        method: "POST",
+        url: "/public/v1/venues/the-oak-table/time-waitlist/claim",
+        payload: { claimToken: "tok-taken" },
+      });
+      expect(taken.statusCode).toBe(409);
+      expect(taken.json().detail).toBe(
+        "This table is no longer available. You’re still on the waitlist, and we’ll text you if one opens for this time."
+      );
     });
   });
 
