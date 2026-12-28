@@ -26,10 +26,30 @@ function createMockLogger(): FastifyBaseLogger {
   } as unknown as FastifyBaseLogger;
 }
 
+/** Open every day, 17:00 to 02:00. */
+const lateConfig = {
+  venueServices: [{ id: "vs1", name: "Dinner", position: 0 }],
+  weeklySchedules: [{ id: "ws1", name: "Default", isDefault: true }],
+  weeklyScheduleServices: [0, 1, 2, 3, 4, 5, 6].map((weekday) => ({
+    id: `wss${weekday}`,
+    weeklyScheduleId: "ws1",
+    venueServiceId: "vs1",
+    weekday,
+    opensAt: 1020,
+    lastSeatingAt: 1500,
+    closesAt: 1560,
+    seating: { version: 1, interval: 15 },
+    bookingTypes: ["online"],
+  })),
+  dateExceptions: [],
+  availabilityBlocks: [],
+  availabilityBlockTables: [],
+};
+
 function createMockApiClient() {
   return {
     availability: {
-      getConfigV2: vi.fn(),
+      getConfigV2: vi.fn().mockResolvedValue({ version: 3, config: lateConfig }),
       getClosureImpactV2: vi.fn(),
       createClosureV2: vi.fn(),
       reopenClosureV2: vi.fn(),
@@ -257,6 +277,33 @@ describe("mcp write tools", () => {
     expect(parsed["error"]).toMatch(/isn't valid/);
     expect(api.tables.list).not.toHaveBeenCalled();
     expect(api.availability.reopenClosureV2).not.toHaveBeenCalled();
+  });
+
+  it("previews a pause from the night still running, after midnight (#14390)", async () => {
+    // Nov 2, 00:30 in Los Angeles: the Nov 1 dinner runs until 02:00.
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-11-02T08:30:00.000Z") });
+    try {
+      const api = createMockApiClient();
+      api.venues.get.mockResolvedValue({ ianaTimezone: "America/Los_Angeles" });
+      api.tables.list.mockResolvedValue({ data: [{ id: "t-1", name: "Patio 2" }] });
+      api.availability.getClosureImpactV2.mockResolvedValue({
+        reservations: 0,
+        covers: 0,
+        groups: [],
+      });
+
+      const parsed = body(
+        await registerHandlers(api)["pause_tables"]!({
+          venueId: "venue-1",
+          tables: ["Patio 2"],
+          until: "2026-11-01",
+        })
+      );
+
+      expect(parsed["preview"]).toMatchObject({ from: "2026-11-01", until: "2026-11-01" });
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("refuses to preview a table pause that would affect existing bookings", async () => {
