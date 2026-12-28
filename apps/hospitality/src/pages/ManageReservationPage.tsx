@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { z } from "zod";
 import { useTranslation } from "react-i18next";
 import { useUrlParams } from "../hooks/use-url-params.js";
@@ -7,7 +7,7 @@ import { useNow } from "../hooks/useNow.js";
 import { inGuestSignalWindow } from "../utils/guest-signal.js";
 import { arrivalDate, venueDate } from "../utils/service-day.js";
 import { useVenueFormat } from "../hooks/useVenueFormat.js";
-import { Stack, Text, Card, Button, EmptyState, Badge } from "@mattbutlerengineering/rialto";
+import { Alert, Stack, Text, Card, Button, EmptyState, Badge } from "@mattbutlerengineering/rialto";
 import { ApiClientError, type ManageReservationData } from "@mbe/api-client";
 import { usePublicApiClient } from "../hooks/usePublicApiClient.js";
 import { useDocumentTitle } from "../hooks/useDocumentTitle.js";
@@ -126,8 +126,10 @@ function ManageReservationPageContent() {
   const specialRequestsId = useId();
   const detailsHeadingId = useId();
 
-  const { data, isLoading, error, refetch } = useQuery({
-    queryKey: ["manageReservation", token],
+  const queryClient = useQueryClient();
+  const queryKey = ["manageReservation", token];
+  const { data, isLoading, isFetching, error, refetch } = useQuery({
+    queryKey,
     queryFn: async (): Promise<ManageReservationData> => {
       try {
         return await publicApiClient.reservations.manageReservation(token!);
@@ -233,6 +235,10 @@ function ManageReservationPageContent() {
       cancellationReason: reason,
       cancellationNote: withQuotedFeeNote(note, cancellationQuote),
     });
+    // Cancelled whatever the reload below answers: it must not read as still booked (#14653).
+    queryClient.setQueryData<ManageReservationData>(queryKey, (prev) =>
+      prev ? { ...prev, reservation: { ...prev.reservation, status: "CANCELLED" } } : prev
+    );
     await refetch();
     setShowCancelDialog(false);
     setAnnouncement("cancelled");
@@ -275,9 +281,10 @@ function ManageReservationPageContent() {
     );
   }
 
-  if (error || !data) {
-    const errorType = error instanceof ManageTokenError ? error.type : "invalid";
-
+  const errorType = error instanceof ManageTokenError ? error.type : "invalid";
+  // A reload that failed in passing leaves the booking, and any open dialog, on screen (#14653).
+  const reloadFailed = Boolean(error) && (errorType === "busy" || errorType === "error");
+  if (!data || (error && !reloadFailed)) {
     if (errorType === "busy") {
       return (
         <main>
@@ -417,6 +424,22 @@ function ManageReservationPageContent() {
           <Stack gap="lg" style={{ maxWidth: 600, width: "100%" }}>
             <WidgetLocalePicker />
             <PageHeader title={venue ? venue.name : t("manageReservation.fallbackTitle")} />
+
+            {reloadFailed && (
+              <Alert variant="warning" title={t("manageReservation.staleTitle")}>
+                <Stack gap="sm" align="start">
+                  {t("manageReservation.staleBody")}
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    disabled={isFetching}
+                    onClick={() => void refetch()}
+                  >
+                    {t("errorBanner.retry")}
+                  </Button>
+                </Stack>
+              </Alert>
+            )}
 
             {venue && data.venueCancellation && (
               <VenueCancelledCard

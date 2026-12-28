@@ -605,6 +605,58 @@ describe("ManageReservationPage", () => {
       20_000
     );
 
+    it("keeps the booking on screen when the reload after a change fails (#14653)", async () => {
+      mockSearchParams.set("token", "valid-token-abc");
+      mockFetch.mockResolvedValueOnce(makeOkResponse(makeManagedPayload()));
+      renderPage();
+      await waitFor(() => expect(screen.getByText("Jane Doe")).toBeDefined());
+
+      fireEvent.click(screen.getByRole("button", { name: /change booking/i }));
+      mockFetch.mockResolvedValueOnce(makeErrorResponse(500, { status: 500, detail: "x" }));
+      fireEvent.click(screen.getByRole("button", { name: "mock-change-done" }));
+
+      expect(await screen.findByText("Couldn't refresh your reservation")).toBeDefined();
+      expect(screen.getByText("Jane Doe")).toBeDefined();
+      expect(screen.queryByText("Something went wrong")).toBeNull();
+
+      mockFetch.mockResolvedValueOnce(
+        makeOkResponse(makeManagedPayload({ reservation: { partySize: 6 } }))
+      );
+      fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+      expect(await screen.findByText("6 guests")).toBeDefined();
+      expect(screen.queryByText("Couldn't refresh your reservation")).toBeNull();
+    });
+
+    it("shows a cancelled booking as cancelled when the reload fails (#14653)", async () => {
+      mockSearchParams.set("token", "valid-token-abc");
+      mockFetch.mockResolvedValueOnce(makeOkResponse(makeManagedPayload()));
+      renderPage();
+      await waitFor(() => expect(screen.getByText("Jane Doe")).toBeDefined());
+
+      fireEvent.click(screen.getByRole("button", { name: /cancel reservation/i }));
+      const dialog = await screen.findByRole("dialog");
+      mockFetch.mockResolvedValueOnce(makeOkResponse({ data: { status: "CANCELLED" } }));
+      mockFetch.mockResolvedValueOnce(makeErrorResponse(500, { status: 500, detail: "x" }));
+      fireEvent.click(within(dialog).getByRole("button", { name: /^cancel reservation$/i }));
+
+      expect(await screen.findByText("Couldn't refresh your reservation")).toBeDefined();
+      expect(screen.getAllByText(/this reservation has been cancelled/i).length).toBeGreaterThan(0);
+      expect(screen.queryByRole("button", { name: /cancel reservation/i })).toBeNull();
+    });
+
+    it("still says the link has expired when a reload finds that out", async () => {
+      mockSearchParams.set("token", "valid-token-abc");
+      mockFetch.mockResolvedValueOnce(makeOkResponse(makeManagedPayload()));
+      renderPage();
+      await waitFor(() => expect(screen.getByText("Jane Doe")).toBeDefined());
+
+      fireEvent.click(screen.getByRole("button", { name: /change booking/i }));
+      mockFetch.mockResolvedValueOnce(makeErrorResponse(410, { status: 410, detail: "x" }));
+      fireEvent.click(screen.getByRole("button", { name: "mock-change-done" }));
+
+      await waitFor(() => expect(screen.queryByText("Jane Doe")).toBeNull());
+    });
+
     it("shows a retry action for a server error, not the invalid-link message", async () => {
       mockSearchParams.set("token", "valid-token-abc");
       mockFetch.mockResolvedValueOnce(
