@@ -1464,6 +1464,9 @@ export function useBookingFlow({
     if (!prefill || appliedPrefillRef.current === prefill.key) return;
     if (flowRef.current.data.isClaimedBackfillHold) return;
     appliedPrefillRef.current = prefill.key;
+    // A hold or confirmation still on its way belongs to the time being replaced.
+    confirmInFlightRef.current = null;
+    tableChoiceGenerationRef.current += 1;
     const holdId = flowRef.current.data.hold?.id;
     if (holdId && !flowRef.current.data.isClaimedBackfillHold) {
       void releaseHold(holdId);
