@@ -10,6 +10,7 @@ import type {
 import { useReservations, RESERVATIONS_QUERY_KEY } from "./useReservations.js";
 import { useTables, TABLES_QUERY_KEY } from "./useTables.js";
 import { useApiClient } from "./useApiClient.js";
+import { compareTableNames } from "../utils/table-order.js";
 import { withQuotedFeeNote, type CancellationQuote } from "./useCancellationQuote.js";
 
 /* ── Params ─────────────────────────────────────────── */
@@ -100,7 +101,7 @@ export function useTimelineData({ venueId, date }: UseTimelineDataParams): UseTi
     if (!rawTables) return [];
     return [...rawTables].sort((a, b) => {
       if (a.priority !== b.priority) return b.priority - a.priority;
-      return (a.tableNumber || a.name).localeCompare(b.tableNumber || b.name);
+      return compareTableNames(a.tableNumber || a.name, b.tableNumber || b.name);
     });
   }, [rawTables]);
 
