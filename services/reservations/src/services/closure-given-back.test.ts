@@ -192,18 +192,22 @@ describe("givenBackGuestsV2", () => {
         },
         ...extra,
       }) as DateException;
-    const told = (time: string, id: string) => ({
+    const told = (time: string, id: string, minutes = 60) => ({
       id,
       reservation: {
         date: new Date("2026-12-24T00:00:00Z"),
         startTime: new Date(`2026-12-24T${time}:00Z`),
-        endTime: new Date(Date.parse(`2026-12-24T${time}:00Z`) + 60 * 60_000),
+        endTime: new Date(Date.parse(`2026-12-24T${time}:00Z`) + minutes * 60_000),
         partySize: 2,
         tableId: null,
       },
     });
-    const idsOf = async (from: DateException, next: DateException) => {
-      const findMany = vi.fn().mockResolvedValue([told("19:00", "seven"), told("21:00", "nine")]);
+    const idsOf = async (
+      from: DateException,
+      next: DateException,
+      guests = [told("19:00", "seven"), told("21:00", "nine")]
+    ) => {
+      const findMany = vi.fn().mockResolvedValue(guests);
       const found = await givenBackGuestsV2({ closureOutcome: { findMany } } as never, {
         ...input(from, next),
         stored: {
@@ -220,6 +224,17 @@ describe("givenBackGuestsV2", () => {
 
     it("offers the guests the longer hours serve again, and only those", async () => {
       expect(await idsOf(hours("a", 18 * 60), hours("b", 20 * 60))).toEqual(["seven"]);
+    });
+
+    it("offers a guest whose start is served again, though they may stay past close", async () => {
+      const late = [told("19:00", "long", 90)];
+      expect(await idsOf(hours("a", 18 * 60), hours("b", 20 * 60), late)).toEqual(["long"]);
+    });
+
+    it("leaves out a guest cancelled for staying past close, while they still would", async () => {
+      const long = [told("17:00", "long", 180)];
+      expect(await idsOf(hours("a", 18 * 60), hours("b", 19 * 60), long)).toBeNull();
+      expect(await idsOf(hours("a", 18 * 60), hours("b", 20 * 60), long)).toEqual(["long"]);
     });
 
     it("offers nobody when the hours do not reach them", async () => {

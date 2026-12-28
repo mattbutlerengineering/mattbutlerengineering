@@ -288,6 +288,7 @@ describe("AvailabilityBlocksPage", () => {
       refetch: vi.fn(),
     });
     renderPage();
+    expect(screen.getByText("17:00–close")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Edit" }));
     expect(screen.getByRole("checkbox", { name: "Until close" })).toBeChecked();
     fireEvent.click(screen.getByRole("button", { name: "Save block" }));

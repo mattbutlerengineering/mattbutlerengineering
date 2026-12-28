@@ -159,22 +159,28 @@ function hoursAfter(
   return { ...full, dateExceptions: [...kept, next] };
 }
 
-/** Whether the venue takes this booking at its old time, and stays open until it ends. */
+/**
+ * Whether the edit gives this guest their booking back. One the old hours turned away at its start
+ * needs only a start that is served again; one cancelled for staying past close needs a later close.
+ */
 function servesAgain(
-  id: string,
-  booking: BookingSpan & { partySize: number },
-  config: AvailabilityConfigV2,
+  booking: BookingSpan & { id: string; partySize: number },
+  before: AvailabilityConfigV2,
+  after: AvailabilityConfigV2,
   place: { timezone: string; sectionMembership: ReadonlyMap<string, readonly string[]> }
 ): boolean {
-  const snapshot = {
+  const { id, startTime, partySize, tableId = null } = booking;
+  const snapshotOf = (config: AvailabilityConfigV2) => ({
     ...place,
     config: {
       ...config,
       availabilityBlocks: expandSectionBlocks(config.availabilityBlocks, place.sectionMembership),
     },
-  };
-  const { startTime, partySize, tableId = null } = booking;
-  if (strandReasonV2(snapshot, { id, startTime, partySize, tableId }) !== null) return false;
+  });
+  const turnedAway = (config: AvailabilityConfigV2): boolean =>
+    strandReasonV2(snapshotOf(config), { id, startTime, partySize, tableId }) !== null;
+  if (turnedAway(after)) return false;
+  if (turnedAway(before)) return true;
   const date = booking.date.toISOString().slice(0, 10);
   const minuteOf = (instant: Date): number => {
     const local = localDateTimeOf(instant, place.timezone);
@@ -183,7 +189,9 @@ function servesAgain(
     );
   };
   const [from, to] = [minuteOf(startTime), minuteOf(booking.endTime)];
-  return resolveDayV2(snapshot, date).services.some((s) => s.opensAt <= from && to <= s.closesAt);
+  return resolveDayV2(snapshotOf(after), date).services.some(
+    (s) => s.opensAt <= from && to <= s.closesAt
+  );
 }
 
 /**
@@ -260,10 +268,12 @@ export async function givenBackGuestsV2(
       next.kind !== "block"
         ? newHours
           ? rows.filter((r) =>
-              servesAgain(r.id, r.reservation, hoursAfter(stored, repRow.id, next.exception), {
-                timezone,
-                sectionMembership,
-              })
+              servesAgain(
+                { ...r.reservation, id: r.id },
+                stored as AvailabilityConfigV2,
+                hoursAfter(stored, repRow.id, next.exception),
+                { timezone, sectionMembership }
+              )
             )
           : rows
         : sameTarget

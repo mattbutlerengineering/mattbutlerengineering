@@ -11,7 +11,6 @@ import type {
   AvailabilityConfigV2,
   ClosureAction,
   ClosureAlongsideV2,
-  ClosureImpact,
   ClosureResult,
   ClosureTargetV2,
   CreateClosureV2Body,
@@ -50,6 +49,7 @@ import {
   targetDatesOf,
   targetIdOf,
   withClosureV2,
+  type ClosureImpactOutcomeV2,
 } from "./closure-impact-v2.js";
 import { outcomeOwnerWhere, type ClosureOwnerKind } from "./closure-outcome-link.js";
 import { carryByDate, rangeAroundBlock, rangeAroundException } from "./closure-reopen-date.js";
@@ -347,11 +347,11 @@ function planOutcomesV2(
   state: ConfigStateV2,
   target: ClosureTargetV2,
   alongside: ClosureAlongsideV2 | undefined,
-  impact: ClosureImpact,
-  tablesOf: ReadonlyMap<string, readonly string[]>,
+  found: Extract<ClosureImpactOutcomeV2, { kind: "ok" }>,
   actions: ReadonlyMap<string, { action: ClosureAction }>,
   now: Date
 ): PlanV2 | Refusal {
+  const { impact, tablesOf, toSettle } = found;
   const afterConfig = withClosureV2(state.effective, target, alongside);
   const after: AvailabilitySnapshotV2 = {
     timezone: state.timezone,
@@ -388,7 +388,7 @@ function planOutcomesV2(
         reservationId: r.id,
         action,
         movedTo: move?.startTime ?? null,
-        refund: action === "cancel" && r.deposit ? "pending" : "none",
+        refund: action === "cancel" && toSettle.has(r.id) ? "pending" : "none",
         refundCents: action === "cancel" && r.deposit ? r.deposit.amountCents : null,
         acknowledgedBy: action === "keep_silent" ? actorId : null,
       });
@@ -568,8 +568,7 @@ async function commitV2(tx: DbV2, input: CommitInputV2): Promise<SavedV2> {
         state,
         target,
         body.alongside,
-        found.impact,
-        found.tablesOf,
+        found,
         checked.actions,
         now
       );

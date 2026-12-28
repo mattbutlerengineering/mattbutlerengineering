@@ -572,7 +572,11 @@ export function AvailabilityBlocksPage() {
                     <Text variant="body">{targetSummary(block)}</Text>
                     <Tag>
                       {block.window
-                        ? `${Math.floor(block.window.from / 60)}:${String(block.window.from % 60).padStart(2, "0")}–${Math.floor(block.window.to / 60)}:${String(block.window.to % 60).padStart(2, "0")}`
+                        ? `${timeText(block.window.from)}–${
+                            block.window.to === END_OF_SERVICE_DAY
+                              ? t("availability.calendar.untilClose")
+                              : timeText(block.window.to)
+                          }`
                         : t("availabilityV2.blocks.windowAllDay")}
                     </Tag>
                     {block.source === "tonight" && (

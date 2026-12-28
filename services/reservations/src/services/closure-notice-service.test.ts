@@ -121,7 +121,9 @@ describe("closure notice service: enqueue", () => {
     const service = createClosureNoticeService({
       scheduler: scheduler as never,
       store: {
-        serviceDay: async () => "2026-12-23",
+        // Read as if the closure being announced were not there.
+        serviceDay: async (_v: string, _now: Date, ruleId: string) =>
+          ruleId === "r1" ? "2026-12-23" : "2026-12-24",
         loadClosureWindow: async () => ({
           startsOn: "2026-12-23",
           endsOn: "2026-12-23",

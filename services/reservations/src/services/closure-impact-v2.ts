@@ -11,6 +11,7 @@ import {
   type AvailabilitySnapshotV2,
   type ConfigIssueV2,
   type ResolvedClosure,
+  type ResolvedDayV2,
 } from "@mbe/availability";
 import {
   BOOKING_ORIGIN_HOSTS,
@@ -61,6 +62,7 @@ export interface ImpactBooking {
   guestName: string | null;
   originHost?: string | null;
   locale?: string | null;
+  /** Money taken or authorized. A card that was only saved is not a deposit to refund. */
   heldDeposit: { amountCents: number; currency: string } | null;
 }
 
@@ -201,28 +203,40 @@ function clearOfBand(
 function stopWindowIdsOf(snapshot: AvailabilitySnapshotV2): ReadonlySet<string> {
   return new Set(
     snapshot.config.availabilityBlocks
-      .filter((b) => b.source === "tonight" && b.window != null && b.window.to < WHOLE_DAY_END)
+      .filter(
+        (b) =>
+          b.source === "tonight" &&
+          (b.targetKind === "venue" || b.targetKind === "service") &&
+          b.window != null &&
+          b.window.to < WHOLE_DAY_END
+      )
       .map((b) => b.id)
   );
 }
 
-/** Whether the venue, or every service it runs then, is closed from the booking until it ends. */
-function closedForTheNight(snapshot: AvailabilitySnapshotV2, booking: ImpactBooking): boolean {
-  const date = booking.date.toISOString().slice(0, 10);
-  const startMin = wallMinutes(booking.startTime, date, snapshot.timezone);
-  const day = resolveDayV2(snapshot, date);
+/**
+ * Whether the services a booking is in are gone that day or closed from its start until they end.
+ * A booking in no service counts as closed once every service of the day is.
+ */
+function closedForTheNight(
+  snapshot: AvailabilitySnapshotV2,
+  day: ResolvedDayV2,
+  startMin: number,
+  servedIds: ReadonlySet<string>
+): boolean {
   const stops = stopWindowIdsOf(snapshot);
-  const serving = day.services.filter((s) => s.opensAt <= startMin && startMin < s.closesAt);
-  return (serving.length > 0 ? serving : day.services).every((s) =>
-    day.closures.some(
-      (c) =>
-        !stops.has(c.ruleId) &&
-        (c.targetKind === "venue" ||
-          (c.targetKind === "service" && c.venueServiceId === s.venueServiceId)) &&
-        c.from <= startMin &&
-        c.to >= s.closesAt
-    )
-  );
+  return day.services
+    .filter((s) => servedIds.size === 0 || servedIds.has(s.venueServiceId))
+    .every((s) =>
+      day.closures.some(
+        (c) =>
+          !stops.has(c.ruleId) &&
+          (c.targetKind === "venue" ||
+            (c.targetKind === "service" && c.venueServiceId === s.venueServiceId)) &&
+          c.from <= startMin &&
+          c.to >= s.closesAt
+      )
+    );
 }
 
 /** V2 counterpart of `moveTarget` in `closure-command-plan.ts`. */
@@ -294,12 +308,8 @@ function assessV2(
   booking: ImpactBooking,
   replaced: ReadonlySet<string>
 ): { runsInto: boolean } | null {
-  if (strandReasonV2(before, booking) !== null) {
-    // A blocked table or a stop to new bookings left the party coming; a closure does not (#14350).
-    const nowClosed = closedForTheNight(after, booking) && !closedForTheNight(before, booking);
-    return nowClosed ? { runsInto: false } : null;
-  }
-  if (strandReasonV2(after, booking) !== null) return { runsInto: false };
+  const strandedBefore = strandReasonV2(before, booking) !== null;
+  if (!strandedBefore && strandReasonV2(after, booking) !== null) return { runsInto: false };
 
   const date = booking.date.toISOString().slice(0, 10);
   const startMin = wallMinutes(booking.startTime, date, after.timezone);
@@ -310,6 +320,11 @@ function assessV2(
     (s) => s.opensAt <= startMin && startMin < s.closesAt
   );
   const servedIds = new Set(servedBefore.map((s) => s.venueServiceId));
+  if (strandedBefore) {
+    // A blocked table or a stop to new bookings left the party coming; a closure does not (#14350).
+    if (closedForTheNight(before, dayBefore, startMin, servedIds)) return null;
+    if (closedForTheNight(after, dayAfter, startMin, servedIds)) return { runsInto: false };
+  }
   const draftBands = dayAfter.closures.filter(
     (band) => band.ruleId === targetId && runsIntoBand(band, startMin, endMin, servedIds)
   );
@@ -577,6 +592,8 @@ export type ClosureImpactOutcomeV2 =
       impact: ClosureImpact;
       /** Every table of each booking read, joined ones included. */
       tablesOf: ReadonlyMap<string, readonly string[]>;
+      /** Bookings whose deposit a cancel must settle: refund the money, or release a saved card. */
+      toSettle: ReadonlySet<string>;
     }
   | { kind: "not_found" }
   | { kind: "too_long" }
@@ -639,7 +656,7 @@ export async function impactInTransactionV2(
     ...row,
     occupiedTableIds: occupiedTableIdsOf({ tableId: row.tableId, combination }),
     heldDeposit:
-      deposit && owesRefund(deposit)
+      deposit?.stripePaymentIntentId && owesRefund(deposit)
         ? { amountCents: refundOwedCents(deposit), currency: deposit.currency }
         : null,
   }));
@@ -658,7 +675,12 @@ export async function impactInTransactionV2(
     occupancy: await loadOccupancyV2(tx, venueId, tableIds, range, now),
   });
   void expanded;
-  return { kind: "ok", impact, tablesOf: tablesByBooking(bookings) };
+  return {
+    kind: "ok",
+    impact,
+    tablesOf: tablesByBooking(bookings),
+    toSettle: new Set(rows.flatMap((r) => (r.deposit && owesRefund(r.deposit) ? [r.id] : []))),
+  };
 }
 
 async function impactWithGivenBackV2(

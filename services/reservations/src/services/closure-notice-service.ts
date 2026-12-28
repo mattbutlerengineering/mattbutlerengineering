@@ -85,7 +85,7 @@ async function isUrgent(store: Store, input: EnqueueInput): Promise<boolean> {
   const w = input.date
     ? { ...stored, startsOn: input.date, endsOn: input.date, weekdays: null }
     : stored;
-  const today = await store.serviceDay(input.venueId, input.now);
+  const today = await store.serviceDay(input.venueId, input.now, input.ruleId);
   if (nextClosureDate(w, today) === null) return false;
   const startsAt = closureStartsAt(w, input.now, today);
   return startsAt === null || startsAt.getTime() - input.now.getTime() <= URGENT_WINDOW_MS;
