@@ -1128,7 +1128,13 @@ describe("default upstream fetchers for publicGuestBotRoutes (#12949)", () => {
         );
       }
       if (url.includes("/availability")) {
-        return Promise.resolve(new Response(JSON.stringify({ data: slots }), { status: 200 }));
+        // 7:30 PM can only be had as an offer; those come after the ordinary times.
+        const isOffer = (slot: { time: string }) => slot.time === "2026-12-26T00:30:00.000Z";
+        const body = {
+          data: slots.filter((slot) => !isOffer(slot)),
+          offers: slots.filter(isOffer),
+        };
+        return Promise.resolve(new Response(JSON.stringify(body), { status: 200 }));
       }
       return Promise.resolve(
         new Response(JSON.stringify({ data: { settings: { guestBotEnabled: true } } }), {
@@ -1141,6 +1147,10 @@ describe("default upstream fetchers for publicGuestBotRoutes (#12949)", () => {
         string,
         { execute: (input: Record<string, unknown>) => Promise<unknown> }
       >;
+      // A look at the whole day first must not use up the buttons.
+      if (time) {
+        await tools.check_public_availability!.execute({ date: "2026-12-25", partySize: 2 });
+      }
       await tools.check_public_availability!.execute({ date: "2026-12-25", partySize: 2, time });
       return { text: "Tap a time.", usage: {}, providerMetadata: {} };
     });

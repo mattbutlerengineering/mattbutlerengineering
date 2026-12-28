@@ -47,6 +47,7 @@ export const PUBLIC_GUEST_BOT_MAX_STEPS = 3;
 export const PUBLIC_GUEST_BOT_MAX_OUTPUT_TOKENS = 512;
 export const PUBLIC_GUEST_BOT_RATE_LIMIT = { max: 20, timeWindow: "1 minute" } as const;
 const MAX_SLOT_CHIPS = 6;
+const MINUTES_PER_DAY = 24 * 60;
 const MAX_FETCHED_MENUS = 3;
 const MAX_MENU_SECTIONS = 10;
 const MAX_MENU_ITEMS_PER_SECTION = 25;
@@ -387,7 +388,7 @@ function clockMinute(clock: string): number {
   return Number(clock.slice(0, 2)) * 60 + Number(clock.slice(3, 5));
 }
 
-/** The `count` slots closest to the clock time asked for, still in their own order. */
+/** The `count` slots closest to the clock time asked for, in time order. */
 function slotsNearest(
   slots: readonly PublicAvailabilitySlot[],
   time: string | undefined,
@@ -396,21 +397,19 @@ function slotsNearest(
 ): readonly PublicAvailabilitySlot[] {
   if (!time) return slots.slice(0, count);
   const asked = clockMinute(time);
-  const distance = (slot: PublicAvailabilitySlot): number => {
-    const minute = slotClockMinute(slot.time, timeZone);
-    if (minute === null) return Infinity;
-    const apart = Math.abs(minute - asked);
-    // 12:15 AM is half an hour from 11:45 PM.
-    return Math.min(apart, 24 * 60 - apart);
-  };
-  const nearest = new Set(
-    slots
-      .map((slot) => ({ slot, apart: distance(slot) }))
-      .sort((a, b) => (a.apart === b.apart ? 0 : a.apart - b.apart))
-      .slice(0, count)
-      .map((item) => item.slot)
-  );
-  return slots.filter((slot) => nearest.has(slot));
+  return slots
+    .flatMap((slot) => {
+      const minute = slotClockMinute(slot.time, timeZone);
+      if (minute === null) return [];
+      // Minutes after the time asked for, from -720 to 719: 12:15 AM is 30 after 11:45 PM.
+      const after =
+        ((minute - asked + MINUTES_PER_DAY * 1.5) % MINUTES_PER_DAY) - MINUTES_PER_DAY / 2;
+      return [{ slot, after }];
+    })
+    .sort((a, b) => Math.abs(a.after) - Math.abs(b.after))
+    .slice(0, count)
+    .sort((a, b) => a.after - b.after)
+    .map((item) => item.slot);
 }
 
 function buildGuestSystemPrompt(
@@ -641,8 +640,9 @@ export const publicGuestBotRoutes: FastifyPluginAsync<PublicGuestBotDeps> = asyn
           );
       }
 
-      const slotChips: PublicGuestBotSlotChip[] = [];
-      const seenSlotChips = new Set<string>();
+      let slotChips: PublicGuestBotSlotChip[] = [];
+      /** Buttons from a look at a whole day, which a look at a time that day replaces. */
+      const wholeDayChips = new Set<PublicGuestBotSlotChip>();
       const citations: PublicGuestBotCitation[] = [];
       const seenCitations = new Set<string>();
       const recordCitation = (citation: PublicGuestBotCitation) => {
@@ -680,15 +680,27 @@ export const publicGuestBotRoutes: FastifyPluginAsync<PublicGuestBotDeps> = asyn
             const openSlots = avail.slots.filter((s) => s.available !== false);
             const openOffers = (avail.offers ?? []).filter((s) => s.available !== false);
 
+            const keyOf = (slot: { sectionId?: string; tableId?: string }, slotTime: string) =>
+              `${date}:${partySize}:${slotTime}:${slot.sectionId ?? ""}:${slot.tableId ?? ""}`;
+            if (time) {
+              slotChips = slotChips.filter(
+                (c) => !wholeDayChips.has(c) || c.date !== date || c.partySize !== partySize
+              );
+            }
+            const seen = new Set(
+              slotChips
+                .filter((c) => c.date === date && c.partySize === partySize)
+                .map((c) => keyOf(c, c.timeSlot))
+            );
             const newSlots = [...openSlots, ...openOffers].filter((slot) => {
-              const chipKey = `${date}:${partySize}:${slot.time}:${slot.sectionId ?? ""}:${slot.tableId ?? ""}`;
-              if (seenSlotChips.has(chipKey)) return false;
-              seenSlotChips.add(chipKey);
+              const key = keyOf(slot, slot.time);
+              if (seen.has(key)) return false;
+              seen.add(key);
               return true;
             });
             const room = MAX_SLOT_CHIPS - slotChips.length;
             for (const slot of slotsNearest(newSlots, time, venue.ianaTimezone, room)) {
-              slotChips.push({
+              const chip: PublicGuestBotSlotChip = {
                 date,
                 timeSlot: slot.time,
                 partySize,
@@ -702,7 +714,9 @@ export const publicGuestBotRoutes: FastifyPluginAsync<PublicGuestBotDeps> = asyn
                   venue.ianaTimezone,
                   parsed.data.locale
                 ),
-              });
+              };
+              if (!time) wholeDayChips.add(chip);
+              slotChips.push(chip);
             }
 
             const fenced = mcpResult({

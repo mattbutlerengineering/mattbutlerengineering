@@ -141,7 +141,7 @@ function inVenue<T>(venueId: string, fn: (tx: Prisma.TransactionClient) => Promi
   });
 }
 
-/** Pure lexical tokenization + trigram overlap scorer for fallback & prompt memory ranking. */
+/** Pure lexical tokenization + trigram overlap scorer for prompt memory ranking. */
 function tokenize(text: string): string[] {
   return text
     .toLowerCase()
@@ -188,37 +188,72 @@ function lexicalScore(query: string, text: string): number {
   return score;
 }
 
-/** Below this an entry shares only stray letters with the question. */
-const MIN_SCORE = 0.75;
-/** An entry this far behind the best one shares only filler words ("there", "your") with it. */
-const MIN_SHARE_OF_BEST = 0.5;
+/** Words that ask a question without saying what it is about, in the booking page's languages. */
+const FILLER_WORDS: ReadonlySet<string> = new Set(
+  [
+    "a about allow allowed am an and any are as at be by can come could do does for from get got had",
+    "has have how i if in into is it its many may me much my need of on or our please should so",
+    "tell that the their there they this to us want was we what when where which who will with would",
+    "you your",
+    "al algun alguna como con cual cuando de del donde el en es esta hay la las lo los me mi para por",
+    "puedo que se si su sus tengo tienen un una y",
+    "au aux avec avez ce combien dans des du elle est et il je les leur ma mes mon nous ou où par",
+    "peut peux pour puis quand que quel quelle qui sur une vos votre vous",
+  ].flatMap((line) => line.split(" "))
+);
 
-/** The entries that best answer `rawQuery`, best first; all of them, pinned first, when it is blank. */
+/** "Policies" and "policy", "dogs" and "dog" are one word. */
+function singular(word: string): string {
+  if (word.length > 4 && word.endsWith("ies")) return `${word.slice(0, -3)}y`;
+  return word.length > 3 && word.endsWith("s") && !word.endsWith("ss") ? word.slice(0, -1) : word;
+}
+
+const WHOLE_WORD_POINTS = 3;
+const SAME_ROOT_POINTS = 2;
+/** The shortest word that counts as a root, so that "park" finds "parking" but "car" not "card". */
+const MIN_ROOT_LENGTH = 4;
+
+function isSameRoot(a: string, b: string): boolean {
+  return Math.min(a.length, b.length) >= MIN_ROOT_LENGTH && (a.startsWith(b) || b.startsWith(a));
+}
+
+/** How much of what a question is about `text` mentions; 0 when it mentions none of it. */
+function mentionScore(terms: readonly string[], text: string): number {
+  const words = [...new Set(tokenize(text).map(singular))];
+  return terms.reduce((score, term) => {
+    if (words.includes(term)) return score + WHOLE_WORD_POINTS;
+    return words.some((word) => isSameRoot(word, term)) ? score + SAME_ROOT_POINTS : score;
+  }, 0);
+}
+
+/** The entries that answer `rawQuery`, best first; all of them, pinned first, when it is blank. */
 function rankEntries(
   entries: readonly VenueKnowledgeEntryRecord[],
   rawQuery: string,
   rawLimit: number | undefined
 ): VenueKnowledgeEntryRecord[] {
   const limit = clampLimit(rawLimit);
-  const query = rawQuery.trim();
   const pinnedThenNewest = (a: VenueKnowledgeEntryRecord, b: VenueKnowledgeEntryRecord) =>
     Number(b.pinned) - Number(a.pinned) || b.updatedAt.localeCompare(a.updatedAt);
-  if (!query) return [...entries].sort(pinnedThenNewest).slice(0, limit);
+  if (!rawQuery.trim()) return [...entries].sort(pinnedThenNewest).slice(0, limit);
 
-  const rankBy = (scoreOf: (entry: VenueKnowledgeEntryRecord) => number) => {
-    const scored = entries
+  const terms = [
+    ...new Set(
+      tokenize(rawQuery)
+        .filter((word) => !FILLER_WORDS.has(word))
+        .map(singular)
+    ),
+  ];
+  const rankBy = (scoreOf: (entry: VenueKnowledgeEntryRecord) => number) =>
+    entries
       .map((entry) => ({ entry, score: scoreOf(entry) }))
-      .filter((item) => item.score >= MIN_SCORE);
-    const best = Math.max(0, ...scored.map((item) => item.score));
-    return scored
-      .filter((item) => item.score >= best * MIN_SHARE_OF_BEST)
+      .filter((item) => item.score > 0)
       .sort((a, b) => b.score - a.score || pinnedThenNewest(a.entry, b.entry))
       .slice(0, limit)
       .map((item) => item.entry);
-  };
-  const byText = rankBy((e) => lexicalScore(query, e.title) * 2 + lexicalScore(query, e.content));
-  // "policy" is in no entry's text, yet names a kind of entry.
-  return byText.length > 0 ? byText : rankBy((e) => lexicalScore(query, e.category));
+  const byText = rankBy((e) => mentionScore(terms, e.title) * 2 + mentionScore(terms, e.content));
+  // "policies" is in no entry's text, yet names a kind of entry.
+  return byText.length > 0 ? byText : rankBy((e) => mentionScore(terms, e.category));
 }
 
 export const prismaVenueKnowledgeRepository: VenueKnowledgeRepository = {

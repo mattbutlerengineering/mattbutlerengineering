@@ -189,6 +189,17 @@ describe("venue-knowledge repository (cross-venue and audience isolation, #12946
       entry("parking", "Parking", "Street parking is free after 6 PM. There is a garage nearby."),
       entry("dress", "Dress code", "Smart casual. We do not allow beachwear in the dining room."),
       entry("cake", "Bringing your own cake", "You can bring a cake for a small plating fee."),
+      entry(
+        "cancel",
+        "Cancellation",
+        "You can cancel for free until 24 hours before your booking."
+      ),
+      entry("kids", "Kids", "We have high chairs. You are welcome to bring your little ones."),
+      entry(
+        "vegan",
+        "Vegan options",
+        "Ask your server; there are at least four dishes on the menu."
+      ),
     ];
 
     beforeEach(async () => {
@@ -215,14 +226,31 @@ describe("venue-knowledge repository (cross-venue and audience isolation, #12946
       expect(hits[0]?.title).toBe(title);
     });
 
+    it("reads a full-sentence question", async () => {
+      const hits = await repo.search("venue-a", "can I come with my dog?");
+      expect(hits.map((h) => h.title)).toEqual(["Pets"]);
+    });
+
+    it("answers both halves of a question", async () => {
+      const hits = await repo.search("venue-a", "do you allow dogs and is there parking");
+      expect(hits.map((h) => h.title)).toEqual(["Parking", "Pets"]);
+    });
+
     it("leaves out entries that only share filler with the question", async () => {
-      const hits = await repo.search("venue-a", "parking");
+      const hits = await repo.search("venue-a", "is there parking");
       expect(hits.map((h) => h.title)).toEqual(["Parking"]);
     });
 
-    it("finds nothing when no entry is about it", async () => {
-      expect(await repo.search("venue-a", "wifi password")).toEqual([]);
+    it("finds every entry of a kind by its name", async () => {
+      expect(await repo.search("venue-a", "policies", { limit: 10 })).toHaveLength(ENTRIES.length);
     });
+
+    it.each(["wifi password", "do you have wifi", "how much is it"])(
+      "finds nothing when no entry is about it: %s",
+      async (query) => {
+        expect(await repo.search("venue-a", query)).toEqual([]);
+      }
+    );
   });
 
   it("acquires a venue advisory lock after set_config before counting and creating", async () => {

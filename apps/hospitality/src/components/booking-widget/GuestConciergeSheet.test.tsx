@@ -92,7 +92,8 @@ describe("GuestConciergeSheet (#12949)", () => {
       Promise.resolve(
         new Response(
           JSON.stringify({
-            reply: "Our menu has a lot on it. ".repeat(60),
+            // The cut at 1,000 characters falls inside an emoji.
+            reply: `${"Our menu has a lot on it. ".repeat(60).slice(0, 999)}🍷`.padEnd(1200, "!"),
             slotChips: [],
             citations: [],
             allergenDisclaimer: null,
@@ -121,6 +122,7 @@ describe("GuestConciergeSheet (#12949)", () => {
       const sent = PublicGuestBotRequestSchema.safeParse(JSON.parse(String(init?.body)));
       expect(sent.error?.issues).toBeUndefined();
       expect(sent.data?.messages[0]?.role).toBe("user");
+      expect(sent.data?.messages.every((m) => !/[\uD800-\uDBFF]$/.test(m.content))).toBe(true);
       expect(sent.data?.messages.at(-1)?.content).toMatch(/^Question/);
     }
   });
