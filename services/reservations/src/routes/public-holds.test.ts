@@ -51,6 +51,9 @@ vi.mock("../services/member-token.js", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   verifyMemberToken: vi.fn(),
 }));
+vi.mock("../services/guest-link.js", () => ({
+  resolveGuestLink: vi.fn().mockResolvedValue({ ok: true, guestId: null }),
+}));
 vi.mock("../services/confirm-hold.js", () => ({
   confirmHold: vi.fn(),
 }));
@@ -77,6 +80,7 @@ vi.mock("jose", () => ({
 
 import { generateManageToken } from "../services/manage-token.js";
 import { venueService } from "../services/venue.js";
+import { resolveGuestLink } from "../services/guest-link.js";
 import { confirmHold } from "../services/confirm-hold.js";
 import { verifyMemberToken } from "../services/member-token.js";
 import { resolveVenueId } from "../services/resolve-venue.js";
@@ -1124,6 +1128,35 @@ describe("POST /public/v1/venues/:slug/holds/:holdId/confirm", () => {
     });
 
     expect(vi.mocked(confirmHold).mock.calls.at(-1)?.[0].originHost).toBe("eat-sheet.com");
+  });
+
+  it("links the booking to the profile its contact matches, and never says so (#14302)", async () => {
+    const book = async (guestId: string | null) => {
+      vi.mocked(venueService.getBySlug).mockResolvedValueOnce(mockVenue);
+      vi.mocked(resolveGuestLink).mockResolvedValueOnce({ ok: true, guestId });
+      vi.mocked(confirmHold).mockResolvedValueOnce({
+        success: true,
+        reservation: { ...mockReservation, guestId } as never,
+      });
+      const response = await app.inject({
+        method: "POST",
+        url: CONFIRM_URL,
+        headers: { "x-session-id": "sess_1" },
+        payload: { guestName: "Ada", guestEmail: "ada@example.com", guestPhone: "+12025550123" },
+      });
+      const { manageToken: _token, ...body } = response.json().data;
+      return { status: response.statusCode, body };
+    };
+
+    const matched = await book("guest_ada");
+    expect(resolveGuestLink).toHaveBeenLastCalledWith({
+      venueId: "venue_1",
+      guestEmail: "ada@example.com",
+      guestPhone: "+12025550123",
+    });
+    expect(vi.mocked(confirmHold).mock.lastCall![0].guestDetails.guestId).toBe("guest_ada");
+    expect(matched).toEqual(await book(null));
+    expect(matched.status).toBe(201);
   });
 
   // An anonymous caller must not be able to attach its reservation to an
