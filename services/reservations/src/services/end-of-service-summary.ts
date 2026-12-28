@@ -31,22 +31,18 @@ export interface GetEndOfServiceSummaryParams {
   date: string;
 }
 
-const COLLECTED_DEPOSIT_STATUSES: ReadonlySet<string> = new Set(["held", "applied"]);
-
 interface DepositMoney {
   amountCents: number;
   status: string;
-  stripePaymentIntentId: string | null;
   postCaptureRefundCents: number | null;
 }
 
 /**
- * What the venue has of a deposit. One with no payment intent only saved the guest's card, so
+ * What the venue has of a deposit. A `held` one is only an authorisation or a saved card, so
  * nothing was charged; money given back after the charge does not count (#14406).
  */
 function collectedCents(deposit: DepositMoney | null): number {
-  if (!deposit?.stripePaymentIntentId) return 0;
-  if (!COLLECTED_DEPOSIT_STATUSES.has(deposit.status)) return 0;
+  if (deposit?.status !== "applied") return 0;
   return Math.max(0, deposit.amountCents - (deposit.postCaptureRefundCents ?? 0));
 }
 
@@ -122,7 +118,6 @@ async function getSummary(params: GetEndOfServiceSummaryParams): Promise<EndOfSe
           select: {
             amountCents: true,
             status: true,
-            stripePaymentIntentId: true,
             postCaptureRefundCents: true,
           },
         },

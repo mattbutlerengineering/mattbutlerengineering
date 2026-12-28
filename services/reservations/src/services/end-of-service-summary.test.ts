@@ -28,12 +28,11 @@ interface Fixture {
 interface DepositFixture {
   amountCents: number;
   status: string;
-  stripePaymentIntentId: string | null;
   postCaptureRefundCents: number | null;
 }
 
 function paid(amountCents: number, status: string): DepositFixture {
-  return { amountCents, status, stripePaymentIntentId: "pi_1", postCaptureRefundCents: null };
+  return { amountCents, status, postCaptureRefundCents: null };
 }
 
 /**
@@ -58,7 +57,7 @@ const FIXTURES: Fixture[] = [
     status: "COMPLETED",
     partySize: 2,
     source: "win_back",
-    deposit: paid(5000, "held"),
+    deposit: paid(5000, "applied"),
   },
   // 23:30 PDT on the 19th = 06:30Z on the 20th (late-night, near the boundary)
   {
@@ -183,12 +182,12 @@ describe("endOfServiceSummaryService.getSummary", () => {
     });
   });
 
-  it("counts only deposit money the venue has and kept (#14406)", async () => {
+  it("counts only deposits that were charged, less what was given back (#14406)", async () => {
     const row = (deposit: DepositFixture) => ({ source: "direct", partySize: 2, deposit });
     vi.mocked(prisma.reservation.findMany).mockResolvedValueOnce([
-      row(paid(5000, "held")),
-      // Booked far ahead: the card was saved and never charged.
-      row({ ...paid(4000, "held"), stripePaymentIntentId: null }),
+      row(paid(5000, "applied")),
+      // Only authorised, or only a saved card: nothing was charged.
+      row(paid(4000, "held")),
       row({ ...paid(3000, "applied"), postCaptureRefundCents: 1000 }),
       row({ ...paid(2000, "applied"), postCaptureRefundCents: 2000 }),
     ] as never);
@@ -206,7 +205,6 @@ describe("endOfServiceSummaryService.getSummary", () => {
             select: {
               amountCents: true,
               status: true,
-              stripePaymentIntentId: true,
               postCaptureRefundCents: true,
             },
           },
