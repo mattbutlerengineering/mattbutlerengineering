@@ -22,9 +22,9 @@ vi.mock("../timeline", () => ({
 }));
 
 const TABLES = [
-  { id: "t1", name: "1", capacity: 2, minCovers: 1 },
-  { id: "t2", name: "2", capacity: 4, minCovers: 2 },
-  { id: "t3", name: "3", capacity: 6, minCovers: 4 },
+  { id: "t1", name: "1", capacity: 2, minCovers: 1, maxCovers: null },
+  { id: "t2", name: "2", capacity: 4, minCovers: 2, maxCovers: null },
+  { id: "t3", name: "3", capacity: 6, minCovers: 4, maxCovers: null },
 ] as Table[];
 
 describe("RehearsalTimeline", () => {

@@ -3,12 +3,12 @@ import { simulateService } from "./simulate-service.js";
 import type { RehearsalEvent, RehearsalTable } from "./types.js";
 
 const TABLES: RehearsalTable[] = [
-  { id: "t1", capacity: 2, minCovers: 1 },
-  { id: "t2", capacity: 2, minCovers: 1 },
-  { id: "t3", capacity: 4, minCovers: 2 },
-  { id: "t4", capacity: 4, minCovers: 2 },
-  { id: "t5", capacity: 6, minCovers: 3 },
-  { id: "t6", capacity: 8, minCovers: 4 },
+  { id: "t1", capacity: 2, minCovers: 1, maxCovers: null },
+  { id: "t2", capacity: 2, minCovers: 1, maxCovers: null },
+  { id: "t3", capacity: 4, minCovers: 2, maxCovers: null },
+  { id: "t4", capacity: 4, minCovers: 2, maxCovers: null },
+  { id: "t5", capacity: 6, minCovers: 3, maxCovers: null },
+  { id: "t6", capacity: 8, minCovers: 4, maxCovers: null },
 ];
 const OPEN = 17;
 const CLOSE = 23;
@@ -67,6 +67,29 @@ describe("simulateService", () => {
       expect(occupant.size).toBe(0);
       expect(departed).toEqual(seated);
     }
+  });
+
+  it("seats up to a table's largest party, not its seat count (#14488)", () => {
+    const largest = (maxCovers: number | null) =>
+      Math.max(
+        ...Array.from({ length: 200 }, (_, seed) =>
+          simulateService({
+            tables: ["a", "b", "c", "d"].map((id) => ({
+              id,
+              capacity: 4,
+              minCovers: 1,
+              maxCovers,
+            })),
+            openHour: OPEN,
+            closeHour: CLOSE,
+            profile: "friday",
+            seed,
+          }).flatMap((e) => (e.type === "seated" ? [e.partySize] : []))
+        ).flat()
+      );
+    expect(largest(6)).toBe(6);
+    expect(largest(3)).toBe(3);
+    expect(largest(null)).toBe(4);
   });
 
   it("cycles a table OCCUPIED → DIRTY → READY → AVAILABLE after each party", () => {

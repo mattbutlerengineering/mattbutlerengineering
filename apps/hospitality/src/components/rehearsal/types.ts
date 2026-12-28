@@ -3,6 +3,7 @@ export interface RehearsalTable {
   id: string;
   capacity: number;
   minCovers: number;
+  maxCovers: number | null;
 }
 
 export type RehearsalProfile = "friday" | "weeknight" | "brunch";
