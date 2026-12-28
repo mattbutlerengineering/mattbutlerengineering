@@ -31,7 +31,7 @@ import { planVenueMigration } from "./availability-migration.js";
 import type { ConfigRowV2Db } from "./availability-config-rows-v2.js";
 import { bookableTableWhere, ENGINE_TABLE_SELECT } from "./bookable-tables.js";
 import { prisma } from "./database.js";
-import { NOT_BOOKED_STATUSES } from "./slot-rules.js";
+import { TABLE_FREE_STATUSES } from "./slot-rules.js";
 import {
   SNAPSHOT_QUERY_CONCURRENCY,
   VenueNotFoundError,
@@ -486,7 +486,7 @@ export async function loadAvailabilitySnapshotV2(
     ),
     limit(() =>
       db.reservation.findMany({
-        where: { venueId, date: dayWindow, status: { notIn: [...NOT_BOOKED_STATUSES] } },
+        where: { venueId, date: dayWindow, status: { notIn: [...TABLE_FREE_STATUSES] } },
         select: {
           id: true,
           tableId: true,

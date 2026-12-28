@@ -5,7 +5,7 @@ import {
   overlapWindow,
   serviceDayConflictWindow,
   activeHoldWindow,
-  NOT_BOOKED_STATUSES,
+  TABLE_FREE_STATUSES,
 } from "./slot-rules.js";
 import { inVenueTransaction } from "./in-venue-transaction.js";
 import type { BookingChannel, SoftLimit } from "@mbe/availability";
@@ -245,7 +245,7 @@ export async function bookSlot<T>(intent: BookSlotIntent<T>): Promise<SlotWriteR
       where: {
         ...tableConflictWhere,
         date: serviceDays,
-        status: { notIn: [...NOT_BOOKED_STATUSES] },
+        status: { notIn: [...TABLE_FREE_STATUSES] },
         ...overlapWindow(startTime, endTime),
         ...(excludeReservationId ? { id: { not: excludeReservationId } } : {}),
       },

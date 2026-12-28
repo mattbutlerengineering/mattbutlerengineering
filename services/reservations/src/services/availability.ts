@@ -33,7 +33,7 @@ import {
   bookingWindow,
   activeHoldWindow,
   serviceDayConflictWindow,
-  NOT_BOOKED_STATUSES,
+  TABLE_FREE_STATUSES,
   type ReservationSlim,
   type HoldSlim,
 } from "./slot-rules.js";
@@ -573,7 +573,7 @@ export async function fetchConflictData(
       where: {
         venueId,
         date: serviceDayConflictWindow(new Date(date)),
-        status: { notIn: [...NOT_BOOKED_STATUSES] },
+        status: { notIn: [...TABLE_FREE_STATUSES] },
       },
       select: {
         id: true,

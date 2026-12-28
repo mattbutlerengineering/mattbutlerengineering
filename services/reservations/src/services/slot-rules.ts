@@ -191,11 +191,19 @@ export function checkGuestModificationPolicy(
 // judged on plain overlap here and never by the buffer (Owner decision, #10482).
 
 /**
- * Reservation statuses that no longer occupy their table slot — excluded from
- * every double-booking conflict check (both the fetch queries that build
- * {@link ReservationSlim} slices and bookSlot's SQL re-check).
+ * Reservation statuses of a visit that is not happening. Double-booking checks use
+ * {@link TABLE_FREE_STATUSES}, which also leaves out a party that has left.
  */
 export const NOT_BOOKED_STATUSES: readonly ReservationStatus[] = ["CANCELLED", "NO_SHOW"];
+
+/**
+ * Statuses that leave the table free for the rest of the slot, for every double-booking check:
+ * the not-booked ones, and a party that has left (#14288).
+ */
+export const TABLE_FREE_STATUSES: readonly ReservationStatus[] = [
+  ...NOT_BOOKED_STATUSES,
+  "COMPLETED",
+];
 
 /**
  * Converts a UTC instant (typically `now`) to the venue-local calendar date

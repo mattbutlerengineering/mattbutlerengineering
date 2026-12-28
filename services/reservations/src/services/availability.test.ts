@@ -35,7 +35,7 @@ vi.mock("./database.js", async () => {
 import { availabilityService, availableTablesAt, fetchConflictData } from "./availability.js";
 import { prisma } from "./database.js";
 import { bookableTableWhere } from "./bookable-tables.js";
-import { NOT_BOOKED_STATUSES, activeHoldWindow } from "./slot-rules.js";
+import { activeHoldWindow } from "./slot-rules.js";
 
 const VENUE_ID = "venue-1";
 
@@ -557,7 +557,7 @@ describe("availabilityService.getAvailableDates", () => {
     const reservationWhere = vi.mocked(prisma.reservation.findMany).mock.calls[0]?.[0] as
       { where: { status: unknown } } | undefined;
     if (!reservationWhere) throw new Error("expected a reservation.findMany call");
-    expect(reservationWhere.where.status).toEqual({ notIn: [...NOT_BOOKED_STATUSES] });
+    expect(reservationWhere.where.status).toEqual({ notIn: ["CANCELLED", "NO_SHOW", "COMPLETED"] });
 
     const holdWhere = vi.mocked(prisma.reservationHold.findMany).mock.calls[0]?.[0] as
       { where: { expiresAt: { gt: Date } } } | undefined;
@@ -1315,7 +1315,7 @@ describe("fetchConflictData", () => {
         where: expect.objectContaining({
           venueId: VENUE_ID,
           date: { gte: new Date("2026-05-04"), lte: new Date("2026-05-06") },
-          status: { notIn: ["CANCELLED", "NO_SHOW"] },
+          status: { notIn: ["CANCELLED", "NO_SHOW", "COMPLETED"] },
         }),
       })
     );
@@ -1343,7 +1343,7 @@ describe("fetchConflictData", () => {
     const reservationWhere = vi.mocked(prisma.reservation.findMany).mock.calls[0]?.[0] as
       { where: { status: unknown } } | undefined;
     if (!reservationWhere) throw new Error("expected a reservation.findMany call");
-    expect(reservationWhere.where.status).toEqual({ notIn: [...NOT_BOOKED_STATUSES] });
+    expect(reservationWhere.where.status).toEqual({ notIn: ["CANCELLED", "NO_SHOW", "COMPLETED"] });
 
     const holdWhere = vi.mocked(prisma.reservationHold.findMany).mock.calls[0]?.[0] as
       { where: { expiresAt: { gt: Date } } } | undefined;

@@ -15,7 +15,7 @@ import { inVenueTransaction } from "./in-venue-transaction.js";
 import { resolveProposalVenueId, hashProposalToken, TOKEN_PATTERN } from "./public-proposal.js";
 import { recordReservationEvent, toEventState, SYSTEM_ACTOR } from "./reservation-events.js";
 import {
-  NOT_BOOKED_STATUSES,
+  TABLE_FREE_STATUSES,
   activeHoldWindow,
   overlapWindow,
   serviceDayConflictWindow,
@@ -158,7 +158,7 @@ async function anyTableTaken(
     where: {
       ...tableConflictWhere,
       date: serviceDays,
-      status: { notIn: [...NOT_BOOKED_STATUSES] },
+      status: { notIn: [...TABLE_FREE_STATUSES] },
       ...overlapWindow(startTime, endTime),
     },
     select: { id: true },
