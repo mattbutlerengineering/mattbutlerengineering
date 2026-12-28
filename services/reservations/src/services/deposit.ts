@@ -13,6 +13,7 @@ import type { PaymentsPort } from "../transitions/ports.js";
 import { transitionDeposit, DepositTransitionError } from "./deposit-state-machine.js";
 import { quoteDeposit } from "@mbe/cancellation-policy";
 import type { DepositType } from "@mbe/cancellation-policy";
+import { sameEmail } from "./email-match.js";
 
 /**
  * Bookings whose `startTime` is more than 6 days away use a Stripe `SetupIntent`
@@ -1668,7 +1669,7 @@ export class DepositService {
     }
     if (contact.email) {
       const guest = await prisma.guest.findFirst({
-        where: { venueId, email: { equals: contact.email, mode: "insensitive" } },
+        where: { venueId, email: sameEmail(contact.email) },
         select: { id: true, stripeCustomerId: true },
       });
       if (guest) return { guestId: guest.id, stripeCustomerId: guest.stripeCustomerId };
