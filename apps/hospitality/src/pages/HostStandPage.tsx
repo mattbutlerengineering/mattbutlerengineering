@@ -30,7 +30,7 @@ import { OfflineBanner } from "../components/OfflineBanner.js";
 import { LiveStatus } from "../components/LiveStatus.js";
 import { presenceName } from "../components/floor-plan/PresenceOverlay.js";
 import { FloorPlanCanvas } from "../components/floor-plan";
-import { HostStandPanel } from "../components/host-stand/HostStandPanel.js";
+import { ARRIVAL_WINDOW_MS, HostStandPanel } from "../components/host-stand/HostStandPanel.js";
 import { TimeUpgradeNoticesAlert } from "../components/host-stand/TimeUpgradeNoticesAlert.js";
 import { SeatDialog } from "../components/host-stand/SeatDialog.js";
 import { TableActionDrawer } from "../components/host-stand/TableActionDrawer.js";
@@ -71,10 +71,13 @@ function tableLabel(table: Table): string {
   return table.tableNumber || table.name;
 }
 
-/** Finds the seated or closest upcoming active reservation for a table. */
+/**
+ * The booking a table is in use for, or the next one due: once the table is free, a party that has
+ * left it, or whose booking is over, is no longer shown.
+ */
 function activeReservationForTable(
   reservations: readonly Reservation[] | undefined,
-  tableId: string,
+  { id: tableId, status }: Pick<Table, "id" | "status">,
   now: Date
 ): Reservation | null {
   if (!reservations) return null;
@@ -83,15 +86,21 @@ function activeReservationForTable(
       (r.tableId === tableId || r.combinedTableIds?.includes(tableId)) &&
       (r.status === "CONFIRMED" || r.status === "PENDING")
   );
-  if (active.length === 0) return null;
   const nowMs = now.getTime();
-  const current = active.find((r) => {
+  const relevant =
+    status === "OCCUPIED"
+      ? active
+      : active.filter(
+          (r) => !r.leftTableIds?.includes(tableId) && !(Date.parse(r.endTime) < nowMs)
+        );
+  if (relevant.length === 0) return null;
+  const current = relevant.find((r) => {
     const start = Date.parse(r.startTime);
     const end = Date.parse(r.endTime);
     return !Number.isNaN(start) && !Number.isNaN(end) && start <= nowMs && nowMs <= end;
   });
   if (current) return current;
-  return [...active].sort(
+  return [...relevant].sort(
     (a, b) => Math.abs(Date.parse(a.startTime) - nowMs) - Math.abs(Date.parse(b.startTime) - nowMs)
   )[0]!;
 }
@@ -185,10 +194,16 @@ export function HostStandPage() {
     [planTables, selectedTableId]
   );
   const selectedTableReservation = useMemo(
-    () =>
-      selectedTable ? activeReservationForTable(reservations.data, selectedTable.id, now) : null,
+    () => (selectedTable ? activeReservationForTable(reservations.data, selectedTable, now) : null),
     [selectedTable, reservations.data, now]
   );
+  // A joined party keeps its own tables: seat it at the one its booking names (#14365).
+  const seatableTable =
+    selectedTable?.status === "AVAILABLE" &&
+    selectedTableReservation &&
+    Date.parse(selectedTableReservation.startTime) <= now.getTime() + ARRIVAL_WINDOW_MS
+      ? (tables.data ?? []).find((table) => table.id === selectedTableReservation.tableId)
+      : undefined;
   const { seat } = useSeatWaitlistEntry();
   const { text } = useTextGuest();
   const { seat: seatReservation } = useSeatReservation();
@@ -733,6 +748,17 @@ export function HostStandPage() {
           error={tableStatusError}
           formatTime={fmt.formatTime}
           onStatusChange={handleTableStatusChange}
+          {...(selectedTableReservation && seatableTable
+            ? {
+                onSeatGuest: () => {
+                  handleTableSelect(null);
+                  setPendingArrival({
+                    reservation: selectedTableReservation,
+                    table: seatableTable,
+                  });
+                },
+              }
+            : {})}
           onClose={() => handleTableSelect(null)}
         />
       )}

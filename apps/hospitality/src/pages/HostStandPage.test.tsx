@@ -904,6 +904,77 @@ describe("HostStandPage", () => {
       expect(h.updateTableStatus).toHaveBeenCalledWith({ tableId: "t1", status: "DIRTY" });
     });
 
+    describe("seating the guest it shows (#14365)", () => {
+      const at = (minutes: number) => new Date(Date.now() + minutes * 60_000).toISOString();
+      const guest = (over: Record<string, unknown> = {}) => ({
+        id: "r1",
+        tableId: "t1",
+        status: "CONFIRMED",
+        guestName: "Elena Rostova",
+        partySize: 4,
+        date: at(0).slice(0, 10),
+        startTime: at(-5),
+        endTime: at(85),
+        ...over,
+      });
+      const open = async (...bookings: object[]) => {
+        h.tables.mockReturnValue(
+          ok([
+            { ...table, status: "AVAILABLE" },
+            { ...table, id: "t9", tableNumber: "9", status: "AVAILABLE" },
+          ])
+        );
+        h.reservations.mockReturnValue(ok(bookings));
+        renderPage();
+        await userEvent.click(screen.getByRole("button", { name: "select-t1" }));
+      };
+      const drawer = () => within(screen.getByRole("dialog"));
+      const seatGuest = () =>
+        drawer().queryByRole("button", { name: /^Seat Elena Rostova, party/ });
+      const confirm = () => userEvent.click(drawer().getByRole("button", { name: "Seat now" }));
+
+      beforeEach(() => {
+        h.seatReservation.mockResolvedValue({ kind: "seated", reservation: guest() });
+      });
+
+      it("seats the booked guest, and keeps the walk-in choice", async () => {
+        await open(guest());
+        expect(screen.getByRole("button", { name: "Seat walk-in" })).toBeInTheDocument();
+        await userEvent.click(seatGuest()!);
+        await confirm();
+        expect(h.seatReservation).toHaveBeenCalledWith(
+          expect.objectContaining({ id: "r1" }),
+          expect.objectContaining({ id: "t1" })
+        );
+      });
+
+      it("keeps a joined party at its own tables", async () => {
+        await open(guest({ tableId: "t9", combinedTableIds: ["t9", "t1"] }));
+        await userEvent.click(seatGuest()!);
+        await confirm();
+        expect(h.seatReservation).toHaveBeenCalledWith(
+          expect.anything(),
+          expect.objectContaining({ id: "t9" })
+        );
+      });
+
+      it("does not offer a guest who is hours away", async () => {
+        await open(guest({ startTime: at(180), endTime: at(270) }));
+        expect(drawer().getByText("Elena Rostova")).toBeInTheDocument();
+        expect(seatGuest()).toBeNull();
+      });
+
+      it("shows the next guest once a party has left or its booking is over", async () => {
+        const next = { id: "r2", startTime: at(60), endTime: at(150), guestName: "Next Guest" };
+        await open(
+          guest({ leftTableIds: ["t1"] }),
+          guest({ id: "r0", startTime: at(-100), endTime: at(-10) }),
+          guest(next)
+        );
+        expect(drawer().getByText("Next Guest")).toBeInTheDocument();
+      });
+    });
+
     it("shows a joined booking on each of its tables (#14289)", async () => {
       h.tables.mockReturnValue(ok([{ ...table, status: "OCCUPIED" as const }]));
       h.reservations.mockReturnValue({
