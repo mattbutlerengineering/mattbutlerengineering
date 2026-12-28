@@ -112,7 +112,7 @@ describe("createGenRoute — client disconnect mid-generation", () => {
         schema: ChatSchema,
         streamFormat: "ndjson",
         maxSteps: 1,
-        cache: true,
+        isCacheable: () => true,
         getTools: async () => ({}),
       })
     );
