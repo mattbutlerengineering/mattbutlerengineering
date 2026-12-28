@@ -279,6 +279,13 @@ describe("venueGroupTonightService", () => {
           venueId: getCurrentVenueId(),
           queryVenueId: where.reservation.venueId,
         });
+        // An unpaid deposit is open only while its booking is on; held money is until settled (#14378).
+        expect(where).toMatchObject({
+          OR: [
+            { status: "held" },
+            { status: "pending", reservation: { status: { in: ["PENDING", "CONFIRMED"] } } },
+          ],
+        });
         return where.reservation.venueId === VENUE_ALPHA.id
           ? { _count: 2, _sum: { amountCents: 10000 } }
           : { _count: 1, _sum: { amountCents: 5000 } };
