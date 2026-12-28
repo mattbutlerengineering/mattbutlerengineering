@@ -11,6 +11,13 @@ import { pickAnnouncement } from "../crm/guest-lookup-rows.js";
 
 // These suites test the form itself; the Fill with chat toggle is for signed-in staff, so they
 // render signed out (the chat has its own suite, WalkInDialog.chat.test.tsx).
+const usualTable = vi.hoisted(() => ({ current: null as string | null, askedFor: vi.fn() }));
+vi.mock("../../hooks/useGuestUsualTable.js", () => ({
+  useGuestUsualTable: (venueId: string, guestId?: string) => {
+    usualTable.askedFor(venueId, guestId);
+    return usualTable.current;
+  },
+}));
 vi.mock("@mbe/auth/react", () => ({
   useAuth: () => ({ isAuthenticated: false, accessToken: null, signInSilent: vi.fn() }),
 }));
@@ -153,6 +160,7 @@ describe("WalkInDialog", () => {
     vi.clearAllMocks();
     mockUseGuestLookup.mockReset();
     mockUseGuestLookup.mockReturnValue(idleLookup);
+    usualTable.current = null;
   });
 
   it("labels the dialog with a semantic heading", () => {
@@ -859,6 +867,20 @@ describe("WalkInDialog", () => {
   });
 
   describe("suggested tables", () => {
+    it("suggests the picked guest's usual table first (#14612)", () => {
+      const alice = makeAlice();
+      usualTable.current = "table-2";
+      render(<WalkInDialog {...defaultProps} />);
+      const field = screen.getByRole("combobox", { name: /guest name/i });
+      mockUseGuestLookup.mockReturnValue({ ...idleLookup, rows: [alice], query: "555123" });
+      fireEvent.change(field, { target: { value: "555123" } });
+      fireEvent.mouseDown(screen.getByRole("option", { name: /Alice Johnson/ }));
+
+      expect(usualTable.askedFor).toHaveBeenLastCalledWith("venue-1", alice.id);
+      const strip = screen.getByTestId("suggested-tables");
+      expect(strip).toHaveTextContent(/Table 2.*Guest's usual table/);
+    });
+
     it("shows top pick and runner-up with one-line reasons and lets host quick-select or override", async () => {
       render(<WalkInDialog {...defaultProps} />);
 

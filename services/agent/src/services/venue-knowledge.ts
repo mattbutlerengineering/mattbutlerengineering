@@ -141,13 +141,22 @@ function inVenue<T>(venueId: string, fn: (tx: Prisma.TransactionClient) => Promi
   });
 }
 
-/** Pure lexical tokenization + trigram overlap scorer for prompt memory ranking. */
-function tokenize(text: string): string[] {
+/** `text` without case or accents: guests often leave accents off. */
+function fold(text: string): string {
+  return text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+}
+
+/** The words of `text` as typed, in lower case: "thé" is tea, and "the" is nothing (#14613). */
+function wordsOf(text: string): string[] {
   return text
+    .normalize("NFC")
     .toLowerCase()
-    .replace(/[^\p{L}\p{N}]+/gu, " ")
-    .split(" ")
-    .filter((token) => token.length >= 2);
+    .split(/[^\p{L}\p{N}\p{M}]+/u)
+    .filter((word) => word.length >= 2);
+}
+
+function tokenize(text: string): string[] {
+  return wordsOf(text).map(fold);
 }
 
 function trigrams(text: string): Set<string> {
@@ -162,7 +171,7 @@ function trigrams(text: string): Set<string> {
 function lexicalScore(query: string, text: string): number {
   const qTokens = tokenize(query);
   if (qTokens.length === 0) return 0;
-  const targetLower = text.toLowerCase();
+  const targetLower = fold(text);
   const targetTokens = new Set(tokenize(text));
 
   let score = 0;
@@ -197,6 +206,7 @@ const FILLER_WORDS: ReadonlySet<string> = new Set(
     "you your",
     "al algun alguna como con cual cuando de del donde el en es esta hay la las lo los me mi para por",
     "puedo que se si su sus tengo tienen un una y",
+    "cómo cuál cuándo cuánto dónde está están estan más mas qué sí también tambien cuanto",
     "au aux avec avez ce combien dans des du elle est et il je les leur ma mes mon nous ou où par",
     "peut peux pour puis quand que quel quelle qui sur une vos votre vous",
   ].flatMap((line) => line.split(" "))
@@ -219,7 +229,9 @@ function isSameRoot(a: string, b: string): boolean {
 
 /** How much of what a question is about `text` mentions; 0 when it mentions none of it. */
 function mentionScore(terms: readonly string[], text: string): number {
-  const words = [...new Set(tokenize(text).map(singular))];
+  // The article goes before its accentless twin "thé" (tea) looks the same.
+  const typed = wordsOf(text).filter((word) => word !== "the");
+  const words = [...new Set(typed.map((word) => singular(fold(word))))];
   return terms.reduce((score, term) => {
     if (words.includes(term)) return score + WHOLE_WORD_POINTS;
     return words.some((word) => isSameRoot(word, term)) ? score + SAME_ROOT_POINTS : score;
@@ -239,9 +251,9 @@ function rankEntries(
 
   const terms = [
     ...new Set(
-      tokenize(rawQuery)
+      wordsOf(rawQuery)
         .filter((word) => !FILLER_WORDS.has(word))
-        .map(singular)
+        .map((word) => singular(fold(word)))
     ),
   ];
   const rankBy = (scoreOf: (entry: VenueKnowledgeEntryRecord) => number) =>

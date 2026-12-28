@@ -1,8 +1,9 @@
+import { useGuestUsualTable } from "../../hooks/useGuestUsualTable.js";
 import { useState, useCallback, useEffect, useId, useMemo, useRef } from "react";
 import { useForm } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 import { Button, Dialog, Input, Select, Stack, Text } from "@mattbutlerengineering/rialto";
-import { inferGuestUsualTableId, suggestTables } from "@mbe/availability";
+import { suggestTables } from "@mbe/availability";
 import type {
   Guest,
   Occasion,
@@ -149,10 +150,7 @@ export function WalkInDialog({
   const otherSizeInvalid = isOtherPartySizeInvalid(otherPartySize);
 
   const suggestBookings = useMemo(() => toSuggestBookings(reservations), [reservations]);
-  const usualTableId = useMemo(
-    () => inferGuestUsualTableId(pickedGuest?.reservations),
-    [pickedGuest?.reservations]
-  );
+  const usualTableId = useGuestUsualTable(venueId, pickedGuest?.id);
   const suggestions = useMemo(
     () =>
       suggestTables({
