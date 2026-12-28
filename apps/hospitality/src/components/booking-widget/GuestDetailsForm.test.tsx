@@ -924,7 +924,7 @@ describe("GuestDetailsForm", () => {
       mockApi.publicVenue.recognizeGuest.mockResolvedValue({
         recognized: true,
         firstName: "Jane",
-        visitCount: 5,
+        visitCount: 4,
         hasPreferences: false,
       });
 
@@ -938,6 +938,21 @@ describe("GuestDetailsForm", () => {
 
       // Phone is NOT pre-filled from recognition response
       expect((screen.getByTestId("phone") as HTMLInputElement).value).toBe("");
+    });
+
+    it("greets a known guest with no finished visit without a number (#14515)", async () => {
+      mockApi.publicVenue.recognizeGuest.mockResolvedValue({
+        recognized: true,
+        firstName: "Jane",
+        visitCount: 0,
+        hasPreferences: false,
+      });
+
+      render(<GuestDetailsForm {...propsWithSlug} />);
+
+      await triggerRecognition(screen.getByTestId("email"), "jane@example.com");
+
+      expect(screen.getByTestId("recognition-banner")).toHaveTextContent("Welcome back, Jane!");
     });
 
     it("shows preferences badge when hasPreferences is true", async () => {

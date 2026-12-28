@@ -233,6 +233,16 @@ describe("acceptProposal", () => {
     expect(state.proposals[0]!.status).toBe("SENT");
   });
 
+  it("books every guest when the arrangement has fewer seats than the party", async () => {
+    state.requests[0]!.partySize = 20;
+    await acceptProposal(TOKEN_A, makeDeps().deps, NOW);
+
+    expect(state.reservations.map((r) => [r.tableId, r.partySize])).toEqual([
+      ["t1", 8],
+      ["t2", 12],
+    ]);
+  });
+
   it("checks table conflicts in one query each, not one per table", async () => {
     seed([proposal("p1", TOKEN_A, ["t1", "t2", "t3"])]);
     const m = makeDeps();

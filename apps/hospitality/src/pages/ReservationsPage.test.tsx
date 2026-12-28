@@ -591,11 +591,11 @@ describe("ReservationsPage", () => {
       expect(badges.length).toBe(3);
     });
 
-    it("shows returning-guest badge with visit count when guest.visitCount > 1", () => {
+    it("shows a returning guest which visit this will be (#14515)", () => {
       const dave = makeReservation({
         id: "r1",
         guestName: "Dave",
-        guest: { visitCount: 4, communicationPreference: null },
+        guest: { visitCount: 3, communicationPreference: null },
       });
       mockDisplayHook({
         data: [dave],
@@ -625,11 +625,11 @@ describe("ReservationsPage", () => {
       expect(badgeTexts.some((t) => (t ?? "").includes("visit"))).toBe(false);
     });
 
-    it("does not show returning-guest badge when guest.visitCount is 1", () => {
+    it("does not show returning-guest badge on a first visit", () => {
       const frank = makeReservation({
         id: "r1",
         guestName: "Frank",
-        guest: { visitCount: 1, communicationPreference: null },
+        guest: { visitCount: 0, communicationPreference: null },
       });
       mockDisplayHook({
         data: [frank],

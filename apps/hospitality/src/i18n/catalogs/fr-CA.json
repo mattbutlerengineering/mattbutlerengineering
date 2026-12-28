@@ -2009,6 +2009,7 @@
       "holdAnnounceTwoMinutes": "Il reste 2 minutes pour terminer votre réservation.",
       "holdAnnounceExpired": "Votre retenue a expiré.",
       "summaryTitle": "Détails de la réservation",
+      "welcomeBackPlain": "Bon retour, {{name}}!",
       "welcomeBack_ordinal_one": "Bon retour, {{name}} — c’est votre {{count}}re visite!",
       "welcomeBack_ordinal_many": "Bon retour, {{name}} — c’est votre {{count}}e visite!",
       "welcomeBack_ordinal_other": "Bon retour, {{name}} — c’est votre {{count}}e visite!",

@@ -2,9 +2,9 @@ import { useTranslation } from "react-i18next";
 import type { Reservation } from "@mbe/types";
 import { Badge, Button, Card, Heading, Text } from "@mattbutlerengineering/rialto";
 import { useVenueFormat } from "../../hooks/useVenueFormat.js";
-import { ordinalVisitLabel } from "../../i18n/ordinal-visit.js";
 import { STATUS_BADGE_VARIANT, formatReservationTime } from "../../utils/reservation-display.js";
 import { ChipBeside } from "../../resource-identity/ChipBeside.js";
+import { VisitBadge } from "./VisitBadge.js";
 import { identityOf } from "../../resource-identity/registry.js";
 import styles from "./ReservationCardList.module.css";
 
@@ -25,14 +25,13 @@ export function ReservationCardList({
   tableNameFor,
   onView,
 }: ReservationCardListProps) {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const fmt = useVenueFormat();
 
   return (
     <ul className={styles.list} aria-label={t("reservations.title")}>
       {reservations.map((reservation) => {
         const guestName = reservation.guestName ?? t("reservations.guestFallback");
-        const visitCount = reservation.guest?.visitCount ?? 0;
         return (
           <li key={reservation.id}>
             <Card identity={identityOf("reservation").slot}>
@@ -60,11 +59,7 @@ export function ReservationCardList({
                   <Badge variant={STATUS_BADGE_VARIANT[reservation.status]}>
                     {t(`reservations.status.${reservation.status}`)}
                   </Badge>
-                  {visitCount > 1 && (
-                    <Badge variant="accent" size="sm">
-                      {ordinalVisitLabel(t, i18n.language, visitCount)}
-                    </Badge>
-                  )}
+                  <VisitBadge reservation={reservation} />
                 </div>
                 {reservation.notes && (
                   <Text variant="caption" color="secondary" className={styles.notes}>
