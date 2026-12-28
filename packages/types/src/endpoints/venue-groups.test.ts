@@ -166,6 +166,7 @@ describe("venueGroupTonightEndpoint", () => {
         "openDepositExposureCents",
         "openDepositCount",
         "lostDemandMissesToday",
+        "hostEmergencyClose",
       ].sort()
     );
   });

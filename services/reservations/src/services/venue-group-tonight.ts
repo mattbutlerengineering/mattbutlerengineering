@@ -163,6 +163,7 @@ async function aggregateVenueTonight(
     openDepositExposureCents: openDepositAgg._sum?.amountCents ?? 0,
     openDepositCount: openDepositAgg._count ?? 0,
     lostDemandMissesToday: lostDemandAgg._sum?.searches ?? 0,
+    hostEmergencyClose: false,
   };
 }
 
@@ -202,6 +203,7 @@ function summarizeTotals(venues: readonly VenueGroupTonightVenue[]): VenueGroupT
     openDepositExposureCents,
     openDepositCount,
     lostDemandMissesToday,
+    emergencyClosedCount: 0,
   };
 }
 

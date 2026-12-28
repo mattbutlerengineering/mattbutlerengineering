@@ -384,6 +384,7 @@ describe("venueGroupTonightService", () => {
         openDepositExposureCents: 15000,
         openDepositCount: 3,
         lostDemandMissesToday: 9,
+        emergencyClosedCount: 0,
       },
       venues: [
         {
@@ -401,6 +402,7 @@ describe("venueGroupTonightService", () => {
           openDepositExposureCents: 10000,
           openDepositCount: 2,
           lostDemandMissesToday: 7,
+          hostEmergencyClose: false,
         },
         {
           venueId: VENUE_BETA.id,
@@ -417,6 +419,7 @@ describe("venueGroupTonightService", () => {
           openDepositExposureCents: 5000,
           openDepositCount: 1,
           lostDemandMissesToday: 2,
+          hostEmergencyClose: false,
         },
       ],
     });
@@ -517,6 +520,7 @@ describe("venueGroupTonightService", () => {
       openDepositExposureCents: 0,
       openDepositCount: 0,
       lostDemandMissesToday: 0,
+      emergencyClosedCount: 0,
     });
     expect(result.data.venues).toEqual([
       {
@@ -534,6 +538,7 @@ describe("venueGroupTonightService", () => {
         openDepositExposureCents: 0,
         openDepositCount: 0,
         lostDemandMissesToday: 0,
+        hostEmergencyClose: false,
       },
     ]);
   });
