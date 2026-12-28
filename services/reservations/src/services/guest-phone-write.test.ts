@@ -83,4 +83,12 @@ describe("guest phone normalisation (#14279)", () => {
     const where = JSON.stringify(vi.mocked(prisma.guest.findMany).mock.calls[0]?.[0]);
     expect(where).toContain('"phone":{"contains":"555123"}');
   });
+
+  it("search ignores incidental digits in a short query", async () => {
+    vi.mocked(prisma.guest.findMany).mockResolvedValue([]);
+    vi.mocked(prisma.guest.count).mockResolvedValue(0);
+    await guestService.search({ venueId: "v1", query: "table 4" } as never);
+    const where = JSON.stringify(vi.mocked(prisma.guest.findMany).mock.calls[0]?.[0]);
+    expect(where).not.toContain('"phone":{"contains":"4"}');
+  });
 });

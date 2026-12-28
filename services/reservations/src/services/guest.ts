@@ -491,7 +491,9 @@ export const guestService = {
           { name: { contains: query, mode: "insensitive" } },
           { email: { contains: query, mode: "insensitive" } },
           { phone: { contains: query } },
-          ...(phoneDigits && phoneDigits !== query ? [{ phone: { contains: phoneDigits } }] : []),
+          ...(phoneDigits.length >= 3 && phoneDigits !== query
+            ? [{ phone: { contains: phoneDigits } }]
+            : []),
         ],
       });
     }
