@@ -1,5 +1,11 @@
 # @mattbutlerengineering/rialto
 
+## 4.2.3
+
+### Patch Changes
+
+- [#14377](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/14377) [`a070f97`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/a070f979485e1525beba46b30cca70b9c80cef11) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - NumberInput commits the typed value when Enter is pressed, so a form no longer submits the old one.
+
 ## 4.2.2
 
 ### Patch Changes
