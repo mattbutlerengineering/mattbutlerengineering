@@ -157,6 +157,21 @@ describe("guestService", () => {
     });
   });
 
+  describe("findByEmail wildcards", () => {
+    it("looks up an underscore as a literal character", async () => {
+      vi.mocked(prisma.guest.findFirst).mockResolvedValueOnce(null);
+
+      await guestService.findByEmail("venue-1", "john_doe@example.com");
+
+      expect(prisma.guest.findFirst).toHaveBeenLastCalledWith({
+        where: {
+          venueId: "venue-1",
+          email: { equals: "john\\_doe@example.com", mode: "insensitive" },
+        },
+      });
+    });
+  });
+
   describe("findByPhone", () => {
     it("finds guest by venue + phone compound key", async () => {
       vi.mocked(prisma.guest.findUnique).mockResolvedValueOnce(makePrismaGuest() as never);
