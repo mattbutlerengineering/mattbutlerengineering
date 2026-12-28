@@ -6,6 +6,7 @@ import { useState } from "react";
 import { describe, it, expect, vi } from "vitest";
 import { render, screen, fireEvent } from "@testing-library/react";
 import { axe } from "vitest-axe";
+import userEvent from "@testing-library/user-event";
 
 import { NumberInput } from "./NumberInput";
 
@@ -585,5 +586,33 @@ describe("NumberInput — blur adjustment announcement", () => {
       rules: { "color-contrast": { enabled: false } },
     });
     expect(results).toHaveNoViolations();
+  });
+});
+
+describe("NumberInput — Enter in a form", () => {
+  it("submits the typed, clamped value", async () => {
+    const user = userEvent.setup();
+    const onSubmit = vi.fn();
+    function Form() {
+      const [value, setValue] = useState(10);
+      return (
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            onSubmit(value);
+          }}
+        >
+          <NumberInput label="Car" value={value} max={99} onChange={setValue} />
+          <button type="submit">Save</button>
+        </form>
+      );
+    }
+    render(<Form />);
+    const input = screen.getByLabelText("Car");
+
+    await user.clear(input);
+    await user.type(input, "250{Enter}");
+
+    expect(onSubmit).toHaveBeenCalledWith(99);
   });
 });
