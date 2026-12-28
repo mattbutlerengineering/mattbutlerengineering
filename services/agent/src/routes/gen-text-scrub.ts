@@ -293,7 +293,7 @@ export interface StepJoiner {
  * Joins the text of separate steps with one blank line (F29), counting the line
  * breaks the previous step ended with and replacing the next step's own (#11010).
  */
-export function createStepJoiner(): StepJoiner {
+function createStepJoiner(): StepJoiner {
   // Trailing whitespace of everything emitted so far.
   let trailing = "";
   let started = false;
