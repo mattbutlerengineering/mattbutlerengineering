@@ -18,6 +18,9 @@ function createMockLogger(): FastifyBaseLogger {
 
 function createMockApiClient() {
   return {
+    venues: {
+      get: vi.fn().mockResolvedValue({ id: "v1", currencyCode: "USD" }),
+    },
     menus: {
       list: vi.fn(),
       getById: vi.fn(),
@@ -344,6 +347,40 @@ describe("menu chat tools", () => {
       expect(schema.safeParse({ menu: "Dinner", item: "Burrata", price: "16.1" }).success).toBe(
         true
       );
+    });
+  });
+
+  // Menu prices are minor units of the venue's currency: whole yen for JPY (#14448).
+  describe("a currency without two decimals", () => {
+    beforeEach(() => {
+      api.venues.get.mockResolvedValue({ id: "v1", currencyCode: "JPY" });
+    });
+
+    it("reads a yen price as the yen guests are charged", async () => {
+      const result = await run("get_menu", { menu: "Dinner" });
+
+      expect(result).toMatchObject({
+        sections: [{ items: [{ price: "1450" }, { price: "900" }] }, expect.anything()],
+      });
+    });
+
+    it.each(["1500", "1500.00"])("saves %s as 1500 yen, not 150000", async (price) => {
+      await run("update_menu_item", { menu: "Dinner", item: "Burrata", price });
+
+      expect(api.menus.updateItem).toHaveBeenCalledWith("v1", "m1", "s1", "i1", {
+        priceCents: 1500,
+      });
+    });
+
+    it("changes nothing when the price has decimals the currency lacks", async () => {
+      const result = await run("update_menu_item", {
+        menu: "Dinner",
+        item: "Burrata",
+        price: "15.50",
+      });
+
+      expect(result).toMatchObject({ error: expect.stringMatching(/JPY.*Nothing was changed/) });
+      expect(api.menus.updateItem).not.toHaveBeenCalled();
     });
   });
 
