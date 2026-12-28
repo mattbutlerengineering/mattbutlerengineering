@@ -32,7 +32,7 @@ vi.mock("../floor-plan/FloorPlanCanvas", () => ({
     selectedTableId,
     readOnly,
   }: {
-    tables: Array<{ id: string; name: string }>;
+    tables: Array<{ id: string; name: string; maxCovers: number | null }>;
     tableStatuses: Map<string, string>;
     onTableSelect: (id: string | null) => void;
     selectedTableId: string | null;
@@ -46,6 +46,7 @@ vi.mock("../floor-plan/FloorPlanCanvas", () => ({
             key={t.id}
             type="button"
             data-status={tableStatuses.get(t.id)}
+            data-most={t.maxCovers}
             onClick={() => onTableSelect(t.id)}
           >
             map:{t.name}
@@ -320,6 +321,23 @@ describe("TableChoiceStep map", () => {
     expect(onChoose).toHaveBeenCalledWith("t1");
     spy.mockRestore();
     canvasProps.throwOnRender = false;
+  });
+
+  it("shows the most a table takes, not its usual seats (#14539)", async () => {
+    render(
+      <TableChoiceStep
+        tables={[table({ capacity: 8, maxCovers: 10, shapeMetadata: placed })]}
+        notice={null}
+        onChoose={vi.fn()}
+      />
+    );
+    const tenSeats = 'bookingWidget.tableChoice.seats:{"count":10}';
+    const option = screen.getByRole("option");
+    expect(option).toHaveTextContent(tenSeats);
+    fireEvent.click(option);
+    expect(screen.getByTestId("table-selection-preview")).toHaveTextContent(tenSeats);
+    const map = await screen.findByTestId("map");
+    expect(within(map).getByRole("button").dataset.most).toBe("10");
   });
 
   it("shows no map when no table has a position", () => {

@@ -41,7 +41,7 @@ function toFloorPlan(placed: PlacedTable[], fits: (table: PublicTableMapTable) =
       tableNumber: null,
       capacity: t.capacity,
       minCovers: 1,
-      maxCovers: t.capacity,
+      maxCovers: t.maxCovers ?? t.capacity,
       location: null,
       isActive: true,
       priority: 0,

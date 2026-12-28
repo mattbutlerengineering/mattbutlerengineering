@@ -104,6 +104,8 @@ export interface PublicTableMapTable {
     color?: string;
   } | null;
   capacity: number;
+  /** The largest party the table takes; absent from an older server. */
+  maxCovers?: number;
   features: string[];
   /** Optional seat-selection upgrade fee in cents; null or absent when free. */
   upgradeFeeCents?: number | null;

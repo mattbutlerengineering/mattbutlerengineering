@@ -30,6 +30,9 @@ const hasUpgradeFee = (table: PublicTableMapTable) => (table.upgradeFeeCents ?? 
 const canChoose = (table: PublicTableMapTable) => table.available;
 const hasMinimumSpend = (table: PublicTableMapTable) => (table.minimumSpendCents ?? 0) > 0;
 
+/** The largest party the table takes: its usual seats can be fewer than the guest's party. */
+const mostSeats = (table: PublicTableMapTable) => table.maxCovers ?? table.capacity;
+
 /**
  * Optional "Choose your table" step: "Any table" is explicitly free and one tap away, while
  * free tables that fit the party are previewed (seat tags, upgrade fee, minimum spend) before
@@ -145,7 +148,7 @@ export function TableChoiceStep({
               {selectedTable.name}
             </Text>
             <Text as="span" className={styles.meta}>
-              {t("bookingWidget.tableChoice.seats", { count: selectedTable.capacity })}
+              {t("bookingWidget.tableChoice.seats", { count: mostSeats(selectedTable) })}
             </Text>
           </div>
           {selectedTable.features.length > 0 && (
@@ -223,7 +226,7 @@ export function TableChoiceStep({
                   {table.name}
                 </Text>
                 <Text as="span" className={styles.meta}>
-                  {t("bookingWidget.tableChoice.seats", { count: table.capacity })}
+                  {t("bookingWidget.tableChoice.seats", { count: mostSeats(table) })}
                   {table.features.length > 0
                     ? ` · ${table.features
                         .map((feature) =>
