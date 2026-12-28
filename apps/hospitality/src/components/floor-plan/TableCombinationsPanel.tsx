@@ -58,6 +58,12 @@ export function TableCombinationsPanel({ venueId, tables }: TableCombinationsPan
     [tables]
   );
 
+  // The query is venue-wide but `tables` is the open plan's, so another plan's
+  // combinations have no labels here. One emptied by table deletion stays, to be deleted.
+  const planCombinations = combinations.filter(
+    (combo) => combo.tableIds.length === 0 || combo.tableIds.some((id) => tableLabelById.has(id))
+  );
+
   const toggleTable = (tableId: string) => {
     setSelectedIds((prev) =>
       prev.includes(tableId) ? prev.filter((id) => id !== tableId) : [...prev, tableId]
@@ -104,13 +110,13 @@ export function TableCombinationsPanel({ venueId, tables }: TableCombinationsPan
         {t("floorPlan.combinations.title")}
       </Heading>
 
-      {isLoading ? null : combinations.length === 0 ? (
+      {isLoading ? null : planCombinations.length === 0 ? (
         <Text variant="caption" color="secondary">
           {t("floorPlan.combinations.empty")}
         </Text>
       ) : (
         <ul className={styles.list}>
-          {combinations.map((combo) => (
+          {planCombinations.map((combo) => (
             <li key={combo.id} className={styles.row}>
               <div className={styles.rowHeader}>
                 <Text variant="body">{combo.name}</Text>

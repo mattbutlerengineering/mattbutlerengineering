@@ -95,6 +95,22 @@ describe("TableCombinationsPanel", () => {
     expect(screen.queryByText("No joinable table combinations yet.")).toBeNull();
   });
 
+  it("leaves out another floor plan's combinations rather than showing raw table ids", async () => {
+    mockList.mockResolvedValue([
+      COMBO,
+      { ...COMBO, id: "comb-2", name: "Patio pair", tableIds: ["patio-1", "patio-2"] },
+      { ...COMBO, id: "comb-3", name: "Emptied", tableIds: [] },
+    ]);
+
+    renderPanel();
+
+    expect(await screen.findByText("T1 + T2")).toBeInTheDocument();
+    expect(screen.queryByText("Patio pair")).toBeNull();
+    expect(screen.queryByText(/patio-1/)).toBeNull();
+    // A combination whose tables were all deleted stays listed, so it can be deleted.
+    expect(screen.getByText("Emptied")).toBeInTheDocument();
+  });
+
   it("renders existing combinations and toggles/deletes them", async () => {
     mockList.mockResolvedValue([COMBO]);
     mockUpdate.mockResolvedValue({ ...COMBO, isActive: false });
