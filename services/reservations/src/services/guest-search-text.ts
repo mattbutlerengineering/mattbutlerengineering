@@ -17,7 +17,8 @@ const MIN_WHOLE_PHONE_DIGITS = 7;
  * "0044…" is "+44…" (#14569). Part of a number is matched as typed.
  */
 function phoneSearchDigits(query: string): string | null {
-  const digits = query.replace(/\D/g, "");
+  // "+44 (0)7700…": the bracketed zero is only dialled inside the country.
+  const digits = query.replace("(0)", "").replace(/\D/g, "");
   if (digits.length < 3) return null;
   return digits.length < MIN_WHOLE_PHONE_DIGITS ? digits : digits.replace(/^0+/, "") || digits;
 }

@@ -102,6 +102,7 @@ describe.skipIf(!DATABASE_URL)("guest search (real Postgres)", () => {
     ["07700900456", ["Tom Hall"]],
     ["7700 900", ["Jane Doe", "Tom Hall"]],
     ["0789", ["Last Four"]],
+    ["+44 (0)7700 900123", ["Jane Doe"]],
   ])("finds a phone typed as %j", async (query, names) => {
     expect(await found(query)).toEqual(names);
   });
