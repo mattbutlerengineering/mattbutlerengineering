@@ -143,16 +143,12 @@ export const publicGuestTokenRoutes: FastifyPluginAsync = async (fastify) => {
       }
 
       // Agent tokens belong to the guest profile, so the manage token must be for the profile's
-      // own email, not only the booking's.
+      // own email, not only the booking's. A booking can match a profile by phone, and the answer
+      // must not say that it did.
       const guest = await guestService.getById(reservation.guestId);
       const profileEmail = guest?.venueId === venueId ? guest.email?.toLowerCase() : undefined;
       if (!profileEmail || profileEmail !== result.guestEmail?.toLowerCase()) {
-        return sendProblem(
-          reply,
-          403,
-          "Forbidden",
-          "Agent tokens can only be managed with the email on the guest profile."
-        );
+        return sendNoProfile(reply);
       }
 
       (request as FastifyRequest & { guestRateKey?: string }).guestRateKey =

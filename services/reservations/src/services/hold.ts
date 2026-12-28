@@ -78,7 +78,12 @@ export const holdService = {
   async create(
     data: CreateHoldRequest,
     sessionId: string,
-    options: { member?: boolean; waiveUpgradeFee?: boolean } = {}
+    options: {
+      member?: boolean;
+      waiveUpgradeFee?: boolean;
+      /** The booking its guest is changing (#14304); it must not block its own replacement. */
+      excludeReservationId?: string;
+    } = {}
   ): Promise<CreateHoldResult> {
     const {
       venueId,
@@ -159,11 +164,10 @@ export const holdService = {
     }
 
     // Fetch reservations + holds once for both the conflict and pacing pre-checks.
-    const { reservations, holds } = await availabilityService.fetchConflictData(
-      venueId,
-      date,
-      sessionId
-    );
+    const { excludeReservationId } = options;
+    const conflicts = await availabilityService.fetchConflictData(venueId, date, sessionId);
+    const reservations = conflicts.reservations.filter((r) => r.id !== excludeReservationId);
+    const { holds } = conflicts;
 
     // Snapshot the upgrade fee ONLY when the guest explicitly requested a table.
     // "Any table" (tableId omitted) is always free (`null`), even if auto-assigned to a priced table (#12876).
@@ -192,7 +196,8 @@ export const holdService = {
         endTime,
         partySize,
         sectionId,
-        sessionId
+        sessionId,
+        excludeReservationId
       );
 
       if (table) {
@@ -205,7 +210,8 @@ export const holdService = {
           endTime,
           partySize,
           sectionId,
-          sessionId
+          sessionId,
+          excludeReservationId
         );
         if (!combo) {
           return unavailable("No available tables for this time slot");
@@ -266,6 +272,7 @@ export const holdService = {
       window: { startTime, endTime },
       partySize,
       excludeSessionId: sessionId,
+      excludeReservationId,
       checkHoldConflict: true,
       gate: {
         channel: "online",

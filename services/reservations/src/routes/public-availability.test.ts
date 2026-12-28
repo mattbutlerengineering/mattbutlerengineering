@@ -13,6 +13,8 @@ const availabilityService = {
   getClosedDates: vi.fn(),
 } as unknown as DomainServices["availabilityService"];
 
+const reservationService = { getById: vi.fn() } as unknown as DomainServices["reservationService"];
+
 const lostDemandService = {
   recordNoSlotSearch: vi.fn().mockResolvedValue("recorded"),
 } as unknown as DomainServices["lostDemandService"];
@@ -36,6 +38,7 @@ vi.mock("jose", () => ({
 }));
 
 import { resetRateLimitState } from "../middleware/public-rate-limit.js";
+import { generateManageToken } from "../services/manage-token.js";
 import { resolveVenueId } from "../services/resolve-venue.js";
 import { verifyMemberToken } from "../services/member-token.js";
 import { getCurrentVenueId } from "../services/venue-context-store.js";
@@ -61,7 +64,7 @@ describe("GET /public/v1/venues/:slug/availability", () => {
     process.env.AUTH_BYPASS_IN_TESTS = "true";
     app = await buildApp({
       logger: false,
-      services: { venueService, availabilityService, lostDemandService },
+      services: { reservationService, venueService, availabilityService, lostDemandService },
     });
     await app.ready();
   });
@@ -145,6 +148,28 @@ describe("GET /public/v1/venues/:slug/availability", () => {
       undefined,
       expect.objectContaining({ logger: expect.anything() })
     );
+  });
+
+  it("leaves out the booking whose manage link it was given (#14304)", async () => {
+    vi.mocked(venueService.getBySlug).mockResolvedValueOnce(mockVenue as never);
+    vi.mocked(reservationService.getById).mockResolvedValueOnce({
+      id: "res_own",
+      venueId: "venue_1",
+      guestEmail: "ada@example.com",
+    } as never);
+    vi.mocked(availabilityService.getDayAvailability).mockResolvedValueOnce({ slots: [] });
+
+    await app.inject({
+      method: "GET",
+      url: "/public/v1/venues/the-oak-table/availability?date=2026-06-15&partySize=4",
+      headers: {
+        authorization: `Bearer ${generateManageToken("res_own", "ada@example.com")}`,
+      },
+    });
+
+    expect(vi.mocked(availabilityService.getDayAvailability).mock.lastCall![4]).toMatchObject({
+      excludeReservationId: "res_own",
+    });
   });
 
   describe("member early window (#9625)", () => {

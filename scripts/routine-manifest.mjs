@@ -36,8 +36,16 @@
  *     `mbe-weekly-improve` went two retros unverified.
  *   - `paused: {since, reason}` — IS a RemoteTrigger routine, but disabled on
  *     purpose. Classified `paused`; never observed, filed, or auto-closed
- *     (#6440, #6443). May coexist with `unverifiable` so the signature note
- *     survives until the routine is re-enabled and `paused` is removed.
+ *     (#6440, #6443) as long as the entry declares no `signature` (it may
+ *     coexist with `unverifiable` so the signature note survives until the
+ *     routine is re-enabled and `paused` is removed). With a `signature`,
+ *     the pause expires (#14296, `routine-liveness.mjs`'s
+ *     `classifyRoutineLiveness`): `since` under 3 days old still reads
+ *     `paused`; 3+ days old with a fresh matching artifact reads `alive`
+ *     (the entry is stale — the routine resumed); 7+ days old with no
+ *     matching artifact since `since` reads `dark` and is observed and
+ *     filed like any other dark routine, so a pause can no longer hide an
+ *     outage indefinitely the way it did 2026-12-20..25.
  *
  * #7043 gave mbe-daily-issue a heartbeat final step so a healthy no-op fire
  * does not read as `dark`. mbe-night and mbe-midday, the other two routines

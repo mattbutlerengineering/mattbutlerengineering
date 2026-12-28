@@ -178,6 +178,37 @@ function classifyHeartbeat({ heartbeats, nowMs, periodMs, period, activatedAt })
   return { status: artifact.state === "throttled" ? "throttled" : "alive", matched: artifact };
 }
 
+/**
+ * A paused routine stays `paused` for at least this long (#14296) — a pause
+ * just declared has had no chance to produce an artifact yet, and
+ * re-checking it on every run would thrash during the days most pauses are
+ * expected to resolve within.
+ */
+const PAUSED_REVERIFY_AFTER_MS = 3 * DAY_MS;
+
+/**
+ * Past this long with no artifact produced since `paused.since`, a paused
+ * routine reads `dark` instead of staying silently `paused` forever (#14296:
+ * a 2026-12-20..25 outage read `paused=16` the whole time because a pause
+ * never expires on its own).
+ */
+const PAUSED_DARK_AFTER_MS = 7 * DAY_MS;
+
+/**
+ * Pure: the newest artifact matching `signature` observed at or after
+ * `sinceMs` — proof the routine ran again after it was declared paused.
+ * An artifact from before the pause started is the old run the pause was
+ * declared in response to, not evidence of a resumption.
+ */
+function findArtifactSincePause(observedArtifacts, signature, sinceMs) {
+  const matching = (observedArtifacts ?? [])
+    .filter((artifact) => matchesSignature(artifact, signature))
+    .map((artifact) => ({ artifact, observedMs: new Date(artifact.observedAt ?? "").getTime() }))
+    .filter((entry) => Number.isFinite(entry.observedMs) && entry.observedMs >= sinceMs)
+    .sort((a, b) => b.observedMs - a.observedMs);
+  return matching[0]?.artifact ?? null;
+}
+
 /** Pure: the result when no usable artifact exists — `pending` inside the activatedAt grace, else `dark`. */
 function noArtifactResult({ nowMs, periodMs, period, activatedAt }) {
   const activatedMs = activatedAt === undefined ? NaN : new Date(activatedAt).getTime();
@@ -195,8 +226,19 @@ function noArtifactResult({ nowMs, periodMs, period, activatedAt }) {
  * Pure, network-free decision: classifies a routine's liveness from its
  * declared signature, expected period, and observed artifacts.
  *
- * - `paused` declared → `paused`: never observed, filed, or auto-closed.
- * - No `signature` declared → `unverifiable`. Fails closed rather than
+ * - `paused` declared with no `signature` → `paused`: never observed, filed,
+ *   or auto-closed. There is no artifact to check it against, so the pause
+ *   is trusted indefinitely (may coexist with `unverifiable`, #6440/#6443).
+ * - `paused` declared with a `signature`, `since` under 3 days old → `paused`
+ *   (the #14296 grace: a pause just declared gets no immediate re-check).
+ * - `paused` declared with a `signature`, `since` 3+ days old, and an
+ *   artifact observed at or after `since` → `alive`: the routine resumed
+ *   and the manifest's `paused` entry is stale.
+ * - `paused` declared with a `signature`, `since` 7+ days old, and no
+ *   artifact observed since then → `dark`: the pause itself may now be
+ *   hiding a real outage (#14296), so it is observed and filed like any
+ *   other dark routine instead of staying silently `paused` forever.
+ * - No `signature` declared (and not paused) → `unverifiable`. Fails closed rather than
  *   silently passing — this is exactly the state `mbe-weekly-improve` sat in
  *   for two consecutive retros before it had a detectable signature.
  * - At least one matching artifact observed within `periodDays` → `alive`.
@@ -228,18 +270,41 @@ export function classifyRoutineLiveness({
   activatedAt,
   paused,
 }) {
-  // Intentionally paused (manifest `paused`): neither dark nor unverifiable,
-  // checked before the signature so a paused routine never files a finding.
+  const nowMs = new Date(now).getTime();
+  if (!Number.isFinite(nowMs)) {
+    throw new Error(`classifyRoutineLiveness: invalid "now": ${now}`);
+  }
+
+  // Intentionally paused (manifest `paused`): checked before the signature
+  // so a paused routine with no signature never files a finding (#6440).
+  // With a signature, the pause expires (#14296) — see the docblock above.
   if (paused) {
+    if (!signature) {
+      return { status: "paused", matched: null, reason: paused.reason };
+    }
+    const sinceMs = new Date(paused.since).getTime();
+    if (!Number.isFinite(sinceMs) || nowMs - sinceMs < PAUSED_REVERIFY_AFTER_MS) {
+      return { status: "paused", matched: null, reason: paused.reason };
+    }
+    const resumed = findArtifactSincePause(observedArtifacts, signature, sinceMs);
+    if (resumed) {
+      return {
+        status: "alive",
+        matched: resumed,
+        reason: `paused since ${paused.since}, but produced its expected artifact since then — the manifest's \`paused\` entry is stale`,
+      };
+    }
+    if (nowMs - sinceMs >= PAUSED_DARK_AFTER_MS) {
+      return {
+        status: "dark",
+        matched: null,
+        reason: `paused since ${paused.since}, past the ${(PAUSED_DARK_AFTER_MS / DAY_MS).toFixed(0)}-day pause expiry with no artifact produced since — the pause may be hiding an outage (#14296)`,
+      };
+    }
     return { status: "paused", matched: null, reason: paused.reason };
   }
   if (!signature) {
     return { status: "unverifiable", matched: null };
-  }
-
-  const nowMs = new Date(now).getTime();
-  if (!Number.isFinite(nowMs)) {
-    throw new Error(`classifyRoutineLiveness: invalid "now": ${now}`);
   }
 
   const period = Number.isFinite(periodDays) && periodDays > 0 ? periodDays : 1;
@@ -624,6 +689,22 @@ function fileFleetLateFinding({
   log(`Created fleet-late issue for: ${names}.`);
 }
 
+/**
+ * Whether `entry` should be observed this pass: a signature-bearing routine
+ * that is not paused, or one whose pause (#14296) is old enough that it
+ * might need to be reclassified `alive` or `dark` instead of trusted as-is.
+ */
+function needsObservation(entry, nowMs) {
+  if (!entry.signature) return false;
+  if (!entry.paused) return true;
+  const sinceMs = new Date(entry.paused.since).getTime();
+  return (
+    Number.isFinite(nowMs) &&
+    Number.isFinite(sinceMs) &&
+    nowMs - sinceMs >= PAUSED_REVERIFY_AFTER_MS
+  );
+}
+
 function runLivenessPass({
   manifest,
   fetchObservedArtifacts,
@@ -638,6 +719,7 @@ function runLivenessPass({
   matchedBy,
 }) {
   const inScope = manifest.filter((entry) => !entry.outOfScope);
+  const nowMs = new Date(now).getTime();
 
   // Observe every routine BEFORE classifying any, so a run-wide observation
   // failure is visible as such instead of N separate "dark" verdicts.
@@ -649,7 +731,8 @@ function runLivenessPass({
   const observations = inScope.map((entry) => {
     let observedArtifacts = [];
     let observeError = null;
-    if (entry.signature && !entry.paused) {
+    const observeThisEntry = needsObservation(entry, nowMs);
+    if (observeThisEntry) {
       try {
         observedArtifacts = fetchObservedArtifacts(entry);
         log(`observed ${observedArtifacts.length} candidate artifact(s) for ${entry.name}`);
@@ -662,6 +745,14 @@ function runLivenessPass({
       entry,
       observedArtifacts,
       observeError,
+      // Deliberately NOT `observeThisEntry`: a paused entry's own (possibly
+      // zero) observation never counts as independent corroborating
+      // evidence for `isObservationBlackout` (#14296 review). The scenario
+      // this fix exists for is N routines all paused and all genuinely
+      // dark — which would otherwise itself read as "N>=2 signature-bearing
+      // entries all observed zero" and get swept into `unobserved` by the
+      // blackout branch below, silently reproducing the exact outage this
+      // fix exists to surface.
       hasSignature: Boolean(entry.signature) && !entry.paused,
       observedCount: observedArtifacts.length,
     };

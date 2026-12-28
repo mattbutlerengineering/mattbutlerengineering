@@ -49,7 +49,7 @@ export function ChangeBookingDialog({
   onClose,
 }: ChangeBookingDialogProps) {
   const { t } = useTranslation();
-  const api = usePublicApiClient();
+  const api = usePublicApiClient({ manageToken: token });
   // The booking widget's draft, listing, closures and booking window; its hold goes unused here.
   const { state, data, actions, bookableThrough } = useBookingFlow({
     api,

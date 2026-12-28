@@ -40,9 +40,11 @@ vi.mock("./ReservationBlock", () => ({
     isSelected,
     isFocused,
     isSeated,
+    isRepeat,
     guestSignalBadge,
     onClick,
   }: {
+    isRepeat?: boolean;
     guestSignalBadge?: { minutes: number } | null;
     reservation: Reservation;
     style: { left: number; width: number };
@@ -56,6 +58,7 @@ vi.mock("./ReservationBlock", () => ({
       data-selected={isSelected}
       data-focused={isFocused}
       data-seated={isSeated}
+      data-repeat={isRepeat}
       data-late-minutes={guestSignalBadge?.minutes}
       style={{ left: style.left, width: style.width }}
       onClick={() => onClick?.(reservation)}
@@ -1064,6 +1067,60 @@ describe("TimelineGrid", () => {
       // width = ((120 min / 60) * 120) - 4 = 236
       const widthVal = parseFloat(block.style.width);
       expect(widthVal).toBe(236);
+    });
+  });
+
+  describe("a party on joined tables (#14299)", () => {
+    const joined = makeReservation({
+      id: "res-joined",
+      tableId: "table-1",
+      combinedTableIds: ["table-1", "table-2"],
+    });
+    const blocks = () => screen.getAllByTestId("reservation-res-joined");
+
+    it("shows the booking on every table it takes", () => {
+      render(<TimelineGrid {...defaultProps} tables={defaultTables} reservations={[joined]} />);
+      expect(blocks()).toHaveLength(2);
+    });
+
+    it.each([
+      ["its own table", defaultTables, ["false", "true"]],
+      [
+        "the first table shown when its own is not",
+        [defaultTables[1]!, makeTable({ id: "table-3" })],
+        ["false", "true"],
+      ],
+    ])("marks every block but the one on %s as a repeat", (_, tables, repeats) => {
+      const party = { ...joined, combinedTableIds: ["table-1", "table-2", "table-3"] };
+      render(<TimelineGrid {...defaultProps} tables={tables} reservations={[party]} />);
+      expect(blocks().map((block) => block.dataset.repeat)).toEqual(repeats);
+    });
+
+    it("says once that the party is late", () => {
+      const badges = new Map([
+        [joined.id, { minutes: 15, eta: "2026-05-14T18:15:00.000Z", held: true }],
+      ]);
+      render(
+        <TimelineGrid
+          {...defaultProps}
+          tables={defaultTables}
+          reservations={[joined]}
+          guestSignalBadges={badges}
+        />
+      );
+      expect(blocks().map((block) => block.dataset.lateMinutes)).toEqual(["15", undefined]);
+    });
+
+    it("is one stop for the arrow keys", () => {
+      const next = makeReservation({ id: "res-next", tableId: "table-2" });
+      render(
+        <TimelineGrid {...defaultProps} tables={defaultTables} reservations={[joined, next]} />
+      );
+      const grid = screen.getByRole("grid");
+      fireEvent.keyDown(grid, { key: "ArrowRight" });
+      expect(blocks().map((block) => block.dataset.focused)).toEqual(["true", "true"]);
+      fireEvent.keyDown(grid, { key: "ArrowRight" });
+      expect(screen.getByTestId("reservation-res-next").dataset.focused).toBe("true");
     });
   });
 });

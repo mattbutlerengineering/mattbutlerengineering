@@ -970,6 +970,34 @@ describe("availabilityService.getDayAvailability", () => {
     expect(day).not.toHaveProperty("bookingPaused");
   });
 
+  it("offers a guest the times only their own booking takes (#14304)", async () => {
+    const list = async (excludeReservationId?: string) => {
+      stubOpenVenue();
+      vi.mocked(prisma.reservation.findMany).mockReset();
+      vi.mocked(prisma.reservation.findMany).mockResolvedValueOnce([
+        {
+          id: "res-own",
+          tableId: "table-1",
+          startTime: new Date("2026-05-05T22:00:00Z"),
+          endTime: new Date("2026-05-05T23:30:00Z"),
+          partySize: 2,
+        },
+      ] as never);
+      const day = await availabilityService.getDayAvailability(
+        VENUE_ID,
+        "2026-05-05",
+        2,
+        undefined,
+        excludeReservationId ? { excludeReservationId } : {}
+      );
+      return day.slots.find((slot) => slot.time === "2026-05-05T22:30:00.000Z")?.available;
+    };
+
+    expect(await list()).toBe(false);
+    expect(await list("res-other")).toBe(false);
+    expect(await list("res-own")).toBe(true);
+  });
+
   it("returns no slots and the closure message on a closed date", async () => {
     stubOpenVenue();
     vi.mocked(prisma.availabilityBlock.findMany).mockResolvedValueOnce([

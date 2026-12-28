@@ -33,7 +33,7 @@ function problemCode(err: unknown): string {
  * dialog presentational.
  */
 export function useChangeBooking({ token, venueSlug }: UseChangeBookingOptions) {
-  const api = usePublicApiClient();
+  const api = usePublicApiClient({ manageToken: token });
   const [status, setStatus] = useState<ChangeBookingStatus>("idle");
   const [error, setError] = useState<string | null>(null);
   const holdRef = useRef<{ holdId: string; slot: ChangeBookingSlot } | null>(null);

@@ -218,17 +218,21 @@ describe("public guest-token management API & internal verifier", () => {
         ["no email", { ...linkedGuest, email: null }],
         ["another venue", { ...linkedGuest, venueId: "venue_2" }],
         ["no record", null],
-      ])("refuses when the linked record has %s", async (_label, record) => {
-        getGuest.mockResolvedValue(record);
+      ])(
+        "answers as if there were no profile when the linked record has %s",
+        async (_label, record) => {
+          getGuest.mockResolvedValue(record);
 
-        const response = await app.inject(request());
+          const response = await app.inject(request());
 
-        expect(response.statusCode).toBe(403);
-        expect(getGuest).toHaveBeenCalledWith("guest_1");
-        expect(guestTokens.mint).not.toHaveBeenCalled();
-        expect(guestTokens.list).not.toHaveBeenCalled();
-        expect(guestTokens.revoke).not.toHaveBeenCalled();
-      });
+          expect(response.statusCode).toBe(400);
+          expect(response.json().code).toBe("GUEST_PROFILE_REQUIRED");
+          expect(getGuest).toHaveBeenCalledWith("guest_1");
+          expect(guestTokens.mint).not.toHaveBeenCalled();
+          expect(guestTokens.list).not.toHaveBeenCalled();
+          expect(guestTokens.revoke).not.toHaveBeenCalled();
+        }
+      );
     });
 
     it("ignores letter case", async () => {

@@ -9,7 +9,6 @@ import { calculateDepositAmount, shouldUseSetupIntent } from "../services/deposi
 import { rebookRequiresDeposit } from "../services/manage-rebook-deps.js";
 import { StripeOperationError } from "../services/stripe.js";
 import { createHoldDepositVoider } from "../services/hold-deposit.js";
-import { isProfileEmail } from "../services/guest-profile-email.js";
 import { PAYMENT_HOLD_MINUTES } from "../services/hold-expiry.js";
 import type { Deposit } from "../generated/prisma/index.js";
 import { publicVenueScoped } from "./public-venue-scope.js";
@@ -72,8 +71,7 @@ function ownsReservation(request: FastifyRequest, originSessionId: string | null
  * 5. Returns the client_secret for Stripe.js to confirm on the frontend.
  */
 export const publicDepositRoutes: FastifyPluginAsync = async (fastify) => {
-  const { depositService, reservationService, venueService, tableService, guestService } =
-    fastify.services;
+  const { depositService, reservationService, venueService, tableService } = fastify.services;
 
   fastify.post<{
     Params: { slug: string };
@@ -197,20 +195,14 @@ export const publicDepositRoutes: FastifyPluginAsync = async (fastify) => {
       const currency = policy.currencyCode.toLowerCase();
 
       const useSetupIntent = shouldUseSetupIntent(reservation.startTime);
-      // The linked profile's saved customer is reused or linked only for its own email.
-      const profile =
-        useSetupIntent && reservation.guestId
-          ? await guestService.getById(reservation.guestId)
-          : null;
-      const ownsProfile =
-        profile?.venueId === policy.id && isProfileEmail(profile.email, reservation.guestEmail);
       const opened = await openIntent(fastify, request, reply, {
         venueId: policy.id,
         keyBase: reservationId,
         amountCents: depositAmountCents,
         currency,
         reservationId,
-        guestId: ownsProfile ? reservation.guestId : null,
+        // The link to a profile rests on typed contact, so its saved customer is not this caller's.
+        guestId: null,
         guestEmail,
         guestName,
         guestPhone,

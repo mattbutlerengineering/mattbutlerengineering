@@ -73,6 +73,8 @@ export interface ListingOptions {
   partySizeBounds?: boolean;
   /** Preferred floor-plan section; strictly filters table fit to this section (#10485). */
   sectionId?: string;
+  /** The booking its guest is changing (#14304): it must not take times or covers from itself. */
+  excludeReservationId?: string;
 }
 
 /** One date for the guest: its slots plus what to tell them when there are none. */
@@ -98,9 +100,16 @@ async function loadOrNull(
   options: ListingOptions
 ): Promise<LoadedSnapshot | null> {
   try {
-    return await loadAvailabilitySnapshot(venueId, fromDate, toDate, now, {
+    const loaded = await loadAvailabilitySnapshot(venueId, fromDate, toDate, now, {
       logger: options.logger,
     });
+    const { excludeReservationId } = options;
+    if (!excludeReservationId) return loaded;
+    const snapshot = {
+      ...loaded.snapshot,
+      reservations: loaded.snapshot.reservations.filter((r) => r.id !== excludeReservationId),
+    };
+    return { ...loaded, snapshot, snapshotV2: snapshot };
   } catch (error) {
     if (error instanceof VenueNotFoundError) return null;
     throw error;
@@ -450,11 +459,14 @@ async function findBestTable(
   endTime: Date,
   partySize: number,
   sectionId?: string,
-  excludeSessionId?: string
+  excludeSessionId?: string,
+  excludeReservationId?: string
 ): Promise<Table | null> {
   const tables = await findSuitableTables(venueId, partySize, sectionId);
 
-  const { reservations, holds } = await fetchConflictData(venueId, date, excludeSessionId);
+  const conflicts = await fetchConflictData(venueId, date, excludeSessionId);
+  const reservations = conflicts.reservations.filter((r) => r.id !== excludeReservationId);
+  const { holds } = conflicts;
   const loaded = await loadOrNull(venueId, addDays(date, -1), date, new Date(), {});
   // A hold must not pick a table the gate would refuse: one a venue block covers, or one
   // still inside its service's buffer after the booking before it.
@@ -507,10 +519,13 @@ async function findBestCombination(
   endTime: Date,
   partySize: number,
   sectionId?: string,
-  excludeSessionId?: string
+  excludeSessionId?: string,
+  excludeReservationId?: string
 ): Promise<ResolvedCombinationMatch | null> {
   const now = new Date();
-  const loaded = await loadOrNull(venueId, addDays(date, -1), date, now, {});
+  const loaded = await loadOrNull(venueId, addDays(date, -1), date, now, {
+    excludeReservationId,
+  });
   const rawSnap = loaded?.snapshot;
   if (!rawSnap?.combinations?.length) return null;
   let snap = rawSnap;
