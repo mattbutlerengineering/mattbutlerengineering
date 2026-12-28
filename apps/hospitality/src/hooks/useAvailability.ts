@@ -1,3 +1,5 @@
+import { useMemo } from "react";
+import { useInfiniteQuery } from "@tanstack/react-query";
 import type {
   AvailabilityChangesPage,
   AvailabilityChangesQuery,
@@ -9,6 +11,7 @@ import type {
 import { trackOwnSave } from "../components/availability/use-reload-hold.js";
 import { createMutationHook } from "./create-mutation-hook.js";
 import { createQueryHook } from "./create-query-hook.js";
+import { useApiClient } from "./useApiClient.js";
 import { VENUES_QUERY_KEY } from "./useVenues.js";
 
 export const AVAILABILITY_DAYS_QUERY_KEY = "availabilityDays" as const;
@@ -71,16 +74,50 @@ export const useSaveAvailabilityConfig = createMutationHook<
     trackOwnSave(venueId, () => api.availability.saveConfigV2(venueId, body)),
 });
 
-/** The History drawer (F12): who changed availability, newest first. */
-export const useAvailabilityChanges = createQueryHook<
-  AvailabilityChangesPage | null,
-  { venueId: string | null; query: AvailabilityChangesQuery }
->({
-  key: AVAILABILITY_CHANGES_QUERY_KEY,
-  fetcher: async (params, api) =>
-    params?.venueId ? api.availability.listChanges(params.venueId, params.query) : null,
-  getEnabled: (params) => !!params?.venueId && params.enabled !== false,
-});
+/**
+ * Availability history (F12): who changed availability, newest first, one page at a time. The API
+ * returns at most `AVAILABILITY_CHANGES_MAX_LIMIT` entries at once, so a longer history is read by
+ * offset rather than by asking for a bigger page (#14473).
+ */
+export function useAvailabilityChanges({
+  venueId,
+  query,
+}: {
+  venueId: string;
+  query: Omit<AvailabilityChangesQuery, "offset">;
+}) {
+  const api = useApiClient();
+  const history = useInfiniteQuery<AvailabilityChangesPage, Error>({
+    queryKey: [AVAILABILITY_CHANGES_QUERY_KEY, { venueId, query }],
+    initialPageParam: 0,
+    queryFn: ({ pageParam }) =>
+      api.availability.listChanges(venueId, { ...query, offset: pageParam as number }),
+    getNextPageParam: (last, pages) => {
+      const read = pages.reduce((count, page) => count + page.items.length, 0);
+      return last.items.length > 0 && read < last.total ? read : undefined;
+    },
+  });
+  const pages = history.data?.pages;
+  // A change saved between two reads pushes entries onto the next page: each is shown once.
+  const items = useMemo(
+    () => [
+      ...new Map(
+        (pages ?? []).flatMap((page) => page.items).map((entry) => [entry.id, entry])
+      ).values(),
+    ],
+    [pages]
+  );
+  return {
+    items,
+    isLoading: history.isLoading,
+    error: history.error,
+    hasMore: history.hasNextPage,
+    isLoadingMore: history.isFetchingNextPage,
+    showMore: () => history.fetchNextPage(),
+    /** Asks again for whichever read failed: the next page, or the pages already shown. */
+    retry: () => (history.isFetchNextPageError ? history.fetchNextPage() : history.refetch()),
+  };
+}
 
 /**
  * Undoes a change (Manager only): the server applies its stored inverse as a new save, so

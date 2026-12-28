@@ -29,7 +29,7 @@ import { reportRevertFailure } from "./stranded-revert.js";
 import { useFocusAfter } from "../../hooks/useFocusAfter.js";
 import styles from "./AvailabilityHistoryPage.module.css";
 
-/** Entries per page; "Show more" grows the window by one page. */
+/** Entries per page; "Show more" reads the next page. */
 const PAGE_SIZE = 25;
 
 const ALL = "all";
@@ -131,19 +131,17 @@ export function AvailabilityHistoryPage(props: AvailabilityHistoryPageProps) {
   const [kind, setKind] = useState(ALL);
   const [person, setPerson] = useState(ALL);
   const [range, setRange] = useState<DateRangeValue>({ start: null, end: null });
-  const [pages, setPages] = useState(1);
   const [revertingId, setRevertingId] = useState<string | null>(null);
   const revertingRef = useRef(false);
 
-  const query: AvailabilityChangesQuery = {
-    limit: PAGE_SIZE * pages,
-    offset: 0,
+  const query: Omit<AvailabilityChangesQuery, "offset"> = {
+    limit: PAGE_SIZE,
     ...(kind !== ALL ? { kind } : {}),
     ...(person === ME && user ? { actorId: user.id } : {}),
     ...(range.start && range.end ? { from: range.start, to: range.end } : {}),
   };
   const history = useAvailabilityChanges({ venueId, query });
-  const items = history.data?.items ?? [];
+  const { items } = history;
   const filtered = kind !== ALL || person !== ALL || range.start !== null;
 
   const onRevert = async (changeId: string) => {
@@ -161,18 +159,20 @@ export function AvailabilityHistoryPage(props: AvailabilityHistoryPageProps) {
     }
   };
 
+  const failure = history.error ? describeApiError(history.error) : null;
+  const failureBanner = failure && (
+    <ErrorRetryBanner
+      title={t("availability.history.loadError")}
+      error={failure.detail}
+      details={failure.raw}
+      onRetry={() => void history.retry()}
+    />
+  );
+
   let body;
-  if (history.error) {
-    const failure = describeApiError(history.error);
-    body = (
-      <ErrorRetryBanner
-        title={t("availability.history.loadError")}
-        error={failure.detail}
-        details={failure.raw}
-        onRetry={() => void history.refetch()}
-      />
-    );
-  } else if (history.isLoading || !history.data) {
+  if (failure && items.length === 0) {
+    body = failureBanner;
+  } else if (history.isLoading) {
     body = (
       <SkeletonGroup>
         <Skeleton variant="text" lines={4} />
@@ -201,8 +201,14 @@ export function AvailabilityHistoryPage(props: AvailabilityHistoryPageProps) {
             />
           ))}
         </ol>
-        {history.data.total > items.length && (
-          <Button variant="secondary" onClick={() => setPages(pages + 1)}>
+        {/* What was read stays: only the page that failed is asked for again. */}
+        {failureBanner}
+        {history.hasMore && !failure && (
+          <Button
+            variant="secondary"
+            onClick={() => void history.showMore()}
+            isLoading={history.isLoadingMore}
+          >
             {t("availability.history.showMore")}
           </Button>
         )}
@@ -227,10 +233,7 @@ export function AvailabilityHistoryPage(props: AvailabilityHistoryPageProps) {
           <Select
             label={t("availability.history.typeLabel")}
             value={kind}
-            onChange={(value) => {
-              setKind(value);
-              setPages(1);
-            }}
+            onChange={setKind}
             options={[
               { value: ALL, label: t("availability.history.typeAll") },
               { value: "config", label: t("availability.history.typeConfig") },
@@ -244,10 +247,7 @@ export function AvailabilityHistoryPage(props: AvailabilityHistoryPageProps) {
           <Select
             label={t("availability.history.personLabel")}
             value={person}
-            onChange={(value) => {
-              setPerson(value);
-              setPages(1);
-            }}
+            onChange={setPerson}
             options={[
               { value: ALL, label: t("availability.history.personAll") },
               { value: ME, label: t("availability.history.personMe") },
@@ -258,10 +258,7 @@ export function AvailabilityHistoryPage(props: AvailabilityHistoryPageProps) {
             placeholder={t("availability.history.rangePlaceholder")}
             locale={format.locale}
             value={range}
-            onChange={(value) => {
-              setRange(value);
-              setPages(1);
-            }}
+            onChange={setRange}
           />
         </div>
         {body}
