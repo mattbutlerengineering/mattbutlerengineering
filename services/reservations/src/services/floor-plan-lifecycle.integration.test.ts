@@ -180,6 +180,50 @@ describe.skipIf(!DATABASE_URL)("floor plan lifecycle (real Postgres)", () => {
   });
 
   describe("delete (#8254)", () => {
+    it("does not deadlock with someone activating the same plan (#14579)", async () => {
+      for (let round = 0; round < 10; round += 1) {
+        const { planId } = await planWithTables(`Race ${round}`, []);
+        await inVenue((tx) =>
+          tx.floorPlanSection.create({ data: { venueId, floorPlanId: planId, name: "Patio" } })
+        );
+        const [outcome, activated] = await Promise.all([
+          asVenue(() => floorPlanService.delete(planId, ACTOR)),
+          asVenue(() => floorPlanService.setActive(planId, venueId)),
+        ]);
+        expect([outcome, activated === null]).toEqual(
+          activated === null ? ["deleted", true] : ["active", false]
+        );
+      }
+    });
+
+    it("removes the joins between a deleted plan's tables, not one with a table elsewhere", async () => {
+      const { planId, tableIds } = await planWithTables("Unused copy", ["D1", "D2"]);
+      const { tableIds: elsewhere } = await planWithTables("Kept room", ["K1"]);
+      await inVenue(async (tx) => {
+        for (const [name, ids] of [
+          ["D1 + D2", tableIds],
+          ["D1 + K1", [tableIds[0]!, elsewhere[0]!]],
+        ] as const) {
+          await tx.tableCombination.create({
+            data: {
+              venueId,
+              name,
+              minSeats: 5,
+              maxSeats: 8,
+              members: { create: ids.map((tableId) => ({ venueId, tableId })) },
+            },
+          });
+        }
+      });
+
+      expect(await asVenue(() => floorPlanService.delete(planId, ACTOR))).toBe("deleted");
+
+      const left = await inVenue((tx) =>
+        tx.tableCombination.findMany({ where: { venueId, name: { startsWith: "D1" } } })
+      );
+      expect(left.map((c) => [c.name, c.isActive])).toEqual([["D1 + K1", false]]);
+    });
+
     it("hard-deletes a plan whose tables were never booked or held", async () => {
       const { planId, tableIds } = await planWithTables("Unbooked", ["U1", "U2"]);
 

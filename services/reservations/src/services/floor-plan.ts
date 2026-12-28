@@ -410,6 +410,9 @@ export const floorPlanService = {
 
     try {
       return await inVenueTransaction(prisma, venueId, async (tx) => {
+        // The venue first, as `setActive` does, or the two would deadlock (#14579). At the strength
+        // `materialiseSectionBlocks` takes below.
+        await tx.$executeRaw`SELECT 1 FROM venues WHERE id = ${venueId} FOR UPDATE`;
         // Lock the plan row so a concurrent activate cannot slip in between
         // the active check and the delete.
         const [plan] = await tx.$queryRaw<Array<{ isActive: boolean; archivedAt: Date | null }>>`
@@ -445,6 +448,13 @@ export const floorPlanService = {
             sectionIds: sections.map((s) => s.id),
             now: new Date(),
             actor,
+          });
+          // Joins between these tables go with them, as a copied plan brings its own (#14578).
+          await tx.tableCombination.deleteMany({
+            where: {
+              venueId,
+              members: { some: {}, every: { tableId: { in: tableIds } } },
+            },
           });
           // Tables joined to one of these no longer join, as when a table is deleted on its own.
           await tx.tableCombination.updateMany({

@@ -476,7 +476,7 @@ describe("floorPlanService", () => {
           deleteMany: vi.fn(),
           update: vi.fn(),
         },
-        tableCombination: { updateMany: vi.fn() },
+        tableCombination: { deleteMany: vi.fn(), updateMany: vi.fn() },
         reservation: {
           count: vi
             .fn()
