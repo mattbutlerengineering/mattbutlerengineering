@@ -102,7 +102,8 @@ describe("HostStandPanel", () => {
     const lateAt = (
       startTime: string,
       status: Table["status"],
-      updatedAt = "2026-12-15T17:58:00Z"
+      updatedAt = "2026-12-15T17:58:00Z",
+      others: Reservation[] = []
     ) =>
       render(
         <HostStandPanel
@@ -110,11 +111,20 @@ describe("HostStandPanel", () => {
           waitlist={[]}
           reservations={[
             res({ startTime, endTime: "2026-12-15T19:45:00Z", guestName: "Late", tableId: "t1" }),
+            ...others,
           ]}
           tables={[{ id: "t1", status, updatedAt } as Table]}
           onSeatArrival={vi.fn()}
         />
       );
+
+    const partyBefore = res({
+      id: "before",
+      startTime: "2026-12-15T16:15:00Z",
+      endTime: "2026-12-15T17:59:00Z",
+      guestName: "Before",
+      tableId: "t1",
+    });
 
     it("stays listed with its Seat button while its table is free", () => {
       lateAt("2026-12-15T17:59:00Z", "AVAILABLE");
@@ -128,8 +138,16 @@ describe("HostStandPanel", () => {
     });
 
     it("stays listed while the party before it still has the table", () => {
-      lateAt("2026-12-15T17:59:00Z", "OCCUPIED", "2026-12-15T16:00:00Z");
+      lateAt("2026-12-15T17:59:00Z", "OCCUPIED", "2026-12-15T16:20:00Z", [partyBefore]);
       expect(screen.getByText("Late")).toBeTruthy();
+    });
+
+    it.each([
+      ["with nobody booked before it", []],
+      ["after the party before it left", [partyBefore]],
+    ])("leaves the list when seated well ahead of its time, %s", (_, others) => {
+      lateAt("2026-12-15T17:59:00Z", "OCCUPIED", "2026-12-15T17:35:00Z", others);
+      expect(screen.queryByText("Late")).toBeNull();
     });
 
     it("leaves the list after 45 minutes", () => {

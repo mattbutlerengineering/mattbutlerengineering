@@ -4,7 +4,7 @@ import { Button, Text } from "@mattbutlerengineering/rialto";
 import type { Reservation, Table, WaitlistEntry } from "@mbe/types";
 import { useVenueFormat } from "../../hooks/useVenueFormat.js";
 import { canSeat } from "../../utils/seating.js";
-import { isSeated, SEATED_EARLY_WINDOW_MS } from "../../utils/seated.js";
+import { isSeated } from "../../utils/seated.js";
 import { NotifiedBadge } from "./NotifiedBadge.js";
 import { SeatAtControl } from "./SeatAtControl.js";
 import styles from "./HostStandPanel.module.css";
@@ -79,10 +79,16 @@ export function HostStandPanel({
           if (at >= from) return at <= to;
           if (at < from - LATE_WINDOW_MS) return false;
           const table = tables.find((candidate) => candidate.id === r.tableId);
-          // A table taken well before this booking is still the party before it.
-          const takenBefore =
-            table !== undefined && Date.parse(table.updatedAt) < at - SEATED_EARLY_WINDOW_MS;
-          return takenBefore || !isSeated(r, table?.status, new Date(from));
+          if (!isSeated(r, table?.status, new Date(from))) return true;
+          // An occupied table belongs to the booking that starts nearest to when it was taken.
+          const takenAt = Date.parse(table?.updatedAt ?? r.startTime);
+          return reservations.some(
+            (before) =>
+              before.status === "CONFIRMED" &&
+              before.tableId === r.tableId &&
+              Date.parse(before.startTime) < at &&
+              Math.abs(takenAt - Date.parse(before.startTime)) < Math.abs(takenAt - at)
+          );
         })
         .sort((a, b) => Date.parse(a.startTime) - Date.parse(b.startTime)),
     [reservations, tables, from, to]
