@@ -15,10 +15,12 @@ import {
 } from "@mattbutlerengineering/rialto";
 import type { Guest, Reservation, UpdateGuestRequest } from "@mbe/types";
 import { useFormState } from "../../hooks/use-form-state.js";
+import { useVenueFormat } from "../../hooks/useVenueFormat.js";
 import { FilledField } from "../form-chat/FilledField.js";
 import drawerLayout from "../form-chat/FormChatDrawerLayout.module.css";
 import { FormChatPanel } from "../form-chat/FormChatPanel.js";
 import { FormChatToggle } from "../form-chat/FormChatToggle.js";
+import { RESERVATION_STATUS_KEYS } from "../timeline/status-keys.js";
 import { useFormChat } from "../form-chat/useFormChat.js";
 import { useFormOffer } from "../form-chat/useFormOffer.js";
 import { GuestCard } from "./GuestCard.js";
@@ -149,6 +151,7 @@ export function GuestDrawer({
   const [state, dispatch] = useReducer(drawerReducer, INITIAL_DRAWER_STATE);
   const { seed, isEditing, extras } = state;
   const { toast } = useToast();
+  const { formatCalendarDate } = useVenueFormat();
 
   const {
     fields,
@@ -463,7 +466,15 @@ export function GuestDrawer({
                   </Text>
                   {guestReservations.slice(0, 5).map((r: Reservation) => (
                     <Text key={r.id} variant="caption" color="secondary">
-                      {r.date} &middot; {t("crm.drawer.partyGuests", { count: r.partySize })}
+                      {formatCalendarDate(r.date, {
+                        month: "short",
+                        day: "numeric",
+                        year: "numeric",
+                      })}{" "}
+                      &middot; {t("crm.drawer.partyGuests", { count: r.partySize })}
+                      {/* A booking that never happened must not read as a visit. */}
+                      {(r.status === "CANCELLED" || r.status === "NO_SHOW") &&
+                        ` · ${t(RESERVATION_STATUS_KEYS[r.status])}`}
                     </Text>
                   ))}
                 </Stack>
