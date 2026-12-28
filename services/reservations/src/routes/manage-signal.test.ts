@@ -164,7 +164,6 @@ describe("POST /public/v1/reservations/manage/signal", () => {
       const verdict = canSignal({
         status: current.status,
         startTime: current.startTime,
-        timezone: input.timezone,
         now: input.now,
         kind: input.kind,
         priorSignals: { ...priorSignals },
