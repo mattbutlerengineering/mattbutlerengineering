@@ -23,6 +23,17 @@ export function findReservationTable(
   return tables.find((table) => table.id === reservation.tableId);
 }
 
+/** The names of every table the party holds, its own first ("Table 4 + Table 5"); empty when none is known. */
+export function reservationTableNames(
+  reservation: Reservation,
+  tables: readonly Table[],
+  nameOf: (table: Table) => string = (table) => table.name
+): string {
+  return [...new Set([reservation.tableId, ...(reservation.combinedTableIds ?? [])])]
+    .flatMap((id) => tables.filter((table) => table.id === id).map(nameOf))
+    .join(" + ");
+}
+
 /** "Seated" is a fact about the floor (ux Decision a); every other word is the booking's status. */
 export function statusWord(reservation: Reservation, seated: boolean, t: TFunction): string {
   return t(seated ? "timeline.status.seated" : RESERVATION_STATUS_KEYS[reservation.status]);

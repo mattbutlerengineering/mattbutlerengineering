@@ -17,6 +17,7 @@ import { useVenueFormat } from "../../hooks/useVenueFormat.js";
 import {
   RESERVATION_EDIT_TEST_ID,
   findReservationTable,
+  reservationTableNames,
   occupiedCaption,
   statusWord,
   useSeatGuest,
@@ -84,6 +85,7 @@ export function ReservationSheet({
   const detailId = useId();
 
   const table = findReservationTable(reservation, tables);
+  const tableNames = reservationTableNames(reservation, tables);
   const preferredSectionName = reservation.preferredSectionId
     ? sectionNames?.get(reservation.preferredSectionId)
     : undefined;
@@ -121,9 +123,9 @@ export function ReservationSheet({
           <Text as="span" variant="caption" color="tertiary" aria-hidden="true">
             ·
           </Text>
-          {table ? (
+          {tableNames ? (
             <Text as="span" variant="caption" color="secondary">
-              {table.name}
+              {tableNames}
             </Text>
           ) : (
             <>

@@ -134,6 +134,14 @@ describe("ReservationDetails", () => {
   });
 
   describe("invite RSVP chip (#8667)", () => {
+    it("names every table of a joined party, its own first (#14467)", () => {
+      renderDetails({
+        reservation: makeReservation({ combinedTableIds: ["t4", "t5"] }),
+        tables: [makeTable({ id: "t5", name: "Table 5" }), makeTable()],
+      });
+      expect(screen.getByText("Table 4 + Table 5")).toBeInTheDocument();
+    });
+
     it("shows the IN count against the party size when an invite exists", () => {
       renderDetails({
         reservation: makeReservation({ partySize: 6, inviteRsvp: { in: 2, partySize: 6 } }),
