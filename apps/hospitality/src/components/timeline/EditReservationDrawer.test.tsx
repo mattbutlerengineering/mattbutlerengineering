@@ -386,6 +386,45 @@ describe("EditReservationDrawer", () => {
     expect(end).toHaveValue("22:00");
   });
 
+  describe("a private event that ends at midnight, after the venue has closed (#14423)", () => {
+    const event = makeReservation({
+      startTime: "2026-05-14T19:00:00.000Z",
+      endTime: "2026-05-15T00:00:00.000Z",
+    });
+    const save = () => fireEvent.click(screen.getByRole("button", { name: "Save Changes" }));
+
+    it("saves an edit that leaves its times alone", async () => {
+      render(<EditReservationDrawer {...defaultProps} reservation={event} />);
+      fireEvent.change(screen.getByLabelText("Notes"), { target: { value: "Cake at nine" } });
+      save();
+      await waitFor(() =>
+        expect(defaultProps.onSave).toHaveBeenCalledWith("res-1", { notes: "Cake at nine" })
+      );
+    });
+
+    it("keeps the end on the morning after when its day or start moves", async () => {
+      render(<EditReservationDrawer {...defaultProps} reservation={event} />);
+      fireEvent.change(screen.getByLabelText("Date"), { target: { value: "2026-05-16" } });
+      fireEvent.change(screen.getByLabelText("Start Time"), { target: { value: "20:00" } });
+      save();
+      await waitFor(() =>
+        expect(defaultProps.onSave).toHaveBeenCalledWith("res-1", {
+          date: "2026-05-16",
+          startTime: "2026-05-16T20:00:00.000Z",
+          endTime: "2026-05-17T01:00:00.000Z",
+        })
+      );
+    });
+
+    it("still refuses an end that is a slip", async () => {
+      render(<EditReservationDrawer {...defaultProps} reservation={event} />);
+      fireEvent.change(screen.getByLabelText("End Time"), { target: { value: "18:00" } });
+      save();
+      await screen.findByText("End time must be after start time.");
+      expect(defaultProps.onSave).not.toHaveBeenCalled();
+    });
+  });
+
   it("should show error when end time is before start time", async () => {
     render(<EditReservationDrawer {...defaultProps} />);
     const startInput = screen.getByLabelText("Start Time") as HTMLInputElement;
