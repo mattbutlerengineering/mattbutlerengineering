@@ -59,7 +59,6 @@ function makeSibling(overrides: Partial<OverflowSiblingVenue> = {}): OverflowSib
     name: "Oak Sister",
     slug: "oak-sister",
     ianaTimezone: "America/Los_Angeles",
-    hostEmergencyClose: false,
     ...overrides,
   };
 }
@@ -76,7 +75,6 @@ describe("listOverflowSiblings", () => {
         name: "Sister One",
         slug: "sister-one",
         iana_timezone: "America/New_York",
-        host_emergency_close: false,
       },
     ]);
 
@@ -90,7 +88,8 @@ describe("listOverflowSiblings", () => {
     ];
     const sql = strings.join("?");
     expect(sql).toContain("app_cross_venue_venues(");
-    expect(sql).toContain("host_emergency_close = false");
+    // A permission for Hosts, not a closed venue (#14511).
+    expect(sql).not.toContain("host_emergency_close");
     expect(sql).toContain("LIMIT ?");
     expect(values).toEqual(["group_1", "venue_primary", MAX_OVERFLOW_SIBLINGS]);
     expect(result).toEqual([
@@ -99,7 +98,6 @@ describe("listOverflowSiblings", () => {
         name: "Sister One",
         slug: "sister-one",
         ianaTimezone: "America/New_York",
-        hostEmergencyClose: false,
       },
     ]);
   });
@@ -201,10 +199,9 @@ describe("getOverflowAvailability", () => {
     });
   });
 
-  it("excludes primary venue, hostEmergencyClose siblings, and caps at MAX_OVERFLOW_SIBLINGS (5)", async () => {
+  it("excludes primary venue and caps at MAX_OVERFLOW_SIBLINGS (5)", async () => {
     listSiblings.mockResolvedValueOnce([
       makeSibling({ id: "venue_primary", slug: "oak-primary", name: "Primary Dup" }),
-      makeSibling({ id: "venue_closed", slug: "oak-closed", hostEmergencyClose: true }),
       ...Array.from({ length: 7 }, (_, i) =>
         makeSibling({ id: `venue_s${i + 1}`, slug: `sister-${i + 1}`, name: `Sister ${i + 1}` })
       ),

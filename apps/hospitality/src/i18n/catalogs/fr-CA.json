@@ -7227,8 +7227,7 @@
     "status": {
       "open": "Ouvert",
       "openingSoon": "Ouvre bientôt",
-      "closed": "Fermé",
-      "emergencyClosed": "Fermeture d'urgence"
+      "closed": "Fermé"
     },
     "stats": {
       "bookedCovers": "Couverts réservés",

@@ -79,14 +79,6 @@ function VenueStatusBadge({ row, venueRecord, now }: VenueStatusBadgeProps) {
   });
   const day = days.data?.find((d) => d.serviceDate === row.serviceDate);
 
-  if (row.hostEmergencyClose) {
-    return (
-      <Badge variant="error" dot className={styles.statusBadge}>
-        {t("groupCommandCenter.status.emergencyClosed")}
-      </Badge>
-    );
-  }
-
   const weeklyState = venueRecord
     ? deriveVenueOpenState({
         operatingHours: venueRecord.operatingHours,

@@ -7083,8 +7083,7 @@
     "status": {
       "open": "Open",
       "openingSoon": "Opening soon",
-      "closed": "Closed",
-      "emergencyClosed": "Emergency close"
+      "closed": "Closed"
     },
     "stats": {
       "bookedCovers": "Booked covers",

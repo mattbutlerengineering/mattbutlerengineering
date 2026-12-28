@@ -40,7 +40,6 @@ interface AuthorizedGroupVenue {
   slug: string;
   ianaTimezone: string;
   currencyCode: string;
-  hostEmergencyClose: boolean;
 }
 
 /** Covers of the parties sat earlier than that, which the table history names (#14427). */
@@ -164,7 +163,6 @@ async function aggregateVenueTonight(
     openDepositExposureCents: openDepositAgg._sum?.amountCents ?? 0,
     openDepositCount: openDepositAgg._count ?? 0,
     lostDemandMissesToday: lostDemandAgg._sum?.searches ?? 0,
-    hostEmergencyClose: venue.hostEmergencyClose,
   };
 }
 
@@ -177,7 +175,6 @@ function summarizeTotals(venues: readonly VenueGroupTonightVenue[]): VenueGroupT
   let openDepositExposureCents = 0;
   let openDepositCount = 0;
   let lostDemandMissesToday = 0;
-  let emergencyClosedCount = 0;
 
   for (const venue of venues) {
     bookedCovers += venue.bookedCovers;
@@ -187,9 +184,6 @@ function summarizeTotals(venues: readonly VenueGroupTonightVenue[]): VenueGroupT
     openDepositExposureCents += venue.openDepositExposureCents;
     openDepositCount += venue.openDepositCount;
     lostDemandMissesToday += venue.lostDemandMissesToday;
-    if (venue.hostEmergencyClose) {
-      emergencyClosedCount += 1;
-    }
     if (venue.maxEstimatedWaitMinutes !== null) {
       maxEstimatedWaitMinutes =
         maxEstimatedWaitMinutes === null
@@ -208,7 +202,6 @@ function summarizeTotals(venues: readonly VenueGroupTonightVenue[]): VenueGroupT
     openDepositExposureCents,
     openDepositCount,
     lostDemandMissesToday,
-    emergencyClosedCount,
   };
 }
 
@@ -235,7 +228,6 @@ async function getGroupTonight(params: {
             slug: true,
             ianaTimezone: true,
             currencyCode: true,
-            hostEmergencyClose: true,
           },
         })
       )
