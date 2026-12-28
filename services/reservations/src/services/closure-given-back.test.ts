@@ -185,6 +185,7 @@ describe("givenBackGuestsV2", () => {
       reservation: {
         date: new Date(`${day}T00:00:00Z`),
         startTime: new Date(`${day}T${time}:00Z`),
+        endTime: new Date(Date.parse(`${day}T${time}:00Z`) + 60 * 60_000),
       },
     });
     const idsOf = async (next: Partial<AvailabilityBlock>) => {
@@ -210,6 +211,28 @@ describe("givenBackGuestsV2", () => {
         "evening",
         "next-day",
       ]);
+    });
+
+    it("keeps a guest who starts before the hours and runs into them", async () => {
+      const findMany = vi.fn().mockResolvedValue([
+        {
+          id: "run-into",
+          reservation: {
+            date: new Date("2026-12-24T00:00:00Z"),
+            startTime: new Date("2026-12-24T21:00:00Z"),
+            endTime: new Date("2026-12-24T23:00:00Z"),
+          },
+        },
+      ]);
+      const window = { version: 1 as const, from: 22 * 60, to: 24 * 60 };
+      const before = { ...base, window } as AvailabilityBlock;
+      const found = await givenBackGuestsV2({ closureOutcome: { findMany } } as never, {
+        ...input(old, old),
+        stored: { dateExceptions: [], availabilityBlocks: [before] },
+        replaced: { kind: "block", block: before },
+        next: { kind: "block", block: { ...before, id: "b2", endsOn: "2026-12-27" } },
+      });
+      expect(found).toBeNull();
     });
 
     it("gives back a guest on a date the new block skips or does not repeat on", async () => {

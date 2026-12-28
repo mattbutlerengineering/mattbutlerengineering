@@ -82,7 +82,7 @@ function opensAgain(replaced: ClosureTargetV2, next: ClosureTargetV2): boolean {
 /** Whether `block` still closes a booking that starts at `startTime` on service date `date`. */
 function blockClosesBooking(
   block: AvailabilityBlock,
-  booking: { date: Date; startTime: Date },
+  booking: { date: Date; startTime: Date; endTime: Date },
   timezone: string
 ): boolean {
   const date = booking.date.toISOString().slice(0, 10);
@@ -91,7 +91,13 @@ function blockClosesBooking(
   const local = localDateTimeOf(booking.startTime, timezone);
   const days = Math.round((Date.parse(local.date) - Date.parse(date)) / 86_400_000);
   const minute = local.minute + days * 1440;
-  return block.window.from <= minute && minute < block.window.to;
+  // A booking that starts before the hours and runs into them is still closed, as in the impact
+  // preview; a tonight stop-window only stops new seatings, so it judges the start alone.
+  const stopsSeatingsOnly = block.source === "tonight";
+  const length = stopsSeatingsOnly
+    ? 1
+    : Math.max(1, Math.round((booking.endTime.getTime() - booking.startTime.getTime()) / 60_000));
+  return block.window.from < minute + length && minute < block.window.to;
 }
 
 /**
@@ -139,7 +145,7 @@ export async function givenBackGuestsV2(
           },
         },
       },
-      select: { id: true, reservation: { select: { date: true, startTime: true } } },
+      select: { id: true, reservation: { select: { date: true, startTime: true, endTime: true } } },
     });
     const freed =
       sameTarget && next.kind === "block"
