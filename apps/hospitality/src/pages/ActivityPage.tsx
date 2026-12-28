@@ -19,6 +19,7 @@ import { ErrorRetryBanner } from "../components/ErrorRetryBanner.js";
 import { useVenue } from "../contexts/VenueContext.js";
 import { useActivity } from "../hooks/useActivity.js";
 import { useSSEStatus } from "../hooks/useSSESync.js";
+import { useStaffTonight } from "../hooks/useStaffTonight.js";
 import { useNow } from "../hooks/useNow.js";
 import { availabilityPath } from "../components/availability/availability-address.js";
 import { describeApiError } from "../lib/describe-api-error.js";
@@ -122,7 +123,8 @@ export function ActivityPage() {
   // Sync draft when URL changes externally (e.g. Clear filters or navigation).
   if (syncedUrlQuery !== urlQuery) {
     setSyncedUrlQuery(urlQuery);
-    setSearchDraft(urlQuery);
+    // The page's own search trims what is typed: "john " must keep its space for the next word.
+    if (searchDraft.trim() !== urlQuery) setSearchDraft(urlQuery);
   }
 
   const updateParams = useCallback(
@@ -147,7 +149,7 @@ export function ActivityPage() {
 
   // Debounce search query into URL params.
   useEffect(() => {
-    if (searchDraft === urlQuery) return;
+    if (searchDraft.trim() === urlQuery) return;
     const handle = window.setTimeout(() => {
       updateParams({ q: searchDraft.trim() || null });
     }, SEARCH_DEBOUNCE_MS);
@@ -156,12 +158,15 @@ export function ActivityPage() {
 
   const timeZone = selectedVenue?.ianaTimezone;
   const todayKey = venueDate(now, timeZone);
+  // Past midnight a late service is still tonight, so its evening stays in the log.
+  const { serviceDate } = useStaffTonight(selectedVenueId);
+  const tonightFrom = serviceDate && serviceDate < todayKey ? serviceDate : todayKey;
   const yesterdayKey = addDays(todayKey, -1);
 
   const effectiveDates = useMemo(() => {
     switch (preset) {
       case "tonight":
-        return { from: todayKey, to: todayKey };
+        return { from: tonightFrom, to: todayKey };
       case "7d":
         return { from: addDays(todayKey, -6), to: todayKey };
       case "30d":
@@ -171,7 +176,7 @@ export function ActivityPage() {
       case "all":
         return { from: undefined, to: undefined };
     }
-  }, [preset, todayKey, customFrom, customTo]);
+  }, [preset, tonightFrom, todayKey, customFrom, customTo]);
 
   const venueGroupId = selectedVenue?.venueGroupId ?? undefined;
 
