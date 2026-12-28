@@ -1,12 +1,3 @@
-## 2026-12-08
-
-**queueEfficiency:** composite 0.902 (baseline n/a) — healthy
-**Difficulty distribution:** size:xs:49, size:s:60, size:m:22, size:l:12
-**Issues filed:** 0
-
-**context:** median 127k tokens/worker, n=23 (prior 204k, -38%) · prompt 126 KB
-**tooling:** nothing new — searched Claude Code changelog (compaction/worktrees/subagents) and skill progressive disclosure/tool search; no official, dated 2026-12 change with a concrete, measurable effect on this queue found (skill-search parity with Tool Search is proposed in a user-filed GitHub issue, not shipped).
-
 ## 2026-12-08 — mbe-ui-quality
 
 - **State:** `state.mjs checkout` source `branch` (`ui-quality/ledger` existed; merged `origin/main` 801649a, `metrics/ui-quality-ledger.jsonl` resolved by rule).
@@ -1344,3 +1335,55 @@ none this run (0 `agent-skip`).
 **Skill proposals:** not run — today is Sunday, not the configured Friday extraction day
 **Fix-protocol PRs:** none opened — no regression surfaced this fire to root-cause or fix; no finding reached section 4 either.
 **Issues filed:** 0
+
+## 2026-12-28 — mbe-evening (progress-tracker)
+
+### Metrics (7d)
+
+| Metric                 | Value                                                                                                                                                                                                                                                                                                                                                                                                                              | Status                                           |
+| ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------ |
+| Created                | 62 (audit 13 + ci-fix 49)                                                                                                                                                                                                                                                                                                                                                                                                          | -                                                |
+| Closed                 | 65 (audit 12 + ci-fix 53)                                                                                                                                                                                                                                                                                                                                                                                                          | -                                                |
+| Closure Rate           | 104.8%                                                                                                                                                                                                                                                                                                                                                                                                                             | green (>80%)                                     |
+| Time-to-Close          | median 4.9h, mean 16.4h (n=65)                                                                                                                                                                                                                                                                                                                                                                                                     | green (<24h)                                     |
+| Agent Success          | 2/(2+0) = 100% (2 open `has-pr`, 0 open `agent-failed`)                                                                                                                                                                                                                                                                                                                                                                            | green (>70%)                                     |
+| CI Pass                | 13/13 = 100.0% (last 50 `main` runs, 37 `skipped` excluded, 0 failures)                                                                                                                                                                                                                                                                                                                                                            | green (>95%)                                     |
+| Queue (ready)          | 4 (all opened today, 2026-12-28)                                                                                                                                                                                                                                                                                                                                                                                                   | green (<5)                                       |
+| Stale ready (>7d)      | 0                                                                                                                                                                                                                                                                                                                                                                                                                                  | green                                            |
+| Blocked (agent-failed) | 0                                                                                                                                                                                                                                                                                                                                                                                                                                  | green                                            |
+| Skipped (agent-skip)   | 0                                                                                                                                                                                                                                                                                                                                                                                                                                  | green                                            |
+| Daily/7d Spend         | $0 attributed via `agentCost` sensor (`.claude/agent-spend/sessions.jsonl` has zero rows in the 7d window — newest row is dated 2026-12-18) — queue-worker side is **unknown**, not $0: 355 `queue-telemetry.jsonl` rows claimed in 7d, only 28 carry `subagent_tokens` (1,391,799 total, identical to 2026-12-27's figure), and none of the 327 rows claimed after 2026-12-27T00:44Z carry a token count (`no-ledger-row`, #5885) | reported per the skill's rule, not rounded to $0 |
+| Cost/Issue             | unknown (same reason)                                                                                                                                                                                                                                                                                                                                                                                                              | -                                                |
+| Merged PRs (7d)        | 49 (first 50-row page of closed PRs sorted by `updated`, all `merged_at != null`)                                                                                                                                                                                                                                                                                                                                                  | -                                                |
+| Reverts (7d)           | 0                                                                                                                                                                                                                                                                                                                                                                                                                                  | well under >3/week                               |
+
+### Patterns
+
+- Queue (`ready`) sits at 4, all four opened within the last hour (2026-12-28T00:00–01:11Z) — a fresh intake burst, not a backlog; `mbe-feature-drain` (#12865) has a full day to work it before the 5-item threshold would even matter.
+- `agent-failed` and `agent-skip` both empty again; no recurring failure type to report.
+- Closure rate stayed over 100% (104.8% vs 103.2% on 2026-12-27) with sub-5h median time-to-close — the backlog continues shrinking faster than it grows.
+- The queue-worker token ledger gap is unchanged in substance from 2026-12-27 (same already-tracked `no-ledger-row`, #5885) but the token-bearing row count has not grown since that entry — the newest row with a non-null `subagent_tokens` is still 2026-12-27T00:44Z, ~24.5h stale, while 327 newer rows (through 2026-12-27T17:06Z) carry none. This reads as the reconciler/collector side of #5885, not a new regression; `optimize-implement-queue`'s Step 3b below measures the same gap from the context-budget angle.
+- CI reads 100% on a 50-run spot-check (13 `success`/0 `failure`), same green reading as prior days; the window is narrow (high CI volume on this repo), so this is a spot-check, not a true 7d rate.
+
+### Recommendations
+
+- None — all tracked metrics are green; the token-ledger gap is already tracked under #5885 and does not meet the 3+-day-consistent bar for a new meta-improvement issue (it is a continuation of yesterday's same observation, not a new pattern).
+
+### Skipped Issues
+
+none this run (0 `agent-skip`).
+
+## 2026-12-28
+
+**queueEfficiency:** composite 0.920 (baseline n/a) — healthy
+**Difficulty distribution:** size:xs:366, size:s:20, size:xl:2, size:l:4, size:m:16
+**Issues filed:** 0
+
+**context:** median 139k tokens/worker, n=10 (prior 217k, -36%) · prompt 15 KB
+**Biggest context cost (from data):** the largest prompt file is `.claude/implement-queue.md` at 14,610 bytes (plugin skill dir unavailable in this cloud session — `idea-to-prod` loads locally only, #6332, so its `SKILL.md`/`references/*` sizes can't be measured here). The largest worker row is still PR #14114 at 177,784 subagent tokens, same as 2026-12-27 — no `queue-telemetry.jsonl` row has carried a non-null `subagent_tokens` since 2026-12-27T00:44Z (see progress-tracker's Patterns above), so the `n=10` recent window and its -36% delta are unchanged from yesterday's reading, not a fresh measurement.
+**tooling:** nothing new that meets the bar. Checked: (1) [Claude Code changelog](https://code.claude.com/docs/en/changelog) — newest official entries are Dec-16 ("bug fixes and reliability improvements", no detail), Dec-15 (VSCode bubble UI, extension-only) and Dec-11 (`sandbox.allowNewRepositories`, macOS-only); none names a concrete change with a measurable effect on this Linux cloud queue. (2) Subagents/worktree/compaction search turned up only third-party blog overviews of features already in use here (subagent isolation, `/compact`); no official doc confirms a new lever this queue doesn't already use. Third search skipped — nothing from the first two raised a concrete-enough lead to chase further within the 3-search cap.
+**Step 3d (file-or-fix, max 1):** no action taken — `report.regressed` is `false` (context improved, not regressed) and no tooling finding named a concrete, applicable change.
+**Step 4 (regression triage):** not run — `sensorResult.regressions` is `[]` (sensor available, no flagged regression this run), so `isRealRegression` has nothing to triage. 0 issues filed under this step.
+**Step 5 (async eval):** fired detached per the skill (never awaited synchronously) — see below.
+`nohup node tools/cli/dist/index.js agent eval --adapter agy > <scratchpad>/queue-eval.log 2>&1 &`, disowned, pid 2449.
+**Issues filed:** 0 (no regression, no tooling finding cleared the Step 3d bar).
