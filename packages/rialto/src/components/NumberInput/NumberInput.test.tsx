@@ -616,3 +616,16 @@ describe("NumberInput — Enter in a form", () => {
     expect(onSubmit).toHaveBeenCalledWith(99);
   });
 });
+
+describe("NumberInput — only the primary button steps (#14557)", () => {
+  it.each([
+    ["middle", 1],
+    ["right", 2],
+  ])("ignores a %s click on either stepper", (_name, button) => {
+    const onChange = vi.fn();
+    render(<NumberInput label="Qty" value={5} onChange={onChange} />);
+    fireEvent.pointerDown(screen.getByLabelText("Increase"), { button });
+    fireEvent.pointerDown(screen.getByLabelText("Decrease"), { button });
+    expect(onChange).not.toHaveBeenCalled();
+  });
+});
