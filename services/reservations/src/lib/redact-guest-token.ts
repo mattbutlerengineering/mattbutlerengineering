@@ -28,16 +28,12 @@ function scrubValue(value: unknown, depth: number, seen: WeakSet<object>): unkno
   seen.add(value);
 
   if (value instanceof Error) {
-    const redactedMessage = redactGuestAgentTokenString(value.message);
-    const redactedStack =
-      typeof value.stack === "string" ? redactGuestAgentTokenString(value.stack) : undefined;
-    if (redactedMessage === value.message && redactedStack === value.stack) {
-      return value;
-    }
     const copy: Record<string, unknown> = {
       type: value.name,
-      message: redactedMessage,
-      ...(redactedStack !== undefined ? { stack: redactedStack } : {}),
+      message: redactGuestAgentTokenString(value.message),
+      ...(typeof value.stack === "string"
+        ? { stack: redactGuestAgentTokenString(value.stack) }
+        : {}),
     };
     for (const [k, v] of Object.entries(value)) {
       copy[k] = scrubValue(v, depth + 1, seen);

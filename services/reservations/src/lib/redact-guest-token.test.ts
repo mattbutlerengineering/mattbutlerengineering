@@ -89,4 +89,27 @@ describe("withGuestAgentTokenRedaction", () => {
 
     expect(() => callLogMethod(result, [circular])).not.toThrow();
   });
+
+  it("redacts a token on a non-message/stack Error property even when message and stack are clean", () => {
+    const result = withGuestAgentTokenRedaction(undefined);
+    const err = new Error("boom");
+    (err as unknown as Record<string, unknown>).context = { token: TOKEN };
+
+    const method = callLogMethod(result, [{ err }]);
+
+    const [scrubbedArgs] = method.mock.calls[0] as [unknown[]];
+    expect(JSON.stringify(scrubbedArgs)).not.toContain(TOKEN);
+  });
+
+  it("omits the stack property when an Error has no string stack", () => {
+    const result = withGuestAgentTokenRedaction(undefined);
+    const err = new Error(`boom ${TOKEN}`);
+    (err as unknown as Record<string, unknown>).stack = undefined;
+
+    const method = callLogMethod(result, [{ err }]);
+
+    const [scrubbedArg] = method.mock.calls[0] as [{ err: Record<string, unknown> }];
+    expect(scrubbedArg.err).not.toHaveProperty("stack");
+    expect(scrubbedArg.err.message).toBe("boom [REDACTED:mbe_gat]");
+  });
 });
