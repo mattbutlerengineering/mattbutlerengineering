@@ -105,7 +105,8 @@ export function AvailabilitySchedulesPage() {
   const configQuery = useAvailabilityConfigV2({ venueId: scope.venueId });
   const saveConfig = useSaveAvailabilityConfigV2();
 
-  const [edits, setEdits] = useState<ServiceRowEdits | null>(null);
+  const [unsaved, setUnsaved] = useState<{ venueId: string; edits: ServiceRowEdits } | null>(null);
+  const edits = unsaved?.venueId === scope.venueId ? unsaved.edits : null;
   const [editingCell, setEditingCell] = useState<EditingCell | null>(null);
   const [futureOpen, setFutureOpen] = useState(false);
   const [futureName, setFutureName] = useState("");
@@ -173,7 +174,9 @@ export function AvailabilitySchedulesPage() {
   };
 
   const keepEdits = (rows: readonly WeeklyScheduleService[]) => {
-    if (v2) setEdits(serviceRowEdits(v2.config.weeklyScheduleServices, rows));
+    if (!scope.venueId || !v2) return;
+    const next = serviceRowEdits(v2.config.weeklyScheduleServices, rows);
+    setUnsaved(next && { venueId: scope.venueId, edits: next });
   };
 
   const applyCellEdit = () => {
@@ -226,9 +229,18 @@ export function AvailabilitySchedulesPage() {
   };
 
   const handleSaveMatrix = async () => {
-    if (!scope.venueId || !v2 || !edits) return;
+    if (!scope.venueId || !v2 || !effectiveConfig || !edits) return;
     setError(null);
-    const { changed, removedIds } = edits;
+    // Compared again with what is stored now, which may have moved since the edits were made.
+    const current = serviceRowEdits(
+      v2.config.weeklyScheduleServices,
+      effectiveConfig.weeklyScheduleServices
+    );
+    if (!current) {
+      setUnsaved(null);
+      return;
+    }
+    const { changed, removedIds } = current;
     try {
       await saveConfig.mutateAsync({
         venueId: scope.venueId,
@@ -240,7 +252,7 @@ export function AvailabilitySchedulesPage() {
           },
         },
       });
-      setEdits(null);
+      setUnsaved(null);
       toast({ title: t("availabilityV2.schedules.saved"), variant: "success" });
     } catch (err) {
       setError(describeV2Refusal(err, t("alertTitle.saveFailed")));

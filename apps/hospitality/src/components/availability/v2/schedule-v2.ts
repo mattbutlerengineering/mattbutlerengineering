@@ -110,17 +110,24 @@ export function serviceRowEdits(
   return changed.length === 0 && removedIds.length === 0 ? null : { changed, removedIds };
 }
 
-/** `stored` with the edits made on it: rows stored since the edits began stay as they are. */
+const slotOf = (row: WeeklyScheduleService) =>
+  `${row.weeklyScheduleId}:${row.venueServiceId}:${row.weekday}`;
+
+/**
+ * `stored` with the edits made on it: rows stored since the edits began stay as they are. A slot
+ * holds one row, so an edit whose slot someone else has filled since is written to their row.
+ */
 export function applyServiceRowEdits(
   stored: readonly WeeklyScheduleService[],
   edits: ServiceRowEdits
 ): WeeklyScheduleService[] {
   const removed = new Set(edits.removedIds);
-  const changedById = new Map(edits.changed.map((row) => [row.id, row]));
-  const storedIds = new Set(stored.map((row) => row.id));
+  const changed = new Map(edits.changed.map((row) => [slotOf(row), row]));
+  const kept = stored.filter((row) => !removed.has(row.id));
+  const filled = new Set(kept.map(slotOf));
   return [
-    ...stored.filter((row) => !removed.has(row.id)).map((row) => changedById.get(row.id) ?? row),
-    ...edits.changed.filter((row) => !storedIds.has(row.id)),
+    ...kept.map((row) => ({ ...(changed.get(slotOf(row)) ?? row), id: row.id })),
+    ...edits.changed.filter((row) => !filled.has(slotOf(row))),
   ];
 }
 
