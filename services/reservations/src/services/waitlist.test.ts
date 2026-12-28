@@ -813,7 +813,9 @@ describe("waitlistService", () => {
     const sat = () =>
       vi
         .mocked(prisma.tableEvent.findMany)
-        .mockResolvedValueOnce([{ tableId: "t1", reservationId: "r1", createdAt: NOW }] as never);
+        .mockResolvedValueOnce([
+          { tableId: "t1", reservationId: "r1", toStatus: "OCCUPIED", createdAt: NOW },
+        ] as never);
 
     it("quotes no wait for a table whose party has left early", async () => {
       sat();
@@ -912,10 +914,10 @@ describe("waitlistService", () => {
         vi
           .mocked(prisma.tableEvent.findMany)
           .mockResolvedValueOnce([
-            { tableId: "t1", reservationId: null, createdAt: NOW, ...event },
+            { tableId: "t1", toStatus: "OCCUPIED", createdAt: NOW, ...event },
           ] as never);
       for (const status of ["DIRTY", "AVAILABLE"]) {
-        seated({});
+        seated({ reservationId: "r1" });
         expect(await listed([{ ...twoTop, status }], [running])).toEqual(["two"]);
         // Sat down early, so before the booking began.
         const early = new Date(NOW.getTime() - 50 * 60_000);
@@ -925,10 +927,12 @@ describe("waitlistService", () => {
         seated({ reservationId: "r0", createdAt: early });
         expect(await listed([{ ...twoTop, status }], [running])).toEqual([]);
       }
-      // Another booking's party sat here meanwhile; that says nothing about this one.
-      seated({ reservationId: "r0" });
-      expect(await listed([{ ...twoTop, status: "AVAILABLE" }], [running])).toEqual([]);
-      seated({});
+      // Other guests sat here meanwhile; that says nothing about this booking's.
+      for (const reservationId of ["r0", null]) {
+        seated({ reservationId });
+        expect(await listed([{ ...twoTop, status: "AVAILABLE" }], [running])).toEqual([]);
+      }
+      seated({ reservationId: "r1" });
       expect(await listed([{ ...twoTop, status: "OCCUPIED" }], [running])).toEqual([]);
     });
 

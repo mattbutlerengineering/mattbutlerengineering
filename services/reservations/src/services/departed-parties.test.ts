@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { departuresOf, loadTaken, type SittingBooking } from "./departed-parties.js";
+import { checkTableConflict } from "./slot-rules.js";
 
 const NOW = new Date("2026-12-15T19:00:00Z");
 const at = (minutes: number) => new Date(NOW.getTime() + minutes * 60_000);
@@ -65,6 +66,27 @@ describe("departuresOf (#14357)", () => {
     expect(await departureOf([seated(-35, null), cleared(-32)])).toBeUndefined();
   });
 
+  it("does not take other guests seated at a late party's table for that party", async () => {
+    // A walk-in sat here after the booking's time, and was cleared.
+    expect(await departureOf([seated(-25, null), cleared(-5)])).toBeUndefined();
+    expect(await departureOf([seated(-25, "r2"), cleared(-5)])).toBeUndefined();
+  });
+
+  it("still knows a party seated hours ahead of its time", async () => {
+    const booked = { startTime: at(-5), endTime: at(85) };
+    const rows = [seated(-125), cleared(-85)];
+    const client = {
+      table: { findMany: vi.fn(async () => [{ id: "t1", status: "AVAILABLE" }]) },
+      tableEvent: {
+        findMany: vi.fn(async ({ where }: { where: { createdAt: { gte: Date } } }) =>
+          rows.filter((e) => e.createdAt >= where.createdAt.gte)
+        ),
+      },
+    } as never;
+    const b = booking(booked);
+    expect((await departuresOf(client, "v1", NOW, [b])).get(b)).toMatchObject({ leftAt: at(-85) });
+  });
+
   it("counts a party still at its table, also when it is seated again after a clear by mistake", async () => {
     expect(await departureOf([seated(-28)], {}, { t1: "OCCUPIED" })).toBeUndefined();
     const again = [seated(-28), cleared(-10), seated(-8, null)];
@@ -112,6 +134,12 @@ describe("loadTaken", () => {
     const events = [seated(-28), cleared(-5)];
     const [taken] = await loadTaken(db(events), "v1", NOW, [row]);
     expect(taken).toMatchObject({ startTime: at(-30), endTime: at(-5), partySize: 2 });
+  });
+
+  it("frees the table of a party that left before its time from now on", async () => {
+    const early = { ...row, startTime: at(5), endTime: at(95) };
+    const [taken] = await loadTaken(db([seated(-45), cleared(-2)]), "v1", NOW, [early]);
+    expect(checkTableConflict("t1", NOW, at(90), [taken!], [], NOW)).toBe(false);
   });
 
   it("holds only the table a joined party is still at", async () => {

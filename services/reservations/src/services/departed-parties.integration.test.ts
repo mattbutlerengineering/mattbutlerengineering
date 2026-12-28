@@ -100,4 +100,27 @@ describe.skipIf(!DATABASE_URL)("a party that leaves early frees its table (real 
       expect(data.find((r) => r.id === first.reservation.id)?.leftTableIds).toBeUndefined();
     });
   });
+
+  it("keeps a late guest's table theirs after a walk-in sat there and left", async () => {
+    await inVenue(async () => {
+      const table = await newTable("T3");
+      const start = new Date(Date.now() - 10 * 60_000);
+      await prisma.reservation.create({
+        data: {
+          venueId,
+          tableId: table,
+          date: new Date(start.toISOString().slice(0, 10)),
+          startTime: start,
+          endTime: new Date(start.getTime() + 90 * 60_000),
+          partySize: 2,
+          guestName: "Ivy",
+          status: "CONFIRMED",
+        },
+      });
+      await tableService.updateStatus(table, "OCCUPIED");
+      await clear(table);
+
+      expect((await seat(table, "Jo")).success).toBe(false);
+    });
+  });
 });

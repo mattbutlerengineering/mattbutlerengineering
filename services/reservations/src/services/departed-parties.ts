@@ -4,6 +4,8 @@ import { tableTakenUntil, type ReservationSlim } from "./slot-rules.js";
 const MS_PER_MINUTE = 60_000;
 /** How long before its time a party may be seated: the arrivals list offers Seat this early. */
 const SEATED_AHEAD_MS = 90 * MS_PER_MINUTE;
+/** How far back the history is read: well past the longest sitting. */
+const HISTORY_MS = 24 * 60 * MS_PER_MINUTE;
 
 type DeparturesClient = Pick<Prisma.TransactionClient, "table" | "tableEvent">;
 
@@ -28,7 +30,7 @@ export interface Departure {
 /**
  * The bookings under way whose party sat down and has left some or all of its tables (#14357). A
  * booking keeps its planned end when guests leave early, so this reads the table history instead:
- * the party was seated at the table, and the table is no longer in use. Seating the table again, as
+ * the party was seated at the table for this booking, and the table is no longer in use. Seating the table again, as
  * after a clear by mistake, takes that back.
  */
 export async function departuresOf<T extends SittingBooking>(
@@ -43,7 +45,7 @@ export async function departuresOf<T extends SittingBooking>(
   if (underway.length === 0) return new Map();
 
   const tableIds = [...new Set(underway.flatMap(tablesOf))];
-  const earliest = Math.min(now.getTime(), ...underway.map((b) => b.startTime.getTime()));
+  const ids = underway.flatMap((b) => (b.id ? [b.id] : []));
   const [tables, events] = await Promise.all([
     known ??
       db.table.findMany({
@@ -54,8 +56,8 @@ export async function departuresOf<T extends SittingBooking>(
       where: {
         venueId,
         tableId: { in: tableIds },
-        toStatus: { in: ["OCCUPIED", "DIRTY"] },
-        createdAt: { gte: new Date(earliest - SEATED_AHEAD_MS) },
+        OR: [{ toStatus: "OCCUPIED", reservationId: { in: ids } }, { toStatus: "DIRTY" }],
+        createdAt: { gte: new Date(now.getTime() - HISTORY_MS) },
       },
       orderBy: { createdAt: "asc" },
       select: { tableId: true, reservationId: true, toStatus: true, createdAt: true },
@@ -67,12 +69,9 @@ export async function departuresOf<T extends SittingBooking>(
   const clearedAt = (booking: T, tableId: string): Date | null => {
     if (inUse.has(tableId)) return null;
     const here = events.filter((e) => e.tableId === tableId);
+    // Only a sitting recorded for this booking counts: other guests may use a late party's table.
     const sat = here
-      .filter(
-        (e) =>
-          e.toStatus !== "DIRTY" &&
-          (e.reservationId ? e.reservationId === booking.id : e.createdAt >= booking.startTime)
-      )
+      .filter((e) => e.toStatus === "OCCUPIED" && e.reservationId === booking.id)
       .at(-1);
     if (!sat) return null;
     const cleared = here.find((e) => e.toStatus === "DIRTY" && e.createdAt >= sat.createdAt);
