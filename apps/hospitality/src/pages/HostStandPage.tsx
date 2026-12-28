@@ -77,7 +77,7 @@ function tableLabel(table: Table): string {
  */
 function activeReservationForTable(
   reservations: readonly Reservation[] | undefined,
-  { id: tableId, status }: Pick<Table, "id" | "status">,
+  { id: tableId, status, updatedAt }: Pick<Table, "id" | "status" | "updatedAt">,
   now: Date
 ): Reservation | null {
   if (!reservations) return null;
@@ -94,14 +94,16 @@ function activeReservationForTable(
           (r) => !r.leftTableIds?.includes(tableId) && !(Date.parse(r.endTime) < nowMs)
         );
   if (relevant.length === 0) return null;
-  const current = relevant.find((r) => {
+  const current = relevant.filter((r) => {
     const start = Date.parse(r.startTime);
     const end = Date.parse(r.endTime);
     return !Number.isNaN(start) && !Number.isNaN(end) && start <= nowMs && nowMs <= end;
   });
-  if (current) return current;
-  return [...relevant].sort(
-    (a, b) => Math.abs(Date.parse(a.startTime) - nowMs) - Math.abs(Date.parse(b.startTime) - nowMs)
+  // An occupied table belongs to the booking that starts nearest to when it was taken.
+  const takenAt = status === "OCCUPIED" ? Date.parse(updatedAt) : NaN;
+  const from = Number.isNaN(takenAt) ? nowMs : takenAt;
+  return [...(current.length > 0 ? current : relevant)].sort(
+    (a, b) => Math.abs(Date.parse(a.startTime) - from) - Math.abs(Date.parse(b.startTime) - from)
   )[0]!;
 }
 
@@ -202,7 +204,9 @@ export function HostStandPage() {
     selectedTable?.status === "AVAILABLE" &&
     selectedTableReservation &&
     Date.parse(selectedTableReservation.startTime) <= now.getTime() + ARRIVAL_WINDOW_MS
-      ? (tables.data ?? []).find((table) => table.id === selectedTableReservation.tableId)
+      ? (tables.data ?? []).find(
+          (table) => table.id === selectedTableReservation.tableId && table.status === "AVAILABLE"
+        )
       : undefined;
   const { seat } = useSeatWaitlistEntry();
   const { text } = useTextGuest();
@@ -468,15 +472,16 @@ export function HostStandPage() {
 
   const displayStatuses = useMemo(() => {
     const next = floorStatuses(planTables, reservations.data ?? [], now);
-    // Offline, a table the lists call free keeps the last status the feed gave it (#4216).
-    if (isStale) {
+    // Until the bookings are known, the feed says which free tables are spoken for. After that the
+    // lists do, offline too: they are kept while the feed is down (#4216).
+    if (!reservations.data) {
       for (const [id, shown] of next) {
         if (shown === "available") next.set(id, statuses.get(id) ?? shown);
       }
     }
     for (const id of optimistic) next.set(id, "seated");
     return next;
-  }, [isStale, statuses, planTables, reservations.data, now, optimistic]);
+  }, [statuses, planTables, reservations.data, now, optimistic]);
 
   const activeParty = useMemo(() => {
     if (seatDrag.drag) return { kind: "waitlist" as const, entry: seatDrag.drag.entry };

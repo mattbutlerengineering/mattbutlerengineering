@@ -281,8 +281,16 @@ describe("HostStandPage", () => {
     });
   });
 
-  it("keeps the last-known status while offline (#4216)", () => {
-    h.statuses.mockReturnValue({ statuses: new Map([["t1", "reserved"]]), isStale: true });
+  it("keeps the last-known colours while offline (#4216)", () => {
+    // The feed counts a booking as seated until its planned end; the lists know the table is free.
+    h.statuses.mockReturnValue({ statuses: new Map([["t1", "seated"]]), isStale: true });
+    renderPage();
+    expect(screen.getByTestId("canvas").dataset.t1Status).toBe("available");
+  });
+
+  it("shows what the feed says of a free table until the bookings are known", () => {
+    h.statuses.mockReturnValue({ statuses: new Map([["t1", "reserved"]]), isStale: false });
+    h.reservations.mockReturnValue({ ...ok([]), data: undefined });
     renderPage();
     expect(screen.getByTestId("canvas").dataset.t1Status).toBe("reserved");
   });
@@ -917,11 +925,11 @@ describe("HostStandPage", () => {
         endTime: at(85),
         ...over,
       });
-      const open = async (...bookings: object[]) => {
+      const open = async (bookings: object[], tables: Record<string, object> = {}) => {
         h.tables.mockReturnValue(
           ok([
-            { ...table, status: "AVAILABLE" },
-            { ...table, id: "t9", tableNumber: "9", status: "AVAILABLE" },
+            { ...table, status: "AVAILABLE", ...tables.t1 },
+            { ...table, id: "t9", tableNumber: "9", status: "AVAILABLE", ...tables.t9 },
           ])
         );
         h.reservations.mockReturnValue(ok(bookings));
@@ -938,7 +946,7 @@ describe("HostStandPage", () => {
       });
 
       it("seats the booked guest, and keeps the walk-in choice", async () => {
-        await open(guest());
+        await open([guest()]);
         expect(screen.getByRole("button", { name: "Seat walk-in" })).toBeInTheDocument();
         await userEvent.click(seatGuest()!);
         await confirm();
@@ -949,7 +957,7 @@ describe("HostStandPage", () => {
       });
 
       it("keeps a joined party at its own tables", async () => {
-        await open(guest({ tableId: "t9", combinedTableIds: ["t9", "t1"] }));
+        await open([guest({ tableId: "t9", combinedTableIds: ["t9", "t1"] })]);
         await userEvent.click(seatGuest()!);
         await confirm();
         expect(h.seatReservation).toHaveBeenCalledWith(
@@ -959,18 +967,41 @@ describe("HostStandPage", () => {
       });
 
       it("does not offer a guest who is hours away", async () => {
-        await open(guest({ startTime: at(180), endTime: at(270) }));
+        await open([guest({ startTime: at(180), endTime: at(270) })]);
         expect(drawer().getByText("Elena Rostova")).toBeInTheDocument();
         expect(seatGuest()).toBeNull();
       });
 
+      it("offers no seat while the joined party's own table is not free", async () => {
+        const joined = guest({ tableId: "t9", combinedTableIds: ["t9", "t1"] });
+        await open([joined], { t9: { status: "DIRTY" } });
+        expect(drawer().getByText("Elena Rostova")).toBeInTheDocument();
+        expect(seatGuest()).toBeNull();
+      });
+
+      it("shows who sits there now, not the party that left before them", async () => {
+        const now = { id: "r2", startTime: at(-20), endTime: at(70), guestName: "Walk In" };
+        await open([guest({ startTime: at(-60), endTime: at(30) }), guest(now)], {
+          t1: { status: "OCCUPIED", updatedAt: at(-20) },
+        });
+        expect(drawer().getByText("Walk In")).toBeInTheDocument();
+      });
+
+      it("shows the late guest who sits there, not the one due after them", async () => {
+        const due = { id: "r2", startTime: at(-2), endTime: at(88), guestName: "Due Next" };
+        await open([guest({ startTime: at(-60), endTime: at(5) }), guest(due)], {
+          t1: { status: "OCCUPIED", updatedAt: at(-40) },
+        });
+        expect(drawer().getByText("Elena Rostova")).toBeInTheDocument();
+      });
+
       it("shows the next guest once a party has left or its booking is over", async () => {
         const next = { id: "r2", startTime: at(60), endTime: at(150), guestName: "Next Guest" };
-        await open(
+        await open([
           guest({ leftTableIds: ["t1"] }),
           guest({ id: "r0", startTime: at(-100), endTime: at(-10) }),
-          guest(next)
-        );
+          guest(next),
+        ]);
         expect(drawer().getByText("Next Guest")).toBeInTheDocument();
       });
     });
