@@ -24,6 +24,7 @@ const h = vi.hoisted(() => ({
     floorPlan: { findUnique: vi.fn(), findFirst: vi.fn(), findMany: vi.fn() },
     guest: { findMany: vi.fn() },
     guestWinBack: { findMany: vi.fn() },
+    reservation: { findMany: vi.fn() },
     // The staff hold routes resolve the hold's venue for requireVenueAccess
     // and the confirm's venue context (holdService.getVenueId).
     reservationHold: { findUnique: vi.fn() },
@@ -939,6 +940,10 @@ describe("reservation transitions — effects per entry point", () => {
         },
       ]);
       h.prisma.guestWinBack.findMany.mockResolvedValue([]);
+      h.prisma.reservation.findMany.mockResolvedValue([]);
+      h.prisma.$transaction.mockImplementation(async (fn: (tx: unknown) => unknown) =>
+        fn({ $executeRaw: vi.fn(), $executeRawUnsafe: vi.fn(), ...h.prisma })
+      );
       const response = await send({
         method: "GET",
         url: `${API_V1}/guests/lapsing?venueId=venue-1`,
