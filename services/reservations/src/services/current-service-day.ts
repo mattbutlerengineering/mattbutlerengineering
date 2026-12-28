@@ -15,13 +15,16 @@ const MINUTES_PER_DAY = 24 * 60;
 async function loadHours(venueId: string, now: Date, withoutId?: string) {
   const stateV2 = await loadConfigStateV2(prisma, venueId, now);
   if (!stateV2) return null;
+  const { effective } = stateV2;
   return {
     timezone: stateV2.timezone,
     config: {
-      ...stateV2.effective,
-      dateExceptions: (stateV2.effective.dateExceptions ?? []).filter((e) => e.id !== withoutId),
+      ...effective,
+      ...(withoutId
+        ? { dateExceptions: (effective.dateExceptions ?? []).filter((e) => e.id !== withoutId) }
+        : {}),
       availabilityBlocks: expandSectionBlocks(
-        stateV2.effective.availabilityBlocks,
+        effective.availabilityBlocks,
         stateV2.sectionMembership
       ),
     },
