@@ -259,7 +259,8 @@ export function SlotAlertManageView({
   const windowLabel = formatSlotAlertWindow(
     currentAlert.windowStartMin,
     currentAlert.windowEndMin,
-    t
+    t,
+    format.formatLocalTime
   );
   const offerEnded = claimOutcome?.kind === "already_claimed" || claimOutcome?.kind === "expired";
   const isWaiting = currentAlert.status === "WAITING";

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { renderHook, act } from "@testing-library/react";
+import { renderHook, act, screen } from "@testing-library/react";
 import { createElement, type ReactNode } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ToastProvider } from "@mattbutlerengineering/rialto";
@@ -386,6 +386,25 @@ describe("useSSEEventFeed — event feed via context", () => {
     expect(result.current.feed).toHaveLength(1);
     expect(result.current.feed[0]?.type).toBe("reservation:created");
   });
+
+  it.each(["reservation:created", "reservation:cancelled"])(
+    "names the booking's day in the %s notice (#14470)",
+    async (type) => {
+      renderHook(() => useSSESync(), { wrapper: makeWrapper() });
+
+      await act(async () => {
+        simulateEvent(type, {
+          type,
+          venueId: "v1",
+          timestamp: "2026-01-01T00:00:00Z",
+          data: { id: "res-1", guestName: "Alice", startTime: "2026-10-15T12:30:00Z" },
+        });
+        await vi.dynamicImportSettled();
+      });
+
+      expect(screen.getByText(/Alice.*Thu, Oct 15, \d{1,2}:30/)).toBeInTheDocument();
+    }
+  );
 
   it("caps events at maxItems", () => {
     const { result } = renderHook(

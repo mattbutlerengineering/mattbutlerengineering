@@ -1549,7 +1549,7 @@
       "createdTitle": "Nouvelle réservation",
       "createdDescription": "{{name}} — {{time}}",
       "cancelledTitle": "Réservation annulée",
-      "cancelledDescription": "La réservation de {{name}} a été annulée"
+      "cancelledDescription": "La réservation de {{name}} pour {{time}} a été annulée"
     }
   },
   "newReservation": {
@@ -7095,7 +7095,8 @@
       "regionLabel": "État en direct des changements d’heure",
       "changedCount": "{{count}} déplacées",
       "driftCount": "{{count}} modifiées après",
-      "openChanges": "Voir les changements ({{count}})"
+      "openChanges": "Voir les changements ({{count}})",
+      "openChangesUnread": "Voir les changements"
     },
     "hostStand": {
       "regionLabel": "Avis clients de changement d’heure",

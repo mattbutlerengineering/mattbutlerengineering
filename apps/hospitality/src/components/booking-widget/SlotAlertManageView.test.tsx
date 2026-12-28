@@ -104,6 +104,17 @@ describe("SlotAlertManageView (#13122)", () => {
     vi.clearAllMocks();
   });
 
+  it("ends a window that runs to midnight at 12:00 AM (#14463)", async () => {
+    const api = makeApi();
+    api.publicVenue.slotAlertStatus.mockResolvedValue({
+      ...BASE_WAITING,
+      windowStartMin: 1260,
+      windowEndMin: 1440,
+    });
+    renderView({ api });
+    expect((await screen.findAllByText(/9:00 PM – 12:00 AM/)).length).toBeGreaterThan(0);
+  });
+
   it("shows invalid link empty state with return to search when token or venue is missing", () => {
     const api = makeApi();
     renderView({ api, manageToken: null });

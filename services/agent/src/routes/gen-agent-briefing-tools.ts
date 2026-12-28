@@ -147,7 +147,9 @@ function seatingOf(entry: BriefingEntry, timeZone: string | undefined) {
     partySize: entry.partySize,
     status: entry.status,
     guestName: entry.guestName ?? guest?.name ?? null,
-    table: entry.table?.name ?? entry.table?.tableNumber ?? null,
+    // A party on joined tables needs all of them.
+    table:
+      entry.joinedTableNames?.join(" + ") || entry.table?.name || entry.table?.tableNumber || null,
     occasion: entry.occasion,
     seatingPreference: entry.seatingPreference,
     notes: entry.notes,

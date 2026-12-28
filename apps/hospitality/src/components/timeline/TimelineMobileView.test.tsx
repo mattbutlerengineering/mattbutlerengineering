@@ -130,6 +130,14 @@ describe("TimelineMobileView", () => {
       );
     });
 
+    it("names every table of a joined party, its own first (#14467)", () => {
+      renderView({
+        reservations: [makeReservation({ combinedTableIds: ["t2", "t1"] })],
+        tables: [makeTable({ id: "t2", tableNumber: "5" }), makeTable({ tableNumber: "4" })],
+      });
+      expect(card("Alice")).toHaveAccessibleName(/ 4 \+ 5 Confirmed, table 4 \+ 5$/);
+    });
+
     it("omits the table suffix when no table is assigned", () => {
       render(
         <TimelineMobileView
