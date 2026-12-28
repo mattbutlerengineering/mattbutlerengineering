@@ -272,7 +272,7 @@ export function localToInstant(
   }
 }
 
-const UNREADABLE_TIME =
+export const UNREADABLE_TIME =
   "The date or time can't be read. Use a real date as YYYY-MM-DD and a 24-hour time as HH:MM.";
 
 /** The day after a YYYY-MM-DD date, or undefined when it isn't one. */
@@ -287,7 +287,7 @@ function nextDay(date: string): string | undefined {
  * ISO start and end for a booking given venue-local `HH:mm` times; an end at or
  * before the start is the next day. Undefined when any part is unreadable.
  */
-function reservationWindow(
+export function reservationWindow(
   date: string,
   startTime: string,
   endTime: string,
