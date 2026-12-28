@@ -41,12 +41,12 @@ export function ProposalBuilder({
 }: ProposalBuilderProps) {
   const { t } = useTranslation();
   const { currency } = useVenueFormat();
-  const { data: tables = [] } = useTables({ venueId, activeOnly: true });
+  const { data: tables = [], isLoading: tablesLoading } = useTables({ venueId, activeOnly: true });
   const { data: plans = [] } = useFloorPlans({ venueId });
   const save = useSaveEventProposal();
   const send = useSendEventProposal();
 
-  const [picked, setPicked] = useState<readonly string[]>(() => initialProposal?.tableIds ?? []);
+  const [pickedRaw, setPicked] = useState<readonly string[]>(() => initialProposal?.tableIds ?? []);
   const [lastToggled, setLastToggled] = useState<string | null>(null);
   const [startTime, setStartTime] = useState(
     () => initialProposal?.startTime ?? request.startTime ?? ""
@@ -68,6 +68,12 @@ export function ProposalBuilder({
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const submittingRef = useRef(false);
+
+  // Ids that are no longer an active table (deactivated, deleted) cannot be seen or unselected,
+  // and the server rejects them, so they are dropped once the tables have loaded (#14409).
+  const picked = tablesLoading
+    ? pickedRaw
+    : pickedRaw.filter((id) => tables.some((table) => table.id === id));
 
   const activePlan = plans.find((plan) => plan.isActive) ?? plans[0];
   const seatCount = tables

@@ -155,6 +155,37 @@ describe("ProposalBuilder", () => {
     expect(onProposalSaved).toHaveBeenCalledWith("evp-1");
   });
 
+  it("drops prefilled tables that are no longer active and does not submit them", async () => {
+    const user = userEvent.setup();
+    render(
+      <ProposalBuilder
+        request={request}
+        venueId="v1"
+        initialProposal={{ ...proposal, tableIds: ["t1", "gone"] } as never}
+      />
+    );
+    expect(screen.getByText("8 seats for a party of 20")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Save draft" }));
+    await waitFor(() => expect(saveProposal).toHaveBeenCalled());
+    expect(saveProposal.mock.calls[0]![0].body.tableIds).toEqual(["t1"]);
+  });
+
+  it("keeps the prefill while tables are still loading", async () => {
+    useTables.mockReturnValue({ data: undefined, isLoading: true });
+    const user = userEvent.setup();
+    render(
+      <ProposalBuilder
+        request={request}
+        venueId="v1"
+        initialProposal={{ ...proposal, tableIds: ["t1"] } as never}
+      />
+    );
+    expect(screen.getByRole("button", { name: "Save draft" })).toBeEnabled();
+    await user.click(screen.getByRole("button", { name: "Save draft" }));
+    await waitFor(() => expect(saveProposal).toHaveBeenCalled());
+    expect(saveProposal.mock.calls[0]![0].body.tableIds).toEqual(["t1"]);
+  });
+
   it("will not save an empty arrangement", () => {
     renderBuilder();
     expect(screen.getByRole("button", { name: "Save draft" })).toBeDisabled();
