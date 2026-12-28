@@ -390,6 +390,18 @@ describe("waitlist chat tools", () => {
   });
 
   describe("remove_from_waitlist", () => {
+    it("finds a party whose name is typed without its accents, by size when two match (#14592)", async () => {
+      api.waitlist.list.mockResolvedValue([
+        entry({ id: "w8", guestName: "José", partySize: 2 }),
+        entry({ id: "w9", guestName: "Jose", partySize: 4 }),
+      ]);
+      api.waitlist.cancel.mockResolvedValue(entry({ status: "cancelled" }));
+
+      await run("remove_from_waitlist", { guestName: "Jose", partySize: 2 });
+
+      expect(api.waitlist.cancel).toHaveBeenCalledWith("w8");
+    });
+
     it("takes the named party off the waitlist", async () => {
       api.waitlist.cancel.mockResolvedValue(entry({ status: "cancelled" }));
 

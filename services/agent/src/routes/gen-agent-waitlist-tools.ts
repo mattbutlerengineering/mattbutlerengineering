@@ -4,6 +4,7 @@ import { z } from "zod";
 import type { FastifyBaseLogger } from "fastify";
 import {
   NO_VENUE,
+  calledBy,
   failureLog,
   localTimeIn,
   readFailure,
@@ -47,11 +48,10 @@ async function findParty(
   partySize: number | undefined
 ): Promise<{ entry: WaitlistEntry } | { error: string }> {
   const entries = await api.waitlist.list(venueId);
-  const name = guestName.trim().toLowerCase();
-  const named = entries.filter(
-    (e) => ACTIVE_STATUSES.has(e.status) && e.guestName.trim().toLowerCase() === name
+  const waiting = entries.filter(
+    (e) => ACTIVE_STATUSES.has(e.status) && (partySize === undefined || e.partySize === partySize)
   );
-  const matches = partySize === undefined ? named : named.filter((e) => e.partySize === partySize);
+  const matches = calledBy(guestName, waiting, (e) => e.guestName);
   if (matches.length === 1) return { entry: matches[0]! };
   if (matches.length === 0) {
     return {

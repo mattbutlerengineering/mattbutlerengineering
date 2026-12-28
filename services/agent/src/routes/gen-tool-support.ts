@@ -7,6 +7,17 @@ export const NO_VENUE = {
 } as const;
 
 /**
+ * The rows called `typed`, whatever the case. Only when none is, those whose name differs just by
+ * its accents: "Jose" finds "José", and still means "Jose" when both are there (#14592).
+ */
+export function calledBy<T>(typed: string, rows: readonly T[], nameOf: (row: T) => string): T[] {
+  const cased = (text: string) => text.trim().normalize("NFC").toLowerCase();
+  const plain = (text: string) => cased(text).normalize("NFD").replace(/\p{M}/gu, "");
+  const exact = rows.filter((row) => cased(nameOf(row)) === cased(typed));
+  return exact.length > 0 ? exact : rows.filter((row) => plain(nameOf(row)) === plain(typed));
+}
+
+/**
  * Venue-local 24-hour `HH:mm` for an ISO time in `timeZone` (UTC when absent),
  * so the model never does time-zone arithmetic. Undefined, never a throw, when
  * the time or the zone can't be read.
