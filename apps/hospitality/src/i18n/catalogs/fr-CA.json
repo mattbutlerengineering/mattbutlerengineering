@@ -5500,7 +5500,25 @@
       "confirmDraft": "Confirmer le brouillon",
       "replyPreview": "Aperçu de la réponse",
       "replyHint": "Modifiez le texte. Rien n'est enregistré avant votre confirmation.",
-      "updateError": "Impossible de mettre à jour ce dossier."
+      "updateError": "Impossible de mettre à jour ce dossier.",
+      "events": {
+        "created": "Réservée",
+        "statusChanged": "Changement de statut",
+        "cancelled": "Annulée",
+        "noShow": "Absence",
+        "moved": "Déplacée",
+        "updated": "Détails modifiés",
+        "depositTransition": "Dépôt mis à jour",
+        "transitionRejected": "Changement refusé",
+        "guestSignal": "Le client a envoyé un avis"
+      },
+      "waitlistStatus": {
+        "waiting": "En attente",
+        "notified": "Avisé",
+        "seated": "Installé",
+        "expired": "Expiré",
+        "cancelled": "Annulé"
+      }
     }
   },
   "night": {

@@ -1,3 +1,4 @@
+import type { TFunction } from "i18next";
 import type { ReservationStatus } from "@mbe/types";
 
 /**
@@ -11,3 +12,21 @@ export const RESERVATION_STATUS_KEYS = {
   COMPLETED: "timeline.status.completed",
   NO_SHOW: "timeline.status.noShow",
 } as const satisfies Record<ReservationStatus, string>;
+
+/** Catalog keys for a deposit's status word, shared by booking details and the recovery case. */
+const DEPOSIT_STATUS_KEYS = {
+  pending: "timeline.deposit.statuses.pending",
+  held: "timeline.deposit.statuses.held",
+  applied: "timeline.deposit.statuses.applied",
+  refunded: "timeline.deposit.statuses.refunded",
+  forfeited: "timeline.deposit.statuses.forfeited",
+  partial_refunded: "timeline.deposit.statuses.partialRefunded",
+  uncollectable: "timeline.deposit.statuses.uncollectable",
+} as const;
+
+/** Undefined for a status this build does not know (an API ahead of it). */
+export function depositStatusWord(status: string, t: TFunction): string | undefined {
+  return Object.hasOwn(DEPOSIT_STATUS_KEYS, status)
+    ? t(DEPOSIT_STATUS_KEYS[status as keyof typeof DEPOSIT_STATUS_KEYS])
+    : undefined;
+}

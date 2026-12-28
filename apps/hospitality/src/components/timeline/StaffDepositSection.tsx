@@ -1,6 +1,5 @@
 import { useState, useCallback } from "react";
 import { useTranslation } from "react-i18next";
-import type { TFunction } from "i18next";
 import { Button, Input, Alert, Text } from "@mattbutlerengineering/rialto";
 import type { DepositStatusView } from "@mbe/types";
 import { useCreateDeposit } from "../../hooks/useDeposits.js";
@@ -13,6 +12,7 @@ import {
 } from "../../utils/format.js";
 import { useVenueFormat } from "../../hooks/useVenueFormat.js";
 import { useIsAdmin } from "../../hooks/useIsAdmin.js";
+import { depositStatusWord } from "./status-keys.js";
 import styles from "./StaffDepositSection.module.css";
 
 interface StaffDepositSectionProps {
@@ -22,22 +22,6 @@ interface StaffDepositSectionProps {
   isLoading?: boolean;
   /** A failure from that same lookup — distinct from the create-deposit form's own `error` state. */
   fetchError?: unknown;
-}
-
-const DEPOSIT_STATUS_KEYS = {
-  pending: "timeline.deposit.statuses.pending",
-  held: "timeline.deposit.statuses.held",
-  applied: "timeline.deposit.statuses.applied",
-  refunded: "timeline.deposit.statuses.refunded",
-  forfeited: "timeline.deposit.statuses.forfeited",
-  partial_refunded: "timeline.deposit.statuses.partialRefunded",
-  uncollectable: "timeline.deposit.statuses.uncollectable",
-} as const;
-
-function depositStatusLabel(status: string, t: TFunction): string {
-  return status in DEPOSIT_STATUS_KEYS
-    ? t(DEPOSIT_STATUS_KEYS[status as keyof typeof DEPOSIT_STATUS_KEYS])
-    : status;
 }
 
 export function StaffDepositSection({
@@ -117,7 +101,7 @@ export function StaffDepositSection({
                 existingDeposit.currency,
                 fmt.locale
               ),
-              status: depositStatusLabel(existingDeposit.status, t),
+              status: depositStatusWord(existingDeposit.status, t) ?? existingDeposit.status,
             })}
           </Text>
         </div>

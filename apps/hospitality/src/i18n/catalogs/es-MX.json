@@ -5500,7 +5500,25 @@
       "confirmDraft": "Confirmar borrador",
       "replyPreview": "Vista previa de la respuesta",
       "replyHint": "Edita el texto. No se guarda nada hasta que confirmes.",
-      "updateError": "No se pudo actualizar este caso."
+      "updateError": "No se pudo actualizar este caso.",
+      "events": {
+        "created": "Reservada",
+        "statusChanged": "Cambio de estado",
+        "cancelled": "Cancelada",
+        "noShow": "No asistió",
+        "moved": "Cambiada de horario o mesa",
+        "updated": "Datos modificados",
+        "depositTransition": "Depósito actualizado",
+        "transitionRejected": "Cambio rechazado",
+        "guestSignal": "El invitado envió un aviso"
+      },
+      "waitlistStatus": {
+        "waiting": "En espera",
+        "notified": "Notificado",
+        "seated": "Sentado",
+        "expired": "Vencido",
+        "cancelled": "Cancelado"
+      }
     }
   },
   "night": {
