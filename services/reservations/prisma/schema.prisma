@@ -196,7 +196,7 @@ model Venue {
   availabilityBlockTables   AvailabilityBlockTable[]
   /// Per-venue compare-and-set counter for availability config saves (ADR-030).
   availabilityVersion       Int               @default(0) @map("availability_version")
-  /// Host "stop all online bookings" switch.
+  /// Permission: Hosts may close the whole venue for tonight. Not whether it is closed.
   hostEmergencyClose        Boolean           @default(false) @map("host_emergency_close")
   guestTableChoice          Boolean           @default(false) @map("guest_table_choice")
   createdAt                 DateTime          @default(now()) @map("created_at")

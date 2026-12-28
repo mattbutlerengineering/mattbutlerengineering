@@ -414,11 +414,11 @@ describe("BriefingPage", () => {
       expect(screen.getByText("4 covers")).toBeInTheDocument(); // party size badge
     });
 
-    it("shows visit count when available", () => {
-      mockBriefing({ data: [makeEntry()] });
+    it("counts tonight on top of the guest's past visits (#14515)", () => {
+      mockBriefing({ data: [makeEntry({ guest: { ...makeEntry().guest!, visitCount: 1 } })] });
 
       renderPage();
-      expect(screen.getByText(/3rd visit/i)).toBeInTheDocument();
+      expect(screen.getByText("2nd visit")).toBeInTheDocument();
     });
 
     it("renders the VIP segment badge from guest.tags (A10.1)", () => {

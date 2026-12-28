@@ -180,6 +180,35 @@ describe("V2 availability engine (ADR-041)", () => {
     expect(inner.explanation.length).toBeGreaterThan(0);
   });
 
+  it("keeps a wholly closed service's hours on its closure (#14524)", () => {
+    const cfg = makeConfig({
+      availabilityBlocks: [
+        {
+          id: "blk-dinner",
+          targetKind: "service",
+          venueServiceId: "vs-dinner",
+          startsOn: "2026-12-15",
+          endsOn: "2026-12-15",
+          repeatWeekdays: [],
+          excludedDates: [],
+          window: null,
+          source: "manual",
+        },
+      ],
+    });
+    const day = resolveDaySummaryV2(makeSnapshot(cfg), "2026-12-15");
+    expect(day.services).toEqual([]);
+    expect(day.closures).toEqual([
+      {
+        ruleId: "blk-dinner",
+        targetKind: "service",
+        venueServiceId: "vs-dinner",
+        from: 1020,
+        to: 1380,
+      },
+    ]);
+  });
+
   it("expands section blocks and excludes their tables in Gate 8", () => {
     const cfg = makeConfig({
       availabilityBlocks: [

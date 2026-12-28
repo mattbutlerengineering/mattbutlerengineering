@@ -8,6 +8,7 @@ import {
   useTableCombinations,
   useUpdateTableCombination,
 } from "../../hooks/useTableCombinations.js";
+import { ErrorRetryBanner } from "../ErrorRetryBanner.js";
 import { describeApiError } from "../../lib/describe-api-error.js";
 import styles from "./TableCombinationsPanel.module.css";
 
@@ -18,7 +19,12 @@ export interface TableCombinationsPanelProps {
 
 export function TableCombinationsPanel({ venueId, tables }: TableCombinationsPanelProps) {
   const { t } = useTranslation();
-  const { data: combinations = [], isLoading } = useTableCombinations({ venueId });
+  const combinationsQuery = useTableCombinations({ venueId });
+  const combinations = combinationsQuery.data ?? [];
+  const loadFailure =
+    combinationsQuery.error && !combinationsQuery.data
+      ? describeApiError(combinationsQuery.error, t)
+      : null;
   const createMutation = useCreateTableCombination();
   const updateMutation = useUpdateTableCombination();
   const deleteMutation = useDeleteTableCombination();
@@ -104,7 +110,14 @@ export function TableCombinationsPanel({ venueId, tables }: TableCombinationsPan
         {t("floorPlan.combinations.title")}
       </Heading>
 
-      {isLoading ? null : combinations.length === 0 ? (
+      {loadFailure ? (
+        <ErrorRetryBanner
+          title={t("floorPlan.combinations.loadError")}
+          error={loadFailure.detail}
+          details={loadFailure.raw}
+          onRetry={() => void combinationsQuery.refetch()}
+        />
+      ) : combinationsQuery.isLoading ? null : combinations.length === 0 ? (
         <Text variant="caption" color="secondary">
           {t("floorPlan.combinations.empty")}
         </Text>

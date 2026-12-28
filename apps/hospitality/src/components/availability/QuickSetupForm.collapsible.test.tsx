@@ -1,6 +1,9 @@
 import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
+vi.mock("../../hooks/useTableCombinations.js", () => ({
+  useTableCombinations: () => ({ data: [] }),
+}));
 vi.mock("../../hooks/useTables.js", () => ({
   useTables: () => ({ data: [], isLoading: false, error: null, refetch: vi.fn() }),
 }));

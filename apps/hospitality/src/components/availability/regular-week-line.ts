@@ -46,11 +46,12 @@ function inForce(config: AvailabilityConfigV2, today: string): WeeklySchedule | 
         ex.startsOn <= today &&
         (ex.endsOn == null || ex.endsOn >= today)
     )
-    .sort((a, b) => {
-      const aSpan = a.endsOn ? a.endsOn.localeCompare(a.startsOn) : Number.POSITIVE_INFINITY;
-      const bSpan = b.endsOn ? b.endsOn.localeCompare(b.startsOn) : Number.POSITIVE_INFINITY;
-      return aSpan - bSpan || b.startsOn.localeCompare(a.startsOn);
-    })[0];
+    // Dated changes nest, never cross, so the narrowest starts last, then ends first.
+    .sort(
+      (a, b) =>
+        b.startsOn.localeCompare(a.startsOn) ||
+        (a.endsOn ?? "9999").localeCompare(b.endsOn ?? "9999")
+    )[0];
   if (covering) {
     const matched = config.weeklySchedules.find(
       (s) => s.id === covering.scheduleId && !s.archivedAt
@@ -115,6 +116,17 @@ export function regularWeekLine(config: AvailabilityConfigV2, today: string): Re
   const first = services[0]?.days.join();
   const uniform = services.every((s) => s.changes.length === 0 && s.days.join() === first);
   return { services, uniform };
+}
+
+/** What `line` runs on `weekday`, earliest first. */
+export function lineHoursOn(
+  line: RegularWeekLine,
+  weekday: number
+): readonly (LineHours & { readonly name: string })[] {
+  return line.services
+    .filter((s) => s.days.includes(weekday))
+    .map((s) => ({ ...(s.changes.find((c) => c.weekdays.includes(weekday)) ?? s), name: s.name }))
+    .sort((a, b) => a.opensAt - b.opensAt);
 }
 
 export interface UpcomingRegularWeek {

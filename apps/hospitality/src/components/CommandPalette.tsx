@@ -13,12 +13,14 @@ import {
   type CommandItem,
   type CommandPaletteProps,
 } from "@mattbutlerengineering/rialto";
+import type { AvailabilityConfigV2 } from "@mbe/types";
 import { useVenue } from "../contexts/VenueContext.js";
 import { useApiClient } from "../hooks/useApiClient.js";
 import { currentServiceDate } from "../utils/current-service-date.js";
 import { describeApiError } from "../lib/describe-api-error.js";
 import { formatInstant, resolveTimeZone } from "../utils/format.js";
 import { serviceMinuteOf } from "../utils/service-day.js";
+import { closedTableIdsAt } from "../utils/tonight-blocks.js";
 import { KpiStat } from "./KpiStat.js";
 import styles from "./CommandPalette.module.css";
 
@@ -160,10 +162,12 @@ export function CommandPalette({
       return;
     }
     const timeZone = resolveTimeZone(selectedVenue.ianaTimezone) ?? "UTC";
+    const now = new Date();
     let date = todayInZone(timeZone);
+    let config: AvailabilityConfigV2 | null = null;
     try {
-      const state = await api.availability.getConfigV2(selectedVenue.id);
-      date = currentServiceDate(state.config, timeZone, new Date());
+      ({ config } = await api.availability.getConfigV2(selectedVenue.id));
+      date = currentServiceDate(config, timeZone, now);
     } catch (err) {
       // Fall back to venue-local calendar date if config cannot be fetched.
       console.warn("Venue config unavailable; using the calendar date", err);
@@ -183,12 +187,17 @@ export function CommandPalette({
     }
     const briefing = briefingRes.status === "fulfilled" ? briefingRes.value : null;
     const tables = tablesRes.status === "fulfilled" ? tablesRes.value.data : null;
+    const blocked =
+      config && tables
+        ? closedTableIdsAt(config, timeZone, tables, date, serviceMinuteOf(now, timeZone, date))
+        : null;
     const waitlist = waitlistRes.status === "fulfilled" ? waitlistRes.value : null;
     setActiveCard({
       kind: "tonight",
       covers: briefing?.reduce((sum, entry) => sum + entry.partySize, 0) ?? null,
       bookings: briefing?.length ?? null,
-      openTables: tables?.filter((tbl) => tbl.status === "AVAILABLE").length ?? null,
+      openTables:
+        tables?.filter((tbl) => tbl.status === "AVAILABLE" && !blocked?.has(tbl.id)).length ?? null,
       waiting: waitlist?.filter((w) => ACTIVE_WAITLIST.has(w.status)).length ?? null,
     });
   }, [api, selectedVenue, t, toast]);

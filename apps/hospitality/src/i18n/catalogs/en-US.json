@@ -990,6 +990,7 @@
       "title": "Table combinations",
       "otherPlanTable": "table not on this plan",
       "empty": "No joinable table combinations yet.",
+      "loadError": "Couldn't load table combinations",
       "active": "Active",
       "inactive": "Inactive",
       "summary": "{{tables}} ({{min}}–{{max}} guests)",
@@ -1909,6 +1910,7 @@
       "emailRequired": "Enter your email so the venue can reply.",
       "emailInvalid": "Enter a full email address, like name@example.com.",
       "dateRequired": "Choose the date you have in mind.",
+      "datePast": "That date has passed. Pick a later one.",
       "rateLimited": "Too many requests right now. Wait a minute, then send it again.",
       "failed": "Your request didn't go through. Check the details and try again.",
       "successHeading": "Request sent",
@@ -1964,6 +1966,7 @@
       "holdAnnounceTwoMinutes": "2 minutes left to complete your reservation.",
       "holdAnnounceExpired": "Your hold has expired.",
       "summaryTitle": "Reservation Details",
+      "welcomeBackPlain": "Welcome back, {{name}}!",
       "welcomeBack_ordinal_one": "Welcome back, {{name}} — your {{count}}st visit!",
       "welcomeBack_ordinal_two": "Welcome back, {{name}} — your {{count}}nd visit!",
       "welcomeBack_ordinal_few": "Welcome back, {{name}} — your {{count}}rd visit!",
@@ -2084,6 +2087,7 @@
       "claimBannerBody": "A cancellation just opened! Complete your details below before your 15-minute hold expires.",
       "claimExpiredTitle": "Claim link expired",
       "claimExpiredBody": "This cancellation claim link has expired or the table was already claimed. Search below for another time.",
+      "claimFailedTitle": "Couldn't claim the table",
       "noGuaranteeNote": "Requesting an alert does not guarantee a table. It is separate from confirmed booking upgrades and tonight's walk-in waitlist.",
       "consentLabel": "Send me a notification if a table opens",
       "consentDescription": "We will only contact you about this date and time window with a 15-minute link to claim it.",
@@ -5691,6 +5695,7 @@
       "title": "Chat memory",
       "description": "Notes the assistant remembers for you at this venue. Turn on Incognito in chat to pause memory and history for a session.",
       "empty": "No saved memory notes yet.",
+      "loadError": "Couldn't load memory notes",
       "addLabel": "Add a memory note",
       "add": "Save note",
       "editLabel": "Edit memory note",
@@ -5705,6 +5710,7 @@
       "title": "Venue knowledge base",
       "description": "Shared policies, FAQs, menu notes, and shift playbooks for this venue. Entries marked Guest-visible may be shared with guests; Staff-only entries stay internal.",
       "empty": "No venue knowledge entries yet.",
+      "loadError": "Couldn't load your venue knowledge",
       "titleLabel": "Entry title",
       "contentLabel": "Details",
       "editTitleLabel": "Edit title",
@@ -6746,6 +6752,10 @@
     }
   },
   "commandPalette": {
+    "actionsGroup": "Actions",
+    "navigationGroup": "Navigation",
+    "walkInGuest": "Walk-in guest",
+    "toggleTheme": "Toggle Theme",
     "quickGroup": "Quick commands",
     "tonightLabel": "Tonight — view service summary",
     "pauseOnlineLabel": "Pause online {{minutes}} min",
@@ -7080,8 +7090,7 @@
     "status": {
       "open": "Open",
       "openingSoon": "Opening soon",
-      "closed": "Closed",
-      "emergencyClosed": "Emergency close"
+      "closed": "Closed"
     },
     "stats": {
       "bookedCovers": "Booked covers",

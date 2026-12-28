@@ -40,6 +40,8 @@ const TABLE = {
   id: "table-1",
   name: "Table 1",
   capacity: 4,
+  minCovers: 1,
+  maxCovers: null,
   isActive: true,
   status: "AVAILABLE",
 } as unknown as Table;

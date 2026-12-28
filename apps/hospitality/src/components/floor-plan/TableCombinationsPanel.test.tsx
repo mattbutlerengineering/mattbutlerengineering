@@ -87,6 +87,15 @@ describe("TableCombinationsPanel", () => {
     vi.clearAllMocks();
   });
 
+  it("says the combinations could not be loaded instead of that there are none (#14509)", async () => {
+    mockList.mockRejectedValueOnce(new Error("offline")).mockResolvedValue([COMBO]);
+    renderPanel();
+    expect(await screen.findByText("Couldn't load table combinations")).toBeInTheDocument();
+    expect(screen.queryByText("No joinable table combinations yet.")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    expect(await screen.findByText("T1 + T2")).toBeInTheDocument();
+  });
+
   it("does not show the empty-combinations message while combinations are still loading", () => {
     mockList.mockReturnValue(new Promise<TableCombination[]>(() => undefined));
 

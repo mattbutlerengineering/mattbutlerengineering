@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { StatusLED } from "@mattbutlerengineering/rialto";
 import type { Reservation, ReservationStatus } from "@mbe/types";
 import { RESERVATION_STATUS_KEYS } from "./status-keys.js";
+import { thisVisitNumber } from "../../i18n/ordinal-visit.js";
 import { visitLabel } from "./visit-label.js";
 import { GuestSignalBadgeChip, useGuestSignalBadgeLabel } from "./GuestSignalBadgeChip.js";
 import type { GuestSignalBadge } from "./guest-signal-badge.js";
@@ -65,9 +66,8 @@ function ReservationBlockComponent({
 
   const startTime = fmt.formatTime(reservation.startTime);
   const guestName = reservation.guestName || t("timeline.guest");
-  const visitCount =
-    reservation.guest && reservation.guest.visitCount > 1 ? reservation.guest.visitCount : null;
-  const visitText = visitCount !== null ? visitLabel(visitCount, t, fmt.locale) : null;
+  const visitNumber = thisVisitNumber(reservation.guest, reservation.status);
+  const visitText = visitNumber !== null ? visitLabel(visitNumber, t, fmt.locale) : null;
   const title = [
     t("timeline.block.title", {
       guest: guestName,

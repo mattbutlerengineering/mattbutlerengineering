@@ -506,7 +506,14 @@ export function BookingWidget({
         </Alert>
       )}
       {state === "date-party" && data.slotAlertClaimError && (
-        <Alert variant="warning" title={t("bookingWidget.slotAlert.claimExpiredTitle")}>
+        <Alert
+          variant="warning"
+          title={
+            data.slotAlertClaimExpired
+              ? t("bookingWidget.slotAlert.claimExpiredTitle")
+              : t("bookingWidget.slotAlert.claimFailedTitle")
+          }
+        >
           {data.slotAlertClaimError}
         </Alert>
       )}
@@ -542,7 +549,6 @@ export function BookingWidget({
       {state === "time-slot" && data.selectedDate && data.tableChoice && (
         <TableChoiceStep
           tables={data.tableChoice.tables}
-          partySize={data.partySize}
           notice={data.tableChoice.lostRace ? t("bookingWidget.tableChoice.lostRace") : null}
           busy={data.holdLoading}
           venue={data.venueConfig}

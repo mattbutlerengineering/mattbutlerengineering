@@ -552,6 +552,28 @@ describe("GuestDrawer", () => {
     expect(screen.getByText("Recent Reservations")).toBeDefined();
   });
 
+  it("marks cancelled and no-show bookings in recent reservations, with readable dates", () => {
+    const booking = (id: string, date: string, status: Reservation["status"]) =>
+      ({ id, date, status, partySize: 2 }) as Reservation;
+    render(
+      <GuestDrawer
+        guest={makeGuest()}
+        open={true}
+        onClose={vi.fn()}
+        onSave={vi.fn()}
+        guestReservations={[
+          booking("r1", "2026-12-20", "CANCELLED"),
+          booking("r2", "2026-12-10", "NO_SHOW"),
+          booking("r3", "2026-11-05", "COMPLETED"),
+        ]}
+        isLoadingHistory={false}
+      />
+    );
+    expect(screen.getByText("Dec 20, 2026 · 2 guests · Cancelled")).toBeDefined();
+    expect(screen.getByText("Dec 10, 2026 · 2 guests · No Show")).toBeDefined();
+    expect(screen.getByText("Nov 5, 2026 · 2 guests")).toBeDefined();
+  });
+
   it("re-seeds edit fields from the latest guest row when entering edit mode", async () => {
     const { rerender } = render(
       <GuestDrawer

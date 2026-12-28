@@ -190,6 +190,20 @@ describe("AvailabilityExceptionsPage", () => {
     expect(createClosure.mock.calls[0]?.[0]?.body.alongside.removeExceptions).toEqual(["ex-jul4"]);
   });
 
+  it("moves the end along when the start passes it (#14502)", () => {
+    renderPage();
+    fireEvent.click(screen.getByRole("button", { name: "Add date exception" }));
+    const starts = screen.getByLabelText("Starts on");
+    const ends = screen.getByLabelText("Ends on");
+    fireEvent.change(starts, { target: { value: "2027-08-02" } });
+    expect(ends).toHaveValue("2027-08-02");
+    fireEvent.change(ends, { target: { value: "2027-08-05" } });
+    fireEvent.change(starts, { target: { value: "2027-08-03" } });
+    expect(ends).toHaveValue("2027-08-05");
+    fireEvent.change(starts, { target: { value: "" } });
+    expect(ends).toHaveValue("2027-08-05");
+  });
+
   it("opens CloseStepTwo when affected future reservations are returned", async () => {
     previewImpact.mockResolvedValue({
       reservations: 1,

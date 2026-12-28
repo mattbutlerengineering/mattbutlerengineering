@@ -11,6 +11,7 @@ import type {
 import { buildBookingEmailContent } from "./booking-email-content.js";
 import { escapeHtml, sanitizeUrl } from "./email-content.js";
 import { buildFeedbackUrl, buildVenueBookUrl } from "./manage-url.js";
+import { longDate } from "./venue-time.js";
 import {
   EmailNotConfiguredError,
   InvalidRecipientError,
@@ -319,7 +320,7 @@ export class ResendNotificationAdapter implements NotificationPort {
     const brand = this.brandFor(originHost ?? null);
     const safeName = escapeHtml(guestFirstName ?? "Guest");
     const safeVenueName = escapeHtml(venueName);
-    const safeVisitDate = escapeHtml(visitDate);
+    const safeVisitDate = escapeHtml(longDate(visitDate));
     const safeUnsubscribeUrl = escapeHtml(
       `${this.publicApiBaseUrl}/public/v1/guests/unsubscribe?token=${unsubscribeToken}`
     );

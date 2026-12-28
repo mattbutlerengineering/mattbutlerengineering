@@ -146,7 +146,7 @@ describe("AvailabilityBlocksPage", () => {
 
   it("writes the dates of a block, its skipped dates and a clash out in words (#14451)", () => {
     renderPage();
-    expect(screen.getByText("Tue, Jun 1, 2027 to Wed, Jun 30, 2027")).toBeInTheDocument();
+    expect(screen.getByText("Tue, Jun 1, 2027 to Wed, Jun 30, 2027 · Mon")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Mon, Jun 14, 2027/ })).toBeInTheDocument();
     expect(document.body.textContent).not.toMatch(/2027-06/);
   });
@@ -171,6 +171,21 @@ describe("AvailabilityBlocksPage", () => {
       id: "blk-patio",
       excludedDates: ["2027-06-14", "2027-06-21"],
     });
+  });
+
+  it("moves the end along when the start passes it (#14502)", () => {
+    renderPage();
+    fireEvent.click(screen.getByRole("button", { name: "Add block" }));
+    fireEvent.change(screen.getByLabelText("Starts on"), { target: { value: "2027-08-02" } });
+    expect(screen.getByLabelText("Ends on")).toHaveValue("2027-08-02");
+  });
+
+  it("leaves a date skipped when it is skipped again (#14506)", async () => {
+    renderPage();
+    fireEvent.change(screen.getByLabelText("Skip date"), { target: { value: "2027-06-14" } });
+    fireEvent.click(screen.getByRole("button", { name: "Skip date" }));
+    await waitFor(() => expect(screen.getByLabelText("Skip date")).toHaveValue(""));
+    expect(saveConfig).not.toHaveBeenCalled();
   });
 
   it("shows ADR-044 conflict recovery for same-target block_conflict", async () => {

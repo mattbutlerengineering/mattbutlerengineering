@@ -14,8 +14,8 @@ import {
 } from "./new-reservation-chat.fixture.js";
 
 const TABLES = [
-  { id: "t2", name: "Two top", capacity: 2, isActive: true },
-  { id: "t8", name: "Long table", capacity: 8, isActive: true },
+  { id: "t2", name: "Two top", capacity: 2, minCovers: 1, maxCovers: null, isActive: true },
+  { id: "t8", name: "Long table", capacity: 8, minCovers: 1, maxCovers: null, isActive: true },
 ] as Table[];
 
 // Every quarter hour from 11:00 to 22:45 UTC, on whatever date is asked for.

@@ -43,7 +43,7 @@ export const availabilityChangesRoutes: FastifyPluginAsync = async (fastify) => 
       summary: "List a venue's availability history",
       operationId: "listAvailabilityChanges",
       description:
-        "Who changed availability, when and what, newest first. `revertible` marks the one change that can still be undone. Filter by the UTC dates a change was made, by person (`actorId`) and by `kind`.",
+        "Who changed availability, when and what, newest first. `revertible` marks the one change that can still be undone. Filter by the venue-local dates a change was made, by person (`actorId`) and by `kind`.",
       tags: ["Availability"],
       security: [{ bearerAuth: [] }],
     },

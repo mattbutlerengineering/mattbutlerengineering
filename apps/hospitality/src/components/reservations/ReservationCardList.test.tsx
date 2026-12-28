@@ -129,20 +129,28 @@ describe("ReservationCardList", () => {
     expect(onView).toHaveBeenCalledWith(RESERVATIONS[1]);
   });
 
-  it("shows the returning-guest badge only past the first visit", () => {
+  it("shows which visit an open booking is, from the second on (#14515)", () => {
     renderList({
       reservations: [
-        makeReservation({ guest: { visitCount: 3, communicationPreference: null } }),
+        makeReservation({ guest: { visitCount: 2, communicationPreference: null } }),
         makeReservation({
           id: "r2",
           guestName: "Bob",
-          guest: { visitCount: 1, communicationPreference: null },
+          guest: { visitCount: 0, communicationPreference: null },
+        }),
+        // The count has moved on since, so it no longer says which visit this one was.
+        makeReservation({
+          id: "r3",
+          guestName: "Cleo",
+          status: "COMPLETED",
+          guest: { visitCount: 5, communicationPreference: null },
         }),
       ],
     });
 
-    const [first, second] = screen.getAllByRole("listitem");
+    const [first, second, finished] = screen.getAllByRole("listitem");
     expect(first).toHaveTextContent("3rd visit");
     expect(second).not.toHaveTextContent("visit");
+    expect(finished).not.toHaveTextContent("visit");
   });
 });

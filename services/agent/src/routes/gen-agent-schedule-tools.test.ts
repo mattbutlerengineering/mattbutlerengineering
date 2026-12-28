@@ -333,6 +333,49 @@ describe("schedule chat tools (ADR-041 V2)", () => {
       expect(result).toMatchObject({ saved: true, service: "Lunch", opensAt: "11:00" });
     });
 
+    it("changes the week in force once a dated change has taken over (#14492)", async () => {
+      const state = configState([
+        ...lunchRows(),
+        ...lunchRows(ALL_DAYS).map((r) => ({
+          ...r,
+          id: `next-${r.weekday}`,
+          weeklyScheduleId: "ws2",
+        })),
+      ]);
+      const change = (startsOn: string) => ({
+        ...state,
+        config: {
+          ...state.config,
+          weeklySchedules: [
+            ...state.config.weeklySchedules,
+            { id: "ws2", name: "From October", isDefault: false },
+          ],
+          dateExceptions: [
+            {
+              id: "ex1",
+              kind: "use_schedule",
+              startsOn,
+              endsOn: null,
+              scheduleId: "ws2",
+              source: "manual",
+            },
+          ],
+        },
+      });
+      const savedIds = async (startsOn: string) => {
+        api.availability.saveConfigV2.mockClear();
+        api.availability.getConfigV2.mockResolvedValue(change(startsOn));
+        await confirmed("set_regular_hours", { ...input, weekdays: ["Friday"] });
+        const body = api.availability.saveConfigV2.mock.calls[0]![1] as {
+          changes: { upsert: { weeklyScheduleServices: Array<{ id: string }> } };
+        };
+        return body.changes.upsert.weeklyScheduleServices.map((r) => r.id);
+      };
+
+      expect(await savedIds("2026-10-01")).toEqual(["next-5"]);
+      expect(await savedIds("2026-12-01")).toEqual(["wss-lunch-5"]);
+    });
+
     it("updates only the chosen weekday rows", async () => {
       await confirmed("set_regular_hours", { ...input, weekdays: ["Saturday", "Friday"] });
 
