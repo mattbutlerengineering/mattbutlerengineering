@@ -279,6 +279,26 @@ describe("BookingWidget slot-alert ?claim=<token> hydration (#12877)", () => {
       screen.getByText(/This cancellation claim link has expired or the table was already claimed/i)
     ).toBeDefined();
   });
+
+  it("does not call the link expired when the claim fails for a passing reason", async () => {
+    const api = makeMockApi();
+    api.publicVenue.claimSlotAlert.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+    vi.mocked(usePublicApiClient).mockReturnValue(api as never);
+
+    render(
+      <BookingWidget
+        venueId="venue-1"
+        venueSlug="the-oak-table"
+        venueTimezone="UTC"
+        slotAlertClaimToken="live-tok"
+      />
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText("Couldn't claim the table")).toBeDefined();
+    });
+    expect(screen.queryByText("Claim link expired")).toBeNull();
+  });
 });
 
 describe("BookingWidget reopened claim links (#14250)", () => {

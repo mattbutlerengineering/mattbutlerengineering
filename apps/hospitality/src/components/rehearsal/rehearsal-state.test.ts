@@ -101,9 +101,9 @@ describe("rehearsalStateAt", () => {
 
   it("ends a full simulated service with nobody seated and every party completed", () => {
     const tables = [
-      { id: "a", capacity: 2, minCovers: 1 },
-      { id: "b", capacity: 4, minCovers: 2 },
-      { id: "c", capacity: 6, minCovers: 3 },
+      { id: "a", capacity: 2, minCovers: 1, maxCovers: null },
+      { id: "b", capacity: 4, minCovers: 2, maxCovers: null },
+      { id: "c", capacity: 6, minCovers: 3, maxCovers: null },
     ];
     const events = simulateService({
       tables,

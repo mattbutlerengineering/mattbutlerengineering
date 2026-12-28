@@ -230,6 +230,23 @@ describe("FileUpload", () => {
     expect(screen.getByText("*")).toBeInTheDocument();
   });
 
+  it("lets a form submit once a required upload holds a file, and blocks it again when emptied", () => {
+    const { container } = render(
+      <form>
+        <FileUpload label="Menus" required />
+      </form>
+    );
+    const form = container.querySelector("form") as HTMLFormElement;
+    expect(form.checkValidity()).toBe(false);
+
+    const zone = screen.getByRole("button", { name: "Choose files" }).parentElement as HTMLElement;
+    fireEvent.drop(zone, { dataTransfer: { files: [pdf()] } });
+    expect(form.checkValidity()).toBe(true);
+
+    fireEvent.click(screen.getByRole("button", { name: /menu\.pdf/ }));
+    expect(form.checkValidity()).toBe(false);
+  });
+
   it("shows optional marker only when showOptional is set and required is false", () => {
     const { rerender } = render(<FileUpload label="Menus" showOptional />);
     expect(screen.getByText("(optional)")).toBeInTheDocument();

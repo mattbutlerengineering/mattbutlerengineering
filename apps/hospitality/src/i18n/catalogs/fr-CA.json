@@ -1010,6 +1010,7 @@
       "title": "Combinaisons de tables",
       "otherPlanTable": "table absente de ce plan",
       "empty": "Aucune combinaison de tables pour le moment.",
+      "loadError": "Impossible de charger les combinaisons de tables",
       "active": "Active",
       "inactive": "Inactive",
       "summary": "{{tables}} ({{min}}–{{max}} convives)",
@@ -1044,6 +1045,7 @@
       "openingSoon_one": "Ouvre à {{time}}",
       "openingSoon_other": "Ouvre à {{time}}",
       "openingSoon_many": "Ouvre à {{time}}",
+      "closedAllDay": "Fermé aujourd’hui",
       "closedToday_one": "Fermé, ouvre à {{time}}",
       "closedToday_other": "Fermé, ouvre à {{time}}",
       "closedToday_many": "Fermé, ouvre à {{time}}",
@@ -1548,7 +1550,7 @@
       "createdTitle": "Nouvelle réservation",
       "createdDescription": "{{name}} — {{time}}",
       "cancelledTitle": "Réservation annulée",
-      "cancelledDescription": "La réservation de {{name}} a été annulée"
+      "cancelledDescription": "La réservation de {{name}} pour {{time}} a été annulée"
     }
   },
   "newReservation": {
@@ -1951,6 +1953,7 @@
       "emailRequired": "Entrez votre courriel pour que l’établissement puisse vous répondre.",
       "emailInvalid": "Entrez une adresse courriel complète, comme nom@exemple.com.",
       "dateRequired": "Choisissez la date que vous avez en tête.",
+      "datePast": "Cette date est passée. Choisissez-en une ultérieure.",
       "rateLimited": "Trop de demandes en ce moment. Patientez une minute, puis renvoyez-la.",
       "failed": "Votre demande n’a pas été envoyée. Vérifiez les renseignements et réessayez.",
       "successHeading": "Demande envoyée",
@@ -2007,6 +2010,7 @@
       "holdAnnounceTwoMinutes": "Il reste 2 minutes pour terminer votre réservation.",
       "holdAnnounceExpired": "Votre retenue a expiré.",
       "summaryTitle": "Détails de la réservation",
+      "welcomeBackPlain": "Bon retour, {{name}}!",
       "welcomeBack_ordinal_one": "Bon retour, {{name}} — c’est votre {{count}}re visite!",
       "welcomeBack_ordinal_many": "Bon retour, {{name}} — c’est votre {{count}}e visite!",
       "welcomeBack_ordinal_other": "Bon retour, {{name}} — c’est votre {{count}}e visite!",
@@ -2129,6 +2133,7 @@
       "claimBannerBody": "Une annulation vient de libérer une table! Complétez vos coordonnées avant l’expiration de votre retenue de 15 minutes.",
       "claimExpiredTitle": "Lien expiré",
       "claimExpiredBody": "Ce lien d’annulation a expiré ou la table a déjà été réclamée. Recherchez une autre heure ci-dessous.",
+      "claimFailedTitle": "Impossible de réclamer la table",
       "noGuaranteeNote": "Demander une alerte ne garantit pas de table. Cette demande est distincte des surclassements confirmés et de la liste d’attente sur place de ce soir.",
       "consentLabel": "M’envoyer une notification si une table se libère",
       "consentDescription": "Nous vous contacterons uniquement pour cette date et cette plage horaire avec un lien valide 15 minutes.",
@@ -2192,6 +2197,7 @@
       "invalidPhone": "Veuillez entrer un numéro de téléphone valide.",
       "nameRequired": "Entrez votre nom pour que le restaurant sache qui attendre.",
       "phoneRequired": "Entrez un numéro de téléphone pour que nous vous texto quand votre table sera prête.",
+      "closed": "La liste d’attente est fermée pour le moment. Revenez en arrière pour choisir une autre date ou un autre nombre de personnes, ou communiquez avec l’établissement.",
       "phoneRequiredNoSms": "Entrez un numéro de téléphone pour que l'établissement puisse vous joindre au besoin.",
       "joining": "Inscription...",
       "join": "Rejoindre la liste d’attente",
@@ -5821,6 +5827,7 @@
       "title": "Mémoire du clavardage",
       "description": "Notes que l’assistant retient pour vous dans cet établissement. Activez la navigation privée dans le clavardage pour suspendre la mémoire et l’historique.",
       "empty": "Aucune note enregistrée pour le moment.",
+      "loadError": "Impossible de charger les notes",
       "addLabel": "Ajouter une note de mémoire",
       "add": "Enregistrer la note",
       "editLabel": "Modifier la note de mémoire",
@@ -5835,6 +5842,7 @@
       "title": "Base de connaissances de l’établissement",
       "description": "Politiques partagées, FAQ, notes sur le menu et guides de quart pour cet établissement. Les entrées marquées Visible pour les clients peuvent être partagées avec les clients; Personnel seulement demeure interne.",
       "empty": "Aucune entrée dans la base de connaissances pour le moment.",
+      "loadError": "Impossible de charger la base de connaissances",
       "titleLabel": "Titre de l’entrée",
       "contentLabel": "Détails",
       "editTitleLabel": "Modifier le titre",
@@ -6057,7 +6065,7 @@
       "itemName": "Nom du plat",
       "itemDescription": "Description",
       "price": "Prix ({{currency}})",
-      "priceInvalid": "Entrez un montant comme 12.50, avec au plus deux décimales.",
+      "priceInvalid": "Entrez un montant comme 12,50, avec au plus deux décimales.",
       "edit": "Modifier",
       "editAria": "Modifier {{name}}",
       "deleteItemAria": "Supprimer {{name}}",
@@ -6637,6 +6645,7 @@
       "none": "Non précisé",
       "timeWindow": "Plage horaire",
       "decline": "Refuser",
+      "proposalsLoadFailed": "Impossible de charger les propositions",
       "declineDialogTitle": "Refuser la demande d’événement",
       "declineDialogDescription": "Refuser la demande d’événement de {{guest}} ? Les propositions et tables retenues seront fermées.",
       "declineCancel": "Annuler",
@@ -6887,6 +6896,10 @@
     }
   },
   "commandPalette": {
+    "actionsGroup": "Actions",
+    "navigationGroup": "Navigation",
+    "walkInGuest": "Client sans réservation",
+    "toggleTheme": "Changer de thème",
     "quickGroup": "Commandes rapides",
     "tonightLabel": "Tonight — voir le résumé du service",
     "pauseOnlineLabel": "Pause online {{minutes}} min — suspendre les réservations en ligne",
@@ -7093,7 +7106,8 @@
       "regionLabel": "État en direct des changements d’heure",
       "changedCount": "{{count}} déplacées",
       "driftCount": "{{count}} modifiées après",
-      "openChanges": "Voir les changements ({{count}})"
+      "openChanges": "Voir les changements ({{count}})",
+      "openChangesUnread": "Voir les changements"
     },
     "hostStand": {
       "regionLabel": "Avis clients de changement d’heure",
@@ -7220,8 +7234,7 @@
     "status": {
       "open": "Ouvert",
       "openingSoon": "Ouvre bientôt",
-      "closed": "Fermé",
-      "emergencyClosed": "Fermeture d'urgence"
+      "closed": "Fermé"
     },
     "stats": {
       "bookedCovers": "Couverts réservés",

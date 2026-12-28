@@ -82,6 +82,29 @@ describe("regularWeekLine", () => {
     expect(Object.keys(byName(dated, "2026-12-01"))).toEqual(["Dinner"]);
     expect(byName(dated, "2026-12-01").Dinner?.changes).toEqual([]);
   });
+
+  it("takes the shorter of two dated schedules that start on the same day (#14491)", () => {
+    const dated = datedConfig();
+    const change = { ...dated.dateExceptions[0]!, startsOn: "2026-12-01" };
+    const month = { ...change, id: "month", scheduleId: "none", endsOn: "2026-12-31" };
+    const week = { ...change, id: "week", endsOn: "2026-12-07" };
+    const read = (dateExceptions: AvailabilityConfigV2["dateExceptions"]) =>
+      Object.keys(
+        byName(
+          {
+            ...dated,
+            weeklySchedules: [
+              ...dated.weeklySchedules,
+              { id: "none", name: "None", isDefault: false },
+            ],
+            dateExceptions,
+          },
+          "2026-12-03"
+        )
+      );
+    expect(read([month, week] as AvailabilityConfigV2["dateExceptions"])).toEqual(["Dinner"]);
+    expect(read([week, month] as AvailabilityConfigV2["dateExceptions"])).toEqual(["Dinner"]);
+  });
 });
 
 function datedConfig(): AvailabilityConfigV2 {

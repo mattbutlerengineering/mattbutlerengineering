@@ -30,7 +30,7 @@ describe("buildBookingEmailContent", () => {
     it("HTML contains venue name and booking details", () => {
       const result = buildBookingEmailContent(defaultInput, "confirmation", manageBaseUrl);
       expect(result.html).toContain("The Oak Table");
-      expect(result.html).toContain("2026-06-15");
+      expect(result.html).toContain("Monday, June 15, 2026");
       expect(result.html).toContain("7:00 PM");
       expect(result.html).toContain("4");
     });
@@ -71,7 +71,7 @@ describe("buildBookingEmailContent", () => {
     it("HTML contains booking details", () => {
       const result = buildBookingEmailContent(defaultInput, "reminder", manageBaseUrl);
       expect(result.html).toContain("The Oak Table");
-      expect(result.html).toContain("2026-06-15");
+      expect(result.html).toContain("Monday, June 15, 2026");
       expect(result.html).toContain("7:00 PM");
     });
 
@@ -105,7 +105,7 @@ describe("buildBookingEmailContent", () => {
     it("HTML contains booking details", () => {
       const result = buildBookingEmailContent(defaultInput, "modified", manageBaseUrl);
       expect(result.html).toContain("The Oak Table");
-      expect(result.html).toContain("2026-06-15");
+      expect(result.html).toContain("Monday, June 15, 2026");
     });
 
     it("HTML contains manage link", () => {
@@ -178,7 +178,7 @@ describe("buildBookingEmailContent", () => {
     it("HTML contains booking details", () => {
       const result = buildBookingEmailContent(defaultInput, "cancelled", manageBaseUrl);
       expect(result.html).toContain("The Oak Table");
-      expect(result.html).toContain("2026-06-15");
+      expect(result.html).toContain("Monday, June 15, 2026");
     });
 
     it("includes iCal with METHOD CANCEL", () => {

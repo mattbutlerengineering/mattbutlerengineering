@@ -73,7 +73,6 @@ export interface OverflowSiblingVenue {
   name: string;
   slug: string;
   ianaTimezone: string;
-  hostEmergencyClose: boolean;
 }
 
 interface SiblingVenueRow {
@@ -81,7 +80,6 @@ interface SiblingVenueRow {
   name: string;
   slug: string;
   iana_timezone: string;
-  host_emergency_close: boolean;
 }
 
 /**
@@ -96,10 +94,9 @@ export async function listOverflowSiblings(
   const rows = await prisma.$transaction(async (tx) => {
     await assumeAppRole(tx);
     return tx.$queryRaw<SiblingVenueRow[]>`
-      SELECT v.id, v.name, v.slug, v.iana_timezone, v.host_emergency_close
+      SELECT v.id, v.name, v.slug, v.iana_timezone
       FROM app_cross_venue_venues(${venueGroupId}::text) v
       WHERE v.id <> ${primaryVenueId}
-        AND v.host_emergency_close = false
       ORDER BY v.name ASC
       LIMIT ${MAX_OVERFLOW_SIBLINGS}`;
   });
@@ -108,7 +105,6 @@ export async function listOverflowSiblings(
     name: row.name,
     slug: row.slug,
     ianaTimezone: row.iana_timezone,
-    hostEmergencyClose: row.host_emergency_close,
   }));
 }
 
@@ -171,8 +167,8 @@ function filterSlotsInWindow(
  *
  * - Returns `{ siblings: [] }` when the venue has no group, settings fail to
  *   parse, or `crossVenueOverflowEnabled !== true`.
- * - Excludes the primary venue, `hostEmergencyClose === true` siblings, closed
- *   dates (`closure`), and paused booking (`bookingPaused`).
+ * - Excludes the primary venue, closed dates (`closure`), and paused booking
+ *   (`bookingPaused`).
  * - Caps sibling lookups at `MAX_OVERFLOW_SIBLINGS` (5).
  * - Queries each sibling strictly inside its own `runWithVenueContext(sibling.id, ...)`.
  * - Returns strictly `{ name, slug, ianaTimezone, slots }` (zero PII, zero table IDs).
@@ -197,12 +193,7 @@ export async function getOverflowAvailability(
 
   const candidates = await fetchSiblings(primaryVenue.venueGroupId, primaryVenue.id);
   const eligibleSiblings = candidates
-    .filter(
-      (sibling) =>
-        sibling.id !== primaryVenue.id &&
-        sibling.slug !== primaryVenue.slug &&
-        !sibling.hostEmergencyClose
-    )
+    .filter((sibling) => sibling.id !== primaryVenue.id && sibling.slug !== primaryVenue.slug)
     .slice(0, MAX_OVERFLOW_SIBLINGS);
 
   if (eligibleSiblings.length === 0) {

@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import type {
   User,
+  UserStats,
   UpdateUserRequest,
   UpdatePreferencesRequest,
   PaginatedResponse,
@@ -78,12 +79,21 @@ export interface UseUsersResult {
         hasNext: boolean;
       }
     | undefined;
+  /**
+   * Aggregate counts (total, verified, new this month) across every user,
+   * not just `data` -- `data` is one page and must never be `.filter()`ed
+   * for a totals display (that undercounted past the first page).
+   */
+  stats: UserStats | undefined;
   isLoading: boolean;
   error: Error | null;
   refetch: () => void;
 }
 
-const useUsersQuery = createQueryHook<PaginatedResponse<User>, UseUsersParams>({
+const useUsersQuery = createQueryHook<
+  PaginatedResponse<User> & { stats: UserStats },
+  UseUsersParams
+>({
   key: USERS_QUERY_KEY,
   fetcher: (params, api) => api.users.list(params?.page ?? 1, params?.limit ?? 10),
 });
@@ -93,6 +103,7 @@ export function useUsers(params: UseUsersParams = {}): UseUsersResult {
   return {
     data: result.data?.data,
     pagination: result.data?.pagination,
+    stats: result.data?.stats,
     isLoading: result.isLoading,
     error: result.error,
     refetch: () => {

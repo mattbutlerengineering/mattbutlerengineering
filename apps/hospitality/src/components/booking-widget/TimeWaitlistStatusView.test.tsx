@@ -60,6 +60,12 @@ describe("TimeWaitlistStatusView", () => {
     expect(screen.getByText(/Saturday, May 23/)).toBeInTheDocument();
   });
 
+  it("shows the time the way the join form did (#14450)", () => {
+    renderStatus();
+    expect(screen.getByText(/7:00 PM/)).toBeInTheDocument();
+    expect(screen.queryByText(/19:00/)).not.toBeInTheDocument();
+  });
+
   it("promises a text message when the venue can send one", () => {
     renderStatus({ smsEnabled: true });
     expect(screen.getByText(/we.ll text you/i)).toBeInTheDocument();

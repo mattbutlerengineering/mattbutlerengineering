@@ -50,7 +50,7 @@ function makeTable(id: string): Table {
     tableNumber: id,
     capacity: 2,
     minCovers: 1,
-    maxCovers: 2,
+    maxCovers: null,
     location: null,
     isActive: true,
     priority: 1,

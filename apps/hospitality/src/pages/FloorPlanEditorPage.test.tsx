@@ -553,6 +553,18 @@ describe("FloorPlanEditorPage", () => {
       });
     });
 
+    it("lists tables in number order, however the plan returns them (#14442)", async () => {
+      const row = (n: string) => ({ ...TABLE_A, id: `t-${n}`, name: `Table ${n}`, tableNumber: n });
+      mockGetById.mockResolvedValue({ ...FLOOR_PLAN, tables: [row("10"), row("2"), row("1")] });
+      renderPage();
+      const list = await screen.findByTestId("floor-plan-table-list");
+      expect(
+        within(list)
+          .getAllByRole("button")
+          .map((b) => b.textContent)
+      ).toEqual(["1", "2", "10"]);
+    });
+
     it("renders all tables in the sidebar list", async () => {
       mockGetById.mockResolvedValue({ ...FLOOR_PLAN, tables: [TABLE_A, TABLE_B] });
       renderPage();

@@ -227,6 +227,14 @@ describe("ReservationSheet", () => {
       expect(within(dialog).getByText("Confirmed")).toBeInTheDocument();
     });
 
+    it("names every table of a joined party, its own first (#14467)", () => {
+      renderSheet({
+        reservation: makeReservation({ combinedTableIds: ["t4", "t5"] }),
+        tables: [makeTable({ id: "t5", name: "Table 5" }), makeTable()],
+      });
+      expect(screen.getByText("Table 4 + Table 5")).toBeInTheDocument();
+    });
+
     it("reads 'table unknown' when the table is absent from the list", () => {
       renderSheet({ tables: [] });
       expect(screen.getByText("table unknown")).toBeInTheDocument();

@@ -97,6 +97,21 @@ describe("TimelineMobileView", () => {
 
   // The name regexes are the guard: axe's label-content-name-mismatch cannot run in jsdom
   // (no canvas getContext), so it lands in `incomplete` and never reports a violation.
+  it("lists a party after midnight at the end of the night, not the start (#14462)", () => {
+    const late = makeReservation({
+      id: "r5",
+      guestName: "Lena",
+      startTime: new Date(2026, 8, 10, 0, 30).toISOString(),
+      endTime: new Date(2026, 8, 10, 1, 30).toISOString(),
+    });
+    renderView({ reservations: [late, alice] });
+    const cards = screen.getAllByRole("button", { name: /^(Alice|Lena) \d/ });
+    expect(cards.map((c) => c.getAttribute("data-testid"))).toEqual([
+      "reservation-block-r1",
+      "reservation-block-r5",
+    ]);
+  });
+
   describe("label in name (WCAG 2.5.3)", () => {
     it("starts the card's name with its visible words, in order, then the table context", () => {
       render(
@@ -113,6 +128,14 @@ describe("TimelineMobileView", () => {
       expect(card("Jane Doe")).toHaveAccessibleName(
         /^Jane Doe \d{1,2}:\d{2} [AP]M – \d{1,2}:\d{2} [AP]M · 4 guests · T12 Confirmed, table T12$/
       );
+    });
+
+    it("names every table of a joined party, its own first (#14467)", () => {
+      renderView({
+        reservations: [makeReservation({ combinedTableIds: ["t2", "t1"] })],
+        tables: [makeTable({ id: "t2", tableNumber: "5" }), makeTable({ tableNumber: "4" })],
+      });
+      expect(card("Alice")).toHaveAccessibleName(/ 4 \+ 5 Confirmed, table 4 \+ 5$/);
     });
 
     it("omits the table suffix when no table is assigned", () => {

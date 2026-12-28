@@ -6,7 +6,16 @@ import {
   isValidGuestPhone,
   type SlotAlertResponse,
 } from "@mbe/types";
-import { Button, Input, Alert, Text, Heading, Checkbox } from "@mattbutlerengineering/rialto";
+import {
+  Button,
+  Input,
+  Alert,
+  Text,
+  Heading,
+  Checkbox,
+  Select,
+} from "@mattbutlerengineering/rialto";
+import { ApiClientError } from "@mbe/api-client";
 import { describeApiError } from "../../lib/describe-api-error.js";
 import { manageSlotAlertUrl } from "../../lib/host-brand.js";
 import { isValidGuestEmail } from "./guest-email.js";
@@ -69,19 +78,16 @@ type SlotAlertWindowLabelKey = (typeof SLOT_ALERT_WINDOWS)[number]["labelKey"];
 export function formatSlotAlertWindow(
   windowStartMin: number,
   windowEndMin: number,
-  t: (key: SlotAlertWindowLabelKey) => string
+  t: (key: SlotAlertWindowLabelKey) => string,
+  formatLocalTime: (hhmm: string) => string
 ): string {
   const preset = SLOT_ALERT_WINDOWS.find(
     (w) => w.startMin === windowStartMin && w.endMin === windowEndMin
   );
   if (preset) return t(preset.labelKey);
-  const formatMin = (min: number) => {
-    const h24 = Math.floor(min / 60);
-    const m = min % 60;
-    const suffix = h24 >= 12 ? "PM" : "AM";
-    const h12 = h24 % 12 === 0 ? 12 : h24 % 12;
-    return `${h12}:${String(m).padStart(2, "0")} ${suffix}`;
-  };
+  // A window may end at 1440, which is midnight.
+  const formatMin = (min: number) =>
+    formatLocalTime(`${Math.floor(min / 60) % 24}:${String(min % 60).padStart(2, "0")}`);
   return `${formatMin(windowStartMin)} – ${formatMin(windowEndMin)}`;
 }
 
@@ -199,7 +205,11 @@ export function WaitlistJoinView({
         });
         onJoined(result);
       } catch (err) {
-        setSubmitError(describeApiError(err, t).detail);
+        setSubmitError(
+          err instanceof ApiClientError && err.statusCode === 409
+            ? t("bookingWidget.waitlist.closed")
+            : describeApiError(err, t).detail
+        );
       } finally {
         submittingRef.current = false;
         setIsLoading(false);
@@ -286,7 +296,8 @@ export function WaitlistJoinView({
     const windowLabel = formatSlotAlertWindow(
       createdAlert.windowStartMin,
       createdAlert.windowEndMin,
-      t
+      t,
+      format.formatLocalTime
     );
     return (
       <div className={styles.container}>
@@ -351,25 +362,15 @@ export function WaitlistJoinView({
             {t("bookingWidget.slotAlert.prompt", { date: formattedDate })}
           </Text>
 
-          <div className={styles.fieldGroup}>
-            <label htmlFor="slot-alert-window" className={styles.fieldLabel}>
-              {t("bookingWidget.slotAlert.windowLabel")}
-            </label>
-            <select
-              id="slot-alert-window"
-              className={styles.windowSelect}
-              value={windowId}
-              onChange={(e) =>
-                setWindowId(e.target.value as (typeof SLOT_ALERT_WINDOWS)[number]["id"])
-              }
-            >
-              {SLOT_ALERT_WINDOWS.map((option) => (
-                <option key={option.id} value={option.id}>
-                  {t(option.labelKey)}
-                </option>
-              ))}
-            </select>
-          </div>
+          <Select
+            label={t("bookingWidget.slotAlert.windowLabel")}
+            value={windowId}
+            onChange={(value) => setWindowId(value as (typeof SLOT_ALERT_WINDOWS)[number]["id"])}
+            options={SLOT_ALERT_WINDOWS.map((option) => ({
+              value: option.id,
+              label: t(option.labelKey),
+            }))}
+          />
 
           <Input
             ref={nameRef}

@@ -25,6 +25,7 @@ import {
   useUpdateVenueKnowledgeEntry,
   useVenueKnowledgeEntries,
 } from "../../hooks/useVenueKnowledge.js";
+import { ErrorRetryBanner } from "../ErrorRetryBanner.js";
 import { describeApiError } from "../../lib/describe-api-error.js";
 import styles from "./VenueKnowledgeCard.module.css";
 
@@ -61,11 +62,18 @@ function audienceOptions(t: TFunction) {
 }
 
 export function VenueKnowledgeCard() {
-  const { t } = useTranslation();
   const { selectedVenueId } = useVenue();
-  const { data: entries = [], isLoading } = useVenueKnowledgeEntries({
-    venueId: selectedVenueId,
-  });
+  if (!selectedVenueId) return null;
+  // Keyed so a draft never carries over to another venue.
+  return <VenueKnowledgeForm key={selectedVenueId} venueId={selectedVenueId} />;
+}
+
+function VenueKnowledgeForm({ venueId }: { venueId: string }) {
+  const { t } = useTranslation();
+  const knowledge = useVenueKnowledgeEntries({ venueId });
+  const entries = knowledge.data ?? [];
+  const loadFailure =
+    knowledge.error && !knowledge.data ? describeApiError(knowledge.error, t) : null;
   const createEntry = useCreateVenueKnowledgeEntry();
   const updateEntry = useUpdateVenueKnowledgeEntry();
   const deleteEntry = useDeleteVenueKnowledgeEntry();
@@ -77,8 +85,6 @@ export function VenueKnowledgeCard() {
   const [error, setError] = useState<string | null>(null);
   const [rowError, setRowError] = useState<string | null>(null);
 
-  if (!selectedVenueId) return null;
-
   const categories = categoryOptions(t);
   const audiences = audienceOptions(t);
 
@@ -89,7 +95,7 @@ export function VenueKnowledgeCard() {
     setError(null);
     try {
       await createEntry.mutateAsync({
-        venueId: selectedVenueId,
+        venueId,
         title,
         content,
         category: draft.category,
@@ -120,7 +126,7 @@ export function VenueKnowledgeCard() {
     setRowError(null);
     try {
       await updateEntry.mutateAsync({
-        venueId: selectedVenueId,
+        venueId,
         id: editingId,
         data: {
           title,
@@ -141,7 +147,7 @@ export function VenueKnowledgeCard() {
     setRowError(null);
     try {
       await updateEntry.mutateAsync({
-        venueId: selectedVenueId,
+        venueId,
         id: entry.id,
         data: { pinned: !entry.pinned },
       });
@@ -156,7 +162,7 @@ export function VenueKnowledgeCard() {
     setPendingDeleteId(null);
     setRowError(null);
     try {
-      await deleteEntry.mutateAsync({ venueId: selectedVenueId, id });
+      await deleteEntry.mutateAsync({ venueId, id });
     } catch (err) {
       setRowError(describeApiError(err, t).detail);
     }
@@ -170,7 +176,14 @@ export function VenueKnowledgeCard() {
             {t("settings.knowledge.description")}
           </Text>
 
-          {isLoading ? null : entries.length === 0 ? (
+          {loadFailure ? (
+            <ErrorRetryBanner
+              title={t("settings.knowledge.loadError")}
+              error={loadFailure.detail}
+              details={loadFailure.raw}
+              onRetry={() => void knowledge.refetch()}
+            />
+          ) : knowledge.isLoading ? null : entries.length === 0 ? (
             <Text variant="caption" color="secondary">
               {t("settings.knowledge.empty")}
             </Text>

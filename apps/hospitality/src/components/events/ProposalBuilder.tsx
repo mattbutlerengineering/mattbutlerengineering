@@ -81,14 +81,21 @@ export function ProposalBuilder({
     .filter((table) => picked.includes(table.id))
     .reduce((sum, table) => sum + table.capacity, 0);
 
+  /** What was saved or sent no longer says what is on screen, so neither is offered any more. */
+  const markChanged = () => {
+    setSaved(false);
+    setLink(null);
+    setCopied(false);
+  };
+
   const toggle = (tableId: string) => {
+    // The floor plan cannot be disabled, and a send under way must match what is on screen.
+    if (submittingRef.current) return;
     setPicked((current) =>
       current.includes(tableId) ? current.filter((id) => id !== tableId) : [...current, tableId]
     );
     setLastToggled(tableId);
-    setSaved(false);
-    setLink(null);
-    setCopied(false);
+    markChanged();
   };
 
   const trimmedStart = startTime.trim();
@@ -196,6 +203,7 @@ export function ProposalBuilder({
                 variant={picked.includes(table.id) ? "primary" : "secondary"}
                 size="sm"
                 aria-pressed={picked.includes(table.id)}
+                disabled={busy}
                 onClick={() => toggle(table.id)}
               >
                 {t("events.proposal.tableOption", { name: table.name, seats: table.capacity })}
@@ -218,7 +226,11 @@ export function ProposalBuilder({
             label={t("events.proposal.startTime")}
             type="time"
             value={startTime}
-            onChange={(e) => setStartTime(e.target.value)}
+            disabled={busy}
+            onChange={(e) => {
+              setStartTime(e.target.value);
+              markChanged();
+            }}
             error={Boolean(trimmedEnd !== "" && trimmedStart === "")}
             hint={
               trimmedEnd !== "" && trimmedStart === ""
@@ -230,7 +242,11 @@ export function ProposalBuilder({
             label={t("events.proposal.endTime")}
             type="time"
             value={endTime}
-            onChange={(e) => setEndTime(e.target.value)}
+            disabled={busy}
+            onChange={(e) => {
+              setEndTime(e.target.value);
+              markChanged();
+            }}
             error={endIsBeforeStart}
             hint={endIsBeforeStart ? t("events.proposal.endTimeAfterStart") : undefined}
           />
@@ -241,7 +257,11 @@ export function ProposalBuilder({
             label={t("events.proposal.price")}
             inputMode="decimal"
             value={price}
-            onChange={(e) => setPrice(e.target.value)}
+            disabled={busy}
+            onChange={(e) => {
+              setPrice(e.target.value);
+              markChanged();
+            }}
             error={isUnreadable(price)}
             hint={isUnreadable(price) ? t("timeline.deposit.invalidAmount") : undefined}
           />
@@ -249,7 +269,11 @@ export function ProposalBuilder({
             label={t("events.proposal.minimum")}
             inputMode="decimal"
             value={minimumSpend}
-            onChange={(e) => setMinimumSpend(e.target.value)}
+            disabled={busy}
+            onChange={(e) => {
+              setMinimumSpend(e.target.value);
+              markChanged();
+            }}
             error={isUnreadable(minimumSpend)}
             hint={isUnreadable(minimumSpend) ? t("timeline.deposit.invalidAmount") : undefined}
           />
@@ -257,7 +281,11 @@ export function ProposalBuilder({
             label={t("events.proposal.deposit")}
             inputMode="decimal"
             value={deposit}
-            onChange={(e) => setDeposit(e.target.value)}
+            disabled={busy}
+            onChange={(e) => {
+              setDeposit(e.target.value);
+              markChanged();
+            }}
             error={isUnreadable(deposit)}
             hint={isUnreadable(deposit) ? t("timeline.deposit.invalidAmount") : undefined}
           />

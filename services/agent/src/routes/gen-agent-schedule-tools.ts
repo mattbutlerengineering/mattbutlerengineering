@@ -3,6 +3,7 @@ import { tool } from "ai";
 import type { ToolSet } from "ai";
 import { z } from "zod";
 import type { FastifyBaseLogger } from "fastify";
+import { regularScheduleOn } from "@mbe/availability";
 import type { AvailabilityConfigV2, ClosureTargetV2, WeeklyScheduleService } from "@mbe/types";
 import { AVAILABILITY_PAGE, ClockSchema, resolveService } from "./gen-agent-availability-tools.js";
 import { closureWrite, writeIfNoBookings } from "./gen-agent-closure-tools.js";
@@ -135,17 +136,16 @@ function closeRepeating({ log, api, venueId, timeZone }: ToolContext) {
   });
 }
 
-/** All per-weekday rows for `serviceId` on the default weekly schedule. */
-function defaultServiceRows(
+/** All per-weekday rows for `serviceId` on the regular week in force on `today`. */
+function regularServiceRows(
   config: AvailabilityConfigV2,
-  serviceId: string
+  serviceId: string,
+  today: string
 ): WeeklyScheduleService[] {
-  const defaultSchedule = config.weeklySchedules.find((s) => s.isDefault && !s.archivedAt);
-  if (!defaultSchedule) return [];
+  const regular = regularScheduleOn(config, today);
+  if (!regular) return [];
   return config.weeklyScheduleServices
-    .filter(
-      (row) => row.weeklyScheduleId === defaultSchedule.id && row.venueServiceId === serviceId
-    )
+    .filter((row) => row.weeklyScheduleId === regular.id && row.venueServiceId === serviceId)
     .sort((a, b) => a.weekday - b.weekday);
 }
 
@@ -169,7 +169,7 @@ function hoursFailure(err: unknown) {
   return closureFailure(err, HOURS_UNSURE);
 }
 
-function setRegularHours({ log, api, venueId }: ToolContext) {
+function setRegularHours({ log, api, venueId, timeZone }: ToolContext) {
   return tool({
     description:
       "Change one service's regular opening hours, for every day it runs or for chosen weekdays only (including services whose hours already differ across weekdays). Requires confirmation. It saves only when no existing booking is affected; otherwise it refuses and the user finishes it on the Availability page. Adding or removing a service and changing the seating pattern stay on the Availability page. For one date use set_special_hours; for tonight use change_tonight_availability.",
@@ -201,7 +201,8 @@ function setRegularHours({ log, api, venueId }: ToolContext) {
           const state = await api.availability.getConfigV2(venueId);
           const svc = resolveService(state.config, service);
           if ("error" in svc) return svc;
-          const rows = defaultServiceRows(state.config, svc.id);
+          const today = serviceDayFrom(state.config, timeZone, new Date());
+          const rows = regularServiceRows(state.config, svc.id, today);
           if (rows.length === 0) {
             return { error: `${service} isn't on the regular schedule. ${AVAILABILITY_PAGE}` };
           }

@@ -1,7 +1,11 @@
 import { describe, it, expect } from "vitest";
-import type { DaySchedule, OperatingHours } from "@mbe/types";
+import type { AvailabilityDaySummary, DaySchedule, OperatingHours } from "@mbe/types";
 import { hasOperatingHours } from "../components/booking-widget/hasOperatingHours.js";
-import { deriveVenueOpenState, type DeriveVenueOpenStateInput } from "./venueOpenState.js";
+import {
+  deriveVenueOpenState,
+  openStateOnDay,
+  type DeriveVenueOpenStateInput,
+} from "./venueOpenState.js";
 
 const LA = "America/Los_Angeles";
 
@@ -260,5 +264,167 @@ describe("deriveVenueOpenState", () => {
     const before = JSON.parse(JSON.stringify(hours)) as OperatingHours;
     expect(() => derive(hours, MON_12)).not.toThrow();
     expect(hours).toEqual(before);
+  });
+});
+
+describe("openStateOnDay (#14516)", () => {
+  const WEEK: OperatingHours = {
+    monday: { open: "11:00", close: "23:00" },
+    tuesday: { open: "11:00", close: "23:00" },
+  };
+  const service = (opensAt: number, closesAt: number) => ({
+    venueServiceId: `vs-${opensAt}`,
+    name: "Service",
+    opensAt,
+    lastSeatingAt: closesAt - 60,
+    closesAt,
+  });
+  const venueClosed = (from: number, to: number) => ({
+    ruleId: `r-${from}`,
+    targetKind: "venue" as const,
+    from,
+    to,
+  });
+  const day = (over: Partial<AvailabilityDaySummary> = {}): AvailabilityDaySummary => ({
+    serviceDate: "2026-08-31",
+    label: "Regular",
+    scheduleId: null,
+    serviceCount: 1,
+    closures: [],
+    bookingOpen: { online: true, phone: true, waitlist: true },
+    services: [service(660, 1380)],
+    ...over,
+  });
+  const at = (local: string, summary: AvailabilityDaySummary | null) => {
+    const now = pdt(local);
+    return openStateOnDay({ weekly: derive(WEEK, now), day: summary, now, ianaTimezone: LA });
+  };
+  const CLOSED_TODAY = { state: "closed", opensAt: null, opensOn: null };
+
+  it("keeps the weekly state until the day is known", () => {
+    expect(at("2026-08-31T12:00", null)).toEqual({ state: "open", closesAt: "23:00" });
+    expect(at("2026-08-31T12:00", day({ services: undefined }))).toEqual({
+      state: "open",
+      closesAt: "23:00",
+    });
+  });
+
+  it("closes when staff close early", () => {
+    const early = day({ closures: [venueClosed(1260, 2880)] });
+    expect(at("2026-08-31T20:00", early)).toEqual({ state: "open", closesAt: "21:00" });
+    expect(at("2026-08-31T22:00", early)).toEqual(CLOSED_TODAY);
+  });
+
+  it("follows the day's special hours", () => {
+    const holiday = day({ label: "Special hours", services: [service(720, 960)] });
+    expect(at("2026-08-31T11:30", holiday)).toEqual({ state: "opening-soon", opensAt: "12:00" });
+    expect(at("2026-08-31T13:00", holiday)).toEqual({ state: "open", closesAt: "16:00" });
+    expect(at("2026-08-31T18:00", holiday)).toEqual(CLOSED_TODAY);
+  });
+
+  it("reopens after a closure in the middle of the day", () => {
+    const afternoon = day({ closures: [venueClosed(840, 1020)] });
+    expect(at("2026-08-31T14:00", afternoon)).toEqual({
+      state: "closed",
+      opensAt: "17:00",
+      opensOn: null,
+    });
+    expect(at("2026-08-31T18:00", afternoon)).toEqual({ state: "open", closesAt: "23:00" });
+  });
+
+  it("stays open between two services, as the weekly hours do", () => {
+    const split = day({ services: [service(1020, 1380), service(660, 900)] });
+    expect(at("2026-08-31T15:30", split)).toEqual({ state: "open", closesAt: "23:00" });
+  });
+
+  describe("with one service closed for part of the day", () => {
+    const LUNCH = service(660, 900);
+    const DINNER = service(1020, 1380);
+    const closed = (of: { venueServiceId: string }, from: number, to: number) => ({
+      ...venueClosed(from, to),
+      targetKind: "service" as const,
+      venueServiceId: of.venueServiceId,
+    });
+
+    it("closes when the service that is running closes early", () => {
+      const early = day({ services: [LUNCH, DINNER], closures: [closed(DINNER, 1140, 2880)] });
+      expect(at("2026-08-31T18:00", early)).toEqual({ state: "open", closesAt: "19:00" });
+      expect(at("2026-08-31T20:00", early)).toEqual(CLOSED_TODAY);
+    });
+
+    it("stays open while another service runs", () => {
+      const bar = service(660, 1380);
+      const kitchen = day({ services: [bar, DINNER], closures: [closed(DINNER, 1140, 2880)] });
+      expect(at("2026-08-31T20:00", kitchen)).toEqual({ state: "open", closesAt: "23:00" });
+    });
+
+    it("reopens with the next service", () => {
+      const lunchCut = day({ services: [LUNCH, DINNER], closures: [closed(LUNCH, 780, 2880)] });
+      expect(at("2026-08-31T12:00", lunchCut)).toEqual({ state: "open", closesAt: "13:00" });
+      expect(at("2026-08-31T13:30", lunchCut)).toEqual({
+        state: "closed",
+        opensAt: "17:00",
+        opensOn: null,
+      });
+      expect(at("2026-08-31T18:00", lunchCut)).toEqual({ state: "open", closesAt: "23:00" });
+    });
+  });
+
+  describe("with a middle service closed all day (#14524)", () => {
+    const LUNCH = service(660, 900);
+    const TEA = service(900, 1020);
+    const DINNER = service(1020, 1380);
+    // The API drops a wholly closed service from `services`; its closure keeps the service's hours.
+    const teaClosed = {
+      ...venueClosed(TEA.opensAt, TEA.closesAt),
+      targetKind: "service" as const,
+      venueServiceId: TEA.venueServiceId,
+    };
+    const noTea = day({ services: [LUNCH, DINNER], closures: [teaClosed] });
+
+    it("reads closed, opening with dinner, while the closed service would have run", () => {
+      expect(at("2026-08-31T15:30", noTea)).toEqual({
+        state: "closed",
+        opensAt: "17:00",
+        opensOn: null,
+      });
+    });
+
+    it("keeps the gap between two services open when the closed service does not run that day", () => {
+      const brunchClosed = {
+        ...venueClosed(0, 2880),
+        targetKind: "service" as const,
+        venueServiceId: "vs-brunch",
+      };
+      const split = day({ services: [LUNCH, DINNER], closures: [brunchClosed] });
+      expect(at("2026-08-31T15:30", split)).toEqual({ state: "open", closesAt: "23:00" });
+    });
+
+    it("is open again once dinner starts", () => {
+      expect(at("2026-08-31T18:00", noTea)).toEqual({ state: "open", closesAt: "23:00" });
+    });
+  });
+
+  it("ignores a closure of some tables", () => {
+    const patio = day({ closures: [{ ...venueClosed(0, 2880), targetKind: "tables" }] });
+    expect(at("2026-08-31T12:00", patio)).toEqual({ state: "open", closesAt: "23:00" });
+  });
+
+  it("reads a service that runs past midnight", () => {
+    const late = day({ services: [service(660, 1560)] });
+    expect(at("2026-08-31T22:00", late)).toEqual({ state: "open", closesAt: "02:00" });
+    expect(at("2026-09-01T01:00", late)).toEqual({ state: "open", closesAt: "02:00" });
+  });
+
+  it("says when the venue opens next once the day's normal hours are over", () => {
+    expect(at("2026-08-31T23:30", day())).toEqual({
+      state: "closed",
+      opensAt: "11:00",
+      opensOn: "tuesday",
+    });
+  });
+
+  it("reads closed all day on a closed day", () => {
+    expect(at("2026-08-31T12:00", day({ label: "Closed", services: [] }))).toEqual(CLOSED_TODAY);
   });
 });

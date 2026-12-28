@@ -44,6 +44,7 @@ describe("PublicAvailabilityResponseSchema", () => {
       "closure",
       "data",
       "offers",
+      "waitlistPaused",
       "waitlistTimes",
     ]);
   });

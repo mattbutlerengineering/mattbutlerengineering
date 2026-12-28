@@ -54,7 +54,7 @@ test.describe("CF-3: Walk-in creation", () => {
     await dialog.getByRole("button", { name: "Seat now" }).click();
 
     // Dialog closes
-    await expect(dialog).not.toBeVisible();
+    await expect(dialog).toBeHidden();
 
     // New reservation block appears on timeline (count increased by 1)
     await expect(reservationBlocks).toHaveCount(initialCount + 1);
@@ -79,7 +79,7 @@ test.describe("CF-3: Walk-in creation", () => {
     await dialog.getByRole("button", { name: /cancel/i }).click();
 
     // Dialog closes, no reservation created
-    await expect(dialog).not.toBeVisible();
+    await expect(dialog).toBeHidden();
     await mockedPage.screenshot({ path: "e2e/screenshots/walkin-cancelled.png", fullPage: true });
   });
 });
@@ -146,7 +146,7 @@ test.describe("Walk-in outcomes: failure stays in the dialog, success lands on t
 // booking-guest-reuse M6.2: a pick on the guest-name combobox links the walk-in to the returning
 // guest, and the seated block carries the visit ordinal the linked `guest` supplies.
 test.describe("Walk-in with a returning guest: pick from the combobox, seat, block reads the visit ordinal", () => {
-  test("phone digits list Alice Johnson; the pick shows her strip and the new block reads '12th visit'", async ({
+  test("phone digits list Alice Johnson; the pick shows her strip and the new block reads '13th visit'", async ({
     mockedPage,
   }) => {
     await mockedPage.goto("timeline");
@@ -180,9 +180,9 @@ test.describe("Walk-in with a returning guest: pick from the combobox, seat, blo
     const created = mockedPage.getByTestId(/^reservation-block-res_e2e_walkin_/);
     await expect(created).toHaveCount(1);
     await expect(created).toContainText("Alice Johnson");
-    await expect(created).toContainText("12th visit");
+    await expect(created).toContainText("13th visit");
     await expect(mockedPage.getByTestId("reservation-block-res_e2e_001")).not.toContainText(
-      "12th visit"
+      "13th visit"
     );
   });
 });

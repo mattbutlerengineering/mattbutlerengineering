@@ -55,6 +55,7 @@ function renderForm(props: Partial<React.ComponentProps<typeof EventRequestForm>
       partySize={24}
       maxPartySize={10}
       date="2027-03-14"
+      today="2027-01-10"
       {...props}
     />
   );
@@ -77,6 +78,19 @@ function apiError(status: number, extra: Record<string, unknown> = {}) {
 describe("EventRequestForm", () => {
   beforeEach(() => {
     requestEvent.mockReset();
+  });
+
+  it("does not send a date that has passed at the venue", () => {
+    renderForm({ date: "2027-01-09" });
+    fill(copy.name, "Ada Lovelace");
+    fill(copy.email, "ada@example.com");
+    fireEvent.click(screen.getByRole("button", { name: copy.submit }));
+
+    const input = screen.getByLabelText(copy.date);
+    expect(input.getAttribute("min")).toBe("2027-01-10");
+    expect(input.getAttribute("aria-invalid")).toBe("true");
+    expect(screen.getByText(copy.datePast)).toBeDefined();
+    expect(requestEvent).not.toHaveBeenCalled();
   });
 
   it("names the venue maximum and the party size", () => {

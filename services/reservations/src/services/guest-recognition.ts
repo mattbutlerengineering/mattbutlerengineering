@@ -2,6 +2,7 @@ import type { GuestRecognition } from "@mbe/types";
 import { prisma } from "./database.js";
 import { lookupSiblingGroupRecognition } from "./group-guest-consent.js";
 import { sameEmail } from "./email-match.js";
+import { firstNameOf } from "./first-name.js";
 
 const UNRECOGNIZED: GuestRecognition = {
   recognized: false,
@@ -9,11 +10,6 @@ const UNRECOGNIZED: GuestRecognition = {
   visitCount: 0,
   hasPreferences: false,
 };
-
-function extractFirstName(fullName: string): string {
-  const [first] = fullName.split(" ");
-  return first ?? fullName;
-}
 
 function hasGuestPreferences(guest: { notes: string | null; tags: unknown }): boolean {
   if (guest.notes && guest.notes.trim().length > 0) {
@@ -47,7 +43,7 @@ export async function recognizeGuest(venueId: string, email: string): Promise<Gu
 
   return {
     recognized: true,
-    firstName: extractFirstName(guest.name),
+    firstName: firstNameOf(guest.name),
     visitCount: guest.visitCount,
     hasPreferences: hasGuestPreferences(guest),
     ...(siblingRecognition ? { siblingRecognition } : {}),

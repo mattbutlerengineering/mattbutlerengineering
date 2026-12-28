@@ -3,7 +3,6 @@ import { describe, it, expect, afterEach } from "vitest";
 import { localeRuntime } from "../../i18n/runtime.js";
 import esMX from "../../i18n/catalogs/es-MX.json";
 import {
-  ALLERGY_KEYWORDS,
   isAllergyTag,
   getSegmentLabel,
   getSegmentVariant,
@@ -12,12 +11,6 @@ import {
 } from "./guest-signals.js";
 
 describe("guest-signals", () => {
-  describe("ALLERGY_KEYWORDS", () => {
-    it("is the shared list from ux.md Screen 1: allergy, nut, shellfish, dairy", () => {
-      expect([...ALLERGY_KEYWORDS]).toEqual(["allergy", "nut", "shellfish", "dairy"]);
-    });
-  });
-
   describe("isAllergyTag", () => {
     it.each(["nut allergy", "Shellfish", "no dairy", "peanut-free", "Allergy: sesame"])(
       "%j is an allergy tag",
@@ -26,12 +19,91 @@ describe("guest-signals", () => {
       }
     );
 
-    it.each(["vegetarian", "gluten-free", "vegan", "halal", ""])(
-      "%j is not an allergy tag",
-      (tag) => {
-        expect(isAllergyTag(tag)).toBe(false);
-      }
-    );
+    it.each([
+      "allergic to strawberries",
+      "sesame",
+      "no eggs",
+      "fish",
+      "soy",
+      "Celiac",
+      "coeliac disease",
+      "lactose intolerant",
+      "Cow's milk",
+      "carries an EpiPen, anaphylaxis",
+      "alérgica a las fresas",
+      "sin huevo",
+      "mariscos",
+      "allergie aux fraises",
+      "fruits de mer",
+      "œufs",
+      "sans noix",
+      "cacahuete",
+      "sin cacahuates",
+      "cacahuètes",
+      "cacahouètes",
+      "fruits à coque",
+      "écrevisses",
+      "langoustines",
+      "calamari",
+      "cœliaque",
+      "celíaco",
+      "no shrimp",
+      "prawns",
+      "crab",
+      "lobster",
+      "oysters",
+      "camarones",
+      "gambas",
+      "crevettes",
+      "crustáceos",
+      "sans crustacés",
+      "moluscos",
+      "mollusques",
+      "almonds",
+      "cashews",
+      "pistachios",
+      "pecans",
+      "coconut",
+      "almendras",
+      "amandes",
+      "anacardos",
+      "noix de cajou",
+      "pistachos",
+      "avellanas",
+      "wheat",
+      "trigo",
+      "blé",
+      "mustard",
+      "mostaza",
+      "moutarde",
+      "sulfites",
+      "celery",
+      "céleri",
+      "lupin",
+    ])("%j is an allergy tag (#14465)", (tag) => {
+      expect(isAllergyTag(tag)).toBe(true);
+    });
+
+    it.each([
+      "vegetarian",
+      "gluten-free",
+      "vegan",
+      "halal",
+      "kosher",
+      "veggie",
+      "no pork",
+      "",
+      "sin gluten",
+      "sans gluten",
+      "no eggplant",
+      "nutrition conscious",
+      "butternut squash",
+      "no donuts",
+      "bleu cheese",
+      "mani-pedi",
+    ])("%j is not an allergy tag", (tag) => {
+      expect(isAllergyTag(tag)).toBe(false);
+    });
   });
 
   describe("getSegmentLabel", () => {

@@ -61,6 +61,7 @@ export interface SlotListing {
   closure?: { message: string };
   bookingPaused?: BookingPaused;
   waitlistTimes?: TimeWaitlistEligibleSlot[];
+  waitlistPaused?: boolean;
 }
 
 export interface BookingFlowData {
@@ -87,6 +88,8 @@ export interface BookingFlowData {
   slotAlertResult: SlotAlertResponse | null;
   slotAlertClaimBanner: { date: string; partySize: number; expiresAt: string } | null;
   slotAlertClaimError: string | null;
+  /** The claim link is spent, as opposed to a failure that may pass. */
+  slotAlertClaimExpired: boolean;
   /** True while the active hold came from a claimed cancellation backfill alert (#12877). */
   isClaimedBackfillHold: boolean;
   /** The section filter when that hold was claimed: its table is listed under no other. */
@@ -116,6 +119,8 @@ export interface BookingFlowData {
   closedDatesCoverageEnd: string | null;
   /** Online booking is paused venue-wide; from the latest listing. */
   bookingPaused: BookingPaused | null;
+  /** Staff paused the date's waitlist, so it is not offered (#14447). */
+  waitlistPaused: boolean;
   closedMidBooking: ClosedMidBooking | null;
   /**
    * Choose Your Table: set while the guest is picking a table for `slot`, before any hold exists.
@@ -268,7 +273,7 @@ type BookingFlowAction =
       slot: TimeSlot;
       expiresAt: string;
     }
-  | { type: "SLOT_ALERT_CLAIM_ERROR"; error: string }
+  | { type: "SLOT_ALERT_CLAIM_ERROR"; error: string; expired: boolean }
   | { type: "SET_GUEST_DETAILS"; details: GuestDetails };
 
 const DEFAULT_ACCEPTABLE_WINDOW_MINUTES = 30;
@@ -293,6 +298,7 @@ const INITIAL_DATA: BookingFlowData = {
   slotAlertResult: null,
   slotAlertClaimBanner: null,
   slotAlertClaimError: null,
+  slotAlertClaimExpired: false,
   isClaimedBackfillHold: false,
   claimedSectionId: null,
   selectedSlot: null,
@@ -302,6 +308,7 @@ const INITIAL_DATA: BookingFlowData = {
   closedDatesLoaded: false,
   closedDatesCoverageEnd: null,
   bookingPaused: null,
+  waitlistPaused: false,
   closedMidBooking: null,
   tableChoice: null,
   selectedTableUpgradeFeeCents: null,
@@ -547,6 +554,7 @@ function reducer(state: BookingFlowState, action: BookingFlowAction): BookingFlo
           waitlistTimes: listing.waitlistTimes ?? [],
           closures,
           bookingPaused: listing.bookingPaused ?? null,
+          waitlistPaused: listing.waitlistPaused === true,
           slotsLoading: false,
           slotsError: null,
         },
@@ -942,6 +950,7 @@ function reducer(state: BookingFlowState, action: BookingFlowAction): BookingFlo
           ...state.data,
           slotAlertClaimBanner: null,
           slotAlertClaimError: action.error,
+          slotAlertClaimExpired: action.expired,
         },
       };
 
@@ -1190,6 +1199,7 @@ export function useBookingFlow({
         closure: response.closure,
         bookingPaused: response.bookingPaused,
         waitlistTimes: response.waitlistTimes,
+        waitlistPaused: response.waitlistPaused,
       };
     },
     [api, venueSlug, flowState.data.selectedDate, flowState.data.partySize]
@@ -1490,6 +1500,7 @@ export function useBookingFlow({
           closure: response.closure,
           bookingPaused: response.bookingPaused,
           waitlistTimes: response.waitlistTimes,
+          waitlistPaused: response.waitlistPaused,
         };
         dispatch({
           type: "SET_SLOTS",
@@ -1734,8 +1745,7 @@ export function useBookingFlow({
       if (slot.experience) return holdSlot(slot);
       const tables = await fetchTableChoices(slot);
       if (tableChoiceGenerationRef.current !== generation) return false;
-      const partySize = flowState.data.partySize;
-      if (tables?.some((table) => table.available && table.capacity >= partySize)) {
+      if (tables?.some((table) => table.available)) {
         dispatch({ type: "TABLE_CHOICE_OPEN", slot, tables, lostRace: false });
         return true;
       }
@@ -2107,6 +2117,7 @@ export function useBookingFlow({
           error: isExpiredOrGone
             ? i18n.t("bookingWidget.slotAlert.claimExpiredBody")
             : describeApiError(err, i18n.t).detail,
+          expired: isExpiredOrGone,
         });
       });
   }, [claimedSlotAlert, slotAlertClaimToken, venueSlug, api, i18n]);

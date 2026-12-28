@@ -506,7 +506,14 @@ export function BookingWidget({
         </Alert>
       )}
       {state === "date-party" && data.slotAlertClaimError && (
-        <Alert variant="warning" title={t("bookingWidget.slotAlert.claimExpiredTitle")}>
+        <Alert
+          variant="warning"
+          title={
+            data.slotAlertClaimExpired
+              ? t("bookingWidget.slotAlert.claimExpiredTitle")
+              : t("bookingWidget.slotAlert.claimFailedTitle")
+          }
+        >
           {data.slotAlertClaimError}
         </Alert>
       )}
@@ -542,7 +549,6 @@ export function BookingWidget({
       {state === "time-slot" && data.selectedDate && data.tableChoice && (
         <TableChoiceStep
           tables={data.tableChoice.tables}
-          partySize={data.partySize}
           notice={data.tableChoice.lostRace ? t("bookingWidget.tableChoice.lostRace") : null}
           busy={data.holdLoading}
           venue={data.venueConfig}
@@ -570,7 +576,9 @@ export function BookingWidget({
             onBack={() => retreatBookingHistory("date-party", actions.goToDateParty)}
             date={data.selectedDate}
             partySize={data.partySize}
-            onJoinWaitlist={venueSlug ? actions.goToWaitlistJoin : undefined}
+            onJoinWaitlist={
+              venueSlug && !data.waitlistPaused ? actions.goToWaitlistJoin : undefined
+            }
             onNotifySlotAlert={venueSlug ? actions.goToSlotAlertJoin : undefined}
             waitlistTimes={data.waitlistTimes}
             onJoinTimeWaitlist={venueSlug ? actions.goToTimeWaitlistJoin : undefined}
@@ -728,7 +736,8 @@ export function BookingWidget({
             window: formatSlotAlertWindow(
               data.slotAlertResult.windowStartMin,
               data.slotAlertResult.windowEndMin,
-              t
+              t,
+              format.formatLocalTime
             ),
           })}
           action={

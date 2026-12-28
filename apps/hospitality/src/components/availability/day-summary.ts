@@ -2,7 +2,8 @@ import type { TFunction } from "i18next";
 import type { AvailabilityDaySummary, DaySummaryService } from "@mbe/types";
 import type { VenueFormat } from "../../hooks/useVenueFormat.js";
 import { filterDaySummary, type ServiceFilter } from "./service-filter.js";
-import { closureBandText, isWholeDay, type ClosureBandText } from "./closure-band.js";
+import { closureBandText, type ClosureBandText } from "./closure-band.js";
+import { isWholeDay } from "../../utils/closed-day.js";
 import { namedServiceHoursText } from "./service-hours.js";
 
 export interface ServiceLineText {

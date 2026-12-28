@@ -28,6 +28,7 @@ vi.mock("./database.js", () => ({
   prisma: {
     slotAlert: slotAlertTable,
     venue: { findUnique: vi.fn() },
+    table: { findUnique: vi.fn() },
     reservationHold: { findUnique: vi.fn() },
   },
 }));
@@ -389,7 +390,7 @@ describe("createSlotAlertService", () => {
         slug: "the-oak-table",
         ianaTimezone,
       }),
-      getTableCapacity: vi.fn().mockResolvedValue(4),
+      getTableMaxCovers: vi.fn().mockResolvedValue(4),
       createHold,
       getHoldById: async (id) => holds.get(id) ?? null,
       peekHold: async (id): Promise<PeekedHoldSlot | null> => {
@@ -574,7 +575,12 @@ describe("createSlotAlertService", () => {
     expect(res.matched).toBe(true);
     expect(sendSms).toHaveBeenCalledWith(
       expect.objectContaining({
-        body: expect.stringContaining("7:00 PM"),
+        body: expect.stringContaining("on Saturday, July 18, 2026 at 7:00 PM"),
+      })
+    );
+    expect(sendEmail).toHaveBeenCalledWith(
+      expect.objectContaining({
+        html: expect.stringContaining("on Saturday, July 18, 2026 at 7:00 PM"),
       })
     );
   });
@@ -1687,6 +1693,33 @@ describe("createDefaultSlotAlertService without a configured email provider (#14
     expect(createHold).not.toHaveBeenCalled();
     expect(sendClosureEmail).not.toHaveBeenCalled();
   });
+
+  it.each([
+    { maxCovers: 5, matched: true },
+    { maxCovers: null, matched: false },
+  ])(
+    "matches a freed 4-top with maxCovers $maxCovers to a party of 5: $matched (#14485)",
+    async ({ maxCovers, matched }) => {
+      arrange();
+      slotAlertTable.findMany.mockResolvedValue([makeAlert({ guestPhone: null, partySize: 5 })]);
+      vi.mocked(prisma.table.findUnique).mockResolvedValue({ capacity: 4, maxCovers } as never);
+      const service = createDefaultSlotAlertService({
+        dispatcher: {
+          emailEnabled: true,
+          smsEnabled: false,
+          sendClosureEmail: vi.fn().mockResolvedValue(undefined),
+          sendClosureSms: vi.fn(),
+        },
+      });
+
+      const res = await service.backfillCancelledReservation(
+        { ...freed, tableId: "table-7", partySize: 2 },
+        at
+      );
+
+      expect(res.matched).toBe(matched);
+    }
+  );
 
   it("offers by email when the provider is configured", async () => {
     arrange();

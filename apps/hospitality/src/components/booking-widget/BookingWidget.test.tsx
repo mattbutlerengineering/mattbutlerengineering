@@ -1395,6 +1395,17 @@ describe("BookingWidget", () => {
       await waitFor(() => expect(heading).toHaveFocus());
     });
 
+    it("does not offer a paused waitlist (#14447)", async () => {
+      mockApi.availability.getPublicAvailability.mockResolvedValue({
+        data: [],
+        waitlistPaused: true,
+      });
+      renderWidget();
+      findTimes(TODAY_DATE);
+      expect(await screen.findByText("No available times")).toBeInTheDocument();
+      expect(screen.queryByText("Join Waitlist")).toBeNull();
+    });
+
     it("moves focus to the waitlist confirmation heading after joining", async () => {
       mockApi.availability.getPublicAvailability.mockResolvedValue({ data: [] });
       mockApi.publicVenue.joinWaitlist.mockResolvedValue({

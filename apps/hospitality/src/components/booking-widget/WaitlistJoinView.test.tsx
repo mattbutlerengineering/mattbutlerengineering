@@ -74,6 +74,29 @@ vi.mock("@mattbutlerengineering/rialto", () => ({
       {error && <span data-testid="checkbox-error">{error}</span>}
     </div>
   ),
+  // Mirrors GuestDetailsForm.test.tsx's Select mock: Rialto's real Select is a
+  // custom listbox, not a native <select>, so onChange hands back the plain
+  // string value rather than a change event.
+  Select: ({ label, value, onChange, options = [] }: any) => {
+    const id = label?.toLowerCase().replace(/\s/g, "-") ?? "select";
+    return (
+      <div data-testid="select-wrapper">
+        <label htmlFor={id}>{label}</label>
+        <select
+          id={id}
+          data-testid={id}
+          value={value ?? ""}
+          onChange={(e) => onChange?.(e.target.value)}
+        >
+          {options.map((opt: { value: string; label: string }) => (
+            <option key={opt.value} value={opt.value}>
+              {opt.label}
+            </option>
+          ))}
+        </select>
+      </div>
+    );
+  },
 }));
 
 const mockApi = {
@@ -330,6 +353,25 @@ describe("WaitlistJoinView", () => {
     });
   });
 
+  it("tells the guest what to do when staff have paused the list (#14447)", async () => {
+    mockApi.publicVenue.joinWaitlist.mockRejectedValue(
+      new ApiClientError(
+        { type: "about:blank", title: "Conflict", status: 409, detail: "server wording" },
+        "POST",
+        "/public/v1/venues/test-venue/waitlist"
+      )
+    );
+
+    render(<WaitlistJoinView {...DEFAULT_PROPS} />);
+    fireEvent.change(screen.getByTestId("input-name"), { target: { value: "Jane Doe" } });
+    fireEvent.change(screen.getByTestId("input-phone"), { target: { value: "+15551234567" } });
+    fireEvent.click(screen.getByText(/Join Waitlist/i));
+
+    expect(await screen.findByTestId("alert")).toHaveTextContent(
+      "The waitlist is closed right now. Go back to choose another date or party size, or contact the venue."
+    );
+  });
+
   it("shows error alert on API failure", async () => {
     mockApi.publicVenue.joinWaitlist.mockRejectedValue(
       new ApiClientError(
@@ -421,6 +463,11 @@ describe("WaitlistJoinView", () => {
       requestedDate: "2099-07-18",
       venueTimezone: "UTC",
     };
+
+    it("renders the time window picker through Rialto's Select, not a native browser select", () => {
+      render(<WaitlistJoinView {...FUTURE_PROPS} />);
+      expect(screen.getByTestId("select-wrapper")).toBeDefined();
+    });
 
     it("renders 'Notify me if a table opens' with time window selector and never calls walk-in joinWaitlist", async () => {
       const onSlotAlertCreated = vi.fn();

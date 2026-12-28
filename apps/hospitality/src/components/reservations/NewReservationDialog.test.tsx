@@ -52,7 +52,7 @@ function makeTable(overrides: Partial<Table> = {}): Table {
     tableNumber: "1",
     capacity: 2,
     minCovers: 1,
-    maxCovers: 2,
+    maxCovers: null,
     location: null,
     isActive: true,
     priority: 1,
@@ -196,6 +196,19 @@ describe("NewReservationDialog", () => {
     // Table 3 (cap 6) is inactive, so best fit becomes Table 4 (cap 8)
     const trigger = screen.getByRole("combobox", { name: /table/i });
     expect(trigger).toHaveTextContent("Table 4 (seats 8)");
+  });
+
+  it("fits the party as booking does, not by seat count (#14481)", () => {
+    const limits = [
+      makeTable({ id: "big", name: "Kept", capacity: 4, minCovers: 3, maxCovers: 4 }),
+      makeTable({ id: "flex", name: "Flex", capacity: 5, minCovers: 1, maxCovers: 7 }),
+    ];
+    render(<NewReservationDialog {...defaultProps} tables={limits} />);
+    const trigger = screen.getByRole("combobox", { name: /table/i });
+    // A party of 2 is below Kept's smallest party.
+    expect(trigger).toHaveTextContent("Flex");
+    fireEvent.change(screen.getByLabelText(/other party size/i), { target: { value: "7" } });
+    expect(screen.getByRole("combobox", { name: /table/i })).toHaveTextContent("Flex");
   });
 
   it("should show a message and disable submit when no table fits", () => {

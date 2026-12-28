@@ -62,6 +62,18 @@ ruleTester.run("prefer-rialto-components", rule, {
       errors: 2,
       output: `import { Text } from "${RIALTO}";\nconst x = () => <Text>hi</Text>;\n`,
     },
+    // select -> Select, no import: warns, no autofix.
+    {
+      code: `const x = () => <select><option value="a">A</option></select>;\n`,
+      errors: 2,
+      output: null,
+    },
+    // Select IS imported: fixer renames both tags.
+    {
+      code: `import { Select } from "${RIALTO}";\nconst x = () => <select><option value="a">A</option></select>;\n`,
+      errors: 2,
+      output: `import { Select } from "${RIALTO}";\nconst x = () => <Select><option value="a">A</option></Select>;\n`,
+    },
   ],
 });
 

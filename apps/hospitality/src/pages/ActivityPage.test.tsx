@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
 import type * as ReactRouter from "react-router";
@@ -56,8 +56,14 @@ vi.mock("../hooks/useSSESync.js", () => ({
   useSSEStatus: () => ({ isConnected: true, error: null }),
 }));
 
+let mockNow = new Date("2026-12-25T23:00:00.000Z");
 vi.mock("../hooks/useNow.js", () => ({
-  useNow: () => new Date("2026-12-25T23:00:00.000Z"),
+  useNow: () => mockNow,
+}));
+
+let mockServiceDate: string | null = null;
+vi.mock("../hooks/useStaffTonight.js", () => ({
+  useStaffTonight: () => ({ serviceDate: mockServiceDate }),
 }));
 
 const VENUE_ALPHA: Venue = {
@@ -167,6 +173,8 @@ describe("ActivityPage times", () => {
 describe("ActivityPage", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mockNow = new Date("2026-12-25T23:00:00.000Z");
+    mockServiceDate = null;
     window.HTMLElement.prototype.scrollIntoView = vi.fn();
     mockVenueContext = {
       venues: [VENUE_ALPHA, VENUE_BETA],
@@ -228,6 +236,26 @@ describe("ActivityPage", () => {
     expect(screen.getByText("Nothing found yet")).toBeInTheDocument();
     expect(screen.queryByText(/No matching activity|No activity tonight/)).toBeNull();
     expect(screen.getByRole("button", { name: "Load older activity" })).toBeInTheDocument();
+  });
+
+  it("keeps the evening in Tonight past midnight while service still runs (#14453)", () => {
+    mockNow = new Date("2026-12-26T05:30:00.000Z"); // 12:30 AM in New York
+    mockServiceDate = "2026-12-25";
+    renderPage();
+    expect(mockUseActivity).toHaveBeenLastCalledWith(
+      expect.objectContaining({ from: "2026-12-25", to: "2026-12-26" })
+    );
+  });
+
+  it("keeps the space typed between two words when the search runs in between (#14452)", async () => {
+    renderPage();
+    const box = screen.getByRole("searchbox");
+    await userEvent.type(box, "john ");
+    await waitFor(() =>
+      expect(mockUseActivity).toHaveBeenLastCalledWith(expect.objectContaining({ q: "john" }))
+    );
+    await userEvent.type(box, "smith");
+    expect(box).toHaveValue("john smith");
   });
 
   it("offers 1-click preset switches from Tonight empty state", async () => {

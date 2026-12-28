@@ -55,12 +55,6 @@ function themeText(t: TFunction, theme: string): string {
   return theme;
 }
 
-function isCurrentMonth(dateString: string): boolean {
-  const date = new Date(dateString);
-  const now = new Date();
-  return date.getFullYear() === now.getFullYear() && date.getMonth() === now.getMonth();
-}
-
 function formatFullDate(dateString: string, fmt: VenueFormat): string {
   return fmt.formatInstant(dateString, {
     year: "numeric",
@@ -172,6 +166,10 @@ export function AdminPage() {
   const {
     data: users = [],
     pagination,
+    // Aggregate counts across every user, not the `users` page above -- a
+    // page-local `.filter()` here silently undercounted "Verified" and "New
+    // this month" for any venue with more than one page of users.
+    stats = { total: 0, verified: 0, newThisMonth: 0 },
     isLoading,
     error,
     refetch,
@@ -193,13 +191,6 @@ export function AdminPage() {
       return matchesSearch && matchesStatus;
     });
   }, [users, searchQuery, statusFilter]);
-
-  const stats = useMemo(() => {
-    const total = pagination?.total ?? users.length;
-    const verified = users.filter((u) => u.emailVerified).length;
-    const newThisMonth = users.filter((u) => isCurrentMonth(u.createdAt)).length;
-    return { total, verified, newThisMonth };
-  }, [users, pagination]);
 
   const handleToggleExpand = useCallback((userId: string) => {
     setExpandedUserId((prev) => (prev === userId ? null : userId));

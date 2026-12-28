@@ -22,7 +22,8 @@
     "db:migrate:status": "prisma migrate status",
     "db:studio": "prisma studio",
     "db:seed-demo-venue": "tsx src/scripts/seed-demo-venue.ts",
-    "db:check-shadow-gate": "tsx src/scripts/check-shadow-gate.ts"
+    "db:check-shadow-gate": "tsx src/scripts/check-shadow-gate.ts",
+    "db:merge-guest-phones": "tsx src/scripts/merge-guest-phones.ts"
   },
   "dependencies": {
     "@fastify/rate-limit": "^11.3.0",

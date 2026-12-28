@@ -142,9 +142,9 @@ export const AvailabilityChangeEntrySchema = AvailabilityChangeSummarySchema.ext
 export const AVAILABILITY_CHANGES_MAX_LIMIT = 100;
 
 export const AvailabilityChangesQuerySchema = z.object({
-  /** Made on or after this UTC date. */
+  /** Made on or after this date at the venue. */
   from: ServiceDateSchema.optional(),
-  /** Made on or before this UTC date. */
+  /** Made on or before this date at the venue. */
   to: ServiceDateSchema.optional(),
   actorId: z.string().min(1).optional(),
   kind: z.string().min(1).optional(),

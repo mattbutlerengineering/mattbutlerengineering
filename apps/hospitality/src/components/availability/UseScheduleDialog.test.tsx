@@ -64,4 +64,22 @@ describe("UseScheduleDialog", () => {
     fireEvent.click(screen.getByRole("button", { name: "Apply to 1 date" }));
     await waitFor(() => expect(fakeApi.availability.saveConfigV2).toHaveBeenCalledTimes(2));
   });
+
+  it("names the one day it is for in words, not as 2026-12-25 (#14478)", () => {
+    renderWithApi(
+      <UseScheduleDialog
+        open
+        venueId="venue-1"
+        state={state}
+        timezone="America/Los_Angeles"
+        dates={["2026-12-25"]}
+        onClose={vi.fn()}
+        onFinished={vi.fn()}
+      />
+    );
+
+    expect(
+      screen.getByRole("dialog", { name: "Use seasonal hours on Friday, December 25" })
+    ).toBeInTheDocument();
+  });
 });

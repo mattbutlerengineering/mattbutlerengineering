@@ -71,7 +71,8 @@ vi.mock("../components/availability/UpcomingHolidays.js", () => ({
 vi.mock("../hooks/useVenueFormat.js", () => ({
   useVenueFormat: () => ({
     locale: "en-US",
-    formatCalendarDate: (d: string) => d,
+    formatCalendarDate: (d: string, options: Intl.DateTimeFormatOptions) =>
+      new Intl.DateTimeFormat("en-US", { ...options, timeZone: "UTC" }).format(new Date(d)),
     formatInstant: (d: string) => d,
     formatTime: (d: string) => d,
     formatLocalTime: (d: string) => d,
@@ -165,7 +166,7 @@ describe("AvailabilityExceptionsPage", () => {
 
   it("lists date exceptions and opens single-date reopen for bounded closed ranges", async () => {
     renderPage();
-    expect(screen.getByText("2027-07-04 – 2027-07-06")).toBeInTheDocument();
+    expect(screen.getByText("Sun, Jul 4, 2027 to Tue, Jul 6, 2027")).toBeInTheDocument();
     expect(screen.getByText("Holiday break")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Reopen one date" }));
     fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
@@ -187,6 +188,20 @@ describe("AvailabilityExceptionsPage", () => {
     fireEvent.click(screen.getByRole("button", { name: "Replace existing" }));
     await waitFor(() => expect(createClosure).toHaveBeenCalledTimes(1));
     expect(createClosure.mock.calls[0]?.[0]?.body.alongside.removeExceptions).toEqual(["ex-jul4"]);
+  });
+
+  it("moves the end along when the start passes it (#14502)", () => {
+    renderPage();
+    fireEvent.click(screen.getByRole("button", { name: "Add date exception" }));
+    const starts = screen.getByLabelText("Starts on");
+    const ends = screen.getByLabelText("Ends on");
+    fireEvent.change(starts, { target: { value: "2027-08-02" } });
+    expect(ends).toHaveValue("2027-08-02");
+    fireEvent.change(ends, { target: { value: "2027-08-05" } });
+    fireEvent.change(starts, { target: { value: "2027-08-03" } });
+    expect(ends).toHaveValue("2027-08-05");
+    fireEvent.change(starts, { target: { value: "" } });
+    expect(ends).toHaveValue("2027-08-05");
   });
 
   it("opens CloseStepTwo when affected future reservations are returned", async () => {
@@ -552,6 +567,31 @@ describe("AvailabilityExceptionsPage", () => {
     const alert = await within(dialog).findByRole("alert");
     expect(alert).toHaveTextContent("Could not reopen this date.");
     expect(alert).toHaveTextContent("Couldn't save");
+  });
+
+  it("writes a clash the server finds in words (#14451)", async () => {
+    createClosure.mockRejectedValue({
+      problemDetails: {
+        status: 422,
+        code: "invalid-config",
+        issues: [
+          {
+            code: "exception_conflict",
+            message: "Overlaps another date exception starting 2027-07-04.",
+            exceptionIds: ["ex-jul4", "ex-new"],
+          },
+        ],
+      },
+    });
+    renderPage();
+    fireEvent.click(screen.getByRole("button", { name: "Add date exception" }));
+    fireEvent.change(screen.getByLabelText("Starts on"), { target: { value: "2027-08-01" } });
+    fireEvent.change(screen.getByLabelText("Ends on"), { target: { value: "2027-08-02" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save exception" }));
+
+    expect(
+      await screen.findByText("Overlaps Sun, Jul 4, 2027 to Tue, Jul 6, 2027.")
+    ).toBeInTheDocument();
   });
 
   it("shows conflictRefresh and a Reload button on server-side 422 exception_conflict with unknown id", async () => {

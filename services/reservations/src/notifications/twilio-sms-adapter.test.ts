@@ -209,6 +209,30 @@ describe("TwilioSmsAdapter", () => {
   });
 
   describe("waitlist notifications", () => {
+    it.each(["https://eat.example/c/tok", `https://eat.example/c/${"t".repeat(120)}`])(
+      "writes the offered time on a 12-hour clock (#14458): %s",
+      async (claimUrl) => {
+        const adapter = new TwilioSmsAdapter({
+          client: mockTwilioClient as never,
+          fromNumber: "+15559876543",
+        });
+
+        await adapter.sendTimeWaitlistOffer({
+          guestPhone: "+15551234567",
+          guestName: "Jane",
+          venueName: "The Oak Table",
+          serviceDate: "2026-06-05",
+          requestedTime: "19:00",
+          partySize: 2,
+          claimUrl,
+        });
+
+        const { body } = mockCreate.mock.calls[0]![0];
+        expect(body).toContain("7:00 PM");
+        expect(body).not.toContain("19:00");
+      }
+    );
+
     const addedInput = {
       guestPhone: "+15551234567",
       guestName: "Jane Doe",

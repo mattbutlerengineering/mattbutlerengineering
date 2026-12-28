@@ -91,6 +91,7 @@ describe("publicAvailabilityEndpoints.list", () => {
       "closure",
       "data",
       "offers",
+      "waitlistPaused",
       "waitlistTimes",
     ]);
     expect(body.safeParse({ data: [] }).success).toBe(true);

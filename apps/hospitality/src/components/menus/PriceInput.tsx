@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Input } from "@mattbutlerengineering/rialto";
-import { formatCentsForInput, parsePriceToCents } from "./price.js";
+import { parseAmountToCents } from "../events/parse-amount.js";
+import { formatCentsForInput } from "./price.js";
 
 interface PriceInputProps {
   /** Visible label, already localized. */
@@ -25,7 +26,7 @@ export function PriceInput({ label, valueCents, currency, onChange }: PriceInput
     valueCents === null ? "" : formatCentsForInput(valueCents, currency)
   );
   const [touched, setTouched] = useState(false);
-  const invalid = touched && parsePriceToCents(text, currency) === null;
+  const invalid = touched && parseAmountToCents(text, currency) === null;
 
   return (
     <Input
@@ -37,7 +38,7 @@ export function PriceInput({ label, valueCents, currency, onChange }: PriceInput
       onChange={(event) => {
         setText(event.target.value);
         setTouched(true);
-        onChange(parsePriceToCents(event.target.value, currency));
+        onChange(parseAmountToCents(event.target.value, currency));
       }}
     />
   );

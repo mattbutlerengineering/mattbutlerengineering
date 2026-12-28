@@ -384,7 +384,7 @@ describe("venueGroupTonightService", () => {
         openDepositExposureCents: 15000,
         openDepositCount: 3,
         lostDemandMissesToday: 9,
-        emergencyClosedCount: 1,
+        emergencyClosedCount: 0,
       },
       venues: [
         {
@@ -419,7 +419,7 @@ describe("venueGroupTonightService", () => {
           openDepositExposureCents: 5000,
           openDepositCount: 1,
           lostDemandMissesToday: 2,
-          hostEmergencyClose: true,
+          hostEmergencyClose: false,
         },
       ],
     });
