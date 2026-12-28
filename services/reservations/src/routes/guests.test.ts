@@ -429,6 +429,25 @@ describe("Guest Routes", () => {
       expect(body.data.name).toBe("John Doe");
     });
 
+    it("returns 400 when the phone belongs to a guest saved in an old format (#14563)", async () => {
+      vi.mocked(jwtVerify).mockResolvedValueOnce({
+        payload: mockJWTPayload,
+        protectedHeader: { alg: "RS256" },
+      } as never);
+      vi.mocked(guestService.findByPhone).mockResolvedValueOnce({ id: "guest-old" } as never);
+
+      const response = await app.inject({
+        method: "POST",
+        url: "/api/v1/guests",
+        headers: { "x-auth-bypass": "true" },
+        payload: { venueId: "venue-123", name: "John Doe", phone: "+15551234567" },
+      });
+
+      expect(response.statusCode).toBe(400);
+      expect(JSON.parse(response.body).detail).toContain("already exists");
+      expect(guestService.create).not.toHaveBeenCalled();
+    });
+
     it("returns 400 for duplicate email", async () => {
       vi.mocked(jwtVerify).mockResolvedValueOnce({
         payload: mockJWTPayload,

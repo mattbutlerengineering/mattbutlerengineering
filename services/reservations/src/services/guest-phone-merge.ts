@@ -76,7 +76,7 @@ const nameWords = (name: string): string[] =>
   name.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().split(/\s+/).filter(Boolean);
 
 /** "Ana" and "Ana Ruiz" may be one person; "Ana Ruiz" and "Ben Ruiz" are not. */
-function namesAgree(guests: readonly MergeableGuest[]): boolean {
+export function namesAgree(guests: ReadonlyArray<Pick<MergeableGuest, "name">>): boolean {
   const names = guests.map((guest) => nameWords(guest.name));
   const longest = names.reduce((a, b) => (b.length > a.length ? b : a), []);
   return names.every((words) => words.every((word) => longest.includes(word)));

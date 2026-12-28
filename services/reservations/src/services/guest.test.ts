@@ -19,6 +19,10 @@ vi.mock("./database.js", async () => {
   });
 });
 
+vi.mock("./guest-old-phone.js", () => ({
+  findGuestIdByOldPhone: vi.fn().mockResolvedValue(null),
+}));
+
 import {
   classifyGuestSegment,
   REPEAT_VISIT_THRESHOLD,
@@ -26,6 +30,7 @@ import {
   VIP_VISIT_THRESHOLD,
 } from "@mbe/types";
 import { guestService } from "./guest.js";
+import { findGuestIdByOldPhone } from "./guest-old-phone.js";
 import { prisma } from "./database.js";
 
 const NOW = new Date("2026-05-01T12:00:00Z");
@@ -55,6 +60,7 @@ function makePrismaGuest(overrides: Record<string, unknown> = {}) {
 describe("guestService", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.mocked(findGuestIdByOldPhone).mockResolvedValue(null);
   });
 
   describe("list", () => {
@@ -167,6 +173,31 @@ describe("guestService", () => {
       expect(prisma.guest.findUnique).toHaveBeenCalledWith({
         where: { venueId_phone: { venueId: "venue-1", phone: "+15551234567" } },
       });
+    });
+
+    it("finds a guest whose phone was stored before phones were normalised (#14563)", async () => {
+      vi.mocked(findGuestIdByOldPhone).mockResolvedValueOnce("regular");
+      vi.mocked(prisma.guest.findUnique)
+        .mockResolvedValueOnce(null as never)
+        .mockResolvedValueOnce(
+          makePrismaGuest({ id: "regular", phone: "+1 (555) 123-4567" }) as never
+        );
+
+      const result = await guestService.findByPhone("venue-1", "+1-555-123-4567");
+
+      expect(result?.id).toBe("regular");
+      expect(findGuestIdByOldPhone).toHaveBeenCalledWith("venue-1", "+15551234567");
+    });
+
+    it("prefers the normalised profile over an old-format one", async () => {
+      vi.mocked(prisma.guest.findUnique).mockResolvedValueOnce(
+        makePrismaGuest({ id: "current" }) as never
+      );
+      vi.mocked(findGuestIdByOldPhone).mockResolvedValueOnce("old");
+
+      const result = await guestService.findByPhone("venue-1", "+15551234567");
+
+      expect(result?.id).toBe("current");
     });
   });
 
@@ -305,6 +336,26 @@ describe("guestService", () => {
       });
 
       expect(result.id).toBe("guest-1");
+    });
+
+    it("attaches to a profile stored with an old-format phone instead of forking (#14563)", async () => {
+      vi.mocked(findGuestIdByOldPhone).mockResolvedValueOnce("regular");
+      vi.mocked(prisma.guest.findUnique)
+        .mockResolvedValueOnce(null as never)
+        .mockResolvedValueOnce(
+          makePrismaGuest({ id: "regular", phone: "(555) 123-4567" }) as never
+        );
+      vi.mocked(prisma.guest.update).mockResolvedValueOnce(
+        makePrismaGuest({ id: "regular", phone: "5551234567" }) as never
+      );
+
+      const result = await guestService.findOrCreate("venue-1", {
+        phone: "555-123-4567",
+        name: "Test Guest",
+      });
+
+      expect(result.id).toBe("regular");
+      expect(prisma.guest.create).not.toHaveBeenCalled();
     });
 
     it("creates new guest when neither email nor phone match", async () => {
