@@ -3,6 +3,7 @@ import type { Prisma, StoredSpec } from "../generated/prisma/index.js";
 import { prisma } from "./database.js";
 
 const CAP_UNFAVORITED = 100;
+const NEWEST_FIRST = { createdAt: "desc" } as const;
 
 export interface SpecRefinement {
   parentId: string | null;
@@ -73,11 +74,17 @@ async function _enforceCapForUser(userId: string): Promise<void> {
 
 export const storedSpecService = {
   async list(userId: string): Promise<StoredSpec[]> {
-    return prisma.storedSpec.findMany({
-      where: { userId },
-      orderBy: { createdAt: "desc" },
-      take: 100,
-    });
+    // Favorites are exempt from the eviction cap, so they are exempt from the
+    // page limit too: otherwise newer specs push them out of History.
+    const [favorites, recent] = await Promise.all([
+      prisma.storedSpec.findMany({ where: { userId, isFavorite: true }, orderBy: NEWEST_FIRST }),
+      prisma.storedSpec.findMany({
+        where: { userId, isFavorite: false },
+        orderBy: NEWEST_FIRST,
+        take: CAP_UNFAVORITED,
+      }),
+    ]);
+    return [...favorites, ...recent].sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
   },
 
   async getById(id: string): Promise<StoredSpec | null> {
