@@ -181,6 +181,9 @@ export async function rebookVenueCancelled(
         guestEmail: reservation.guestEmail ?? undefined,
         guestPhone: reservation.guestPhone ?? undefined,
         guestId: reservation.guestId ?? undefined,
+        notes: reservation.notes ?? undefined,
+        occasion: reservation.occasion ?? undefined,
+        seatingPreference: reservation.seatingPreference ?? undefined,
       },
       inTransaction: async (tx, newReservationId) => {
         if (!(await deps.linkOutcome(tx, outcome.id, newReservationId))) {

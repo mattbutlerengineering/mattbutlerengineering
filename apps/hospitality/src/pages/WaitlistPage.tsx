@@ -45,7 +45,6 @@ import { applyClear, applyPick, type PrefillSnapshot } from "../components/crm/g
 import { useStatusMessage } from "../hooks/useStatusMessage.js";
 import { useFocusAfter } from "../hooks/useFocusAfter.js";
 import { describeApiError } from "../lib/describe-api-error.js";
-import { deviceDate } from "../utils/service-day.js";
 import { tablesThatFit } from "../utils/seating.js";
 import { classifySmsFailure } from "../components/host-stand/useTextGuest.js";
 import { ChipBeside } from "../resource-identity/ChipBeside.js";
@@ -623,8 +622,7 @@ export function WaitlistPage() {
       title: sentence,
       action: {
         label: t("waitlist.announce.viewOnTimeline"),
-        onClick: () =>
-          navigate(`/timeline?date=${deviceDate(new Date())}&selected=${reservation.id}`),
+        onClick: () => navigate(`/timeline?date=${reservation.date}&selected=${reservation.id}`),
       },
     });
     focusAfterRemoval(entry);

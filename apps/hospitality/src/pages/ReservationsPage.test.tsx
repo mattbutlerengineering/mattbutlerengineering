@@ -20,7 +20,8 @@ import { ERROR_COPY } from "../lib/describe-api-error.js";
 import { formatServiceDate } from "../utils/format.js";
 import React from "react";
 
-const today = new Date().toLocaleDateString("en-CA");
+/** The running service day of the mocked `useStaffTonight`. */
+const today = "2026-05-14";
 
 vi.mock("../contexts/VenueContext.js", () => ({ useVenue: vi.fn() }));
 vi.mock("../hooks/useReservationDisplay.js", () => ({ useReservationDisplay: vi.fn() }));
@@ -355,6 +356,11 @@ describe("ReservationsPage", () => {
         <ReservationsPage />
       </MemoryRouter>
     );
+
+  it("lists the running service day after midnight, not the calendar date (#14278)", () => {
+    renderPage();
+    expect(vi.mocked(useReservationDisplay).mock.lastCall![0].date).toBe(today);
+  });
 
   /** Prints the live `location.search` so tests can see what the page left in the URL. */
   function LocationProbe() {

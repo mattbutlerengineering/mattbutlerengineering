@@ -5,7 +5,6 @@ import { MemoryRouter, useNavigate } from "react-router";
 import { WaitlistPage } from "./WaitlistPage.js";
 import { ApiClientError } from "@mbe/api-client";
 import { ERROR_COPY } from "../lib/describe-api-error.js";
-import { deviceDate } from "../utils/service-day.js";
 import { useVenue } from "../contexts/VenueContext.js";
 import type { VenueContextValue } from "../contexts/VenueContext.js";
 import {
@@ -1566,8 +1565,8 @@ describe("WaitlistPage", () => {
       await waitFor(() => expect(mockRefreshList).toHaveBeenCalled());
     });
 
-    it('seat success speaks the sentence once, toasts a "View on Timeline" handoff to today\'s Timeline with the party selected, and focuses the next card', async () => {
-      const walkIn = vi.fn().mockResolvedValue({ id: "res-77" });
+    it('seat success speaks the sentence once, toasts a "View on Timeline" handoff to the booking\'s day on the Timeline with the party selected, and focuses the next card', async () => {
+      const walkIn = vi.fn().mockResolvedValue({ id: "res-77", date: "2026-05-14" });
       vi.mocked(useApiClient).mockReturnValue({
         reservations: { walkIn },
       } as unknown as ReturnType<typeof useApiClient>);
@@ -1606,9 +1605,7 @@ describe("WaitlistPage", () => {
       expect(toastInput.title).toBe("Seated Jordan Lee at Table 1.");
       expect(toastInput.action.label).toBe("View on Timeline");
       toastInput.action.onClick();
-      expect(mockNavigate).toHaveBeenCalledWith(
-        `/timeline?date=${deviceDate(new Date())}&selected=res-77`
-      );
+      expect(mockNavigate).toHaveBeenCalledWith("/timeline?date=2026-05-14&selected=res-77");
     });
 
     it('seating the only entry focuses the "No one waiting" block once it renders', async () => {

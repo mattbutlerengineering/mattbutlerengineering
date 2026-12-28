@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { RialtoProvider, ToastProvider } from "@mattbutlerengineering/rialto";
@@ -74,6 +74,7 @@ vi.mock("../hooks/useVenueFormat.js", () => ({
     formatCalendarDate: (d: string) => d,
     formatInstant: (d: string) => d,
     formatTime: (d: string) => d,
+    formatLocalTime: (d: string) => d,
     formatMoney: (c: number) => `$${(c / 100).toFixed(2)}`,
   }),
 }));
@@ -83,6 +84,12 @@ vi.mock("../hooks/useFocusAfter.js", () => ({
 }));
 
 import { AvailabilityExceptionsPage } from "./AvailabilityExceptionsPage.js";
+
+async function chooseTime(label: string, time: string) {
+  fireEvent.click(screen.getByLabelText(label));
+  fireEvent.click(await screen.findByRole("option", { name: time }));
+  await waitFor(() => expect(screen.queryByRole("option", { name: time })).toBeNull());
+}
 
 const BASE_V2: AvailabilityConfigV2State = {
   version: 5,
@@ -122,6 +129,9 @@ function renderPage() {
 }
 
 describe("AvailabilityExceptionsPage", () => {
+  beforeAll(() => {
+    Element.prototype.scrollIntoView = vi.fn();
+  });
   beforeEach(() => {
     useConfigV2.mockReturnValue({ data: BASE_V2, isLoading: false, error: null, refetch: vi.fn() });
     useClosureSummariesMock.mockReturnValue({ data: [], isLoading: false, error: null });
@@ -336,6 +346,170 @@ describe("AvailabilityExceptionsPage", () => {
         expect.objectContaining({ tellCancelledGuests: true })
       )
     );
+  });
+
+  describe("special hours (#14262)", () => {
+    // 2027-07-12 is a Monday, 2027-07-13 a Tuesday the venue is normally closed.
+    beforeEach(() => {
+      useConfigV2.mockReturnValue({
+        data: {
+          ...BASE_V2,
+          config: {
+            ...BASE_V2.config,
+            weeklyScheduleServices: [
+              {
+                id: "wss-ws-default-1",
+                weeklyScheduleId: "ws-default",
+                venueServiceId: "svc-dinner",
+                weekday: 1,
+                opensAt: 1020,
+                lastSeatingAt: 1260,
+                closesAt: 1380,
+                seating: { version: 1, interval: 15 },
+                bookingTypes: ["online", "phone"],
+              },
+            ],
+          },
+        },
+        isLoading: false,
+        error: null,
+        refetch: vi.fn(),
+      });
+    });
+
+    const openDraft = async (date: string) => {
+      renderPage();
+      fireEvent.click(screen.getByRole("button", { name: "Add date exception" }));
+      fireEvent.change(screen.getByLabelText("Starts on"), { target: { value: date } });
+      fireEvent.change(screen.getByLabelText("Ends on"), { target: { value: date } });
+      fireEvent.click(screen.getByRole("combobox", { name: "Exception type" }));
+      fireEvent.click(await screen.findByRole("option", { name: "Different hours" }));
+    };
+    const save = () => fireEvent.click(screen.getByRole("button", { name: "Save exception" }));
+    const savedException = async () => {
+      await waitFor(() => expect(createClosure).toHaveBeenCalledTimes(1));
+      return createClosure.mock.calls[0]![0].body.target.exception;
+    };
+
+    it("starts from that day's regular hours and saves the edited ones", async () => {
+      await openDraft("2027-07-12");
+      expect(screen.getByLabelText("Opens")).toHaveValue("5:00 PM");
+      await chooseTime("Closes", "1:00 AM");
+      save();
+      expect((await savedException()).services).toEqual({
+        version: 1,
+        services: [
+          {
+            venueServiceId: "svc-dinner",
+            opensAt: 1020,
+            lastSeatingAt: 1260,
+            closesAt: 1500,
+            seating: { version: 1, interval: 15 },
+            bookingTypes: ["online", "phone"],
+          },
+        ],
+      });
+    });
+
+    it("offers hours on a day the venue is normally closed", async () => {
+      await openDraft("2027-07-13");
+      expect(screen.getByLabelText("Opens")).toHaveValue("5:00 PM");
+      save();
+      expect((await savedException()).services.services).toHaveLength(1);
+    });
+
+    it("keeps following the regular hours when only the pacing cap is set", async () => {
+      await openDraft("2027-07-12");
+      fireEvent.change(screen.getByLabelText(/pacing/i), { target: { value: "12" } });
+      save();
+      expect(await savedException()).toMatchObject({ pacingCap: 12, services: null });
+    });
+
+    it("saves the shown hours with a pacing cap on a day that has none to follow", async () => {
+      await openDraft("2027-07-13");
+      fireEvent.change(screen.getByLabelText(/pacing/i), { target: { value: "12" } });
+      save();
+      const exception = await savedException();
+      expect(exception.pacingCap).toBe(12);
+      expect(exception.services.services).toHaveLength(1);
+    });
+
+    it("says why it can't save when there is no service to open", async () => {
+      await openDraft("2027-07-12");
+      fireEvent.change(screen.getByLabelText("Starts on"), { target: { value: "" } });
+      expect(screen.getByRole("button", { name: "Save exception" })).toBeDisabled();
+      expect(screen.getByText(/no services to give hours to/i)).toBeInTheDocument();
+    });
+
+    it("does not open a closed day when only the note of its exception is edited", async () => {
+      const state = useConfigV2.getMockImplementation()!();
+      const capOnly = {
+        id: "ex-cap",
+        kind: "different_hours",
+        startsOn: "2027-07-13",
+        endsOn: "2027-07-13",
+        services: null,
+        pacingCap: 20,
+        source: "manual",
+      };
+      useConfigV2.mockReturnValue({
+        ...state,
+        data: { ...state.data, config: { ...state.data.config, dateExceptions: [capOnly] } },
+      });
+      renderPage();
+      fireEvent.click(screen.getByRole("button", { name: "Edit" }));
+      expect(screen.queryByLabelText("Opens")).toBeNull();
+      expect(screen.getByText(/no service runs on this date/i)).toBeInTheDocument();
+      fireEvent.change(screen.getByLabelText(/staff note/i), { target: { value: "Call first" } });
+      save();
+      expect(await savedException()).toMatchObject({ services: null, staffNote: "Call first" });
+    });
+
+    it("opens a normally closed day for one service only", async () => {
+      const state = useConfigV2.getMockImplementation()!();
+      const dinner = state.data.config.weeklyScheduleServices[0];
+      useConfigV2.mockReturnValue({
+        ...state,
+        data: {
+          ...state.data,
+          config: {
+            ...state.data.config,
+            venueServices: [
+              { id: "svc-dinner", name: "Dinner", position: 0 },
+              { id: "svc-brunch", name: "Brunch", position: 1 },
+            ],
+            weeklyScheduleServices: [
+              dinner,
+              {
+                ...dinner,
+                id: "wss-brunch",
+                venueServiceId: "svc-brunch",
+                weekday: 0,
+                opensAt: 600,
+                lastSeatingAt: 840,
+                closesAt: 900,
+              },
+            ],
+          },
+        },
+      });
+      await openDraft("2027-07-13");
+      fireEvent.click(screen.getByRole("button", { name: "Remove Brunch" }));
+      expect(screen.queryByRole("button", { name: /^Remove / })).toBeNull();
+      expect(screen.getByRole("group", { name: "Service overrides" })).toHaveFocus();
+      save();
+      const { services } = (await savedException()).services;
+      expect(services.map((s: { venueServiceId: string }) => s.venueServiceId)).toEqual([
+        "svc-dinner",
+      ]);
+    });
+
+    it("does not save a last seating after closing", async () => {
+      await openDraft("2027-07-12");
+      await chooseTime("Last seating", "11:30 PM");
+      expect(screen.getByText("Last seating must be before closing.")).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Save exception" })).toBeDisabled();
+    });
   });
 
   it("renders ErrorRetryBanner on load error and calls refetch when retrying", () => {

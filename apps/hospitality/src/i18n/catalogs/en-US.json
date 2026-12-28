@@ -6798,9 +6798,6 @@
       "open": "Open",
       "addServiceDay": "Add",
       "removeServiceDay": "Remove",
-      "opensAt": "Opens",
-      "lastSeating": "Last seating",
-      "closesAt": "Closes",
       "service": "Service",
       "schedule": "Schedule",
       "interval": "Interval (min)",
@@ -6811,6 +6808,8 @@
       "emptyVenue": "No weekly schedule configured yet."
     },
     "exceptions": {
+      "staysClosed": "No service runs on this date. To open it, remove this exception and add special hours.",
+      "noServices": "No services to give hours to. Pick a start date or add services to the schedule.",
       "add": "Add date exception",
       "empty": "No date exceptions yet.",
       "kindLabel": "Exception type",
