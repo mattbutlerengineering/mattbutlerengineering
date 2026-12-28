@@ -2072,6 +2072,7 @@
       "joinOpenNow": "Good news: a table is free at this time. Go back and choose the time to book it.",
       "joinRefused": "You can’t join the waitlist for this time any more. Go back and choose another time.",
       "offerExpired": "This offer has run out. You can still book another time.",
+      "offerAlreadyClaimed": "You’ve already claimed this table. Finish the booking on the device you claimed it on. If you’ve already finished, you’re all set.",
       "offerGone": "This table is no longer available. You can still book another time.",
       "offerGoneKeptPlace": "Someone else booked this table first. You’re still on the waitlist, and we’ll text you if another opens for this time.",
       "claimFailedTitle": "Offer unavailable",

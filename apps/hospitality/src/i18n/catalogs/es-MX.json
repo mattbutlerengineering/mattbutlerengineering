@@ -2118,6 +2118,7 @@
       "joinOpenNow": "Buenas noticias: hay una mesa libre a esta hora. Regresa y elige la hora para reservarla.",
       "joinRefused": "Ya no puedes unirte a la lista de espera para esta hora. Regresa y elige otra hora.",
       "offerExpired": "Esta oferta venció. Todavía puedes reservar otra hora.",
+      "offerAlreadyClaimed": "Ya reclamaste esta mesa. Termina la reserva en el dispositivo donde la reclamaste. Si ya la terminaste, todo está listo.",
       "offerGone": "Esta mesa ya no está disponible. Todavía puedes reservar otra hora.",
       "offerGoneKeptPlace": "Alguien más reservó esta mesa primero. Sigues en la lista de espera y te enviaremos un mensaje si se libera otra a esta hora.",
       "claimFailedTitle": "Oferta no disponible",

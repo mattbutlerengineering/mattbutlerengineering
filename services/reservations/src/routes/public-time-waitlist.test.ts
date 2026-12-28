@@ -336,6 +336,21 @@ describe("Time-based waitlist routes (ADR-042)", () => {
 
       vi.mocked(timeWaitlistService.claimOffer).mockResolvedValueOnce({
         ok: false,
+        reason: "already_claimed",
+      });
+      const again = await app.inject({
+        method: "POST",
+        url: "/public/v1/venues/the-oak-table/time-waitlist/claim",
+        payload: { claimToken: "tok-again" },
+      });
+      expect(again.statusCode).toBe(409);
+      expect(again.json()).toMatchObject({
+        code: "already_claimed",
+        detail: "This table is already claimed.",
+      });
+
+      vi.mocked(timeWaitlistService.claimOffer).mockResolvedValueOnce({
+        ok: false,
         reason: "no_longer_available",
         code: "no_table",
         keptPlace: true,

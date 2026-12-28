@@ -17,7 +17,11 @@ export function describeOfferRefusal(err: unknown, t: TFunction): string {
   const statusCode = err instanceof ApiClientError ? err.statusCode : null;
   if (statusCode === 410) return t("bookingWidget.timeWaitlist.offerExpired");
   if (statusCode === 409 || statusCode === 404) {
-    const { keptPlace } = (err as ApiClientError).problemDetails as { keptPlace?: unknown };
+    const { code, keptPlace } = (err as ApiClientError).problemDetails as {
+      code?: unknown;
+      keptPlace?: unknown;
+    };
+    if (code === "already_claimed") return t("bookingWidget.timeWaitlist.offerAlreadyClaimed");
     return keptPlace === true
       ? t("bookingWidget.timeWaitlist.offerGoneKeptPlace")
       : t("bookingWidget.timeWaitlist.offerGone");
