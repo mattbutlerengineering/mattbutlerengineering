@@ -155,7 +155,8 @@ export function TimelineMobileView({
     });
   }, [reservations, activeFilter]);
 
-  // Group by 30-min slot key, sorted chronologically
+  // Group by 30-min slot key. Groups keep the order of their first arrival, so a slot after midnight
+  // ends the night (ADR-029).
   const slots = useMemo(() => {
     const grouped = new Map<string, { label: string; reservations: Reservation[] }>();
     const sorted = [...filtered].sort(
@@ -168,11 +169,7 @@ export function TimelineMobileView({
       }
       grouped.get(key)!.reservations.push(r);
     }
-    return Array.from(grouped.entries()).sort(([a], [b]) => {
-      const [ah, am] = a.split(":").map(Number);
-      const [bh, bm] = b.split(":").map(Number);
-      return ah! * 60 + (am ?? 0) - (bh! * 60 + (bm ?? 0));
-    });
+    return Array.from(grouped.entries());
   }, [filtered, timeZone, formatLocalTime]);
 
   return (
