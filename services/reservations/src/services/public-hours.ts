@@ -1,4 +1,8 @@
-import { localDateTimeOf, projectLegacyOperatingHoursV2 } from "@mbe/availability";
+import {
+  localDateTimeOf,
+  projectLegacyOperatingHoursV2,
+  regularScheduleOn,
+} from "@mbe/availability";
 import { toDbDate } from "./availability-config-shared.js";
 import { readStoredConfigV2 } from "./availability-snapshot-v2.js";
 import { prisma } from "./database.js";
@@ -15,18 +19,23 @@ export async function publicOperatingHours(
   now: Date = new Date()
 ): Promise<unknown> {
   const today = localDateTimeOf(now, venue.ianaTimezone).date;
+  const day = toDbDate(today)!;
+  // Any dated schedule running today; the projection tells a change from a season.
   const changed = await prisma.dateException.findFirst({
     where: {
       venueId: venue.id,
       kind: "use_schedule",
-      endsOn: null,
+      OR: [{ endsOn: null }, { endsOn: { gte: day } }],
       deletedAt: null,
-      startsOn: { lte: toDbDate(today)! },
+      startsOn: { lte: day },
     },
     select: { id: true },
   });
   if (!changed) return venue.operatingHours;
   // Closures do not change a regular week, so they are left out.
-  const { config } = await readStoredConfigV2(prisma, venue.id);
-  return projectLegacyOperatingHoursV2({ ...config, availabilityBlocks: [] }, today);
+  const stored = await readStoredConfigV2(prisma, venue.id);
+  const config = { ...stored.config, availabilityBlocks: [] };
+  const regular = regularScheduleOn(config, today);
+  if (!regular || regular.isDefault) return venue.operatingHours;
+  return projectLegacyOperatingHoursV2(config, today);
 }

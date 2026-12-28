@@ -1,4 +1,5 @@
 import type { AvailabilityConfigV2 } from "@mbe/types";
+import { regularScheduleOn } from "./regular-schedule.js";
 import { MINUTES_PER_DAY, WEEKDAYS, type ServiceDate, type Weekday } from "./types.js";
 
 export interface LegacyDayHours {
@@ -13,10 +14,10 @@ export type LegacyOperatingHours = Record<Weekday, LegacyDayHours>;
  * Projects the legacy `Venue.operatingHours` JSON column from a V2 availability
  * configuration (ADR-041).
  *
- * Uses the live default `WeeklySchedule`, or the live open-ended `use_schedule`
- * `DateException` (`endsOn == null`) when either:
- *   - `asOf` is supplied and `openEnded.startsOn <= asOf`, OR
- *   - the default `WeeklySchedule` has no live `WeeklyScheduleService` rows
+ * Uses the live default `WeeklySchedule`, or with `asOf` the regular week in force
+ * that day (`regularScheduleOn`). When that schedule has no live
+ * `WeeklyScheduleService` rows, uses the live open-ended `use_schedule`
+ * `DateException` (`endsOn == null`) instead
  *     (e.g. a venue migrated from a dated regular-week handover where the old
  *     regular schedule ended and the new regular schedule starts in the future).
  *
@@ -62,12 +63,12 @@ export function projectLegacyOperatingHoursV2(
           (r) => r.weeklyScheduleId === scheduleId && liveVenueServices.has(r.venueServiceId)
         );
 
-  const defaultRows = liveRowsFor(defaultSchedule?.id ?? null);
-  const useOpenEnded =
-    openEndedException !== null &&
-    ((asOf !== undefined && openEndedException.startsOn <= asOf) || defaultRows.length === 0);
-
-  const activeRows = useOpenEnded ? liveRowsFor(openEndedException.scheduleId) : defaultRows;
+  const regular = asOf === undefined ? defaultSchedule : regularScheduleOn(config, asOf);
+  const regularRows = liveRowsFor(regular?.id ?? null);
+  const activeRows =
+    openEndedException !== null && regularRows.length === 0
+      ? liveRowsFor(openEndedException.scheduleId)
+      : regularRows;
 
   const dayHours = (day: Weekday): LegacyDayHours => {
     // WEEKDAYS is Monday-first; stored weekday is 0 = Sunday .. 6 = Saturday.

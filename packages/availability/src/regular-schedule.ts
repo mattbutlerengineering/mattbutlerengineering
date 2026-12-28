@@ -1,21 +1,35 @@
-import type { AvailabilityConfigV2, WeeklySchedule } from "@mbe/types";
+import type { AvailabilityConfigV2, DateException, WeeklySchedule } from "@mbe/types";
+import { addDays } from "./civil-date.js";
 import type { ServiceDate } from "./types.js";
 
+type UseSchedule = Extract<DateException, { kind: "use_schedule" }>;
+
 /**
- * The venue's regular week on `date`: the schedule an open-ended `use_schedule` switched to once
- * it has started ("Apply starting on a date"), otherwise the default schedule. A season, which has
- * an end, never counts as the regular week.
+ * The switch before `next`: scheduling a change ends the one before it on its eve. A season can end
+ * that day too, but it sits inside the switch it interrupts, so the earliest to start is the switch.
+ */
+function switchBefore(next: UseSchedule, all: readonly UseSchedule[]): UseSchedule | undefined {
+  const eve = addDays(next.startsOn, -1);
+  return all
+    .filter((ex) => ex.endsOn === eve && ex.startsOn <= eve)
+    .sort((a, b) => a.startsOn.localeCompare(b.startsOn))[0];
+}
+
+/**
+ * The venue's regular week on `date`: the schedule its latest started switch turned to ("Apply
+ * starting on a date"), otherwise the default schedule. The latest switch is open-ended; earlier
+ * ones hand over to it day by day. A season on its own never counts as the regular week.
  */
 export function regularScheduleOn(
   config: AvailabilityConfigV2,
   date: ServiceDate
 ): WeeklySchedule | null {
   const live = config.weeklySchedules.filter((s) => !s.archivedAt);
+  const switches = config.dateExceptions.filter(
+    (ex): ex is UseSchedule => ex.kind === "use_schedule" && !ex.deletedAt
+  );
   // At most one is live and open-ended (Invariant E2).
-  const switched = config.dateExceptions.flatMap((ex) =>
-    ex.kind === "use_schedule" && !ex.deletedAt && ex.endsOn == null && ex.startsOn <= date
-      ? live.filter((s) => s.id === ex.scheduleId)
-      : []
-  )[0];
-  return switched ?? live.find((s) => s.isDefault) ?? null;
+  let current = switches.find((ex) => ex.endsOn == null);
+  while (current && current.startsOn > date) current = switchBefore(current, switches);
+  return live.find((s) => s.id === current?.scheduleId) ?? live.find((s) => s.isDefault) ?? null;
 }
