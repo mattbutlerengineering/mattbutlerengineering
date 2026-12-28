@@ -907,7 +907,10 @@ export function createAgentTools(
             if ("startTime" in changes.update) previous["startTime"] = prior.startTime;
             if ("endTime" in changes.update) previous["endTime"] = prior.endTime;
             if ("partySize" in changes.update) previous["partySize"] = prior.partySize;
-            if ("tableId" in changes.update) previous["tableId"] = prior.tableId;
+            if ("tableId" in changes.update) {
+              previous["tableId"] = prior.tableId;
+              if (prior.combinationId) previous["combinationId"] = prior.combinationId;
+            }
             if ("notes" in changes.update) previous["notes"] = prior.notes ?? "";
             steps.sending("lookup_reservation");
             const reservation = await api.reservations.update(reservationId, changes.update);
