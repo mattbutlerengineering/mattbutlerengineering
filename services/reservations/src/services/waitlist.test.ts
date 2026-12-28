@@ -835,6 +835,9 @@ describe("waitlistService", () => {
         seated({ reservationId: "r0", createdAt: early });
         expect(await listed([{ ...twoTop, status }], [running])).toEqual([]);
       }
+      // Another booking's party sat here meanwhile; that says nothing about this one.
+      seated({ reservationId: "r0" });
+      expect(await listed([{ ...twoTop, status: "AVAILABLE" }], [running])).toEqual([]);
       seated({});
       expect(await listed([{ ...twoTop, status: "OCCUPIED" }], [running])).toEqual([]);
     });
@@ -853,6 +856,13 @@ describe("waitlistService", () => {
       expect(await listed([fourTop, { ...fourTop, id: "t2", status: "OCCUPIED" }])).toEqual([
         "two",
       ]);
+    });
+
+    it("ignores a combination whose tables were deleted", async () => {
+      vi.mocked(prisma.tableCombination.findMany).mockResolvedValueOnce([
+        { minSeats: 5, maxSeats: 8, members: [] },
+      ] as never);
+      expect(await listed([{ ...twoTop, status: "OCCUPIED" }])).toEqual([]);
     });
 
     it("lists everyone at a venue with no tables set up", async () => {

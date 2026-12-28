@@ -181,7 +181,9 @@ async function withoutDepartedParties(
       (tableId) =>
         inUse.has(tableId) ||
         !sittings.some(
-          (s) => s.tableId === tableId && (s.reservationId === r.id || s.createdAt >= r.startTime)
+          (s) =>
+            s.tableId === tableId &&
+            (s.reservationId ? s.reservationId === r.id : s.createdAt >= r.startTime)
         )
     );
     return kept[0] ? [{ ...r, tableId: kept[0], occupiedTableIds: kept }] : [];
@@ -411,6 +413,7 @@ export const waitlistService = {
           ({ minSeats, maxSeats, members }) =>
             minSeats <= party.partySize &&
             party.partySize <= maxSeats &&
+            members.length > 0 &&
             members.every(({ tableId }) => isFreeFor(byId.get(tableId), party))
         )
     );
