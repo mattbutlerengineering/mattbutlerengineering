@@ -141,7 +141,7 @@ function rebookRefusal(refusal: BookingRefusal): RebookResult {
  * Rebooks a venue-cancelled booking into one of its current offers: re-checks
  * the slot through the booking gate (hold create, then the confirm's gate under
  * the table lock), creates the reservation with the original guest's name,
- * email and phone, and sets `ClosureOutcome.rebookedReservationId` in the same
+ * email, phone, language and booking site, and sets `ClosureOutcome.rebookedReservationId` in the same
  * transaction as the reservation insert. A venue that would need a deposit is
  * refused, because the server never collects one on this path.
  */
@@ -185,6 +185,9 @@ export async function rebookVenueCancelled(
         occasion: reservation.occasion ?? undefined,
         seatingPreference: reservation.seatingPreference ?? undefined,
       },
+      // Later messages about the new booking keep the guest's language and brand.
+      locale: outcome.locale,
+      originHost: reservation.originHost ?? null,
       inTransaction: async (tx, newReservationId) => {
         if (!(await deps.linkOutcome(tx, outcome.id, newReservationId))) {
           throw new AlreadyRebookedError();

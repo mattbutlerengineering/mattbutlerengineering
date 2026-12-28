@@ -94,6 +94,24 @@ describe("rebookVenueCancelled", () => {
     expect(vi.mocked(deps.confirmHold).mock.calls[0]![0].guestDetails).toMatchObject(asked);
   });
 
+  it("keeps the guest's language and the site they booked on (#14399)", async () => {
+    const deps = makeDeps({
+      findCancelOutcome: vi.fn().mockResolvedValue({
+        id: "co_1",
+        refund: "done",
+        rebookedReservationId: null,
+        locale: "es-MX",
+      }),
+    });
+    const offer = await firstOffer(deps);
+    const booked = { ...original, originHost: "eat-sheet.com" } as Reservation;
+    await rebookVenueCancelled(booked, "v1", offer.id, NOW, deps);
+    expect(vi.mocked(deps.confirmHold).mock.calls[0]![0]).toMatchObject({
+      locale: "es-MX",
+      originHost: "eat-sheet.com",
+    });
+  });
+
   it("books the offered slot with the original guest's name, email and phone, and links the outcome", async () => {
     const deps = makeDeps();
     const offer = await firstOffer(deps);
