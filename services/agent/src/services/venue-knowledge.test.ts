@@ -253,6 +253,30 @@ describe("venue-knowledge repository (cross-venue and audience isolation, #12946
     );
   });
 
+  it("finds an answer whether or not either side typed the accents (#14613)", async () => {
+    const repo = createMemoryVenueKnowledgeRepository();
+    const save = async (title: string) => {
+      const res = await repo.create("venue-a", "user-1", {
+        audience: "guest_public",
+        category: "faq",
+        title,
+        content: "Pregunte a su mesero.",
+      });
+      return res.ok ? res.entry.id : "";
+    };
+    const allergies = await save("Menú para alérgicos");
+    const parking = await save("Estacionamiento con vale");
+    const terrace = await save("Animales en la terraza y jardin");
+    const ask = async (question: string) =>
+      (await repo.search("venue-a", question)).map((e) => e.id);
+
+    expect(await ask("¿Hay algo para alergicos?")).toEqual([allergies]);
+    expect(await ask("¿Dónde está el jardín?")).toEqual([terrace]);
+    // The same letters as separate marks, the way some phones send them.
+    expect(await ask("alérgicos".normalize("NFD"))).toEqual([allergies]);
+    expect(await ask("estacionamiento")).toEqual([parking]);
+  });
+
   it("acquires a venue advisory lock after set_config before counting and creating", async () => {
     const callOrder: string[] = [];
     txMock.$executeRaw
