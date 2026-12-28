@@ -19,6 +19,25 @@ export function priceText(minor: number, currencyCode: string): string {
 }
 
 /**
+ * `value` with each `fooCents` amount also as text under `foo`. In yen the count is the whole
+ * price, so a model reading only `depositCents: 5000` can quote ¥50 (#14600).
+ */
+export function withPriceTexts<T>(value: T, currencyCode: string): T {
+  if (Array.isArray(value)) return value.map((v) => withPriceTexts(v, currencyCode)) as T;
+  if (value === null || typeof value !== "object") return value;
+  return Object.fromEntries(
+    Object.entries(value).flatMap(([key, v]) =>
+      key.endsWith("Cents") && typeof v === "number"
+        ? [
+            [key.slice(0, -"Cents".length), priceText(v, currencyCode)],
+            [key, v],
+          ]
+        : [[key, withPriceTexts(v, currencyCode)]]
+    )
+  ) as T;
+}
+
+/**
  * The rows called `typed`, whatever the case. Only when none is, those whose name differs just by
  * its accents: "Jose" finds "José", and still means "Jose" when both are there (#14592).
  */

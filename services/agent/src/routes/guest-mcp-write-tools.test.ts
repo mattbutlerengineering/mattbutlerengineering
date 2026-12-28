@@ -339,6 +339,9 @@ describe("guest MCP write tools (#13693)", () => {
       ianaTimezone: "Pacific/Auckland",
       localTime: "08:00",
       localEndTime: "10:00",
+      // The amount as guests read it, beside the minor-unit count (#14600).
+      totalDepositCents: 4_000,
+      totalDeposit: "40.00",
     });
   });
 
@@ -445,6 +448,35 @@ describe("guest MCP write tools (#13693)", () => {
     });
   });
 
+  it.each([
+    ["no answer", { ok: false, status: 503, error: "Couldn't reach it." }, "OUTCOME_UNKNOWN"],
+    ["a refusal", { ok: false, status: 409, code: "SLOT_TAKEN", error: "Taken." }, "SLOT_TAKEN"],
+  ] as const)("reports %s to a confirm for what it is (#14601)", async (_name, answer, code) => {
+    currentToken = makeToken({ allowCancel: true });
+    vi.mocked(client.confirmHold).mockResolvedValueOnce(answer);
+    vi.mocked(client.modifyOrCancelReservation).mockResolvedValueOnce(answer);
+    const held = await callTool(app, "preview_and_hold", {
+      date: "2026-12-30",
+      time: "2026-12-30T19:00:00.000Z",
+      partySize: 2,
+    });
+    const cancel = { reservationId: "res_1", action: "cancel" };
+    const previewed = await callTool(app, "modify_or_cancel_reservation", cancel);
+
+    const booked = await callTool(app, "confirm_booking", {
+      confirmNonce: parseResult(held).confirmNonce,
+    });
+    const cancelled = await callTool(app, "modify_or_cancel_reservation", {
+      ...cancel,
+      confirmNonce: parseResult(previewed).confirmNonce,
+    });
+
+    for (const result of [booked, cancelled]) {
+      expect(result.isError).toBe(true);
+      expect(parseResult(result).code).toBe(code);
+    }
+  });
+
   it("confirm_booking surfaces expired hold refusal cleanly", async () => {
     const preview = await callTool(app, "preview_and_hold", {
       date: "2026-12-30",
@@ -513,7 +545,7 @@ describe("guest MCP write tools (#13693)", () => {
     expect(preview.isError).toBeFalsy();
     const previewData = parseResult(preview);
     expect(previewData.preview).toMatchObject({
-      cancellationFee: { feeType: "late", feeAmountCents: 2_500 },
+      cancellationFee: { feeType: "late", feeAmountCents: 2_500, feeAmount: "25.00" },
     });
 
     const nonce = String(previewData.confirmNonce);

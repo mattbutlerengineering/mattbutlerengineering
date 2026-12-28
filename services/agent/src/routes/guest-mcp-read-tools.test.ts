@@ -342,6 +342,7 @@ describe("guest MCP read tools (#13692)", () => {
           depositType: "per_person",
           amountCents: 3_000,
           estimatedDepositCents: 12_000,
+          estimatedDeposit: "120.00",
           exceedsMaxDepositMandate: true,
           maxDepositCents: 10_000,
           currencyCode: "USD",

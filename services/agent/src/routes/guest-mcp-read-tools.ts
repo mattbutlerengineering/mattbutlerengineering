@@ -17,7 +17,7 @@ import {
   type VenueKnowledgeEntryRecord,
   type VenueKnowledgeRepository,
 } from "../services/venue-knowledge.js";
-import { localTimeIn, priceText } from "./gen-tool-support.js";
+import { localTimeIn, priceText, withPriceTexts } from "./gen-tool-support.js";
 import { startMcpCall } from "./mcp-call-log.js";
 import { mcpResult, mcpToolTitle } from "./mcp-result.js";
 import { agentApiOrigin } from "./venue-access.js";
@@ -526,7 +526,7 @@ export function registerGuestReadTools(
         const timeZone = config?.ianaTimezone;
 
         call.end("ok");
-        return mcpResult({
+        const result = {
           date,
           partySize,
           maxPartySize: token.scopes.maxPartySize,
@@ -554,7 +554,9 @@ export function registerGuestReadTools(
           ...(availability.waitlistTimes && availability.waitlistTimes.length > 0
             ? { waitlistTimes: availability.waitlistTimes }
             : {}),
-        });
+        };
+        const currencyCode = config?.currencyCode;
+        return mcpResult(currencyCode ? withPriceTexts(result, currencyCode) : result);
       } catch {
         call.end("error");
         return mcpResult(

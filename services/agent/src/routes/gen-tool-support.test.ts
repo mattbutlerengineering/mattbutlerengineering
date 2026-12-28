@@ -7,6 +7,7 @@ import {
   saveUnsure,
   notExecuted,
   priceText,
+  withPriceTexts,
   failedBeforeWrite,
   writeFailure,
   readFailure,
@@ -23,6 +24,22 @@ describe("priceText (#14597)", () => {
     [1450, "KWD", "1.450"],
   ])("reads %i in %s as %s", (minor, currency, text) => {
     expect(priceText(minor, currency)).toBe(text);
+  });
+});
+
+describe("withPriceTexts (#14600)", () => {
+  it("adds each amount as text, however deep, and leaves the rest alone", () => {
+    expect(
+      withPriceTexts(
+        { totalCents: 5000, note: "x", slots: [{ feeCents: null }, { feeCents: 1 }] },
+        "JPY"
+      )
+    ).toEqual({
+      totalCents: 5000,
+      total: "5000",
+      note: "x",
+      slots: [{ feeCents: null }, { feeCents: 1, fee: "1" }],
+    });
   });
 });
 
