@@ -83,6 +83,9 @@ export const userService = {
    * Finds a user by email or creates one if not found.
    * Uses upsert to prevent race conditions when two concurrent
    * first-login requests arrive for the same email.
+   *
+   * Callers must pass only an email the identity provider has verified
+   * (`GET /me` rejects any other), so the row is stored as verified.
    */
   async findOrCreate(data: CreateUserRequest): Promise<User> {
     const user = await prisma.user.upsert({
@@ -92,9 +95,16 @@ export const userService = {
         email: data.email,
         name: data.name ?? null,
         picture: data.picture ?? null,
+        emailVerified: true,
       },
     });
-    return mapPrismaUser(user);
+    if (user.emailVerified) return mapPrismaUser(user);
+    // Not in the upsert's `update`: that would bump `updatedAt` on every sign-in.
+    const verified = await prisma.user.update({
+      where: { email: data.email },
+      data: { emailVerified: true },
+    });
+    return mapPrismaUser(verified);
   },
 
   async update(id: string, data: UpdateUserRequest): Promise<User | null> {

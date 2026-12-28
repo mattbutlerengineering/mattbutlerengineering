@@ -3,6 +3,7 @@ import { escapeHtml, sanitizeUrl } from "./sanitize.js";
 import { escapeIcalText } from "./ical.js";
 import { formatVenueLocalTimeWithZone } from "./venue-time.js";
 import { buildManageUrl } from "./manage-url.js";
+import { emailedManageToken } from "../services/manage-token.js";
 
 export { escapeHtml, sanitizeUrl, escapeIcalText };
 
@@ -35,7 +36,7 @@ function eventCopy(venueName: string, event: NotificationEventType): EventCopy {
       };
     case "reminder":
       return {
-        heading: "Your reservation is tomorrow",
+        heading: "Your reservation is coming up",
         subject: `Reminder: Reservation at ${venueName}`,
         includeAddress: true,
         includeManageLink: true,
@@ -62,7 +63,7 @@ function eventCopy(venueName: string, event: NotificationEventType): EventCopy {
  * sanitizeUrl's scheme check — never renders an unsafe href.
  */
 function manageLinkHtml(manageBaseUrl: string, manageToken: string): string {
-  const rawUrl = buildManageUrl(manageBaseUrl, manageToken);
+  const rawUrl = buildManageUrl(manageBaseUrl, emailedManageToken(manageToken));
   const safeUrl = sanitizeUrl(rawUrl);
   if (!safeUrl) return "";
   return `<p><a href="${escapeHtml(safeUrl)}">Modify or Cancel</a></p>`;

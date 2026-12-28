@@ -88,6 +88,15 @@ function configState(
   };
 }
 
+/** Every night's Dinner runs to 2 AM. */
+function lateNightState(overrides: Parameters<typeof configState>[0] = {}) {
+  const state = configState(overrides);
+  const rows = state.config.weeklyScheduleServices.map((row) =>
+    row.venueServiceId === "svc-dinner" ? { ...row, lastSeatingAt: 1500, closesAt: 1560 } : row
+  );
+  return { ...state, config: { ...state.config, weeklyScheduleServices: rows } };
+}
+
 /**
  * The demo week in V2: Lunch Mon-Fri, Dinner Tue-Sun closing later Fri-Sat (explicit weekday rows),
  * Brunch Sat-Sun.
@@ -389,6 +398,38 @@ describe("closure chat tools (ADR-041 V2)", () => {
       expect(api.availability.createClosureV2).not.toHaveBeenCalled();
     });
 
+    // 00:30 on Thursday Oct 29: Wednesday's Dinner is still running (#14394).
+    it("changes neither night after midnight while last night runs, and says which is which", async () => {
+      vi.setSystemTime(new Date("2026-10-29T05:30:00Z"));
+      api.availability.getConfigV2.mockResolvedValue(lateNightState());
+      const options = { timeZone: "America/Chicago" };
+
+      const running = await run(
+        "close_dates",
+        { scope: "whole_venue", date: "2026-10-28" },
+        options
+      );
+      expect(running).toMatchObject({
+        error: expect.stringMatching(/today.*change_tonight_availability/is),
+      });
+
+      // "Close tonight" reaches the tool as the calendar date, so it could mean either night.
+      const coming = await run(
+        "close_dates",
+        { scope: "whole_venue", date: "2026-10-29" },
+        options
+      );
+      expect(coming).toMatchObject({
+        error: expect.stringMatching(
+          /night of 2026-10-28 is still running.*change_tonight_availability.*Availability page/s
+        ),
+      });
+      expect(api.availability.createClosureV2).not.toHaveBeenCalled();
+
+      await run("close_dates", { scope: "whole_venue", date: "2026-10-30" }, options);
+      expect(api.availability.createClosureV2).toHaveBeenCalledTimes(1);
+    });
+
     it("refuses a closure that an existing exception already covers", async () => {
       api.availability.getConfigV2.mockResolvedValue(
         configState({ dateExceptions: [closedException("c9", "2026-12-20", "2026-12-31")] })
@@ -615,6 +656,23 @@ describe("closure chat tools (ADR-041 V2)", () => {
       expect(result).toMatchObject({ saved: true, date: "2026-12-24", service: "Dinner" });
     });
 
+    it("does not guess which night after midnight while last night runs (#14394)", async () => {
+      vi.setSystemTime(new Date("2026-10-29T05:30:00Z"));
+      api.availability.getConfigV2.mockResolvedValue(lateNightState());
+      api.availability.listDays.mockResolvedValue([day("2026-10-29")]);
+
+      const result = await run(
+        "set_special_hours",
+        { ...input, date: "2026-10-29" },
+        { timeZone: "America/Chicago" }
+      );
+
+      expect(result).toMatchObject({
+        error: expect.stringMatching(/night of 2026-10-28 is still running/),
+      });
+      expect(api.availability.createClosureV2).not.toHaveBeenCalled();
+    });
+
     describe("on a varied week", () => {
       const lunchHours = { opensAt: "11:00", lastSeating: "13:30", closesAt: "14:30" };
 
@@ -787,6 +845,25 @@ describe("closure chat tools (ADR-041 V2)", () => {
       startsOn: "2026-10-28",
       endsOn: "2026-10-28",
       source: "tonight",
+    });
+
+    it("still lists a pause for tonight after midnight while that night runs (#14394)", async () => {
+      vi.setSystemTime(new Date("2026-10-29T05:30:00Z"));
+      const pause = block("pause-1", {
+        targetKind: "channel",
+        channels: ["online"],
+        startsOn: "2026-10-28",
+        endsOn: "2026-10-28",
+        source: "pause",
+      });
+      api.availability.getConfigV2.mockResolvedValue(
+        lateNightState({ availabilityBlocks: [pause] })
+      );
+      api.availability.listClosures.mockResolvedValue([]);
+
+      const result = await read("list_closures", {}, "America/Chicago");
+
+      expect(result).toMatchObject({ closures: [{ from: "2026-10-28" }] });
     });
 
     it("lists upcoming exceptions and blocks in plain terms, excluding tonight and past", async () => {

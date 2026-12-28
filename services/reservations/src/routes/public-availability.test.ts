@@ -13,6 +13,8 @@ const availabilityService = {
   getClosedDates: vi.fn(),
 } as unknown as DomainServices["availabilityService"];
 
+const reservationService = { getById: vi.fn() } as unknown as DomainServices["reservationService"];
+
 const lostDemandService = {
   recordNoSlotSearch: vi.fn().mockResolvedValue("recorded"),
 } as unknown as DomainServices["lostDemandService"];
@@ -36,6 +38,7 @@ vi.mock("jose", () => ({
 }));
 
 import { resetRateLimitState } from "../middleware/public-rate-limit.js";
+import { generateManageToken } from "../services/manage-token.js";
 import { resolveVenueId } from "../services/resolve-venue.js";
 import { verifyMemberToken } from "../services/member-token.js";
 import { getCurrentVenueId } from "../services/venue-context-store.js";
@@ -61,7 +64,7 @@ describe("GET /public/v1/venues/:slug/availability", () => {
     process.env.AUTH_BYPASS_IN_TESTS = "true";
     app = await buildApp({
       logger: false,
-      services: { venueService, availabilityService, lostDemandService },
+      services: { reservationService, venueService, availabilityService, lostDemandService },
     });
     await app.ready();
   });
@@ -147,6 +150,28 @@ describe("GET /public/v1/venues/:slug/availability", () => {
     );
   });
 
+  it("leaves out the booking whose manage link it was given (#14304)", async () => {
+    vi.mocked(venueService.getBySlug).mockResolvedValueOnce(mockVenue as never);
+    vi.mocked(reservationService.getById).mockResolvedValueOnce({
+      id: "res_own",
+      venueId: "venue_1",
+      guestEmail: "ada@example.com",
+    } as never);
+    vi.mocked(availabilityService.getDayAvailability).mockResolvedValueOnce({ slots: [] });
+
+    await app.inject({
+      method: "GET",
+      url: "/public/v1/venues/the-oak-table/availability?date=2026-06-15&partySize=4",
+      headers: {
+        authorization: `Bearer ${generateManageToken("res_own", "ada@example.com")}`,
+      },
+    });
+
+    expect(vi.mocked(availabilityService.getDayAvailability).mock.lastCall![4]).toMatchObject({
+      excludeReservationId: "res_own",
+    });
+  });
+
   describe("member early window (#9625)", () => {
     const URL = "/public/v1/venues/the-oak-table/availability?date=2026-06-15&partySize=4";
     const dayOptions = () =>
@@ -220,9 +245,29 @@ describe("GET /public/v1/venues/:slug/availability", () => {
     beforeEach(() => {
       vi.mocked(venueService.getBySlug).mockResolvedValue({
         ...mockVenue,
-        settings: { ...mockVenue.settings, memberLeadDays: 14 },
+        settings: { ...mockVenue.settings, maxAdvanceBooking: 30, memberLeadDays: 14 },
       });
       vi.mocked(verifyMemberToken).mockReset();
+    });
+
+    it("reports 0 days when the venue has no booking limit for the lead to extend", async () => {
+      vi.mocked(venueService.getBySlug).mockResolvedValueOnce({
+        ...mockVenue,
+        settings: { memberLeadDays: 14 },
+      });
+      vi.mocked(verifyMemberToken).mockResolvedValueOnce({
+        valid: true,
+        venueId: "venue_1",
+        email: "ada@example.com",
+      });
+
+      const response = await app.inject({
+        method: "GET",
+        url: URL,
+        headers: { "x-member-token": "t" },
+      });
+
+      expect(response.json().data).toEqual({ member: true, leadDays: 0 });
     });
 
     it("reports the lead days for a token that verifies at this venue", async () => {
@@ -524,6 +569,39 @@ describe("GET /public/v1/venues/:slug/availability", () => {
       );
     });
 
+    // 2026-06-16 00:30 PDT, still the service of 2026-06-15.
+    const HALF_PAST_MIDNIGHT = "2026-06-16T07:30:00.000Z";
+
+    it("records no miss when the after-midnight time asked for is open (#14265)", async () => {
+      vi.mocked(venueService.getBySlug).mockResolvedValueOnce(mockVenue);
+      vi.mocked(availabilityService.getDayAvailability).mockResolvedValueOnce({
+        slots: [slot(HALF_PAST_MIDNIGHT, true)],
+      });
+      vi.mocked(lostDemandService.recordNoSlotSearch).mockClear();
+
+      const response = await search("date=2026-06-15&partySize=2&time=00:30");
+
+      expect(response.statusCode).toBe(200);
+      expect(lostDemandService.recordNoSlotSearch).not.toHaveBeenCalled();
+    });
+
+    it("records why an after-midnight time was refused (#14265)", async () => {
+      vi.mocked(venueService.getBySlug).mockResolvedValueOnce(mockVenue);
+      vi.mocked(availabilityService.getDayAvailability).mockResolvedValueOnce({
+        slots: [],
+        demand: { hasSeatings: true, refusals: [{ minute: 24 * 60 + 30, reason: "pacing" }] },
+      } as never);
+      vi.mocked(lostDemandService.recordNoSlotSearch).mockClear();
+
+      await search("date=2026-06-15&partySize=2&time=00:30");
+
+      expect(lostDemandService.recordNoSlotSearch).toHaveBeenCalledWith(
+        expect.objectContaining({ requestedMinute: 30, reason: "pacing" }),
+        expect.anything(),
+        expect.anything()
+      );
+    });
+
     it("rejects windowMinutes without time and invalid windowMinutes with 400 problem details (#13119)", async () => {
       vi.mocked(venueService.getBySlug)
         .mockResolvedValueOnce(mockVenue)
@@ -663,6 +741,18 @@ describe("GET /public/v1/venues/:slug/availability", () => {
         await app.inject({ method: "GET", url: `${DATES}?from=${inDays(0)}&to=${inDays(45)}` });
 
         expect(lastRange()?.slice(1, 3)).toEqual([inDays(0), inDays(10)]);
+      });
+
+      it("still covers the week the open-now chip looks ahead on a same-day window", async () => {
+        vi.mocked(venueService.getBySlug).mockReset();
+        vi.mocked(venueService.getBySlug).mockResolvedValueOnce({
+          ...windowedVenue,
+          settings: { maxPartySize: 12, maxAdvanceBooking: 0 },
+        });
+
+        await app.inject({ method: "GET", url: `${DATES}?from=${inDays(-1)}&to=${inDays(45)}` });
+
+        expect(lastRange()?.slice(1, 3)).toEqual([inDays(-1), inDays(7)]);
       });
 
       it("extends a verified member's range by leadDays", async () => {

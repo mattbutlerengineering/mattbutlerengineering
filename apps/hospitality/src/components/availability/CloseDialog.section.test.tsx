@@ -104,7 +104,7 @@ describe("CloseDialog: One section (ADR-032)", () => {
     renderDialog();
     await waitFor(() =>
       expect(fakeApi.tables.list).toHaveBeenCalledWith(
-        expect.objectContaining({ venueId: "venue-1", activeOnly: true, limit: 100 })
+        expect.objectContaining({ venueId: "venue-1", activeOnly: true })
       )
     );
   });

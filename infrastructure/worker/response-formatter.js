@@ -11,7 +11,7 @@
 
 import { buildCspDirectives, CSP_REPORT_GROUP, CSP_REPORT_PATH } from "./csp.js";
 import topologyConfig from "./routes-config.json";
-import { readKvJson } from "./health/kv-access.js";
+import { createKvMemoryCache } from "./kv-memory-cache.js";
 import { renderErrorPage } from "./error-page.js";
 
 /**
@@ -34,16 +34,24 @@ function buildSecurityHeaders(nonce, kvPolicy, extraConnectSrc) {
   };
 }
 
+// A CSP change or rollback in KV takes up to this long to apply (#14055).
+const CSP_CACHE_TTL_MS = 60_000;
+const cspCache = createKvMemoryCache(CSP_CACHE_TTL_MS);
+
 /**
- * Read the CSP policy override from KV.
+ * Read the CSP policy override from KV, cached in memory for
+ * CSP_CACHE_TTL_MS. An absent key is cached too; a failed read is not.
  *
- * Delegates to readKvJson for the shared "read JSON, null on miss/error"
- * behaviour; the KV key lives in routes-config.json (kvKeys.securityCsp)
- * alongside every other registered key. Callers treat null as "use the
- * hardcoded fallback".
+ * The KV key lives in routes-config.json (kvKeys.securityCsp) alongside every
+ * other registered key. Callers treat null as "use the hardcoded fallback".
  */
-function readCspPolicy(kv) {
-  return readKvJson(kv, topologyConfig.kvKeys.securityCsp);
+async function readCspPolicy(kv) {
+  const key = topologyConfig.kvKeys.securityCsp;
+  try {
+    return await cspCache.read(kv, key, () => kv.get(key, "json"));
+  } catch {
+    return null;
+  }
 }
 
 /**

@@ -95,6 +95,24 @@ describe("LiveWaitlistConfirmation", () => {
     expect(screen.getByText("12 min")).toBeDefined();
   });
 
+  it("does not promise a text when the venue has SMS disabled", () => {
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false, staleTime: 30_000 } },
+    });
+    render(
+      <QueryClientProvider client={client}>
+        <LiveWaitlistConfirmation
+          api={api}
+          venueSlug="the-oak-table"
+          joined={{ statusToken: "tok-1", position: 3, estimatedWaitMinutes: 45 }}
+          smsEnabled={false}
+          onNewBooking={vi.fn()}
+        />
+      </QueryClientProvider>
+    );
+    expect(screen.queryByText(/text or email/i)).toBeNull();
+  });
+
   it("keeps showing the last known value when a poll fails", async () => {
     waitlistEstimate.mockRejectedValue(new Error("network"));
     renderLive();

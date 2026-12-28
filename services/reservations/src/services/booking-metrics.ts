@@ -6,7 +6,6 @@ import {
 } from "@mbe/types";
 import { prisma } from "./database.js";
 import { RESERVATION_EVENT_KINDS, type ReservationEventKind } from "./reservation-events.js";
-import { venueLocalDateString } from "./slot-rules.js";
 
 /**
  * Counts-only booking-funnel telemetry (issue #3665, part 1/5 of the
@@ -182,17 +181,7 @@ async function getJobQueueHealth(params: { venueId: string }): Promise<JobQueueH
   return counts;
 }
 
-/** "Today" at the venue: its own IANA zone, never the UTC day. */
-async function defaultServiceDate(venueId: string, now: Date = new Date()): Promise<string> {
-  const venue = await prisma.venue.findUnique({
-    where: { id: venueId },
-    select: { ianaTimezone: true },
-  });
-  return venueLocalDateString(now, venue?.ianaTimezone ?? "UTC");
-}
-
 export const bookingMetricsService = {
   getDailyBookingMetrics,
   getJobQueueHealth,
-  defaultServiceDate,
 };

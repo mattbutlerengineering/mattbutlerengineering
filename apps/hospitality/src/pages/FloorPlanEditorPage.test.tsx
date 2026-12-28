@@ -3,7 +3,7 @@ import { identityOf } from "../resource-identity/registry.js";
 import { ERROR_COPY } from "../lib/describe-api-error.js";
 import { render, screen, fireEvent, waitFor, within } from "@testing-library/react";
 import React from "react";
-import { MemoryRouter, Route, Routes } from "react-router";
+import { Link, MemoryRouter, Route, Routes } from "react-router";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { FloorPlan, Table } from "@mbe/types";
 
@@ -777,6 +777,40 @@ describe("FloorPlanEditorPage", () => {
           walls: [existing, expect.objectContaining({ id: "wall-9" })],
         },
       });
+    });
+
+    it("starts from the next plan's own walls when the plan changes under the mounted route", async () => {
+      const wall = (id: string) => ({ id, x1: 0, y1: 0, x2: 50, y2: 0, thickness: 8 });
+      mockGetById.mockImplementation(async (id: string) => ({
+        ...FLOOR_PLAN,
+        id,
+        layoutJson: {
+          width: 800,
+          height: 600,
+          walls: id === "fp-1" ? [wall("a")] : [wall("b"), wall("c"), wall("d")],
+        },
+        tables: [],
+      }));
+      mockUpdate.mockResolvedValue(FLOOR_PLAN);
+      const Wrapper = createWrapper();
+      render(
+        <Wrapper>
+          <MemoryRouter initialEntries={["/availability/floor-plans/fp-1"]}>
+            <Link to="/availability/floor-plans/fp-2">open plan 2</Link>
+            <Routes>
+              <Route path="/availability/floor-plans/:id" element={<FloorPlanEditorPage />} />
+            </Routes>
+          </MemoryRouter>
+        </Wrapper>
+      );
+      await waitFor(() => expect(screen.getByTestId("wall-count").textContent).toBe("1"));
+      fireEvent.click(screen.getByText("Stub add wall"));
+      expect(screen.getByTestId("wall-count").textContent).toBe("2");
+
+      fireEvent.click(screen.getByText("open plan 2"));
+
+      await waitFor(() => expect(mockGetById).toHaveBeenCalledWith("fp-2"));
+      await waitFor(() => expect(screen.getByTestId("wall-count").textContent).toBe("3"));
     });
 
     it("draws saved section zones with their row's name and colour, and lists each with its table count", async () => {

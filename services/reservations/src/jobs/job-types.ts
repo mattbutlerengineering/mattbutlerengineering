@@ -14,8 +14,11 @@ export const JOB_TYPES = {
   WAITLIST_EXPIRY: "waitlist-expiry",
   TIME_WAITLIST_EXPIRY: "time-waitlist-expiry",
   SLOT_ALERT_EXPIRY: "slot-alert-expiry",
+  HOLD_EXPIRY: "hold-expiry",
   CLOSURE_REFUND: "closure-refund",
   TIME_UPGRADE_NOTICE: "time-upgrade-notice",
+  BIG_TABLE_EMAIL: "big-table-email",
+  EVENT_HOLD_EXPIRY: "event-hold-expiry",
 } as const;
 
 export type JobType = (typeof JOB_TYPES)[keyof typeof JOB_TYPES];
@@ -34,7 +37,10 @@ const CLOSURE_REFUND_JOB_OPTIONS = {
 export function jobOptionsFor(
   jobType: JobType
 ): typeof DEFAULT_JOB_OPTIONS | typeof CLOSURE_REFUND_JOB_OPTIONS {
-  return jobType === JOB_TYPES.CLOSURE_REFUND ? CLOSURE_REFUND_JOB_OPTIONS : DEFAULT_JOB_OPTIONS;
+  // An expired event hold asks Stripe too, and waits out a payment still going through (#14341).
+  return jobType === JOB_TYPES.CLOSURE_REFUND || jobType === JOB_TYPES.EVENT_HOLD_EXPIRY
+    ? CLOSURE_REFUND_JOB_OPTIONS
+    : DEFAULT_JOB_OPTIONS;
 }
 
 // JobHandlerMap (below) is `Partial<{ [K in JobType]: ... }>`, not an
@@ -44,6 +50,15 @@ export function jobOptionsFor(
 // UnknownJobTypeError for a known JobType with no registered handler, so a
 // mis-enqueued job still fails loudly (retried, then failed) instead of
 // silently vanishing.
+
+export type BigTableEmailKind = "confirmation" | "accepted" | "declined" | "request-declined";
+
+/** One Big Table email (#13980). `id` is the proposal, or the request for `request-declined`. */
+export interface BigTableEmailPayload {
+  emailKind: BigTableEmailKind;
+  venueId: string;
+  id: string;
+}
 
 export interface ReminderPayload {
   reservationId: string;
@@ -72,6 +87,8 @@ export interface JobContext {
 export interface PostVisitFeedbackPayload {
   reservationId: string;
   venueId: string;
+  /** Set on a Big Table event's one send, queued by whichever table's job ran first (#14214). */
+  eventSend?: true;
 }
 
 export interface PostVisitFollowupPayload {
@@ -135,6 +152,18 @@ export interface SlotAlertExpiryPayload {
   venueId: string;
 }
 
+/** Looks at a claimed offer's hold when it runs out, so its table goes to the next guest (#14291). */
+export interface HoldExpiryPayload {
+  holdId: string;
+  venueId: string;
+}
+
+/** Frees the tables of a Big Table event whose deposit was never paid (#14341). */
+export interface EventHoldExpiryPayload {
+  eventId: string;
+  venueId: string;
+}
+
 /** Delivers a committed reservation time-upgrade notice and reconciles reminders/calendar (#13123). */
 export interface TimeUpgradeNoticePayload {
   notificationId: string;
@@ -144,12 +173,15 @@ export interface TimeUpgradeNoticePayload {
 export type JobPayloadMap = {
   [JOB_TYPES.CLOSURE_NOTICE]: ClosureNoticePayload;
   [JOB_TYPES.BOOKING_REMINDER]: ReminderPayload;
+  [JOB_TYPES.BIG_TABLE_EMAIL]: BigTableEmailPayload;
   [JOB_TYPES.DAY_OF_REMINDER]: ReminderPayload;
   [JOB_TYPES.POST_VISIT_FEEDBACK]: PostVisitFeedbackPayload;
   [JOB_TYPES.POST_VISIT_FOLLOWUP]: PostVisitFollowupPayload;
   [JOB_TYPES.WAITLIST_EXPIRY]: WaitlistExpiryPayload;
   [JOB_TYPES.TIME_WAITLIST_EXPIRY]: TimeWaitlistExpiryPayload;
   [JOB_TYPES.SLOT_ALERT_EXPIRY]: SlotAlertExpiryPayload;
+  [JOB_TYPES.HOLD_EXPIRY]: HoldExpiryPayload;
+  [JOB_TYPES.EVENT_HOLD_EXPIRY]: EventHoldExpiryPayload;
   [JOB_TYPES.CLOSURE_REFUND]: ClosureRefundPayload;
   [JOB_TYPES.TIME_UPGRADE_NOTICE]: TimeUpgradeNoticePayload;
 };

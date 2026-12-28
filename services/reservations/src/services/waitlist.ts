@@ -3,20 +3,28 @@ import { calculatePosition, estimateWaitMinutes, recalculatePositions } from "./
 import { Prisma } from "../generated/prisma/index.js";
 import type { WaitlistStatus } from "../generated/prisma/index.js";
 import { inVenueTransaction } from "./in-venue-transaction.js";
+import { departuresOf } from "./departed-parties.js";
 import { bookableTableWhere } from "./bookable-tables.js";
+import { serviceDayStart } from "./current-service-day.js";
+import { pausedTableIds } from "./paused-tables.js";
 import {
   estimateWaitlistQueue,
   type EstimateHold,
   type EstimateReservation,
   type EstimateTable,
 } from "./waitlist-estimate.js";
-import type { VenueSettings, WaitlistNotificationChannel } from "@mbe/types";
+import { partyFitsTable, type VenueSettings, type WaitlistNotificationChannel } from "@mbe/types";
 
 /** How long a notified party has to claim their table before the entry expires. */
 const NOTIFY_CLAIM_WINDOW_MS = 5 * 60 * 1000;
 
 /** Statuses a host can still seat or cancel; terminal entries are left untouched. */
 const OPEN_STATUSES: WaitlistStatus[] = ["waiting", "notified"];
+
+/** Tonight's list: a party nobody took off an earlier day's is no longer in line. */
+async function tonight(venueId: string): Promise<{ venueId: string; createdAt: { gte: Date } }> {
+  return { venueId, createdAt: { gte: await serviceDayStart(venueId, new Date()) } };
+}
 
 /** Transaction-scoped advisory lock serializing waitlist position mutations per venue. */
 function waitlistVenueLockSql(venueId: string): Prisma.Sql {
@@ -61,17 +69,19 @@ interface EstimatorSnapshot {
   tables: EstimateTable[];
   reservations: EstimateReservation[];
   holds: EstimateHold[];
+  /** Tables staff paused: kept in `tables`, but no party is counted on to sit there. */
+  blockedTableIds: ReadonlySet<string>;
   settings: VenueSettings | null | undefined;
 }
 
 /**
  * Loads the venue's settings, active tables, live PENDING/CONFIRMED bookings
- * (including combination member tables), and active holds once for the
+ * (including combination member tables), active holds and paused tables once for the
  * multi-class DES queue estimator (`estimateWaitlistQueue`).
  */
 async function loadEstimatorSnapshot(venueId: string, now: Date): Promise<EstimatorSnapshot> {
   const lookahead = new Date(now.getTime() + LOOKAHEAD_MS);
-  const [venue, tables, rawReservations, rawHolds] = await Promise.all([
+  const [venue, tables, rawReservations, rawHolds, blockedTableIds] = await Promise.all([
     prisma.venue.findUnique({ where: { id: venueId }, select: { settings: true } }),
     prisma.table.findMany({ where: bookableTableWhere(venueId) }),
     prisma.reservation.findMany({
@@ -94,6 +104,7 @@ async function loadEstimatorSnapshot(venueId: string, now: Date): Promise<Estima
           include: { combination: { select: { members: { select: { tableId: true } } } } },
         })
       : Promise.resolve([]),
+    pausedTableIds(venueId, now),
   ]);
 
   const reservations: EstimateReservation[] = rawReservations.map((r) => {
@@ -101,6 +112,7 @@ async function loadEstimatorSnapshot(venueId: string, now: Date): Promise<Estima
       r as { combination?: { members: { tableId: string }[] } | null }
     ).combination?.members.map((m) => m.tableId);
     return {
+      id: r.id,
       tableId: r.tableId,
       startTime: r.startTime,
       endTime: r.endTime,
@@ -125,8 +137,9 @@ async function loadEstimatorSnapshot(venueId: string, now: Date): Promise<Estima
   return {
     now,
     tables,
-    reservations,
+    reservations: await withoutDepartedParties(venueId, now, tables, reservations),
     holds,
+    blockedTableIds,
     settings: venue?.settings as VenueSettings | null | undefined,
   };
 }
@@ -146,12 +159,44 @@ export interface ImprovedPosition {
 /** Called after a queue shuffle with the parties that moved up (never with an empty list). */
 export type OnPositionsImproved = (changes: ImprovedPosition[]) => void;
 
+/** The bookings, less the tables whose party sat down and has gone (#14359). */
+async function withoutDepartedParties(
+  venueId: string,
+  now: Date,
+  tables: readonly { id: string; status: string }[],
+  reservations: EstimateReservation[]
+): Promise<EstimateReservation[]> {
+  const departures = await departuresOf(prisma, venueId, now, reservations, tables);
+  return reservations.flatMap((r) => {
+    const departure = departures.get(r);
+    if (!departure) return [r];
+    const { kept } = departure;
+    return kept[0] ? [{ ...r, tableId: kept[0], occupiedTableIds: kept }] : [];
+  });
+}
+
+/** Everyone the wait estimate counts: the parties waiting, and those called to a table. */
+const queueQuery = (inLine: Awaited<ReturnType<typeof tonight>>) => ({
+  where: { ...inLine, status: { in: ["waiting" as const, "notified" as const] } },
+  orderBy: { position: "asc" as const },
+  select: { id: true, partySize: true, status: true },
+});
+
+/** Called parties take their table before anyone still waiting (#14360). */
+function calledFirst<T extends { status: string }>(queue: readonly T[]): T[] {
+  return [
+    ...queue.filter((e) => e.status !== "waiting"),
+    ...queue.filter((e) => e.status === "waiting"),
+  ];
+}
+
 async function recalculateVenuePositions(
   venueId: string,
   onImproved?: OnPositionsImproved
 ): Promise<void> {
   let before: WaitingRow[] = [];
   let updated: Array<{ id: string; position: number }> = [];
+  const inLine = await tonight(venueId);
 
   // A raw `$executeRaw` call bypasses `venue-scoped-prisma.ts`'s per-call
   // auto-wrap (`$`-prefixed methods pass through unwrapped, on purpose) —
@@ -161,8 +206,10 @@ async function recalculateVenuePositions(
     await tx.$executeRaw(waitlistVenueLockSql(venueId));
     const entryRepo = tx.waitlistEntry ?? prisma.waitlistEntry;
     const waitingEntries = await entryRepo.findMany({
-      where: { venueId, status: "waiting" },
-      orderBy: { position: "asc" },
+      where: { ...inLine, status: "waiting" },
+      // Join order, not the stored position: a party back from "notified" still carries its old
+      // number, which the next party may have moved into.
+      orderBy: [{ createdAt: "asc" }, { position: "asc" }],
       select: {
         id: true,
         venueId: true,
@@ -212,13 +259,19 @@ async function reportImproved(
   // no duration rules) must not turn that successful mutation into a 500.
   let estimates: Map<string, number | null>;
   try {
-    const snap = await loadEstimatorSnapshot(venueId, new Date());
+    const [snap, called] = await Promise.all([
+      loadEstimatorSnapshot(venueId, new Date()),
+      prisma.waitlistEntry.findMany({
+        where: { ...(await tonight(venueId)), status: "notified" },
+        select: { id: true, partySize: true },
+      }),
+    ]);
     const ordered = [...before]
       .sort(
         (a, b) => (newPositions.get(a.id) ?? a.position) - (newPositions.get(b.id) ?? b.position)
       )
       .map((e) => ({ id: e.id, partySize: e.partySize }));
-    estimates = estimateWaitlistQueue({ ...snap, queue: ordered });
+    estimates = estimateWaitlistQueue({ ...snap, queue: [...called, ...ordered] });
   } catch (err) {
     process.stderr.write(
       JSON.stringify({
@@ -250,6 +303,7 @@ export const waitlistService = {
     const { venueId, partySize, guestName, guestPhone, avgTurnTimeMinutes } = input;
     const snap =
       avgTurnTimeMinutes === undefined ? await loadEstimatorSnapshot(venueId, new Date()) : null;
+    const inLine = await tonight(venueId);
 
     return inVenueTransaction(prisma, venueId, async (tx) => {
       await tx.$executeRaw(waitlistVenueLockSql(venueId));
@@ -259,20 +313,16 @@ export const waitlistService = {
 
       if (avgTurnTimeMinutes !== undefined) {
         existingCount = await entryRepo.count({
-          where: { venueId, status: "waiting" },
+          where: { ...inLine, status: "waiting" },
         });
         estimatedWait = estimateWaitMinutes(calculatePosition(existingCount), avgTurnTimeMinutes);
       } else {
-        const waitingAhead = await entryRepo.findMany({
-          where: { venueId, status: "waiting" },
-          orderBy: { position: "asc" },
-          select: { id: true, partySize: true },
-        });
-        existingCount = waitingAhead.length;
+        const inQueue = await entryRepo.findMany(queueQuery(inLine));
+        existingCount = inQueue.filter((e) => e.status === "waiting").length;
         const newPartyKey = "__new_waitlist_entry__";
         const estimates = estimateWaitlistQueue({
           ...snap!,
-          queue: [...waitingAhead, { id: newPartyKey, partySize }],
+          queue: [...calledFirst(inQueue), { id: newPartyKey, partySize }],
         });
         estimatedWait = estimates.get(newPartyKey) ?? null;
       }
@@ -304,15 +354,12 @@ export const waitlistService = {
     const first = entries[0];
     if (!first) return entries;
     if (!entries.some((e) => e.status === "waiting")) return entries;
+    const inLine = await tonight(first.venueId);
     const [snap, queue] = await Promise.all([
       loadEstimatorSnapshot(first.venueId, new Date()),
-      prisma.waitlistEntry.findMany({
-        where: { venueId: first.venueId, status: "waiting" },
-        orderBy: { position: "asc" },
-        select: { id: true, partySize: true },
-      }),
+      prisma.waitlistEntry.findMany(queueQuery(inLine)),
     ]);
-    const estimates = estimateWaitlistQueue({ ...snap, queue });
+    const estimates = estimateWaitlistQueue({ ...snap, queue: calledFirst(queue) });
     return entries.map((entry) => {
       if (entry.status !== "waiting") return entry;
       const minutes = estimates.get(entry.id) ?? null;
@@ -322,15 +369,76 @@ export const waitlistService = {
 
   async listWaiting(venueId: string): Promise<WaitlistEntryData[]> {
     return prisma.waitlistEntry.findMany({
-      where: { venueId, status: "waiting" },
+      where: { ...(await tonight(venueId)), status: "waiting" },
       orderBy: { position: "asc" },
     });
+  },
+
+  /**
+   * The waiting parties a free table, or free tables that join, fit right now, in line order: who
+   * to call when a called party did not come (#14327). A table being cleared counts, because hosts
+   * call while it is reset. One that a called party is about to take does not (#14368). A venue that
+   * has set up no tables gets the whole list.
+   */
+  async listSeatableNow(venueId: string): Promise<WaitlistEntryData[]> {
+    const inLine = await prisma.waitlistEntry.findMany({
+      where: { ...(await tonight(venueId)), status: { in: ["waiting", "notified"] } },
+      orderBy: { position: "asc" },
+    });
+    const waiting = inLine.filter((entry) => entry.status === "waiting");
+    if (waiting.length === 0) return waiting;
+    const now = new Date();
+    const [snap, combinations] = await Promise.all([
+      loadEstimatorSnapshot(venueId, now),
+      prisma.tableCombination.findMany({
+        where: { venueId, isActive: true },
+        select: { minSeats: true, maxSeats: true, members: { select: { tableId: true } } },
+      }),
+    ]);
+    if (snap.tables.length === 0) return waiting;
+
+    const isFreeFor = (table: EstimateTable | undefined, party: WaitlistEntryData): boolean => {
+      if (!table) return false;
+      const anyParty = { ...table, minCovers: 1, maxCovers: null, capacity: party.partySize };
+      const status = table.status === "DIRTY" ? "AVAILABLE" : table.status;
+      const tables = [{ ...anyParty, status }];
+      const queue = [party];
+      return estimateWaitlistQueue({ ...snap, tables, queue }).get(party.id) === 0;
+    };
+    const byId = new Map(snap.tables.map((table) => [table.id, table]));
+    const taken = new Set<string>();
+    /** The smallest table, or tables that join, the party could take now. */
+    const tablesFor = (party: WaitlistEntryData): string[] | undefined =>
+      [
+        ...snap.tables
+          .filter((table) => partyFitsTable(table, party.partySize))
+          .sort((a, b) => a.capacity - b.capacity)
+          .map(({ id }) => [id]),
+        ...combinations
+          .filter((c) => c.minSeats <= party.partySize && party.partySize <= c.maxSeats)
+          .sort((a, b) => a.maxSeats - b.maxSeats)
+          .map(({ members }) => members.map(({ tableId }) => tableId)),
+      ].find(
+        (ids) =>
+          ids.length > 0 && ids.every((id) => !taken.has(id) && isFreeFor(byId.get(id), party))
+      );
+
+    for (const called of inLine.filter((entry) => entry.status === "notified")) {
+      for (const id of tablesFor(called) ?? []) taken.add(id);
+    }
+    return waiting.filter((party) => tablesFor(party) !== undefined);
+  },
+
+  /** Whether an open entry was left on the list from an earlier service day (#14326). */
+  async isLeftOver(entry: WaitlistEntryData): Promise<boolean> {
+    if (!OPEN_STATUSES.includes(entry.status)) return false;
+    return entry.createdAt < (await serviceDayStart(entry.venueId, new Date()));
   },
 
   /** Staff view: parties still waiting plus notified ones holding their claim window. */
   async listActive(venueId: string): Promise<WaitlistEntryData[]> {
     return prisma.waitlistEntry.findMany({
-      where: { venueId, status: { in: ["waiting", "notified"] } },
+      where: { ...(await tonight(venueId)), status: { in: ["waiting", "notified"] } },
       orderBy: { position: "asc" },
     });
   },

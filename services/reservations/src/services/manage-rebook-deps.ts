@@ -1,4 +1,4 @@
-import type { Guest, Reservation } from "@mbe/types";
+import { resolveGuestNoticeLocale, type Guest, type Reservation } from "@mbe/types";
 import { loadAvailabilitySnapshot } from "./availability-snapshot.js";
 import { outcomeGuestMessage } from "./closure-outcome-link.js";
 import { confirmHold } from "./confirm-hold.js";
@@ -48,14 +48,24 @@ export const defaultRebookDeps: RebookDeps = {
         rebookedReservationId: true,
         dateException: { select: { guestMessage: true } },
         availabilityBlock: { select: { guestMessage: true } },
+        reservation: {
+          select: {
+            locale: true,
+            experience: true,
+            deposit: { select: { stripePaymentIntentId: true } },
+          },
+        },
       },
     });
     if (!row) return null;
     return {
       id: row.id,
-      refund: row.refund,
+      // A card that was only saved is released, not refunded: nothing was charged (#14351).
+      refund: row.reservation.deposit?.stripePaymentIntentId ? row.refund : "none",
       rebookedReservationId: row.rebookedReservationId,
       guestMessage: outcomeGuestMessage(row),
+      locale: resolveGuestNoticeLocale(row.reservation.locale),
+      experience: Boolean(row.reservation.experience),
     };
   },
   findRebooked: (reservationId) =>

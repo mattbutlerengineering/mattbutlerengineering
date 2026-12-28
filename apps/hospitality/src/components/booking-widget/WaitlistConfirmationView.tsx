@@ -9,6 +9,8 @@ export interface WaitlistConfirmationViewProps {
   estimatedWaitMinutes: number | null;
   /** Where the party stands; anything but `waiting` replaces the queue numbers with a message. */
   status?: WaitlistStatus;
+  /** False or missing means the deployment cannot text, so the note must not promise one. */
+  smsEnabled?: boolean;
   onNewBooking: () => void;
 }
 
@@ -39,6 +41,7 @@ export function WaitlistConfirmationView({
   position,
   estimatedWaitMinutes,
   status = "waiting",
+  smsEnabled = true,
   onNewBooking,
 }: WaitlistConfirmationViewProps) {
   const { t } = useTranslation();
@@ -81,7 +84,11 @@ export function WaitlistConfirmationView({
         </div>
       </PaperTicket>
 
-      <Text className={styles.smsNote}>{t("bookingWidget.waitlist.smsNote")}</Text>
+      <Text className={styles.smsNote}>
+        {t(
+          smsEnabled ? "bookingWidget.waitlist.smsNote" : "bookingWidget.waitlist.smsNoteEmailOnly"
+        )}
+      </Text>
 
       <Button variant="ghost" onClick={onNewBooking} type="button">
         {t("bookingWidget.waitlist.reserveInstead")}

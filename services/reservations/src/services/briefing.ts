@@ -1,7 +1,9 @@
-import type { Reservation, Guest } from "@mbe/types";
+import type { BriefingStatus, Reservation, Guest } from "@mbe/types";
 import { prisma } from "./database.js";
 
-export interface BriefingEntry extends Omit<Reservation, "guestEmail" | "guestPhone"> {
+export interface BriefingEntry extends Omit<Reservation, "guestEmail" | "guestPhone" | "status"> {
+  status: BriefingStatus;
+  joinedTableNames?: string[];
   guest: BriefingGuest | null;
 }
 
@@ -22,6 +24,8 @@ export interface GetBriefingParams {
   venueId: string;
 }
 
+const TABLE_NAME_COLLATOR = new Intl.Collator("en-US", { numeric: true });
+
 async function getBriefing(params: GetBriefingParams): Promise<BriefingEntry[]> {
   const { date, venueId } = params;
 
@@ -34,6 +38,9 @@ async function getBriefing(params: GetBriefingParams): Promise<BriefingEntry[]> 
     include: {
       table: true,
       guest: true,
+      combination: {
+        select: { members: { select: { table: { select: { name: true } } } } },
+      },
     },
     orderBy: { startTime: "asc" },
   });
@@ -58,6 +65,9 @@ async function getBriefing(params: GetBriefingParams): Promise<BriefingEntry[]> 
             Guest["communicationPreference"] | null,
         }
       : null;
+    const joinedTableNames = (r.combination?.members ?? [])
+      .map((member) => member.table.name)
+      .sort(TABLE_NAME_COLLATOR.compare);
 
     return {
       id: r.id,
@@ -65,7 +75,8 @@ async function getBriefing(params: GetBriefingParams): Promise<BriefingEntry[]> 
       startTime: r.startTime.toISOString(),
       endTime: r.endTime.toISOString(),
       partySize: r.partySize,
-      status: r.status,
+      // Guaranteed by the `status: { in: [...] }` filter above.
+      status: r.status as BriefingStatus,
       notes: r.notes,
       cancellationReason: r.cancellationReason,
       cancellationNote: r.cancellationNote,
@@ -98,6 +109,7 @@ async function getBriefing(params: GetBriefingParams): Promise<BriefingEntry[]> 
             updatedAt: r.table.updatedAt.toISOString(),
           }
         : undefined,
+      ...(joinedTableNames.length > 0 ? { joinedTableNames } : {}),
       venueId: r.venueId,
       createdAt: r.createdAt.toISOString(),
       updatedAt: r.updatedAt.toISOString(),

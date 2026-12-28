@@ -19,6 +19,7 @@ const waitlistService = {
   listWaiting: vi.fn(),
   getById: vi.fn(),
   withLiveEstimates: vi.fn(),
+  isLeftOver: vi.fn().mockResolvedValue(false),
   seat: vi.fn(),
   cancel: vi.fn(),
   expire: vi.fn(),
@@ -118,6 +119,7 @@ describe("POST /public/v1/venues/:slug/waitlist", () => {
   };
 
   it("joins the waitlist and returns 201 with position + estimatedWaitMinutes", async () => {
+    const live = vi.spyOn(app.reservationEvents, "emitWaitlistChanged");
     const res = await app.inject({
       method: "POST",
       url: "/public/v1/venues/the-oak-table/waitlist",
@@ -125,6 +127,7 @@ describe("POST /public/v1/venues/:slug/waitlist", () => {
     });
 
     expect(res.statusCode).toBe(201);
+    expect(live).toHaveBeenCalledWith("venue-1");
     const body = JSON.parse(res.payload) as {
       data: { position: number; estimatedWaitMinutes: number };
     };
@@ -328,6 +331,23 @@ describe("GET /public/v1/venues/:slug/waitlist/status", () => {
       status: "waiting",
       expiresAt: null,
     });
+  });
+
+  it("shows no place in line for a party left on the list from an earlier day (#14326)", async () => {
+    vi.mocked(waitlistService.isLeftOver).mockResolvedValueOnce(true);
+
+    const res = await app.inject({ method: "GET", url: urlFor(goodToken()) });
+
+    expect(res.json().data).toMatchObject({ status: "cancelled", estimatedWaitMinutes: null });
+
+    // Only a party that was called had a table to lose.
+    vi.mocked(waitlistService.isLeftOver).mockResolvedValueOnce(true);
+    vi.mocked(waitlistService.getById).mockResolvedValueOnce({
+      ...mockEntry,
+      status: "notified",
+    } as never);
+    const called = await app.inject({ method: "GET", url: urlFor(goodToken()) });
+    expect(called.json().data).toMatchObject({ status: "expired" });
   });
 
   it("returns expiresAt when notified and never leaks guest PII", async () => {

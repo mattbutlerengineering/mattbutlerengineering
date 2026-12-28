@@ -88,6 +88,8 @@ export interface TimeWaitlistStore {
     claimToken: string,
     offerExpiresAt: Date
   ): Promise<TimeWaitlistEntryRecord | null>;
+  /** Back to WAITING, only while this very offer stands; false when it no longer does. */
+  revertOffered(id: string, claimToken: string): Promise<boolean>;
   markClaimed(id: string): Promise<TimeWaitlistEntryRecord | null>;
   markExpired(id: string): Promise<TimeWaitlistEntryRecord | null>;
   markCancelled(
@@ -140,6 +142,8 @@ export interface TimeWaitlistServiceDeps {
     sessionId: string
   ): Promise<CreateHoldResult>;
   releaseHold?: (holdId: string, sessionId: string) => Promise<boolean>;
+  /** Told of each claimed hold, so that its table moves on if the guest never books (#14291). */
+  watchHold?: (hold: ReservationHold) => Promise<void>;
 }
 
 export interface JoinTimeWaitlistInput {
@@ -232,6 +236,13 @@ function createPrismaTimeWaitlistStore(): TimeWaitlistStore {
         throw err;
       }
     },
+    async revertOffered(id, claimToken) {
+      const result = await prisma.timeWaitlistEntry.updateMany({
+        where: { id, status: "OFFERED", claimToken },
+        data: { status: "WAITING", claimToken: null, offerExpiresAt: null },
+      });
+      return result.count > 0;
+    },
     async markClaimed(id) {
       try {
         return await prisma.timeWaitlistEntry.update({
@@ -308,7 +319,8 @@ function createPrismaTimeWaitlistStore(): TimeWaitlistStore {
 }
 
 export function createTimeWaitlistService(deps: TimeWaitlistServiceDeps) {
-  const { store, loadSnapshot, notifyOffer, scheduleExpiry, createHold, releaseHold } = deps;
+  const { store, loadSnapshot, notifyOffer, scheduleExpiry, createHold, releaseHold, watchHold } =
+    deps;
 
   async function checkEligibility(
     venueId: string,
@@ -360,6 +372,23 @@ export function createTimeWaitlistService(deps: TimeWaitlistServiceDeps) {
       createdAt: now,
     });
     return { ok: true, entry };
+  }
+
+  /** False when the offer stands after all (claimed meanwhile, or the undo failed). */
+  async function undoUndeliveredOffer(
+    venueId: string,
+    entryId: string,
+    claimToken: string
+  ): Promise<boolean> {
+    try {
+      return await store.revertOffered(entryId, claimToken);
+    } catch (err) {
+      serviceLog().warn(
+        { err, venueId, timeWaitlistEntryId: entryId },
+        "could not undo undelivered time-waitlist offer"
+      );
+      return false;
+    }
   }
 
   /**
@@ -456,6 +485,8 @@ export function createTimeWaitlistService(deps: TimeWaitlistServiceDeps) {
           { err, venueId, timeWaitlistEntryId: offered.id },
           "time-waitlist offer SMS failed"
         );
+        // The guest never heard: they keep their place and the next one is offered now.
+        if (await undoUndeliveredOffer(venueId, offered.id, claimToken)) continue;
       }
 
       try {
@@ -675,6 +706,7 @@ export function createTimeWaitlistService(deps: TimeWaitlistServiceDeps) {
       return { ok: false, reason: "not_offered" };
     }
 
+    await watchHold?.(holdResult.hold);
     return { ok: true, hold: holdResult.hold, sessionId, entry: claimed };
   }
 
@@ -710,6 +742,7 @@ export interface DefaultTimeWaitlistServiceWiring {
     venueId: string;
     delayMs: number;
   }) => Promise<void>;
+  watchHold?: TimeWaitlistServiceDeps["watchHold"];
 }
 
 export function createDefaultTimeWaitlistService(
@@ -741,6 +774,7 @@ export function createDefaultTimeWaitlistService(
     },
     notifyOffer: wiring.notifyOffer,
     scheduleExpiry: wiring.scheduleExpiry,
+    watchHold: wiring.watchHold,
     createHold: (input, sessionId) => holdService.create(input, sessionId),
     releaseHold: (holdId, sessionId) => holdService.release(holdId, sessionId),
   });

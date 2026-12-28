@@ -98,9 +98,26 @@ const soonestFirst = (a: HubOnlinePause, b: HubOnlinePause) =>
   (a.fromMinute ?? 0) - (b.fromMinute ?? 0);
 
 function blockPauses(clock: Clock): HubOnlinePause[] {
-  const { config, blocks, timezone, today, nowMinute } = clock;
-  return blocks
-    .filter(isOnlinePause)
+  const { config, blocks, timezone, today, yesterday, nowMinute, lateMinute } = clock;
+  const pauses = blocks.filter(isOnlinePause);
+  // A pause for last night alone still holds while that night runs past midnight (#14394).
+  const lastNight = pauses.flatMap((b): HubOnlinePause[] => {
+    if (lateMinute === null || blockCoversDate(b, today) || !blockCoversDate(b, yesterday)) {
+      return [];
+    }
+    if (b.window != null && b.window.to <= lateMinute) return [];
+    return [
+      {
+        ruleId: b.id,
+        source: "closure",
+        inForce: (b.window?.from ?? 0) <= lateMinute,
+        fromMinute: b.window?.from ?? null,
+        untilMinute: endMinute(b.window?.to),
+        endsOn: today,
+      },
+    ];
+  });
+  const current = pauses
     .filter((b) => blockCoversDate(b, today))
     .filter((b) => b.window == null || nowMinute < b.window.to)
     .map((b): HubOnlinePause => ({
@@ -112,6 +129,7 @@ function blockPauses(clock: Clock): HubOnlinePause[] {
       endsOn: b.endsOn ?? null,
     }))
     .sort(soonestFirst);
+  return [...current, ...lastNight];
 }
 
 function tonightMinute(block: AvailabilityBlock, clock: Clock): number | null {

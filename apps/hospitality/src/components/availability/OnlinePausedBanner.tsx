@@ -8,7 +8,7 @@ import { useNow } from "../../hooks/useNow.js";
 import { useRefreshAvailability } from "../../hooks/useRefreshAvailability.js";
 import { useVenueFormat } from "../../hooks/useVenueFormat.js";
 import { describeApiError } from "../../lib/describe-api-error.js";
-import { minutesOfDayIn, venueDate } from "../../utils/service-day.js";
+import { serviceClock } from "../../utils/current-service-date.js";
 import { isPauseInForce } from "./close-draft.js";
 import { clockHour } from "../../utils/clock-hour.js";
 import { pauseEnd, pauseEndText } from "./pause-end.js";
@@ -42,8 +42,7 @@ export function OnlinePausedBanner({ venueId, state, rule, canResume }: OnlinePa
   const format = useVenueFormat();
   const now = useNow();
   const { timeZone } = format;
-  const today = venueDate(now, timeZone);
-  const minute = minutesOfDayIn(now, timeZone);
+  const { today, minute } = serviceClock(state.config, timeZone, now);
   const waitingFrom =
     rule.window && !isPauseInForce(rule, state.config, timeZone, today, minute)
       ? rule.window.from

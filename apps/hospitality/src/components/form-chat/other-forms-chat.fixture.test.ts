@@ -67,6 +67,7 @@ function edit() {
     t: defaultT,
     formatLocalTime: (hhmm) => hhmm,
     isEndNextDay: () => false,
+    endFor: () => undefined,
     ...setters,
   });
   return { adapter, setters };

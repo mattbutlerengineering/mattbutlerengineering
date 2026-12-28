@@ -71,13 +71,16 @@ export interface ReservationTransitionsDeps {
   now?: () => Date;
   /** Resolves the delay (ms) before firing POST_VISIT_FEEDBACK when a reservation completes (#13682). */
   getPostVisitDelayMs?: (venueId: string) => Promise<number>;
-  /** Called after a reservation cancellation commits, so the time-based waitlist can re-run the pipeline (ADR-042). */
+  /** Called after a cancellation, or a move to another time, commits, so the time-based waitlist can re-run the pipeline (ADR-042). */
   onSlotFreed?: (info: {
     venueId: string;
     serviceDate: string;
     startTime: string;
   }) => Promise<void>;
-  /** Called best-effort inside `cancelReservationWithDeposit` after a cancellation commits (#12877). */
+  /**
+   * Called best-effort after a cancellation commits (inside `cancelReservationWithDeposit`, #12877)
+   * or a manual move leaves its time (#14416).
+   */
   onCancelledBackfill?: (reservation: Reservation) => Promise<unknown>;
   /** Called best-effort after a hold is confirmed into a reservation (#12877). */
   onHoldConfirmed?: (info: { venueId: string; holdId: string }) => Promise<unknown>;
@@ -195,6 +198,45 @@ export function createReservationTransitions(
     }
   }
 
+  async function offerToTimeWaitlist(left: Reservation): Promise<void> {
+    if (!left.venueId || !onSlotFreed) return;
+    try {
+      await onSlotFreed({
+        venueId: left.venueId,
+        serviceDate: left.date,
+        startTime: left.startTime,
+      });
+    } catch (err) {
+      logger.error(
+        { err, venueId: left.venueId, reservationId: left.id },
+        "Time-based waitlist check after a freed slot failed"
+      );
+    }
+  }
+
+  /**
+   * Offers the time a manual move left to waiting guests, in the order a cancellation does
+   * (#14416). Not for a new table at the same time: staff may be halfway through a swap. A
+   * time-upgrade move has its own handler.
+   */
+  async function offerVacatedTime(
+    before: Reservation,
+    after: Reservation,
+    actor: ReservationEventActor | undefined
+  ): Promise<void> {
+    if (before.date === after.date && before.startTime === after.startTime) return;
+    if (isTimeUpgradeActor(actor)) return;
+    try {
+      await onCancelledBackfill?.(before);
+    } catch (err) {
+      logger.error(
+        { err, venueId: before.venueId, reservationId: before.id },
+        "Slot-alert backfill after a moved booking failed"
+      );
+    }
+    await offerToTimeWaitlist(before);
+  }
+
   /** Plans and runs a committed transition's effects. */
   async function settle(fact: TransitionFact, venueId: string | null | undefined): Promise<void> {
     let venuePolicy;
@@ -236,20 +278,7 @@ export function createReservationTransitions(
           },
           reservation.venueId
         );
-        if (reservation.venueId && onSlotFreed) {
-          try {
-            await onSlotFreed({
-              venueId: reservation.venueId,
-              serviceDate: reservation.date,
-              startTime: reservation.startTime,
-            });
-          } catch (err) {
-            logger.error(
-              { err, venueId: reservation.venueId, reservationId: reservation.id },
-              "Time-based waitlist check after cancellation failed"
-            );
-          }
-        }
+        await offerToTimeWaitlist(reservation);
         if (reservation.venueId) {
           await emitOpeningFreed({
             eventKey: `cancel:${reservation.id}`,
@@ -304,6 +333,7 @@ export function createReservationTransitions(
           before.startTime !== result.reservation.startTime ||
           before.endTime !== result.reservation.endTime ||
           before.tableId !== result.reservation.tableId;
+        await offerVacatedTime(before, result.reservation, actor);
         if (before.venueId && slotMoved) {
           await emitOpeningFreed({
             eventKey: `move:${before.id}:${before.startTime}:${before.endTime}:${before.tableId}:${result.reservation.startTime}:${result.reservation.endTime}:${result.reservation.tableId}`,
@@ -341,6 +371,7 @@ export function createReservationTransitions(
           reservation.startTime !== result.reservation.startTime ||
           reservation.endTime !== result.reservation.endTime ||
           reservation.tableId !== result.reservation.tableId;
+        await offerVacatedTime(reservation, result.reservation, actor);
         if (reservation.venueId && slotMoved) {
           await emitOpeningFreed({
             eventKey: `move:${reservation.id}:${reservation.startTime}:${reservation.endTime}:${reservation.tableId}:${result.reservation.startTime}:${result.reservation.endTime}:${result.reservation.tableId}`,

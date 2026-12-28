@@ -3,10 +3,13 @@ import type {
   VenueGroupTonightTotals,
   VenueGroupTonightVenue,
 } from "@mbe/types";
+import { currentServiceDay, serviceDayStart } from "./current-service-day.js";
 import { prisma } from "./database.js";
 import { getMemberVenueIds } from "./member-venues.js";
-import { venueLocalDateString } from "./slot-rules.js";
 import { runWithVenueContext } from "./venue-context-store.js";
+
+/** How early a party may be sat and still count as seated for its booking. */
+const SEATED_EARLY_WINDOW_MS = 15 * 60_000;
 
 /**
  * Counts-only Group Tonight portfolio aggregator (#13699).
@@ -43,8 +46,9 @@ async function aggregateVenueTonight(
   venue: AuthorizedGroupVenue,
   now: Date
 ): Promise<VenueGroupTonightVenue> {
-  // "Today" must be the venue's own civil service date (ADR-029), never UTC.
-  const serviceDate = venueLocalDateString(now, venue.ianaTimezone);
+  // The venue's own service day (ADR-029), which after midnight is still the one that opened.
+  const serviceDate = await currentServiceDay(venue.id, now);
+  const listBegan = await serviceDayStart(venue.id, now);
   const serviceDateUtc = new Date(`${serviceDate}T00:00:00.000Z`);
 
   const [reservationGroups, seatedAgg, waitlistAgg, openDepositAgg, lostDemandAgg] =
@@ -62,9 +66,11 @@ async function aggregateVenueTonight(
         where: {
           venueId: venue.id,
           date: serviceDateUtc,
-          status: { in: ["PENDING", "CONFIRMED"] },
-          startTime: { lte: now },
-          endTime: { gt: now },
+          // Seated as the Timeline and Host Stand mean it (apps/hospitality utils/seated.ts).
+          status: "CONFIRMED",
+          table: { status: "OCCUPIED" },
+          startTime: { lte: new Date(now.getTime() + SEATED_EARLY_WINDOW_MS) },
+          endTime: { gte: now },
         },
         _sum: { partySize: true },
       }),
@@ -72,13 +78,18 @@ async function aggregateVenueTonight(
         where: {
           venueId: venue.id,
           status: { in: ["waiting", "notified"] },
+          createdAt: { gte: listBegan },
         },
         _count: true,
         _max: { estimatedWaitMinutes: true },
       }),
       prisma.deposit.aggregate({
         where: {
-          status: { in: ["pending", "held"] },
+          // A deposit never paid stays `pending` after its booking is gone (#14378).
+          OR: [
+            { status: "held" },
+            { status: "pending", reservation: { status: { in: ["PENDING", "CONFIRMED"] } } },
+          ],
           reservation: {
             venueId: venue.id,
             date: serviceDateUtc,

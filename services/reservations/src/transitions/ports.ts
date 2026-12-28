@@ -56,6 +56,8 @@ export type JobOp =
       jobId: string;
       delayMs: number;
       payload: ReminderPayload;
+      /** The booking moved: remind again even if this reminder already went out. */
+      rerun?: true;
     }
   | {
       op: "schedule";

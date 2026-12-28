@@ -18,6 +18,7 @@ import {
 import { PaymentStep } from "../components/booking-widget/PaymentStep.js";
 import { confirmBody } from "../components/booking-widget/useBookingFlow.js";
 import { effectiveDepositPolicy } from "../components/booking-widget/effectiveDepositPolicy.js";
+import { arrivalDate } from "../utils/service-day.js";
 import { useDepositCancellationTerms } from "../components/booking-widget/formatDepositCancellationTerms.js";
 import { PageHeader } from "../components/PageHeader.js";
 import { useDocumentTitle } from "../hooks/useDocumentTitle.js";
@@ -423,8 +424,10 @@ function PublicBookingCheckoutContent({
                       {t("publicBooking.checkout.summaryTitle")}
                     </Text>
                     <Text variant="body">
-                      {format.formatLongDateWithYear(hold.date)} ·{" "}
-                      {format.formatTime(hold.startTime)}
+                      {format.formatLongDateWithYear(
+                        arrivalDate(hold.date, hold.startTime, venue.ianaTimezone)
+                      )}{" "}
+                      · {format.formatTime(hold.startTime)}
                     </Text>
                     <Text variant="caption" color="secondary">
                       {t("bookingWidget.guests", { count: hold.partySize })}

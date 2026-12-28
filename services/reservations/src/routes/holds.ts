@@ -7,7 +7,7 @@ import { sendBookingRefusal } from "./booking-refusal.js";
 import type { DomainServices } from "../services/domain-services.js";
 import { venueScoped, type VenueSource } from "./venue-scope.js";
 import { publicRateLimitHook } from "../middleware/public-rate-limit.js";
-import { generateManageToken } from "./public-reservations.js";
+import { generateManageToken } from "../services/manage-token.js";
 import { staffActor } from "../services/reservation-events.js";
 import { resolveGuestLink } from "../services/guest-link.js";
 import { createHoldDepositVoider } from "../services/hold-deposit.js";

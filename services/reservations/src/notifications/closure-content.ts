@@ -142,14 +142,20 @@ const promisesRefund = (c: ClosureNoticeContent): boolean =>
   c.refund !== null && c.refund.amountCents > 0;
 
 function money(refund: { amountCents: number; currency: string }, catalog: ClosureCatalog): string {
-  const whole = refund.amountCents % 100 === 0;
+  const currency = refund.currency.toUpperCase();
+  // `amountCents` is in the currency's minor unit: whole yen for JPY.
+  const digits =
+    new Intl.NumberFormat("en-US", { style: "currency", currency }).resolvedOptions()
+      .maximumFractionDigits ?? 2;
+  const amount = refund.amountCents / 10 ** digits;
+  const shown = Number.isInteger(amount) ? 0 : digits;
   return plainSpaces(
     new Intl.NumberFormat(catalog.intl, {
       style: "currency",
-      currency: refund.currency.toUpperCase(),
-      minimumFractionDigits: whole ? 0 : 2,
-      maximumFractionDigits: whole ? 0 : 2,
-    }).format(refund.amountCents / 100)
+      currency,
+      minimumFractionDigits: shown,
+      maximumFractionDigits: shown,
+    }).format(amount)
   );
 }
 

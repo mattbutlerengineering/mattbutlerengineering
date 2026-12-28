@@ -3,6 +3,10 @@ import { CommunicationPreferenceSchema, StaffNoteSchema } from "./guest.js";
 import { TableSchema } from "./floor-plan.js";
 import { ReservationSchema } from "./reservation.js";
 
+/** The only two statuses `briefingService.getBriefing`'s query (`status: { in: [...] }`) ever returns. */
+export const BriefingStatusSchema = z.enum(["PENDING", "CONFIRMED"]);
+export type BriefingStatus = z.infer<typeof BriefingStatusSchema>;
+
 /** The guest CRM card the service briefing attaches (`services/briefing.ts`). */
 export const BriefingGuestSchema = z.object({
   id: z.string(),
@@ -42,6 +46,9 @@ export const BriefingEntrySchema = ReservationSchema.pick({
   createdAt: true,
   updatedAt: true,
 }).extend({
+  status: BriefingStatusSchema,
   table: TableSchema.optional(),
+  /** Every table of a party on joined tables; absent for a party on one table. */
+  joinedTableNames: z.array(z.string()).optional(),
   guest: BriefingGuestSchema.nullable(),
 });

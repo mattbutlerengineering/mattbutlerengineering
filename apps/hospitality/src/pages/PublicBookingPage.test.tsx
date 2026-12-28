@@ -27,12 +27,14 @@ vi.mock("react-router", () => ({
 // Hoisted mock for the seam hook — the public booking page resolves the venue
 // through the unauthenticated by-slug read (getBySlug -> /api/v1/venues/by-slug/:slug),
 // the endpoint dedicated to public booking URLs.
-const { mockGetBySlug, mockListPublicMenus, mockGetPublicConfig, mockGetPeek } = vi.hoisted(() => ({
-  mockGetPeek: vi.fn(),
-  mockGetBySlug: vi.fn(),
-  mockListPublicMenus: vi.fn(),
-  mockGetPublicConfig: vi.fn(),
-}));
+const { mockGetBySlug, mockListPublicMenus, mockGetPublicConfig, mockGetPeek, mockGetClosedDates } =
+  vi.hoisted(() => ({
+    mockGetClosedDates: vi.fn(),
+    mockGetPeek: vi.fn(),
+    mockGetBySlug: vi.fn(),
+    mockListPublicMenus: vi.fn(),
+    mockGetPublicConfig: vi.fn(),
+  }));
 
 vi.mock("../hooks/usePublicApiClient.js", () => ({
   usePublicApiClient: vi.fn(() => ({
@@ -41,7 +43,7 @@ vi.mock("../hooks/usePublicApiClient.js", () => ({
       getPublicConfig: mockGetPublicConfig,
     },
     menus: { listPublic: mockListPublicMenus },
-    availability: { getPublicFloorPlanPeek: mockGetPeek },
+    availability: { getPublicFloorPlanPeek: mockGetPeek, getClosedDates: mockGetClosedDates },
   })),
 }));
 
@@ -251,6 +253,7 @@ beforeEach(() => {
   mockUseParams.mockReturnValue({ venueSlug: "the-grand-table" });
   mockListPublicMenus.mockResolvedValue([]);
   mockGetPublicConfig.mockResolvedValue(mockVenueConfig);
+  mockGetClosedDates.mockResolvedValue([]);
 });
 
 describe("PublicBookingPage", () => {
@@ -1091,5 +1094,50 @@ describe("PublicBookingPage venue details layout (#12584)", () => {
     } finally {
       vi.mocked(useSearchParams).mockReturnValue([new URLSearchParams(), vi.fn()]);
     }
+  });
+});
+
+describe("PublicBookingPage open-now chip and closed dates", () => {
+  const allDay = { open: "00:00", close: "00:00" };
+  const alwaysOpen = {
+    monday: allDay,
+    tuesday: allDay,
+    wednesday: allDay,
+    thursday: allDay,
+    friday: allDay,
+    saturday: allDay,
+    sunday: allDay,
+  };
+
+  /** Every date of the asked range, closed with the given flag. */
+  function closeEveryDate(isAllDay: boolean) {
+    mockGetClosedDates.mockImplementation(async (_slug: string, range: { from: string }) =>
+      Array.from({ length: 10 }, (_, i) => {
+        const date = new Date(`${range.from}T00:00:00Z`);
+        date.setUTCDate(date.getUTCDate() + i);
+        return {
+          date: date.toISOString().slice(0, 10),
+          closure: { message: "Closed", ...(isAllDay ? { allDay: true } : {}) },
+        };
+      })
+    );
+  }
+
+  it("does not say open on a day the venue is closed", async () => {
+    mockGetBySlug.mockResolvedValue({ ...mockVenue, operatingHours: alwaysOpen });
+    closeEveryDate(true);
+    renderPage();
+    await screen.findByTestId("venue-hero");
+    await waitFor(() => expect(screen.queryByText(/Open now/)).not.toBeInTheDocument());
+  });
+
+  it("keeps saying open when only online booking is closed", async () => {
+    mockGetBySlug.mockResolvedValue({ ...mockVenue, operatingHours: alwaysOpen });
+    closeEveryDate(false);
+    renderPage();
+    await screen.findByTestId("venue-hero");
+    await waitFor(() => expect(mockGetClosedDates).toHaveBeenCalled());
+    await act(async () => {});
+    expect(screen.getByText(/Open now/)).toBeInTheDocument();
   });
 });

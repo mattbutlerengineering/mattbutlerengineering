@@ -145,6 +145,30 @@ describe("VenueKnowledgeCard (#12946)", () => {
     });
   });
 
+  it("shows a pin failure next to the entry list, not inside the add-entry form", async () => {
+    mockList.mockResolvedValue([ENTRY_PUBLIC, ENTRY_STAFF]);
+    mockUpdate.mockRejectedValueOnce(new Error("network error"));
+
+    renderCard();
+
+    expect(await screen.findByText("Patio dog policy")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /^pin$/i }));
+
+    const alert = await screen.findByRole("alert");
+    const addEntryTitleInput = screen.getByLabelText(/entry title/i);
+    expect(
+      alert.compareDocumentPosition(addEntryTitleInput) & Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
+  });
+
+  it("does not show the empty-entries message while entries are still loading", async () => {
+    mockList.mockReturnValue(new Promise<VenueKnowledgeEntry[]>(() => undefined));
+
+    renderCard();
+
+    expect(screen.queryByText("No venue knowledge entries yet.")).toBeNull();
+  });
+
   it.each([
     {
       tag: "es-MX" as const,

@@ -35,7 +35,7 @@ export interface NudgeInputs {
   readonly now: Date;
   readonly timezone: string;
   readonly config: AvailabilityConfigV2;
-  /** The upcoming service day's bookings. */
+  /** The upcoming service day's bookings, every service; only the upcoming one's are counted. */
   readonly reservations: readonly NudgeReservation[];
   /** Menu items currently marked sold out. */
   readonly soldOutItemCount: number;
@@ -80,13 +80,27 @@ function upcomingService(inputs: NudgeInputs) {
 
 type Service = NonNullable<ReturnType<typeof upcomingService>>["service"];
 
+/** Whether a booking starts inside the service's window on `date`, which may run past midnight. */
+function startsDuring(
+  service: Service,
+  date: string,
+  tz: string,
+  reservation: NudgeReservation
+): boolean {
+  const local = localDateTimeOf(new Date(reservation.startTime), tz);
+  const minute = local.date > date ? local.minute + MINUTES_PER_DAY : local.minute;
+  return service.opensAt <= minute && minute < service.closesAt;
+}
+
 /** Covers over the service's pacing cap in its worst window; 0 with no pacing rule. */
 function coversOverPacing(service: Service, booked: readonly NudgeReservation[], tz: string) {
   const { pacing } = service;
   if (!pacing) return 0;
   const perWindow = new Map<number, number>();
   for (const r of booked) {
-    const minute = localDateTimeOf(new Date(r.startTime), tz).minute;
+    const local = localDateTimeOf(new Date(r.startTime), tz);
+    // A minute below opensAt is past midnight: `booked` holds only this service's bookings.
+    const minute = local.minute < service.opensAt ? local.minute + MINUTES_PER_DAY : local.minute;
     const window = Math.floor((minute - service.opensAt) / pacing.windowMinutes);
     perWindow.set(window, (perWindow.get(window) ?? 0) + r.partySize);
   }
@@ -121,7 +135,11 @@ export function computePreServiceNudges(inputs: NudgeInputs): NudgeResult {
   const upcoming = upcomingService(inputs);
   if (!upcoming) return NONE;
   const serviceKey = `${upcoming.date}:${upcoming.service.venueServiceId}`;
-  const booked = inputs.reservations.filter((r) => !INACTIVE_STATUSES.has(r.status));
+  const booked = inputs.reservations.filter(
+    (r) =>
+      !INACTIVE_STATUSES.has(r.status) &&
+      startsDuring(upcoming.service, upcoming.date, inputs.timezone, r)
+  );
   const vips = booked.filter(isVip);
   const counts: Record<NudgeSignal, number> = {
     overbooking: coversOverPacing(upcoming.service, booked, inputs.timezone),

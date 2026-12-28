@@ -17,6 +17,7 @@ import type { HardenedQueryConfig, HardenedQueryResult } from "../run-hardened-q
 import type { PrFeedbackPort } from "../pr-feedback-port.js";
 import type { SourceFileEntry, PromptBuilderConfig } from "../prompt-builder.js";
 import type { RepoIdentity } from "../worktree-manager.js";
+import type { TrustedUpstream } from "../trusted-upstream.js";
 
 /** Options accepted by `mergeDirectly` (dep-bump fast path). */
 export interface MergeDirectlyOptions {
@@ -57,17 +58,24 @@ export interface WorktreeManagerDeps {
     message: string,
     options?: { readonly noVerify?: boolean }
   ): Promise<string>;
-  pushBranch(worktreePath: string, branchName: string, baseSha: string): Promise<void>;
+  pushBranch(
+    worktreePath: string,
+    branchName: string,
+    baseSha: string,
+    upstream?: TrustedUpstream
+  ): Promise<void>;
   commitAndPush(
     worktreePath: string,
     branchName: string,
     message: string,
-    baseSha: string
+    baseSha: string,
+    upstream?: TrustedUpstream
   ): Promise<void>;
   assertNoProtectedChanges(
     worktreePath: string,
     branchName: string,
-    baseSha: string
+    baseSha: string,
+    upstream?: TrustedUpstream
   ): Promise<void>;
   resolveRepoIdentity(worktreePath: string): Promise<RepoIdentity>;
   removeWorktree(repoPath: string, worktreePath: string): Promise<void>;
@@ -114,6 +122,7 @@ export interface FeedbackLoopParams {
   readonly branchName: string;
   /** The worktree's base commit, for the protected-file check before each push. */
   readonly baseSha: string;
+  readonly upstream?: TrustedUpstream;
   readonly repoPath: string;
   readonly model: string;
   readonly maxRetries: number;

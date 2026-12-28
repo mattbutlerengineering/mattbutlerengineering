@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { RialtoProvider, ToastProvider } from "@mattbutlerengineering/rialto";
@@ -39,6 +39,7 @@ vi.mock("../hooks/useVenueFormat.js", () => ({
     formatCalendarDate: (d: string) => d,
     formatInstant: (d: string) => d,
     formatTime: (d: string) => d,
+    formatLocalTime: (d: string) => d,
     formatMoney: (c: number) => `$${(c / 100).toFixed(2)}`,
   }),
 }));
@@ -48,6 +49,12 @@ vi.mock("../hooks/useFocusAfter.js", () => ({
 }));
 
 import { AvailabilitySchedulesPage } from "./AvailabilitySchedulesPage.js";
+
+async function chooseTime(label: string, time: string) {
+  fireEvent.click(screen.getByLabelText(label));
+  fireEvent.click(await screen.findByRole("option", { name: time }));
+  await waitFor(() => expect(screen.queryByRole("option", { name: time })).toBeNull());
+}
 
 const BASE_V2: AvailabilityConfigV2State = {
   version: 3,
@@ -111,6 +118,9 @@ function renderPage(initialEntry = "/availability/schedules") {
 }
 
 describe("AvailabilitySchedulesPage", () => {
+  beforeAll(() => {
+    Element.prototype.scrollIntoView = vi.fn();
+  });
   beforeEach(() => {
     saveMutate.mockReset().mockResolvedValue({ version: 4, changeId: "chg-1" });
     previewMutate.mockReset().mockResolvedValue({
@@ -184,6 +194,38 @@ describe("AvailabilitySchedulesPage", () => {
     expect(alert).toHaveTextContent("Couldn't save");
     expect(alert).toHaveTextContent("Version mismatch on save.");
     expect(alert).not.toHaveTextContent("Could not load availability configuration.");
+  });
+
+  it("keeps a close after midnight on the next morning when a late service is edited (#14270)", async () => {
+    const late = {
+      ...BASE_V2.config.weeklyScheduleServices[0]!,
+      lastSeatingAt: 1500,
+      closesAt: 1560,
+    };
+    useConfigV2.mockReturnValue({
+      data: { ...BASE_V2, config: { ...BASE_V2.config, weeklyScheduleServices: [late] } },
+      isLoading: false,
+      error: null,
+      refetch: vi.fn(),
+    });
+    renderPage();
+    fireEvent.click(screen.getAllByRole("button", { name: "Edit" })[0]!);
+    fireEvent.change(screen.getByLabelText("Interval (min)"), { target: { value: "30" } });
+    fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
+
+    await waitFor(() => expect(saveMutate).toHaveBeenCalledTimes(1));
+    expect(saveMutate.mock.calls[0]?.[0]?.body.changes.upsert.weeklyScheduleServices).toEqual([
+      expect.objectContaining({ opensAt: 1020, lastSeatingAt: 1500, closesAt: 1560 }),
+    ]);
+  });
+
+  it("says when last seating is after closing instead of saving it (#14270)", async () => {
+    renderPage();
+    fireEvent.click(screen.getAllByRole("button", { name: "Edit" })[0]!);
+    await chooseTime("Last seating", "11:30 PM");
+    expect(screen.getByText("Last seating must be before closing.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Confirm" })).toBeDisabled();
   });
 
   it("edits and clears per-service partyRange and durationRules in the cell editor (#12842)", async () => {

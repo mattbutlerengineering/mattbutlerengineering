@@ -31,6 +31,7 @@ const BASE_PARAMS: FeedbackLoopParams = {
   prNumber: 42,
   branchName: "agent/fix-bug-abc123",
   baseSha: "base-sha",
+  upstream: { url: "https://example.test/repo.git", branch: "main" },
   repoPath: "/repo",
   model: "claude-sonnet-4-6",
   maxRetries: 2,
@@ -146,7 +147,8 @@ describe("runFeedbackLoop", () => {
       BASE_PARAMS.repoPath,
       BASE_PARAMS.branchName,
       expect.stringContaining("address PR feedback"),
-      "base-sha"
+      "base-sha",
+      { url: "https://example.test/repo.git", branch: "main" }
     );
   });
 
@@ -184,7 +186,8 @@ describe("runFeedbackLoop", () => {
       BASE_PARAMS.repoPath,
       BASE_PARAMS.branchName,
       expect.stringContaining("address PR feedback"),
-      "base-sha"
+      "base-sha",
+      { url: "https://example.test/repo.git", branch: "main" }
     );
     // The port's getRepoOwner is no longer the loop's identity source.
     expect(vi.mocked(port.getRepoOwner)).not.toHaveBeenCalled();

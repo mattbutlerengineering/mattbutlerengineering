@@ -28,6 +28,7 @@ const FIXING_ROUTINES = [
   "mbe-ui-quality",
   "mbe-dev-speed",
   "mbe-hourly-fix",
+  "mbe-bug-hunt",
 ];
 
 const promptOf = (name) => {

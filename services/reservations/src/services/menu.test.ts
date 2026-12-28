@@ -9,6 +9,7 @@ vi.mock("./database.js", async () => {
     updateMany: vi.fn(),
     deleteMany: vi.fn(),
     count: vi.fn(),
+    aggregate: vi.fn(),
   });
   return createMockDatabaseService({
     prisma: {
@@ -26,7 +27,7 @@ import { menuService, MenuSlugConflictError } from "./menu.js";
 import { prisma } from "./database.js";
 
 type Delegate = Record<
-  "findMany" | "findFirst" | "create" | "updateMany" | "deleteMany" | "count",
+  "findMany" | "findFirst" | "create" | "updateMany" | "deleteMany" | "count" | "aggregate",
   Mock
 >;
 const db = prisma as unknown as {
@@ -43,6 +44,8 @@ function whereOf(mock: Mock, call = 0): unknown {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  db.menuSection.aggregate.mockResolvedValue({ _max: { displayOrder: null } });
+  db.menuItem.aggregate.mockResolvedValue({ _max: { displayOrder: null } });
 });
 
 /** Every bound value of a tagged-template `$executeRaw` call, nested `Prisma.join`s included. */
@@ -201,12 +204,45 @@ describe("menuService", () => {
 
     const created = (m: Mock) => (m.mock.calls[0]?.[0] as { data: Record<string, unknown> }).data;
     expect(created(db.menu.create)).toEqual({ name: "x", slug: "x", venueId: "A" });
-    expect(created(db.menuSection.create)).toEqual({ name: "x", venueId: "A", menuId: "m1" });
+    expect(created(db.menuSection.create)).toEqual({
+      name: "x",
+      displayOrder: 0,
+      venueId: "A",
+      menuId: "m1",
+    });
     expect(created(db.menuItem.create)).toEqual({
       name: "x",
       priceCents: 1,
+      displayOrder: 0,
       venueId: "A",
       sectionId: "s1",
     });
+  });
+
+  it("appends a new section or item after its siblings, keeping an explicit order", async () => {
+    db.menu.findFirst.mockResolvedValue({ id: "m1" });
+    db.menuSection.findFirst.mockResolvedValue({ id: "s1" });
+    db.menuSection.create.mockResolvedValue({ id: "new" });
+    db.menuItem.create.mockResolvedValue({ id: "new" });
+    db.menuSection.aggregate.mockResolvedValue({ _max: { displayOrder: 1 } });
+    db.menuItem.aggregate.mockResolvedValue({ _max: { displayOrder: 2 } });
+    const orderOf = (m: Mock, call: number) =>
+      (m.mock.calls[call]?.[0] as { data: { displayOrder: number } }).data.displayOrder;
+
+    await menuService.createSection("v1", "m1", { name: "Desserts" });
+    await menuService.createItem("v1", "m1", "s1", { name: "Tiramisu", priceCents: 900 });
+    await menuService.createSection("v1", "m1", { name: "Specials", displayOrder: 0 });
+    await menuService.createItem("v1", "m1", "s1", {
+      name: "Bread",
+      priceCents: 100,
+      displayOrder: 0,
+    });
+
+    expect(orderOf(db.menuSection.create, 0)).toBe(2);
+    expect(orderOf(db.menuItem.create, 0)).toBe(3);
+    expect(orderOf(db.menuSection.create, 1)).toBe(0);
+    expect(orderOf(db.menuItem.create, 1)).toBe(0);
+    expect(whereOf(db.menuSection.aggregate)).toEqual({ menuId: "m1", venueId: "v1" });
+    expect(whereOf(db.menuItem.aggregate)).toEqual({ sectionId: "s1", venueId: "v1" });
   });
 });

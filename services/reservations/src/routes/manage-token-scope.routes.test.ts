@@ -1,8 +1,8 @@
-import { describe, it, expect, vi, beforeAll, afterAll } from "vitest";
+import { describe, it, expect, vi, beforeAll, afterAll, afterEach } from "vitest";
 import { buildApp } from "../app.js";
 import type { DomainServices } from "../services/domain-services.js";
 import type { FastifyInstance } from "fastify";
-import { generateManageToken } from "../routes/public-reservations.js";
+import { generateManageToken } from "../services/manage-token.js";
 
 // Minimal app-level integration test for the manage-token scope (token + ownership checks).
 // We test via the manage-reservation GET route (simplest passthrough).
@@ -133,6 +133,41 @@ describe("manage-token scope (token + ownership checks)", () => {
     expect(body.type).toBe("about:blank");
     expect(body.title).toBe("Token Expired");
     expect(body.status).toBe(410);
+  });
+
+  describe("a link older than its 7 days (#14303)", () => {
+    const openOldLink = async (endTime: string, email = "jane@example.com") => {
+      vi.useFakeTimers({ now: Date.now() - 8 * 24 * 60 * 60 * 1000, toFake: ["Date"] });
+      const token = generateManageToken("res_1", email);
+      vi.useRealTimers();
+      vi.mocked(reservationService.getById).mockResolvedValueOnce({
+        ...mockReservation,
+        endTime,
+      } as never);
+      vi.mocked(venueService.getById).mockResolvedValueOnce(mockVenue as never);
+      return app.inject({
+        method: "GET",
+        url: `/public/v1/reservations/manage?token=${token}`,
+        remoteAddress: "10.0.0.3",
+      });
+    };
+    const inHours = (hours: number) => new Date(Date.now() + hours * 3_600_000).toISOString();
+    afterEach(() => {
+      vi.mocked(reservationService.getById).mockReset();
+      vi.mocked(venueService.getById).mockReset();
+    });
+
+    it("still works until the visit has ended", async () => {
+      expect((await openOldLink(inHours(240))).statusCode).toBe(200);
+    });
+
+    it("has expired once the visit is over", async () => {
+      expect((await openOldLink(inHours(-1))).statusCode).toBe(410);
+    });
+
+    it("still has to match the booking's email", async () => {
+      expect((await openOldLink(inHours(240), "other@example.com")).statusCode).toBe(403);
+    });
   });
 
   it("returns 401 RFC 7807 for invalid token", async () => {

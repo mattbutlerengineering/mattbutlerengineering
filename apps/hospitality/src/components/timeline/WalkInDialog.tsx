@@ -38,6 +38,8 @@ interface WalkInDialogProps {
   venueId: string;
   /** Today's reservations for booking-fit and section-balance table suggestions. */
   reservations?: readonly Reservation[];
+  /** Tables staff paused right now: never suggested or preselected, still there to pick (#14413). */
+  pausedTableIds?: ReadonlySet<string>;
   /** Rejects on failure — the dialog owns showing it (architecture § Dialog contracts). */
   onConfirm: (data: WalkInRequest) => Promise<void>;
   onClose: () => void;
@@ -49,8 +51,14 @@ interface WalkInFormData {
 
 const PARTY_SIZE_OPTIONS = [1, 2, 3, 4, 5, 6, 7, 8];
 
-function findBestTable(tables: Table[], partySize: number): string {
-  return tablesThatFit(tables, partySize)[0]?.id ?? "";
+const NONE_PAUSED: ReadonlySet<string> = new Set();
+
+function findBestTable(
+  tables: Table[],
+  partySize: number,
+  pausedTableIds: ReadonlySet<string>
+): string {
+  return tablesThatFit(tables, partySize).find(({ id }) => !pausedTableIds.has(id))?.id ?? "";
 }
 
 /**
@@ -64,6 +72,7 @@ export function WalkInDialog({
   tables,
   venueId,
   reservations,
+  pausedTableIds = NONE_PAUSED,
   onConfirm,
   onClose,
 }: WalkInDialogProps) {
@@ -75,11 +84,17 @@ export function WalkInDialog({
   const [chatGuestCache] = useState(() => new Map<string, Guest>());
   const [partySize, setPartySize] = useState(2);
   const [otherPartySize, setOtherPartySize] = useState("");
-  const [tableId, setTableId] = useState<string>(() => {
+  const [chosenTableId, setTableId] = useState<string>(() => {
     const bookings = toSuggestBookings(reservations);
     return (
-      suggestTables({ tables, partySize: 2, at: new Date(), bookings, limit: 1 })[0]?.tableId ??
-      findBestTable(tables, 2)
+      suggestTables({
+        tables,
+        partySize: 2,
+        at: new Date(),
+        bookings,
+        blockedTableIds: pausedTableIds,
+        limit: 1,
+      })[0]?.tableId ?? findBestTable(tables, 2, pausedTableIds)
     );
   });
   const [occasion, setOccasion] = useState<Occasion>("none");
@@ -145,10 +160,18 @@ export function WalkInDialog({
         partySize,
         at: openedAt,
         bookings: suggestBookings,
+        blockedTableIds: pausedTableIds,
         preference: { seatingPreference, preferredTableId: usualTableId },
       }),
-    [tables, partySize, openedAt, suggestBookings, seatingPreference, usualTableId]
+    [tables, partySize, openedAt, suggestBookings, pausedTableIds, seatingPreference, usualTableId]
   );
+
+  // Nothing chosen yet: take the best table as soon as one is free to suggest.
+  const tableId =
+    chosenTableId || (suggestions[0]?.tableId ?? findBestTable(tables, partySize, pausedTableIds));
+  // `tableId` is also empty when every table that fits is paused, until the host picks one.
+  const allPaused = !noTableFits && availableTables.every(({ id }) => pausedTableIds.has(id));
+  const seatHint = !tableId && (noTableFits || allPaused) ? noTableCaptionId : undefined;
 
   const tableOptions = availableTables.map((table) => ({
     value: table.id,
@@ -163,12 +186,13 @@ export function WalkInDialog({
         partySize: size,
         at: openedAt,
         bookings: suggestBookings,
+        blockedTableIds: pausedTableIds,
         preference: { seatingPreference, preferredTableId: usualTableId },
         limit: 1,
       })[0];
-      setTableId(top?.tableId ?? findBestTable(tables, size));
+      setTableId(top?.tableId ?? findBestTable(tables, size, pausedTableIds));
     },
-    [tables, openedAt, suggestBookings, seatingPreference, usualTableId]
+    [tables, openedAt, suggestBookings, pausedTableIds, seatingPreference, usualTableId]
   );
 
   const chatAdapter = createWalkInChatAdapter({
@@ -197,7 +221,7 @@ export function WalkInDialog({
   const showChat = chat.open || chat.asideReason !== undefined;
 
   const onFormSubmit = async (data: WalkInFormData) => {
-    // Invariant: `tableId` is empty exactly when no table fits, and Seat now is disabled then.
+    // Seat now is disabled while `tableId` is empty.
     if (!tableId || submittingRef.current) return;
     submittingRef.current = true;
 
@@ -250,8 +274,8 @@ export function WalkInDialog({
             type="submit"
             form={formId}
             isLoading={isLoading}
-            disabled={noTableFits || otherSizeInvalid}
-            aria-describedby={noTableFits ? noTableCaptionId : undefined}
+            disabled={!tableId || otherSizeInvalid}
+            aria-describedby={seatHint}
             loadingText={t("timeline.walkInDialog.seating")}
           >
             {t("timeline.walkInDialog.seatNow")}
@@ -377,6 +401,11 @@ export function WalkInDialog({
                       options={tableOptions}
                     />
                   </FilledField>
+                  {!tableId && allPaused && (
+                    <Text variant="caption" color="secondary" id={noTableCaptionId}>
+                      {t("timeline.walkInDialog.allPaused")}
+                    </Text>
+                  )}
                   <TableSuggestionList
                     suggestions={suggestions}
                     tables={tables}

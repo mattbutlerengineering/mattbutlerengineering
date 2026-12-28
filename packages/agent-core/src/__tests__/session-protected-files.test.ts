@@ -118,7 +118,8 @@ describe.each(ADAPTERS)("protected files, %s adapter", (_name, run) => {
     expect(deps.worktreeManager.assertNoProtectedChanges).toHaveBeenCalledWith(
       "/repo/.agent-worktrees/agent-fix-bug-abc123",
       "agent/fix-bug-abc123",
-      "a".repeat(40)
+      "a".repeat(40),
+      { url: "https://example.test/repo.git", branch: "main" }
     );
     expect(deps.prCreator.createPullRequest).toHaveBeenCalledOnce();
   });

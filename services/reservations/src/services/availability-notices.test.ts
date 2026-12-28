@@ -80,7 +80,7 @@ describe("dayNoticesV2", () => {
   it("reports a weekday the regular week does not cover as closed", () => {
     const closedThursday = snapshot({ weekdays: [0] });
     expect(dayNotices(closedThursday, DATE, null)).toEqual({
-      closure: { message: DEFAULT_CLOSURE_MESSAGE },
+      closure: { message: DEFAULT_CLOSURE_MESSAGE, allDay: true },
     });
   });
 
@@ -124,12 +124,12 @@ describe("dayNoticesV2", () => {
       DATE,
       null
     );
-    expect(notices).toEqual({ closure: { message: "Closed for a private event" } });
+    expect(notices).toEqual({ closure: { message: "Closed for a private event", allDay: true } });
   });
 
   it("falls back to a default message when the closure has none", () => {
     expect(dayNotices(snapshot({ availabilityBlocks: [block()] }), DATE, null)).toEqual({
-      closure: { message: DEFAULT_CLOSURE_MESSAGE },
+      closure: { message: DEFAULT_CLOSURE_MESSAGE, allDay: true },
     });
   });
 
@@ -164,6 +164,20 @@ describe("dayNoticesV2", () => {
     const dated = pause({ endsOn: DATE, guestMessage: "Phone only today" });
     expect(dayNotices(snapshot({ availabilityBlocks: [dated] }), DATE, "555-0100")).toEqual({
       closure: { message: "Phone only today" },
+    });
+  });
+
+  it.each([
+    ["a weekday with no service", snapshot({ weekdays: [0] })],
+    ["a whole-day venue block", snapshot({ availabilityBlocks: [block()] })],
+  ])("marks %s as closed all day", (_label, closed) => {
+    expect(dayNotices(closed, DATE, null).closure?.allDay).toBe(true);
+  });
+
+  it("does not mark an online-only closure as all day, since the venue is still open", () => {
+    const dated = pause({ endsOn: DATE });
+    expect(dayNotices(snapshot({ availabilityBlocks: [dated] }), DATE, null).closure).toEqual({
+      message: DEFAULT_CLOSURE_MESSAGE,
     });
   });
 });

@@ -147,6 +147,23 @@ function renderPage(initialEntry = "/activity") {
   );
 }
 
+describe("ActivityPage times", () => {
+  it("follow the venue's clock, not the device's (#14330)", () => {
+    // Tokyo and New York never share an hour, whatever zone this test runs in.
+    const shown = (ianaTimezone: string) => {
+      mockVenueContext = { ...mockVenueContext, selectedVenue: { ...VENUE_ALPHA, ianaTimezone } };
+      mockActivityResult = { ...mockActivityResult, pages: [SAMPLE_PAGE] };
+      const { container, unmount } = renderPage();
+      const text = container.textContent ?? "";
+      unmount();
+      return text;
+    };
+    // 22:45 UTC
+    expect(shown("America/New_York")).toContain("5:45 PM");
+    expect(shown("Asia/Tokyo")).toContain("7:45 AM");
+  });
+});
+
 describe("ActivityPage", () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -202,6 +219,15 @@ describe("ActivityPage", () => {
       "nav:/availability/floor-plans/fp-1",
       "nav:/availability/calendar?date=2026-12-26",
     ]);
+  });
+
+  it("does not say nothing matched while older activity is still unsearched", () => {
+    mockActivityResult = { ...mockActivityResult, pages: [], hasNextPage: true };
+    renderPage();
+
+    expect(screen.getByText("Nothing found yet")).toBeInTheDocument();
+    expect(screen.queryByText(/No matching activity|No activity tonight/)).toBeNull();
+    expect(screen.getByRole("button", { name: "Load older activity" })).toBeInTheDocument();
   });
 
   it("offers 1-click preset switches from Tonight empty state", async () => {

@@ -164,9 +164,35 @@ describe("briefingService", () => {
         include: {
           table: true,
           guest: true,
+          combination: {
+            select: { members: { select: { table: { select: { name: true } } } } },
+          },
         },
         orderBy: { startTime: "asc" },
       });
+    });
+
+    it("names every table of a party on joined tables (#14380)", async () => {
+      vi.mocked(prisma.reservation.findMany).mockResolvedValue([
+        makePrismaReservation({
+          combination: {
+            members: [
+              { table: { name: "Table 10" } },
+              { table: { name: "Table 2" } },
+              { table: { name: "Table 1" } },
+            ],
+          },
+        }),
+        makePrismaReservation({ id: "res-2", combination: null }),
+      ] as never);
+
+      const [joined, single] = await briefingService.getBriefing({
+        date: TARGET_DATE,
+        venueId: "venue-1",
+      });
+
+      expect(joined?.joinedTableNames).toEqual(["Table 1", "Table 2", "Table 10"]);
+      expect(single).not.toHaveProperty("joinedTableNames");
     });
 
     it("detects VIP guests via tags", async () => {

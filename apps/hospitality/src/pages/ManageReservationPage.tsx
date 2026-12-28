@@ -4,7 +4,8 @@ import { z } from "zod";
 import { useTranslation } from "react-i18next";
 import { useUrlParams } from "../hooks/use-url-params.js";
 import { useNow } from "../hooks/useNow.js";
-import { venueDate } from "../utils/service-day.js";
+import { inGuestSignalWindow } from "../utils/guest-signal.js";
+import { arrivalDate, venueDate } from "../utils/service-day.js";
 import { useVenueFormat } from "../hooks/useVenueFormat.js";
 import { Stack, Text, Card, Button, EmptyState, Badge } from "@mattbutlerengineering/rialto";
 import { ApiClientError, type ManageReservationData } from "@mbe/api-client";
@@ -22,7 +23,6 @@ import { VenueCancelledCard } from "../components/manage-reservation/VenueCancel
 import { CancelReservationDialog } from "../components/timeline/CancelReservationDialog.js";
 import { evaluateCancellationQuote, withQuotedFeeNote } from "../hooks/useCancellationQuote.js";
 import { useVenuePolicy } from "../hooks/useVenuePolicy.js";
-import { quoteDeposit } from "@mbe/cancellation-policy";
 import { buildReservationIcs, downloadIcsFile } from "../utils/ics.js";
 import { buildGoogleCalendarUrl, buildOutlookCalendarUrl } from "../utils/calendarLinks.js";
 import { specialRequestsText } from "../utils/reservation-display.js";
@@ -156,7 +156,6 @@ function ManageReservationPageContent() {
   const {
     policy: cancellationPolicy,
     cancellationTerms,
-    depositType,
     currencyCode,
     theme: venueTheme,
     isLoading: isPolicyLoading,
@@ -167,29 +166,16 @@ function ManageReservationPageContent() {
     currencyCode: (data?.deposit?.currency ?? currencyCode ?? "USD").toUpperCase(),
   });
   const terms = cancellationPolicy ?? cancellationTerms;
-  const effectiveCancellationPolicy = data?.reservation
-    ? data.deposit?.amountCents != null && terms
+  // A fee is only ever kept from a deposit, so a guest who paid none is quoted none (#14305).
+  const effectiveCancellationPolicy =
+    data?.deposit?.amountCents != null && terms
       ? {
           depositAmountCents: data.deposit.amountCents,
           freeCancellationHours: terms.freeCancellationHours,
           lateCancellationFeePercent: terms.lateCancellationFeePercent,
           noShowFeePercent: terms.noShowFeePercent,
         }
-      : cancellationPolicy
-        ? depositType === "per_person" && data.reservation.partySize <= 0
-          ? null
-          : {
-              ...cancellationPolicy,
-              depositAmountCents: quoteDeposit(
-                {
-                  depositType: depositType ?? null,
-                  amountCents: cancellationPolicy.depositAmountCents,
-                },
-                data.reservation.partySize
-              ),
-            }
-        : null
-    : null;
+      : null;
   const cancellationQuote = data?.reservation
     ? evaluateCancellationQuote(
         effectiveCancellationPolicy,
@@ -330,7 +316,9 @@ function ManageReservationPageContent() {
   }
 
   const { reservation, venue, deposit } = data;
-  const formattedDate = format.formatLongDateWithYear(reservation.date);
+  const formattedDate = format.formatLongDateWithYear(
+    arrivalDate(reservation.date, reservation.startTime, venue?.ianaTimezone)
+  );
   const formattedStart = format.formatTime(reservation.startTime);
   const formattedEnd = format.formatTime(reservation.endTime);
   const depositAmountLabel = deposit ? format.formatMoney(deposit.amountCents) : null;
@@ -350,15 +338,15 @@ function ManageReservationPageContent() {
   const canChange = canCancel && venue !== null && !pastCutoff;
   // ADR-029: `reservation.date` is the service day; "today" is read on the venue's clock, never
   // the browser's. Only a confirmed booking can send night-of signals, so only it gets the layout.
-  // An after-midnight seating (service day 06-14, starts 00:30 on 06-15) is night-of through both
-  // its service day and the calendar day it starts on: the server accepts signals only on the
-  // latter (`canSignal`), so dropping the layout at midnight would hide the buttons just as they open.
+  // Around midnight the layout also stays for as long as signals are open: a 23:45 table is still
+  // being waited for at 00:05 (#14410).
   const venueToday = venue !== null ? venueDate(now, venue.ianaTimezone) : null;
   const isNightOf =
     venue !== null &&
     reservation.status === "CONFIRMED" &&
     (venueToday === reservation.date ||
-      venueToday === venueDate(new Date(reservation.startTime), venue.ianaTimezone));
+      venueToday === venueDate(new Date(reservation.startTime), venue.ianaTimezone) ||
+      inGuestSignalWindow(reservation.startTime, now));
 
   const actions = (
     <div className={styles.ticketActions}>

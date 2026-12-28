@@ -8,9 +8,16 @@
  * never mutating existing ones.
  */
 
+import { createKvMemoryCache } from "./kv-memory-cache.js";
+
 const CIRCUIT_BREAKER_KEY_PREFIX = "circuit-breaker:";
 const FAILURE_THRESHOLD = 3;
 const OPEN_DURATION_SECONDS = 30;
+// A trip or reset made by another isolate takes up to this long to apply
+// (#14055). Kept well under OPEN_DURATION_SECONDS so an open window is not
+// missed altogether. This isolate's own writes apply at once.
+const STATE_CACHE_TTL_MS = 10_000;
+const stateCache = createKvMemoryCache(STATE_CACHE_TTL_MS);
 
 /**
  * Default (closed) circuit state.
@@ -26,15 +33,18 @@ function defaultState() {
 }
 
 /**
- * Read circuit breaker state from KV.
- * Returns default closed state if nothing stored.
+ * Read circuit breaker state, cached in memory for STATE_CACHE_TTL_MS.
+ * Returns default closed state if nothing stored, and `fallback` if the read
+ * fails (failures are not cached). Pass `fresh` to skip this isolate's cache;
+ * KV's own edge cache can still answer with an older value.
  */
-async function getCircuitState(kv, key) {
+async function getCircuitState(kv, key, { fresh = false, fallback = defaultState() } = {}) {
   try {
-    const stored = await kv.get(key, "json");
+    if (fresh) stateCache.delete(kv, key);
+    const stored = await stateCache.read(kv, key, () => kv.get(key, "json"));
     return stored ? Object.freeze(stored) : defaultState();
   } catch {
-    return defaultState();
+    return fallback;
   }
 }
 
@@ -51,7 +61,9 @@ async function saveCircuitState(kv, key, circuitState) {
     await kv.put(key, JSON.stringify(circuitState), {
       expirationTtl: ttl,
     });
+    stateCache.set(kv, key, circuitState);
   } catch (error) {
+    stateCache.delete(kv, key);
     console.error("Circuit breaker KV write failed:", error?.message ?? error);
   }
 }

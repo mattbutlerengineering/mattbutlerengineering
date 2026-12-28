@@ -15,12 +15,14 @@ import type { SoftLimit } from "@mbe/availability";
 import { paginate, toPaginationMeta, isPrismaNotFound } from "@mbe/database";
 import { Prisma } from "../generated/prisma/index.js";
 import { prisma } from "./database.js";
+import { sittingsOf } from "./departed-parties.js";
 import { inVenueTransaction } from "./in-venue-transaction.js";
 import { assumeAppRole } from "./assume-app-role.js";
 import { getCurrentVenueId, runWithVenueContext } from "./venue-context-store.js";
 import { availabilityService } from "./availability.js";
 import { assertBookable } from "./assert-bookable.js";
-import { NOT_BOOKED_STATUSES, venueLocalDateString } from "./slot-rules.js";
+import { currentServiceDay } from "./current-service-day.js";
+import { NOT_BOOKED_STATUSES } from "./slot-rules.js";
 import { bookSlot, type SlotConflict } from "./book-slot.js";
 import { toReservation, toTable } from "./serializers.js";
 import { transitionReservation, ReservationTransitionError } from "./reservation-state-machine.js";
@@ -60,6 +62,7 @@ export interface ListReservationsOptions {
   tableId?: string;
   venueId?: string;
   guestId?: string;
+  guestName?: string;
 }
 
 export type CreateReservationResult =
@@ -132,12 +135,47 @@ function compareReservationDateDesc(
   return dateDiff !== 0 ? dateDiff : b.startTime.getTime() - a.startTime.getTime();
 }
 
+/** The tables each listed party has left while its booking runs, and those it sits at, by id. */
+async function readSittings(
+  tx: Prisma.TransactionClient,
+  venueId: string | undefined,
+  rows: readonly {
+    id: string;
+    tableId: string;
+    startTime: Date;
+    endTime: Date;
+    status: string;
+    combination?: { members: { tableId: string }[] } | null;
+  }[]
+): Promise<Map<string, Pick<Reservation, "leftTableIds" | "seatedTableIds">>> {
+  if (!venueId) return new Map();
+  const seatable = rows
+    .filter((r) => r.status === "CONFIRMED")
+    .map(({ id, tableId, startTime, endTime, combination }) => ({
+      id,
+      tableId,
+      startTime,
+      endTime,
+      occupiedTableIds: combination?.members.map((m) => m.tableId) ?? [],
+    }));
+  const sittings = await sittingsOf(tx, venueId, new Date(), seatable);
+  return new Map(
+    [...sittings].map(([booking, { departure, seated }]) => [
+      booking.id,
+      {
+        ...(departure ? { leftTableIds: departure.left } : {}),
+        ...(seated.length > 0 ? { seatedTableIds: seated } : {}),
+      },
+    ])
+  );
+}
+
 /** A staff edit lost to a concurrent change; the route answers 409 so the client reloads. */
 const CHANGED_MEANWHILE = "Reservation changed meanwhile; reload and retry";
 
 export const reservationService = {
   async list(options: ListReservationsOptions): Promise<PaginatedResponse<Reservation>> {
-    const { page, limit, date, status, tableId, venueId, guestId } = options;
+    const { page, limit, date, status, tableId, venueId, guestId, guestName } = options;
 
     const where: Record<string, unknown> = {};
     if (date) {
@@ -155,15 +193,22 @@ export const reservationService = {
     if (guestId) {
       where.guestId = guestId;
     }
+    if (guestName) {
+      where.guestName = { contains: guestName, mode: "insensitive" };
+    }
 
-    const { reservations, total } = await inVenueTransaction(
+    // One guest's history reads newest first; a day's bookings read in the order they arrive. The
+    // id keeps bookings that start together from moving between pages.
+    const order = (guestId || guestName) && !date ? "desc" : "asc";
+
+    const { reservations, total, sittings } = await inVenueTransaction(
       prisma,
       getCurrentVenueId(),
       async (tx) => {
         const rows = await tx.reservation.findMany({
           where,
           ...paginate({ page, limit }),
-          orderBy: [{ date: "asc" }, { startTime: "asc" }],
+          orderBy: [{ date: order }, { startTime: order }, { id: "asc" }],
           include: {
             table: true,
             combination: COMBINATION_SELECT,
@@ -175,12 +220,16 @@ export const reservationService = {
         });
         const count =
           page === 1 && rows.length < limit ? rows.length : await tx.reservation.count({ where });
-        return { reservations: rows, total: count };
+        return {
+          reservations: rows,
+          total: count,
+          sittings: await readSittings(tx, venueId, rows),
+        };
       }
     );
 
     return {
-      data: reservations.map(toReservation),
+      data: reservations.map((row) => ({ ...toReservation(row), ...sittings.get(row.id) })),
       pagination: toPaginationMeta(page, limit, total),
     };
   },
@@ -727,9 +776,13 @@ export const reservationService = {
           ? null
           : (existing.combinationId ?? null);
 
+    // A joined booking that stays put with the same party or a smaller one keeps the tables it
+    // already holds, even if the combination's own limits or status changed since.
+    const keepsJoin = !isSlotMove(data) && nextPartySize <= existing.partySize;
+
     let resolvedComboTableId: string | undefined;
     let resolvedComboTableIds: string[] | undefined;
-    if (nextCombinationId) {
+    if (nextCombinationId && !keepsJoin) {
       const comboVenueId = existing.venueId;
       if (!comboVenueId) return TABLE_NOT_IN_VENUE;
       const resolvedCombo = await tableCombinationService.resolveActiveCombination(
@@ -791,6 +844,10 @@ export const reservationService = {
     const date = data.date ?? toDateString(existing.date);
     const startTime = data.startTime ? new Date(data.startTime) : existing.startTime;
     const endTime = data.endTime ? new Date(data.endTime) : existing.endTime;
+    // One time sent alone meets the stored other one, which may have moved since it was read.
+    if ((data.startTime || data.endTime) && endTime <= startTime) {
+      return refused({ kind: "invalid_request", detail: "End time must be after start time" });
+    }
     const tableId = resolvedComboTableId ?? data.tableId ?? existing.tableId;
 
     // Resolve venueId — prefer the reservation's own venueId, fall back to
@@ -958,11 +1015,9 @@ export const reservationService = {
     // canonical assertBookable predicate (conflict + pacing in one call).
     const venue = await prisma.venue.findUnique({ where: { id: data.venueId } });
 
-    // Date only (no time component). Derived from the venue-local calendar
-    // date, not `now`'s UTC calendar date — near local midnight for a venue
-    // west of UTC those disagree (#5096, same class as #5000's
-    // getAvailableDates bucketing bug).
-    const dateStr = venueLocalDateString(now, venue?.ianaTimezone ?? "UTC");
+    // Date only (no time component): the venue's service day, not the UTC date (#5096), and
+    // after midnight still the day that opened (#14239).
+    const dateStr = await currentServiceDay(data.venueId, now);
     const dateOnly = new Date(dateStr);
 
     const settings = (venue?.settings ?? null) as VenueSettings | null;

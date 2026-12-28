@@ -229,20 +229,25 @@ export const tableService = {
     return inVenueTransaction(prisma, getCurrentVenueId(), async (tx) => {
       const current = await tx.table.findUnique({ where: { id } });
       if (!current) return null;
-      if (
-        reservationId &&
-        (status !== "OCCUPIED" ||
-          !(await tx.reservation.findFirst({
-            where: {
-              id: reservationId,
-              OR: [{ tableId: id }, { combination: { members: { some: { tableId: id } } } }],
-              venueId: current.venueId,
-              status: "CONFIRMED",
-            },
-            select: { id: true },
-          })))
-      )
-        throw new TableConcurrentUpdateError(id, status);
+      let joinedTableIds: string[] = [];
+      if (reservationId) {
+        const party =
+          status === "OCCUPIED"
+            ? await tx.reservation.findFirst({
+                where: {
+                  id: reservationId,
+                  OR: [{ tableId: id }, { combination: { members: { some: { tableId: id } } } }],
+                  venueId: current.venueId,
+                  status: "CONFIRMED",
+                },
+                select: { combination: { select: { members: { select: { tableId: true } } } } },
+              })
+            : null;
+        if (!party) throw new TableConcurrentUpdateError(id, status);
+        joinedTableIds = (party.combination?.members ?? [])
+          .map((member) => member.tableId)
+          .filter((tableId) => tableId !== id);
+      }
       transitionTable(current.status, status as TableStatus);
       const { count } = await tx.table.updateMany({
         where: { id, status: current.status },
@@ -257,6 +262,22 @@ export const tableService = {
         reservationId,
         actor: staffTableActor(userId, actedVia),
       });
+      // The party sits at every joined table (#14289). One that is not free is left as it is.
+      for (const tableId of joinedTableIds) {
+        const joined = await tx.table.updateMany({
+          where: { id: tableId, status: "AVAILABLE" },
+          data: { status: "OCCUPIED" },
+        });
+        if (joined.count === 0) continue;
+        await recordTableEvent(tx, {
+          tableId,
+          venueId: current.venueId,
+          fromStatus: "AVAILABLE",
+          toStatus: "OCCUPIED",
+          reservationId,
+          actor: staffTableActor(userId, actedVia),
+        });
+      }
       if (status === "OCCUPIED" && reservationId) {
         await expireActiveTimeUpgradeAuthorizations(tx, {
           venueId: current.venueId,

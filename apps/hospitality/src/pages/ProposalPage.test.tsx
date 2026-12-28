@@ -367,6 +367,35 @@ describe("ProposalPage", () => {
     });
   });
 
+  it("never tells a guest who has just paid that the proposal expired; it waits for the acceptance", async () => {
+    mockConfirmPayment.mockResolvedValueOnce({ paymentIntent: { id: "pi_prop_1" } });
+    mockFetch
+      .mockResolvedValueOnce(json(200, { data: proposal }))
+      .mockResolvedValueOnce(
+        json(200, {
+          data: {
+            status: "PAYMENT_REQUIRED",
+            clientSecret: "pi_prop_secret",
+            amountCents: 50000,
+            currency: "usd",
+          },
+        })
+      )
+      // The event began between the payment and the webhook.
+      .mockResolvedValueOnce(json(200, { data: { ...proposal, status: "EXPIRED" } }))
+      .mockResolvedValueOnce(json(200, { data: { ...proposal, status: "ACCEPTED" } }));
+    renderPage();
+
+    fireEvent.click(await screen.findByRole("button", { name: /accept & pay deposit/i }));
+    await screen.findByTestId("payment-element");
+    fireEvent.click(screen.getByRole("button", { name: /pay \$500\.00 deposit/i }));
+
+    await waitFor(() => expect(mockFetch).toHaveBeenCalledTimes(3));
+    expect(await screen.findByText(/confirming/i)).toBeInTheDocument();
+    expect(screen.queryByText(/expired/i)).not.toBeInTheDocument();
+    await screen.findByText(/this proposal has been accepted/i, undefined, { timeout: 4000 });
+  });
+
   it("recovers busy state and surfaces error if stripe.confirmPayment rejects unexpectedly (#12870)", async () => {
     mockConfirmPayment.mockRejectedValueOnce(new Error("Stripe iframe disconnected"));
     mockFetch.mockResolvedValueOnce(json(200, { data: proposal })).mockResolvedValueOnce(

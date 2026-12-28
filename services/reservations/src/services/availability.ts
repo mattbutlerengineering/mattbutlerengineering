@@ -26,6 +26,7 @@ import {
 } from "@mbe/availability";
 import type { Table } from "../generated/prisma/index.js";
 import { prisma } from "./database.js";
+import { loadTaken } from "./departed-parties.js";
 import { bookableTableWhere } from "./bookable-tables.js";
 import {
   selectBestTable,
@@ -43,7 +44,7 @@ import {
   type LoadedSnapshot,
   type SnapshotLogger,
 } from "./availability-snapshot.js";
-import { dayNoticesV2 } from "./availability-notices.js";
+import { allDayClosureV2, dayNoticesV2 } from "./availability-notices.js";
 import { partySizeBoundsBySlot, slotKey } from "./slot-party-sizes.js";
 import { computeWaitlistEligibleTimes } from "./time-waitlist-eligibility.js";
 
@@ -72,6 +73,8 @@ export interface ListingOptions {
   partySizeBounds?: boolean;
   /** Preferred floor-plan section; strictly filters table fit to this section (#10485). */
   sectionId?: string;
+  /** The booking its guest is changing (#14304): it must not take times or covers from itself. */
+  excludeReservationId?: string;
 }
 
 /** One date for the guest: its slots plus what to tell them when there are none. */
@@ -97,9 +100,16 @@ async function loadOrNull(
   options: ListingOptions
 ): Promise<LoadedSnapshot | null> {
   try {
-    return await loadAvailabilitySnapshot(venueId, fromDate, toDate, now, {
+    const loaded = await loadAvailabilitySnapshot(venueId, fromDate, toDate, now, {
       logger: options.logger,
     });
+    const { excludeReservationId } = options;
+    if (!excludeReservationId) return loaded;
+    const snapshot = {
+      ...loaded.snapshot,
+      reservations: loaded.snapshot.reservations.filter((r) => r.id !== excludeReservationId),
+    };
+    return { ...loaded, snapshot, snapshotV2: snapshot };
   } catch (error) {
     if (error instanceof VenueNotFoundError) return null;
     throw error;
@@ -256,6 +266,12 @@ function noticesFor(loaded: LoadedSnapshot, date: string, seatingCount: number |
   );
 }
 
+/** The closure a dates listing reports, which an online pause must not hide. */
+function listedClosure(loaded: LoadedSnapshot, date: string, seatingCount: () => number) {
+  const { closure, bookingPaused } = noticesFor(loaded, date, seatingCount);
+  return bookingPaused ? allDayClosureV2(loaded.snapshot, date, loaded.unconfigured) : closure;
+}
+
 function withTimedLoaded(
   loaded: LoadedSnapshot,
   partySize: number,
@@ -407,7 +423,7 @@ async function getAvailableDates(
       options.sectionId
     );
     const slotCount = offered.filter((s) => s.available).length;
-    const { closure } = noticesFor(loaded, date, seatingCount);
+    const closure = listedClosure(loaded, date, seatingCount);
     return { date, hasAvailability: slotCount > 0, slotCount, ...(closure ? { closure } : {}) };
   });
 }
@@ -434,7 +450,7 @@ async function getClosedDates(
   return dates.flatMap((date) => {
     const seatingCount = () =>
       listSlotsV2(dayView(loaded.snapshot, date), date, partySize, "online", now).length;
-    const { closure } = noticesFor(loaded, date, seatingCount);
+    const closure = listedClosure(loaded, date, seatingCount);
     return closure ? [{ date, closure }] : [];
   });
 }
@@ -449,11 +465,14 @@ async function findBestTable(
   endTime: Date,
   partySize: number,
   sectionId?: string,
-  excludeSessionId?: string
+  excludeSessionId?: string,
+  excludeReservationId?: string
 ): Promise<Table | null> {
   const tables = await findSuitableTables(venueId, partySize, sectionId);
 
-  const { reservations, holds } = await fetchConflictData(venueId, date, excludeSessionId);
+  const conflicts = await fetchConflictData(venueId, date, excludeSessionId);
+  const reservations = conflicts.reservations.filter((r) => r.id !== excludeReservationId);
+  const { holds } = conflicts;
   const loaded = await loadOrNull(venueId, addDays(date, -1), date, new Date(), {});
   // A hold must not pick a table the gate would refuse: one a venue block covers, or one
   // still inside its service's buffer after the booking before it.
@@ -506,10 +525,13 @@ async function findBestCombination(
   endTime: Date,
   partySize: number,
   sectionId?: string,
-  excludeSessionId?: string
+  excludeSessionId?: string,
+  excludeReservationId?: string
 ): Promise<ResolvedCombinationMatch | null> {
   const now = new Date();
-  const loaded = await loadOrNull(venueId, addDays(date, -1), date, now, {});
+  const loaded = await loadOrNull(venueId, addDays(date, -1), date, now, {
+    excludeReservationId,
+  });
   const rawSnap = loaded?.snapshot;
   if (!rawSnap?.combinations?.length) return null;
   let snap = rawSnap;
@@ -580,6 +602,8 @@ export async function fetchConflictData(
         tableId: true,
         startTime: true,
         endTime: true,
+        status: true,
+        updatedAt: true,
         partySize: true,
         combination: { select: { members: { select: { tableId: true } } } },
       },
@@ -604,17 +628,7 @@ export async function fetchConflictData(
   ]);
 
   return {
-    reservations: reservations.map((r) => {
-      const memberIds = r.combination?.members.map((m) => m.tableId);
-      return {
-        id: r.id,
-        tableId: r.tableId,
-        startTime: r.startTime,
-        endTime: r.endTime,
-        partySize: r.partySize,
-        ...(memberIds && memberIds.length > 0 ? { occupiedTableIds: memberIds } : {}),
-      };
-    }),
+    reservations: await loadTaken(prisma, venueId, new Date(), reservations),
     holds: holds.map((h) => {
       const memberIds = h.combination?.members.map((m) => m.tableId);
       return {

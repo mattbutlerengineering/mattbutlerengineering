@@ -1100,6 +1100,71 @@ describe("default upstream fetchers for publicGuestBotRoutes (#12949)", () => {
     ]);
   });
 
+  it.each([
+    ["20:00", ["7:15 PM", "7:30 PM", "7:45 PM", "8:00 PM", "8:15 PM", "8:30 PM"]],
+    ["00:15", ["11:15 PM", "11:30 PM", "11:45 PM", "12:00 AM", "12:15 AM", "12:30 AM"]],
+    [undefined, ["5:00 PM", "5:15 PM", "5:30 PM", "5:45 PM", "6:00 PM", "6:15 PM"]],
+  ])("offers the open times closest to the one asked for (%s, #14421)", async (time, clocks) => {
+    // 5:00 PM to 12:30 AM in New York, every quarter of an hour.
+    const slots = Array.from({ length: 31 }, (_, i) => ({
+      time: new Date(Date.UTC(2026, 11, 25, 22, i * 15)).toISOString(),
+      available: true,
+    }));
+    fetchMock.mockImplementation((input) => {
+      const url = String(input);
+      if (url.includes("/by-slug/oak-near")) {
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              data: {
+                id: "venue-near",
+                name: "Oak Near",
+                slug: "oak-near",
+                ianaTimezone: "America/New_York",
+              },
+            }),
+            { status: 200 }
+          )
+        );
+      }
+      if (url.includes("/availability")) {
+        // 7:30 PM can only be had as an offer; those come after the ordinary times.
+        const isOffer = (slot: { time: string }) => slot.time === "2026-12-26T00:30:00.000Z";
+        const body = {
+          data: slots.filter((slot) => !isOffer(slot)),
+          offers: slots.filter(isOffer),
+        };
+        return Promise.resolve(new Response(JSON.stringify(body), { status: 200 }));
+      }
+      return Promise.resolve(
+        new Response(JSON.stringify({ data: { settings: { guestBotEnabled: true } } }), {
+          status: 200,
+        })
+      );
+    });
+    generateTextFn.mockImplementationOnce(async (args: Record<string, unknown>) => {
+      const tools = args.tools as Record<
+        string,
+        { execute: (input: Record<string, unknown>) => Promise<unknown> }
+      >;
+      // A look at the whole day first must not use up the buttons.
+      if (time) {
+        await tools.check_public_availability!.execute({ date: "2026-12-25", partySize: 2 });
+      }
+      await tools.check_public_availability!.execute({ date: "2026-12-25", partySize: 2, time });
+      return { text: "Tap a time.", usage: {}, providerMetadata: {} };
+    });
+
+    const res = await app.inject({
+      method: "POST",
+      url: BOT_URL("oak-near"),
+      payload: { messages: [{ role: "user", content: "A table for 2?" }] },
+    });
+
+    const body = res.json() as { slotChips: Array<{ label: string }> };
+    expect(body.slotChips.map((c) => c.label)).toEqual(clocks.map((clock) => `${clock} · 2`));
+  });
+
   it("does not cache null 404 venue lookups so bogus slugs cannot evict real venues", async () => {
     let venueFound = false;
     fetchMock.mockImplementation(async (input) => {

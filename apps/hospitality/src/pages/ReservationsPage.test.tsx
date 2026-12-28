@@ -20,7 +20,8 @@ import { ERROR_COPY } from "../lib/describe-api-error.js";
 import { formatServiceDate } from "../utils/format.js";
 import React from "react";
 
-const today = new Date().toLocaleDateString("en-CA");
+/** The running service day of the mocked `useStaffTonight`. */
+const today = "2026-05-14";
 
 vi.mock("../contexts/VenueContext.js", () => ({ useVenue: vi.fn() }));
 vi.mock("../hooks/useReservationDisplay.js", () => ({ useReservationDisplay: vi.fn() }));
@@ -356,6 +357,11 @@ describe("ReservationsPage", () => {
       </MemoryRouter>
     );
 
+  it("lists the running service day after midnight, not the calendar date (#14278)", () => {
+    renderPage();
+    expect(vi.mocked(useReservationDisplay).mock.lastCall![0].date).toBe(today);
+  });
+
   /** Prints the live `location.search` so tests can see what the page left in the URL. */
   function LocationProbe() {
     const location = useLocation();
@@ -650,6 +656,19 @@ describe("ReservationsPage", () => {
       renderPage();
 
       expect(screen.getByText("Window seat please")).toBeDefined();
+      expect(screen.getByText("-")).toBeDefined();
+    });
+
+    it("displays a dash once notes are cleared to empty", () => {
+      const cleared = { ...defaultReservations[0]!, notes: "" };
+      mockDisplayHook({
+        data: [cleared],
+        stats: { total: 1, confirmed: 1, pending: 0, cancelled: 0 },
+        filteredData: [cleared],
+      });
+
+      renderPage();
+
       expect(screen.getByText("-")).toBeDefined();
     });
 
@@ -1161,6 +1180,22 @@ describe("ReservationsPage", () => {
 
       expect(screen.getByText("Patio 3")).toBeDefined();
       expect(screen.queryByText("tbl_e2e_003")).toBeNull();
+    });
+
+    it("names every table of a party on joined tables (#14328)", () => {
+      vi.mocked(useTables).mockReturnValue({
+        ...vi.mocked(useTables)({}),
+        data: [
+          { id: "t1", name: "Table 1" },
+          { id: "t2", name: "Table 2" },
+        ],
+      } as ReturnType<typeof useTables>);
+      const joined = makeReservation({ id: "r1", tableId: "t1", combinedTableIds: ["t2", "t1"] });
+      mockDisplayHook({ data: [joined], filteredData: [joined] });
+
+      renderPage();
+
+      expect(screen.getByText("Table 1 + Table 2")).toBeInTheDocument();
     });
 
     it("falls back to the tables query by id when the reservation has no embedded table", () => {

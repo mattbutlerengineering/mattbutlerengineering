@@ -68,6 +68,14 @@ describe("ci.yml docs-only formatting gate", () => {
     expect(jobRunText(requireJob(job))).toMatch(/^node scripts\/design-docs\.mjs check\s*$/m);
   });
 
+  it("also runs the KB check on full history, which a docs/kb-only PR can trip (#14231)", () => {
+    // On a shallow checkout check-kb only warns about the `verified` commit.
+    const job = requireJob(JOB);
+    expect(jobRunText(job)).toMatch(/^node scripts\/check-kb\.mjs\s*$/m);
+    const checkout = job.steps.find((step) => step.uses?.startsWith("actions/checkout@"));
+    expect(checkout.with["fetch-depth"]).toBe(0);
+  });
+
   it("runs exactly when the Build chain does NOT, so it is not redundant work", () => {
     const block = requireJob(JOB);
     expect(block.needs).toEqual(["prepare"]);

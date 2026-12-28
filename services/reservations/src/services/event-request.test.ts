@@ -17,7 +17,7 @@ const tx = {
   },
   reservation: {
     findMany: vi.fn(),
-    update: vi.fn(),
+    updateMany: vi.fn().mockResolvedValue({ count: 1 }),
   },
   reservationEvent: {
     create: vi.fn(),
@@ -28,6 +28,9 @@ vi.mock("./database.js", () => ({
   prisma: { $transaction: vi.fn(async (work: (t: typeof tx) => unknown) => work(tx)) },
 }));
 vi.mock("../middleware/venue-context.js", () => ({ setVenueContext: vi.fn() }));
+const dispatch = vi.hoisted(() => vi.fn());
+const stageBigTableEmail = vi.hoisted(() => vi.fn(async () => dispatch));
+vi.mock("./big-table-jobs.js", () => ({ stageBigTableEmail }));
 
 import { eventRequestService } from "./event-request.js";
 
@@ -243,6 +246,32 @@ describe("eventRequestService.decline", () => {
     expect(tx.eventProposal.updateMany).toHaveBeenCalledWith(
       expect.objectContaining({ data: { status: "DECLINED", eventId: null } })
     );
+  });
+
+  it("emails the guest about a staff decline", async () => {
+    tx.eventRequest.findFirst.mockResolvedValue(row);
+    tx.eventRequest.findUniqueOrThrow.mockResolvedValue(row);
+    tx.eventProposal.findMany.mockResolvedValue([]);
+    tx.eventRequest.update.mockResolvedValue({ ...row, status: "DECLINED" });
+
+    await eventRequestService.decline("venue-1", "evr-1");
+
+    expect(stageBigTableEmail).toHaveBeenCalledExactlyOnceWith(
+      tx,
+      "request-declined",
+      "venue-1",
+      "evr-1"
+    );
+    expect(dispatch).toHaveBeenCalledOnce();
+  });
+
+  it("emails nothing when the request was already declined", async () => {
+    tx.eventRequest.findFirst.mockResolvedValue({ ...row, status: "DECLINED" });
+    tx.eventRequest.findUniqueOrThrow.mockResolvedValue({ ...row, status: "DECLINED" });
+
+    await eventRequestService.decline("venue-1", "evr-1");
+
+    expect(stageBigTableEmail).not.toHaveBeenCalled();
   });
 
   it("refuses to decline an already accepted request", async () => {

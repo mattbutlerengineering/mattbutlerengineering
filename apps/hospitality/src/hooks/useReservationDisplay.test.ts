@@ -466,7 +466,6 @@ describe("useReservationDisplay", () => {
       expect(mockUseReservations).toHaveBeenCalledWith({
         date: "2026-01-15",
         venueId: undefined,
-        limit: 100,
         enabled: false,
       });
     });
@@ -486,7 +485,6 @@ describe("useReservationDisplay", () => {
       expect(mockUseReservations).toHaveBeenCalledWith({
         date: "2026-01-15",
         venueId: "v1",
-        limit: 100,
         enabled: true,
       });
     });

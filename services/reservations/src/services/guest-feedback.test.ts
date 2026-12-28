@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import type { PrismaClient } from "../generated/prisma/index.js";
-import { generateManageToken } from "../routes/public-reservations.js";
+import { generateManageToken } from "./manage-token.js";
 import { generateUnsubscribeToken } from "./post-visit-notifier.js";
 import {
   createGuestFeedbackService,

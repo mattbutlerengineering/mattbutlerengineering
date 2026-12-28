@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { ToastProvider } from "@mattbutlerengineering/rialto";
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { ApiClientError } from "@mbe/api-client";
 import { GuestExportButton } from "./GuestExportButton.js";
@@ -42,7 +42,50 @@ describe("GuestExportButton", () => {
     await waitFor(() => expect(clicked).toHaveLength(1));
     expect(mockExportCsv).toHaveBeenCalledWith({ venueId: "venue-1" });
     expect(clicked[0]?.download).toBe("guests.csv");
-    expect(revokeObjectURL).toHaveBeenCalledWith("blob:csv");
+    await waitFor(() => expect(revokeObjectURL).toHaveBeenCalledWith("blob:csv"));
+  });
+
+  it("starts the file with a UTF-8 byte-order mark so Excel reads accented names (#14384)", async () => {
+    mockExportCsv.mockResolvedValue("name\r\nJosé Muñoz\r\n");
+    const user = userEvent.setup();
+    render(<GuestExportButton venueId="venue-1" />, { wrapper: ToastProvider });
+
+    await user.click(screen.getByRole("button", { name: "Export CSV" }));
+
+    await waitFor(() => expect(createObjectURL).toHaveBeenCalled());
+    const [blob] = createObjectURL.mock.calls[0] as unknown as [Blob];
+    const bytes = await new Promise<ArrayBuffer>((resolve) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result as ArrayBuffer);
+      reader.readAsArrayBuffer(blob);
+    });
+    expect([...new Uint8Array(bytes).slice(0, 3)]).toEqual([0xef, 0xbb, 0xbf]);
+  });
+
+  it("defers revoking the blob URL so the browser can still read it (#14161-style race)", async () => {
+    // The browser's download manager reads the blob's bytes a moment after
+    // `link.click()` returns, not before — revoking synchronously can lose
+    // the only reference to the data and produce an empty/broken download.
+    mockExportCsv.mockResolvedValue("name\r\nAda\r\n");
+    vi.useFakeTimers();
+    try {
+      render(<GuestExportButton venueId="venue-1" />, { wrapper: ToastProvider });
+      fireEvent.click(screen.getByRole("button", { name: "Export CSV" }));
+
+      await act(async () => {
+        await Promise.resolve();
+        await Promise.resolve();
+      });
+
+      expect(clicked).toHaveLength(1);
+      expect(revokeObjectURL).not.toHaveBeenCalled();
+
+      vi.runAllTimers();
+
+      expect(revokeObjectURL).toHaveBeenCalledWith("blob:csv");
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("shows a loading state and ignores a second click while exporting", async () => {

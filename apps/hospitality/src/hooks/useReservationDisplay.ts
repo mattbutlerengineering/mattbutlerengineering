@@ -11,7 +11,6 @@ export interface UseReservationDisplayParams {
   venueId: string | undefined;
   statusFilter: StatusFilter;
   searchQuery: string;
-  limit?: number;
 }
 
 export interface ReservationDisplayStats {
@@ -50,12 +49,10 @@ export function useReservationDisplay({
   venueId,
   statusFilter,
   searchQuery,
-  limit = 100,
 }: UseReservationDisplayParams): UseReservationDisplayResult {
   const { data, isLoading, error, refetch, isFromCache, lastSyncedAt } = useReservations({
     date,
     venueId,
-    limit,
     enabled: Boolean(venueId),
   });
 

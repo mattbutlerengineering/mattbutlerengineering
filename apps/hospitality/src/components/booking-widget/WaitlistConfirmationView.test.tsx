@@ -66,6 +66,20 @@ describe("WaitlistConfirmationView", () => {
     expect(screen.getByText(/text or email/i)).toBeDefined();
   });
 
+  it("does not promise a text when the venue has SMS disabled", () => {
+    render(
+      <WaitlistConfirmationView
+        position={2}
+        estimatedWaitMinutes={30}
+        smsEnabled={false}
+        onNewBooking={vi.fn()}
+      />
+    );
+    expect(screen.getByText(/keep this page open/i)).toBeDefined();
+    expect(screen.queryByText(/text or email/i)).toBeNull();
+    expect(screen.getByText(/email/i).textContent).not.toMatch(/text/i);
+  });
+
   it("exposes a polite status live region when notified", () => {
     render(
       <WaitlistConfirmationView

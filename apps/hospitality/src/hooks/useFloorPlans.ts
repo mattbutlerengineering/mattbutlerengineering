@@ -13,6 +13,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import type { useApiClient } from "./useApiClient.js";
 import { buildQueryKey, createQueryHook, type QueryHookResult } from "./create-query-hook.js";
 import { createMutationHook } from "./create-mutation-hook.js";
+import { TABLES_QUERY_KEY } from "./useTables.js";
 
 export const FLOOR_PLANS_QUERY_KEY = "floorPlans" as const;
 const FLOOR_PLAN_QUERY_KEY = "floorPlan" as const;
@@ -118,7 +119,7 @@ const useApplyProposalMutation = createMutationHook<
   { floorPlanId: string; rows: FloorPlanProposalRow[] },
   FloorPlanProposalResult
 >({
-  invalidateKeys: [],
+  invalidateKeys: TABLES_QUERY_KEY,
   mutationFn: (api, { floorPlanId, rows }) => api.floorPlans.propose(floorPlanId, { rows }),
   onSuccess: (queryClient, _data, variables) => {
     void queryClient.invalidateQueries({ queryKey: floorPlanQueryKey(variables.floorPlanId) });
@@ -143,7 +144,7 @@ export function useApplyFloorPlanProposal() {
 /* ── useAddTable mutation ────────────────────────────── */
 
 export const useAddTable = createMutationHook<CreateTableRequest, Table>({
-  invalidateKeys: [],
+  invalidateKeys: TABLES_QUERY_KEY,
   mutationFn: (api, data) => api.tables.create(data),
   onSuccess: (queryClient, _data, variables) => {
     void queryClient.invalidateQueries({ queryKey: floorPlanQueryKey(variables.floorPlanId) });
@@ -154,7 +155,7 @@ export const useAddTable = createMutationHook<CreateTableRequest, Table>({
 
 export const useDeleteTable = createMutationHook<string>({
   // Invalidate all floor plan detail queries since we don't know which plan
-  invalidateKeys: FLOOR_PLAN_QUERY_KEY,
+  invalidateKeys: [FLOOR_PLAN_QUERY_KEY, TABLES_QUERY_KEY],
   mutationFn: (api, tableId) => api.tables.delete(tableId),
 });
 
@@ -167,7 +168,7 @@ export interface UpdateTablePayload {
 
 export const useUpdateTable = createMutationHook<UpdateTablePayload, Table>({
   // Invalidate all floor plan detail queries since the payload carries no plan id
-  invalidateKeys: FLOOR_PLAN_QUERY_KEY,
+  invalidateKeys: [FLOOR_PLAN_QUERY_KEY, TABLES_QUERY_KEY],
   mutationFn: (api, { tableId, changes }) => api.tables.update(tableId, changes),
 });
 

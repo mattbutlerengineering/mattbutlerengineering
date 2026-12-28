@@ -113,6 +113,19 @@ describe("summarizeOutcomes", () => {
     expect(summary?.refundFailures.map((f) => f.amountCents)).toEqual([2500, 0]);
   });
 
+  it("asks for no money back for a card that was only saved (#14351)", () => {
+    const { guestName, deposit } = row().reservation;
+    const reservation = { guestName, deposit: { ...deposit, stripePaymentIntentId: null } };
+    const [summary] = summarizeOutcomes([
+      row({ refund: "pending", reservation }),
+      row({ refund: "failed", id: "o-1", reservation }),
+    ]);
+
+    // Still listed when the card could not be released, so staff can retry.
+    expect(summary).toMatchObject({ refundPending: 0, refundFailed: 1 });
+    expect(summary?.refundFailures[0]?.amountCents).toBeNull();
+  });
+
   it("names each failed refund with the guest and the amount in minor units, and no contact details", () => {
     const [summary] = summarizeOutcomes([
       row({ refund: "failed", id: "o-1" }),

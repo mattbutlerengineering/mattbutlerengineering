@@ -162,9 +162,10 @@ export function formatCancellationTerms(
 }
 
 function formatCents(cents: number, currency: string): string {
-  return new Intl.NumberFormat("en-US", {
+  const format = new Intl.NumberFormat("en-US", {
     style: "currency",
     currency: currency.toUpperCase(),
-    minimumFractionDigits: 2,
-  }).format(cents / 100);
+  });
+  // `cents` are the currency's minor units: whole yen for JPY.
+  return format.format(cents / 10 ** (format.resolvedOptions().maximumFractionDigits ?? 2));
 }

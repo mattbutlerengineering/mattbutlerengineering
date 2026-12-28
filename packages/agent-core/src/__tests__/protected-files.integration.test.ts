@@ -6,12 +6,13 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { assertNoProtectedChanges } from "../protected-files.js";
+import { forgetWorktree } from "../worktree-guard.js";
 import { createWorktree, pushBranch } from "../worktree-manager.js";
 
 const MIGRATION = "prisma/migrations/1_init/migration.sql";
 
 // Each case spawns many git processes; a loaded machine needs the headroom.
-describe("protected files with real git", { timeout: 60_000 }, () => {
+describe("protected files with real git", { timeout: 180_000 }, () => {
   let root: string;
   let repo: string;
   let remote: string;
@@ -57,6 +58,13 @@ describe("protected files with real git", { timeout: 60_000 }, () => {
   });
 
   const session = () => createWorktree(repo, "main", "task");
+
+  /** For a change main's worktree guard refuses first: tests this check alone. */
+  const unguarded = async (options?: Parameters<typeof createWorktree>[3]) => {
+    const worktree = await createWorktree(repo, "main", "task", options);
+    forgetWorktree(worktree.path);
+    return worktree;
+  };
 
   it("records the base commit on the worktree", async () => {
     const worktree = await session();
@@ -167,5 +175,235 @@ describe("protected files with real git", { timeout: 60_000 }, () => {
     await expect(assertNoProtectedChanges(path, branchName, "main")).rejects.toThrow(
       "Invalid baseSha"
     );
+  });
+
+  it("refuses an orphan branch's .env when log.showRoot is off", async () => {
+    const { path, branchName, baseSha } = await unguarded();
+    git(path, "config", "log.showRoot", "false");
+    git(path, "checkout", "--orphan", `${branchName}-orphan`);
+    git(path, "rm", "-rf", "--quiet", ".");
+    write(path, ".env", "TOKEN=x");
+    write(path, "src/orphan.ts");
+    commit(path, "orphan env");
+    git(path, "checkout", branchName);
+    git(path, "merge", "--no-commit", "--allow-unrelated-histories", `${branchName}-orphan`);
+    git(path, "rm", "-f", ".env");
+    git(path, "commit", "-m", "merge without env");
+
+    await expect(assertNoProtectedChanges(path, branchName, baseSha)).rejects.toThrow(
+      ".env (rule: env-file)"
+    );
+  });
+
+  it("lists every path when the agent narrows diffs to a subdirectory", async () => {
+    const worktree = await unguarded({ mode: "lightweight" });
+    const { path, branchName, baseSha } = worktree;
+    write(path, ".env", "TOKEN=x");
+    write(path, MIGRATION, "drop table a;");
+    commit(path, "env");
+    git(path, "config", "diff.relative", "true");
+    git(path, "config", "core.worktree", dirname(path));
+
+    const check = assertNoProtectedChanges(path, branchName, baseSha);
+
+    await expect(check).rejects.toThrow(".env (rule: env-file)");
+    await expect(check).rejects.toThrow(`${MIGRATION} (rule: existing-migration)`);
+  });
+
+  describe("when the session takes in a newer main", () => {
+    const UPSTREAM_MIGRATION = "prisma/migrations/2_upstream/migration.sql";
+    let other: string;
+
+    beforeEach(() => {
+      git(repo, "push", "origin", "main");
+      other = join(root, "other");
+      git(root, "clone", "-b", "main", remote, other);
+    }, 60_000);
+
+    /** Someone else lands protected changes on the remote main. */
+    const advanceMain = (): void => {
+      write(other, ".claude/notes.md", "{}");
+      write(other, "pnpm-lock.yaml", "lock");
+      write(other, UPSTREAM_MIGRATION, "create table b();");
+      commit(other, "upstream");
+      git(other, "push", "origin", "main");
+    };
+
+    /** A session with one commit of its own that then merges the newer main. */
+    const mergedSession = async () => {
+      const worktree = await session();
+      write(worktree.path, "src/own.ts");
+      commit(worktree.path, "own work");
+      advanceMain();
+      git(worktree.path, "fetch", "origin", "main");
+      git(worktree.path, "merge", "--no-ff", "-m", "merge main", "FETCH_HEAD");
+      return worktree;
+    };
+
+    const check = (worktree: Awaited<ReturnType<typeof session>>) =>
+      assertNoProtectedChanges(
+        worktree.path,
+        worktree.branchName,
+        worktree.baseSha,
+        worktree.upstream
+      );
+
+    const editMigration = (path: string): void => {
+      write(path, UPSTREAM_MIGRATION, "drop table b;");
+      commit(path, "edit upstream migration");
+    };
+
+    const addClaudeConfig = (path: string): string => {
+      write(path, ".claude/hooks.json", "{}");
+      commit(path, "claude");
+      return git(path, "rev-parse", "HEAD");
+    };
+
+    it("records where main lives before the agent runs", async () => {
+      const worktree = await session();
+
+      expect(worktree.upstream).toEqual({ url: remote, branch: "main" });
+    });
+
+    it("pushes a branch that merged protected changes from main", async () => {
+      const worktree = await mergedSession();
+
+      await pushBranch(worktree.path, worktree.branchName, worktree.baseSha, worktree.upstream);
+
+      expect(git(remote, "rev-parse", worktree.branchName)).toBe(
+        git(worktree.path, "rev-parse", "HEAD")
+      );
+    });
+
+    it("passes when main moved again after the merge", async () => {
+      const worktree = await mergedSession();
+      write(other, "src/later.ts");
+      commit(other, "later");
+      git(other, "push", "origin", "main");
+
+      await expect(check(worktree)).resolves.toBeUndefined();
+    });
+
+    it("passes a lightweight clone that only fast-forwarded to main", async () => {
+      const worktree = await createWorktree(repo, "main", "task", { mode: "lightweight" });
+      advanceMain();
+      git(worktree.path, "fetch", remote, "main");
+      git(worktree.path, "merge", "--ff-only", "FETCH_HEAD");
+
+      await expect(check(worktree)).resolves.toBeUndefined();
+    });
+
+    it("refuses an edit to a migration that arrived from main", async () => {
+      const worktree = await mergedSession();
+      editMigration(worktree.path);
+
+      await expect(check(worktree)).rejects.toThrow(
+        `${UPSTREAM_MIGRATION} (rule: existing-migration)`
+      );
+    });
+
+    it("refuses a merged-in migration edit squashed into one commit", async () => {
+      const worktree = await mergedSession();
+      write(worktree.path, UPSTREAM_MIGRATION, "drop table b;");
+      git(worktree.path, "reset", "--soft", worktree.baseSha);
+      commit(worktree.path, "squashed");
+
+      await expect(check(worktree)).rejects.toThrow(
+        `${UPSTREAM_MIGRATION} (rule: existing-migration)`
+      );
+    });
+
+    it("refuses a merge that throws away what main changed", async () => {
+      const worktree = await session();
+      write(other, MIGRATION, "create table a(id int);");
+      commit(other, "upstream change");
+      git(other, "push", "origin", "main");
+      git(worktree.path, "fetch", "origin", "main");
+      git(worktree.path, "merge", "--no-ff", "-s", "ours", "-m", "ours", "FETCH_HEAD");
+
+      await expect(check(worktree)).rejects.toThrow(`${MIGRATION} (rule: existing-migration)`);
+    });
+
+    it("refuses a protected file the agent added inside the merge of main", async () => {
+      const worktree = await session();
+      advanceMain();
+      git(worktree.path, "fetch", "origin", "main");
+      git(worktree.path, "merge", "--no-ff", "--no-commit", "FETCH_HEAD");
+      write(worktree.path, ".env", "TOKEN=x");
+      commit(worktree.path, "merge main");
+
+      await expect(check(worktree)).rejects.toThrow(".env (rule: env-file)");
+    });
+
+    it("is not fooled by the agent moving the remote-tracking ref", async () => {
+      const worktree = await session();
+      const bad = addClaudeConfig(worktree.path);
+      git(worktree.path, "update-ref", "refs/remotes/origin/main", bad);
+
+      await expect(check(worktree)).rejects.toThrow("claude-config");
+    });
+
+    it("is not fooled by the agent re-pointing origin at its own repository", async () => {
+      const worktree = await unguarded();
+      addClaudeConfig(worktree.path);
+      const fake = join(root, "fake.git");
+      git(root, "init", "--bare", fake);
+      git(worktree.path, "push", fake, "HEAD:refs/heads/main");
+      git(worktree.path, "remote", "set-url", "origin", fake);
+
+      await expect(check(worktree)).rejects.toThrow("claude-config");
+    });
+
+    it("is not fooled by a url rewrite in the repository config", async () => {
+      const worktree = await unguarded();
+      addClaudeConfig(worktree.path);
+      const fake = join(root, "fake.git");
+      git(root, "init", "--bare", fake);
+      git(worktree.path, "push", fake, "HEAD:refs/heads/main");
+      git(worktree.path, "config", `url.${fake}.insteadOf`, remote);
+
+      await expect(check(worktree)).rejects.toThrow("claude-config");
+    });
+
+    it("is not fooled by a graft that puts the agent's commit under main", async () => {
+      const worktree = await session();
+      const bad = addClaudeConfig(worktree.path);
+      const main = git(remote, "rev-parse", "main");
+      const parentOfBad = git(worktree.path, "rev-parse", `${bad}^`);
+      write(repo, ".git/info/grafts", `${main} ${bad}\n${bad} ${parentOfBad}\n`);
+
+      await expect(check(worktree)).rejects.toThrow("claude-config");
+    });
+
+    it("judges everything since the base when main cannot be reached", async () => {
+      const worktree = await mergedSession();
+      rmSync(remote, { recursive: true, force: true });
+
+      await expect(check(worktree)).rejects.toThrow("claude-config");
+      await expect(check(worktree)).rejects.toThrow("main could not be verified");
+    });
+
+    it("refuses a merged-in migration edit when main cannot be reached", async () => {
+      const worktree = await session();
+      write(other, UPSTREAM_MIGRATION, "create table b();");
+      commit(other, "upstream");
+      git(other, "push", "origin", "main");
+      git(worktree.path, "fetch", "origin", "main");
+      git(worktree.path, "merge", "--ff-only", "FETCH_HEAD");
+      editMigration(worktree.path);
+      rmSync(remote, { recursive: true, force: true });
+
+      await expect(check(worktree)).rejects.toThrow("existing-migration");
+    });
+
+    it("does not blame the session for unpushed commits already on its base", async () => {
+      write(repo, ".claude/local.json", "{}");
+      commit(repo, "local only");
+      const worktree = await session();
+      write(worktree.path, "src/own.ts");
+      commit(worktree.path, "own work");
+
+      await expect(check(worktree)).resolves.toBeUndefined();
+    });
   });
 });

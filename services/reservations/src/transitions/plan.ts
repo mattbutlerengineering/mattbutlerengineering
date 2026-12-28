@@ -131,6 +131,9 @@ function reservationEvent(
   return { type, venueId: reservation.venueId ?? "", data: reservation };
 }
 
+/** All a reminder needs to know about a reservation. */
+type ReminderSubject = Pick<Reservation, "id" | "venueId" | "startTime">;
+
 function cancelReminders(reservationId: string): JobOp[] {
   return REMINDERS.map(({ jobType }) => ({
     op: "cancel" as const,
@@ -148,7 +151,7 @@ function cancelReminders(reservationId: string): JobOp[] {
  * cancels — never creates — one whose moment has already passed.
  */
 export function buildReminderOps(
-  reservation: Reservation,
+  reservation: ReminderSubject,
   now: Date,
   mode: "schedule" | "replace-if-present"
 ): JobOp[] {
@@ -156,9 +159,10 @@ export function buildReminderOps(
 }
 
 function reminderOps(
-  reservation: Reservation,
+  reservation: ReminderSubject,
   now: Date,
-  mode: "schedule" | "replace-if-present"
+  mode: "schedule" | "replace-if-present",
+  rerun = false
 ): JobOp[] {
   const { id, venueId, startTime } = reservation;
   if (!venueId) return [];
@@ -167,7 +171,10 @@ function reminderOps(
   return REMINDERS.flatMap(({ jobType, leadMs }): JobOp[] => {
     const jobId = reminderJobId(jobType, id);
     const delayMs = untilStart - leadMs;
-    if (delayMs > 0) return [{ op: mode, jobType, jobId, delayMs, payload }];
+    if (delayMs > 0) {
+      const op = { op: mode, jobType, jobId, delayMs, payload };
+      return [rerun && mode === "schedule" ? { ...op, op: mode, rerun: true } : op];
+    }
     return mode === "replace-if-present" ? [{ op: "cancel", jobId }] : [];
   });
 }
@@ -176,11 +183,14 @@ function reminderOps(
 function confirmationChain(
   reservation: Reservation,
   manageToken: string,
-  now: Date
+  now: Date,
+  moved = false
 ): PlannedEffect[] {
   return [
     background(message({ kind: "booking-confirmation", reservation, manageToken }), "propagate"),
-    ...reminderOps(reservation, now, "schedule").map((op) => background(job(op), "propagate")),
+    ...reminderOps(reservation, now, "schedule", moved).map((op) =>
+      background(job(op), "propagate")
+    ),
   ];
 }
 
@@ -274,7 +284,7 @@ function planForFact(fact: TransitionFact, now: Date): PlannedEffect[] {
         ...(fact.timeChanged
           ? [
               ...cancelReminders(fact.after.id).map((op) => background(job(op), "log")),
-              ...confirmationChain(fact.after, fact.manageToken, now),
+              ...confirmationChain(fact.after, fact.manageToken, now, true),
             ]
           : []),
         awaited(

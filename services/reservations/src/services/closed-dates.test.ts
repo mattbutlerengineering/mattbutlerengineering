@@ -331,17 +331,36 @@ describe("availabilityService.getClosedDates", () => {
     });
   });
 
+  it("still lists an all-day closure while online booking is paused", async () => {
+    stub({
+      name: "paused over a closure",
+      rows: {
+        availabilityBlocks: [
+          block("blk-pause", "channel", "2026-05-05", { channels: ["online"], endsOn: null }),
+          block("blk-venue", "venue", "2026-05-14", { guestMessage: "Burst pipe" }),
+        ],
+      },
+    });
+
+    const closed = await availabilityService.getClosedDates(VENUE_ID, FROM, TO, 2);
+
+    expect(closed).toContainEqual({
+      date: "2026-05-14",
+      closure: { message: "Burst pipe", allDay: true },
+    });
+  });
+
   it("closes the dates each rows layer closes, and only those", async () => {
     stub({ name: "rows", rows: ROWS });
 
     const closed = await availabilityService.getClosedDates(VENUE_ID, FROM, TO, 2);
 
     expect(closed).toEqual([
-      { date: "2026-05-03", closure: { message: "Closed on this date." } },
-      { date: "2026-05-12", closure: { message: "Private hire" } },
-      { date: "2026-05-14", closure: { message: "Burst pipe" } },
+      { date: "2026-05-03", closure: { message: "Closed on this date.", allDay: true } },
+      { date: "2026-05-12", closure: { message: "Private hire", allDay: true } },
+      { date: "2026-05-14", closure: { message: "Burst pipe", allDay: true } },
       { date: "2026-05-21", closure: { message: "Closed on this date." } },
-      { date: "2026-05-27", closure: { message: "Closed on this date." } },
+      { date: "2026-05-27", closure: { message: "Closed on this date.", allDay: true } },
     ]);
   });
 

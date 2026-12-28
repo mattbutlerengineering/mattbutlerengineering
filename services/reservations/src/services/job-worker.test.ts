@@ -200,6 +200,24 @@ describe("reservations JobWorker wiring — schedule → dequeue → deliver", (
     expect(input.originHost).toBe("eat-sheet.com");
   });
 
+  it("BOOKING_REMINDER: an event's anchor is reminded as the event, not as one table (#14201)", async () => {
+    const deps = makeDeps();
+    const sendEventReminder = vi.fn().mockResolvedValue(true);
+    const handlers = createReservationJobHandlers({ ...deps, sendEventReminder });
+
+    await handlers[JOB_TYPES.BOOKING_REMINDER]!(reminderPayload, {
+      updateData: vi.fn(),
+      isFinalAttempt: false,
+    });
+
+    expect(sendEventReminder).toHaveBeenCalledExactlyOnceWith(
+      expect.anything(),
+      expect.anything(),
+      JOB_TYPES.BOOKING_REMINDER
+    );
+    expect(deps.dispatcher.sendBookingReminder).not.toHaveBeenCalled();
+  });
+
   it("BOOKING_REMINDER: originHost is null for a booking with no origin", async () => {
     const deps = makeDeps();
     const handlers = createReservationJobHandlers(deps);
@@ -727,6 +745,42 @@ describe("createReservationJobWorker lifecycle", () => {
   });
 });
 
+describe("HOLD_EXPIRY handler (#14291)", () => {
+  it("checks the hold inside its venue's context", async () => {
+    let venueId: string | null = null;
+    const handleHoldExpiry = vi.fn().mockImplementation(async () => {
+      venueId = getCurrentVenueId();
+    });
+    const handlers = createReservationJobHandlers({ ...makeDeps(), handleHoldExpiry });
+
+    await dispatchJob(handlers, {
+      name: JOB_TYPES.HOLD_EXPIRY,
+      data: { holdId: "hold-1", venueId: "venue_42" },
+    });
+
+    expect(venueId).toBe("venue_42");
+    expect(handleHoldExpiry).toHaveBeenCalledWith({ holdId: "hold-1", venueId: "venue_42" });
+  });
+});
+
+describe("EVENT_HOLD_EXPIRY handler (#14341)", () => {
+  it("releases the event's tables inside its venue's context", async () => {
+    let venueId: string | null = null;
+    const handleEventHoldExpiry = vi.fn().mockImplementation(async () => {
+      venueId = getCurrentVenueId();
+    });
+    const handlers = createReservationJobHandlers({ ...makeDeps(), handleEventHoldExpiry });
+
+    await dispatchJob(handlers, {
+      name: JOB_TYPES.EVENT_HOLD_EXPIRY,
+      data: { eventId: "evt_1", venueId: "venue_42" },
+    });
+
+    expect(venueId).toBe("venue_42");
+    expect(handleEventHoldExpiry).toHaveBeenCalledWith({ eventId: "evt_1", venueId: "venue_42" });
+  });
+});
+
 describe("SLOT_ALERT_EXPIRY handler (#12877)", () => {
   it("runs handleSlotAlertExpiry inside runWithVenueContext carrying payload.venueId", async () => {
     const observedVenueIds: Array<string | null> = [];
@@ -851,6 +905,7 @@ describe("PostgresJobWorker fallback — all 7 lifecycle handlers (#13681)", () 
       timezone: "America/Los_Angeles",
       originHost: null,
       locale: "en-US",
+      experience: false,
     };
     return {
       load: vi.fn().mockResolvedValue(outcome),
@@ -909,6 +964,7 @@ describe("PostgresJobWorker fallback — all 7 lifecycle handlers (#13681)", () 
         timezone: "America/Los_Angeles",
         originHost: null,
         locale: "en-US",
+        experience: false,
       };
     });
     const runClosureRefund = vi.fn().mockImplementation(async () => {

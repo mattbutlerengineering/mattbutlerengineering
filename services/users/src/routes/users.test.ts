@@ -387,6 +387,21 @@ describe("User Routes", () => {
       expect(body.data.name).toBe("Updated Name");
     });
 
+    it("removes the picture when picture is null", async () => {
+      vi.mocked(userService.update).mockResolvedValueOnce({ ...mockUser, picture: null });
+
+      const response = await app.inject({
+        method: "PATCH",
+        url: "/api/v1/users/user-123",
+        headers: { authorization: "Bearer valid-token" },
+        payload: { picture: null },
+      });
+
+      expect(response.statusCode).toBe(200);
+      expect(userService.update).toHaveBeenLastCalledWith("user-123", { picture: null });
+      expect(JSON.parse(response.body).data.picture).toBeNull();
+    });
+
     it("returns 404 when updating nonexistent user", async () => {
       vi.mocked(userService.update).mockResolvedValueOnce(null);
 

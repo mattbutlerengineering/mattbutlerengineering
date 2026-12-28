@@ -349,6 +349,36 @@ describe("getOverflowAvailability", () => {
     expect(result.siblings[0]?.slots).toEqual(["2026-06-16T07:00:00.000Z"]);
   });
 
+  it("matches a time asked for after midnight to the end of the service day (#14382)", async () => {
+    listSiblings.mockResolvedValueOnce([
+      makeSibling({ id: "s_late", slug: "late-sister", name: "Late Sister" }),
+    ]);
+    getDayAvailability.mockResolvedValueOnce({
+      slots: [
+        // 19:00 PDT; 23:45, 00:30 and 01:30 PDT of the same service.
+        { time: "2026-06-16T02:00:00.000Z", available: true },
+        { time: "2026-06-16T06:45:00.000Z", available: true },
+        { time: "2026-06-16T07:30:00.000Z", available: true },
+        { time: "2026-06-16T08:30:00.000Z", available: true },
+      ],
+    });
+
+    const result = await getOverflowAvailability(
+      {
+        primaryVenue: makePrimaryVenue(),
+        date: "2026-06-15",
+        partySize: 2,
+        preferredTime: "00:30",
+      },
+      { getDayAvailability, listSiblings }
+    );
+
+    expect(result.siblings[0]?.slots).toEqual([
+      "2026-06-16T06:45:00.000Z",
+      "2026-06-16T07:30:00.000Z",
+    ]);
+  });
+
   it("logs a warning and skips a sibling whose availability lookup throws", async () => {
     const logger = { warn: vi.fn() };
     listSiblings.mockResolvedValueOnce([

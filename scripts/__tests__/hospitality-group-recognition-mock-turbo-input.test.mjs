@@ -16,7 +16,7 @@ import { withTurboProbeLock } from "../lib/turbo-probe-lock.mjs";
  * to that module must move all four hashes or CI could replay a cached pass.
  *
  * Mirrors the A/B/A dry-run hash probe pattern from
- * `scripts/__tests__/hospitality-ui-quality-fixtures-turbo-input.test.mjs`,
+ * `scripts/__tests__/edge-worker-turbo-inputs.test.mjs`,
  * holding `withTurboProbeLock` across baseline, mutation, and restore (#12229).
  */
 

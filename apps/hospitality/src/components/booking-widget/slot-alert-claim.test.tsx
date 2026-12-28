@@ -1,7 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, renderHook, screen, waitFor } from "@testing-library/react";
 import { ApiClientError } from "@mbe/api-client";
 import { BookingWidget } from "./BookingWidget.js";
+import { useBookingFlow } from "./useBookingFlow.js";
 import { usePublicApiClient } from "../../hooks/usePublicApiClient.js";
 import React from "react";
 
@@ -25,6 +26,9 @@ vi.mock("@stripe/stripe-js/pure", () => ({
 }));
 
 vi.mock("@mattbutlerengineering/rialto", () => ({
+  PaperTicket: ({ children }: { children?: React.ReactNode }) => <div>{children}</div>,
+  PaperStamp: ({ children }: { children?: React.ReactNode }) => <div>{children}</div>,
+  Stack: ({ children }: { children?: React.ReactNode }) => <div>{children}</div>,
   PaperLoader: (props: { "aria-label": string }) => (
     <div role="img" aria-label={props["aria-label"]} />
   ),
@@ -181,6 +185,7 @@ function makeMockApi() {
 describe("BookingWidget slot-alert ?claim=<token> hydration (#12877)", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    window.localStorage.clear();
   });
 
   it("claims via POST, sets sessionId, shows the claim banner, and skips pagehide hold teardown", async () => {
@@ -232,6 +237,14 @@ describe("BookingWidget slot-alert ?claim=<token> hydration (#12877)", () => {
       expect(screen.queryByText("Table held for you")).toBeNull();
     });
     expect(api.holds.releaseForVenue).not.toHaveBeenCalled();
+
+    // The day's times load, the held one among them, and picking it returns to that table (#14335).
+    const heldTime = await screen.findByRole("option", { name: /7:00 PM/ });
+    fireEvent.click(heldTime);
+    await waitFor(() => {
+      expect(screen.getByText("Table held for you")).toBeDefined();
+    });
+    expect(api.holds.createForVenue).not.toHaveBeenCalled();
   });
 
   it("shows a clear expired-claim notice when the claim token is expired (410)", async () => {
@@ -265,5 +278,198 @@ describe("BookingWidget slot-alert ?claim=<token> hydration (#12877)", () => {
     expect(
       screen.getByText(/This cancellation claim link has expired or the table was already claimed/i)
     ).toBeDefined();
+  });
+});
+
+describe("BookingWidget reopened claim links (#14250)", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    window.localStorage.clear();
+  });
+
+  const hold = (expiresAt: string) => ({
+    id: "hold-claim-1",
+    venueId: "venue-1",
+    tableId: "table-7",
+    date: "2099-07-18",
+    startTime: "2099-07-18T19:00:00.000Z",
+    endTime: "2099-07-18T21:00:00.000Z",
+    partySize: 4,
+    sessionId: "sess-claim-1",
+    expiresAt,
+    createdAt: new Date().toISOString(),
+  });
+  const inMinutes = (minutes: number) => new Date(Date.now() + minutes * 60_000).toISOString();
+
+  /** The server takes each link once: a second claim is refused, as in production. */
+  function onceOnlyApi(expiresAt: string) {
+    const api = makeMockApi();
+    const claim = {
+      alertId: "alert-1",
+      date: "2099-07-18",
+      partySize: 4,
+      expiresAt,
+      sessionId: "sess-claim-1",
+      hold: hold(expiresAt),
+    };
+    const publicVenue = {
+      ...api.publicVenue,
+      claimSlotAlert: vi
+        .fn()
+        .mockResolvedValueOnce(claim)
+        .mockRejectedValue(new Error("already claimed")),
+      claimTimeWaitlist: vi
+        .fn()
+        .mockResolvedValueOnce(claim)
+        .mockRejectedValue(new Error("already claimed")),
+    };
+    vi.mocked(usePublicApiClient).mockReturnValue({ ...api, publicVenue } as never);
+    return { ...api, publicVenue };
+  }
+  const open = (link: { slotAlertClaimToken?: string; waitlistClaimToken?: string }) =>
+    render(
+      <BookingWidget
+        venueId="venue-1"
+        venueSlug="the-oak-table"
+        venueTimezone="UTC"
+        onHoldChange={vi.fn()}
+        {...link}
+      />
+    );
+
+  it.each([
+    ["a cancellation alert", { slotAlertClaimToken: "tok-1" }, "claimSlotAlert"],
+    ["a waitlist offer", { waitlistClaimToken: "tok-1" }, "claimTimeWaitlist"],
+  ] as const)("shows the same held table when %s is refreshed", async (_, link, call) => {
+    const api = onceOnlyApi(inMinutes(10));
+    const first = open(link);
+    await screen.findByRole("heading", { name: "Enter your details to confirm" });
+    first.unmount();
+    api.holds.setSessionId.mockClear();
+
+    open(link);
+
+    await screen.findByRole("heading", { name: "Enter your details to confirm" });
+    expect(api.publicVenue[call]).toHaveBeenCalledTimes(1);
+    expect(api.holds.setSessionId).toHaveBeenCalledWith("sess-claim-1");
+  });
+
+  it("keeps a table claimed inside the widget for the texted link (#14290)", async () => {
+    const api = onceOnlyApi(inMinutes(10));
+    const first = renderHook(() =>
+      useBookingFlow({
+        api: api as never,
+        venueSlug: "the-oak-table",
+        venueTimezone: "UTC",
+      })
+    );
+    await act(() => first.result.current.actions.claimTimeWaitlist("tok-1"));
+    first.unmount();
+
+    open({ waitlistClaimToken: "tok-1" });
+
+    await screen.findByRole("heading", { name: "Enter your details to confirm" });
+    expect(api.publicVenue.claimTimeWaitlist).toHaveBeenCalledTimes(1);
+  });
+
+  it("forgets the claimed table once the guest holds another time", async () => {
+    const api = onceOnlyApi(inMinutes(10));
+    api.holds.createForVenue.mockResolvedValue({
+      hold: { ...hold(inMinutes(10)), id: "hold-2", startTime: "2099-07-18T20:00:00.000Z" },
+    });
+    const { result } = renderHook(() =>
+      useBookingFlow({ api: api as never, venueSlug: "the-oak-table", venueTimezone: "UTC" })
+    );
+    await act(() => result.current.actions.claimTimeWaitlist("tok-1"));
+    expect(window.localStorage.getItem("mbe-claimed-hold")).toContain("tok-1");
+
+    await act(() =>
+      result.current.actions.selectSlotAndHold({
+        time: "2099-07-18T20:00:00.000Z",
+        available: true,
+      })
+    );
+
+    expect(window.localStorage.getItem("mbe-claimed-hold")).not.toContain("tok-1");
+  });
+
+  it("asks the server again for a different link", async () => {
+    const api = onceOnlyApi(inMinutes(10));
+    const first = open({ slotAlertClaimToken: "tok-1" });
+    await screen.findByRole("heading", { name: "Enter your details to confirm" });
+    first.unmount();
+
+    open({ slotAlertClaimToken: "tok-2" });
+
+    await waitFor(() => expect(api.publicVenue.claimSlotAlert).toHaveBeenCalledTimes(2));
+  });
+
+  it("does not bring back a hold that has ended", async () => {
+    window.localStorage.setItem(
+      "mbe-claimed-hold",
+      JSON.stringify({ "tok-1": hold(inMinutes(-1)) })
+    );
+    const api = onceOnlyApi(inMinutes(10));
+
+    open({ slotAlertClaimToken: "tok-1" });
+
+    await waitFor(() => expect(api.publicVenue.claimSlotAlert).toHaveBeenCalledTimes(1));
+  });
+
+  it("shows the held table again after the guest went back to the date step", async () => {
+    const api = onceOnlyApi(inMinutes(10));
+    const first = open({ slotAlertClaimToken: "tok-1" });
+    await screen.findByRole("heading", { name: "Enter your details to confirm" });
+    fireEvent.click(screen.getByText(/Back/i));
+    await waitFor(() => expect(screen.queryByText("Table held for you")).toBeNull());
+    window.history.back();
+    await screen.findByTestId("calendar");
+    first.unmount();
+
+    open({ slotAlertClaimToken: "tok-1" });
+
+    await screen.findByRole("heading", { name: "Enter your details to confirm" });
+    expect(api.publicVenue.claimSlotAlert).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps each link's hold when two are open", async () => {
+    const api = onceOnlyApi(inMinutes(10));
+    const first = open({ slotAlertClaimToken: "tok-1" });
+    await screen.findByRole("heading", { name: "Enter your details to confirm" });
+    first.unmount();
+    const second = open({ waitlistClaimToken: "tok-2" });
+    await screen.findByRole("heading", { name: "Enter your details to confirm" });
+    second.unmount();
+
+    open({ slotAlertClaimToken: "tok-1" });
+
+    await screen.findByRole("heading", { name: "Enter your details to confirm" });
+    expect(api.publicVenue.claimSlotAlert).toHaveBeenCalledTimes(1);
+  });
+
+  it("forgets the hold once it is booked", async () => {
+    const api = onceOnlyApi(inMinutes(10));
+    api.holds.confirmForVenue.mockResolvedValue({
+      reservation: {
+        id: "res-1",
+        date: "2099-07-18",
+        startTime: "2099-07-18T19:00:00.000Z",
+        endTime: "2099-07-18T21:00:00.000Z",
+        partySize: 4,
+        status: "CONFIRMED",
+      },
+      manageToken: "manage-1",
+    });
+    open({ slotAlertClaimToken: "tok-1" });
+    fireEvent.change(await screen.findByLabelText(/name/i), { target: { value: "Ada Lovelace" } });
+    fireEvent.change(screen.getByLabelText(/email/i), { target: { value: "ada@example.com" } });
+    expect(window.localStorage.getItem("mbe-claimed-hold")).toContain("tok-1");
+
+    fireEvent.click(screen.getByRole("button", { name: /complete/i }));
+
+    await waitFor(() => expect(api.holds.confirmForVenue).toHaveBeenCalled());
+    await waitFor(() =>
+      expect(window.localStorage.getItem("mbe-claimed-hold")).not.toContain("tok-1")
+    );
   });
 });

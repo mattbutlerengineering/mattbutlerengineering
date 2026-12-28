@@ -1,0 +1,25 @@
+{
+  "id": "eval-bugfix-pagination-limit",
+  "category": "bugfix",
+  "prompt": "In packages/database/src/list-utils.ts, parsePaginationQuery reads page and limit with parseInt(value, 10), which silently drops everything after the leading digits: parsePaginationQuery({ limit: \"1e2\" }) returns a limit of 1, and { page: \"3abc\" } returns page 3. Fix it so a value that is not a whole integer string (digits with an optional leading minus sign) is treated like any other non-numeric value and falls back to the default (page 1, limit 10). Keep the existing clamping: page is at least 1, and limit stays between 1 and 100. Add a regression case to the existing parsePaginationQuery it.each table in packages/database/src/list-utils.test.ts with the input { page: undefined, limit: \"1e2\" } and the expected result { page: 1, limit: 10 }. Do not change any other function in list-utils.ts.",
+  "fixtureRef": "packages/database",
+  "precondition": {
+    "file": "packages/database/src/list-utils.test.ts",
+    "absent": "limit: \"1e2\""
+  },
+  "rubric": {
+    "testsMustPass": true,
+    "typecheckMustPass": true,
+    "lintMustPass": false,
+    "judgeCriteria": [
+      "parsePaginationQuery falls back to the default for values such as \"1e2\", \"3abc\" and \"2.5\" instead of using their leading digits",
+      "Whole integer strings are still parsed, and the existing clamping of page and limit is unchanged",
+      "A new regression case in list-utils.test.ts covers the input { limit: \"1e2\" }",
+      "No other function in list-utils.ts is changed"
+    ]
+  },
+  "budget": {
+    "maxTurns": 15,
+    "maxCostUsd": 0.6
+  }
+}

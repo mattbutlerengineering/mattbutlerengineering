@@ -8,7 +8,6 @@ vi.mock("./database.js", async () => {
       deposit: { count: vi.fn() },
       reservationEvent: { groupBy: vi.fn() },
       scheduledJob: { groupBy: vi.fn() },
-      venue: { findUnique: vi.fn() },
     },
   });
 });
@@ -338,33 +337,6 @@ describe("bookingMetricsService", () => {
       ]) {
         expect(serialized).not.toContain(forbidden);
       }
-    });
-  });
-
-  describe("defaultServiceDate", () => {
-    it("uses the venue's local date, not the UTC date", async () => {
-      vi.mocked(prisma.venue.findUnique).mockResolvedValueOnce({
-        ianaTimezone: "America/Los_Angeles",
-      } as never);
-
-      // 03:30Z on the 20th is 20:30 on the 19th in Los Angeles.
-      const date = await bookingMetricsService.defaultServiceDate(
-        "venue-1",
-        new Date("2026-06-20T03:30:00Z")
-      );
-
-      expect(date).toBe("2026-06-19");
-    });
-
-    it("falls back to UTC when the venue is unknown", async () => {
-      vi.mocked(prisma.venue.findUnique).mockResolvedValueOnce(null as never);
-
-      const date = await bookingMetricsService.defaultServiceDate(
-        "venue-1",
-        new Date("2026-06-20T03:30:00Z")
-      );
-
-      expect(date).toBe("2026-06-20");
     });
   });
 });

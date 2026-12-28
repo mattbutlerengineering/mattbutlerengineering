@@ -11,6 +11,8 @@ export interface LiveWaitlistConfirmationProps {
   venueSlug: string;
   /** The join response: the entry id to poll, and the snapshot shown until the first poll lands. */
   joined: { statusToken: string; position: number; estimatedWaitMinutes: number | null };
+  /** False or missing means the deployment cannot text, so the note must not promise one. */
+  smsEnabled?: boolean;
   onNewBooking: () => void;
 }
 
@@ -25,6 +27,7 @@ export function LiveWaitlistConfirmation({
   api,
   venueSlug,
   joined,
+  smsEnabled,
   onNewBooking,
 }: LiveWaitlistConfirmationProps) {
   const { data } = useQuery<WaitlistEstimate>({
@@ -50,6 +53,7 @@ export function LiveWaitlistConfirmation({
       position={data.position}
       estimatedWaitMinutes={data.estimatedWaitMinutes}
       status={data.status}
+      smsEnabled={smsEnabled}
       onNewBooking={onNewBooking}
     />
   );

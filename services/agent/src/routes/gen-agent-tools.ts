@@ -62,6 +62,7 @@ import {
 import { runWrite } from "./gen-write-outcome.js";
 import { withUndoReport, withUndoSnapshot, type UndoSource } from "./gen-undo-window.js";
 import type { UndoTokenStore } from "../lib/gen-undo-store.js";
+import { currentServiceDayOf, listDayReservations } from "../lib/tonight.js";
 import type { TableStatus } from "@mbe/types";
 import type { RunOnce } from "./gen-confirmed-runs.js";
 
@@ -626,13 +627,15 @@ export function createAgentTools(
         if (!venueId) return NO_VENUE;
         log.info({ date, venueId }, "lookup_reservation tool called");
         const dateFilter = date ? { date } : {};
+        const name = guestName?.trim();
         try {
           const venueList = await api.reservations.list({
             venueId,
             ...dateFilter,
+            ...(name ? { guestName: name } : {}),
             limit: LOOKUP_LIMIT,
           });
-          const needle = guestName?.trim().toLowerCase();
+          const needle = name?.toLowerCase();
           if (!needle)
             return maybeStash("lookup_reservation", { reservations: toLocal(venueList.data) });
           // The list is paginated, so a name filter over it alone misses most
@@ -713,14 +716,12 @@ export function createAgentTools(
         if (!venueId) return NO_VENUE;
         log.info({ venueId, date, status }, "list_today_reservations tool called");
         try {
-          const queryDate = date ?? todayIn(timeZone);
-          const result = await api.reservations.list({
+          const rows = await listDayReservations(api, {
             venueId,
-            date: queryDate,
-            limit: 50,
+            date: date ?? (await currentServiceDayOf(api, venueId, timeZone)),
             ...(status ? { status } : {}),
           });
-          return maybeStash("list_today_reservations", { reservations: toLocal(result.data) });
+          return maybeStash("list_today_reservations", { reservations: toLocal(rows) });
         } catch (err) {
           log.error({ err, venueId, date }, "list_today_reservations failed");
           return readFailure(err, "the reservations");

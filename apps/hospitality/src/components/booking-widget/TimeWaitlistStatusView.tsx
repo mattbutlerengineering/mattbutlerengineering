@@ -9,6 +9,7 @@ import type {
 import { Alert, Button, Heading, Text } from "@mattbutlerengineering/rialto";
 import { useVenueFormat } from "../../hooks/useVenueFormat.js";
 import { describeApiError } from "../../lib/describe-api-error.js";
+import { arrivalDate } from "../../utils/service-day.js";
 import type { BookingWidgetApiClient } from "./PaymentStep.js";
 import styles from "./WaitlistConfirmationView.module.css";
 
@@ -18,7 +19,10 @@ export interface TimeWaitlistStatusViewProps {
   api: BookingWidgetApiClient;
   venueSlug: string;
   joined: TimeWaitlistJoinResult;
+  /** ISO instant of the seating asked for, when known. */
+  startTime?: string;
   venueTimezone?: string;
+  smsEnabled?: boolean;
   onClaim?: (claimToken: string) => void | Promise<void>;
   claiming?: boolean;
   claimError?: string | null;
@@ -37,7 +41,9 @@ export function TimeWaitlistStatusView({
   api,
   venueSlug,
   joined,
+  startTime,
   venueTimezone,
+  smsEnabled = true,
   onClaim,
   claiming = false,
   claimError = null,
@@ -84,7 +90,9 @@ export function TimeWaitlistStatusView({
     }
   }, [api, venueSlug, joined.statusToken, t]);
 
-  const formattedDate = format.formatLongDate(data.serviceDate);
+  const formattedDate = format.formatLongDate(
+    startTime ? arrivalDate(data.serviceDate, startTime, venueTimezone) : data.serviceDate
+  );
 
   return (
     <div className={styles.container}>
@@ -98,8 +106,14 @@ export function TimeWaitlistStatusView({
         })}
       </Text>
 
-      {status === "WAITING" && (
+      {status === "WAITING" && smsEnabled && (
         <Text className={styles.smsNote}>{t("bookingWidget.timeWaitlist.smsNotice")}</Text>
+      )}
+
+      {status === "WAITING" && !smsEnabled && (
+        <Text variant="caption" color="secondary" className={styles.smsNote}>
+          {t("bookingWidget.timeWaitlist.notificationsUnavailable")}
+        </Text>
       )}
 
       {claimError && (

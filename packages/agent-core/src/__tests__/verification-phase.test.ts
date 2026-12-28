@@ -68,6 +68,7 @@ function makeInput(overrides?: Partial<VerificationPhaseInput>): VerificationPha
       branchName: "agent/fix-bug-abc123",
       mode: "full",
       baseSha: "base-sha",
+      upstream: { url: "https://example.test/repo.git", branch: "main" },
     },
     resultMessage: createMockResultMessage(),
     ...overrides,
@@ -209,7 +210,8 @@ describe("VerificationPhase", () => {
       expect(deps.worktreeManager.pushBranch).toHaveBeenCalledWith(
         worktreePath,
         "agent/fix-bug-abc123",
-        "base-sha"
+        "base-sha",
+        { url: "https://example.test/repo.git", branch: "main" }
       );
     });
   });

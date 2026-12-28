@@ -3,6 +3,7 @@ import { buildApp } from "../app.js";
 import { perTestClientIp } from "../test/per-test-client-ip.js";
 import type { FastifyInstance } from "fastify";
 import type { VenueMembershipLookup } from "@mbe/auth/fastify";
+import type { BriefingStatus } from "@mbe/types";
 import type { DomainServices } from "../services/domain-services.js";
 import { createMockReservation, createMockJWTPayload } from "../test/mocks.js";
 
@@ -33,6 +34,8 @@ const { guestEmail: _email, guestPhone: _phone, ...mockReservationBase } = mockR
 
 const mockBriefingEntry = {
   ...mockReservationBase,
+  // The briefing service only ever returns PENDING or CONFIRMED rows.
+  status: mockReservationBase.status as BriefingStatus,
   guest: {
     id: "guest-1",
     name: "Jane Doe",

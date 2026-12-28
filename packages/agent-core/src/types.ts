@@ -1,3 +1,4 @@
+import type { TrustedUpstream } from "./trusted-upstream.js";
 import type { SDKMessage, SDKResultMessage } from "@anthropic-ai/claude-agent-sdk";
 import type { StuckDetectorConfig } from "./stuck-detector.js";
 import { resolveModelId } from "./model-registry.js";
@@ -219,6 +220,8 @@ export interface WorktreeInfo {
   readonly mode: WorktreeMode;
   /** Commit the branch started from, recorded before the agent ran. */
   readonly baseSha: string;
+  /** Where main lives, recorded at the same time. Absent: nothing is exempt. */
+  readonly upstream?: TrustedUpstream;
 }
 
 // ── PR creation ──────────────────────────────────────────────────────

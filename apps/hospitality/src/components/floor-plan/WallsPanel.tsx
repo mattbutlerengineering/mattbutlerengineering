@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button, Heading, Input, Stack, Text } from "@mattbutlerengineering/rialto";
 import type { WallLayout } from "@mbe/types";
@@ -32,6 +33,50 @@ type CoordKey = "x1" | "y1" | "x2" | "y2";
 const clampTo = (v: number, max: number) => Math.min(Math.max(v, 0), max);
 
 /**
+ * A number the wall takes at once when it fits as typed, and otherwise adjusted, on Enter or when
+ * the field is left. Adjusting each keystroke would turn the "3" of 300 into 0.
+ */
+function CommittedNumber({
+  label,
+  value,
+  adjust,
+  onCommit,
+}: {
+  label: string;
+  value: number;
+  adjust: (typed: number) => number;
+  onCommit: (value: number) => void;
+}) {
+  const [draft, setDraft] = useState<string | null>(null);
+  const numberIn = (text: string | null) => {
+    const typed = Number(text);
+    return text?.trim() && Number.isFinite(typed) ? typed : null;
+  };
+  const commit = () => {
+    const typed = numberIn(draft);
+    if (typed !== null) onCommit(adjust(typed));
+    setDraft(null);
+  };
+  return (
+    <Input
+      label={label}
+      type="number"
+      value={draft ?? value}
+      onChange={(e) => {
+        const typed = numberIn(e.target.value);
+        const fits = typed !== null && adjust(typed) === typed;
+        if (fits) onCommit(typed);
+        setDraft(fits ? null : e.target.value);
+      }}
+      onBlur={commit}
+      onKeyDown={(e) => {
+        if (e.key === "Enter") commit();
+      }}
+    />
+  );
+}
+
+/**
  * The keyboard path for walls: every pointer affordance on the canvas (select, drag an endpoint,
  * re-thickness, delete, add) has a button or number field here.
  */
@@ -55,15 +100,12 @@ export function WallsPanel({
   const patch = (change: Partial<WallLayout>) =>
     onChange(walls.map((w) => (w.id === selectedId ? { ...w, ...change } : w)));
 
-  const coord = (key: CoordKey, label: string, max: number) => (
-    <Input
+  const coord = (wall: WallLayout, key: CoordKey, label: string, max: number) => (
+    <CommittedNumber
       label={label}
-      type="number"
-      value={selected ? selected[key] : ""}
-      onChange={(e) => {
-        const n = Number(e.target.value);
-        if (Number.isFinite(n)) patch({ [key]: clampTo(snapToGrid(n), max) });
-      }}
+      value={wall[key]}
+      adjust={(n) => clampTo(snapToGrid(n), max)}
+      onCommit={(n) => patch({ [key]: n })}
     />
   );
 
@@ -98,19 +140,16 @@ export function WallsPanel({
       )}
 
       {selected && (
-        <Stack gap="sm">
-          {coord("x1", t("floorPlan.walls.startX"), planWidth)}
-          {coord("y1", t("floorPlan.walls.startY"), planHeight)}
-          {coord("x2", t("floorPlan.walls.endX"), planWidth)}
-          {coord("y2", t("floorPlan.walls.endY"), planHeight)}
-          <Input
+        <Stack gap="sm" key={selected.id}>
+          {coord(selected, "x1", t("floorPlan.walls.startX"), planWidth)}
+          {coord(selected, "y1", t("floorPlan.walls.startY"), planHeight)}
+          {coord(selected, "x2", t("floorPlan.walls.endX"), planWidth)}
+          {coord(selected, "y2", t("floorPlan.walls.endY"), planHeight)}
+          <CommittedNumber
             label={t("floorPlan.walls.thickness")}
-            type="number"
             value={selected.thickness}
-            onChange={(e) => {
-              const n = Number(e.target.value);
-              if (Number.isFinite(n)) patch({ thickness: clampThickness(n) });
-            }}
+            adjust={clampThickness}
+            onCommit={(thickness) => patch({ thickness })}
           />
           <Button
             onClick={() => {

@@ -22,6 +22,7 @@ import {
   buildTrimExceptionAlongside,
   findConflictingException,
   isMetadataOnlyException,
+  regularServicesOn,
   splitClosedRangeAroundDate,
 } from "./exceptions-v2.js";
 import {
@@ -435,5 +436,123 @@ describe("blocks-v2", () => {
       source: "manual",
     };
     expect(hasBroaderClosure([closedDay], [], tableBlock)).toBe(true);
+  });
+});
+
+describe("regularServicesOn", () => {
+  const row = (weeklyScheduleId: string, weekday: number, opensAt: number) => ({
+    id: `${weeklyScheduleId}-${weekday}`,
+    weeklyScheduleId,
+    venueServiceId: "svc-dinner",
+    weekday,
+    opensAt,
+    lastSeatingAt: 1260,
+    closesAt: 1380,
+    seating: { version: 1 as const, interval: 15 },
+    bookingTypes: ["online" as const],
+  });
+  const config = {
+    venueServices: [{ id: "svc-dinner", name: "Dinner", position: 0 }],
+    weeklySchedules: [
+      { id: "regular", name: "Regular", isDefault: true },
+      { id: "summer", name: "Summer", isDefault: false },
+    ],
+    weeklyScheduleServices: [
+      row("regular", 1, 1020),
+      row("regular", 2, 1080),
+      row("summer", 1, 960),
+    ],
+    dateExceptions: [
+      {
+        id: "use-summer",
+        kind: "use_schedule" as const,
+        startsOn: "2027-07-01",
+        endsOn: null,
+        scheduleId: "summer",
+        source: "manual" as const,
+      },
+    ],
+    availabilityBlocks: [],
+    availabilityBlockTables: [],
+  };
+  const opens = (date: string, c = config) =>
+    regularServicesOn(c, { startsOn: date, endsOn: date }).services.map((s) => s.opensAt);
+
+  it("reads the week in force on that date", () => {
+    expect(opens("2027-06-28")).toEqual([1020]);
+    expect(opens("2027-07-05")).toEqual([960]);
+  });
+
+  it("borrows another day's hours when that weekday runs nothing", () => {
+    expect(opens("2027-07-06")).toEqual([960]);
+    const runs = (date: string) => regularServicesOn(config, { startsOn: date, endsOn: date });
+    expect(runs("2027-07-06").borrowed).toBe(true);
+    expect(runs("2027-07-05").borrowed).toBe(false);
+  });
+
+  describe("follows the engine through nested exceptions (ADR-041)", () => {
+    const special = (id: string, startsOn: string, endsOn: string, opensAt: number) => ({
+      id,
+      kind: "different_hours" as const,
+      startsOn,
+      endsOn,
+      services: { version: 1 as const, services: [{ ...row("x", 1, opensAt) }] },
+      source: "manual" as const,
+    });
+    const schedule = (id: string, scheduleId: string, endsOn: string) => ({
+      id,
+      kind: "use_schedule" as const,
+      startsOn: "2027-07-01",
+      endsOn,
+      scheduleId,
+      source: "manual" as const,
+    });
+    const withExceptions = (...dateExceptions: AvailabilityConfigV2["dateExceptions"]) =>
+      ({ ...config, dateExceptions }) as typeof config;
+
+    it("takes the shorter of two schedules that start on the same day", () => {
+      const outer = schedule("outer", "regular", "2027-07-31");
+      const inner = schedule("inner", "summer", "2027-07-05");
+      expect(opens("2027-07-05", withExceptions(outer, inner))).toEqual([960]);
+      expect(opens("2027-07-05", withExceptions(inner, outer))).toEqual([960]);
+    });
+
+    it("takes the hours of special hours around the date", () => {
+      const around = special("around", "2027-07-01", "2027-07-31", 720);
+      expect(opens("2027-07-05", withExceptions(around))).toEqual([720]);
+    });
+
+    it("does not spread one date's special hours over a longer range", () => {
+      const oneDay = special("one-day", "2027-07-05", "2027-07-05", 720);
+      const range = { startsOn: "2027-07-05", endsOn: "2027-07-12" };
+      const { services } = regularServicesOn(withExceptions(oneDay), range);
+      expect(services.map((s) => s.opensAt)).toEqual([1020]);
+    });
+
+    it("skips a schedule that was archived", () => {
+      const c = withExceptions(schedule("use-summer", "summer", "2027-07-31"));
+      const weeklySchedules = c.weeklySchedules.map((s) =>
+        s.id === "summer" ? { ...s, archivedAt: "2027-01-01T00:00:00Z" } : s
+      );
+      expect(opens("2027-07-05", { ...c, weeklySchedules })).toEqual([1020]);
+    });
+
+    it("leaves out the exception being edited", () => {
+      const edited = special("edited", "2027-07-05", "2027-07-05", 720);
+      const hours = regularServicesOn(
+        withExceptions(edited),
+        { startsOn: "2027-07-05", endsOn: "2027-07-05" },
+        "edited"
+      );
+      expect(hours.services.map((s) => s.opensAt)).toEqual([1020]);
+    });
+  });
+
+  it("leaves out an archived service", () => {
+    const archived = {
+      ...config,
+      venueServices: [{ ...config.venueServices[0]!, archivedAt: "2027-01-01T00:00:00Z" }],
+    };
+    expect(opens("2027-07-05", archived)).toEqual([]);
   });
 });

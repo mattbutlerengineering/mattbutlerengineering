@@ -63,7 +63,9 @@ function audienceOptions(t: TFunction) {
 export function VenueKnowledgeCard() {
   const { t } = useTranslation();
   const { selectedVenueId } = useVenue();
-  const { data: entries = [] } = useVenueKnowledgeEntries({ venueId: selectedVenueId });
+  const { data: entries = [], isLoading } = useVenueKnowledgeEntries({
+    venueId: selectedVenueId,
+  });
   const createEntry = useCreateVenueKnowledgeEntry();
   const updateEntry = useUpdateVenueKnowledgeEntry();
   const deleteEntry = useDeleteVenueKnowledgeEntry();
@@ -73,6 +75,7 @@ export function VenueKnowledgeCard() {
   const [editDraft, setEditDraft] = useState<EntryDraft>(EMPTY_DRAFT);
   const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [rowError, setRowError] = useState<string | null>(null);
 
   if (!selectedVenueId) return null;
 
@@ -114,7 +117,7 @@ export function VenueKnowledgeCard() {
     const title = editDraft.title.trim();
     const content = editDraft.content.trim();
     if (!editingId || !title || !content) return;
-    setError(null);
+    setRowError(null);
     try {
       await updateEntry.mutateAsync({
         venueId: selectedVenueId,
@@ -130,12 +133,12 @@ export function VenueKnowledgeCard() {
       setEditingId(null);
       setEditDraft(EMPTY_DRAFT);
     } catch (err) {
-      setError(describeApiError(err, t).detail);
+      setRowError(describeApiError(err, t).detail);
     }
   };
 
   const handleTogglePin = async (entry: VenueKnowledgeEntry) => {
-    setError(null);
+    setRowError(null);
     try {
       await updateEntry.mutateAsync({
         venueId: selectedVenueId,
@@ -143,7 +146,7 @@ export function VenueKnowledgeCard() {
         data: { pinned: !entry.pinned },
       });
     } catch (err) {
-      setError(describeApiError(err, t).detail);
+      setRowError(describeApiError(err, t).detail);
     }
   };
 
@@ -151,11 +154,11 @@ export function VenueKnowledgeCard() {
     if (!pendingDeleteId) return;
     const id = pendingDeleteId;
     setPendingDeleteId(null);
-    setError(null);
+    setRowError(null);
     try {
       await deleteEntry.mutateAsync({ venueId: selectedVenueId, id });
     } catch (err) {
-      setError(describeApiError(err, t).detail);
+      setRowError(describeApiError(err, t).detail);
     }
   };
 
@@ -167,7 +170,7 @@ export function VenueKnowledgeCard() {
             {t("settings.knowledge.description")}
           </Text>
 
-          {entries.length === 0 ? (
+          {isLoading ? null : entries.length === 0 ? (
             <Text variant="caption" color="secondary">
               {t("settings.knowledge.empty")}
             </Text>
@@ -301,6 +304,12 @@ export function VenueKnowledgeCard() {
                 </li>
               ))}
             </ul>
+          )}
+
+          {rowError && (
+            <Text role="alert" className={styles.error}>
+              {rowError}
+            </Text>
           )}
 
           <Stack gap="sm">

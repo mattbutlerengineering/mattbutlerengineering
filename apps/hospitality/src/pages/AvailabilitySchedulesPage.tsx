@@ -26,6 +26,15 @@ import { useAvailabilityScope } from "../hooks/useAvailabilityScope.js";
 import { useFocusAfter } from "../hooks/useFocusAfter.js";
 import { useVenueFormat } from "../hooks/useVenueFormat.js";
 import { ErrorRetryBanner } from "../components/ErrorRetryBanner.js";
+import {
+  toClock,
+  type LinkedTimes,
+} from "../components/availability/service-fields/service-times.js";
+import {
+  EditedTimesRow,
+  editedHoursOf,
+  editedTimesOf,
+} from "../components/availability/service-fields/EditedTimesRow.js";
 import { PageHeader } from "../components/PageHeader.js";
 import { ServicePacingFields } from "../components/availability/ServicePacingFields.js";
 import {
@@ -58,9 +67,7 @@ interface EditingCell {
   readonly venueServiceId: string;
   readonly serviceName: string;
   readonly weekday: number;
-  opensAt: string;
-  lastSeatingAt: string;
-  closesAt: string;
+  times: LinkedTimes;
   interval: string;
   online: boolean;
   phone: boolean;
@@ -69,20 +76,6 @@ interface EditingCell {
   buffer: string | undefined;
   partyRange: PartyRangeDraft;
   durationRules: DurationRuleDraft[];
-}
-
-function toHHMM(minutes: number): string {
-  const m = ((minutes % 1440) + 1440) % 1440;
-  return `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
-}
-
-function parseHHMM(value: string, fallback: number): number {
-  const match = /^(\d{1,2}):(\d{2})$/.exec(value.trim());
-  if (!match) return fallback;
-  const h = Number(match[1]);
-  const m = Number(match[2]);
-  if (h > 29 || m > 59) return fallback;
-  return h * 60 + m;
 }
 
 function weekdayDate(weekday: number): string {
@@ -156,9 +149,7 @@ export function AvailabilitySchedulesPage() {
       venueServiceId,
       serviceName,
       weekday,
-      opensAt: toHHMM(existing?.opensAt ?? 1020),
-      lastSeatingAt: toHHMM(existing?.lastSeatingAt ?? 1290),
-      closesAt: toHHMM(existing?.closesAt ?? 1380),
+      times: editedTimesOf(existing ?? { opensAt: 1020, lastSeatingAt: 1290, closesAt: 1380 }),
       interval,
       online: existing ? existing.bookingTypes.includes("online") : true,
       phone: existing ? existing.bookingTypes.includes("phone") : true,
@@ -175,9 +166,8 @@ export function AvailabilitySchedulesPage() {
 
   const applyCellEdit = () => {
     if (!effectiveConfig || !editingCell) return;
-    const opensAt = parseHHMM(editingCell.opensAt, 1020);
-    const closesAt = parseHHMM(editingCell.closesAt, 1380);
-    const lastSeatingAt = parseHHMM(editingCell.lastSeatingAt, closesAt - 60);
+    const hours = editedHoursOf(editingCell.times);
+    if (!hours) return;
     const interval = Math.max(1, Math.min(240, Number(editingCell.interval) || 15));
     const bookingTypes: ("online" | "phone")[] = [
       ...(editingCell.online ? (["online"] as const) : []),
@@ -192,9 +182,7 @@ export function AvailabilitySchedulesPage() {
     });
 
     const patch: WeekdayServicePatch = {
-      opensAt,
-      lastSeatingAt,
-      closesAt,
+      ...hours,
       seating: { version: 1, interval },
       bookingTypes,
       ...(rules ? { rules } : {}),
@@ -474,7 +462,7 @@ export function AvailabilitySchedulesPage() {
                           <td key={row.weekday}>
                             {cell ? (
                               <Text variant="caption">
-                                {toHHMM(cell.opensAt)}–{toHHMM(cell.closesAt)}
+                                {toClock(cell.opensAt)}–{toClock(cell.closesAt)}
                               </Text>
                             ) : (
                               <Text variant="caption" color="secondary">
@@ -548,7 +536,7 @@ export function AvailabilitySchedulesPage() {
                                 {cell ? (
                                   <>
                                     <Text variant="caption">
-                                      {toHHMM(cell.opensAt)}–{toHHMM(cell.closesAt)}
+                                      {toClock(cell.opensAt)}–{toClock(cell.closesAt)}
                                     </Text>
                                     {cell.rules?.bufferMinutes ? (
                                       <Text variant="caption" color="secondary">
@@ -695,8 +683,9 @@ export function AvailabilitySchedulesPage() {
               <Button
                 variant="primary"
                 disabled={
+                  editedHoursOf(editingCell.times) === null ||
                   getServiceRulesDraftError(editingCell.partyRange, editingCell.durationRules) !==
-                  null
+                    null
                 }
                 onClick={applyCellEdit}
               >
@@ -706,22 +695,12 @@ export function AvailabilitySchedulesPage() {
           }
         >
           <Stack gap="md">
+            <EditedTimesRow
+              times={editingCell.times}
+              onChange={(times) => setEditingCell({ ...editingCell, times })}
+              idScope="cell-hours"
+            />
             <div className={styles.formGrid}>
-              <Input
-                label={t("availabilityV2.schedules.opensAt")}
-                value={editingCell.opensAt}
-                onChange={(e) => setEditingCell({ ...editingCell, opensAt: e.target.value })}
-              />
-              <Input
-                label={t("availabilityV2.schedules.lastSeating")}
-                value={editingCell.lastSeatingAt}
-                onChange={(e) => setEditingCell({ ...editingCell, lastSeatingAt: e.target.value })}
-              />
-              <Input
-                label={t("availabilityV2.schedules.closesAt")}
-                value={editingCell.closesAt}
-                onChange={(e) => setEditingCell({ ...editingCell, closesAt: e.target.value })}
-              />
               <Input
                 label={t("availabilityV2.schedules.interval")}
                 value={editingCell.interval}

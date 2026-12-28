@@ -15,6 +15,7 @@ export function makeFakePhaseDeps(): PhaseDeps {
         branchName: "agent/fix-bug-abc123",
         mode: "full",
         baseSha: "a".repeat(40),
+        upstream: { url: "https://example.test/repo.git", branch: "main" },
       }),
       hasChanges: vi.fn().mockResolvedValue(false),
       commitChanges: vi.fn().mockResolvedValue("abc123"),

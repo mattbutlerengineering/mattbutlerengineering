@@ -8,6 +8,8 @@ import type {
   PostVisitFeedbackPayload,
   ReminderPayload,
   SlotAlertExpiryPayload,
+  EventHoldExpiryPayload,
+  HoldExpiryPayload,
   TimeUpgradeNoticePayload,
   TimeWaitlistExpiryPayload,
   WaitlistExpiryPayload,
@@ -22,6 +24,7 @@ import type { CommunicationPreference, Reservation, Venue } from "@mbe/types";
 import type { PrismaClient } from "../generated/prisma/index.js";
 import { ClosureRefundPermanentError } from "./closure-refund.js";
 import { canContact, resolveChannel } from "./contact-policy.js";
+import type { BigTableEmailJobs } from "./big-table-email-job.js";
 import { createClosureNoticeHandler, type ClosureNoticeDeps } from "./closure-notice.js";
 import { formatVisitDateInTimezone, type PostVisitNotifier } from "./post-visit-notifier.js";
 import { PostgresJobWorker } from "./postgres-job-worker.js";
@@ -60,6 +63,12 @@ export interface ReservationJobHandlerDeps {
   getVenue(id: string): Promise<Venue | null>;
   /** Dispatcher: sends the booking reminder over the guest's channel(s). */
   dispatcher: ReminderDispatcher;
+  /** Big Table (#14201): sends the event's reminder and returns true for an anchor reservation. */
+  sendEventReminder?: BigTableEmailJobs["sendEventReminder"];
+  /** Big Table (#14214): queues the event's one post-visit send and returns true for its tables. */
+  deferEventThankYou?: BigTableEmailJobs["deferEventThankYou"];
+  /** Big Table emails (#14200, #14202). */
+  handleBigTableEmail?: BigTableEmailJobs["handle"];
   /** Signs a fresh manage-token so the reminder carries a working manage link. */
   generateManageToken(reservationId: string, guestEmail: string): string;
   /** Waitlist re-notify path — expires the entry and notifies the next guest. */
@@ -68,6 +77,10 @@ export interface ReservationJobHandlerDeps {
   handleTimeWaitlistExpiry?(input: TimeWaitlistExpiryPayload): Promise<void>;
   /** Cancellation-backfill slot alert expiry — expires the alert and cascades to the next waiting subscriber (#12877). */
   handleSlotAlertExpiry?(input: SlotAlertExpiryPayload): Promise<void>;
+  /** Looks at a claimed offer's hold when it runs out (#14291). */
+  handleHoldExpiry?(input: HoldExpiryPayload): Promise<void>;
+  /** Frees the tables of a Big Table event whose deposit was never paid (#14341). */
+  handleEventHoldExpiry?(input: EventHoldExpiryPayload): Promise<void>;
   /** Committed time-upgrade notice delivery + reminder/calendar reconciliation (#13123). */
   handleTimeUpgradeNotice?(
     input: TimeUpgradeNoticePayload,
@@ -109,7 +122,11 @@ export interface ReservationJobHandlerDeps {
  * legacy-payload fallback.
  */
 export function createReservationJobHandlers(deps: ReservationJobHandlerDeps): JobHandlerMap {
-  async function deliverReminder(payload: ReminderPayload, ctx: JobContext): Promise<void> {
+  async function deliverReminder(
+    payload: ReminderPayload,
+    ctx: JobContext,
+    kind: typeof JOB_TYPES.BOOKING_REMINDER | typeof JOB_TYPES.DAY_OF_REMINDER
+  ): Promise<void> {
     return runWithVenueContext(payload.venueId, async () => {
       const reservation = await deps.getReservation(payload.reservationId);
       // Only a live booking (PENDING or CONFIRMED) is reminded: a venue-cancelled
@@ -119,6 +136,8 @@ export function createReservationJobHandlers(deps: ReservationJobHandlerDeps): J
       const venue = await deps.getVenue(payload.venueId);
       // No email or missing venue → nothing deliverable; return (no retry).
       if (!reservation.guestEmail || !venue) return;
+      // An event's reminder names the whole party and carries no one-table manage link.
+      if (await deps.sendEventReminder?.(reservation, venue, kind)) return;
 
       const preference = resolveChannel(
         reservation.guest?.communicationPreference as CommunicationPreference | null
@@ -230,6 +249,8 @@ export function createReservationJobHandlers(deps: ReservationJobHandlerDeps): J
   const {
     handleTimeWaitlistExpiry,
     handleSlotAlertExpiry,
+    handleHoldExpiry,
+    handleEventHoldExpiry,
     handleTimeUpgradeNotice,
     postVisitNotifier,
   } = deps;
@@ -254,6 +275,8 @@ export function createReservationJobHandlers(deps: ReservationJobHandlerDeps): J
         (reservation.guest?.communicationPreference as CommunicationPreference | null) ?? null;
       const unsubscribed = Boolean(reservation.guest?.unsubscribed);
       if (!canContact({ unsubscribed, communicationPreference }, "marketing")) return;
+      // Last gate, so a table that cannot send never takes the event's one send.
+      if (!payload.eventSend && (await deps.deferEventThankYou?.(reservation))) return;
 
       const visitDate = formatVisitDateInTimezone(
         reservation.startTime,
@@ -302,14 +325,29 @@ export function createReservationJobHandlers(deps: ReservationJobHandlerDeps): J
   }
 
   return {
-    [JOB_TYPES.BOOKING_REMINDER]: deliverReminder,
-    [JOB_TYPES.DAY_OF_REMINDER]: deliverReminder,
+    [JOB_TYPES.BOOKING_REMINDER]: (payload, ctx) =>
+      deliverReminder(payload, ctx, JOB_TYPES.BOOKING_REMINDER),
+    ...(deps.handleBigTableEmail ? { [JOB_TYPES.BIG_TABLE_EMAIL]: deps.handleBigTableEmail } : {}),
+    [JOB_TYPES.DAY_OF_REMINDER]: (payload, ctx) =>
+      deliverReminder(payload, ctx, JOB_TYPES.DAY_OF_REMINDER),
     [JOB_TYPES.WAITLIST_EXPIRY]: handleWaitlistExpiryJob,
     ...(postVisitNotifier ? { [JOB_TYPES.POST_VISIT_FEEDBACK]: handlePostVisitFeedbackJob } : {}),
     ...(handleTimeWaitlistExpiry
       ? { [JOB_TYPES.TIME_WAITLIST_EXPIRY]: handleTimeWaitlistExpiryJob }
       : {}),
     ...(handleSlotAlertExpiry ? { [JOB_TYPES.SLOT_ALERT_EXPIRY]: handleSlotAlertExpiryJob } : {}),
+    ...(handleEventHoldExpiry
+      ? {
+          [JOB_TYPES.EVENT_HOLD_EXPIRY]: (payload: EventHoldExpiryPayload) =>
+            runWithVenueContext(payload.venueId, () => handleEventHoldExpiry(payload)),
+        }
+      : {}),
+    ...(handleHoldExpiry
+      ? {
+          [JOB_TYPES.HOLD_EXPIRY]: (payload: HoldExpiryPayload) =>
+            runWithVenueContext(payload.venueId, () => handleHoldExpiry(payload)),
+        }
+      : {}),
     ...(handleTimeUpgradeNotice
       ? { [JOB_TYPES.TIME_UPGRADE_NOTICE]: handleTimeUpgradeNoticeJob }
       : {}),

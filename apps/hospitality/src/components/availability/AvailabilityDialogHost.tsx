@@ -52,8 +52,10 @@ export function AvailabilityDialogHost({ scope, dialogs }: AvailabilityDialogHos
     void navigate({ search: dialogSearch(search, null) }, { replace: true, state: historyState });
   }, [drop, search, historyState, navigate]);
 
-  const { venueId, state, timezone, today, offerUndo } = scope;
+  const { venueId, state, timezone, offerUndo } = scope;
   if (drop || !scope.isManager || !venueId || !state || (!close && !pause)) return null;
+  // The service date: past midnight on a night still running, Tonight is that night.
+  const today = currentServiceDate(state.config, timezone, now);
   return (
     <Suspense fallback={null}>
       {close ? (
@@ -71,8 +73,7 @@ export function AvailabilityDialogHost({ scope, dialogs }: AvailabilityDialogHos
         <PauseOnlineDialog
           venueId={venueId}
           state={state}
-          // The service date: past midnight on a night still running, Tonight is that night.
-          today={currentServiceDate(state.config, timezone, now)}
+          today={today}
           onSaved={(saved, title) => offerUndo(title, saved)}
           onClose={dialogs.leave}
         />

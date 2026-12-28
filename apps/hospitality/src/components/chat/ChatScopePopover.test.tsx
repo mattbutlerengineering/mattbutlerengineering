@@ -21,10 +21,13 @@ vi.mock("../../hooks/useAgentAutonomy.js", () => ({
   }),
 }));
 
+const mockUseAgentMemoryNotes = vi.fn(() => ({
+  data: [{ id: "m1", content: "Seat VIPs in booth 4" }],
+  isLoading: false,
+}));
+
 vi.mock("../../hooks/useAgentMemory.js", () => ({
-  useAgentMemoryNotes: () => ({
-    data: [{ id: "m1", content: "Seat VIPs in booth 4" }],
-  }),
+  useAgentMemoryNotes: () => mockUseAgentMemoryNotes(),
   useDeleteAgentMemoryNote: () => ({
     mutateAsync,
     isPending: false,
@@ -32,6 +35,14 @@ vi.mock("../../hooks/useAgentMemory.js", () => ({
 }));
 
 describe("ChatScopePopover (#13632)", () => {
+  it("does not show the empty-notes message while memory notes are still loading", () => {
+    mockUseAgentMemoryNotes.mockReturnValueOnce({ data: [], isLoading: true });
+
+    render(<ChatScopePopover onOpenSettings={vi.fn()} />);
+
+    expect(screen.queryByText("No saved memory notes yet.")).toBeNull();
+  });
+
   it("shows live autonomy modes, venue memory notes, inline delete, and deep links", async () => {
     const user = userEvent.setup();
     const onOpenSettings = vi.fn();

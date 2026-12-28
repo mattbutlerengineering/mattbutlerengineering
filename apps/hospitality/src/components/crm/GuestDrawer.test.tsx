@@ -86,6 +86,12 @@ vi.mock("../crm/GuestCard.js", () => ({
   ),
 }));
 
+/** A global-chat offer keeps the drawer in edit mode, after a save too. */
+const formOffer = vi.hoisted(() => ({ keepsEditing: false }));
+vi.mock("../form-chat/useFormOffer.js", () => ({
+  useFormOffer: () => (formOffer.keepsEditing ? "Filled from chat" : undefined),
+}));
+
 function makeGuest(overrides: Partial<Guest> = {}): Guest {
   return {
     id: "g1",
@@ -223,7 +229,7 @@ describe("GuestDrawer", () => {
     await waitFor(() => expect(screen.getByText("Save")).toBeDefined());
     fireEvent.click(screen.getByText("Save"));
     await waitFor(() => {
-      expect(onSave).toHaveBeenCalledWith("g1", expect.objectContaining({ name: "John Doe" }));
+      expect(onSave).toHaveBeenCalledWith("g1", expect.any(Object));
     });
   });
 
@@ -248,6 +254,66 @@ describe("GuestDrawer", () => {
     expect(body.email).toBeNull();
     expect(body.phone).toBeUndefined();
     expect(body.notes).toBeUndefined();
+  });
+
+  it("leaves alone what a colleague changed while the edit was open (#14342)", async () => {
+    const onSave = vi.fn().mockResolvedValue(undefined);
+    const drawer = (guest: Guest) => (
+      <GuestDrawer
+        guest={guest}
+        open={true}
+        onClose={vi.fn()}
+        onSave={onSave}
+        guestReservations={[]}
+        isLoadingHistory={false}
+      />
+    );
+    const { rerender } = render(drawer(makeGuest()));
+    fireEvent.click(screen.getByText("Edit Guest"));
+    await waitFor(() => expect(screen.getByText("Save")).toBeDefined());
+    fireEvent.change(screen.getByLabelText("Phone"), { target: { value: "+15559999" } });
+    rerender(
+      drawer(
+        makeGuest({
+          name: "Jon Doe",
+          notes: "By the door",
+          tags: ["VIP"],
+          dietaryRestrictions: ["nut"],
+        })
+      )
+    );
+    fireEvent.click(screen.getByText("Save"));
+    await waitFor(() => expect(onSave).toHaveBeenCalled());
+    const sent = Object.entries(onSave.mock.calls[0]![1]).filter(([, v]) => v !== undefined);
+    expect(Object.fromEntries(sent)).toEqual({ phone: "+15559999" });
+  });
+
+  it("sends an edit that puts back what the save before it changed (#14342)", async () => {
+    const onSave = vi.fn().mockResolvedValue(undefined);
+    formOffer.keepsEditing = true;
+    try {
+      render(
+        <GuestDrawer
+          guest={makeGuest()}
+          open={true}
+          onClose={vi.fn()}
+          onSave={onSave}
+          guestReservations={[]}
+          isLoadingHistory={false}
+        />
+      );
+      const phone = await screen.findByLabelText("Phone");
+      fireEvent.change(phone, { target: { value: "+15559999" } });
+      fireEvent.click(screen.getByText("Save"));
+      await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));
+      await waitFor(() => expect(screen.getByText("Save")).toBeEnabled());
+      fireEvent.change(screen.getByLabelText("Phone"), { target: { value: "+15551234" } });
+      fireEvent.click(screen.getByText("Save"));
+      await waitFor(() => expect(onSave).toHaveBeenCalledTimes(2));
+      expect(onSave.mock.calls[1]![1].phone).toBe("+15551234");
+    } finally {
+      formOffer.keepsEditing = false;
+    }
   });
 
   it("blocks Save and shows a message instead of clearing both email and phone", async () => {
@@ -408,6 +474,28 @@ describe("GuestDrawer", () => {
     expect(tagInput).toHaveValue("ベジ");
     fireEvent.keyDown(tagInput, { key: "Enter" });
     expect(tagInput).toHaveValue("");
+  });
+
+  it("saves a tag that was typed but not entered", async () => {
+    const onSave = vi.fn().mockResolvedValue(undefined);
+    render(
+      <GuestDrawer
+        guest={makeGuest({ tags: ["vip"] })}
+        open={true}
+        onClose={vi.fn()}
+        onSave={onSave}
+        guestReservations={[]}
+        isLoadingHistory={false}
+      />
+    );
+    fireEvent.click(screen.getByText("Edit Guest"));
+    fireEvent.change(await screen.findByPlaceholderText(/add tag/i), {
+      target: { value: "nut allergy" },
+    });
+    fireEvent.click(screen.getByText("Save"));
+
+    await waitFor(() => expect(onSave).toHaveBeenCalledOnce());
+    expect(onSave.mock.calls[0]![1].tags).toEqual(["vip", "nut allergy"]);
   });
 
   it("shows dietary restriction checkboxes in edit mode", async () => {

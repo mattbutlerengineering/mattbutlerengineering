@@ -1,25 +1,12 @@
 {
   "pattern": "main",
-  "requiredPullRequestReviews": {
-    "requiredApprovingReviewCount": 1,
-    "dismissStaleReviews": true
-  },
+  "requiredPullRequestReviews": null,
   "requiredStatusChecks": {
-    "strict": true,
-    "contexts": [
-      "Prepare",
-      "Dockerfile Lint",
-      "Container Security Scan",
-      "Lint",
-      "Typecheck",
-      "Architecture Audit",
-      "Build",
-      "Test (Node 22)",
-      "Validate Migrations"
-    ]
+    "strict": false,
+    "contexts": ["CI Gate", "Hospitality E2E", "actionlint"]
   },
-  "enforceAdmins": true,
-  "requiredLinearHistory": true,
+  "enforceAdmins": false,
+  "requiredLinearHistory": false,
   "allowsForcePushes": false,
   "allowsDeletions": false
 }

@@ -10,15 +10,18 @@ import {
   PUBLIC_AVAILABILITY_MAX_WINDOW_MINUTES,
   PublicOverflowAvailabilityQuerySchema,
   createProblemDetails,
+  effectiveMemberLeadDays,
   publicAvailabilityDatesQueryJsonSchema,
   publicAvailabilityDatesResponseJsonSchema,
   publicAvailabilityEndpoints,
 } from "@mbe/types";
 import { registerEndpoint } from "@mbe/service-bootstrap";
+import { addDays } from "@mbe/availability";
 import { validateDateRange, validateDateString, validatePartySize } from "@mbe/database";
 import { publicRateLimitHook } from "../middleware/public-rate-limit.js";
 import { publicVenueScoped } from "./public-venue-scope.js";
 import { verifiedMember } from "./public-member.js";
+import { bookingBeingChanged } from "./manage-token-scope.js";
 import { bookingWindow } from "../services/slot-rules.js";
 import {
   civilDayOffset,
@@ -28,6 +31,8 @@ import {
 
 /** The longest range the dates listing accepts; matches the engine's own cap. */
 const MAX_DATES_RANGE_DAYS = 60;
+/** Yesterday plus the seven days the booking page's open-now chip looks ahead. */
+const OPEN_NOW_LOOKAHEAD_DAYS = 8;
 /** Dates ignore party size, so the listing asks the engine as a party of two. */
 const DATES_LISTING_PARTY_SIZE = 2;
 const MINUTES_PER_DAY = 24 * 60;
@@ -62,12 +67,17 @@ function classifyMissedSearch(input: {
     if (dayOffset < -1 || dayOffset > 1) continue;
     relativeMinutes.push(dayOffset * MINUTES_PER_DAY + local.minute);
   }
-  if (relativeMinutes.some((minute) => minute === requestedMinute)) {
+  // "00:30" can also mean half past midnight at the end of this service day.
+  const distanceTo = (minute: number) =>
+    Math.min(
+      Math.abs(minute - requestedMinute),
+      Math.abs(minute - requestedMinute - MINUTES_PER_DAY)
+    );
+  if (relativeMinutes.some((minute) => distanceTo(minute) === 0)) {
     return null;
   }
   const hasAlternative =
-    windowMinutes > 0 &&
-    relativeMinutes.some((minute) => Math.abs(minute - requestedMinute) <= windowMinutes);
+    windowMinutes > 0 && relativeMinutes.some((minute) => distanceTo(minute) <= windowMinutes);
   return {
     requestedMinute,
     outcome: hasAlternative ? "alternative" : "complete_miss",
@@ -141,7 +151,7 @@ export const publicAvailabilityRoutes: FastifyPluginAsync = async (fastify) => {
           return reply.send({ data: { member: false, leadDays: 0 } });
         }
         return reply.send({
-          data: { member: true, leadDays: venue.settings?.memberLeadDays ?? 0 },
+          data: { member: true, leadDays: effectiveMemberLeadDays(venue.settings) },
         });
       }
     )
@@ -238,6 +248,7 @@ export const publicAvailabilityRoutes: FastifyPluginAsync = async (fastify) => {
           }
         }
 
+        const excludeReservationId = await bookingBeingChanged(request, venue.id);
         const {
           slots,
           demand,
@@ -252,6 +263,7 @@ export const publicAvailabilityRoutes: FastifyPluginAsync = async (fastify) => {
           {
             logger: request.log,
             member: (await verifiedMember(request, venue.id)) !== null,
+            ...(excludeReservationId ? { excludeReservationId } : {}),
             ...(sectionId ? { sectionId } : {}),
           }
         );
@@ -371,9 +383,13 @@ export const publicAvailabilityRoutes: FastifyPluginAsync = async (fastify) => {
         const { latestLocalDate } = bookingWindow(venue.settings, new Date(), venue.ianaTimezone, {
           member,
         });
-        const last = latestLocalDate !== null && latestLocalDate < to ? latestLocalDate : to;
-        if (last < from) return reply.send({ data: [] });
+        if (latestLocalDate !== null && latestLocalDate < from) return reply.send({ data: [] });
 
+        // The page's open-now chip reads a week ahead (from yesterday), however short the window.
+        const chipHorizon = addDays(from, OPEN_NOW_LOOKAHEAD_DAYS);
+        const floor = chipHorizon < to ? chipHorizon : to;
+        const clamped = latestLocalDate !== null && latestLocalDate < to ? latestLocalDate : to;
+        const last = clamped > floor ? clamped : floor;
         const closed = await availabilityService.getClosedDates(
           venue.id,
           from,

@@ -19,7 +19,7 @@ import {
 } from "../services/group-guest-consent.js";
 import { manageTokenScoped } from "./manage-token-scope.js";
 import { reservationNotFoundProblem } from "./load-reservation-for-manage.js";
-import { generateManageToken } from "./public-reservations.js";
+import { generateManageToken } from "../services/manage-token.js";
 
 const getConsentEndpoint = groupRecognitionEndpoints.get;
 const enableConsentEndpoint = groupRecognitionEndpoints.enable;

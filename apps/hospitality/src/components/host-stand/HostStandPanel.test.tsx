@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from "vitest";
-import { render, screen, within, fireEvent } from "@testing-library/react";
+import { cleanup, render, screen, within, fireEvent } from "@testing-library/react";
 import type { Reservation, Table, WaitlistEntry } from "@mbe/types";
 import { HostStandPanel } from "./HostStandPanel.js";
 
@@ -98,15 +98,109 @@ describe("HostStandPanel", () => {
     }
   });
 
-  it("does not list a confirmed party whose start time has passed, as it may already be seated", () => {
-    render(
-      <HostStandPanel
-        now={NOW}
-        waitlist={[]}
-        reservations={[res({ startTime: "2026-12-15T17:45:00Z", guestName: "Early" })]}
-      />
-    );
-    expect(screen.queryByText("Early")).toBeNull();
+  describe("a party whose start time has passed (#14287)", () => {
+    const lateAt = (
+      startTime: string,
+      status: Table["status"],
+      updatedAt = "2026-12-15T17:58:00Z",
+      others: Reservation[] = []
+    ) =>
+      render(
+        <HostStandPanel
+          now={NOW}
+          waitlist={[]}
+          reservations={[
+            res({ startTime, endTime: "2026-12-15T19:45:00Z", guestName: "Late", tableId: "t1" }),
+            ...others,
+          ]}
+          tables={[{ id: "t1", status, updatedAt } as Table]}
+          onSeatArrival={vi.fn()}
+        />
+      );
+
+    const partyBefore = res({
+      id: "before",
+      startTime: "2026-12-15T16:15:00Z",
+      endTime: "2026-12-15T17:59:00Z",
+      guestName: "Before",
+      tableId: "t1",
+    });
+
+    it("stays listed with its Seat button while its table is free", () => {
+      lateAt("2026-12-15T17:59:00Z", "AVAILABLE");
+      expect(screen.getByText("Late")).toBeTruthy();
+      expect(screen.getByRole("button", { name: /seat/i })).toBeTruthy();
+    });
+
+    it("leaves the list once it is seated", () => {
+      lateAt("2026-12-15T17:59:00Z", "OCCUPIED");
+      expect(screen.queryByText("Late")).toBeNull();
+    });
+
+    it.each([
+      ["party", partyBefore],
+      ["joined party", { ...partyBefore, tableId: "t0", combinedTableIds: ["t0", "t1"] }],
+      ["finished party", { ...partyBefore, status: "COMPLETED" as const }],
+    ])("stays listed while the %s before it still has the table", (_, before) => {
+      lateAt("2026-12-15T17:59:00Z", "OCCUPIED", "2026-12-15T16:20:00Z", [before]);
+      expect(screen.getByText("Late")).toBeTruthy();
+    });
+
+    it.each([
+      ["with nobody booked before it", []],
+      ["after the party before it left", [partyBefore]],
+    ])("leaves the list when seated well ahead of its time, %s", (_, others) => {
+      lateAt("2026-12-15T17:59:00Z", "OCCUPIED", "2026-12-15T17:35:00Z", others);
+      expect(screen.queryByText("Late")).toBeNull();
+    });
+
+    it("leaves the list after 45 minutes", () => {
+      lateAt("2026-12-15T17:14:00Z", "AVAILABLE");
+      expect(screen.queryByText("Late")).toBeNull();
+    });
+  });
+
+  describe("who counts as still to arrive (#14361)", () => {
+    const listed = (party: Partial<Reservation>, status: Table["status"], updatedAt: string) => {
+      render(
+        <HostStandPanel
+          now={NOW}
+          waitlist={[]}
+          reservations={[res({ guestName: "Ivy", tableId: "t1", ...party })]}
+          tables={[{ id: "t1", status, updatedAt } as Table]}
+          onSeatArrival={vi.fn()}
+        />
+      );
+      return screen.queryByText("Ivy") !== null;
+    };
+    const early = { startTime: "2026-12-15T18:10:00Z" };
+
+    it("drops a party seated a few minutes before its time", () => {
+      expect(listed(early, "OCCUPIED", "2026-12-15T17:59:00Z")).toBe(false);
+    });
+
+    it("drops a party seated 40 minutes before its time, not one whose table others have (#14427)", () => {
+      const ahead = { startTime: "2026-12-15T18:40:00Z" };
+      expect(listed({ ...ahead, seatedTableIds: ["t1"] }, "OCCUPIED", "2026-12-15T17:59:00Z")).toBe(
+        false
+      );
+      cleanup();
+      expect(listed(ahead, "OCCUPIED", "2026-12-15T17:59:00Z")).toBe(true);
+    });
+
+    it("keeps one due soon while its table is free", () => {
+      expect(listed(early, "AVAILABLE", "2026-12-15T17:59:00Z")).toBe(true);
+    });
+
+    it("drops a party that has left, whose booking still runs", () => {
+      const left = { startTime: "2026-12-15T17:30:00Z", leftTableIds: ["t1"] };
+      expect(listed(left, "AVAILABLE", "2026-12-15T17:59:00Z")).toBe(false);
+      cleanup();
+      // Seated early, and gone before its time.
+      expect(listed({ ...early, leftTableIds: ["t1"] }, "AVAILABLE", "2026-12-15T17:59:00Z")).toBe(
+        false
+      );
+    });
   });
 
   it("shows calm empty sentences for both lists", () => {

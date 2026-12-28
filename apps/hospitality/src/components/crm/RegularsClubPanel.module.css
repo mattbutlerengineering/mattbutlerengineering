@@ -9,6 +9,22 @@
   gap: var(--rialto-space-sm);
 }
 
+.windowForm {
+  display: grid;
+  grid-template-columns: 1fr 1fr auto;
+  align-items: start;
+  gap: var(--rialto-space-sm);
+}
+
+/* The button lines up with the fields, which sit under a one-line label. */
+.windowForm > button {
+  margin-block-start: var(--rialto-space-lg);
+}
+
+.windowError {
+  grid-column: 1 / -1;
+}
+
 .list {
   list-style: none;
   margin: 0;
@@ -31,8 +47,13 @@
 }
 
 @media (max-width: 639px) {
-  .form {
+  .form,
+  .windowForm {
     grid-template-columns: 1fr;
+  }
+
+  .windowForm > button {
+    margin-block-start: 0;
   }
 
   .row {

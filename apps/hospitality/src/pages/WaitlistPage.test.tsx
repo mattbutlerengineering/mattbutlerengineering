@@ -5,7 +5,6 @@ import { MemoryRouter, useNavigate } from "react-router";
 import { WaitlistPage } from "./WaitlistPage.js";
 import { ApiClientError } from "@mbe/api-client";
 import { ERROR_COPY } from "../lib/describe-api-error.js";
-import { deviceDate } from "../utils/service-day.js";
 import { useVenue } from "../contexts/VenueContext.js";
 import type { VenueContextValue } from "../contexts/VenueContext.js";
 import {
@@ -30,6 +29,7 @@ import { pickAnnouncement } from "../components/crm/guest-lookup-rows.js";
 import React from "react";
 import type * as RialtoModule from "@mattbutlerengineering/rialto";
 import enUS from "../i18n/catalogs/en-US.json";
+import { DINNER_CONFIG } from "../utils/dinner-config.fixture.js";
 
 const mockUseGuestLookup = vi.fn<(params: UseGuestLookupParams) => UseGuestLookupResult>();
 
@@ -1566,8 +1566,8 @@ describe("WaitlistPage", () => {
       await waitFor(() => expect(mockRefreshList).toHaveBeenCalled());
     });
 
-    it('seat success speaks the sentence once, toasts a "View on Timeline" handoff to today\'s Timeline with the party selected, and focuses the next card', async () => {
-      const walkIn = vi.fn().mockResolvedValue({ id: "res-77" });
+    it('seat success speaks the sentence once, toasts a "View on Timeline" handoff to the booking\'s day on the Timeline with the party selected, and focuses the next card', async () => {
+      const walkIn = vi.fn().mockResolvedValue({ id: "res-77", date: "2026-05-14" });
       vi.mocked(useApiClient).mockReturnValue({
         reservations: { walkIn },
       } as unknown as ReturnType<typeof useApiClient>);
@@ -1606,9 +1606,7 @@ describe("WaitlistPage", () => {
       expect(toastInput.title).toBe("Seated Jordan Lee at Table 1.");
       expect(toastInput.action.label).toBe("View on Timeline");
       toastInput.action.onClick();
-      expect(mockNavigate).toHaveBeenCalledWith(
-        `/timeline?date=${deviceDate(new Date())}&selected=res-77`
-      );
+      expect(mockNavigate).toHaveBeenCalledWith("/timeline?date=2026-05-14&selected=res-77");
     });
 
     it('seating the only entry focuses the "No one waiting" block once it renders', async () => {
@@ -1747,6 +1745,87 @@ describe("WaitlistPage", () => {
       renderPage();
 
       expect(screen.getByRole("button", { name: "Seat" })).toBeDisabled();
+    });
+  });
+
+  describe("tables staff paused (#14413)", () => {
+    const walkIn = vi.fn().mockResolvedValue({ id: "res-1" });
+    const pausedTonight = (tableIds: string[]): StaffTonight => {
+      const today = new Date().toISOString().slice(0, 10);
+      const pause: AvailabilityBlock = {
+        id: "r1",
+        targetKind: "table",
+        tableIds,
+        startsOn: today,
+        endsOn: today,
+        repeatWeekdays: [],
+        excludedDates: [],
+        source: "tonight",
+      };
+      return {
+        ...OPEN_TONIGHT,
+        serviceDate: today,
+        config: { ...DINNER_CONFIG, availabilityBlocks: [pause] },
+      };
+    };
+
+    beforeEach(() => {
+      walkIn.mockClear();
+      vi.mocked(useApiClient).mockReturnValue({
+        reservations: { walkIn },
+      } as unknown as ReturnType<typeof useApiClient>);
+      vi.mocked(useWaitlist).mockReturnValue({
+        data: [makeEntry({ id: "wl-1", partySize: 4 })],
+        isLoading: false,
+        error: null,
+        refetch: vi.fn(),
+      });
+      vi.mocked(useTables).mockReturnValue({
+        data: [
+          makeTable({ id: "t4", name: "Table 4", capacity: 4 }),
+          makeTable({ id: "t6", name: "Table 6", capacity: 6 }),
+        ],
+        isLoading: false,
+        error: null,
+        refetch: vi.fn(),
+      });
+    });
+
+    it("preselects the smallest table that is not paused", async () => {
+      vi.mocked(useStaffTonight).mockReturnValue(pausedTonight(["t4"]));
+      renderPage();
+      fireEvent.click(screen.getByRole("button", { name: "Seat" }));
+      await waitFor(() =>
+        expect(walkIn).toHaveBeenCalledWith(expect.objectContaining({ tableId: "t6" }))
+      );
+    });
+
+    it("moves off its own choice when that table is paused later, but keeps the host's", async () => {
+      const page = (
+        <MemoryRouter>
+          <WaitlistPage />
+        </MemoryRouter>
+      );
+      const { rerender } = renderPage();
+      vi.mocked(useStaffTonight).mockReturnValue(pausedTonight(["t4"]));
+      rerender(page);
+      const table = screen.getByLabelText("Table");
+      expect(table).toHaveValue("t6");
+
+      fireEvent.change(table, { target: { value: "t4" } });
+      vi.mocked(useStaffTonight).mockReturnValue(pausedTonight(["t4", "t6"]));
+      rerender(page);
+      expect(screen.getByLabelText("Table")).toHaveValue("t4");
+    });
+
+    it("holds Seat until the host picks one when every table that fits is paused", () => {
+      vi.mocked(useStaffTonight).mockReturnValue(pausedTonight(["t4", "t6"]));
+      renderPage();
+      const seat = screen.getByRole("button", { name: "Seat" });
+      expect(seat).toBeDisabled();
+      expect(screen.getByText(/every table that fits is blocked/i)).toBeInTheDocument();
+      fireEvent.change(screen.getByLabelText("Table"), { target: { value: "t6" } });
+      expect(seat).toBeEnabled();
     });
   });
 

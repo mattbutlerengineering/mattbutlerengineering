@@ -27,6 +27,7 @@ const holdService = {
   maybeCleanup: vi.fn(),
   cleanupExpired: vi.fn(),
 } as unknown as DomainServices["holdService"];
+const reservationService = { getById: vi.fn() } as unknown as DomainServices["reservationService"];
 
 vi.mock("../services/venue.js", () => ({
   venueService: {
@@ -49,6 +50,9 @@ vi.mock("../services/venue.js", () => ({
 vi.mock("../services/member-token.js", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   verifyMemberToken: vi.fn(),
+}));
+vi.mock("../services/guest-link.js", () => ({
+  resolveGuestLink: vi.fn().mockResolvedValue({ ok: true, guestId: null }),
 }));
 vi.mock("../services/confirm-hold.js", () => ({
   confirmHold: vi.fn(),
@@ -74,7 +78,9 @@ vi.mock("jose", () => ({
   createRemoteJWKSet: vi.fn(() => vi.fn()),
 }));
 
+import { generateManageToken } from "../services/manage-token.js";
 import { venueService } from "../services/venue.js";
+import { resolveGuestLink } from "../services/guest-link.js";
 import { confirmHold } from "../services/confirm-hold.js";
 import { verifyMemberToken } from "../services/member-token.js";
 import { resolveVenueId } from "../services/resolve-venue.js";
@@ -112,7 +118,7 @@ describe("POST /public/v1/venues/:slug/holds", () => {
 
   beforeAll(async () => {
     process.env.AUTH_BYPASS_IN_TESTS = "true";
-    app = await buildApp({ logger: false, services: { holdService } });
+    app = await buildApp({ logger: false, services: { holdService, reservationService } });
     await app.ready();
   });
 
@@ -137,6 +143,43 @@ describe("POST /public/v1/venues/:slug/holds", () => {
 
     expect(response.statusCode).toBe(201);
     expect(response.json().data.id).toBe("hold_1");
+  });
+
+  describe("with the manage link of the booking being changed (#14304)", () => {
+    const booking = {
+      id: "res_own",
+      venueId: "venue_1",
+      guestEmail: "ada@example.com",
+      endTime: new Date(Date.now() + 3_600_000).toISOString(),
+    };
+    const holdWith = async (token: string, stored: object | null = booking) => {
+      vi.mocked(reservationService.getById).mockReset();
+      vi.mocked(reservationService.getById).mockResolvedValueOnce(stored as never);
+      vi.mocked(venueService.getBySlug).mockResolvedValueOnce(mockVenue);
+      vi.mocked(holdService.create).mockResolvedValueOnce({ success: true, hold: mockHold });
+      const response = await app.inject({
+        method: "POST",
+        url: "/public/v1/venues/the-oak-table/holds",
+        headers: { authorization: `Bearer ${token}` },
+        payload: { date: "2026-06-15", startTime: "19:00", partySize: 4 },
+      });
+      expect(response.statusCode).toBe(201);
+      return vi.mocked(holdService.create).mock.lastCall![2];
+    };
+    const own = generateManageToken("res_own", "ada@example.com");
+
+    it("does not let that booking block the new hold", async () => {
+      expect(await holdWith(own)).toMatchObject({ excludeReservationId: "res_own" });
+    });
+
+    it.each([
+      ["a link nobody signed", "res_own", booking],
+      ["another guest's email", generateManageToken("res_own", "eve@example.com"), booking],
+      ["a booking at another venue", own, { ...booking, venueId: "venue_2" }],
+      ["a booking that is gone", own, null],
+    ])("takes an ordinary hold for %s", async (_, token, stored) => {
+      expect(await holdWith(token, stored)).not.toHaveProperty("excludeReservationId");
+    });
   });
 
   it("releases holds that ran out, and their deposits, before taking a new one", async () => {
@@ -1085,6 +1128,35 @@ describe("POST /public/v1/venues/:slug/holds/:holdId/confirm", () => {
     });
 
     expect(vi.mocked(confirmHold).mock.calls.at(-1)?.[0].originHost).toBe("eat-sheet.com");
+  });
+
+  it("links the booking to the profile its contact matches, and never says so (#14302)", async () => {
+    const book = async (guestId: string | null) => {
+      vi.mocked(venueService.getBySlug).mockResolvedValueOnce(mockVenue);
+      vi.mocked(resolveGuestLink).mockResolvedValueOnce({ ok: true, guestId });
+      vi.mocked(confirmHold).mockResolvedValueOnce({
+        success: true,
+        reservation: { ...mockReservation, guestId } as never,
+      });
+      const response = await app.inject({
+        method: "POST",
+        url: CONFIRM_URL,
+        headers: { "x-session-id": "sess_1" },
+        payload: { guestName: "Ada", guestEmail: "ada@example.com", guestPhone: "+12025550123" },
+      });
+      const { manageToken: _token, ...body } = response.json().data;
+      return { status: response.statusCode, body };
+    };
+
+    const matched = await book("guest_ada");
+    expect(resolveGuestLink).toHaveBeenLastCalledWith({
+      venueId: "venue_1",
+      guestEmail: "ada@example.com",
+      guestPhone: "+12025550123",
+    });
+    expect(vi.mocked(confirmHold).mock.lastCall![0].guestDetails.guestId).toBe("guest_ada");
+    expect(matched).toEqual(await book(null));
+    expect(matched.status).toBe(201);
   });
 
   // An anonymous caller must not be able to attach its reservation to an

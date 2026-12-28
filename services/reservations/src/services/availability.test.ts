@@ -10,6 +10,7 @@ vi.mock("./database.js", async () => {
       table: {
         findMany: vi.fn(),
       },
+      tableEvent: { findMany: vi.fn().mockResolvedValue([]) },
       reservation: {
         findMany: vi.fn(),
         findFirst: vi.fn(),
@@ -546,6 +547,35 @@ describe("availabilityService.getAvailableDates", () => {
     expect(holdWhere?.where.sessionId).toEqual({ not: "session-self" });
   });
 
+  it("fetchConflictData ends a booking when its party left the table (#14357)", async () => {
+    const minutesAgo = (n: number) => new Date(Date.now() - n * 60_000);
+    vi.mocked(prisma.reservation.findMany).mockResolvedValueOnce([
+      {
+        id: "r1",
+        tableId: "table-1",
+        startTime: minutesAgo(30),
+        endTime: minutesAgo(-60),
+        status: "CONFIRMED",
+        updatedAt: minutesAgo(90),
+        partySize: 2,
+        combination: null,
+      },
+    ] as never);
+    vi.mocked(prisma.reservationHold.findMany).mockResolvedValueOnce([] as never);
+    vi.mocked(prisma.table.findMany).mockResolvedValueOnce([
+      { id: "table-1", status: "AVAILABLE" },
+    ] as never);
+    const cleared = minutesAgo(5);
+    vi.mocked(prisma.tableEvent.findMany).mockResolvedValueOnce([
+      { tableId: "table-1", reservationId: "r1", toStatus: "OCCUPIED", createdAt: minutesAgo(28) },
+      { tableId: "table-1", reservationId: null, toStatus: "DIRTY", createdAt: cleared },
+    ] as never);
+
+    const { reservations } = await availabilityService.fetchConflictData(VENUE_ID, "2026-05-04");
+
+    expect(reservations[0]?.endTime).toEqual(cleared);
+  });
+
   it("drift test: bulk-fetch derives its status/expiry filters from the shared slot-rules declaration", async () => {
     vi.mocked(prisma.venue.findUnique).mockResolvedValueOnce(makePrismaVenue() as never);
     vi.mocked(prisma.table.findMany).mockResolvedValueOnce([makePrismaTable()] as never);
@@ -918,7 +948,7 @@ describe("availabilityService.getAvailableDates", () => {
       date: "2026-05-05",
       hasAvailability: false,
       slotCount: 0,
-      closure: { message: "Closed for a private event" },
+      closure: { message: "Closed for a private event", allDay: true },
     });
     expect(dates[1]).not.toHaveProperty("closure");
     expect(dates[1]!.hasAvailability).toBe(true);
@@ -968,6 +998,34 @@ describe("availabilityService.getDayAvailability", () => {
     expect(day.slots).toHaveLength(39);
     expect(day).not.toHaveProperty("closure");
     expect(day).not.toHaveProperty("bookingPaused");
+  });
+
+  it("offers a guest the times only their own booking takes (#14304)", async () => {
+    const list = async (excludeReservationId?: string) => {
+      stubOpenVenue();
+      vi.mocked(prisma.reservation.findMany).mockReset();
+      vi.mocked(prisma.reservation.findMany).mockResolvedValueOnce([
+        {
+          id: "res-own",
+          tableId: "table-1",
+          startTime: new Date("2026-05-05T22:00:00Z"),
+          endTime: new Date("2026-05-05T23:30:00Z"),
+          partySize: 2,
+        },
+      ] as never);
+      const day = await availabilityService.getDayAvailability(
+        VENUE_ID,
+        "2026-05-05",
+        2,
+        undefined,
+        excludeReservationId ? { excludeReservationId } : {}
+      );
+      return day.slots.find((slot) => slot.time === "2026-05-05T22:30:00.000Z")?.available;
+    };
+
+    expect(await list()).toBe(false);
+    expect(await list("res-other")).toBe(false);
+    expect(await list("res-own")).toBe(true);
   });
 
   it("returns no slots and the closure message on a closed date", async () => {
@@ -1302,6 +1360,38 @@ describe("fetchConflictData", () => {
 
     expect(result.reservations).toEqual(reservations);
     expect(result.holds).toEqual(holds);
+  });
+
+  it("ends a completed booking when the party left, and keeps its covers (#14288)", async () => {
+    const booking = {
+      tableId: "table-1",
+      startTime: new Date("2026-05-05T18:00:00Z"),
+      endTime: new Date("2026-05-05T20:00:00Z"),
+      partySize: 6,
+    };
+    const leftAt = (id: string, status: string, updatedAt: string) => ({
+      ...booking,
+      id,
+      status,
+      updatedAt: new Date(updatedAt),
+    });
+    vi.mocked(prisma.reservation.findMany).mockResolvedValueOnce([
+      leftAt("left-early", "COMPLETED", "2026-05-05T19:00:00Z"),
+      leftAt("edited-later", "COMPLETED", "2026-05-06T09:00:00Z"),
+      leftAt("before-start", "COMPLETED", "2026-05-05T17:50:00Z"),
+      leftAt("still-here", "CONFIRMED", "2026-05-05T19:00:00Z"),
+    ] as never);
+    vi.mocked(prisma.reservationHold.findMany).mockResolvedValueOnce([] as never);
+
+    const { reservations } = await fetchConflictData(VENUE_ID, "2026-05-05");
+
+    expect(reservations.map((r) => [r.id, r.endTime.toISOString().slice(11, 16)])).toEqual([
+      ["left-early", "19:00"],
+      ["edited-later", "20:00"],
+      ["before-start", "17:50"],
+      ["still-here", "20:00"],
+    ]);
+    expect(reservations.every((r) => r.partySize === 6)).toBe(true);
   });
 
   it("filters reservations by venue, service days D-1..D+1 and active status", async () => {

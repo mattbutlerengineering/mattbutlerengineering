@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { escapeHtml, escapeIcalText, sanitizeUrl, buildBookingEmail } from "./email-content.js";
+import { generateManageToken, verifyManageToken } from "../services/manage-token.js";
 import type { BookingEmailTemplateInput } from "./email-content.js";
 
 describe("email-content shared helpers", () => {
@@ -67,6 +68,15 @@ describe("buildBookingEmail", () => {
     manageBaseUrl: "https://app.mbe.dev",
   };
 
+  it.each(["confirmation", "reminder", "modified"] as const)(
+    "marks the %s email's link as opened from the mailbox",
+    (event) => {
+      const input = { ...baseInput, manageToken: generateManageToken("res_1", "ada@example.com") };
+      const [, token] = /token=([^"&]+)/.exec(buildBookingEmail(input, event).html)!;
+      expect(verifyManageToken(token!)).toMatchObject({ valid: true, emailed: true });
+    }
+  );
+
   it("confirmation: builds subject, heading, address, and manage link", () => {
     const { subject, html } = buildBookingEmail(baseInput, "confirmation");
     expect(subject).toBe("Reservation Confirmed — The Oak Table");
@@ -81,7 +91,9 @@ describe("buildBookingEmail", () => {
   it("reminder: builds subject, heading, address, and manage link", () => {
     const { subject, html } = buildBookingEmail(baseInput, "reminder");
     expect(subject).toBe("Reminder: Reservation at The Oak Table");
-    expect(html).toContain("Your reservation is tomorrow");
+    // Sent both the day before and two hours before (#14336).
+    expect(html).toContain("Your reservation is coming up");
+    expect(html).not.toContain("tomorrow");
     expect(html).toContain(
       `${baseInput.manageBaseUrl}/hospitality/reservations/manage?token=tok_abc123`
     );

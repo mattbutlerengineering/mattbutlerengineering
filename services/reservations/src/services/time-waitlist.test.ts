@@ -515,6 +515,16 @@ function createInMemoryStore(): {
       r.updatedAt = new Date();
       return { ...r };
     },
+    async revertOffered(id, claimToken) {
+      const r = rows.find(
+        (row) => row.id === id && row.status === "OFFERED" && row.claimToken === claimToken
+      );
+      if (!r) return false;
+      r.status = "WAITING";
+      r.claimToken = null;
+      r.offerExpiresAt = null;
+      return true;
+    },
     async markExpired(id) {
       const r = rows.find((row) => row.id === id && row.status === "OFFERED");
       if (!r) return null;
@@ -564,6 +574,7 @@ describe("createTimeWaitlistService (lifecycle, pipeline re-run, FIFO, expiry, c
   let notifyOffer: ReturnType<typeof vi.fn<TimeWaitlistServiceDeps["notifyOffer"]>>;
   let scheduleExpiry: ReturnType<typeof vi.fn<TimeWaitlistServiceDeps["scheduleExpiry"]>>;
   let createHold: ReturnType<typeof vi.fn<TimeWaitlistServiceDeps["createHold"]>>;
+  const watchHold = vi.fn().mockResolvedValue(undefined);
 
   beforeEach(() => {
     snapshotRef = fullByReservation();
@@ -602,6 +613,7 @@ describe("createTimeWaitlistService (lifecycle, pipeline re-run, FIFO, expiry, c
       notifyOffer,
       scheduleExpiry,
       createHold,
+      watchHold,
     });
     return { service, rows };
   }
@@ -853,6 +865,7 @@ describe("createTimeWaitlistService (lifecycle, pipeline re-run, FIFO, expiry, c
     expect(claim.ok).toBe(true);
     expect(createHold).toHaveBeenCalledTimes(1);
     expect(rows[0]!.status).toBe("CLAIMED");
+    expect(watchHold).toHaveBeenCalledWith(expect.objectContaining({ id: "hold-claimed-1" }));
   });
 
   it("guest leaving ends the entry (CANCELLED) and passes an active offer to the next party", async () => {
@@ -888,6 +901,51 @@ describe("createTimeWaitlistService (lifecycle, pipeline re-run, FIFO, expiry, c
     expect(left?.status).toBe("CANCELLED");
     expect(rows[0]!.status).toBe("CANCELLED");
     expect(rows[1]!.status).toBe("OFFERED");
+  });
+
+  it("gives the place back and offers the next guest when the text can't be sent (#14261)", async () => {
+    const { store, rows } = createInMemoryStore();
+    const service = createTimeWaitlistService({
+      store,
+      loadSnapshot: async () => ({
+        snapshot: snapshotRef,
+        venueSettings: venueSettingsRef,
+        venueName: "The Oak Table",
+        venueSlug: "the-oak-table",
+      }),
+      notifyOffer,
+      scheduleExpiry,
+      createHold,
+    });
+    const join = (guestName: string, guestPhone: string, at: Date) =>
+      service.join(
+        VENUE_ID,
+        {
+          serviceDate: SERVICE_DATE,
+          requestedTime: REQUESTED_TIME,
+          partySize: 2,
+          guestName,
+          guestPhone,
+        },
+        at
+      );
+    await join("First Guest", "+15550000001", NOW);
+    await join("Second Guest", "+15550000002", new Date(NOW.getTime() + 60_000));
+    vi.mocked(notifyOffer).mockRejectedValueOnce(new Error("undeliverable"));
+    const logged = vi.spyOn(console, "error").mockImplementation(() => undefined);
+
+    snapshotRef = makeSnapshot({ reservations: [] });
+    const outcome = await service.processFreedTime(VENUE_ID, SERVICE_DATE, REQUESTED_TIME, NOW);
+
+    expect(logged).toHaveBeenCalled();
+    logged.mockRestore();
+    expect(outcome.offered?.guestName).toBe("Second Guest");
+    expect(rows.find((row) => row.guestName === "First Guest")).toMatchObject({
+      status: "WAITING",
+      claimToken: null,
+      offerExpiresAt: null,
+    });
+    expect(scheduleExpiry).toHaveBeenCalledTimes(1);
   });
 
   it("stops offering immediately when markOffered hits a P2002 unique-slot conflict", async () => {

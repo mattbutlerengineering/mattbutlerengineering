@@ -7,6 +7,7 @@ const tx = {
   $queryRaw: vi.fn(),
   eventProposal: { findFirst: vi.fn() },
   table: { findMany: vi.fn() },
+  reservation: { findFirst: vi.fn().mockResolvedValue(null) },
   floorPlan: { findFirst: vi.fn() },
 };
 
@@ -138,6 +139,61 @@ describe("getProposalPublicView", () => {
     expect(result.kind === "ok" && result.view.status).toBe("EXPIRED");
     expect(result.kind === "ok" && result.view.tables).toEqual([]);
     expect(result.kind === "ok" && result.view.floorPlan).toBeNull();
+  });
+
+  it("reports EXPIRED once the event has started, though the link has days left", async () => {
+    const venue = { name: "O", slug: "o", currencyCode: "USD", ianaTimezone: "America/New_York" };
+    const request = { ...proposal().request, requestedDate: new Date("2026-12-12T00:00:00Z") };
+    tx.eventProposal.findFirst.mockResolvedValue(proposal({ venue, request }));
+    const statusAt = async (now: string) => {
+      const result = await getProposalPublicView(TOKEN, new Date(now));
+      return result.kind === "ok" ? result.view.status : result.kind;
+    };
+
+    // 18:00 in New York is 23:00Z.
+    expect(await statusAt("2026-12-12T22:59:00Z")).toBe("SENT");
+    expect(await statusAt("2026-12-12T23:00:00Z")).toBe("EXPIRED");
+  });
+
+  it("stays open for a guest whose payment is settling as the event starts", async () => {
+    const now = new Date("2026-12-12T23:00:05Z");
+    const venue = { name: "O", slug: "o", currencyCode: "USD", ianaTimezone: "America/New_York" };
+    const request = { ...proposal().request, requestedDate: new Date("2026-12-12T00:00:00Z") };
+    tx.eventProposal.findFirst.mockResolvedValue(proposal({ venue, request, eventId: "evt_1" }));
+    tx.reservation.findFirst.mockResolvedValueOnce({ id: "r1" });
+
+    const result = await getProposalPublicView(TOKEN, now);
+
+    expect(result.kind === "ok" && result.view.status).toBe("SENT");
+    expect(tx.reservation.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          venueId: "v1",
+          eventId: "evt_1",
+          status: "PENDING",
+          createdAt: { gt: new Date("2026-12-12T22:45:05Z") },
+        },
+      })
+    );
+  });
+
+  it("without a start time, stays open until the assumed evening service ends", async () => {
+    const venue = { name: "O", slug: "o", currencyCode: "USD", ianaTimezone: "UTC" };
+    const request = {
+      requestedDate: new Date("2026-12-12T00:00:00Z"),
+      startTime: null,
+      endTime: null,
+    };
+    tx.eventProposal.findFirst.mockResolvedValue(
+      proposal({ venue, request, startTime: null, endTime: null })
+    );
+    const statusAt = async (now: string) => {
+      const result = await getProposalPublicView(TOKEN, new Date(now));
+      return result.kind === "ok" ? result.view.status : result.kind;
+    };
+
+    expect(await statusAt("2026-12-12T22:59:00Z")).toBe("SENT");
+    expect(await statusAt("2026-12-12T23:00:00Z")).toBe("EXPIRED");
   });
 
   it("keeps ACCEPTED as accepted even past the link expiry", async () => {

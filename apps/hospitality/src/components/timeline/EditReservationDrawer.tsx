@@ -19,6 +19,7 @@ import type {
   Table,
   UpdateReservationRequest,
 } from "@mbe/types";
+import { eventEndMinute } from "@mbe/types/schemas";
 import { OccasionSeatingFields } from "../reservations/OccasionSeatingFields.js";
 import { GuestCard } from "../crm/GuestCard.js";
 import { ErrorRetryBanner } from "../ErrorRetryBanner.js";
@@ -27,7 +28,7 @@ import { describeApiError, type ApiErrorDescription } from "../../lib/describe-a
 import { useVenueFormat } from "../../hooks/useVenueFormat.js";
 import { venueWallTimeToInstant, wallTimeInputValue } from "../../utils/venue-wall-time.js";
 import { serviceDayCalendarDate } from "../../utils/service-day-start.js";
-import { venueDate } from "../../utils/service-day.js";
+import { addDays, venueDate } from "../../utils/service-day.js";
 import { FilledField } from "../form-chat/FilledField.js";
 import drawerLayout from "../form-chat/FormChatDrawerLayout.module.css";
 import { FormChatPanel } from "../form-chat/FormChatPanel.js";
@@ -35,7 +36,7 @@ import { FormChatToggle } from "../form-chat/FormChatToggle.js";
 import { useFormChat } from "../form-chat/useFormChat.js";
 import { useFormOffer } from "../form-chat/useFormOffer.js";
 import { createEditReservationChatAdapter } from "./edit-reservation-chat-adapter.js";
-import { endTimeError, partySizeError } from "./edit-reservation-rules.js";
+import { endForStart, endTimeError, partySizeError } from "./edit-reservation-rules.js";
 import {
   dateOptions,
   offeredTableIds,
@@ -71,7 +72,7 @@ interface EditReservationFormData {
  * Save Changes — pressing again is the retry. Form validation keeps its own line.
  */
 export function EditReservationDrawer({
-  reservation,
+  reservation: latestReservation,
   tables,
   config,
   onSave,
@@ -79,8 +80,12 @@ export function EditReservationDrawer({
 }: EditReservationDrawerProps) {
   const { timeZone, formatLocalTime, formatLongDate } = useVenueFormat();
   const { t } = useTranslation();
+  // The booking as it was when the drawer opened. A refresh meanwhile must not make a field nobody
+  // touched here look edited, and send the old value back.
+  const [reservation] = useState(latestReservation);
   const originalDate = reservation.date.split("T")[0]!;
   const originalStart = wallTimeInputValue(reservation.startTime, timeZone);
+  const originalEnd = wallTimeInputValue(reservation.endTime, timeZone);
   const [tableId, setTableId] = useState(reservation.tableId);
   const [occasion, setOccasion] = useState<Occasion>(reservation.occasion ?? "none");
   const [seatingPreference, setSeatingPreference] = useState<SeatingPreference>(
@@ -104,11 +109,22 @@ export function EditReservationDrawer({
     defaultValues: {
       date: originalDate,
       startTime: originalStart,
-      endTime: wallTimeInputValue(reservation.endTime, timeZone),
+      endTime: originalEnd,
       partySize: String(reservation.partySize),
       notes: reservation.notes ?? "",
     },
   });
+
+  // Moving the start moves the end with it, until someone sets the end themselves (#14344).
+  const endChosen = useRef(false);
+  const endFor = (start: string): string | undefined =>
+    !start || endChosen.current
+      ? undefined
+      : endForStart(start, { start: originalStart, end: originalEnd });
+  const moveEndWith = (start: string) => {
+    const end = endFor(start);
+    if (end) setValue("endTime", end, { shouldDirty: true });
+  };
 
   const activeTables = tables.filter((table) => table.isActive);
 
@@ -130,13 +146,28 @@ export function EditReservationDrawer({
   // The selected date stays listed even if a party-size change took its availability away.
   const dateChoices = dates ? dateOptions(dates, originalDate, serviceDate) : null;
   const keepsOwnBooking = serviceDate === originalDate;
-  // True when `end` only falls on the service's next calendar day (a past-midnight seating,
-  // ADR-029), so an end that reads earlier than the start on the clock is still after it. The
-  // end's own lookup is inclusive of the closing minute: a reservation may legitimately end
-  // exactly when the venue closes, unlike a new seating, which can't start exactly then.
-  const isEndNextDay = (start: string, end: string): boolean =>
-    serviceDayCalendarDate(config, timeZone, serviceDate, end, { inclusiveClose: true }) !==
+  const startDateOf = (start: string): string =>
     serviceDayCalendarDate(config, timeZone, serviceDate, start);
+  const ranOvernight =
+    venueDate(new Date(reservation.endTime), timeZone) >
+    venueDate(new Date(reservation.startTime), timeZone);
+  // The calendar date `end` falls on. The lookup is inclusive of the closing minute: a reservation
+  // may legitimately end exactly when the venue closes, unlike a new seating, which can't start
+  // exactly then. It knows only the venue's hours, and a private event can run past them, so one
+  // that already ended the next morning goes on doing so (#14423).
+  const endDateOf = (start: string, end: string): string => {
+    const startDate = startDateOf(start);
+    const placed = serviceDayCalendarDate(config, timeZone, serviceDate, end, {
+      inclusiveClose: true,
+    });
+    return placed === startDate && ranOvernight && end < start && eventEndMinute(start, end)
+      ? addDays(startDate, 1)
+      : placed;
+  };
+  // True when `end` only falls on the service's next calendar day (a past-midnight seating,
+  // ADR-029), so an end that reads earlier than the start on the clock is still after it.
+  const isEndNextDay = (start: string, end: string): boolean =>
+    endDateOf(start, end) !== startDateOf(start);
   // Start times and tables the availability engine would accept now; the reservation's own start
   // and, while the start is unchanged, its own table stay selectable, but only on its own date.
   // The server still decides.
@@ -212,7 +243,12 @@ export function EditReservationDrawer({
     t,
     formatLocalTime,
     isEndNextDay,
-    setFormValue: (name, value) => setValue(name, value, { shouldDirty: true }),
+    endFor,
+    setFormValue: (name, value) => {
+      setValue(name, value, { shouldDirty: true });
+      if (name === "startTime") moveEndWith(value);
+      if (name === "endTime") endChosen.current = true;
+    },
     setTableId,
     setOccasion,
     setSeatingPreference,
@@ -233,20 +269,38 @@ export function EditReservationDrawer({
     const parsedPartySize = parseInt(data.partySize, 10);
 
     // A past-midnight seating's calendar date is the day after its service day (ADR-029); start
-    // and end can each land on a different one, so each gets its own lookup. The end's is
-    // inclusive of the closing minute (see `isEndNextDay` above).
-    const startDate = serviceDayCalendarDate(config, timeZone, serviceDate, selectedStartTime);
-    const endDate = serviceDayCalendarDate(config, timeZone, serviceDate, data.endTime, {
-      inclusiveClose: true,
-    });
+    // and end can each land on a different one, so each gets its own lookup.
+    const startDate = startDateOf(selectedStartTime);
+    const endDate = endDateOf(selectedStartTime, data.endTime);
+    // Only what changed is sent. The server reads a date, time or table as a move, which runs the
+    // booking checks again, ends the guest's earlier-time request and, for a table, undoes a join.
+    const notes = data.notes.trim();
+    const dateChanged = serviceDate !== originalDate;
+    const startChanged = selectedStartTime !== originalStart;
+    const endChanged = data.endTime !== originalEnd;
     const payload: UpdateReservationRequest = {
-      startTime: venueWallTimeToInstant(startDate, selectedStartTime, timeZone).toISOString(),
-      endTime: venueWallTimeToInstant(endDate, data.endTime, timeZone).toISOString(),
-      partySize: parsedPartySize,
-      tableId: selectedTableId,
-      notes: data.notes.trim() || undefined,
-      occasion,
-      seatingPreference,
+      ...(dateChanged ? { date: serviceDate } : {}),
+      // Both ends together, so the saved stay is always the one shown here.
+      ...(dateChanged || startChanged || endChanged
+        ? {
+            startTime:
+              dateChanged || startChanged
+                ? venueWallTimeToInstant(startDate, selectedStartTime, timeZone).toISOString()
+                : reservation.startTime,
+            endTime:
+              dateChanged || endChanged
+                ? venueWallTimeToInstant(endDate, data.endTime, timeZone).toISOString()
+                : reservation.endTime,
+          }
+        : {}),
+      ...(parsedPartySize !== reservation.partySize ? { partySize: parsedPartySize } : {}),
+      ...(selectedTableId !== reservation.tableId ? { tableId: selectedTableId } : {}),
+      // Empty text clears a saved note.
+      ...(notes !== (reservation.notes ?? "") ? { notes } : {}),
+      ...(occasion !== (reservation.occasion ?? "none") ? { occasion } : {}),
+      ...(seatingPreference !== (reservation.seatingPreference ?? "no_preference")
+        ? { seatingPreference }
+        : {}),
     };
 
     submittingRef.current = true;
@@ -340,7 +394,10 @@ export function EditReservationDrawer({
                       <Select
                         label={t("timeline.edit.startTime")}
                         value={selectedStartTime}
-                        onChange={(value) => setValue("startTime", value, { shouldDirty: true })}
+                        onChange={(value) => {
+                          setValue("startTime", value, { shouldDirty: true });
+                          moveEndWith(value);
+                        }}
                         disabled={isLoading}
                         error={startCleared}
                         hint={startCleared ? t("timeline.edit.startUnavailable") : undefined}
@@ -358,6 +415,8 @@ export function EditReservationDrawer({
                         hint={errors.startTime?.message}
                         {...register("startTime", {
                           required: t("timeline.edit.timesRequired"),
+                          onChange: (e: { target: { value: string } }) =>
+                            moveEndWith(e.target.value),
                         })}
                       />
                     )}
@@ -373,6 +432,9 @@ export function EditReservationDrawer({
                       hint={errors.endTime?.message}
                       {...register("endTime", {
                         required: t("timeline.edit.timesRequired"),
+                        onChange: () => {
+                          endChosen.current = true;
+                        },
                         validate: (value) =>
                           endTimeError(
                             watchedStartTime,

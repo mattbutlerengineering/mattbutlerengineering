@@ -31,7 +31,10 @@ import { FloorMaterialSchema } from "./floor-plan-section.js";
 import {
   BookingExperiencesSchema,
   DepositTypeSchema,
+  MemberLeadDaysSchema,
+  MemberWeeklyBookingCapSchema,
   PostVisitDelayHoursSchema,
+  OwnerNotificationEmailSchema,
   RemedyPolicySchema,
   VenueGroupSettingsWriteSchema,
   VenueProfileSchema,
@@ -67,6 +70,9 @@ const VenueSettingsBodySchema = z.looseObject({
   reminderEmailEnabled: z.boolean().optional(),
   postVisitEmailEnabled: z.boolean().optional(),
   postVisitDelayHours: PostVisitDelayHoursSchema.optional(),
+  memberLeadDays: MemberLeadDaysSchema.optional(),
+  memberWeeklyBookingCap: MemberWeeklyBookingCapSchema.optional(),
+  ownerNotificationEmail: OwnerNotificationEmailSchema.optional(),
   experiences: BookingExperiencesSchema.optional(),
   tonightNote: z
     .string()
@@ -88,6 +94,9 @@ const VenueSettingsPatchBodySchema = z.looseObject({
   reminderEmailEnabled: z.boolean().nullable().optional(),
   postVisitEmailEnabled: z.boolean().nullable().optional(),
   postVisitDelayHours: PostVisitDelayHoursSchema.nullable().optional(),
+  memberLeadDays: MemberLeadDaysSchema.nullable().optional(),
+  memberWeeklyBookingCap: MemberWeeklyBookingCapSchema.nullable().optional(),
+  ownerNotificationEmail: OwnerNotificationEmailSchema.nullable().optional(),
   experiences: BookingExperiencesSchema.nullable().optional(),
   tonightNote: z
     .string()
@@ -108,6 +117,7 @@ export const ListReservationsQuerySchema = z.object({
   tableId: z.string().describe("Filter by table ID").optional(),
   venueId: z.string().describe("Filter by venue ID").optional(),
   guestId: z.string().describe("Filter by guest ID").optional(),
+  guestName: z.string().min(1).describe("Filter by part of the guest name").optional(),
 });
 
 export const ListMyReservationsQuerySchema = z.object({

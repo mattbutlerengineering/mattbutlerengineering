@@ -75,6 +75,25 @@ describe("activity cursor helpers", () => {
   });
 });
 
+/** Answers `tableEvent.findMany` from `rows` (newest first), honouring the keyset and `take`. */
+function serveTableEvents(rows: Array<{ id: string; createdAt: Date }>) {
+  type Range = { lt?: Date; lte?: Date } | Date;
+  const inRange = (at: Date, range: Range | undefined) => {
+    if (!range) return true;
+    if (range instanceof Date) return at.getTime() === range.getTime();
+    return (!range.lt || at < range.lt) && (!range.lte || at <= range.lte);
+  };
+  type Where = { createdAt?: Range; id?: { lt: string }; OR?: Where[] };
+  const matches = (row: (typeof rows)[number], where: Where): boolean =>
+    inRange(row.createdAt, where.createdAt) &&
+    (!where.id || row.id < where.id.lt) &&
+    (!where.OR || where.OR.some((w) => matches(row, w)));
+  mockPrisma.tableEvent.findMany.mockImplementation(
+    async ({ where, take }: { where: Where; take: number }) =>
+      rows.filter((row) => matches(row, where)).slice(0, take)
+  );
+}
+
 describe("listActivity", () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -321,6 +340,41 @@ describe("listActivity", () => {
     expect(page2.data.nextCursor).toBeNull();
   });
 
+  it("reaches every event of one category, whatever the page size or shared timestamps", async () => {
+    // 11 events over 4 instants: more share an instant than fit on a page.
+    const rows = Array.from({ length: 11 }, (_, i) => ({
+      id: `e${String(i).padStart(2, "0")}`,
+      tableId: "t1",
+      fromStatus: "AVAILABLE",
+      toStatus: "OCCUPIED",
+      actorType: "staff",
+      actorId: "s1",
+      reservationId: null,
+      actedVia: null,
+      createdAt: new Date(Date.UTC(2026, 11, 25, 21, Math.floor(i / 3))),
+      table: { name: "T1", tableNumber: "1", floorPlanId: null },
+    })).reverse();
+    serveTableEvents(rows);
+
+    const seen: string[] = [];
+    let cursor: string | undefined;
+    do {
+      const page = await listActivity({
+        venueId: "venue-a",
+        categories: "table",
+        limit: 2,
+        cursor,
+        userSub: "user-1",
+        isAdmin: false,
+      });
+      if (page.kind !== "ok") throw new Error(page.kind);
+      seen.push(...page.data.items.map((item) => item.id));
+      cursor = page.data.nextCursor ?? undefined;
+    } while (cursor);
+
+    expect(seen).toEqual(rows.map((row) => `table:${row.id}`));
+  });
+
   it("skips availabilityChange when actorType is guest/system and filters actedVia for agent", async () => {
     await listActivity({
       venueId: "venue-a",
@@ -402,5 +456,108 @@ describe("listActivity", () => {
     expect(mockPrisma.availabilityChange.findMany).toHaveBeenCalledWith(
       expect.objectContaining({ take: 44 })
     );
+  });
+
+  describe("search further back than one scan", () => {
+    /** `count` seatings, one a minute, newest first; only the oldest is at table "Patio". */
+    const seatings = (count: number) =>
+      Array.from({ length: count }, (_, i) => ({
+        id: `e${String(count - i).padStart(5, "0")}`,
+        tableId: "t1",
+        fromStatus: "AVAILABLE",
+        toStatus: "OCCUPIED",
+        actorType: "staff",
+        actorId: "s1",
+        reservationId: null,
+        actedVia: null,
+        createdAt: new Date(Date.UTC(2026, 11, 25) - i * 60_000),
+        table: { name: "T", tableNumber: i === count - 1 ? "Patio" : "1", floorPlanId: null },
+      }));
+    const search = (cursor?: string) =>
+      listActivity({
+        venueId: "venue-a",
+        categories: "table",
+        q: "patio",
+        limit: 10,
+        cursor,
+        userSub: "user-1",
+        isAdmin: false,
+      });
+
+    it("finds a match older than the newest events", async () => {
+      serveTableEvents(seatings(500));
+      const page = await search();
+      if (page.kind !== "ok") throw new Error(page.kind);
+      expect(page.data.items.map((item) => item.id)).toEqual(["table:e00001"]);
+      expect(page.data.nextCursor).toBeNull();
+    });
+
+    it("offers to keep looking when it stops before the end", async () => {
+      serveTableEvents(seatings(3000));
+      const first = await search();
+      if (first.kind !== "ok") throw new Error(first.kind);
+      expect(first.data.items).toEqual([]);
+      expect(first.data.nextCursor).not.toBeNull();
+
+      const second = await search(first.data.nextCursor!);
+      if (second.kind !== "ok") throw new Error(second.kind);
+      expect(second.data.items.map((item) => item.id)).toEqual(["table:e00001"]);
+    });
+  });
+});
+
+describe("listActivity date-only bounds", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockRunWithVenueContext.mockImplementation(
+      async (_venueId: string, fn: () => Promise<unknown>) => fn()
+    );
+    mockPrisma.reservationEvent.findMany.mockResolvedValue([]);
+    mockPrisma.availabilityChange.findMany.mockResolvedValue([]);
+    mockGetMemberVenueIds.mockResolvedValue(["venue-a"]);
+  });
+
+  it.each([
+    [
+      "America/Los_Angeles",
+      "2026-12-28",
+      "2026-12-28",
+      "2026-12-28T08:00:00.000Z",
+      "2026-12-29T07:59:59.999Z",
+    ],
+    [
+      "Asia/Tokyo",
+      "2026-12-28",
+      "2026-12-28",
+      "2026-12-27T15:00:00.000Z",
+      "2026-12-28T14:59:59.999Z",
+    ],
+    // DST starts: a 23-hour day.
+    [
+      "America/Los_Angeles",
+      "2027-03-14",
+      "2027-03-14",
+      "2027-03-14T08:00:00.000Z",
+      "2027-03-15T06:59:59.999Z",
+    ],
+    // A full timestamp passes through, even when it is past the UTC end of the other bound's day.
+    [
+      "America/Los_Angeles",
+      "2026-12-29T05:00:00.000Z",
+      "2026-12-28",
+      "2026-12-29T05:00:00.000Z",
+      "2026-12-29T07:59:59.999Z",
+    ],
+    ["UTC", "9999-12-31", "9999-12-31", "9999-12-31T00:00:00.000Z", "9999-12-31T23:59:59.999Z"],
+  ])("in %s, %s to %s covers the venue's days", async (ianaTimezone, from, to, start, end) => {
+    mockPrisma.venue.findUnique.mockResolvedValue({ ...VENUE_A, ianaTimezone });
+    mockPrisma.tableEvent.findMany.mockResolvedValue([]);
+
+    await listActivity({ venueId: "venue-a", from, to, userSub: "user-1", isAdmin: false });
+
+    expect(mockPrisma.tableEvent.findMany.mock.calls[0]?.[0].where.createdAt).toEqual({
+      gte: new Date(start),
+      lte: new Date(end),
+    });
   });
 });

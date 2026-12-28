@@ -13,6 +13,7 @@ export interface EstimateTable extends TableFilter {
 }
 
 export interface EstimateReservation {
+  id?: string;
   tableId: string;
   /** All constituent table IDs occupied when booked via a joinable combination. */
   occupiedTableIds?: readonly string[];

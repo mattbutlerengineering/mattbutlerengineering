@@ -12,4 +12,8 @@ export default defineVitestConfig({
       statements: 80,
     },
   },
+  // 19 test files, 0 unrestored fake timers, 0 module-scope env mutation, every
+  // vi.spyOn restored in afterEach (same audit as packages/types, #10009): per-file
+  // isolation is pure startup overhead. Reuse workers across files instead.
+  extend: { test: { isolate: false } },
 });

@@ -1,3 +1,5 @@
+import fs from "node:fs";
+import path from "node:path";
 import { describe, expect, it } from "vitest";
 
 import { getJob, getStep } from "../lib/workflow.mjs";
@@ -187,4 +189,66 @@ describe("the weekly schedule arm rescans containers only (#12393)", () => {
     expect(outputs.has_backend).toBe("false");
     expect(outputs.has_rialto).toBe("false");
   });
+});
+
+/**
+ * `packages/` used to be scanned whole, so a PR touching only `packages/rialto`
+ * (no service image copies it) ran the ~3.7 min `Container Checks` job anyway.
+ * `turbo prune` builds each image from the closure of its service's `@mbe/*`
+ * dependencies, so a package outside every service's closure cannot change an
+ * image. Measured over the 200 newest `main` commits: 81 touched a container
+ * input and 12 of those touched only packages outside the closure.
+ *
+ * The test derives the closure from the services' manifests, so a service that
+ * starts depending on an excluded package turns it red instead of silently
+ * dropping that package from the scan.
+ */
+describe("Container Checks scopes packages/ to the services' dependency closure", () => {
+  const root = path.resolve(import.meta.dirname, "../..");
+  const readJson = (file) => JSON.parse(fs.readFileSync(path.join(root, file), "utf8"));
+  const mbeDeps = (json) =>
+    Object.keys({
+      ...json.dependencies,
+      ...json.devDependencies,
+      ...json.peerDependencies,
+      ...json.optionalDependencies,
+    }).filter((name) => name.startsWith("@mbe/"));
+
+  const dirByName = new Map();
+  for (const dir of fs.readdirSync(path.join(root, "packages"))) {
+    const manifest = path.join("packages", dir, "package.json");
+    if (fs.existsSync(path.join(root, manifest))) dirByName.set(readJson(manifest).name, dir);
+  }
+  const closure = new Set();
+  const visit = (name) => {
+    if (closure.has(name) || !dirByName.has(name)) return;
+    closure.add(name);
+    mbeDeps(readJson(path.join("packages", dirByName.get(name), "package.json"))).forEach(visit);
+  };
+  for (const service of fs.readdirSync(path.join(root, "services"))) {
+    const manifest = path.join("services", service, "package.json");
+    if (fs.existsSync(path.join(root, manifest))) mbeDeps(readJson(manifest)).forEach(visit);
+  }
+  const inClosure = [...closure].map((name) => dirByName.get(name));
+  const outside = [...dirByName.values()].filter((dir) => !inClosure.includes(dir));
+
+  it("runs it for source in every package a service image builds", () => {
+    expect(inClosure.length).toBeGreaterThan(0);
+    for (const dir of inClosure) {
+      const file = `packages/${dir}/src/index.ts`;
+      const { outputs, status } = runFilter({ files: [file] });
+      expect(status, file).toBe(0);
+      expect(outputs.has_container_changes, file).toBe("true");
+    }
+  }, 180_000);
+
+  it("skips it for source in a package no service image builds", () => {
+    expect(outside).toContain("rialto");
+    for (const dir of outside) {
+      const file = `packages/${dir}/src/index.ts`;
+      const { outputs, status } = runFilter({ files: [file] });
+      expect(status, file).toBe(0);
+      expect(outputs.has_container_changes, file).toBe("false");
+    }
+  }, 180_000);
 });

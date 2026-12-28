@@ -231,6 +231,14 @@ describe("planEffects — the effects table", () => {
       ]);
     });
 
+    it("sends reminders for the new time even when the old ones already went out", () => {
+      const scheduled = plan(fact(true, { startTime: at(96) })).flatMap(({ effect }) =>
+        effect.port === "jobs" && effect.op.op === "schedule" ? [effect.op] : []
+      );
+      expect(scheduled).toHaveLength(2);
+      expect(scheduled.every((op) => "rerun" in op && op.rerun)).toBe(true);
+    });
+
     it("no time change: only the modified email and reservation:updated", () => {
       expect(view(plan(fact(false)))).toEqual([
         "messaging:booking-modified [await/log]",

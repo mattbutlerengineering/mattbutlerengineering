@@ -86,6 +86,89 @@ async function firstOffer(deps: RebookDeps): Promise<{ id: string; date: string 
 }
 
 describe("rebookVenueCancelled", () => {
+  it("carries the guest's notes, occasion and seating preference to the new booking (#14275)", async () => {
+    const deps = makeDeps();
+    const offer = await firstOffer(deps);
+    const asked = { notes: "Nut allergy", occasion: "BIRTHDAY", seatingPreference: "BOOTH" };
+    await rebookVenueCancelled({ ...original, ...asked } as Reservation, "v1", offer.id, NOW, deps);
+    expect(vi.mocked(deps.confirmHold).mock.calls[0]![0].guestDetails).toMatchObject(asked);
+  });
+
+  it("keeps the guest's language and the site they booked on (#14399)", async () => {
+    const deps = makeDeps({
+      findCancelOutcome: vi.fn().mockResolvedValue({
+        id: "co_1",
+        refund: "done",
+        rebookedReservationId: null,
+        locale: "es-MX",
+      }),
+    });
+    const offer = await firstOffer(deps);
+    const booked = { ...original, originHost: "eat-sheet.com" } as Reservation;
+    await rebookVenueCancelled(booked, "v1", offer.id, NOW, deps);
+    expect(vi.mocked(deps.confirmHold).mock.calls[0]![0]).toMatchObject({
+      locale: "es-MX",
+      originHost: "eat-sheet.com",
+    });
+  });
+
+  it("asks for the section the guest chose, and takes any table when it is full (#14402)", async () => {
+    const patio = { ...original, preferredSectionId: "patio" } as Reservation;
+    const deps = makeDeps();
+    const offer = await firstOffer(deps);
+    await rebookVenueCancelled(patio, "v1", offer.id, NOW, deps);
+    expect(vi.mocked(deps.createHold).mock.calls.map(([data]) => data.sectionId)).toEqual([
+      "patio",
+    ]);
+
+    const full = makeDeps({
+      createHold: vi
+        .fn()
+        .mockResolvedValueOnce({
+          success: false,
+          refusal: { kind: "unavailable", detail: "Taken" },
+        })
+        .mockResolvedValueOnce({ success: true, hold: { id: "hold_2" } }),
+    });
+    const result = await rebookVenueCancelled(patio, "v1", offer.id, NOW, full);
+    expect(result.ok).toBe(true);
+    expect(vi.mocked(full.createHold).mock.calls.map(([data]) => data.sectionId)).toEqual([
+      "patio",
+      undefined,
+    ]);
+    expect(vi.mocked(full.confirmHold).mock.calls[0]![0].holdId).toBe("hold_2");
+  });
+
+  it("tries once when the guest chose no section", async () => {
+    const deps = makeDeps({
+      createHold: vi
+        .fn()
+        .mockResolvedValue({ success: false, refusal: { kind: "unavailable", detail: "Taken" } }),
+    });
+    const offer = await firstOffer(deps);
+    await rebookVenueCancelled(original, "v1", offer.id, NOW, deps);
+    expect(deps.createHold).toHaveBeenCalledTimes(1);
+  });
+
+  it("offers no one-tap times for an experience, and books none as a plain table (#14401)", async () => {
+    const offer = await firstOffer(makeDeps());
+    const deps = makeDeps({
+      findCancelOutcome: vi.fn().mockResolvedValue({
+        id: "co_1",
+        refund: "done",
+        rebookedReservationId: null,
+        experience: true,
+      }),
+    });
+
+    expect((await loadVenueCancellation(original, "v1", NOW, deps))?.offers).toEqual([]);
+    await expect(rebookVenueCancelled(original, "v1", offer.id, NOW, deps)).resolves.toEqual({
+      ok: false,
+      reason: "offer-unavailable",
+    });
+    expect(deps.createHold).not.toHaveBeenCalled();
+  });
+
   it("books the offered slot with the original guest's name, email and phone, and links the outcome", async () => {
     const deps = makeDeps();
     const offer = await firstOffer(deps);

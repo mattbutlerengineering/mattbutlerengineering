@@ -699,6 +699,24 @@ describe("agent eval command", () => {
       expect(errOut).not.toMatch(/line 5\b/);
     });
 
+    it("(c) stores the failed script's error lines in the report, not the whole tail", async () => {
+      mockLoadSuite.mockResolvedValue([task]);
+      mockRunAgentSession.mockResolvedValue(fakeSession());
+      failWith(
+        (args) => args[2] === "typecheck",
+        "noise\nsrc/a.ts(3,1): error TS2322: Type 'string' is not assignable to type 'number'.\nmore noise"
+      );
+
+      const row = (await runJson()).deterministic as unknown as {
+        failures?: Record<string, string>;
+      };
+
+      expect(row.failures?.typecheck).toBe(
+        "src/a.ts(3,1): error TS2322: Type 'string' is not assignable to type 'number'."
+      );
+      expect(row.failures).not.toHaveProperty("test");
+    });
+
     it("(d) no worktreePath scores every rubric check false without running pnpm, in one stderr line", async () => {
       mockLoadSuite.mockResolvedValue([task]);
       mockRunAgentSession.mockResolvedValue(

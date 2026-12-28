@@ -18,6 +18,7 @@ import {
   useToast,
 } from "@mattbutlerengineering/rialto";
 import type {
+  AvailabilityConfigV2,
   ClosureAlongsideV2,
   ClosureDecision,
   ClosureImpact,
@@ -51,6 +52,12 @@ import { ErrorRetryBanner } from "../components/ErrorRetryBanner.js";
 import { PageHeader } from "../components/PageHeader.js";
 import { CallListDialog } from "../components/availability/CallListDialog.js";
 import { CloseStepTwo } from "../components/availability/CloseStepTwo.js";
+import type { LinkedTimes } from "../components/availability/service-fields/service-times.js";
+import {
+  EditedTimesRow,
+  editedHoursOf,
+  editedTimesOf,
+} from "../components/availability/service-fields/EditedTimesRow.js";
 import { GivenBackChoice } from "../components/availability/GivenBackChoice.js";
 import { UpcomingHolidays } from "../components/availability/UpcomingHolidays.js";
 import type { HolidaySheetRequest } from "../components/availability/use-holiday-decision.js";
@@ -67,13 +74,20 @@ import {
   buildTrimExceptionAlongside,
   findConflictingException,
   isMetadataOnlyException,
+  regularServicesOn,
 } from "../components/availability/v2/exceptions-v2.js";
 import { describeV2Refusal, parseV2Conflict } from "../components/availability/v2/conflict-v2.js";
 import { getAlternateSchedules } from "../components/availability/v2/schedule-v2.js";
 import styles from "./AvailabilityV2Pages.module.css";
 
+interface ExceptionRequest extends HolidaySheetRequest {
+  /** Opens the next date of a set once this one is saved; the request settles after the last. */
+  readonly openNext?: () => void;
+}
+
 interface ExceptionServiceDraft {
   readonly base: DateExceptionServiceV2;
+  readonly times: LinkedTimes;
   readonly partyRange: PartyRangeDraft;
   readonly durationRules: DurationRuleDraft[];
 }
@@ -86,6 +100,7 @@ interface ExceptionDraft {
   openEnded: boolean;
   scheduleId: string;
   pacingCap: string;
+  /** `null` until a service is edited: the day then keeps following its regular hours. */
   services: ExceptionServiceDraft[] | null;
   guestMessage: string;
   staffNote: string;
@@ -94,10 +109,11 @@ interface ExceptionDraft {
 
 function toExceptionServiceDrafts(
   services: readonly DateExceptionServiceV2[] | null | undefined
-): ExceptionServiceDraft[] | null {
-  if (!services) return null;
+): ExceptionServiceDraft[] {
+  if (!services) return [];
   return services.map((svc) => ({
     base: svc,
+    times: editedTimesOf(svc),
     partyRange: partyRangeToDraft(svc.rules?.partyRange),
     durationRules: durationRulesToDraft(svc.rules?.durationRules),
   }));
@@ -120,11 +136,60 @@ function serializeExceptionService(item: ExceptionServiceDraft): DateExceptionSe
   const { rules: _baseRules, ...baseWithoutRules } = item.base;
   return {
     ...baseWithoutRules,
+    ...editedHoursOf(item.times),
     ...(rules ? { rules } : {}),
   };
 }
 
-function toException(draft: ExceptionDraft): DateException {
+/** What the form does not show of the exception being edited. */
+function keptOf(original: DateException | undefined) {
+  return original?.holidayKey ? { holidayKey: original.holidayKey } : {};
+}
+
+function keptReleaseOf(original: DateException | undefined) {
+  return original && original.kind !== "closed" && original.bookingOpensAt
+    ? { bookingOpensAt: original.bookingOpensAt }
+    : {};
+}
+
+/** What the day runs without this exception. */
+const regularOf = (draft: ExceptionDraft, config: AvailabilityConfigV2) =>
+  draft.startsOn
+    ? regularServicesOn(
+        config,
+        { startsOn: draft.startsOn, endsOn: draft.endsOn || draft.startsOn },
+        draft.original?.id
+      )
+    : { services: [], borrowed: false };
+
+/** The services the form shows: the edited ones, else the ones the day runs without this exception. */
+const shownServices = (draft: ExceptionDraft, config: AvailabilityConfigV2) =>
+  draft.services ??
+  (inheritsHours(draft, config) && regularOf(draft, config).borrowed
+    ? []
+    : toExceptionServiceDrafts(regularOf(draft, config).services));
+
+const pacingCapOf = (draft: ExceptionDraft) => {
+  const cap = Number(draft.pacingCap);
+  return cap > 0 && (draft.endsOn || draft.startsOn) === draft.startsOn ? cap : null;
+};
+
+/**
+ * Whether the exception is saved without hours of its own. It must say something, so hours left
+ * alone are only inherited beside a cap or a release time. A day that runs nothing has none to
+ * inherit, so a new exception saves the hours shown; one saved without hours stays that way.
+ */
+function inheritsHours(draft: ExceptionDraft, config: AvailabilityConfigV2): boolean {
+  const { original } = draft;
+  const special = original?.kind === "different_hours" ? original : null;
+  if (draft.services !== null) return false;
+  if (pacingCapOf(draft) === null && !special?.bookingOpensAt) return false;
+  const sameDates =
+    special?.startsOn === draft.startsOn && special.endsOn === (draft.endsOn || draft.startsOn);
+  return (sameDates && !special.services) || !regularOf(draft, config).borrowed;
+}
+
+function toException(draft: ExceptionDraft, config: AvailabilityConfigV2): DateException {
   if (draft.kind === "closed") {
     return {
       id: draft.id,
@@ -132,6 +197,7 @@ function toException(draft: ExceptionDraft): DateException {
       startsOn: draft.startsOn,
       endsOn: draft.endsOn || draft.startsOn,
       source: draft.original?.source ?? "manual",
+      ...keptOf(draft.original),
       ...(draft.guestMessage.trim() ? { guestMessage: draft.guestMessage.trim() } : {}),
       ...(draft.staffNote.trim() ? { staffNote: draft.staffNote.trim() } : {}),
     };
@@ -144,29 +210,40 @@ function toException(draft: ExceptionDraft): DateException {
       endsOn: draft.openEnded ? null : draft.endsOn || draft.startsOn,
       scheduleId: draft.scheduleId,
       source: draft.original?.source ?? "manual",
+      ...keptOf(draft.original),
+      ...keptReleaseOf(draft.original),
       ...(draft.guestMessage.trim() ? { guestMessage: draft.guestMessage.trim() } : {}),
       ...(draft.staffNote.trim() ? { staffNote: draft.staffNote.trim() } : {}),
     };
   }
-  const pacingNum = Number(draft.pacingCap);
-  const servicesPayload =
-    draft.services !== null
-      ? { version: 1 as const, services: draft.services.map(serializeExceptionService) }
-      : null;
+  const pacingCap = pacingCapOf(draft);
+  const servicesPayload = inheritsHours(draft, config)
+    ? null
+    : {
+        version: 1 as const,
+        services: shownServices(draft, config).map(serializeExceptionService),
+      };
   return {
     id: draft.id,
     kind: "different_hours",
     startsOn: draft.startsOn,
     endsOn: draft.endsOn || draft.startsOn,
     services: servicesPayload,
-    ...(pacingNum > 0 && (draft.endsOn || draft.startsOn) === draft.startsOn
-      ? { pacingCap: pacingNum }
-      : {}),
+    ...(pacingCap !== null ? { pacingCap } : {}),
     source: draft.original?.source ?? "manual",
+    ...keptOf(draft.original),
+    ...keptReleaseOf(draft.original),
     ...(draft.guestMessage.trim() ? { guestMessage: draft.guestMessage.trim() } : {}),
     ...(draft.staffNote.trim() ? { staffNote: draft.staffNote.trim() } : {}),
   };
 }
+
+/** The rows a save changes beside its own: the one an edit replaces, or `chosen` for a conflict. */
+const alongsideOf = (
+  draft: ExceptionDraft,
+  chosen: ClosureAlongsideV2 | undefined
+): ClosureAlongsideV2 | undefined =>
+  draft.original ? buildReplaceExceptionAlongside(draft.original) : chosen;
 
 /**
  * ADR-041 Concept 2 (Date exceptions): DateException CRUD (`closed`,
@@ -193,6 +270,7 @@ export function AvailabilityExceptionsPage() {
 
   // Pre-open drawer when navigated from Weekly Schedules "Apply to dates…"
   const requestedSchedule = params.get("useSchedule");
+  const servicesRef = useRef<HTMLDivElement>(null);
   const [draft, setDraft] = useState<ExceptionDraft | null>(() =>
     requestedSchedule && scope.isManager
       ? {
@@ -223,9 +301,14 @@ export function AvailabilityExceptionsPage() {
     tellCancelled: boolean;
     onDone?: () => void;
   } | null>(null);
-  const [holidayRequest, setHolidayRequest] = useState<HolidaySheetRequest | null>(null);
+  const [holidayRequest, setHolidayRequest] = useState<ExceptionRequest | null>(null);
   const [callListRuleId, setCallListRuleId] = useState<string | null>(null);
   const submitKeyRef = useRef<{ signature: string; key: string } | null>(null);
+  // The request the open drawer serves: cleared on cancel, so a save still in flight then does not
+  // open the next date.
+  const requestRef = useRef<ExceptionRequest | null>(null);
+  // The version our last save left, which the reloaded config can lag behind.
+  const savedVersionRef = useRef<{ venueId: string; version: number } | null>(null);
 
   const v2 = configQuery.data ?? null;
   const alternates = useMemo(() => (v2 ? getAlternateSchedules(v2.config) : []), [v2]);
@@ -242,7 +325,7 @@ export function AvailabilityExceptionsPage() {
     setErrorKind(null);
   };
 
-  const openNew = (preset?: Partial<ExceptionDraft>, request?: HolidaySheetRequest) => {
+  const openNew = (preset?: Partial<ExceptionDraft>, request?: ExceptionRequest) => {
     submitKeyRef.current = null;
     clearError();
     setConflictWith(null);
@@ -251,6 +334,7 @@ export function AvailabilityExceptionsPage() {
     setChoices({});
     setTellGivenBack(false);
     setHolidayRequest(request ?? null);
+    requestRef.current = request ?? null;
     setDraft({
       id: crypto.randomUUID(),
       kind: "closed",
@@ -266,6 +350,16 @@ export function AvailabilityExceptionsPage() {
     });
   };
 
+  /** Holidays are not adjacent, so each gets its own exception: saving one opens the next. */
+  const closeDates = (rows: readonly { date: string }[], request: HolidaySheetRequest) => {
+    const [first, ...rest] = rows;
+    if (!first) return;
+    openNew(
+      { kind: "closed", startsOn: first.date, endsOn: first.date },
+      rest.length > 0 ? { ...request, openNext: () => closeDates(rest, request) } : request
+    );
+  };
+
   const openEdit = (ex: DateException) => {
     submitKeyRef.current = null;
     clearError();
@@ -276,7 +370,8 @@ export function AvailabilityExceptionsPage() {
     setTellGivenBack(false);
     setHolidayRequest(null);
     setDraft({
-      id: ex.id,
+      // An edit saves a new exception and removes this one: the server never takes an id twice.
+      id: crypto.randomUUID(),
       kind: ex.kind,
       startsOn: ex.startsOn,
       endsOn: ex.endsOn ?? ex.startsOn,
@@ -284,7 +379,9 @@ export function AvailabilityExceptionsPage() {
       scheduleId: ex.kind === "use_schedule" ? ex.scheduleId : (alternates[0]?.id ?? ""),
       pacingCap: ex.kind === "different_hours" && ex.pacingCap ? String(ex.pacingCap) : "",
       services:
-        ex.kind === "different_hours" ? toExceptionServiceDrafts(ex.services?.services) : null,
+        ex.kind === "different_hours" && ex.services
+          ? toExceptionServiceDrafts(ex.services.services)
+          : null,
       guestMessage: ex.guestMessage ?? "",
       staffNote: ex.staffNote ?? "",
       original: ex,
@@ -301,6 +398,7 @@ export function AvailabilityExceptionsPage() {
     clearError();
     const pending = holidayRequest;
     setHolidayRequest(null);
+    requestRef.current = null;
     pending?.onSettled();
   };
 
@@ -311,8 +409,11 @@ export function AvailabilityExceptionsPage() {
   ) => {
     if (!scope.venueId || !v2) return;
     clearError();
+    const saved = savedVersionRef.current;
+    const expectedVersion =
+      saved?.venueId === scope.venueId ? Math.max(v2.version, saved.version) : v2.version;
     const signature = JSON.stringify({
-      expectedVersion: v2.version,
+      expectedVersion,
       exception,
       alongside: nextAlongside,
       decisions,
@@ -324,17 +425,18 @@ export function AvailabilityExceptionsPage() {
         : crypto.randomUUID();
     submitKeyRef.current = { signature, key: idempotencyKey };
     try {
-      await createClosure.mutateAsync({
+      const result = await createClosure.mutateAsync({
         venueId: scope.venueId,
         idempotencyKey,
         body: {
-          expectedVersion: v2.version,
+          expectedVersion,
           target: { kind: "exception", exception },
           ...(nextAlongside ? { alongside: nextAlongside } : {}),
           decisions,
           ...(tellGivenBack ? { tellGivenBackGuests: true } : {}),
         },
       });
+      savedVersionRef.current = { venueId: scope.venueId, version: result.version };
       submitKeyRef.current = null;
       const pending = holidayRequest;
       setHolidayRequest(null);
@@ -345,7 +447,9 @@ export function AvailabilityExceptionsPage() {
       setChoices({});
       setTellGivenBack(false);
       toast({ title: t("availabilityV2.exceptions.saved"), variant: "success" });
-      if (pending) {
+      if (pending?.openNext && requestRef.current === pending) {
+        pending.openNext();
+      } else if (pending) {
         void Promise.resolve(pending.afterSaved?.())
           .catch(() => {})
           .finally(() => pending.onSettled());
@@ -371,11 +475,15 @@ export function AvailabilityExceptionsPage() {
   };
 
   const handleReviewOrSave = async (overrideAlongside?: ClosureAlongsideV2) => {
-    if (!scope.venueId || !draft) return;
-    const candidate = toException(draft);
+    if (!scope.venueId || !draft || !v2) return;
+    const candidate = toException(draft, v2.config);
     const activeAlongside = overrideAlongside ?? alongside;
+    const sent = alongsideOf(draft, activeAlongside);
     if (!activeAlongside) {
-      const localConflict = findConflictingException(liveExceptions, candidate);
+      const localConflict = findConflictingException(
+        liveExceptions.filter((e) => e.id !== draft.original?.id),
+        candidate
+      );
       if (localConflict) {
         setConflictWith(localConflict);
         const span =
@@ -393,7 +501,7 @@ export function AvailabilityExceptionsPage() {
       const preview = await previewImpact.mutateAsync({
         venueId: scope.venueId,
         target: { kind: "exception", exception: candidate },
-        ...(activeAlongside ? { alongside: activeAlongside } : {}),
+        ...(sent ? { alongside: sent } : {}),
       });
       if (willHaveStepTwo(preview.groups, preview.givenBack)) {
         setAlongside(activeAlongside);
@@ -402,7 +510,7 @@ export function AvailabilityExceptionsPage() {
         setTellGivenBack(false);
         return;
       }
-      await commitException(candidate, activeAlongside, []);
+      await commitException(candidate, sent, []);
     } catch (err) {
       const conflict = parseV2Conflict(err);
       if (conflict?.kind === "exception_conflict") {
@@ -424,9 +532,13 @@ export function AvailabilityExceptionsPage() {
   };
 
   const handleConfirmStepTwo = async () => {
-    if (!draft || !impact) return;
-    const candidate = toException(draft);
-    await commitException(candidate, alongside, toDecisions(impact.groups, choices));
+    if (!draft || !impact || !v2) return;
+    const candidate = toException(draft, v2.config);
+    await commitException(
+      candidate,
+      alongsideOf(draft, alongside),
+      toDecisions(impact.groups, choices)
+    );
   };
 
   const handleRetryRefunds = async (ruleId: string) => {
@@ -496,9 +608,18 @@ export function AvailabilityExceptionsPage() {
   }
 
   const summaryByRule = new Map((summaries.data ?? []).map((s) => [s.ruleId, s] as const));
-  const candidate = draft ? toException(draft) : null;
+  const candidate = draft ? toException(draft, v2.config) : null;
+  const services = draft ? shownServices(draft, v2.config) : [];
+  const editService = (index: number, patch: Partial<ExceptionServiceDraft>) =>
+    draft &&
+    setDraft({
+      ...draft,
+      services: services.map((s, i) => (i === index ? { ...s, ...patch } : s)),
+    });
   const trimAlongside =
-    conflictWith && candidate ? buildTrimExceptionAlongside(conflictWith, candidate) : null;
+    conflictWith && candidate && !draft?.original
+      ? buildTrimExceptionAlongside(conflictWith, candidate)
+      : null;
   const canConfirmStepTwo = impact ? decisionsReady(impact.groups, choices) : false;
 
   return (
@@ -587,7 +708,7 @@ export function AvailabilityExceptionsPage() {
                               exception: ex,
                               mode: "single",
                               singleDate: ex.startsOn,
-                              tellCancelled: false,
+                              tellCancelled: true,
                             });
                           }}
                         >
@@ -603,7 +724,7 @@ export function AvailabilityExceptionsPage() {
                             exception: ex,
                             mode: "all",
                             singleDate: "",
-                            tellCancelled: false,
+                            tellCancelled: true,
                           });
                         }}
                       >
@@ -625,10 +746,7 @@ export function AvailabilityExceptionsPage() {
           today={scope.today}
           isManager={scope.isManager}
           onOpenDay={(date) => void navigate(availabilityPath({ view: "calendar", date }))}
-          onClose={(rows, _title, request) => {
-            const first = rows[0]?.date ?? scope.today;
-            openNew({ kind: "closed", startsOn: first, endsOn: first }, request);
-          }}
+          onClose={(rows, _title, request) => closeDates(rows, request)}
           onSpecialHours={(row, request) => {
             openNew({ kind: "different_hours", startsOn: row.date, endsOn: row.date }, request);
           }}
@@ -641,7 +759,7 @@ export function AvailabilityExceptionsPage() {
                 exception: match,
                 mode: "all",
                 singleDate: "",
-                tellCancelled: false,
+                tellCancelled: true,
                 onDone: then,
               });
             } else {
@@ -704,10 +822,12 @@ export function AvailabilityExceptionsPage() {
                     createClosure.isPending ||
                     (draft.kind === "use_schedule" && !draft.scheduleId) ||
                     (draft.kind === "different_hours" &&
-                      draft.services !== null &&
-                      draft.services.some(
-                        (s) => getServiceRulesDraftError(s.partyRange, s.durationRules) !== null
-                      ))
+                      ((services.length === 0 && !inheritsHours(draft, v2.config)) ||
+                        services.some(
+                          (s) =>
+                            editedHoursOf(s.times) === null ||
+                            getServiceRulesDraftError(s.partyRange, s.durationRules) !== null
+                        )))
                   }
                   onClick={() => void handleReviewOrSave()}
                 >
@@ -745,16 +865,19 @@ export function AvailabilityExceptionsPage() {
                   )}
                   {conflictWith && (
                     <div className={styles.rowActions}>
-                      <Button
-                        variant="secondary"
-                        size="sm"
-                        disabled={previewImpact.isPending || createClosure.isPending}
-                        onClick={() =>
-                          void handleReviewOrSave(buildReplaceExceptionAlongside(conflictWith))
-                        }
-                      >
-                        {t("availabilityV2.exceptions.replaceExisting")}
-                      </Button>
+                      {/* An edit already replaces one row; reopening a second is its own question. */}
+                      {!draft.original && (
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          disabled={previewImpact.isPending || createClosure.isPending}
+                          onClick={() =>
+                            void handleReviewOrSave(buildReplaceExceptionAlongside(conflictWith))
+                          }
+                        >
+                          {t("availabilityV2.exceptions.replaceExisting")}
+                        </Button>
+                      )}
                       {trimAlongside && (
                         <Button
                           variant="secondary"
@@ -864,45 +987,75 @@ export function AvailabilityExceptionsPage() {
                     onChange={(e) => setDraft({ ...draft, pacingCap: e.target.value })}
                   />
                 )}
-                {draft.kind === "different_hours" && draft.services !== null && (
-                  <Stack gap="sm">
-                    <Text variant="caption" color="secondary">
-                      {t("availabilityV2.serviceRules.exceptionServicesHeading")}
-                    </Text>
-                    {draft.services.map((item, idx) => {
-                      const serviceName =
-                        v2.config.venueServices.find((vs) => vs.id === item.base.venueServiceId)
-                          ?.name ?? item.base.venueServiceId;
-                      return (
-                        <Stack key={`${item.base.venueServiceId}-${idx}`} gap="xs">
-                          <Text variant="body">{serviceName}</Text>
-                          <ServicePartyAndDurationFields
-                            idScope={`exc-${item.base.venueServiceId}-${idx}`}
-                            partyRange={item.partyRange}
-                            onPartyRangeChange={(partyRange) =>
-                              setDraft({
-                                ...draft,
-                                services:
-                                  draft.services?.map((s, i) =>
-                                    i === idx ? { ...s, partyRange } : s
-                                  ) ?? null,
-                              })
-                            }
-                            durationRules={item.durationRules}
-                            onDurationRulesChange={(durationRules) =>
-                              setDraft({
-                                ...draft,
-                                services:
-                                  draft.services?.map((s, i) =>
-                                    i === idx ? { ...s, durationRules } : s
-                                  ) ?? null,
-                              })
-                            }
-                          />
-                        </Stack>
-                      );
-                    })}
-                  </Stack>
+                {draft.kind === "different_hours" && services.length === 0 && (
+                  <Text variant="caption" color="secondary">
+                    {t(
+                      inheritsHours(draft, v2.config)
+                        ? "availabilityV2.exceptions.staysClosed"
+                        : "availabilityV2.exceptions.noServices"
+                    )}
+                  </Text>
+                )}
+                {draft.kind === "different_hours" && services.length > 0 && (
+                  <div
+                    ref={servicesRef}
+                    role="group"
+                    aria-label={t("availabilityV2.serviceRules.exceptionServicesHeading")}
+                    tabIndex={-1}
+                  >
+                    <Stack gap="sm">
+                      <Text variant="caption" color="secondary">
+                        {t("availabilityV2.serviceRules.exceptionServicesHeading")}
+                      </Text>
+                      {services.map((item, idx) => {
+                        const serviceName =
+                          v2.config.venueServices.find((vs) => vs.id === item.base.venueServiceId)
+                            ?.name ?? item.base.venueServiceId;
+                        return (
+                          <Stack key={`${item.base.venueServiceId}-${idx}`} gap="xs">
+                            <div className={styles.rowActions}>
+                              <Text variant="body">{serviceName}</Text>
+                              {services.length > 1 && (
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  onClick={() => {
+                                    setDraft({
+                                      ...draft,
+                                      services: services.filter((_, i) => i !== idx),
+                                    });
+                                    // The pressed button goes with its row.
+                                    servicesRef.current?.focus();
+                                  }}
+                                >
+                                  {t("availability.editor.remove", { name: serviceName })}
+                                </Button>
+                              )}
+                            </div>
+                            <EditedTimesRow
+                              times={item.times}
+                              onChange={(times) => editService(idx, { times })}
+                              idScope={`exc-hours-${item.base.venueServiceId}-${idx}`}
+                              date={
+                                draft.endsOn === draft.startsOn && draft.startsOn
+                                  ? draft.startsOn
+                                  : undefined
+                              }
+                            />
+                            <ServicePartyAndDurationFields
+                              idScope={`exc-${item.base.venueServiceId}-${idx}`}
+                              partyRange={item.partyRange}
+                              onPartyRangeChange={(partyRange) => editService(idx, { partyRange })}
+                              durationRules={item.durationRules}
+                              onDurationRulesChange={(durationRules) =>
+                                editService(idx, { durationRules })
+                              }
+                            />
+                          </Stack>
+                        );
+                      })}
+                    </Stack>
+                  </div>
                 )}
                 <Input
                   label={t("availabilityV2.exceptions.guestMessage")}
