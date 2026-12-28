@@ -401,8 +401,9 @@ describe("BriefingPage", () => {
     it("names every table of a party on joined tables (#14380)", () => {
       mockBriefing({ data: [makeEntry({ joinedTableNames: ["Table 5", "Table 6"] })] });
       renderPage();
-      expect(screen.getByText("Table 5, Table 6")).toBeInTheDocument();
-      expect(screen.queryByText("Table 5")).not.toBeInTheDocument();
+      // One badge each: a badge never wraps, so a single long one would run off a phone's card.
+      expect(screen.getByText("Table 5")).toBeInTheDocument();
+      expect(screen.getByText("Table 6")).toBeInTheDocument();
     });
 
     it("renders reservation cards with guest info", () => {
