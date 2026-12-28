@@ -1,64 +1,34 @@
-import { MINUTES_PER_DAY, addDays, blockCoversDate, plannedDayV2 } from "@mbe/availability";
+import {
+  blockCoversDate,
+  blockedTablesFromDay,
+  expandSectionBlocks,
+  resolveDaySummaryV2,
+} from "@mbe/availability";
 import type { AvailabilityBlock, AvailabilityConfigV2 } from "@mbe/types";
 
 /**
- * The minute of `serviceDate` that a staff form's date and `HH:MM` time fall at, or `null` when
- * the booking belongs to another service day (or to none). Mirrors the engine's
- * `owningServiceDayV2`: the booking's own calendar date owns it when that day's planned services
- * are open then; otherwise the day before does, while its past-midnight service still runs
- * (12:30 AM Friday is minute 1470 of Thursday's service day). Closures and Tonight changes are
- * stripped first, so a block never changes which day owns the booking.
+ * Ids of the tables closed at `minute` of service day `serviceDate`, directly or with their
+ * section; with `endMinute`, at any point of a booking between the two (#14413, #14415). Resolved
+ * by the shared engine, as the server's check is, from the config the app already holds.
  */
-export function bookingMinuteOnServiceDay(
+export function closedTableIdsAt(
   config: AvailabilityConfigV2,
   timeZone: string,
+  tables: readonly { id: string; sectionId?: string | null }[],
   serviceDate: string,
-  date: string,
-  time: string
-): number | null {
-  const match = /^(\d{2}):(\d{2})$/.exec(time);
-  if (!match || !date) return null;
-  const minute = Number(match[1]) * 60 + Number(match[2]);
-  const isOpen = (day: string, at: number): boolean =>
-    plannedDayV2({ timezone: timeZone, config }, day).services.some(
-      (s) => s.opensAt <= at && at < s.closesAt
-    );
-  const owner =
-    [
-      { day: date, at: minute },
-      { day: addDays(date, -1), at: minute + MINUTES_PER_DAY },
-    ].find((c) => isOpen(c.day, c.at)) ?? null;
-  return owner && owner.day === serviceDate ? owner.at : null;
-}
-
-/**
- * Ids of tables a Tonight table block holds for `serviceDate` at `startMinute` of that
- * service day. Same test as the engine: `from <= start < to`. Read from the config the client
- * already has, so the staff form never fans a check out per table.
- */
-export function blockedTableIds(
-  blocks: readonly AvailabilityBlock[],
-  serviceDate: string,
-  startMinute: number | null
+  minute: number,
+  endMinute?: number
 ): ReadonlySet<string> {
-  const blocked = new Set<string>();
-  if (startMinute === null) return blocked;
-  for (const block of blocks) {
-    if (
-      block.deletedAt != null ||
-      block.source !== "tonight" ||
-      block.targetKind !== "table" ||
-      block.startsOn !== serviceDate
-    ) {
-      continue;
-    }
-    const from = block.window?.from ?? 0;
-    const to = block.window?.to ?? MINUTES_PER_DAY * 2;
-    if (from <= startMinute && startMinute < to) {
-      for (const id of block.tableIds) blocked.add(id);
-    }
+  const sections = new Map<string, string[]>();
+  for (const { id, sectionId } of tables) {
+    if (sectionId) sections.set(sectionId, [...(sections.get(sectionId) ?? []), id]);
   }
-  return blocked;
+  const availabilityBlocks = expandSectionBlocks(config.availabilityBlocks, sections);
+  const day = resolveDaySummaryV2(
+    { timezone: timeZone, config: { ...config, availabilityBlocks } },
+    serviceDate
+  );
+  return blockedTablesFromDay(day, minute, endMinute);
 }
 
 /**

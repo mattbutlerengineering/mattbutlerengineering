@@ -30,6 +30,8 @@ import {
 } from "../hooks/useWaitlist.js";
 import { useTables } from "../hooks/useTables.js";
 import { useSeatWaitlistEntry } from "../hooks/useSeatWaitlistEntry.js";
+import { useNow } from "../hooks/useNow.js";
+import { usePausedTableIds } from "../hooks/usePausedTableIds.js";
 import { useStaffTonight } from "../hooks/useStaffTonight.js";
 import { useIsManager } from "../hooks/useIsManager.js";
 import { WaitlistClosedNotice } from "../components/waitlist/WaitlistClosedNotice.js";
@@ -52,6 +54,7 @@ import { identityOf } from "../resource-identity/registry.js";
 import styles from "./WaitlistPage.module.css";
 
 const PARTY_SIZE_OPTIONS = [1, 2, 3, 4, 5, 6, 7, 8];
+const NO_TABLES: Table[] = [];
 
 /** The recognised guest plus what the phone field held before prefill, so Clear can restore it. */
 interface RecognisedGuest {
@@ -317,6 +320,7 @@ function AddToWaitlistForm({
 function WaitlistRow({
   entry,
   tables,
+  pausedTableIds,
   venueId,
   onNotified,
   onAlreadyNotified,
@@ -326,6 +330,8 @@ function WaitlistRow({
 }: {
   entry: WaitlistEntry;
   tables: Table[];
+  /** Never preselected, still there to pick (#14413). */
+  pausedTableIds: ReadonlySet<string>;
   venueId: string;
   onNotified: (entry: WaitlistEntry) => void;
   onAlreadyNotified: (entry: WaitlistEntry) => void;
@@ -341,8 +347,10 @@ function WaitlistRow({
   const [isSeating, setIsSeating] = useState(false);
 
   const availableTables = tablesThatFit(tables, entry.partySize);
-  const availableTableIds = availableTables.map((table) => table.id).join(",");
-  const [tableId, setTableId] = useState(() => availableTables[0]?.id ?? "");
+  const suggestedTableId = availableTables.find(({ id }) => !pausedTableIds.has(id))?.id ?? "";
+  const allPaused = availableTables.length > 0 && !suggestedTableId;
+  const [tableId, setTableId] = useState(suggestedTableId);
+  const [isHostPick, setIsHostPick] = useState(false);
 
   // useTables resolves asynchronously and independently of useWaitlist, so a
   // row typically mounts before table data arrives. Auto-select the first
@@ -350,12 +358,12 @@ function WaitlistRow({
   // member already picked themselves. Render-time derivation (React's
   // "adjusting state when a prop changes" pattern) rather than a
   // useEffect+setState sync, which would cause an extra render pass.
-  const [seenTableIds, setSeenTableIds] = useState(availableTableIds);
-  if (availableTableIds !== seenTableIds) {
-    setSeenTableIds(availableTableIds);
-    if (!tableId || !availableTables.some((table) => table.id === tableId)) {
-      setTableId(availableTables[0]?.id ?? "");
-    }
+  const keepsTable =
+    availableTables.some((table) => table.id === tableId) &&
+    (isHostPick || !pausedTableIds.has(tableId));
+  if (!keepsTable && tableId !== suggestedTableId) {
+    setTableId(suggestedTableId);
+    setIsHostPick(false);
   }
 
   const handleNotify = async () => {
@@ -470,7 +478,10 @@ function WaitlistRow({
             <Select
               label={t("waitlist.row.table")}
               value={tableId}
-              onChange={setTableId}
+              onChange={(id) => {
+                setTableId(id);
+                setIsHostPick(true);
+              }}
               disabled={isSeating}
               options={availableTables.map((table) => ({
                 value: table.id,
@@ -485,13 +496,18 @@ function WaitlistRow({
               {t("waitlist.row.noTables")}
             </Text>
           )}
+          {allPaused && !tableId && (
+            <Text variant="caption" color="secondary">
+              {t("waitlist.row.allPaused")}
+            </Text>
+          )}
           <Button
             variant="primary"
             size="sm"
             onClick={handleSeat}
             isLoading={isSeating}
             loadingText={t("waitlist.row.seating")}
-            disabled={availableTables.length === 0}
+            disabled={!tableId}
           >
             {t("waitlist.row.seat")}
           </Button>
@@ -553,6 +569,7 @@ export function WaitlistPage() {
   });
 
   const tonight = useStaffTonight(selectedVenueId);
+  const pausedTableIds = usePausedTableIds(tonight, tables ?? NO_TABLES, useNow());
   const isManager = useIsManager();
   const closingBlock = tonight.serviceDate
     ? waitlistClosingRule(tonight.blocks, tonight.serviceDate)
@@ -696,7 +713,8 @@ export function WaitlistPage() {
               <WaitlistRow
                 key={entry.id}
                 entry={entry}
-                tables={tables ?? []}
+                tables={tables ?? NO_TABLES}
+                pausedTableIds={pausedTableIds}
                 venueId={selectedVenueId ?? ""}
                 onNotified={handleNotified}
                 onAlreadyNotified={handleAlreadyNotified}

@@ -5,6 +5,7 @@ import { MemoryRouter } from "react-router";
 import { ApiClientError } from "@mbe/api-client";
 import type { FloorPlan, Table } from "@mbe/types";
 import { HostStandPage } from "./HostStandPage.js";
+import { DINNER_CONFIG } from "../utils/dinner-config.fixture.js";
 import { useChatFocus } from "../hooks/useChatFocus.js";
 
 const h = vi.hoisted(() => ({
@@ -15,6 +16,7 @@ const h = vi.hoisted(() => ({
   waitlist: vi.fn(),
   reservations: vi.fn(),
   serviceDate: { current: null as string | null },
+  tonight: { current: {} as object },
   statuses: vi.fn(),
   sse: vi.fn(),
   presence: vi.fn(),
@@ -64,7 +66,11 @@ vi.mock("../hooks/useTimeUpgrades.js", () => ({
   useAcknowledgeTimeUpgradeFollowUp: () => ({ mutateAsync: vi.fn(), isPending: false }),
 }));
 vi.mock("../hooks/useStaffTonight.js", () => ({
-  useStaffTonight: () => ({ serviceDate: h.serviceDate.current }),
+  useStaffTonight: () => ({
+    serviceDate: h.serviceDate.current,
+    config: null,
+    ...h.tonight.current,
+  }),
 }));
 vi.mock("../hooks/useSSESync.js", () => ({
   useTableStatuses: h.statuses,
@@ -837,6 +843,36 @@ describe("HostStandPage", () => {
       // Clicking the runner-up opens the same SeatDialog (host can pick runner-up or any other table)
       await userEvent.click(screen.getByRole("radio", { name: /T6/ }));
       expect(screen.getByRole("dialog", { name: "Seat Maya, party of 4, at T6" })).toBeTruthy();
+    });
+
+    it("does not suggest a table staff paused (#14413)", () => {
+      h.serviceDate.current = new Date().toISOString().slice(0, 10);
+      h.tonight.current = {
+        config: {
+          ...DINNER_CONFIG,
+          availabilityBlocks: [
+            {
+              id: "r1",
+              targetKind: "table",
+              tableIds: ["t4"],
+              startsOn: h.serviceDate.current,
+              endsOn: h.serviceDate.current,
+              repeatWeekdays: [],
+              excludedDates: [],
+              source: "tonight",
+            },
+          ],
+        },
+      };
+      try {
+        h.tables.mockReturnValue(ok([t6, t4, t2]));
+        h.waitlist.mockReturnValue(ok([maya]));
+        renderPage();
+        expect(screen.getByTestId("canvas").dataset.suggested).toBe("1:t6");
+      } finally {
+        h.serviceDate.current = null;
+        h.tonight.current = {};
+      }
     });
 
     it("updates suggestions when the host selects another waiting party", async () => {

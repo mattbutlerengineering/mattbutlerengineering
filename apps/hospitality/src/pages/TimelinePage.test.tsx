@@ -6,6 +6,7 @@ import { render, screen, fireEvent, waitFor, within, act } from "@testing-librar
 import { Link, MemoryRouter, useLocation } from "react-router";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { TimelinePage } from "./TimelinePage.js";
+import { DINNER_CONFIG } from "../utils/dinner-config.fixture.js";
 import { SHEET_BLOCK_SIZE } from "../components/timeline/sheet-size.js";
 import { useVenue } from "../contexts/VenueContext.js";
 import type { VenueContextValue } from "../contexts/VenueContext.js";
@@ -295,11 +296,13 @@ vi.mock("../components/timeline/WalkInDialog", async () => {
   return {
     WalkInDialog: ({
       tables,
+      pausedTableIds,
       venueId,
       onConfirm,
       onClose,
     }: {
       tables?: Table[];
+      pausedTableIds?: ReadonlySet<string>;
       venueId?: string;
       onConfirm: (data: {
         partySize: number;
@@ -312,7 +315,7 @@ vi.mock("../components/timeline/WalkInDialog", async () => {
     }) => {
       const [outcome, setOutcome] = useState("");
       return (
-        <div data-testid="walkin-dialog">
+        <div data-testid="walkin-dialog" data-paused={[...(pausedTableIds ?? [])].join(",")}>
           <button
             data-testid="walkin-confirm"
             onClick={() =>
@@ -748,6 +751,36 @@ describe("TimelinePage", () => {
     await waitFor(() => {
       expect(screen.getByText("Walk-in")).toBeDefined();
     });
+  });
+
+  it("tells the walk-in dialog which tables staff paused (#14413)", async () => {
+    const today = new Date().toLocaleDateString("en-CA", { timeZone: "America/New_York" });
+    vi.mocked(useStaffTonight).mockReturnValue({
+      serviceDate: today,
+      config: {
+        ...DINNER_CONFIG,
+        availabilityBlocks: [
+          {
+            id: "r1",
+            targetKind: "table",
+            tableIds: ["patio-1"],
+            startsOn: today,
+            endsOn: today,
+            repeatWeekdays: [],
+            excludedDates: [],
+            source: "tonight",
+          },
+        ],
+      },
+      blocks: [],
+      waitlistClosed: false,
+      summary: null,
+      readStatus: "ready",
+      refetch: () => undefined,
+    } as never);
+    renderPage();
+    fireEvent.click(screen.getByRole("button", { name: /walk-in/i }));
+    expect(screen.getByTestId("walkin-dialog").dataset.paused).toBe("patio-1");
   });
 
   it("opens walk-in dialog when walk-in button is clicked", async () => {

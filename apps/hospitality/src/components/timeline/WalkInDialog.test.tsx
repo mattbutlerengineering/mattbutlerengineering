@@ -886,6 +886,63 @@ describe("WalkInDialog", () => {
       );
     });
 
+    it("neither suggests nor preselects a table staff paused, but lets the host pick it (#14413)", () => {
+      render(<WalkInDialog {...defaultProps} pausedTableIds={new Set(["table-1"])} />);
+
+      expect(screen.getByTestId("suggested-tables")).not.toHaveTextContent("Table 1");
+      const field = screen.getByRole("combobox", { name: /table/i });
+      expect(field).toHaveTextContent("Table 2 (seats 4)");
+      fireEvent.click(field);
+      expect(screen.getByRole("option", { name: "Table 1 (seats 2)" })).toBeInTheDocument();
+    });
+
+    it("selects a table once a block that covered them all ends (#14413)", () => {
+      const ids = new Set(defaultProps.tables.map((table) => table.id));
+      const { rerender } = render(<WalkInDialog {...defaultProps} pausedTableIds={ids} />);
+      rerender(<WalkInDialog {...defaultProps} pausedTableIds={new Set()} />);
+
+      expect(screen.getByRole("combobox", { name: /table/i })).toHaveTextContent("Table 1");
+      expect(screen.getByRole("button", { name: /seat now/i })).toBeEnabled();
+    });
+
+    it("preselects nothing when every table that fits is paused (#14413)", () => {
+      const ids = new Set(defaultProps.tables.map((table) => table.id));
+      render(<WalkInDialog {...defaultProps} pausedTableIds={ids} />);
+
+      for (const { name } of defaultProps.tables) {
+        expect(screen.getByRole("combobox", { name: /table/i })).not.toHaveTextContent(name);
+      }
+
+      // Nothing is selected, so Seat now must not look ready, and it says why (#14413).
+      const seat = screen.getByRole("button", { name: /seat now/i });
+      expect(seat).toBeDisabled();
+      expect(seat).toHaveAccessibleDescription(/blocked/i);
+
+      fireEvent.click(screen.getByRole("combobox", { name: /table/i }));
+      fireEvent.click(screen.getByRole("option", { name: "Table 1 (seats 2)" }));
+      expect(seat).toBeEnabled();
+      expect(seat).not.toHaveAccessibleDescription(/blocked/i);
+    });
+
+    it("selects the best suggestion, not the smallest table, once a block ends (#14413)", () => {
+      const now = Date.now();
+      const soon = {
+        id: "r-soon",
+        date: "2026-12-15",
+        startTime: new Date(now + 20 * 60_000).toISOString(),
+        endTime: new Date(now + 110 * 60_000).toISOString(),
+        partySize: 2,
+        status: "CONFIRMED",
+        tableId: "table-1",
+      } as never;
+      const props = { ...defaultProps, reservations: [soon] };
+      const ids = new Set(defaultProps.tables.map((table) => table.id));
+      const { rerender } = render(<WalkInDialog {...props} pausedTableIds={ids} />);
+      rerender(<WalkInDialog {...props} pausedTableIds={new Set()} />);
+
+      expect(screen.getByRole("combobox", { name: /table/i })).toHaveTextContent("Table 2");
+    });
+
     it("avoids tables with conflicting upcoming bookings when reservations are passed", () => {
       const now = Date.now();
       render(

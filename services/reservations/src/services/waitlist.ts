@@ -6,6 +6,7 @@ import { inVenueTransaction } from "./in-venue-transaction.js";
 import { departuresOf } from "./departed-parties.js";
 import { bookableTableWhere } from "./bookable-tables.js";
 import { serviceDayStart } from "./current-service-day.js";
+import { pausedTableIds } from "./paused-tables.js";
 import {
   estimateWaitlistQueue,
   type EstimateHold,
@@ -68,17 +69,19 @@ interface EstimatorSnapshot {
   tables: EstimateTable[];
   reservations: EstimateReservation[];
   holds: EstimateHold[];
+  /** Tables staff paused: kept in `tables`, but no party is counted on to sit there. */
+  blockedTableIds: ReadonlySet<string>;
   settings: VenueSettings | null | undefined;
 }
 
 /**
  * Loads the venue's settings, active tables, live PENDING/CONFIRMED bookings
- * (including combination member tables), and active holds once for the
+ * (including combination member tables), active holds and paused tables once for the
  * multi-class DES queue estimator (`estimateWaitlistQueue`).
  */
 async function loadEstimatorSnapshot(venueId: string, now: Date): Promise<EstimatorSnapshot> {
   const lookahead = new Date(now.getTime() + LOOKAHEAD_MS);
-  const [venue, tables, rawReservations, rawHolds] = await Promise.all([
+  const [venue, tables, rawReservations, rawHolds, blockedTableIds] = await Promise.all([
     prisma.venue.findUnique({ where: { id: venueId }, select: { settings: true } }),
     prisma.table.findMany({ where: bookableTableWhere(venueId) }),
     prisma.reservation.findMany({
@@ -101,6 +104,7 @@ async function loadEstimatorSnapshot(venueId: string, now: Date): Promise<Estima
           include: { combination: { select: { members: { select: { tableId: true } } } } },
         })
       : Promise.resolve([]),
+    pausedTableIds(venueId, now),
   ]);
 
   const reservations: EstimateReservation[] = rawReservations.map((r) => {
@@ -135,6 +139,7 @@ async function loadEstimatorSnapshot(venueId: string, now: Date): Promise<Estima
     tables,
     reservations: await withoutDepartedParties(venueId, now, tables, reservations),
     holds,
+    blockedTableIds,
     settings: venue?.settings as VenueSettings | null | undefined,
   };
 }
