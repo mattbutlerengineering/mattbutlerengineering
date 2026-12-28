@@ -682,6 +682,11 @@ describe("POST /api/gen/public/venues/:slug/bot (#12949)", () => {
       "¿Lleva leche o pescado?",
       "Avez-vous des plats végétariens ?",
       "Il y a des crevettes dans la salade ?",
+      // Allergens inside a longer word, and short names for a diet.
+      "Is there buttermilk in the pancakes?",
+      "Is the bread wholewheat?",
+      "Do your wines have metabisulfites?",
+      "Do you have veggie options?",
     ];
     for (const content of prompts) {
       const res = await app.inject({

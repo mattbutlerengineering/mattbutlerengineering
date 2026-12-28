@@ -122,7 +122,7 @@ function isValidSlug(slug: string): boolean {
 
 /** Diets, which `namesAllergen` leaves out, in the booking page's languages and without accents. */
 const DIET_WORDS =
-  /gluten|dietary|intoler|vegan|vegetari|vegetalien|kosher|halal|(?<!\p{L})msg(?!\p{L})/u;
+  /gluten|dietary|intoler|vegan|veggie|vegetari|vegetalien|kosher|halal|(?<!\p{L})msg(?!\p{L})/u;
 
 export interface PublicAvailabilitySlot {
   readonly time: string;
