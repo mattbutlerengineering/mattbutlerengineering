@@ -78,10 +78,12 @@ export interface GenRouteConfig<TSchema extends z.ZodType> {
   readonly toolChoice?: GenRunnerConfig["toolChoice"];
   readonly failOnToolError?: boolean;
   /**
-   * ndjson only: serve identical requests from the Postgres spec cache. Only
-   * successful runs are stored; a hit replays the exact lines a miss streamed.
+   * ndjson only: serve identical requests from the Postgres spec cache. Setting
+   * it turns the cache on. A run that finished cleanly is stored only when this
+   * accepts its lines, so output the client rejects is never replayed; a hit
+   * replays the exact lines a miss streamed.
    */
-  readonly cache?: boolean;
+  readonly isCacheable?: (lines: readonly unknown[]) => boolean;
   /**
    * Send a `{type:"trace"}` line so a chat client can rate the turn. Off for routes whose
    * client reads every line as content.
@@ -490,7 +492,7 @@ export function createGenRoute<TSchema extends z.ZodType>(
           ? await config.getSystemPrompt(parsed, SYSTEM_PROMPT, request)
           : (config.systemPrompt ?? SYSTEM_PROMPT);
         const cacheKey =
-          config.cache && streamFormat === "ndjson"
+          config.isCacheable && streamFormat === "ndjson"
             ? genSpecCacheKey({
                 route: path,
                 messages,
@@ -793,7 +795,7 @@ export function createGenRoute<TSchema extends z.ZodType>(
               if (!emitted) throw emptyOutputError();
               // Only a run that finished cleanly reaches here: errors and the
               // maxOutputTokens truncation both throw out of runner.run above.
-              if (cacheKey) {
+              if (cacheKey && config.isCacheable?.(lines)) {
                 await putCachedSpec(cacheKey, lines).catch((err: unknown) => {
                   request.log.warn({ err }, "gen spec cache write failed");
                 });

@@ -85,6 +85,35 @@ function createTargetGuard(targetKey: string) {
   };
 }
 
+/**
+ * Whether the streamed elements pass the catalog check apps/gen applies. A run
+ * that fails it must not be cached: the same prompt would replay the same broken
+ * UI, to every user, without asking the model again. Stricter than the client,
+ * which repairs some shapes first: those are only regenerated, never replayed.
+ */
+function isCatalogValid(lines: readonly unknown[]): boolean {
+  // The render_component input schema guarantees this shape at runtime.
+  const elements = lines as readonly {
+    key: string;
+    parentKey?: string | null;
+    type: string;
+    props?: Record<string, unknown>;
+    visible?: unknown;
+  }[];
+  // The tree @json-render/react's flatToTree builds in the client.
+  const childrenOf = (key: string) =>
+    elements.filter((element) => element.parentKey === key).map((element) => element.key);
+  return catalog.validate({
+    root: elements.filter((element) => !element.parentKey).at(-1)?.key ?? "",
+    elements: Object.fromEntries(
+      elements.map(({ key, type, props, visible }) => [
+        key,
+        { type, props, visible, children: childrenOf(key) },
+      ])
+    ),
+  }).success;
+}
+
 // A single, side-effect-free render tool — unlike gen-agent's tool set, this
 // route never touches reservations/guests/tables, so it's safe to expose to
 // the public gen playground (apps/gen) with only a prompt as input.
@@ -152,7 +181,7 @@ export const genUiRoutes = createGenRoute({
   // ai@7 to retry the tool call on, so a tool-error can only ever mean the
   // generation failed outright. gen-agent (maxSteps 5) must NOT set this.
   failOnToolError: true,
-  cache: true,
+  isCacheable: isCatalogValid,
   toMessages: ({ prompt, context, target }: GenUiBody) => [
     {
       role: "user",
