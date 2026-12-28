@@ -1008,6 +1008,7 @@
     },
     "combinations": {
       "title": "Combinaisons de tables",
+      "otherPlanTable": "table absente de ce plan",
       "empty": "Aucune combinaison de tables pour le moment.",
       "active": "Active",
       "inactive": "Inactive",

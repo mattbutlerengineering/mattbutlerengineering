@@ -83,6 +83,49 @@ describe("computePreServiceNudges", () => {
     ]);
   });
 
+  it("ignores a later service's bookings while the next service is an earlier one", () => {
+    const withLunch: AvailabilityConfigV2 = {
+      ...config,
+      venueServices: [...config.venueServices, { id: "v0", name: "Lunch", position: 1 }],
+      weeklyScheduleServices: [
+        ...config.weeklyScheduleServices,
+        ...config.weeklyScheduleServices.map((s) => ({
+          ...s,
+          id: `lunch-${s.weekday}`,
+          venueServiceId: "v0",
+          opensAt: 660,
+          lastSeatingAt: 780,
+          closesAt: 840,
+          rules: { pacing: { covers: 10, windowMinutes: 60 } },
+        })),
+      ],
+    };
+    const result = computePreServiceNudges({
+      ...quiet,
+      config: withLunch,
+      now: new Date("2026-12-19T08:00:00.000Z"),
+      reservations: [booking({ partySize: 16, guest: { tags: ["vip"] } })],
+    });
+    expect(result).toEqual({ serviceKey: "2026-12-19:v0", nudges: [] });
+  });
+
+  it("counts the after-midnight bookings of a service that runs past midnight", () => {
+    const late: AvailabilityConfigV2 = {
+      ...config,
+      weeklyScheduleServices: config.weeklyScheduleServices.map((s) => ({
+        ...s,
+        closesAt: 1560,
+      })),
+    };
+    const result = computePreServiceNudges({
+      ...quiet,
+      config: late,
+      now: BEFORE_SERVICE,
+      reservations: [booking({ startTime: "2026-12-20T00:30:00.000Z", partySize: 24 })],
+    });
+    expect(result.nudges).toEqual([expect.objectContaining({ signal: "overbooking", count: 4 })]);
+  });
+
   it("does not count cancelled or no-show bookings toward overbooking", () => {
     const result = computePreServiceNudges({
       ...quiet,

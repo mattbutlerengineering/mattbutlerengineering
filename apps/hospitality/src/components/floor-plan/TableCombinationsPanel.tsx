@@ -124,7 +124,11 @@ export function TableCombinationsPanel({ venueId, tables }: TableCombinationsPan
               </div>
               <Text variant="caption" color="secondary">
                 {t("floorPlan.combinations.summary", {
-                  tables: combo.tableIds.map((id) => tableLabelById.get(id) ?? id).join(" + "),
+                  tables: combo.tableIds
+                    .map(
+                      (id) => tableLabelById.get(id) ?? t("floorPlan.combinations.otherPlanTable")
+                    )
+                    .join(" + "),
                   min: combo.minSeats,
                   max: combo.maxSeats,
                 })}

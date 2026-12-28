@@ -988,6 +988,7 @@
     },
     "combinations": {
       "title": "Table combinations",
+      "otherPlanTable": "table not on this plan",
       "empty": "No joinable table combinations yet.",
       "active": "Active",
       "inactive": "Inactive",
