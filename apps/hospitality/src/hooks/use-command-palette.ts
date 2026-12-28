@@ -1,4 +1,6 @@
 import { useState, useMemo, useCallback, createElement, type ReactNode } from "react";
+import { useTranslation } from "react-i18next";
+import type { TFunction } from "i18next";
 import type { CommandItem } from "@mattbutlerengineering/rialto";
 import type { NavSection } from "../nav-sections.js";
 import type { NavAction } from "../nav-actions.js";
@@ -37,18 +39,19 @@ function iconFor(id: string, resource: ResourceId | undefined): ReactNode {
     : createElement(UtilityIcon, { glyph: mark.glyph });
 }
 
-function sectionGroupName(section: NavSection): string {
-  return section.label ?? "Navigation";
+function sectionGroupName(section: NavSection, t: TFunction): string {
+  return section.label ?? t("commandPalette.navigationGroup");
 }
 
 function buildNavItems(
   sections: readonly NavSection[],
-  runAction: (action: NavAction) => void
+  runAction: (action: NavAction) => void,
+  t: TFunction
 ): CommandItem[] {
   const modKey =
     typeof navigator !== "undefined" && navigator.platform?.includes("Mac") ? "\u2318" : "Ctrl";
   return sections.flatMap((section) => {
-    const group = sectionGroupName(section);
+    const group = sectionGroupName(section, t);
     return section.items.map((item) => ({
       id: item.id,
       label: item.label,
@@ -62,13 +65,15 @@ function buildNavItems(
 
 function buildActionItems(
   runAction: (action: NavAction) => void,
-  toggleTheme: () => void
+  toggleTheme: () => void,
+  t: TFunction
 ): CommandItem[] {
+  const group = t("commandPalette.actionsGroup");
   return [
     {
       id: "action-new-reservation",
-      label: "New Reservation",
-      group: "Actions",
+      label: t("newReservation.title"),
+      group,
       icon: iconFor("action-new-reservation", "reservation"),
       // Carries the intent the Reservations page reads on arrival (architecture § Amendment
       // 2026-09-04) — landing on the Timeline left the operator to find the button themselves.
@@ -76,22 +81,22 @@ function buildActionItems(
     },
     {
       id: "action-walkin",
-      label: "Walk-in guest",
-      group: "Actions",
+      label: t("commandPalette.walkInGuest"),
+      group,
       icon: iconFor("action-walkin", "walkIn"),
       onSelect: () => runAction({ type: "route", path: "/timeline?walkin=true" }),
     },
     {
       id: "action-new-floor-plan",
-      label: "New Floor Plan",
-      group: "Actions",
+      label: t("floorPlan.newDialog.title"),
+      group,
       icon: iconFor("action-new-floor-plan", "floorPlan"),
       onSelect: () => runAction({ type: "route", path: availabilityPath({ view: "floorPlans" }) }),
     },
     {
       id: "action-toggle-theme",
-      label: "Toggle Theme",
-      group: "Actions",
+      label: t("commandPalette.toggleTheme"),
+      group,
       icon: iconFor("action-toggle-theme", undefined),
       onSelect: toggleTheme,
     },
@@ -100,12 +105,12 @@ function buildActionItems(
 
 /* ── Group ordering ─────────────────────────────── */
 
-function buildGroups(sections: readonly NavSection[]): string[] {
-  const sectionNames = sections.map(sectionGroupName);
+function buildGroups(sections: readonly NavSection[], t: TFunction): string[] {
+  const sectionNames = sections.map((section) => sectionGroupName(section, t));
   // "Actions" leads: on an empty query the palette opens on what a Host does, not where they go
   // (ux.md Flow 5). Section names follow, deduplicated in nav order.
   const unique = Array.from(new Set(sectionNames));
-  return ["Actions", ...unique];
+  return [t("commandPalette.actionsGroup"), ...unique];
 }
 
 /* ── Hook ───────────────────────────────────────── */
@@ -120,6 +125,7 @@ export function useCommandPalette({
   runAction,
   toggleTheme,
 }: UseCommandPaletteOptions): UseCommandPaletteResult {
+  const { t } = useTranslation();
   const [open, setOpen] = useState(false);
 
   // A resize can change what the page mounts under the palette, and what mounts takes focus from
@@ -132,11 +138,14 @@ export function useCommandPalette({
   }
 
   const items = useMemo(
-    () => [...buildNavItems(sections, runAction), ...buildActionItems(runAction, toggleTheme)],
-    [sections, runAction, toggleTheme]
+    () => [
+      ...buildNavItems(sections, runAction, t),
+      ...buildActionItems(runAction, toggleTheme, t),
+    ],
+    [sections, runAction, toggleTheme, t]
   );
 
-  const groups = useMemo(() => buildGroups(sections), [sections]);
+  const groups = useMemo(() => buildGroups(sections, t), [sections, t]);
 
   const stableSetOpen = useCallback((next: boolean) => {
     setOpen(next);

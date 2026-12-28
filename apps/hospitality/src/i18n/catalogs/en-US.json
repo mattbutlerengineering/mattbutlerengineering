@@ -6750,6 +6750,10 @@
     }
   },
   "commandPalette": {
+    "actionsGroup": "Actions",
+    "navigationGroup": "Navigation",
+    "walkInGuest": "Walk-in guest",
+    "toggleTheme": "Toggle Theme",
     "quickGroup": "Quick commands",
     "tonightLabel": "Tonight — view service summary",
     "pauseOnlineLabel": "Pause online {{minutes}} min",
