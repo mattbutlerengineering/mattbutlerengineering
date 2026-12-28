@@ -49,6 +49,8 @@ export const EndOfServiceSummarySchema = z.object({
   noShows: z.number().int().nonnegative(),
   /** Reserved for the Lost Demand Ledger (#9484); always null until it lands. */
   turnedAway: z.number().int().nonnegative().nullable(),
+  /** Average of every guest rating for the service date; null when none was left. */
+  averageRating: z.number().min(1).max(5).nullable().optional(),
   /** Booking channel attribution and deposit revenue breakdown (#12879). */
   attribution: ChannelAttributionSummarySchema.optional(),
 });

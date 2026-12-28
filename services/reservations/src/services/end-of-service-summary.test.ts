@@ -6,6 +6,7 @@ vi.mock("./database.js", async () => {
     prisma: {
       reservation: { groupBy: vi.fn(), findMany: vi.fn() },
       venue: { findUnique: vi.fn() },
+      guestFeedback: { aggregate: vi.fn(async () => ({ _avg: { rating: null } })) },
     },
   });
 });
@@ -158,6 +159,7 @@ describe("endOfServiceSummaryService.getSummary", () => {
       tableTurns: 3,
       noShows: 1,
       turnedAway: null,
+      averageRating: null,
       attribution: {
         directCovers: 6,
         directDepositCents: 15000,
@@ -180,6 +182,23 @@ describe("endOfServiceSummaryService.getSummary", () => {
     expect(summary).toMatchObject({ covers: 7, tableTurns: 1, noShows: 0 });
   });
 
+  it("averages every guest rating left on the service date, not only the low ones", async () => {
+    vi.mocked(prisma.guestFeedback.aggregate).mockResolvedValueOnce({
+      _avg: { rating: 3.5 },
+    } as never);
+
+    const summary = await endOfServiceSummaryService.getSummary({
+      venueId: "v1",
+      date: "2026-06-19",
+    });
+
+    expect(summary.averageRating).toBe(3.5);
+    expect(prisma.guestFeedback.aggregate).toHaveBeenCalledWith({
+      where: { venueId: "v1", reservation: { date: new Date("2026-06-19T00:00:00.000Z") } },
+      _avg: { rating: true },
+    });
+  });
+
   it("returns zeros for a quiet day", async () => {
     const summary = await endOfServiceSummaryService.getSummary({
       venueId: "v1",
@@ -196,7 +215,16 @@ describe("endOfServiceSummaryService.getSummary", () => {
     });
 
     expect(Object.keys(summary).sort()).toEqual(
-      ["attribution", "covers", "date", "noShows", "tableTurns", "turnedAway", "venueId"].sort()
+      [
+        "attribution",
+        "averageRating",
+        "covers",
+        "date",
+        "noShows",
+        "tableTurns",
+        "turnedAway",
+        "venueId",
+      ].sort()
     );
   });
 });

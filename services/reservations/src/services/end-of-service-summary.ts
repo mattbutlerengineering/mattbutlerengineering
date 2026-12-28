@@ -16,6 +16,8 @@ import { venueLocalDateString } from "./slot-rules.js";
  *   means the party was seated and served; CONFIRMED is still expected).
  * - tableTurns: COMPLETED reservations, one completed seating each.
  * - noShows: NO_SHOW reservations.
+ * - averageRating: every guest rating left on that date's reservations. Read from
+ *   the feedback rows, because only a low rating opens a recovery case.
  * - attribution: per-channel covers and held/applied deposit revenue for COMPLETED
  *   reservations, plus direct-channel totals (every guest-facing channel except staff).
  *
@@ -91,7 +93,7 @@ function summarizeAttribution(
 async function getSummary(params: GetEndOfServiceSummaryParams): Promise<EndOfServiceSummary> {
   const { venueId, date } = params;
   const serviceDate = new Date(`${date}T00:00:00.000Z`);
-  const [groups, completedRows] = await Promise.all([
+  const [groups, completedRows, ratings] = await Promise.all([
     prisma.reservation.groupBy({
       by: ["status"],
       where: { venueId, date: serviceDate },
@@ -106,6 +108,10 @@ async function getSummary(params: GetEndOfServiceSummaryParams): Promise<EndOfSe
         deposit: { select: { amountCents: true, status: true } },
       },
     }),
+    prisma.guestFeedback.aggregate({
+      where: { venueId, reservation: { date: serviceDate } },
+      _avg: { rating: true },
+    }),
   ]);
 
   const completed = groups.find((g) => g.status === "COMPLETED");
@@ -119,6 +125,7 @@ async function getSummary(params: GetEndOfServiceSummaryParams): Promise<EndOfSe
     noShows: noShow?._count ?? 0,
     // Filled by the Lost Demand Ledger (#9484).
     turnedAway: null,
+    averageRating: ratings._avg.rating,
     attribution: summarizeAttribution(completedRows),
   };
 }
