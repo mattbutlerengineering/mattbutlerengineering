@@ -6065,7 +6065,7 @@
       "itemName": "Nom du plat",
       "itemDescription": "Description",
       "price": "Prix ({{currency}})",
-      "priceInvalid": "Entrez un montant comme 12.50, avec au plus deux décimales.",
+      "priceInvalid": "Entrez un montant comme 12,50, avec au plus deux décimales.",
       "edit": "Modifier",
       "editAria": "Modifier {{name}}",
       "deleteItemAria": "Supprimer {{name}}",
