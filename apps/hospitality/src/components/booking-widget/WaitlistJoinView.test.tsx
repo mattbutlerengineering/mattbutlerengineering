@@ -741,6 +741,17 @@ describe("WaitlistJoinView alert windows (#14635)", () => {
     expect(offered()).toEqual(["day", "early", "prime", "late", "any", "allDay"]);
   });
 
+  it("keeps the widest choice when a guest picks before the hours arrive", async () => {
+    let arrive: (days: unknown) => void = () => undefined;
+    mockApi.availability.getOpenHours.mockReturnValue(new Promise((r) => (arrive = r)));
+    render(<WaitlistJoinView {...PROPS} />);
+    fireEvent.change(windowSelect(), { target: { value: "allDay" } });
+    await waitFor(() => expect(mockApi.availability.getOpenHours).toHaveBeenCalled());
+    arrive([{ date: PROPS.requestedDate, windows: [{ from: 17 * 60, to: 23 * 60 }] }]);
+    await waitFor(() => expect(offered()).toEqual(["early", "prime", "late", "any"]));
+    expect(windowSelect().value).toBe("any");
+  });
+
   it("leaves out times after the venue closes", async () => {
     openFor({ from: 17 * 60, to: 21 * 60 });
     render(<WaitlistJoinView {...PROPS} />);

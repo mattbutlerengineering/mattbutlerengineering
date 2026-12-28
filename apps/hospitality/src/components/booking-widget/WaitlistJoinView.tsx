@@ -165,6 +165,8 @@ export function WaitlistJoinView({
   const windowOptions = windowsFor(openHours);
   const chosenWindow =
     windowOptions.find((w) => w.id === windowId) ??
+    // Picked before the hours arrived: stay as wide as the day allows.
+    windowOptions.find((w) => windowId === "allDay" && w.id === "any") ??
     windowOptions.find((w) => w.id === "prime") ??
     windowOptions[0]!;
 
