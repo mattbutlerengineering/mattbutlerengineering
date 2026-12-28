@@ -93,7 +93,14 @@ function activeReservationForTable(
 
   const nowMs = now.getTime();
   // An occupied table belongs to the booking that starts nearest to when it was taken.
-  if (status === "OCCUPIED") return nearest(active, Date.parse(updatedAt) || nowMs);
+  if (status === "OCCUPIED") {
+    const takenAt = Date.parse(updatedAt);
+    if (Number.isNaN(takenAt)) return nearest(active, nowMs);
+    return nearest(
+      active.filter((r) => !(Date.parse(r.endTime) <= takenAt)),
+      takenAt
+    );
+  }
 
   const expected = active.filter(
     (r) => !r.leftTableIds?.includes(tableId) && !(Date.parse(r.endTime) < nowMs)

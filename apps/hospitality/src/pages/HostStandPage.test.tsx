@@ -995,6 +995,13 @@ describe("HostStandPage", () => {
         expect(drawer().getByText("Early Guest")).toBeInTheDocument();
       });
 
+      it("names nobody whose booking ended before the table was taken (#14367)", async () => {
+        await open([guest({ startTime: at(-420), endTime: at(-330) })], {
+          t1: { status: "OCCUPIED", updatedAt: at(-5) },
+        });
+        expect(drawer().queryByText("Elena Rostova")).toBeNull();
+      });
+
       it("shows the late guest who sits there, not the one due after them", async () => {
         const due = { id: "r2", startTime: at(-2), endTime: at(88), guestName: "Due Next" };
         await open([guest({ startTime: at(-60), endTime: at(5) }), guest(due)], {

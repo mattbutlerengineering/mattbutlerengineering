@@ -372,10 +372,15 @@ export const waitlistService = {
   /**
    * The waiting parties a free table, or free tables that join, fit right now, in line order: who
    * to call when a called party did not come (#14327). A table being cleared counts, because hosts
-   * call while it is reset. A venue that has set up no tables gets the whole list.
+   * call while it is reset. One that a called party is about to take does not (#14368). A venue that
+   * has set up no tables gets the whole list.
    */
   async listSeatableNow(venueId: string): Promise<WaitlistEntryData[]> {
-    const waiting = await this.listWaiting(venueId);
+    const inLine = await prisma.waitlistEntry.findMany({
+      where: { ...(await tonight(venueId)), status: { in: ["waiting", "notified"] } },
+      orderBy: { position: "asc" },
+    });
+    const waiting = inLine.filter((entry) => entry.status === "waiting");
     if (waiting.length === 0) return waiting;
     const now = new Date();
     const [snap, combinations] = await Promise.all([
@@ -396,19 +401,27 @@ export const waitlistService = {
       return estimateWaitlistQueue({ ...snap, tables, queue }).get(party.id) === 0;
     };
     const byId = new Map(snap.tables.map((table) => [table.id, table]));
-    return waiting.filter(
-      (party) =>
-        snap.tables.some(
-          (table) => partyFitsTable(table, party.partySize) && isFreeFor(table, party)
-        ) ||
-        combinations.some(
-          ({ minSeats, maxSeats, members }) =>
-            minSeats <= party.partySize &&
-            party.partySize <= maxSeats &&
-            members.length > 0 &&
-            members.every(({ tableId }) => isFreeFor(byId.get(tableId), party))
-        )
-    );
+    const taken = new Set<string>();
+    /** The smallest table, or tables that join, the party could take now. */
+    const tablesFor = (party: WaitlistEntryData): string[] | undefined =>
+      [
+        ...snap.tables
+          .filter((table) => partyFitsTable(table, party.partySize))
+          .sort((a, b) => a.capacity - b.capacity)
+          .map(({ id }) => [id]),
+        ...combinations
+          .filter((c) => c.minSeats <= party.partySize && party.partySize <= c.maxSeats)
+          .sort((a, b) => a.maxSeats - b.maxSeats)
+          .map(({ members }) => members.map(({ tableId }) => tableId)),
+      ].find(
+        (ids) =>
+          ids.length > 0 && ids.every((id) => !taken.has(id) && isFreeFor(byId.get(id), party))
+      );
+
+    for (const called of inLine.filter((entry) => entry.status === "notified")) {
+      for (const id of tablesFor(called) ?? []) taken.add(id);
+    }
+    return waiting.filter((party) => tablesFor(party) !== undefined);
   },
 
   /** Whether an open entry was left on the list from an earlier service day (#14326). */
