@@ -9,7 +9,7 @@ priority: [security, feature, ci-fix, audit]
 # Implement-queue profile — mattbutlerengineering
 
 The `idea-to-prod` [`implement-queue`](https://github.com/mattbutlerengineering/skills/blob/main/skills/implement-queue/SKILL.md)
-skill reads each section below as a **hook** ([history](../docs/agents/implement-queue-history.md)). `merge: auto` = Owner's standing consent (skills ADR-0087). Cloud sessions (#6332) clone the skills repo and read `skills/implement-queue/SKILL.md` by path.
+skill reads each section below as a **hook** ([history](../docs/agents/implement-queue-history.md)). `merge: auto` = Owner's standing consent (skills ADR-0087). Cloud sessions (#6332) fetch the skills repo at the commit pinned in `.claude/settings.json` (#14209), never its branch head, and read `skills/implement-queue/SKILL.md` by path.
 
 **Priority: Security > Features > CI fixes > Audit findings.** Security =
 `fix(security):` titles and Dependabot-sourced `ci-fix`. Red main is

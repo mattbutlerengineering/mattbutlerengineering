@@ -1,13 +1,24 @@
 {
   "extraKnownMarketplaces": {
     "skills": {
-      "source": { "source": "github", "repo": "mattbutlerengineering/skills" }
+      "source": {
+        "source": "github",
+        "repo": "mattbutlerengineering/skills",
+        "ref": "18e1b2b8c4546f1b82f739223d9495c549c999f2"
+      }
+    },
+    "mbe-reviewed": {
+      "source": {
+        "source": "github",
+        "repo": "mattbutlerengineering/mattbutlerengineering",
+        "sparsePaths": [".claude-plugin"]
+      }
     }
   },
   "enabledPlugins": {
     "idea-to-prod@skills": true,
-    "context7@claude-plugins-official": true,
-    "typescript-lsp@claude-plugins-official": true
+    "context7@mbe-reviewed": true,
+    "typescript-lsp@mbe-reviewed": true
   },
   "env": { "VITEST_MAX_WORKERS": "6" },
   "bashOutputMaxChars": 8000,
