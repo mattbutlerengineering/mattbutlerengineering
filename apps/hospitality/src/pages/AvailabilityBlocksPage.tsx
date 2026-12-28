@@ -59,6 +59,7 @@ import {
   hasBroaderClosure,
   toggleExcludedDate,
 } from "../components/availability/v2/blocks-v2.js";
+import { weekdaySummary } from "../components/availability/weekday-summary.js";
 import { ruleDate, ruleDates } from "../components/availability/rule-subjects.js";
 import { describeV2Refusal, parseV2Conflict } from "../components/availability/v2/conflict-v2.js";
 import { WEEKDAY_ORDER } from "../components/availability/v2/schedule-v2.js";
@@ -426,6 +427,14 @@ export function AvailabilityBlocksPage() {
     }
   };
 
+  const handleSkipDate = (block: AvailabilityBlock, date: string) => {
+    if (block.excludedDates.includes(date)) {
+      setSkipDateInputs((prev) => ({ ...prev, [block.id]: "" }));
+      return;
+    }
+    void handleToggleExcludedDate(block, date);
+  };
+
   const handleRetryRefunds = async (ruleId: string) => {
     if (!scope.venueId) return;
     clearError();
@@ -594,6 +603,7 @@ export function AvailabilityBlocksPage() {
                     {block.endsOn
                       ? ruleDates(block, format, t)
                       : `${ruleDate(block.startsOn, format)} · ${t("availabilityV2.blocks.untilReopen")}`}
+                    {isRepeating && ` · ${weekdaySummary(block.repeatWeekdays, format, t)}`}
                   </Text>
                   {isRepeating && scope.isManager && (
                     <Stack gap="xs">
@@ -610,9 +620,7 @@ export function AvailabilityBlocksPage() {
                           variant="secondary"
                           size="sm"
                           disabled={!skipDateInputs[block.id]}
-                          onClick={() =>
-                            void handleToggleExcludedDate(block, skipDateInputs[block.id] ?? "")
-                          }
+                          onClick={() => handleSkipDate(block, skipDateInputs[block.id] ?? "")}
                         >
                           {t("availabilityV2.blocks.skipDate")}
                         </Button>
