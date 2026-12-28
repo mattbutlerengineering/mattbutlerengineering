@@ -25,7 +25,7 @@ vi.mock("../components/manage-reservation/ChangeBookingDialog.js", () => ({
     onClose: () => void;
   }) => (
     <div>
-      <button type="button" onClick={() => onChanged({})}>
+      <button type="button" onClick={() => onChanged({ partySize: 5 })}>
         mock-change-done
       </button>
       <button type="button" onClick={onClose}>
@@ -617,6 +617,8 @@ describe("ManageReservationPage", () => {
 
       expect(await screen.findByText("Couldn't refresh your reservation")).toBeDefined();
       expect(screen.getByText("Jane Doe")).toBeDefined();
+      // The change was saved, so the page shows the new booking, not the old one.
+      expect(screen.getByText("5 guests")).toBeDefined();
       expect(screen.queryByText("Something went wrong")).toBeNull();
 
       mockFetch.mockResolvedValueOnce(

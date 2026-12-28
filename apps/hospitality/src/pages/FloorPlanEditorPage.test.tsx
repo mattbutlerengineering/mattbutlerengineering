@@ -583,7 +583,8 @@ describe("FloorPlanEditorPage", () => {
 
       await waitFor(() => {
         expect(screen.getByTestId("error-retry-banner")).toBeDefined();
-        expect(screen.getByText("Network error")).toBeDefined();
+        expect(screen.getByText(ERROR_COPY.unknown.detail)).toBeDefined();
+        expect(screen.queryByText("Network error")).toBeNull();
       });
     });
 
@@ -597,6 +598,8 @@ describe("FloorPlanEditorPage", () => {
       await act(() => queryClient.invalidateQueries());
       await waitFor(() => expect(screen.getByTestId("error-retry-banner")).toBeDefined());
       expect(screen.getByText("A1")).toBeDefined();
+      // In the app's words, not the raw error.
+      expect(screen.queryByText("offline")).toBeNull();
 
       mockGetById.mockRejectedValue(
         new ApiClientError(
@@ -627,7 +630,13 @@ describe("FloorPlanEditorPage", () => {
     });
 
     it("shows floor plan not found when floor plan is null", async () => {
-      mockGetById.mockRejectedValue(new Error("Floor plan not found"));
+      mockGetById.mockRejectedValue(
+        new ApiClientError(
+          { type: "about:blank", title: "Not Found", status: 404, detail: "no row" },
+          "GET",
+          "/x"
+        )
+      );
       renderPage();
 
       await waitFor(() => {
