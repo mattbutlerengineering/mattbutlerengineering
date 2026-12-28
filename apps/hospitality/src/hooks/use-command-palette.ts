@@ -72,7 +72,7 @@ function buildActionItems(
   return [
     {
       id: "action-new-reservation",
-      label: t("commandPalette.newReservation"),
+      label: t("newReservation.title"),
       group,
       icon: iconFor("action-new-reservation", "reservation"),
       // Carries the intent the Reservations page reads on arrival (architecture § Amendment
@@ -88,7 +88,7 @@ function buildActionItems(
     },
     {
       id: "action-new-floor-plan",
-      label: t("commandPalette.newFloorPlan"),
+      label: t("floorPlan.newDialog.title"),
       group,
       icon: iconFor("action-new-floor-plan", "floorPlan"),
       onSelect: () => runAction({ type: "route", path: availabilityPath({ view: "floorPlans" }) }),

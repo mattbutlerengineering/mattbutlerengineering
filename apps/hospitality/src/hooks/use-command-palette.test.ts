@@ -275,7 +275,7 @@ describe("useCommandPalette", () => {
       );
       const actions = result.current.items.filter((item) => item.id.startsWith("action-"));
       expect(actions.map((item) => item.label)).toEqual([
-        "Nueva reservación",
+        "Nueva reserva",
         "Cliente sin reservación",
         "Nuevo plano de sala",
         "Cambiar tema",

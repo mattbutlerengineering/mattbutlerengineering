@@ -6752,9 +6752,7 @@
   "commandPalette": {
     "actionsGroup": "Actions",
     "navigationGroup": "Navigation",
-    "newReservation": "New Reservation",
     "walkInGuest": "Walk-in guest",
-    "newFloorPlan": "New Floor Plan",
     "toggleTheme": "Toggle Theme",
     "quickGroup": "Quick commands",
     "tonightLabel": "Tonight — view service summary",
