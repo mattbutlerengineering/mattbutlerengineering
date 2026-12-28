@@ -2375,6 +2375,8 @@
     "call": "Appeler {{venue}}",
     "cancel": "Annuler la réservation",
     "cancelled": "Cette réservation a été annulée.",
+    "over": "Cette réservation est terminée.",
+    "bookAgain": "Réserver à nouveau",
     "change": {
       "title": "Modifier votre réservation",
       "cancel": "Annuler",

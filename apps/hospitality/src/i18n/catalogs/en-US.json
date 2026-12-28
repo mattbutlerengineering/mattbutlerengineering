@@ -2327,6 +2327,8 @@
     "call": "Call {{venue}}",
     "cancel": "Cancel Reservation",
     "cancelled": "This reservation has been cancelled.",
+    "over": "This reservation is over.",
+    "bookAgain": "Book again",
     "change": {
       "title": "Change your booking",
       "cancel": "Cancel",

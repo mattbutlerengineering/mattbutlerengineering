@@ -118,6 +118,9 @@ const validVenue = {
   tonightNote: null as string | null,
 };
 
+/** The fixtures' bookings are in June 2026: the page reads them before they are over. */
+const BEFORE_BOOKINGS = new Date("2026-06-01T12:00:00.000Z");
+
 const validReservation = {
   id: "res_1",
   date: "2026-06-15",
@@ -169,6 +172,11 @@ beforeEach(() => {
   mockSearchParams.delete("token");
   mockSearchParams.delete("rebook");
   mockUseVenuePolicy.mockReturnValue({ policy: null, currencyCode: null, isLoading: false });
+  vi.setSystemTime(BEFORE_BOOKINGS);
+});
+
+afterEach(() => {
+  vi.useRealTimers();
 });
 
 describe("ManageReservationPage", () => {
@@ -393,12 +401,12 @@ describe("ManageReservationPage", () => {
     // 1h out, inside the 2h free window → a late fee, evaluated the same way the staff
     // dialog's quote is (evaluateCancellationQuote), with initiator fixed to "guest" (a
     // manage-token cancel is never a staff cancel, whoever is signed in elsewhere).
-    const reservationStart = new Date(Date.now() + 60 * 60 * 1000);
+    const reservationStart = new Date(BEFORE_BOOKINGS.getTime() + 60 * 60 * 1000);
     const expectedQuote = evaluateCancellationQuote(
       policy,
       reservationStart,
       "usd",
-      undefined,
+      BEFORE_BOOKINGS,
       "guest"
     );
 
@@ -968,6 +976,26 @@ describe("ManageReservationPage change booking", () => {
     expect(screen.getAllByRole("link", { name: /call the oak table/i }).length).toBeGreaterThan(0);
   });
 
+  it("offers a new booking, not a change or cancel, once the booking is over (#14648)", async () => {
+    mockPayload({ status: "CONFIRMED", startTime: hoursFromNow(-20), endTime: hoursFromNow(-18) });
+    renderPage();
+    expect(await screen.findByText(enUS.manageReservation.over)).toBeDefined();
+    expect(screen.getByRole("link", { name: enUS.manageReservation.bookAgain })).toHaveAttribute(
+      "href",
+      expect.stringContaining("book/the-oak-table")
+    );
+    expect(screen.queryByRole("button", { name: /change booking/i })).toBeNull();
+    expect(screen.queryByRole("button", { name: enUS.manageReservation.cancel })).toBeNull();
+  });
+
+  it("keeps change and cancel while a late guest's table is still booked", async () => {
+    mockPayload({ status: "CONFIRMED", startTime: hoursFromNow(-0.5), endTime: hoursFromNow(1.5) });
+    renderPage();
+    expect(await screen.findByRole("button", { name: /change booking/i })).toBeDefined();
+    expect(screen.getByRole("button", { name: enUS.manageReservation.cancel })).toBeDefined();
+    expect(screen.queryByText(enUS.manageReservation.over)).toBeNull();
+  });
+
   it("tracks the live clock: the button hides once the cutoff passes while the page stays open", async () => {
     vi.useFakeTimers({ toFake: ["Date", "setInterval", "clearInterval"] });
     vi.setSystemTime(new Date("2026-06-01T00:00:00.000Z"));
@@ -1339,7 +1367,8 @@ describe("ManageReservationPage night-of layout", () => {
   it("keeps focus on Change booking when the venue's clock passes midnight mid-page (#14099)", async () => {
     vi.useFakeTimers({ toFake: ["Date", "setInterval", "clearInterval"] });
     vi.setSystemTime(new Date("2026-06-15T06:59:50.000Z")); // 23:59:50 PDT on the day
-    await renderLoaded(nightPayload(NIGHT));
+    // A 23:00 table: still booked after midnight, with the signal window closed.
+    await renderLoaded(nightPayload({ ...NIGHT, startTime: "2026-06-15T06:00:00.000Z" }));
     const changeButton = screen.getByRole("button", { name: "Change booking" });
     act(() => changeButton.focus());
     expect(changeButton).toHaveFocus();
