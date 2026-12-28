@@ -74,6 +74,7 @@ describe.skipIf(!DATABASE_URL)("floor plan lifecycle (real Postgres)", () => {
     await inVenue(async (tx) => {
       await tx.reservationHold.deleteMany({ where: { table: { venueId } } });
       await tx.reservation.deleteMany({ where: { venueId } });
+      await tx.tableCombination.deleteMany({ where: { venueId } });
       await tx.table.deleteMany({ where: { venueId } });
       await tx.floorPlan.deleteMany({ where: { venueId } });
       await tx.venue.deleteMany({ where: { id: venueId } });
@@ -95,6 +96,86 @@ describe.skipIf(!DATABASE_URL)("floor plan lifecycle (real Postgres)", () => {
       expect(first?.tables?.map((t) => t.name).sort()).toEqual(["T1-2", "T2-2"]);
       expect(second?.tables?.map((t) => t.name).sort()).toEqual(["T1-3", "T2-3"]);
       expect(first?.name).not.toBe(second?.name);
+    });
+  });
+
+  describe("clone keeps tables joined (#14578)", () => {
+    it("copies a join onto the copy's own tables, and leaves out one that reaches another plan", async () => {
+      const { planId, tableIds } = await planWithTables("Joined", ["J1", "J2", "J3"], true);
+      const { tableIds: elsewhere } = await planWithTables("Elsewhere", ["E1"]);
+      const join = (name: string, ids: string[], isActive = true) =>
+        inVenue((tx) =>
+          tx.tableCombination.create({
+            data: {
+              venueId,
+              name,
+              minSeats: 5,
+              maxSeats: 8,
+              isActive,
+              members: { create: ids.map((tableId) => ({ venueId, tableId })) },
+            },
+          })
+        );
+      await join("J1 + J2", [tableIds[0]!, tableIds[1]!]);
+      await join("J2 + J3", [tableIds[1]!, tableIds[2]!], false);
+      await join("J1 + E1", [tableIds[0]!, elsewhere[0]!]);
+
+      const copy = await asVenue(() => floorPlanService.clone(planId));
+
+      const copied = await inVenue((tx) =>
+        tx.tableCombination.findMany({
+          where: { members: { some: { table: { floorPlanId: copy!.id } } } },
+          include: { members: { include: { table: true } } },
+          orderBy: { name: "asc" },
+        })
+      );
+      expect(
+        copied.map((c) => ({
+          name: c.name,
+          seats: [c.minSeats, c.maxSeats],
+          isActive: c.isActive,
+          tables: c.members.map((m) => m.table.name).sort(),
+        }))
+      ).toEqual([
+        { name: "J1 + J2-2", seats: [5, 8], isActive: true, tables: ["J1-2", "J2-2"] },
+        { name: "J2 + J3-2", seats: [5, 8], isActive: false, tables: ["J2-2", "J3-2"] },
+      ]);
+    });
+  });
+
+  describe("one active plan per venue (#14579)", () => {
+    const activeIds = () =>
+      inVenue(async (tx) =>
+        (await tx.floorPlan.findMany({ where: { venueId, isActive: true } })).map((p) => p.id)
+      );
+
+    it("leaves one active when several people switch at the same moment", async () => {
+      const plans = await Promise.all(
+        ["S1", "S2", "S3"].map((name) => planWithTables(`Switch ${name}`, []))
+      );
+      for (let round = 0; round < 5; round += 1) {
+        await Promise.all(
+          plans.map(({ planId }) => asVenue(() => floorPlanService.setActive(planId, venueId)))
+        );
+        expect(await activeIds()).toHaveLength(1);
+      }
+    });
+
+    it("turns the old plan off when a plan is created or updated as active", async () => {
+      const created = await asVenue(() =>
+        floorPlanService.create({
+          venueId,
+          name: "Created active",
+          isActive: true,
+          layoutJson: { width: 800, height: 600 },
+        })
+      );
+      expect(await activeIds()).toEqual([created.id]);
+
+      const { planId } = await planWithTables("Updated active", []);
+      const updated = await asVenue(() => floorPlanService.update(planId, { isActive: true }));
+      expect(updated?.isActive).toBe(true);
+      expect(await activeIds()).toEqual([planId]);
     });
   });
 
