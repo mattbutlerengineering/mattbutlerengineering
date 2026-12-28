@@ -616,6 +616,7 @@ async function commitV2(tx: DbV2, input: CommitInputV2): Promise<SavedV2> {
                   today,
                   now,
                   timezone: state.timezone,
+                  sectionMembership: sectionsCache?.membership ?? state.sectionMembership,
                 })
               : null;
 
