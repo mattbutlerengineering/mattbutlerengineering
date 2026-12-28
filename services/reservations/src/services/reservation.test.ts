@@ -1260,7 +1260,7 @@ describe("reservationService", () => {
         notes: null,
         visitCount: 1,
         noShowCount: 1,
-        lastNoShowAt: startTime,
+        lastNoShowAt: null,
         lifetimeSpend: null,
         lastVisit: null,
         tags: null,
@@ -1296,7 +1296,11 @@ describe("reservationService", () => {
       expect(result!.status).toBe("NO_SHOW");
       expect(guestUpdate).toHaveBeenCalledWith({
         where: { id: "guest-1" },
-        data: { noShowCount: { increment: 1 }, lastNoShowAt: startTime },
+        data: { noShowCount: { increment: 1 } },
+      });
+      expect(guestUpdate).toHaveBeenCalledWith({
+        where: { id: "guest-1" },
+        data: { lastNoShowAt: startTime },
       });
       // The status CAS must go through the transaction client, not the
       // top-level prisma client, so both writes commit or roll back together.
@@ -1322,7 +1326,7 @@ describe("reservationService", () => {
         noShowCount: 0,
         lastNoShowAt: null,
         lifetimeSpend: null,
-        lastVisit: startTime,
+        lastVisit: null,
         tags: null,
         dietaryRestrictions: null,
         staffNotes: null,
@@ -1353,7 +1357,11 @@ describe("reservationService", () => {
       expect(result!.status).toBe("COMPLETED");
       expect(guestUpdate).toHaveBeenCalledWith({
         where: { id: "guest-1" },
-        data: { visitCount: { increment: 1 }, lastVisit: startTime },
+        data: { visitCount: { increment: 1 } },
+      });
+      expect(guestUpdate).toHaveBeenCalledWith({
+        where: { id: "guest-1" },
+        data: { lastVisit: startTime },
       });
       expect(prisma.reservation.updateMany).not.toHaveBeenCalled();
     });
