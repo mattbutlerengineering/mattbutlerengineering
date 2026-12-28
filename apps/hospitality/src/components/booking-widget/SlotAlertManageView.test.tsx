@@ -221,6 +221,21 @@ describe("SlotAlertManageView (#13122)", () => {
     expect(screen.getByRole("button", { name: /claim table/i })).toBeDefined();
   });
 
+  it("treats a claim link that matches no alert (404) as spent", async () => {
+    const api = makeApi();
+    api.publicVenue.slotAlertStatus.mockResolvedValueOnce(BASE_NOTIFIED);
+    api.publicVenue.claimSlotAlert.mockRejectedValueOnce(
+      apiError(404, "Not Found", "Slot alert not found")
+    );
+
+    renderView({ api, claimToken: "claim-tok-truncated" });
+    fireEvent.click(await screen.findByRole("button", { name: /claim table/i }));
+
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toMatch(/expired/i);
+    expect(screen.queryByRole("button", { name: /claim table/i })).toBeNull();
+  });
+
   it("calls onClaimed when claiming an active offer succeeds", async () => {
     const api = makeApi();
     const onClaimed = vi.fn();

@@ -183,7 +183,10 @@ export function SlotAlertManageView({
     } catch (err) {
       if (err instanceof ApiClientError && err.statusCode === 409) {
         setClaimOutcome({ kind: "already_claimed" });
-      } else if (err instanceof ApiClientError && err.statusCode === 410) {
+      } else if (
+        err instanceof ApiClientError &&
+        (err.statusCode === 410 || err.statusCode === 404)
+      ) {
         setClaimOutcome({ kind: "expired" });
       } else {
         setClaimOutcome({ kind: "error", message: describeApiError(err, t).detail });
