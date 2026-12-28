@@ -417,6 +417,19 @@ describe("TimelineGrid", () => {
       expect(screen.getByText("Open: res-2")).toBeInTheDocument();
     });
 
+    it("goes on from a booking opened by a click alone (#14530)", () => {
+      render(<OpenBooking />);
+      const grid = screen.getByRole("grid");
+      fireEvent.click(screen.getByTestId("reservation-res-2"));
+      fireEvent.keyDown(grid, { key: "ArrowRight" });
+      expect(screen.getByText("Open: res-3")).toBeInTheDocument();
+
+      fireEvent.keyDown(grid, { key: "Escape" });
+      fireEvent.click(screen.getByTestId("reservation-res-2"));
+      fireEvent.keyDown(grid, { key: "ArrowLeft" });
+      expect(screen.getByText("Open: res-1")).toBeInTheDocument();
+    });
+
     it("lets the details close after the arrow keys (#14530)", () => {
       render(<OpenBooking />);
       fireEvent.keyDown(screen.getByRole("grid"), { key: "ArrowRight" });

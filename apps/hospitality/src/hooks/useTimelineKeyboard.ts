@@ -42,14 +42,15 @@ export function useTimelineKeyboard({
         onMove?.(id);
       };
 
-      const currentIndex = focusedId
-        ? entries.findIndex((entry) => entry.reservationId === focusedId)
+      const fromId = focusedId ?? selectedId ?? null;
+      const currentIndex = fromId
+        ? entries.findIndex((entry) => entry.reservationId === fromId)
         : -1;
 
       switch (e.key) {
         case "ArrowRight":
           e.preventDefault();
-          if (focusedId !== null) {
+          if (fromId !== null) {
             const nextIdx = Math.min(currentIndex + 1, entries.length - 1);
             const next = entries[nextIdx];
             if (next) moveTo(next.reservationId);
@@ -61,7 +62,7 @@ export function useTimelineKeyboard({
 
         case "ArrowLeft":
           e.preventDefault();
-          if (focusedId !== null) {
+          if (fromId !== null) {
             const prevIdx = Math.max(currentIndex - 1, 0);
             const prev = entries[prevIdx];
             if (prev) moveTo(prev.reservationId);
@@ -73,7 +74,7 @@ export function useTimelineKeyboard({
 
         case "ArrowDown":
           e.preventDefault();
-          if (focusedId !== null) {
+          if (fromId !== null) {
             const current = entries[currentIndex];
             if (current) {
               // Entries run table by table; a table under a joined party has none of its own.
@@ -85,7 +86,7 @@ export function useTimelineKeyboard({
 
         case "ArrowUp":
           e.preventDefault();
-          if (focusedId !== null) {
+          if (fromId !== null) {
             const current = entries[currentIndex];
             if (current) {
               const prevRowEntries = entries.filter(
@@ -115,7 +116,7 @@ export function useTimelineKeyboard({
           break;
       }
     },
-    [entries, focusedId, onActivate, onMove]
+    [entries, focusedId, selectedId, onActivate, onMove]
   );
 
   return { focusedId, setFocusedId, handleKeyDown };
