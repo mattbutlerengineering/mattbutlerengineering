@@ -5,6 +5,7 @@ import type {
   PublicAvailabilityResponse,
   PublicOverflowAvailabilityResponse,
   PublicClosedDate,
+  PublicOpenHours,
   PublicSection,
   DateAvailability,
   ReservationHold,
@@ -273,6 +274,18 @@ export class AvailabilityClient {
       from: range.from,
       to: range.to,
     });
+  }
+
+  /** The hours a venue really keeps on each date in `from`..`to`, from the public route. */
+  async getOpenHours(
+    slug: string,
+    range: { from: string; to: string }
+  ): Promise<PublicOpenHours[]> {
+    const { data } = await this.client.call(publicAvailabilityEndpoints.hours, {
+      params: { slug },
+      query: { from: range.from, to: range.to },
+    });
+    return data;
   }
 
   /**

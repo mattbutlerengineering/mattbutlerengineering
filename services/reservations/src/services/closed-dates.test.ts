@@ -390,3 +390,55 @@ describe("availabilityService.getClosedDates", () => {
     expect(await availabilityService.getClosedDates(VENUE_ID, FROM, TO, 2)).toEqual([]);
   });
 });
+
+describe("getOpenHours (#14540)", () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"], now: FIXED_NOW });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  const openHours = async (scenario: Scenario) => {
+    stub(scenario);
+    const days = await availabilityService.getOpenHours(VENUE_ID, FROM, TO);
+    return new Map(days.map((d) => [d.date, d.windows]));
+  };
+
+  it("gives each date the hours the venue really keeps", async () => {
+    const hoursOn = await openHours({ name: "rows", rows: ROWS });
+
+    expect(hoursOn.size).toBe(28);
+    // A regular Monday: the gap between Lunch and Dinner counts as open, as in the weekly hours.
+    expect(hoursOn.get("2026-05-11")).toEqual([{ from: 660, to: 1320 }]);
+    // Closed for an hour in the evening.
+    expect(hoursOn.get("2026-05-15")).toEqual([
+      { from: 660, to: 1200 },
+      { from: 1260, to: 1320 },
+    ]);
+    // Dinner closed, Lunch still on.
+    expect(hoursOn.get("2026-05-16")).toEqual([{ from: 660, to: 840 }]);
+    // Special hours on a Sunday that is normally closed.
+    expect(hoursOn.get("2026-05-24")).toEqual([{ from: 1080, to: 1260 }]);
+    // Only online booking is off: the doors stay open.
+    expect(hoursOn.get("2026-05-21")).toEqual([{ from: 690, to: 870 }]);
+  });
+
+  it("gives no hours on a date the venue is shut", async () => {
+    const hoursOn = await openHours({ name: "rows", rows: ROWS });
+
+    for (const date of ["2026-05-03", "2026-05-12", "2026-05-14", "2026-05-27"]) {
+      expect(hoursOn.get(date)).toEqual([]);
+    }
+  });
+
+  it("says nothing about a venue that never set hours, but still reports a closure", async () => {
+    const hoursOn = await openHours({
+      name: "unset",
+      venue: { operatingHours: null },
+      rows: { availabilityBlocks: [block("blk-shut", "venue", "2026-05-14")] },
+    });
+
+    expect([...hoursOn]).toEqual([["2026-05-14", []]]);
+  });
+});

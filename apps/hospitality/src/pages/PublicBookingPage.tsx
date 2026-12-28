@@ -139,21 +139,18 @@ function PublicBookingPageContent() {
     retry: false,
   });
 
-  // Holidays and one-off closures, so the open-now chip does not contradict the calendar. From
-  // yesterday (its shift may run past midnight) through the week the chip looks ahead. Only
-  // all-day closures count: the feed also lists dates where just online booking is off.
-  const { data: closedDays } = useQuery({
-    queryKey: ["publicVenueClosedDays", venueSlug],
+  // Special hours and closures, so the open-now chip shows the hours the venue really keeps. From
+  // yesterday (its shift may run past midnight) through the week the chip looks ahead.
+  const { data: realHours } = useQuery({
+    queryKey: ["publicVenueOpenHours", venueSlug],
     queryFn: async () => {
       const today = getLocalDate(new Date(), venue!.ianaTimezone);
       if (!today) return {};
-      const dates = await publicApiClient.availability.getClosedDates(venueSlug as string, {
+      const days = await publicApiClient.availability.getOpenHours(venueSlug as string, {
         from: addDays(today, -1),
         to: addDays(today, 7),
       });
-      return Object.fromEntries(
-        dates.filter((d) => d.closure.allDay).map((d) => [d.date, null] as const)
-      );
+      return Object.fromEntries(days.map((d) => [d.date, d.windows] as const));
     },
     enabled: !!venueSlug && !!venue,
     retry: false,
@@ -347,7 +344,7 @@ function PublicBookingPageContent() {
 
           <div className={styles.details} data-region="details">
             <VenueHero
-              dateOverrides={closedDays}
+              dateOverrides={realHours}
               name={venue.name}
               profile={venueConfig?.profile}
               operatingHours={venue.operatingHours}

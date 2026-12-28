@@ -218,11 +218,28 @@ describe("VenueHero on a date the venue is closed", () => {
         operatingHours={hours}
         ianaTimezone="America/New_York"
         now={NOW}
-        dateOverrides={{ "2026-12-16": null }}
+        dateOverrides={{ "2026-12-16": [] }}
       />
     );
     expect(screen.queryByText(/Open now/)).not.toBeInTheDocument();
     expect(screen.getByText(/Opens tomorrow/)).toBeInTheDocument();
     expect(screen.queryByText("5:00 PM – 10:00 PM")).not.toBeInTheDocument();
+  });
+});
+
+describe("VenueHero on a date with changed hours (#14540)", () => {
+  it("follows tonight's hours, not the plain week", () => {
+    render(
+      <VenueHero
+        name="The Grand Table"
+        profile={profile}
+        operatingHours={hours}
+        ianaTimezone="America/New_York"
+        now={NOW}
+        dateOverrides={{ "2026-12-16": [{ from: 1020, to: 1200 }] }}
+      />
+    );
+    expect(screen.getByText(/Open now.*8:00 PM/)).toBeInTheDocument();
+    expect(screen.getByTestId("venue-today-hours")).toHaveTextContent("5:00 PM – 8:00 PM");
   });
 });

@@ -1,3 +1,4 @@
+import { openWindowsOf } from "@mbe/availability";
 import type { AvailabilityDaySummary, DaySchedule, OperatingHours } from "@mbe/types";
 import { isClosedDay } from "./closed-day.js";
 import { serviceMinuteOf, venueWallClock } from "./service-day.js";
@@ -170,70 +171,6 @@ function toLocalTime(serviceMinute: number): LocalTime {
   const minute = serviceMinute % MINUTES_PER_DAY;
   const pad = (n: number) => String(n).padStart(2, "0");
   return `${pad(Math.floor(minute / 60))}:${pad(minute % 60)}`;
-}
-
-interface MinuteSpan {
-  readonly from: number;
-  readonly to: number;
-}
-
-const overlaps = (a: MinuteSpan, b: MinuteSpan): boolean => a.from < b.to && b.from < a.to;
-
-/** `windows` with every one of `closures` taken out. */
-const without = (
-  windows: readonly MinuteSpan[],
-  closures: readonly MinuteSpan[]
-): readonly MinuteSpan[] =>
-  closures.reduce(
-    (left, closure) =>
-      left.flatMap(({ from, to }) =>
-        [
-          { from, to: Math.min(to, closure.from) },
-          { from: Math.max(from, closure.to), to },
-        ].filter((window) => window.from < window.to)
-      ),
-    windows
-  );
-
-/**
- * When the venue is open on a day: its services, less what is closed. The time between two
- * services counts as open, as in the weekly hours, unless closing a service made it.
- */
-function openWindowsOf(
-  services: NonNullable<AvailabilityDaySummary["services"]>,
-  closures: AvailabilityDaySummary["closures"]
-): readonly MinuteSpan[] {
-  const running = services.map((service) => {
-    const span = { from: service.opensAt, to: service.closesAt };
-    const closed = closures
-      .filter((c) => c.targetKind === "service" && c.venueServiceId === service.venueServiceId)
-      .map((c) => ({ from: Math.max(c.from, span.from), to: Math.min(c.to, span.to) }))
-      .filter((c) => c.from < c.to);
-    return { closed, open: without([span], closed) };
-  });
-  // A service closed all day is gone from `services`; its closure still marks its hours as closed.
-  const known = new Set(services.map((service) => service.venueServiceId));
-  const removed = closures
-    .filter((c) => c.targetKind === "service" && !known.has(c.venueServiceId ?? ""))
-    .map(({ from, to }) => ({ from, to }))
-    // A whole-day band has no hours: the service did not run that day, or an earlier block removed it.
-    .filter(({ from, to }) => from > 0 || to < MINUTES_PER_DAY);
-  const serviceClosures = [...running.flatMap(({ closed }) => closed), ...removed];
-  const joined = running
-    .flatMap(({ open }) => open)
-    .sort((a, b) => a.from - b.from)
-    .reduce<readonly MinuteSpan[]>((windows, next) => {
-      const last = windows.at(-1);
-      const gap = last && { from: last.to, to: next.from };
-      if (!last || !gap || (gap.from < gap.to && serviceClosures.some((c) => overlaps(c, gap)))) {
-        return [...windows, next];
-      }
-      return [...windows.slice(0, -1), { from: last.from, to: Math.max(last.to, next.to) }];
-    }, []);
-  return without(
-    joined,
-    closures.filter((c) => c.targetKind === "venue")
-  );
 }
 
 /**

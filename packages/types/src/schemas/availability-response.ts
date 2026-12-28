@@ -72,6 +72,17 @@ export const PublicAvailabilityDatesResponseSchema = z.object({
   data: z.array(PublicClosedDateSchema),
 });
 
+/** One date's real hours, in minutes past its midnight (over 1440 past the next one); none when shut. */
+export const PublicOpenHoursSchema = z.object({
+  date: z.string(),
+  windows: z.array(z.object({ from: z.number().int(), to: z.number().int() })),
+});
+
+/** `GET /public/v1/venues/:slug/availability/hours`. */
+export const PublicOpenHoursResponseSchema = z.object({
+  data: z.array(PublicOpenHoursSchema),
+});
+
 /** `GET /public/v1/venues/:slug/availability`. */
 export const PublicAvailabilityResponseSchema = z.object({
   data: z.array(TimeSlotSchema),
@@ -100,6 +111,7 @@ export const PublicOverflowAvailabilityResponseSchema = z.object({
   siblings: z.array(OverflowSiblingAvailabilitySchema),
 });
 
+export type PublicOpenHours = z.infer<typeof PublicOpenHoursSchema>;
 export type PublicClosedDate = z.infer<typeof PublicClosedDateSchema>;
 export type PublicAvailabilityDatesResponse = z.infer<typeof PublicAvailabilityDatesResponseSchema>;
 export type AvailabilityClosure = z.infer<typeof AvailabilityClosureSchema>;

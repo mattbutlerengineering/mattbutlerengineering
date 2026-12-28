@@ -8,6 +8,7 @@ import {
 import type { PublicAvailabilityDatesResponse, PublicMemberStatus } from "@mbe/types";
 import {
   PUBLIC_AVAILABILITY_MAX_WINDOW_MINUTES,
+  PublicAvailabilityDatesQuerySchema,
   PublicOverflowAvailabilityQuerySchema,
   createProblemDetails,
   effectiveMemberLeadDays,
@@ -402,6 +403,50 @@ export const publicAvailabilityRoutes: FastifyPluginAsync = async (fastify) => {
       }
     )
   );
+
+  registerEndpoint(fastify, publicAvailabilityEndpoints.hours, {
+    docs: {
+      summary: "List the real open hours in a range (public)",
+      description:
+        "The hours the venue really keeps on each date, after special hours and closures. A date it is shut has no windows; a venue that never set hours lists only its closures.",
+      tags: ["Public"],
+    },
+    preHandler: publicRateLimitHook,
+    handler: publicVenueScoped(
+      {
+        slug: (request) => request.params.slug,
+        notFound: (slug) => ({
+          title: "Venue Not Found",
+          detail: `No venue found with slug '${slug}'.`,
+        }),
+      },
+      async (request, reply) => {
+        const { slug } = request.params;
+        const { from, to } = PublicAvailabilityDatesQuerySchema.parse(request.query);
+
+        const venue = await venueService.getBySlug(slug);
+        if (!venue) {
+          return reply
+            .status(404)
+            .send(
+              createProblemDetails(404, "Venue Not Found", `No venue found with slug '${slug}'.`)
+            );
+        }
+
+        const rangeResult = validateDateRange(from, to, MAX_DATES_RANGE_DAYS);
+        if (!rangeResult.valid) {
+          return reply
+            .status(400)
+            .send(createProblemDetails(400, "Invalid Date Range", rangeResult.error ?? ""));
+        }
+
+        const data = await availabilityService.getOpenHours(venue.id, from, to, {
+          logger: request.log,
+        });
+        return { data };
+      }
+    ),
+  });
 
   registerEndpoint(fastify, publicAvailabilityEndpoints.overflow, {
     docs: { summary: "Get sister-venue overflow availability (public)", tags: ["Public"] },
