@@ -2118,7 +2118,7 @@
       "joinOpenNow": "Bonne nouvelle : une table est libre à cette heure. Revenez en arrière et choisissez l’heure pour la réserver.",
       "joinRefused": "Vous ne pouvez plus rejoindre la liste d’attente pour cette heure. Revenez en arrière et choisissez une autre heure.",
       "offerExpired": "Cette offre a expiré. Vous pouvez encore réserver une autre heure.",
-      "offerAlreadyClaimed": "Vous avez déjà réclamé cette table. Terminez la réservation sur l’appareil utilisé pour la réclamer. Si c’est déjà fait, tout est en ordre.",
+      "offerAlreadyClaimed": "Vous avez déjà réclamé cette table. Terminez la réservation sur l’appareil utilisé pour la réclamer. Si c’est déjà fait, tout est en ordre. Si le temps est écoulé, réservez de nouveau depuis la page de réservation.",
       "offerGone": "Cette table n’est plus disponible. Vous pouvez encore réserver une autre heure.",
       "offerGoneKeptPlace": "Quelqu’un d’autre a réservé cette table avant vous. Vous êtes toujours sur la liste d’attente, et nous vous enverrons un texto si une autre se libère à cette heure.",
       "claimFailedTitle": "Offre indisponible",
