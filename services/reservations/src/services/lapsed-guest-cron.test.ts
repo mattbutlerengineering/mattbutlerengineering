@@ -83,6 +83,8 @@ function makePrisma(
       $executeRawUnsafe: executeRawUnsafe,
       $queryRaw: queryRaw,
       guest: { findMany: txGuestFindMany },
+      // No guest here is booked to come back.
+      reservation: { findMany: vi.fn().mockResolvedValue([]) },
     });
   });
 

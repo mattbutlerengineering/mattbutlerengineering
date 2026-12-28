@@ -3,6 +3,7 @@ import type { Guest, LapsingGuest, VenueSettings } from "@mbe/types";
 import type { Prisma, PrismaClient } from "../generated/prisma/index.js";
 import type { NotificationDispatcher } from "../notifications/index.js";
 import type { LapsedGuestScanDeps } from "./lapsed-guest-scan.js";
+import { findLapseCandidates, withoutUpcomingBooking } from "./lapse-candidates.js";
 import { runLapsedGuestScan } from "./lapsed-guest-scan.js";
 import { inVenueTransaction } from "./in-venue-transaction.js";
 import { assumeAppRole } from "./assume-app-role.js";
@@ -17,9 +18,6 @@ import {
 const DEFAULT_STARTUP_DELAY_MS = 60_000;
 const DAY_MS = 24 * 60 * 60 * 1000;
 const DEFAULT_INTERVAL_MS = DAY_MS;
-
-/** Minimum visit count for a guest to qualify for lapse detection. */
-const LAPSE_MIN_VISIT_COUNT = 3;
 
 /** Safety cap on automatic win-back dispatches per venue per scan cycle (#12879). */
 const DEFAULT_MAX_AUTO_WIN_BACK_PER_RUN = 25;
@@ -106,59 +104,7 @@ export function findGuestsForVenue(
   prisma: PrismaClient,
   venueId: string
 ): ReturnType<LapsedGuestScanDeps["findGuestsForScan"]> {
-  return inVenueTransaction(prisma, venueId, async (tx) => {
-    return tx.guest.findMany({
-      where: {
-        venueId,
-        visitCount: { gte: LAPSE_MIN_VISIT_COUNT },
-        lastVisit: { not: null },
-      },
-      select: {
-        id: true,
-        name: true,
-        email: true,
-        phone: true,
-        communicationPreference: true,
-        reservations: {
-          where: { status: "COMPLETED" },
-          select: { startTime: true },
-          orderBy: { startTime: "asc" },
-        },
-      },
-    });
-  });
-}
-
-/**
- * Drops guests already booked to come back: "it's been a while" would be wrong for them. Matched
- * on contact details as well as the guest link, which a public widget booking does not carry.
- */
-async function withoutUpcomingBooking<
-  G extends { id: string; email: string | null; phone: string | null },
->(tx: Prisma.TransactionClient, venueId: string, guests: G[], now: Date): Promise<G[]> {
-  const present = (values: (string | null)[]) => values.filter((v): v is string => Boolean(v));
-  const upcoming = await tx.reservation.findMany({
-    where: {
-      venueId,
-      status: { in: ["PENDING", "CONFIRMED"] },
-      startTime: { gt: now },
-      OR: [
-        { guestId: { in: guests.map((g) => g.id) } },
-        { guestEmail: { in: present(guests.map((g) => g.email)), mode: "insensitive" } },
-        { guestPhone: { in: present(guests.map((g) => g.phone)) } },
-      ],
-    },
-    select: { guestId: true, guestEmail: true, guestPhone: true },
-  });
-  const ids = new Set(present(upcoming.map((r) => r.guestId)));
-  const emails = new Set(present(upcoming.map((r) => r.guestEmail)).map((e) => e.toLowerCase()));
-  const phones = new Set(present(upcoming.map((r) => r.guestPhone)));
-  return guests.filter(
-    (g) =>
-      !ids.has(g.id) &&
-      !(g.email && emails.has(g.email.toLowerCase())) &&
-      !(g.phone && phones.has(g.phone))
-  );
+  return findLapseCandidates(prisma, venueId);
 }
 
 /**

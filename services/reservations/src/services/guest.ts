@@ -14,6 +14,7 @@ import { paginate, toPaginationMeta, isPrismaNotFound } from "@mbe/database";
 import { Prisma } from "../generated/prisma/index.js";
 import { inVenueTransaction } from "./in-venue-transaction.js";
 import { prisma } from "./database.js";
+import { findLapseCandidates } from "./lapse-candidates.js";
 import { runLapsedGuestScan, type LapsedGuestScanDeps } from "./lapsed-guest-scan.js";
 import { buildGuestUpdateData } from "./guest-identity.js";
 import { assessGuestReliability } from "./guest-reliability.js";
@@ -604,22 +605,7 @@ export const guestService = {
     emitLapsingGuests: LapsedGuestScanDeps["emitLapsingGuests"]
   ): Promise<LapsingGuest[]> {
     return runLapsedGuestScan(venueId, {
-      findGuestsForScan: (vid) =>
-        prisma.guest.findMany({
-          where: { venueId: vid, visitCount: { gte: 3 }, lastVisit: { not: null } },
-          select: {
-            id: true,
-            name: true,
-            email: true,
-            phone: true,
-            communicationPreference: true,
-            reservations: {
-              where: { status: "COMPLETED" },
-              select: { startTime: true },
-              orderBy: { startTime: "asc" },
-            },
-          },
-        }),
+      findGuestsForScan: (vid) => findLapseCandidates(prisma, vid),
       emitLapsingGuests,
     });
   },
