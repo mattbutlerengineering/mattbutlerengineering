@@ -88,9 +88,13 @@ function windowsFor(hours: PublicOpenHours["windows"] | undefined) {
   if (open.length === 0) return [...SLOT_ALERT_WINDOWS];
   const has = (id: SlotAlertWindowId) => open.some((w) => w.id === id);
   const evenings = (["early", "prime", "late"] as const).filter(has).length;
-  // A wider window is a choice of its own only when it covers more than one of the others.
+  // Only "any time" reaches a table after 11 PM, and past midnight (#14638).
+  const lateNight = hours.some((h) => h.to > 23 * 60);
+  // A wider window is otherwise a choice of its own only when it covers more than one of the others.
   return open.filter(
-    (w) => !(w.id === "any" && evenings < 2) && !(w.id === "allDay" && !(has("day") && has("any")))
+    (w) =>
+      !(w.id === "any" && evenings < 2) &&
+      !(w.id === "allDay" && !lateNight && !(has("day") && has("any")))
   );
 }
 
