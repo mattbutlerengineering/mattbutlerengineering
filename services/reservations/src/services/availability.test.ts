@@ -948,7 +948,7 @@ describe("availabilityService.getAvailableDates", () => {
       date: "2026-05-05",
       hasAvailability: false,
       slotCount: 0,
-      closure: { message: "Closed for a private event" },
+      closure: { message: "Closed for a private event", allDay: true },
     });
     expect(dates[1]).not.toHaveProperty("closure");
     expect(dates[1]!.hasAvailability).toBe(true);

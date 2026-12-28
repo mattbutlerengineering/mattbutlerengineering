@@ -4,7 +4,7 @@ import { Button, Heading, Text } from "@mattbutlerengineering/rialto";
 import type { OperatingHours, VenueProfile } from "@mbe/types";
 import { useVenueFormat } from "../../hooks/useVenueFormat.js";
 import { directionsUrl } from "./directionsUrl.js";
-import { getLocalWeekday, getOpenStatus } from "./openNow.js";
+import { getLocalDate, getLocalWeekday, getOpenStatus, type DateOverrides } from "./openNow.js";
 import styles from "./VenueHero.module.css";
 
 const WEEK = [
@@ -22,6 +22,8 @@ export interface VenueHeroProps {
   profile?: VenueProfile;
   operatingHours: OperatingHours | null;
   ianaTimezone: string;
+  /** Dates that differ from the weekly hours: `null` is closed all day. */
+  dateOverrides?: DateOverrides;
   /** Clock for the open-now chip; tests pin it. */
   now?: Date;
 }
@@ -31,7 +33,14 @@ export interface VenueHeroProps {
  * when, and how to get there. Every piece renders only when the venue has the data, so a venue
  * with an empty profile shows exactly what it showed before (plus hours, once it has them).
  */
-export function VenueHero({ profile, name, operatingHours, ianaTimezone, now }: VenueHeroProps) {
+export function VenueHero({
+  profile,
+  name,
+  operatingHours,
+  ianaTimezone,
+  dateOverrides = {},
+  now,
+}: VenueHeroProps) {
   const { t } = useTranslation();
   const [tick, setTick] = useState(() => now ?? new Date());
   const [hoursExpanded, setHoursExpanded] = useState(false);
@@ -68,7 +77,7 @@ export function VenueHero({ profile, name, operatingHours, ianaTimezone, now }: 
 
   let status: string | null = null;
   if (hasHours) {
-    const open = getOpenStatus(operatingHours, ianaTimezone, clock);
+    const open = getOpenStatus(operatingHours, ianaTimezone, clock, dateOverrides);
     if (open.state === "open") {
       status = t("publicBooking.venue.status.open", {
         time: format.formatLocalTime(open.closesAt),
@@ -94,7 +103,9 @@ export function VenueHero({ profile, name, operatingHours, ianaTimezone, now }: 
     const today = getLocalWeekday(clock, ianaTimezone);
     if (today) {
       const todaySchedule = operatingHours[today];
-      const todayClosed = !todaySchedule || todaySchedule.closed === true;
+      const date = getLocalDate(clock, ianaTimezone);
+      const closedToday = date !== null && dateOverrides[date] === null;
+      const todayClosed = closedToday || !todaySchedule || todaySchedule.closed === true;
       todayHoursText = todayClosed
         ? t("publicBooking.venue.closed")
         : `${format.formatLocalTime(todaySchedule.open)} – ${format.formatLocalTime(todaySchedule.close)}`;
