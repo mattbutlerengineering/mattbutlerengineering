@@ -1140,6 +1140,28 @@ describe("usePlaygroundSession", () => {
       expect(mockSend).toHaveBeenNthCalledWith(2, "draw a table");
     });
 
+    it("does not carry a failed live refine into the retry of a selected history entry", () => {
+      const currentSpec = { type: "Card", children: [] } as unknown as Spec;
+      specsApiState = {
+        specs: [makeStoredSpec({ id: "s1", prompt: "draw a table" })],
+        isLoading: false,
+      };
+      genStreamState = {
+        ...genStreamState,
+        spec: currentSpec,
+        error: new Error("Model returned no UI"),
+        isStreaming: false,
+      };
+      const { result } = renderHook(() => usePlaygroundSession());
+
+      act(() => result.current.refine());
+      act(() => result.current.submit("make it blue"));
+      act(() => result.current.selectHistory("s1"));
+      act(() => result.current.retry());
+
+      expect(mockSend).toHaveBeenNthCalledWith(2, "draw a table");
+    });
+
     it("saves kind generate (not recover) after a transport-error retry", async () => {
       const err = new Error("Request failed: Unauthorized");
       genStreamState = { ...genStreamState, error: err, isStreaming: false };
