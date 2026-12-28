@@ -5,8 +5,6 @@ import { minutesOfDayIn, serviceMinuteOf, venueDate } from "./service-day.js";
 /**
  * The service day "tonight" means right now (ADR-029). The rule is the engine's, shared with the
  * reservations service; this only adapts the dashboard's `(config, timeZone, now)` call shape.
- * Unlike `bookingMinuteOnServiceDay` in `tonight-blocks.ts`, which mirrors the engine's
- * instant-based `owningServiceDayV2` for calendar-date input.
  */
 export function currentServiceDate(
   config: AvailabilityConfigV2,

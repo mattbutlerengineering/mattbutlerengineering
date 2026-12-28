@@ -26,7 +26,7 @@ import { isOtherPartySizeInvalid } from "../../utils/party-size.js";
 import { useStaffBookingCheck } from "../../hooks/useStaffBookingCheck.js";
 import { useOpenTimes } from "../../hooks/useOpenTimes.js";
 import { useStaffTonight } from "../../hooks/useStaffTonight.js";
-import { blockedTableIds, bookingMinuteOnServiceDay } from "../../utils/tonight-blocks.js";
+import { closedTableIdsAt } from "../../utils/tonight-blocks.js";
 import { useApiClient } from "../../hooks/useApiClient.js";
 import { FilledField } from "../form-chat/FilledField.js";
 import { FormChatPanel } from "../form-chat/FormChatPanel.js";
@@ -220,24 +220,14 @@ export function NewReservationDialog({
   const needsOverride = check.verdict?.kind === "soft";
   const trimmedReason = overrideReason.trim();
 
-  // Blocked tables come from the Tonight rules the app already holds, never a per-table check.
-  const blockedIds = useMemo(
-    () =>
-      tonight.serviceDate && tonight.config
-        ? blockedTableIds(
-            tonight.blocks,
-            tonight.serviceDate,
-            bookingMinuteOnServiceDay(
-              tonight.config,
-              timeZone,
-              tonight.serviceDate,
-              serviceDayCalendarDate(tonight.config, timeZone, date, startTime),
-              startTime
-            )
-          )
-        : NO_BLOCKED,
-    [tonight.serviceDate, tonight.config, tonight.blocks, timeZone, date, startTime]
-  );
+  // Closed tables come from the config the app already holds, never a per-table check.
+  const blockedIds = useMemo(() => {
+    const match = /^(\d{2}):(\d{2})$/.exec(startTime);
+    if (!tonight.config || !date || !match) return NO_BLOCKED;
+    const nextDay = calendarDate === date ? 0 : 24 * 60;
+    const minute = Number(match[1]) * 60 + Number(match[2]) + nextDay;
+    return closedTableIdsAt(tonight.config, timeZone, tables, date, minute);
+  }, [tonight.config, timeZone, tables, date, startTime, calendarDate]);
   const isTableBlocked = blockedIds.has(tableId);
 
   const suggestBookings = useMemo(

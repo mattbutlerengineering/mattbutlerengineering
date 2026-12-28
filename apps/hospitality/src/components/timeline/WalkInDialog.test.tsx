@@ -903,6 +903,16 @@ describe("WalkInDialog", () => {
       for (const { name } of defaultProps.tables) {
         expect(screen.getByRole("combobox", { name: /table/i })).not.toHaveTextContent(name);
       }
+
+      // Nothing is selected, so Seat now must not look ready, and it says why (#14413).
+      const seat = screen.getByRole("button", { name: /seat now/i });
+      expect(seat).toBeDisabled();
+      expect(seat).toHaveAccessibleDescription(/blocked/i);
+
+      fireEvent.click(screen.getByRole("combobox", { name: /table/i }));
+      fireEvent.click(screen.getByRole("option", { name: "Table 1 (seats 2)" }));
+      expect(seat).toBeEnabled();
+      expect(seat).not.toHaveAccessibleDescription(/blocked/i);
     });
 
     it("avoids tables with conflicting upcoming bookings when reservations are passed", () => {

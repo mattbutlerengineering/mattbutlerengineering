@@ -5,6 +5,7 @@ import { MemoryRouter } from "react-router";
 import { ApiClientError } from "@mbe/api-client";
 import type { FloorPlan, Table } from "@mbe/types";
 import { HostStandPage } from "./HostStandPage.js";
+import { DINNER_CONFIG } from "../utils/dinner-config.fixture.js";
 import { useChatFocus } from "../hooks/useChatFocus.js";
 
 const h = vi.hoisted(() => ({
@@ -67,8 +68,7 @@ vi.mock("../hooks/useTimeUpgrades.js", () => ({
 vi.mock("../hooks/useStaffTonight.js", () => ({
   useStaffTonight: () => ({
     serviceDate: h.serviceDate.current,
-    blocks: [],
-    summary: null,
+    config: null,
     ...h.tonight.current,
   }),
 }));
@@ -848,8 +848,21 @@ describe("HostStandPage", () => {
     it("does not suggest a table staff paused (#14413)", () => {
       h.serviceDate.current = new Date().toISOString().slice(0, 10);
       h.tonight.current = {
-        blocks: [{ id: "r1", targetKind: "table", tableIds: ["t4"] }],
-        summary: { closures: [{ ruleId: "r1", targetKind: "tables", from: 0, to: 2880 }] },
+        config: {
+          ...DINNER_CONFIG,
+          availabilityBlocks: [
+            {
+              id: "r1",
+              targetKind: "table",
+              tableIds: ["t4"],
+              startsOn: h.serviceDate.current,
+              endsOn: h.serviceDate.current,
+              repeatWeekdays: [],
+              excludedDates: [],
+              source: "tonight",
+            },
+          ],
+        },
       };
       try {
         h.tables.mockReturnValue(ok([t6, t4, t2]));

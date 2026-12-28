@@ -62,8 +62,8 @@ import { useStatusMessage } from "../hooks/useStatusMessage.js";
 import { useViewport } from "../hooks/useViewport.js";
 import { describeApiError, type ApiErrorDescription } from "../lib/describe-api-error.js";
 import { formatLongDateWithYear, formatServiceDate } from "../utils/format.js";
-import { deviceDate, serviceMinuteOf } from "../utils/service-day.js";
-import { pausedTableIdsAt } from "../utils/tonight-blocks.js";
+import { deviceDate } from "../utils/service-day.js";
+import { usePausedTableIds } from "../hooks/usePausedTableIds.js";
 import { seatedReservationIds } from "../utils/seated.js";
 import {
   REHEARSAL_PARAM,
@@ -554,19 +554,7 @@ function LiveTimelinePage() {
   }
 
   const loadFailure = fetchError ? describeApiError(fetchError) : null;
-  const { serviceDate, summary, blocks } = tonight;
-  const pausedTableIds = useMemo(
-    () =>
-      summary && serviceDate
-        ? pausedTableIdsAt(
-            summary.closures,
-            blocks,
-            tables,
-            serviceMinuteOf(now, fmt.timeZone, serviceDate)
-          )
-        : undefined,
-    [summary, serviceDate, blocks, tables, now, fmt.timeZone]
-  );
+  const pausedTableIds = usePausedTableIds(tonight, tables, now);
 
   const nothingLoaded = fetchError !== null && tables.length === 0;
   const showLoadBanner = loadFailure !== null && !nothingLoaded;

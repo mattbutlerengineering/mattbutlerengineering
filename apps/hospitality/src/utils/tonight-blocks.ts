@@ -1,85 +1,32 @@
-import { MINUTES_PER_DAY, addDays, blockCoversDate, plannedDayV2 } from "@mbe/availability";
-import type { AvailabilityBlock, AvailabilityConfigV2, AvailabilityDaySummary } from "@mbe/types";
+import { blockCoversDate, expandSectionBlocks, resolveDaySummaryV2 } from "@mbe/availability";
+import type { AvailabilityBlock, AvailabilityConfigV2 } from "@mbe/types";
 
 /**
- * The minute of `serviceDate` that a staff form's date and `HH:MM` time fall at, or `null` when
- * the booking belongs to another service day (or to none). Mirrors the engine's
- * `owningServiceDayV2`: the booking's own calendar date owns it when that day's planned services
- * are open then; otherwise the day before does, while its past-midnight service still runs
- * (12:30 AM Friday is minute 1470 of Thursday's service day). Closures and Tonight changes are
- * stripped first, so a block never changes which day owns the booking.
+ * Ids of the tables closed at `minute` of service day `serviceDate`, directly or with their
+ * section (#14413, #14415). Resolved by the shared engine from the config the app already holds,
+ * so it cannot drift from the server's check.
  */
-export function bookingMinuteOnServiceDay(
+export function closedTableIdsAt(
   config: AvailabilityConfigV2,
   timeZone: string,
-  serviceDate: string,
-  date: string,
-  time: string
-): number | null {
-  const match = /^(\d{2}):(\d{2})$/.exec(time);
-  if (!match || !date) return null;
-  const minute = Number(match[1]) * 60 + Number(match[2]);
-  const isOpen = (day: string, at: number): boolean =>
-    plannedDayV2({ timezone: timeZone, config }, day).services.some(
-      (s) => s.opensAt <= at && at < s.closesAt
-    );
-  const owner =
-    [
-      { day: date, at: minute },
-      { day: addDays(date, -1), at: minute + MINUTES_PER_DAY },
-    ].find((c) => isOpen(c.day, c.at)) ?? null;
-  return owner && owner.day === serviceDate ? owner.at : null;
-}
-
-/**
- * Ids of tables a Tonight table block holds for `serviceDate` at `startMinute` of that
- * service day. Same test as the engine: `from <= start < to`. Read from the config the client
- * already has, so the staff form never fans a check out per table.
- */
-export function blockedTableIds(
-  blocks: readonly AvailabilityBlock[],
-  serviceDate: string,
-  startMinute: number | null
-): ReadonlySet<string> {
-  const blocked = new Set<string>();
-  if (startMinute === null) return blocked;
-  for (const block of blocks) {
-    if (
-      block.deletedAt != null ||
-      block.source !== "tonight" ||
-      block.targetKind !== "table" ||
-      block.startsOn !== serviceDate
-    ) {
-      continue;
-    }
-    const from = block.window?.from ?? 0;
-    const to = block.window?.to ?? MINUTES_PER_DAY * 2;
-    if (from <= startMinute && startMinute < to) {
-      for (const id of block.tableIds) blocked.add(id);
-    }
-  }
-  return blocked;
-}
-
-/**
- * Ids of the tables paused at `minute` of the service day whose `closures` these are, directly or
- * with their section (#14413). For what the app suggests to a host; they may still seat there.
- */
-export function pausedTableIdsAt(
-  closures: AvailabilityDaySummary["closures"],
-  blocks: readonly AvailabilityBlock[],
   tables: readonly { id: string; sectionId?: string | null }[],
+  serviceDate: string,
   minute: number
 ): ReadonlySet<string> {
-  const paused = new Set<string>();
-  for (const { targetKind, from, to, ruleId, sectionId } of closures) {
-    if (targetKind !== "tables" || minute < from || minute >= to) continue;
-    const block = blocks.find(({ id }) => id === ruleId);
-    if (block?.targetKind === "table") for (const id of block.tableIds) paused.add(id);
-    if (sectionId === undefined) continue;
-    for (const table of tables) if (table.sectionId === sectionId) paused.add(table.id);
+  const sections = new Map<string, string[]>();
+  for (const { id, sectionId } of tables) {
+    if (sectionId) sections.set(sectionId, [...(sections.get(sectionId) ?? []), id]);
   }
-  return paused;
+  const availabilityBlocks = expandSectionBlocks(config.availabilityBlocks, sections);
+  const day = resolveDaySummaryV2(
+    { timezone: timeZone, config: { ...config, availabilityBlocks } },
+    serviceDate
+  );
+  return new Set(
+    day.closures.flatMap((c) =>
+      c.targetKind === "tables" && c.from <= minute && minute < c.to ? (c.tableIds ?? []) : []
+    )
+  );
 }
 
 /**

@@ -72,7 +72,12 @@ const props = {
 };
 
 function tonightWith(serviceDate: string, block: AvailabilityBlock) {
-  return { serviceDate, config: DINNER_CONFIG, blocks: [block], waitlistClosed: false };
+  return {
+    serviceDate,
+    config: { ...DINNER_CONFIG, availabilityBlocks: [block] },
+    blocks: [block],
+    waitlistClosed: false,
+  };
 }
 
 function openPickerAt(time: string) {
@@ -89,18 +94,20 @@ describe("NewReservationDialog blocked tables (ux.md F8)", () => {
     render(<NewReservationDialog {...props} />);
     openPickerAt("19:00");
 
-    const blocked = screen.getByRole("option", { name: /Table t2.*Blocked tonight/ });
+    const blocked = screen.getByRole("option", { name: /Table t2.*Blocked at this time/ });
     expect(blocked).toHaveAttribute("aria-disabled", "true");
     const open = screen.getByRole("option", { name: /Table t1/ });
     expect(open).not.toHaveAttribute("aria-disabled", "true");
-    expect(open).not.toHaveTextContent("Blocked tonight");
+    expect(open).not.toHaveTextContent("Blocked at this time");
   });
 
   it("blocks an after-midnight time that still belongs to tonight's service", () => {
     render(<NewReservationDialog {...props} />);
     openPickerAt("00:30");
 
-    expect(screen.getByRole("option", { name: /Table t2.*Blocked tonight/ })).toBeInTheDocument();
+    expect(
+      screen.getByRole("option", { name: /Table t2.*Blocked at this time/ })
+    ).toBeInTheDocument();
   });
 
   it("does not block an evening time on the next date, which is the next service day", () => {
@@ -108,14 +115,28 @@ describe("NewReservationDialog blocked tables (ux.md F8)", () => {
     render(<NewReservationDialog {...props} />);
     openPickerAt("19:00");
 
-    expect(screen.queryByText(/Blocked tonight/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Blocked at this time/)).not.toBeInTheDocument();
+  });
+
+  it("blocks a table closed for the later date being booked (#14415)", () => {
+    mockTonight.mockReturnValue(
+      tonightWith(SERVICE_DATE, { ...blockRule("2026-04-12"), source: "manual" })
+    );
+    render(<NewReservationDialog {...props} defaultDate="2026-04-12" />);
+    openPickerAt("19:00");
+
+    expect(screen.getByRole("option", { name: /Table t2.*Blocked at this time/ })).toHaveAttribute(
+      "aria-disabled",
+      "true"
+    );
+    expect(screen.getByTestId("suggested-tables")).not.toHaveTextContent("Table t2");
   });
 
   it("blocks nothing on another date", () => {
     render(<NewReservationDialog {...props} defaultDate="2026-04-12" />);
     openPickerAt("19:00");
 
-    expect(screen.queryByText(/Blocked tonight/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Blocked at this time/)).not.toBeInTheDocument();
   });
 
   it("disables Create while the selected table is blocked", () => {

@@ -146,6 +146,9 @@ export function WalkInDialog({
 
   const availableTables = tablesThatFit(tables, partySize);
   const noTableFits = availableTables.length === 0;
+  // `tableId` is also empty when every table that fits is paused, until the host picks one.
+  const allPaused = !noTableFits && availableTables.every(({ id }) => pausedTableIds.has(id));
+  const seatHint = !tableId && (noTableFits || allPaused) ? noTableCaptionId : undefined;
   const otherSizeInvalid = isOtherPartySizeInvalid(otherPartySize);
 
   const suggestBookings = useMemo(() => toSuggestBookings(reservations), [reservations]);
@@ -214,7 +217,7 @@ export function WalkInDialog({
   const showChat = chat.open || chat.asideReason !== undefined;
 
   const onFormSubmit = async (data: WalkInFormData) => {
-    // Invariant: `tableId` is empty exactly when no table fits, and Seat now is disabled then.
+    // Seat now is disabled while `tableId` is empty.
     if (!tableId || submittingRef.current) return;
     submittingRef.current = true;
 
@@ -267,8 +270,8 @@ export function WalkInDialog({
             type="submit"
             form={formId}
             isLoading={isLoading}
-            disabled={noTableFits || otherSizeInvalid}
-            aria-describedby={noTableFits ? noTableCaptionId : undefined}
+            disabled={!tableId || otherSizeInvalid}
+            aria-describedby={seatHint}
             loadingText={t("timeline.walkInDialog.seating")}
           >
             {t("timeline.walkInDialog.seatNow")}
@@ -394,6 +397,11 @@ export function WalkInDialog({
                       options={tableOptions}
                     />
                   </FilledField>
+                  {!tableId && allPaused && (
+                    <Text variant="caption" color="secondary" id={noTableCaptionId}>
+                      {t("timeline.walkInDialog.allPaused")}
+                    </Text>
+                  )}
                   <TableSuggestionList
                     suggestions={suggestions}
                     tables={tables}
