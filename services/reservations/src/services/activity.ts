@@ -174,6 +174,7 @@ function summarizeReservationEvent(input: {
   toStatus?: string;
   signal?: string;
   signalMinutes?: number;
+  keptTable?: boolean;
 }): string {
   const { kind, partySize, tableLabel, fromStatus, toStatus, signal, signalMinutes } = input;
   const party = partySize ? `party of ${partySize}` : "reservation";
@@ -186,7 +187,10 @@ function summarizeReservationEvent(input: {
     case "no_show":
       return `Marked no-show (${party})${tableSuffix}`;
     case "moved":
-      return tableLabel ? `Reservation moved to ${tableLabel}` : `Reservation moved (${party})`;
+      // A date or time change is also "moved"; only name a destination when the table changed.
+      return tableLabel && !input.keptTable
+        ? `Reservation moved to ${tableLabel}`
+        : `Reservation moved (${party})${tableSuffix}`;
     case "status_changed":
       if (fromStatus && toStatus) {
         return `Reservation status ${fromStatus} → ${toStatus}${tableSuffix}`;
@@ -532,6 +536,26 @@ async function fetchVenueEvents(
 
     const items: ActivityItem[] = [];
 
+    // Each event stores the table it happened on; the joined reservation holds today's.
+    const eventTableId = (row: (typeof reservationRows)[number]): string | undefined =>
+      stringField(isRecord(row.toState) ? row.toState : null, "tableId") ??
+      stringField(isRecord(row.fromState) ? row.fromState : null, "tableId");
+    const leftTableIds = new Set(
+      reservationRows.flatMap((row) => {
+        const id = eventTableId(row);
+        return id && id !== row.reservation?.tableId ? [id] : [];
+      })
+    );
+    const leftTables = new Map(
+      (leftTableIds.size > 0
+        ? await prisma.table.findMany({
+            where: { venueId: venue.id, id: { in: [...leftTableIds] } },
+            select: { id: true, name: true, tableNumber: true, floorPlanId: true },
+          })
+        : []
+      ).map((table) => [table.id, table])
+    );
+
     for (const row of reservationRows) {
       const fromObj = isRecord(row.fromState) ? row.fromState : null;
       const toObj = isRecord(row.toState) ? row.toState : null;
@@ -543,8 +567,13 @@ async function fetchVenueEvents(
         (row.reservation?.partySize && row.reservation.partySize > 0
           ? row.reservation.partySize
           : undefined);
-      const tableNumber =
-        row.reservation?.table?.tableNumber ?? row.reservation?.table?.name ?? undefined;
+      const tableId = eventTableId(row) ?? row.reservation?.tableId;
+      const table =
+        tableId === row.reservation?.tableId
+          ? row.reservation?.table
+          : leftTables.get(tableId ?? "");
+      const tableNumber = table?.tableNumber ?? table?.name ?? undefined;
+      const fromTableId = stringField(fromObj, "tableId");
       const serviceDate =
         stringField(toObj, "date")?.slice(0, 10) ??
         stringField(fromObj, "date")?.slice(0, 10) ??
@@ -558,11 +587,9 @@ async function fetchVenueEvents(
 
       const detail: ActivityDetail = {
         reservationId: row.reservationId,
-        ...(row.reservation?.tableId ? { tableId: row.reservation.tableId } : {}),
+        ...(tableId ? { tableId } : {}),
         ...(tableNumber ? { tableNumber } : {}),
-        ...(row.reservation?.table?.floorPlanId
-          ? { floorPlanId: row.reservation.table.floorPlanId }
-          : {}),
+        ...(table?.floorPlanId ? { floorPlanId: table.floorPlanId } : {}),
         ...(serviceDate ? { serviceDate } : {}),
         ...(startTime ? { startTime } : {}),
         ...(partySize ? { partySize } : {}),
@@ -589,6 +616,7 @@ async function fetchVenueEvents(
           toStatus,
           signal,
           signalMinutes,
+          keptTable: fromTableId !== undefined && fromTableId === stringField(toObj, "tableId"),
         }),
         detail,
       });
