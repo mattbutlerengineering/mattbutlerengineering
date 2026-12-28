@@ -61,11 +61,15 @@ function audienceOptions(t: TFunction) {
 }
 
 export function VenueKnowledgeCard() {
-  const { t } = useTranslation();
   const { selectedVenueId } = useVenue();
-  const { data: entries = [], isLoading } = useVenueKnowledgeEntries({
-    venueId: selectedVenueId,
-  });
+  if (!selectedVenueId) return null;
+  // Keyed so a draft never carries over to another venue.
+  return <VenueKnowledgeForm key={selectedVenueId} venueId={selectedVenueId} />;
+}
+
+function VenueKnowledgeForm({ venueId }: { venueId: string }) {
+  const { t } = useTranslation();
+  const { data: entries = [], isLoading } = useVenueKnowledgeEntries({ venueId });
   const createEntry = useCreateVenueKnowledgeEntry();
   const updateEntry = useUpdateVenueKnowledgeEntry();
   const deleteEntry = useDeleteVenueKnowledgeEntry();
@@ -77,8 +81,6 @@ export function VenueKnowledgeCard() {
   const [error, setError] = useState<string | null>(null);
   const [rowError, setRowError] = useState<string | null>(null);
 
-  if (!selectedVenueId) return null;
-
   const categories = categoryOptions(t);
   const audiences = audienceOptions(t);
 
@@ -89,7 +91,7 @@ export function VenueKnowledgeCard() {
     setError(null);
     try {
       await createEntry.mutateAsync({
-        venueId: selectedVenueId,
+        venueId,
         title,
         content,
         category: draft.category,
@@ -120,7 +122,7 @@ export function VenueKnowledgeCard() {
     setRowError(null);
     try {
       await updateEntry.mutateAsync({
-        venueId: selectedVenueId,
+        venueId,
         id: editingId,
         data: {
           title,
@@ -141,7 +143,7 @@ export function VenueKnowledgeCard() {
     setRowError(null);
     try {
       await updateEntry.mutateAsync({
-        venueId: selectedVenueId,
+        venueId,
         id: entry.id,
         data: { pinned: !entry.pinned },
       });
@@ -156,7 +158,7 @@ export function VenueKnowledgeCard() {
     setPendingDeleteId(null);
     setRowError(null);
     try {
-      await deleteEntry.mutateAsync({ venueId: selectedVenueId, id });
+      await deleteEntry.mutateAsync({ venueId, id });
     } catch (err) {
       setRowError(describeApiError(err, t).detail);
     }
