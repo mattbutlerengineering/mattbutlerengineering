@@ -117,11 +117,6 @@ const VenueGroupTonightVenueSchema = z.object({
   openDepositCount: z.number().int().nonnegative(),
   /** Total no-slot searches recorded in the Lost Demand Ledger for `serviceDate`. */
   lostDemandMissesToday: z.number().int().nonnegative(),
-  /**
-   * @deprecated Always false. It reported a permission, not a closed venue (#14511); still sent so a
-   * page loaded before the change can read the answer. Remove after one release (#14514).
-   */
-  hostEmergencyClose: z.boolean().optional(),
 });
 
 export type VenueGroupTonightVenue = z.infer<typeof VenueGroupTonightVenueSchema>;
@@ -136,8 +131,6 @@ const VenueGroupTonightTotalsSchema = z.object({
   openDepositExposureCents: z.number().int().nonnegative(),
   openDepositCount: z.number().int().nonnegative(),
   lostDemandMissesToday: z.number().int().nonnegative(),
-  /** @deprecated Always 0, as `hostEmergencyClose` above. */
-  emergencyClosedCount: z.number().int().nonnegative().optional(),
 });
 
 export type VenueGroupTonightTotals = z.infer<typeof VenueGroupTonightTotalsSchema>;
