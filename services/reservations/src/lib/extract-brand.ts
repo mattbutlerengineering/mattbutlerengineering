@@ -41,9 +41,24 @@ const FONT_ALLOW_LIST: readonly string[] = [
 const MAX_COLORS = 8;
 /** A real site uses a few hundred; past this only the colours already seen are counted. */
 const MAX_DISTINCT_COLORS = 5000;
-const COLOR_RE = /#[0-9a-fA-F]{6}\b|#[0-9a-fA-F]{3}\b|rgba?\([^()]{0,100}\)|hsla?\([^()]{0,100}\)/g;
-const BRAND_VAR_RE =
-  /(?<![\w-])--[\w-]{0,64}(?:primary|brand|accent)[\w-]{0,64}\s{0,8}:([^;}]{1,200})/gi;
+const COLOR_RE = /#[0-9a-fA-F]{6}\b|#[0-9a-fA-F]{3}\b|rgba?\([^)]{0,64}\)|hsla?\([^)]{0,64}\)/g;
+const MAX_VALUE_LENGTH = 200;
+
+/** The values given to names such as `--brand-dark` or `.btn--primary:hover`. */
+function* brandValues(css: string): Generator<string> {
+  let readTo = 0;
+  // Each name is read whole and once, so a long run of them costs no more than its length.
+  for (const m of css.matchAll(/(?<![\w-])([\w-]+)\s{0,100}:/g)) {
+    if (m.index < readTo) continue;
+    const name = m[1]!;
+    const dashes = name.indexOf("--");
+    if (dashes < 0 || !/primary|brand|accent/i.test(name.slice(dashes + 2))) continue;
+    const start = m.index + m[0].length;
+    const value = /^[^;}]*/.exec(css.slice(start, start + MAX_VALUE_LENGTH))![0];
+    readTo = start + value.length;
+    yield value;
+  }
+}
 
 const toHex2 = (n: number) =>
   Math.max(0, Math.min(255, Math.round(n)))
@@ -113,7 +128,7 @@ function firstColor(text: string): string | null {
 
 function extractFonts(html: string): string[] {
   const fonts: string[] = [];
-  for (const link of headTags(html)) {
+  for (const link of headTags(html, "link")) {
     const href = decodeAmpersands(/href\s*=\s*["']([^"']+)["']/i.exec(link)?.[1] ?? "");
     if (!/fonts\.googleapis\.com/i.test(href)) continue;
     for (const m of href.matchAll(/[?&]family=([^&]+)/g)) {
@@ -134,7 +149,7 @@ function extractFonts(html: string): string[] {
 }
 
 function attr(tag: string, name: string): string | undefined {
-  for (const m of tag.matchAll(/(?<![\w:-])([\w:-]{1,64})\s{0,8}=\s{0,8}["']([^"']*)["']/g)) {
+  for (const m of tag.matchAll(/(?<![\w:-])([\w:-]{1,64})\s{0,100}=\s{0,100}["']([^"']*)["']/g)) {
     if (m[1]!.toLowerCase() === name) return decodeAmpersands(m[2]!);
   }
   return undefined;
@@ -150,7 +165,7 @@ function extractLogos(html: string, baseUrl?: string): string[] {
       return null;
     }
   };
-  for (const tag of headTags(html)) {
+  for (const tag of [...headTags(html, "link"), ...headTags(html, "meta")]) {
     const rel = attr(tag, "rel")?.toLowerCase();
     const prop = attr(tag, "property")?.toLowerCase();
     let kind: keyof typeof byKind | null = null;
@@ -179,9 +194,11 @@ export function extractBrand(
   };
 
   const css = [...cssTexts, ...styleBlocks(html)].join("\n");
-  for (const m of css.matchAll(BRAND_VAR_RE)) add(firstColor(m[1]!), "css-variable");
+  for (const value of brandValues(css)) add(firstColor(value), "css-variable");
 
-  const theme = headTags(html).find((t) => attr(t, "name")?.toLowerCase() === "theme-color");
+  const theme = headTags(html, "meta").find(
+    (t) => attr(t, "name")?.toLowerCase() === "theme-color"
+  );
   add(theme ? normaliseColor(attr(theme, "content") ?? "") : null, "theme-color");
 
   const counts = new Map<string, number>();

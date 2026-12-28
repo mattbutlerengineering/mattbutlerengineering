@@ -89,6 +89,25 @@ it("reads a style block after letters that change length in lower case", () => {
   expect(extractBrand(html, []).colors[0]).toEqual({ hex: "#c0392b", source: "css-variable" });
 });
 
+describe("extractBrand keeps what ordinary sites rely on (#14634)", () => {
+  it.each([
+    [".b{background-color:rgb(180 83 9/var(--tw-bg-opacity))}", "frequent"],
+    [".b{color:rgb(180 83 9 / var(--tw-text-opacity, 1))}", "frequent"],
+    [".b{color:rgba(180,83,9,var(--o))}", "frequent"],
+    [":root{--color-primary:rgb(180 83 9 / var(--a,1))}", "css-variable"],
+    [".btn--primary:hover{background:#b45309}", "css-variable"],
+  ])("reads the colour in %s", (css, source) => {
+    expect(extractBrand("", [css]).colors).toEqual([{ hex: "#b45309", source }]);
+  });
+
+  it("finds a font link after hundreds of meta tags, and one with < in an attribute", () => {
+    const font = (family: string) =>
+      `<link title="a < b" rel="stylesheet" href="https://fonts.googleapis.com/css2?family=${family}">`;
+    const html = '<meta itemprop="price" content="1">'.repeat(400) + font("Lato");
+    expect(extractBrand(html, []).fonts).toEqual(["Lato"]);
+  });
+});
+
 it("reads a site of a million different colours quickly", () => {
   const css = Array.from(
     { length: 1_000_000 },

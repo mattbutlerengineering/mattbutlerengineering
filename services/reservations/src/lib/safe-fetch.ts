@@ -202,8 +202,7 @@ async function fetchText(
 
 function stylesheetHrefs(html: string, base: URL): string[] {
   const out: string[] = [];
-  for (const tag of headTags(html)) {
-    if (!/^<link/i.test(tag)) continue;
+  for (const tag of headTags(html, "link")) {
     if (!/\brel\s*=\s*["']?[^"'>]*\bstylesheet\b/i.test(tag)) continue;
     const href = /\bhref\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i.exec(tag);
     const value = decodeAmpersands(href?.[1] ?? href?.[2] ?? href?.[3] ?? "");

@@ -5,15 +5,21 @@
  */
 
 /** Longer tags are data, not links: a real one is a few hundred characters. */
-const TAG_RE = /<(?:link|meta)\b[^<>]{0,2000}>/gi;
+const MAX_TAG_LENGTH = 2000;
 const MAX_TAGS = 300;
 
-/** The page's `<link>` and `<meta>` tags, in order. */
-export function headTags(html: string): string[] {
+/** The page's first `<link>` or `<meta>` tags, in order. */
+export function headTags(html: string, kind: "link" | "meta"): string[] {
   const tags: string[] = [];
-  for (const m of html.matchAll(TAG_RE)) {
-    tags.push(m[0]);
-    if (tags.length >= MAX_TAGS) break;
+  const opening = kind === "link" ? /<link\b/gi : /<meta\b/gi;
+  while (tags.length < MAX_TAGS) {
+    const start = opening.exec(html)?.index;
+    if (start === undefined) break;
+    const end = html.indexOf(">", start);
+    if (end < 0) break;
+    // Carry on after this tag, so no part of the page is read twice.
+    opening.lastIndex = end;
+    if (end - start < MAX_TAG_LENGTH) tags.push(html.slice(start, end + 1));
   }
   return tags;
 }
