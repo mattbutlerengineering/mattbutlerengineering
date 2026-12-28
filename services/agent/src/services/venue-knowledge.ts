@@ -4,8 +4,7 @@ import { prisma } from "./database.js";
 import { mcpResult } from "../lib/mcp-result.js";
 
 /**
- * Shared Venue Knowledge Base with Neon Postgres `tsvector` + lexical fallback
- * and ADR-026 FORCE ROW LEVEL SECURITY (`app.venue_id`) (#12946).
+ * Shared Venue Knowledge Base with lexical search and ADR-026 FORCE ROW LEVEL SECURITY (`app.venue_id`) (#12946).
  *
  * Every Postgres query runs inside a transaction whose first statement sets
  * `app.venue_id` via `set_config(..., true)` AND explicitly scopes by `venue_id`.
@@ -134,34 +133,6 @@ function toRecord(row: {
   };
 }
 
-interface RawSearchRow {
-  id: string;
-  venue_id: string;
-  audience: string;
-  category: string;
-  title: string;
-  content: string;
-  pinned: boolean;
-  created_by_sub: string;
-  created_at: Date;
-  updated_at: Date;
-}
-
-function rawToRecord(row: RawSearchRow): VenueKnowledgeEntryRecord {
-  return toRecord({
-    id: row.id,
-    venueId: row.venue_id,
-    audience: row.audience,
-    category: row.category,
-    title: row.title,
-    content: row.content,
-    pinned: row.pinned,
-    createdBySub: row.created_by_sub,
-    createdAt: row.created_at,
-    updatedAt: row.updated_at,
-  });
-}
-
 /** Runs `fn` inside a transaction scoped to `venueId` for ADR-026 FORCE RLS. */
 function inVenue<T>(venueId: string, fn: (tx: Prisma.TransactionClient) => Promise<T>): Promise<T> {
   return prisma.$transaction(async (tx) => {
@@ -215,6 +186,39 @@ function lexicalScore(query: string, text: string): number {
   }
 
   return score;
+}
+
+/** Below this an entry shares only stray letters with the question. */
+const MIN_SCORE = 0.75;
+/** An entry this far behind the best one shares only filler words ("there", "your") with it. */
+const MIN_SHARE_OF_BEST = 0.5;
+
+/** The entries that best answer `rawQuery`, best first; all of them, pinned first, when it is blank. */
+function rankEntries(
+  entries: readonly VenueKnowledgeEntryRecord[],
+  rawQuery: string,
+  rawLimit: number | undefined
+): VenueKnowledgeEntryRecord[] {
+  const limit = clampLimit(rawLimit);
+  const query = rawQuery.trim();
+  const pinnedThenNewest = (a: VenueKnowledgeEntryRecord, b: VenueKnowledgeEntryRecord) =>
+    Number(b.pinned) - Number(a.pinned) || b.updatedAt.localeCompare(a.updatedAt);
+  if (!query) return [...entries].sort(pinnedThenNewest).slice(0, limit);
+
+  const rankBy = (scoreOf: (entry: VenueKnowledgeEntryRecord) => number) => {
+    const scored = entries
+      .map((entry) => ({ entry, score: scoreOf(entry) }))
+      .filter((item) => item.score >= MIN_SCORE);
+    const best = Math.max(0, ...scored.map((item) => item.score));
+    return scored
+      .filter((item) => item.score >= best * MIN_SHARE_OF_BEST)
+      .sort((a, b) => b.score - a.score || pinnedThenNewest(a.entry, b.entry))
+      .slice(0, limit)
+      .map((item) => item.entry);
+  };
+  const byText = rankBy((e) => lexicalScore(query, e.title) * 2 + lexicalScore(query, e.content));
+  // "policy" is in no entry's text, yet names a kind of entry.
+  return byText.length > 0 ? byText : rankBy((e) => lexicalScore(query, e.category));
 }
 
 export const prismaVenueKnowledgeRepository: VenueKnowledgeRepository = {
@@ -289,55 +293,18 @@ export const prismaVenueKnowledgeRepository: VenueKnowledgeRepository = {
       return res.count > 0;
     }),
 
-  search: (venueId, rawQuery, options) =>
+  // A venue has at most MAX_KNOWLEDGE_ENTRIES_PER_VENUE entries, so they are ranked here. Full-text
+  // search wanted every word of the question in the entry, spelled the same way (#14420).
+  search: (venueId, query, options) =>
     inVenue(venueId, async (tx) => {
-      const query = rawQuery.trim();
-      const limit = clampLimit(options?.limit);
-      const audience = options?.audience ?? null;
-      const category = options?.category ?? null;
-
-      if (!query) {
-        const rows = await tx.venueKnowledgeEntry.findMany({
-          where: {
-            venueId,
-            ...(audience ? { audience } : {}),
-            ...(category ? { category } : {}),
-          },
-          orderBy: [{ pinned: "desc" }, { updatedAt: "desc" }],
-          take: limit,
-        });
-        return rows.map(toRecord);
-      }
-
-      const like = `%${query.replace(/[%_\\]/g, "\\$&")}%`;
-      const rows = await tx.$queryRaw<RawSearchRow[]>`
-        SELECT
-          id,
-          venue_id,
-          audience,
-          category,
-          title,
-          content,
-          pinned,
-          created_by_sub,
-          created_at,
-          updated_at
-        FROM venue_knowledge_entries
-        WHERE venue_id = ${venueId}
-          AND (${audience}::text IS NULL OR audience = ${audience}::text)
-          AND (${category}::text IS NULL OR category = ${category}::text)
-          AND (
-            fts @@ plainto_tsquery('simple', ${query})
-            OR title ILIKE ${like} ESCAPE '\\'
-            OR content ILIKE ${like} ESCAPE '\\'
-            OR category ILIKE ${like} ESCAPE '\\'
-          )
-        ORDER BY
-          ts_rank_cd(fts, plainto_tsquery('simple', ${query})) DESC,
-          pinned DESC,
-          updated_at DESC
-        LIMIT ${limit}`;
-      return rows.map(rawToRecord);
+      const rows = await tx.venueKnowledgeEntry.findMany({
+        where: {
+          venueId,
+          ...(options?.audience ? { audience: options.audience } : {}),
+          ...(options?.category ? { category: options.category } : {}),
+        },
+      });
+      return rankEntries(rows.map(toRecord), query, options?.limit);
     }),
 };
 
@@ -414,40 +381,14 @@ export function createMemoryVenueKnowledgeRepository(): VenueKnowledgeRepository
       return true;
     },
 
-    async search(venueId, rawQuery, options) {
-      const limit = clampLimit(options?.limit);
-      const query = rawQuery.trim();
+    async search(venueId, query, options) {
       const candidates = [...rows.values()].filter(
         (r) =>
           r.venueId === venueId &&
           (!options?.audience || r.audience === options.audience) &&
           (!options?.category || r.category === options.category)
       );
-      if (!query) {
-        return candidates
-          .sort((a, b) => {
-            if (a.pinned !== b.pinned) return a.pinned ? -1 : 1;
-            return b.updatedAt.localeCompare(a.updatedAt);
-          })
-          .slice(0, limit);
-      }
-
-      const scored = candidates
-        .map((entry) => ({
-          entry,
-          score:
-            lexicalScore(query, entry.title) * 2 +
-            lexicalScore(query, entry.category) * 1.2 +
-            lexicalScore(query, entry.content),
-        }))
-        .filter((item) => item.score >= 0.75)
-        .sort((a, b) => {
-          if (b.score !== a.score) return b.score - a.score;
-          if (a.entry.pinned !== b.entry.pinned) return a.entry.pinned ? -1 : 1;
-          return b.entry.updatedAt.localeCompare(a.entry.updatedAt);
-        });
-
-      return scored.slice(0, limit).map((item) => item.entry);
+      return rankEntries(candidates, query, options?.limit);
     },
   };
 }
