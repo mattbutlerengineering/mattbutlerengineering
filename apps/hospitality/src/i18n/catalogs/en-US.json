@@ -5352,6 +5352,24 @@
       "feedback": "Guest feedback",
       "reservationEvents": "Reservation events",
       "tableEvents": "Table events",
+      "events": {
+        "created": "Booked",
+        "statusChanged": "Status changed",
+        "cancelled": "Cancelled",
+        "noShow": "No-show",
+        "moved": "Moved",
+        "updated": "Updated",
+        "depositTransition": "Deposit changed",
+        "transitionRejected": "Change refused",
+        "guestSignal": "Guest sent an update"
+      },
+      "waitlistStatus": {
+        "waiting": "waiting",
+        "notified": "notified",
+        "seated": "seated",
+        "expired": "expired",
+        "cancelled": "cancelled"
+      },
       "tableChange": "{{from}} to {{to}}",
       "waitlist": "Waitlist",
       "waitlistEntry": "Party of {{size}}, {{status}}",

@@ -1,8 +1,10 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { useState } from "react";
-import { render, screen, within } from "@testing-library/react";
+import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { localeRuntime } from "../../i18n/runtime.js";
+import esMX from "../../i18n/catalogs/es-MX.json";
 import { makeRecoveryCase } from "./recovery-fixtures.js";
 
 const api = vi.hoisted(() => ({ list: vi.fn(), update: vi.fn() }));
@@ -88,6 +90,12 @@ function ReopenHarness() {
 }
 
 describe("RecoveryCaseDrawer", () => {
+  afterEach(async () => {
+    await act(async () => {
+      await localeRuntime.i18n.changeLanguage("en-US");
+    });
+  });
+
   beforeEach(() => {
     api.update.mockReset();
     api.update.mockResolvedValue(makeRecoveryCase({ status: "DRAFTED" }));
@@ -101,7 +109,29 @@ describe("RecoveryCaseDrawer", () => {
     expect(screen.getByRole("heading", { name: "Table events" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Waitlist" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Deposit" })).toBeInTheDocument();
-    expect(screen.getByText(/held/i)).toBeInTheDocument();
+    expect(screen.getByText("$40.00 deposit, authorized")).toBeInTheDocument();
+  });
+
+  it("shows the evidence in the staff member's language and the deposit's own currency (#14471)", async () => {
+    localeRuntime.i18n.addResourceBundle("es-MX", "translation", esMX, true, true);
+    await localeRuntime.i18n.changeLanguage("es-MX");
+    const base = makeRecoveryCase();
+    const { reservationEvents, tableEvents, waitlistEntries, deposit } = base.evidenceSnapshot;
+    renderDrawer(vi.fn(), {
+      ...base,
+      evidenceSnapshot: {
+        ...base.evidenceSnapshot,
+        reservationEvents: [{ ...reservationEvents[0]!, kind: "no_show" }],
+        tableEvents: [{ ...tableEvents[0]!, fromStatus: "AVAILABLE", toStatus: "OCCUPIED" }],
+        waitlistEntries: [{ ...waitlistEntries[0]!, status: "seated" }],
+        deposit: { ...deposit!, status: "partial_refunded", currency: "eur" },
+      },
+    });
+
+    expect(screen.getByText("No se presentó")).toBeInTheDocument();
+    expect(screen.getByText("disponible a ocupada")).toBeInTheDocument();
+    expect(screen.getByText("Grupo de 4, sentado")).toBeInTheDocument();
+    expect(screen.getByText(/40\.00.*, reembolsado parcialmente/)).toHaveTextContent(/EUR|€/);
   });
 
   it("previews the draft reply and only saves it after the host confirms", async () => {

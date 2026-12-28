@@ -5483,6 +5483,24 @@
       "feedback": "Commentaires du client",
       "reservationEvents": "Événements de la réservation",
       "tableEvents": "Événements de la table",
+      "events": {
+        "created": "Réservée",
+        "statusChanged": "Statut modifié",
+        "cancelled": "Annulée",
+        "noShow": "Absence",
+        "moved": "Déplacée",
+        "updated": "Mise à jour",
+        "depositTransition": "Dépôt modifié",
+        "transitionRejected": "Changement refusé",
+        "guestSignal": "Le client a envoyé un avis"
+      },
+      "waitlistStatus": {
+        "waiting": "en attente",
+        "notified": "avisé",
+        "seated": "installé",
+        "expired": "expiré",
+        "cancelled": "annulé"
+      },
       "tableChange": "{{from}} à {{to}}",
       "waitlist": "Liste d'attente",
       "waitlistEntry": "Groupe de {{size}}, {{status}}",
