@@ -13,6 +13,7 @@ import type { Venue } from "@mbe/types";
 import { VenueThemeSchema, type VenueTheme } from "@mbe/types/schemas";
 import { useOptionalVenue } from "../../contexts/venue-context-object.js";
 import { useUpdateVenue } from "../../hooks/useVenues.js";
+import { useIsManager } from "../../hooks/useIsManager.js";
 import { useApiClient } from "../../hooks/useApiClient.js";
 import {
   checkThemeContrast,
@@ -44,6 +45,7 @@ export function VenueThemeCard() {
 }
 
 function VenueThemeEditor({ venue }: { venue: Venue }) {
+  const isManager = useIsManager();
   const { t } = useTranslation();
   const update = useUpdateVenue();
   const saved = VenueThemeSchema.safeParse(venue.settings?.["theme"]);
@@ -158,6 +160,9 @@ function VenueThemeEditor({ venue }: { venue: Venue }) {
       saving.current = false;
     }
   };
+
+  // Saving a venue is Manager-only in the API.
+  if (!isManager) return null;
 
   return (
     <Card title={t("venueTheme.title")}>

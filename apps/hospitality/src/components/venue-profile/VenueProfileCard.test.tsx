@@ -7,6 +7,8 @@ import type { VenueContextValue } from "../../contexts/venue-context-object.js";
 
 const mutateAsync = vi.fn();
 
+const role = vi.hoisted(() => ({ isManager: true }));
+vi.mock("../../hooks/useIsManager.js", () => ({ useIsManager: () => role.isManager }));
 vi.mock("../../hooks/useVenues.js", () => ({
   useUpdateVenue: () => ({ mutateAsync }),
 }));
@@ -238,5 +240,15 @@ describe("VenueProfileCard", () => {
     await waitFor(() => {
       expect(mutateAsync).toHaveBeenCalledTimes(2);
     });
+  });
+});
+
+describe("VenueProfileCard for a Host", () => {
+  it("renders nothing, because the API would refuse the save", () => {
+    role.isManager = false;
+    setVenue({ maxPartySize: 8, profile: PROFILE });
+    renderCard();
+    expect(screen.queryByRole("textbox")).toBeNull();
+    role.isManager = true;
   });
 });

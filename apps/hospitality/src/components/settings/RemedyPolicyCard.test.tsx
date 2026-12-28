@@ -6,6 +6,8 @@ import type { Venue, VenueSettings } from "@mbe/types";
 const mutateAsync = vi.fn();
 const venueContext = vi.hoisted(() => ({ value: null as unknown }));
 
+const role = vi.hoisted(() => ({ isManager: true }));
+vi.mock("../../hooks/useIsManager.js", () => ({ useIsManager: () => role.isManager }));
 vi.mock("../../hooks/useVenues.js", () => ({ useUpdateVenue: () => ({ mutateAsync }) }));
 vi.mock("../../contexts/VenueContext.js", () => ({ useVenue: () => venueContext.value }));
 
@@ -19,12 +21,19 @@ function setVenue(settings: VenueSettings | null): void {
 describe("RemedyPolicyCard", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    role.isManager = true;
     mutateAsync.mockResolvedValue({ id: "venue-1" });
     setVenue({ maxPartySize: 12 });
   });
 
   it("renders nothing with no venue selected", () => {
     venueContext.value = { selectedVenueId: undefined, selectedVenue: undefined };
+    render(<RemedyPolicyCard />, { wrapper: ToastProvider });
+    expect(screen.queryByLabelText("General remedy")).toBeNull();
+  });
+
+  it("renders nothing for a Host, whose save the API would refuse", () => {
+    role.isManager = false;
     render(<RemedyPolicyCard />, { wrapper: ToastProvider });
     expect(screen.queryByLabelText("General remedy")).toBeNull();
   });
