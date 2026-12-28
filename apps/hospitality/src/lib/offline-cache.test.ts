@@ -103,6 +103,26 @@ describe("offline-cache: floor plan snapshot", () => {
 
     expect(result).toBeNull();
   });
+
+  it("ignores a snapshot left over from an earlier service", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-08-14T21:00:00.000Z"));
+    await setCachedFloorPlanSnapshot("venue-1", makeFloorPlanSnapshot());
+
+    vi.setSystemTime(new Date("2026-08-15T17:00:00.000Z"));
+
+    expect(await getCachedFloorPlanSnapshot("venue-1")).toBeNull();
+  });
+
+  it("keeps a snapshot from before midnight while the same service runs on", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-08-14T23:50:00.000Z"));
+    await setCachedFloorPlanSnapshot("venue-1", makeFloorPlanSnapshot());
+
+    vi.setSystemTime(new Date("2026-08-15T00:10:00.000Z"));
+
+    expect(await getCachedFloorPlanSnapshot("venue-1")).toEqual(makeFloorPlanSnapshot());
+  });
 });
 
 describe("offline-cache: evictStaleEntries", () => {
@@ -122,10 +142,10 @@ describe("offline-cache: evictStaleEntries", () => {
     // Only the `Date` global is faked — fake-indexeddb schedules its own
     // internal work via real timers, so faking those too hangs every request.
     vi.useFakeTimers({ toFake: ["Date"] });
-    vi.setSystemTime(new Date("2026-08-14T12:00:00.000Z"));
+    vi.setSystemTime(new Date("2026-08-14T23:00:00.000Z"));
     await setCachedFloorPlanSnapshot("venue-1", makeFloorPlanSnapshot());
 
-    vi.setSystemTime(new Date("2026-08-15T12:00:00.000Z"));
+    vi.setSystemTime(new Date("2026-08-15T01:00:00.000Z"));
     await setCachedFloorPlanSnapshot("venue-2", makeFloorPlanSnapshot());
 
     await evictStaleEntries("2026-08-15");
