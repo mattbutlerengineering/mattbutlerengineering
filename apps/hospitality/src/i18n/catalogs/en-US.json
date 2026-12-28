@@ -2087,6 +2087,7 @@
       "claimBannerBody": "A cancellation just opened! Complete your details below before your 15-minute hold expires.",
       "claimExpiredTitle": "Claim link expired",
       "claimExpiredBody": "This cancellation claim link has expired or the table was already claimed. Search below for another time.",
+      "claimFailedTitle": "Couldn't claim the table",
       "noGuaranteeNote": "Requesting an alert does not guarantee a table. It is separate from confirmed booking upgrades and tonight's walk-in waitlist.",
       "consentLabel": "Send me a notification if a table opens",
       "consentDescription": "We will only contact you about this date and time window with a 15-minute link to claim it.",

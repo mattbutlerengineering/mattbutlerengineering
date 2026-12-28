@@ -506,7 +506,14 @@ export function BookingWidget({
         </Alert>
       )}
       {state === "date-party" && data.slotAlertClaimError && (
-        <Alert variant="warning" title={t("bookingWidget.slotAlert.claimExpiredTitle")}>
+        <Alert
+          variant="warning"
+          title={
+            data.slotAlertClaimExpired
+              ? t("bookingWidget.slotAlert.claimExpiredTitle")
+              : t("bookingWidget.slotAlert.claimFailedTitle")
+          }
+        >
           {data.slotAlertClaimError}
         </Alert>
       )}

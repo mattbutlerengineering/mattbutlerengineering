@@ -2133,6 +2133,7 @@
       "claimBannerBody": "¡Se liberó una cancelación! Completa tus datos abajo antes de que venza tu retención de 15 minutos.",
       "claimExpiredTitle": "El enlace venció",
       "claimExpiredBody": "Este enlace de cancelación ya venció o la mesa ya fue reclamada. Busca otro horario abajo.",
+      "claimFailedTitle": "No se pudo reclamar la mesa",
       "noGuaranteeNote": "Solicitar un aviso no garantiza una mesa. Es independiente de las mejoras confirmadas de reservación y de la lista de espera presencial de hoy.",
       "consentLabel": "Envíame una notificación si se libera una mesa",
       "consentDescription": "Solo te contactaremos por esta fecha y horario con un enlace de 15 minutos para reclamarla.",
