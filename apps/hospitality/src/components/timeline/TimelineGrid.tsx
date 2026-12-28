@@ -156,20 +156,24 @@ export function TimelineGrid({
     return arr;
   }, [sortedTables, reservations, homeTableIds]);
 
+  const openReservation = (id: string) => {
+    const res = reservations.find((r) => r.id === id);
+    if (res) onReservationClick?.(res);
+  };
   const { focusedId: focusedReservationId, handleKeyDown } = useTimelineKeyboard({
     entries: keyboardEntries,
-    onActivate: (id) => {
-      const res = reservations.find((r) => r.id === id);
-      if (res) onReservationClick?.(res);
-    },
+    onActivate: openReservation,
+    onMove: openReservation,
+    selectedId: selectedReservationId,
   });
 
-  useEffect(() => {
-    if (focusedReservationId && selectedReservationId !== focusedReservationId) {
-      const res = reservations.find((r) => r.id === focusedReservationId);
-      if (res) onReservationClick?.(res);
-    }
-  }, [focusedReservationId, selectedReservationId, onReservationClick, reservations]);
+  // The first column moves back to the day's earliest booking, as the last one follows the latest.
+  const firstHour = useMemo(() => {
+    const starts = reservations.map(
+      (reservation) => serviceDayMinute(new Date(reservation.startTime), date, timeZone) / 60
+    );
+    return Math.max(0, Math.floor(Math.min(startHour, ...starts)));
+  }, [reservations, date, timeZone, startHour]);
 
   // Hour columns grow past 24 (25 = 1 AM next morning) to cover the latest block on the service day.
   const lastHour = useMemo(() => {
@@ -183,11 +187,11 @@ export function TimelineGrid({
 
   const hours = useMemo(() => {
     const result = [];
-    for (let h = startHour; h <= lastHour; h++) {
+    for (let h = firstHour; h <= lastHour; h++) {
       result.push(h);
     }
     return result;
-  }, [startHour, lastHour]);
+  }, [firstHour, lastHour]);
 
   const gridFocus = useGridFocus({ rowCount: sortedTables.length, colCount: hours.length });
 
@@ -219,7 +223,7 @@ export function TimelineGrid({
       map.set(
         reservation.id,
         computeReservationLayout(reservation.startTime, reservation.endTime, {
-          startHour,
+          startHour: firstHour,
           hourWidth,
           isMobile,
           serviceDate: date,
@@ -228,7 +232,7 @@ export function TimelineGrid({
       );
     }
     return map;
-  }, [reservations, startHour, hourWidth, isMobile, date, timeZone]);
+  }, [reservations, firstHour, hourWidth, isMobile, date, timeZone]);
 
   const [currentTime, setCurrentTime] = useState(() => new Date());
   const lastMinuteRef = useRef(currentTime.getMinutes());
@@ -254,11 +258,11 @@ export function TimelineGrid({
   const currentTimeOffset = useMemo(() => {
     if (!onServiceDay) return null;
     const minutes = serviceDayMinute(currentTime, date, timeZone);
-    const offset = minutes - startHour * 60;
+    const offset = minutes - firstHour * 60;
     // The last hour column is drawn (h:00–h:59), so the line runs through it too.
     if (offset < 0 || offset >= hours.length * 60) return null;
     return (offset / 60) * hourWidth;
-  }, [onServiceDay, date, startHour, hours.length, currentTime, hourWidth, timeZone]);
+  }, [onServiceDay, date, firstHour, hours.length, currentTime, hourWidth, timeZone]);
 
   const totalWidth = tableColumnWidth + hours.length * hourWidth;
   const totalHeight = HEADER_HEIGHT + sortedTables.length * ROW_HEIGHT;
@@ -396,7 +400,7 @@ export function TimelineGrid({
                         fmt.formatTime(o.end)
                       }
                       style={computeReservationLayout(o.time, o.end, {
-                        startHour,
+                        startHour: firstHour,
                         hourWidth,
                         isMobile,
                         serviceDate: date,
@@ -413,7 +417,7 @@ export function TimelineGrid({
                       key={ghost.id}
                       party={partyName(t, ghost.partyLabel, ghost.partySize)}
                       style={computeReservationLayout(ghost.startTime, ghost.endTime, {
-                        startHour,
+                        startHour: firstHour,
                         hourWidth,
                         isMobile,
                         serviceDate: date,

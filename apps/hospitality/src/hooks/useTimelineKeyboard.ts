@@ -8,6 +8,10 @@ export interface TimelineReservationEntry {
 export interface UseTimelineKeyboardParams {
   entries: TimelineReservationEntry[];
   onActivate?: (reservationId: string) => void;
+  /** An arrow key moved to this booking. */
+  onMove?: (reservationId: string) => void;
+  /** The booking that is open, however it was opened. The arrow keys go on from it. */
+  selectedId?: string | null | undefined;
 }
 
 export interface UseTimelineKeyboardResult {
@@ -19,12 +23,24 @@ export interface UseTimelineKeyboardResult {
 export function useTimelineKeyboard({
   entries,
   onActivate,
+  onMove,
+  selectedId,
 }: UseTimelineKeyboardParams): UseTimelineKeyboardResult {
   const [focusedId, setFocusedId] = useState<string | null>(null);
+  const [lastSelectedId, setLastSelectedId] = useState(selectedId);
+  if (selectedId !== lastSelectedId) {
+    setLastSelectedId(selectedId);
+    if (selectedId && focusedId !== null) setFocusedId(selectedId);
+  }
 
   const handleKeyDown = useCallback(
     (e: React.KeyboardEvent) => {
       if (entries.length === 0) return;
+
+      const moveTo = (id: string) => {
+        setFocusedId(id);
+        onMove?.(id);
+      };
 
       const currentIndex = focusedId
         ? entries.findIndex((entry) => entry.reservationId === focusedId)
@@ -36,10 +52,10 @@ export function useTimelineKeyboard({
           if (focusedId !== null) {
             const nextIdx = Math.min(currentIndex + 1, entries.length - 1);
             const next = entries[nextIdx];
-            if (next) setFocusedId(next.reservationId);
+            if (next) moveTo(next.reservationId);
           } else {
             const first = entries[0];
-            if (first) setFocusedId(first.reservationId);
+            if (first) moveTo(first.reservationId);
           }
           break;
 
@@ -48,10 +64,10 @@ export function useTimelineKeyboard({
           if (focusedId !== null) {
             const prevIdx = Math.max(currentIndex - 1, 0);
             const prev = entries[prevIdx];
-            if (prev) setFocusedId(prev.reservationId);
+            if (prev) moveTo(prev.reservationId);
           } else {
             const last = entries[entries.length - 1];
-            if (last) setFocusedId(last.reservationId);
+            if (last) moveTo(last.reservationId);
           }
           break;
 
@@ -62,7 +78,7 @@ export function useTimelineKeyboard({
             if (current) {
               // Entries run table by table; a table under a joined party has none of its own.
               const nextRowFirst = entries.find((entry) => entry.tableIndex > current.tableIndex);
-              if (nextRowFirst) setFocusedId(nextRowFirst.reservationId);
+              if (nextRowFirst) moveTo(nextRowFirst.reservationId);
             }
           }
           break;
@@ -76,7 +92,7 @@ export function useTimelineKeyboard({
                 (entry) => entry.tableIndex < current.tableIndex
               );
               const prevRowLast = prevRowEntries[prevRowEntries.length - 1];
-              if (prevRowLast) setFocusedId(prevRowLast.reservationId);
+              if (prevRowLast) moveTo(prevRowLast.reservationId);
             }
           }
           break;
@@ -99,7 +115,7 @@ export function useTimelineKeyboard({
           break;
       }
     },
-    [entries, focusedId, onActivate]
+    [entries, focusedId, onActivate, onMove]
   );
 
   return { focusedId, setFocusedId, handleKeyDown };
