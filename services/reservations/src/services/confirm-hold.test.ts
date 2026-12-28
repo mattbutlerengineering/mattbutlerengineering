@@ -375,6 +375,14 @@ describe("confirmHold", () => {
       if (allowed) stubBook();
 
       expect((await confirm()).success).toBe(allowed);
+      // A kept or moved booking also has an outcome row; only a cancel outcome is the venue's.
+      expect(prisma.reservation.findMany).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          select: expect.objectContaining({
+            closureOutcomes: { where: { action: "cancel" }, select: { id: true } },
+          }),
+        })
+      );
     });
 
     it("refuses the booking past the venue's weekly cap, leaving the hold", async () => {

@@ -116,7 +116,7 @@ async function memberWindowRefusal(venueId: string, guestEmail: string): Promise
         startTime: true,
         updatedAt: true,
         cancellationReason: true,
-        closureOutcomes: { select: { id: true } },
+        closureOutcomes: { where: { action: "cancel" }, select: { id: true } },
       },
     }),
   ]);
