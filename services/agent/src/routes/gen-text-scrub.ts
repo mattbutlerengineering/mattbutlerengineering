@@ -516,3 +516,39 @@ export function createJsonElementsScrubber(): JsonElementsScrubber {
     },
   };
 }
+
+export interface ReplyTextFilter {
+  push(chunk: string): string;
+  /** Step boundary: a call cut off in this step must not swallow the next step's prose. */
+  endStep(): string;
+  flush(): string;
+}
+
+/**
+ * Turns one run's streamed model text into the reply staff see: component calls (F36), HTML
+ * forms (#13619), JSON specs (#13621) and restated sentences (F35) removed, each step's text on
+ * its own paragraph (F29). The chat eval scores text through it too (#14186).
+ */
+export function createReplyTextFilter(options: ScrubberOptions = {}): ReplyTextFilter {
+  const calls = createComponentCallScrubber(options);
+  const forms = createHtmlFormScrubber();
+  const json = createJsonElementsScrubber();
+  const restatements = createRestatementFilter();
+  const joiner = createStepJoiner();
+  return {
+    push: (chunk) => joiner.push(restatements.push(json.push(forms.push(calls.push(chunk))))),
+    endStep() {
+      const text = joiner.push(
+        restatements.push(json.push(forms.push(calls.reset()) + forms.reset()) + json.reset()) +
+          restatements.endStep()
+      );
+      joiner.endStep();
+      return text;
+    },
+    flush: () =>
+      joiner.push(
+        restatements.push(json.push(forms.push(calls.flush()) + forms.flush()) + json.flush()) +
+          restatements.flush()
+      ),
+  };
+}

@@ -78,6 +78,9 @@ describe("listChatEvalFiles", () => {
         "gen-agent-a.ts",
         "gen-agent-a.test.ts",
         "gen-agent.ts",
+        "gen-runner.ts",
+        "gen-runner.test.ts",
+        "gen-text-scrub.ts",
         "gen-stream.ts",
         "gen-stream.test.ts",
         "gen-provider.ts",
@@ -89,7 +92,9 @@ describe("listChatEvalFiles", () => {
         "services/agent/src/lib/gen-config.ts",
         `${R}/gen-agent-a.ts`,
         `${R}/gen-provider.ts`,
+        `${R}/gen-runner.ts`,
         `${R}/gen-stream.ts`,
+        `${R}/gen-text-scrub.ts`,
       ]);
     } finally {
       rmSync(root, { recursive: true, force: true });
