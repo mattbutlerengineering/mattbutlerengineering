@@ -130,6 +130,7 @@ import { getManageTokenConfig } from "./config/manage-token.js";
 import { ReservationEventEmitter } from "./services/events.js";
 import { setRlsTripwireLogger } from "./services/rls-context-mode.js";
 import { setDepositServiceLogger } from "./services/deposit.js";
+import { expireEventHold } from "./services/event-hold-expiry.js";
 import { setEventAcceptLogger } from "./services/eventAccept.js";
 import { setBigTableJobs } from "./services/big-table-jobs.js";
 import { createBigTableEmailJobs } from "./services/big-table-email-job.js";
@@ -837,6 +838,8 @@ export async function buildApp(options: ReservationsAppOptions = {}): Promise<Fa
         await services.slotAlertService.handleAlertExpiry(input.venueId, input.alertId);
       },
       handleHoldExpiry: claimedHolds.check,
+      handleEventHoldExpiry: (input) =>
+        expireEventHold(input, { payments, deposits: services.depositService }),
       handleTimeUpgradeNotice: async (input, opts) => {
         await deliverTimeUpgradeNotice(input, timeUpgradeNoticeDeps, opts);
       },

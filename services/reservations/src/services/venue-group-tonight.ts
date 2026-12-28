@@ -8,6 +8,9 @@ import { prisma } from "./database.js";
 import { getMemberVenueIds } from "./member-venues.js";
 import { runWithVenueContext } from "./venue-context-store.js";
 
+/** How early a party may be sat and still count as seated for its booking. */
+const SEATED_EARLY_WINDOW_MS = 15 * 60_000;
+
 /**
  * Counts-only Group Tonight portfolio aggregator (#13699).
  *
@@ -63,9 +66,11 @@ async function aggregateVenueTonight(
         where: {
           venueId: venue.id,
           date: serviceDateUtc,
-          status: { in: ["PENDING", "CONFIRMED"] },
-          startTime: { lte: now },
-          endTime: { gt: now },
+          // Seated as the Timeline and Host Stand mean it (apps/hospitality utils/seated.ts).
+          status: "CONFIRMED",
+          table: { status: "OCCUPIED" },
+          startTime: { lte: new Date(now.getTime() + SEATED_EARLY_WINDOW_MS) },
+          endTime: { gte: now },
         },
         _sum: { partySize: true },
       }),

@@ -18,6 +18,7 @@ export const JOB_TYPES = {
   CLOSURE_REFUND: "closure-refund",
   TIME_UPGRADE_NOTICE: "time-upgrade-notice",
   BIG_TABLE_EMAIL: "big-table-email",
+  EVENT_HOLD_EXPIRY: "event-hold-expiry",
 } as const;
 
 export type JobType = (typeof JOB_TYPES)[keyof typeof JOB_TYPES];
@@ -36,7 +37,10 @@ const CLOSURE_REFUND_JOB_OPTIONS = {
 export function jobOptionsFor(
   jobType: JobType
 ): typeof DEFAULT_JOB_OPTIONS | typeof CLOSURE_REFUND_JOB_OPTIONS {
-  return jobType === JOB_TYPES.CLOSURE_REFUND ? CLOSURE_REFUND_JOB_OPTIONS : DEFAULT_JOB_OPTIONS;
+  // An expired event hold asks Stripe too, and waits out a payment still going through (#14341).
+  return jobType === JOB_TYPES.CLOSURE_REFUND || jobType === JOB_TYPES.EVENT_HOLD_EXPIRY
+    ? CLOSURE_REFUND_JOB_OPTIONS
+    : DEFAULT_JOB_OPTIONS;
 }
 
 // JobHandlerMap (below) is `Partial<{ [K in JobType]: ... }>`, not an
@@ -154,6 +158,12 @@ export interface HoldExpiryPayload {
   venueId: string;
 }
 
+/** Frees the tables of a Big Table event whose deposit was never paid (#14341). */
+export interface EventHoldExpiryPayload {
+  eventId: string;
+  venueId: string;
+}
+
 /** Delivers a committed reservation time-upgrade notice and reconciles reminders/calendar (#13123). */
 export interface TimeUpgradeNoticePayload {
   notificationId: string;
@@ -171,6 +181,7 @@ export type JobPayloadMap = {
   [JOB_TYPES.TIME_WAITLIST_EXPIRY]: TimeWaitlistExpiryPayload;
   [JOB_TYPES.SLOT_ALERT_EXPIRY]: SlotAlertExpiryPayload;
   [JOB_TYPES.HOLD_EXPIRY]: HoldExpiryPayload;
+  [JOB_TYPES.EVENT_HOLD_EXPIRY]: EventHoldExpiryPayload;
   [JOB_TYPES.CLOSURE_REFUND]: ClosureRefundPayload;
   [JOB_TYPES.TIME_UPGRADE_NOTICE]: TimeUpgradeNoticePayload;
 };

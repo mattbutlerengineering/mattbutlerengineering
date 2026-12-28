@@ -3,6 +3,7 @@ import { Button, PaperStamp, PaperTicket, Stack, Text } from "@mattbutlerenginee
 import type { Reservation, PublicVenueConfig, TimeSlot } from "@mbe/types";
 import { useTranslation } from "react-i18next";
 import { useVenueFormat } from "../../hooks/useVenueFormat.js";
+import { arrivalDate } from "../../utils/service-day.js";
 import { buildReservationIcs, downloadIcsFile } from "../../utils/ics.js";
 import { buildGoogleCalendarUrl, buildOutlookCalendarUrl } from "../../utils/calendarLinks.js";
 import { specialRequestsText } from "../../utils/reservation-display.js";
@@ -85,11 +86,14 @@ export function ConfirmationView({
   const requests = specialRequestsText(reservation.notes);
   const contact = reservation.guestEmail || reservation.guestPhone;
   const { t } = useTranslation();
+  const timezone = venueTimezone ?? venueConfig?.ianaTimezone ?? "";
   const format = useVenueFormat({
-    ianaTimezone: venueTimezone ?? venueConfig?.ianaTimezone ?? "",
+    ianaTimezone: timezone,
     currencyCode: depositCurrency ?? "usd",
   });
-  const formattedDate = format.formatLongDateWithYear(reservation.date);
+  const formattedDate = format.formatLongDateWithYear(
+    arrivalDate(reservation.date, reservation.startTime, timezone)
+  );
   const formattedTime = format.formatTime(reservation.startTime);
   // A confirmation rendered before any status is known (the moment of booking)
   // is still a live reservation. Only a terminal status replaces that screen.

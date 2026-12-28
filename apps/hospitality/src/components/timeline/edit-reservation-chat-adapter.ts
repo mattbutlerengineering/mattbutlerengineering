@@ -36,6 +36,8 @@ export interface EditReservationBindings {
   formatLocalTime: (hhmm: string) => string;
   /** True when `end` falls on the service's next calendar day relative to `start` (ADR-029). */
   isEndNextDay: (start: string, end: string) => boolean;
+  /** The end the form moves to with `start`; undefined once someone set the end themselves. */
+  endFor: (start: string) => string | undefined;
   setFormValue: (name: EditFormValueField, value: string) => void;
   setTableId: (id: string) => void;
   setOccasion: (occasion: Occasion) => void;
@@ -109,8 +111,9 @@ export function createEditReservationChatAdapter(b: EditReservationBindings): Fo
     draftOf: () => b.draft,
     async validate(patch: FormPatch, { draft }): Promise<FormPatchOutcome> {
       const { data } = patch;
-      const merged = { ...draft, ...data };
       const shape = timeErrors(data, b);
+      const movedEnd = data.startTime && !shape.startTime ? b.endFor(data.startTime) : undefined;
+      const merged = { ...draft, ...(movedEnd ? { endTime: movedEnd } : {}), ...data };
       const partyVerdict =
         data.partySize === undefined ? true : partySizeError(data.partySize, b.t);
       // The merged-value checks run only when their inputs passed their own shape rule.
