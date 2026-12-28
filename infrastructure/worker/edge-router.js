@@ -245,6 +245,20 @@ export default {
       );
     }
 
+    // Redirect legacy /menu/:venueSlug/:menuSlug (QR codes printed before
+    // #14294) → /hospitality/menu/... (path-routed hosts only; eat-sheet.com
+    // already serves hospitality at the root, so /menu resolves there as-is).
+    if (matchesPrefix(url.pathname, "/menu") && !isHostRouted(url)) {
+      const rest = url.pathname.slice("/menu".length);
+      return addHeaders(
+        Response.redirect(`https://${url.hostname}/hospitality/menu${rest}${url.search}`, 301),
+        url.pathname,
+        nonce,
+        kvPolicy,
+        extraConnectSrc
+      );
+    }
+
     // ── Origin routes → HTTP subrequest to DO App Platform ───────────
     // Prefixes come from routes-config.json's originRoutes (ADR-011: no
     // topology is hardcoded here). /public joins /api on this branch, so it
