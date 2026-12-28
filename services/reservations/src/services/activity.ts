@@ -9,6 +9,7 @@ import {
   type ActivityPage,
   type ActivityQueryActorType,
 } from "@mbe/types";
+import { addDays, serviceDayInstant } from "@mbe/availability";
 import type { Prisma } from "../generated/prisma/index.js";
 import { prisma } from "./database.js";
 import { getMemberVenueIds } from "./member-venues.js";
@@ -235,6 +236,29 @@ function buildDateRangeFilter(
   };
 }
 
+/** First instant of a calendar day in the venue's zone. 01:00 covers a DST change that skips midnight. */
+function dayStart(day: string, timezone: string): Date {
+  return (
+    serviceDayInstant(day, 0, timezone) ??
+    serviceDayInstant(day, 60, timezone) ??
+    new Date(`${day}T00:00:00.000Z`)
+  );
+}
+
+/** A date-only bound names a day at the venue, not a UTC day; full timestamps stay as given. */
+function venueBound(
+  raw: string | undefined,
+  parsed: Date | undefined,
+  bound: "from" | "to",
+  timezone: string
+): Date | undefined {
+  const day = raw?.trim();
+  if (!day || !DATE_ONLY_RE.test(day)) return parsed;
+  return bound === "from"
+    ? dayStart(day, timezone)
+    : new Date(dayStart(addDays(day, 1), timezone).getTime() - 1);
+}
+
 type KeysetWhere<Column extends string> = {
   OR?: Array<Partial<Record<Column, Prisma.DateTimeFilter | Date>> & { id?: { lt: string } }>;
 };
@@ -268,6 +292,7 @@ interface AuthorizedVenue {
   name: string;
   venueGroupId: string | null;
   venueGroup: { id: string; name: string } | null;
+  ianaTimezone: string;
 }
 
 export type ActivityResult =
@@ -295,6 +320,7 @@ async function loadVenueMeta(venueId: string): Promise<AuthorizedVenue | null> {
         id: true,
         name: true,
         venueGroupId: true,
+        ianaTimezone: true,
         venueGroup: { select: { id: true, name: true } },
       },
     })
@@ -320,6 +346,7 @@ async function resolveAuthorizedVenues(params: {
         id: v.id,
         name: v.name,
         venueGroupId: v.venueGroupId,
+        ianaTimezone: v.ianaTimezone,
         venueGroup: v.venueGroup ? { id: v.venueGroup.id, name: v.venueGroup.name } : null,
       }));
       if (allGroupVenues.length === 0) {
@@ -670,7 +697,6 @@ export async function listActivity(params: ListActivityParams): Promise<Activity
     };
   }
 
-  const dateFilter = buildDateRangeFilter(fromDate, toDate);
   /** The next `take` events across every venue and category, newest first. */
   const scan = async (after: ActivityCursor | undefined, take: number) => {
     const perVenue = await Promise.all(
@@ -678,7 +704,10 @@ export async function listActivity(params: ListActivityParams): Promise<Activity
         fetchVenueEvents(venue, {
           categories,
           actorType: params.actorType,
-          dateFilter,
+          dateFilter: buildDateRangeFilter(
+            venueBound(params.from, fromDate, "from", venue.ianaTimezone),
+            venueBound(params.to, toDate, "to", venue.ianaTimezone)
+          ),
           cursor: after,
           take,
         })

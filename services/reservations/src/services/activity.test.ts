@@ -505,3 +505,36 @@ describe("listActivity", () => {
     });
   });
 });
+
+describe("listActivity date-only bounds", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockRunWithVenueContext.mockImplementation(
+      async (_venueId: string, fn: () => Promise<unknown>) => fn()
+    );
+    mockPrisma.reservationEvent.findMany.mockResolvedValue([]);
+    mockPrisma.availabilityChange.findMany.mockResolvedValue([]);
+    mockGetMemberVenueIds.mockResolvedValue(["venue-a"]);
+  });
+
+  it.each([
+    ["America/Los_Angeles", "2026-12-28T08:00:00.000Z", "2026-12-29T07:59:59.999Z"],
+    ["Asia/Tokyo", "2026-12-27T15:00:00.000Z", "2026-12-28T14:59:59.999Z"],
+  ])("covers the calendar day in %s", async (ianaTimezone, start, end) => {
+    mockPrisma.venue.findUnique.mockResolvedValue({ ...VENUE_A, ianaTimezone });
+    mockPrisma.tableEvent.findMany.mockResolvedValue([]);
+
+    await listActivity({
+      venueId: "venue-a",
+      from: "2026-12-28",
+      to: "2026-12-28",
+      userSub: "user-1",
+      isAdmin: false,
+    });
+
+    expect(mockPrisma.tableEvent.findMany.mock.calls[0]?.[0].where.createdAt).toEqual({
+      gte: new Date(start),
+      lte: new Date(end),
+    });
+  });
+});
