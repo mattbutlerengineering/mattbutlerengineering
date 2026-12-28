@@ -43,7 +43,7 @@ import { resolveVenueId } from "../services/resolve-venue.js";
 import { runWithVenueContext } from "../services/venue-context-store.js";
 import type { VenuePolicy } from "../services/venue.js";
 import { generateGuestCheckoutToken } from "../services/guest-checkout-token.js";
-import { generateManageToken } from "./public-reservations.js";
+import { generateManageToken } from "../services/manage-token.js";
 import { VENUE_SCOPE } from "./venue-scope.js";
 
 export interface InternalAuthHelpers {

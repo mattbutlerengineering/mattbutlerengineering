@@ -11,7 +11,7 @@ import type { DomainServices } from "../services/domain-services.js";
 import { isPartySizeDepositBlocked } from "../services/reservation-modification.js";
 import { sendBookingRefusal } from "./booking-refusal.js";
 import { resolveGuestLink, linkOrCreateGuest } from "../services/guest-link.js";
-import { generateManageToken } from "./public-reservations.js";
+import { generateManageToken } from "../services/manage-token.js";
 import { bodyVenueId, inNamedVenueContext } from "./named-venue.js";
 import { venueScoped } from "./venue-scope.js";
 import { resolveVenueId } from "../services/resolve-venue.js";

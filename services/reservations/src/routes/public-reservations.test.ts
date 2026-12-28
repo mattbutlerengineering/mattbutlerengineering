@@ -9,7 +9,8 @@ import {
   type Reservation,
 } from "@mbe/types";
 import { ReservationEventEmitter, type ReservationEvent } from "../services/events.js";
-import { generateManageToken, verifyManageToken, secureCompareHex } from "./public-reservations.js";
+import { generateManageToken, verifyManageToken } from "../services/manage-token.js";
+import { secureCompareHex } from "../lib/secure-compare.js";
 
 vi.mock("../services/venue.js", () => ({
   venueService: {

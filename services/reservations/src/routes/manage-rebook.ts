@@ -6,7 +6,7 @@ import { rebookVenueCancelled, type RebookDeps } from "../services/manage-rebook
 import { guestActor } from "../services/reservation-events.js";
 import { reservationNotFoundProblem } from "./load-reservation-for-manage.js";
 import { manageTokenScoped } from "./manage-token-scope.js";
-import { generateManageToken } from "./public-reservations.js";
+import { generateManageToken } from "../services/manage-token.js";
 
 const bodySchema = {
   type: "object",

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { generateManageToken, verifyManageToken } from "../routes/public-reservations.js";
+import { generateManageToken, verifyManageToken } from "./manage-token.js";
 import {
   GUEST_CHECKOUT_TOKEN_MAX_TTL_MS,
   generateGuestCheckoutToken,
