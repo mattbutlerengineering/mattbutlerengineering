@@ -20,7 +20,8 @@ const mocks = vi.hoisted(() => ({
     updatedAt: string;
   },
   settingsError: null as Error | null,
-  changes: [] as Array<Record<string, unknown>>,
+  changes: [] as Array<Record<string, unknown>> | undefined,
+  changesError: null as Error | null,
 }));
 
 vi.mock("../../hooks/useSSESync.js", () => ({
@@ -39,7 +40,7 @@ vi.mock("../../hooks/useTimeUpgrades.js", () => ({
   useVenueTimeUpgradeChanges: () => ({
     data: mocks.changes,
     isLoading: false,
-    error: null,
+    error: mocks.changesError,
     refetch: mocks.refetchChanges,
   }),
   useSetVenueTimeUpgradeMode: () => ({
@@ -74,6 +75,7 @@ describe("TimeUpgradeStatusBar (#13124)", () => {
     vi.clearAllMocks();
     mocks.settingsError = null;
     mocks.changes = [];
+    mocks.changesError = null;
     mocks.settings = {
       venueId: "v-1",
       timeUpgradeMode: "ACTIVE",
@@ -122,6 +124,20 @@ describe("TimeUpgradeStatusBar (#13124)", () => {
     await waitFor(() => {
       expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     });
+  });
+
+  it("says the moved bookings could not be loaded instead of counting 0 (#14464)", () => {
+    mocks.changes = undefined;
+    mocks.changesError = new Error("Network down");
+    renderBar();
+    const bar = screen.getByTestId("time-upgrade-status-bar");
+    expect(bar).not.toHaveTextContent("0 moved");
+    expect(bar).toHaveTextContent("Unable to load time-upgrade changes");
+  });
+
+  it("counts 0 moved when the read finds none", () => {
+    renderBar();
+    expect(screen.getByTestId("time-upgrade-status-bar")).toHaveTextContent("0 moved");
   });
 
   it("opens drawer showing empty state when no changes exist", async () => {

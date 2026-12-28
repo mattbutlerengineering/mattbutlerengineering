@@ -78,19 +78,16 @@ type SlotAlertWindowLabelKey = (typeof SLOT_ALERT_WINDOWS)[number]["labelKey"];
 export function formatSlotAlertWindow(
   windowStartMin: number,
   windowEndMin: number,
-  t: (key: SlotAlertWindowLabelKey) => string
+  t: (key: SlotAlertWindowLabelKey) => string,
+  formatLocalTime: (hhmm: string) => string
 ): string {
   const preset = SLOT_ALERT_WINDOWS.find(
     (w) => w.startMin === windowStartMin && w.endMin === windowEndMin
   );
   if (preset) return t(preset.labelKey);
-  const formatMin = (min: number) => {
-    const h24 = Math.floor(min / 60);
-    const m = min % 60;
-    const suffix = h24 >= 12 ? "PM" : "AM";
-    const h12 = h24 % 12 === 0 ? 12 : h24 % 12;
-    return `${h12}:${String(m).padStart(2, "0")} ${suffix}`;
-  };
+  // A window may end at 1440, which is midnight.
+  const formatMin = (min: number) =>
+    formatLocalTime(`${Math.floor(min / 60) % 24}:${String(min % 60).padStart(2, "0")}`);
   return `${formatMin(windowStartMin)} – ${formatMin(windowEndMin)}`;
 }
 
@@ -299,7 +296,8 @@ export function WaitlistJoinView({
     const windowLabel = formatSlotAlertWindow(
       createdAlert.windowStartMin,
       createdAlert.windowEndMin,
-      t
+      t,
+      format.formatLocalTime
     );
     return (
       <div className={styles.container}>

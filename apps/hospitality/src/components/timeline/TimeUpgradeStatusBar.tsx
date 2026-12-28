@@ -235,7 +235,11 @@ export function TimeUpgradeStatusBar({
             {t(`timeUpgrades.mode.${settings.timeUpgradeMode}`)}
           </Badge>
           <Text variant="caption" color="secondary">
-            {t("timeUpgrades.timeline.changedCount", { count: movedCount })}
+            {changesQuery.data
+              ? t("timeUpgrades.timeline.changedCount", { count: movedCount })
+              : changesQuery.error
+                ? t("timeUpgrades.changes.loadError")
+                : null}
           </Text>
           {settings.pendingNotifications > 0 && (
             <Badge size="sm" variant="warning">

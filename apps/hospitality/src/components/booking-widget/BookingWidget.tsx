@@ -730,7 +730,8 @@ export function BookingWidget({
             window: formatSlotAlertWindow(
               data.slotAlertResult.windowStartMin,
               data.slotAlertResult.windowEndMin,
-              t
+              t,
+              format.formatLocalTime
             ),
           })}
           action={
