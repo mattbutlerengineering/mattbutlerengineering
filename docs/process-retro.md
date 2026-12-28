@@ -11,6 +11,134 @@ no retro.
 
 ---
 
+## 2026-12-27
+
+Window: **2026-12-21 → 2026-12-27**. Sources, all queried this run: `gh api`
+(`search/issues`, `pulls`, `actions/workflows/*/runs`, `actions/runs/*/jobs`,
+`actions/jobs/*/logs`), `.metrics-data/routine-liveness.jsonl` (36 batches, last
+`2026-12-27T15:17Z`), `.metrics-data/stale-human-blocked.jsonl`,
+`node scripts/collect-sdlc-speed.mjs --days 7 --regressions`,
+`.claude/improvement-loop/log.md`, `origin/main` at `378d8a9`. The 2026-12-21
+retro never ran (see Routine liveness), so this entry has no prior-week
+follow-up.
+
+**The week's story:** the whole agent fleet was down for four days
+(2026-12-21 → 12-25), then came back and shipped 664 PRs. `main` broke seven
+times; four of those were one cause, the `check-kb` gate.
+
+### Routine liveness
+
+- **Fleet outage 2026-12-20 → 12-25.** Last agent artifact before the gap:
+  #12904 (2026-12-20T04:13Z); first after: #13736 (2026-12-25T01:32Z). No
+  `optimize-implement-queue`, `ui-quality: ledger`, `learning-loop`,
+  `mbe-auditor` or `mbe-daily-issue` PR in between. Liveness batches:
+  12-21 `dark=6 late=5`, 12-22 `dark=12`, then **`paused=16` on 12-23, 12-24 and
+  12-25**. The manifest `paused` flag ("Owner does not have Claude this month",
+  #13088) was declared 12-20, so the detector went silent for three batches
+  while the fleet was in fact still down and then partly back; it was removed in
+  #13906 (12-25). #13733 (no heartbeat on #6211 for 5 days) caught it by hand.
+  GitHub Actions kept running throughout: `drift-fix.yml` 7/7 and
+  `metrics-collectors.yml` 7/7 daily `success`, `audit-sweep.yml` `success` 12-21,
+  `stale-human-blocked.yml` `success` 12-26, and `chore(acmm): daily audit` PRs
+  appeared every day 12-21 → 12-27.
+- **`mbe-weekly-retro` — DARK.** Last entry before this one is 2026-12-14; the
+  12-21 fire produced nothing (liveness `dark`, 326.9 h). Tracked by #14045.
+- **`mbe-big-ideas` — DARK** 311.9 h: its Monday 12-21 fire fell inside the
+  outage. Next fire is Mon 12-28; #14046 tracks it.
+- **`mbe-weekly-improve` — ALIVE, verified by signature.** #13865
+  `fix(agent-core): weekly improve 2026-12-25 — take the worktree unlink out of
+the git timeout`; the log's `## 2026-12-25 — mbe-weekly-improve` entry names
+  #13865. A second, hand-run fire the same day produced #13884 (also in
+  signature) and #13886/#13891 log fixes.
+- **`mbe-doc-rot`:** liveness `alive` (46 h), proven by heartbeat since #12604;
+  no doc-rot PR exists in the window by design.
+- **`mbe-daily-issue`:** one PR in seven days (#13872, 12-25), inside the outage
+  tail; `alive` 23.8 h at the last batch. Not broken, but watch it.
+- All other `mbe-*` routines were `alive` at the 12-27 batch. `mbe-test-prune`
+  (monthly) next fires 2027-01-15.
+
+### Blockers
+
+`stale-human-blocked-latest.mjs --open` returned **`clean`**, measured
+`2026-12-26T19:30Z`, 18 candidates considered, none stale by human touch. The
+label query holds **15 open issues** (10 `blocked`, 5 `ready-for-human`), all
+created 2026-12-25 → 12-27 (age ≤ 3 days). The older backlog was cleared in
+the window (42 open issues total, 1 older than 12-21). No issue crosses the
+7-day line. Human asks are in Escalations.
+
+### Friction
+
+`collect-sdlc-speed` (live this run; `mainStrict: null`, source
+`unavailable`, so no strictness claim is made). 664 PRs merged:
+
+| Class          | n   | open→merge p50 / p90 / max (min) | slowest                |
+| -------------- | --- | -------------------------------- | ---------------------- |
+| agent          | 476 | 13.4 / 75 / 824                  | #13767, #13453, #13825 |
+| human          | 169 | 36.6 / 247 / 638                 | #13465, #13502, #12992 |
+| dependabot     | 5   | 164.7 / 199.7 / 199.7            | #13016, #13017, #13020 |
+| github-actions | 14  | 118.8 / 844 / 2830               | #13055, #13652, #12994 |
+
+`ci.yml` PR runs: p50 8 min, p90 17.6 min, slowest job Container Checks
+(median 6.5 min), lockfile-touching share 0. Push-to-gate p90 16.4 min against
+the 15 min ADR-036 guard (`absoluteBreach: true`, tracked by #13975), but
+runner-queue share fell to 7.5% from the 65% that issue recorded. `proposals`
+was empty: no regression. By hand: **135 distinct PR branches** had at least
+one red `ci.yml` run (1229 PR runs, 204 failed); **7 revert PRs** for broken
+`main` (#13657, #13803, #13901, #13931, #14039, #14042, #14232). Slowest agent
+PR #13767 (824 min); not dissected further.
+
+### Recurring causes
+
+Of 242 failed `ci.yml` runs (204 PR, 32 push, 6 dispatch), by cause:
+
+- **`check-kb`, 38 runs, 16 on `main`, 4 of the 7 reverts** (#13644 rialto KB
+  page stale, #13752 and #14030 dual-waitlist page stale or stamped with a
+  squash-dropped SHA, #14213 same). Passes on the PR, fails on `main` after
+  squash. #14233 (12-27) made `check-kb` reject a branch-only `verified` SHA and
+  fixed the last instance; `main` has had no `check-kb` failure since. **Not in
+  gotchas.md**: entry in the PR linked below.
+- **`check-ready-label-exclusive`**, 7 job failures including revert #13901.
+- **`boundaries`**, 14 (+6 combined with `check-adr-index`): real defects on
+  branches.
+- **Test (`rest`/hospitality)**, ~160 job failures: `register-endpoint.compat`
+  (22), `*-localization` tests (es-MX, 9+9), `ui-quality-visual-specs` (9),
+  `hold-payment` (7). These look like real defects on PR branches; the e2e shard
+  weight test (#13914) broke `main` once (1.55× vs 1.3× bound).
+- Flake: `pnpm audit` network (5), `Prepare` setup (4). Not recurring enough to act on.
+
+### Throughput
+
+Issues created 608 vs closed 601 in the window (daily created/closed:
+20/26, 46/53, 151/143, 146/119, 78/109, 74/59, 91/85). Open issues: 42, of which
+4 are `ready`; open PRs: 5. Backlog is flat-to-shrinking, not growing. The
+one-week window is too thin for a trend claim; `.metrics-data` history is
+shorter still.
+
+### Top 3 changes
+
+1. **Make `paused` expire, so a pause cannot hide an outage.** Three liveness
+   batches reported `paused=16` while nothing was verified. Filed as #14296 (`ready`).
+2. **Document the `check-kb` stamp rule** (4 of 7 broken-main reverts):
+   gotchas PR (branch `fix/mbe-weekly-retro-kb-stamp-gotcha`, held `needs-review`, PR number below). Mechanism already enforced by
+   #14233.
+3. **Land the Sonnet switch** (#14127): this run reports `claude-sonnet-5-5`, which
+   is what #14127's closing check asks for. No code change needed.
+
+### Escalations
+
+- #14165 (infra drift): edit the `MBE_CLOUDFLARE_API_TOKEN` token to add Zone
+  Workers Routes Read for eat-sheet.com.
+- #14177: schedule an outage window and run "Fallback: reset the existing
+  password" in `docs/SECRETS.md`.
+- #14115: send a real post-visit email in production and confirm it arrives.
+- #14274: decide whether to complete seated bookings when the table is cleared.
+- #14256: needs a live eval run of the chat prompt after midnight.
+- #14127: comment and close once satisfied the 00:07Z run was Sonnet (this run was).
+- Claude quota: the 12-20 → 12-25 outage was "Owner does not have Claude this
+  month"; confirm the plan covers the fleet through January.
+
+---
+
 ## 2026-12-14
 
 Window: **2026-12-07 → 2026-12-13** (artifacts through `2026-12-14T00:20Z`).
