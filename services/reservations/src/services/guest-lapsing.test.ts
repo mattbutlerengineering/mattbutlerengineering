@@ -40,7 +40,13 @@ describe("guestService.scanLapsedGuests", () => {
       lapsedGuest("away"),
     ] as never);
     vi.mocked(prisma.reservation.findMany).mockResolvedValue([
-      { guestId: "booked", guestEmail: null, guestPhone: null },
+      {
+        guestId: "booked",
+        guestEmail: null,
+        guestPhone: null,
+        status: "CONFIRMED",
+        startTime: new Date(Date.now() + 3 * DAY_MS),
+      },
     ] as never);
     const emit = vi.fn();
 
@@ -48,5 +54,31 @@ describe("guestService.scanLapsedGuests", () => {
 
     expect(lapsing.map((g) => g.guestId)).toEqual(["away"]);
     expect(emit).toHaveBeenCalledWith("venue-1", lapsing);
+  });
+
+  it("leaves out a guest who dined recently though the visit was never completed (#14395)", async () => {
+    vi.mocked(prisma.guest.findMany).mockResolvedValue([
+      lapsedGuest("dined"),
+      lapsedGuest("away"),
+    ] as never);
+    const booking = (guestId: string, daysAgo: number) => ({
+      guestId,
+      guestEmail: null,
+      guestPhone: null,
+      status: "CONFIRMED",
+      startTime: new Date(Date.now() - daysAgo * DAY_MS),
+    });
+    // Both come weekly: two weeks without a visit is a lapse.
+    vi.mocked(prisma.reservation.findMany).mockResolvedValue([
+      booking("dined", 5),
+      booking("away", 20),
+    ] as never);
+
+    const lapsing = await guestService.scanLapsedGuests("venue-1", vi.fn());
+
+    expect(lapsing.map((g) => g.guestId)).toEqual(["away"]);
+    const { where } = vi.mocked(prisma.reservation.findMany).mock.lastCall![0]!;
+    const from = (where!.startTime as { gt: Date }).gt.getTime();
+    expect(Math.round((Date.now() - from) / DAY_MS)).toBe(14);
   });
 });
