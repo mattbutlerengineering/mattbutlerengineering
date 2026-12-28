@@ -370,6 +370,12 @@ export function EventsPage() {
   const { selectedVenueId } = useVenue();
   const [status, setStatus] = useState<EventRequestStatus | undefined>(undefined);
   const [page, setPage] = useState(1);
+  // A new venue starts at page 1: page 2 of one venue may not exist in another.
+  const [prevVenueId, setPrevVenueId] = useState(selectedVenueId);
+  if (prevVenueId !== selectedVenueId) {
+    setPrevVenueId(selectedVenueId);
+    setPage(1);
+  }
   const [inquiryOpen, setInquiryOpen] = useState(false);
   const { focusAfter } = useFocusAfter();
   useEffect(() => focusAfter({ kind: "pageHeading" }), [focusAfter]);
