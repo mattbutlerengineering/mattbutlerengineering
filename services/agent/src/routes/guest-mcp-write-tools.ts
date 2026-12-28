@@ -20,7 +20,7 @@ import {
   type VerifiedGuestAgentToken,
 } from "@mbe/types";
 import { signConfirm, verifyConfirm } from "./mcp-confirm.js";
-import { defaultFetchPublicConfig } from "./guest-mcp-read-tools.js";
+import { defaultFetchPublicConfig, localTimes } from "./guest-mcp-read-tools.js";
 import { startMcpCall } from "./mcp-call-log.js";
 import { mcpResult, mcpToolTitle } from "./mcp-result.js";
 import { agentApiOrigin } from "./venue-access.js";
@@ -467,6 +467,8 @@ export function registerGuestWriteTools(
         Number.isFinite(holdExpiresMs) ? holdExpiresMs : signed.expiresAt
       );
 
+      const timeZone = await venueTimeZone(token.venueSlug);
+
       call.end("ok");
       return mcpResult({
         status: "preview",
@@ -475,6 +477,8 @@ export function registerGuestWriteTools(
           date: res.data.hold.date,
           startTime: res.data.hold.startTime,
           endTime: res.data.hold.endTime,
+          ...(timeZone ? { ianaTimezone: timeZone } : {}),
+          ...localTimes(res.data.hold, timeZone),
           partySize: res.data.hold.partySize,
           holdExpiresAt: res.data.hold.expiresAt,
           estimatedDepositCents: res.data.estimatedDepositCents,

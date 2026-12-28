@@ -334,6 +334,12 @@ describe("guest MCP write tools (#13693)", () => {
     expect(body.status).toBe("preview");
     expect(typeof body.confirmNonce).toBe("string");
     expect(JSON.stringify(body)).not.toContain("secret-session-id");
+    // Auckland is UTC+13 in December (#14587).
+    expect(body.preview).toMatchObject({
+      ianaTimezone: "Pacific/Auckland",
+      localTime: "08:00",
+      localEndTime: "10:00",
+    });
   });
 
   it("preview_and_hold refuses a time that is not an ISO datetime with 400 and audit", async () => {
