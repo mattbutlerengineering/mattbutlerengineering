@@ -19,6 +19,7 @@ import { serviceLog } from "./service-log.js";
 import { bookingWindow } from "./slot-rules.js";
 import { runWithVenueContext } from "./venue-context-store.js";
 import { generateSlotAlertManageToken, hashSlotAlertManageToken } from "./waitlist-status-token.js";
+import { sameEmail } from "./email-match.js";
 import { buildSlotAlertClaimUrl } from "../notifications/manage-url.js";
 import { escapeHtml } from "../notifications/sanitize.js";
 import type { NotificationDispatcher } from "../notifications/index.js";
@@ -298,7 +299,7 @@ function createPrismaSlotAlertStore(): SlotAlertStore {
     async findDuplicateWaiting(venueId, input) {
       const contactOr: Array<Record<string, unknown>> = [];
       if (input.guestEmail) {
-        contactOr.push({ guestEmail: { equals: input.guestEmail, mode: "insensitive" } });
+        contactOr.push({ guestEmail: sameEmail(input.guestEmail) });
       }
       if (input.guestPhone) {
         contactOr.push({ guestPhone: input.guestPhone });
@@ -419,7 +420,7 @@ function createPrismaSlotAlertStore(): SlotAlertStore {
         const phone = normalizePhone(alert.guestPhone);
         if (!email && !phone) continue;
         const contactOr: Array<Record<string, unknown>> = [];
-        if (email) contactOr.push({ guestEmail: { equals: email, mode: "insensitive" } });
+        if (email) contactOr.push({ guestEmail: sameEmail(email) });
         if (phone) contactOr.push({ guestPhone: phone });
         await prisma.slotAlert.updateMany({
           where: {
@@ -474,7 +475,7 @@ function createPrismaSlotAlertStore(): SlotAlertStore {
     async suppressWaitingForGuest(venueId, date, input) {
       const contactOr: Array<Record<string, unknown>> = [];
       if (input.guestEmail) {
-        contactOr.push({ guestEmail: { equals: input.guestEmail, mode: "insensitive" } });
+        contactOr.push({ guestEmail: sameEmail(input.guestEmail) });
       }
       if (input.guestPhone) {
         contactOr.push({ guestPhone: input.guestPhone });

@@ -1,6 +1,7 @@
 import type { GuestRecognition } from "@mbe/types";
 import { prisma } from "./database.js";
 import { lookupSiblingGroupRecognition } from "./group-guest-consent.js";
+import { sameEmail } from "./email-match.js";
 import { firstNameOf } from "./first-name.js";
 
 const UNRECOGNIZED: GuestRecognition = {
@@ -31,7 +32,7 @@ export async function recognizeGuest(venueId: string, email: string): Promise<Gu
   // must still be recognized, not treated as a stranger.
   const [guest, siblingRecognition] = await Promise.all([
     prisma.guest.findFirst({
-      where: { venueId, email: { equals: email, mode: "insensitive" } },
+      where: { venueId, email: sameEmail(email) },
     }),
     lookupSiblingGroupRecognition({ venueId, email }),
   ]);
