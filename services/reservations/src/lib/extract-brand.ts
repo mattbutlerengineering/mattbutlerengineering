@@ -39,6 +39,8 @@ const FONT_ALLOW_LIST: readonly string[] = [
 ];
 
 const MAX_COLORS = 8;
+/** A real site uses a few hundred; past this only the colours already seen are counted. */
+const MAX_DISTINCT_COLORS = 5000;
 const COLOR_RE = /#[0-9a-fA-F]{6}\b|#[0-9a-fA-F]{3}\b|rgba?\([^()]{0,100}\)|hsla?\([^()]{0,100}\)/g;
 const BRAND_VAR_RE =
   /(?<![\w-])--[\w-]{0,64}(?:primary|brand|accent)[\w-]{0,64}\s{0,8}:([^;}]{1,200})/gi;
@@ -170,7 +172,7 @@ export function extractBrand(
   const seen = new Set<string>();
   const ranked: ColorCandidate[] = [];
   const add = (hex: string | null, source: ColorSource) => {
-    if (hex && !seen.has(hex)) {
+    if (hex && ranked.length < MAX_COLORS && !seen.has(hex)) {
       seen.add(hex);
       ranked.push({ hex, source });
     }
@@ -185,14 +187,17 @@ export function extractBrand(
   const counts = new Map<string, number>();
   for (const m of `${css}\n${html}`.matchAll(COLOR_RE)) {
     const hex = normaliseColor(m[0]);
-    if (hex) counts.set(hex, (counts.get(hex) ?? 0) + 1);
+    if (!hex) continue;
+    const count = counts.get(hex);
+    if (count !== undefined) counts.set(hex, count + 1);
+    else if (counts.size < MAX_DISTINCT_COLORS) counts.set(hex, 1);
   }
   const byCount = [...counts].sort((a, b) => b[1] - a[1]).map(([hex]) => hex);
   for (const hex of byCount.filter((h) => !isNeutral(h))) add(hex, "frequent");
   for (const hex of byCount.filter(isNeutral)) add(hex, "frequent");
 
   return {
-    colors: ranked.slice(0, MAX_COLORS),
+    colors: ranked,
     fonts: extractFonts(html),
     logos: extractLogos(html, baseUrl),
   };

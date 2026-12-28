@@ -89,6 +89,16 @@ it("reads a style block after letters that change length in lower case", () => {
   expect(extractBrand(html, []).colors[0]).toEqual({ hex: "#c0392b", source: "css-variable" });
 });
 
+it("reads a site of a million different colours quickly", () => {
+  const css = Array.from(
+    { length: 1_000_000 },
+    (_, i) => `#${((i * 7919) % 0xffffff).toString(16).padStart(6, "0")}`
+  ).join("");
+  const start = performance.now();
+  expect(extractBrand("", [css]).colors).toHaveLength(8);
+  expect(performance.now() - start).toBeLessThan(1500);
+});
+
 describe("extractBrand on oddly formed pages (#14634)", () => {
   const LENGTH = 200_000;
   it.each([
