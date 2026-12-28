@@ -24,6 +24,7 @@ import { clearClaimedHold, loadClaimedHold, saveClaimedHold } from "./claimed-ho
 import type { GuestDetails } from "./GuestDetailsForm.js";
 import { effectiveDepositPolicy, provisionalDepositRequired } from "./effectiveDepositPolicy.js";
 import { describeApiError } from "../../lib/describe-api-error.js";
+import { describeOfferRefusal } from "./time-waitlist-refusal.js";
 import { addDays, venueDate } from "../../utils/service-day.js";
 import { resolveTimeZone } from "../../utils/format.js";
 import { wallTimeInputValue } from "../../utils/venue-wall-time.js";
@@ -2032,7 +2033,7 @@ export function useBookingFlow({
       } catch (err) {
         dispatch({
           type: "TIME_WAITLIST_CLAIM_ERROR",
-          error: describeApiError(err, i18n.t).detail,
+          error: describeOfferRefusal(err, i18n.t),
         });
       }
     },

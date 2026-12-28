@@ -304,7 +304,14 @@ describe("BookingWidget", () => {
   // venueSlug is mandatory for booking since #4487 — the hold lifecycle runs
   // through /public/v1/venues/:slug/holds, the only hold route an anonymous
   // widget may call.
-  const renderWidget = () => render(<BookingWidget venueId="v1" venueSlug="the-oak-table" />);
+  const renderWidget = () => {
+    const client = new QueryClient();
+    return render(<BookingWidget venueId="v1" venueSlug="the-oak-table" />, {
+      wrapper: ({ children }) => (
+        <QueryClientProvider client={client}>{children}</QueryClientProvider>
+      ),
+    });
+  };
 
   it("bounds the date picker by the venue's maxAdvanceBooking", async () => {
     mockApi.venues.getPublicConfig.mockResolvedValue({
@@ -1583,6 +1590,28 @@ describe("BookingWidget", () => {
 
       const alert = await screen.findByTestId("alert");
       expect(alert).toHaveTextContent(/Offer unavailable/i);
+    });
+
+    it("says an offer link opened too late has run out (#14642)", async () => {
+      mockApi.publicVenue.claimTimeWaitlist.mockRejectedValueOnce(
+        new ApiClientError({
+          type: "about:blank",
+          title: "Offer Expired",
+          status: 410,
+          detail: "This waitlist offer has expired.",
+        })
+      );
+      render(
+        <BookingWidget
+          venueId="v1"
+          venueSlug="the-oak-table"
+          venueTimezone="UTC"
+          waitlistClaimToken="tok-late"
+        />
+      );
+      const alert = await screen.findByTestId("alert");
+      expect(alert).toHaveTextContent(/offer has run out/i);
+      expect(alert).not.toHaveTextContent(/manager/i);
     });
 
     it("offers a Claim button when status is OFFERED and surfaces an error if leaving fails", async () => {
