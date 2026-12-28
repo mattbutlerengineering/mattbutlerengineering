@@ -264,7 +264,7 @@ export async function bookSlot<T>(intent: BookSlotIntent<T>): Promise<SlotWriteR
           };
 
     // A booking whose party has left these tables does not hold them (#14357): look past it.
-    const passedOver = excludeReservationId ? [excludeReservationId] : [];
+    const passedOver: string[] = [];
     for (;;) {
       const conflicting = await tx.reservation.findFirst({
         where: {
@@ -272,7 +272,10 @@ export async function bookSlot<T>(intent: BookSlotIntent<T>): Promise<SlotWriteR
           date: serviceDays,
           status: { notIn: [...TABLE_FREE_STATUSES] },
           ...overlapWindow(startTime, endTime),
-          ...(passedOver.length > 0 ? { id: { notIn: passedOver } } : {}),
+          id: {
+            ...(excludeReservationId ? { not: excludeReservationId } : {}),
+            ...(passedOver.length > 0 ? { notIn: passedOver } : {}),
+          },
         },
         select: {
           id: true,

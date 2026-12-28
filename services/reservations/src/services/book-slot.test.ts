@@ -229,8 +229,8 @@ describe("bookSlot", () => {
       combination: null,
     };
     const attempt = async (status: string) => {
-      const findFirst = vi.fn(async ({ where }: { where: { id?: { notIn: string[] } } }) =>
-        where.id?.notIn.includes("res-left") ? null : booked
+      const findFirst = vi.fn(async ({ where }: { where: { id?: { notIn?: string[] } } }) =>
+        where.id?.notIn?.includes("res-left") ? null : booked
       );
       const event = (toStatus: string, minutesAgo: number) => ({
         tableId: "table-1",
