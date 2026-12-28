@@ -17,6 +17,7 @@ import {
   Text,
   useToast,
 } from "@mattbutlerengineering/rialto";
+import { regularScheduleOn } from "@mbe/availability";
 import type { WeeklySchedule, WeeklyScheduleService } from "@mbe/types";
 import {
   useAvailabilityConfigV2,
@@ -119,12 +120,13 @@ export function AvailabilitySchedulesPage() {
   }, [v2, draftServices]);
 
   const defaultSchedule = effectiveConfig ? getDefaultSchedule(effectiveConfig) : null;
+  const regularSchedule = effectiveConfig ? regularScheduleOn(effectiveConfig, scope.today) : null;
   const alternates = effectiveConfig ? getAlternateSchedules(effectiveConfig) : [];
   const selectedId = params.get("schedule");
   const activeSchedule: WeeklySchedule | null =
     (selectedId
       ? effectiveConfig?.weeklySchedules.find((s) => s.id === selectedId && !s.archivedAt)
-      : null) ?? defaultSchedule;
+      : null) ?? regularSchedule;
   const compareMode = params.get("view") === "compare";
 
   const matrix = useMemo(
@@ -247,13 +249,15 @@ export function AvailabilitySchedulesPage() {
   };
 
   const handleFutureTransition = async () => {
-    if (!scope.venueId || !v2 || !defaultSchedule || !futureName.trim()) return;
+    // The new hours start as a copy of the week they take over from.
+    const replaced = v2 && regularScheduleOn(v2.config, futureStart);
+    if (!scope.venueId || !v2 || !replaced || !futureName.trim()) return;
     setError(null);
     const transition = buildFutureRegularTransition({
       config: v2.config,
       name: futureName,
       startsOn: futureStart,
-      servicesFrom: defaultSchedule.id,
+      servicesFrom: replaced.id,
       newScheduleId: crypto.randomUUID(),
       newExceptionId: crypto.randomUUID(),
       newServiceRowId: () => crypto.randomUUID(),
@@ -275,11 +279,11 @@ export function AvailabilitySchedulesPage() {
   };
 
   const handleCreateAlternate = async () => {
-    if (!scope.venueId || !v2 || !defaultSchedule || !newAltName.trim()) return;
+    if (!scope.venueId || !v2 || !regularSchedule || !newAltName.trim()) return;
     setError(null);
     const dup = duplicateWeeklySchedule(
       v2.config,
-      defaultSchedule.id,
+      regularSchedule.id,
       newAltName,
       crypto.randomUUID(),
       () => crypto.randomUUID()
@@ -492,7 +496,7 @@ export function AvailabilitySchedulesPage() {
                 )}
               </div>
               <div className={styles.rowActions}>
-                {activeSchedule && !activeSchedule.isDefault && (
+                {activeSchedule && activeSchedule.id !== regularSchedule?.id && (
                   <Button
                     variant="secondary"
                     size="sm"

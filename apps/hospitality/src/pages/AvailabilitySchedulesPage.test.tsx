@@ -167,6 +167,60 @@ describe("AvailabilitySchedulesPage", () => {
     );
   });
 
+  describe("once a dated change to regular hours has taken over (#14498)", () => {
+    const CHANGED: AvailabilityConfigV2State = {
+      ...BASE_V2,
+      config: {
+        ...BASE_V2.config,
+        dateExceptions: [
+          {
+            id: "ex-summer",
+            kind: "use_schedule",
+            startsOn: "2027-04-01",
+            endsOn: null,
+            scheduleId: "ws-summer",
+            source: "manual",
+          },
+        ],
+      },
+    };
+    beforeEach(() => {
+      useConfigV2.mockReturnValue({
+        data: CHANGED,
+        isLoading: false,
+        error: null,
+        refetch: vi.fn(),
+      });
+    });
+    const savedOpenings = async () => {
+      await waitFor(() => expect(saveMutate).toHaveBeenCalledTimes(1));
+      const { upsert } = saveMutate.mock.calls[0]![0].body.changes;
+      return upsert.weeklyScheduleServices.map((r: { opensAt: number }) => r.opensAt);
+    };
+
+    it("opens on the week in force", () => {
+      renderPage();
+      expect(screen.getByRole("heading", { level: 2, name: "Summer hours" })).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Back to schedules" })).not.toBeInTheDocument();
+    });
+
+    it("starts the next dated change from the week in force", async () => {
+      renderPage();
+      fireEvent.click(screen.getByRole("button", { name: "Apply starting on a date…" }));
+      fireEvent.change(screen.getByLabelText("Schedule name"), { target: { value: "Autumn" } });
+      fireEvent.click(screen.getByRole("button", { name: "Schedule change" }));
+      expect(await savedOpenings()).toEqual([960]);
+    });
+
+    it("starts a new alternate from the week in force", async () => {
+      renderPage();
+      fireEvent.click(screen.getByRole("button", { name: "New alternate schedule" }));
+      fireEvent.change(screen.getByLabelText("Schedule name"), { target: { value: "Patio" } });
+      fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
+      expect(await savedOpenings()).toEqual([960]);
+    });
+  });
+
   it("renders ErrorRetryBanner on load error and calls refetch when retrying", () => {
     const refetch = vi.fn();
     useConfigV2.mockReturnValue({
