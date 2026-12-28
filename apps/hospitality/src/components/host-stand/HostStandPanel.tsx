@@ -77,8 +77,8 @@ export function HostStandPanel({
         .filter((r) => {
           const at = Date.parse(r.startTime);
           if (at > to || at < from - LATE_WINDOW_MS) return false;
-          // They came and left: clearing the table ended the booking (#14357).
-          if (Date.parse(r.endTime) <= from) return false;
+          // They came and have left (#14361).
+          if (r.leftTableIds?.length) return false;
           const table = tables.find((candidate) => candidate.id === r.tableId);
           if (!isSeated(r, table?.status, new Date(from))) return true;
           // An occupied table belongs to the booking that starts nearest to when it was taken.

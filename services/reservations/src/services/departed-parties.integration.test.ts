@@ -1,0 +1,103 @@
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { randomUUID } from "node:crypto";
+import pg from "pg";
+import { prisma } from "./database.js";
+import { reservationService } from "./reservation.js";
+import { tableService } from "./table.js";
+import { runWithVenueContext } from "./venue-context-store.js";
+import { waitlistService } from "./waitlist.js";
+
+/**
+ * Real-Postgres proof of #14357 and #14359: the conflict checks, the quoted waits and the bookings
+ * list read who has left from the table history, across the real walk-in transaction.
+ *
+ * Skips when `DATABASE_URL` is unset. Shares the FORCE-toggling suites' advisory lock.
+ */
+const DATABASE_URL = process.env.DATABASE_URL;
+const RLS_SUITE_LOCK_KEY = 5369;
+
+describe.skipIf(!DATABASE_URL)("a party that leaves early frees its table (real Postgres)", () => {
+  const venueId = `departed-it-${randomUUID()}`;
+  let lockClient: pg.Client;
+
+  const inVenue = <T>(work: () => Promise<T>): Promise<T> => runWithVenueContext(venueId, work);
+
+  const newTable = async (name: string): Promise<string> =>
+    (await prisma.table.create({ data: { venueId, name, capacity: 4 } })).id;
+
+  const seat = (tableId: string, guestName: string) =>
+    reservationService.createWalkIn({ venueId, tableId, partySize: 2, guestName });
+
+  const clear = async (tableId: string): Promise<void> => {
+    for (const status of ["DIRTY", "READY", "AVAILABLE"]) {
+      await tableService.updateStatus(tableId, status);
+    }
+  };
+
+  beforeAll(async () => {
+    lockClient = new pg.Client({ connectionString: DATABASE_URL! });
+    await lockClient.connect();
+    await lockClient.query("SELECT pg_advisory_lock($1)", [RLS_SUITE_LOCK_KEY]);
+    await inVenue(() =>
+      prisma.venue.create({
+        data: { id: venueId, name: "Departed IT", slug: venueId, ianaTimezone: "UTC" },
+      })
+    );
+  });
+
+  afterAll(async () => {
+    // The event logs are append-only for the app role, so clean up as the owner.
+    await lockClient.query("SELECT set_config('app.venue_id', $1, false)", [venueId]);
+    for (const table of [
+      "waitlist_entries",
+      "table_events",
+      "reservation_events",
+      "reservations",
+    ]) {
+      await lockClient.query(`DELETE FROM ${table} WHERE venue_id = $1`, [venueId]);
+    }
+    await lockClient.query("DELETE FROM tables WHERE venue_id = $1", [venueId]);
+    await lockClient.query("DELETE FROM venues WHERE id = $1", [venueId]);
+    await lockClient.query("SELECT pg_advisory_unlock($1)", [RLS_SUITE_LOCK_KEY]);
+    await lockClient.end();
+  });
+
+  it("seats the next walk-in at a cleared table, and quotes no wait for it", async () => {
+    await inVenue(async () => {
+      const table = await newTable("T1");
+      const first = await seat(table, "Ada");
+      if (!first.success) throw new Error("expected Ada to be seated");
+      expect((await seat(table, "Ben")).success).toBe(false);
+
+      await clear(table);
+
+      const waiting = await waitlistService.create({
+        venueId,
+        partySize: 2,
+        guestName: "Cy",
+        guestPhone: "+14155550100",
+      });
+      expect(waiting.estimatedWaitMinutes).toBe(0);
+      const { data } = await reservationService.list({ page: 1, limit: 10, venueId });
+      const ada = data.find((r) => r.id === first.reservation.id);
+      // The booking itself is untouched: only the list says its party has gone.
+      expect(ada).toMatchObject({ endTime: first.reservation.endTime, leftTableIds: [table] });
+
+      expect((await seat(table, "Ben")).success).toBe(true);
+    });
+  });
+
+  it("takes a clear by mistake back once the table is marked in use again", async () => {
+    await inVenue(async () => {
+      const table = await newTable("T2");
+      const first = await seat(table, "Dee");
+      if (!first.success) throw new Error("expected Dee to be seated");
+      await clear(table);
+      await tableService.updateStatus(table, "OCCUPIED");
+
+      expect((await seat(table, "Eve")).success).toBe(false);
+      const { data } = await reservationService.list({ page: 1, limit: 10, venueId });
+      expect(data.find((r) => r.id === first.reservation.id)?.leftTableIds).toBeUndefined();
+    });
+  });
+});

@@ -98,7 +98,7 @@ export const SSE_EVENT_CATALOG = {
   "hold:created": { invalidates: [] },
   "hold:released": { invalidates: [] },
   "hold:confirmed": { invalidates: ["reservations", "activity"] },
-  // Clearing a table ends the booking of the party that left it (#14357).
+  // Clearing a table marks its party as gone on the bookings list (#14357).
   "table:updated": { invalidates: ["tables", "reservations", "activity", "waitlist"] },
   "floor-plan:created": { invalidates: ["floorPlans"] },
   "guest:lapsing": { invalidates: ["lapsingGuests"] },

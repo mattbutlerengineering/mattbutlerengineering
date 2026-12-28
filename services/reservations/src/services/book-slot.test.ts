@@ -218,6 +218,46 @@ describe("bookSlot", () => {
     expect(intent.write).not.toHaveBeenCalled();
   });
 
+  describe("a booking whose party has left (#14357)", () => {
+    const now = Date.now();
+    const booked = {
+      id: "res-left",
+      venueId: "venue-1",
+      tableId: "table-1",
+      startTime: new Date(now - 30 * 60_000),
+      endTime: new Date(now + 60 * 60_000),
+      combination: null,
+    };
+    const attempt = async (status: string) => {
+      const findFirst = vi.fn(async ({ where }: { where: { id?: { notIn: string[] } } }) =>
+        where.id?.notIn.includes("res-left") ? null : booked
+      );
+      const event = (toStatus: string, minutesAgo: number) => ({
+        tableId: "table-1",
+        reservationId: toStatus === "OCCUPIED" ? "res-left" : null,
+        toStatus,
+        createdAt: new Date(now - minutesAgo * 60_000),
+      });
+      const tx = makeTx({
+        reservation: { findFirst },
+        table: { findMany: vi.fn().mockResolvedValue([{ id: "table-1", status }]) },
+        tableEvent: {
+          findMany: vi.fn().mockResolvedValue([event("OCCUPIED", 28), event("DIRTY", 5)]),
+        },
+      });
+      useTxOnce(tx);
+      return (await bookSlot(baseIntent())).ok;
+    };
+
+    it("does not refuse the next party at the cleared table", async () => {
+      expect(await attempt("AVAILABLE")).toBe(true);
+    });
+
+    it("still refuses it while the table is in use", async () => {
+      expect(await attempt("OCCUPIED")).toBe(false);
+    });
+  });
+
   it("drift test: reservation conflict re-check derives its where-clause from the shared overlapWindow + TABLE_FREE_STATUSES declaration", async () => {
     const tx = makeTx();
     useTxOnce(tx);

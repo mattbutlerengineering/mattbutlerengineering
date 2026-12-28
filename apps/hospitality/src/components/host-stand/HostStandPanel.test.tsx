@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from "vitest";
-import { render, screen, within, fireEvent } from "@testing-library/react";
+import { cleanup, render, screen, within, fireEvent } from "@testing-library/react";
 import type { Reservation, Table, WaitlistEntry } from "@mbe/types";
 import { HostStandPanel } from "./HostStandPanel.js";
 
@@ -183,9 +183,14 @@ describe("HostStandPanel", () => {
       expect(listed(early, "AVAILABLE", "2026-12-15T17:59:00Z")).toBe(true);
     });
 
-    it("drops a party that has left, whose booking ended when its table was cleared", () => {
-      const left = { startTime: "2026-12-15T17:30:00Z", endTime: "2026-12-15T18:00:00Z" };
-      expect(listed(left, "AVAILABLE", "2026-12-15T18:00:00Z")).toBe(false);
+    it("drops a party that has left, whose booking still runs", () => {
+      const left = { startTime: "2026-12-15T17:30:00Z", leftTableIds: ["t1"] };
+      expect(listed(left, "AVAILABLE", "2026-12-15T17:59:00Z")).toBe(false);
+      cleanup();
+      // Seated early, and gone before its time.
+      expect(listed({ ...early, leftTableIds: ["t1"] }, "AVAILABLE", "2026-12-15T17:59:00Z")).toBe(
+        false
+      );
     });
   });
 

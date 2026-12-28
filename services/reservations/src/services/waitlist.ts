@@ -3,6 +3,7 @@ import { calculatePosition, estimateWaitMinutes, recalculatePositions } from "./
 import { Prisma } from "../generated/prisma/index.js";
 import type { WaitlistStatus } from "../generated/prisma/index.js";
 import { inVenueTransaction } from "./in-venue-transaction.js";
+import { departuresOf } from "./departed-parties.js";
 import { bookableTableWhere } from "./bookable-tables.js";
 import { serviceDayStart } from "./current-service-day.js";
 import {
@@ -153,41 +154,18 @@ export interface ImprovedPosition {
 /** Called after a queue shuffle with the parties that moved up (never with an empty list). */
 export type OnPositionsImproved = (changes: ImprovedPosition[]) => void;
 
-/**
- * The snapshot's bookings, less the tables whose party sat down and has gone: a booking runs to its
- * planned end even when its guests leave early.
- */
+/** The bookings, less the tables whose party sat down and has gone (#14359). */
 async function withoutDepartedParties(
   venueId: string,
   now: Date,
-  tables: readonly EstimateTable[],
+  tables: readonly { id: string; status: string }[],
   reservations: EstimateReservation[]
 ): Promise<EstimateReservation[]> {
-  const started = reservations.filter((r) => r.startTime <= now);
-  if (started.length === 0) return reservations;
-  const sittings = await prisma.tableEvent.findMany({
-    where: {
-      venueId,
-      toStatus: "OCCUPIED",
-      OR: [
-        { createdAt: { gte: new Date(Math.min(...started.map((r) => r.startTime.getTime()))) } },
-        { reservationId: { in: started.flatMap((r) => r.id ?? []) } },
-      ],
-    },
-    select: { tableId: true, reservationId: true, createdAt: true },
-  });
-  const inUse = new Set(tables.filter((t) => t.status === "OCCUPIED").map((t) => t.id));
+  const departures = await departuresOf(prisma, venueId, now, reservations, tables);
   return reservations.flatMap((r) => {
-    if (r.startTime > now) return [r];
-    const kept = (r.occupiedTableIds ?? [r.tableId]).filter(
-      (tableId) =>
-        inUse.has(tableId) ||
-        !sittings.some(
-          (s) =>
-            s.tableId === tableId &&
-            (s.reservationId ? s.reservationId === r.id : s.createdAt >= r.startTime)
-        )
-    );
+    const departure = departures.get(r);
+    if (!departure) return [r];
+    const { kept } = departure;
     return kept[0] ? [{ ...r, tableId: kept[0], occupiedTableIds: kept }] : [];
   });
 }

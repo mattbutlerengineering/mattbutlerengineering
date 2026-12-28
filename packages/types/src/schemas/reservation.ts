@@ -81,6 +81,7 @@ export const ReservationSchema = z.object({
   table: TableSchema.optional(),
   combinationId: z.string().nullable().optional(),
   combinedTableIds: z.array(z.string()).optional(),
+  leftTableIds: z.array(z.string()).optional(),
   preferredSectionId: z.string().nullable().optional(),
   guest: z
     .object({

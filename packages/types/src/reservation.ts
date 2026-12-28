@@ -111,6 +111,8 @@ export interface Reservation {
   combinationId?: string | null;
   /** Constituent table IDs occupied by this reservation when booked via a combination (#10483). */
   combinedTableIds?: string[];
+  /** On a list: the tables its party sat at and has left while the booking still runs (#14357). */
+  leftTableIds?: string[];
   /** Guest's chosen floor-plan section ID, persisted from hold creation (#10485). */
   preferredSectionId?: string | null;
   guest?: {

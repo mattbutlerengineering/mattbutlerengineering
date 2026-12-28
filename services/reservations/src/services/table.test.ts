@@ -14,10 +14,9 @@ vi.mock("./database.js", async () => {
         count: vi.fn(),
       },
       tableCombination: { updateMany: vi.fn().mockResolvedValue({ count: 0 }) },
-      reservation: { findFirst: vi.fn(), update: vi.fn() },
-      reservationEvent: { create: vi.fn() },
+      reservation: { findFirst: vi.fn() },
       reservationTimeUpgradeAuthorization: { updateMany: vi.fn().mockResolvedValue({ count: 0 }) },
-      tableEvent: { create: vi.fn(), findFirst: vi.fn().mockResolvedValue(null) },
+      tableEvent: { create: vi.fn() },
     },
   });
 });
@@ -510,82 +509,6 @@ describe("tableService", () => {
   });
 
   describe("updateStatus", () => {
-    describe("a party that leaves before its booking ends (#14357)", () => {
-      const seated = {
-        id: "res-1",
-        venueId: "venue-1",
-        tableId: "table-1",
-        status: "CONFIRMED",
-        date: new Date("2026-05-01T00:00:00Z"),
-        startTime: new Date("2026-05-01T11:00:00Z"),
-        endTime: new Date("2026-05-01T12:30:00Z"),
-        partySize: 2,
-        combination: null as unknown,
-      };
-      const clear = async (
-        booking: object | null = seated,
-        { to = "DIRTY", from = "OCCUPIED", sat = "res-1" as string | null, othersInUse = 0 } = {}
-      ) => {
-        vi.useFakeTimers();
-        vi.setSystemTime(NOW);
-        vi.mocked(prisma.table.findUnique).mockResolvedValue(
-          makePrismaTable({ status: from }) as never
-        );
-        vi.mocked(prisma.table.updateMany).mockResolvedValue({ count: 1 } as never);
-        vi.mocked(prisma.table.count).mockResolvedValue(othersInUse as never);
-        vi.mocked(prisma.tableEvent.findFirst).mockResolvedValue({ reservationId: sat } as never);
-        vi.mocked(prisma.reservation.findFirst).mockResolvedValue(booking as never);
-        vi.mocked(prisma.reservation.update).mockResolvedValue({
-          ...seated,
-          endTime: NOW,
-        } as never);
-        try {
-          await tableService.updateStatus("table-1", to, "user-9");
-        } finally {
-          vi.useRealTimers();
-        }
-        return vi.mocked(prisma.reservation.update).mock.calls.map(([args]) => args);
-      };
-
-      it("ends the booking when the table is cleared, so the table can be used again", async () => {
-        expect(await clear()).toEqual([{ where: { id: "res-1" }, data: { endTime: NOW } }]);
-        expect(prisma.reservation.findFirst).toHaveBeenCalledWith(
-          expect.objectContaining({
-            where: {
-              id: "res-1",
-              venueId: "venue-1",
-              status: "CONFIRMED",
-              startTime: { lt: NOW },
-              endTime: { gt: NOW },
-            },
-          })
-        );
-        expect(prisma.reservationEvent.create).toHaveBeenCalledWith({
-          data: expect.objectContaining({
-            reservationId: "res-1",
-            kind: "updated",
-            actorId: "user-9",
-          }),
-        });
-      });
-
-      it("leaves a booking that is over, not started or not known alone", async () => {
-        expect(await clear(null)).toEqual([]);
-        expect(await clear(seated, { sat: null })).toEqual([]);
-        expect(await clear(seated, { from: "DIRTY", to: "READY" })).toEqual([]);
-      });
-
-      it("waits for the last of a joined party's tables", async () => {
-        const members = [{ tableId: "table-1" }, { tableId: "table-2" }];
-        const joined = { ...seated, combination: { members } };
-        expect(await clear(joined, { othersInUse: 1 })).toEqual([]);
-        expect(prisma.table.count).toHaveBeenCalledWith({
-          where: { id: { in: ["table-2"] }, status: "OCCUPIED" },
-        });
-        expect(await clear(joined)).toHaveLength(1);
-      });
-    });
-
     it("rejects a reservationId from another venue before changing the table", async () => {
       const reservationId = "other-venue-booking";
       vi.mocked(prisma.table.findUnique).mockResolvedValueOnce(makePrismaTable() as never);
