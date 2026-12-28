@@ -188,12 +188,13 @@ export class TwilioSmsAdapter implements SmsPort {
 
     const name = input.guestName ?? "Guest";
     const dateStr = formatDate(input.serviceDate);
+    const time = toVenueLocalTime(input.requestedTime, "UTC", input.serviceDate).display;
     await this.sendWithRetry(
       input.guestPhone,
       fitReminderBody([
-        `${name}, a table opened at ${input.venueName} for ${dateStr} at ${input.requestedTime} (party of ${input.partySize}). Claim within 30 min: ${input.claimUrl}`,
-        `${name}, table open at ${input.venueName} ${dateStr} ${input.requestedTime}. Claim in 30 min: ${input.claimUrl}`,
-        `${input.venueName} ${dateStr} ${input.requestedTime}: ${input.claimUrl}`,
+        `${name}, a table opened at ${input.venueName} for ${dateStr} at ${time} (party of ${input.partySize}). Claim within 30 min: ${input.claimUrl}`,
+        `${name}, table open at ${input.venueName} ${dateStr} ${time}. Claim in 30 min: ${input.claimUrl}`,
+        `${input.venueName} ${dateStr} ${time}: ${input.claimUrl}`,
       ])
     );
   }

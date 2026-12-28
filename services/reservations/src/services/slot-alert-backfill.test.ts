@@ -574,7 +574,12 @@ describe("createSlotAlertService", () => {
     expect(res.matched).toBe(true);
     expect(sendSms).toHaveBeenCalledWith(
       expect.objectContaining({
-        body: expect.stringContaining("7:00 PM"),
+        body: expect.stringContaining("on Saturday, July 18, 2026 at 7:00 PM"),
+      })
+    );
+    expect(sendEmail).toHaveBeenCalledWith(
+      expect.objectContaining({
+        html: expect.stringContaining("on Saturday, July 18, 2026 at 7:00 PM"),
       })
     );
   });

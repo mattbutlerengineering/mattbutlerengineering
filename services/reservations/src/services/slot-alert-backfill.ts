@@ -13,6 +13,7 @@ import { loadAvailabilitySnapshot } from "./availability-snapshot.js";
 import { holdService, type CreateHoldResult } from "./hold.js";
 import { releaseExpiringHolds } from "./hold-expiry.js";
 import { secureCompareHex } from "../lib/secure-compare.js";
+import { longDate } from "../notifications/venue-time.js";
 import { serviceLog } from "./service-log.js";
 import { bookingWindow } from "./slot-rules.js";
 import { runWithVenueContext } from "./venue-context-store.js";
@@ -507,7 +508,7 @@ function createPrismaSlotAlertStore(): SlotAlertStore {
 function buildEmailHtml(payload: SlotAlertNotificationPayload): string {
   const venueName = escapeHtml(payload.venue.name);
   const guestName = escapeHtml(payload.alert.guestName);
-  const slotDate = escapeHtml(payload.slotDate);
+  const slotDate = escapeHtml(longDate(payload.slotDate));
   const slotTime = escapeHtml(payload.slotTimeLabel);
   const claimUrl = escapeHtml(payload.claimUrl);
   const partySize = payload.alert.partySize;
@@ -522,7 +523,7 @@ function buildEmailHtml(payload: SlotAlertNotificationPayload): string {
 }
 
 function buildSmsBody(payload: SlotAlertNotificationPayload): string {
-  return `${payload.venue.name}: A table for ${payload.alert.partySize} opened on ${payload.slotDate} at ${payload.slotTimeLabel}. Held for ${SLOT_ALERT_HOLD_DURATION_MINUTES} min — claim now: ${payload.claimUrl}`;
+  return `${payload.venue.name}: A table for ${payload.alert.partySize} opened on ${longDate(payload.slotDate)} at ${payload.slotTimeLabel}. Held for ${SLOT_ALERT_HOLD_DURATION_MINUTES} min — claim now: ${payload.claimUrl}`;
 }
 
 export function createSlotAlertService(deps: SlotAlertServiceDeps) {
