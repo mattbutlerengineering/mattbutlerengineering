@@ -325,3 +325,118 @@ describe("impactInTransactionV2 table-combination occupancy (#13449)", () => {
     }
   });
 });
+
+describe("bookings an earlier, milder stop already covered (#14350)", () => {
+  const block = (over: Record<string, unknown>) =>
+    ({
+      id: "b",
+      targetKind: "venue",
+      startsOn: "2026-11-01",
+      endsOn: "2026-11-01",
+      repeatWeekdays: [],
+      excludedDates: [],
+      window: null,
+      source: "manual",
+      ...over,
+    }) as AvailabilityConfigV2["availabilityBlocks"][number];
+  const closedDay: ClosureTargetV2 = {
+    kind: "exception",
+    exception: {
+      id: "closed",
+      kind: "closed",
+      source: "manual",
+      startsOn: "2026-11-01",
+      endsOn: "2026-11-01",
+    } as never,
+  };
+  const early = { version: 1, from: 1080, to: 2880 };
+  const asked = async (earlier: Record<string, unknown>, target: ClosureTargetV2 = closedDay) => {
+    const state = makeState();
+    const config = { ...state.stored, availabilityBlocks: [block({ id: "earlier", ...earlier })] };
+    const outcome = await impactInTransactionV2(
+      makeTx({ bookings: [makeBookingRow()] }) as never,
+      VENUE_ID,
+      { ...state, stored: config, effective: config },
+      target,
+      NOW
+    );
+    return outcome.kind === "ok" ? outcome.impact.reservations : outcome.kind;
+  };
+  const stopWindow = { version: 1, from: 18 * 60 + 30, to: 19 * 60 + 30 };
+
+  it.each([
+    ["a blocked table", { targetKind: "table", tableIds: ["table-1"] }],
+    ["a stop to new bookings", { window: stopWindow, source: "tonight" }],
+    [
+      "a stop to new bookings until close",
+      { window: { version: 1, from: 1080, to: 1380 }, source: "tonight" },
+    ],
+    ["a closed hour", { window: stopWindow }],
+  ])("asks about them when the venue closes for the night, after %s", async (_, earlier) => {
+    expect(await asked(earlier)).toBe(1);
+  });
+
+  it("asks when the venue closes early, before a guest on a blocked table arrives", async () => {
+    const target: ClosureTargetV2 = { kind: "block", block: block({ id: "n", window: early }) };
+    expect(await asked({ targetKind: "table", tableIds: ["table-1"] }, target)).toBe(1);
+  });
+
+  it.each([
+    ["all day", {}],
+    ["from before they arrive", { window: early }],
+    ["for their service", { targetKind: "service", venueServiceId: "vs-dinner" }],
+  ])("does not ask again when it was already closed %s", async (_, earlier) => {
+    expect(await asked(earlier)).toBe(0);
+  });
+
+  it("does not ask about another milder stop", async () => {
+    const target: ClosureTargetV2 = {
+      kind: "block",
+      block: block({ id: "n", window: stopWindow }),
+    };
+    expect(await asked({ targetKind: "table", tableIds: ["table-1"] }, target)).toBe(0);
+  });
+});
+
+describe("a move never lands on a blocked table (#14352)", () => {
+  const proposed = async (tableIds: string[], combination: unknown = null) => {
+    const state = makeState();
+    const config = {
+      ...state.stored,
+      availabilityBlocks: [
+        {
+          id: "patio",
+          targetKind: "table",
+          tableIds,
+          startsOn: "2026-11-01",
+          endsOn: "2026-11-01",
+          repeatWeekdays: [],
+          excludedDates: [],
+          window: { version: 1, from: 1020, to: 1080 },
+          source: "manual",
+        },
+      ],
+    } as AvailabilityConfigV2;
+    const outcome = await impactInTransactionV2(
+      makeTx({ bookings: [makeBookingRow({ combination })] }) as never,
+      VENUE_ID,
+      { ...state, stored: config, effective: config },
+      SHORTENED_TARGET,
+      NOW
+    );
+    return outcome.kind === "ok" && outcome.impact.groups[0]?.reservations[0]?.proposedStart;
+  };
+
+  it("offers no move to a time its own table is blocked", async () => {
+    expect(await proposed(["table-1"])).toBeNull();
+  });
+
+  it("checks every table of a joined booking", async () => {
+    const joined = { members: [{ tableId: "table-1" }, { tableId: "table-2" }] };
+    expect(await proposed(["table-2"], joined)).toBeNull();
+  });
+
+  it("still offers it when only other tables are blocked", async () => {
+    expect(await proposed(["table-2"])).toBe(PROPOSED_START);
+  });
+});

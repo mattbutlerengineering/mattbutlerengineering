@@ -169,6 +169,64 @@ describe("givenBackGuestsV2", () => {
     });
   });
 
+  describe("special hours edited to stay open longer (#14353)", () => {
+    const hours = (id: string, closesAt: number, extra: Partial<DateException> = {}) =>
+      ({
+        id,
+        kind: "different_hours",
+        source: "manual",
+        startsOn: "2026-12-24",
+        endsOn: "2026-12-24",
+        services: {
+          version: 1,
+          services: [
+            {
+              venueServiceId: "dinner",
+              opensAt: 1020,
+              lastSeatingAt: closesAt - 60,
+              closesAt,
+              seating: { version: 1, interval: 15 },
+              bookingTypes: ["online", "phone"],
+            },
+          ],
+        },
+        ...extra,
+      }) as DateException;
+    const told = (time: string, id: string) => ({
+      id,
+      reservation: {
+        date: new Date("2026-12-24T00:00:00Z"),
+        startTime: new Date(`2026-12-24T${time}:00Z`),
+        endTime: new Date(Date.parse(`2026-12-24T${time}:00Z`) + 60 * 60_000),
+        partySize: 2,
+        tableId: null,
+      },
+    });
+    const idsOf = async (from: DateException, next: DateException) => {
+      const findMany = vi.fn().mockResolvedValue([told("19:00", "seven"), told("21:00", "nine")]);
+      const found = await givenBackGuestsV2({ closureOutcome: { findMany } } as never, {
+        ...input(from, next),
+        stored: {
+          venueServices: [{ id: "dinner", name: "Dinner", position: 0 }],
+          weeklySchedules: [{ id: "ws", name: "Regular", isDefault: true }],
+          weeklyScheduleServices: [],
+          dateExceptions: [from],
+          availabilityBlocks: [],
+          availabilityBlockTables: [],
+        },
+      });
+      return found?.outcomeIds ?? null;
+    };
+
+    it("offers the guests the longer hours serve again, and only those", async () => {
+      expect(await idsOf(hours("a", 18 * 60), hours("b", 20 * 60))).toEqual(["seven"]);
+    });
+
+    it("offers nobody when the hours do not reach them", async () => {
+      expect(await idsOf(hours("a", 18 * 60), hours("b", 18 * 60 + 30))).toBeNull();
+    });
+  });
+
   describe("a block edited to close fewer hours or days of the same dates (#14280)", () => {
     const base = {
       id: "b1",

@@ -157,6 +157,15 @@ describe("loadNoticeOutcome", () => {
       }
     );
 
+    it("promises nothing for a card that was only saved, never charged (#14351)", async () => {
+      expect(
+        await refundOf(
+          { refund: "pending", refundCents: 4000 },
+          deposit({ status: "held", stripePaymentIntentId: null })
+        )
+      ).toBeNull();
+    });
+
     it.each(["pending", "done", "failed"])(
       "promises the stored amount once the job has moved the deposit on (outcome %s)",
       async (refund) => {

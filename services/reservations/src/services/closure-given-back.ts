@@ -1,11 +1,18 @@
 import {
   addDays,
   blockCoversDate,
+  expandSectionBlocks,
   localDateTimeOf,
   resolveDayV2,
   stillClosedAfterReopenV2,
 } from "@mbe/availability";
-import type { AvailabilityBlock, AvailabilityConfigV2, ClosureTargetV2 } from "@mbe/types";
+import type {
+  AvailabilityBlock,
+  AvailabilityConfigV2,
+  ClosureTargetV2,
+  DateException,
+} from "@mbe/types";
+import { strandReasonV2 } from "./availability-config-checks.js";
 import { normalizeConfigV2WithBlocks } from "./availability-config-plan-v2.js";
 import type { PrismaClient } from "../generated/prisma/index.js";
 import { toDbDate } from "./availability-config-shared.js";
@@ -141,6 +148,44 @@ function blockTargetsBooking(
   );
 }
 
+/** The venue's hours once `next` has taken the place of the exception `replacedId`. */
+function hoursAfter(
+  config: Partial<AvailabilityConfigV2>,
+  replacedId: string,
+  next: DateException
+): AvailabilityConfigV2 {
+  const full = config as AvailabilityConfigV2;
+  const kept = full.dateExceptions.filter((e) => e.id !== replacedId && e.id !== next.id);
+  return { ...full, dateExceptions: [...kept, next] };
+}
+
+/** Whether the venue takes this booking at its old time, and stays open until it ends. */
+function servesAgain(
+  id: string,
+  booking: BookingSpan & { partySize: number },
+  config: AvailabilityConfigV2,
+  place: { timezone: string; sectionMembership: ReadonlyMap<string, readonly string[]> }
+): boolean {
+  const snapshot = {
+    ...place,
+    config: {
+      ...config,
+      availabilityBlocks: expandSectionBlocks(config.availabilityBlocks, place.sectionMembership),
+    },
+  };
+  const { startTime, partySize, tableId = null } = booking;
+  if (strandReasonV2(snapshot, { id, startTime, partySize, tableId }) !== null) return false;
+  const date = booking.date.toISOString().slice(0, 10);
+  const minuteOf = (instant: Date): number => {
+    const local = localDateTimeOf(instant, place.timezone);
+    return (
+      local.minute + Math.round((Date.parse(local.date) - Date.parse(date)) / 86_400_000) * 1440
+    );
+  };
+  const [from, to] = [minuteOf(startTime), minuteOf(booking.endTime)];
+  return resolveDayV2(snapshot, date).services.some((s) => s.opensAt <= from && to <= s.closesAt);
+}
+
 /**
  * The cancelled guests on the dates `next` gives back whose booking has not started: exactly whom a
  * reopen notice reaches. A stretch another closure still closes in full is left out (#8006).
@@ -176,8 +221,16 @@ export async function givenBackGuestsV2(
     next.kind === "block" &&
     replaced.block.targetKind === "venue" &&
     (next.block.targetKind === "service" || next.block.targetKind === "section");
+  // Special hours or a schedule swap edited into another: whom it serves again depends on the time.
+  const newHours =
+    replaced.kind === "exception" &&
+    next.kind === "exception" &&
+    replaced.exception.kind !== "closed" &&
+    next.exception.kind !== "closed";
   const pieces =
-    opensAgain(replaced, next) || sameTarget ? [repRow] : givenBackPieces(repRow, nextRow);
+    opensAgain(replaced, next) || sameTarget || newHours
+      ? [repRow]
+      : givenBackPieces(repRow, nextRow);
   for (const piece of pieces) {
     const pieceTarget: ClosureTargetV2 =
       replaced.kind === "exception"
@@ -198,12 +251,21 @@ export async function givenBackGuestsV2(
       },
       select: {
         id: true,
-        reservation: { select: { date: true, startTime: true, endTime: true, tableId: true } },
+        reservation: {
+          select: { date: true, startTime: true, endTime: true, tableId: true, partySize: true },
+        },
       },
     });
     const freed =
       next.kind !== "block"
-        ? rows
+        ? newHours
+          ? rows.filter((r) =>
+              servesAgain(r.id, r.reservation, hoursAfter(stored, repRow.id, next.exception), {
+                timezone,
+                sectionMembership,
+              })
+            )
+          : rows
         : sameTarget
           ? rows.filter((r) => !blockClosesBooking(next.block, r.reservation, timezone))
           : narrowedFromVenue

@@ -278,6 +278,48 @@ describe("AvailabilityBlocksPage", () => {
     expect(body.target.block.id).not.toBe("blk-patio");
   });
 
+  it("edits a closure that runs until close without changing its hours (#14354)", async () => {
+    const window = { version: 1 as const, from: 1020, to: 2880 };
+    const block = { ...BASE_V2.config.availabilityBlocks[0]!, window };
+    useConfigV2.mockReturnValue({
+      data: { ...BASE_V2, config: { ...BASE_V2.config, availabilityBlocks: [block] } },
+      isLoading: false,
+      error: null,
+      refetch: vi.fn(),
+    });
+    renderPage();
+    fireEvent.click(screen.getByRole("button", { name: "Edit" }));
+    expect(screen.getByRole("checkbox", { name: "Until close" })).toBeChecked();
+    fireEvent.click(screen.getByRole("button", { name: "Save block" }));
+
+    await waitFor(() => expect(createClosure).toHaveBeenCalledTimes(1));
+    expect(createClosure.mock.calls[0]![0].body.target.block.window).toEqual(window);
+  });
+
+  it("keeps hours that end after midnight, and lets an until-close block end earlier", async () => {
+    const block = {
+      ...BASE_V2.config.availabilityBlocks[0]!,
+      window: { version: 1 as const, from: 1020, to: 1500 },
+    };
+    useConfigV2.mockReturnValue({
+      data: { ...BASE_V2, config: { ...BASE_V2.config, availabilityBlocks: [block] } },
+      isLoading: false,
+      error: null,
+      refetch: vi.fn(),
+    });
+    renderPage();
+    fireEvent.click(screen.getByRole("button", { name: "Edit" }));
+    const until = screen.getByRole("checkbox", { name: "Until close" });
+    fireEvent.click(until);
+    expect(screen.queryByLabelText("To")).not.toBeInTheDocument();
+    fireEvent.click(until);
+    expect(screen.getByLabelText("To")).toHaveValue("25:00");
+    fireEvent.click(screen.getByRole("button", { name: "Save block" }));
+
+    await waitFor(() => expect(createClosure).toHaveBeenCalledTimes(1));
+    expect(createClosure.mock.calls[0]![0].body.target.block.window.to).toBe(1500);
+  });
+
   it("asks whether to tell the guests of the dates a shorter block gives back (#14259)", async () => {
     previewImpact.mockResolvedValue({
       reservations: 0,

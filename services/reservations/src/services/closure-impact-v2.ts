@@ -197,11 +197,40 @@ function clearOfBand(
   ]);
 }
 
+/** Tonight's stops to new seatings: parties already booked still come, unlike a closure. */
+function stopWindowIdsOf(snapshot: AvailabilitySnapshotV2): ReadonlySet<string> {
+  return new Set(
+    snapshot.config.availabilityBlocks
+      .filter((b) => b.source === "tonight" && b.window != null && b.window.to < WHOLE_DAY_END)
+      .map((b) => b.id)
+  );
+}
+
+/** Whether the venue, or every service it runs then, is closed from the booking until it ends. */
+function closedForTheNight(snapshot: AvailabilitySnapshotV2, booking: ImpactBooking): boolean {
+  const date = booking.date.toISOString().slice(0, 10);
+  const startMin = wallMinutes(booking.startTime, date, snapshot.timezone);
+  const day = resolveDayV2(snapshot, date);
+  const stops = stopWindowIdsOf(snapshot);
+  const serving = day.services.filter((s) => s.opensAt <= startMin && startMin < s.closesAt);
+  return (serving.length > 0 ? serving : day.services).every((s) =>
+    day.closures.some(
+      (c) =>
+        !stops.has(c.ruleId) &&
+        (c.targetKind === "venue" ||
+          (c.targetKind === "service" && c.venueServiceId === s.venueServiceId)) &&
+        c.from <= startMin &&
+        c.to >= s.closesAt
+    )
+  );
+}
+
 /** V2 counterpart of `moveTarget` in `closure-command-plan.ts`. */
 export function moveTargetV2(
   after: AvailabilitySnapshotV2,
   serviceDate: string,
   booking: Pick<ClosureImpactReservation, "startTime" | "endTime">,
+  tableIds: readonly string[],
   now: Date
 ): { startTime: Date; endTime: Date } | null {
   const start = new Date(booking.startTime);
@@ -210,11 +239,7 @@ export function moveTargetV2(
   const nowMin = wallMinutes(now, serviceDate, after.timezone);
   const day = resolveDayV2(after, serviceDate);
   // Tonight stop_window (not close_early to 2880) only stops new seatings, not runs-into.
-  const stopWindowIds = new Set(
-    after.config.availabilityBlocks
-      .filter((b) => b.source === "tonight" && b.window != null && b.window.to < WHOLE_DAY_END)
-      .map((b) => b.id)
-  );
+  const stopWindowIds = stopWindowIdsOf(after);
   const spanOf = (band: { ruleId: string }): number =>
     stopWindowIds.has(band.ruleId) ? 1 : durationMin;
 
@@ -222,7 +247,8 @@ export function moveTargetV2(
     const bands = day.closures.filter(
       (c) =>
         c.targetKind === "venue" ||
-        (c.targetKind === "service" && c.venueServiceId === s.venueServiceId)
+        (c.targetKind === "service" && c.venueServiceId === s.venueServiceId) ||
+        (c.targetKind === "tables" && tableIds.some((id) => c.tableIds?.includes(id)))
     );
     const open: StartRange[] = [
       [Math.max(s.opensAt, nowMin), Math.min(s.lastSeatingAt, s.closesAt - durationMin)],
@@ -268,7 +294,11 @@ function assessV2(
   booking: ImpactBooking,
   replaced: ReadonlySet<string>
 ): { runsInto: boolean } | null {
-  if (strandReasonV2(before, booking) !== null) return null;
+  if (strandReasonV2(before, booking) !== null) {
+    // A blocked table or a stop to new bookings left the party coming; a closure does not (#14350).
+    const nowClosed = closedForTheNight(after, booking) && !closedForTheNight(before, booking);
+    return nowClosed ? { runsInto: false } : null;
+  }
   if (strandReasonV2(after, booking) !== null) return { runsInto: false };
 
   const date = booking.date.toISOString().slice(0, 10);
@@ -333,8 +363,8 @@ function withProposedStartsV2(
 ): { group: ClosureImpactGroup; standing: readonly ReservationSlim[] } {
   const placed = group.reservations.reduce(
     (acc, r) => {
-      const target = moveTargetV2(after, group.date, r, now);
       const bookingTables = tablesOf.get(r.id) ?? [];
+      const target = moveTargetV2(after, group.date, r, bookingTables, now);
       const taken =
         target !== null &&
         bookingTables.some((tableId) =>
@@ -365,6 +395,12 @@ function withProposedStartsV2(
     { standing: occupancy.reservations, reservations: [] as ClosureImpactReservation[] }
   );
   return { group: { ...group, reservations: placed.reservations }, standing: placed.standing };
+}
+
+function tablesByBooking(
+  bookings: readonly ImpactBooking[]
+): ReadonlyMap<string, readonly string[]> {
+  return new Map(bookings.map((b) => [b.id, b.occupiedTableIds ?? (b.tableId ? [b.tableId] : [])]));
 }
 
 function computeClosureImpactV2(input: {
@@ -426,9 +462,7 @@ function computeClosureImpactV2(input: {
       };
     });
 
-  const tablesOf = new Map(
-    bookings.map((b) => [b.id, b.occupiedTableIds ?? (b.tableId ? [b.tableId] : [])])
-  );
+  const tablesOf = tablesByBooking(bookings);
   const occ: Occupancy = input.occupancy ?? {
     reservations: bookings.flatMap((b) =>
       b.tableId
@@ -538,7 +572,12 @@ async function loadOccupancyV2(
 }
 
 export type ClosureImpactOutcomeV2 =
-  | { kind: "ok"; impact: ClosureImpact }
+  | {
+      kind: "ok";
+      impact: ClosureImpact;
+      /** Every table of each booking read, joined ones included. */
+      tablesOf: ReadonlyMap<string, readonly string[]>;
+    }
   | { kind: "not_found" }
   | { kind: "too_long" }
   | { kind: "invalid"; issues: (ConfigIssueV2 | ReferenceIssue)[] };
@@ -619,7 +658,7 @@ export async function impactInTransactionV2(
     occupancy: await loadOccupancyV2(tx, venueId, tableIds, range, now),
   });
   void expanded;
-  return { kind: "ok", impact };
+  return { kind: "ok", impact, tablesOf: tablesByBooking(bookings) };
 }
 
 async function impactWithGivenBackV2(
@@ -645,7 +684,7 @@ async function impactWithGivenBackV2(
     });
     if (given) {
       return {
-        kind: "ok",
+        ...found,
         impact: { ...found.impact, givenBack: { guests: given.outcomeIds.length } },
       };
     }

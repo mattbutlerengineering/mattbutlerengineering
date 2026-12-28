@@ -348,6 +348,7 @@ function planOutcomesV2(
   target: ClosureTargetV2,
   alongside: ClosureAlongsideV2 | undefined,
   impact: ClosureImpact,
+  tablesOf: ReadonlyMap<string, readonly string[]>,
   actions: ReadonlyMap<string, { action: ClosureAction }>,
   now: Date
 ): PlanV2 | Refusal {
@@ -375,7 +376,10 @@ function planOutcomesV2(
   for (const group of impact.groups) {
     const action = actions.get(group.groupKey)!.action;
     for (const r of group.reservations) {
-      const move = action === "move" ? moveTargetV2(after, group.date, r, now) : null;
+      const move =
+        action === "move"
+          ? moveTargetV2(after, group.date, r, tablesOf.get(r.id) ?? [], now)
+          : null;
       if (action === "move" && !move) stuck.push(r.id);
       starts.set(r.id, new Date(r.startTime));
       rows.push({
@@ -565,6 +569,7 @@ async function commitV2(tx: DbV2, input: CommitInputV2): Promise<SavedV2> {
         target,
         body.alongside,
         found.impact,
+        found.tablesOf,
         checked.actions,
         now
       );
