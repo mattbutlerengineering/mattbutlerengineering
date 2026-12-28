@@ -172,28 +172,61 @@ function toLocalTime(serviceMinute: number): LocalTime {
   return `${pad(Math.floor(minute / 60))}:${pad(minute % 60)}`;
 }
 
-/** When the venue is open on a day: first opening to last close, less the venue's own closures. */
+interface MinuteSpan {
+  readonly from: number;
+  readonly to: number;
+}
+
+const overlaps = (a: MinuteSpan, b: MinuteSpan): boolean => a.from < b.to && b.from < a.to;
+
+/** `windows` with every one of `closures` taken out. */
+const without = (
+  windows: readonly MinuteSpan[],
+  closures: readonly MinuteSpan[]
+): readonly MinuteSpan[] =>
+  closures.reduce(
+    (left, closure) =>
+      left.flatMap(({ from, to }) =>
+        [
+          { from, to: Math.min(to, closure.from) },
+          { from: Math.max(from, closure.to), to },
+        ].filter((window) => window.from < window.to)
+      ),
+    windows
+  );
+
+/**
+ * When the venue is open on a day: its services, less what is closed. The time between two
+ * services counts as open, as in the weekly hours, unless closing a service made it.
+ */
 function openWindowsOf(
   services: NonNullable<AvailabilityDaySummary["services"]>,
   closures: AvailabilityDaySummary["closures"]
-): ReadonlyArray<{ readonly from: number; readonly to: number }> {
-  if (services.length === 0) return [];
-  const span = {
-    from: Math.min(...services.map((service) => service.opensAt)),
-    to: Math.max(...services.map((service) => service.closesAt)),
-  };
-  return closures
-    .filter((closure) => closure.targetKind === "venue")
-    .reduce(
-      (windows, closure) =>
-        windows.flatMap(({ from, to }) =>
-          [
-            { from, to: Math.min(to, closure.from) },
-            { from: Math.max(from, closure.to), to },
-          ].filter((window) => window.from < window.to)
-        ),
-      [span]
-    );
+): readonly MinuteSpan[] {
+  const running = services.map((service) => {
+    const span = { from: service.opensAt, to: service.closesAt };
+    const closed = closures
+      .filter((c) => c.targetKind === "service" && c.venueServiceId === service.venueServiceId)
+      .map((c) => ({ from: Math.max(c.from, span.from), to: Math.min(c.to, span.to) }))
+      .filter((c) => c.from < c.to);
+    return { closed, open: without([span], closed) };
+  });
+  const serviceClosures = running.flatMap(({ closed }) => closed);
+  const joined = running
+    .flatMap(({ open }) => open)
+    .sort((a, b) => a.from - b.from)
+    .reduce<readonly MinuteSpan[]>((windows, next) => {
+      const last = windows.at(-1);
+      const gap = last && { from: last.to, to: next.from };
+      if (!last || !gap || (gap.from < gap.to && serviceClosures.some((c) => overlaps(c, gap)))) {
+        return [...windows, next];
+      }
+      return [...windows.slice(0, -1), { from: last.from, to: Math.max(last.to, next.to) }];
+    }, []);
+  return without(
+    joined,
+    closures.filter((c) => c.targetKind === "venue")
+  );
 }
 
 /**
