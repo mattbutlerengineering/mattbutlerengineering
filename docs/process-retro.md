@@ -119,7 +119,7 @@ shorter still.
 1. **Make `paused` expire, so a pause cannot hide an outage.** Three liveness
    batches reported `paused=16` while nothing was verified. Filed as #14296 (`ready`).
 2. **Document the `check-kb` stamp rule** (4 of 7 broken-main reverts):
-   gotchas PR (branch `fix/mbe-weekly-retro-kb-stamp-gotcha`, held `needs-review`, PR number below). Mechanism already enforced by
+   gotchas PR #14297 (held `needs-review`). Mechanism already enforced by
    #14233.
 3. **Land the Sonnet switch** (#14127): this run reports `claude-sonnet-5-5`, which
    is what #14127's closing check asks for. No code change needed.
