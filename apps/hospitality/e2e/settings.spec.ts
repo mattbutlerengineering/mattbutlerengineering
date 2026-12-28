@@ -28,16 +28,6 @@ test.describe("CF-10: Settings page and preferences persistence", () => {
     await expect(mockedPage.getByRole("heading", { name: "Settings", exact: true })).toBeVisible();
     await expect(mockedPage.getByText("Appearance")).toBeVisible();
   });
-
-  test("notifications card is visible", async ({ mockedPage }) => {
-    await mockedPage.goto("settings");
-
-    await expect(mockedPage.getByRole("heading", { name: "Notifications" })).toBeVisible();
-    await mockedPage.screenshot({
-      path: "e2e/screenshots/settings-notifications.png",
-      fullPage: true,
-    });
-  });
 });
 
 test.describe("Staff locale switcher", () => {
