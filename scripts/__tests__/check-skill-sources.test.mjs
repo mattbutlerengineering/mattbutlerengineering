@@ -88,6 +88,56 @@ describe("findSkillSourceViolations — allows this org and ordinary links", () 
   });
 });
 
+describe("findSkillSourceViolations — plugins stay at a reviewed commit (#14209)", () => {
+  const SHA = "a".repeat(40);
+  const SETTINGS = ".claude/settings.json";
+  const settings = (source, enabledPlugins = {}) =>
+    JSON.stringify({ extraKnownMarketplaces: { skills: { source } }, enabledPlugins });
+  const pinned = { source: "github", repo: "mattbutlerengineering/skills", ref: SHA };
+
+  it("accepts a marketplace pinned to a full commit", () => {
+    expect(violations(settings(pinned, { "a@skills": true }), SETTINGS)).toEqual([]);
+  });
+
+  it("accepts this repo's own marketplace, which only moves through a pull request", () => {
+    const own = { source: "github", repo: "mattbutlerengineering/mattbutlerengineering" };
+    expect(violations(settings(own), SETTINGS)).toEqual([]);
+  });
+
+  it.each([undefined, "main", "v1.2.3", "a".repeat(12)])("flags a marketplace on ref %s", (ref) => {
+    expect(violations(settings({ ...pinned, ref }), SETTINGS)).toHaveLength(1);
+  });
+
+  it("flags an enabled plugin from a marketplace the settings do not pin", () => {
+    const text = settings(pinned, { "context7@claude-plugins-official": true });
+    expect(violations(text, SETTINGS)).toEqual([
+      `${SETTINGS}: context7@claude-plugins-official (marketplace not pinned here)`,
+    ]);
+  });
+
+  it("ignores a disabled plugin", () => {
+    const text = settings(pinned, { "context7@claude-plugins-official": false });
+    expect(violations(text, SETTINGS)).toEqual([]);
+  });
+
+  const marketplace = (source) => JSON.stringify({ plugins: [{ name: "lsp", source }] });
+  const MARKETPLACE = ".claude-plugin/marketplace.json";
+  const remote = { source: "git-subdir", url: "https://github.com/anthropics/x.git", path: "p" };
+
+  it("scans the marketplace file", () => {
+    expect(isInstructionSurface(MARKETPLACE)).toBe(true);
+  });
+
+  it("accepts a marketplace entry pinned to a full commit, or kept in this repo", () => {
+    expect(violations(marketplace({ ...remote, sha: SHA }), MARKETPLACE)).toEqual([]);
+    expect(violations(marketplace("./plugins/lsp"), MARKETPLACE)).toEqual([]);
+  });
+
+  it.each([undefined, "main"])("flags a remote marketplace entry with sha %s", (sha) => {
+    expect(violations(marketplace({ ...remote, sha }), MARKETPLACE)).toHaveLength(1);
+  });
+});
+
 describe("isInstructionSurface", () => {
   it.each([
     SKILL,

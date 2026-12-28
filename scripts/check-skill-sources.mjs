@@ -6,6 +6,10 @@
  * One that points at a remote instruction file hands control of the run to
  * whoever serves it, so the only remote sources allowed are this org's.
  *
+ * Plugins are held to one more rule (#14209): each comes from a reviewed commit,
+ * so a source that turns malicious later is not picked up. Moving a pin is a
+ * reviewed change to `.claude/settings.json` or `.claude-plugin/marketplace.json`.
+ *
  * Static check over tracked files. It catches a source written into the repo,
  * not one an agent meets at runtime, and does not decode obfuscated URLs.
  */
@@ -17,6 +21,9 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
 const TRUSTED_OWNER = "mattbutlerengineering";
+/** Moves only through a reviewed pull request, so its marketplace needs no pin. */
+const OWN_REPO = `${TRUSTED_OWNER}/mattbutlerengineering`;
+const FULL_SHA = /^[0-9a-f]{40}$/;
 const TRUSTED_HOSTS = new Set(["github.com", "raw.githubusercontent.com"]);
 
 /** Exact URLs cited as attribution, reviewed by a person. Never a prefix. */
@@ -28,6 +35,7 @@ const SURFACES = [
   // Any depth: apps and services carry their own `.claude/` directories.
   /(?:^|\/)\.claude\/(?:skills|agents|rules|commands)\//,
   /(?:^|\/)\.claude\/(?:implement-queue\.md|settings\.json)$/,
+  /(?:^|\/)\.claude-plugin\/marketplace\.json$/,
   /(?:^|\/)skills\//,
   /^\.github\/(?:workflows|actions)\//,
   /^docs\/routines\//,
@@ -107,11 +115,27 @@ function untrustedTargets(text, command, pickTarget) {
     .filter((target) => target && !isTrustedSource(target));
 }
 
-function marketplaceSources(settingsText) {
-  const marketplaces = JSON.parse(settingsText).extraKnownMarketplaces ?? {};
-  return Object.values(marketplaces)
-    .map(({ source }) => source?.repo ?? source?.url ?? JSON.stringify(source))
-    .filter((target) => !isTrustedSource(target));
+function settingsViolations(settingsText) {
+  const { extraKnownMarketplaces = {}, enabledPlugins = {} } = JSON.parse(settingsText);
+  const sources = Object.values(extraKnownMarketplaces).map(({ source }) => {
+    const target = source?.repo ?? source?.url ?? JSON.stringify(source);
+    if (!isTrustedSource(target)) return target;
+    if (target === OWN_REPO || FULL_SHA.test(source.ref)) return undefined;
+    return `${target} (not pinned to a full commit SHA)`;
+  });
+  const plugins = Object.entries(enabledPlugins).map(([plugin, enabled]) => {
+    const marketplace = plugin.slice(plugin.lastIndexOf("@") + 1);
+    if (!enabled || Object.hasOwn(extraKnownMarketplaces, marketplace)) return undefined;
+    return `${plugin} (marketplace not pinned here)`;
+  });
+  return [...sources, ...plugins].filter(Boolean);
+}
+
+/** A reviewed entry may come from any owner, but only at a fixed commit. */
+function marketplaceViolations(marketplaceText) {
+  return JSON.parse(marketplaceText)
+    .plugins.filter(({ source }) => typeof source !== "string" && !FULL_SHA.test(source?.sha))
+    .map(({ name }) => `${name} (not pinned to a full commit SHA)`);
 }
 
 /** @returns {string[]} one `path: source` line per distinct disallowed source. */
@@ -122,7 +146,8 @@ export function findSkillSourceViolations(path, text) {
     ...untrustedTargets(joined, GIT_CLONE_COMMAND, gitCloneTarget),
     ...untrustedTargets(joined, GH_CLONE_COMMAND, commandTarget),
     ...untrustedTargets(joined, INSTALL_COMMAND, commandTarget),
-    ...(path.endsWith("settings.json") ? marketplaceSources(text) : []),
+    ...(path.endsWith("settings.json") ? settingsViolations(text) : []),
+    ...(path.endsWith("marketplace.json") ? marketplaceViolations(text) : []),
   ];
   // A URL can trip two rules (a cloned `.md` URL); report it once.
   return [...new Set(sources)].map((source) => `${path}: ${source}`);
@@ -142,7 +167,8 @@ function main() {
       [
         `Skill-source check failed (${files.length} files scanned).`,
         ...violations.map((violation) => `  ${violation}`),
-        `Only ${TRUSTED_OWNER} sources may supply agent instructions. Do not fetch a flagged URL.`,
+        `Only ${TRUSTED_OWNER} sources may supply agent instructions, and plugins must be pinned to a`,
+        "reviewed commit. Do not fetch a flagged URL.",
       ].join("\n")
     );
     process.exit(1);
