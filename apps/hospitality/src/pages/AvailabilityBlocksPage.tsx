@@ -327,7 +327,7 @@ export function AvailabilityBlocksPage() {
         setErrorKind(found ? "conflict" : "refresh");
         setError(
           found
-            ? describeV2Refusal(err, t("alertTitle.saveFailed"))
+            ? t("availabilityV2.common.overlaps", { span: ruleDates(found, format, t) })
             : t("availabilityV2.common.conflictRefresh")
         );
         return;
@@ -381,7 +381,7 @@ export function AvailabilityBlocksPage() {
         setErrorKind(found ? "conflict" : "refresh");
         setError(
           found
-            ? describeV2Refusal(err, t("alertTitle.saveFailed"))
+            ? t("availabilityV2.common.overlaps", { span: ruleDates(found, format, t) })
             : t("availabilityV2.common.conflictRefresh")
         );
         return;
@@ -412,8 +412,17 @@ export function AvailabilityBlocksPage() {
       setSkipDateInputs((prev) => ({ ...prev, [block.id]: "" }));
       toast({ title: t("availabilityV2.blocks.saved"), variant: "success" });
     } catch (err) {
+      const conflict = parseV2Conflict(err);
+      const other =
+        conflict?.kind === "block_conflict"
+          ? liveBlocks.find((b) => b.id !== block.id && conflict.blockIds.includes(b.id))
+          : undefined;
       setErrorKind("save");
-      setError(describeV2Refusal(err, t("alertTitle.saveFailed")));
+      setError(
+        other
+          ? t("availabilityV2.common.overlaps", { span: ruleDates(other, format, t) })
+          : describeV2Refusal(err, t("alertTitle.saveFailed"))
+      );
     }
   };
 

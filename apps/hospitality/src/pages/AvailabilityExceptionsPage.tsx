@@ -467,7 +467,7 @@ export function AvailabilityExceptionsPage() {
         setErrorKind(found ? "conflict" : "refresh");
         setError(
           found
-            ? describeV2Refusal(err, t("alertTitle.saveFailed"))
+            ? t("availabilityV2.common.overlaps", { span: ruleDates(found, format, t) })
             : t("availabilityV2.common.conflictRefresh")
         );
         return;
@@ -521,7 +521,7 @@ export function AvailabilityExceptionsPage() {
         setErrorKind(found ? "conflict" : "refresh");
         setError(
           found
-            ? describeV2Refusal(err, t("alertTitle.saveFailed"))
+            ? t("availabilityV2.common.overlaps", { span: ruleDates(found, format, t) })
             : t("availabilityV2.common.conflictRefresh")
         );
         return;

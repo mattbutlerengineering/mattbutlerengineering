@@ -450,6 +450,54 @@ describe("AvailabilityBlocksPage", () => {
     expect(refetch).toHaveBeenCalledTimes(1);
   });
 
+  it.each([
+    [
+      "restoring a skipped date",
+      () => screen.getByRole("button", { name: /^Restore / }),
+      saveConfig,
+    ],
+    ["saving a block", null, createClosure],
+  ] as const)("writes a clash the server finds in words when %s (#14451)", async (_, open, api) => {
+    api.mockRejectedValue({
+      problemDetails: {
+        status: 422,
+        code: "invalid-config",
+        issues: [
+          {
+            code: "block_conflict",
+            message: "Overlaps another block on the same target starting 2027-06-14.",
+            blockIds: open ? ["blk-patio", "blk-late"] : ["blk-late", "blk-new"],
+          },
+        ],
+      },
+    });
+    const late = {
+      ...BASE_V2.config.availabilityBlocks[0]!,
+      id: "blk-late",
+      startsOn: "2027-07-20",
+      endsOn: "2027-07-20",
+      repeatWeekdays: [],
+      excludedDates: [],
+    };
+    const availabilityBlocks = [...BASE_V2.config.availabilityBlocks, late];
+    useConfigV2.mockReturnValue({
+      data: { ...BASE_V2, config: { ...BASE_V2.config, availabilityBlocks } },
+      isLoading: false,
+      error: null,
+      refetch: vi.fn(),
+    });
+    renderPage();
+    if (open) fireEvent.click(open());
+    else {
+      fireEvent.click(screen.getByRole("button", { name: "Add block" }));
+      fireEvent.change(screen.getByLabelText("Starts on"), { target: { value: "2027-07-10" } });
+      fireEvent.change(screen.getByLabelText("Ends on"), { target: { value: "2027-07-12" } });
+      fireEvent.click(screen.getByRole("button", { name: "Save block" }));
+    }
+    expect(await screen.findByText(/^Overlaps Tue, Jul 20, 2027/)).toBeInTheDocument();
+    expect(document.body.textContent).not.toContain("starting 2027-06-14");
+  });
+
   it("shows conflictRefresh and a Reload button on server-side 422 block_conflict with unknown id", async () => {
     const refetch = vi.fn();
     useConfigV2.mockReturnValue({ data: BASE_V2, isLoading: false, error: null, refetch });
