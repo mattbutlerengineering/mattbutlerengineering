@@ -374,7 +374,9 @@ export function TimelineGrid({
                       isFocused={isFocused}
                       isRepeat={isRepeat}
                       isSeated={seatedIds?.has(reservation.id) ?? false}
-                      guestSignalBadge={guestSignalBadges?.get(reservation.id)}
+                      guestSignalBadge={
+                        isRepeat ? undefined : guestSignalBadges?.get(reservation.id)
+                      }
                       onClick={onReservationClick}
                     />
                   );

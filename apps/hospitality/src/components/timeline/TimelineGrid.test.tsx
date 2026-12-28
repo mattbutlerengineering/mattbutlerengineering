@@ -1096,6 +1096,21 @@ describe("TimelineGrid", () => {
       expect(blocks().map((block) => block.dataset.repeat)).toEqual(repeats);
     });
 
+    it("says once that the party is late", () => {
+      const badges = new Map([
+        [joined.id, { minutes: 15, eta: "2026-05-14T18:15:00.000Z", held: true }],
+      ]);
+      render(
+        <TimelineGrid
+          {...defaultProps}
+          tables={defaultTables}
+          reservations={[joined]}
+          guestSignalBadges={badges}
+        />
+      );
+      expect(blocks().map((block) => block.dataset.lateMinutes)).toEqual(["15", undefined]);
+    });
+
     it("is one stop for the arrow keys", () => {
       const next = makeReservation({ id: "res-next", tableId: "table-2" });
       render(
