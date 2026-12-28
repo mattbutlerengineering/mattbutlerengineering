@@ -31,4 +31,20 @@ export default [
     ignores: ["**/*.test.{ts,tsx}", "**/*.stories.tsx", "src/showcase/**", "src/test/**"],
     rules: { "mbe-local/no-literal-ui-strings": "error" },
   },
+  {
+    // Both upload components clear the input after a pick (and a drop never
+    // fills it), so a bare `required={required}` blocks native submit (#14517).
+    files: ["src/components/**/*.tsx"],
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        {
+          selector:
+            "JSXOpeningElement[name.name='input']:has(JSXAttribute[name.name='type'][value.value='file']) > JSXAttribute[name.name='required'] > JSXExpressionContainer > Identifier",
+          message:
+            "Require a file input only while nothing has been accepted: its own value is cleared.",
+        },
+      ],
+    },
+  },
 ];

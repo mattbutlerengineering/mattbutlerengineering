@@ -226,6 +226,23 @@ describe("ImageUpload", () => {
       expect(tile).not.toHaveAttribute("aria-required");
     });
 
+    it("lets a form submit once a required upload has an image", () => {
+      const { container, rerender } = render(
+        <form>
+          <ImageUpload label="Logo" required />
+        </form>
+      );
+      const form = container.querySelector("form") as HTMLFormElement;
+      expect(form.checkValidity()).toBe(false);
+
+      rerender(
+        <form>
+          <ImageUpload label="Logo" required value="https://example.test/logo.png" />
+        </form>
+      );
+      expect(form.checkValidity()).toBe(true);
+    });
+
     it("renders optional text when showOptional is true and not required", () => {
       render(<ImageUpload label="Logo" showOptional />);
       expect(screen.getByText("(optional)")).toBeInTheDocument();
