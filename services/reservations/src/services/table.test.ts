@@ -526,7 +526,7 @@ describe("tableService", () => {
           venueId: "venue-1",
           status: "CONFIRMED",
         },
-        select: { id: true },
+        select: { combination: { select: { members: { select: { tableId: true } } } } },
       });
       expect(prisma.table.updateMany).not.toHaveBeenCalled();
       expect(prisma.tableEvent.create).not.toHaveBeenCalled();
@@ -561,10 +561,40 @@ describe("tableService", () => {
           venueId: "venue-1",
           status: "CONFIRMED",
         },
-        select: { id: true },
+        select: { combination: { select: { members: { select: { tableId: true } } } } },
       });
       expect(prisma.tableEvent.create).toHaveBeenCalledTimes(1);
     });
+    it("occupies every free table of a joined booking when the party is seated (#14289)", async () => {
+      vi.mocked(prisma.table.findUnique).mockResolvedValueOnce(
+        makePrismaTable({ status: "AVAILABLE" }) as never
+      );
+      const members = ["table-1", "table-2", "table-3"].map((tableId) => ({ tableId }));
+      vi.mocked(prisma.reservation.findFirst).mockResolvedValueOnce({
+        combination: { members },
+      } as never);
+      // Table 3 is not free, so it is left as it is.
+      vi.mocked(prisma.table.updateMany)
+        .mockResolvedValueOnce({ count: 1 } as never)
+        .mockResolvedValueOnce({ count: 1 } as never)
+        .mockResolvedValueOnce({ count: 0 } as never);
+      vi.mocked(prisma.table.findUnique).mockResolvedValueOnce(
+        makePrismaTable({ status: "OCCUPIED" }) as never
+      );
+
+      await tableService.updateStatus("table-1", "OCCUPIED", "user-9", null, "res-combo");
+
+      expect(prisma.table.updateMany).toHaveBeenCalledWith({
+        where: { id: "table-2", status: "AVAILABLE" },
+        data: { status: "OCCUPIED" },
+      });
+      const seated = vi.mocked(prisma.tableEvent.create).mock.calls.map(([{ data }]) => data);
+      expect(seated).toEqual([
+        expect.objectContaining({ tableId: "table-1", reservationId: "res-combo" }),
+        expect.objectContaining({ tableId: "table-2", reservationId: "res-combo" }),
+      ]);
+    });
+
     it("throws TableConcurrentUpdateError when the compare-and-set loses the race", async () => {
       vi.mocked(prisma.table.findUnique).mockResolvedValueOnce(
         makePrismaTable({ status: "AVAILABLE" }) as never

@@ -852,6 +852,32 @@ describe("HostStandPage", () => {
       expect(h.updateTableStatus).toHaveBeenCalledWith({ tableId: "t1", status: "DIRTY" });
     });
 
+    it("shows a joined booking on each of its tables (#14289)", async () => {
+      h.tables.mockReturnValue(ok([{ ...table, status: "OCCUPIED" as const }]));
+      h.reservations.mockReturnValue({
+        ...ok([
+          {
+            id: "r1",
+            tableId: "t9",
+            combinedTableIds: ["t9", "t1"],
+            status: "CONFIRMED",
+            guestName: "Elena Rostova",
+            partySize: 8,
+            date: "2026-06-15",
+            startTime: "2026-06-15T18:00:00.000Z",
+            endTime: "2026-06-15T20:00:00.000Z",
+          },
+        ]),
+        isFromCache: false,
+        lastSyncedAt: undefined,
+      });
+
+      renderPage();
+      await userEvent.click(screen.getByRole("button", { name: "select-t1" }));
+
+      expect(screen.getByText("Elena Rostova")).toBeInTheDocument();
+    });
+
     it("steps DIRTY -> READY -> AVAILABLE in one tap when Mark available is clicked", async () => {
       const dirtyTable = { ...table, status: "DIRTY" as const };
       h.tables.mockReturnValue(ok([dirtyTable]));
