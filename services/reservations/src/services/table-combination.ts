@@ -210,6 +210,18 @@ export const tableCombinationService = {
           });
         }
 
+        // A deleted table leaves its sets switched off; they stay off while a table is missing.
+        if (data.isActive === true && !existing.isActive && distinctTableIds === undefined) {
+          const memberIds = existing.members.map((m) => m.tableId);
+          if (memberIds.length < 2) return { ok: false as const, error: "too_few_tables" as const };
+          const bookable = await tx.table.count({
+            where: { ...bookableTableWhere(venueId), id: { in: memberIds } },
+          });
+          if (bookable !== memberIds.length) {
+            return { ok: false as const, error: "tables_not_found" as const };
+          }
+        }
+
         const seatsNarrowed = nextMin > existing.minSeats || nextMax < existing.maxSeats;
         const deactivating = data.isActive === false && existing.isActive;
         if (

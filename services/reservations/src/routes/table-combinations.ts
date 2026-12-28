@@ -11,7 +11,7 @@ import { venueScoped } from "./venue-scope.js";
 import type { TableCombinationWriteError } from "../services/table-combination.js";
 
 const COMBINATION_NOT_FOUND = "Table combination not found";
-const TABLES_NOT_FOUND = "One or more tables were not found in this venue";
+const TABLES_NOT_FOUND = "One or more tables were not found on this venue's active floor plan";
 const DUPLICATE_NAME = "A table combination with this name already exists";
 const TOO_FEW_TABLES = "At least two distinct tables are required";
 const INVALID_SEATS = "minSeats must be at least 1 and no greater than maxSeats";
