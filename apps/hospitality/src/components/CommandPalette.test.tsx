@@ -302,6 +302,19 @@ describe("CommandPalette deterministic Tier 0 quick commands (#12945)", () => {
     expect(mockApi.tables.updateStatus).not.toHaveBeenCalled();
   });
 
+  it("matches a lettered table number case-insensitively, the same as a table name", async () => {
+    mockApi.tables.list.mockResolvedValue({
+      data: [{ id: "tb1", name: "Patio B1", tableNumber: "B1", status: "DIRTY", capacity: 2 }],
+    });
+    const user = userEvent.setup();
+    renderPalette();
+
+    await user.type(screen.getByRole("combobox"), "clean b1");
+    await user.click(await screen.findByRole("option", { name: /clean b1/i }));
+
+    expect(mockApi.tables.updateStatus).toHaveBeenCalledWith("tb1", "READY");
+  });
+
   it("fails closed when 'clean Unknown' does not match a venue table with actionable next step", async () => {
     const user = userEvent.setup();
     renderPalette();
