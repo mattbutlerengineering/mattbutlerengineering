@@ -1215,6 +1215,34 @@ describe("usePlaygroundSession", () => {
       expect(mockSend).toHaveBeenNthCalledWith(2, "draw a menu");
     });
 
+    it("keeps the refine base for Retry after a history row is picked and deleted", () => {
+      const currentSpec = { type: "Card", children: [] } as unknown as Spec;
+      specsApiState = {
+        specs: [makeStoredSpec({ id: "s1", prompt: "draw a table" })],
+        isLoading: false,
+      };
+      genStreamState = { ...genStreamState, spec: currentSpec, error: null, isStreaming: false };
+      const { result, rerender } = renderHook(() => usePlaygroundSession());
+
+      act(() => result.current.refine());
+      act(() => result.current.submit("make it blue"));
+      genStreamState = { ...genStreamState, spec: null, error: new Error("Model returned no UI") };
+      rerender();
+      act(() => result.current.selectHistory("s1"));
+      act(() => result.current.deleteSpec("s1"));
+      specsApiState = { specs: [], isLoading: false };
+      rerender();
+      act(() => result.current.retry());
+
+      expect(mockSend).toHaveBeenNthCalledWith(
+        2,
+        createErrorRecoveryPrompt(
+          createRefinementPrompt(currentSpec, "make it blue"),
+          "Model returned no UI"
+        )
+      );
+    });
+
     it("refines the base spec again after a refine comes back off-catalog", () => {
       const currentSpec = { type: "Card", children: [] } as unknown as Spec;
       const offCatalog = { type: "Nope", children: [] } as unknown as Spec;
