@@ -254,9 +254,12 @@ function venueBound(
 ): Date | undefined {
   const day = raw?.trim();
   if (!day || !DATE_ONLY_RE.test(day)) return parsed;
-  return bound === "from"
-    ? dayStart(day, timezone)
-    : new Date(dayStart(addDays(day, 1), timezone).getTime() - 1);
+  if (bound === "from") return dayStart(day, timezone);
+  const nextDay = addDays(day, 1);
+  // Nothing follows 9999-12-31 in this format: keep the parsed end of that day.
+  return nextDay.length === day.length
+    ? new Date(dayStart(nextDay, timezone).getTime() - 1)
+    : parsed;
 }
 
 type KeysetWhere<Column extends string> = {
@@ -685,18 +688,6 @@ export async function listActivity(params: ListActivityParams): Promise<Activity
   }
 
   const venuesList = auth.venues.map((v) => ({ id: v.id, name: v.name }));
-  if (fromDate && toDate && fromDate.getTime() > toDate.getTime()) {
-    return {
-      kind: "ok",
-      data: {
-        items: [],
-        nextCursor: null,
-        venues: venuesList,
-        venueGroup: auth.venueGroup,
-      },
-    };
-  }
-
   /** The next `take` events across every venue and category, newest first. */
   const scan = async (after: ActivityCursor | undefined, take: number) => {
     const perVenue = await Promise.all(
