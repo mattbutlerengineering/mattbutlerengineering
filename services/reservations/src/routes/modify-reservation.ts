@@ -15,6 +15,7 @@ import { manageTokenScoped } from "./manage-token-scope.js";
 import { serializeManagedReservation } from "../services/serializers.js";
 import { guestActor } from "../services/reservation-events.js";
 import { gateProblem } from "../services/assert-bookable.js";
+import { decrementHoldCount } from "../middleware/public-rate-limit.js";
 
 const modifyEndpoint = manageReservationEndpoints.modify;
 
@@ -107,6 +108,9 @@ export const modifyReservationRoutes: FastifyPluginAsync = async (fastify) => {
             )
           );
         }
+
+        // The change used up its hold, so it no longer counts against the per-IP cap.
+        if (hold) decrementHoldCount(request.ip);
 
         return reply.status(200).send({
           data: {

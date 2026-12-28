@@ -56,6 +56,11 @@ import { reservationService } from "../services/reservation.js";
 import { venueService } from "../services/venue.js";
 import { moveReservationToHold } from "../services/move-to-hold.js";
 import { prisma } from "../services/database.js";
+import {
+  getActiveHoldCount,
+  incrementHoldCount,
+  resetRateLimitState,
+} from "../middleware/public-rate-limit.js";
 import type { VenuePolicy } from "../services/venue.js";
 import type { DepositService } from "../services/deposit.js";
 
@@ -572,7 +577,11 @@ describe("PATCH /public/v1/reservations/manage — hold-required changes", () =>
     delete process.env.AUTH_BYPASS_IN_TESTS;
   });
 
-  function patch(body: Record<string, unknown>, headers: Record<string, string> = {}) {
+  function patch(
+    body: Record<string, unknown>,
+    headers: Record<string, string> = {},
+    remoteAddress = "127.0.0.1"
+  ) {
     const token = generateManageToken("res_1", "jane@example.com");
     vi.mocked(reservationService.getById).mockResolvedValueOnce(mockReservation as never);
     vi.mocked(venueService.getById).mockResolvedValue(mockVenue as never);
@@ -581,6 +590,7 @@ describe("PATCH /public/v1/reservations/manage — hold-required changes", () =>
       url: `/public/v1/reservations/manage?token=${token}`,
       headers,
       payload: body,
+      remoteAddress,
     });
   }
 
@@ -637,6 +647,35 @@ describe("PATCH /public/v1/reservations/manage — hold-required changes", () =>
     const actor = vi.mocked(reservationService.updateWithConflictCheck).mock.calls[0]![2];
     expect(actor).toEqual({ type: "guest", id: "guest_1" });
     expect(JSON.stringify(actor)).not.toContain(token);
+  });
+
+  it("gives the hold's place back once the change is made, and only then (#14322)", async () => {
+    const ip = "10.0.0.22";
+    resetRateLimitState();
+    incrementHoldCount(ip);
+
+    mockHold();
+    vi.mocked(moveReservationToHold).mockResolvedValueOnce({
+      success: false,
+      error: "Hold has expired",
+      errorCode: "EXPIRED",
+    });
+    await patch({ holdId: "hold_1" }, SESSION_HEADERS, ip);
+    vi.mocked(reservationService.updateWithConflictCheck).mockResolvedValueOnce({
+      success: true,
+      reservation: mockReservation,
+    } as never);
+    await patch({ specialRequests: "quiet" }, {}, ip);
+    expect(getActiveHoldCount(ip)).toBe(1);
+
+    mockHold();
+    vi.mocked(moveReservationToHold).mockResolvedValueOnce({
+      success: true,
+      reservation: mockReservation,
+    } as never);
+    const response = await patch({ holdId: "hold_1" }, SESSION_HEADERS, ip);
+    expect(response.statusCode).toBe(200);
+    expect(getActiveHoldCount(ip)).toBe(0);
   });
 
   it("answers 410 HOLD_EXPIRED and leaves the reservation alone when the hold lapsed", async () => {
