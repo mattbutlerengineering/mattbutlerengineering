@@ -399,7 +399,7 @@ describe("closure chat tools (ADR-041 V2)", () => {
     });
 
     // 00:30 on Thursday Oct 29: Wednesday's Dinner is still running (#14394).
-    it("closes the coming evening after midnight, and refuses the night still running", async () => {
+    it("changes neither night after midnight while last night runs, and says which is which", async () => {
       vi.setSystemTime(new Date("2026-10-29T05:30:00Z"));
       api.availability.getConfigV2.mockResolvedValue(lateNightState());
       const options = { timeZone: "America/Chicago" };
@@ -412,9 +412,21 @@ describe("closure chat tools (ADR-041 V2)", () => {
       expect(running).toMatchObject({
         error: expect.stringMatching(/today.*change_tonight_availability/is),
       });
+
+      // "Close tonight" reaches the tool as the calendar date, so it could mean either night.
+      const coming = await run(
+        "close_dates",
+        { scope: "whole_venue", date: "2026-10-29" },
+        options
+      );
+      expect(coming).toMatchObject({
+        error: expect.stringMatching(
+          /night of 2026-10-28 is still running.*change_tonight_availability.*Availability page/s
+        ),
+      });
       expect(api.availability.createClosureV2).not.toHaveBeenCalled();
 
-      await run("close_dates", { scope: "whole_venue", date: "2026-10-29" }, options);
+      await run("close_dates", { scope: "whole_venue", date: "2026-10-30" }, options);
       expect(api.availability.createClosureV2).toHaveBeenCalledTimes(1);
     });
 
@@ -644,18 +656,21 @@ describe("closure chat tools (ADR-041 V2)", () => {
       expect(result).toMatchObject({ saved: true, date: "2026-12-24", service: "Dinner" });
     });
 
-    it("sets hours for the coming evening after midnight (#14394)", async () => {
+    it("does not guess which night after midnight while last night runs (#14394)", async () => {
       vi.setSystemTime(new Date("2026-10-29T05:30:00Z"));
       api.availability.getConfigV2.mockResolvedValue(lateNightState());
       api.availability.listDays.mockResolvedValue([day("2026-10-29")]);
 
-      await run(
+      const result = await run(
         "set_special_hours",
         { ...input, date: "2026-10-29" },
         { timeZone: "America/Chicago" }
       );
 
-      expect(api.availability.createClosureV2).toHaveBeenCalledTimes(1);
+      expect(result).toMatchObject({
+        error: expect.stringMatching(/night of 2026-10-28 is still running/),
+      });
+      expect(api.availability.createClosureV2).not.toHaveBeenCalled();
     });
 
     describe("on a varied week", () => {

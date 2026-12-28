@@ -26,7 +26,7 @@ import {
   WEEKDAYS,
   affectedResult,
   checkHours,
-  checkSpan,
+  checkEvenings,
   closedDays,
   closureFailure,
   closureOnDay,
@@ -53,6 +53,7 @@ import {
   readFailure,
   refusalOf,
   type ApiClient,
+  todayIn,
 } from "./gen-tool-support.js";
 import { serviceDayFrom } from "../lib/tonight.js";
 import { runWrite, type WriteSpec } from "./gen-write-outcome.js";
@@ -241,7 +242,13 @@ function closeDates({ log, api, venueId, timeZone }: ToolContext) {
           if (!venueId) return NO_VENUE;
           log.info({ venueId, scope }, "close_dates tool called");
           const state = await api.availability.getConfigV2(venueId);
-          const span = checkSpan(date, endDate, serviceDayFrom(state.config, timeZone, new Date()));
+          const now = new Date();
+          const span = checkEvenings(
+            date,
+            endDate,
+            serviceDayFrom(state.config, timeZone, now),
+            todayIn(timeZone, now)
+          );
           if ("error" in span) return span;
           const svc = scope === "service" ? resolveService(state.config, service!) : undefined;
           if (svc && "error" in svc) return svc;
@@ -320,10 +327,12 @@ function setSpecialHours({ log, api, venueId, timeZone }: ToolContext) {
           if (!venueId) return NO_VENUE;
           log.info({ venueId }, "set_special_hours tool called");
           const state = await api.availability.getConfigV2(venueId);
-          const span = checkSpan(
+          const now = new Date();
+          const span = checkEvenings(
             date,
             undefined,
-            serviceDayFrom(state.config, timeZone, new Date())
+            serviceDayFrom(state.config, timeZone, now),
+            todayIn(timeZone, now)
           );
           if ("error" in span) return span;
           const hours = checkHours(times);
