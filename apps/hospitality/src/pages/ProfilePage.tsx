@@ -171,7 +171,8 @@ export function ProfilePage() {
         id: user.id,
         data: {
           name: data.name || undefined,
-          picture: data.picture || undefined,
+          // null removes the picture; an omitted field would leave the old one.
+          picture: data.picture || null,
         },
       });
       setIsEditing(false);
