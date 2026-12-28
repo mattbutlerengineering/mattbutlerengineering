@@ -1,4 +1,5 @@
 import { serviceDayInstant } from "@mbe/availability";
+import { eventEndMinute } from "@mbe/types";
 import type { Prisma } from "../generated/prisma/index.js";
 
 const HOUR_MS = 60 * 60 * 1000;
@@ -52,7 +53,7 @@ export function resolveEventTimePair(
  * private event holds its tables for, so lunch and next-day turns remain bookable.
  *
  * - When `startTime` and `endTime` (`HH:MM`) are provided, converts them in `ianaTimezone`
- *   (defaulting to `"UTC"` if omitted).
+ *   (defaulting to `"UTC"` if omitted). An end at midnight or in the early hours is the next day's.
  * - When only `startTime` is provided, reserves a 3-hour window starting at `startTime`.
  * - When neither time is set (legacy rows) and `ianaTimezone` is known, falls back to the
  *   evening service window (`17:00`–`23:00` local) instead of blocking 36 hours.
@@ -65,14 +66,14 @@ export function eventWindow(
 ): { startTime: Date; endTime: Date } {
   const serviceDate = date.toISOString().slice(0, 10);
   const startMin = parseHHMM(options?.startTime);
-  const endMin = parseHHMM(options?.endTime);
 
   if (startMin !== null) {
     const tz = options?.ianaTimezone ?? "UTC";
-    const resolvedEndMin =
-      endMin !== null && endMin > startMin
-        ? endMin
-        : startMin + DEFAULT_SINGLE_TIME_DURATION_MINUTES;
+    const endMin =
+      options?.startTime && options.endTime && parseHHMM(options.endTime) !== null
+        ? eventEndMinute(options.startTime, options.endTime)
+        : null;
+    const resolvedEndMin = endMin ?? startMin + DEFAULT_SINGLE_TIME_DURATION_MINUTES;
     const startInstant = resolveServiceInstant(serviceDate, startMin, tz);
     let endInstant = resolveServiceInstant(serviceDate, resolvedEndMin, tz);
     // DST spring-forward can shift a nonexistent start time past an existing end time; clamp duration.

@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import {
+  eventEndMinute,
   EventPipelineSummarySchema,
   EventRequestBodySchema,
   EventRequestResultSchema,
@@ -50,8 +51,30 @@ describe("EventRequestBodySchema", () => {
     ["endTime without startTime", { endTime: "22:00" }],
     ["endTime equal to startTime", { startTime: "18:00", endTime: "18:00" }],
     ["endTime before startTime", { startTime: "22:00", endTime: "18:00" }],
+    ["an end mistyped as the next morning", { startTime: "18:00", endTime: "08:00" }],
+    ["an end most of a day later", { startTime: "07:00", endTime: "05:00" }],
   ])("rejects %s", (_label, patch) => {
     expect(EventRequestBodySchema.safeParse({ ...valid, ...patch }).success).toBe(false);
+  });
+});
+
+describe("an event that runs past midnight (#14423)", () => {
+  it.each([
+    ["19:00", "00:00", 24 * 60],
+    ["19:00", "01:30", 25 * 60 + 30],
+    ["12:00", "00:00", 24 * 60],
+    ["18:00", "22:00", 22 * 60],
+  ])("%s to %s ends at minute %i of its day", (startTime, endTime, minute) => {
+    expect(EventRequestBodySchema.safeParse({ ...valid, startTime, endTime }).success).toBe(true);
+    expect(eventEndMinute(startTime, endTime)).toBe(minute);
+  });
+
+  it.each([
+    ["21:00", "19:00"],
+    ["18:00", "18:00"],
+    ["18:00", "08:00"],
+  ])("%s to %s is no event", (startTime, endTime) => {
+    expect(eventEndMinute(startTime, endTime)).toBeNull();
   });
 });
 

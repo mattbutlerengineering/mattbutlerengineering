@@ -304,6 +304,27 @@ describe("ProposalBuilder", () => {
     ).toBe(true);
   });
 
+  it("saves an event that ends after midnight (#14423)", async () => {
+    const user = userEvent.setup();
+    render(
+      <ProposalBuilder
+        request={{ ...request, startTime: "19:00", endTime: "01:00" }}
+        venueId="v1"
+      />
+    );
+
+    await user.click(screen.getByRole("button", { name: /Table 1/ }));
+    await user.click(screen.getByRole("button", { name: "Save draft" }));
+
+    await waitFor(() =>
+      expect(saveProposal).toHaveBeenCalledWith(
+        expect.objectContaining({
+          body: expect.objectContaining({ startTime: "19:00", endTime: "01:00" }),
+        })
+      )
+    );
+  });
+
   it("ignores synchronous double-taps across Save draft and Send proposal and allows retry after failure", async () => {
     let rejectSave!: (reason?: unknown) => void;
     const firstSave = new Promise<never>((_, reject) => {

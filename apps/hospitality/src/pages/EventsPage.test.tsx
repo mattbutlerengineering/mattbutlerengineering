@@ -148,6 +148,30 @@ describe("EventsPage", () => {
     );
   });
 
+  it("adds an inquiry for an event that ends at midnight (#14423)", async () => {
+    useEventRequests.mockReturnValue(result(page([])));
+    createRequest.mockResolvedValueOnce(request());
+    renderPage();
+
+    fireEvent.click(screen.getByRole("button", { name: "+ New Event Inquiry" }));
+    fireEvent.change(screen.getByLabelText(/^Guest/i), { target: { value: "Grace Hopper" } });
+    fireEvent.change(screen.getByLabelText(/^Email/i), { target: { value: "grace@example.com" } });
+    fireEvent.change(screen.getByLabelText(/^Party size/i), { target: { value: "30" } });
+    fireEvent.change(screen.getByLabelText(/^Requested date/i), {
+      target: { value: "2027-06-20" },
+    });
+    fireEvent.change(screen.getByLabelText(/Start time/i), { target: { value: "19:00" } });
+    fireEvent.change(screen.getByLabelText(/End time/i), { target: { value: "00:00" } });
+    fireEvent.click(screen.getByRole("button", { name: "Add inquiry" }));
+
+    await waitFor(() =>
+      expect(createRequest).toHaveBeenCalledWith({
+        venueId: "venue-1",
+        body: expect.objectContaining({ startTime: "19:00", endTime: "00:00" }),
+      })
+    );
+  });
+
   it("ignores synchronous double-taps on Add inquiry and allows retry after failure", async () => {
     let rejectFirst!: (reason?: unknown) => void;
     const firstAttempt = new Promise<EventRequestSummary>((_, reject) => {
