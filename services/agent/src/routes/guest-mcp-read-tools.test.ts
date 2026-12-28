@@ -540,6 +540,16 @@ describe("guest MCP read tools (#13692)", () => {
       expect(data.reservations[0]).not.toHaveProperty("venueId");
     });
 
+    it("gives each booking's times in the venue's own zone (#14587)", async () => {
+      const result = await callTool(app, "list_my_reservations", {});
+      const data = unwrapMcpResult(extractText(result)) as {
+        ianaTimezone?: string;
+        reservations: Array<Record<string, unknown>>;
+      };
+      expect(data.ianaTimezone).toBe("America/New_York");
+      expect(data.reservations[0]).toMatchObject({ localTime: "19:00", localEndTime: "20:30" });
+    });
+
     it("rejects caller-supplied guestId or venueId without querying reservations", async () => {
       const withGuestId = await callTool(app, "list_my_reservations", {
         guestId: "guest_other",
