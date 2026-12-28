@@ -44,6 +44,19 @@ const memberEnvelope = z.object({ data: GuestMemberSchema });
 const authRequired = problem("Authentication required");
 const guestNotFound = problem("Guest not found");
 
+/**
+ * Win-back's 409: an RFC 7807 problem. `code` marks the upcoming-booking refusal (#14398); the
+ * cooldown refusal carries none.
+ */
+const winBackConflictBody = z.object({
+  type: z.string(),
+  title: z.string(),
+  status: z.number().int(),
+  detail: z.string(),
+  instance: z.string().optional(),
+  code: z.literal("guest-booked").optional(),
+});
+
 export const guestsEndpoints = {
   list: defineEndpoint({
     method: "GET",
@@ -159,9 +172,11 @@ export const guestsEndpoints = {
       200: { description: "Win-back result", body: z.object({ data: WinBackResultSchema }) },
       401: problem(),
       404: problem(),
-      409: problem(
-        "A win-back was already sent or attempted within the cooldown; nothing was sent. `detail` says which, and when another is allowed."
-      ),
+      409: {
+        description:
+          "Nothing was sent: the guest has an upcoming booking (`code` is `guest-booked`), or a win-back was already sent or attempted within the cooldown, and `detail` says which and when another is allowed.",
+        body: winBackConflictBody,
+      },
       424: problem(
         "The email provider rejected the message, or email isn't configured; nothing was sent and the guest can be tried again."
       ),

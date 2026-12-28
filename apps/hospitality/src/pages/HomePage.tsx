@@ -51,10 +51,13 @@ const WIN_BACK_UNSURE_CLIENT_STATUSES: ReadonlySet<number> = new Set([408, 429])
 function describeWinBackFailure(error: unknown, t: TFunction): { title: string; detail: string } {
   const { statusCode, problemDetails } = (error ?? {}) as {
     statusCode?: unknown;
-    problemDetails?: { detail?: unknown };
+    problemDetails?: { code?: unknown; detail?: unknown };
   };
   const status = typeof statusCode === "number" ? statusCode : null;
   const notSent = t("home.winBackFailed");
+  if (problemDetails?.code === "guest-booked") {
+    return { title: notSent, detail: t("home.winBackGuestBooked") };
+  }
   const serverDetail =
     typeof problemDetails?.detail === "string" ? problemDetails.detail.trim() : "";
   if (status !== null && WIN_BACK_REASON_STATUSES.has(status) && serverDetail) {

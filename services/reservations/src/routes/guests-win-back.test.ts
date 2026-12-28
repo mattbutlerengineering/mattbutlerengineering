@@ -10,9 +10,10 @@ import {
 import type { DomainServices } from "../services/domain-services.js";
 import { perTestClientIp } from "../test/per-test-client-ip.js";
 
+const { findReservations } = vi.hoisted(() => ({ findReservations: vi.fn() }));
 vi.mock("../services/database.js", async () => {
   const { createMockDatabaseService } = await import("@mbe/database/testing");
-  return createMockDatabaseService();
+  return createMockDatabaseService({ prisma: { reservation: { findMany: findReservations } } });
 });
 vi.mock("../services/resolve-venue.js", () => ({
   resolveVenueId: vi.fn().mockResolvedValue("venue-1"),
@@ -93,6 +94,7 @@ describe("win-back send record (#8041)", () => {
       ianaTimezone: "America/Los_Angeles",
     } as never);
     notificationPort.sendWinBack.mockResolvedValue(undefined);
+    findReservations.mockResolvedValue([]);
   });
 
   afterEach(() => {
@@ -155,6 +157,24 @@ describe("win-back send record (#8041)", () => {
     expect(detail).not.toMatch(/\d{4}-\d{2}-\d{2}T/);
     expect(detail).toContain("may not have gone out");
     expect(detail).not.toMatch(/was sent a win-back/);
+  });
+
+  it("refuses a guest who has an upcoming booking, without claiming or sending (#14398)", async () => {
+    findReservations.mockResolvedValueOnce([
+      { guestId: "guest-1", guestEmail: null, guestPhone: null },
+    ]);
+
+    const res = await send();
+
+    expect(res.statusCode).toBe(409);
+    expect(JSON.parse(res.body)).toMatchObject({
+      code: "guest-booked",
+      detail: "Alice has an upcoming booking, so no win-back message was sent.",
+    });
+    expect(claimWinBack).not.toHaveBeenCalled();
+    expect(releaseWinBackClaim).not.toHaveBeenCalled();
+    expect(markWinBackSent).not.toHaveBeenCalled();
+    expect(notificationPort.sendWinBack).not.toHaveBeenCalled();
   });
 
   it("releases the claim and answers 424 when the provider rejects: nothing was sent, a retry is possible", async () => {

@@ -1,5 +1,6 @@
 import type { PrismaClient } from "../generated/prisma/index.js";
 import { prisma } from "./database.js";
+import { hasUpcomingGuestReservation } from "./upcoming-reservation.js";
 
 /**
  * The win-back send record behind `POST /guests/:id/win-back` (#8041). Every
@@ -152,4 +153,11 @@ export async function winBackStatusFor(
       },
     ])
   );
+}
+
+/** A booked guest is not won back, not even by hand (#14398). */
+export function guestHasUpcomingBooking(
+  guest: Parameters<typeof hasUpcomingGuestReservation>[1]
+): Promise<boolean> {
+  return hasUpcomingGuestReservation(prisma, guest);
 }

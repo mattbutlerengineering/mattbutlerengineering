@@ -888,7 +888,7 @@ exports[`guests OpenAPI baseline > matches the recorded swagger paths for the gu
   },
   "/api/v1/guests/{id}/win-back": {
     "post": {
-      "description": "Send a personalized win-back message to a lapsing guest. Skipped if communicationPreference is transactional_only.",
+      "description": "Send a personalized win-back message to a lapsing guest. Skipped if communicationPreference is transactional_only. Refused with 409 and code guest-booked if the guest has an upcoming booking.",
       "operationId": "sendGuestWinBack",
       "parameters": [
         {
@@ -947,11 +947,37 @@ exports[`guests OpenAPI baseline > matches the recorded swagger paths for the gu
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/def-4",
+                "description": "Nothing was sent: the guest has an upcoming booking (\`code\` is \`guest-booked\`), or a win-back was already sent or attempted within the cooldown, and \`detail\` says which and when another is allowed.",
+                "properties": {
+                  "code": {
+                    "enum": [
+                      "guest-booked",
+                    ],
+                    "type": "string",
+                  },
+                  "detail": {
+                    "type": "string",
+                  },
+                  "instance": {
+                    "type": "string",
+                  },
+                  "status": {
+                    "maximum": 9007199254740991,
+                    "minimum": -9007199254740991,
+                    "type": "integer",
+                  },
+                  "title": {
+                    "type": "string",
+                  },
+                  "type": {
+                    "type": "string",
+                  },
+                },
+                "type": "object",
               },
             },
           },
-          "description": "A win-back was already sent or attempted within the cooldown; nothing was sent. \`detail\` says which, and when another is allowed.",
+          "description": "Nothing was sent: the guest has an upcoming booking (\`code\` is \`guest-booked\`), or a win-back was already sent or attempted within the cooldown, and \`detail\` says which and when another is allowed.",
         },
         "424": {
           "content": {
