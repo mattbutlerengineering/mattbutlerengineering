@@ -6,6 +6,7 @@ import { tool } from "ai";
 import { z } from "zod";
 import { createGenRoute } from "./gen-route-factory.js";
 import type { GenStreamEvent } from "./gen-runner.js";
+import { GEN_PROMPT_MAX_CHARS } from "./gen-prompt-limit.js";
 
 // catalog.prompt() documents the components/props (kept) but also instructs
 // the model to emit raw JSONL RFC-6902 patch text (@json-render/core's
@@ -40,7 +41,7 @@ const SYSTEM_PROMPT = `${catalog.prompt()}\n\n${RENDER_TOOL_INSTRUCTIONS}`;
 const GenUiBodySchema = z.object({
   // createRefinementPrompt (apps/gen) embeds the entire existing spec JSON in
   // the prompt when refining — a modest real spec easily exceeds a few KB.
-  prompt: z.string().min(1).max(20000),
+  prompt: z.string().min(1).max(GEN_PROMPT_MAX_CHARS),
   context: z.record(z.string(), z.unknown()).optional(),
   // Point-and-refine: regenerate only the subtree rooted at this element.
   target: z
