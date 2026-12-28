@@ -18,6 +18,10 @@ vi.mock("./database.js", async () => {
   });
 });
 
+vi.mock("./guest-old-phone.js", () => ({
+  findGuestIdByOldPhone: vi.fn().mockResolvedValue(null),
+}));
+
 import { guestService } from "./guest.js";
 import { prisma } from "./database.js";
 

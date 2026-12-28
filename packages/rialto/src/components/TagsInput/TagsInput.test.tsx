@@ -189,6 +189,25 @@ describe("TagsInput", () => {
     expect(screen.getByText("*")).toBeInTheDocument();
   });
 
+  it("lets a form submit once a required field holds a tag, and blocks it again when emptied", async () => {
+    const user = userEvent.setup();
+    const { container } = render(
+      <form>
+        <TagsInput label="Dietary" required />
+      </form>
+    );
+    const form = container.querySelector("form") as HTMLFormElement;
+    expect(form.checkValidity()).toBe(false);
+
+    const input = screen.getByLabelText(/Dietary/);
+    await user.type(input, "vegan{Enter}");
+    expect(form.checkValidity()).toBe(true);
+    expect(input).toHaveAttribute("aria-required", "true");
+
+    await user.type(input, "{Backspace}");
+    expect(form.checkValidity()).toBe(false);
+  });
+
   it("shows optional marker only when showOptional is set and required is false", () => {
     const { rerender } = render(<TagsInput label="Dietary" showOptional />);
     expect(screen.getByText("(optional)")).toBeInTheDocument();
