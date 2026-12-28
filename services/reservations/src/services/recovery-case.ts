@@ -17,6 +17,8 @@ const MS_PER_MINUTE = 60_000;
 const WAITLIST_LOWER_PAD_MS = 14 * 60 * MS_PER_MINUTE;
 const WAITLIST_UPPER_PAD_MS = 38 * 60 * MS_PER_MINUTE;
 
+const LONGEST_SITTING_MS = 24 * 60 * MS_PER_MINUTE;
+
 const TERMINAL_STATUSES: RecoveryCaseStatus[] = ["RESOLVED", "DISMISSED"];
 
 export interface FeedbackEvidenceInput {
@@ -95,12 +97,14 @@ function computeTimingDeltas(
 ): RecoveryCaseTimingDeltas {
   const seatedEvent = tableEvents.find((e) => e.toStatus === "OCCUPIED") ?? null;
   const departedEvent =
-    tableEvents.find(
-      (e) =>
-        e.fromStatus === "OCCUPIED" &&
-        e.toStatus !== "OCCUPIED" &&
-        (!seatedEvent || e.createdAt.getTime() >= seatedEvent.createdAt.getTime())
-    ) ?? null;
+    tableEvents
+      .filter(
+        (e) =>
+          e.fromStatus === "OCCUPIED" &&
+          e.toStatus !== "OCCUPIED" &&
+          (!seatedEvent || e.createdAt.getTime() >= seatedEvent.createdAt.getTime())
+      )
+      .at(-1) ?? null;
 
   const seatedAt = seatedEvent?.createdAt ?? null;
   const departedAt = departedEvent?.createdAt ?? null;
@@ -117,6 +121,51 @@ function computeTimingDeltas(
     diningDurationMinutes:
       seatedAt && departedAt ? roundMinutes(departedAt.getTime() - seatedAt.getTime()) : null,
   };
+}
+
+const TABLE_EVENT_SELECT = {
+  id: true,
+  tableId: true,
+  fromStatus: true,
+  toStatus: true,
+  actorType: true,
+  actedVia: true,
+  createdAt: true,
+} as const;
+
+/**
+ * The booking's table events, oldest first, with the clearing of each table the party sat at.
+ * Clearing a table names no booking, so it is the first time the table left use after they sat.
+ */
+async function loadSittingEvents(
+  tx: Prisma.TransactionClient,
+  venueId: string,
+  reservationId: string
+) {
+  const own = await tx.tableEvent.findMany({
+    where: { venueId, reservationId },
+    orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+    select: TABLE_EVENT_SELECT,
+  });
+  const seatings = own.filter((e) => e.toStatus === "OCCUPIED");
+  if (seatings.length === 0) return own;
+  const clearings = await tx.tableEvent.findMany({
+    where: {
+      venueId,
+      fromStatus: "OCCUPIED",
+      OR: seatings.map(({ tableId, createdAt }) => ({
+        tableId,
+        createdAt: { gte: createdAt, lt: new Date(createdAt.getTime() + LONGEST_SITTING_MS) },
+      })),
+    },
+    orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+    select: TABLE_EVENT_SELECT,
+  });
+  const left = seatings.flatMap(
+    (sat) => clearings.find((e) => e.tableId === sat.tableId && e.createdAt >= sat.createdAt) ?? []
+  );
+  const all = new Map([...own, ...left].map((e) => [e.id, e]));
+  return [...all.values()].sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
 }
 
 /**
@@ -235,19 +284,7 @@ export async function assembleRecoveryEvidence(
         createdAt: true,
       },
     }),
-    tx.tableEvent.findMany({
-      where: { venueId: input.venueId, reservationId: reservation.id },
-      orderBy: [{ createdAt: "asc" }, { id: "asc" }],
-      select: {
-        id: true,
-        tableId: true,
-        fromStatus: true,
-        toStatus: true,
-        actorType: true,
-        actedVia: true,
-        createdAt: true,
-      },
-    }),
+    loadSittingEvents(tx, input.venueId, reservation.id),
     reservation.guestPhone
       ? tx.waitlistEntry.findMany({
           where: {

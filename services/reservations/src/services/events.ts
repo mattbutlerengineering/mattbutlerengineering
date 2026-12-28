@@ -122,6 +122,16 @@ export class ReservationEventEmitter extends EventEmitter {
     });
   }
 
+  /** A party joined, was called, was put back or left the waitlist (#14358). */
+  emitWaitlistChanged(venueId: string): void {
+    this.emitChange({
+      type: "waitlist:changed",
+      venueId,
+      timestamp: new Date().toISOString(),
+      data: { venueId },
+    });
+  }
+
   /** Emit a guest night-of signal, scoped to the venue that owns the reservation. */
   emitGuestSignal(venueId: string, data: GuestSignalEventData): void {
     this.emitChange({

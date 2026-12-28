@@ -148,10 +148,11 @@ describe("createPostVisitNotifier.sendPostVisitEmail", () => {
     expect(mockUpdateReservationEmailStatus).not.toHaveBeenCalled();
   });
 
-  it("still sends for a booking with no linked profile", async () => {
+  it("sends nothing for a visit with no profile: its opt-out link could not work (#14436)", async () => {
     await createPostVisitNotifier(makeDeps()).sendPostVisitEmail(makeInput({ guestId: null }));
 
-    expect(sentToken()).toBe("");
+    expect(mockSendEmail).not.toHaveBeenCalled();
+    expect(mockUpdateReservationEmailStatus).not.toHaveBeenCalled();
   });
 
   it("threads venueSlug and originHost so the thank-you email includes a one-tap Book again link", async () => {

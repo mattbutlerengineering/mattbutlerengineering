@@ -10,7 +10,30 @@ function hhmmToMinutes(hhmm: string): number {
   return hours! * 60 + minutes!;
 }
 
-/** Validates an optional `[startTime, endTime]` pair: `endTime` requires `startTime` and must be strictly later. */
+const MINUTES_PER_DAY = 24 * 60;
+/** An end after this hour of the next morning is a typing slip, as "8:00" for "8:00 PM" would be. */
+const LATEST_NEXT_DAY_END = 6 * 60;
+/** As is an end that would make the event longer than this. */
+const LONGEST_OVERNIGHT_EVENT = 16 * 60;
+
+/**
+ * When an event ends, in minutes after midnight on its date: 1440 for midnight and more for the
+ * early hours of the next morning. Null when `endTime` cannot be the end of it.
+ */
+export function eventEndMinute(startTime: string, endTime: string): number | null {
+  const start = hhmmToMinutes(startTime);
+  const end = hhmmToMinutes(endTime);
+  if (end > start) return end;
+  const nextDayEnd = end + MINUTES_PER_DAY;
+  return end <= LATEST_NEXT_DAY_END && nextDayEnd - start <= LONGEST_OVERNIGHT_EVENT
+    ? nextDayEnd
+    : null;
+}
+
+/**
+ * Validates an optional `[startTime, endTime]` pair: `endTime` requires `startTime` and must be
+ * later that day or early the next morning.
+ */
 export function validateEventTimeWindow(
   data: { startTime?: string; endTime?: string },
   ctx: z.RefinementCtx
@@ -26,7 +49,7 @@ export function validateEventTimeWindow(
   if (
     data.startTime !== undefined &&
     data.endTime !== undefined &&
-    hhmmToMinutes(data.startTime) >= hhmmToMinutes(data.endTime)
+    eventEndMinute(data.startTime, data.endTime) === null
   ) {
     ctx.addIssue({
       code: "custom",

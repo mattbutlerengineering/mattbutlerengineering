@@ -16,6 +16,9 @@ export const PUBLIC_GUEST_BOT_DAILY_CAP_USD = 0.15;
 export const PUBLIC_GUEST_BOT_ALLERGEN_DISCLAIMER =
   "Please confirm any severe allergies or dietary requirements with your server.";
 
+/** The longest assistant turn a request may carry; a client cuts a longer reply to fit. */
+export const PUBLIC_GUEST_BOT_MAX_ASSISTANT_CHARS = 1000;
+
 export const PublicGuestBotParamsSchema = z.object({
   slug: z.string().min(1).max(100),
 });
@@ -27,7 +30,7 @@ export const PublicGuestBotMessageSchema = z.discriminatedUnion("role", [
   }),
   z.object({
     role: z.literal("assistant"),
-    content: z.string().trim().min(1).max(1000),
+    content: z.string().trim().min(1).max(PUBLIC_GUEST_BOT_MAX_ASSISTANT_CHARS),
   }),
 ]);
 

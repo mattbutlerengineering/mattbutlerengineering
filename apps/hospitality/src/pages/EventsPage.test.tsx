@@ -10,6 +10,7 @@ import type {
 const useEventRequests = vi.hoisted(() => vi.fn());
 const useEventPipeline = vi.hoisted(() => vi.fn());
 const createRequest = vi.hoisted(() => vi.fn());
+const currentVenue = vi.hoisted(() => ({ id: "venue-1" }));
 
 vi.mock("../hooks/useEventRequests.js", () => ({
   useEventRequests,
@@ -18,7 +19,7 @@ vi.mock("../hooks/useEventRequests.js", () => ({
 }));
 vi.mock("../contexts/VenueContext.js", () => ({
   useVenue: () => ({
-    selectedVenueId: "venue-1",
+    selectedVenueId: currentVenue.id,
     selectedVenue: { id: "venue-1", ianaTimezone: "America/New_York", currencyCode: "USD" },
   }),
 }));
@@ -84,6 +85,7 @@ describe("EventsPage", () => {
     useEventRequests.mockReset();
     useEventPipeline.mockReset();
     createRequest.mockReset();
+    currentVenue.id = "venue-1";
     useEventPipeline.mockReturnValue({ data: defaultPipeline, isLoading: false, error: null });
   });
 
@@ -146,6 +148,30 @@ describe("EventsPage", () => {
     );
   });
 
+  it("adds an inquiry for an event that ends at midnight (#14423)", async () => {
+    useEventRequests.mockReturnValue(result(page([])));
+    createRequest.mockResolvedValueOnce(request());
+    renderPage();
+
+    fireEvent.click(screen.getByRole("button", { name: "+ New Event Inquiry" }));
+    fireEvent.change(screen.getByLabelText(/^Guest/i), { target: { value: "Grace Hopper" } });
+    fireEvent.change(screen.getByLabelText(/^Email/i), { target: { value: "grace@example.com" } });
+    fireEvent.change(screen.getByLabelText(/^Party size/i), { target: { value: "30" } });
+    fireEvent.change(screen.getByLabelText(/^Requested date/i), {
+      target: { value: "2027-06-20" },
+    });
+    fireEvent.change(screen.getByLabelText(/Start time/i), { target: { value: "19:00" } });
+    fireEvent.change(screen.getByLabelText(/End time/i), { target: { value: "00:00" } });
+    fireEvent.click(screen.getByRole("button", { name: "Add inquiry" }));
+
+    await waitFor(() =>
+      expect(createRequest).toHaveBeenCalledWith({
+        venueId: "venue-1",
+        body: expect.objectContaining({ startTime: "19:00", endTime: "00:00" }),
+      })
+    );
+  });
+
   it("ignores synchronous double-taps on Add inquiry and allows retry after failure", async () => {
     let rejectFirst!: (reason?: unknown) => void;
     const firstAttempt = new Promise<EventRequestSummary>((_, reject) => {
@@ -194,6 +220,20 @@ describe("EventsPage", () => {
     fireEvent.click(screen.getByRole("button", { name: "Next page" }));
 
     expect(useEventRequests).toHaveBeenLastCalledWith(expect.objectContaining({ page: 2 }));
+  });
+
+  it("starts at page 1 again when the venue changes", () => {
+    useEventRequests.mockReturnValue(result(page([request()], 120)));
+    renderPage();
+    fireEvent.click(screen.getByRole("button", { name: "Next page" }));
+
+    currentVenue.id = "venue-2";
+    // The venue mock is not React state: opening the dialog re-renders the page.
+    fireEvent.click(screen.getByRole("button", { name: "+ New Event Inquiry" }));
+
+    expect(useEventRequests).toHaveBeenLastCalledWith(
+      expect.objectContaining({ venueId: "venue-2", page: 1 })
+    );
   });
 
   it("filters by status", () => {

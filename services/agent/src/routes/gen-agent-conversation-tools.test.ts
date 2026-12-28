@@ -1,9 +1,11 @@
 /** Chat UI tools whose results the runner turns into suggestions, question and plan events (#12048). */
+import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 import type { ApiClient } from "./gen-tool-support.js";
 import {
   conversationEventOfResult,
   createConversationTools,
+  needsServiceQuestion,
 } from "./gen-agent-conversation-tools.js";
 
 type Exec = (input: unknown) => Promise<unknown>;
@@ -475,5 +477,88 @@ describe("offer_form", () => {
       expect(out.error).toMatch(/Could not check open time slots/i);
       expect(conversationEventOfResult("offer_form", out)).toBeUndefined();
     });
+  });
+});
+
+describe("needsServiceQuestion (#14023)", () => {
+  it.each([
+    "Do we have room for 4 on Friday night?",
+    "Anything open for 2 tomorrow evening?",
+    "Can we fit a party of 6 on Saturday afternoon?",
+    "Book Lee Example for 4 on Friday night",
+    "Do we have room for four on Friday night?",
+    "Anything open for Two tomorrow evening?",
+    "Can we fit a party of twelve on Saturday afternoon?",
+    "Book Lee Example for one on Friday night",
+    "Book Trish for 4 on Friday night",
+    "Book Lee Parish for four on Friday night",
+    "Book Anne-Marie Stone for 4 on Friday night",
+  ])("asks before checking when only a part of day is named: %s", (request) => {
+    expect(needsServiceQuestion(request)).toBe(true);
+  });
+
+  it.each([
+    "Do we have room for 4 tomorrow?",
+    "Anything open for 2 this Friday?",
+    "Do we have room on Friday night?",
+    "Can we fit a party of 6 at 7:30pm tonight?",
+  ])("leaves a request without the ambiguity alone: %s", (request) => {
+    expect(needsServiceQuestion(request)).toBe(false);
+  });
+
+  it.each([
+    "for dinner",
+    "at 8pm",
+    "at 20:00",
+    "after 8",
+    "around eight",
+    "at 8 o'clock",
+    "7ish",
+    "from 7.30",
+    "at half past seven",
+    "half past",
+  ])("does not ask when a time was given: %s", (time) => {
+    expect(needsServiceQuestion(`Do we have room for 4 on Friday night ${time}?`)).toBe(false);
+    expect(needsServiceQuestion(`Book Lee Example for 4 on Friday night ${time}`)).toBe(false);
+  });
+
+  it.each([
+    "Can you book Lee at eight for 4 on Friday night",
+    "Book Lee half seven for 4 on Friday night",
+    "Book Lee at noon for 4 on Friday night",
+    "Book seven thirty for 4 on Friday night",
+    "Book Lee seven-thirty for 4 on Friday night",
+    "Book Lee eightish for 4 on Friday night",
+    "Book Lee eight-ish for 4 on Friday night",
+    "Book Lee Noonish for four on Friday night",
+  ])("does not ask when a time sits where the name goes: %s", (request) => {
+    expect(needsServiceQuestion(request)).toBe(false);
+  });
+
+  it.each([
+    "Cancel the booking for 4 on Friday night",
+    "Move the table for 4 on Friday night to Saturday",
+    "Change our booking for 4 on Friday night",
+    "We booked a table for 4 on Friday night",
+    "Was there room for 4 on Friday night?",
+    "Were we open for 4 on Friday night?",
+    "Who was in the party of 4 on Friday night?",
+    "Do we have room for 4 on Friday night? Also cancel the Lee booking.",
+    "Do we have room for 4 on Friday night and who is VIP?",
+    "Cancel table 5 and book Lee for 4 on Friday night",
+  ])("does not ask outside an availability or new-booking request: %s", (request) => {
+    expect(needsServiceQuestion(request)).toBe(false);
+  });
+
+  it("matches only ask-missing-service among the chat eval requests", () => {
+    const file = new URL("../../evals/chat/cases.json", import.meta.url);
+    const parsed = JSON.parse(readFileSync(file, "utf8")) as unknown;
+    const cases = (Array.isArray(parsed) ? parsed : (parsed as { cases: unknown[] }).cases) as {
+      id: string;
+      request: string;
+    }[];
+    expect(cases.filter((c) => needsServiceQuestion(c.request)).map((c) => c.id)).toEqual([
+      "ask-missing-service",
+    ]);
   });
 });

@@ -8,8 +8,8 @@ import { useAvailabilityDays } from "../hooks/useAvailability.js";
 import { useAvailabilityConfigV2 } from "../hooks/useAvailabilityV2.js";
 import { useVenueFloorPlanSections } from "../hooks/useFloorPlans.js";
 import { useNow } from "../hooks/useNow.js";
-import { minutesOfDayIn, venueDate } from "../utils/service-day.js";
-import { currentServiceDate } from "../utils/current-service-date.js";
+import { venueDate } from "../utils/service-day.js";
+import { serviceClock } from "../utils/current-service-date.js";
 import { useVenueFormat } from "../hooks/useVenueFormat.js";
 import { useManagerAccess } from "../hooks/useIsManager.js";
 import { useVenueTeam } from "../hooks/useVenueTeam.js";
@@ -314,9 +314,11 @@ function AvailabilityContent({ rootRef }: { readonly rootRef: RefObject<HTMLDivE
 
   // Every Manager action opens on the config: with none loaded it could open nothing.
   const canAct = isManager && !!config.data;
-  const pause = config.data
-    ? shownOnlinePause(config.data.config, timeZone, today, minutesOfDayIn(now, timeZone))
-    : null;
+  const clock = config.data && serviceClock(config.data.config, timeZone, now);
+  const pause =
+    config.data && clock
+      ? shownOnlinePause(config.data.config, timeZone, clock.today, clock.minute)
+      : null;
 
   // The address names the open view for the rail beside the page (#9944): the calendar.
   useEffect(() => {
@@ -483,7 +485,7 @@ function AvailabilityContent({ rootRef }: { readonly rootRef: RefObject<HTMLDivE
       : []),
   ];
   // Superseded weeks hide by service date: after midnight on an overnight venue last night's week still runs.
-  const serviceDate = config.data ? currentServiceDate(config.data.config, timeZone, now) : today;
+  const serviceDate = clock?.today ?? today;
   const activeScheduleCount = config.data
     ? config.data.config.weeklySchedules.filter((s) => !s.archivedAt).length
     : 0;

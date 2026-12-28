@@ -100,7 +100,10 @@ export function segmentForHour(hour: number): BriefingSegment {
 }
 
 function segmentForEntry(entry: BriefingEntry, timeZone?: string): BriefingSegment {
-  return segmentForHour(Math.floor(minutesOfDayIn(new Date(entry.startTime), timeZone) / 60));
+  const start = new Date(entry.startTime);
+  // After midnight, on the calendar day after the service day: the end of the night.
+  if (venueDate(start, timeZone) > entry.date.slice(0, 10)) return "late";
+  return segmentForHour(Math.floor(minutesOfDayIn(start, timeZone) / 60));
 }
 
 /* ── Loading skeleton ────────────────────────────── */
@@ -142,6 +145,7 @@ function BriefingCard({ entry }: { entry: BriefingEntry }) {
   const requestsLabelId = useId();
   const { guest } = entry;
   const requests = specialRequestsText(entry.notes);
+  const tableNames = entry.joinedTableNames ?? (entry.table ? [entry.table.name] : []);
   const segmentLabel = guest ? getSegmentLabel(guest.visitCount, guest.tags) : null;
 
   return (
@@ -154,11 +158,11 @@ function BriefingCard({ entry }: { entry: BriefingEntry }) {
           <Badge variant="neutral" size="sm">
             {t("briefing.covers", { count: entry.partySize })}
           </Badge>
-          {entry.table && (
-            <Badge variant="neutral" size="sm">
-              {entry.table.name}
+          {tableNames.map((name) => (
+            <Badge key={name} variant="neutral" size="sm">
+              {name}
             </Badge>
-          )}
+          ))}
           {entry.occasion && entry.occasion !== "none" && (
             <Badge variant="accent" size="sm">
               {occasionText(t, entry.occasion)}

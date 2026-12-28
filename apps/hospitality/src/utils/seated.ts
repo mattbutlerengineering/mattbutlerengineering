@@ -5,13 +5,14 @@ import type { Reservation, Table, TableStatus } from "@mbe/types";
  * table — the tables list, not the copy embedded on the reservation — is OCCUPIED, while the
  * clock sits inside [startTime − 15 min, endTime]. The early window covers parties sat a little
  * ahead of their slot; the end is the reservation's own, so a lingering table that turns
- * OCCUPIED for the next party never marks the finished one.
+ * OCCUPIED for the next party never marks the finished one. A party sat earlier than that counts
+ * only when the table history names it (`seatedTableIds`): the table may hold other guests.
  */
 
 /** How early a party may be sat and still read as seated for its reservation. */
 export const SEATED_EARLY_WINDOW_MS = 15 * 60_000;
 
-type SeatedReservation = Pick<Reservation, "status" | "startTime" | "endTime">;
+type SeatedReservation = Pick<Reservation, "status" | "startTime" | "endTime" | "seatedTableIds">;
 
 export function isSeated(
   reservation: SeatedReservation,
@@ -23,7 +24,8 @@ export function isSeated(
   const end = new Date(reservation.endTime).getTime();
   const at = now.getTime();
   if (Number.isNaN(start) || Number.isNaN(end) || Number.isNaN(at)) return false;
-  return at >= start - SEATED_EARLY_WINDOW_MS && at <= end;
+  const knownSeated = Boolean(reservation.seatedTableIds?.length);
+  return (knownSeated || at >= start - SEATED_EARLY_WINDOW_MS) && at <= end;
 }
 
 /** Ids of the reservations seated at `now`, resolving each table by `tableId` (absent → not seated). */

@@ -6,7 +6,10 @@ import { useApiClient } from "../../hooks/useApiClient.js";
 
 /** Hands the CSV text to the browser as a file download. */
 function downloadCsv(csv: string, filename: string): void {
-  const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
+  // Excel reads a CSV in a legacy code page unless it starts with a byte-order
+  // mark (#14384). It goes on here: `response.text()` strips one sent by the server.
+  const blob = new Blob(["\uFEFF", csv], { type: "text/csv;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = url;
   link.download = filename;

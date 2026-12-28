@@ -17,7 +17,6 @@ function input(
   return {
     status: "CONFIRMED",
     startTime: START,
-    timezone: "America/Los_Angeles",
     now: new Date(Date.parse(START) - HOUR),
     priorSignals: { late: 0, arrived: 0 },
     ...overrides,
@@ -60,55 +59,20 @@ describe("guestSignalAvailability", () => {
     });
   });
 
-  it("refuses a window that spans local midnight when the venue day differs", () => {
-    // Start 00:30 on 06-15 Auckland (NZST, +12): 12:30Z on 06-14. At T-1h it is 23:30 on 06-14 there.
-    const start = "2026-06-14T12:30:00.000Z";
-    const now = new Date(Date.parse(start) - HOUR);
+  it("ignores midnight on either side of the start (#14410)", () => {
+    // 23:45 PDT on 06-14; 00:05 is the next calendar day but T+20m.
+    const late = "2026-06-15T06:45:00.000Z";
     expect(
-      guestSignalAvailability(input({ startTime: start, timezone: "Pacific/Auckland", now })).reason
-    ).toBe("outside-window");
-    // From 00:00 Auckland on, the same instant-window is on the reservation's local day.
-    const after = new Date(Date.parse(start) - 30 * MIN);
-    expect(
-      guestSignalAvailability(input({ startTime: start, timezone: "Pacific/Auckland", now: after }))
-        .reason
+      guestSignalAvailability(
+        input({ startTime: late, now: new Date(Date.parse(late) + 20 * MIN) })
+      ).reason
     ).toBeNull();
-  });
-
-  it("decides the local day in the venue zone, not the runner's", () => {
-    // 19:00 PDT on 06-14 is already 06-15 in UTC; the venue day must still match.
-    expect(guestSignalAvailability(input({ now: at(MIN) })).reason).toBeNull();
+    // 00:30 PDT on 06-15; T-3h is 21:30 the evening before.
+    const early = "2026-06-15T07:30:00.000Z";
     expect(
-      guestSignalAvailability(input({ timezone: "Asia/Tokyo", now: at(MIN) })).reason
-    ).toBeNull();
-  });
-
-  it("opens at local midnight, not T-3h, when the 3h window would reach into the previous venue day (spring-forward)", () => {
-    // 2026-03-08 02:00 PST springs to 03:00 PDT. Start 03:30 PDT = 10:30Z, so T-3h (07:30Z) is 23:30 PST on 03-07.
-    const start = "2026-03-08T10:30:00.000Z";
-    const args = { startTime: start, timezone: "America/Los_Angeles" };
-    const midnight = Date.parse("2026-03-08T08:00:00.000Z"); // 00:00 PST on 03-08
-    expect(guestSignalAvailability(input({ ...args, now: new Date(midnight - 1) })).reason).toBe(
-      "outside-window"
-    );
-    expect(guestSignalAvailability(input({ ...args, now: new Date(midnight) })).reason).toBeNull();
-  });
-
-  it("holds across the fall-back transition", () => {
-    // 2026-11-01 02:00 PDT falls back to 01:00 PST. Start 00:30 PDT = 07:30Z; T-3h is 21:30 PDT the previous day.
-    const start = "2026-11-01T07:30:00.000Z";
-    const args = { startTime: start, timezone: "America/Los_Angeles" };
-    expect(
-      guestSignalAvailability(input({ ...args, now: new Date(Date.parse(start) - 3 * HOUR) }))
-        .reason
-    ).toBe("outside-window");
-    expect(
-      guestSignalAvailability(input({ ...args, now: new Date(Date.parse(start) - 30 * MIN) }))
-        .reason
-    ).toBeNull();
-    expect(
-      guestSignalAvailability(input({ ...args, now: new Date(Date.parse(start) + 45 * MIN) }))
-        .reason
+      guestSignalAvailability(
+        input({ startTime: early, now: new Date(Date.parse(early) - 3 * HOUR) })
+      ).reason
     ).toBeNull();
   });
 

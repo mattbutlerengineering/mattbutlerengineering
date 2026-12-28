@@ -95,6 +95,25 @@ export function checkSpan(
   return { from: date.trim(), to: (endDate ?? date).trim() };
 }
 
+/**
+ * `checkSpan` for a change to particular evenings. After midnight, while last night still runs, the
+ * chat reads "tonight" as the calendar date, which is the coming evening: a start on that date could
+ * mean either night, so it is refused rather than guessed.
+ */
+export function checkEvenings(
+  date: string,
+  endDate: string | undefined,
+  serviceDay: string,
+  calendarDay: string
+): ReturnType<typeof checkSpan> {
+  if (serviceDay < calendarDay && date.trim() === calendarDay) {
+    return {
+      error: `It is after midnight and the night of ${serviceDay} is still running. To change that night use change_tonight_availability. To change the evening of ${calendarDay} before then, use the Availability page. Nothing was changed.`,
+    };
+  }
+  return checkSpan(date, endDate, serviceDay);
+}
+
 /** Whether a V2 closure target (exception or block) covers `date`. */
 function targetCoversDate(target: ClosureTargetV2, date: string): boolean {
   if (target.kind === "exception") {

@@ -456,7 +456,14 @@ const menuReads = {
 
 describe("menu tools", () => {
   const tools = (menus: object) =>
-    createMenuTools(log, asApi({ menus: { ...menuReads, ...menus } }), context);
+    createMenuTools(
+      log,
+      asApi({
+        venues: { get: resolves({ currencyCode: "USD" }) },
+        menus: { ...menuReads, ...menus },
+      }),
+      context
+    );
   const writes: readonly WriteCase[] = [
     [
       "set_menu_item_availability",

@@ -98,6 +98,7 @@ export const publicWaitlistRoutes: FastifyPluginAsync = async (fastify) => {
         guestPhone,
         ...(guestEmail ? { guestEmail } : {}),
       });
+      fastify.reservationEvents.emitWaitlistChanged(venue.id);
 
       // Fire-and-forget: SMS delivery failures must not block the response
       fastify.waitlistNotifier

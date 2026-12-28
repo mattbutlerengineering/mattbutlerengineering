@@ -65,6 +65,7 @@ const summary = (over: Record<string, unknown> = {}) => ({
   tableTurns: 31,
   noShows: 2,
   turnedAway: null,
+  averageRating: null,
   ...over,
 });
 
@@ -107,18 +108,20 @@ describe("NightSummaryPage", () => {
       });
     recoveryApi.list.mockResolvedValue([
       withRating("a", 2, "OPEN"),
-      withRating("b", 4, "RESOLVED"),
+      withRating("b", 3, "RESOLVED"),
     ]);
+    // 4 and 5 star replies open no case, so only the server sees every rating (#14308).
+    api.getEndOfServiceSummary.mockResolvedValue(summary({ averageRating: 3.5 }));
     renderPage();
 
     const rating = await screen.findByRole("group", { name: "Average guest rating" });
-    expect(rating).toHaveTextContent("3.0");
+    expect(rating).toHaveTextContent("3.5");
     expect(screen.getByRole("group", { name: "Open recovery cases" })).toHaveTextContent("1");
     expect(screen.queryByText("Private comment")).not.toBeInTheDocument();
     expect(recoveryApi.list).toHaveBeenCalledWith("v1");
   });
 
-  it("shows a dash for the rating when no rated cases exist for the night", async () => {
+  it("shows a dash for the rating when no guest rated the night", async () => {
     renderPage();
 
     const rating = await screen.findByRole("group", { name: "Average guest rating" });

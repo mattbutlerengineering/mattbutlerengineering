@@ -1,10 +1,13 @@
 import { describe, it, expect, vi } from "vitest";
 
 const markNotified = vi.fn();
+const expire = vi.fn();
+const listSeatableNow = vi.fn();
 const setNotifiedChannel = vi.fn().mockResolvedValue(null);
 vi.mock("./waitlist.js", () => ({
   waitlistService: {
-    expire: vi.fn(),
+    expire: (...args: unknown[]) => expire(...args),
+    listSeatableNow: (...args: unknown[]) => listSeatableNow(...args),
     listWaiting: vi.fn(),
     markNotified: (...args: unknown[]) => markNotified(...args),
     revertNotified: vi.fn(),
@@ -76,6 +79,37 @@ describe("createDefaultWaitlistNotifier wiring", () => {
     ).rejects.toThrow("redis down");
 
     expect(sendWaitlistPositionUpdate).not.toHaveBeenCalled();
+  });
+
+  it("reports a changed queue when a party is called, put back or expires (#14358)", async () => {
+    const onQueueChanged = vi.fn();
+    const sendWaitlistTableReady = vi.fn().mockResolvedValue(undefined);
+    const notifier = createDefaultWaitlistNotifier(
+      {
+        smsAdapter: { sendWaitlistPositionUpdate: vi.fn(), sendWaitlistTableReady },
+        scheduler: { schedule: vi.fn().mockResolvedValue("job") },
+      } as never,
+      { onQueueChanged }
+    );
+    const party = { id: "a", guestPhone: "+1", guestName: "A", venueId: "venue-1" };
+    markNotified.mockReset().mockResolvedValue({ id: "a" });
+
+    await notifier.notifyTableReady(party);
+    expect(onQueueChanged.mock.calls).toEqual([["venue-1"]]);
+
+    sendWaitlistTableReady.mockRejectedValueOnce(new Error("twilio down"));
+    await expect(notifier.notifyTableReady(party)).rejects.toThrow();
+    expect(onQueueChanged).toHaveBeenCalledTimes(2);
+
+    // Nobody is called next, but the expired party is gone.
+    expire.mockResolvedValueOnce({ id: "a", venueId: "venue-1" });
+    listSeatableNow.mockResolvedValueOnce([]);
+    await notifier.handleExpiry({ waitlistEntryId: "a" });
+    expect(onQueueChanged).toHaveBeenCalledTimes(3);
+
+    expire.mockResolvedValueOnce(null);
+    await notifier.handleExpiry({ waitlistEntryId: "a" });
+    expect(onQueueChanged).toHaveBeenCalledTimes(3);
   });
 
   it("sends no position-update SMS when table-ready SMS fails and the party is reverted (#12989)", async () => {

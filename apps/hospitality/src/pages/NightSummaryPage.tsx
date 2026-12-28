@@ -77,31 +77,24 @@ function NightFigures({ summary, locale }: { summary: EndOfServiceSummary; local
 }
 
 /**
- * Guest satisfaction for the night, from recovery cases: the average of the ratings left on
- * that service date's reservations, and how many cases still wait on the desk. Counts only,
+ * Guest satisfaction for the night: the summary's average of every rating left on that
+ * service date, and how many recovery cases still wait on the desk. Counts only,
  * so no guest detail reaches this page. Silent until the cases load (a failure here must not
  * read as "0 open").
  */
 function NightSatisfaction({
   venueId,
-  date,
+  average,
   locale,
 }: {
   venueId: string;
-  date: string;
+  average: number | null;
   locale: string;
 }) {
   const { t } = useTranslation();
   const { data } = useRecoveryCases({ venueId });
   if (!data) return null;
 
-  const ratings = data.flatMap((c) =>
-    c.evidenceSnapshot.reservation?.date === date && c.evidenceSnapshot.feedback
-      ? [c.evidenceSnapshot.feedback.rating]
-      : []
-  );
-  const average =
-    ratings.length === 0 ? null : ratings.reduce((sum, r) => sum + r, 0) / ratings.length;
   const openCount = data.filter((c) => c.status === "OPEN" || c.status === "DRAFTED").length;
 
   return (
@@ -290,7 +283,7 @@ export function NightSummaryPage() {
             {selectedVenueId && (
               <NightSatisfaction
                 venueId={selectedVenueId}
-                date={summary.date}
+                average={summary.averageRating ?? null}
                 locale={fmt.locale}
               />
             )}

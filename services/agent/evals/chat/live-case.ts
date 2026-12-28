@@ -12,7 +12,8 @@ import {
   type ChatPage,
 } from "../../src/routes/gen-agent-prompt.js";
 import { CONFIRMATION_PENDING, createAgentTools } from "../../src/routes/gen-agent-tools.js";
-import { askedQuestionStop, GEN_WRITE_TOOLS } from "../../src/routes/gen-runner.js";
+import { GEN_WRITE_TOOLS } from "../../src/routes/gen-runner.js";
+import { askChoiceStep } from "../../src/routes/gen-agent-conversation-tools.js";
 import { CODE_MODE_TOOL_NAME, createCodeModeTool } from "../../src/routes/gen-agent-code-mode.js";
 import {
   activeToolNames,
@@ -120,7 +121,7 @@ export function runCaseTurn(c: ChatEvalCase, options: CaseTurnOptions) {
       : { prompt: c.request }),
     tools,
     stopWhen: stepCountIs(c.maxSteps ?? MAX_STEPS),
-    prepareStep: async ({ steps }) => {
+    prepareStep: async ({ stepNumber, steps }) => {
       await beforeStep?.();
       const active = activeToolNames(
         {
@@ -133,7 +134,8 @@ export function runCaseTurn(c: ChatEvalCase, options: CaseTurnOptions) {
         steps
       );
       if (active.length === 0) return { toolChoice: "none" as const };
-      return askedQuestionStop(steps) ?? { activeTools: active as never };
+      const ask = askChoiceStep({ stepNumber, steps, offered: active, request: c.request });
+      return (ask as never) ?? { activeTools: active as never };
     },
   });
 }

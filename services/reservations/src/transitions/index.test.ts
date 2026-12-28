@@ -283,6 +283,97 @@ describe("reservation transitions — verbs", () => {
     expect(reservationService.update).toHaveBeenCalledWith("res-1", { status: "CONFIRMED" }, actor);
   });
 
+  describe("a moved booking offers the time it left (#14416)", () => {
+    const base: Reservation = {
+      ...reservation,
+      date: "2030-06-04",
+      startTime: "2030-06-04T22:00:00.000Z",
+      endTime: "2030-06-05T00:00:00.000Z",
+      tableId: "table-1",
+    };
+    const later: Reservation = {
+      ...base,
+      date: "2030-06-05",
+      startTime: "2030-06-05T22:00:00.000Z",
+      endTime: "2030-06-06T00:00:00.000Z",
+    };
+
+    function moveSetup(after: Reservation) {
+      const { messaging, jobs, events } = setup();
+      const order: string[] = [];
+      const record = (name: string) =>
+        vi.fn(async () => {
+          order.push(name);
+        });
+      const onCancelledBackfill = record("alerts");
+      const onSlotFreed = record("waitlist");
+      const onOpeningFreed = record("upgrades");
+      vi.mocked(modifyReservation).mockResolvedValue({
+        success: true,
+        reservation: after,
+      } as never);
+      const transitions = createReservationTransitions({
+        ports: { messaging, jobs, events },
+        policy: async () => ({ outbound: "live" }),
+        reservationService: {
+          update: vi.fn(),
+          updateWithConflictCheck: vi.fn().mockResolvedValue({ success: true, reservation: after }),
+          createWalkIn: vi.fn(),
+          createWithConflictCheck: vi.fn(),
+        },
+        deposits,
+        logger: log,
+        now: () => NOW,
+        onCancelledBackfill,
+        onSlotFreed,
+        onOpeningFreed,
+      });
+      return { transitions, order, onCancelledBackfill, onSlotFreed };
+    }
+
+    it("tells waiting guests when staff move a booking, in the order a cancellation does", async () => {
+      const { transitions, order, onCancelledBackfill, onSlotFreed } = moveSetup(later);
+      await transitions.updateByStaff(base, { startTime: later.startTime });
+
+      expect(order).toEqual(["alerts", "waitlist", "upgrades"]);
+      expect(onCancelledBackfill).toHaveBeenCalledWith(base);
+      expect(onSlotFreed).toHaveBeenCalledWith({
+        venueId: base.venueId,
+        serviceDate: base.date,
+        startTime: base.startTime,
+      });
+    });
+
+    it("tells waiting guests when a guest moves their own booking", async () => {
+      const { transitions, order } = moveSetup(later);
+      await transitions.modifyByGuest(base, { startTime: later.startTime } as never, "tok");
+      expect(order).toEqual(["alerts", "waitlist", "upgrades"]);
+    });
+
+    it("keeps the move, and tells the rest, when one of them fails", async () => {
+      const { transitions, order, onCancelledBackfill } = moveSetup(later);
+      onCancelledBackfill.mockRejectedValueOnce(new Error("alerts down"));
+      const result = await transitions.updateByStaff(base, { startTime: later.startTime });
+      expect(result.success).toBe(true);
+      expect(order).toEqual(["waitlist", "upgrades"]);
+    });
+
+    it.each([
+      ["another table at the same time", { ...base, tableId: "table-2" }],
+      ["a shorter visit", { ...base, endTime: "2030-06-04T23:30:00.000Z" }],
+    ])("tells no waiting guest about %s", async (_name, after) => {
+      const { transitions, order } = moveSetup(after);
+      await transitions.updateByStaff(base, {});
+      expect(order).toEqual(["upgrades"]);
+    });
+
+    it("leaves a time-upgrade move to its own handler", async () => {
+      const { transitions, order } = moveSetup(later);
+      await transitions.updateByStaff(base, {}, { type: "system", id: "time-upgrade" });
+      expect(order).toEqual([]);
+    });
+  });
+
   it("includes endTime in move opening eventKey so duration-only changes stay unique", async () => {
     const onOpeningFreed = vi.fn().mockResolvedValue(undefined);
     const { messaging, jobs, events } = setup();

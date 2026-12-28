@@ -1387,3 +1387,18 @@ none this run (0 `agent-skip`).
 **Step 5 (async eval):** fired detached per the skill (never awaited synchronously) — see below.
 `nohup node tools/cli/dist/index.js agent eval --adapter agy > <scratchpad>/queue-eval.log 2>&1 &`, disowned, pid 2449.
 **Issues filed:** 0 (no regression, no tooling finding cleared the Step 3d bar).
+
+## 2026-12-28 — mbe-ui-quality
+
+- **State:** `state.mjs checkout` source `branch` (`ui-quality/ledger`, merged `origin/main` 6bd54f980, resolved nothing).
+- **Builds:** cli, rialto, marketing, rialto-web, hospitality all built (exit 0). Browser resolved (`chrome-headless-shell` 1243).
+- **Routes:** 40 due (+35 `unreachable:auth` hospitality, 1 `unreachable:build` rialto-web `*` no-fixture) / 39 captured / 39 audited (marketing 0 planned, rialto-web 35, hospitality 4).
+- **Unjudged:** 0. **Dropped tells:** 0. Mechanical findings: 0. Judged findings: 0.
+- **Calibration stamp:** `failed` (claude-opus-5-5, rubric v3: agreement 0.4, 3 inversions vs pass mark 0.8/0). Rating pairs/record skipped; calibration not re-run.
+- **Rubric migration:** not needed — no open key predates rubric v3.
+- **Issues:** created 0, reopened 0, commented 0 (plan had no actions; 44 known issues all closed, 49 `ui-quality`-labelled issues read). Seeds: 0. Checkpoint pushed (3b64a4dd6).
+- **Fix PRs:** none — plan had no `fix_pr_candidate`.
+- **P1 breaches escalated:** 0 (0 open P1).
+- **Coverage before this fire:** 100% (183/183), `coverage.mjs` exit 0.
+- **Notes (no rubric tell, not filed):** at 375px several rialto-web demos overflow their container — `components/flip-dot` (dot grid spills past the panel's right edge), `components/toolbar` (horizontal "Cancel" sits outside the toolbar), `components/paper-fold` (panel headings break mid-word, "St/ar/te/rs"), `components/wizard` (4th step label clipped "Cont"). A mobile-overflow mechanical check would catch these.
+- Blockers / stopped filing / pipeline bugs: none.

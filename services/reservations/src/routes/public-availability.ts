@@ -16,6 +16,7 @@ import {
   publicAvailabilityEndpoints,
 } from "@mbe/types";
 import { registerEndpoint } from "@mbe/service-bootstrap";
+import { addDays } from "@mbe/availability";
 import { validateDateRange, validateDateString, validatePartySize } from "@mbe/database";
 import { publicRateLimitHook } from "../middleware/public-rate-limit.js";
 import { publicVenueScoped } from "./public-venue-scope.js";
@@ -30,6 +31,8 @@ import {
 
 /** The longest range the dates listing accepts; matches the engine's own cap. */
 const MAX_DATES_RANGE_DAYS = 60;
+/** Yesterday plus the seven days the booking page's open-now chip looks ahead. */
+const OPEN_NOW_LOOKAHEAD_DAYS = 8;
 /** Dates ignore party size, so the listing asks the engine as a party of two. */
 const DATES_LISTING_PARTY_SIZE = 2;
 const MINUTES_PER_DAY = 24 * 60;
@@ -380,9 +383,13 @@ export const publicAvailabilityRoutes: FastifyPluginAsync = async (fastify) => {
         const { latestLocalDate } = bookingWindow(venue.settings, new Date(), venue.ianaTimezone, {
           member,
         });
-        const last = latestLocalDate !== null && latestLocalDate < to ? latestLocalDate : to;
-        if (last < from) return reply.send({ data: [] });
+        if (latestLocalDate !== null && latestLocalDate < from) return reply.send({ data: [] });
 
+        // The page's open-now chip reads a week ahead (from yesterday), however short the window.
+        const chipHorizon = addDays(from, OPEN_NOW_LOOKAHEAD_DAYS);
+        const floor = chipHorizon < to ? chipHorizon : to;
+        const clamped = latestLocalDate !== null && latestLocalDate < to ? latestLocalDate : to;
+        const last = clamped > floor ? clamped : floor;
         const closed = await availabilityService.getClosedDates(
           venue.id,
           from,

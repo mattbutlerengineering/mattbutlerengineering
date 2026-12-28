@@ -12,6 +12,7 @@ vi.mock("./database.js", async () => {
       },
       table: {
         findUnique: vi.fn(),
+        findMany: vi.fn(),
       },
       reservation: {
         findMany: vi.fn(),
@@ -22,6 +23,7 @@ vi.mock("./database.js", async () => {
         updateMany: vi.fn(),
         count: vi.fn(),
       },
+      tableEvent: { findMany: vi.fn().mockResolvedValue([]) },
       reservationTimeUpgradeAuthorization: {
         updateMany: vi.fn().mockResolvedValue({ count: 0 }),
       },
@@ -229,6 +231,48 @@ describe("reservationService", () => {
       expect(reservation.table?.id).toBe("table-1");
       expect(result.pagination.total).toBe(1);
       expect(prisma.reservation.count).not.toHaveBeenCalled();
+    });
+
+    it("names the tables a party has left while its booking still runs (#14357)", async () => {
+      const ago = (minutes: number) => new Date(Date.now() - minutes * 60_000);
+      const underway = { status: "CONFIRMED", startTime: ago(30), endTime: ago(-60) };
+      vi.mocked(prisma.reservation.findMany).mockResolvedValueOnce([
+        makePrismaReservation({ ...underway, id: "left" }),
+        makePrismaReservation({ ...underway, id: "late", tableId: "table-2" }),
+      ] as never);
+      vi.mocked(prisma.table.findMany).mockResolvedValueOnce([
+        { id: "table-1", status: "AVAILABLE" },
+        { id: "table-2", status: "AVAILABLE" },
+      ] as never);
+      vi.mocked(prisma.tableEvent.findMany).mockResolvedValueOnce([
+        { tableId: "table-1", reservationId: "left", toStatus: "OCCUPIED", createdAt: ago(28) },
+        { tableId: "table-1", reservationId: null, toStatus: "DIRTY", createdAt: ago(5) },
+      ] as never);
+
+      const { data } = await reservationService.list({ page: 1, limit: 10, venueId: "venue-1" });
+
+      expect(data.map((r) => r.leftTableIds)).toEqual([["table-1"], undefined]);
+    });
+
+    it("names the tables a party seated early is sitting at (#14427)", async () => {
+      const ago = (minutes: number) => new Date(Date.now() - minutes * 60_000);
+      const soon = { status: "CONFIRMED", startTime: ago(-40), endTime: ago(-130) };
+      vi.mocked(prisma.reservation.findMany).mockResolvedValueOnce([
+        makePrismaReservation({ ...soon, id: "early" }),
+        makePrismaReservation({ ...soon, id: "due", tableId: "table-2" }),
+      ] as never);
+      vi.mocked(prisma.table.findMany).mockResolvedValueOnce([
+        { id: "table-1", status: "OCCUPIED" },
+        { id: "table-2", status: "OCCUPIED" },
+      ] as never);
+      vi.mocked(prisma.tableEvent.findMany).mockResolvedValueOnce([
+        { tableId: "table-1", reservationId: "early", toStatus: "OCCUPIED", createdAt: ago(3) },
+      ] as never);
+
+      const { data } = await reservationService.list({ page: 1, limit: 10, venueId: "venue-1" });
+
+      expect(data.map((r) => r.seatedTableIds)).toEqual([["table-1"], undefined]);
+      expect(data.map((r) => r.leftTableIds)).toEqual([undefined, undefined]);
     });
 
     it("filters by date", async () => {
@@ -1237,7 +1281,7 @@ describe("reservationService", () => {
         notes: null,
         visitCount: 1,
         noShowCount: 1,
-        lastNoShowAt: startTime,
+        lastNoShowAt: null,
         lifetimeSpend: null,
         lastVisit: null,
         tags: null,
@@ -1273,7 +1317,11 @@ describe("reservationService", () => {
       expect(result!.status).toBe("NO_SHOW");
       expect(guestUpdate).toHaveBeenCalledWith({
         where: { id: "guest-1" },
-        data: { noShowCount: { increment: 1 }, lastNoShowAt: startTime },
+        data: { noShowCount: { increment: 1 } },
+      });
+      expect(guestUpdate).toHaveBeenCalledWith({
+        where: { id: "guest-1" },
+        data: { lastNoShowAt: startTime },
       });
       // The status CAS must go through the transaction client, not the
       // top-level prisma client, so both writes commit or roll back together.
@@ -1299,7 +1347,7 @@ describe("reservationService", () => {
         noShowCount: 0,
         lastNoShowAt: null,
         lifetimeSpend: null,
-        lastVisit: startTime,
+        lastVisit: null,
         tags: null,
         dietaryRestrictions: null,
         staffNotes: null,
@@ -1330,7 +1378,11 @@ describe("reservationService", () => {
       expect(result!.status).toBe("COMPLETED");
       expect(guestUpdate).toHaveBeenCalledWith({
         where: { id: "guest-1" },
-        data: { visitCount: { increment: 1 }, lastVisit: startTime },
+        data: { visitCount: { increment: 1 } },
+      });
+      expect(guestUpdate).toHaveBeenCalledWith({
+        where: { id: "guest-1" },
+        data: { lastVisit: startTime },
       });
       expect(prisma.reservation.updateMany).not.toHaveBeenCalled();
     });

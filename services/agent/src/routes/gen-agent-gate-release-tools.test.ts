@@ -646,6 +646,7 @@ const SENT: readonly SentCase[] = [
     tool: "update_menu_item",
     input: { menu: "Lunch", item: "Soup", price: "5.00" },
     arrange: (api, fail) => {
+      api.venues!.get!.mockResolvedValue({ currencyCode: "USD" });
       api.menus!.list!.mockResolvedValue([SOUP_MENU]);
       api.menus!.getById!.mockResolvedValue(SOUP_MENU);
       api.menus!.updateItem!.mockRejectedValue(fail);

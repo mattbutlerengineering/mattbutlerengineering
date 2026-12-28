@@ -152,7 +152,12 @@ function filterSlotsInWindow(
     const dayOffset = civilDayOffset(local.date, serviceDate);
     if (dayOffset < -1 || dayOffset > 1) continue;
     const relativeMinute = dayOffset * MINUTES_PER_DAY + local.minute;
-    if (Math.abs(relativeMinute - requestedMinute) > windowMinutes) continue;
+    // The asked time is a clock time: 00:30 may be the end of this service day, not its start.
+    const distance = Math.min(
+      Math.abs(relativeMinute - requestedMinute),
+      Math.abs(relativeMinute - requestedMinute - MINUTES_PER_DAY)
+    );
+    if (distance > windowMinutes) continue;
     if (seen.has(slot.time)) continue;
     seen.add(slot.time);
     matched.push(slot.time);

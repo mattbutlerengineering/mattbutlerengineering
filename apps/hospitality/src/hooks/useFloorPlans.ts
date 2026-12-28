@@ -14,6 +14,7 @@ import type { useApiClient } from "./useApiClient.js";
 import { buildQueryKey, createQueryHook, type QueryHookResult } from "./create-query-hook.js";
 import { createMutationHook } from "./create-mutation-hook.js";
 import { TABLES_QUERY_KEY } from "./useTables.js";
+import { TABLE_COMBINATIONS_QUERY_KEY } from "./useTableCombinations.js";
 
 export const FLOOR_PLANS_QUERY_KEY = "floorPlans" as const;
 const FLOOR_PLAN_QUERY_KEY = "floorPlan" as const;
@@ -90,7 +91,7 @@ export const useActivateFloorPlan = createMutationHook<string>({
  * list re-reads; the plan's own detail entry is dropped, since it is gone.
  */
 export const useDeleteFloorPlan = createMutationHook<string>({
-  invalidateKeys: FLOOR_PLANS_QUERY_KEY,
+  invalidateKeys: [FLOOR_PLANS_QUERY_KEY, TABLE_COMBINATIONS_QUERY_KEY],
   mutationFn: (api, id) => api.floorPlans.delete(id),
   onSuccess: (queryClient, _data, id) => {
     queryClient.removeQueries({ queryKey: floorPlanQueryKey(id) });
@@ -119,7 +120,7 @@ const useApplyProposalMutation = createMutationHook<
   { floorPlanId: string; rows: FloorPlanProposalRow[] },
   FloorPlanProposalResult
 >({
-  invalidateKeys: TABLES_QUERY_KEY,
+  invalidateKeys: [TABLES_QUERY_KEY, TABLE_COMBINATIONS_QUERY_KEY],
   mutationFn: (api, { floorPlanId, rows }) => api.floorPlans.propose(floorPlanId, { rows }),
   onSuccess: (queryClient, _data, variables) => {
     void queryClient.invalidateQueries({ queryKey: floorPlanQueryKey(variables.floorPlanId) });
@@ -155,7 +156,7 @@ export const useAddTable = createMutationHook<CreateTableRequest, Table>({
 
 export const useDeleteTable = createMutationHook<string>({
   // Invalidate all floor plan detail queries since we don't know which plan
-  invalidateKeys: [FLOOR_PLAN_QUERY_KEY, TABLES_QUERY_KEY],
+  invalidateKeys: [FLOOR_PLAN_QUERY_KEY, TABLES_QUERY_KEY, TABLE_COMBINATIONS_QUERY_KEY],
   mutationFn: (api, tableId) => api.tables.delete(tableId),
 });
 

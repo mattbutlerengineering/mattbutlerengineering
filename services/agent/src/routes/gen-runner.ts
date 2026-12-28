@@ -22,6 +22,7 @@ import { describeFields, type ProposalContext } from "./gen-field-descriptors.js
 import type { DescribeProposal } from "./gen-proposal-context.js";
 import { describeReadResult } from "./gen-read-cards.js";
 import {
+  askChoiceStep,
   CONVERSATION_TOOL_NAMES,
   conversationEventOfResult,
   type ConversationEvent,
@@ -371,8 +372,13 @@ export function createGenRunner(config: GenRunnerConfig): GenRunner {
                   return { toolChoice: "none" as const };
                 }
                 const scoped = active ? { activeTools: [...active] } : undefined;
-                const stop = askedQuestionStop(steps);
-                if (stop) return stop;
+                const ask = askChoiceStep({
+                  stepNumber,
+                  steps,
+                  offered: active ?? Object.keys(tools),
+                  request: [...messages].reverse().find((m) => m.role === "user")?.content ?? "",
+                });
+                if (ask) return ask;
                 if (stepNumber !== config.maxSteps - 1 || steps.some(stepShowedOutput)) {
                   return scoped;
                 }
@@ -607,32 +613,6 @@ export function createGenRunner(config: GenRunnerConfig): GenRunner {
       }
     },
   };
-}
-
-/**
- * #13618: once ask_choice asks a clarifying question, answer in text without proposing writes
- * on guessed values. The chat eval applies this same rule (#14095), so the two cannot drift.
- */
-export function askedQuestionStop(
-  steps: ReadonlyArray<Parameters<typeof stepAskedQuestion>[0]> | undefined
-): { readonly toolChoice: "none" } | undefined {
-  return steps?.some(stepAskedQuestion) ? { toolChoice: "none" } : undefined;
-}
-
-function stepAskedQuestion(step: {
-  readonly toolCalls: ReadonlyArray<{ readonly toolName: string; readonly toolCallId?: string }>;
-  readonly toolResults?: ReadonlyArray<{ readonly toolCallId: string; readonly output?: unknown }>;
-}): boolean {
-  const questionIds = new Set(
-    step.toolResults
-      ?.filter(
-        (r) => (r.output as { event?: { type?: unknown } } | null)?.event?.type === "question"
-      )
-      .map((r) => r.toolCallId)
-  );
-  return step.toolCalls.some(
-    (call) => call.toolName === "ask_choice" && questionIds.has(call.toolCallId ?? "")
-  );
 }
 
 /**

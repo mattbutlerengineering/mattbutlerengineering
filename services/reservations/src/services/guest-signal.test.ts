@@ -85,7 +85,6 @@ describe("recordGuestSignalIfAllowed", () => {
       reservationId: "res_1",
       venueId: "venue_1",
       guestId: "guest_1",
-      timezone: "America/New_York",
       now: new Date("2026-07-10T21:00:00.000Z"),
       kind: "running-late",
       minutes: 15,
@@ -113,7 +112,6 @@ describe("recordGuestSignalIfAllowed", () => {
       reservationId: "res_1",
       venueId: "venue_1",
       guestId: null,
-      timezone: "America/New_York",
       now: new Date("2026-07-10T21:00:00.000Z"),
       kind: "running-late",
       minutes: 5,
@@ -128,7 +126,6 @@ describe("recordGuestSignalIfAllowed", () => {
       reservationId: "res_1",
       venueId: "venue_1",
       guestId: null,
-      timezone: "America/New_York",
       now: new Date("2026-07-10T21:00:00.000Z"),
       kind: "arrived",
     });
@@ -144,7 +141,6 @@ describe("recordGuestSignalIfAllowed", () => {
       reservationId: "res_1",
       venueId: "venue_1",
       guestId: "guest_1",
-      timezone: "America/New_York",
       now: new Date("2026-07-10T21:00:00.000Z"),
       kind: "arrived",
     });
@@ -160,7 +156,6 @@ describe("recordGuestSignalIfAllowed", () => {
       reservationId: "res_1",
       venueId: "venue_1",
       guestId: "guest_1",
-      timezone: "America/New_York",
       now: new Date("2026-07-10T21:00:00.000Z"),
       kind: "arrived",
     });
@@ -174,7 +169,6 @@ describe("recordGuestSignalIfAllowed", () => {
       reservationId: "res_1",
       venueId: "venue_1",
       guestId: "guest_1",
-      timezone: "America/New_York",
       now: new Date("2026-07-10T21:00:00.000Z"),
       kind: "arrived",
     });

@@ -122,6 +122,25 @@ describe("RecoveryCaseDrawer", () => {
     });
   });
 
+  it("goes on from the saved reply, not the stock text (#14439)", async () => {
+    const user = userEvent.setup();
+    const resolutionNote = "Sorry about the cold soup, Ana. Dessert is on us next time.";
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <RecoveryCaseDrawer
+          venueId="v1"
+          recoveryCase={makeRecoveryCase({ status: "DRAFTED", resolutionNote })}
+          open
+          onClose={vi.fn()}
+        />
+      </QueryClientProvider>
+    );
+
+    await user.click(screen.getByRole("button", { name: "Draft reply" }));
+
+    expect(screen.getByRole("textbox", { name: "Reply preview" })).toHaveValue(resolutionNote);
+  });
+
   it("cancelling the preview writes nothing", async () => {
     const user = userEvent.setup();
     renderDrawer();

@@ -790,6 +790,16 @@ describe("TimelineGrid", () => {
       }
     });
 
+    it("starts each name cell's content on a whole pixel, so the sticky column cannot round apart from its row (#14376)", () => {
+      const css = readFileSync(
+        resolve(dirname(fileURLToPath(import.meta.url)), "TimelineGrid.module.css"),
+        "utf8"
+      );
+      const cell = css.match(/\.tableNameCell\s*\{[^}]*\}/)?.[0] ?? "";
+      expect(cell).toMatch(/align-items:\s*flex-start;/);
+      expect(cell).toMatch(/padding-block-start:\s*calc\(var\(--rialto-space-xs\) - 1px\);/);
+    });
+
     it("paints the now-line and its dot with the accent token, never the error token (xcut G)", () => {
       const css = readFileSync(
         resolve(dirname(fileURLToPath(import.meta.url)), "TimelineGrid.module.css"),

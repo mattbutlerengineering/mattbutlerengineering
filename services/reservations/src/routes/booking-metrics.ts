@@ -11,6 +11,7 @@ import { requireAuth } from "@mbe/auth/fastify";
 import { registerEndpoint } from "@mbe/service-bootstrap";
 import { validateDateString } from "@mbe/database";
 import { venueScoped } from "./venue-scope.js";
+import { currentServiceDay } from "../services/current-service-day.js";
 import { bookingMetricsService } from "../services/booking-metrics.js";
 import { autopilotProposalsService } from "../services/autopilot-proposals.js";
 import { lostDemandWhatIfService } from "../services/lost-demand-what-if.js";
@@ -42,7 +43,8 @@ export const bookingMetricsRoutes: FastifyPluginAsync = async (fastify) => {
         "Counts-only summary for one service date at a venue: covers (party sizes of completed " +
         "reservations), table turns (completed seatings) and no-shows. `turnedAway` is null until " +
         "the Lost Demand Ledger fills it. The date is the venue's service day and defaults to " +
-        "today in the venue's own time zone. Never returns a reservation id or any guest detail. " +
+        "the one that is running: after midnight, the day that opened. Never returns a " +
+        "reservation id or any guest detail. " +
         "Requires venue membership.",
       tags: ["Metrics"],
       security: [{ bearerAuth: [] }],
@@ -57,8 +59,7 @@ export const bookingMetricsRoutes: FastifyPluginAsync = async (fastify) => {
         },
       },
       async (request, reply, { venueId }) => {
-        const date =
-          request.query.date ?? (await endOfServiceSummaryService.defaultServiceDate(venueId));
+        const date = request.query.date ?? (await currentServiceDay(venueId, new Date()));
         const dateResult = validateDateString(date);
         if (!dateResult.valid) {
           return reply.code(400).send(createProblemDetails(400, "Bad Request", dateResult.error));
@@ -225,8 +226,7 @@ export const bookingMetricsRoutes: FastifyPluginAsync = async (fastify) => {
         },
       },
       async (request, reply, { venueId }) => {
-        const date =
-          request.query.date ?? (await bookingMetricsService.defaultServiceDate(venueId));
+        const date = request.query.date ?? (await currentServiceDay(venueId, new Date()));
         const dateResult = validateDateString(date);
         if (!dateResult.valid) {
           return reply.code(400).send(createProblemDetails(400, "Bad Request", dateResult.error));

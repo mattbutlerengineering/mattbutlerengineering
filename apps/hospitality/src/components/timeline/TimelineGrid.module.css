@@ -65,13 +65,16 @@
   display: flex;
 }
 
-/* Sticky table name cell */
+/* Sticky table name cell. Its content starts a whole number of pixels down: centring left it a
+   fraction down, and this column rounds apart from its row when painted on its own layer, so the
+   text moved 1px between renders (#14376). */
 .tableNameCell {
   position: sticky;
   inset-inline-start: 0;
   z-index: var(--rialto-z-sticky);
   display: flex;
-  align-items: center;
+  align-items: flex-start;
+  padding-block-start: calc(var(--rialto-space-xs) - 1px);
   padding-inline: var(--rialto-space-sm);
   background: var(--rialto-surface);
   border-inline-end: 1px solid var(--rialto-border);
@@ -97,6 +100,11 @@
 
 /* The 44 px trigger's breakpoint (TableStatusMenu.module.css): a 1-line name plus 44 fits the 60 px row. */
 @media (pointer: coarse), (max-width: 1024px) {
+  .tableNameCell {
+    align-items: center;
+    padding-block-start: 0;
+  }
+
   .tableNameLine {
     line-height: 1;
   }

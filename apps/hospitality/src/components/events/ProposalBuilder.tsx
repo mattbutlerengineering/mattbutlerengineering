@@ -7,6 +7,7 @@ import type {
   EventProposalSummary,
   EventRequestSummary,
 } from "@mbe/types/schemas";
+import { eventEndMinute } from "@mbe/types/schemas";
 import { useSaveEventProposal, useSendEventProposal } from "../../hooks/useEventRequests.js";
 import { useFloorPlans } from "../../hooks/useFloorPlans.js";
 import { useTables } from "../../hooks/useTables.js";
@@ -41,12 +42,12 @@ export function ProposalBuilder({
 }: ProposalBuilderProps) {
   const { t } = useTranslation();
   const { currency } = useVenueFormat();
-  const { data: tables = [] } = useTables({ venueId, activeOnly: true });
+  const { data: tables = [], isLoading: tablesLoading } = useTables({ venueId, activeOnly: true });
   const { data: plans = [] } = useFloorPlans({ venueId });
   const save = useSaveEventProposal();
   const send = useSendEventProposal();
 
-  const [picked, setPicked] = useState<readonly string[]>(() => initialProposal?.tableIds ?? []);
+  const [pickedRaw, setPicked] = useState<readonly string[]>(() => initialProposal?.tableIds ?? []);
   const [lastToggled, setLastToggled] = useState<string | null>(null);
   const [startTime, setStartTime] = useState(
     () => initialProposal?.startTime ?? request.startTime ?? ""
@@ -69,6 +70,12 @@ export function ProposalBuilder({
   const [busy, setBusy] = useState(false);
   const submittingRef = useRef(false);
 
+  // Ids that are no longer an active table (deactivated, deleted) cannot be seen or unselected,
+  // and the server rejects them, so they are dropped once the tables have loaded (#14409).
+  const picked = tablesLoading
+    ? pickedRaw
+    : pickedRaw.filter((id) => tables.some((table) => table.id === id));
+
   const activePlan = plans.find((plan) => plan.isActive) ?? plans[0];
   const seatCount = tables
     .filter((table) => picked.includes(table.id))
@@ -86,10 +93,12 @@ export function ProposalBuilder({
 
   const trimmedStart = startTime.trim();
   const trimmedEnd = endTime.trim();
+  const endIsBeforeStart =
+    trimmedStart !== "" && trimmedEnd !== "" && eventEndMinute(trimmedStart, trimmedEnd) === null;
   const timeError =
     trimmedEnd !== "" && trimmedStart === ""
       ? t("events.proposal.startTimeRequired")
-      : trimmedStart !== "" && trimmedEnd !== "" && trimmedStart >= trimmedEnd
+      : endIsBeforeStart
         ? t("events.proposal.endTimeAfterStart")
         : null;
 
@@ -222,12 +231,8 @@ export function ProposalBuilder({
             type="time"
             value={endTime}
             onChange={(e) => setEndTime(e.target.value)}
-            error={Boolean(trimmedStart !== "" && trimmedEnd !== "" && trimmedStart >= trimmedEnd)}
-            hint={
-              trimmedStart !== "" && trimmedEnd !== "" && trimmedStart >= trimmedEnd
-                ? t("events.proposal.endTimeAfterStart")
-                : undefined
-            }
+            error={endIsBeforeStart}
+            hint={endIsBeforeStart ? t("events.proposal.endTimeAfterStart") : undefined}
           />
         </div>
 

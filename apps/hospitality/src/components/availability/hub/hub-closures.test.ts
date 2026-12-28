@@ -232,6 +232,19 @@ describe("hubRows: 4, online pause", () => {
     });
   });
 
+  it("still reads last night's pause after midnight while that night runs (#14394)", () => {
+    const lastNight = channelBlock("r-last", ["online"], {
+      startsOn: YESTERDAY,
+      endsOn: YESTERDAY,
+      source: "pause",
+    });
+    const config = venue([lastNight], [], { regularClosesAt: 1560 });
+    expect(rowsOf(config, { nowMinute: 30 })[3]).toMatchObject({
+      pause: { ruleId: "r-last", source: "closure", inForce: true, endsOn: TODAY },
+    });
+    expect(rowsOf(config, { nowMinute: 180 })[3]).toMatchObject({ pause: null });
+  });
+
   it("does not read a pause that starts on a later date as the pause", () => {
     const later = channelBlock("r-later", ["online"], {
       startsOn: "2026-11-20",

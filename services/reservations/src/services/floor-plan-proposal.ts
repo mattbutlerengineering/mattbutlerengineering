@@ -108,6 +108,11 @@ async function removeTables(tx: Tx, plan: Plan, tables: readonly TableRow[]): Pr
     (name, n) => `${name.slice(0, -")".length)} ${n})`
   );
   const tableIds = tables.map((t) => t.id);
+  // Tables joined to one of these no longer join, as when a table is deleted on its own.
+  await tx.tableCombination.updateMany({
+    where: { members: { some: { tableId: { in: tableIds } } } },
+    data: { isActive: false },
+  });
   const [reservationCounts, holdCounts] = await Promise.all([
     tx.reservation.groupBy({ by: ["tableId"], where: { tableId: { in: tableIds } }, _count: true }),
     tx.reservationHold.groupBy({

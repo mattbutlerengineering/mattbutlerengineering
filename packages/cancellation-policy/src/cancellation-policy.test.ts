@@ -239,6 +239,18 @@ describe("formatCancellationTerms", () => {
     expect(result).toContain("50%");
   });
 
+  it("reads a currency with no minor unit as whole units", () => {
+    const policy: CancellationPolicy = {
+      depositAmountCents: 10000,
+      freeCancellationHours: 24,
+      lateCancellationFeePercent: 50,
+      noShowFeePercent: 100,
+    };
+
+    expect(formatCancellationTerms(policy, "jpy")).toContain("(¥5,000)");
+    expect(formatCancellationTerms(policy, "usd")).toContain("($50.00)");
+  });
+
   it("returns 'No cancellation fees' when no policy is configured", () => {
     const result = formatCancellationTerms(null, "usd");
     expect(result).toContain("No cancellation fees");

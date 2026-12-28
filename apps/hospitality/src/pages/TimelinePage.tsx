@@ -63,6 +63,7 @@ import { useViewport } from "../hooks/useViewport.js";
 import { describeApiError, type ApiErrorDescription } from "../lib/describe-api-error.js";
 import { formatLongDateWithYear, formatServiceDate } from "../utils/format.js";
 import { deviceDate } from "../utils/service-day.js";
+import { usePausedTableIds } from "../hooks/usePausedTableIds.js";
 import { seatedReservationIds } from "../utils/seated.js";
 import {
   REHEARSAL_PARAM,
@@ -553,6 +554,8 @@ function LiveTimelinePage() {
   }
 
   const loadFailure = fetchError ? describeApiError(fetchError) : null;
+  const pausedTableIds = usePausedTableIds(tonight, tables, now);
+
   const nothingLoaded = fetchError !== null && tables.length === 0;
   const showLoadBanner = loadFailure !== null && !nothingLoaded;
   // "—" until the numbers are real (ux.md Screen 2): never 0 before data, never 0 after a failure.
@@ -891,6 +894,7 @@ function LiveTimelinePage() {
           tables={tables}
           venueId={selectedVenueId}
           reservations={reservations}
+          pausedTableIds={pausedTableIds}
           onConfirm={handleWalkIn}
           onClose={handleWalkInClose}
         />

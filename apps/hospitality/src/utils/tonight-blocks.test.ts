@@ -2,8 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { AvailabilityBlock } from "@mbe/types";
 import { DINNER_CONFIG, DINNER_TZ } from "./dinner-config.fixture.js";
 import {
-  blockedTableIds,
-  bookingMinuteOnServiceDay,
+  closedTableIdsAt,
   isTonightOnlyWaitlistClosure,
   waitlistClosingRule,
 } from "./tonight-blocks.js";
@@ -23,75 +22,54 @@ const block = (
   ...over,
 });
 
-// 2026-10-22 is a Thursday, 2026-10-23 a Friday; service runs 17:00 to 02:00.
-const minuteOn = (serviceDate: string, date: string, time: string) =>
-  bookingMinuteOnServiceDay(DINNER_CONFIG, DINNER_TZ, serviceDate, date, time);
+describe("closedTableIdsAt (#14413, #14415)", () => {
+  const tables = [
+    { id: "t1", sectionId: null },
+    { id: "t2", sectionId: null },
+    { id: "p1", sectionId: "patio" },
+  ];
+  const closed = (blocks: AvailabilityBlock[], minute = 1170, date = "2026-10-23") =>
+    [
+      ...closedTableIdsAt(
+        { ...DINNER_CONFIG, availabilityBlocks: blocks },
+        DINNER_TZ,
+        tables,
+        date,
+        minute
+      ),
+    ].sort();
+  const patio = {
+    ...block(),
+    targetKind: "section",
+    sectionId: "patio",
+    tableIds: undefined,
+  } as unknown as AvailabilityBlock;
 
-describe("bookingMinuteOnServiceDay", () => {
-  it("reads the time on the service day itself", () => {
-    expect(minuteOn("2026-10-23", "2026-10-23", "19:30")).toBe(1170);
+  it("lists tables closed on any day of a range, whoever closed them", () => {
+    const range = block({ startsOn: "2026-10-20", endsOn: "2026-10-30", source: "manual" });
+    expect(closed([range])).toEqual(["t1", "t2"]);
+    expect(closed([range], 1170, "2026-10-31")).toEqual([]);
   });
 
-  it("reads an after-midnight time as the previous day's service while it still runs", () => {
-    expect(minuteOn("2026-10-22", "2026-10-23", "00:30")).toBe(1470);
-    expect(minuteOn("2026-10-23", "2026-10-23", "00:30")).toBeNull();
-  });
-
-  it("gives an evening time on the next date to that date, not to tonight", () => {
-    expect(minuteOn("2026-10-22", "2026-10-23", "19:00")).toBeNull();
-    expect(minuteOn("2026-10-23", "2026-10-23", "19:00")).toBe(1140);
-  });
-
-  it("is null for a time outside any service", () => {
-    expect(minuteOn("2026-10-23", "2026-10-23", "10:00")).toBeNull();
-  });
-
-  it("is null for an unreadable time", () => {
-    expect(minuteOn("2026-10-23", "2026-10-23", "")).toBeNull();
-  });
-});
-
-describe("blockedTableIds", () => {
-  it("lists the tables of a Tonight block that covers the booking start", () => {
-    const ids = blockedTableIds([block()], "2026-10-23", 1170);
-    expect([...ids].sort()).toEqual(["t1", "t2"]);
-  });
-
-  it("ignores a block for another service day", () => {
-    expect(blockedTableIds([block({ startsOn: "2026-10-24" })], "2026-10-23", 1170).size).toBe(0);
-  });
-
-  it("ignores a block whose window ended before the booking starts", () => {
-    const b = block({ window: { version: 1, from: 0, to: 1000 } });
-    expect(blockedTableIds([b], "2026-10-23", 1170).size).toBe(0);
-  });
-
-  it("does not count a block that begins only after the booking starts", () => {
-    const b = block({ window: { version: 1, from: 1200, to: 1300 } });
-    expect(blockedTableIds([b], "2026-10-23", 1170).size).toBe(0);
+  it("lists every table of a closed section", () => {
+    expect(closed([patio])).toEqual(["p1"]);
   });
 
   it("includes the window's first minute and excludes its end", () => {
     const b = block({ window: { version: 1, from: 1170, to: 1300 } });
-    expect(blockedTableIds([b], "2026-10-23", 1170).size).toBe(2);
-    expect(blockedTableIds([b], "2026-10-23", 1300).size).toBe(0);
+    expect(closed([b], 1169)).toEqual([]);
+    expect(closed([b], 1170)).toEqual(["t1", "t2"]);
+    expect(closed([b], 1300)).toEqual([]);
   });
 
-  it("ignores blocks that are not table blocks", () => {
-    const venueBlock: AvailabilityBlock = {
-      id: "v1",
-      targetKind: "venue",
-      startsOn: "2026-10-23",
-      endsOn: "2026-10-23",
-      repeatWeekdays: [],
-      excludedDates: [],
-      source: "tonight",
-    };
-    expect(blockedTableIds([venueBlock], "2026-10-23", 1170).size).toBe(0);
-  });
-
-  it("is empty when the booking is not on the service day", () => {
-    expect(blockedTableIds([block()], "2026-10-23", null).size).toBe(0);
+  it("ignores blocks that are not about tables", () => {
+    const online = {
+      ...block(),
+      targetKind: "channel",
+      channels: ["online"],
+      tableIds: undefined,
+    } as unknown as AvailabilityBlock;
+    expect(closed([online])).toEqual([]);
   });
 });
 

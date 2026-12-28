@@ -14,6 +14,7 @@ import { paginate, toPaginationMeta, isPrismaNotFound } from "@mbe/database";
 import { Prisma } from "../generated/prisma/index.js";
 import { inVenueTransaction } from "./in-venue-transaction.js";
 import { prisma } from "./database.js";
+import { findLapseCandidates } from "./lapse-candidates.js";
 import { runLapsedGuestScan, type LapsedGuestScanDeps } from "./lapsed-guest-scan.js";
 import { buildGuestUpdateData } from "./guest-identity.js";
 import { assessGuestReliability } from "./guest-reliability.js";
@@ -23,6 +24,13 @@ import type { GuestExportRecord } from "./guest-export.js";
 import { sameEmail } from "./email-match.js";
 
 const EXPORT_BATCH_SIZE = 500;
+
+/** Staff notes are stored oldest first; staff read the newest first. */
+export function newestFirst(notes: readonly StaffNote[] | null): StaffNote[] {
+  return [...(notes ?? [])].sort(
+    (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+  );
+}
 
 function mapPrismaGuest(guest: {
   id: string;
@@ -44,14 +52,6 @@ function mapPrismaGuest(guest: {
   createdAt: Date;
   updatedAt: Date;
 }): Guest {
-  const rawNotes = guest.staffNotes as StaffNote[] | null;
-  // Return notes in reverse chronological order (newest first)
-  const staffNotes = rawNotes
-    ? [...rawNotes].sort(
-        (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
-      )
-    : [];
-
   // No VenueSettings is fetched on this read path, so the shared default
   // threshold applies (unchanged from pre-#3230 behavior).
   const riskScore = assessGuestReliability(
@@ -80,7 +80,7 @@ function mapPrismaGuest(guest: {
     communicationPreference: guest.communicationPreference as CommunicationPreference,
     unsubscribed: guest.unsubscribed,
     dietaryRestrictions: guest.dietaryRestrictions as string[] | null,
-    staffNotes,
+    staffNotes: newestFirst(guest.staffNotes as StaffNote[] | null),
     createdAt: guest.createdAt.toISOString(),
     updatedAt: guest.updatedAt.toISOString(),
   };
@@ -437,13 +437,16 @@ export const guestService = {
         where: { id: guestId },
         data: {
           visitCount: { increment: 1 },
-          lastVisit: visitDate,
           ...(spendAmount !== undefined && {
             lifetimeSpend: { increment: spendAmount },
           }),
         },
       });
-      return mapPrismaGuest(guest);
+      // An old booking can be closed after a newer one, so the date only moves forward.
+      if (guest.lastVisit && guest.lastVisit >= visitDate) return mapPrismaGuest(guest);
+      return mapPrismaGuest(
+        await client.guest.update({ where: { id: guestId }, data: { lastVisit: visitDate } })
+      );
     } catch (err: unknown) {
       if (isPrismaNotFound(err)) return null;
       throw err;
@@ -468,10 +471,13 @@ export const guestService = {
         where: { id: guestId },
         data: {
           noShowCount: { increment: 1 },
-          lastNoShowAt: noShowDate,
         },
       });
-      return mapPrismaGuest(guest);
+      // An old booking can be recorded after a newer one, so the date only moves forward.
+      if (guest.lastNoShowAt && guest.lastNoShowAt >= noShowDate) return mapPrismaGuest(guest);
+      return mapPrismaGuest(
+        await client.guest.update({ where: { id: guestId }, data: { lastNoShowAt: noShowDate } })
+      );
     } catch (err: unknown) {
       if (isPrismaNotFound(err)) return null;
       throw err;
@@ -599,22 +605,7 @@ export const guestService = {
     emitLapsingGuests: LapsedGuestScanDeps["emitLapsingGuests"]
   ): Promise<LapsingGuest[]> {
     return runLapsedGuestScan(venueId, {
-      findGuestsForScan: (vid) =>
-        prisma.guest.findMany({
-          where: { venueId: vid, visitCount: { gte: 3 }, lastVisit: { not: null } },
-          select: {
-            id: true,
-            name: true,
-            email: true,
-            phone: true,
-            communicationPreference: true,
-            reservations: {
-              where: { status: "COMPLETED" },
-              select: { startTime: true },
-              orderBy: { startTime: "asc" },
-            },
-          },
-        }),
+      findGuestsForScan: (vid) => findLapseCandidates(prisma, vid),
       emitLapsingGuests,
     });
   },

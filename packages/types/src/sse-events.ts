@@ -51,6 +51,11 @@ export interface PresenceChangedEventData {
   users: PresenceMarker[];
 }
 
+/** The venue whose waitlist changed. No party details: clients refetch the list. */
+export interface WaitlistChangedEventData {
+  venueId: string;
+}
+
 /** Payload carried in `data` for each SSE event name. */
 export interface SsePayloadMap {
   "reservation:created": Reservation;
@@ -65,6 +70,7 @@ export interface SsePayloadMap {
   "table-status:changed": TableStatusDelta[];
   "reservation:guest-signal": GuestSignalEventData;
   "presence:changed": PresenceChangedEventData;
+  "waitlist:changed": WaitlistChangedEventData;
 }
 
 /** Every SSE event name the server can emit. */
@@ -75,7 +81,8 @@ export type SseEventName = keyof SsePayloadMap;
  * matching `*_QUERY_KEY` constant in apps/hospitality (pinned there by a
  * `satisfies` check and a test); @mbe/types never imports from an app.
  */
-export type SseQueryKey = "reservations" | "tables" | "floorPlans" | "lapsingGuests" | "activity";
+export type SseQueryKey =
+  "reservations" | "tables" | "floorPlans" | "lapsingGuests" | "activity" | "waitlist";
 
 export interface SseEventDefinition {
   /** Query-key roots to invalidate when this event arrives (may be empty). */
@@ -84,13 +91,15 @@ export interface SseEventDefinition {
 
 /** The catalog. Exactly one row per SseEventName — a missing or extra row is a type error. */
 export const SSE_EVENT_CATALOG = {
-  "reservation:created": { invalidates: ["reservations", "activity"] },
-  "reservation:updated": { invalidates: ["reservations", "activity"] },
-  "reservation:cancelled": { invalidates: ["reservations", "activity"] },
+  // A walk-in is created already at its table (#14362). The quoted waits are worked out from the bookings and the tables (#14358).
+  "reservation:created": { invalidates: ["reservations", "tables", "activity", "waitlist"] },
+  "reservation:updated": { invalidates: ["reservations", "activity", "waitlist"] },
+  "reservation:cancelled": { invalidates: ["reservations", "activity", "waitlist"] },
   "hold:created": { invalidates: [] },
   "hold:released": { invalidates: [] },
   "hold:confirmed": { invalidates: ["reservations", "activity"] },
-  "table:updated": { invalidates: ["tables", "activity"] },
+  // Clearing a table marks its party as gone on the bookings list (#14357).
+  "table:updated": { invalidates: ["tables", "reservations", "activity", "waitlist"] },
   "floor-plan:created": { invalidates: ["floorPlans"] },
   "guest:lapsing": { invalidates: ["lapsingGuests"] },
   "table-status:changed": { invalidates: [] },
@@ -98,6 +107,7 @@ export const SSE_EVENT_CATALOG = {
   "reservation:guest-signal": { invalidates: ["reservations", "tables", "activity"] },
   // Ephemeral staff presence: carried in the event itself, nothing to refetch.
   "presence:changed": { invalidates: [] },
+  "waitlist:changed": { invalidates: ["waitlist"] },
 } as const satisfies { readonly [K in SseEventName]: SseEventDefinition };
 
 /** Every catalog event name, in catalog order — the client's subscription list. */

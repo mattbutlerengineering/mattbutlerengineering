@@ -37,6 +37,7 @@ export function statusWord(reservation: Reservation, seated: boolean, t: TFuncti
  */
 function isOccupiedByThisReservation(reservation: Reservation, now: Date): boolean {
   if (reservation.status !== "CONFIRMED") return false;
+  if (reservation.seatedTableIds?.length) return true;
   const start = new Date(reservation.startTime).getTime();
   const at = now.getTime();
   if (Number.isNaN(start) || Number.isNaN(at)) return false;

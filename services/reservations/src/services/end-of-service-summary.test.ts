@@ -5,7 +5,7 @@ vi.mock("./database.js", async () => {
   return createMockDatabaseService({
     prisma: {
       reservation: { groupBy: vi.fn(), findMany: vi.fn() },
-      venue: { findUnique: vi.fn() },
+      guestFeedback: { aggregate: vi.fn(async () => ({ _avg: { rating: null } })) },
     },
   });
 });
@@ -22,7 +22,17 @@ interface Fixture {
   status: Status;
   partySize: number;
   source?: string | null;
-  deposit?: { amountCents: number; status: string } | null;
+  deposit?: DepositFixture | null;
+}
+
+interface DepositFixture {
+  amountCents: number;
+  status: string;
+  postCaptureRefundCents: number | null;
+}
+
+function paid(amountCents: number, status: string): DepositFixture {
+  return { amountCents, status, postCaptureRefundCents: null };
 }
 
 /**
@@ -38,7 +48,7 @@ const FIXTURES: Fixture[] = [
     status: "COMPLETED",
     partySize: 4,
     source: "direct",
-    deposit: { amountCents: 10000, status: "applied" },
+    deposit: paid(10000, "applied"),
   },
   {
     venueId: "v1",
@@ -47,7 +57,7 @@ const FIXTURES: Fixture[] = [
     status: "COMPLETED",
     partySize: 2,
     source: "win_back",
-    deposit: { amountCents: 5000, status: "held" },
+    deposit: paid(5000, "applied"),
   },
   // 23:30 PDT on the 19th = 06:30Z on the 20th (late-night, near the boundary)
   {
@@ -57,7 +67,7 @@ const FIXTURES: Fixture[] = [
     status: "COMPLETED",
     partySize: 3,
     source: "staff",
-    deposit: { amountCents: 2500, status: "refunded" },
+    deposit: paid(2500, "refunded"),
   },
   {
     venueId: "v1",
@@ -158,6 +168,7 @@ describe("endOfServiceSummaryService.getSummary", () => {
       tableTurns: 3,
       noShows: 1,
       turnedAway: null,
+      averageRating: null,
       attribution: {
         directCovers: 6,
         directDepositCents: 15000,
@@ -171,6 +182,37 @@ describe("endOfServiceSummaryService.getSummary", () => {
     });
   });
 
+  it("counts only deposits that were charged, less what was given back (#14406)", async () => {
+    const row = (deposit: DepositFixture) => ({ source: "direct", partySize: 2, deposit });
+    vi.mocked(prisma.reservation.findMany).mockResolvedValueOnce([
+      row(paid(5000, "applied")),
+      // Only authorised, or only a saved card: nothing was charged.
+      row(paid(4000, "held")),
+      row({ ...paid(3000, "applied"), postCaptureRefundCents: 1000 }),
+      row({ ...paid(2000, "applied"), postCaptureRefundCents: 2000 }),
+    ] as never);
+
+    const { attribution } = await endOfServiceSummaryService.getSummary({
+      venueId: "v1",
+      date: "2026-06-19",
+    });
+
+    expect(attribution).toMatchObject({ directDepositCents: 7000, totalDepositCents: 7000 });
+    expect(prisma.reservation.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        select: expect.objectContaining({
+          deposit: {
+            select: {
+              amountCents: true,
+              status: true,
+              postCaptureRefundCents: true,
+            },
+          },
+        }),
+      })
+    );
+  });
+
   it("scopes to the next service day without leaking the late-night seating", async () => {
     const summary = await endOfServiceSummaryService.getSummary({
       venueId: "v1",
@@ -178,6 +220,23 @@ describe("endOfServiceSummaryService.getSummary", () => {
     });
 
     expect(summary).toMatchObject({ covers: 7, tableTurns: 1, noShows: 0 });
+  });
+
+  it("averages every guest rating left on the service date, not only the low ones", async () => {
+    vi.mocked(prisma.guestFeedback.aggregate).mockResolvedValueOnce({
+      _avg: { rating: 3.5 },
+    } as never);
+
+    const summary = await endOfServiceSummaryService.getSummary({
+      venueId: "v1",
+      date: "2026-06-19",
+    });
+
+    expect(summary.averageRating).toBe(3.5);
+    expect(prisma.guestFeedback.aggregate).toHaveBeenCalledWith({
+      where: { venueId: "v1", reservation: { date: new Date("2026-06-19T00:00:00.000Z") } },
+      _avg: { rating: true },
+    });
   });
 
   it("returns zeros for a quiet day", async () => {
@@ -196,38 +255,16 @@ describe("endOfServiceSummaryService.getSummary", () => {
     });
 
     expect(Object.keys(summary).sort()).toEqual(
-      ["attribution", "covers", "date", "noShows", "tableTurns", "turnedAway", "venueId"].sort()
+      [
+        "attribution",
+        "averageRating",
+        "covers",
+        "date",
+        "noShows",
+        "tableTurns",
+        "turnedAway",
+        "venueId",
+      ].sort()
     );
-  });
-});
-
-describe("endOfServiceSummaryService.defaultServiceDate", () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-  });
-
-  it("uses the venue's local date, not the UTC date", async () => {
-    vi.mocked(prisma.venue.findUnique).mockResolvedValueOnce({
-      ianaTimezone: "America/Los_Angeles",
-    } as never);
-
-    // 03:30Z on the 20th is 20:30 on the 19th in Los Angeles.
-    const date = await endOfServiceSummaryService.defaultServiceDate(
-      "v1",
-      new Date("2026-06-20T03:30:00Z")
-    );
-
-    expect(date).toBe("2026-06-19");
-  });
-
-  it("falls back to UTC when the venue is unknown", async () => {
-    vi.mocked(prisma.venue.findUnique).mockResolvedValueOnce(null as never);
-
-    const date = await endOfServiceSummaryService.defaultServiceDate(
-      "v1",
-      new Date("2026-06-20T03:30:00Z")
-    );
-
-    expect(date).toBe("2026-06-20");
   });
 });

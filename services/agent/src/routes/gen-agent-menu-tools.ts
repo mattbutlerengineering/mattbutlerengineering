@@ -13,7 +13,6 @@ import { runWrite } from "./gen-write-outcome.js";
  * stays on the Menus page.
  */
 
-const CENTS_PER_UNIT = 100;
 const PRICE = /^\d+$|^\d+\.\d\d?$/;
 
 type Menu = Awaited<ReturnType<ApiClient["menus"]["list"]>>[number];
@@ -24,15 +23,29 @@ type MenuItem = MenuSection["items"][number];
 export const sameName = (a: string, b: string): boolean =>
   a.trim().toLowerCase() === b.trim().toLowerCase();
 
-/** "14.50" from 1450: the price as staff read it. */
-function formatPrice(cents: number): string {
-  return (cents / CENTS_PER_UNIT).toFixed(2);
+/**
+ * Decimals in the venue currency's minor unit (USD 2, JPY 0), which is what
+ * `priceCents` counts in (#14448).
+ */
+async function priceDigits(api: ApiClient, venueId: string) {
+  const { currencyCode } = await api.venues.get(venueId);
+  const format = new Intl.NumberFormat("en-US", { style: "currency", currency: currencyCode });
+  return { currencyCode, digits: format.resolvedOptions().maximumFractionDigits ?? 2 };
 }
 
-/** 1610 from "16.1", by digits so no floating-point rounding can reach a price. */
-function priceToCents(price: string): number {
+/** "14.50" from 1450 in dollars, "1450" in yen: the price as staff read it. */
+function formatPrice(minor: number, digits: number): string {
+  return (minor / 10 ** digits).toFixed(digits);
+}
+
+/**
+ * 1610 from "16.1" in dollars, by digits so no floating-point rounding can reach a price.
+ * `null` when the price is finer than the currency's smallest unit.
+ */
+function priceToMinor(price: string, digits: number): number | null {
   const [whole = "0", fraction = ""] = price.split(".");
-  return Number(whole) * CENTS_PER_UNIT + Number(fraction.padEnd(2, "0"));
+  if (/[1-9]/.test(fraction.slice(digits))) return null;
+  return Number(whole) * 10 ** digits + Number(fraction.slice(0, digits).padEnd(digits, "0"));
 }
 
 const ItemSchema = {
@@ -136,7 +149,10 @@ export function createMenuTools(
         try {
           const found = findMenu(await api.menus.list(venueId), menuRef);
           if ("error" in found) return found;
-          const detail = await api.menus.getById(venueId, found.menu.id);
+          const [detail, { digits }] = await Promise.all([
+            api.menus.getById(venueId, found.menu.id),
+            priceDigits(api, venueId),
+          ]);
           return {
             menu: detail.name,
             status: detail.status,
@@ -144,7 +160,7 @@ export function createMenuTools(
               name: s.name,
               items: s.items.map((i) => ({
                 name: i.name,
-                price: formatPrice(i.priceCents),
+                price: formatPrice(i.priceCents, digits),
                 status: i.status,
                 description: i.description,
               })),
@@ -221,9 +237,20 @@ export function createMenuTools(
             log.info({ venueId }, "update_menu_item tool called");
             const target = await resolveTarget(api, venueId, menu, item, section);
             if ("error" in target) return target;
+            let priceCents: number | undefined;
+            if (price !== undefined) {
+              const { currencyCode, digits } = await priceDigits(api, venueId);
+              const minor = priceToMinor(price, digits);
+              if (minor === null) {
+                return {
+                  error: `${currencyCode} prices can't have that many decimals, so ${price} isn't a price. Nothing was changed.`,
+                };
+              }
+              priceCents = minor;
+            }
             steps.sending("get_menu");
             await api.menus.updateItem(venueId, target.menuId, target.section.id, target.item.id, {
-              ...(price !== undefined ? { priceCents: priceToCents(price) } : {}),
+              ...(priceCents !== undefined ? { priceCents } : {}),
               ...(name !== undefined ? { name } : {}),
               ...(description !== undefined ? { description } : {}),
             });

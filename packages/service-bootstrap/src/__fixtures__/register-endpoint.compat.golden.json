@@ -1102,7 +1102,7 @@
     "configAbsent": true,
     "schemaHeadersAbsent": true,
     "requestSha256": "d7d71d419b582408a051d990f6bd4ed4392e04df63310454de1d0c8366b09598",
-    "responseSha256": "7d95c4e33c177bf9bcec36112728951027e41c215859987995fe129426561b6e"
+    "responseSha256": "fde8b31997db479b9c16b7cadf9096004a30cab6f6f8cd9891b568a0844a5c06"
   },
   "publicAvailabilityEndpoints.overflow": {
     "method": "GET",
@@ -1208,7 +1208,7 @@
     "configAbsent": true,
     "schemaHeadersAbsent": true,
     "requestSha256": "d1100dfaf7452138f726c7932cea4c2c9728798b2f54727d35adab521c2bc10b",
-    "responseSha256": "58c3107511ff0c10438be133183b6b7c938f5f032fcb44765aa6543206e29c12"
+    "responseSha256": "186b5d269983defb64de6ebf1db99a7c2cfd78d02ecd79ac7ec0a38d43126ca9"
   },
   "reservationEventEndpoints.list": {
     "method": "GET",
@@ -1584,7 +1584,7 @@
     "configAbsent": true,
     "schemaHeadersAbsent": true,
     "requestSha256": "5591f980ec043d372dfdcb9a58955cd6112701d715c96f41529ec2167ade4b61",
-    "responseSha256": "dc8c213c404956028f241eefcf95064a0d89c9afcaf32112d57190aa2c494362"
+    "responseSha256": "73e26d980f11fbb5a8f7bab0449a8913f77600250e264e952ffbe6492ee51bc9"
   },
   "availabilityEndpoints.dates": {
     "method": "GET",
@@ -1596,7 +1596,7 @@
     "configAbsent": true,
     "schemaHeadersAbsent": true,
     "requestSha256": "62193adc2d58f63b2bf08b391e80ccb60428994cd751be5b6256c225c553eddb",
-    "responseSha256": "09c61ebc52578c6cf312f7696f123eb239155fc5e758af561485218ef5c822f4"
+    "responseSha256": "1e0cd06678d2773490334fcd3d3b3217995e2fdef20d842b25e1c2ea7cbd9145"
   },
   "holdEndpoints.create": {
     "method": "POST",
@@ -2037,7 +2037,7 @@
     "configAbsent": true,
     "schemaHeadersAbsent": true,
     "requestSha256": "d91b8daec1802e53b08ac13bccc4b09422bf8d7ba1032c6d422da41c7063685b",
-    "responseSha256": "d10bd0048e3dffd8a2036fa7126a6a2c4dd7d7669f01a2f08c91d718bd0412ce"
+    "responseSha256": "99231f90f18bfcbe802055dd0213b69f79ee03c4f631311c65399badff981ac1"
   },
   "autopilotProposalsEndpoints.get": {
     "method": "GET",

@@ -28,11 +28,14 @@ const FROM_SIX: AvailabilityBlock = {
   source: "manual",
 };
 
-const renderAt = (iso: string, rule = FROM_SIX) => {
+/** Saturday's dinner runs to 2 AM. */
+const LATE_NIGHT = { weekdays: [6], dinnerEnds: { lastSeatingAt: 1500, closesAt: 1560 } };
+
+const renderAt = (iso: string, rule = FROM_SIX, hours?: Parameters<typeof fixtureConfigV2>[0]) => {
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(new Date(iso));
   config.value = {
-    config: fixtureConfigV2({ availabilityBlocks: [rule], weekdays: [5] }),
+    config: fixtureConfigV2({ availabilityBlocks: [rule], weekdays: [5], ...hours }),
     version: 7,
     source: "rows",
   };
@@ -75,6 +78,17 @@ describe("OnlinePausedPill (#8032)", () => {
     it("says Tonight's pause ends tomorrow", () => {
       renderAt("2026-11-14T19:00:00-05:00", TONIGHT);
       expect(screen.getByText("Online booking paused · Until tomorrow")).toBeTruthy();
+    });
+
+    it("still says so after midnight while that night runs (#14394)", () => {
+      // Saturday night runs to 2 AM; it is 12:30 AM on Sunday.
+      renderAt("2026-11-15T00:30:00-05:00", TONIGHT, LATE_NIGHT);
+      expect(screen.getByText("Online booking paused · Until tomorrow")).toBeTruthy();
+    });
+
+    it("shows nothing once that night is over (#14394)", () => {
+      renderAt("2026-11-15T03:00:00-05:00", TONIGHT, LATE_NIGHT);
+      expect(screen.queryByText(/Online booking paused/)).toBeNull();
     });
 
     it("names the date a dated pause runs to", () => {

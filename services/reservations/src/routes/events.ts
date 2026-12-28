@@ -69,7 +69,8 @@ export function deriveTableStatusDelta(event: ReservationEvent): TableStatusDelt
     now: new Date(),
   });
 
-  return [{ tableId: reservation.tableId, status }];
+  const tableIds = new Set([reservation.tableId, ...(reservation.combinedTableIds ?? [])]);
+  return [...tableIds].map((tableId) => ({ tableId, status }));
 }
 
 export async function eventRoutes(fastify: FastifyInstance): Promise<void> {

@@ -263,6 +263,23 @@ describe("EventRequestForm", () => {
     );
   });
 
+  it("sends an event that ends at midnight (#14423)", async () => {
+    requestEvent.mockResolvedValue({ data: { id: "evr_1", status: "NEW" } });
+    renderForm();
+    fill(copy.name, "Ada");
+    fill(copy.email, "ada@example.com");
+    fill(copy.startTime, "19:00");
+    fill(copy.endTime, "00:00");
+    fireEvent.click(screen.getByRole("button", { name: copy.submit }));
+
+    await waitFor(() =>
+      expect(requestEvent).toHaveBeenCalledWith(
+        "the-oak-table",
+        expect.objectContaining({ startTime: "19:00", endTime: "00:00" })
+      )
+    );
+  });
+
   it("flags endTime before startTime inline and sends nothing", () => {
     renderForm();
     fill(copy.name, "Ada");

@@ -29,7 +29,7 @@ import { UNLESS_COVERED, useFocusAfter } from "../hooks/useFocusAfter.js";
 import { useNow } from "../hooks/useNow.js";
 import { useVenueFormat } from "../hooks/useVenueFormat.js";
 import { useVenueReadiness } from "../hooks/useVenueReadiness.js";
-import { minutesOfDayIn } from "../utils/service-day.js";
+import { serviceClock } from "../utils/current-service-date.js";
 import styles from "../components/availability/hub/Hub.module.css";
 
 // Opened only by Resume, so its reads and the Reopen dialog stay out of the hub's own chunk.
@@ -74,14 +74,11 @@ function AvailabilityHub() {
   // Before launch a Manager sees the launch steps here (#10032).
   const showStrip = scope.isManager && readiness.status === "setup";
   const now = useNow();
+  const clock = scope.state && serviceClock(scope.state.config, scope.timezone, now);
   const paused =
     scope.state !== null &&
-    shownOnlinePause(
-      scope.state.config,
-      scope.timezone,
-      scope.today,
-      minutesOfDayIn(now, scope.timezone)
-    ) !== null;
+    clock !== null &&
+    shownOnlinePause(scope.state.config, scope.timezone, clock.today, clock.minute) !== null;
   // A Host has no Close or pause (ux.md "Host"); nor does anyone before the config has loaded.
   const closeMenu = venueId && scope.isManager && scope.load === "ready" && (
     <HubCloseMenu openClose={scope.openClose} openPause={scope.openPause} paused={paused} />

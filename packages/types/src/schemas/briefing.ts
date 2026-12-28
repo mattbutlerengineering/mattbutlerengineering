@@ -48,5 +48,7 @@ export const BriefingEntrySchema = ReservationSchema.pick({
 }).extend({
   status: BriefingStatusSchema,
   table: TableSchema.optional(),
+  /** Every table of a party on joined tables; absent for a party on one table. */
+  joinedTableNames: z.array(z.string()).optional(),
   guest: BriefingGuestSchema.nullable(),
 });

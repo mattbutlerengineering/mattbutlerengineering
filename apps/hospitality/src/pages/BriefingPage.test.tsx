@@ -398,6 +398,14 @@ describe("BriefingPage", () => {
   });
 
   describe("cards", () => {
+    it("names every table of a party on joined tables (#14380)", () => {
+      mockBriefing({ data: [makeEntry({ joinedTableNames: ["Table 5", "Table 6"] })] });
+      renderPage();
+      // One badge each: a badge never wraps, so a single long one would run off a phone's card.
+      expect(screen.getByText("Table 5")).toBeInTheDocument();
+      expect(screen.getByText("Table 6")).toBeInTheDocument();
+    });
+
     it("renders reservation cards with guest info", () => {
       mockBriefing({ data: [makeEntry()] });
 
@@ -561,6 +569,24 @@ describe("BriefingPage", () => {
       expect(screen.getByText("5:30 PM")).toBeInTheDocument();
       expect(screen.getByText("6:30 PM")).toBeInTheDocument();
       expect(screen.getByText("9:00 PM")).toBeInTheDocument();
+    });
+
+    it("lists a booking after midnight, on the next calendar day, under Late (#14429)", () => {
+      mockBriefing({
+        data: [
+          makeEntry({
+            id: "after-midnight",
+            guestName: "Night Owl",
+            date: `${TODAY}T00:00:00.000Z`,
+            startTime: new Date("2026-09-05T00:30:00").toISOString(),
+          }),
+        ] as never,
+      });
+      renderPage();
+      fireEvent.click(screen.getByTestId("segment-early"));
+      expect(screen.queryByText("Night Owl")).toBeNull();
+      fireEvent.click(screen.getByTestId("segment-late"));
+      expect(screen.getByText("Night Owl")).toBeInTheDocument();
     });
 
     // #5276: the labels used to read "Dinner (6–8 PM)" / "Late (after 8 PM)" against an

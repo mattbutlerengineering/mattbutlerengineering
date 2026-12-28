@@ -10,7 +10,7 @@ import { SeatAtControl } from "./SeatAtControl.js";
 import styles from "./HostStandPanel.module.css";
 
 /** How far ahead the arrivals list looks. */
-const ARRIVAL_WINDOW_MS = 90 * 60_000;
+export const ARRIVAL_WINDOW_MS = 90 * 60_000;
 /** How long a party that has not been seated stays listed after its start, as guests may run late. */
 const LATE_WINDOW_MS = 45 * 60_000;
 
@@ -76,10 +76,13 @@ export function HostStandPanel({
         .filter((r) => r.status === "CONFIRMED" || r.status === "PENDING")
         .filter((r) => {
           const at = Date.parse(r.startTime);
-          if (at >= from) return at <= to;
-          if (at < from - LATE_WINDOW_MS) return false;
+          if (at > to || at < from - LATE_WINDOW_MS) return false;
+          // They came and have left (#14361).
+          if (r.leftTableIds?.length) return false;
           const table = tables.find((candidate) => candidate.id === r.tableId);
           if (!isSeated(r, table?.status, new Date(from))) return true;
+          // The table history names them (#14427).
+          if (r.seatedTableIds?.length) return false;
           // An occupied table belongs to the booking that starts nearest to when it was taken.
           const takenAt = Date.parse(table?.updatedAt ?? r.startTime);
           return reservations.some(

@@ -28,6 +28,7 @@ const MAPPED_ENTRY_KEYS = [
   "seatingPreference",
   "tableId",
   "table",
+  "joinedTableNames",
   "venueId",
   "createdAt",
   "updatedAt",

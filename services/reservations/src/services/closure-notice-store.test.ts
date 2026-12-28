@@ -42,6 +42,7 @@ const outcome = {
   timezone: "America/Los_Angeles",
   originHost: null,
   locale: "en-US",
+  experience: false,
 } satisfies NoticeOutcome;
 
 describe("loadRebookSlots", () => {
@@ -64,6 +65,11 @@ describe("loadRebookSlots", () => {
     rebookRequiresDeposit.mockResolvedValue(true);
     await expect(loadRebookSlots(outcome, now)).resolves.toEqual([]);
     expect(loadAvailabilitySnapshot).not.toHaveBeenCalled();
+  });
+
+  it("offers no one-tap slots for an experience, which would come back as a plain table (#14401)", async () => {
+    rebookRequiresDeposit.mockResolvedValue(false);
+    await expect(loadRebookSlots({ ...outcome, experience: true }, now)).resolves.toEqual([]);
   });
 });
 
@@ -111,6 +117,17 @@ describe("loadNoticeOutcome", () => {
     const db = { closureOutcome: { findUnique: vi.fn().mockResolvedValue(makeRow()) } };
     const result = await loadNoticeOutcome("out_1", db as never);
     expect(result?.originHost).toBeNull();
+  });
+
+  it.each([
+    [{ id: "golden" }, true],
+    [null, false],
+  ])("knows whether the booking was for an experience (%j)", async (experience, expected) => {
+    const db = {
+      closureOutcome: { findUnique: vi.fn().mockResolvedValue(makeRow({ experience })) },
+    };
+    const result = await loadNoticeOutcome("out_1", db as never);
+    expect(result?.experience).toBe(expected);
   });
 
   // #8388: the notice is written in the language the guest booked in.
