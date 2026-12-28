@@ -191,19 +191,35 @@ export function checkGuestModificationPolicy(
 // judged on plain overlap here and never by the buffer (Owner decision, #10482).
 
 /**
- * Reservation statuses of a visit that is not happening. Double-booking checks use
- * {@link TABLE_FREE_STATUSES}, which also leaves out a party that has left.
+ * Reservation statuses of a visit that is not happening, so it takes no table and no covers.
+ * See {@link TABLE_FREE_STATUSES} for a party that has left.
  */
 export const NOT_BOOKED_STATUSES: readonly ReservationStatus[] = ["CANCELLED", "NO_SHOW"];
 
 /**
- * Statuses that leave the table free for the rest of the slot, for every double-booking check:
- * the not-booked ones, and a party that has left (#14288).
+ * Statuses that leave the table free for the rest of the slot (#14288), for the overlap re-checks
+ * in SQL: the not-booked ones, and a party that has left. The engine is given parties that left,
+ * ended by {@link tableTakenUntil}, because their covers and the cleaning gap still count.
  */
 export const TABLE_FREE_STATUSES: readonly ReservationStatus[] = [
   ...NOT_BOOKED_STATUSES,
   "COMPLETED",
 ];
+
+/**
+ * When a booking stops taking its table: its end, or for a party that has left the last change to
+ * the booking, which is when it was completed or later.
+ */
+export function tableTakenUntil(booking: {
+  status: ReservationStatus;
+  startTime: Date;
+  endTime: Date;
+  updatedAt: Date;
+}): Date {
+  const { status, startTime, endTime, updatedAt } = booking;
+  if (status !== "COMPLETED" || updatedAt >= endTime) return endTime;
+  return updatedAt > startTime ? updatedAt : startTime;
+}
 
 /**
  * Converts a UTC instant (typically `now`) to the venue-local calendar date
