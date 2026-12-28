@@ -153,6 +153,37 @@ describe("propose_form_patch refusals", () => {
     expect((await t.propose("newReservation", { guestId: "g-ana" })).ok).toBe(true);
   });
 
+  const named = (...names: string[]) =>
+    fakeApi({
+      search: async () => ({
+        data: names.map((name, i) => ({ id: `g${i}`, name, visitCount: i })),
+      }),
+    });
+
+  it("takes an exact name as the pick when it is part of another guest's (#14615)", async () => {
+    const t = setup(named("Ana García", "Ana Garcia Lopez"));
+    await t.search("ana garcia");
+    expect((await t.propose("newReservation", { guestId: "g0" })).ok).toBe(true);
+    // The other match was not the one named.
+    expect((await t.propose("newReservation", { guestId: "g1" })).ok).toBe(false);
+  });
+
+  it("lists the guest of that exact name even when many others match first (#14615)", async () => {
+    const t = setup(named("Ana A", "Ana B", "Ana C", "Ana D", "Ana E", "Ana"));
+    const { matches } = await t.search("Ana");
+    expect(matches).toHaveLength(5);
+    expect(matches).toContainEqual({ id: "g5", name: "Ana", visitCount: 5 });
+    expect((await t.propose("newReservation", { guestId: "g5" })).ok).toBe(true);
+  });
+
+  it("points to the form's guest list when two guests share the name (#14615)", async () => {
+    const t = setup(named("Ana Garcia", "Ana Garcia"));
+    await t.search("Ana Garcia");
+    const out = await t.propose("newReservation", { guestId: "g0" });
+    expect(out.ok).toBe(false);
+    expect(String(out.error)).toContain("pick the guest from the form's own list");
+  });
+
   it("refuses a startTime that is not in the memoised slots for the patched date and party", async () => {
     const t = setup();
     // No slots call made at all.

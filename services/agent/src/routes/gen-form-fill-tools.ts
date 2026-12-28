@@ -2,7 +2,7 @@ import { tool } from "ai";
 import type { ToolSet } from "ai";
 import { z } from "zod";
 import type { FastifyBaseLogger } from "fastify";
-import { failureLog, localTimeIn, type ApiClient } from "./gen-tool-support.js";
+import { calledBy, failureLog, localTimeIn, type ApiClient } from "./gen-tool-support.js";
 
 /**
  * The tools of the form-fill route (chat-fills-forms). `propose_form_patch`
@@ -245,8 +245,8 @@ const GUEST_FIELDS = ["guestId", "guestName", "guestEmail", "guestPhone"] as con
 interface LookupState {
   /** Ids `search_guests` returned this request. */
   readonly guestIds: Set<string>;
-  /** How many guests the latest `search_guests` matched; undefined before any search. */
-  latestMatchCount: number | undefined;
+  /** What the latest `search_guests` left open: which of several guests, or of several by one name. */
+  unclear: "none" | "which" | "same-name";
   /** Open `HH:mm` times by `date|partySize`. */
   readonly slots: Map<string, readonly string[]>;
 }
@@ -263,7 +263,10 @@ function refusalFor(
   if (data.guestId !== undefined && !state.guestIds.has(data.guestId)) {
     return "That guestId was not returned by search_guests in this request. Call search_guests first, and use an id it returned.";
   }
-  if ((state.latestMatchCount ?? 0) >= 2 && GUEST_FIELDS.some((f) => data[f] !== undefined)) {
+  if (state.unclear !== "none" && GUEST_FIELDS.some((f) => data[f] !== undefined)) {
+    if (state.unclear === "same-name") {
+      return "Two or more guests have that exact name. Do not fill any guest field; ask the staff member to pick the guest from the form's own list.";
+    }
     return "More than one guest matched. Do not fill any guest field; ask the staff member which guest they mean.";
   }
   if (form === "newReservation" && data.startTime !== undefined) {
@@ -284,7 +287,7 @@ export function createFormFillTools(ctx: FormFillContext): ToolSet {
   const { api, venueId, timeZone, log } = ctx;
   const state: LookupState = {
     guestIds: new Set(),
-    latestMatchCount: undefined,
+    unclear: "none",
     slots: new Map(),
   };
   const lookups: ToolSet = {
@@ -296,13 +299,17 @@ export function createFormFillTools(ctx: FormFillContext): ToolSet {
         log.info({ venueId }, "search_guests tool called");
         try {
           const { data } = await api.guests.search({ venueId, query: name });
-          const matches = data.slice(0, MAX_MATCHES).map((g) => ({
+          // An exact name is the pick, even inside a longer one ("Ana Garcia", "Ana Garcia Lopez").
+          const named = calledBy(name, data, (g) => g.name);
+          const namedFirst = [...named, ...data.filter((g) => !named.includes(g))];
+          const matches = namedFirst.slice(0, MAX_MATCHES).map((g) => ({
             id: g.id,
             name: g.name,
             visitCount: g.visitCount,
           }));
-          matches.forEach((m) => state.guestIds.add(m.id));
-          state.latestMatchCount = data.length;
+          (named.length === 1 ? named : matches).forEach((g) => state.guestIds.add(g.id));
+          if (named.length > 1) state.unclear = "same-name";
+          else state.unclear = named.length === 0 && data.length > 1 ? "which" : "none";
           return { matches };
         } catch (err) {
           log.error({ ...failureLog(err), venueId }, "search_guests failed");
