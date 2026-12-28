@@ -390,6 +390,16 @@ describe("openStateOnDay (#14516)", () => {
       });
     });
 
+    it("keeps the gap between two services open when the closed service does not run that day", () => {
+      const brunchClosed = {
+        ...venueClosed(0, 2880),
+        targetKind: "service" as const,
+        venueServiceId: "vs-brunch",
+      };
+      const split = day({ services: [LUNCH, DINNER], closures: [brunchClosed] });
+      expect(at("2026-08-31T15:30", split)).toEqual({ state: "open", closesAt: "23:00" });
+    });
+
     it("is open again once dinner starts", () => {
       expect(at("2026-08-31T18:00", noTea)).toEqual({ state: "open", closesAt: "23:00" });
     });

@@ -215,7 +215,9 @@ function openWindowsOf(
   const known = new Set(services.map((service) => service.venueServiceId));
   const removed = closures
     .filter((c) => c.targetKind === "service" && !known.has(c.venueServiceId ?? ""))
-    .map(({ from, to }) => ({ from, to }));
+    .map(({ from, to }) => ({ from, to }))
+    // A whole-day band has no hours: the service did not run that day, or an earlier block removed it.
+    .filter(({ from, to }) => from > 0 || to < MINUTES_PER_DAY);
   const serviceClosures = [...running.flatMap(({ closed }) => closed), ...removed];
   const joined = running
     .flatMap(({ open }) => open)
