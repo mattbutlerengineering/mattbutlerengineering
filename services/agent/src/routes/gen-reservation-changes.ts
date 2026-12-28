@@ -43,6 +43,15 @@ export const movesTime = (updates: ModifyUpdates): boolean =>
   updates.date !== undefined || updates.startTime !== undefined;
 
 /**
+ * The date a change asks for. The booking's own service day sent back is not a move: read as a
+ * calendar date, it would put a booking after midnight on the night before (#14595).
+ */
+export const askedDate = (
+  date: string | undefined,
+  serviceDate: string | undefined
+): string | undefined => (date === serviceDate ? undefined : date);
+
+/**
  * The calendar date of `clock` on the booking's own night: "push it to 00:30" on a Friday booking
  * is Saturday's date, and "back to 21:00" from there is Friday's (#14595).
  */
@@ -81,12 +90,13 @@ export function reservationChanges(
     readonly tableId: string;
     readonly notes: string | null;
   },
-  updates: ModifyUpdates,
+  asked: ModifyUpdates,
   timeZone: string | undefined,
   windowOf: WindowOf,
   unreadable: string,
   serviceDayOf: ServiceDayOf = () => undefined
 ): { update: Record<string, unknown> } | { error: string } {
+  const updates = { ...asked, date: askedDate(asked.date, booking.date) };
   const startDate = new Date(booking.startTime);
   const current = {
     date: Number.isNaN(startDate.getTime()) ? undefined : todayIn(timeZone, startDate),

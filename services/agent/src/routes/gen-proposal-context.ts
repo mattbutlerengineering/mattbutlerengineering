@@ -1,7 +1,7 @@
 import { partyFitsTable, type FieldOption, type Table } from "@mbe/types";
 import type { ProposalContext } from "./gen-field-descriptors.js";
 import { venueReservation } from "./gen-agent-timeline-tools.js";
-import { sameNightDate } from "./gen-reservation-changes.js";
+import { askedDate, sameNightDate } from "./gen-reservation-changes.js";
 import { serviceDaysOf } from "../lib/tonight.js";
 import {
   localTimeIn,
@@ -234,16 +234,18 @@ export function createProposalContext(
       ];
       if (toolName === "modify_reservation") {
         const { startTime } = found.reservation;
+        const named = typeof input["date"] === "string" ? input["date"] : undefined;
+        const moved = { ...input, date: askedDate(named, found.reservation.date) };
         const clock = typeof input["startTime"] === "string" ? input["startTime"] : undefined;
         // A new time alone keeps the booking on its own night, so the card shows that date.
         const serviceDayOf =
-          clock !== undefined && input["date"] === undefined
+          clock !== undefined && moved.date === undefined
             ? await serviceDaysOf(api, venueId, timeZone)
             : () => undefined;
         const date = sameNightDate(startTime, clock, timeZone, serviceDayOf);
         values = {
           ...values,
-          ...absentFrom(input, bookingValues(found.reservation, timeZone, date, clock)),
+          ...absentFrom(moved, bookingValues(found.reservation, timeZone, date, clock)),
         };
       }
     }

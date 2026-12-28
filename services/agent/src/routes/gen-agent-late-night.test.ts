@@ -135,6 +135,47 @@ describe("bookings after midnight belong to the night that opened (#14595)", () 
     });
   });
 
+  // lookup_reservation shows the service day, so the model often sends it back unchanged.
+  it.each([
+    ["a new time after midnight", FRIDAY, { startTime: "00:30" }, "2026-12-05"],
+    ["a new time later that night", AFTER_MIDNIGHT, { startTime: "01:00" }, "2026-12-05"],
+    ["a new time before midnight", AFTER_MIDNIGHT, { startTime: "21:00" }, "2026-12-04"],
+    ["a bigger party", AFTER_MIDNIGHT, { partySize: 4 }, "2026-12-05"],
+  ])(
+    "keeps the night when the booking's own date comes with %s",
+    async (_n, row, change, shown) => {
+      api.reservations.get.mockResolvedValue(row);
+
+      const { input } = await confirm("modify_reservation", {
+        reservationId: "r1",
+        date: "2026-12-04",
+        ...change,
+      });
+
+      expect(input).toMatchObject({ date: shown });
+      const [, sent] = api.reservations.update.mock.calls[0]!;
+      expect(sent).not.toHaveProperty("date");
+      if ("partySize" in change) expect(sent).toEqual({ partySize: 4 });
+    }
+  );
+
+  it("keeps the night when the date is sent back and the card's date isn't used", async () => {
+    api.reservations.get.mockResolvedValue(FRIDAY);
+    const input = { reservationId: "r1", date: "2026-12-04", startTime: "00:30" };
+    const tools = createAgentTools(log, api as never, {
+      venueId: "v1",
+      timeZone: TZ,
+      confirmedAction: { actionId: "call-1", toolName: "modify_reservation", toolInput: input },
+    });
+
+    await tools["modify_reservation"]!.execute!(input as never, toolCtx);
+
+    expect(api.reservations.update).toHaveBeenCalledWith("r1", {
+      startTime: "2026-12-05T05:30:00.000Z",
+      endTime: "2026-12-05T07:00:00.000Z",
+    });
+  });
+
   it("sends the service day that owns the time on a move to another date", async () => {
     api.reservations.get.mockResolvedValue(AFTER_MIDNIGHT);
 
