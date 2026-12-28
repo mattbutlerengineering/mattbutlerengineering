@@ -11,9 +11,30 @@ import { todayIn, type ApiClient } from "./gen-tool-helpers.js";
 /** The most rows the API returns in one page. */
 const MAX_PAGE_SIZE = 100;
 
+type AvailabilityConfigV2 = Awaited<ReturnType<ApiClient["availability"]["getConfigV2"]>>["config"];
+
+/** The service day that is running at `now`: after midnight, still the day that opened (ADR-029). */
+export function serviceDayFrom(
+  config: AvailabilityConfigV2,
+  timeZone: string | undefined,
+  now: Date
+): string {
+  return currentServiceDateV2(
+    {
+      timezone: timeZone ?? "UTC",
+      config: {
+        ...config,
+        availabilityBlocks: expandSectionBlocks(config.availabilityBlocks, new Map()),
+      },
+      sectionMembership: new Map(),
+    },
+    now
+  );
+}
+
 /**
- * The service day "tonight" means (ADR-029): after midnight it is still the day that opened. Falls
- * back to the calendar day when the venue's hours cannot be read; the tool's answer names the date.
+ * The service day "tonight" means, from the venue's hours. Falls back to the calendar day when they
+ * cannot be read; the tool's answer names the date.
  */
 export async function currentServiceDayOf(
   api: ApiClient,
@@ -23,17 +44,7 @@ export async function currentServiceDayOf(
   const now = new Date();
   try {
     const { config } = await api.availability.getConfigV2(venueId);
-    return currentServiceDateV2(
-      {
-        timezone: timeZone ?? "UTC",
-        config: {
-          ...config,
-          availabilityBlocks: expandSectionBlocks(config.availabilityBlocks, new Map()),
-        },
-        sectionMembership: new Map(),
-      },
-      now
-    );
+    return serviceDayFrom(config, timeZone, now);
   } catch {
     return todayIn(timeZone, now);
   }
