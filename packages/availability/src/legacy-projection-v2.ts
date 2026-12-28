@@ -1,4 +1,4 @@
-import type { AvailabilityConfigV2 } from "@mbe/types";
+import type { AvailabilityConfigV2, WeeklyScheduleService } from "@mbe/types";
 import { regularScheduleOn } from "./regular-schedule.js";
 import { MINUTES_PER_DAY, WEEKDAYS, type ServiceDate, type Weekday } from "./types.js";
 
@@ -70,10 +70,17 @@ export function projectLegacyOperatingHoursV2(
       ? liveRowsFor(openEndedException.scheduleId)
       : regularRows;
 
+  return weeklyHoursOf(activeRows);
+}
+
+/** Each weekday's first opening and last closing across `rows`, in the legacy column format. */
+export function weeklyHoursOf(
+  rows: readonly Pick<WeeklyScheduleService, "weekday" | "opensAt" | "closesAt">[]
+): LegacyOperatingHours {
   const dayHours = (day: Weekday): LegacyDayHours => {
     // WEEKDAYS is Monday-first; stored weekday is 0 = Sunday .. 6 = Saturday.
     const storedWeekday = (WEEKDAYS.indexOf(day) + 1) % 7;
-    const services = activeRows.filter((r) => r.weekday === storedWeekday);
+    const services = rows.filter((r) => r.weekday === storedWeekday);
     if (services.length === 0) return CLOSED_DAY;
     const open = Math.min(...services.map((s) => s.opensAt));
     const close = Math.max(...services.map((s) => s.closesAt));

@@ -1,10 +1,5 @@
-import {
-  localDateTimeOf,
-  projectLegacyOperatingHoursV2,
-  regularScheduleOn,
-} from "@mbe/availability";
+import { localDateTimeOf, regularScheduleOn, weeklyHoursOf } from "@mbe/availability";
 import { toDbDate } from "./availability-config-shared.js";
-import { readStoredConfigV2 } from "./availability-snapshot-v2.js";
 import { prisma } from "./database.js";
 
 /**
@@ -12,30 +7,54 @@ import { prisma } from "./database.js";
  * default schedule when the configuration is saved, so it misses a dated change to the regular
  * week that has started since ("Apply starting on a date"); those hours are read live.
  *
- * Runs in the caller's venue context: the lookup finds nothing outside it (RLS).
+ * Public reads call this, so it takes one small query, and a second only while a change runs: the
+ * full configuration read fans out wider than the connection pool. Runs in the caller's venue
+ * context; the lookups find nothing outside it (RLS).
  */
 export async function publicOperatingHours(
   venue: { id: string; ianaTimezone: string; operatingHours: unknown },
   now: Date = new Date()
 ): Promise<unknown> {
   const today = localDateTimeOf(now, venue.ianaTimezone).date;
-  const day = toDbDate(today)!;
-  // Any dated schedule running today; the projection tells a change from a season.
-  const changed = await prisma.dateException.findFirst({
+  const switches = await prisma.dateException.findMany({
     where: {
       venueId: venue.id,
       kind: "use_schedule",
-      OR: [{ endsOn: null }, { endsOn: { gte: day } }],
       deletedAt: null,
-      startsOn: { lte: day },
+      OR: [{ endsOn: null }, { endsOn: { gte: toDbDate(today)! } }],
     },
-    select: { id: true },
+    select: {
+      id: true,
+      startsOn: true,
+      endsOn: true,
+      schedule: { select: { id: true, name: true, isDefault: true, archivedAt: true } },
+    },
   });
-  if (!changed) return venue.operatingHours;
-  // Closures do not change a regular week, so they are left out.
-  const stored = await readStoredConfigV2(prisma, venue.id);
-  const config = { ...stored.config, availabilityBlocks: [] };
-  const regular = regularScheduleOn(config, today);
+  const dated = switches.flatMap(({ schedule, ...ex }) =>
+    schedule && !schedule.archivedAt ? [{ ...ex, schedule }] : []
+  );
+  const regular = regularScheduleOn(
+    {
+      weeklySchedules: dated.map(({ schedule: { id, name, isDefault } }) => ({
+        id,
+        name,
+        isDefault,
+      })),
+      dateExceptions: dated.map((ex) => ({
+        id: ex.id,
+        kind: "use_schedule",
+        startsOn: ex.startsOn.toISOString().slice(0, 10),
+        endsOn: ex.endsOn?.toISOString().slice(0, 10) ?? null,
+        scheduleId: ex.schedule.id,
+        source: "manual",
+      })),
+    },
+    today
+  );
   if (!regular || regular.isDefault) return venue.operatingHours;
-  return projectLegacyOperatingHoursV2(config, today);
+  const rows = await prisma.weeklyScheduleService.findMany({
+    where: { weeklyScheduleId: regular.id, venueService: { archivedAt: null } },
+    select: { weekday: true, opensAt: true, closesAt: true },
+  });
+  return weeklyHoursOf(rows);
 }

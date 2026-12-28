@@ -73,6 +73,28 @@ describe("regularScheduleOn", () => {
     });
   });
 
+  it("takes a season that runs right up to the first switch, as its week is the last before it", () => {
+    const season = { id: "holiday", name: "Holiday", isDefault: false };
+    const base = config({ startsOn: "2027-01-01" }, [REGULAR, NEXT, season]);
+    const withSeason: AvailabilityConfigV2 = {
+      ...base,
+      dateExceptions: [
+        ...base.dateExceptions,
+        {
+          id: "s",
+          kind: "use_schedule",
+          startsOn: "2026-12-01",
+          endsOn: "2026-12-31",
+          scheduleId: "holiday",
+          source: "manual",
+        },
+      ],
+    };
+    expect(regularScheduleOn(withSeason, "2026-11-30")).toEqual(REGULAR);
+    expect(regularScheduleOn(withSeason, "2026-12-28")).toEqual(season);
+    expect(regularScheduleOn(withSeason, "2027-01-01")).toEqual(NEXT);
+  });
+
   it("is null when the venue has no schedule", () => {
     expect(regularScheduleOn(config({}, []), "2026-12-05")).toBeNull();
   });

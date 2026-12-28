@@ -18,10 +18,12 @@ function switchBefore(next: UseSchedule, all: readonly UseSchedule[]): UseSchedu
 /**
  * The venue's regular week on `date`: the schedule its latest started switch turned to ("Apply
  * starting on a date"), otherwise the default schedule. The latest switch is open-ended; earlier
- * ones hand over to it day by day. A season on its own never counts as the regular week.
+ * ones hand over to it day by day. A season does not count as the regular week, except one that
+ * runs right up to the first switch: it is stored like an earlier switch, and the default schedule
+ * it covers never runs again.
  */
 export function regularScheduleOn(
-  config: AvailabilityConfigV2,
+  config: Pick<AvailabilityConfigV2, "weeklySchedules" | "dateExceptions">,
   date: ServiceDate
 ): WeeklySchedule | null {
   const live = config.weeklySchedules.filter((s) => !s.archivedAt);

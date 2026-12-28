@@ -175,6 +175,7 @@ export { regularScheduleOn } from "./regular-schedule.js";
 export {
   projectLegacyOperatingHoursV2,
   projectLegacyOperatingHoursV2 as projectLegacyOperatingHours,
+  weeklyHoursOf,
   type LegacyDayHours,
   type LegacyOperatingHours,
 } from "./legacy-projection-v2.js";
