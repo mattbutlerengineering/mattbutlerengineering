@@ -40,6 +40,13 @@ export function dayLabelText(label: string, t: TFunction): string {
   }
 }
 
+/** The venue is shut for the whole day: no service runs, or a closure covers all of it. */
+export function isClosedDay(day: AvailabilityDaySummary): boolean {
+  return (
+    day.label === "Closed" || day.closures.some((c) => c.targetKind === "venue" && isWholeDay(c))
+  );
+}
+
 /** How a day departs from its schedule, so a closed or special-hours day stands out in a month of regular days. */
 export type DayTone = "closed" | "special";
 

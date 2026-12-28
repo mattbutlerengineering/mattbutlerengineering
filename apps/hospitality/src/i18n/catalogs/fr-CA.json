@@ -1044,6 +1044,7 @@
       "openingSoon_one": "Ouvre à {{time}}",
       "openingSoon_other": "Ouvre à {{time}}",
       "openingSoon_many": "Ouvre à {{time}}",
+      "closedAllDay": "Fermé aujourd’hui",
       "closedToday_one": "Fermé, ouvre à {{time}}",
       "closedToday_other": "Fermé, ouvre à {{time}}",
       "closedToday_many": "Fermé, ouvre à {{time}}",

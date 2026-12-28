@@ -15,6 +15,8 @@ export type VenueOpenState =
       /** `null` = later today. */
       readonly opensOn: Weekday | null;
     }
+  /** Closed for the whole day by a closure; when it next opens is not known here. */
+  | { readonly state: "closed"; readonly opensAt: null; readonly opensOn: null }
   | { readonly state: "unset" };
 
 export interface DeriveVenueOpenStateInput {
@@ -150,4 +152,14 @@ export function deriveVenueOpenState(input: DeriveVenueOpenStateInput): VenueOpe
   // Invariant: at least one window exists (checked above), so the loop always
   // returns within one week. This line is unreachable.
   return UNSET;
+}
+
+/**
+ * The weekly state on a day the venue has closed (a holiday, "close tonight"). A day the week
+ * already has no hours on keeps its state, which says when the venue opens next.
+ */
+export function onClosedDay(weekly: VenueOpenState | null): VenueOpenState | null {
+  if (weekly === null || weekly.state === "unset") return weekly;
+  if (weekly.state === "closed" && weekly.opensOn !== null) return weekly;
+  return { state: "closed", opensAt: null, opensOn: null };
 }

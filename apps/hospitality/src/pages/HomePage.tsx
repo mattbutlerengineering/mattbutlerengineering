@@ -26,8 +26,10 @@ import { useLapsingGuests, useSendWinBack } from "../hooks/useGuests.js";
 import { useLostDemand } from "../hooks/useLostDemand.js";
 import { useBookingChannels } from "../hooks/useBookingChannels.js";
 import { useNow } from "../hooks/useNow.js";
+import { useStaffTonight } from "../hooks/useStaffTonight.js";
+import { isClosedDay } from "../components/availability/day-summary.js";
 import { useSSEStatus, useSSEEventFeed } from "../hooks/useSSESync.js";
-import { deriveVenueOpenState } from "../utils/venueOpenState.js";
+import { deriveVenueOpenState, onClosedDay } from "../utils/venueOpenState.js";
 import { formatVenueOpenLabel } from "../utils/venueOpenLabel.js";
 import styles from "./HomePage.module.css";
 import { availabilityPath } from "../components/availability/availability-address.js";
@@ -120,13 +122,15 @@ export function HomePage() {
     : null;
   const now = useNow();
   // Render-time derivation on the venue's own clock; `null` means "no sign".
-  const openState = selectedVenue
+  const weeklyState = selectedVenue
     ? deriveVenueOpenState({
         operatingHours: selectedVenue.operatingHours,
         ianaTimezone: selectedVenue.ianaTimezone,
         now,
       })
     : null;
+  const { summary: tonight } = useStaffTonight(selectedVenueId);
+  const openState = tonight && isClosedDay(tonight) ? onClosedDay(weeklyState) : weeklyState;
 
   const handleRetry = useCallback(() => {
     refetch();
