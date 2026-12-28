@@ -6504,6 +6504,7 @@
       "none": "Not given",
       "timeWindow": "Time window",
       "decline": "Decline",
+      "proposalsLoadFailed": "Could not load the proposals",
       "declineDialogTitle": "Decline event request",
       "declineDialogDescription": "Decline the event request from {{guest}}? Any open proposals and table holds will be closed.",
       "declineCancel": "Cancel",

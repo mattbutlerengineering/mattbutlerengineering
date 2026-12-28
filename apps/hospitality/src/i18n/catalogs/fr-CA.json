@@ -6639,6 +6639,7 @@
       "none": "Non précisé",
       "timeWindow": "Plage horaire",
       "decline": "Refuser",
+      "proposalsLoadFailed": "Impossible de charger les propositions",
       "declineDialogTitle": "Refuser la demande d’événement",
       "declineDialogDescription": "Refuser la demande d’événement de {{guest}} ? Les propositions et tables retenues seront fermées.",
       "declineCancel": "Annuler",

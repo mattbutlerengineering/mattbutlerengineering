@@ -6639,6 +6639,7 @@
       "none": "No indicado",
       "timeWindow": "Horario",
       "decline": "Rechazar",
+      "proposalsLoadFailed": "No se pudieron cargar las propuestas",
       "declineDialogTitle": "Rechazar solicitud de evento",
       "declineDialogDescription": "¿Rechazar la solicitud de evento de {{guest}}? Se cerrarán las propuestas y reservas pendientes.",
       "declineCancel": "Cancelar",
