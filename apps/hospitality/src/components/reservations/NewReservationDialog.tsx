@@ -226,7 +226,8 @@ export function NewReservationDialog({
     if (!tonight.config || !date || !match) return NO_BLOCKED;
     const nextDay = calendarDate === date ? 0 : 24 * 60;
     const minute = Number(match[1]) * 60 + Number(match[2]) + nextDay;
-    return closedTableIdsAt(tonight.config, timeZone, tables, date, minute);
+    const endMinute = minute + DEFAULT_DURATION_MINUTES;
+    return closedTableIdsAt(tonight.config, timeZone, tables, date, minute, endMinute);
   }, [tonight.config, timeZone, tables, date, startTime, calendarDate]);
   const isTableBlocked = blockedIds.has(tableId);
 

@@ -84,7 +84,7 @@ export function WalkInDialog({
   const [chatGuestCache] = useState(() => new Map<string, Guest>());
   const [partySize, setPartySize] = useState(2);
   const [otherPartySize, setOtherPartySize] = useState("");
-  const [tableId, setTableId] = useState<string>(() => {
+  const [chosenTableId, setTableId] = useState<string>(() => {
     const bookings = toSuggestBookings(reservations);
     return (
       suggestTables({
@@ -146,6 +146,8 @@ export function WalkInDialog({
 
   const availableTables = tablesThatFit(tables, partySize);
   const noTableFits = availableTables.length === 0;
+  // Nothing chosen yet: take the best table as soon as one is free to suggest.
+  const tableId = chosenTableId || findBestTable(tables, partySize, pausedTableIds);
   // `tableId` is also empty when every table that fits is paused, until the host picks one.
   const allPaused = !noTableFits && availableTables.every(({ id }) => pausedTableIds.has(id));
   const seatHint = !tableId && (noTableFits || allPaused) ? noTableCaptionId : undefined;

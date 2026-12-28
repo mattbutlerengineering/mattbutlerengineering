@@ -739,7 +739,11 @@ export function owningServiceDateV2(
 
 const EMPTY_BLOCKED_V2: ReadonlySet<string> = new Set();
 
-function blockedTablesFromDay(
+/**
+ * Tables closed on `day`: at `minute`, or with `endMinute` at any point of a booking that runs
+ * from one to the other. Section blocks must already be expanded (`expandSectionBlocks`).
+ */
+export function blockedTablesFromDay(
   day: ResolvedDaySummary,
   minute: number,
   endMinute?: number

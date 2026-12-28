@@ -143,6 +143,7 @@ export {
   resolveDaySummaryV2 as resolveDaySummary,
   resolveDayV2,
   resolveDayV2 as resolveDay,
+  blockedTablesFromDay,
   runPipelineV2,
   runPipelineV2 as runPipeline,
   type AvailabilityConfigV2WithExpandedBlocks,

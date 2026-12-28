@@ -571,7 +571,7 @@ export function HostStandPage() {
             }
           : undefined,
     });
-  }, [activeParty, planTables, reservations.data, now, pausedTableIds, fmt.timeZone]);
+  }, [activeParty, planTables, reservations.data, now, pausedTableIds]);
 
   const floorPlanSuggestions = useMemo(
     () =>

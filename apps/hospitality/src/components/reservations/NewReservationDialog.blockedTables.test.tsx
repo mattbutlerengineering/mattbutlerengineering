@@ -132,6 +132,22 @@ describe("NewReservationDialog blocked tables (ux.md F8)", () => {
     expect(screen.getByTestId("suggested-tables")).not.toHaveTextContent("Table t2");
   });
 
+  it.each([
+    ["starts partway through the booking", 1200, true],
+    ["starts as the booking ends", 1230, false],
+  ])("marks a table whose closure %s: from minute %i, %s", (_name, from, isBlocked) => {
+    mockTonight.mockReturnValue(
+      tonightWith(SERVICE_DATE, {
+        ...blockRule(SERVICE_DATE),
+        window: { version: 1, from, to: 1380 },
+      })
+    );
+    render(<NewReservationDialog {...props} />);
+    openPickerAt("19:00"); // 90 minutes, so until minute 1230
+
+    expect(screen.queryAllByText(/Blocked at this time/)).toHaveLength(isBlocked ? 1 : 0);
+  });
+
   it("blocks nothing on another date", () => {
     render(<NewReservationDialog {...props} defaultDate="2026-04-12" />);
     openPickerAt("19:00");

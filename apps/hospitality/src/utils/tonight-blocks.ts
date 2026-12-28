@@ -1,17 +1,23 @@
-import { blockCoversDate, expandSectionBlocks, resolveDaySummaryV2 } from "@mbe/availability";
+import {
+  blockCoversDate,
+  blockedTablesFromDay,
+  expandSectionBlocks,
+  resolveDaySummaryV2,
+} from "@mbe/availability";
 import type { AvailabilityBlock, AvailabilityConfigV2 } from "@mbe/types";
 
 /**
  * Ids of the tables closed at `minute` of service day `serviceDate`, directly or with their
- * section (#14413, #14415). Resolved by the shared engine from the config the app already holds,
- * so it cannot drift from the server's check.
+ * section; with `endMinute`, at any point of a booking between the two (#14413, #14415). Resolved
+ * by the shared engine, as the server's check is, from the config the app already holds.
  */
 export function closedTableIdsAt(
   config: AvailabilityConfigV2,
   timeZone: string,
   tables: readonly { id: string; sectionId?: string | null }[],
   serviceDate: string,
-  minute: number
+  minute: number,
+  endMinute?: number
 ): ReadonlySet<string> {
   const sections = new Map<string, string[]>();
   for (const { id, sectionId } of tables) {
@@ -22,11 +28,7 @@ export function closedTableIdsAt(
     { timezone: timeZone, config: { ...config, availabilityBlocks } },
     serviceDate
   );
-  return new Set(
-    day.closures.flatMap((c) =>
-      c.targetKind === "tables" && c.from <= minute && minute < c.to ? (c.tableIds ?? []) : []
-    )
-  );
+  return blockedTablesFromDay(day, minute, endMinute);
 }
 
 /**

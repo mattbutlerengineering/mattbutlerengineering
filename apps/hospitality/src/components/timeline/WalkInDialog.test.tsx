@@ -896,6 +896,15 @@ describe("WalkInDialog", () => {
       expect(screen.getByRole("option", { name: "Table 1 (seats 2)" })).toBeInTheDocument();
     });
 
+    it("selects a table once a block that covered them all ends (#14413)", () => {
+      const ids = new Set(defaultProps.tables.map((table) => table.id));
+      const { rerender } = render(<WalkInDialog {...defaultProps} pausedTableIds={ids} />);
+      rerender(<WalkInDialog {...defaultProps} pausedTableIds={new Set()} />);
+
+      expect(screen.getByRole("combobox", { name: /table/i })).toHaveTextContent("Table 1");
+      expect(screen.getByRole("button", { name: /seat now/i })).toBeEnabled();
+    });
+
     it("preselects nothing when every table that fits is paused (#14413)", () => {
       const ids = new Set(defaultProps.tables.map((table) => table.id));
       render(<WalkInDialog {...defaultProps} pausedTableIds={ids} />);
