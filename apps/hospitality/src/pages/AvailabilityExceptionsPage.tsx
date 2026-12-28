@@ -949,7 +949,11 @@ export function AvailabilityExceptionsPage() {
                     label={t("availabilityV2.exceptions.startsOn")}
                     type="date"
                     value={draft.startsOn}
-                    onChange={(e) => setDraft({ ...draft, startsOn: e.target.value })}
+                    onChange={(e) => {
+                      const startsOn = e.target.value;
+                      const endsOn = draft.endsOn < startsOn ? startsOn : draft.endsOn;
+                      setDraft({ ...draft, startsOn, endsOn });
+                    }}
                   />
                   {!draft.openEnded && (
                     <Input

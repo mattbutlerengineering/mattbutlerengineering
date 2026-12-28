@@ -2,6 +2,7 @@ import {
   ARCHIVED_ON_REMOVE_V2,
   applyChangesV2,
   expandSectionBlocks,
+  regularScheduleOn,
   validateConfigV2,
   type AvailabilityConfigV2WithExpandedBlocks,
   type ConfigIssueV2,
@@ -257,12 +258,13 @@ export function touchedIssuesV2(
   });
 }
 
-function defaultWeekSignatures(config: AvailabilityConfigV2): string[] {
-  const def = config.weeklySchedules.find((s) => s.isDefault && !s.archivedAt);
-  if (!def) return new Array<string>(7).fill("[]");
+/** Each weekday of the regular week in force on `date`, as a string that changes with its hours. */
+function regularWeekSignatures(config: AvailabilityConfigV2, date: string): string[] {
+  const regular = regularScheduleOn(config, date);
+  if (!regular) return new Array<string>(7).fill("[]");
   const live = new Set(config.venueServices.filter((v) => !v.archivedAt).map((v) => v.id));
   const rows = config.weeklyScheduleServices.filter(
-    (r) => r.weeklyScheduleId === def.id && live.has(r.venueServiceId)
+    (r) => r.weeklyScheduleId === regular.id && live.has(r.venueServiceId)
   );
   return Array.from({ length: 7 }, (_, weekday) =>
     JSON.stringify(
@@ -295,8 +297,8 @@ export function configSavedDetailV2(
     changed: countPart(diff.update),
     removed: countPart(diff.remove),
   };
-  const was = defaultWeekSignatures(before);
-  const now = defaultWeekSignatures(after);
+  const was = regularWeekSignatures(before, today);
+  const now = regularWeekSignatures(after, today);
   const weekdays = [0, 1, 2, 3, 4, 5, 6].filter((d) => was[d] !== now[d]);
   if (weekdays.length === 0) return { code: "config_saved", ...rows };
   return { code: "regular_week_changed", startsOn: today, weekdays, ...rows };

@@ -7,6 +7,7 @@ import type { AvailabilityConfigV2State } from "@mbe/types";
 const saveMutate = vi.fn();
 const previewMutate = vi.fn();
 const useConfigV2 = vi.fn();
+const scopeVenue = vi.hoisted(() => ({ id: "venue-1" }));
 
 vi.mock("../hooks/useAvailabilityV2.js", () => ({
   useAvailabilityConfigV2: () => useConfigV2(),
@@ -16,7 +17,7 @@ vi.mock("../hooks/useAvailabilityV2.js", () => ({
 
 vi.mock("../hooks/useAvailabilityScope.js", () => ({
   useAvailabilityScope: () => ({
-    venueId: "venue-1",
+    venueId: scopeVenue.id,
     timezone: "America/New_York",
     today: "2027-05-01",
     isManager: true,
@@ -122,6 +123,7 @@ describe("AvailabilitySchedulesPage", () => {
     Element.prototype.scrollIntoView = vi.fn();
   });
   beforeEach(() => {
+    scopeVenue.id = "venue-1";
     saveMutate.mockReset().mockResolvedValue({ version: 4, changeId: "chg-1" });
     previewMutate.mockReset().mockResolvedValue({
       focusDate: "2027-05-01",
@@ -212,12 +214,106 @@ describe("AvailabilitySchedulesPage", () => {
       expect(await savedOpenings()).toEqual([960]);
     });
 
+    it("starts a later change from the week running on its start date", async () => {
+      useConfigV2.mockReturnValue({
+        data: {
+          ...CHANGED,
+          config: {
+            ...CHANGED.config,
+            dateExceptions: [{ ...CHANGED.config.dateExceptions[0]!, startsOn: "2027-06-01" }],
+          },
+        },
+        isLoading: false,
+        error: null,
+        refetch: vi.fn(),
+      });
+      renderPage();
+      fireEvent.click(screen.getByRole("button", { name: "Apply starting on a date…" }));
+      fireEvent.change(screen.getByLabelText("Schedule name"), { target: { value: "July" } });
+      fireEvent.change(screen.getByLabelText("Starts on"), { target: { value: "2027-07-01" } });
+      fireEvent.click(screen.getByRole("button", { name: "Schedule change" }));
+      expect(await savedOpenings()).toEqual([960]);
+    });
+
     it("starts a new alternate from the week in force", async () => {
       renderPage();
       fireEvent.click(screen.getByRole("button", { name: "New alternate schedule" }));
       fireEvent.change(screen.getByLabelText("Schedule name"), { target: { value: "Patio" } });
       fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
       expect(await savedOpenings()).toEqual([960]);
+    });
+  });
+
+  describe("while edits are unsaved (#14501)", () => {
+    const DINNER = BASE_V2.config.weeklyScheduleServices[0]!;
+    const withRows = (rows: readonly object[]) => ({
+      ...BASE_V2,
+      version: 5,
+      config: {
+        ...BASE_V2.config,
+        weeklyScheduleServices: [...BASE_V2.config.weeklyScheduleServices, ...rows],
+      },
+    });
+    const refetchAs = (data: unknown) =>
+      useConfigV2.mockReturnValue({ data, isLoading: false, error: null, refetch: vi.fn() });
+    const removeDinner = () => fireEvent.click(screen.getByRole("button", { name: "Remove" }));
+
+    it("saves only the edited service when others were stored meanwhile", async () => {
+      renderPage();
+      removeDinner();
+      refetchAs(withRows([{ ...DINNER, id: "wss-new", weeklyScheduleId: "ws-new" }]));
+      fireEvent.click(screen.getByRole("button", { name: "Apply starting on a date…" }));
+      fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
+      await waitFor(() => expect(saveMutate).toHaveBeenCalledTimes(1));
+      expect(saveMutate.mock.calls[0]![0].body.changes).toEqual({
+        upsert: {},
+        remove: { weeklyScheduleServices: ["wss-1"] },
+      });
+    });
+
+    it("writes to the service someone else stored in the same slot", async () => {
+      renderPage();
+      fireEvent.click(screen.getAllByRole("button", { name: "Edit" })[0]!);
+      fireEvent.click(screen.getByLabelText("Phone"));
+      fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
+      refetchAs({
+        ...BASE_V2,
+        config: { ...BASE_V2.config, weeklyScheduleServices: [{ ...DINNER, id: "wss-theirs" }] },
+      });
+      fireEvent.click(screen.getByRole("button", { name: "Apply starting on a date…" }));
+      fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
+      await waitFor(() => expect(saveMutate).toHaveBeenCalledTimes(1));
+      expect(saveMutate.mock.calls[0]![0].body.changes).toEqual({
+        upsert: {
+          weeklyScheduleServices: [
+            expect.objectContaining({ id: "wss-theirs", bookingTypes: ["online"] }),
+          ],
+        },
+        remove: {},
+      });
+    });
+
+    it("leaves them behind when the venue is switched", () => {
+      renderPage();
+      removeDinner();
+      expect(screen.getByRole("button", { name: "Save changes" })).toBeInTheDocument();
+      scopeVenue.id = "venue-2";
+      fireEvent.click(screen.getByRole("button", { name: "Apply starting on a date…" }));
+      expect(screen.queryByRole("button", { name: "Save changes" })).not.toBeInTheDocument();
+    });
+
+    it("copies the week as shown into the next dated change", async () => {
+      refetchAs(withRows([{ ...DINNER, id: "wss-tue", weekday: 2, opensAt: 1050 }]));
+      renderPage();
+      fireEvent.click(screen.getAllByRole("button", { name: "Remove" })[0]!);
+      fireEvent.click(screen.getByRole("button", { name: "Apply starting on a date…" }));
+      fireEvent.change(screen.getByLabelText("Schedule name"), { target: { value: "Autumn" } });
+      fireEvent.click(screen.getByRole("button", { name: "Schedule change" }));
+      await waitFor(() => expect(saveMutate).toHaveBeenCalledTimes(1));
+      const { upsert } = saveMutate.mock.calls[0]![0].body.changes;
+      expect(upsert.weeklyScheduleServices).toEqual([
+        expect.objectContaining({ weekday: 2, opensAt: 1050 }),
+      ]);
     });
   });
 
