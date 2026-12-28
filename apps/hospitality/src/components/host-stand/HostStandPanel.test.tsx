@@ -137,8 +137,12 @@ describe("HostStandPanel", () => {
       expect(screen.queryByText("Late")).toBeNull();
     });
 
-    it("stays listed while the party before it still has the table", () => {
-      lateAt("2026-12-15T17:59:00Z", "OCCUPIED", "2026-12-15T16:20:00Z", [partyBefore]);
+    it.each([
+      ["party", partyBefore],
+      ["joined party", { ...partyBefore, tableId: "t0", combinedTableIds: ["t0", "t1"] }],
+      ["finished party", { ...partyBefore, status: "COMPLETED" as const }],
+    ])("stays listed while the %s before it still has the table", (_, before) => {
+      lateAt("2026-12-15T17:59:00Z", "OCCUPIED", "2026-12-15T16:20:00Z", [before]);
       expect(screen.getByText("Late")).toBeTruthy();
     });
 

@@ -84,8 +84,8 @@ export function HostStandPanel({
           const takenAt = Date.parse(table?.updatedAt ?? r.startTime);
           return reservations.some(
             (before) =>
-              before.status === "CONFIRMED" &&
-              before.tableId === r.tableId &&
+              (before.status === "CONFIRMED" || before.status === "COMPLETED") &&
+              (before.tableId === r.tableId || before.combinedTableIds?.includes(r.tableId)) &&
               Date.parse(before.startTime) < at &&
               Math.abs(takenAt - Date.parse(before.startTime)) < Math.abs(takenAt - at)
           );
