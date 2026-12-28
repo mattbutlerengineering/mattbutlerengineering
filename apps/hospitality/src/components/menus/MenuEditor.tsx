@@ -15,6 +15,7 @@ import {
 } from "@mattbutlerengineering/rialto";
 import { ErrorRetryBanner } from "../ErrorRetryBanner";
 import { describeApiError } from "../../lib/describe-api-error.js";
+import { appUrl } from "../../lib/host-brand.js";
 import {
   useCreateItem,
   useCreateSection,
@@ -190,7 +191,7 @@ export function MenuEditor({
       />
 
       <MenuQrDownload
-        url={`${window.location.origin}/menu/${venueSlug}/${menu.slug}`}
+        url={appUrl(`/menu/${venueSlug}/${menu.slug}`)}
         active={menu.status === "ACTIVE"}
         menuSlug={menu.slug}
       />

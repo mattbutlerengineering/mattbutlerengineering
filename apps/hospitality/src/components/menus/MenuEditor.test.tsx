@@ -18,6 +18,10 @@ const api = vi.hoisted(() => ({
   reorderItems: vi.fn(),
 }));
 
+const toDataURL = vi.hoisted(() => vi.fn(async () => "data:image/png;base64,"));
+
+vi.mock("qrcode", () => ({ default: { toDataURL, toString: vi.fn() } }));
+
 vi.mock("../../hooks/useApiClient.js", () => ({
   useApiClient: vi.fn(() => ({ menus: api })),
 }));
@@ -105,6 +109,19 @@ describe("MenuEditor", () => {
     renderEditor();
 
     expect(await screen.findByRole("button", { name: "Download QR" })).toBeInTheDocument();
+  });
+
+  it("encodes the guest page under the app's basename in the QR code", async () => {
+    renderEditor();
+
+    await userEvent.click(await screen.findByRole("button", { name: "Download QR" }));
+
+    await waitFor(() =>
+      expect(toDataURL).toHaveBeenCalledWith(
+        `${window.location.origin}/hospitality/menu/oak-table/dinner`,
+        expect.anything()
+      )
+    );
   });
 
   it("marks a dish sold out immediately and sends SOLD_OUT", async () => {
