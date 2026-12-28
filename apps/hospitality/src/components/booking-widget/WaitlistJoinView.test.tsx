@@ -330,6 +330,25 @@ describe("WaitlistJoinView", () => {
     });
   });
 
+  it("tells the guest what to do when staff have paused the list (#14447)", async () => {
+    mockApi.publicVenue.joinWaitlist.mockRejectedValue(
+      new ApiClientError(
+        { type: "about:blank", title: "Conflict", status: 409, detail: "server wording" },
+        "POST",
+        "/public/v1/venues/test-venue/waitlist"
+      )
+    );
+
+    render(<WaitlistJoinView {...DEFAULT_PROPS} />);
+    fireEvent.change(screen.getByTestId("input-name"), { target: { value: "Jane Doe" } });
+    fireEvent.change(screen.getByTestId("input-phone"), { target: { value: "+15551234567" } });
+    fireEvent.click(screen.getByText(/Join Waitlist/i));
+
+    expect(await screen.findByTestId("alert")).toHaveTextContent(
+      "The waitlist is closed right now. Go back to choose another date or party size, or contact the venue."
+    );
+  });
+
   it("shows error alert on API failure", async () => {
     mockApi.publicVenue.joinWaitlist.mockRejectedValue(
       new ApiClientError(

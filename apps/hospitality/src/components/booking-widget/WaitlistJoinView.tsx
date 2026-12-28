@@ -7,6 +7,7 @@ import {
   type SlotAlertResponse,
 } from "@mbe/types";
 import { Button, Input, Alert, Text, Heading, Checkbox } from "@mattbutlerengineering/rialto";
+import { ApiClientError } from "@mbe/api-client";
 import { describeApiError } from "../../lib/describe-api-error.js";
 import { manageSlotAlertUrl } from "../../lib/host-brand.js";
 import { isValidGuestEmail } from "./guest-email.js";
@@ -199,7 +200,11 @@ export function WaitlistJoinView({
         });
         onJoined(result);
       } catch (err) {
-        setSubmitError(describeApiError(err, t).detail);
+        setSubmitError(
+          err instanceof ApiClientError && err.statusCode === 409
+            ? t("bookingWidget.waitlist.closed")
+            : describeApiError(err, t).detail
+        );
       } finally {
         submittingRef.current = false;
         setIsLoading(false);

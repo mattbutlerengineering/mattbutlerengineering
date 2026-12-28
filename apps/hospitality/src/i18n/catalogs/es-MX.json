@@ -2193,6 +2193,7 @@
       "invalidPhone": "Ingresa un número de teléfono válido.",
       "nameRequired": "Escribe tu nombre para que el restaurante sepa a quién esperar.",
       "phoneRequired": "Escribe un número de teléfono para avisarte por mensaje cuando tu mesa esté lista.",
+      "closed": "La lista de espera está cerrada en este momento. Regresa para elegir otra fecha u otro número de personas, o contacta al restaurante.",
       "phoneRequiredNoSms": "Escribe un número de teléfono para que el restaurante pueda contactarte si es necesario.",
       "joining": "Uniéndote...",
       "join": "Unirse a la lista de espera",

@@ -2146,6 +2146,7 @@
       "invalidPhone": "Please enter a valid phone number.",
       "nameRequired": "Enter your name so the venue knows who to expect.",
       "phoneRequired": "Enter a phone number so we can text you when your table is ready.",
+      "closed": "The waitlist is closed right now. Go back to choose another date or party size, or contact the venue.",
       "phoneRequiredNoSms": "Enter a phone number so the venue can reach you if needed.",
       "joining": "Joining...",
       "join": "Join Waitlist",

@@ -93,7 +93,13 @@ export const publicWaitlistRoutes: FastifyPluginAsync = async (fastify) => {
       if (await waitlistService.isPaused(venue.id)) {
         return reply
           .code(409)
-          .send(createProblemDetails(409, "Conflict", "The waitlist is closed right now."));
+          .send(
+            createProblemDetails(
+              409,
+              "Conflict",
+              "The waitlist is closed right now. Choose another date or party size, or contact the venue."
+            )
+          );
       }
 
       // Always join under the venue resolved from the trusted slug — never the
