@@ -20,7 +20,7 @@ import {
   withProposalContext,
   type DescribeProposal,
 } from "./gen-proposal-context.js";
-import { reservationChanges } from "./gen-reservation-changes.js";
+import { movesTime, reservationChanges } from "./gen-reservation-changes.js";
 import { createAvailabilityTools } from "./gen-agent-availability-tools.js";
 import { createExplainAvailabilityTools } from "./gen-agent-explain-availability-tool.js";
 import { createBriefingTools } from "./gen-agent-briefing-tools.js";
@@ -62,7 +62,7 @@ import {
 import { runWrite } from "./gen-write-outcome.js";
 import { withUndoReport, withUndoSnapshot, type UndoSource } from "./gen-undo-window.js";
 import type { UndoTokenStore } from "../lib/gen-undo-store.js";
-import { currentServiceDayOf, listDayReservations } from "../lib/tonight.js";
+import { currentServiceDayOf, listDayReservations, serviceDaysOf } from "../lib/tonight.js";
 import type { TableStatus } from "@mbe/types";
 import type { RunOnce } from "./gen-confirmed-runs.js";
 
@@ -838,10 +838,11 @@ export function createAgentTools(
               }
             }
             if (!window) return { error: UNREADABLE_TIME };
+            const serviceDayOf = await serviceDaysOf(api, venueId, timeZone);
             steps.sending("lookup_reservation");
             const reservation = await api.reservations.create({
               guestName,
-              date,
+              date: serviceDayOf(window.start) ?? date,
               startTime: window.start,
               endTime: window.end,
               partySize,
@@ -887,7 +888,8 @@ export function createAgentTools(
               updates,
               timeZone,
               reservationWindow,
-              UNREADABLE_TIME
+              UNREADABLE_TIME,
+              movesTime(updates) ? await serviceDaysOf(api, venueId, timeZone) : undefined
             );
             if ("error" in changes) return changes;
             const prior = found.reservation;
