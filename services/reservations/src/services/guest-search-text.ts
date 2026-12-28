@@ -8,17 +8,26 @@ function foldName(text: string): string {
   return text.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "");
 }
 
+/** Fewer digits than this are part of a number, such as its last four. */
+const MIN_WHOLE_PHONE_DIGITS = 7;
+
 /**
- * The typed phone digits as every stored form holds them, or null for too few to mean a phone.
- * Leading zeros go: "07700…" is "+447700…" when dialled inside the country, and "0044…" is "+44…"
- * (#14569).
+ * The typed phone digits as every stored form holds them, or null for too few to mean a phone. A
+ * whole number loses its leading zeros: "07700…" is "+447700…" when dialled inside the country, and
+ * "0044…" is "+44…" (#14569). Part of a number is matched as typed.
  */
 function phoneSearchDigits(query: string): string | null {
-  const digits = query.replace(/\D/g, "").replace(/^0+/, "");
-  return digits.length >= 3 ? digits : null;
+  const digits = query.replace(/\D/g, "");
+  if (digits.length < 3) return null;
+  return digits.length < MIN_WHOLE_PHONE_DIGITS ? digits : digits.replace(/^0+/, "") || digits;
 }
 
-/** Ids of guests whose accented name matches once its accents are dropped. */
+/** Prisma passes these to LIKE as they are, where "%" and "_" would match anything. */
+function escapeLike(text: string): string {
+  return text.replace(/[\\%_]/g, "\\$&");
+}
+
+/** Ids of guests whose accented name matches once its accents are dropped, latest visitors first. */
 function accentedNameMatches(
   tx: Prisma.TransactionClient,
   venueId: string,
@@ -29,6 +38,7 @@ function accentedNameMatches(
     WHERE venue_id = ${venueId}
       AND octet_length(name) <> char_length(name)
       AND strpos(lower(regexp_replace(normalize(name, NFD), '[\\u0300-\\u036f]', '', 'g')), ${folded}) > 0
+    ORDER BY last_visit DESC NULLS LAST, name
     LIMIT ${MAX_ACCENT_MATCHES}`;
 }
 
@@ -45,10 +55,10 @@ export async function guestTextMatch(
   const accented = await inVenue((tx) => accentedNameMatches(tx, venueId, folded));
   return {
     OR: [
-      { name: { contains: query, mode: "insensitive" } },
-      { name: { contains: folded, mode: "insensitive" } },
-      { email: { contains: query, mode: "insensitive" } },
-      { phone: { contains: query } },
+      { name: { contains: escapeLike(query), mode: "insensitive" } },
+      { name: { contains: escapeLike(folded), mode: "insensitive" } },
+      { email: { contains: escapeLike(query), mode: "insensitive" } },
+      { phone: { contains: escapeLike(query) } },
       ...(phoneDigits ? [{ phone: { contains: phoneDigits } }] : []),
       ...(accented.length > 0 ? [{ id: { in: accented.map((guest) => guest.id) } }] : []),
     ],

@@ -42,6 +42,14 @@ describe.skipIf(!DATABASE_URL)("guest search (real Postgres)", () => {
           { venueId, name: "Jane Doe", phone: "+447700900123" },
           { venueId, name: "Tom Hall", phone: "07700900456" },
           { venueId, name: "100% Fun" },
+          { venueId, name: "Last Four", phone: "+15550000789" },
+          { venueId, name: "Middle Digits", phone: "+17892223333" },
+          ...Array.from({ length: 1000 }, (_, i) => ({
+            venueId,
+            name: `Zoé ${i}`,
+            lastVisit: new Date("2020-01-01T19:00:00Z"),
+          })),
+          { venueId, name: "Zoé Recent", lastVisit: new Date("2026-01-01T19:00:00Z") },
         ],
       });
     });
@@ -79,6 +87,13 @@ describe.skipIf(!DATABASE_URL)("guest search (real Postgres)", () => {
     expect(await found(query)).toEqual(names);
   });
 
+  it("lists the latest visitor first when very many accented names match", async () => {
+    const { data } = await runWithVenueContext(venueId, () =>
+      guestService.search({ venueId, query: "zoe" })
+    );
+    expect(data[0]?.name).toBe("Zoé Recent");
+  });
+
   it.each([
     ["07700 900123", ["Jane Doe"]],
     ["(07700) 900123", ["Jane Doe"]],
@@ -86,6 +101,7 @@ describe.skipIf(!DATABASE_URL)("guest search (real Postgres)", () => {
     ["+44 7700 900123", ["Jane Doe"]],
     ["07700900456", ["Tom Hall"]],
     ["7700 900", ["Jane Doe", "Tom Hall"]],
+    ["0789", ["Last Four"]],
   ])("finds a phone typed as %j", async (query, names) => {
     expect(await found(query)).toEqual(names);
   });
