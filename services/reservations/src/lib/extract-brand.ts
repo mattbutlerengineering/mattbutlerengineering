@@ -4,6 +4,8 @@
  * page with nothing usable yields empty lists so the UI falls back to manual.
  */
 
+import { decodeAmpersands } from "./html-attribute.js";
+
 export type ColorSource = "css-variable" | "theme-color" | "frequent";
 
 export interface ColorCandidate {
@@ -109,16 +111,20 @@ function firstColor(text: string): string | null {
 function extractFonts(html: string): string[] {
   const fonts: string[] = [];
   for (const link of html.match(/<link\b[^>]*>/gi) ?? []) {
-    const href = /href\s*=\s*["']([^"']+)["']/i.exec(link)?.[1];
-    if (!href || !/fonts\.googleapis\.com/i.test(href)) continue;
-    for (const m of href.matchAll(/[?&]family=([^&:;"']+)/g)) {
-      let name: string;
+    const href = decodeAmpersands(/href\s*=\s*["']([^"']+)["']/i.exec(link)?.[1] ?? "");
+    if (!/fonts\.googleapis\.com/i.test(href)) continue;
+    for (const m of href.matchAll(/[?&]family=([^&]+)/g)) {
+      let families: string;
       try {
-        name = decodeURIComponent(m[1]!.replace(/\+/g, " "));
+        families = decodeURIComponent(m[1]!.replace(/\+/g, " "));
       } catch {
         continue;
       }
-      if (FONT_ALLOW_LIST.includes(name) && !fonts.includes(name)) fonts.push(name);
+      // The older form joins families with "|"; weights follow a ":" in both.
+      for (const family of families.split("|")) {
+        const name = family.split(":")[0]!;
+        if (FONT_ALLOW_LIST.includes(name) && !fonts.includes(name)) fonts.push(name);
+      }
     }
   }
   return fonts;
@@ -126,7 +132,7 @@ function extractFonts(html: string): string[] {
 
 function attr(tag: string, name: string): string | undefined {
   for (const m of tag.matchAll(/([\w:-]+)\s*=\s*["']([^"']*)["']/g)) {
-    if (m[1]!.toLowerCase() === name) return m[2];
+    if (m[1]!.toLowerCase() === name) return decodeAmpersands(m[2]!);
   }
   return undefined;
 }

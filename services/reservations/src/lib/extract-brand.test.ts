@@ -64,3 +64,22 @@ describe("extractBrand", () => {
     expect(extractBrand("<html></html>", [css]).colors).toEqual([]);
   });
 });
+
+describe("extractBrand links as real sites write them (#14633)", () => {
+  const fonts = (query: string) =>
+    extractBrand(`<link rel="stylesheet" href="https://fonts.googleapis.com/${query}">`, []).fonts;
+
+  it.each([
+    "css2?family=Playfair+Display:wght@700&amp;family=Lato&amp;display=swap",
+    "css2?family=Playfair+Display&#038;family=Lato",
+    "css?family=Playfair+Display:400,700|Lato:400",
+    "css?family=Playfair+Display%7CLato&amp;ver=6.1",
+  ])("offers both fonts of %s", (query) => {
+    expect(fonts(query)).toEqual(["Playfair Display", "Lato"]);
+  });
+
+  it("reads an escaped & in a logo address", () => {
+    const html = `<meta property="og:image" content="https://cdn.test/logo.png?w=200&amp;h=80">`;
+    expect(extractBrand(html, []).logos).toEqual(["https://cdn.test/logo.png?w=200&h=80"]);
+  });
+});

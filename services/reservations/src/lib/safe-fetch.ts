@@ -8,6 +8,7 @@
 import { lookup as dnsLookup } from "node:dns/promises";
 import { request as httpsRequest } from "node:https";
 import { isIP } from "node:net";
+import { decodeAmpersands } from "./html-attribute.js";
 
 export type SafeFetchErrorCode = "blocked" | "timeout" | "too_large" | "bad_scheme" | "unreachable";
 
@@ -204,7 +205,7 @@ function stylesheetHrefs(html: string, base: URL): string[] {
   for (const tag of html.match(/<link\b[^>]*>/gi) ?? []) {
     if (!/\brel\s*=\s*["']?[^"'>]*\bstylesheet\b/i.test(tag)) continue;
     const href = /\bhref\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i.exec(tag);
-    const value = href?.[1] ?? href?.[2] ?? href?.[3];
+    const value = decodeAmpersands(href?.[1] ?? href?.[2] ?? href?.[3] ?? "");
     if (!value) continue;
     if (URL.canParse(value, base)) out.push(new URL(value, base).href);
     if (out.length >= MAX_STYLESHEETS) break;
@@ -241,9 +242,10 @@ export async function safeFetchPage(
   const ms = deps.timeoutMs ?? DEFAULT_TIMEOUT_MS;
   // Validate the scheme before any network work.
   parseHttps(rawUrl);
-  return withDeadline(ms, async (signal) => {
-    const page = await fetchText(rawUrl, deps, signal, max);
-    const stylesheets: FetchedPage["stylesheets"] = [];
+  let page: Awaited<ReturnType<typeof fetchText>> | undefined;
+  const stylesheets: FetchedPage["stylesheets"] = [];
+  const read = async (signal: AbortSignal) => {
+    page = await fetchText(rawUrl, deps, signal, max);
     for (const href of stylesheetHrefs(page.text, page.finalUrl)) {
       try {
         const css = await fetchText(href, deps, signal, max);
@@ -253,8 +255,14 @@ export async function safeFetchPage(
         // A bad stylesheet never fails the page.
       }
     }
-    return { finalUrl: page.finalUrl.href, html: page.text, stylesheets };
-  });
+  };
+  try {
+    await withDeadline(ms, read);
+  } catch (e) {
+    // Out of time on a stylesheet: the page and the ones already read still stand.
+    if (!page) throw e;
+  }
+  return { finalUrl: page!.finalUrl.href, html: page!.text, stylesheets };
 }
 
 const defaultDeps: SafeFetchDeps = {
