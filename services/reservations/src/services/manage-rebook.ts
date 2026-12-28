@@ -168,10 +168,16 @@ export async function rebookVenueCancelled(
   if (!offer) return { ok: false, reason: "offer-unavailable" };
 
   const sessionId = randomUUID();
-  const held = await deps.createHold(
-    { venueId, date: offer.date, time: offer.startTime, partySize: reservation.partySize },
-    sessionId
-  );
+  const slot = {
+    venueId,
+    date: offer.date,
+    time: offer.startTime,
+    partySize: reservation.partySize,
+  };
+  // The offers do not look at sections, so a full one falls back to any table (#14402).
+  const sectionId = reservation.preferredSectionId;
+  const inSection = sectionId ? await deps.createHold({ ...slot, sectionId }, sessionId) : null;
+  const held = inSection?.success ? inSection : await deps.createHold(slot, sessionId);
   if (!held.success) return rebookRefusal(held.refusal);
 
   try {
