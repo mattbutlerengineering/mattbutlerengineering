@@ -342,6 +342,7 @@ describe("guest MCP read tools (#13692)", () => {
           depositType: "per_person",
           amountCents: 3_000,
           estimatedDepositCents: 12_000,
+          estimatedDeposit: "120.00",
           exceedsMaxDepositMandate: true,
           maxDepositCents: 10_000,
           currencyCode: "USD",
@@ -426,6 +427,10 @@ describe("guest MCP read tools (#13692)", () => {
         ianaTimezone: "America/New_York",
         currencyCode: "USD",
         operatingHours: VENUE_CONFIG.operatingHours,
+      });
+      // The price as guests read it, beside the minor-unit count callers already have (#14597).
+      expect(data).toMatchObject({
+        menus: [{ sections: [{ items: [{ price: "34.00", priceCents: 3_400 }] }] }],
       });
       const knowledge = data.knowledge as Array<Record<string, unknown>>;
       expect(knowledge).toHaveLength(1);

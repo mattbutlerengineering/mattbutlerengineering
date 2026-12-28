@@ -1,7 +1,7 @@
 import type { FastifyBaseLogger } from "fastify";
 import type { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
-import { createAgentTools } from "./gen-agent-tools.js";
+import { UNREADABLE_TIME, createAgentTools, reservationWindow } from "./gen-agent-tools.js";
 import {
   TablesField,
   UntilField,
@@ -16,8 +16,9 @@ import {
   closureReadFailure,
   spanText,
 } from "./gen-agent-closure-support.js";
-import { serviceDayFrom } from "../lib/tonight.js";
-import { refusalOf, type ApiClient } from "./gen-tool-support.js";
+import { movesTime, reservationChanges } from "./gen-reservation-changes.js";
+import { serviceDayFrom, serviceDaysOf } from "../lib/tonight.js";
+import { localTimeIn, refusalOf, todayIn, type ApiClient } from "./gen-tool-support.js";
 import { startMcpCall, withoutErrorObjects } from "./mcp-call-log.js";
 import { captureMcpToolError } from "./mcp-sentry.js";
 import { mcpResult, mcpToolTitle } from "./mcp-result.js";
@@ -79,7 +80,14 @@ const failure = (err: unknown, what: string): { error: string; refused?: true } 
     : { error: `Couldn't ${what} right now. Nothing was changed.` };
 };
 
-async function previewModify({ api, venueId }: Ctx, input: Input): Promise<Preview> {
+/** A booking's date and times on the venue's own clock, which is how staff know it. */
+const localSpan = (startTime: string, endTime: string, timeZone: string) => ({
+  localDate: todayIn(timeZone, new Date(startTime)),
+  localStartTime: localTimeIn(startTime, timeZone),
+  localEndTime: localTimeIn(endTime, timeZone),
+});
+
+async function previewModify({ api, venueId, timeZone }: Ctx, input: Input): Promise<Preview> {
   const changes = Object.fromEntries(
     MOVE_KEYS.filter((k) => input[k] !== undefined).map((k) => [k, input[k]])
   );
@@ -97,18 +105,36 @@ async function previewModify({ api, venueId }: Ctx, input: Input): Promise<Previ
         error: "That reservation does not belong to this venue. Nothing was changed.",
       };
     }
+    // Worked out as the save will, so what is approved is what is written.
+    const planned = reservationChanges(
+      r,
+      changes,
+      timeZone,
+      reservationWindow,
+      UNREADABLE_TIME,
+      movesTime(changes) ? await serviceDaysOf(api, venueId, timeZone) : undefined
+    );
+    if ("error" in planned) return { refused: true, error: planned.error };
+    const { startTime, endTime } = planned.update;
+    const becomes =
+      typeof startTime === "string" && typeof endTime === "string"
+        ? { becomes: localSpan(startTime, endTime, timeZone) }
+        : {};
     return {
       preview: {
         action: "Move a booking",
         reservationId: r.id,
         guestName: r.guestName,
+        timeZone,
         current: {
+          ...localSpan(r.startTime, r.endTime, timeZone),
           startTime: r.startTime,
           endTime: r.endTime,
           partySize: r.partySize,
           tableId: r.tableId,
         },
         changes,
+        ...becomes,
       },
     };
   } catch (err) {

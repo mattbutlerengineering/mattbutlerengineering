@@ -2,8 +2,10 @@ import { tool } from "ai";
 import type { ToolSet } from "ai";
 import { z } from "zod";
 import type { FastifyBaseLogger } from "fastify";
+import { phoneSearchForms } from "@mbe/types";
 import {
   NO_VENUE,
+  calledBy,
   failureLog,
   localDateTimeIn,
   localTimeIn,
@@ -153,6 +155,14 @@ function recentWinBack(g: { lastWinBackAt?: string | null; winBackAttemptedAt?: 
 
 const sameText = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
 
+/** Whether `contact` is the guest's email, or their phone or part of it in any format. */
+function hasContact(guest: Guest, contact: string): boolean {
+  if (guest.email && sameText(guest.email, contact)) return true;
+  if (contact.includes("@")) return false;
+  const phone = guest.phone?.replace(/\D/g, "") ?? "";
+  return phoneSearchForms(contact).some((digits) => phone.includes(digits));
+}
+
 /**
  * The one guest called `name` at the venue, told apart by `contact` (phone or email)
  * when two share it. Never a guess, and never a new guest.
@@ -165,10 +175,9 @@ async function findGuest(
 ): Promise<{ guest: Guest } | { error: string }> {
   const { data } = await api.guests.search({ venueId, query: name });
   // The search is venue-scoped; a record from another venue is refused all the same.
-  const named = data.filter((g) => g.venueId === venueId && sameText(g.name, name));
-  const matches = contact
-    ? named.filter((g) => [g.email, g.phone].some((c) => c && sameText(c, contact)))
-    : named;
+  const own = data.filter((g) => g.venueId === venueId);
+  const reachable = contact ? own.filter((g) => hasContact(g, contact)) : own;
+  const matches = calledBy(name, reachable, (g) => g.name);
   if (matches.length === 1) return { guest: matches[0]! };
   if (matches.length === 0) {
     return {
@@ -438,7 +447,7 @@ export function createGuestTools(
             if (!venueId) return NO_VENUE;
             log.info({ venueId }, "send_win_back tool called");
             const lapsing = await api.guests.getLapsing(venueId);
-            const matches = lapsing.filter((g) => sameText(g.name, guest));
+            const matches = calledBy(guest, lapsing, (g) => g.name);
             if (matches.length !== 1) {
               return {
                 error:

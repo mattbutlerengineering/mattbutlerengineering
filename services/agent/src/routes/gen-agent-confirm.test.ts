@@ -247,6 +247,38 @@ describe("POST /api/gen/agent/confirm (#12940)", () => {
     });
   });
 
+  it("puts a moved booking back on all its joined tables on Undo (#14596)", async () => {
+    await build();
+    const booked = await api.reservations.get("r1");
+    api.reservations.get.mockResolvedValue({
+      ...booked,
+      tableId: "t1",
+      combinationId: "c1",
+      combinedTableIds: ["t1", "t2"],
+    });
+
+    const res = await post({
+      venueId: "v1",
+      timeZone: "UTC",
+      actionConfirm: {
+        actionId: "act-mod-joined",
+        toolName: "modify_reservation",
+        toolInput: { reservationId: "r1", tableId: "t9" },
+      },
+    });
+    await app.inject({
+      method: "POST",
+      url: "/api/gen/agent/undo",
+      headers: AUTH,
+      payload: { venueId: "v1", undoToken: res.json().undoToken },
+    });
+
+    expect(api.reservations.update).toHaveBeenLastCalledWith("r1", {
+      tableId: "t1",
+      combinationId: "c1",
+    });
+  });
+
   it("returns localized deterministic summaries across en-US, es-MX, and fr-CA", async () => {
     await build();
 
