@@ -86,25 +86,20 @@ function activeReservationForTable(
       (r.tableId === tableId || r.combinedTableIds?.includes(tableId)) &&
       (r.status === "CONFIRMED" || r.status === "PENDING")
   );
+  const nearest = (bookings: readonly Reservation[], to: number): Reservation | null =>
+    [...bookings].sort(
+      (a, b) => Math.abs(Date.parse(a.startTime) - to) - Math.abs(Date.parse(b.startTime) - to)
+    )[0] ?? null;
+
   const nowMs = now.getTime();
-  const relevant =
-    status === "OCCUPIED"
-      ? active
-      : active.filter(
-          (r) => !r.leftTableIds?.includes(tableId) && !(Date.parse(r.endTime) < nowMs)
-        );
-  if (relevant.length === 0) return null;
-  const current = relevant.filter((r) => {
-    const start = Date.parse(r.startTime);
-    const end = Date.parse(r.endTime);
-    return !Number.isNaN(start) && !Number.isNaN(end) && start <= nowMs && nowMs <= end;
-  });
   // An occupied table belongs to the booking that starts nearest to when it was taken.
-  const takenAt = status === "OCCUPIED" ? Date.parse(updatedAt) : NaN;
-  const from = Number.isNaN(takenAt) ? nowMs : takenAt;
-  return [...(current.length > 0 ? current : relevant)].sort(
-    (a, b) => Math.abs(Date.parse(a.startTime) - from) - Math.abs(Date.parse(b.startTime) - from)
-  )[0]!;
+  if (status === "OCCUPIED") return nearest(active, Date.parse(updatedAt) || nowMs);
+
+  const expected = active.filter(
+    (r) => !r.leftTableIds?.includes(tableId) && !(Date.parse(r.endTime) < nowMs)
+  );
+  const underway = expected.filter((r) => Date.parse(r.startTime) <= nowMs);
+  return nearest(underway.length > 0 ? underway : expected, nowMs);
 }
 
 /**

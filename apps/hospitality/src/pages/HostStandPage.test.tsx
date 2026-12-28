@@ -987,6 +987,14 @@ describe("HostStandPage", () => {
         expect(drawer().getByText("Walk In")).toBeInTheDocument();
       });
 
+      it("shows a guest seated before their time, not the party that left before them", async () => {
+        const early = { id: "r2", startTime: at(15), endTime: at(105), guestName: "Early Guest" };
+        await open([guest({ startTime: at(-75), endTime: at(75) }), guest(early)], {
+          t1: { status: "OCCUPIED", updatedAt: at(-5) },
+        });
+        expect(drawer().getByText("Early Guest")).toBeInTheDocument();
+      });
+
       it("shows the late guest who sits there, not the one due after them", async () => {
         const due = { id: "r2", startTime: at(-2), endTime: at(88), guestName: "Due Next" };
         await open([guest({ startTime: at(-60), endTime: at(5) }), guest(due)], {
