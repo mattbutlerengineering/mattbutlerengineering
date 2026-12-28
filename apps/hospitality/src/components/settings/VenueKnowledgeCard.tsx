@@ -25,6 +25,7 @@ import {
   useUpdateVenueKnowledgeEntry,
   useVenueKnowledgeEntries,
 } from "../../hooks/useVenueKnowledge.js";
+import { ErrorRetryBanner } from "../ErrorRetryBanner.js";
 import { describeApiError } from "../../lib/describe-api-error.js";
 import styles from "./VenueKnowledgeCard.module.css";
 
@@ -69,7 +70,10 @@ export function VenueKnowledgeCard() {
 
 function VenueKnowledgeForm({ venueId }: { venueId: string }) {
   const { t } = useTranslation();
-  const { data: entries = [], isLoading } = useVenueKnowledgeEntries({ venueId });
+  const knowledge = useVenueKnowledgeEntries({ venueId });
+  const entries = knowledge.data ?? [];
+  const loadFailure =
+    knowledge.error && !knowledge.data ? describeApiError(knowledge.error, t) : null;
   const createEntry = useCreateVenueKnowledgeEntry();
   const updateEntry = useUpdateVenueKnowledgeEntry();
   const deleteEntry = useDeleteVenueKnowledgeEntry();
@@ -172,7 +176,14 @@ function VenueKnowledgeForm({ venueId }: { venueId: string }) {
             {t("settings.knowledge.description")}
           </Text>
 
-          {isLoading ? null : entries.length === 0 ? (
+          {loadFailure ? (
+            <ErrorRetryBanner
+              title={t("settings.knowledge.loadError")}
+              error={loadFailure.detail}
+              details={loadFailure.raw}
+              onRetry={() => void knowledge.refetch()}
+            />
+          ) : knowledge.isLoading ? null : entries.length === 0 ? (
             <Text variant="caption" color="secondary">
               {t("settings.knowledge.empty")}
             </Text>

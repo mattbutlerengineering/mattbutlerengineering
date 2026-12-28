@@ -5837,6 +5837,7 @@
       "title": "Base de conocimiento del local",
       "description": "Políticas compartidas, preguntas frecuentes, notas del menú y guías de turno para este local. Las entradas marcadas como Visible para clientes pueden compartirse con los comensales; Solo personal permanece interno.",
       "empty": "Aún no hay entradas en la base de conocimiento.",
+      "loadError": "No se pudo cargar la base de conocimiento",
       "titleLabel": "Título de la entrada",
       "contentLabel": "Detalles",
       "editTitleLabel": "Editar título",

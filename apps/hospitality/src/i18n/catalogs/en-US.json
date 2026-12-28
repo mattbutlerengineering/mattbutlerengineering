@@ -5705,6 +5705,7 @@
       "title": "Venue knowledge base",
       "description": "Shared policies, FAQs, menu notes, and shift playbooks for this venue. Entries marked Guest-visible may be shared with guests; Staff-only entries stay internal.",
       "empty": "No venue knowledge entries yet.",
+      "loadError": "Couldn't load your venue knowledge",
       "titleLabel": "Entry title",
       "contentLabel": "Details",
       "editTitleLabel": "Edit title",

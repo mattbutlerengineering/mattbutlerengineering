@@ -5837,6 +5837,7 @@
       "title": "Base de connaissances de l’établissement",
       "description": "Politiques partagées, FAQ, notes sur le menu et guides de quart pour cet établissement. Les entrées marquées Visible pour les clients peuvent être partagées avec les clients; Personnel seulement demeure interne.",
       "empty": "Aucune entrée dans la base de connaissances pour le moment.",
+      "loadError": "Impossible de charger la base de connaissances",
       "titleLabel": "Titre de l’entrée",
       "contentLabel": "Détails",
       "editTitleLabel": "Modifier le titre",
