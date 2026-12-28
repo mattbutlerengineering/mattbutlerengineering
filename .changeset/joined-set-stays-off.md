@@ -3,4 +3,4 @@
 "@mbe/hospitality": patch
 ---
 
-A joined set can no longer be switched back on while one of its tables is deleted or off the active floor plan, and the list shows it as switched off as soon as the table is deleted.
+A joined set that can no longer be offered, because its tables are deleted or off the active floor plan, can no longer be switched back on, and the reason is shown. The list shows a set as switched off as soon as one of its tables is deleted.

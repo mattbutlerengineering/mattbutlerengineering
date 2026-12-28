@@ -46,6 +46,7 @@ export type TableCombinationWriteError =
   | "too_few_tables"
   | "invalid_seats"
   | "tables_not_found"
+  | "tables_unavailable"
   | "duplicate_name"
   | "not_found"
   | "has_upcoming_bookings";
@@ -210,15 +211,14 @@ export const tableCombinationService = {
           });
         }
 
-        // A deleted table leaves its sets switched off; they stay off while a table is missing.
+        // Deleting a table switches its sets off; one that could no longer be offered stays off.
         if (data.isActive === true && !existing.isActive && distinctTableIds === undefined) {
           const memberIds = existing.members.map((m) => m.tableId);
-          if (memberIds.length < 2) return { ok: false as const, error: "too_few_tables" as const };
           const bookable = await tx.table.count({
             where: { ...bookableTableWhere(venueId), id: { in: memberIds } },
           });
-          if (bookable !== memberIds.length) {
-            return { ok: false as const, error: "tables_not_found" as const };
+          if (memberIds.length < 2 || bookable !== memberIds.length) {
+            return { ok: false as const, error: "tables_unavailable" as const };
           }
         }
 

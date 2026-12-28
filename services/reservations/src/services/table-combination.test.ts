@@ -284,13 +284,13 @@ describe("tableCombinationService", () => {
 
   describe("switching a set back on (#14434)", () => {
     it.each([
-      ["a deleted table", [{ tableId: "t1" }], 1, "too_few_tables"],
-      ["a table off the active plan", ROW.members, 1, "tables_not_found"],
-    ])("is refused with %s", async (_label, members, bookable, error) => {
+      ["a deleted table", [{ tableId: "t1" }], 1],
+      ["a table off the active plan", ROW.members, 1],
+    ])("is refused with %s", async (_label, members, bookable) => {
       mockTx.tableCombination.findFirst.mockResolvedValueOnce({ ...ROW, isActive: false, members });
       mockTx.table.count.mockResolvedValueOnce(bookable);
       expect(await tableCombinationService.update("venue-1", "comb-1", { isActive: true })).toEqual(
-        { ok: false, error }
+        { ok: false, error: "tables_unavailable" }
       );
       expect(mockTx.tableCombination.update).not.toHaveBeenCalled();
     });

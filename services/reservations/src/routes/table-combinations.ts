@@ -11,7 +11,10 @@ import { venueScoped } from "./venue-scope.js";
 import type { TableCombinationWriteError } from "../services/table-combination.js";
 
 const COMBINATION_NOT_FOUND = "Table combination not found";
-const TABLES_NOT_FOUND = "One or more tables were not found on this venue's active floor plan";
+const TABLES_NOT_FOUND = "One or more tables were not found in this venue";
+const TABLES_UNAVAILABLE =
+  "One or more of its tables are deleted, switched off or not on the active floor plan. " +
+  "Put them back, or create a new combination.";
 const DUPLICATE_NAME = "A table combination with this name already exists";
 const TOO_FEW_TABLES = "At least two distinct tables are required";
 const INVALID_SEATS = "minSeats must be at least 1 and no greater than maxSeats";
@@ -35,6 +38,11 @@ function mapWriteError(error: TableCombinationWriteError) {
       return {
         status: 404 as const,
         body: createProblemDetails(404, "Not Found", TABLES_NOT_FOUND),
+      };
+    case "tables_unavailable":
+      return {
+        status: 409 as const,
+        body: createProblemDetails(409, "Conflict", TABLES_UNAVAILABLE),
       };
     case "not_found":
       return {
