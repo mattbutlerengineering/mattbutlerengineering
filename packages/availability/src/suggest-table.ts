@@ -456,8 +456,8 @@ export function suggestTables(input: SuggestTablesInput): TableSuggestion[] {
 }
 
 /**
- * Infers a repeat guest's usual table from their reservation history (most visited non-cancelled,
- * non-no-show table). Returns null when there are no qualifying visits.
+ * Infers a repeat guest's usual table from their reservation history: the one of the most
+ * finished visits. An upcoming booking is not a visit (#14607). Returns null when there are none.
  */
 export function inferGuestUsualTableId(
   reservations: readonly { tableId?: string | null; status?: ReservationStatus }[] | undefined
@@ -466,7 +466,7 @@ export function inferGuestUsualTableId(
   const counts = new Map<string, number>();
   for (const r of reservations) {
     if (!r.tableId) continue;
-    if (r.status === "CANCELLED" || r.status === "NO_SHOW") continue;
+    if (r.status !== "COMPLETED") continue;
     counts.set(r.tableId, (counts.get(r.tableId) ?? 0) + 1);
   }
   let bestId: string | null = null;

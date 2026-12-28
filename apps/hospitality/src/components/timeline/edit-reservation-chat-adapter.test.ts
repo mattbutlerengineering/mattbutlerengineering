@@ -136,6 +136,18 @@ describe("createEditReservationChatAdapter", () => {
     }
   });
 
+  it("leaves a note too long for the chat to read whole to the staff member (#14611)", async () => {
+    const draft = { ...DRAFT, notes: "x".repeat(501) };
+    const { adapter } = setup(draft);
+    const notes = await adapter.validate(patch({ notes: "Birthday" }), { draft });
+    expect(notes).toEqual({
+      kind: "rejected",
+      errors: { notes: "Notes can be at most 500 characters." },
+    });
+    const party = await adapter.validate(patch({ partySize: "2" }), { draft });
+    expect(party.kind).toBe("applied");
+  });
+
   it("commits through the form's own setters", () => {
     const { adapter, bindings, order } = setup();
     adapter.commit({
