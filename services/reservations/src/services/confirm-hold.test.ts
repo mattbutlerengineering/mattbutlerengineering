@@ -325,7 +325,12 @@ describe("confirmHold", () => {
         memberEmail: "jane@example.com",
       });
     // reservation.count is the weekly member bookings; findMany the cancelled member bookings.
-    function stubHistory(opts: { weekly: number; lateCancels?: number; noShows?: number }) {
+    function stubHistory(opts: {
+      weekly: number;
+      lateCancels?: number;
+      noShows?: number;
+      closureCancel?: { closureOutcomes: { id: string }[] };
+    }) {
       vi.mocked(prisma.reservationHold.findUnique).mockResolvedValueOnce(memberHold() as never);
       vi.mocked(prisma.guest.findFirst).mockResolvedValueOnce({
         noShowCount: opts.noShows ?? 0,
@@ -338,6 +343,9 @@ describe("confirmHold", () => {
       const early = { startTime: start, updatedAt: new Date(start.getTime() - 48 * 3_600_000) };
       vi.mocked(prisma.reservation.findMany).mockResolvedValueOnce([
         ...Array.from({ length: opts.lateCancels ?? 0 }, () => late),
+        ...(opts.closureCancel
+          ? [{ ...late, cancellationReason: "venue_closure", ...opts.closureCancel }]
+          : []),
         early,
       ] as never);
     }
@@ -354,6 +362,20 @@ describe("confirmHold", () => {
           )
       );
     }
+
+    it.each([
+      ["does not count a booking the venue cancelled for a closure", [{ id: "outcome-1" }], true],
+      ["counts a late cancel where only the reason says venue_closure", [], false],
+    ])("%s", async (_name, closureOutcomes, allowed) => {
+      vi.mocked(prisma.venue.findUnique).mockResolvedValue({
+        id: "venue-1",
+        settings: { autoDepositAfterNoShows: 1 },
+      } as never);
+      stubHistory({ weekly: 0, closureCancel: { closureOutcomes } });
+      if (allowed) stubBook();
+
+      expect((await confirm()).success).toBe(allowed);
+    });
 
     it("refuses the booking past the venue's weekly cap, leaving the hold", async () => {
       vi.mocked(prisma.venue.findUnique).mockResolvedValue({
