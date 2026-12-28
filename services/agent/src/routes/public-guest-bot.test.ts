@@ -714,6 +714,27 @@ describe("POST /api/gen/public/venues/:slug/bot (#12949)", () => {
     ).toBeNull();
   });
 
+  it.each([
+    ["es-MX", "Confirma cualquier alergia grave"],
+    ["fr-CA", "Veuillez confirmer toute allergie grave"],
+    ["en-GB", "Please confirm any severe allergies"],
+    ["de-DE", "Please confirm any severe allergies"],
+    ["constructor", "Please confirm any severe allergies"],
+  ])("gives the allergy reminder in the language of a %s page (#14625)", async (locale, start) => {
+    const res = await app.inject({
+      method: "POST",
+      url: BOT_URL("the-oak"),
+      payload: { locale, messages: [{ role: "user", content: "gluten?" }] },
+    });
+    expect(res.statusCode).toBe(200);
+    const body = res.json();
+    expect(body.allergenDisclaimer.startsWith(start)).toBe(true);
+    expect(body.reply.endsWith(body.allergenDisclaimer)).toBe(true);
+    // The model is told the same words, or the reply would carry the reminder in two languages.
+    const args = generateTextFn.mock.calls.at(-1)?.[0] as { system: string };
+    expect(args.system).toContain(body.allergenDisclaimer);
+  });
+
   it("returns 502 instead of 200 empty reply when the model produces no text", async () => {
     generateTextFn.mockResolvedValueOnce({
       text: "   ",

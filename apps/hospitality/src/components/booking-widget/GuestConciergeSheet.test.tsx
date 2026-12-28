@@ -20,7 +20,9 @@ describe("GuestConciergeSheet (#12949)", () => {
     vi.mocked(globalThis.fetch).mockResolvedValueOnce(
       new Response(
         JSON.stringify({
-          reply: "We have patio seating at 7:00 PM and Gluten-Free Rigatoni.",
+          // The service ends the reply with the reminder; the box is the one place it shows (#14625).
+          reply:
+            "We have patio seating at 7:00 PM and Gluten-Free Rigatoni.\n\nPlease confirm any severe allergies or dietary requirements with your server.",
           slotChips: [
             {
               date: "2026-12-25",
