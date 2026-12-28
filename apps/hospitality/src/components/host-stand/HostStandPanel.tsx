@@ -10,7 +10,7 @@ import { SeatAtControl } from "./SeatAtControl.js";
 import styles from "./HostStandPanel.module.css";
 
 /** How far ahead the arrivals list looks. */
-const ARRIVAL_WINDOW_MS = 90 * 60_000;
+export const ARRIVAL_WINDOW_MS = 90 * 60_000;
 /** How long a party that has not been seated stays listed after its start, as guests may run late. */
 const LATE_WINDOW_MS = 45 * 60_000;
 

@@ -229,8 +229,68 @@ describe("HostStandPage", () => {
     expect(screen.getByTestId("canvas").dataset.t1Status).toBe(shown);
   });
 
-  it("keeps the last-known status while offline (#4216)", () => {
-    h.statuses.mockReturnValue({ statuses: new Map([["t1", "reserved"]]), isStale: true });
+  describe("colours follow the table, its bookings and the clock (#14362)", () => {
+    const at = (minutes: number) => new Date(Date.now() + minutes * 60_000).toISOString();
+    const shown = (from: number, to: number, over: Record<string, unknown> = {}) => {
+      h.statuses.mockReturnValue({ statuses: new Map([["t1", "seated"]]), isStale: false });
+      h.reservations.mockReturnValue(
+        ok([
+          {
+            id: "r1",
+            tableId: "t1",
+            status: "CONFIRMED",
+            startTime: at(from),
+            endTime: at(to),
+            ...over,
+          },
+        ])
+      );
+      renderPage();
+      return screen.getByTestId("canvas").dataset.t1Status;
+    };
+
+    it("shows a cleared table free, whatever the feed last said", () => {
+      expect(shown(-60, 30, { leftTableIds: ["t1"] })).toBe("available");
+    });
+
+    it("keeps a joined party's other tables reserved when one is cleared", () => {
+      const joined = { tableId: "t0", combinedTableIds: ["t0", "t1"], leftTableIds: ["t0"] };
+      expect(shown(-60, 30, joined)).toBe("reserved-soon");
+    });
+
+    it("shows a late guest's empty table as reserved, not seated", () => {
+      expect(shown(-10, 80)).toBe("reserved-soon");
+    });
+
+    it("shows a table as reserved from half an hour before", () => {
+      expect(shown(29, 120)).toBe("reserved-soon");
+    });
+
+    it("shows it free before that", () => {
+      expect(shown(45, 120)).toBe("available");
+    });
+
+    it("counts a booking that joins it to another table", () => {
+      expect(shown(20, 120, { tableId: "t0", combinedTableIds: ["t0", "t1"] })).toBe(
+        "reserved-soon"
+      );
+    });
+
+    it("frees it when the booking is cancelled", () => {
+      expect(shown(20, 120, { status: "CANCELLED" })).toBe("available");
+    });
+  });
+
+  it("keeps the last-known colours while offline (#4216)", () => {
+    // The feed counts a booking as seated until its planned end; the lists know the table is free.
+    h.statuses.mockReturnValue({ statuses: new Map([["t1", "seated"]]), isStale: true });
+    renderPage();
+    expect(screen.getByTestId("canvas").dataset.t1Status).toBe("available");
+  });
+
+  it("shows what the feed says of a free table until the bookings are known", () => {
+    h.statuses.mockReturnValue({ statuses: new Map([["t1", "reserved"]]), isStale: false });
+    h.reservations.mockReturnValue({ ...ok([]), data: undefined });
     renderPage();
     expect(screen.getByTestId("canvas").dataset.t1Status).toBe("reserved");
   });
@@ -466,7 +526,7 @@ describe("HostStandPage", () => {
           expect.objectContaining({ title: "T12 was just taken." })
         )
       );
-      expect(screen.getByTestId("canvas").dataset.t1Status).toBe("none");
+      expect(screen.getByTestId("canvas").dataset.t1Status).toBe("available");
       expect(screen.getAllByText("T12 was just taken.").length).toBeGreaterThan(0);
     });
 
@@ -852,6 +912,115 @@ describe("HostStandPage", () => {
       expect(h.updateTableStatus).toHaveBeenCalledWith({ tableId: "t1", status: "DIRTY" });
     });
 
+    describe("seating the guest it shows (#14365)", () => {
+      const at = (minutes: number) => new Date(Date.now() + minutes * 60_000).toISOString();
+      const guest = (over: Record<string, unknown> = {}) => ({
+        id: "r1",
+        tableId: "t1",
+        status: "CONFIRMED",
+        guestName: "Elena Rostova",
+        partySize: 4,
+        date: at(0).slice(0, 10),
+        startTime: at(-5),
+        endTime: at(85),
+        ...over,
+      });
+      const open = async (bookings: object[], tables: Record<string, object> = {}) => {
+        h.tables.mockReturnValue(
+          ok([
+            { ...table, status: "AVAILABLE", ...tables.t1 },
+            { ...table, id: "t9", tableNumber: "9", status: "AVAILABLE", ...tables.t9 },
+          ])
+        );
+        h.reservations.mockReturnValue(ok(bookings));
+        renderPage();
+        await userEvent.click(screen.getByRole("button", { name: "select-t1" }));
+      };
+      const drawer = () => within(screen.getByRole("dialog"));
+      const seatGuest = () =>
+        drawer().queryByRole("button", { name: /^Seat Elena Rostova, party/ });
+      const confirm = () => userEvent.click(drawer().getByRole("button", { name: "Seat now" }));
+
+      beforeEach(() => {
+        h.seatReservation.mockResolvedValue({ kind: "seated", reservation: guest() });
+      });
+
+      it("seats the booked guest, and keeps the walk-in choice", async () => {
+        await open([guest()]);
+        expect(screen.getByRole("button", { name: "Seat walk-in" })).toBeInTheDocument();
+        await userEvent.click(seatGuest()!);
+        await confirm();
+        expect(h.seatReservation).toHaveBeenCalledWith(
+          expect.objectContaining({ id: "r1" }),
+          expect.objectContaining({ id: "t1" })
+        );
+      });
+
+      it("keeps a joined party at its own tables", async () => {
+        await open([guest({ tableId: "t9", combinedTableIds: ["t9", "t1"] })]);
+        await userEvent.click(seatGuest()!);
+        await confirm();
+        expect(h.seatReservation).toHaveBeenCalledWith(
+          expect.anything(),
+          expect.objectContaining({ id: "t9" })
+        );
+      });
+
+      it("does not offer a guest who is hours away", async () => {
+        await open([guest({ startTime: at(180), endTime: at(270) })]);
+        expect(drawer().getByText("Elena Rostova")).toBeInTheDocument();
+        expect(seatGuest()).toBeNull();
+      });
+
+      it("offers no seat while the joined party's own table is not free", async () => {
+        const joined = guest({ tableId: "t9", combinedTableIds: ["t9", "t1"] });
+        await open([joined], { t9: { status: "DIRTY" } });
+        expect(drawer().getByText("Elena Rostova")).toBeInTheDocument();
+        expect(seatGuest()).toBeNull();
+      });
+
+      it("shows who sits there now, not the party that left before them", async () => {
+        const now = { id: "r2", startTime: at(-20), endTime: at(70), guestName: "Walk In" };
+        await open([guest({ startTime: at(-60), endTime: at(30) }), guest(now)], {
+          t1: { status: "OCCUPIED", updatedAt: at(-20) },
+        });
+        expect(drawer().getByText("Walk In")).toBeInTheDocument();
+      });
+
+      it("shows a guest seated before their time, not the party that left before them", async () => {
+        const early = { id: "r2", startTime: at(15), endTime: at(105), guestName: "Early Guest" };
+        await open([guest({ startTime: at(-75), endTime: at(75) }), guest(early)], {
+          t1: { status: "OCCUPIED", updatedAt: at(-5) },
+        });
+        expect(drawer().getByText("Early Guest")).toBeInTheDocument();
+      });
+
+      it("names nobody whose booking ended before the table was taken (#14367)", async () => {
+        await open([guest({ startTime: at(-420), endTime: at(-330) })], {
+          t1: { status: "OCCUPIED", updatedAt: at(-5) },
+        });
+        expect(drawer().queryByText("Elena Rostova")).toBeNull();
+      });
+
+      it("shows the late guest who sits there, not the one due after them", async () => {
+        const due = { id: "r2", startTime: at(-2), endTime: at(88), guestName: "Due Next" };
+        await open([guest({ startTime: at(-60), endTime: at(5) }), guest(due)], {
+          t1: { status: "OCCUPIED", updatedAt: at(-40) },
+        });
+        expect(drawer().getByText("Elena Rostova")).toBeInTheDocument();
+      });
+
+      it("shows the next guest once a party has left or its booking is over", async () => {
+        const next = { id: "r2", startTime: at(60), endTime: at(150), guestName: "Next Guest" };
+        await open([
+          guest({ leftTableIds: ["t1"] }),
+          guest({ id: "r0", startTime: at(-100), endTime: at(-10) }),
+          guest(next),
+        ]);
+        expect(drawer().getByText("Next Guest")).toBeInTheDocument();
+      });
+    });
+
     it("shows a joined booking on each of its tables (#14289)", async () => {
       h.tables.mockReturnValue(ok([{ ...table, status: "OCCUPIED" as const }]));
       h.reservations.mockReturnValue({
@@ -898,7 +1067,7 @@ describe("HostStandPage", () => {
     it("syncs FloorPlanCanvas status color from table operational status after Seat walk-in and Mark dirty", async () => {
       h.tables.mockReturnValue(ok([{ ...table, status: "AVAILABLE" as const }]));
       const view = renderPage();
-      expect(screen.getByTestId("canvas").dataset.t1Status).toBe("none");
+      expect(screen.getByTestId("canvas").dataset.t1Status).toBe("available");
 
       await userEvent.click(screen.getByRole("button", { name: "select-t1" }));
       await userEvent.click(screen.getByRole("button", { name: /seat walk-in/i }));

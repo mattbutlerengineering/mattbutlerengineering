@@ -327,6 +327,11 @@ function assessV2(
     // A blocked table or a stop to new bookings left the party coming; a closure does not (#14350).
     if (closedForTheNight(before, dayBefore, startMin, servedIds)) return null;
     if (closedForTheNight(after, dayAfter, startMin, servedIds)) return { runsInto: false };
+    // Nor does opening after they arrive (#14363).
+    const openAtStart = dayAfter.services.some(
+      (s) => s.opensAt <= startMin && startMin < s.closesAt
+    );
+    if (servedBefore.length > 0 && !openAtStart) return { runsInto: false };
   }
   const draftBands = dayAfter.closures.filter(
     (band) => band.ruleId === targetId && runsIntoBand(band, startMin, endMin, servedIds)

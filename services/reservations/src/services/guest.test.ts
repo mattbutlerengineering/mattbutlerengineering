@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 
 vi.mock("./database.js", async () => {
   const { createMockDatabaseService } = await import("@mbe/database/testing");
@@ -618,19 +618,22 @@ describe("guestService", () => {
   describe("recordNoShow", () => {
     it("increments noShowCount and sets lastNoShowAt on the guest record", async () => {
       const noShowDate = new Date("2026-05-15T19:00:00Z");
-      vi.mocked(prisma.guest.update).mockResolvedValueOnce(
-        makePrismaGuest({ noShowCount: 1, lastNoShowAt: noShowDate }) as never
-      );
+      vi.mocked(prisma.guest.update)
+        .mockResolvedValueOnce(makePrismaGuest({ noShowCount: 1 }) as never)
+        .mockResolvedValueOnce(
+          makePrismaGuest({ noShowCount: 1, lastNoShowAt: noShowDate }) as never
+        );
 
       const result = await guestService.recordNoShow("guest-1", noShowDate);
 
       expect(result!.noShowCount).toBe(1);
       expect(prisma.guest.update).toHaveBeenCalledWith({
         where: { id: "guest-1" },
-        data: {
-          noShowCount: { increment: 1 },
-          lastNoShowAt: noShowDate,
-        },
+        data: { noShowCount: { increment: 1 } },
+      });
+      expect(prisma.guest.update).toHaveBeenCalledWith({
+        where: { id: "guest-1" },
+        data: { lastNoShowAt: noShowDate },
       });
     });
 
@@ -641,28 +644,63 @@ describe("guestService", () => {
     });
   });
 
+  // The mock guest was last here on 15 April and last failed to show on 10 March.
+  describe("a booking closed late (#14375)", () => {
+    afterEach(() => {
+      vi.mocked(prisma.guest.update).mockReset();
+    });
+
+    const applyUpdates = () => {
+      let row = makePrismaGuest({ lastNoShowAt: LAST_NO_SHOW });
+      vi.mocked(prisma.guest.update).mockImplementation((({ data }: { data: object }) => {
+        const dates = Object.entries(data).filter(([, value]) => value instanceof Date);
+        row = { ...row, ...Object.fromEntries(dates) };
+        return Promise.resolve(row);
+      }) as never);
+    };
+
+    it("moves the last visit forward, never back", async () => {
+      applyUpdates();
+      const old = await guestService.recordVisit("guest-1", new Date("2026-04-08T19:00:00Z"));
+      expect(old!.lastVisit).toBe(LAST_VISIT.toISOString());
+      const recent = await guestService.recordVisit("guest-1", new Date("2026-04-20T19:00:00Z"));
+      expect(recent!.lastVisit).toBe("2026-04-20T19:00:00.000Z");
+    });
+
+    it("moves the last no-show forward, never back", async () => {
+      applyUpdates();
+      const old = await guestService.recordNoShow("guest-1", new Date("2025-04-08T19:00:00Z"));
+      expect(old!.lastNoShowAt).toBe(LAST_NO_SHOW.toISOString());
+      const recent = await guestService.recordNoShow("guest-1", new Date("2026-04-20T19:00:00Z"));
+      expect(recent!.lastNoShowAt).toBe("2026-04-20T19:00:00.000Z");
+    });
+  });
+
   describe("recordVisit", () => {
     it("increments visitCount and sets lastVisit", async () => {
       const visitDate = new Date("2026-05-01T20:00:00Z");
-      vi.mocked(prisma.guest.update).mockResolvedValueOnce(
-        makePrismaGuest({ visitCount: 4, lastVisit: visitDate }) as never
-      );
+      vi.mocked(prisma.guest.update)
+        .mockResolvedValueOnce(makePrismaGuest({ visitCount: 4 }) as never)
+        .mockResolvedValueOnce(makePrismaGuest({ visitCount: 4, lastVisit: visitDate }) as never);
 
       const result = await guestService.recordVisit("guest-1", visitDate);
 
       expect(result!.visitCount).toBe(4);
       expect(prisma.guest.update).toHaveBeenCalledWith({
         where: { id: "guest-1" },
-        data: expect.objectContaining({
-          visitCount: { increment: 1 },
-          lastVisit: visitDate,
-        }),
+        data: { visitCount: { increment: 1 } },
+      });
+      expect(prisma.guest.update).toHaveBeenCalledWith({
+        where: { id: "guest-1" },
+        data: { lastVisit: visitDate },
       });
     });
 
     it("increments lifetimeSpend when spendAmount provided", async () => {
       const visitDate = new Date("2026-05-01T20:00:00Z");
-      vi.mocked(prisma.guest.update).mockResolvedValueOnce(makePrismaGuest() as never);
+      vi.mocked(prisma.guest.update).mockResolvedValueOnce(
+        makePrismaGuest({ lastVisit: visitDate }) as never
+      );
 
       await guestService.recordVisit("guest-1", visitDate, 150.5);
 
@@ -676,7 +714,9 @@ describe("guestService", () => {
 
     it("does not include lifetimeSpend when spendAmount is undefined", async () => {
       const visitDate = new Date("2026-05-01T20:00:00Z");
-      vi.mocked(prisma.guest.update).mockResolvedValueOnce(makePrismaGuest() as never);
+      vi.mocked(prisma.guest.update).mockResolvedValueOnce(
+        makePrismaGuest({ lastVisit: visitDate }) as never
+      );
 
       await guestService.recordVisit("guest-1", visitDate);
 

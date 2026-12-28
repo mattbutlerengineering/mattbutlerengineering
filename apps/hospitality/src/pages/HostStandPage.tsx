@@ -2,14 +2,7 @@ import { GoldenHour } from "../components/golden-hour/golden-hour.js";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router";
 import { useTranslation } from "react-i18next";
-import type {
-  PresenceMarker,
-  Reservation,
-  Table,
-  TableDisplayStatus,
-  TableStatus,
-  WaitlistEntry,
-} from "@mbe/types";
+import type { PresenceMarker, Reservation, Table, TableStatus, WaitlistEntry } from "@mbe/types";
 import { suggestTables } from "@mbe/availability";
 import { EmptyState, Skeleton, SkeletonGroup, Text, useToast } from "@mattbutlerengineering/rialto";
 import { useVenue } from "../contexts/VenueContext.js";
@@ -17,6 +10,7 @@ import { useFloorPlanSections, useFloorPlans } from "../hooks/useFloorPlans.js";
 import { useTables, useUpdateTableStatus } from "../hooks/useTables.js";
 import { useWaitlist } from "../hooks/useWaitlist.js";
 import { useReservations } from "../hooks/useReservations.js";
+import { floorStatuses } from "../utils/floor-statuses.js";
 import { useSSEStatus, useTableStatuses } from "../hooks/useSSESync.js";
 import { usePresence } from "../hooks/usePresence.js";
 import { usePublishChatFocus } from "../hooks/useChatFocus.js";
@@ -36,7 +30,7 @@ import { OfflineBanner } from "../components/OfflineBanner.js";
 import { LiveStatus } from "../components/LiveStatus.js";
 import { presenceName } from "../components/floor-plan/PresenceOverlay.js";
 import { FloorPlanCanvas } from "../components/floor-plan";
-import { HostStandPanel } from "../components/host-stand/HostStandPanel.js";
+import { ARRIVAL_WINDOW_MS, HostStandPanel } from "../components/host-stand/HostStandPanel.js";
 import { TimeUpgradeNoticesAlert } from "../components/host-stand/TimeUpgradeNoticesAlert.js";
 import { SeatDialog } from "../components/host-stand/SeatDialog.js";
 import { TableActionDrawer } from "../components/host-stand/TableActionDrawer.js";
@@ -77,10 +71,13 @@ function tableLabel(table: Table): string {
   return table.tableNumber || table.name;
 }
 
-/** Finds the seated or closest upcoming active reservation for a table. */
+/**
+ * The booking a table is in use for, or the next one due: once the table is free, a party that has
+ * left it, or whose booking is over, is no longer shown.
+ */
 function activeReservationForTable(
   reservations: readonly Reservation[] | undefined,
-  tableId: string,
+  { id: tableId, status, updatedAt }: Pick<Table, "id" | "status" | "updatedAt">,
   now: Date
 ): Reservation | null {
   if (!reservations) return null;
@@ -89,17 +86,27 @@ function activeReservationForTable(
       (r.tableId === tableId || r.combinedTableIds?.includes(tableId)) &&
       (r.status === "CONFIRMED" || r.status === "PENDING")
   );
-  if (active.length === 0) return null;
+  const nearest = (bookings: readonly Reservation[], to: number): Reservation | null =>
+    [...bookings].sort(
+      (a, b) => Math.abs(Date.parse(a.startTime) - to) - Math.abs(Date.parse(b.startTime) - to)
+    )[0] ?? null;
+
   const nowMs = now.getTime();
-  const current = active.find((r) => {
-    const start = Date.parse(r.startTime);
-    const end = Date.parse(r.endTime);
-    return !Number.isNaN(start) && !Number.isNaN(end) && start <= nowMs && nowMs <= end;
-  });
-  if (current) return current;
-  return [...active].sort(
-    (a, b) => Math.abs(Date.parse(a.startTime) - nowMs) - Math.abs(Date.parse(b.startTime) - nowMs)
-  )[0]!;
+  // An occupied table belongs to the booking that starts nearest to when it was taken.
+  if (status === "OCCUPIED") {
+    const takenAt = Date.parse(updatedAt);
+    if (Number.isNaN(takenAt)) return nearest(active, nowMs);
+    return nearest(
+      active.filter((r) => !(Date.parse(r.endTime) <= takenAt)),
+      takenAt
+    );
+  }
+
+  const expected = active.filter(
+    (r) => !r.leftTableIds?.includes(tableId) && !(Date.parse(r.endTime) < nowMs)
+  );
+  const underway = expected.filter((r) => Date.parse(r.startTime) <= nowMs);
+  return nearest(underway.length > 0 ? underway : expected, nowMs);
 }
 
 /**
@@ -191,10 +198,18 @@ export function HostStandPage() {
     [planTables, selectedTableId]
   );
   const selectedTableReservation = useMemo(
-    () =>
-      selectedTable ? activeReservationForTable(reservations.data, selectedTable.id, now) : null,
+    () => (selectedTable ? activeReservationForTable(reservations.data, selectedTable, now) : null),
     [selectedTable, reservations.data, now]
   );
+  // A joined party keeps its own tables: seat it at the one its booking names (#14365).
+  const seatableTable =
+    selectedTable?.status === "AVAILABLE" &&
+    selectedTableReservation &&
+    Date.parse(selectedTableReservation.startTime) <= now.getTime() + ARRIVAL_WINDOW_MS
+      ? (tables.data ?? []).find(
+          (table) => table.id === selectedTableReservation.tableId && table.status === "AVAILABLE"
+        )
+      : undefined;
   const { seat } = useSeatWaitlistEntry();
   const { text } = useTextGuest();
   const { seat: seatReservation } = useSeatReservation();
@@ -458,14 +473,17 @@ export function HostStandPage() {
   };
 
   const displayStatuses = useMemo(() => {
-    const next = new Map<string, TableDisplayStatus>(statuses);
-    for (const candidate of planTables) {
-      if (candidate.status === "OCCUPIED") next.set(candidate.id, "seated");
-      else if (candidate.status === "DIRTY") next.set(candidate.id, "needs-bussing");
+    const next = floorStatuses(planTables, reservations.data ?? [], now);
+    // Until the bookings are known, the feed says which free tables are spoken for. After that the
+    // lists do, offline too: they are kept while the feed is down (#4216).
+    if (!reservations.data) {
+      for (const [id, shown] of next) {
+        if (shown === "available") next.set(id, statuses.get(id) ?? shown);
+      }
     }
     for (const id of optimistic) next.set(id, "seated");
     return next;
-  }, [statuses, planTables, optimistic]);
+  }, [statuses, planTables, reservations.data, now, optimistic]);
 
   const activeParty = useMemo(() => {
     if (seatDrag.drag) return { kind: "waitlist" as const, entry: seatDrag.drag.entry };
@@ -737,6 +755,17 @@ export function HostStandPage() {
           error={tableStatusError}
           formatTime={fmt.formatTime}
           onStatusChange={handleTableStatusChange}
+          {...(selectedTableReservation && seatableTable
+            ? {
+                onSeatGuest: () => {
+                  handleTableSelect(null);
+                  setPendingArrival({
+                    reservation: selectedTableReservation,
+                    table: seatableTable,
+                  });
+                },
+              }
+            : {})}
           onClose={() => handleTableSelect(null)}
         />
       )}

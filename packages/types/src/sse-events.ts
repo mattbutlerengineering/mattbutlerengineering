@@ -91,8 +91,8 @@ export interface SseEventDefinition {
 
 /** The catalog. Exactly one row per SseEventName — a missing or extra row is a type error. */
 export const SSE_EVENT_CATALOG = {
-  // The quoted waits are worked out from the bookings and the tables (#14358).
-  "reservation:created": { invalidates: ["reservations", "activity", "waitlist"] },
+  // A walk-in is created already at its table (#14362). The quoted waits are worked out from the bookings and the tables (#14358).
+  "reservation:created": { invalidates: ["reservations", "tables", "activity", "waitlist"] },
   "reservation:updated": { invalidates: ["reservations", "activity", "waitlist"] },
   "reservation:cancelled": { invalidates: ["reservations", "activity", "waitlist"] },
   "hold:created": { invalidates: [] },

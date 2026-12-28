@@ -415,6 +415,32 @@ describe("bookings an earlier, milder stop already covered (#14350)", () => {
     expect(await asked(patio, target)).toBe(1);
   });
 
+  it("asks when the venue opens after a guest on a blocked table arrives (#14363)", async () => {
+    const shortened = SHORTENED_TARGET.kind === "exception" ? SHORTENED_TARGET.exception : null;
+    const dinnerFrom = (opensAt: number) =>
+      ({
+        kind: "exception",
+        exception: {
+          ...shortened,
+          services: {
+            version: 1,
+            services: [
+              {
+                venueServiceId: "vs-dinner",
+                opensAt,
+                lastSeatingAt: 1320,
+                closesAt: 1380,
+                seating: { version: 1, interval: 15 },
+                bookingTypes: ["online", "phone"],
+              },
+            ],
+          },
+        },
+      }) as ClosureTargetV2;
+    expect(await asked(patio, dinnerFrom(1200))).toBe(1);
+    expect(await asked(patio, dinnerFrom(1080))).toBe(0);
+  });
+
   it("does not ask when another service takes over their time", async () => {
     const supper = {
       venueServiceId: "vs-lunch",

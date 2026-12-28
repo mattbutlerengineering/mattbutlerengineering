@@ -36,6 +36,8 @@ export interface BriefingEntry {
   seatingPreference: string | null;
   tableId: string;
   table?: { id: string; name: string; tableNumber: string | null } | null;
+  /** Every table of a party on joined tables; absent for a party on one table. */
+  joinedTableNames?: string[];
   venueId: string | null;
   createdAt: string;
   updatedAt: string;

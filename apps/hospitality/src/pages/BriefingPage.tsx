@@ -142,6 +142,7 @@ function BriefingCard({ entry }: { entry: BriefingEntry }) {
   const requestsLabelId = useId();
   const { guest } = entry;
   const requests = specialRequestsText(entry.notes);
+  const tableNames = entry.joinedTableNames ?? (entry.table ? [entry.table.name] : []);
   const segmentLabel = guest ? getSegmentLabel(guest.visitCount, guest.tags) : null;
 
   return (
@@ -154,11 +155,11 @@ function BriefingCard({ entry }: { entry: BriefingEntry }) {
           <Badge variant="neutral" size="sm">
             {t("briefing.covers", { count: entry.partySize })}
           </Badge>
-          {entry.table && (
-            <Badge variant="neutral" size="sm">
-              {entry.table.name}
+          {tableNames.map((name) => (
+            <Badge key={name} variant="neutral" size="sm">
+              {name}
             </Badge>
-          )}
+          ))}
           {entry.occasion && entry.occasion !== "none" && (
             <Badge variant="accent" size="sm">
               {occasionText(t, entry.occasion)}

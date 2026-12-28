@@ -85,7 +85,11 @@ async function aggregateVenueTonight(
       }),
       prisma.deposit.aggregate({
         where: {
-          status: { in: ["pending", "held"] },
+          // A deposit never paid stays `pending` after its booking is gone (#14378).
+          OR: [
+            { status: "held" },
+            { status: "pending", reservation: { status: { in: ["PENDING", "CONFIRMED"] } } },
+          ],
           reservation: {
             venueId: venue.id,
             date: serviceDateUtc,

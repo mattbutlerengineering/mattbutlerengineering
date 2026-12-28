@@ -436,13 +436,16 @@ export const guestService = {
         where: { id: guestId },
         data: {
           visitCount: { increment: 1 },
-          lastVisit: visitDate,
           ...(spendAmount !== undefined && {
             lifetimeSpend: { increment: spendAmount },
           }),
         },
       });
-      return mapPrismaGuest(guest);
+      // An old booking can be closed after a newer one, so the date only moves forward.
+      if (guest.lastVisit && guest.lastVisit >= visitDate) return mapPrismaGuest(guest);
+      return mapPrismaGuest(
+        await client.guest.update({ where: { id: guestId }, data: { lastVisit: visitDate } })
+      );
     } catch (err: unknown) {
       if (isPrismaNotFound(err)) return null;
       throw err;
@@ -467,10 +470,13 @@ export const guestService = {
         where: { id: guestId },
         data: {
           noShowCount: { increment: 1 },
-          lastNoShowAt: noShowDate,
         },
       });
-      return mapPrismaGuest(guest);
+      // An old booking can be recorded after a newer one, so the date only moves forward.
+      if (guest.lastNoShowAt && guest.lastNoShowAt >= noShowDate) return mapPrismaGuest(guest);
+      return mapPrismaGuest(
+        await client.guest.update({ where: { id: guestId }, data: { lastNoShowAt: noShowDate } })
+      );
     } catch (err: unknown) {
       if (isPrismaNotFound(err)) return null;
       throw err;

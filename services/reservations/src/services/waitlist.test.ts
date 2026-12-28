@@ -870,10 +870,17 @@ describe("waitlistService", () => {
       makeEntry({ id: "two", partySize: 2, position: 2 }),
     ];
     const twoTop = { id: "t1", capacity: 2, minCovers: 1, maxCovers: null, isActive: true };
-    const listed = async (tables: object[], reservations: object[] = []) => {
+    const listed = async (
+      tables: object[],
+      reservations: object[] = [],
+      calledParties: object[] = []
+    ) => {
       vi.useFakeTimers();
       vi.setSystemTime(NOW);
-      vi.mocked(prisma.waitlistEntry.findMany).mockResolvedValueOnce(parties as never);
+      vi.mocked(prisma.waitlistEntry.findMany).mockResolvedValueOnce([
+        ...calledParties,
+        ...parties,
+      ] as never);
       vi.mocked(prisma.venue.findUnique).mockResolvedValueOnce({ settings: null } as never);
       vi.mocked(prisma.table.findMany).mockResolvedValueOnce(tables as never);
       vi.mocked(prisma.reservation.findMany).mockResolvedValueOnce(reservations as never);
@@ -957,6 +964,30 @@ describe("waitlistService", () => {
         { minSeats: 5, maxSeats: 8, members: [] },
       ] as never);
       expect(await listed([{ ...twoTop, status: "OCCUPIED" }])).toEqual([]);
+    });
+
+    describe("tables that called parties are about to take (#14368)", () => {
+      const called = (partySize: number) =>
+        makeEntry({ id: "called", partySize, position: 1, status: "notified" });
+      const free = { ...twoTop, status: "AVAILABLE" };
+
+      it("offers nobody the only free table while a called party is on the way to it", async () => {
+        expect(await listed([free], [], [called(2)])).toEqual([]);
+      });
+
+      it("offers the table that is left, giving the called party the one that fits it best", async () => {
+        const six = { ...free, id: "t2", capacity: 6 };
+        expect(await listed([six, free], [], [called(2)])).toEqual(["six", "two"]);
+        expect(await listed([six, free], [], [called(6)])).toEqual(["two"]);
+      });
+
+      it("keeps every table of a joined set a called party needs", async () => {
+        const fourTop = { ...free, capacity: 4 };
+        vi.mocked(prisma.tableCombination.findMany).mockResolvedValueOnce([
+          { minSeats: 5, maxSeats: 8, members: [{ tableId: "t1" }, { tableId: "t2" }] },
+        ] as never);
+        expect(await listed([fourTop, { ...fourTop, id: "t2" }], [], [called(6)])).toEqual([]);
+      });
     });
 
     it("lists everyone at a venue with no tables set up", async () => {
