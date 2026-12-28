@@ -6,7 +6,15 @@ import {
   isValidGuestPhone,
   type SlotAlertResponse,
 } from "@mbe/types";
-import { Button, Input, Alert, Text, Heading, Checkbox } from "@mattbutlerengineering/rialto";
+import {
+  Button,
+  Input,
+  Alert,
+  Text,
+  Heading,
+  Checkbox,
+  Select,
+} from "@mattbutlerengineering/rialto";
 import { ApiClientError } from "@mbe/api-client";
 import { describeApiError } from "../../lib/describe-api-error.js";
 import { manageSlotAlertUrl } from "../../lib/host-brand.js";
@@ -356,25 +364,15 @@ export function WaitlistJoinView({
             {t("bookingWidget.slotAlert.prompt", { date: formattedDate })}
           </Text>
 
-          <div className={styles.fieldGroup}>
-            <label htmlFor="slot-alert-window" className={styles.fieldLabel}>
-              {t("bookingWidget.slotAlert.windowLabel")}
-            </label>
-            <select
-              id="slot-alert-window"
-              className={styles.windowSelect}
-              value={windowId}
-              onChange={(e) =>
-                setWindowId(e.target.value as (typeof SLOT_ALERT_WINDOWS)[number]["id"])
-              }
-            >
-              {SLOT_ALERT_WINDOWS.map((option) => (
-                <option key={option.id} value={option.id}>
-                  {t(option.labelKey)}
-                </option>
-              ))}
-            </select>
-          </div>
+          <Select
+            label={t("bookingWidget.slotAlert.windowLabel")}
+            value={windowId}
+            onChange={(value) => setWindowId(value as (typeof SLOT_ALERT_WINDOWS)[number]["id"])}
+            options={SLOT_ALERT_WINDOWS.map((option) => ({
+              value: option.id,
+              label: t(option.labelKey),
+            }))}
+          />
 
           <Input
             ref={nameRef}
