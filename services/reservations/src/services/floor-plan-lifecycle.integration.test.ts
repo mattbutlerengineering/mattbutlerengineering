@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { randomUUID } from "node:crypto";
 import pg from "pg";
 import { PrismaPg } from "@prisma/adapter-pg";
@@ -193,6 +193,30 @@ describe.skipIf(!DATABASE_URL)("floor plan lifecycle (real Postgres)", () => {
         expect([outcome, activated === null]).toEqual(
           activated === null ? ["deleted", true] : ["active", false]
         );
+      }
+    });
+
+    it("asks for another try, not an error, when it deadlocks with a walk-in (#14579)", async () => {
+      const { planId, tableIds } = await planWithTables("Walk-in race", ["W1"]);
+      const walkIn = await pool.connect();
+      try {
+        await walkIn.query("BEGIN");
+        await walkIn.query("SELECT set_config('app.venue_id', $1, true)", [venueId]);
+        // What seating someone holds: the table first, then the venue.
+        await walkIn.query("SELECT 1 FROM tables WHERE id = $1 FOR KEY SHARE", [tableIds[0]]);
+        const deleting = asVenue(() => floorPlanService.delete(planId, ACTOR));
+        await vi.waitFor(async () => {
+          const { rowCount } = await pool.query(
+            "SELECT 1 FROM pg_locks WHERE NOT granted AND pg_backend_pid() <> pid"
+          );
+          expect(rowCount).toBeGreaterThan(0);
+        });
+        await walkIn.query("SELECT 1 FROM venues WHERE id = $1 FOR KEY SHARE", [venueId]);
+
+        expect(await deleting).toBe("in_use");
+      } finally {
+        await walkIn.query("ROLLBACK");
+        walkIn.release();
       }
     });
 

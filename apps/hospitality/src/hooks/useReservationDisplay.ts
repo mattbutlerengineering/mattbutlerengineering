@@ -4,8 +4,8 @@ import type { Reservation, ReservationStatus } from "@mbe/types";
 import { searchText } from "../utils/search-text.js";
 import { useReservations } from "./useReservations.js";
 
-/** Text that can only be a phone number, or part of one. */
-const PHONE_TEXT = /^[\d\s()+./-]+$/;
+/** Text that can only be a phone number, or part of one. A pasted number may use any dash. */
+const PHONE_TEXT = /^[\d\s()+./\p{Pd}]+$/u;
 
 /* ── Types ───────────────────────────────────────────── */
 

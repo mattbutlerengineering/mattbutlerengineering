@@ -21,6 +21,10 @@ import { materialiseSectionBlocks, type AvailabilityActor } from "./section-clos
 import { inVenueTransaction } from "./in-venue-transaction.js";
 import { upcomingReservationWhere } from "./upcoming-reservation.js";
 
+function isDeadlock(err: unknown): boolean {
+  return err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2034";
+}
+
 type PrismaFloorPlan = {
   id: string;
   venueId: string;
@@ -488,8 +492,9 @@ export const floorPlanService = {
       });
     } catch (err: unknown) {
       // A booking or hold committed on one of the tables after the history
-      // check: the RESTRICT FK refuses the delete. Never surface the raw error.
-      if (isPrismaForeignKeyViolation(err)) return "in_use";
+      // check: the RESTRICT FK refuses the delete. Or one deadlocked with it, as a walk-in locks its
+      // table before the venue (#14579). Never surface the raw error.
+      if (isPrismaForeignKeyViolation(err) || isDeadlock(err)) return "in_use";
       throw err;
     }
   },
