@@ -223,7 +223,7 @@ describe("VenueCancelledCard", () => {
       fireEvent.click(screen.getAllByRole("button", { name: /^Rebook/ })[0]!);
 
       await waitFor(() => expect(onRefresh).toHaveBeenCalledTimes(1));
-      expect(screen.getByRole("alert").textContent).toMatch(/that time was just taken/i);
+      expect(screen.getByRole("alert").textContent).toMatch(/that time is no longer available/i);
       expect(onRebooked).not.toHaveBeenCalled();
     }
   );
@@ -256,7 +256,22 @@ describe("VenueCancelledCard", () => {
       },
       { preferredOfferId: "gone" }
     );
-    expect(screen.getByRole("alert").textContent).toMatch(/that time was just taken/i);
+    expect(screen.getByRole("alert").textContent).toMatch(/that time is no longer available/i);
+  });
+
+  it("does not promise open times when none are left (#14403)", () => {
+    renderCard(
+      {
+        refundStatus: "none",
+        closureDate: "2026-11-05",
+        closureMessage: null,
+        offers: [],
+        rebooked: null,
+      },
+      { preferredOfferId: "gone" }
+    );
+    expect(screen.getByRole("alert").textContent).toMatch(/that time is no longer available/i);
+    expect(screen.queryByText(/still open/i)).toBeNull();
   });
 
   it("names the venue in the failed-refund line", () => {

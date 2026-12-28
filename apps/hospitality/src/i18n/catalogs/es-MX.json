@@ -2415,7 +2415,7 @@
       "noOffers": "Para volver a reservar, elige otra fecha y otro horario.",
       "otherDates": "Otras fechas y horarios",
       "notice": {
-        "taken": "Ese horario acaba de ocuparse. Estos son los horarios que siguen disponibles.",
+        "taken": "Ese horario ya no está disponible.",
         "failed": "No pudimos reservar ese horario. Inténtalo de nuevo."
       }
     },

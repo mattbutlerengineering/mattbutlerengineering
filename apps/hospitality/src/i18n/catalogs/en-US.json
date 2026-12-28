@@ -2366,7 +2366,7 @@
       "noOffers": "To book again, choose a new date and time.",
       "otherDates": "Other dates and times",
       "notice": {
-        "taken": "That time was just taken. Here are the times still open.",
+        "taken": "That time is no longer available.",
         "failed": "We couldn't rebook that time. Please try again."
       }
     },
