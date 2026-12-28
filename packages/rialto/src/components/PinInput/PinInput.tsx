@@ -88,7 +88,11 @@ export const PinInput = forwardRef<HTMLDivElement, PinInputProps>(function PinIn
   const value = isControlled ? valueProp : uncontrolledValue;
 
   const safeLength = Number.isFinite(length) && length >= 1 ? Math.floor(length) : 1;
-  const chars = Array.from({ length: safeLength }, (_, i) => value[i] ?? "");
+  // The string value cannot hold a gap, so remember which cell was emptied. Any
+  // value the cells do not spell (the parent reset or replaced it) wins.
+  const [cells, setCells] = useState<string[]>([]);
+  const keepsCells = cells.length === safeLength && cells.join("") === value;
+  const chars = keepsCells ? cells : Array.from({ length: safeLength }, (_, i) => value[i] ?? "");
 
   const focusCell = useCallback(
     (index: number) => {
@@ -101,6 +105,7 @@ export const PinInput = forwardRef<HTMLDivElement, PinInputProps>(function PinIn
   const updateValue = useCallback(
     (newChars: string[]) => {
       const next = newChars.join("").slice(0, safeLength);
+      setCells(newChars);
       if (!isControlled) setUncontrolledValue(next);
       onChange?.(next);
       if (next.length === safeLength) {
