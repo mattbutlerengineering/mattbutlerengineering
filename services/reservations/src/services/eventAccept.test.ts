@@ -348,6 +348,26 @@ describe("acceptProposal", () => {
     expect(state.proposals[0]!.status).toBe("ACCEPTED");
   });
 
+  it.each(["held", "applied"])(
+    "finishes accepting a paid event when an earlier run stopped at a %s deposit",
+    async (status) => {
+      const m = makeDeps();
+      await acceptProposal(TOKEN_A, m.deps, NOW);
+      const eventId = state.proposals[0]!.eventId as string;
+      const stripe = expiryDeps(m, "succeeded");
+      // The first run records the payment, then dies before the event is accepted.
+      stripe.markCaptured.mockImplementationOnce(async () => {
+        m.depositRows[0]!.status = status;
+        throw new Error("connection lost");
+      });
+      const run = () => expireEventHold({ venueId: "venue-1", eventId }, stripe.deps);
+      await expect(run()).rejects.toThrow("connection lost");
+      await run();
+      expect(state.reservations.every((r) => r.status === "CONFIRMED")).toBe(true);
+      expect(state.proposals[0]!.status).toBe("ACCEPTED");
+    }
+  );
+
   it("keeps an event paid in the moment before its payment is stopped", async () => {
     const m = makeDeps();
     await acceptProposal(TOKEN_A, m.deps, NOW);

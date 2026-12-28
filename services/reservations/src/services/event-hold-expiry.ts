@@ -13,6 +13,9 @@ export interface EventHoldExpiryDeps {
   >;
 }
 
+/** Deposits whose event may still have to be accepted or refunded; later statuses are finished. */
+const UNSETTLED: ReadonlySet<string> = new Set(["pending", "held", "applied"]);
+
 /** Makes sure an intent can never charge the guest, and reports how it ended. */
 async function stopPayment(
   paymentIntentId: string,
@@ -50,9 +53,15 @@ export async function expireEventHold(
   if (!anchor) return;
   const deposit = await deps.deposits.getByReservationId(anchor.id);
 
-  if (deposit?.status === "pending" && deposit.stripePaymentIntentId) {
+  // A deposit already marked paid is settled again rather than trusted: an earlier run of this job
+  // may have recorded the money and failed before the event was accepted. Every step is a no-op
+  // when it is already done.
+  if (deposit && deposit.stripePaymentIntentId && UNSETTLED.has(deposit.status)) {
     const intentId = deposit.stripePaymentIntentId;
-    const status = await stopPayment(intentId, deps.payments);
+    const status =
+      deposit.status === "pending"
+        ? await stopPayment(intentId, deps.payments)
+        : (await deps.payments.retrievePaymentIntent(intentId)).status;
     if (status === "succeeded") {
       await deps.deposits.markCaptured(deposit.id, intentId);
       await onEventDepositHeld(
@@ -65,7 +74,6 @@ export async function expireEventHold(
       throw new Error(`Event deposit payment is still ${status}`);
     }
   }
-  // Paid already: the webhook that recorded it also accepts the event, and retries until it does.
   if (deposit && deposit.status !== "pending") return;
   await releaseEventHold(venueId, eventId, "event_hold_expired");
 }
