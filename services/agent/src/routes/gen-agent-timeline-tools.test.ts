@@ -91,7 +91,7 @@ describe("timeline chat tools", () => {
       const result = await run("seat_reservation", { reservationId: "r1" });
 
       expect(api.reservations.update).not.toHaveBeenCalled();
-      expect(api.tables.updateStatus).toHaveBeenCalledWith("t1", "OCCUPIED");
+      expect(api.tables.updateStatus).toHaveBeenCalledWith("t1", "OCCUPIED", "r1");
       expect(result).toMatchObject({ seated: true, table: "Patio 2" });
     });
 
@@ -102,7 +102,7 @@ describe("timeline chat tools", () => {
       await run("seat_reservation", { reservationId: "r1" });
 
       expect(api.reservations.update).toHaveBeenCalledWith("r1", { status: "CONFIRMED" });
-      expect(api.tables.updateStatus).toHaveBeenCalledWith("t1", "OCCUPIED");
+      expect(api.tables.updateStatus).toHaveBeenCalledWith("t1", "OCCUPIED", "r1");
     });
 
     it("moves the booking to the table staff name before seating", async () => {
@@ -112,7 +112,7 @@ describe("timeline chat tools", () => {
       await run("seat_reservation", { reservationId: "r1", table: "Bar" });
 
       expect(api.reservations.update).toHaveBeenCalledWith("r1", { tableId: "t2" });
-      expect(api.tables.updateStatus).toHaveBeenCalledWith("t2", "OCCUPIED");
+      expect(api.tables.updateStatus).toHaveBeenCalledWith("t2", "OCCUPIED", "r1");
     });
 
     // The reservations service refuses a status change combined with a table change.
@@ -124,7 +124,7 @@ describe("timeline chat tools", () => {
 
       expect(api.reservations.update).toHaveBeenNthCalledWith(1, "r1", { status: "CONFIRMED" });
       expect(api.reservations.update).toHaveBeenNthCalledWith(2, "r1", { tableId: "t2" });
-      expect(api.tables.updateStatus).toHaveBeenCalledWith("t2", "OCCUPIED");
+      expect(api.tables.updateStatus).toHaveBeenCalledWith("t2", "OCCUPIED", "r1");
     });
 
     it("refuses a table that isn't available before changing anything", async () => {

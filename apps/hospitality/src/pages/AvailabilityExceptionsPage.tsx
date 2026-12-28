@@ -129,6 +129,17 @@ function serializeExceptionService(item: ExceptionServiceDraft): DateExceptionSe
   };
 }
 
+/** What the form does not show of the exception being edited. */
+function keptOf(original: DateException | undefined) {
+  return original?.holidayKey ? { holidayKey: original.holidayKey } : {};
+}
+
+function keptReleaseOf(original: DateException | undefined) {
+  return original && original.kind !== "closed" && original.bookingOpensAt
+    ? { bookingOpensAt: original.bookingOpensAt }
+    : {};
+}
+
 function toException(draft: ExceptionDraft): DateException {
   if (draft.kind === "closed") {
     return {
@@ -137,6 +148,7 @@ function toException(draft: ExceptionDraft): DateException {
       startsOn: draft.startsOn,
       endsOn: draft.endsOn || draft.startsOn,
       source: draft.original?.source ?? "manual",
+      ...keptOf(draft.original),
       ...(draft.guestMessage.trim() ? { guestMessage: draft.guestMessage.trim() } : {}),
       ...(draft.staffNote.trim() ? { staffNote: draft.staffNote.trim() } : {}),
     };
@@ -149,6 +161,8 @@ function toException(draft: ExceptionDraft): DateException {
       endsOn: draft.openEnded ? null : draft.endsOn || draft.startsOn,
       scheduleId: draft.scheduleId,
       source: draft.original?.source ?? "manual",
+      ...keptOf(draft.original),
+      ...keptReleaseOf(draft.original),
       ...(draft.guestMessage.trim() ? { guestMessage: draft.guestMessage.trim() } : {}),
       ...(draft.staffNote.trim() ? { staffNote: draft.staffNote.trim() } : {}),
     };
@@ -168,10 +182,19 @@ function toException(draft: ExceptionDraft): DateException {
       ? { pacingCap: pacingNum }
       : {}),
     source: draft.original?.source ?? "manual",
+    ...keptOf(draft.original),
+    ...keptReleaseOf(draft.original),
     ...(draft.guestMessage.trim() ? { guestMessage: draft.guestMessage.trim() } : {}),
     ...(draft.staffNote.trim() ? { staffNote: draft.staffNote.trim() } : {}),
   };
 }
+
+/** The rows a save changes beside its own: the one an edit replaces, or `chosen` for a conflict. */
+const alongsideOf = (
+  draft: ExceptionDraft,
+  chosen: ClosureAlongsideV2 | undefined
+): ClosureAlongsideV2 | undefined =>
+  draft.original ? buildReplaceExceptionAlongside(draft.original) : chosen;
 
 /**
  * ADR-041 Concept 2 (Date exceptions): DateException CRUD (`closed`,
@@ -297,7 +320,8 @@ export function AvailabilityExceptionsPage() {
     setTellGivenBack(false);
     setHolidayRequest(null);
     setDraft({
-      id: ex.id,
+      // An edit saves a new exception and removes this one: the server never takes an id twice.
+      id: crypto.randomUUID(),
       kind: ex.kind,
       startsOn: ex.startsOn,
       endsOn: ex.endsOn ?? ex.startsOn,
@@ -402,8 +426,12 @@ export function AvailabilityExceptionsPage() {
     if (!scope.venueId || !draft) return;
     const candidate = toException(draft);
     const activeAlongside = overrideAlongside ?? alongside;
+    const sent = alongsideOf(draft, activeAlongside);
     if (!activeAlongside) {
-      const localConflict = findConflictingException(liveExceptions, candidate);
+      const localConflict = findConflictingException(
+        liveExceptions.filter((e) => e.id !== draft.original?.id),
+        candidate
+      );
       if (localConflict) {
         setConflictWith(localConflict);
         const span =
@@ -421,7 +449,7 @@ export function AvailabilityExceptionsPage() {
       const preview = await previewImpact.mutateAsync({
         venueId: scope.venueId,
         target: { kind: "exception", exception: candidate },
-        ...(activeAlongside ? { alongside: activeAlongside } : {}),
+        ...(sent ? { alongside: sent } : {}),
       });
       if (willHaveStepTwo(preview.groups, preview.givenBack)) {
         setAlongside(activeAlongside);
@@ -430,7 +458,7 @@ export function AvailabilityExceptionsPage() {
         setTellGivenBack(false);
         return;
       }
-      await commitException(candidate, activeAlongside, []);
+      await commitException(candidate, sent, []);
     } catch (err) {
       const conflict = parseV2Conflict(err);
       if (conflict?.kind === "exception_conflict") {
@@ -454,7 +482,11 @@ export function AvailabilityExceptionsPage() {
   const handleConfirmStepTwo = async () => {
     if (!draft || !impact) return;
     const candidate = toException(draft);
-    await commitException(candidate, alongside, toDecisions(impact.groups, choices));
+    await commitException(
+      candidate,
+      alongsideOf(draft, alongside),
+      toDecisions(impact.groups, choices)
+    );
   };
 
   const handleRetryRefunds = async (ruleId: string) => {
@@ -526,7 +558,9 @@ export function AvailabilityExceptionsPage() {
   const summaryByRule = new Map((summaries.data ?? []).map((s) => [s.ruleId, s] as const));
   const candidate = draft ? toException(draft) : null;
   const trimAlongside =
-    conflictWith && candidate ? buildTrimExceptionAlongside(conflictWith, candidate) : null;
+    conflictWith && candidate && !draft?.original
+      ? buildTrimExceptionAlongside(conflictWith, candidate)
+      : null;
   const canConfirmStepTwo = impact ? decisionsReady(impact.groups, choices) : false;
 
   return (
@@ -615,7 +649,7 @@ export function AvailabilityExceptionsPage() {
                               exception: ex,
                               mode: "single",
                               singleDate: ex.startsOn,
-                              tellCancelled: false,
+                              tellCancelled: true,
                             });
                           }}
                         >
@@ -631,7 +665,7 @@ export function AvailabilityExceptionsPage() {
                             exception: ex,
                             mode: "all",
                             singleDate: "",
-                            tellCancelled: false,
+                            tellCancelled: true,
                           });
                         }}
                       >
@@ -666,7 +700,7 @@ export function AvailabilityExceptionsPage() {
                 exception: match,
                 mode: "all",
                 singleDate: "",
-                tellCancelled: false,
+                tellCancelled: true,
                 onDone: then,
               });
             } else {
@@ -770,16 +804,19 @@ export function AvailabilityExceptionsPage() {
                   )}
                   {conflictWith && (
                     <div className={styles.rowActions}>
-                      <Button
-                        variant="secondary"
-                        size="sm"
-                        disabled={previewImpact.isPending || createClosure.isPending}
-                        onClick={() =>
-                          void handleReviewOrSave(buildReplaceExceptionAlongside(conflictWith))
-                        }
-                      >
-                        {t("availabilityV2.exceptions.replaceExisting")}
-                      </Button>
+                      {/* An edit already replaces one row; reopening a second is its own question. */}
+                      {!draft.original && (
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          disabled={previewImpact.isPending || createClosure.isPending}
+                          onClick={() =>
+                            void handleReviewOrSave(buildReplaceExceptionAlongside(conflictWith))
+                          }
+                        >
+                          {t("availabilityV2.exceptions.replaceExisting")}
+                        </Button>
+                      )}
                       {trimAlongside && (
                         <Button
                           variant="secondary"

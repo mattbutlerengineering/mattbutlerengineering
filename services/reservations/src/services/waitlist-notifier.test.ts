@@ -595,6 +595,33 @@ describe("WaitlistNotifier.notifyTableReady records notified state", () => {
 });
 
 describe("WaitlistNotifier.notifyTimeWaitlistOffer", () => {
+  it("reports a text that could not be sent, so the offer can be undone (#14261)", async () => {
+    const deps = buildDeps();
+    const notifier = createWaitlistNotifier({
+      ...deps,
+      smsAdapter: {
+        ...deps.smsAdapter!,
+        sendTimeWaitlistOffer: vi.fn().mockRejectedValue(new Error("undeliverable")),
+      },
+    });
+
+    await expect(
+      notifier.notifyTimeWaitlistOffer!({
+        id: "tw-1",
+        venueId: "venue-1",
+        venueName: "The Oak Table",
+        venueSlug: "the-oak-table",
+        guestPhone: "+15551234567",
+        guestName: "Alice",
+        serviceDate: "2026-06-15",
+        requestedTime: "19:00",
+        partySize: 2,
+        claimToken: "tok_abc",
+        claimBaseUrl: "https://mattbutlerengineering.com",
+      })
+    ).rejects.toThrow("undeliverable");
+  });
+
   it("builds a /hospitality/book claim URL for non-eat-sheet origins", async () => {
     const sendTimeWaitlistOffer = vi.fn().mockResolvedValue(undefined);
     const deps = buildDeps();

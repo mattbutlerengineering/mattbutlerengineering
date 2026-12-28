@@ -76,6 +76,21 @@ describe("carryOutcomes", () => {
     expect(db.$executeRaw).not.toHaveBeenCalled();
   });
 
+  it("leaves the outcomes a reopen notice is about to read", async () => {
+    const db = tx([{ id: "o-1" }, { id: "o-told" }]);
+    const result = await carryOutcomes(
+      asDb(db),
+      "venue-1",
+      "rule-old",
+      "rule-new",
+      [],
+      { fromKind: "block" },
+      ["o-told"]
+    );
+    expect(result?.outcomeIds).toEqual(["o-1"]);
+    expect(idsOf(db.$executeRaw.mock.calls[0]!)).toEqual(["o-1"]);
+  });
+
   it("rekeys the found outcomes onto `to` and returns what moved", async () => {
     const db = tx([{ id: "o-1" }, { id: "o-2" }]);
     const result = await carryOutcomes(asDb(db), "venue-1", "rule-old", "rule-new", [], {

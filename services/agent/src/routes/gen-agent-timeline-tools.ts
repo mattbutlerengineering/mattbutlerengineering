@@ -116,7 +116,7 @@ async function seatReservation(
       : `Moving it to ${tableLabel}`;
     steps.saved(moving, { ...done, table: tableLabel });
   }
-  await api.tables.updateStatus(tableId, "OCCUPIED");
+  await api.tables.updateStatus(tableId, "OCCUPIED", reservationId);
   return { seated: true, table: tableLabel };
 }
 

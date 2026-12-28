@@ -118,7 +118,7 @@ function rebuildJoinRows(blocks: readonly AvailabilityBlock[]) {
   );
 }
 
-export function withAlongsideV2(
+function withAlongsideV2(
   config: AvailabilityConfigV2,
   alongside: ClosureAlongsideV2 | undefined
 ): AvailabilityConfigV2 {
