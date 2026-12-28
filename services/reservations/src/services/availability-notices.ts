@@ -59,16 +59,35 @@ export function dayNoticesV2(
   if (!closedByRule) return {};
   const seatings = typeof seatingCount === "function" ? seatingCount() : seatingCount;
   if (seatings > 0) return {};
-  // An online-only block leaves the doors open, so it must not read as "closed" to a walk-in.
-  const allDay =
-    noService ||
-    day.closures.some(
-      (band) => band.targetKind === "venue" && band.from <= 0 && band.to >= MINUTES_PER_DAY
-    );
+  const allDay = isShutAllDay(day, unconfigured);
   return {
     closure: {
       message: day.guestMessage ?? DEFAULT_CLOSURE_MESSAGE,
       ...(allDay ? { allDay } : {}),
     },
   };
+}
+
+/** The venue itself is shut: an online-only block leaves the doors open to a walk-in. */
+function isShutAllDay(day: ReturnType<typeof resolveDayV2>, unconfigured: boolean): boolean {
+  return (
+    (day.services.length === 0 && !unconfigured) ||
+    day.closures.some(
+      (band) => band.targetKind === "venue" && band.from <= 0 && band.to >= MINUTES_PER_DAY
+    )
+  );
+}
+
+/**
+ * The all-day closure on a date, whatever else the day says. An online pause replaces the
+ * closure notice on a date's slots, but the dates listings must still report a shut venue.
+ */
+export function allDayClosureV2(
+  snapshot: BookingSnapshotV2,
+  serviceDate: ServiceDate,
+  unconfigured = false
+): AvailabilityClosure | undefined {
+  const day = resolveDayV2(snapshot, serviceDate);
+  if (!isShutAllDay(day, unconfigured)) return undefined;
+  return { message: day.guestMessage ?? DEFAULT_CLOSURE_MESSAGE, allDay: true };
 }
