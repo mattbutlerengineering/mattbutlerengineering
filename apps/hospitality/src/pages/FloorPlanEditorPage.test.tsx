@@ -1,7 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { identityOf } from "../resource-identity/registry.js";
 import { ERROR_COPY } from "../lib/describe-api-error.js";
-import { render, screen, fireEvent, waitFor, within } from "@testing-library/react";
+import { act, render, screen, fireEvent, waitFor, within } from "@testing-library/react";
+import { ApiClientError } from "@mbe/api-client";
 import React from "react";
 import { Link, MemoryRouter, Route, Routes } from "react-router";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -467,17 +468,18 @@ const TABLE_B: Table = {
   updatedAt: "2025-01-01T00:00:00Z",
 };
 
-function createWrapper() {
-  const queryClient = new QueryClient({
+function createWrapper(
+  queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
-  });
+  })
+) {
   return function Wrapper({ children }: { children: React.ReactNode }) {
     return React.createElement(QueryClientProvider, { client: queryClient }, children);
   };
 }
 
-function renderPage(id = "fp-1", search = "") {
-  const Wrapper = createWrapper();
+function renderPage(id = "fp-1", search = "", queryClient?: QueryClient) {
+  const Wrapper = createWrapper(queryClient);
   return render(
     <Wrapper>
       <MemoryRouter initialEntries={[`/availability/floor-plans/${id}${search}`]}>
@@ -583,6 +585,28 @@ describe("FloorPlanEditorPage", () => {
         expect(screen.getByTestId("error-retry-banner")).toBeDefined();
         expect(screen.getByText("Network error")).toBeDefined();
       });
+    });
+
+    it("keeps the plan on screen when a refresh fails, but not once it is gone (#14654)", async () => {
+      const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+      mockGetById.mockResolvedValue({ ...FLOOR_PLAN, tables: [TABLE_A] });
+      renderPage("fp-1", "", queryClient);
+      await waitFor(() => expect(screen.getByText("A1")).toBeDefined());
+
+      mockGetById.mockRejectedValue(new Error("offline"));
+      await act(() => queryClient.invalidateQueries());
+      await waitFor(() => expect(screen.getByTestId("error-retry-banner")).toBeDefined());
+      expect(screen.getByText("A1")).toBeDefined();
+
+      mockGetById.mockRejectedValue(
+        new ApiClientError(
+          { type: "about:blank", title: "Not Found", status: 404, detail: "x" },
+          "GET",
+          "/x"
+        )
+      );
+      await act(() => queryClient.invalidateQueries());
+      await waitFor(() => expect(screen.queryByText("A1")).toBeNull());
     });
 
     it("retries fetch when retry button is clicked", async () => {
