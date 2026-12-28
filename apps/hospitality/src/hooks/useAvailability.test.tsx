@@ -1,6 +1,6 @@
-import { describe, it, expect, vi } from "vitest";
+import { describe, it, expect, vi, onTestFinished } from "vitest";
 import { renderHook, act, waitFor } from "@testing-library/react";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClient, QueryClientProvider, onlineManager } from "@tanstack/react-query";
 import { createElement, type ReactNode } from "react";
 
 const revertChange = vi.hoisted(() => vi.fn());
@@ -70,6 +70,17 @@ describe("useAvailabilityChanges", () => {
       kind: "closure",
       offset: 125,
     });
+  });
+
+  it("is still loading, not empty, while the browser is offline", async () => {
+    serve(30);
+    onTestFinished(() => onlineManager.setOnline(true));
+    onlineManager.setOnline(false);
+    const { result } = read();
+    expect(result.current).toMatchObject({ items: [], error: null, isLoading: true });
+    act(() => onlineManager.setOnline(true));
+    await waitFor(() => expect(result.current.items).toHaveLength(25));
+    expect(result.current.isLoading).toBe(false);
   });
 
   it("shows an entry once when a new change shifts the pages", async () => {

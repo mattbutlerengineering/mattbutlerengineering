@@ -109,7 +109,8 @@ export function useAvailabilityChanges({
   );
   return {
     items,
-    isLoading: history.isLoading,
+    // Pending, not `isLoading`: offline, the read is paused and the history is still unknown.
+    isLoading: history.isPending,
     error: history.error,
     hasMore: history.hasNextPage,
     isLoadingMore: history.isFetchingNextPage,

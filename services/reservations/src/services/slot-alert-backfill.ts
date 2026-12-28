@@ -1,6 +1,7 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { addDays, localDateTimeOf, runPipeline, runPipelineV2 } from "@mbe/availability";
 import {
+  tableMaxCovers,
   toDateString,
   type CreateSlotAlertBody,
   type Reservation,
@@ -81,7 +82,7 @@ export interface FreedSlotMatchInput {
   date: string;
   /** Venue-local minute since midnight (0..1439). */
   slotMin: number;
-  /** Capacity of the freed table (or cancelled reservation party size fallback). */
+  /** Largest party the freed table takes (or cancelled reservation party size fallback). */
   capacity: number;
 }
 
@@ -205,7 +206,8 @@ export interface SlotAlertNotificationPayload {
 export interface SlotAlertServiceDeps {
   store: SlotAlertStore;
   getVenue(venueId: string): Promise<SlotAlertVenueInfo | null>;
-  getTableCapacity(tableId: string): Promise<number | null>;
+  /** The largest party the table takes, which can be more than its seats. */
+  getTableMaxCovers(tableId: string): Promise<number | null>;
   createHold(
     input: {
       venueId: string;
@@ -530,7 +532,7 @@ export function createSlotAlertService(deps: SlotAlertServiceDeps) {
   const {
     store,
     getVenue,
-    getTableCapacity,
+    getTableMaxCovers,
     createHold,
     getHoldById,
     peekHold,
@@ -851,8 +853,8 @@ export function createSlotAlertService(deps: SlotAlertServiceDeps) {
   ): Promise<BackfillSlotResult> {
     if (!reservation.venueId) return { matched: false };
 
-    const tableCapacity = reservation.tableId ? await getTableCapacity(reservation.tableId) : null;
-    const capacity = Math.max(tableCapacity ?? 0, reservation.partySize);
+    const tableMax = reservation.tableId ? await getTableMaxCovers(reservation.tableId) : null;
+    const capacity = Math.max(tableMax ?? 0, reservation.partySize);
 
     return backfillSlot(
       {
@@ -929,8 +931,8 @@ export function createSlotAlertService(deps: SlotAlertServiceDeps) {
       return { expired: true, cascaded: false };
     }
 
-    const tableCapacity = tableId ? await getTableCapacity(tableId) : null;
-    const capacity = Math.max(tableCapacity ?? 0, holdSlot?.partySize ?? 0, existing.partySize);
+    const tableMax = tableId ? await getTableMaxCovers(tableId) : null;
+    const capacity = Math.max(tableMax ?? 0, holdSlot?.partySize ?? 0, existing.partySize);
 
     const cascaded = await backfillSlot(
       {
@@ -979,8 +981,8 @@ export function createSlotAlertService(deps: SlotAlertServiceDeps) {
     const tableId = alert.offeredTableId ?? holdSlot?.tableId;
     if (!startTime) return false;
 
-    const tableCapacity = tableId ? await getTableCapacity(tableId) : null;
-    const capacity = Math.max(tableCapacity ?? 0, holdSlot?.partySize ?? 0, alert.partySize);
+    const tableMax = tableId ? await getTableMaxCovers(tableId) : null;
+    const capacity = Math.max(tableMax ?? 0, holdSlot?.partySize ?? 0, alert.partySize);
 
     const cascaded = await backfillSlot(
       { venueId, date: alert.date, startTime, tableId, capacity },
@@ -1212,12 +1214,12 @@ export function createDefaultSlotAlertService(
         select: { id: true, name: true, slug: true, ianaTimezone: true },
       });
     },
-    async getTableCapacity(tableId) {
+    async getTableMaxCovers(tableId) {
       const table = await prisma.table.findUnique({
         where: { id: tableId },
-        select: { capacity: true },
+        select: { capacity: true, maxCovers: true },
       });
-      return table?.capacity ?? null;
+      return table ? tableMaxCovers(table) : null;
     },
     createHold: (input, sessionId, holdOptions) =>
       holdService.create(input, sessionId, holdOptions),
