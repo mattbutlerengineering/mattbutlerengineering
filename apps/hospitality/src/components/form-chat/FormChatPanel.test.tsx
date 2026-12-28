@@ -148,6 +148,16 @@ describe("FormChatPanel", () => {
     expect(streamNDJSON.mock.calls[0]![0].headers).toEqual({ Authorization: "Bearer tok" });
   });
 
+  it("sends a note whole, since what the chat writes replaces it (#14611)", async () => {
+    render(<Host />);
+    fireEvent.click(toggle());
+    const note = "n".repeat(500);
+    fireEvent.change(screen.getByLabelText("Party"), { target: { value: note } });
+    await send("add that it is a birthday");
+    const body = streamNDJSON.mock.calls[0]![0].body as { draft: Record<string, string> };
+    expect(body.draft.partySize).toBe(note);
+  });
+
   it("sends the selected venue's time zone without the form passing it (#11386)", async () => {
     render(<Host />);
     fireEvent.click(toggle());
