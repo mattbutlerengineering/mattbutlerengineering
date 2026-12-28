@@ -6,6 +6,7 @@ import type { StaffCheckParams, StaffCheckResult } from "../../hooks/useStaffBoo
 
 // These suites test the form itself; the Fill with chat toggle is for signed-in staff, so they
 // render signed out (the chat has its own suite, NewReservationDialog.chat.test.tsx).
+vi.mock("../../hooks/useGuestUsualTable.js", () => ({ useGuestUsualTable: () => null }));
 vi.mock("@mbe/auth/react", () => ({
   useAuth: () => ({ isAuthenticated: false, accessToken: null, signInSilent: vi.fn() }),
 }));
