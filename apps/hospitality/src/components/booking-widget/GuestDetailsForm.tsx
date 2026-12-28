@@ -268,7 +268,7 @@ export function GuestDetailsForm({
       const chosenOccasion = normalizedOccasion(occasion);
       const chosenSeating = normalizedSeatingPreference(seatingPreference);
       onSubmit({
-        name,
+        name: name.trim(),
         email: trimmedEmail,
         phone: trimmedPhone,
         notes,

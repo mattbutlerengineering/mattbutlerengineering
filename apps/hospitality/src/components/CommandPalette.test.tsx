@@ -168,6 +168,43 @@ describe("CommandPalette deterministic Tier 0 quick commands (#12945)", () => {
     expect(summaryDialog).toHaveTextContent(/2/);
   });
 
+  it("does not count a table staff have blocked as open", async () => {
+    mockApi.tables.list.mockResolvedValue({
+      data: ["t1", "t2", "t3"].map((id) => ({ id, name: id, status: "AVAILABLE", capacity: 4 })),
+    });
+    mockApi.availability.getConfigV2.mockResolvedValue({
+      version: 7,
+      config: {
+        venueServices: [],
+        weeklySchedules: [],
+        weeklyScheduleServices: [],
+        dateExceptions: [],
+        availabilityBlocks: [
+          {
+            id: "blk-1",
+            targetKind: "table",
+            tableIds: ["t2"],
+            startsOn: "2020-01-01",
+            endsOn: null,
+            repeatWeekdays: [],
+            excludedDates: [],
+            window: null,
+            source: "manual",
+          },
+        ],
+        availabilityBlockTables: [],
+      },
+    });
+    const user = userEvent.setup();
+    renderPalette();
+
+    await user.type(screen.getByRole("combobox"), "tonight");
+    await user.click(await screen.findByRole("option", { name: /tonight/i }));
+
+    const dialog = await screen.findByRole("dialog", { name: /tonight's service/i });
+    expect(dialog).toHaveTextContent("Open tables2");
+  });
+
   it("shows an unknown figure, never 0, for a read that failed (#14460)", async () => {
     mockApi.briefing.list.mockRejectedValue(new Error("offline"));
     const user = userEvent.setup();

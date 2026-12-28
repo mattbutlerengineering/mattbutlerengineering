@@ -542,7 +542,6 @@ export function BookingWidget({
       {state === "time-slot" && data.selectedDate && data.tableChoice && (
         <TableChoiceStep
           tables={data.tableChoice.tables}
-          partySize={data.partySize}
           notice={data.tableChoice.lostRace ? t("bookingWidget.tableChoice.lostRace") : null}
           busy={data.holdLoading}
           venue={data.venueConfig}

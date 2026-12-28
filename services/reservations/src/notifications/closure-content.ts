@@ -2,6 +2,7 @@ import type { GuestNoticeLocale } from "@mbe/types";
 import { closureCatalog, type ClosureCatalog, type DateParts } from "./closure-catalogs/index.js";
 import { escapeHtml, sanitizeUrl } from "./sanitize.js";
 import { toVenueLocalTime } from "./venue-time.js";
+import { firstNameOf } from "../services/first-name.js";
 
 /**
  * Closure notice builders (docs/features/venue-availability/ux.md F10): the one
@@ -170,9 +171,7 @@ function dayOf(c: ClosureNoticeContent): string {
     : toVenueLocalTime(c.startTime, c.timezone, c.closureDate).date;
 }
 
-function firstName(name: string | null): string {
-  return name?.trim().split(/\s+/)[0] ?? "";
-}
+const firstName = (name: string | null): string => firstNameOf(name) ?? "";
 
 // ── SMS ─────────────────────────────────────────────────────────────────────
 

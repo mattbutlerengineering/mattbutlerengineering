@@ -58,12 +58,16 @@ const OLDER = entry({
   revertible: false,
 });
 
-function loaded(items: AvailabilityChangeEntry[], total = items.length) {
+function loaded(items: AvailabilityChangeEntry[], over: object = {}) {
   changes.mockReturnValue({
-    data: { total, offset: 0, items },
+    items,
     isLoading: false,
     error: null,
-    refetch: vi.fn(),
+    hasMore: false,
+    isLoadingMore: false,
+    showMore: vi.fn(),
+    retry: vi.fn(),
+    ...over,
   });
 }
 
@@ -318,17 +322,39 @@ describe("AvailabilityHistoryPage", () => {
   });
 
   it("shows a skeleton while loading, and a retry with technical details when the read fails", () => {
-    changes.mockReturnValue({ data: null, isLoading: true, error: null, refetch: vi.fn() });
+    loaded([], { isLoading: true });
     const { unmount } = renderPage();
     expect(screen.queryByRole("listitem")).not.toBeInTheDocument();
     unmount();
-    const refetch = vi.fn();
-    changes.mockReturnValue({ data: null, isLoading: false, error: new Error("x"), refetch });
+    const retry = vi.fn();
+    loaded([], { error: new Error("x"), retry });
     renderPage();
     fireEvent.click(screen.getByRole("button", { name: "Retry" }));
-    expect(refetch).toHaveBeenCalled();
+    expect(retry).toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "Show details" }));
     expect(screen.getByText("x")).toBeInTheDocument();
+  });
+
+  it("offers Show more only while older changes remain (#14473)", () => {
+    const showMore = vi.fn();
+    loaded([NEWEST, OLDER], { hasMore: true, showMore });
+    const { unmount } = renderPage();
+    fireEvent.click(screen.getByRole("button", { name: "Show more" }));
+    expect(showMore).toHaveBeenCalledTimes(1);
+    unmount();
+    loaded([NEWEST, OLDER]);
+    renderPage();
+    expect(screen.queryByRole("button", { name: "Show more" })).not.toBeInTheDocument();
+  });
+
+  it("keeps the entries on screen when reading older ones fails (#14473)", () => {
+    const retry = vi.fn();
+    loaded([NEWEST, OLDER], { hasMore: true, error: new Error("x"), retry });
+    renderPage();
+    expect(within(screen.getByTestId("history-page")).getAllByRole("listitem")).toHaveLength(2);
+    expect(screen.queryByRole("button", { name: "Show more" })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    expect(retry).toHaveBeenCalledTimes(1);
   });
 
   it("asks for only the viewer's own changes when filtered to Me", () => {

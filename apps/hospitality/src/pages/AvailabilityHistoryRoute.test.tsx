@@ -28,10 +28,13 @@ vi.mock("../hooks/useAvailabilityV2.js", () => ({
 }));
 vi.mock("../hooks/useAvailability.js", () => ({
   useAvailabilityChanges: () => ({
-    data: { total: 1, offset: 0, items: [ENTRY] },
+    items: [ENTRY],
     isLoading: false,
     error: null,
-    refetch: vi.fn(),
+    hasMore: false,
+    isLoadingMore: false,
+    showMore: vi.fn(),
+    retry: vi.fn(),
   }),
   useAvailabilityConfig: () => ({ data: { version: 7 } }),
   useRevertAvailabilityChange: () => ({ mutateAsync, isPending: false }),
