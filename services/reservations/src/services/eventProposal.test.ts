@@ -101,6 +101,18 @@ describe("eventProposalService.save", () => {
     );
   });
 
+  it("counts the most each table takes, like booking and seating (#14538)", async () => {
+    tx.table.findMany.mockResolvedValue([
+      { id: "t1", capacity: 8, maxCovers: 10 },
+      { id: "t2", capacity: 8, maxCovers: null },
+      { id: "t3", capacity: 6, maxCovers: 7 },
+    ]);
+    await eventProposalService.save("v1", "evr-1", body);
+    expect(tx.eventProposal.create).toHaveBeenCalledWith(
+      expect.objectContaining({ data: expect.objectContaining({ seatCount: 25 }) })
+    );
+  });
+
   it("looks tables up by this venue and active only", async () => {
     await eventProposalService.save("v1", "evr-1", body);
     expect(tx.table.findMany).toHaveBeenCalledWith(

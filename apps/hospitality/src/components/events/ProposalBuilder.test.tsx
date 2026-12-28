@@ -67,6 +67,20 @@ describe("ProposalBuilder", () => {
     expect(screen.getByText("8 seats for a party of 20")).toBeInTheDocument();
   });
 
+  it("counts the most each table takes, so a party that fits gets no warning (#14538)", async () => {
+    useTables.mockReturnValue({
+      data: tables.map((table) => ({ ...table, maxCovers: 10 })),
+      isLoading: false,
+    });
+    const user = userEvent.setup();
+    renderBuilder();
+    await user.click(screen.getByRole("button", { name: "Table 1 · 10 seats" }));
+    await user.click(screen.getByRole("button", { name: "Table 2 · 10 seats" }));
+
+    expect(screen.getByText("20 seats for a party of 20")).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
   it("toggles a table when it is picked on the floor plan", async () => {
     const user = userEvent.setup();
     renderBuilder();

@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { tableMaxCovers } from "@mbe/types";
 import type { Prisma } from "../generated/prisma/index.js";
 import type { PaymentsPort } from "../transitions/ports.js";
 import type { DepositService } from "./deposit.js";
@@ -83,18 +84,26 @@ type HoldOutcome =
       created: boolean;
     };
 
+type SeatedTable = Parameters<typeof tableMaxCovers>[0];
+
 /**
- * Guests spread over the arrangement, filling each table to capacity in turn (never below 1).
- * Staff may send fewer seats than the party, so the last table takes everyone left (#14521).
+ * Guests spread over the arrangement: each table to its usual seats in turn, then up to the most
+ * it takes (#14538), never below 1. Staff may send fewer seats than the party, so the last table
+ * takes everyone left (#14521).
  */
-function splitParty(partySize: number, capacities: number[]): number[] {
+function splitParty(partySize: number, tables: readonly SeatedTable[]): number[] {
+  const sizes = tables.map(() => 0);
   let left = partySize;
-  return capacities.map((capacity, i) => {
-    const isLast = i === capacities.length - 1;
-    const take = Math.max(1, isLast ? left : Math.min(capacity, left));
-    left = Math.max(0, left - take);
-    return take;
-  });
+  const fillTo = (limitOf: (table: SeatedTable) => number) => {
+    for (const [i, table] of tables.entries()) {
+      const take = Math.min(left, Math.max(0, limitOf(table) - sizes[i]!));
+      sizes[i]! += take;
+      left -= take;
+    }
+  };
+  fillTo((table) => Math.min(table.capacity, tableMaxCovers(table)));
+  fillTo(tableMaxCovers);
+  return sizes.map((size, i) => Math.max(1, i === sizes.length - 1 ? size + left : size));
 }
 
 function tableIdsOf(arrangement: unknown): string[] {
@@ -252,7 +261,7 @@ async function holdTables(token: string, now: Date): Promise<HoldOutcome> {
 
     const tables = await tx.table.findMany({
       where: { id: { in: tableIds }, venueId, isActive: true },
-      select: { id: true, capacity: true },
+      select: { id: true, capacity: true, maxCovers: true },
     });
     if (tables.length !== tableIds.length) return { kind: "conflict" };
 
@@ -266,10 +275,7 @@ async function holdTables(token: string, now: Date): Promise<HoldOutcome> {
     }
 
     const ordered = tableIds.map((id) => tables.find((t) => t.id === id)!);
-    const sizes = splitParty(
-      proposal.request.partySize,
-      ordered.map((t) => t.capacity)
-    );
+    const sizes = splitParty(proposal.request.partySize, ordered);
     const eventId = `evt_${randomUUID()}`;
     const { startTime, endTime } = window;
     for (const [i, table] of ordered.entries()) {
