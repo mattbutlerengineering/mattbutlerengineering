@@ -205,7 +205,7 @@ describe("settleClosureRefund", () => {
     }
   );
 
-  it("re-reads and refunds when setup_intent.succeeded races cancelSetupIntent", async () => {
+  it("re-reads and releases the card when setup_intent.succeeded races cancelSetupIntent", async () => {
     seedDeposit({
       status: "pending",
       stripePaymentIntentId: null,
@@ -224,7 +224,7 @@ describe("settleClosureRefund", () => {
     await settleClosureRefund(deps, PAYLOAD);
 
     expect(depositRows.get("dep-1")?.status).toBe("refunded");
-    expect(state.row.refund).toBe("done");
+    expect(state.row.refund).toBe("none");
   });
 
   it("fails permanently on non-state Stripe errors from cancelSetupIntent", async () => {
@@ -385,6 +385,17 @@ describe("settleClosureRefund", () => {
 
     expect(state.row.refund).toBe("pending");
   });
+
+  it.each(["held", "refunded"])(
+    "releases a saved card (%s) without calling it a refund: nothing was charged (#14351)",
+    async (status) => {
+      seedDeposit({ status, stripePaymentIntentId: null, stripeSetupIntentId: "seti_1" });
+      const { deps, state } = setup();
+      await settleClosureRefund(deps, PAYLOAD);
+      expect(depositRows.get("dep-1")?.status).toBe("refunded");
+      expect(state.row.refund).toBe("none");
+    }
+  );
 
   it("settles a refunded deposit with no payment intent without a Stripe call", async () => {
     seedDeposit({ status: "refunded", stripePaymentIntentId: null });

@@ -11,7 +11,6 @@ import type {
   AvailabilityConfigV2,
   ClosureAction,
   ClosureAlongsideV2,
-  ClosureImpact,
   ClosureResult,
   ClosureTargetV2,
   CreateClosureV2Body,
@@ -50,6 +49,7 @@ import {
   targetDatesOf,
   targetIdOf,
   withClosureV2,
+  type ClosureImpactOutcomeV2,
 } from "./closure-impact-v2.js";
 import { outcomeOwnerWhere, type ClosureOwnerKind } from "./closure-outcome-link.js";
 import { carryByDate, rangeAroundBlock, rangeAroundException } from "./closure-reopen-date.js";
@@ -347,10 +347,11 @@ function planOutcomesV2(
   state: ConfigStateV2,
   target: ClosureTargetV2,
   alongside: ClosureAlongsideV2 | undefined,
-  impact: ClosureImpact,
+  found: Extract<ClosureImpactOutcomeV2, { kind: "ok" }>,
   actions: ReadonlyMap<string, { action: ClosureAction }>,
   now: Date
 ): PlanV2 | Refusal {
+  const { impact, tablesOf, toSettle } = found;
   const afterConfig = withClosureV2(state.effective, target, alongside);
   const after: AvailabilitySnapshotV2 = {
     timezone: state.timezone,
@@ -375,7 +376,10 @@ function planOutcomesV2(
   for (const group of impact.groups) {
     const action = actions.get(group.groupKey)!.action;
     for (const r of group.reservations) {
-      const move = action === "move" ? moveTargetV2(after, group.date, r, now) : null;
+      const move =
+        action === "move"
+          ? moveTargetV2(after, group.date, r, tablesOf.get(r.id) ?? [], now)
+          : null;
       if (action === "move" && !move) stuck.push(r.id);
       starts.set(r.id, new Date(r.startTime));
       rows.push({
@@ -384,7 +388,7 @@ function planOutcomesV2(
         reservationId: r.id,
         action,
         movedTo: move?.startTime ?? null,
-        refund: action === "cancel" && r.deposit ? "pending" : "none",
+        refund: action === "cancel" && toSettle.has(r.id) ? "pending" : "none",
         refundCents: action === "cancel" && r.deposit ? r.deposit.amountCents : null,
         acknowledgedBy: action === "keep_silent" ? actorId : null,
       });
@@ -564,7 +568,7 @@ async function commitV2(tx: DbV2, input: CommitInputV2): Promise<SavedV2> {
         state,
         target,
         body.alongside,
-        found.impact,
+        found,
         checked.actions,
         now
       );

@@ -52,7 +52,7 @@ describe("moveTargetV2 and a Tonight stop window", () => {
       source: "tonight",
       window: { version: 1, from: 1140, to: 1170 }, // 7:00-7:30 PM
     };
-    const target = moveTargetV2(snapshot(stop), "2026-12-24", booking, NOW);
+    const target = moveTargetV2(snapshot(stop), "2026-12-24", booking, [], NOW);
     // The nearest start that is not inside the stop window: 6:59 PM, running across it.
     expect(target?.startTime.toISOString()).toBe("2026-12-24T18:59:00.000Z");
     expect(target?.endTime.toISOString()).toBe("2026-12-24T20:59:00.000Z");
@@ -69,7 +69,7 @@ describe("moveTargetV2 and a Tonight stop window", () => {
       source: "manual",
       window: { version: 1, from: 1140, to: 1170 },
     };
-    const target = moveTargetV2(snapshot(window), "2026-12-24", booking, NOW);
+    const target = moveTargetV2(snapshot(window), "2026-12-24", booking, [], NOW);
     expect(target).toBeNull();
   });
 });

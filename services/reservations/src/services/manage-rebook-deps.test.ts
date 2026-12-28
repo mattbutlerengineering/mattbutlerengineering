@@ -99,6 +99,7 @@ describe("defaultRebookDeps.findCancelOutcome", () => {
       rebookedReservationId: null,
       dateException: { guestMessage: "We're closed that night." },
       availabilityBlock: null,
+      reservation: { deposit: { stripePaymentIntentId: "pi_1" } },
     });
 
     await expect(defaultRebookDeps.findCancelOutcome("res-1", "v1")).resolves.toEqual({
@@ -115,9 +116,28 @@ describe("defaultRebookDeps.findCancelOutcome", () => {
         rebookedReservationId: true,
         dateException: { select: { guestMessage: true } },
         availabilityBlock: { select: { guestMessage: true } },
+        reservation: {
+          select: { deposit: { select: { stripePaymentIntentId: true } } },
+        },
       },
     });
   });
+
+  it.each(["pending", "failed"])(
+    "mentions no refund for a card that was only saved (%s, #14351)",
+    async (refund) => {
+      closureOutcomeFindFirst.mockResolvedValue({
+        id: "out-1",
+        refund,
+        rebookedReservationId: null,
+        dateException: null,
+        availabilityBlock: null,
+        reservation: { deposit: { stripePaymentIntentId: null } },
+      });
+      const outcome = await defaultRebookDeps.findCancelOutcome("res-1", "v1");
+      expect(outcome?.refund).toBe("none");
+    }
+  );
 
   it("resolves null when the reservation has no cancel outcome", async () => {
     closureOutcomeFindFirst.mockResolvedValue(null);

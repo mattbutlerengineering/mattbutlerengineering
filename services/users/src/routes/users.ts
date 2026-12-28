@@ -288,9 +288,9 @@ export const userRoutes: FastifyPluginAsync = async (fastify) => {
               description: "New display name",
             },
             picture: {
-              type: "string",
+              type: ["string", "null"],
               format: "uri",
-              description: "New profile picture URL",
+              description: "New profile picture URL, or null to remove it",
             },
           },
         },

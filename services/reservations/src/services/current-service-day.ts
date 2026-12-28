@@ -11,16 +11,20 @@ import { venueLocalDateString } from "./slot-rules.js";
 
 const MINUTES_PER_DAY = 24 * 60;
 
-/** The venue's hours, or null when they cannot be read. */
-async function loadHours(venueId: string, now: Date) {
+/** The venue's hours, or null when they cannot be read; `withoutId` leaves one date rule out. */
+async function loadHours(venueId: string, now: Date, withoutId?: string) {
   const stateV2 = await loadConfigStateV2(prisma, venueId, now);
   if (!stateV2) return null;
+  const { effective } = stateV2;
   return {
     timezone: stateV2.timezone,
     config: {
-      ...stateV2.effective,
+      ...effective,
+      ...(withoutId
+        ? { dateExceptions: (effective.dateExceptions ?? []).filter((e) => e.id !== withoutId) }
+        : {}),
       availabilityBlocks: expandSectionBlocks(
-        stateV2.effective.availabilityBlocks,
+        effective.availabilityBlocks,
         stateV2.sectionMembership
       ),
     },
@@ -39,9 +43,15 @@ async function loadTimezone(venueId: string): Promise<string> {
 /**
  * The service day "tonight" means: after midnight it is still the day that opened, which the
  * calendar date is not. A venue whose hours cannot be read falls back to its calendar date.
+ * `withoutId` reads the hours as if that date rule were not there: a night just closed is still
+ * the night that is running.
  */
-export async function currentServiceDay(venueId: string, now: Date): Promise<string> {
-  const hours = await loadHours(venueId, now);
+export async function currentServiceDay(
+  venueId: string,
+  now: Date,
+  withoutId?: string
+): Promise<string> {
+  const hours = await loadHours(venueId, now, withoutId);
   if (hours) return currentServiceDateV2(hours, now);
   return venueLocalDateString(now, await loadTimezone(venueId));
 }

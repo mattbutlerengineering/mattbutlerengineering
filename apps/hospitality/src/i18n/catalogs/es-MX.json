@@ -7002,6 +7002,7 @@
       "windowAllDay": "Todo el día",
       "windowFrom": "Desde",
       "windowTo": "Hasta",
+      "windowUntilClose": "Hasta el cierre",
       "skipDate": "Omitir fecha",
       "restoreDate": "Restaurar",
       "skippedDates": "Fechas omitidas",

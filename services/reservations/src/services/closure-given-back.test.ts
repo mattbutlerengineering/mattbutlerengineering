@@ -169,6 +169,84 @@ describe("givenBackGuestsV2", () => {
     });
   });
 
+  describe("special hours edited to stay open longer (#14353)", () => {
+    const hours = (id: string, closesAt: number, lastSeatingAt = closesAt - 60) =>
+      ({
+        id,
+        kind: "different_hours",
+        source: "manual",
+        startsOn: "2026-12-24",
+        endsOn: "2026-12-24",
+        services: {
+          version: 1,
+          services: [
+            {
+              venueServiceId: "dinner",
+              opensAt: 1020,
+              lastSeatingAt,
+              closesAt,
+              seating: { version: 1, interval: 15 },
+              bookingTypes: ["online", "phone"],
+            },
+          ],
+        },
+      }) as DateException;
+    const told = (time: string, id: string, minutes = 60) => ({
+      id,
+      reservation: {
+        date: new Date("2026-12-24T00:00:00Z"),
+        startTime: new Date(`2026-12-24T${time}:00Z`),
+        endTime: new Date(Date.parse(`2026-12-24T${time}:00Z`) + minutes * 60_000),
+        partySize: 2,
+        tableId: null,
+      },
+    });
+    const idsOf = async (
+      from: DateException,
+      next: DateException,
+      guests = [told("19:00", "seven"), told("21:00", "nine")]
+    ) => {
+      const findMany = vi.fn().mockResolvedValue(guests);
+      const found = await givenBackGuestsV2({ closureOutcome: { findMany } } as never, {
+        ...input(from, next),
+        stored: {
+          venueServices: [{ id: "dinner", name: "Dinner", position: 0 }],
+          weeklySchedules: [{ id: "ws", name: "Regular", isDefault: true }],
+          weeklyScheduleServices: [],
+          dateExceptions: [from],
+          availabilityBlocks: [],
+          availabilityBlockTables: [],
+        },
+      });
+      return found?.outcomeIds ?? null;
+    };
+
+    it("offers the guests the longer hours serve again, and only those", async () => {
+      expect(await idsOf(hours("a", 18 * 60), hours("b", 20 * 60))).toEqual(["seven"]);
+    });
+
+    it("offers a guest whose start is served again, though they may stay past close", async () => {
+      const late = [told("19:00", "long", 90)];
+      expect(await idsOf(hours("a", 18 * 60), hours("b", 20 * 60), late)).toEqual(["long"]);
+    });
+
+    it("leaves out a guest cancelled for staying past close, while they still would", async () => {
+      const long = [told("17:00", "long", 180)];
+      expect(await idsOf(hours("a", 18 * 60), hours("b", 19 * 60), long)).toBeNull();
+      expect(await idsOf(hours("a", 18 * 60), hours("b", 20 * 60), long)).toEqual(["long"]);
+    });
+
+    it("offers nobody whose time is still past the last seating", async () => {
+      const [old, sameHours] = [hours("a", 23 * 60, 18 * 60), hours("b", 23 * 60, 18 * 60)];
+      expect(await idsOf(old, sameHours)).toBeNull();
+      expect(await idsOf(old, hours("b", 23 * 60, 20 * 60))).toEqual(["seven"]);
+    });
+
+    it("offers nobody when the hours do not reach them", async () => {
+      expect(await idsOf(hours("a", 18 * 60), hours("b", 18 * 60 + 30))).toBeNull();
+    });
+  });
+
   describe("a block edited to close fewer hours or days of the same dates (#14280)", () => {
     const base = {
       id: "b1",
