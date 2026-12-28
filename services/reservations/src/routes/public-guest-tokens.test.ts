@@ -4,7 +4,7 @@ import { describe, it, expect, vi, beforeAll, beforeEach, afterAll } from "vites
 import type { FastifyInstance } from "fastify";
 import type { GuestAgentToken, GuestAgentTokenListItem, MintedGuestAgentToken } from "@mbe/types";
 import { buildApp } from "../app.js";
-import { generateManageToken } from "./public-reservations.js";
+import { emailedManageToken, generateManageToken } from "../services/manage-token.js";
 import {
   GuestAgentGuestNotFoundError,
   TooManyGuestAgentTokensError,
@@ -186,7 +186,7 @@ describe("public guest-token management API & internal verifier", () => {
     else process.env.INTERNAL_SERVICE_TOKEN = savedEnv.internalSecret;
   });
 
-  const validToken = () => generateManageToken("res_1", "jane@example.com");
+  const validToken = () => emailedManageToken(generateManageToken("res_1", "jane@example.com"));
 
   describe("the manage token email must be the linked guest record's own", () => {
     const base = () => `/public/manage/${validToken()}/agent-tokens`;
@@ -268,6 +268,25 @@ describe("public guest-token management API & internal verifier", () => {
       expect(logChunks.join("")).not.toContain(RAW_GUEST_TOKEN);
     });
 
+    it("answers a link that was not opened from an email as if there were no profile", async () => {
+      const ask = async (token: string) => {
+        const response = await app.inject({
+          method: "GET",
+          url: `/public/manage/${token}/agent-tokens`,
+        });
+        const { instance: _, ...problem } = response.json();
+        return problem;
+      };
+      vi.mocked(reservationService.getById).mockResolvedValueOnce({
+        ...baseReservation,
+        guestId: null,
+      } as never);
+      const noProfile = await ask(validToken());
+
+      expect(noProfile).toMatchObject({ status: 400, code: "GUEST_PROFILE_REQUIRED" });
+      expect(await ask(generateManageToken("res_1", "jane@example.com"))).toEqual(noProfile);
+    });
+
     it("rejects an invalid manage token with 401", async () => {
       const res = await app.inject({
         method: "POST",
@@ -295,7 +314,7 @@ describe("public guest-token management API & internal verifier", () => {
     it("rejects a mismatched manage token email with 403", async () => {
       const res = await app.inject({
         method: "POST",
-        url: `/public/manage/${generateManageToken("res_1", "other@example.com")}/agent-tokens`,
+        url: `/public/manage/${emailedManageToken(generateManageToken("res_1", "other@example.com"))}/agent-tokens`,
         remoteAddress: "10.0.1.4",
         payload: mintBody,
       });

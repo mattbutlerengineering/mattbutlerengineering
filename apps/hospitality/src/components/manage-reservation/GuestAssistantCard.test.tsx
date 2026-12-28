@@ -291,6 +291,24 @@ describe("GuestAssistantCard", () => {
     expect(screen.getByRole("button", { name: "Revoke Claude Desktop" })).toBeInTheDocument();
   });
 
+  it("renders nothing for a link too old to manage connections (#14303)", async () => {
+    listTokens.mockRejectedValueOnce(
+      new ApiClientError({
+        type: "about:blank",
+        title: "Token Expired",
+        status: 410,
+        detail: "This manage link has expired",
+      } as never)
+    );
+
+    render(
+      <GuestAssistantCard token="manage-tok" ianaTimezone="America/New_York" currencyCode="USD" />
+    );
+
+    await waitFor(() => expect(screen.queryByTestId("guest-assistant-card")).toBeNull());
+    expect(screen.queryByRole("button")).toBeNull();
+  });
+
   it("renders nothing when the reservation has no linked guest profile", async () => {
     listTokens.mockRejectedValueOnce(
       new ApiClientError({

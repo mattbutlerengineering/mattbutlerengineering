@@ -21,7 +21,7 @@ import {
 import { resolveVenueId } from "../services/resolve-venue.js";
 import { runWithVenueContext } from "../services/venue-context-store.js";
 import { reservationNotFoundProblem } from "./load-reservation-for-manage.js";
-import { verifyManageToken } from "./public-reservations.js";
+import { verifyManageToken } from "../services/manage-token.js";
 import {
   guestAgentRateLimitKey,
   registerInternalGuestAgentRoutes,
@@ -62,12 +62,23 @@ interface VerifiedGuestScope {
   readonly reservation: Reservation;
 }
 
+function sendNoProfile(reply: FastifyReply): FastifyReply {
+  return sendProblem(
+    reply,
+    400,
+    "Guest Profile Required",
+    "This reservation is not linked to a guest profile. A guest profile is required to manage agent tokens.",
+    "urn:mbe:problem:guest-profile-required",
+    "GUEST_PROFILE_REQUIRED"
+  );
+}
+
 /**
  * Public guest-token management API and internal verifier (#13690).
  *
  * Guest routes live at `/public/manage/:token/agent-tokens` (covered by the
  * existing `/public` edge and DO ingress prefix) and require a valid manage
- * token tied to a reservation with a non-null `guestId`, issued for the email on
+ * token opened from an email (`emailedManageToken`), tied to a reservation with a non-null `guestId`, issued for the email on
  * that guest's profile. The internal verifier
  * at `GUEST_AGENT_TOKEN_VERIFY_PATH` validates `Bearer mbe_gat_...`
  * tokens for `services/agent` behind `x-internal-service-token`.
@@ -110,6 +121,10 @@ export const publicGuestTokenRoutes: FastifyPluginAsync = async (fastify) => {
       return sendProblem(reply, 401, "Invalid Token", "Invalid or malformed token");
     }
 
+    // Anyone can type a guest's email into a booking. Only a link opened from that mailbox shows
+    // the profile is theirs, and the answer must not say whether there is one.
+    if (!result.emailed) return sendNoProfile(reply);
+
     const venueId = await resolveVenueId("reservation", result.reservationId);
     if (!venueId) return reply.code(404).send(reservationNotFoundProblem());
 
@@ -124,14 +139,7 @@ export const publicGuestTokenRoutes: FastifyPluginAsync = async (fastify) => {
       }
 
       if (!reservation.guestId) {
-        return sendProblem(
-          reply,
-          400,
-          "Guest Profile Required",
-          "This reservation is not linked to a guest profile. A guest profile is required to manage agent tokens.",
-          "urn:mbe:problem:guest-profile-required",
-          "GUEST_PROFILE_REQUIRED"
-        );
+        return sendNoProfile(reply);
       }
 
       // Agent tokens belong to the guest profile, so the manage token must be for the profile's

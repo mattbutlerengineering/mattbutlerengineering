@@ -15,7 +15,7 @@ import {
 } from "@mbe/types";
 import { randomUUID } from "crypto";
 import { validateDateString } from "@mbe/database";
-import { generateManageToken } from "./public-reservations.js";
+import { generateManageToken } from "../services/manage-token.js";
 import { withoutGuestLink } from "../services/serializers.js";
 import { publicRateLimitHook } from "../middleware/public-rate-limit.js";
 import { publicVenueScoped } from "./public-venue-scope.js";

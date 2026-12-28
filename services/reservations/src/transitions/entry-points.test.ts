@@ -79,7 +79,7 @@ import { resolveGuestLink, linkOrCreateGuest } from "../services/guest-link.js";
 import { confirmHold } from "../services/confirm-hold.js";
 import { moveReservationToHold } from "../services/move-to-hold.js";
 import { resolveVenueId } from "../services/resolve-venue.js";
-import { generateManageToken } from "../routes/public-reservations.js";
+import { generateManageToken } from "../services/manage-token.js";
 import { createEffectsRecorder, type EffectsRecorder } from "../test/effects-harness.js";
 import { createMockReservation, createMockTable, createMockJWTPayload } from "../test/mocks.js";
 import { jwtVerify } from "jose";

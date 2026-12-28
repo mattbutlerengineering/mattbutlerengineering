@@ -95,7 +95,7 @@ import { venueService } from "../services/venue.js";
 import { defaultRebookDeps } from "../services/manage-rebook-deps.js";
 import { reservationService } from "../services/reservation.js";
 import { verifiedMember } from "./public-member.js";
-import { generateManageToken } from "./public-reservations.js";
+import { generateManageToken } from "../services/manage-token.js";
 import { resetRateLimitState } from "../middleware/public-rate-limit.js";
 import type { DomainServices } from "../services/domain-services.js";
 

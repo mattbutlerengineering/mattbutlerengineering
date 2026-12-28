@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { generateManageToken } from "../routes/public-reservations.js";
+import { generateManageToken } from "./manage-token.js";
 
 const { memberships } = vi.hoisted(() => ({
   memberships: [] as Array<{ venueId: string; email: string; status: string }>,
@@ -33,7 +33,7 @@ vi.mock("./database.js", async () => {
 });
 
 import { generateMemberToken, verifyMemberToken, MEMBER_TOKEN_TTL_MS } from "./member-token.js";
-import { verifyManageToken } from "../routes/public-reservations.js";
+import { verifyManageToken } from "./manage-token.js";
 
 const NOW = new Date("2026-06-01T18:00:00Z").getTime();
 

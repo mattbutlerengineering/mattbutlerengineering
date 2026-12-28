@@ -22,7 +22,6 @@ import { VenueCancelledCard } from "../components/manage-reservation/VenueCancel
 import { CancelReservationDialog } from "../components/timeline/CancelReservationDialog.js";
 import { evaluateCancellationQuote, withQuotedFeeNote } from "../hooks/useCancellationQuote.js";
 import { useVenuePolicy } from "../hooks/useVenuePolicy.js";
-import { quoteDeposit } from "@mbe/cancellation-policy";
 import { buildReservationIcs, downloadIcsFile } from "../utils/ics.js";
 import { buildGoogleCalendarUrl, buildOutlookCalendarUrl } from "../utils/calendarLinks.js";
 import { specialRequestsText } from "../utils/reservation-display.js";
@@ -156,7 +155,6 @@ function ManageReservationPageContent() {
   const {
     policy: cancellationPolicy,
     cancellationTerms,
-    depositType,
     currencyCode,
     theme: venueTheme,
     isLoading: isPolicyLoading,
@@ -167,29 +165,16 @@ function ManageReservationPageContent() {
     currencyCode: (data?.deposit?.currency ?? currencyCode ?? "USD").toUpperCase(),
   });
   const terms = cancellationPolicy ?? cancellationTerms;
-  const effectiveCancellationPolicy = data?.reservation
-    ? data.deposit?.amountCents != null && terms
+  // A fee is only ever kept from a deposit, so a guest who paid none is quoted none (#14305).
+  const effectiveCancellationPolicy =
+    data?.deposit?.amountCents != null && terms
       ? {
           depositAmountCents: data.deposit.amountCents,
           freeCancellationHours: terms.freeCancellationHours,
           lateCancellationFeePercent: terms.lateCancellationFeePercent,
           noShowFeePercent: terms.noShowFeePercent,
         }
-      : cancellationPolicy
-        ? depositType === "per_person" && data.reservation.partySize <= 0
-          ? null
-          : {
-              ...cancellationPolicy,
-              depositAmountCents: quoteDeposit(
-                {
-                  depositType: depositType ?? null,
-                  amountCents: cancellationPolicy.depositAmountCents,
-                },
-                data.reservation.partySize
-              ),
-            }
-        : null
-    : null;
+      : null;
   const cancellationQuote = data?.reservation
     ? evaluateCancellationQuote(
         effectiveCancellationPolicy,

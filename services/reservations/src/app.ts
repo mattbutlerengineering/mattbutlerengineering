@@ -108,7 +108,7 @@ import {
 } from "./services/closure-refund.js";
 import { createPrismaClosureRefundStore } from "./services/closure-refund-store.js";
 import { defaultDomainServices, type DomainServices } from "./services/domain-services.js";
-import { generateManageToken } from "./routes/public-reservations.js";
+import { generateManageToken } from "./services/manage-token.js";
 import type { PrismaClient } from "./generated/prisma/index.js";
 import { runSeedDemoVenue } from "./scripts/seed-demo-venue.js";
 import { db, prisma } from "./services/database.js";

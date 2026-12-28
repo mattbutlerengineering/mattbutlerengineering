@@ -45,13 +45,15 @@ import {
 
 async function loadTokenHelpers(): Promise<{
   generateManageToken: (reservationId: string, guestEmail: string) => string;
+  emailedManageToken: (token: string) => string;
   generateUnsubscribeToken: (guestId: string) => string;
 }> {
-  const [{ generateManageToken }, { generateUnsubscribeToken }] = await Promise.all([
-    import("./public-reservations.js"),
-    import("../services/post-visit-notifier.js"),
-  ]);
-  return { generateManageToken, generateUnsubscribeToken };
+  const [{ generateManageToken, emailedManageToken }, { generateUnsubscribeToken }] =
+    await Promise.all([
+      import("../services/manage-token.js"),
+      import("../services/post-visit-notifier.js"),
+    ]);
+  return { generateManageToken, emailedManageToken, generateUnsubscribeToken };
 }
 
 /** An unknown slug — proves item 3's denial leg without depending on any seeded venue. */
@@ -1293,8 +1295,10 @@ const tokenRouteFixtures: Record<string, RouteFixture> = {
   "POST /public/manage/:token/agent-tokens": {
     kind: "ok",
     run: async (ctx) => {
-      const { generateManageToken } = await loadTokenHelpers();
-      const goneToken = generateManageToken("rls-sweep-no-such-reservation", "nobody@example.com");
+      const { generateManageToken, emailedManageToken } = await loadTokenHelpers();
+      const goneToken = emailedManageToken(
+        generateManageToken("rls-sweep-no-such-reservation", "nobody@example.com")
+      );
       const denied = await asAdmin(ctx, {
         method: "POST",
         url: `/public/manage/${goneToken}/agent-tokens`,
@@ -1306,8 +1310,10 @@ const tokenRouteFixtures: Record<string, RouteFixture> = {
   "GET /public/manage/:token/agent-tokens": {
     kind: "ok",
     run: async (ctx) => {
-      const { generateManageToken } = await loadTokenHelpers();
-      const goneToken = generateManageToken("rls-sweep-no-such-reservation", "nobody@example.com");
+      const { generateManageToken, emailedManageToken } = await loadTokenHelpers();
+      const goneToken = emailedManageToken(
+        generateManageToken("rls-sweep-no-such-reservation", "nobody@example.com")
+      );
       const denied = await asAdmin(ctx, {
         method: "GET",
         url: `/public/manage/${goneToken}/agent-tokens`,
@@ -1318,8 +1324,10 @@ const tokenRouteFixtures: Record<string, RouteFixture> = {
   "DELETE /public/manage/:token/agent-tokens/:id": {
     kind: "ok",
     run: async (ctx) => {
-      const { generateManageToken } = await loadTokenHelpers();
-      const goneToken = generateManageToken("rls-sweep-no-such-reservation", "nobody@example.com");
+      const { generateManageToken, emailedManageToken } = await loadTokenHelpers();
+      const goneToken = emailedManageToken(
+        generateManageToken("rls-sweep-no-such-reservation", "nobody@example.com")
+      );
       const denied = await asAdmin(ctx, {
         method: "DELETE",
         url: `/public/manage/${goneToken}/agent-tokens/rls-sweep-no-such-token`,

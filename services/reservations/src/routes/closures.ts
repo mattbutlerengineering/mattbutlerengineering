@@ -15,7 +15,7 @@ import { previewClosureNotice } from "../notifications/closure-preview.js";
 import { ClosureRefundEnqueueError } from "../services/closure-refund.js";
 import { CLOSURE_REFUSAL_COPY, sendAvailabilityRefusal } from "./availability-refusal.js";
 import { CLOSURE_FORBIDDEN, closureCaller } from "./closure-caller.js";
-import { generateManageToken } from "./public-reservations.js";
+import { generateManageToken } from "../services/manage-token.js";
 import { venueScoped } from "./venue-scope.js";
 
 /**

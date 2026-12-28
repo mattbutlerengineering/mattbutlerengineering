@@ -10,7 +10,7 @@ import type {
 import type { Reservation } from "@mbe/types";
 import { resolveVenueId } from "../services/resolve-venue.js";
 import { runWithVenueContext } from "../services/venue-context-store.js";
-import { verifyManageToken } from "./public-reservations.js";
+import { verifyManageToken } from "../services/manage-token.js";
 import { VENUE_SCOPE } from "./venue-scope.js";
 
 /**
@@ -22,6 +22,9 @@ import { VENUE_SCOPE } from "./venue-scope.js";
  * RLS context, the token's signed email is checked against it, and the handler
  * receives `{ venueId, reservation, token }` already inside
  * `runWithVenueContext`.
+ *
+ * A link works until its booking ends, or for its own 7 days if that is longer: guests book weeks
+ * ahead, and it is their only way to change or cancel (#14303).
  *
  * Deny statuses, unchanged from the preHandler: 400 token missing, 410
  * expired, 401 invalid/malformed, 403 token email does not match the
@@ -86,19 +89,21 @@ export function manageTokenScoped<RG extends RouteGenericInterface = RouteGeneri
     }
 
     const result = verifyManageToken(token);
-    if (!result.valid && result.expired) {
-      return deny(reply, 410, "Token Expired", "This manage link has expired");
-    }
-    if (!result.valid) {
+    const expired = result.expired === true;
+    const denyExpired = () => deny(reply, 410, "Token Expired", "This manage link has expired");
+    if (!result.valid && !expired) {
       return deny(reply, 401, "Invalid Token", "Invalid or malformed token");
     }
 
     const reservationId = result.reservationId!;
     const venueId = await resolveVenueId("reservation", reservationId);
-    if (!venueId) return spec.missing(reply, request);
+    if (!venueId) return expired ? denyExpired() : spec.missing(reply, request);
 
     return runWithVenueContext(venueId, async () => {
       const reservation = await request.server.services.reservationService.getById(reservationId);
+      if (expired && !(reservation && Date.parse(reservation.endTime) > Date.now())) {
+        return denyExpired();
+      }
       if (!reservation) return spec.missing(reply, request);
       // A phone-only reservation stores no email and its token is signed with
       // "": treat the two as equal. The reservation id is HMAC-signed, so this

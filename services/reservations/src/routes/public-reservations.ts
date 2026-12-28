@@ -1,13 +1,11 @@
 import type { FastifyPluginAsync } from "fastify";
 import type { ApiResponse, ProblemDetails, PublicReservationSource, Reservation } from "@mbe/types";
 import { AppError, publicReservationBodyJsonSchema, resolveGuestNoticeLocale } from "@mbe/types";
-import { createHmac } from "crypto";
-import { secureCompareHex } from "../lib/secure-compare.js";
+import { generateManageToken } from "../services/manage-token.js";
 import { resolveGuestLink } from "../services/guest-link.js";
 import { withoutGuestLink } from "../services/serializers.js";
 import { publicRateLimitHook } from "../middleware/public-rate-limit.js";
 import { decrementHoldCount } from "../middleware/public-rate-limit.js";
-import { getManageTokenConfig } from "../config/manage-token.js";
 import { publicVenueScoped } from "./public-venue-scope.js";
 import { verifiedMember } from "./public-member.js";
 import { guestActor } from "../services/reservation-events.js";
@@ -17,54 +15,7 @@ import { rebookRequiresDeposit } from "../services/manage-rebook-deps.js";
 import { createHoldDepositVoider } from "../services/hold-deposit.js";
 import { invalidGuestPhoneReason, missingRequiredContact } from "../services/booking-contact.js";
 
-const TOKEN_SECRET = getManageTokenConfig({
-  nodeEnv: process.env.NODE_ENV,
-  secret: process.env.MANAGE_TOKEN_SECRET,
-}).secret;
-
 const SESSION_ID_HEADER = "x-session-id";
-
-export function generateManageToken(reservationId: string, guestEmail: string): string {
-  const expiry = Date.now() + 7 * 24 * 60 * 60 * 1000;
-  const payload = `${reservationId}:${guestEmail}:${expiry}`;
-  const signature = createHmac("sha256", TOKEN_SECRET).update(payload).digest("hex");
-  return Buffer.from(`${payload}:${signature}`).toString("base64url");
-}
-
-export { secureCompareHex } from "../lib/secure-compare.js";
-
-export function verifyManageToken(token: string): {
-  valid: boolean;
-  expired?: boolean;
-  reservationId?: string;
-  guestEmail?: string;
-} {
-  try {
-    const decoded = Buffer.from(token, "base64url").toString();
-    const parts = decoded.split(":");
-    if (parts.length < 4) return { valid: false };
-
-    const signature = parts.pop()!;
-    // Pop expiry from the right, shift reservationId from the left, then
-    // rejoin whatever remains as the email. This handles RFC-valid emails
-    // containing colons (e.g. "user:tag@example.com") without breaking the
-    // HMAC payload reconstruction.
-    const expiryStr = parts.pop()!;
-    const reservationId = parts.shift()!;
-    const guestEmail = parts.join(":");
-    const payload = `${reservationId}:${guestEmail}:${expiryStr}`;
-
-    const expected = createHmac("sha256", TOKEN_SECRET).update(payload).digest("hex");
-    if (!secureCompareHex(signature, expected)) return { valid: false };
-
-    const expiry = parseInt(expiryStr, 10);
-    if (Date.now() > expiry) return { valid: false, expired: true };
-
-    return { valid: true, reservationId, guestEmail };
-  } catch {
-    return { valid: false };
-  }
-}
 
 interface PublicReservationResponse {
   reservation: Reservation;
