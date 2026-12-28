@@ -1480,7 +1480,7 @@
     },
     "search": {
       "label": "Rechercher par nom, courriel ou téléphone",
-      "placeholder": "Rechercher par nom, courriel ou téléphone..."
+      "placeholder": "Nom, courriel ou téléphone..."
     },
     "filterDate": "Filtrer par date",
     "newReservation": "Nouvelle réservation",

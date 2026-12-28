@@ -1447,7 +1447,7 @@
     },
     "search": {
       "label": "Search by name, email or phone",
-      "placeholder": "Search by name, email or phone..."
+      "placeholder": "Name, email or phone..."
     },
     "filterDate": "Filter by date",
     "newReservation": "New reservation",
