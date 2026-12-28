@@ -2416,6 +2416,53 @@ describe("useBookingFlow", () => {
       expect(result.current.data.partySize).toBe(4);
       expect(result.current.data.selectedSectionId).toBe("sec-patio");
       expect(result.current.data.selectedSlot).toEqual(targetSlot);
+
+      // A time with no section lists the whole room, so the earlier filter goes (#14626).
+      rerender({ prefill: { key: "any-section", date: "2026-12-25", partySize: 4 } });
+      await waitFor(() => expect(result.current.data.slotsLoading).toBe(false));
+      expect(fakeApi.availability.getPublicAvailability).toHaveBeenLastCalledWith(DEFAULT_SLUG, {
+        date: "2026-12-25",
+        partySize: 4,
+      });
+      expect(result.current.data.selectedSectionId).toBeNull();
+    });
+
+    it("releases a hold that answers after another time was picked (#14628)", async () => {
+      const fakeApi = makeFakeApi();
+      let answer: (value: { hold: typeof mockHold }) => void = () => {};
+      fakeApi.holds.createForVenue.mockReturnValue(
+        new Promise((resolve) => {
+          answer = resolve;
+        })
+      );
+      type Picked = { key: string; date: string; partySize: number };
+      const { result, rerender } = renderHook(
+        ({ prefill }: { prefill: Picked | null }) =>
+          useBookingFlow({
+            api: fakeApi as unknown as BookingWidgetApiClient,
+            venueSlug: DEFAULT_SLUG,
+            prefill,
+          }),
+        { initialProps: { prefill: null as Picked | null } }
+      );
+      act(() => result.current.actions.setSelectedDate("2026-12-20"));
+      act(() => result.current.actions.goToTimeSlot());
+      await waitFor(() => expect(result.current.data.slotsLoading).toBe(false));
+      let pending: Promise<boolean> = Promise.resolve(true);
+      act(() => {
+        pending = result.current.actions.selectSlotAndHold(mockSlot);
+      });
+      await waitFor(() => expect(fakeApi.holds.createForVenue).toHaveBeenCalled());
+
+      rerender({ prefill: { key: "picked", date: "2026-12-25", partySize: 4 } });
+      await act(async () => {
+        answer({ hold: mockHold });
+        await pending;
+      });
+
+      expect(result.current.state).toBe("time-slot");
+      expect(result.current.data.hold).toBeNull();
+      expect(fakeApi.holds.releaseForVenue).toHaveBeenCalledWith(DEFAULT_SLUG, mockHold.id);
     });
 
     it.each([
