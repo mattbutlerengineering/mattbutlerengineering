@@ -14,7 +14,8 @@
  */
 import { createProblemDetails, type ProblemDetails } from "@mbe/types";
 import { UNTRUSTED_NOTICE, mcpResult } from "../lib/mcp-result.js";
-import { todayIn, type ApiClient } from "../lib/gen-tool-helpers.js";
+import type { ApiClient } from "../lib/gen-tool-helpers.js";
+import { currentServiceDayOf, lastNightOf } from "../lib/tonight.js";
 
 export const DEFAULT_MAX_SUBREQUESTS = 6;
 export const MAX_CODE_MODE_OUTPUT_BYTES = 16 * 1024;
@@ -219,6 +220,11 @@ export function createVenueReadSdk(options: VenueReadSdkOptions): CreatedVenueRe
     }
   }
 
+  /** The date a script named, or the service day that is running: after midnight, the one that opened. */
+  async function serviceDay(input: Record<string, unknown>): Promise<string> {
+    return asOptionalString(input.date) ?? currentServiceDayOf(api, venueId, timeZone);
+  }
+
   function notFound(resource: string): VenueReadSdkError {
     return new VenueReadSdkError(
       createProblemDetails(404, "Not Found", `${resource} not found in this venue.`)
@@ -304,8 +310,9 @@ export function createVenueReadSdk(options: VenueReadSdkOptions): CreatedVenueRe
     briefing: {
       list: async (params?: unknown) => {
         const input = asObject(params);
-        const date = asOptionalString(input.date) ?? todayIn(timeZone);
-        const rows = await callUpstream(() => api.briefing.list({ venueId, date }));
+        const rows = await callUpstream(async () =>
+          api.briefing.list({ venueId, date: await serviceDay(input) })
+        );
         return rows.map((entry) => ({
           id: entry.id,
           startTime: entry.startTime,
@@ -324,13 +331,15 @@ export function createVenueReadSdk(options: VenueReadSdkOptions): CreatedVenueRe
     availability: {
       slots: async (params?: unknown) => {
         const input = asObject(params);
-        const date = asOptionalString(input.date) ?? todayIn(timeZone);
         const partySize =
           typeof input.partySize === "number" && Number.isFinite(input.partySize)
             ? Math.max(1, Math.trunc(input.partySize))
             : 2;
-        const response = await callUpstream(() =>
-          api.availability.getVenueAvailability(venueId, { date, partySize })
+        const response = await callUpstream(async () =>
+          api.availability.getVenueAvailability(venueId, {
+            date: await serviceDay(input),
+            partySize,
+          })
         );
         return {
           slots: response.data.filter((slot) => slot.available !== false),
@@ -368,8 +377,12 @@ export function createVenueReadSdk(options: VenueReadSdkOptions): CreatedVenueRe
     insights: {
       nightSummary: async (params?: unknown) => {
         const input = asObject(params);
-        const date = asOptionalString(input.date) ?? todayIn(timeZone);
-        return callUpstream(() => api.reservations.getEndOfServiceSummary({ venueId, date }));
+        return callUpstream(async () =>
+          api.reservations.getEndOfServiceSummary({
+            venueId,
+            date: asOptionalString(input.date) ?? (await lastNightOf(api, venueId, timeZone)),
+          })
+        );
       },
       autopilotProposals: async () =>
         callUpstream(() => api.reservations.getAutopilotProposals({ venueId })),
