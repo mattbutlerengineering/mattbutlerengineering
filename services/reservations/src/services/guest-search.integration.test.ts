@@ -45,14 +45,15 @@ describe.skipIf(!DATABASE_URL)("guest search (real Postgres)", () => {
           { venueId, name: "Kept Zero", phone: "+4407711222777" },
           { venueId, name: "Last Four", phone: "+15550000789" },
           { venueId, name: "Middle Digits", phone: "+17892223333" },
-          ...Array.from({ length: 1000 }, (_, i) => ({
-            venueId,
-            name: `Zoé ${i}`,
-            lastVisit: new Date("2020-01-01T19:00:00Z"),
-          })),
           { venueId, name: "Zoé Recent", lastVisit: new Date("2026-01-01T19:00:00Z") },
         ],
       });
+      // One statement: as many rows sent one by one can log a slow query on a busy machine.
+      await tx.$executeRaw`
+        INSERT INTO guests (id, venue_id, name, last_visit, updated_at)
+        SELECT ${venueId} || '-zoe-' || i, ${venueId}, 'Zoé ' || i, '2020-01-01T19:00:00Z', now()
+        FROM generate_series(1, 1000) AS i
+      `;
     });
   });
 

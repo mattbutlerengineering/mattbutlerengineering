@@ -403,7 +403,7 @@ describe("ReservationsPage", () => {
 
   it("exposes accessible names for the search and date filter inputs", () => {
     renderPage();
-    expect(screen.getByLabelText("Search by guest name")).toBeDefined();
+    expect(screen.getByLabelText("Search by name, email or phone")).toBeDefined();
     expect(screen.getByLabelText("Filter by date")).toBeDefined();
   });
 

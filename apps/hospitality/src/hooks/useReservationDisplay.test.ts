@@ -426,6 +426,32 @@ describe("useReservationDisplay", () => {
       expect(result.current.filteredData).toHaveLength(1);
     });
 
+    it.each([
+      ["(415) 555-0188", 1],
+      ["0188", 1],
+      ["555 0199", 0],
+      ["Table 0188", 0],
+    ])("matches the guest's phone typed as %s: %i found (#14584)", (searchQuery, found) => {
+      mockUseReservations.mockReturnValue({
+        data: [makeReservation({ id: "r4", guestName: "Ana", guestPhone: "+1 415 555 0188" })],
+        isLoading: false,
+        error: null,
+        refetch: vi.fn(),
+      });
+      const { result } = renderHook(
+        () =>
+          useReservationDisplay({
+            date: "2026-01-15",
+            venueId: "v1",
+            statusFilter: "all",
+            searchQuery,
+          }),
+        { wrapper: createWrapper() }
+      );
+
+      expect(result.current.filteredData).toHaveLength(found);
+    });
+
     it("filters by guest email case-insensitively", () => {
       const { result } = renderHook(
         () =>
