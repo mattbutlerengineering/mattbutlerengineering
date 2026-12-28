@@ -113,7 +113,7 @@ export default {
   // pointing at the services/users subtree, vitest scans from the root and finds
   // nothing. `dir` maps to vitest's --dir CLI flag.
   vitest: {
-    configFile: "services/users/vitest.config.ts",
+    configFile: "services/users/vitest.stryker.config.ts",
     related: false,
     dir: "services/users",
   },
