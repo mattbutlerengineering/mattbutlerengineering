@@ -6,6 +6,19 @@ const { rows, rsvpRows, reservation } = vi.hoisted(() => ({
   reservation: { current: null as Record<string, unknown> | null },
 }));
 
+/** Replies matching a `where` that names either one invite or a relation filter on the invite. */
+function matchingRsvps(where: Record<string, unknown>) {
+  const invite = where.invite as { reservationId: string; revokedAt: null } | undefined;
+  const inviteIds = invite
+    ? rows
+        .filter((r) => r.reservationId === invite.reservationId && r.revokedAt === invite.revokedAt)
+        .map((r) => r.id)
+    : [where.inviteId];
+  return rsvpRows.filter(
+    (r) => inviteIds.includes(r.inviteId) && (!where.status || r.status === where.status)
+  );
+}
+
 vi.mock("./database.js", async () => {
   const { createMockDatabaseService } = await import("@mbe/database/testing");
   return createMockDatabaseService({
@@ -13,12 +26,10 @@ vi.mock("./database.js", async () => {
       reservation: { findFirst: vi.fn(async () => reservation.current) },
       reservationRsvp: {
         findMany: vi.fn(async ({ where }: { where: Record<string, unknown> }) =>
-          rsvpRows.filter((r) => r.inviteId === where.inviteId).map((r) => ({ ...r }))
+          matchingRsvps(where).map((r) => ({ ...r }))
         ),
         count: vi.fn(
-          async ({ where }: { where: Record<string, unknown> }) =>
-            rsvpRows.filter((r) => r.inviteId === where.inviteId && r.status === where.status)
-              .length
+          async ({ where }: { where: Record<string, unknown> }) => matchingRsvps(where).length
         ),
         create: vi.fn(async ({ data }: { data: Record<string, unknown> }) => {
           const row = { id: `rsvp-${rsvpRows.length + 1}`, createdAt: new Date(), ...data };
@@ -227,5 +238,38 @@ describe("reservation invite", () => {
         expect(rsvpRows).toHaveLength(0);
       }
     );
+  });
+
+  describe("two links for one booking (#14649)", () => {
+    const now = new Date("2026-07-10T20:00:00Z");
+    const share = () => createInvite({ venueId: "v1", reservationId: "r1" });
+
+    it("shows the replies given on the other link", async () => {
+      const first = await share();
+      const second = await share();
+      await addInviteRsvp(first.token, { firstName: "Sam", status: "IN" }, now);
+      const view = await getInvitePublicView(second.token, now);
+      expect(view.kind === "ok" && view.view.rsvps).toEqual([{ firstName: "Sam", status: "IN" }]);
+    });
+
+    it("shares one places limit between them", async () => {
+      const first = await share();
+      const second = await share();
+      for (let i = 0; i < 6; i += 1) {
+        await addInviteRsvp(first.token, { firstName: `G${i}`, status: "IN" }, now);
+      }
+      expect(await addInviteRsvp(second.token, { firstName: "Late", status: "IN" }, now)).toEqual({
+        kind: "full",
+      });
+    });
+
+    it("leaves out replies given on a revoked link", async () => {
+      const first = await share();
+      await addInviteRsvp(first.token, { firstName: "Sam", status: "IN" }, now);
+      await revokeInvitesForReservation({ venueId: "v1", reservationId: "r1" });
+      const second = await share();
+      const view = await getInvitePublicView(second.token, now);
+      expect(view.kind === "ok" && view.view.rsvps).toEqual([]);
+    });
   });
 });
