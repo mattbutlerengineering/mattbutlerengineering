@@ -44,7 +44,6 @@ const REFUSALS = {
  * signal is appended to the reservation history.
  */
 export const manageSignalRoutes: FastifyPluginAsync = async (fastify) => {
-  const { venueService } = fastify.services;
   const { reservationEvents } = fastify;
 
   fastify.post<{ Body: SignalBody }>(
@@ -56,15 +55,11 @@ export const manageSignalRoutes: FastifyPluginAsync = async (fastify) => {
     manageTokenScoped(
       { missing: (reply) => reply.status(404).send(reservationNotFoundProblem()) },
       async (request, reply, { venueId, reservation }) => {
-        const venue = await venueService.getById(venueId);
-        if (!venue) return reply.status(404).send(reservationNotFoundProblem());
-
         const { kind, minutes } = request.body;
         const verdict = await recordGuestSignalIfAllowed({
           reservationId: reservation.id,
           venueId,
           guestId: reservation.guestId,
-          timezone: venue.ianaTimezone,
           now: new Date(),
           kind,
           minutes,

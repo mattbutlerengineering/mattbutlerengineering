@@ -17,7 +17,7 @@ import { prisma } from "./database.js";
  * - noShows: NO_SHOW reservations.
  * - averageRating: every guest rating left on that date's reservations. Read from
  *   the feedback rows, because only a low rating opens a recovery case.
- * - attribution: per-channel covers and held/applied deposit revenue for COMPLETED
+ * - attribution: per-channel covers and charged deposit revenue, less refunds, for COMPLETED
  *   reservations, plus direct-channel totals (every guest-facing channel except staff).
  *
  * A booking's `date` is the service day it opened on (ADR-029), stored as a
@@ -31,7 +31,20 @@ export interface GetEndOfServiceSummaryParams {
   date: string;
 }
 
-const COLLECTED_DEPOSIT_STATUSES: ReadonlySet<string> = new Set(["held", "applied"]);
+interface DepositMoney {
+  amountCents: number;
+  status: string;
+  postCaptureRefundCents: number | null;
+}
+
+/**
+ * What the venue has of a deposit. A `held` one is only an authorisation or a saved card, so
+ * nothing was charged; money given back after the charge does not count (#14406).
+ */
+function collectedCents(deposit: DepositMoney | null): number {
+  if (deposit?.status !== "applied") return 0;
+  return Math.max(0, deposit.amountCents - (deposit.postCaptureRefundCents ?? 0));
+}
 
 function isDirectSource(source: ReservationSource): boolean {
   return source !== "staff";
@@ -41,7 +54,7 @@ function summarizeAttribution(
   rows: ReadonlyArray<{
     source: string | null;
     partySize: number;
-    deposit: { amountCents: number; status: string } | null;
+    deposit: DepositMoney | null;
   }>
 ): ChannelAttributionSummary {
   const buckets = new Map<ReservationSource, ChannelAttributionEntry>();
@@ -50,10 +63,7 @@ function summarizeAttribution(
   let totalDepositCents = 0;
 
   for (const row of rows) {
-    const depositCents =
-      row.deposit && COLLECTED_DEPOSIT_STATUSES.has(row.deposit.status)
-        ? row.deposit.amountCents
-        : 0;
+    const depositCents = collectedCents(row.deposit);
     totalDepositCents += depositCents;
 
     const parsed = ReservationSourceSchema.safeParse(row.source);
@@ -104,7 +114,13 @@ async function getSummary(params: GetEndOfServiceSummaryParams): Promise<EndOfSe
       select: {
         source: true,
         partySize: true,
-        deposit: { select: { amountCents: true, status: true } },
+        deposit: {
+          select: {
+            amountCents: true,
+            status: true,
+            postCaptureRefundCents: true,
+          },
+        },
       },
     }),
     prisma.guestFeedback.aggregate({
