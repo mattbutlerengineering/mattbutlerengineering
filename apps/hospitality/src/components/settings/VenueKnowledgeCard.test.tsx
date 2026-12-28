@@ -95,6 +95,15 @@ describe("VenueKnowledgeCard (#12946)", () => {
     await localeRuntime.i18n.changeLanguage("en-US");
   });
 
+  it("says the entries could not be loaded instead of that there are none (#14509)", async () => {
+    mockList.mockRejectedValueOnce(new Error("offline")).mockResolvedValue([ENTRY_PUBLIC]);
+    renderCard();
+    expect(await screen.findByText("Couldn't load your venue knowledge")).toBeInTheDocument();
+    expect(screen.queryByText("No venue knowledge entries yet.")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    expect(await screen.findByText("Patio dog policy")).toBeInTheDocument();
+  });
+
   it("lists entries with audience badges and supports create, pin, edit, and delete", async () => {
     mockList.mockResolvedValue([ENTRY_PUBLIC, ENTRY_STAFF]);
     mockCreate.mockResolvedValue({

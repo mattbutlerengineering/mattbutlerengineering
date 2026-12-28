@@ -1088,7 +1088,6 @@ export async function mockApi(page: Page, options?: MockApiOptions): Promise<Sse
         openDepositExposureCents: 0,
         openDepositCount: 0,
         lostDemandMissesToday: 0,
-        emergencyClosedCount: 0,
       },
       venues: [],
     });

@@ -4,6 +4,8 @@ import type { AgentAutonomyLevel, AgentAutonomyTaskType } from "@mbe/api-client"
 import { useVenue } from "../../contexts/VenueContext.js";
 import { useAgentAutonomy } from "../../hooks/useAgentAutonomy.js";
 import { useAgentMemoryNotes, useDeleteAgentMemoryNote } from "../../hooks/useAgentMemory.js";
+import { ErrorRetryBanner } from "../ErrorRetryBanner.js";
+import { describeApiError } from "../../lib/describe-api-error.js";
 import styles from "./ChatScopePopover.module.css";
 
 const TASK_TYPES: readonly AgentAutonomyTaskType[] = [
@@ -29,7 +31,10 @@ export function ChatScopePopover({ onOpenSettings }: ChatScopePopoverProps) {
   const { t } = useTranslation();
   const { selectedVenueId } = useVenue();
   const { data: settings } = useAgentAutonomy({ venueId: selectedVenueId });
-  const { data: notes = [], isLoading } = useAgentMemoryNotes({ venueId: selectedVenueId });
+  const notesQuery = useAgentMemoryNotes({ venueId: selectedVenueId });
+  const notes = notesQuery.data ?? [];
+  const loadFailure =
+    notesQuery.error && !notesQuery.data ? describeApiError(notesQuery.error, t) : null;
   const deleteNote = useDeleteAgentMemoryNote();
 
   return (
@@ -67,7 +72,14 @@ export function ChatScopePopover({ onOpenSettings }: ChatScopePopoverProps) {
             {t("chat.scope.manage")}
           </Button>
         </div>
-        {isLoading ? null : notes.length === 0 ? (
+        {loadFailure ? (
+          <ErrorRetryBanner
+            title={t("settings.memory.loadError")}
+            error={loadFailure.detail}
+            details={loadFailure.raw}
+            onRetry={() => void notesQuery.refetch()}
+          />
+        ) : notesQuery.isLoading ? null : notes.length === 0 ? (
           <Text variant="caption" color="secondary">
             {t("settings.memory.empty")}
           </Text>

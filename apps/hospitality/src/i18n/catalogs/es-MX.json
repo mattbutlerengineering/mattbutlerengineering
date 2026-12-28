@@ -1010,6 +1010,7 @@
       "title": "Combinaciones de mesas",
       "otherPlanTable": "mesa que no está en este plano",
       "empty": "Aún no hay combinaciones de mesas.",
+      "loadError": "No se pudieron cargar las combinaciones de mesas",
       "active": "Activa",
       "inactive": "Inactiva",
       "summary": "{{tables}} ({{min}}–{{max}} comensales)",
@@ -5823,6 +5824,7 @@
       "title": "Memoria del chat",
       "description": "Notas que el asistente recuerda para ti en este local. Activa el modo incógnito en el chat para pausar la memoria y el historial.",
       "empty": "Aún no hay notas guardadas.",
+      "loadError": "No se pudieron cargar las notas",
       "addLabel": "Agregar una nota de memoria",
       "add": "Guardar nota",
       "editLabel": "Editar nota de memoria",
@@ -5837,6 +5839,7 @@
       "title": "Base de conocimiento del local",
       "description": "Políticas compartidas, preguntas frecuentes, notas del menú y guías de turno para este local. Las entradas marcadas como Visible para clientes pueden compartirse con los comensales; Solo personal permanece interno.",
       "empty": "Aún no hay entradas en la base de conocimiento.",
+      "loadError": "No se pudo cargar la base de conocimiento",
       "titleLabel": "Título de la entrada",
       "contentLabel": "Detalles",
       "editTitleLabel": "Editar título",
@@ -7224,8 +7227,7 @@
     "status": {
       "open": "Abierto",
       "openingSoon": "Abre pronto",
-      "closed": "Cerrado",
-      "emergencyClosed": "Cierre de emergencia"
+      "closed": "Cerrado"
     },
     "stats": {
       "bookedCovers": "Cubiertos reservados",

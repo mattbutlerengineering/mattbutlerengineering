@@ -97,7 +97,6 @@ function makeVenue(overrides: Partial<TimeUpgradeVenueSnapshot> = {}): TimeUpgra
   return {
     id: VENUE_ID,
     timeUpgradeMode: "ACTIVE",
-    hostEmergencyClose: false,
     ianaTimezone: "America/New_York",
     settings: null,
     ...overrides,
@@ -417,7 +416,6 @@ describe("checkTimeUpgradeCommitTerms", () => {
 
   it.each([
     ["venue_paused", { venue: makeVenue({ timeUpgradeMode: "OBSERVATION" }) }],
-    ["venue_emergency_close", { venue: makeVenue({ hostEmergencyClose: true }) }],
     ["timezone_changed", { venue: makeVenue({ ianaTimezone: "America/Chicago" }) }],
     ["auth_not_active", { authorization: makeAuth({ status: "WITHDRAWN" }) }],
     ["auth_version_conflict", { expectedAuthVersion: 2 }],
@@ -747,6 +745,36 @@ describe("evaluateTimeUpgradeOpening", () => {
         }),
       })
     );
+  });
+
+  it("moves the guest at a venue that lets Hosts close in an emergency (#14511)", async () => {
+    const row = makeCandidateDbRow();
+    const venue = {
+      id: VENUE_ID,
+      timeUpgradeMode: "ACTIVE",
+      hostEmergencyClose: true,
+      ianaTimezone: "America/New_York",
+      settings: null,
+    };
+    vi.mocked(prisma.venue.findUnique).mockResolvedValue(venue as never);
+    vi.mocked(prisma.reservationTimeUpgradeOpeningEvent.findUnique).mockResolvedValue(null);
+    mockTx.reservation.findFirst.mockResolvedValue({ status: "CANCELLED" });
+    vi.mocked(prisma.reservationTimeUpgradeAuthorization.findMany).mockResolvedValue([
+      row,
+    ] as never);
+    vi.mocked(prisma.table.findMany).mockResolvedValue([makeTable()] as never);
+    setupHappyGuardMocks(row);
+    mockTx.venue.findUnique.mockResolvedValue(venue);
+    vi.mocked(bookSlot).mockImplementation(async (intent) => {
+      const guardConflict = await intent.guard?.(mockTx as never);
+      if (guardConflict) return { ok: false, conflict: guardConflict };
+      const value = await intent.write(mockTx as never, {});
+      return { ok: true, value };
+    });
+
+    const res = await evaluateTimeUpgradeOpening(makeOpening());
+
+    expect(res).toMatchObject({ outcome: "moved", moved: true });
   });
 
   it("stops immediately if venue switches to DISABLED before commit lock", async () => {

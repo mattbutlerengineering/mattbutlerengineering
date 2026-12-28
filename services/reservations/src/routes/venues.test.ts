@@ -3016,7 +3016,6 @@ describe("GET /api/v1/venue-groups/:groupId/tonight (#13699)", () => {
         openDepositExposureCents: 10000,
         openDepositCount: 2,
         lostDemandMissesToday: 4,
-        emergencyClosedCount: 0,
       },
       venues: [
         {
@@ -3034,7 +3033,6 @@ describe("GET /api/v1/venue-groups/:groupId/tonight (#13699)", () => {
           openDepositExposureCents: 10000,
           openDepositCount: 2,
           lostDemandMissesToday: 4,
-          hostEmergencyClose: false,
         },
       ],
     };
