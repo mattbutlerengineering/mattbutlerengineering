@@ -6776,6 +6776,7 @@
     "guestSaveFailed": "No se pudo guardar al huésped",
     "regularsUpdateFailed": "El club de clientes frecuentes no se actualizó",
     "regularsLoadFailed": "No se pudo cargar el club de clientes frecuentes",
+    "tablesLoadFailed": "No se pudieron cargar las mesas",
     "proposalShort": "Menos asientos que invitados",
     "proposalNotEmailed": "Comensal sin correo",
     "proposalLinkFailed": "No se pudo crear la propuesta",

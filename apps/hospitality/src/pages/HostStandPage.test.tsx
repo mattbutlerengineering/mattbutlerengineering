@@ -337,6 +337,38 @@ describe("HostStandPage", () => {
     expect(screen.getByRole("button", { name: /retry/i })).toBeTruthy();
   });
 
+  it("does not call a list that failed to load empty (#14665)", () => {
+    const failed = {
+      data: undefined,
+      isLoading: false,
+      error: new Error("boom"),
+      refetch: vi.fn(),
+    };
+    h.waitlist.mockReturnValue(failed);
+    h.reservations.mockReturnValue(failed);
+    renderPage();
+    expect(screen.getByRole("button", { name: /retry/i })).toBeTruthy();
+    expect(screen.queryByText("Nobody waiting")).toBeNull();
+    expect(screen.queryByText("No arrivals in the next 90 minutes")).toBeNull();
+    expect(screen.getByText("Couldn't load the waitlist.")).toBeTruthy();
+    expect(screen.getByText("Couldn't load reservations.")).toBeTruthy();
+  });
+
+  it.each(["floorPlans", "tables"] as const)(
+    "does not say to set up a floor plan when the %s read failed (#14665)",
+    (read) => {
+      h[read].mockReturnValue({
+        data: undefined,
+        isLoading: false,
+        error: new Error("boom"),
+        refetch: vi.fn(),
+      });
+      renderPage();
+      expect(screen.getByRole("button", { name: /retry/i })).toBeTruthy();
+      expect(screen.queryByRole("link", { name: "Go to floor plans" })).toBeNull();
+    }
+  );
+
   it("shows skeletons while loading", () => {
     h.floorPlans.mockReturnValue({
       data: undefined,

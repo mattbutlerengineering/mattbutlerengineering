@@ -686,21 +686,24 @@ export function HostStandPage() {
                 />
               </>
             ) : (
-              <EmptyState
-                heading={t("hostStand.noPlan.heading")}
-                description={t("hostStand.noPlan.description")}
-                action={
-                  <Link to="/floor-plans" className={styles.link}>
-                    {t("hostStand.noPlan.action")}
-                  </Link>
-                }
-              />
+              plans.data &&
+              tables.data && (
+                <EmptyState
+                  heading={t("hostStand.noPlan.heading")}
+                  description={t("hostStand.noPlan.description")}
+                  action={
+                    <Link to="/floor-plans" className={styles.link}>
+                      {t("hostStand.noPlan.action")}
+                    </Link>
+                  }
+                />
+              )
             )}
           </div>
           <HostStandPanel
             now={now}
-            waitlist={waitlist.data ?? []}
-            reservations={reservations.data ?? []}
+            waitlist={waitlist.data}
+            reservations={reservations.data}
             onSeatDragStart={(entry, pointer) => seatDrag.start(entry, pointer)}
             tables={planTables}
             onSeatAt={handleDrop}

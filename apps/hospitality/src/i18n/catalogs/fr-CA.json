@@ -6776,6 +6776,7 @@
     "guestSaveFailed": "Impossible d'enregistrer l'invité",
     "regularsUpdateFailed": "Le club des habitués n'a pas été mis à jour",
     "regularsLoadFailed": "Impossible de charger le club des habitués",
+    "tablesLoadFailed": "Impossible de charger les tables",
     "proposalShort": "Moins de places que d'invités",
     "proposalNotEmailed": "Client non avisé",
     "proposalLinkFailed": "Impossible de créer la proposition",

@@ -410,6 +410,13 @@ describe("GuestsPage", () => {
     expect(screen.queryByText(/failed: 500/)).toBeNull();
   });
 
+  it("keeps the guests on screen when a refresh fails (#14664)", () => {
+    const error = serverError("GET", "/api/v1/guests?venueId=venue-1");
+    renderPage({ error, guests: [makeGuest({ name: "Maya Chen" })] });
+    expect(screen.getByTestId("error-banner")).toBeDefined();
+    expect(screen.getAllByText("Maya Chen").length).toBeGreaterThan(0);
+  });
+
   it("shows Add Guest button", () => {
     renderPage({ guests: [makeGuest()] });
     expect(screen.getByText("Add Guest")).toBeDefined();

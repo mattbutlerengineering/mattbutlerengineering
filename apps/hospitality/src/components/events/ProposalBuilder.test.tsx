@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import type { EventRequestSummary } from "@mbe/types/schemas";
+import type { EventProposalSummary, EventRequestSummary } from "@mbe/types/schemas";
 
 const useTables = vi.hoisted(() => vi.fn());
 const useFloorPlans = vi.hoisted(() => vi.fn());
@@ -297,6 +297,30 @@ describe("ProposalBuilder", () => {
 
     expect(await screen.findByText(message)).toBeInTheDocument();
     expect(screen.getByDisplayValue("https://x.test/p/secret-token")).toBeInTheDocument();
+  });
+
+  it("keeps the saved tables picked and offers a retry when the tables fail to load (#14665)", async () => {
+    const saved = { ...proposal, tableIds: ["t1", "t2"], depositCents: 0 } as EventProposalSummary;
+    const refetch = vi.fn();
+    useTables.mockReturnValue({
+      data: undefined,
+      isLoading: false,
+      error: new Error("boom"),
+      refetch,
+    });
+    render(<ProposalBuilder request={request} venueId="v1" initialProposal={saved} />);
+
+    expect(screen.getByRole("alert")).toHaveTextContent("Couldn't load tables");
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    expect(refetch).toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Save draft" }));
+    await waitFor(() =>
+      expect(saveProposal).toHaveBeenCalledWith(
+        expect.objectContaining({
+          body: expect.objectContaining({ tableIds: ["t1", "t2"] }),
+        })
+      )
+    );
   });
 
   it("shows an error and sends nothing when the save fails", async () => {

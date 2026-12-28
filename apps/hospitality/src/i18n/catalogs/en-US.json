@@ -6640,6 +6640,7 @@
     "guestSaveFailed": "Couldn't save the guest",
     "regularsUpdateFailed": "Regulars club not updated",
     "regularsLoadFailed": "Couldn't load the regulars club",
+    "tablesLoadFailed": "Couldn't load tables",
     "proposalShort": "Fewer seats than guests",
     "proposalNotEmailed": "Guest not emailed",
     "proposalLinkFailed": "Couldn't create the proposal",
