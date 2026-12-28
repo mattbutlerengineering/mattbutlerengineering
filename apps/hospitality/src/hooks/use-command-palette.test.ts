@@ -4,6 +4,8 @@ import { useCommandPalette } from "./use-command-palette.js";
 import type { NavSection } from "../nav-sections.js";
 import { ResourceChip } from "../resource-identity/ResourceChip.js";
 import { UtilityIcon } from "../resource-identity/UtilityIcon.js";
+import { localeRuntime } from "../i18n/runtime.js";
+import esMX from "../i18n/catalogs/es-MX.json";
 import type { ReactElement } from "react";
 
 vi.mock("@mattbutlerengineering/rialto", () => ({
@@ -259,5 +261,31 @@ describe("useCommandPalette", () => {
         "Toggle Theme",
       ]);
     });
+  });
+
+  it("names its own actions and group headings in the dashboard's language", async () => {
+    localeRuntime.i18n.addResourceBundle("es-MX", "translation", esMX, true, true);
+    await localeRuntime.i18n.changeLanguage("es-MX");
+    try {
+      const { result, unmount } = renderHook(() =>
+        useCommandPalette({
+          ...defaultOptions,
+          sections: [{ items: mockSections[0]!.items }],
+        })
+      );
+      const actions = result.current.items.filter((item) => item.id.startsWith("action-"));
+      expect(actions.map((item) => item.label)).toEqual([
+        "Nueva reservación",
+        "Cliente sin reservación",
+        "Nuevo plano de sala",
+        "Cambiar tema",
+      ]);
+      expect(actions.map((item) => item.group)).toEqual(Array(4).fill("Acciones"));
+      expect(result.current.groups).toEqual(["Acciones", "Navegación"]);
+      expect(result.current.items[0]?.group).toBe("Navegación");
+      unmount();
+    } finally {
+      await localeRuntime.i18n.changeLanguage("en-US");
+    }
   });
 });
