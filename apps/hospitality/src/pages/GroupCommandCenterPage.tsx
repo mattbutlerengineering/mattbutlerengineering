@@ -17,7 +17,7 @@ import { PageHeader } from "../components/PageHeader.js";
 import { ErrorRetryBanner } from "../components/ErrorRetryBanner.js";
 import { useVenue } from "../contexts/VenueContext.js";
 import { useAvailabilityDays } from "../hooks/useAvailability.js";
-import { isClosedDay } from "../components/availability/day-summary.js";
+import { isClosedDay } from "../utils/closed-day.js";
 import { useGroupTonight } from "../hooks/useGroupTonight.js";
 import { useNow } from "../hooks/useNow.js";
 import { describeApiError } from "../lib/describe-api-error.js";

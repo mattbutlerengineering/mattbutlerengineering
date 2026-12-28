@@ -2,7 +2,8 @@ import type { TFunction } from "i18next";
 import type { AvailabilityDaySummary, DaySummaryService } from "@mbe/types";
 import type { VenueFormat } from "../../hooks/useVenueFormat.js";
 import { filterDaySummary, type ServiceFilter } from "./service-filter.js";
-import { closureBandText, isWholeDay, type ClosureBandText } from "./closure-band.js";
+import { closureBandText, type ClosureBandText } from "./closure-band.js";
+import { isWholeDay } from "../../utils/closed-day.js";
 import { namedServiceHoursText } from "./service-hours.js";
 
 export interface ServiceLineText {
@@ -38,13 +39,6 @@ export function dayLabelText(label: string, t: TFunction): string {
     default:
       return scheduleNameText(label, t);
   }
-}
-
-/** The venue is shut for the whole day: no service runs, or a closure covers all of it. */
-export function isClosedDay(day: AvailabilityDaySummary): boolean {
-  return (
-    day.label === "Closed" || day.closures.some((c) => c.targetKind === "venue" && isWholeDay(c))
-  );
 }
 
 /** How a day departs from its schedule, so a closed or special-hours day stands out in a month of regular days. */
