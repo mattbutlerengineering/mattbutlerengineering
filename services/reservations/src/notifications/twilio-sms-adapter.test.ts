@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { TwilioSmsAdapter } from "./twilio-sms-adapter.js";
+import { ProviderRejectedError } from "./provider-rejected-error.js";
 import type { SmsNotificationInput, WaitlistUpdateInput, WinbackMessageInput } from "./sms-port.js";
 
 const mockCreate = vi.fn().mockResolvedValue({ sid: "SM123", status: "queued" });
@@ -371,5 +372,48 @@ describe("TwilioSmsAdapter", () => {
       await reminderAdapter().sendBookingReminder({ ...defaultSmsInput, manageToken: "a b&c" });
       expect(mockCreate.mock.calls[0]![0].body).toContain("?token=a%20b%26c");
     });
+  });
+});
+
+describe("sendWinbackMessage failures", () => {
+  const twilioError = (status: number) =>
+    Object.assign(new Error("The 'To' number +15551234567 is not valid"), { status, code: 21211 });
+  const adapter = () =>
+    new TwilioSmsAdapter({
+      client: mockTwilioClient as never,
+      fromNumber: "+15559876543",
+      retryDelayMs: 0,
+    });
+  const failure = () =>
+    adapter()
+      .sendWinbackMessage(defaultWinbackInput)
+      .catch((e: unknown) => e);
+
+  beforeEach(() => {
+    mockCreate.mockReset();
+  });
+
+  it("reports a 4xx refusal as a proven rejection, without the guest's number", async () => {
+    mockCreate.mockRejectedValue(twilioError(400));
+
+    const err = await failure();
+
+    expect(err).toBeInstanceOf(ProviderRejectedError);
+    expect((err as Error).message).toContain("21211");
+    expect((err as Error).message).not.toContain("+15551234567");
+  });
+
+  it.each([408, 429, 500])("leaves a %i ambiguous", async (status) => {
+    mockCreate.mockRejectedValue(twilioError(status));
+
+    expect(await failure()).not.toBeInstanceOf(ProviderRejectedError);
+  });
+
+  it("stays ambiguous when an earlier attempt may have been delivered", async () => {
+    mockCreate
+      .mockRejectedValueOnce(new Error("socket hang up"))
+      .mockRejectedValue(twilioError(400));
+
+    expect(await failure()).not.toBeInstanceOf(ProviderRejectedError);
   });
 });
