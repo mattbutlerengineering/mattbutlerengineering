@@ -364,6 +364,27 @@ describe("BookingWidget reopened claim links (#14250)", () => {
     expect(api.publicVenue.claimTimeWaitlist).toHaveBeenCalledTimes(1);
   });
 
+  it("forgets the claimed table once the guest holds another time", async () => {
+    const api = onceOnlyApi(inMinutes(10));
+    api.holds.createForVenue.mockResolvedValue({
+      hold: { ...hold(inMinutes(10)), id: "hold-2", startTime: "2099-07-18T20:00:00.000Z" },
+    });
+    const { result } = renderHook(() =>
+      useBookingFlow({ api: api as never, venueSlug: "the-oak-table", venueTimezone: "UTC" })
+    );
+    await act(() => result.current.actions.claimTimeWaitlist("tok-1"));
+    expect(window.localStorage.getItem("mbe-claimed-hold")).toContain("tok-1");
+
+    await act(() =>
+      result.current.actions.selectSlotAndHold({
+        time: "2099-07-18T20:00:00.000Z",
+        available: true,
+      })
+    );
+
+    expect(window.localStorage.getItem("mbe-claimed-hold")).not.toContain("tok-1");
+  });
+
   it("asks the server again for a different link", async () => {
     const api = onceOnlyApi(inMinutes(10));
     const first = open({ slotAlertClaimToken: "tok-1" });

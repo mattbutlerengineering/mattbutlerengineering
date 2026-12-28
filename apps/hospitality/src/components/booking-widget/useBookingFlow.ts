@@ -2064,10 +2064,15 @@ export function useBookingFlow({
   }, [claimedSlotAlert, slotAlertClaimToken, venueSlug, api, i18n]);
 
   // Keep the claimed hold for a refresh of the link. Stepping back keeps it too: the server still
-  // holds the table. It goes once booked or refused; one past its expiry is never read back.
+  // holds the table. It goes once booked, refused or swapped for another time; one past its expiry
+  // is never read back.
   const pageLinkToken = slotAlertClaimToken ?? waitlistClaimToken;
   const claimedHold = flowState.data.isClaimedBackfillHold ? flowState.data.hold : null;
-  const claimEnded = Boolean(flowState.data.reservation ?? flowState.data.closedMidBooking);
+  const claimEnded = Boolean(
+    flowState.data.reservation ??
+    flowState.data.closedMidBooking ??
+    (flowState.data.isClaimedBackfillHold ? null : flowState.data.hold)
+  );
   useEffect(() => {
     const claimLinkToken = claimedWaitlistTokenRef.current ?? pageLinkToken;
     if (!claimLinkToken) return;
