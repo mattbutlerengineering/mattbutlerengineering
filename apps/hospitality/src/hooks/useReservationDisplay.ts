@@ -1,5 +1,6 @@
 import { useMemo } from "react";
 import type { Reservation, ReservationStatus } from "@mbe/types";
+import { searchText } from "../utils/search-text.js";
 import { useReservations } from "./useReservations.js";
 
 /* ── Types ───────────────────────────────────────────── */
@@ -74,11 +75,10 @@ export function useReservationDisplay({
 
     const trimmed = searchQuery.trim();
     if (trimmed) {
-      const q = trimmed.toLowerCase();
+      const q = searchText(trimmed);
       result = result.filter(
         (r) =>
-          (r.guestName ?? "").toLowerCase().includes(q) ||
-          (r.guestEmail ?? "").toLowerCase().includes(q)
+          searchText(r.guestName ?? "").includes(q) || searchText(r.guestEmail ?? "").includes(q)
       );
     }
 

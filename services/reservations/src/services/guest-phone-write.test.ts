@@ -45,7 +45,18 @@ const row = {
   updatedAt: new Date(),
 };
 
-beforeEach(() => vi.clearAllMocks());
+beforeEach(() => {
+  vi.clearAllMocks();
+  // The accented-name lookup a search makes; guest-search.integration.test.ts covers it.
+  vi.mocked(prisma.$transaction).mockImplementation((async (
+    work: (tx: unknown) => Promise<unknown>
+  ) =>
+    work({
+      $executeRaw: vi.fn(),
+      $executeRawUnsafe: vi.fn(),
+      $queryRaw: vi.fn(async () => []),
+    })) as never);
+});
 
 describe("guest phone normalisation (#14279)", () => {
   it("findByPhone looks up the normalised number", async () => {

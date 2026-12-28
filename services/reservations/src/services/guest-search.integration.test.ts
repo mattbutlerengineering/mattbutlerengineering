@@ -1,0 +1,92 @@
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { randomUUID } from "node:crypto";
+import pg from "pg";
+import type { Prisma } from "../generated/prisma/index.js";
+import { prisma } from "./database.js";
+import { guestService } from "./guest.js";
+import { runWithVenueContext } from "./venue-context-store.js";
+
+/**
+ * Real-Postgres proof that guest search finds the same person however the name or phone is typed
+ * (#14569, #14570). Accents are stripped in SQL, which no mock shows.
+ *
+ * Skips when `DATABASE_URL` is unset; CI's `build` job (RLS integration step) runs it.
+ */
+const DATABASE_URL = process.env.DATABASE_URL;
+const RLS_SUITE_LOCK_KEY = 5369;
+
+describe.skipIf(!DATABASE_URL)("guest search (real Postgres)", () => {
+  const venueId = `search-it-${randomUUID()}`;
+  let lockClient: pg.Client;
+
+  function seed<T>(work: (tx: Prisma.TransactionClient) => Promise<T>): Promise<T> {
+    return prisma.$transaction(async (tx) => {
+      await tx.$executeRaw`SELECT set_config('app.venue_id', ${venueId}, true)`;
+      return work(tx);
+    });
+  }
+
+  beforeAll(async () => {
+    lockClient = new pg.Client({ connectionString: DATABASE_URL! });
+    await lockClient.connect();
+    await lockClient.query("SELECT pg_advisory_lock($1)", [RLS_SUITE_LOCK_KEY]);
+
+    await seed(async (tx) => {
+      await tx.venue.create({
+        data: { id: venueId, name: "Search IT", slug: venueId, ianaTimezone: "UTC" },
+      });
+      await tx.guest.createMany({
+        data: [
+          { venueId, name: "José Núñez", phone: "+525512345678" },
+          { venueId, name: "Jose Plain" },
+          { venueId, name: "Jane Doe", phone: "+447700900123" },
+          { venueId, name: "Tom Hall", phone: "07700900456" },
+          { venueId, name: "100% Fun" },
+        ],
+      });
+    });
+  });
+
+  afterAll(async () => {
+    try {
+      await seed(async (tx) => {
+        await tx.guest.deleteMany({ where: { venueId } });
+        await tx.venue.deleteMany({ where: { id: venueId } });
+      });
+    } finally {
+      await prisma.$disconnect();
+      await lockClient.query("SELECT pg_advisory_unlock($1)", [RLS_SUITE_LOCK_KEY]);
+      await lockClient.end();
+    }
+  });
+
+  const found = async (query: string) => {
+    const { data, pagination } = await runWithVenueContext(venueId, () =>
+      guestService.search({ venueId, query })
+    );
+    expect(pagination.total).toBe(data.length);
+    return data.map((guest) => guest.name).sort();
+  };
+
+  it.each([
+    ["jose", ["Jose Plain", "José Núñez"]],
+    ["José", ["Jose Plain", "José Núñez"]],
+    ["nunez", ["José Núñez"]],
+    ["NÚÑ", ["José Núñez"]],
+    ["Jane Doe ", ["Jane Doe"]],
+    ["100%", ["100% Fun"]],
+  ])("finds a name typed as %j", async (query, names) => {
+    expect(await found(query)).toEqual(names);
+  });
+
+  it.each([
+    ["07700 900123", ["Jane Doe"]],
+    ["(07700) 900123", ["Jane Doe"]],
+    ["0044 7700 900123", ["Jane Doe"]],
+    ["+44 7700 900123", ["Jane Doe"]],
+    ["07700900456", ["Tom Hall"]],
+    ["7700 900", ["Jane Doe", "Tom Hall"]],
+  ])("finds a phone typed as %j", async (query, names) => {
+    expect(await found(query)).toEqual(names);
+  });
+});

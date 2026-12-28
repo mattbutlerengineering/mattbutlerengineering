@@ -785,6 +785,18 @@ describe("guestService", () => {
   });
 
   describe("search", () => {
+    beforeEach(() => {
+      // The accented-name lookup; guest-search.integration.test.ts covers it.
+      vi.mocked(prisma.$transaction).mockImplementation((async (
+        work: (tx: unknown) => Promise<unknown>
+      ) =>
+        work({
+          $executeRaw: vi.fn(),
+          $executeRawUnsafe: vi.fn(),
+          $queryRaw: vi.fn(async () => []),
+        })) as never);
+    });
+
     it("lists guests who have visited first, so the result cap never drops them", async () => {
       vi.mocked(prisma.guest.findMany).mockResolvedValueOnce([]);
       vi.mocked(prisma.guest.count).mockResolvedValueOnce(0);

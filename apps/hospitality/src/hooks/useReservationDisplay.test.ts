@@ -402,6 +402,30 @@ describe("useReservationDisplay", () => {
       expect(result.current.filteredData[0]!.guestName).toBe("Alice Smith");
     });
 
+    it.each([
+      ["jose", "José Núñez"],
+      ["JOSÉ", "Jose Plain"],
+    ])("ignores accents: %s finds %s", (searchQuery, guestName) => {
+      mockUseReservations.mockReturnValue({
+        data: [makeReservation({ id: "r3", guestName, guestEmail: null })],
+        isLoading: false,
+        error: null,
+        refetch: vi.fn(),
+      });
+      const { result } = renderHook(
+        () =>
+          useReservationDisplay({
+            date: "2026-01-15",
+            venueId: "v1",
+            statusFilter: "all",
+            searchQuery,
+          }),
+        { wrapper: createWrapper() }
+      );
+
+      expect(result.current.filteredData).toHaveLength(1);
+    });
+
     it("filters by guest email case-insensitively", () => {
       const { result } = renderHook(
         () =>
