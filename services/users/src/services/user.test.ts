@@ -273,6 +273,7 @@ describe("userService", () => {
           email: "alice@example.com",
           name: "Alice",
           picture: "https://example.com/alice.jpg",
+          emailVerified: true,
         },
       });
       expect(result.id).toBe("user-1");
@@ -296,9 +297,36 @@ describe("userService", () => {
 
       expect(prisma.user.upsert).toHaveBeenCalledWith(
         expect.objectContaining({
-          create: { email: "new@example.com", name: null, picture: null },
+          create: { email: "new@example.com", name: null, picture: null, emailVerified: true },
         })
       );
+    });
+
+    it("marks an existing unverified row as verified", async () => {
+      vi.mocked(prisma.user.upsert).mockResolvedValueOnce(
+        makePrismaUser({ emailVerified: false }) as never
+      );
+      vi.mocked(prisma.user.update).mockResolvedValueOnce(
+        makePrismaUser({ emailVerified: true }) as never
+      );
+
+      const result = await userService.findOrCreate({ email: "alice@example.com" });
+
+      expect(prisma.user.update).toHaveBeenCalledWith({
+        where: { email: "alice@example.com" },
+        data: { emailVerified: true },
+      });
+      expect(result.emailVerified).toBe(true);
+    });
+
+    it("does not write when the row is already verified", async () => {
+      vi.mocked(prisma.user.upsert).mockResolvedValueOnce(
+        makePrismaUser({ emailVerified: true }) as never
+      );
+
+      await userService.findOrCreate({ email: "alice@example.com" });
+
+      expect(prisma.user.update).not.toHaveBeenCalled();
     });
   });
 
