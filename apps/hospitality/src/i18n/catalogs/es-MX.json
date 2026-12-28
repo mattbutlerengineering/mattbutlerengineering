@@ -1953,6 +1953,7 @@
       "emailRequired": "Escribe tu correo para que el restaurante pueda responderte.",
       "emailInvalid": "Escribe una dirección de correo completa, como nombre@ejemplo.com.",
       "dateRequired": "Elige la fecha que tienes en mente.",
+      "datePast": "Esa fecha ya pasó. Elige una posterior.",
       "rateLimited": "Demasiadas solicitudes en este momento. Espera un minuto y vuelve a enviarla.",
       "failed": "No se envió tu solicitud. Revisa los datos e inténtalo de nuevo.",
       "successHeading": "Solicitud enviada",

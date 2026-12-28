@@ -915,7 +915,7 @@ const publicFunnelFixtures: Record<string, RouteFixture> = {
         guestName: "RLS Sweep",
         guestEmail: "rls-sweep@example.com",
         partySize: 20,
-        requestedDate: "2027-03-14",
+        requestedDate: inWindowDate(7),
       };
       expectOk(
         await asAdmin(ctx, {

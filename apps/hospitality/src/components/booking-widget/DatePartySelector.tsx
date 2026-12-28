@@ -292,6 +292,7 @@ export function DatePartySelector({
             partySize={partySize}
             maxPartySize={overflowLabel}
             date={selectedDate}
+            today={today}
           />
         )}
         {isOverflowSelected && !(api && venueSlug) && (
