@@ -97,8 +97,15 @@ export function FloorPlansPage() {
   // Blank creates the plan and stops; a template goes on to add its sections
   // and tables — all through the ordinary floor-plan, section and table routes.
   const handleCreate = useCallback(
-    async (request: NewFloorPlanRequest) => createFloorPlanFromTemplate(api, request),
-    [api]
+    async (request: NewFloorPlanRequest) => {
+      try {
+        return await createFloorPlanFromTemplate(api, request);
+      } finally {
+        // Also after a failure: a template that stopped partway has already made the plan.
+        void refetch();
+      }
+    },
+    [api, refetch]
   );
 
   const handleClone = useCallback(

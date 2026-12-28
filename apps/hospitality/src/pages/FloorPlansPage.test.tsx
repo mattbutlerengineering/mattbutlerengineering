@@ -77,7 +77,7 @@ vi.mock("../components/floor-plan", () => ({
       <button onClick={onClose}>Close</button>
       <button
         onClick={() => {
-          onCreate({ name: "Test Plan", venueId: "v1" }).then((fp: any) => onCreated(fp));
+          onCreate({ name: "Test Plan", venueId: "v1" }).then(onCreated, () => undefined);
         }}
       >
         Create
@@ -207,6 +207,22 @@ describe("FloorPlansPage", () => {
       isMultiVenue: false,
     } as any);
     mockFloorPlansList.mockResolvedValue({ data: [mockFloorPlan, mockFloorPlan2] });
+  });
+
+  it.each([
+    ["was made", () => Promise.resolve(mockFloorPlan)],
+    ["stopped partway", () => Promise.reject(serverError("POST", "/api/v1/tables"))],
+  ])("re-reads the list when a new plan %s (#14331)", async (_, answer) => {
+    mockFloorPlansList.mockResolvedValue({ data: [] });
+    renderPage();
+    const empty = await screen.findByTestId("empty-state");
+    fireEvent.click(within(empty).getByRole("button"));
+    mockFloorPlansCreate.mockImplementation(answer);
+    expect(mockFloorPlansList).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(screen.getByText("Create"));
+
+    await waitFor(() => expect(mockFloorPlansList).toHaveBeenCalledTimes(2));
   });
 
   it("shows loading skeleton initially", () => {
