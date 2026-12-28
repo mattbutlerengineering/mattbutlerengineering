@@ -117,6 +117,12 @@ describe("buildAgentSystemPrompt", () => {
     expect(staticPrompt).toMatch(/instead of ask_choice/i);
   });
 
+  it("finds a guest by name with search_guests, not the dossier (#14023)", () => {
+    const staticPrompt = buildStaticAgentPrompt({ catalogPrompt: "CATALOG" });
+
+    expect(staticPrompt).toContain("to find or pull up a guest by name, call search_guests");
+  });
+
   it("points staff at the Confirm button, never at typing yes", () => {
     // Live run 2026-10-24: the model said "Reply yes to confirm", but typing a
     // message while a confirm is pending cancels it in the chat UI.

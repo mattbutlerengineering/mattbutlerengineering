@@ -27,6 +27,108 @@ export const CONVERSATION_TOOL_NAMES = [
   "offer_form",
 ] as const;
 
+// A vague part of day closing the message. Anything after it (a time, a second request) fails.
+const VAGUE_WHEN =
+  / (?:monday|tuesday|wednesday|thursday|friday|saturday|sunday|tomorrow) (?:morning|afternoon|evening|night)$/i;
+// What may come before it: one availability or new-booking request with a party size.
+const ASKS: readonly RegExp[] = [
+  /^(?:please )?(?:do (?:we|you) have|have (?:we|you) got|(?:is|are) there) (any )?(?:room|space|availability|openings?|a table) for \d+(?: (?:people|guests))?$/i,
+  /^(?:anything (?:open|available)|any (?:room|space|availability|openings|tables)) for \d+(?: (?:people|guests))?$/i,
+  /^(?:please )?(?:can|could) (?:we|you) (?:fit|seat|book) (?:in )?a party of \d+$/i,
+];
+const BOOKING_VERB = /^(?:please )?(?:(?:can|could) (?:we|you) )?(?:fit|seat|book) /i;
+const BOOKING_PARTY = / for \d+(?: (?:people|guests))?$/i;
+/** A closing party size in words; the shapes above then read it as digits. */
+const SIZE_IN_WORDS =
+  / (for|of) (?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)(?=(?: (?:people|guests))?$)/i;
+const GUEST_NAME_WORD = /^[a-z][a-z'-]*$/i;
+/** A service or a time in the name slot means staff already said when (#14023). */
+const NOT_NAME_WORDS: ReadonlySet<string> = new Set(
+  (
+    "breakfast brunch lunch dinner supper at after around by from about half quarter past " +
+    "noon midday midnight one two three four five six seven eight nine ten eleven twelve"
+  ).split(" ")
+);
+
+/** True for "seven-thirty" or "eightish", not for "Trish" or "Stone": whole parts only. */
+function isTimeWord(word: string): boolean {
+  const parts = word.toLowerCase().split("-");
+  return parts.some((part) => NOT_NAME_WORDS.has(part.replace(/ish$/, "")));
+}
+
+/** "Book Lee Example for 4": a verb, a guest name of up to three words, then the party size. */
+function isNewBooking(asked: string): boolean {
+  const verb = BOOKING_VERB.exec(asked);
+  if (!verb) return false;
+  const rest = ` ${asked.slice(verb[0].length)}`;
+  const party = BOOKING_PARTY.exec(rest);
+  if (!party) return false;
+  const name = rest.slice(0, party.index).split(" ").filter(Boolean);
+  return name.length <= 3 && name.every((w) => GUEST_NAME_WORD.test(w) && !isTimeWord(w));
+}
+
+/**
+ * #14023: "room for 4 on Friday night?" names a part of a day but no service or time, so the
+ * chat asks before it checks (Owner decision 2026-12-27). A day alone is checked as it is.
+ * The whole message must be that one request. Deliberately narrow and English only: anything
+ * else is left to the model and the prompt.
+ */
+export function needsServiceQuestion(request: string): boolean {
+  const text = request
+    .trim()
+    .replace(/\s+/g, " ")
+    .replace(/[?.!]$/, "")
+    .replace(/,? please$/i, "");
+  const when = VAGUE_WHEN.exec(text);
+  if (!when) return false;
+  const asked = text
+    .slice(0, when.index)
+    .replace(/ (?:this|next)$/i, "")
+    .replace(/ on$/i, "")
+    .replace(SIZE_IN_WORDS, " $1 1");
+  return ASKS.some((shape) => shape.test(asked)) || isNewBooking(asked);
+}
+
+interface FinishedStep {
+  readonly toolCalls: ReadonlyArray<{ readonly toolName: string; readonly toolCallId?: string }>;
+  readonly toolResults?: ReadonlyArray<{ readonly toolCallId: string; readonly output?: unknown }>;
+}
+
+/**
+ * What `ask_choice` decides about a step, or nothing. The runner and the chat eval both call
+ * this (#14095, #14023), so the two cannot drift.
+ */
+export function askChoiceStep(input: {
+  readonly stepNumber: number;
+  readonly steps: ReadonlyArray<FinishedStep> | undefined;
+  readonly offered: readonly string[];
+  /** The newest user message. */
+  readonly request: string;
+}):
+  | { activeTools: string[]; toolChoice: { type: "tool"; toolName: string } }
+  | { toolChoice: "none" }
+  | undefined {
+  const { stepNumber, steps, offered, request } = input;
+  if (stepNumber === 0 && offered.includes("ask_choice") && needsServiceQuestion(request)) {
+    return { activeTools: ["ask_choice"], toolChoice: { type: "tool", toolName: "ask_choice" } };
+  }
+  // #13618: once ask_choice asked, answer in text without proposing writes on guessed values.
+  return steps?.some(stepAskedQuestion) ? { toolChoice: "none" } : undefined;
+}
+
+function stepAskedQuestion(step: FinishedStep): boolean {
+  const questionIds = new Set(
+    step.toolResults
+      ?.filter(
+        (r) => (r.output as { event?: { type?: unknown } } | null)?.event?.type === "question"
+      )
+      .map((r) => r.toolCallId)
+  );
+  return step.toolCalls.some(
+    (call) => call.toolName === "ask_choice" && questionIds.has(call.toolCallId ?? "")
+  );
+}
+
 export type ConversationEvent =
   | { readonly type: "suggestions"; readonly items: readonly string[] }
   | {

@@ -28,6 +28,7 @@ export function isCodeModeEnabled(env: NodeJS.ProcessEnv = process.env): boolean
 
 const CODE_MODE_TOOL_DESCRIPTION = [
   "Run a read-only JavaScript query inside an isolated QuickJS WASM sandbox to join/filter venue data in a single turn (bookings, tables, waitlist, guests, briefing, deposits, menus, availability, insights).",
+  "When a question combines more than one kind of data (such as guests and tables), use this instead of calling several read tools.",
   "Write an async function body ending with `return <json-value>;`. Use Promise.all for parallel calls. Zero writes, network, or Node globals exist.",
   "",
   VENUE_READ_SDK_DTS,
