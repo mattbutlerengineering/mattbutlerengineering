@@ -18,7 +18,7 @@ import { scoreRecorded } from "./recorded.js";
 import { evaluateGate, parseThreshold } from "./gate.js";
 import { scoreCase, summarize } from "./score.js";
 import type { Baseline, CaseScore, ChatEvalCase } from "./types.js";
-import { callsOf, runCaseTurn } from "./live-case.js";
+import { outputOf, runCaseTurn } from "./live-case.js";
 import { GEN_MODEL_ID } from "../../src/routes/gen-stream.js";
 import { genLanguageModel, resolveGenProvider } from "../../src/routes/gen-provider.js";
 import { createPacer } from "../../src/routes/gen-onboarding-kill-test.js";
@@ -103,15 +103,7 @@ async function runLive(
       latencyMs = Math.max(0, Date.now() - attemptStartedAt - paceWaitMs);
       return res;
     });
-    scores.push(
-      scoreCase(c, {
-        calls: callsOf(result),
-        text: result.text,
-        steps: result.steps.length,
-        tokens: result.totalUsage.totalTokens ?? 0,
-        latencyMs,
-      })
-    );
+    scores.push(scoreCase(c, { ...outputOf(result), latencyMs }));
   }
   return scores;
 }

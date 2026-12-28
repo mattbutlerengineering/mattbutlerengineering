@@ -5,8 +5,8 @@
  * covered by the chat-eval gate (ADR-065, docs/adr/ADR-065-chat-prompt-and-tool-changes-are-always-eval-gated.md).
  *
  * In scope: non-test `services/agent/src/routes/gen-agent-*.ts`, plus
- * `gen-form-fill-tools.ts`, `gen-field-descriptors.ts`, `gen-stream.ts` and
- * `gen-provider.ts`. Each must match a pattern in
+ * `gen-form-fill-tools.ts`, `gen-field-descriptors.ts`, `gen-runner.ts`,
+ * `gen-text-scrub.ts`, `gen-stream.ts` and `gen-provider.ts`. Each must match a pattern in
  * `services/agent/evals/chat/trigger-paths.json` (the list `chat-eval.yml`
  * mirrors, pinned by `scripts/__tests__/chat-eval-workflow.test.mjs`).
  *
@@ -24,6 +24,8 @@ const ROUTES_DIR = "services/agent/src/routes";
 const NAMED_FILES = [
   "gen-form-fill-tools.ts",
   "gen-field-descriptors.ts",
+  "gen-runner.ts",
+  "gen-text-scrub.ts",
   "gen-stream.ts",
   "gen-provider.ts",
 ];

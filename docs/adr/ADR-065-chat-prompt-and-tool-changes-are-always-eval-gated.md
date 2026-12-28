@@ -15,7 +15,7 @@ Refs #12029, #12065. Tracker #12009. Builds on the chat golden-transcript eval (
 
 ## Decision
 
-`scripts/check-chat-eval-paths.mjs`, run by `pnpm repo-audit`, requires every non-test `services/agent/src/routes/gen-agent-*.ts` file, plus `gen-form-fill-tools.ts`, `gen-field-descriptors.ts`, `gen-stream.ts` and `gen-provider.ts`, to match a pattern in `trigger-paths.json`. A new file that matches nothing fails CI, so the author either adds it to the trigger list (and `chat-eval.yml`, pinned equal by `chat-eval-workflow.test.mjs`) or consciously allowlists it.
+`scripts/check-chat-eval-paths.mjs`, run by `pnpm repo-audit`, requires every non-test `services/agent/src/routes/gen-agent-*.ts` file, plus `gen-form-fill-tools.ts`, `gen-field-descriptors.ts`, `gen-runner.ts`, `gen-text-scrub.ts`, `gen-stream.ts` and `gen-provider.ts`, to match a pattern in `trigger-paths.json`. A new file that matches nothing fails CI, so the author either adds it to the trigger list (and `chat-eval.yml`, pinned equal by `chat-eval-workflow.test.mjs`) or consciously allowlists it.
 
 Known gaps sit in `scripts/chat-eval-paths-allowlist.json`, a ratchet: an entry that is now covered, or whose file is gone, also fails until removed, so the list only shrinks.
 

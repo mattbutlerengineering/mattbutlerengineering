@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { MockLanguageModelV4 } from "ai/test";
-import { callsOf, runCaseTurn } from "./live-case.js";
+import { callsOf, outputOf, runCaseTurn } from "./live-case.js";
 import { parseCases } from "./load.js";
 
 const [base] = parseCases([
@@ -21,8 +21,8 @@ const usage = {
   outputTokens: { total: 1, text: 1, reasoning: 0 },
 };
 
-/** Calls `ask_choice` with `input` on the first step, then answers in text. */
-function askingModel(input: unknown) {
+/** Calls `ask_choice` with `input` on the first step (after `opening`, if any), then answers in text. */
+function askingModel(input: unknown, opening = "", closing = "Which service?") {
   let step = 0;
   return new MockLanguageModelV4({
     doGenerate: async () => {
@@ -30,6 +30,7 @@ function askingModel(input: unknown) {
       return step === 1
         ? {
             content: [
+              ...(opening ? [{ type: "text" as const, text: opening }] : []),
               {
                 type: "tool-call" as const,
                 toolCallId: "c1",
@@ -42,7 +43,7 @@ function askingModel(input: unknown) {
             warnings: [],
           }
         : {
-            content: [{ type: "text" as const, text: "Which service?" }],
+            content: [{ type: "text" as const, text: closing }],
             finishReason: { unified: "stop" as const, raw: "stop" },
             usage,
             warnings: [],
@@ -84,5 +85,37 @@ describe("runCaseTurn", () => {
     await runCaseTurn(base, { model, codeModeEnabled: false });
     expect(model.doGenerateCalls[0]?.toolChoice).toEqual({ type: "tool", toolName: "ask_choice" });
     expect(model.doGenerateCalls[0]?.tools?.map((t) => t.name)).toEqual(["ask_choice"]);
+  });
+});
+
+describe("outputOf", () => {
+  const question = { prompt: "Which service?", options };
+  const textOf = async (opening: string, closing: string) => {
+    const model = askingModel(question, opening, closing);
+    return outputOf(await runCaseTurn(base, { model, codeModeEnabled: false })).text;
+  };
+
+  it("carries every step's text, as staff see it (#14186)", async () => {
+    expect(await textOf("Friday is June 5.", "Which service?")).toBe(
+      "Friday is June 5.\n\nWhich service?"
+    );
+  });
+
+  it("leaves out text the chat strips before staff see it (#14186)", async () => {
+    expect(await textOf("ReservationList(items=[])Checking now.", "Which service?")).toBe(
+      "Checking now.\n\nWhich service?"
+    );
+    const sentence = "Let me check the tables for Friday night.";
+    expect(await textOf(sentence, `${sentence} Which service?`)).toBe(
+      `${sentence}\n\nWhich service?`
+    );
+  });
+
+  it("carries the calls, step count and tokens", async () => {
+    const model = askingModel(question);
+    const out = outputOf(await runCaseTurn(base, { model, codeModeEnabled: false }));
+    expect(out.calls.map((c) => c.name)).toEqual(["ask_choice"]);
+    expect(out.steps).toBe(2);
+    expect(out.tokens).toBe(4);
   });
 });

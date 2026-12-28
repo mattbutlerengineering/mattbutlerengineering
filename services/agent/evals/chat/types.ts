@@ -114,7 +114,7 @@ export interface ToolCall {
   readonly step?: number | undefined;
 }
 
-/** What one model turn produced: the tools it called, its final text, and optional runtime telemetry. */
+/** What one model turn produced: the tools it called, its text from every step, and optional runtime telemetry. */
 export interface ModelOutput {
   readonly calls: readonly ToolCall[];
   readonly text: string;
