@@ -115,6 +115,16 @@ describe("timeline chat tools", () => {
       expect(api.tables.updateStatus).toHaveBeenCalledWith("t2", "OCCUPIED", "r1");
     });
 
+    it("seats a joined booking at another of its own tables without moving it", async () => {
+      api.reservations.get.mockResolvedValue(reservation({ combinedTableIds: ["t1", "t2"] }));
+
+      const result = await run("seat_reservation", { reservationId: "r1", table: "Bar" });
+
+      expect(api.reservations.update).not.toHaveBeenCalled();
+      expect(api.tables.updateStatus).toHaveBeenCalledWith("t2", "OCCUPIED", "r1");
+      expect(result).toMatchObject({ seated: true, table: "Bar" });
+    });
+
     // The reservations service refuses a status change combined with a table change.
     it("confirms a pending booking and moves it in two separate updates", async () => {
       api.reservations.get.mockResolvedValue(reservation({ status: "PENDING" }));
