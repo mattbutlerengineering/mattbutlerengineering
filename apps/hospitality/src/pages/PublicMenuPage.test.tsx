@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -18,6 +18,7 @@ vi.mock("../hooks/usePublicApiClient.js", () => ({
 }));
 
 import { PublicMenuPage } from "./PublicMenuPage.js";
+import { connectionLost, notFoundError } from "../test/api-errors.js";
 
 const venue = { id: "v1", name: "The Grand Table", slug: "grand", currencyCode: "USD" };
 
@@ -180,7 +181,7 @@ describe("PublicMenuPage", () => {
   });
 
   it("shows a not-found state, not a crash, for an unknown menu", async () => {
-    mockGetPublic.mockRejectedValue(new Error("GET /public/v1/venues/grand/menus/x failed: 404"));
+    mockGetPublic.mockRejectedValue(notFoundError("/public/v1/venues/grand/menus/x"));
     renderPage("/menu/grand/x");
     await waitFor(() => expect(screen.getByText("Menu not found")).toBeTruthy());
     expect(screen.queryByText(/public\/v1/)).toBeNull();
@@ -200,21 +201,33 @@ describe("PublicMenuPage", () => {
   });
 
   it("sets the not-found tab title only once the fetch actually fails", async () => {
-    mockGetPublic.mockRejectedValue(new Error("GET /public/v1/venues/grand/menus/x failed: 404"));
+    mockGetPublic.mockRejectedValue(notFoundError("/public/v1/venues/grand/menus/x"));
     renderPage("/menu/grand/x");
     await waitFor(() => expect(screen.getByText("Menu not found")).toBeTruthy());
     expect(document.title).toBe("Menu not found");
   });
 
   it("gives the not-found state an h1 so the page always has a top-level heading", async () => {
-    mockGetPublic.mockRejectedValue(new Error("404"));
+    mockGetPublic.mockRejectedValue(notFoundError());
     renderPage("/menu/grand/x");
     expect(await screen.findByRole("heading", { level: 1, name: "Menu not found" })).toBeTruthy();
   });
 
+  it("offers to try again after a lost connection, and never calls the menu missing (#14431)", async () => {
+    mockGetBySlug.mockRejectedValueOnce(connectionLost());
+    mockGetPublic.mockReturnValue(new Promise(() => {}));
+    renderPage();
+    const retry = await screen.findByRole("button", { name: "Try again" });
+    expect(screen.queryByText("Menu not found")).toBeNull();
+    expect(document.title).not.toBe("Menu not found");
+    fireEvent.click(retry);
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Try again" })).toBeNull());
+    expect(mockGetBySlug).toHaveBeenCalledTimes(2);
+  });
+
   it("shows a not-found state for an unknown venue", async () => {
-    mockGetBySlug.mockRejectedValue(new Error("404"));
-    mockGetPublic.mockRejectedValue(new Error("404"));
+    mockGetBySlug.mockRejectedValue(notFoundError());
+    mockGetPublic.mockRejectedValue(notFoundError());
     renderPage();
     await waitFor(() => expect(screen.getByText("Menu not found")).toBeTruthy());
   });

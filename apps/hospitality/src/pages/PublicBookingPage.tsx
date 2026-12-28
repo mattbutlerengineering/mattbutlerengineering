@@ -23,6 +23,8 @@ import { useDocumentTitle } from "../hooks/useDocumentTitle.js";
 import styles from "./PublicBookingPage.module.css";
 import { homeUrl } from "../lib/host-brand.js";
 import { PageHeader } from "../components/PageHeader.js";
+import { mayLoadLater } from "../components/error-page/load-failure.js";
+import { TryAgainPage } from "../components/error-page/TryAgainPage.js";
 import { VenueHero } from "../components/venue-site/VenueHero.js";
 import { addDays, getLocalDate } from "../components/venue-site/openNow.js";
 import { FloorPlanPeek } from "../components/floor-plan/FloorPlanPeek.js";
@@ -93,8 +95,9 @@ function PublicBookingPageContent() {
 
   const {
     data: venue,
-    isLoading,
+    isPending,
     error,
+    refetch,
   } = useQuery({
     queryKey: ["publicVenueBySlug", venueSlug],
     queryFn: async () => {
@@ -269,7 +272,7 @@ function PublicBookingPageContent() {
 
   // Only the first config request holds the page: a failed one goes back to loading when it
   // refetches on reconnect, and that must not unmount a half-filled booking widget.
-  if (isLoading || (isConfigLoading && !isConfigFetched)) {
+  if (isPending || (isConfigLoading && !isConfigFetched)) {
     return (
       <main
         className={`${styles.page} ${venueConfig?.settings?.guestBotEnabled === true ? styles.withConciergeClearance : ""}`}
@@ -281,7 +284,15 @@ function PublicBookingPageContent() {
     );
   }
 
-  if (error || !venue) return renderNotFound();
+  // A failed refresh leaves the loaded page, and the booking typed into it, alone.
+  if (!venue) {
+    if (!mayLoadLater(error)) return renderNotFound();
+    return (
+      <main className={styles.page}>
+        <TryAgainPage error={error} onRetry={() => void refetch()} />
+      </main>
+    );
+  }
 
   return (
     <VenueThemeScope theme={venueConfig?.theme}>
