@@ -90,6 +90,40 @@ export function upsertWeekdayService(
   return rows.map((r) => (r === existing ? nextRow : r));
 }
 
+/** One person's unsaved edits to the service rows, apart from the rows they were made on. */
+export interface ServiceRowEdits {
+  readonly changed: WeeklyScheduleService[];
+  readonly removedIds: string[];
+}
+
+/** What `edited` changes in `stored`, or null when nothing differs. */
+export function serviceRowEdits(
+  stored: readonly WeeklyScheduleService[],
+  edited: readonly WeeklyScheduleService[]
+): ServiceRowEdits | null {
+  const storedById = new Map(stored.map((row) => [row.id, row]));
+  const keptIds = new Set(edited.map((row) => row.id));
+  const changed = edited.filter(
+    (row) => JSON.stringify(storedById.get(row.id)) !== JSON.stringify(row)
+  );
+  const removedIds = stored.filter((row) => !keptIds.has(row.id)).map((row) => row.id);
+  return changed.length === 0 && removedIds.length === 0 ? null : { changed, removedIds };
+}
+
+/** `stored` with the edits made on it: rows stored since the edits began stay as they are. */
+export function applyServiceRowEdits(
+  stored: readonly WeeklyScheduleService[],
+  edits: ServiceRowEdits
+): WeeklyScheduleService[] {
+  const removed = new Set(edits.removedIds);
+  const changedById = new Map(edits.changed.map((row) => [row.id, row]));
+  const storedIds = new Set(stored.map((row) => row.id));
+  return [
+    ...stored.filter((row) => !removed.has(row.id)).map((row) => changedById.get(row.id) ?? row),
+    ...edits.changed.filter((row) => !storedIds.has(row.id)),
+  ];
+}
+
 export interface FutureRegularTransitionInput {
   readonly config: AvailabilityConfigV2;
   readonly name: string;

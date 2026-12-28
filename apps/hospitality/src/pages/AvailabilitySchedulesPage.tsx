@@ -51,13 +51,16 @@ import { availabilityPath } from "../components/availability/availability-addres
 import {
   WEEKDAY_ORDER,
   buildDefaultMatrix,
+  applyServiceRowEdits,
   buildFutureRegularTransition,
   compareSchedules,
   duplicateWeeklySchedule,
   getAlternateSchedules,
   getDefaultSchedule,
   scheduleReferences,
+  serviceRowEdits,
   upsertWeekdayService,
+  type ServiceRowEdits,
   type WeekdayServicePatch,
 } from "../components/availability/v2/schedule-v2.js";
 import { describeV2Refusal } from "../components/availability/v2/conflict-v2.js";
@@ -102,7 +105,7 @@ export function AvailabilitySchedulesPage() {
   const configQuery = useAvailabilityConfigV2({ venueId: scope.venueId });
   const saveConfig = useSaveAvailabilityConfigV2();
 
-  const [draftServices, setDraftServices] = useState<WeeklyScheduleService[] | null>(null);
+  const [edits, setEdits] = useState<ServiceRowEdits | null>(null);
   const [editingCell, setEditingCell] = useState<EditingCell | null>(null);
   const [futureOpen, setFutureOpen] = useState(false);
   const [futureName, setFutureName] = useState("");
@@ -115,9 +118,12 @@ export function AvailabilitySchedulesPage() {
   const v2 = configQuery.data ?? null;
   const effectiveConfig = useMemo(() => {
     if (!v2) return null;
-    if (!draftServices) return v2.config;
-    return { ...v2.config, weeklyScheduleServices: draftServices };
-  }, [v2, draftServices]);
+    if (!edits) return v2.config;
+    return {
+      ...v2.config,
+      weeklyScheduleServices: applyServiceRowEdits(v2.config.weeklyScheduleServices, edits),
+    };
+  }, [v2, edits]);
 
   const defaultSchedule = effectiveConfig ? getDefaultSchedule(effectiveConfig) : null;
   const regularSchedule = effectiveConfig ? regularScheduleOn(effectiveConfig, scope.today) : null;
@@ -166,6 +172,10 @@ export function AvailabilitySchedulesPage() {
     });
   };
 
+  const keepEdits = (rows: readonly WeeklyScheduleService[]) => {
+    if (v2) setEdits(serviceRowEdits(v2.config.weeklyScheduleServices, rows));
+  };
+
   const applyCellEdit = () => {
     if (!effectiveConfig || !editingCell) return;
     const hours = editedHoursOf(editingCell.times);
@@ -197,13 +207,13 @@ export function AvailabilitySchedulesPage() {
       patch,
       () => crypto.randomUUID()
     );
-    setDraftServices(next);
+    keepEdits(next);
     setEditingCell(null);
   };
 
   const removeCell = (scheduleId: string, venueServiceId: string, weekday: number) => {
     if (!effectiveConfig) return;
-    setDraftServices(
+    keepEdits(
       upsertWeekdayService(
         effectiveConfig.weeklyScheduleServices,
         scheduleId,
@@ -216,32 +226,21 @@ export function AvailabilitySchedulesPage() {
   };
 
   const handleSaveMatrix = async () => {
-    if (!scope.venueId || !v2 || !draftServices) return;
+    if (!scope.venueId || !v2 || !edits) return;
     setError(null);
-    const originalById = new Map(v2.config.weeklyScheduleServices.map((row) => [row.id, row]));
-    const changedServices = draftServices.filter((row) => {
-      const prev = originalById.get(row.id);
-      return !prev || JSON.stringify(prev) !== JSON.stringify(row);
-    });
-    const removedIds = v2.config.weeklyScheduleServices
-      .filter((oldRow) => !draftServices.some((n) => n.id === oldRow.id))
-      .map((r) => r.id);
-    if (changedServices.length === 0 && removedIds.length === 0) {
-      setDraftServices(null);
-      return;
-    }
+    const { changed, removedIds } = edits;
     try {
       await saveConfig.mutateAsync({
         venueId: scope.venueId,
         body: {
           expectedVersion: v2.version,
           changes: {
-            upsert: changedServices.length > 0 ? { weeklyScheduleServices: changedServices } : {},
+            upsert: changed.length > 0 ? { weeklyScheduleServices: changed } : {},
             remove: removedIds.length > 0 ? { weeklyScheduleServices: removedIds } : {},
           },
         },
       });
-      setDraftServices(null);
+      setEdits(null);
       toast({ title: t("availabilityV2.schedules.saved"), variant: "success" });
     } catch (err) {
       setError(describeV2Refusal(err, t("alertTitle.saveFailed")));
@@ -250,11 +249,11 @@ export function AvailabilitySchedulesPage() {
 
   const handleFutureTransition = async () => {
     // The new hours start as a copy of the week they take over from.
-    const replaced = v2 && regularScheduleOn(v2.config, futureStart);
-    if (!scope.venueId || !v2 || !replaced || !futureName.trim()) return;
+    const replaced = effectiveConfig && regularScheduleOn(effectiveConfig, futureStart);
+    if (!scope.venueId || !v2 || !effectiveConfig || !replaced || !futureName.trim()) return;
     setError(null);
     const transition = buildFutureRegularTransition({
-      config: v2.config,
+      config: effectiveConfig,
       name: futureName,
       startsOn: futureStart,
       servicesFrom: replaced.id,
@@ -279,10 +278,10 @@ export function AvailabilitySchedulesPage() {
   };
 
   const handleCreateAlternate = async () => {
-    if (!scope.venueId || !v2 || !regularSchedule || !newAltName.trim()) return;
+    if (!scope.venueId || !v2 || !effectiveConfig || !regularSchedule || !newAltName.trim()) return;
     setError(null);
     const dup = duplicateWeeklySchedule(
-      v2.config,
+      effectiveConfig,
       regularSchedule.id,
       newAltName,
       crypto.randomUUID(),
@@ -311,10 +310,10 @@ export function AvailabilitySchedulesPage() {
   };
 
   const handleDuplicate = async (schedule: WeeklySchedule) => {
-    if (!scope.venueId || !v2) return;
+    if (!scope.venueId || !v2 || !effectiveConfig) return;
     setError(null);
     const dup = duplicateWeeklySchedule(
-      v2.config,
+      effectiveConfig,
       schedule.id,
       `${schedule.name} (copy)`,
       crypto.randomUUID(),
@@ -411,7 +410,7 @@ export function AvailabilitySchedulesPage() {
                 ? t("availabilityV2.schedules.backToSchedules")
                 : t("availabilityV2.schedules.compare")}
             </Button>
-            {draftServices ? (
+            {edits ? (
               <Button variant="primary" onClick={() => void handleSaveMatrix()}>
                 {t("availabilityV2.schedules.save")}
               </Button>
