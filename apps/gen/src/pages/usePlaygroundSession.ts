@@ -362,9 +362,14 @@ export function usePlaygroundSession(options?: UsePlaygroundSessionOptions): Pla
       rememberPendingPrompt(prompt);
       setRawPrompt(prompt);
       clearNodeRefine();
-      if (mode === "refine" && displaySpec) {
-        refineSpecRef.current = displaySpec;
-        const refinementPrompt = createRefinementPrompt(displaySpec, prompt);
+      // A failed refine leaves no spec, or a partial one, on screen: refine its
+      // base again. A pinned spec (undo, node refine) is newer than that run.
+      const liveFailed = activeId === null && !pinnedSpec && Boolean(validationError ?? error);
+      const base =
+        (liveFailed ? refineSpecRef.current : null) ?? displaySpec ?? refineSpecRef.current;
+      if (mode === "refine" && base) {
+        refineSpecRef.current = base;
+        const refinementPrompt = createRefinementPrompt(base, prompt);
         promptRef.current = prompt;
         kindRef.current = "refine";
         setActiveId(null);
@@ -377,7 +382,18 @@ export function usePlaygroundSession(options?: UsePlaygroundSessionOptions): Pla
         void send(prompt);
       }
     },
-    [mode, displaySpec, isStreaming, send, stop, clearNodeRefine]
+    [
+      mode,
+      displaySpec,
+      activeId,
+      pinnedSpec,
+      error,
+      validationError,
+      isStreaming,
+      send,
+      stop,
+      clearNodeRefine,
+    ]
   );
 
   const sendNodeRefine = useCallback(
@@ -618,6 +634,7 @@ export function usePlaygroundSession(options?: UsePlaygroundSessionOptions): Pla
     clearPendingPrompt();
     heldIdRef.current = null;
     setHeldId(null);
+    refineSpecRef.current = null;
     clear();
     resetTo(null);
   }, [isStreaming, stop, clear, resetTo]);
