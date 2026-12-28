@@ -21,8 +21,12 @@ import { materialiseSectionBlocks, type AvailabilityActor } from "./section-clos
 import { inVenueTransaction } from "./in-venue-transaction.js";
 import { upcomingReservationWhere } from "./upcoming-reservation.js";
 
+/** Prisma reports a deadlock as P2034, but one in a raw query only by its Postgres code. */
 function isDeadlock(err: unknown): boolean {
-  return err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2034";
+  if (!(err instanceof Prisma.PrismaClientKnownRequestError)) return false;
+  const adapterError = err.meta?.driverAdapterError as
+    { cause?: { originalCode?: unknown } } | undefined;
+  return err.code === "P2034" || adapterError?.cause?.originalCode === "40P01";
 }
 
 type PrismaFloorPlan = {

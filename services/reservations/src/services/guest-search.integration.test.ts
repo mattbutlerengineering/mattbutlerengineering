@@ -42,6 +42,8 @@ describe.skipIf(!DATABASE_URL)("guest search (real Postgres)", () => {
           { venueId, name: "Jane Doe", phone: "+447700900123" },
           { venueId, name: "Tom Hall", phone: "07700900456" },
           { venueId, name: "100% Fun" },
+          { venueId, name: "Old Spaces", phone: "+44 7733 444555" },
+          { venueId, name: "Old Brackets", phone: "(415) 555-0142" },
           { venueId, name: "Kept Zero", phone: "+4407711222777" },
           { venueId, name: "Last Four", phone: "+15550000789" },
           { venueId, name: "Middle Digits", phone: "+17892223333" },
@@ -106,6 +108,10 @@ describe.skipIf(!DATABASE_URL)("guest search (real Postgres)", () => {
     ["0789", ["Last Four"]],
     ["+44 (0)7700 900123", ["Jane Doe"]],
     ["+44 (0)7711 222777", ["Kept Zero"]],
+    ["07733 444555", ["Old Spaces"]],
+    ["+447733444555", ["Old Spaces"]],
+    ["4155550142", ["Old Brackets"]],
+    ["0142", ["Old Brackets"]],
   ])("finds a phone typed as %j", async (query, names) => {
     expect(await found(query)).toEqual(names);
   });

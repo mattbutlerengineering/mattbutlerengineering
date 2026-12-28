@@ -196,18 +196,39 @@ describe.skipIf(!DATABASE_URL)("floor plan lifecycle (real Postgres)", () => {
       }
     });
 
-    it("asks for another try, not an error, when it deadlocks with a walk-in (#14579)", async () => {
-      const { planId, tableIds } = await planWithTables("Walk-in race", ["W1"]);
+    it.each([
+      ["never booked", false],
+      ["booked before", true],
+    ])("asks to try again when a walk-in deadlocks with it: tables %s", async (label, booked) => {
+      const { planId, tableIds } = await planWithTables(`Race ${label}`, [`W ${label}`]);
+      if (booked) {
+        await inVenue((tx) =>
+          tx.reservation.create({
+            data: {
+              venueId,
+              tableId: tableIds[0]!,
+              date: at("2025-05-01T00:00:00Z"),
+              startTime: at("2025-05-01T19:00:00Z"),
+              endTime: at("2025-05-01T20:30:00Z"),
+              partySize: 2,
+              status: "COMPLETED",
+              guestName: "Past",
+            },
+          })
+        );
+      }
       const walkIn = await pool.connect();
       try {
         await walkIn.query("BEGIN");
+        const { rows } = await walkIn.query("SELECT pg_backend_pid() AS pid");
         await walkIn.query("SELECT set_config('app.venue_id', $1, true)", [venueId]);
         // What seating someone holds: the table first, then the venue.
         await walkIn.query("SELECT 1 FROM tables WHERE id = $1 FOR KEY SHARE", [tableIds[0]]);
         const deleting = asVenue(() => floorPlanService.delete(planId, ACTOR));
         await vi.waitFor(async () => {
           const { rowCount } = await pool.query(
-            "SELECT 1 FROM pg_locks WHERE NOT granted AND pg_backend_pid() <> pid"
+            "SELECT 1 FROM pg_stat_activity WHERE $1::int = ANY(pg_blocking_pids(pid))",
+            [rows[0].pid]
           );
           expect(rowCount).toBeGreaterThan(0);
         });
