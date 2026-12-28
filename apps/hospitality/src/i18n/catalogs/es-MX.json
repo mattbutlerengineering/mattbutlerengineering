@@ -3065,7 +3065,7 @@
       "alreadyUndone": "Ese cambio ya se deshizo.",
       "notUndoable": "Este cambio no se puede deshacer desde el chat.",
       "changedSince": "Alguien lo cambió después, así que no se puede deshacer. Revisa cómo está ahora.",
-      "guestsTold": "Ya se avisó a los clientes, así que esto no se puede deshacer."
+      "guestsTold": "Ya se avisó a los clientes, así que esto no se puede deshacer. Para revertirlo, haz un cambio nuevo y avísales."
     },
     "presence": {
       "working": "El agente está trabajando",

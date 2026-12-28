@@ -3011,7 +3011,7 @@
       "alreadyUndone": "That change was already undone.",
       "notUndoable": "This change can't be undone from chat.",
       "changedSince": "Someone has changed this since, so it can't be undone. Check it as it is now.",
-      "guestsTold": "Guests were already told, so this can't be undone."
+      "guestsTold": "Guests were already told, so this can't be undone. To change it back, make a new change and tell them."
     },
     "presence": {
       "working": "Agent is working",

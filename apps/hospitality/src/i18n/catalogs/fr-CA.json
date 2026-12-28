@@ -3065,7 +3065,7 @@
       "alreadyUndone": "Cette modification a déjà été annulée.",
       "notUndoable": "Cette modification ne peut pas être annulée depuis le clavardage.",
       "changedSince": "Quelqu'un l'a modifié depuis, on ne peut donc pas annuler. Vérifiez son état actuel.",
-      "guestsTold": "Les clients ont déjà été avertis, on ne peut donc pas annuler."
+      "guestsTold": "Les clients ont déjà été avertis, on ne peut donc pas annuler. Pour revenir en arrière, faites une nouvelle modification et avertissez-les."
     },
     "presence": {
       "working": "L’agent travaille",

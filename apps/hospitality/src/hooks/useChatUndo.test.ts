@@ -89,7 +89,10 @@ describe("useChatUndo (#12940)", () => {
 
   it.each([
     ["superseded", "Someone has changed this since, so it can't be undone. Check it as it is now."],
-    ["guests-notified", "Guests were already told, so this can't be undone."],
+    [
+      "guests-notified",
+      "Guests were already told, so this can't be undone. To change it back, make a new change and tell them.",
+    ],
     [undefined, "This change can't be undone from chat."],
   ])("says why the change can't be undone: %s (#14652)", async (code, message) => {
     mockPost.mockRejectedValueOnce(
