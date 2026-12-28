@@ -5,6 +5,22 @@ import { addDays } from "../../utils/service-day.js";
 
 export const DATE_FORMAT = { weekday: "short", month: "short", day: "numeric" } as const;
 
+/** A date in a staff list of rules, which can reach into another year. */
+export const ruleDate = (date: string, format: VenueFormat): string =>
+  format.formatCalendarDate(date, { ...DATE_FORMAT, year: "numeric" });
+
+/** The dates a rule covers, written out; one with no end reads "From ... on". */
+export function ruleDates(
+  rule: { readonly startsOn: string; readonly endsOn?: string | null },
+  format: VenueFormat,
+  t: TFunction
+): string {
+  const from = ruleDate(rule.startsOn, format);
+  if (!rule.endsOn) return t("availabilitySpecial.fromOn", { from });
+  if (rule.endsOn === rule.startsOn) return from;
+  return t("availabilitySpecial.range", { from, to: ruleDate(rule.endsOn, format) });
+}
+
 const SUNDAY = "2026-01-04";
 
 function weekdayList(weekdays: readonly number[], format: VenueFormat): string {

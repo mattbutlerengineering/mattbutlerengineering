@@ -74,7 +74,8 @@ vi.mock("../hooks/useAvailabilityScope.js", () => ({
 vi.mock("../hooks/useVenueFormat.js", () => ({
   useVenueFormat: () => ({
     locale: "en-US",
-    formatCalendarDate: (d: string) => d,
+    formatCalendarDate: (d: string, options: Intl.DateTimeFormatOptions) =>
+      new Intl.DateTimeFormat("en-US", { ...options, timeZone: "UTC" }).format(new Date(d)),
     formatInstant: (d: string) => d,
     formatTime: (d: string) => d,
     formatMoney: (c: number) => `$${(c / 100).toFixed(2)}`,
@@ -143,10 +144,17 @@ describe("AvailabilityBlocksPage", () => {
     reopenClosure.mockReset().mockResolvedValue({ ruleId: "blk-patio", cancelled: 0 });
   });
 
+  it("writes the dates of a block, its skipped dates and a clash out in words (#14451)", () => {
+    renderPage();
+    expect(screen.getByText("Tue, Jun 1, 2027 to Wed, Jun 30, 2027")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Mon, Jun 14, 2027/ })).toBeInTheDocument();
+    expect(document.body.textContent).not.toMatch(/2027-06/);
+  });
+
   it("shows live table count for section blocks and restores inline excludedDates", async () => {
     renderPage();
     expect(screen.getByText("Patio · 2 tables")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Restore 2027-06-14" }));
+    fireEvent.click(screen.getByRole("button", { name: "Restore Mon, Jun 14, 2027" }));
     await waitFor(() => expect(saveConfig).toHaveBeenCalledTimes(1));
     expect(saveConfig.mock.calls[0]?.[0]?.body.changes.upsert.availabilityBlocks[0]).toMatchObject({
       id: "blk-patio",
@@ -175,6 +183,7 @@ describe("AvailabilityBlocksPage", () => {
     fireEvent.click(screen.getByRole("button", { name: "Save block" }));
 
     expect(await screen.findByText("Block conflict")).toBeInTheDocument();
+    expect(screen.getByText(/Overlaps Tue, Jun 1, 2027 to Wed, Jun 30, 2027/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Edit existing block" })).toBeInTheDocument();
   });
 

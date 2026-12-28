@@ -71,7 +71,8 @@ vi.mock("../components/availability/UpcomingHolidays.js", () => ({
 vi.mock("../hooks/useVenueFormat.js", () => ({
   useVenueFormat: () => ({
     locale: "en-US",
-    formatCalendarDate: (d: string) => d,
+    formatCalendarDate: (d: string, options: Intl.DateTimeFormatOptions) =>
+      new Intl.DateTimeFormat("en-US", { ...options, timeZone: "UTC" }).format(new Date(d)),
     formatInstant: (d: string) => d,
     formatTime: (d: string) => d,
     formatLocalTime: (d: string) => d,
@@ -165,7 +166,7 @@ describe("AvailabilityExceptionsPage", () => {
 
   it("lists date exceptions and opens single-date reopen for bounded closed ranges", async () => {
     renderPage();
-    expect(screen.getByText("2027-07-04 – 2027-07-06")).toBeInTheDocument();
+    expect(screen.getByText("Sun, Jul 4, 2027 to Tue, Jul 6, 2027")).toBeInTheDocument();
     expect(screen.getByText("Holiday break")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Reopen one date" }));
     fireEvent.click(screen.getByRole("button", { name: "Confirm" }));

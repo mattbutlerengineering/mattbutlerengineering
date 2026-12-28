@@ -59,6 +59,7 @@ import {
   hasBroaderClosure,
   toggleExcludedDate,
 } from "../components/availability/v2/blocks-v2.js";
+import { ruleDate, ruleDates } from "../components/availability/rule-subjects.js";
 import { describeV2Refusal, parseV2Conflict } from "../components/availability/v2/conflict-v2.js";
 import { WEEKDAY_ORDER } from "../components/availability/v2/schedule-v2.js";
 import styles from "./AvailabilityV2Pages.module.css";
@@ -346,10 +347,7 @@ export function AvailabilityBlocksPage() {
     );
     if (localConflict) {
       setConflictBlock(localConflict);
-      const span =
-        localConflict.endsOn && localConflict.endsOn !== localConflict.startsOn
-          ? `${localConflict.startsOn} – ${localConflict.endsOn}`
-          : localConflict.startsOn;
+      const span = ruleDates(localConflict, format, t);
       setErrorKind("conflict");
       setError(t("availabilityV2.common.overlaps", { span }));
       return;
@@ -584,12 +582,9 @@ export function AvailabilityBlocksPage() {
                     )}
                   </div>
                   <Text variant="caption" color="secondary">
-                    {block.startsOn}
                     {block.endsOn
-                      ? block.endsOn !== block.startsOn
-                        ? ` – ${block.endsOn}`
-                        : ""
-                      : ` · ${t("availabilityV2.blocks.untilReopen")}`}
+                      ? ruleDates(block, format, t)
+                      : `${ruleDate(block.startsOn, format)} · ${t("availabilityV2.blocks.untilReopen")}`}
                   </Text>
                   {isRepeating && scope.isManager && (
                     <Stack gap="xs">
@@ -625,7 +620,7 @@ export function AvailabilityBlocksPage() {
                               size="sm"
                               onClick={() => void handleToggleExcludedDate(block, d)}
                             >
-                              {t("availabilityV2.blocks.restoreDate")} {d}
+                              {t("availabilityV2.blocks.restoreDate")} {ruleDate(d, format)}
                             </Button>
                           ))}
                         </div>
