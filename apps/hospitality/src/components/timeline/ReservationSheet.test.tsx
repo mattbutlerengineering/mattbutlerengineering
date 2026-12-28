@@ -367,6 +367,38 @@ describe("ReservationSheet", () => {
   });
 
   describe("tag row (guest-signals)", () => {
+    it("says so when the guest profile, and any allergy in it, did not load (#14528)", () => {
+      const refetch = vi.fn();
+      mockUseGuest.mockReturnValue({
+        data: undefined,
+        isLoading: false,
+        error: new Error("offline"),
+        refetch,
+      });
+      renderSheet({ reservation: makeReservation({ guestId: "g1" }) });
+
+      expect(screen.getByText(enUS.crm.card.loadFailedTitle)).toBeInTheDocument();
+      fireEvent.click(screen.getByRole("button", { name: /retry|try again/i }));
+      expect(refetch).toHaveBeenCalledTimes(1);
+
+      // Opened up, the guest card says it instead.
+      fireEvent.click(moreButton());
+      expect(screen.queryByText(enUS.crm.card.loadFailedTitle)).not.toBeInTheDocument();
+    });
+
+    it("keeps showing a profile it already has when a refresh fails (#14528)", () => {
+      mockUseGuest.mockReturnValue({
+        data: { id: "g1", visitCount: 1, tags: [], dietaryRestrictions: ["Nut allergy"] },
+        isLoading: false,
+        error: new Error("offline"),
+        refetch: vi.fn(),
+      });
+      renderSheet({ reservation: makeReservation({ guestId: "g1" }) });
+
+      expect(screen.getByText("Allergy: Nut allergy")).toBeInTheDocument();
+      expect(screen.queryByText(enUS.crm.card.loadFailedTitle)).not.toBeInTheDocument();
+    });
+
     it("shows the segment badge and the allergy tags from the guest profile", () => {
       mockUseGuest.mockReturnValue({
         data: makeGuest({

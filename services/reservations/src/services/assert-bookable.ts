@@ -30,6 +30,7 @@ import {
   type LoadSnapshotOptions,
   type SnapshotLogger,
 } from "./availability-snapshot.js";
+import { withHeldTable } from "./own-table.js";
 import {
   bookingWindow,
   checkTableConflict,
@@ -188,6 +189,8 @@ export interface GateRequest {
   movingFrom?: Date;
   /** The reservation being moved; it must not conflict or pace against itself. */
   excludeReservationId?: string;
+  /** The party already holds `tableId`, so its size is not judged against it again (#14523). */
+  alreadyThere?: boolean;
   /** The hold being confirmed or moved onto. */
   excludeHoldId?: string;
   /** The caller's own session, whose holds a new hold replaces. */
@@ -260,6 +263,10 @@ export async function judgeBooking(
     loadAvailabilitySnapshot(request.venueId, addDays(day, -1), day, now, { db }),
     excludedHoldIds(db, request),
   ]);
+  const held =
+    request.alreadyThere && request.tableId
+      ? { tableId: request.tableId, partySize: request.partySize }
+      : undefined;
   const bookingReq = {
     start: request.start,
     end: request.end,
@@ -273,7 +280,11 @@ export async function judgeBooking(
     ignoreBuffer: request.ignoreBuffer,
   };
   if (loaded.snapshotV2) {
-    const snapshotV2 = withoutExcluded(loaded.snapshotV2, request.excludeReservationId, holdIds);
+    const snapshotV2 = withHeldTable(
+      withoutExcluded(loaded.snapshotV2, request.excludeReservationId, holdIds),
+      held,
+      request.partySize
+    );
     const window =
       request.bookingWindow && request.channel === "online"
         ? bookingWindow(loaded.venueSettings, now, snapshotV2.timezone, request.bookingWindow)
@@ -298,7 +309,11 @@ export async function judgeBooking(
     return dateMismatchV2(snapshotV2, request) ?? outcome;
   }
 
-  const snapshot = withoutExcluded(loaded.snapshot, request.excludeReservationId, holdIds);
+  const snapshot = withHeldTable(
+    withoutExcluded(loaded.snapshot, request.excludeReservationId, holdIds),
+    held,
+    request.partySize
+  );
   const window =
     request.bookingWindow && request.channel === "online"
       ? bookingWindow(loaded.venueSettings, now, snapshot.timezone, request.bookingWindow)

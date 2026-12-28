@@ -67,7 +67,7 @@ export const availabilityRoutes: FastifyPluginAsync = async (fastify) => {
     },
     preValidation: requireAuth,
     handler: venueScoped({ venue: "params" }, async (request, reply, { venueId }) => {
-      const { date, partySize, duration } = request.query;
+      const { date, partySize, duration, excludeReservationId } = request.query;
 
       // Validate venue exists
       const venue = await venueService.getById(venueId);
@@ -106,7 +106,10 @@ export const availabilityRoutes: FastifyPluginAsync = async (fastify) => {
         date,
         partySizeResult.value,
         durationNum,
-        { partySizeBounds: true }
+        {
+          partySizeBounds: true,
+          ...(excludeReservationId ? { excludeReservationId, staffMove: true } : {}),
+        }
       );
 
       return {
@@ -128,7 +131,7 @@ export const availabilityRoutes: FastifyPluginAsync = async (fastify) => {
     },
     preValidation: requireAuth,
     handler: venueScoped({ venue: "params" }, async (request, reply, { venueId }) => {
-      const { startDate, endDate, partySize } = request.query;
+      const { startDate, endDate, partySize, excludeReservationId } = request.query;
 
       // Validate venue exists
       const venue = await venueService.getById(venueId);
@@ -152,7 +155,8 @@ export const availabilityRoutes: FastifyPluginAsync = async (fastify) => {
         venueId,
         startDate,
         endDate,
-        partySizeResult.value
+        partySizeResult.value,
+        ...(excludeReservationId ? [{ excludeReservationId, staffMove: true }] : [])
       );
 
       return { data: dates };

@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, resolve } from "node:path";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { useState } from "react";
 import { render, screen, fireEvent, within } from "@testing-library/react";
 import { TimelineGrid } from "./TimelineGrid.js";
 import { deviceDate } from "../../utils/service-day.js";
@@ -386,6 +387,56 @@ describe("TimelineGrid", () => {
   });
 
   describe("keyboard navigation", () => {
+    /** The page's part: it holds which booking is open. */
+    function OpenBooking() {
+      const [openId, setOpenId] = useState<string | undefined>();
+      return (
+        <>
+          <button onClick={() => setOpenId(undefined)}>Close details</button>
+          <p>Open: {openId ?? "none"}</p>
+          <TimelineGrid
+            {...defaultProps}
+            selectedReservationId={openId}
+            onReservationClick={(reservation) => setOpenId(reservation.id)}
+          />
+        </>
+      );
+    }
+
+    it("lets a click open another booking after the arrow keys (#14530)", () => {
+      render(<OpenBooking />);
+      const grid = screen.getByRole("grid");
+      fireEvent.keyDown(grid, { key: "ArrowRight" });
+      expect(screen.getByText("Open: res-1")).toBeInTheDocument();
+
+      fireEvent.click(screen.getByTestId("reservation-res-3"));
+      expect(screen.getByText("Open: res-3")).toBeInTheDocument();
+
+      // The keys go on from the booking that is open.
+      fireEvent.keyDown(grid, { key: "ArrowLeft" });
+      expect(screen.getByText("Open: res-2")).toBeInTheDocument();
+    });
+
+    it("goes on from a booking opened by a click alone (#14530)", () => {
+      render(<OpenBooking />);
+      const grid = screen.getByRole("grid");
+      fireEvent.click(screen.getByTestId("reservation-res-2"));
+      fireEvent.keyDown(grid, { key: "ArrowRight" });
+      expect(screen.getByText("Open: res-3")).toBeInTheDocument();
+
+      fireEvent.keyDown(grid, { key: "Escape" });
+      fireEvent.click(screen.getByTestId("reservation-res-2"));
+      fireEvent.keyDown(grid, { key: "ArrowLeft" });
+      expect(screen.getByText("Open: res-1")).toBeInTheDocument();
+    });
+
+    it("lets the details close after the arrow keys (#14530)", () => {
+      render(<OpenBooking />);
+      fireEvent.keyDown(screen.getByRole("grid"), { key: "ArrowRight" });
+      fireEvent.click(screen.getByRole("button", { name: "Close details" }));
+      expect(screen.getByText("Open: none")).toBeInTheDocument();
+    });
+
     it("focuses first reservation on ArrowRight when nothing focused", () => {
       render(<TimelineGrid {...defaultProps} />);
       const grid = screen.getByRole("grid");
@@ -1061,6 +1112,21 @@ describe("TimelineGrid", () => {
   });
 
   describe("reservation positioning", () => {
+    it("starts early enough to show a morning booking (#14529)", () => {
+      const brunch = makeReservation({
+        id: "res-brunch",
+        tableId: "table-1",
+        startTime: "2026-05-14T09:30:00",
+        endTime: "2026-05-14T11:00:00",
+      });
+      render(<TimelineGrid {...defaultProps} reservations={[brunch]} />);
+
+      expect(screen.getByText("9 AM")).toBeInTheDocument();
+      expect(screen.queryByText("8 AM")).not.toBeInTheDocument();
+      // Half an hour into the first 120 px column.
+      expect(parseFloat(screen.getByTestId("reservation-res-brunch").style.left)).toBe(60);
+    });
+
     it("positions reservation blocks with numeric left and width", () => {
       // Use local-time ISO strings so getHours() works regardless of TZ
       const localRes = makeReservation({

@@ -219,16 +219,26 @@ export const UpdateReservationBodySchema = z
   .describe("Fields to update");
 
 // ── Availability (routes/availability.ts) ─────────────────────
+/** Staff changing a booking: it must not take times or tables from itself (#14525). */
+const excludeReservationId = z
+  .string()
+  .min(1)
+  .max(64)
+  .describe("Reservation being changed; its own booking is left out")
+  .optional();
+
 export const AvailabilityQuerySchema = z.object({
   date: z.iso.date().describe("Date in YYYY-MM-DD format"),
   partySize: z.string().describe("Number of guests"),
   duration: z.string().describe("Optional duration override in minutes").optional(),
+  excludeReservationId,
 });
 
 export const AvailabilityDatesQuerySchema = z.object({
   startDate: z.iso.date().describe("Start date in YYYY-MM-DD format"),
   endDate: z.iso.date().describe("End date in YYYY-MM-DD format"),
   partySize: z.string().describe("Number of guests"),
+  excludeReservationId,
 });
 
 // ── Briefing (routes/briefing.ts) ─────────────────────────────

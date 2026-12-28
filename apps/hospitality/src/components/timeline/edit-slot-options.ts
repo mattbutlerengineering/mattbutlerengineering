@@ -5,8 +5,8 @@ import { wallTimeInputValue } from "../../utils/venue-wall-time.js";
 /**
  * Narrowing for the edit drawer from the availability engine's slots for the reservation's date
  * and party size. The server stays the authority on save; these only stop the form offering
- * what it would refuse. The reservation's own booking can occupy its slot or table in the
- * engine's view, so its current values are always kept selectable.
+ * what it would refuse. The reservation's current values are always kept selectable, since the
+ * engine may no longer offer its time.
  */
 
 /**

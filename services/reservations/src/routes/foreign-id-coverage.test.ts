@@ -63,6 +63,8 @@ const FOREIGN_ID_GUARDS: Readonly<Record<string, Guard>> = {
     provenBy: "services/table.test.ts",
   },
   // Deposits: the venue is resolved from the reservation itself.
+  "GET /api/v1/availability/:venueId query.excludeReservationId": { none: "filter only" },
+  "GET /api/v1/availability/:venueId/dates query.excludeReservationId": { none: "filter only" },
   "GET /api/v1/deposits query.reservationId": { none: "is the scope" },
   "POST /api/v1/deposits body.reservationId": { none: "is the scope" },
   "POST /public/v1/venues/:slug/deposits/payment-intent body.reservationId": {
@@ -363,7 +365,7 @@ function entityIdFields(spec: OpenApiSpec) {
   return [...new Set(found)].sort();
 }
 
-const EXPECTED_FIELD_COUNT = 63;
+const EXPECTED_FIELD_COUNT = 65;
 
 describe("entityIdFields", () => {
   const spec = {

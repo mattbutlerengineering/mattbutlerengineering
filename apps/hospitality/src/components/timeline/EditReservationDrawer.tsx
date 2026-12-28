@@ -141,7 +141,12 @@ export function EditReservationDrawer({
   const venueId = reservation.venueId ?? tables[0]?.venueId;
   // Dates the engine would accept (open, in the booking window); the reservation's own date stays
   // selectable. Until it answers, or if it fails, a plain date input stands in.
-  const dates = useEditDates(venueId, venueDate(new Date(), timeZone), watchedPartySize);
+  const dates = useEditDates(
+    venueId,
+    venueDate(new Date(), timeZone),
+    watchedPartySize,
+    reservation.id
+  );
   const serviceDate = watchedDate || originalDate;
   // The selected date stays listed even if a party-size change took its availability away.
   const dateChoices = dates ? dateOptions(dates, originalDate, serviceDate) : null;
@@ -171,7 +176,7 @@ export function EditReservationDrawer({
   // Start times and tables the availability engine would accept now; the reservation's own start
   // and, while the start is unchanged, its own table stay selectable, but only on its own date.
   // The server still decides.
-  const slots = useEditSlots(venueId, serviceDate, watchedPartySize);
+  const slots = useEditSlots(venueId, serviceDate, watchedPartySize, reservation.id);
   const startOptions = slots
     ? startTimeOptions(slots, timeZone, keepsOwnBooking ? reservation.startTime : null)
     : null;

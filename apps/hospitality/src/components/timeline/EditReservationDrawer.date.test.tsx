@@ -120,7 +120,11 @@ describe("EditReservationDrawer date field", () => {
     renderDrawer();
     await waitFor(() =>
       expect(getDates).toHaveBeenCalledWith(
-        expect.objectContaining({ venueId: "venue-1", partySize: 4 })
+        expect.objectContaining({
+          venueId: "venue-1",
+          partySize: 4,
+          excludeReservationId: "res-1",
+        })
       )
     );
   });
