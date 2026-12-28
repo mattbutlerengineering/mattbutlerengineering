@@ -105,6 +105,18 @@ async function settleMount() {
   });
 }
 
+describe("moving the start by chat (#14344)", () => {
+  it("takes a start past the old end, and moves the end with it", async () => {
+    streamPatch({ startTime: "21:00" });
+    render(<EditReservationDrawer {...props} />);
+    await settleMount();
+    fireEvent.click(toggle());
+    await sendToChat("move it to 9pm");
+    await waitFor(() => expect(field("startTime").value).toBe("21:00"));
+    expect(field("endTime").value).toBe("22:30");
+  });
+});
+
 describe("EditReservationDrawer with the chat off", () => {
   it("keeps the default drawer size and offers no chat input", async () => {
     render(<EditReservationDrawer {...props} />);

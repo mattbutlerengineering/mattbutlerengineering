@@ -13,7 +13,11 @@ const tx = {
     update: vi.fn(),
     updateMany: vi.fn(),
   },
-  reservation: { findFirst: vi.fn(), findMany: vi.fn().mockResolvedValue([]), update: vi.fn() },
+  reservation: {
+    findFirst: vi.fn(),
+    findMany: vi.fn().mockResolvedValue([]),
+    updateMany: vi.fn().mockResolvedValue({ count: 1 }),
+  },
   reservationEvent: { create: vi.fn() },
   table: { findMany: vi.fn() },
 };
@@ -194,8 +198,8 @@ describe("eventProposalService.save", () => {
     const result = await eventProposalService.save("v1", "evr-1", body);
 
     expect(result.ok).toBe(true);
-    expect(tx.reservation.update).toHaveBeenCalledWith({
-      where: { id: "r1" },
+    expect(tx.reservation.updateMany).toHaveBeenCalledWith({
+      where: { id: "r1", status: "PENDING" },
       data: { status: "CANCELLED", cancellationReason: "event_proposal_revised" },
     });
     expect(tx.reservationEvent.create).toHaveBeenCalledTimes(1);

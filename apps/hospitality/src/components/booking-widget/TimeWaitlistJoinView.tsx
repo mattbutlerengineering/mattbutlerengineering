@@ -10,6 +10,7 @@ import { Button, Input, Alert, Text, Heading } from "@mattbutlerengineering/rial
 import { useTranslation } from "react-i18next";
 import { describeApiError } from "../../lib/describe-api-error.js";
 import { useVenueFormat } from "../../hooks/useVenueFormat.js";
+import { arrivalDate } from "../../utils/service-day.js";
 import type { BookingWidgetApiClient } from "./PaymentStep.js";
 import styles from "./WaitlistJoinView.module.css";
 
@@ -95,7 +96,9 @@ export function TimeWaitlistJoinView({
     [name, phone, venueSlug, requestedDate, slot.time, partySize, api, onJoined, t]
   );
 
-  const formattedDate = format.formatLongDate(requestedDate);
+  const formattedDate = format.formatLongDate(
+    arrivalDate(requestedDate, slot.start, venueTimezone)
+  );
   const formattedTime = format.formatTime(slot.start);
 
   if (!smsEnabled) {

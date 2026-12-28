@@ -763,6 +763,24 @@ describe("HOLD_EXPIRY handler (#14291)", () => {
   });
 });
 
+describe("EVENT_HOLD_EXPIRY handler (#14341)", () => {
+  it("releases the event's tables inside its venue's context", async () => {
+    let venueId: string | null = null;
+    const handleEventHoldExpiry = vi.fn().mockImplementation(async () => {
+      venueId = getCurrentVenueId();
+    });
+    const handlers = createReservationJobHandlers({ ...makeDeps(), handleEventHoldExpiry });
+
+    await dispatchJob(handlers, {
+      name: JOB_TYPES.EVENT_HOLD_EXPIRY,
+      data: { eventId: "evt_1", venueId: "venue_42" },
+    });
+
+    expect(venueId).toBe("venue_42");
+    expect(handleEventHoldExpiry).toHaveBeenCalledWith({ eventId: "evt_1", venueId: "venue_42" });
+  });
+});
+
 describe("SLOT_ALERT_EXPIRY handler (#12877)", () => {
   it("runs handleSlotAlertExpiry inside runWithVenueContext carrying payload.venueId", async () => {
     const observedVenueIds: Array<string | null> = [];

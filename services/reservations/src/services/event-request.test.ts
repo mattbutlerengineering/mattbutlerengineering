@@ -17,7 +17,7 @@ const tx = {
   },
   reservation: {
     findMany: vi.fn(),
-    update: vi.fn(),
+    updateMany: vi.fn().mockResolvedValue({ count: 1 }),
   },
   reservationEvent: {
     create: vi.fn(),
