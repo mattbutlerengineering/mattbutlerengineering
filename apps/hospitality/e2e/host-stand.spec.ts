@@ -305,7 +305,6 @@ test.describe("Host Stand: two devices on one venue", () => {
   test("2c. drag-to-seat: B's waitlist drops the party A seated, without a reload", async ({
     devices,
   }) => {
-    test.fail(true, "#12449: no SSE event refreshes the waitlist on a second device");
     const { a, b } = await devices();
     await dragPartyToTable(a.page, ADA, "3");
     await seatDialog(a.page, "en-US", ADA, "3")

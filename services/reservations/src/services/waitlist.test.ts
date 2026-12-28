@@ -30,7 +30,7 @@ vi.mock("./database.js", async () => {
       waitlistEntry: {
         count: vi.fn(),
         create: vi.fn(),
-        findMany: vi.fn(),
+        findMany: vi.fn().mockResolvedValue([]),
         findUnique: vi.fn(),
         update: vi.fn(),
       },
@@ -42,7 +42,7 @@ vi.mock("./database.js", async () => {
 const DAY_START = new Date("2026-06-01T12:00:00Z");
 vi.mock("./current-service-day.js", () => ({ serviceDayStart: vi.fn(async () => DAY_START) }));
 
-import { waitlistService } from "./waitlist.js";
+import { waitlistService, type WaitlistEntryData } from "./waitlist.js";
 import { prisma } from "./database.js";
 import { createWaitlistNotifier } from "./waitlist-notifier.js";
 
@@ -83,8 +83,8 @@ describe("waitlistService", () => {
       vi.mocked(prisma.table.findMany).mockResolvedValueOnce(TWO_TABLES as never);
       vi.mocked(prisma.reservation.findMany).mockResolvedValueOnce([] as never);
       vi.mocked(prisma.waitlistEntry.findMany).mockResolvedValueOnce([
-        { id: "a", partySize: 2 },
-        { id: "b", partySize: 2 },
+        { id: "a", partySize: 2, status: "waiting" },
+        { id: "b", partySize: 2, status: "waiting" },
       ] as never);
       const created = makeEntry({ position: 3, estimatedWaitMinutes: 75 });
       vi.mocked(prisma.waitlistEntry.create).mockResolvedValueOnce(created as never);
@@ -97,9 +97,13 @@ describe("waitlistService", () => {
       });
 
       expect(prisma.waitlistEntry.findMany).toHaveBeenCalledWith({
-        where: { venueId: "venue-1", status: "waiting", createdAt: { gte: DAY_START } },
+        where: {
+          venueId: "venue-1",
+          status: { in: ["waiting", "notified"] },
+          createdAt: { gte: DAY_START },
+        },
         orderBy: { position: "asc" },
-        select: { id: true, partySize: true },
+        select: { id: true, partySize: true, status: true },
       });
       // Position 3 of 2 free tables: first table again after one 75min cycle.
       expect(prisma.waitlistEntry.create).toHaveBeenCalledWith({
@@ -252,9 +256,9 @@ describe("waitlistService", () => {
       vi.mocked(prisma.table.findMany).mockResolvedValueOnce(TWO_TABLES as never);
       vi.mocked(prisma.reservation.findMany).mockResolvedValueOnce([] as never);
       vi.mocked(prisma.waitlistEntry.findMany).mockResolvedValueOnce([
-        { id: "a", partySize: 2 },
-        { id: "b", partySize: 2 },
-        { id: "c", partySize: 2 },
+        { id: "a", partySize: 2, status: "waiting" },
+        { id: "b", partySize: 2, status: "waiting" },
+        { id: "c", partySize: 2, status: "waiting" },
       ] as never);
 
       const result = await waitlistService.withLiveEstimates([
@@ -262,9 +266,13 @@ describe("waitlistService", () => {
       ] as never);
 
       expect(prisma.waitlistEntry.findMany).toHaveBeenCalledWith({
-        where: { venueId: "venue-1", status: "waiting", createdAt: { gte: DAY_START } },
+        where: {
+          venueId: "venue-1",
+          status: { in: ["waiting", "notified"] },
+          createdAt: { gte: DAY_START },
+        },
         orderBy: { position: "asc" },
-        select: { id: true, partySize: true },
+        select: { id: true, partySize: true, status: true },
       });
       expect(result).toHaveLength(1);
       expect(result[0]?.estimatedWaitMinutes).toBe(75);
@@ -769,6 +777,88 @@ describe("waitlistService", () => {
       vi.mocked(prisma.waitlistEntry.update).mockRejectedValueOnce(new Error("db down") as never);
 
       await expect(waitlistService.expire("wl-1")).rejects.toThrow("db down");
+    });
+  });
+
+  describe("quotes and tables that are free or spoken for (#14359, #14360)", () => {
+    const table = {
+      id: "t1",
+      capacity: 4,
+      minCovers: 1,
+      maxCovers: null,
+      status: "AVAILABLE",
+      isActive: true,
+    };
+    const early = {
+      id: "r1",
+      tableId: "t1",
+      status: "CONFIRMED",
+      startTime: new Date(NOW.getTime() - 10 * 60_000),
+      endTime: new Date(NOW.getTime() + 80 * 60_000),
+    };
+    const given = (queue: object[], reservations: object[] = []) => {
+      vi.useFakeTimers();
+      vi.setSystemTime(NOW);
+      vi.mocked(prisma.waitlistEntry.findMany).mockResolvedValueOnce(queue as never);
+      vi.mocked(prisma.venue.findUnique).mockResolvedValueOnce({ settings: null } as never);
+      vi.mocked(prisma.table.findMany).mockResolvedValueOnce([table] as never);
+      vi.mocked(prisma.reservation.findMany).mockResolvedValueOnce(reservations as never);
+    };
+    const waitOf = async (queue: ReturnType<typeof makeEntry>[], reservations?: object[]) => {
+      given(queue, reservations);
+      const shown = await waitlistService.withLiveEstimates(queue as WaitlistEntryData[]);
+      vi.useRealTimers();
+      return shown.map((e) => [e.id, e.estimatedWaitMinutes]);
+    };
+    const sat = () =>
+      vi
+        .mocked(prisma.tableEvent.findMany)
+        .mockResolvedValueOnce([{ tableId: "t1", reservationId: "r1", createdAt: NOW }] as never);
+
+    it("quotes no wait for a table whose party has left early", async () => {
+      sat();
+      const [quote] = await waitOf([makeEntry({ id: "a", partySize: 2, position: 1 })], [early]);
+      expect(quote).toEqual(["a", 0]);
+    });
+
+    it("quotes the same to a party that joins", async () => {
+      sat();
+      given([], [early]);
+      vi.mocked(prisma.waitlistEntry.create).mockResolvedValueOnce(makeEntry() as never);
+      await waitlistService.create({
+        venueId: "venue-1",
+        partySize: 2,
+        guestName: "Ben",
+        guestPhone: "+15555550100",
+      });
+      vi.useRealTimers();
+      expect(vi.mocked(prisma.waitlistEntry.create).mock.calls.at(-1)![0].data).toMatchObject({
+        position: 1,
+        estimatedWaitMinutes: 0,
+      });
+    });
+
+    it("counts a called party for the table it is about to take", async () => {
+      const dee = makeEntry({ id: "dee", partySize: 2, position: 1 });
+      const cy = makeEntry({ id: "cy", partySize: 2, position: 1, status: "notified" });
+      const shown = await waitOf([dee, cy]);
+      expect(shown[0]![0]).toBe("dee");
+      expect(shown[0]![1]).toBeGreaterThan(0);
+    });
+
+    it("does not count a called party in a new party's position", async () => {
+      given([makeEntry({ id: "cy", partySize: 2, position: 1, status: "notified" })]);
+      vi.mocked(prisma.waitlistEntry.create).mockResolvedValueOnce(makeEntry() as never);
+      await waitlistService.create({
+        venueId: "venue-1",
+        partySize: 2,
+        guestName: "Dee",
+        guestPhone: "+15555550100",
+      });
+      vi.useRealTimers();
+      const { data } = vi.mocked(prisma.waitlistEntry.create).mock.calls.at(-1)![0];
+      expect(data.position).toBe(1);
+      expect(data.estimatedWaitMinutes).toBeGreaterThan(0);
     });
   });
 

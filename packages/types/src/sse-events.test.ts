@@ -18,6 +18,7 @@ const SERVER_DECLARED_NAMES = [
   "table-status:changed",
   "reservation:guest-signal",
   "presence:changed",
+  "waitlist:changed",
 ];
 
 describe("SSE event catalog", () => {

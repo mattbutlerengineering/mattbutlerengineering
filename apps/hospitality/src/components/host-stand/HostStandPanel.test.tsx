@@ -160,6 +160,35 @@ describe("HostStandPanel", () => {
     });
   });
 
+  describe("who counts as still to arrive (#14361)", () => {
+    const listed = (party: Partial<Reservation>, status: Table["status"], updatedAt: string) => {
+      render(
+        <HostStandPanel
+          now={NOW}
+          waitlist={[]}
+          reservations={[res({ guestName: "Ivy", tableId: "t1", ...party })]}
+          tables={[{ id: "t1", status, updatedAt } as Table]}
+          onSeatArrival={vi.fn()}
+        />
+      );
+      return screen.queryByText("Ivy") !== null;
+    };
+    const early = { startTime: "2026-12-15T18:10:00Z" };
+
+    it("drops a party seated a few minutes before its time", () => {
+      expect(listed(early, "OCCUPIED", "2026-12-15T17:59:00Z")).toBe(false);
+    });
+
+    it("keeps one due soon while its table is free", () => {
+      expect(listed(early, "AVAILABLE", "2026-12-15T17:59:00Z")).toBe(true);
+    });
+
+    it("drops a party that has left, whose booking ended when its table was cleared", () => {
+      const left = { startTime: "2026-12-15T17:30:00Z", endTime: "2026-12-15T18:00:00Z" };
+      expect(listed(left, "AVAILABLE", "2026-12-15T18:00:00Z")).toBe(false);
+    });
+  });
+
   it("shows calm empty sentences for both lists", () => {
     render(<HostStandPanel now={NOW} waitlist={[]} reservations={[]} />);
     expect(screen.getByText("Nobody waiting")).toBeTruthy();

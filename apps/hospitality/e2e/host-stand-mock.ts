@@ -226,6 +226,7 @@ export function createHostStandServer(options: HostStandServerOptions): HostStan
     reservations.push(reservation);
     void broadcast("table-status:changed", [{ tableId, status: "seated" }]);
     void broadcast("reservation:created", reservation);
+    if (entryId) void broadcast("waitlist:changed", { venueId: VENUE_ID });
     return reservation;
   };
 

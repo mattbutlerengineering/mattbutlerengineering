@@ -31,7 +31,10 @@ const EVENT_LABEL_KEYS = {
   "table-status:changed": "home.activity.events.tableStatusChanged",
   "reservation:guest-signal": "home.activity.events.guestSignal",
   // presence:changed is ephemeral staff presence, never an activity-feed row (HomePage ignores it).
-} as const satisfies Record<Exclude<ReservationEventType, "presence:changed">, string>;
+} as const satisfies Record<
+  Exclude<ReservationEventType, "presence:changed" | "waitlist:changed">,
+  string
+>;
 
 type LabelledEventType = keyof typeof EVENT_LABEL_KEYS;
 

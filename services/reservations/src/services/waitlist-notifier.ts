@@ -391,6 +391,8 @@ const consoleLogger: WaitlistNotifierLogger = {
 export interface DefaultWaitlistNotifierDeps {
   emailAdapter?: Pick<NotificationPort, "emailEnabled" | "sendWaitlistTableReady"> | null;
   getVenueName?: (venueId: string) => Promise<string | null>;
+  /** Called when a party was called, put back or expired, so open screens can refetch (#14358). */
+  onQueueChanged?: (venueId: string) => void;
 }
 
 /**
@@ -413,7 +415,11 @@ export function createDefaultWaitlistNotifier(
     getVenueName: extra.getVenueName,
     setNotifiedChannel: (id, channel) => waitlistService.setNotifiedChannel(id, channel),
     scheduler: runtime.scheduler,
-    expireEntry: (id) => waitlistService.expire(id),
+    expireEntry: async (id) => {
+      const expired = await waitlistService.expire(id);
+      if (expired) extra.onQueueChanged?.(expired.venueId);
+      return expired;
+    },
     listWaiting: (venueId) => waitlistService.listSeatableNow(venueId),
     notifyTableReady: (entry) => ref.value!.notifyTableReady(entry),
     markNotified: async (id) => {
@@ -427,6 +433,17 @@ export function createDefaultWaitlistNotifier(
     logger: consoleLogger,
   });
 
-  ref.value = notifier;
-  return notifier;
+  const announced: WaitlistNotifier = {
+    ...notifier,
+    // After the channel is stored, or after a failed text put the party back in line.
+    notifyTableReady: async (entry) => {
+      try {
+        return await notifier.notifyTableReady(entry);
+      } finally {
+        extra.onQueueChanged?.(entry.venueId);
+      }
+    },
+  };
+  ref.value = announced;
+  return announced;
 }

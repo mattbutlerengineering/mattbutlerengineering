@@ -351,6 +351,7 @@ export async function buildApp(options: ReservationsAppOptions = {}): Promise<Fa
         const venue = await fastify.services.venueService.getById(venueId);
         return venue?.name ?? null;
       },
+      onQueueChanged: (venueId) => fastify.reservationEvents.emitWaitlistChanged(venueId),
     });
   fastify.decorate("waitlistNotifier", waitlistNotifier);
 

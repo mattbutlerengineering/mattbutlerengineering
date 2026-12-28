@@ -119,6 +119,7 @@ describe("POST /public/v1/venues/:slug/waitlist", () => {
   };
 
   it("joins the waitlist and returns 201 with position + estimatedWaitMinutes", async () => {
+    const live = vi.spyOn(app.reservationEvents, "emitWaitlistChanged");
     const res = await app.inject({
       method: "POST",
       url: "/public/v1/venues/the-oak-table/waitlist",
@@ -126,6 +127,7 @@ describe("POST /public/v1/venues/:slug/waitlist", () => {
     });
 
     expect(res.statusCode).toBe(201);
+    expect(live).toHaveBeenCalledWith("venue-1");
     const body = JSON.parse(res.payload) as {
       data: { position: number; estimatedWaitMinutes: number };
     };

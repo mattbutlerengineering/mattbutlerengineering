@@ -14,7 +14,8 @@ import { inVenueTransaction } from "./in-venue-transaction.js";
 import { getCurrentVenueId } from "./venue-context-store.js";
 import { recordTableEvent, staffTableActor } from "./table-events.js";
 import { expireActiveTimeUpgradeAuthorizations } from "./time-upgrade-authorization.js";
-import type { ActedVia } from "./reservation-events.js";
+import { recordReservationEvent, SYSTEM_ACTOR, toEventState } from "./reservation-events.js";
+import type { ActedVia, ReservationEventActor } from "./reservation-events.js";
 import { toTable } from "./serializers.js";
 import { transitionTable, TableTransitionError } from "./table-state-machine.js";
 
@@ -83,6 +84,56 @@ async function updateCovers(
       }
       throw err;
     }
+  });
+}
+
+/**
+ * The party that sat down here has left: end its booking now, so the table can be used before the
+ * planned end (#14357). A joined party has left once the last of its tables is cleared. The booking
+ * stays CONFIRMED; completing the visit is a separate step.
+ */
+async function endStayOf(
+  tx: Prisma.TransactionClient,
+  tableId: string,
+  venueId: string | null,
+  actor: ReservationEventActor
+): Promise<void> {
+  if (venueId === null) return;
+  const sitting = await tx.tableEvent.findFirst({
+    where: { tableId, venueId, toStatus: "OCCUPIED" },
+    orderBy: { createdAt: "desc" },
+    select: { reservationId: true },
+  });
+  if (!sitting?.reservationId) return;
+  const now = new Date();
+  const booking = await tx.reservation.findFirst({
+    where: {
+      id: sitting.reservationId,
+      venueId,
+      status: "CONFIRMED",
+      startTime: { lt: now },
+      endTime: { gt: now },
+    },
+    include: { combination: { select: { members: { select: { tableId: true } } } } },
+  });
+  if (!booking) return;
+  const others = (booking.combination?.members ?? [])
+    .map((member) => member.tableId)
+    .filter((memberId) => memberId !== tableId);
+  if (others.length > 0) {
+    const stillSeated = await tx.table.count({
+      where: { id: { in: others }, status: "OCCUPIED" },
+    });
+    if (stillSeated > 0) return;
+  }
+  const ended = await tx.reservation.update({ where: { id: booking.id }, data: { endTime: now } });
+  await recordReservationEvent(tx, {
+    reservationId: booking.id,
+    venueId,
+    kind: "updated",
+    actor,
+    from: toEventState(booking),
+    to: toEventState(ended),
   });
 }
 
@@ -277,6 +328,16 @@ export const tableService = {
           reservationId,
           actor: staffTableActor(userId, actedVia),
         });
+      }
+      if (current.status === "OCCUPIED" && status === "DIRTY") {
+        await endStayOf(
+          tx,
+          id,
+          current.venueId,
+          userId
+            ? { type: "staff", id: userId, ...(actedVia ? { via: actedVia } : {}) }
+            : SYSTEM_ACTOR
+        );
       }
       if (status === "OCCUPIED" && reservationId) {
         await expireActiveTimeUpgradeAuthorizations(tx, {
