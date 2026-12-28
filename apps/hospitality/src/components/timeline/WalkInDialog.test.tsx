@@ -886,6 +886,25 @@ describe("WalkInDialog", () => {
       );
     });
 
+    it("neither suggests nor preselects a table staff paused, but lets the host pick it (#14413)", () => {
+      render(<WalkInDialog {...defaultProps} pausedTableIds={new Set(["table-1"])} />);
+
+      expect(screen.getByTestId("suggested-tables")).not.toHaveTextContent("Table 1");
+      const field = screen.getByRole("combobox", { name: /table/i });
+      expect(field).toHaveTextContent("Table 2 (seats 4)");
+      fireEvent.click(field);
+      expect(screen.getByRole("option", { name: "Table 1 (seats 2)" })).toBeInTheDocument();
+    });
+
+    it("preselects nothing when every table that fits is paused (#14413)", () => {
+      const ids = new Set(defaultProps.tables.map((table) => table.id));
+      render(<WalkInDialog {...defaultProps} pausedTableIds={ids} />);
+
+      for (const { name } of defaultProps.tables) {
+        expect(screen.getByRole("combobox", { name: /table/i })).not.toHaveTextContent(name);
+      }
+    });
+
     it("avoids tables with conflicting upcoming bookings when reservations are passed", () => {
       const now = Date.now();
       render(

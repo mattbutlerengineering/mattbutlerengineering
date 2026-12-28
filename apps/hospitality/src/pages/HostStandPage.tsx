@@ -22,7 +22,8 @@ import { SETTLE_AFTER_RESTORE, useFocusAfter } from "../hooks/useFocusAfter.js";
 import { useVenueFormat } from "../hooks/useVenueFormat.js";
 import { describeApiError } from "../lib/describe-api-error.js";
 import { useStaffTonight } from "../hooks/useStaffTonight.js";
-import { venueDate } from "../utils/service-day.js";
+import { serviceMinuteOf, venueDate } from "../utils/service-day.js";
+import { pausedTableIdsAt } from "../utils/tonight-blocks.js";
 import { PageHeader } from "../components/PageHeader";
 import { PageBody } from "../components/PageBody.js";
 import { ErrorRetryBanner } from "../components/ErrorRetryBanner";
@@ -120,7 +121,7 @@ export function HostStandPage() {
   const now = useMinuteClock();
   // The service day trails the calendar date after midnight; the calendar date stands in until
   // the venue's hours have loaded.
-  const { serviceDate } = useStaffTonight(selectedVenueId);
+  const { serviceDate, summary, blocks } = useStaffTonight(selectedVenueId);
   const today = serviceDate ?? venueDate(now, fmt.timeZone);
   const enabled = !!selectedVenueId;
   const venueId = selectedVenueId ?? "";
@@ -559,6 +560,15 @@ export function HostStandPage() {
       partySize,
       at: now,
       bookings,
+      blockedTableIds:
+        summary && serviceDate
+          ? pausedTableIdsAt(
+              summary.closures,
+              blocks,
+              planTables,
+              serviceMinuteOf(now, fmt.timeZone, serviceDate)
+            )
+          : undefined,
       preference:
         activeParty.kind === "arrival"
           ? {
@@ -567,7 +577,7 @@ export function HostStandPage() {
             }
           : undefined,
     });
-  }, [activeParty, planTables, reservations.data, now]);
+  }, [activeParty, planTables, reservations.data, now, summary, blocks, serviceDate, fmt.timeZone]);
 
   const floorPlanSuggestions = useMemo(
     () =>

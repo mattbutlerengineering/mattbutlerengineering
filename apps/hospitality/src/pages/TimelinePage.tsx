@@ -62,7 +62,8 @@ import { useStatusMessage } from "../hooks/useStatusMessage.js";
 import { useViewport } from "../hooks/useViewport.js";
 import { describeApiError, type ApiErrorDescription } from "../lib/describe-api-error.js";
 import { formatLongDateWithYear, formatServiceDate } from "../utils/format.js";
-import { deviceDate } from "../utils/service-day.js";
+import { deviceDate, serviceMinuteOf } from "../utils/service-day.js";
+import { pausedTableIdsAt } from "../utils/tonight-blocks.js";
 import { seatedReservationIds } from "../utils/seated.js";
 import {
   REHEARSAL_PARAM,
@@ -553,6 +554,20 @@ function LiveTimelinePage() {
   }
 
   const loadFailure = fetchError ? describeApiError(fetchError) : null;
+  const { serviceDate, summary, blocks } = tonight;
+  const pausedTableIds = useMemo(
+    () =>
+      summary && serviceDate
+        ? pausedTableIdsAt(
+            summary.closures,
+            blocks,
+            tables,
+            serviceMinuteOf(now, fmt.timeZone, serviceDate)
+          )
+        : undefined,
+    [summary, serviceDate, blocks, tables, now, fmt.timeZone]
+  );
+
   const nothingLoaded = fetchError !== null && tables.length === 0;
   const showLoadBanner = loadFailure !== null && !nothingLoaded;
   // "—" until the numbers are real (ux.md Screen 2): never 0 before data, never 0 after a failure.
@@ -891,6 +906,7 @@ function LiveTimelinePage() {
           tables={tables}
           venueId={selectedVenueId}
           reservations={reservations}
+          pausedTableIds={pausedTableIds}
           onConfirm={handleWalkIn}
           onClose={handleWalkInClose}
         />

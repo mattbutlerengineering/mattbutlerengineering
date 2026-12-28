@@ -1,5 +1,5 @@
 import { MINUTES_PER_DAY, addDays, blockCoversDate, plannedDayV2 } from "@mbe/availability";
-import type { AvailabilityBlock, AvailabilityConfigV2 } from "@mbe/types";
+import type { AvailabilityBlock, AvailabilityConfigV2, AvailabilityDaySummary } from "@mbe/types";
 
 /**
  * The minute of `serviceDate` that a staff form's date and `HH:MM` time fall at, or `null` when
@@ -59,6 +59,27 @@ export function blockedTableIds(
     }
   }
   return blocked;
+}
+
+/**
+ * Ids of the tables paused at `minute` of the service day whose `closures` these are, directly or
+ * with their section (#14413). For what the app suggests to a host; they may still seat there.
+ */
+export function pausedTableIdsAt(
+  closures: AvailabilityDaySummary["closures"],
+  blocks: readonly AvailabilityBlock[],
+  tables: readonly { id: string; sectionId?: string | null }[],
+  minute: number
+): ReadonlySet<string> {
+  const paused = new Set<string>();
+  for (const { targetKind, from, to, ruleId, sectionId } of closures) {
+    if (targetKind !== "tables" || minute < from || minute >= to) continue;
+    const block = blocks.find(({ id }) => id === ruleId);
+    if (block?.targetKind === "table") for (const id of block.tableIds) paused.add(id);
+    if (sectionId === undefined) continue;
+    for (const table of tables) if (table.sectionId === sectionId) paused.add(table.id);
+  }
+  return paused;
 }
 
 /**

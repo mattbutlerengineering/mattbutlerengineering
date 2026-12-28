@@ -5,6 +5,7 @@ import {
   blockedTableIds,
   bookingMinuteOnServiceDay,
   isTonightOnlyWaitlistClosure,
+  pausedTableIdsAt,
   waitlistClosingRule,
 } from "./tonight-blocks.js";
 
@@ -26,6 +27,33 @@ const block = (
 // 2026-10-22 is a Thursday, 2026-10-23 a Friday; service runs 17:00 to 02:00.
 const minuteOn = (serviceDate: string, date: string, time: string) =>
   bookingMinuteOnServiceDay(DINNER_CONFIG, DINNER_TZ, serviceDate, date, time);
+
+describe("pausedTableIdsAt (#14413)", () => {
+  const tables = [
+    { id: "t1", sectionId: null },
+    { id: "t2", sectionId: null },
+    { id: "p1", sectionId: "patio" },
+  ];
+  const band = { ruleId: "r1", targetKind: "tables" as const, from: 1080, to: 1140 };
+  const paused = (closures: object[], minute: number, blocks = [block()]) =>
+    [...pausedTableIdsAt(closures as never, blocks, tables, minute)].sort();
+
+  it("lists the tables of a pause from its start until just before its end", () => {
+    expect(paused([band], 1079)).toEqual([]);
+    expect(paused([band], 1080)).toEqual(["t1", "t2"]);
+    expect(paused([band], 1140)).toEqual([]);
+  });
+
+  it("lists every table in a paused section", () => {
+    expect(paused([{ ...band, ruleId: "s1", sectionId: "patio" }], 1100, [])).toEqual(["p1"]);
+  });
+
+  it("ignores closures that are not about tables", () => {
+    expect(paused([{ ...band, targetKind: "booking", bookingTypes: ["online"] }], 1100)).toEqual(
+      []
+    );
+  });
+});
 
 describe("bookingMinuteOnServiceDay", () => {
   it("reads the time on the service day itself", () => {

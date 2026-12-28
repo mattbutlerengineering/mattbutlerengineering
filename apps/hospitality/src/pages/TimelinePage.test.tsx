@@ -295,11 +295,13 @@ vi.mock("../components/timeline/WalkInDialog", async () => {
   return {
     WalkInDialog: ({
       tables,
+      pausedTableIds,
       venueId,
       onConfirm,
       onClose,
     }: {
       tables?: Table[];
+      pausedTableIds?: ReadonlySet<string>;
       venueId?: string;
       onConfirm: (data: {
         partySize: number;
@@ -312,7 +314,7 @@ vi.mock("../components/timeline/WalkInDialog", async () => {
     }) => {
       const [outcome, setOutcome] = useState("");
       return (
-        <div data-testid="walkin-dialog">
+        <div data-testid="walkin-dialog" data-paused={[...(pausedTableIds ?? [])].join(",")}>
           <button
             data-testid="walkin-confirm"
             onClick={() =>
@@ -748,6 +750,21 @@ describe("TimelinePage", () => {
     await waitFor(() => {
       expect(screen.getByText("Walk-in")).toBeDefined();
     });
+  });
+
+  it("tells the walk-in dialog which tables staff paused (#14413)", async () => {
+    vi.mocked(useStaffTonight).mockReturnValue({
+      serviceDate: new Date().toISOString().slice(0, 10),
+      config: null,
+      blocks: [{ id: "r1", targetKind: "table", tableIds: ["patio-1"] }],
+      waitlistClosed: false,
+      summary: { closures: [{ ruleId: "r1", targetKind: "tables", from: 0, to: 2880 }] },
+      readStatus: "ready",
+      refetch: () => undefined,
+    } as never);
+    renderPage();
+    fireEvent.click(screen.getByRole("button", { name: /walk-in/i }));
+    expect(screen.getByTestId("walkin-dialog").dataset.paused).toBe("patio-1");
   });
 
   it("opens walk-in dialog when walk-in button is clicked", async () => {
