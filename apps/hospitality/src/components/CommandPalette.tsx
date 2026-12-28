@@ -19,6 +19,7 @@ import { useApiClient } from "../hooks/useApiClient.js";
 import { currentServiceDate } from "../utils/current-service-date.js";
 import { describeApiError } from "../lib/describe-api-error.js";
 import { formatInstant, resolveTimeZone } from "../utils/format.js";
+import { searchText } from "../utils/search-text.js";
 import { serviceMinuteOf } from "../utils/service-day.js";
 import { closedTableIdsAt } from "../utils/tonight-blocks.js";
 import { KpiStat } from "./KpiStat.js";
@@ -107,8 +108,8 @@ function matchTable<T extends { id: string; name?: string | null; tableNumber?: 
   const predicates: ReadonlyArray<(t: T) => boolean> = [
     (t) => t.tableNumber === ref,
     (t) => t.name === ref,
-    (t) => t.name?.toLowerCase() === ref.toLowerCase(),
-    (t) => t.tableNumber?.toLowerCase() === ref.toLowerCase(),
+    (t) => searchText(t.name ?? "") === searchText(ref),
+    (t) => searchText(t.tableNumber ?? "") === searchText(ref),
   ];
   for (const predicate of predicates) {
     const matches = tables.filter(predicate);
@@ -267,11 +268,11 @@ export function CommandPalette({
         const details = await Promise.all(
           menus.map((menu) => api.menus.getById(selectedVenue.id, menu.id))
         );
-        const needle = itemRef.trim().toLowerCase();
+        const needle = searchText(itemRef.trim());
         const matches = details.flatMap((menu) =>
           menu.sections.flatMap((section) =>
             section.items
-              .filter((item) => item.name.trim().toLowerCase() === needle)
+              .filter((item) => searchText(item.name.trim()) === needle)
               .map((item) => ({ menuId: menu.id, sectionId: section.id, item }))
           )
         );
