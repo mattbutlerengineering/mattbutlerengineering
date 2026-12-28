@@ -161,7 +161,10 @@ export const TagsInput = forwardRef<HTMLInputElement, TagsInputProps>(
       const text = e.clipboardData.getData("text");
       if (!/[,\n]/.test(text)) return;
       e.preventDefault();
-      commit(`${draft}${text}`.split(/[,\n]/));
+      const { selectionStart, selectionEnd } = e.currentTarget;
+      const start = selectionStart ?? draft.length;
+      const end = selectionEnd ?? start;
+      commit(`${draft.slice(0, start)}${text}${draft.slice(end)}`.split(/[,\n]/));
     };
 
     // Key by text plus occurrence among equal tags, so removing a chip never re-keys later ones.

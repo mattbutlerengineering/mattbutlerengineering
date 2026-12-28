@@ -371,6 +371,21 @@ describe("ResendNotificationAdapter", () => {
       expect(call.html).toContain("The Oak Table");
     });
 
+    it("writes the visit date in words, not as a machine date", async () => {
+      const adapter = new ResendNotificationAdapter({
+        resend: mockResend as never,
+        fromAddress: "bookings@mbe.dev",
+        manageBaseUrl: "https://app.mbe.dev",
+        publicApiBaseUrl: "https://api.mbe.dev",
+      });
+
+      await adapter.sendThankYouEmail(thankYouInput);
+
+      const call = mockSend.mock.calls[0]![0];
+      expect(call.html).toContain("on Monday, June 15, 2026.");
+      expect(call.html).not.toContain("2026-06-15");
+    });
+
     it("includes feedback link in html when feedbackUrl is provided", async () => {
       const adapter = new ResendNotificationAdapter({
         resend: mockResend as never,

@@ -52,7 +52,7 @@ const validPayload = {
   guestEmail: "ada@example.com",
   guestPhone: "+15550001111",
   partySize: 24,
-  requestedDate: "2027-03-14",
+  requestedDate: "2099-03-14",
   occasion: "Birthday",
   budgetBand: "1k_to_2_5k",
   notes: "Long table by the window",
@@ -84,6 +84,30 @@ describe("POST /public/v1/venues/:slug/event-requests", () => {
       created: true,
     } as never);
     vi.mocked(notificationPort.sendClosureEmail).mockResolvedValue(undefined);
+  });
+
+  // 05:00 UTC on 15 March is still 14 March at the Los Angeles venue.
+  it.each([
+    ["2099-03-13", 422],
+    ["2099-03-14", 201],
+  ])("judges %s against the venue's own today", async (requestedDate, statusCode) => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2099-03-15T05:00:00.000Z"));
+    try {
+      const res = await app.inject({
+        method: "POST",
+        url,
+        payload: { ...validPayload, requestedDate },
+      });
+
+      expect(res.statusCode).toBe(statusCode);
+      expect(eventRequestService.create).toHaveBeenCalledTimes(statusCode === 201 ? 1 : 0);
+      if (statusCode === 422) {
+        expect(JSON.parse(res.body).errors).toHaveProperty("requestedDate");
+      }
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("emails the owner once for a new request", async () => {
@@ -126,7 +150,7 @@ describe("POST /public/v1/venues/:slug/event-requests", () => {
         venueId: "venue-1",
         guestEmail: "ada@example.com",
         partySize: 24,
-        requestedDate: "2027-03-14",
+        requestedDate: "2099-03-14",
       })
     );
   });

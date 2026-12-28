@@ -14,6 +14,7 @@ vi.mock("./database.js", () => ({
   },
 }));
 
+import type { StoredSpec } from "../generated/prisma/index.js";
 import { prisma } from "./database.js";
 import { storedSpecService, mapStoredSpec, mapStoredSpecPublic } from "./stored-spec.js";
 
@@ -166,21 +167,45 @@ describe("stored-spec", () => {
   });
 
   describe("list", () => {
-    it("returns specs for a given user ordered by createdAt desc", async () => {
-      vi.mocked(prisma.storedSpec.findMany).mockResolvedValueOnce([mockSpec]);
+    function fakeTable(rows: StoredSpec[]) {
+      vi.mocked(prisma.storedSpec.findMany).mockImplementation(((args: {
+        where: { isFavorite?: boolean };
+        take?: number;
+      }) =>
+        Promise.resolve(
+          rows
+            .filter(
+              (r) => args.where.isFavorite === undefined || r.isFavorite === args.where.isFavorite
+            )
+            .sort((x, y) => y.createdAt.getTime() - x.createdAt.getTime())
+            .slice(0, args.take)
+        )) as unknown as typeof prisma.storedSpec.findMany);
+    }
+
+    const specAt = (n: number, isFavorite: boolean): StoredSpec => ({
+      ...mockSpec,
+      id: `spec-${n}`,
+      isFavorite,
+      createdAt: new Date(Date.UTC(2026, 0, 1, 0, n)),
+    });
+
+    it("keeps a favorite listed after 100 newer specs, newest first", async () => {
+      const newer = Array.from({ length: 101 }, (_, i) => specAt(i + 1, false));
+      fakeTable([specAt(0, true), ...newer]);
 
       const result = await storedSpecService.list("user-1");
 
-      expect(prisma.storedSpec.findMany).toHaveBeenCalledWith({
-        where: { userId: "user-1" },
-        orderBy: { createdAt: "desc" },
-        take: 100,
-      });
-      expect(result).toEqual([mockSpec]);
+      expect(result.map((r) => r.id)).toEqual([
+        ...Array.from({ length: 100 }, (_, i) => `spec-${101 - i}`),
+        "spec-0",
+      ]);
+      for (const [args] of vi.mocked(prisma.storedSpec.findMany).mock.calls) {
+        expect(args?.where).toMatchObject({ userId: "user-1" });
+      }
     });
 
     it("returns empty array when user has no specs", async () => {
-      vi.mocked(prisma.storedSpec.findMany).mockResolvedValueOnce([]);
+      fakeTable([]);
       const result = await storedSpecService.list("user-2");
       expect(result).toEqual([]);
     });

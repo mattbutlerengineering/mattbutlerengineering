@@ -210,6 +210,23 @@ describe("MenuEditor", () => {
     );
   });
 
+  it("accepts a comma as the decimal mark in a dish price", async () => {
+    const user = userEvent.setup();
+    renderEditor();
+    const form = await screen.findByRole("form", { name: "Add a dish to Mains" });
+    await user.type(within(form).getByLabelText("Dish name"), "Steak");
+    await user.type(within(form).getByLabelText("Price (USD)"), "12,50");
+    await user.click(within(form).getByRole("button", { name: "Add dish" }));
+
+    await waitFor(() =>
+      expect(api.createItem).toHaveBeenCalledWith("v1", "m1", "s2", {
+        name: "Steak",
+        description: null,
+        priceCents: 1250,
+      })
+    );
+  });
+
   it("rejects a price with more than two decimals and keeps Add disabled", async () => {
     const user = userEvent.setup();
     renderEditor();
