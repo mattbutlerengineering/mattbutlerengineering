@@ -47,9 +47,9 @@
       "limit": "1100 B"
     },
     {
-      "name": "users (subpath)",
+      "name": "users (subpath; +stats aggregate for AdminPage tiles, 470 B measured, mbe-hourly-fix)",
       "path": "dist/users.js",
-      "limit": "460 B"
+      "limit": "500 B"
     },
     {
       "name": "streaming (subpath; request timeouts added in #11484, 1.76 kB measured)",

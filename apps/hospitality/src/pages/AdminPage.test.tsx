@@ -145,6 +145,7 @@ describe("AdminPage", () => {
     mockApiClient.users.list.mockResolvedValue({
       data: defaultUsers,
       pagination: { total: 2, totalPages: 1, page: 1, limit: 10, hasNext: false },
+      stats: { total: 2, verified: 1, newThisMonth: 1 },
     });
   });
 
@@ -191,6 +192,34 @@ describe("AdminPage", () => {
       const stats = screen.getAllByTestId("stat");
       expect(stats.length).toBeGreaterThan(0);
     });
+  });
+
+  it("renders verified and newThisMonth from the server aggregate, not the loaded page", async () => {
+    // A venue with far more users than fit on one page: the loaded page
+    // (10 rows, all verified) must not stand in for the true counts.
+    mockApiClient.users.list.mockResolvedValue({
+      data: Array.from({ length: 10 }, (_, i) => ({
+        id: `u${i}`,
+        name: `User ${i}`,
+        email: `u${i}@example.com`,
+        emailVerified: true,
+        createdAt: "2026-01-01T00:00:00Z",
+        updatedAt: "2026-01-01T00:00:00Z",
+        preferences: {},
+      })),
+      pagination: { total: 237, totalPages: 24, page: 1, limit: 10, hasNext: true },
+      stats: { total: 237, verified: 7, newThisMonth: 3 },
+    });
+
+    renderPage();
+
+    await waitFor(() => {
+      expect(screen.getAllByText("237").length).toBeGreaterThan(0);
+    });
+    expect(screen.getByText("7")).toBeDefined();
+    expect(screen.getByText("3")).toBeDefined();
+    // The buggy page-local count (10, from the loaded page's rows) must not appear.
+    expect(screen.queryByText("10")).toBeNull();
   });
 
   it("shows loading skeleton while fetching", () => {
