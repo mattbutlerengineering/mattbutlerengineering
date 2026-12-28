@@ -162,6 +162,27 @@ describe("ProposalBuilder", () => {
     expect(screen.queryByText("Draft saved.")).not.toBeInTheDocument();
   });
 
+  it.each(["Send proposal", "Save draft"])(
+    "keeps the terms and tables as they are while %s is under way (#14519)",
+    async (action) => {
+      const user = userEvent.setup();
+      let finishSave!: (value: unknown) => void;
+      saveProposal.mockImplementationOnce(() => new Promise((resolve) => (finishSave = resolve)));
+      renderBuilder();
+      await user.click(screen.getByRole("button", { name: /Table 1/ }));
+      await user.click(screen.getByRole("button", { name: action }));
+
+      const fields = ["Price per guest", "Minimum spend", "Deposit", "Start time", "End time"];
+      for (const field of fields) expect(screen.getByLabelText(field)).toBeDisabled();
+      expect(screen.getByRole("button", { name: /Table 2/ })).toBeDisabled();
+      await user.click(screen.getByRole("button", { name: "canvas-table-3" }));
+      expect(screen.getByText("8 seats for a party of 20")).toBeInTheDocument();
+
+      act(() => finishSave(proposal));
+      await waitFor(() => expect(screen.getByLabelText("Price per guest")).toBeEnabled());
+    }
+  );
+
   it("reports the save, which revokes any earlier link, even when sending then fails", async () => {
     const user = userEvent.setup();
     const onProposalSaved = vi.fn();

@@ -89,6 +89,8 @@ export function ProposalBuilder({
   };
 
   const toggle = (tableId: string) => {
+    // The floor plan cannot be disabled, and a send under way must match what is on screen.
+    if (submittingRef.current) return;
     setPicked((current) =>
       current.includes(tableId) ? current.filter((id) => id !== tableId) : [...current, tableId]
     );
@@ -201,6 +203,7 @@ export function ProposalBuilder({
                 variant={picked.includes(table.id) ? "primary" : "secondary"}
                 size="sm"
                 aria-pressed={picked.includes(table.id)}
+                disabled={busy}
                 onClick={() => toggle(table.id)}
               >
                 {t("events.proposal.tableOption", { name: table.name, seats: table.capacity })}
@@ -223,6 +226,7 @@ export function ProposalBuilder({
             label={t("events.proposal.startTime")}
             type="time"
             value={startTime}
+            disabled={busy}
             onChange={(e) => {
               setStartTime(e.target.value);
               markChanged();
@@ -238,6 +242,7 @@ export function ProposalBuilder({
             label={t("events.proposal.endTime")}
             type="time"
             value={endTime}
+            disabled={busy}
             onChange={(e) => {
               setEndTime(e.target.value);
               markChanged();
@@ -252,6 +257,7 @@ export function ProposalBuilder({
             label={t("events.proposal.price")}
             inputMode="decimal"
             value={price}
+            disabled={busy}
             onChange={(e) => {
               setPrice(e.target.value);
               markChanged();
@@ -263,6 +269,7 @@ export function ProposalBuilder({
             label={t("events.proposal.minimum")}
             inputMode="decimal"
             value={minimumSpend}
+            disabled={busy}
             onChange={(e) => {
               setMinimumSpend(e.target.value);
               markChanged();
@@ -274,6 +281,7 @@ export function ProposalBuilder({
             label={t("events.proposal.deposit")}
             inputMode="decimal"
             value={deposit}
+            disabled={busy}
             onChange={(e) => {
               setDeposit(e.target.value);
               markChanged();
