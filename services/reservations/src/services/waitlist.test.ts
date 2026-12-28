@@ -36,6 +36,10 @@ vi.mock("./database.js", async () => {
   });
 });
 
+// Tonight's list began at noon; anyone who joined before it is left over from an earlier day.
+const DAY_START = new Date("2026-06-01T12:00:00Z");
+vi.mock("./current-service-day.js", () => ({ serviceDayStart: vi.fn(async () => DAY_START) }));
+
 import { waitlistService } from "./waitlist.js";
 import { prisma } from "./database.js";
 import { createWaitlistNotifier } from "./waitlist-notifier.js";
@@ -91,7 +95,7 @@ describe("waitlistService", () => {
       });
 
       expect(prisma.waitlistEntry.findMany).toHaveBeenCalledWith({
-        where: { venueId: "venue-1", status: "waiting" },
+        where: { venueId: "venue-1", status: "waiting", createdAt: { gte: DAY_START } },
         orderBy: { position: "asc" },
         select: { id: true, partySize: true },
       });
@@ -256,7 +260,7 @@ describe("waitlistService", () => {
       ] as never);
 
       expect(prisma.waitlistEntry.findMany).toHaveBeenCalledWith({
-        where: { venueId: "venue-1", status: "waiting" },
+        where: { venueId: "venue-1", status: "waiting", createdAt: { gte: DAY_START } },
         orderBy: { position: "asc" },
         select: { id: true, partySize: true },
       });
@@ -274,7 +278,7 @@ describe("waitlistService", () => {
       const result = await waitlistService.listWaiting("venue-1");
 
       expect(prisma.waitlistEntry.findMany).toHaveBeenCalledWith({
-        where: { venueId: "venue-1", status: "waiting" },
+        where: { venueId: "venue-1", status: "waiting", createdAt: { gte: DAY_START } },
         orderBy: { position: "asc" },
       });
       expect(result).toEqual(entries);
@@ -289,7 +293,11 @@ describe("waitlistService", () => {
       const result = await waitlistService.listActive("venue-1");
 
       expect(prisma.waitlistEntry.findMany).toHaveBeenCalledWith({
-        where: { venueId: "venue-1", status: { in: ["waiting", "notified"] } },
+        where: {
+          venueId: "venue-1",
+          status: { in: ["waiting", "notified"] },
+          createdAt: { gte: DAY_START },
+        },
         orderBy: { position: "asc" },
       });
       expect(result).toEqual([notified]);
@@ -331,7 +339,7 @@ describe("waitlistService", () => {
         data: { status: "seated" },
       });
       expect(prisma.waitlistEntry.findMany).toHaveBeenCalledWith({
-        where: { venueId: "venue-1", status: "waiting" },
+        where: { venueId: "venue-1", status: "waiting", createdAt: { gte: DAY_START } },
         orderBy: [{ createdAt: "asc" }, { position: "asc" }],
         select: {
           id: true,
@@ -760,5 +768,57 @@ describe("waitlistService", () => {
 
       await expect(waitlistService.expire("wl-1")).rejects.toThrow("db down");
     });
+  });
+
+  describe("listSeatableNow (#14327)", () => {
+    const parties = [
+      makeEntry({ id: "six", partySize: 6, position: 1 }),
+      makeEntry({ id: "two", partySize: 2, position: 2 }),
+    ];
+    const twoTop = { id: "t1", capacity: 2, minCovers: 1, maxCovers: null, isActive: true };
+    const listed = async (tables: object[], reservations: object[] = []) => {
+      vi.useFakeTimers();
+      vi.setSystemTime(NOW);
+      vi.mocked(prisma.waitlistEntry.findMany).mockResolvedValueOnce(parties as never);
+      vi.mocked(prisma.venue.findUnique).mockResolvedValueOnce({ settings: null } as never);
+      vi.mocked(prisma.table.findMany).mockResolvedValueOnce(tables as never);
+      vi.mocked(prisma.reservation.findMany).mockResolvedValueOnce(reservations as never);
+      const ids = (await waitlistService.listSeatableNow("venue-1")).map((e) => e.id);
+      vi.useRealTimers();
+      return ids;
+    };
+
+    it("lists only the parties a free table fits, in line order", async () => {
+      expect(await listed([{ ...twoTop, status: "AVAILABLE" }])).toEqual(["two"]);
+      expect(await listed([{ ...twoTop, capacity: 6, status: "AVAILABLE" }])).toEqual([
+        "six",
+        "two",
+      ]);
+    });
+
+    it("counts a table being cleared, but not one in use or about to be", async () => {
+      expect(await listed([{ ...twoTop, status: "DIRTY" }])).toEqual(["two"]);
+      expect(await listed([{ ...twoTop, status: "OCCUPIED" }])).toEqual([]);
+      const soon = {
+        tableId: "t1",
+        status: "CONFIRMED",
+        startTime: new Date(NOW.getTime() + 10 * 60_000),
+        endTime: new Date(NOW.getTime() + 100 * 60_000),
+      };
+      expect(await listed([{ ...twoTop, status: "AVAILABLE" }], [soon])).toEqual([]);
+    });
+
+    it("lists everyone at a venue with no tables set up", async () => {
+      expect(await listed([])).toEqual(["six", "two"]);
+    });
+  });
+
+  it("tells a leftover from an earlier service day apart (#14326)", async () => {
+    const before = new Date(DAY_START.getTime() - 1);
+    expect(await waitlistService.isLeftOver(makeEntry({ createdAt: before }) as never)).toBe(true);
+    expect(await waitlistService.isLeftOver(makeEntry() as never)).toBe(false);
+    expect(
+      await waitlistService.isLeftOver(makeEntry({ status: "seated", createdAt: before }) as never)
+    ).toBe(false);
   });
 });

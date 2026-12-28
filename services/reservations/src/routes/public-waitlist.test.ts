@@ -19,6 +19,7 @@ const waitlistService = {
   listWaiting: vi.fn(),
   getById: vi.fn(),
   withLiveEstimates: vi.fn(),
+  isLeftOver: vi.fn().mockResolvedValue(false),
   seat: vi.fn(),
   cancel: vi.fn(),
   expire: vi.fn(),
@@ -328,6 +329,14 @@ describe("GET /public/v1/venues/:slug/waitlist/status", () => {
       status: "waiting",
       expiresAt: null,
     });
+  });
+
+  it("shows no place in line for a party left on the list from an earlier day (#14326)", async () => {
+    vi.mocked(waitlistService.isLeftOver).mockResolvedValueOnce(true);
+
+    const res = await app.inject({ method: "GET", url: urlFor(goodToken()) });
+
+    expect(res.json().data).toMatchObject({ status: "expired", estimatedWaitMinutes: null });
   });
 
   it("returns expiresAt when notified and never leaks guest PII", async () => {

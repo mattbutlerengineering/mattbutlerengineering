@@ -30,6 +30,7 @@ export interface WaitlistNotifierDeps {
   setNotifiedChannel?: (id: string, channel: WaitlistNotificationChannel) => Promise<unknown>;
   scheduler: Pick<NotifierScheduler, "schedule">;
   expireEntry(id: string): Promise<{ id: string; venueId: string; status: string } | null>;
+  /** Parties to call next, in line order; the default wiring lists those a free table fits. */
   listWaiting(venueId: string): Promise<WaitlistEntryRef[]>;
   // Same shape as the public notifyTableReady method below — the default
   // wiring (createDefaultWaitlistNotifier) forwards this dep straight into
@@ -413,7 +414,7 @@ export function createDefaultWaitlistNotifier(
     setNotifiedChannel: (id, channel) => waitlistService.setNotifiedChannel(id, channel),
     scheduler: runtime.scheduler,
     expireEntry: (id) => waitlistService.expire(id),
-    listWaiting: (venueId) => waitlistService.listWaiting(venueId),
+    listWaiting: (venueId) => waitlistService.listSeatableNow(venueId),
     notifyTableReady: (entry) => ref.value!.notifyTableReady(entry),
     markNotified: async (id) => {
       const positionChanges: NotifyPositionUpdateInput[] = [];
