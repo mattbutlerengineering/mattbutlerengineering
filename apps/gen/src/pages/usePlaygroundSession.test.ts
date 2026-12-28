@@ -1140,6 +1140,58 @@ describe("usePlaygroundSession", () => {
       });
     });
 
+    it("refines the same base spec when a failed refine is submitted again", async () => {
+      const currentSpec = { type: "Card", children: [] } as unknown as Spec;
+      genStreamState = { ...genStreamState, spec: currentSpec, error: null, isStreaming: false };
+      const { result, rerender } = renderHook(() => usePlaygroundSession());
+
+      act(() => result.current.refine());
+      act(() => result.current.submit("make it blue"));
+
+      // useGenStream drops its spec when a request starts, so a failure leaves none.
+      genStreamState = {
+        ...genStreamState,
+        spec: null,
+        error: new Error("Request failed: Too Many Requests"),
+      };
+      rerender();
+
+      act(() => result.current.submit("make it blue"));
+
+      expect(mockSend).toHaveBeenNthCalledWith(
+        2,
+        createRefinementPrompt(currentSpec, "make it blue")
+      );
+
+      const completedSpec = { type: "Box", children: [] } as unknown as Spec;
+      await act(async () => {
+        capturedOnComplete?.(completedSpec, ["{line}"]);
+        await Promise.resolve();
+      });
+
+      expect(mockSaveSpec).toHaveBeenCalledWith(expect.objectContaining({ kind: "refine" }));
+    });
+
+    it("refines the base spec, not a partial one, after a refine fails mid-stream", () => {
+      const currentSpec = { type: "Card", children: [] } as unknown as Spec;
+      const partialSpec = { type: "Box", children: [] } as unknown as Spec;
+      genStreamState = { ...genStreamState, spec: currentSpec, error: null, isStreaming: false };
+      const { result, rerender } = renderHook(() => usePlaygroundSession());
+
+      act(() => result.current.refine());
+      act(() => result.current.submit("make it blue"));
+
+      genStreamState = { ...genStreamState, spec: partialSpec, error: new Error("network error") };
+      rerender();
+
+      act(() => result.current.submit("make it green"));
+
+      expect(mockSend).toHaveBeenNthCalledWith(
+        2,
+        createRefinementPrompt(currentSpec, "make it green")
+      );
+    });
+
     it("does not apply the live refine spec when retrying a selected history entry", () => {
       const currentSpec = { type: "Card", children: [] } as unknown as Spec;
       specsApiState = {
