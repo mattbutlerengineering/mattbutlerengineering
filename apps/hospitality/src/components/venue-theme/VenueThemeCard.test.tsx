@@ -13,6 +13,9 @@ vi.mock("../../hooks/useApiClient.js", () => ({
   useApiClient: () => ({ venues: { update, extractTheme } }),
 }));
 
+const role = vi.hoisted(() => ({ isManager: true }));
+vi.mock("../../hooks/useIsManager.js", () => ({ useIsManager: () => role.isManager }));
+
 const readLogoPalette = vi.fn();
 vi.mock("../../lib/logo-palette-canvas.js", async (importOriginal) => ({
   ...(await importOriginal<typeof LogoPaletteCanvas>()),
@@ -317,5 +320,14 @@ describe("VenueThemeCard — match my website", () => {
     const { container } = setup();
     await extractFromSite();
     expect((await axe(container, AXE)).violations).toEqual([]);
+  });
+});
+
+describe("VenueThemeCard for a Host", () => {
+  it("renders nothing, because the API would refuse the save", () => {
+    role.isManager = false;
+    setup();
+    expect(screen.queryByRole("button", { name: "Save theme" })).toBeNull();
+    role.isManager = true;
   });
 });
