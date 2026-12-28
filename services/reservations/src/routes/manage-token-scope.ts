@@ -61,17 +61,53 @@ export type ManageTokenHandler<RG extends RouteGenericInterface> = (
   scope: ManageTokenScope
 ) => ReturnType<Handler<RG>>;
 
+function bearerToken(request: FastifyRequest): string | undefined {
+  const authHeader = request.headers.authorization;
+  if (!authHeader?.startsWith("Bearer ")) return undefined;
+  return authHeader.slice("Bearer ".length).trim() || undefined;
+}
+
 /**
  * Prefers `Authorization: Bearer <token>` so mutating requests never need the
  * credential in a URL; the `token` query param remains for emailed links.
  */
 function extractManageToken(request: FastifyRequest): string | undefined {
-  const authHeader = request.headers.authorization;
-  if (authHeader?.startsWith("Bearer ")) {
-    const headerToken = authHeader.slice("Bearer ".length).trim();
-    if (headerToken) return headerToken;
-  }
-  return (request.query as { token?: string } | undefined)?.token;
+  return bearerToken(request) ?? (request.query as { token?: string } | undefined)?.token;
+}
+
+type ManageTokenResult = ReturnType<typeof verifyManageToken>;
+
+/** An expired link still works while its booking lies ahead (#14303). */
+function linkIsLive(link: ManageTokenResult, reservation: Reservation): boolean {
+  return !link.expired || Date.parse(reservation.endTime) > Date.now();
+}
+
+/**
+ * A phone-only reservation stores no email and its token is signed with "": treat the two as equal.
+ * The reservation id is HMAC-signed, so this admits nothing the token's signer did not.
+ */
+function linkMatchesGuest(link: ManageTokenResult, reservation: Reservation): boolean {
+  return (reservation.guestEmail ?? "").toLowerCase() === (link.guestEmail ?? "").toLowerCase();
+}
+
+/**
+ * The booking a guest is changing (#14304), proven by its manage link in `Authorization: Bearer`,
+ * so the listing and the hold can leave it out. Anything unproven reads as `undefined` and gets the
+ * ordinary answer. Call inside the venue's context.
+ */
+export async function bookingBeingChanged(
+  request: FastifyRequest,
+  venueId: string
+): Promise<string | undefined> {
+  const token = bearerToken(request);
+  const link = token ? verifyManageToken(token) : undefined;
+  if (!link?.reservationId || !(link.valid || link.expired)) return undefined;
+  const reservation = await request.server.services.reservationService.getById(link.reservationId);
+  return reservation?.venueId === venueId &&
+    linkIsLive(link, reservation) &&
+    linkMatchesGuest(link, reservation)
+    ? reservation.id
+    : undefined;
 }
 
 function deny(reply: FastifyReply, status: number, title: string, detail: string): FastifyReply {
@@ -101,16 +137,11 @@ export function manageTokenScoped<RG extends RouteGenericInterface = RouteGeneri
 
     return runWithVenueContext(venueId, async () => {
       const reservation = await request.server.services.reservationService.getById(reservationId);
-      if (expired && !(reservation && Date.parse(reservation.endTime) > Date.now())) {
+      if (expired && !(reservation && linkIsLive(result, reservation))) {
         return denyExpired();
       }
       if (!reservation) return spec.missing(reply, request);
-      // A phone-only reservation stores no email and its token is signed with
-      // "": treat the two as equal. The reservation id is HMAC-signed, so this
-      // admits nothing the token's signer did not.
-      if (
-        (reservation.guestEmail ?? "").toLowerCase() !== (result.guestEmail ?? "").toLowerCase()
-      ) {
+      if (!linkMatchesGuest(result, reservation)) {
         return deny(reply, 403, "Forbidden", "Token does not match reservation");
       }
       return handler(request, reply, { venueId, reservation, token });

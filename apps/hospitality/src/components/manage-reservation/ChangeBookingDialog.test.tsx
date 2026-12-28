@@ -11,9 +11,12 @@ const mockModifyManaged = vi.fn();
 const mockGetPublicConfig = vi.fn();
 const mockGetClosedDates = vi.fn();
 const mockGetAvailability = vi.fn();
+const mockUseClient = vi.fn((_options: unknown) => api);
 
 vi.mock("@mbe/sentry/react", () => ({ reportApiError: vi.fn() }));
-vi.mock("../../hooks/usePublicApiClient.js", () => ({ usePublicApiClient: () => api }));
+vi.mock("../../hooks/usePublicApiClient.js", () => ({
+  usePublicApiClient: (options: unknown) => mockUseClient(options),
+}));
 
 const api = {
   availability: {
@@ -123,6 +126,16 @@ describe("ChangeBookingDialog", () => {
       fireEvent.click(screen.getByRole("button", { name: /find available times/i }));
       await screen.findByText("Private event");
     }
+
+    it("lists times with the booking's own manage link, so that booking is not in the way (#14304)", async () => {
+      setup();
+      await settleMount();
+      expect(
+        mockUseClient.mock.calls.every(([options]) =>
+          expect.objectContaining({ manageToken: "tok" }).asymmetricMatch(options)
+        )
+      ).toBe(true);
+    });
 
     it("shows the venue's closure message in the time picker", async () => {
       await listClosedDate();

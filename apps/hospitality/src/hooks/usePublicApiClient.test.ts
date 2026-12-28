@@ -37,6 +37,13 @@ describe("usePublicApiClient", () => {
     expect(without.defaultHeaders).toBeUndefined();
   });
 
+  it("sends the manage link of a booking being changed as its bearer token (#14304)", () => {
+    renderHook(() => usePublicApiClient({ manageToken: "manage-tok" }));
+
+    const callArgs = vi.mocked(createApiClient).mock.calls[0]![0] as any;
+    expect(callArgs.getAccessToken()).toBe("manage-tok");
+  });
+
   it("defaults baseUrl to VITE_API_URL when no override is passed", () => {
     renderHook(() => usePublicApiClient());
 

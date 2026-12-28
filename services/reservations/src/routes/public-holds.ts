@@ -20,6 +20,7 @@ import { withoutGuestLink } from "../services/serializers.js";
 import { publicRateLimitHook } from "../middleware/public-rate-limit.js";
 import { publicVenueScoped } from "./public-venue-scope.js";
 import { verifiedMember } from "./public-member.js";
+import { bookingBeingChanged } from "./manage-token-scope.js";
 import {
   getActiveHoldCount,
   incrementHoldCount,
@@ -186,6 +187,7 @@ export const publicHoldRoutes: FastifyPluginAsync = async (fastify) => {
         } catch (error) {
           request.log.warn({ err: error }, "could not release expired holds before a new hold");
         }
+        const excludeReservationId = await bookingBeingChanged(request, venueId);
         const result = await holdService.create(
           {
             venueId,
@@ -198,7 +200,10 @@ export const publicHoldRoutes: FastifyPluginAsync = async (fastify) => {
             ...(sectionId ? { sectionId } : {}),
           },
           sessionId,
-          { member: (await verifiedMember(request, venueId)) !== null }
+          {
+            member: (await verifiedMember(request, venueId)) !== null,
+            ...(excludeReservationId ? { excludeReservationId } : {}),
+          }
         );
 
         if (!result.success) {

@@ -20,6 +20,7 @@ import { validateDateRange, validateDateString, validatePartySize } from "@mbe/d
 import { publicRateLimitHook } from "../middleware/public-rate-limit.js";
 import { publicVenueScoped } from "./public-venue-scope.js";
 import { verifiedMember } from "./public-member.js";
+import { bookingBeingChanged } from "./manage-token-scope.js";
 import { bookingWindow } from "../services/slot-rules.js";
 import {
   civilDayOffset,
@@ -244,6 +245,7 @@ export const publicAvailabilityRoutes: FastifyPluginAsync = async (fastify) => {
           }
         }
 
+        const excludeReservationId = await bookingBeingChanged(request, venue.id);
         const {
           slots,
           demand,
@@ -258,6 +260,7 @@ export const publicAvailabilityRoutes: FastifyPluginAsync = async (fastify) => {
           {
             logger: request.log,
             member: (await verifiedMember(request, venue.id)) !== null,
+            ...(excludeReservationId ? { excludeReservationId } : {}),
             ...(sectionId ? { sectionId } : {}),
           }
         );

@@ -27,6 +27,7 @@ const holdService = {
   maybeCleanup: vi.fn(),
   cleanupExpired: vi.fn(),
 } as unknown as DomainServices["holdService"];
+const reservationService = { getById: vi.fn() } as unknown as DomainServices["reservationService"];
 
 vi.mock("../services/venue.js", () => ({
   venueService: {
@@ -74,6 +75,7 @@ vi.mock("jose", () => ({
   createRemoteJWKSet: vi.fn(() => vi.fn()),
 }));
 
+import { generateManageToken } from "../services/manage-token.js";
 import { venueService } from "../services/venue.js";
 import { confirmHold } from "../services/confirm-hold.js";
 import { verifyMemberToken } from "../services/member-token.js";
@@ -112,7 +114,7 @@ describe("POST /public/v1/venues/:slug/holds", () => {
 
   beforeAll(async () => {
     process.env.AUTH_BYPASS_IN_TESTS = "true";
-    app = await buildApp({ logger: false, services: { holdService } });
+    app = await buildApp({ logger: false, services: { holdService, reservationService } });
     await app.ready();
   });
 
@@ -137,6 +139,43 @@ describe("POST /public/v1/venues/:slug/holds", () => {
 
     expect(response.statusCode).toBe(201);
     expect(response.json().data.id).toBe("hold_1");
+  });
+
+  describe("with the manage link of the booking being changed (#14304)", () => {
+    const booking = {
+      id: "res_own",
+      venueId: "venue_1",
+      guestEmail: "ada@example.com",
+      endTime: new Date(Date.now() + 3_600_000).toISOString(),
+    };
+    const holdWith = async (token: string, stored: object | null = booking) => {
+      vi.mocked(reservationService.getById).mockReset();
+      vi.mocked(reservationService.getById).mockResolvedValueOnce(stored as never);
+      vi.mocked(venueService.getBySlug).mockResolvedValueOnce(mockVenue);
+      vi.mocked(holdService.create).mockResolvedValueOnce({ success: true, hold: mockHold });
+      const response = await app.inject({
+        method: "POST",
+        url: "/public/v1/venues/the-oak-table/holds",
+        headers: { authorization: `Bearer ${token}` },
+        payload: { date: "2026-06-15", startTime: "19:00", partySize: 4 },
+      });
+      expect(response.statusCode).toBe(201);
+      return vi.mocked(holdService.create).mock.lastCall![2];
+    };
+    const own = generateManageToken("res_own", "ada@example.com");
+
+    it("does not let that booking block the new hold", async () => {
+      expect(await holdWith(own)).toMatchObject({ excludeReservationId: "res_own" });
+    });
+
+    it.each([
+      ["a link nobody signed", "res_own", booking],
+      ["another guest's email", generateManageToken("res_own", "eve@example.com"), booking],
+      ["a booking at another venue", own, { ...booking, venueId: "venue_2" }],
+      ["a booking that is gone", own, null],
+    ])("takes an ordinary hold for %s", async (_, token, stored) => {
+      expect(await holdWith(token, stored)).not.toHaveProperty("excludeReservationId");
+    });
   });
 
   it("releases holds that ran out, and their deposits, before taking a new one", async () => {
