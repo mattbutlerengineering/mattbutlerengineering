@@ -254,6 +254,34 @@ describe("GroupCommandCenterPage", () => {
     });
   });
 
+  it("shows a venue that closed early tonight as Closed (#14516)", () => {
+    mockDays.mockImplementation(({ venueId, from }: { venueId: string; from: string }) => ({
+      data:
+        venueId === "venue-a"
+          ? [
+              {
+                serviceDate: from,
+                label: "Regular",
+                closures: [{ ruleId: "r1", targetKind: "venue", from: 1050, to: 2880 }],
+                services: [
+                  {
+                    venueServiceId: "vs1",
+                    name: "Dinner",
+                    opensAt: 1020,
+                    lastSeatingAt: 1320,
+                    closesAt: 1380,
+                  },
+                ],
+              },
+            ]
+          : [],
+    }));
+    renderPage();
+
+    const alphaCard = screen.getByTestId("group-venue-card-bistro-alpha");
+    expect(within(alphaCard).getByText("Closed")).toBeInTheDocument();
+  });
+
   it("displays per-currency deposit totals when group venues use multiple currencies", () => {
     mockGroupTonightResult = {
       ...mockGroupTonightResult,

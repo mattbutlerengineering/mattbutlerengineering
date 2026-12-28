@@ -1,5 +1,6 @@
-import type { DaySchedule, OperatingHours } from "@mbe/types";
-import { venueWallClock } from "./service-day.js";
+import type { AvailabilityDaySummary, DaySchedule, OperatingHours } from "@mbe/types";
+import { isClosedDay } from "./closed-day.js";
+import { serviceMinuteOf, venueWallClock } from "./service-day.js";
 import { hasOperatingHours } from "../components/booking-widget/hasOperatingHours.js";
 
 export type Weekday = keyof OperatingHours; // "monday" … "sunday"
@@ -15,7 +16,7 @@ export type VenueOpenState =
       /** `null` = later today. */
       readonly opensOn: Weekday | null;
     }
-  /** Closed for the whole day by a closure; when it next opens is not known here. */
+  /** Closed for the rest of the day by a change to it; when it next opens is not known here. */
   | { readonly state: "closed"; readonly opensAt: null; readonly opensOn: null }
   | { readonly state: "unset" };
 
@@ -158,8 +159,67 @@ export function deriveVenueOpenState(input: DeriveVenueOpenStateInput): VenueOpe
  * The weekly state on a day the venue has closed (a holiday, "close tonight"). A day the week
  * already has no hours on keeps its state, which says when the venue opens next.
  */
-export function onClosedDay(weekly: VenueOpenState | null): VenueOpenState | null {
+function onClosedDay(weekly: VenueOpenState | null): VenueOpenState | null {
   if (weekly === null || weekly.state === "unset") return weekly;
   if (weekly.state === "closed" && weekly.opensOn !== null) return weekly;
   return { state: "closed", opensAt: null, opensOn: null };
+}
+
+/** "02:00" for minute 1560 of a service day. */
+function toLocalTime(serviceMinute: number): LocalTime {
+  const minute = serviceMinute % MINUTES_PER_DAY;
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${pad(Math.floor(minute / 60))}:${pad(minute % 60)}`;
+}
+
+/** When the venue is open on a day: first opening to last close, less the venue's own closures. */
+function openWindowsOf(
+  services: NonNullable<AvailabilityDaySummary["services"]>,
+  closures: AvailabilityDaySummary["closures"]
+): ReadonlyArray<{ readonly from: number; readonly to: number }> {
+  if (services.length === 0) return [];
+  const span = {
+    from: Math.min(...services.map((service) => service.opensAt)),
+    to: Math.max(...services.map((service) => service.closesAt)),
+  };
+  return closures
+    .filter((closure) => closure.targetKind === "venue")
+    .reduce(
+      (windows, closure) =>
+        windows.flatMap(({ from, to }) =>
+          [
+            { from, to: Math.min(to, closure.from) },
+            { from: Math.max(from, closure.to), to },
+          ].filter((window) => window.from < window.to)
+        ),
+      [span]
+    );
+}
+
+/**
+ * The state on the venue's service day as it really runs: special hours, an early close or a
+ * closure in the middle win over the plain week (#14516). The weekly state stands until the day is known.
+ */
+export function openStateOnDay(input: {
+  readonly weekly: VenueOpenState | null;
+  readonly day: AvailabilityDaySummary | null | undefined;
+  readonly now: Date;
+  readonly ianaTimezone: string | null | undefined;
+}): VenueOpenState | null {
+  const { weekly, day, now, ianaTimezone } = input;
+  if (weekly === null || !ianaTimezone || !day) return weekly;
+  if (isClosedDay(day)) return onClosedDay(weekly);
+  if (!day.services) return weekly;
+
+  const minute = serviceMinuteOf(now, ianaTimezone, day.serviceDate);
+  const windows = openWindowsOf(day.services, day.closures);
+  const current = windows.find(({ from, to }) => from <= minute && minute < to);
+  if (current) return { state: "open", closesAt: toLocalTime(current.to) };
+
+  const next = windows.find(({ from }) => from > minute);
+  if (!next) return onClosedDay(weekly);
+  const opensAt = toLocalTime(next.from);
+  return next.from - minute <= DEFAULT_OPENING_SOON_MINUTES
+    ? { state: "opening-soon", opensAt }
+    : { state: "closed", opensAt, opensOn: null };
 }
