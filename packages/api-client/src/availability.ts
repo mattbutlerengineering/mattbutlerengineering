@@ -60,6 +60,8 @@ export interface GetTimeSlotsParams {
   date: string;
   partySize: number;
   duration?: number;
+  /** The booking being changed, so it does not block its own table (#14525). */
+  excludeReservationId?: string;
 }
 
 export interface GetVenueTimeSlotsParams {
@@ -72,6 +74,8 @@ export interface GetDatesParams {
   startDate: string;
   endDate: string;
   partySize: number;
+  /** The booking being changed, so it does not block its own table (#14525). */
+  excludeReservationId?: string;
 }
 
 /** What `saveConfigV2` sends. */

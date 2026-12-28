@@ -19,6 +19,7 @@ import type {
   Table,
   UpdateReservationRequest,
 } from "@mbe/types";
+import { partyFitsTable } from "@mbe/types";
 import { eventEndMinute } from "@mbe/types/schemas";
 import { OccasionSeatingFields } from "../reservations/OccasionSeatingFields.js";
 import { GuestCard } from "../crm/GuestCard.js";
@@ -141,7 +142,12 @@ export function EditReservationDrawer({
   const venueId = reservation.venueId ?? tables[0]?.venueId;
   // Dates the engine would accept (open, in the booking window); the reservation's own date stays
   // selectable. Until it answers, or if it fails, a plain date input stands in.
-  const dates = useEditDates(venueId, venueDate(new Date(), timeZone), watchedPartySize);
+  const dates = useEditDates(
+    venueId,
+    venueDate(new Date(), timeZone),
+    watchedPartySize,
+    reservation.id
+  );
   const serviceDate = watchedDate || originalDate;
   // The selected date stays listed even if a party-size change took its availability away.
   const dateChoices = dates ? dateOptions(dates, originalDate, serviceDate) : null;
@@ -171,19 +177,28 @@ export function EditReservationDrawer({
   // Start times and tables the availability engine would accept now; the reservation's own start
   // and, while the start is unchanged, its own table stay selectable, but only on its own date.
   // The server still decides.
-  const slots = useEditSlots(venueId, serviceDate, watchedPartySize);
+  const slots = useEditSlots(venueId, serviceDate, watchedPartySize, reservation.id);
   const startOptions = slots
     ? startTimeOptions(slots, timeZone, keepsOwnBooking ? reservation.startTime : null)
     : null;
   // A start the engine no longer lists (a new date) is cleared with a note, never kept silently.
   const startCleared = !!startOptions && !startOptions.includes(watchedStartTime);
   const selectedStartTime = startCleared ? "" : watchedStartTime;
+  // The engine lists only tables that take the party, so it cannot say whether the booking's own
+  // table is free when it is too small for it; the server does on save (#14523).
+  const ownTable = activeTables.find((table) => table.id === reservation.tableId);
+  const ownTableUnlisted =
+    !!ownTable &&
+    watchedPartySize === String(reservation.partySize) &&
+    !partyFitsTable(ownTable, reservation.partySize);
   const offeredTables = slots
     ? offeredTableIds(
         slots,
         timeZone,
         selectedStartTime,
-        keepsOwnBooking && selectedStartTime === originalStart ? reservation.tableId : null
+        ownTableUnlisted || (keepsOwnBooking && selectedStartTime === originalStart)
+          ? reservation.tableId
+          : null
       )
     : null;
   const tableOptions = activeTables

@@ -47,7 +47,7 @@ const reservation = {
 } as unknown as Reservation;
 
 const makeTable = (id: string, name: string): Table =>
-  ({ id, name, capacity: 4, isActive: true, venueId: "venue-1" }) as unknown as Table;
+  ({ id, name, capacity: 4, minCovers: 1, isActive: true, venueId: "venue-1" }) as unknown as Table;
 const tables = [makeTable("table-1", "Table 1"), makeTable("table-2", "Table 2")];
 const free = (id: string, name: string) => ({
   id,
@@ -120,7 +120,11 @@ describe("EditReservationDrawer date field", () => {
     renderDrawer();
     await waitFor(() =>
       expect(getDates).toHaveBeenCalledWith(
-        expect.objectContaining({ venueId: "venue-1", partySize: 4 })
+        expect.objectContaining({
+          venueId: "venue-1",
+          partySize: 4,
+          excludeReservationId: "res-1",
+        })
       )
     );
   });

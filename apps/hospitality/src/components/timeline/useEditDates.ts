@@ -16,7 +16,8 @@ const LOOKAHEAD_DAYS = 59;
 export function useEditDates(
   venueId: string | null | undefined,
   from: string,
-  partySize: string
+  partySize: string,
+  reservationId?: string
 ): DateAvailability[] | null {
   const api = useApiClient();
   const [dates, setDates] = useState<DateAvailability[] | null>(null);
@@ -32,6 +33,7 @@ export function useEditDates(
         startDate: from,
         endDate: addDays(from, LOOKAHEAD_DAYS),
         partySize: size,
+        excludeReservationId: reservationId,
       }))()
       .then((result) => {
         if (current) setDates(result);
@@ -42,7 +44,7 @@ export function useEditDates(
     return () => {
       current = false;
     };
-  }, [api, venueId, from, size]);
+  }, [api, venueId, from, size, reservationId]);
 
   return size < 1 ? null : dates;
 }

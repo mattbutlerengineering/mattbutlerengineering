@@ -73,7 +73,7 @@ export interface ListingOptions {
   partySizeBounds?: boolean;
   /** Preferred floor-plan section; strictly filters table fit to this section (#10485). */
   sectionId?: string;
-  /** The booking its guest is changing (#14304): it must not take times or covers from itself. */
+  /** The booking being changed, by its guest (#14304) or by staff (#14525): it must not take times or covers from itself. */
   excludeReservationId?: string;
 }
 
