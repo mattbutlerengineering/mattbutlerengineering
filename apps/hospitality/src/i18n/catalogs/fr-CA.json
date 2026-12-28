@@ -6894,6 +6894,10 @@
     }
   },
   "commandPalette": {
+    "actionsGroup": "Actions",
+    "navigationGroup": "Navigation",
+    "walkInGuest": "Client sans réservation",
+    "toggleTheme": "Changer de thème",
     "quickGroup": "Commandes rapides",
     "tonightLabel": "Tonight — voir le résumé du service",
     "pauseOnlineLabel": "Pause online {{minutes}} min — suspendre les réservations en ligne",
