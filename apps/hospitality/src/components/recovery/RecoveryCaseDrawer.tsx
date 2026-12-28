@@ -248,7 +248,7 @@ function CaseDrawerBody({
       <Button
         variant="primary"
         disabled={pending}
-        onClick={() => setReply(buildDraftReply(recoveryCase, t))}
+        onClick={() => setReply(recoveryCase.resolutionNote ?? buildDraftReply(recoveryCase, t))}
       >
         {t("recovery.drawer.draftReply")}
       </Button>

@@ -1,5 +1,6 @@
-import type { BriefingStatus, Reservation, Guest } from "@mbe/types";
+import type { BriefingStatus, Reservation, Guest, StaffNote } from "@mbe/types";
 import { prisma } from "./database.js";
+import { newestFirst } from "./guest.js";
 
 export interface BriefingEntry extends Omit<Reservation, "guestEmail" | "guestPhone" | "status"> {
   status: BriefingStatus;
@@ -54,12 +55,7 @@ async function getBriefing(params: GetBriefingParams): Promise<BriefingEntry[]> 
           lastVisit: r.guest.lastVisit?.toISOString() ?? null,
           dietaryRestrictions: r.guest.dietaryRestrictions as string[] | null,
           notes: r.guest.notes,
-          staffNotes:
-            (r.guest.staffNotes as Array<{
-              text: string;
-              createdBy: string;
-              createdAt: string;
-            }> | null) ?? [],
+          staffNotes: newestFirst(r.guest.staffNotes as StaffNote[] | null),
           tags: r.guest.tags as string[] | null,
           communicationPreference: r.guest.communicationPreference as
             Guest["communicationPreference"] | null,

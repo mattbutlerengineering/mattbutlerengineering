@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClient, QueryClientProvider, onlineManager } from "@tanstack/react-query";
 import { ApiClientError } from "@mbe/api-client";
 
 const mockGetBySlug = vi.fn();
@@ -107,6 +107,7 @@ vi.mock("../components/booking-widget/index.js", () => ({
 }));
 
 import { PublicBookingCheckoutPage } from "./PublicBookingCheckoutPage.js";
+import { connectionLost } from "../test/api-errors.js";
 
 const venueFixture = {
   id: "venue_1",
@@ -176,6 +177,50 @@ describe("PublicBookingCheckoutPage (#13694)", () => {
     mockGetForVenue.mockResolvedValue(holdFixture);
     mockReleaseForVenue.mockResolvedValue(undefined);
     mockGetSessionId.mockReturnValue("sess_secret");
+  });
+
+  it.each([
+    ["the venue", mockGetBySlug],
+    ["the venue's settings", mockGetPublicConfig],
+    ["the held table", mockGetForVenue],
+  ])("offers to try again when loading %s loses its connection (#14431)", async (_, request) => {
+    window.history.replaceState(null, "", "#session=sess_secret");
+    request.mockRejectedValueOnce(connectionLost());
+    renderPage("/book/the-oak-table/checkout?holdId=hold_1#session=sess_secret");
+    fireEvent.click(await screen.findByRole("button", { name: "Try again" }));
+    await waitFor(() => expect(request).toHaveBeenCalledTimes(2));
+    expect(await screen.findByText("The Oak Table")).toBeDefined();
+    expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+  });
+
+  it.each([
+    ["the venue", mockGetBySlug],
+    ["the venue's settings", mockGetPublicConfig],
+    ["the held table", mockGetForVenue],
+  ])(
+    "says it is loading, not that the booking is gone, while %s is asked for again",
+    async (_, request) => {
+      window.history.replaceState(null, "", "#session=sess_secret");
+      request.mockRejectedValueOnce(connectionLost()).mockReturnValueOnce(new Promise(() => {}));
+      renderPage("/book/the-oak-table/checkout?holdId=hold_1#session=sess_secret");
+      fireEvent.click(await screen.findByRole("button", { name: "Try again" }));
+      expect(await screen.findByText(/loading/i)).toBeDefined();
+    }
+  );
+
+  it("goes on loading when the guest tries again while still offline", async () => {
+    window.history.replaceState(null, "", "#session=sess_secret");
+    mockGetForVenue.mockRejectedValueOnce(connectionLost());
+    renderPage("/book/the-oak-table/checkout?holdId=hold_1#session=sess_secret");
+    const retry = await screen.findByRole("button", { name: "Try again" });
+    onlineManager.setOnline(false);
+    try {
+      fireEvent.click(retry);
+      expect(await screen.findByText(/loading/i)).toBeDefined();
+    } finally {
+      onlineManager.setOnline(true);
+    }
+    expect(await screen.findByText("The Oak Table")).toBeDefined();
   });
 
   it("reads #session= from the fragment, stores it in sessionStorage, strips the URL fragment, resumes the hold, and confirms after payment", async () => {

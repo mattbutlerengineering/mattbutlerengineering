@@ -100,7 +100,10 @@ export function segmentForHour(hour: number): BriefingSegment {
 }
 
 function segmentForEntry(entry: BriefingEntry, timeZone?: string): BriefingSegment {
-  return segmentForHour(Math.floor(minutesOfDayIn(new Date(entry.startTime), timeZone) / 60));
+  const start = new Date(entry.startTime);
+  // After midnight, on the calendar day after the service day: the end of the night.
+  if (venueDate(start, timeZone) > entry.date.slice(0, 10)) return "late";
+  return segmentForHour(Math.floor(minutesOfDayIn(start, timeZone) / 60));
 }
 
 /* ── Loading skeleton ────────────────────────────── */

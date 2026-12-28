@@ -11,6 +11,7 @@ import {
   useUpdateTable,
   useDeleteTable,
   useDeleteFloorPlan,
+  useApplyFloorPlanProposal,
 } from "./useFloorPlans.js";
 import type { FloorPlan } from "@mbe/types";
 
@@ -22,6 +23,8 @@ const mockSetActive = vi.fn();
 const mockBulkUpdatePositions = vi.fn();
 const mockCreateTable = vi.fn();
 const mockUpdateTable = vi.fn();
+const mockDeleteTable = vi.fn().mockResolvedValue(undefined);
+const mockPropose = vi.fn();
 const mockDeleteFloorPlan = vi.fn();
 
 vi.mock("./useApiClient.js", () => ({
@@ -32,11 +35,12 @@ vi.mock("./useApiClient.js", () => ({
       setActive: mockSetActive,
       bulkUpdatePositions: mockBulkUpdatePositions,
       delete: mockDeleteFloorPlan,
+      propose: mockPropose,
     },
     tables: {
       create: mockCreateTable,
       update: mockUpdateTable,
-      delete: vi.fn().mockResolvedValue(undefined),
+      delete: mockDeleteTable,
     },
   }),
 }));
@@ -247,6 +251,43 @@ describe("floor-plan mutations invalidate the cached useFloorPlan entry", () => 
 
     expect(mockUpdateTable).toHaveBeenCalledWith("t-1", { name: "Patio 1" });
     expect(queryClient.getQueryState(detailKey)?.isInvalidated).toBe(true);
+  });
+
+  it.each([
+    [
+      "deleting a table",
+      mockDeleteTable,
+      () => {
+        const { mutateAsync } = useDeleteTable();
+        return () => mutateAsync("t-1");
+      },
+    ],
+    [
+      "deleting a floor plan",
+      mockDeleteFloorPlan,
+      () => {
+        const { mutateAsync } = useDeleteFloorPlan();
+        return () => mutateAsync("fp-1");
+      },
+    ],
+    [
+      "applying a proposal",
+      mockPropose,
+      () => {
+        const { mutateAsync } = useApplyFloorPlanProposal();
+        return () => mutateAsync({ floorPlanId: "fp-1", rows: [] });
+      },
+    ],
+  ])("%s refreshes the joined sets it may switch off (#14434)", async (_label, request, useRun) => {
+    request.mockResolvedValue(undefined);
+    const { queryClient, wrapper } = seededClient();
+    const setsKey = ["tableCombinations", { venueId: "v-1" }];
+    queryClient.setQueryData(setsKey, []);
+    const { result } = renderHook(useRun, { wrapper });
+
+    await result.current();
+
+    expect(queryClient.getQueryState(setsKey)?.isInvalidated).toBe(true);
   });
 
   it("useAddTable invalidates the detail entry", async () => {

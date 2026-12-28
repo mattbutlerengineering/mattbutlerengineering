@@ -200,8 +200,8 @@ export function createPostVisitNotifier(deps: PostVisitNotifierDeps): PostVisitN
 
       // The unsubscribe token changes the profile's preference, so it goes only to the profile's
       // own email. Without one this marketing message has no working opt-out, so it is not sent.
-      if (guestId && !isProfileEmail(await findGuestEmail(guestId), guestEmail)) return;
-      const unsubscribeToken = guestId ? generateUnsubscribeToken(guestId) : "";
+      if (!guestId || !isProfileEmail(await findGuestEmail(guestId), guestEmail)) return;
+      const unsubscribeToken = generateUnsubscribeToken(guestId);
 
       try {
         await sendThankYouEmail({

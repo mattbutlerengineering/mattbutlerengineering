@@ -571,6 +571,24 @@ describe("BriefingPage", () => {
       expect(screen.getByText("9:00 PM")).toBeInTheDocument();
     });
 
+    it("lists a booking after midnight, on the next calendar day, under Late (#14429)", () => {
+      mockBriefing({
+        data: [
+          makeEntry({
+            id: "after-midnight",
+            guestName: "Night Owl",
+            date: `${TODAY}T00:00:00.000Z`,
+            startTime: new Date("2026-09-05T00:30:00").toISOString(),
+          }),
+        ] as never,
+      });
+      renderPage();
+      fireEvent.click(screen.getByTestId("segment-early"));
+      expect(screen.queryByText("Night Owl")).toBeNull();
+      fireEvent.click(screen.getByTestId("segment-late"));
+      expect(screen.getByText("Night Owl")).toBeInTheDocument();
+    });
+
     // #5276: the labels used to read "Dinner (6–8 PM)" / "Late (after 8 PM)" against an
     // 18:00–20:59 / ≥21:00 split, so a Host filtering Late at 20:30 was told "No late
     // seatings tonight." while a 20:30 party sat on the book under Dinner. ux.md:89 owns

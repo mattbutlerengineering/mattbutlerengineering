@@ -329,7 +329,7 @@ describe("briefingService", () => {
       expect(entry.guest!.staffNotes).toEqual([]);
     });
 
-    it("includes staffNotes in guest briefing", async () => {
+    it("gives a guest's staff notes newest first, as the card shows the first (#14429)", async () => {
       const staffNotes = [
         { text: "Allergic to shellfish", createdBy: "user-1", createdAt: "2026-05-01T10:00:00Z" },
         { text: "Prefers quiet table", createdBy: "user-2", createdAt: "2026-05-02T11:00:00Z" },
@@ -352,7 +352,7 @@ describe("briefingService", () => {
 
       const [entry] = result;
       if (!entry) throw new Error("expected a briefing entry");
-      expect(entry.guest!.staffNotes).toEqual(staffNotes);
+      expect(entry.guest!.staffNotes).toEqual([staffNotes[1], staffNotes[0]]);
     });
 
     it("excludes guestEmail and guestPhone from briefing entry", async () => {

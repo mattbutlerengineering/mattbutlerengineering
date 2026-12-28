@@ -1,7 +1,12 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { act, render, screen, fireEvent, waitFor } from "@testing-library/react";
+import {
+  QueryClient,
+  QueryClientProvider,
+  notifyManager,
+  onlineManager,
+} from "@tanstack/react-query";
 import { ApiClientError } from "@mbe/api-client";
 import type { SlotAlertStatusView } from "@mbe/types";
 import { SlotAlertManageView } from "./SlotAlertManageView.js";
@@ -34,6 +39,9 @@ vi.mock("@mattbutlerengineering/rialto", () => ({
   Text: ({ children, as: As = "span" }: any) => <As>{children}</As>,
 }));
 
+// So a refetch reaches the page within the same `act`, not on a later timer.
+notifyManager.setScheduler(queueMicrotask);
+
 function makeApi() {
   return {
     publicVenue: {
@@ -49,7 +57,7 @@ function renderView(
   props: Omit<Partial<Parameters<typeof SlotAlertManageView>[0]>, "api"> & { api: any }
 ) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  return render(
+  const view = render(
     <QueryClientProvider client={client}>
       <SlotAlertManageView
         venueSlug="the-oak-table"
@@ -59,6 +67,8 @@ function renderView(
       />
     </QueryClientProvider>
   );
+  const refresh = () => act(() => client.refetchQueries({ queryKey: ["slotAlertStatus"] }));
+  return { ...view, refresh };
 }
 
 const BASE_WAITING: SlotAlertStatusView = {
@@ -233,6 +243,51 @@ describe("SlotAlertManageView (#13122)", () => {
       await screen.findByRole("heading", { name: /couldn't load your request/i })
     ).toBeDefined();
     expect(screen.getByRole("button", { name: /retry/i })).toBeDefined();
+  });
+
+  it("goes on loading when the guest tries again while still offline (#14431)", async () => {
+    const api = makeApi();
+    api.publicVenue.slotAlertStatus
+      .mockRejectedValueOnce(new TypeError("Failed to fetch"))
+      .mockReturnValueOnce(new Promise(() => {}));
+    renderView({ api });
+    const retry = await screen.findByRole("button", { name: /retry/i });
+    onlineManager.setOnline(false);
+    try {
+      fireEvent.click(retry);
+      expect(await screen.findByRole("heading", { name: /loading/i })).toBeDefined();
+    } finally {
+      act(() => onlineManager.setOnline(true));
+    }
+    await waitFor(() => expect(api.publicVenue.slotAlertStatus).toHaveBeenCalledTimes(2));
+  });
+
+  it.each([
+    ["keeps a loaded offer when a refresh fails for a moment", 503, true],
+    ["drops a loaded offer once its link is gone", 404, false],
+  ])("%s (#14431)", async (_label, status, kept) => {
+    const api = makeApi();
+    api.publicVenue.slotAlertStatus
+      .mockResolvedValueOnce(BASE_NOTIFIED)
+      .mockRejectedValueOnce(apiError(status, "Failed", "Failed"));
+    const { refresh } = renderView({ api, claimToken: "claim-tok-1" });
+    await screen.findByRole("button", { name: /claim/i });
+
+    await refresh();
+
+    expect(screen.queryByRole("button", { name: /claim/i }) !== null).toBe(kept);
+  });
+
+  it("offers a retry, not an invalid link, when the server is too busy (#14431)", async () => {
+    const api = makeApi();
+    api.publicVenue.slotAlertStatus.mockRejectedValueOnce(
+      apiError(429, "Too Many Requests", "Slow down")
+    );
+
+    renderView({ api });
+
+    expect(await screen.findByRole("button", { name: /retry/i })).toBeDefined();
+    expect(screen.queryByRole("heading", { name: /invalid or missing link/i })).toBeNull();
   });
 
   it("shows invalid link without retry on 403/404 status response", async () => {
