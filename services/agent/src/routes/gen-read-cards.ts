@@ -281,10 +281,12 @@ const DEPOSIT_STATUS_LABELS: Readonly<Record<string, string>> = {
 
 function money(cents: number, currency: unknown): string {
   try {
-    return new Intl.NumberFormat("en-US", {
+    const format = new Intl.NumberFormat("en-US", {
       style: "currency",
       currency: typeof currency === "string" ? currency.toUpperCase() : "USD",
-    }).format(cents / 100);
+    });
+    // `cents` are the currency's minor units: whole yen for JPY.
+    return format.format(cents / 10 ** (format.resolvedOptions().maximumFractionDigits ?? 2));
   } catch {
     return `${(cents / 100).toFixed(2)} ${String(currency)}`;
   }

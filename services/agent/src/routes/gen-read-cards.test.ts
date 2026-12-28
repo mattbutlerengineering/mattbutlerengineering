@@ -133,6 +133,16 @@ describe("describeReadResult", () => {
       expect(card?.fields.at(-1)).toMatchObject({ label, value: "$20.00" });
     });
 
+    it("reads a currency with no minor unit as whole units", () => {
+      const card = describeReadResult("get_deposit_status", {
+        hasDeposit: true,
+        status: "held",
+        amountCents: 5000,
+        currency: "jpy",
+      });
+      expect(card?.fields.map((f) => [f.label, f.value])).toContainEqual(["Amount", "¥5,000"]);
+    });
+
     it("says plainly when there is no deposit", () => {
       const card = describeReadResult("get_deposit_status", { hasDeposit: false, note: "x" });
       expect(card?.fields).toEqual([
