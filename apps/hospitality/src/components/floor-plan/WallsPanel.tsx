@@ -63,9 +63,10 @@ function CommittedNumber({
       type="number"
       value={draft ?? value}
       onChange={(e) => {
-        setDraft(e.target.value);
         const typed = numberIn(e.target.value);
-        if (typed !== null && adjust(typed) === typed) onCommit(typed);
+        const fits = typed !== null && adjust(typed) === typed;
+        if (fits) onCommit(typed);
+        setDraft(fits ? null : e.target.value);
       }}
       onBlur={commit}
       onKeyDown={(e) => {

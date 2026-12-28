@@ -214,6 +214,7 @@ describe("FloorPlansPage", () => {
     ["stopped partway", () => Promise.reject(serverError("POST", "/api/v1/tables"))],
   ])("re-reads the list when a new plan %s (#14331)", async (_, answer) => {
     mockFloorPlansList.mockResolvedValue({ data: [] });
+    const invalidated = vi.spyOn(QueryClient.prototype, "invalidateQueries");
     renderPage();
     const empty = await screen.findByTestId("empty-state");
     fireEvent.click(within(empty).getByRole("button"));
@@ -223,6 +224,9 @@ describe("FloorPlansPage", () => {
     fireEvent.click(screen.getByText("Create"));
 
     await waitFor(() => expect(mockFloorPlansList).toHaveBeenCalledTimes(2));
+    // A template also brings tables, which booking forms list.
+    expect(invalidated).toHaveBeenCalledWith({ queryKey: ["tables"] });
+    invalidated.mockRestore();
   });
 
   it("shows loading skeleton initially", () => {

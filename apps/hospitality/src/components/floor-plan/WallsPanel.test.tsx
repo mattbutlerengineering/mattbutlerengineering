@@ -70,6 +70,9 @@ describe("WallsPanel", () => {
             onChange={setCurrent}
             onSelect={vi.fn()}
           />
+          <button onClick={() => setCurrent((all) => all.map((w) => ({ ...w, x2: 600 })))}>
+            drag end
+          </button>
           <output data-testid="saved-x2">{current[0]!.x2}</output>
         </>
       );
@@ -80,6 +83,9 @@ describe("WallsPanel", () => {
     await user.type(endX, "400");
     // A number that needs no snapping is taken at once, so Save is ready without leaving the field.
     expect(screen.getByTestId("saved-x2")).toHaveTextContent("400");
+    // Dragging the wall's end while the field still has focus moves the number with it.
+    fireEvent.click(screen.getByText("drag end"));
+    expect(endX).toHaveValue(600);
     await user.clear(endX);
     await user.type(endX, "415");
     expect(endX).toHaveValue(415);
