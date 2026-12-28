@@ -1182,6 +1182,22 @@ describe("ReservationsPage", () => {
       expect(screen.queryByText("tbl_e2e_003")).toBeNull();
     });
 
+    it("names every table of a party on joined tables (#14328)", () => {
+      vi.mocked(useTables).mockReturnValue({
+        ...vi.mocked(useTables)({}),
+        data: [
+          { id: "t1", name: "Table 1" },
+          { id: "t2", name: "Table 2" },
+        ],
+      } as ReturnType<typeof useTables>);
+      const joined = makeReservation({ id: "r1", tableId: "t1", combinedTableIds: ["t2", "t1"] });
+      mockDisplayHook({ data: [joined], filteredData: [joined] });
+
+      renderPage();
+
+      expect(screen.getByText("Table 1 + Table 2")).toBeInTheDocument();
+    });
+
     it("falls back to the tables query by id when the reservation has no embedded table", () => {
       const withoutTable = makeReservation({
         id: "r1",
