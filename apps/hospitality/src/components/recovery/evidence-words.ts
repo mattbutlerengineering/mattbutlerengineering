@@ -5,8 +5,8 @@ import type { WaitlistStatus } from "@mbe/types";
 const EVENT_KEYS = {
   created: "recovery.drawer.events.created",
   status_changed: "recovery.drawer.events.statusChanged",
-  cancelled: "recovery.drawer.events.cancelled",
-  no_show: "recovery.drawer.events.noShow",
+  cancelled: "timeline.status.cancelled",
+  no_show: "timeline.status.noShow",
   moved: "recovery.drawer.events.moved",
   updated: "recovery.drawer.events.updated",
   deposit_transition: "recovery.drawer.events.depositTransition",
@@ -16,7 +16,7 @@ const EVENT_KEYS = {
 
 const WAITLIST_KEYS = {
   waiting: "recovery.drawer.waitlistStatus.waiting",
-  notified: "recovery.drawer.waitlistStatus.notified",
+  notified: "waitlist.row.notified",
   seated: "recovery.drawer.waitlistStatus.seated",
   expired: "recovery.drawer.waitlistStatus.expired",
   cancelled: "recovery.drawer.waitlistStatus.cancelled",

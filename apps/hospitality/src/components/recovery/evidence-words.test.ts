@@ -19,7 +19,7 @@ const kinds = [...kindList.matchAll(/"(\w+)"/g)].map(([, kind]) => kind!);
 describe("evidence words", () => {
   it("has a word for every event kind the API records", () => {
     expect(kinds).toContain("no_show");
-    expect(kinds.filter((kind) => !eventWord(kind, t).startsWith("recovery."))).toEqual([]);
+    expect(kinds.filter((kind) => !eventWord(kind, t).includes("."))).toEqual([]);
   });
 
   it("keeps an unknown value readable, including one that names an object method", () => {

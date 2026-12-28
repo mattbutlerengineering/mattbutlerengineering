@@ -5373,8 +5373,6 @@
       "events": {
         "created": "Booked",
         "statusChanged": "Status changed",
-        "cancelled": "Cancelled",
-        "noShow": "No-show",
         "moved": "Moved",
         "updated": "Details changed",
         "depositTransition": "Deposit updated",
@@ -5383,7 +5381,6 @@
       },
       "waitlistStatus": {
         "waiting": "Waiting",
-        "notified": "Notified",
         "seated": "Seated",
         "expired": "Expired",
         "cancelled": "Cancelled"

@@ -5504,8 +5504,6 @@
       "events": {
         "created": "Reservada",
         "statusChanged": "Cambio de estado",
-        "cancelled": "Cancelada",
-        "noShow": "No asistió",
         "moved": "Cambiada de horario o mesa",
         "updated": "Datos modificados",
         "depositTransition": "Depósito actualizado",
@@ -5514,7 +5512,6 @@
       },
       "waitlistStatus": {
         "waiting": "En espera",
-        "notified": "Notificado",
         "seated": "Sentado",
         "expired": "Vencido",
         "cancelled": "Cancelado"

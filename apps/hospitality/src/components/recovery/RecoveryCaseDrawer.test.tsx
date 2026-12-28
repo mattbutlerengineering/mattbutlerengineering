@@ -108,7 +108,7 @@ describe("RecoveryCaseDrawer", () => {
     expect(screen.getByRole("heading", { name: "Table events" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Waitlist" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Deposit" })).toBeInTheDocument();
-    expect(screen.getByText("No-show")).toBeInTheDocument();
+    expect(screen.getByText("No Show")).toBeInTheDocument();
     expect(screen.getByText("Available to Occupied")).toBeInTheDocument();
     expect(screen.getByText("Party of 4, Seated")).toBeInTheDocument();
   });
@@ -127,7 +127,7 @@ describe("RecoveryCaseDrawer", () => {
 
   it.each([
     ["es-MX", ["No asistió", "Disponible a Ocupada", "Grupo de 4, Sentado"], /Autorizado$/, esMX],
-    ["fr-CA", ["Absence", "Disponible à Occupée", "Groupe de 4, Installé"], /Autorisé$/, frCA],
+    ["fr-CA", ["Absent", "Disponible à Occupée", "Groupe de 4, Installé"], /Autorisé$/, frCA],
   ])("speaks %s throughout the evidence (#14471)", async (tag, words, deposit, catalog) => {
     localeRuntime.i18n.addResourceBundle(tag, "translation", catalog, true, true);
     await localeRuntime.i18n.changeLanguage(tag);

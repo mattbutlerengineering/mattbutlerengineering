@@ -5504,17 +5504,14 @@
       "events": {
         "created": "Réservée",
         "statusChanged": "Changement de statut",
-        "cancelled": "Annulée",
-        "noShow": "Absence",
         "moved": "Déplacée",
         "updated": "Détails modifiés",
         "depositTransition": "Dépôt mis à jour",
         "transitionRejected": "Changement refusé",
-        "guestSignal": "Le client a envoyé un avis"
+        "guestSignal": "Le client a envoyé un message"
       },
       "waitlistStatus": {
         "waiting": "En attente",
-        "notified": "Avisé",
         "seated": "Installé",
         "expired": "Expiré",
         "cancelled": "Annulé"
