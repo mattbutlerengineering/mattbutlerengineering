@@ -1330,7 +1330,7 @@ describe("fetchConflictData", () => {
     expect(reservations.map((r) => [r.id, r.endTime.toISOString().slice(11, 16)])).toEqual([
       ["left-early", "19:00"],
       ["edited-later", "20:00"],
-      ["before-start", "18:00"],
+      ["before-start", "17:50"],
       ["still-here", "20:00"],
     ]);
     expect(reservations.every((r) => r.partySize === 6)).toBe(true);

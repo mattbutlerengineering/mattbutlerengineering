@@ -208,17 +208,16 @@ export const TABLE_FREE_STATUSES: readonly ReservationStatus[] = [
 
 /**
  * When a booking stops taking its table: its end, or for a party that has left the last change to
- * the booking, which is when it was completed or later.
+ * the booking, which is when it was completed or later. Completed before its start, it ends before
+ * it begins and so overlaps nothing.
  */
 export function tableTakenUntil(booking: {
   status: ReservationStatus;
-  startTime: Date;
   endTime: Date;
   updatedAt: Date;
 }): Date {
-  const { status, startTime, endTime, updatedAt } = booking;
-  if (status !== "COMPLETED" || updatedAt >= endTime) return endTime;
-  return updatedAt > startTime ? updatedAt : startTime;
+  const { status, endTime, updatedAt } = booking;
+  return status === "COMPLETED" && updatedAt < endTime ? updatedAt : endTime;
 }
 
 /**
