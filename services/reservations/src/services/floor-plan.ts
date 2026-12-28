@@ -365,6 +365,11 @@ export const floorPlanService = {
             now: new Date(),
             actor,
           });
+          // Tables joined to one of these no longer join, as when a table is deleted on its own.
+          await tx.tableCombination.updateMany({
+            where: { members: { some: { tableId: { in: tableIds } } } },
+            data: { isActive: false },
+          });
           await tx.table.deleteMany({ where: { floorPlanId: id } });
           await tx.floorPlan.delete({ where: { id } });
           return "deleted" as const;

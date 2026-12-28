@@ -22,7 +22,12 @@ import {
 } from "./slot-rules.js";
 import { tableAdvisoryLockSql } from "./book-slot.js";
 import { runWithVenueContext } from "./venue-context-store.js";
-import { stageBigTableEmail, stageEventAccepted, type AfterCommit } from "./big-table-jobs.js";
+import {
+  stageBigTableEmail,
+  stageEventAccepted,
+  stageEventHoldExpiry,
+  type AfterCommit,
+} from "./big-table-jobs.js";
 
 const HOLD_MS = EVENT_HOLD_MINUTES * 60 * 1000;
 
@@ -111,11 +116,15 @@ export async function cancelPendingEvents(
       : await tx.reservation.findMany({
           where: { venueId, eventId: { in: seedEventIds }, status: "PENDING" },
         });
+  const cancelled: typeof rows = [];
   for (const row of rows) {
-    await tx.reservation.update({
-      where: { id: row.id },
+    // Only while still unpaid: a payment may have confirmed it since the read above.
+    const { count } = await tx.reservation.updateMany({
+      where: { id: row.id, status: "PENDING" },
       data: { status: "CANCELLED", cancellationReason: reason },
     });
+    if (count === 0) continue;
+    cancelled.push(row);
     await recordReservationEvent(tx, {
       reservationId: row.id,
       venueId,
@@ -125,7 +134,7 @@ export async function cancelPendingEvents(
       to: toEventState({ ...row, status: "CANCELLED" }),
     });
   }
-  const eventIds = [...new Set(rows.map((r) => r.eventId).filter((id): id is string => !!id))];
+  const eventIds = [...new Set(cancelled.map((r) => r.eventId).filter((id): id is string => !!id))];
   if (eventIds.length > 0) {
     await tx.eventProposal.updateMany({
       where: { venueId, eventId: { in: eventIds }, status: "SENT" },
@@ -188,7 +197,8 @@ async function holdTables(token: string, now: Date): Promise<HoldOutcome> {
   const venueId = await resolveProposalVenueId(tokenHash);
   if (!venueId) return { kind: "missing" };
 
-  return inVenueTransaction(prisma, venueId, async (tx): Promise<HoldOutcome> => {
+  let afterCommit: AfterCommit | undefined;
+  const outcome = await inVenueTransaction(prisma, venueId, async (tx): Promise<HoldOutcome> => {
     const found = await tx.eventProposal.findFirst({ where: { tokenHash, venueId } });
     if (!found) return { kind: "missing" };
     await tx.$queryRaw`SELECT id FROM event_proposals WHERE id = ${found.id} FOR UPDATE`;
@@ -292,8 +302,11 @@ async function holdTables(token: string, now: Date): Promise<HoldOutcome> {
       orderBy: { id: "asc" },
       take: 1,
     });
+    afterCommit = await stageEventHoldExpiry(tx, venueId, eventId);
     return holdResult(venueId, eventId, anchor[0]!.id, proposal.depositCents, currency, true);
   });
+  await afterCommit?.();
+  return outcome;
 }
 
 function holdResult(
@@ -308,10 +321,14 @@ function holdResult(
 }
 
 /** Frees every unpaid hold of one event and leaves its proposal open to accept again. */
-export async function releaseEventHold(venueId: string, eventId: string): Promise<void> {
+export async function releaseEventHold(
+  venueId: string,
+  eventId: string,
+  reason = "event_deposit_failed"
+): Promise<void> {
   await inVenueTransaction(prisma, venueId, async (tx) => {
     await tx.$queryRaw`SELECT id FROM event_proposals WHERE event_id = ${eventId} FOR UPDATE`;
-    await cancelPendingEvents(tx, venueId, { eventId }, "event_deposit_failed");
+    await cancelPendingEvents(tx, venueId, { eventId }, reason);
   });
 }
 

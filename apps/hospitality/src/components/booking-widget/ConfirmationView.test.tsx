@@ -135,6 +135,19 @@ function makeVenueConfig(overrides: Partial<PublicVenueConfig> = {}): PublicVenu
 describe("ConfirmationView", () => {
   const mockOnNewBooking = vi.fn();
 
+  it("names the day the guest should arrive for a table after midnight (#14334)", () => {
+    // Friday's service; 12:30 AM on Saturday in New York.
+    render(
+      <ConfirmationView
+        reservation={makeReservation({ date: "2026-05-22", startTime: "2026-05-23T04:30:00Z" })}
+        onNewBooking={mockOnNewBooking}
+        venueConfig={makeVenueConfig()}
+      />
+    );
+    expect(screen.getByText(/Saturday, May 23/)).toBeDefined();
+    expect(screen.queryByText(/Friday, May 22/)).toBeNull();
+  });
+
   it("offers the party invite card when the booking has a manage token (#8665)", () => {
     render(
       <ConfirmationView

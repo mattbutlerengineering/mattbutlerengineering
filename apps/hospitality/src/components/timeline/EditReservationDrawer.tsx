@@ -35,7 +35,7 @@ import { FormChatToggle } from "../form-chat/FormChatToggle.js";
 import { useFormChat } from "../form-chat/useFormChat.js";
 import { useFormOffer } from "../form-chat/useFormOffer.js";
 import { createEditReservationChatAdapter } from "./edit-reservation-chat-adapter.js";
-import { endTimeError, partySizeError } from "./edit-reservation-rules.js";
+import { endForStart, endTimeError, partySizeError } from "./edit-reservation-rules.js";
 import {
   dateOptions,
   offeredTableIds,
@@ -113,6 +113,17 @@ export function EditReservationDrawer({
       notes: reservation.notes ?? "",
     },
   });
+
+  // Moving the start moves the end with it, until someone sets the end themselves (#14344).
+  const endChosen = useRef(false);
+  const endFor = (start: string): string | undefined =>
+    !start || endChosen.current
+      ? undefined
+      : endForStart(start, { start: originalStart, end: originalEnd });
+  const moveEndWith = (start: string) => {
+    const end = endFor(start);
+    if (end) setValue("endTime", end, { shouldDirty: true });
+  };
 
   const activeTables = tables.filter((table) => table.isActive);
 
@@ -216,7 +227,12 @@ export function EditReservationDrawer({
     t,
     formatLocalTime,
     isEndNextDay,
-    setFormValue: (name, value) => setValue(name, value, { shouldDirty: true }),
+    endFor,
+    setFormValue: (name, value) => {
+      setValue(name, value, { shouldDirty: true });
+      if (name === "startTime") moveEndWith(value);
+      if (name === "endTime") endChosen.current = true;
+    },
     setTableId,
     setOccasion,
     setSeatingPreference,
@@ -365,7 +381,10 @@ export function EditReservationDrawer({
                       <Select
                         label={t("timeline.edit.startTime")}
                         value={selectedStartTime}
-                        onChange={(value) => setValue("startTime", value, { shouldDirty: true })}
+                        onChange={(value) => {
+                          setValue("startTime", value, { shouldDirty: true });
+                          moveEndWith(value);
+                        }}
                         disabled={isLoading}
                         error={startCleared}
                         hint={startCleared ? t("timeline.edit.startUnavailable") : undefined}
@@ -383,6 +402,8 @@ export function EditReservationDrawer({
                         hint={errors.startTime?.message}
                         {...register("startTime", {
                           required: t("timeline.edit.timesRequired"),
+                          onChange: (e: { target: { value: string } }) =>
+                            moveEndWith(e.target.value),
                         })}
                       />
                     )}
@@ -398,6 +419,9 @@ export function EditReservationDrawer({
                       hint={errors.endTime?.message}
                       {...register("endTime", {
                         required: t("timeline.edit.timesRequired"),
+                        onChange: () => {
+                          endChosen.current = true;
+                        },
                         validate: (value) =>
                           endTimeError(
                             watchedStartTime,

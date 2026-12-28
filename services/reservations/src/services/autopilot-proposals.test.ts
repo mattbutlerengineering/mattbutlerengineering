@@ -13,6 +13,10 @@ vi.mock("./database.js", async () => {
 });
 
 vi.mock("./availability-config-v2.js", () => ({ loadConfigStateV2: vi.fn() }));
+vi.mock("./current-service-day.js", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  serviceDayStart: vi.fn(async () => new Date("2026-06-18T07:00:00Z")),
+}));
 vi.mock("@mbe/availability", () => ({
   currentServiceDateV2: vi.fn(),
   expandSectionBlocks: vi.fn((blocks: unknown[]) => blocks),
@@ -171,6 +175,15 @@ describe("autopilotProposalsService.getProposals", () => {
         })
       );
     });
+  });
+
+  it("leaves out parties left on the list from an earlier service day (#14326)", async () => {
+    await autopilotProposalsService.getProposals({ venueId: "v1", date: "2026-06-19", now: NOW });
+    expect(prisma.waitlistEntry.findMany).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({ createdAt: { gte: new Date("2026-06-18T07:00:00Z") } }),
+      })
+    );
   });
 
   it("proposes seating a waiting party at a free table, placed from now", async () => {

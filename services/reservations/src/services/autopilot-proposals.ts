@@ -2,7 +2,7 @@ import type { AutopilotMove, AutopilotProposals } from "@mbe/types";
 import { buildLiveSnapshot } from "../autopilot/live-snapshot.js";
 import { proposeMoves, type Proposal } from "../autopilot/proposal-engine.js";
 import { bookableTableWhere } from "./bookable-tables.js";
-import { currentServiceDay } from "./current-service-day.js";
+import { currentServiceDay, serviceDayStart } from "./current-service-day.js";
 import { prisma } from "./database.js";
 
 /**
@@ -38,6 +38,7 @@ async function arrivedReservationIds(venueId: string, ids: readonly string[]): P
 async function getProposals(params: GetProposalsParams): Promise<AutopilotProposals> {
   const { venueId, now = new Date() } = params;
   const date = params.date ?? (await currentServiceDay(venueId, now));
+  const listBegan = await serviceDayStart(venueId, now);
   const [tables, reservations, waitlist] = await Promise.all([
     prisma.table.findMany({
       where: bookableTableWhere(venueId),
@@ -65,7 +66,11 @@ async function getProposals(params: GetProposalsParams): Promise<AutopilotPropos
       },
     }),
     prisma.waitlistEntry.findMany({
-      where: { venueId, status: { in: ["waiting", "notified"] } },
+      where: {
+        venueId,
+        status: { in: ["waiting", "notified"] },
+        createdAt: { gte: listBegan },
+      },
       select: { id: true, status: true, partySize: true, guestName: true, createdAt: true },
     }),
   ]);

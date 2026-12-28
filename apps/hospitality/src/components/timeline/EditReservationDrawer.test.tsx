@@ -362,6 +362,30 @@ describe("EditReservationDrawer", () => {
     expect(defaultProps.onSave).not.toHaveBeenCalled();
   });
 
+  it("moves the end with the start, keeping the length of the stay (#14344)", async () => {
+    render(
+      <EditReservationDrawer
+        {...defaultProps}
+        reservation={makeReservation({
+          startTime: "2026-05-20T18:00:00Z",
+          endTime: "2026-05-20T19:30:00Z",
+        })}
+      />
+    );
+    const start = screen.getByLabelText("Start Time");
+    const end = screen.getByLabelText("End Time");
+    fireEvent.change(start, { target: { value: "19:00" } });
+    expect(end).toHaveValue("20:30");
+    // Half-typed times on the way change nothing for good.
+    fireEvent.change(start, { target: { value: "" } });
+    fireEvent.change(start, { target: { value: "23:00" } });
+    expect(end).toHaveValue("00:30");
+    // An end staff set themselves stays put.
+    fireEvent.change(end, { target: { value: "22:00" } });
+    fireEvent.change(start, { target: { value: "20:00" } });
+    expect(end).toHaveValue("22:00");
+  });
+
   it("should show error when end time is before start time", async () => {
     render(<EditReservationDrawer {...defaultProps} />);
     const startInput = screen.getByLabelText("Start Time") as HTMLInputElement;

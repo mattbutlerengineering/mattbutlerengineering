@@ -22,6 +22,17 @@ export function endTimeError(
   return true;
 }
 
+const DAY_MINUTES = 24 * 60;
+const minutesOf = (time: string): number =>
+  Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5));
+
+/** The `HH:mm` end that keeps a stay as long as it was when its start moves. */
+export function endForStart(start: string, original: { start: string; end: string }): string {
+  const stay = minutesOf(original.end) - minutesOf(original.start) + DAY_MINUTES;
+  const total = (minutesOf(start) + stay) % DAY_MINUTES;
+  return `${String(Math.floor(total / 60)).padStart(2, "0")}:${String(total % 60).padStart(2, "0")}`;
+}
+
 /** A bare positive integer: parseInt alone would accept "4.5" and "4abc" as 4. */
 export function partySizeError(value: string, t: TFunction): string | true {
   if (!/^\d+$/.test(value)) return t("timeline.edit.partySizePositive");

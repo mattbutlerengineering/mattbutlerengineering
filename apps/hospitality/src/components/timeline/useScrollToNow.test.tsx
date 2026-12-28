@@ -62,6 +62,14 @@ describe("useScrollToNow (A5.1 unit)", () => {
     expect(scrollTo).toHaveBeenCalledWith({ left: 0, behavior: "smooth" });
   });
 
+  it("rounds to a whole pixel when clientWidth isn't a multiple of 4 (#14284)", () => {
+    // 120 + 540 − 801 / 4 = 459.75: a fractional scrollLeft lets the sticky
+    // column's composited layer round independently of the scrolled content.
+    const { ref, scrollTo } = makeScroller({ clientWidth: 801 });
+    renderScrollToNow(ref, { offset: 540, column: 120 });
+    expect(scrollTo).toHaveBeenCalledWith({ left: 460, behavior: "smooth" });
+  });
+
   it("is instant under reduced motion", () => {
     motion.precision = { duration: 0 };
     const { ref, scrollTo } = makeScroller({ clientWidth: 800 });

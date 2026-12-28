@@ -1144,6 +1144,16 @@ describe("ManageReservationPage night-of layout", () => {
     expect(screen.getByRole("button", { name: "We're here" })).toBeDefined();
   });
 
+  it("names the day the guest should arrive for a table after midnight (#14334)", async () => {
+    setNow("2026-06-15T01:00:00.000Z");
+    // Friday's service; 12:30 AM on Saturday in Los Angeles.
+    await renderLoaded(
+      nightPayload({ date: "2026-06-19", startTime: "2026-06-20T07:30:00.000Z", timezone: LA })
+    );
+    expect(screen.getByText(/Saturday, June 20/)).toBeDefined();
+    expect(screen.queryByText(/Friday, June 19/)).toBeNull();
+  });
+
   it("returns focus to Change booking when the change moves the booking onto tonight", async () => {
     setNow("2026-06-15T01:00:00.000Z"); // 18:00 PDT on 06-14
     await renderLoaded(

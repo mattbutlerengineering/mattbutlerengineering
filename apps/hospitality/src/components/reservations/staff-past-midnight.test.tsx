@@ -217,7 +217,8 @@ describe("EditReservationDrawer past-midnight seatings", () => {
   }
 
   it.each([
-    ["start", /start time/i, "23:30", "2026-05-11T06:30:00.000Z", "2026-05-11T07:30:00.000Z"],
+    // The end follows, so the stay keeps its length (#14344).
+    ["start", /start time/i, "23:30", "2026-05-11T06:30:00.000Z", "2026-05-11T08:00:00.000Z"],
     ["end", /end time/i, "01:00", "2026-05-11T06:00:00.000Z", "2026-05-11T08:00:00.000Z"],
   ])("sends both times when only the %s changes", async (_, label, value, startTime, endTime) => {
     const onSave = renderDrawer({

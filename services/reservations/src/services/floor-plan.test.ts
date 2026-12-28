@@ -470,6 +470,7 @@ describe("floorPlanService", () => {
           deleteMany: vi.fn(),
           update: vi.fn(),
         },
+        tableCombination: { updateMany: vi.fn() },
         reservation: {
           count: vi
             .fn()
@@ -526,6 +527,11 @@ describe("floorPlanService", () => {
       const tx = deleteTx({ plan: inactive });
 
       expect(await floorPlanService.delete("fp-1", ACTOR)).toBe("deleted");
+      // Tables joined to one of these no longer join (#14346).
+      expect(tx.tableCombination.updateMany).toHaveBeenCalledWith({
+        where: { members: { some: { tableId: { in: ["t-1"] } } } },
+        data: { isActive: false },
+      });
       expect(tx.table.deleteMany).toHaveBeenCalledWith({ where: { floorPlanId: "fp-1" } });
       expect(tx.floorPlan.delete).toHaveBeenCalledWith({ where: { id: "fp-1" } });
     });

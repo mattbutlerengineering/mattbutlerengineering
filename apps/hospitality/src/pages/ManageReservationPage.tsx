@@ -4,7 +4,7 @@ import { z } from "zod";
 import { useTranslation } from "react-i18next";
 import { useUrlParams } from "../hooks/use-url-params.js";
 import { useNow } from "../hooks/useNow.js";
-import { venueDate } from "../utils/service-day.js";
+import { arrivalDate, venueDate } from "../utils/service-day.js";
 import { useVenueFormat } from "../hooks/useVenueFormat.js";
 import { Stack, Text, Card, Button, EmptyState, Badge } from "@mattbutlerengineering/rialto";
 import { ApiClientError, type ManageReservationData } from "@mbe/api-client";
@@ -315,7 +315,9 @@ function ManageReservationPageContent() {
   }
 
   const { reservation, venue, deposit } = data;
-  const formattedDate = format.formatLongDateWithYear(reservation.date);
+  const formattedDate = format.formatLongDateWithYear(
+    arrivalDate(reservation.date, reservation.startTime, venue?.ianaTimezone)
+  );
   const formattedStart = format.formatTime(reservation.startTime);
   const formattedEnd = format.formatTime(reservation.endTime);
   const depositAmountLabel = deposit ? format.formatMoney(deposit.amountCents) : null;

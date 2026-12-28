@@ -91,7 +91,9 @@ describe("buildBookingEmail", () => {
   it("reminder: builds subject, heading, address, and manage link", () => {
     const { subject, html } = buildBookingEmail(baseInput, "reminder");
     expect(subject).toBe("Reminder: Reservation at The Oak Table");
-    expect(html).toContain("Your reservation is tomorrow");
+    // Sent both the day before and two hours before (#14336).
+    expect(html).toContain("Your reservation is coming up");
+    expect(html).not.toContain("tomorrow");
     expect(html).toContain(
       `${baseInput.manageBaseUrl}/hospitality/reservations/manage?token=tok_abc123`
     );

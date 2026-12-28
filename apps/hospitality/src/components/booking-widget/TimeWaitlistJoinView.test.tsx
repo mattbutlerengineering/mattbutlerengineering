@@ -152,4 +152,17 @@ describe("TimeWaitlistJoinView", () => {
     expect(screen.queryByText(/Join Waitlist/i)).not.toBeInTheDocument();
     expect(screen.getByText(/can.t text you/i)).toBeInTheDocument();
   });
+
+  it("names the day the guest should arrive for a time after midnight (#14334)", () => {
+    // Friday's service; 12:30 AM on Saturday in New York.
+    render(
+      <TimeWaitlistJoinView
+        {...DEFAULT_PROPS}
+        requestedDate="2026-05-22"
+        slot={{ time: "00:30", start: "2026-05-23T00:30:00-04:00", reason: "no_table" }}
+        venueTimezone="America/New_York"
+      />
+    );
+    expect(screen.getByText(/Saturday, May 23/)).toBeDefined();
+  });
 });

@@ -34,7 +34,11 @@ vi.mock("./database.js", () => ({
 }));
 
 const mockCurrentServiceDay = vi.hoisted(() => vi.fn());
-vi.mock("./current-service-day.js", () => ({ currentServiceDay: mockCurrentServiceDay }));
+const LIST_BEGAN = new Date("2026-06-01T04:00:00Z");
+vi.mock("./current-service-day.js", () => ({
+  currentServiceDay: mockCurrentServiceDay,
+  serviceDayStart: vi.fn(async () => LIST_BEGAN),
+}));
 
 import { venueLocalDateString } from "./slot-rules.js";
 import { venueGroupTonightService } from "./venue-group-tonight.js";
@@ -243,11 +247,21 @@ describe("venueGroupTonightService", () => {
           venueId: getCurrentVenueId(),
           queryVenueId: where.venueId,
         });
+        // Seated as the Timeline means it (#14345): at an occupied table, up to 15 minutes early.
+        expect(where).toMatchObject({
+          status: "CONFIRMED",
+          table: { status: "OCCUPIED" },
+          startTime: { lte: expect.any(Date) },
+          endTime: { gte: expect.any(Date) },
+        });
+        const { startTime, endTime } = where as never as Record<string, { lte: Date; gte: Date }>;
+        expect(startTime!.lte.getTime() - endTime!.gte.getTime()).toBe(15 * 60_000);
         return { _sum: { partySize: where.venueId === VENUE_ALPHA.id ? 8 : 4 } };
       }
     );
 
     mockWaitlistAggregate.mockImplementation(async ({ where }: { where: { venueId: string } }) => {
+      expect(where).toMatchObject({ createdAt: { gte: LIST_BEGAN } });
       observedContexts.push({
         op: "waitlistEntry.aggregate",
         venueId: getCurrentVenueId(),
@@ -413,12 +427,14 @@ describe("venueGroupTonightService", () => {
         venueId: string;
         date: Date;
         startTime?: { lte: Date };
-        endTime?: { gt: Date };
+        endTime?: { gte: Date };
       };
       const expected = where.venueId === VENUE_ALPHA.id ? "2026-06-14" : "2026-06-15";
       expect(where.date.toISOString().slice(0, 10)).toBe(expected);
-      expect(where.startTime).toEqual({ lte: nearMidnightUtc });
-      expect(where.endTime).toEqual({ gt: nearMidnightUtc });
+      expect(where.startTime).toEqual({
+        lte: new Date(nearMidnightUtc.getTime() + 15 * 60_000),
+      });
+      expect(where.endTime).toEqual({ gte: nearMidnightUtc });
     }
     for (const call of mockDepositAggregate.mock.calls) {
       const where = call[0].where as { reservation: { venueId: string; date: Date } };

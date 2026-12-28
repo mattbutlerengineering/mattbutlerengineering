@@ -237,6 +237,14 @@ describe("BookingWidget slot-alert ?claim=<token> hydration (#12877)", () => {
       expect(screen.queryByText("Table held for you")).toBeNull();
     });
     expect(api.holds.releaseForVenue).not.toHaveBeenCalled();
+
+    // The day's times load, the held one among them, and picking it returns to that table (#14335).
+    const heldTime = await screen.findByRole("option", { name: /7:00 PM/ });
+    fireEvent.click(heldTime);
+    await waitFor(() => {
+      expect(screen.getByText("Table held for you")).toBeDefined();
+    });
+    expect(api.holds.createForVenue).not.toHaveBeenCalled();
   });
 
   it("shows a clear expired-claim notice when the claim token is expired (410)", async () => {

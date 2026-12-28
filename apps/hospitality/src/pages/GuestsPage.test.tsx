@@ -638,10 +638,11 @@ describe("GuestsPage - guest detail drawer", () => {
 
     fireEvent.click(screen.getByText("Edit Guest"));
     await waitFor(() => expect(screen.getByText("Save")).toBeDefined());
+    fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Jon Doe" } });
     fireEvent.click(screen.getByText("Save"));
 
     await waitFor(() => {
-      expect(updateGuest).toHaveBeenCalledWith("g1", expect.objectContaining({ name: "John Doe" }));
+      expect(updateGuest).toHaveBeenCalledWith("g1", expect.objectContaining({ name: "Jon Doe" }));
     });
   });
 
@@ -990,12 +991,13 @@ describe("GuestsPage - tags editing in drawer", () => {
     fireEvent.click(screen.getByText("Edit Guest"));
     await waitFor(() => expect(screen.getByText("Save")).toBeDefined());
 
+    fireEvent.change(screen.getByPlaceholderText(/add tag/i), { target: { value: "regular" } });
     fireEvent.click(screen.getByText("Save"));
 
     await waitFor(() => {
       expect(updateGuest).toHaveBeenCalledWith(
         "g1",
-        expect.objectContaining({ tags: expect.any(Array) })
+        expect.objectContaining({ tags: ["vip", "regular"] })
       );
     });
   });
