@@ -83,11 +83,15 @@ type HoldOutcome =
       created: boolean;
     };
 
-/** Guests spread over the arrangement, filling each table to capacity in turn (never below 1). */
+/**
+ * Guests spread over the arrangement, filling each table to capacity in turn (never below 1).
+ * Staff may send fewer seats than the party, so the last table takes everyone left (#14521).
+ */
 function splitParty(partySize: number, capacities: number[]): number[] {
   let left = partySize;
-  return capacities.map((capacity) => {
-    const take = Math.max(1, Math.min(capacity, left));
+  return capacities.map((capacity, i) => {
+    const isLast = i === capacities.length - 1;
+    const take = Math.max(1, isLast ? left : Math.min(capacity, left));
     left = Math.max(0, left - take);
     return take;
   });
