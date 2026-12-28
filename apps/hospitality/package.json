@@ -360,6 +360,11 @@
       "name": "PreServiceNudges shared chunk (crossed the 5 kB raw floor with the dismiss and re-enable error alerts, #13767; 1.89 kB gzip, 5.3 kB raw)",
       "path": "dist/assets/PreServiceNudges-*.js",
       "limit": "3 kB"
+    },
+    {
+      "name": "table-status-menu shared chunk (the recovery case shares the table status words, #14471; 2.61 kB gzip, 7.0 kB raw)",
+      "path": "dist/assets/table-status-menu-*.js",
+      "limit": "3.5 kB"
     }
   ],
   "dependencies": {
