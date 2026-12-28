@@ -44,7 +44,7 @@ import {
   type LoadedSnapshot,
   type SnapshotLogger,
 } from "./availability-snapshot.js";
-import { allDayClosureV2, dayNoticesV2, isWalkInListPaused } from "./availability-notices.js";
+import { allDayClosureV2, dayNoticesV2, isWaitlistPaused } from "./availability-notices.js";
 import { partySizeBoundsBySlot, slotKey } from "./slot-party-sizes.js";
 import { computeWaitlistEligibleTimes } from "./time-waitlist-eligibility.js";
 
@@ -362,7 +362,7 @@ async function getDayAvailability(
     slots: offered.map((slot) => toTimeSlot(slot, names, bounds)),
     ...notices,
     ...(waitlistTimes.length > 0 ? { waitlistTimes } : {}),
-    ...(isWalkInListPaused(loaded.snapshot, date, now) ? { waitlistPaused: true } : {}),
+    ...(isWaitlistPaused(loaded.snapshot, date, now) ? { waitlistPaused: true } : {}),
     demand: { hasSeatings: demandSlots.length > 0, refusals },
   };
 }

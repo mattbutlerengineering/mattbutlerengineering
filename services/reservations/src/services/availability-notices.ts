@@ -22,8 +22,8 @@ export interface DayNotices {
   bookingPaused?: BookingPaused;
 }
 
-/** Staff paused the walk-in list for the whole service day, or for a time that is running now. */
-export function isWalkInListPaused(
+/** Staff paused the waitlist for the whole service day, or for a time that is running now. */
+export function isWaitlistPaused(
   snapshot: Pick<BookingSnapshotV2, "config" | "timezone" | "sectionMembership">,
   serviceDate: ServiceDate,
   now: Date

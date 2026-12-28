@@ -6,7 +6,7 @@ import {
   PAUSED_CALL_MESSAGE,
   PAUSED_MESSAGE,
   dayNoticesV2 as noticesFor,
-  isWalkInListPaused,
+  isWaitlistPaused,
 } from "./availability-notices.js";
 
 const DATE = "2026-11-05"; // a Thursday
@@ -73,10 +73,10 @@ const block = (over: Partial<AvailabilityBlock> = {}): AvailabilityBlock =>
 const pause = (over: Partial<AvailabilityBlock> = {}): AvailabilityBlock =>
   block({ id: "p1", targetKind: "channel", channels: ["online"], endsOn: null, ...over });
 
-describe("isWalkInListPaused (#14447)", () => {
+describe("isWaitlistPaused (#14447)", () => {
   const at = (time: string) => new Date(`${DATE}T${time}:00-05:00`);
   const paused = (over: Partial<AvailabilityBlock>, now: Date) =>
-    isWalkInListPaused(
+    isWaitlistPaused(
       snapshot({ availabilityBlocks: [block({ targetKind: "channel", ...over })] }),
       DATE,
       now
