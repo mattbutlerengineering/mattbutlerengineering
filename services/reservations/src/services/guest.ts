@@ -154,7 +154,7 @@ interface FindOrCreateGuestInput {
 
 /**
  * The guest with this normalised phone, else one stored in an old format (#14563): booking again
- * must not give them a second profile. Both reads always run, so timing does not tell a known
+ * must not give them a second profile. Every read always runs, so timing does not tell a known
  * phone from an unknown one (`resolveGuestLink` relies on this).
  */
 async function findGuestRowByPhone(venueId: string, phone: string) {
@@ -162,8 +162,8 @@ async function findGuestRowByPhone(venueId: string, phone: string) {
     prisma.guest.findUnique({ where: { venueId_phone: { venueId, phone } } }),
     findGuestIdByOldPhone(venueId, phone),
   ]);
-  if (current || !oldPhoneGuestId) return current;
-  return prisma.guest.findUnique({ where: { id: oldPhoneGuestId } });
+  const oldPhoneGuest = await prisma.guest.findUnique({ where: { id: oldPhoneGuestId ?? "" } });
+  return current ?? oldPhoneGuest;
 }
 
 async function findGuestByContact(

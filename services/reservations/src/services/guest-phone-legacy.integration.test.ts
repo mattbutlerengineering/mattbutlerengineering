@@ -83,7 +83,7 @@ describe.skipIf(!DATABASE_URL)("a phone stored in an old format (real Postgres)"
         data: { venueId, name: "Cy Moss", phone: "555 300 0000", visitCount: 9 },
       }),
       await prisma.guest.create({
-        data: { venueId, name: "cy moss", phone: "555-300-0000", email: "cy@example.com" },
+        data: { venueId, name: "Cy", phone: "555-300-0000", email: "cy@example.com" },
       }),
     ]);
     expect(await inVenue(() => findGuestIdByOldPhone(venueId, "5553000000"))).toBe(withEmail.id);

@@ -1,5 +1,6 @@
 import { prisma } from "./database.js";
 import { normalizeGuestPhone } from "./guest-phone.js";
+import { namesAgree } from "./guest-phone-merge.js";
 import { inVenueTransaction } from "./in-venue-transaction.js";
 import { getCurrentVenueId } from "./venue-context-store.js";
 
@@ -28,6 +29,5 @@ export async function findGuestIdByOldPhone(
     `
   );
   const matches = rows.filter((row) => normalizeGuestPhone(row.phone) === phone);
-  const names = new Set(matches.map((row) => row.name.trim().toLowerCase()));
-  return names.size === 1 ? (matches[0]?.id ?? null) : null;
+  return namesAgree(matches) ? (matches[0]?.id ?? null) : null;
 }
