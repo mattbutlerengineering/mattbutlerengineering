@@ -637,6 +637,7 @@ async function impactWithGivenBackV2(
       today: civilDateIn(now, state.timezone),
       now,
       timezone: state.timezone,
+      sectionMembership: state.sectionMembership,
     });
     if (given) {
       return {
