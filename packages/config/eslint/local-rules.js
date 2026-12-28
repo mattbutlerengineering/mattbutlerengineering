@@ -387,6 +387,7 @@ export default {
           input: "Input",
           textarea: "TextArea",
           table: "Table",
+          select: "Select",
           h1: "Heading",
           h2: "Heading",
           h3: "Heading",
@@ -1082,6 +1083,30 @@ export default {
             context.report({
               node,
               message: `getByRole("${roleArg.value}", { name }) can never match: the "${roleArg.value}" role's accessible name is prohibited by WAI-ARIA 1.2, so this filters on a name that is always empty. Use .filter({ hasText }) instead.`,
+            });
+          },
+        };
+      },
+    },
+    "no-raw-calendar-date": {
+      meta: {
+        type: "problem",
+        docs: {
+          description:
+            "Disallow printing a `.date` field (`YYYY-MM-DD` on API records) straight into " +
+            "JSX: it skips the venue's date formatting (the guest drawer's recent reservations).",
+        },
+        schema: [],
+      },
+      create(context) {
+        return {
+          "JSXExpressionContainer > MemberExpression[property.name='date']"(node) {
+            const parent = node.parent.parent;
+            // As a prop value (`date={r.date}`) the receiver formats it.
+            if (parent.type !== "JSXElement" && parent.type !== "JSXFragment") return;
+            context.report({
+              node,
+              message: "Format a calendar date with useVenueFormat().formatCalendarDate().",
             });
           },
         };

@@ -93,7 +93,7 @@ describe("manage rebook button", () => {
           minute: "2-digit",
           timeZone: ZONE,
         }).format(new Date(iso)),
-      formatCalendarDate: () => "lun",
+      formatCalendarDate: () => "the closure date",
       formatInstant: (value: string | number | Date, options: Intl.DateTimeFormatOptions) =>
         new Intl.DateTimeFormat("es-MX", { ...options, timeZone: ZONE }).format(new Date(value)),
     };
@@ -120,8 +120,8 @@ describe("manage rebook button", () => {
       </main>
     );
     const labels = screen.getAllByRole("button").map((b) => b.textContent ?? "");
-    expect(labels.some((l) => /^Reservar lun a la 1:15/.test(l))).toBe(true);
-    expect(labels.some((l) => /^Reservar lun a las 2:00/.test(l))).toBe(true);
+    expect(labels.some((l) => /^Reservar mar 1 de dic a la 1:15/.test(l))).toBe(true);
+    expect(labels.some((l) => /^Reservar mar 1 de dic a las 2:00/.test(l))).toBe(true);
   });
 });
 

@@ -60,6 +60,30 @@ describe("TagsInput", () => {
     expect(onValueChange).toHaveBeenLastCalledWith(["a", "b", "c"]);
   });
 
+  it("replaces the selected draft text when pasting a comma list", async () => {
+    const user = userEvent.setup();
+    const onValueChange = vi.fn();
+    render(<TagsInput label="T" onValueChange={onValueChange} />);
+    const input = screen.getByLabelText("T") as HTMLInputElement;
+    await user.click(input);
+    await user.keyboard("peanut");
+    input.setSelectionRange(0, 6);
+    await user.paste("dairy, gluten");
+    expect(onValueChange).toHaveBeenLastCalledWith(["dairy", "gluten"]);
+  });
+
+  it("splices a pasted list in at the caret, not the end of the draft", async () => {
+    const user = userEvent.setup();
+    const onValueChange = vi.fn();
+    render(<TagsInput label="T" onValueChange={onValueChange} />);
+    const input = screen.getByLabelText("T") as HTMLInputElement;
+    await user.click(input);
+    await user.keyboard("xy");
+    input.setSelectionRange(1, 1);
+    await user.paste("a,b");
+    expect(onValueChange).toHaveBeenLastCalledWith(["xa", "by"]);
+  });
+
   it("removes the last tag on Backspace in an empty input", async () => {
     const user = userEvent.setup();
     const onValueChange = vi.fn();

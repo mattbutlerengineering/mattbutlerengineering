@@ -33,7 +33,6 @@ function groupVenue() {
     openDepositExposureCents: 24000,
     openDepositCount: 4,
     lostDemandMissesToday: 2,
-    hostEmergencyClose: false,
   };
 }
 
@@ -56,7 +55,6 @@ async function mockGroupTonight(page: Page): Promise<void> {
             openDepositExposureCents: 24000,
             openDepositCount: 4,
             lostDemandMissesToday: 2,
-            emergencyClosedCount: 0,
           },
           venues: [groupVenue()],
         },

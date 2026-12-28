@@ -22,6 +22,7 @@ import {
 import type { Prisma } from "../generated/prisma/index.js";
 import { prisma } from "./database.js";
 import { runWithVenueContext } from "./venue-context-store.js";
+import { publicOperatingHours } from "./public-hours.js";
 import { getMemberVenueIds } from "./member-venues.js";
 import { inVenueTransaction } from "./in-venue-transaction.js";
 import { assumeAppRole } from "./assume-app-role.js";
@@ -495,7 +496,7 @@ export const venueService = {
       name: venue.name,
       slug: venue.slug,
       ianaTimezone: venue.ianaTimezone,
-      operatingHours: venue.operatingHours as PublicVenue["operatingHours"],
+      operatingHours: (await publicOperatingHours(venue)) as PublicVenue["operatingHours"],
       settings:
         settings?.maxPartySize != null ? { maxPartySize: settings.maxPartySize } : undefined,
       phone: settings?.phone,
@@ -543,6 +544,7 @@ export const venueService = {
     const venue = await prisma.venue.findFirst({
       where: { slug },
       select: {
+        id: true,
         name: true,
         slug: true,
         ianaTimezone: true,
@@ -568,7 +570,7 @@ export const venueService = {
       slug: venue.slug,
       ianaTimezone: venue.ianaTimezone,
       currencyCode: venue.currencyCode,
-      operatingHours: venue.operatingHours as PublicVenueConfig["operatingHours"],
+      operatingHours: (await publicOperatingHours(venue)) as PublicVenueConfig["operatingHours"],
       settings: {
         defaultReservationDuration: settings?.defaultReservationDuration,
         maxPartySize: settings?.maxPartySize,

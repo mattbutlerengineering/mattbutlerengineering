@@ -1,5 +1,6 @@
-import type { DaySchedule, OperatingHours } from "@mbe/types";
-import { venueWallClock } from "./service-day.js";
+import type { AvailabilityDaySummary, DaySchedule, OperatingHours } from "@mbe/types";
+import { isClosedDay } from "./closed-day.js";
+import { serviceMinuteOf, venueWallClock } from "./service-day.js";
 import { hasOperatingHours } from "../components/booking-widget/hasOperatingHours.js";
 
 export type Weekday = keyof OperatingHours; // "monday" … "sunday"
@@ -15,7 +16,7 @@ export type VenueOpenState =
       /** `null` = later today. */
       readonly opensOn: Weekday | null;
     }
-  /** Closed for the whole day by a closure; when it next opens is not known here. */
+  /** Closed for the rest of the day by a change to it; when it next opens is not known here. */
   | { readonly state: "closed"; readonly opensAt: null; readonly opensOn: null }
   | { readonly state: "unset" };
 
@@ -158,8 +159,107 @@ export function deriveVenueOpenState(input: DeriveVenueOpenStateInput): VenueOpe
  * The weekly state on a day the venue has closed (a holiday, "close tonight"). A day the week
  * already has no hours on keeps its state, which says when the venue opens next.
  */
-export function onClosedDay(weekly: VenueOpenState | null): VenueOpenState | null {
+function onClosedDay(weekly: VenueOpenState | null): VenueOpenState | null {
   if (weekly === null || weekly.state === "unset") return weekly;
   if (weekly.state === "closed" && weekly.opensOn !== null) return weekly;
   return { state: "closed", opensAt: null, opensOn: null };
+}
+
+/** "02:00" for minute 1560 of a service day. */
+function toLocalTime(serviceMinute: number): LocalTime {
+  const minute = serviceMinute % MINUTES_PER_DAY;
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${pad(Math.floor(minute / 60))}:${pad(minute % 60)}`;
+}
+
+interface MinuteSpan {
+  readonly from: number;
+  readonly to: number;
+}
+
+const overlaps = (a: MinuteSpan, b: MinuteSpan): boolean => a.from < b.to && b.from < a.to;
+
+/** `windows` with every one of `closures` taken out. */
+const without = (
+  windows: readonly MinuteSpan[],
+  closures: readonly MinuteSpan[]
+): readonly MinuteSpan[] =>
+  closures.reduce(
+    (left, closure) =>
+      left.flatMap(({ from, to }) =>
+        [
+          { from, to: Math.min(to, closure.from) },
+          { from: Math.max(from, closure.to), to },
+        ].filter((window) => window.from < window.to)
+      ),
+    windows
+  );
+
+/**
+ * When the venue is open on a day: its services, less what is closed. The time between two
+ * services counts as open, as in the weekly hours, unless closing a service made it.
+ */
+function openWindowsOf(
+  services: NonNullable<AvailabilityDaySummary["services"]>,
+  closures: AvailabilityDaySummary["closures"]
+): readonly MinuteSpan[] {
+  const running = services.map((service) => {
+    const span = { from: service.opensAt, to: service.closesAt };
+    const closed = closures
+      .filter((c) => c.targetKind === "service" && c.venueServiceId === service.venueServiceId)
+      .map((c) => ({ from: Math.max(c.from, span.from), to: Math.min(c.to, span.to) }))
+      .filter((c) => c.from < c.to);
+    return { closed, open: without([span], closed) };
+  });
+  // A service closed all day is gone from `services`; its closure still marks its hours as closed.
+  const known = new Set(services.map((service) => service.venueServiceId));
+  const removed = closures
+    .filter((c) => c.targetKind === "service" && !known.has(c.venueServiceId ?? ""))
+    .map(({ from, to }) => ({ from, to }))
+    // A whole-day band has no hours: the service did not run that day, or an earlier block removed it.
+    .filter(({ from, to }) => from > 0 || to < MINUTES_PER_DAY);
+  const serviceClosures = [...running.flatMap(({ closed }) => closed), ...removed];
+  const joined = running
+    .flatMap(({ open }) => open)
+    .sort((a, b) => a.from - b.from)
+    .reduce<readonly MinuteSpan[]>((windows, next) => {
+      const last = windows.at(-1);
+      const gap = last && { from: last.to, to: next.from };
+      if (!last || !gap || (gap.from < gap.to && serviceClosures.some((c) => overlaps(c, gap)))) {
+        return [...windows, next];
+      }
+      return [...windows.slice(0, -1), { from: last.from, to: Math.max(last.to, next.to) }];
+    }, []);
+  return without(
+    joined,
+    closures.filter((c) => c.targetKind === "venue")
+  );
+}
+
+/**
+ * The state on the venue's service day as it really runs: special hours, an early close or a
+ * closure in the middle win over the plain week (#14516). The weekly state stands until the day is known.
+ */
+export function openStateOnDay(input: {
+  readonly weekly: VenueOpenState | null;
+  readonly day: AvailabilityDaySummary | null | undefined;
+  readonly now: Date;
+  readonly ianaTimezone: string | null | undefined;
+}): VenueOpenState | null {
+  const { weekly, day, now, ianaTimezone } = input;
+  if (weekly === null || !ianaTimezone || !day) return weekly;
+  if (isClosedDay(day)) return onClosedDay(weekly);
+  if (!day.services) return weekly;
+
+  const minute = serviceMinuteOf(now, ianaTimezone, day.serviceDate);
+  const windows = openWindowsOf(day.services, day.closures);
+  const current = windows.find(({ from, to }) => from <= minute && minute < to);
+  if (current) return { state: "open", closesAt: toLocalTime(current.to) };
+
+  const next = windows.find(({ from }) => from > minute);
+  if (!next) return onClosedDay(weekly);
+  const opensAt = toLocalTime(next.from);
+  return next.from - minute <= DEFAULT_OPENING_SOON_MINUTES
+    ? { state: "opening-soon", opensAt }
+    : { state: "closed", opensAt, opensOn: null };
 }

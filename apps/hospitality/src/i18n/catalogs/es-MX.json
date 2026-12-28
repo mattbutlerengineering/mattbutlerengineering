@@ -1010,6 +1010,7 @@
       "title": "Combinaciones de mesas",
       "otherPlanTable": "mesa que no está en este plano",
       "empty": "Aún no hay combinaciones de mesas.",
+      "loadError": "No se pudieron cargar las combinaciones de mesas",
       "active": "Activa",
       "inactive": "Inactiva",
       "summary": "{{tables}} ({{min}}–{{max}} comensales)",
@@ -1549,7 +1550,7 @@
       "createdTitle": "Nueva reservación",
       "createdDescription": "{{name}} — {{time}}",
       "cancelledTitle": "Reservación cancelada",
-      "cancelledDescription": "Se canceló la reservación de {{name}}"
+      "cancelledDescription": "Se canceló la reservación de {{name}} para {{time}}"
     }
   },
   "newReservation": {
@@ -1952,6 +1953,7 @@
       "emailRequired": "Escribe tu correo para que el restaurante pueda responderte.",
       "emailInvalid": "Escribe una dirección de correo completa, como nombre@ejemplo.com.",
       "dateRequired": "Elige la fecha que tienes en mente.",
+      "datePast": "Esa fecha ya pasó. Elige una posterior.",
       "rateLimited": "Demasiadas solicitudes en este momento. Espera un minuto y vuelve a enviarla.",
       "failed": "No se envió tu solicitud. Revisa los datos e inténtalo de nuevo.",
       "successHeading": "Solicitud enviada",
@@ -2008,6 +2010,7 @@
       "holdAnnounceTwoMinutes": "Quedan 2 minutos para completar tu reserva.",
       "holdAnnounceExpired": "Tu reserva temporal venció.",
       "summaryTitle": "Detalles de la reserva",
+      "welcomeBackPlain": "¡Bienvenido de nuevo, {{name}}!",
       "welcomeBack_ordinal_one": "¡Bienvenido de nuevo, {{name}}! Es tu visita n.º {{count}}.",
       "welcomeBack_ordinal_many": "¡Bienvenido de nuevo, {{name}}! Es tu visita n.º {{count}}.",
       "welcomeBack_ordinal_other": "¡Bienvenido de nuevo, {{name}}! Es tu visita n.º {{count}}.",
@@ -2130,6 +2133,7 @@
       "claimBannerBody": "¡Se liberó una cancelación! Completa tus datos abajo antes de que venza tu retención de 15 minutos.",
       "claimExpiredTitle": "El enlace venció",
       "claimExpiredBody": "Este enlace de cancelación ya venció o la mesa ya fue reclamada. Busca otro horario abajo.",
+      "claimFailedTitle": "No se pudo reclamar la mesa",
       "noGuaranteeNote": "Solicitar un aviso no garantiza una mesa. Es independiente de las mejoras confirmadas de reservación y de la lista de espera presencial de hoy.",
       "consentLabel": "Envíame una notificación si se libera una mesa",
       "consentDescription": "Solo te contactaremos por esta fecha y horario con un enlace de 15 minutos para reclamarla.",
@@ -5823,6 +5827,7 @@
       "title": "Memoria del chat",
       "description": "Notas que el asistente recuerda para ti en este local. Activa el modo incógnito en el chat para pausar la memoria y el historial.",
       "empty": "Aún no hay notas guardadas.",
+      "loadError": "No se pudieron cargar las notas",
       "addLabel": "Agregar una nota de memoria",
       "add": "Guardar nota",
       "editLabel": "Editar nota de memoria",
@@ -5837,6 +5842,7 @@
       "title": "Base de conocimiento del local",
       "description": "Políticas compartidas, preguntas frecuentes, notas del menú y guías de turno para este local. Las entradas marcadas como Visible para clientes pueden compartirse con los comensales; Solo personal permanece interno.",
       "empty": "Aún no hay entradas en la base de conocimiento.",
+      "loadError": "No se pudo cargar la base de conocimiento",
       "titleLabel": "Título de la entrada",
       "contentLabel": "Detalles",
       "editTitleLabel": "Editar título",
@@ -6639,6 +6645,7 @@
       "none": "No indicado",
       "timeWindow": "Horario",
       "decline": "Rechazar",
+      "proposalsLoadFailed": "No se pudieron cargar las propuestas",
       "declineDialogTitle": "Rechazar solicitud de evento",
       "declineDialogDescription": "¿Rechazar la solicitud de evento de {{guest}}? Se cerrarán las propuestas y reservas pendientes.",
       "declineCancel": "Cancelar",
@@ -6889,6 +6896,10 @@
     }
   },
   "commandPalette": {
+    "actionsGroup": "Acciones",
+    "navigationGroup": "Navegación",
+    "walkInGuest": "Cliente sin reservación",
+    "toggleTheme": "Cambiar tema",
     "quickGroup": "Comandos rápidos",
     "tonightLabel": "Tonight — ver resumen del servicio",
     "pauseOnlineLabel": "Pause online {{minutes}} min — pausar reservas en línea",
@@ -7095,7 +7106,8 @@
       "regionLabel": "Estado en vivo de mejoras de horario",
       "changedCount": "{{count}} movidas",
       "driftCount": "{{count}} editadas después",
-      "openChanges": "Ver cambios ({{count}})"
+      "openChanges": "Ver cambios ({{count}})",
+      "openChangesUnread": "Ver cambios"
     },
     "hostStand": {
       "regionLabel": "Avisos de mejora de horario para comensales",
@@ -7222,8 +7234,7 @@
     "status": {
       "open": "Abierto",
       "openingSoon": "Abre pronto",
-      "closed": "Cerrado",
-      "emergencyClosed": "Cierre de emergencia"
+      "closed": "Cerrado"
     },
     "stats": {
       "bookedCovers": "Cubiertos reservados",

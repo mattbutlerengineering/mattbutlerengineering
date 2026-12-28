@@ -47,11 +47,6 @@
       "count": 1
     }
   },
-  "e2e/walkin.spec.ts": {
-    "playwright/no-useless-not": {
-      "count": 2
-    }
-  },
   "src/hooks/useSSESync.tsx": {
     "react/jsx-no-constructed-context-values": {
       "count": 1

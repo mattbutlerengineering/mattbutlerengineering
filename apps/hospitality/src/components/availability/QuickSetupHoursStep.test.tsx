@@ -2,6 +2,9 @@ import { describe, expect, it, vi } from "vitest";
 import { render, screen, within } from "@testing-library/react";
 
 const tablesRead = vi.hoisted(() => vi.fn());
+vi.mock("../../hooks/useTableCombinations.js", () => ({
+  useTableCombinations: () => ({ data: [] }),
+}));
 vi.mock("../../hooks/useTables.js", () => ({
   useTables: (params: unknown) => {
     tablesRead(params);

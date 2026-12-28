@@ -14,6 +14,7 @@ import {
 import type { ClosureImpact, ClosureImpactGroup, ClosureImpactReservation } from "@mbe/types";
 import { useVenueFormat } from "../../hooks/useVenueFormat.js";
 import { clockHourOfInstant } from "../../utils/clock-hour.js";
+import { formatCurrencyFromCents } from "../../utils/format.js";
 import { actionsFor, unmovable, type ChoiceMap, type GroupChoice } from "./close-draft.js";
 import { CloseNoticePreview } from "./CloseNoticePreview.js";
 import styles from "./CloseDialog.module.css";
@@ -97,7 +98,7 @@ function GroupBlock(props: {
             <Text as="span" variant="body" color="primary">
               {bookingText(r)}
               {r.deposit
-                ? ` · ${t("availability.close.step2.deposit", { amount: format.formatMoney(r.deposit.amountCents) })}`
+                ? ` · ${t("availability.close.step2.deposit", { amount: formatCurrencyFromCents(r.deposit.amountCents, r.deposit.currency, format.locale) })}`
                 : ""}
               {r.runsIntoClosure ? ` · ${t("availability.close.step2.runsInto")}` : ""}
               {moveNote(r, action)}

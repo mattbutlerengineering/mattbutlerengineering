@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } 
 import { useTranslation } from "react-i18next";
 import { Link, Navigate, useLocation, useNavigate, useSearchParams } from "react-router";
 import { Skeleton, SkeletonGroup, Stack, Text } from "@mattbutlerengineering/rialto";
-import { resolveDayV2 } from "@mbe/availability";
+import { regularScheduleOn, resolveDayV2 } from "@mbe/availability";
 import { useVenue } from "../contexts/VenueContext.js";
 import { useAvailabilityDays } from "../hooks/useAvailability.js";
 import { useAvailabilityConfigV2 } from "../hooks/useAvailabilityV2.js";
@@ -332,9 +332,7 @@ function AvailabilityContent({ rootRef }: { readonly rootRef: RefObject<HTMLDivE
       { replace: true }
     );
   }, [tab, searchParams, setSearchParams]);
-  const regularSchedule = config.data?.config.weeklySchedules.find(
-    (s) => s.isDefault && !s.archivedAt
-  );
+  const regularSchedule = config.data && regularScheduleOn(config.data.config, today);
   const headerActions =
     isManager && !config.data && config.error ? null : (
       <AvailabilityHeaderActions

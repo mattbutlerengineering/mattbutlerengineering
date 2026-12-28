@@ -21,7 +21,13 @@ vi.mock("../../hooks/useAgentAutonomy.js", () => ({
   }),
 }));
 
-const mockUseAgentMemoryNotes = vi.fn(() => ({
+interface NotesQuery {
+  data?: { id: string; content: string }[];
+  isLoading: boolean;
+  error?: Error;
+  refetch?: () => void;
+}
+const mockUseAgentMemoryNotes = vi.fn((): NotesQuery => ({
   data: [{ id: "m1", content: "Seat VIPs in booth 4" }],
   isLoading: false,
 }));
@@ -35,6 +41,21 @@ vi.mock("../../hooks/useAgentMemory.js", () => ({
 }));
 
 describe("ChatScopePopover (#13632)", () => {
+  it("says the notes could not be loaded instead of that there are none (#14509)", async () => {
+    const refetch = vi.fn();
+    mockUseAgentMemoryNotes.mockReturnValueOnce({
+      data: undefined,
+      isLoading: false,
+      error: new Error("offline"),
+      refetch,
+    });
+    render(<ChatScopePopover onOpenSettings={vi.fn()} />);
+    expect(screen.getByText("Couldn't load memory notes")).toBeInTheDocument();
+    expect(screen.queryByText("No saved memory notes yet.")).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Retry" }));
+    expect(refetch).toHaveBeenCalled();
+  });
+
   it("does not show the empty-notes message while memory notes are still loading", () => {
     mockUseAgentMemoryNotes.mockReturnValueOnce({ data: [], isLoading: true });
 

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router";
@@ -166,6 +166,59 @@ describe("CommandPalette deterministic Tier 0 quick commands (#12945)", () => {
     const summaryDialog = await screen.findByRole("dialog", { name: /tonight's service/i });
     expect(summaryDialog).toHaveTextContent(/6/);
     expect(summaryDialog).toHaveTextContent(/2/);
+  });
+
+  it("does not count a table staff have blocked as open", async () => {
+    mockApi.tables.list.mockResolvedValue({
+      data: ["t1", "t2", "t3"].map((id) => ({ id, name: id, status: "AVAILABLE", capacity: 4 })),
+    });
+    mockApi.availability.getConfigV2.mockResolvedValue({
+      version: 7,
+      config: {
+        venueServices: [],
+        weeklySchedules: [],
+        weeklyScheduleServices: [],
+        dateExceptions: [],
+        availabilityBlocks: [
+          {
+            id: "blk-1",
+            targetKind: "table",
+            tableIds: ["t2"],
+            startsOn: "2020-01-01",
+            endsOn: null,
+            repeatWeekdays: [],
+            excludedDates: [],
+            window: null,
+            source: "manual",
+          },
+        ],
+        availabilityBlockTables: [],
+      },
+    });
+    const user = userEvent.setup();
+    renderPalette();
+
+    await user.type(screen.getByRole("combobox"), "tonight");
+    await user.click(await screen.findByRole("option", { name: /tonight/i }));
+
+    const dialog = await screen.findByRole("dialog", { name: /tonight's service/i });
+    expect(dialog).toHaveTextContent("Open tables2");
+  });
+
+  it("shows an unknown figure, never 0, for a read that failed (#14460)", async () => {
+    mockApi.briefing.list.mockRejectedValue(new Error("offline"));
+    const user = userEvent.setup();
+    renderPalette();
+
+    await user.type(screen.getByRole("combobox"), "tonight");
+    await user.click(await screen.findByRole("option", { name: /tonight/i }));
+
+    const dialog = await screen.findByRole("dialog", { name: /tonight's service/i });
+    expect(within(dialog).getByLabelText("Covers, unavailable")).toHaveTextContent("—");
+    expect(within(dialog).getByLabelText("Bookings, unavailable")).toHaveTextContent("—");
+    // The reads that worked still show their figure.
+    expect(dialog).toHaveTextContent("Open tables1");
+    expect(dialog).toHaveTextContent("Waiting1");
   });
 
   it("executes 'clean T4' locally with no delay and without calling /api/gen/agent and confirms via toast", async () => {

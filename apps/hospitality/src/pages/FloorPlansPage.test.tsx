@@ -290,6 +290,19 @@ describe("FloorPlansPage", () => {
     expect(screen.getByText("Updated 01/15/2026")).toBeDefined();
   });
 
+  it("dates a change on the venue's day, not the UTC one (#14490)", async () => {
+    vi.mocked(useVenue).mockReturnValue({
+      selectedVenueId: "venue-1",
+      selectedVenue: { ianaTimezone: "America/Los_Angeles", currencyCode: "USD" },
+    } as unknown as ReturnType<typeof useVenue>);
+    mockFloorPlansList.mockResolvedValue({
+      data: [{ ...mockFloorPlan, updatedAt: "2026-01-16T01:00:00Z" }],
+    });
+    renderPage();
+
+    expect(await screen.findByText("Updated 01/15/2026")).toBeInTheDocument();
+  });
+
   it("truncates a 120-character plan name and meta lines, keeping the full value in title", async () => {
     const longName = "North Terrace Private Dining Room ".repeat(4).trim().slice(0, 120);
     expect(longName).toHaveLength(120);

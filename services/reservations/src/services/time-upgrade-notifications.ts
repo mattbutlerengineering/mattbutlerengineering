@@ -295,13 +295,18 @@ export function buildTimeUpgradeNoticeContent(input: {
     input.venueTimezone,
     input.serviceDate
   );
-  const serviceDateDisplay = formatServiceDate(input.serviceDate);
+  // The day the guest arrives: a time after midnight falls on the day after its service date.
+  const serviceDateDisplay = formatServiceDate(newLocal.date);
+  const previousText =
+    previousLocal.date === newLocal.date
+      ? previousLocal.displayWithZone
+      : `${previousLocal.displayWithZone} (${formatServiceDate(previousLocal.date)})`;
   const safeManageUrl = sanitizeUrl(input.manageUrl);
 
   const subject = `Updated time: ${input.venueName} on ${serviceDateDisplay}`;
   const safeVenue = escapeHtml(input.venueName);
   const safeDate = escapeHtml(serviceDateDisplay);
-  const safeOld = escapeHtml(previousLocal.displayWithZone);
+  const safeOld = escapeHtml(previousText);
   const safeNew = escapeHtml(newLocal.displayWithZone);
   const greeting = input.guestName ? `Hi ${escapeHtml(input.guestName)},` : "Hello,";
 
@@ -320,7 +325,7 @@ export function buildTimeUpgradeNoticeContent(input: {
     .filter(Boolean)
     .join("\n");
 
-  const smsBase = `${input.venueName}: reservation moved for ${serviceDateDisplay} (party of ${input.partySize}) from ${previousLocal.displayWithZone} to ${newLocal.displayWithZone}.`;
+  const smsBase = `${input.venueName}: reservation moved for ${serviceDateDisplay} (party of ${input.partySize}) from ${previousText} to ${newLocal.displayWithZone}.`;
   // Never truncate the manage link.
   const smsBody = safeManageUrl ? `${smsBase} Manage: ${safeManageUrl}` : smsBase;
 

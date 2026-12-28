@@ -1088,7 +1088,6 @@ export async function mockApi(page: Page, options?: MockApiOptions): Promise<Sse
         openDepositExposureCents: 0,
         openDepositCount: 0,
         lostDemandMissesToday: 0,
-        emergencyClosedCount: 0,
       },
       venues: [],
     });
@@ -1323,7 +1322,7 @@ export async function mockApi(page: Page, options?: MockApiOptions): Promise<Sse
     const first = fixture.data[0] ?? {};
     const tableId = typeof body.tableId === "string" ? body.tableId : (first.tableId as string);
     // A picked returning guest arrives as `guestId`; the service answers with the linked guest's
-    // summary, which the timeline block turns into its visit ordinal ("12th visit").
+    // summary, which the timeline block turns into its visit ordinal ("13th visit").
     const guests = JSON.parse(loadFixture("guests-list")) as {
       data: Array<Record<string, unknown>>;
     };

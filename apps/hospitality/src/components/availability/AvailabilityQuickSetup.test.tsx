@@ -15,6 +15,9 @@ vi.mock("../../hooks/useAvailabilityV2.js", () => ({
 vi.mock("../../hooks/useAvailability.js", () => ({
   useRevertAvailabilityChange: () => ({ mutateAsync: revertAsync }),
 }));
+vi.mock("../../hooks/useTableCombinations.js", () => ({
+  useTableCombinations: () => ({ data: [] }),
+}));
 vi.mock("../../hooks/useTables.js", () => ({
   useTables: () => ({ data: [], isLoading: false, error: null, refetch: vi.fn() }),
 }));

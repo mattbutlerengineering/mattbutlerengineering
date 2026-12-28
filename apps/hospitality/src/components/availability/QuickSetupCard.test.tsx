@@ -3,6 +3,9 @@ import { render, screen, fireEvent, waitFor, within } from "@testing-library/rea
 import { axe } from "vitest-axe";
 import { QuickSetupCard } from "./QuickSetupCard.js";
 
+vi.mock("../../hooks/useTableCombinations.js", () => ({
+  useTableCombinations: () => ({ data: [] }),
+}));
 vi.mock("../../hooks/useTables.js", () => ({
   useTables: () => ({ data: [], isLoading: false, error: null, refetch: vi.fn() }),
 }));

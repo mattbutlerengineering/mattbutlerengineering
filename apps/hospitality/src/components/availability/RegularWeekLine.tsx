@@ -1,12 +1,13 @@
 import { useId, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button, Text } from "@mattbutlerengineering/rialto";
-import { addDays, localDateTimeOf, resolveDaySummaryV2, weekdayIndexOf } from "@mbe/availability";
+import { localDateTimeOf } from "@mbe/availability";
 import type { AvailabilityConfigV2 } from "@mbe/types";
 import { useVenueFormat } from "../../hooks/useVenueFormat.js";
 import { minuteText } from "./closure-band.js";
 import { serviceCloseChangeText, serviceHoursText } from "./service-hours.js";
 import {
+  lineHoursOn,
   regularWeekLine,
   upcomingRegularWeek,
   type LineHours,
@@ -38,34 +39,18 @@ export function RegularWeekLine({ config, timeZone, now }: RegularWeekLineProps)
   const line = useMemo(() => regularWeekLine(config, todayDate), [config, todayDate]);
   const upcoming = useMemo(() => upcomingRegularWeek(config, todayDate), [config, todayDate]);
 
-  const rows = useMemo(() => {
-    if (!open) return [];
-    const today = localDateTimeOf(now, timeZone).date;
-    const from = addDays(today, -((weekdayIndexOf(today) + 6) % 7));
-    const weeklyOnly: AvailabilityConfigV2 = {
-      ...config,
-      dateExceptions: [],
-      availabilityBlocks: [],
-      availabilityBlockTables: [],
-    };
-    const byWeekday = new Map(
-      Array.from({ length: 7 }, (_, i) => {
-        const d = addDays(from, i);
-        const day = resolveDaySummaryV2({ timezone: timeZone, config: weeklyOnly }, d);
-        return [weekdayIndexOf(d), day.services] as const;
-      })
-    );
-    return WEEK_DISPLAY_ORDER.map((weekday) => ({
-      weekday,
-      lines: (byWeekday.get(weekday) ?? []).map((s) =>
-        t("availability.quickSetup.strip.span", {
-          name: s.name,
-          first: minuteText(s.opensAt, t, format),
-          last: minuteText(s.lastSeatingAt, t, format),
-        })
-      ),
-    }));
-  }, [open, config, timeZone, now, t, format]);
+  const rows = !open
+    ? []
+    : WEEK_DISPLAY_ORDER.map((weekday) => ({
+        weekday,
+        lines: lineHoursOn(line, weekday).map((s) =>
+          t("availability.quickSetup.strip.span", {
+            name: s.name,
+            first: minuteText(s.opensAt, t, format),
+            last: minuteText(s.lastSeatingAt, t, format),
+          })
+        ),
+      }));
 
   if (line.services.length === 0) return null;
 

@@ -14,6 +14,7 @@ const mockPrisma = vi.hoisted(() => ({
   venue: { findUnique: vi.fn() },
   reservationEvent: { findMany: vi.fn() },
   tableEvent: { findMany: vi.fn() },
+  table: { findMany: vi.fn() },
   availabilityChange: { findMany: vi.fn() },
 }));
 
@@ -283,6 +284,54 @@ describe("listActivity", () => {
     expect(resQuery?.select?.reservation?.select).not.toHaveProperty("guestName");
     expect(resQuery?.select?.reservation?.select).not.toHaveProperty("guestEmail");
     expect(resQuery?.select?.reservation?.select).not.toHaveProperty("guestPhone");
+  });
+
+  it("labels each past reservation event with the table it happened on", async () => {
+    const event = (id: string, minute: number, kind: string, from: unknown, to: unknown) => ({
+      id,
+      reservationId: "res-1",
+      kind,
+      actorType: "staff",
+      actorId: "staff-1",
+      actedVia: null,
+      fromState: from,
+      toState: to,
+      createdAt: new Date(Date.UTC(2026, 11, 25, 20, minute)),
+      reservation: {
+        date: new Date("2026-12-25T00:00:00.000Z"),
+        startTime: new Date("2026-12-25T22:00:00.000Z"),
+        partySize: 2,
+        tableId: "tbl-5",
+        table: { name: "Table 5", tableNumber: "5", floorPlanId: "fp-1" },
+      },
+    });
+    const on = (tableId: string) => ({ tableId, partySize: 2 });
+    mockPrisma.reservationEvent.findMany.mockResolvedValue([
+      event("rev-3", 3, "moved", on("tbl-5"), on("tbl-5")),
+      event("rev-2", 2, "moved", on("tbl-1"), on("tbl-5")),
+      event("rev-1", 1, "created", null, on("tbl-1")),
+    ]);
+    mockPrisma.table.findMany.mockResolvedValue([
+      { id: "tbl-1", name: "Table 1", tableNumber: "1", floorPlanId: "fp-2" },
+    ]);
+
+    const result = await listActivity({ venueId: "venue-a", userSub: "user-1", isAdmin: false });
+
+    expect(result.kind).toBe("ok");
+    if (result.kind !== "ok") return;
+    expect(result.data.items.map((item) => item.summary)).toEqual([
+      "Reservation moved (party of 2) · 5",
+      "Reservation moved to 5",
+      "Reservation created for party of 2 · 1",
+    ]);
+    expect(result.data.items[2]?.detail).toMatchObject({
+      tableId: "tbl-1",
+      tableNumber: "1",
+      floorPlanId: "fp-2",
+    });
+    expect(mockPrisma.table.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { venueId: "venue-a", id: { in: ["tbl-1"] } } })
+    );
   });
 
   it("paginates deterministically with exact keyset tie-breaking on (occurredAt, id)", async () => {

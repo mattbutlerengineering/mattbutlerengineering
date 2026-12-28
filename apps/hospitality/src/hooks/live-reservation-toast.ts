@@ -8,20 +8,22 @@ export function liveReservationToast(
   type: LiveToastEvent,
   reservation: Reservation,
   t: TFunction,
-  formatTime: (iso: string) => string
+  /** Names the day too: a live notice may be about any date, not only tonight. */
+  formatWhen: (iso: string) => string
 ): { title: string; description: string } {
   const name = reservation.guestName ?? t("reservations.guestFallback");
+  const time = formatWhen(reservation.startTime);
   if (type === "reservation:created") {
     return {
       title: t("reservations.live.createdTitle"),
       description: t("reservations.live.createdDescription", {
         name,
-        time: formatTime(reservation.startTime),
+        time,
       }),
     };
   }
   return {
     title: t("reservations.live.cancelledTitle"),
-    description: t("reservations.live.cancelledDescription", { name }),
+    description: t("reservations.live.cancelledDescription", { name, time }),
   };
 }

@@ -510,7 +510,7 @@ export function usePlaygroundSession(options?: UsePlaygroundSessionOptions): Pla
     // A failed node refine is retried as a node refine on the same spec; a
     // whole-spec resubmit would replace the user's UI with a subtree.
     const nodeRefine = nodeRefineRef.current;
-    if (nodeRefine) {
+    if (nodeRefine && !activeEntry) {
       const recoverableError = refineError ?? (error && !isTransportError(error) ? error : null);
       sendNodeRefine(
         nodeRefine.base,
@@ -527,10 +527,12 @@ export function usePlaygroundSession(options?: UsePlaygroundSessionOptions): Pla
     heldIdRef.current = null;
     setHeldId(null);
     rememberPendingPrompt(retryPrompt);
-    const recoverableError = validationError ?? (error && !isTransportError(error) ? error : null);
+    // A history entry is not the last live run, so that run's error and spec are not its context.
+    const recoverableError = activeEntry
+      ? null
+      : (validationError ?? (error && !isTransportError(error) ? error : null));
     setRawPrompt(retryPrompt);
     promptRef.current = retryPrompt;
-    // A history entry is not the last live submit, so that submit's spec is not its context.
     if (activeEntry) refineSpecRef.current = null;
     const refineSpec = refineSpecRef.current;
     const promptWithContext = refineSpec

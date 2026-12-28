@@ -55,6 +55,10 @@ Required: `DATABASE_URL`. Required in prod: `AUTH_AUTHORITY`, `AUTH_AUDIENCE`, `
 
 Canonical slug: **`demo-bistro`** (`DEMO_VENUE_SLUG` in `src/services/demo-venue.ts`). Idempotent one-shot seeder (not part of `migrate.sh`): `node --conditions production dist/scripts/seed-demo-venue.js` (dev: `pnpm db:seed-demo-venue`).
 
+## Guest phone backfill
+
+`node --conditions production dist/scripts/merge-guest-phones.js` (#14314) rewrites guest phones stored before normalisation and merges profiles that share a number. Dry run by default. `--apply` deletes the absorbed profiles and cannot be undone: take a backup, check each `merged` entry of the dry run, run it while no venue is open, and save the applied report (the only record of what went where). First check that no reservation has a guest but no `venue_id`: row-level security hides those, so they would lose their guest. Profiles that may be different people are listed under `review` and left alone.
+
 ## Related Docs
 
 - [SSE Documentation](../../apps/hospitality/docs/ARCHITECTURE.md#pattern-3-real-time-sse)

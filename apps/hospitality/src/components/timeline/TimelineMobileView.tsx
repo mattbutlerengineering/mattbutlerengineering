@@ -5,6 +5,7 @@ import { Button, Card, Stack, StatusLED, Text, Tag } from "@mattbutlerengineerin
 import { useVenueFormat } from "../../hooks/useVenueFormat.js";
 import { minutesOfDayIn } from "../../utils/service-day.js";
 import { RESERVATION_STATUS_KEYS } from "./status-keys.js";
+import { reservationTableNames } from "./seat-guest.js";
 import styles from "./TimelineMobileView.module.css";
 
 export type StatusFilter = "ALL" | "CONFIRMED" | "PENDING" | "CANCELLED";
@@ -41,7 +42,7 @@ function statusVariant(status: Reservation["status"]): "default" | "accent" | "s
 
 interface ReservationCardProps {
   reservation: Reservation;
-  table: Table | undefined;
+  tables: readonly Table[];
   onClick: (reservation: Reservation) => void;
   isSelected: boolean;
   /** A fact about the floor, not the booking (ux Decision a): the page derives it. */
@@ -50,7 +51,7 @@ interface ReservationCardProps {
 
 function ReservationCard({
   reservation,
-  table,
+  tables,
   onClick,
   isSelected,
   seated,
@@ -58,7 +59,12 @@ function ReservationCard({
   const fmt = useVenueFormat();
   const { t } = useTranslation();
   const guest = reservation.guestName || t("timeline.guest");
-  const tableLabel = table?.tableNumber || table?.name || t("timeline.mobile.unassigned");
+  const tableNames = reservationTableNames(
+    reservation,
+    tables,
+    (table) => table.tableNumber || table.name
+  );
+  const tableLabel = tableNames || t("timeline.mobile.unassigned");
   const timeLabel = `${fmt.formatTime(reservation.startTime)} – ${fmt.formatTime(reservation.endTime)}`;
   const guestsLabel = t("timeline.guests", { count: reservation.partySize });
   const statusLabel = t(RESERVATION_STATUS_KEYS[reservation.status]);
@@ -66,7 +72,7 @@ function ReservationCard({
   // `{" "}` text nodes between siblings keep axe from gluing them ("Doe7"); in flex containers
   // whitespace-only text is not rendered, so layout is unchanged.
   // The visible table text is a bare "1"; say what it is, after the visible run, once assigned.
-  const tableContext = table ? t("timeline.mobile.tableContext", { table: tableLabel }) : null;
+  const tableContext = tableNames ? t("timeline.mobile.tableContext", { table: tableLabel }) : null;
   const spokenLabel = t("timeline.mobile.cardLabel", {
     guest,
     time: timeLabel,
@@ -139,12 +145,6 @@ export function TimelineMobileView({
   const { t } = useTranslation();
   const [activeFilter, setActiveFilter] = useState<StatusFilter>("ALL");
 
-  const tableMap = useMemo(() => {
-    const m = new Map<string, Table>();
-    for (const t of tables) m.set(t.id, t);
-    return m;
-  }, [tables]);
-
   const filtered = useMemo(() => {
     if (activeFilter === "ALL") return reservations;
     return reservations.filter((r) => {
@@ -155,7 +155,8 @@ export function TimelineMobileView({
     });
   }, [reservations, activeFilter]);
 
-  // Group by 30-min slot key, sorted chronologically
+  // Group by 30-min slot key. Groups keep the order of their first arrival, so a slot after midnight
+  // ends the night (ADR-029).
   const slots = useMemo(() => {
     const grouped = new Map<string, { label: string; reservations: Reservation[] }>();
     const sorted = [...filtered].sort(
@@ -168,11 +169,7 @@ export function TimelineMobileView({
       }
       grouped.get(key)!.reservations.push(r);
     }
-    return Array.from(grouped.entries()).sort(([a], [b]) => {
-      const [ah, am] = a.split(":").map(Number);
-      const [bh, bm] = b.split(":").map(Number);
-      return ah! * 60 + (am ?? 0) - (bh! * 60 + (bm ?? 0));
-    });
+    return Array.from(grouped.entries());
   }, [filtered, timeZone, formatLocalTime]);
 
   return (
@@ -204,7 +201,7 @@ export function TimelineMobileView({
                 <ReservationCard
                   key={r.id}
                   reservation={r}
-                  table={tableMap.get(r.tableId)}
+                  tables={tables}
                   onClick={onReservationClick}
                   isSelected={r.id === selectedReservationId}
                   seated={seatedIds?.has(r.id) ?? false}

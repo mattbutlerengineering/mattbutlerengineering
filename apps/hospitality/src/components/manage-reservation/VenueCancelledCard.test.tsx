@@ -3,7 +3,8 @@ import { act, render, screen, waitFor, fireEvent } from "@testing-library/react"
 import { axe } from "vitest-axe";
 import { ApiClientError } from "@mbe/api-client";
 import type { ManagedVenueCancellation } from "@mbe/api-client";
-import { VenueCancelledCard } from "./VenueCancelledCard.js";
+import { VenueCancelledCard, type VenueCancelledCardProps } from "./VenueCancelledCard.js";
+import { formatCalendarDate, formatInstant, formatTimeIn } from "../../utils/format.js";
 
 const rebookManaged = vi.fn();
 vi.mock("../../hooks/usePublicApiClient.js", () => ({
@@ -24,9 +25,15 @@ const format = {
   formatInstant: (v: string | number | Date) => `I(${String(v)})`,
 };
 
+const FORMAT_NY: VenueCancelledCardProps["format"] = {
+  formatTime: (iso) => formatTimeIn(iso, "America/New_York"),
+  formatCalendarDate: (date, options) => formatCalendarDate(date, options),
+  formatInstant: (value, options) => formatInstant(value, options, "en-US", "America/New_York"),
+};
+
 function renderCard(
   cancellation: ManagedVenueCancellation,
-  extra: { preferredOfferId?: string } = {}
+  extra: Partial<Pick<VenueCancelledCardProps, "preferredOfferId" | "format">> = {}
 ) {
   const onRefresh = vi.fn().mockResolvedValue(undefined);
   const onRebooked = vi.fn();
@@ -65,6 +72,21 @@ describe("VenueCancelledCard", () => {
     expect(screen.getByText("Your reservation was cancelled")).toBeDefined();
     expect(screen.getByText(/deposit has been refunded/i)).toBeDefined();
     expect(screen.getAllByRole("button", { name: /^Rebook/ })).toHaveLength(3);
+  });
+
+  it("names the day the guest arrives for a time after midnight (#14459)", () => {
+    renderCard(
+      {
+        refundStatus: "none",
+        closureDate: "2026-06-04",
+        closureMessage: null,
+        // Saturday 12:30 AM in New York, on Friday's service.
+        offers: [{ id: "late", date: "2026-06-05", startTime: "2026-06-06T04:30:00.000Z" }],
+        rebooked: null,
+      },
+      { format: FORMAT_NY }
+    );
+    expect(screen.getByRole("button", { name: /Sat, Jun 6.*12:30/ })).toBeDefined();
   });
 
   it("names the closure date and quotes the venue's message as text", () => {

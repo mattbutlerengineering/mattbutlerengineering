@@ -158,7 +158,7 @@ export function VenueCancelledCard({
                 onClick={() => void rebook(offer)}
               >
                 {t("manageReservation.venueCancelled.rebook", {
-                  date: format.formatCalendarDate(offer.date, DATE_FIELDS),
+                  date: format.formatInstant(offer.startTime, DATE_FIELDS),
                   time: format.formatTime(offer.startTime),
                   count: clockHourOfInstant(offer.startTime, format),
                 })}

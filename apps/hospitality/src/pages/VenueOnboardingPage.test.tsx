@@ -8,6 +8,9 @@ import { OnboardingWizardProvider } from "../components/venue-onboarding/Onboard
 import { generateSlug } from "../components/venue-onboarding/generate-slug";
 
 // The hours step's local strip makes no tables read; no query client is mounted here.
+vi.mock("../hooks/useTableCombinations.js", () => ({
+  useTableCombinations: () => ({ data: [] }),
+}));
 vi.mock("../hooks/useTables.js", () => ({
   useTables: () => ({ data: undefined, isLoading: false, error: null, refetch: vi.fn() }),
 }));

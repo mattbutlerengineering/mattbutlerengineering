@@ -10,7 +10,7 @@
  *     2. Tighter party-size fit `(targetTableMaxCovers - partySize)` (ascending)
  *     3. Lexicographic `authorizationId` (ascending, never Guest PII)
  * - Every move runs through `bookSlot` under the venue share lock and per-table advisory lock,
- *   re-verifying venue mode, emergency close, timezone, duplicate event, stale opening,
+ *   re-verifying venue mode, timezone, duplicate event, stale opening,
  *   authorization status/version/cutoff, reservation identity/version/terms, deposit absence,
  *   original & target table requirements, venue settings, duration, holds, pacing, buffers,
  *   closures, capacity, and booking window — with no `override`, no `movingFrom`, and no
@@ -212,7 +212,6 @@ export interface TimeUpgradeAuthorizationSnapshot {
 export interface TimeUpgradeVenueSnapshot {
   readonly id: string;
   readonly timeUpgradeMode: TimeUpgradeMode;
-  readonly hostEmergencyClose: boolean;
   readonly ianaTimezone: string;
   readonly settings: VenueSettings | null;
 }
@@ -226,7 +225,6 @@ export interface UpgradeCandidate {
 
 export type CommitTermsRejection =
   | "venue_paused"
-  | "venue_emergency_close"
   | "timezone_changed"
   | "auth_not_active"
   | "auth_opt_in_missing"
@@ -394,9 +392,6 @@ export function checkTimeUpgradeCommitTerms(input: {
 
   if (requireActiveMode && venue.timeUpgradeMode !== "ACTIVE") {
     return { ok: false, reason: "venue_paused" };
-  }
-  if (venue.hostEmergencyClose) {
-    return { ok: false, reason: "venue_emergency_close" };
   }
   if (venue.ianaTimezone !== auth.ianaTimezone) {
     return { ok: false, reason: "timezone_changed" };
@@ -832,7 +827,6 @@ async function evaluateOpeningInner(
     select: {
       id: true,
       timeUpgradeMode: true,
-      hostEmergencyClose: true,
       ianaTimezone: true,
       settings: true,
     },
@@ -844,7 +838,6 @@ async function evaluateOpeningInner(
   const venue: TimeUpgradeVenueSnapshot = {
     id: venueRow.id,
     timeUpgradeMode: venueRow.timeUpgradeMode,
-    hostEmergencyClose: venueRow.hostEmergencyClose,
     ianaTimezone: venueRow.ianaTimezone,
     settings: asVenueSettings(venueRow.settings),
   };
@@ -880,15 +873,6 @@ async function evaluateOpeningInner(
       moved: false,
       observed: false,
       reason: inserted ? staleReason : "duplicate_event_key",
-    };
-  }
-
-  if (venue.hostEmergencyClose) {
-    return {
-      outcome: "paused",
-      moved: false,
-      observed: false,
-      reason: "venue_emergency_close",
     };
   }
 
@@ -1139,7 +1123,6 @@ async function evaluateOpeningInner(
             select: {
               id: true,
               timeUpgradeMode: true,
-              hostEmergencyClose: true,
               ianaTimezone: true,
               settings: true,
             },
@@ -1147,10 +1130,6 @@ async function evaluateOpeningInner(
           if (!lockedVenueRow || lockedVenueRow.timeUpgradeMode !== "ACTIVE") {
             state.abort = { kind: "paused", reason: "venue_paused" };
             return { code: "CONFLICT", message: "Time upgrades are paused" };
-          }
-          if (lockedVenueRow.hostEmergencyClose) {
-            state.abort = { kind: "paused", reason: "venue_emergency_close" };
-            return { code: "CONFLICT", message: "Venue is emergency closed" };
           }
 
           const existing = await tx.reservationTimeUpgradeOpeningEvent.findUnique({
@@ -1256,7 +1235,6 @@ async function evaluateOpeningInner(
             venue: {
               id: lockedVenueRow.id,
               timeUpgradeMode: lockedVenueRow.timeUpgradeMode,
-              hostEmergencyClose: lockedVenueRow.hostEmergencyClose,
               ianaTimezone: lockedVenueRow.ianaTimezone,
               settings: asVenueSettings(lockedVenueRow.settings),
             },

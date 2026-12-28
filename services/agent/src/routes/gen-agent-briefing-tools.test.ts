@@ -470,6 +470,14 @@ describe("get_briefing chat tool", () => {
     expect(JSON.stringify(result)).not.toContain("email");
   });
 
+  it("names every table of a party on joined tables (#14467)", async () => {
+    api.briefing.list.mockResolvedValue([entry({ joinedTableNames: ["Booth 2", "Booth 3"] })]);
+
+    const result = (await run({})) as { entries: Record<string, unknown>[] };
+
+    expect(result.entries[0]).toMatchObject({ table: "Booth 2 + Booth 3" });
+  });
+
   it("says plainly when the briefing is empty", async () => {
     api.briefing.list.mockResolvedValue([]);
 

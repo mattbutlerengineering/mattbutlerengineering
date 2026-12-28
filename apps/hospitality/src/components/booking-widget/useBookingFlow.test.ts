@@ -504,6 +504,22 @@ describe("useBookingFlow", () => {
       );
     }
 
+    it("pauses when the free table takes more than its seats (#14481)", async () => {
+      const fakeApi = makeFakeApi();
+      fakeApi.availability.getPublicTableMap.mockResolvedValue({
+        enabled: true,
+        tables: [{ ...freeTable, capacity: 1 }],
+      });
+      const { result } = renderBookingFlow(fakeApi);
+      act(() => result.current.actions.setSelectedDate("2026-05-20"));
+      await act(async () => result.current.actions.goToTimeSlot());
+      await act(async () => {
+        await result.current.actions.selectSlotAndHold(mockSlot);
+      });
+      expect(result.current.data.tableChoice?.tables).toHaveLength(1);
+      expect(fakeApi.holds.createForVenue).not.toHaveBeenCalled();
+    });
+
     it("pauses on the table choice when the venue enables it and a table is free", async () => {
       const fakeApi = makeFakeApi();
       fakeApi.availability.getPublicTableMap.mockResolvedValue({

@@ -49,6 +49,15 @@ describe("AgentMemoryCard (#12055)", () => {
     currentVenueId = "venue-1";
   });
 
+  it("says the notes could not be loaded instead of that there are none (#14509)", async () => {
+    mockList.mockRejectedValueOnce(new Error("offline")).mockResolvedValue([NOTE]);
+    renderCard();
+    expect(await screen.findByText("Couldn't load memory notes")).toBeInTheDocument();
+    expect(screen.queryByText("No saved memory notes yet.")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    expect(await screen.findByText("Seat VIPs on the patio")).toBeInTheDocument();
+  });
+
   it("lists, adds, edits, and deletes memory notes with confirmation", async () => {
     mockList.mockResolvedValue([NOTE]);
     mockCreate.mockResolvedValue({ ...NOTE, id: "mem_2", content: "Hold booth 4" });

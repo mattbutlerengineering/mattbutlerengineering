@@ -107,12 +107,21 @@ export function computeWaitlistStats(entries: readonly WaitlistEntry[]): Waitlis
   };
 }
 
-export function computeDepositStats(deposits: readonly Deposit[]): DepositStats {
+export function computeDepositStats(
+  deposits: readonly Deposit[],
+  reservations: readonly Reservation[]
+): DepositStats {
   if (deposits.length === 0) return FALLBACK_DEPOSIT_STATS;
 
+  // A deposit never paid stays `pending` after its booking is gone (same rule as the group dashboard).
+  const stillOn = new Set(
+    reservations.filter((r) => r.status === "PENDING" || r.status === "CONFIRMED").map((r) => r.id)
+  );
+
   return {
-    depositAtRiskCount: deposits.filter((d) => d.status === "pending" || d.status === "held")
-      .length,
+    depositAtRiskCount: deposits.filter(
+      (d) => d.status === "held" || (d.status === "pending" && stillOn.has(d.reservationId))
+    ).length,
     noShowExposureCents: deposits
       .filter((d) => d.status === "forfeited")
       .reduce((sum, d) => sum + d.amountCents, 0),
@@ -158,7 +167,7 @@ export function useDashboardStatsQuery(): UseDashboardStatsQueryResult {
   const stats: DashboardStats = {
     ...computeStatsFromReservations(reservations),
     ...computeWaitlistStats(waitlistEntries),
-    ...computeDepositStats(deposits),
+    ...computeDepositStats(deposits, reservations),
   };
 
   return {

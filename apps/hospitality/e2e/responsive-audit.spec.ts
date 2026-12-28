@@ -157,7 +157,7 @@ function briefingEntry(id: string, start: string, end: string, guestName: string
       notes: null,
       staffNotes: [],
       communicationPreference: null,
-      visitCount: 1,
+      visitCount: 0,
       dietaryRestrictions: null,
       tags: [],
     },

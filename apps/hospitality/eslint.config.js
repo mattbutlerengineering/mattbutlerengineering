@@ -73,6 +73,28 @@ export default [
     rules: { "mbe-local/no-literal-ui-strings": "error" },
   },
   {
+    // The palette builds its entries as objects, where no-literal-ui-strings does
+    // not look (#14541).
+    files: ["src/hooks/use-command-palette.ts"],
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        {
+          selector: "Property[key.name=/^(label|group)$/] > Literal.value",
+          message: "Palette text is shown to staff: render it with t().",
+        },
+        {
+          selector: "ReturnStatement > ArrayExpression > Literal",
+          message: "Palette group names are shown to staff: render them with t().",
+        },
+        {
+          selector: "LogicalExpression > Literal.right",
+          message: "Palette group names are shown to staff: render them with t().",
+        },
+      ],
+    },
+  },
+  {
     // An error Alert with no title is thin (packages/rialto/docs/components/Alert.md
     // § Accessibility: the icon is aria-hidden, so meaning rides on the title
     // and body). See ALERT_TITLE_FILES above.
@@ -103,6 +125,13 @@ export default [
     // is out of scope for this change.
     files: ["src/components/venue-onboarding/generate-slug.ts"],
     rules: { "mbe-local/require-unicode-normalize-before-ascii-strip": "error" },
+  },
+  {
+    // `.date` on an API record is `YYYY-MM-DD`; printed as is it ignores the venue's
+    // formatting (the guest drawer's recent reservations, #14499).
+    files: ["src/**/*.tsx"],
+    ignores: ["**/*.test.tsx"],
+    rules: { "mbe-local/no-raw-calendar-date": "error" },
   },
   {
     // Playwright spec rules (#11913, ADR-056). Existing violations are

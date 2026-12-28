@@ -13,6 +13,9 @@ import { draftService } from "../availability/quick-setup-demo.fixture.js";
 import type { QuickSetupDraft } from "../availability/quick-setup-draft.js";
 
 // The Guest preview's tables read is switched off in the wizard (no venue yet); keep it inert here.
+vi.mock("../../hooks/useTableCombinations.js", () => ({
+  useTableCombinations: () => ({ data: [] }),
+}));
 vi.mock("../../hooks/useTables.js", () => ({
   useTables: () => ({ data: undefined, isLoading: false, error: null, refetch: vi.fn() }),
 }));

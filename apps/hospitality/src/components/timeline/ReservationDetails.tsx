@@ -9,6 +9,7 @@ import { useVenueFormat } from "../../hooks/useVenueFormat.js";
 import {
   RESERVATION_EDIT_TEST_ID,
   findReservationTable,
+  reservationTableNames,
   occupiedCaption,
   statusWord,
   useSeatGuest,
@@ -78,6 +79,7 @@ export function ReservationDetails({
   const fmt = useVenueFormat();
   const { t } = useTranslation();
   const table = findReservationTable(reservation, tables);
+  const tableNames = reservationTableNames(reservation, tables);
   const preferredSectionName = reservation.preferredSectionId
     ? sectionNames?.get(reservation.preferredSectionId)
     : undefined;
@@ -155,8 +157,8 @@ export function ReservationDetails({
           {t("timeline.details.table")}
         </Text>
         <Text variant="body" as="div">
-          {table ? (
-            table.name
+          {tableNames ? (
+            tableNames
           ) : (
             <>
               <Text as="span" aria-hidden="true">
