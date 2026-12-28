@@ -14,6 +14,8 @@ export interface CancelOutcome {
   guestMessage: string | null;
   /** The language the guest booked in; a rebooking keeps it. */
   locale: GuestNoticeLocale;
+  /** The booking was for a named experience, which a one-tap time cannot book. */
+  experience: boolean;
 }
 
 export interface RebookDeps {

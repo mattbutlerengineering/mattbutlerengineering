@@ -111,6 +111,8 @@ export async function loadVenueCancellation(
   if (await deps.requiresDeposit(venueId, reservation)) {
     return { ...closure, offers: [], rebooked: null };
   }
+  // Nor does an experience: these times would book an ordinary table (#14401).
+  if (outcome.experience) return { ...closure, offers: [], rebooked: null };
   const offers = await currentOffers(reservation, venueId, now, deps);
   return { ...closure, offers, rebooked: null };
 }
@@ -160,6 +162,7 @@ export async function rebookVenueCancelled(
     return { ok: false, reason: "deposit-required" };
   }
 
+  if (outcome.experience) return { ok: false, reason: "offer-unavailable" };
   const offers = await currentOffers(reservation, venueId, now, deps);
   const offer = offers.find((o) => o.id === offerId);
   if (!offer) return { ok: false, reason: "offer-unavailable" };

@@ -2412,7 +2412,7 @@
       "rebooking": "Réservation en cours…",
       "rebooked": "Votre réservation est confirmée pour le {{when}}.",
       "viewRebooked": "Voir votre nouvelle réservation",
-      "noOffers": "Aucune heure n'est disponible dans les 14 prochains jours pour votre groupe. Choisissez une autre date.",
+      "noOffers": "Pour réserver de nouveau, choisissez une autre date et une autre heure.",
       "otherDates": "Autres dates et heures",
       "notice": {
         "taken": "Cette heure vient d'être prise. Voici les heures encore disponibles.",

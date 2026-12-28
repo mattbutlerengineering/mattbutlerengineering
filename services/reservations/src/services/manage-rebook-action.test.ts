@@ -112,6 +112,25 @@ describe("rebookVenueCancelled", () => {
     });
   });
 
+  it("offers no one-tap times for an experience, and books none as a plain table (#14401)", async () => {
+    const offer = await firstOffer(makeDeps());
+    const deps = makeDeps({
+      findCancelOutcome: vi.fn().mockResolvedValue({
+        id: "co_1",
+        refund: "done",
+        rebookedReservationId: null,
+        experience: true,
+      }),
+    });
+
+    expect((await loadVenueCancellation(original, "v1", NOW, deps))?.offers).toEqual([]);
+    await expect(rebookVenueCancelled(original, "v1", offer.id, NOW, deps)).resolves.toEqual({
+      ok: false,
+      reason: "offer-unavailable",
+    });
+    expect(deps.createHold).not.toHaveBeenCalled();
+  });
+
   it("books the offered slot with the original guest's name, email and phone, and links the outcome", async () => {
     const deps = makeDeps();
     const offer = await firstOffer(deps);

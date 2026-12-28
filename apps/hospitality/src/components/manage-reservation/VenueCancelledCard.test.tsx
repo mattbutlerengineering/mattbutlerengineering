@@ -135,6 +135,9 @@ describe("VenueCancelledCard", () => {
       rebooked: null,
     });
     expect(screen.queryByRole("button", { name: /^Rebook/ })).toBeNull();
+    // A deposit venue and an experience offer none either, with plenty of open times (#14401).
+    expect(screen.queryByText(/no open times/i)).toBeNull();
+    expect(screen.getByText("To book again, choose a new date and time.")).toBeDefined();
     const link = screen.getByRole("link", { name: /other dates and times/i });
     expect(link.getAttribute("href")).toBe(`${import.meta.env.BASE_URL}book/the-oak-table`);
   });

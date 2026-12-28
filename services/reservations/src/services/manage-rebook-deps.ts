@@ -49,7 +49,11 @@ export const defaultRebookDeps: RebookDeps = {
         dateException: { select: { guestMessage: true } },
         availabilityBlock: { select: { guestMessage: true } },
         reservation: {
-          select: { locale: true, deposit: { select: { stripePaymentIntentId: true } } },
+          select: {
+            locale: true,
+            experience: true,
+            deposit: { select: { stripePaymentIntentId: true } },
+          },
         },
       },
     });
@@ -61,6 +65,7 @@ export const defaultRebookDeps: RebookDeps = {
       rebookedReservationId: row.rebookedReservationId,
       guestMessage: outcomeGuestMessage(row),
       locale: resolveGuestNoticeLocale(row.reservation.locale),
+      experience: Boolean(row.reservation.experience),
     };
   },
   findRebooked: (reservationId) =>

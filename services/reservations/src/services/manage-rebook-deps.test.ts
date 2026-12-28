@@ -99,7 +99,11 @@ describe("defaultRebookDeps.findCancelOutcome", () => {
       rebookedReservationId: null,
       dateException: { guestMessage: "We're closed that night." },
       availabilityBlock: null,
-      reservation: { locale: "es-MX", deposit: { stripePaymentIntentId: "pi_1" } },
+      reservation: {
+        locale: "es-MX",
+        experience: { id: "golden" },
+        deposit: { stripePaymentIntentId: "pi_1" },
+      },
     });
 
     await expect(defaultRebookDeps.findCancelOutcome("res-1", "v1")).resolves.toEqual({
@@ -108,6 +112,7 @@ describe("defaultRebookDeps.findCancelOutcome", () => {
       rebookedReservationId: null,
       guestMessage: "We're closed that night.",
       locale: "es-MX",
+      experience: true,
     });
     expect(closureOutcomeFindFirst).toHaveBeenCalledWith({
       where: { reservationId: "res-1", venueId: "v1", action: "cancel" },
@@ -118,7 +123,11 @@ describe("defaultRebookDeps.findCancelOutcome", () => {
         dateException: { select: { guestMessage: true } },
         availabilityBlock: { select: { guestMessage: true } },
         reservation: {
-          select: { locale: true, deposit: { select: { stripePaymentIntentId: true } } },
+          select: {
+            locale: true,
+            experience: true,
+            deposit: { select: { stripePaymentIntentId: true } },
+          },
         },
       },
     });
