@@ -797,7 +797,7 @@ describe("TimelineGrid", () => {
       );
       const cell = css.match(/\.tableNameCell\s*\{[^}]*\}/)?.[0] ?? "";
       expect(cell).toMatch(/align-items:\s*flex-start;/);
-      expect(cell).toMatch(/padding-block-start:\s*\d+px;/);
+      expect(cell).toMatch(/padding-block-start:\s*calc\(var\(--rialto-space-xs\) - 1px\);/);
     });
 
     it("paints the now-line and its dot with the accent token, never the error token (xcut G)", () => {

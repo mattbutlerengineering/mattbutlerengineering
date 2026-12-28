@@ -74,7 +74,7 @@
   z-index: var(--rialto-z-sticky);
   display: flex;
   align-items: flex-start;
-  padding-block-start: 7px;
+  padding-block-start: calc(var(--rialto-space-xs) - 1px);
   padding-inline: var(--rialto-space-sm);
   background: var(--rialto-surface);
   border-inline-end: 1px solid var(--rialto-border);
