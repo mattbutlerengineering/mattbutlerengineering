@@ -49,6 +49,28 @@ export type CreateHoldResult = { success: true; hold: ReservationHold } | Refuse
 
 const unavailable = (detail: string) => refused({ kind: "unavailable", detail });
 
+/** Holds that no longer stand, as openings for the guests waiting for them. */
+function releasedOpenings(
+  holds: readonly Pick<
+    PrismaHold,
+    "id" | "venueId" | "date" | "startTime" | "endTime" | "tableId"
+  >[]
+): ReleasedHoldOpening[] {
+  const occurredAt = new Date();
+  return holds
+    .filter((h) => h.date && h.startTime && h.endTime && h.tableId)
+    .map((h) => ({
+      id: h.id,
+      venueId: h.venueId,
+      serviceDate: toDateString(h.date),
+      startTime: h.startTime,
+      endTime: h.endTime,
+      tableId: h.tableId,
+      source: "hold_expiry",
+      occurredAt,
+    }));
+}
+
 export const holdService = {
   /**
    * Creates a hold on a time slot for a session.
@@ -233,6 +255,8 @@ export const holdService = {
           : null;
     }
 
+    // The new hold takes the place of this session's others, inside the booking's transaction.
+    const replaced = await prisma.reservationHold.findMany({ where: { sessionId, venueId } });
     const result = await bookSlot({
       tableId: selectedTableId,
       ...(selectedTableIds ? { tableIds: selectedTableIds } : {}),
@@ -279,6 +303,11 @@ export const holdService = {
         : unavailable("Table is not available for this time slot");
     }
 
+    // A time this guest let go of goes to the next one waiting for it (#14291).
+    const letGo = replaced.filter(
+      (h) => h.tableId !== selectedTableId || h.startTime.getTime() !== startTime.getTime()
+    );
+    void notifyHoldsReleased(releasedOpenings(letGo)).catch(() => {});
     return { success: true, hold: mapPrismaHold(result.value) };
   },
 
@@ -445,23 +474,7 @@ export const holdService = {
     });
     if (result.count > 0) {
       const releasedSet = new Set(released);
-      const occurredAt = new Date();
-      const openings: ReleasedHoldOpening[] = expired.flatMap((h) =>
-        releasedSet.has(h.id) && h.date && h.startTime && h.endTime && h.tableId
-          ? [
-              {
-                id: h.id,
-                venueId: h.venueId,
-                serviceDate: toDateString(h.date),
-                startTime: h.startTime,
-                endTime: h.endTime,
-                tableId: h.tableId,
-                source: "hold_expiry" as const,
-                occurredAt,
-              },
-            ]
-          : []
-      );
+      const openings = releasedOpenings(expired.filter((h) => releasedSet.has(h.id)));
       if (openings.length > 0) {
         void notifyHoldsReleased(openings).catch(() => {});
       }
