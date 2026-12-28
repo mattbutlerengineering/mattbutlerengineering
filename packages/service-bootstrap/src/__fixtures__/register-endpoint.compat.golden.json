@@ -2037,7 +2037,7 @@
     "configAbsent": true,
     "schemaHeadersAbsent": true,
     "requestSha256": "d91b8daec1802e53b08ac13bccc4b09422bf8d7ba1032c6d422da41c7063685b",
-    "responseSha256": "d10bd0048e3dffd8a2036fa7126a6a2c4dd7d7669f01a2f08c91d718bd0412ce"
+    "responseSha256": "99231f90f18bfcbe802055dd0213b69f79ee03c4f631311c65399badff981ac1"
   },
   "autopilotProposalsEndpoints.get": {
     "method": "GET",
