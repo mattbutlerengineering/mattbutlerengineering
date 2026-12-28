@@ -398,6 +398,13 @@ describe("BriefingPage", () => {
   });
 
   describe("cards", () => {
+    it("names every table of a party on joined tables (#14380)", () => {
+      mockBriefing({ data: [makeEntry({ joinedTableNames: ["Table 5", "Table 6"] })] });
+      renderPage();
+      expect(screen.getByText("Table 5, Table 6")).toBeInTheDocument();
+      expect(screen.queryByText("Table 5")).not.toBeInTheDocument();
+    });
+
     it("renders reservation cards with guest info", () => {
       mockBriefing({ data: [makeEntry()] });
 
