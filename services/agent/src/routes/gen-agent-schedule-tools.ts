@@ -17,7 +17,8 @@ import {
   scopeNeedsService,
   scopeOfTarget,
 } from "./gen-agent-closure-support.js";
-import { NO_VENUE, failureLog, refusalOf, todayIn, type ApiClient } from "./gen-tool-support.js";
+import { NO_VENUE, failureLog, refusalOf, type ApiClient } from "./gen-tool-support.js";
+import { serviceDayFrom } from "../lib/tonight.js";
 import { runWrite } from "./gen-write-outcome.js";
 
 /**
@@ -92,7 +93,8 @@ function closeRepeating({ log, api, venueId, timeZone }: ToolContext) {
         async (steps) => {
           if (!venueId) return NO_VENUE;
           log.info({ venueId, scope }, "close_repeating_days tool called");
-          const span = checkSpan(from, to, todayIn(timeZone));
+          const state = await api.availability.getConfigV2(venueId);
+          const span = checkSpan(from, to, serviceDayFrom(state.config, timeZone, new Date()));
           if ("error" in span) return span;
           const days = weekdayIndexes(weekdays);
           if (!runsInSpan(days, span.from, span.to)) {
@@ -100,7 +102,6 @@ function closeRepeating({ log, api, venueId, timeZone }: ToolContext) {
               error: `No ${listDays(days.map((d) => WEEKDAYS[d]!))} falls between ${span.from} and ${span.to}, so nothing would close. Nothing was changed.`,
             };
           }
-          const state = await api.availability.getConfigV2(venueId);
           const svc = scope === "service" ? resolveService(state.config, service!) : undefined;
           if (svc && "error" in svc) return svc;
           const baseBlock = {
