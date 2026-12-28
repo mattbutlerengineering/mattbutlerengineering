@@ -2009,6 +2009,7 @@
       "holdAnnounceTwoMinutes": "Quedan 2 minutos para completar tu reserva.",
       "holdAnnounceExpired": "Tu reserva temporal venció.",
       "summaryTitle": "Detalles de la reserva",
+      "welcomeBackPlain": "¡Bienvenido de nuevo, {{name}}!",
       "welcomeBack_ordinal_one": "¡Bienvenido de nuevo, {{name}}! Es tu visita n.º {{count}}.",
       "welcomeBack_ordinal_many": "¡Bienvenido de nuevo, {{name}}! Es tu visita n.º {{count}}.",
       "welcomeBack_ordinal_other": "¡Bienvenido de nuevo, {{name}}! Es tu visita n.º {{count}}.",

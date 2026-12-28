@@ -34,7 +34,7 @@ import {
   stripReservationsIntent,
   SELECTED_PARAM,
 } from "../utils/timeline-intent.js";
-import { ordinalVisitLabel } from "../i18n/ordinal-visit.js";
+import { VisitBadge } from "../components/reservations/VisitBadge.js";
 import { ErrorRetryBanner } from "../components/ErrorRetryBanner.js";
 import { OfflineBanner } from "../components/OfflineBanner.js";
 import { KpiStat } from "../components/KpiStat.js";
@@ -136,7 +136,7 @@ function UpdatedAgo({ lastUpdated }: { lastUpdated: Date }) {
 /* ── Main component ─────────────────────────── */
 
 export function ReservationsPage() {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const navigate = useNavigate();
   const fmt = useVenueFormat();
   const { selectedVenueId } = useVenue();
@@ -387,11 +387,7 @@ export function ReservationsPage() {
                             {reservation.guestEmail}
                           </Text>
                         )}
-                        {reservation.guest && reservation.guest.visitCount > 1 && (
-                          <Badge variant="accent" size="sm">
-                            {ordinalVisitLabel(t, i18n.language, reservation.guest.visitCount)}
-                          </Badge>
-                        )}
+                        <VisitBadge reservation={reservation} />
                       </td>
                       <td className={styles.td}>{reservation.partySize}</td>
                       <td className={styles.td}>

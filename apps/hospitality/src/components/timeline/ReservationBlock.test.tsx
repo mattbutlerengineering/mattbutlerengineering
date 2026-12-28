@@ -304,10 +304,10 @@ describe("ReservationBlock", () => {
   });
 
   describe("returning guest visit count", () => {
-    it("shows visit count in details when guest.visitCount > 1", () => {
+    it("counts tonight on top of the guest's past visits (#14515)", () => {
       render(
         <ReservationBlock
-          reservation={makeReservation({ guest: { visitCount: 3, communicationPreference: null } })}
+          reservation={makeReservation({ guest: { visitCount: 2, communicationPreference: null } })}
           style={defaultStyle}
         />
       );
@@ -321,10 +321,10 @@ describe("ReservationBlock", () => {
       expect(screen.queryByText(/visit/)).toBeNull();
     });
 
-    it("does not show visit count when guest.visitCount is 1", () => {
+    it("shows no visit number on a first visit", () => {
       render(
         <ReservationBlock
-          reservation={makeReservation({ guest: { visitCount: 1, communicationPreference: null } })}
+          reservation={makeReservation({ guest: { visitCount: 0, communicationPreference: null } })}
           style={defaultStyle}
         />
       );
@@ -360,7 +360,7 @@ describe("ReservationBlock", () => {
           <ReservationBlock
             reservation={makeReservation({
               partySize: 4,
-              guest: { visitCount: 3, communicationPreference: null },
+              guest: { visitCount: 2, communicationPreference: null },
               inviteRsvp: { in: 3, partySize: 4 },
               overrideReason: "Regulars, kitchen agreed",
             })}

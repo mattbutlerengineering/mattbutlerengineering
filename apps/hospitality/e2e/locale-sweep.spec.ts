@@ -632,7 +632,7 @@ async function mockGatedRoutes(page: Page, route: string): Promise<void> {
       notes: null,
       staffNotes: [],
       communicationPreference: null,
-      visitCount: 1,
+      visitCount: 0,
       dietaryRestrictions: null,
       tags: [],
     },

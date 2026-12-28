@@ -346,11 +346,14 @@ export function GuestDetailsForm({
 
       {recognition && (
         <Banner variant="accent">
-          {t("bookingWidget.details.welcomeBack", {
-            name: recognition.firstName,
-            count: recognition.visitCount,
-            ordinal: true,
-          })}
+          {/* The count is of finished visits; this booking comes on top (#14515). */}
+          {recognition.visitCount > 0
+            ? t("bookingWidget.details.welcomeBack", {
+                name: recognition.firstName,
+                count: recognition.visitCount + 1,
+                ordinal: true,
+              })
+            : t("bookingWidget.details.welcomeBackPlain", { name: recognition.firstName })}
           {recognition.hasPreferences && (
             <Badge variant="success" size="sm">
               {t("bookingWidget.details.preferencesOnFile")}

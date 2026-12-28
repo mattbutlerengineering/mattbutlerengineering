@@ -1965,6 +1965,7 @@
       "holdAnnounceTwoMinutes": "2 minutes left to complete your reservation.",
       "holdAnnounceExpired": "Your hold has expired.",
       "summaryTitle": "Reservation Details",
+      "welcomeBackPlain": "Welcome back, {{name}}!",
       "welcomeBack_ordinal_one": "Welcome back, {{name}} — your {{count}}st visit!",
       "welcomeBack_ordinal_two": "Welcome back, {{name}} — your {{count}}nd visit!",
       "welcomeBack_ordinal_few": "Welcome back, {{name}} — your {{count}}rd visit!",
