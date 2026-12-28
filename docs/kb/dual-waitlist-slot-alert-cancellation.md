@@ -1,7 +1,7 @@
 ---
 summary: Cancel runs SlotAlert (15m pre-hold) before TimeWaitlist (30m pipeline recheck, no hold), then time upgrades.
 sources: services/reservations/src/services/reservation-cancellation.ts, services/reservations/src/transitions/index.ts, services/reservations/src/app.ts, services/reservations/src/services/slot-alert-backfill.ts, services/reservations/src/services/time-waitlist.ts, services/reservations/src/services/time-waitlist-eligibility.ts, services/reservations/src/services/availability-notices.ts, docs/adr/ADR-042-a-time-based-waitlist-opens-only-when-the-venue-is-full.md
-verified: 7fdd661bcdf37e21e67996a945b2ceaf60dd85b3
+verified: 04ea46b5121d1e99a81f3149640df843e7834139
 related:
 ---
 
@@ -13,6 +13,7 @@ Two separate future-date waitlist mechanisms coexist and fire in unified opener 
 2. **`TimeWaitlist` (`onSlotFreed` / `timeWaitlistService.onInstantFreed`)** — on cancel and on such a move, `transitions` discards the backfill result and always runs this check, after any `SlotAlert` pre-hold has taken the table. Only on hold release (`routes/holds.ts`, `routes/public-holds.ts`), hold expiry and upgrade-vacated slots (`app.ts`) is it a fallback called when no `SlotAlert` matches. Matches **exact requested time** only, re-runs the full ADR-042 availability pipeline before offering, and grants `TIME_WAITLIST_CLAIM_WINDOW_MS` (30 min) with **no pre-hold**. If the text can't be sent, the entry goes back to `WAITING` (keeping its place in line, `revertOffered`) and the next one is tried in the same pass.
 3. **Time upgrades (`onOpeningFreed`)** — on cancel, emitted after `onSlotFreed` whether or not a `SlotAlert` matched; manual moves emit it too (skipped when the move's actor is `system:time-upgrade`). Requires a supported contact method before commit; post-commit delivery is queued via `TIME_UPGRADE_NOTICE` (falling back inline when Redis is unavailable) in `app.ts`.
 
+- Neither mechanism offers a seating after midnight (`backfillSlot` and `onInstantFreed` skip one whose local date is after its service date, ADR-029), so the service date in an offer is also the day the guest arrives.
 - `SlotAlert` lifecycle guards (`slot-alert-backfill.ts`): `expirePastDates` sweeps stale `WAITING` rows for past venue-local dates; `claimByToken` checks venue date, revalidates availability rules excluding the alert's own hold, and atomically claims via CAS (`markClaimed`); fulfillment suppresses remaining `WAITING` alerts for `(venueId, date, email/phone)`; `declineByManageToken` / `cancelByManageToken` void any hold deposit, release the hold, and cascade offers.
 - `TimeWaitlist` eligibility admits only pipeline refusals `no_table` (with at least one unblocked suitable table) or `pacing`, with a seatable table and the waitlist not paused (`isWaitlistPaused`: a whole-day pause, or a part-day pause running now; the public walk-in join uses the same check). A pause stops new joins only: `processFreedTime` still offers freed times to entries already waiting. Blocking every suitable table reports `blocked`, not full capacity.
 - Because `SlotAlert` pre-holds first, a freed table claimed by a matching `SlotAlert` consumes capacity before `TimeWaitlist`'s pipeline recheck runs.
