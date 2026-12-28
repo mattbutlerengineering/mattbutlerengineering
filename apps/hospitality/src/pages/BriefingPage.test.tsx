@@ -489,6 +489,30 @@ describe("BriefingPage", () => {
     });
   });
 
+  describe("notes on the guest's profile (#14585)", () => {
+    const label = enUS.crm.drawer.notes;
+    const show = (profileNotes: string | null, requests: string | null = null) => {
+      mockBriefing({
+        data: [
+          makeEntry({ notes: requests, guest: { ...makeEntry().guest, notes: profileNotes } }),
+        ],
+      });
+      renderPage();
+      return screen.queryByRole("group", { name: label });
+    };
+
+    it("shows them under their own label", () => {
+      expect(show("Carries an EpiPen", "High chair")?.textContent).toContain("Carries an EpiPen");
+    });
+
+    it.each([
+      ["blank", "  ", null],
+      ["the booking's own requests again", "High chair", "High chair "],
+    ])("shows no group for %s", (_label, profileNotes, requests) => {
+      expect(show(profileNotes, requests)).toBeNull();
+    });
+  });
+
   describe("Special Requests (remembered-on-arrival SC3)", () => {
     const label = enUS.bookingWidget.specialRequests.label;
     const STAFF_NOTE = "Comped dessert last visit";
