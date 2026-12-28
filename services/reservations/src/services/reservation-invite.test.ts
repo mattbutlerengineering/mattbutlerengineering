@@ -263,6 +263,14 @@ describe("reservation invite", () => {
       });
     });
 
+    it("leaves out another booking's replies", async () => {
+      const mine = await share();
+      const other = await createInvite({ venueId: "v1", reservationId: "r2" });
+      await addInviteRsvp(other.token, { firstName: "Alex", status: "IN" }, now);
+      const view = await getInvitePublicView(mine.token, now);
+      expect(view.kind === "ok" && view.view.rsvps).toEqual([]);
+    });
+
     it("leaves out replies given on a revoked link", async () => {
       const first = await share();
       await addInviteRsvp(first.token, { firstName: "Sam", status: "IN" }, now);
