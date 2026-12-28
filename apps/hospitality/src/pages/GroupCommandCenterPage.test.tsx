@@ -46,6 +46,9 @@ vi.mock("../hooks/useGroupTonight.js", () => ({
   useGroupTonight: () => mockGroupTonightResult,
 }));
 
+const mockDays = vi.hoisted(() => vi.fn());
+vi.mock("../hooks/useAvailability.js", () => ({ useAvailabilityDays: mockDays }));
+
 vi.mock("../hooks/useNow.js", () => ({
   useNow: () => new Date("2026-12-25T23:00:00Z"),
 }));
@@ -144,6 +147,7 @@ function renderPage(initialEntry = "/group") {
 describe("GroupCommandCenterPage", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mockDays.mockReturnValue({ data: undefined });
     mockVenueContext = {
       venues: [VENUE_ALPHA, VENUE_BETA],
       selectedVenueId: VENUE_ALPHA.id,
@@ -233,6 +237,22 @@ describe("GroupCommandCenterPage", () => {
     expect(within(betaCard).getByText("Osteria Beta")).toBeInTheDocument();
     expect(within(betaCard).getByText("Emergency close")).toBeInTheDocument();
     expect(within(betaCard).getByText("$50.00")).toBeInTheDocument();
+  });
+
+  it("shows a venue closed for its service day as Closed (#14440)", () => {
+    mockDays.mockImplementation(({ venueId, from }: { venueId: string; from: string }) => ({
+      data: venueId === "venue-a" ? [{ serviceDate: from, label: "Closed", closures: [] }] : [],
+    }));
+    renderPage();
+
+    const alphaCard = screen.getByTestId("group-venue-card-bistro-alpha");
+    expect(within(alphaCard).getByText("Closed")).toBeInTheDocument();
+    expect(within(alphaCard).queryByText("Open")).toBeNull();
+    expect(mockDays).toHaveBeenCalledWith({
+      venueId: "venue-a",
+      from: "2026-12-25",
+      to: "2026-12-25",
+    });
   });
 
   it("displays per-currency deposit totals when group venues use multiple currencies", () => {

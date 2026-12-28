@@ -71,6 +71,19 @@ describe("useTables", () => {
     vi.clearAllMocks();
   });
 
+  it("lists tables by number, not as text (#14442)", async () => {
+    const names = ["Table 1", "Table 10", "Table 2"];
+    mockList.mockResolvedValue(
+      makePaginatedResponse(names.map((name) => makeTable({ id: name, name })))
+    );
+    const { result } = renderHook(() => useTables({ venueId: "venue-1" }), {
+      wrapper: createWrapper(),
+    });
+    await waitFor(() =>
+      expect(result.current.data?.map((t) => t.name)).toEqual(["Table 1", "Table 2", "Table 10"])
+    );
+  });
+
   it("loads every page when the caller sets no limit", async () => {
     const paged = (id: string, hasNext: boolean) => {
       const page = makePaginatedResponse([makeTable({ id })]);

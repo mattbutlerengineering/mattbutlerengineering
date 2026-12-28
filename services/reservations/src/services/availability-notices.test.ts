@@ -6,6 +6,7 @@ import {
   PAUSED_CALL_MESSAGE,
   PAUSED_MESSAGE,
   dayNoticesV2 as noticesFor,
+  isWaitlistPaused,
 } from "./availability-notices.js";
 
 const DATE = "2026-11-05"; // a Thursday
@@ -71,6 +72,31 @@ const block = (over: Partial<AvailabilityBlock> = {}): AvailabilityBlock =>
 
 const pause = (over: Partial<AvailabilityBlock> = {}): AvailabilityBlock =>
   block({ id: "p1", targetKind: "channel", channels: ["online"], endsOn: null, ...over });
+
+describe("isWaitlistPaused (#14447)", () => {
+  const at = (time: string) => new Date(`${DATE}T${time}:00-05:00`);
+  const paused = (over: Partial<AvailabilityBlock>, now: Date) =>
+    isWaitlistPaused(
+      snapshot({ availabilityBlocks: [block({ targetKind: "channel", ...over })] }),
+      DATE,
+      now
+    );
+
+  it("is paused all day by a whole-day waitlist pause, and not by another channel's", () => {
+    expect(paused({ channels: ["waitlist"] }, at("19:00"))).toBe(true);
+    expect(paused({ channels: ["online", "phone"] }, at("19:00"))).toBe(false);
+  });
+
+  it("is paused only while a part-day pause runs", () => {
+    const evening = {
+      channels: ["waitlist"],
+      window: { version: 1, from: 1080, to: 1200 },
+    } as Partial<AvailabilityBlock>;
+    expect(paused(evening, at("17:59"))).toBe(false);
+    expect(paused(evening, at("18:00"))).toBe(true);
+    expect(paused(evening, at("20:00"))).toBe(false);
+  });
+});
 
 describe("dayNoticesV2", () => {
   it("says nothing on an ordinary open day", () => {

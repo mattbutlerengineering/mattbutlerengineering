@@ -145,6 +145,16 @@ describe("useTimelineData", () => {
       expect(ids).toEqual(["t1", "t2", "t3"]);
     });
 
+    it("puts table 2 before table 10 (#14442)", async () => {
+      const tables = ["10", "2"].map((n) => makeTable({ id: n, name: n, tableNumber: n }));
+      mockReservationsList.mockResolvedValue({ data: [] });
+      mockTablesList.mockResolvedValue({ data: tables });
+      const { result } = renderHook(() => useTimelineData({ venueId: "venue-1", date: todayStr }), {
+        wrapper: createWrapper(),
+      });
+      await waitFor(() => expect(result.current.tables.map((t) => t.id)).toEqual(["2", "10"]));
+    });
+
     it("filters reservations to the selected date", async () => {
       const today = todayStr;
       const otherDay = "2026-01-01";

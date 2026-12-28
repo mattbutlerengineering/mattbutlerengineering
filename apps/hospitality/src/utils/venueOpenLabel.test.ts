@@ -29,6 +29,12 @@ describe("formatVenueOpenLabel", () => {
     );
   });
 
+  it("says only that it is closed today when a closure covers the day", () => {
+    expect(formatVenueOpenLabel({ state: "closed", opensAt: null, opensOn: null })).toBe(
+      "Closed today"
+    );
+  });
+
   it("uses the product's existing phrase when hours are unset", () => {
     expect(formatVenueOpenLabel({ state: "unset" })).toBe("No regular hours set");
   });

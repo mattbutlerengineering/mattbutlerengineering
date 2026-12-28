@@ -44,7 +44,7 @@ import {
   type LoadedSnapshot,
   type SnapshotLogger,
 } from "./availability-snapshot.js";
-import { allDayClosureV2, dayNoticesV2 } from "./availability-notices.js";
+import { allDayClosureV2, dayNoticesV2, isWaitlistPaused } from "./availability-notices.js";
 import { partySizeBoundsBySlot, slotKey } from "./slot-party-sizes.js";
 import { computeWaitlistEligibleTimes } from "./time-waitlist-eligibility.js";
 
@@ -85,6 +85,8 @@ export interface DayAvailability {
   bookingPaused?: BookingPaused;
   /** Full seatings eligible for the time-based waitlist (`no_table` or `pacing`, waitlist open; ADR-042). */
   waitlistTimes?: TimeWaitlistEligibleSlot[];
+  /** Staff paused the date's waitlist, so a walk-in cannot join it (#14447). */
+  waitlistPaused?: boolean;
   /**
    * Engine-internal, for the Lost Demand Ledger (#9621); the public route strips it.
    * `hasSeatings`: the venue runs online seatings that date. `refusals`: those it refused.
@@ -360,6 +362,7 @@ async function getDayAvailability(
     slots: offered.map((slot) => toTimeSlot(slot, names, bounds)),
     ...notices,
     ...(waitlistTimes.length > 0 ? { waitlistTimes } : {}),
+    ...(isWaitlistPaused(loaded.snapshot, date, now) ? { waitlistPaused: true } : {}),
     demand: { hasSeatings: demandSlots.length > 0, refusals },
   };
 }

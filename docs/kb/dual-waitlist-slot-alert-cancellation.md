@@ -1,7 +1,7 @@
 ---
 summary: Cancel runs SlotAlert (15m pre-hold) before TimeWaitlist (30m pipeline recheck, no hold), then time upgrades.
 sources: services/reservations/src/services/reservation-cancellation.ts, services/reservations/src/transitions/index.ts, services/reservations/src/app.ts, services/reservations/src/services/slot-alert-backfill.ts, services/reservations/src/services/time-waitlist.ts, services/reservations/src/services/time-waitlist-eligibility.ts, docs/adr/ADR-042-a-time-based-waitlist-opens-only-when-the-venue-is-full.md
-verified: 375bb68ba935bfb932160dbacd45795ec8995a90
+verified: 7fdd661bcdf37e21e67996a945b2ceaf60dd85b3
 related:
 ---
 
@@ -14,7 +14,7 @@ Two separate future-date waitlist mechanisms coexist and fire in unified opener 
 3. **Time upgrades (`onOpeningFreed`)** — on cancel, emitted after `onSlotFreed` whether or not a `SlotAlert` matched; manual moves emit it too (skipped when the move's actor is `system:time-upgrade`). Requires a supported contact method before commit; post-commit delivery is queued via `TIME_UPGRADE_NOTICE` (falling back inline when Redis is unavailable) in `app.ts`.
 
 - `SlotAlert` lifecycle guards (`slot-alert-backfill.ts`): `expirePastDates` sweeps stale `WAITING` rows for past venue-local dates; `claimByToken` checks venue date, revalidates availability rules excluding the alert's own hold, and atomically claims via CAS (`markClaimed`); fulfillment suppresses remaining `WAITING` alerts for `(venueId, date, email/phone)`; `declineByManageToken` / `cancelByManageToken` void any hold deposit, release the hold, and cascade offers.
-- `TimeWaitlist` eligibility admits only pipeline refusals `no_table` (with at least one unblocked suitable table) or `pacing`, with `bookingOpen.waitlist` true and a seatable table. Blocking every suitable table reports `blocked`, not full capacity.
+- `TimeWaitlist` eligibility admits only pipeline refusals `no_table` (with at least one unblocked suitable table) or `pacing`, with a seatable table and the waitlist not paused (`isWaitlistPaused`: a whole-day pause, or a part-day pause running now; the public walk-in join uses the same check). A pause stops new joins only: `processFreedTime` still offers freed times to entries already waiting. Blocking every suitable table reports `blocked`, not full capacity.
 - Because `SlotAlert` pre-holds first, a freed table claimed by a matching `SlotAlert` consumes capacity before `TimeWaitlist`'s pipeline recheck runs.
 - A claimed offer whose guest never books is passed on by the `HOLD_EXPIRY` job (`claimed-hold-watch.ts`, #14291): both claim paths schedule it for the hold's end, it reads the hold with `holdService.getById` (which runs the hold-expiry order above), and it reschedules when payment extended the hold. The two offer-expiry jobs skip claimed offers. A guest who swaps the claimed time for another deletes that hold, so `holdService.create` passes its slot on itself.
 - `app.ts` also wires the Big Table email and post-visit jobs; that wiring plays no part in the order above.
