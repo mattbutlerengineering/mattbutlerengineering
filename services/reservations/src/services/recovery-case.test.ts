@@ -221,6 +221,58 @@ describe("assembleRecoveryEvidence", () => {
     expect(JSON.stringify(result.snapshot)).not.toContain("+15551234567");
   });
 
+  it("finds when a joined party left, though clearing a table names no booking (#14371)", async () => {
+    const event = (
+      id: string,
+      tableId: string,
+      toStatus: string,
+      time: string,
+      booking?: string
+    ) => ({
+      id,
+      tableId,
+      fromStatus: toStatus === "OCCUPIED" ? "AVAILABLE" : "OCCUPIED",
+      toStatus,
+      actorType: "staff",
+      actedVia: null,
+      createdAt: new Date(`2026-12-25T${time}:00.000Z`),
+      reservationId: booking ?? null,
+    });
+    const history = [
+      event("before", "tbl_1", "DIRTY", "01:40"),
+      event("sat_1", "tbl_1", "OCCUPIED", "02:05", "res_1"),
+      event("sat_2", "tbl_2", "OCCUPIED", "02:05", "res_1"),
+      event("left_2", "tbl_2", "DIRTY", "03:20"),
+      event("left_1", "tbl_1", "DIRTY", "03:35"),
+      event("next", "tbl_1", "OCCUPIED", "03:50", "res_2"),
+      event("next_left", "tbl_1", "DIRTY", "04:50"),
+    ];
+    const { tx } = makeFakeClient({ reservation: BASE_RESERVATION });
+    tx.tableEvent.findMany.mockImplementation((async ({
+      where,
+    }: {
+      where: { reservationId?: string; fromStatus?: string };
+    }) =>
+      history.filter(
+        (e) =>
+          (!where.reservationId || e.reservationId === where.reservationId) &&
+          (!where.fromStatus || e.fromStatus === where.fromStatus)
+      )) as never);
+
+    const { snapshot } = await assembleRecoveryEvidence(tx as never, {
+      venueId: "venue_a",
+      reservationId: "res_1",
+      now: NOW,
+    });
+
+    expect(snapshot.tableEvents.map((e) => e.id)).toEqual(["sat_1", "sat_2", "left_2", "left_1"]);
+    expect(snapshot.timing).toMatchObject({
+      seatedAt: "2026-12-25T02:05:00.000Z",
+      departedAt: "2026-12-25T03:35:00.000Z",
+      diningDurationMinutes: 90,
+    });
+  });
+
   it("handles missing optional deposit, waitlist, table events, and feedback cleanly", async () => {
     const { tx } = makeFakeClient({
       reservation: {
