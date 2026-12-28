@@ -196,9 +196,8 @@ describe("waitlist chat tools", () => {
   });
 
   describe("seat_waitlist_party", () => {
-    it("creates the walk-in at the table, then marks the party seated", async () => {
+    it("seats the party and takes them off the waitlist in one request (#14594)", async () => {
       api.reservations.walkIn.mockResolvedValue({ id: "r1" });
-      api.waitlist.seat.mockResolvedValue(entry({ status: "seated" }));
 
       const result = await run("seat_waitlist_party", { guestName: "Lopez", table: "Patio 2" });
 
@@ -207,8 +206,9 @@ describe("waitlist chat tools", () => {
         partySize: 2,
         tableId: "t1",
         guestName: "Lopez",
+        waitlistEntryId: "w1",
       });
-      expect(api.waitlist.seat).toHaveBeenCalledWith("w1");
+      expect(api.waitlist.seat).not.toHaveBeenCalled();
       expect(result).toMatchObject({ seated: true, table: "Patio 2" });
     });
 
@@ -219,13 +219,18 @@ describe("waitlist chat tools", () => {
       expect(api.reservations.walkIn).not.toHaveBeenCalled();
     });
 
-    it("says the party is seated when only the waitlist update fails", async () => {
-      api.reservations.walkIn.mockResolvedValue({ id: "r1" });
-      api.waitlist.seat.mockRejectedValue(new Error("socket hang up"));
+    it("does not seat a party another device has just seated", async () => {
+      api.reservations.walkIn.mockRejectedValue(
+        problem(409, { detail: "Waitlist party is no longer waiting" })
+      );
 
       const result = await run("seat_waitlist_party", { guestName: "Lopez", table: "Patio 2" });
 
-      expect(result).toMatchObject({ seated: true, waitlistStale: true });
+      expect(result).toMatchObject({
+        refused: true,
+        error: expect.stringContaining("no longer waiting"),
+      });
+      expect(result).not.toHaveProperty("seated");
     });
 
     it("passes on the server's refusal when the walk-in is refused", async () => {

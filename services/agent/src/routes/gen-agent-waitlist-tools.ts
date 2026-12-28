@@ -217,26 +217,16 @@ export function createWaitlistTools(
                 error: `Table ${label} is ${table.status.toLowerCase()}, so the party can't be seated there. Nothing was changed.`,
               };
             }
-            // The walk-in is what would have saved, and the party stays listed either way.
             steps.sending("get_table_status");
+            // The server takes them off the waitlist in the same transaction, and refuses a party
+            // another device has just seated (#14594).
             await api.reservations.walkIn({
               venueId,
               partySize: entry.partySize,
               tableId: table.id,
               guestName: entry.guestName,
+              waitlistEntryId: entry.id,
             });
-            try {
-              await api.waitlist.seat(entry.id);
-            } catch (err) {
-              // The walk-in exists, so the party is seated; only the waitlist row is stale (as WaitlistPage reports it).
-              log.error({ ...failureLog(err), venueId }, "seat_waitlist_party failed");
-              return {
-                seated: true,
-                waitlistStale: true,
-                table: label,
-                note: `The party is seated at ${label}, but they are still shown on the waitlist. Tell the user to remove them from the Waitlist page.`,
-              };
-            }
             return { seated: true, guestName: entry.guestName, table: label };
           }
         ),
