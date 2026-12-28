@@ -205,6 +205,22 @@ describe("SlotAlertManageView (#13122)", () => {
     expect(screen.queryByRole("button", { name: /claim table/i })).toBeNull();
   });
 
+  it("does not call the link expired when a claim fails for a passing reason", async () => {
+    const api = makeApi();
+    api.publicVenue.slotAlertStatus.mockResolvedValueOnce(BASE_NOTIFIED);
+    api.publicVenue.claimSlotAlert.mockRejectedValueOnce(
+      apiError(500, "Server Error", "Something broke")
+    );
+
+    renderView({ api, claimToken: "claim-tok-live" });
+    fireEvent.click(await screen.findByRole("button", { name: /claim table/i }));
+
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toContain("Couldn't claim the table");
+    expect(alert.textContent).not.toMatch(/expired/i);
+    expect(screen.getByRole("button", { name: /claim table/i })).toBeDefined();
+  });
+
   it("calls onClaimed when claiming an active offer succeeds", async () => {
     const api = makeApi();
     const onClaimed = vi.fn();

@@ -332,7 +332,7 @@ export function SlotAlertManageView({
       )}
 
       {claimOutcome?.kind === "error" && (
-        <Alert variant="error" title={t("bookingWidget.slotAlert.claimExpiredTitle")}>
+        <Alert variant="error" title={t("bookingWidget.slotAlert.claimFailedTitle")}>
           {claimOutcome.message}
         </Alert>
       )}
