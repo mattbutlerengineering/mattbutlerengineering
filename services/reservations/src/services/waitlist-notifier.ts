@@ -315,7 +315,7 @@ export function createWaitlistNotifier(deps: WaitlistNotifierDeps): WaitlistNoti
 
     const waiting = await listWaiting(expired.venueId);
     // A party that cannot be reached, or left meanwhile, must not hold up the ones behind it.
-    let undelivered: SmsDeliveryFailedError | null = null;
+    let undelivered: Error | null = null;
     for (const next of waiting) {
       try {
         // expired.venueId (not next.venueId — WaitlistEntryRef declares it
@@ -331,7 +331,10 @@ export function createWaitlistNotifier(deps: WaitlistNotifierDeps): WaitlistNoti
         });
         if (notified) return;
       } catch (err) {
-        if (!(err instanceof SmsDeliveryFailedError)) throw err;
+        // "Not configured" is about this party too: with email only, the next one may have an email.
+        if (!(err instanceof SmsDeliveryFailedError || err instanceof SmsNotConfiguredError)) {
+          throw err;
+        }
         undelivered = err;
       }
     }

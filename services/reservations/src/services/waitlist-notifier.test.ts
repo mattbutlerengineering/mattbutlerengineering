@@ -523,6 +523,12 @@ describe("WaitlistNotifier.handleExpiry", () => {
       expect(mockNotifyTableReady).toHaveBeenCalledTimes(2);
     });
 
+    it("passes over a party without an email where only email is set up", async () => {
+      mockNotifyTableReady.mockRejectedValueOnce(new SmsNotConfiguredError());
+      await createWaitlistNotifier(buildDeps()).handleExpiry({ waitlistEntryId: "entry-1" });
+      expect(mockNotifyTableReady).toHaveBeenCalledTimes(2);
+    });
+
     it("stops at the first party it reaches", async () => {
       await createWaitlistNotifier(buildDeps()).handleExpiry({ waitlistEntryId: "entry-1" });
       expect(mockNotifyTableReady).toHaveBeenCalledTimes(1);
