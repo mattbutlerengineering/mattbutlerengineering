@@ -98,15 +98,35 @@ describe("HostStandPanel", () => {
     }
   });
 
-  it("does not list a confirmed party whose start time has passed, as it may already be seated", () => {
-    render(
-      <HostStandPanel
-        now={NOW}
-        waitlist={[]}
-        reservations={[res({ startTime: "2026-12-15T17:45:00Z", guestName: "Early" })]}
-      />
-    );
-    expect(screen.queryByText("Early")).toBeNull();
+  describe("a party whose start time has passed (#14287)", () => {
+    const lateAt = (startTime: string, status: Table["status"]) =>
+      render(
+        <HostStandPanel
+          now={NOW}
+          waitlist={[]}
+          reservations={[
+            res({ startTime, endTime: "2026-12-15T19:45:00Z", guestName: "Late", tableId: "t1" }),
+          ]}
+          tables={[{ id: "t1", status } as Table]}
+          onSeatArrival={vi.fn()}
+        />
+      );
+
+    it("stays listed with its Seat button while its table is free", () => {
+      lateAt("2026-12-15T17:59:00Z", "AVAILABLE");
+      expect(screen.getByText("Late")).toBeTruthy();
+      expect(screen.getByRole("button", { name: /seat/i })).toBeTruthy();
+    });
+
+    it("leaves the list once it is seated", () => {
+      lateAt("2026-12-15T17:59:00Z", "OCCUPIED");
+      expect(screen.queryByText("Late")).toBeNull();
+    });
+
+    it("leaves the list after 45 minutes", () => {
+      lateAt("2026-12-15T17:14:00Z", "AVAILABLE");
+      expect(screen.queryByText("Late")).toBeNull();
+    });
   });
 
   it("shows calm empty sentences for both lists", () => {

@@ -4,17 +4,23 @@ import { Button, Text } from "@mattbutlerengineering/rialto";
 import type { Reservation, Table, WaitlistEntry } from "@mbe/types";
 import { useVenueFormat } from "../../hooks/useVenueFormat.js";
 import { canSeat } from "../../utils/seating.js";
+import { isSeated } from "../../utils/seated.js";
 import { NotifiedBadge } from "./NotifiedBadge.js";
 import { SeatAtControl } from "./SeatAtControl.js";
 import styles from "./HostStandPanel.module.css";
 
 /** How far ahead the arrivals list looks. */
 const ARRIVAL_WINDOW_MS = 90 * 60_000;
+/** How long a party that has not been seated stays listed after its start, as guests may run late. */
+const LATE_WINDOW_MS = 45 * 60_000;
+
+/** One array for every render, so the arrivals list is not rebuilt each time. */
+const NO_TABLES: readonly Table[] = [];
 
 export interface HostStandPanelProps {
   waitlist: readonly WaitlistEntry[];
   reservations: readonly Reservation[];
-  /** The page's minute clock; arrivals are the 90 minutes after it. */
+  /** The page's minute clock; arrivals are the 90 minutes after it, and late parties. */
   now: Date;
   /** Primary press on a waiting party arms a seat drag (it starts once the pointer moves). Omitted = rows are read-only. */
   onSeatDragStart?: (
@@ -43,7 +49,7 @@ export function HostStandPanel({
   reservations,
   now,
   onSeatDragStart,
-  tables = [],
+  tables = NO_TABLES,
   onSeatAt,
   onPickUp,
   pickedEntryId,
@@ -70,10 +76,12 @@ export function HostStandPanel({
         .filter((r) => r.status === "CONFIRMED" || r.status === "PENDING")
         .filter((r) => {
           const at = Date.parse(r.startTime);
-          return at >= from && at <= to;
+          if (at >= from) return at <= to;
+          const status = tables.find((table) => table.id === r.tableId)?.status;
+          return at >= from - LATE_WINDOW_MS && !isSeated(r, status, new Date(from));
         })
         .sort((a, b) => Date.parse(a.startTime) - Date.parse(b.startTime)),
-    [reservations, from, to]
+    [reservations, tables, from, to]
   );
 
   const handleRowKey = (event: KeyboardEvent<HTMLElement>, entry: WaitlistEntry) => {
