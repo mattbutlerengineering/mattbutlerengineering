@@ -33,6 +33,23 @@ export interface GetEndOfServiceSummaryParams {
 
 const COLLECTED_DEPOSIT_STATUSES: ReadonlySet<string> = new Set(["held", "applied"]);
 
+interface DepositMoney {
+  amountCents: number;
+  status: string;
+  stripePaymentIntentId: string | null;
+  postCaptureRefundCents: number | null;
+}
+
+/**
+ * What the venue has of a deposit. One with no payment intent only saved the guest's card, so
+ * nothing was charged; money given back after the charge does not count (#14406).
+ */
+function collectedCents(deposit: DepositMoney | null): number {
+  if (!deposit?.stripePaymentIntentId) return 0;
+  if (!COLLECTED_DEPOSIT_STATUSES.has(deposit.status)) return 0;
+  return Math.max(0, deposit.amountCents - (deposit.postCaptureRefundCents ?? 0));
+}
+
 function isDirectSource(source: ReservationSource): boolean {
   return source !== "staff";
 }
@@ -41,7 +58,7 @@ function summarizeAttribution(
   rows: ReadonlyArray<{
     source: string | null;
     partySize: number;
-    deposit: { amountCents: number; status: string } | null;
+    deposit: DepositMoney | null;
   }>
 ): ChannelAttributionSummary {
   const buckets = new Map<ReservationSource, ChannelAttributionEntry>();
@@ -50,10 +67,7 @@ function summarizeAttribution(
   let totalDepositCents = 0;
 
   for (const row of rows) {
-    const depositCents =
-      row.deposit && COLLECTED_DEPOSIT_STATUSES.has(row.deposit.status)
-        ? row.deposit.amountCents
-        : 0;
+    const depositCents = collectedCents(row.deposit);
     totalDepositCents += depositCents;
 
     const parsed = ReservationSourceSchema.safeParse(row.source);
@@ -104,7 +118,14 @@ async function getSummary(params: GetEndOfServiceSummaryParams): Promise<EndOfSe
       select: {
         source: true,
         partySize: true,
-        deposit: { select: { amountCents: true, status: true } },
+        deposit: {
+          select: {
+            amountCents: true,
+            status: true,
+            stripePaymentIntentId: true,
+            postCaptureRefundCents: true,
+          },
+        },
       },
     }),
     prisma.guestFeedback.aggregate({
