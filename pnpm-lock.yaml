@@ -7,8 +7,8 @@ settings:
 catalogs:
   default:
     '@playwright/test':
-      specifier: ^1.65.2
-      version: 1.65.2
+      specifier: ^1.66.1
+      version: 1.66.1
     '@prisma/adapter-pg':
       specifier: ^7.10.1
       version: 7.10.1
@@ -177,7 +177,7 @@ importers:
         version: 0.16.1(@types/node@26.6.12)(rollup@4.70.1)(supports-color@7.2.0)
       '@playwright/test':
         specifier: 'catalog:'
-        version: 1.65.2
+        version: 1.66.1
       '@size-limit/file':
         specifier: ^14.3.0
         version: 14.3.0(size-limit@14.3.0)
@@ -259,7 +259,7 @@ importers:
         version: link:../../packages/config
       '@playwright/test':
         specifier: 'catalog:'
-        version: 1.65.2
+        version: 1.66.1
       '@sentry/vite-plugin':
         specifier: ^11.23.0
         version: 11.24.0(rollup@4.70.1)
@@ -383,7 +383,7 @@ importers:
         version: link:../../packages/ui-quality-capture
       '@playwright/test':
         specifier: 'catalog:'
-        version: 1.65.2
+        version: 1.66.1
       '@sentry/vite-plugin':
         specifier: ^11.23.0
         version: 11.24.0(rollup@4.70.1)
@@ -486,7 +486,7 @@ importers:
         version: link:../../packages/ui-quality-capture
       '@playwright/test':
         specifier: 'catalog:'
-        version: 1.65.2
+        version: 1.66.1
       '@sentry/vite-plugin':
         specifier: ^11.23.0
         version: 11.24.0(rollup@4.70.1)
@@ -574,7 +574,7 @@ importers:
         version: link:../../packages/ui-quality-capture
       '@playwright/test':
         specifier: 'catalog:'
-        version: 1.65.2
+        version: 1.66.1
       '@sentry/vite-plugin':
         specifier: ^11.23.0
         version: 11.24.0(rollup@4.70.1)
@@ -628,7 +628,7 @@ importers:
         version: link:../../infrastructure/worker
       '@playwright/test':
         specifier: 'catalog:'
-        version: 1.65.2
+        version: 1.66.1
       '@types/node':
         specifier: 'catalog:'
         version: 26.6.12
@@ -992,7 +992,7 @@ importers:
         version: link:../config
       '@playwright/test':
         specifier: 'catalog:'
-        version: 1.65.2
+        version: 1.66.1
       '@storybook/addon-a11y':
         specifier: ^11.0.2
         version: 11.0.3(storybook@11.0.3(@types/react@19.3.4)(prettier@3.10.2)(react@19.3.1))
@@ -1322,7 +1322,7 @@ importers:
         version: link:../config
       '@playwright/test':
         specifier: 'catalog:'
-        version: 1.65.2
+        version: 1.66.1
       '@types/node':
         specifier: 'catalog:'
         version: 26.6.12
@@ -1632,7 +1632,7 @@ importers:
         version: link:../../packages/config
       '@playwright/test':
         specifier: 'catalog:'
-        version: 1.65.2
+        version: 1.66.1
       '@types/node':
         specifier: 'catalog:'
         version: 26.6.12
@@ -4396,8 +4396,8 @@ packages:
   '@pinojs/redact@0.4.0':
     resolution: {integrity: sha512-k2ENnmBugE/rzQfEcdWHcCY+/FM3VLzH9cYEsbdsoqrvzAKRhUZeRNhAZvB8OitQJ1TBed3yqWtdjzS6wJKBwg==}
 
-  '@playwright/test@1.65.2':
-    resolution: {integrity: sha512-YCNiTHPXCL7V3SOXfjAW27WcmwhqtInvsSbz8by1nRKZ7n6/GGgZfXtEx2ALLs+yUpiMptPFCT9V4HskTVw8Tg==}
+  '@playwright/test@1.66.1':
+    resolution: {integrity: sha512-JDVkFvGJAOGyod8pCw6ts/Xz/IWaL0zo9VFLMRwZhrHocq2jEohmLJo1urZBTISHj2OGodaJX9y+O5Jpi85TgA==}
     engines: {node: '>=20'}
     hasBin: true
 
@@ -8333,8 +8333,18 @@ packages:
     engines: {node: '>=20'}
     hasBin: true
 
+  playwright-core@1.66.1:
+    resolution: {integrity: sha512-lP5efAl+gYWinAxY57w9Nmrx84KG5xTxwNkMp+wygEFVXHLLjSIoVqRqW0DgJlLcTdr4qOKjyiyMb3tLHxJBAg==}
+    engines: {node: '>=20'}
+    hasBin: true
+
   playwright@1.65.2:
     resolution: {integrity: sha512-Bfg9lfUnqknFzjWrvz2GMckl656TWYwDHiR+T8MQK1V+Sp1D+ODuxpcsnMQ31BYH+LBiKs6kXRMInesqO8F41w==}
+    engines: {node: '>=20'}
+    hasBin: true
+
+  playwright@1.66.1:
+    resolution: {integrity: sha512-dc9JMi1mUPTn0lNKkxLZQBFbFV3pU2xJjjCKx6mNi20ipII36WjWGsf+Yh/J7HrL5dxl4QtR3G892K/FLabMPw==}
     engines: {node: '>=20'}
     hasBin: true
 
@@ -12627,9 +12637,9 @@ snapshots:
 
   '@pinojs/redact@0.4.0': {}
 
-  '@playwright/test@1.65.2':
+  '@playwright/test@1.66.1':
     dependencies:
-      playwright: 1.65.2
+      playwright: 1.66.1
 
   '@pnpm/deps.graph-sequencer@1100.0.1': {}
 
@@ -17004,9 +17014,15 @@ snapshots:
 
   playwright-core@1.65.2: {}
 
+  playwright-core@1.66.1: {}
+
   playwright@1.65.2:
     dependencies:
       playwright-core: 1.65.2
+
+  playwright@1.66.1:
+    dependencies:
+      playwright-core: 1.66.1
 
   pngjs@5.0.0: {}
 
