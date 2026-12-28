@@ -37,16 +37,68 @@ describe("guest-signals", () => {
       "fruits de mer",
       "œufs",
       "sans noix",
+      "cacahuete",
+      "sin cacahuates",
+      "cacahuètes",
+      "cœliaque",
+      "celíaco",
+      "no shrimp",
+      "prawns",
+      "crab",
+      "lobster",
+      "oysters",
+      "camarones",
+      "gambas",
+      "crevettes",
+      "crustáceos",
+      "sans crustacés",
+      "moluscos",
+      "mollusques",
+      "almonds",
+      "cashews",
+      "pistachios",
+      "pecans",
+      "coconut",
+      "almendras",
+      "amandes",
+      "anacardos",
+      "noix de cajou",
+      "pistachos",
+      "avellanas",
+      "wheat",
+      "trigo",
+      "blé",
+      "mustard",
+      "mostaza",
+      "moutarde",
+      "sulfites",
+      "celery",
+      "céleri",
+      "lupin",
     ])("%j is an allergy tag (#14465)", (tag) => {
       expect(isAllergyTag(tag)).toBe(true);
     });
 
-    it.each(["vegetarian", "gluten-free", "vegan", "halal", "kosher", "veggie", "no pork", ""])(
-      "%j is not an allergy tag",
-      (tag) => {
-        expect(isAllergyTag(tag)).toBe(false);
-      }
-    );
+    it.each([
+      "vegetarian",
+      "gluten-free",
+      "vegan",
+      "halal",
+      "kosher",
+      "veggie",
+      "no pork",
+      "",
+      "sin gluten",
+      "sans gluten",
+      "no eggplant",
+      "nutrition conscious",
+      "butternut squash",
+      "no donuts",
+      "bleu cheese",
+      "mani-pedi",
+    ])("%j is not an allergy tag", (tag) => {
+      expect(isAllergyTag(tag)).toBe(false);
+    });
   });
 
   describe("getSegmentLabel", () => {

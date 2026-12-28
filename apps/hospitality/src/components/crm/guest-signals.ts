@@ -10,15 +10,16 @@ import { defaultT } from "../../i18n/default-t.js";
 import { DIETARY_RESTRICTION_OPTIONS } from "./guest-form-schema.js";
 
 /**
- * What marks a dietary restriction as an allergy: the word itself, or a common allergen. Profiles
- * hold free text in any of the app's languages, so each line is English, Spanish or French; accents
- * are removed first. A missed allergy is worse than an extra red tag. "gluten-free" stays a diet.
+ * What marks a dietary restriction as an allergy: the word itself, or a common allergen (the EU and
+ * Canadian label lists). Profiles hold free text in any of the app's languages, so the lines after
+ * the first are English, Spanish and French, matched at the start of a word on text without
+ * accents. A missed allergy is worse than an extra red tag. "gluten-free" stays a diet.
  */
 const ALLERGY_PATTERNS: readonly RegExp[] = [
-  /all?erg|anaph|anafil|epi-?pen|nut|fish|dairy|lactos/,
-  /(?<!\p{L})(?:co?eliac|egg|milk|soy|sesame|crustacean|mollus[ck])/u,
-  /(?<!\p{L})(?:celiac|huevo|leche|lacteo|marisco|pescado|nuez|nueces|frutos secos|cacahua?te|mani(?!\p{L})|soja|sesamo|ajonjoli)/u,
-  /(?<!\p{L})(?:coeliaq|œufs?|oeufs?|lait(?!u)|fruits de mer|poisson|noix|noisette|arachide)/u,
+  /all?erg|anaph|anafil|epi-?pen|(?<!do|dough|butter)nut(?!rit|meg)|fish|dairy|lactos/,
+  /(?<!\p{L})(?:co?eliac|egg(?!plant)|milk|soy|sesame|crustacean|mollus[ck]|shrimp|prawn|crab|lobster|oyster|clams?(?!\p{L})|mussel|scallop|almond|cashew|pistachio|pecan|wheat|mustard|sul(?:f|ph)it|celery|lupin)/u,
+  /(?<!\p{L})(?:celiac|huevo|leche|lacteo|marisco|pescado|camaron|gamba|langost|cangrejo|crustaceo|molusco|almeja|mejillon|nuez|nueces|frutos secos|cacahu|mani(?![\p{L}-])|almendra|anacardo|pistacho|avellana|soja|sesamo|ajonjoli|trigo|mostaza|apio(?!\p{L})|altramuz)/u,
+  /(?<!\p{L})(?:coeliaq|oeufs?|lait(?!u)|fruits de mer|poisson|crevette|homard|crabe|crustace|mollusque|huitre|noix|noisette|amande|pistache|arachide|cacahu|ble(?!\p{L})|moutarde|celeri)/u,
 ];
 
 export type GuestSegmentVariant = "accent" | "success" | "neutral";
@@ -26,7 +27,7 @@ export type GuestRiskVariant = "error" | "warning" | "neutral";
 
 /** True when a dietary restriction reads as an allergy, whatever its case or accents. */
 export function isAllergyTag(tag: string): boolean {
-  const plain = tag.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "");
+  const plain = tag.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "").replaceAll("œ", "oe");
   return ALLERGY_PATTERNS.some((pattern) => pattern.test(plain));
 }
 
