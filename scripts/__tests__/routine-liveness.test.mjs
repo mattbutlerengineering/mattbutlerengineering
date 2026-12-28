@@ -96,6 +96,84 @@ describe("classifyRoutineLiveness", () => {
     ).toBe("paused");
   });
 
+  describe("paused routine expiry (#14296)", () => {
+    // `now` is "2026-09-20T00:00:00Z" (the describe block's fixed `now`).
+    it("stays paused when `since` is less than 3 days old, even with a signature and no artifact", () => {
+      const paused = { since: "2026-09-18", reason: "investigating" };
+      const result = classifyRoutineLiveness({
+        signature: PR_TITLE_SIGNATURE,
+        periodDays: 7,
+        observedArtifacts: [],
+        now,
+        paused,
+      });
+      expect(result).toEqual({ status: "paused", matched: null, reason: paused.reason });
+    });
+
+    it("reports alive when `since` is more than 3 days old and an artifact landed after `since`", () => {
+      const paused = { since: "2026-09-10", reason: "investigating" };
+      const observedArtifacts = [
+        {
+          type: "pr",
+          title: "fix(routines): weekly improve 2026-09-15 — foo",
+          observedAt: "2026-09-15T00:00:00Z", // after `since`, before `now`
+        },
+      ];
+      const result = classifyRoutineLiveness({
+        signature: PR_TITLE_SIGNATURE,
+        periodDays: 7,
+        observedArtifacts,
+        now,
+        paused,
+      });
+      expect(result.status).toBe("alive");
+      expect(result.matched.title).toContain("weekly improve 2026-09-15");
+    });
+
+    it("reports dark when `since` is more than 7 days old with no artifact produced since then", () => {
+      const paused = { since: "2026-09-01", reason: "investigating" };
+      const result = classifyRoutineLiveness({
+        signature: PR_TITLE_SIGNATURE,
+        periodDays: 7,
+        observedArtifacts: [],
+        now,
+        paused,
+      });
+      expect(result.status).toBe("dark");
+    });
+
+    it("ignores an artifact that predates `since` — that is the OLD run the pause started after", () => {
+      const paused = { since: "2026-09-10", reason: "investigating" };
+      const observedArtifacts = [
+        {
+          type: "pr",
+          title: "fix(routines): weekly improve 2026-09-05 — foo",
+          observedAt: "2026-09-05T00:00:00Z", // before `since`
+        },
+      ];
+      const result = classifyRoutineLiveness({
+        signature: PR_TITLE_SIGNATURE,
+        periodDays: 7,
+        observedArtifacts,
+        now,
+        paused,
+      });
+      expect(result.status).toBe("dark");
+    });
+
+    it("stays paused with no signature declared, however old `since` is (unverifiable+paused, #6440)", () => {
+      const paused = { since: "2026-09-01", reason: "investigating" };
+      const result = classifyRoutineLiveness({
+        signature: undefined,
+        periodDays: 1,
+        observedArtifacts: [],
+        now,
+        paused,
+      });
+      expect(result).toEqual({ status: "paused", matched: null, reason: paused.reason });
+    });
+  });
+
   it("reports alive when a matching artifact was observed within the period", () => {
     const observedArtifacts = [
       {
@@ -578,6 +656,36 @@ describe("paused routines (#6440, #6443)", () => {
     for (const name of ["mbe-night", "mbe-midday", "mbe-prune"]) {
       expect(ROUTINE_MANIFEST.find((r) => r.name === name)).toBeUndefined();
     }
+  });
+
+  // #14296: a paused routine WITH a declared signature is re-observed once
+  // `since` is old enough, so a pause that is actually hiding an outage
+  // surfaces as `dark` instead of staying silently `paused` forever.
+  it("observes and files a paused routine whose `since` is past the 7-day expiry with no artifact", () => {
+    const calls = [];
+    const expiredEntry = {
+      name: "mbe-y",
+      triggerId: "trig_y",
+      periodDays: 1,
+      signature: PR_TITLE_SIGNATURE,
+      paused: { since: "2026-09-25", reason: "test pause" },
+    };
+    const results = runRoutineLivenessCheck({
+      manifest: [expiredEntry],
+      fetchObservedArtifacts: () => calls.push("observe") && [],
+      now: "2026-10-12T00:00:00Z", // 17 days after `since`
+      searchCiFixIssues: () => calls.push("search") && [],
+      getIssueState: () => "missing",
+      createIssue: () => {
+        calls.push("create");
+        return 999;
+      },
+      closeIssue: () => calls.push("close"),
+    });
+    expect(results).toEqual([
+      { routine: "mbe-y", status: "dark", action: "create", issueNumber: 999 },
+    ]);
+    expect(calls).toEqual(["observe", "search", "create"]);
   });
 });
 
