@@ -116,11 +116,15 @@ export async function cancelPendingEvents(
       : await tx.reservation.findMany({
           where: { venueId, eventId: { in: seedEventIds }, status: "PENDING" },
         });
+  const cancelled: typeof rows = [];
   for (const row of rows) {
-    await tx.reservation.update({
-      where: { id: row.id },
+    // Only while still unpaid: a payment may have confirmed it since the read above.
+    const { count } = await tx.reservation.updateMany({
+      where: { id: row.id, status: "PENDING" },
       data: { status: "CANCELLED", cancellationReason: reason },
     });
+    if (count === 0) continue;
+    cancelled.push(row);
     await recordReservationEvent(tx, {
       reservationId: row.id,
       venueId,
@@ -130,7 +134,7 @@ export async function cancelPendingEvents(
       to: toEventState({ ...row, status: "CANCELLED" }),
     });
   }
-  const eventIds = [...new Set(rows.map((r) => r.eventId).filter((id): id is string => !!id))];
+  const eventIds = [...new Set(cancelled.map((r) => r.eventId).filter((id): id is string => !!id))];
   if (eventIds.length > 0) {
     await tx.eventProposal.updateMany({
       where: { venueId, eventId: { in: eventIds }, status: "SENT" },
@@ -317,16 +321,11 @@ function holdResult(
 }
 
 /** Frees every unpaid hold of one event and leaves its proposal open to accept again. */
-export function releaseEventHold(venueId: string, eventId: string): Promise<void> {
-  return cancelUnpaidEvent(venueId, eventId, "event_deposit_failed");
-}
-
-/** Frees an event's tables when its deposit was not paid in time; a paid event is left as it is. */
-export function expireEventHold(venueId: string, eventId: string): Promise<void> {
-  return cancelUnpaidEvent(venueId, eventId, "event_hold_expired");
-}
-
-async function cancelUnpaidEvent(venueId: string, eventId: string, reason: string): Promise<void> {
+export async function releaseEventHold(
+  venueId: string,
+  eventId: string,
+  reason = "event_deposit_failed"
+): Promise<void> {
   await inVenueTransaction(prisma, venueId, async (tx) => {
     await tx.$queryRaw`SELECT id FROM event_proposals WHERE event_id = ${eventId} FOR UPDATE`;
     await cancelPendingEvents(tx, venueId, { eventId }, reason);

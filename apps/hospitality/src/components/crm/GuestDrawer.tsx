@@ -42,6 +42,8 @@ type DrawerState = {
 
 type DrawerAction =
   | { type: "reset"; guest: Guest }
+  /** The guest as just saved: the next save is told against this. */
+  | { type: "saved"; guest: Guest }
   | { type: "set_editing"; isEditing: boolean }
   | { type: "set_extras"; extras: DrawerExtras }
   | { type: "toggle_dietary"; restriction: string }
@@ -76,6 +78,8 @@ function drawerReducer(state: DrawerState, action: DrawerAction): DrawerState {
           tagInput: "",
         },
       };
+    case "saved":
+      return { ...state, seed: action.guest };
     case "set_editing":
       return { ...state, isEditing: action.isEditing };
     case "set_extras":
@@ -171,6 +175,18 @@ export function GuestDrawer({
         notes: patchValue(data.notes, original.notes),
         tags: patchList(tagsWithTyped(extras), original.tags),
         dietaryRestrictions: patchList(extras.dietaryRestrictions, original.dietaryRestrictions),
+      });
+      dispatch({
+        type: "saved",
+        guest: {
+          ...original,
+          name: data.name.trim(),
+          email: data.email.trim() || null,
+          phone: data.phone.trim() || null,
+          notes: data.notes.trim() || null,
+          tags: tagsWithTyped(extras),
+          dietaryRestrictions: extras.dietaryRestrictions,
+        },
       });
       dispatch({ type: "add_tag" });
       dispatch({ type: "set_editing", isEditing: false });

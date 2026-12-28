@@ -116,10 +116,13 @@ export function EditReservationDrawer({
 
   // Moving the start moves the end with it, until someone sets the end themselves (#14344).
   const endChosen = useRef(false);
+  const endFor = (start: string): string | undefined =>
+    !start || endChosen.current
+      ? undefined
+      : endForStart(start, { start: originalStart, end: originalEnd });
   const moveEndWith = (start: string) => {
-    if (!start || endChosen.current) return;
-    const end = endForStart(start, { start: originalStart, end: originalEnd });
-    setValue("endTime", end, { shouldDirty: true });
+    const end = endFor(start);
+    if (end) setValue("endTime", end, { shouldDirty: true });
   };
 
   const activeTables = tables.filter((table) => table.isActive);
@@ -224,6 +227,7 @@ export function EditReservationDrawer({
     t,
     formatLocalTime,
     isEndNextDay,
+    endFor,
     setFormValue: (name, value) => {
       setValue(name, value, { shouldDirty: true });
       if (name === "startTime") moveEndWith(value);

@@ -37,7 +37,10 @@ const CLOSURE_REFUND_JOB_OPTIONS = {
 export function jobOptionsFor(
   jobType: JobType
 ): typeof DEFAULT_JOB_OPTIONS | typeof CLOSURE_REFUND_JOB_OPTIONS {
-  return jobType === JOB_TYPES.CLOSURE_REFUND ? CLOSURE_REFUND_JOB_OPTIONS : DEFAULT_JOB_OPTIONS;
+  // An expired event hold asks Stripe too, and waits out a payment still going through (#14341).
+  return jobType === JOB_TYPES.CLOSURE_REFUND || jobType === JOB_TYPES.EVENT_HOLD_EXPIRY
+    ? CLOSURE_REFUND_JOB_OPTIONS
+    : DEFAULT_JOB_OPTIONS;
 }
 
 // JobHandlerMap (below) is `Partial<{ [K in JobType]: ... }>`, not an

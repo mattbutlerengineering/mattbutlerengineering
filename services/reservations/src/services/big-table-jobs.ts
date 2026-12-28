@@ -139,9 +139,6 @@ export function stageBigTableEmail(
   return stage(tx, venueId, [emailJob(emailKind, venueId, id)]);
 }
 
-/** Extra time for a guest already typing their card when the hold runs out. */
-const EVENT_PAYMENT_GRACE_MINUTES = 15;
-
 /** Looks at an unpaid event once its time to pay is over, so its tables go back on sale (#14341). */
 export function stageEventHoldExpiry(
   tx: Prisma.TransactionClient,
@@ -152,7 +149,7 @@ export function stageEventHoldExpiry(
     {
       jobType: JOB_TYPES.EVENT_HOLD_EXPIRY,
       payload: { eventId, venueId },
-      delayMs: (EVENT_HOLD_MINUTES + EVENT_PAYMENT_GRACE_MINUTES) * 60_000,
+      delayMs: EVENT_HOLD_MINUTES * 60_000,
       jobId: `${JOB_TYPES.EVENT_HOLD_EXPIRY}_${eventId}`,
     },
   ]);

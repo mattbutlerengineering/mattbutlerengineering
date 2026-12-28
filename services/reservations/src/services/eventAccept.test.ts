@@ -84,6 +84,7 @@ Object.assign(tx.eventRequest, {
 Object.assign(tx.reservation, {
   findMany: async ({ where }: Row) => state.reservations.filter((r) => matches(r, where)),
   findFirst: async ({ where }: Row) => state.reservations.find((r) => matches(r, where)) ?? null,
+  findUnique: async ({ where }: Row) => state.reservations.find((r) => matches(r, where)) ?? null,
   create: async ({ data }: Row) => {
     const row = { id: `r${++state.seq}`, createdAt: new Date("2027-01-01T12:00:00Z"), ...data };
     state.reservations.push(row);
@@ -94,12 +95,17 @@ Object.assign(tx.reservation, {
       state.reservations.find((r) => r.id === where.id)!,
       data
     ),
+  updateMany: vi.fn(async ({ where, data }: Row) => {
+    const rows = state.reservations.filter((r) => matches(r, where));
+    rows.forEach((r) => Object.assign(r, data));
+    return { count: rows.length };
+  }),
 });
 Object.assign(tx.table, {
   findMany: async ({ where }: Row) => state.tables.filter((t) => matches(t, where)),
 });
 
-vi.mock("./database.js", () => ({ prisma: {} }));
+vi.mock("./database.js", () => ({ prisma: { reservation: tx.reservation } }));
 vi.mock("./in-venue-transaction.js", () => ({
   inVenueTransaction: (_c: unknown, _v: unknown, work: (t: unknown) => unknown) => work(tx),
 }));
@@ -113,7 +119,6 @@ vi.mock("./public-proposal.js", () => ({
 import {
   acceptProposal,
   declineProposal,
-  expireEventHold,
   finalizeEventAccept,
   onEventDepositHeld,
   releaseEventHold,
@@ -123,6 +128,7 @@ import {
 import { EVENT_HOLD_MINUTES, eventWindow } from "./event-window.js";
 import { StripeOperationError } from "./stripe.js";
 import { setBigTableJobs } from "./big-table-jobs.js";
+import { expireEventHold, type EventHoldExpiryDeps } from "./event-hold-expiry.js";
 
 const TOKEN_A = "A".repeat(43);
 const TOKEN_B = "B".repeat(43);
@@ -189,6 +195,21 @@ function makeDeps(): AcceptDeps & {
     retryDelayMs: 0,
   } as unknown as AcceptDeps;
   return { ...deps, createPaymentIntent, deps, depositRows };
+}
+
+function expiryDeps(m: { deps: AcceptDeps; depositRows: Row[] }, ...statuses: string[]) {
+  m.depositRows.forEach((d) => (d.stripePaymentIntentId ??= "pi_1"));
+  const cancelPaymentIntent = vi.fn().mockResolvedValue({ id: "pi_1", status: "canceled" });
+  const markCaptured = vi.fn().mockResolvedValue(true);
+  const retrievePaymentIntent = vi.fn(async () => ({
+    id: "pi_1",
+    status: statuses.length > 1 ? statuses.shift()! : statuses[0]!,
+  }));
+  const deps = {
+    payments: { cancelPaymentIntent, retrievePaymentIntent },
+    deposits: { ...m.deps.deposits, markCaptured },
+  } as unknown as EventHoldExpiryDeps;
+  return { deps, cancelPaymentIntent, markCaptured };
 }
 
 beforeEach(() => {
@@ -286,12 +307,15 @@ describe("acceptProposal", () => {
         [
           "event-hold-expiry",
           { eventId, venueId: "venue-1" },
-          (EVENT_HOLD_MINUTES + 15) * 60_000,
+          EVENT_HOLD_MINUTES * 60_000,
           `event-hold-expiry_${eventId}`,
         ],
       ]);
 
-      await expireEventHold("venue-1", eventId);
+      const stripe = expiryDeps(m, "requires_payment_method");
+      await expireEventHold({ venueId: "venue-1", eventId }, stripe.deps);
+      // The card form the guest may still have open can no longer charge them.
+      expect(stripe.cancelPaymentIntent).toHaveBeenCalledOnce();
       expect(state.reservations.every((r) => r.status === "CANCELLED")).toBe(true);
       expect(state.proposals[0]).toMatchObject({ status: "SENT", eventId: null });
       // Money that arrives after that is given back.
@@ -306,8 +330,86 @@ describe("acceptProposal", () => {
     await acceptProposal(TOKEN_A, m.deps, NOW);
     const eventId = state.proposals[0]!.eventId as string;
     await finalizeEventAccept("venue-1", eventId);
-    await expireEventHold("venue-1", eventId);
+    m.depositRows[0]!.status = "applied";
+    const stripe = expiryDeps(m, "succeeded");
+    await expireEventHold({ venueId: "venue-1", eventId }, stripe.deps);
     expect(state.reservations.every((r) => r.status === "CONFIRMED")).toBe(true);
+    expect(stripe.cancelPaymentIntent).not.toHaveBeenCalled();
+  });
+
+  it("keeps an event paid in time whose payment notice is late", async () => {
+    const m = makeDeps();
+    await acceptProposal(TOKEN_A, m.deps, NOW);
+    const eventId = state.proposals[0]!.eventId as string;
+    const stripe = expiryDeps(m, "succeeded");
+    await expireEventHold({ venueId: "venue-1", eventId }, stripe.deps);
+    expect(stripe.markCaptured).toHaveBeenCalledOnce();
+    expect(state.reservations.every((r) => r.status === "CONFIRMED")).toBe(true);
+    expect(state.proposals[0]!.status).toBe("ACCEPTED");
+  });
+
+  it("keeps an event paid in the moment before its payment is stopped", async () => {
+    const m = makeDeps();
+    await acceptProposal(TOKEN_A, m.deps, NOW);
+    const eventId = state.proposals[0]!.eventId as string;
+    const stripe = expiryDeps(m, "requires_payment_method", "succeeded");
+    stripe.cancelPaymentIntent.mockRejectedValueOnce(
+      new StripeOperationError(
+        { code: "payment_intent_unexpected_state" },
+        "StripeInvalidRequestError",
+        false
+      )
+    );
+    await expireEventHold({ venueId: "venue-1", eventId }, stripe.deps);
+    expect(state.proposals[0]!.status).toBe("ACCEPTED");
+  });
+
+  it("leaves the tables held, to be looked at again, while a payment is going through", async () => {
+    const m = makeDeps();
+    await acceptProposal(TOKEN_A, m.deps, NOW);
+    const eventId = state.proposals[0]!.eventId as string;
+    const stripe = expiryDeps(m, "processing");
+    await expect(expireEventHold({ venueId: "venue-1", eventId }, stripe.deps)).rejects.toThrow(
+      /still processing/
+    );
+    expect(state.reservations.every((r) => r.status === "PENDING")).toBe(true);
+    expect(stripe.cancelPaymentIntent).not.toHaveBeenCalled();
+  });
+
+  it("stops the payment of an event whose tables another guest already took", async () => {
+    const m = makeDeps();
+    await acceptProposal(TOKEN_A, m.deps, NOW);
+    const eventId = state.proposals[0]!.eventId as string;
+    await releaseEventHold("venue-1", eventId);
+    const stripe = expiryDeps(m, "requires_payment_method");
+    await expireEventHold({ venueId: "venue-1", eventId }, stripe.deps);
+    expect(stripe.cancelPaymentIntent).toHaveBeenCalledOnce();
+  });
+
+  it("never cancels a table that was confirmed while an accept was clearing stale holds", async () => {
+    seed([proposal("p1", TOKEN_A, ["t1", "t2"]), proposal("p2", TOKEN_B, ["t2", "t3"])]);
+    const m = makeDeps();
+    await acceptProposal(TOKEN_A, m.deps, NOW);
+    const eventId = state.proposals[0]!.eventId as string;
+    const later = new Date(NOW.getTime() + (EVENT_HOLD_MINUTES + 1) * 60_000);
+    // The payment commits between the sweep's read and its write.
+    const readRows = tx.reservation.findMany;
+    let raced = false;
+    tx.reservation.findMany = async (args: Row) => {
+      const rows = (await readRows(args)).map((r: Row) => ({ ...r }));
+      if (!raced && args.where.eventId?.in) {
+        raced = true;
+        await finalizeEventAccept("venue-1", eventId);
+      }
+      return rows;
+    };
+    try {
+      expect((await acceptProposal(TOKEN_B, m.deps, later)).kind).toBe("conflict");
+    } finally {
+      tx.reservation.findMany = readRows;
+    }
+    expect(raced).toBe(true);
+    expect(state.reservations.map((r) => r.status)).toEqual(["CONFIRMED", "CONFIRMED"]);
   });
 
   it("edge: expired proposal -> expired, no hold", async () => {

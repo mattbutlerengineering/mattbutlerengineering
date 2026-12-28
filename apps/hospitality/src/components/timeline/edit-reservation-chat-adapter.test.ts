@@ -30,6 +30,7 @@ function setup(draft: Record<string, string> = DRAFT) {
     t: defaultT,
     formatLocalTime: (hhmm) => hhmm,
     isEndNextDay: () => false,
+    endFor: () => undefined,
     setFormValue: vi.fn((name: string) => void order.push(`value:${name}`)),
     setTableId: vi.fn((id: string) => void order.push(`table:${id}`)),
     setOccasion: vi.fn(),
