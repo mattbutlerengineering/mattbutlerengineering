@@ -6,7 +6,6 @@ import {
   type ReservationSource,
 } from "@mbe/types";
 import { prisma } from "./database.js";
-import { venueLocalDateString } from "./slot-rules.js";
 
 /**
  * Counts-only end-of-service summary (#9482, #12879). Like booking-metrics, it never
@@ -130,13 +129,4 @@ async function getSummary(params: GetEndOfServiceSummaryParams): Promise<EndOfSe
   };
 }
 
-/** "Today" at the venue: its own IANA zone, never the UTC day. */
-async function defaultServiceDate(venueId: string, now: Date = new Date()): Promise<string> {
-  const venue = await prisma.venue.findUnique({
-    where: { id: venueId },
-    select: { ianaTimezone: true },
-  });
-  return venueLocalDateString(now, venue?.ianaTimezone ?? "UTC");
-}
-
-export const endOfServiceSummaryService = { getSummary, defaultServiceDate };
+export const endOfServiceSummaryService = { getSummary };

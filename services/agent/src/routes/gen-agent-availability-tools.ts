@@ -1,3 +1,4 @@
+import { serviceDayFrom } from "../lib/tonight.js";
 import { randomUUID } from "node:crypto";
 import { tool } from "ai";
 import type { ToolSet } from "ai";
@@ -25,7 +26,6 @@ import {
   refusalOf,
   saveUnsure,
   resolveTable,
-  todayIn,
   unsureFailure,
   type ApiClient,
 } from "./gen-tool-support.js";
@@ -278,9 +278,9 @@ async function buildChange(
   config: AvailabilityConfigV2,
   api: ApiClient,
   venueId: string,
-  today: string
+  serviceDate: string
 ): Promise<{ change: TonightChange } | { error: string }> {
-  const minute = (clock: string) => serviceDayMinute(clock, config, today);
+  const minute = (clock: string) => serviceDayMinute(clock, config, serviceDate);
   const window =
     input.from && input.to ? { from: minute(input.from), to: minute(input.to) } : undefined;
   if (window && window.to <= window.from) {
@@ -405,7 +405,12 @@ export function createAvailabilityTools(
   /** The Tonight entries in force, with the V2 config they came from. */
   async function readTonight() {
     const state = await api.availability.getConfigV2(venueId!);
-    const rules = activeTonightRules(state.config, todayIn(timeZone), new Date());
+    const now = new Date();
+    const rules = activeTonightRules(
+      state.config,
+      serviceDayFrom(state.config, timeZone, now),
+      now
+    );
     return { state, rules };
   }
 
@@ -503,7 +508,13 @@ export function createAvailabilityTools(
             if (!venueId) return NO_VENUE;
             log.info({ venueId, change: input.change }, "change_tonight_availability tool called");
             const state = await api.availability.getConfigV2(venueId);
-            const built = await buildChange(input, state.config, api, venueId, todayIn(timeZone));
+            const built = await buildChange(
+              input,
+              state.config,
+              api,
+              venueId,
+              serviceDayFrom(state.config, timeZone, new Date())
+            );
             if ("error" in built) return built;
             steps.sending("list_tonight_changes");
             const result = await api.availability.setTonight(venueId, {

@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { unwrapMcpResult, UNTRUSTED_NOTICE } from "../lib/mcp-result.js";
 import type { ApiClient } from "../routes/gen-tool-support.js";
 import {
@@ -352,5 +352,119 @@ describe("venue-read-sdk", () => {
     expect(VENUE_READ_SDK_DTS).toContain("guests");
     expect(VENUE_READ_SDK_DTS.length).toBeLessThan(3_500);
     expect(VENUE_READ_SDK_DTS).not.toMatch(/\b(create|update|delete|cancel|walkIn)\s*\(/);
+  });
+});
+
+describe("venue-read-sdk without a date, after midnight (#14387)", () => {
+  /** Open every day, 17:00 to 02:00. */
+  const lateConfig = {
+    venueServices: [{ id: "vs1", name: "Dinner", position: 0 }],
+    weeklySchedules: [{ id: "ws1", name: "Default", isDefault: true }],
+    weeklyScheduleServices: [0, 1, 2, 3, 4, 5, 6].map((weekday) => ({
+      id: `wss${weekday}`,
+      weeklyScheduleId: "ws1",
+      venueServiceId: "vs1",
+      weekday,
+      opensAt: 1020,
+      lastSeatingAt: 1500,
+      closesAt: 1560,
+      seating: { version: 1, interval: 15 },
+      bookingTypes: ["online", "phone"],
+    })),
+    dateExceptions: [],
+    availabilityBlocks: [],
+    availabilityBlockTables: [],
+  };
+
+  function lateVenue() {
+    const api = mockApi();
+    api.availability.getConfigV2 = vi.fn(async () => ({ version: 1, config: lateConfig })) as never;
+    const { venue } = createVenueReadSdk({
+      api,
+      venueId: "venue_1",
+      timeZone: "America/Los_Angeles",
+    });
+    return { api, venue };
+  }
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    // Nov 2, 00:30 in Los Angeles: the Nov 1 dinner runs until 02:00.
+    vi.setSystemTime(new Date("2026-11-02T08:30:00.000Z"));
+  });
+
+  afterEach(() => vi.useRealTimers());
+
+  it("reads the night that is still running", async () => {
+    const { api, venue } = lateVenue();
+
+    await venue.briefing.list();
+    await venue.availability.slots({ partySize: 2 });
+    await venue.insights.nightSummary();
+
+    const running = expect.objectContaining({ date: "2026-11-01" });
+    expect(api.briefing.list).toHaveBeenCalledWith(running);
+    expect(api.availability.getVenueAvailability).toHaveBeenCalledWith("venue_1", running);
+    expect(api.reservations.getEndOfServiceSummary).toHaveBeenCalledWith(running);
+  });
+
+  it("summarises last night when asked before today's service opens", async () => {
+    // Nov 2, 10:00 in Los Angeles.
+    vi.setSystemTime(new Date("2026-11-02T18:00:00.000Z"));
+    const { api, venue } = lateVenue();
+
+    await venue.insights.nightSummary();
+
+    expect(api.reservations.getEndOfServiceSummary).toHaveBeenCalledWith(
+      expect.objectContaining({ date: "2026-11-01" })
+    );
+  });
+
+  it("keeps a date the script names, without reading the hours", async () => {
+    const { api, venue } = lateVenue();
+
+    await venue.insights.nightSummary({ date: "2026-10-30" });
+
+    expect(api.availability.getConfigV2).not.toHaveBeenCalled();
+    expect(api.reservations.getEndOfServiceSummary).toHaveBeenCalledWith(
+      expect.objectContaining({ date: "2026-10-30" })
+    );
+  });
+
+  it("counts reading the hours, once per run, so no run passes the API request cap", async () => {
+    const { api, venue } = lateVenue();
+
+    await venue.insights.nightSummary();
+    for (let i = 0; i < DEFAULT_MAX_SUBREQUESTS - 2; i += 1) await venue.briefing.list();
+    await expect(venue.briefing.list()).rejects.toMatchObject({
+      problemDetails: expect.objectContaining({ status: 429 }),
+    });
+
+    expect(api.availability.getConfigV2).toHaveBeenCalledTimes(1);
+    const requests = [
+      api.availability.getConfigV2,
+      api.reservations.getEndOfServiceSummary,
+      api.briefing.list,
+    ].reduce((sum, fn) => sum + vi.mocked(fn).mock.calls.length, 0);
+    expect(requests).toBe(DEFAULT_MAX_SUBREQUESTS);
+  });
+
+  it("falls back to the calendar day for bookings, never for the night summary", async () => {
+    const { api, venue } = lateVenue();
+    vi.mocked(api.availability.getConfigV2).mockRejectedValue(new Error("boom"));
+
+    await venue.briefing.list();
+    expect(api.briefing.list).toHaveBeenCalledWith(expect.objectContaining({ date: "2026-11-02" }));
+
+    await expect(venue.insights.nightSummary()).rejects.toBeInstanceOf(VenueReadSdkError);
+    expect(api.reservations.getEndOfServiceSummary).not.toHaveBeenCalled();
+  });
+
+  it("does not guess the night when the venue's time zone is unknown", async () => {
+    const { api } = lateVenue();
+    const { venue } = createVenueReadSdk({ api, venueId: "venue_1", timeZone: undefined });
+
+    await expect(venue.insights.nightSummary()).rejects.toBeInstanceOf(VenueReadSdkError);
+    expect(api.reservations.getEndOfServiceSummary).not.toHaveBeenCalled();
   });
 });
