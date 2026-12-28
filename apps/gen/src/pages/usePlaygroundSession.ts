@@ -510,7 +510,7 @@ export function usePlaygroundSession(options?: UsePlaygroundSessionOptions): Pla
     // A failed node refine is retried as a node refine on the same spec; a
     // whole-spec resubmit would replace the user's UI with a subtree.
     const nodeRefine = nodeRefineRef.current;
-    if (nodeRefine) {
+    if (nodeRefine && !activeEntry) {
       const recoverableError = refineError ?? (error && !isTransportError(error) ? error : null);
       sendNodeRefine(
         nodeRefine.base,
