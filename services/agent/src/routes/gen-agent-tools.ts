@@ -914,10 +914,14 @@ export function createAgentTools(
             if ("notes" in changes.update) previous["notes"] = prior.notes ?? "";
             steps.sending("lookup_reservation");
             const reservation = await api.reservations.update(reservationId, changes.update);
+            const after: Readonly<Record<string, unknown>> = { ...reservation };
+            const written = Object.fromEntries(
+              Object.keys(previous).map((field) => [field, after[field]])
+            );
             return Object.keys(previous).length > 0
               ? withUndoSnapshot(
                   { reservation },
-                  { kind: "modify_reservation", reservationId, previous }
+                  { kind: "modify_reservation", reservationId, previous, written }
                 )
               : { reservation };
           }

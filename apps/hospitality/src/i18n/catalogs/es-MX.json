@@ -3063,7 +3063,9 @@
       "failed": "No se pudo deshacer ese cambio. Inténtalo de nuevo.",
       "expired": "Ya pasó el tiempo para deshacer este cambio.",
       "alreadyUndone": "Ese cambio ya se deshizo.",
-      "notUndoable": "Este cambio no se puede deshacer desde el chat."
+      "notUndoable": "Este cambio no se puede deshacer desde el chat.",
+      "changedSince": "Alguien lo cambió después, así que no se puede deshacer. Revisa cómo está ahora.",
+      "guestsTold": "Ya se avisó a los clientes, así que esto no se puede deshacer."
     },
     "presence": {
       "working": "El agente está trabajando",

@@ -3063,7 +3063,9 @@
       "failed": "Impossible d’annuler cette modification. Réessayez.",
       "expired": "Le délai pour annuler cette modification est expiré.",
       "alreadyUndone": "Cette modification a déjà été annulée.",
-      "notUndoable": "Cette modification ne peut pas être annulée depuis le clavardage."
+      "notUndoable": "Cette modification ne peut pas être annulée depuis le clavardage.",
+      "changedSince": "Quelqu'un l'a modifié depuis, on ne peut donc pas annuler. Vérifiez son état actuel.",
+      "guestsTold": "Les clients ont déjà été avertis, on ne peut donc pas annuler."
     },
     "presence": {
       "working": "L’agent travaille",
