@@ -179,6 +179,15 @@ describe("HostStandPanel", () => {
       expect(listed(early, "OCCUPIED", "2026-12-15T17:59:00Z")).toBe(false);
     });
 
+    it("drops a party seated 40 minutes before its time, not one whose table others have (#14427)", () => {
+      const ahead = { startTime: "2026-12-15T18:40:00Z" };
+      expect(listed({ ...ahead, seatedTableIds: ["t1"] }, "OCCUPIED", "2026-12-15T17:59:00Z")).toBe(
+        false
+      );
+      cleanup();
+      expect(listed(ahead, "OCCUPIED", "2026-12-15T17:59:00Z")).toBe(true);
+    });
+
     it("keeps one due soon while its table is free", () => {
       expect(listed(early, "AVAILABLE", "2026-12-15T17:59:00Z")).toBe(true);
     });

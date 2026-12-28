@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { departuresOf, loadTaken, type SittingBooking } from "./departed-parties.js";
+import { departuresOf, loadTaken, sittingsOf, type SittingBooking } from "./departed-parties.js";
 import { checkTableConflict } from "./slot-rules.js";
 
 const NOW = new Date("2026-12-15T19:00:00Z");
@@ -117,6 +117,32 @@ describe("departuresOf (#14357)", () => {
     const later = booking({ startTime: at(24 * 60), endTime: at(25 * 60) });
     expect((await departuresOf(client as never, "v1", NOW, [later])).size).toBe(0);
     expect(client.tableEvent.findMany).not.toHaveBeenCalled();
+  });
+});
+
+describe("sittingsOf: where a party is sitting now (#14427)", () => {
+  const seatedAt = async (events: Event[], over: Partial<SittingBooking> = {}) => {
+    const b = booking({ startTime: at(40), endTime: at(130), ...over });
+    const statuses = { t1: "OCCUPIED", t2: "OCCUPIED" };
+    return (await sittingsOf(db(events, statuses), "v1", NOW, [b])).get(b)?.seated ?? [];
+  };
+
+  it("knows a party seated long before its time", async () => {
+    expect(await seatedAt([seated(-5)])).toEqual(["t1"]);
+  });
+
+  it("does not take a walk-in or another booking at the table for the party", async () => {
+    expect(await seatedAt([seated(-5, null)])).toEqual([]);
+    expect(await seatedAt([seated(-5, "r2")])).toEqual([]);
+  });
+
+  it("does not guess who sits at the table once it was cleared after the party", async () => {
+    expect(await seatedAt([seated(-40), cleared(-10), seated(-5, null)])).toEqual([]);
+  });
+
+  it("knows the tables of a joined party", async () => {
+    const events = [seated(-5), seated(-5, "r1", "t2")];
+    expect(await seatedAt(events, { occupiedTableIds: ["t1", "t2"] })).toEqual(["t1", "t2"]);
   });
 });
 

@@ -254,6 +254,27 @@ describe("reservationService", () => {
       expect(data.map((r) => r.leftTableIds)).toEqual([["table-1"], undefined]);
     });
 
+    it("names the tables a party seated early is sitting at (#14427)", async () => {
+      const ago = (minutes: number) => new Date(Date.now() - minutes * 60_000);
+      const soon = { status: "CONFIRMED", startTime: ago(-40), endTime: ago(-130) };
+      vi.mocked(prisma.reservation.findMany).mockResolvedValueOnce([
+        makePrismaReservation({ ...soon, id: "early" }),
+        makePrismaReservation({ ...soon, id: "due", tableId: "table-2" }),
+      ] as never);
+      vi.mocked(prisma.table.findMany).mockResolvedValueOnce([
+        { id: "table-1", status: "OCCUPIED" },
+        { id: "table-2", status: "OCCUPIED" },
+      ] as never);
+      vi.mocked(prisma.tableEvent.findMany).mockResolvedValueOnce([
+        { tableId: "table-1", reservationId: "early", toStatus: "OCCUPIED", createdAt: ago(3) },
+      ] as never);
+
+      const { data } = await reservationService.list({ page: 1, limit: 10, venueId: "venue-1" });
+
+      expect(data.map((r) => r.seatedTableIds)).toEqual([["table-1"], undefined]);
+      expect(data.map((r) => r.leftTableIds)).toEqual([undefined, undefined]);
+    });
+
     it("filters by date", async () => {
       vi.mocked(prisma.reservation.findMany).mockResolvedValueOnce([] as never);
 

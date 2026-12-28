@@ -15,7 +15,7 @@ import type { SoftLimit } from "@mbe/availability";
 import { paginate, toPaginationMeta, isPrismaNotFound } from "@mbe/database";
 import { Prisma } from "../generated/prisma/index.js";
 import { prisma } from "./database.js";
-import { departuresOf } from "./departed-parties.js";
+import { sittingsOf } from "./departed-parties.js";
 import { inVenueTransaction } from "./in-venue-transaction.js";
 import { assumeAppRole } from "./assume-app-role.js";
 import { getCurrentVenueId, runWithVenueContext } from "./venue-context-store.js";
@@ -135,8 +135,8 @@ function compareReservationDateDesc(
   return dateDiff !== 0 ? dateDiff : b.startTime.getTime() - a.startTime.getTime();
 }
 
-/** The tables each listed party has left while its booking still runs, by booking id (#14357). */
-async function tablesLeft(
+/** The tables each listed party has left while its booking runs, and those it sits at, by id. */
+async function readSittings(
   tx: Prisma.TransactionClient,
   venueId: string | undefined,
   rows: readonly {
@@ -147,7 +147,7 @@ async function tablesLeft(
     status: string;
     combination?: { members: { tableId: string }[] } | null;
   }[]
-): Promise<Map<string, string[]>> {
+): Promise<Map<string, Pick<Reservation, "leftTableIds" | "seatedTableIds">>> {
   if (!venueId) return new Map();
   const seatable = rows
     .filter((r) => r.status === "CONFIRMED")
@@ -158,8 +158,16 @@ async function tablesLeft(
       endTime,
       occupiedTableIds: combination?.members.map((m) => m.tableId) ?? [],
     }));
-  const departures = await departuresOf(tx, venueId, new Date(), seatable);
-  return new Map([...departures].map(([booking, { left }]) => [booking.id, left]));
+  const sittings = await sittingsOf(tx, venueId, new Date(), seatable);
+  return new Map(
+    [...sittings].map(([booking, { departure, seated }]) => [
+      booking.id,
+      {
+        ...(departure ? { leftTableIds: departure.left } : {}),
+        ...(seated.length > 0 ? { seatedTableIds: seated } : {}),
+      },
+    ])
+  );
 }
 
 /** A staff edit lost to a concurrent change; the route answers 409 so the client reloads. */
@@ -193,7 +201,7 @@ export const reservationService = {
     // id keeps bookings that start together from moving between pages.
     const order = (guestId || guestName) && !date ? "desc" : "asc";
 
-    const { reservations, total, left } = await inVenueTransaction(
+    const { reservations, total, sittings } = await inVenueTransaction(
       prisma,
       getCurrentVenueId(),
       async (tx) => {
@@ -212,15 +220,16 @@ export const reservationService = {
         });
         const count =
           page === 1 && rows.length < limit ? rows.length : await tx.reservation.count({ where });
-        return { reservations: rows, total: count, left: await tablesLeft(tx, venueId, rows) };
+        return {
+          reservations: rows,
+          total: count,
+          sittings: await readSittings(tx, venueId, rows),
+        };
       }
     );
 
     return {
-      data: reservations.map((row) => {
-        const leftTableIds = left.get(row.id);
-        return { ...toReservation(row), ...(leftTableIds ? { leftTableIds } : {}) };
-      }),
+      data: reservations.map((row) => ({ ...toReservation(row), ...sittings.get(row.id) })),
       pagination: toPaginationMeta(page, limit, total),
     };
   },

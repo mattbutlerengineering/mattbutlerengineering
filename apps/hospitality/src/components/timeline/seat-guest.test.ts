@@ -88,6 +88,13 @@ describe("occupiedCaption", () => {
     );
   });
 
+  it("is null for a party seated well before its time (#14427)", () => {
+    const reservation = makeReservation({ seatedTableIds: ["t1"] });
+    const table = makeTable({ status: "OCCUPIED" });
+
+    expect(occupiedCaption(reservation, table, at(START, -40 * MINUTE))).toBeNull();
+  });
+
   it("is null once seated (within the 15-minute-early to endTime window)", () => {
     const reservation = makeReservation();
     const table = makeTable({ status: "OCCUPIED" });

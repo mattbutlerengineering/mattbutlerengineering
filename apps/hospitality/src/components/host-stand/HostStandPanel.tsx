@@ -81,6 +81,8 @@ export function HostStandPanel({
           if (r.leftTableIds?.length) return false;
           const table = tables.find((candidate) => candidate.id === r.tableId);
           if (!isSeated(r, table?.status, new Date(from))) return true;
+          // The table history names them (#14427).
+          if (r.seatedTableIds?.length) return false;
           // An occupied table belongs to the booking that starts nearest to when it was taken.
           const takenAt = Date.parse(table?.updatedAt ?? r.startTime);
           return reservations.some(

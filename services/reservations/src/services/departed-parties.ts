@@ -27,19 +27,26 @@ export interface Departure {
   leftAt: Date;
 }
 
+export interface Sitting {
+  /** Set once the party has left some or all of its tables. */
+  departure?: Departure;
+  /** The tables the party is surely sitting at: seated there for this booking, not cleared since. */
+  seated: string[];
+}
+
 /**
- * The bookings under way whose party sat down and has left some or all of its tables (#14357). A
- * booking keeps its planned end when guests leave early, so this reads the table history instead:
- * the party was seated at the table for this booking, and the table is no longer in use. Seating the table again, as
- * after a clear by mistake, takes that back.
+ * What the table history says of the bookings under way. A booking keeps its planned times when
+ * guests come or leave early, so this reads instead whether the party was seated at the table for
+ * this booking and whether the table is still in use. Seating the table again, as after a clear by
+ * mistake, takes a departure back. Bookings the history says nothing about are left out.
  */
-export async function departuresOf<T extends SittingBooking>(
+export async function sittingsOf<T extends SittingBooking>(
   db: DeparturesClient,
   venueId: string,
   now: Date,
   bookings: readonly T[],
   known?: readonly { id: string; status: string }[]
-): Promise<Map<T, Departure>> {
+): Promise<Map<T, Sitting>> {
   const latestStart = now.getTime() + SEATED_AHEAD_MS;
   const underway = bookings.filter((b) => b.endTime > now && b.startTime.getTime() <= latestStart);
   if (underway.length === 0) return new Map();
@@ -65,31 +72,44 @@ export async function departuresOf<T extends SittingBooking>(
   ]);
   const inUse = new Set(tables.filter((t) => t.status === "OCCUPIED").map((t) => t.id));
 
-  /** When the booking's party left the table, or null if it has not, or never sat there. */
-  const clearedAt = (booking: T, tableId: string): Date | null => {
-    if (inUse.has(tableId)) return null;
+  /** When the booking's party left the table (null if it has not) and whether it surely sits there. */
+  const readTable = (booking: T, tableId: string): { at: Date | null; isSeated: boolean } => {
     const here = events.filter((e) => e.tableId === tableId);
     // Only a sitting recorded for this booking counts: other guests may use a late party's table.
     const sat = here
       .filter((e) => e.toStatus === "OCCUPIED" && e.reservationId === booking.id)
       .at(-1);
-    if (!sat) return null;
+    if (!sat) return { at: null, isSeated: false };
     const cleared = here.find((e) => e.toStatus === "DIRTY" && e.createdAt >= sat.createdAt);
-    return cleared?.createdAt ?? now;
+    if (inUse.has(tableId)) return { at: null, isSeated: !cleared };
+    return { at: cleared?.createdAt ?? now, isSeated: false };
   };
 
   return new Map(
     underway.flatMap((booking) => {
-      const times = tablesOf(booking).map((id) => ({ id, at: clearedAt(booking, id) }));
+      const times = tablesOf(booking).map((id) => ({ id, ...readTable(booking, id) }));
       const left = times.flatMap(({ id, at }) => (at ? [{ id, at }] : []));
-      if (left.length === 0) return [];
+      const seated = times.filter(({ isSeated }) => isSeated).map(({ id }) => id);
+      if (left.length === 0) return seated.length > 0 ? [[booking, { seated }] as const] : [];
       const departure: Departure = {
         kept: times.filter(({ at }) => at === null).map(({ id }) => id),
         left: left.map(({ id }) => id),
         leftAt: new Date(Math.max(...left.map(({ at }) => at.getTime()))),
       };
-      return [[booking, departure] as const];
+      return [[booking, { departure, seated }] as const];
     })
+  );
+}
+
+/** The bookings under way whose party sat down and has left some or all of its tables (#14357). */
+export async function departuresOf<T extends SittingBooking>(
+  ...args: Parameters<typeof sittingsOf<T>>
+): Promise<Map<T, Departure>> {
+  const sittings = await sittingsOf<T>(...args);
+  return new Map(
+    [...sittings].flatMap(([booking, { departure }]) =>
+      departure ? [[booking, departure] as const] : []
+    )
   );
 }
 
