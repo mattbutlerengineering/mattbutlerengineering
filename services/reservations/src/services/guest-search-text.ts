@@ -12,15 +12,18 @@ function foldName(text: string): string {
 const MIN_WHOLE_PHONE_DIGITS = 7;
 
 /**
- * The typed phone digits as every stored form holds them, or null for too few to mean a phone. A
+ * The typed phone digits as every stored form holds them, or none for too few to mean a phone. A
  * whole number loses its leading zeros: "07700…" is "+447700…" when dialled inside the country, and
  * "0044…" is "+44…" (#14569). Part of a number is matched as typed.
  */
-function phoneSearchDigits(query: string): string | null {
-  // "+44 (0)7700…": the bracketed zero is only dialled inside the country.
-  const digits = query.replace("(0)", "").replace(/\D/g, "");
-  if (digits.length < 3) return null;
-  return digits.length < MIN_WHOLE_PHONE_DIGITS ? digits : digits.replace(/^0+/, "") || digits;
+function phoneSearchForms(query: string): string[] {
+  // "+44 (0)7700…": the bracketed zero is only dialled inside the country, but a phone saved from
+  // that text keeps it.
+  const forms = [query, query.replace("(0)", "")].map((text) => {
+    const digits = text.replace(/\D/g, "");
+    return digits.length < MIN_WHOLE_PHONE_DIGITS ? digits : digits.replace(/^0+/, "") || digits;
+  });
+  return [...new Set(forms)].filter((digits) => digits.length >= 3);
 }
 
 /** Prisma passes these to LIKE as they are, where "%" and "_" would match anything. */
@@ -52,7 +55,6 @@ export async function guestTextMatch(
   const query = typed.trim();
   if (!query) return null;
   const folded = foldName(query);
-  const phoneDigits = phoneSearchDigits(query);
   const accented = await inVenue((tx) => accentedNameMatches(tx, venueId, folded));
   return {
     OR: [
@@ -60,7 +62,7 @@ export async function guestTextMatch(
       { name: { contains: escapeLike(folded), mode: "insensitive" } },
       { email: { contains: escapeLike(query), mode: "insensitive" } },
       { phone: { contains: escapeLike(query) } },
-      ...(phoneDigits ? [{ phone: { contains: phoneDigits } }] : []),
+      ...phoneSearchForms(query).map((digits) => ({ phone: { contains: digits } })),
       ...(accented.length > 0 ? [{ id: { in: accented.map((guest) => guest.id) } }] : []),
     ],
   };

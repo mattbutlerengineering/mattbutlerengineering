@@ -42,6 +42,7 @@ describe.skipIf(!DATABASE_URL)("guest search (real Postgres)", () => {
           { venueId, name: "Jane Doe", phone: "+447700900123" },
           { venueId, name: "Tom Hall", phone: "07700900456" },
           { venueId, name: "100% Fun" },
+          { venueId, name: "Kept Zero", phone: "+4407711222777" },
           { venueId, name: "Last Four", phone: "+15550000789" },
           { venueId, name: "Middle Digits", phone: "+17892223333" },
           ...Array.from({ length: 1000 }, (_, i) => ({
@@ -103,6 +104,7 @@ describe.skipIf(!DATABASE_URL)("guest search (real Postgres)", () => {
     ["7700 900", ["Jane Doe", "Tom Hall"]],
     ["0789", ["Last Four"]],
     ["+44 (0)7700 900123", ["Jane Doe"]],
+    ["+44 (0)7711 222777", ["Kept Zero"]],
   ])("finds a phone typed as %j", async (query, names) => {
     expect(await found(query)).toEqual(names);
   });
