@@ -443,6 +443,8 @@ function reducer(state: BookingFlowState, action: BookingFlowAction): BookingFlo
         step: "time-slot",
         data: {
           ...state.data,
+          confirmLoading: false,
+          confirmError: null,
           selectedSlot: null,
           overflowSiblings: [],
           hold: null,
@@ -468,6 +470,8 @@ function reducer(state: BookingFlowState, action: BookingFlowAction): BookingFlo
         step: "time-slot",
         data: {
           ...state.data,
+          confirmLoading: false,
+          confirmError: null,
           paymentIntentSecret: null,
           depositRequired: action.depositRequired,
           slotsLoading: true,
@@ -483,6 +487,8 @@ function reducer(state: BookingFlowState, action: BookingFlowAction): BookingFlo
         step: "time-slot",
         data: {
           ...state.data,
+          confirmLoading: false,
+          confirmError: null,
           selectedSlot: action.slot,
           hold: null,
           paymentIntentSecret: null,
@@ -499,6 +505,8 @@ function reducer(state: BookingFlowState, action: BookingFlowAction): BookingFlo
         step: "date-party",
         data: {
           ...state.data,
+          confirmLoading: false,
+          confirmError: null,
           selectedSlot: null,
           slots: [],
           overflowSiblings: [],
@@ -605,6 +613,8 @@ function reducer(state: BookingFlowState, action: BookingFlowAction): BookingFlo
         step: "guest-details",
         data: {
           ...state.data,
+          confirmLoading: false,
+          confirmError: null,
           hold: action.hold,
           paymentIntentSecret: null,
           selectedSlot: action.slot,
@@ -770,6 +780,8 @@ function reducer(state: BookingFlowState, action: BookingFlowAction): BookingFlo
         step: "time-slot",
         data: {
           ...state.data,
+          confirmLoading: false,
+          confirmError: null,
           hold: null,
           paymentIntentSecret: null,
           holdError: action.error,
@@ -1051,6 +1063,15 @@ export interface UseBookingFlowDeps {
   claimedSlotAlert?: ClaimSlotAlertResponse;
   /** Optional already-fetched venue config to skip duplicate public config fetch on mount. */
   initialVenueConfig?: PublicVenueConfig;
+}
+
+const isSameInstant = (a: string, b: string): boolean => Date.parse(a) === Date.parse(b);
+
+/** The day's times with the guest's held one among them: their own hold keeps it off the server's list. */
+function withHeldSlot(listing: SlotListing, held?: TimeSlot | null): SlotListing {
+  if (!held || listing.slots.some((slot) => isSameInstant(slot.time, held.time))) return listing;
+  const slots = [...listing.slots, held].sort((a, b) => Date.parse(a.time) - Date.parse(b.time));
+  return { ...listing, slots };
 }
 
 export function useBookingFlow({
@@ -1352,6 +1373,34 @@ export function useBookingFlow({
     };
   }, [api, venueSlug, venueTimezone]);
 
+  /** Loads the day's times; `heldSlot` is a time already held for the guest, listed with them. */
+  const loadDaySlots = useCallback(
+    (heldSlot?: TimeSlot | null) => {
+      const generation = ++slotsGenerationRef.current;
+      overflowGenerationRef.current += 1;
+      const date = flowState.data.selectedDate;
+      const partySize = flowState.data.partySize;
+      fetchSlots()
+        .then((listing) => {
+          if (slotsGenerationRef.current !== generation) return;
+          dispatch({ type: "SET_SLOTS", listing: withHeldSlot(listing, heldSlot) });
+          if (date && !heldSlot) {
+            loadOverflowIfSoldOut(listing, {
+              date,
+              partySize,
+              sectionId: flowRef.current.data.selectedSectionId,
+              preferredTime: flowRef.current.data.preferredTime,
+            });
+          }
+        })
+        .catch((err: unknown) => {
+          if (slotsGenerationRef.current !== generation) return;
+          dispatch({ type: "SET_SLOTS_ERROR", error: describeApiError(err, i18n.t).detail });
+        });
+    },
+    [flowState.data.selectedDate, flowState.data.partySize, fetchSlots, loadOverflowIfSoldOut, i18n]
+  );
+
   const goToTimeSlot = useCallback(() => {
     confirmInFlightRef.current = null;
     tableChoiceGenerationRef.current += 1;
@@ -1373,36 +1422,13 @@ export function useBookingFlow({
       dispatch({ type: "SET_SLOTS_ERROR", error: i18n.t("bookingWidget.errors.missingVenueSlug") });
       return;
     }
-    const generation = ++slotsGenerationRef.current;
-    overflowGenerationRef.current += 1;
-    const date = flowState.data.selectedDate;
-    const partySize = flowState.data.partySize;
-    fetchSlots()
-      .then((listing) => {
-        if (slotsGenerationRef.current !== generation) return;
-        dispatch({ type: "SET_SLOTS", listing });
-        if (date) {
-          loadOverflowIfSoldOut(listing, {
-            date,
-            partySize,
-            sectionId: flowRef.current.data.selectedSectionId,
-            preferredTime: flowRef.current.data.preferredTime,
-          });
-        }
-      })
-      .catch((err: unknown) => {
-        if (slotsGenerationRef.current !== generation) return;
-        dispatch({ type: "SET_SLOTS_ERROR", error: describeApiError(err, i18n.t).detail });
-      });
+    loadDaySlots();
   }, [
     flowState.data.hold,
     flowState.data.isClaimedBackfillHold,
     flowState.data.depositConfig,
-    flowState.data.selectedDate,
-    flowState.data.partySize,
     releaseHold,
-    fetchSlots,
-    loadOverflowIfSoldOut,
+    loadDaySlots,
     venueSlug,
     stripePublishableKey,
     i18n,
@@ -1539,7 +1565,14 @@ export function useBookingFlow({
         stripePublishableKey
       ),
     });
-  }, [flowState.data.depositConfig, venueSlug, stripePublishableKey]);
+    loadDaySlots(flowState.data.selectedSlot);
+  }, [
+    flowState.data.depositConfig,
+    flowState.data.selectedSlot,
+    loadDaySlots,
+    venueSlug,
+    stripePublishableKey,
+  ]);
 
   const reopenTableChoice = useCallback(
     (slot: TimeSlot, tables: PublicTableMapTable[]) => {
@@ -1681,6 +1714,11 @@ export function useBookingFlow({
   const selectSlotAndHold = useCallback(
     async (slot: TimeSlot): Promise<boolean> => {
       if (!flowState.data.selectedDate) return false;
+      const { hold, isClaimedBackfillHold } = flowState.data;
+      if (hold && isClaimedBackfillHold && isSameInstant(slot.time, hold.startTime)) {
+        goToGuestDetails();
+        return true;
+      }
       const generation = ++tableChoiceGenerationRef.current;
       dispatch({ type: "HOLD_START", slot });
       if (slot.experience) return holdSlot(slot);
@@ -1693,7 +1731,7 @@ export function useBookingFlow({
       }
       return holdSlot(slot);
     },
-    [flowState.data.selectedDate, flowState.data.partySize, fetchTableChoices, holdSlot]
+    [flowState.data, goToGuestDetails, fetchTableChoices, holdSlot]
   );
 
   const chooseTable = useCallback(

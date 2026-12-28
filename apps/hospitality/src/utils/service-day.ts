@@ -45,6 +45,14 @@ export function venueDate(now: Date, timeZone?: string): string {
   }
 }
 
+/**
+ * The day a guest should turn up for a booking on `serviceDate`: a table at 12:30 AM in Friday's
+ * service is on Saturday. Falls back to the service date when the venue's zone is not known.
+ */
+export function arrivalDate(serviceDate: string, startTime: string, timeZone?: string): string {
+  return (timeZone && venueDate(new Date(startTime), timeZone)) || serviceDate;
+}
+
 /** `YYYY-MM-DD` shifted by `days` calendar days (zone-free, DST-safe); `""` for malformed input. */
 export function addDays(date: string, days: number): string {
   const shifted = new Date(`${date}T00:00:00Z`);

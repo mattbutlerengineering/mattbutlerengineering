@@ -934,6 +934,31 @@ describe("useBookingFlow", () => {
 
       expect(result.current.state).toBe("time-slot");
       expect(result.current.data.confirmError).toBeNull();
+      expect(result.current.data.confirmLoading).toBe(false);
+    });
+
+    it("gives the next time a clean form after a refused confirm (#14337)", async () => {
+      const fakeApi = makeFakeApi();
+      fakeApi.holds.confirmForVenue.mockRejectedValueOnce(
+        serverError("POST", "/public/v1/venues/the-oak-table/holds/hold-1/confirm")
+      );
+      const { result } = renderBookingFlow(fakeApi);
+      act(() => result.current.actions.setSelectedDate("2026-05-20"));
+      await act(async () => {
+        await result.current.actions.selectSlotAndHold(mockSlot);
+      });
+      await act(async () => {
+        await result.current.actions.confirmReservation(guestDetails);
+      });
+      expect(result.current.data.confirmError).not.toBeNull();
+
+      await act(async () => result.current.actions.goToTimeSlot());
+      await act(async () => {
+        await result.current.actions.selectSlotAndHold(mockSlot);
+      });
+
+      expect(result.current.state).toBe("guest-details");
+      expect(result.current.data.confirmError).toBeNull();
     });
   });
 

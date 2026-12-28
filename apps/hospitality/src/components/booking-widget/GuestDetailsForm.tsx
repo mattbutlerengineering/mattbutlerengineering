@@ -24,6 +24,7 @@ import {
 import { fieldHintId } from "@mattbutlerengineering/rialto/hooks";
 import { useTranslation } from "react-i18next";
 import { useVenueFormat } from "../../hooks/useVenueFormat.js";
+import { arrivalDate } from "../../utils/service-day.js";
 import { useGuestRecognition } from "../../hooks/useGuestRecognition.js";
 import type { BookingWidgetApiClient } from "./PaymentStep.js";
 import { isValidGuestEmail } from "./guest-email.js";
@@ -211,7 +212,7 @@ export function GuestDetailsForm({
     [name, email, phone, notes, occasion, seatingPreference, onDetailsChange]
   );
 
-  const formattedDate = format.formatLongDate(date);
+  const formattedDate = format.formatLongDate(arrivalDate(date, slot.time, venueTimezone));
   const formattedTime = format.formatTime(slot.time);
 
   // Errors show only after a submit attempt, then track the fields live.
@@ -308,7 +309,7 @@ export function GuestDetailsForm({
       {(onBack || (hold && holdTimeRemaining)) && (
         <div className={styles.topBar}>
           {onBack && (
-            <Button variant="ghost" size="sm" onClick={onBack} type="button">
+            <Button variant="ghost" size="sm" onClick={onBack} type="button" disabled={isLoading}>
               {t("bookingWidget.back")}
             </Button>
           )}

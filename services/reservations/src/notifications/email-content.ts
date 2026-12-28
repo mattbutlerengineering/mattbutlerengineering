@@ -36,7 +36,7 @@ function eventCopy(venueName: string, event: NotificationEventType): EventCopy {
       };
     case "reminder":
       return {
-        heading: "Your reservation is tomorrow",
+        heading: "Your reservation is coming up",
         subject: `Reminder: Reservation at ${venueName}`,
         includeAddress: true,
         includeManageLink: true,
