@@ -556,6 +556,8 @@ export function usePlaygroundSession(options?: UsePlaygroundSessionOptions): Pla
       : retryPrompt;
     kindRef.current = recoverableError ? "recover" : refineSpec ? "refine" : "generate";
     resetTo(null);
+    // Still the same refine, so submitting again after this run fails must refine too.
+    if (refineSpec) enterRefinement();
     void send(
       recoverableError
         ? createErrorRecoveryPrompt(promptWithContext, recoverableError.message)
@@ -570,6 +572,7 @@ export function usePlaygroundSession(options?: UsePlaygroundSessionOptions): Pla
     isStreaming,
     stop,
     resetTo,
+    enterRefinement,
     send,
     sendNodeRefine,
   ]);
