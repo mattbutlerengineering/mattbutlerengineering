@@ -96,6 +96,14 @@ function isUniqueViolation(err: unknown): boolean {
 const BY_ORDER = [{ displayOrder: "asc" as const }, { name: "asc" as const }];
 
 /**
+ * The order that puts a new row after its siblings. The column default (0) would
+ * tie it with the first row of a reordered list, which `BY_ORDER` then sorts by name.
+ */
+function after({ _max }: { _max: { displayOrder: number | null } }): number {
+  return (_max.displayOrder ?? -1) + 1;
+}
+
+/**
  * Every method takes the `venueId` the route already authorised and filters on
  * it explicitly, on top of the RLS backstop (ADR-026): an id belonging to
  * another venue is indistinguishable from a missing one, so callers answer 404.
@@ -167,10 +175,17 @@ export const menuService = {
       select: { id: true },
     });
     if (!menu) return null;
+    const section = CreateMenuSectionRequestSchema.parse(data);
+    const displayOrder =
+      section.displayOrder ??
+      after(
+        await prisma.menuSection.aggregate({
+          where: { menuId, venueId },
+          _max: { displayOrder: true },
+        })
+      );
     return mapSection(
-      await prisma.menuSection.create({
-        data: { ...CreateMenuSectionRequestSchema.parse(data), venueId, menuId },
-      })
+      await prisma.menuSection.create({ data: { ...section, displayOrder, venueId, menuId } })
     );
   },
 
@@ -210,10 +225,17 @@ export const menuService = {
       select: { id: true },
     });
     if (!section) return null;
+    const item = CreateMenuItemRequestSchema.parse(data);
+    const displayOrder =
+      item.displayOrder ??
+      after(
+        await prisma.menuItem.aggregate({
+          where: { sectionId, venueId },
+          _max: { displayOrder: true },
+        })
+      );
     return mapItem(
-      await prisma.menuItem.create({
-        data: { ...CreateMenuItemRequestSchema.parse(data), venueId, sectionId },
-      })
+      await prisma.menuItem.create({ data: { ...item, displayOrder, venueId, sectionId } })
     );
   },
 
