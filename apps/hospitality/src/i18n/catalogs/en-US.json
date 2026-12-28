@@ -1515,7 +1515,7 @@
       "createdTitle": "New reservation",
       "createdDescription": "{{name}} — {{time}}",
       "cancelledTitle": "Reservation cancelled",
-      "cancelledDescription": "{{name}}'s reservation was cancelled"
+      "cancelledDescription": "{{name}}'s reservation for {{time}} was cancelled"
     }
   },
   "newReservation": {
@@ -6951,7 +6951,8 @@
       "regionLabel": "Time-upgrade live status",
       "changedCount": "{{count}} moved",
       "driftCount": "{{count}} edited after move",
-      "openChanges": "View changes ({{count}})"
+      "openChanges": "View changes ({{count}})",
+      "openChangesUnread": "View changes"
     },
     "hostStand": {
       "regionLabel": "Time-upgrade guest notices",

@@ -1549,7 +1549,7 @@
       "createdTitle": "Nueva reservación",
       "createdDescription": "{{name}} — {{time}}",
       "cancelledTitle": "Reservación cancelada",
-      "cancelledDescription": "Se canceló la reservación de {{name}}"
+      "cancelledDescription": "Se canceló la reservación de {{name}} para {{time}}"
     }
   },
   "newReservation": {
@@ -7095,7 +7095,8 @@
       "regionLabel": "Estado en vivo de mejoras de horario",
       "changedCount": "{{count}} movidas",
       "driftCount": "{{count}} editadas después",
-      "openChanges": "Ver cambios ({{count}})"
+      "openChanges": "Ver cambios ({{count}})",
+      "openChangesUnread": "Ver cambios"
     },
     "hostStand": {
       "regionLabel": "Avisos de mejora de horario para comensales",

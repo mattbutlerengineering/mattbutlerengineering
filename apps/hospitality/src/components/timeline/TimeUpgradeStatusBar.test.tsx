@@ -133,6 +133,7 @@ describe("TimeUpgradeStatusBar (#13124)", () => {
     const bar = screen.getByTestId("time-upgrade-status-bar");
     expect(bar).not.toHaveTextContent("0 moved");
     expect(bar).toHaveTextContent("Unable to load time-upgrade changes");
+    expect(screen.getByRole("button", { name: "View changes" })).toBeEnabled();
   });
 
   it("counts 0 moved when the read finds none", () => {
