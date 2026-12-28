@@ -9,6 +9,9 @@ import { OnboardingWizardProvider } from "../components/venue-onboarding/Onboard
 
 // Chat beside the onboarding form (#9474). The server route is mocked at the NDJSON stream.
 
+vi.mock("../hooks/useTableCombinations.js", () => ({
+  useTableCombinations: () => ({ data: [] }),
+}));
 vi.mock("../hooks/useTables.js", () => ({
   useTables: () => ({ data: undefined, isLoading: false, error: null, refetch: vi.fn() }),
 }));

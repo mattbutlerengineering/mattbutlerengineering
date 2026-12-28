@@ -20,9 +20,11 @@ import {
 import {
   PREVIEW_PARTY_DEFAULT,
   PREVIEW_PARTY_MAX,
+  partyFitsTable,
   type AvailabilityConfigV2,
   type Table,
 } from "@mbe/types";
+import { useTableCombinations } from "../../hooks/useTableCombinations.js";
 import { useTables } from "../../hooks/useTables.js";
 import { useOptionalVenue } from "../../contexts/venue-context-object.js";
 import { useVenueFormat } from "../../hooks/useVenueFormat.js";
@@ -136,6 +138,7 @@ export function RegularWeekStrip({ draft, local = false, labelledBy }: RegularWe
   // (`requireVenueAccess`), so the read names the selected venue and waits for one.
   const venueId = useOptionalVenue()?.selectedVenue?.id;
   const tablesRead = useTables({ venueId, activeOnly: true, enabled: !local && !!venueId });
+  const { data: joined } = useTableCombinations({ venueId: local ? null : venueId });
   const [now] = useState(() => new Date());
   const timeZone = format.timeZone || FALLBACK_TIME_ZONE;
 
@@ -163,7 +166,11 @@ export function RegularWeekStrip({ draft, local = false, labelledBy }: RegularWe
     const today = localDateTimeOf(now, timeZone).date;
     const from = addDays(today, -((weekdayIndexOf(today) + 6) % 7));
     const hasTableFit =
-      tables.length === 0 || tables.some((tbl) => tbl.isActive && tbl.capacity >= partySize);
+      tables.length === 0 ||
+      tables.some((tbl) => tbl.isActive && partyFitsTable(tbl, partySize)) ||
+      // Until the joined tables are read, a party one of them might take is not called unseatable.
+      joined === undefined ||
+      joined.some((c) => c.isActive && c.minSeats <= partySize && partySize <= c.maxSeats);
     const days: DaySpans[] = Array.from({ length: 7 }, (_, i) => {
       const serviceDate = addDays(from, i);
       const day = resolveDaySummaryV2({ timezone: timeZone, config }, serviceDate);
@@ -180,7 +187,7 @@ export function RegularWeekStrip({ draft, local = false, labelledBy }: RegularWe
     const ids = config.venueServices.map((vs) => vs.id);
     const names = new Map(config.venueServices.map((vs) => [vs.id, vs.name]));
     return { days, ids, names };
-  }, [draft, partySize, tables, timeZone, now]);
+  }, [draft, partySize, tables, joined, timeZone, now]);
 
   const rows = useMemo(
     () =>
