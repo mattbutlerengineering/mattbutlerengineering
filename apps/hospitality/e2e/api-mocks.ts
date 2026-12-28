@@ -847,6 +847,7 @@ export async function mockApi(page: Page, options?: MockApiOptions): Promise<Sse
       body: JSON.stringify({
         data: [fixture.data],
         pagination: { page: 1, limit: 25, total: 1, totalPages: 1, hasNext: false, hasPrev: false },
+        stats: { total: 1, verified: 1, newThisMonth: 0 },
       }),
     });
   });
