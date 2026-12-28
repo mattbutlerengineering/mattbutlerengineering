@@ -18,6 +18,7 @@ import { findLapseCandidates } from "./lapse-candidates.js";
 import { runLapsedGuestScan, type LapsedGuestScanDeps } from "./lapsed-guest-scan.js";
 import { buildGuestUpdateData } from "./guest-identity.js";
 import { assessGuestReliability } from "./guest-reliability.js";
+import { findGuestIdByOldPhone } from "./guest-old-phone.js";
 import { normalizeGuestPhone } from "./guest-phone.js";
 import { getCurrentVenueId } from "./venue-context-store.js";
 import type { GuestExportRecord } from "./guest-export.js";
@@ -151,6 +152,20 @@ interface FindOrCreateGuestInput {
   dietaryRestrictions?: string[];
 }
 
+/**
+ * The guest with this normalised phone, else one stored in an old format (#14563): booking again
+ * must not give them a second profile. Both reads always run, so timing does not tell a known
+ * phone from an unknown one (`resolveGuestLink` relies on this).
+ */
+async function findGuestRowByPhone(venueId: string, phone: string) {
+  const [current, oldPhoneGuestId] = await Promise.all([
+    prisma.guest.findUnique({ where: { venueId_phone: { venueId, phone } } }),
+    findGuestIdByOldPhone(venueId, phone),
+  ]);
+  if (current || !oldPhoneGuestId) return current;
+  return prisma.guest.findUnique({ where: { id: oldPhoneGuestId } });
+}
+
 async function findGuestByContact(
   venueId: string,
   data: Pick<FindOrCreateGuestInput, "email" | "phone">
@@ -163,12 +178,7 @@ async function findGuestByContact(
       ? await prisma.guest.findFirst({
           where: { venueId, email: sameEmail(data.email) },
         })
-      : null) ??
-    (phone
-      ? await prisma.guest.findUnique({
-          where: { venueId_phone: { venueId, phone } },
-        })
-      : null)
+      : null) ?? (phone ? await findGuestRowByPhone(venueId, phone) : null)
   );
 }
 
@@ -279,9 +289,7 @@ export const guestService = {
   async findByPhone(venueId: string, rawPhone: string): Promise<Guest | null> {
     const phone = normalizeGuestPhone(rawPhone);
     if (!phone) return null;
-    const guest = await prisma.guest.findUnique({
-      where: { venueId_phone: { venueId, phone } },
-    });
+    const guest = await findGuestRowByPhone(venueId, phone);
     return guest ? mapPrismaGuest(guest) : null;
   },
 
