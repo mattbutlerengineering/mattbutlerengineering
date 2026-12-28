@@ -519,4 +519,16 @@ describe("MenuEditor", () => {
     fireEvent.click(screen.getAllByRole("button", { name: "Save changes" }).at(-1)!);
     await waitFor(() => expect(api.updateSection).toHaveBeenCalledTimes(2));
   });
+
+  it("forgets a cancelled section rename when Rename is opened again", async () => {
+    renderEditor();
+
+    fireEvent.click(await screen.findByRole("button", { name: "Rename Starters" }));
+    fireEvent.change(screen.getByDisplayValue("Starters"), { target: { value: "Scrapped" } });
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    fireEvent.click(screen.getByRole("button", { name: "Rename Starters" }));
+
+    expect(screen.queryByDisplayValue("Scrapped")).not.toBeInTheDocument();
+    expect(screen.getByDisplayValue("Starters")).toBeInTheDocument();
+  });
 });
