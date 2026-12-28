@@ -431,9 +431,40 @@ describe("venue-read-sdk without a date, after midnight (#14387)", () => {
     );
   });
 
-  it("counts a read with a default date as one request", async () => {
-    const { venue } = lateVenue();
-    for (let i = 0; i < DEFAULT_MAX_SUBREQUESTS; i += 1) await venue.briefing.list();
-    await expect(venue.briefing.list()).rejects.toBeInstanceOf(VenueReadSdkError);
+  it("counts reading the hours, once per run, so no run passes the API request cap", async () => {
+    const { api, venue } = lateVenue();
+
+    await venue.insights.nightSummary();
+    for (let i = 0; i < DEFAULT_MAX_SUBREQUESTS - 2; i += 1) await venue.briefing.list();
+    await expect(venue.briefing.list()).rejects.toMatchObject({
+      problemDetails: expect.objectContaining({ status: 429 }),
+    });
+
+    expect(api.availability.getConfigV2).toHaveBeenCalledTimes(1);
+    const requests = [
+      api.availability.getConfigV2,
+      api.reservations.getEndOfServiceSummary,
+      api.briefing.list,
+    ].reduce((sum, fn) => sum + vi.mocked(fn).mock.calls.length, 0);
+    expect(requests).toBe(DEFAULT_MAX_SUBREQUESTS);
+  });
+
+  it("falls back to the calendar day for bookings, never for the night summary", async () => {
+    const { api, venue } = lateVenue();
+    vi.mocked(api.availability.getConfigV2).mockRejectedValue(new Error("boom"));
+
+    await venue.briefing.list();
+    expect(api.briefing.list).toHaveBeenCalledWith(expect.objectContaining({ date: "2026-11-02" }));
+
+    await expect(venue.insights.nightSummary()).rejects.toBeInstanceOf(VenueReadSdkError);
+    expect(api.reservations.getEndOfServiceSummary).not.toHaveBeenCalled();
+  });
+
+  it("does not guess the night when the venue's time zone is unknown", async () => {
+    const { api } = lateVenue();
+    const { venue } = createVenueReadSdk({ api, venueId: "venue_1", timeZone: undefined });
+
+    await expect(venue.insights.nightSummary()).rejects.toBeInstanceOf(VenueReadSdkError);
+    expect(api.reservations.getEndOfServiceSummary).not.toHaveBeenCalled();
   });
 });

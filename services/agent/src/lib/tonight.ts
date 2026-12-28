@@ -13,23 +13,24 @@ const MAX_PAGE_SIZE = 100;
 
 type AvailabilityConfigV2 = Awaited<ReturnType<ApiClient["availability"]["getConfigV2"]>>["config"];
 
+function snapshotOf(config: AvailabilityConfigV2, timezone: string) {
+  return {
+    timezone,
+    config: {
+      ...config,
+      availabilityBlocks: expandSectionBlocks(config.availabilityBlocks, new Map()),
+    },
+    sectionMembership: new Map(),
+  };
+}
+
 /** The service day that is running at `now`: after midnight, still the day that opened (ADR-029). */
 export function serviceDayFrom(
   config: AvailabilityConfigV2,
   timeZone: string | undefined,
   now: Date
 ): string {
-  return currentServiceDateV2(
-    {
-      timezone: timeZone ?? "UTC",
-      config: {
-        ...config,
-        availabilityBlocks: expandSectionBlocks(config.availabilityBlocks, new Map()),
-      },
-      sectionMembership: new Map(),
-    },
-    now
-  );
+  return currentServiceDateV2(snapshotOf(config, timeZone ?? "UTC"), now);
 }
 
 /**
@@ -52,27 +53,9 @@ export async function currentServiceDayOf(
 
 const LAST_SERVICE_LOOKBACK_DAYS = 7;
 
-/**
- * The service day "tonight" or "last night" means: the one that last opened, from the venue's own
- * ADR-041 V2 hours. After midnight that is still yesterday's. Throws when the hours or the time zone
- * are unavailable: the caller must report that, never fall back to the calendar day.
- */
-export async function lastNightOf(
-  api: ApiClient,
-  venueId: string,
-  timeZone: string | undefined
-): Promise<string> {
-  if (!timeZone) throw new Error("The venue's time zone is unknown");
-  const { config } = await api.availability.getConfigV2(venueId);
-  const snapshot = {
-    timezone: timeZone,
-    config: {
-      ...config,
-      availabilityBlocks: expandSectionBlocks(config.availabilityBlocks, new Map()),
-    },
-    sectionMembership: new Map(),
-  };
-  const now = new Date();
+/** The service day that last opened, from the venue's own ADR-041 V2 hours. */
+export function lastNightFrom(config: AvailabilityConfigV2, timeZone: string, now: Date): string {
+  const snapshot = snapshotOf(config, timeZone);
   const local = localDateTimeOf(now, timeZone);
   const opensAts = resolveDaySummaryV2(snapshot, local.date).services.map((s) => s.opensAt);
   if (opensAts.length > 0 && local.minute >= Math.min(...opensAts)) {
@@ -83,6 +66,21 @@ export async function lastNightOf(
     if (resolveDaySummaryV2(snapshot, date).services.length > 0) return date;
   }
   return addDays(local.date, -1);
+}
+
+/**
+ * The service day "tonight" or "last night" means: the one that last opened. After midnight that is
+ * still yesterday's. Throws when the hours or the time zone are unavailable: the caller must report
+ * that, never fall back to the calendar day.
+ */
+export async function lastNightOf(
+  api: ApiClient,
+  venueId: string,
+  timeZone: string | undefined
+): Promise<string> {
+  if (!timeZone) throw new Error("The venue's time zone is unknown");
+  const { config } = await api.availability.getConfigV2(venueId);
+  return lastNightFrom(config, timeZone, new Date());
 }
 
 /** Every booking of one service day, page by page. */
