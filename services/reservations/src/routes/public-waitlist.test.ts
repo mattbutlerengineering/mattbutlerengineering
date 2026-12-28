@@ -336,7 +336,16 @@ describe("GET /public/v1/venues/:slug/waitlist/status", () => {
 
     const res = await app.inject({ method: "GET", url: urlFor(goodToken()) });
 
-    expect(res.json().data).toMatchObject({ status: "expired", estimatedWaitMinutes: null });
+    expect(res.json().data).toMatchObject({ status: "cancelled", estimatedWaitMinutes: null });
+
+    // Only a party that was called had a table to lose.
+    vi.mocked(waitlistService.isLeftOver).mockResolvedValueOnce(true);
+    vi.mocked(waitlistService.getById).mockResolvedValueOnce({
+      ...mockEntry,
+      status: "notified",
+    } as never);
+    const called = await app.inject({ method: "GET", url: urlFor(goodToken()) });
+    expect(called.json().data).toMatchObject({ status: "expired" });
   });
 
   it("returns expiresAt when notified and never leaks guest PII", async () => {

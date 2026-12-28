@@ -11,7 +11,7 @@ import {
   type EstimateReservation,
   type EstimateTable,
 } from "./waitlist-estimate.js";
-import type { VenueSettings, WaitlistNotificationChannel } from "@mbe/types";
+import { partyFitsTable, type VenueSettings, type WaitlistNotificationChannel } from "@mbe/types";
 
 /** How long a notified party has to claim their table before the entry expires. */
 const NOTIFY_CLAIM_WINDOW_MS = 5 * 60 * 1000;
@@ -107,6 +107,7 @@ async function loadEstimatorSnapshot(venueId: string, now: Date): Promise<Estima
       r as { combination?: { members: { tableId: string }[] } | null }
     ).combination?.members.map((m) => m.tableId);
     return {
+      id: r.id,
       tableId: r.tableId,
       startTime: r.startTime,
       endTime: r.endTime,
@@ -151,6 +152,41 @@ export interface ImprovedPosition {
 
 /** Called after a queue shuffle with the parties that moved up (never with an empty list). */
 export type OnPositionsImproved = (changes: ImprovedPosition[]) => void;
+
+/**
+ * The snapshot's bookings, less the tables whose party sat down and has gone: a booking runs to its
+ * planned end even when its guests leave early.
+ */
+async function withoutDepartedParties(
+  venueId: string,
+  { now, tables, reservations }: EstimatorSnapshot
+): Promise<EstimateReservation[]> {
+  const started = reservations.filter((r) => r.startTime <= now);
+  if (started.length === 0) return reservations;
+  const sittings = await prisma.tableEvent.findMany({
+    where: {
+      venueId,
+      toStatus: "OCCUPIED",
+      OR: [
+        { createdAt: { gte: new Date(Math.min(...started.map((r) => r.startTime.getTime()))) } },
+        { reservationId: { in: started.flatMap((r) => r.id ?? []) } },
+      ],
+    },
+    select: { tableId: true, reservationId: true, createdAt: true },
+  });
+  const inUse = new Set(tables.filter((t) => t.status === "OCCUPIED").map((t) => t.id));
+  return reservations.flatMap((r) => {
+    if (r.startTime > now) return [r];
+    const kept = (r.occupiedTableIds ?? [r.tableId]).filter(
+      (tableId) =>
+        inUse.has(tableId) ||
+        !sittings.some(
+          (s) => s.tableId === tableId && (s.reservationId === r.id || s.createdAt >= r.startTime)
+        )
+    );
+    return kept[0] ? [{ ...r, tableId: kept[0], occupiedTableIds: kept }] : [];
+  });
+}
 
 async function recalculateVenuePositions(
   venueId: string,
@@ -339,20 +375,44 @@ export const waitlistService = {
   },
 
   /**
-   * The waiting parties a free table fits right now, in line order: who to call when a called party
-   * did not come (#14327). A table being cleared counts, because hosts call while it is reset. A
-   * venue that has set up no tables gets the whole list.
+   * The waiting parties a free table, or free tables that join, fit right now, in line order: who
+   * to call when a called party did not come (#14327). A table being cleared counts, because hosts
+   * call while it is reset. A venue that has set up no tables gets the whole list.
    */
   async listSeatableNow(venueId: string): Promise<WaitlistEntryData[]> {
     const waiting = await this.listWaiting(venueId);
     if (waiting.length === 0) return waiting;
-    const snap = await loadEstimatorSnapshot(venueId, new Date());
+    const now = new Date();
+    const [snap, combinations] = await Promise.all([
+      loadEstimatorSnapshot(venueId, now),
+      prisma.tableCombination.findMany({
+        where: { venueId, isActive: true },
+        select: { minSeats: true, maxSeats: true, members: { select: { tableId: true } } },
+      }),
+    ]);
     if (snap.tables.length === 0) return waiting;
-    const tables = snap.tables.map((table) =>
-      table.status === "DIRTY" ? { ...table, status: "AVAILABLE" as const } : table
-    );
+    const reservations = await withoutDepartedParties(venueId, snap);
+
+    const isFreeFor = (table: EstimateTable | undefined, party: WaitlistEntryData): boolean => {
+      if (!table) return false;
+      const anyParty = { ...table, minCovers: 1, maxCovers: null, capacity: party.partySize };
+      const status = table.status === "DIRTY" ? "AVAILABLE" : table.status;
+      const tables = [{ ...anyParty, status }];
+      const queue = [party];
+      return estimateWaitlistQueue({ ...snap, reservations, tables, queue }).get(party.id) === 0;
+    };
+    const byId = new Map(snap.tables.map((table) => [table.id, table]));
     return waiting.filter(
-      (party) => estimateWaitlistQueue({ ...snap, tables, queue: [party] }).get(party.id) === 0
+      (party) =>
+        snap.tables.some(
+          (table) => partyFitsTable(table, party.partySize) && isFreeFor(table, party)
+        ) ||
+        combinations.some(
+          ({ minSeats, maxSeats, members }) =>
+            minSeats <= party.partySize &&
+            party.partySize <= maxSeats &&
+            members.every(({ tableId }) => isFreeFor(byId.get(tableId), party))
+        )
     );
   },
 

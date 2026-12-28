@@ -63,6 +63,14 @@ describe("serviceDayStart (#14326)", () => {
     expect(await start("2026-06-06T13:00:00Z")).toBe("2026-06-06T12:00:00.000Z");
   });
 
+  it("never starts later than now, between two services that both run past midnight", async () => {
+    services.set("2026-06-05", [
+      { opensAt: 1320, closesAt: 1440 },
+      { opensAt: 1470, closesAt: 1560 },
+    ]);
+    expect(await start("2026-06-06T04:15:00Z")).toBe("2026-06-05T04:00:00.000Z");
+  });
+
   it("uses the calendar day when the hours cannot be read", async () => {
     vi.mocked(loadConfigStateV2).mockResolvedValue(null);
     expect(await start("2026-06-06T03:00:00Z")).toBe("2026-06-05T04:00:00.000Z");

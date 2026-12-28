@@ -177,12 +177,13 @@ export const publicWaitlistRoutes: FastifyPluginAsync = async (fastify) => {
 
         // Nobody took this party off an earlier day's list: they are no longer in line.
         const leftOver = await waitlistService.isLeftOver(entry);
+        const leftOverStatus = entry.status === "notified" ? "expired" : "cancelled";
         const [live] = leftOver ? [] : await waitlistService.withLiveEstimates([entry]);
         return reply.send({
           data: {
             position: entry.position,
             estimatedWaitMinutes: leftOver ? null : (live ?? entry).estimatedWaitMinutes,
-            status: leftOver ? "expired" : entry.status,
+            status: leftOver ? leftOverStatus : entry.status,
             expiresAt: entry.expiresAt?.toISOString() ?? null,
           },
         });

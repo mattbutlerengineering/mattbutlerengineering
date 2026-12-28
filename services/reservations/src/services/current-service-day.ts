@@ -54,16 +54,21 @@ export async function currentServiceDay(venueId: string, now: Date): Promise<str
 export async function serviceDayStart(venueId: string, now: Date): Promise<Date> {
   const hours = await loadHours(venueId, now);
   const timezone = hours?.timezone ?? (await loadTimezone(venueId));
+  const startOf = (date: string): Date => {
+    let minute = 0;
+    if (hours) {
+      const lastNight = resolveDaySummaryV2(hours, addDays(date, -1)).services;
+      const today = resolveDaySummaryV2(hours, date).services;
+      const closed = Math.max(0, ...lastNight.map((s) => s.closesAt - MINUTES_PER_DAY));
+      minute = Math.min(closed, ...today.map((s) => s.opensAt));
+    }
+    // A clock change can skip midnight itself; the hour after it always exists.
+    return (
+      serviceDayInstant(date, minute, timezone) ?? serviceDayInstant(date, minute + 60, timezone)!
+    );
+  };
   const date = hours ? currentServiceDateV2(hours, now) : venueLocalDateString(now, timezone);
-  let minute = 0;
-  if (hours) {
-    const lastNight = resolveDaySummaryV2(hours, addDays(date, -1)).services;
-    const today = resolveDaySummaryV2(hours, date).services;
-    const closed = Math.max(0, ...lastNight.map((s) => s.closesAt - MINUTES_PER_DAY));
-    minute = Math.min(closed, ...today.map((s) => s.opensAt));
-  }
-  // A clock change can skip midnight itself; the hour after it always exists.
-  return (
-    serviceDayInstant(date, minute, timezone) ?? serviceDayInstant(date, minute + 60, timezone)!
-  );
+  const start = startOf(date);
+  // Between two services that both run past midnight, the night before is not over yet.
+  return start > now ? startOf(addDays(date, -1)) : start;
 }

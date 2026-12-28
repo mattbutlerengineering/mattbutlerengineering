@@ -3,7 +3,7 @@ import type {
   VenueGroupTonightTotals,
   VenueGroupTonightVenue,
 } from "@mbe/types";
-import { currentServiceDay } from "./current-service-day.js";
+import { currentServiceDay, serviceDayStart } from "./current-service-day.js";
 import { prisma } from "./database.js";
 import { getMemberVenueIds } from "./member-venues.js";
 import { runWithVenueContext } from "./venue-context-store.js";
@@ -45,6 +45,7 @@ async function aggregateVenueTonight(
 ): Promise<VenueGroupTonightVenue> {
   // The venue's own service day (ADR-029), which after midnight is still the one that opened.
   const serviceDate = await currentServiceDay(venue.id, now);
+  const listBegan = await serviceDayStart(venue.id, now);
   const serviceDateUtc = new Date(`${serviceDate}T00:00:00.000Z`);
 
   const [reservationGroups, seatedAgg, waitlistAgg, openDepositAgg, lostDemandAgg] =
@@ -72,6 +73,7 @@ async function aggregateVenueTonight(
         where: {
           venueId: venue.id,
           status: { in: ["waiting", "notified"] },
+          createdAt: { gte: listBegan },
         },
         _count: true,
         _max: { estimatedWaitMinutes: true },
