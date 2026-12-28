@@ -6952,6 +6952,8 @@
       "emptyVenue": "Aucun horaire hebdomadaire configuré."
     },
     "exceptions": {
+      "staysClosed": "Aucun service n’a lieu à cette date, et l’enregistrement n’y change rien. Pour l’ouvrir, supprimez cette exception et ajoutez-en une avec des heures.",
+      "noServices": "Aucun service à qui donner des heures. Choisissez une date de début ou ajoutez d’abord des services à l’horaire hebdomadaire.",
       "add": "Ajouter une exception",
       "empty": "Aucune exception de date.",
       "kindLabel": "Type d’exception",

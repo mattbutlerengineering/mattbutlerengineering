@@ -6808,6 +6808,8 @@
       "emptyVenue": "No weekly schedule configured yet."
     },
     "exceptions": {
+      "staysClosed": "No service runs on this date, and saving keeps it that way. To open it, remove this exception and add one with hours.",
+      "noServices": "There are no services to give hours to. Pick a start date, or add services to the weekly schedule first.",
       "add": "Add date exception",
       "empty": "No date exceptions yet.",
       "kindLabel": "Exception type",

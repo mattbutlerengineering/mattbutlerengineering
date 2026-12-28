@@ -105,23 +105,28 @@ export function splitClosedRangeAroundDate(
 }
 
 /**
- * The services special hours on `date` start from: what the engine runs that day without closures
- * or the exception being edited. On a weekday the week runs nothing, each service's hours on
+ * The services special hours on `span` start from: what the engine runs on its first day without
+ * closures, the exception being edited, or anything that does not cover the whole span. On a weekday the week runs nothing, each service's hours on
  * another day stand in (`borrowed`), so a venue can open.
  */
 export function regularServicesOn(
   config: AvailabilityConfigV2,
-  date: string,
+  span: { readonly startsOn: string; readonly endsOn: string },
   editedId?: string
 ): { services: DateExceptionServiceV2[]; borrowed: boolean } {
   const live = new Set(config.venueServices.filter((s) => !s.archivedAt).map((s) => s.id));
   // Only what sets hours: a closure, a pacing cap or a release time sets none.
   const dateExceptions = config.dateExceptions.filter(
-    (e) => e.id !== editedId && e.kind !== "closed" && !isMetadataOnlyException(e)
+    (e) =>
+      e.id !== editedId &&
+      e.kind !== "closed" &&
+      !isMetadataOnlyException(e) &&
+      e.startsOn <= span.startsOn &&
+      (e.endsOn == null || e.endsOn >= span.endsOn)
   );
   const day = resolveDaySummaryV2(
     { timezone: "UTC", config: { ...config, dateExceptions, availabilityBlocks: [] } },
-    date
+    span.startsOn
   );
   const winner = dateExceptions.find((e) => e.id === day.exceptionId);
   if (winner?.kind === "different_hours" && winner.services) {
@@ -133,7 +138,7 @@ export function regularServicesOn(
   const week = config.weeklyScheduleServices.filter(
     (row) => row.weeklyScheduleId === day.scheduleId && live.has(row.venueServiceId)
   );
-  const weekday = new Date(`${date}T00:00:00Z`).getUTCDay();
+  const weekday = new Date(`${span.startsOn}T00:00:00Z`).getUTCDay();
   const today = week.filter((row) => row.weekday === weekday);
   const rows =
     today.length > 0

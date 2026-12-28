@@ -155,12 +155,39 @@ function keptReleaseOf(original: DateException | undefined) {
 /** What the day runs without this exception. */
 const regularOf = (draft: ExceptionDraft, config: AvailabilityConfigV2) =>
   draft.startsOn
-    ? regularServicesOn(config, draft.startsOn, draft.original?.id)
+    ? regularServicesOn(
+        config,
+        { startsOn: draft.startsOn, endsOn: draft.endsOn || draft.startsOn },
+        draft.original?.id
+      )
     : { services: [], borrowed: false };
 
 /** The services the form shows: the edited ones, else the ones the day runs without this exception. */
 const shownServices = (draft: ExceptionDraft, config: AvailabilityConfigV2) =>
-  draft.services ?? toExceptionServiceDrafts(regularOf(draft, config).services);
+  draft.services ??
+  (inheritsHours(draft, config) && regularOf(draft, config).borrowed
+    ? []
+    : toExceptionServiceDrafts(regularOf(draft, config).services));
+
+const pacingCapOf = (draft: ExceptionDraft) => {
+  const cap = Number(draft.pacingCap);
+  return cap > 0 && (draft.endsOn || draft.startsOn) === draft.startsOn ? cap : null;
+};
+
+/**
+ * Whether the exception is saved without hours of its own. It must say something, so hours left
+ * alone are only inherited beside a cap or a release time. A day that runs nothing has none to
+ * inherit, so a new exception saves the hours shown; one saved without hours stays that way.
+ */
+function inheritsHours(draft: ExceptionDraft, config: AvailabilityConfigV2): boolean {
+  const { original } = draft;
+  const special = original?.kind === "different_hours" ? original : null;
+  if (draft.services !== null) return false;
+  if (pacingCapOf(draft) === null && !special?.bookingOpensAt) return false;
+  const sameDates =
+    special?.startsOn === draft.startsOn && special.endsOn === (draft.endsOn || draft.startsOn);
+  return (sameDates && !special.services) || !regularOf(draft, config).borrowed;
+}
 
 function toException(draft: ExceptionDraft, config: AvailabilityConfigV2): DateException {
   if (draft.kind === "closed") {
@@ -189,18 +216,8 @@ function toException(draft: ExceptionDraft, config: AvailabilityConfigV2): DateE
       ...(draft.staffNote.trim() ? { staffNote: draft.staffNote.trim() } : {}),
     };
   }
-  const pacingNum = Number(draft.pacingCap);
-  const pacingCap =
-    pacingNum > 0 && (draft.endsOn || draft.startsOn) === draft.startsOn ? pacingNum : null;
-  const bookingOpensAt =
-    draft.original?.kind === "different_hours" ? draft.original.bookingOpensAt : null;
-  // An exception must say something: hours left alone are only inherited beside a cap or a release.
-  // A day that runs nothing has none to inherit, so the hours the form shows are saved.
-  const inherits =
-    draft.services === null &&
-    (pacingCap !== null || bookingOpensAt != null) &&
-    !regularOf(draft, config).borrowed;
-  const servicesPayload = inherits
+  const pacingCap = pacingCapOf(draft);
+  const servicesPayload = inheritsHours(draft, config)
     ? null
     : {
         version: 1 as const,
@@ -253,6 +270,7 @@ export function AvailabilityExceptionsPage() {
 
   // Pre-open drawer when navigated from Weekly Schedules "Apply to dates…"
   const requestedSchedule = params.get("useSchedule");
+  const servicesRef = useRef<HTMLDivElement>(null);
   const [draft, setDraft] = useState<ExceptionDraft | null>(() =>
     requestedSchedule && scope.isManager
       ? {
@@ -804,7 +822,7 @@ export function AvailabilityExceptionsPage() {
                     createClosure.isPending ||
                     (draft.kind === "use_schedule" && !draft.scheduleId) ||
                     (draft.kind === "different_hours" &&
-                      (services.length === 0 ||
+                      ((services.length === 0 && !inheritsHours(draft, v2.config)) ||
                         services.some(
                           (s) =>
                             editedHoursOf(s.times) === null ||
@@ -969,57 +987,75 @@ export function AvailabilityExceptionsPage() {
                     onChange={(e) => setDraft({ ...draft, pacingCap: e.target.value })}
                   />
                 )}
+                {draft.kind === "different_hours" && services.length === 0 && (
+                  <Text variant="caption" color="secondary">
+                    {t(
+                      inheritsHours(draft, v2.config)
+                        ? "availabilityV2.exceptions.staysClosed"
+                        : "availabilityV2.exceptions.noServices"
+                    )}
+                  </Text>
+                )}
                 {draft.kind === "different_hours" && services.length > 0 && (
-                  <Stack gap="sm">
-                    <Text variant="caption" color="secondary">
-                      {t("availabilityV2.serviceRules.exceptionServicesHeading")}
-                    </Text>
-                    {services.map((item, idx) => {
-                      const serviceName =
-                        v2.config.venueServices.find((vs) => vs.id === item.base.venueServiceId)
-                          ?.name ?? item.base.venueServiceId;
-                      return (
-                        <Stack key={`${item.base.venueServiceId}-${idx}`} gap="xs">
-                          <div className={styles.rowActions}>
-                            <Text variant="body">{serviceName}</Text>
-                            {services.length > 1 && (
-                              <Button
-                                variant="ghost"
-                                size="sm"
-                                onClick={() =>
-                                  setDraft({
-                                    ...draft,
-                                    services: services.filter((_, i) => i !== idx),
-                                  })
-                                }
-                              >
-                                {t("availability.editor.remove", { name: serviceName })}
-                              </Button>
-                            )}
-                          </div>
-                          <EditedTimesRow
-                            times={item.times}
-                            onChange={(times) => editService(idx, { times })}
-                            idScope={`exc-hours-${item.base.venueServiceId}-${idx}`}
-                            date={
-                              draft.endsOn === draft.startsOn && draft.startsOn
-                                ? draft.startsOn
-                                : undefined
-                            }
-                          />
-                          <ServicePartyAndDurationFields
-                            idScope={`exc-${item.base.venueServiceId}-${idx}`}
-                            partyRange={item.partyRange}
-                            onPartyRangeChange={(partyRange) => editService(idx, { partyRange })}
-                            durationRules={item.durationRules}
-                            onDurationRulesChange={(durationRules) =>
-                              editService(idx, { durationRules })
-                            }
-                          />
-                        </Stack>
-                      );
-                    })}
-                  </Stack>
+                  <div
+                    ref={servicesRef}
+                    role="group"
+                    aria-label={t("availabilityV2.serviceRules.exceptionServicesHeading")}
+                    tabIndex={-1}
+                  >
+                    <Stack gap="sm">
+                      <Text variant="caption" color="secondary">
+                        {t("availabilityV2.serviceRules.exceptionServicesHeading")}
+                      </Text>
+                      {services.map((item, idx) => {
+                        const serviceName =
+                          v2.config.venueServices.find((vs) => vs.id === item.base.venueServiceId)
+                            ?.name ?? item.base.venueServiceId;
+                        return (
+                          <Stack key={`${item.base.venueServiceId}-${idx}`} gap="xs">
+                            <div className={styles.rowActions}>
+                              <Text variant="body">{serviceName}</Text>
+                              {services.length > 1 && (
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  onClick={() => {
+                                    setDraft({
+                                      ...draft,
+                                      services: services.filter((_, i) => i !== idx),
+                                    });
+                                    // The pressed button goes with its row.
+                                    servicesRef.current?.focus();
+                                  }}
+                                >
+                                  {t("availability.editor.remove", { name: serviceName })}
+                                </Button>
+                              )}
+                            </div>
+                            <EditedTimesRow
+                              times={item.times}
+                              onChange={(times) => editService(idx, { times })}
+                              idScope={`exc-hours-${item.base.venueServiceId}-${idx}`}
+                              date={
+                                draft.endsOn === draft.startsOn && draft.startsOn
+                                  ? draft.startsOn
+                                  : undefined
+                              }
+                            />
+                            <ServicePartyAndDurationFields
+                              idScope={`exc-${item.base.venueServiceId}-${idx}`}
+                              partyRange={item.partyRange}
+                              onPartyRangeChange={(partyRange) => editService(idx, { partyRange })}
+                              durationRules={item.durationRules}
+                              onDurationRulesChange={(durationRules) =>
+                                editService(idx, { durationRules })
+                              }
+                            />
+                          </Stack>
+                        );
+                      })}
+                    </Stack>
+                  </div>
                 )}
                 <Input
                   label={t("availabilityV2.exceptions.guestMessage")}

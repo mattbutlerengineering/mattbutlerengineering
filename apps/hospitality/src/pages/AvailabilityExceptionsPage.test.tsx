@@ -434,6 +434,37 @@ describe("AvailabilityExceptionsPage", () => {
       expect(exception.services.services).toHaveLength(1);
     });
 
+    it("says why it can't save when there is no service to open", async () => {
+      await openDraft("2027-07-12");
+      fireEvent.change(screen.getByLabelText("Starts on"), { target: { value: "" } });
+      expect(screen.getByRole("button", { name: "Save exception" })).toBeDisabled();
+      expect(screen.getByText(/no services to give hours to/i)).toBeInTheDocument();
+    });
+
+    it("does not open a closed day when only the note of its exception is edited", async () => {
+      const state = useConfigV2.getMockImplementation()!();
+      const capOnly = {
+        id: "ex-cap",
+        kind: "different_hours",
+        startsOn: "2027-07-13",
+        endsOn: "2027-07-13",
+        services: null,
+        pacingCap: 20,
+        source: "manual",
+      };
+      useConfigV2.mockReturnValue({
+        ...state,
+        data: { ...state.data, config: { ...state.data.config, dateExceptions: [capOnly] } },
+      });
+      renderPage();
+      fireEvent.click(screen.getByRole("button", { name: "Edit" }));
+      expect(screen.queryByLabelText("Opens")).toBeNull();
+      expect(screen.getByText(/no service runs on this date/i)).toBeInTheDocument();
+      fireEvent.change(screen.getByLabelText(/staff note/i), { target: { value: "Call first" } });
+      save();
+      expect(await savedException()).toMatchObject({ services: null, staffNote: "Call first" });
+    });
+
     it("opens a normally closed day for one service only", async () => {
       const state = useConfigV2.getMockImplementation()!();
       const dinner = state.data.config.weeklyScheduleServices[0];
@@ -465,6 +496,7 @@ describe("AvailabilityExceptionsPage", () => {
       await openDraft("2027-07-13");
       fireEvent.click(screen.getByRole("button", { name: "Remove Brunch" }));
       expect(screen.queryByRole("button", { name: /^Remove / })).toBeNull();
+      expect(screen.getByRole("group", { name: "Service overrides" })).toHaveFocus();
       save();
       const { services } = (await savedException()).services;
       expect(services.map((s: { venueServiceId: string }) => s.venueServiceId)).toEqual([

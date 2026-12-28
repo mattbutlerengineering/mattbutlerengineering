@@ -6952,6 +6952,8 @@
       "emptyVenue": "Aún no hay un horario semanal configurado."
     },
     "exceptions": {
+      "staysClosed": "Ningún servicio opera en esta fecha y guardar no lo cambia. Para abrirla, quita esta excepción y agrega una con horario.",
+      "noServices": "No hay servicios a los que ponerles horario. Elige una fecha de inicio o agrega primero servicios al horario semanal.",
       "add": "Agregar excepción",
       "empty": "Aún no hay excepciones de fecha.",
       "kindLabel": "Tipo de excepción",

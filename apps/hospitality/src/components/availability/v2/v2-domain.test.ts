@@ -476,7 +476,7 @@ describe("regularServicesOn", () => {
     availabilityBlockTables: [],
   };
   const opens = (date: string, c = config) =>
-    regularServicesOn(c, date).services.map((s) => s.opensAt);
+    regularServicesOn(c, { startsOn: date, endsOn: date }).services.map((s) => s.opensAt);
 
   it("reads the week in force on that date", () => {
     expect(opens("2027-06-28")).toEqual([1020]);
@@ -485,8 +485,9 @@ describe("regularServicesOn", () => {
 
   it("borrows another day's hours when that weekday runs nothing", () => {
     expect(opens("2027-07-06")).toEqual([960]);
-    expect(regularServicesOn(config, "2027-07-06").borrowed).toBe(true);
-    expect(regularServicesOn(config, "2027-07-05").borrowed).toBe(false);
+    const runs = (date: string) => regularServicesOn(config, { startsOn: date, endsOn: date });
+    expect(runs("2027-07-06").borrowed).toBe(true);
+    expect(runs("2027-07-05").borrowed).toBe(false);
   });
 
   describe("follows the engine through nested exceptions (ADR-041)", () => {
@@ -521,6 +522,13 @@ describe("regularServicesOn", () => {
       expect(opens("2027-07-05", withExceptions(around))).toEqual([720]);
     });
 
+    it("does not spread one date's special hours over a longer range", () => {
+      const oneDay = special("one-day", "2027-07-05", "2027-07-05", 720);
+      const range = { startsOn: "2027-07-05", endsOn: "2027-07-12" };
+      const { services } = regularServicesOn(withExceptions(oneDay), range);
+      expect(services.map((s) => s.opensAt)).toEqual([1020]);
+    });
+
     it("skips a schedule that was archived", () => {
       const c = withExceptions(schedule("use-summer", "summer", "2027-07-31"));
       const weeklySchedules = c.weeklySchedules.map((s) =>
@@ -531,7 +539,11 @@ describe("regularServicesOn", () => {
 
     it("leaves out the exception being edited", () => {
       const edited = special("edited", "2027-07-05", "2027-07-05", 720);
-      const hours = regularServicesOn(withExceptions(edited), "2027-07-05", "edited");
+      const hours = regularServicesOn(
+        withExceptions(edited),
+        { startsOn: "2027-07-05", endsOn: "2027-07-05" },
+        "edited"
+      );
       expect(hours.services.map((s) => s.opensAt)).toEqual([1020]);
     });
   });
