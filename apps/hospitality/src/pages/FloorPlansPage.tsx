@@ -147,7 +147,13 @@ export function FloorPlansPage() {
   const tableCountLabel = (floorPlan: FloorPlan) =>
     t("floorPlan.list.tableCount", { count: floorPlan.tables?.length ?? 0 });
   const updatedLabel = (floorPlan: FloorPlan) =>
-    t("floorPlan.list.updated", { date: fmt.formatShortDate(floorPlan.updatedAt.slice(0, 10)) });
+    t("floorPlan.list.updated", {
+      date: fmt.formatInstant(floorPlan.updatedAt, {
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit",
+      }),
+    });
 
   const handleCreated = useCallback(
     (floorPlan: FloorPlan) => {
