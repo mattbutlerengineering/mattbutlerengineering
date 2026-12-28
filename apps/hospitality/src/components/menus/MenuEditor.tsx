@@ -494,7 +494,11 @@ function SectionCard(props: SectionCardProps) {
             variant="ghost"
             size="sm"
             aria-label={t("menus.editor.renameAria", { name: section.name })}
-            onClick={() => setRenaming(true)}
+            onClick={() => {
+              // Start from the live name, not a draft an earlier Cancel left behind.
+              setName(section.name);
+              setRenaming(true);
+            }}
           >
             {t("menus.editor.rename")}
           </Button>
