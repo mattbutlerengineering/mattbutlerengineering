@@ -250,20 +250,22 @@ export const guestRoutes: FastifyPluginAsync = async (fastify) => {
           .code(400)
           .send(createProblemDetails(400, "Bad Request", GUEST_CONTACT_REQUIRED_MESSAGE));
       }
+      const input = request.body;
+      const duplicate = createProblemDetails(
+        400,
+        "Bad Request",
+        "A guest with this email or phone already exists at this venue"
+      );
+      // The unique key misses a phone stored in an old format (#14563).
+      if (input.phone && (await guestService.findByPhone(input.venueId, input.phone))) {
+        return reply.code(400).send(duplicate);
+      }
       try {
-        const guest = await guestService.create(request.body);
+        const guest = await guestService.create(input);
         return reply.code(201).send({ data: guest });
       } catch (error) {
         if (error instanceof Error && error.message.includes("Unique constraint")) {
-          return reply
-            .code(400)
-            .send(
-              createProblemDetails(
-                400,
-                "Bad Request",
-                "A guest with this email or phone already exists at this venue"
-              )
-            );
+          return reply.code(400).send(duplicate);
         }
         throw error;
       }

@@ -425,14 +425,14 @@ export async function buildApp(options: ReservationsAppOptions = {}): Promise<Fa
         });
       },
       watchHold: claimedHolds.start,
-      scheduleExpiry: async ({ timeWaitlistEntryId, venueId, delayMs }) => {
+      scheduleExpiry: async ({ timeWaitlistEntryId, venueId, delayMs, jobId }) => {
         const scheduler = options.jobs ?? notifierRuntime.scheduler;
         try {
           await scheduler.schedule(
             JOB_TYPES.TIME_WAITLIST_EXPIRY,
             { timeWaitlistEntryId, venueId },
             delayMs,
-            `${JOB_TYPES.TIME_WAITLIST_EXPIRY}_${timeWaitlistEntryId}`
+            jobId
           );
         } catch (err) {
           if (err instanceof JobQueueUnavailableError) {

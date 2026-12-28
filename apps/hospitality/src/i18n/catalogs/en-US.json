@@ -1447,8 +1447,8 @@
       "CANCELLED": "Cancelled"
     },
     "search": {
-      "label": "Search by guest name",
-      "placeholder": "Search by guest name..."
+      "label": "Search by name, email or phone",
+      "placeholder": "Name, email or phone..."
     },
     "filterDate": "Filter by date",
     "newReservation": "New reservation",
@@ -2057,6 +2057,11 @@
       "claimedHeading": "Table claimed",
       "claim": "Claim table",
       "claiming": "Claiming...",
+      "joinOpenNow": "Good news: a table is free at this time. Go back and choose the time to book it.",
+      "joinRefused": "You can’t join the waitlist for this time any more. Go back and choose another time.",
+      "offerExpired": "This offer has run out. You can still book another time.",
+      "offerGone": "This table is no longer available. You can still book another time.",
+      "offerGoneKeptPlace": "Someone else booked this table first. You’re still on the waitlist, and we’ll text you if another opens for this time.",
       "claimFailedTitle": "Offer unavailable",
       "leaveFailedTitle": "Could not leave waitlist",
       "leave": "Leave waitlist",
@@ -2066,10 +2071,12 @@
       "heading": "Notify me if a table opens",
       "prompt": "Get notified if a cancellation opens up on {{date}}.",
       "windowLabel": "Preferred time window",
+      "windowDay": "Breakfast or lunch (before 5:00 PM)",
       "windowEarly": "Early evening (5:00 PM – 7:00 PM)",
       "windowPrime": "Prime dinner (7:00 PM – 9:00 PM)",
       "windowLate": "Late evening (9:00 PM – 11:00 PM)",
       "windowAny": "Any evening time (5:00 PM – 11:00 PM)",
+      "windowAllDay": "Any time that day",
       "email": "Email",
       "emailPlaceholder": "you@example.com",
       "phoneOptional": "Phone (optional)",
@@ -3818,6 +3825,7 @@
       "personMe": "Only me",
       "rangeLabel": "Made between",
       "rangePlaceholder": "Any dates",
+      "rangeClear": "Clear dates",
       "entry": {
         "range": "{{from}} to {{to}}",
         "onward": "from {{from}} onward",
@@ -5370,7 +5378,22 @@
       "confirmDraft": "Confirm draft",
       "replyPreview": "Reply preview",
       "replyHint": "Edit the wording. Nothing is saved until you confirm.",
-      "updateError": "Couldn't update this case."
+      "updateError": "Couldn't update this case.",
+      "events": {
+        "created": "Booked",
+        "statusChanged": "Status changed",
+        "moved": "Moved",
+        "updated": "Details changed",
+        "depositTransition": "Deposit updated",
+        "transitionRejected": "Change refused",
+        "guestSignal": "Guest sent an update"
+      },
+      "waitlistStatus": {
+        "waiting": "Waiting",
+        "seated": "Seated",
+        "expired": "Expired",
+        "cancelled": "Cancelled"
+      }
     }
   },
   "night": {

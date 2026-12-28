@@ -11,6 +11,7 @@ import {
   useUpdateTable,
   useDeleteTable,
   useDeleteFloorPlan,
+  useCloneFloorPlan,
   useApplyFloorPlanProposal,
 } from "./useFloorPlans.js";
 import type { FloorPlan } from "@mbe/types";
@@ -26,6 +27,7 @@ const mockUpdateTable = vi.fn();
 const mockDeleteTable = vi.fn().mockResolvedValue(undefined);
 const mockPropose = vi.fn();
 const mockDeleteFloorPlan = vi.fn();
+const mockCloneFloorPlan = vi.fn();
 
 vi.mock("./useApiClient.js", () => ({
   useApiClient: () => ({
@@ -35,6 +37,7 @@ vi.mock("./useApiClient.js", () => ({
       setActive: mockSetActive,
       bulkUpdatePositions: mockBulkUpdatePositions,
       delete: mockDeleteFloorPlan,
+      clone: mockCloneFloorPlan,
       propose: mockPropose,
     },
     tables: {
@@ -232,6 +235,18 @@ describe("floor-plan mutations invalidate the cached useFloorPlan entry", () => 
     expect(queryClient.getQueryState(detailKey)?.isInvalidated).toBe(true);
   });
 
+  it("useActivateFloorPlan re-reads the tables, which follow the active plan (#14610)", async () => {
+    mockSetActive.mockResolvedValue(undefined);
+    const { queryClient, wrapper } = seededClient();
+    const tablesKey = ["tables", { venueId: "venue-1", activeOnly: true }];
+    queryClient.setQueryData(tablesKey, []);
+    const { result } = renderHook(() => useActivateFloorPlan(), { wrapper });
+
+    await result.current.mutateAsync("fp-1");
+
+    expect(queryClient.getQueryState(tablesKey)?.isInvalidated).toBe(true);
+  });
+
   it("useBulkUpdatePositions invalidates the detail entry", async () => {
     mockBulkUpdatePositions.mockResolvedValue(undefined);
     const { queryClient, wrapper } = seededClient();
@@ -271,6 +286,14 @@ describe("floor-plan mutations invalidate the cached useFloorPlan entry", () => 
       },
     ],
     [
+      "copying a floor plan",
+      mockCloneFloorPlan,
+      () => {
+        const { mutateAsync } = useCloneFloorPlan();
+        return () => mutateAsync("fp-1");
+      },
+    ],
+    [
       "applying a proposal",
       mockPropose,
       () => {
@@ -278,17 +301,20 @@ describe("floor-plan mutations invalidate the cached useFloorPlan entry", () => 
         return () => mutateAsync({ floorPlanId: "fp-1", rows: [] });
       },
     ],
-  ])("%s refreshes the joined sets it may switch off (#14434)", async (_label, request, useRun) => {
-    request.mockResolvedValue(undefined);
-    const { queryClient, wrapper } = seededClient();
-    const setsKey = ["tableCombinations", { venueId: "v-1" }];
-    queryClient.setQueryData(setsKey, []);
-    const { result } = renderHook(useRun, { wrapper });
+  ])(
+    "%s refreshes the joined sets it may change (#14434, #14578)",
+    async (_label, request, useRun) => {
+      request.mockResolvedValue(undefined);
+      const { queryClient, wrapper } = seededClient();
+      const setsKey = ["tableCombinations", { venueId: "v-1" }];
+      queryClient.setQueryData(setsKey, []);
+      const { result } = renderHook(useRun, { wrapper });
 
-    await result.current();
+      await result.current();
 
-    expect(queryClient.getQueryState(setsKey)?.isInvalidated).toBe(true);
-  });
+      expect(queryClient.getQueryState(setsKey)?.isInvalidated).toBe(true);
+    }
+  );
 
   it("useAddTable invalidates the detail entry", async () => {
     mockCreateTable.mockResolvedValue({ id: "t-1" });

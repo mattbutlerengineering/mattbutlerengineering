@@ -24,6 +24,8 @@ import { createApiClient } from "@mbe/api-client";
 const MAX_MESSAGES = 6;
 const MAX_MESSAGE_CHARS = 600;
 const MAX_DRAFT_FIELDS = 20;
+/** The longest note a form holds: the patch replaces it, so the model must see all of it (#14611). */
+const MAX_DRAFT_VALUE_CHARS = 500;
 const MAX_TABLES = 100;
 
 const GenFormFillBodySchema = z.object({
@@ -42,7 +44,7 @@ const GenFormFillBodySchema = z.object({
   venueId: z.string().min(1).max(64),
   /** The form's current values, so hand edits reach the model. */
   draft: z
-    .record(z.string().max(64), z.string().max(200))
+    .record(z.string().max(64), z.string().max(MAX_DRAFT_VALUE_CHARS))
     .refine((d) => Object.keys(d).length <= MAX_DRAFT_FIELDS, {
       message: "draft has too many fields",
     })

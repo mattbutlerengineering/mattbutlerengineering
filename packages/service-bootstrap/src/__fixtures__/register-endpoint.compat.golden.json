@@ -1104,6 +1104,18 @@
     "requestSha256": "d7d71d419b582408a051d990f6bd4ed4392e04df63310454de1d0c8366b09598",
     "responseSha256": "3a18a68cb8a82d739538cec1101ff6ad299b860af4a9747e227c76ede825d318"
   },
+  "publicAvailabilityEndpoints.hours": {
+    "method": "GET",
+    "url": "/public/v1/venues/:slug/availability/hours",
+    "request": {
+      "params": ["slug"],
+      "querystring": ["from", "to"]
+    },
+    "configAbsent": true,
+    "schemaHeadersAbsent": true,
+    "requestSha256": "b3b81fa875e5327622c9d298fe1b0514e5714539c912485e5c6435508db523d6",
+    "responseSha256": "6938813ce586184bf571b7fc190d7c45a8c222514ab78fbfe0695366283f1c95"
+  },
   "publicAvailabilityEndpoints.overflow": {
     "method": "GET",
     "url": "/public/v1/venues/:slug/overflow-availability",

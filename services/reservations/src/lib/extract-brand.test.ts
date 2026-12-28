@@ -64,3 +64,79 @@ describe("extractBrand", () => {
     expect(extractBrand("<html></html>", [css]).colors).toEqual([]);
   });
 });
+
+describe("extractBrand links as real sites write them (#14633)", () => {
+  const fonts = (query: string) =>
+    extractBrand(`<link rel="stylesheet" href="https://fonts.googleapis.com/${query}">`, []).fonts;
+
+  it.each([
+    "css2?family=Playfair+Display:wght@700&amp;family=Lato&amp;display=swap",
+    "css2?family=Playfair+Display&#038;family=Lato",
+    "css?family=Playfair+Display:400,700|Lato:400",
+    "css?family=Playfair+Display%7CLato&amp;ver=6.1",
+  ])("offers both fonts of %s", (query) => {
+    expect(fonts(query)).toEqual(["Playfair Display", "Lato"]);
+  });
+
+  it("reads an escaped & in a logo address", () => {
+    const html = `<meta property="og:image" content="https://cdn.test/logo.png?w=200&amp;h=80">`;
+    expect(extractBrand(html, []).logos).toEqual(["https://cdn.test/logo.png?w=200&h=80"]);
+  });
+});
+
+it("reads a style block after letters that change length in lower case", () => {
+  const html = `<title>${"İ".repeat(20)}</title><STYLE>:root{--brand:#c0392b}</STYLE>`;
+  expect(extractBrand(html, []).colors[0]).toEqual({ hex: "#c0392b", source: "css-variable" });
+});
+
+describe("extractBrand keeps what ordinary sites rely on (#14634)", () => {
+  it.each([
+    [".b{background-color:rgb(180 83 9/var(--tw-bg-opacity))}", "frequent"],
+    [".b{color:rgb(180 83 9 / var(--tw-text-opacity, 1))}", "frequent"],
+    [".b{color:rgba(180,83,9,var(--o))}", "frequent"],
+    [":root{--color-primary:rgb(180 83 9 / var(--a,1))}", "css-variable"],
+    [".btn--primary:hover{background:#b45309}", "css-variable"],
+  ])("reads the colour in %s", (css, source) => {
+    expect(extractBrand("", [css]).colors).toEqual([{ hex: "#b45309", source }]);
+  });
+
+  it("finds a font link after hundreds of meta tags, and one with < in an attribute", () => {
+    const font = (family: string) =>
+      `<link title="a < b" rel="stylesheet" href="https://fonts.googleapis.com/css2?family=${family}">`;
+    const html = '<meta itemprop="price" content="1">'.repeat(400) + font("Lato");
+    expect(extractBrand(html, []).fonts).toEqual(["Lato"]);
+  });
+});
+
+it("reads a site of a million different colours quickly", () => {
+  const css = Array.from(
+    { length: 1_000_000 },
+    (_, i) => `#${((i * 7919) % 0xffffff).toString(16).padStart(6, "0")}`
+  ).join("");
+  const start = performance.now();
+  expect(extractBrand("", [css]).colors).toHaveLength(8);
+  expect(performance.now() - start).toBeLessThan(1500);
+});
+
+describe("extractBrand on oddly formed pages (#14634)", () => {
+  const LENGTH = 200_000;
+  it.each([
+    "-",
+    "--brand",
+    "--brand ",
+    "<link ",
+    "<meta a",
+    "<style>",
+    "rgb(",
+    "hsl(1",
+    '<link rel="',
+    "<link a=",
+  ])("reads a page of repeated %j quickly", (part) => {
+    const text = part.repeat(LENGTH / part.length);
+    const start = performance.now();
+    extractBrand(text, [text]);
+    extractBrand(`<link ${text}>`, []);
+    extractBrand(`<link ${text.replace(/[<>]/g, " ").slice(0, 1900)}>`.repeat(1000), []);
+    expect(performance.now() - start).toBeLessThan(1500);
+  });
+});

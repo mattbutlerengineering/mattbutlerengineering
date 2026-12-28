@@ -239,7 +239,7 @@ const CASES: readonly Case[] = [
     tool: "seat_waitlist_party",
     input: { guestName: "Ann", table: "3" },
     arrange: (api) => api.waitlist!.list!.mockResolvedValue([]),
-    writes: (api) => [api.reservations!.walkIn!, api.waitlist!.seat!],
+    writes: (api) => [api.reservations!.walkIn!],
   },
   {
     tool: "remove_from_waitlist",
@@ -761,12 +761,11 @@ describe("a partial write keeps the confirmed action spent (#8134)", () => {
     expect(api.reservations!.update).toHaveBeenCalledTimes(1);
   });
 
-  it("seat_waitlist_party: the walk-in was created, then the waitlist row could not be updated", async () => {
+  it("seat_waitlist_party: the walk-in was created, so a second run seats nobody twice", async () => {
     const api = lazyApi();
     api.waitlist!.list!.mockResolvedValue(WAITING);
     api.tables!.list!.mockResolvedValue(FREE_TABLE);
     api.reservations!.walkIn!.mockResolvedValue({ id: "w-res" });
-    api.waitlist!.seat!.mockRejectedValue(problem(503));
     const call = gated(api, "seat_waitlist_party", {
       guestName: "Ann",
       table: "3",
@@ -775,9 +774,8 @@ describe("a partial write keeps the confirmed action spent (#8134)", () => {
     const first = await call();
     const second = await call();
 
-    expect(first).toMatchObject({ seated: true, waitlistStale: true });
+    expect(first).toMatchObject({ seated: true });
     expect(second).toEqual(ALREADY);
     expect(api.reservations!.walkIn).toHaveBeenCalledTimes(1);
-    expect(api.waitlist!.seat).toHaveBeenCalledTimes(1);
   });
 });

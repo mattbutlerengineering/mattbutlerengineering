@@ -39,3 +39,8 @@
   flex-wrap: wrap;
   gap: var(--rialto-space-xs);
 }
+
+/* A button is sized to its words, not stretched to the filter column. */
+.clearRange {
+  align-self: flex-start;
+}

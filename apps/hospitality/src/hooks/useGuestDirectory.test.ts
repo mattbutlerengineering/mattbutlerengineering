@@ -171,6 +171,22 @@ describe("useGuestDirectory — debounce", () => {
     expect(mockSearch).not.toHaveBeenCalled();
   });
 
+  it("keeps the full guest list when only spaces are typed", () => {
+    const { result } = renderHook(() => useGuestDirectory({ venueId: "venue-1" }), {
+      wrapper: createWrapper(),
+    });
+
+    act(() => {
+      result.current.setSearchQuery("  ");
+    });
+    act(() => {
+      vi.advanceTimersByTime(1000);
+    });
+
+    expect(result.current.isSearchActive).toBe(false);
+    expect(mockSearch).not.toHaveBeenCalled();
+  });
+
   it("fires search once after debounce delay", async () => {
     const { result } = renderHook(() => useGuestDirectory({ venueId: "venue-1" }), {
       wrapper: createWrapper(),

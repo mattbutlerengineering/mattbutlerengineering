@@ -20,7 +20,7 @@ import {
   withProposalContext,
   type DescribeProposal,
 } from "./gen-proposal-context.js";
-import { reservationChanges } from "./gen-reservation-changes.js";
+import { movesTime, reservationChanges } from "./gen-reservation-changes.js";
 import { createAvailabilityTools } from "./gen-agent-availability-tools.js";
 import { createExplainAvailabilityTools } from "./gen-agent-explain-availability-tool.js";
 import { createBriefingTools } from "./gen-agent-briefing-tools.js";
@@ -62,7 +62,7 @@ import {
 import { runWrite } from "./gen-write-outcome.js";
 import { withUndoReport, withUndoSnapshot, type UndoSource } from "./gen-undo-window.js";
 import type { UndoTokenStore } from "../lib/gen-undo-store.js";
-import { currentServiceDayOf, listDayReservations } from "../lib/tonight.js";
+import { currentServiceDayOf, listDayReservations, serviceDaysOf } from "../lib/tonight.js";
 import type { TableStatus } from "@mbe/types";
 import type { RunOnce } from "./gen-confirmed-runs.js";
 
@@ -272,7 +272,7 @@ export function localToInstant(
   }
 }
 
-const UNREADABLE_TIME =
+export const UNREADABLE_TIME =
   "The date or time can't be read. Use a real date as YYYY-MM-DD and a 24-hour time as HH:MM.";
 
 /** The day after a YYYY-MM-DD date, or undefined when it isn't one. */
@@ -287,7 +287,7 @@ function nextDay(date: string): string | undefined {
  * ISO start and end for a booking given venue-local `HH:mm` times; an end at or
  * before the start is the next day. Undefined when any part is unreadable.
  */
-function reservationWindow(
+export function reservationWindow(
   date: string,
   startTime: string,
   endTime: string,
@@ -838,10 +838,11 @@ export function createAgentTools(
               }
             }
             if (!window) return { error: UNREADABLE_TIME };
+            const serviceDayOf = await serviceDaysOf(api, venueId, timeZone);
             steps.sending("lookup_reservation");
             const reservation = await api.reservations.create({
               guestName,
-              date,
+              date: serviceDayOf(window.start) ?? date,
               startTime: window.start,
               endTime: window.end,
               partySize,
@@ -887,7 +888,8 @@ export function createAgentTools(
               updates,
               timeZone,
               reservationWindow,
-              UNREADABLE_TIME
+              UNREADABLE_TIME,
+              movesTime(updates) ? await serviceDaysOf(api, venueId, timeZone) : undefined
             );
             if ("error" in changes) return changes;
             const prior = found.reservation;
@@ -905,7 +907,10 @@ export function createAgentTools(
             if ("startTime" in changes.update) previous["startTime"] = prior.startTime;
             if ("endTime" in changes.update) previous["endTime"] = prior.endTime;
             if ("partySize" in changes.update) previous["partySize"] = prior.partySize;
-            if ("tableId" in changes.update) previous["tableId"] = prior.tableId;
+            if ("tableId" in changes.update) {
+              previous["tableId"] = prior.tableId;
+              if (prior.combinationId) previous["combinationId"] = prior.combinationId;
+            }
             if ("notes" in changes.update) previous["notes"] = prior.notes ?? "";
             steps.sending("lookup_reservation");
             const reservation = await api.reservations.update(reservationId, changes.update);

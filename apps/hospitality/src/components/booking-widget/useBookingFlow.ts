@@ -24,6 +24,7 @@ import { clearClaimedHold, loadClaimedHold, saveClaimedHold } from "./claimed-ho
 import type { GuestDetails } from "./GuestDetailsForm.js";
 import { effectiveDepositPolicy, provisionalDepositRequired } from "./effectiveDepositPolicy.js";
 import { describeApiError } from "../../lib/describe-api-error.js";
+import { describeOfferRefusal } from "./time-waitlist-refusal.js";
 import { addDays, venueDate } from "../../utils/service-day.js";
 import { resolveTimeZone } from "../../utils/format.js";
 import { wallTimeInputValue } from "../../utils/venue-wall-time.js";
@@ -1464,15 +1465,17 @@ export function useBookingFlow({
     if (!prefill || appliedPrefillRef.current === prefill.key) return;
     if (flowRef.current.data.isClaimedBackfillHold) return;
     appliedPrefillRef.current = prefill.key;
+    // A hold or confirmation still on its way belongs to the time being replaced.
+    confirmInFlightRef.current = null;
+    tableChoiceGenerationRef.current += 1;
     const holdId = flowRef.current.data.hold?.id;
     if (holdId && !flowRef.current.data.isClaimedBackfillHold) {
       void releaseHold(holdId);
     }
     dispatch({ type: "SET_DATE", date: prefill.date });
     dispatch({ type: "SET_PARTY_SIZE", size: prefill.partySize });
-    if (prefill.sectionId !== undefined) {
-      dispatch({ type: "SET_SECTION", sectionId: prefill.sectionId, reloadSlots: false });
-    }
+    const sectionId = prefill.sectionId ?? null;
+    dispatch({ type: "SET_SECTION", sectionId, reloadSlots: false });
     dispatch({
       type: "GO_TO_TIME_SLOT",
       depositRequired: provisionalDepositRequired(
@@ -1488,7 +1491,7 @@ export function useBookingFlow({
       .getPublicAvailability(venueSlug, {
         date: prefill.date,
         partySize: prefill.partySize,
-        ...(prefill.sectionId ? { sectionId: prefill.sectionId } : {}),
+        ...(sectionId ? { sectionId } : {}),
       })
       .then((response) => {
         if (slotsGenerationRef.current !== generation) return;
@@ -1509,7 +1512,7 @@ export function useBookingFlow({
         loadOverflowIfSoldOut(listing, {
           date: prefill.date,
           partySize: prefill.partySize,
-          sectionId: prefill.sectionId ?? flowRef.current.data.selectedSectionId,
+          sectionId,
           preferredTime: flowRef.current.data.preferredTime,
         });
         if (prefill.timeSlot) {
@@ -2030,7 +2033,7 @@ export function useBookingFlow({
       } catch (err) {
         dispatch({
           type: "TIME_WAITLIST_CLAIM_ERROR",
-          error: describeApiError(err, i18n.t).detail,
+          error: describeOfferRefusal(err, i18n.t),
         });
       }
     },

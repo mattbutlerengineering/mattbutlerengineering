@@ -51,7 +51,9 @@ const base = defineVitestConfig({
       testTimeout: 15000,
       // buildApp() Fastify cold-start in beforeEach can exceed the 10s default
       // hook timeout on a loaded CI runner (guests.test.ts flaked on Node 22).
-      hookTimeout: 15000,
+      // Integration suites queue for one advisory lock in `beforeAll`, and all of them together
+      // take about 30s, so the last in line waits longer than that.
+      hookTimeout: integrationRun ? 90000 : 15000,
       env: {
         AUTH_BYPASS_IN_TESTS: "true",
         MANAGE_TOKEN_SECRET: "test-manage-token-secret",

@@ -15,6 +15,7 @@
 import { createProblemDetails, type ProblemDetails } from "@mbe/types";
 import { UNTRUSTED_NOTICE, mcpResult } from "../lib/mcp-result.js";
 import { todayIn, type ApiClient } from "../lib/gen-tool-helpers.js";
+import { withPriceTexts } from "../lib/price-text.js";
 import { lastNightFrom, serviceDayFrom } from "../lib/tonight.js";
 
 export const DEFAULT_MAX_SUBREQUESTS = 6;
@@ -224,6 +225,11 @@ export function createVenueReadSdk(options: VenueReadSdkOptions): CreatedVenueRe
   let hours: ReturnType<ApiClient["availability"]["getConfigV2"]> | undefined;
   const readHours = () => (hours ??= callUpstream(() => api.availability.getConfigV2(venueId)));
 
+  /** The venue's currency, read at most once per run and counted against its request cap. */
+  let currency: Promise<string> | undefined;
+  const readCurrency = () =>
+    (currency ??= callUpstream(async () => (await api.venues.get(venueId)).currencyCode));
+
   /**
    * The date a script named, or the service day that is running: after midnight, the one that
    * opened. The calendar day stands in when the hours cannot be read.
@@ -265,19 +271,27 @@ export function createVenueReadSdk(options: VenueReadSdkOptions): CreatedVenueRe
         const guestId = asOptionalString(input.guestId);
         const tableId = asOptionalString(input.tableId);
         const limit = clampLimit(input.limit);
-        const page = await callUpstream(() =>
-          api.reservations.list({
-            venueId,
-            limit,
-            ...(date ? { date } : {}),
-            ...(status ? { status } : {}),
-            ...(guestId ? { guestId } : {}),
-            ...(tableId ? { tableId } : {}),
-          })
-        );
-        return page.data.map((row) =>
-          projectReservation(row as unknown as Record<string, unknown>)
-        );
+        const readPage = (page: number) =>
+          callUpstream(() =>
+            api.reservations.list({
+              venueId,
+              limit,
+              ...(page > 1 ? { page } : {}),
+              ...(date ? { date } : {}),
+              ...(status ? { status } : {}),
+              ...(guestId ? { guestId } : {}),
+              ...(tableId ? { tableId } : {}),
+            })
+          );
+        // A night is read whole: a script that counts covers can't tell a cut list from a full one.
+        const wholeNight = date !== undefined && input.limit === undefined;
+        const rows = [];
+        for (let page = 1; ; page += 1) {
+          const response = await readPage(page);
+          rows.push(...response.data);
+          if (!wholeNight || !response.pagination?.hasNext) break;
+        }
+        return rows.map((row) => projectReservation(row as unknown as Record<string, unknown>));
       },
       get: async (id: unknown) => {
         const reservationId = asOptionalString(id);
@@ -379,7 +393,11 @@ export function createVenueReadSdk(options: VenueReadSdkOptions): CreatedVenueRe
             createProblemDetails(400, "Bad Request", "menuId is required.")
           );
         }
-        return callUpstream(() => api.menus.getById(venueId, id));
+        const [menu, currencyCode] = await Promise.all([
+          callUpstream(() => api.menus.getById(venueId, id)),
+          readCurrency(),
+        ]);
+        return withPriceTexts(menu, currencyCode);
       },
     },
     deposits: {

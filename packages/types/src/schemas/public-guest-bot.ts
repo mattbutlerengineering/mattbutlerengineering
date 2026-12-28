@@ -16,6 +16,20 @@ export const PUBLIC_GUEST_BOT_DAILY_CAP_USD = 0.15;
 export const PUBLIC_GUEST_BOT_ALLERGEN_DISCLAIMER =
   "Please confirm any severe allergies or dietary requirements with your server.";
 
+const ALLERGEN_DISCLAIMERS: ReadonlyMap<string, string> = new Map([
+  ["es", "Confirma cualquier alergia grave o restricción alimentaria con tu mesero."],
+  [
+    "fr",
+    "Veuillez confirmer toute allergie grave ou restriction alimentaire auprès de votre serveur.",
+  ],
+]);
+
+/** The allergen disclaimer in the language of `locale`; English when it has no translation. */
+export function publicGuestBotAllergenDisclaimer(locale?: string): string {
+  const language = locale?.split("-")[0]?.toLowerCase() ?? "";
+  return ALLERGEN_DISCLAIMERS.get(language) ?? PUBLIC_GUEST_BOT_ALLERGEN_DISCLAIMER;
+}
+
 /** The longest assistant turn a request may carry; a client cuts a longer reply to fit. */
 export const PUBLIC_GUEST_BOT_MAX_ASSISTANT_CHARS = 1000;
 

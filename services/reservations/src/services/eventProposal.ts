@@ -1,4 +1,5 @@
 import { createHash, randomBytes } from "node:crypto";
+import { tableMaxCovers } from "@mbe/types";
 import type {
   EventProposalBody,
   EventProposalSent,
@@ -134,7 +135,7 @@ export const eventProposalService = {
 
       const tables = await tx.table.findMany({
         where: { id: { in: body.tableIds }, venueId, isActive: true },
-        select: { id: true, capacity: true },
+        select: { id: true, capacity: true, maxCovers: true },
       });
       if (tables.length !== body.tableIds.length) return { ok: false, reason: "invalid_tables" };
 
@@ -157,7 +158,7 @@ export const eventProposalService = {
         );
       }
 
-      const seatCount = tables.reduce((sum, t) => sum + t.capacity, 0);
+      const seatCount = tables.reduce((sum, t) => sum + tableMaxCovers(t), 0);
       const terms = {
         arrangement: { tableIds: body.tableIds },
         seatCount,

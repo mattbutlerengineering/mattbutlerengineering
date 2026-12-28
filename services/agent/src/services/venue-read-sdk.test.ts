@@ -253,6 +253,35 @@ describe("venue-read-sdk", () => {
     expect(api.deposits.getStatusByReservation).toHaveBeenCalledWith("res_1");
   });
 
+  it("reads every page of a night's bookings, unless the script set a limit (#14604)", async () => {
+    const api = mockApi();
+    const pageOf = (page: number) => ({
+      data: [{ id: `res_${page}`, venueId: "venue_1" }],
+      pagination: { page, hasNext: page < 3 },
+    });
+    vi.mocked(api.reservations.list).mockImplementation((async (p: { page?: number }) =>
+      pageOf(p.page ?? 1)) as never);
+    const sdk = createVenueReadSdk({ api, venueId: "venue_1", timeZone: "UTC" });
+
+    const night = await sdk.venue.reservations.list({ date: "2026-12-21" });
+    expect(night).toHaveLength(3);
+    expect(sdk.subrequestCount()).toBe(3);
+
+    expect(await sdk.venue.reservations.list({ date: "2026-12-21", limit: 5 })).toHaveLength(1);
+  });
+
+  it("gives menu prices as text in the venue's currency (#14605)", async () => {
+    const api = mockApi();
+    const menu = { id: "m1", sections: [{ items: [{ priceCents: 1450 }] }] };
+    vi.mocked(api.menus.getById).mockResolvedValue(menu as never);
+    Object.assign(api, { venues: { get: vi.fn(async () => ({ currencyCode: "JPY" })) } });
+    const { venue } = createVenueReadSdk({ api, venueId: "venue_1", timeZone: "UTC" });
+
+    expect(await venue.menus.get("m1")).toMatchObject({
+      sections: [{ items: [{ price: "1450", priceCents: 1450 }] }],
+    });
+  });
+
   it("enforces the max 6 subrequests limit with an RFC 7807 error", async () => {
     const sdk = createVenueReadSdk({ api: mockApi(), venueId: "venue_1" });
     expect(DEFAULT_MAX_SUBREQUESTS).toBe(6);

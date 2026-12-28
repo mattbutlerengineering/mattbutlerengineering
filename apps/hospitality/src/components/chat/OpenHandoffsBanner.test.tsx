@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ChatHandoff } from "@mbe/api-client";
@@ -137,6 +137,31 @@ describe("OpenHandoffsIndicator (#12942)", () => {
       viewerRole: "manager",
       viewerCanChangeOwners: true,
     });
+  });
+
+  it("shows a handoff sent while the screen was already open (#14616)", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      mockList.mockResolvedValueOnce([]).mockResolvedValue([HANDOFF]);
+      renderIndicator("/host");
+      await waitFor(() => expect(mockList).toHaveBeenCalledTimes(1));
+      expect(screen.queryByTestId("open-handoffs-indicator")).not.toBeInTheDocument();
+
+      await act(() => vi.advanceTimersByTimeAsync(2 * 60_000));
+      expect(await screen.findByTestId("open-handoffs-indicator")).toHaveTextContent(/Sam/);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("puts a handoff nobody has claimed ahead of a newer claimed one (#14616)", async () => {
+    mockList.mockResolvedValue([
+      { ...HANDOFF, id: "ho_2", toLabel: "Alex", status: "claimed" },
+      HANDOFF,
+    ]);
+    renderIndicator("/host");
+    expect(await screen.findByTestId("open-handoffs-indicator")).toHaveTextContent(/Sam/);
+    expect(screen.getByRole("button", { name: /claim/i })).toBeVisible();
   });
 
   it.each(["/host", "/timeline", "/briefing"])(

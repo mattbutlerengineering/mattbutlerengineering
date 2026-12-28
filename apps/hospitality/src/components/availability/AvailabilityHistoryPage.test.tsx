@@ -152,6 +152,29 @@ describe("AvailabilityHistoryPage", () => {
     expect(screen.getAllByRole("button", { name: "Undo" })).toHaveLength(1);
   });
 
+  it("removes a picked date range again", async () => {
+    renderPage();
+    const field = screen.getByRole("combobox", { name: "Made between" });
+    expect(screen.queryByRole("button", { name: "Clear dates" })).not.toBeInTheDocument();
+
+    fireEvent.click(field);
+    const days = screen.getAllByRole("gridcell").flatMap((cell) => {
+      const day = cell.matches("[data-date]") ? cell : cell.querySelector("[data-date]");
+      return day ? [day] : [];
+    });
+    fireEvent.click(days[10]!);
+    fireEvent.click(days[12]!);
+    await waitFor(() => expect(screen.queryByRole("grid")).not.toBeInTheDocument());
+    expect(changes.mock.lastCall![0].query).toHaveProperty("from");
+
+    fireEvent.click(screen.getByRole("button", { name: "Clear dates" }));
+
+    expect(changes.mock.lastCall![0].query).not.toHaveProperty("from");
+    expect(changes.mock.lastCall![0].query).not.toHaveProperty("to");
+    expect(field).toHaveValue("");
+    expect(field).toHaveFocus();
+  });
+
   it("shows a Host the history without any Undo", () => {
     renderPage({ viewerRole: "host" });
     expect(screen.queryByRole("button", { name: "Undo" })).not.toBeInTheDocument();

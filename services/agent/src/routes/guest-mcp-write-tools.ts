@@ -20,7 +20,8 @@ import {
   type VerifiedGuestAgentToken,
 } from "@mbe/types";
 import { signConfirm, verifyConfirm } from "./mcp-confirm.js";
-import { defaultFetchPublicConfig } from "./guest-mcp-read-tools.js";
+import { defaultFetchPublicConfig, localTimes } from "./guest-mcp-read-tools.js";
+import { priceText, withPriceTexts } from "./gen-tool-support.js";
 import { startMcpCall } from "./mcp-call-log.js";
 import { mcpResult, mcpToolTitle } from "./mcp-result.js";
 import { agentApiOrigin } from "./venue-access.js";
@@ -168,7 +169,12 @@ async function callInternalJson<T>(
 ): Promise<InternalResult<T>> {
   const serviceToken = process.env.INTERNAL_SERVICE_TOKEN?.trim();
   if (!serviceToken) {
-    return { ok: false, status: 503, error: "This action isn't available right now." };
+    return {
+      ok: false,
+      status: 503,
+      code: "NOT_AVAILABLE",
+      error: "This action isn't available right now.",
+    };
   }
   const url = `${agentApiOrigin(process.env.API_BASE_URL)}${path}`;
   let response: Response;
@@ -306,6 +312,20 @@ const JOIN_SLOT_ALERT_INPUT_SCHEMA = z
   })
   .strict();
 
+/**
+ * A confirm that failed with no answer from our own service (a timeout, a gateway error) may
+ * still have been saved. Told that it failed, a guest books a second table (#14601).
+ */
+const confirmFailure = (res: { status: number; code?: string; error: string }) =>
+  res.status >= 500 && !res.code
+    ? {
+        status: res.status,
+        code: "OUTCOME_UNKNOWN",
+        error:
+          "This may or may not have gone through. Check the guest's reservations with list_my_reservations before trying again.",
+      }
+    : { status: res.status, ...(res.code ? { code: res.code } : {}), error: res.error };
+
 const CONFIRM_NEXT_STEP =
   "Show the guest this preview (including any deposit or cancellation fee) and ask them to confirm. Only after they agree, call the confirming tool with the exact confirmNonce. Never confirm on your own.";
 
@@ -434,7 +454,7 @@ export function registerGuestWriteTools(
           "preview_and_hold",
           403,
           "DEPOSIT_EXCEEDED",
-          `Estimated deposit ${res.data.totalDepositCents} cents exceeds this token's mandate limit of ${token.scopes.maxDepositCents} cents.`
+          `Estimated deposit ${priceText(res.data.totalDepositCents, res.data.currencyCode)} ${res.data.currencyCode} exceeds this token's mandate limit of ${priceText(token.scopes.maxDepositCents, res.data.currencyCode)} ${res.data.currencyCode}.`
         );
       }
 
@@ -467,25 +487,32 @@ export function registerGuestWriteTools(
         Number.isFinite(holdExpiresMs) ? holdExpiresMs : signed.expiresAt
       );
 
+      const timeZone = await venueTimeZone(token.venueSlug);
+
       call.end("ok");
       return mcpResult({
         status: "preview",
-        preview: {
-          holdId: res.data.hold.id,
-          date: res.data.hold.date,
-          startTime: res.data.hold.startTime,
-          endTime: res.data.hold.endTime,
-          partySize: res.data.hold.partySize,
-          holdExpiresAt: res.data.hold.expiresAt,
-          estimatedDepositCents: res.data.estimatedDepositCents,
-          upgradeFeeCents: res.data.upgradeFeeCents,
-          totalDepositCents: res.data.totalDepositCents,
-          currencyCode: res.data.currencyCode,
-          freeCancellationHours: res.data.freeCancellationHours,
-          lateCancellationFeePercent: res.data.lateCancellationFeePercent,
-          noShowFeePercent: res.data.noShowFeePercent,
-          dietaryWillBeShared: token.scopes.shareDietary,
-        },
+        preview: withPriceTexts(
+          {
+            holdId: res.data.hold.id,
+            date: res.data.hold.date,
+            startTime: res.data.hold.startTime,
+            endTime: res.data.hold.endTime,
+            ...(timeZone ? { ianaTimezone: timeZone } : {}),
+            ...localTimes(res.data.hold, timeZone),
+            partySize: res.data.hold.partySize,
+            holdExpiresAt: res.data.hold.expiresAt,
+            estimatedDepositCents: res.data.estimatedDepositCents,
+            upgradeFeeCents: res.data.upgradeFeeCents,
+            totalDepositCents: res.data.totalDepositCents,
+            currencyCode: res.data.currencyCode,
+            freeCancellationHours: res.data.freeCancellationHours,
+            lateCancellationFeePercent: res.data.lateCancellationFeePercent,
+            noShowFeePercent: res.data.noShowFeePercent,
+            dietaryWillBeShared: token.scopes.shareDietary,
+          },
+          res.data.currencyCode
+        ),
         confirmNonce: signed.confirmToken,
         expiresAt: new Date(confirmExpiresAt).toISOString(),
         next: CONFIRM_NEXT_STEP,
@@ -578,9 +605,7 @@ export function registerGuestWriteTools(
         call.end(res.status >= 500 ? "error" : "refused");
         return mcpResult(
           {
-            status: res.status,
-            ...(res.code ? { code: res.code } : {}),
-            error: res.error,
+            ...confirmFailure(res),
             ...(res.checkoutUrl ? { checkoutUrl: res.checkoutUrl } : {}),
           },
           true
@@ -687,14 +712,7 @@ export function registerGuestWriteTools(
 
         if (!res.ok) {
           call.end(res.status >= 500 ? "error" : "refused");
-          return mcpResult(
-            {
-              status: res.status,
-              ...(res.code ? { code: res.code } : {}),
-              error: res.error,
-            },
-            true
-          );
+          return mcpResult(confirmFailure(res), true);
         }
 
         call.end("ok");
@@ -808,10 +826,11 @@ export function registerGuestWriteTools(
         now()
       );
 
+      const fee = preview.data.cancellationFee;
       call.end("ok");
       return mcpResult({
         status: "preview",
-        preview: preview.data,
+        preview: fee ? withPriceTexts(preview.data, fee.currencyCode) : preview.data,
         confirmNonce: signed.confirmToken,
         expiresAt: new Date(signed.expiresAt).toISOString(),
         next: CONFIRM_NEXT_STEP,

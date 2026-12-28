@@ -214,7 +214,9 @@ export function GuestConciergeSheet({
             className={`${styles.message} ${turn.role === "user" ? styles.userMessage : ""}`}
           >
             <Text variant="body" color={turn.role === "user" ? "on-accent" : "primary"}>
-              {turn.content}
+              {turn.allergenDisclaimer
+                ? turn.content.replace(turn.allergenDisclaimer, "").trim()
+                : turn.content}
             </Text>
 
             {turn.allergenDisclaimer ? (

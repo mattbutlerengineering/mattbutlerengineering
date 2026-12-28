@@ -215,6 +215,9 @@ export const TagsInput = forwardRef<HTMLInputElement, TagsInputProps>(
             <input
               ref={inputRef}
               {...field.controlProps}
+              // The draft is cleared after every tag, so native `required` follows the tags instead.
+              required={required && tags.length === 0}
+              aria-required={required || undefined}
               className={styles.input}
               type="text"
               value={draft}

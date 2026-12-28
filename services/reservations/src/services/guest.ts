@@ -18,7 +18,9 @@ import { findLapseCandidates } from "./lapse-candidates.js";
 import { runLapsedGuestScan, type LapsedGuestScanDeps } from "./lapsed-guest-scan.js";
 import { buildGuestUpdateData } from "./guest-identity.js";
 import { assessGuestReliability } from "./guest-reliability.js";
+import { findGuestIdByOldPhone } from "./guest-old-phone.js";
 import { normalizeGuestPhone } from "./guest-phone.js";
+import { guestTextMatch } from "./guest-search-text.js";
 import { getCurrentVenueId } from "./venue-context-store.js";
 import type { GuestExportRecord } from "./guest-export.js";
 import { sameEmail } from "./email-match.js";
@@ -151,6 +153,20 @@ interface FindOrCreateGuestInput {
   dietaryRestrictions?: string[];
 }
 
+/**
+ * The guest with this normalised phone, else one stored in an old format (#14563): booking again
+ * must not give them a second profile. Every read always runs, so timing does not tell a known
+ * phone from an unknown one (`resolveGuestLink` relies on this).
+ */
+async function findGuestRowByPhone(venueId: string, phone: string) {
+  const [current, oldPhoneGuestId] = await Promise.all([
+    prisma.guest.findUnique({ where: { venueId_phone: { venueId, phone } } }),
+    findGuestIdByOldPhone(venueId, phone),
+  ]);
+  const oldPhoneGuest = await prisma.guest.findUnique({ where: { id: oldPhoneGuestId ?? "" } });
+  return current ?? oldPhoneGuest;
+}
+
 async function findGuestByContact(
   venueId: string,
   data: Pick<FindOrCreateGuestInput, "email" | "phone">
@@ -163,12 +179,7 @@ async function findGuestByContact(
       ? await prisma.guest.findFirst({
           where: { venueId, email: sameEmail(data.email) },
         })
-      : null) ??
-    (phone
-      ? await prisma.guest.findUnique({
-          where: { venueId_phone: { venueId, phone } },
-        })
-      : null)
+      : null) ?? (phone ? await findGuestRowByPhone(venueId, phone) : null)
   );
 }
 
@@ -279,9 +290,7 @@ export const guestService = {
   async findByPhone(venueId: string, rawPhone: string): Promise<Guest | null> {
     const phone = normalizeGuestPhone(rawPhone);
     if (!phone) return null;
-    const guest = await prisma.guest.findUnique({
-      where: { venueId_phone: { venueId, phone } },
-    });
+    const guest = await findGuestRowByPhone(venueId, phone);
     return guest ? mapPrismaGuest(guest) : null;
   },
 
@@ -494,22 +503,12 @@ export const guestService = {
     const where: Prisma.GuestWhereInput = { venueId };
 
     // Text search on name, email, phone
-    const conditions: Record<string, unknown>[] = [];
+    const conditions: Prisma.GuestWhereInput[] = [];
 
-    if (query) {
-      // Stored phones are digits-only (+ kept), so match the typed digits too.
-      const phoneDigits = query.replace(/\D/g, "");
-      conditions.push({
-        OR: [
-          { name: { contains: query, mode: "insensitive" } },
-          { email: { contains: query, mode: "insensitive" } },
-          { phone: { contains: query } },
-          ...(phoneDigits.length >= 3 && phoneDigits !== query
-            ? [{ phone: { contains: phoneDigits } }]
-            : []),
-        ],
-      });
-    }
+    const textMatch = query
+      ? await guestTextMatch(query, venueId, (work) => inVenueTransaction(prisma, venueId, work))
+      : null;
+    if (textMatch) conditions.push(textMatch);
 
     // Filter by tags (JSON array contains)
     if (tags && tags.length > 0) {

@@ -40,6 +40,11 @@ import { inVenueTransaction } from "./in-venue-transaction.js";
 import { runWithVenueContext } from "./venue-context-store.js";
 
 const DEFAULT_PROVIDER_TIMEOUT_MS = 15_000;
+/**
+ * How long a send may hold its claim. Past every provider timeout, so its worker is gone, and under
+ * the job queue's 60 s lease, so the job the queue runs again finds the notice free (#14609).
+ */
+const CLAIM_EXPIRY_MS = 2 * DEFAULT_PROVIDER_TIMEOUT_MS;
 const MAX_ERROR_LENGTH = 240;
 const LIVE_STATUSES: ReadonlySet<string> = new Set(["PENDING", "CONFIRMED"]);
 
@@ -387,11 +392,9 @@ function checkStaleReason(
   if (res.status === "CANCELLED") return "reservation_cancelled";
   if (!LIVE_STATUSES.has(res.status)) return "reservation_not_active";
 
-  if (
-    (payload.newStartTime && res.startTime.toISOString() !== payload.newStartTime) ||
-    (payload.newEndTime && res.endTime.toISOString() !== payload.newEndTime) ||
-    (payload.newTableId && res.tableId !== payload.newTableId)
-  ) {
+  // Only another start time makes the notice wrong: a table or end time staff changed since does not
+  // tell the guest that they moved (#14609).
+  if (payload.newStartTime && res.startTime.toISOString() !== payload.newStartTime) {
     return "reservation_modified";
   }
   return null;
@@ -749,7 +752,10 @@ export function createPrismaTimeUpgradeNoticeDeps(input: {
           where: {
             id: notificationId,
             venueId,
-            status: { in: ["PENDING", "FAILED"] },
+            OR: [
+              { status: { in: ["PENDING", "FAILED"] } },
+              { status: "PROCESSING", updatedAt: { lt: new Date(Date.now() - CLAIM_EXPIRY_MS) } },
+            ],
           },
           data: { status: "PROCESSING" },
         });

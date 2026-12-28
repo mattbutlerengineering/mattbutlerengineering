@@ -1480,8 +1480,8 @@
       "CANCELLED": "Canceladas"
     },
     "search": {
-      "label": "Buscar por nombre del cliente",
-      "placeholder": "Buscar por nombre del cliente..."
+      "label": "Buscar por nombre, correo o teléfono",
+      "placeholder": "Nombre, correo o teléfono..."
     },
     "filterDate": "Filtrar por fecha",
     "newReservation": "Nueva reserva",
@@ -2103,6 +2103,11 @@
       "claimedHeading": "Mesa reclamada",
       "claim": "Reclamar mesa",
       "claiming": "Reclamando...",
+      "joinOpenNow": "Buenas noticias: hay una mesa libre a esta hora. Regresa y elige la hora para reservarla.",
+      "joinRefused": "Ya no puedes unirte a la lista de espera para esta hora. Regresa y elige otra hora.",
+      "offerExpired": "Esta oferta venció. Todavía puedes reservar otra hora.",
+      "offerGone": "Esta mesa ya no está disponible. Todavía puedes reservar otra hora.",
+      "offerGoneKeptPlace": "Alguien más reservó esta mesa primero. Sigues en la lista de espera y te enviaremos un mensaje si se libera otra a esta hora.",
       "claimFailedTitle": "Oferta no disponible",
       "leaveFailedTitle": "No se pudo salir de la lista de espera",
       "leave": "Salir de la lista de espera",
@@ -2112,10 +2117,12 @@
       "heading": "Avísame si se libera una mesa",
       "prompt": "Recibe un aviso si se libera una cancelación el {{date}}.",
       "windowLabel": "Horario preferido",
+      "windowDay": "Desayuno o comida (antes de las 5:00 p. m.)",
       "windowEarly": "Temprano (5:00 p. m. – 7:00 p. m.)",
       "windowPrime": "Hora pico de cena (7:00 p. m. – 9:00 p. m.)",
       "windowLate": "Noche tarde (9:00 p. m. – 11:00 p. m.)",
       "windowAny": "Cualquier hora de la noche (5:00 p. m. – 11:00 p. m.)",
+      "windowAllDay": "Cualquier hora de ese día",
       "email": "Correo electrónico",
       "emailPlaceholder": "tu@ejemplo.com",
       "phoneOptional": "Teléfono (opcional)",
@@ -3898,6 +3905,7 @@
       "personMe": "Solo yo",
       "rangeLabel": "Hechos entre",
       "rangePlaceholder": "Cualquier fecha",
+      "rangeClear": "Borrar fechas",
       "entry": {
         "range": "del {{from}} al {{to}}",
         "onward": "desde el {{from}} en adelante",
@@ -5501,7 +5509,22 @@
       "confirmDraft": "Confirmar borrador",
       "replyPreview": "Vista previa de la respuesta",
       "replyHint": "Edita el texto. No se guarda nada hasta que confirmes.",
-      "updateError": "No se pudo actualizar este caso."
+      "updateError": "No se pudo actualizar este caso.",
+      "events": {
+        "created": "Reservada",
+        "statusChanged": "Cambio de estado",
+        "moved": "Cambiada de horario o mesa",
+        "updated": "Datos modificados",
+        "depositTransition": "Depósito actualizado",
+        "transitionRejected": "Cambio rechazado",
+        "guestSignal": "El invitado envió un aviso"
+      },
+      "waitlistStatus": {
+        "waiting": "En espera",
+        "seated": "Sentado",
+        "expired": "Vencido",
+        "cancelled": "Cancelado"
+      }
     }
   },
   "night": {

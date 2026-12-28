@@ -23,7 +23,7 @@ const FORM_CHAT_API = "/api/gen/form-fill";
 const NO_DOMAIN_CONTEXT = { schemas: [] };
 const NOOP = () => {};
 // The server's draft limits (`GenFormFillBodySchema`): longer values would fail the whole turn.
-const MAX_DRAFT_VALUE_CHARS = 200;
+const MAX_DRAFT_VALUE_CHARS = 500;
 const MAX_TABLES = 100;
 
 export interface FormChatTable {

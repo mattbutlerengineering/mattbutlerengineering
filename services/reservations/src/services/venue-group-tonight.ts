@@ -7,7 +7,9 @@ import { currentServiceDay, serviceDayStart } from "./current-service-day.js";
 import { prisma } from "./database.js";
 import { sittingsOf } from "./departed-parties.js";
 import { getMemberVenueIds } from "./member-venues.js";
+import { serviceLog } from "./service-log.js";
 import { runWithVenueContext } from "./venue-context-store.js";
+import { waitlistService } from "./waitlist.js";
 
 /** How early a party at an occupied table counts as seated without asking the table history. */
 const SEATED_EARLY_WINDOW_MS = 15 * 60_000;
@@ -25,7 +27,7 @@ const SEATED_EARLY_WINDOW_MS = 15 * 60_000;
  *   answers 403 without leaking whether the group or any other venue exists.
  *
  * Privacy:
- * - Aggregates counts, sums, and max wait estimates only. Zero guest PII,
+ * - Returns counts, sums, and max wait estimates only. Zero guest PII,
  *   zero reservation IDs, zero guest names/emails/phones.
  */
 
@@ -71,6 +73,24 @@ async function coversSeatedEarly(venueId: string, serviceDate: Date, now: Date):
     .reduce((covers, [{ partySize }]) => covers + partySize, 0);
 }
 
+/**
+ * The longest wait among parties still waiting, estimated now as the Host Stand does: the stored
+ * figure is the quote from when the party joined. Null when no estimate can be made.
+ */
+async function longestLiveWait(venueId: string): Promise<number | null> {
+  try {
+    const waiting = await waitlistService.withLiveEstimates(
+      await waitlistService.listWaiting(venueId)
+    );
+    const minutes = waiting.flatMap((e) => e.estimatedWaitMinutes ?? []);
+    return minutes.length > 0 ? Math.max(...minutes) : null;
+  } catch (err) {
+    // One venue's estimate (e.g. no duration rules) must not blank the whole group.
+    serviceLog().warn({ venueId, err }, "group tonight wait estimate failed");
+    return null;
+  }
+}
+
 async function aggregateVenueTonight(
   venue: AuthorizedGroupVenue,
   now: Date
@@ -110,7 +130,6 @@ async function aggregateVenueTonight(
           createdAt: { gte: listBegan },
         },
         _count: true,
-        _max: { estimatedWaitMinutes: true },
       }),
       prisma.deposit.aggregate({
         where: {
@@ -148,6 +167,8 @@ async function aggregateVenueTonight(
     }
   }
 
+  const maxEstimatedWaitMinutes = await longestLiveWait(venue.id);
+
   return {
     venueId: venue.id,
     name: venue.name,
@@ -159,11 +180,10 @@ async function aggregateVenueTonight(
     seatedCovers: (seatedAgg._sum?.partySize ?? 0) + earlyCovers,
     completedCovers,
     activeWaitlistCount: waitlistAgg._count ?? 0,
-    maxEstimatedWaitMinutes: waitlistAgg._max?.estimatedWaitMinutes ?? null,
+    maxEstimatedWaitMinutes,
     openDepositExposureCents: openDepositAgg._sum?.amountCents ?? 0,
     openDepositCount: openDepositAgg._count ?? 0,
     lostDemandMissesToday: lostDemandAgg._sum?.searches ?? 0,
-    hostEmergencyClose: false,
   };
 }
 
@@ -203,7 +223,6 @@ function summarizeTotals(venues: readonly VenueGroupTonightVenue[]): VenueGroupT
     openDepositExposureCents,
     openDepositCount,
     lostDemandMissesToday,
-    emergencyClosedCount: 0,
   };
 }
 
