@@ -20,7 +20,7 @@ vi.mock("../services/database.js", async () => {
         findMany: vi.fn(),
         updateMany: vi.fn(),
       },
-      reservationHold: { findUnique: vi.fn(), delete: vi.fn() },
+      reservationHold: { findUnique: vi.fn(), findMany: vi.fn(async () => []), delete: vi.fn() },
       // A hold with no deposit: the confirm looks one up whether or not it is required (ADR-040).
       deposit: { findUnique: vi.fn().mockResolvedValue(null) },
     },
