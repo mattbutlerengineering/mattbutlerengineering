@@ -60,10 +60,8 @@ export function useTimelineKeyboard({
           if (focusedId !== null) {
             const current = entries[currentIndex];
             if (current) {
-              const nextRowEntries = entries.filter(
-                (entry) => entry.tableIndex === current.tableIndex + 1
-              );
-              const nextRowFirst = nextRowEntries[0];
+              // Entries run table by table; a table under a joined party has none of its own.
+              const nextRowFirst = entries.find((entry) => entry.tableIndex > current.tableIndex);
               if (nextRowFirst) setFocusedId(nextRowFirst.reservationId);
             }
           }
@@ -73,9 +71,9 @@ export function useTimelineKeyboard({
           e.preventDefault();
           if (focusedId !== null) {
             const current = entries[currentIndex];
-            if (current && current.tableIndex > 0) {
+            if (current) {
               const prevRowEntries = entries.filter(
-                (entry) => entry.tableIndex === current.tableIndex - 1
+                (entry) => entry.tableIndex < current.tableIndex
               );
               const prevRowLast = prevRowEntries[prevRowEntries.length - 1];
               if (prevRowLast) setFocusedId(prevRowLast.reservationId);

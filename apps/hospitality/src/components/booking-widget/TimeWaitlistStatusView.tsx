@@ -101,7 +101,7 @@ export function TimeWaitlistStatusView({
       <Text className={styles.smsNote}>
         {t("bookingWidget.timeWaitlist.detail", {
           date: formattedDate,
-          time: data.requestedTime,
+          time: format.formatLocalTime(data.requestedTime),
           count: data.partySize,
         })}
       </Text>

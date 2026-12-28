@@ -26,6 +26,7 @@ export function formatVenueOpenLabel(
         count: clockHourOfClock(s.opensAt),
       });
     case "closed":
+      if (s.opensAt === null) return t("home.openSign.closedAllDay");
       return s.opensOn === null
         ? t("home.openSign.closedToday", {
             time: formatClock(s.opensAt),

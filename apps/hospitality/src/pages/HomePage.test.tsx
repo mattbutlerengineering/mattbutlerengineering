@@ -68,6 +68,8 @@ vi.mock("../hooks/useSSESync.js", () => ({
   useSSESync: vi.fn(() => ({ reconnect: vi.fn() })),
 }));
 
+const tonight = vi.hoisted(() => ({ summary: null as unknown }));
+vi.mock("../hooks/useStaffTonight.js", () => ({ useStaffTonight: () => tonight }));
 vi.mock("../hooks/useLostDemand.js", () => ({ useLostDemand: vi.fn() }));
 vi.mock("../hooks/useBookingChannels.js", () => ({ useBookingChannels: vi.fn() }));
 
@@ -886,6 +888,19 @@ describe("HomePage", () => {
       renderPage();
 
       expect(screen.queryByRole("img")).toBeNull();
+    });
+
+    it("reads closed on a day the venue has closed, whatever its weekly hours (#14440)", () => {
+      vi.setSystemTime(new Date(MON_19_00_PDT));
+      selectVenue();
+      tonight.summary = { label: "Closed", closures: [] };
+      try {
+        renderPage();
+        const sign = screen.getByRole("img", { name: "Closed today" });
+        expect(sign.getAttribute("data-state")).toBe("closed");
+      } finally {
+        tonight.summary = null;
+      }
     });
 
     it("re-derives the state on the minute tick without a reload", () => {

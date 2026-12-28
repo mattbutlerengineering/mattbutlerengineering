@@ -2,6 +2,7 @@ import type { TFunction } from "i18next";
 import { MINUTES_PER_DAY } from "@mbe/availability";
 import type { AvailabilityDaySummary } from "@mbe/types";
 import type { VenueFormat } from "../../hooks/useVenueFormat.js";
+import { isWholeDay } from "../../utils/closed-day.js";
 
 type Closure = AvailabilityDaySummary["closures"][number];
 
@@ -35,11 +36,6 @@ export function closureEndText(minute: number, t: TFunction, format: VenueFormat
   return minute >= 2 * MINUTES_PER_DAY
     ? t("availability.calendar.untilClose")
     : minuteText(minute, t, format);
-}
-
-/** A whole-day closure is stored as 0 to two days of minutes (ADR-029). */
-export function isWholeDay(closure: Pick<Closure, "from" | "to">): boolean {
-  return closure.from === 0 && closure.to >= 2 * MINUTES_PER_DAY;
 }
 
 interface Copy {

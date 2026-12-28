@@ -119,6 +119,13 @@ export function formatVenueLocalTimeWithZone(
   };
 }
 
+/** A YYYY-MM-DD date as guests read it: "Monday, June 15, 2026". */
+export function longDate(isoDate: string): string {
+  return new Intl.DateTimeFormat("en-US", { dateStyle: "full", timeZone: "UTC" }).format(
+    new Date(`${isoDate}T00:00:00.000Z`)
+  );
+}
+
 const ISO_SERVICE_DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
 
 /**

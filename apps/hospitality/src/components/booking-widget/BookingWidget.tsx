@@ -570,7 +570,9 @@ export function BookingWidget({
             onBack={() => retreatBookingHistory("date-party", actions.goToDateParty)}
             date={data.selectedDate}
             partySize={data.partySize}
-            onJoinWaitlist={venueSlug ? actions.goToWaitlistJoin : undefined}
+            onJoinWaitlist={
+              venueSlug && !data.waitlistPaused ? actions.goToWaitlistJoin : undefined
+            }
             onNotifySlotAlert={venueSlug ? actions.goToSlotAlertJoin : undefined}
             waitlistTimes={data.waitlistTimes}
             onJoinTimeWaitlist={venueSlug ? actions.goToTimeWaitlistJoin : undefined}

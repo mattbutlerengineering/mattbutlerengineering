@@ -65,6 +65,7 @@ export const publicWaitlistRoutes: FastifyPluginAsync = async (fastify) => {
           },
           400: { $ref: "Error#" },
           404: { $ref: "Error#" },
+          409: { $ref: "Error#" },
         },
       },
     },
@@ -87,6 +88,18 @@ export const publicWaitlistRoutes: FastifyPluginAsync = async (fastify) => {
         return reply
           .code(400)
           .send(createProblemDetails(400, "Bad Request", "Invalid phone number"));
+      }
+
+      if (await waitlistService.isPaused(venue.id)) {
+        return reply
+          .code(409)
+          .send(
+            createProblemDetails(
+              409,
+              "Conflict",
+              "The waitlist is closed right now. Choose another date or party size, or contact the venue."
+            )
+          );
       }
 
       // Always join under the venue resolved from the trusted slug — never the

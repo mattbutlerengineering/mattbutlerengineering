@@ -11,9 +11,10 @@ const mockList = vi.fn();
 const mockCreate = vi.fn();
 const mockUpdate = vi.fn();
 const mockDelete = vi.fn();
+let mockVenueId = "venue-1";
 
 vi.mock("../../contexts/VenueContext.js", () => ({
-  useVenue: () => ({ selectedVenueId: "venue-1" }),
+  useVenue: () => ({ selectedVenueId: mockVenueId }),
 }));
 
 vi.mock("../../hooks/useApiClient.js", () => ({
@@ -65,6 +66,29 @@ function renderCard() {
 describe("VenueKnowledgeCard (#12946)", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mockVenueId = "venue-1";
+  });
+
+  it("does not carry a half-written entry into the venue switched to", async () => {
+    mockList.mockResolvedValue([]);
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const tree = () => (
+      <QueryClientProvider client={qc}>
+        <VenueKnowledgeCard />
+      </QueryClientProvider>
+    );
+    const { rerender } = render(tree());
+
+    fireEvent.change(screen.getByLabelText("Entry title"), { target: { value: "Parking" } });
+    fireEvent.change(screen.getByLabelText("Details"), {
+      target: { value: "Free lot behind the building." },
+    });
+
+    mockVenueId = "venue-2";
+    rerender(tree());
+
+    expect(screen.getByLabelText("Entry title")).toHaveValue("");
+    expect(screen.getByLabelText("Details")).toHaveValue("");
   });
 
   afterAll(async () => {

@@ -80,6 +80,8 @@ export const PublicAvailabilityResponseSchema = z.object({
   bookingPaused: BookingPausedSchema.optional(),
   /** Full seating times eligible for the time-based waitlist (`no_table` or `pacing`, waitlist open; ADR-042). */
   waitlistTimes: z.array(TimeWaitlistEligibleSlotSchema).optional(),
+  /** Staff paused that day's waitlist, so a walk-in cannot join it; absent while it is open. */
+  waitlistPaused: z.boolean().optional(),
 });
 
 /**

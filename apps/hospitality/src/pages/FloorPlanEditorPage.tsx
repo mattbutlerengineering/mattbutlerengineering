@@ -49,6 +49,7 @@ import { useTableGuestSignalBadges } from "../hooks/useTableGuestSignalBadges.js
 import { ChipBeside } from "../resource-identity/ChipBeside.js";
 import { identityProps } from "../resource-identity/identity-props.js";
 import { describeApiError } from "../lib/describe-api-error.js";
+import { compareTableNames } from "../utils/table-order.js";
 import styles from "./FloorPlanEditorPage.module.css";
 import { availabilityPath } from "../components/availability/availability-address.js";
 
@@ -301,6 +302,13 @@ function LiveFloorPlanEditorPage() {
     setShowAddDialog(false);
   };
 
+  const listedTables = useMemo(
+    () =>
+      [...tables].sort((a, b) =>
+        compareTableNames(a.tableNumber || a.name, b.tableNumber || b.name)
+      ),
+    [tables]
+  );
   const selectedTable = tables.find((t) => t.id === selectedTableId);
   // displayError only covers query-load failures. Save/mutation errors use saveError
   // and are shown inline so the floor plan editor remains accessible.
@@ -497,7 +505,7 @@ function LiveFloorPlanEditorPage() {
             planHeight={planHeight}
           />
 
-          {venueId && <TableCombinationsPanel venueId={venueId} tables={tables} />}
+          {venueId && <TableCombinationsPanel venueId={venueId} tables={listedTables} />}
 
           {/* Table list */}
           <div className={styles.sidebarBlock}>
@@ -505,7 +513,7 @@ function LiveFloorPlanEditorPage() {
               {t("floorPlan.editor.allTables", { n: tables.length })}
             </Heading>
             <div className={styles.tableListStack} data-testid="floor-plan-table-list">
-              {tables.map((table) => (
+              {listedTables.map((table) => (
                 <Button
                   key={table.id}
                   onClick={() => setSelectedTableId(table.id)}
