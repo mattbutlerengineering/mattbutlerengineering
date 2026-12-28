@@ -152,10 +152,15 @@ function keptReleaseOf(original: DateException | undefined) {
     : {};
 }
 
+/** What the day runs without this exception. */
+const regularOf = (draft: ExceptionDraft, config: AvailabilityConfigV2) =>
+  draft.startsOn
+    ? regularServicesOn(config, draft.startsOn, draft.original?.id)
+    : { services: [], borrowed: false };
+
 /** The services the form shows: the edited ones, else the ones the day runs without this exception. */
 const shownServices = (draft: ExceptionDraft, config: AvailabilityConfigV2) =>
-  draft.services ??
-  (draft.startsOn ? toExceptionServiceDrafts(regularServicesOn(config, draft.startsOn)) : []);
+  draft.services ?? toExceptionServiceDrafts(regularOf(draft, config).services);
 
 function toException(draft: ExceptionDraft, config: AvailabilityConfigV2): DateException {
   if (draft.kind === "closed") {
@@ -190,7 +195,11 @@ function toException(draft: ExceptionDraft, config: AvailabilityConfigV2): DateE
   const bookingOpensAt =
     draft.original?.kind === "different_hours" ? draft.original.bookingOpensAt : null;
   // An exception must say something: hours left alone are only inherited beside a cap or a release.
-  const inherits = draft.services === null && (pacingCap !== null || bookingOpensAt != null);
+  // A day that runs nothing has none to inherit, so the hours the form shows are saved.
+  const inherits =
+    draft.services === null &&
+    (pacingCap !== null || bookingOpensAt != null) &&
+    !regularOf(draft, config).borrowed;
   const servicesPayload = inherits
     ? null
     : {
@@ -795,11 +804,12 @@ export function AvailabilityExceptionsPage() {
                     createClosure.isPending ||
                     (draft.kind === "use_schedule" && !draft.scheduleId) ||
                     (draft.kind === "different_hours" &&
-                      services.some(
-                        (s) =>
-                          editedHoursOf(s.times) === null ||
-                          getServiceRulesDraftError(s.partyRange, s.durationRules) !== null
-                      ))
+                      (services.length === 0 ||
+                        services.some(
+                          (s) =>
+                            editedHoursOf(s.times) === null ||
+                            getServiceRulesDraftError(s.partyRange, s.durationRules) !== null
+                        )))
                   }
                   onClick={() => void handleReviewOrSave()}
                 >
@@ -970,7 +980,23 @@ export function AvailabilityExceptionsPage() {
                           ?.name ?? item.base.venueServiceId;
                       return (
                         <Stack key={`${item.base.venueServiceId}-${idx}`} gap="xs">
-                          <Text variant="body">{serviceName}</Text>
+                          <div className={styles.rowActions}>
+                            <Text variant="body">{serviceName}</Text>
+                            {services.length > 1 && (
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                onClick={() =>
+                                  setDraft({
+                                    ...draft,
+                                    services: services.filter((_, i) => i !== idx),
+                                  })
+                                }
+                              >
+                                {t("availability.editor.remove", { name: serviceName })}
+                              </Button>
+                            )}
+                          </div>
                           <EditedTimesRow
                             times={item.times}
                             onChange={(times) => editService(idx, { times })}

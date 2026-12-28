@@ -1,4 +1,4 @@
-import { addDays, intervalStrictlyContains } from "@mbe/availability";
+import { addDays, intervalStrictlyContains, resolveDaySummaryV2 } from "@mbe/availability";
 import type {
   AvailabilityConfigV2,
   ClosureAlongsideV2,
@@ -104,32 +104,34 @@ export function splitClosedRangeAroundDate(
   return pieces;
 }
 
-/** True when a `different_hours` exception inherits baseline hours (`services == null`). */
 /**
- * The services special hours on `date` start from: what the week in force runs that weekday. On a
- * weekday it runs nothing, each service's hours on another day stand in, so a venue can open.
+ * The services special hours on `date` start from: what the engine runs that day without closures
+ * or the exception being edited. On a weekday the week runs nothing, each service's hours on
+ * another day stand in (`borrowed`), so a venue can open.
  */
 export function regularServicesOn(
   config: AvailabilityConfigV2,
-  date: string
-): DateExceptionServiceV2[] {
-  // Exceptions nest, so of those covering the date the one that starts last is the innermost.
-  const inForce = config.dateExceptions
-    .filter(
-      (e) =>
-        e.kind === "use_schedule" &&
-        !e.deletedAt &&
-        e.startsOn <= date &&
-        (e.endsOn == null || e.endsOn >= date)
-    )
-    .sort((a, b) => b.startsOn.localeCompare(a.startsOn))[0];
-  const scheduleId =
-    inForce?.kind === "use_schedule"
-      ? inForce.scheduleId
-      : config.weeklySchedules.find((s) => s.isDefault)?.id;
+  date: string,
+  editedId?: string
+): { services: DateExceptionServiceV2[]; borrowed: boolean } {
   const live = new Set(config.venueServices.filter((s) => !s.archivedAt).map((s) => s.id));
+  // Only what sets hours: a closure, a pacing cap or a release time sets none.
+  const dateExceptions = config.dateExceptions.filter(
+    (e) => e.id !== editedId && e.kind !== "closed" && !isMetadataOnlyException(e)
+  );
+  const day = resolveDaySummaryV2(
+    { timezone: "UTC", config: { ...config, dateExceptions, availabilityBlocks: [] } },
+    date
+  );
+  const winner = dateExceptions.find((e) => e.id === day.exceptionId);
+  if (winner?.kind === "different_hours" && winner.services) {
+    return {
+      services: winner.services.services.filter((s) => live.has(s.venueServiceId)),
+      borrowed: false,
+    };
+  }
   const week = config.weeklyScheduleServices.filter(
-    (row) => row.weeklyScheduleId === scheduleId && live.has(row.venueServiceId)
+    (row) => row.weeklyScheduleId === day.scheduleId && live.has(row.venueServiceId)
   );
   const weekday = new Date(`${date}T00:00:00Z`).getUTCDay();
   const today = week.filter((row) => row.weekday === weekday);
@@ -139,7 +141,7 @@ export function regularServicesOn(
       : week.filter(
           (row, i) => week.findIndex((r) => r.venueServiceId === row.venueServiceId) === i
         );
-  return rows.map((row) => ({
+  const services = rows.map((row) => ({
     venueServiceId: row.venueServiceId,
     opensAt: row.opensAt,
     lastSeatingAt: row.lastSeatingAt,
@@ -148,8 +150,10 @@ export function regularServicesOn(
     bookingTypes: [...row.bookingTypes],
     ...(row.rules ? { rules: row.rules } : {}),
   }));
+  return { services, borrowed: today.length === 0 };
 }
 
+/** True when a `different_hours` exception inherits baseline hours (`services == null`). */
 export function isMetadataOnlyException(ex: DateException): boolean {
   return ex.kind === "different_hours" && (ex.services === null || ex.services === undefined);
 }

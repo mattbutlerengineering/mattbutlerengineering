@@ -425,6 +425,53 @@ describe("AvailabilityExceptionsPage", () => {
       expect(await savedException()).toMatchObject({ pacingCap: 12, services: null });
     });
 
+    it("saves the shown hours with a pacing cap on a day that has none to follow", async () => {
+      await openDraft("2027-07-13");
+      fireEvent.change(screen.getByLabelText(/pacing/i), { target: { value: "12" } });
+      save();
+      const exception = await savedException();
+      expect(exception.pacingCap).toBe(12);
+      expect(exception.services.services).toHaveLength(1);
+    });
+
+    it("opens a normally closed day for one service only", async () => {
+      const state = useConfigV2.getMockImplementation()!();
+      const dinner = state.data.config.weeklyScheduleServices[0];
+      useConfigV2.mockReturnValue({
+        ...state,
+        data: {
+          ...state.data,
+          config: {
+            ...state.data.config,
+            venueServices: [
+              { id: "svc-dinner", name: "Dinner", position: 0 },
+              { id: "svc-brunch", name: "Brunch", position: 1 },
+            ],
+            weeklyScheduleServices: [
+              dinner,
+              {
+                ...dinner,
+                id: "wss-brunch",
+                venueServiceId: "svc-brunch",
+                weekday: 0,
+                opensAt: 600,
+                lastSeatingAt: 840,
+                closesAt: 900,
+              },
+            ],
+          },
+        },
+      });
+      await openDraft("2027-07-13");
+      fireEvent.click(screen.getByRole("button", { name: "Remove Brunch" }));
+      expect(screen.queryByRole("button", { name: /^Remove / })).toBeNull();
+      save();
+      const { services } = (await savedException()).services;
+      expect(services.map((s: { venueServiceId: string }) => s.venueServiceId)).toEqual([
+        "svc-dinner",
+      ]);
+    });
+
     it("does not save a last seating after closing", async () => {
       await openDraft("2027-07-12");
       await chooseTime("Last seating", "11:30 PM");
