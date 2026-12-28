@@ -1,5 +1,11 @@
 import type { TFunction } from "i18next";
-import type { Guest, Occasion, SeatingPreference, Table } from "@mbe/types";
+import {
+  partyFitsTable,
+  type Guest,
+  type Occasion,
+  type SeatingPreference,
+  type Table,
+} from "@mbe/types";
 import type { useApiClient } from "../../hooks/useApiClient.js";
 import { wallTimeInputValue } from "../../utils/venue-wall-time.js";
 import { isValidGuestEmail } from "../booking-widget/guest-email.js";
@@ -82,7 +88,7 @@ function shapeErrors(
   }
   if (data.tableId !== undefined) {
     const table = b.tables.find((t) => t.id === data.tableId);
-    if (!table?.isActive || table.capacity < size) {
+    if (!table?.isActive || !partyFitsTable(table, size)) {
       errors.tableId = b.t("formChat.newReservation.tableUnavailable", { size: merged.partySize });
     }
   }

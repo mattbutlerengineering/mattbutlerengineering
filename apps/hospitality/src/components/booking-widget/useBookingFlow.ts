@@ -1741,8 +1741,7 @@ export function useBookingFlow({
       if (slot.experience) return holdSlot(slot);
       const tables = await fetchTableChoices(slot);
       if (tableChoiceGenerationRef.current !== generation) return false;
-      const partySize = flowState.data.partySize;
-      if (tables?.some((table) => table.available && table.capacity >= partySize)) {
+      if (tables?.some((table) => table.available)) {
         dispatch({ type: "TABLE_CHOICE_OPEN", slot, tables, lostRace: false });
         return true;
       }

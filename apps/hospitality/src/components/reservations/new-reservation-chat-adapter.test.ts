@@ -7,9 +7,10 @@ import {
 } from "./new-reservation-chat-adapter.js";
 
 const TABLES = [
-  { id: "t2", name: "Two top", capacity: 2, isActive: true },
-  { id: "t4", name: "Window 4", capacity: 4, isActive: true },
-  { id: "t6", name: "Round 6", capacity: 6, isActive: true },
+  { id: "t2", name: "Two top", capacity: 2, minCovers: 1, maxCovers: null, isActive: true },
+  { id: "t4", name: "Window 4", capacity: 4, minCovers: 1, maxCovers: 5, isActive: true },
+  { id: "t6", name: "Round 6", capacity: 6, minCovers: 1, maxCovers: null, isActive: true },
+  { id: "kept", name: "Kept 4", capacity: 4, minCovers: 3, maxCovers: 4, isActive: true },
 ] as Table[];
 
 const ANA = {
@@ -214,6 +215,7 @@ describe("createNewReservationChatAdapter", () => {
     ["a malformed date", { date: "tomorrow" }, "date"],
     ["a malformed time", { startTime: "7pm" }, "startTime"],
     ["a table too small for the party", { partySize: "6", tableId: "t2" }, "tableId"],
+    ["a table kept for a larger party", { partySize: "2", tableId: "kept" }, "tableId"],
     ["an unknown table", { tableId: "nope" }, "tableId"],
     ["an unknown occasion", { occasion: "wedding" }, "occasion"],
     ["an invalid email", { guestEmail: "not-an-email" }, "guestEmail"],

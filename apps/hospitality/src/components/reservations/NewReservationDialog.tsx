@@ -3,7 +3,7 @@ import { useForm } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 import { Button, Dialog, Input, Select, Stack, Text } from "@mattbutlerengineering/rialto";
 import { inferGuestUsualTableId, suggestTables } from "@mbe/availability";
-import { isValidGuestPhone } from "@mbe/types";
+import { isValidGuestPhone, partyFitsTable } from "@mbe/types";
 import type {
   CreateReservationRequest,
   Guest,
@@ -80,7 +80,7 @@ const NO_BLOCKED: ReadonlySet<string> = new Set();
 
 function findBestTable(tables: Table[], partySize: number): string {
   const eligible = tables
-    .filter((t) => t.isActive && t.capacity >= partySize)
+    .filter((t) => t.isActive && partyFitsTable(t, partySize))
     .sort((a, b) => a.capacity - b.capacity);
   return eligible[0]?.id ?? "";
 }
@@ -195,7 +195,7 @@ export function NewReservationDialog({
   };
 
   const availableTables = tables
-    .filter((table) => table.isActive && table.capacity >= partySize)
+    .filter((table) => table.isActive && partyFitsTable(table, partySize))
     .sort((a, b) => a.capacity - b.capacity);
 
   // What the booking will land on when an after-midnight time puts it past the service day.
