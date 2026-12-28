@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { PublicGuestBotRequestSchema } from "@mbe/types";
 import { GuestConciergeSheet } from "./GuestConciergeSheet.js";
 
 describe("GuestConciergeSheet (#12949)", () => {
@@ -85,6 +86,47 @@ describe("GuestConciergeSheet (#12949)", () => {
     );
   });
 
+  it("keeps a long chat within what the server accepts (#14422)", async () => {
+    const user = userEvent.setup();
+    vi.mocked(globalThis.fetch).mockImplementation(() =>
+      Promise.resolve(
+        new Response(
+          JSON.stringify({
+            // The cut at 1,000 characters falls inside an emoji.
+            reply: `${"Our menu has a lot on it. ".repeat(60).slice(0, 999)}🍷`.padEnd(1200, "!"),
+            slotChips: [],
+            citations: [],
+            allergenDisclaimer: null,
+          }),
+          { status: 200 }
+        )
+      )
+    );
+    render(
+      <GuestConciergeSheet
+        venueSlug="the-oak"
+        venueName="The Oak Table"
+        apiBaseUrl=""
+        open
+        onClose={vi.fn()}
+      />
+    );
+
+    for (let i = 1; i <= 5; i++) {
+      await user.type(screen.getByPlaceholderText("Ask about tables or menu…"), `Question ${i}`);
+      await user.click(screen.getByRole("button", { name: "Ask" }));
+      await waitFor(() => expect(screen.getAllByText(/^Our menu has a lot/)).toHaveLength(i));
+    }
+
+    for (const [, init] of vi.mocked(globalThis.fetch).mock.calls) {
+      const sent = PublicGuestBotRequestSchema.safeParse(JSON.parse(String(init?.body)));
+      expect(sent.error?.issues).toBeUndefined();
+      expect(sent.data?.messages[0]?.role).toBe("user");
+      expect(sent.data?.messages.every((m) => !/[\uD800-\uDBFF]$/.test(m.content))).toBe(true);
+      expect(sent.data?.messages.at(-1)?.content).toMatch(/^Question/);
+    }
+  });
+
   it("shows an error alert when the bot request fails", async () => {
     const user = userEvent.setup();
     vi.mocked(globalThis.fetch).mockResolvedValueOnce(
@@ -144,7 +186,7 @@ describe("GuestConciergeSheet (#12949)", () => {
     });
   });
 
-  it("guards blank submissions, sends expected body fields with maxLength=500, and caps history at 8 turns", async () => {
+  it("guards blank submissions, sends expected body fields with maxLength=500, and caps history at 7 turns", async () => {
     const user = userEvent.setup();
     vi.mocked(globalThis.fetch).mockImplementation(
       async () =>
@@ -197,7 +239,7 @@ describe("GuestConciergeSheet (#12949)", () => {
     expect(body.date).toBe("2026-12-25");
     expect(body.partySize).toBe(4);
     expect(typeof body.locale).toBe("string");
-    expect(body.messages).toHaveLength(8);
+    expect(body.messages).toHaveLength(7);
     expect(body.messages[body.messages.length - 1]).toEqual({ role: "user", content: "Q5" });
   });
 

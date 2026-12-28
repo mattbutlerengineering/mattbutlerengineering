@@ -2,7 +2,6 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 
 const txMock = vi.hoisted(() => ({
   $executeRaw: vi.fn().mockResolvedValue(1),
-  $queryRaw: vi.fn().mockResolvedValue([]),
   venueKnowledgeEntry: {
     findMany: vi.fn().mockResolvedValue([]),
     count: vi.fn().mockResolvedValue(0),
@@ -136,19 +135,18 @@ describe("venue-knowledge repository (cross-venue and audience isolation, #12946
   });
 
   it("sets app.venue_id via set_config inside a transaction for ADR-026 RLS on prisma queries", async () => {
-    txMock.$queryRaw.mockResolvedValueOnce([
+    txMock.venueKnowledgeEntry.findMany.mockResolvedValueOnce([
       {
         id: "vk_1",
-        venue_id: "venue-rls",
+        venueId: "venue-rls",
         audience: "guest_public",
         category: "policy",
         title: "Corkage",
         content: "$35 per bottle.",
         pinned: true,
-        created_by_sub: "user-1",
-        created_at: new Date("2026-12-20T00:00:00Z"),
-        updated_at: new Date("2026-12-20T00:00:00Z"),
-        rank: 0.9,
+        createdBySub: "user-1",
+        createdAt: new Date("2026-12-20T00:00:00Z"),
+        updatedAt: new Date("2026-12-20T00:00:00Z"),
       },
     ]);
 
@@ -162,9 +160,97 @@ describe("venue-knowledge repository (cross-venue and audience isolation, #12946
     const [rlsSql, rlsVenueId] = txMock.$executeRaw.mock.calls[0] as [TemplateStringsArray, string];
     expect(rlsSql.join("?")).toContain("set_config('app.venue_id'");
     expect(rlsVenueId).toBe("venue-rls");
+    expect(txMock.venueKnowledgeEntry.findMany).toHaveBeenCalledWith({
+      where: { venueId: "venue-rls", audience: "guest_public" },
+    });
     expect(hits).toHaveLength(1);
     expect(hits[0]!.title).toBe("Corkage");
     expect(hits[0]!.audience).toBe("guest_public");
+  });
+
+  describe.each([
+    ["postgres", prismaVenueKnowledgeRepository],
+    ["in-memory", createMemoryVenueKnowledgeRepository()],
+  ])("finds an answer from a few of its words (%s, #14420)", (_name, repo) => {
+    const entry = (id: string, title: string, content: string) => ({
+      id,
+      venueId: "venue-a",
+      audience: "guest_public",
+      category: "policy",
+      title,
+      content,
+      pinned: false,
+      createdBySub: "user-1",
+      createdAt: new Date("2026-12-01T00:00:00Z"),
+      updatedAt: new Date("2026-12-01T00:00:00Z"),
+    });
+    const ENTRIES = [
+      entry("pets", "Pets", "Dogs are welcome on the patio if they are on a leash."),
+      entry("parking", "Parking", "Street parking is free after 6 PM. There is a garage nearby."),
+      entry("dress", "Dress code", "Smart casual. We do not allow beachwear in the dining room."),
+      entry("cake", "Bringing your own cake", "You can bring a cake for a small plating fee."),
+      entry(
+        "cancel",
+        "Cancellation",
+        "You can cancel for free until 24 hours before your booking."
+      ),
+      entry("kids", "Kids", "We have high chairs. You are welcome to bring your little ones."),
+      entry(
+        "vegan",
+        "Vegan options",
+        "Ask your server; there are at least four dishes on the menu."
+      ),
+    ];
+
+    beforeEach(async () => {
+      txMock.venueKnowledgeEntry.findMany.mockResolvedValue(ENTRIES);
+      if (repo === prismaVenueKnowledgeRepository) return;
+      for (const old of await repo.list("venue-a")) await repo.delete("venue-a", old.id);
+      for (const { title, content } of ENTRIES) {
+        await repo.create("venue-a", "user-1", {
+          audience: "guest_public",
+          category: "policy",
+          title,
+          content,
+        });
+      }
+    });
+
+    it.each([
+      ["dog policy", "Pets"],
+      ["is there a garage or valet", "Parking"],
+      ["what should I wear, is there a dress code?", "Dress code"],
+      ["birthday cake", "Bringing your own cake"],
+    ])("%s", async (query, title) => {
+      const hits = await repo.search("venue-a", query, { audience: "guest_public" });
+      expect(hits[0]?.title).toBe(title);
+    });
+
+    it("reads a full-sentence question", async () => {
+      const hits = await repo.search("venue-a", "can I come with my dog?");
+      expect(hits.map((h) => h.title)).toEqual(["Pets"]);
+    });
+
+    it("answers both halves of a question", async () => {
+      const hits = await repo.search("venue-a", "do you allow dogs and is there parking");
+      expect(hits.map((h) => h.title)).toEqual(["Parking", "Pets"]);
+    });
+
+    it("leaves out entries that only share filler with the question", async () => {
+      const hits = await repo.search("venue-a", "is there parking");
+      expect(hits.map((h) => h.title)).toEqual(["Parking"]);
+    });
+
+    it("finds every entry of a kind by its name", async () => {
+      expect(await repo.search("venue-a", "policies", { limit: 10 })).toHaveLength(ENTRIES.length);
+    });
+
+    it.each(["wifi password", "do you have wifi", "how much is it"])(
+      "finds nothing when no entry is about it: %s",
+      async (query) => {
+        expect(await repo.search("venue-a", query)).toEqual([]);
+      }
+    );
   });
 
   it("acquires a venue advisory lock after set_config before counting and creating", async () => {
