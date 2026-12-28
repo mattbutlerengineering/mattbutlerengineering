@@ -1,4 +1,5 @@
 import { render, screen, fireEvent } from "@testing-library/react";
+import { useState } from "react";
 import { describe, it, expect, vi } from "vitest";
 import { axe } from "vitest-axe";
 import { PinInput } from "./PinInput";
@@ -376,5 +377,40 @@ describe("PinInput — OTP autofill, paste, disabled, and length guards", () => 
     const { container } = render(<PinInput length={0} value="" onChange={vi.fn()} />);
     expect(getInputs(container)).toHaveLength(1);
     expect(screen.getByRole("status")).not.toHaveTextContent("Code complete");
+  });
+});
+
+describe("PinInput correcting one cell", () => {
+  it.each([
+    ["uncontrolled", false],
+    ["controlled", true],
+  ])("keeps later digits in place when an earlier one is deleted (%s)", (_name, controlled) => {
+    const onComplete = vi.fn();
+    function Harness() {
+      const [value, setValue] = useState("");
+      return (
+        <PinInput onComplete={onComplete} {...(controlled ? { value, onChange: setValue } : {})} />
+      );
+    }
+    const { container } = render(<Harness />);
+    const inputs = getInputs(container);
+    fireEvent.paste(inputs[0]!, { clipboardData: { getData: () => "1234" } });
+    onComplete.mockClear();
+
+    fireEvent.keyDown(inputs[1]!, { key: "Backspace" });
+    expect(inputs.map((i) => i.value)).toEqual(["1", "", "3", "4"]);
+    expect(onComplete).not.toHaveBeenCalled();
+
+    fireEvent.change(inputs[1]!, { target: { value: "5" } });
+    expect(inputs.map((i) => i.value)).toEqual(["1", "5", "3", "4"]);
+    expect(onComplete).toHaveBeenCalledWith("1534");
+  });
+
+  it("drops the gap when the parent sets a new value", () => {
+    const { container, rerender } = render(<PinInput value="1234" onChange={vi.fn()} />);
+    const inputs = getInputs(container);
+    fireEvent.keyDown(inputs[1]!, { key: "Backspace" });
+    rerender(<PinInput value="" onChange={vi.fn()} />);
+    expect(inputs.map((i) => i.value)).toEqual(["", "", "", ""]);
   });
 });
