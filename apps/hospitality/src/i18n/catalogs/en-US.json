@@ -1404,6 +1404,19 @@
     "retry": "Retry",
     "showDetails": "Show details"
   },
+  "guestApiError": {
+    "network": "We couldn’t connect. Check your internet connection, then try again.",
+    "timeout": "That took too long. Try again.",
+    "serverError": "Something went wrong on our side. Try again in a moment.",
+    "rateLimited": "Too many tries at once. Wait a minute, then try again.",
+    "conflict": "Someone got there first. Choose another time.",
+    "validationError": "Something in the form isn’t right. Check your details, then try again.",
+    "badRequest": "Something in the form isn’t right. Check your details, then try again.",
+    "unauthorized": "This page has timed out. Reload it, then try again.",
+    "forbidden": "This can’t be done online. Contact the venue for help.",
+    "notFound": "We couldn’t find this. It may have been cancelled or changed. Contact the venue for help.",
+    "unknown": "Something went wrong. Try again, and contact the venue if it keeps happening."
+  },
   "apiError": {
     "network": "Can't reach the reservations service. Check the venue's connection, then try again.",
     "timeout": "That took too long. The service didn't answer in time — try again.",

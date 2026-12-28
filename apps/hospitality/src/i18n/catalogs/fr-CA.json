@@ -1437,6 +1437,19 @@
     "retry": "Réessayer",
     "showDetails": "Afficher les détails"
   },
+  "guestApiError": {
+    "network": "Connexion impossible. Vérifiez votre connexion Internet, puis réessayez.",
+    "timeout": "L’opération a pris trop de temps. Réessayez.",
+    "serverError": "Une erreur s’est produite de notre côté. Réessayez dans un instant.",
+    "rateLimited": "Trop de tentatives à la fois. Attendez une minute, puis réessayez.",
+    "conflict": "Quelqu’un vous a devancé. Choisissez une autre heure.",
+    "validationError": "Le formulaire contient une erreur. Vérifiez vos informations, puis réessayez.",
+    "badRequest": "Le formulaire contient une erreur. Vérifiez vos informations, puis réessayez.",
+    "unauthorized": "Cette page a expiré. Rechargez-la, puis réessayez.",
+    "forbidden": "Cette opération n’est pas possible en ligne. Communiquez avec l’établissement pour obtenir de l’aide.",
+    "notFound": "Introuvable. L’élément a peut-être été annulé ou modifié. Communiquez avec l’établissement pour obtenir de l’aide.",
+    "unknown": "Une erreur s’est produite. Réessayez et, si le problème persiste, communiquez avec l’établissement."
+  },
   "apiError": {
     "network": "Impossible de joindre le service de réservations. Vérifiez la connexion de l'établissement, puis réessayez.",
     "timeout": "Ça a pris trop de temps. Le service n'a pas répondu à temps; réessayez.",

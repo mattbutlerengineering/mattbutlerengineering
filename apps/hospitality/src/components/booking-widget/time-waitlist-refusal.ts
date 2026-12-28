@@ -1,11 +1,11 @@
 import { ApiClientError } from "@mbe/api-client";
 import type { TFunction } from "i18next";
-import { describeApiError } from "../../lib/describe-api-error.js";
+import { describeGuestApiError } from "../../lib/describe-api-error.js";
 
 /** Why a guest could not join the waitlist for a time, and what to do instead. */
 export function describeWaitlistJoinRefusal(err: unknown, t: TFunction): string {
   if (!(err instanceof ApiClientError) || err.statusCode !== 409) {
-    return describeApiError(err, t).detail;
+    return describeGuestApiError(err, t).detail;
   }
   return err.problemDetails.code === "available"
     ? t("bookingWidget.timeWaitlist.joinOpenNow")
@@ -22,5 +22,5 @@ export function describeOfferRefusal(err: unknown, t: TFunction): string {
       ? t("bookingWidget.timeWaitlist.offerGoneKeptPlace")
       : t("bookingWidget.timeWaitlist.offerGone");
   }
-  return describeApiError(err, t).detail;
+  return describeGuestApiError(err, t).detail;
 }

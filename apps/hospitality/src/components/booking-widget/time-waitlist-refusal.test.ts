@@ -27,7 +27,7 @@ describe("describeWaitlistJoinRefusal (#14642)", () => {
 
   it("leaves other failures to the usual wording", () => {
     expect(describeWaitlistJoinRefusal(new TypeError("Failed to fetch"), defaultT)).toBe(
-      defaultT("apiError.network")
+      defaultT("guestApiError.network")
     );
   });
 });
@@ -47,6 +47,8 @@ describe("describeOfferRefusal (#14642)", () => {
   });
 
   it("leaves other failures to the usual wording", () => {
-    expect(describeOfferRefusal(refusal(500), defaultT)).toBe(defaultT("apiError.serverError"));
+    expect(describeOfferRefusal(refusal(500), defaultT)).toBe(
+      defaultT("guestApiError.serverError")
+    );
   });
 });

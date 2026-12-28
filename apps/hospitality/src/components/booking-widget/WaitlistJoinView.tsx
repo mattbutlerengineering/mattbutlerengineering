@@ -18,7 +18,7 @@ import {
   Select,
 } from "@mattbutlerengineering/rialto";
 import { ApiClientError } from "@mbe/api-client";
-import { describeApiError } from "../../lib/describe-api-error.js";
+import { describeGuestApiError } from "../../lib/describe-api-error.js";
 import { manageSlotAlertUrl } from "../../lib/host-brand.js";
 import { isValidGuestEmail } from "./guest-email.js";
 import { useTranslation } from "react-i18next";
@@ -253,7 +253,7 @@ export function WaitlistJoinView({
         setSubmitError(
           err instanceof ApiClientError && err.statusCode === 409
             ? t("bookingWidget.waitlist.closed")
-            : describeApiError(err, t).detail
+            : describeGuestApiError(err, t).detail
         );
       } finally {
         submittingRef.current = false;
@@ -311,7 +311,7 @@ export function WaitlistJoinView({
         setCreatedAlert(result);
       }
     } catch (err) {
-      setSubmitError(describeApiError(err, t).detail);
+      setSubmitError(describeGuestApiError(err, t).detail);
     } finally {
       submittingRef.current = false;
       setIsLoading(false);

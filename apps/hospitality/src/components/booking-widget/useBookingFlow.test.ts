@@ -8,7 +8,7 @@ import { addDays, venueDate } from "../../utils/service-day.js";
 import type { BookingWidgetApiClient } from "./PaymentStep.js";
 import { useBookingFlow, deriveStepKeys, MISSING_VENUE_SLUG_ERROR } from "./useBookingFlow.js";
 import { ApiClientError } from "@mbe/api-client";
-import { ERROR_COPY } from "../../lib/describe-api-error.js";
+import enUS from "../../i18n/catalogs/en-US.json";
 
 /** A 5xx the way `@mbe/api-client` raises it; the guest must see the house sentence, never `raw`. */
 function serverError(method: string, path: string): ApiClientError {
@@ -375,7 +375,7 @@ describe("useBookingFlow", () => {
       act(() => result.current.actions.setSelectedDate("2026-05-20"));
       await act(async () => result.current.actions.goToTimeSlot());
 
-      expect(result.current.data.slotsError).toBe(ERROR_COPY.serverError.detail);
+      expect(result.current.data.slotsError).toBe(enUS.guestApiError.serverError);
       expect(result.current.data.slotsError).not.toContain("failed: 500");
       expect(result.current.data.slotsLoading).toBe(false);
     });
@@ -460,7 +460,7 @@ describe("useBookingFlow", () => {
         await result.current.actions.selectSlotAndHold(mockSlot);
       });
 
-      expect(result.current.data.holdError).toBe(ERROR_COPY.serverError.detail);
+      expect(result.current.data.holdError).toBe(enUS.guestApiError.serverError);
       expect(result.current.data.holdError).not.toContain("failed: 500");
       expect(result.current.state).toBe("time-slot");
       expect(result.current.data.holdLoading).toBe(false);
@@ -876,7 +876,7 @@ describe("useBookingFlow", () => {
         await result.current.actions.confirmReservation(guestDetails);
       });
 
-      expect(result.current.data.confirmError).toBe(ERROR_COPY.serverError.detail);
+      expect(result.current.data.confirmError).toBe(enUS.guestApiError.serverError);
       expect(result.current.data.confirmError).not.toContain("failed: 500");
       expect(result.current.state).toBe("guest-details");
       expect(result.current.data.confirmLoading).toBe(false);
@@ -912,7 +912,7 @@ describe("useBookingFlow", () => {
         await Promise.all([p1, p2]);
       });
 
-      expect(result.current.data.confirmError).toBe(ERROR_COPY.serverError.detail);
+      expect(result.current.data.confirmError).toBe(enUS.guestApiError.serverError);
       await act(async () => {
         await result.current.actions.confirmReservation(guestDetails);
       });

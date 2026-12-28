@@ -1437,6 +1437,19 @@
     "retry": "Reintentar",
     "showDetails": "Mostrar detalles"
   },
+  "guestApiError": {
+    "network": "No pudimos conectarnos. Revisa tu conexión a internet e inténtalo de nuevo.",
+    "timeout": "Tardó demasiado. Inténtalo de nuevo.",
+    "serverError": "Algo salió mal de nuestro lado. Inténtalo de nuevo en un momento.",
+    "rateLimited": "Demasiados intentos a la vez. Espera un minuto e inténtalo de nuevo.",
+    "conflict": "Alguien se adelantó. Elige otra hora.",
+    "validationError": "Algo en el formulario no está bien. Revisa tus datos e inténtalo de nuevo.",
+    "badRequest": "Algo en el formulario no está bien. Revisa tus datos e inténtalo de nuevo.",
+    "unauthorized": "Esta página venció. Vuelve a cargarla e inténtalo de nuevo.",
+    "forbidden": "Esto no se puede hacer en línea. Comunícate con el lugar para recibir ayuda.",
+    "notFound": "No lo encontramos. Puede que se haya cancelado o cambiado. Comunícate con el lugar para recibir ayuda.",
+    "unknown": "Algo salió mal. Inténtalo de nuevo y, si sigue pasando, comunícate con el lugar."
+  },
   "apiError": {
     "network": "No se puede conectar con el servicio de reservaciones. Revisa la conexión del local e inténtalo de nuevo.",
     "timeout": "Tardó demasiado. El servicio no respondió a tiempo; inténtalo de nuevo.",
