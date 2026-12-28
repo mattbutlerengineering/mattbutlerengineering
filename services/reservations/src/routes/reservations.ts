@@ -218,10 +218,11 @@ export const reservationRoutes: FastifyPluginAsync = async (fastify) => {
       );
       if (!result.success) return sendBookingRefusal(reply, result.refusal);
       if (request.body.waitlistEntryId) {
+        const { venueId } = request.body;
         // The entry was seated inside the walk-in's transaction; the queue behind it moves up.
         // Best effort: the seating is committed, and a numbering hiccup must not fail it.
         try {
-          await fastify.services.waitlistService.recalculate(request.body.venueId, (changes) => {
+          await fastify.services.waitlistService.recalculate(venueId, (changes) => {
             for (const change of changes) {
               fastify.waitlistNotifier.notifyPositionUpdate(change).catch(() => {
                 // Already logged inside the notifier
@@ -231,6 +232,7 @@ export const reservationRoutes: FastifyPluginAsync = async (fastify) => {
         } catch (err) {
           request.log.error({ err }, "waitlist recalculation after walk-in seating failed");
         }
+        fastify.reservationEvents.emitWaitlistChanged(venueId);
       }
       return reply.code(201).send({ data: result.reservation });
     }),

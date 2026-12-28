@@ -76,8 +76,9 @@ export function HostStandPanel({
         .filter((r) => r.status === "CONFIRMED" || r.status === "PENDING")
         .filter((r) => {
           const at = Date.parse(r.startTime);
-          if (at >= from) return at <= to;
-          if (at < from - LATE_WINDOW_MS) return false;
+          if (at > to || at < from - LATE_WINDOW_MS) return false;
+          // They came and have left (#14361).
+          if (r.leftTableIds?.length) return false;
           const table = tables.find((candidate) => candidate.id === r.tableId);
           if (!isSeated(r, table?.status, new Date(from))) return true;
           // An occupied table belongs to the booking that starts nearest to when it was taken.

@@ -1026,18 +1026,19 @@ describe("useSSESync — every catalog event is subscribed and handled", () => {
 
 describe("useSSESync — per-event invalidation contract", () => {
   const EXPECTED_INVALIDATIONS: ReadonlyArray<readonly [string, readonly string[]]> = [
-    ["reservation:created", ["reservations", "activity"]],
-    ["reservation:updated", ["reservations", "activity"]],
-    ["reservation:cancelled", ["reservations", "activity"]],
+    ["reservation:created", ["reservations", "activity", "waitlist"]],
+    ["reservation:updated", ["reservations", "activity", "waitlist"]],
+    ["reservation:cancelled", ["reservations", "activity", "waitlist"]],
     ["hold:created", []],
     ["hold:released", []],
     ["hold:confirmed", ["reservations", "activity"]],
-    ["table:updated", ["tables", "activity"]],
+    ["table:updated", ["tables", "reservations", "activity", "waitlist"]],
     ["floor-plan:created", ["floorPlans"]],
     ["guest:lapsing", ["lapsingGuests"]],
     ["table-status:changed", []],
     ["reservation:guest-signal", ["reservations", "tables", "activity"]],
     ["presence:changed", []],
+    ["waitlist:changed", ["waitlist"]],
   ];
 
   it.each(EXPECTED_INVALIDATIONS)("%s invalidates exactly %j", (name, expectedKeys) => {

@@ -10,6 +10,7 @@ vi.mock("./database.js", async () => {
       table: {
         findMany: vi.fn(),
       },
+      tableEvent: { findMany: vi.fn().mockResolvedValue([]) },
       reservation: {
         findMany: vi.fn(),
         findFirst: vi.fn(),
@@ -544,6 +545,35 @@ describe("availabilityService.getAvailableDates", () => {
     const holdWhere = vi.mocked(prisma.reservationHold.findMany).mock.calls[0]?.[0] as
       { where: { sessionId?: unknown } } | undefined;
     expect(holdWhere?.where.sessionId).toEqual({ not: "session-self" });
+  });
+
+  it("fetchConflictData ends a booking when its party left the table (#14357)", async () => {
+    const minutesAgo = (n: number) => new Date(Date.now() - n * 60_000);
+    vi.mocked(prisma.reservation.findMany).mockResolvedValueOnce([
+      {
+        id: "r1",
+        tableId: "table-1",
+        startTime: minutesAgo(30),
+        endTime: minutesAgo(-60),
+        status: "CONFIRMED",
+        updatedAt: minutesAgo(90),
+        partySize: 2,
+        combination: null,
+      },
+    ] as never);
+    vi.mocked(prisma.reservationHold.findMany).mockResolvedValueOnce([] as never);
+    vi.mocked(prisma.table.findMany).mockResolvedValueOnce([
+      { id: "table-1", status: "AVAILABLE" },
+    ] as never);
+    const cleared = minutesAgo(5);
+    vi.mocked(prisma.tableEvent.findMany).mockResolvedValueOnce([
+      { tableId: "table-1", reservationId: "r1", toStatus: "OCCUPIED", createdAt: minutesAgo(28) },
+      { tableId: "table-1", reservationId: null, toStatus: "DIRTY", createdAt: cleared },
+    ] as never);
+
+    const { reservations } = await availabilityService.fetchConflictData(VENUE_ID, "2026-05-04");
+
+    expect(reservations[0]?.endTime).toEqual(cleared);
   });
 
   it("drift test: bulk-fetch derives its status/expiry filters from the shared slot-rules declaration", async () => {

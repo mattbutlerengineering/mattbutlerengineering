@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeAll, beforeEach, afterAll } from "vites
 import { buildApp } from "../app.js";
 import { perTestClientIp } from "../test/per-test-client-ip.js";
 import type { DomainServices } from "../services/domain-services.js";
+import type { ReservationEvent } from "../services/events.js";
 import type { FastifyInstance } from "fastify";
 import type { VenueMembershipLookup } from "@mbe/auth/fastify";
 import { createMockJWTPayload } from "../test/mocks.js";
@@ -229,6 +230,47 @@ describe("Waitlist Routes", () => {
   afterAll(async () => {
     await app.close();
     process.env = originalEnv;
+  });
+
+  describe("live updates (#14358)", () => {
+    const heard = async (act: () => Promise<{ statusCode: number }>) => {
+      const venues: string[] = [];
+      const listen = (event: ReservationEvent) => {
+        if (event.type === "waitlist:changed") venues.push(event.venueId);
+      };
+      app.reservationEvents.on("change", listen);
+      const { statusCode } = await act();
+      app.reservationEvents.off("change", listen);
+      return { statusCode, venues };
+    };
+
+    it("tells other screens when a party joins", async () => {
+      vi.mocked(waitlistService.create).mockResolvedValue(mockEntry as never);
+      const payload = {
+        venueId: "venue-1",
+        partySize: 3,
+        guestName: "Alice",
+        guestPhone: "555-1234",
+      };
+      const join = () =>
+        app.inject({ method: "POST", url: WAITLIST_URL, headers: AUTH_HEADERS, payload });
+      expect(await heard(join)).toEqual({ statusCode: 201, venues: ["venue-1"] });
+    });
+
+    it.each(["seat", "cancel", "expire"] as const)("tells them on %s", async (action) => {
+      vi.mocked(waitlistService.getById).mockResolvedValue(mockEntry as never);
+      vi.mocked(waitlistService[action]).mockResolvedValue(mockEntry as never);
+      const act = () =>
+        app.inject({
+          method: "PUT",
+          url: `${WAITLIST_URL}/entry-1/${action}`,
+          headers: AUTH_HEADERS,
+        });
+      expect(await heard(act)).toEqual({ statusCode: 200, venues: ["venue-1"] });
+
+      vi.mocked(waitlistService[action]).mockResolvedValue(null);
+      expect(await heard(act)).toEqual({ statusCode: 404, venues: [] });
+    });
   });
 
   describe("POST /api/v1/waitlist", () => {

@@ -12,6 +12,7 @@ vi.mock("./database.js", async () => {
       },
       table: {
         findUnique: vi.fn(),
+        findMany: vi.fn(),
       },
       reservation: {
         findMany: vi.fn(),
@@ -22,6 +23,7 @@ vi.mock("./database.js", async () => {
         updateMany: vi.fn(),
         count: vi.fn(),
       },
+      tableEvent: { findMany: vi.fn().mockResolvedValue([]) },
       reservationTimeUpgradeAuthorization: {
         updateMany: vi.fn().mockResolvedValue({ count: 0 }),
       },
@@ -229,6 +231,27 @@ describe("reservationService", () => {
       expect(reservation.table?.id).toBe("table-1");
       expect(result.pagination.total).toBe(1);
       expect(prisma.reservation.count).not.toHaveBeenCalled();
+    });
+
+    it("names the tables a party has left while its booking still runs (#14357)", async () => {
+      const ago = (minutes: number) => new Date(Date.now() - minutes * 60_000);
+      const underway = { status: "CONFIRMED", startTime: ago(30), endTime: ago(-60) };
+      vi.mocked(prisma.reservation.findMany).mockResolvedValueOnce([
+        makePrismaReservation({ ...underway, id: "left" }),
+        makePrismaReservation({ ...underway, id: "late", tableId: "table-2" }),
+      ] as never);
+      vi.mocked(prisma.table.findMany).mockResolvedValueOnce([
+        { id: "table-1", status: "AVAILABLE" },
+        { id: "table-2", status: "AVAILABLE" },
+      ] as never);
+      vi.mocked(prisma.tableEvent.findMany).mockResolvedValueOnce([
+        { tableId: "table-1", reservationId: "left", toStatus: "OCCUPIED", createdAt: ago(28) },
+        { tableId: "table-1", reservationId: null, toStatus: "DIRTY", createdAt: ago(5) },
+      ] as never);
+
+      const { data } = await reservationService.list({ page: 1, limit: 10, venueId: "venue-1" });
+
+      expect(data.map((r) => r.leftTableIds)).toEqual([["table-1"], undefined]);
     });
 
     it("filters by date", async () => {
