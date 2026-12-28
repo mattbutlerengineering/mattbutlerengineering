@@ -105,6 +105,13 @@ export default [
     rules: { "mbe-local/require-unicode-normalize-before-ascii-strip": "error" },
   },
   {
+    // `.date` on an API record is `YYYY-MM-DD`; printed as is it ignores the venue's
+    // formatting (the guest drawer's recent reservations, #14499).
+    files: ["src/**/*.tsx"],
+    ignores: ["**/*.test.tsx"],
+    rules: { "mbe-local/no-raw-calendar-date": "error" },
+  },
+  {
     // Playwright spec rules (#11913, ADR-056). Existing violations are
     // recorded in eslint-suppressions.json (per-file, per-rule counts that
     // can only shrink: `eslint --prune-suppressions` after fixing some); a new

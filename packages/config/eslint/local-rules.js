@@ -1088,6 +1088,30 @@ export default {
         };
       },
     },
+    "no-raw-calendar-date": {
+      meta: {
+        type: "problem",
+        docs: {
+          description:
+            "Disallow printing a `.date` field (`YYYY-MM-DD` on API records) straight into " +
+            "JSX: it skips the venue's date formatting (the guest drawer's recent reservations).",
+        },
+        schema: [],
+      },
+      create(context) {
+        return {
+          "JSXExpressionContainer > MemberExpression[property.name='date']"(node) {
+            const parent = node.parent.parent;
+            // As a prop value (`date={r.date}`) the receiver formats it.
+            if (parent.type !== "JSXElement" && parent.type !== "JSXFragment") return;
+            context.report({
+              node,
+              message: "Format a calendar date with useVenueFormat().formatCalendarDate().",
+            });
+          },
+        };
+      },
+    },
     "no-member-list-owner-derivation": {
       meta: {
         type: "problem",
