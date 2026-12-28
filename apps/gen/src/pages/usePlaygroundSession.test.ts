@@ -1172,6 +1172,27 @@ describe("usePlaygroundSession", () => {
       expect(mockSaveSpec).toHaveBeenCalledWith(expect.objectContaining({ kind: "refine" }));
     });
 
+    it("refines the same base spec when a refine, then its retry, both fail", () => {
+      const currentSpec = { type: "Card", children: [] } as unknown as Spec;
+      const failed = { spec: null, error: new Error("Request failed: Too Many Requests") };
+      genStreamState = { ...genStreamState, spec: currentSpec, error: null, isStreaming: false };
+      const { result, rerender } = renderHook(() => usePlaygroundSession());
+
+      act(() => result.current.refine());
+      act(() => result.current.submit("make it blue"));
+      genStreamState = { ...genStreamState, ...failed };
+      rerender();
+      act(() => result.current.retry());
+      rerender();
+      act(() => result.current.submit("make it blue"));
+
+      expect(result.current.mode).toBe("refine");
+      expect(mockSend).toHaveBeenNthCalledWith(
+        3,
+        createRefinementPrompt(currentSpec, "make it blue")
+      );
+    });
+
     it("refines the base spec, not a partial one, after a refine fails mid-stream", () => {
       const currentSpec = { type: "Card", children: [] } as unknown as Spec;
       const partialSpec = { type: "Box", children: [] } as unknown as Spec;
