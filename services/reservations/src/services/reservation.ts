@@ -807,18 +807,32 @@ export const reservationService = {
     // slot move, and a table-only move keeps the old party, but either must
     // leave a party that fits the (possibly unchanged) assigned table (#5807,
     // #6559).
-    if (!nextCombinationId && (data.partySize !== undefined || data.tableId !== undefined)) {
+    // A party that stays at its table was accepted there, so its size is not judged again, nor
+    // is a smaller one that is still over the limit (#14523).
+    const keepsTable =
+      !nextCombinationId &&
+      !existing.combinationId &&
+      (data.tableId ?? existing.tableId) === existing.tableId;
+    let alreadyThere = keepsTable && nextPartySize === existing.partySize;
+    if (
+      !nextCombinationId &&
+      !alreadyThere &&
+      (data.partySize !== undefined || data.tableId !== undefined)
+    ) {
       const partySize = nextPartySize;
       const table = await loadTableFit(data.tableId ?? existing.tableId);
       if (table && !partyFitsTable(table, partySize)) {
         const ceiling = tableMaxCovers(table);
-        return refused({
-          kind: "party_does_not_fit",
-          detail:
-            partySize > ceiling
-              ? `Party size ${partySize} exceeds table capacity of ${ceiling}`
-              : `Party size ${partySize} is below the table minimum of ${table.minCovers}`,
-        });
+        alreadyThere = keepsTable && partySize < existing.partySize && partySize > ceiling;
+        if (!alreadyThere) {
+          return refused({
+            kind: "party_does_not_fit",
+            detail:
+              partySize > ceiling
+                ? `Party size ${partySize} exceeds table capacity of ${ceiling}`
+                : `Party size ${partySize} is below the table minimum of ${table.minCovers}`,
+          });
+        }
       }
     }
 
@@ -926,6 +940,7 @@ export const reservationService = {
       date: new Date(date),
       window: { startTime, endTime },
       partySize: nextPartySize,
+      alreadyThere,
       excludeReservationId: id,
       checkHoldConflict: true,
       gate: {
