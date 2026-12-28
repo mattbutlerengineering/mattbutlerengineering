@@ -370,6 +370,41 @@ describe("openStateOnDay (#14516)", () => {
     });
   });
 
+  describe("with a middle service closed all day (#14524)", () => {
+    const LUNCH = service(660, 900);
+    const TEA = service(900, 1020);
+    const DINNER = service(1020, 1380);
+    // The API drops a wholly closed service from `services`; its closure keeps the service's hours.
+    const teaClosed = {
+      ...venueClosed(TEA.opensAt, TEA.closesAt),
+      targetKind: "service" as const,
+      venueServiceId: TEA.venueServiceId,
+    };
+    const noTea = day({ services: [LUNCH, DINNER], closures: [teaClosed] });
+
+    it("reads closed, opening with dinner, while the closed service would have run", () => {
+      expect(at("2026-08-31T15:30", noTea)).toEqual({
+        state: "closed",
+        opensAt: "17:00",
+        opensOn: null,
+      });
+    });
+
+    it("keeps the gap between two services open when the closed service does not run that day", () => {
+      const brunchClosed = {
+        ...venueClosed(0, 2880),
+        targetKind: "service" as const,
+        venueServiceId: "vs-brunch",
+      };
+      const split = day({ services: [LUNCH, DINNER], closures: [brunchClosed] });
+      expect(at("2026-08-31T15:30", split)).toEqual({ state: "open", closesAt: "23:00" });
+    });
+
+    it("is open again once dinner starts", () => {
+      expect(at("2026-08-31T18:00", noTea)).toEqual({ state: "open", closesAt: "23:00" });
+    });
+  });
+
   it("ignores a closure of some tables", () => {
     const patio = day({ closures: [{ ...venueClosed(0, 2880), targetKind: "tables" }] });
     expect(at("2026-08-31T12:00", patio)).toEqual({ state: "open", closesAt: "23:00" });
