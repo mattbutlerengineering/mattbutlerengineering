@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router";
@@ -166,6 +166,22 @@ describe("CommandPalette deterministic Tier 0 quick commands (#12945)", () => {
     const summaryDialog = await screen.findByRole("dialog", { name: /tonight's service/i });
     expect(summaryDialog).toHaveTextContent(/6/);
     expect(summaryDialog).toHaveTextContent(/2/);
+  });
+
+  it("shows an unknown figure, never 0, for a read that failed (#14460)", async () => {
+    mockApi.briefing.list.mockRejectedValue(new Error("offline"));
+    const user = userEvent.setup();
+    renderPalette();
+
+    await user.type(screen.getByRole("combobox"), "tonight");
+    await user.click(await screen.findByRole("option", { name: /tonight/i }));
+
+    const dialog = await screen.findByRole("dialog", { name: /tonight's service/i });
+    expect(within(dialog).getByLabelText("Covers, unavailable")).toHaveTextContent("—");
+    expect(within(dialog).getByLabelText("Bookings, unavailable")).toHaveTextContent("—");
+    // The reads that worked still show their figure.
+    expect(dialog).toHaveTextContent("Open tables1");
+    expect(dialog).toHaveTextContent("Waiting1");
   });
 
   it("executes 'clean T4' locally with no delay and without calling /api/gen/agent and confirms via toast", async () => {

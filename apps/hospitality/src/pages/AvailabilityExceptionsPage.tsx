@@ -46,6 +46,7 @@ import {
 import { useClosureSummaries, useRetryClosureRefunds } from "../hooks/useClosures.js";
 import { useAvailabilityScope } from "../hooks/useAvailabilityScope.js";
 import { useFocusAfter } from "../hooks/useFocusAfter.js";
+import { useVenueFormat } from "../hooks/useVenueFormat.js";
 import { useNow } from "../hooks/useNow.js";
 import { minutesOfDayIn } from "../utils/service-day.js";
 import { ErrorRetryBanner } from "../components/ErrorRetryBanner.js";
@@ -76,6 +77,7 @@ import {
   isMetadataOnlyException,
   regularServicesOn,
 } from "../components/availability/v2/exceptions-v2.js";
+import { ruleDates } from "../components/availability/rule-subjects.js";
 import { describeV2Refusal, parseV2Conflict } from "../components/availability/v2/conflict-v2.js";
 import { getAlternateSchedules } from "../components/availability/v2/schedule-v2.js";
 import styles from "./AvailabilityV2Pages.module.css";
@@ -253,6 +255,7 @@ const alongsideOf = (
  */
 export function AvailabilityExceptionsPage() {
   const { t } = useTranslation();
+  const format = useVenueFormat();
   const scope = useAvailabilityScope();
   const navigate = useNavigate();
   const [params] = useSearchParams();
@@ -464,7 +467,7 @@ export function AvailabilityExceptionsPage() {
         setErrorKind(found ? "conflict" : "refresh");
         setError(
           found
-            ? describeV2Refusal(err, t("alertTitle.saveFailed"))
+            ? t("availabilityV2.common.overlaps", { span: ruleDates(found, format, t) })
             : t("availabilityV2.common.conflictRefresh")
         );
         return;
@@ -486,10 +489,7 @@ export function AvailabilityExceptionsPage() {
       );
       if (localConflict) {
         setConflictWith(localConflict);
-        const span =
-          localConflict.endsOn && localConflict.endsOn !== localConflict.startsOn
-            ? `${localConflict.startsOn} – ${localConflict.endsOn}`
-            : localConflict.startsOn;
+        const span = ruleDates(localConflict, format, t);
         setErrorKind("conflict");
         setError(t("availabilityV2.common.overlaps", { span }));
         return;
@@ -521,7 +521,7 @@ export function AvailabilityExceptionsPage() {
         setErrorKind(found ? "conflict" : "refresh");
         setError(
           found
-            ? describeV2Refusal(err, t("alertTitle.saveFailed"))
+            ? t("availabilityV2.common.overlaps", { span: ruleDates(found, format, t) })
             : t("availabilityV2.common.conflictRefresh")
         );
         return;
@@ -659,11 +659,7 @@ export function AvailabilityExceptionsPage() {
               <li key={ex.id} className={styles.card}>
                 <div className={styles.cardMeta}>
                   <div className={styles.tagRow}>
-                    <Text variant="body">
-                      {ex.startsOn}
-                      {ex.endsOn && ex.endsOn !== ex.startsOn ? ` – ${ex.endsOn}` : ""}
-                      {ex.kind === "use_schedule" && !ex.endsOn ? " → ∞" : ""}
-                    </Text>
+                    <Text variant="body">{ruleDates(ex, format, t)}</Text>
                     <Tag>{kindLabel}</Tag>
                     {ex.kind === "different_hours" && isMetadataOnlyException(ex) && (
                       <Tag>{t("availabilityV2.exceptions.inheritsHours")}</Tag>

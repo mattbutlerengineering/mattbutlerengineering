@@ -344,7 +344,7 @@ test.describe("Availability V2 (ADR-041)", () => {
       page.getByTestId("blocks-v2-page").getByText("Online booking paused", { exact: true })
     ).toBeVisible();
 
-    await page.getByRole("button", { name: `Restore ${skip}` }).click();
+    await page.getByRole("button", { name: /^Restore / }).click();
     await page.getByRole("button", { name: "Resume online" }).click();
     await expect.poll(() => reopenedIds).toContain("blk-pause");
   });

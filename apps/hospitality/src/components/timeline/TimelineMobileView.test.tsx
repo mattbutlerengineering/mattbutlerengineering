@@ -97,6 +97,21 @@ describe("TimelineMobileView", () => {
 
   // The name regexes are the guard: axe's label-content-name-mismatch cannot run in jsdom
   // (no canvas getContext), so it lands in `incomplete` and never reports a violation.
+  it("lists a party after midnight at the end of the night, not the start (#14462)", () => {
+    const late = makeReservation({
+      id: "r5",
+      guestName: "Lena",
+      startTime: new Date(2026, 8, 10, 0, 30).toISOString(),
+      endTime: new Date(2026, 8, 10, 1, 30).toISOString(),
+    });
+    renderView({ reservations: [late, alice] });
+    const cards = screen.getAllByRole("button", { name: /^(Alice|Lena) \d/ });
+    expect(cards.map((c) => c.getAttribute("data-testid"))).toEqual([
+      "reservation-block-r1",
+      "reservation-block-r5",
+    ]);
+  });
+
   describe("label in name (WCAG 2.5.3)", () => {
     it("starts the card's name with its visible words, in order, then the table context", () => {
       render(
