@@ -275,6 +275,10 @@ describe("venue-knowledge repository (cross-venue and audience isolation, #12946
     // The same letters as separate marks, the way some phones send them.
     expect(await ask("alérgicos".normalize("NFD"))).toEqual([allergies]);
     expect(await ask("estacionamiento")).toEqual([parking]);
+    // Without its accent "thé" reads as the English filler word "the".
+    const tea = await save("Notre thé vert bio");
+    expect(await ask("Vous avez du thé ?")).toEqual([tea]);
+    expect(await ask("thé".normalize("NFD"))).toEqual([tea]);
   });
 
   it("acquires a venue advisory lock after set_config before counting and creating", async () => {

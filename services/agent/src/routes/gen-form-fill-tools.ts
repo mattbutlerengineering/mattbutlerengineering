@@ -239,6 +239,8 @@ export interface FormFillContext {
 
 const MAX_MATCHES = 5;
 const LOOKUP_FAILED = "Couldn't look that up just now. Ask the staff member instead of guessing.";
+const SAME_NAME =
+  "Two or more guests have that exact name. Do not fill any guest field; ask the staff member to pick the guest from the form's own list.";
 const GUEST_FIELDS = ["guestId", "guestName", "guestEmail", "guestPhone"] as const;
 
 /** Per-request memory of what the lookups returned, so the patch can be refused against it. */
@@ -265,7 +267,7 @@ function refusalFor(
   }
   if (state.unclear !== "none" && GUEST_FIELDS.some((f) => data[f] !== undefined)) {
     if (state.unclear === "same-name") {
-      return "Two or more guests have that exact name. Do not fill any guest field; ask the staff member to pick the guest from the form's own list.";
+      return SAME_NAME;
     }
     return "More than one guest matched. Do not fill any guest field; ask the staff member which guest they mean.";
   }
@@ -301,16 +303,16 @@ export function createFormFillTools(ctx: FormFillContext): ToolSet {
           const { data } = await api.guests.search({ venueId, query: name });
           // An exact name is the pick, even inside a longer one ("Ana Garcia", "Ana Garcia Lopez").
           const named = calledBy(name, data, (g) => g.name);
-          const namedFirst = [...named, ...data.filter((g) => !named.includes(g))];
-          const matches = namedFirst.slice(0, MAX_MATCHES).map((g) => ({
+          const found = named.length > 0 ? named : data;
+          const matches = found.slice(0, MAX_MATCHES).map((g) => ({
             id: g.id,
             name: g.name,
             visitCount: g.visitCount,
           }));
-          (named.length === 1 ? named : matches).forEach((g) => state.guestIds.add(g.id));
-          if (named.length > 1) state.unclear = "same-name";
-          else state.unclear = named.length === 0 && data.length > 1 ? "which" : "none";
-          return { matches };
+          matches.forEach((m) => state.guestIds.add(m.id));
+          if (found.length < 2) state.unclear = "none";
+          else state.unclear = named.length > 0 ? "same-name" : "which";
+          return state.unclear === "same-name" ? { matches, next: SAME_NAME } : { matches };
         } catch (err) {
           log.error({ ...failureLog(err), venueId }, "search_guests failed");
           return { error: LOOKUP_FAILED };

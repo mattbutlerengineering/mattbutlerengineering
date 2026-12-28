@@ -146,11 +146,17 @@ function fold(text: string): string {
   return text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 }
 
+/** The words of `text` as typed, in lower case: "thé" is tea, and "the" is nothing (#14613). */
+function wordsOf(text: string): string[] {
+  return text
+    .normalize("NFC")
+    .toLowerCase()
+    .split(/[^\p{L}\p{N}\p{M}]+/u)
+    .filter((word) => word.length >= 2);
+}
+
 function tokenize(text: string): string[] {
-  return fold(text)
-    .replace(/[^\p{L}\p{N}]+/gu, " ")
-    .split(" ")
-    .filter((token) => token.length >= 2);
+  return wordsOf(text).map(fold);
 }
 
 function trigrams(text: string): Set<string> {
@@ -200,7 +206,8 @@ const FILLER_WORDS: ReadonlySet<string> = new Set(
     "you your",
     "al algun alguna como con cual cuando de del donde el en es esta hay la las lo los me mi para por",
     "puedo que se si su sus tengo tienen un una y",
-    "au aux avec avez ce combien dans des du elle est et il je les leur ma mes mon nous ou par",
+    "cómo cuál cuándo cuánto dónde está están más qué sí también",
+    "au aux avec avez ce combien dans des du elle est et il je les leur ma mes mon nous ou où par",
     "peut peux pour puis quand que quel quelle qui sur une vos votre vous",
   ].flatMap((line) => line.split(" "))
 );
@@ -242,9 +249,9 @@ function rankEntries(
 
   const terms = [
     ...new Set(
-      tokenize(rawQuery)
+      wordsOf(rawQuery)
         .filter((word) => !FILLER_WORDS.has(word))
-        .map(singular)
+        .map((word) => singular(fold(word)))
     ),
   ];
   const rankBy = (scoreOf: (entry: VenueKnowledgeEntryRecord) => number) =>

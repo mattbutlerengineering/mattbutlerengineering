@@ -160,25 +160,21 @@ describe("propose_form_patch refusals", () => {
       }),
     });
 
-  it("takes an exact name as the pick when it is part of another guest's (#14615)", async () => {
-    const t = setup(named("Ana García", "Ana Garcia Lopez"));
-    await t.search("ana garcia");
-    expect((await t.propose("newReservation", { guestId: "g0" })).ok).toBe(true);
-    // The other match was not the one named.
-    expect((await t.propose("newReservation", { guestId: "g1" })).ok).toBe(false);
-  });
-
-  it("lists the guest of that exact name even when many others match first (#14615)", async () => {
-    const t = setup(named("Ana A", "Ana B", "Ana C", "Ana D", "Ana E", "Ana"));
-    const { matches } = await t.search("Ana");
-    expect(matches).toHaveLength(5);
-    expect(matches).toContainEqual({ id: "g5", name: "Ana", visitCount: 5 });
-    expect((await t.propose("newReservation", { guestId: "g5" })).ok).toBe(true);
+  it("finds only the guest of that exact name, though others contain it (#14615)", async () => {
+    const t = setup(named("Ana Garcia Lopez", "Ana García", "Ana Garcia Ruiz"));
+    // One match is what the model may fill without asking which guest is meant.
+    expect(await t.search("ana garcia")).toEqual({
+      matches: [{ id: "g1", name: "Ana García", visitCount: 1 }],
+    });
+    expect((await t.propose("newReservation", { guestId: "g1" })).ok).toBe(true);
+    expect((await t.propose("newReservation", { guestId: "g0" })).ok).toBe(false);
   });
 
   it("points to the form's guest list when two guests share the name (#14615)", async () => {
-    const t = setup(named("Ana Garcia", "Ana Garcia"));
-    await t.search("Ana Garcia");
+    const t = setup(named("Ana Garcia", "Ana Garcia", "Ana Garcia Lopez"));
+    const found = await t.search("Ana Garcia");
+    expect(found.matches).toHaveLength(2);
+    expect(String(found.next)).toContain("pick the guest from the form's own list");
     const out = await t.propose("newReservation", { guestId: "g0" });
     expect(out.ok).toBe(false);
     expect(String(out.error)).toContain("pick the guest from the form's own list");
