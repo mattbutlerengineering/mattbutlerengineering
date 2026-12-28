@@ -91,7 +91,7 @@ export function ReservationSheet({
     : undefined;
   const caption = occupiedCaption(reservation, table, now, t);
   const { seating, failure, seatRef, seat } = useSeatGuest(reservation.id, onSeat, seatFlights);
-  const { data: guest } = useGuest(reservation.guestId);
+  const { data: guest, error: guestError, refetch: refetchGuest } = useGuest(reservation.guestId);
   const {
     data: deposit,
     isLoading: depositLoading,
@@ -164,6 +164,15 @@ export function ReservationSheet({
               </Tag>
             ))}
           </Stack>
+        )}
+
+        {/* Said here because no allergy tag would otherwise read as no allergy (#14528). */}
+        {guestError && !guest && !expanded && (
+          <ErrorRetryBanner
+            title={t("crm.card.loadFailedTitle")}
+            error={t("crm.card.loadFailed")}
+            onRetry={() => void refetchGuest()}
+          />
         )}
 
         <SpecialRequestsTicket notes={reservation.notes} />
