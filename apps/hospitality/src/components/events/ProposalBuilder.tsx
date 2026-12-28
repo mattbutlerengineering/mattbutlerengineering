@@ -81,14 +81,19 @@ export function ProposalBuilder({
     .filter((table) => picked.includes(table.id))
     .reduce((sum, table) => sum + table.capacity, 0);
 
+  /** What was saved or sent no longer says what is on screen, so neither is offered any more. */
+  const markChanged = () => {
+    setSaved(false);
+    setLink(null);
+    setCopied(false);
+  };
+
   const toggle = (tableId: string) => {
     setPicked((current) =>
       current.includes(tableId) ? current.filter((id) => id !== tableId) : [...current, tableId]
     );
     setLastToggled(tableId);
-    setSaved(false);
-    setLink(null);
-    setCopied(false);
+    markChanged();
   };
 
   const trimmedStart = startTime.trim();
@@ -218,7 +223,10 @@ export function ProposalBuilder({
             label={t("events.proposal.startTime")}
             type="time"
             value={startTime}
-            onChange={(e) => setStartTime(e.target.value)}
+            onChange={(e) => {
+              setStartTime(e.target.value);
+              markChanged();
+            }}
             error={Boolean(trimmedEnd !== "" && trimmedStart === "")}
             hint={
               trimmedEnd !== "" && trimmedStart === ""
@@ -230,7 +238,10 @@ export function ProposalBuilder({
             label={t("events.proposal.endTime")}
             type="time"
             value={endTime}
-            onChange={(e) => setEndTime(e.target.value)}
+            onChange={(e) => {
+              setEndTime(e.target.value);
+              markChanged();
+            }}
             error={endIsBeforeStart}
             hint={endIsBeforeStart ? t("events.proposal.endTimeAfterStart") : undefined}
           />
@@ -241,7 +252,10 @@ export function ProposalBuilder({
             label={t("events.proposal.price")}
             inputMode="decimal"
             value={price}
-            onChange={(e) => setPrice(e.target.value)}
+            onChange={(e) => {
+              setPrice(e.target.value);
+              markChanged();
+            }}
             error={isUnreadable(price)}
             hint={isUnreadable(price) ? t("timeline.deposit.invalidAmount") : undefined}
           />
@@ -249,7 +263,10 @@ export function ProposalBuilder({
             label={t("events.proposal.minimum")}
             inputMode="decimal"
             value={minimumSpend}
-            onChange={(e) => setMinimumSpend(e.target.value)}
+            onChange={(e) => {
+              setMinimumSpend(e.target.value);
+              markChanged();
+            }}
             error={isUnreadable(minimumSpend)}
             hint={isUnreadable(minimumSpend) ? t("timeline.deposit.invalidAmount") : undefined}
           />
@@ -257,7 +274,10 @@ export function ProposalBuilder({
             label={t("events.proposal.deposit")}
             inputMode="decimal"
             value={deposit}
-            onChange={(e) => setDeposit(e.target.value)}
+            onChange={(e) => {
+              setDeposit(e.target.value);
+              markChanged();
+            }}
             error={isUnreadable(deposit)}
             hint={isUnreadable(deposit) ? t("timeline.deposit.invalidAmount") : undefined}
           />

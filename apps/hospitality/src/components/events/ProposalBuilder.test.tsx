@@ -143,6 +143,25 @@ describe("ProposalBuilder", () => {
     expect(screen.queryByDisplayValue("https://x.test/p/secret-token")).not.toBeInTheDocument();
   });
 
+  it.each([
+    ["Price per guest", "95"],
+    ["Minimum spend", "900"],
+    ["Deposit", "50"],
+    ["Start time", "18:00"],
+    ["End time", "21:00"],
+  ])("drops the sent link once %s no longer matches it", async (field, value) => {
+    const user = userEvent.setup();
+    renderBuilder();
+    await user.click(screen.getByRole("button", { name: /Table 1/ }));
+    await user.click(screen.getByRole("button", { name: "Send proposal" }));
+    expect(await screen.findByDisplayValue("https://x.test/p/secret-token")).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText(field), { target: { value } });
+
+    expect(screen.queryByDisplayValue("https://x.test/p/secret-token")).not.toBeInTheDocument();
+    expect(screen.queryByText("Draft saved.")).not.toBeInTheDocument();
+  });
+
   it("reports the save, which revokes any earlier link, even when sending then fails", async () => {
     const user = userEvent.setup();
     const onProposalSaved = vi.fn();
