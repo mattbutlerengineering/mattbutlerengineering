@@ -48,7 +48,10 @@ describe("pnpm settings live where pnpm 12 reads them (#13985)", () => {
   it("declares overrides, patches and ignored advisories in the workspace manifest", () => {
     expect(Object.keys(workspace.overrides).length).toBeGreaterThan(0);
     expect(Object.keys(workspace.patchedDependencies).length).toBeGreaterThan(0);
-    expect(workspace.audit.ignore.length).toBeGreaterThan(0);
+    // audit.ignore itself can be empty — scripts/check-stale-audit-ignores.mjs
+    // keeps every entry live, so there's nothing to ignore between the times
+    // a real unpatchable advisory lands here.
+    expect(Array.isArray(workspace.audit.ignore)).toBe(true);
     expect(workspace.auditConfig).toBeUndefined();
   });
 
