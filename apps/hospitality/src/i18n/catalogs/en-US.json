@@ -1910,6 +1910,7 @@
       "emailRequired": "Enter your email so the venue can reply.",
       "emailInvalid": "Enter a full email address, like name@example.com.",
       "dateRequired": "Choose the date you have in mind.",
+      "datePast": "That date has passed. Pick a later one.",
       "rateLimited": "Too many requests right now. Wait a minute, then send it again.",
       "failed": "Your request didn't go through. Check the details and try again.",
       "successHeading": "Request sent",

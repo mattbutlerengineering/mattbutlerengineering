@@ -1953,6 +1953,7 @@
       "emailRequired": "Entrez votre courriel pour que l’établissement puisse vous répondre.",
       "emailInvalid": "Entrez une adresse courriel complète, comme nom@exemple.com.",
       "dateRequired": "Choisissez la date que vous avez en tête.",
+      "datePast": "Cette date est passée. Choisissez-en une ultérieure.",
       "rateLimited": "Trop de demandes en ce moment. Patientez une minute, puis renvoyez-la.",
       "failed": "Votre demande n’a pas été envoyée. Vérifiez les renseignements et réessayez.",
       "successHeading": "Demande envoyée",
