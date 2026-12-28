@@ -4,7 +4,7 @@ import { Button, Text } from "@mattbutlerengineering/rialto";
 import type { Reservation, Table, WaitlistEntry } from "@mbe/types";
 import { useVenueFormat } from "../../hooks/useVenueFormat.js";
 import { canSeat } from "../../utils/seating.js";
-import { isSeated } from "../../utils/seated.js";
+import { isSeated, SEATED_EARLY_WINDOW_MS } from "../../utils/seated.js";
 import { NotifiedBadge } from "./NotifiedBadge.js";
 import { SeatAtControl } from "./SeatAtControl.js";
 import styles from "./HostStandPanel.module.css";
@@ -77,8 +77,12 @@ export function HostStandPanel({
         .filter((r) => {
           const at = Date.parse(r.startTime);
           if (at >= from) return at <= to;
-          const status = tables.find((table) => table.id === r.tableId)?.status;
-          return at >= from - LATE_WINDOW_MS && !isSeated(r, status, new Date(from));
+          if (at < from - LATE_WINDOW_MS) return false;
+          const table = tables.find((candidate) => candidate.id === r.tableId);
+          // A table taken well before this booking is still the party before it.
+          const takenBefore =
+            table !== undefined && Date.parse(table.updatedAt) < at - SEATED_EARLY_WINDOW_MS;
+          return takenBefore || !isSeated(r, table?.status, new Date(from));
         })
         .sort((a, b) => Date.parse(a.startTime) - Date.parse(b.startTime)),
     [reservations, tables, from, to]

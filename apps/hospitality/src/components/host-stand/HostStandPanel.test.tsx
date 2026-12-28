@@ -99,7 +99,11 @@ describe("HostStandPanel", () => {
   });
 
   describe("a party whose start time has passed (#14287)", () => {
-    const lateAt = (startTime: string, status: Table["status"]) =>
+    const lateAt = (
+      startTime: string,
+      status: Table["status"],
+      updatedAt = "2026-12-15T17:58:00Z"
+    ) =>
       render(
         <HostStandPanel
           now={NOW}
@@ -107,7 +111,7 @@ describe("HostStandPanel", () => {
           reservations={[
             res({ startTime, endTime: "2026-12-15T19:45:00Z", guestName: "Late", tableId: "t1" }),
           ]}
-          tables={[{ id: "t1", status } as Table]}
+          tables={[{ id: "t1", status, updatedAt } as Table]}
           onSeatArrival={vi.fn()}
         />
       );
@@ -121,6 +125,11 @@ describe("HostStandPanel", () => {
     it("leaves the list once it is seated", () => {
       lateAt("2026-12-15T17:59:00Z", "OCCUPIED");
       expect(screen.queryByText("Late")).toBeNull();
+    });
+
+    it("stays listed while the party before it still has the table", () => {
+      lateAt("2026-12-15T17:59:00Z", "OCCUPIED", "2026-12-15T16:00:00Z");
+      expect(screen.getByText("Late")).toBeTruthy();
     });
 
     it("leaves the list after 45 minutes", () => {
