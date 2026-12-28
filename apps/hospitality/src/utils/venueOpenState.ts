@@ -211,7 +211,12 @@ function openWindowsOf(
       .filter((c) => c.from < c.to);
     return { closed, open: without([span], closed) };
   });
-  const serviceClosures = running.flatMap(({ closed }) => closed);
+  // A service closed all day is gone from `services`; its closure still marks its hours as closed.
+  const known = new Set(services.map((service) => service.venueServiceId));
+  const removed = closures
+    .filter((c) => c.targetKind === "service" && !known.has(c.venueServiceId ?? ""))
+    .map(({ from, to }) => ({ from, to }));
+  const serviceClosures = [...running.flatMap(({ closed }) => closed), ...removed];
   const joined = running
     .flatMap(({ open }) => open)
     .sort((a, b) => a.from - b.from)

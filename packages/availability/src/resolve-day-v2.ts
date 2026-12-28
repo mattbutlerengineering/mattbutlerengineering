@@ -383,12 +383,19 @@ function applyBlock(
   switch (block.targetKind) {
     case "venue":
       return withMsg({ ...day, closures, services: [] });
-    case "service":
+    case "service": {
+      // The service leaves `services`, so its closure carries the hours it would have run (#14524).
+      const gone = day.services.find((s) => s.venueServiceId === block.venueServiceId);
+      const closure = closureFromBlock(block, joinMap, sectionMembership);
       return withMsg({
         ...day,
-        closures,
+        closures: [
+          ...day.closures,
+          gone ? { ...closure, from: gone.opensAt, to: gone.closesAt } : closure,
+        ],
         services: day.services.filter((s) => s.venueServiceId !== block.venueServiceId),
       });
+    }
     case "channel":
       return withMsg({
         ...day,
