@@ -131,6 +131,13 @@ describe("sittingsOf: where a party is sitting now (#14427)", () => {
     expect(await seatedAt([seated(-5)])).toEqual(["t1"]);
   });
 
+  it("knows a party seated hours before its time, without freeing its table once it is cleared", async () => {
+    const hoursAhead = { startTime: at(180), endTime: at(270) };
+    expect(await seatedAt([seated(-5)], hoursAhead)).toEqual(["t1"]);
+    // Someone seated for the wrong booking must not give the evening's table away.
+    expect(await departureOf([seated(-5), cleared(-1)], hoursAhead)).toBeUndefined();
+  });
+
   it("does not take a walk-in or another booking at the table for the party", async () => {
     expect(await seatedAt([seated(-5, null)])).toEqual([]);
     expect(await seatedAt([seated(-5, "r2")])).toEqual([]);

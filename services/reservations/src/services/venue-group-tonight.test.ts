@@ -5,6 +5,9 @@ const mockVenueMembershipFindMany = vi.hoisted(() => vi.fn());
 const mockVenueFindUnique = vi.hoisted(() => vi.fn());
 const mockReservationGroupBy = vi.hoisted(() => vi.fn());
 const mockReservationAggregate = vi.hoisted(() => vi.fn());
+const mockReservationFindMany = vi.hoisted(() => vi.fn());
+const mockTableFindMany = vi.hoisted(() => vi.fn());
+const mockTableEventFindMany = vi.hoisted(() => vi.fn());
 const mockWaitlistAggregate = vi.hoisted(() => vi.fn());
 const mockDepositAggregate = vi.hoisted(() => vi.fn());
 const mockNoSlotSearchAggregate = vi.hoisted(() => vi.fn());
@@ -20,7 +23,10 @@ vi.mock("./database.js", () => ({
     reservation: {
       groupBy: mockReservationGroupBy,
       aggregate: mockReservationAggregate,
+      findMany: mockReservationFindMany,
     },
+    table: { findMany: mockTableFindMany },
+    tableEvent: { findMany: mockTableEventFindMany },
     waitlistEntry: {
       aggregate: mockWaitlistAggregate,
     },
@@ -108,6 +114,7 @@ const PII_KEYS = [
 function zeroAggregates() {
   mockReservationGroupBy.mockResolvedValue([]);
   mockReservationAggregate.mockResolvedValue({ _sum: { partySize: null } });
+  mockReservationFindMany.mockResolvedValue([]);
   mockWaitlistAggregate.mockResolvedValue({
     _count: 0,
     _max: { estimatedWaitMinutes: null },
@@ -161,6 +168,41 @@ describe("venueGroupTonightService", () => {
     expect(mockReservationGroupBy.mock.calls[0]![0].where.date).toEqual(
       new Date("2026-07-10T00:00:00.000Z")
     );
+  });
+
+  it("counts a party seated well before its time, not one whose table others have (#14427)", async () => {
+    const now = new Date("2026-06-15T22:20:00.000Z");
+    const inMinutes = (minutes: number) => new Date(now.getTime() + minutes * 60_000);
+    mockVenueMembershipFindMany.mockResolvedValueOnce([{ venueId: VENUE_ALPHA.id }]);
+    setupVenueLookup([VENUE_ALPHA]);
+    mockReservationAggregate.mockResolvedValue({ _sum: { partySize: 2 } });
+    const early = { startTime: inMinutes(40), endTime: inMinutes(130), combination: null };
+    mockReservationFindMany.mockResolvedValue([
+      { ...early, id: "sat", tableId: "t1", partySize: 6 },
+      { ...early, id: "due", tableId: "t2", partySize: 3 },
+    ]);
+    mockTableFindMany.mockResolvedValue([
+      { id: "t1", status: "OCCUPIED" },
+      { id: "t2", status: "OCCUPIED" },
+    ]);
+    mockTableEventFindMany.mockResolvedValue([
+      { tableId: "t1", reservationId: "sat", toStatus: "OCCUPIED", createdAt: inMinutes(-1) },
+      { tableId: "t2", reservationId: null, toStatus: "OCCUPIED", createdAt: inMinutes(-5) },
+    ]);
+
+    const result = await venueGroupTonightService.getGroupTonight({
+      groupId: "group-1",
+      userSub: "auth0|owner",
+      now,
+    });
+
+    expect(result.kind === "ok" && result.data.venues[0]?.seatedCovers).toBe(8);
+    expect(mockReservationFindMany.mock.calls[0]![0].where).toMatchObject({
+      venueId: VENUE_ALPHA.id,
+      status: "CONFIRMED",
+      table: { status: "OCCUPIED" },
+      startTime: { gt: inMinutes(15) },
+    });
   });
 
   it("returns forbidden without touching RLS tables when caller has zero venue memberships", async () => {
