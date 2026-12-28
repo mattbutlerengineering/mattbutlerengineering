@@ -173,6 +173,13 @@ describe("AvailabilityBlocksPage", () => {
     });
   });
 
+  it("moves the end along when the start passes it (#14502)", () => {
+    renderPage();
+    fireEvent.click(screen.getByRole("button", { name: "Add block" }));
+    fireEvent.change(screen.getByLabelText("Starts on"), { target: { value: "2027-08-02" } });
+    expect(screen.getByLabelText("Ends on")).toHaveValue("2027-08-02");
+  });
+
   it("shows ADR-044 conflict recovery for same-target block_conflict", async () => {
     renderPage();
     fireEvent.click(screen.getByRole("button", { name: "Add block" }));

@@ -892,7 +892,11 @@ export function AvailabilityBlocksPage() {
                     label={t("availabilityV2.blocks.startsOn")}
                     type="date"
                     value={draft.startsOn}
-                    onChange={(e) => setDraft({ ...draft, startsOn: e.target.value })}
+                    onChange={(e) => {
+                      const startsOn = e.target.value;
+                      const endsOn = draft.endsOn < startsOn ? startsOn : draft.endsOn;
+                      setDraft({ ...draft, startsOn, endsOn });
+                    }}
                   />
                   {!draft.untilReopen && (
                     <Input
