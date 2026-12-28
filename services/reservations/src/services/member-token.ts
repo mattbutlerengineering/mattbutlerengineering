@@ -3,7 +3,6 @@ import { getManageTokenConfig } from "../config/manage-token.js";
 import { secureCompareHex } from "../lib/secure-compare.js";
 import { prisma } from "./database.js";
 import { runWithVenueContext } from "./venue-context-store.js";
-import { sameEmail } from "./email-match.js";
 
 const TOKEN_SECRET = getManageTokenConfig({
   nodeEnv: process.env.NODE_ENV,
@@ -68,7 +67,7 @@ export async function verifyMemberToken(
         where: {
           venueId,
           status: "ACTIVE",
-          guest: { email: sameEmail(email) },
+          guest: { email: { equals: email, mode: "insensitive" } },
         },
         select: { id: true },
       })

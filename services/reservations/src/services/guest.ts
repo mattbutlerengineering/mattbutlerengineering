@@ -21,7 +21,6 @@ import { assessGuestReliability } from "./guest-reliability.js";
 import { normalizeGuestPhone } from "./guest-phone.js";
 import { getCurrentVenueId } from "./venue-context-store.js";
 import type { GuestExportRecord } from "./guest-export.js";
-import { sameEmail } from "./email-match.js";
 
 const EXPORT_BATCH_SIZE = 500;
 
@@ -161,7 +160,7 @@ async function findGuestByContact(
   return (
     (data.email
       ? await prisma.guest.findFirst({
-          where: { venueId, email: sameEmail(data.email) },
+          where: { venueId, email: { equals: data.email, mode: "insensitive" } },
         })
       : null) ??
     (phone
@@ -270,7 +269,7 @@ export const guestService = {
   // same guest, not a stranger.
   async findByEmail(venueId: string, email: string): Promise<Guest | null> {
     const guest = await prisma.guest.findFirst({
-      where: { venueId, email: sameEmail(email) },
+      where: { venueId, email: { equals: email, mode: "insensitive" } },
     });
     return guest ? mapPrismaGuest(guest) : null;
   },

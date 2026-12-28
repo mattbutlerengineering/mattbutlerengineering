@@ -21,7 +21,6 @@ import {
   SYSTEM_ACTOR,
   type ReservationEventActor,
 } from "./reservation-events.js";
-import { sameEmail } from "./email-match.js";
 
 export interface ConfirmHoldInput {
   holdId: string;
@@ -100,7 +99,7 @@ async function memberWindowRefusal(venueId: string, guestEmail: string): Promise
   const memberBookings = {
     venueId,
     memberWindow: true,
-    guestEmail: sameEmail(email),
+    guestEmail: { equals: email, mode: "insensitive" as const },
   };
 
   const [venue, guest, weekly, cancelled] = await Promise.all([

@@ -5483,24 +5483,6 @@
       "feedback": "Comentarios del invitado",
       "reservationEvents": "Eventos de la reservación",
       "tableEvents": "Eventos de la mesa",
-      "events": {
-        "created": "Reservada",
-        "statusChanged": "Cambio de estado",
-        "cancelled": "Cancelada",
-        "noShow": "No se presentó",
-        "moved": "Movida",
-        "updated": "Actualizada",
-        "depositTransition": "Cambio en el depósito",
-        "transitionRejected": "Cambio rechazado",
-        "guestSignal": "El cliente envió un aviso"
-      },
-      "waitlistStatus": {
-        "waiting": "en espera",
-        "notified": "avisado",
-        "seated": "sentado",
-        "expired": "vencido",
-        "cancelled": "cancelado"
-      },
       "tableChange": "{{from}} a {{to}}",
       "waitlist": "Lista de espera",
       "waitlistEntry": "Grupo de {{size}}, {{status}}",

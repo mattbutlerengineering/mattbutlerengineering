@@ -4,7 +4,6 @@ import { getManageTokenConfig } from "../config/manage-token.js";
 import { assumeAppRole } from "./assume-app-role.js";
 import { prisma } from "./database.js";
 import { runWithVenueContext } from "./venue-context-store.js";
-import { sameEmail } from "./email-match.js";
 
 /**
  * Multi-Venue Group Command Center [6/8] (#13703):
@@ -286,7 +285,7 @@ export async function lookupSiblingGroupRecognition(input: {
       prisma.guest.findFirst({
         where: {
           venueId: sibling.id,
-          email: sameEmail(normalizedEmail),
+          email: { equals: normalizedEmail, mode: "insensitive" },
         },
         select: {
           dietaryRestrictions: true,
