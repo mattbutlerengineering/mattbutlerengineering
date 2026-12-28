@@ -9,8 +9,15 @@ import {
   Text,
   useMotionPreset,
 } from "@mattbutlerengineering/rialto";
-import type { PublicGuestBotResponse, PublicGuestBotSlotChip } from "@mbe/types";
+import {
+  PUBLIC_GUEST_BOT_MAX_ASSISTANT_CHARS,
+  type PublicGuestBotResponse,
+  type PublicGuestBotSlotChip,
+} from "@mbe/types";
 import styles from "./GuestConciergeSheet.module.css";
+
+/** Odd, so that the turns sent start and end with a question; the server takes at most eight. */
+const MAX_SENT_TURNS = 7;
 
 interface Turn {
   readonly id: string;
@@ -117,9 +124,12 @@ export function GuestConciergeSheet({
           headers: { "Content-Type": "application/json" },
           signal: controller.signal,
           body: JSON.stringify({
-            messages: nextTurns.slice(-8).map((turn) => ({
+            messages: nextTurns.slice(-MAX_SENT_TURNS).map((turn) => ({
               role: turn.role,
-              content: turn.content,
+              content:
+                turn.role === "assistant"
+                  ? turn.content.slice(0, PUBLIC_GUEST_BOT_MAX_ASSISTANT_CHARS)
+                  : turn.content,
             })),
             locale: i18n.language,
             ...(defaultDate ? { date: defaultDate } : {}),
