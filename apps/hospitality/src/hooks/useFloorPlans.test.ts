@@ -9,6 +9,7 @@ import {
   useBulkUpdatePositions,
   useAddTable,
   useUpdateTable,
+  useDeleteTable,
   useDeleteFloorPlan,
 } from "./useFloorPlans.js";
 import type { FloorPlan } from "@mbe/types";
@@ -35,6 +36,7 @@ vi.mock("./useApiClient.js", () => ({
     tables: {
       create: mockCreateTable,
       update: mockUpdateTable,
+      delete: vi.fn().mockResolvedValue(undefined),
     },
   }),
 }));
@@ -255,6 +257,32 @@ describe("floor-plan mutations invalidate the cached useFloorPlan entry", () => 
     await result.current.mutateAsync({ name: "T1", capacity: 2, floorPlanId: "fp-1" });
 
     expect(queryClient.getQueryState(detailKey)?.isInvalidated).toBe(true);
+  });
+});
+
+describe("table edits", () => {
+  it("re-read the tables other screens offer (#14331)", async () => {
+    mockCreateTable.mockResolvedValue({ id: "t-1" });
+    mockUpdateTable.mockResolvedValue({ id: "t-1" });
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const wrapper = ({ children }: { children: ReactNode }) =>
+      createElement(QueryClientProvider, { client: queryClient }, children);
+    const tablesKey = ["tables", { venueId: "venue-1" }];
+    const { result } = renderHook(
+      () => ({ add: useAddTable(), update: useUpdateTable(), remove: useDeleteTable() }),
+      { wrapper }
+    );
+    const edits = [
+      () => result.current.add.mutateAsync({ name: "T1", capacity: 2, floorPlanId: "fp-1" }),
+      () => result.current.update.mutateAsync({ tableId: "t-1", changes: { capacity: 4 } }),
+      () => result.current.remove.mutateAsync("t-1"),
+    ];
+    for (const edit of edits) {
+      queryClient.setQueryData(tablesKey, []);
+      expect(queryClient.getQueryState(tablesKey)?.isInvalidated).toBe(false);
+      await edit();
+      expect(queryClient.getQueryState(tablesKey)?.isInvalidated).toBe(true);
+    }
   });
 });
 

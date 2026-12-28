@@ -34,7 +34,11 @@ vi.mock("./database.js", () => ({
 }));
 
 const mockCurrentServiceDay = vi.hoisted(() => vi.fn());
-vi.mock("./current-service-day.js", () => ({ currentServiceDay: mockCurrentServiceDay }));
+const LIST_BEGAN = new Date("2026-06-01T04:00:00Z");
+vi.mock("./current-service-day.js", () => ({
+  currentServiceDay: mockCurrentServiceDay,
+  serviceDayStart: vi.fn(async () => LIST_BEGAN),
+}));
 
 import { venueLocalDateString } from "./slot-rules.js";
 import { venueGroupTonightService } from "./venue-group-tonight.js";
@@ -248,6 +252,7 @@ describe("venueGroupTonightService", () => {
     );
 
     mockWaitlistAggregate.mockImplementation(async ({ where }: { where: { venueId: string } }) => {
+      expect(where).toMatchObject({ createdAt: { gte: LIST_BEGAN } });
       observedContexts.push({
         op: "waitlistEntry.aggregate",
         venueId: getCurrentVenueId(),

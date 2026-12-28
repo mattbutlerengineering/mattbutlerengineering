@@ -1,5 +1,6 @@
 import { useState, useCallback, useRef } from "react";
 import { useNavigate } from "react-router";
+import { useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
 import {
@@ -23,6 +24,7 @@ import {
   type NewFloorPlanRequest,
 } from "../components/floor-plan";
 import { useFloorPlans, useCloneFloorPlan, useDeleteFloorPlan } from "../hooks/useFloorPlans.js";
+import { TABLES_QUERY_KEY } from "../hooks/useTables.js";
 import { useApiClient } from "../hooks/useApiClient.js";
 import { useVenueFormat } from "../hooks/useVenueFormat.js";
 import { ChipBeside } from "../resource-identity/ChipBeside.js";
@@ -77,6 +79,7 @@ export function FloorPlansPage() {
     currencyCode: selectedVenue?.currencyCode ?? "USD",
   });
   const api = useApiClient();
+  const queryClient = useQueryClient();
   const [showNewDialog, setShowNewDialog] = useState(false);
   const [liveMessage, setLiveMessage] = useState("");
   const [actionFailure, setActionFailure] = useState<ActionFailure | null>(null);
@@ -97,8 +100,16 @@ export function FloorPlansPage() {
   // Blank creates the plan and stops; a template goes on to add its sections
   // and tables — all through the ordinary floor-plan, section and table routes.
   const handleCreate = useCallback(
-    async (request: NewFloorPlanRequest) => createFloorPlanFromTemplate(api, request),
-    [api]
+    async (request: NewFloorPlanRequest) => {
+      try {
+        return await createFloorPlanFromTemplate(api, request);
+      } finally {
+        // Also after a failure: a template that stopped partway has already made the plan.
+        void refetch();
+        void queryClient.invalidateQueries({ queryKey: [TABLES_QUERY_KEY] });
+      }
+    },
+    [api, refetch, queryClient]
   );
 
   const handleClone = useCallback(

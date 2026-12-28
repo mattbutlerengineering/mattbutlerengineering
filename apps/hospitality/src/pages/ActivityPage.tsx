@@ -464,7 +464,8 @@ export function ActivityPage() {
                 const exactTime = formatInstant(
                   item.occurredAt,
                   { hour: "numeric", minute: "2-digit" },
-                  locale
+                  locale,
+                  timeZone
                 );
                 const relTime = formatRelativeTime(item.occurredAt, now, locale);
                 return (

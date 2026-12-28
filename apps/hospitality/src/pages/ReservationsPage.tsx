@@ -84,17 +84,19 @@ function ReservationsLoadingRows() {
  * venue's tables query by id covers the (common) shape where the list
  * endpoint doesn't hydrate the relation. Never falls through to the raw
  * `tableId` — that's the recognition failure this resolver exists to fix.
+ * A party on joined tables names each of them, its own first.
  */
 function resolveTableName(
   reservation: Reservation,
   tablesById: Map<string, Table>,
   t: TFunction
 ): string {
-  return (
-    reservation.table?.name ??
-    tablesById.get(reservation.tableId)?.name ??
-    t("reservations.tableUnavailable")
-  );
+  const joinedIds = (reservation.combinedTableIds ?? []).filter((id) => id !== reservation.tableId);
+  const names = [
+    reservation.table?.name ?? tablesById.get(reservation.tableId)?.name,
+    ...joinedIds.map((id) => tablesById.get(id)?.name),
+  ].filter(Boolean);
+  return names.join(" + ") || t("reservations.tableUnavailable");
 }
 
 /* ── Relative time formatter ────────────────── */
