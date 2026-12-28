@@ -70,7 +70,7 @@ function floorPlanQueryKey(id: string | undefined): readonly unknown[] {
 /* ── useCloneFloorPlan mutation ──────────────────────── */
 
 export const useCloneFloorPlan = createMutationHook<string, FloorPlan>({
-  invalidateKeys: FLOOR_PLANS_QUERY_KEY,
+  invalidateKeys: [FLOOR_PLANS_QUERY_KEY, TABLE_COMBINATIONS_QUERY_KEY],
   mutationFn: (api, id) => api.floorPlans.clone(id),
 });
 

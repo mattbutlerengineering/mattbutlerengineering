@@ -1446,8 +1446,8 @@
       "CANCELLED": "Cancelled"
     },
     "search": {
-      "label": "Search by guest name",
-      "placeholder": "Search by guest name..."
+      "label": "Search by name, email or phone",
+      "placeholder": "Name, email or phone..."
     },
     "filterDate": "Filter by date",
     "newReservation": "New reservation",

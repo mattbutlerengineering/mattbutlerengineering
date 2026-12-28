@@ -143,8 +143,10 @@ function BriefingCard({ entry }: { entry: BriefingEntry }) {
   const fmt = useVenueFormat();
   const { t, i18n } = useTranslation();
   const requestsLabelId = useId();
+  const profileNotesLabelId = useId();
   const { guest } = entry;
   const requests = specialRequestsText(entry.notes);
+  const profileNotes = specialRequestsText(guest?.notes);
   const tableNames = entry.joinedTableNames ?? (entry.table ? [entry.table.name] : []);
   const visitNumber = thisVisitNumber(guest, entry.status);
   const segmentLabel = guest ? getSegmentLabel(guest.visitCount, guest.tags) : null;
@@ -219,6 +221,17 @@ function BriefingCard({ entry }: { entry: BriefingEntry }) {
             </Text>
             <Text variant="caption" color="primary" dir="auto" className={styles.requests}>
               {requests}
+            </Text>
+          </Stack>
+        )}
+
+        {profileNotes !== null && profileNotes !== requests && (
+          <Stack gap="2xs" role="group" aria-labelledby={profileNotesLabelId}>
+            <Text id={profileNotesLabelId} variant="label" color="secondary">
+              {t("crm.drawer.notes")}
+            </Text>
+            <Text variant="caption" color="primary" dir="auto" className={styles.requests}>
+              {profileNotes}
             </Text>
           </Stack>
         )}

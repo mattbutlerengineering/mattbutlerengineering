@@ -1,6 +1,11 @@
 import { useMemo } from "react";
+import { phoneSearchForms } from "@mbe/types";
 import type { Reservation, ReservationStatus } from "@mbe/types";
+import { searchText } from "../utils/search-text.js";
 import { useReservations } from "./useReservations.js";
+
+/** Text that can only be a phone number, or part of one. A pasted number may use any dash. */
+const PHONE_TEXT = /^[\d\s()+./\p{Pd}]+$/u;
 
 /* ── Types ───────────────────────────────────────────── */
 
@@ -74,12 +79,16 @@ export function useReservationDisplay({
 
     const trimmed = searchQuery.trim();
     if (trimmed) {
-      const q = trimmed.toLowerCase();
-      result = result.filter(
-        (r) =>
-          (r.guestName ?? "").toLowerCase().includes(q) ||
-          (r.guestEmail ?? "").toLowerCase().includes(q)
-      );
+      const q = searchText(trimmed);
+      const phoneForms = PHONE_TEXT.test(trimmed) ? phoneSearchForms(trimmed) : [];
+      result = result.filter((r) => {
+        const phoneDigits = r.guestPhone?.replace(/\D/g, "") ?? "";
+        return (
+          searchText(r.guestName ?? "").includes(q) ||
+          searchText(r.guestEmail ?? "").includes(q) ||
+          phoneForms.some((form) => phoneDigits.includes(form))
+        );
+      });
     }
 
     return result;

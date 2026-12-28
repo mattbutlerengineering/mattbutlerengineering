@@ -20,6 +20,7 @@ import { buildGuestUpdateData } from "./guest-identity.js";
 import { assessGuestReliability } from "./guest-reliability.js";
 import { findGuestIdByOldPhone } from "./guest-old-phone.js";
 import { normalizeGuestPhone } from "./guest-phone.js";
+import { guestTextMatch } from "./guest-search-text.js";
 import { getCurrentVenueId } from "./venue-context-store.js";
 import type { GuestExportRecord } from "./guest-export.js";
 import { sameEmail } from "./email-match.js";
@@ -502,22 +503,12 @@ export const guestService = {
     const where: Prisma.GuestWhereInput = { venueId };
 
     // Text search on name, email, phone
-    const conditions: Record<string, unknown>[] = [];
+    const conditions: Prisma.GuestWhereInput[] = [];
 
-    if (query) {
-      // Stored phones are digits-only (+ kept), so match the typed digits too.
-      const phoneDigits = query.replace(/\D/g, "");
-      conditions.push({
-        OR: [
-          { name: { contains: query, mode: "insensitive" } },
-          { email: { contains: query, mode: "insensitive" } },
-          { phone: { contains: query } },
-          ...(phoneDigits.length >= 3 && phoneDigits !== query
-            ? [{ phone: { contains: phoneDigits } }]
-            : []),
-        ],
-      });
-    }
+    const textMatch = query
+      ? await guestTextMatch(query, venueId, (work) => inVenueTransaction(prisma, venueId, work))
+      : null;
+    if (textMatch) conditions.push(textMatch);
 
     // Filter by tags (JSON array contains)
     if (tags && tags.length > 0) {

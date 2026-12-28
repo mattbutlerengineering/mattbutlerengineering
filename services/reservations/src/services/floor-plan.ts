@@ -21,6 +21,14 @@ import { materialiseSectionBlocks, type AvailabilityActor } from "./section-clos
 import { inVenueTransaction } from "./in-venue-transaction.js";
 import { upcomingReservationWhere } from "./upcoming-reservation.js";
 
+/** Prisma reports a deadlock as P2034, but one in a raw query only by its Postgres code. */
+function isDeadlock(err: unknown): boolean {
+  if (!(err instanceof Prisma.PrismaClientKnownRequestError)) return false;
+  const adapterError = err.meta?.driverAdapterError as
+    { cause?: { originalCode?: unknown } } | undefined;
+  return err.code === "P2034" || adapterError?.cause?.originalCode === "40P01";
+}
+
 type PrismaFloorPlan = {
   id: string;
   venueId: string;
@@ -96,6 +104,59 @@ export function venueUniqueNames(
 export type FloorPlanDeleteOutcome =
   "deleted" | "archived" | "active" | "has_upcoming" | "in_use" | "not_found";
 
+/**
+ * Turns the venue's active plan off, so the caller can turn another on. Locks the venue first: two
+ * people switching at once would otherwise not see each other's change, leave both plans active and
+ * have online booking sell both rooms (#14579).
+ */
+async function deactivatePlans(tx: Prisma.TransactionClient, venueId: string): Promise<void> {
+  await tx.$executeRaw`SELECT 1 FROM venues WHERE id = ${venueId} FOR NO KEY UPDATE`;
+  await tx.floorPlan.updateMany({
+    where: { venueId, isActive: true },
+    data: { isActive: false },
+  });
+}
+
+/**
+ * Copies the joins (table combinations) between a cloned plan's tables onto the copy's own tables,
+ * or large parties could not book once the copy is active (#14578). A join that also uses a table
+ * of another plan stays with the source.
+ */
+async function cloneTableCombinations(
+  tx: Prisma.TransactionClient,
+  venueId: string,
+  copyIdOf: ReadonlyMap<string, string>,
+  tablesInService: boolean
+): Promise<void> {
+  const combinations = await tx.tableCombination.findMany({
+    where: { venueId },
+    include: { members: { select: { tableId: true } } },
+    orderBy: { name: "asc" },
+  });
+  const onPlan = combinations.filter(
+    (c) => c.members.length > 0 && c.members.every((m) => copyIdOf.has(m.tableId))
+  );
+  const names = venueUniqueNames(
+    onPlan.map((c) => c.name),
+    combinations.map((c) => c.name),
+    (name, n) => `${name}-${n}`
+  );
+  for (const [i, combination] of onPlan.entries()) {
+    await tx.tableCombination.create({
+      data: {
+        venueId,
+        name: names[i]!,
+        minSeats: combination.minSeats,
+        maxSeats: combination.maxSeats,
+        isActive: tablesInService && combination.isActive,
+        members: {
+          create: combination.members.map((m) => ({ venueId, tableId: copyIdOf.get(m.tableId)! })),
+        },
+      },
+    });
+  }
+}
+
 export const floorPlanService = {
   async list(page: number, limit: number, venueId?: string): Promise<PaginatedResponse<FloorPlan>> {
     const where = { archivedAt: null, ...(venueId ? { venueId } : {}) };
@@ -167,7 +228,7 @@ export const floorPlanService = {
   },
 
   async create(data: CreateFloorPlanRequest): Promise<FloorPlan> {
-    const floorPlan = await prisma.floorPlan.create({
+    const args = {
       data: {
         venueId: data.venueId,
         name: data.name,
@@ -175,7 +236,13 @@ export const floorPlanService = {
         layoutJson: data.layoutJson as unknown as Prisma.InputJsonValue,
       },
       include: { tables: true },
-    });
+    };
+    const floorPlan = data.isActive
+      ? await inVenueTransaction(prisma, data.venueId, async (tx) => {
+          await deactivatePlans(tx, data.venueId);
+          return tx.floorPlan.create(args);
+        })
+      : await prisma.floorPlan.create(args);
     return mapPrismaFloorPlan(floorPlan);
   },
 
@@ -274,6 +341,17 @@ export const floorPlanService = {
             shapeMetadata: t.shapeMetadata as Prisma.InputJsonValue,
           })),
         });
+        const copies = await tx.table.findMany({
+          where: { floorPlanId: newFloorPlan.id },
+          select: { id: true, name: true },
+        });
+        const copyIdByName = new Map(copies.map((t) => [t.name, t.id]));
+        await cloneTableCombinations(
+          tx,
+          source.venueId,
+          new Map(source.tables.map((t, i) => [t.id, copyIdByName.get(copyNames[i]!)!])),
+          venueHasActivePlan
+        );
       }
 
       return tx.floorPlan.findUnique({
@@ -296,10 +374,21 @@ export const floorPlanService = {
         updateData.layoutJson = data.layoutJson as unknown as Prisma.InputJsonValue;
       }
 
-      const floorPlan = await prisma.floorPlan.update({
+      const args = {
         where: { id, archivedAt: null },
         data: updateData,
         include: { tables: true },
+      };
+      if (!data.isActive) return mapPrismaFloorPlan(await prisma.floorPlan.update(args));
+
+      const found = await prisma.floorPlan.findFirst({
+        where: { id, archivedAt: null },
+        select: { venueId: true },
+      });
+      if (!found) return null;
+      const floorPlan = await inVenueTransaction(prisma, found.venueId, async (tx) => {
+        await deactivatePlans(tx, found.venueId);
+        return tx.floorPlan.update(args);
       });
       return mapPrismaFloorPlan(floorPlan);
     } catch (err: unknown) {
@@ -329,6 +418,9 @@ export const floorPlanService = {
 
     try {
       return await inVenueTransaction(prisma, venueId, async (tx) => {
+        // The venue first, as `setActive` does, or the two would deadlock (#14579). At the strength
+        // `materialiseSectionBlocks` takes below.
+        await tx.$executeRaw`SELECT 1 FROM venues WHERE id = ${venueId} FOR UPDATE`;
         // Lock the plan row so a concurrent activate cannot slip in between
         // the active check and the delete.
         const [plan] = await tx.$queryRaw<Array<{ isActive: boolean; archivedAt: Date | null }>>`
@@ -365,6 +457,13 @@ export const floorPlanService = {
             now: new Date(),
             actor,
           });
+          // Joins between these tables go with them, as a copied plan brings its own (#14578).
+          await tx.tableCombination.deleteMany({
+            where: {
+              venueId,
+              members: { some: {}, every: { tableId: { in: tableIds } } },
+            },
+          });
           // Tables joined to one of these no longer join, as when a table is deleted on its own.
           await tx.tableCombination.updateMany({
             where: { members: { some: { tableId: { in: tableIds } } } },
@@ -397,8 +496,9 @@ export const floorPlanService = {
       });
     } catch (err: unknown) {
       // A booking or hold committed on one of the tables after the history
-      // check: the RESTRICT FK refuses the delete. Never surface the raw error.
-      if (isPrismaForeignKeyViolation(err)) return "in_use";
+      // check: the RESTRICT FK refuses the delete. Or one deadlocked with it, as a walk-in locks its
+      // table before the venue (#14579). Never surface the raw error.
+      if (isPrismaForeignKeyViolation(err) || isDeadlock(err)) return "in_use";
       throw err;
     }
   },
@@ -406,11 +506,7 @@ export const floorPlanService = {
   async setActive(id: string, venueId: string): Promise<FloorPlan | null> {
     try {
       const floorPlan = await inVenueTransaction(prisma, venueId, async (tx) => {
-        await tx.floorPlan.updateMany({
-          where: { venueId, isActive: true },
-          data: { isActive: false },
-        });
-
+        await deactivatePlans(tx, venueId);
         return tx.floorPlan.update({
           where: { id, archivedAt: null },
           data: { isActive: true },

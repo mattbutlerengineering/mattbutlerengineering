@@ -280,6 +280,7 @@ export { toDateString } from "./date.js";
 // Party-fits-table rule (shared by server availability and client seating)
 export type { PartyFitTable } from "./party-fit.js";
 export { partyFitsTable, tableMaxCovers } from "./party-fit.js";
+export { phoneSearchForms } from "./phone-search.js";
 
 // "Add a seating at X" what-if over the Lost Demand Ledger (#9486)
 export type { CandidateSeating } from "./lost-demand-what-if.js";

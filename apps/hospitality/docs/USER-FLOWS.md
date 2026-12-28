@@ -141,7 +141,7 @@ Reservation can be viewed, edited, seated, cancelled, and completed. All state c
 ### Steps
 
 1. Navigate to Guests page (or use ⌘K → "Go to Guests")
-2. Search by guest name or email
+2. Search by guest name, email or phone
 3. Click guest → Detail drawer shows visit history, tags, notes, lifetime value
 4. Host greets guest by name, notes preferences (e.g., "prefers booth, allergic to shellfish")
 5. If new guest, clicks "Add Guest" → enters name, email, phone, tags

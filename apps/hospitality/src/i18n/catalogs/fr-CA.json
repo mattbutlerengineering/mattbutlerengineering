@@ -1479,8 +1479,8 @@
       "CANCELLED": "Annulées"
     },
     "search": {
-      "label": "Rechercher par nom de client",
-      "placeholder": "Rechercher par nom de client..."
+      "label": "Rechercher par nom, courriel ou téléphone",
+      "placeholder": "Nom, courriel ou téléphone..."
     },
     "filterDate": "Filtrer par date",
     "newReservation": "Nouvelle réservation",
