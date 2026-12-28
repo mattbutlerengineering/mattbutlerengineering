@@ -19,6 +19,7 @@ import { currentServiceDate } from "../utils/current-service-date.js";
 import { describeApiError } from "../lib/describe-api-error.js";
 import { formatInstant, resolveTimeZone } from "../utils/format.js";
 import { serviceMinuteOf } from "../utils/service-day.js";
+import { KpiStat } from "./KpiStat.js";
 import styles from "./CommandPalette.module.css";
 
 /** Maximum online pause duration accepted by the quick command (12 hours). */
@@ -78,12 +79,13 @@ function todayInZone(timeZone: string | undefined): string {
   );
 }
 
+/** A `null` figure is one whose read failed: shown as unknown, never as 0. */
 interface TonightSummaryState {
   readonly kind: "tonight";
-  readonly covers: number;
-  readonly bookings: number;
-  readonly openTables: number;
-  readonly waiting: number;
+  readonly covers: number | null;
+  readonly bookings: number | null;
+  readonly openTables: number | null;
+  readonly waiting: number | null;
 }
 
 interface PauseConfirmState {
@@ -178,13 +180,16 @@ export function CommandPalette({
       toast({ title: describeApiError(briefingRes.reason, t).detail, variant: "error" });
       return;
     }
-    const briefing = briefingRes.status === "fulfilled" ? briefingRes.value : [];
-    const tables = tablesRes.status === "fulfilled" ? tablesRes.value.data : [];
-    const waitlist = waitlistRes.status === "fulfilled" ? waitlistRes.value : [];
-    const covers = briefing.reduce((sum, entry) => sum + entry.partySize, 0);
-    const openTables = tables.filter((tbl) => tbl.status === "AVAILABLE").length;
-    const waiting = waitlist.filter((w) => ACTIVE_WAITLIST.has(w.status)).length;
-    setActiveCard({ kind: "tonight", covers, bookings: briefing.length, openTables, waiting });
+    const briefing = briefingRes.status === "fulfilled" ? briefingRes.value : null;
+    const tables = tablesRes.status === "fulfilled" ? tablesRes.value.data : null;
+    const waitlist = waitlistRes.status === "fulfilled" ? waitlistRes.value : null;
+    setActiveCard({
+      kind: "tonight",
+      covers: briefing?.reduce((sum, entry) => sum + entry.partySize, 0) ?? null,
+      bookings: briefing?.length ?? null,
+      openTables: tables?.filter((tbl) => tbl.status === "AVAILABLE").length ?? null,
+      waiting: waitlist?.filter((w) => ACTIVE_WAITLIST.has(w.status)).length ?? null,
+    });
   }, [api, selectedVenue, t, toast]);
 
   const runCleanTable = useCallback(
@@ -421,20 +426,16 @@ export function CommandPalette({
         >
           <div className={styles.statsGrid}>
             <div className={styles.statCell}>
-              <Text className={styles.statLabel}>{t("commandPalette.covers")}</Text>
-              <Text className={styles.statValue}>{activeCard.covers}</Text>
+              <KpiStat label={t("commandPalette.covers")} value={activeCard.covers} />
             </div>
             <div className={styles.statCell}>
-              <Text className={styles.statLabel}>{t("commandPalette.bookings")}</Text>
-              <Text className={styles.statValue}>{activeCard.bookings}</Text>
+              <KpiStat label={t("commandPalette.bookings")} value={activeCard.bookings} />
             </div>
             <div className={styles.statCell}>
-              <Text className={styles.statLabel}>{t("commandPalette.openTables")}</Text>
-              <Text className={styles.statValue}>{activeCard.openTables}</Text>
+              <KpiStat label={t("commandPalette.openTables")} value={activeCard.openTables} />
             </div>
             <div className={styles.statCell}>
-              <Text className={styles.statLabel}>{t("commandPalette.waiting")}</Text>
-              <Text className={styles.statValue}>{activeCard.waiting}</Text>
+              <KpiStat label={t("commandPalette.waiting")} value={activeCard.waiting} />
             </div>
           </div>
         </Dialog>
