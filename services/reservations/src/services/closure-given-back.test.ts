@@ -241,6 +241,80 @@ describe("givenBackGuestsV2", () => {
     });
   });
 
+  describe("a venue-wide block edited to close one service or section (#14293)", () => {
+    const base = {
+      startsOn: "2026-12-24",
+      endsOn: "2026-12-24",
+      repeatWeekdays: [],
+      excludedDates: [] as string[],
+      window: null,
+      source: "manual" as const,
+    };
+    const venue: AvailabilityBlock = { ...base, id: "b1", targetKind: "venue" };
+    const seating = { version: 1 as const, interval: 30 };
+    const service = (id: string, opensAt: number, closesAt: number) =>
+      [0, 1, 2, 3, 4, 5, 6].map((weekday) => ({
+        id: `wss-${id}-${weekday}`,
+        weeklyScheduleId: "ws",
+        venueServiceId: id,
+        weekday,
+        opensAt,
+        lastSeatingAt: closesAt - 60,
+        closesAt,
+        seating,
+        bookingTypes: ["online" as const, "phone" as const],
+      }));
+    const config = {
+      venueServices: [
+        { id: "lunch", name: "Lunch", position: 0 },
+        { id: "dinner", name: "Dinner", position: 1 },
+      ],
+      weeklySchedules: [{ id: "ws", name: "Regular", isDefault: true }],
+      weeklyScheduleServices: [...service("lunch", 660, 840), ...service("dinner", 1020, 1380)],
+      dateExceptions: [],
+      availabilityBlocks: [venue],
+      availabilityBlockTables: [],
+    };
+    const told = (id: string, time: string, tableId: string) => ({
+      id,
+      reservation: {
+        date: new Date("2026-12-24T00:00:00Z"),
+        startTime: new Date(`2026-12-24T${time}:00Z`),
+        endTime: new Date(Date.parse(`2026-12-24T${time}:00Z`) + 60 * 60_000),
+        tableId,
+      },
+    });
+    const idsOf = async (next: Record<string, unknown>) => {
+      const findMany = vi
+        .fn()
+        .mockResolvedValue([
+          told("lunch-guest", "12:00", "t1"),
+          told("dinner-guest", "19:00", "t2"),
+        ]);
+      const found = await givenBackGuestsV2({ closureOutcome: { findMany } } as never, {
+        ...input(old, old),
+        stored: config as unknown as Parameters<typeof givenBackGuestsV2>[1]["stored"],
+        sectionMembership: new Map([["patio", ["t1"]]]),
+        replaced: { kind: "block", block: venue },
+        next: {
+          kind: "block",
+          block: { ...base, id: "b2", ...next } as unknown as AvailabilityBlock,
+        },
+      });
+      return found?.outcomeIds ?? null;
+    };
+
+    it("offers the notice only to guests whose service the new block no longer closes", async () => {
+      expect(await idsOf({ targetKind: "service", venueServiceId: "dinner" })).toEqual([
+        "lunch-guest",
+      ]);
+    });
+
+    it("offers it only to guests seated outside the section the new block closes", async () => {
+      expect(await idsOf({ targetKind: "section", sectionId: "patio" })).toEqual(["dinner-guest"]);
+    });
+  });
+
   it("asks nothing when the edit gives back no date", async () => {
     const findMany = vi.fn();
     const found = await givenBackGuestsV2(

@@ -2,9 +2,11 @@ import {
   addDays,
   blockCoversDate,
   localDateTimeOf,
+  resolveDayV2,
   stillClosedAfterReopenV2,
 } from "@mbe/availability";
 import type { AvailabilityBlock, AvailabilityConfigV2, ClosureTargetV2 } from "@mbe/types";
+import { normalizeConfigV2WithBlocks } from "./availability-config-plan-v2.js";
 import type { PrismaClient } from "../generated/prisma/index.js";
 import { toDbDate } from "./availability-config-shared.js";
 import { outcomeOwnerWhere } from "./closure-outcome-link.js";
@@ -100,6 +102,45 @@ function blockClosesBooking(
   return block.window.from < minute + length && minute < block.window.to;
 }
 
+type BookingSpan = { date: Date; startTime: Date; endTime: Date; tableId?: string | null };
+
+/**
+ * Whether a service or section block still closes this booking's own service or table. Other kinds
+ * are not judged per booking here, so they report `true`: the notice errs toward staying quiet.
+ */
+function blockTargetsBooking(
+  block: AvailabilityBlock,
+  booking: BookingSpan,
+  config: Partial<AvailabilityConfigV2>,
+  sectionMembership: ReadonlyMap<string, readonly string[]>,
+  timezone: string
+): boolean {
+  if (block.targetKind === "section")
+    return (
+      booking.tableId != null && !!sectionMembership.get(block.sectionId)?.includes(booking.tableId)
+    );
+  if (block.targetKind !== "service") return true;
+  const date = booking.date.toISOString().slice(0, 10);
+  const local = localDateTimeOf(booking.startTime, timezone);
+  const days = Math.round((Date.parse(local.date) - Date.parse(date)) / 86_400_000);
+  const minute = local.minute + days * 1440;
+  // Closures are left out: the question is which service the booking was in, not whether it is open.
+  const day = resolveDayV2(
+    {
+      timezone,
+      config: normalizeConfigV2WithBlocks({
+        ...(config as AvailabilityConfigV2),
+        availabilityBlocks: [],
+      }),
+    },
+    date
+  );
+  return day.services.some(
+    (sv) =>
+      sv.venueServiceId === block.venueServiceId && sv.opensAt <= minute && minute < sv.closesAt
+  );
+}
+
 /**
  * The cancelled guests on the dates `next` gives back whose booking has not started: exactly whom a
  * reopen notice reaches. A stretch another closure still closes in full is left out (#8006).
@@ -108,7 +149,10 @@ export async function givenBackGuestsV2(
   db: Db,
   input: {
     venueId: string;
-    stored: Pick<AvailabilityConfigV2, "dateExceptions" | "availabilityBlocks">;
+    stored: Pick<AvailabilityConfigV2, "dateExceptions" | "availabilityBlocks"> &
+      Partial<AvailabilityConfigV2>;
+    /** Section → tables, to place a booking inside or outside a section block (#14293). */
+    sectionMembership?: ReadonlyMap<string, readonly string[]>;
     replaced: ClosureTargetV2;
     next: ClosureTargetV2;
     today: string;
@@ -118,6 +162,7 @@ export async function givenBackGuestsV2(
   }
 ): Promise<GivenBackGuests | null> {
   const { venueId, stored, replaced, next, today, now, timezone } = input;
+  const sectionMembership = input.sectionMembership ?? new Map<string, readonly string[]>();
   const repRow = replaced.kind === "exception" ? replaced.exception : replaced.block;
   const nextRow = next.kind === "exception" ? next.exception : next.block;
   const found: { id: string; date: Date }[] = [];
@@ -125,6 +170,12 @@ export async function givenBackGuestsV2(
   // skipped dates can free one booking and not the next (#14280).
   const sameTarget =
     replaced.kind === "block" && next.kind === "block" && closesAsMuch(replaced.block, next.block);
+  // A venue-wide block edited to close only one service or section keeps closing the guests in it.
+  const narrowedFromVenue =
+    replaced.kind === "block" &&
+    next.kind === "block" &&
+    replaced.block.targetKind === "venue" &&
+    (next.block.targetKind === "service" || next.block.targetKind === "section");
   const pieces =
     opensAgain(replaced, next) || sameTarget ? [repRow] : givenBackPieces(repRow, nextRow);
   for (const piece of pieces) {
@@ -145,12 +196,31 @@ export async function givenBackGuestsV2(
           },
         },
       },
-      select: { id: true, reservation: { select: { date: true, startTime: true, endTime: true } } },
+      select: {
+        id: true,
+        reservation: { select: { date: true, startTime: true, endTime: true, tableId: true } },
+      },
     });
     const freed =
-      sameTarget && next.kind === "block"
-        ? rows.filter((r) => !blockClosesBooking(next.block, r.reservation, timezone))
-        : rows;
+      next.kind !== "block"
+        ? rows
+        : sameTarget
+          ? rows.filter((r) => !blockClosesBooking(next.block, r.reservation, timezone))
+          : narrowedFromVenue
+            ? rows.filter(
+                (r) =>
+                  !(
+                    blockClosesBooking(next.block, r.reservation, timezone) &&
+                    blockTargetsBooking(
+                      next.block,
+                      r.reservation,
+                      stored,
+                      sectionMembership,
+                      timezone
+                    )
+                  )
+              )
+            : rows;
     found.push(...freed.map((r) => ({ id: r.id, date: r.reservation.date })));
   }
   if (found.length === 0) return null;
