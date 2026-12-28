@@ -52,9 +52,9 @@ import {
   notExecuted,
   readFailure,
   refusalOf,
-  todayIn,
   type ApiClient,
 } from "./gen-tool-support.js";
+import { serviceDayFrom } from "../lib/tonight.js";
 import { runWrite, type WriteSpec } from "./gen-write-outcome.js";
 
 /**
@@ -240,9 +240,9 @@ function closeDates({ log, api, venueId, timeZone }: ToolContext) {
         async (steps) => {
           if (!venueId) return NO_VENUE;
           log.info({ venueId, scope }, "close_dates tool called");
-          const span = checkSpan(date, endDate, todayIn(timeZone));
-          if ("error" in span) return span;
           const state = await api.availability.getConfigV2(venueId);
+          const span = checkSpan(date, endDate, serviceDayFrom(state.config, timeZone, new Date()));
+          if ("error" in span) return span;
           const svc = scope === "service" ? resolveService(state.config, service!) : undefined;
           if (svc && "error" in svc) return svc;
           const closed = closedDays(state.config, svc?.id, span.from, span.to);
@@ -319,11 +319,15 @@ function setSpecialHours({ log, api, venueId, timeZone }: ToolContext) {
         async (steps) => {
           if (!venueId) return NO_VENUE;
           log.info({ venueId }, "set_special_hours tool called");
-          const span = checkSpan(date, undefined, todayIn(timeZone));
+          const state = await api.availability.getConfigV2(venueId);
+          const span = checkSpan(
+            date,
+            undefined,
+            serviceDayFrom(state.config, timeZone, new Date())
+          );
           if ("error" in span) return span;
           const hours = checkHours(times);
           if ("error" in hours) return hours;
-          const state = await api.availability.getConfigV2(venueId);
           if (hasSpecialHours(state.config, span.from)) {
             return {
               error: `${span.from} already has special hours. Change or remove them on the Availability page.`,
@@ -536,7 +540,7 @@ function listClosures({ log, api, venueId, timeZone }: ToolContext) {
             return undefined;
           }),
         ]);
-        const today = todayIn(timeZone);
+        const today = serviceDayFrom(state.config, timeZone, new Date());
         const targets: Array<{ id: string; startsOn: string; target: ClosureTargetV2 }> = [
           ...state.config.dateExceptions
             .filter(isLiveDatedException)

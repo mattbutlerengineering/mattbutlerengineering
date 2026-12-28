@@ -245,6 +245,23 @@ describe("schedule chat tools (ADR-041 V2)", () => {
       expect(api.availability.createClosureV2).not.toHaveBeenCalled();
     });
 
+    it("may start on the coming evening after midnight (#14394)", async () => {
+      // 00:30 on Thursday Oct 29, with Wednesday's service running to 2 AM.
+      vi.setSystemTime(new Date("2026-10-29T00:30:00Z"));
+      api.availability.getConfigV2.mockResolvedValue(
+        configState(lunchRows(ALL_DAYS, { lastSeatingAt: 1500, closesAt: 1560 }))
+      );
+
+      await confirmed("close_repeating_days", {
+        ...input,
+        weekdays: ["Thursday"],
+        from: "2026-10-29",
+        to: "2026-11-30",
+      });
+
+      expect(api.availability.createClosureV2).toHaveBeenCalledTimes(1);
+    });
+
     it("rejects an unknown service and an unknown weekday", async () => {
       const unknownService = await confirmed("close_repeating_days", {
         ...input,
