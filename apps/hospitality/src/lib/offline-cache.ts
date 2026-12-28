@@ -37,6 +37,8 @@ interface FloorPlanCacheEntry {
   venueId: string;
   date: string;
   snapshot: FloorPlanSnapshot;
+  /** Epoch ms this entry was written. */
+  cachedAt: number;
 }
 
 interface OfflineCacheSchema extends DBSchema {
@@ -53,6 +55,9 @@ interface OfflineCacheSchema extends DBSchema {
 /** Exported so E2E specs can reset the cache by name (reservations.spec.ts). */
 export const DB_NAME = "mbe-hospitality-offline";
 const DB_VERSION = 1;
+/** Short enough that a late close is gone by the next morning. An age, not a date, so a service
+ * running past midnight keeps its snapshot. */
+const MAX_SNAPSHOT_AGE_MS = 6 * 60 * 60 * 1000;
 const RESERVATIONS_STORE = "reservations";
 const FLOOR_PLAN_SNAPSHOTS_STORE = "floorPlanSnapshots";
 
@@ -102,7 +107,9 @@ export async function getCachedFloorPlanSnapshot(
 ): Promise<FloorPlanSnapshot | null> {
   const db = await getDb();
   const entry = await db.get(FLOOR_PLAN_SNAPSHOTS_STORE, venueId);
-  return entry?.snapshot ?? null;
+  // An entry with no `cachedAt` predates the age check, so its age is unknown.
+  const isRecent = entry !== undefined && Date.now() - entry.cachedAt <= MAX_SNAPSHOT_AGE_MS;
+  return isRecent ? entry.snapshot : null;
 }
 
 export async function setCachedFloorPlanSnapshot(
@@ -114,6 +121,7 @@ export async function setCachedFloorPlanSnapshot(
     venueId,
     date: todayDateKey(),
     snapshot,
+    cachedAt: Date.now(),
   };
   await db.put(FLOOR_PLAN_SNAPSHOTS_STORE, entry, venueId);
 }
