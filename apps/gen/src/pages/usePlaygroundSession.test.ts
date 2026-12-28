@@ -478,6 +478,23 @@ describe("usePlaygroundSession", () => {
       expect(mockSend.mock.calls[0]?.[2]).toEqual({ target: { key: "card", type: "Stack" } });
     });
 
+    it("retries a row picked during a node refine as that row, not the failed refine", () => {
+      specsApiState = {
+        specs: [makeStoredSpec({ id: "s1", prompt: "draw a table" })],
+        isLoading: false,
+      };
+      const { result, rerender } = setup();
+      act(() => result.current.refineNode("card", "grid"));
+      genStreamState = { ...genStreamState, isStreaming: true };
+      rerender();
+      act(() => result.current.selectHistory("s1"));
+      genStreamState = { ...genStreamState, isStreaming: false, error: new Error("boom") };
+      rerender();
+      mockSend.mockClear();
+      act(() => result.current.retry());
+      expect(mockSend.mock.calls).toEqual([["draw a table"]]);
+    });
+
     it("feeds catalog validation errors into subtree retry and preserves parentId and kind recover", async () => {
       specsApiState = {
         specs: [makeStoredSpec({ id: "parent", spec: BASE })],
@@ -1130,6 +1147,28 @@ describe("usePlaygroundSession", () => {
         isLoading: false,
       };
       genStreamState = { ...genStreamState, spec: currentSpec, error: null, isStreaming: false };
+      const { result } = renderHook(() => usePlaygroundSession());
+
+      act(() => result.current.refine());
+      act(() => result.current.submit("make it blue"));
+      act(() => result.current.selectHistory("s1"));
+      act(() => result.current.retry());
+
+      expect(mockSend).toHaveBeenNthCalledWith(2, "draw a table");
+    });
+
+    it("does not carry a failed live refine into the retry of a selected history entry", () => {
+      const currentSpec = { type: "Card", children: [] } as unknown as Spec;
+      specsApiState = {
+        specs: [makeStoredSpec({ id: "s1", prompt: "draw a table" })],
+        isLoading: false,
+      };
+      genStreamState = {
+        ...genStreamState,
+        spec: currentSpec,
+        error: new Error("Model returned no UI"),
+        isStreaming: false,
+      };
       const { result } = renderHook(() => usePlaygroundSession());
 
       act(() => result.current.refine());
