@@ -1192,6 +1192,48 @@ describe("usePlaygroundSession", () => {
       );
     });
 
+    it("does not refine an abandoned spec after New and a deleted history entry", () => {
+      const currentSpec = { type: "Card", children: [] } as unknown as Spec;
+      specsApiState = {
+        specs: [makeStoredSpec({ id: "s1", prompt: "draw a table" })],
+        isLoading: false,
+      };
+      genStreamState = { ...genStreamState, spec: currentSpec, error: null, isStreaming: false };
+      const { result, rerender } = renderHook(() => usePlaygroundSession());
+
+      act(() => result.current.refine());
+      act(() => result.current.submit("make it blue"));
+      genStreamState = { ...genStreamState, spec: null };
+      act(() => result.current.reset());
+      act(() => result.current.selectHistory("s1"));
+      act(() => result.current.refine());
+      // The selected entry is deleted, so nothing is on screen to refine.
+      specsApiState = { specs: [], isLoading: false };
+      rerender();
+      act(() => result.current.submit("draw a menu"));
+
+      expect(mockSend).toHaveBeenNthCalledWith(2, "draw a menu");
+    });
+
+    it("refines the base spec again after a refine comes back off-catalog", () => {
+      const currentSpec = { type: "Card", children: [] } as unknown as Spec;
+      const offCatalog = { type: "Nope", children: [] } as unknown as Spec;
+      genStreamState = { ...genStreamState, spec: currentSpec, error: null, isStreaming: false };
+      const { result } = renderHook(() => usePlaygroundSession());
+
+      act(() => result.current.refine());
+      act(() => result.current.submit("make it blue"));
+      mockValidateSpec.mockReturnValue({ ok: false, message: "unknown type Nope" });
+      genStreamState = { ...genStreamState, spec: offCatalog };
+      act(() => capturedOnComplete?.(offCatalog, ["{line}"]));
+      act(() => result.current.submit("make it blue"));
+
+      expect(mockSend).toHaveBeenNthCalledWith(
+        2,
+        createRefinementPrompt(currentSpec, "make it blue")
+      );
+    });
+
     it("does not apply the live refine spec when retrying a selected history entry", () => {
       const currentSpec = { type: "Card", children: [] } as unknown as Spec;
       specsApiState = {

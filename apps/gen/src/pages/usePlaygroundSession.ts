@@ -604,6 +604,7 @@ export function usePlaygroundSession(options?: UsePlaygroundSessionOptions): Pla
       // useful action. Ignoring the click makes the row look broken, and
       // letting the save steal the row throws away the choice. The run still
       // lands in history either way.
+      refineSpecRef.current = null;
       if (isStreaming) {
         heldIdRef.current = id;
         setHeldId(id);
@@ -634,6 +635,7 @@ export function usePlaygroundSession(options?: UsePlaygroundSessionOptions): Pla
     clearPendingPrompt();
     heldIdRef.current = null;
     setHeldId(null);
+    refineSpecRef.current = null;
     clear();
     resetTo(null);
   }, [isStreaming, stop, clear, resetTo]);
