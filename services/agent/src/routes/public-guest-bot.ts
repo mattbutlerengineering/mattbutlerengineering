@@ -8,6 +8,7 @@ import {
   PUBLIC_GUEST_BOT_INTERNAL_PATH,
   PublicGuestBotRequestSchema,
   createProblemDetails,
+  namesAllergen,
   publicGuestBotEndpoints,
   type PublicGuestBotCitation,
   type PublicGuestBotResponse,
@@ -119,60 +120,9 @@ function isValidSlug(slug: string): boolean {
   );
 }
 
-const DIETARY_KEYWORDS = [
-  "allerg",
-  "gluten",
-  "celiac",
-  "coeliac",
-  "dairy",
-  "lactose",
-  "milk",
-  "wheat",
-  "fish",
-  "egg",
-  "nuts",
-  "crustacean",
-  "sulfite",
-  "vegan",
-  "vegetarian",
-  "peanut",
-  "tree nut",
-  "nut-free",
-  "nut free",
-  "shellfish",
-  "sesame",
-  "soy",
-  "egg-free",
-  "egg free",
-  "kosher",
-  "halal",
-  "dietary",
-  "intoler",
-  "allergi",
-  "celia",
-  "sin gluten",
-  "alerg",
-  "cacahuate",
-  "cacahuete",
-  "nuez",
-  "nueces",
-  "marisco",
-  "huevo",
-  "lacteo",
-  "soya",
-  "trigo",
-  "sans gluten",
-  "allerge",
-  "noix",
-  "arachide",
-  "fruits de mer",
-  "oeuf",
-  "soja",
-  "vegetalien",
-] as const;
-
-/** Short words that also appear inside unrelated words (e.g. "ble" inside "table"). */
-const DIETARY_WORD_PATTERNS: readonly RegExp[] = [/\bble\b/, /\bmani\b/, /\blait\b/, /\bmsg\b/];
+/** Diets, which `namesAllergen` leaves out, in the booking page's languages and without accents. */
+const DIET_WORDS =
+  /gluten|dietary|intoler|vegan|vegetari|vegetalien|kosher|halal|(?<!\p{L})msg(?!\p{L})/u;
 
 export interface PublicAvailabilitySlot {
   readonly time: string;
@@ -213,21 +163,9 @@ export interface PublicGuestBotDeps {
   readonly generateTextFn?: PublicGuestBotGenerateFn;
 }
 
-function normalizeDietaryText(text: string): string {
-  return text
-    .toLowerCase()
-    .normalize("NFD")
-    .replace(/\p{Diacritic}/gu, "")
-    .replaceAll("œ", "oe")
-    .replaceAll("æ", "ae");
-}
-
 function mentionsDietaryTopic(text: string): boolean {
-  const normalized = normalizeDietaryText(text);
-  return (
-    DIETARY_KEYWORDS.some((kw) => normalized.includes(kw)) ||
-    DIETARY_WORD_PATTERNS.some((re) => re.test(normalized))
-  );
+  const plain = text.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "");
+  return namesAllergen(text) || DIET_WORDS.test(plain);
 }
 
 function formatSlotLabel(

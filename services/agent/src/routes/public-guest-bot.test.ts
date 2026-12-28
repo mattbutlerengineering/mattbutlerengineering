@@ -674,6 +674,14 @@ describe("POST /api/gen/public/venues/:slug/bot (#12949)", () => {
       "Je suis céliaque.",
       "Avez-vous un plat végétalien sans arachides ?",
       "J'ai une intolérance au lactose.",
+      // The allergens guest profiles know (#14623).
+      "Does the soup have shrimp?",
+      "Is there mustard in the dressing?",
+      "Any almonds in the cake?",
+      "¿El mole lleva almendras?",
+      "¿Lleva leche o pescado?",
+      "Avez-vous des plats végétariens ?",
+      "Il y a des crevettes dans la salade ?",
     ];
     for (const content of prompts) {
       const res = await app.inject({
