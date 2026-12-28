@@ -574,6 +574,7 @@ describe("createTimeWaitlistService (lifecycle, pipeline re-run, FIFO, expiry, c
   let notifyOffer: ReturnType<typeof vi.fn<TimeWaitlistServiceDeps["notifyOffer"]>>;
   let scheduleExpiry: ReturnType<typeof vi.fn<TimeWaitlistServiceDeps["scheduleExpiry"]>>;
   let createHold: ReturnType<typeof vi.fn<TimeWaitlistServiceDeps["createHold"]>>;
+  const watchHold = vi.fn().mockResolvedValue(undefined);
 
   beforeEach(() => {
     snapshotRef = fullByReservation();
@@ -612,6 +613,7 @@ describe("createTimeWaitlistService (lifecycle, pipeline re-run, FIFO, expiry, c
       notifyOffer,
       scheduleExpiry,
       createHold,
+      watchHold,
     });
     return { service, rows };
   }
@@ -863,6 +865,7 @@ describe("createTimeWaitlistService (lifecycle, pipeline re-run, FIFO, expiry, c
     expect(claim.ok).toBe(true);
     expect(createHold).toHaveBeenCalledTimes(1);
     expect(rows[0]!.status).toBe("CLAIMED");
+    expect(watchHold).toHaveBeenCalledWith(expect.objectContaining({ id: "hold-claimed-1" }));
   });
 
   it("guest leaving ends the entry (CANCELLED) and passes an active offer to the next party", async () => {

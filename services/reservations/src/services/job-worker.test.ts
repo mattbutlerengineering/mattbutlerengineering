@@ -745,6 +745,24 @@ describe("createReservationJobWorker lifecycle", () => {
   });
 });
 
+describe("HOLD_EXPIRY handler (#14291)", () => {
+  it("checks the hold inside its venue's context", async () => {
+    let venueId: string | null = null;
+    const handleHoldExpiry = vi.fn().mockImplementation(async () => {
+      venueId = getCurrentVenueId();
+    });
+    const handlers = createReservationJobHandlers({ ...makeDeps(), handleHoldExpiry });
+
+    await dispatchJob(handlers, {
+      name: JOB_TYPES.HOLD_EXPIRY,
+      data: { holdId: "hold-1", venueId: "venue_42" },
+    });
+
+    expect(venueId).toBe("venue_42");
+    expect(handleHoldExpiry).toHaveBeenCalledWith({ holdId: "hold-1", venueId: "venue_42" });
+  });
+});
+
 describe("SLOT_ALERT_EXPIRY handler (#12877)", () => {
   it("runs handleSlotAlertExpiry inside runWithVenueContext carrying payload.venueId", async () => {
     const observedVenueIds: Array<string | null> = [];

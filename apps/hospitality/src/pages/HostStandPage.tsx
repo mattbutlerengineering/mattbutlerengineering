@@ -85,7 +85,9 @@ function activeReservationForTable(
 ): Reservation | null {
   if (!reservations) return null;
   const active = reservations.filter(
-    (r) => r.tableId === tableId && (r.status === "CONFIRMED" || r.status === "PENDING")
+    (r) =>
+      (r.tableId === tableId || r.combinedTableIds?.includes(tableId)) &&
+      (r.status === "CONFIRMED" || r.status === "PENDING")
   );
   if (active.length === 0) return null;
   const nowMs = now.getTime();

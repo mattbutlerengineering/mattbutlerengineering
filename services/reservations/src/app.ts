@@ -77,6 +77,7 @@ import {
   createDefaultWaitlistNotifier,
   type WaitlistNotifier,
 } from "./services/waitlist-notifier.js";
+import { createClaimedHoldWatch } from "./services/claimed-hold-watch.js";
 import { createDefaultTimeWaitlistService } from "./services/time-waitlist.js";
 import {
   createDefaultSlotAlertService,
@@ -397,6 +398,11 @@ export async function buildApp(options: ReservationsAppOptions = {}): Promise<Fa
   const payments: PaymentsPort =
     options.payments ?? new StripeService(process.env.STRIPE_SECRET_KEY ?? "sk_test_placeholder");
   fastify.decorate("payments", payments);
+  const claimedHolds = createClaimedHoldWatch({
+    schedule: (...job) => (options.jobs ?? notifierRuntime.scheduler).schedule(...job),
+    getHold: (id) => baseServices.holdService.getById(id),
+    log: fastify.log,
+  });
   const timeWaitlistService =
     options.services?.timeWaitlistService ??
     createDefaultTimeWaitlistService({
@@ -416,6 +422,7 @@ export async function buildApp(options: ReservationsAppOptions = {}): Promise<Fa
           claimBaseUrl: resolveManageBaseUrl(process.env),
         });
       },
+      watchHold: claimedHolds.start,
       scheduleExpiry: async ({ timeWaitlistEntryId, venueId, delayMs }) => {
         const scheduler = options.jobs ?? notifierRuntime.scheduler;
         try {
@@ -444,6 +451,7 @@ export async function buildApp(options: ReservationsAppOptions = {}): Promise<Fa
       dispatcher: notificationPort,
       smsAdapter: notifierRuntime.smsAdapter,
       claimBaseUrl: resolveManageBaseUrl(process.env),
+      watchHold: claimedHolds.start,
       scheduleExpiry: async ({ alertId, venueId, claimToken, delayMs, rescheduledAt }) => {
         const scheduler = options.jobs ?? notifierRuntime.scheduler;
         try {
@@ -828,6 +836,7 @@ export async function buildApp(options: ReservationsAppOptions = {}): Promise<Fa
       handleSlotAlertExpiry: async (input) => {
         await services.slotAlertService.handleAlertExpiry(input.venueId, input.alertId);
       },
+      handleHoldExpiry: claimedHolds.check,
       handleTimeUpgradeNotice: async (input, opts) => {
         await deliverTimeUpgradeNotice(input, timeUpgradeNoticeDeps, opts);
       },

@@ -14,6 +14,7 @@ export const JOB_TYPES = {
   WAITLIST_EXPIRY: "waitlist-expiry",
   TIME_WAITLIST_EXPIRY: "time-waitlist-expiry",
   SLOT_ALERT_EXPIRY: "slot-alert-expiry",
+  HOLD_EXPIRY: "hold-expiry",
   CLOSURE_REFUND: "closure-refund",
   TIME_UPGRADE_NOTICE: "time-upgrade-notice",
   BIG_TABLE_EMAIL: "big-table-email",
@@ -147,6 +148,12 @@ export interface SlotAlertExpiryPayload {
   venueId: string;
 }
 
+/** Looks at a claimed offer's hold when it runs out, so its table goes to the next guest (#14291). */
+export interface HoldExpiryPayload {
+  holdId: string;
+  venueId: string;
+}
+
 /** Delivers a committed reservation time-upgrade notice and reconciles reminders/calendar (#13123). */
 export interface TimeUpgradeNoticePayload {
   notificationId: string;
@@ -163,6 +170,7 @@ export type JobPayloadMap = {
   [JOB_TYPES.WAITLIST_EXPIRY]: WaitlistExpiryPayload;
   [JOB_TYPES.TIME_WAITLIST_EXPIRY]: TimeWaitlistExpiryPayload;
   [JOB_TYPES.SLOT_ALERT_EXPIRY]: SlotAlertExpiryPayload;
+  [JOB_TYPES.HOLD_EXPIRY]: HoldExpiryPayload;
   [JOB_TYPES.CLOSURE_REFUND]: ClosureRefundPayload;
   [JOB_TYPES.TIME_UPGRADE_NOTICE]: TimeUpgradeNoticePayload;
 };

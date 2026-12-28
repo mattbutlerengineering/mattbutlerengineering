@@ -109,6 +109,40 @@ function makeTx(input: {
 }
 
 describe("impactInTransactionV2 table-combination occupancy (#13449)", () => {
+  it.each([
+    ["is free once its party has left", "COMPLETED", true],
+    ["stays taken while its party is still there", "CONFIRMED", false],
+  ])("a table %s (#14288)", async (_, status, free) => {
+    const tx = makeTx({
+      bookings: [makeBookingRow({ id: "r1", tableId: "table-1" })],
+      occupancyReservations: [
+        {
+          id: "earlier",
+          tableId: "table-1",
+          combination: null,
+          startTime: new Date("2026-11-01T16:00:00.000Z"),
+          endTime: new Date("2026-11-01T19:00:00.000Z"),
+          partySize: 2,
+          status,
+          updatedAt: new Date("2026-11-01T16:40:00.000Z"),
+        },
+      ],
+    });
+
+    const outcome = await impactInTransactionV2(
+      tx as never,
+      VENUE_ID,
+      makeState(),
+      SHORTENED_TARGET,
+      NOW
+    );
+
+    expect(outcome.kind).toBe("ok");
+    if (outcome.kind === "ok") {
+      expect(outcome.impact.groups[0]?.reservations[0]?.proposedStart != null).toBe(free);
+    }
+  });
+
   it("blocks a single-table move when an overlapping combination reservation includes it as a member", async () => {
     const tx = makeTx({
       bookings: [makeBookingRow({ id: "r1", tableId: "table-1" })],

@@ -1,7 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, renderHook, screen, waitFor } from "@testing-library/react";
 import { ApiClientError } from "@mbe/api-client";
 import { BookingWidget } from "./BookingWidget.js";
+import { useBookingFlow } from "./useBookingFlow.js";
 import { usePublicApiClient } from "../../hooks/usePublicApiClient.js";
 import React from "react";
 
@@ -343,6 +344,45 @@ describe("BookingWidget reopened claim links (#14250)", () => {
     await screen.findByRole("heading", { name: "Enter your details to confirm" });
     expect(api.publicVenue[call]).toHaveBeenCalledTimes(1);
     expect(api.holds.setSessionId).toHaveBeenCalledWith("sess-claim-1");
+  });
+
+  it("keeps a table claimed inside the widget for the texted link (#14290)", async () => {
+    const api = onceOnlyApi(inMinutes(10));
+    const first = renderHook(() =>
+      useBookingFlow({
+        api: api as never,
+        venueSlug: "the-oak-table",
+        venueTimezone: "UTC",
+      })
+    );
+    await act(() => first.result.current.actions.claimTimeWaitlist("tok-1"));
+    first.unmount();
+
+    open({ waitlistClaimToken: "tok-1" });
+
+    await screen.findByRole("heading", { name: "Enter your details to confirm" });
+    expect(api.publicVenue.claimTimeWaitlist).toHaveBeenCalledTimes(1);
+  });
+
+  it("forgets the claimed table once the guest holds another time", async () => {
+    const api = onceOnlyApi(inMinutes(10));
+    api.holds.createForVenue.mockResolvedValue({
+      hold: { ...hold(inMinutes(10)), id: "hold-2", startTime: "2099-07-18T20:00:00.000Z" },
+    });
+    const { result } = renderHook(() =>
+      useBookingFlow({ api: api as never, venueSlug: "the-oak-table", venueTimezone: "UTC" })
+    );
+    await act(() => result.current.actions.claimTimeWaitlist("tok-1"));
+    expect(window.localStorage.getItem("mbe-claimed-hold")).toContain("tok-1");
+
+    await act(() =>
+      result.current.actions.selectSlotAndHold({
+        time: "2099-07-18T20:00:00.000Z",
+        available: true,
+      })
+    );
+
+    expect(window.localStorage.getItem("mbe-claimed-hold")).not.toContain("tok-1");
   });
 
   it("asks the server again for a different link", async () => {

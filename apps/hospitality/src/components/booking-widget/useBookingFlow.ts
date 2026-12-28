@@ -1948,6 +1948,8 @@ export function useBookingFlow({
     dispatch({ type: "TIME_WAITLIST_JOINED", result });
   }, []);
 
+  /** The waitlist offer this page claimed: from its own link, or from the status step. */
+  const claimedWaitlistTokenRef = useRef<string | null>(null);
   const claimTimeWaitlist = useCallback(
     async (claimToken: string): Promise<void> => {
       if (!venueSlug) {
@@ -1958,6 +1960,10 @@ export function useBookingFlow({
       try {
         const { hold, sessionId } = await api.publicVenue.claimTimeWaitlist(venueSlug, claimToken);
         api.holds.setSessionId?.(sessionId);
+        // Saved here, not only for the page's own link: an offer claimed from the status step has a
+        // texted link too, and that link has to find the hold (#14290).
+        saveClaimedHold(claimToken, hold);
+        claimedWaitlistTokenRef.current = claimToken;
         dispatch({
           type: "TIME_WAITLIST_CLAIM_SUCCESS",
           hold,
@@ -2058,15 +2064,21 @@ export function useBookingFlow({
   }, [claimedSlotAlert, slotAlertClaimToken, venueSlug, api, i18n]);
 
   // Keep the claimed hold for a refresh of the link. Stepping back keeps it too: the server still
-  // holds the table. It goes once booked or refused; one past its expiry is never read back.
-  const claimLinkToken = slotAlertClaimToken ?? waitlistClaimToken;
+  // holds the table. It goes once booked, refused or swapped for another time; one past its expiry
+  // is never read back.
+  const pageLinkToken = slotAlertClaimToken ?? waitlistClaimToken;
   const claimedHold = flowState.data.isClaimedBackfillHold ? flowState.data.hold : null;
-  const claimEnded = Boolean(flowState.data.reservation ?? flowState.data.closedMidBooking);
+  const claimEnded = Boolean(
+    flowState.data.reservation ??
+    flowState.data.closedMidBooking ??
+    (flowState.data.isClaimedBackfillHold ? null : flowState.data.hold)
+  );
   useEffect(() => {
+    const claimLinkToken = claimedWaitlistTokenRef.current ?? pageLinkToken;
     if (!claimLinkToken) return;
     if (claimedHold) saveClaimedHold(claimLinkToken, claimedHold);
     else if (claimEnded) clearClaimedHold(claimLinkToken);
-  }, [claimLinkToken, claimedHold, claimEnded]);
+  }, [pageLinkToken, claimedHold, claimEnded]);
 
   const setGuestDetails = useCallback((details: GuestDetails) => {
     dispatch({ type: "SET_GUEST_DETAILS", details });

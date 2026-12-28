@@ -20,12 +20,7 @@ vi.mock("./assert-bookable.js", () => ({
 import { bookSlot, tableAdvisoryLockSql } from "./book-slot.js";
 import { prisma } from "./database.js";
 import { judgeBooking } from "./assert-bookable.js";
-import {
-  overlapWindow,
-  activeHoldWindow,
-  serviceDayConflictWindow,
-  NOT_BOOKED_STATUSES,
-} from "./slot-rules.js";
+import { overlapWindow, activeHoldWindow, serviceDayConflictWindow } from "./slot-rules.js";
 
 const DATE = new Date("2026-05-05");
 const START = new Date("2026-05-05T18:00:00Z");
@@ -223,7 +218,7 @@ describe("bookSlot", () => {
     expect(intent.write).not.toHaveBeenCalled();
   });
 
-  it("drift test: reservation conflict re-check derives its where-clause from the shared overlapWindow + NOT_BOOKED_STATUSES declaration", async () => {
+  it("drift test: reservation conflict re-check derives its where-clause from the shared overlapWindow + TABLE_FREE_STATUSES declaration", async () => {
     const tx = makeTx();
     useTxOnce(tx);
 
@@ -239,7 +234,7 @@ describe("bookSlot", () => {
     const expectedWindow = overlapWindow(START, END);
     expect(where.startTime).toEqual(expectedWindow.startTime);
     expect(where.endTime).toEqual(expectedWindow.endTime);
-    expect(where.status).toEqual({ notIn: [...NOT_BOOKED_STATUSES] });
+    expect(where.status).toEqual({ notIn: ["CANCELLED", "NO_SHOW", "COMPLETED"] });
   });
 
   it("drift test: hold conflict re-check derives its where-clause from the shared overlapWindow + activeHoldWindow declaration", async () => {

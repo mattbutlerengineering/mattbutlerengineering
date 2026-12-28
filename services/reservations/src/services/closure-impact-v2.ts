@@ -44,6 +44,7 @@ import {
   activeHoldWindow,
   checkTableConflict,
   NOT_BOOKED_STATUSES,
+  tableTakenUntil,
   type HoldSlim,
   type ReservationSlim,
 } from "./slot-rules.js";
@@ -505,6 +506,8 @@ async function loadOccupancyV2(
         combination: { select: { members: { select: { tableId: true } } } },
         startTime: true,
         endTime: true,
+        status: true,
+        updatedAt: true,
         partySize: true,
       },
     }),
@@ -522,8 +525,9 @@ async function loadOccupancyV2(
     }),
   ]);
   return {
-    reservations: rawReservations.map(({ combination, ...row }) => ({
+    reservations: rawReservations.map(({ combination, status, updatedAt, ...row }) => ({
       ...row,
+      endTime: tableTakenUntil({ status, endTime: row.endTime, updatedAt }),
       occupiedTableIds: occupiedTableIdsOf({ tableId: row.tableId, combination }),
     })),
     holds: rawHolds.map(({ combination, ...row }) => ({

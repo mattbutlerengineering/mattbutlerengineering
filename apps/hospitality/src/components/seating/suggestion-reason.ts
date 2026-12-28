@@ -17,6 +17,7 @@ export function toSuggestBookings(
     out.push({
       id: r.id,
       tableId: r.tableId,
+      ...(r.combinedTableIds?.length ? { occupiedTableIds: r.combinedTableIds } : {}),
       startTime,
       endTime,
       partySize: r.partySize,

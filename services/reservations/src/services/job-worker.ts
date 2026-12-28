@@ -8,6 +8,7 @@ import type {
   PostVisitFeedbackPayload,
   ReminderPayload,
   SlotAlertExpiryPayload,
+  HoldExpiryPayload,
   TimeUpgradeNoticePayload,
   TimeWaitlistExpiryPayload,
   WaitlistExpiryPayload,
@@ -75,6 +76,8 @@ export interface ReservationJobHandlerDeps {
   handleTimeWaitlistExpiry?(input: TimeWaitlistExpiryPayload): Promise<void>;
   /** Cancellation-backfill slot alert expiry — expires the alert and cascades to the next waiting subscriber (#12877). */
   handleSlotAlertExpiry?(input: SlotAlertExpiryPayload): Promise<void>;
+  /** Looks at a claimed offer's hold when it runs out (#14291). */
+  handleHoldExpiry?(input: HoldExpiryPayload): Promise<void>;
   /** Committed time-upgrade notice delivery + reminder/calendar reconciliation (#13123). */
   handleTimeUpgradeNotice?(
     input: TimeUpgradeNoticePayload,
@@ -243,6 +246,7 @@ export function createReservationJobHandlers(deps: ReservationJobHandlerDeps): J
   const {
     handleTimeWaitlistExpiry,
     handleSlotAlertExpiry,
+    handleHoldExpiry,
     handleTimeUpgradeNotice,
     postVisitNotifier,
   } = deps;
@@ -328,6 +332,12 @@ export function createReservationJobHandlers(deps: ReservationJobHandlerDeps): J
       ? { [JOB_TYPES.TIME_WAITLIST_EXPIRY]: handleTimeWaitlistExpiryJob }
       : {}),
     ...(handleSlotAlertExpiry ? { [JOB_TYPES.SLOT_ALERT_EXPIRY]: handleSlotAlertExpiryJob } : {}),
+    ...(handleHoldExpiry
+      ? {
+          [JOB_TYPES.HOLD_EXPIRY]: (payload: HoldExpiryPayload) =>
+            runWithVenueContext(payload.venueId, () => handleHoldExpiry(payload)),
+        }
+      : {}),
     ...(handleTimeUpgradeNotice
       ? { [JOB_TYPES.TIME_UPGRADE_NOTICE]: handleTimeUpgradeNoticeJob }
       : {}),

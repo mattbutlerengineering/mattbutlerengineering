@@ -34,6 +34,7 @@ import {
   activeHoldWindow,
   serviceDayConflictWindow,
   NOT_BOOKED_STATUSES,
+  tableTakenUntil,
   type ReservationSlim,
   type HoldSlim,
 } from "./slot-rules.js";
@@ -580,6 +581,8 @@ export async function fetchConflictData(
         tableId: true,
         startTime: true,
         endTime: true,
+        status: true,
+        updatedAt: true,
         partySize: true,
         combination: { select: { members: { select: { tableId: true } } } },
       },
@@ -610,7 +613,7 @@ export async function fetchConflictData(
         id: r.id,
         tableId: r.tableId,
         startTime: r.startTime,
-        endTime: r.endTime,
+        endTime: tableTakenUntil(r),
         partySize: r.partySize,
         ...(memberIds && memberIds.length > 0 ? { occupiedTableIds: memberIds } : {}),
       };

@@ -77,9 +77,14 @@
       "limit": "13.5 kB"
     },
     {
-      "name": "Dress Rehearsal (shared by the timeline and floor plan pages; rollup names it for utils/seated, which the floor plan's On My Way badges now share with the timeline, instead of use-rehearsal-playback)",
-      "path": "dist/assets/seated-*.js",
+      "name": "Dress Rehearsal (shared by the timeline and floor plan pages; rollup names it for useGuestSignalBadges since #14287 moved utils/seated to a chunk of its own)",
+      "path": "dist/assets/useGuestSignalBadges-*.js",
       "limit": "5 kB"
+    },
+    {
+      "name": "Seated check (utils/seated, shared by the timeline, floor plan and host stand)",
+      "path": "dist/assets/seated-*.js",
+      "limit": "1 kB"
     },
     {
       "name": "Quick Setup Form (shared by the availability page and onboarding; limit 8.5 kB at #9620 for the per-service pacing field, 8.17 kB measured)",
