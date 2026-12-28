@@ -4,7 +4,7 @@
  * page with nothing usable yields empty lists so the UI falls back to manual.
  */
 
-import { decodeAmpersands } from "./html-attribute.js";
+import { decodeAmpersands, headTags, styleBlocks } from "./html-scan.js";
 
 export type ColorSource = "css-variable" | "theme-color" | "frequent";
 
@@ -39,8 +39,9 @@ const FONT_ALLOW_LIST: readonly string[] = [
 ];
 
 const MAX_COLORS = 8;
-const COLOR_RE = /#[0-9a-fA-F]{6}\b|#[0-9a-fA-F]{3}\b|rgba?\([^)]*\)|hsla?\([^)]*\)/g;
-const BRAND_VAR_RE = /--[\w-]*(?:primary|brand|accent)[\w-]*\s*:\s*([^;}]+)/gi;
+const COLOR_RE = /#[0-9a-fA-F]{6}\b|#[0-9a-fA-F]{3}\b|rgba?\([^()]{0,100}\)|hsla?\([^()]{0,100}\)/g;
+const BRAND_VAR_RE =
+  /(?<![\w-])--[\w-]{0,64}(?:primary|brand|accent)[\w-]{0,64}\s{0,8}:([^;}]{1,200})/gi;
 
 const toHex2 = (n: number) =>
   Math.max(0, Math.min(255, Math.round(n)))
@@ -110,7 +111,7 @@ function firstColor(text: string): string | null {
 
 function extractFonts(html: string): string[] {
   const fonts: string[] = [];
-  for (const link of html.match(/<link\b[^>]*>/gi) ?? []) {
+  for (const link of headTags(html)) {
     const href = decodeAmpersands(/href\s*=\s*["']([^"']+)["']/i.exec(link)?.[1] ?? "");
     if (!/fonts\.googleapis\.com/i.test(href)) continue;
     for (const m of href.matchAll(/[?&]family=([^&]+)/g)) {
@@ -131,7 +132,7 @@ function extractFonts(html: string): string[] {
 }
 
 function attr(tag: string, name: string): string | undefined {
-  for (const m of tag.matchAll(/([\w:-]+)\s*=\s*["']([^"']*)["']/g)) {
+  for (const m of tag.matchAll(/(?<![\w:-])([\w:-]{1,64})\s{0,8}=\s{0,8}["']([^"']*)["']/g)) {
     if (m[1]!.toLowerCase() === name) return decodeAmpersands(m[2]!);
   }
   return undefined;
@@ -147,7 +148,7 @@ function extractLogos(html: string, baseUrl?: string): string[] {
       return null;
     }
   };
-  for (const tag of html.match(/<(?:link|meta)\b[^>]*>/gi) ?? []) {
+  for (const tag of headTags(html)) {
     const rel = attr(tag, "rel")?.toLowerCase();
     const prop = attr(tag, "property")?.toLowerCase();
     let kind: keyof typeof byKind | null = null;
@@ -175,12 +176,10 @@ export function extractBrand(
     }
   };
 
-  const css = [...cssTexts, ...(html.match(/<style\b[^>]*>[\s\S]*?<\/style>/gi) ?? [])].join("\n");
+  const css = [...cssTexts, ...styleBlocks(html)].join("\n");
   for (const m of css.matchAll(BRAND_VAR_RE)) add(firstColor(m[1]!), "css-variable");
 
-  const theme = (html.match(/<meta\b[^>]*>/gi) ?? []).find(
-    (t) => attr(t, "name")?.toLowerCase() === "theme-color"
-  );
+  const theme = headTags(html).find((t) => attr(t, "name")?.toLowerCase() === "theme-color");
   add(theme ? normaliseColor(attr(theme, "content") ?? "") : null, "theme-color");
 
   const counts = new Map<string, number>();

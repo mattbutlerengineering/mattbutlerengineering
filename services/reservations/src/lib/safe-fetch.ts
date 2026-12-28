@@ -8,7 +8,7 @@
 import { lookup as dnsLookup } from "node:dns/promises";
 import { request as httpsRequest } from "node:https";
 import { isIP } from "node:net";
-import { decodeAmpersands } from "./html-attribute.js";
+import { decodeAmpersands, headTags } from "./html-scan.js";
 
 export type SafeFetchErrorCode = "blocked" | "timeout" | "too_large" | "bad_scheme" | "unreachable";
 
@@ -202,7 +202,8 @@ async function fetchText(
 
 function stylesheetHrefs(html: string, base: URL): string[] {
   const out: string[] = [];
-  for (const tag of html.match(/<link\b[^>]*>/gi) ?? []) {
+  for (const tag of headTags(html)) {
+    if (!/^<link/i.test(tag)) continue;
     if (!/\brel\s*=\s*["']?[^"'>]*\bstylesheet\b/i.test(tag)) continue;
     const href = /\bhref\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i.exec(tag);
     const value = decodeAmpersands(href?.[1] ?? href?.[2] ?? href?.[3] ?? "");
@@ -262,7 +263,7 @@ export async function safeFetchPage(
     // Out of time on a stylesheet: the page and the ones already read still stand.
     if (!page) throw e;
   }
-  return { finalUrl: page!.finalUrl.href, html: page!.text, stylesheets };
+  return { finalUrl: page!.finalUrl.href, html: page!.text, stylesheets: [...stylesheets] };
 }
 
 const defaultDeps: SafeFetchDeps = {

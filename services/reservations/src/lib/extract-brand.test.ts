@@ -83,3 +83,31 @@ describe("extractBrand links as real sites write them (#14633)", () => {
     expect(extractBrand(html, []).logos).toEqual(["https://cdn.test/logo.png?w=200&h=80"]);
   });
 });
+
+it("reads a style block after letters that change length in lower case", () => {
+  const html = `<title>${"İ".repeat(20)}</title><STYLE>:root{--brand:#c0392b}</STYLE>`;
+  expect(extractBrand(html, []).colors[0]).toEqual({ hex: "#c0392b", source: "css-variable" });
+});
+
+describe("extractBrand on oddly formed pages (#14634)", () => {
+  const LENGTH = 200_000;
+  it.each([
+    "-",
+    "--brand",
+    "--brand ",
+    "<link ",
+    "<meta a",
+    "<style>",
+    "rgb(",
+    "hsl(1",
+    '<link rel="',
+    "<link a=",
+  ])("reads a page of repeated %j quickly", (part) => {
+    const text = part.repeat(LENGTH / part.length);
+    const start = performance.now();
+    extractBrand(text, [text]);
+    extractBrand(`<link ${text}>`, []);
+    extractBrand(`<link ${text.replace(/[<>]/g, " ").slice(0, 1900)}>`.repeat(1000), []);
+    expect(performance.now() - start).toBeLessThan(1500);
+  });
+});

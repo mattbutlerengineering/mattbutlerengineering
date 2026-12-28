@@ -264,6 +264,18 @@ describe("safeFetchPage", () => {
     expect(out.stylesheets.map((s) => s.css)).toEqual([".a{}"]);
   });
 
+  it.each(["<link ", '<link rel="', "rel=", "href=a "])(
+    "looks for stylesheets quickly in a page of repeated %j (#14634)",
+    async (part) => {
+      const text = part.repeat(200_000 / part.length);
+      const full = `<link ${text.replace(/[<>]/g, " ").slice(0, 1900)}>`.repeat(300);
+      const page = res(200, `${text}<link ${text}>${full}`);
+      const start = performance.now();
+      await safeFetchPage("https://example.com/", deps(PUB, { "https://example.com/": page }));
+      expect(performance.now() - start).toBeLessThan(1500);
+    }
+  );
+
   it("skips an oversized stylesheet", async () => {
     const d = deps(
       PUB,
