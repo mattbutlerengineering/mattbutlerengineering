@@ -427,6 +427,10 @@ describe("guest MCP read tools (#13692)", () => {
         currencyCode: "USD",
         operatingHours: VENUE_CONFIG.operatingHours,
       });
+      // The price as guests read it, beside the minor-unit count callers already have (#14597).
+      expect(data).toMatchObject({
+        menus: [{ sections: [{ items: [{ price: "34.00", priceCents: 3_400 }] }] }],
+      });
       const knowledge = data.knowledge as Array<Record<string, unknown>>;
       expect(knowledge).toHaveLength(1);
       expect(knowledge[0]).toMatchObject({

@@ -17,7 +17,7 @@ import {
   type VenueKnowledgeEntryRecord,
   type VenueKnowledgeRepository,
 } from "../services/venue-knowledge.js";
-import { localTimeIn } from "./gen-tool-support.js";
+import { localTimeIn, priceText } from "./gen-tool-support.js";
 import { startMcpCall } from "./mcp-call-log.js";
 import { mcpResult, mcpToolTitle } from "./mcp-result.js";
 import { agentApiOrigin } from "./venue-access.js";
@@ -342,6 +342,7 @@ function projectMenus(menus: readonly PublicMenuDetail[]) {
       const items = section.items.slice(0, cap).map((item) => ({
         name: item.name,
         description: truncateText(item.description, MAX_MENU_DESCRIPTION_CHARS),
+        price: priceText(item.priceCents, menu.currencyCode),
         priceCents: item.priceCents,
         status: item.status,
       }));

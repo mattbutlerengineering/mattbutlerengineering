@@ -6,6 +6,7 @@ import {
   refusalOf,
   saveUnsure,
   notExecuted,
+  priceText,
   failedBeforeWrite,
   writeFailure,
   readFailure,
@@ -14,6 +15,16 @@ import {
   type NamedTable,
 } from "./gen-tool-support.js";
 import { resultReportsUnsureSave } from "./gen-runner.js";
+
+describe("priceText (#14597)", () => {
+  it.each([
+    [1450, "USD", "14.50"],
+    [1450, "JPY", "1450"],
+    [1450, "KWD", "1.450"],
+  ])("reads %i in %s as %s", (minor, currency, text) => {
+    expect(priceText(minor, currency)).toBe(text);
+  });
+});
 
 describe("an unsure save is a structured flag, not wording (#11326)", () => {
   it("unsureFailure marks a failure without touching its copy", () => {

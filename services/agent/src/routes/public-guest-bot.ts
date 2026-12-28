@@ -35,7 +35,7 @@ import {
   type VenueKnowledgeRepository,
 } from "../services/venue-knowledge.js";
 import { genLanguageModel, genProviderOptions } from "./gen-provider.js";
-import { localTimeIn, todayIn } from "./gen-tool-support.js";
+import { localTimeIn, priceText, todayIn } from "./gen-tool-support.js";
 import { agentApiOrigin } from "./venue-access.js";
 
 /** Narrow prefix excluded from JWT auth in `app.ts` (derived from internal endpoint path). */
@@ -755,7 +755,7 @@ export const publicGuestBotRoutes: FastifyPluginAsync<PublicGuestBotDeps> = asyn
                 const items = section.items.slice(0, cap).map((item) => ({
                   name: item.name,
                   description: truncateText(item.description, MAX_MENU_DESCRIPTION_CHARS),
-                  priceCents: item.priceCents,
+                  price: priceText(item.priceCents, menu.currencyCode),
                   status: item.status,
                 }));
                 remainingItems -= items.length;

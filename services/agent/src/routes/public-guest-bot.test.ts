@@ -410,6 +410,9 @@ describe("POST /api/gen/public/venues/:slug/bot (#12949)", () => {
       const menuRes = await tools.list_public_menus!.execute({});
       expect(JSON.stringify(menuRes)).toContain("Gluten-Free Rigatoni");
       expect(JSON.stringify(menuRes)).toContain("mbe-data-");
+      // The price as guests read it: a bare "cents" count is 100 times out in yen (#14597).
+      expect(String(menuRes)).toContain('"price":"24.00"');
+      expect(String(menuRes)).not.toContain("priceCents");
       return {
         text: "We offer Gluten-Free Rigatoni on our Dinner menu.",
         usage: { inputTokens: 300, outputTokens: 60 },

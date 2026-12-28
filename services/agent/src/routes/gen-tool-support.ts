@@ -6,6 +6,18 @@ export const NO_VENUE = {
   error: "No venue is selected. Ask the user to pick a venue in the app, then try again.",
 } as const;
 
+/** Decimals in a currency's minor unit (USD 2, JPY 0), which is what `priceCents` counts in (#14448). */
+export function minorDigits(currencyCode: string): number {
+  const format = new Intl.NumberFormat("en-US", { style: "currency", currency: currencyCode });
+  return format.resolvedOptions().maximumFractionDigits ?? 2;
+}
+
+/** "14.50" from 1450 in dollars, "1450" in yen: the price as people read it. */
+export function priceText(minor: number, currencyCode: string): string {
+  const digits = minorDigits(currencyCode);
+  return (minor / 10 ** digits).toFixed(digits);
+}
+
 /**
  * The rows called `typed`, whatever the case. Only when none is, those whose name differs just by
  * its accents: "Jose" finds "José", and still means "Jose" when both are there (#14592).
