@@ -88,26 +88,35 @@ export function staleIgnoreEntries(ignored, bulkResponse) {
   return ignored.filter((id) => !live.has(id));
 }
 
-async function main() {
-  const workspace = load(readFileSync(`${ROOT}pnpm-workspace.yaml`, "utf8"));
-  const ignored = workspace?.audit?.ignore ?? [];
+/**
+ * The live check: does every `ignored` GHSA id still match an advisory for
+ * some installed package, per the npm registry's bulk-advisories endpoint?
+ * Takes plain data in (no file I/O) and returns a plain result out (no
+ * process/console access), so it's testable with a stubbed `fetch` alone —
+ * `main()` below is the thin I/O wrapper around it.
+ *
+ * Every failure mode below — connection error, a 5xx or 429, a 200 with a
+ * truncated/malformed body — is the same class of registry flakiness #4993
+ * documents for the sibling `pnpm audit` step this mirrors, so all of them
+ * get exitCode 2 (retry-worthy) rather than exitCode 1's "real finding".
+ *
+ * @param {string[]} ignored
+ * @param {Record<string, Set<string>>} versionsByName
+ * @returns {Promise<{ exitCode: 0 | 1 | 2; message: string; isError: boolean }>}
+ */
+export async function runCheck(ignored, versionsByName) {
   if (ignored.length === 0) {
-    // process.stdout.write, not console.log: scripts/check-ai-antipatterns.mjs's
-    // consoleLogs ratchet counts the literal wherever it appears.
-    process.stdout.write("pnpm-workspace.yaml has no audit.ignore entries to check.\n");
-    return;
+    return {
+      exitCode: 0,
+      message: "pnpm-workspace.yaml has no audit.ignore entries to check.",
+      isError: false,
+    };
   }
 
-  const versionsByName = lockfilePackageVersions(readFileSync(`${ROOT}pnpm-lock.yaml`, "utf8"));
   const payload = Object.fromEntries(
     Object.entries(versionsByName).map(([name, versions]) => [name, [...versions]])
   );
 
-  // Every failure mode below — connection error, a 5xx or 429, a 200 with a
-  // truncated/malformed body — is the same class of registry flakiness
-  // #4993 documents for the sibling `pnpm audit` step this mirrors, so all
-  // of them set exitCode 2 (retry-worthy) rather than crash or fall through
-  // to exitCode 1's "real finding" label.
   let bulkResponse;
   try {
     const response = await fetch(BULK_ADVISORIES_URL, {
@@ -116,35 +125,63 @@ async function main() {
       body: JSON.stringify(payload),
     });
     if (!response.ok) {
-      console.error(`npm registry bulk advisories request failed: HTTP ${response.status}`);
-      process.exitCode = response.status >= 500 || response.status === 429 ? 2 : 1;
-      return;
+      return {
+        exitCode: response.status >= 500 || response.status === 429 ? 2 : 1,
+        message: `npm registry bulk advisories request failed: HTTP ${response.status}`,
+        isError: true,
+      };
     }
     bulkResponse = await response.json();
   } catch (err) {
-    console.error(`npm registry request failed: ${err instanceof Error ? err.message : err}`);
-    process.exitCode = 2;
-    return;
+    return {
+      exitCode: 2,
+      message: `npm registry request failed: ${err instanceof Error ? err.message : err}`,
+      isError: true,
+    };
   }
+
   const stale = staleIgnoreEntries(ignored, bulkResponse);
   if (stale.length > 0) {
-    console.error(
-      `pnpm-workspace.yaml's audit.ignore lists ${stale.length} GHSA id(s) with no matching ` +
+    return {
+      exitCode: 1,
+      message:
+        `pnpm-workspace.yaml's audit.ignore lists ${stale.length} GHSA id(s) with no matching ` +
         `advisory for any installed package: ${stale.join(", ")}. Each one is either withdrawn ` +
         "or the installed version is already past the patch — drop it from audit.ignore " +
-        "(docs/routines/fix-protocol.md)."
-    );
-    process.exitCode = 1;
-    return;
+        "(docs/routines/fix-protocol.md).",
+      isError: true,
+    };
   }
-  process.stdout.write(`All ${ignored.length} audit.ignore entries still match a live advisory.\n`);
+  return {
+    exitCode: 0,
+    message: `All ${ignored.length} audit.ignore entries still match a live advisory.`,
+    isError: false,
+  };
+}
+
+async function main() {
+  const workspace = load(readFileSync(`${ROOT}pnpm-workspace.yaml`, "utf8"));
+  const ignored = workspace?.audit?.ignore ?? [];
+  const versionsByName = ignored.length
+    ? lockfilePackageVersions(readFileSync(`${ROOT}pnpm-lock.yaml`, "utf8"))
+    : {};
+
+  const result = await runCheck(ignored, versionsByName);
+  if (result.isError) {
+    console.error(result.message);
+  } else {
+    // process.stdout.write, not console.log: scripts/check-ai-antipatterns.mjs's
+    // consoleLogs ratchet counts the literal wherever it appears.
+    process.stdout.write(`${result.message}\n`);
+  }
+  process.exitCode = result.exitCode;
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   main().catch((err) => {
     // Defense in depth: every known failure mode is already caught inside
-    // main() and classified. Anything that still reaches here is unexpected
-    // — fail loud with the retry-worthy code rather than an unhandled
+    // runCheck()/main(). Anything that still reaches here is unexpected —
+    // fail loud with the retry-worthy code rather than an unhandled
     // rejection crash with no exit-code contract the CI loop can read.
     console.error(
       `check-stale-audit-ignores failed unexpectedly: ${err instanceof Error ? err.message : err}`
