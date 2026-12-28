@@ -5369,7 +5369,22 @@
       "confirmDraft": "Confirm draft",
       "replyPreview": "Reply preview",
       "replyHint": "Edit the wording. Nothing is saved until you confirm.",
-      "updateError": "Couldn't update this case."
+      "updateError": "Couldn't update this case.",
+      "events": {
+        "created": "Booked",
+        "statusChanged": "Status changed",
+        "moved": "Moved",
+        "updated": "Details changed",
+        "depositTransition": "Deposit updated",
+        "transitionRejected": "Change refused",
+        "guestSignal": "Guest sent an update"
+      },
+      "waitlistStatus": {
+        "waiting": "Waiting",
+        "seated": "Seated",
+        "expired": "Expired",
+        "cancelled": "Cancelled"
+      }
     }
   },
   "night": {
