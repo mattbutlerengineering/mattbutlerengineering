@@ -328,6 +328,7 @@ export const publicTimeWaitlistRoutes: FastifyPluginAsync = async (fastify) => {
                 : "This table is no longer available to claim."
             ),
             ...(result.code ? { code: result.code } : {}),
+            ...(result.keptPlace ? { keptPlace: true } : {}),
           });
         }
 

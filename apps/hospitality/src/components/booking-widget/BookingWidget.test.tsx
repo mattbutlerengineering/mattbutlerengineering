@@ -1592,6 +1592,28 @@ describe("BookingWidget", () => {
       expect(alert).toHaveTextContent(/Offer unavailable/i);
     });
 
+    it("says an offer link opened too late has run out (#14642)", async () => {
+      mockApi.publicVenue.claimTimeWaitlist.mockRejectedValueOnce(
+        new ApiClientError({
+          type: "about:blank",
+          title: "Offer Expired",
+          status: 410,
+          detail: "This waitlist offer has expired.",
+        })
+      );
+      render(
+        <BookingWidget
+          venueId="v1"
+          venueSlug="the-oak-table"
+          venueTimezone="UTC"
+          waitlistClaimToken="tok-late"
+        />
+      );
+      const alert = await screen.findByTestId("alert");
+      expect(alert).toHaveTextContent(/offer has run out/i);
+      expect(alert).not.toHaveTextContent(/manager/i);
+    });
+
     it("offers a Claim button when status is OFFERED and surfaces an error if leaving fails", async () => {
       mockApi.venues.getPublicConfig.mockResolvedValue({
         name: "The Oak Table",

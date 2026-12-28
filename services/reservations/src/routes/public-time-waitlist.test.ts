@@ -346,6 +346,7 @@ describe("Time-based waitlist routes (ADR-042)", () => {
         payload: { claimToken: "tok-taken" },
       });
       expect(taken.statusCode).toBe(409);
+      expect(taken.json().keptPlace).toBe(true);
       expect(taken.json().detail).toBe(
         "This table is no longer available. You’re still on the waitlist, and we’ll text you if one opens for this time."
       );
