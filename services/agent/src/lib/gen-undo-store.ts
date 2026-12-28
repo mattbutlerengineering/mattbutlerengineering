@@ -18,7 +18,10 @@ export type UndoSnapshot =
       readonly reservationId: string;
       /** Exact inverse patch for `api.reservations.update(reservationId, previous)`. */
       readonly previous: Readonly<Record<string, unknown>>;
-      /** What the write left in the fields of `previous`; anything else there now is a newer change. */
+      /**
+       * The booking's status after the write, and what it left in the fields of `previous`;
+       * anything else there now is a newer change.
+       */
       readonly written: Readonly<Record<string, unknown>>;
     };
 

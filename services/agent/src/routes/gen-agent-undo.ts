@@ -97,7 +97,7 @@ function comparable(field: string, value: unknown): unknown {
   return value;
 }
 
-/** A booking that has ended one way or another: nothing on it is put back. */
+/** A booking that ended after the write, one way or another: nothing on it is put back. */
 const CLOSED_STATUSES: ReadonlySet<string> = new Set(["CANCELLED", "NO_SHOW", "COMPLETED"]);
 
 /** True when someone changed the same thing after the write this snapshot would undo (#14652). */
@@ -108,8 +108,10 @@ async function changedSince(api: ApiClient, snapshot: UndoSnapshot): Promise<boo
   const current: Readonly<Record<string, unknown>> = {
     ...(await api.reservations.get(snapshot.reservationId)),
   };
-  if (CLOSED_STATUSES.has(String(current["status"]))) return true;
-  return Object.entries(snapshot.written).some(
+  const { status: statusThen, ...written } = snapshot.written;
+  const statusNow = current["status"];
+  if (statusNow !== statusThen && CLOSED_STATUSES.has(String(statusNow))) return true;
+  return Object.entries(written).some(
     ([field, value]) => comparable(field, current[field]) !== comparable(field, value)
   );
 }

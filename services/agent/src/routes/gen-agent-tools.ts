@@ -916,6 +916,7 @@ export function createAgentTools(
             const reservation = await api.reservations.update(reservationId, changes.update);
             const after: Readonly<Record<string, unknown>> = { ...reservation };
             const written = {
+              status: after["status"],
               ...Object.fromEntries(Object.keys(previous).map((field) => [field, after[field]])),
               // Putting a table back also drops a join, so a later join must be seen.
               ...("tableId" in previous ? { combinationId: after["combinationId"] ?? null } : {}),
