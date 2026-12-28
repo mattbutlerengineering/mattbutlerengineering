@@ -9,16 +9,25 @@ import { classifyGuestSegment, type GuestRiskScore } from "@mbe/types";
 import { defaultT } from "../../i18n/default-t.js";
 import { DIETARY_RESTRICTION_OPTIONS } from "./guest-form-schema.js";
 
-/** Substrings that mark a dietary restriction as an allergy (ux.md Screen 1). */
-export const ALLERGY_KEYWORDS: readonly string[] = ["allergy", "nut", "shellfish", "dairy"];
+/**
+ * What marks a dietary restriction as an allergy: the word itself, or a common allergen. Profiles
+ * hold free text in any of the app's languages, so each line is English, Spanish or French; accents
+ * are removed first. A missed allergy is worse than an extra red tag. "gluten-free" stays a diet.
+ */
+const ALLERGY_PATTERNS: readonly RegExp[] = [
+  /all?erg|anaph|anafil|epi-?pen|nut|fish|dairy|lactos/,
+  /(?<!\p{L})(?:co?eliac|egg|milk|soy|sesame|crustacean|mollus[ck])/u,
+  /(?<!\p{L})(?:celiac|huevo|leche|lacteo|marisco|pescado|nuez|nueces|frutos secos|cacahua?te|mani(?!\p{L})|soja|sesamo|ajonjoli)/u,
+  /(?<!\p{L})(?:coeliaq|œufs?|oeufs?|lait(?!u)|fruits de mer|poisson|noix|noisette|arachide)/u,
+];
 
 export type GuestSegmentVariant = "accent" | "success" | "neutral";
 export type GuestRiskVariant = "error" | "warning" | "neutral";
 
-/** True when a dietary restriction reads as an allergy (case-insensitive substring match). */
+/** True when a dietary restriction reads as an allergy, whatever its case or accents. */
 export function isAllergyTag(tag: string): boolean {
-  const lower = tag.toLowerCase();
-  return ALLERGY_KEYWORDS.some((keyword) => lower.includes(keyword));
+  const plain = tag.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "");
+  return ALLERGY_PATTERNS.some((pattern) => pattern.test(plain));
 }
 
 /** Badge label from the shared segment rule (`classifyGuestSegment` in @mbe/types, also used by the server's segment counts). */

@@ -3,7 +3,6 @@ import { describe, it, expect, afterEach } from "vitest";
 import { localeRuntime } from "../../i18n/runtime.js";
 import esMX from "../../i18n/catalogs/es-MX.json";
 import {
-  ALLERGY_KEYWORDS,
   isAllergyTag,
   getSegmentLabel,
   getSegmentVariant,
@@ -12,12 +11,6 @@ import {
 } from "./guest-signals.js";
 
 describe("guest-signals", () => {
-  describe("ALLERGY_KEYWORDS", () => {
-    it("is the shared list from ux.md Screen 1: allergy, nut, shellfish, dairy", () => {
-      expect([...ALLERGY_KEYWORDS]).toEqual(["allergy", "nut", "shellfish", "dairy"]);
-    });
-  });
-
   describe("isAllergyTag", () => {
     it.each(["nut allergy", "Shellfish", "no dairy", "peanut-free", "Allergy: sesame"])(
       "%j is an allergy tag",
@@ -26,7 +19,29 @@ describe("guest-signals", () => {
       }
     );
 
-    it.each(["vegetarian", "gluten-free", "vegan", "halal", ""])(
+    it.each([
+      "allergic to strawberries",
+      "sesame",
+      "no eggs",
+      "fish",
+      "soy",
+      "Celiac",
+      "coeliac disease",
+      "lactose intolerant",
+      "Cow's milk",
+      "carries an EpiPen, anaphylaxis",
+      "alérgica a las fresas",
+      "sin huevo",
+      "mariscos",
+      "allergie aux fraises",
+      "fruits de mer",
+      "œufs",
+      "sans noix",
+    ])("%j is an allergy tag (#14465)", (tag) => {
+      expect(isAllergyTag(tag)).toBe(true);
+    });
+
+    it.each(["vegetarian", "gluten-free", "vegan", "halal", "kosher", "veggie", "no pork", ""])(
       "%j is not an allergy tag",
       (tag) => {
         expect(isAllergyTag(tag)).toBe(false);
