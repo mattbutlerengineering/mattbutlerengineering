@@ -208,3 +208,21 @@ describe("VenueHero overflow and clock (#12559)", () => {
     expect(screen.getAllByRole("listitem")).toHaveLength(7);
   });
 });
+
+describe("VenueHero on a date the venue is closed", () => {
+  it("does not say open, and reads today's hours as closed", () => {
+    render(
+      <VenueHero
+        name="The Grand Table"
+        profile={profile}
+        operatingHours={hours}
+        ianaTimezone="America/New_York"
+        now={NOW}
+        dateOverrides={{ "2026-12-16": null }}
+      />
+    );
+    expect(screen.queryByText(/Open now/)).not.toBeInTheDocument();
+    expect(screen.getByText(/Opens tomorrow/)).toBeInTheDocument();
+    expect(screen.queryByText("5:00 PM – 10:00 PM")).not.toBeInTheDocument();
+  });
+});

@@ -743,6 +743,18 @@ describe("GET /public/v1/venues/:slug/availability", () => {
         expect(lastRange()?.slice(1, 3)).toEqual([inDays(0), inDays(10)]);
       });
 
+      it("still covers the week the open-now chip looks ahead on a same-day window", async () => {
+        vi.mocked(venueService.getBySlug).mockReset();
+        vi.mocked(venueService.getBySlug).mockResolvedValueOnce({
+          ...windowedVenue,
+          settings: { maxPartySize: 12, maxAdvanceBooking: 0 },
+        });
+
+        await app.inject({ method: "GET", url: `${DATES}?from=${inDays(-1)}&to=${inDays(45)}` });
+
+        expect(lastRange()?.slice(1, 3)).toEqual([inDays(-1), inDays(7)]);
+      });
+
       it("extends a verified member's range by leadDays", async () => {
         vi.mocked(verifyMemberToken).mockResolvedValueOnce({
           valid: true,

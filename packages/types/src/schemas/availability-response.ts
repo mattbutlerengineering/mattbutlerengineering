@@ -44,6 +44,8 @@ export const TimeSlotSchema = z.object({
 /** The date is closed; `message` is the Manager's message for guests, or a default. */
 export const AvailabilityClosureSchema = z.object({
   message: z.string().min(1),
+  /** The venue itself is closed all day; absent when only booking is off. */
+  allDay: z.boolean().optional(),
 });
 
 /** Online booking is paused until the venue reopens it; `phone` only while phone booking is open. */

@@ -24,6 +24,7 @@ import styles from "./PublicBookingPage.module.css";
 import { homeUrl } from "../lib/host-brand.js";
 import { PageHeader } from "../components/PageHeader.js";
 import { VenueHero } from "../components/venue-site/VenueHero.js";
+import { addDays, getLocalDate } from "../components/venue-site/openNow.js";
 import { FloorPlanPeek } from "../components/floor-plan/FloorPlanPeek.js";
 
 const BASE_URL = import.meta.env.VITE_API_URL ?? "";
@@ -132,6 +133,26 @@ function PublicBookingPageContent() {
     queryKey: ["publicFloorPlanPeek", venueSlug],
     queryFn: () => publicApiClient.availability.getPublicFloorPlanPeek(venueSlug as string),
     enabled: !!venueSlug && venueConfig?.profile?.showFloorPlan === true,
+    retry: false,
+  });
+
+  // Holidays and one-off closures, so the open-now chip does not contradict the calendar. From
+  // yesterday (its shift may run past midnight) through the week the chip looks ahead. Only
+  // all-day closures count: the feed also lists dates where just online booking is off.
+  const { data: closedDays } = useQuery({
+    queryKey: ["publicVenueClosedDays", venueSlug],
+    queryFn: async () => {
+      const today = getLocalDate(new Date(), venue!.ianaTimezone);
+      if (!today) return {};
+      const dates = await publicApiClient.availability.getClosedDates(venueSlug as string, {
+        from: addDays(today, -1),
+        to: addDays(today, 7),
+      });
+      return Object.fromEntries(
+        dates.filter((d) => d.closure.allDay).map((d) => [d.date, null] as const)
+      );
+    },
+    enabled: !!venueSlug && !!venue,
     retry: false,
   });
 
@@ -315,6 +336,7 @@ function PublicBookingPageContent() {
 
           <div className={styles.details} data-region="details">
             <VenueHero
+              dateOverrides={closedDays}
               name={venue.name}
               profile={venueConfig?.profile}
               operatingHours={venue.operatingHours}

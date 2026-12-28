@@ -44,7 +44,7 @@ import {
   type LoadedSnapshot,
   type SnapshotLogger,
 } from "./availability-snapshot.js";
-import { dayNoticesV2 } from "./availability-notices.js";
+import { allDayClosureV2, dayNoticesV2 } from "./availability-notices.js";
 import { partySizeBoundsBySlot, slotKey } from "./slot-party-sizes.js";
 import { computeWaitlistEligibleTimes } from "./time-waitlist-eligibility.js";
 
@@ -266,6 +266,12 @@ function noticesFor(loaded: LoadedSnapshot, date: string, seatingCount: number |
   );
 }
 
+/** The closure a dates listing reports, which an online pause must not hide. */
+function listedClosure(loaded: LoadedSnapshot, date: string, seatingCount: () => number) {
+  const { closure, bookingPaused } = noticesFor(loaded, date, seatingCount);
+  return bookingPaused ? allDayClosureV2(loaded.snapshot, date, loaded.unconfigured) : closure;
+}
+
 function withTimedLoaded(
   loaded: LoadedSnapshot,
   partySize: number,
@@ -417,7 +423,7 @@ async function getAvailableDates(
       options.sectionId
     );
     const slotCount = offered.filter((s) => s.available).length;
-    const { closure } = noticesFor(loaded, date, seatingCount);
+    const closure = listedClosure(loaded, date, seatingCount);
     return { date, hasAvailability: slotCount > 0, slotCount, ...(closure ? { closure } : {}) };
   });
 }
@@ -444,7 +450,7 @@ async function getClosedDates(
   return dates.flatMap((date) => {
     const seatingCount = () =>
       listSlotsV2(dayView(loaded.snapshot, date), date, partySize, "online", now).length;
-    const { closure } = noticesFor(loaded, date, seatingCount);
+    const closure = listedClosure(loaded, date, seatingCount);
     return closure ? [{ date, closure }] : [];
   });
 }
