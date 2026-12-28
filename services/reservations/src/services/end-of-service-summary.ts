@@ -17,7 +17,7 @@ import { prisma } from "./database.js";
  * - noShows: NO_SHOW reservations.
  * - averageRating: every guest rating left on that date's reservations. Read from
  *   the feedback rows, because only a low rating opens a recovery case.
- * - attribution: per-channel covers and held/applied deposit revenue for COMPLETED
+ * - attribution: per-channel covers and charged deposit revenue, less refunds, for COMPLETED
  *   reservations, plus direct-channel totals (every guest-facing channel except staff).
  *
  * A booking's `date` is the service day it opened on (ADR-029), stored as a
