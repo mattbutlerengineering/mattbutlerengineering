@@ -219,6 +219,17 @@ describe("dispatcher messaging adapter (send halves moved verbatim)", () => {
     expect(logger.error).toHaveBeenCalledWith({}, "Failed to send booking modified notification");
   });
 
+  it("post-visit-thank-you: greets a guest whose name was saved with a space in front (#14476)", async () => {
+    const { messaging, postVisitNotifier } = setup();
+    await messaging.send({
+      kind: "post-visit-thank-you",
+      reservation: { ...res(), guestName: " Ada Lovelace" },
+    });
+    expect(postVisitNotifier.sendPostVisitEmail).toHaveBeenCalledWith(
+      expect.objectContaining({ guestFirstName: "Ada" })
+    );
+  });
+
   it("post-visit-thank-you: builds the notifier input from the reservation and venue settings", async () => {
     const { messaging, postVisitNotifier } = setup();
     await messaging.send({ kind: "post-visit-thank-you", reservation: res() });

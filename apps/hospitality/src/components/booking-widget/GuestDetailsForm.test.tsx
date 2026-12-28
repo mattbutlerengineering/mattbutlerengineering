@@ -288,6 +288,15 @@ describe("GuestDetailsForm required contact details", () => {
     expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ phone: "5551234567" }));
   });
 
+  it("sends the name without the spaces autofill left around it (#14476)", () => {
+    const onSubmit = renderWith({ requirePhone: true });
+    fill(/^name/i, " Ada Lovelace ");
+    fill(/^phone/i, "5551234567");
+    submit();
+
+    expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ name: "Ada Lovelace" }));
+  });
+
   it("rejects a whitespace-only phone number when a phone is required", () => {
     const onSubmit = renderWith({ requirePhone: true });
     fill(/^email/i, "jane@example.com");
