@@ -228,6 +228,28 @@ describe("Gen Specs Routes", () => {
       expect(response.statusCode).toBe(201);
     });
 
+    it("saves any prompt that UI generation accepts", async () => {
+      vi.mocked(storedSpecService.create).mockResolvedValueOnce(mockSpec as never);
+
+      const response = await app.inject({
+        method: "POST",
+        url: SPECS_URL,
+        payload: { prompt: "x".repeat(20000), kind: "generate", spec: {}, rawLines: [] },
+      });
+
+      expect(response.statusCode).toBe(201);
+    });
+
+    it("returns 400 for a prompt longer than UI generation accepts", async () => {
+      const response = await app.inject({
+        method: "POST",
+        url: SPECS_URL,
+        payload: { prompt: "x".repeat(20001), kind: "generate", spec: {}, rawLines: [] },
+      });
+
+      expect(response.statusCode).toBe(400);
+    });
+
     describe("refinement", () => {
       const refinement = { parentId: "spec-0", path: "children.0", before: "a", after: "b" };
 
