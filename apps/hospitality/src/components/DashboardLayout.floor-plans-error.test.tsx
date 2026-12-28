@@ -49,7 +49,10 @@ vi.mock("../providers/VenueTheme.js", () => ({
 }));
 vi.mock("../hooks/useArrivalAlerts.js", () => ({ useArrivalAlerts: vi.fn() }));
 vi.mock("../hooks/useIsAdmin.js", () => ({ useIsAdmin: () => false }));
-vi.mock("../hooks/useTables.js", () => ({ useTables: () => ({ data: undefined }) }));
+vi.mock("../hooks/useTables.js", () => ({
+  TABLES_QUERY_KEY: "tables",
+  useTables: () => ({ data: undefined }),
+}));
 vi.mock("../hooks/useRefreshingChatStream.js", () => ({
   useRefreshingChatStream: () => vi.fn(),
 }));
