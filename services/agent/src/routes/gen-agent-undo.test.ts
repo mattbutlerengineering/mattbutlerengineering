@@ -342,6 +342,26 @@ describe("POST /api/gen/agent/undo", () => {
         },
         now: { reservation: { date: "2026-12-14", startTime: "2026-12-15T02:00:00.000Z" } },
       },
+      {
+        what: "joined another table to the booking",
+        snapshot: {
+          kind: "modify_reservation",
+          reservationId: "r1",
+          previous: { tableId: "t1" },
+          written: { tableId: "t2", combinationId: null },
+        },
+        now: { reservation: { tableId: "t2", combinationId: "c1" } },
+      },
+      {
+        what: "cancelled the booking",
+        snapshot: {
+          kind: "modify_reservation",
+          reservationId: "r1",
+          previous: { notes: "" },
+          written: { notes: "Window" },
+        },
+        now: { reservation: { notes: "Window", status: "CANCELLED" } },
+      },
     ] as const)("refuses when a colleague has since $what (#14652)", async ({ snapshot, now }) => {
       const undoStore = createMemoryUndoTokenStore();
       const rec = undoStore.put({

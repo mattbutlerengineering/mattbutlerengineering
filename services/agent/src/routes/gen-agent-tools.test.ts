@@ -1136,6 +1136,25 @@ describe("createAgentTools", () => {
       expect(undoStore.get(changeId)?.snapshot).toMatchObject({ written: { partySize: 6 } });
     });
 
+    it("keeps that the booking had no joined tables after a table move (#14652)", async () => {
+      const undoStore = createMemoryUndoTokenStore();
+      const input = { reservationId: "r1", tableId: "t2" };
+      api.reservations.update.mockResolvedValue({ id: "r1", tableId: "t2" });
+      const tools = createAgentTools(log, api as never, {
+        venueId: "v1",
+        timeZone: "America/Los_Angeles",
+        userId: "user-1",
+        undoStore,
+        confirmedAction: { actionId: "call-1", toolName: "modify_reservation", toolInput: input },
+      });
+
+      const result = await tools.modify_reservation!.execute!(input, toolCtx);
+      const { changeId } = (result as { undo: { changeId: string } }).undo;
+      expect(undoStore.get(changeId)?.snapshot).toMatchObject({
+        written: { tableId: "t2", combinationId: null },
+      });
+    });
+
     it("sends only what changed, with times as venue-local instants", async () => {
       const mockUpdated = { id: "r1", partySize: 6 };
       api.reservations.update.mockResolvedValue(mockUpdated);
