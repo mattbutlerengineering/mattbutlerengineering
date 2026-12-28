@@ -505,3 +505,59 @@ describe("listActivity", () => {
     });
   });
 });
+
+describe("listActivity date-only bounds", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockRunWithVenueContext.mockImplementation(
+      async (_venueId: string, fn: () => Promise<unknown>) => fn()
+    );
+    mockPrisma.reservationEvent.findMany.mockResolvedValue([]);
+    mockPrisma.availabilityChange.findMany.mockResolvedValue([]);
+    mockGetMemberVenueIds.mockResolvedValue(["venue-a"]);
+  });
+
+  it.each([
+    [
+      "America/Los_Angeles",
+      "2026-12-28",
+      "2026-12-28",
+      "2026-12-28T08:00:00.000Z",
+      "2026-12-29T07:59:59.999Z",
+    ],
+    [
+      "Asia/Tokyo",
+      "2026-12-28",
+      "2026-12-28",
+      "2026-12-27T15:00:00.000Z",
+      "2026-12-28T14:59:59.999Z",
+    ],
+    // DST starts: a 23-hour day.
+    [
+      "America/Los_Angeles",
+      "2027-03-14",
+      "2027-03-14",
+      "2027-03-14T08:00:00.000Z",
+      "2027-03-15T06:59:59.999Z",
+    ],
+    // A full timestamp passes through, even when it is past the UTC end of the other bound's day.
+    [
+      "America/Los_Angeles",
+      "2026-12-29T05:00:00.000Z",
+      "2026-12-28",
+      "2026-12-29T05:00:00.000Z",
+      "2026-12-29T07:59:59.999Z",
+    ],
+    ["UTC", "9999-12-31", "9999-12-31", "9999-12-31T00:00:00.000Z", "9999-12-31T23:59:59.999Z"],
+  ])("in %s, %s to %s covers the venue's days", async (ianaTimezone, from, to, start, end) => {
+    mockPrisma.venue.findUnique.mockResolvedValue({ ...VENUE_A, ianaTimezone });
+    mockPrisma.tableEvent.findMany.mockResolvedValue([]);
+
+    await listActivity({ venueId: "venue-a", from, to, userSub: "user-1", isAdmin: false });
+
+    expect(mockPrisma.tableEvent.findMany.mock.calls[0]?.[0].where.createdAt).toEqual({
+      gte: new Date(start),
+      lte: new Date(end),
+    });
+  });
+});
