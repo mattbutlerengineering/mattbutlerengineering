@@ -265,7 +265,7 @@ describe("dispatcher-messaging -> rendered output seam", () => {
     });
     const payload = dispatcher.sendBookingConfirmation.mock.calls[0]![0];
     const content = buildBookingEmailContent(payload, "confirmation", "https://m.example/manage");
-    expect(content.html).toContain("2030-06-04 at 7:00 PM");
+    expect(content.html).toContain("Tuesday, June 4, 2030 at 7:00 PM");
     expect(content.ical).toMatch(/^DTSTART:20300604T230000Z$/m);
   });
 });

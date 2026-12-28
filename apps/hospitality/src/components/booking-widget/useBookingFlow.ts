@@ -61,6 +61,7 @@ export interface SlotListing {
   closure?: { message: string };
   bookingPaused?: BookingPaused;
   waitlistTimes?: TimeWaitlistEligibleSlot[];
+  waitlistPaused?: boolean;
 }
 
 export interface BookingFlowData {
@@ -116,6 +117,8 @@ export interface BookingFlowData {
   closedDatesCoverageEnd: string | null;
   /** Online booking is paused venue-wide; from the latest listing. */
   bookingPaused: BookingPaused | null;
+  /** Staff paused the date's waitlist, so it is not offered (#14447). */
+  waitlistPaused: boolean;
   closedMidBooking: ClosedMidBooking | null;
   /**
    * Choose Your Table: set while the guest is picking a table for `slot`, before any hold exists.
@@ -302,6 +305,7 @@ const INITIAL_DATA: BookingFlowData = {
   closedDatesLoaded: false,
   closedDatesCoverageEnd: null,
   bookingPaused: null,
+  waitlistPaused: false,
   closedMidBooking: null,
   tableChoice: null,
   selectedTableUpgradeFeeCents: null,
@@ -547,6 +551,7 @@ function reducer(state: BookingFlowState, action: BookingFlowAction): BookingFlo
           waitlistTimes: listing.waitlistTimes ?? [],
           closures,
           bookingPaused: listing.bookingPaused ?? null,
+          waitlistPaused: listing.waitlistPaused === true,
           slotsLoading: false,
           slotsError: null,
         },
@@ -1190,6 +1195,7 @@ export function useBookingFlow({
         closure: response.closure,
         bookingPaused: response.bookingPaused,
         waitlistTimes: response.waitlistTimes,
+        waitlistPaused: response.waitlistPaused,
       };
     },
     [api, venueSlug, flowState.data.selectedDate, flowState.data.partySize]
@@ -1490,6 +1496,7 @@ export function useBookingFlow({
           closure: response.closure,
           bookingPaused: response.bookingPaused,
           waitlistTimes: response.waitlistTimes,
+          waitlistPaused: response.waitlistPaused,
         };
         dispatch({
           type: "SET_SLOTS",

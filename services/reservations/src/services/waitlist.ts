@@ -5,7 +5,9 @@ import type { WaitlistStatus } from "../generated/prisma/index.js";
 import { inVenueTransaction } from "./in-venue-transaction.js";
 import { departuresOf } from "./departed-parties.js";
 import { bookableTableWhere } from "./bookable-tables.js";
-import { serviceDayStart } from "./current-service-day.js";
+import { currentServiceDateV2 } from "@mbe/availability";
+import { loadHours, serviceDayStart } from "./current-service-day.js";
+import { isWalkInListPaused } from "./availability-notices.js";
 import { pausedTableIds } from "./paused-tables.js";
 import {
   estimateWaitlistQueue,
@@ -427,6 +429,13 @@ export const waitlistService = {
       for (const id of tablesFor(called) ?? []) taken.add(id);
     }
     return waiting.filter((party) => tablesFor(party) !== undefined);
+  },
+
+  /** Whether staff paused tonight's walk-in list (#14447). */
+  async isPaused(venueId: string): Promise<boolean> {
+    const now = new Date();
+    const hours = await loadHours(venueId, now);
+    return hours !== null && isWalkInListPaused(hours, currentServiceDateV2(hours, now), now);
   },
 
   /** Whether an open entry was left on the list from an earlier service day (#14326). */
