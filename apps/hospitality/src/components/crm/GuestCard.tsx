@@ -162,8 +162,9 @@ export function GuestCard({ guestId, onEditProfile }: GuestCardProps) {
   const visibleNotes = showAllNotes ? sortedNotes : sortedNotes.slice(0, 3);
   const hasMoreNotes = sortedNotes.length > 3;
 
+  // A cancelled or missed booking keeps its occasion, but it never happened.
   const occasionReservations = (reservations as Reservation[]).filter(
-    (r) => r.occasion && r.occasion !== "none"
+    (r) => r.occasion && r.occasion !== "none" && !["CANCELLED", "NO_SHOW"].includes(r.status)
   );
 
   /* ── Render ───────────────────────────────────────── */
