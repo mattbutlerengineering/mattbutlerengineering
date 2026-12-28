@@ -1,5 +1,5 @@
 import type { BookingSnapshot, BookingSnapshotV2 } from "@mbe/availability";
-import type { CreateHoldRequest, Reservation, VenueSettings } from "@mbe/types";
+import type { CreateHoldRequest, GuestNoticeLocale, Reservation, VenueSettings } from "@mbe/types";
 import type { Prisma } from "../generated/prisma/index.js";
 import type { ConfirmHoldInput, ConfirmHoldResult } from "./confirm-hold.js";
 import type { CreateHoldResult } from "./hold.js";
@@ -12,6 +12,10 @@ export interface CancelOutcome {
   rebookedReservationId: string | null;
   /** The closure rule's guest-facing message (never the staff note). */
   guestMessage: string | null;
+  /** The language the guest booked in; a rebooking keeps it. */
+  locale: GuestNoticeLocale;
+  /** The booking was for a named experience, which a one-tap time cannot book. */
+  experience: boolean;
 }
 
 export interface RebookDeps {

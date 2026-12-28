@@ -192,6 +192,38 @@ describe("AvailabilityLayout: the Close and Pause host (C2.4)", () => {
     }
   );
 
+  it.each([
+    ["close=tonight", () => lastCloseProps()],
+    ["pause=1", () => pauseProps.mock.calls.at(-1)?.[0] as Record<string, unknown>],
+  ])("means the night still running after midnight, for ?%s (#14390)", async (query, props) => {
+    config.data = {
+      ...STATE,
+      config: {
+        ...STATE.config,
+        venueServices: [{ id: "dinner", name: "Dinner", position: 0 }],
+        weeklySchedules: [{ id: "regular", name: "Regular", isDefault: true }],
+        weeklyScheduleServices: [0, 1, 2, 3, 4, 5, 6].map((weekday) => ({
+          id: `dinner-${weekday}`,
+          weeklyScheduleId: "regular",
+          venueServiceId: "dinner",
+          weekday,
+          opensAt: 1020,
+          lastSeatingAt: 1500,
+          closesAt: 1560,
+          seating: { version: 1, interval: 15 },
+          bookingTypes: ["online"],
+        })),
+      },
+    } satisfies AvailabilityConfigV2State;
+    // Oct 29, 00:30 in Los Angeles: the Oct 28 dinner runs until 02:00.
+    vi.setSystemTime(new Date("2026-10-29T07:30:00Z"));
+
+    renderAt(`/availability?${query}`);
+
+    expect(await screen.findByRole("dialog")).toBeInTheDocument();
+    expect(props()).toMatchObject({ today: "2026-10-28" });
+  });
+
   it("opens nothing while the role is read, and keeps the param", () => {
     access.isManager = false;
     access.isPending = true;

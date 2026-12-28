@@ -3,7 +3,7 @@ import type { Guest, LapsingGuest, VenueSettings } from "@mbe/types";
 import type { Prisma, PrismaClient } from "../generated/prisma/index.js";
 import type { NotificationDispatcher } from "../notifications/index.js";
 import type { LapsedGuestScanDeps } from "./lapsed-guest-scan.js";
-import { findLapseCandidates, withoutUpcomingBooking } from "./lapse-candidates.js";
+import { findLapseCandidates, withoutRecentOrUpcomingBooking } from "./lapse-candidates.js";
 import { runLapsedGuestScan } from "./lapsed-guest-scan.js";
 import { inVenueTransaction } from "./in-venue-transaction.js";
 import { assumeAppRole } from "./assume-app-role.js";
@@ -194,7 +194,13 @@ export async function dispatchAutoWinBacksForVenue(
     return {
       venue,
       candidateIds,
-      guests: await withoutUpcomingBooking(tx, venueId, guests, now()),
+      guests: await withoutRecentOrUpcomingBooking(
+        tx,
+        venueId,
+        guests,
+        new Map(lapsing.map((g) => [g.guestId, g.avgFrequencyDays])),
+        now()
+      ),
     };
   });
 

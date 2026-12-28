@@ -1,3 +1,4 @@
+import { serviceDayFrom } from "../lib/tonight.js";
 import { randomUUID } from "node:crypto";
 import { tool } from "ai";
 import type { ToolSet } from "ai";
@@ -12,7 +13,6 @@ import {
   NO_VENUE,
   failureLog,
   resolveTable,
-  todayIn,
   type ApiClient,
 } from "./gen-tool-support.js";
 import { runWrite, type WriteSteps } from "./gen-write-outcome.js";
@@ -118,10 +118,10 @@ function pauseOnlineBooking(ctx: ToolContext) {
         async (steps) => {
           if (!venueId) return NO_VENUE;
           log.info({ venueId }, "pause_online_booking tool called");
-          const today = todayIn(timeZone);
+          const state = await api.availability.getConfigV2(venueId);
+          const today = serviceDayFrom(state.config, timeZone, new Date());
           const end = checkUntil(until, today);
           if ("error" in end) return end;
-          const state = await api.availability.getConfigV2(venueId);
           const existing = onlinePauses(state.config, today)[0];
           if (existing) {
             return {
@@ -181,7 +181,10 @@ function resumeOnlineBooking(ctx: ToolContext) {
           if (!venueId) return NO_VENUE;
           log.info({ venueId }, "resume_online_booking tool called");
           const state = await api.availability.getConfigV2(venueId);
-          const pauses = onlinePauses(state.config, todayIn(timeZone));
+          const pauses = onlinePauses(
+            state.config,
+            serviceDayFrom(state.config, timeZone, new Date())
+          );
           if (pauses.length !== 1) {
             return {
               error:
@@ -253,12 +256,12 @@ function pauseTables(ctx: ToolContext) {
         async (steps) => {
           if (!venueId) return NO_VENUE;
           log.info({ venueId }, "pause_tables tool called");
-          const today = todayIn(timeZone);
+          const state = await api.availability.getConfigV2(venueId);
+          const today = serviceDayFrom(state.config, timeZone, new Date());
           const end = checkUntil(until, today);
           if ("error" in end) return end;
           const named = await namedTableIds(api, venueId, tables);
           if ("error" in named) return named;
-          const state = await api.availability.getConfigV2(venueId);
           const target = tablePauseTarget(named.ids, today, end.endsOn);
           const outcome = await writeIfNoBookings(api, venueId, target, state.version, () =>
             steps.sending("list_closures")
@@ -286,7 +289,10 @@ export async function findTablePause(
   if ("error" in named) return named;
   const state = await api.availability.getConfigV2(venueId);
   const wanted = [...named.ids].sort().join(",");
-  const matches = liveBlocks(state.config, todayIn(timeZone)).filter(
+  const matches = liveBlocks(
+    state.config,
+    serviceDayFrom(state.config, timeZone, new Date())
+  ).filter(
     (b) =>
       b.targetKind === "table" &&
       b.window == null &&

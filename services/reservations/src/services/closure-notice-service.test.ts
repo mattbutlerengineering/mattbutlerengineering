@@ -382,6 +382,7 @@ describe("closure notices settle within 2 minutes (time-advanced)", () => {
     reservationId: `res-${id}`,
     originHost: null,
     locale: "en-US",
+    experience: false,
   });
 
   /** A worker honouring the queue's attempts + exponential backoff against the fake clock. */

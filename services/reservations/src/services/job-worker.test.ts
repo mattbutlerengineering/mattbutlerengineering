@@ -905,6 +905,7 @@ describe("PostgresJobWorker fallback — all 7 lifecycle handlers (#13681)", () 
       timezone: "America/Los_Angeles",
       originHost: null,
       locale: "en-US",
+      experience: false,
     };
     return {
       load: vi.fn().mockResolvedValue(outcome),
@@ -963,6 +964,7 @@ describe("PostgresJobWorker fallback — all 7 lifecycle handlers (#13681)", () 
         timezone: "America/Los_Angeles",
         originHost: null,
         locale: "en-US",
+        experience: false,
       };
     });
     const runClosureRefund = vi.fn().mockImplementation(async () => {

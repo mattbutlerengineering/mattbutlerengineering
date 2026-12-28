@@ -16,7 +16,8 @@ import {
   closureReadFailure,
   spanText,
 } from "./gen-agent-closure-support.js";
-import { refusalOf, todayIn, type ApiClient } from "./gen-tool-support.js";
+import { serviceDayFrom } from "../lib/tonight.js";
+import { refusalOf, type ApiClient } from "./gen-tool-support.js";
 import { startMcpCall, withoutErrorObjects } from "./mcp-call-log.js";
 import { captureMcpToolError } from "./mcp-sentry.js";
 import { mcpResult, mcpToolTitle } from "./mcp-result.js";
@@ -117,10 +118,11 @@ async function previewModify({ api, venueId }: Ctx, input: Input): Promise<Previ
 }
 
 async function previewPause({ api, venueId, timeZone }: Ctx, input: Input): Promise<Preview> {
-  const today = todayIn(timeZone);
-  const end = checkUntil(String(input["until"]), today);
-  if ("error" in end) return { ...end, refused: true };
   try {
+    const { config } = await api.availability.getConfigV2(venueId);
+    const today = serviceDayFrom(config, timeZone, new Date());
+    const end = checkUntil(String(input["until"]), today);
+    if ("error" in end) return { ...end, refused: true };
     const named = await namedTableIds(api, venueId, input["tables"] as string[]);
     if ("error" in named) return { ...named, refused: true };
     const impact = await api.availability.getClosureImpactV2(

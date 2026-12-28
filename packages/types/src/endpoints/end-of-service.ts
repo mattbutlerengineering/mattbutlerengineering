@@ -29,9 +29,9 @@ export type ChannelAttributionEntry = z.infer<typeof ChannelAttributionEntrySche
 export const ChannelAttributionSummarySchema = z.object({
   /** Completed covers arriving from direct guest channels (excluding staff/walk-ins). */
   directCovers: z.number().int().nonnegative(),
-  /** Held/applied deposit revenue (in cents) from direct guest channels. */
+  /** Charged deposit revenue, less refunds (in cents), from direct guest channels. */
   directDepositCents: z.number().int().nonnegative(),
-  /** Total held/applied deposit revenue (in cents) across all completed bookings. */
+  /** Total charged deposit revenue, less refunds (in cents), across all completed bookings. */
   totalDepositCents: z.number().int().nonnegative(),
   /** Per-channel counts and deposit totals for attributed completed bookings. */
   bySource: z.array(ChannelAttributionEntrySchema),

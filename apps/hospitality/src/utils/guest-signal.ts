@@ -1,5 +1,3 @@
-import { venueDate } from "./service-day.js";
-
 /**
  * Client mirror of the server's `canSignal` (services/reservations/src/services/can-signal.ts).
  * The server is authoritative and still refuses out-of-rule signals; the page only uses this to
@@ -14,8 +12,6 @@ export interface GuestSignalAvailabilityInput {
   status: string;
   /** Reservation start instant (ISO string). */
   startTime: string;
-  /** Venue IANA timezone; "today" is decided in it. */
-  timezone: string;
   now: Date;
   priorSignals: { late: number; arrived: number };
 }
@@ -27,19 +23,21 @@ export interface GuestSignalAvailability {
   readonly reason: "not-confirmed" | "outside-window" | null;
 }
 
+/** Inside the window signals are taken in, whatever the calendar date (#14410). */
+export function inGuestSignalWindow(startTime: string, now: Date): boolean {
+  const delta = now.getTime() - new Date(startTime).getTime();
+  return delta >= -SIGNAL_WINDOW_BEFORE_MS && delta <= SIGNAL_WINDOW_AFTER_MS;
+}
+
 export function guestSignalAvailability(
   input: GuestSignalAvailabilityInput
 ): GuestSignalAvailability {
   if (input.status !== "CONFIRMED") {
     return { lateAllowed: false, arrivedAllowed: false, reason: "not-confirmed" };
   }
-  const start = new Date(input.startTime);
-  const delta = input.now.getTime() - start.getTime();
-  const inWindow =
-    delta >= -SIGNAL_WINDOW_BEFORE_MS &&
-    delta <= SIGNAL_WINDOW_AFTER_MS &&
-    venueDate(input.now, input.timezone) === venueDate(start, input.timezone);
-  if (!inWindow) return { lateAllowed: false, arrivedAllowed: false, reason: "outside-window" };
+  if (!inGuestSignalWindow(input.startTime, input.now)) {
+    return { lateAllowed: false, arrivedAllowed: false, reason: "outside-window" };
+  }
   return {
     lateAllowed: input.priorSignals.late < MAX_LATE_SIGNALS,
     arrivedAllowed: input.priorSignals.arrived < MAX_ARRIVED_SIGNALS,

@@ -22,7 +22,17 @@ interface Fixture {
   status: Status;
   partySize: number;
   source?: string | null;
-  deposit?: { amountCents: number; status: string } | null;
+  deposit?: DepositFixture | null;
+}
+
+interface DepositFixture {
+  amountCents: number;
+  status: string;
+  postCaptureRefundCents: number | null;
+}
+
+function paid(amountCents: number, status: string): DepositFixture {
+  return { amountCents, status, postCaptureRefundCents: null };
 }
 
 /**
@@ -38,7 +48,7 @@ const FIXTURES: Fixture[] = [
     status: "COMPLETED",
     partySize: 4,
     source: "direct",
-    deposit: { amountCents: 10000, status: "applied" },
+    deposit: paid(10000, "applied"),
   },
   {
     venueId: "v1",
@@ -47,7 +57,7 @@ const FIXTURES: Fixture[] = [
     status: "COMPLETED",
     partySize: 2,
     source: "win_back",
-    deposit: { amountCents: 5000, status: "held" },
+    deposit: paid(5000, "applied"),
   },
   // 23:30 PDT on the 19th = 06:30Z on the 20th (late-night, near the boundary)
   {
@@ -57,7 +67,7 @@ const FIXTURES: Fixture[] = [
     status: "COMPLETED",
     partySize: 3,
     source: "staff",
-    deposit: { amountCents: 2500, status: "refunded" },
+    deposit: paid(2500, "refunded"),
   },
   {
     venueId: "v1",
@@ -170,6 +180,37 @@ describe("endOfServiceSummaryService.getSummary", () => {
         ],
       },
     });
+  });
+
+  it("counts only deposits that were charged, less what was given back (#14406)", async () => {
+    const row = (deposit: DepositFixture) => ({ source: "direct", partySize: 2, deposit });
+    vi.mocked(prisma.reservation.findMany).mockResolvedValueOnce([
+      row(paid(5000, "applied")),
+      // Only authorised, or only a saved card: nothing was charged.
+      row(paid(4000, "held")),
+      row({ ...paid(3000, "applied"), postCaptureRefundCents: 1000 }),
+      row({ ...paid(2000, "applied"), postCaptureRefundCents: 2000 }),
+    ] as never);
+
+    const { attribution } = await endOfServiceSummaryService.getSummary({
+      venueId: "v1",
+      date: "2026-06-19",
+    });
+
+    expect(attribution).toMatchObject({ directDepositCents: 7000, totalDepositCents: 7000 });
+    expect(prisma.reservation.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        select: expect.objectContaining({
+          deposit: {
+            select: {
+              amountCents: true,
+              status: true,
+              postCaptureRefundCents: true,
+            },
+          },
+        }),
+      })
+    );
   });
 
   it("scopes to the next service day without leaking the late-night seating", async () => {

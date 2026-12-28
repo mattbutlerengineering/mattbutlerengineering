@@ -28,6 +28,7 @@ const outcome = (over: Partial<NoticeOutcome> = {}): NoticeOutcome => ({
   timezone: "UTC",
   originHost: null,
   locale: "en-US",
+  experience: false,
   ...over,
 });
 

@@ -59,7 +59,6 @@ export async function recordGuestSignalIfAllowed(input: {
   reservationId: string;
   venueId: string;
   guestId: string | null;
-  timezone: string;
   now: Date;
   kind: GuestSignalKind;
   minutes?: number;
@@ -84,7 +83,6 @@ export async function recordGuestSignalIfAllowed(input: {
     const verdict = canSignal({
       status: liveRow.status,
       startTime: liveStartTime,
-      timezone: input.timezone,
       now: input.now,
       kind: input.kind,
       priorSignals: tallyGuestSignals(rows),

@@ -187,6 +187,7 @@ export async function loadNoticeOutcome(
           },
           originHost: true,
           locale: true,
+          experience: true,
         },
       },
     },
@@ -213,6 +214,7 @@ export async function loadNoticeOutcome(
     timezone: row.venue.ianaTimezone,
     originHost: r.originHost,
     locale: resolveGuestNoticeLocale(r.locale),
+    experience: Boolean(r.experience),
   };
 }
 
@@ -232,9 +234,11 @@ export async function recordDeliveries(
  * when the notice is sent so they are still open as the message goes out.
  * The original start is excluded by `rebookOffers`. None where the rebook
  * would need a deposit: `/manage/rebook` refuses those (422), so the notice
- * links the full picker instead.
+ * links the full picker instead. None for an experience either: these times
+ * book an ordinary table (#14401).
  */
 export async function loadRebookSlots(o: NoticeOutcome, now: Date): Promise<Date[]> {
+  if (o.experience) return [];
   const contact = { guestEmail: o.guestEmail, guestPhone: o.guestPhone };
   if (await rebookRequiresDeposit(o.venueId, contact)) return [];
   const today = civilDateIn(now, o.timezone);
