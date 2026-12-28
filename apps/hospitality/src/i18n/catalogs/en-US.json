@@ -3817,6 +3817,7 @@
       "personMe": "Only me",
       "rangeLabel": "Made between",
       "rangePlaceholder": "Any dates",
+      "rangeClear": "Clear dates",
       "entry": {
         "range": "{{from}} to {{to}}",
         "onward": "from {{from}} onward",

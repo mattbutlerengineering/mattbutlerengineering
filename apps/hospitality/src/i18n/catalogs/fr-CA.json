@@ -3897,6 +3897,7 @@
       "personMe": "Moi seulement",
       "rangeLabel": "Faites entre",
       "rangePlaceholder": "Toutes les dates",
+      "rangeClear": "Effacer les dates",
       "entry": {
         "range": "du {{from}} au {{to}}",
         "onward": "à partir du {{from}}",

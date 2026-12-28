@@ -3897,6 +3897,7 @@
       "personMe": "Solo yo",
       "rangeLabel": "Hechos entre",
       "rangePlaceholder": "Cualquier fecha",
+      "rangeClear": "Borrar fechas",
       "entry": {
         "range": "del {{from}} al {{to}}",
         "onward": "desde el {{from}} en adelante",
