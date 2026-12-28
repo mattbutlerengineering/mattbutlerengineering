@@ -103,25 +103,29 @@ async function main() {
     Object.entries(versionsByName).map(([name, versions]) => [name, [...versions]])
   );
 
-  let response;
+  // Every failure mode below — connection error, a 5xx or 429, a 200 with a
+  // truncated/malformed body — is the same class of registry flakiness
+  // #4993 documents for the sibling `pnpm audit` step this mirrors, so all
+  // of them set exitCode 2 (retry-worthy) rather than crash or fall through
+  // to exitCode 1's "real finding" label.
+  let bulkResponse;
   try {
-    response = await fetch(BULK_ADVISORIES_URL, {
+    const response = await fetch(BULK_ADVISORIES_URL, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),
     });
+    if (!response.ok) {
+      console.error(`npm registry bulk advisories request failed: HTTP ${response.status}`);
+      process.exitCode = response.status >= 500 || response.status === 429 ? 2 : 1;
+      return;
+    }
+    bulkResponse = await response.json();
   } catch (err) {
     console.error(`npm registry request failed: ${err instanceof Error ? err.message : err}`);
     process.exitCode = 2;
     return;
   }
-  if (!response.ok) {
-    console.error(`npm registry bulk advisories request failed: HTTP ${response.status}`);
-    process.exitCode = response.status >= 500 ? 2 : 1;
-    return;
-  }
-
-  const bulkResponse = await response.json();
   const stale = staleIgnoreEntries(ignored, bulkResponse);
   if (stale.length > 0) {
     console.error(
@@ -137,5 +141,14 @@ async function main() {
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  main();
+  main().catch((err) => {
+    // Defense in depth: every known failure mode is already caught inside
+    // main() and classified. Anything that still reaches here is unexpected
+    // — fail loud with the retry-worthy code rather than an unhandled
+    // rejection crash with no exit-code contract the CI loop can read.
+    console.error(
+      `check-stale-audit-ignores failed unexpectedly: ${err instanceof Error ? err.message : err}`
+    );
+    process.exitCode = 2;
+  });
 }
