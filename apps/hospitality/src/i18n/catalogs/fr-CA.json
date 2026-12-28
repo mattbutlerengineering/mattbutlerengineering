@@ -7002,6 +7002,7 @@
       "windowAllDay": "Toute la journée",
       "windowFrom": "De",
       "windowTo": "À",
+      "windowUntilClose": "Jusqu’à la fermeture",
       "skipDate": "Ignorer la date",
       "restoreDate": "Restaurer",
       "skippedDates": "Dates ignorées",

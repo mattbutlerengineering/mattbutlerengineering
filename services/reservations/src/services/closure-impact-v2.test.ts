@@ -10,7 +10,10 @@ const PROPOSED_START = "2026-11-01T17:30:00.000Z";
 
 function makeConfig(): AvailabilityConfigV2 {
   return {
-    venueServices: [{ id: "vs-dinner", name: "Dinner", position: 0 }],
+    venueServices: [
+      { id: "vs-dinner", name: "Dinner", position: 0 },
+      { id: "vs-lunch", name: "Lunch", position: 1 },
+    ],
     weeklySchedules: [{ id: "ws-default", name: "Regular", isDefault: true }],
     weeklyScheduleServices: [0, 1, 2, 3, 4, 5, 6].map((weekday) => ({
       id: `wss-${weekday}`,
@@ -323,5 +326,210 @@ describe("impactInTransactionV2 table-combination occupancy (#13449)", () => {
       expect(byId.get("r1")).toBe(PROPOSED_START);
       expect(byId.get("r2")).toBeNull();
     }
+  });
+});
+
+describe("bookings an earlier, milder stop already covered (#14350)", () => {
+  const block = (over: Record<string, unknown>) =>
+    ({
+      id: "b",
+      targetKind: "venue",
+      startsOn: "2026-11-01",
+      endsOn: "2026-11-01",
+      repeatWeekdays: [],
+      excludedDates: [],
+      window: null,
+      source: "manual",
+      ...over,
+    }) as AvailabilityConfigV2["availabilityBlocks"][number];
+  const closedDay: ClosureTargetV2 = {
+    kind: "exception",
+    exception: {
+      id: "closed",
+      kind: "closed",
+      source: "manual",
+      startsOn: "2026-11-01",
+      endsOn: "2026-11-01",
+    } as never,
+  };
+  const early = { version: 1, from: 1080, to: 2880 };
+  const asked = async (earlier: Record<string, unknown>, target: ClosureTargetV2 = closedDay) => {
+    const state = makeState();
+    const config = { ...state.stored, availabilityBlocks: [block({ id: "earlier", ...earlier })] };
+    const outcome = await impactInTransactionV2(
+      makeTx({ bookings: [makeBookingRow()] }) as never,
+      VENUE_ID,
+      { ...state, stored: config, effective: config },
+      target,
+      NOW
+    );
+    return outcome.kind === "ok" ? outcome.impact.reservations : outcome.kind;
+  };
+  const stopWindow = { version: 1, from: 18 * 60 + 30, to: 19 * 60 + 30 };
+
+  it.each([
+    ["a blocked table", { targetKind: "table", tableIds: ["table-1"] }],
+    ["a stop to new bookings", { window: stopWindow, source: "tonight" }],
+    [
+      "a stop to new bookings until close",
+      { window: { version: 1, from: 1080, to: 1380 }, source: "tonight" },
+    ],
+    ["a closed hour", { window: stopWindow }],
+  ])("asks about them when the venue closes for the night, after %s", async (_, earlier) => {
+    expect(await asked(earlier)).toBe(1);
+  });
+
+  it("asks when the venue closes early, before a guest on a blocked table arrives", async () => {
+    const target: ClosureTargetV2 = { kind: "block", block: block({ id: "n", window: early }) };
+    expect(await asked({ targetKind: "table", tableIds: ["table-1"] }, target)).toBe(1);
+  });
+
+  const patio = { targetKind: "table", tableIds: ["table-1"] };
+
+  it("asks when a guest on a blocked table would run into an early close", async () => {
+    const window = { version: 1, from: 20 * 60, to: 2880 };
+    const target: ClosureTargetV2 = { kind: "block", block: block({ id: "n", window }) };
+    expect(await asked(patio, target)).toBe(1);
+  });
+
+  it("asks when hours are shortened past a guest on a blocked table", async () => {
+    expect(await asked(patio, SHORTENED_TARGET)).toBe(1);
+  });
+
+  it("asks when only their service is dropped for the day", async () => {
+    const lunch = {
+      venueServiceId: "vs-lunch",
+      opensAt: 660,
+      lastSeatingAt: 780,
+      closesAt: 840,
+      seating: { version: 1, interval: 15 },
+      bookingTypes: ["online", "phone"],
+    };
+    const target = {
+      kind: "exception",
+      exception: {
+        ...(SHORTENED_TARGET.kind === "exception" ? SHORTENED_TARGET.exception : {}),
+        services: { version: 1, services: [lunch] },
+      },
+    } as ClosureTargetV2;
+    expect(await asked(patio, target)).toBe(1);
+  });
+
+  it("does not ask when another service takes over their time", async () => {
+    const supper = {
+      venueServiceId: "vs-lunch",
+      opensAt: 1020,
+      lastSeatingAt: 1260,
+      closesAt: 1380,
+      seating: { version: 1, interval: 15 },
+      bookingTypes: ["online", "phone"],
+    };
+    const target = {
+      kind: "exception",
+      exception: {
+        ...(SHORTENED_TARGET.kind === "exception" ? SHORTENED_TARGET.exception : {}),
+        services: { version: 1, services: [supper] },
+      },
+    } as ClosureTargetV2;
+    expect(await asked(patio, target)).toBe(0);
+  });
+
+  it.each([
+    ["all day", {}],
+    ["from before they arrive", { window: early }],
+    ["for their service", { targetKind: "service", venueServiceId: "vs-dinner" }],
+  ])("does not ask again when it was already closed %s", async (_, earlier) => {
+    expect(await asked(earlier)).toBe(0);
+  });
+
+  it("does not ask about another milder stop", async () => {
+    const target: ClosureTargetV2 = {
+      kind: "block",
+      block: block({ id: "n", window: stopWindow }),
+    };
+    expect(await asked({ targetKind: "table", tableIds: ["table-1"] }, target)).toBe(0);
+  });
+});
+
+describe("a move never lands on a blocked table (#14352)", () => {
+  const proposed = async (tableIds: string[], combination: unknown = null, source = "manual") => {
+    const state = makeState();
+    const config = {
+      ...state.stored,
+      availabilityBlocks: [
+        {
+          id: "patio",
+          targetKind: "table",
+          tableIds,
+          startsOn: "2026-11-01",
+          endsOn: "2026-11-01",
+          repeatWeekdays: [],
+          excludedDates: [],
+          // From Tonight: later than the only free start, which would run into it.
+          window:
+            source === "tonight"
+              ? { version: 1, from: 1080, to: 1140 }
+              : { version: 1, from: 1020, to: 1080 },
+          source,
+        },
+      ],
+    } as AvailabilityConfigV2;
+    const outcome = await impactInTransactionV2(
+      makeTx({ bookings: [makeBookingRow({ combination })] }) as never,
+      VENUE_ID,
+      { ...state, stored: config, effective: config },
+      SHORTENED_TARGET,
+      NOW
+    );
+    return outcome.kind === "ok" && outcome.impact.groups[0]?.reservations[0]?.proposedStart;
+  };
+
+  it("offers no move to a time its own table is blocked", async () => {
+    expect(await proposed(["table-1"])).toBeNull();
+  });
+
+  it("checks every table of a joined booking", async () => {
+    const joined = { members: [{ tableId: "table-1" }, { tableId: "table-2" }] };
+    expect(await proposed(["table-2"], joined)).toBeNull();
+  });
+
+  it("checks a table blocked from Tonight for a few hours", async () => {
+    expect(await proposed(["table-1"], null, "tonight")).toBeNull();
+  });
+
+  it("still offers it when only other tables are blocked", async () => {
+    expect(await proposed(["table-2"])).toBe(PROPOSED_START);
+  });
+});
+
+describe("a saved card is not a deposit the venue holds (#14351)", () => {
+  const impactOf = async (over: Record<string, unknown>) => {
+    const deposit = {
+      amountCents: 4000,
+      currency: "usd",
+      status: "held",
+      stripePaymentIntentId: null,
+      stripeSetupIntentId: "seti_1",
+      refundAmountCents: null,
+      postCaptureRefundCents: null,
+      ...over,
+    };
+    const outcome = await impactInTransactionV2(
+      makeTx({ bookings: [makeBookingRow({ deposit })] }) as never,
+      VENUE_ID,
+      makeState(),
+      SHORTENED_TARGET,
+      NOW
+    );
+    if (outcome.kind !== "ok") throw new Error(outcome.kind);
+    return { held: outcome.impact.depositsHeld, settle: [...outcome.toSettle] };
+  };
+
+  it("shows no deposit for it, and still has the card released on a cancel", async () => {
+    expect(await impactOf({})).toEqual({ held: 0, settle: ["r1"] });
+  });
+
+  it("shows a charged or authorized one", async () => {
+    expect(await impactOf({ stripePaymentIntentId: "pi_1" })).toEqual({ held: 1, settle: ["r1"] });
   });
 });

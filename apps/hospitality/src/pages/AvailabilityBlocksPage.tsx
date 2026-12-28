@@ -80,19 +80,34 @@ interface BlockDraft {
   allDay: boolean;
   fromTime: string;
   toTime: string;
+  untilClose: boolean;
   guestMessage: string;
   staffNote: string;
   source: "manual" | "holiday" | "tonight" | "pause";
   original?: AvailabilityBlock;
 }
 
+/** The end of the service day, how a block that runs until close is stored. */
+const END_OF_SERVICE_DAY = 2880;
+
+/** Minutes of the service day; past 24:00 is the night after midnight. */
 function parseTimeMinutes(value: string): number | null {
   const match = /^(\d{1,2}):(\d{2})$/.exec(value.trim());
   if (!match) return null;
   const hours = Number(match[1]);
   const minutes = Number(match[2]);
-  if (hours < 0 || hours > 23 || minutes < 0 || minutes > 59) return null;
-  return hours * 60 + minutes;
+  const total = hours * 60 + minutes;
+  if (minutes > 59 || total > END_OF_SERVICE_DAY) return null;
+  return total;
+}
+
+function timeText(minute: number): string {
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${pad(Math.floor(minute / 60))}:${pad(minute % 60)}`;
+}
+
+function endMinuteOf(draft: BlockDraft): number | null {
+  return draft.untilClose ? END_OF_SERVICE_DAY : parseTimeMinutes(draft.toTime);
 }
 
 function isBlockDraftValid(draft: BlockDraft): boolean {
@@ -100,7 +115,7 @@ function isBlockDraftValid(draft: BlockDraft): boolean {
   if (!draft.untilReopen && draft.endsOn && draft.endsOn < draft.startsOn) return false;
   if (!draft.allDay) {
     const from = parseTimeMinutes(draft.fromTime);
-    const to = parseTimeMinutes(draft.toTime);
+    const to = endMinuteOf(draft);
     if (from === null || to === null || from >= to) return false;
   }
   switch (draft.targetKind) {
@@ -119,7 +134,7 @@ function isBlockDraftValid(draft: BlockDraft): boolean {
 
 function toBlock(draft: BlockDraft): AvailabilityBlock {
   const from = parseTimeMinutes(draft.fromTime) ?? 1020;
-  const to = parseTimeMinutes(draft.toTime) ?? 1320;
+  const to = endMinuteOf(draft) ?? 1320;
   const base = {
     id: draft.id,
     startsOn: draft.startsOn,
@@ -231,6 +246,7 @@ export function AvailabilityBlocksPage() {
       allDay: true,
       fromTime: "17:00",
       toTime: "21:00",
+      untilClose: false,
       guestMessage: "",
       staffNote: "",
       source: "manual",
@@ -245,6 +261,7 @@ export function AvailabilityBlocksPage() {
     setImpact(null);
     setChoices({});
     setTellGivenBack(false);
+    const endsAtClose = block.window?.to === END_OF_SERVICE_DAY;
     setDraft({
       // An edit saves a new block and removes this one: the server never takes an id twice.
       id: crypto.randomUUID(),
@@ -260,12 +277,9 @@ export function AvailabilityBlocksPage() {
       repeatWeekdays: [...(block.repeatWeekdays ?? [])],
       excludedDates: [...(block.excludedDates ?? [])],
       allDay: !block.window,
-      fromTime: block.window
-        ? `${String(Math.floor(block.window.from / 60)).padStart(2, "0")}:${String(block.window.from % 60).padStart(2, "0")}`
-        : "17:00",
-      toTime: block.window
-        ? `${String(Math.floor(block.window.to / 60)).padStart(2, "0")}:${String(block.window.to % 60).padStart(2, "0")}`
-        : "21:00",
+      fromTime: block.window ? timeText(block.window.from) : "17:00",
+      toTime: !block.window ? "21:00" : endsAtClose ? "24:00" : timeText(block.window.to),
+      untilClose: endsAtClose,
       guestMessage: block.guestMessage ?? "",
       staffNote: block.staffNote ?? "",
       source: block.source,
@@ -558,7 +572,11 @@ export function AvailabilityBlocksPage() {
                     <Text variant="body">{targetSummary(block)}</Text>
                     <Tag>
                       {block.window
-                        ? `${Math.floor(block.window.from / 60)}:${String(block.window.from % 60).padStart(2, "0")}–${Math.floor(block.window.to / 60)}:${String(block.window.to % 60).padStart(2, "0")}`
+                        ? `${timeText(block.window.from)}–${
+                            block.window.to === END_OF_SERVICE_DAY
+                              ? t("availability.calendar.untilClose")
+                              : timeText(block.window.to)
+                          }`
                         : t("availabilityV2.blocks.windowAllDay")}
                     </Tag>
                     {block.source === "tonight" && (
@@ -901,10 +919,17 @@ export function AvailabilityBlocksPage() {
                       value={draft.fromTime}
                       onChange={(e) => setDraft({ ...draft, fromTime: e.target.value })}
                     />
-                    <Input
-                      label={t("availabilityV2.blocks.windowTo")}
-                      value={draft.toTime}
-                      onChange={(e) => setDraft({ ...draft, toTime: e.target.value })}
+                    {!draft.untilClose && (
+                      <Input
+                        label={t("availabilityV2.blocks.windowTo")}
+                        value={draft.toTime}
+                        onChange={(e) => setDraft({ ...draft, toTime: e.target.value })}
+                      />
+                    )}
+                    <Checkbox
+                      label={t("availabilityV2.blocks.windowUntilClose")}
+                      checked={draft.untilClose}
+                      onCheckedChange={(untilClose) => setDraft({ ...draft, untilClose })}
                     />
                   </div>
                 )}

@@ -48,12 +48,14 @@ export const defaultRebookDeps: RebookDeps = {
         rebookedReservationId: true,
         dateException: { select: { guestMessage: true } },
         availabilityBlock: { select: { guestMessage: true } },
+        reservation: { select: { deposit: { select: { stripePaymentIntentId: true } } } },
       },
     });
     if (!row) return null;
     return {
       id: row.id,
-      refund: row.refund,
+      // A card that was only saved is released, not refunded: nothing was charged (#14351).
+      refund: row.reservation.deposit?.stripePaymentIntentId ? row.refund : "none",
       rebookedReservationId: row.rebookedReservationId,
       guestMessage: outcomeGuestMessage(row),
     };

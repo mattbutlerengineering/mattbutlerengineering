@@ -2,6 +2,7 @@ import { firstOccurrenceOnOrAfter, localDateTimeOf, serviceDayInstant } from "@m
 import { JOB_TYPES } from "../jobs/job-types.js";
 import type { JobsPort } from "../transitions/ports.js";
 import * as defaultStore from "./closure-notice-store.js";
+import { currentServiceDay } from "./current-service-day.js";
 import type { ClosureWindow, NoticeVariant } from "./closure-notice-store.js";
 
 /**
@@ -16,7 +17,10 @@ export const URGENT_WINDOW_MS = 6 * 60 * 60 * 1000;
 type Store = Pick<
   typeof defaultStore,
   "listNotifiable" | "listCallList" | "listSummaries" | "loadClosureWindow"
->;
+> & {
+  /** The service day running now: after midnight it is still the night before. */
+  serviceDay: typeof currentServiceDay;
+};
 type Scheduler = Pick<JobsPort, "schedule">;
 
 interface EnqueueInput {
@@ -31,15 +35,15 @@ interface EnqueueInput {
   date?: string;
 }
 
-/** The closure's earliest covered service date on or after today in venue time, or `null` when none is left. */
-function nextClosureDate(w: ClosureWindow, now: Date): string | null {
+/** The closure's earliest covered service date on or after `today`, or `null` when none is left. */
+function nextClosureDate(w: ClosureWindow, today: string): string | null {
   return firstOccurrenceOnOrAfter(
     {
       startsOn: w.startsOn,
       endsOn: w.endsOn,
       repeat: w.weekdays == null ? null : { weekdays: w.weekdays },
     },
-    localDateTimeOf(now, w.timezone).date
+    today
   );
 }
 
@@ -49,8 +53,12 @@ function nextClosureDate(w: ClosureWindow, now: Date): string | null {
  * start, in venue time. `null` when that wall time does not exist (a DST gap)
  * or no occurrence is left.
  */
-export function closureStartsAt(w: ClosureWindow, now: Date): Date | null {
-  const date = nextClosureDate(w, now);
+export function closureStartsAt(
+  w: ClosureWindow,
+  now: Date,
+  today = localDateTimeOf(now, w.timezone).date
+): Date | null {
+  const date = nextClosureDate(w, today);
   return date === null ? null : serviceDayInstant(date, w.from ?? 0, w.timezone);
 }
 
@@ -77,8 +85,15 @@ async function isUrgent(store: Store, input: EnqueueInput): Promise<boolean> {
   const w = input.date
     ? { ...stored, startsOn: input.date, endsOn: input.date, weekdays: null }
     : stored;
-  if (nextClosureDate(w, input.now) === null) return false;
-  const startsAt = closureStartsAt(w, input.now);
+  // The closure itself can end the night on paper, or be the hours the night runs on: it is still
+  // running if either reading says so.
+  const readings = await Promise.all([
+    store.serviceDay(input.venueId, input.now, input.ruleId),
+    store.serviceDay(input.venueId, input.now),
+  ]);
+  const today = readings[0] < readings[1] ? readings[0] : readings[1];
+  if (nextClosureDate(w, today) === null) return false;
+  const startsAt = closureStartsAt(w, input.now, today);
   return startsAt === null || startsAt.getTime() - input.now.getTime() <= URGENT_WINDOW_MS;
 }
 
@@ -89,7 +104,7 @@ async function isUrgent(store: Store, input: EnqueueInput): Promise<boolean> {
  * context (the closure routes are `venueScoped`).
  */
 export function createClosureNoticeService(deps: { scheduler: Scheduler; store?: Store }) {
-  const store = deps.store ?? defaultStore;
+  const store = deps.store ?? { ...defaultStore, serviceDay: currentServiceDay };
 
   async function enqueue(variant: NoticeVariant, input: EnqueueInput): Promise<number> {
     const carried = new Set(input.carried);
