@@ -63,7 +63,7 @@
 
 ### Project-level skills (`.claude/skills/`)
 
-The repo ships 18 project-level skills in `.claude/skills/`, and enables the `idea-to-prod@skills` plugin in `.claude/settings.json` (`extraKnownMarketplaces.skills`):
+The repo ships 18 project-level skills in `.claude/skills/`, and enables the `idea-to-prod@skills` plugin in `.claude/settings.json` (`extraKnownMarketplaces.skills`, pinned to a reviewed commit):
 
 | Skill                           | STACK stage                               |
 | ------------------------------- | ----------------------------------------- |

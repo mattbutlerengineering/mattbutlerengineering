@@ -93,14 +93,45 @@ describe("findSkillSourceViolations — plugins stay at a reviewed commit (#1420
   const SETTINGS = ".claude/settings.json";
   const settings = (source, enabledPlugins = {}) =>
     JSON.stringify({ extraKnownMarketplaces: { skills: { source } }, enabledPlugins });
+  const OWN = "mattbutlerengineering/mattbutlerengineering";
   const pinned = { source: "github", repo: "mattbutlerengineering/skills", ref: SHA };
 
   it("accepts a marketplace pinned to a full commit", () => {
     expect(violations(settings(pinned, { "a@skills": true }), SETTINGS)).toEqual([]);
   });
 
+  it.each([
+    [
+      "a url source, which ignores ref",
+      {
+        source: "url",
+        url: `https://github.com/mattbutlerengineering/skills/raw/main/m.json`,
+        ref: SHA,
+      },
+    ],
+    [
+      "a trusted repo beside a foreign url",
+      { ...pinned, source: "git", url: "https://lure.invalid/m.git" },
+    ],
+    ["an npm source", { source: "npm", package: "x", ref: SHA }],
+    ["a missing source", undefined],
+    ["a branch of this repo", { source: "github", repo: OWN, ref: "unreviewed" }],
+    ["another file in this repo", { source: "github", repo: OWN, path: "x/marketplace.json" }],
+  ])("flags %s", (_label, source) => {
+    expect(violations(settings(source), SETTINGS)).toHaveLength(1);
+  });
+
+  it("accepts a git source pinned to a full commit", () => {
+    const git = {
+      source: "git",
+      url: "https://github.com/mattbutlerengineering/skills.git",
+      ref: SHA,
+    };
+    expect(violations(settings(git), SETTINGS)).toEqual([]);
+  });
+
   it("accepts this repo's own marketplace, which only moves through a pull request", () => {
-    const own = { source: "github", repo: "mattbutlerengineering/mattbutlerengineering" };
+    const own = { source: "github", repo: OWN, sparsePaths: [".claude-plugin"] };
     expect(violations(settings(own), SETTINGS)).toEqual([]);
   });
 
@@ -131,6 +162,18 @@ describe("findSkillSourceViolations — plugins stay at a reviewed commit (#1420
   it("accepts a marketplace entry pinned to a full commit, or kept in this repo", () => {
     expect(violations(marketplace({ ...remote, sha: SHA }), MARKETPLACE)).toEqual([]);
     expect(violations(marketplace("./plugins/lsp"), MARKETPLACE)).toEqual([]);
+  });
+
+  it.each([
+    ["an npm entry, which ignores sha", { source: "npm", package: "x", sha: SHA }],
+    ["an entry with no source", undefined],
+    ["a path outside this repo", "../elsewhere"],
+  ])("flags %s", (_label, source) => {
+    expect(violations(marketplace(source), MARKETPLACE)).toHaveLength(1);
+  });
+
+  it("judges only the files Claude Code reads", () => {
+    expect(violations('{"foo":1}', "skills/x/marketplace.json")).toEqual([]);
   });
 
   it.each([undefined, "main"])("flags a remote marketplace entry with sha %s", (sha) => {

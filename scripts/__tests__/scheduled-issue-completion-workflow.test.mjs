@@ -68,3 +68,14 @@ describe("scheduled-issue-completion gates its agent run on a job output, not a 
     expect(scripts).not.toContain("pnpm exec mbe");
   });
 });
+
+describe("scheduled-issue-completion follows the reviewed skills commit (#14209)", () => {
+  it("fetches the commit pinned in .claude/settings.json, not the branch head", () => {
+    const fetchSkills = jobOf("routine").steps.find((step) => step.run?.includes("skills.git"));
+    expect(fetchSkills.run).toContain(
+      "jq -er .extraKnownMarketplaces.skills.source.ref .claude/settings.json"
+    );
+    expect(fetchSkills.run).toContain('checkout --detach "$SKILLS_SHA"');
+    expect(jobRunText(jobOf("routine"))).not.toMatch(/git clone\b.*skills\.git/);
+  });
+});
