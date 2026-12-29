@@ -1,13 +1,10 @@
 import { Resend } from "resend";
-import {
-  ResendNotificationAdapter,
-  TwilioSmsAdapter,
-  NotificationDispatcher,
-} from "./notifications/index.js";
+import { ResendNotificationAdapter, NotificationDispatcher } from "./notifications/index.js";
 import type { ResendClient } from "./notifications/resend-adapter.js";
 import { getPublicApiBaseUrlConfig } from "./config/public-api-base-url.js";
 import { resolveManageBaseUrl } from "./config/manage-base-url.js";
 import { createHostBrandResolver } from "./config/host-brand.js";
+import { createSmsSender } from "./services/sms-sender.js";
 import { escapeHtml } from "./notifications/sanitize.js";
 
 /**
@@ -51,19 +48,7 @@ export function createResendAdapter(): ResendNotificationAdapter {
 export function createNotificationPort(): NotificationDispatcher {
   const emailAdapter = createResendAdapter();
 
-  const smsAdapter =
-    process.env.TWILIO_ACCOUNT_SID &&
-    process.env.TWILIO_AUTH_TOKEN &&
-    process.env.TWILIO_FROM_NUMBER
-      ? new TwilioSmsAdapter({
-          // eslint-disable-next-line @typescript-eslint/no-require-imports
-          client: require("twilio")(
-            process.env.TWILIO_ACCOUNT_SID,
-            process.env.TWILIO_AUTH_TOKEN
-          ) as never,
-          fromNumber: process.env.TWILIO_FROM_NUMBER,
-        })
-      : null;
+  const smsAdapter = createSmsSender();
 
   return new NotificationDispatcher({
     emailAdapter,
