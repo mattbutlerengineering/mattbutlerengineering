@@ -154,6 +154,16 @@ export default [
     },
   },
   {
+    // #14688: offline, TanStack pauses a useQuery read instead of failing it (no
+    // error, no data). create-query-hook.ts's readError turns that pause into a real
+    // error; a hook or page that calls useQuery directly and skips it draws the pause
+    // as an empty result instead. create-query-hook.ts itself defines readError (not
+    // imported), so it is the one file exempt from its own rule.
+    files: ["src/**/*.{ts,tsx}"],
+    ignores: ["**/*.test.{ts,tsx}", "src/hooks/create-query-hook.ts"],
+    rules: { "mbe-local/no-unguarded-use-query": "error" },
+  },
+  {
     // Playwright spec rules (#11913, ADR-056). Existing violations are
     // recorded in eslint-suppressions.json (per-file, per-rule counts that
     // can only shrink: `eslint --prune-suppressions` after fixing some); a new
