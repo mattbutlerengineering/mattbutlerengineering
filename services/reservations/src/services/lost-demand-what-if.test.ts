@@ -137,6 +137,27 @@ describe("buildSeatingDraftV2", () => {
     expect(svc?.rules).toEqual(rules);
   });
 
+  it("keeps the covers cap of the special hours it replaces (#14943)", () => {
+    const capped = {
+      id: "ex-cap",
+      kind: "different_hours" as const,
+      startsOn: "2026-12-01",
+      endsOn: "2026-12-01",
+      services: null,
+      pacingCap: 8,
+      source: "manual" as const,
+    };
+    const draft = buildSeatingDraftV2(
+      { ...baseConfig, dateExceptions: [capped] },
+      "2026-12-01",
+      NINE_THIRTY
+    );
+    expect(draft.kind === "draft" && draft.changes).toMatchObject({
+      upsert: { dateExceptions: [{ pacingCap: 8 }] },
+      remove: { dateExceptions: ["ex-cap"] },
+    });
+  });
+
   it("is closed when the weekday has no service", () => {
     const closed: AvailabilityConfigV2 = { ...baseConfig, weeklyScheduleServices: [] };
     expect(buildSeatingDraftV2(closed, "2026-12-01", NINE_THIRTY)).toEqual({ kind: "closed" });

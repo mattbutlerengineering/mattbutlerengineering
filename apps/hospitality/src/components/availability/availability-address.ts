@@ -36,14 +36,19 @@ export type CloseTarget =
 type AvailabilityView =
   | { readonly view: "hub" }
   | { readonly view: "schedules"; readonly schedule?: string; readonly compare?: boolean }
-  | { readonly view: "exceptions"; readonly editDate?: string; readonly useSchedule?: string }
+  | {
+      readonly view: "exceptions";
+      readonly useSchedule?: string;
+      /** Opens special hours for this date with a seating at this clock time added. */
+      readonly seating?: { readonly date: string; readonly time: string };
+    }
   | { readonly view: "blocks" }
   | { readonly view: "hours"; readonly service?: string }
   | { readonly view: "seasonal"; readonly screen?: "compare" }
   /** `copy` is the set a new one starts as a copy of (`?copy=`); `?from=` is only ever `setup`. */
   | { readonly view: "seasonal"; readonly screen: "new"; readonly copy?: string }
   | { readonly view: "seasonal"; readonly screen: "edit"; readonly scheduleId: string }
-  | { readonly view: "specialDates"; readonly editDate?: string }
+  | { readonly view: "specialDates" }
   | { readonly view: "closures" }
   | {
       readonly view: "calendar";
@@ -245,6 +250,27 @@ export function walkPathForTime(request: {
   });
 }
 
+const SEATING_DATE_PARAM = "seatingDate";
+const SEATING_TIME_PARAM = "seatingTime";
+
+/** The seating an Exceptions address asks to add, its time in minutes; `null` when it names none. */
+export function readSeatingRequest(
+  params: URLSearchParams
+): { readonly date: string; readonly minute: number } | null {
+  const date = params.get(SEATING_DATE_PARAM);
+  const time = walkTime(params.get(SEATING_TIME_PARAM));
+  if (!date || !isDate(date) || !time) return null;
+  return { date, minute: Number(time.slice(0, 2)) * 60 + Number(time.slice(3)) };
+}
+
+/** The same params without the seating they asked for, so it is asked once. */
+export function withoutSeatingRequest(params: URLSearchParams): URLSearchParams {
+  const next = new URLSearchParams(params);
+  next.delete(SEATING_DATE_PARAM);
+  next.delete(SEATING_TIME_PARAM);
+  return next;
+}
+
 /**
  * The request a walk address names. Each field is read on its own: a date that is not a real day
  * is `null` (the page uses today), anything else invalid reads as its default.
@@ -360,8 +386,9 @@ export function availabilityPath(target: AvailabilityTarget): string {
   const ownPath = seasonalPath(target) ?? floorPlansPath(target) ?? OWN_PATHS[target.view];
   if (ownPath) {
     if (target.view === "hours" && target.service) params.set("service", target.service);
-    if (target.view === "specialDates" && target.editDate && isDate(target.editDate)) {
-      params.set("editDate", target.editDate);
+    if (target.view === "exceptions" && target.seating && isDate(target.seating.date)) {
+      params.set(SEATING_DATE_PARAM, target.seating.date);
+      params.set(SEATING_TIME_PARAM, target.seating.time);
     }
     if (target.view === "seasonal" && target.screen === "new" && target.copy) {
       params.set("copy", target.copy);

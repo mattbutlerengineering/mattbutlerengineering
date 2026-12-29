@@ -312,9 +312,9 @@
       "limit": "4.2 kB"
     },
     {
-      "name": "Date exceptions page (ADR-041 Concept 2, #12840; 7.06 kB brotlied measured; 7.69 kB at #14262 with hours shown and edited per service)",
+      "name": "Date exceptions page (ADR-041 Concept 2, #12840; 7.06 kB brotlied measured; 7.69 kB at #14262 with hours shown and edited per service; raised to 8.5 kB for the seating \"Apply this seating\" fills in, 8.26 kB at #14943)",
       "path": "dist/assets/AvailabilityExceptionsPage-*.js",
-      "limit": "8 kB"
+      "limit": "8.5 kB"
     },
     {
       "name": "Blocks page (ADR-041 Concept 3, #12840; 4.10 kB brotlied measured; 4.86 kB at #14259 and #14260 for edits that replace their row, the given-back question and the Reopen dialog; raised to 5.3 kB for the weekday names and skip-date fix, #14506, 5.05 kB measured)",

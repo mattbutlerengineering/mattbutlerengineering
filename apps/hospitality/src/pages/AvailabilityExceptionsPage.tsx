@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { servicesWithSeating } from "@mbe/availability";
 import { useTranslation } from "react-i18next";
 import { useNavigate, useSearchParams } from "react-router";
 import {
@@ -50,10 +51,15 @@ import { useVenueFormat } from "../hooks/useVenueFormat.js";
 import { useNow } from "../hooks/useNow.js";
 import { minutesOfDayIn } from "../utils/service-day.js";
 import { ErrorRetryBanner } from "../components/ErrorRetryBanner.js";
+import { RefreshFailedBanner } from "../components/RefreshFailedBanner.js";
+import { blocksPage } from "../lib/blocks-page.js";
 import { PageHeader } from "../components/PageHeader.js";
 import { CallListDialog } from "../components/availability/CallListDialog.js";
 import { CloseStepTwo } from "../components/availability/CloseStepTwo.js";
-import type { LinkedTimes } from "../components/availability/service-fields/service-times.js";
+import {
+  toClock,
+  type LinkedTimes,
+} from "../components/availability/service-fields/service-times.js";
 import {
   EditedTimesRow,
   editedHoursOf,
@@ -62,7 +68,11 @@ import {
 import { GivenBackChoice } from "../components/availability/GivenBackChoice.js";
 import { UpcomingHolidays } from "../components/availability/UpcomingHolidays.js";
 import type { HolidaySheetRequest } from "../components/availability/use-holiday-decision.js";
-import { availabilityPath } from "../components/availability/availability-address.js";
+import {
+  availabilityPath,
+  readSeatingRequest,
+  withoutSeatingRequest,
+} from "../components/availability/availability-address.js";
 import {
   decisionsReady,
   isUrgent,
@@ -107,6 +117,8 @@ interface ExceptionDraft {
   services: ExceptionServiceDraft[] | null;
   guestMessage: string;
   staffNote: string;
+  /** The seating "Apply this seating" added, in service-day minutes. */
+  addedSeating?: number;
   original?: DateException;
 }
 
@@ -268,7 +280,7 @@ export function AvailabilityExceptionsPage() {
   const format = useVenueFormat();
   const scope = useAvailabilityScope();
   const navigate = useNavigate();
-  const [params] = useSearchParams();
+  const [params, setParams] = useSearchParams();
   const { toast } = useToast();
   const now = useNow();
   const { focusAfter } = useFocusAfter();
@@ -338,6 +350,58 @@ export function AvailabilityExceptionsPage() {
     setErrorKind(null);
   };
 
+  const newDraft = (preset?: Partial<ExceptionDraft>): ExceptionDraft => ({
+    id: crypto.randomUUID(),
+    kind: "closed",
+    startsOn: scope.today,
+    endsOn: scope.today,
+    openEnded: false,
+    scheduleId: alternates[0]?.id ?? "",
+    pacingCap: "",
+    services: null,
+    guestMessage: "",
+    staffNote: "",
+    ...preset,
+  });
+
+  const editDraft = (ex: DateException): ExceptionDraft => ({
+    // An edit saves a new exception and removes this one: the server never takes an id twice.
+    id: crypto.randomUUID(),
+    kind: ex.kind,
+    startsOn: ex.startsOn,
+    endsOn: ex.endsOn ?? ex.startsOn,
+    openEnded: ex.kind === "use_schedule" && !ex.endsOn,
+    scheduleId: ex.kind === "use_schedule" ? ex.scheduleId : (alternates[0]?.id ?? ""),
+    pacingCap: ex.kind === "different_hours" && ex.pacingCap ? String(ex.pacingCap) : "",
+    services:
+      ex.kind === "different_hours" && ex.services
+        ? toExceptionServiceDrafts(ex.services.services)
+        : null,
+    guestMessage: ex.guestMessage ?? "",
+    staffNote: ex.staffNote ?? "",
+    original: ex,
+  });
+
+  /** That date's hours with the seating added, on top of the special hours it already has. */
+  const seatingDraft = (
+    config: AvailabilityConfigV2,
+    { date, minute }: { readonly date: string; readonly minute: number }
+  ): ExceptionDraft => {
+    const existing = liveExceptions.find(
+      (e) => e.kind === "different_hours" && e.startsOn === date && e.endsOn === date
+    );
+    const draftForDate = existing
+      ? editDraft(existing)
+      : newDraft({ kind: "different_hours", startsOn: date, endsOn: date });
+    const added = servicesWithSeating(config, date, minute);
+    if (!added) return draftForDate;
+    return {
+      ...draftForDate,
+      services: toExceptionServiceDrafts(added.services),
+      addedSeating: added.minute,
+    };
+  };
+
   const openNew = (preset?: Partial<ExceptionDraft>, request?: ExceptionRequest) => {
     submitKeyRef.current = null;
     clearError();
@@ -348,19 +412,7 @@ export function AvailabilityExceptionsPage() {
     setTellGivenBack(false);
     setHolidayRequest(request ?? null);
     requestRef.current = request ?? null;
-    setDraft({
-      id: crypto.randomUUID(),
-      kind: "closed",
-      startsOn: scope.today,
-      endsOn: scope.today,
-      openEnded: false,
-      scheduleId: alternates[0]?.id ?? "",
-      pacingCap: "",
-      services: null,
-      guestMessage: "",
-      staffNote: "",
-      ...preset,
-    });
+    setDraft(newDraft(preset));
   };
 
   /** Holidays are not adjacent, so each gets its own exception: saving one opens the next. */
@@ -382,24 +434,22 @@ export function AvailabilityExceptionsPage() {
     setChoices({});
     setTellGivenBack(false);
     setHolidayRequest(null);
-    setDraft({
-      // An edit saves a new exception and removes this one: the server never takes an id twice.
-      id: crypto.randomUUID(),
-      kind: ex.kind,
-      startsOn: ex.startsOn,
-      endsOn: ex.endsOn ?? ex.startsOn,
-      openEnded: ex.kind === "use_schedule" && !ex.endsOn,
-      scheduleId: ex.kind === "use_schedule" ? ex.scheduleId : (alternates[0]?.id ?? ""),
-      pacingCap: ex.kind === "different_hours" && ex.pacingCap ? String(ex.pacingCap) : "",
-      services:
-        ex.kind === "different_hours" && ex.services
-          ? toExceptionServiceDrafts(ex.services.services)
-          : null,
-      guestMessage: ex.guestMessage ?? "",
-      staffNote: ex.staffNote ?? "",
-      original: ex,
-    });
+    setDraft(editDraft(ex));
   };
+
+  // "Apply this seating" on the Home page asks for a date's hours with the seating added, to review.
+  // It asks once: the request leaves the address as the form opens, so closing the form, a reload or
+  // Back does not bring it back.
+  const seatingRequest = readSeatingRequest(params);
+  const seatingReady = seatingRequest !== null && v2 !== null && !scope.rolePending;
+  const [seatingOpened, setSeatingOpened] = useState(false);
+  if (seatingReady && !seatingOpened) {
+    setSeatingOpened(true);
+    if (scope.isManager) setDraft(seatingDraft(v2.config, seatingRequest));
+  }
+  useEffect(() => {
+    if (seatingReady) setParams(withoutSeatingRequest, { replace: true });
+  }, [seatingReady, setParams]);
 
   const closeDrawer = () => {
     submitKeyRef.current = null;
@@ -593,7 +643,7 @@ export function AvailabilityExceptionsPage() {
     );
   }
 
-  if (configQuery.error) {
+  if (blocksPage(configQuery.error, configQuery.data)) {
     return (
       <div className={styles.page}>
         <PageHeader title={t("availabilityV2.routes.exceptions")} />
@@ -620,6 +670,11 @@ export function AvailabilityExceptionsPage() {
   const summaryByRule = new Map((summaries.data ?? []).map((s) => [s.ruleId, s] as const));
   const candidate = draft ? toException(draft, v2.config) : null;
   const services = draft ? shownServices(draft, v2.config) : [];
+  // Said only while the service it went to is still in the form.
+  const addsSeating = services.some(
+    ({ base: { seating } }) =>
+      "fixed" in seating && seating.fixed.some((minute) => minute === draft?.addedSeating)
+  );
   const editService = (index: number, patch: Partial<ExceptionServiceDraft>) =>
     draft &&
     setDraft({
@@ -644,6 +699,12 @@ export function AvailabilityExceptionsPage() {
           ) : undefined
         }
         asideBesideTitle
+      />
+
+      <RefreshFailedBanner
+        error={configQuery.error}
+        data={configQuery.data}
+        onRetry={() => void configQuery.refetch()}
       />
 
       {error && !draft && !reopening && (
@@ -1017,6 +1078,13 @@ export function AvailabilityExceptionsPage() {
                       <Text variant="caption" color="secondary">
                         {t("availabilityV2.serviceRules.exceptionServicesHeading")}
                       </Text>
+                      {addsSeating && draft.addedSeating !== undefined && (
+                        <Text variant="body">
+                          {t("availabilityV2.exceptions.addsSeating", {
+                            time: format.formatLocalTime(toClock(draft.addedSeating)),
+                          })}
+                        </Text>
+                      )}
                       {services.map((item, idx) => {
                         const serviceName =
                           v2.config.venueServices.find((vs) => vs.id === item.base.venueServiceId)

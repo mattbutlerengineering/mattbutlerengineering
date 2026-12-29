@@ -16,6 +16,17 @@ function useFixedTimesText() {
     );
 }
 
+/** Fixed seating times as text: they are shown and never changed. */
+export function FixedSeatingTimes({ fixed }: { readonly fixed: readonly number[] }) {
+  const { t } = useTranslation();
+  const fixedTimes = useFixedTimesText();
+  return (
+    <Text variant="caption" color="secondary">
+      {t("availability.editor.fixedTimes", { times: fixedTimes(fixed) })}
+    </Text>
+  );
+}
+
 export interface ServiceOptionsProps {
   readonly seating: Seating;
   readonly bookingTypes: BookingTypes;
@@ -36,7 +47,6 @@ export function ServiceOptions({
   idScope,
 }: ServiceOptionsProps) {
   const { t } = useTranslation();
-  const fixedTimes = useFixedTimesText();
   const interval = "interval" in seating ? seating.interval : null;
   // A stored interval that is not one of the offered ones is still shown, so it is not lost.
   const intervals =
@@ -46,9 +56,7 @@ export function ServiceOptions({
   return (
     <div className={styles.options}>
       {"fixed" in seating ? (
-        <Text variant="caption" color="secondary">
-          {t("availability.editor.fixedTimes", { times: fixedTimes(seating.fixed) })}
-        </Text>
+        <FixedSeatingTimes fixed={seating.fixed} />
       ) : (
         <Select
           id={serviceFieldId(idScope, "seating")}
