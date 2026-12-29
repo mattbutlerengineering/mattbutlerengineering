@@ -1145,6 +1145,7 @@ describe("useSSESync — per-event invalidation contract", () => {
     ["reservation:guest-signal", ["reservations", "tables", "activity"]],
     ["presence:changed", []],
     ["waitlist:changed", ["waitlist"]],
+    ["availability:changed", []],
   ];
 
   it.each(EXPECTED_INVALIDATIONS)("%s invalidates exactly %j", (name, expectedKeys) => {

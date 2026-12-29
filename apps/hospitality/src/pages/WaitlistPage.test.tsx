@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { identityOf } from "../resource-identity/registry.js";
 import { render, screen, fireEvent, waitFor, within } from "@testing-library/react";
 import { MemoryRouter, useNavigate } from "react-router";
+import { useLiveAvailability } from "../hooks/useLiveAvailability.js";
 import { WaitlistPage } from "./WaitlistPage.js";
 import { ApiClientError } from "@mbe/api-client";
 import { ERROR_COPY } from "../lib/describe-api-error.js";
@@ -60,6 +61,7 @@ vi.mock("../hooks/useWaitlist.js", () => ({
 }));
 vi.mock("../hooks/useTables.js", () => ({ useTables: vi.fn() }));
 vi.mock("../hooks/useApiClient.js", () => ({ useApiClient: vi.fn() }));
+vi.mock("../hooks/useLiveAvailability.js", () => ({ useLiveAvailability: vi.fn() }));
 vi.mock("../hooks/useStaffTonight.js", () => ({ useStaffTonight: vi.fn() }));
 vi.mock("../hooks/useVenueTeam.js", () => ({ useVenueTeam: vi.fn() }));
 const mockRefreshList = vi.fn();
@@ -661,6 +663,12 @@ describe("WaitlistPage", () => {
 
     renderPage();
     expect(screen.getByTestId("skeleton-group")).toBeInTheDocument();
+  });
+
+  it("keeps availability live while the page stays open (#14959)", () => {
+    vi.mocked(useLiveAvailability).mockClear();
+    renderPage();
+    expect(useLiveAvailability).toHaveBeenCalled();
   });
 
   it("renders page title in header", () => {

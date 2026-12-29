@@ -121,6 +121,7 @@ vi.mock("../hooks/useStaffBookingCheck.js", () => ({
   useStaffBookingCheck: () => ({ phase: "idle", verdict: null }),
 }));
 const TONIGHT_RESULT = { serviceDate: null, rules: [], waitlistClosed: false };
+vi.mock("../hooks/useLiveAvailability.js", () => ({ useLiveAvailability: () => undefined }));
 vi.mock("../hooks/useStaffTonight.js", () => ({ useStaffTonight: () => TONIGHT_RESULT }));
 vi.mock("../hooks/useVenueTeam.js", () => ({
   useVenueTeam: () => ({ data: null, isLoading: false, error: null }),

@@ -251,6 +251,7 @@ export const availabilityConfigRoutes: FastifyPluginAsync = async (fastify) => {
         if (outcome.kind !== "saved") {
           return sendAvailabilityRefusal(reply, outcome, CONFIG_REFUSAL_COPY);
         }
+        fastify.reservationEvents.emitAvailabilityChanged(venueId);
         return { data: { version: outcome.version, changeId: outcome.changeId } };
       }
     ),
