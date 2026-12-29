@@ -4,7 +4,7 @@
  * operation, and focus return to the trigger on select and Escape.
  */
 import { describe, it, expect, vi } from "vitest";
-import { render, screen, act, waitFor } from "@testing-library/react";
+import { render, screen, act, waitFor, fireEvent } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { TimePicker } from "./TimePicker";
 
@@ -151,6 +151,31 @@ describe("TimePicker", () => {
     await user.keyboard("{ArrowDown}");
     expect(screen.getByRole("listbox")).toBeInTheDocument();
     expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it("Enter selects the focused time after the pointer lands on another one", async () => {
+    const { onChange, trigger } = renderPicker({ value: "09:00" });
+    await user.click(trigger);
+    await waitFor(() => expect(option("09:00")).toHaveFocus());
+
+    await user.hover(option("10:00"));
+    expect(option("10:00")).toHaveFocus();
+    await user.keyboard("{Enter}");
+
+    expect(onChange).toHaveBeenCalledWith("10:00");
+  });
+
+  it("does not move the active time when the list scrolls under a resting pointer", async () => {
+    const { onChange, trigger } = renderPicker({ value: "09:00" });
+    await user.click(trigger);
+    await waitFor(() => expect(option("09:00")).toHaveFocus());
+
+    // Scrolling fires mouseenter/mouseover without any pointer movement.
+    fireEvent.mouseOver(option("10:00"));
+    fireEvent.mouseEnter(option("10:00"));
+    await user.keyboard("{Enter}");
+
+    expect(onChange).toHaveBeenCalledWith("09:00");
   });
 
   it("skips disabled options during keyboard navigation", async () => {
