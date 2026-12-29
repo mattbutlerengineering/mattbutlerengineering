@@ -5,11 +5,12 @@ import type {
   EventRequestStatus,
   EventRequestSummary,
 } from "@mbe/types/schemas";
-import type { EventRequest } from "../generated/prisma/index.js";
+import type { EventRequest, Prisma } from "../generated/prisma/index.js";
 import { prisma } from "./database.js";
 import { inVenueTransaction } from "./in-venue-transaction.js";
 import { cancelPendingEvents } from "./eventAccept.js";
 import { stageBigTableEmail, type AfterCommit } from "./big-table-jobs.js";
+import { venueLocalDateString } from "./slot-rules.js";
 
 /** A repeat of the same submission inside this window is a double-click, not a second request. */
 const DEDUPE_WINDOW_MS = 60_000;
@@ -41,6 +42,35 @@ export interface ListEventRequestsOptions {
 export type DeclineRequestResult =
   | { ok: true; request: EventRequestSummary }
   | { ok: false; reason: "not_found" | "already_accepted" };
+
+/** Statuses of a request nobody has settled: past its date, it reads as EXPIRED (#14853). */
+const OPEN_STATUSES: readonly EventRequestStatus[] = ["NEW", "PROPOSED", "CHANGES_REQUESTED"];
+
+const isOpen = (status: EventRequestStatus): boolean => OPEN_STATUSES.includes(status);
+
+/** Today's date at the venue, as `requestedDate` stores one: midnight UTC. */
+async function venueToday(tx: Prisma.TransactionClient, venueId: string, now: Date): Promise<Date> {
+  const venue = await tx.venue.findUnique({
+    where: { id: venueId },
+    select: { ianaTimezone: true },
+  });
+  const today = venueLocalDateString(now, venue?.ianaTimezone ?? "UTC");
+  return new Date(`${today}T00:00:00.000Z`);
+}
+
+/** The rows that read as `status` today: expiry is worked out, not stored. */
+function whereStatus(status: EventRequestStatus, today: Date): Prisma.EventRequestWhereInput {
+  if (isOpen(status)) return { status, requestedDate: { gte: today } };
+  if (status !== "EXPIRED") return { status };
+  return {
+    OR: [{ status }, { status: { in: [...OPEN_STATUSES] }, requestedDate: { lt: today } }],
+  };
+}
+
+const toWireOn = (row: EventRequest, today: Date): EventRequestSummary => ({
+  ...toWire(row),
+  ...(isOpen(row.status) && row.requestedDate < today ? { status: "EXPIRED" } : {}),
+});
 
 function toWire(row: EventRequest): EventRequestSummary {
   return {
@@ -127,10 +157,15 @@ export const eventRequestService = {
   },
 
   /** The owner inbox: the venue's requests, newest first, one page at a time. */
-  async list(venueId: string, options: ListEventRequestsOptions): Promise<EventRequestList> {
+  async list(
+    venueId: string,
+    options: ListEventRequestsOptions,
+    now: Date = new Date()
+  ): Promise<EventRequestList> {
     const { status, page, pageSize } = options;
-    const where = status ? { venueId, status } : { venueId };
     return inVenueTransaction(prisma, venueId, async (tx) => {
+      const today = await venueToday(tx, venueId, now);
+      const where = { venueId, ...(status && whereStatus(status, today)) };
       const [rows, total] = await Promise.all([
         tx.eventRequest.findMany({
           where,
@@ -140,30 +175,43 @@ export const eventRequestService = {
         }),
         tx.eventRequest.count({ where }),
       ]);
-      return { data: rows.map(toWire), meta: { page, pageSize, total } };
+      return { data: rows.map((row) => toWireOn(row, today)), meta: { page, pageSize, total } };
     });
   },
 
   /** Null for an unknown id and for another venue's id alike, so existence never leaks. */
-  async getById(venueId: string, id: string): Promise<EventRequestSummary | null> {
-    const row = await inVenueTransaction(prisma, venueId, (tx) =>
-      tx.eventRequest.findFirst({ where: { id, venueId } })
-    );
-    return row ? toWire(row) : null;
+  async getById(
+    venueId: string,
+    id: string,
+    now: Date = new Date()
+  ): Promise<EventRequestSummary | null> {
+    return inVenueTransaction(prisma, venueId, async (tx) => {
+      const row = await tx.eventRequest.findFirst({ where: { id, venueId } });
+      return row ? toWireOn(row, await venueToday(tx, venueId, now)) : null;
+    });
   },
 
   /** Requests still awaiting the owner's response: the nav entry's unread count. */
-  async countNew(venueId: string): Promise<number> {
-    return inVenueTransaction(prisma, venueId, (tx) =>
-      tx.eventRequest.count({ where: { venueId, status: "NEW" } })
+  async countNew(venueId: string, now: Date = new Date()): Promise<number> {
+    return inVenueTransaction(prisma, venueId, async (tx) =>
+      tx.eventRequest.count({
+        where: { venueId, ...whereStatus("NEW", await venueToday(tx, venueId, now)) },
+      })
     );
   },
 
   /** Venue-wide Big Table pipeline revenue summary (`NEW`, `PROPOSED`, `ACCEPTED`) in integer cents. */
-  async pipeline(venueId: string): Promise<EventPipelineSummary> {
+  async pipeline(venueId: string, now: Date = new Date()): Promise<EventPipelineSummary> {
     return inVenueTransaction(prisma, venueId, async (tx) => {
+      const today = await venueToday(tx, venueId, now);
       const rows = await tx.eventRequest.findMany({
-        where: { venueId, status: { in: ["NEW", "PROPOSED", "CHANGES_REQUESTED", "ACCEPTED"] } },
+        where: {
+          venueId,
+          OR: [
+            { status: { in: [...OPEN_STATUSES] }, requestedDate: { gte: today } },
+            { status: "ACCEPTED" },
+          ],
+        },
         select: {
           status: true,
           partySize: true,

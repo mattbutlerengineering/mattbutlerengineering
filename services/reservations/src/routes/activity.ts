@@ -46,7 +46,7 @@ export const activityRoutes: FastifyPluginAsync = async (fastify) => {
             )
           );
       }
-      const { venueGroupId, venueId, categories, actorType, from, to, q, cursor, limit } =
+      const { venueGroupId, venueId, categories, actorType, from, to, q, shown, cursor, limit } =
         parsedQuery.data;
       if (!venueGroupId && !venueId) {
         return reply
@@ -65,6 +65,7 @@ export const activityRoutes: FastifyPluginAsync = async (fastify) => {
           from,
           to,
           q,
+          shown,
           cursor,
           limit,
           userSub: user.raw.sub,
