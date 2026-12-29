@@ -30,7 +30,7 @@ heartbeat and exits, so it never adds CI load while its last PR is queued.
 **Cadence.** Hourly at `:27`, between `mbe-feature-drain` (`:03`) and
 `mbe-dev-speed` (`:57`).
 
-**Liveness.** Heartbeat on #6211 (`heartbeat: mbe-hourly-fix <date> <ok|noop|error> [note]`),
+**Liveness.** Heartbeat on #14812 (`heartbeat: mbe-hourly-fix <date> <ok|noop|error> [note]`),
 read by `scripts/routine-liveness.mjs` through `scripts/routines/mbe-hourly-fix.json`.
 
 ## Prompt
@@ -59,7 +59,7 @@ STEP 4 — Review and hand off per `docs/routines/fix-protocol.md` section 3. Di
 
 STEP 5 — When no fix is in context. If the finding's cause could not be established, or its fix needs the Owner, or touches a guardrail path, or is bigger than this fire allows, file at most one issue per `docs/routines/fix-protocol.md` section 4 with the evidence you gathered. This repo is public: describe a security finding without exploit detail and label it `security` + `needs-review`. Deduplicate first. Zero PRs and zero issues is a valid outcome; never pad findings.
 
-FINAL STEP — heartbeat, on every fire without exception. As your very last action, post ONE comment on issue #6211 (an intentionally CLOSED issue; comment anyway, do not reopen it) with `gh api -X POST repos/mattbutlerengineering/mattbutlerengineering/issues/6211/comments -f body=...`. Its FIRST line is exactly `heartbeat: mbe-hourly-fix <YYYY-MM-DD> <ok|noop|error> [note]`, where `<YYYY-MM-DD>` is today's UTC date. Use `ok` when you opened a PR or filed an issue, `noop` when you did neither, `error` when the fire failed. The note names the lens, the findings, and the PR or issue numbers, for example `lens dev-quality; 3 fixes (slot-conflict test, users boot assert, knip entry); opened #10201 (reviewed)`. Then finish with a short report: the lens, what you fixed and who benefits, what you ticketed or held and why.
+FINAL STEP — heartbeat, on every fire without exception. As your very last action, post ONE comment on issue #14812 (an intentionally CLOSED issue; comment anyway, do not reopen it) with `gh api -X POST repos/mattbutlerengineering/mattbutlerengineering/issues/14812/comments -f body=...`. Its FIRST line is exactly `heartbeat: mbe-hourly-fix <YYYY-MM-DD> <ok|noop|error> [note]`, where `<YYYY-MM-DD>` is today's UTC date. Use `ok` when you opened a PR or filed an issue, `noop` when you did neither, `error` when the fire failed. The note names the lens, the findings, and the PR or issue numbers, for example `lens dev-quality; 3 fixes (slot-conflict test, users boot assert, knip entry); opened #10201 (reviewed)`. Then finish with a short report: the lens, what you fixed and who benefits, what you ticketed or held and why.
 
 Every issue or PR comment you post, including verdicts, hand-offs and the heartbeat, ends with the hidden marker `<!-- mbe-automation -->` on its own last line. Put it LAST, never first: `heartbeat:` and `reviewed-merge:` comments are parsed by their first line.
 
