@@ -362,6 +362,26 @@ describe("ProposalBuilder", () => {
     );
   });
 
+  it("does not borrow the request's end time for a proposal saved without one", async () => {
+    const user = userEvent.setup();
+    render(
+      <ProposalBuilder
+        request={{ ...request, startTime: "18:00", endTime: "21:00" }}
+        venueId="v1"
+        initialProposal={
+          { ...proposal, tableIds: ["t1"], startTime: "12:00", endTime: null } as never
+        }
+      />
+    );
+
+    await user.click(screen.getByRole("button", { name: "Save draft" }));
+
+    await waitFor(() => expect(saveProposal).toHaveBeenCalled());
+    const [{ body }] = saveProposal.mock.calls[0]!;
+    expect(body.startTime).toBe("12:00");
+    expect(body).not.toHaveProperty("endTime");
+  });
+
   it("blocks saving when endTime is not after startTime", async () => {
     const user = userEvent.setup();
     render(

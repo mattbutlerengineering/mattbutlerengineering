@@ -30,6 +30,23 @@ export function eventEndMinute(startTime: string, endTime: string): number | nul
     : null;
 }
 
+interface EventTimePair {
+  startTime?: string | null;
+  endTime?: string | null;
+}
+
+/**
+ * The times an event proposal means. A proposal with its own start supplies both fields, so a
+ * blank end stays blank (#14845); otherwise both come from the guest's request.
+ */
+export function resolveEventTimePair(
+  proposal: EventTimePair,
+  request: EventTimePair
+): { startTime: string | null; endTime: string | null } {
+  const { startTime, endTime } = proposal.startTime != null ? proposal : request;
+  return { startTime: startTime ?? null, endTime: endTime ?? null };
+}
+
 /**
  * Validates an optional `[startTime, endTime]` pair: `endTime` requires `startTime` and must be
  * later that day or early the next morning.
