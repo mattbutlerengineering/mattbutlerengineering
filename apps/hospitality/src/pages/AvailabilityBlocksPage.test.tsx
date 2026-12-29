@@ -10,13 +10,14 @@ const previewImpact = vi.fn();
 const createClosure = vi.fn();
 const reopenClosure = vi.fn();
 const retryRefunds = vi.fn();
+const saving = vi.hoisted(() => ({ now: false }));
 const useClosureSummariesMock = vi.fn();
 
 vi.mock("../hooks/useAvailabilityV2.js", () => ({
   useAvailabilityConfigV2: () => useConfigV2(),
   useSaveAvailabilityConfigV2: () => ({ mutateAsync: saveConfig, isPending: false }),
   usePreviewClosureImpactV2: () => ({ mutateAsync: previewImpact, isPending: false }),
-  useCreateClosureV2: () => ({ mutateAsync: createClosure, isPending: false }),
+  useCreateClosureV2: () => ({ mutateAsync: createClosure, isPending: saving.now }),
   useReopenClosureV2: () => ({ mutateAsync: reopenClosure, isPending: false }),
 }));
 
@@ -130,6 +131,7 @@ describe("AvailabilityBlocksPage", () => {
     Element.prototype.scrollIntoView = vi.fn();
   });
   beforeEach(() => {
+    saving.now = false;
     useConfigV2.mockReturnValue({ data: BASE_V2, isLoading: false, error: null, refetch: vi.fn() });
     useClosureSummariesMock.mockReturnValue({ data: [], isLoading: false, error: null });
     saveConfig.mockReset().mockResolvedValue({ version: 8, changeId: "chg-1" });
@@ -142,6 +144,17 @@ describe("AvailabilityBlocksPage", () => {
     } satisfies ClosureImpact);
     createClosure.mockReset().mockResolvedValue({ ruleId: "blk-new", outcomes: [] });
     reopenClosure.mockReset().mockResolvedValue({ ruleId: "blk-patio", cancelled: 0 });
+  });
+
+  it("stays open while its save runs", () => {
+    saving.now = true;
+    renderPage();
+    fireEvent.click(screen.getByRole("button", { name: "Add block" }));
+    const cancel = screen.getByRole("button", { name: "Cancel" });
+    expect(cancel).toHaveAttribute("aria-disabled", "true");
+    fireEvent.click(cancel);
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
   });
 
   it("writes the dates of a block, its skipped dates and a clash out in words (#14451)", () => {

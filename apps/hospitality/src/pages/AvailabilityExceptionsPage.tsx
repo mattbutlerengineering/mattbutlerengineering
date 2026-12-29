@@ -451,7 +451,10 @@ export function AvailabilityExceptionsPage() {
     if (seatingReady) setParams(withoutSeatingRequest, { replace: true });
   }, [seatingReady, setParams]);
 
+  // A form being saved cannot be cancelled any more (ADR-057 rule 4).
+  const savingNow = createClosure.isPending || undefined;
   const closeDrawer = () => {
+    if (savingNow) return;
     submitKeyRef.current = null;
     setDraft(null);
     setImpact(null);
@@ -862,7 +865,9 @@ export function AvailabilityExceptionsPage() {
             <div className={styles.drawerFooter}>
               <Button
                 variant="secondary"
+                aria-disabled={savingNow}
                 onClick={() => {
+                  if (savingNow) return;
                   if (impact) {
                     setImpact(null);
                     setAlongside(undefined);

@@ -260,7 +260,8 @@ export function AvailabilitySchedulesPage() {
           },
         },
       });
-      setUnsaved(null);
+      // Changes made while it was saving stay unsaved.
+      setUnsaved((current) => (current === unsaved ? null : current));
       toast({ title: t("availabilityV2.schedules.saved"), variant: "success" });
     } catch (err) {
       setError(describeV2Refusal(err, t("alertTitle.saveFailed")));
@@ -268,6 +269,7 @@ export function AvailabilitySchedulesPage() {
   };
 
   const closeForms = () => {
+    if (savingNow) return;
     setError(null);
     setFutureOpen(false);
     setNewAltOpen(false);
@@ -818,7 +820,7 @@ export function AvailabilitySchedulesPage() {
           title={t("availabilityV2.schedules.futureTitle")}
           footer={
             <div className={styles.drawerFooter}>
-              <Button variant="secondary" onClick={closeForms}>
+              <Button variant="secondary" aria-disabled={savingNow} onClick={closeForms}>
                 {t("availabilityV2.common.cancel")}
               </Button>
               <Button
@@ -859,7 +861,7 @@ export function AvailabilitySchedulesPage() {
           title={t("availabilityV2.schedules.newAlternate")}
           footer={
             <div className={styles.drawerFooter}>
-              <Button variant="secondary" onClick={closeForms}>
+              <Button variant="secondary" aria-disabled={savingNow} onClick={closeForms}>
                 {t("availabilityV2.common.cancel")}
               </Button>
               <Button

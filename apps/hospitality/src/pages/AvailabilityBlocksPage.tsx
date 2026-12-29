@@ -299,6 +299,9 @@ export function AvailabilityBlocksPage() {
     });
   };
 
+  // A form being saved cannot be cancelled any more (ADR-057 rule 4).
+  const savingNow = createClosure.isPending || undefined;
+
   const commitBlock = async (
     block: AvailabilityBlock,
     alongside: ClosureAlongsideV2 | undefined,
@@ -703,6 +706,7 @@ export function AvailabilityBlocksPage() {
         <Drawer
           open
           onClose={() => {
+            if (savingNow) return;
             setDraft(null);
             setImpact(null);
             setConflictBlock(null);
@@ -713,7 +717,9 @@ export function AvailabilityBlocksPage() {
             <div className={styles.drawerFooter}>
               <Button
                 variant="secondary"
+                aria-disabled={savingNow}
                 onClick={() => {
+                  if (savingNow) return;
                   if (impact) {
                     setImpact(null);
                     setTellGivenBack(false);

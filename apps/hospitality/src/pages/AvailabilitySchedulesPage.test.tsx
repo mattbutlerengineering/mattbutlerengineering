@@ -296,6 +296,28 @@ describe("AvailabilitySchedulesPage", () => {
       });
     });
 
+    it("keeps a change made while an earlier save is running", async () => {
+      let finish = (_result: unknown) => {};
+      saveMutate.mockReturnValueOnce(
+        new Promise((resolve) => {
+          finish = resolve;
+        })
+      );
+      renderPage();
+      const toggle = (channel: string) => {
+        fireEvent.click(screen.getAllByRole("button", { name: "Edit" })[0]!);
+        fireEvent.click(screen.getByLabelText(channel));
+        fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
+      };
+      toggle("Phone");
+      fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
+      removeDinner();
+      await act(async () => finish({ version: 5, changeId: "chg-1" }));
+
+      expect(screen.getByRole("button", { name: "Save changes" })).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Remove" })).toBeNull();
+    });
+
     it("leaves them behind when the venue is switched", () => {
       renderPage();
       removeDinner();
@@ -413,6 +435,20 @@ describe("AvailabilitySchedulesPage", () => {
     press("Save changes");
     expect(saveMutate).not.toHaveBeenCalled();
   });
+
+  it.each(["New alternate schedule", "Apply starting on a date…"])(
+    "keeps the %s form open while its save runs",
+    (open) => {
+      saving.now = true;
+      renderPage();
+      fireEvent.click(screen.getByRole("button", { name: open }));
+      const cancel = screen.getByRole("button", { name: "Cancel" });
+      expect(cancel).toHaveAttribute("aria-disabled", "true");
+      fireEvent.click(cancel);
+      fireEvent.keyDown(document, { key: "Escape" });
+      expect(screen.getByLabelText("Schedule name")).toBeInTheDocument();
+    }
+  );
 
   it("names a duplicate in the language staff use (#14947)", async () => {
     localeRuntime.i18n.addResourceBundle("es-MX", "translation", esMX, true, true);

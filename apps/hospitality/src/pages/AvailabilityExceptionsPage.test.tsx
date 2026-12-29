@@ -10,11 +10,12 @@ const previewImpact = vi.fn();
 const createClosure = vi.fn();
 const reopenClosure = vi.fn();
 const retryRefunds = vi.fn();
+const saving = vi.hoisted(() => ({ now: false }));
 
 vi.mock("../hooks/useAvailabilityV2.js", () => ({
   useAvailabilityConfigV2: () => useConfigV2(),
   usePreviewClosureImpactV2: () => ({ mutateAsync: previewImpact, isPending: false }),
-  useCreateClosureV2: () => ({ mutateAsync: createClosure, isPending: false }),
+  useCreateClosureV2: () => ({ mutateAsync: createClosure, isPending: saving.now }),
   useReopenClosureV2: () => ({ mutateAsync: reopenClosure, isPending: false }),
 }));
 
@@ -134,6 +135,7 @@ describe("AvailabilityExceptionsPage", () => {
     Element.prototype.scrollIntoView = vi.fn();
   });
   beforeEach(() => {
+    saving.now = false;
     useConfigV2.mockReturnValue({ data: BASE_V2, isLoading: false, error: null, refetch: vi.fn() });
     useClosureSummariesMock.mockReturnValue({ data: [], isLoading: false, error: null });
     useAvailabilityScopeMock.mockReturnValue({
@@ -162,6 +164,17 @@ describe("AvailabilityExceptionsPage", () => {
     createClosure.mockReset().mockResolvedValue({ ruleId: "ex-new", outcomes: [] });
     reopenClosure.mockReset().mockResolvedValue({ ruleId: "ex-jul4", cancelled: 0 });
     retryRefunds.mockReset().mockResolvedValue({ enqueued: 0 });
+  });
+
+  it("stays open while its save runs", () => {
+    saving.now = true;
+    renderPage();
+    fireEvent.click(screen.getByRole("button", { name: "Add date exception" }));
+    const cancel = screen.getByRole("button", { name: "Cancel" });
+    expect(cancel).toHaveAttribute("aria-disabled", "true");
+    fireEvent.click(cancel);
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
   });
 
   it("lists date exceptions and opens single-date reopen for bounded closed ranges", async () => {
