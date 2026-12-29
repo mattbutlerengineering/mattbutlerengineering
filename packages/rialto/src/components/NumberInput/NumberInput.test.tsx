@@ -401,6 +401,24 @@ describe("NumberInput — snap to step on commit", () => {
     );
   }
 
+  it("keeps a grid anchored on a fractional min with an integer step", () => {
+    const onChange = vi.fn();
+    render(<Controlled label="Offset" initial={5.5} min={0.5} onChange={onChange} />);
+    const input = screen.getByLabelText("Offset") as HTMLInputElement;
+
+    fireEvent.change(input, { target: { value: "2.5" } });
+    fireEvent.blur(input);
+    expect(onChange).toHaveBeenLastCalledWith(2.5);
+
+    fireEvent.change(input, { target: { value: "0.5" } });
+    fireEvent.blur(input);
+    expect(onChange).toHaveBeenLastCalledWith(0.5);
+
+    fireEvent.keyDown(input, { key: "ArrowUp" });
+    expect(onChange).toHaveBeenLastCalledWith(1.5);
+    expect(input).toHaveAttribute("inputmode", "decimal");
+  });
+
   it("rounds 3.7 to a whole lap on blur and steps in whole numbers", () => {
     const onChange = vi.fn();
     render(<Controlled label="Lap Count" initial={5} min={1} max={99} onChange={onChange} />);
