@@ -105,6 +105,9 @@ const TOKEN_FAULT_CODES: ReadonlySet<unknown> = new Set([
   "ERR_JOSE_NOT_SUPPORTED",
 ]);
 
+/** After a failed read, wait this long before asking again; jose itself would ask on every request. */
+const KEY_LIST_RETRY_MS = 2_000;
+
 function isTokenFault(error: unknown): boolean {
   return TOKEN_FAULT_CODES.has((error as { code?: unknown } | null)?.code);
 }
@@ -121,11 +124,15 @@ export function createJoseVerifier(authority: string, audience: string): JwtVeri
   const JWKS = createRemoteJWKSet(new URL(jwksUri));
   const issuer = `${normalizedAuthority}/`;
 
+  let retryAt = 0;
   const signingKey = async (...args: Parameters<typeof JWKS>) => {
+    // Usable cached keys never wait: only a lookup that needs the provider does.
+    if (!JWKS.fresh && Date.now() < retryAt) throw new VerifierUnavailableError("Key list paused");
     try {
       return await JWKS(...args);
     } catch (error) {
       if (isTokenFault(error)) throw error;
+      retryAt = Date.now() + KEY_LIST_RETRY_MS;
       throw new VerifierUnavailableError("Key list could not be read", { cause: error });
     }
   };
@@ -299,7 +306,7 @@ async function authPluginImpl(fastify: FastifyInstance, options: AuthPluginOptio
     } catch (error) {
       if (error instanceof VerifierUnavailableError) {
         await attempt?.settle(false);
-        request.log.error({ error }, "JWT could not be checked");
+        request.log.error({ err: error }, "JWT could not be checked");
         return reply
           .code(503)
           .send(
