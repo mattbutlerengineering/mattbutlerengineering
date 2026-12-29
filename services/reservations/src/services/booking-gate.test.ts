@@ -567,6 +567,12 @@ describe("judgeBooking booking window at confirm (ADR-037 gate 2)", () => {
     expect(await judgeBooking(db, request({ bookingWindow: {} }), NOW)).toEqual(refusal);
   });
 
+  it("does not pass our own sentence off as the venue's message (#14783)", () => {
+    const problem = gateProblem(refusal.rejection as GateRejection);
+    expect(problem.detail).toBe(refusal.rejection.message);
+    expect(problem).not.toHaveProperty("guestMessage");
+  });
+
   it("refuses a guest booking past the maximum advance", async () => {
     const db = fakeDb({ venueSettings: { ...WINDOW, maxAdvanceBooking: 2 } });
     expect(await judgeBooking(db, request({ bookingWindow: {} }), NOW)).toEqual(refusal);

@@ -37,11 +37,11 @@ const CANCELLATION_REASONS = [
   { value: "other", labelKey: "timeline.cancel.reasons.other" },
 ] as const;
 
-/** A conflict here means the booking moved on without this page, not that a time was taken. */
+/** A conflict here never means a time was taken, which is what the shared guest sentence says. */
 function describeGuestCancelError(err: unknown, t: TFunction): ApiErrorDescription {
   const described = describeGuestApiError(err, t);
-  return described.category === "conflict"
-    ? { ...described, detail: t("guestApiError.bookingChanged") }
+  return described.detail === t("guestApiError.conflict")
+    ? { ...described, detail: t("guestApiError.cancelConflict") }
     : described;
 }
 

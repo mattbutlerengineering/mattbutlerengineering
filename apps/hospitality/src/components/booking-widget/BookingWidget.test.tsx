@@ -1164,6 +1164,7 @@ describe("BookingWidget", () => {
       try {
         fireEvent.click(submit);
         expect(await screen.findByText(esMX.bookingWidget.timeSlot.justClosed)).toBeDefined();
+        expect(screen.getByText(esMX.guestApiError.timeUnavailable)).toBeDefined();
         expect(screen.queryByText(/venue is closed/)).toBeNull();
       } finally {
         await act(() => localeRuntime.changeLocale("en-US"));

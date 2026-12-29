@@ -126,6 +126,7 @@ function humanProblemDetail(problemDetails: ApiClientErrorLike["problemDetails"]
 const GUEST_CODE_COPY: Readonly<Record<string, keyof typeof enUS.guestApiError>> = {
   CONTACT_REQUIRED: "contactRequired",
   INVALID_GUEST_PHONE: "invalidPhone",
+  MEMBER_CAP_REACHED: "memberCap",
   "outside-availability": "timeUnavailable",
   "soft-limit": "timeUnavailable",
 };

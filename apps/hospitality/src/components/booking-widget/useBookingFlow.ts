@@ -419,7 +419,7 @@ function outsideAvailabilityMessage(error: unknown, t: TFunction): string | null
   // Only a closed venue makes "this time just closed" true; a blocked table or
   // a closed booking type is an ordinary refusal and keeps its own message.
   if (!CLOSURE_REASONS.has(String(problem.reason))) return null;
-  return guestProblemDetail(problem, t) ?? "";
+  return guestProblemDetail(problem, t) ?? t("guestApiError.timeUnavailable");
 }
 
 function reducer(state: BookingFlowState, action: BookingFlowAction): BookingFlowState {

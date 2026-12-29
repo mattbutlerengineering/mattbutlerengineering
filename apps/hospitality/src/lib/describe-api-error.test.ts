@@ -285,6 +285,11 @@ describe("describeGuestApiError (#14645)", () => {
           coded("CONTACT_REQUIRED", "This venue requires an email address to book.")
         ).detail
       ).toBe(copy.contactRequired);
+      expect(
+        describeGuestApiError(
+          coded("MEMBER_CAP_REACHED", "This member has reached the weekly limit for early bookings")
+        ).detail
+      ).toBe(copy.memberCap);
     });
 
     const gate = (extra: object) =>

@@ -1442,7 +1442,8 @@
     "showDetails": "Afficher les détails"
   },
   "guestApiError": {
-    "bookingChanged": "Cette réservation vient de changer. Rechargez la page pour la voir.",
+    "cancelConflict": "Nous n’avons pas pu annuler votre réservation pour l’instant. Rechargez la page et, si elle y est toujours, réessayez dans quelques minutes.",
+    "memberCap": "Vous avez fait toutes les réservations anticipées possibles pour l’instant. Réessayez dans quelques jours ou communiquez avec l’établissement.",
     "contactRequired": "Cet établissement demande une adresse courriel ou un numéro de téléphone. Vérifiez vos informations, puis réessayez.",
     "invalidPhone": "Entrez un numéro de téléphone valide.",
     "timeUnavailable": "Cette heure n’est pas disponible. Choisissez une autre heure.",
