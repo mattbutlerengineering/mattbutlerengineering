@@ -1768,7 +1768,7 @@
     },
     "alreadyOnFile": {
       "title": "Already in your directory",
-      "description": "{{name}} has this email or phone, so no new guest was added. Their profile is unchanged."
+      "description": "{{name}} has this email or phone, so no new guest was added. Their profile is unchanged, and nothing you entered was saved."
     },
     "addDialog": {
       "title": "Add Guest",

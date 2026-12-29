@@ -168,6 +168,7 @@ describe("MenuEditor", () => {
     const [starters, mains] = menu.sections;
     const items = [item("i1", "Soup", 850, "HIDDEN")];
     api.getById.mockResolvedValue({ ...menu, sections: [{ ...starters, items }, mains] });
+    api.updateItem.mockReturnValue(new Promise(() => {}));
     renderEditor();
 
     expect(await screen.findByText("Hidden from guests")).toBeVisible();
@@ -176,6 +177,10 @@ describe("MenuEditor", () => {
 
     await waitFor(() =>
       expect(api.updateItem).toHaveBeenCalledWith("v1", "m1", "s1", "i1", { status: "AVAILABLE" })
+    );
+    // The button is gone by now, so focus moves to the switch in its place.
+    await waitFor(() =>
+      expect(screen.getByRole("switch", { name: "Soup sold out" })).toHaveFocus()
     );
   });
 

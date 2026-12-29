@@ -360,7 +360,7 @@ export function createGuestTools(
               return {
                 alreadyOnFile: true,
                 guest: shown(saved),
-                note: `This phone or email already belongs to ${saved.name}, so no profile was added for ${name}. Nothing on their profile was changed. Tell the user.`,
+                note: `This phone or email already belongs to ${saved.name}, so no profile was added for ${name}. Their profile is unchanged and nothing given was saved, dietary restrictions included. Tell the user.`,
               };
             }
             return { saved: true, guest: shown(saved) };

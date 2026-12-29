@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { DragEvent } from "react";
 import type { MenuItem } from "@mbe/types";
@@ -48,6 +48,16 @@ export function MenuItemRow({
   const [saving, setSaving] = useState(false);
   const savingRef = useRef(false);
   const soldOut = item.status === "SOLD_OUT";
+  const hidden = item.status === "HIDDEN";
+  const switchRef = useRef<HTMLInputElement>(null);
+  const showingRef = useRef(false);
+
+  // "Show to guests" goes away once pressed, so focus moves to the switch in its place.
+  useEffect(() => {
+    if (hidden || !showingRef.current) return;
+    showingRef.current = false;
+    switchRef.current?.focus();
+  }, [hidden]);
 
   const cancelEdit = () => {
     setName(item.name);
@@ -141,20 +151,24 @@ export function MenuItemRow({
         </Badge>
       )}
       {/* The switch would publish a hidden dish either way, so it is left out (#14824). */}
-      {item.status === "HIDDEN" ? (
+      {hidden ? (
         <>
           <Badge size="sm">{t("menus.editor.hidden")}</Badge>
           <Button
             variant="secondary"
             size="sm"
             aria-label={t("menus.editor.showAria", { name: item.name })}
-            onClick={() => onToggleSoldOut(item, false)}
+            onClick={() => {
+              showingRef.current = true;
+              onToggleSoldOut(item, false);
+            }}
           >
             {t("menus.editor.show")}
           </Button>
         </>
       ) : (
         <Toggle
+          ref={switchRef}
           label={t("menus.editor.soldOutAria", { name: item.name })}
           checked={soldOut}
           onCheckedChange={(next) => onToggleSoldOut(item, next)}
