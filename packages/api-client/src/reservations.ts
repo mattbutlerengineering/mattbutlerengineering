@@ -212,7 +212,7 @@ export interface ProposalData {
   startTime?: string | null;
   /** Venue-local end time, HH:MM, when set. */
   endTime?: string | null;
-  status: "SENT" | "ACCEPTED" | "DECLINED" | "EXPIRED";
+  status: "SENT" | "ACCEPTED" | "CHANGES_REQUESTED" | "DECLINED" | "EXPIRED";
   seatCount: number;
   pricePerHeadCents: number | null;
   minimumSpendCents: number | null;
@@ -238,7 +238,7 @@ const proposalDataSchema: z.ZodSchema<ProposalData> = z.object({
   date: z.string(),
   startTime: z.string().nullable().optional(),
   endTime: z.string().nullable().optional(),
-  status: z.enum(["SENT", "ACCEPTED", "DECLINED", "EXPIRED"]),
+  status: z.enum(["SENT", "ACCEPTED", "CHANGES_REQUESTED", "DECLINED", "EXPIRED"]),
   seatCount: z.number(),
   pricePerHeadCents: z.number().nullable(),
   minimumSpendCents: z.number().nullable(),
@@ -273,11 +273,11 @@ const proposalAcceptSchema: z.ZodSchema<ProposalAcceptResult> = z.union([
 
 /** Result of a guest declining or requesting changes on a proposal (#12878). */
 export interface ProposalDeclineResult {
-  status: "DECLINED";
+  status: "DECLINED" | "CHANGES_REQUESTED";
 }
 
 const proposalDeclineSchema: z.ZodSchema<ProposalDeclineResult> = z.object({
-  status: z.literal("DECLINED"),
+  status: z.enum(["DECLINED", "CHANGES_REQUESTED"]),
 });
 
 /** The booker's view of their party invite: RSVP counts only, no names. */
@@ -532,22 +532,33 @@ export class ReservationsClient {
 
   /**
    * Decline or request changes on a Big Table proposal (#12878). Releases any open table holds
-   * and marks the proposal and request DECLINED with the optional guest note.
+   * and saves the optional guest note. A decline closes the request; `requestChanges` leaves it
+   * open for a revised proposal (#14545).
    */
-  async declineProposal(token: string, note?: string): Promise<ProposalDeclineResult> {
+  async declineProposal(
+    token: string,
+    note?: string,
+    { requestChanges = false }: { requestChanges?: boolean } = {}
+  ): Promise<ProposalDeclineResult> {
     return this.client.postOne<ProposalDeclineResult>(
       `/public/v1/proposals/${encodeURIComponent(token)}/decline`,
-      note ? { note } : {},
+      { ...(note && { note }), ...(requestChanges && { requestChanges }) },
       proposalDeclineSchema
     );
   }
 
-  /** RSVP to a party invite with a first name only. 404 unknown, 409 full, 410 ended. */
-  async rsvpInvite(token: string, rsvp: InviteRsvp): Promise<void> {
-    await this.client.postOne(
+  /**
+   * RSVP to a party invite with a first name only. 404 unknown, 409 full, 410 ended. Sending the
+   * `replyId` an earlier reply returned changes that reply. An older API returns no `replyId`.
+   */
+  async rsvpInvite(
+    token: string,
+    rsvp: InviteRsvp & { replyId?: string }
+  ): Promise<{ replyId?: string }> {
+    return this.client.postOne(
       `/public/v1/invites/${encodeURIComponent(token)}/rsvp`,
       rsvp,
-      z.object({ ok: z.literal(true) })
+      z.object({ ok: z.literal(true), replyId: z.string().optional() })
     );
   }
 

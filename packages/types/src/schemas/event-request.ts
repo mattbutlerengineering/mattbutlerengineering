@@ -94,6 +94,8 @@ export const EventRequestResultSchema = z.object({
 export const EVENT_REQUEST_STATUSES = [
   "NEW",
   "PROPOSED",
+  /** The guest asked for changes to the proposal: staff revise it and send it again. */
+  "CHANGES_REQUESTED",
   "ACCEPTED",
   "DECLINED",
   "EXPIRED",
@@ -130,7 +132,7 @@ export const EventRequestListSchema = z.object({
 
 export const EventRequestNewCountSchema = z.object({ count: z.number().int() });
 
-/** Venue-wide Big Table pipeline revenue rollup (`NEW` / `PROPOSED` / `ACCEPTED`) in integer cents. */
+/** Venue-wide Big Table pipeline revenue rollup (`NEW` / `PROPOSED` / `ACCEPTED`) in integer cents. A request awaiting changes counts as proposed. */
 export const EventPipelineSummarySchema = z.object({
   newCount: z.number().int().min(0),
   newRevenueCents: z.number().int().min(0),

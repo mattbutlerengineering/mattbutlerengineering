@@ -1326,6 +1326,7 @@ model GuestMembership {
 enum EventRequestStatus {
   NEW
   PROPOSED
+  CHANGES_REQUESTED
   ACCEPTED
   DECLINED
   EXPIRED
@@ -1334,6 +1335,7 @@ enum EventRequestStatus {
 enum EventProposalStatus {
   DRAFT
   SENT
+  CHANGES_REQUESTED
   ACCEPTED
   DECLINED
   EXPIRED

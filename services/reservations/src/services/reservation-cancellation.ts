@@ -2,7 +2,8 @@ import type { FastifyBaseLogger } from "fastify";
 import type { Reservation } from "@mbe/types";
 import type { Deposit } from "../generated/prisma/index.js";
 import { reservationService } from "./reservation.js";
-import type { ReservationEventActor } from "./reservation-events.js";
+import { SYSTEM_ACTOR, type ReservationEventActor } from "./reservation-events.js";
+import { cancelEventTable } from "./event-table-cancellation.js";
 import { venueService } from "./venue.js";
 import { revokeInvitesForReservation } from "./reservation-invite.js";
 import {
@@ -49,7 +50,12 @@ export interface CancelReservationOptions {
 }
 
 export type CancelReservationResult =
-  | { success: true; reservation: Reservation }
+  | {
+      success: true;
+      reservation: Reservation;
+      /** One table of a Big Table event was cancelled and the event goes on (#14343). */
+      eventContinues?: true;
+    }
   | { success: false; status: 409 | 500; title: string; detail: string };
 
 const DEPOSIT_FAILURE_RESULT: CancelReservationResult = {
@@ -541,6 +547,40 @@ async function resolveDeposit(
   return resolveHeldDeposit(deposit, reservation, logger, initiator, deposits);
 }
 
+/** What follows a committed cancel. Best effort: it never fails the cancellation. */
+async function afterCancelled(
+  reservation: Reservation,
+  updated: Reservation,
+  deps: CancelReservationDeps
+): Promise<void> {
+  // A cancelled reservation's party invite must stop working (The Invitation, #8661).
+  // Best effort: the cancel (and any money moved) already succeeded, so never fail it here.
+  if (reservation.venueId) {
+    try {
+      await revokeInvitesForReservation({
+        venueId: reservation.venueId,
+        reservationId: reservation.id,
+      });
+    } catch (err) {
+      deps.logger.warn({ err, reservationId: reservation.id }, "Could not revoke party invites");
+    }
+
+    // Automated cancellation backfill (#12877): notify the earliest matching
+    // date-specific SlotAlert subscriber with a 15-minute pre-held claim link.
+    // Best effort: never fail a committed cancellation if backfill throws.
+    if (deps.onCancelledBackfill) {
+      try {
+        await deps.onCancelledBackfill(updated);
+      } catch (err) {
+        deps.logger.warn(
+          { err, reservationId: reservation.id, venueId: reservation.venueId },
+          "Could not run slot-alert cancellation backfill"
+        );
+      }
+    }
+  }
+}
+
 /**
  * Domain-level cancel: validates the status transition BEFORE any money
  * moves (a stale-status cancel — e.g. staff re-cancelling an already
@@ -567,6 +607,24 @@ export async function cancelReservationWithDeposit(
       return { success: false, status: 409, title: "Conflict", detail: err.message };
     }
     throw err;
+  }
+
+  const eventTable = await cancelEventTable(reservation, {
+    reason: cancellationReason,
+    note: cancellationNote,
+    actor: actor ?? SYSTEM_ACTOR,
+  });
+  if (eventTable.kind === "lost") {
+    return {
+      success: false,
+      status: 409,
+      title: "Conflict",
+      detail: "Reservation was already cancelled by a concurrent request",
+    };
+  }
+  if (eventTable.kind === "released") {
+    await afterCancelled(reservation, eventTable.reservation, deps);
+    return { success: true, reservation: eventTable.reservation, eventContinues: true };
   }
 
   const depositOutcome = await resolveDeposit(reservation, deps.logger, initiator, deps.deposits);
@@ -657,32 +715,7 @@ export async function cancelReservationWithDeposit(
     };
   }
 
-  // A cancelled reservation's party invite must stop working (The Invitation, #8661).
-  // Best effort: the cancel (and any money moved) already succeeded, so never fail it here.
-  if (reservation.venueId) {
-    try {
-      await revokeInvitesForReservation({
-        venueId: reservation.venueId,
-        reservationId: reservation.id,
-      });
-    } catch (err) {
-      deps.logger.warn({ err, reservationId: reservation.id }, "Could not revoke party invites");
-    }
-
-    // Automated cancellation backfill (#12877): notify the earliest matching
-    // date-specific SlotAlert subscriber with a 15-minute pre-held claim link.
-    // Best effort: never fail a committed cancellation if backfill throws.
-    if (deps.onCancelledBackfill) {
-      try {
-        await deps.onCancelledBackfill(updated);
-      } catch (err) {
-        deps.logger.warn(
-          { err, reservationId: reservation.id, venueId: reservation.venueId },
-          "Could not run slot-alert cancellation backfill"
-        );
-      }
-    }
-  }
+  await afterCancelled(reservation, updated, deps);
 
   return { success: true, reservation: updated };
 }

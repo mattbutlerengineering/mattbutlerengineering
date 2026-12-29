@@ -423,6 +423,58 @@ describe("guest modification policy on modify", () => {
   });
 });
 
+describe("card authorisation guard on a move to a later date (#14407)", () => {
+  const DAY = 24 * 60 * 60 * 1000;
+  const daysFromNow = (days: number) => new Date(Date.now() + days * DAY).toISOString();
+  const authorised = {
+    status: "held",
+    heldAt: new Date(Date.now() - 4 * DAY),
+    stripePaymentIntentId: "pi_1",
+    stripeSetupIntentId: null,
+  };
+
+  beforeEach(() => {
+    vi.resetAllMocks();
+    vi.mocked(moveReservationToHold).mockResolvedValue({
+      success: true,
+      reservation: makeReservation(),
+    });
+  });
+
+  async function moveTo(days: number, deposit: object | null, from = 1) {
+    vi.mocked(depositService.getByReservationId).mockResolvedValue(deposit as never);
+    return modifyHeld(makeReservation({ startTime: daysFromNow(from) }), {
+      startTime: daysFromNow(days),
+    });
+  }
+
+  it("refuses a move past the life of the card authorisation", async () => {
+    const result = await moveTo(3, authorised);
+
+    expect(result).toMatchObject({ success: false, status: 409, code: "DEPOSIT_WOULD_EXPIRE" });
+    if (!result.success) expect(result.detail).toMatch(/call|cancel/i);
+    expect(moveReservationToHold).not.toHaveBeenCalled();
+  });
+
+  it("counts from when the deposit was made while Stripe has not confirmed it", async () => {
+    const createdAt = new Date(Date.now() - 4 * DAY);
+    const unconfirmed = { ...authorised, status: "pending", heldAt: null, createdAt };
+
+    expect(await moveTo(3, unconfirmed)).toMatchObject({ code: "DEPOSIT_WOULD_EXPIRE" });
+    expect(await moveTo(1.5, unconfirmed)).toMatchObject({ success: true });
+  });
+
+  it.each([
+    ["the authorisation still covers the new date", 1.5, authorised, 1],
+    ["the booking moves earlier", 3, authorised, 5],
+    ["the card is saved, not authorised", 30, { ...authorised, stripeSetupIntentId: "seti_1" }, 1],
+    ["the deposit was already returned", 30, { ...authorised, status: "refunded" }, 1],
+    ["there is no deposit", 30, null, 1],
+  ])("allows the move when %s", async (_case, days, deposit, from) => {
+    expect(await moveTo(days, deposit, from)).toMatchObject({ success: true });
+  });
+});
+
 describe("per-person deposit guard on partySize change (#2931 — decision: Block)", () => {
   beforeEach(() => {
     vi.resetAllMocks();

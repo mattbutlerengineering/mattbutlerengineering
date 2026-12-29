@@ -15,6 +15,8 @@ const rsvpBodySchema = {
       pattern: "^\\p{L}[\\p{L}\\p{M} '’.-]*$",
     },
     status: { enum: ["IN", "OUT"] },
+    // The id an earlier reply on this booking returned; that reply is changed, not added to.
+    replyId: { type: "string", minLength: 1, maxLength: 64 },
   },
 } as const;
 
@@ -56,7 +58,10 @@ export const publicInviteRoutes: FastifyPluginAsync = async (fastify) => {
     }
   );
 
-  fastify.post<{ Params: { token: string }; Body: { firstName: string; status: "IN" | "OUT" } }>(
+  fastify.post<{
+    Params: { token: string };
+    Body: { firstName: string; status: "IN" | "OUT"; replyId?: string };
+  }>(
     "/public/v1/invites/:token/rsvp",
     {
       schema: { body: rsvpBodySchema },
@@ -66,6 +71,7 @@ export const publicInviteRoutes: FastifyPluginAsync = async (fastify) => {
       const result = await addInviteRsvp(request.params.token, {
         firstName: request.body.firstName.trim(),
         status: request.body.status,
+        ...(request.body.replyId ? { replyId: request.body.replyId } : {}),
       });
       if (result.kind === "missing") {
         return reply
@@ -84,7 +90,7 @@ export const publicInviteRoutes: FastifyPluginAsync = async (fastify) => {
           .status(409)
           .send(createProblemDetails(409, "Invitation Full", "This invitation has no spots left"));
       }
-      return reply.status(201).send({ data: { ok: true } });
+      return reply.status(201).send({ data: { ok: true, replyId: result.replyId } });
     }
   );
 };

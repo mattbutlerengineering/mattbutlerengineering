@@ -36,6 +36,9 @@ export {
 /** Claim window for a future-date time-based waitlist offer: 30 minutes (ADR-042). */
 export const TIME_WAITLIST_CLAIM_WINDOW_MS = 30 * 60 * 1000;
 
+/** Minutes. Few parties stay longer, so a freed booking rarely opens a time further ahead of it. */
+const LONG_VISIT_MIN = 4 * 60;
+
 // ── Persistence contract & service ───────────────────────────────────────────
 
 export interface TimeWaitlistEntryRecord {
@@ -67,11 +70,8 @@ export interface TimeWaitlistStore {
   create(data: CreateTimeWaitlistStoreInput): Promise<TimeWaitlistEntryRecord>;
   findById(id: string): Promise<TimeWaitlistEntryRecord | null>;
   findByClaimToken(claimToken: string): Promise<TimeWaitlistEntryRecord | null>;
-  findWaitingForSlot(
-    venueId: string,
-    serviceDate: string,
-    requestedTime: string
-  ): Promise<TimeWaitlistEntryRecord[]>;
+  /** Longest-waiting first. */
+  findWaitingForDate(venueId: string, serviceDate: string): Promise<TimeWaitlistEntryRecord[]>;
   findActiveOfferedForSlot(
     venueId: string,
     serviceDate: string,
@@ -215,9 +215,9 @@ function createPrismaTimeWaitlistStore(): TimeWaitlistStore {
     findByClaimToken(claimToken) {
       return prisma.timeWaitlistEntry.findUnique({ where: { claimToken } });
     },
-    findWaitingForSlot(venueId, serviceDate, requestedTime) {
+    findWaitingForDate(venueId, serviceDate) {
       return prisma.timeWaitlistEntry.findMany({
-        where: { venueId, serviceDate, requestedTime, status: "WAITING" },
+        where: { venueId, serviceDate, status: "WAITING" },
         orderBy: { createdAt: "asc" },
       });
     },
@@ -419,21 +419,37 @@ export function createTimeWaitlistService(deps: TimeWaitlistServiceDeps) {
   }
 
   /**
-   * Re-runs the full availability pipeline for FIFO waiting entries at the
-   * exact `(serviceDate, requestedTime)`. Offers ONLY the first eligible entry
-   * whose pipeline run returns `available`, sends SMS, and schedules a 30-min
-   * expiry job. No hold is created until the guest opens the claim link.
+   * Whether a time already has an offer out, which nobody else may be offered over. Closes any
+   * offer for it that has run out first.
    */
-  async function processFreedTime(
+  async function isOnOffer(
     venueId: string,
     serviceDate: string,
     requestedTime: string,
-    now: Date = new Date(),
-    /** Someone just told the table is gone: they are not offered it again in the same breath. */
+    now: Date
+  ): Promise<boolean> {
+    await store.expireOverdueOffersForSlot(venueId, serviceDate, requestedTime, now);
+    return (
+      (await store.findActiveOfferedForSlot(venueId, serviceDate, requestedTime, now)) !== null
+    );
+  }
+
+  /**
+   * Re-runs the full availability pipeline for the entries waiting for one of the freed times,
+   * longest-waiting first, each at the exact time it asked for. Offers ONLY the first whose
+   * pipeline run returns `available`, sends SMS, and schedules a 30-min expiry job. No hold is
+   * created until the guest opens the claim link.
+   */
+  async function offerFirstWaiting(
+    venueId: string,
+    serviceDate: string,
+    freedMinutes: (timezone: string) => (minute: number) => boolean,
+    now: Date,
     exceptEntryId?: string
   ): Promise<{ offered: TimeWaitlistEntryRecord | null }> {
-    const minute = parseRequestedTimeMinute(requestedTime);
-    if (minute === null) return { offered: null };
+    // Most freed times have nobody waiting: find out before loading the day's availability.
+    const waitingToday = await store.findWaitingForDate(venueId, serviceDate);
+    if (waitingToday.length === 0) return { offered: null };
 
     const loaded = await loadSnapshot(venueId, serviceDate, now);
     if (!loaded) return { offered: null };
@@ -444,31 +460,28 @@ export function createTimeWaitlistService(deps: TimeWaitlistServiceDeps) {
       return { offered: null };
     }
 
-    // Expire any overdue offers on this slot first.
-    await store.expireOverdueOffersForSlot(venueId, serviceDate, requestedTime, now);
-
-    // If an unexpired offer is already out for this exact time, do not double-offer.
-    const activeOffer = await store.findActiveOfferedForSlot(
-      venueId,
-      serviceDate,
-      requestedTime,
-      now
-    );
-    if (activeOffer) return { offered: null };
-
     const timezone = loaded.snapshotV2 ? loaded.snapshotV2.timezone : loaded.snapshot.timezone;
-    const start = serviceDayInstant(serviceDate, minute, timezone);
-    if (!start) return { offered: null };
-
-    const waiting = await store.findWaitingForSlot(venueId, serviceDate, requestedTime);
+    const isFreed = freedMinutes(timezone);
+    const waiting = waitingToday.filter((entry) => {
+      const minute = parseRequestedTimeMinute(entry.requestedTime);
+      return minute !== null && isFreed(minute);
+    });
     if (waiting.length === 0) return { offered: null };
+
+    const onOffer = new Map<string, boolean>();
+    for (const time of new Set(waiting.map((entry) => entry.requestedTime))) {
+      onOffer.set(time, await isOnOffer(venueId, serviceDate, time, now));
+    }
 
     const window = (({ earliest, latestLocalDate }) => ({ earliest, latestLocalDate }))(
       bookingWindow(loaded.venueSettings, now, timezone)
     );
 
     for (const candidate of waiting) {
-      if (candidate.id === exceptEntryId) continue;
+      if (candidate.id === exceptEntryId || onOffer.get(candidate.requestedTime)) continue;
+      const minute = parseRequestedTimeMinute(candidate.requestedTime);
+      const start = minute === null ? null : serviceDayInstant(serviceDate, minute, timezone);
+      if (!start) continue;
       const pipeline = loaded.snapshotV2
         ? runPipelineV2(
             loaded.snapshotV2,
@@ -491,8 +504,9 @@ export function createTimeWaitlistService(deps: TimeWaitlistServiceDeps) {
         offered = await store.markOffered(candidate.id, claimToken, offerExpiresAt);
       } catch (err) {
         // Another concurrent caller already won the partial unique index for this slot.
-        if (isUniqueViolation(err)) return { offered: null };
-        throw err;
+        if (!isUniqueViolation(err)) throw err;
+        onOffer.set(candidate.requestedTime, true);
+        continue;
       }
       if (!offered) continue;
 
@@ -537,6 +551,54 @@ export function createTimeWaitlistService(deps: TimeWaitlistServiceDeps) {
     }
 
     return { offered: null };
+  }
+
+  /** Offers one exact time to the guests waiting for it. */
+  async function processFreedTime(
+    venueId: string,
+    serviceDate: string,
+    requestedTime: string,
+    now: Date = new Date(),
+    /** Someone just told the table is gone: they are not offered it again in the same breath. */
+    exceptEntryId?: string
+  ): Promise<{ offered: TimeWaitlistEntryRecord | null }> {
+    const freed = parseRequestedTimeMinute(requestedTime);
+    if (freed === null) return { offered: null };
+    return offerFirstWaiting(
+      venueId,
+      serviceDate,
+      () => (minute) => minute === freed,
+      now,
+      exceptEntryId
+    );
+  }
+
+  /**
+   * A booking that goes can open other times than its own: a cancelled 6:45 may make 7:00
+   * bookable (#14417). Checks every waiting time the booking could have been in the way
+   * of. A larger party may stay longer than the booking did, so times up to {@link LONG_VISIT_MIN}
+   * before it count. That only picks whom to check: the pipeline decides, with the venue's real
+   * durations.
+   */
+  async function onBookingFreed(
+    venueId: string,
+    booking: { startTime: Date; endTime: Date; serviceDate: string },
+    now: Date = new Date()
+  ): Promise<{ offered: TimeWaitlistEntryRecord | null }> {
+    const { startTime, endTime, serviceDate } = booking;
+    const length = (endTime.getTime() - startTime.getTime()) / 60_000;
+    return offerFirstWaiting(
+      venueId,
+      serviceDate,
+      (timezone) => {
+        const local = localDateTimeOf(startTime, timezone);
+        // Past midnight still belongs to the evening before (ADR-029).
+        const start = local.minute + (local.date > serviceDate ? 24 * 60 : 0);
+        return (minute) =>
+          minute > start - Math.max(length, LONG_VISIT_MIN) && minute < start + length;
+      },
+      now
+    );
   }
 
   /**
@@ -774,6 +836,7 @@ export function createTimeWaitlistService(deps: TimeWaitlistServiceDeps) {
     join,
     processFreedTime,
     onInstantFreed,
+    onBookingFreed,
     handleOfferExpiry,
     expirePastDateEntries,
     getById,

@@ -115,7 +115,7 @@ export function requestDeclinedEmail(to: string, event: EventDetails): ClosureEm
 export function venueAnswerEmail(
   to: string,
   event: EventDetails,
-  answer: "accepted" | "declined",
+  answer: "accepted" | "declined" | "asked for changes to",
   note: string | null
 ): ClosureEmailInput {
   const guest = escapeHtml(event.guestName);
