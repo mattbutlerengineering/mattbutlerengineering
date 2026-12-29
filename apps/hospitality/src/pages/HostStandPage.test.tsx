@@ -368,6 +368,11 @@ describe("HostStandPage", () => {
       expect(screen.getByText("Maya")).toBeTruthy();
       // Space on her row would answer "No table fits", so the row does not offer it.
       expect(screen.queryByRole("group", { name: /Press Space/ })).toBeNull();
+      fireEvent.pointerDown(screen.getByText("Maya"), { clientX: 5, clientY: 5, button: 0 });
+      act(() => {
+        window.dispatchEvent(new MouseEvent("pointermove", { clientX: 60, clientY: 5 }));
+      });
+      expect(h.toast).not.toHaveBeenCalled();
       expect(screen.queryByText(/No table fits/)).toBeNull();
     }
   );

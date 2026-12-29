@@ -1,4 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { ApiClientError } from "@mbe/api-client";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -104,6 +105,22 @@ describe("useChatHistoryPanel (#14671)", () => {
     expect(result.current.panel.sessionRevision).toBe(0);
   });
 
+  it("takes a chat already deleted elsewhere off the list", async () => {
+    store("chat:v1", "c1");
+    h.api.chatConversations.remove.mockRejectedValue(
+      new ApiClientError({ type: "about:blank", title: "Not found", status: 404, detail: "" })
+    );
+    const { result } = setup();
+    await waitFor(() => expect(ids(result.current.panel)).toEqual(["c1", "c2"]));
+
+    h.api.chatConversations.list.mockResolvedValue([chat("c2")]);
+    await act(async () => result.current.panel.history.onDelete("c1"));
+
+    await waitFor(() => expect(ids(result.current.panel)).toEqual(["c2"]));
+    expect(result.current.panel.history.activeId).toBeUndefined();
+    expect(h.toast).not.toHaveBeenCalled();
+  });
+
   it("starts a fresh chat once the open one is deleted", async () => {
     store("chat:v1", "c1");
     const { result } = setup();
@@ -125,6 +142,18 @@ describe("useChatHistoryPanel (#14671)", () => {
     h.venueId = "v2";
     rerender({ storageKey: "chat:v2" });
     expect(result.current.panel.skipAutoLoad).toBe(false);
+  });
+
+  it("keeps a new chat new after another one is started at the other venue", () => {
+    const { result, rerender } = setup();
+    act(() => result.current.panel.history.onNew());
+    h.venueId = "v2";
+    rerender({ storageKey: "chat:v2" });
+    act(() => result.current.panel.history.onNew());
+
+    h.venueId = "v1";
+    rerender({ storageKey: "chat:v1" });
+    expect(result.current.panel.skipAutoLoad).toBe(true);
   });
 
   it("marks the other venue's own open chat after one was opened here", async () => {

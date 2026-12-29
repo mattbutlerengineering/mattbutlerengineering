@@ -706,7 +706,9 @@ export function HostStandPage() {
             now={now}
             waitlist={waitlist.data}
             reservations={reservations.data}
-            onSeatDragStart={(entry, pointer) => seatDrag.start(entry, pointer)}
+            onSeatDragStart={
+              tablesKnown ? (entry, pointer) => seatDrag.start(entry, pointer) : undefined
+            }
             tables={planTables}
             onSeatAt={tablesKnown ? handleDrop : undefined}
             onPickUp={tablesKnown ? pick.pickUp : undefined}

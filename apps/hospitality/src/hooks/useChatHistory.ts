@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import type { ChatConversationSummary } from "@mbe/api-client";
+import { ApiClientError, type ChatConversationSummary } from "@mbe/api-client";
 import { useToast, type ChatPanelProps } from "@mattbutlerengineering/rialto";
 import { useVenue } from "../contexts/VenueContext.js";
 import { describeApiError } from "../lib/describe-api-error.js";
@@ -21,7 +21,12 @@ const useChatConversations = createQueryHook<
 
 const useDeleteChatConversation = createMutationHook<{ venueId: string; id: string }, void>({
   mutationFn: async (api, { venueId, id }) => {
-    await api.chatConversations.remove(id, venueId);
+    try {
+      await api.chatConversations.remove(id, venueId);
+    } catch (error) {
+      // Already deleted, in another tab or on another device: that is what was asked for.
+      if (!(error instanceof ApiClientError && error.statusCode === 404)) throw error;
+    }
   },
   invalidateKeys: CHAT_CONVERSATIONS_QUERY_KEY,
 });
@@ -79,18 +84,18 @@ export function useChatHistoryPanel(storageKey: string | undefined): ChatHistory
   const deleteMutation = useDeleteChatConversation();
 
   const [sessionRevision, setSessionRevision] = useState(0);
-  // Kept with its venue's key: a fresh start at one venue says nothing about another (#14671).
-  const [freshKey, setFreshKey] = useState<string>();
+  // By storage key: a fresh start at one venue says nothing about another (#14671).
+  const [freshKeys, setFreshKeys] = useState<ReadonlySet<string>>(() => new Set());
   const { t } = useTranslation();
   const { toast } = useToast();
 
-  const skipAutoLoad = storageKey !== undefined && freshKey === storageKey;
+  const skipAutoLoad = storageKey !== undefined && freshKeys.has(storageKey);
   const activeId = readStoredRemoteId(storageKey);
 
   const handleOpen = useCallback(
     (id: string) => {
       writeStoredThread(storageKey, id);
-      setFreshKey(undefined);
+      setFreshKeys((keys) => new Set([...keys].filter((key) => key !== storageKey)));
       setSessionRevision((rev) => rev + 1);
     },
     [storageKey]
@@ -98,7 +103,7 @@ export function useChatHistoryPanel(storageKey: string | undefined): ChatHistory
 
   const handleNew = useCallback(() => {
     writeStoredThread(storageKey);
-    setFreshKey(storageKey);
+    if (storageKey) setFreshKeys((keys) => new Set([...keys, storageKey]));
     setSessionRevision((rev) => rev + 1);
   }, [storageKey]);
 
