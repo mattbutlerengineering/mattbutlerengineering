@@ -155,6 +155,147 @@ describe("V2 engine coverage: legacy-hours & legacy-migration", () => {
     ).toBe(true);
   });
 
+  it("rejects malformed legacy-hours inputs the aggregate coverage threshold let through untested", () => {
+    // Non-string and out-of-range times fail the window instead of silently closing the day.
+    expect(normalizeLegacyHours({ monday: { open: 900, close: "22:00" } })).toEqual({
+      ok: false,
+      reason: "unreadable_time",
+      detail: 'monday: open 900, close "22:00"',
+    });
+    expect(normalizeLegacyHours({ monday: { open: "24:30", close: "22:00" } })).toEqual({
+      ok: false,
+      reason: "unreadable_time",
+      detail: 'monday: open "24:30", close "22:00"',
+    });
+    // An open equal to close seats nobody; it is dropped, not an error.
+    const zeroDuration = normalizeLegacyHours({ monday: { open: "17:00", close: "17:00" } });
+    expect(zeroDuration.ok).toBe(true);
+    if (zeroDuration.ok) expect(zeroDuration.hours.weekly.monday).toEqual([]);
+    // seed_array: an empty array has no dayOfWeek rows to validate, so it reads as the wrong shape.
+    expect(normalizeLegacyHours([])).toEqual({
+      ok: false,
+      reason: "unknown_shape",
+      detail: "array rows lack a 0-6 dayOfWeek",
+    });
+    // v2: a non-object `weekly` is the wrong shape.
+    expect(normalizeLegacyHours({ version: 2, weekly: "bogus", overrides: [] })).toEqual({
+      ok: false,
+      reason: "unknown_shape",
+      detail: "v2 document has no weekly object",
+    });
+    // v2: a non-array `overrides` fails the venue as a date problem.
+    expect(normalizeLegacyHours({ version: 2, weekly: {}, overrides: "bogus" })).toEqual({
+      ok: false,
+      reason: "unreadable_date",
+      detail: "date: overrides is not an array",
+    });
+    // v2: an override whose `windows` is not an array, or holds a non-object entry, fails.
+    expect(
+      normalizeLegacyHours({
+        version: 2,
+        weekly: {},
+        overrides: [{ date: "2026-12-25", windows: "bogus" }],
+      }).ok
+    ).toBe(false);
+    expect(
+      normalizeLegacyHours({
+        version: 2,
+        weekly: {},
+        overrides: [{ date: "2026-12-25", windows: [42] }],
+      }).ok
+    ).toBe(false);
+    // v2: a repeated override date keeps the first entry and drops the rest.
+    const deduped = normalizeLegacyHours({
+      version: 2,
+      weekly: {},
+      overrides: [
+        { date: "2026-12-25", windows: [], note: "first" },
+        { date: "2026-12-25", windows: [], note: "second" },
+      ],
+    });
+    expect(deduped.ok).toBe(true);
+    if (deduped.ok)
+      expect(deduped.hours.overrides).toEqual([{ date: "2026-12-25", windows: [], note: "first" }]);
+    // v2: a closed override ignores a stray windows array, and a note is carried through.
+    const closedWithWindows = normalizeLegacyHours({
+      version: 2,
+      weekly: {},
+      overrides: [
+        { date: "2026-12-25", closed: true, windows: [{ open: "10:00", close: "12:00" }] },
+      ],
+    });
+    expect(closedWithWindows.ok).toBe(true);
+    if (closedWithWindows.ok) {
+      expect(closedWithWindows.hours.overrides).toEqual([{ date: "2026-12-25", windows: [] }]);
+    }
+    // Overrides are optional: omitting the field entirely is not a failure.
+    expect(normalizeLegacyHours({ version: 2, weekly: {} }).ok).toBe(true);
+    // A raw value that is neither an object nor an array is the wrong shape, named by its type.
+    expect(normalizeLegacyHours("bogus")).toEqual({
+      ok: false,
+      reason: "unknown_shape",
+      detail: "unexpected string value",
+    });
+    // v2: a zero-duration window inside an override's own windows array is dropped, not an error.
+    const overrideZeroDuration = normalizeLegacyHours({
+      version: 2,
+      weekly: {},
+      overrides: [{ date: "2026-12-25", windows: [{ open: "10:00", close: "10:00" }] }],
+    });
+    expect(overrideZeroDuration.ok).toBe(true);
+    if (overrideZeroDuration.ok) {
+      expect(overrideZeroDuration.hours.overrides).toEqual([{ date: "2026-12-25", windows: [] }]);
+    }
+    // v2: an override entry that is not an object at all is reported by its value, not a `.date`.
+    expect(normalizeLegacyHours({ version: 2, weekly: {}, overrides: [42] })).toEqual({
+      ok: false,
+      reason: "unreadable_date",
+      detail: "date: override date 42",
+    });
+    // v2: an override with no note carries none, rather than an empty string or undefined one.
+    const noNote = normalizeLegacyHours({
+      version: 2,
+      weekly: {},
+      overrides: [{ date: "2026-12-25", windows: [] }],
+    });
+    expect(noNote.ok).toBe(true);
+    if (noNote.ok) expect(noNote.hours.overrides).toEqual([{ date: "2026-12-25", windows: [] }]);
+    // v2: overrides come back sorted by date, out-of-order input included.
+    const sorted = normalizeLegacyHours({
+      version: 2,
+      weekly: {},
+      overrides: [
+        { date: "2026-12-25", windows: [] },
+        { date: "2026-11-01", windows: [] },
+        { date: "2026-12-01", windows: [] },
+      ],
+    });
+    expect(sorted.ok).toBe(true);
+    if (sorted.ok) {
+      expect(sorted.hours.overrides.map((o) => o.date)).toEqual([
+        "2026-11-01",
+        "2026-12-01",
+        "2026-12-25",
+      ]);
+    }
+    // A day with two windows comes back sorted by open time, out-of-order input included
+    // (every other case here has at most one window a day, so the sort never ran).
+    const multiWindow = normalizeLegacyHours({
+      version: 2,
+      weekly: {
+        monday: [
+          { open: "20:00", close: "23:00" },
+          { open: "11:00", close: "14:00" },
+        ],
+      },
+      overrides: [],
+    });
+    expect(multiWindow.ok).toBe(true);
+    if (multiWindow.ok) {
+      expect(multiWindow.hours.weekly.monday.map((w) => w.open)).toEqual([11 * 60, 20 * 60]);
+    }
+  });
+
   it("handles buildLegacyConfig strict refusals, implausible spans, and lenient fixed steps", () => {
     const parsed = normalizeLegacyHours({
       monday: { open: "17:00", close: "22:00" },

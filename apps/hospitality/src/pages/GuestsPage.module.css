@@ -43,7 +43,11 @@
 /* Segments grid */
 .segmentsGrid {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  /* Three columns, fewer where the docked chat leaves less room; the 1px absorbs rounding (#14876). */
+  grid-template-columns: repeat(
+    auto-fill,
+    minmax(max(9rem, calc((100% - 2 * var(--rialto-space-md)) / 3 - 1px)), 1fr)
+  );
   gap: var(--rialto-space-md);
   margin-block-end: var(--rialto-space-lg);
 }

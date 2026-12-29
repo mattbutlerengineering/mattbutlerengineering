@@ -57,3 +57,28 @@ test("resize the staff chat with a pointer and keyboard and restore the saved wi
   await openChat(page);
   await expect(drawer).toHaveCSS("width", "400px");
 });
+
+test("the Host Stand floor plan fits its space when the chat opens and closes (#14872)", async ({
+  mockedPage: page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("host");
+  const plan = page.getByTestId("floor-plan-canvas-wrapper");
+  const spaceForPlan = () => plan.evaluate((el) => el.clientWidth);
+  const cutOff = () =>
+    plan.evaluate((el) => el.querySelector("canvas")!.offsetWidth - el.clientWidth);
+  await expect(plan.getByRole("button").first()).toBeVisible();
+  const fullWidth = await spaceForPlan();
+
+  const drawer = await openChat(page);
+  await expect.poll(spaceForPlan).toBeLessThan(fullWidth);
+  // The canvas takes the wrapper's outer width: up to its two 1px borders.
+  await expect.poll(cutOff).toBeLessThanOrEqual(2);
+  // The lists move below the plan: beside them its tables would be too small to tap.
+  await expect.poll(spaceForPlan).toBeGreaterThan(500);
+
+  await drawer.getByRole("button", { name: "Close" }).click();
+  await expect.poll(spaceForPlan).toBe(fullWidth);
+  await expect.poll(cutOff).toBeGreaterThanOrEqual(0);
+});

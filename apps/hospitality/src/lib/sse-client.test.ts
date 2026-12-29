@@ -477,3 +477,71 @@ describe("SseClient — connection callbacks", () => {
     expect(onDisconnected).toHaveBeenCalledOnce();
   });
 });
+
+/* ── Tests: a stream that dies without closing ────────────────── */
+
+describe("SseClient — silent stream (#14879)", () => {
+  /** What fetchEventSource reports for the server's `: ping` comment. */
+  const PING = { event: "", data: "", id: "" };
+
+  function openClient() {
+    const { impl, calls } = makeFetchImpl();
+    const onDisconnected = vi.fn();
+    const client = new SseClient({
+      url: "http://localhost/stream",
+      eventTypes: [],
+      onEvent: vi.fn(),
+      onError: vi.fn(),
+      onDisconnected,
+      fetchEventSourceImpl: impl,
+    });
+    client.connect();
+    return { client, calls, onDisconnected };
+  }
+
+  it("drops and reopens a stream whose pings have stopped", async () => {
+    const { calls, onDisconnected } = openClient();
+    await simulateOpen(calls);
+
+    vi.advanceTimersByTime(75_000);
+
+    expect(onDisconnected).toHaveBeenCalledOnce();
+    expect(calls[0]!.aborted).toBe(true);
+    vi.advanceTimersByTime(1_000);
+    expect(calls).toHaveLength(2);
+  });
+
+  it("keeps a quiet stream open while its pings arrive", async () => {
+    const { calls, onDisconnected } = openClient();
+    await simulateOpen(calls);
+
+    for (let i = 0; i < 10; i++) {
+      vi.advanceTimersByTime(30_000);
+      latest(calls).onmessage(PING);
+    }
+
+    expect(onDisconnected).not.toHaveBeenCalled();
+    expect(calls).toHaveLength(1);
+  });
+
+  it("gives up on an attempt the server never answers", () => {
+    const { calls, onDisconnected } = openClient();
+
+    vi.advanceTimersByTime(76_000);
+
+    expect(onDisconnected).toHaveBeenCalledOnce();
+    expect(calls).toHaveLength(2);
+  });
+
+  it("stops watching once disconnected, or once the drop was reported", async () => {
+    const { client, calls, onDisconnected } = openClient();
+    await simulateOpen(calls);
+    simulateError(calls);
+    client.disconnect();
+
+    vi.advanceTimersByTime(200_000);
+
+    expect(onDisconnected).toHaveBeenCalledOnce();
+    expect(calls).toHaveLength(1);
+  });
+});
