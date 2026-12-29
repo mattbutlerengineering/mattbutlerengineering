@@ -4,11 +4,20 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 
 const call = vi.hoisted(() => vi.fn());
-const guests = vi.hoisted(() => ({ update: vi.fn(), addNote: vi.fn() }));
+const guests = vi.hoisted(() => ({
+  update: vi.fn(),
+  addNote: vi.fn(),
+  list: vi.fn(async () => ({
+    data: [],
+    pagination: { page: 1, limit: 25, total: 0, totalPages: 0 },
+  })),
+  getSegments: vi.fn(async () => []),
+}));
 vi.mock("./useApiClient.js", () => ({ useApiClient: () => ({ client: { call }, guests }) }));
 
 import { useBriefing } from "./useBriefing.js";
-import { useAddStaffNote, useUpdateGuest } from "./useGuests.js";
+import { useGuestDirectory } from "./useGuestDirectory.js";
+import { useAddStaffNote } from "./useGuests.js";
 import { RESERVATIONS_QUERY_KEY } from "./useReservations.js";
 
 describe("useBriefing", () => {
@@ -43,7 +52,8 @@ describe("useBriefing", () => {
       return renderHook(
         () => ({
           briefing: useBriefing({ date: "2026-07-10", venueId: "v-1" }),
-          update: useUpdateGuest(),
+          // What the Guests page saves its profile drawer through.
+          directory: useGuestDirectory({ venueId: "v-1" }),
           note: useAddStaffNote(),
         }),
         { wrapper }
@@ -57,10 +67,7 @@ describe("useBriefing", () => {
       await waitFor(() => expect(result.current.briefing.data).toHaveLength(1));
 
       await act(() =>
-        result.current.update.mutateAsync({
-          guestId: "g-1",
-          data: { dietaryRestrictions: ["Nuts"] },
-        })
+        result.current.directory.updateGuest("g-1", { dietaryRestrictions: ["Nuts"] })
       );
       await waitFor(() => expect(call).toHaveBeenCalledTimes(2));
       await act(() => result.current.note.mutateAsync({ guestId: "g-1", text: "Window seat" }));
