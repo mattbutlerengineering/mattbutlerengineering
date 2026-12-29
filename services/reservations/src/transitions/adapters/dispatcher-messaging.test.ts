@@ -25,6 +25,7 @@ function res(overrides: Partial<Reservation> = {}): Reservation {
     guestId: "guest-1",
     notes: "window seat",
     updatedAt: "2030-06-01T10:00:00.000Z",
+    locale: "en-US",
     guest: { communicationPreference: "email_only", unsubscribed: false },
     ...overrides,
   } as unknown as Reservation;
@@ -47,6 +48,7 @@ const bookingPayload = {
   manageToken: "tok",
   updatedAt: "2030-06-01T10:00:00.000Z",
   originHost: null,
+  locale: "en-US",
 };
 
 function setup(getVenue = vi.fn().mockResolvedValue(venue)) {
