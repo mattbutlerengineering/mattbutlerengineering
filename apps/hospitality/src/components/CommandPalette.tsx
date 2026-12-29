@@ -268,14 +268,16 @@ export function CommandPalette({
         const details = await Promise.all(
           menus.map((menu) => api.menus.getById(selectedVenue.id, menu.id))
         );
-        const needle = searchText(itemRef.trim());
-        const matches = details.flatMap((menu) =>
+        const items = details.flatMap((menu) =>
           menu.sections.flatMap((section) =>
-            section.items
-              .filter((item) => searchText(item.name.trim()) === needle)
-              .map((item) => ({ menuId: menu.id, sectionId: section.id, item }))
+            section.items.map((item) => ({ menuId: menu.id, sectionId: section.id, item }))
           )
         );
+        const named = (fold: (text: string) => string) =>
+          items.filter(({ item }) => fold(item.name.trim()) === fold(itemRef.trim()));
+        // The name as typed comes first: "Rose" and "Rosé" can both be on the menu.
+        const exact = named((text) => text.toLowerCase());
+        const matches = exact.length > 0 ? exact : named(searchText);
         if (matches.length === 0) {
           toast({ title: t("commandPalette.itemNotFound", { item: itemRef }), variant: "error" });
           return;

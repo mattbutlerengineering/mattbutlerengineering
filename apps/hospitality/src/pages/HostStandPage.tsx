@@ -706,7 +706,7 @@ export function HostStandPage() {
             reservations={reservations.data}
             onSeatDragStart={(entry, pointer) => seatDrag.start(entry, pointer)}
             tables={planTables}
-            onSeatAt={handleDrop}
+            onSeatAt={plans.data && tables.data ? handleDrop : undefined}
             onPickUp={pick.pickUp}
             pickedEntryId={pick.pickedEntryId}
             selectedPartyId={activePartyId}

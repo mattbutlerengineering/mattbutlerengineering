@@ -355,6 +355,22 @@ describe("HostStandPage", () => {
   });
 
   it.each(["floorPlans", "tables"] as const)(
+    "does not say no table fits a party when the %s read failed (#14665)",
+    (read) => {
+      h[read].mockReturnValue({
+        data: undefined,
+        isLoading: false,
+        error: new Error("boom"),
+        refetch: vi.fn(),
+      });
+      h.waitlist.mockReturnValue(ok([maya]));
+      renderPage();
+      expect(screen.getByText("Maya")).toBeTruthy();
+      expect(screen.queryByText(/No table fits/)).toBeNull();
+    }
+  );
+
+  it.each(["floorPlans", "tables"] as const)(
     "does not say to set up a floor plan when the %s read failed (#14665)",
     (read) => {
       h[read].mockReturnValue({
