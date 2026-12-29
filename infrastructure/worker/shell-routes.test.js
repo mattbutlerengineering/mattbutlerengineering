@@ -36,6 +36,16 @@ describe("shellToggleResponse", () => {
     expect(res.headers.get("Set-Cookie")).toMatch(/^mbe-shell=on; Path=\/; Max-Age=\d+/);
   });
 
+  it.each(["//evil.example/x", "/\\evil.example/x", "///evil.example"])(
+    "never redirects off the site for %s",
+    (path) => {
+      const res = shellToggleResponse(
+        new URL(`https://mattbutlerengineering.com${path}?mbe-shell=on`)
+      );
+      expect(res.headers.get("Location")).toMatch(/^\/(?![/\\])/);
+    }
+  );
+
   it("ignores any other value", () => {
     expect(shellToggleResponse(url("/?mbe-shell=maybe"))).toBeNull();
     expect(shellToggleResponse(url("/"))).toBeNull();

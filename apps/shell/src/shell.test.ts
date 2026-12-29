@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { startShell, type ShellDeps } from "./shell.js";
 
 const NEXT_TICK_MS = 0;
+const SHORT_TIMEOUT_MS = 5;
 const flush = () => new Promise((r) => setTimeout(r, NEXT_TICK_MS));
 
 function deps(overrides: Partial<ShellDeps> = {}) {
@@ -154,5 +155,83 @@ describe("shell", () => {
     await flush();
     expect(appRoot().textContent).toBe("app gen");
     expect(appRoot().children).toHaveLength(1);
+  });
+
+  it("leaves a link to the browser while the app has unsaved work, so it can prompt", async () => {
+    const { all, unmount } = deps();
+    stop = await startShell(all);
+    const guard = (event: Event) => event.preventDefault();
+    window.addEventListener("beforeunload", guard);
+    const swallow = (event: Event) => event.preventDefault();
+    let handledByShell = true;
+    window.addEventListener(
+      "click",
+      (event) => {
+        handledByShell = event.defaultPrevented;
+        swallow(event);
+      },
+      { once: true }
+    );
+    click("/rialto/");
+    await flush();
+    window.removeEventListener("beforeunload", guard);
+    expect(handledByShell).toBe(false);
+    expect(unmount).not.toHaveBeenCalled();
+  });
+
+  it("tells the navigation the page is changing, so open menus close", async () => {
+    const { all } = deps();
+    stop = await startShell(all);
+    const onHide = vi.fn();
+    window.addEventListener("pagehide", onHide);
+    click("/shipped");
+    window.removeEventListener("pagehide", onHide);
+    expect(onHide).toHaveBeenCalledTimes(1);
+  });
+
+  it("retries the failed app when a link stays inside it", async () => {
+    expectLoggedFailure();
+    const good = deps();
+    const loadApp = vi
+      .fn()
+      .mockRejectedValueOnce(new Error("down"))
+      .mockImplementation(good.all.loadApp);
+    stop = await startShell(deps({ loadApp }).all);
+    click("/");
+    await flush();
+    expect(appRoot().textContent).toBe("app marketing");
+  });
+
+  it("removes the stylesheet of an app that fails to load", async () => {
+    expectLoggedFailure();
+    const remove = vi.fn();
+    const { all } = deps({
+      setStylesheet: vi.fn(async () => remove),
+      loadApp: vi.fn(async () => Promise.reject(new Error("down"))),
+    });
+    stop = await startShell(all);
+    expect(remove).toHaveBeenCalledTimes(1);
+  });
+
+  it("treats a swap that interrupts another as a swap", async () => {
+    const good = deps();
+    const loadApp = vi.fn(async (app) => {
+      if (app.id === "rialto") await new Promise<void>(() => {});
+      return good.all.loadApp(app);
+    });
+    stop = await startShell(deps({ loadApp }).all);
+    click("/rialto/");
+    click("/gen/");
+    await flush();
+    expect(document.title).toBe("Gen | Matt Butler Engineering");
+    expect(document.activeElement).toBe(appRoot().firstElementChild);
+  });
+
+  it("does not wait for ever on a remote that never answers", async () => {
+    expectLoggedFailure();
+    const never = () => new Promise<never>(() => {});
+    const { all } = deps({ loadNav: vi.fn(never), loadTimeoutMs: SHORT_TIMEOUT_MS });
+    stop = await startShell(all);
+    expect(appRoot().textContent).toBe("app marketing");
   });
 });

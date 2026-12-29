@@ -102,7 +102,7 @@ function isOriginRoute(pathname) {
  * when present so the app's `/hospitality/assets/*` URLs still resolve. Any
  * other host uses the path-prefix table, first match wins.
  */
-function resolveStaticRoute(url) {
+function resolveStaticRoute(url, env) {
   const hostRoute = topologyConfig.hostRoutes.find((h) => h.host === url.hostname);
   if (hostRoute) {
     const route = topologyConfig.staticRoutes.find((r) => r.routeName === hostRoute.routeName);
@@ -113,7 +113,9 @@ function resolveStaticRoute(url) {
   }
   // shellRoutes (ADR-084) are asset mounts for the shell and navigation remote.
   // They are kept apart so health checks do not require them before they exist.
-  const route = [...topologyConfig.shellRoutes, ...topologyConfig.staticRoutes].find((r) =>
+  // Unbound shell Workers do not exist yet, so their paths stay marketing's.
+  const shellRoutes = topologyConfig.shellRoutes.filter((r) => env[r.binding]);
+  const route = [...shellRoutes, ...topologyConfig.staticRoutes].find((r) =>
     r.prefix ? matchesPrefix(url.pathname, r.prefix) : true
   );
   const strippedPath = route.prefix ? url.pathname.slice(route.prefix.length) || "/" : url.pathname;
@@ -307,7 +309,11 @@ export default {
     // Route table comes from routes-config.json staticRoutes (and hostRoutes).
     // Entries are ordered: specific prefixes first, catch-all (empty prefix) last.
     // The path prefix is stripped before forwarding to the app Worker.
-    const { route: matchedRoute, strippedPath, publicPrefix: prefix } = resolveStaticRoute(url);
+    const {
+      route: matchedRoute,
+      strippedPath,
+      publicPrefix: prefix,
+    } = resolveStaticRoute(url, env);
     const bindingOrigin = matchedRoute.bindingOrigin;
     const routeName = matchedRoute.routeName;
     const binding = env[matchedRoute.binding];

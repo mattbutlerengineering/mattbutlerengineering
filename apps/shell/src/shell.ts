@@ -6,12 +6,31 @@ export interface ShellDeps {
   loadNav(): Promise<NavModule>;
   /** Adds a stylesheet and resolves once it applies; the result removes it. */
   setStylesheet(href: string): Promise<() => void>;
+  loadTimeoutMs?: number;
 }
 
 type Unmount = () => void;
 
 /** How long the navigation stays up for an app that may turn out to have none. */
 const UNCLAIMED_NAV_MS = 4000;
+/** A remote that has not answered by now is treated as failed. */
+const LOAD_TIMEOUT_MS = 15000;
+
+function within<T>(ms: number, work: Promise<T>): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error(`no answer in ${ms} ms`)), ms);
+    work.then(resolve, reject).finally(() => clearTimeout(timer));
+  });
+}
+
+/**
+ * Whether the app has unsaved work: it says so the way it would to the browser,
+ * by cancelling `beforeunload`. Such a move is left to a document load, which
+ * shows the browser's own prompt.
+ */
+function hasUnsavedWork(): boolean {
+  return !window.dispatchEvent(new Event("beforeunload", { cancelable: true }));
+}
 
 /**
  * Owns the document: loads the shared navigation once, then mounts whichever app
@@ -24,9 +43,10 @@ export async function startShell(deps: ShellDeps): Promise<() => void> {
   navNode.id = "mbe-host-nav";
   home.append(navNode);
 
+  const timeout = deps.loadTimeoutMs ?? LOAD_TIMEOUT_MS;
   let nav: ReturnType<NavModule["mount"]> | null = null;
   try {
-    nav = (await deps.loadNav()).mount(navNode);
+    nav = (await within(timeout, deps.loadNav())).mount(navNode);
   } catch (error) {
     console.error("shell: the navigation remote did not load", error);
   }
@@ -62,6 +82,8 @@ export async function startShell(deps: ShellDeps): Promise<() => void> {
   }
 
   function showFailure(app: AppRemote): void {
+    // Forgotten, so any link back into this app tries it again.
+    wanted = "";
     parkNav();
     home.hidden = false;
     nav?.render({ currentApp: app.id, currentPath: window.location.pathname });
@@ -73,10 +95,7 @@ export async function startShell(deps: ShellDeps): Promise<() => void> {
     const retry = document.createElement("button");
     retry.type = "button";
     retry.textContent = "Try again";
-    retry.addEventListener("click", () => {
-      wanted = "";
-      void show();
-    });
+    retry.addEventListener("click", () => void show());
     const link = document.createElement("a");
     link.href = "/";
     link.textContent = "Go to the home page";
@@ -90,29 +109,35 @@ export async function startShell(deps: ShellDeps): Promise<() => void> {
     wanted = app.id;
     const mine = ++sequence;
 
+    // Every move after the first, including one that interrupts another.
+    const isSwap = mine > 1;
+
     // Synchronous up to the first await, so the old app's router never sees the new URL.
     const previous = current;
     current = null;
-    if (previous) {
+    if (isSwap) {
+      clearTimeout(hideTimer);
       home.hidden = false;
       parkNav();
-      previous.unmount();
+      // The first page keeps the title the edge served for it.
+      document.title = app.title;
     }
+    previous?.unmount();
     root.replaceChildren();
-    // The first page keeps the title the edge served for it.
-    if (previous) document.title = app.title;
 
     const container = document.createElement("div");
     container.id = "root";
     container.dataset["app"] = app.id;
 
-    let removeStyle: () => void = () => {};
+    const style = deps.setStylesheet(app.stylesheet);
+    // Settled separately, so a stylesheet that arrives for a failed app is still removed.
+    const dropStyle = () =>
+      void style.then(
+        (remove) => remove(),
+        () => {}
+      );
     try {
-      const [remove, module] = await Promise.all([
-        deps.setStylesheet(app.stylesheet),
-        deps.loadApp(app),
-      ]);
-      removeStyle = remove;
+      const [removeStyle, module] = await within(timeout, Promise.all([style, deps.loadApp(app)]));
       previous?.removeStyle();
       if (mine !== sequence) return removeStyle();
       root.replaceChildren(container);
@@ -120,16 +145,15 @@ export async function startShell(deps: ShellDeps): Promise<() => void> {
     } catch (error) {
       console.error(`shell: ${app.id} did not load`, error);
       previous?.removeStyle();
-      removeStyle();
+      dropStyle();
       if (mine === sequence) showFailure(app);
       return;
     }
 
-    if (previous) {
+    if (isSwap) {
       container.tabIndex = -1;
       container.focus({ preventScroll: true });
       window.scrollTo(0, 0);
-      clearTimeout(hideTimer);
       hideTimer = setTimeout(() => (home.hidden = true), UNCLAIMED_NAV_MS);
     }
   }
@@ -150,13 +174,25 @@ export async function startShell(deps: ShellDeps): Promise<() => void> {
     // A fragment on the page already shown is the browser's job.
     const url = new URL(path, window.location.origin);
     if (url.hash && url.pathname === window.location.pathname) return;
+    if (hasUnsavedWork()) return;
     event.preventDefault();
+    // The navigation closes its menus on `pagehide`; no document load will fire it.
+    window.dispatchEvent(new Event("pagehide"));
     window.history.pushState(null, "", path);
     // The shell's own listener swaps apps; the current app's router handles the rest.
     window.dispatchEvent(new PopStateEvent("popstate", { state: null }));
   }
 
-  const onPopState = () => void show();
+  function onPopState(event: PopStateEvent): void {
+    const crossing = current && resolveApp(window.location.pathname).id !== current.id;
+    if (crossing && hasUnsavedWork()) {
+      // Registered before any app's router, so the router never sees this entry.
+      event.stopImmediatePropagation();
+      window.location.reload();
+      return;
+    }
+    void show();
+  }
   window.addEventListener("popstate", onPopState);
   window.addEventListener("click", onClick);
   await show();

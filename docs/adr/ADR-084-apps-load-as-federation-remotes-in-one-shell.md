@@ -22,7 +22,8 @@ date: 2026-12-29
 - **Styles.** The shell links the current app's stylesheet and removes it on leaving, so one app's global CSS never applies to another.
 - **Trust.** Remotes are same-origin only, so `script-src` is unchanged. Chunks fetched by `import()` carry no integrity hash; the same is true of the standalone apps' lazy chunks.
 - **Token exposure: accepted and contained.** Any same-origin script can already read the hospitality token from `localStorage`. In one document, code from a public app can also wrap `fetch`. All four apps come from this repository and one lockfile, no third-party script is added, and the shell wraps neither `fetch` nor `XMLHttpRequest`.
-- **Fallbacks.** If the navigation remote fails, each app renders its bundled `GlobalNav`. If an app remote fails, the shell shows the navigation, a retry and a home link. If the shell is unreachable, the edge serves the app's own page.
+- **Unsaved work.** An app that cancels `beforeunload` keeps the browser's prompt: the shell leaves that move to a document load.
+- **Fallbacks.** A remote gets 15 seconds to answer. If the navigation remote fails, each app renders its bundled `GlobalNav`. If an app remote fails, the shell shows the navigation, a retry and a home link. If the shell is unreachable, the edge serves the app's own page.
 
 ## Rollout
 

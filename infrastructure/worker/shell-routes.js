@@ -34,7 +34,8 @@ export function shellToggleResponse(url) {
   return new Response(null, {
     status: 302,
     headers: {
-      Location: `${url.pathname}${query}`,
+      // One leading slash only: `//host` in a Location header leaves the site.
+      Location: `${url.pathname.replace(/^[/\\]+/, "/")}${query}`,
       "Set-Cookie": `${COOKIE}=${value}; Path=/; Max-Age=${COOKIE_DAYS * 86400}; SameSite=Lax; Secure`,
       "Cache-Control": "no-store",
     },
@@ -46,7 +47,8 @@ const APP_CODE =
   /<script\b[^>]*\btype="module"[^>]*>[\s\S]*?<\/script>|<link\b(?=[^>]*\brel="(?:modulepreload|stylesheet)")(?=[^>]*\bhref="\/)[^>]*>/g;
 const SHELL_HEAD_TAGS =
   /<script\b[^>]*>[\s\S]*?<\/script>|<link\b[^>]*\brel="(?:modulepreload|stylesheet)"[^>]*>/g;
-const BODY = /<body\b[^>]*>[\s\S]*<\/body>/;
+// Anchored after </head> so "<body" written in a head comment is not taken for it.
+const BODY = /(?<=<\/head>[\s\S]*?)<body\b[^>]*>[\s\S]*<\/body>/;
 
 export function composeShellDocument(appHtml, shellHtml) {
   const body = shellHtml.match(BODY)?.[0];
