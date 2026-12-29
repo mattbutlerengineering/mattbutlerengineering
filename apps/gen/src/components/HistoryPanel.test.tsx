@@ -1,3 +1,4 @@
+import { FAILED_REFINE_MARKER } from "../lib/entry-kind.js";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent } from "@testing-library/react";
 import { HistoryPanel } from "./HistoryPanel.js";
@@ -256,6 +257,22 @@ describe("HistoryPanel", () => {
     const entries = [createMockEntry({ prompt: "draw", kind: "failed" })];
     render(<HistoryPanel {...defaultProps} entries={entries} />);
     expect(screen.getByText("Failed")).toBeDefined();
+  });
+
+  it("disables Replay on a failed refinement but not on a failed generation", () => {
+    const entries = [
+      createMockEntry({
+        id: "a",
+        prompt: "make it blue",
+        kind: "failed",
+        rawLines: [FAILED_REFINE_MARKER],
+      }),
+      createMockEntry({ id: "b", prompt: "draw", kind: "failed", rawLines: [] }),
+    ];
+    render(<HistoryPanel {...defaultProps} entries={entries} />);
+    const buttons = screen.getAllByLabelText("Replay prompt") as HTMLButtonElement[];
+    expect(buttons[0]?.disabled).toBe(true);
+    expect(buttons[1]?.disabled).toBe(false);
   });
 
   it("strips the legacy prefix from the displayed prompt", () => {

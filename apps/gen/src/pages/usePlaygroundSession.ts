@@ -19,7 +19,7 @@ import {
 import type { SpecError } from "../lib/spec-subtree.js";
 import { validateSpecAgainstCatalog } from "../lib/validate-spec.js";
 import { createSubtreeRefinementPrompt } from "./createSubtreeRefinementPrompt.js";
-import { resolveEntry } from "../lib/entry-kind.js";
+import { FAILED_REFINE_MARKER, isFailedRefinement, resolveEntry } from "../lib/entry-kind.js";
 import {
   clearPendingPrompt,
   interruptedPromptNotice,
@@ -248,7 +248,7 @@ export function usePlaygroundSession(options?: UsePlaygroundSessionOptions): Pla
             prompt: promptRef.current,
             kind: "failed",
             spec: EMPTY_SPEC,
-            rawLines: [],
+            rawLines: kindRef.current === "refine" ? [FAILED_REFINE_MARKER] : [],
           }).catch((saveErr: unknown) => {
             console.error(
               "[usePlaygroundSession] Failed to record failed attempt in history:",
@@ -292,7 +292,7 @@ export function usePlaygroundSession(options?: UsePlaygroundSessionOptions): Pla
         prompt: rawPrompt,
         kind: "failed",
         spec: EMPTY_SPEC,
-        rawLines: [],
+        rawLines: kindRef.current === "refine" ? [FAILED_REFINE_MARKER] : [],
       }).catch((saveErr: unknown) => {
         console.error(
           "[usePlaygroundSession] Failed to record failed attempt in history:",
@@ -472,7 +472,7 @@ export function usePlaygroundSession(options?: UsePlaygroundSessionOptions): Pla
   const replay = useCallback(
     (id: string) => {
       const entry = specs.find((s) => s.id === id);
-      if (!entry) return;
+      if (!entry || isFailedRefinement(entry)) return;
       const { kind, prompt } = resolveEntry(entry);
       const diff = entry.refinement;
       if (kind === "refine" || diff) {
@@ -538,6 +538,7 @@ export function usePlaygroundSession(options?: UsePlaygroundSessionOptions): Pla
       );
       return;
     }
+    if (activeEntry && isFailedRefinement(activeEntry)) return;
     const retryPrompt = activeEntry ? resolveEntry(activeEntry).prompt : rawPrompt;
     if (!retryPrompt) return;
     if (isStreaming) stop();
