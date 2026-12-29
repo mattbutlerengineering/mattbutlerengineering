@@ -104,6 +104,7 @@ function makeDeposit(overrides: Partial<Deposit> = {}): Deposit {
     forfeitOrigin: null,
     upgradeFeeCents: null,
     upgradeFeeChargedCents: null,
+    upgradeFeeCheckedAt: null,
     uncollectableAt: null,
     feeAmountCents: null,
     refundAmountCents: null,
@@ -2513,6 +2514,10 @@ describe("DepositService", () => {
       mockStripe.retrievePaymentIntent.mockResolvedValue({ status });
       await depositService.confirmVisitCharge("dep-123");
       expect(mockDepositDb.updateMany).not.toHaveBeenCalled();
+      // Settled for good only once Stripe says so: a processing charge is asked about again (#14965).
+      expect(mockDepositDb.update.mock.calls.map(([call]) => call.data)).toEqual(
+        status === "succeeded" ? [{ upgradeFeeCheckedAt: expect.any(Date) }] : []
+      );
     });
 
     it("does not touch a charge that may still be in flight, or another kind of partial refund", async () => {
@@ -2597,7 +2602,32 @@ describe("DepositService", () => {
         DepositCaptureAmbiguousError
       );
       expect(mockStripe.chargeOffSession).not.toHaveBeenCalled();
+      // Reported once, then left to a person (#14965).
+      expect(mockDepositDb.update).toHaveBeenCalledExactlyOnceWith({
+        where: { id: "dep-123" },
+        data: { upgradeFeeCheckedAt: expect.any(Date) },
+      });
     });
+
+    it.each([
+      ["requires_capture", "held"],
+      ["canceled", "uncollectable"],
+    ])(
+      "undoes a charge that is %s without calling it a refund in history (#14930)",
+      async (status, to) => {
+        mockDepositDb.findUnique.mockResolvedValue(charged());
+        mockStripe.retrievePaymentIntent.mockResolvedValue({ status });
+        await runWithVenueContext("venue-1", () =>
+          depositService.confirmVisitCharge("dep-123").catch(() => {})
+        );
+        expect(mockEventDb.create).toHaveBeenCalledWith({
+          data: expect.objectContaining({
+            fromState: { depositStatus: "partial_refunded", upgradeFeeChargedCents: 2_500 },
+            toState: { depositStatus: to },
+          }),
+        });
+      }
+    );
 
     it("refuses a cancel that would refund the released part out of the charged fee", async () => {
       mockDepositDb.findUnique.mockResolvedValue(charged());

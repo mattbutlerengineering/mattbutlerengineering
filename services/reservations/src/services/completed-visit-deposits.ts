@@ -97,7 +97,7 @@ async function sweepVenue(
   return released;
 }
 
-/** Re-checks recent upgrade-fee charges with Stripe, since a lost answer leaves one unconfirmed. */
+/** Checks each upgrade-fee charge with Stripe once, since a lost answer leaves one unconfirmed. */
 async function confirmCharges(
   { deposits, log }: Pick<CompletedVisitDepositSweeperDeps, "deposits" | "log">,
   venueId: string,
@@ -107,7 +107,8 @@ async function confirmCharges(
     where: {
       status: "partial_refunded",
       upgradeFeeChargedCents: { not: null },
-      refundedAt: { gte: new Date(nowMs - RETRY_WINDOW_MS), lt: new Date(nowMs - GRACE_MS) },
+      upgradeFeeCheckedAt: null,
+      refundedAt: { lt: new Date(nowMs - GRACE_MS) },
       reservation: { venueId },
     },
     select: { id: true },
