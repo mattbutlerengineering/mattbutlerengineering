@@ -1,6 +1,7 @@
 import { useState, useCallback, useEffect, useRef } from "react";
 import { Outlet, useNavigate, useLocation } from "react-router";
-import { Footer, GlobalNav } from "@mattbutlerengineering/rialto";
+import { Footer } from "@mattbutlerengineering/rialto";
+import { SiteNav } from "@mbe/mfe/react";
 import { globalNavProps } from "@mbe/site-nav";
 import { ShowcaseSidebar } from "../components/ShowcaseSidebar";
 import { NAV_SECTIONS, DEMO_PAGES } from "../data/nav-sections";
@@ -60,7 +61,7 @@ export function ShowcaseLayout() {
       <a href="#main-content" className="skip-link">
         Skip to main content
       </a>
-      <GlobalNav
+      <SiteNav
         currentApp="rialto"
         theme={theme}
         onThemeToggle={toggleTheme}

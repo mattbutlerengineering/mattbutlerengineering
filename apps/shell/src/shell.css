@@ -1,0 +1,11 @@
+/* Only what the shell itself draws; each app's stylesheet owns html and body. */
+#mbe-host-nav,
+#mbe-host-nav > div {
+  display: contents;
+}
+
+.mbe-shell-failure {
+  padding: 2rem;
+  text-align: center;
+  font-family: system-ui, sans-serif;
+}

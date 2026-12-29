@@ -35,7 +35,9 @@ function rewriteActivePrompt(storage: Storage): void {
   }
 }
 
-function markLeaving(): void {
+function markLeaving(event: Event): void {
+  // The shell fires its own `beforeunload` to ask about unsaved work (ADR-084).
+  if (window.__mbeHost && !event.isTrusted) return;
   leaving = true;
   rewriteActivePrompt(window.sessionStorage);
 }

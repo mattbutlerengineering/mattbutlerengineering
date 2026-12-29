@@ -4,7 +4,8 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "lint": "eslint e2e/ --cache --cache-strategy content",
+    "build": "vite build",
+    "lint": "eslint e2e/ src/ --cache --cache-strategy content",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
@@ -15,8 +16,14 @@
     "@mbe/edge-worker": "workspace:*",
     "@playwright/test": "catalog:",
     "@types/node": "catalog:",
+    "jsdom": "catalog:",
     "typescript": "catalog:",
+    "vite": "catalog:",
     "vitest": "catalog:"
   },
-  "license": "MIT"
+  "license": "MIT",
+  "dependencies": {
+    "@mbe/mfe": "workspace:*",
+    "@module-federation/runtime": "2.9.7"
+  }
 }
