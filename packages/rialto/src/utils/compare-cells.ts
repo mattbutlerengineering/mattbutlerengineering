@@ -13,8 +13,10 @@ const BLANK = /^[\s\u2013\u2014-]*$/;
 /** "10:00 PM", "7 pm", "1:00 p.m.", "21:15". */
 const CLOCK_12 = /^(\d{1,2})(?::(\d{2}))?\s*([ap])\.?\s?m\.?$/i;
 const CLOCK_24 = /^(\d{1,2}):(\d{2})$/;
-/** "$1200.50", "-5", "12%", "90,50 $", once the separators between thousands are gone. */
-const AMOUNT = /^([-\u2212]?)\p{Sc}?\s?(\d+(?:[.,]\d+)?)\s?[\p{Sc}%]?$/u;
+/** What `Intl` writes round an amount: "$", "CA$", "$ US". A listed code only, so "VIP 1" is a name. */
+const CURRENCY = /[A-Z]{0,2}\p{Sc}(?:\s[A-Z]{2}$)?|\b(?:USD|CAD|MXN|AUD|NZD|GBP|EUR|CHF|JPY)\b/u;
+/** "1200.50", "-5", "+3", "12%", once the currency and the separators between thousands are gone. */
+const AMOUNT = /^([-+\u2212]?)\s*(\d+(?:[.,]\d+)?)\s?%?$/;
 const THOUSANDS = /(\d)[,\u00a0\u202f ](?=\d{3}(?!\d))/g;
 
 function clockMinutes(text: string): number | null {
@@ -28,10 +30,10 @@ function clockMinutes(text: string): number | null {
 }
 
 function amountOf(text: string): number | null {
-  const match = AMOUNT.exec(text.replace(THOUSANDS, "$1"));
+  const match = AMOUNT.exec(text.replace(CURRENCY, "").trim().replace(THOUSANDS, "$1"));
   if (!match) return null;
   const size = Number(match[2]?.replace(",", "."));
-  return match[1] ? -size : size;
+  return match[1] === "" || match[1] === "+" ? size : -size;
 }
 
 function read(value: unknown): CellValue {
