@@ -1602,7 +1602,7 @@ describe("ManageReservationPage brand match & deposit status (#12872)", () => {
     expect(card).toHaveTextContent(/held/i);
   });
 
-  it("shows refunded deposit status clearly in the deposit currency", async () => {
+  it("shows a released deposit in its currency, never as a refund (#14411)", async () => {
     mockSearchParams.set("token", "valid-token-abc");
     const base = makeManagedPayload({ reservation: { status: "CANCELLED" } });
     mockFetch.mockResolvedValueOnce(
@@ -1623,7 +1623,8 @@ describe("ManageReservationPage brand match & deposit status (#12872)", () => {
     await screen.findByText("Jane Doe");
     const card = screen.getByTestId("manage-deposit-status");
     expect(card).toHaveTextContent(/CA\$75\.00/);
-    expect(card).toHaveTextContent(/refunded/i);
+    expect(card).toHaveTextContent(/released/i);
+    expect(card).not.toHaveTextContent(/refunded/i);
   });
 
   it("shows partial refund amount when deposit is partially refunded", async () => {

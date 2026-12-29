@@ -449,6 +449,23 @@ describe("ConfirmationView", () => {
     expect(screen.getByText("C".repeat(80)).className).toBe("detailValue");
   });
 
+  it("says the deposit is only charged under a cancellation policy, never without one (#14685)", () => {
+    const view = (summary: string | null) => (
+      <ConfirmationView
+        reservation={makeReservation()}
+        depositAmountCents={5000}
+        cancellationPolicySummary={summary}
+        onNewBooking={mockOnNewBooking}
+      />
+    );
+    const { rerender } = render(view("Free cancellation up to 24 hours before."));
+    expect(screen.getByText(/secures a deposit/).textContent).toMatch(/if you cancel late/);
+    rerender(view(null));
+    const notice = screen.getByText(/secures a deposit/).textContent;
+    expect(notice).toMatch(/no late-cancellation or no-show fee/);
+    expect(notice).not.toMatch(/cancel late/);
+  });
+
   it("calls onNewBooking when 'Make Another Reservation' is clicked", () => {
     render(<ConfirmationView reservation={makeReservation()} onNewBooking={mockOnNewBooking} />);
     fireEvent.click(screen.getByText("Make Another Reservation"));
