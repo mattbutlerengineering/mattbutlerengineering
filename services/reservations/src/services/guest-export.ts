@@ -46,9 +46,12 @@ export const CSV_HEADER = `${COLUMNS.join(",")}${EOL}`;
 
 const FORMULA_LEAD = /^[=+\-@\t\r]/;
 
+/** `+` and digits alone cannot carry a formula, and importers need it unaltered (#14379). */
+const INTERNATIONAL_PHONE = /^\+\d{7,15}$/;
+
 /** Spreadsheets run a cell that starts with one of these as a formula: defuse with `'`. */
 export function neutralizeFormula(value: string): string {
-  return FORMULA_LEAD.test(value) ? `'${value}` : value;
+  return FORMULA_LEAD.test(value) && !INTERNATIONAL_PHONE.test(value) ? `'${value}` : value;
 }
 
 /** One RFC 4180 field: neutralized, then quoted when it holds a comma, quote or line break. */

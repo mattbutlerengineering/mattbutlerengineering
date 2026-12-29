@@ -1069,6 +1069,7 @@
     "lapsingLoadFailed": "No se pudieron cargar los huéspedes inactivos.",
     "depositsLoadFailed": "No se pudieron cargar los depósitos.",
     "winBackFailed": "No se pudo enviar la invitación para volver.",
+    "winBackGuestBooked": "Este huésped ya tiene una próxima reserva.",
     "winBackUnconfirmed": "No se pudo confirmar la invitación para volver.",
     "winBackUnconfirmedDetail": "Puede que haya llegado al huésped, o no. Si llegó, volver a enviarla queda bloqueado por una semana.",
     "actions": {
