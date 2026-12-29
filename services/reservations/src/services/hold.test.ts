@@ -36,6 +36,7 @@ vi.mock("./availability.js", () => ({
     fetchConflictData: vi.fn(),
     findBestTable: vi.fn(),
     findBestCombination: vi.fn(),
+    turnMinutes: vi.fn(),
   },
 }));
 
@@ -45,7 +46,6 @@ vi.mock("./slot-rules.js", async (importOriginal) => {
     ...actual,
     checkTableConflict: vi.fn(),
     checkPacingForSlot: vi.fn(),
-    estimateDuration: vi.fn(),
   };
 });
 
@@ -58,7 +58,7 @@ import { holdService } from "./hold.js";
 import { setHoldReleasedHandler } from "./hold-expiry.js";
 import { prisma } from "./database.js";
 import { availabilityService } from "./availability.js";
-import { checkTableConflict, checkPacingForSlot, estimateDuration } from "./slot-rules.js";
+import { checkTableConflict, checkPacingForSlot } from "./slot-rules.js";
 import { assertBookable, judgeBooking } from "./assert-bookable.js";
 import { ROOMY_TABLE_ROW } from "./table-fit-row.test-support.js";
 
@@ -139,7 +139,7 @@ describe("holdService", () => {
           id: "venue-1",
           settings: null,
         } as never);
-        vi.mocked(estimateDuration).mockReturnValueOnce(90);
+        vi.mocked(availabilityService.turnMinutes).mockResolvedValueOnce(90);
         vi.mocked(prisma.table.findUnique).mockResolvedValue({ venueId: "venue-B" } as never);
         if (slotTaken) {
           vi.mocked(assertBookable).mockReturnValue({
@@ -185,7 +185,7 @@ describe("holdService", () => {
           ianaTimezone: "America/New_York",
           settings,
         } as never);
-        vi.mocked(estimateDuration).mockReturnValueOnce(90);
+        vi.mocked(availabilityService.turnMinutes).mockResolvedValueOnce(90);
         const create = vi.fn().mockResolvedValue(makePrismaHold({ memberWindow }));
         vi.mocked(prisma.$transaction).mockImplementationOnce(
           async (fn: (tx: any) => Promise<unknown>) =>
@@ -358,7 +358,7 @@ describe("holdService", () => {
         id: "venue-1",
         settings: null,
       } as never);
-      vi.mocked(estimateDuration).mockReturnValueOnce(90);
+      vi.mocked(availabilityService.turnMinutes).mockResolvedValueOnce(90);
       const start = new Date("2026-05-05T22:00:00Z");
       vi.mocked(prisma.reservationHold.findMany).mockResolvedValueOnce([
         makePrismaHold({ id: "same-slot", startTime: start }),
@@ -407,7 +407,7 @@ describe("holdService", () => {
         id: "venue-1",
         settings: null,
       } as never);
-      vi.mocked(estimateDuration).mockReturnValueOnce(90);
+      vi.mocked(availabilityService.turnMinutes).mockResolvedValueOnce(90);
       vi.mocked(availabilityService.findBestTable).mockResolvedValueOnce(
         makePrismaTable() as never
       );
@@ -448,7 +448,7 @@ describe("holdService", () => {
         id: "venue-1",
         settings: null,
       } as never);
-      vi.mocked(estimateDuration).mockReturnValueOnce(90);
+      vi.mocked(availabilityService.turnMinutes).mockResolvedValueOnce(90);
       vi.mocked(availabilityService.findBestTable).mockResolvedValueOnce(
         makePrismaTable() as never
       );
@@ -491,7 +491,7 @@ describe("holdService", () => {
         id: "venue-1",
         settings: null,
       } as never);
-      vi.mocked(estimateDuration).mockReturnValueOnce(90);
+      vi.mocked(availabilityService.turnMinutes).mockResolvedValueOnce(90);
       vi.mocked(availabilityService.findBestTable).mockResolvedValueOnce({
         ...makePrismaTable(),
         upgradeFeeCents: 2500,
@@ -545,7 +545,7 @@ describe("holdService", () => {
           maxCovers: 4,
           upgradeFeeCents: 2500,
         } as never);
-      vi.mocked(estimateDuration).mockReturnValueOnce(90);
+      vi.mocked(availabilityService.turnMinutes).mockResolvedValueOnce(90);
       vi.mocked(assertBookable).mockReturnValueOnce(undefined);
 
       const createSpy = vi.fn().mockResolvedValue(makePrismaHold({ upgradeFeeCents: 2500 }));
@@ -589,7 +589,7 @@ describe("holdService", () => {
         id: "venue-1",
         settings: null,
       } as never);
-      vi.mocked(estimateDuration).mockReturnValueOnce(90);
+      vi.mocked(availabilityService.turnMinutes).mockResolvedValueOnce(90);
       vi.mocked(availabilityService.findBestTable).mockResolvedValueOnce(null as never);
 
       const result = await holdService.create(
@@ -611,7 +611,7 @@ describe("holdService", () => {
         id: "venue-1",
         settings: null,
       } as never);
-      vi.mocked(estimateDuration).mockReturnValueOnce(90);
+      vi.mocked(availabilityService.turnMinutes).mockResolvedValueOnce(90);
       vi.mocked(assertBookable).mockReturnValueOnce(undefined);
 
       const hold = makePrismaHold();
@@ -665,7 +665,7 @@ describe("holdService", () => {
         settings: null,
         ianaTimezone: "UTC",
       } as never);
-      vi.mocked(estimateDuration).mockReturnValueOnce(90);
+      vi.mocked(availabilityService.turnMinutes).mockResolvedValueOnce(90);
       vi.mocked(availabilityService.findBestTable).mockResolvedValueOnce(null);
       vi.mocked(availabilityService.findBestCombination).mockResolvedValueOnce({
         combinationId: "combo-1",
@@ -736,7 +736,7 @@ describe("holdService", () => {
       vi.mocked(prisma.table.findUnique)
         .mockResolvedValueOnce({ venueId: "venue-1" } as never)
         .mockResolvedValueOnce({ capacity: 2, minCovers: 1, maxCovers: null } as never);
-      vi.mocked(estimateDuration).mockReturnValueOnce(90);
+      vi.mocked(availabilityService.turnMinutes).mockResolvedValueOnce(90);
       vi.mocked(assertBookable).mockReturnValueOnce({
         code: "PARTY_DOES_NOT_FIT",
         message: "Party size 12 does not fit this table",
@@ -765,7 +765,7 @@ describe("holdService", () => {
         id: "venue-1",
         settings: null,
       } as never);
-      vi.mocked(estimateDuration).mockReturnValueOnce(90);
+      vi.mocked(availabilityService.turnMinutes).mockResolvedValueOnce(90);
       vi.mocked(assertBookable).mockReturnValueOnce({
         code: "CONFLICT",
         message: "Table is not available for this time slot",
@@ -791,7 +791,7 @@ describe("holdService", () => {
         id: "venue-1",
         settings: { pacingRules: [{ maxCoversPerSlot: 2, timeWindowMinutes: 15 }] },
       } as never);
-      vi.mocked(estimateDuration).mockReturnValueOnce(90);
+      vi.mocked(availabilityService.turnMinutes).mockResolvedValueOnce(90);
       vi.mocked(assertBookable).mockReturnValueOnce({
         code: "CONFLICT",
         message: "Table is not available for this time slot",
@@ -816,7 +816,7 @@ describe("holdService", () => {
         id: "venue-1",
         settings: null,
       } as never);
-      vi.mocked(estimateDuration).mockReturnValueOnce(90);
+      vi.mocked(availabilityService.turnMinutes).mockResolvedValueOnce(90);
       // assertBookable passes pre-check; conflict is caught inside transaction
       vi.mocked(assertBookable).mockReturnValueOnce(undefined);
 
@@ -859,7 +859,7 @@ describe("holdService", () => {
         id: "venue-1",
         settings: null,
       } as never);
-      vi.mocked(estimateDuration).mockReturnValueOnce(90);
+      vi.mocked(availabilityService.turnMinutes).mockResolvedValueOnce(90);
       const rejection = { code: "outside-availability", reason: "closed" } as const;
       vi.mocked(judgeBooking).mockResolvedValueOnce({ kind: "rejected", rejection });
       const tx = {
@@ -904,7 +904,7 @@ describe("holdService", () => {
         id: "venue-1",
         settings: null,
       } as never);
-      vi.mocked(estimateDuration).mockReturnValueOnce(90);
+      vi.mocked(availabilityService.turnMinutes).mockResolvedValueOnce(90);
       // assertBookable passes pre-check; conflict is caught inside transaction
       vi.mocked(assertBookable).mockReturnValueOnce(undefined);
 
@@ -946,7 +946,7 @@ describe("holdService", () => {
         id: "venue-1",
         settings: null,
       } as never);
-      vi.mocked(estimateDuration).mockReturnValueOnce(90);
+      vi.mocked(availabilityService.turnMinutes).mockResolvedValueOnce(90);
 
       const deleteManyMock = vi.fn().mockResolvedValue({ count: 1 });
       vi.mocked(prisma.$transaction).mockImplementationOnce(
@@ -987,7 +987,7 @@ describe("holdService", () => {
         id: "venue-1",
         settings: null,
       } as never);
-      vi.mocked(estimateDuration).mockReturnValueOnce(90);
+      vi.mocked(availabilityService.turnMinutes).mockResolvedValueOnce(90);
 
       const createMock = vi.fn().mockResolvedValue(makePrismaHold());
       vi.mocked(prisma.$transaction).mockImplementationOnce(
@@ -1039,7 +1039,7 @@ describe("holdService", () => {
           maxCovers: 4,
           upgradeFeeCents: 3500,
         } as never);
-      vi.mocked(estimateDuration).mockReturnValueOnce(90);
+      vi.mocked(availabilityService.turnMinutes).mockResolvedValueOnce(90);
 
       const createMock = vi.fn().mockResolvedValue(makePrismaHold({ upgradeFeeCents: null }));
       vi.mocked(prisma.$transaction).mockImplementationOnce(
@@ -1082,7 +1082,7 @@ describe("holdService", () => {
         id: "venue-1",
         settings: { holdDurationMinutes: 7 },
       } as never);
-      vi.mocked(estimateDuration).mockReturnValueOnce(90);
+      vi.mocked(availabilityService.turnMinutes).mockResolvedValueOnce(90);
 
       const createMock = vi.fn().mockResolvedValue(makePrismaHold());
       vi.mocked(prisma.$transaction).mockImplementationOnce(
@@ -1124,7 +1124,7 @@ describe("holdService", () => {
         id: "venue-1",
         settings: null,
       } as never);
-      vi.mocked(estimateDuration).mockReturnValueOnce(90);
+      vi.mocked(availabilityService.turnMinutes).mockResolvedValueOnce(90);
 
       const createMock = vi.fn().mockResolvedValue(makePrismaHold());
       vi.mocked(prisma.$transaction).mockImplementationOnce(

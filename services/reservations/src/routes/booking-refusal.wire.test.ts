@@ -43,7 +43,11 @@ vi.mock("../services/current-service-day.js", () => ({
   currentServiceDay: vi.fn().mockResolvedValue("2026-05-05"),
 }));
 vi.mock("../services/availability.js", () => ({
-  availabilityService: { fetchConflictData: vi.fn(), findBestTable: vi.fn() },
+  availabilityService: {
+    fetchConflictData: vi.fn(),
+    findBestTable: vi.fn(),
+    turnMinutes: vi.fn().mockResolvedValue(90),
+  },
 }));
 vi.mock("../services/guest-reliability.js", async (importOriginal) => ({
   ...(await importOriginal<object>()),

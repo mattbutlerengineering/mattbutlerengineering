@@ -56,6 +56,7 @@ vi.mock("./table-venue.js", async (importOriginal) => {
 import { prisma } from "./database.js";
 import { inVenueTransaction } from "./in-venue-transaction.js";
 import { tableCombinationService } from "./table-combination.js";
+import { availabilityService } from "./availability.js";
 import { holdService } from "./hold.js";
 import { reservationService } from "./reservation.js";
 
@@ -344,6 +345,7 @@ describe("tableCombinationService", () => {
       settings: null,
     } as never);
     mockTx.tableCombination.findFirst.mockResolvedValueOnce(null);
+    vi.spyOn(availabilityService, "turnMinutes").mockResolvedValueOnce(90);
     const holdRes = await holdService.create(
       {
         venueId: "venue-1",

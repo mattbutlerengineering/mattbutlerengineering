@@ -139,6 +139,7 @@ export {
   owningServiceDateV2,
   owningServiceDateV2 as owningServiceDate,
   owningServiceDayV2,
+  turnMinutesAtV2,
   plannedDayV2,
   resolveDaySummaryV2,
   resolveDaySummaryV2 as resolveDaySummary,

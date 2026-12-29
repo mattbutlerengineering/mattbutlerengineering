@@ -345,7 +345,7 @@ type SoftLimit = Extract<BookingVerdict, { kind: "soft" }>["limits"][number];
 
 /** What each soft limit means, in the words the model should relay. */
 const SOFT_LIMIT_MEANINGS: Record<SoftLimit, string> = {
-  party_size: "the party is larger than the venue's maximum party size",
+  party_size: "the party is smaller or larger than this service or the venue takes",
   pacing: "too many covers already start in this time window",
   after_last_seating: "the time is after the service's last seating",
 };

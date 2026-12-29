@@ -35,6 +35,11 @@ const CODE_DESTINATION: Readonly<Partial<Record<Code, ExplainDestination | null>
 
 /** The screen that edits the setting behind a gate, or `null` when none does yet. */
 export function walkDestination(step: WalkStep): ExplainDestination | null {
+  // A smallest party is a rule of one service, so it is edited with that service's hours.
+  const { partySize, minPartySize } = step.facts;
+  if (step.code === "party_size" && Number(partySize) < Number(minPartySize ?? 0)) {
+    return "regularHours";
+  }
   if (step.code && step.code in CODE_DESTINATION) return CODE_DESTINATION[step.code] ?? null;
   // A day with a venue closure on it is edited at Closures, a day with no service in Hours.
   if (step.gate === "resolve_day" && step.facts.ruleId) return "closures";
@@ -100,6 +105,7 @@ const FACTS: Readonly<Record<string, FactKind>> = {
   services: "number",
   serviceName: "text",
   partySize: "number",
+  minPartySize: "number",
   maxPartySize: "number",
   minute: "minute",
   opensAt: "minute",

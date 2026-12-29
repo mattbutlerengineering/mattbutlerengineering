@@ -93,6 +93,22 @@ describe("reasonText", () => {
     expect(destinationOf(reason)).toBe("bookingRules");
   });
 
+  it("says a party is under the service's minimum, and links to the schedule (#14746)", () => {
+    const reason: TraceReason = {
+      code: "party_size",
+      partySize: 2,
+      maxPartySize: 0,
+      minPartySize: 6,
+    };
+    const text = (t: typeof en) => reasonText(reason, removed(reason), t, format);
+    expect(text(en)).toBe("A party of 2 is too small: Dinner takes parties of 6 or more.");
+    expect(text(es)).toBe("Un grupo de 2 es demasiado pequeño: Dinner acepta grupos de 6 o más.");
+    expect(text(fr)).toBe(
+      "Un groupe de 2 est trop petit : Dinner accepte les groupes de 6 ou plus."
+    );
+    expect(destinationOf(reason)).toBe("regularHours");
+  });
+
   it("reads the channel in the viewer's language", () => {
     const reason: TraceReason = { code: "booking_paused", channel: "phone" };
     expect(reasonText(reason, removed(reason), en, format)).toBe("Pause: phone booking is paused.");

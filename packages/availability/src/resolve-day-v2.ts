@@ -744,6 +744,19 @@ export function owningServiceDateV2(
   return owningServiceDayV2(snapshot, start)?.serviceDate;
 }
 
+/** How long a party starting at `start` stays, by the turn times of the service it falls in. */
+export function turnMinutesAtV2(
+  snapshot: BookingSnapshotV2,
+  start: Date,
+  partySize: number
+): number {
+  const owner = owningServiceDayV2(snapshot, start);
+  const service = owner
+    ? resolveDaySummaryV2(snapshot, owner.serviceDate).services.find(containing(owner.minute))
+    : undefined;
+  return estimateDurationForService(partySize, snapshot.settings, service);
+}
+
 const EMPTY_BLOCKED_V2: ReadonlySet<string> = new Set();
 
 /**
