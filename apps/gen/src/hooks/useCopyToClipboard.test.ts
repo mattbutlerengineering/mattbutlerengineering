@@ -52,8 +52,8 @@ describe("useCopyToClipboard", () => {
       await result.current.copy("fallback text");
     });
     expect(promptSpy).toHaveBeenCalledWith("Copy to clipboard:", "fallback text");
-    // copied should still be true after fallback
-    expect(result.current.copied).toBe(true);
+    // Nothing reached the clipboard, so the UI must not say "Copied!"
+    expect(result.current.copied).toBe(false);
     promptSpy.mockRestore();
   });
 
@@ -66,7 +66,26 @@ describe("useCopyToClipboard", () => {
       await result.current.copy("no clipboard");
     });
     expect(promptSpy).toHaveBeenCalledWith("Copy to clipboard:", "no clipboard");
-    expect(result.current.copied).toBe(true);
+    expect(result.current.copied).toBe(false);
+    promptSpy.mockRestore();
+  });
+
+  it("drops an earlier copied=true when the next copy fails", async () => {
+    const writeText = vi
+      .fn()
+      .mockResolvedValueOnce(undefined)
+      .mockRejectedValue(new Error("denied"));
+    Object.assign(navigator, { clipboard: { writeText } });
+    const promptSpy = vi.spyOn(window, "prompt").mockReturnValue(null);
+
+    const { result } = renderHook(() => useCopyToClipboard());
+    await act(async () => {
+      await result.current.copy("first");
+    });
+    await act(async () => {
+      await result.current.copy("second");
+    });
+    expect(result.current.copied).toBe(false);
     promptSpy.mockRestore();
   });
 
