@@ -17,7 +17,7 @@ import { TABLES_QUERY_KEY } from "./useTables.js";
 import { TABLE_COMBINATIONS_QUERY_KEY } from "./useTableCombinations.js";
 
 export const FLOOR_PLANS_QUERY_KEY = "floorPlans" as const;
-const FLOOR_PLAN_QUERY_KEY = "floorPlan" as const;
+export const FLOOR_PLAN_QUERY_KEY = "floorPlan" as const;
 
 /* ── useFloorPlans ───────────────────────────────────── */
 

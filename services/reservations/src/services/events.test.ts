@@ -1,5 +1,5 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
-import { ReservationEventEmitter, type ReservationEvent } from "./events.js";
+import { describe, it, expect, vi, afterEach, beforeEach } from "vitest";
+import { FLOOR_PLAN_QUIET_MS, ReservationEventEmitter, type ReservationEvent } from "./events.js";
 import type { Reservation, Table } from "@mbe/types";
 
 // ---------------------------------------------------------------------------
@@ -138,6 +138,48 @@ describe("ReservationEventEmitter", () => {
       // Cleanup
       listeners.forEach((fn) => reservationEvents.offChange(fn as never));
       stderrSpy.mockRestore();
+    });
+  });
+
+  describe("emitFloorPlanChanged (#14886)", () => {
+    beforeEach(() => {
+      vi.useFakeTimers();
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    const heard = () => {
+      const events = new ReservationEventEmitter();
+      const venues: string[] = [];
+      events.onChange((event) => {
+        if (event.type === "floor-plan:changed") venues.push(event.venueId);
+      });
+      return { events, venues };
+    };
+
+    it("sends one update for a run of changes, once they pause", () => {
+      const { events, venues } = heard();
+      for (let i = 0; i < 5; i++) {
+        events.emitFloorPlanChanged("v1");
+        vi.advanceTimersByTime(FLOOR_PLAN_QUIET_MS - 1);
+      }
+      expect(venues).toEqual([]);
+      vi.advanceTimersByTime(1);
+      expect(venues).toEqual(["v1"]);
+      vi.advanceTimersByTime(FLOOR_PLAN_QUIET_MS * 5);
+      expect(venues).toEqual(["v1"]);
+    });
+
+    it("sends again after a later change, and keeps venues apart", () => {
+      const { events, venues } = heard();
+      events.emitFloorPlanChanged("v1");
+      events.emitFloorPlanChanged("v2");
+      vi.advanceTimersByTime(FLOOR_PLAN_QUIET_MS);
+      events.emitFloorPlanChanged("v1");
+      vi.advanceTimersByTime(FLOOR_PLAN_QUIET_MS);
+      expect(venues).toEqual(["v1", "v2", "v1"]);
     });
   });
 });

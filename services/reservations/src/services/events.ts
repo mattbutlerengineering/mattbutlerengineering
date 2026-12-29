@@ -18,8 +18,16 @@ const MAX_SSE_LISTENERS = 100;
 /** Threshold (percentage of MAX_SSE_LISTENERS) at which we log a warning. */
 const LISTENER_WARNING_THRESHOLD = 0.8;
 
+/**
+ * How long a venue's floor plan must stay unchanged before other screens are told (#14886).
+ * The editor saves about once a second while tables are dragged, and a venue's devices share
+ * one request limit, so a run of edits is announced once.
+ */
+export const FLOOR_PLAN_QUIET_MS = 10_000;
+
 export class ReservationEventEmitter extends EventEmitter {
   private connectionCount = 0;
+  private readonly floorPlanTimers = new Map<string, ReturnType<typeof setTimeout>>();
 
   constructor() {
     super();
@@ -96,6 +104,22 @@ export class ReservationEventEmitter extends EventEmitter {
       timestamp: new Date().toISOString(),
       data: floorPlan,
     });
+  }
+
+  /** A venue's tables or floor plans changed: tell its screens once the changes pause. */
+  emitFloorPlanChanged(venueId: string): void {
+    clearTimeout(this.floorPlanTimers.get(venueId));
+    const timer = setTimeout(() => {
+      this.floorPlanTimers.delete(venueId);
+      this.emitChange({
+        type: "floor-plan:changed",
+        venueId,
+        timestamp: new Date().toISOString(),
+        data: { venueId },
+      });
+    }, FLOOR_PLAN_QUIET_MS);
+    timer.unref();
+    this.floorPlanTimers.set(venueId, timer);
   }
 
   emitLapsingGuests(venueId: string, guests: LapsingGuest[]): void {
