@@ -238,11 +238,16 @@ function BriefingCard({ entry }: { entry: BriefingEntry }) {
           </Stack>
         )}
 
-        {guest?.staffNotes && guest.staffNotes.length > 0 && (
-          <Text variant="caption" color="secondary" className={styles.notes}>
-            {guest.staffNotes[0]?.text}
+        {guest?.staffNotes?.map((note) => (
+          <Text
+            key={`${note.createdAt}:${note.text}`}
+            variant="caption"
+            color="secondary"
+            className={styles.notes}
+          >
+            {note.text}
           </Text>
-        )}
+        ))}
       </div>
     </Card>
   );

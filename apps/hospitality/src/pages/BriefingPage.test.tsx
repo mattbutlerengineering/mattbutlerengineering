@@ -556,6 +556,28 @@ describe("BriefingPage", () => {
       expect(screen.getByText(STAFF_NOTE)).toBeDefined();
     });
 
+    it("shows every staff note, newest first (#15011)", () => {
+      const entry = entryWith("");
+      mockBriefing({
+        data: [
+          {
+            ...entry,
+            guest: {
+              ...entry.guest!,
+              staffNotes: [
+                { text: "Likes the window", createdBy: "staff-1", createdAt: atLocal("12:00") },
+                { text: "Carries an EpiPen", createdBy: "staff-2", createdAt: atLocal("09:00") },
+              ],
+            },
+          },
+        ],
+      });
+      renderPage();
+      const newest = screen.getByText("Likes the window");
+      const older = screen.getByText("Carries an EpiPen");
+      expect(newest.compareDocumentPosition(older)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    });
+
     it("sets the guest's words upright with the wrapping rule; the staff note stays italic (CSS text)", () => {
       const css = readFileSync(
         resolve(process.cwd(), "src/pages/BriefingPage.module.css"),
