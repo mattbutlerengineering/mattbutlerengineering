@@ -403,3 +403,30 @@ describe("Autocomplete — caret keys", () => {
     });
   });
 });
+
+describe("Autocomplete caller event handlers", () => {
+  const options = [{ value: "a", label: "Alpha" }];
+
+  it("keeps keyboard selection when the caller passes onKeyDown and onFocus", () => {
+    const onKeyDown = vi.fn();
+    const onFocus = vi.fn();
+    const onSelect = vi.fn();
+    render(
+      <Autocomplete
+        label="Item"
+        options={options}
+        onKeyDown={onKeyDown}
+        onFocus={onFocus}
+        onSelect={onSelect}
+      />
+    );
+    const input = screen.getByRole("combobox");
+    fireEvent.focus(input);
+    fireEvent.keyDown(input, { key: "ArrowDown" });
+    fireEvent.keyDown(input, { key: "Enter" });
+
+    expect(onFocus).toHaveBeenCalled();
+    expect(onKeyDown).toHaveBeenCalledTimes(2);
+    expect(onSelect).toHaveBeenCalledWith(options[0]);
+  });
+});

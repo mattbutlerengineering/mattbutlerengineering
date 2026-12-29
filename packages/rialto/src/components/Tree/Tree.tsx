@@ -239,6 +239,7 @@ export const Tree = forwardRef<HTMLDivElement, TreeProps>(
       selectionMode = "single",
       indent = 20,
       className,
+      onKeyDown,
       ...props
     },
     ref
@@ -430,8 +431,12 @@ export const Tree = forwardRef<HTMLDivElement, TreeProps>(
         className={cn(styles.tree, className)}
         role="tree"
         tabIndex={-1}
-        onKeyDown={handleKeyDown}
         {...props}
+        // After the spread, so a caller's handler adds to this one instead of replacing it.
+        onKeyDown={(e) => {
+          onKeyDown?.(e);
+          if (!e.defaultPrevented) handleKeyDown(e);
+        }}
       >
         {data.map((node) => (
           <TreeItem
