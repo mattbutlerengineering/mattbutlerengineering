@@ -67,6 +67,30 @@ function setup(getVenue = vi.fn().mockResolvedValue(venue)) {
 }
 
 describe("dispatcher messaging adapter (send halves moved verbatim)", () => {
+  it.each([
+    ["booking-confirmation", "sendBookingConfirmation"],
+    ["booking-modified", "sendBookingModified"],
+    ["booking-cancelled", "sendBookingCancelled"],
+  ] as const)("%s carries the venue's saved address (#14718)", async (kind, method) => {
+    const address = {
+      line1: "1 Oak St",
+      city: "Portland",
+      region: "OR",
+      postalCode: "97201",
+      country: "US",
+    };
+    const { messaging, dispatcher } = setup(
+      vi.fn().mockResolvedValue({ ...venue, settings: { profile: { address } } })
+    );
+    const message = { reservation: res(), manageToken: "tok" };
+    await messaging.send(
+      kind === "booking-cancelled" ? { kind, ...message, initiator: "guest" } : { kind, ...message }
+    );
+    expect(dispatcher[method].mock.calls[0]![0]).toMatchObject({
+      venueAddress: "1 Oak St, Portland, OR 97201, US",
+    });
+  });
+
   it("booking-confirmation: the confirmation payload, no channel preference", async () => {
     const { messaging, dispatcher } = setup();
     await messaging.send({ kind: "booking-confirmation", reservation: res(), manageToken: "tok" });

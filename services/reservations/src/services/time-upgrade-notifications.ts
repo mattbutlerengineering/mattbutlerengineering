@@ -37,6 +37,7 @@ import type { JobsPort } from "../transitions/ports.js";
 import { timeUpgradeNoticeChannels, type NoticeChannel } from "./contact-policy.js";
 import { prisma } from "./database.js";
 import { inVenueTransaction } from "./in-venue-transaction.js";
+import { venueAddressLine } from "./night-of-venue.js";
 import { runWithVenueContext } from "./venue-context-store.js";
 
 const DEFAULT_PROVIDER_TIMEOUT_MS = 15_000;
@@ -120,6 +121,7 @@ export interface TimeUpgradeNoticeRecord {
     id: string;
     name: string;
     ianaTimezone: string;
+    settings?: unknown;
   } | null;
 }
 
@@ -280,6 +282,7 @@ export function buildTimeUpgradeNoticeContent(input: {
   reservationId: string;
   venueName: string;
   venueTimezone: string;
+  venueAddress?: string | null;
   serviceDate: string;
   previousStartTime: string;
   newStartTime: string;
@@ -345,6 +348,7 @@ export function buildTimeUpgradeNoticeContent(input: {
       guestEmail: input.guestEmail,
       venueName: input.venueName,
       venueTimezone: input.venueTimezone,
+      venueAddress: input.venueAddress,
       sequence: calendarSequence(input.updatedAt),
     },
     "REQUEST"
@@ -549,6 +553,7 @@ export async function deliverTimeUpgradeNotice(
       reservationId: reservation.id,
       venueName: venue.name,
       venueTimezone: timezone,
+      venueAddress: venueAddressLine(venue.settings),
       serviceDate,
       previousStartTime: payload.previousStartTime ?? reservation.startTime.toISOString(),
       newStartTime: reservation.startTime.toISOString(),
@@ -708,7 +713,7 @@ export function createPrismaTimeUpgradeNoticeDeps(input: {
               guest: { select: { communicationPreference: true } },
             },
           },
-          venue: { select: { id: true, name: true, ianaTimezone: true } },
+          venue: { select: { id: true, name: true, ianaTimezone: true, settings: true } },
         },
       });
       if (!row) return null;

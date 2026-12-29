@@ -5,6 +5,7 @@ import type { PostVisitNotifier } from "../../services/post-visit-notifier.js";
 import type { EffectLogger } from "../run.js";
 import type { CancelInitiator, MessagingPort } from "../ports.js";
 import { firstNameOf } from "../../services/first-name.js";
+import { venueAddressLine } from "../../services/night-of-venue.js";
 
 export interface DispatcherMessagingDeps {
   dispatcher: NotificationDispatcher;
@@ -50,7 +51,7 @@ export function createDispatcherMessaging(deps: DispatcherMessagingDeps): Messag
       specialRequests: reservation.notes ?? null,
       venueName: venue.name,
       venueTimezone: venue.ianaTimezone,
-      venueAddress: null,
+      venueAddress: venueAddressLine(venue.settings),
       manageToken,
       updatedAt: reservation.updatedAt,
       originHost: reservation.originHost ?? null,
@@ -82,7 +83,7 @@ export function createDispatcherMessaging(deps: DispatcherMessagingDeps): Messag
           specialRequests: reservation.notes ?? null,
           venueName: venue.name,
           venueTimezone: venue.ianaTimezone,
-          venueAddress: null,
+          venueAddress: venueAddressLine(venue.settings),
           manageToken,
           updatedAt: reservation.updatedAt,
           originHost: reservation.originHost ?? null,
@@ -118,7 +119,7 @@ export function createDispatcherMessaging(deps: DispatcherMessagingDeps): Messag
           specialRequests: updated.notes ?? null,
           venueName: venue.name,
           venueTimezone: venue.ianaTimezone,
-          venueAddress: null,
+          venueAddress: venueAddressLine(venue.settings),
           manageToken,
           updatedAt: updated.updatedAt,
           originHost: updated.originHost ?? null,

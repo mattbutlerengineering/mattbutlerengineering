@@ -497,6 +497,31 @@ describe("reservations JobWorker wiring — schedule → dequeue → deliver", (
     expect(deps.dispatcher.sendBookingReminder).not.toHaveBeenCalled();
   });
 
+  it("a reminder carries the venue's saved address (#14718)", async () => {
+    const address = {
+      line1: "1 Oak St",
+      city: "Portland",
+      region: "OR",
+      postalCode: "97201",
+      country: "US",
+    };
+    const deps = makeDeps();
+    deps.getVenue.mockResolvedValueOnce({
+      ...makeVenue(),
+      settings: { profile: { address } },
+    } as Venue);
+    new JobWorker({
+      redisUrl: "redis://localhost:6379",
+      handlers: createReservationJobHandlers(deps),
+    });
+
+    await bus.processor!({ name: JOB_TYPES.BOOKING_REMINDER, data: reminderPayload });
+
+    expect(deps.dispatcher.sendBookingReminder.mock.calls[0]![0]).toMatchObject({
+      venueAddress: "1 Oak St, Portland, OR 97201, US",
+    });
+  });
+
   it.each([JOB_TYPES.BOOKING_REMINDER, JOB_TYPES.DAY_OF_REMINDER] as const)(
     "%s: skips delivery when reminderEmailEnabled is false and guest is email-only, transactional-only, or has no guest record (#13791)",
     async (jobType) => {
