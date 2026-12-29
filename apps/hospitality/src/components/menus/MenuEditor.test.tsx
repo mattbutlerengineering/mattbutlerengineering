@@ -319,12 +319,29 @@ describe("MenuEditor", () => {
     await user.click(screen.getByRole("button", { name: "Save changes" }));
 
     await waitFor(() =>
-      expect(api.update).toHaveBeenCalledWith("v1", "m1", {
-        name: "Dinner",
-        slug: "late-dinner",
-        status: "ACTIVE",
-      })
+      expect(api.update).toHaveBeenCalledWith("v1", "m1", { slug: "late-dinner" })
     );
+  });
+
+  it("keeps a menu name being typed when a colleague changes the menu (#14996)", async () => {
+    const user = userEvent.setup();
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    renderEditor(queryClient);
+    const details = await screen.findByRole("form", { name: "Menu details" });
+    await user.type(within(details).getByLabelText("Name"), " and drinks");
+
+    api.getById.mockResolvedValue({
+      ...menu,
+      slug: "evening",
+      status: "INACTIVE",
+      updatedAt: "2026-10-19T00:00:00Z",
+    });
+    await act(() => queryClient.invalidateQueries());
+    await waitFor(() => expect(screen.getByLabelText("URL slug")).toHaveValue("evening"));
+    expect(screen.getByDisplayValue("Dinner and drinks")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Save changes" }));
+    expect(api.update).toHaveBeenCalledWith("v1", "m1", { name: "Dinner and drinks" });
   });
 
   it("discards a half-typed dish edit on Cancel", async () => {

@@ -180,7 +180,7 @@ export function MenuEditor({
       )}
 
       <MenuDetailsForm
-        key={`${menu.id}:${menu.updatedAt}`}
+        key={menu.id}
         name={menu.name}
         slug={menu.slug}
         status={menu.status}
@@ -325,7 +325,8 @@ interface MenuDetailsFormProps {
   name: string;
   slug: string;
   status: MenuStatus;
-  onSave: (data: { name: string; slug: string; status: MenuStatus }) => Promise<boolean>;
+  /** Only what was edited here, so a colleague's change to the rest stays. */
+  onSave: (changes: { name?: string; slug?: string; status?: MenuStatus }) => Promise<boolean>;
 }
 
 function MenuDetailsForm(props: MenuDetailsFormProps) {
@@ -333,6 +334,14 @@ function MenuDetailsForm(props: MenuDetailsFormProps) {
   const [name, setName] = useState(props.name);
   const [slug, setSlug] = useState(props.slug);
   const [status, setStatus] = useState<MenuStatus>(props.status);
+  // The saved values last seen. When they change, only the fields left alone follow them.
+  const [saved, setSaved] = useState({ name: props.name, slug: props.slug, status: props.status });
+  if (saved.name !== props.name || saved.slug !== props.slug || saved.status !== props.status) {
+    setSaved({ name: props.name, slug: props.slug, status: props.status });
+    if (name === saved.name) setName(props.name);
+    if (slug === saved.slug) setSlug(props.slug);
+    if (status === saved.status) setStatus(props.status);
+  }
   const savingRef = useRef(false);
   const slugValid = SLUG_PATTERN.test(slug);
   const canSave = name.trim().length > 0 && slugValid;
@@ -344,8 +353,14 @@ function MenuDetailsForm(props: MenuDetailsFormProps) {
       onSubmit={(event) => {
         event.preventDefault();
         if (!canSave || savingRef.current) return;
+        const changes = {
+          ...(name.trim() !== saved.name && { name: name.trim() }),
+          ...(slug !== saved.slug && { slug }),
+          ...(status !== saved.status && { status }),
+        };
+        if (Object.keys(changes).length === 0) return;
         savingRef.current = true;
-        void props.onSave({ name: name.trim(), slug, status }).finally(() => {
+        void props.onSave(changes).finally(() => {
           savingRef.current = false;
         });
       }}
