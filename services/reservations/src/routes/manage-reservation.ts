@@ -88,7 +88,7 @@ export const manageReservationRoutes: FastifyPluginAsync = async (fastify) => {
             // Only a confirmed booking can signal, so only it pays for the history read.
             guestSignals:
               reservation.status === "CONFIRMED"
-                ? await countGuestSignals(reservation.id)
+                ? await countGuestSignals(reservation.id, reservation.startTime)
                 : { late: 0, arrived: 0 },
             venue: venue
               ? {

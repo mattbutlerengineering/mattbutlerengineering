@@ -199,7 +199,7 @@ describe("GET /public/v1/reservations/manage (night-of venue fields)", () => {
     });
 
     expect(response.json().data.guestSignals).toEqual({ late: 2, arrived: 1 });
-    expect(countGuestSignals).toHaveBeenCalledWith("res_1");
+    expect(countGuestSignals).toHaveBeenCalledWith("res_1", mockReservation.startTime);
   });
 
   it("reports zero signals without reading the history for a booking that cannot signal", async () => {
