@@ -65,7 +65,7 @@ function winBackProblem(
       return {
         status: 424,
         title: "Failed Dependency",
-        detail: `The email provider rejected the win-back message to ${guestName}. Nothing was sent. You can try again.`,
+        detail: `The provider rejected the win-back message to ${guestName}. Nothing was sent. You can try again.`,
       };
     case "unavailable":
       return {
