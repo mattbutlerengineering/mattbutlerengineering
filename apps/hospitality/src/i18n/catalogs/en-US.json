@@ -1409,7 +1409,9 @@
   },
   "errorBanner": {
     "retry": "Retry",
-    "showDetails": "Show details"
+    "showDetails": "Show details",
+    "refreshFailedTitle": "Couldn't refresh",
+    "refreshFailed": "What you see may be out of date."
   },
   "guestApiError": {
     "cancelConflict": "We couldn’t cancel your booking just now. Reload the page, and if it is still there try again in a few minutes.",

@@ -1442,7 +1442,9 @@
   },
   "errorBanner": {
     "retry": "Reintentar",
-    "showDetails": "Mostrar detalles"
+    "showDetails": "Mostrar detalles",
+    "refreshFailedTitle": "No se pudo actualizar",
+    "refreshFailed": "Es posible que lo que ves no esté al día."
   },
   "guestApiError": {
     "cancelConflict": "No pudimos cancelar tu reserva en este momento. Vuelve a cargar la página y, si sigue ahí, inténtalo de nuevo en unos minutos.",
