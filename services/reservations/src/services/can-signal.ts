@@ -23,6 +23,14 @@ export interface CanSignalInput {
   priorSignals: { late: number; arrived: number };
 }
 
+/**
+ * The first moment a tap can be about a booking at `startTime`. An earlier one was sent before the
+ * booking moved there, about its old time, and must not spend a cap tonight (#14866).
+ */
+export function signalsOpenAt(startTime: string): Date {
+  return new Date(new Date(startTime).getTime() - SIGNAL_WINDOW_BEFORE_MS);
+}
+
 export function canSignal(input: CanSignalInput): CanSignalResult {
   if (input.status !== "CONFIRMED") return { ok: false, reason: "not-confirmed" };
 

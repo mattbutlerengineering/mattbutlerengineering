@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { StoredSpec } from "../types.js";
-import { resolveEntry } from "../lib/entry-kind.js";
+import { isFailedRefinement, resolveEntry } from "../lib/entry-kind.js";
 import { relativeTime } from "../utils/relative-time.js";
 import styles from "./HistoryPanel.module.css";
 
@@ -266,7 +266,8 @@ export function HistoryPanel({
             const nodeRefineType = entry.refinement
               ? entry.refinement.after.elements[entry.refinement.path]?.type
               : undefined;
-            const canReplay = !isRefined || Boolean(entry.refinement);
+            const canReplay =
+              (!isRefined || Boolean(entry.refinement)) && !isFailedRefinement(entry);
             const isFailed = kind === "failed";
             const isFocused = index === activeFocusedIndex;
             const isConfirmingDelete = confirmingDeleteId === entry.id;

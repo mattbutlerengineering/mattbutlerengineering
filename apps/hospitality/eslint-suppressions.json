@@ -47,8 +47,53 @@
       "count": 1
     }
   },
+  "src/components/FeedbackControl.tsx": {
+    "mbe-local/no-unguarded-use-query": {
+      "count": 1
+    }
+  },
+  "src/components/booking-widget/LiveWaitlistConfirmation.tsx": {
+    "mbe-local/no-unguarded-use-query": {
+      "count": 1
+    }
+  },
+  "src/components/booking-widget/SlotAlertManageView.tsx": {
+    "mbe-local/no-unguarded-use-query": {
+      "count": 1
+    }
+  },
+  "src/components/booking-widget/TimeWaitlistStatusView.tsx": {
+    "mbe-local/no-unguarded-use-query": {
+      "count": 1
+    }
+  },
+  "src/components/booking-widget/WaitlistJoinView.tsx": {
+    "mbe-local/no-unguarded-use-query": {
+      "count": 1
+    }
+  },
+  "src/components/golden-hour/golden-hour.tsx": {
+    "mbe-local/no-unguarded-use-query": {
+      "count": 1
+    }
+  },
+  "src/hooks/useBookingChannels.ts": {
+    "mbe-local/no-unguarded-use-query": {
+      "count": 1
+    }
+  },
   "src/hooks/useSSESync.tsx": {
     "react/jsx-no-constructed-context-values": {
+      "count": 1
+    }
+  },
+  "src/hooks/useTimeUpgrades.ts": {
+    "mbe-local/no-unguarded-use-query": {
+      "count": 1
+    }
+  },
+  "src/hooks/useVenuePolicy.ts": {
+    "mbe-local/no-unguarded-use-query": {
       "count": 1
     }
   },
@@ -59,6 +104,51 @@
   },
   "src/pages/AvailabilityPage.test.tsx": {
     "react/jsx-no-constructed-context-values": {
+      "count": 1
+    }
+  },
+  "src/pages/InvitePage.tsx": {
+    "mbe-local/no-unguarded-use-query": {
+      "count": 1
+    }
+  },
+  "src/pages/ManageReservationPage.tsx": {
+    "mbe-local/no-unguarded-use-query": {
+      "count": 1
+    }
+  },
+  "src/pages/ManageSlotAlertPage.tsx": {
+    "mbe-local/no-unguarded-use-query": {
+      "count": 1
+    }
+  },
+  "src/pages/ProposalPage.tsx": {
+    "mbe-local/no-unguarded-use-query": {
+      "count": 1
+    }
+  },
+  "src/pages/PublicBookingCheckoutPage.tsx": {
+    "mbe-local/no-unguarded-use-query": {
+      "count": 1
+    }
+  },
+  "src/pages/PublicBookingPage.tsx": {
+    "mbe-local/no-unguarded-use-query": {
+      "count": 1
+    }
+  },
+  "src/pages/PublicFeedbackPage.tsx": {
+    "mbe-local/no-unguarded-use-query": {
+      "count": 1
+    }
+  },
+  "src/pages/PublicMenuPage.tsx": {
+    "mbe-local/no-unguarded-use-query": {
+      "count": 1
+    }
+  },
+  "src/pages/PublicMenusPage.tsx": {
+    "mbe-local/no-unguarded-use-query": {
       "count": 1
     }
   }
