@@ -16,6 +16,11 @@
       "path": "apps/marketing"
     },
     {
+      "name": "@mbe/nav",
+      "type": "app",
+      "path": "apps/nav"
+    },
+    {
       "name": "@mbe/rialto-web",
       "type": "app",
       "path": "apps/rialto-web"
@@ -84,6 +89,11 @@
       "name": "@mbe/hospitality-sidenav",
       "type": "package",
       "path": "packages/hospitality-sidenav"
+    },
+    {
+      "name": "@mbe/mfe",
+      "type": "package",
+      "path": "packages/mfe"
     },
     {
       "name": "@mattbutlerengineering/rialto",
@@ -185,6 +195,11 @@
     },
     {
       "from": "@mbe/gen",
+      "to": "@mbe/mfe",
+      "type": "dependency"
+    },
+    {
+      "from": "@mbe/gen",
       "to": "@mbe/rialto-catalog",
       "type": "dependency"
     },
@@ -230,6 +245,11 @@
     },
     {
       "from": "@mbe/hospitality",
+      "to": "@mbe/mfe",
+      "type": "dependency"
+    },
+    {
+      "from": "@mbe/hospitality",
       "to": "@mbe/rialto-catalog",
       "type": "dependency"
     },
@@ -265,6 +285,11 @@
     },
     {
       "from": "@mbe/marketing",
+      "to": "@mbe/mfe",
+      "type": "dependency"
+    },
+    {
+      "from": "@mbe/marketing",
       "to": "@mbe/sentry",
       "type": "dependency"
     },
@@ -284,6 +309,26 @@
       "type": "devDependency"
     },
     {
+      "from": "@mbe/nav",
+      "to": "@mattbutlerengineering/rialto",
+      "type": "dependency"
+    },
+    {
+      "from": "@mbe/nav",
+      "to": "@mbe/mfe",
+      "type": "dependency"
+    },
+    {
+      "from": "@mbe/nav",
+      "to": "@mbe/site-nav",
+      "type": "dependency"
+    },
+    {
+      "from": "@mbe/nav",
+      "to": "@mbe/config",
+      "type": "devDependency"
+    },
+    {
       "from": "@mbe/rialto-web",
       "to": "@mattbutlerengineering/rialto",
       "type": "dependency"
@@ -291,6 +336,11 @@
     {
       "from": "@mbe/rialto-web",
       "to": "@mbe/api-client",
+      "type": "dependency"
+    },
+    {
+      "from": "@mbe/rialto-web",
+      "to": "@mbe/mfe",
       "type": "dependency"
     },
     {
@@ -317,6 +367,11 @@
       "from": "@mbe/rialto-web",
       "to": "@mbe/ui-quality-capture",
       "type": "devDependency"
+    },
+    {
+      "from": "@mbe/shell",
+      "to": "@mbe/mfe",
+      "type": "dependency"
     },
     {
       "from": "@mbe/shell",
@@ -510,6 +565,16 @@
     },
     {
       "from": "@mbe/hospitality-sidenav",
+      "to": "@mbe/config",
+      "type": "devDependency"
+    },
+    {
+      "from": "@mbe/mfe",
+      "to": "@mattbutlerengineering/rialto",
+      "type": "dependency"
+    },
+    {
+      "from": "@mbe/mfe",
       "to": "@mbe/config",
       "type": "devDependency"
     },
