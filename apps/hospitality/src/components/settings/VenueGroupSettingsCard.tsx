@@ -33,15 +33,8 @@ import {
 } from "../../hooks/useVenueGroups.js";
 import { describeApiError } from "../../lib/describe-api-error.js";
 import { ErrorRetryBanner } from "../ErrorRetryBanner.js";
+import { generateSlug } from "../venue-onboarding/generate-slug.js";
 import styles from "./VenueGroupSettingsCard.module.css";
-
-function toSlug(raw: string): string {
-  return raw
-    .trim()
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "");
-}
 
 function readGroupSettings(group: VenueGroup | null): VenueGroupSettings {
   const parsed = VenueGroupSettingsSchema.safeParse(group?.settings ?? {});
@@ -201,13 +194,13 @@ export function VenueGroupSettingsCard() {
   const handleNameChange = (value: string) => {
     setNewName(value);
     if (!slugEdited) {
-      setNewSlug(toSlug(value));
+      setNewSlug(generateSlug(value));
     }
   };
 
   const handleCreateGroup = async () => {
     const trimmedName = newName.trim();
-    const trimmedSlug = toSlug(newSlug || newName);
+    const trimmedSlug = generateSlug(newSlug || newName);
     if (!trimmedName || !trimmedSlug) {
       setFormError(t("settings.venueGroup.nameSlugRequired"));
       return;
