@@ -27,6 +27,12 @@ describe("isSeated", () => {
     expect(isSeated(confirmed, "OCCUPIED", at(END, 1_000))).toBe(false);
   });
 
+  it("is true past the end for a party the history shows at its table (#14828)", () => {
+    const over = { ...confirmed, seatedTableIds: ["tbl_1"] };
+    expect(isSeated(over, "OCCUPIED", at(END, 20 * MINUTE))).toBe(true);
+    expect(isSeated(over, "DIRTY", at(END, 20 * MINUTE))).toBe(false);
+  });
+
   it("is true well before the window for a party the history shows at its table (#14427)", () => {
     const early = { ...confirmed, seatedTableIds: ["tbl_1"] };
     expect(isSeated(early, "OCCUPIED", at(START, -40 * MINUTE))).toBe(true);

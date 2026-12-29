@@ -44,15 +44,21 @@ interface AuthorizedGroupVenue {
   currencyCode: string;
 }
 
-/** Covers of the parties sat earlier than that, which the table history names (#14427). */
-async function coversSeatedEarly(venueId: string, serviceDate: Date, now: Date): Promise<number> {
+/**
+ * Covers of the parties sat earlier than that (#14427) or staying past their end (#14828), which
+ * the table history names.
+ */
+async function coversSeatedOffTime(venueId: string, serviceDate: Date, now: Date): Promise<number> {
   const rows = await prisma.reservation.findMany({
     where: {
       venueId,
       date: serviceDate,
       status: "CONFIRMED",
       table: { status: "OCCUPIED" },
-      startTime: { gt: new Date(now.getTime() + SEATED_EARLY_WINDOW_MS) },
+      OR: [
+        { startTime: { gt: new Date(now.getTime() + SEATED_EARLY_WINDOW_MS) } },
+        { endTime: { lt: now } },
+      ],
     },
     select: {
       id: true,
@@ -155,7 +161,7 @@ async function aggregateVenueTonight(
       }),
     ]);
 
-  const earlyCovers = await coversSeatedEarly(venue.id, serviceDateUtc, now);
+  const offTimeCovers = await coversSeatedOffTime(venue.id, serviceDateUtc, now);
 
   let bookedCovers = 0;
   let completedCovers = 0;
@@ -177,7 +183,7 @@ async function aggregateVenueTonight(
     currencyCode: venue.currencyCode,
     serviceDate,
     bookedCovers,
-    seatedCovers: (seatedAgg._sum?.partySize ?? 0) + earlyCovers,
+    seatedCovers: (seatedAgg._sum?.partySize ?? 0) + offTimeCovers,
     completedCovers,
     activeWaitlistCount: waitlistAgg._count ?? 0,
     maxEstimatedWaitMinutes,

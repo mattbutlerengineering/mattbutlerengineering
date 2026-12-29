@@ -175,6 +175,30 @@ describe("venueGroupTonightService", () => {
     );
   });
 
+  it("counts a party that stays past its booked end (#14828)", async () => {
+    const now = new Date("2026-06-15T22:20:00.000Z");
+    const inMinutes = (minutes: number) => new Date(now.getTime() + minutes * 60_000);
+    mockVenueMembershipFindMany.mockResolvedValueOnce([{ venueId: VENUE_ALPHA.id }]);
+    setupVenueLookup([VENUE_ALPHA]);
+    mockReservationAggregate.mockResolvedValue({ _sum: { partySize: 2 } });
+    const over = { startTime: inMinutes(-100), endTime: inMinutes(-10), combination: null };
+    mockReservationFindMany.mockResolvedValue([
+      { ...over, id: "sat", tableId: "t1", partySize: 4 },
+    ]);
+    mockTableFindMany.mockResolvedValue([{ id: "t1", status: "OCCUPIED" }]);
+    mockTableEventFindMany.mockResolvedValue([
+      { tableId: "t1", reservationId: "sat", toStatus: "OCCUPIED", createdAt: inMinutes(-98) },
+    ]);
+
+    const result = await venueGroupTonightService.getGroupTonight({
+      groupId: "group-1",
+      userSub: "auth0|owner",
+      now,
+    });
+
+    expect(result.kind === "ok" && result.data.venues[0]?.seatedCovers).toBe(6);
+  });
+
   it("counts a party seated well before its time, not one whose table others have (#14427)", async () => {
     const now = new Date("2026-06-15T22:20:00.000Z");
     const inMinutes = (minutes: number) => new Date(now.getTime() + minutes * 60_000);
@@ -206,7 +230,7 @@ describe("venueGroupTonightService", () => {
       venueId: VENUE_ALPHA.id,
       status: "CONFIRMED",
       table: { status: "OCCUPIED" },
-      startTime: { gt: inMinutes(15) },
+      OR: [{ startTime: { gt: inMinutes(15) } }, { endTime: { lt: now } }],
     });
   });
 
