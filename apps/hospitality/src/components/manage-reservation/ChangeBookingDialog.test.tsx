@@ -364,6 +364,33 @@ describe("ChangeBookingDialog", () => {
     expect(mockCreateForVenue).toHaveBeenCalledTimes(1);
   });
 
+  it("keeps the hold while the change is being confirmed, and says when it fails (#14973)", async () => {
+    let refuse!: (reason: Error) => void;
+    mockModifyManaged.mockImplementation(
+      () => new Promise((_resolve, reject) => (refuse = reject))
+    );
+    const { onClose } = setup();
+    await pickSlot();
+    fireEvent.click(await screen.findByRole("button", { name: /confirm change/i }));
+    await waitFor(() => expect(mockModifyManaged).toHaveBeenCalledTimes(1));
+
+    const cancel = screen.getByRole("button", { name: /^cancel$/i });
+    expect(cancel).toHaveAttribute("aria-disabled", "true");
+    fireEvent.click(cancel);
+    fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
+    fireEvent.click(screen.getByRole("option", { name: /8:00/ }));
+    fireEvent.click(screen.getByRole("button", { name: /back/i }));
+    await act(async () => {});
+    expect(mockReleaseForVenue).not.toHaveBeenCalled();
+    expect(mockCreateForVenue).toHaveBeenCalledTimes(1);
+    expect(onClose).not.toHaveBeenCalled();
+
+    await act(async () => refuse(problem(409, "SLOT_UNAVAILABLE")));
+    expect(await screen.findByRole("alert")).toBeInTheDocument();
+    await act(async () => void fireEvent.click(cancel));
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
   it("releases the hold when closed", async () => {
     const { onClose } = setup();
     await pickSlot();
