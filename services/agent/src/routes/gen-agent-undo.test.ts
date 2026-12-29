@@ -56,9 +56,11 @@ function mockApi(items: object[] | Error = [entry()]) {
       revertChange: vi.fn().mockResolvedValue({ version: 8, changeId: "chg_2" }),
     },
     tables: {
+      get: vi.fn().mockResolvedValue({ id: "t1", status: "DIRTY" }),
       updateStatus: vi.fn().mockResolvedValue({ id: "t1", status: "OCCUPIED" }),
     },
     reservations: {
+      get: vi.fn().mockResolvedValue({ id: "r1", partySize: 4, notes: null }),
       update: vi.fn().mockResolvedValue({ id: "r1", partySize: 2 }),
     },
   };
@@ -141,6 +143,7 @@ describe("POST /api/gen/agent/undo", () => {
     expect(res.json()).toMatchObject({
       type: "/errors/not-undoable",
       detail: "A newer change was made, so this one can't be undone.",
+      code: "superseded",
     });
     expect(api.availability.revertChange).not.toHaveBeenCalled();
   });
@@ -157,8 +160,8 @@ describe("POST /api/gen/agent/undo", () => {
         getConfigV2: vi.fn().mockResolvedValue({ version: 7 }),
         revertChange: vi.fn(),
       },
-      tables: { updateStatus: vi.fn() },
-      reservations: { update: vi.fn() },
+      tables: { get: vi.fn(), updateStatus: vi.fn() },
+      reservations: { get: vi.fn(), update: vi.fn() },
     };
     await build();
     const res = await post();
@@ -301,6 +304,7 @@ describe("POST /api/gen/agent/undo", () => {
           kind: "modify_reservation",
           reservationId: "r1",
           previous: { partySize: 2, notes: "Window" },
+          written: { partySize: 4, notes: "" },
         },
       });
       createApi.mockReturnValue(api);
@@ -314,6 +318,106 @@ describe("POST /api/gen/agent/undo", () => {
       expect(api.reservations.update).toHaveBeenCalledWith("r1", {
         partySize: 2,
         notes: "Window",
+      });
+    });
+
+    it.each([
+      {
+        what: "seated a party at the table",
+        snapshot: {
+          kind: "table_status",
+          tableId: "t1",
+          previousStatus: "DIRTY",
+          newStatus: "AVAILABLE",
+        },
+        now: { table: { id: "t1", status: "OCCUPIED" } },
+      },
+      {
+        what: "moved the booking again",
+        snapshot: {
+          kind: "modify_reservation",
+          reservationId: "r1",
+          previous: { date: "2026-12-14", startTime: "2026-12-15T00:00:00.000Z" },
+          written: { date: "2026-12-14", startTime: "2026-12-15T01:00:00.000Z" },
+        },
+        now: { reservation: { date: "2026-12-14", startTime: "2026-12-15T02:00:00.000Z" } },
+      },
+      {
+        what: "joined another table to the booking",
+        snapshot: {
+          kind: "modify_reservation",
+          reservationId: "r1",
+          previous: { tableId: "t1" },
+          written: { tableId: "t2", combinationId: null },
+        },
+        now: { reservation: { tableId: "t2", combinationId: "c1" } },
+      },
+      {
+        what: "cancelled the booking",
+        snapshot: {
+          kind: "modify_reservation",
+          reservationId: "r1",
+          previous: { notes: "" },
+          written: { notes: "Window" },
+        },
+        now: { reservation: { notes: "Window", status: "CANCELLED" } },
+      },
+    ] as const)("refuses when a colleague has since $what (#14652)", async ({ snapshot, now }) => {
+      const undoStore = createMemoryUndoTokenStore();
+      const rec = undoStore.put({
+        venueId: "v1",
+        userId: "user-1",
+        createdAt: new Date(NOW - 60_000).toISOString(),
+        expiresAt: new Date(NOW - 60_000 + UNDO_WINDOW_MS).toISOString(),
+        snapshot,
+      });
+      if ("table" in now) api.tables.get.mockResolvedValue(now.table);
+      else api.reservations.get.mockResolvedValue(now.reservation);
+      createApi.mockReturnValue(api);
+      app = Fastify({ logger: false });
+      await app.register(rateLimit, { global: true, max: 1000, timeWindow: "1 minute" });
+      await app.register(genAgentUndoRoutes, { createApi, now: () => NOW, undoStore });
+      await app.ready();
+
+      const res = await post({ venueId: "v1", undoToken: rec.token });
+      expect(res.statusCode).toBe(409);
+      expect(res.json()).toMatchObject({
+        type: "/errors/not-undoable",
+        detail: "A newer change was made, so this one can't be undone.",
+        code: "superseded",
+      });
+      expect(api.tables.updateStatus).not.toHaveBeenCalled();
+      expect(api.reservations.update).not.toHaveBeenCalled();
+    });
+
+    it("still undoes when only something else on the booking changed", async () => {
+      const undoStore = createMemoryUndoTokenStore();
+      const rec = undoStore.put({
+        venueId: "v1",
+        userId: "user-1",
+        createdAt: new Date(NOW - 60_000).toISOString(),
+        expiresAt: new Date(NOW - 60_000 + UNDO_WINDOW_MS).toISOString(),
+        snapshot: {
+          kind: "modify_reservation",
+          reservationId: "r1",
+          previous: { startTime: "2026-12-15T00:00:00.000Z" },
+          written: { startTime: "2026-12-15T01:00:00.000Z" },
+        },
+      });
+      api.reservations.get.mockResolvedValue({
+        id: "r1",
+        startTime: "2026-12-15T01:00:00Z",
+        notes: "Birthday",
+      });
+      createApi.mockReturnValue(api);
+      app = Fastify({ logger: false });
+      await app.register(rateLimit, { global: true, max: 1000, timeWindow: "1 minute" });
+      await app.register(genAgentUndoRoutes, { createApi, now: () => NOW, undoStore });
+      await app.ready();
+
+      expect((await post({ venueId: "v1", undoToken: rec.token })).statusCode).toBe(200);
+      expect(api.reservations.update).toHaveBeenCalledWith("r1", {
+        startTime: "2026-12-15T00:00:00.000Z",
       });
     });
 

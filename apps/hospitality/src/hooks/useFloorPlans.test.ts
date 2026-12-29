@@ -235,6 +235,18 @@ describe("floor-plan mutations invalidate the cached useFloorPlan entry", () => 
     expect(queryClient.getQueryState(detailKey)?.isInvalidated).toBe(true);
   });
 
+  it("useActivateFloorPlan re-reads the tables, which follow the active plan (#14610)", async () => {
+    mockSetActive.mockResolvedValue(undefined);
+    const { queryClient, wrapper } = seededClient();
+    const tablesKey = ["tables", { venueId: "venue-1", activeOnly: true }];
+    queryClient.setQueryData(tablesKey, []);
+    const { result } = renderHook(() => useActivateFloorPlan(), { wrapper });
+
+    await result.current.mutateAsync("fp-1");
+
+    expect(queryClient.getQueryState(tablesKey)?.isInvalidated).toBe(true);
+  });
+
   it("useBulkUpdatePositions invalidates the detail entry", async () => {
     mockBulkUpdatePositions.mockResolvedValue(undefined);
     const { queryClient, wrapper } = seededClient();

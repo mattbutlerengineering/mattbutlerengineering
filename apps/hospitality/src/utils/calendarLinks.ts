@@ -2,6 +2,7 @@
  * Pure, client-side deep-link URL builders for "add to calendar" flows
  * (Google Calendar, Outlook web). No file generation, no network calls.
  */
+import { venueNameAndAddress } from "./directions-url.js";
 import { formatIcsLocalDateTime, type IcsReservation, type IcsVenue } from "./ics.js";
 
 export interface BuildCalendarLinkOptions {
@@ -36,7 +37,7 @@ export function buildGoogleCalendarUrl(
     text: buildEventTitle(venue),
     dates: `${start}/${end}`,
     details: buildEventDescription(reservation, opts.cancellationUrl),
-    location: venue.name,
+    location: venueNameAndAddress(venue.name, venue.address),
     ctz: venue.ianaTimezone,
   });
   return `https://calendar.google.com/calendar/render?${params.toString()}`;
@@ -100,7 +101,7 @@ export function buildOutlookCalendarUrl(
     startdt: formatIsoWithOffset(reservation.startTime, venue.ianaTimezone),
     enddt: formatIsoWithOffset(reservation.endTime, venue.ianaTimezone),
     body: buildEventDescription(reservation, opts.cancellationUrl),
-    location: venue.name,
+    location: venueNameAndAddress(venue.name, venue.address),
   });
   return `https://outlook.live.com/calendar/0/deeplink/compose?${params.toString()}`;
 }

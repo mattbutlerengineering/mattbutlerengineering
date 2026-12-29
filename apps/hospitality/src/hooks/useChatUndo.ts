@@ -41,14 +41,17 @@ export function clearChatUndoTokens(): void {
   undoTokens.clear();
 }
 
-function undoErrorKey(
-  error: unknown
-): "chat.undo.expired" | "chat.undo.alreadyUndone" | "chat.undo.notUndoable" | "chat.undo.failed" {
+function undoErrorKey(error: unknown) {
   if (error instanceof ApiClientError) {
     const type = error.problemDetails.type;
     if (type === "/errors/undo-window-closed") return "chat.undo.expired";
     if (type === "/errors/already-undone") return "chat.undo.alreadyUndone";
-    if (type === "/errors/not-undoable") return "chat.undo.notUndoable";
+    if (type === "/errors/not-undoable") {
+      const { code } = error.problemDetails as { readonly code?: unknown };
+      if (code === "superseded") return "chat.undo.changedSince";
+      if (code === "guests-notified") return "chat.undo.guestsTold";
+      return "chat.undo.notUndoable";
+    }
   }
   return "chat.undo.failed";
 }

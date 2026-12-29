@@ -1,8 +1,9 @@
+import { useGuestUsualTable } from "../../hooks/useGuestUsualTable.js";
 import { useState, useCallback, useEffect, useId, useMemo, useRef } from "react";
 import { useForm } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 import { Button, Dialog, Input, Select, Stack, Text } from "@mattbutlerengineering/rialto";
-import { inferGuestUsualTableId, suggestTables } from "@mbe/availability";
+import { suggestTables } from "@mbe/availability";
 import { isValidGuestPhone, partyFitsTable } from "@mbe/types";
 import type {
   CreateReservationRequest,
@@ -235,10 +236,7 @@ export function NewReservationDialog({
     () => (bookingWindow ? toSuggestBookings(reservations) : []),
     [bookingWindow, reservations]
   );
-  const usualTableId = useMemo(
-    () => inferGuestUsualTableId(link?.guest.reservations),
-    [link?.guest.reservations]
-  );
+  const usualTableId = useGuestUsualTable(venueId, link?.guest.id);
   const suggestions = useMemo(
     () =>
       suggestTables({

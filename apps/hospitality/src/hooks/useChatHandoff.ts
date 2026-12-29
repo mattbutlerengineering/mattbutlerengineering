@@ -13,6 +13,8 @@ import { createQueryHook } from "./create-query-hook.js";
 import { createMutationHook } from "./create-mutation-hook.js";
 
 const CHAT_HANDOFFS_QUERY_KEY = "chatHandoffs" as const;
+/** No live event says a handoff was sent, so open screens ask; the API allows 200 calls an hour. */
+const HANDOFF_POLL_MS = 2 * 60_000;
 const OPEN_SHIFT_QUEUE_ID = "open-shift-queue";
 const RECENT_MESSAGE_COUNT = 4;
 const MAX_TURN_SNIPPET_CHARS = 110;
@@ -189,6 +191,7 @@ export const useOpenChatHandoffs = createQueryHook<ChatHandoff[], { venueId?: st
   key: CHAT_HANDOFFS_QUERY_KEY,
   fetcher: async (params, api) => api.chatHandoffs.list(params!.venueId!),
   getEnabled: (params) => Boolean(params?.venueId),
+  refetchInterval: HANDOFF_POLL_MS,
 });
 
 export const useClaimChatHandoff = createMutationHook<{ venueId: string; id: string }, ChatHandoff>(

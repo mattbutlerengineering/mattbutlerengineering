@@ -37,7 +37,12 @@ describe("stryker.agent.config.mjs (#12668)", () => {
     const { default: base } = await import("../../services/agent/vitest.config.ts");
     // @boundaries-ignore ADR-077 #13725: tracked cross-package import, pending extraction
     const { default: narrowed } = await import("../../services/agent/vitest.stryker.config.ts");
-    expect(narrowed.test?.env).toEqual(base.test?.env);
+    expect(narrowed.test?.env).toEqual(base.test?.projects?.[0]?.test?.env);
+    expect(narrowed.test?.env).toBeDefined();
+    // #14617: the base config is a `projects` config (shared + isolated); a
+    // root-level include next to `projects` is ignored and Stryker's dry run
+    // finds no tests, so the narrowed config must be flat.
+    expect(narrowed.test?.projects).toBeUndefined();
     expect(narrowed.test?.include?.length).toBeGreaterThan(0);
     expect(narrowed.test?.include).not.toContain("src/**/*.test.ts");
     for (const testFile of narrowed.test?.include ?? []) {

@@ -8,6 +8,8 @@
  * for the common case this feature targets.
  */
 import type { Reservation, PublicVenueConfig } from "@mbe/types";
+import type { ManagedVenueAddress } from "@mbe/api-client";
+import { venueNameAndAddress } from "./directions-url.js";
 
 const MAX_LINE_OCTETS = 75;
 const CRLF = "\r\n";
@@ -20,7 +22,10 @@ const CRLF = "\r\n";
  * the public manage endpoint returns.
  */
 export type IcsReservation = Pick<Reservation, "id" | "startTime" | "endTime" | "partySize">;
-export type IcsVenue = Pick<PublicVenueConfig, "name" | "ianaTimezone">;
+export type IcsVenue = Pick<PublicVenueConfig, "name" | "ianaTimezone"> & {
+  /** Postal address, when the venue has one: a calendar entry's tap-for-directions. */
+  address?: ManagedVenueAddress;
+};
 
 // TextEncoder/TextDecoder (not Buffer) — this module runs in the browser.
 const textEncoder = new TextEncoder();
@@ -140,6 +145,7 @@ export function buildReservationIcs(
     `DTSTART;TZID=${tzid}:${formatIcsLocalDateTime(reservation.startTime, tzid)}`,
     `DTEND;TZID=${tzid}:${formatIcsLocalDateTime(reservation.endTime, tzid)}`,
     `SUMMARY:${escapeIcsText(`${venue.name} Reservation`)}`,
+    `LOCATION:${escapeIcsText(venueNameAndAddress(venue.name, venue.address))}`,
     `DESCRIPTION:${escapeIcsText(buildDescription(reservation, opts.cancellationUrl))}`,
     "END:VEVENT",
     "END:VCALENDAR",

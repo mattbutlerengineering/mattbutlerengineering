@@ -1796,7 +1796,7 @@ describe("spec cache", () => {
         schema: ChatSchema,
         streamFormat: "ndjson",
         maxSteps: 1,
-        cache: true,
+        isCacheable: () => true,
         getTools: async () => ({}),
       })
     );

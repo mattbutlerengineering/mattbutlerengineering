@@ -23,7 +23,8 @@ import type { BookingWidgetApiClient } from "./PaymentStep.js";
 import { clearClaimedHold, loadClaimedHold, saveClaimedHold } from "./claimed-hold-storage.js";
 import type { GuestDetails } from "./GuestDetailsForm.js";
 import { effectiveDepositPolicy, provisionalDepositRequired } from "./effectiveDepositPolicy.js";
-import { describeApiError } from "../../lib/describe-api-error.js";
+import { describeGuestApiError } from "../../lib/describe-api-error.js";
+import { describeOfferRefusal } from "./time-waitlist-refusal.js";
 import { addDays, venueDate } from "../../utils/service-day.js";
 import { resolveTimeZone } from "../../utils/format.js";
 import { wallTimeInputValue } from "../../utils/venue-wall-time.js";
@@ -1279,7 +1280,7 @@ export function useBookingFlow({
         })
         .catch((err: unknown) => {
           if (slotsGenerationRef.current !== generation) return;
-          dispatch({ type: "SET_SLOTS_ERROR", error: describeApiError(err, i18n.t).detail });
+          dispatch({ type: "SET_SLOTS_ERROR", error: describeGuestApiError(err, i18n.t).detail });
         });
     },
     [
@@ -1416,7 +1417,7 @@ export function useBookingFlow({
       })
       .catch((err: unknown) => {
         if (slotsGenerationRef.current !== generation) return;
-        dispatch({ type: "SET_SLOTS_ERROR", error: describeApiError(err, i18n.t).detail });
+        dispatch({ type: "SET_SLOTS_ERROR", error: describeGuestApiError(err, i18n.t).detail });
       });
   }, [
     flowState.data.selectedDate,
@@ -1464,15 +1465,17 @@ export function useBookingFlow({
     if (!prefill || appliedPrefillRef.current === prefill.key) return;
     if (flowRef.current.data.isClaimedBackfillHold) return;
     appliedPrefillRef.current = prefill.key;
+    // A hold or confirmation still on its way belongs to the time being replaced.
+    confirmInFlightRef.current = null;
+    tableChoiceGenerationRef.current += 1;
     const holdId = flowRef.current.data.hold?.id;
     if (holdId && !flowRef.current.data.isClaimedBackfillHold) {
       void releaseHold(holdId);
     }
     dispatch({ type: "SET_DATE", date: prefill.date });
     dispatch({ type: "SET_PARTY_SIZE", size: prefill.partySize });
-    if (prefill.sectionId !== undefined) {
-      dispatch({ type: "SET_SECTION", sectionId: prefill.sectionId, reloadSlots: false });
-    }
+    const sectionId = prefill.sectionId ?? null;
+    dispatch({ type: "SET_SECTION", sectionId, reloadSlots: false });
     dispatch({
       type: "GO_TO_TIME_SLOT",
       depositRequired: provisionalDepositRequired(
@@ -1488,7 +1491,7 @@ export function useBookingFlow({
       .getPublicAvailability(venueSlug, {
         date: prefill.date,
         partySize: prefill.partySize,
-        ...(prefill.sectionId ? { sectionId: prefill.sectionId } : {}),
+        ...(sectionId ? { sectionId } : {}),
       })
       .then((response) => {
         if (slotsGenerationRef.current !== generation) return;
@@ -1509,7 +1512,7 @@ export function useBookingFlow({
         loadOverflowIfSoldOut(listing, {
           date: prefill.date,
           partySize: prefill.partySize,
-          sectionId: prefill.sectionId ?? flowRef.current.data.selectedSectionId,
+          sectionId,
           preferredTime: flowRef.current.data.preferredTime,
         });
         if (prefill.timeSlot) {
@@ -1536,7 +1539,7 @@ export function useBookingFlow({
       })
       .catch((err: unknown) => {
         if (slotsGenerationRef.current !== generation) return;
-        dispatch({ type: "SET_SLOTS_ERROR", error: describeApiError(err, i18n.t).detail });
+        dispatch({ type: "SET_SLOTS_ERROR", error: describeGuestApiError(err, i18n.t).detail });
       });
   }, [
     prefill,
@@ -1715,7 +1718,7 @@ export function useBookingFlow({
             return true;
           }
         }
-        dispatch({ type: "HOLD_ERROR", error: describeApiError(err, i18n.t).detail });
+        dispatch({ type: "HOLD_ERROR", error: describeGuestApiError(err, i18n.t).detail });
         return false;
       }
     },
@@ -1864,7 +1867,7 @@ export function useBookingFlow({
         }
         const closure = outsideAvailabilityMessage(err);
         if (closure === null) {
-          dispatch({ type: "CONFIRM_ERROR", error: describeApiError(err, i18n.t).detail });
+          dispatch({ type: "CONFIRM_ERROR", error: describeGuestApiError(err, i18n.t).detail });
           return;
         }
         // A closure saved after the hold was made (ux.md F9.5): the hold is dead, so release it
@@ -1953,7 +1956,7 @@ export function useBookingFlow({
               endExpiredHold();
               return;
             }
-            dispatch({ type: "CONFIRM_ERROR", error: describeApiError(err, i18n.t).detail });
+            dispatch({ type: "CONFIRM_ERROR", error: describeGuestApiError(err, i18n.t).detail });
             return;
           }
         }
@@ -2030,7 +2033,7 @@ export function useBookingFlow({
       } catch (err) {
         dispatch({
           type: "TIME_WAITLIST_CLAIM_ERROR",
-          error: describeApiError(err, i18n.t).detail,
+          error: describeOfferRefusal(err, i18n.t),
         });
       }
     },
@@ -2116,7 +2119,7 @@ export function useBookingFlow({
           type: "SLOT_ALERT_CLAIM_ERROR",
           error: isExpiredOrGone
             ? i18n.t("bookingWidget.slotAlert.claimExpiredBody")
-            : describeApiError(err, i18n.t).detail,
+            : describeGuestApiError(err, i18n.t).detail,
           expired: isExpiredOrGone,
         });
       });

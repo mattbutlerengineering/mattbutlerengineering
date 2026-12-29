@@ -329,7 +329,10 @@ function ManageReservationPageContent() {
         })
       : t(`manageReservation.deposit.status.${deposit.status}`)
     : null;
-  const canCancel = CANCELLABLE_STATUSES.has(reservation.status);
+  const isOpen = CANCELLABLE_STATUSES.has(reservation.status);
+  // Staff may not have closed the booking yet; the server refuses both actions past its end.
+  const isOver = isOpen && new Date(reservation.endTime).getTime() <= now.getTime();
+  const canCancel = isOpen && !isOver;
   const requests = specialRequestsText(reservation.notes);
   const cutoffHours = venue?.modificationCutoffHours ?? null;
   const pastCutoff =
@@ -372,6 +375,18 @@ function ManageReservationPageContent() {
             venue: venue.name,
           })}
         </Text>
+      )}
+      {isOver && (
+        <>
+          {venue && (
+            <a className={styles.callLink} href={`${import.meta.env.BASE_URL}book/${venue.slug}`}>
+              {t("manageReservation.bookAgain")}
+            </a>
+          )}
+          <Text variant="caption" color="secondary" align="center" className={styles.fullRow}>
+            {t("manageReservation.over")}
+          </Text>
+        </>
       )}
       {canCancel ? (
         <Button

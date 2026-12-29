@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import type { FastifyBaseLogger } from "fastify";
 import { CreateReservationBodySchema } from "@mbe/types";
 import { createAgentTools, localToInstant } from "./gen-agent-tools.js";
+import { createMemoryUndoTokenStore } from "../lib/gen-undo-store.js";
 
 /** Every write outside the v1 availability set reports that it cannot be undone (#12049). */
 const NOT_UNDOABLE = { undoable: false, reason: expect.any(String) };
@@ -1116,6 +1117,42 @@ describe("createAgentTools", () => {
       );
 
       expect(result).toMatchObject({ pendingConfirmation: true });
+    });
+
+    it("keeps what the change left, so Undo can tell a newer one from it (#14652)", async () => {
+      const undoStore = createMemoryUndoTokenStore();
+      const input = { reservationId: "r1", partySize: 6 };
+      api.reservations.update.mockResolvedValue({ id: "r1", partySize: 6, notes: "Birthday" });
+      const tools = createAgentTools(log, api as never, {
+        venueId: "v1",
+        timeZone: "America/Los_Angeles",
+        userId: "user-1",
+        undoStore,
+        confirmedAction: { actionId: "call-1", toolName: "modify_reservation", toolInput: input },
+      });
+
+      const result = await tools.modify_reservation!.execute!(input, toolCtx);
+      const { changeId } = (result as { undo: { changeId: string } }).undo;
+      expect(undoStore.get(changeId)?.snapshot).toMatchObject({ written: { partySize: 6 } });
+    });
+
+    it("keeps that the booking had no joined tables after a table move (#14652)", async () => {
+      const undoStore = createMemoryUndoTokenStore();
+      const input = { reservationId: "r1", tableId: "t2" };
+      api.reservations.update.mockResolvedValue({ id: "r1", tableId: "t2" });
+      const tools = createAgentTools(log, api as never, {
+        venueId: "v1",
+        timeZone: "America/Los_Angeles",
+        userId: "user-1",
+        undoStore,
+        confirmedAction: { actionId: "call-1", toolName: "modify_reservation", toolInput: input },
+      });
+
+      const result = await tools.modify_reservation!.execute!(input, toolCtx);
+      const { changeId } = (result as { undo: { changeId: string } }).undo;
+      expect(undoStore.get(changeId)?.snapshot).toMatchObject({
+        written: { tableId: "t2", combinationId: null },
+      });
     });
 
     it("sends only what changed, with times as venue-local instants", async () => {

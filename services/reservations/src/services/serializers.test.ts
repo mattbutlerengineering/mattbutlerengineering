@@ -217,6 +217,16 @@ describe("toReservation inviteRsvp", () => {
     expect(result.inviteRsvp).toBeNull();
   });
 
+  it("counts IN across every live link of the booking (#14649)", () => {
+    const result = toReservation(
+      makePrismaReservation({
+        partySize: 6,
+        invites: [invite(["IN"]), invite(["IN"], NOW), invite(["IN", "OUT", "IN"])],
+      })
+    );
+    expect(result.inviteRsvp).toEqual({ in: 3, partySize: 6 });
+  });
+
   it("is zero IN for a live invite nobody has answered", () => {
     const result = toReservation(makePrismaReservation({ invites: [invite([])] }));
     expect(result.inviteRsvp).toEqual({ in: 0, partySize: 2 });

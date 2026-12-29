@@ -11,7 +11,7 @@ import {
 } from "@mattbutlerengineering/rialto";
 import { EVENT_REQUEST_BUDGET_BANDS, eventEndMinute } from "@mbe/types/schemas";
 import type { EventRequestBody } from "@mbe/types/schemas";
-import { describeApiError } from "../../lib/describe-api-error.js";
+import { describeGuestApiError } from "../../lib/describe-api-error.js";
 import type { BookingWidgetApiClient } from "./PaymentStep.js";
 import { isValidGuestEmail } from "./guest-email.js";
 import styles from "./EventRequestForm.module.css";
@@ -162,7 +162,7 @@ export function EventRequestForm({
         setPhase("sent");
       } catch (err) {
         setPhase("editing");
-        const described = describeApiError(err, t);
+        const described = describeGuestApiError(err, t);
         if (described.category === "rateLimited") {
           setSubmitError(t("bookingWidget.eventRequest.rateLimited"));
           return;
