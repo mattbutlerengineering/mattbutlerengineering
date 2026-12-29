@@ -67,4 +67,38 @@ describe("GuestDrawer while an edit saves (#14981)", () => {
     await user.keyboard("{Escape}");
     expect(onClose).toHaveBeenCalledTimes(1);
   });
+
+  it("keeps a change made while saving, ready for the next save (#14986)", async () => {
+    let answer: () => void = () => {};
+    const onSave = vi.fn(() => new Promise<void>((resolve) => (answer = resolve)));
+    const user = userEvent.setup();
+    render(
+      <ToastProvider>
+        <GuestDrawer
+          guest={guest}
+          open
+          onClose={vi.fn()}
+          onSave={onSave}
+          guestReservations={[]}
+          isLoadingHistory={false}
+        />
+      </ToastProvider>
+    );
+    await user.click(screen.getByRole("button", { name: "Edit Guest" }));
+    await user.type(screen.getByRole("textbox", { name: /notes/i }), "Window seat");
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    await user.click(screen.getByRole("checkbox", { name: /^nut/i }));
+    await user.type(screen.getByRole("textbox", { name: /notes/i }), ", quiet");
+    await act(async () => answer());
+
+    expect(screen.getByRole("checkbox", { name: /^nut/i })).toBeChecked();
+    expect(screen.getByRole("textbox", { name: /notes/i })).toHaveValue("Window seat, quiet");
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    expect(onSave).toHaveBeenLastCalledWith(
+      "g1",
+      expect.objectContaining({ notes: "Window seat, quiet", dietaryRestrictions: ["nut-free"] })
+    );
+    await act(async () => answer());
+    expect(screen.getByRole("button", { name: "Edit Guest" })).toBeInTheDocument();
+  });
 });
