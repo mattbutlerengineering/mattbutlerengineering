@@ -308,6 +308,72 @@ describe("SegmentedControl", () => {
     });
   });
 
+  describe("a row wider than its track (#14801)", () => {
+    // A 200px track over three 100px segments, laid out from the scroll position. As in the
+    // stylesheet, the track cannot scroll until it is marked as overflowing.
+    const layOut = (rtl = false) => {
+      const position = new WeakMap<Element, number>();
+      vi.spyOn(Element.prototype, "scrollLeft", "get").mockImplementation(function (this: Element) {
+        return position.get(this) ?? 0;
+      });
+      vi.spyOn(Element.prototype, "scrollLeft", "set").mockImplementation(function (
+        this: Element,
+        next: number
+      ) {
+        if (this instanceof HTMLElement && this.dataset.overflowing === "true") {
+          position.set(this, next);
+        }
+      });
+      vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(200);
+      vi.spyOn(HTMLElement.prototype, "scrollWidth", "get").mockReturnValue(300);
+      vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (
+        this: HTMLElement
+      ) {
+        if (this.getAttribute("role") !== "radio") return new DOMRect(0, 0, 200, 40);
+        const index = ["Day", "Week", "Month"].indexOf(this.textContent ?? "");
+        const scrolled = this.parentElement?.scrollLeft ?? 0;
+        return new DOMRect((rtl ? 100 - index * 100 : index * 100) - scrolled, 0, 100, 40);
+      });
+    };
+    const track = () => screen.getByRole("radiogroup");
+
+    afterEach(() => vi.restoreAllMocks());
+
+    it("opens with the selected segment in view", () => {
+      layOut();
+      render(<SegmentedControl segments={segments} value="month" onChange={vi.fn()} />);
+      expect(track().scrollLeft).toBe(100);
+    });
+
+    it("follows a value set from outside, back to the start too", () => {
+      layOut();
+      const { rerender } = render(
+        <SegmentedControl segments={segments} value="day" onChange={vi.fn()} />
+      );
+      rerender(<SegmentedControl segments={segments} value="month" onChange={vi.fn()} />);
+      expect(track().scrollLeft).toBe(100);
+      rerender(<SegmentedControl segments={segments} value="day" onChange={vi.fn()} />);
+      expect(track().scrollLeft).toBe(0);
+    });
+
+    it("leaves the row alone when the selected segment is in view already", () => {
+      layOut();
+      render(<SegmentedControl segments={segments} value="week" onChange={vi.fn()} />);
+      expect(track().scrollLeft).toBe(0);
+    });
+
+    it("keeps the indicator on the selected segment in a scrolled right-to-left row", () => {
+      layOut(true);
+      render(
+        <div dir="rtl">
+          <SegmentedControl segments={segments} value="month" onChange={vi.fn()} />
+        </div>
+      );
+      expect(track().scrollLeft).toBe(-100);
+      expect(track().firstElementChild).toHaveStyle({ insetInlineStart: "200px" });
+    });
+  });
+
   describe("a11y iteration 4", () => {
     it("keeps the group reachable by Tab when value matches no segment", () => {
       render(<SegmentedControl segments={segments} value="" onChange={vi.fn()} />);
