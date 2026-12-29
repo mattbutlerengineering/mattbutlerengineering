@@ -827,7 +827,11 @@ export function createSlotAlertService(deps: SlotAlertServiceDeps) {
     currentNow: Date = now()
   ): Promise<BackfillSlotResult> {
     const startInstant = new Date(input.startTime);
-    if (Number.isNaN(startInstant.getTime()) || startInstant <= currentNow) {
+    if (Number.isNaN(startInstant.getTime())) return { matched: false };
+    const { opened } = input;
+    // Once the start has passed, only the later times the table opened are left to offer.
+    const startIsAhead = startInstant > currentNow;
+    if (!startIsAhead && !(opened && opened.before > currentNow.getTime())) {
       return { matched: false };
     }
 
@@ -855,7 +859,6 @@ export function createSlotAlertService(deps: SlotAlertServiceDeps) {
     const waiting = await store.findWaitingForDate(input.venueId, input.date);
     if (waiting.length === 0) return { matched: false };
 
-    const { opened } = input;
     const wants = (alert: SlotAlertRecord, minute: number) =>
       matchesSlotAlert(alert, { date: input.date, slotMin: minute, capacity: input.capacity });
     const candidates = waiting
@@ -865,32 +868,38 @@ export function createSlotAlertService(deps: SlotAlertServiceDeps) {
     if (candidates.length === 0) return { matched: false };
 
     const timesByPartySize = new Map<number, string[]>();
-    /** The time to offer: the freed one if the guest wants it, else the first they do want. */
-    const timeFor = async (alert: SlotAlertRecord): Promise<string | undefined> => {
-      if (wants(alert, slotMin)) return input.startTime;
-      if (!opened) return undefined;
+    /** The opened times the guest wants, earliest first. */
+    const openedTimesFor = async (alert: SlotAlertRecord): Promise<string[]> => {
+      if (!opened) return [];
       let times = timesByPartySize.get(alert.partySize);
       if (!times) {
         times = await timesTheTableOpened(input, alert.partySize, opened);
         timesByPartySize.set(alert.partySize, times);
       }
-      return times.find((time) => {
-        const minute = serviceMinute(new Date(time));
-        return minute !== null && wants(alert, minute);
+      return times.filter((time) => {
+        const instant = new Date(time);
+        const minute = serviceMinute(instant);
+        return instant > currentNow && minute !== null && wants(alert, minute);
       });
+    };
+    /** Holds the freed time if the guest wants it and it can be held, else another they want. */
+    const holdFor = async (alert: SlotAlertRecord, sessionId: string) => {
+      if (startIsAhead && wants(alert, slotMin)) {
+        const hold = await tryHoldForCandidate(input, alert.partySize, sessionId);
+        if (hold) return { hold, offeredStart: startInstant };
+      }
+      for (const startTime of await openedTimesFor(alert)) {
+        const hold = await tryHoldForCandidate({ ...input, startTime }, alert.partySize, sessionId);
+        if (hold) return { hold, offeredStart: new Date(startTime) };
+      }
+      return null;
     };
 
     for (const candidate of candidates) {
-      const startTime = await timeFor(candidate);
-      if (!startTime) continue;
-      const offeredStart = new Date(startTime);
       const sessionId = randomUUID();
-      const hold = await tryHoldForCandidate(
-        { ...input, startTime },
-        candidate.partySize,
-        sessionId
-      );
-      if (!hold) continue;
+      const held = await holdFor(candidate, sessionId);
+      if (!held) continue;
+      const { hold, offeredStart } = held;
 
       const claimToken = generateClaimToken();
       const expiresAt = new Date(hold.expiresAt);

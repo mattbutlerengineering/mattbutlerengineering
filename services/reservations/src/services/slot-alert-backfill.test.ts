@@ -597,6 +597,68 @@ describe("createSlotAlertService", () => {
       });
     });
 
+    it("tries a waiting guest's other times before moving on, when the freed one can't be held", async () => {
+      const refuse = { success: false as const, reason: "table_conflict" as const };
+      const hold = createHold.getMockImplementation()!;
+      createHold.mockImplementation(async (input, sessionId, holdOptions) =>
+        input.time === at("18:45") ? (refuse as never) : await hold(input, sessionId, holdOptions)
+      );
+      const service = buildService(
+        makeInMemoryStore([
+          makeAlert({ id: "first", windowStartMin: 17 * 60, windowEndMin: 21 * 60 }),
+          makeAlert({
+            id: "next",
+            windowStartMin: 17 * 60,
+            windowEndMin: 18 * 60,
+            createdAt: new Date("2026-07-11T10:00:00.000Z"),
+          }),
+        ]),
+        { listOpenTimes: open("17:00", "17:15") }
+      );
+
+      const result = await service.backfillCancelledReservation(cancelled);
+      createHold.mockImplementation(hold);
+
+      expect(result).toMatchObject({
+        alert: { id: "first", offeredStartTime: new Date(at("17:00")) },
+      });
+    });
+
+    it("offers a later time when the booking is cancelled after it should have started", async () => {
+      const service = buildService(makeInMemoryStore([prime({ windowStartMin: 18 * 60 })]), {
+        nowRef: { value: new Date(at("18:50")) },
+        listOpenTimes: open("18:45", "19:00"),
+      });
+
+      expect(await service.backfillCancelledReservation(cancelled)).toMatchObject({
+        alert: { offeredStartTime: new Date(at("19:00")) },
+      });
+      expect(createHold).toHaveBeenCalledOnce();
+    });
+
+    it("passes on an offer that runs out after its own time has started", async () => {
+      const nowRef = { value: new Date(at("18:40")) };
+      const store = makeInMemoryStore([
+        early({ id: "first" }),
+        prime({ id: "next", createdAt: new Date("2026-07-11T10:00:00.000Z") }),
+      ]);
+      const service = buildService(store, { nowRef, listOpenTimes: open("18:45", "19:00") });
+      expect(await service.backfillCancelledReservation(cancelled)).toMatchObject({
+        alert: { id: "first" },
+      });
+      const offer = (await store.findById("first"))!;
+      store.rows.set("first", { ...offer, expiresAt: new Date(at("18:55")) });
+
+      nowRef.value = new Date(at("18:56"));
+      expect(await service.handleAlertExpiry("venue-1", "first")).toEqual({
+        expired: true,
+        cascaded: true,
+      });
+      expect(await store.findById("next")).toMatchObject({
+        offeredStartTime: new Date(at("19:00")),
+      });
+    });
+
     it("passes on a declined offer the same way", async () => {
       const store = makeInMemoryStore([prime({ id: "next" })]);
       const service = buildService(store, { listOpenTimes: open("18:45", "19:00") });
