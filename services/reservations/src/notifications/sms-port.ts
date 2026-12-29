@@ -34,6 +34,8 @@ export interface WinbackMessageInput {
 export interface WaitlistAddedInput {
   guestPhone: string;
   guestName: string | null;
+  /** Left out of the text when it could not be read. */
+  venueName?: string | null;
   position: number;
   estimatedWaitMinutes: number | null;
 }
@@ -41,6 +43,8 @@ export interface WaitlistAddedInput {
 export interface WaitlistPositionUpdateInput {
   guestPhone: string;
   guestName: string | null;
+  /** Left out of the text when it could not be read. */
+  venueName?: string | null;
   position: number;
   estimatedWaitMinutes: number | null;
 }
@@ -48,6 +52,8 @@ export interface WaitlistPositionUpdateInput {
 export interface WaitlistTableReadyInput {
   guestPhone: string;
   guestName: string | null;
+  /** Left out of the text when it could not be read. */
+  venueName?: string | null;
 }
 
 export interface TimeWaitlistOfferSmsInput {

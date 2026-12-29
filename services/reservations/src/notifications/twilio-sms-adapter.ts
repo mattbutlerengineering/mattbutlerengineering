@@ -95,6 +95,14 @@ function fitReminderBody(candidates: readonly string[]): string {
   );
 }
 
+/** "Ana, your table…", or "Your table…" when a long name would not fit one segment. */
+const fitGreeted = (name: string, text: string): string =>
+  fitReminderBody([`${name}, ${text}`, text.charAt(0).toUpperCase() + text.slice(1)]);
+
+/** Says which restaurant a text is from: guests can be in line at two places (#14738). */
+const atVenue = ({ venueName }: { venueName?: string | null }): string =>
+  venueName ? ` at ${venueName}` : "";
+
 export class TwilioSmsAdapter implements SmsPort {
   private readonly client: TwilioClient | null;
   private readonly fromNumber: string;
@@ -182,10 +190,9 @@ export class TwilioSmsAdapter implements SmsPort {
       input.estimatedWaitMinutes === null
         ? "estimate unavailable"
         : `est. ${input.estimatedWaitMinutes} min wait`;
-    const body = `${name}, you're #${input.position}, ${wait}. We'll text when your table is ready.`;
-    const trimmed = body.length > 160 ? body.slice(0, 160) : body;
+    const text = `you're #${input.position}${atVenue(input)}, ${wait}. We'll text when your table is ready.`;
 
-    await this.sendWithRetry(input.guestPhone, trimmed);
+    await this.sendWithRetry(input.guestPhone, fitGreeted(name, text));
   }
 
   async sendWaitlistPositionUpdate(input: WaitlistPositionUpdateInput): Promise<void> {
@@ -194,20 +201,18 @@ export class TwilioSmsAdapter implements SmsPort {
     const name = input.guestName ?? "Guest";
     const wait =
       input.estimatedWaitMinutes === null ? "" : `, est. ${input.estimatedWaitMinutes} min`;
-    const body = `${name}, update: you're now #${input.position}${wait}.`;
-    const trimmed = body.length > 160 ? body.slice(0, 160) : body;
+    const text = `update: you're now #${input.position}${atVenue(input)}${wait}.`;
 
-    await this.sendWithRetry(input.guestPhone, trimmed);
+    await this.sendWithRetry(input.guestPhone, fitGreeted(name, text));
   }
 
   async sendWaitlistTableReady(input: WaitlistTableReadyInput): Promise<void> {
     if (!this.client) return;
 
     const name = input.guestName ?? "Guest";
-    const body = `${name}, your table is ready! Please check in within 5 minutes.`;
-    const trimmed = body.length > 160 ? body.slice(0, 160) : body;
+    const text = `your table${atVenue(input)} is ready! Please check in within 5 minutes.`;
 
-    await this.sendWithRetry(input.guestPhone, trimmed);
+    await this.sendWithRetry(input.guestPhone, fitGreeted(name, text));
   }
 
   async sendTimeWaitlistOffer(input: TimeWaitlistOfferSmsInput): Promise<void> {

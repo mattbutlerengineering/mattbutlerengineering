@@ -79,6 +79,8 @@ export const Autocomplete = forwardRef<HTMLInputElement, AutocompleteProps>(
       placeholder,
       "aria-label": ariaLabel,
       "aria-describedby": ariaDescribedBy,
+      onKeyDown,
+      onFocus,
       ...props
     },
     ref
@@ -269,13 +271,20 @@ export const Autocomplete = forwardRef<HTMLInputElement, AutocompleteProps>(
               aria-describedby={describedBy}
               autoComplete="off"
               value={inputValue}
-              onChange={handleInputChange}
-              onKeyDown={handleKeyDown}
-              onFocus={() => inputValue && openWithFocus()}
               placeholder={placeholder}
               required={required}
               disabled={disabled}
               {...props}
+              // After the spread, so a caller's handler adds to these instead of replacing them.
+              onChange={handleInputChange}
+              onKeyDown={(e) => {
+                onKeyDown?.(e);
+                if (!e.defaultPrevented) handleKeyDown(e);
+              }}
+              onFocus={(e) => {
+                onFocus?.(e);
+                if (inputValue) openWithFocus();
+              }}
             />
             {disabled && disabledReason && (
               <Lock size={12} aria-hidden className={styles.lockIcon} />
