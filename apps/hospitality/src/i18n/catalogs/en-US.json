@@ -1747,7 +1747,8 @@
       "previousAria": "Previous page",
       "next": "Next",
       "nextAria": "Next page",
-      "page": "Page {{page}} of {{total}}"
+      "page": "Page {{page}} of {{total}}",
+      "pageOnly": "Page {{page}}"
     },
     "addDialog": {
       "title": "Add Guest",

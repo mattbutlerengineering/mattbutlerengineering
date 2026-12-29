@@ -1788,7 +1788,8 @@
       "previousAria": "Página anterior",
       "next": "Siguiente",
       "nextAria": "Página siguiente",
-      "page": "Página {{page}} de {{total}}"
+      "page": "Página {{page}} de {{total}}",
+      "pageOnly": "Página {{page}}"
     },
     "addDialog": {
       "title": "Agregar cliente",
