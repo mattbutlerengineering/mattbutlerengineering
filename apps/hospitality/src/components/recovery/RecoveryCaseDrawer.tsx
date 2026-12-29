@@ -18,7 +18,7 @@ import { formatCurrencyFromCents } from "../../utils/format.js";
 import { ErrorRetryBanner } from "../ErrorRetryBanner.js";
 import { depositStatusWord } from "../timeline/status-keys.js";
 import { tableStatusWord } from "../timeline/table-status-menu.js";
-import { eventWord, humanize, waitlistWord } from "./evidence-words.js";
+import { caseSummary, eventWord, humanize, waitlistWord } from "./evidence-words.js";
 import styles from "./RecoveryCaseDrawer.module.css";
 
 export interface RecoveryCaseDrawerProps {
@@ -59,7 +59,7 @@ function Evidence({ recoveryCase }: { recoveryCase: RecoveryCase }) {
   return (
     <Stack gap="md">
       <Text variant="body" color="primary">
-        {recoveryCase.summary}
+        {caseSummary(recoveryCase, t)}
       </Text>
       {feedback && (
         <EvidenceSection title={t("recovery.drawer.feedback")}>

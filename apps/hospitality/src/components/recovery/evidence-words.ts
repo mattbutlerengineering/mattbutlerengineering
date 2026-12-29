@@ -1,5 +1,5 @@
 import type { TFunction } from "i18next";
-import type { WaitlistStatus } from "@mbe/types";
+import type { RecoveryCase, WaitlistStatus } from "@mbe/types";
 
 /** Catalog keys for the reservation event kinds the API records (`RESERVATION_EVENT_KINDS`). */
 const EVENT_KEYS = {
@@ -37,4 +37,28 @@ export function waitlistWord(status: string, t: TFunction): string {
   return Object.hasOwn(WAITLIST_KEYS, status)
     ? t(WAITLIST_KEYS[status as WaitlistStatus])
     : humanize(status);
+}
+
+const TAG_KEYS = {
+  food: "publicFeedback.tags.food",
+  service: "publicFeedback.tags.service",
+  atmosphere: "publicFeedback.tags.atmosphere",
+  value: "publicFeedback.tags.value",
+  pacing: "publicFeedback.tags.pacing",
+  drinks: "publicFeedback.tags.drinks",
+} as const;
+
+const tagWord = (tag: string, t: TFunction): string =>
+  Object.hasOwn(TAG_KEYS, tag) ? t(TAG_KEYS[tag as keyof typeof TAG_KEYS]) : tag;
+
+/**
+ * What a case is about. The API's own line for low feedback ("2-star feedback: …") is always
+ * English, so it is worded here from the feedback itself; a summary a person wrote stays.
+ */
+export function caseSummary({ summary, evidenceSnapshot }: RecoveryCase, t: TFunction): string {
+  const { feedback } = evidenceSnapshot;
+  if (!feedback || !summary.startsWith(`${feedback.rating}-star feedback`)) return summary;
+  const comment = feedback.comment?.trim();
+  if (comment) return comment;
+  return feedback.tags.map((tag) => tagWord(tag, t)).join(", ") || t("recovery.noComment");
 }
