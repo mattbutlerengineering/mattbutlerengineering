@@ -19,6 +19,7 @@ import {
   serviceDayConflictWindow,
 } from "./slot-rules.js";
 import { expireActiveTimeUpgradeAuthorizations } from "./time-upgrade-authorization.js";
+import { occupiedTableIdsOf } from "./occupied-tables.js";
 
 /**
  * The reservation transitions of a closure, applied inside the closure's own
@@ -63,18 +64,6 @@ interface Existing {
   startTime: Date;
   endTime: Date;
   partySize: number;
-}
-
-function occupiedTableIdsOf(row: {
-  tableId: string | null;
-  combination?: { members: { tableId: string }[] } | null;
-}): string[] {
-  const ids = new Set<string>();
-  if (row.tableId) ids.add(row.tableId);
-  for (const member of row.combination?.members ?? []) {
-    ids.add(member.tableId);
-  }
-  return [...ids].sort();
 }
 
 function tableConflictWhere(tableIds: readonly string[]) {
