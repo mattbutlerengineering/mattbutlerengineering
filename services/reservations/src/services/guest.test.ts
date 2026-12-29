@@ -203,6 +203,19 @@ describe("guestService", () => {
   });
 
   describe("findOrCreate", () => {
+    // Inserting a guest with an email runs under the per-address lock (#15004).
+    beforeEach(() => {
+      vi.mocked(prisma.$transaction).mockImplementation(((fn: (client: unknown) => unknown) =>
+        fn({
+          guest: { findFirst: vi.fn().mockResolvedValue(null), create: prisma.guest.create },
+          $executeRaw: vi.fn(),
+          $executeRawUnsafe: vi.fn(),
+        })) as never);
+    });
+    afterEach(() => {
+      vi.mocked(prisma.$transaction).mockReset();
+    });
+
     it("returns existing guest found by email without updates", async () => {
       const existing = makePrismaGuest();
       vi.mocked(prisma.guest.findFirst).mockResolvedValueOnce(existing as never);

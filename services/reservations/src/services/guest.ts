@@ -176,6 +176,22 @@ async function isEmailTaken(
   return Boolean(holder);
 }
 
+/** Inserts a guest, refusing an address that another guest at the venue already has. */
+async function insertGuestRow(
+  venueId: string,
+  email: string | null | undefined,
+  insert: Prisma.GuestUncheckedCreateInput
+) {
+  if (!email) return prisma.guest.create({ data: insert });
+  return inVenueTransaction(prisma, venueId, async (tx) => {
+    if (await isEmailTaken(tx, venueId, email)) {
+      // Shaped like the unique-key violation, which callers already handle.
+      throw Object.assign(new Error("Unique constraint failed on the email"), { code: "P2002" });
+    }
+    return tx.guest.create({ data: insert });
+  });
+}
+
 interface FindOrCreateGuestInput {
   email?: string;
   phone?: string;
@@ -360,17 +376,15 @@ export const guestService = {
     // Create new guest — no no-shows yet. If a concurrent request inserted
     // the same email/phone first (P2002), re-read and merge the winning row.
     try {
-      const guest = await prisma.guest.create({
-        data: {
-          venueId,
-          email: data.email,
-          phone: data.phone,
-          name: data.name,
-          ...(data.notes ? { notes: data.notes } : {}),
-          ...(data.dietaryRestrictions && data.dietaryRestrictions.length > 0
-            ? { dietaryRestrictions: data.dietaryRestrictions }
-            : {}),
-        },
+      const guest = await insertGuestRow(venueId, data.email, {
+        venueId,
+        email: data.email,
+        phone: data.phone,
+        name: data.name,
+        ...(data.notes ? { notes: data.notes } : {}),
+        ...(data.dietaryRestrictions && data.dietaryRestrictions.length > 0
+          ? { dietaryRestrictions: data.dietaryRestrictions }
+          : {}),
       });
       return mapPrismaGuest(guest);
     } catch (err: unknown) {
@@ -384,31 +398,17 @@ export const guestService = {
 
   async create(data: CreateGuestRequest): Promise<Guest> {
     const country = await phoneCountryFor(data.venueId, data.phone);
-    const insert = {
-      data: {
-        venueId: data.venueId,
-        email: data.email,
-        phone: normalizeGuestPhone(data.phone, country) ?? undefined,
-        name: data.name,
-        notes: data.notes,
-        tags: data.tags,
-        ...(data.dietaryRestrictions !== undefined
-          ? { dietaryRestrictions: data.dietaryRestrictions }
-          : {}),
-      },
-    };
-    const { email } = data;
-    const guest = email
-      ? await inVenueTransaction(prisma, data.venueId, async (tx) => {
-          if (await isEmailTaken(tx, data.venueId, email)) {
-            // Shaped like the unique-key violation, which callers already handle.
-            throw Object.assign(new Error("Unique constraint failed on the email"), {
-              code: "P2002",
-            });
-          }
-          return tx.guest.create(insert);
-        })
-      : await prisma.guest.create(insert);
+    const guest = await insertGuestRow(data.venueId, data.email, {
+      venueId: data.venueId,
+      email: data.email,
+      phone: normalizeGuestPhone(data.phone, country) ?? undefined,
+      name: data.name,
+      notes: data.notes,
+      tags: data.tags,
+      ...(data.dietaryRestrictions !== undefined
+        ? { dietaryRestrictions: data.dietaryRestrictions }
+        : {}),
+    });
     return mapPrismaGuest(guest);
   },
 

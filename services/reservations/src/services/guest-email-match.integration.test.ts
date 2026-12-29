@@ -62,4 +62,19 @@ describe.skipIf(!DATABASE_URL)("a guest's email matches only itself (real Postgr
     expect(all).toHaveLength(2);
     expect(other.email).toBe("ana_ruiz@example.com");
   });
+
+  it("keeps one profile when one address is booked twice at once in different capitals", async () => {
+    const [first, second] = await inVenue(() =>
+      Promise.all([
+        guestService.findOrCreate(venueId, { name: "Bo Diaz", email: "Bo.Diaz@example.com" }),
+        guestService.findOrCreate(venueId, { name: "Bo Diaz", email: "bo.diaz@example.com" }),
+      ])
+    );
+
+    expect(second.id).toBe(first.id);
+    const emails = await inVenue(() =>
+      prisma.guest.findMany({ where: { venueId, name: "Bo Diaz" } })
+    );
+    expect(emails).toHaveLength(1);
+  });
 });
