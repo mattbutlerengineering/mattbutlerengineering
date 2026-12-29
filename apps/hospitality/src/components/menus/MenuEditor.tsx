@@ -275,14 +275,14 @@ export function MenuEditor({
                 reorderItems.mutateAsync({ venueId, menuId, sectionId: section.id, ids })
               )
             }
-            onSaveItem={(item, draft) =>
+            onSaveItem={(item, changes) =>
               run(() =>
                 updateItem.mutateAsync({
                   venueId,
                   menuId,
                   sectionId: section.id,
                   itemId: item.id,
-                  data: draft,
+                  data: changes,
                 })
               )
             }
@@ -397,7 +397,7 @@ interface SectionCardProps {
   onToggleSoldOut: (item: MenuItem, soldOut: boolean) => void;
   onMoveItem: (item: MenuItem, delta: -1 | 1) => void;
   onReorderItems: (ids: string[]) => void;
-  onSaveItem: (item: MenuItem, draft: ItemDraft) => Promise<boolean>;
+  onSaveItem: (item: MenuItem, changes: Partial<ItemDraft>) => Promise<boolean>;
   onDeleteItem: (item: MenuItem) => void;
 }
 
@@ -524,7 +524,7 @@ function SectionCard(props: SectionCardProps) {
         <ul className={styles.items}>
           {section.items.map((item, itemIndex) => (
             <MenuItemRow
-              key={`${item.id}:${item.name}:${item.priceCents}:${item.description ?? ""}`}
+              key={item.id}
               item={item}
               index={itemIndex}
               count={section.items.length}

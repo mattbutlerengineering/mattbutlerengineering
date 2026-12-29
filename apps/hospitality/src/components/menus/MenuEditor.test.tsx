@@ -375,6 +375,41 @@ describe("MenuEditor", () => {
     );
   });
 
+  it("starts a dish edit from the live dish and sends only what was changed", async () => {
+    const user = userEvent.setup();
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    renderEditor(queryClient);
+    await screen.findByText("$8.50");
+    const colleagueSaves = async (soup: ReturnType<typeof item>) => {
+      const [starters, mains] = menu.sections;
+      api.getById.mockResolvedValue({
+        ...menu,
+        sections: [{ ...starters, items: [soup, item("i2", "Bread", 400)] }, mains],
+      });
+      await act(() => queryClient.invalidateQueries());
+    };
+    await colleagueSaves(item("i1", "Onion soup", 950));
+
+    await user.click(await screen.findByRole("button", { name: "Edit Onion soup" }));
+    const nameInput = screen.getByLabelText("Dish name", { selector: "li input" });
+    expect(nameInput).toHaveValue("Onion soup");
+    await user.type(nameInput, " (v)");
+    // Changed again while this edit is open: the new price must not be put back either.
+    await colleagueSaves(item("i1", "Onion soup", 1050));
+    await user.click(screen.getByRole("button", { name: "Save dish" }));
+
+    expect(api.updateItem).toHaveBeenCalledWith("v1", "m1", "s1", "i1", { name: "Onion soup (v)" });
+  });
+
+  it("closes a dish edit that changed nothing without saving", async () => {
+    const user = userEvent.setup();
+    renderEditor();
+    await user.click(await screen.findByRole("button", { name: "Edit Soup" }));
+    await user.click(screen.getByRole("button", { name: "Save dish" }));
+    expect(screen.queryByRole("button", { name: "Save dish" })).not.toBeInTheDocument();
+    expect(api.updateItem).not.toHaveBeenCalled();
+  });
+
   it("clears AddItemForm inputs on success and preserves them on failure", async () => {
     const user = userEvent.setup();
     api.createItem.mockRejectedValueOnce(new Error("boom")).mockResolvedValueOnce({
@@ -523,7 +558,12 @@ describe("MenuEditor", () => {
     );
     renderEditor();
 
+    const rename = () =>
+      fireEvent.change(screen.getByLabelText("Dish name", { selector: "li input" }), {
+        target: { value: "Leek soup" },
+      });
     fireEvent.click(await screen.findByRole("button", { name: "Edit Soup" }));
+    rename();
     const saveBtn = screen.getByRole("button", { name: "Save dish" });
     act(() => {
       saveBtn.click();
@@ -543,6 +583,7 @@ describe("MenuEditor", () => {
     );
 
     fireEvent.click(screen.getByRole("button", { name: "Edit Soup" }));
+    rename();
     fireEvent.click(screen.getByRole("button", { name: "Save dish" }));
     await waitFor(() => expect(api.updateItem).toHaveBeenCalledTimes(2));
   });
