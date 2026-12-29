@@ -238,3 +238,26 @@ describe("buildOutlookCalendarUrl", () => {
     }
   });
 });
+
+describe("calendar link location (#14639)", () => {
+  const ADDRESS = {
+    line1: "1 Market St",
+    line2: "Suite 2",
+    city: "Portland",
+    region: "OR",
+    postalCode: "97201",
+    country: "US",
+  };
+
+  it.each([
+    ["Google", buildGoogleCalendarUrl],
+    ["Outlook", buildOutlookCalendarUrl],
+  ])("gives %s the venue's name and address", (_name, build) => {
+    const url = new URL(build(makeReservation(), { ...makeVenue(), address: ADDRESS }));
+    expect(url.searchParams.get("location")).toBe(
+      "The Rialto Grill, 1 Market St, Suite 2, Portland, OR 97201, US"
+    );
+    const bare = new URL(build(makeReservation(), makeVenue()));
+    expect(bare.searchParams.get("location")).toBe("The Rialto Grill");
+  });
+});

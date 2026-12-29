@@ -1,6 +1,6 @@
 import { useTranslation } from "react-i18next";
 import { useState } from "react";
-import { Button } from "@mattbutlerengineering/rialto";
+import { Button, Select } from "@mattbutlerengineering/rialto";
 import { RESERVATIONS_QUERY_KEY } from "../../hooks/useReservations.js";
 import { useMutation, useQueryClient, useQuery } from "@tanstack/react-query";
 import type { ReactNode } from "react";
@@ -99,17 +99,15 @@ export function GoldenHour({
           })}
         </summary>
         <div className={styles.row}>
-          <label>
-            {t("goldenHour.size")}
-            <select value={size} onChange={(e) => setSize(Number(e.target.value))}>
-              {Array.from(
-                { length: Math.min(100, venue.settings?.maxPartySize ?? 100) },
-                (_, i) => (
-                  <option key={i + 1}>{i + 1}</option>
-                )
-              )}
-            </select>
-          </label>
+          <Select
+            label={t("goldenHour.size")}
+            value={String(size)}
+            onChange={(next) => setSize(Number(next))}
+            options={Array.from(
+              { length: Math.min(100, venue.settings?.maxPartySize ?? 100) },
+              (_, i) => ({ value: String(i + 1), label: String(i + 1) })
+            )}
+          />
           {t("goldenHour.note")}
         </div>
         {data.openings.map((o) => (

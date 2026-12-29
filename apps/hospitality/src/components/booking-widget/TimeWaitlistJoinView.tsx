@@ -8,7 +8,7 @@ import {
 } from "@mbe/types";
 import { Button, Input, Alert, Text, Heading } from "@mattbutlerengineering/rialto";
 import { useTranslation } from "react-i18next";
-import { describeApiError } from "../../lib/describe-api-error.js";
+import { describeWaitlistJoinRefusal } from "./time-waitlist-refusal.js";
 import { useVenueFormat } from "../../hooks/useVenueFormat.js";
 import { arrivalDate } from "../../utils/service-day.js";
 import type { BookingWidgetApiClient } from "./PaymentStep.js";
@@ -87,7 +87,7 @@ export function TimeWaitlistJoinView({
         });
         onJoined(result);
       } catch (err) {
-        setSubmitError(describeApiError(err, t).detail);
+        setSubmitError(describeWaitlistJoinRefusal(err, t));
       } finally {
         submittingRef.current = false;
         setIsLoading(false);

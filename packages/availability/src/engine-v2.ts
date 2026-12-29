@@ -279,6 +279,9 @@ export function traceDayV2(
 type ReopenTargetV2 =
   { kind: "exception"; exception: DateException } | { kind: "block"; block: AvailabilityBlock };
 
+/** Each section's current tables. A section that is missing here has unknown tables. */
+type SectionTables = ReadonlyMap<string, readonly string[]>;
+
 interface NormalizedClosureLike {
   id: string;
   targetKind: "venue" | "service" | "booking" | "tables";
@@ -308,7 +311,10 @@ function normalizeException(e: DateException): NormalizedClosureLike | null {
   };
 }
 
-function normalizeBlock(b: AvailabilityBlock): NormalizedClosureLike | null {
+function normalizeBlock(
+  b: AvailabilityBlock,
+  sectionTables: SectionTables
+): NormalizedClosureLike | null {
   if (b.deletedAt != null) return null;
   const targetKind: NormalizedClosureLike["targetKind"] =
     b.targetKind === "channel"
@@ -321,7 +327,9 @@ function normalizeBlock(b: AvailabilityBlock): NormalizedClosureLike | null {
     targetKind,
     ...(b.targetKind === "service" ? { venueServiceId: b.venueServiceId } : {}),
     ...(b.targetKind === "channel" ? { bookingTypes: [...b.channels] } : {}),
-    ...(b.targetKind === "section" ? { sectionId: b.sectionId } : {}),
+    ...(b.targetKind === "section"
+      ? { sectionId: b.sectionId, tableIds: [...(sectionTables.get(b.sectionId) ?? [])] }
+      : {}),
     ...(b.targetKind === "table" ? { tableIds: [...b.tableIds] } : {}),
     startsOn: b.startsOn,
     endsOn: b.endsOn ?? null,
@@ -342,7 +350,12 @@ function targetCoversV2(wide: NormalizedClosureLike, narrow: NormalizedClosureLi
       return (narrow.bookingTypes ?? []).every((t) => wide.bookingTypes?.includes(t));
     default:
       if (wide.sectionId && narrow.sectionId) return wide.sectionId === narrow.sectionId;
-      return (narrow.tableIds ?? []).every((t) => wide.tableIds?.includes(t));
+      // No tables known is not "every table covered".
+      return (
+        narrow.tableIds !== undefined &&
+        narrow.tableIds.length > 0 &&
+        narrow.tableIds.every((t) => wide.tableIds?.includes(t))
+      );
   }
 }
 
@@ -379,12 +392,13 @@ function toClosedByRule(item: NormalizedClosureLike, dates: readonly ServiceDate
 export function stillClosedAfterReopenV2(
   config: Pick<AvailabilityConfigV2, "dateExceptions" | "availabilityBlocks">,
   target: ReopenTargetV2,
-  from: ServiceDate
+  from: ServiceDate,
+  sectionTables: SectionTables = new Map()
 ): ClosureOverlap {
   const normalizedTarget =
     target.kind === "exception"
       ? normalizeException(target.exception)
-      : normalizeBlock(target.block);
+      : normalizeBlock(target.block, sectionTables);
   if (!normalizedTarget) return { everyDate: false, by: [] };
 
   const others: NormalizedClosureLike[] = [
@@ -397,7 +411,7 @@ export function stillClosedAfterReopenV2(
     ...config.availabilityBlocks
       .filter((b) => b.id !== normalizedTarget.id)
       .flatMap((b) => {
-        const n = normalizeBlock(b);
+        const n = normalizeBlock(b, sectionTables);
         return n ? [n] : [];
       }),
   ];

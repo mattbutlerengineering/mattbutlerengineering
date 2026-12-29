@@ -243,6 +243,17 @@ describe("acceptProposal", () => {
     ]);
   });
 
+  it("uses the room up to each table's maximum before going over one (#14538)", async () => {
+    state.requests[0]!.partySize = 20;
+    for (const table of state.tables) Object.assign(table, { maxCovers: 10 });
+    await acceptProposal(TOKEN_A, makeDeps().deps, NOW);
+
+    expect(state.reservations.map((r) => [r.tableId, r.partySize])).toEqual([
+      ["t1", 10],
+      ["t2", 10],
+    ]);
+  });
+
   it("checks table conflicts in one query each, not one per table", async () => {
     seed([proposal("p1", TOKEN_A, ["t1", "t2", "t3"])]);
     const m = makeDeps();
@@ -914,6 +925,25 @@ describe("declineProposal (#12878)", () => {
     expect(await declineProposal(TOKEN_B, undefined, NOW)).toEqual({ kind: "conflict" });
   });
 
+  it("keeps the request open when the guest asks for changes (#14545)", async () => {
+    const m = makeDeps();
+    await acceptProposal(TOKEN_A, m.deps, NOW);
+
+    const outcome = await declineProposal(TOKEN_A, " 7pm instead? ", NOW, { requestChanges: true });
+
+    expect(outcome).toEqual({ kind: "changes_requested" });
+    expect(state.proposals[0]).toMatchObject({
+      status: "CHANGES_REQUESTED",
+      declineNote: "7pm instead?",
+      eventId: null,
+    });
+    expect(state.requests[0]!.status).toBe("CHANGES_REQUESTED");
+    expect(state.reservations.every((r) => r.status === "CANCELLED")).toBe(true);
+    // The same link cannot book the terms the guest asked to change, nor answer twice.
+    expect((await acceptProposal(TOKEN_A, m.deps, NOW)).kind).not.toBe("payment_required");
+    expect(await declineProposal(TOKEN_A, undefined, NOW)).toEqual({ kind: "changes_requested" });
+  });
+
   it("returns expired for a lapsed link and missing for unknown tokens", async () => {
     seed([proposal("p1", TOKEN_A, ["t1"], { expiresAt: new Date("2026-12-31T00:00:00Z") })]);
 
@@ -1046,6 +1076,20 @@ describe("Big Table emails and reminders on an answer (#14200, #14201, #14202)",
 
     expect(schedule).toHaveBeenCalledTimes(1);
     expect(jobs.has("big-table_declined_p1")).toBe(true);
+  });
+
+  it("tells the venue about each round of changes, once per proposal sent", async () => {
+    const ask = () => declineProposal(TOKEN_A, "7pm?", NOW, { requestChanges: true });
+    await ask();
+    await ask();
+    const first = [...jobs.keys()];
+    expect(first).toHaveLength(1);
+    expect(first[0]).toMatch(/^big-table_changes-requested_p1_/);
+
+    // Staff revise and send again: the same proposal row under a new link.
+    Object.assign(state.proposals[0]!, { status: "SENT", tokenHash: `hash:${TOKEN_B}` });
+    await declineProposal(TOKEN_B, "8pm?", NOW, { requestChanges: true });
+    expect(jobs.size).toBe(2);
   });
 
   it("does not report a guest decline for a proposal staff already declined", async () => {

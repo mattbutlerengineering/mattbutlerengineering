@@ -19,6 +19,7 @@ import { useApiClient } from "../hooks/useApiClient.js";
 import { currentServiceDate } from "../utils/current-service-date.js";
 import { describeApiError } from "../lib/describe-api-error.js";
 import { formatInstant, resolveTimeZone } from "../utils/format.js";
+import { searchText } from "../utils/search-text.js";
 import { serviceMinuteOf } from "../utils/service-day.js";
 import { closedTableIdsAt } from "../utils/tonight-blocks.js";
 import { KpiStat } from "./KpiStat.js";
@@ -107,8 +108,8 @@ function matchTable<T extends { id: string; name?: string | null; tableNumber?: 
   const predicates: ReadonlyArray<(t: T) => boolean> = [
     (t) => t.tableNumber === ref,
     (t) => t.name === ref,
-    (t) => t.name?.toLowerCase() === ref.toLowerCase(),
-    (t) => t.tableNumber?.toLowerCase() === ref.toLowerCase(),
+    (t) => searchText(t.name ?? "") === searchText(ref),
+    (t) => searchText(t.tableNumber ?? "") === searchText(ref),
   ];
   for (const predicate of predicates) {
     const matches = tables.filter(predicate);
@@ -267,14 +268,16 @@ export function CommandPalette({
         const details = await Promise.all(
           menus.map((menu) => api.menus.getById(selectedVenue.id, menu.id))
         );
-        const needle = itemRef.trim().toLowerCase();
-        const matches = details.flatMap((menu) =>
+        const items = details.flatMap((menu) =>
           menu.sections.flatMap((section) =>
-            section.items
-              .filter((item) => item.name.trim().toLowerCase() === needle)
-              .map((item) => ({ menuId: menu.id, sectionId: section.id, item }))
+            section.items.map((item) => ({ menuId: menu.id, sectionId: section.id, item }))
           )
         );
+        const named = (fold: (text: string) => string) =>
+          items.filter(({ item }) => fold(item.name.trim()) === fold(itemRef.trim()));
+        // The name as typed comes first: "Rose" and "Rosé" can both be on the menu.
+        const exact = named((text) => text.toLowerCase());
+        const matches = exact.length > 0 ? exact : named(searchText);
         if (matches.length === 0) {
           toast({ title: t("commandPalette.itemNotFound", { item: itemRef }), variant: "error" });
           return;

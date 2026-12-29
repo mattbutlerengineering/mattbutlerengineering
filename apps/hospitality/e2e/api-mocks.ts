@@ -1818,6 +1818,14 @@ export async function mockApi(page: Page, options?: MockApiOptions): Promise<Sse
       body: JSON.stringify({ data: [] }),
     })
   );
+  // The real open hours for the venue card's open-now chip; none, so it reads the weekly hours.
+  route("**/public/v1/venues/*/availability/hours*", (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({ data: [] }),
+    })
+  );
   // Guest-selectable floor plan sections (#10485). Default empty so visual
   // snapshots and existing booking-widget specs stay unchanged unless a spec
   // overrides it.

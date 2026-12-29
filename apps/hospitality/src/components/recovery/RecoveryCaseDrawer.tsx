@@ -10,11 +10,15 @@ import {
   Text,
   TextArea,
 } from "@mattbutlerengineering/rialto";
-import type { RecoveryCase, RecoveryCaseStatus } from "@mbe/types";
+import type { RecoveryCase, RecoveryCaseStatus, TableStatus } from "@mbe/types";
 import { useUpdateRecoveryCase } from "../../hooks/useRecoveryCases.js";
 import { useVenueFormat } from "../../hooks/useVenueFormat.js";
 import { describeApiError } from "../../lib/describe-api-error.js";
+import { formatCurrencyFromCents } from "../../utils/format.js";
 import { ErrorRetryBanner } from "../ErrorRetryBanner.js";
+import { depositStatusWord } from "../timeline/status-keys.js";
+import { tableStatusWord } from "../timeline/table-status-menu.js";
+import { eventWord, humanize, waitlistWord } from "./evidence-words.js";
 import styles from "./RecoveryCaseDrawer.module.css";
 
 export interface RecoveryCaseDrawerProps {
@@ -44,10 +48,6 @@ function EvidenceSection({ title, children }: { title: string; children: ReactNo
       {children}
     </section>
   );
-}
-
-function humanize(value: string): string {
-  return value.replace(/_/g, " ").toLowerCase();
 }
 
 function Evidence({ recoveryCase }: { recoveryCase: RecoveryCase }) {
@@ -82,7 +82,7 @@ function Evidence({ recoveryCase }: { recoveryCase: RecoveryCase }) {
                   {fmt.formatTime(event.createdAt)}
                 </Text>{" "}
                 <Text as="span" variant="body" color="primary">
-                  {humanize(event.kind)}
+                  {eventWord(event.kind, t)}
                 </Text>
               </li>
             ))}
@@ -99,8 +99,8 @@ function Evidence({ recoveryCase }: { recoveryCase: RecoveryCase }) {
                 </Text>{" "}
                 <Text as="span" variant="body" color="primary">
                   {t("recovery.drawer.tableChange", {
-                    from: humanize(event.fromStatus),
-                    to: humanize(event.toStatus),
+                    from: tableStatusWord(event.fromStatus as TableStatus, t),
+                    to: tableStatusWord(event.toStatus as TableStatus, t),
                   })}
                 </Text>
               </li>
@@ -115,7 +115,7 @@ function Evidence({ recoveryCase }: { recoveryCase: RecoveryCase }) {
               <li key={entry.id}>
                 <Text as="span" variant="body" color="primary">
                   {t("recovery.drawer.waitlistEntry", {
-                    status: humanize(entry.status),
+                    status: waitlistWord(entry.status, t),
                     size: entry.partySize,
                   })}
                 </Text>
@@ -128,8 +128,8 @@ function Evidence({ recoveryCase }: { recoveryCase: RecoveryCase }) {
         <EvidenceSection title={t("recovery.drawer.deposit")}>
           <Text variant="body" color="primary">
             {t("recovery.drawer.depositState", {
-              amount: fmt.formatMoney(deposit.amountCents),
-              status: humanize(deposit.status),
+              amount: formatCurrencyFromCents(deposit.amountCents, deposit.currency, fmt.locale),
+              status: depositStatusWord(deposit.status, t) ?? humanize(deposit.status),
             })}
           </Text>
         </EvidenceSection>

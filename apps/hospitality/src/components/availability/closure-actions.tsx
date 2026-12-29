@@ -91,6 +91,7 @@ export function useClosureActions({ venueId, state, today, onDone }: ClosureActi
         canPickDate={isManager && isBoundedRange(rule)}
         onRetryCount={() => void summaries.refetch()}
         rules={blocks}
+        exceptions={state.config.dateExceptions}
         rule={rule}
         today={today}
         services={state.config.venueServices}

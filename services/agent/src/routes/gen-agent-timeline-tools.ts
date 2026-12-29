@@ -109,7 +109,11 @@ async function seatReservation(
     done = { confirmed: true };
     steps.saved(summary, done);
   }
-  if (tableId !== reservation.tableId) {
+  // Any table of a joined booking is its own: the server seats the party at all of them, and a
+  // move to one would break the join (#14593).
+  const holdsTable =
+    tableId === reservation.tableId || reservation.combinedTableIds?.includes(tableId);
+  if (!holdsTable) {
     await api.reservations.update(reservationId, { tableId });
     const moving = summary
       ? `${summary} and moving it to ${tableLabel}`

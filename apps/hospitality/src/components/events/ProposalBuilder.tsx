@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Alert, Button, Card, Heading, Input, Text } from "@mattbutlerengineering/rialto";
+import { tableMaxCovers } from "@mbe/types";
 import type {
   EventProposalBody,
   EventProposalSent,
@@ -13,6 +14,7 @@ import { useFloorPlans } from "../../hooks/useFloorPlans.js";
 import { useTables } from "../../hooks/useTables.js";
 import { useVenueFormat } from "../../hooks/useVenueFormat.js";
 import { describeApiError } from "../../lib/describe-api-error.js";
+import { ErrorRetryBanner } from "../ErrorRetryBanner.js";
 import { FloorPlanCanvas } from "../floor-plan/index.js";
 import { centsToAmount, parseAmountToCents } from "./parse-amount.js";
 import styles from "./ProposalBuilder.module.css";
@@ -42,7 +44,8 @@ export function ProposalBuilder({
 }: ProposalBuilderProps) {
   const { t } = useTranslation();
   const { currency } = useVenueFormat();
-  const { data: tables = [], isLoading: tablesLoading } = useTables({ venueId, activeOnly: true });
+  const tablesRead = useTables({ venueId, activeOnly: true });
+  const tables = tablesRead.data ?? [];
   const { data: plans = [] } = useFloorPlans({ venueId });
   const save = useSaveEventProposal();
   const send = useSendEventProposal();
@@ -72,14 +75,14 @@ export function ProposalBuilder({
 
   // Ids that are no longer an active table (deactivated, deleted) cannot be seen or unselected,
   // and the server rejects them, so they are dropped once the tables have loaded (#14409).
-  const picked = tablesLoading
-    ? pickedRaw
-    : pickedRaw.filter((id) => tables.some((table) => table.id === id));
+  const picked = tablesRead.data
+    ? pickedRaw.filter((id) => tables.some((table) => table.id === id))
+    : pickedRaw;
 
   const activePlan = plans.find((plan) => plan.isActive) ?? plans[0];
   const seatCount = tables
     .filter((table) => picked.includes(table.id))
-    .reduce((sum, table) => sum + table.capacity, 0);
+    .reduce((sum, table) => sum + tableMaxCovers(table), 0);
 
   /** What was saved or sent no longer says what is on screen, so neither is offered any more. */
   const markChanged = () => {
@@ -196,6 +199,15 @@ export function ProposalBuilder({
           </div>
         ) : null}
 
+        {tablesRead.error ? (
+          <ErrorRetryBanner
+            title={t("alertTitle.tablesLoadFailed")}
+            error={describeApiError(tablesRead.error).detail}
+            details={describeApiError(tablesRead.error).raw}
+            onRetry={() => void tablesRead.refetch()}
+          />
+        ) : null}
+
         <ul className={styles.tables} aria-label={t("events.proposal.tables")}>
           {tables.map((table) => (
             <li key={table.id}>
@@ -206,16 +218,20 @@ export function ProposalBuilder({
                 disabled={busy}
                 onClick={() => toggle(table.id)}
               >
-                {t("events.proposal.tableOption", { name: table.name, seats: table.capacity })}
+                {t("events.proposal.tableOption", {
+                  name: table.name,
+                  seats: tableMaxCovers(table),
+                })}
               </Button>
             </li>
           ))}
         </ul>
 
         <Text variant="body" role="status" aria-live="polite">
-          {t("events.proposal.seats", { seats: seatCount, party: request.partySize })}
+          {tablesRead.data &&
+            t("events.proposal.seats", { seats: seatCount, party: request.partySize })}
         </Text>
-        {!empty && seatCount < request.partySize ? (
+        {tablesRead.data && !empty && seatCount < request.partySize ? (
           <Alert variant="warning" title={t("alertTitle.proposalShort")}>
             {t("events.proposal.short")}
           </Alert>

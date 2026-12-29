@@ -720,7 +720,9 @@ export async function previewAvailabilityConfigV2(
     const db = tx as unknown as StoreDbV2;
     const state = await loadConfigStateV2(db, venueId, now);
     if (!state) return { kind: "not_found" };
-    const [tables, sections, bookings] = await Promise.all([
+    const [venueTables, tables, sections, bookings] = await Promise.all([
+      // A block may name a table of a floor plan that is not in use, as the save path allows (#14674).
+      db.table.findMany({ where: { venueId }, select: { id: true } }),
       db.table.findMany({
         where: { venueId, ...onActivePlanWhere() },
         select: {
@@ -736,7 +738,7 @@ export async function previewAvailabilityConfigV2(
       loadSectionIndex(db, venueId),
       futureBookings(db, venueId, civilDateIn(now, state.timezone), now),
     ]);
-    const tableIds = new Set(tables.map((t) => t.id));
+    const tableIds = new Set(venueTables.map((t) => t.id));
     return planPreviewV2({ state, body, bookings, tableIds, sections, tables, now });
   });
   try {

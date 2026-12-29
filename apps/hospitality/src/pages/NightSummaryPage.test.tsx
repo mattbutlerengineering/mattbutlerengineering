@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, waitFor, fireEvent } from "@testing-library/react";
+import { act, render, screen, waitFor, fireEvent } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
@@ -71,13 +71,14 @@ const summary = (over: Record<string, unknown> = {}) => ({
 
 function renderPage(path = "/night") {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  return render(
+  const view = render(
     <QueryClientProvider client={queryClient}>
       <MemoryRouter initialEntries={[path]}>
         <NightSummaryPage />
       </MemoryRouter>
     </QueryClientProvider>
   );
+  return { ...view, queryClient };
 }
 
 describe("NightSummaryPage", () => {
@@ -174,6 +175,16 @@ describe("NightSummaryPage", () => {
     fireEvent.click(screen.getByRole("button", { name: "Retry" }));
 
     expect(await screen.findByRole("group", { name: "Covers served" })).toHaveTextContent("84");
+  });
+
+  it("keeps the night's figures on screen when a refresh fails (#14664)", async () => {
+    const { queryClient } = renderPage();
+    await screen.findByRole("group", { name: "Covers served" });
+    api.getEndOfServiceSummary.mockRejectedValue(new Error("down"));
+    await act(() => queryClient.refetchQueries());
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Couldn't load the night");
+    expect(screen.getByRole("group", { name: "Covers served" })).toHaveTextContent("84");
   });
 
   it("refetches for the new date when the date changes", async () => {

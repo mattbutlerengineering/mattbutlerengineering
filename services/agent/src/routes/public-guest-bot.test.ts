@@ -410,6 +410,9 @@ describe("POST /api/gen/public/venues/:slug/bot (#12949)", () => {
       const menuRes = await tools.list_public_menus!.execute({});
       expect(JSON.stringify(menuRes)).toContain("Gluten-Free Rigatoni");
       expect(JSON.stringify(menuRes)).toContain("mbe-data-");
+      // The price as guests read it: a bare "cents" count is 100 times out in yen (#14597).
+      expect(String(menuRes)).toContain('"price":"24.00"');
+      expect(String(menuRes)).not.toContain("priceCents");
       return {
         text: "We offer Gluten-Free Rigatoni on our Dinner menu.",
         usage: { inputTokens: 300, outputTokens: 60 },
@@ -671,6 +674,19 @@ describe("POST /api/gen/public/venues/:slug/bot (#12949)", () => {
       "Je suis céliaque.",
       "Avez-vous un plat végétalien sans arachides ?",
       "J'ai une intolérance au lactose.",
+      // The allergens guest profiles know (#14623).
+      "Does the soup have shrimp?",
+      "Is there mustard in the dressing?",
+      "Any almonds in the cake?",
+      "¿El mole lleva almendras?",
+      "¿Lleva leche o pescado?",
+      "Avez-vous des plats végétariens ?",
+      "Il y a des crevettes dans la salade ?",
+      // Allergens inside a longer word, and short names for a diet.
+      "Is there buttermilk in the pancakes?",
+      "Is the bread wholewheat?",
+      "Do your wines have metabisulfites?",
+      "Do you have veggie options?",
     ];
     for (const content of prompts) {
       const res = await app.inject({
@@ -696,6 +712,27 @@ describe("POST /api/gen/public/venues/:slug/bot (#12949)", () => {
     expect(
       (normalRes.json() as { allergenDisclaimer: string | null }).allergenDisclaimer
     ).toBeNull();
+  });
+
+  it.each([
+    ["es-MX", "Confirma cualquier alergia grave"],
+    ["fr-CA", "Veuillez confirmer toute allergie grave"],
+    ["en-GB", "Please confirm any severe allergies"],
+    ["de-DE", "Please confirm any severe allergies"],
+    ["constructor", "Please confirm any severe allergies"],
+  ])("gives the allergy reminder in the language of a %s page (#14625)", async (locale, start) => {
+    const res = await app.inject({
+      method: "POST",
+      url: BOT_URL("the-oak"),
+      payload: { locale, messages: [{ role: "user", content: "gluten?" }] },
+    });
+    expect(res.statusCode).toBe(200);
+    const body = res.json();
+    expect(body.allergenDisclaimer.startsWith(start)).toBe(true);
+    expect(body.reply.endsWith(body.allergenDisclaimer)).toBe(true);
+    // The model is told the same words, or the reply would carry the reminder in two languages.
+    const args = generateTextFn.mock.calls.at(-1)?.[0] as { system: string };
+    expect(args.system).toContain(body.allergenDisclaimer);
   });
 
   it("returns 502 instead of 200 empty reply when the model produces no text", async () => {

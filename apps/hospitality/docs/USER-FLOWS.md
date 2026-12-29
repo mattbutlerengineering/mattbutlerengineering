@@ -141,7 +141,7 @@ Reservation can be viewed, edited, seated, cancelled, and completed. All state c
 ### Steps
 
 1. Navigate to Guests page (or use ⌘K → "Go to Guests")
-2. Search by guest name or email
+2. Search by guest name, email or phone
 3. Click guest → Detail drawer shows visit history, tags, notes, lifetime value
 4. Host greets guest by name, notes preferences (e.g., "prefers booth, allergic to shellfish")
 5. If new guest, clicks "Add Guest" → enters name, email, phone, tags
@@ -259,15 +259,13 @@ Admin can find any user, view their details, and filter the list effectively.
 
 1. Navigate to Settings
 2. Change theme (light/dark/system) → UI updates immediately
-3. Toggle email notifications → saved to API
-4. Set venue defaults (duration, party size, auto-confirm) → saved to localStorage
-5. Navigate to Profile → edit name/picture → save
+3. Set venue defaults (duration, party size, auto-confirm) → saved to localStorage
+4. Navigate to Profile → edit name/picture → save
 
 ### Acceptance Criteria
 
 - [ ] Theme changes apply immediately (no page reload)
 - [ ] Theme preference persists across sessions (API-backed)
-- [ ] Notification toggles save with success feedback
 - [ ] Venue defaults persist across page reloads (localStorage)
 - [ ] Profile name change reflects in avatar/greeting immediately
 - [ ] Profile save shows success message (3-second auto-dismiss)

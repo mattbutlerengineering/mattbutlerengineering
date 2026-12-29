@@ -326,9 +326,10 @@ async function mockPublicRoutes(page: Page): Promise<void> {
       ok({
         reservation: {
           id: "res_sweep_001",
-          date: "2026-06-15",
-          startTime: "2026-06-15T18:30:00.000Z",
-          endTime: "2026-06-15T20:00:00.000Z",
+          // Ahead of the clock: a booking that is over offers no cancel.
+          date: "2099-06-15",
+          startTime: "2099-06-15T18:30:00.000Z",
+          endTime: "2099-06-15T20:00:00.000Z",
           partySize: 4,
           guestName: "Priya Shah",
           guestEmail: "priya@example.com",

@@ -1,7 +1,9 @@
 import {
+  openWindowsOf,
   resolveDayV2,
   serviceDayInstant,
   type BookingSnapshotV2,
+  type OpenWindow,
   type ServiceDate,
   MINUTES_PER_DAY,
 } from "@mbe/availability";
@@ -93,6 +95,17 @@ function isShutAllDay(day: ReturnType<typeof resolveDayV2>, unconfigured: boolea
       (band) => band.targetKind === "venue" && band.from <= 0 && band.to >= MINUTES_PER_DAY
     )
   );
+}
+
+/** The hours the venue really keeps on a date; `undefined` when it never set any (#14540). */
+export function openHoursV2(
+  snapshot: BookingSnapshotV2,
+  serviceDate: ServiceDate,
+  unconfigured = false
+): readonly OpenWindow[] | undefined {
+  const day = resolveDayV2(snapshot, serviceDate);
+  if (isShutAllDay(day, unconfigured)) return [];
+  return unconfigured ? undefined : openWindowsOf(day.services, day.closures);
 }
 
 /**

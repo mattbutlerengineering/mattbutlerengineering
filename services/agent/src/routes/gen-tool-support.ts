@@ -1,10 +1,22 @@
 export { todayIn, type ApiClient } from "../lib/gen-tool-helpers.js";
+export { minorDigits, priceText, withPriceTexts } from "../lib/price-text.js";
 
 /** Helpers the chat's tool modules share. */
 
 export const NO_VENUE = {
   error: "No venue is selected. Ask the user to pick a venue in the app, then try again.",
 } as const;
+
+/**
+ * The rows called `typed`, whatever the case. Only when none is, those whose name differs just by
+ * its accents: "Jose" finds "José", and still means "Jose" when both are there (#14592).
+ */
+export function calledBy<T>(typed: string, rows: readonly T[], nameOf: (row: T) => string): T[] {
+  const cased = (text: string) => text.trim().normalize("NFC").toLowerCase();
+  const plain = (text: string) => cased(text).normalize("NFD").replace(/\p{M}/gu, "");
+  const exact = rows.filter((row) => cased(nameOf(row)) === cased(typed));
+  return exact.length > 0 ? exact : rows.filter((row) => plain(nameOf(row)) === plain(typed));
+}
 
 /**
  * Venue-local 24-hour `HH:mm` for an ISO time in `timeZone` (UTC when absent),

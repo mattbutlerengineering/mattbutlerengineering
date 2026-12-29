@@ -10,7 +10,7 @@ import type { FastifyBaseLogger } from "fastify";
 import { z } from "zod";
 import { CHAT_PAGE_NAMES } from "./gen-agent-pages.js";
 import { proposeFormPatch } from "./gen-form-fill-tools.js";
-import { failureLog, localTimeIn, todayIn, type ApiClient } from "./gen-tool-support.js";
+import { calledBy, failureLog, localTimeIn, todayIn, type ApiClient } from "./gen-tool-support.js";
 
 export interface ConversationToolsOptions {
   readonly api?: ApiClient | undefined;
@@ -382,8 +382,7 @@ async function groundOfferForm(
         if (matches.length === 1 && matches[0]) {
           grounded.guestId = matches[0].id;
         } else if (matches.length > 1) {
-          const needle = grounded.guestName.trim().toLowerCase();
-          const exact = matches.filter((g) => g.name.trim().toLowerCase() === needle);
+          const exact = calledBy(grounded.guestName, matches, (g) => g.name);
           if (exact.length === 1 && exact[0]) {
             grounded.guestId = exact[0].id;
           }

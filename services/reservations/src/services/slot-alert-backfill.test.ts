@@ -295,6 +295,14 @@ describe("matchesSlotAlert & findMatchingSlotAlerts", () => {
     ).toBe(false);
   });
 
+  it("counts after-midnight slots (past 1440) only for a window that runs to the end of the day (#14638)", () => {
+    const toEnd = makeAlert({ windowStartMin: 1080, windowEndMin: 1440 });
+    const evening = makeAlert({ windowStartMin: 1080, windowEndMin: 1200 });
+    const slot = { date: "2026-07-18", slotMin: 1440 + 30, capacity: 4 };
+    expect(matchesSlotAlert(toEnd, slot)).toBe(true);
+    expect(matchesSlotAlert(evening, slot)).toBe(false);
+  });
+
   it("returns matches ordered FIFO by createdAt ascending", () => {
     const later = makeAlert({ id: "a2", createdAt: new Date("2026-07-10T12:00:00Z") });
     const earlier = makeAlert({ id: "a1", createdAt: new Date("2026-07-10T09:00:00Z") });
@@ -1175,16 +1183,59 @@ describe("createSlotAlertService", () => {
     if (dup.ok) expect(dup.manageToken).toBeUndefined();
   });
 
+  it("offers a 12:30 AM table of the same service to an alert running to the end of the day, naming the day the guest arrives (#14638)", async () => {
+    const alert = makeAlert({
+      id: "alert-late",
+      date: "2026-07-17",
+      windowStartMin: 18 * 60,
+      windowEndMin: 1440,
+    });
+    const store = makeInMemoryStore([alert]);
+    const service = buildService(store);
+    // Friday service 2026-07-17; the freed table is Saturday 00:30 UTC, after midnight.
+    const res = await service.backfillCancelledReservation(
+      {
+        venueId: "venue-1",
+        date: "2026-07-17",
+        startTime: "2026-07-18T00:30:00.000Z",
+        tableId: "table-7",
+        partySize: 4,
+      },
+      new Date("2026-07-18T00:10:00.000Z")
+    );
+    expect(res.matched).toBe(true);
+    expect(sendSms).toHaveBeenCalledWith(
+      expect.objectContaining({
+        body: expect.stringContaining("on Saturday, July 18, 2026 at 12:30 AM"),
+      })
+    );
+  });
+
+  it("keeps an alert for the previous service date claimable after midnight (#14638)", async () => {
+    const alert = makeAlert({
+      id: "alert-keep",
+      date: "2026-07-17",
+      windowStartMin: 18 * 60,
+      windowEndMin: 1440,
+    });
+    const store = makeInMemoryStore([alert]);
+    const service = buildService(store);
+    await service.expireAndCascade("venue-1", new Date("2026-07-18T00:10:00.000Z"));
+    expect(store.rows.get("alert-keep")?.status).toBe("WAITING");
+    await service.expireAndCascade("venue-1", new Date("2026-07-19T00:10:00.000Z"));
+    expect(store.rows.get("alert-keep")?.status).toBe("EXPIRED");
+  });
+
   it("expires stale WAITING alerts for past service dates and never offers them (#13626)", async () => {
-    const stale = makeAlert({ id: "alert-stale", date: "2026-07-14" });
+    const stale = makeAlert({ id: "alert-stale", date: "2026-07-13" });
     const future = makeAlert({ id: "alert-future", date: "2026-07-18" });
     const store = makeInMemoryStore([stale, future]);
     const service = buildService(store);
 
     const res = await service.backfillSlot({
       venueId: "venue-1",
-      date: "2026-07-14",
-      startTime: "2026-07-14T19:00:00.000Z",
+      date: "2026-07-13",
+      startTime: "2026-07-13T19:00:00.000Z",
       tableId: "table-7",
       capacity: 4,
     });

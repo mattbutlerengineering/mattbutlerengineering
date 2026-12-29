@@ -51,6 +51,11 @@ async function code(p: Promise<unknown>): Promise<string> {
   return "no-error";
 }
 
+// The slow versions took 2 s to over a minute on these inputs, the fast one under 0.6 s. CI runs
+// this with coverage on a shared machine, where the fast one has taken 2.7 s.
+const QUICK_MS = process.env.CI ? 10_000 : 1500;
+const QUICK_TIMEOUT_MS = 60_000;
+
 describe("safeFetchPage", () => {
   it("fetches a public https page", async () => {
     const d = deps(PUB, { "https://example.com/": res(200, "<html>hi</html>") });
@@ -228,6 +233,54 @@ describe("safeFetchPage", () => {
     const out = await safeFetchPage("https://example.com/", d);
     expect(out.stylesheets.map((s) => s.url)).toEqual(["https://example.com/ok.css"]);
   });
+
+  it("keeps the page and what did load when a stylesheet is slow (#14632)", async () => {
+    const never = (): RawResponse => ({
+      status: 200,
+      headers: {},
+      body: (async function* () {
+        await new Promise<void>(() => undefined);
+        yield enc.encode("late");
+      })(),
+    });
+    const d = deps(
+      PUB,
+      {
+        "https://example.com/": res(
+          200,
+          '<link rel="stylesheet" href="/a.css"><link rel="stylesheet" href="/slow.css">'
+        ),
+        "https://example.com/a.css": res(200, ".a{}"),
+        "https://example.com/slow.css": never,
+      },
+      { timeoutMs: 30 }
+    );
+    const out = await safeFetchPage("https://example.com/", d);
+    expect(out.html).toContain("slow.css");
+    expect(out.stylesheets.map((s) => s.css)).toEqual([".a{}"]);
+  });
+
+  it("reads an escaped & in a stylesheet address (#14633)", async () => {
+    const d = deps(PUB, {
+      "https://example.com/": res(200, '<link rel="stylesheet" href="/s.css?a=1&amp;b=2">'),
+      "https://example.com/s.css?a=1&b=2": res(200, ".a{}"),
+    });
+    const out = await safeFetchPage("https://example.com/", d);
+    expect(out.stylesheets.map((s) => s.css)).toEqual([".a{}"]);
+  });
+
+  it.each(["<link ", '<link rel="', "rel=", "href=a "])(
+    "looks for stylesheets quickly in a page of repeated %j (#14634)",
+    async (part) => {
+      const text = part.repeat(200_000 / part.length);
+      const full = `<link ${text.replace(/[<>]/g, " ").slice(0, 1900)}>`.repeat(300);
+      const page = res(200, `${text}<link ${text}>${full}`);
+      const start = performance.now();
+      await safeFetchPage("https://example.com/", deps(PUB, { "https://example.com/": page }));
+      expect(performance.now() - start).toBeLessThan(QUICK_MS);
+    },
+    QUICK_TIMEOUT_MS
+  );
 
   it("skips an oversized stylesheet", async () => {
     const d = deps(

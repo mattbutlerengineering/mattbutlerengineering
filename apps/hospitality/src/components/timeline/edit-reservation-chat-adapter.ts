@@ -91,7 +91,11 @@ function tableErrors(
   return { [key]: b.t("formChat.editReservation.tableUnavailable", { size: merged.partySize }) };
 }
 
-function choiceErrors(data: Record<string, string>, b: EditReservationBindings): Errors {
+function choiceErrors(
+  data: Record<string, string>,
+  draft: Record<string, string>,
+  b: EditReservationBindings
+): Errors {
   const errors: Errors = {};
   const notAnOption = b.t("formChat.editReservation.notAnOption");
   if (data.occasion !== undefined && !OCCASIONS.includes(data.occasion))
@@ -99,7 +103,9 @@ function choiceErrors(data: Record<string, string>, b: EditReservationBindings):
   if (data.seatingPreference !== undefined && !SEATINGS.includes(data.seatingPreference)) {
     errors.seatingPreference = notAnOption;
   }
-  if (data.notes !== undefined && data.notes.length > MAX_NOTES_CHARS) {
+  // The patch replaces the note, and the chat reads only this much of the held one (#14611).
+  const longest = Math.max(data.notes?.length ?? 0, draft.notes?.length ?? 0);
+  if (data.notes !== undefined && longest > MAX_NOTES_CHARS) {
     errors.notes = b.t("formChat.editReservation.notesTooLong", { max: MAX_NOTES_CHARS });
   }
   return errors;
@@ -124,7 +130,7 @@ export function createEditReservationChatAdapter(b: EditReservationBindings): Fo
         ...times,
         ...shape,
         ...(partyVerdict === true ? {} : { partySize: partyVerdict }),
-        ...choiceErrors(data, b),
+        ...choiceErrors(data, draft, b),
       };
       return Object.keys(errors).length > 0
         ? { kind: "rejected", errors }

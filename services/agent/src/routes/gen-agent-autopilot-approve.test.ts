@@ -118,7 +118,7 @@ describe("approve_autopilot_move chat tool", () => {
     expect(result).toMatchObject({ moved: true, party: "Ana", to: "Two-top" });
   });
 
-  it("seats a waiting party: a walk-in at the table, then off the waitlist", async () => {
+  it("seats a waiting party and takes them off the waitlist in one request (#14594)", async () => {
     const result = await run({ moveId: "offer:w1>t6", party: "Kim", to: "Booth" });
 
     expect(api.reservations.walkIn).toHaveBeenCalledWith({
@@ -126,8 +126,9 @@ describe("approve_autopilot_move chat tool", () => {
       partySize: 5,
       tableId: "t6",
       guestName: "Kim",
+      waitlistEntryId: "w1",
     });
-    expect(api.waitlist.seat).toHaveBeenCalledWith("w1");
+    expect(api.waitlist.seat).not.toHaveBeenCalled();
     expect(result).toMatchObject({ seated: true, party: "Kim", to: "Booth" });
   });
 
@@ -144,12 +145,17 @@ describe("approve_autopilot_move chat tool", () => {
     expect(api.reservations.update).not.toHaveBeenCalled();
   });
 
-  it("says when the party is seated but still shown on the waitlist", async () => {
-    api.waitlist.seat.mockRejectedValue(new Error("boom"));
+  it("does not seat a party another device has just seated", async () => {
+    api.reservations.walkIn.mockRejectedValue(
+      Object.assign(new Error("refused"), {
+        problemDetails: { status: 409, detail: "Waitlist party is no longer waiting" },
+      })
+    );
 
     const result = await run({ moveId: "offer:w1>t6", party: "Kim", to: "Booth" });
 
-    expect(result).toMatchObject({ seated: true, waitlistStale: true });
+    expect(result).toMatchObject({ error: expect.stringContaining("no longer waiting") });
+    expect(result).not.toHaveProperty("seated");
   });
 
   it("refuses when the confirmed party or table is not the move's own", async () => {

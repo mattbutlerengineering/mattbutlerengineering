@@ -64,3 +64,5 @@ Typed dictionary `RialtoMessages` (`src/i18n/messages.ts`, en-US default) + `src
 - jsdom axe tests must disable `color-contrast` (`token-contrast.test.ts` checks tokens).
 - ARIA: `role="columnheader"` needs `role="row"` parent; `role="list"` children must be `role="listitem"`.
 - `noUncheckedIndexedAccess` is on — guard array indexes before `Date.UTC(...)` (e.g. `Number(parts[0] ?? 0)`).
+- An input the component clears after each entry (tags, uploads) must not get a bare native `required`: it stays invalid for good. Require it only while the field is empty, and add every field with a `required` prop to `src/test/required-when-filled.test.tsx`.
+- An `onPaste` that calls `preventDefault` must splice at `selectionStart`/`selectionEnd`, not append (`TagsInput`).

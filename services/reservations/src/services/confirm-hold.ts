@@ -117,15 +117,22 @@ async function memberWindowRefusal(venueId: string, guestEmail: string): Promise
         updatedAt: true,
         cancellationReason: true,
         closureOutcomes: { where: { action: "cancel" }, select: { id: true } },
+        events: {
+          where: { kind: "cancelled" },
+          orderBy: { createdAt: "desc" },
+          take: 1,
+          select: { createdAt: true },
+        },
       },
     }),
   ]);
-  // updatedAt is the cancel time: a cancelled row is final. A closure's cancel is the venue's, not
-  // the member's; the reason alone proves nothing, since a guest's own cancel can send any text.
+  // The history has the cancel time; updatedAt moves on when staff edit a cancelled booking
+  // (#14572), so it only stands in where no event was written. A closure's cancel is the venue's,
+  // not the member's; the reason alone proves nothing, since a guest's own cancel can send any text.
   const lateCancelCount = cancelled.filter(
     (r) =>
       !(r.cancellationReason === "venue_closure" && (r.closureOutcomes?.length ?? 0) > 0) &&
-      r.startTime.getTime() - r.updatedAt.getTime() < MS_PER_DAY
+      r.startTime.getTime() - (r.events?.[0]?.createdAt ?? r.updatedAt).getTime() < MS_PER_DAY
   ).length;
   const settings = (venue?.settings ?? null) as VenueSettings | null;
 

@@ -3,6 +3,7 @@ import {
   currentServiceDateV2,
   expandSectionBlocks,
   localDateTimeOf,
+  owningServiceDateV2,
   resolveDaySummaryV2,
 } from "@mbe/availability";
 import type { Reservation } from "@mbe/types";
@@ -31,6 +32,27 @@ export function serviceDayFrom(
   now: Date
 ): string {
   return currentServiceDateV2(snapshotOf(config, timeZone ?? "UTC"), now);
+}
+
+/** The service day that owns a start time (ISO); undefined when none does or the hours are unknown. */
+export type ServiceDayOf = (start: string) => string | undefined;
+
+/**
+ * Which night a booking belongs to, from the venue's hours: 00:30 on Saturday is Friday's when
+ * Friday's service is still open (ADR-029). The server refuses a booking dated any other day.
+ */
+export async function serviceDaysOf(
+  api: ApiClient,
+  venueId: string,
+  timeZone: string | undefined
+): Promise<ServiceDayOf> {
+  try {
+    const { config } = await api.availability.getConfigV2(venueId);
+    const snapshot = snapshotOf(config, timeZone ?? "UTC");
+    return (start) => owningServiceDateV2(snapshot, new Date(start));
+  } catch {
+    return () => undefined;
+  }
 }
 
 /**

@@ -1,6 +1,8 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+// The sheet is loaded on demand; loading it here keeps that wait out of the timed assertions.
+import "./GuestConciergeSheet.js";
 import { GuestConciergeTrigger, readBookingPrefill } from "./GuestConciergeTrigger.js";
 
 describe("readBookingPrefill (#12949)", () => {

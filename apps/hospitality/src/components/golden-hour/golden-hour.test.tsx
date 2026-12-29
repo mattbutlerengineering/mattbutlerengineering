@@ -4,6 +4,8 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { Venue } from "@mbe/types";
 import { GoldenHour } from "./golden-hour.js";
 
+window.HTMLElement.prototype.scrollIntoView = vi.fn();
+
 let live: unknown;
 const update = vi.fn().mockResolvedValue({ id: "booked", status: "COMPLETED" });
 vi.mock("../../hooks/useApiClient.js", () => ({
@@ -71,4 +73,35 @@ it("shows a yen venue's spend as entered, not 100 times too high", async () => {
   );
   expect(await screen.findByText(/Omakase · ¥10,000/)).toBeInTheDocument();
   expect(screen.queryByText(/500,000/)).toBeNull();
+});
+
+it("lets a venue operator change party size with the accessible Select, not a native dropdown", async () => {
+  live = {
+    commitments: [],
+    openings: [
+      {
+        tableId: "t1",
+        table: "Window",
+        time: "2026-12-19T18:00:00Z",
+        end: "2026-12-19T19:30:00Z",
+        experience: { name: "Omakase", spend: 50 },
+      },
+    ],
+    history: [],
+  };
+  const { container } = render(
+    <QueryClientProvider client={new QueryClient()}>
+      <GoldenHour
+        venue={{ id: "venue", ianaTimezone: "UTC", currencyCode: "USD" } as Venue}
+        date="2026-12-19"
+      />
+    </QueryClientProvider>
+  );
+  await screen.findByText(/Omakase/);
+  expect(container.querySelector("select")).toBeNull();
+
+  fireEvent.click(screen.getByRole("combobox", { name: "Party size" }));
+  fireEvent.click(screen.getByRole("option", { name: "4" }));
+
+  expect(await screen.findByText(/Omakase · \$200\.00/)).toBeInTheDocument();
 });

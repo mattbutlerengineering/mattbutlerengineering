@@ -1,4 +1,5 @@
 import { createHash, randomBytes } from "node:crypto";
+import { tableMaxCovers } from "@mbe/types";
 import type {
   EventProposalBody,
   EventProposalSent,
@@ -16,7 +17,11 @@ import { cancelPendingEvents } from "./eventAccept.js";
 const LINK_TTL_MS = 14 * 24 * 60 * 60 * 1000;
 
 /** Only an open request may have a proposal sent; anything else was closed or already settled. */
-const SENDABLE_REQUEST_STATUSES: ReadonlySet<string> = new Set(["NEW", "PROPOSED"]);
+const SENDABLE_REQUEST_STATUSES: ReadonlySet<string> = new Set([
+  "NEW",
+  "PROPOSED",
+  "CHANGES_REQUESTED",
+]);
 
 export type SaveProposalResult =
   | { ok: true; proposal: EventProposalSummary }
@@ -134,7 +139,7 @@ export const eventProposalService = {
 
       const tables = await tx.table.findMany({
         where: { id: { in: body.tableIds }, venueId, isActive: true },
-        select: { id: true, capacity: true },
+        select: { id: true, capacity: true, maxCovers: true },
       });
       if (tables.length !== body.tableIds.length) return { ok: false, reason: "invalid_tables" };
 
@@ -157,7 +162,7 @@ export const eventProposalService = {
         );
       }
 
-      const seatCount = tables.reduce((sum, t) => sum + t.capacity, 0);
+      const seatCount = tables.reduce((sum, t) => sum + tableMaxCovers(t), 0);
       const terms = {
         arrangement: { tableIds: body.tableIds },
         seatCount,
@@ -172,12 +177,12 @@ export const eventProposalService = {
         ? await tx.eventProposal.update({
             where: { id: existing.id },
             // A revision invalidates any link already sent: the guest must be sent the new terms.
+            // Their note stays until then, so staff can read it while revising.
             data: {
               ...terms,
               status: "DRAFT",
               tokenHash: null,
               expiresAt: null,
-              declineNote: null,
               eventId: null,
             },
           })
@@ -220,6 +225,7 @@ export const eventProposalService = {
         where: { id: found.id, venueId, status: "DRAFT" },
         data: {
           status: "SENT",
+          declineNote: null,
           tokenHash: hashToken(token),
           expiresAt: new Date(Date.now() + LINK_TTL_MS),
         },

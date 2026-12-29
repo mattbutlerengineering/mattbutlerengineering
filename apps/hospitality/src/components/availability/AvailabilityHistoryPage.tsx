@@ -133,6 +133,7 @@ export function AvailabilityHistoryPage(props: AvailabilityHistoryPageProps) {
   const [range, setRange] = useState<DateRangeValue>({ start: null, end: null });
   const [revertingId, setRevertingId] = useState<string | null>(null);
   const revertingRef = useRef(false);
+  const rangeRef = useRef<HTMLDivElement>(null);
 
   const query: Omit<AvailabilityChangesQuery, "offset"> = {
     limit: PAGE_SIZE,
@@ -143,6 +144,12 @@ export function AvailabilityHistoryPage(props: AvailabilityHistoryPageProps) {
   const history = useAvailabilityChanges({ venueId, query });
   const { items } = history;
   const filtered = kind !== ALL || person !== ALL || range.start !== null;
+
+  const clearRange = () => {
+    setRange({ start: null, end: null });
+    // The button goes with the range: hand focus to the date field rather than dropping it.
+    rangeRef.current?.querySelector("input")?.focus();
+  };
 
   const onRevert = async (changeId: string) => {
     if (!config.data || revertingRef.current) return;
@@ -254,12 +261,23 @@ export function AvailabilityHistoryPage(props: AvailabilityHistoryPageProps) {
             ]}
           />
           <DateRangePicker
+            ref={rangeRef}
             label={t("availability.history.rangeLabel")}
             placeholder={t("availability.history.rangePlaceholder")}
             locale={format.locale}
             value={range}
             onChange={setRange}
           />
+          {range.start !== null && (
+            <Button
+              variant="secondary"
+              size="sm"
+              className={styles.clearRange}
+              onClick={clearRange}
+            >
+              {t("availability.history.rangeClear")}
+            </Button>
+          )}
         </div>
         {body}
       </Stack>

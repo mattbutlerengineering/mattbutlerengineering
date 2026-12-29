@@ -78,6 +78,7 @@ vi.mock("./AiHealthPage.module.css", () => ({
     panelNote: "panelNote",
     sensorGrid: "sensorGrid",
     sensorRow: "sensorRow",
+    regressionRow: "regressionRow",
     sensorName: "sensorName",
     sensorBadge: "sensorBadge",
     jsonLink: "jsonLink",
@@ -416,6 +417,8 @@ describe("AiHealthPage", () => {
       expect(screen.getByText("Active Regressions")).toBeInTheDocument();
       expect(screen.getByText("CI health · Pass rate pct")).toBeInTheDocument();
     });
+    // Its values are a full line of text, so only these rows stack when narrow (#14620).
+    expect(document.querySelectorAll(".regressionRow")).toHaveLength(1);
   });
 
   it("shows each regression's values next to its name (#14078)", async () => {

@@ -70,14 +70,15 @@ function floorPlanQueryKey(id: string | undefined): readonly unknown[] {
 /* ── useCloneFloorPlan mutation ──────────────────────── */
 
 export const useCloneFloorPlan = createMutationHook<string, FloorPlan>({
-  invalidateKeys: FLOOR_PLANS_QUERY_KEY,
+  invalidateKeys: [FLOOR_PLANS_QUERY_KEY, TABLE_COMBINATIONS_QUERY_KEY],
   mutationFn: (api, id) => api.floorPlans.clone(id),
 });
 
 /* ── useActivateFloorPlan mutation ───────────────────── */
 
 export const useActivateFloorPlan = createMutationHook<string>({
-  invalidateKeys: FLOOR_PLANS_QUERY_KEY,
+  // Tables too: the Timeline and its siblings list the active plan's.
+  invalidateKeys: [FLOOR_PLANS_QUERY_KEY, TABLES_QUERY_KEY],
   mutationFn: (api, id) => api.floorPlans.setActive(id),
   onSuccess: (queryClient, _data, id) => {
     void queryClient.invalidateQueries({ queryKey: floorPlanQueryKey(id) });

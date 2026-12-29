@@ -2295,6 +2295,17 @@ describe("TimelinePage", () => {
   // ── Item 15 (#5034): the orchestrator's contract ─────────────────────────────
 
   describe("URL intent (item 15)", () => {
+    it("waits with the walk-in dialog until the tables have loaded", () => {
+      vi.mocked(useTimelineData).mockReturnValue(
+        makeTimelineData({ tables: [], reservations: [], fetchError: new Error("Network error") })
+      );
+      renderPage(["/timeline?walkin=true"]);
+
+      expect(screen.getByRole("button", { name: "Retry" })).toBeInTheDocument();
+      expect(screen.queryByTestId("walkin-dialog")).not.toBeInTheDocument();
+      expect(screen.getByTestId("location-search")).toHaveTextContent("?walkin=true");
+    });
+
     it("opens the walk-in dialog from /timeline?walkin=true and strips the param on close", async () => {
       renderPage(["/timeline?walkin=true"]);
       await waitFor(() => {

@@ -73,6 +73,7 @@ function mockReducedMotion(reduce: boolean) {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  localStorage.clear();
   mockFetch.mockReset();
   mockParams.token = "venue_1.secret";
   for (const k of [...mockSearchParams.keys()]) mockSearchParams.delete(k);
@@ -80,6 +81,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
   vi.stubGlobal("fetch", mockFetch);
 });
@@ -139,6 +141,109 @@ describe("InvitePage", () => {
     expect(JSON.parse(mockFetch.mock.calls[1]![1].body as string)).toEqual({
       firstName: "Jo",
       status: "OUT",
+    });
+  });
+
+  describe("a changed answer (#14679)", () => {
+    const answer = async (name: string, button: string) => {
+      fireEvent.change(screen.getByLabelText(/first name/i), { target: { value: name } });
+      const sent = mockFetch.mock.calls.length;
+      fireEvent.click(screen.getByRole("button", { name: button }));
+      await waitFor(() => expect(mockFetch.mock.calls.length).toBe(sent + 1));
+      await waitFor(() => expect(screen.getByLabelText(/first name/i)).toHaveValue(""));
+      return JSON.parse(mockFetch.mock.calls[sent]![1].body as string) as unknown;
+    };
+    const open = async () => {
+      mockFetch.mockResolvedValueOnce(json(200, { data: { ...invite, rsvps: [] } }));
+      const view = renderPage();
+      await waitFor(() => expect(screen.getByText("The Oak Table")).toBeInTheDocument());
+      return view;
+    };
+    const saved = (replyId: string) =>
+      mockFetch.mockResolvedValueOnce(json(201, { data: { ok: true, replyId } }));
+
+    it("changes this device's reply for the same name, also after a reload", async () => {
+      const first = await open();
+      saved("reply-1");
+      expect(await answer("Ana", "I'm in")).toEqual({ firstName: "Ana", status: "IN" });
+      first.unmount();
+
+      mockFetch.mockResolvedValueOnce(
+        json(200, { data: { ...invite, rsvps: [{ firstName: "Ana", status: "IN" }] } })
+      );
+      renderPage();
+      await waitFor(() => expect(screen.getByText("Ana")).toBeInTheDocument());
+      saved("reply-1");
+      expect(await answer(" ana ", "Can't make it")).toEqual({
+        firstName: "ana",
+        status: "OUT",
+        replyId: "reply-1",
+      });
+      expect(screen.getAllByRole("listitem")).toHaveLength(1);
+      expect(screen.getByRole("listitem")).toHaveTextContent(/can't make it/i);
+    });
+
+    it("changes the reply given on another link of the same booking", async () => {
+      const first = await open();
+      saved("reply-1");
+      await answer("Ana", "I'm in");
+      first.unmount();
+
+      mockParams.token = "venue_1.second-link";
+      await open();
+      saved("reply-1");
+      expect(await answer("Ana", "Can't make it")).toMatchObject({ replyId: "reply-1" });
+    });
+
+    it("still finds the reply after the booking moved to another time", async () => {
+      const first = await open();
+      saved("reply-1");
+      await answer("Ana", "I'm in");
+      first.unmount();
+
+      mockFetch.mockResolvedValueOnce(json(200, { data: { ...invite, time: "20:00", rsvps: [] } }));
+      renderPage();
+      await waitFor(() => expect(screen.getByText("The Oak Table")).toBeInTheDocument());
+      saved("reply-1");
+      expect(await answer("Ana", "Can't make it")).toMatchObject({ replyId: "reply-1" });
+    });
+
+    it("starts afresh for another booking", async () => {
+      const first = await open();
+      saved("reply-1");
+      await answer("Ana", "I'm in");
+      first.unmount();
+
+      mockParams.token = "venue_1.other-booking";
+      mockFetch.mockResolvedValueOnce(
+        json(200, { data: { ...invite, date: "2026-07-01", rsvps: [] } })
+      );
+      renderPage();
+      await waitFor(() => expect(screen.getByText("The Oak Table")).toBeInTheDocument());
+      saved("reply-2");
+      expect(await answer("Ana", "I'm in")).toEqual({ firstName: "Ana", status: "IN" });
+    });
+
+    it("adds a reply for each other name on the same phone", async () => {
+      await open();
+      saved("reply-1");
+      await answer("Ana", "I'm in");
+      saved("reply-2");
+      expect(await answer("Ben", "I'm in")).toEqual({ firstName: "Ben", status: "IN" });
+      expect(screen.getAllByRole("listitem")).toHaveLength(2);
+    });
+
+    it("still replies when the browser blocks storage", async () => {
+      vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
+        throw new Error("blocked");
+      });
+      vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+        throw new Error("blocked");
+      });
+      await open();
+      saved("reply-1");
+      expect(await answer("Ana", "I'm in")).toEqual({ firstName: "Ana", status: "IN" });
+      expect(screen.getByText("Ana")).toBeInTheDocument();
     });
   });
 

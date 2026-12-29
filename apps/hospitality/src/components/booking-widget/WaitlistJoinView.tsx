@@ -1,9 +1,11 @@
 import { useState, useCallback, useRef } from "react";
+import { useQuery } from "@tanstack/react-query";
 import {
   GUEST_NAME_MAX_LENGTH,
   GUEST_PHONE_MAX_LENGTH,
   SLOT_ALERT_GUEST_EMAIL_MAX_LENGTH,
   isValidGuestPhone,
+  type PublicOpenHours,
   type SlotAlertResponse,
 } from "@mbe/types";
 import {
@@ -16,7 +18,7 @@ import {
   Select,
 } from "@mattbutlerengineering/rialto";
 import { ApiClientError } from "@mbe/api-client";
-import { describeApiError } from "../../lib/describe-api-error.js";
+import { describeGuestApiError } from "../../lib/describe-api-error.js";
 import { manageSlotAlertUrl } from "../../lib/host-brand.js";
 import { isValidGuestEmail } from "./guest-email.js";
 import { useTranslation } from "react-i18next";
@@ -52,6 +54,7 @@ export interface WaitlistJoinViewProps {
 }
 
 const SLOT_ALERT_WINDOWS = [
+  { id: "day", startMin: 0, endMin: 17 * 60, labelKey: "bookingWidget.slotAlert.windowDay" },
   {
     id: "early",
     startMin: 17 * 60,
@@ -71,7 +74,29 @@ const SLOT_ALERT_WINDOWS = [
     labelKey: "bookingWidget.slotAlert.windowLate",
   },
   { id: "any", startMin: 17 * 60, endMin: 23 * 60, labelKey: "bookingWidget.slotAlert.windowAny" },
+  { id: "allDay", startMin: 0, endMin: 24 * 60, labelKey: "bookingWidget.slotAlert.windowAllDay" },
 ] as const;
+
+type SlotAlertWindowId = (typeof SLOT_ALERT_WINDOWS)[number]["id"];
+
+/** The windows a table could open in, given that day's hours; all of them when hours are unknown. */
+function windowsFor(hours: PublicOpenHours["windows"] | undefined) {
+  if (!hours || hours.length === 0) return [...SLOT_ALERT_WINDOWS];
+  const open = SLOT_ALERT_WINDOWS.filter((w) =>
+    hours.some((h) => h.from < w.endMin && h.to > w.startMin)
+  );
+  if (open.length === 0) return [...SLOT_ALERT_WINDOWS];
+  const has = (id: SlotAlertWindowId) => open.some((w) => w.id === id);
+  const evenings = (["early", "prime", "late"] as const).filter(has).length;
+  // Only "any time" reaches a table after 11 PM, and past midnight (#14638).
+  const lateNight = hours.some((h) => h.to > 23 * 60);
+  // A wider window is otherwise a choice of its own only when it covers more than one of the others.
+  return open.filter(
+    (w) =>
+      !(w.id === "any" && evenings < 2) &&
+      !(w.id === "allDay" && !lateNight && !(has("day") && has("any")))
+  );
+}
 
 type SlotAlertWindowLabelKey = (typeof SLOT_ALERT_WINDOWS)[number]["labelKey"];
 
@@ -115,7 +140,7 @@ export function WaitlistJoinView({
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [email, setEmail] = useState("");
-  const [windowId, setWindowId] = useState<(typeof SLOT_ALERT_WINDOWS)[number]["id"]>("prime");
+  const [windowId, setWindowId] = useState<SlotAlertWindowId | null>(null);
   const [notificationConsent, setNotificationConsent] = useState(false);
   const [submitAttempted, setSubmitAttempted] = useState(false);
   const nameRef = useRef<HTMLInputElement>(null);
@@ -128,6 +153,26 @@ export function WaitlistJoinView({
   const [createdAlert, setCreatedAlert] = useState<SlotAlertResponse | null>(null);
 
   const formattedDate = format.formatLongDate(requestedDate);
+
+  const { data: openHours } = useQuery({
+    queryKey: ["publicVenueOpenHours", venueSlug, requestedDate],
+    queryFn: async () => {
+      const days = await api.availability.getOpenHours(venueSlug, {
+        from: requestedDate,
+        to: requestedDate,
+      });
+      return days.find((day) => day.date === requestedDate)?.windows ?? [];
+    },
+    enabled: isFutureDate,
+    retry: false,
+  });
+  const windowOptions = windowsFor(openHours);
+  const chosenWindow =
+    windowOptions.find((w) => w.id === windowId) ??
+    // Picked before the hours arrived: stay as wide as the day allows.
+    windowOptions.find((w) => windowId === "allDay" && w.id === "any") ??
+    windowOptions.find((w) => w.id === "prime") ??
+    windowOptions[0]!;
 
   // Walk-in waitlist validation (today only)
   const nameError =
@@ -208,7 +253,7 @@ export function WaitlistJoinView({
         setSubmitError(
           err instanceof ApiClientError && err.statusCode === 409
             ? t("bookingWidget.waitlist.closed")
-            : describeApiError(err, t).detail
+            : describeGuestApiError(err, t).detail
         );
       } finally {
         submittingRef.current = false;
@@ -218,79 +263,60 @@ export function WaitlistJoinView({
     [name, phone, email, venueId, venueSlug, partySize, api, onJoined, t]
   );
 
-  const handleSlotAlertSubmit = useCallback(
-    async (e: React.FormEvent) => {
-      e.preventDefault();
-      if (submittingRef.current) return;
-      setSubmitAttempted(true);
-      setSubmitError(null);
+  const handleSlotAlertSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (submittingRef.current) return;
+    setSubmitAttempted(true);
+    setSubmitError(null);
 
-      if (name.trim().length === 0) {
-        nameRef.current?.focus();
-        return;
-      }
-      const cleanEmail = email.trim();
-      const cleanPhone = phone.trim();
-      if (!cleanEmail && (!smsEnabled || !cleanPhone)) {
-        emailRef.current?.focus();
-        return;
-      }
-      if (cleanEmail && !isValidGuestEmail(cleanEmail)) {
-        emailRef.current?.focus();
-        return;
-      }
-      if (cleanPhone && !isValidGuestPhone(cleanPhone)) {
-        phoneRef.current?.focus();
-        return;
-      }
-      if (!notificationConsent) {
-        consentRef.current?.querySelector("input")?.focus();
-        return;
-      }
+    if (name.trim().length === 0) {
+      nameRef.current?.focus();
+      return;
+    }
+    const cleanEmail = email.trim();
+    const cleanPhone = phone.trim();
+    if (!cleanEmail && (!smsEnabled || !cleanPhone)) {
+      emailRef.current?.focus();
+      return;
+    }
+    if (cleanEmail && !isValidGuestEmail(cleanEmail)) {
+      emailRef.current?.focus();
+      return;
+    }
+    if (cleanPhone && !isValidGuestPhone(cleanPhone)) {
+      phoneRef.current?.focus();
+      return;
+    }
+    if (!notificationConsent) {
+      consentRef.current?.querySelector("input")?.focus();
+      return;
+    }
 
-      const chosenWindow =
-        SLOT_ALERT_WINDOWS.find((w) => w.id === windowId) ?? SLOT_ALERT_WINDOWS[1];
-
-      submittingRef.current = true;
-      setIsLoading(true);
-      try {
-        const result = await api.publicVenue.createSlotAlert(venueSlug, {
-          date: requestedDate,
-          windowStartMin: chosenWindow.startMin,
-          windowEndMin: chosenWindow.endMin,
-          partySize,
-          guestName: name.trim(),
-          notificationConsentAt: new Date().toISOString(),
-          ...(cleanEmail ? { guestEmail: cleanEmail } : {}),
-          ...(cleanPhone ? { guestPhone: cleanPhone } : {}),
-        });
-        if (onSlotAlertCreated) {
-          onSlotAlertCreated(result);
-        } else {
-          setCreatedAlert(result);
-        }
-      } catch (err) {
-        setSubmitError(describeApiError(err, t).detail);
-      } finally {
-        submittingRef.current = false;
-        setIsLoading(false);
+    submittingRef.current = true;
+    setIsLoading(true);
+    try {
+      const result = await api.publicVenue.createSlotAlert(venueSlug, {
+        date: requestedDate,
+        windowStartMin: chosenWindow.startMin,
+        windowEndMin: chosenWindow.endMin,
+        partySize,
+        guestName: name.trim(),
+        notificationConsentAt: new Date().toISOString(),
+        ...(cleanEmail ? { guestEmail: cleanEmail } : {}),
+        ...(cleanPhone ? { guestPhone: cleanPhone } : {}),
+      });
+      if (onSlotAlertCreated) {
+        onSlotAlertCreated(result);
+      } else {
+        setCreatedAlert(result);
       }
-    },
-    [
-      name,
-      email,
-      phone,
-      smsEnabled,
-      windowId,
-      notificationConsent,
-      requestedDate,
-      venueSlug,
-      partySize,
-      api,
-      onSlotAlertCreated,
-      t,
-    ]
-  );
+    } catch (err) {
+      setSubmitError(describeGuestApiError(err, t).detail);
+    } finally {
+      submittingRef.current = false;
+      setIsLoading(false);
+    }
+  };
 
   if (isFutureDate && createdAlert) {
     const windowLabel = formatSlotAlertWindow(
@@ -364,9 +390,9 @@ export function WaitlistJoinView({
 
           <Select
             label={t("bookingWidget.slotAlert.windowLabel")}
-            value={windowId}
-            onChange={(value) => setWindowId(value as (typeof SLOT_ALERT_WINDOWS)[number]["id"])}
-            options={SLOT_ALERT_WINDOWS.map((option) => ({
+            value={chosenWindow.id}
+            onChange={(value) => setWindowId(value as SlotAlertWindowId)}
+            options={windowOptions.map((option) => ({
               value: option.id,
               label: t(option.labelKey),
             }))}

@@ -966,9 +966,13 @@ export async function reopenClosureV2(
                 block: { ...target.block, startsOn: input.date, endsOn: input.date },
               }
           : target;
-        const stillClosed = stillClosedAfterReopenV2(state.stored, reopenedTarget, today);
-
         const sections = await loadSectionIndex(db, venueId);
+        const stillClosed = stillClosedAfterReopenV2(
+          state.stored,
+          reopenedTarget,
+          today,
+          sections.membership
+        );
         const stranded = findStrandedReservationsV2(
           {
             timezone: state.timezone,

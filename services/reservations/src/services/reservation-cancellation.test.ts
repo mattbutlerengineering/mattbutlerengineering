@@ -44,6 +44,8 @@ vi.mock("./database.js", async () => {
         ),
       },
       reservationEvent: { create: vi.fn() },
+      // No event: an ordinary booking.
+      reservation: { findUnique: vi.fn(async () => ({ eventId: null })) },
     },
   });
 });

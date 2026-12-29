@@ -478,3 +478,55 @@ describe("mcp write tools", () => {
     });
   });
 });
+
+describe("the move preview shows where the booking lands (#14606)", () => {
+  /** 23:00 to 00:30 on Friday 4 December 2026 in New York. */
+  const FRIDAY = {
+    id: "res-1",
+    venueId: "venue-1",
+    guestName: "Ann",
+    date: "2026-12-04",
+    startTime: "2026-12-05T04:00:00.000Z",
+    endTime: "2026-12-05T05:30:00.000Z",
+    partySize: 2,
+    tableId: "t-1",
+    notes: null,
+  };
+  const preview = async (changes: Record<string, unknown>) => {
+    const api = createMockApiClient();
+    api.venues.get.mockResolvedValue({ ianaTimezone: "America/New_York" });
+    api.reservations.get.mockResolvedValue(FRIDAY);
+    const result = await registerHandlers(api)["modify_reservation"]!({
+      venueId: "venue-1",
+      reservationId: "res-1",
+      ...changes,
+    });
+    return { result, body: body(result) };
+  };
+
+  it("gives the current and new date and times on the venue's clock", async () => {
+    const { body: shown } = await preview({ startTime: "00:30" });
+
+    expect(shown["preview"]).toMatchObject({
+      timeZone: "America/New_York",
+      current: { localDate: "2026-12-04", localStartTime: "23:00", localEndTime: "00:30" },
+      becomes: { localDate: "2026-12-05", localStartTime: "00:30", localEndTime: "02:00" },
+    });
+  });
+
+  it("names no new time when only the party changes", async () => {
+    const { body: shown } = await preview({ partySize: 4 });
+
+    expect(shown["preview"]).not.toHaveProperty("becomes");
+  });
+
+  it.each([{ startTime: "late" }, { partySize: 2 }])(
+    "refuses %o at the preview, with no token",
+    async (changes) => {
+      const { result, body: shown } = await preview(changes);
+
+      expect(result.isError).toBe(true);
+      expect(shown).not.toHaveProperty("confirmToken");
+    }
+  );
+});

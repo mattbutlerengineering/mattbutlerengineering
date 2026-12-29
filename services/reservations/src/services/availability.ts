@@ -8,6 +8,7 @@ import type {
   DateAvailability,
   AvailabilityClosure,
   BookingPaused,
+  PublicOpenHours,
   TimeWaitlistEligibleSlot,
 } from "@mbe/types";
 import {
@@ -45,7 +46,12 @@ import {
   type LoadedSnapshot,
   type SnapshotLogger,
 } from "./availability-snapshot.js";
-import { allDayClosureV2, dayNoticesV2, isWaitlistPaused } from "./availability-notices.js";
+import {
+  allDayClosureV2,
+  dayNoticesV2,
+  isWaitlistPaused,
+  openHoursV2,
+} from "./availability-notices.js";
 import { partySizeBoundsBySlot, slotKey } from "./slot-party-sizes.js";
 import { computeWaitlistEligibleTimes } from "./time-waitlist-eligibility.js";
 
@@ -480,6 +486,26 @@ async function getClosedDates(
   });
 }
 
+/** The hours the venue really keeps on each date of a range; a shut date has no windows (#14540). */
+async function getOpenHours(
+  venueId: string,
+  startDate: string,
+  endDate: string,
+  options: Pick<ListingOptions, "logger"> = {}
+): Promise<PublicOpenHours[]> {
+  const dates = rangeDates(startDate, endDate);
+  const lastDate = dates.at(-1);
+  const loaded = lastDate
+    ? await loadOrNull(venueId, startDate, lastDate, new Date(), 1, options)
+    : null;
+  if (!loaded) return [];
+
+  return dates.flatMap((date) => {
+    const windows = openHoursV2(loaded.snapshot, date, loaded.unconfigured);
+    return windows ? [{ date, windows: [...windows] }] : [];
+  });
+}
+
 /**
  * Finds the best available table for a reservation.
  */
@@ -675,6 +701,7 @@ export const availabilityService = {
   getDayAvailability,
   getAvailableDates,
   getClosedDates,
+  getOpenHours,
   findBestTable,
   findBestCombination,
   fetchConflictData,

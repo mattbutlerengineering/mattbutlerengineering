@@ -403,7 +403,7 @@ describe("ReservationsPage", () => {
 
   it("exposes accessible names for the search and date filter inputs", () => {
     renderPage();
-    expect(screen.getByLabelText("Search by guest name")).toBeDefined();
+    expect(screen.getByLabelText("Search by name, email or phone")).toBeDefined();
     expect(screen.getByLabelText("Filter by date")).toBeDefined();
   });
 
@@ -975,6 +975,22 @@ describe("ReservationsPage", () => {
       });
       renderAt("/reservations?new=true");
       expect(screen.queryByTestId("new-reservation-dialog")).toBeNull();
+    });
+
+    it("says the tables did not load instead of opening a dialog with none (#14665)", () => {
+      const refetch = vi.fn();
+      vi.mocked(useTables).mockReturnValue({
+        data: undefined,
+        isLoading: false,
+        error: new Error("boom"),
+        refetch,
+      });
+      renderAt("/reservations");
+      expect(screen.getByText("Couldn't load tables")).toBeDefined();
+
+      fireEvent.click(screen.getByRole("button", { name: "New reservation" }));
+      expect(screen.queryByTestId("new-reservation-dialog")).toBeNull();
+      expect(refetch).toHaveBeenCalledTimes(1);
     });
 
     it("closing without creating strips `new` from the URL (other params intact) and lands focus on the New reservation button", async () => {

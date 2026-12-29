@@ -1067,6 +1067,7 @@
     "welcomeNamed": "Bon retour, {{name}}",
     "loadFailed": "Impossible de charger le tableau de bord.",
     "lapsingLoadFailed": "Impossible de charger les clients inactifs.",
+    "depositsLoadFailed": "Impossible de charger les dépôts.",
     "winBackFailed": "Impossible d’envoyer l’invitation de retour.",
     "winBackUnconfirmed": "Impossible de confirmer l’invitation de retour.",
     "winBackUnconfirmedDetail": "Elle a pu atteindre le client, ou non. Si c’est le cas, un nouvel envoi est bloqué pendant une semaine.",
@@ -1437,6 +1438,19 @@
     "retry": "Réessayer",
     "showDetails": "Afficher les détails"
   },
+  "guestApiError": {
+    "network": "Connexion impossible. Vérifiez votre connexion Internet, puis réessayez.",
+    "timeout": "L’opération a pris trop de temps. Réessayez.",
+    "serverError": "Une erreur s’est produite de notre côté. Réessayez dans un instant.",
+    "rateLimited": "Trop de tentatives à la fois. Attendez une minute, puis réessayez.",
+    "conflict": "Quelqu’un vous a devancé. Choisissez une autre heure.",
+    "validationError": "Le formulaire contient une erreur. Vérifiez vos informations, puis réessayez.",
+    "badRequest": "Le formulaire contient une erreur. Vérifiez vos informations, puis réessayez.",
+    "unauthorized": "Cette page a expiré. Rechargez-la, puis réessayez.",
+    "forbidden": "Cette opération n’est pas possible en ligne. Communiquez avec l’établissement pour obtenir de l’aide.",
+    "notFound": "Introuvable. L’élément a peut-être été annulé ou modifié. Communiquez avec l’établissement pour obtenir de l’aide.",
+    "unknown": "Une erreur s’est produite. Réessayez et, si le problème persiste, communiquez avec l’établissement."
+  },
   "apiError": {
     "network": "Impossible de joindre le service de réservations. Vérifiez la connexion de l'établissement, puis réessayez.",
     "timeout": "Ça a pris trop de temps. Le service n'a pas répondu à temps; réessayez.",
@@ -1479,8 +1493,8 @@
       "CANCELLED": "Annulées"
     },
     "search": {
-      "label": "Rechercher par nom de client",
-      "placeholder": "Rechercher par nom de client..."
+      "label": "Rechercher par nom, courriel ou téléphone",
+      "placeholder": "Nom, courriel ou téléphone..."
     },
     "filterDate": "Filtrer par date",
     "newReservation": "Nouvelle réservation",
@@ -2102,6 +2116,12 @@
       "claimedHeading": "Table réclamée",
       "claim": "Réclamer la table",
       "claiming": "Réclamation en cours...",
+      "joinOpenNow": "Bonne nouvelle : une table est libre à cette heure. Revenez en arrière et choisissez l’heure pour la réserver.",
+      "joinRefused": "Vous ne pouvez plus rejoindre la liste d’attente pour cette heure. Revenez en arrière et choisissez une autre heure.",
+      "offerExpired": "Cette offre a expiré. Vous pouvez encore réserver une autre heure.",
+      "offerAlreadyClaimed": "Vous avez déjà réclamé cette table. Terminez la réservation sur l’appareil utilisé pour la réclamer. Si c’est déjà fait, tout est en ordre. Si le temps est écoulé, réservez de nouveau depuis la page de réservation.",
+      "offerGone": "Cette table n’est plus disponible. Vous pouvez encore réserver une autre heure.",
+      "offerGoneKeptPlace": "Quelqu’un d’autre a réservé cette table avant vous. Vous êtes toujours sur la liste d’attente, et nous vous enverrons un texto si une autre se libère à cette heure.",
       "claimFailedTitle": "Offre indisponible",
       "leaveFailedTitle": "Impossible de quitter la liste d’attente",
       "leave": "Quitter la liste d’attente",
@@ -2111,10 +2131,12 @@
       "heading": "M’avertir si une table se libère",
       "prompt": "Recevez une alerte si une annulation libère une table le {{date}}.",
       "windowLabel": "Plage horaire préférée",
+      "windowDay": "Déjeuner ou dîner (avant 17 h)",
       "windowEarly": "Début de soirée (17 h – 19 h)",
       "windowPrime": "Souper principal (19 h – 21 h)",
       "windowLate": "Fin de soirée (21 h – 23 h)",
       "windowAny": "N’importe quelle heure en soirée (17 h – 23 h)",
+      "windowAllDay": "N’importe quelle heure ce jour-là",
       "email": "Courriel",
       "emailPlaceholder": "vous@exemple.com",
       "phoneOptional": "Téléphone (facultatif)",
@@ -2322,6 +2344,8 @@
     "expiredDescription": "Les liens de réservation cessent de fonctionner après un certain temps. Communiquez avec le restaurant, qui vous aidera avec votre réservation.",
     "invalidHeading": "Ce lien ne peut pas être utilisé",
     "invalidDescription": "Il a peut-être déjà été utilisé ou copié de façon incomplète. Ouvrez le lien de votre plus récent courriel de confirmation, ou communiquez avec le restaurant.",
+    "staleTitle": "Impossible d’actualiser votre réservation",
+    "staleBody": "Certains détails ci-dessous ne sont peut-être plus à jour. Vérifiez votre connexion et réessayez.",
     "errorHeading": "Une erreur s'est produite",
     "errorDescription": "Nous n'avons pas pu charger votre réservation. Vérifiez votre connexion et réessayez.",
     "fallbackTitle": "Votre réservation",
@@ -2354,6 +2378,8 @@
     "call": "Appeler {{venue}}",
     "cancel": "Annuler la réservation",
     "cancelled": "Cette réservation a été annulée.",
+    "over": "Cette réservation est terminée.",
+    "bookAgain": "Réserver à nouveau",
     "change": {
       "title": "Modifier votre réservation",
       "cancel": "Annuler",
@@ -2366,6 +2392,7 @@
         "SLOT_UNAVAILABLE": "Cette heure vient d'être prise. Votre réservation initiale est inchangée; choisissez une autre heure.",
         "HOLD_EXPIRED": "Votre réservation temporaire a expiré. Votre réservation initiale est inchangée; choisissez à nouveau une heure.",
         "PARTY_SIZE_DEPOSIT_HELD": "Cette réservation comporte un dépôt; le nombre de personnes ne peut pas être modifié en ligne. Veuillez communiquer avec l'établissement.",
+        "DEPOSIT_WOULD_EXPIRE": "Le dépôt sur votre carte expirerait avant cette date; vous ne pouvez donc pas déplacer la réservation en ligne. Veuillez communiquer avec l'établissement, ou annuler et réserver de nouveau.",
         "MODIFICATION_CUTOFF": "Il est trop tard pour modifier votre réservation en ligne. Veuillez communiquer avec l'établissement.",
         "PARTY_SIZE_CHANGE_TOO_LARGE": "Cette modification du nombre de personnes est trop importante pour être faite en ligne. Veuillez communiquer avec l'établissement.",
         "UNKNOWN": "Impossible de modifier votre réservation. Votre réservation initiale est inchangée; veuillez réessayer."
@@ -2482,6 +2509,7 @@
         "lastUsed": "Dernière utilisation {{date}}",
         "neverUsed": "Jamais utilisé",
         "expires": "Expire le {{date}}",
+        "expired": "Expirée le {{date}}",
         "neverExpires": "Aucune expiration",
         "revoke": "Révoquer",
         "revokeNamed": "Révoquer {{label}}",
@@ -2557,7 +2585,10 @@
     "declineNoteLabel": "Note pour l’établissement (facultatif)",
     "declineNotePlaceholder": "Indiquez si vous souhaitez une autre heure, date ou configuration…",
     "declineCancel": "Annuler",
-    "declineConfirm": "Envoyer la réponse",
+    "declineConfirm": "Refuser la proposition",
+    "requestChanges": "Demander des changements",
+    "changesRequestedHeading": "Changements demandés",
+    "changesRequestedDescription": "L’établissement a reçu votre demande et peut vous envoyer une proposition révisée. Elle comportera un nouveau lien; celui-ci est fermé.",
     "declining": "Envoi…",
     "summaryVenue": "Établissement",
     "summaryDate": "Date",
@@ -2688,6 +2719,7 @@
     "guestDocumentTitle": "Page introuvable - {{brand}}"
   },
   "chat": {
+    "deleteFailed": "Clavardage non supprimé.",
     "title": "Clavardage",
     "welcome": {
       "title": "Comment puis-je vous aider ce soir?",
@@ -3040,7 +3072,9 @@
       "failed": "Impossible d’annuler cette modification. Réessayez.",
       "expired": "Le délai pour annuler cette modification est expiré.",
       "alreadyUndone": "Cette modification a déjà été annulée.",
-      "notUndoable": "Cette modification ne peut pas être annulée depuis le clavardage."
+      "notUndoable": "Cette modification ne peut pas être annulée depuis le clavardage.",
+      "changedSince": "Quelqu'un l'a modifié depuis, on ne peut donc pas annuler. Vérifiez son état actuel.",
+      "guestsTold": "Les clients ont déjà été avertis, on ne peut donc pas annuler. Pour revenir en arrière, faites une nouvelle modification et avertissez-les."
     },
     "presence": {
       "working": "L’agent travaille",
@@ -3897,6 +3931,7 @@
       "personMe": "Moi seulement",
       "rangeLabel": "Faites entre",
       "rangePlaceholder": "Toutes les dates",
+      "rangeClear": "Effacer les dates",
       "entry": {
         "range": "du {{from}} au {{to}}",
         "onward": "à partir du {{from}}",
@@ -5500,7 +5535,22 @@
       "confirmDraft": "Confirmer le brouillon",
       "replyPreview": "Aperçu de la réponse",
       "replyHint": "Modifiez le texte. Rien n'est enregistré avant votre confirmation.",
-      "updateError": "Impossible de mettre à jour ce dossier."
+      "updateError": "Impossible de mettre à jour ce dossier.",
+      "events": {
+        "created": "Réservée",
+        "statusChanged": "Changement de statut",
+        "moved": "Déplacée",
+        "updated": "Détails modifiés",
+        "depositTransition": "Dépôt mis à jour",
+        "transitionRejected": "Changement refusé",
+        "guestSignal": "Le client a envoyé un message"
+      },
+      "waitlistStatus": {
+        "waiting": "En attente",
+        "seated": "Installé",
+        "expired": "Expiré",
+        "cancelled": "Annulé"
+      }
     }
   },
   "night": {
@@ -5630,14 +5680,6 @@
       "title": "Apparence",
       "description": "Contrôlez l'apparence de l'application."
     },
-    "notifications": {
-      "title": "Notifications",
-      "description": "Choisissez les mises à jour que vous souhaitez recevoir.",
-      "email": "Notifications par courriel",
-      "emailHint": "Recevez les mises à jour et alertes importantes par courriel",
-      "marketing": "Courriels promotionnels",
-      "marketingHint": "Recevez des nouvelles, des mises à jour et du contenu promotionnel"
-    },
     "venue": {
       "title": "Établissement",
       "description": "Gérez les jours et les heures où votre établissement accepte les réservations."
@@ -5688,7 +5730,7 @@
       "confirmationLabel": "Envoyer les courriels de confirmation",
       "confirmationHint": "Envoie une confirmation avec une invitation de calendrier lorsqu'un client réserve en ligne, réserve de nouveau ou change l'heure de sa réservation.",
       "reminderLabel": "Envoyer les courriels de rappel",
-      "reminderHint": "Les réservations faites dans votre module de réservation ou par le personnel ne reçoivent pas encore de rappels. Un client qui change l’heure de sa réservation peut en recevoir 24 heures et 2 heures avant. Les rappels exigent une adresse courriel : les clients avec seulement un téléphone n’en reçoivent aucun. Cet interrupteur ne touche que les courriels, pas les rappels par SMS.",
+      "reminderHint": "Les clients qui réservent dans votre module de réservation reçoivent un rappel 24 heures et 2 heures avant. Les réservations faites par le personnel n’en reçoivent pas encore, sauf si le client change lui-même l’heure. Les rappels exigent une adresse courriel : les clients avec seulement un téléphone n’en reçoivent aucun. Cet interrupteur ne touche que les courriels, pas les rappels par SMS.",
       "saved": "Paramètres de courriels enregistrés.",
       "postVisitLabel": "Envoyer les courriels d’avis après la visite",
       "postVisitHint": "Remercie les clients et leur demande un avis privé après que vous avez marqué leur réservation comme terminée. Une adresse courriel est requise, et les clients qui ont refusé les courriels promotionnels n’en reçoivent aucun.",
@@ -5806,6 +5848,7 @@
       "lastUsed": "Dernière utilisation : {{date}}",
       "neverUsed": "Jamais utilisé",
       "expires": "Expire le {{date}}",
+      "expired": "Expiré le {{date}}",
       "neverExpires": "N'expire jamais",
       "revoke": "Révoquer",
       "revokeNamed": "Révoquer {{name}}",
@@ -6606,6 +6649,7 @@
       "NEW": "Nouvelle",
       "PROPOSED": "Proposée",
       "ACCEPTED": "Acceptée",
+      "CHANGES_REQUESTED": "Changements demandés",
       "DECLINED": "Refusée",
       "EXPIRED": "Expirée"
     },
@@ -6686,6 +6730,7 @@
         "DRAFT": "Brouillon",
         "SENT": "Envoyée",
         "ACCEPTED": "Acceptée",
+        "CHANGES_REQUESTED": "Changements demandés",
         "DECLINED": "Refusée",
         "EXPIRED": "Expirée"
       },
@@ -6738,6 +6783,7 @@
     "guestSaveFailed": "Impossible d'enregistrer l'invité",
     "regularsUpdateFailed": "Le club des habitués n'a pas été mis à jour",
     "regularsLoadFailed": "Impossible de charger le club des habitués",
+    "tablesLoadFailed": "Impossible de charger les tables",
     "proposalShort": "Moins de places que d'invités",
     "proposalNotEmailed": "Client non avisé",
     "proposalLinkFailed": "Impossible de créer la proposition",

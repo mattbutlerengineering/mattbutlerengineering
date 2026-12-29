@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeAll, afterAll, afterEach } from "vitest";
 import type { FastifyInstance } from "fastify";
+import type * as RialtoCatalog from "@mbe/rialto-catalog/catalog";
 
 // Must mock before importing buildApp
 vi.mock("ai", () => ({
@@ -32,10 +33,25 @@ vi.mock("../services/gen-spend-ceiling.js", async (importActual) => {
   };
 });
 
-vi.mock("@mbe/rialto-catalog/catalog", () => ({
-  catalog: {
-    prompt: vi.fn(() => "mock system prompt"),
-  },
+// The real validator: the route decides what is cacheable with it.
+vi.mock("@mbe/rialto-catalog/catalog", async (importActual) => {
+  const { catalog } = await importActual<typeof RialtoCatalog>();
+  return {
+    catalog: {
+      prompt: vi.fn(() => "mock system prompt"),
+      validate: (spec: unknown) => catalog.validate(spec),
+    },
+  };
+});
+
+// In-memory spec cache; the real one is Postgres-backed.
+const specCache = vi.hoisted(() => new Map<string, unknown[]>());
+vi.mock("../services/gen-spec-cache.js", async (importActual) => ({
+  ...(await importActual<Record<string, unknown>>()),
+  getCachedSpec: vi.fn(async (key: string) => specCache.get(key) ?? null),
+  putCachedSpec: vi.fn(async (key: string, lines: unknown[]) => {
+    specCache.set(key, lines);
+  }),
 }));
 
 vi.mock("@mbe/auth/fastify", () => ({
@@ -118,6 +134,7 @@ describe("POST /api/gen/ui", () => {
 
   afterEach(() => {
     vi.clearAllMocks();
+    specCache.clear();
   });
 
   // Regression test for #5711: apps/gen's usePlaygroundSession streams from
@@ -745,6 +762,66 @@ describe("POST /api/gen/ui", () => {
 
       expect(codes.slice(0, GEN_UI_RATE_LIMIT_MAX)).not.toContain(429);
       expect(codes.at(-1)).toBe(429);
+    });
+  });
+
+  describe("spec cache", () => {
+    const postTwice = async (elements: unknown[]) => {
+      vi.mocked(streamText).mockImplementation(
+        () =>
+          ({
+            fullStream: mockAsyncIterable([
+              {
+                type: "tool-call",
+                toolCallId: "t1",
+                toolName: "render_component",
+                input: { elements },
+              },
+            ]),
+            usage: Promise.resolve({ inputTokens: 5, outputTokens: 3 }),
+            providerMetadata: Promise.resolve({}),
+          }) as never
+      );
+      // Its own user: these posts would otherwise eat the other tests' rate limit.
+      const { requireAuth } = await import("@mbe/auth/fastify");
+      const post = () => {
+        vi.mocked(requireAuth).mockImplementationOnce(async (req) => {
+          (req as { user?: { id: string } }).user = { id: "cache-user" };
+        });
+        return app.inject({
+          method: "POST",
+          url: "/api/gen/ui",
+          payload: { prompt: "Sales dashboard" },
+        });
+      };
+      await post();
+      await post();
+      const modelCalls = vi.mocked(streamText).mock.calls.length;
+      vi.mocked(streamText).mockReset();
+      return modelCalls;
+    };
+
+    it.each([
+      ["an unknown component", [{ key: "chart", type: "LineChart", props: {} }]],
+      [
+        "an unknown component under a valid root",
+        [
+          { key: "root", type: "Card", props: {} },
+          { key: "chart", parentKey: "root", type: "LineChart", props: {} },
+        ],
+      ],
+    ])("does not replay a spec with %s", async (_name, elements) => {
+      expect(await postTwice(elements)).toBe(2);
+      expect(specCache.size).toBe(0);
+    });
+
+    it("replays a catalog-valid spec without calling the model again", async () => {
+      const modelCalls = await postTwice([
+        { key: "root", type: "Card", props: {} },
+        { key: "body", parentKey: "root", type: "Text", props: {} },
+      ]);
+
+      expect(modelCalls).toBe(1);
     });
   });
 });

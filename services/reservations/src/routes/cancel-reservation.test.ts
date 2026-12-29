@@ -279,6 +279,30 @@ describe("DELETE /public/v1/reservations/manage", () => {
     expect(response.json().code).toBe("RESERVATION_ALREADY_CANCELLED");
   });
 
+  it("returns 409 once the booking's end time has passed (#14648)", async () => {
+    const token = generateManageToken("res_1", "jane@example.com");
+    vi.mocked(reservationService.getById).mockResolvedValueOnce({
+      ...mockReservation,
+      status: "CONFIRMED",
+      startTime: new Date(Date.now() - 3 * 60 * 60 * 1000).toISOString(),
+      endTime: new Date(Date.now() - 60 * 60 * 1000).toISOString(),
+    } as never);
+
+    const response = await app.inject({
+      method: "DELETE",
+      // Its own address: the suite is close to the route's limit of ten a minute.
+      remoteAddress: "10.0.0.9",
+      url: `/public/v1/reservations/manage?token=${token}`,
+    });
+
+    expect(response.statusCode).toBe(409);
+    expect(response.json()).toMatchObject({
+      code: "RESERVATION_OVER",
+      detail: "This reservation is over. To come again, make a new booking.",
+    });
+    expect(reservationService.update).not.toHaveBeenCalled();
+  });
+
   it("returns 409 when reservation is completed", async () => {
     const token = generateManageToken("res_1", "jane@example.com");
 
