@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Badge, Button, Text } from "@mattbutlerengineering/rialto";
 import type { AgentAutonomyLevel, AgentAutonomyTaskType } from "@mbe/api-client";
@@ -36,6 +37,17 @@ export function ChatScopePopover({ onOpenSettings }: ChatScopePopoverProps) {
   const loadFailure =
     notesQuery.error && !notesQuery.data ? describeApiError(notesQuery.error, t) : null;
   const deleteNote = useDeleteAgentMemoryNote();
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+
+  async function handleDelete(id: string) {
+    if (!selectedVenueId) return;
+    setDeleteError(null);
+    try {
+      await deleteNote.mutateAsync({ venueId: selectedVenueId, id });
+    } catch (err) {
+      setDeleteError(describeApiError(err, t).detail);
+    }
+  }
 
   return (
     <div className={styles.root}>
@@ -95,16 +107,18 @@ export function ChatScopePopover({ onOpenSettings }: ChatScopePopoverProps) {
                   variant="ghost"
                   aria-label={t("chat.scope.removeNote", { note: note.content })}
                   disabled={deleteNote.isPending || !selectedVenueId}
-                  onClick={() => {
-                    if (!selectedVenueId) return;
-                    void deleteNote.mutateAsync({ venueId: selectedVenueId, id: note.id });
-                  }}
+                  onClick={() => void handleDelete(note.id)}
                 >
                   {t("settings.memory.delete")}
                 </Button>
               </li>
             ))}
           </ul>
+        )}
+        {deleteError && (
+          <Text variant="caption" role="alert" className={styles.error}>
+            {deleteError}
+          </Text>
         )}
       </div>
     </div>

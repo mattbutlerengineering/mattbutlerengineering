@@ -84,6 +84,25 @@ describe("createQueryHook — no connection (#14688)", () => {
     expect(result.current).toMatchObject({ data: ["item1"], error: null });
   });
 
+  it("never passes the previous search's rows off as the new one's", async () => {
+    const useSearch = createQueryHook<string[], { search: string }>({
+      key: "search",
+      fetcher: async (params) => [params?.search ?? ""],
+      keepPreviousData: true,
+    });
+    const { result, rerender } = renderHook((props) => useSearch(props), {
+      wrapper: createWrapper(),
+      initialProps: { search: "ana" },
+    });
+    await waitFor(() => expect(result.current.data).toEqual(["ana"]));
+
+    act(() => onlineManager.setOnline(false));
+    rerender({ search: "ben" });
+
+    expect(result.current.data).toBeUndefined();
+    expect(describeApiError(result.current.error).category).toBe("network");
+  });
+
   it("reports nothing for a read that is switched off", () => {
     onlineManager.setOnline(false);
     const useItems = createQueryHook({ key: "items", fetcher: async () => ["item1"] });

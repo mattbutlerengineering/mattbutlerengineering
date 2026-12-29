@@ -78,7 +78,10 @@ export function createQueryHook<TData, TParams = undefined, TResult = TData>(
         : {}),
     } as UseQueryOptions<TData, Error, TData, readonly unknown[]>;
 
-    const query = useQuery(queryOptions);
+    const read = useQuery(queryOptions);
+    // The previous key's rows stand in only while the new ones are on their way; with no
+    // connection they are not, and would pass for the answer.
+    const query = read.isPaused && read.isPlaceholderData ? { ...read, data: undefined } : read;
 
     const data = select !== undefined ? select(query.data) : (query.data as unknown as TResult);
 
