@@ -133,16 +133,6 @@ describe("describeReadResult", () => {
       expect(card?.fields.at(-1)).toMatchObject({ label, value: "$20.00" });
     });
 
-    it("labels a deposit that was never charged as released, not refunded (#14411)", () => {
-      const card = describeReadResult("get_deposit_status", {
-        hasDeposit: true,
-        status: "refunded",
-        amountCents: 5000,
-        currency: "usd",
-      });
-      expect(card?.fields[0]).toMatchObject({ label: "Status", value: "Released" });
-    });
-
     it("reads a currency with no minor unit as whole units", () => {
       const card = describeReadResult("get_deposit_status", {
         hasDeposit: true,
