@@ -7,11 +7,15 @@ import {
   type RecoveryCaseTimingDeltas,
   type UpdateRecoveryCaseBody,
 } from "@mbe/types";
+import { currentServiceDateV2 } from "@mbe/availability";
 import type { Prisma, PrismaClient } from "../generated/prisma/index.js";
+import { loadHours } from "./current-service-day.js";
 import { prisma } from "./database.js";
+import { normalizeGuestPhone } from "./guest-phone.js";
 import { inVenueTransaction } from "./in-venue-transaction.js";
 import { actedViaFrom } from "./reservation-events.js";
 import { venueLocalDateString } from "./slot-rules.js";
+import { getPhoneCountry } from "./venue-phone-country.js";
 
 const MS_PER_MINUTE = 60_000;
 const WAITLIST_LOWER_PAD_MS = 14 * 60 * MS_PER_MINUTE;
@@ -169,6 +173,32 @@ async function loadSittingEvents(
 }
 
 /**
+ * The entries of the booking's guest, however the phone was typed, on the booking's service day:
+ * one made after midnight belongs to the night that is still running (ADR-029).
+ */
+async function sameGuestThatDay<T extends { guestPhone: string; createdAt: Date }>(
+  tx: Prisma.TransactionClient,
+  entries: readonly T[],
+  booking: { venueId: string; guestPhone: string | null; serviceDate: string; ianaTimezone: string }
+): Promise<T[]> {
+  if (entries.length === 0) return [];
+  const { venueId, serviceDate, ianaTimezone } = booking;
+  const country = await getPhoneCountry(tx, venueId);
+  const phone = normalizeGuestPhone(booking.guestPhone, country);
+  const sameGuest = entries.filter(
+    (entry) => phone !== null && normalizeGuestPhone(entry.guestPhone, country) === phone
+  );
+  if (sameGuest.length === 0) return [];
+  const hours = await loadHours(venueId, sameGuest[0]!.createdAt, undefined, tx);
+  return sameGuest.filter(({ createdAt }) => {
+    const day = hours
+      ? currentServiceDateV2(hours, createdAt)
+      : venueLocalDateString(createdAt, ianaTimezone);
+    return day === serviceDate;
+  });
+}
+
+/**
  * Deterministically assembles the night-of audit snapshot inside the caller's
  * venue-scoped transaction (RLS enforced). Carries zero guest PII (no name,
  * email, or phone). Missing optional records yield `null` or empty arrays.
@@ -289,7 +319,6 @@ export async function assembleRecoveryEvidence(
       ? tx.waitlistEntry.findMany({
           where: {
             venueId: input.venueId,
-            guestPhone: reservation.guestPhone,
             createdAt: {
               gte: new Date(reservation.date.getTime() - WAITLIST_LOWER_PAD_MS),
               lt: new Date(reservation.date.getTime() + WAITLIST_UPPER_PAD_MS),
@@ -298,6 +327,7 @@ export async function assembleRecoveryEvidence(
           orderBy: [{ createdAt: "asc" }, { id: "asc" }],
           select: {
             id: true,
+            guestPhone: true,
             status: true,
             partySize: true,
             position: true,
@@ -310,9 +340,12 @@ export async function assembleRecoveryEvidence(
       : Promise.resolve([]),
   ]);
 
-  const waitlistEntries = waitlistCandidates.filter(
-    (entry) => venueLocalDateString(entry.createdAt, ianaTimezone) === serviceDate
-  );
+  const waitlistEntries = await sameGuestThatDay(tx, waitlistCandidates, {
+    venueId: input.venueId,
+    guestPhone: reservation.guestPhone,
+    serviceDate,
+    ianaTimezone,
+  });
 
   const feedbackRow =
     feedbackSnapshot ??

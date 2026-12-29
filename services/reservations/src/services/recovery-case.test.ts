@@ -1,10 +1,14 @@
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { PrismaClient } from "../generated/prisma/index.js";
 import {
   assembleRecoveryEvidence,
   createRecoveryCaseService,
   summarizeFeedbackForRecoveryCase,
 } from "./recovery-case.js";
+
+const { loadHours } = vi.hoisted(() => ({ loadHours: vi.fn() }));
+vi.mock("./current-service-day.js", () => ({ loadHours }));
+beforeEach(() => loadHours.mockResolvedValue(null));
 
 const NOW = new Date("2026-12-25T04:00:00.000Z");
 
@@ -63,7 +67,26 @@ function makeFakeClient(opts: {
       findMany: vi.fn(async () => opts.tableEvents ?? []),
     },
     waitlistEntry: {
-      findMany: vi.fn(async () => opts.waitlistEntries ?? []),
+      findMany: vi.fn(async ({ where }: { where: { guestPhone?: string } }) =>
+        (opts.waitlistEntries ?? []).filter(
+          (e) => !where.guestPhone || (e as { guestPhone: string }).guestPhone === where.guestPhone
+        )
+      ),
+    },
+    venue: {
+      findUnique: vi.fn(async () => ({
+        settings: {
+          profile: {
+            address: {
+              line1: "1 Main St",
+              city: "Los Angeles",
+              region: "CA",
+              postalCode: "90001",
+              country: "US",
+            },
+          },
+        },
+      })),
     },
     guestFeedback: {
       findUnique: vi.fn(async () => opts.feedback ?? null),
@@ -170,6 +193,7 @@ describe("assembleRecoveryEvidence", () => {
       waitlistEntries: [
         {
           id: "wl_same_day",
+          guestPhone: "+15551234567",
           status: "seated",
           partySize: 4,
           position: 2,
@@ -180,6 +204,7 @@ describe("assembleRecoveryEvidence", () => {
         },
         {
           id: "wl_prev_day",
+          guestPhone: "+15551234567",
           status: "expired",
           partySize: 4,
           position: 1,
@@ -219,6 +244,74 @@ describe("assembleRecoveryEvidence", () => {
     expect(result.snapshot.reservation?.tableName).toBe("T12");
     expect(result.snapshot.feedback?.rating).toBe(2);
     expect(JSON.stringify(result.snapshot)).not.toContain("+15551234567");
+  });
+
+  describe("the guest's waitlist entries (#14921)", () => {
+    const entry = (id: string, createdAt: string, guestPhone = "+14155550123") => ({
+      id,
+      guestPhone,
+      status: "seated",
+      partySize: 4,
+      position: 1,
+      estimatedWaitMinutes: 20,
+      notifiedAt: null,
+      expiresAt: null,
+      createdAt: new Date(createdAt),
+    });
+    const entriesOf = async (guestPhone: string, waitlistEntries: unknown[]) => {
+      const { tx } = makeFakeClient({
+        reservation: { ...BASE_RESERVATION, guestPhone },
+        waitlistEntries,
+      });
+      const { snapshot } = await assembleRecoveryEvidence(tx as never, {
+        venueId: "venue_a",
+        reservationId: "res_1",
+        now: NOW,
+      });
+      return snapshot.waitlistEntries.map((w) => w.id);
+    };
+
+    it("counts one made after midnight on the night that was still running", async () => {
+      // 6 PM to 2 AM, every day.
+      loadHours.mockResolvedValue({
+        timezone: "America/Los_Angeles",
+        config: {
+          venueServices: [{ id: "dinner", name: "Dinner", position: 0 }],
+          weeklySchedules: [{ id: "regular", name: "Regular", isDefault: true }],
+          weeklyScheduleServices: Array.from({ length: 7 }, (_, weekday) => ({
+            id: `dinner-${weekday}`,
+            weeklyScheduleId: "regular",
+            venueServiceId: "dinner",
+            weekday,
+            opensAt: 1080,
+            lastSeatingAt: 1500,
+            closesAt: 1560,
+            seating: { version: 1, interval: 30 },
+            bookingTypes: ["online"],
+          })),
+          dateExceptions: [],
+          availabilityBlocks: [],
+          availabilityBlockTables: [],
+        },
+        sectionMembership: new Map(),
+      });
+
+      expect(
+        await entriesOf("+14155550123", [
+          entry("night_before", "2026-12-24T08:10:00.000Z"), // Dec 24, 12:10 AM
+          entry("same_night", "2026-12-25T08:10:00.000Z"), // Dec 25, 12:10 AM
+        ])
+      ).toEqual(["same_night"]);
+    });
+
+    it("finds one whose phone was typed differently, and nobody else's", async () => {
+      expect(
+        await entriesOf("(415) 555-0123", [
+          entry("same_guest", "2026-12-25T01:55:00.000Z"),
+          entry("someone_else", "2026-12-25T01:55:00.000Z", "+14155550199"),
+        ])
+      ).toEqual(["same_guest"]);
+    });
   });
 
   it("finds when a joined party left, though clearing a table names no booking (#14371)", async () => {
