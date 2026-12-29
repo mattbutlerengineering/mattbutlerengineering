@@ -175,7 +175,11 @@ export function ReservationsPage() {
     searchQuery,
   });
 
-  const { data: tables, isLoading: tablesLoading } = useTables({
+  const {
+    data: tables,
+    error: tablesError,
+    refetch: refetchTables,
+  } = useTables({
     venueId: selectedVenueId ?? undefined,
     enabled: !!selectedVenueId,
   });
@@ -183,6 +187,12 @@ export function ReservationsPage() {
     () => new Map((tables ?? []).map((table) => [table.id, table])),
     [tables]
   );
+  const tablesFailure = tablesError ? describeApiError(tablesError) : null;
+  // The dialog needs the tables, so asking for it is also another try at reading them (#14665).
+  const openNewReservation = () => {
+    setShowNewReservationDialog(true);
+    if (tablesError && !tables) void refetchTables();
+  };
   const { mutateAsync: createReservation } = useCreateReservation();
   const isPhone = useViewport() === "phone";
   const tableNameFor = useCallback(
@@ -287,12 +297,23 @@ export function ReservationsPage() {
             variant="primary"
             size="sm"
             className={styles.newReservation}
-            onClick={() => setShowNewReservationDialog(true)}
+            onClick={openNewReservation}
             disabled={!selectedVenueId}
           >
             {t("reservations.newReservation")}
           </Button>
         </div>
+
+        {tablesFailure && (
+          <div className={styles.banner}>
+            <ErrorRetryBanner
+              title={t("alertTitle.tablesLoadFailed")}
+              error={tablesFailure.detail}
+              details={tablesFailure.raw}
+              onRetry={() => void refetchTables()}
+            />
+          </div>
+        )}
 
         {errorDescription && (
           <div className={styles.banner}>
@@ -319,11 +340,7 @@ export function ReservationsPage() {
             heading={t("reservations.emptyDay.heading", { date: dateLabel })}
             description={t("reservations.emptyDay.description")}
             action={
-              <Button
-                variant="secondary"
-                onClick={() => setShowNewReservationDialog(true)}
-                disabled={!selectedVenueId}
-              >
+              <Button variant="secondary" onClick={openNewReservation} disabled={!selectedVenueId}>
                 {t("reservations.newReservation")}
               </Button>
             }
@@ -422,9 +439,9 @@ export function ReservationsPage() {
       </div>
 
       {/* The dialog seeds its table from `tables` once, at mount — a URL-open must not race the query. */}
-      {(intent.newReservation || showNewReservationDialog) && selectedVenueId && !tablesLoading && (
+      {(intent.newReservation || showNewReservationDialog) && selectedVenueId && tables && (
         <NewReservationDialog
-          tables={tables ?? []}
+          tables={tables}
           venueId={selectedVenueId}
           defaultDate={selectedDate}
           reservations={data}

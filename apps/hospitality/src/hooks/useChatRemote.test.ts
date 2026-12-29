@@ -1,7 +1,9 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { createApiClient } from "@mbe/api-client";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { renderHook } from "@testing-library/react";
+import { createElement, type ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createChatRemote, useChatRemote } from "./useChatRemote.js";
 
@@ -142,7 +144,9 @@ describe("createChatRemote", () => {
 
 describe("useChatRemote", () => {
   it("follows the selected venue", () => {
-    const { result } = renderHook(() => useChatRemote());
+    const wrapper = ({ children }: { children: ReactNode }) =>
+      createElement(QueryClientProvider, { client: new QueryClient() }, children);
+    const { result } = renderHook(() => useChatRemote(), { wrapper });
     expect(result.current).toBeDefined();
   });
 });

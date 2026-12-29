@@ -286,6 +286,62 @@ describe("engine-v2", () => {
     expect(overlap.by.map((b) => b.ruleId)).toEqual(["exc-day"]);
   });
 
+  describe("a section and its tables (#14675)", () => {
+    const base = {
+      startsOn: "2026-11-05",
+      endsOn: "2026-11-05",
+      repeatWeekdays: [],
+      excludedDates: [],
+      window: null,
+      source: "manual" as const,
+    };
+    const patio: AvailabilityBlock = {
+      ...base,
+      id: "blk-patio",
+      targetKind: "section",
+      sectionId: "patio",
+    };
+    const tables = (...tableIds: string[]): AvailabilityBlock => ({
+      ...base,
+      id: "blk-tables",
+      targetKind: "table",
+      tableIds,
+    });
+    const membership = new Map([["patio", ["p1", "p2"]]]);
+    const afterReopening = (
+      target: AvailabilityBlock,
+      other: AvailabilityBlock,
+      members?: ReadonlyMap<string, readonly string[]>
+    ) =>
+      stillClosedAfterReopenV2(
+        { dateExceptions: [], availabilityBlocks: [target, other] },
+        { kind: "block", block: target },
+        "2026-11-01",
+        members
+      );
+
+    it("a blocked table elsewhere does not keep a reopened section closed", () => {
+      expect(afterReopening(patio, tables("bar"), membership)).toEqual({
+        everyDate: false,
+        by: [],
+      });
+      expect(afterReopening(patio, tables("bar"))).toEqual({ everyDate: false, by: [] });
+    });
+
+    it("one blocked table of the section does not keep all of it closed", () => {
+      expect(afterReopening(patio, tables("p1"), membership).everyDate).toBe(false);
+    });
+
+    it("a block on every table of the section keeps it closed", () => {
+      expect(afterReopening(patio, tables("p1", "p2", "bar"), membership).everyDate).toBe(true);
+    });
+
+    it("a closed section keeps its own table closed, and no other", () => {
+      expect(afterReopening(tables("p1"), patio, membership).everyDate).toBe(true);
+      expect(afterReopening(tables("bar"), patio, membership).everyDate).toBe(false);
+    });
+  });
+
   it("applies per-service partyRange and durationRules in V2 pipeline and slot listing (#12842)", () => {
     const config = baseConfig({
       weeklyScheduleServices: [0, 1, 2, 3, 4, 5, 6].map((weekday) => ({

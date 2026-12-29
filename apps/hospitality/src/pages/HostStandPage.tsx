@@ -604,6 +604,8 @@ export function HostStandPage() {
 
   const queries = [plans, tables, waitlist, reservations];
   const failed = queries.find((q) => q.error);
+  // Until both are read, "no table fits" would be a guess.
+  const tablesKnown = plans.data !== undefined && tables.data !== undefined;
   const loading = queries.some((q) => q.isLoading && q.data === undefined);
 
   const header = (
@@ -686,25 +688,30 @@ export function HostStandPage() {
                 />
               </>
             ) : (
-              <EmptyState
-                heading={t("hostStand.noPlan.heading")}
-                description={t("hostStand.noPlan.description")}
-                action={
-                  <Link to="/floor-plans" className={styles.link}>
-                    {t("hostStand.noPlan.action")}
-                  </Link>
-                }
-              />
+              plans.data &&
+              tables.data && (
+                <EmptyState
+                  heading={t("hostStand.noPlan.heading")}
+                  description={t("hostStand.noPlan.description")}
+                  action={
+                    <Link to="/floor-plans" className={styles.link}>
+                      {t("hostStand.noPlan.action")}
+                    </Link>
+                  }
+                />
+              )
             )}
           </div>
           <HostStandPanel
             now={now}
-            waitlist={waitlist.data ?? []}
-            reservations={reservations.data ?? []}
-            onSeatDragStart={(entry, pointer) => seatDrag.start(entry, pointer)}
+            waitlist={waitlist.data}
+            reservations={reservations.data}
+            onSeatDragStart={
+              tablesKnown ? (entry, pointer) => seatDrag.start(entry, pointer) : undefined
+            }
             tables={planTables}
-            onSeatAt={handleDrop}
-            onPickUp={pick.pickUp}
+            onSeatAt={tablesKnown ? handleDrop : undefined}
+            onPickUp={tablesKnown ? pick.pickUp : undefined}
             pickedEntryId={pick.pickedEntryId}
             selectedPartyId={activePartyId}
             onSelectParty={setSelectedParty}
