@@ -163,4 +163,17 @@ export default [
       "mbe-local/no-fixed-sleep-in-integration-test": "error",
     },
   },
+  // problem-details.test.ts and users-edge-cases.test.ts set process.env.AUTH_AUTHORITY/
+  // AUTH_AUDIENCE in beforeAll with no afterAll cleanup — harmless under vitest's default
+  // per-file isolation, but it would leak into the next test file the moment isolate:false
+  // is set for this package (as it already is for services/reservations and services/agent).
+  // Scoped to services/users: a repo-wide sweep found the same uncleaned-direct-assignment
+  // shape pre-existing elsewhere (e.g. services/agent/src/routes/webhooks.test.ts's
+  // GITHUB_TOKEN), out of scope for this fix and not yet audited for isolate safety.
+  {
+    files: ["services/users/**/*.test.ts"],
+    rules: {
+      "mbe-local/no-unrestored-env-mutation": "error",
+    },
+  },
 ];
