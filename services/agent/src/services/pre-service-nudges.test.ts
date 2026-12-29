@@ -83,6 +83,30 @@ describe("computePreServiceNudges", () => {
     ]);
   });
 
+  it("adds up bookings less than a pacing window apart wherever the window starts", () => {
+    const result = computePreServiceNudges({
+      ...quiet,
+      now: BEFORE_SERVICE,
+      reservations: [
+        booking({ startTime: "2026-12-19T18:00:00.000Z", partySize: 12 }),
+        booking({ startTime: "2026-12-19T17:45:00.000Z", partySize: 12 }),
+      ],
+    });
+    expect(result.nudges.map((n) => [n.signal, n.count])).toEqual([["overbooking", 4]]);
+  });
+
+  it("keeps bookings a whole pacing window apart separate", () => {
+    const result = computePreServiceNudges({
+      ...quiet,
+      now: BEFORE_SERVICE,
+      reservations: [
+        booking({ startTime: "2026-12-19T17:00:00.000Z", partySize: 12 }),
+        booking({ startTime: "2026-12-19T18:00:00.000Z", partySize: 12 }),
+      ],
+    });
+    expect(result.nudges).toEqual([]);
+  });
+
   it("ignores a later service's bookings while the next service is an earlier one", () => {
     const withLunch: AvailabilityConfigV2 = {
       ...config,
