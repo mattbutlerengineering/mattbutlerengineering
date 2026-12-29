@@ -329,7 +329,7 @@ describe("POST /public/v1/venues/:slug/deposits/payment-intent for a hold", () =
     expect(response.statusCode).toBe(201);
     expect(response.json().data.amountCents).toBe(4000);
     expect(depositService.create).toHaveBeenCalledWith(
-      expect.objectContaining({ holdId: "hold-1", amountCents: 4000 })
+      expect.objectContaining({ holdId: "hold-1", amountCents: 4000, upgradeFeeCents: 1500 })
     );
   });
 

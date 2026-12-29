@@ -521,6 +521,9 @@ model Deposit {
   /// what makes the one-time hold extension safe.
   holdId                String?       @unique @map("hold_id")
   amountCents           Int           @map("amount_cents")
+  /// The part of `amountCents` that is a table upgrade fee, charged when the guest dines (#14805).
+  /// Set only when the guest was told so before paying; null means a completed visit charges nothing.
+  upgradeFeeCents       Int?          @map("upgrade_fee_cents")
   currency              String        @default("usd")
   status                DepositStatus @default(pending)
   stripePaymentIntentId String?       @map("stripe_payment_intent_id")

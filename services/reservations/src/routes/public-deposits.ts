@@ -575,6 +575,7 @@ async function createHoldDeposit(
       deposit = await depositService.create({
         holdId,
         amountCents,
+        upgradeFeeCents: hold.upgradeFeeCents,
         currency,
         ...(opened.intentType === "setup"
           ? { stripeSetupIntentId: opened.intentId }

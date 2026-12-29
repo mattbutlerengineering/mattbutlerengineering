@@ -5,7 +5,8 @@ import { loadStripe } from "@stripe/stripe-js/pure";
 import type { Stripe, StripeElementsOptions } from "@stripe/stripe-js";
 import type { createApiClient } from "@mbe/api-client";
 import { Button, Alert, Text } from "@mattbutlerengineering/rialto";
-import type { DepositConfig, DepositIntentType } from "@mbe/types";
+import type { EffectiveDepositPolicy } from "./effectiveDepositPolicy";
+import type { DepositIntentType } from "@mbe/types";
 import { quoteDeposit } from "@mbe/cancellation-policy";
 import { useTranslation } from "react-i18next";
 import { useVenueFormat } from "../../hooks/useVenueFormat.js";
@@ -16,9 +17,34 @@ import styles from "./PaymentStep.module.css";
 
 export type BookingWidgetApiClient = ReturnType<typeof createApiClient>;
 
+/**
+ * What the card will be charged for. A venue with no cancellation policy never charges for a late
+ * cancel or a no-show (#14685); a table upgrade fee is charged when the guest dines (#14805).
+ */
+function cardNoticeKey(savesCard: boolean, hasCancellationFees: boolean, hasUpgradeFee: boolean) {
+  if (savesCard) {
+    if (hasUpgradeFee) {
+      return hasCancellationFees
+        ? "bookingWidget.payment.saveCardNoticeUpgrade"
+        : "bookingWidget.payment.saveCardNoticeUpgradeNoFees";
+    }
+    return hasCancellationFees
+      ? "bookingWidget.payment.saveCardNotice"
+      : "bookingWidget.payment.saveCardNoticeNoFees";
+  }
+  if (hasUpgradeFee) {
+    return hasCancellationFees
+      ? "bookingWidget.payment.authorizeNoticeUpgrade"
+      : "bookingWidget.payment.authorizeNoticeUpgradeNoFees";
+  }
+  return hasCancellationFees
+    ? "bookingWidget.payment.authorizeNotice"
+    : "bookingWidget.payment.authorizeNoticeNoFees";
+}
+
 export interface PaymentStepProps {
   api: BookingWidgetApiClient;
-  depositConfig: DepositConfig;
+  depositConfig: EffectiveDepositPolicy;
   partySize: number;
   /** The held booking the deposit is for: payment comes before confirmation (ADR-040). */
   holdId: string;
@@ -337,14 +363,14 @@ export function PaymentStep({
           )}
         </div>
         <Text variant="caption" color="secondary">
-          {/* A venue with no cancellation policy never charges a fee (#14685). */}
-          {intent?.intentType === "setup"
-            ? cancellationTerms
-              ? t("bookingWidget.payment.saveCardNotice", { amount: displayAmount })
-              : t("bookingWidget.payment.saveCardNoticeNoFees")
-            : cancellationTerms
-              ? t("bookingWidget.payment.authorizeNotice", { amount: displayAmount })
-              : t("bookingWidget.payment.authorizeNoticeNoFees", { amount: displayAmount })}
+          {t(
+            cardNoticeKey(
+              intent?.intentType === "setup",
+              Boolean(cancellationTerms),
+              Boolean(depositConfig.upgradeFeeCents)
+            ),
+            { amount: displayAmount, fee: formatMoney(depositConfig.upgradeFeeCents ?? 0) }
+          )}
         </Text>
       </div>
 

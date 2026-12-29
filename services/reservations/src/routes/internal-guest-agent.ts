@@ -894,6 +894,7 @@ export function registerInternalGuestAgentRoutes(
             const created = await depositService.create({
               holdId: hold.id,
               amountCents: deposit.amountCents,
+              upgradeFeeCents: hold.upgradeFeeCents,
               currency: (policy?.currencyCode ?? DEFAULT_CURRENCY_CODE).toLowerCase(),
               stripePaymentIntentId: deposit.paymentIntentId,
               stripeCustomerId: deposit.customerId,

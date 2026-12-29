@@ -971,6 +971,7 @@ describe("recordNoShow", () => {
       ...heldDeposit,
       status: "forfeited",
       forfeitOrigin: null,
+      upgradeFeeCents: null,
     } as never);
     vi.mocked(depositService.verifyCaptureCompleted).mockResolvedValueOnce("rolled-back-to-held");
     vi.mocked(depositService.getById).mockResolvedValueOnce({

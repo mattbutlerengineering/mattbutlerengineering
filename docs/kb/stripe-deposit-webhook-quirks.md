@@ -1,7 +1,7 @@
 ---
 summary: Deposit auth fires amount_capturable_updated (not succeeded); unknown cancel reasons mark uncollectable; pending refund throws 500.
-sources: services/reservations/src/services/completed-visit-deposits.ts, services/reservations/src/transitions/index.ts, services/reservations/src/routes/stripe-webhook.ts, services/reservations/src/services/deposit-state-machine.ts, services/reservations/src/services/hold-expiry.ts, services/reservations/src/services/deposit-hold-rls-policy.test.ts
-verified: f449ffc91b580c0f5cbdfe0ce02fb8d447a6f891
+sources: services/reservations/src/services/completed-visit-deposits.ts, services/reservations/src/services/deposit.ts, services/reservations/src/transitions/index.ts, services/reservations/src/routes/stripe-webhook.ts, services/reservations/src/services/deposit-state-machine.ts, services/reservations/src/services/hold-expiry.ts, services/reservations/src/services/deposit-hold-rls-policy.test.ts
+verified: 63efde82d8de694c3cd3bb6a8c08936b46a005fc
 related: postgres-rls-owner-and-force
 ---
 
@@ -25,4 +25,7 @@ related: postgres-rls-owner-and-force
 
 - Staff completing a visit releases a `held` deposit (`releaseDepositForVisit` in `transitions/index.ts`, #14411), so any new way to complete a booking must go through `transitions.updateByStaff`; writing the status directly leaves the guest's card held.
 - A failed release never undoes the visit. It is logged and sent to Sentry, and the sweep in `completed-visit-deposits.ts` (#14685) tries again every 6 hours for 3 days. The sweep also releases a deposit whose webhook made it `held` after the visit was completed.
+- `deposits.upgrade_fee_cents` is the table upgrade fee the guest was told is charged when they dine (#14805). `DepositService.settleVisit` charges the smaller of it and the fee on the table they sat at, and releases the rest; null releases everything. Set it only where the guest is told before paying.
+- The fee is a partial capture, so `partial_refunded` on a completed visit usually has no Stripe refund behind it. Stripe allows one capture per card hold and releases the remainder. Its docs do not say whether `amount_refunded` counts that remainder, so `recordPostCaptureRefund` handles both.
+- After three days the sweep gives up the fee on a saved card and marks it released.
 - Big Table event deposits are charged up front and sit at `applied`, so completing a table leaves them alone.

@@ -52,6 +52,7 @@ const row = {
   refundedAt: new Date("2026-11-22T10:00:00.000Z"),
   forfeitedAt: null,
   forfeitOrigin: null,
+  upgradeFeeCents: null,
   uncollectableAt: null,
   feeAmountCents: 1500,
   refundAmountCents: 3500,

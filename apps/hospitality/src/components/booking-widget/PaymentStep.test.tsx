@@ -321,6 +321,41 @@ describe("PaymentStep", () => {
   );
 
   it.each([
+    ["payment", 24],
+    ["payment", null],
+    ["setup", 24],
+    ["setup", null],
+  ] as const)(
+    "says before a %s deposit that dining costs the table upgrade fee (#14805, free cancellation %s)",
+    async (intentType, freeCancellationHours) => {
+      mockApi.publicVenue.depositIntent.mockResolvedValueOnce({
+        clientSecret: "secret",
+        intentType,
+        depositId: "dep-1",
+        amountCents: 2500,
+        currency: "usd",
+        holdExpiresAt: "2026-12-20T18:20:00.000Z",
+      });
+      const depositConfig = {
+        ...defaultProps.depositConfig,
+        freeCancellationHours,
+        upgradeFeeCents: 1000,
+      };
+      render(<PaymentStep {...defaultProps} depositConfig={depositConfig} />);
+      const shown = (
+        await screen.findByText(
+          intentType === "setup" ? /saved securely on file/i : /will be authorized for/i
+        )
+      ).textContent;
+      expect(shown).toMatch(/When you dine, .*\$10\.00 table upgrade fee/);
+      expect(shown).not.toMatch(/only be charged/);
+      expect(shown).toMatch(
+        freeCancellationHours === null ? /no late-cancellation or no-show fee/ : /up to \$25\.00/
+      );
+    }
+  );
+
+  it.each([
     ["payment", /will be authorized for/i],
     ["setup", /saved securely on file/i],
   ] as const)(
