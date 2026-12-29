@@ -175,6 +175,16 @@ export const PinInput = forwardRef<HTMLDivElement, PinInputProps>(function PinIn
       } else if (e.key === "ArrowRight") {
         e.preventDefault();
         focusCell(index + 1);
+      } else if (
+        e.key === chars[index] &&
+        !e.ctrlKey &&
+        !e.metaKey &&
+        !e.altKey &&
+        e.currentTarget.selectionStart !== e.currentTarget.selectionEnd
+      ) {
+        // Typing over a selection with the same text fires no change event.
+        e.preventDefault();
+        focusCell(index + 1);
       }
     },
     [disabled, chars, updateValue, focusCell]
