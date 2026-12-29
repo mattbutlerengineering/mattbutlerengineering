@@ -3,7 +3,7 @@
  * stays: a JSON spec carries no state store, so the adapter has to hold it (#14811).
  */
 
-import { describe, it, expect, beforeAll } from "vitest";
+import { describe, it, expect, beforeAll, vi } from "vitest";
 import { render, fireEvent, act } from "@testing-library/react";
 import { Renderer, JSONUIProvider } from "@json-render/react";
 import { registry } from "../registry.js";
@@ -47,6 +47,16 @@ describe("controls with a preset value", () => {
     fireEvent.click(input);
 
     expect(input.indeterminate).toBe(false);
+  });
+
+  it("Checkbox leaves the indeterminate state when the spec drops it", () => {
+    const { container, rerender } = render(ui("Checkbox", { label: "All", indeterminate: true }));
+
+    rerender(ui("Checkbox", { label: "All", checked: true }));
+
+    const input = container.querySelector("input") as HTMLInputElement;
+    expect(input.indeterminate).toBe(false);
+    expect(input.checked).toBe(true);
   });
 
   it("Toggle takes a new preset when the spec changes", () => {
@@ -136,7 +146,32 @@ describe("controls with a preset value", () => {
     expect(input.checked).toBe(false);
     fireEvent.click(input);
     expect(input.checked).toBe(true);
-    expect(input.getAttribute("aria-checked") ?? "true").toBe("true");
+    expect(input.getAttribute("aria-checked")).toBe("true");
+  });
+
+  it.each([
+    ["Toggle", { label: "Patio", checked: false }],
+    ["Checkbox", { label: "Patio", checked: false }],
+    ["Slider", { label: "Volume", value: 20 }],
+  ])("%s still runs the spec's change action", async (type, props) => {
+    const saved = vi.fn();
+    const spec = {
+      root: "x",
+      elements: { x: { type, props, on: { change: { action: "save" } } } },
+    } as Spec;
+    const { container } = render(
+      <JSONUIProvider registry={registry} handlers={{ save: saved }}>
+        <Renderer spec={spec} registry={registry} />
+      </JSONUIProvider>
+    );
+    const input = container.querySelector("input") as HTMLInputElement;
+
+    await act(async () => {
+      if (type === "Slider") fireEvent.change(input, { target: { value: "50" } });
+      else fireEvent.click(input);
+    });
+
+    expect(saved).toHaveBeenCalledOnce();
   });
 
   // A new component with one of these props must say which kind it is.

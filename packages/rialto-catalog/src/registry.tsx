@@ -501,7 +501,8 @@ function ToggleAdapter({ props, emit }: AdapterArgs<ComponentProps<typeof Toggle
 
 function CheckboxAdapter({ props, emit }: AdapterArgs<ComponentProps<typeof Checkbox>>) {
   const [checked, setChecked] = usePreset(props.checked);
-  const [indeterminate, setIndeterminate] = usePreset(props.indeterminate);
+  // A state the spec shows, not an answer to keep: dropping it clears it.
+  const [indeterminate, setIndeterminate] = usePreset(props.indeterminate ?? false);
   return (
     <Checkbox
       label={props.label}
