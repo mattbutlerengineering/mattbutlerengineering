@@ -542,12 +542,18 @@ export class ReservationsClient {
     );
   }
 
-  /** RSVP to a party invite with a first name only. 404 unknown, 409 full, 410 ended. */
-  async rsvpInvite(token: string, rsvp: InviteRsvp): Promise<void> {
-    await this.client.postOne(
+  /**
+   * RSVP to a party invite with a first name only. 404 unknown, 409 full, 410 ended. Sending the
+   * `replyId` an earlier reply returned changes that reply. An older API returns no `replyId`.
+   */
+  async rsvpInvite(
+    token: string,
+    rsvp: InviteRsvp & { replyId?: string }
+  ): Promise<{ replyId?: string }> {
+    return this.client.postOne(
       `/public/v1/invites/${encodeURIComponent(token)}/rsvp`,
       rsvp,
-      z.object({ ok: z.literal(true) })
+      z.object({ ok: z.literal(true), replyId: z.string().optional() })
     );
   }
 

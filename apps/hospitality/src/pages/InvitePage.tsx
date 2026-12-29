@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import { Alert, Button, Card, EmptyState, Input, Stack, Text } from "@mattbutlerengineering/rialto";
 import { ApiClientError, type InviteData, type InviteRsvp } from "@mbe/api-client";
 import { usePublicApiClient } from "../hooks/usePublicApiClient.js";
+import { savedReplyFor, saveReply } from "../lib/invite-replies.js";
 import { useDocumentTitle } from "../hooks/useDocumentTitle.js";
 import { PageHeader } from "../components/PageHeader.js";
 import { WidgetLocaleScope, WidgetLocalePicker } from "../components/booking-widget/index.js";
@@ -127,11 +128,25 @@ function InvitePageContent() {
   });
 
   const rsvp = useMutation({
-    mutationFn: (reply: InviteRsvp) => api.reservations.rsvpInvite(token, reply),
-    onSuccess: (_result, reply) => {
-      queryClient.setQueryData<InviteData>(queryKey, (prev) =>
-        prev ? { ...prev, rsvps: [...prev.rsvps, reply] } : prev
-      );
+    mutationFn: (reply: InviteRsvp) => {
+      const replyId = savedReplyFor(token, reply.firstName)?.replyId;
+      return api.reservations.rsvpInvite(token, replyId ? { ...reply, replyId } : reply);
+    },
+    onSuccess: ({ replyId }, reply) => {
+      const before = savedReplyFor(token, reply.firstName);
+      const changed = before !== undefined && before.replyId === replyId;
+      queryClient.setQueryData<InviteData>(queryKey, (prev) => {
+        if (!prev) return prev;
+        const at = changed
+          ? prev.rsvps.findIndex(
+              (r) => r.firstName === before.firstName && r.status === before.status
+            )
+          : -1;
+        const rsvps =
+          at < 0 ? [...prev.rsvps, reply] : prev.rsvps.map((r, i) => (i === at ? reply : r));
+        return { ...prev, rsvps };
+      });
+      if (replyId) saveReply(token, reply, replyId);
       setFirstName("");
       setMessage({ kind: "success", text: t("invite.replied", { name: reply.firstName }) });
     },
