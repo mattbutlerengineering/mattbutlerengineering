@@ -193,7 +193,7 @@ export const useUpdateFloorPlanLayout = createMutationHook<
 
 /* ── useFloorPlanSections ────────────────────────────── */
 
-const FLOOR_PLAN_SECTIONS_QUERY_KEY = "floorPlanSections" as const;
+export const FLOOR_PLAN_SECTIONS_QUERY_KEY = "floorPlanSections" as const;
 
 export const useFloorPlanSections = createQueryHook<
   FloorPlanSection[],

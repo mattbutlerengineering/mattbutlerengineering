@@ -1139,7 +1139,7 @@ describe("useSSESync — per-event invalidation contract", () => {
     ["hold:confirmed", ["reservations", "activity", "waitlist", "deposits"]],
     ["table:updated", ["tables", "reservations", "activity", "waitlist"]],
     ["floor-plan:created", ["floorPlans"]],
-    ["floor-plan:changed", ["floorPlans", "floorPlan", "tables"]],
+    ["floor-plan:changed", ["floorPlans", "floorPlan", "floorPlanSections", "tables"]],
     ["guest:lapsing", ["lapsingGuests"]],
     ["table-status:changed", []],
     ["reservation:guest-signal", ["reservations", "tables", "activity"]],

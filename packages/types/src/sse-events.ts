@@ -56,7 +56,7 @@ export interface WaitlistChangedEventData {
   venueId: string;
 }
 
-/** The venue whose tables or floor plans changed. Clients refetch what they show. */
+/** The venue whose tables, floor plans or sections changed. Clients refetch what they show. */
 export interface FloorPlanChangedEventData {
   venueId: string;
 }
@@ -98,6 +98,7 @@ export type SseQueryKey =
   | "tables"
   | "floorPlans"
   | "floorPlan"
+  | "floorPlanSections"
   | "lapsingGuests"
   | "activity"
   | "waitlist"
@@ -124,7 +125,7 @@ export const SSE_EVENT_CATALOG = {
   "table:updated": { invalidates: ["tables", "reservations", "activity", "waitlist"] },
   "floor-plan:created": { invalidates: ["floorPlans"] },
   // The editor reads one plan under its own key, apart from the list (#14886).
-  "floor-plan:changed": { invalidates: ["floorPlans", "floorPlan", "tables"] },
+  "floor-plan:changed": { invalidates: ["floorPlans", "floorPlan", "floorPlanSections", "tables"] },
   "guest:lapsing": { invalidates: ["lapsingGuests"] },
   "table-status:changed": { invalidates: [] },
   // Timeline bars read reservations; the floor plan reads tables + reservations.
