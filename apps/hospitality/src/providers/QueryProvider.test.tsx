@@ -1,6 +1,6 @@
-import { describe, it, expect } from "vitest";
-import { render, screen } from "@testing-library/react";
-import { useQueryClient } from "@tanstack/react-query";
+import { afterEach, describe, it, expect, vi } from "vitest";
+import { act, fireEvent, render, screen } from "@testing-library/react";
+import { onlineManager, useMutation, useQueryClient } from "@tanstack/react-query";
 import { QueryProvider } from "./QueryProvider.js";
 
 function TestConsumer() {
@@ -12,6 +12,31 @@ function TestConsumer() {
     </div>
   );
 }
+
+function SaveButton({ save }: { save: () => Promise<void> }) {
+  const { mutate, isError } = useMutation({ mutationFn: save });
+  return <button onClick={() => mutate()}>{isError ? "Failed" : "Save"}</button>;
+}
+
+describe("a save with no connection (#14694)", () => {
+  afterEach(() => onlineManager.setOnline(true));
+
+  it("fails at once and is not sent by itself when the connection returns", async () => {
+    const save = vi.fn().mockRejectedValue(new TypeError("Failed to fetch"));
+    onlineManager.setOnline(false);
+    render(
+      <QueryProvider>
+        <SaveButton save={save} />
+      </QueryProvider>
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(await screen.findByRole("button", { name: "Failed" })).toBeInTheDocument();
+
+    await act(async () => onlineManager.setOnline(true));
+    expect(save).toHaveBeenCalledTimes(1);
+  });
+});
 
 describe("QueryProvider", () => {
   it("provides a QueryClient to children", () => {

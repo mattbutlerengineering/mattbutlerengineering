@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import type { ApiBriefingEntry } from "@mbe/api-client";
 import { briefingEndpoints } from "@mbe/types";
-import { endpointQueryOptions, type QueryHookResult } from "./create-query-hook.js";
+import { endpointQueryOptions, readError, type QueryHookResult } from "./create-query-hook.js";
 import { useApiClient } from "./useApiClient.js";
 
 // Re-export api-client types under the names consumers already import
@@ -28,7 +28,7 @@ export function useBriefing(params?: UseBriefingParams): QueryHookResult<Briefin
   return {
     data: query.data,
     isLoading: query.isLoading,
-    error: query.error ?? null,
+    error: readError(query),
     isPlaceholderData: query.isPlaceholderData,
     refetch: query.refetch,
   };

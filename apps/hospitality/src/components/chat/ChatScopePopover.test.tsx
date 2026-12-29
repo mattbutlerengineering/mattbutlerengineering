@@ -56,6 +56,15 @@ describe("ChatScopePopover (#13632)", () => {
     expect(refetch).toHaveBeenCalled();
   });
 
+  it("says so when a note could not be deleted (#14694)", async () => {
+    mutateAsync.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+    render(<ChatScopePopover onOpenSettings={vi.fn()} />);
+
+    await userEvent.click(screen.getAllByRole("button", { name: /remove|delete/i })[0]!);
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(/Can't reach/);
+  });
+
   it("does not show the empty-notes message while memory notes are still loading", () => {
     mockUseAgentMemoryNotes.mockReturnValueOnce({ data: [], isLoading: true });
 
