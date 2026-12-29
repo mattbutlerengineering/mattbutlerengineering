@@ -98,7 +98,7 @@ exports[`MCP tool conformance (ADR-052) > read-only token > the tool definitions
       "openWorldHint": false,
       "readOnlyHint": true,
     },
-    "description": "Find reservations by guest name and/or date Takes the venueId from list_venues.",
+    "description": "Find reservations by guest name, date or both (at least one) Takes the venueId from list_venues.",
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "additionalProperties": false,
@@ -298,7 +298,7 @@ exports[`MCP tool conformance (ADR-052) > write-scoped token > the tool definiti
       "openWorldHint": false,
       "readOnlyHint": true,
     },
-    "description": "Find reservations by guest name and/or date Takes the venueId from list_venues.",
+    "description": "Find reservations by guest name, date or both (at least one) Takes the venueId from list_venues.",
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "additionalProperties": false,

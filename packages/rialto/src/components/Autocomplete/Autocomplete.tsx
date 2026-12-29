@@ -68,6 +68,7 @@ export const Autocomplete = forwardRef<HTMLInputElement, AutocompleteProps>(
       error,
       options,
       value: controlledValue,
+      defaultValue,
       onChange,
       onSelect,
       emptyText: emptyTextProp,
@@ -93,7 +94,7 @@ export const Autocomplete = forwardRef<HTMLInputElement, AutocompleteProps>(
     const listboxId = `${inputId}-listbox`;
     const { precision, reduced: shouldReduceMotion } = useMotionPreset();
 
-    const [internalValue, setInternalValue] = useState("");
+    const [internalValue, setInternalValue] = useState(() => String(defaultValue ?? ""));
     const inputValue = controlledValue ?? internalValue;
 
     const wrapperRef = useRef<HTMLDivElement>(null);

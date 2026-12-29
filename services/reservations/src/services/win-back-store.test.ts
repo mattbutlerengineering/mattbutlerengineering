@@ -261,7 +261,11 @@ describe("latestBookingLocale (#14763)", () => {
     const db = { reservation: { findFirst } } as never;
     expect(await latestBookingLocale("venue-1", "guest-1", db)).toBe("es-MX");
     expect(findFirst).toHaveBeenCalledWith({
-      where: { venueId: "venue-1", guestId: "guest-1" },
+      where: {
+        venueId: "venue-1",
+        guestId: "guest-1",
+        NOT: { source: "staff", locale: "en-US" },
+      },
       orderBy: { createdAt: "desc" },
       select: { locale: true },
     });

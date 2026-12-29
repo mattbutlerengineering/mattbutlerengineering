@@ -16,14 +16,17 @@ import { hasUpcomingGuestReservation } from "./upcoming-reservation.js";
 
 type Db = Pick<PrismaClient, "guestWinBack">;
 
-/** The language of the booking the guest made most recently at this venue, if they have one. */
+/**
+ * The language of the guest's latest booking at this venue, if one says. An English booking typed
+ * by staff does not: English is only the default there (#14807).
+ */
 export async function latestBookingLocale(
   venueId: string,
   guestId: string,
   db: Pick<PrismaClient, "reservation"> = prisma
 ): Promise<string | undefined> {
   const latest = await db.reservation.findFirst({
-    where: { venueId, guestId },
+    where: { venueId, guestId, NOT: { source: "staff", locale: "en-US" } },
     orderBy: { createdAt: "desc" },
     select: { locale: true },
   });

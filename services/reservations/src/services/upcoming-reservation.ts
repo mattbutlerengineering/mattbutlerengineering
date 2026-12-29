@@ -1,5 +1,6 @@
 import type { Prisma } from "../generated/prisma/index.js";
 import { normalizeGuestPhone } from "./guest-phone.js";
+import { getPhoneCountry } from "./venue-phone-country.js";
 
 /** Statuses of a booking that is over or never happened: it does not hold a table. */
 const SETTLED_STATUSES = ["CANCELLED", "NO_SHOW", "COMPLETED"] as const;
@@ -34,12 +35,14 @@ export function upcomingReservationWhere(
  * phones are compared here rather than in the query.
  */
 export async function hasUpcomingGuestReservation(
-  db: Pick<Prisma.TransactionClient, "reservation">,
+  db: Pick<Prisma.TransactionClient, "reservation" | "venue">,
   guest: { id: string; venueId: string; email?: string | null; phone?: string | null },
   now: Date = new Date()
 ): Promise<boolean> {
   const email = guest.email?.toLowerCase();
-  const phone = normalizeGuestPhone(guest.phone, null);
+  // Without the venue's country, a number typed with no country code matches nobody.
+  const country = guest.phone ? await getPhoneCountry(db, guest.venueId) : null;
+  const phone = normalizeGuestPhone(guest.phone, country);
   const bookings = await db.reservation.findMany({
     where: {
       venueId: guest.venueId,
@@ -58,6 +61,6 @@ export async function hasUpcomingGuestReservation(
     (b) =>
       b.guestId === guest.id ||
       (Boolean(email) && b.guestEmail?.toLowerCase() === email) ||
-      (Boolean(phone) && normalizeGuestPhone(b.guestPhone, null) === phone)
+      (Boolean(phone) && normalizeGuestPhone(b.guestPhone, country) === phone)
   );
 }

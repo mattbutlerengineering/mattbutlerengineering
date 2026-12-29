@@ -95,6 +95,37 @@ describe("TimelineMobileView", () => {
     });
   });
 
+  it("lists every party still expected under Upcoming, confirmed or not", () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-09-10T18:00:00Z"));
+    try {
+      const at = (guestName: string, from: string, to: string, status = "CONFIRMED") =>
+        makeReservation({
+          id: guestName,
+          guestName,
+          status: status as Reservation["status"],
+          startTime: `2026-09-10T${from}:00Z`,
+          endTime: `2026-09-10T${to}:00Z`,
+        });
+      renderView({
+        reservations: [
+          at("Later", "20:00", "22:00"),
+          at("Unconfirmed", "20:00", "22:00", "PENDING"),
+          at("Late", "17:45", "19:30"),
+          at("Seated", "17:30", "19:00"),
+          at("Over", "12:00", "14:00"),
+          at("Gone", "20:00", "22:00", "CANCELLED"),
+        ],
+        seatedIds: new Set(["Seated"]),
+      });
+      fireEvent.click(screen.getByRole("button", { name: "Upcoming" }));
+      for (const name of ["Later", "Unconfirmed", "Late"]) expect(card(name)).toBeInTheDocument();
+      for (const name of ["Seated", "Over", "Gone"]) expect(card(name)).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   // The name regexes are the guard: axe's label-content-name-mismatch cannot run in jsdom
   // (no canvas getContext), so it lands in `incomplete` and never reports a violation.
   it("lists a party after midnight at the end of the night, not the start (#14462)", () => {

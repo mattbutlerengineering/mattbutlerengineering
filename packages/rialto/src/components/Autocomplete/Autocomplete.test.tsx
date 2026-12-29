@@ -435,4 +435,22 @@ describe("Autocomplete caller event handlers", () => {
     expect(onKeyDown).toHaveBeenCalledTimes(2);
     expect(onSelect).toHaveBeenCalledWith(options[0]);
   });
+
+  it("starts an uncontrolled field at defaultValue and keeps it editable", async () => {
+    const onChange = vi.fn();
+    render(
+      <Autocomplete label="Fruit" options={options} defaultValue="Banana" onChange={onChange} />
+    );
+    const input = screen.getByRole("combobox");
+    expect(input).toHaveValue("Banana");
+
+    await user.type(input, "s");
+    expect(input).toHaveValue("Bananas");
+    expect(onChange).toHaveBeenLastCalledWith("Bananas");
+  });
+
+  it("lets a controlled value win over defaultValue", () => {
+    render(<Autocomplete label="Fruit" options={options} value="Cherry" defaultValue="Banana" />);
+    expect(screen.getByRole("combobox")).toHaveValue("Cherry");
+  });
 });
