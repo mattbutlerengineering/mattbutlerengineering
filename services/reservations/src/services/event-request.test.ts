@@ -255,6 +255,9 @@ describe("eventRequestService.decline", () => {
         data: { status: "DECLINED", eventId: null },
       })
     );
+    expect(tx.eventProposal.findMany.mock.calls[0]![0].where.status.in).toContain(
+      "CHANGES_REQUESTED"
+    );
   });
 
   it("emails the guest about a staff decline", async () => {

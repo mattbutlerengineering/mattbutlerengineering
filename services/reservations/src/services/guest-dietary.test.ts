@@ -7,6 +7,7 @@ vi.mock("./database.js", async () => {
   const { createMockDatabaseService } = await import("@mbe/database/testing");
   return createMockDatabaseService({
     prisma: {
+      venue: { findUnique: vi.fn().mockResolvedValue(null) },
       guest: {
         findMany: vi.fn(),
         findUnique: vi.fn(),

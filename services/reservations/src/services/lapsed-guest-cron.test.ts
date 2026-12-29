@@ -82,6 +82,7 @@ function makePrisma(
       $executeRaw: executeRaw,
       $executeRawUnsafe: executeRawUnsafe,
       $queryRaw: queryRaw,
+      venue: { findUnique: vi.fn().mockResolvedValue(null) },
       guest: { findMany: txGuestFindMany },
       // No guest here is booked to come back.
       reservation: { findMany: vi.fn().mockResolvedValue([]) },

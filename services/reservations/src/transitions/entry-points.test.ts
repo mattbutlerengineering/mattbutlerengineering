@@ -28,6 +28,7 @@ const h = vi.hoisted(() => ({
     // The staff hold routes resolve the hold's venue for requireVenueAccess
     // and the confirm's venue context (holdService.getVenueId).
     reservationHold: { findUnique: vi.fn() },
+    venue: { findUnique: vi.fn() },
     $transaction: vi.fn(),
   },
 }));

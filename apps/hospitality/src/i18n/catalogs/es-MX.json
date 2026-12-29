@@ -5807,7 +5807,7 @@
       "region": "Estado o provincia",
       "postalCode": "Código postal",
       "country": "País",
-      "countryHint": "Código de país de dos letras, p. ej. MX",
+      "countryHint": "Código de país de dos letras, p. ej. MX. Los teléfonos de clientes sin código de país se guardan con el de este país.",
       "save": "Guardar perfil",
       "saving": "Guardando…",
       "saved": "Perfil del local guardado",

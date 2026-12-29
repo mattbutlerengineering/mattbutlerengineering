@@ -57,9 +57,9 @@ Canonical slug: **`demo-bistro`** (`DEMO_VENUE_SLUG` in `src/services/demo-venue
 
 ## Guest phone backfill
 
-Until it has run, look guests up by phone through `guestService.findByPhone` or `findOrCreate`, never the `venueId_phone` key directly: they also match phones stored in the old format (#14563).
+Until it has run, look guests up by phone through `guestService.findByPhone` or `findOrCreate`, never the `venueId_phone` key directly: they also match phones stored in the old format (#14563) or without a country code (#14400).
 
-`node --conditions production dist/scripts/merge-guest-phones.js` (#14314) rewrites guest phones stored before normalisation and merges profiles that share a number. Dry run by default. `--apply` deletes the absorbed profiles and cannot be undone: take a backup, check each `merged` entry of the dry run, run it while no venue is open, and save the applied report (the only record of what went where). First check that no reservation has a guest but no `venue_id`: row-level security hides those, so they would lose their guest. Profiles that may be different people are listed under `review` and left alone.
+`node --conditions production dist/scripts/merge-guest-phones.js` (#14314) rewrites guest phones stored before normalisation, adds the venue's country code to numbers without one (#14400; set the country in the venue's address first), and merges profiles that share a number. Dry run by default. `--apply` deletes the absorbed profiles and cannot be undone: take a backup, check each `merged` entry of the dry run, run it while no venue is open, and save the applied report (the only record of what went where). First check that no reservation has a guest but no `venue_id`: row-level security hides those, so they would lose their guest. Profiles that may be different people are listed under `review` and left alone.
 
 ## Related Docs
 
