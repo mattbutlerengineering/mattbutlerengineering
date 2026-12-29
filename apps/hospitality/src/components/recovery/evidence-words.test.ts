@@ -64,6 +64,15 @@ describe("caseSummary", () => {
     expect(summaryOf("2-star feedback", { rating: 2 })).toBe("recovery.noComment");
   });
 
+  it("cuts a long comment to a title; the case shows it whole further down", () => {
+    const title = summaryOf("1-star feedback: x", {
+      rating: 1,
+      comment: "Cold soup. ".repeat(180),
+    });
+    expect(title.length).toBeLessThanOrEqual(141);
+    expect(title).toMatch(/^Cold soup\. .*…$/);
+  });
+
   it("keeps a summary a person wrote", () => {
     expect(summaryOf("Called to complain about the wait", null)).toBe(
       "Called to complain about the wait"
