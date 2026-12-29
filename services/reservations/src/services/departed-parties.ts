@@ -37,7 +37,7 @@ export interface Sitting {
   seated: string[];
 }
 
-const mayHaveLeft = (booking: SittingBooking, now: Date): boolean =>
+export const mayHaveLeft = (booking: Pick<SittingBooking, "startTime">, now: Date): boolean =>
   booking.startTime.getTime() <= now.getTime() + LEFT_AHEAD_MS;
 
 /**
