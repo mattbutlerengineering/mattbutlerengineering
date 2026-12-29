@@ -5675,7 +5675,7 @@
       "region": "State or province",
       "postalCode": "Postal code",
       "country": "Country",
-      "countryHint": "Two-letter country code, e.g. US",
+      "countryHint": "Two-letter country code, e.g. US. Guest phone numbers without a country code are saved with this country’s.",
       "save": "Save profile",
       "saving": "Saving…",
       "saved": "Venue profile saved",

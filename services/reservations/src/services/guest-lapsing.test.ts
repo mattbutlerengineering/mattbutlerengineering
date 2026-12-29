@@ -8,6 +8,7 @@ vi.mock("./database.js", async () => {
   const tx = {
     $executeRaw: vi.fn().mockResolvedValue(0),
     $executeRawUnsafe: vi.fn().mockResolvedValue(0),
+    venue: { findUnique: vi.fn().mockResolvedValue(null) },
     guest: { findMany: vi.fn() },
     reservation: { findMany: vi.fn() },
   };

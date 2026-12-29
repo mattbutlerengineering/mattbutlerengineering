@@ -1,6 +1,8 @@
 import type { Prisma } from "../generated/prisma/index.js";
+import type { CountryCode } from "libphonenumber-js";
 import { normalizeGuestPhone } from "./guest-phone.js";
 import { inVenueTransaction, type VenueTransactionClient } from "./in-venue-transaction.js";
+import { getPhoneCountry } from "./venue-phone-country.js";
 import { detectLapse, LAPSE_GAPS } from "./lapse-detector.js";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -44,6 +46,8 @@ export async function withoutRecentOrUpcomingBooking<
     select: { guestId: true, guestEmail: true, guestPhone: true, status: true, startTime: true },
   });
 
+  const country = await getPhoneCountry(tx, venueId);
+
   // The latest booking under each guest link, email and phone.
   const latest = new Map<string, number>();
   const note = (key: string, at: number) =>
@@ -51,18 +55,25 @@ export async function withoutRecentOrUpcomingBooking<
   for (const b of bookings) {
     // Past its time, a booking that was never confirmed is not a visit.
     if (b.status === "PENDING" && b.startTime <= now) continue;
-    for (const key of matchKeys(b.guestId, b.guestEmail, b.guestPhone)) {
+    for (const key of matchKeys(b.guestId, b.guestEmail, b.guestPhone, country)) {
       note(key, b.startTime.getTime());
     }
   }
   return guests.filter((g) => {
     const since = now.getTime() - windowMs(g.id);
-    return !matchKeys(g.id, g.email, g.phone).some((key) => (latest.get(key) ?? -Infinity) > since);
+    return !matchKeys(g.id, g.email, g.phone, country).some(
+      (key) => (latest.get(key) ?? -Infinity) > since
+    );
   });
 }
 
-function matchKeys(id: string | null, email: string | null, phone: string | null): string[] {
-  const digits = normalizeGuestPhone(phone);
+function matchKeys(
+  id: string | null,
+  email: string | null,
+  phone: string | null,
+  country: CountryCode | null
+): string[] {
+  const digits = normalizeGuestPhone(phone, country);
   return [
     ...(id ? [`id:${id}`] : []),
     ...(email ? [`email:${email.toLowerCase()}`] : []),

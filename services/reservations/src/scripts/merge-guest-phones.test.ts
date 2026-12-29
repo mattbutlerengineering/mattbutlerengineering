@@ -45,6 +45,7 @@ function fakeClient(scanned: Row[], locked: Row[] = scanned, winBacks: unknown[]
     $executeRaw: vi.fn(async () => 0),
     $executeRawUnsafe: vi.fn(async () => 0),
     $queryRaw: vi.fn(async () => []),
+    venue: { findUnique: vi.fn().mockResolvedValue(null) },
     guest: {
       findMany: vi.fn(async ({ where }: { where: { id?: { in: string[] } } }) =>
         where.id ? locked.filter((guest) => where.id?.in.includes(guest.id)) : scanned

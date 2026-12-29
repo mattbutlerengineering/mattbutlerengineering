@@ -5807,7 +5807,7 @@
       "region": "Province ou État",
       "postalCode": "Code postal",
       "country": "Pays",
-      "countryHint": "Code de pays à deux lettres, p. ex. CA",
+      "countryHint": "Code de pays à deux lettres, p. ex. CA. Les numéros de clients sans indicatif de pays sont enregistrés avec celui de ce pays.",
       "save": "Enregistrer le profil",
       "saving": "Enregistrement…",
       "saved": "Profil de l'établissement enregistré",
