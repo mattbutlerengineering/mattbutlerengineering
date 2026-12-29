@@ -163,8 +163,8 @@ describe("ResendNotificationAdapter", () => {
     await adapter.sendWinBack({ ...input, idempotencyKey: "win-back/g1/t" });
     await adapter.sendWinBack(input);
 
-    expect(mockSend.mock.calls[0]![1]).toEqual({ idempotencyKey: "win-back/g1/t" });
-    expect(mockSend.mock.calls[1]![1]).toBeUndefined();
+    expect(mockSend.mock.calls[0]![1]).toMatchObject({ idempotencyKey: "win-back/g1/t" });
+    expect(mockSend.mock.calls[1]![1]).not.toHaveProperty("idempotencyKey");
   });
 
   it("sendWinBack escapes HTML special characters in guest name and venue name", async () => {
@@ -727,7 +727,7 @@ describe("ResendNotificationAdapter", () => {
       expect(payload.html).not.toContain("<script>");
       expect(payload.html).toContain("&lt;script&gt;Alice&lt;/script&gt;");
       expect(payload.html).toContain("O&#39;Brien&#39;s &amp; Co");
-      expect(options).toEqual({ idempotencyKey: "waitlist-table-ready:wl-42" });
+      expect(options).toMatchObject({ idempotencyKey: "waitlist-table-ready:wl-42" });
     });
 
     it("omits idempotency key when waitlistEntryId is absent and handles null guestName", async () => {
@@ -747,7 +747,7 @@ describe("ResendNotificationAdapter", () => {
       const [payload, options] = mockSend.mock.calls[0]!;
       expect(payload.subject).toBe("Your table at The Oak Table is ready");
       expect(payload.html).toContain("<p>Hi,</p>");
-      expect(options).toBeUndefined();
+      expect(options).not.toHaveProperty("idempotencyKey");
     });
 
     it("throws EmailNotConfiguredError when resend is null", async () => {

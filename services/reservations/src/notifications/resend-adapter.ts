@@ -26,13 +26,19 @@ export interface ResendClient {
     // failure is `statusCode: null`, an HTTP failure carries the response's status.
     send(
       payload: Record<string, unknown>,
-      options?: { idempotencyKey: string }
+      options?: { idempotencyKey?: string; signal?: AbortSignal }
     ): Promise<{
       data?: unknown;
       error?: { name?: string; message: string; statusCode?: number | null } | null;
     }>;
   };
 }
+
+/**
+ * How long one send may take. The SDK sets no limit, and a stalled send would outlast the job
+ * worker's 60-second lease, so a second server would send the same email.
+ */
+const DEFAULT_SEND_TIMEOUT_MS = 20_000;
 
 /** 4xx statuses that do NOT prove the message went unsent: a timeout, a rate limit whose request may have been accepted first, and an idempotent request still in flight. */
 const AMBIGUOUS_CLIENT_STATUSES: ReadonlySet<number> = new Set([408, 429]);
@@ -87,6 +93,8 @@ export interface ResendAdapterConfig {
    * `fromAddress` / `manageBaseUrl` above for every send, today's behavior.
    */
   brandFor?(originHost: string | null): { fromAddress: string; manageBaseUrl: string };
+  /** Milliseconds one send may take before it fails; 20 seconds when omitted. */
+  sendTimeoutMs?: number;
 }
 
 export class ResendNotificationAdapter implements NotificationPort {
@@ -94,6 +102,7 @@ export class ResendNotificationAdapter implements NotificationPort {
   private readonly fromAddress: string;
   private readonly manageBaseUrl: string;
   private readonly publicApiBaseUrl: string | null;
+  private readonly sendTimeoutMs: number;
   private readonly brandFor: (originHost: string | null) => {
     fromAddress: string;
     manageBaseUrl: string;
@@ -104,6 +113,7 @@ export class ResendNotificationAdapter implements NotificationPort {
     this.fromAddress = config.fromAddress;
     this.manageBaseUrl = config.manageBaseUrl;
     this.publicApiBaseUrl = config.publicApiBaseUrl;
+    this.sendTimeoutMs = config.sendTimeoutMs ?? DEFAULT_SEND_TIMEOUT_MS;
     this.brandFor =
       config.brandFor ??
       (() => ({ fromAddress: this.fromAddress, manageBaseUrl: this.manageBaseUrl }));
@@ -122,9 +132,10 @@ export class ResendNotificationAdapter implements NotificationPort {
     options?: { idempotencyKey: string }
   ): Promise<ProviderDeliveryReceipt> {
     if (!this.resend) return { providerMessageId: null };
-    const { data, error } = options
-      ? await this.resend.emails.send(payload, options)
-      : await this.resend.emails.send(payload);
+    const { data, error } = await this.resend.emails.send(payload, {
+      ...options,
+      signal: AbortSignal.timeout(this.sendTimeoutMs),
+    });
     if (error) {
       const message = `Resend send failed${error.name ? ` (${error.name})` : ""}: ${error.message}`;
       // Only a proven refusal is a ProviderRejectedError; callers may retry after one (win-back).
