@@ -24,10 +24,15 @@ const LISTENER_WARNING_THRESHOLD = 0.8;
  * one request limit, so a run of edits is announced once.
  */
 export const FLOOR_PLAN_QUIET_MS = 10_000;
+/** The longest a change waits while more keep coming. */
+export const FLOOR_PLAN_MAX_WAIT_MS = 60_000;
 
 export class ReservationEventEmitter extends EventEmitter {
   private connectionCount = 0;
-  private readonly floorPlanTimers = new Map<string, ReturnType<typeof setTimeout>>();
+  private readonly floorPlanTimers = new Map<
+    string,
+    { timer: ReturnType<typeof setTimeout>; since: number }
+  >();
 
   constructor() {
     super();
@@ -108,7 +113,10 @@ export class ReservationEventEmitter extends EventEmitter {
 
   /** A venue's tables or floor plans changed: tell its screens once the changes pause. */
   emitFloorPlanChanged(venueId: string): void {
-    clearTimeout(this.floorPlanTimers.get(venueId));
+    const pending = this.floorPlanTimers.get(venueId);
+    clearTimeout(pending?.timer);
+    const since = pending?.since ?? Date.now();
+    const wait = Math.min(FLOOR_PLAN_QUIET_MS, since + FLOOR_PLAN_MAX_WAIT_MS - Date.now());
     const timer = setTimeout(() => {
       this.floorPlanTimers.delete(venueId);
       this.emitChange({
@@ -117,9 +125,9 @@ export class ReservationEventEmitter extends EventEmitter {
         timestamp: new Date().toISOString(),
         data: { venueId },
       });
-    }, FLOOR_PLAN_QUIET_MS);
+    }, wait);
     timer.unref();
-    this.floorPlanTimers.set(venueId, timer);
+    this.floorPlanTimers.set(venueId, { timer, since });
   }
 
   emitLapsingGuests(venueId: string, guests: LapsingGuest[]): void {

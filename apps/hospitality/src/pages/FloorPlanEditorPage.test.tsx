@@ -824,6 +824,65 @@ describe("FloorPlanEditorPage", () => {
       });
     });
 
+    describe("walls already saved (#14886)", () => {
+      const wall = (id: string) => ({ id, x1: 0, y1: 0, x2: 50, y2: 0, thickness: 8 });
+      const added = { id: "wall-9", x1: 0, y1: 0, x2: 100, y2: 0, thickness: 8 };
+      const planWith = (...walls: object[]) => ({
+        ...FLOOR_PLAN,
+        layoutJson: { width: 800, height: 600, walls },
+        tables: [],
+      });
+      const wallCount = () => screen.getByTestId("wall-count").textContent;
+
+      const openAndAddWall = async () => {
+        const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+        mockGetById.mockResolvedValue(planWith(wall("a")));
+        renderPage("fp-1", "", queryClient);
+        await waitFor(() => expect(wallCount()).toBe("1"));
+        fireEvent.click(screen.getByText("Stub add wall"));
+        return queryClient;
+      };
+
+      it("shows a colleague's later walls instead of offering to save the old ones", async () => {
+        const queryClient = await openAndAddWall();
+        mockUpdate.mockResolvedValue(FLOOR_PLAN);
+        mockGetById.mockResolvedValue(planWith(wall("a"), added));
+        fireEvent.click(screen.getByText("Save Changes"));
+        await waitFor(() => expect(screen.getByText("Saved")).toBeDefined());
+
+        mockGetById.mockResolvedValue(planWith(wall("a"), added, wall("c"), wall("d")));
+        await act(() => queryClient.invalidateQueries());
+
+        await waitFor(() => expect(wallCount()).toBe("4"));
+        expect(screen.getByText("Saved")).toBeDefined();
+      });
+
+      it("keeps the saved walls on screen while the plan is read again", async () => {
+        await openAndAddWall();
+        mockUpdate.mockResolvedValue(FLOOR_PLAN);
+        mockGetById.mockReturnValue(new Promise(() => {}));
+        fireEvent.click(screen.getByText("Save Changes"));
+
+        await waitFor(() => expect(screen.getByText("Saved")).toBeDefined());
+        expect(wallCount()).toBe("2");
+      });
+
+      it("keeps a wall added while the save was on its way", async () => {
+        await openAndAddWall();
+        let finish = (_plan: unknown) => {};
+        mockUpdate.mockReturnValue(new Promise((resolve) => (finish = resolve)));
+        mockGetById.mockReturnValue(new Promise(() => {}));
+        fireEvent.click(screen.getByText("Save Changes"));
+        await waitFor(() => expect(mockUpdate).toHaveBeenCalledTimes(1));
+        fireEvent.click(screen.getByText("Stub add wall"));
+
+        await act(async () => finish(FLOOR_PLAN));
+
+        await waitFor(() => expect(screen.getByText("Save Changes")).toBeDefined());
+        expect(wallCount()).toBe("3");
+      });
+    });
+
     it("starts from the next plan's own walls when the plan changes under the mounted route", async () => {
       const wall = (id: string) => ({ id, x1: 0, y1: 0, x2: 50, y2: 0, thickness: 8 });
       mockGetById.mockImplementation(async (id: string) => ({

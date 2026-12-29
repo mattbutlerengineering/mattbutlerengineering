@@ -205,6 +205,9 @@ function LiveFloorPlanEditorPage() {
           floorPlanId: floorPlan.id,
           layoutJson: { ...floorPlan.layoutJson, walls: wallsDraft },
         });
+        // Saved walls are the server's again: a draft kept here would undo a colleague's later
+        // change (#14886). One edited while the save was on its way stays.
+        setWallsDraft((current) => (current === wallsDraft ? null : current));
       } catch (err) {
         setActionError(describeApiError(err, t).detail);
       }

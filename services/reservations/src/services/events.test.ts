@@ -1,5 +1,10 @@
 import { describe, it, expect, vi, afterEach, beforeEach } from "vitest";
-import { FLOOR_PLAN_QUIET_MS, ReservationEventEmitter, type ReservationEvent } from "./events.js";
+import {
+  FLOOR_PLAN_MAX_WAIT_MS,
+  FLOOR_PLAN_QUIET_MS,
+  ReservationEventEmitter,
+  type ReservationEvent,
+} from "./events.js";
 import type { Reservation, Table } from "@mbe/types";
 
 // ---------------------------------------------------------------------------
@@ -169,6 +174,16 @@ describe("ReservationEventEmitter", () => {
       vi.advanceTimersByTime(1);
       expect(venues).toEqual(["v1"]);
       vi.advanceTimersByTime(FLOOR_PLAN_QUIET_MS * 5);
+      expect(venues).toEqual(["v1"]);
+    });
+
+    it("does not wait forever while the changes keep coming", () => {
+      const { events, venues } = heard();
+      for (let waited = 0; waited < FLOOR_PLAN_MAX_WAIT_MS; waited += 5_000) {
+        expect(venues).toEqual([]);
+        events.emitFloorPlanChanged("v1");
+        vi.advanceTimersByTime(5_000);
+      }
       expect(venues).toEqual(["v1"]);
     });
 
