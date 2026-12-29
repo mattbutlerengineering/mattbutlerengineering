@@ -540,8 +540,8 @@ export async function acceptProposal(
 
 /**
  * Guest declines or requests changes on a sent proposal (#12878). Token-scoped: releases any
- * live pending holds, marks both the proposal and its request DECLINED, and records the optional
- * guest note for the venue operator.
+ * live pending holds, marks both the proposal and its request DECLINED (or CHANGES_REQUESTED), and
+ * records the optional guest note for the venue operator.
  */
 export async function declineProposal(
   token: string,

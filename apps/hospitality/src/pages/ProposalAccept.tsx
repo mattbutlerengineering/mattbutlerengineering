@@ -64,7 +64,7 @@ export function ProposalAccept({
   const [error, setError] = useState<Failure | null>(null);
   const [declining, setDeclining] = useState(false);
   const [declineNote, setDeclineNote] = useState("");
-  const [declineBusy, setDeclineBusy] = useState(false);
+  const [answering, setAnswering] = useState<Answer | null>(null);
   const acceptingRef = useRef(false);
   const decliningRef = useRef(false);
 
@@ -95,7 +95,7 @@ export function ProposalAccept({
     async (action: Answer) => {
       if (!onDecline || decliningRef.current) return;
       decliningRef.current = true;
-      setDeclineBusy(true);
+      setAnswering(action);
       setError(null);
       try {
         await onDecline(declineNote.trim() || undefined, {
@@ -108,7 +108,7 @@ export function ProposalAccept({
         else setError(failureOf(err, t, action));
       } finally {
         decliningRef.current = false;
-        setDeclineBusy(false);
+        setAnswering(null);
       }
     },
     [onDecline, declineNote, reloadOnly, t]
@@ -145,7 +145,7 @@ export function ProposalAccept({
             <div className={styles.declineActions}>
               <Button
                 variant="ghost"
-                disabled={declineBusy}
+                disabled={answering !== null}
                 onClick={() => {
                   setDeclining(false);
                   setError(null);
@@ -155,17 +155,21 @@ export function ProposalAccept({
               </Button>
               <Button
                 variant="secondary"
-                disabled={declineBusy}
+                disabled={answering !== null}
                 onClick={() => void submitAnswer("decline")}
               >
-                {t("proposalPage.declineConfirm")}
+                {answering === "decline"
+                  ? t("proposalPage.declining")
+                  : t("proposalPage.declineConfirm")}
               </Button>
               <Button
                 variant="primary"
-                disabled={declineBusy}
+                disabled={answering !== null}
                 onClick={() => void submitAnswer("requestChanges")}
               >
-                {declineBusy ? t("proposalPage.declining") : t("proposalPage.requestChanges")}
+                {answering === "requestChanges"
+                  ? t("proposalPage.declining")
+                  : t("proposalPage.requestChanges")}
               </Button>
             </div>
           </Stack>

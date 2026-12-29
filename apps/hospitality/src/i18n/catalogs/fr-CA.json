@@ -2584,7 +2584,7 @@
     "declineConfirm": "Refuser la proposition",
     "requestChanges": "Demander des changements",
     "changesRequestedHeading": "Changements demandés",
-    "changesRequestedDescription": "L’établissement a reçu votre demande et peut vous envoyer une proposition révisée. D’ici là, ce lien reste fermé.",
+    "changesRequestedDescription": "L’établissement a reçu votre demande et peut vous envoyer une proposition révisée. Elle comportera un nouveau lien; celui-ci est fermé.",
     "declining": "Envoi…",
     "summaryVenue": "Établissement",
     "summaryDate": "Date",

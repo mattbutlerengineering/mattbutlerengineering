@@ -2533,7 +2533,7 @@
     "declineConfirm": "Decline proposal",
     "requestChanges": "Request changes",
     "changesRequestedHeading": "Changes requested",
-    "changesRequestedDescription": "The venue has your request and can send you a revised proposal. This link stays closed until then.",
+    "changesRequestedDescription": "The venue has your request and can send you a revised proposal. It comes with a new link; this one is closed.",
     "declining": "Sending…",
     "summaryVenue": "Venue",
     "summaryDate": "Date",

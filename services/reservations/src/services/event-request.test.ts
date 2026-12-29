@@ -250,7 +250,10 @@ describe("eventRequestService.decline", () => {
 
     expect(result).toEqual({ ok: true, request: expect.objectContaining({ status: "DECLINED" }) });
     expect(tx.eventProposal.updateMany).toHaveBeenCalledWith(
-      expect.objectContaining({ data: { status: "DECLINED", eventId: null } })
+      expect.objectContaining({
+        where: { venueId: "venue-1", requestId: "evr-1", id: { in: ["evp-1"] } },
+        data: { status: "DECLINED", eventId: null },
+      })
     );
   });
 

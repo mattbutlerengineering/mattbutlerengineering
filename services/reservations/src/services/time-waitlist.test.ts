@@ -843,6 +843,15 @@ describe("createTimeWaitlistService (lifecycle, pipeline re-run, FIFO, expiry, c
       expect(offered?.guestName).toBe("Early Guest");
     });
 
+    it("checks a time far enough ahead that only a longer visit would reach the booking", async () => {
+      const { service } = buildService();
+      await waitFor(service, [["17:00", "Large Party"]]);
+
+      const { offered } = await service.onBookingFreed(VENUE_ID, freed("19:00", "20:30"), NOW);
+
+      expect(offered?.guestName).toBe("Large Party");
+    });
+
     it("makes one offer, to the guest waiting longest across those times", async () => {
       const { service, rows } = buildService();
       await waitFor(service, [
@@ -874,10 +883,7 @@ describe("createTimeWaitlistService (lifecycle, pipeline re-run, FIFO, expiry, c
 
     it("leaves guests alone whose time the booking did not touch", async () => {
       const { service } = buildService();
-      await waitFor(service, [
-        ["17:00", "Much Earlier"],
-        ["20:30", "Straight After"],
-      ]);
+      await waitFor(service, [["20:30", "Straight After"]]);
 
       const { offered } = await service.onBookingFreed(VENUE_ID, freed("19:00", "20:30"), NOW);
 

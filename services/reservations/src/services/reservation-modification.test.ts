@@ -456,11 +456,12 @@ describe("card authorisation guard on a move to a later date (#14407)", () => {
     expect(moveReservationToHold).not.toHaveBeenCalled();
   });
 
-  it("counts an unpaid card payment from now", async () => {
-    const unpaid = { ...authorised, status: "pending", heldAt: null };
+  it("counts from when the deposit was made while Stripe has not confirmed it", async () => {
+    const createdAt = new Date(Date.now() - 4 * DAY);
+    const unconfirmed = { ...authorised, status: "pending", heldAt: null, createdAt };
 
-    expect(await moveTo(8, unpaid)).toMatchObject({ code: "DEPOSIT_WOULD_EXPIRE" });
-    expect(await moveTo(5, unpaid)).toMatchObject({ success: true });
+    expect(await moveTo(3, unconfirmed)).toMatchObject({ code: "DEPOSIT_WOULD_EXPIRE" });
+    expect(await moveTo(1.5, unconfirmed)).toMatchObject({ success: true });
   });
 
   it.each([

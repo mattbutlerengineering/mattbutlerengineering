@@ -237,7 +237,7 @@ export const eventRequestService = {
 
         if (openProposals.length > 0) {
           await tx.eventProposal.updateMany({
-            where: { venueId, requestId: id, status: { in: ["DRAFT", "SENT"] } },
+            where: { venueId, requestId: id, id: { in: openProposals.map((p) => p.id) } },
             data: { status: "DECLINED", eventId: null },
           });
         }

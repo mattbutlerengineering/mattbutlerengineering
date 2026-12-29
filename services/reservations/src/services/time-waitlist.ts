@@ -36,6 +36,9 @@ export {
 /** Claim window for a future-date time-based waitlist offer: 30 minutes (ADR-042). */
 export const TIME_WAITLIST_CLAIM_WINDOW_MS = 30 * 60 * 1000;
 
+/** Minutes. Few parties stay longer, so a freed booking rarely opens a time further ahead of it. */
+const LONG_VISIT_MIN = 4 * 60;
+
 // ── Persistence contract & service ───────────────────────────────────────────
 
 export interface TimeWaitlistEntryRecord {
@@ -572,9 +575,10 @@ export function createTimeWaitlistService(deps: TimeWaitlistServiceDeps) {
 
   /**
    * A booking that goes can open other times than its own: a cancelled 6:45 may make 7:00
-   * bookable (#14417). Checks every waiting time the booking overlapped, taking a waiting guest's
-   * visit to last as long as the booking did. That only picks whom to check: the pipeline
-   * decides, with the venue's real durations.
+   * bookable (#14417). Checks every waiting time the booking could have been in the way
+   * of. A larger party may stay longer than the booking did, so times up to {@link LONG_VISIT_MIN}
+   * before it count. That only picks whom to check: the pipeline decides, with the venue's real
+   * durations.
    */
   async function onBookingFreed(
     venueId: string,
@@ -590,7 +594,8 @@ export function createTimeWaitlistService(deps: TimeWaitlistServiceDeps) {
         const local = localDateTimeOf(startTime, timezone);
         // Past midnight still belongs to the evening before (ADR-029).
         const start = local.minute + (local.date > serviceDate ? 24 * 60 : 0);
-        return (minute) => minute > start - length && minute < start + length;
+        return (minute) =>
+          minute > start - Math.max(length, LONG_VISIT_MIN) && minute < start + length;
       },
       now
     );

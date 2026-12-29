@@ -177,8 +177,8 @@ async function checkDepositOutlivesMove(
   if (!deposit || !DEPOSIT_HELD_STATUSES.has(deposit.status)) return null;
   if (!deposit.stripePaymentIntentId || deposit.stripeSetupIntentId) return null;
 
-  // Not paid yet: the authorisation starts now at the earliest.
-  const authorisedAt = deposit.heldAt ?? new Date();
+  // Until Stripe's webhook lands `heldAt` is empty, though the card may already be authorised.
+  const authorisedAt = deposit.heldAt ?? deposit.createdAt;
   return shouldUseSetupIntent(newStart, authorisedAt) ? DEPOSIT_WOULD_EXPIRE_RESULT : null;
 }
 

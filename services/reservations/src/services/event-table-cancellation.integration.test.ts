@@ -141,6 +141,18 @@ describe.skipIf(!DATABASE_URL)("cancelling the tables of one event (real Postgre
     expect(refundCaptured).toHaveBeenCalledTimes(1);
   });
 
+  it("does not refund a party that already came when their spare table is cancelled", async () => {
+    await inVenue(() =>
+      prisma.reservation.updateMany({
+        where: { id: { in: ids.slice(1) } },
+        data: { status: "COMPLETED" },
+      })
+    );
+
+    expect(await cancel(ids[0]!)).toMatchObject({ success: true, eventContinues: true });
+    expect(refundCaptured).not.toHaveBeenCalled();
+  });
+
   it("refunds once when every table is cancelled at the same moment", async () => {
     const results = await Promise.all(ids.map(cancel));
 

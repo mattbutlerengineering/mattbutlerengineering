@@ -38,13 +38,15 @@ export async function cancelEventTable(
 
   return inVenueTransaction(prisma, venueId, async (tx): Promise<EventTableCancellation> => {
     await tx.$queryRaw`SELECT id FROM reservations WHERE venue_id = ${venueId} AND event_id = ${eventId} ORDER BY id FOR UPDATE`;
-    const confirmed = await tx.reservation.findMany({
-      where: { venueId, eventId, status: "CONFIRMED" },
+    // A completed table counts too: the party came, so the event's deposit is not refunded.
+    const live = await tx.reservation.findMany({
+      where: { venueId, eventId, status: { in: ["CONFIRMED", "COMPLETED"] } },
       orderBy: { id: "asc" },
     });
-    const before = confirmed.find((table) => table.id === id);
+    const before = live.find((table) => table.id === id && table.status === "CONFIRMED");
     if (!before) return { kind: "lost" };
-    const heir = confirmed.find((table) => table.id !== id);
+    const others = live.filter((table) => table.id !== id);
+    const heir = others.find((table) => table.status === "CONFIRMED") ?? others[0];
     if (!heir) return { kind: "ordinary" };
 
     const after = await tx.reservation.update({
