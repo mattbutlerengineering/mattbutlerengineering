@@ -7,15 +7,16 @@ import {
   type SlotAlertExpiryRequest,
   createSlotAlertService,
   expireAndCascadeSlotAlerts,
-  findMatchingSlotAlerts,
   formatMinutesLabel,
   matchesSlotAlert,
   SLOT_ALERT_HOLD_DURATION_MINUTES,
   type PeekedHoldSlot,
   type SlotAlertRecord,
+  type SlotAlertServiceDeps,
   type SlotAlertStore,
 } from "./slot-alert-backfill.js";
 import { prisma } from "./database.js";
+import { availabilityService } from "./availability.js";
 import { holdService } from "./hold.js";
 
 const slotAlertTable = vi.hoisted(() => ({
@@ -274,7 +275,7 @@ function makeAlert(overrides: Partial<SlotAlertRecord> = {}): SlotAlertRecord {
   };
 }
 
-describe("matchesSlotAlert & findMatchingSlotAlerts", () => {
+describe("matchesSlotAlert", () => {
   it("matches WAITING alerts whose date, capacity, and inclusive window cover the slot", () => {
     const alert = makeAlert({ windowStartMin: 1080, windowEndMin: 1200, partySize: 4 });
     expect(matchesSlotAlert(alert, { date: "2026-07-18", slotMin: 1080, capacity: 4 })).toBe(true);
@@ -302,19 +303,6 @@ describe("matchesSlotAlert & findMatchingSlotAlerts", () => {
     const slot = { date: "2026-07-18", slotMin: 1440 + 30, capacity: 4 };
     expect(matchesSlotAlert(toEnd, slot)).toBe(true);
     expect(matchesSlotAlert(evening, slot)).toBe(false);
-  });
-
-  it("returns matches ordered FIFO by createdAt ascending", () => {
-    const later = makeAlert({ id: "a2", createdAt: new Date("2026-07-10T12:00:00Z") });
-    const earlier = makeAlert({ id: "a1", createdAt: new Date("2026-07-10T09:00:00Z") });
-    const tooLarge = makeAlert({ id: "a3", partySize: 6 });
-
-    const matches = findMatchingSlotAlerts([later, tooLarge, earlier], {
-      date: "2026-07-18",
-      slotMin: 1140,
-      capacity: 4,
-    });
-    expect(matches.map((m) => m.id)).toEqual(["a1", "a2"]);
   });
 
   it("formats minutes into 12-hour labels", () => {
@@ -376,6 +364,7 @@ describe("createSlotAlertService", () => {
       nowRef?: { value: Date };
       ianaTimezone?: string;
       smsConfigured?: boolean;
+      listOpenTimes?: SlotAlertServiceDeps["listOpenTimes"];
       voidHoldDeposit?: (holdId: string, venueId: string) => Promise<boolean>;
       revalidateAvailability?: (input: {
         venueId: string;
@@ -419,6 +408,7 @@ describe("createSlotAlertService", () => {
       },
       releaseHold,
       ...(options.voidHoldDeposit ? { voidHoldDeposit: options.voidHoldDeposit } : {}),
+      ...(options.listOpenTimes ? { listOpenTimes: options.listOpenTimes } : {}),
       ...(options.revalidateAvailability
         ? { revalidateAvailability: options.revalidateAvailability }
         : {}),
@@ -488,6 +478,226 @@ describe("createSlotAlertService", () => {
     expect(secondByPhone.deduplicated).toBe(true);
     expect(secondByPhone.alert.id).toBe(first.alert.id);
     expect(store.rows.size).toBe(1);
+  });
+
+  describe("a booking that started outside the guest's window (#14894)", () => {
+    const at = (time: string) => `2026-07-18T${time}:00.000Z`;
+    const open = (...times: string[]) =>
+      vi.fn(async () => times.map((time) => ({ time: at(time), tableIds: ["table-7"] })));
+    /** 7:00 PM to 9:00 PM. */
+    const prime = (overrides: Partial<SlotAlertRecord> = {}) =>
+      makeAlert({ windowStartMin: 19 * 60, windowEndMin: 21 * 60, ...overrides });
+    const early = (overrides: Partial<SlotAlertRecord> = {}) =>
+      makeAlert({ windowStartMin: 17 * 60, windowEndMin: 19 * 60 - 1, ...overrides });
+    /** A party of four leaves table 7, booked from 6:45 PM to 8:15 PM. */
+    const cancelled = {
+      venueId: "venue-1",
+      date: "2026-07-18",
+      startTime: at("18:45"),
+      endTime: at("20:15"),
+      tableId: "table-7",
+      partySize: 4,
+    };
+
+    it("offers the first time in their window that the booking was in the way of", async () => {
+      const service = buildService(makeInMemoryStore([prime()]), {
+        listOpenTimes: open("18:45", "19:00", "19:15"),
+      });
+
+      const result = await service.backfillCancelledReservation(cancelled);
+
+      expect(result).toMatchObject({
+        matched: true,
+        hold: { startTime: at("19:00"), tableId: "table-7" },
+      });
+      expect(sendEmail.mock.calls[0]![0].html).toContain("7:00 PM");
+    });
+
+    it("keeps to who has waited longest, whichever time each is offered", async () => {
+      const service = buildService(
+        makeInMemoryStore([
+          early({ id: "later", createdAt: new Date("2026-07-11T10:00:00.000Z") }),
+          prime({ id: "first" }),
+        ]),
+        { listOpenTimes: open("18:45", "19:00") }
+      );
+
+      const result = await service.backfillCancelledReservation(cancelled);
+
+      expect(result).toMatchObject({ alert: { id: "first" } });
+    });
+
+    it.each([
+      ["when nothing in the window can be booked", open("18:45")],
+      ["for a time the booking was never in the way of", open("20:15", "20:30")],
+      [
+        "for a time that only another table can take",
+        vi.fn(async () => [{ time: at("19:00"), tableIds: ["table-9"] }]),
+      ],
+    ])("offers nothing %s", async (_case, listOpenTimes) => {
+      const service = buildService(makeInMemoryStore([prime()]), { listOpenTimes });
+
+      expect(await service.backfillCancelledReservation(cancelled)).toEqual({ matched: false });
+      expect(createHold).not.toHaveBeenCalled();
+    });
+
+    it("still offers the freed time to the next guest when the open times can't be read", async () => {
+      const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+      const service = buildService(
+        makeInMemoryStore([
+          prime({ id: "first" }),
+          early({ id: "next", createdAt: new Date("2026-07-11T10:00:00.000Z") }),
+        ]),
+        { listOpenTimes: vi.fn().mockRejectedValue(new Error("down")) }
+      );
+
+      expect(await service.backfillCancelledReservation(cancelled)).toMatchObject({
+        alert: { id: "next" },
+      });
+      expect(warn).toHaveBeenCalledOnce();
+      warn.mockRestore();
+    });
+
+    it("passes an offer that runs out to a guest waiting for a nearby time", async () => {
+      const nowRef = { value: fixedNow };
+      const store = makeInMemoryStore([
+        early({ id: "first" }),
+        prime({ id: "next", createdAt: new Date("2026-07-11T10:00:00.000Z") }),
+      ]);
+      const service = buildService(store, { nowRef, listOpenTimes: open("18:45", "19:00") });
+      expect(await service.backfillCancelledReservation(cancelled)).toMatchObject({
+        alert: { id: "first" },
+      });
+
+      nowRef.value = new Date(fixedNow.getTime() + 16 * 60_000);
+      const outcome = await service.handleAlertExpiry("venue-1", "first");
+
+      expect(outcome).toEqual({ expired: true, cascaded: true });
+      expect(await store.findById("next")).toMatchObject({ status: "NOTIFIED" });
+    });
+
+    it("reaches every guest the booking was in the way of, however far from the first offer", async () => {
+      const nowRef = { value: fixedNow };
+      const store = makeInMemoryStore([
+        makeAlert({ id: "first", windowStartMin: 0, windowEndMin: 17 * 60 }),
+        prime({ id: "next", createdAt: new Date("2026-07-11T10:00:00.000Z") }),
+      ]);
+      const service = buildService(store, { nowRef, listOpenTimes: open("16:00", "21:00") });
+      const long = { ...cancelled, endTime: at("21:30") };
+      expect(await service.backfillCancelledReservation(long)).toMatchObject({
+        alert: { id: "first" },
+      });
+
+      nowRef.value = new Date(fixedNow.getTime() + 16 * 60_000);
+      await service.handleAlertExpiry("venue-1", "first");
+
+      expect(await store.findById("next")).toMatchObject({
+        status: "NOTIFIED",
+        offeredStartTime: new Date(at("21:00")),
+      });
+    });
+
+    it("tries a waiting guest's other times before moving on, when the freed one can't be held", async () => {
+      const refuse = { success: false as const, reason: "table_conflict" as const };
+      const hold = createHold.getMockImplementation()!;
+      createHold.mockImplementation(async (input, sessionId, holdOptions) =>
+        input.time === at("18:45") ? (refuse as never) : await hold(input, sessionId, holdOptions)
+      );
+      const service = buildService(
+        makeInMemoryStore([
+          makeAlert({ id: "first", windowStartMin: 17 * 60, windowEndMin: 21 * 60 }),
+          makeAlert({
+            id: "next",
+            windowStartMin: 17 * 60,
+            windowEndMin: 18 * 60,
+            createdAt: new Date("2026-07-11T10:00:00.000Z"),
+          }),
+        ]),
+        { listOpenTimes: open("17:00", "17:15") }
+      );
+
+      const result = await service.backfillCancelledReservation(cancelled);
+      createHold.mockImplementation(hold);
+
+      expect(result).toMatchObject({
+        alert: { id: "first", offeredStartTime: new Date(at("17:00")) },
+      });
+    });
+
+    it("offers a later time when the booking is cancelled after it should have started", async () => {
+      const service = buildService(makeInMemoryStore([prime({ windowStartMin: 18 * 60 })]), {
+        nowRef: { value: new Date(at("18:50")) },
+        listOpenTimes: open("18:45", "19:00"),
+      });
+
+      expect(await service.backfillCancelledReservation(cancelled)).toMatchObject({
+        alert: { offeredStartTime: new Date(at("19:00")) },
+      });
+      expect(createHold).toHaveBeenCalledOnce();
+    });
+
+    it("passes on an offer that runs out after its own time has started", async () => {
+      const nowRef = { value: new Date(at("18:40")) };
+      const store = makeInMemoryStore([
+        early({ id: "first" }),
+        prime({ id: "next", createdAt: new Date("2026-07-11T10:00:00.000Z") }),
+      ]);
+      const service = buildService(store, { nowRef, listOpenTimes: open("18:45", "19:00") });
+      expect(await service.backfillCancelledReservation(cancelled)).toMatchObject({
+        alert: { id: "first" },
+      });
+      const offer = (await store.findById("first"))!;
+      store.rows.set("first", { ...offer, expiresAt: new Date(at("18:55")) });
+
+      nowRef.value = new Date(at("18:56"));
+      expect(await service.handleAlertExpiry("venue-1", "first")).toEqual({
+        expired: true,
+        cascaded: true,
+      });
+      expect(await store.findById("next")).toMatchObject({
+        offeredStartTime: new Date(at("19:00")),
+      });
+    });
+
+    it("passes on a declined offer the same way", async () => {
+      const store = makeInMemoryStore([prime({ id: "next" })]);
+      const service = buildService(store, { listOpenTimes: open("18:45", "19:00") });
+      const created = await service.createAlert("venue-1", {
+        date: "2026-07-18",
+        windowStartMin: 17 * 60,
+        windowEndMin: 18 * 60 + 45,
+        partySize: 4,
+        guestName: "Sam",
+        guestEmail: "sam@example.com",
+        notificationConsentAt: fixedNow.toISOString(),
+      });
+      if (!created.ok) throw new Error("alert refused");
+      await store.markNotified(created.alert.id, {
+        claimToken: "claim-sam",
+        holdId: "gone",
+        offeredStartTime: new Date(at("18:45")),
+        offeredTableId: "table-7",
+        notifiedAt: fixedNow,
+        expiresAt: new Date(fixedNow.getTime() + 15 * 60_000),
+      });
+
+      const declined = await service.declineByManageToken(
+        "venue-1",
+        created.alert.id,
+        created.manageToken!
+      );
+
+      expect(declined).toMatchObject({ ok: true, cascaded: true });
+    });
+
+    it("checks only its own start time for a released hold, which has no end time here", async () => {
+      const listOpenTimes = open("18:45", "19:00");
+      const service = buildService(makeInMemoryStore([prime()]), { listOpenTimes });
+
+      const { endTime: _endTime, ...hold } = cancelled;
+      expect(await service.backfillCancelledReservation(hold)).toEqual({ matched: false });
+      expect(listOpenTimes).not.toHaveBeenCalled();
+    });
   });
 
   it("backfills a cancelled reservation with waiveUpgradeFee: true, persists offered slot, schedules expiry, and notifies FIFO", async () => {
@@ -1894,6 +2104,57 @@ describe("createDefaultSlotAlertService undelivered offer (#14088)", () => {
         expiresAt: null,
       },
     });
+    vi.restoreAllMocks();
+  });
+});
+
+describe("createDefaultSlotAlertService reads the day's open times (#14894)", () => {
+  it.each([
+    ["on its own", { tables: [{ id: "table-7" }] }],
+    ["joined to another", { combination: { tableIds: ["table-6", "table-7"] } }],
+  ])("offers a time the freed table can take %s", async (_case, seat) => {
+    vi.mocked(prisma.venue.findUnique).mockResolvedValue({
+      id: "venue-1",
+      name: "The Oak Table",
+      slug: "the-oak-table",
+      ianaTimezone: "UTC",
+    } as never);
+    vi.mocked(prisma.table.findUnique).mockResolvedValue({ capacity: 4, maxCovers: 4 } as never);
+    const alert = makeAlert({ windowStartMin: 19 * 60, windowEndMin: 21 * 60 });
+    slotAlertTable.findMany.mockResolvedValue([alert]);
+    slotAlertTable.update.mockImplementation(async ({ data }) => ({ ...alert, ...data }));
+    vi.spyOn(availabilityService, "getDayAvailability").mockResolvedValue({
+      slots: [
+        { time: "2026-07-18T19:00:00.000Z", available: false, ...seat },
+        { time: "2026-07-18T19:30:00.000Z", available: true, ...seat },
+      ],
+    } as never);
+    const create = vi.spyOn(holdService, "create").mockResolvedValue({
+      success: true,
+      hold: { id: "hold-1", tableId: "table-7", expiresAt: "2026-07-15T15:15:00.000Z" },
+    } as never);
+
+    const res = await createDefaultSlotAlertService({
+      dispatcher: {
+        emailEnabled: true,
+        smsEnabled: false,
+        sendClosureEmail: vi.fn().mockResolvedValue(undefined),
+        sendClosureSms: vi.fn(),
+      },
+    }).backfillCancelledReservation(
+      {
+        venueId: "venue-1",
+        date: "2026-07-18",
+        startTime: "2026-07-18T18:45:00.000Z",
+        endTime: "2026-07-18T20:15:00.000Z",
+        tableId: "table-7",
+        partySize: 4,
+      },
+      new Date("2026-07-15T15:00:00.000Z")
+    );
+
+    expect(res.matched).toBe(true);
+    expect(create.mock.calls[0]![0]).toMatchObject({ time: "2026-07-18T19:30:00.000Z" });
     vi.restoreAllMocks();
   });
 });

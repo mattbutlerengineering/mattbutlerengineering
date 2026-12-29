@@ -1,7 +1,7 @@
 ---
 summary: Deposit auth fires amount_capturable_updated (not succeeded); unknown cancel reasons mark uncollectable; pending refund throws 500.
 sources: services/reservations/src/services/completed-visit-deposits.ts, services/reservations/src/transitions/index.ts, services/reservations/src/routes/stripe-webhook.ts, services/reservations/src/services/deposit-state-machine.ts, services/reservations/src/services/hold-expiry.ts, services/reservations/src/services/deposit-hold-rls-policy.test.ts
-verified: bc4cdb9140ab7a2d02efbd25ea6320534dfed24d
+verified: f449ffc91b580c0f5cbdfe0ce02fb8d447a6f891
 related: postgres-rls-owner-and-force
 ---
 

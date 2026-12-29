@@ -205,6 +205,9 @@ function LiveFloorPlanEditorPage() {
           floorPlanId: floorPlan.id,
           layoutJson: { ...floorPlan.layoutJson, walls: wallsDraft },
         });
+        // Saved walls are the server's again: a draft kept here would undo a colleague's later
+        // change (#14886). One edited while the save was on its way stays.
+        setWallsDraft((current) => (current === wallsDraft ? null : current));
       } catch (err) {
         setActionError(describeApiError(err, t).detail);
       }
@@ -229,17 +232,29 @@ function LiveFloorPlanEditorPage() {
       (hasChanges || tableFormDirty) && currentLocation.pathname !== nextLocation.pathname
   );
 
+  const isLayoutSaving = isSaving || layoutMutation.isPending;
+  // An edit put back by hand is no draft, or a colleague's later walls would look like an unsaved
+  // change here (#14886). While a save is on its way the server is about to hold other walls.
+  const toWallsDraft = useCallback(
+    (next: WallLayout[]) =>
+      !isLayoutSaving && JSON.stringify(next) === JSON.stringify(serverWalls ?? []) ? null : next,
+    [isLayoutSaving, serverWalls]
+  );
+  const handleWallsChange = (next: WallLayout[]) => setWallsDraft(toWallsDraft(next));
+
   // Stable identity (functional update over the draft-or-server walls) so WallShape's memo holds.
   const handleWallEndpointMove = useCallback(
     (wallId: string, end: WallEnd, p: Point) =>
       setWallsDraft((prev) =>
-        (prev ?? serverWalls ?? []).map((w) =>
-          w.id === wallId
-            ? moveWallEndpoint(w, end, p, GRID_SIZE, { width: planWidth, height: planHeight })
-            : w
+        toWallsDraft(
+          (prev ?? serverWalls ?? []).map((w) =>
+            w.id === wallId
+              ? moveWallEndpoint(w, end, p, GRID_SIZE, { width: planWidth, height: planHeight })
+              : w
+          )
         )
       ),
-    [serverWalls, planWidth, planHeight]
+    [serverWalls, planWidth, planHeight, toWallsDraft]
   );
 
   const requestDeleteTable = useCallback((tableId: string) => {
@@ -511,7 +526,7 @@ function LiveFloorPlanEditorPage() {
           <WallsPanel
             walls={walls}
             selectedId={selectedWallId}
-            onChange={setWallsDraft}
+            onChange={handleWallsChange}
             onSelect={setSelectedWallId}
             planWidth={planWidth}
             planHeight={planHeight}

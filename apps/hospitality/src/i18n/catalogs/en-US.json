@@ -6684,6 +6684,7 @@
     "memberBooking": "Member booking",
     "eventRequestFailed": "Couldn't send your request",
     "bookingConfirmFailed": "Couldn't confirm your booking",
+    "tableHoldFailed": "Couldn't hold that table",
     "timesLoadFailed": "Couldn't get times",
     "waitlistJoinFailed": "Couldn't join the waitlist",
     "guestSaveFailed": "Couldn't save the guest",

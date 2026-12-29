@@ -914,6 +914,84 @@ describe("createTimeWaitlistService (lifecycle, pipeline re-run, FIFO, expiry, c
       expect(notifyOffer).not.toHaveBeenCalled();
     });
 
+    describe("when the offer comes to nothing (#14893)", () => {
+      const AFTER_OFFER = new Date(NOW.getTime() + 31 * 60_000);
+
+      async function firstOffered(times: Array<[time: string, name: string]>) {
+        const built = buildService();
+        await waitFor(built.service, times);
+        const { offered } = await built.service.onBookingFreed(
+          VENUE_ID,
+          freed("18:45", "20:15"),
+          NOW
+        );
+        expect(offered?.guestName).toBe(times[0]![1]);
+        return { ...built, first: offered! };
+      }
+
+      it("offers the table to a guest waiting for a nearby time once it runs out", async () => {
+        const { service, first } = await firstOffered([
+          ["18:30", "Ana"],
+          ["19:00", "Ben"],
+        ]);
+
+        const { offered } = await service.handleOfferExpiry(VENUE_ID, first.id, AFTER_OFFER);
+
+        expect(offered).toMatchObject({ guestName: "Ben", requestedTime: "19:00" });
+      });
+
+      it("offers it to them when the guest leaves", async () => {
+        const { service, rows, first } = await firstOffered([
+          ["18:30", "Ana"],
+          ["19:00", "Ben"],
+        ]);
+
+        await service.leave(VENUE_ID, first.id, NOW);
+
+        expect(rows.map((row) => row.status)).toEqual(["CANCELLED", "OFFERED"]);
+      });
+
+      it("offers it to them when the guest's own table has gone", async () => {
+        const { service, rows, first } = await firstOffered([
+          ["18:30", "Ana"],
+          ["21:00", "Ben"],
+        ]);
+        snapshotRef = makeSnapshot({
+          reservations: [
+            {
+              id: "res-other",
+              tableId: TABLE_4.id,
+              startTime: at("18:30"),
+              endTime: at("20:00"),
+              partySize: 2,
+            },
+          ],
+        });
+
+        await service.claimOffer(VENUE_ID, first.claimToken!, NOW);
+
+        expect(rows.map((row) => row.status)).toEqual(["WAITING", "OFFERED"]);
+      });
+
+      it("reaches everyone the booking was in the way of, however far from the first offer", async () => {
+        const { service, rows } = buildService();
+        await waitFor(service, [
+          ["17:00", "Ana"],
+          ["21:00", "Ben"],
+        ]);
+        const { offered: first } = await service.onBookingFreed(
+          VENUE_ID,
+          freed("18:00", "21:30"),
+          NOW
+        );
+        expect(first?.guestName).toBe("Ana");
+
+        await service.handleOfferExpiry(VENUE_ID, first!.id, AFTER_OFFER);
+
+        expect(rows.map((row) => row.status)).toEqual(["EXPIRED", "OFFERED"]);
+      });
+    });
+
     it("counts a booking after midnight from its own service day", async () => {
       const { service } = buildService();
       await waitFor(service, [["19:00", "Evening Guest"]]);

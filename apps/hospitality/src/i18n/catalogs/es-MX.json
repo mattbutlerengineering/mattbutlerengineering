@@ -6821,6 +6821,7 @@
     "memberBooking": "Reserva para miembros",
     "eventRequestFailed": "No se pudo enviar tu solicitud",
     "bookingConfirmFailed": "No se pudo confirmar tu reserva",
+    "tableHoldFailed": "No se pudo reservar esa mesa",
     "timesLoadFailed": "No se pudieron obtener los horarios",
     "waitlistJoinFailed": "No se pudo unir a la lista de espera",
     "guestSaveFailed": "No se pudo guardar al huésped",

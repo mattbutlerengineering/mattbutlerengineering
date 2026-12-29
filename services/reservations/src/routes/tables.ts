@@ -110,6 +110,7 @@ export const tableRoutes: FastifyPluginAsync = async (fastify) => {
         }
         try {
           const table = await tableService.create(request.body);
+          if (venueId) fastify.reservationEvents.emitFloorPlanChanged(venueId);
           return reply.code(201).send({ data: table });
         } catch (error) {
           if (error instanceof Error && error.message.includes("Unique constraint")) {
@@ -134,7 +135,7 @@ export const tableRoutes: FastifyPluginAsync = async (fastify) => {
       security: [{ bearerAuth: [] }],
     },
     preValidation: requireAuth,
-    handler: venueScoped(tableVenue, async (request, reply) => {
+    handler: venueScoped(tableVenue, async (request, reply, { venueId }) => {
       const { floorPlanId, sectionId } = request.body;
 
       // ADR-026 §3.3 item 5 / #5369 PR 7: the floor-plan reassignment
@@ -201,6 +202,7 @@ export const tableRoutes: FastifyPluginAsync = async (fastify) => {
 
       const table = await tableService.update(request.params.id, request.body);
       if (!table) throw tableNotFound();
+      fastify.reservationEvents.emitFloorPlanChanged(venueId);
       return { data: table };
     }),
   });
@@ -261,9 +263,10 @@ export const tableRoutes: FastifyPluginAsync = async (fastify) => {
       security: [{ bearerAuth: [] }],
     },
     preValidation: requireAuth,
-    handler: venueScoped(tableVenue, async (request, reply) => {
+    handler: venueScoped(tableVenue, async (request, reply, { venueId }) => {
       const deleted = await tableService.delete(request.params.id);
       if (!deleted) throw tableNotFound();
+      fastify.reservationEvents.emitFloorPlanChanged(venueId);
       return reply.code(204).send();
     }),
   });

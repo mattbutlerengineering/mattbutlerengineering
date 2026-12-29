@@ -56,6 +56,11 @@ export interface WaitlistChangedEventData {
   venueId: string;
 }
 
+/** The venue whose tables or floor plans changed. Clients refetch what they show. */
+export interface FloorPlanChangedEventData {
+  venueId: string;
+}
+
 /** Payload carried in `data` for each SSE event name. */
 export interface SsePayloadMap {
   "reservation:created": Reservation;
@@ -66,6 +71,7 @@ export interface SsePayloadMap {
   "hold:confirmed": Reservation;
   "table:updated": Table;
   "floor-plan:created": FloorPlan;
+  "floor-plan:changed": FloorPlanChangedEventData;
   "guest:lapsing": LapsingGuest[];
   "table-status:changed": TableStatusDelta[];
   "reservation:guest-signal": GuestSignalEventData;
@@ -82,7 +88,14 @@ export type SseEventName = keyof SsePayloadMap;
  * `satisfies` check and a test); @mbe/types never imports from an app.
  */
 export type SseQueryKey =
-  "reservations" | "tables" | "floorPlans" | "lapsingGuests" | "activity" | "waitlist" | "deposits";
+  | "reservations"
+  | "tables"
+  | "floorPlans"
+  | "floorPlan"
+  | "lapsingGuests"
+  | "activity"
+  | "waitlist"
+  | "deposits";
 
 export interface SseEventDefinition {
   /** Query-key roots to invalidate when this event arrives (may be empty). */
@@ -102,6 +115,8 @@ export const SSE_EVENT_CATALOG = {
   // Clearing a table marks its party as gone on the bookings list (#14357).
   "table:updated": { invalidates: ["tables", "reservations", "activity", "waitlist"] },
   "floor-plan:created": { invalidates: ["floorPlans"] },
+  // The editor reads one plan under its own key, apart from the list (#14886).
+  "floor-plan:changed": { invalidates: ["floorPlans", "floorPlan", "tables"] },
   "guest:lapsing": { invalidates: ["lapsingGuests"] },
   "table-status:changed": { invalidates: [] },
   // Timeline bars read reservations; the floor plan reads tables + reservations.

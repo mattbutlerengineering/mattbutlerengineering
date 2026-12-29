@@ -228,6 +228,7 @@ The vocabulary is owned by `SSE_EVENT_CATALOG` in `packages/types/src/sse-events
 | `reservation:cancelled`    | `Reservation`              | Remove from list                                        |
 | `table:updated`            | `Table`                    | Update table state                                      |
 | `waitlist:changed`         | `{ venueId }`              | Refetch the waitlist                                    |
+| `floor-plan:changed`       | `{ venueId }`              | Refetch tables and floor plans (runs of edits bundled)  |
 | `hold:created`             | `ReservationHold`          | Add hold indicator                                      |
 | `hold:released`            | `ReservationHold`          | Remove hold indicator                                   |
 | `hold:confirmed`           | `Reservation`              | Convert to reservation                                  |
