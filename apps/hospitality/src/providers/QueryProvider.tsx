@@ -23,6 +23,9 @@ function createQueryClient(): QueryClient {
         retryDelay: (attemptIndex) => Math.min(1000 * 2 ** attemptIndex, 30_000),
         refetchOnWindowFocus: false,
       },
+      // The default holds a save made offline and sends it whenever the connection returns, when
+      // the person may long since have done something else. It must fail in front of them (#14694).
+      mutations: { networkMode: "always" },
     },
   });
 }
