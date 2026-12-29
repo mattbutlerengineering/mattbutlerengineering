@@ -73,9 +73,12 @@ export function buildSeatingDraftV2(
   const added = servicesWithSeating(config, focusDate, clockMinute);
   if (!added) return { kind: "closed" };
   const { services: resolved, minute } = added;
-  const replacedIds = config.dateExceptions
-    .filter((e) => !e.deletedAt && e.startsOn === focusDate && e.endsOn === focusDate)
-    .map((e) => e.id);
+  const replaced = config.dateExceptions.filter(
+    (e) => !e.deletedAt && e.startsOn === focusDate && e.endsOn === focusDate
+  );
+  const replacedIds = replaced.map((e) => e.id);
+  // Applying the seating edits the date's special hours, which keeps their covers cap.
+  const pacingCap = replaced.find((e) => e.kind === "different_hours")?.pacingCap;
   return {
     kind: "draft",
     focusDate,
@@ -89,6 +92,7 @@ export function buildSeatingDraftV2(
             startsOn: focusDate,
             endsOn: focusDate,
             services: { version: 1, services: resolved },
+            ...(pacingCap != null ? { pacingCap } : {}),
             source: "manual",
           },
         ],

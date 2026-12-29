@@ -115,9 +115,9 @@ describe("AddSeatingWhatIf", () => {
   });
 
   it("computes the next upcoming date for a weekday", () => {
-    // 2026-11-01 is Sunday (0); Friday (5) is 2026-11-06; Sunday (0) stays 2026-11-01.
+    // 2026-11-01 is Sunday (0). Its own weekday is a week off: the estimate starts tomorrow too.
     expect(nextDateForWeekday(5, "2026-11-01")).toBe("2026-11-06");
-    expect(nextDateForWeekday(0, "2026-11-01")).toBe("2026-11-01");
+    expect(nextDateForWeekday(0, "2026-11-01")).toBe("2026-11-08");
     expect(nextDateForWeekday(6, "2026-11-06")).toBe("2026-11-07");
   });
 

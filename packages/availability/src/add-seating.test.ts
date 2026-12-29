@@ -57,6 +57,46 @@ describe("servicesWithSeating", () => {
     expect(added?.services[0]).toMatchObject({ lastSeatingAt: 1470, closesAt: 1530 });
   });
 
+  it("keeps a service closed for the day, so reopening it brings it back", () => {
+    const [dinner] = config().weeklyScheduleServices;
+    const lunch = {
+      ...dinner!,
+      id: "wss-lunch",
+      venueServiceId: "lunch",
+      opensAt: 690,
+      lastSeatingAt: 810,
+      closesAt: 840,
+    };
+    const added = servicesWithSeating(
+      config({
+        venueServices: [
+          { id: "lunch", name: "Lunch", position: 0 },
+          { id: "dinner", name: "Dinner", position: 1 },
+        ],
+        weeklyScheduleServices: [lunch, dinner!],
+        availabilityBlocks: [
+          {
+            id: "b",
+            targetKind: "service",
+            venueServiceId: "lunch",
+            startsOn: "2026-12-01",
+            endsOn: "2026-12-01",
+            window: null,
+            source: "manual",
+            repeatWeekdays: [],
+            excludedDates: [],
+          },
+        ],
+      }),
+      "2026-12-01",
+      1290
+    );
+    expect(added?.services.map((s) => [s.venueServiceId, s.lastSeatingAt])).toEqual([
+      ["lunch", 810],
+      ["dinner", 1290],
+    ]);
+  });
+
   it("has nothing to add to on a day without service", () => {
     expect(servicesWithSeating(config(), "2026-12-02", 1290)).toBeNull();
   });

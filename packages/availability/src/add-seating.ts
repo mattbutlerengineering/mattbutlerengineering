@@ -1,5 +1,5 @@
 import type { AvailabilityConfigV2, DateExceptionServiceV2, Seating } from "@mbe/types";
-import { expandSectionBlocks } from "./expand-section-blocks.js";
+import { expandSectionBlocks, type ExpandedAvailabilityBlock } from "./expand-section-blocks.js";
 import { resolveDayV2 } from "./resolve-day-v2.js";
 import { MINUTES_PER_DAY, type ResolvedService, type ServiceDate } from "./types.js";
 
@@ -53,19 +53,20 @@ export function servicesWithSeating(
   /** The added seating, in minutes from the start of the service day. */
   minute: number;
 } | null {
-  const { services } = resolveDayV2(
-    {
-      timezone: "UTC",
-      config: {
-        ...config,
-        availabilityBlocks: expandSectionBlocks(config.availabilityBlocks, new Map()),
-      },
-    },
-    date
+  const servicesUnder = (availabilityBlocks: ExpandedAvailabilityBlock[]) =>
+    resolveDayV2({ timezone: "UTC", config: { ...config, availabilityBlocks } }, date).services;
+  const running = new Set(
+    servicesUnder(expandSectionBlocks(config.availabilityBlocks, new Map())).map(
+      (s) => s.venueServiceId
+    )
   );
-  if (services.length === 0) return null;
-  const minute = serviceMinute(services, clockMinute);
-  const target = services.reduce((best, s) =>
+  // The seating goes to a service that runs, but one closed that day stays in the hours: its
+  // closure still applies to them, and lifting it must bring the service back.
+  const services = servicesUnder([]);
+  const candidates = services.filter((s) => running.has(s.venueServiceId));
+  if (candidates.length === 0) return null;
+  const minute = serviceMinute(candidates, clockMinute);
+  const target = candidates.reduce((best, s) =>
     distanceTo(s, minute) < distanceTo(best, minute) ? s : best
   );
   const withSeating: DateExceptionServiceV2[] = services.map((s) => {
