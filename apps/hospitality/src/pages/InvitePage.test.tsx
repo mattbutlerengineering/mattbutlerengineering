@@ -183,6 +183,34 @@ describe("InvitePage", () => {
       expect(screen.getByRole("listitem")).toHaveTextContent(/can't make it/i);
     });
 
+    it("changes the reply given on another link of the same booking", async () => {
+      const first = await open();
+      saved("reply-1");
+      await answer("Ana", "I'm in");
+      first.unmount();
+
+      mockParams.token = "venue_1.second-link";
+      await open();
+      saved("reply-1");
+      expect(await answer("Ana", "Can't make it")).toMatchObject({ replyId: "reply-1" });
+    });
+
+    it("starts afresh for another booking", async () => {
+      const first = await open();
+      saved("reply-1");
+      await answer("Ana", "I'm in");
+      first.unmount();
+
+      mockParams.token = "venue_1.other-booking";
+      mockFetch.mockResolvedValueOnce(
+        json(200, { data: { ...invite, date: "2026-07-01", rsvps: [] } })
+      );
+      renderPage();
+      await waitFor(() => expect(screen.getByText("The Oak Table")).toBeInTheDocument());
+      saved("reply-2");
+      expect(await answer("Ana", "I'm in")).toEqual({ firstName: "Ana", status: "IN" });
+    });
+
     it("adds a reply for each other name on the same phone", async () => {
       await open();
       saved("reply-1");
