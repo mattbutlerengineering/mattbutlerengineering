@@ -39,6 +39,22 @@
       "cacheClass": "static-site"
     }
   ],
+  "shellRoutes": [
+    {
+      "prefix": "/_shell",
+      "binding": "SHELL",
+      "bindingOrigin": "https://mattbutlerengineering-shell.workers.dev",
+      "routeName": "shell",
+      "cacheClass": "static-site"
+    },
+    {
+      "prefix": "/_nav",
+      "binding": "NAV",
+      "bindingOrigin": "https://mattbutlerengineering-nav.workers.dev",
+      "routeName": "nav",
+      "cacheClass": "static-site"
+    }
+  ],
   "hostRoutes": [
     {
       "host": "eat-sheet.com",

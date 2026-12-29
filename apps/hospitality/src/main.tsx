@@ -250,7 +250,8 @@ if (legacyPath !== null) {
  * Dashboard moves to /dashboard.
  * /availability/map and /setup redirect to the Availability hub; /setup/hours to /availability.
  */
-const router = createBrowserRouter(
+const createRouter = createBrowserRouter.bind(
+  null,
   [
     // Hide-the-text identity sheet: dev server only, no route or chunk in a production build
     ...(import.meta.env.DEV ? identitySheetRoutes() : []),
@@ -789,7 +790,7 @@ function LocaleProviders({ children }: { children: ReactNode }) {
   );
 }
 
-function Root() {
+function Root({ router }: { readonly router: ReturnType<typeof createRouter> }) {
   if (!authConfigResult.valid) {
     return (
       <RialtoProvider persistTheme>
@@ -821,12 +822,30 @@ function Root() {
   );
 }
 
-// Resolve the locale before first paint so text never flashes from en-US.
-// bootLocale never rejects; a failed load just stays in en-US.
-void localeRuntime.bootLocale().then(() =>
-  createRoot(document.getElementById("root")!).render(
-    <StrictMode>
-      <Root />
-    </StrictMode>
-  )
-);
+export function mountApp(element: HTMLElement): () => void {
+  let router: ReturnType<typeof createRouter> | undefined;
+  let root: ReturnType<typeof createRoot> | undefined;
+  let unmounted = false;
+  // Resolve the locale before first paint so text never flashes from en-US.
+  // bootLocale never rejects; a failed load just stays in en-US.
+  void localeRuntime.bootLocale().then(() => {
+    if (unmounted) return;
+    router = createRouter();
+    root = createRoot(element);
+    root.render(
+      <StrictMode>
+        <Root router={router} />
+      </StrictMode>
+    );
+  });
+  return () => {
+    unmounted = true;
+    root?.unmount();
+    router?.dispose();
+  };
+}
+
+// Inside the shell (ADR-084) the shell calls `mountApp`; a standalone page mounts itself.
+if (!window.__mbeHost) {
+  mountApp(document.getElementById("root")!);
+}

@@ -37,7 +37,8 @@ export function parseEdgeRouterBindings(root = DEFAULT_ROOT) {
   const config = JSON.parse(
     readFileSync(join(root, "infrastructure", "worker", "routes-config.json"), "utf-8")
   );
-  return config.staticRoutes.map((r) => r.binding).sort();
+  const routes = [...config.staticRoutes, ...(config.shellRoutes ?? [])];
+  return routes.map((r) => r.binding).sort();
 }
 
 export function parsePulumiBindings(root = DEFAULT_ROOT) {

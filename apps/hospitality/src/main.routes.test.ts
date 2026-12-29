@@ -79,7 +79,7 @@ describe("hospitality router basename (#7709)", () => {
 
   it("rewrites legacy /hospitality/* URLs before the router reads the location", () => {
     const rewrite = mainTsxSource.indexOf("legacyPathRedirect(");
-    const router = mainTsxSource.indexOf("createBrowserRouter(");
+    const router = mainTsxSource.indexOf("createBrowserRouter.bind(");
     expect(rewrite).toBeGreaterThan(-1);
     expect(rewrite).toBeLessThan(router);
   });

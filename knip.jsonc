@@ -61,6 +61,7 @@
     },
     "apps/rialto-web": {
       "entry": [
+        "src/mount.tsx",
         "playwright*.config.ts",
         "e2e/**/*.{ts,tsx}",
         "src/main.tsx",
