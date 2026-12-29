@@ -149,11 +149,20 @@ describe("CLOSURE_NOTICE handler", () => {
     expect(update.content).toMatch(/SEQUENCE:[1-9]/);
   });
 
-  it("a late moved notice does not put back a booking that has since been cancelled (#14724)", async () => {
-    const t = setup(outcome({ action: "move", status: "CANCELLED" }));
+  it.each(["move", "keep_notify"] as const)(
+    "a late %s notice is not sent for a booking that has since been cancelled (#14726)",
+    async (action) => {
+      const t = setup(outcome({ action, status: "CANCELLED" }));
+      await t.run({ urgent: true });
+      expect(t.sendEmail).not.toHaveBeenCalled();
+      expect(t.sendSms).not.toHaveBeenCalled();
+    }
+  );
+
+  it("still tells a guest whose booking the closure itself cancelled", async () => {
+    const t = setup(outcome({ status: "CANCELLED" }));
     await t.run();
     expect(t.sendEmail).toHaveBeenCalledOnce();
-    expect(t.sendEmail.mock.calls[0]![0].calendar).toBeUndefined();
   });
 
   it("leaves the calendar alone when the booking stands or the venue reopens (#14724)", async () => {
@@ -220,23 +229,48 @@ describe("CLOSURE_NOTICE handler", () => {
 describe("isOnCallList", () => {
   it("lists a notified guest with no confirmed delivery and no rebooking", () => {
     expect(
-      isOnCallList({ action: "cancel", deliveries: { email: "failed" }, rebooked: false })
+      isOnCallList({
+        action: "cancel",
+        status: "CANCELLED",
+        deliveries: { email: "failed" },
+        rebooked: false,
+      })
     ).toBe(true);
-    expect(isOnCallList({ action: "move", deliveries: {}, rebooked: false })).toBe(true);
+    expect(
+      isOnCallList({ action: "move", status: "CONFIRMED", deliveries: {}, rebooked: false })
+    ).toBe(true);
     expect(
       isOnCallList({
         action: "cancel",
+        status: "CANCELLED",
         deliveries: { email: "skipped", sms: "skipped" },
         rebooked: false,
       })
     ).toBe(true);
   });
 
+  it("leaves off a guest who cancelled after their booking was moved or kept (#14726)", () => {
+    for (const action of ["move", "keep_notify"] as const) {
+      expect(isOnCallList({ action, status: "CANCELLED", deliveries: {}, rebooked: false })).toBe(
+        false
+      );
+    }
+  });
+
   it("leaves off delivered, rebooked and deliberately silent guests", () => {
-    expect(isOnCallList({ action: "cancel", deliveries: { sms: "sent" }, rebooked: false })).toBe(
-      false
-    );
-    expect(isOnCallList({ action: "cancel", deliveries: {}, rebooked: true })).toBe(false);
-    expect(isOnCallList({ action: "keep_silent", deliveries: {}, rebooked: false })).toBe(false);
+    expect(
+      isOnCallList({
+        action: "cancel",
+        status: "CANCELLED",
+        deliveries: { sms: "sent" },
+        rebooked: false,
+      })
+    ).toBe(false);
+    expect(
+      isOnCallList({ action: "cancel", status: "CANCELLED", deliveries: {}, rebooked: true })
+    ).toBe(false);
+    expect(
+      isOnCallList({ action: "keep_silent", status: "CONFIRMED", deliveries: {}, rebooked: false })
+    ).toBe(false);
   });
 });

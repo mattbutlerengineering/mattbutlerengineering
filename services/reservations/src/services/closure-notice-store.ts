@@ -1,5 +1,5 @@
 import { addDays, rebookOffers, rebookOffersV2 } from "@mbe/availability";
-import { resolveGuestNoticeLocale } from "@mbe/types";
+import { resolveGuestNoticeLocale, type ReservationStatus } from "@mbe/types";
 import type { PrismaClient } from "../generated/prisma/index.js";
 import { loadAvailabilitySnapshot } from "./availability-snapshot.js";
 import { civilDateIn } from "./availability-migration.js";
@@ -286,7 +286,13 @@ export async function listCallList(
       deliveries: true,
       rebookedReservationId: true,
       reservation: {
-        select: { guestName: true, partySize: true, startTime: true, guestPhone: true },
+        select: {
+          guestName: true,
+          partySize: true,
+          startTime: true,
+          guestPhone: true,
+          status: true,
+        },
       },
     },
   });
@@ -294,6 +300,7 @@ export async function listCallList(
     .filter((row) =>
       isOnCallList({
         action: row.action,
+        status: row.reservation.status,
         deliveries: row.deliveries as Deliveries,
         rebooked: row.rebookedReservationId !== null,
       })
@@ -332,6 +339,7 @@ interface SummaryRow {
   id: string;
   reservation: {
     guestName: string | null;
+    status: ReservationStatus;
     /** Only the summaries listing reads when the booking starts. */
     startTime?: Date;
     deposit: {
@@ -396,7 +404,10 @@ export function summarizeOutcomes(rows: readonly SummaryRow[]): ClosureSummary[]
       sent: prev.sent + (confirmed ? 1 : 0),
       rebooked: prev.rebooked + (rebooked ? 1 : 0),
       unreachable:
-        prev.unreachable + (isOnCallList({ action: row.action, deliveries, rebooked }) ? 1 : 0),
+        prev.unreachable +
+        (isOnCallList({ action: row.action, status: row.reservation.status, deliveries, rebooked })
+          ? 1
+          : 0),
       refundFailed: prev.refundFailed + (row.refund === "failed" ? 1 : 0),
       refundFailures:
         row.refund === "failed"
@@ -433,6 +444,7 @@ export async function listSummaries(
       reservation: {
         select: {
           guestName: true,
+          status: true,
           startTime: true,
           deposit: {
             select: {

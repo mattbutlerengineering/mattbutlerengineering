@@ -14,6 +14,7 @@ const row = (over: Record<string, unknown> = {}) => ({
   refund: "none",
   reservation: {
     guestName: "Rivera",
+    status: "CANCELLED" as const,
     deposit: {
       amountCents: 4000,
       currency: "usd",
@@ -59,6 +60,11 @@ describe("summarizeOutcomes", () => {
         refundPending: 1,
       },
     ]);
+  });
+
+  it("does not count a moved guest who has since cancelled as unreachable (#14726)", () => {
+    const [summary] = summarizeOutcomes([row({ action: "move" })]);
+    expect(summary).toMatchObject({ total: 1, unreachable: 0 });
   });
 
   it("counts failed and pending refunds, the rows a retry may touch", () => {

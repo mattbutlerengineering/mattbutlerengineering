@@ -86,11 +86,16 @@ const KIND_OF_ACTION: Record<NoticeOutcome["action"], ClosureNoticeKind | null> 
   keep_silent: null,
 };
 
+/** The booking the closure moved or kept has since been cancelled, so its notice would mislead. */
+function cancelledSince(o: Pick<NoticeOutcome, "action" | "status">): boolean {
+  return o.status === "CANCELLED" && o.action !== "cancel";
+}
+
 /** Guests the call list is for: told, but with no confirmed delivery and no rebooking. */
 export function isOnCallList(
-  o: Pick<NoticeOutcome, "action" | "deliveries" | "rebooked">
+  o: Pick<NoticeOutcome, "action" | "status" | "deliveries" | "rebooked">
 ): boolean {
-  if (o.action === "keep_silent" || o.rebooked) return false;
+  if (o.action === "keep_silent" || o.rebooked || cancelledSince(o)) return false;
   return o.deliveries.email !== "sent" && o.deliveries.sms !== "sent";
 }
 
@@ -130,8 +135,6 @@ async function contentFor(
 /** What the closure did to the booking, for the guest's calendar; nothing when the booking stands. */
 function calendarFor(o: NoticeOutcome, kind: ClosureNoticeKind): ClosureEmailInput["calendar"] {
   if (kind !== "cancelled" && kind !== "moved") return undefined;
-  // Cancelled since the move: an update would put the booking back.
-  if (kind === "moved" && o.status === "CANCELLED") return undefined;
   const method = kind === "cancelled" ? "CANCEL" : "REQUEST";
   const content = generateBookingIcal(
     {
@@ -175,7 +178,7 @@ async function send(
 export function createClosureNoticeHandler(deps: ClosureNoticeDeps) {
   async function deliver(payload: ClosureNoticePayload, ctx: JobContext): Promise<void> {
     const o = await deps.load(payload.outcomeId);
-    if (!o) return;
+    if (!o || cancelledSince(o)) return;
     const reopened = payload.variant === "reopened";
     // A reopen notice goes only to guests the closure cancelled.
     const kind = reopened ? (o.action === "cancel" ? "reopened" : null) : KIND_OF_ACTION[o.action];
