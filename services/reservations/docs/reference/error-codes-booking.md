@@ -24,6 +24,7 @@ These tables list every value of the problem body's `code` member. Many error re
 | `HOLD_EXPIRED`                  | 410  | `PATCH` manage                                                                              | Hold expired before the booking change applied it                      |
 | `SLOT_UNAVAILABLE`              | 409  | `PATCH` manage                                                                              | The held slot was taken                                                |
 | `PARTY_SIZE_DEPOSIT_HELD`       | 409  | `PATCH` manage; `PATCH /api/v1/reservations/:id`                                            | Party-size change with a per-person deposit pending or held            |
+| `DEPOSIT_WOULD_EXPIRE`          | 409  | `PATCH` manage                                                                              | Later date than the deposit card hold would last to                    |
 | `MODIFICATION_CUTOFF`           | 422  | `PATCH` manage                                                                              | Too close to the reservation time for an online change                 |
 | `PARTY_SIZE_CHANGE_TOO_LARGE`   | 422  | `PATCH` manage                                                                              | Party-size change over the venue's online limit                        |
 | `BOOKING_WINDOW_VIOLATION`      | 422  | `PATCH` manage                                                                              | The new start is outside the venue's booking window                    |

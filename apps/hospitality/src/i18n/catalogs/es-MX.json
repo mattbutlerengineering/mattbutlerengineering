@@ -2389,6 +2389,7 @@
         "SLOT_UNAVAILABLE": "Ese horario acaba de ocuparse. Tu reservación original no cambió; elige otro horario.",
         "HOLD_EXPIRED": "Tu apartado expiró. Tu reservación original no cambió; elige un horario de nuevo.",
         "PARTY_SIZE_DEPOSIT_HELD": "Esta reservación tiene un depósito, así que el número de personas no se puede cambiar en línea. Comunícate con el lugar.",
+        "DEPOSIT_WOULD_EXPIRE": "El depósito en tu tarjeta vencería antes de esa fecha, así que no puedes cambiar la reservación en línea. Comunícate con el lugar, o cancela y reserva de nuevo.",
         "MODIFICATION_CUTOFF": "Falta muy poco para tu reservación y ya no se puede cambiar en línea. Comunícate con el lugar.",
         "PARTY_SIZE_CHANGE_TOO_LARGE": "El cambio en el número de personas es demasiado grande para hacerlo en línea. Comunícate con el lugar.",
         "UNKNOWN": "No pudimos cambiar tu reservación. Tu reservación original no cambió; inténtalo de nuevo."

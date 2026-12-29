@@ -5,7 +5,7 @@ import { venueService } from "./venue.js";
 import { prisma } from "./database.js";
 import { moveReservationToHold } from "./move-to-hold.js";
 import { checkGuestModificationPolicy } from "./slot-rules.js";
-import type { DepositService } from "./deposit.js";
+import { shouldUseSetupIntent, type DepositService } from "./deposit.js";
 import type { GateRejection } from "./assert-bookable.js";
 import type { ReservationEventActor } from "./reservation-events.js";
 
@@ -150,6 +150,38 @@ async function checkPartySizeDepositGuard(
   return blocked ? PARTY_SIZE_DEPOSIT_BLOCKED_RESULT : null;
 }
 
+const DEPOSIT_WOULD_EXPIRE_RESULT: ModifyReservationResult = {
+  success: false,
+  status: 409,
+  title: "Deposit Would Expire",
+  detail:
+    "The deposit for this reservation is a hold on your card that would expire before the new " +
+    "date. Call the venue, or cancel this reservation and book the new date.",
+  code: "DEPOSIT_WOULD_EXPIRE",
+};
+
+/**
+ * Refuses a guest's move to a later date that the deposit's card authorisation would not live to
+ * see (#14407): Stripe drops it after about 7 days, leaving the venue no deposit for a no-show.
+ * Counts from when the card was authorised, on the same threshold that decides at booking whether
+ * a card is authorised or saved. A saved card (SetupIntent) does not expire this way.
+ */
+async function checkDepositOutlivesMove(
+  reservation: Reservation,
+  newStart: Date,
+  deposits: DepositService
+): Promise<ModifyReservationResult | null> {
+  if (!(newStart > new Date(reservation.startTime))) return null;
+
+  const deposit = await deposits.getByReservationId(reservation.id);
+  if (!deposit || !DEPOSIT_HELD_STATUSES.has(deposit.status)) return null;
+  if (!deposit.stripePaymentIntentId || deposit.stripeSetupIntentId) return null;
+
+  // Not paid yet: the authorisation starts now at the earliest.
+  const authorisedAt = deposit.heldAt ?? new Date();
+  return shouldUseSetupIntent(newStart, authorisedAt) ? DEPOSIT_WOULD_EXPIRE_RESULT : null;
+}
+
 type ModifyVenue = NonNullable<Awaited<ReturnType<typeof venueService.getById>>>;
 
 const GUEST_POLICY_RESULTS = {
@@ -288,6 +320,8 @@ async function modifyViaHold(
   if (depositGuardResult) {
     return depositGuardResult;
   }
+  const depositExpiry = await checkDepositOutlivesMove(reservation, held.startTime, deposits);
+  if (depositExpiry) return depositExpiry;
 
   const venue = await venueService.getById(venueId);
   if (venue) {
