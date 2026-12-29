@@ -584,11 +584,13 @@ describe("HostStandPage", () => {
       await userEvent.click(screen.getByRole("button", { name: "Seat now" }));
       await waitFor(() =>
         expect(h.toast).toHaveBeenCalledWith(
-          expect.objectContaining({ title: "T12 was just taken." })
+          expect.objectContaining({ title: "T12 was just taken. Pick another table." })
         )
       );
       expect(screen.getByTestId("canvas").dataset.t1Status).toBe("available");
-      expect(screen.getAllByText("T12 was just taken.").length).toBeGreaterThan(0);
+      expect(screen.getAllByText("T12 was just taken. Pick another table.").length).toBeGreaterThan(
+        0
+      );
     });
 
     it("says the party was already seated on another device", async () => {
@@ -845,7 +847,7 @@ describe("HostStandPage", () => {
       await userEvent.click(screen.getByRole("button", { name: "Seat now" }));
       await waitFor(() =>
         expect(h.toast).toHaveBeenCalledWith(
-          expect.objectContaining({ title: "T12 was just taken." })
+          expect.objectContaining({ title: "T12 was just taken. Pick another table." })
         )
       );
       expect(h.seatReservation).toHaveBeenCalledTimes(1);

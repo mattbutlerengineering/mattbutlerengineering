@@ -277,6 +277,17 @@ describe("CommandPalette deterministic Tier 0 quick commands (#12945)", () => {
     expect(mockApi.tables.updateStatus.mock.calls).toEqual([["t4", "AVAILABLE"]]);
   });
 
+  it("reads the tables again when the change fails (#14731)", async () => {
+    mockApi.tables.updateStatus.mockRejectedValueOnce(new Error("boom"));
+    const user = userEvent.setup();
+    const { queryClient } = renderPalette();
+    const invalidate = vi.spyOn(queryClient, "invalidateQueries");
+
+    await cleanT4(user);
+    expect(await screen.findByText(/something went wrong/i)).toBeInTheDocument();
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ["tables"] });
+  });
+
   it("writes nothing when the table is already available", async () => {
     mockApi.tables.list.mockResolvedValue(tableT4("AVAILABLE"));
     const user = userEvent.setup();

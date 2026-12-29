@@ -262,7 +262,7 @@ describe("POST /api/v1/reservations/walk-in", () => {
   });
 
   it.each([
-    ["CONFLICT", "overlap", "Table is not available"],
+    ["CONFLICT", "overlap", "This table is not available for that long. Pick another table."],
     ["PACING_EXCEEDED", "Pacing limit reached", "Pacing limit reached"],
   ])("409 for a %s pre-check", async (code, message, detail) => {
     precheckRefuses(code, message);
@@ -273,7 +273,11 @@ describe("POST /api/v1/reservations/walk-in", () => {
     slotRefuses({ code: "CONFLICT", message: "overlap" });
     expect(await walkIn()).toEqual({
       status: 409,
-      body: problem(409, "Conflict", "Table is not available"),
+      body: problem(
+        409,
+        "Conflict",
+        "This table is not available for that long. Pick another table."
+      ),
     });
   });
 

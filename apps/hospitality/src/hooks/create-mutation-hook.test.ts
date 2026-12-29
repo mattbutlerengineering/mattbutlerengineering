@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { renderHook, act, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createElement, type ReactNode } from "react";
+import { ApiClientError } from "@mbe/api-client";
 import { createMutationHook } from "./create-mutation-hook.js";
 import { buildQueryKey } from "./create-query-hook.js";
 
@@ -275,5 +276,36 @@ describe("createMutationHook — multi-key and onSuccess callback", () => {
     expect(invalidateSpy).toHaveBeenCalledWith({
       queryKey: ["entitySegments", { venueId: "venue-1" }],
     });
+  });
+});
+
+/* ── Tests: a write refused as out of date ───────────── */
+
+describe("createMutationHook — refreshOnConflict (#14731)", () => {
+  const run = async (status: number, refreshOnConflict?: boolean) => {
+    mockApiMethod.mockRejectedValue(
+      new ApiClientError({ type: "about:blank", title: "Err", status, detail: "nope" })
+    );
+    const useUpdateEntity = createMutationHook({
+      invalidateKeys: "entities",
+      refreshOnConflict,
+      mutationFn: () => mockApiMethod(),
+    });
+    const { wrapper, queryClient } = createWrapper();
+    const invalidate = vi.spyOn(queryClient, "invalidateQueries");
+    const { result } = renderHook(() => useUpdateEntity(), { wrapper });
+    await act(async () => {
+      await expect(result.current.mutateAsync(undefined)).rejects.toThrow();
+    });
+    return invalidate;
+  };
+
+  it("reads the keys again after a 409 when asked to", async () => {
+    expect(await run(409, true)).toHaveBeenCalledWith({ queryKey: ["entities"] });
+  });
+
+  it("reads nothing again after another failure, or when not asked to", async () => {
+    expect(await run(500, true)).not.toHaveBeenCalled();
+    expect(await run(409)).not.toHaveBeenCalled();
   });
 });

@@ -2196,6 +2196,63 @@ describe("reservationService", () => {
       expect(ok(result).reservation!.status).toBe("CONFIRMED");
     });
 
+    it.each([
+      ["is occupied", "OCCUPIED", null],
+      ["is being cleared", "DIRTY", null],
+      ["is taken while the walk-in is saved", "AVAILABLE", "P2025"],
+    ] as const)("refuses a table that %s (#14731)", async (_when, tableStatus, updateError) => {
+      vi.mocked(checkTableConflict).mockReturnValueOnce(false);
+      const tableEvent = vi.fn().mockResolvedValue(undefined);
+      const update = updateError
+        ? vi.fn().mockRejectedValue(Object.assign(new Error("gone"), { code: updateError }))
+        : vi.fn().mockResolvedValue(makePrismaTable());
+      let rolledBack = false;
+      vi.mocked(prisma.$transaction).mockImplementationOnce(
+        async (fn: (tx: any) => Promise<unknown>) => {
+          const tx = {
+            $executeRawUnsafe: vi.fn().mockResolvedValue(0),
+            $executeRaw: vi.fn().mockResolvedValue(0),
+            $queryRaw: vi.fn().mockResolvedValue([ROOMY_TABLE_ROW]),
+            reservationEvent: { create: vi.fn().mockResolvedValue(undefined) },
+            reservation: {
+              findFirst: vi.fn().mockResolvedValue(null),
+              create: vi.fn().mockResolvedValue(makePrismaReservation({ status: "CONFIRMED" })),
+            },
+            reservationHold: { findFirst: vi.fn().mockResolvedValue(null) },
+            tableEvent: { create: tableEvent },
+            table: {
+              findUniqueOrThrow: vi
+                .fn()
+                .mockResolvedValue({ ...makePrismaTable(), status: tableStatus }),
+              update,
+            },
+          };
+          try {
+            return await fn(tx);
+          } catch (err) {
+            rolledBack = true;
+            throw err;
+          }
+        }
+      );
+
+      const result = await reservationService.createWalkIn({
+        partySize: 4,
+        tableId: "table-1",
+        venueId: "venue-1",
+      });
+
+      expect(result).toMatchObject({
+        success: false,
+        refusal: {
+          kind: "unavailable",
+          detail: "This table is not free. Pick another table, or clear this one first.",
+        },
+      });
+      expect(rolledBack).toBe(true);
+      expect(tableEvent).not.toHaveBeenCalled();
+    });
+
     it("seats the linked waitlist entry in the same transaction as the walk-in (#9606)", async () => {
       vi.mocked(checkTableConflict).mockReturnValueOnce(false);
       const updateMany = vi.fn().mockResolvedValue({ count: 1 });
@@ -2512,7 +2569,9 @@ describe("reservationService", () => {
       });
 
       expect(result.success).toBe(false);
-      expect(detailOf(result)).toBe("Table is not available");
+      expect(detailOf(result)).toBe(
+        "This table is not available for that long. Pick another table."
+      );
       expect(availabilityService.fetchConflictData).toHaveBeenCalledTimes(1);
     });
 
@@ -2545,7 +2604,9 @@ describe("reservationService", () => {
       });
 
       expect(result.success).toBe(false);
-      expect(detailOf(result)).toBe("Table is not available");
+      expect(detailOf(result)).toBe(
+        "This table is not available for that long. Pick another table."
+      );
       expect(availabilityService.fetchConflictData).toHaveBeenCalledTimes(1);
     });
 
@@ -2580,7 +2641,9 @@ describe("reservationService", () => {
       });
 
       expect(result.success).toBe(false);
-      expect(detailOf(result)).toBe("Table is not available");
+      expect(detailOf(result)).toBe(
+        "This table is not available for that long. Pick another table."
+      );
     });
 
     it("defaults guestName to Walk-in", async () => {
@@ -2734,7 +2797,7 @@ describe("reservationService", () => {
         },
       });
       expect(tableUpdate).toHaveBeenCalledWith({
-        where: { id: "table-1" },
+        where: { id: "table-1", status: "AVAILABLE" },
         data: { status: "OCCUPIED" },
       });
       expect(ok(result).table).toBeDefined();
@@ -2904,7 +2967,9 @@ describe("reservationService", () => {
       });
 
       expect(result.success).toBe(false);
-      expect(detailOf(result)).toBe("Table is not available");
+      expect(detailOf(result)).toBe(
+        "This table is not available for that long. Pick another table."
+      );
       expect(reservationCreate).not.toHaveBeenCalled();
       expect(tableUpdate).not.toHaveBeenCalled();
     });
