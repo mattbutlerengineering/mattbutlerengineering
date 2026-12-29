@@ -1506,6 +1506,57 @@ describe("usePlaygroundSession", () => {
       expect(result.current.activeSpecId).toBeNull();
     });
 
+    describe("after a node refine finished behind the picked row", () => {
+      const BASE: Spec = {
+        root: "root",
+        elements: {
+          root: { type: "Stack", props: {}, children: ["card"] },
+          card: { type: "Stack", props: {}, children: [] },
+        },
+      };
+      const SUBTREE: Spec = {
+        root: "card",
+        elements: { card: { type: "Grid", props: { columns: 3 }, children: [] } },
+      };
+
+      it("never falls back to the bare streamed subtree once the picked row is deleted (#14786)", async () => {
+        genStreamState = { ...genStreamState, spec: BASE, isStreaming: false };
+        const { result, rerender } = renderHook(() => usePlaygroundSession());
+        act(() => result.current.refineNode("card", "grid"));
+        genStreamState = { ...genStreamState, spec: SUBTREE, isStreaming: true };
+        rerender();
+        act(() => result.current.selectHistory("held"));
+        await act(async () => {
+          capturedOnComplete?.(SUBTREE, ["{line}"]);
+          await Promise.resolve();
+          await Promise.resolve();
+        });
+        genStreamState = { ...genStreamState, isStreaming: false };
+        rerender();
+        mockClear.mockClear();
+
+        act(() => result.current.deleteSpec("held"));
+
+        expect(mockClear).toHaveBeenCalled();
+      });
+
+      it("drops the pinned spec when the row of a just-finished refine is deleted", async () => {
+        specsApiState = { specs: [makeStoredSpec({ id: "new-id" })], isLoading: false };
+        genStreamState = { ...genStreamState, spec: BASE, isStreaming: false };
+        const { result } = renderHook(() => usePlaygroundSession());
+        act(() => result.current.refineNode("card", "grid"));
+        await act(async () => {
+          capturedOnComplete?.(SUBTREE, ["{line}"]);
+          await Promise.resolve();
+          await Promise.resolve();
+        });
+        act(() => result.current.deleteSpec("new-id"));
+
+        expect(result.current.displaySpec).not.toBe(SUBTREE);
+        expect(result.current.activeSpecId).toBeNull();
+      });
+    });
+
     it("lets the still-running generation take the selection when it lands", async () => {
       const { result, rerender } = renderHook(() => usePlaygroundSession());
       act(() => result.current.selectHistory("held"));
