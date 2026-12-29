@@ -40,14 +40,17 @@ const RATE_LIMITS = Object.freeze([
     maxRequests: 10,
     windowSeconds: 60,
   },
+  // A coarse flood ceiling: every tablet in a restaurant shares one address
+  // (#14755). The services hold visitors who are not signed in to 100 a minute
+  // per address and signed-in people to an allowance of their own.
   {
     pattern: "/api/",
     binding: "RATE_LIMIT_API",
     namespaceId: "1003",
-    maxRequests: 100,
+    maxRequests: 1000,
     windowSeconds: 60,
   },
-  // Same bound as its /api/ sibling, deliberately — /public/ is the
+  // Tighter than its /api/ sibling, deliberately — /public/ is the
   // unauthenticated guest surface (booking widget, guest self-service), so it
   // is the one that most needs edge shedding.
   //

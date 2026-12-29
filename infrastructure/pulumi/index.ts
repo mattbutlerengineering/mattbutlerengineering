@@ -369,7 +369,7 @@ const workerScript = new cloudflare.WorkersScript("mattbutlerengineering-edge-ro
       name: "RATE_LIMIT_API",
       namespaceId: "1003",
       type: "ratelimit",
-      simple: { limit: 100, period: 60 },
+      simple: { limit: 1000, period: 60 },
     },
     {
       name: "RATE_LIMIT_PUBLIC",

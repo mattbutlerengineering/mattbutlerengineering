@@ -210,6 +210,11 @@ async function registerDatabase(
   await fastify.register(registerReadinessRoutes, { prisma: db.prisma });
 }
 
+/** One login may run every screen in a venue. */
+const SIGNED_IN_REQUESTS_PER_MINUTE = 600;
+/** Per address. */
+const ANONYMOUS_REQUESTS_PER_MINUTE = 100;
+
 /**
  * Creates a Fastify application with all shared plugins pre-registered:
  * CORS, request-ID, error-rate tracking, rate-limiting, Swagger/Scalar,
@@ -292,8 +297,12 @@ export async function createServiceApp(
   fastify.decorate("latencyTracker", createLatencyTracker());
 
   // --- Rate limiting ---
+  // Every tablet in a restaurant shares one address, and one staff page makes up
+  // to 25 requests, so a signed-in person is counted on their own (#14755). The
+  // auth hook has verified the token before this limiter's route hook runs.
   await fastify.register(rateLimit, {
-    max: 100,
+    keyGenerator: (req) => (req.user ? `user:${req.user.raw.sub}` : req.ip),
+    max: (req) => (req.user ? SIGNED_IN_REQUESTS_PER_MINUTE : ANONYMOUS_REQUESTS_PER_MINUTE),
     timeWindow: "1 minute",
     onExceeded: (req) => {
       const ip = req.ip;
@@ -307,7 +316,7 @@ export async function createServiceApp(
   // the limiter's onRoute hook (which attaches to every *registered* route)
   // never sees an unmatched path — 404s were completely unbounded. Passing
   // fastify.rateLimit() with no options reuses the exact global
-  // pluginComponent/store above (same 100/min-per-IP bucket, same key), so
+  // pluginComponent/store above (same buckets, same keys), so
   // path-scanning counts against the identical budget every real endpoint uses.
   // The body is an RFC 9457 problem (ADR-002, ADR-068), like every other error.
   // TS requires a handler for the (opts, handler) overload.

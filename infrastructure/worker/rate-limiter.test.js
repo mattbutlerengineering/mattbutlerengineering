@@ -46,6 +46,11 @@ describe("Rate Limiter", () => {
       expect(flagsLimit.maxRequests).toBeLessThan(apiLimit.maxRequests);
     });
 
+    it("leaves room for a venue whose tablets all share one address (#14755)", () => {
+      // Seven screens that each open a 25-request page twice in the same minute.
+      expect(ruleFor("RATE_LIMIT_API").maxRequests).toBeGreaterThan(7 * 25 * 2);
+    });
+
     it("gives every rule a distinct declared binding and namespace id", () => {
       const bindings = RATE_LIMITS.map((r) => r.binding);
       const ids = RATE_LIMITS.map((r) => r.namespaceId);
@@ -79,7 +84,7 @@ describe("Rate Limiter", () => {
     it("matches /api/v1/users to the general API rule", () => {
       const rule = findRateLimit("/api/v1/users");
       expect(rule.pattern).toBe("/api/");
-      expect(rule.maxRequests).toBe(100);
+      expect(rule.maxRequests).toBe(1000);
     });
 
     it("bounds the unauthenticated /csp-report sink (#8895)", () => {
@@ -100,10 +105,10 @@ describe("Rate Limiter", () => {
     });
 
     it.each([
-      ["/api", "/api/", 100],
+      ["/api", "/api/", 1000],
       ["/public", "/public/", 100],
       ["/api/flags", "/api/flags/", 5],
-      ["/api/flags2", "/api/", 100],
+      ["/api/flags2", "/api/", 1000],
     ])("matches %s to %s (limit %i) on segment boundaries", (path, expected, maxRequests) => {
       const rule = findRateLimit(path);
       expect(rule).not.toBeNull();
@@ -241,11 +246,12 @@ describe("originRoutes coverage", () => {
     }
   });
 
-  it("bounds the unauthenticated /public surface exactly as tightly as /api", () => {
+  it("bounds the unauthenticated /public surface at least as tightly as /api", () => {
     const api = RATE_LIMITS.find((r) => r.pattern === "/api/");
     const pub = RATE_LIMITS.find((r) => r.pattern === "/public/");
     expect(pub).toBeDefined();
-    expect(pub.maxRequests).toBe(api.maxRequests);
+    expect(pub.maxRequests).toBe(100);
+    expect(pub.maxRequests).toBeLessThanOrEqual(api.maxRequests);
     expect(pub.windowSeconds).toBe(api.windowSeconds);
   });
 });

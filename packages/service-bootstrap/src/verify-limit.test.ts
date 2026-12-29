@@ -34,6 +34,7 @@ describe("failed token verification limit", () => {
       { logger: false }
     );
     app.get("/thing", { preHandler: requireAuth }, async () => ({ ok: true }));
+    app.get("/open", async () => ({ ok: true }));
     await app.ready();
   });
 
@@ -136,7 +137,8 @@ describe("failed token verification limit", () => {
   it("does not charge rejected tokens to the global per-IP bucket", async () => {
     await fail(9, badJwt);
 
-    const res = await get(VALID_JWT, "10.0.0.1");
+    // Signed-in people are counted apart, so read the address's own allowance.
+    const res = await app.inject({ url: "/open", remoteAddress: "10.0.0.1" });
 
     expect(res.headers["x-ratelimit-remaining"]).toBe("99");
   });
