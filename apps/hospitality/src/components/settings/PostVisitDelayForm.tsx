@@ -7,6 +7,7 @@ import {
   POST_VISIT_DELAY_HOURS_MIN,
   PostVisitDelayHoursSchema,
 } from "@mbe/types";
+import { parseStrictNumber } from "../../utils/strict-number.js";
 
 interface PostVisitDelayFormProps {
   storedHours: number | null | undefined;
@@ -29,7 +30,7 @@ export function PostVisitDelayForm({ storedHours, disabled, onSave }: PostVisitD
   const handleSubmit = (event: FormEvent) => {
     event.preventDefault();
     // `Number("")` is 0, which is below the minimum, so a blank field is rejected too.
-    const parsed = PostVisitDelayHoursSchema.safeParse(Number(value));
+    const parsed = PostVisitDelayHoursSchema.safeParse(parseStrictNumber(value));
     setIsInvalid(!parsed.success);
     if (parsed.success) onSave(parsed.data);
   };

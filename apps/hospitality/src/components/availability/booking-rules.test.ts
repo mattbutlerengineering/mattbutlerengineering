@@ -47,6 +47,12 @@ describe("booking rules", () => {
     expect(invalidBookingRules(form("731"))).toEqual(["daysAhead"]);
   });
 
+  it("refuses scientific notation and hex, which `Number()` alone would silently accept", () => {
+    expect(invalidBookingRules(form("", "7e2"))).toEqual(["noticeHours"]);
+    expect(invalidBookingRules(form("", "", "1e1"))).toEqual(["largestParty"]);
+    expect(invalidBookingRules(form("", "", "0x10"))).toEqual(["largestParty"]);
+  });
+
   it("names every bad field at once, not only the first", () => {
     expect(invalidBookingRules(form("", "-3", "2.5"))).toEqual(["noticeHours", "largestParty"]);
   });
