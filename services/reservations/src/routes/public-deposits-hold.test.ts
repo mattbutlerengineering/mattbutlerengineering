@@ -329,9 +329,33 @@ describe("POST /public/v1/venues/:slug/deposits/payment-intent for a hold", () =
     expect(response.statusCode).toBe(201);
     expect(response.json().data.amountCents).toBe(4000);
     expect(depositService.create).toHaveBeenCalledWith(
-      expect.objectContaining({ holdId: "hold-1", amountCents: 4000, upgradeFeeCents: 1500 })
+      expect.objectContaining({ holdId: "hold-1", amountCents: 4000, upgradeFeeCents: 0 })
     );
   });
+
+  it.each([
+    [1500, 1500],
+    [1000, 1000],
+    [9000, 1500],
+  ])(
+    "records the upgrade fee as charged on dining only up to what the page showed (%d, #14805)",
+    async (shownUpgradeFeeCents, upgradeFeeCents) => {
+      vi.mocked(holdService.getById).mockResolvedValueOnce({ ...hold, upgradeFeeCents: 1500 });
+      depositService.create.mockResolvedValueOnce({ ...pendingDeposit, amountCents: 4000 });
+
+      const response = await app.inject({
+        method: "POST",
+        url: URL,
+        headers,
+        payload: { holdId: "hold-1", guestEmail: "jane@example.com", shownUpgradeFeeCents },
+      });
+
+      expect(response.statusCode).toBe(201);
+      expect(depositService.create).toHaveBeenLastCalledWith(
+        expect.objectContaining({ amountCents: 4000, upgradeFeeCents })
+      );
+    }
+  );
 
   it("charges only hold upgradeFeeCents when base venue deposit is disabled and guest is not risky (#12876)", async () => {
     vi.mocked(venueService.getPolicyBySlug).mockResolvedValueOnce({

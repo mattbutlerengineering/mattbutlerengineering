@@ -87,6 +87,8 @@ export const RecoveryCaseEvidenceSnapshotSchema = z.object({
       forfeitOrigin: z.string().nullable(),
       feeAmountCents: z.number().int().nullable(),
       refundAmountCents: z.number().int().nullable(),
+      /** Set when the guest dined at an upgraded table: only this much was charged (#14805). */
+      upgradeFeeChargedCents: z.number().int().nullable().optional(),
       postCaptureRefundCents: z.number().int().nullable(),
       heldAt: z.string().nullable(),
       appliedAt: z.string().nullable(),

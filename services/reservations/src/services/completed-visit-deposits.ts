@@ -51,7 +51,7 @@ export async function releaseVisitDeposit(
 
 export interface CompletedVisitDepositSweeperDeps {
   getVenueIds(): Promise<string[]>;
-  deposits: Pick<DepositService, "settleVisit">;
+  deposits: Pick<DepositService, "settleVisit" | "confirmVisitCharge">;
   log: Pick<FastifyBaseLogger, "error">;
   now?: () => Date;
 }
@@ -93,7 +93,33 @@ async function sweepVenue(
       captureHandledError(err, { depositId });
     }
   }
+  await confirmCharges({ deposits, log }, venueId, nowMs);
   return released;
+}
+
+/** Re-checks recent upgrade-fee charges with Stripe, since a lost answer leaves one unconfirmed. */
+async function confirmCharges(
+  { deposits, log }: Pick<CompletedVisitDepositSweeperDeps, "deposits" | "log">,
+  venueId: string,
+  nowMs: number
+): Promise<void> {
+  const charged = await prisma.deposit.findMany({
+    where: {
+      status: "partial_refunded",
+      upgradeFeeChargedCents: { not: null },
+      refundedAt: { gte: new Date(nowMs - RETRY_WINDOW_MS), lt: new Date(nowMs - GRACE_MS) },
+      reservation: { venueId },
+    },
+    select: { id: true },
+  });
+  for (const { id: depositId } of charged) {
+    try {
+      await deposits.confirmVisitCharge(depositId, SWEEP_ACTOR);
+    } catch (err) {
+      log.error({ err, venueId, depositId }, "Table upgrade fee is not confirmed as charged");
+      captureHandledError(err, { depositId });
+    }
+  }
 }
 
 /** One sweep over every venue; returns how many deposits it released. */

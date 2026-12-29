@@ -1639,6 +1639,7 @@ describe("ManageReservationPage brand match & deposit status (#12872)", () => {
             amountCents: 10000,
             currency: "usd",
             refundAmountCents: 7500,
+            upgradeFeeChargedCents: 2500,
           },
         },
       })
@@ -1647,7 +1648,7 @@ describe("ManageReservationPage brand match & deposit status (#12872)", () => {
     renderPage();
     await screen.findByText("Jane Doe");
     const card = screen.getByTestId("manage-deposit-status");
-    expect(card).toHaveTextContent("$25.00 table upgrade fee charged, the rest released");
+    expect(card).toHaveTextContent("Only the $25.00 table upgrade fee was charged");
     expect(card).not.toHaveTextContent(/refunded/i);
   });
 

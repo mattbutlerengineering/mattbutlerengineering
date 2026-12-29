@@ -1288,6 +1288,7 @@
       "saving": "Saving...",
       "statusLine": "{{amount}} — {{status}}",
       "refundedVia": "Refunded {{amount}} via Stripe",
+      "upgradeFeeCharged": "only the {{charged}} table upgrade fee was charged",
       "statuses": {
         "pending": "Pending",
         "held": "Authorized",
@@ -2362,7 +2363,7 @@
         "refunded": "Released",
         "partial_refunded": "Partially refunded",
         "partial_refundedWithAmount": "Partially refunded ({{refunded}} returned)",
-        "upgradeFeeCharged": "{{charged}} table upgrade fee charged, the rest released",
+        "upgradeFeeCharged": "Only the {{charged}} table upgrade fee was charged",
         "forfeited": "Forfeited",
         "uncollectable": "Hold expired"
       }

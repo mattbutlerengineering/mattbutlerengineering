@@ -1320,6 +1320,7 @@
       "saving": "Guardando...",
       "statusLine": "{{amount}} — {{status}}",
       "refundedVia": "Se reembolsaron {{amount}} mediante Stripe",
+      "upgradeFeeCharged": "solo se cobró la tarifa de mejora de mesa de {{charged}}",
       "statuses": {
         "pending": "Pendiente",
         "held": "Autorizado",
@@ -2411,7 +2412,7 @@
         "refunded": "Liberado",
         "partial_refunded": "Reembolsado parcialmente",
         "partial_refundedWithAmount": "Reembolsado parcialmente ({{refunded}} devueltos)",
-        "upgradeFeeCharged": "Se cobró la tarifa de mejora de mesa de {{charged}} y se liberó el resto",
+        "upgradeFeeCharged": "Solo se cobró la tarifa de mejora de mesa de {{charged}}",
         "forfeited": "Retenido por política",
         "uncollectable": "Retención vencida"
       }

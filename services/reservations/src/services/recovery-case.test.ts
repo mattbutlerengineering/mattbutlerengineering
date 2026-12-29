@@ -31,6 +31,7 @@ const BASE_RESERVATION = {
     status: "applied",
     forfeitOrigin: null,
     upgradeFeeCents: null,
+    upgradeFeeChargedCents: null,
     feeAmountCents: null,
     refundAmountCents: null,
     postCaptureRefundCents: null,

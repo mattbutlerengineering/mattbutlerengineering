@@ -37,6 +37,7 @@ function setup(venueIds: string[] = ["v1"]) {
       releasedIn.push(currentVenue.id);
       return {} as never;
     }),
+    confirmVisitCharge: vi.fn(async (_id: string, _actor?: object) => {}),
   };
   return {
     releasedIn,
@@ -70,7 +71,10 @@ describe("releaseVisitDeposit (#14685)", () => {
 describe("sweepCompletedVisitDeposits (#14685)", () => {
   it("releases deposits still held on completed visits, inside each venue's context", async () => {
     const { deps, deposits, releasedIn } = setup(["v1", "v2"]);
-    findMany.mockResolvedValueOnce([row("dep-1")]).mockResolvedValueOnce([row("dep-2")]);
+    findMany
+      .mockResolvedValueOnce([row("dep-1")])
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([row("dep-2")]);
 
     await expect(sweepCompletedVisitDeposits(deps)).resolves.toBe(2);
 
@@ -81,7 +85,7 @@ describe("sweepCompletedVisitDeposits (#14685)", () => {
   it("stops retrying a card hold after three days, since each try is written to the booking history", async () => {
     const { deps } = setup();
     await sweepCompletedVisitDeposits(deps);
-    expect(findMany).toHaveBeenCalledExactlyOnceWith({
+    expect(findMany).toHaveBeenNthCalledWith(1, {
       where: {
         status: "held",
         reservation: {
@@ -100,6 +104,30 @@ describe("sweepCompletedVisitDeposits (#14685)", () => {
       take: 50,
       select: { id: true, heldAt: true, reservation: { select: { updatedAt: true } } },
     });
+  });
+
+  it("checks recent upgrade-fee charges with Stripe, reporting one it cannot confirm (#14805)", async () => {
+    const { deps, deposits } = setup();
+    findMany.mockResolvedValueOnce([]).mockResolvedValueOnce([{ id: "fee-1" }, { id: "fee-2" }]);
+    const err = new Error("still unknown");
+    deposits.confirmVisitCharge.mockRejectedValueOnce(err);
+
+    await sweepCompletedVisitDeposits(deps);
+
+    expect(findMany).toHaveBeenLastCalledWith({
+      where: {
+        status: "partial_refunded",
+        upgradeFeeChargedCents: { not: null },
+        refundedAt: {
+          gte: new Date("2026-12-26T12:00:00Z"),
+          lt: new Date("2026-12-29T11:55:00Z"),
+        },
+        reservation: { venueId: "v1" },
+      },
+      select: { id: true },
+    });
+    expect(deposits.confirmVisitCharge.mock.calls.map(([id]) => id)).toEqual(["fee-1", "fee-2"]);
+    expect(captureHandledError).toHaveBeenCalledExactlyOnceWith(err, { depositId: "fee-1" });
   });
 
   it("stops charging a saved card for its upgrade fee after three days, and lets it go (#14805)", async () => {
@@ -155,11 +183,12 @@ describe("createCompletedVisitDepositSweeper (#14685)", () => {
     sweeper.start();
     expect(findMany).not.toHaveBeenCalled();
     await vi.advanceTimersByTimeAsync(10);
-    expect(findMany).toHaveBeenCalledTimes(1);
-    await vi.advanceTimersByTimeAsync(100);
+    // Two queries a sweep: deposits still held, and fee charges to confirm.
     expect(findMany).toHaveBeenCalledTimes(2);
+    await vi.advanceTimersByTimeAsync(100);
+    expect(findMany).toHaveBeenCalledTimes(4);
     sweeper.stop();
     await vi.advanceTimersByTimeAsync(500);
-    expect(findMany).toHaveBeenCalledTimes(2);
+    expect(findMany).toHaveBeenCalledTimes(4);
   });
 });

@@ -6,7 +6,7 @@ import { createApiClient, ApiClientError } from "@mbe/api-client";
 import { StaffDepositSection } from "./StaffDepositSection.js";
 import { ERROR_COPY } from "../../lib/describe-api-error.js";
 import { RESERVATIONS_QUERY_KEY } from "../../hooks/useReservations.js";
-import type { Deposit } from "@mbe/types";
+import type { Deposit, DepositStatusView } from "@mbe/types";
 
 /* ── Mock transport ─────────────────────────────────── */
 
@@ -120,7 +120,7 @@ const mockDeposit: Deposit = {
 };
 
 interface RenderOptions {
-  existingDeposit?: Deposit | null;
+  existingDeposit?: DepositStatusView | null;
   isLoading?: boolean;
   fetchError?: unknown;
 }
@@ -182,6 +182,22 @@ describe("StaffDepositSection", () => {
   it("labels a partially refunded deposit (#5719 LOW)", () => {
     renderSection({ existingDeposit: { ...mockDeposit, status: "partial_refunded" } });
     expect(screen.getByText(/Partially Refunded/)).toBeDefined();
+  });
+
+  it("says what was charged after a visit at an upgraded table, not that it was refunded (#14805)", () => {
+    renderSection({
+      existingDeposit: {
+        ...mockDeposit,
+        amountCents: 7500,
+        status: "partial_refunded",
+        refundAmountCents: 2500,
+        upgradeFeeChargedCents: 5000,
+      },
+    });
+    expect(
+      screen.getByText("$75.00 — only the $50.00 table upgrade fee was charged")
+    ).toBeDefined();
+    expect(screen.queryByText(/Refunded/)).toBeNull();
   });
 
   it("shows a post-capture Stripe refund when one was reconciled (#5749 MEDIUM-B)", () => {

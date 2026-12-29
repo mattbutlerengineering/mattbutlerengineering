@@ -1320,6 +1320,7 @@
       "saving": "Enregistrement...",
       "statusLine": "{{amount}} — {{status}}",
       "refundedVia": "{{amount}} remboursés par Stripe",
+      "upgradeFeeCharged": "seuls les frais de surclassement de {{charged}} ont été facturés",
       "statuses": {
         "pending": "En attente",
         "held": "Autorisé",
@@ -2411,7 +2412,7 @@
         "refunded": "Libéré",
         "partial_refunded": "Partiellement remboursé",
         "partial_refundedWithAmount": "Partiellement remboursé ({{refunded}} remis)",
-        "upgradeFeeCharged": "Frais de surclassement de {{charged}} facturés, le reste est libéré",
+        "upgradeFeeCharged": "Seuls les frais de surclassement de {{charged}} ont été facturés",
         "forfeited": "Retenu selon la politique",
         "uncollectable": "Retenue expirée"
       }

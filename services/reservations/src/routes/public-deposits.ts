@@ -20,6 +20,8 @@ interface CreatePublicPaymentIntentBody {
   guestEmail?: string;
   guestName?: string;
   guestPhone?: string;
+  /** The table upgrade fee the page told the guest is charged when they dine (#14805). */
+  shownUpgradeFeeCents?: number;
 }
 
 interface PublicPaymentIntentResponse {
@@ -103,7 +105,8 @@ export const publicDepositRoutes: FastifyPluginAsync = async (fastify) => {
     },
     publicVenueScoped({ slug: (request) => request.params.slug }, async (request, reply) => {
       const { slug } = request.params;
-      const { reservationId, holdId, guestEmail, guestName, guestPhone } = request.body;
+      const { reservationId, holdId, guestEmail, guestName, guestPhone, shownUpgradeFeeCents } =
+        request.body;
 
       // Exactly one subject: a hold (deposit before confirm, ADR-040) or a reservation.
       if ((holdId === undefined) === (reservationId === undefined)) return badSubject(reply);
@@ -125,6 +128,7 @@ export const publicDepositRoutes: FastifyPluginAsync = async (fastify) => {
           policy,
           holdId,
           typed: { email: guestEmail, name: guestName, phone: guestPhone },
+          shownUpgradeFeeCents: shownUpgradeFeeCents ?? 0,
         });
       }
 
@@ -217,6 +221,7 @@ export const publicDepositRoutes: FastifyPluginAsync = async (fastify) => {
       try {
         deposit = await depositService.create({
           reservationId,
+          // No `upgradeFeeCents`: nothing on this path tells the guest that dining is charged (#14805).
           amountCents: depositAmountCents,
           currency,
           ...(opened.intentType === "setup"
@@ -477,10 +482,11 @@ async function createHoldDeposit(
     };
     holdId: string;
     typed: { email?: string; name?: string; phone?: string };
+    shownUpgradeFeeCents: number;
   }
 ) {
   const { depositService, holdService } = fastify.services;
-  const { policy, holdId, typed } = input;
+  const { policy, holdId, typed, shownUpgradeFeeCents } = input;
 
   // Missing, expired and another venue's hold answer the same, so a hold id reveals nothing.
   const hold = await holdService.getById(holdId);
@@ -575,7 +581,8 @@ async function createHoldDeposit(
       deposit = await depositService.create({
         holdId,
         amountCents,
-        upgradeFeeCents: hold.upgradeFeeCents,
+        // A page loaded before the notice existed says the whole hold is released when they dine.
+        upgradeFeeCents: Math.min(upgradeFeeCents, shownUpgradeFeeCents),
         currency,
         ...(opened.intentType === "setup"
           ? { stripeSetupIntentId: opened.intentId }

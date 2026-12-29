@@ -352,6 +352,9 @@ describe("PaymentStep", () => {
       expect(shown).toMatch(
         freeCancellationHours === null ? /no late-cancellation or no-show fee/ : /up to \$25\.00/
       );
+      expect(mockApi.publicVenue.depositIntent.mock.calls[0]![1]).toMatchObject({
+        shownUpgradeFeeCents: 1000,
+      });
     }
   );
 

@@ -239,6 +239,7 @@ export function PaymentStep({
   const { formatMoney } = useVenueFormat({ ianaTimezone: "", currencyCode: currency });
   const displayAmount = formatMoney(amountCents);
   const cancellationTerms = useDepositCancellationTerms(depositConfig, partySize);
+  const upgradeFeeCents = depositConfig.upgradeFeeCents ?? 0;
 
   const sessionId = existingClientSecret ? null : api.holds.getSessionId();
   const sessionMissing = !existingClientSecret && !sessionId;
@@ -278,6 +279,7 @@ export function PaymentStep({
           guestEmail: currentGuest.email || undefined,
           guestName: currentGuest.name || undefined,
           guestPhone: currentGuest.phone || undefined,
+          ...(upgradeFeeCents ? { shownUpgradeFeeCents: upgradeFeeCents } : {}),
         },
         sessionId,
         ...(guestToken === undefined ? [] : [guestToken])
@@ -304,7 +306,16 @@ export function PaymentStep({
     return () => {
       cancelled = true;
     };
-  }, [api, venueSlug, holdId, existingClientSecret, sessionId, guestToken, requestKey]);
+  }, [
+    api,
+    venueSlug,
+    holdId,
+    existingClientSecret,
+    sessionId,
+    guestToken,
+    requestKey,
+    upgradeFeeCents,
+  ]);
 
   const intent: ResolvedIntent | null = useMemo(() => {
     if (existingClientSecret) {
@@ -367,9 +378,9 @@ export function PaymentStep({
             cardNoticeKey(
               intent?.intentType === "setup",
               Boolean(cancellationTerms),
-              Boolean(depositConfig.upgradeFeeCents)
+              upgradeFeeCents > 0
             ),
-            { amount: displayAmount, fee: formatMoney(depositConfig.upgradeFeeCents ?? 0) }
+            { amount: displayAmount, fee: formatMoney(upgradeFeeCents) }
           )}
         </Text>
       </div>

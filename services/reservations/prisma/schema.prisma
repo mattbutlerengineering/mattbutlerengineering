@@ -524,6 +524,9 @@ model Deposit {
   /// The part of `amountCents` that is a table upgrade fee, charged when the guest dines (#14805).
   /// Set only when the guest was told so before paying; null means a completed visit charges nothing.
   upgradeFeeCents       Int?          @map("upgrade_fee_cents")
+  /// What was charged of that fee after the visit. Tells a `partial_refunded` deposit of a guest who
+  /// dined from one kept in part for a late cancel or no-show.
+  upgradeFeeChargedCents Int?         @map("upgrade_fee_charged_cents")
   currency              String        @default("usd")
   status                DepositStatus @default(pending)
   stripePaymentIntentId String?       @map("stripe_payment_intent_id")
