@@ -824,10 +824,10 @@ describe("HomePage", () => {
       error: null,
       refetch: vi.fn(),
     });
-    const mutate = vi.fn();
+    const mutateAsync = vi.fn(() => new Promise<{ sent: boolean }>(() => {}));
     vi.mocked(useSendWinBack).mockReturnValue({
-      mutate,
-      mutateAsync: vi.fn(),
+      mutate: vi.fn(),
+      mutateAsync,
       isPending: false,
       isSuccess: false,
       isError: false,
@@ -836,7 +836,63 @@ describe("HomePage", () => {
 
     renderPage();
     fireEvent.click(screen.getByText("Jane Doe"));
-    expect(mutate).toHaveBeenCalledWith("g-1");
+    // A double click is one message: the second would be refused although the first went out.
+    fireEvent.click(screen.getByText("Jane Doe"));
+    expect(mutateAsync.mock.calls).toEqual([["g-1"]]);
+  });
+
+  describe("what a win-back press tells staff (#14940)", () => {
+    const pressFor = async (answer: () => Promise<{ sent: boolean }>) => {
+      vi.mocked(useVenue).mockReturnValue(venueContextValue(VENUE));
+      vi.mocked(useLapsingGuests).mockReturnValue({
+        data: [{ guestId: "g-1", name: "Jane Doe" } as LapsingGuest],
+        isLoading: false,
+        error: null,
+        refetch: vi.fn(),
+      });
+      vi.mocked(useSendWinBack).mockReturnValue({
+        ...vi.mocked(useSendWinBack)(),
+        mutateAsync: vi.fn(answer),
+      });
+      const view = renderPage();
+      await act(async () => {
+        fireEvent.click(screen.getByText("Jane Doe"));
+      });
+      return view;
+    };
+
+    it("confirms a message that went out", async () => {
+      await pressFor(() => Promise.resolve({ sent: true }));
+      expect(mockToast).toHaveBeenCalledWith(
+        expect.objectContaining({ title: "Win-back sent to Jane Doe", variant: "success" })
+      );
+      expect(screen.queryByTestId("error-banner")).toBeNull();
+    });
+
+    it("says so when nothing was sent, until the venue changes", async () => {
+      const { rerender } = await pressFor(() => Promise.resolve({ sent: false }));
+      expect(mockToast).not.toHaveBeenCalled();
+      const banner = screen.getByTestId("error-banner");
+      expect(banner).toHaveTextContent("Couldn't send the win-back message.");
+      expect(banner).toHaveTextContent("Jane Doe opted out");
+
+      vi.mocked(useVenue).mockReturnValue(venueContextValue({ ...VENUE, id: "venue-2" }));
+      rerender(
+        <MemoryRouter>
+          <HomePage />
+        </MemoryRouter>
+      );
+      expect(screen.queryByTestId("error-banner")).toBeNull();
+    });
+
+    it("can be pressed again after a failed send", async () => {
+      await pressFor(() => Promise.reject(serverError("POST", "/api/v1/guests/g-1/win-back")));
+      expect(mockToast).not.toHaveBeenCalled();
+      await act(async () => {
+        fireEvent.click(screen.getByText("Jane Doe"));
+      });
+      expect(vi.mocked(useSendWinBack)().mutateAsync).toHaveBeenCalledTimes(2);
+    });
   });
 
   it("ActivityFeed receives isConnected status", () => {

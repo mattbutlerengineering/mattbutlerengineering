@@ -1,6 +1,7 @@
 import { useVenueFormat } from "../hooks/useVenueFormat.js";
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import type { TFunction } from "i18next";
+import type { Venue } from "@mbe/types";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router";
 import { useAuth } from "@mbe/auth/react";
@@ -89,11 +90,87 @@ function StatsLoading() {
   );
 }
 
-export function HomePage() {
+/** The lapsing guests, their win-back buttons and the automatic send. Mount with a venue key, so nothing said about one venue shows at another. */
+function LapsingGuestsSection({ venue }: { readonly venue: Venue | null }) {
   const { t } = useTranslation();
   const { toast } = useToast();
-  const { user } = useAuth();
+  const venueId = venue?.id ?? null;
+  const updateVenue = useUpdateVenue();
+  const venueTeam = useVenueTeam({ venueId });
+  const { data: guests = [], error: loadError, refetch } = useLapsingGuests(venueId);
+  const loadFailure = loadError ? describeApiError(loadError) : null;
+  const sendWinBack = useSendWinBack();
   const [autoWinBackError, setAutoWinBackError] = useState<string | null>(null);
+  /** The guest the server sent nothing to: they opted out, or lack the contact they agreed to. */
+  const [unsentTo, setUnsentTo] = useState<string | null>(null);
+  const sendingRef = useRef(new Set<string>());
+  const sendFailure = sendWinBack.isError
+    ? describeWinBackFailure(sendWinBack.error, t)
+    : unsentTo !== null
+      ? { title: t("home.winBackFailed"), detail: t("home.winBackUnreachable", { name: unsentTo }) }
+      : null;
+
+  const handleSend = (guestId: string) => {
+    // A second click while the first is on its way would be refused although the message went out.
+    if (sendingRef.current.has(guestId)) return;
+    sendingRef.current.add(guestId);
+    setUnsentTo(null);
+    const name = guests.find((g) => g.guestId === guestId)?.name ?? "";
+    void sendWinBack
+      .mutateAsync(guestId)
+      .then(
+        ({ sent }) => {
+          if (sent) toast({ title: t("home.winBackSent", { name }), variant: "success" });
+          else setUnsentTo(name);
+        },
+        // Shown from `sendWinBack.error`.
+        () => undefined
+      )
+      .finally(() => sendingRef.current.delete(guestId));
+  };
+
+  const handleToggleAuto = async (enabled: boolean) => {
+    if (!venueId) return;
+    setAutoWinBackError(null);
+    try {
+      await updateVenue.mutateAsync({ venueId, data: { autoWinBackEnabled: enabled } });
+      toast({ title: t("home.lapsing.autoWinBackSaved"), variant: "success" });
+    } catch (err) {
+      setAutoWinBackError(describeApiError(err).detail);
+    }
+  };
+
+  return (
+    <>
+      {loadFailure ? (
+        <ErrorRetryBanner
+          title={t("home.lapsingLoadFailed")}
+          error={loadFailure.detail}
+          details={loadFailure.raw}
+          onRetry={refetch}
+        />
+      ) : (
+        <LapsingGuestsWidget
+          guests={guests}
+          onSendWinBack={handleSend}
+          autoWinBackEnabled={Boolean(venue?.settings?.autoWinBackEnabled)}
+          autoWinBackSaving={updateVenue.isPending}
+          autoWinBackError={autoWinBackError}
+          onToggleAutoWinBack={
+            venueTeam.data?.viewerRole === "manager"
+              ? (enabled) => void handleToggleAuto(enabled)
+              : undefined
+          }
+        />
+      )}
+      {sendFailure && <ErrorRetryBanner title={sendFailure.title} error={sendFailure.detail} />}
+    </>
+  );
+}
+
+export function HomePage() {
+  const { t } = useTranslation();
+  const { user } = useAuth();
   const navigate = useNavigate();
   const { reservations, stats, isLoading, error, failedReads, refetch } = useDashboardStatsQuery();
   const loadFailure = error ? describeApiError(error) : null;
@@ -102,15 +179,7 @@ export function HomePage() {
   const { isConnected } = useSSEStatus();
   const feedEvents = useSSEEventFeed({ maxItems: 5, ignore: HOME_FEED_IGNORED_EVENTS });
   const { selectedVenue, selectedVenueId } = useVenue();
-  const updateVenue = useUpdateVenue();
-  const venueTeam = useVenueTeam({ venueId: selectedVenueId });
   const fmt = useVenueFormat();
-  const {
-    data: lapsingGuests = [],
-    error: lapsingError,
-    refetch: refetchLapsing,
-  } = useLapsingGuests(selectedVenueId);
-  const lapsingFailure = lapsingError ? describeApiError(lapsingError) : null;
   const {
     data: lostDemand,
     error: lostDemandError,
@@ -123,10 +192,6 @@ export function HomePage() {
     refetch: refetchChannels,
   } = useBookingChannels(selectedVenueId ? { venueId: selectedVenueId } : undefined);
   const channelsFailure = channelsError ? describeApiError(channelsError) : null;
-  const sendWinBack = useSendWinBack();
-  const sendWinBackFailure = sendWinBack.isError
-    ? describeWinBackFailure(sendWinBack.error, t)
-    : null;
   const isHost = useIsHost();
   const now = useNow();
   // Render-time derivation on the venue's own clock; `null` means "no sign".
@@ -148,31 +213,6 @@ export function HomePage() {
   const handleRetry = useCallback(() => {
     refetch();
   }, [refetch]);
-
-  const handleSendWinBack = useCallback(
-    (guestId: string) => {
-      sendWinBack.mutate(guestId);
-    },
-    [sendWinBack]
-  );
-
-  const canManageAutoWinBack = Boolean(selectedVenueId && venueTeam.data?.viewerRole === "manager");
-  const handleToggleAutoWinBack = useCallback(
-    async (enabled: boolean) => {
-      if (!selectedVenueId) return;
-      setAutoWinBackError(null);
-      try {
-        await updateVenue.mutateAsync({
-          venueId: selectedVenueId,
-          data: { autoWinBackEnabled: enabled },
-        });
-        toast({ title: t("home.lapsing.autoWinBackSaved"), variant: "success" });
-      } catch (err) {
-        setAutoWinBackError(describeApiError(err).detail);
-      }
-    },
-    [selectedVenueId, updateVenue, toast, t]
-  );
 
   return (
     <div>
@@ -244,30 +284,7 @@ export function HomePage() {
         </div>
 
         <div className={styles.dashboardWidgets}>
-          {lapsingFailure ? (
-            <ErrorRetryBanner
-              title={t("home.lapsingLoadFailed")}
-              error={lapsingFailure.detail}
-              details={lapsingFailure.raw}
-              onRetry={refetchLapsing}
-            />
-          ) : (
-            <LapsingGuestsWidget
-              guests={lapsingGuests}
-              onSendWinBack={handleSendWinBack}
-              autoWinBackEnabled={Boolean(selectedVenue?.settings?.autoWinBackEnabled)}
-              autoWinBackSaving={updateVenue.isPending}
-              autoWinBackError={autoWinBackError}
-              onToggleAutoWinBack={
-                canManageAutoWinBack
-                  ? (enabled) => void handleToggleAutoWinBack(enabled)
-                  : undefined
-              }
-            />
-          )}
-          {sendWinBackFailure && (
-            <ErrorRetryBanner title={sendWinBackFailure.title} error={sendWinBackFailure.detail} />
-          )}
+          <LapsingGuestsSection key={selectedVenueId} venue={selectedVenue} />
           {!isLoading &&
             showData &&
             stats.depositAtRiskCount !== null &&
