@@ -2,7 +2,7 @@ import "@mattbutlerengineering/rialto/styles";
 import "./index.css";
 import { StrictMode, Suspense, lazy, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
-import { createBrowserRouter, Navigate, RouterProvider } from "react-router";
+import { createBrowserRouter as buildRouter, Navigate, RouterProvider } from "react-router";
 import { RialtoProvider, ErrorBoundary } from "@mattbutlerengineering/rialto";
 import { AuthProvider } from "@mbe/auth/react";
 import { QueryProvider } from "./providers/QueryProvider.js";
@@ -234,6 +234,16 @@ if (legacyPath !== null) {
 }
 
 /**
+ * Holds the route table and builds a new router on each mount: the shell can
+ * mount this app more than once (ADR-084). The name is the one the route-table
+ * guards parse for.
+ */
+const createBrowserRouter =
+  (...args: Parameters<typeof buildRouter>) =>
+  () =>
+    buildRouter(...args);
+
+/**
  * Uses createBrowserRouter (React Router v7 recommended API) instead of
  * BrowserRouter to ensure basename is correctly applied on deep links.
  * BrowserRouter had a bug where initial page loads didn't strip the basename,
@@ -250,8 +260,7 @@ if (legacyPath !== null) {
  * Dashboard moves to /dashboard.
  * /availability/map and /setup redirect to the Availability hub; /setup/hours to /availability.
  */
-const createRouter = createBrowserRouter.bind(
-  null,
+const createRouter = createBrowserRouter(
   [
     // Hide-the-text identity sheet: dev server only, no route or chunk in a production build
     ...(import.meta.env.DEV ? identitySheetRoutes() : []),
