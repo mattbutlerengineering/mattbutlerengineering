@@ -216,3 +216,32 @@ describe("Tree caller event handlers", () => {
     expect(second).toHaveFocus();
   });
 });
+
+describe("Tree tab stop when the roving item is hidden", () => {
+  it("can be tabbed into when selectedId sits in a collapsed branch", async () => {
+    const user = userEvent.setup();
+    render(<Tree data={treeData} selectedId="ice" />);
+
+    await user.tab();
+
+    expect(screen.getByRole("treeitem", { name: /powertrain/i })).toHaveFocus();
+  });
+
+  it("can be tabbed into after a collapse hides the last focused item", async () => {
+    const user = userEvent.setup();
+    const tree = (expanded: string[]) => (
+      <>
+        <Tree data={treeData} expanded={expanded} />
+        <button type="button">after</button>
+      </>
+    );
+    const { rerender } = render(tree(["powertrain"]));
+    await user.click(screen.getByRole("treeitem", { name: /ice/i }));
+    await user.click(screen.getByRole("button", { name: "after" }));
+
+    rerender(tree([]));
+    await user.tab({ shift: true });
+
+    expect(screen.getByRole("treeitem", { name: /powertrain/i })).toHaveFocus();
+  });
+});
