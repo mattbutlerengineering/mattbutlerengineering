@@ -6695,6 +6695,8 @@
       "partySize_other": "Grupo de {{count}}"
     },
     "empty": {
+      "filteredHeading": "No hay solicitudes con este estado",
+      "filteredDescription": "Elige Todas para ver todas las solicitudes.",
       "heading": "Aún no hay solicitudes de evento",
       "description": "Una solicitud de evento es un cliente que pide una mesa para un grupo más grande que su máximo de reservación. Cuando llegue una, aparecerá aquí y se le avisará."
     },

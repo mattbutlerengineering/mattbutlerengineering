@@ -6695,6 +6695,8 @@
       "partySize_other": "Groupe de {{count}}"
     },
     "empty": {
+      "filteredHeading": "Aucune demande avec ce statut",
+      "filteredDescription": "Choisissez Toutes pour voir toutes les demandes.",
       "heading": "Aucune demande d'événement",
       "description": "Une demande d'événement vient d'un client qui souhaite une table pour un groupe plus grand que votre maximum de réservation. Quand elle arrive, elle apparaît ici et vous êtes avisé."
     },

@@ -6560,6 +6560,8 @@
       "partySize_other": "Party of {{count}}"
     },
     "empty": {
+      "filteredHeading": "No requests with this status",
+      "filteredDescription": "Choose All to see every request.",
       "heading": "No event requests yet",
       "description": "An event request is a guest asking for a table for a party larger than your booking maximum. When one arrives it shows up here, and you are notified."
     },
