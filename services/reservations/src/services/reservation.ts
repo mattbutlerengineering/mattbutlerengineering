@@ -28,6 +28,7 @@ import { bookSlot, type SlotConflict } from "./book-slot.js";
 import { toReservation, toTable } from "./serializers.js";
 import { transitionReservation, ReservationTransitionError } from "./reservation-state-machine.js";
 import { guestService } from "./guest.js";
+import { TableTransitionError, transitionTable } from "./table-state-machine.js";
 import { recordTableEvent, staffTableActor, SYSTEM_TABLE_ACTOR } from "./table-events.js";
 import {
   recordReservationEvent,
@@ -82,6 +83,40 @@ export type CreateReservationResult =
 
 /** Thrown inside the walk-in transaction so the reservation and table flip roll back (#9606). */
 class WaitlistEntryNotWaitingError extends Error {}
+
+/** Thrown inside the walk-in transaction when the table is not free, so nothing is written (#14731). */
+class TableNotFreeError extends Error {}
+
+/** Marks a walk-in's table in use, only from a status the table state machine lets a party into. */
+async function occupyFreeTable(
+  tx: Prisma.TransactionClient,
+  tableId: string,
+  event: Pick<Parameters<typeof recordTableEvent>[1], "actor" | "reservationId">
+) {
+  const from = await tx.table.findUniqueOrThrow({
+    where: { id: tableId },
+    select: { status: true, venueId: true },
+  });
+  try {
+    transitionTable(from.status, "OCCUPIED");
+    // The status read above is part of the write: a status tap takes no table lock.
+    const table = await tx.table.update({
+      where: { id: tableId, status: from.status },
+      data: { status: "OCCUPIED" },
+    });
+    await recordTableEvent(tx, {
+      tableId,
+      venueId: from.venueId,
+      fromStatus: from.status,
+      toStatus: "OCCUPIED",
+      ...event,
+    });
+    return table;
+  } catch (err: unknown) {
+    if (err instanceof TableTransitionError || isPrismaNotFound(err)) throw new TableNotFreeError();
+    throw err;
+  }
+}
 
 /** True when the patch moves the reservation's slot (date, time or table). */
 function isSlotMove(data: UpdateReservationRequest): boolean {
@@ -1119,19 +1154,7 @@ export const reservationService = {
           to: toEventState(createdReservation),
         });
 
-        const seatedFrom = await tx.table.findUniqueOrThrow({
-          where: { id: data.tableId },
-          select: { status: true, venueId: true },
-        });
-        const occupiedTable = await tx.table.update({
-          where: { id: data.tableId },
-          data: { status: "OCCUPIED" },
-        });
-        await recordTableEvent(tx, {
-          tableId: data.tableId,
-          venueId: seatedFrom.venueId,
-          fromStatus: seatedFrom.status,
-          toStatus: "OCCUPIED",
+        const occupiedTable = await occupyFreeTable(tx, data.tableId, {
           actor: actor.type === "staff" ? staffTableActor(actor.id, actor.via) : SYSTEM_TABLE_ACTOR,
           reservationId: createdReservation.id,
         });
@@ -1156,6 +1179,7 @@ export const reservationService = {
       },
     }).catch((err: unknown) => {
       if (err instanceof WaitlistEntryNotWaitingError) return null;
+      if (err instanceof TableNotFreeError) return { ok: false as const };
       throw err;
     });
 
