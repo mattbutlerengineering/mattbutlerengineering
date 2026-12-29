@@ -1,6 +1,6 @@
 ---
 summary: Deposit auth fires amount_capturable_updated (not succeeded); unknown cancel reasons mark uncollectable; pending refund throws 500.
-sources: services/reservations/src/transitions/index.ts, services/reservations/src/routes/stripe-webhook.ts, services/reservations/src/services/deposit-state-machine.ts, services/reservations/src/services/hold-expiry.ts, services/reservations/src/services/deposit-hold-rls-policy.test.ts
+sources: services/reservations/src/services/completed-visit-deposits.ts, services/reservations/src/transitions/index.ts, services/reservations/src/routes/stripe-webhook.ts, services/reservations/src/services/deposit-state-machine.ts, services/reservations/src/services/hold-expiry.ts, services/reservations/src/services/deposit-hold-rls-policy.test.ts
 verified: 208e1c114ac112a458463878bfe94d947556716f
 related: postgres-rls-owner-and-force
 ---
@@ -24,5 +24,5 @@ related: postgres-rls-owner-and-force
 ## Release when the visit completes
 
 - Staff completing a visit releases a `held` deposit (`releaseDepositForVisit` in `transitions/index.ts`, #14411), so any new way to complete a booking must go through `transitions.updateByStaff`; writing the status directly leaves the guest's card held.
-- A failed release never undoes the visit. It is logged and sent to Sentry, and Stripe drops the hold itself after about 7 days.
+- A failed release never undoes the visit. It is logged and sent to Sentry, and the hourly sweep in `completed-visit-deposits.ts` (#14685) tries again. The sweep also releases a deposit whose webhook made it `held` after the visit was completed.
 - Big Table event deposits are charged up front and sit at `applied`, so completing a table leaves them alone.
