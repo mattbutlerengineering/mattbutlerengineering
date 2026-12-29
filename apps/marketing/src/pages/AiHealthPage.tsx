@@ -683,7 +683,7 @@ export function AiHealthPage() {
         {metrics.regressions.length > 0 ? (
           <div className={styles.sensorGrid}>
             {metrics.regressions.map(({ label, detail }) => (
-              <div key={label} className={styles.sensorRow}>
+              <div key={label} className={`${styles.sensorRow} ${styles.regressionRow}`}>
                 <Text>{label}</Text>
                 {detail != null && <Text className={styles.statNote}>{detail}</Text>}
               </div>

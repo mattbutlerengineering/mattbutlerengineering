@@ -161,3 +161,11 @@
   display: flex;
   align-items: center;
 }
+
+/* A regression's values are a full line of text, so they go under the name when narrow. */
+@media (max-width: 640px) {
+  .regressionRow {
+    grid-template-columns: 1fr;
+    gap: 0.25rem;
+  }
+}
