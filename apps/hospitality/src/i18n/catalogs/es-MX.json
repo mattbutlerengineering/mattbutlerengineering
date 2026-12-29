@@ -1331,6 +1331,8 @@
       "feeUnknown": "No pudimos consultar las condiciones de cancelación. Es posible que pierdas parte o la totalidad de tu depósito si cancelas.",
       "title": "Cancelar reservación",
       "intro": "Cancelando la reservación de <guest/>",
+      "eventTable": "Esta mesa es parte de un evento. Si hay un depósito, se queda con el evento mientras tenga otras mesas y se liquida al cancelar la última.",
+      "eventDeposit": "Depósito del evento: {{amount}}.",
       "reasonLabel": "Motivo",
       "reasons": {
         "guestCancelled": "Canceló el invitado",

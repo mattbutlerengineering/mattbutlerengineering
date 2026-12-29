@@ -1299,6 +1299,8 @@
       "feeUnknown": "We couldn't check the cancellation terms. Cancelling may cost you part or all of your deposit.",
       "title": "Cancel Reservation",
       "intro": "Cancelling reservation for <guest/>",
+      "eventTable": "This table is part of an event. Any deposit stays with the event while it has other tables, and is settled when its last table is cancelled.",
+      "eventDeposit": "The event's deposit: {{amount}}.",
       "reasonLabel": "Reason",
       "reasons": {
         "guestCancelled": "Guest Cancelled",
