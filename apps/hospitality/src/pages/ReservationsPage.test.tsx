@@ -977,6 +977,22 @@ describe("ReservationsPage", () => {
       expect(screen.queryByTestId("new-reservation-dialog")).toBeNull();
     });
 
+    it("says the tables did not load instead of opening a dialog with none (#14665)", () => {
+      const refetch = vi.fn();
+      vi.mocked(useTables).mockReturnValue({
+        data: undefined,
+        isLoading: false,
+        error: new Error("boom"),
+        refetch,
+      });
+      renderAt("/reservations");
+      expect(screen.getByText("Couldn't load tables")).toBeDefined();
+
+      fireEvent.click(screen.getByRole("button", { name: "New reservation" }));
+      expect(screen.queryByTestId("new-reservation-dialog")).toBeNull();
+      expect(refetch).toHaveBeenCalledTimes(1);
+    });
+
     it("closing without creating strips `new` from the URL (other params intact) and lands focus on the New reservation button", async () => {
       renderAt("/reservations?new=true&status=CONFIRMED");
       expect(screen.getByTestId("new-reservation-dialog")).toBeDefined();

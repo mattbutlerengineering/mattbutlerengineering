@@ -21,6 +21,7 @@ import { useDelayedLoading } from "../../hooks/useDelayedLoading.js";
 import { useVenueFormat } from "../../hooks/useVenueFormat.js";
 import { useInviteMember, useMembers, useRevokeMember } from "../../hooks/useRegularsClub.js";
 import { useVenueTeam } from "../../hooks/useVenueTeam.js";
+import { ErrorRetryBanner } from "../ErrorRetryBanner.js";
 import { MemberWindowForm } from "./MemberWindowForm.js";
 import styles from "./RegularsClubPanel.module.css";
 
@@ -60,7 +61,7 @@ export function RegularsClubPanel() {
   const { selectedVenueId, selectedVenue } = useVenue();
   const team = useVenueTeam({ venueId: selectedVenueId });
   const fmt = useVenueFormat();
-  const { data: members = [], isLoading, error } = useMembers({ venueId: selectedVenueId });
+  const { data: members, isLoading, error, refetch } = useMembers({ venueId: selectedVenueId });
   const showLoading = useDelayedLoading(isLoading);
   const invite = useInviteMember();
   const revoke = useRevokeMember();
@@ -177,9 +178,12 @@ export function RegularsClubPanel() {
           </Alert>
         )}
         {error && !failure && (
-          <Alert variant="error" title={t("alertTitle.regularsLoadFailed")}>
-            {describeApiError(error).detail}
-          </Alert>
+          <ErrorRetryBanner
+            title={t("alertTitle.regularsLoadFailed")}
+            error={describeApiError(error).detail}
+            details={describeApiError(error).raw}
+            onRetry={() => void refetch()}
+          />
         )}
 
         {isLoading ? (
@@ -188,7 +192,7 @@ export function RegularsClubPanel() {
               <Skeleton variant="card" width="100%" height={80} />
             </SkeletonGroup>
           ) : null
-        ) : members.length === 0 ? (
+        ) : !members ? null : members.length === 0 ? (
           <Text color="secondary">{t("guests.regulars.empty")}</Text>
         ) : (
           <ul className={styles.list}>

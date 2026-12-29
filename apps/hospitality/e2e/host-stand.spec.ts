@@ -21,6 +21,7 @@ import { readFileSync } from "node:fs";
 import { WCAG_A_AA_TAGS } from "./axe-tags.js";
 import {
   createHostStandServer,
+  onePage,
   party,
   type Coworker,
   type HostDevice,
@@ -510,7 +511,7 @@ test.describe("Host Stand: two devices on one venue", () => {
       route.fulfill({
         status: 200,
         contentType: "application/json",
-        body: JSON.stringify({ data: [], pagination: { page: 1, pageSize: 100, total: 0 } }),
+        body: JSON.stringify({ data: [], pagination: onePage(0) }),
       })
     );
     await a.page.reload();

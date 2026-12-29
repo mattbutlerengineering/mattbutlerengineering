@@ -337,6 +337,61 @@ describe("HostStandPage", () => {
     expect(screen.getByRole("button", { name: /retry/i })).toBeTruthy();
   });
 
+  it("does not call a list that failed to load empty (#14665)", () => {
+    const failed = {
+      data: undefined,
+      isLoading: false,
+      error: new Error("boom"),
+      refetch: vi.fn(),
+    };
+    h.waitlist.mockReturnValue(failed);
+    h.reservations.mockReturnValue(failed);
+    renderPage();
+    expect(screen.getByRole("button", { name: /retry/i })).toBeTruthy();
+    expect(screen.queryByText("Nobody waiting")).toBeNull();
+    expect(screen.queryByText("No arrivals in the next 90 minutes")).toBeNull();
+    expect(screen.getByText("Couldn't load the waitlist.")).toBeTruthy();
+    expect(screen.getByText("Couldn't load reservations.")).toBeTruthy();
+  });
+
+  it.each(["floorPlans", "tables"] as const)(
+    "does not say no table fits a party when the %s read failed (#14665)",
+    (read) => {
+      h[read].mockReturnValue({
+        data: undefined,
+        isLoading: false,
+        error: new Error("boom"),
+        refetch: vi.fn(),
+      });
+      h.waitlist.mockReturnValue(ok([maya]));
+      renderPage();
+      expect(screen.getByText("Maya")).toBeTruthy();
+      // Space on her row would answer "No table fits", so the row does not offer it.
+      expect(screen.queryByRole("group", { name: /Press Space/ })).toBeNull();
+      fireEvent.pointerDown(screen.getByText("Maya"), { clientX: 5, clientY: 5, button: 0 });
+      act(() => {
+        window.dispatchEvent(new MouseEvent("pointermove", { clientX: 60, clientY: 5 }));
+      });
+      expect(h.toast).not.toHaveBeenCalled();
+      expect(screen.queryByText(/No table fits/)).toBeNull();
+    }
+  );
+
+  it.each(["floorPlans", "tables"] as const)(
+    "does not say to set up a floor plan when the %s read failed (#14665)",
+    (read) => {
+      h[read].mockReturnValue({
+        data: undefined,
+        isLoading: false,
+        error: new Error("boom"),
+        refetch: vi.fn(),
+      });
+      renderPage();
+      expect(screen.getByRole("button", { name: /retry/i })).toBeTruthy();
+      expect(screen.queryByRole("link", { name: "Go to floor plans" })).toBeNull();
+    }
+  );
+
   it("shows skeletons while loading", () => {
     h.floorPlans.mockReturnValue({
       data: undefined,
