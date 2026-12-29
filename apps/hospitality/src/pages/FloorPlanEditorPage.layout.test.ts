@@ -16,8 +16,9 @@ const LEGEND_CSS = readFileSync(
   "utf-8"
 );
 
-function phoneBlock(css: string): string {
-  const start = css.indexOf("@media (max-width: 767px)");
+/** The page's own width, not the window's: a 767px phone leaves it 735px inside the padding. */
+function narrowBlock(css: string): string {
+  const start = css.indexOf("@container (max-width: 735px)");
   if (start === -1) return "";
   const open = css.indexOf("{", start);
   let depth = 0;
@@ -67,28 +68,32 @@ describe("FloorPlanEditorPage sidebar rhythm (#12551)", () => {
   });
 });
 
-describe("FloorPlanEditorPage phone layout (375px)", () => {
-  const phone = phoneBlock(PAGE_CSS);
+describe("FloorPlanEditorPage narrow layout (phones, and beside the open chat)", () => {
+  const narrow = narrowBlock(PAGE_CSS);
 
-  it("stacks the canvas above the side panel below the app's 768px breakpoint", () => {
-    expect(rule(phone, "content")).toMatch(/flex-direction:\s*column/);
-    expect(rule(phone, "content")).toMatch(/overflow-y:\s*auto/);
+  it("answers to the page's width, which the docked chat takes from (#14876)", () => {
+    expect(rule(PAGE_CSS, "root")).toMatch(/container-type:\s*inline-size/);
+  });
+
+  it("stacks the canvas above the side panel when there is no room for both", () => {
+    expect(rule(narrow, "content")).toMatch(/flex-direction:\s*column/);
+    expect(rule(narrow, "content")).toMatch(/overflow-y:\s*auto/);
   });
 
   it("gives the canvas and sidebar the full width instead of side-by-side columns", () => {
-    expect(rule(phone, "canvasArea")).toMatch(/flex:\s*none/);
-    expect(rule(phone, "sidebar")).toMatch(/width:\s*auto/);
-    expect(rule(phone, "sidebar")).toMatch(/flex-shrink:\s*0/);
+    expect(rule(narrow, "canvasArea")).toMatch(/flex:\s*none/);
+    expect(rule(narrow, "sidebar")).toMatch(/width:\s*auto/);
+    expect(rule(narrow, "sidebar")).toMatch(/flex-shrink:\s*0/);
   });
 
   it("wraps the header so the title and actions never overflow the viewport", () => {
-    expect(rule(phone, "header")).toMatch(/flex-wrap:\s*wrap/);
-    expect(rule(phone, "header")).toMatch(/gap:\s*var\(--rialto-space-/);
-    expect(rule(phone, "headerRight")).toMatch(/flex-wrap:\s*wrap/);
+    expect(rule(narrow, "header")).toMatch(/flex-wrap:\s*wrap/);
+    expect(rule(narrow, "header")).toMatch(/gap:\s*var\(--rialto-space-/);
+    expect(rule(narrow, "headerRight")).toMatch(/flex-wrap:\s*wrap/);
   });
 
   it("never introduces horizontal scroll", () => {
-    expect(phone).not.toMatch(/overflow-x:\s*(auto|scroll)/);
+    expect(narrow).not.toMatch(/overflow-x:\s*(auto|scroll)/);
   });
 });
 

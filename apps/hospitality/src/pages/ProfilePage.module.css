@@ -2,6 +2,8 @@
 
 .hero {
   display: flex;
+  /* The edit button drops below where the docked chat leaves less room (#14876). */
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--rialto-space-xl);
   padding: var(--rialto-space-lg);
@@ -20,8 +22,9 @@
 }
 
 .heroInfo {
-  flex: 1;
+  flex: 1 1 10rem;
   min-inline-size: 0;
+  overflow-wrap: anywhere;
 }
 
 .heroAction {
@@ -144,6 +147,10 @@
   .hero {
     flex-direction: column;
     text-align: center;
+  }
+
+  .heroInfo {
+    flex-basis: auto;
   }
 
   .heroAction {

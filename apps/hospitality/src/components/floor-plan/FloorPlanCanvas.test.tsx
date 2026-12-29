@@ -844,6 +844,52 @@ describe("FloorPlanCanvas", () => {
       // After resize 400/800 = 0.5 → 50%
       expect(screen.getByText("50%")).toBeDefined();
     });
+
+    describe("when only the container changes width (#14872)", () => {
+      let notifyResize: () => void;
+      const setContainerWidth = (width: number) => {
+        vi.spyOn(Element.prototype, "getBoundingClientRect").mockReturnValue(
+          new DOMRect(0, 0, width, 300)
+        );
+        act(() => notifyResize());
+      };
+
+      beforeEach(() => {
+        vi.stubGlobal(
+          "ResizeObserver",
+          class {
+            constructor(callback: () => void) {
+              notifyResize = callback;
+            }
+            observe() {}
+            disconnect() {}
+          }
+        );
+      });
+      afterEach(() => {
+        vi.unstubAllGlobals();
+      });
+
+      it("rescales the plan, as when the chat opens beside it", () => {
+        render(<FloorPlanCanvas {...defaultProps} />);
+        expect(screen.getByText("100%")).toBeDefined();
+
+        setContainerWidth(400);
+        expect(screen.getByText("50%")).toBeDefined();
+
+        setContainerWidth(800);
+        expect(screen.getByText("100%")).toBeDefined();
+      });
+
+      it("settles when its own height brings a scrollbar in and out", () => {
+        render(<FloorPlanCanvas {...defaultProps} />);
+
+        // The plan is tall enough for a scrollbar, which narrows it, which removes the scrollbar.
+        setContainerWidth(784);
+        setContainerWidth(800);
+        expect(screen.getByText("98%")).toBeDefined();
+      });
+    });
   });
   describe("keyboard manipulation (focus-scoped)", () => {
     const getWrapper = () => screen.getByTestId("floor-plan-canvas-wrapper");

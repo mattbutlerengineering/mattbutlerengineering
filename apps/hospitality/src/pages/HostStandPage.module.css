@@ -19,11 +19,24 @@
   color: var(--rialto-accent);
 }
 
-/* iPad landscape and wider: plan left, panel right. */
+/*
+ * iPad landscape and wider: plan left, panel right. The panel wraps below the plan when the docked
+ * chat leaves no room for both (#14872). The plan takes all the spare width while they share a row.
+ */
 @media (min-width: 1025px) {
   .layout {
-    grid-template-columns: minmax(0, 1fr) 22rem;
-    align-items: start;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+  }
+
+  .layout > * {
+    flex: 1 1 22rem;
+    min-width: 0;
+  }
+
+  .layout > .plan {
+    flex-grow: 9999;
   }
 }
 

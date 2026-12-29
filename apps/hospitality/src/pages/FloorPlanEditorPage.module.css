@@ -1,5 +1,7 @@
 /* Root: full-height flex column — CRITICAL for canvas to fill available space */
 .root {
+  /* .content lays itself out by this width: the docked chat narrows it, not the window (#14876). */
+  container-type: inline-size;
   height: 100%;
   display: flex;
   flex-direction: column;
@@ -188,9 +190,9 @@
   color: var(--rialto-text-primary);
 }
 
-/* Phones: stack the canvas full width above the side panel; the page scrolls
+/* Without room for both, stack the canvas full width above the side panel; the page scrolls
  * vertically instead of squeezing the canvas into a ~70px column. */
-@media (max-width: 767px) {
+@container (max-width: 735px) {
   .header {
     flex-wrap: wrap;
     gap: var(--rialto-space-xs);
