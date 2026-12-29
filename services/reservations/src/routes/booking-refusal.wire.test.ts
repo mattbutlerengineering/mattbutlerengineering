@@ -623,11 +623,11 @@ describe("POST /public/v1/venues/:slug/holds/:holdId/confirm", () => {
     ["expired", 410, "Hold Expired", EXPIRED],
     ["conflict", 409, "Conflict", TAKEN],
     ["memberRequired", 403, "Member Link Required", MEMBER_REQUIRED],
-    ["memberCap", 422, "Early Booking Limit Reached", MEMBER_CAP],
+    ["memberCap", 422, "Early Booking Limit Reached", MEMBER_CAP, { code: "MEMBER_CAP_REACHED" }],
     ["memberSuspended", 403, "Early Booking Paused", MEMBER_SUSPENDED],
-  ] as const)("%s", async (name, status, title, detail) => {
+  ] as const)("%s", async (name, status, title, detail, extra: object = {}) => {
     CONFIRM_REFUSALS[name]();
-    expect(await confirm()).toEqual({ status, body: problem(status, title, detail) });
+    expect(await confirm()).toEqual({ status, body: problem(status, title, detail, extra) });
   });
 
   it("422 for a gate rejection", async () => {

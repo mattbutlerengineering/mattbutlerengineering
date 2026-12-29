@@ -5,6 +5,8 @@ import { ApiClientError } from "@mbe/api-client";
 import { CancelReservationDialog } from "./CancelReservationDialog.js";
 import { ERROR_COPY } from "../../lib/describe-api-error.js";
 import enUS from "../../i18n/catalogs/en-US.json";
+import esMX from "../../i18n/catalogs/es-MX.json";
+import { localeRuntime } from "../../i18n/runtime.js";
 import type { CancellationQuote } from "../../hooks/useCancellationQuote.js";
 
 /** A 500 the way `@mbe/api-client` raises it: `raw` is "<METHOD> <path> failed: 500 …". */
@@ -57,6 +59,33 @@ describe("CancelReservationDialog", () => {
       render(<CancelReservationDialog {...defaultProps} variant="guest" onConfirm={onConfirm} />);
       fireEvent.click(screen.getByRole("button", { name: "Cancel Reservation" }));
       expect(await screen.findByText(enUS.guestApiError.network)).toBeDefined();
+    });
+
+    describe("when the cancel is refused as a conflict (#14783)", () => {
+      const reason = "Another request is already processing this cancellation. Please retry.";
+      const refuse = () => {
+        const problem = { type: "about:blank", title: "Conflict", status: 409, detail: reason };
+        const error = new ApiClientError(problem, "POST", "/public/v1/manage/cancel");
+        const onConfirm = vi.fn().mockRejectedValue(error);
+        render(<CancelReservationDialog {...defaultProps} variant="guest" onConfirm={onConfirm} />);
+      };
+
+      it("keeps the server's exact reason in English", async () => {
+        refuse();
+        fireEvent.click(screen.getByRole("button", { name: "Cancel Reservation" }));
+        expect(await screen.findByText(reason)).toBeDefined();
+      });
+
+      it("tells a Spanish guest to reload and try later, not to choose a time", async () => {
+        await localeRuntime.changeLocale("es-MX");
+        try {
+          refuse();
+          fireEvent.click(screen.getByRole("button", { name: esMX.timeline.cancel.confirm }));
+          expect(await screen.findByText(esMX.guestApiError.cancelConflict)).toBeDefined();
+        } finally {
+          await act(() => localeRuntime.changeLocale("en-US"));
+        }
+      });
     });
 
     it("keeps the failure banner for retry", async () => {

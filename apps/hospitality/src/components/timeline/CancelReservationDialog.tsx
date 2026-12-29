@@ -1,4 +1,5 @@
 import { useState, useRef } from "react";
+import type { TFunction } from "i18next";
 import { Trans, useTranslation } from "react-i18next";
 import { Button, Dialog, Select, TextArea, Stack, Text } from "@mattbutlerengineering/rialto";
 import type { CancellationQuote } from "../../hooks/useCancellationQuote.js";
@@ -35,6 +36,14 @@ const CANCELLATION_REASONS = [
   { value: "restaurant_cancelled", labelKey: "timeline.cancel.reasons.restaurantCancelled" },
   { value: "other", labelKey: "timeline.cancel.reasons.other" },
 ] as const;
+
+/** A conflict here never means a time was taken, which is what the shared guest sentence says. */
+function describeGuestCancelError(err: unknown, t: TFunction): ApiErrorDescription {
+  const described = describeGuestApiError(err, t);
+  return described.detail === t("guestApiError.conflict")
+    ? { ...described, detail: t("guestApiError.cancelConflict") }
+    : described;
+}
 
 /**
  * The dialog owns its failure and nothing else: a rejected `onConfirm` becomes an
@@ -82,7 +91,7 @@ export function CancelReservationDialog({
     try {
       await onConfirm(reason, note);
     } catch (err) {
-      setFailure(variant === "guest" ? describeGuestApiError(err, t) : describeApiError(err));
+      setFailure(variant === "guest" ? describeGuestCancelError(err, t) : describeApiError(err));
       if (confirmRef.current)
         focusAfter({ kind: "element", element: confirmRef.current }, UNLESS_COVERED);
     } finally {

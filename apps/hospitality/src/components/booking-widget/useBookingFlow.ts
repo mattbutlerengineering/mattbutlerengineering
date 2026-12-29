@@ -1,3 +1,4 @@
+import type { TFunction } from "i18next";
 import { useReducer, useCallback, useEffect, useLayoutEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import enUS from "../../i18n/catalogs/en-US.json";
@@ -11,6 +12,7 @@ import {
   type DepositIntentType,
   type PublicSection,
   type PublicVenueConfig,
+  type AvailabilityClosure,
   type BookingPaused,
   type OverflowSiblingAvailability,
   type TimeWaitlistEligibleSlot,
@@ -23,7 +25,7 @@ import type { BookingWidgetApiClient } from "./PaymentStep.js";
 import { clearClaimedHold, loadClaimedHold, saveClaimedHold } from "./claimed-hold-storage.js";
 import type { GuestDetails } from "./GuestDetailsForm.js";
 import { effectiveDepositPolicy, provisionalDepositRequired } from "./effectiveDepositPolicy.js";
-import { describeGuestApiError } from "../../lib/describe-api-error.js";
+import { describeGuestApiError, guestProblemDetail } from "../../lib/describe-api-error.js";
 import { describeOfferRefusal } from "./time-waitlist-refusal.js";
 import { addDays, venueDate } from "../../utils/service-day.js";
 import { resolveTimeZone } from "../../utils/format.js";
@@ -56,10 +58,14 @@ export interface ClosedMidBooking {
   lostTime: string;
 }
 
+/** The venue's own closure message, or null when it wrote none and the page words it. */
+const ownMessage = (closure: AvailabilityClosure): string | null =>
+  closure.isDefault ? null : closure.message;
+
 /** One listing: the open times plus the engine's closure, pause, and eligible waitlist times. */
 export interface SlotListing {
   slots: TimeSlot[];
-  closure?: { message: string };
+  closure?: AvailabilityClosure;
   bookingPaused?: BookingPaused;
   waitlistTimes?: TimeWaitlistEligibleSlot[];
   waitlistPaused?: boolean;
@@ -103,7 +109,7 @@ export interface BookingFlowData {
    * API has no range listing, so the date step only knows a date is closed
    * after a listing for it has come back.
    */
-  closures: Record<string, string>;
+  closures: Record<string, string | null>;
   /**
    * Whether the upfront closed-dates feed has succeeded. Until it does (still
    * loading, or failed), the calendar falls back to the venue's weekly closed
@@ -218,7 +224,7 @@ type BookingFlowAction =
   | { type: "SELECT_SLOT"; slot: TimeSlot }
   | { type: "CLOSED_MID_BOOKING"; message: string }
   | { type: "CLOSED_DATES_REQUESTED" }
-  | { type: "SET_CLOSED_DATES"; closures: Record<string, string>; through: string }
+  | { type: "SET_CLOSED_DATES"; closures: Record<string, string | null>; through: string }
   | { type: "SET_SLOTS_ERROR"; error: string }
   | { type: "HOLD_START"; slot: TimeSlot }
   | { type: "TABLE_CHOICE_OPEN"; slot: TimeSlot; tables: PublicTableMapTable[]; lostRace: boolean }
@@ -402,16 +408,23 @@ const CLOSURE_REASONS: ReadonlySet<string> = new Set(["closed", "outside_service
 const CLOSED_DATES_LOOKAHEAD_DAYS = 60;
 
 /** The guest message of a gate refusal for a closed time, or null for any other error. */
-function outsideAvailabilityMessage(error: unknown): string | null {
+function outsideAvailabilityMessage(error: unknown, t: TFunction): string | null {
   if (typeof error !== "object" || error === null || !("problemDetails" in error)) return null;
   const problem = (
-    error as { problemDetails: { code?: unknown; reason?: unknown; detail?: unknown } }
+    error as {
+      problemDetails: {
+        code?: unknown;
+        reason?: unknown;
+        detail?: unknown;
+        guestMessage?: unknown;
+      };
+    }
   ).problemDetails;
   if (problem.code !== "outside-availability") return null;
   // Only a closed venue makes "this time just closed" true; a blocked table or
   // a closed booking type is an ordinary refusal and keeps its own message.
   if (!CLOSURE_REASONS.has(String(problem.reason))) return null;
-  return typeof problem.detail === "string" ? problem.detail : "";
+  return guestProblemDetail(problem, t) ?? t("guestApiError.timeUnavailable");
 }
 
 function reducer(state: BookingFlowState, action: BookingFlowAction): BookingFlowState {
@@ -543,7 +556,7 @@ function reducer(state: BookingFlowState, action: BookingFlowAction): BookingFlo
       const { [date ?? ""]: _previous, ...otherClosures } = state.data.closures;
       const closures =
         date && listing.closure
-          ? { ...otherClosures, [date]: listing.closure.message }
+          ? { ...otherClosures, [date]: ownMessage(listing.closure) }
           : otherClosures;
       const hasSoldOut = listing.slots.length === 0 && !listing.closure && !listing.bookingPaused;
       return {
@@ -1387,7 +1400,9 @@ export function useBookingFlow({
         if (cancelled) return;
         dispatch({
           type: "SET_CLOSED_DATES",
-          closures: Object.fromEntries(dates.map(({ date, closure }) => [date, closure.message])),
+          closures: Object.fromEntries(
+            dates.map(({ date, closure }) => [date, ownMessage(closure)])
+          ),
           through: to,
         });
       })
@@ -1865,7 +1880,7 @@ export function useBookingFlow({
           dispatch({ type: "GO_TO_PAYMENT", serverRequiresBaseDeposit: true });
           return;
         }
-        const closure = outsideAvailabilityMessage(err);
+        const closure = outsideAvailabilityMessage(err, i18n.t);
         if (closure === null) {
           dispatch({ type: "CONFIRM_ERROR", error: describeGuestApiError(err, i18n.t).detail });
           return;

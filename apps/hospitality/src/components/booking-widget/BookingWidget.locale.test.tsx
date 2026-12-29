@@ -7,7 +7,13 @@ vi.mock("../../hooks/usePublicApiClient.js", () => ({ usePublicApiClient: () => 
 vi.mock("./useBookingFlow.js", () => ({
   useBookingFlow: () => ({
     state: "date-party",
-    data: { venueConfig: null, partySize: 2, selectedDate: null, selectedEndDate: null },
+    data: {
+      venueConfig: null,
+      partySize: 2,
+      selectedDate: null,
+      selectedEndDate: null,
+      closures: {},
+    },
     actions: {},
     stepKeys: ["date-party", "time-slot", "guest-details"],
     currentStepIndex: 0,

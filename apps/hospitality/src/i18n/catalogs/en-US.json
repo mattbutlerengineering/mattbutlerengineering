@@ -1,5 +1,7 @@
 {
   "guestBot": {
+    "tooFast": "Wait a moment, then ask again.",
+    "dailyLimit": "The chat has reached today’s limit. Contact the venue, or try again later.",
     "ask": "Ask the venue",
     "title": "Concierge",
     "placeholder": "Ask about tables or menu…",
@@ -1410,6 +1412,11 @@
     "showDetails": "Show details"
   },
   "guestApiError": {
+    "cancelConflict": "We couldn’t cancel your booking just now. Reload the page, and if it is still there try again in a few minutes.",
+    "memberCap": "You’ve made as many early bookings as you can for now. Try again in a few days, or contact the venue.",
+    "contactRequired": "This venue needs an email address or phone number. Check your details, then try again.",
+    "invalidPhone": "Enter a valid phone number.",
+    "timeUnavailable": "This time isn’t available. Choose another time.",
     "network": "We couldn’t connect. Check your internet connection, then try again.",
     "timeout": "That took too long. Try again.",
     "serverError": "Something went wrong on our side. Try again in a moment.",
@@ -1951,6 +1958,9 @@
       "tryDifferent": "Try a different date or party size.",
       "joinWaitlist": "Join Waitlist",
       "notifyMe": "Notify me if a table opens",
+      "closedDefault": "Closed on this date.",
+      "pausedDefault": "Not taking reservations right now.",
+      "pausedCallDefault": "Online booking is paused right now.",
       "closedHeading": "Closed on {{date}}",
       "seeOtherDates": "See other dates",
       "pausedHeading": "Online booking is paused right now",

@@ -106,7 +106,7 @@ describe("dayNoticesV2", () => {
   it("reports a weekday the regular week does not cover as closed", () => {
     const closedThursday = snapshot({ weekdays: [0] });
     expect(dayNotices(closedThursday, DATE, null)).toEqual({
-      closure: { message: DEFAULT_CLOSURE_MESSAGE, allDay: true },
+      closure: { message: DEFAULT_CLOSURE_MESSAGE, isDefault: true, allDay: true },
     });
   });
 
@@ -155,7 +155,7 @@ describe("dayNoticesV2", () => {
 
   it("falls back to a default message when the closure has none", () => {
     expect(dayNotices(snapshot({ availabilityBlocks: [block()] }), DATE, null)).toEqual({
-      closure: { message: DEFAULT_CLOSURE_MESSAGE, allDay: true },
+      closure: { message: DEFAULT_CLOSURE_MESSAGE, isDefault: true, allDay: true },
     });
   });
 
@@ -166,7 +166,7 @@ describe("dayNoticesV2", () => {
 
   it("reports an open-ended online pause with the phone while phone booking is open", () => {
     expect(dayNotices(snapshot({ availabilityBlocks: [pause()] }), DATE, "555-0100")).toEqual({
-      bookingPaused: { message: PAUSED_CALL_MESSAGE, phone: "555-0100" },
+      bookingPaused: { message: PAUSED_CALL_MESSAGE, isDefault: true, phone: "555-0100" },
     });
   });
 
@@ -182,7 +182,7 @@ describe("dayNoticesV2", () => {
 
   it("uses the no-phone default when the venue has no phone", () => {
     expect(dayNotices(snapshot({ availabilityBlocks: [pause()] }), DATE, null)).toEqual({
-      bookingPaused: { message: PAUSED_MESSAGE },
+      bookingPaused: { message: PAUSED_MESSAGE, isDefault: true },
     });
   });
 
@@ -204,6 +204,7 @@ describe("dayNoticesV2", () => {
     const dated = pause({ endsOn: DATE });
     expect(dayNotices(snapshot({ availabilityBlocks: [dated] }), DATE, null).closure).toEqual({
       message: DEFAULT_CLOSURE_MESSAGE,
+      isDefault: true,
     });
   });
 });

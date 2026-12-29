@@ -1,5 +1,7 @@
 {
   "guestBot": {
+    "tooFast": "Patientez un moment, puis reposez votre question.",
+    "dailyLimit": "Le clavardage a atteint sa limite pour aujourd’hui. Communiquez avec l’établissement ou réessayez plus tard.",
     "ask": "Poser une question",
     "title": "Concierge",
     "placeholder": "Tables ou menu…",
@@ -1443,6 +1445,11 @@
     "showDetails": "Afficher les détails"
   },
   "guestApiError": {
+    "cancelConflict": "Nous n’avons pas pu annuler votre réservation pour l’instant. Rechargez la page et, si elle y est toujours, réessayez dans quelques minutes.",
+    "memberCap": "Vous avez fait toutes les réservations anticipées possibles pour l’instant. Réessayez dans quelques jours ou communiquez avec l’établissement.",
+    "contactRequired": "Cet établissement demande une adresse courriel ou un numéro de téléphone. Vérifiez vos informations, puis réessayez.",
+    "invalidPhone": "Entrez un numéro de téléphone valide.",
+    "timeUnavailable": "Cette heure n’est pas disponible. Choisissez une autre heure.",
     "network": "Connexion impossible. Vérifiez votre connexion Internet, puis réessayez.",
     "timeout": "L’opération a pris trop de temps. Réessayez.",
     "serverError": "Une erreur s’est produite de notre côté. Réessayez dans un instant.",
@@ -1994,6 +2001,9 @@
       "tryDifferent": "Essayez une autre date ou un autre nombre de personnes.",
       "joinWaitlist": "Rejoindre la liste d’attente",
       "notifyMe": "M’avertir si une table se libère",
+      "closedDefault": "Fermé à cette date.",
+      "pausedDefault": "Aucune réservation n’est acceptée pour l’instant.",
+      "pausedCallDefault": "La réservation en ligne est suspendue pour l’instant.",
       "closedHeading": "Fermé le {{date}}",
       "seeOtherDates": "Voir d’autres dates",
       "pausedHeading": "La réservation en ligne est suspendue pour l’instant",

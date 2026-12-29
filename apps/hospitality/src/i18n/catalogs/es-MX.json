@@ -1,5 +1,7 @@
 {
   "guestBot": {
+    "tooFast": "Espera un momento y vuelve a preguntar.",
+    "dailyLimit": "El chat alcanzó el límite de hoy. Comunícate con el lugar o inténtalo más tarde.",
     "ask": "Preguntar al local",
     "title": "Conserje",
     "placeholder": "Pregunta por mesas o menú…",
@@ -1443,6 +1445,11 @@
     "showDetails": "Mostrar detalles"
   },
   "guestApiError": {
+    "cancelConflict": "No pudimos cancelar tu reserva en este momento. Vuelve a cargar la página y, si sigue ahí, inténtalo de nuevo en unos minutos.",
+    "memberCap": "Ya hiciste todas las reservas anticipadas que puedes por ahora. Inténtalo de nuevo en unos días o comunícate con el lugar.",
+    "contactRequired": "Este lugar necesita un correo electrónico o un número de teléfono. Revisa tus datos e inténtalo de nuevo.",
+    "invalidPhone": "Ingresa un número de teléfono válido.",
+    "timeUnavailable": "Esta hora no está disponible. Elige otra hora.",
     "network": "No pudimos conectarnos. Revisa tu conexión a internet e inténtalo de nuevo.",
     "timeout": "Tardó demasiado. Inténtalo de nuevo.",
     "serverError": "Algo salió mal de nuestro lado. Inténtalo de nuevo en un momento.",
@@ -1994,6 +2001,9 @@
       "tryDifferent": "Prueba con otra fecha u otro número de personas.",
       "joinWaitlist": "Unirse a la lista de espera",
       "notifyMe": "Avísame si se libera una mesa",
+      "closedDefault": "Cerrado en esta fecha.",
+      "pausedDefault": "No se aceptan reservas por ahora.",
+      "pausedCallDefault": "Las reservas en línea están en pausa por ahora.",
       "closedHeading": "Cerrado el {{date}}",
       "seeOtherDates": "Ver otras fechas",
       "pausedHeading": "Las reservas en línea están en pausa por ahora",

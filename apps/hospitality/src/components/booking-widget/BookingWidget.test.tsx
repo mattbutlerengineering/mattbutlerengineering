@@ -5,6 +5,8 @@ import { BookingWidget } from "./BookingWidget.js";
 import { ApiClientError } from "@mbe/api-client";
 import { MISSING_VENUE_SLUG_ERROR } from "./useBookingFlow.js";
 import enUS from "../../i18n/catalogs/en-US.json";
+import esMX from "../../i18n/catalogs/es-MX.json";
+import { localeRuntime } from "../../i18n/runtime.js";
 import { usePublicApiClient } from "../../hooks/usePublicApiClient.js";
 import { addDays, venueDate } from "../../utils/service-day.js";
 import React from "react";
@@ -1070,6 +1072,47 @@ describe("BookingWidget", () => {
       expect(day.getAttribute("aria-label")).toMatch(/closed.*Closed for a private event/i);
     });
 
+    describe("our own notices, in the guest's language (#14787)", () => {
+      afterEach(() => act(() => localeRuntime.changeLocale("en-US")));
+      const slotCopy = esMX.bookingWidget.timeSlot;
+
+      it("words a closure the venue left without a message", async () => {
+        const closure = { message: "Closed on this date.", isDefault: true };
+        mockApi.availability.getClosedDates.mockResolvedValue([{ date: FUTURE_DATE, closure }]);
+        mockApi.availability.getPublicAvailability.mockResolvedValue({ data: [], closure });
+        renderWidget();
+        await waitFor(() =>
+          expect(screen.getByTestId("probe-day").getAttribute("aria-label")).toMatch(
+            /Closed on this date/
+          )
+        );
+        await act(() => localeRuntime.changeLocale("es-MX"));
+        expect(screen.getByTestId("probe-day").getAttribute("aria-label")).toContain(
+          slotCopy.closedDefault
+        );
+      });
+
+      it.each([
+        ["", slotCopy.pausedDefault],
+        ["(555) 123-4567", slotCopy.pausedCallDefault],
+      ])("words a pause the venue left without a message (phone %j)", async (phone, copy) => {
+        mockApi.availability.getPublicAvailability.mockResolvedValue({
+          data: [],
+          bookingPaused: {
+            message: "Server English.",
+            isDefault: true,
+            ...(phone ? { phone } : {}),
+          },
+        });
+        renderWidget();
+        chooseDateAndFindTimes();
+        expect(await screen.findByText("Online booking is paused right now")).toBeDefined();
+        await act(() => localeRuntime.changeLocale("es-MX"));
+        expect(screen.queryByText(/Server English/)).toBeNull();
+        expect(screen.getByText((text) => text.startsWith(copy))).toBeDefined();
+      });
+    });
+
     it("shows the paused state with the phone while phone booking is open", async () => {
       mockApi.availability.getPublicAvailability.mockResolvedValue({
         data: [],
@@ -1134,6 +1177,39 @@ describe("BookingWidget", () => {
       expect(await screen.findByText(/7:00 PM/i)).toBeDefined();
       expect(screen.getByRole("button", { name: "Pick another date" })).toBeDefined();
       expect(mockApi.holds.releaseForVenue).toHaveBeenCalledWith("the-oak-table", "hold-1");
+    });
+
+    it("a closure at confirm shows a Spanish guest no English (#14783)", async () => {
+      const slots = [{ time: "2026-05-20T18:00:00", available: true }];
+      mockApi.availability.getPublicAvailability.mockResolvedValue({ data: slots });
+      mockApi.holds.createForVenue.mockResolvedValue({
+        hold: { id: "hold-1", expiresAt: new Date(Date.now() + 600000).toISOString() },
+      });
+      renderWidget();
+      chooseDateAndFindTimes();
+      fireEvent.click(await screen.findByText(/6:00 PM/i));
+      await waitFor(() => expect(screen.getByText("Details")).toBeDefined());
+      fireEvent.change(screen.getByLabelText("Name"), { target: { value: "John Doe" } });
+      fireEvent.change(screen.getByLabelText("Email"), { target: { value: "john@example.com" } });
+      mockApi.holds.confirmForVenue.mockRejectedValue({
+        category: "validationError",
+        problemDetails: {
+          status: 422,
+          code: "outside-availability",
+          reason: "closed",
+          detail: "The venue is closed at this time.",
+        },
+      });
+      const submit = screen.getByText("Complete Reservation");
+      await act(() => localeRuntime.changeLocale("es-MX"));
+      try {
+        fireEvent.click(submit);
+        expect(await screen.findByText(esMX.bookingWidget.timeSlot.justClosed)).toBeDefined();
+        expect(screen.getByText(esMX.guestApiError.timeUnavailable)).toBeDefined();
+        expect(screen.queryByText(/venue is closed/)).toBeNull();
+      } finally {
+        await act(() => localeRuntime.changeLocale("en-US"));
+      }
     });
   });
 

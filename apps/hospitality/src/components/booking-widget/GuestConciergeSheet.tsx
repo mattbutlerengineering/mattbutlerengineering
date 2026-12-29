@@ -16,6 +16,9 @@ import {
 } from "@mbe/types";
 import styles from "./GuestConciergeSheet.module.css";
 
+/** Problem `type` of the 429 for a spent daily budget; any other 429 is asking too fast. */
+const DAILY_LIMIT_TYPE = "urn:mbe:problem:gen-spend-ceiling-reached";
+
 /** Odd, so that the turns sent start and end with a question; the server takes at most eight. */
 const MAX_SENT_TURNS = 7;
 
@@ -86,13 +89,14 @@ export function GuestConciergeSheet({
     });
   }, [open, turns.length, loading, motionPreset.reduced]);
 
-  const readRateLimitDetail = async (response: Response): Promise<string | null> => {
-    if (response.status !== 429) return null;
+  /** Why the chat refused, worded here: the service's own sentence is English only (#14787). */
+  const refusalText = async (response: Response): Promise<string> => {
+    if (response.status !== 429) return t("guestBot.error");
     try {
-      const problem = (await response.json()) as { detail?: unknown };
-      return typeof problem.detail === "string" && problem.detail.trim() ? problem.detail : null;
+      const { type } = (await response.json()) as { type?: unknown };
+      return type === DAILY_LIMIT_TYPE ? t("guestBot.dailyLimit") : t("guestBot.tooFast");
     } catch {
-      return null;
+      return t("guestBot.tooFast");
     }
   };
 
@@ -141,9 +145,9 @@ export function GuestConciergeSheet({
         }
       );
       if (!response.ok) {
-        const detail = await readRateLimitDetail(response);
+        const refusal = await refusalText(response);
         if (controller.signal.aborted) return;
-        rollback(detail ?? t("guestBot.error"));
+        rollback(refusal);
         return;
       }
       const data = (await response.json()) as PublicGuestBotResponse;

@@ -118,6 +118,8 @@ describe("sendBookingRefusal with PUBLIC_CONFIRM_VIEW", () => {
     const out = capture({ kind: "member_cap_reached" }, PUBLIC_CONFIRM_VIEW);
     expect(out.status).toBe(422);
     expect(out.body.title).toBe("Early Booking Limit Reached");
+    // The booking page words this one itself in the guest's language (#14783).
+    expect(out.body.code).toBe("MEMBER_CAP_REACHED");
   });
 
   it("member_suspended answers 403 'Early Booking Paused', not STAFF's 409", () => {

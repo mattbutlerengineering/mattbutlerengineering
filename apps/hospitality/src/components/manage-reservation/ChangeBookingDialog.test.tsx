@@ -146,6 +146,16 @@ describe("ChangeBookingDialog", () => {
       });
     });
 
+    it("words a closure the venue left without a message (#14787)", async () => {
+      const closure = { message: "Server English.", isDefault: true };
+      mockGetAvailability.mockResolvedValue({ data: [], closure });
+      setup();
+      fireEvent.click(day("2099-06-17"));
+      fireEvent.click(screen.getByRole("button", { name: /find available times/i }));
+      expect(await screen.findByText("Closed on this date.")).toBeDefined();
+      expect(screen.queryByText("Server English.")).toBeNull();
+    });
+
     it("marks the date closed in the dialog's calendar", async () => {
       await listClosedDate();
       fireEvent.click(screen.getByRole("button", { name: /see other dates/i }));
