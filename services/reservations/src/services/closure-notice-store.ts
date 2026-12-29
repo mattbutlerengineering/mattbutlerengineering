@@ -171,6 +171,7 @@ export async function loadNoticeOutcome(
         select: {
           date: true,
           startTime: true,
+          status: true,
           endTime: true,
           updatedAt: true,
           partySize: true,
@@ -207,6 +208,7 @@ export async function loadNoticeOutcome(
     closureDate: r.date.toISOString().slice(0, 10),
     message: outcomeGuestMessage(row),
     startTime: r.startTime,
+    status: r.status,
     endTime: r.endTime,
     updatedAt: r.updatedAt,
     partySize: r.partySize,

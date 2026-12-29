@@ -12,6 +12,7 @@ const outcome = (over: Partial<NoticeOutcome> = {}): NoticeOutcome => ({
   closureDate: "2026-12-24",
   message: null,
   startTime: new Date("2026-12-24T19:00:00.000Z"),
+  status: "CONFIRMED",
   endTime: new Date("2026-12-24T21:00:00.000Z"),
   updatedAt: new Date("2026-12-20T10:00:00.000Z"),
   venueAddress: null,

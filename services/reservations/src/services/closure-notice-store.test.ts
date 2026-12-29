@@ -32,6 +32,7 @@ const outcome = {
   closureDate: "2026-10-21",
   message: null,
   startTime: new Date("2026-10-22T01:00:00Z"),
+  status: "CONFIRMED",
   endTime: new Date("2026-12-24T21:00:00.000Z"),
   updatedAt: new Date("2026-12-20T10:00:00.000Z"),
   venueAddress: null,
@@ -93,6 +94,7 @@ describe("loadNoticeOutcome", () => {
       reservation: {
         date: new Date("2026-10-21"),
         startTime: new Date("2026-10-22T01:00:00Z"),
+        status: "CANCELLED",
         endTime: new Date("2026-10-22T03:00:00Z"),
         updatedAt: new Date("2026-10-20T10:00:00Z"),
         partySize: 2,
@@ -130,6 +132,7 @@ describe("loadNoticeOutcome", () => {
     const db = { closureOutcome: { findUnique: vi.fn().mockResolvedValue(row) } };
     const result = await loadNoticeOutcome("out_1", db as never);
     expect(result).toMatchObject({
+      status: "CANCELLED",
       endTime: new Date("2026-10-22T03:00:00Z"),
       updatedAt: new Date("2026-10-20T10:00:00Z"),
       venueAddress: "1 Oak St, Portland, OR 97201, US",

@@ -18,6 +18,7 @@ const outcome = (over: Partial<NoticeOutcome> = {}): NoticeOutcome => ({
   closureDate: "2026-12-24",
   message: "Closed for a private event.",
   startTime: new Date("2026-12-24T19:00:00.000Z"),
+  status: "CONFIRMED",
   endTime: new Date("2026-12-24T21:00:00.000Z"),
   updatedAt: new Date("2026-12-20T10:00:00.000Z"),
   venueAddress: "1 Oak St, Portland, OR 97201, US",
@@ -146,6 +147,13 @@ describe("CLOSURE_NOTICE handler", () => {
     expect(update.content).toContain("DTEND:20261224T210000Z");
     expect(update.content).toContain("1 Oak St");
     expect(update.content).toMatch(/SEQUENCE:[1-9]/);
+  });
+
+  it("a late moved notice does not put back a booking that has since been cancelled (#14724)", async () => {
+    const t = setup(outcome({ action: "move", status: "CANCELLED" }));
+    await t.run();
+    expect(t.sendEmail).toHaveBeenCalledOnce();
+    expect(t.sendEmail.mock.calls[0]![0].calendar).toBeUndefined();
   });
 
   it("leaves the calendar alone when the booking stands or the venue reopens (#14724)", async () => {

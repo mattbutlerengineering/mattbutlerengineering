@@ -1,5 +1,5 @@
 import { rebookOfferId } from "@mbe/availability";
-import type { CommunicationPreference, GuestNoticeLocale } from "@mbe/types";
+import type { CommunicationPreference, GuestNoticeLocale, ReservationStatus } from "@mbe/types";
 import type { ClosureNoticePayload, JobContext } from "../jobs/index.js";
 import {
   buildClosureEmail,
@@ -43,6 +43,8 @@ export interface NoticeOutcome {
   message: string | null;
   /** The reservation's start as it stands now (the new time, for a move). */
   startTime: Date;
+  /** The reservation's status as it stands now: it can change before a delayed notice goes out. */
+  status: ReservationStatus;
   endTime: Date;
   /** The reservation's last write, which orders its calendar files. */
   updatedAt: Date;
@@ -128,6 +130,8 @@ async function contentFor(
 /** What the closure did to the booking, for the guest's calendar; nothing when the booking stands. */
 function calendarFor(o: NoticeOutcome, kind: ClosureNoticeKind): ClosureEmailInput["calendar"] {
   if (kind !== "cancelled" && kind !== "moved") return undefined;
+  // Cancelled since the move: an update would put the booking back.
+  if (kind === "moved" && o.status === "CANCELLED") return undefined;
   const method = kind === "cancelled" ? "CANCEL" : "REQUEST";
   const content = generateBookingIcal(
     {
