@@ -71,6 +71,22 @@ describe("hasUpcomingGuestReservation (#14398)", () => {
   const booking = { guestId: null, guestEmail: null, guestPhone: null };
   const dbWith = (rows: object[]) => ({
     reservation: { findMany: vi.fn().mockResolvedValue(rows) },
+    venue: {
+      findUnique: vi.fn().mockResolvedValue({
+        settings: {
+          profile: {
+            address: { line1: "1 Main", city: "NYC", region: "NY", postalCode: "1", country: "US" },
+          },
+        },
+      }),
+    },
+  });
+
+  it("finds a booking whose phone was typed without its country code", async () => {
+    const db = dbWith([{ ...booking, guestPhone: "(212) 555-0100" }]);
+    const known = { ...guest, email: null, phone: "+12125550100" };
+
+    await expect(hasUpcomingGuestReservation(db as never, known, NOW)).resolves.toBe(true);
   });
 
   it("asks only for this venue's bookings that are not settled and not yet ended", async () => {

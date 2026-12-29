@@ -2,18 +2,19 @@ import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { Reservation, Table } from "@mbe/types";
 import { Button, Card, Stack, StatusLED, Text, Tag } from "@mattbutlerengineering/rialto";
+import { useNow } from "../../hooks/useNow.js";
 import { useVenueFormat } from "../../hooks/useVenueFormat.js";
 import { minutesOfDayIn } from "../../utils/service-day.js";
 import { RESERVATION_STATUS_KEYS } from "./status-keys.js";
 import { reservationTableNames } from "./seat-guest.js";
 import styles from "./TimelineMobileView.module.css";
 
-export type StatusFilter = "ALL" | "CONFIRMED" | "PENDING" | "CANCELLED";
+export type StatusFilter = "ALL" | "CONFIRMED" | "UPCOMING" | "CANCELLED";
 
 const STATUS_FILTERS = [
   { value: "ALL", labelKey: "timeline.mobile.all" },
   { value: "CONFIRMED", labelKey: "timeline.status.confirmed" },
-  { value: "PENDING", labelKey: "timeline.mobile.upcoming" },
+  { value: "UPCOMING", labelKey: "timeline.mobile.upcoming" },
   { value: "CANCELLED", labelKey: "timeline.status.cancelled" },
 ] as const satisfies readonly { value: StatusFilter; labelKey: string }[];
 
@@ -143,17 +144,21 @@ export function TimelineMobileView({
 }: TimelineMobileViewProps) {
   const { timeZone, formatLocalTime } = useVenueFormat();
   const { t } = useTranslation();
+  const now = useNow();
   const [activeFilter, setActiveFilter] = useState<StatusFilter>("ALL");
 
   const filtered = useMemo(() => {
     if (activeFilter === "ALL") return reservations;
     return reservations.filter((r) => {
       if (activeFilter === "CONFIRMED") return r.status === "CONFIRMED" || r.status === "COMPLETED";
-      if (activeFilter === "PENDING") return r.status === "PENDING";
+      if (activeFilter === "UPCOMING") {
+        const active = r.status === "PENDING" || r.status === "CONFIRMED";
+        return active && !seatedIds?.has(r.id) && new Date(r.endTime) > now;
+      }
       if (activeFilter === "CANCELLED") return r.status === "CANCELLED" || r.status === "NO_SHOW";
       return true;
     });
-  }, [reservations, activeFilter]);
+  }, [reservations, activeFilter, seatedIds, now]);
 
   // Group by 30-min slot key. Groups keep the order of their first arrival, so a slot after midnight
   // ends the night (ADR-029).

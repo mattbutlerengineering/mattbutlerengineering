@@ -23,6 +23,7 @@ vi.mock("./database.js", async () => {
         updateMany: vi.fn(),
         count: vi.fn(),
       },
+      waitlistEntry: { findFirst: vi.fn().mockResolvedValue(null) },
       tableEvent: { findMany: vi.fn().mockResolvedValue([]) },
       reservationTimeUpgradeAuthorization: {
         updateMany: vi.fn().mockResolvedValue({ count: 0 }),
@@ -48,6 +49,8 @@ vi.mock("./slot-rules.js", async (importOriginal) => {
   return { ...actual, checkTableConflict: vi.fn(), checkPacingForSlot: vi.fn() };
 });
 
+vi.mock("./guest-link.js", () => ({ resolveGuestLink: vi.fn() }));
+
 vi.mock("./assert-bookable.js", () => ({
   assertBookable: vi.fn().mockReturnValue(undefined),
   judgeBooking: vi.fn().mockResolvedValue({ kind: "ok" }),
@@ -55,6 +58,7 @@ vi.mock("./assert-bookable.js", () => ({
 
 import { reservationService } from "./reservation.js";
 import { currentServiceDay } from "./current-service-day.js";
+import { resolveGuestLink } from "./guest-link.js";
 import { prisma } from "./database.js";
 import { availabilityService } from "./availability.js";
 import { checkTableConflict, checkPacingForSlot } from "./slot-rules.js";
@@ -865,6 +869,25 @@ describe("reservationService", () => {
       expect(result.success).toBe(true);
       expect(ok(result).reservation).toBeDefined();
       expect(assertBookable).toHaveBeenCalledTimes(1);
+    });
+
+    it("writes to a known guest in the language of their earlier bookings (#14807)", async () => {
+      const tx = useSlotTxOnce(makePrismaReservation({ status: "PENDING" }));
+      vi.mocked(prisma.reservation.findFirst).mockResolvedValueOnce({ locale: "es-MX" } as never);
+
+      await reservationService.createWithConflictCheck({
+        date: "2026-05-05",
+        startTime: "2026-05-05T18:00:00Z",
+        endTime: "2026-05-05T19:30:00Z",
+        partySize: 2,
+        tableId: "table-1",
+        venueId: "venue-1",
+        guestId: "guest-1",
+      });
+
+      expect(tx.reservation.create).toHaveBeenCalledWith(
+        expect.objectContaining({ data: expect.objectContaining({ locale: "es-MX" }) })
+      );
     });
 
     it("judges the slot on the phone channel and returns the gate's rejection", async () => {
@@ -2295,6 +2318,68 @@ describe("reservationService", () => {
       expect(updateMany).toHaveBeenCalledWith({
         where: { id: "w1", venueId: "venue-1", status: { in: ["waiting", "notified"] } },
         data: { status: "seated" },
+      });
+    });
+
+    describe("a party from the waitlist (#14803)", () => {
+      const seatFromWaitlist = async (body: { guestId?: string } = {}) => {
+        vi.mocked(checkTableConflict).mockReturnValueOnce(false);
+        const create = vi.fn().mockResolvedValue(makePrismaReservation({ status: "CONFIRMED" }));
+        vi.mocked(prisma.$transaction).mockImplementationOnce(
+          async (fn: (tx: any) => Promise<unknown>) =>
+            fn({
+              $executeRawUnsafe: vi.fn().mockResolvedValue(0),
+              $executeRaw: vi.fn().mockResolvedValue(0),
+              $queryRaw: vi.fn().mockResolvedValue([ROOMY_TABLE_ROW]),
+              reservationEvent: { create: vi.fn().mockResolvedValue(undefined) },
+              reservation: { findFirst: vi.fn().mockResolvedValue(null), create },
+              reservationHold: { findFirst: vi.fn().mockResolvedValue(null) },
+              tableEvent: { create: vi.fn().mockResolvedValue(undefined) },
+              table: {
+                findUniqueOrThrow: vi.fn().mockResolvedValue(makePrismaTable()),
+                update: vi.fn().mockResolvedValue({ ...makePrismaTable(), status: "OCCUPIED" }),
+              },
+              waitlistEntry: { updateMany: vi.fn().mockResolvedValue({ count: 1 }) },
+            })
+        );
+        await reservationService.createWalkIn({
+          partySize: 4,
+          tableId: "table-1",
+          venueId: "venue-1",
+          waitlistEntryId: "w1",
+          ...body,
+        });
+        return create.mock.calls[0]![0].data;
+      };
+
+      beforeEach(() => {
+        vi.mocked(prisma.waitlistEntry.findFirst).mockResolvedValue({
+          guestPhone: "(212) 555-0100",
+          guestEmail: "ana@example.com",
+          locale: "es-MX",
+        } as never);
+        vi.mocked(resolveGuestLink).mockResolvedValue({ ok: true, guestId: "guest-ana" });
+      });
+
+      it("joins the profile their contact matches, and keeps their language", async () => {
+        const saved = await seatFromWaitlist();
+
+        expect(prisma.waitlistEntry.findFirst).toHaveBeenCalledWith(
+          expect.objectContaining({ where: { id: "w1", venueId: "venue-1" } })
+        );
+        expect(resolveGuestLink).toHaveBeenCalledWith({
+          venueId: "venue-1",
+          guestPhone: "(212) 555-0100",
+          guestEmail: "ana@example.com",
+        });
+        expect(saved).toMatchObject({ guestId: "guest-ana", locale: "es-MX" });
+      });
+
+      it("keeps the profile the host picked", async () => {
+        const saved = await seatFromWaitlist({ guestId: "guest-picked" });
+
+        expect(saved.guestId).toBe("guest-picked");
+        expect(resolveGuestLink).not.toHaveBeenCalled();
       });
     });
 

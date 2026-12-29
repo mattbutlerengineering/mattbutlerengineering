@@ -1465,15 +1465,18 @@
       "cancelled": "Cancelled"
     },
     "filter": {
-      "all": "All",
+      "all": "All statuses",
       "CONFIRMED": "Confirmed",
       "PENDING": "Pending",
-      "CANCELLED": "Cancelled"
+      "CANCELLED": "Cancelled",
+      "NO_SHOW": "No-show",
+      "COMPLETED": "Completed"
     },
     "search": {
       "label": "Search by name, email or phone",
       "placeholder": "Name, email or phone..."
     },
+    "filterStatus": "Filter by status",
     "filterDate": "Filter by date",
     "newReservation": "New reservation",
     "loadFailed": "Couldn't load reservations.",
@@ -1490,7 +1493,9 @@
         "all": "No reservations found for {{date}}.",
         "CONFIRMED": "No confirmed reservations found for {{date}}.",
         "PENDING": "No pending reservations found for {{date}}.",
-        "CANCELLED": "No cancelled reservations found for {{date}}."
+        "CANCELLED": "No cancelled reservations found for {{date}}.",
+        "NO_SHOW": "No no-shows for {{date}}.",
+        "COMPLETED": "No completed reservations found for {{date}}."
       }
     },
     "col": {
