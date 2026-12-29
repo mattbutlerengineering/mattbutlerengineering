@@ -11,6 +11,7 @@ import {
   type PlacedRect,
 } from "./floor-plan-geometry.js";
 import { describeApiError } from "../../lib/describe-api-error.js";
+import { parsePositiveInt } from "./table-update.js";
 import styles from "./AddTableDialog.module.css";
 
 const FORM_ID = "add-table-form";
@@ -19,8 +20,8 @@ type TableShape = "rectangle" | "square" | "circle";
 
 interface AddTableFormData {
   name: string;
-  capacity: number;
-  minCovers: number;
+  capacity: string;
+  minCovers: string;
 }
 
 export interface AddTableDialogProps {
@@ -53,7 +54,7 @@ export function AddTableDialog({
     handleSubmit,
     formState: { errors },
   } = useForm<AddTableFormData>({
-    defaultValues: { name: "", capacity: 4, minCovers: 1 },
+    defaultValues: { name: "", capacity: "4", minCovers: "1" },
   });
 
   const onFormSubmit = async (data: AddTableFormData) => {
@@ -61,10 +62,11 @@ export function AddTableDialog({
     submittingRef.current = true;
     const dims = SHAPE_DEFAULTS[shape];
     const pos = placeNewTable(canvas, dims, existingTables);
+    // Validation guarantees both parse; the `!` just names that invariant.
     const request: CreateTableRequest = {
       name: data.name.trim(),
-      capacity: Number(data.capacity),
-      minCovers: Number(data.minCovers),
+      capacity: parsePositiveInt(data.capacity)!,
+      minCovers: parsePositiveInt(data.minCovers)!,
       venueId,
       floorPlanId,
       shapeMetadata: {
@@ -158,16 +160,12 @@ export function AddTableDialog({
               error={!!errors.capacity}
               hint={errors.capacity?.message}
               {...register("capacity", {
-                valueAsNumber: true,
-                min: { value: 1, message: t("floorPlan.addTableDialog.capacityMin") },
-                // An empty field becomes NaN via valueAsNumber, and NaN fails every
-                // numeric comparison, so RHF's min rule alone never flags it (#min
-                // compares `value < 1`, which is false for NaN too). The server
-                // schema requires an integer, so a fractional value (e.g. "2.5")
-                // must fail here too, not surface as a generic 400 on submit.
+                // `valueAsNumber` parses the native input's floating-point
+                // literal grammar, which accepts scientific notation (e.g.
+                // "1e2" -> 100) and would pass straight through
+                // `Number.isInteger`. Validate the raw string instead.
                 validate: (value) =>
-                  (!Number.isNaN(value) && Number.isInteger(value)) ||
-                  t("floorPlan.addTableDialog.capacityMin"),
+                  parsePositiveInt(value) !== null || t("floorPlan.addTableDialog.capacityMin"),
               })}
             />
           </div>
@@ -184,18 +182,15 @@ export function AddTableDialog({
               error={!!errors.minCovers}
               hint={errors.minCovers?.message}
               {...register("minCovers", {
-                valueAsNumber: true,
-                min: { value: 1, message: t("floorPlan.addTableDialog.minCoversMin") },
-                // Same NaN gap as capacity's `validate` above: an empty field must
-                // fail before the exceeds-capacity check, which NaN also fails to
-                // flag (`NaN <= values.capacity` is false, not true). A fractional
-                // value must fail the same way — the server requires an integer.
+                // Same scientific-notation gap as capacity's `validate`
+                // above: validate the raw string, not `valueAsNumber`.
                 validate: (value, values) => {
-                  if (Number.isNaN(value) || !Number.isInteger(value)) {
-                    return t("floorPlan.addTableDialog.minCoversMin");
-                  }
+                  const min = parsePositiveInt(value);
+                  if (min === null) return t("floorPlan.addTableDialog.minCoversMin");
+                  const max = parsePositiveInt(values.capacity);
                   return (
-                    value <= values.capacity ||
+                    max === null ||
+                    min <= max ||
                     t("floorPlan.addTableDialog.minCoversExceedsCapacity")
                   );
                 },
