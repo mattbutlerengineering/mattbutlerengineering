@@ -77,7 +77,7 @@ describe("DepositPolicyCard", () => {
     renderCard({ depositEnabled: false });
     fireEvent.click(screen.getByRole("button", { name: /standard peak protection/i }));
 
-    expect(screen.getByLabelText(/deposit amount/i)).toHaveValue(25);
+    expect(screen.getByLabelText(/deposit amount/i)).toHaveValue("25");
     expect(screen.getByLabelText(/free cancellation window/i)).toHaveValue(24);
     expect(screen.getByLabelText(/late cancellation fee/i)).toHaveValue(50);
     expect(screen.getByLabelText(/no-show fee/i)).toHaveValue(100);
@@ -104,7 +104,7 @@ describe("DepositPolicyCard", () => {
     renderCard({ depositEnabled: false });
     fireEvent.click(screen.getByRole("button", { name: /flat table hold/i }));
 
-    expect(screen.getByLabelText(/deposit amount/i)).toHaveValue(50);
+    expect(screen.getByLabelText(/deposit amount/i)).toHaveValue("50");
     expect(screen.getByLabelText(/late cancellation fee/i)).toHaveValue(100);
     expect(screen.getByTestId("deposit-policy-preview").textContent).toContain("$50.00");
 
@@ -171,7 +171,7 @@ describe("DepositPolicyCard", () => {
       noShowFeePercent: 75,
     });
 
-    fireEvent.change(screen.getByLabelText(/deposit amount/i), { target: { value: "19.50" } });
+    fireEvent.change(screen.getByLabelText(/deposit amount/i), { target: { value: "19,50" } });
     expect(screen.getByTestId("deposit-policy-preview").textContent).toContain("€19.50");
 
     fireEvent.click(screen.getByRole("button", { name: /save deposit policy/i }));
@@ -230,8 +230,7 @@ describe("DepositPolicyCard", () => {
     });
 
     const amountInput = screen.getByLabelText(/deposit amount \(JPY\)/i);
-    expect(amountInput).toHaveValue(2500);
-    expect(amountInput).toHaveAttribute("step", "1");
+    expect(amountInput).toHaveValue("2500");
 
     fireEvent.change(amountInput, { target: { value: "3000.5" } });
     expect(screen.getByRole("button", { name: /save deposit policy/i })).toBeDisabled();
@@ -259,8 +258,7 @@ describe("DepositPolicyCard", () => {
     });
 
     const amountInput = screen.getByLabelText(/deposit amount \(KWD\)/i);
-    expect(amountInput).toHaveValue(2.5);
-    expect(amountInput).toHaveAttribute("step", "0.001");
+    expect(amountInput).toHaveValue("2.500");
 
     fireEvent.change(amountInput, { target: { value: "1.2555" } });
     expect(screen.getByRole("button", { name: /save deposit policy/i })).toBeDisabled();

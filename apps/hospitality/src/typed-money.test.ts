@@ -10,7 +10,6 @@ const SRC = dirname(fileURLToPath(import.meta.url));
  * `parseAmountToCents` instead: a number field drops the comma of "12,50" and reads 1250 (#14777).
  */
 const ALLOWED = [
-  "components/availability/DepositPolicyCard.tsx", // parses its own text with a strict pattern
   "components/golden-hour/golden-hour.tsx", // formats a stored amount
   "components/menus/price.ts", // the parser itself
   "utils/format.ts", // the definition
