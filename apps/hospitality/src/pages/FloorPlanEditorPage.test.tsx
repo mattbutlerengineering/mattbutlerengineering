@@ -837,9 +837,9 @@ describe("FloorPlanEditorPage", () => {
       });
       const wallCount = () => screen.getByTestId("wall-count").textContent;
 
-      const openAndAddWall = async () => {
+      const openAndAddWall = async (plan: object = {}) => {
         const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-        mockGetById.mockResolvedValue(planWith(wall("a")));
+        mockGetById.mockResolvedValue({ ...planWith(wall("a")), ...plan });
         renderPage("fp-1", "", queryClient);
         await waitFor(() => expect(wallCount()).toBe("1"));
         fireEvent.click(screen.getByText("Stub add wall"));
@@ -883,6 +883,26 @@ describe("FloorPlanEditorPage", () => {
 
         await act(async () => finish(FLOOR_PLAN));
 
+        await waitFor(() => expect(screen.getByText("Save Changes")).toBeDefined());
+        expect(wallCount()).toBe("1");
+      });
+
+      it("does not call a wall removed during the table save saved", async () => {
+        await openAndAddWall({ tables: [TABLE_A] });
+        let finishTables = () => {};
+        mockBulkUpdatePositions.mockReturnValue(
+          new Promise<void>((resolve) => (finishTables = resolve))
+        );
+        mockUpdate.mockResolvedValue(FLOOR_PLAN);
+        mockGetById.mockReturnValue(new Promise(() => {}));
+        fireEvent.click(screen.getByTestId("canvas-table-table-a"));
+        fireEvent.click(screen.getByText("Save Changes"));
+        await waitFor(() => expect(mockBulkUpdatePositions).toHaveBeenCalled());
+        fireEvent.click(screen.getByText("Stub remove last wall"));
+
+        await act(async () => finishTables());
+
+        await waitFor(() => expect(mockUpdate).toHaveBeenCalled());
         await waitFor(() => expect(screen.getByText("Save Changes")).toBeDefined());
         expect(wallCount()).toBe("1");
       });
