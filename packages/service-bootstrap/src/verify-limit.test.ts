@@ -1,18 +1,20 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import type { FastifyInstance } from "fastify";
-import { requireAuth } from "@mbe/auth/fastify";
+import { requireAuth, VerifierUnavailableError } from "@mbe/auth/fastify";
 import { createServiceApp } from "./create-service-app.js";
 
 const VALID_JWT = "header.valid.signature";
 const EXPIRED_JWT = "header.expired.signature";
 
 const VALID_PAT = "mbe_pat_valid";
+const UNCHECKED_JWT = "header.unchecked.signature";
 
 const verify = vi.fn(async (token: string) => {
   if (token === VALID_JWT || token === VALID_PAT) return { sub: "auth0|me" };
   if (token === EXPIRED_JWT) {
     throw Object.assign(new Error("expired"), { code: "ERR_JWT_EXPIRED" });
   }
+  if (token === UNCHECKED_JWT) throw new VerifierUnavailableError();
   throw new Error("Invalid token");
 });
 
@@ -67,6 +69,13 @@ describe("failed token verification limit", () => {
     await fail(15, badJwt);
 
     expect((await get(VALID_JWT, "10.0.0.2")).statusCode).toBe(200);
+  });
+
+  it("never counts a token that could not be checked", async () => {
+    const codes = await fail(15, () => UNCHECKED_JWT);
+
+    expect(codes).toEqual(Array(15).fill(503));
+    expect((await get(VALID_JWT)).statusCode).toBe(200);
   });
 
   it("never counts successful verifications", async () => {
