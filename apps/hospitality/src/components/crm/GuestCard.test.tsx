@@ -332,6 +332,16 @@ describe("GuestCard", () => {
       expect(screen.getByText(/anniversary/i)).toBeDefined();
     });
 
+    it("says which year an occasion was (#14712)", () => {
+      mockUseReservations.mockReturnValue({
+        data: [makeReservation({ occasion: "birthday", date: "2024-03-15" })],
+        isLoading: false,
+        error: null,
+      });
+      render(<GuestCard guestId="guest-1" />);
+      expect(screen.getByText(/birthday.*Mar 15, 2024/i)).toBeInTheDocument();
+    });
+
     it.each(["CANCELLED", "NO_SHOW"] as const)(
       "leaves a %s booking's occasion out of the history",
       (status) => {
