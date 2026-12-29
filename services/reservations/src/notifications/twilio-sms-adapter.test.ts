@@ -105,6 +105,62 @@ describe("TwilioSmsAdapter", () => {
     }
   });
 
+  it.each([
+    [
+      "es-MX",
+      "Ana, recordatorio: Café Olé, 1 de marzo, 7:00 pm, 2 personas. Administra: ",
+      "Recordatorio: Café Olé, 1 de marzo, 7:00 pm, 1 persona. Administra: ",
+    ],
+    [
+      "fr-CA",
+      "Ana, rappel : Café Olé, 1er mars à 19 h 00, 2 personnes. Gérez : ",
+      "Rappel : Café Olé, 1er mars à 19 h 00, 1 personne. Gérez : ",
+    ],
+  ])(
+    "sendBookingReminder writes to a guest who booked in %s (#14739)",
+    async (locale, named, unnamed) => {
+      const adapter = new TwilioSmsAdapter({
+        client: mockTwilioClient as never,
+        fromNumber: "+15559876543",
+      });
+      const input = {
+        ...defaultSmsInput,
+        venueName: "Café Olé",
+        date: "2026-03-01",
+        startTime: "19:00",
+        manageBaseUrl: "https://m.co",
+        locale,
+      };
+      const url = "https://m.co/hospitality/reservations/manage?token=tok_abc123";
+
+      await adapter.sendBookingReminder({ ...input, guestName: "Ana", partySize: 2 });
+      await adapter.sendBookingReminder({ ...input, guestName: null, partySize: 1 });
+      // A long name falls back to a shorter text; the link is never cut.
+      await adapter.sendBookingReminder({ ...input, guestName: "A".repeat(60), partySize: 2 });
+
+      const bodies = mockCreate.mock.calls.map((c) => (c[0] as { body: string }).body);
+      expect(bodies[0]).toBe(named + url);
+      expect(bodies[1]).toBe(unnamed + url);
+      expect(bodies[2]).toContain(url);
+      expect(bodies[2]!.length).toBeLessThanOrEqual(160);
+    }
+  );
+
+  it("sendBookingReminder keeps a curly apostrophe from making the text cost more (#14739)", async () => {
+    const adapter = new TwilioSmsAdapter({
+      client: mockTwilioClient as never,
+      fromNumber: "+15559876543",
+    });
+
+    await adapter.sendBookingReminder({
+      ...defaultSmsInput,
+      venueName: "L\u2019Express",
+      locale: "fr-CA",
+    });
+
+    expect(mockCreate.mock.calls[0]![0].body).toContain("L'Express");
+  });
+
   it("sendBookingReminder includes manage link", async () => {
     const adapter = new TwilioSmsAdapter({
       client: mockTwilioClient as never,

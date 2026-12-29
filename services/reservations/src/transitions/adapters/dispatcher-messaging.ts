@@ -55,6 +55,7 @@ export function createDispatcherMessaging(deps: DispatcherMessagingDeps): Messag
       manageToken,
       updatedAt: reservation.updatedAt,
       originHost: reservation.originHost ?? null,
+      locale: reservation.locale,
     });
   }
 
@@ -87,6 +88,7 @@ export function createDispatcherMessaging(deps: DispatcherMessagingDeps): Messag
           manageToken,
           updatedAt: reservation.updatedAt,
           originHost: reservation.originHost ?? null,
+          locale: reservation.locale,
         },
         preference
       );
@@ -123,6 +125,7 @@ export function createDispatcherMessaging(deps: DispatcherMessagingDeps): Messag
           manageToken,
           updatedAt: updated.updatedAt,
           originHost: updated.originHost ?? null,
+          locale: updated.locale,
         },
         preference
       );

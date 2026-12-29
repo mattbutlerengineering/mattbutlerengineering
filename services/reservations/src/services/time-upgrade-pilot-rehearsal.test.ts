@@ -959,6 +959,7 @@ function createNoticeDeps(overrides: Partial<TimeUpgradeNoticeDeps> = {}) {
               guestPhone: r.guestPhone,
               communicationPreference: r.communicationPreference,
               originHost: r.originHost,
+              locale: "en-US",
               updatedAt: r.updatedAt,
             }
           : null,

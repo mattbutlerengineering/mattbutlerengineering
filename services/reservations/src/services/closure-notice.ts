@@ -149,6 +149,7 @@ function calendarFor(o: NoticeOutcome, kind: ClosureNoticeKind): ClosureEmailInp
       venueTimezone: o.timezone,
       venueAddress: o.venueAddress,
       sequence: calendarSequence(o.updatedAt.toISOString()),
+      locale: o.locale,
     },
     method
   );

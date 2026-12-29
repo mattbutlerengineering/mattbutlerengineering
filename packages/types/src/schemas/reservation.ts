@@ -75,6 +75,8 @@ export const ReservationSchema = z.object({
   overrideReason: z.string().nullable().optional(),
   /** The host the guest booked on (#7892); absent or null for a staff/walk-in booking. */
   originHost: z.string().nullable().optional(),
+  /** The language the guest booked in; their emails are written in it (#14727). */
+  locale: z.string().optional(),
   /** Booking channel attribution (#12879); absent or null for legacy rows. */
   source: ReservationSourceSchema.nullable().optional(),
   tableId: z.string(),
