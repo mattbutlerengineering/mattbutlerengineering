@@ -38,6 +38,12 @@ const EMPTY_SPEC: Spec = { root: "", elements: {} };
 
 // One shared instance: PromptBar re-seeds its textarea whenever the error's
 // identity changes, so a fresh Error per render would wipe what the user types.
+// A failed refine (whole-spec, or node refine whose retry runs as "recover") is
+// marked so History never replays its bare instruction as a generation.
+function isFailedRefineRun(kind: EntryKind, nodeRefine: unknown): boolean {
+  return kind === "refine" || Boolean(nodeRefine);
+}
+
 const FAILED_ENTRY_ERROR = new Error("This generation failed");
 
 const SPLICE_ERROR_MESSAGES: Record<SpecError, string> = {
@@ -248,7 +254,9 @@ export function usePlaygroundSession(options?: UsePlaygroundSessionOptions): Pla
             prompt: promptRef.current,
             kind: "failed",
             spec: EMPTY_SPEC,
-            rawLines: kindRef.current === "refine" ? [FAILED_REFINE_MARKER] : [],
+            rawLines: isFailedRefineRun(kindRef.current, nodeRefineRef.current)
+              ? [FAILED_REFINE_MARKER]
+              : [],
           }).catch((saveErr: unknown) => {
             console.error(
               "[usePlaygroundSession] Failed to record failed attempt in history:",
@@ -292,7 +300,9 @@ export function usePlaygroundSession(options?: UsePlaygroundSessionOptions): Pla
         prompt: rawPrompt,
         kind: "failed",
         spec: EMPTY_SPEC,
-        rawLines: kindRef.current === "refine" ? [FAILED_REFINE_MARKER] : [],
+        rawLines: isFailedRefineRun(kindRef.current, nodeRefineRef.current)
+          ? [FAILED_REFINE_MARKER]
+          : [],
       }).catch((saveErr: unknown) => {
         console.error(
           "[usePlaygroundSession] Failed to record failed attempt in history:",
