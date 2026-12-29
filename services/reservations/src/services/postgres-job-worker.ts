@@ -96,6 +96,7 @@ export function computeJobBackoffMs(
  * - Fails closed without calling `runWithVenueContext` or the handler when
  *   `venueId` is missing/empty (or disagrees with `payload.venueId`).
  * - Immediately marks jobs `FAILED` with zero retries on `UnrecoverableError`.
+ * - Renews the lease before each job of a batch, and skips a job another worker took over.
  * - Retries transient failures with exponential backoff up to `maxAttempts`.
  * - Fences every status write with `lockedBy: this.workerId` and `status: "PROCESSING"`
  *   so a stalled worker whose lease was reclaimed cannot clobber the new owner.
@@ -157,7 +158,7 @@ export class PostgresJobWorker {
 
     for (const job of claimedJobs) {
       const outcome = await this.processJob(job);
-      summary[outcome] += 1;
+      if (outcome !== null) summary[outcome] += 1;
     }
 
     return summary;
@@ -208,7 +209,10 @@ export class PostgresJobWorker {
     });
   }
 
-  private async processJob(job: ScheduledJobRow): Promise<"completed" | "retried" | "failed"> {
+  /** `null` when another worker took the job over before its turn came; it runs there. */
+  private async processJob(
+    job: ScheduledJobRow
+  ): Promise<"completed" | "retried" | "failed" | null> {
     const venueId = typeof job.venueId === "string" ? job.venueId.trim() : "";
     if (!venueId) {
       const reason = "missing venueId";
@@ -239,6 +243,14 @@ export class PostgresJobWorker {
       );
       await this.failJob(job, venueId, reason, this.now());
       return "failed";
+    }
+
+    if (!(await this.renewLease(job, venueId, this.now()))) {
+      this.logger?.warn?.(
+        { workerId: this.workerId, jobId: job.id, jobKey: job.jobKey, jobType: job.jobType },
+        "scheduled job skipped: its lease passed to another worker"
+      );
+      return null;
     }
 
     try {
@@ -288,6 +300,20 @@ export class PostgresJobWorker {
       await this.retryJob(job, venueId, nextRunAt, errorMessage, this.now());
       return "retried";
     }
+  }
+
+  /**
+   * A batch is claimed on one lease and run in order, so a slow job can use up the lease of the
+   * ones behind it. Each job starts on a fresh lease; `false` when it is no longer ours.
+   */
+  private renewLease(job: ScheduledJobRow, venueId: string, now: Date): Promise<boolean> {
+    return inVenueTransaction(this.prisma, venueId, async (tx) => {
+      const { count } = await tx.scheduledJob.updateMany({
+        where: { id: job.id, venueId, status: "PROCESSING", lockedBy: this.workerId },
+        data: { lockedAt: now, updatedAt: now },
+      });
+      return count > 0;
+    });
   }
 
   private async persistPayload(

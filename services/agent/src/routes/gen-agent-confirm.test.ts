@@ -33,7 +33,7 @@ import { CONFIRM_PATH, CONFIRM_RATE_LIMIT, genAgentConfirmRoutes } from "./gen-a
 import { genAgentUndoRoutes } from "./gen-agent-undo.js";
 import { GEN_WRITE_TOOL_NAMES } from "./gen-runner.js";
 import { createMemoryUndoTokenStore } from "../lib/gen-undo-store.js";
-import { formatConfirmSummary } from "./gen-confirm-summary.js";
+import { formatConfirmSummary, DEPOSIT_RELEASE_SAVED } from "./gen-confirm-summary.js";
 import { createMemoryChatConversationRepository } from "../services/chat-conversation-repository.js";
 import type { ConfirmedRunStore, StoredRun } from "../lib/gen-confirmed-run-types.js";
 import type { AutonomySettingsMap } from "../services/agent-autonomy-policy.js";
@@ -709,6 +709,46 @@ describe("formatConfirmSummary when the contact is another guest's (#14821)", ()
       unchanged: true,
     });
     expect(text).toBe(expected);
+  });
+});
+
+describe("formatConfirmSummary when a deposit was released before the failure (#12940)", () => {
+  it.each([
+    [
+      "en-US",
+      "The deposit was released, but the reply may not be recorded. Check the recovery case.",
+    ],
+    [
+      "es-MX",
+      "El depósito se liberó, pero es posible que la respuesta no se haya registrado. Revisa el caso.",
+    ],
+    [
+      "fr-CA",
+      "Le dépôt a été libéré, mais la réponse n’est peut-être pas enregistrée. Vérifiez le dossier.",
+    ],
+  ] as const)("never says nothing was saved in %s", (locale, expected) => {
+    const text = formatConfirmSummary({
+      toolName: "send_recovery_reply",
+      toolInput: {},
+      result: { error: `${DEPOSIT_RELEASE_SAVED} was already saved. Check the recovery case.` },
+      locale,
+      failed: true,
+    });
+    expect(text).toBe(expected);
+  });
+
+  it("takes the deposit-released message over the unsure message", () => {
+    const text = formatConfirmSummary({
+      toolName: "send_recovery_reply",
+      toolInput: {},
+      result: { error: `${DEPOSIT_RELEASE_SAVED} was already saved. Check the recovery case.` },
+      locale: "en-US",
+      failed: true,
+      unsure: true,
+    });
+    expect(text).toBe(
+      "The deposit was released, but the reply may not be recorded. Check the recovery case."
+    );
   });
 });
 

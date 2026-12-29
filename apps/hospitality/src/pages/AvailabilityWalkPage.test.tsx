@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { createMemoryRouter, Outlet, RouterProvider, useLocation } from "react-router";
 import { axe } from "vitest-axe";
 import type { WalkResult } from "@mbe/types";
@@ -138,6 +139,29 @@ describe("AvailabilityWalkPage", () => {
     expect(screen.getByTestId("where")).toHaveTextContent(
       "/availability/explain/walk?date=2026-12-04&partySize=2&time=19:00&channel=phone"
     );
+  });
+
+  describe("a time after midnight, which belongs to the night before", () => {
+    const LATE = "/availability/explain/walk?date=2026-12-04&partySize=2&time=24:30";
+
+    it("shows the time, and that it is the next day", () => {
+      renderPage(LATE);
+      expect(screen.getByRole("combobox", { name: "Time" })).toHaveValue("12:30 AM");
+      expect(screen.getByText("12:30 AM (next day)")).toBeInTheDocument();
+    });
+
+    it.each([
+      ["another time that night", "1:00 AM", "25:00"],
+      ["a time that evening", "8:00 PM", "20:00"],
+    ])("picks %s", async (_what, label, time) => {
+      const user = userEvent.setup();
+      renderPage(LATE);
+      await user.click(screen.getByRole("combobox", { name: "Time" }));
+      await user.click(screen.getByRole("option", { name: label }));
+      expect(screen.getByTestId("where")).toHaveTextContent(
+        `/availability/explain/walk?date=2026-12-04&partySize=2&time=${time}`
+      );
+    });
   });
 
   it("answers in one sentence, then opens on the gate that decided it", () => {

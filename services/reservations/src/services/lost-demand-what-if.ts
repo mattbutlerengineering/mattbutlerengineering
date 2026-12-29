@@ -1,4 +1,10 @@
-import { addDays, expandSectionBlocks, resolveDayV2, weekdayIndexOf } from "@mbe/availability";
+import {
+  addDays,
+  expandSectionBlocks,
+  resolveDayV2,
+  weekdayIndexOf,
+  type ResolvedService,
+} from "@mbe/availability";
 import { PREVIEW_PARTY_DEFAULT, PREVIEW_PARTY_MAX, countWeekday } from "@mbe/types";
 import type {
   AvailabilityConfigV2,
@@ -70,6 +76,19 @@ const listedMinutes = (opensAt: number, lastSeatingAt: number, seating: Seating)
 const distanceTo = (s: { opensAt: number; closesAt: number }, minute: number): number =>
   Math.max(s.opensAt - minute, minute - s.closesAt, 0);
 
+/** Every booking rule of a resolved service, so the draft books as the service itself does (#14833). */
+function rulesOf(s: ResolvedService): DateExceptionServiceV2["rules"] {
+  const { pacing, bufferMinutes, partyRange, durationRules } = s;
+  if (!pacing && !bufferMinutes && !partyRange && !durationRules) return undefined;
+  return {
+    version: 1,
+    ...(pacing ? { pacing } : {}),
+    ...(bufferMinutes ? { bufferMinutes } : {}),
+    ...(partyRange ? { partyRange } : {}),
+    ...(durationRules ? { durationRules } : {}),
+  };
+}
+
 /** Builds a one-date `different_hours` exception draft adding `minute` to the nearest service. */
 export function buildSeatingDraftV2(
   config: AvailabilityConfigV2,
@@ -91,6 +110,7 @@ export function buildSeatingDraftV2(
     distanceTo(s, minute) < distanceTo(best, minute) ? s : best
   );
   const resolved: DateExceptionServiceV2[] = services.map((s) => {
+    const rules = rulesOf(s);
     const base: DateExceptionServiceV2 = {
       venueServiceId: s.venueServiceId,
       opensAt: s.opensAt,
@@ -98,15 +118,7 @@ export function buildSeatingDraftV2(
       closesAt: s.closesAt,
       seating: s.seating,
       bookingTypes: s.bookingTypes,
-      ...(s.pacing || s.bufferMinutes
-        ? {
-            rules: {
-              version: 1 as const,
-              ...(s.pacing ? { pacing: s.pacing } : {}),
-              ...(s.bufferMinutes ? { bufferMinutes: s.bufferMinutes } : {}),
-            },
-          }
-        : {}),
+      ...(rules ? { rules } : {}),
     };
     if (s !== target) return base;
     const times = new Set([...listedMinutes(s.opensAt, s.lastSeatingAt, s.seating), minute]);

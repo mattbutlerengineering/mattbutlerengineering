@@ -421,7 +421,8 @@ describe("home and timeline in es-MX", () => {
       { ...RESERVATION, status: "PENDING", startTime: "2999-01-01T00:00:00.000Z" } as Reservation,
       TABLE,
       new Date(),
-      t
+      t,
+      false
     );
     expect(caption).toBe("Mesa 1 sigue ocupada: libérala o cambia de mesa al grupo.");
   });

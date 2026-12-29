@@ -519,6 +519,8 @@ describe("generateSlug", () => {
 
   it("should remove special characters", () => {
     expect(generateSlug("Joe's Bar & Grill!")).toBe("joes-bar-grill");
+    expect(generateSlug("Joe’s Bar/Grill")).toBe("joes-bar-grill");
+    expect(generateSlug("St.Louis_Group")).toBe("st-louis-group");
   });
 
   it("should collapse multiple hyphens", () => {

@@ -502,6 +502,72 @@ describe("PostgresJobWorker", () => {
     expect(db.rows.every((r) => r.status === "COMPLETED")).toBe(true);
   });
 
+  describe("a batch that outlasts its lease", () => {
+    const twoReminders = () => [
+      makeRow({ id: "row-1", jobKey: "job-1" }),
+      makeRow({
+        id: "row-2",
+        jobKey: "job-2",
+        payload: { reservationId: "res-2", venueId: "venue-a" },
+      }),
+    ];
+
+    it("does not run a job again that another worker took while it waited its turn", async () => {
+      const db = createFakeQueueDb(twoReminders());
+      let clock = baseTime;
+      const sent: string[] = [];
+      const workerWith = (workerId: string, handler: (payload: unknown) => Promise<void>) =>
+        new PostgresJobWorker({
+          prisma: db.prisma,
+          handlers: { [JOB_TYPES.BOOKING_REMINDER]: handler },
+          workerId,
+          leaseMs: 60_000,
+          now: () => clock,
+        });
+      const record = (payload: unknown) =>
+        sent.push((payload as { reservationId: string }).reservationId);
+      const next = workerWith("next-deploy", async (payload) => {
+        record(payload);
+      });
+      const slow = workerWith("last-deploy", async (payload) => {
+        record(payload);
+        if (sent.length > 1) return;
+        // The first message takes longer than the lease; meanwhile the new server polls.
+        clock = new Date(baseTime.getTime() + 61_000);
+        db.rows[0]!.lockedAt = clock;
+        await next.pollOnce();
+      });
+
+      const result = await slow.pollOnce();
+
+      expect(sent).toEqual(["res-1", "res-2"]);
+      expect(result).toEqual({ claimed: 2, completed: 1, retried: 0, failed: 0 });
+      expect(db.rows[1]).toMatchObject({ status: "COMPLETED", attempts: 2 });
+    });
+
+    it("starts each job on a fresh lease", async () => {
+      const db = createFakeQueueDb(twoReminders());
+      let clock = baseTime;
+      const leases: (Date | null)[] = [];
+      const worker = new PostgresJobWorker({
+        prisma: db.prisma,
+        handlers: {
+          [JOB_TYPES.BOOKING_REMINDER]: async () => {
+            leases.push(db.rows[leases.length]!.lockedAt);
+            clock = new Date(clock.getTime() + 40_000);
+          },
+        },
+        workerId: "worker-1",
+        leaseMs: 60_000,
+        now: () => clock,
+      });
+
+      await worker.pollOnce();
+
+      expect(leases).toEqual([baseTime, new Date(baseTime.getTime() + 40_000)]);
+    });
+  });
+
   it("fences completion writes by lockedBy so a stale worker cannot clobber a reclaimed job", async () => {
     const db = createFakeQueueDb([makeRow()]);
     const worker = new PostgresJobWorker({

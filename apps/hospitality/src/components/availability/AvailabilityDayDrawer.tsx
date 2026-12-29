@@ -22,6 +22,7 @@ import { useVenueFormat } from "../../hooks/useVenueFormat.js";
 import { useViewport } from "../../hooks/useViewport.js";
 import { ErrorRetryBanner } from "../ErrorRetryBanner.js";
 import { availabilityPath } from "./availability-address.js";
+import { dayLayerText } from "./day-layer-text.js";
 import { useHolidayNames } from "./use-holidays.js";
 import styles from "./AvailabilityDayDrawer.module.css";
 
@@ -85,6 +86,7 @@ export function DayBody({
   date,
   dateExceptions,
   availabilityBlocks,
+  sectionNames,
   layerActions,
   alwaysShowStack = false,
 }: {
@@ -100,6 +102,12 @@ export function DayBody({
   const format = useVenueFormat();
   const weekday = format.formatCalendarDate(date, { weekday: "long" });
   const showStack = alwaysShowStack || day.explanation.length >= 2;
+
+  const textContext = { dateExceptions, availabilityBlocks, sectionNames, t, format };
+  const layers = day.explanation.map((layer) => ({
+    layer,
+    text: dayLayerText(layer, textContext),
+  }));
 
   const noteOf = (layer: LayerV2): string | null | undefined => {
     if (layer.kind === "date_exception") {
@@ -131,17 +139,17 @@ export function DayBody({
             {t("availability.drawer.whyTitle")}
           </Heading>
           <ol className={styles.layers}>
-            {day.explanation.map((layer) => (
+            {layers.map(({ layer, text }) => (
               <li
                 key={`${layer.kind}:${layer.id}`}
                 className={styles.layer}
                 data-testid="day-layer"
               >
                 <Text as="span" variant="body" color="primary" data-layer-label>
-                  {layer.label}
+                  {text.label}
                 </Text>
                 <Text as="span" variant="caption" color="secondary">
-                  {layer.effect}
+                  {text.effect}
                 </Text>
                 {noteOf(layer) && (
                   <Text as="span" variant="caption" color="secondary">
