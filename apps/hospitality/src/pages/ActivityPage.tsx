@@ -20,6 +20,7 @@ import { useVenue } from "../contexts/VenueContext.js";
 import { useActivity } from "../hooks/useActivity.js";
 import { useSSEStatus } from "../hooks/useSSESync.js";
 import { useStaffTonight } from "../hooks/useStaffTonight.js";
+import { useManagerAccess } from "../hooks/useIsManager.js";
 import { useNow } from "../hooks/useNow.js";
 import { availabilityPath } from "../components/availability/availability-address.js";
 import { describeApiError } from "../lib/describe-api-error.js";
@@ -62,7 +63,7 @@ function categoryBadgeVariant(category: ActivityCategory): "accent" | "neutral" 
   }
 }
 
-function destinationForItem(item: ActivityItem): string {
+function destinationForItem(item: ActivityItem, isHost: boolean): string {
   const detail = item.detail;
   switch (item.category) {
     case "reservation":
@@ -74,7 +75,7 @@ function destinationForItem(item: ActivityItem): string {
       }
       return "/reservations";
     case "table":
-      if (detail?.floorPlanId) {
+      if (detail?.floorPlanId && !isHost) {
         return availabilityPath({ view: "floorPlans", floorPlanId: detail.floorPlanId });
       }
       return "/host";
@@ -107,6 +108,9 @@ export function ActivityPage() {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const { venues, selectedVenue, selectedVenueId, setVenueId } = useVenue();
+  const { isManager, isPending: rolePending } = useManagerAccess();
+  // The floor plan editor is a manager's page, so a host goes to the Host Stand instead.
+  const isHost = !isManager && !rolePending;
   const { isConnected } = useSSEStatus();
   const now = useNow();
 
@@ -281,9 +285,9 @@ export function ActivityPage() {
       if (item.venueId !== selectedVenueId) {
         setVenueId(item.venueId);
       }
-      navigate(destinationForItem(item));
+      navigate(destinationForItem(item, isHost));
     },
-    [selectedVenueId, setVenueId, navigate]
+    [selectedVenueId, setVenueId, navigate, isHost]
   );
 
   const handlePresetClick = useCallback(

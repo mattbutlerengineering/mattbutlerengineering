@@ -42,6 +42,8 @@ vi.mock("../hooks/usePresence.js", () => ({
 vi.mock("../contexts/VenueContext.js", () => ({
   useVenue: () => ({ selectedVenueId: "v1" }),
 }));
+const role = vi.hoisted(() => ({ isManager: true, isPending: false }));
+vi.mock("../hooks/useIsManager.js", () => ({ useManagerAccess: () => role }));
 vi.mock("../hooks/useSeatWaitlistEntry.js", () => ({
   useSeatWaitlistEntry: () => ({ seat: h.seat }),
 }));
@@ -316,6 +318,18 @@ describe("HostStandPage", () => {
     expect(screen.getByRole("link", { name: "Go to floor plans" }).getAttribute("href")).toBe(
       "/floor-plans"
     );
+  });
+
+  it("tells a host to ask a manager instead of linking to the managers' page (#14937)", () => {
+    h.floorPlans.mockReturnValue(ok([]));
+    role.isManager = false;
+    try {
+      renderPage();
+    } finally {
+      role.isManager = true;
+    }
+    expect(screen.queryByRole("link", { name: "Go to floor plans" })).toBeNull();
+    expect(screen.getByText("Ask a manager to set up a floor plan with tables.")).toBeTruthy();
   });
 
   it("links to floor plans when the active plan has no tables", () => {

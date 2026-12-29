@@ -705,6 +705,7 @@
     "ctrlKey": "Ctrl"
   },
   "floorPlan": {
+    "askManager": "Pide a un gerente que configure un plano con mesas.",
     "proposal": {
       "title": "Cambios propuestos",
       "summary": "Agregadas: {{added}} · Quitadas: {{removed}} · Modificadas: {{changed}}",

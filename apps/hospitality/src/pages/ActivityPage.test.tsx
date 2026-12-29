@@ -48,6 +48,8 @@ let mockActivityResult = {
 
 const mockUseActivity = vi.fn(() => mockActivityResult);
 
+const role = vi.hoisted(() => ({ isManager: true, isPending: false }));
+vi.mock("../hooks/useIsManager.js", () => ({ useManagerAccess: () => role }));
 vi.mock("../hooks/useActivity.js", () => ({
   useActivity: (...args: unknown[]) => mockUseActivity(...(args as [])),
 }));
@@ -238,6 +240,18 @@ describe("ActivityPage", () => {
       "nav:/availability/floor-plans/fp-1",
       "nav:/availability/calendar?date=2026-12-26",
     ]);
+  });
+
+  it("takes a host from a table event to the Host Stand, not the managers' editor (#14937)", async () => {
+    role.isManager = false;
+    try {
+      renderPage();
+      await userEvent.click(screen.getByTestId("activity-entry-table:tev-1"));
+    } finally {
+      role.isManager = true;
+    }
+
+    expect(mockNavigate).toHaveBeenLastCalledWith("/host");
   });
 
   it("does not say nothing matched while older activity is still unsearched", () => {

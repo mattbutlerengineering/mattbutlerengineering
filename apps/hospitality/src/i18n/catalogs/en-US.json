@@ -696,6 +696,7 @@
     "ctrlKey": "Ctrl"
   },
   "floorPlan": {
+    "askManager": "Ask a manager to set up a floor plan with tables.",
     "proposal": {
       "title": "Proposed changes",
       "summary": "Added: {{added}} · Removed: {{removed}} · Changed: {{changed}}",
