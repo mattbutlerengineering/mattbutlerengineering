@@ -8,8 +8,15 @@ import { describe, it, expect } from "vitest";
  * the fix was porting a missed guard, not writing a new one (#party-size-other-guard). The
  * guard now lives once in `isOtherPartySizeInvalid` (party-size.ts); this test fails if a
  * component reintroduces its own copy of the check instead of importing it.
+ *
+ * The same three components also once duplicated the *parsing* (not just the validity check)
+ * with a bare `Number(raw)` + `Number.isInteger(parsed)`, which accepts scientific notation
+ * ("1e2") and hex ("0x10") as valid integers — silently turning a typo into a much larger party
+ * size with no error shown. Parsing now goes through `parseOtherPartySize` (party-size.ts); this
+ * test also fails if a component reintroduces that inline parsing.
  */
 const INLINE_CHECK_PATTERN = /Number\.isInteger\(Number\(otherPartySize\)\)/;
+const INLINE_PARSE_PATTERN = /setOtherPartySize\(raw\)[\s\S]*?Number\.isInteger\(/;
 
 function listTsxFiles(dir: string): string[] {
   const files: string[] = [];
@@ -26,6 +33,15 @@ describe("Other party-size invalid check has one implementation", () => {
     const srcDir = join(import.meta.dirname, "..");
     const offenders = listTsxFiles(srcDir)
       .filter((path) => INLINE_CHECK_PATTERN.test(readFileSync(path, "utf8")))
+      .map((path) => path.slice(srcDir.length + 1));
+
+    expect(offenders).toEqual([]);
+  });
+
+  it("is not reparsed inline in any component", () => {
+    const srcDir = join(import.meta.dirname, "..");
+    const offenders = listTsxFiles(srcDir)
+      .filter((path) => INLINE_PARSE_PATTERN.test(readFileSync(path, "utf8")))
       .map((path) => path.slice(srcDir.length + 1));
 
     expect(offenders).toEqual([]);
