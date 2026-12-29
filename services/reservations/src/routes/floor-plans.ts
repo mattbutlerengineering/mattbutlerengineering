@@ -123,12 +123,13 @@ export const floorPlanRoutes: FastifyPluginAsync = async (fastify) => {
   registerEndpoint(fastify, floorPlanEndpoints.create, {
     docs: { summary: "Create floor plan" },
     preValidation: requireAuth,
-    handler: venueScoped({ venue: "body" }, async (request, reply) => {
+    handler: venueScoped({ venue: "body" }, async (request, reply, { venueId }) => {
       // The write schema leaves `layoutJson` open (saved plans may predate the layout
       // schema); the service stores it as given, as it did when the body was typed by hand.
       const floorPlan = await floorPlanService.create(
         request.body as unknown as CreateFloorPlanRequest
       );
+      fastify.reservationEvents.emitFloorPlanChanged(venueId);
       return reply.code(201).send({ data: floorPlan });
     }),
   });
@@ -145,6 +146,7 @@ export const floorPlanRoutes: FastifyPluginAsync = async (fastify) => {
         return reply.code(404).send(createProblemDetails(404, "Not Found", FLOOR_PLAN_NOT_FOUND));
       }
       fastify.reservationEvents.emitFloorPlanCreated(cloned);
+      fastify.reservationEvents.emitFloorPlanChanged(cloned.venueId);
       return reply.code(201).send({ data: cloned });
     }),
   });
@@ -160,6 +162,7 @@ export const floorPlanRoutes: FastifyPluginAsync = async (fastify) => {
       if (!floorPlan) {
         return reply.code(404).send(createProblemDetails(404, "Not Found", FLOOR_PLAN_NOT_FOUND));
       }
+      fastify.reservationEvents.emitFloorPlanChanged(floorPlan.venueId);
       return { data: floorPlan };
     }),
   });
@@ -177,6 +180,7 @@ export const floorPlanRoutes: FastifyPluginAsync = async (fastify) => {
         if (!updated) {
           return reply.code(404).send(createProblemDetails(404, "Not Found", FLOOR_PLAN_NOT_FOUND));
         }
+        fastify.reservationEvents.emitFloorPlanChanged(floorPlan.venueId);
         return { data: updated };
       }
     ),
@@ -232,6 +236,7 @@ export const floorPlanRoutes: FastifyPluginAsync = async (fastify) => {
           floorPlanId,
           positions
         );
+        fastify.reservationEvents.emitFloorPlanChanged(floorPlan.venueId);
         return { data: updatedTables };
       }
     ),
@@ -245,7 +250,7 @@ export const floorPlanRoutes: FastifyPluginAsync = async (fastify) => {
     // to someone else's; authorizing on the body let a caller re-point
     // another venue's table onto their own floor plan.
     preValidation: requireAuth,
-    handler: venueScoped({ venue: tableParamVenue }, async (request, reply) => {
+    handler: venueScoped({ venue: tableParamVenue }, async (request, reply, { venueId }) => {
       const table = await floorPlanService.assignTableToFloorPlan(
         request.params.tableId,
         request.body.floorPlanId,
@@ -254,6 +259,7 @@ export const floorPlanRoutes: FastifyPluginAsync = async (fastify) => {
       if (!table) {
         return reply.code(404).send(createProblemDetails(404, "Not Found", TABLE_NOT_FOUND));
       }
+      fastify.reservationEvents.emitFloorPlanChanged(venueId);
       return { data: table };
     }),
   });
@@ -261,11 +267,12 @@ export const floorPlanRoutes: FastifyPluginAsync = async (fastify) => {
   registerEndpoint(fastify, floorPlanEndpoints.removeTable, {
     docs: { summary: "Remove table from floor plan" },
     preValidation: requireAuth,
-    handler: venueScoped({ venue: tableParamVenue }, async (request, reply) => {
+    handler: venueScoped({ venue: tableParamVenue }, async (request, reply, { venueId }) => {
       const table = await floorPlanService.removeTableFromFloorPlan(request.params.tableId);
       if (!table) {
         return reply.code(404).send(createProblemDetails(404, "Not Found", TABLE_NOT_FOUND));
       }
+      fastify.reservationEvents.emitFloorPlanChanged(venueId);
       return { data: table };
     }),
   });
@@ -278,7 +285,7 @@ export const floorPlanRoutes: FastifyPluginAsync = async (fastify) => {
         "`dryRun` nothing is written; otherwise every row is written in one transaction, or none.",
     },
     preValidation: requireAuth,
-    handler: venueScoped({ venue: floorPlanVenue }, async (request, reply) => {
+    handler: venueScoped({ venue: floorPlanVenue }, async (request, reply, { venueId }) => {
       // The route's JSON schema drops most constraints; the Zod schema holds them all.
       const body = FloorPlanProposalBodySchema.safeParse(request.body);
       if (!body.success) {
@@ -298,6 +305,7 @@ export const floorPlanRoutes: FastifyPluginAsync = async (fastify) => {
       });
       switch (outcome.kind) {
         case "ok":
+          if (!body.data.dryRun) fastify.reservationEvents.emitFloorPlanChanged(venueId);
           return { applied: outcome.applied, blocked: outcome.blocked };
         case "not_found":
           return reply.code(404).send(createProblemDetails(404, "Not Found", FLOOR_PLAN_NOT_FOUND));
@@ -326,7 +334,7 @@ export const floorPlanRoutes: FastifyPluginAsync = async (fastify) => {
         "reservation or hold is archived instead, so booking history keeps its table.",
     },
     preValidation: requireAuth,
-    handler: venueScoped({ venue: floorPlanVenue }, async (request, reply) => {
+    handler: venueScoped({ venue: floorPlanVenue }, async (request, reply, { venueId }) => {
       const outcome = await floorPlanService.delete(request.params.id, {
         actorId: request.user?.id ?? "unknown",
         actorName: actorNameOf(request.user),
@@ -339,6 +347,7 @@ export const floorPlanRoutes: FastifyPluginAsync = async (fastify) => {
           .code(409)
           .send(createProblemDetails(409, titleForStatus(409), DELETE_REFUSED[outcome]));
       }
+      fastify.reservationEvents.emitFloorPlanChanged(venueId);
       // "deleted" or "archived": either way the plan is gone for the caller.
       return reply.code(204).send();
     }),

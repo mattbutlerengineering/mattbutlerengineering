@@ -32,7 +32,7 @@ const EVENT_LABEL_KEYS = {
   "reservation:guest-signal": "home.activity.events.guestSignal",
   // presence:changed is ephemeral staff presence, never an activity-feed row (HomePage ignores it).
 } as const satisfies Record<
-  Exclude<ReservationEventType, "presence:changed" | "waitlist:changed">,
+  Exclude<ReservationEventType, "presence:changed" | "waitlist:changed" | "floor-plan:changed">,
   string
 >;
 

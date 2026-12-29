@@ -331,6 +331,7 @@ export function useSSESync(): { reconnect: () => void } {
         case "hold:confirmed":
         case "table:updated":
         case "floor-plan:created":
+        case "floor-plan:changed":
         case "guest:lapsing":
         case "table-status:changed":
         case "reservation:guest-signal":
