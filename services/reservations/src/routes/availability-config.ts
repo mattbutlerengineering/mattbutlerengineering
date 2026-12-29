@@ -4,6 +4,7 @@ import {
   ClosureImpactV2BodySchema,
   PreviewAvailabilityV2BodySchema,
   PutAvailabilityConfigV2BodySchema,
+  StayQuerySchema,
   availabilityConfigEndpoints,
   createProblemDetails,
   isRealServiceDate,
@@ -184,6 +185,26 @@ export const availabilityConfigRoutes: FastifyPluginAsync = async (fastify) => {
     handler: venueScoped(VENUE_FROM_ID, async (request, _reply, { venueId }) => ({
       data: await availabilityConfigService.check(venueId, request.body, new Date()),
     })),
+  });
+
+  registerEndpoint(fastify, availabilityConfigEndpoints.stay, {
+    docs: {
+      summary: "Get how long a booking lasts",
+      operationId: "getBookingStay",
+      description:
+        "Minutes a party starting at this time keeps its table: the turn times of the service it falls in, else the venue's.",
+      tags: ["Availability"],
+      security: [{ bearerAuth: [] }],
+    },
+    preValidation: requireAuth,
+    handler: venueScoped(VENUE_FROM_ID, async (request, reply, { venueId }) => {
+      const query = StayQuerySchema.parse(request.query);
+      const stay = await availabilityConfigService.stay(venueId, query, new Date());
+      if (!stay) {
+        return reply.code(404).send(createProblemDetails(404, "Not Found", VENUE_NOT_FOUND));
+      }
+      return { data: stay };
+    }),
   });
 
   registerEndpoint(fastify, availabilityConfigEndpoints.getConfigV2, {

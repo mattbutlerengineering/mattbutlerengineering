@@ -704,6 +704,7 @@ describe("Waitlist Routes", () => {
         ...mockEntry,
         guestEmail: "alice@example.com",
         notifiedChannel: "email",
+        locale: "es-MX",
       } as never);
 
       const response = await app.inject({
@@ -721,6 +722,7 @@ describe("Waitlist Routes", () => {
           id: "entry-1",
           guestEmail: "alice@example.com",
           venueId: "venue-1",
+          locale: "es-MX",
         })
       );
     });

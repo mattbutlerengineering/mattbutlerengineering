@@ -45,13 +45,14 @@ vi.mock("@mbe/availability", async () => {
     ...actual,
     runPipeline: vi.fn(() => ({ outcome: "available", steps: [] })),
     runPipelineV2: vi.fn(() => ({ outcome: "available", steps: [] })),
+    turnMinutesAtV2: vi.fn(),
   };
 });
 
 import { prisma } from "./database.js";
 import { bookSlot } from "./book-slot.js";
 import { loadAvailabilitySnapshot } from "./availability-snapshot.js";
-import { runPipeline } from "@mbe/availability";
+import { runPipeline, turnMinutesAtV2 } from "@mbe/availability";
 import {
   TIME_UPGRADE_NOTIFICATION_KIND,
   TIME_UPGRADE_SYSTEM_ACTOR,
@@ -374,6 +375,7 @@ describe("checkTimeUpgradeCommitTerms", () => {
     serviceDate: SERVICE_DATE,
     now: NOW,
     requireActiveMode: true,
+    requiredDurationMinutes: 90,
   });
 
   it("accepts a valid candidate", () => {
@@ -458,16 +460,7 @@ describe("checkTimeUpgradeCommitTerms", () => {
         }),
       },
     ],
-    [
-      "duration_policy_exceeded",
-      {
-        venue: makeVenue({
-          settings: {
-            durationRules: [{ minPartySize: 3, maxPartySize: 4, durationMinutes: 120 }],
-          } as VenueSettings,
-        }),
-      },
-    ],
+    ["duration_policy_exceeded", { requiredDurationMinutes: 120 }],
     ["invalid_local_time", { authorization: makeAuth({ targetLocalTime: "19:00" }) }],
   ])("rejects %s", (reason, patch) => {
     expect(checkTimeUpgradeCommitTerms({ ...baseInput(), ...patch })).toEqual({
@@ -480,6 +473,10 @@ describe("checkTimeUpgradeCommitTerms", () => {
 describe("evaluateTimeUpgradeOpening", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.mocked(loadAvailabilitySnapshot).mockResolvedValue({
+      snapshotV2: { timezone: "America/New_York", reservations: [], holds: [] },
+    } as never);
+    vi.mocked(turnMinutesAtV2).mockReturnValue(90);
     mockTx.reservationEvent.create.mockResolvedValue({ id: "ev-1" });
     mockTx.reservation.updateMany.mockResolvedValue({ count: 1 });
     mockTx.reservationTimeUpgradeAuthorization.updateMany.mockResolvedValue({ count: 1 });
@@ -621,6 +618,61 @@ describe("evaluateTimeUpgradeOpening", () => {
       })
     );
   });
+
+  it.each([
+    ["OBSERVATION", 90, "observed_match"],
+    ["OBSERVATION", 120, "observed_no_match"],
+    ["ACTIVE", 90, "moved"],
+    ["ACTIVE", 120, "no_match"],
+  ] as const)(
+    "in %s mode, judges a 90-minute booking by its service's %i-minute turn, not the venue's (#14745)",
+    async (timeUpgradeMode, serviceTurn, outcome) => {
+      const row = makeCandidateDbRow();
+      const venue = {
+        id: VENUE_ID,
+        timeUpgradeMode,
+        hostEmergencyClose: false,
+        ianaTimezone: "America/New_York",
+        settings: { durationRules: [{ minPartySize: 1, maxPartySize: 8, durationMinutes: 240 }] },
+      };
+      const snapshotV2 = { timezone: "America/New_York", reservations: [], holds: [] };
+      vi.mocked(prisma.venue.findUnique).mockResolvedValue(venue as never);
+      vi.mocked(prisma.reservationTimeUpgradeOpeningEvent.findUnique).mockResolvedValue(null);
+      mockTx.reservation.findFirst.mockResolvedValue({ status: "CANCELLED" });
+      vi.mocked(prisma.reservationTimeUpgradeAuthorization.findMany).mockResolvedValue([
+        row,
+      ] as never);
+      vi.mocked(prisma.table.findMany).mockResolvedValue([makeTable()] as never);
+      setupHappyGuardMocks(row);
+      mockTx.venue.findUnique.mockResolvedValue(venue);
+      vi.mocked(loadAvailabilitySnapshot).mockResolvedValue({
+        snapshotV2,
+        venueSettings: null,
+        unconfigured: false,
+      } as never);
+      vi.mocked(turnMinutesAtV2).mockReturnValue(serviceTurn);
+      vi.mocked(bookSlot).mockImplementation(async (intent) => {
+        const guardConflict = await intent.guard?.(mockTx as never);
+        if (guardConflict) return { ok: false, conflict: guardConflict };
+        return { ok: true, value: await intent.write(mockTx as never, {}) };
+      });
+
+      const res = await evaluateTimeUpgradeOpening(makeOpening());
+
+      expect(res.outcome).toBe(outcome);
+      expect(turnMinutesAtV2).toHaveBeenCalledWith(snapshotV2, TARGET_START, 4);
+      if (timeUpgradeMode === "ACTIVE") {
+        // The day before too: a service open past midnight owns the early hours.
+        expect(loadAvailabilitySnapshot).toHaveBeenLastCalledWith(
+          VENUE_ID,
+          "2026-07-09",
+          "2026-07-10",
+          expect.any(Date),
+          { db: mockTx }
+        );
+      }
+    }
+  );
 
   it("commits move, event, auth consumption, notification intent, and opening event together via bookSlot", async () => {
     const row = makeCandidateDbRow();
