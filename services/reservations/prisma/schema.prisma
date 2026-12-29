@@ -527,6 +527,8 @@ model Deposit {
   /// What was charged of that fee after the visit. Tells a `partial_refunded` deposit of a guest who
   /// dined from one kept in part for a late cancel or no-show.
   upgradeFeeChargedCents Int?         @map("upgrade_fee_charged_cents")
+  /// When the sweep finished checking that charge with Stripe. Null: still to check.
+  upgradeFeeCheckedAt   DateTime?    @map("upgrade_fee_checked_at")
   currency              String        @default("usd")
   status                DepositStatus @default(pending)
   stripePaymentIntentId String?       @map("stripe_payment_intent_id")
