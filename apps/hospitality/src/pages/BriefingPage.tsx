@@ -21,6 +21,7 @@ import { useBriefing, type BriefingEntry } from "../hooks/useBriefing.js";
 import { useSSEEventFeed } from "../hooks/useSSESync.js";
 import { useStatusMessage } from "../hooks/useStatusMessage.js";
 import { useViewport } from "../hooks/useViewport.js";
+import { blocksPage } from "../lib/blocks-page.js";
 import { describeApiError } from "../lib/describe-api-error.js";
 import { formatWallHour, formatWallHourRange } from "../utils/format.js";
 import { ordinalVisitLabel, thisVisitNumber } from "../i18n/ordinal-visit.js";
@@ -35,6 +36,7 @@ import {
   segmentText,
 } from "../components/crm/guest-signals.js";
 import { ErrorRetryBanner } from "../components/ErrorRetryBanner.js";
+import { RefreshFailedBanner } from "../components/RefreshFailedBanner.js";
 import { LiveStatus } from "../components/LiveStatus.js";
 import { PageHeader } from "../components/PageHeader.js";
 import { PreServiceNudges } from "../components/PreServiceNudges.js";
@@ -279,7 +281,7 @@ export function BriefingPage() {
     enabled: Boolean(selectedVenueId),
   });
 
-  const errorDescription = queryError ? describeApiError(queryError) : null;
+  const errorDescription = blocksPage(queryError, entries) ? describeApiError(queryError) : null;
   const dateLabel = fmt.formatServiceDate(selectedDate);
 
   const handleRetry = useCallback(async () => {
@@ -337,9 +339,16 @@ export function BriefingPage() {
         </div>
       )}
 
+      {queryError && !errorDescription && (
+        <div className={styles.banner}>
+          <RefreshFailedBanner error={queryError} data={entries} onRetry={handleRetry} />
+        </div>
+      )}
+
       {showLoading && <BriefingLoadingSkeleton />}
 
-      {loaded && displayEntries.length === 0 && (
+      {/* Bookings may have come in since: only a refresh that worked can say there are none. */}
+      {loaded && !queryError && displayEntries.length === 0 && (
         <EmptyState
           variant="flat"
           heading={t("briefing.empty.heading", { date: dateLabel })}
