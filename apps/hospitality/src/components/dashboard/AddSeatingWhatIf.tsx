@@ -9,6 +9,7 @@ import {
   type LostDemand,
   type LostDemandWhatIf,
 } from "@mbe/types";
+import { blocksPage } from "../../lib/blocks-page.js";
 import { describeApiError } from "../../lib/describe-api-error.js";
 import { useLostDemandWhatIf } from "../../hooks/useLostDemandWhatIf.js";
 import { useVenueFormat } from "../../hooks/useVenueFormat.js";
@@ -136,7 +137,7 @@ function AddSeatingCard({
     weekday: seating.weekday,
     time,
   });
-  const failure = error ? describeApiError(error) : null;
+  const failure = blocksPage(error, data) ? describeApiError(error) : null;
 
   const [today] = useState(() => venueDate(new Date(), format.timeZone));
   const draft = useMemo<ApplySeatingDraft>(

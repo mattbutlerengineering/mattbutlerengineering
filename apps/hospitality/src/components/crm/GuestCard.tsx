@@ -28,6 +28,7 @@ import {
   dietaryRestrictionText,
 } from "./guest-signals.js";
 import { ErrorRetryBanner } from "../ErrorRetryBanner.js";
+import { blocksPage } from "../../lib/blocks-page.js";
 import { describeApiError } from "../../lib/describe-api-error.js";
 import styles from "./GuestCard.module.css";
 
@@ -137,7 +138,7 @@ export function GuestCard({ guestId, onEditProfile }: GuestCardProps) {
     );
   }
 
-  if (error || !guest) {
+  if (blocksPage(error, guest) || !guest) {
     return (
       <Card data-testid="guest-card-error">
         <ErrorRetryBanner

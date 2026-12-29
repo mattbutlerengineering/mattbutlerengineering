@@ -126,6 +126,18 @@ describe("GuestCard", () => {
       expect(screen.getByTestId("guest-card-error")).toBeDefined();
     });
 
+    it("keeps the guest on screen when a later refresh fails (#14862)", () => {
+      mockUseGuest.mockReturnValue({
+        data: makeGuest(),
+        isLoading: false,
+        error: new Error("Network error"),
+        refetch: vi.fn(),
+      });
+      render(<GuestCard guestId="guest-1" />);
+      expect(screen.getByText("Alice Smith")).toBeInTheDocument();
+      expect(screen.queryByTestId("guest-card-error")).toBeNull();
+    });
+
     it("titles the load-failure alert", () => {
       mockUseGuest.mockReturnValue({
         data: undefined,

@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, waitFor, fireEvent } from "@testing-library/react";
+import { act, render, screen, waitFor, fireEvent } from "@testing-library/react";
 import { AdminPage } from "./AdminPage.js";
 import { ApiClientError } from "@mbe/api-client";
 import { ERROR_COPY } from "../lib/describe-api-error.js";
@@ -237,6 +237,26 @@ describe("AdminPage", () => {
     expect(screen.getByText("Couldn't load users.")).toBeDefined();
     expect(screen.getByText(ERROR_COPY.serverError.detail)).toBeDefined();
     expect(screen.queryByText(/failed: 500/)).toBeNull();
+  });
+
+  it("keeps the users on screen when a later refresh fails (#14862)", async () => {
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    // A new element each time: React skips one it has already drawn.
+    const page = () => (
+      <QueryClientProvider client={queryClient}>
+        <AdminPage />
+      </QueryClientProvider>
+    );
+    const { rerender } = render(page());
+    await waitFor(() => expect(screen.getAllByText("Admin User").length).toBeGreaterThan(0));
+
+    mockApiClient.users.list.mockRejectedValue(new Error("Network error"));
+    await act(() => queryClient.refetchQueries());
+    // The cache tells the page on a later tick; drawing it again reads the failure now.
+    rerender(page());
+
+    expect(screen.getAllByText("Admin User").length).toBeGreaterThan(0);
+    expect(screen.queryByTestId("error-retry-banner")).toBeNull();
   });
 
   it("retries fetch when retry button is clicked after error", async () => {

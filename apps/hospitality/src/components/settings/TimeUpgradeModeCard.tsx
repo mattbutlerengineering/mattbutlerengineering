@@ -18,6 +18,7 @@ import {
   useSetVenueTimeUpgradeMode,
   useVenueTimeUpgradeSettings,
 } from "../../hooks/useTimeUpgrades.js";
+import { blocksPage } from "../../lib/blocks-page.js";
 import { describeApiError } from "../../lib/describe-api-error.js";
 import { ErrorRetryBanner } from "../ErrorRetryBanner.js";
 import styles from "./TimeUpgradeModeCard.module.css";
@@ -62,7 +63,7 @@ export function TimeUpgradeModeCard() {
     );
   }
 
-  if (settingsQuery.error || !settingsQuery.data) {
+  if (blocksPage(settingsQuery.error, settingsQuery.data) || !settingsQuery.data) {
     const failure = describeApiError(settingsQuery.error);
     return (
       <Card title={t("timeUpgrades.settings.title")}>

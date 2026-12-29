@@ -194,6 +194,13 @@ describe("AccessTokensCard", () => {
     expect(refetch).toHaveBeenCalled();
   });
 
+  it("keeps the list on screen when a later refresh fails (#14862)", () => {
+    tokensQuery.value = { data: [claudeToken], isLoading: false, error: new Error("offline") };
+    renderCard();
+    expect(screen.getByText(claudeToken.name)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /retry/i })).toBeNull();
+  });
+
   it("has no axe violations", async () => {
     const { container } = renderCard();
     expect((await axe(container, AXE_OPTIONS)).violations).toEqual([]);

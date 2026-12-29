@@ -100,6 +100,15 @@ describe("TimeUpgradeStatusBar (#13124)", () => {
     expect(mocks.refetchSettings).toHaveBeenCalledTimes(1);
   });
 
+  it("keeps the bar on screen when a later refresh fails (#14862)", () => {
+    mocks.settingsError = new Error("Network down");
+
+    renderBar();
+
+    expect(screen.getByTestId("time-upgrade-status-bar")).toBeInTheDocument();
+    expect(screen.queryByTestId("time-upgrade-status-bar-error")).toBeNull();
+  });
+
   it("shows pause error scoped to the venue and clears it when switching venues", async () => {
     const user = userEvent.setup();
     mocks.mutateAsync.mockRejectedValueOnce(new Error("Pause refused"));

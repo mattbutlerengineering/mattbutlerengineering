@@ -6,6 +6,7 @@ import type { ClosureCallListEntry } from "@mbe/types";
 import { useClosureCallList } from "../../hooks/useClosures.js";
 import { useVenueFormat } from "../../hooks/useVenueFormat.js";
 import { ErrorRetryBanner } from "../ErrorRetryBanner.js";
+import { blocksPage } from "../../lib/blocks-page.js";
 import { describeApiError } from "../../lib/describe-api-error.js";
 import styles from "./CallListDialog.module.css";
 
@@ -104,7 +105,7 @@ export function CallListDialog({ venueId, ruleId, onClose }: CallListDialogProps
           </>
         }
       >
-        {list.error ? (
+        {blocksPage(list.error, list.data) ? (
           <ErrorRetryBanner
             title={t("availabilitySpecial.callList.loadError")}
             error={describeApiError(list.error).detail}

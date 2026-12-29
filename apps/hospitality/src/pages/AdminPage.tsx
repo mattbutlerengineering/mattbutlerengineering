@@ -19,6 +19,7 @@ import {
 import type { User } from "@mbe/types";
 import { PageHeader } from "../components/PageHeader";
 import { ErrorRetryBanner } from "../components/ErrorRetryBanner";
+import { blocksPage } from "../lib/blocks-page.js";
 import { describeApiError } from "../lib/describe-api-error.js";
 import { useUsers } from "../hooks/useUsers.js";
 import { searchText } from "../utils/search-text.js";
@@ -165,7 +166,7 @@ export function AdminPage() {
   const isFiltering = searchQuery.trim() !== "" || statusFilter !== "all";
 
   const {
-    data: users = [],
+    data,
     pagination,
     // Aggregate counts across every user, not the `users` page above -- a
     // page-local `.filter()` here silently undercounted "Verified" and "New
@@ -175,6 +176,7 @@ export function AdminPage() {
     error,
     refetch,
   } = useUsers({ page: isFiltering ? 1 : currentPage, limit: isFiltering ? 100 : 10 });
+  const users = useMemo(() => data ?? [], [data]);
 
   const filteredUsers = useMemo(() => {
     const query = searchText(searchQuery.trim());
@@ -209,7 +211,7 @@ export function AdminPage() {
     return <LoadingSkeleton />;
   }
 
-  if (error) {
+  if (blocksPage(error, data)) {
     const loadFailure = describeApiError(error);
     return (
       <div>

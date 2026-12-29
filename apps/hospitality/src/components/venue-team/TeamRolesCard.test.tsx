@@ -110,6 +110,13 @@ describe("TeamRolesCard", () => {
     expect(screen.getByText("You")).toBeInTheDocument();
   });
 
+  it("keeps the team on screen when a later refresh fails (#14862)", () => {
+    teamQuery.value = { data: team("manager"), isLoading: false, error: new Error("offline") };
+    renderCard();
+
+    expect(screen.getByRole("combobox", { name: "Role for auth0|maria" })).toBeInTheDocument();
+  });
+
   it("shows an owner's role as read-only text to a manager who is not an owner", () => {
     renderCard();
 
