@@ -54,13 +54,17 @@ const WIN_BACK_UNSURE_CLIENT_STATUSES: ReadonlySet<number> = new Set([408, 429])
  * house sentence for any other 4xx. Everything else (a 5xx, a timeout, no answer) can follow a
  * send that went through, so it only says the outcome could not be confirmed.
  */
-function describeWinBackFailure(error: unknown, t: TFunction): { title: string; detail: string } {
+function describeWinBackFailure(
+  error: unknown,
+  name: string,
+  t: TFunction
+): { title: string; detail: string } {
   const { statusCode, problemDetails } = (error ?? {}) as {
     statusCode?: unknown;
     problemDetails?: { code?: unknown; detail?: unknown };
   };
   const status = typeof statusCode === "number" ? statusCode : null;
-  const notSent = t("home.winBackFailed");
+  const notSent = t("home.winBackFailed", { name });
   if (problemDetails?.code === "guest-booked") {
     return { title: notSent, detail: t("home.winBackGuestBooked") };
   }
@@ -77,7 +81,10 @@ function describeWinBackFailure(error: unknown, t: TFunction): { title: string; 
   ) {
     return { title: notSent, detail: describeApiError(error).detail };
   }
-  return { title: t("home.winBackUnconfirmed"), detail: t("home.winBackUnconfirmedDetail") };
+  return {
+    title: t("home.winBackUnconfirmed", { name }),
+    detail: t("home.winBackUnconfirmedDetail"),
+  };
 }
 
 function StatsLoading() {
@@ -90,6 +97,10 @@ function StatsLoading() {
   );
 }
 
+type WinBackFailure =
+  | { readonly kind: "unreachable"; readonly name: string }
+  | { readonly kind: "error"; readonly name: string; readonly error: unknown };
+
 /** The lapsing guests, their win-back buttons and the automatic send. Mount with a venue key, so nothing said about one venue shows at another. */
 function LapsingGuestsSection({ venue }: { readonly venue: Venue | null }) {
   const { t } = useTranslation();
@@ -101,30 +112,32 @@ function LapsingGuestsSection({ venue }: { readonly venue: Venue | null }) {
   const loadFailure = loadError ? describeApiError(loadError) : null;
   const sendWinBack = useSendWinBack();
   const [autoWinBackError, setAutoWinBackError] = useState<string | null>(null);
-  /** The guest the server sent nothing to: they opted out, or lack the contact they agreed to. */
-  const [unsentTo, setUnsentTo] = useState<string | null>(null);
+  /** Why each guest's last win-back did not go out. By guest: two sends can be on their way at once. */
+  const [failures, setFailures] = useState<ReadonlyMap<string, WinBackFailure>>(() => new Map());
   const sendingRef = useRef(new Set<string>());
-  const sendFailure = sendWinBack.isError
-    ? describeWinBackFailure(sendWinBack.error, t)
-    : unsentTo !== null
-      ? { title: t("home.winBackFailed"), detail: t("home.winBackUnreachable", { name: unsentTo }) }
-      : null;
+
+  const report = (guestId: string, failure: WinBackFailure | null) =>
+    setFailures((previous) => {
+      const next = new Map(previous);
+      if (failure) next.set(guestId, failure);
+      else next.delete(guestId);
+      return next;
+    });
 
   const handleSend = (guestId: string) => {
     // A second click while the first is on its way would be refused although the message went out.
     if (sendingRef.current.has(guestId)) return;
     sendingRef.current.add(guestId);
-    setUnsentTo(null);
+    report(guestId, null);
     const name = guests.find((g) => g.guestId === guestId)?.name ?? "";
     void sendWinBack
       .mutateAsync(guestId)
       .then(
         ({ sent }) => {
           if (sent) toast({ title: t("home.winBackSent", { name }), variant: "success" });
-          else setUnsentTo(name);
+          else report(guestId, { kind: "unreachable", name });
         },
-        // Shown from `sendWinBack.error`.
-        () => undefined
+        (error: unknown) => report(guestId, { kind: "error", name, error })
       )
       .finally(() => sendingRef.current.delete(guestId));
   };
@@ -163,7 +176,16 @@ function LapsingGuestsSection({ venue }: { readonly venue: Venue | null }) {
           }
         />
       )}
-      {sendFailure && <ErrorRetryBanner title={sendFailure.title} error={sendFailure.detail} />}
+      {[...failures].map(([guestId, failure]) => {
+        const { title, detail } =
+          failure.kind === "unreachable"
+            ? {
+                title: t("home.winBackFailed", { name: failure.name }),
+                detail: t("home.winBackUnreachable"),
+              }
+            : describeWinBackFailure(failure.error, failure.name, t);
+        return <ErrorRetryBanner key={guestId} title={title} error={detail} />;
+      })}
     </>
   );
 }

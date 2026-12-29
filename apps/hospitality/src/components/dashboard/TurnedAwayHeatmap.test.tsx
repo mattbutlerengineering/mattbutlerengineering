@@ -114,6 +114,12 @@ describe("TurnedAwayHeatmap", () => {
     ["runs a night past midnight on from its evening", [22, 0], ["10 PM", "11 PM", "12 AM"]],
     ["keeps a day in clock order", [11, 13], ["11 AM", "12 PM", "1 PM"]],
     ["keeps a lone after-midnight hour", [1], ["1 AM"]],
+    ["puts midnight after noon, however few the counts", [0, 22], ["10 PM", "11 PM", "12 AM"]],
+    [
+      "never starts a day in its evening because the afternoon was quiet",
+      [6, 21],
+      Array.from({ length: 16 }, (_, i) => `${((i + 5) % 12) + 1} ${i < 6 ? "AM" : "PM"}`),
+    ],
   ])("%s", (_, hours, expected) => {
     const cells = hours.map((hour) => ({ weekday: 5, hour, searches: 2 }));
     render(<TurnedAwayHeatmap demand={{ ...demand, cells, anyTime: [] }} />);
