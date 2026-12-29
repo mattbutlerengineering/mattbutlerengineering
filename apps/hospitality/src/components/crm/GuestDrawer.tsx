@@ -260,6 +260,7 @@ export function GuestDrawer({
   };
 
   const handleCancelEdit = useCallback(() => {
+    if (isPending) return;
     if (guest) {
       dispatch({ type: "reset", guest });
       resetForm();
@@ -268,7 +269,7 @@ export function GuestDrawer({
     // read-only view. The form is reset either way, which clears every chat mark.
     dispatch({ type: "set_editing", isEditing: chatOpen });
     if (chatOpen) setDiscardedNotice(t("formChat.guest.discarded"));
-  }, [guest, resetForm, chatOpen, t]);
+  }, [guest, resetForm, chatOpen, isPending, t]);
 
   // Same pre-existing bug RecoveryCaseDrawer.tsx had: this drawer also loses its exit
   // animation because GuestsPage nulls `guest` the instant it clears the selection.
@@ -294,17 +295,29 @@ export function GuestDrawer({
   return (
     <Drawer
       open={open}
-      onClose={onClose}
+      // The save answers into this form, so it stays open until then (ADR-057 rule 4).
+      onClose={() => {
+        if (!isPending) onClose();
+      }}
       title={isEditing ? t("crm.drawer.editTitle", { name: guest.name }) : guest.name}
       side="right"
       size={chatOpen ? "wide" : "default"}
       footer={
         isEditing ? (
           <Stack direction="row" gap="sm" justify="end">
-            <Button variant="ghost" onClick={handleCancelEdit} disabled={isPending}>
+            <Button
+              variant="ghost"
+              onClick={handleCancelEdit}
+              aria-disabled={isPending || undefined}
+            >
               {t("crm.drawer.cancel")}
             </Button>
-            <Button variant="primary" onClick={handleSubmit} disabled={isPending || !isFormValid}>
+            <Button
+              variant="primary"
+              onClick={handleSubmit}
+              disabled={!isFormValid}
+              aria-disabled={isPending || undefined}
+            >
               {isPending ? t("crm.drawer.saving") : t("crm.drawer.save")}
             </Button>
           </Stack>
