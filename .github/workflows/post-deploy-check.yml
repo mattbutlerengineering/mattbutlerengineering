@@ -21,8 +21,9 @@ concurrency:
   # supersedes an older one. A `workflow_dispatch` gets a group of its own: with
   # `cancel-in-progress: false` the PENDING run is the one that gets dropped, and
   # an operator asking for this probe now must neither be dropped by the next
-  # deploy nor drop that deploy's probe.
-  group: ${{ github.workflow }}-${{ github.event_name == 'workflow_dispatch' && github.run_id || 'deploy' }}
+  # deploy nor drop that deploy's probe. A fork PR's run, and a deploy run that
+  # was skipped, probe nothing, so each gets its own group too.
+  group: ${{ (github.event_name == 'workflow_run' && github.event.workflow_run.head_repository.full_name != github.repository && format('fork-{0}', github.run_id)) || (github.event.workflow_run.conclusion == 'skipped' && format('skipped-{0}', github.run_id)) || format('{0}-{1}', github.workflow, github.event_name == 'workflow_dispatch' && github.run_id || 'deploy') }}
   # `false`, not `true`, for the SIGNAL and not for the spend. This workflow's
   # two jobs are 26-80 seconds each, so every job that reaches a runner bills
   # GitHub's 1-minute floor and a probe costs about two minutes whether it is
@@ -85,7 +86,7 @@ jobs:
     # its check steps) and that script's tests read it.
     name: Post-Deploy Smoke Test
     runs-on: ubuntu-latest
-    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_repository.full_name == github.repository)
     # 5 (smoke) + 27 (api-surface: 30s propagation wait + 17 probes x
     # (4 attempts x 15s timeout + 3 x 10s delay) = ~25.5 min on a total outage).
     # A job killed by its own timeout reports a truncated log instead of a clean
@@ -387,7 +388,7 @@ jobs:
   playwright-smoke:
     name: Playwright Smoke Tests
     runs-on: ubuntu-latest
-    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_repository.full_name == github.repository)
     # 22 min covers setup (~1 min) + the poll budget below (12 min, worst case
     # only for a "Deploy Static Sites" trigger -- see "Poll for deploy to
     # land"'s TRIGGER_NAME/MAX_ATTEMPTS comments) + two runs of the smoke suite

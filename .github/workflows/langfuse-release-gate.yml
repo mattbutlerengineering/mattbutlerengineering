@@ -20,7 +20,7 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: langfuse-release-gate
+  group: ${{ (github.event_name == 'workflow_run' && github.event.workflow_run.head_repository.full_name != github.repository && format('fork-{0}', github.run_id)) || 'langfuse-release-gate' }}
   cancel-in-progress: false
 
 permissions:
@@ -31,7 +31,7 @@ jobs:
   signal:
     name: Compute the per-release Langfuse quality signal
     runs-on: ubuntu-latest
-    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_repository.full_name == github.repository)
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

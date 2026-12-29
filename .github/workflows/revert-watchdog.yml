@@ -17,7 +17,7 @@ on:
     branches: [main]
 
 concurrency:
-  group: revert-watchdog-${{ github.event.workflow_run.head_sha || github.event.pull_request.number || github.run_id }}
+  group: ${{ (github.event_name == 'workflow_run' && github.event.workflow_run.head_repository.full_name != github.repository && format('fork-{0}', github.run_id)) || format('revert-watchdog-{0}', github.event.workflow_run.head_sha || github.event.pull_request.number || github.run_id) }}
   cancel-in-progress: false
 
 # Scopes are granted per job; a new job gets none until it asks.

@@ -199,8 +199,7 @@ const RUN_ARTIFACT_DOWNLOAD = `uses: actions/download-artifact@00000000000000000
         with:
           run-id: \${{ github.event.workflow_run.id }}`;
 
-const rulesFor = (options, forkTriggered) =>
-  checkWorkflow("follower.yml", followsCi(options), forkTriggered).map((f) => f.rule);
+const rulesFor = (options) => checkWorkflow("follower.yml", followsCi(options)).map((f) => f.rule);
 
 describe("workflow_run after a fork PR's run (#14618)", () => {
   it.each([
@@ -254,11 +253,51 @@ describe("workflow_run after a fork PR's run (#14618)", () => {
     expect(rulesFor({ condition, step: RUN_HEAD_CHECKOUT })).toEqual([]);
   });
 
-  it("ignores a workflow_run whose upstream never runs for a PR", () => {
-    const condition = "github.event.workflow_run.conclusion == 'success'";
-    const options = { condition, step: RUN_HEAD_CHECKOUT };
-    expect(rulesFor(options, new Set(["Other"]))).toEqual([]);
-    expect(rulesFor(options, new Set(["CI"]))).not.toEqual([]);
+  it.each([
+    "github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'",
+    `(${SAME_REPO} || always()) && github.event.workflow_run.conclusion == 'failure'`,
+    `!(${SAME_REPO}) && github.event.workflow_run.conclusion == 'failure'`,
+    `github.event.workflow_run.display_title != '${SAME_REPO}'`,
+    `contains(github.event.workflow_run.display_title, 'x') && !cancelled()`,
+    "github.event.workflow_run.conclusion == 'success' && (github.event.workflow_run.head_repository.full_name != github.repository || github.event.workflow_run.event != 'push')",
+  ])("flags a condition that only looks like the check: %s", (condition) => {
+    expect(rulesFor({ condition: `"${condition}"` })).toEqual(["workflow-run-fork-unchecked"]);
+  });
+
+  it.each([
+    'run: git fetch origin "$SHA" && git checkout FETCH_HEAD',
+    "run: git clone ${{ github.event.workflow_run.head_repository.clone_url }} src",
+    'run: gh api "repos/$REPO/actions/runs/$RUN_ID/artifacts"',
+    "uses: dawidd6/action-download-artifact@0000000000000000000000000000000000000000",
+    "uses: actions/github-script@0000000000000000000000000000000000000000",
+    "uses: actions/checkout@0000000000000000000000000000000000000000",
+    'run: git -C src fetch "$URL" "$SHA"',
+    'run: gh api "repos/$HEAD_REPO/tarball/$SHA" > src.tgz',
+    'run: curl -L "https://github.com/$HEAD_REPO/archive/$SHA.tar.gz"',
+  ])("flags a job for fork runs that could take their code: %s", (step) => {
+    const condition = "github.event.workflow_run.head_repository.full_name != github.repository";
+    expect(rulesFor({ condition, step })).toEqual(["workflow-run-untrusted-code"]);
+  });
+
+  const withDependent = (condition) =>
+    `${followsCi({ condition: SAME_REPO })}  after:
+    runs-on: ubuntu-latest
+    needs: build
+    if: ${condition}
+    steps:
+      - run: echo ok
+`;
+  const dependentRules = (condition) =>
+    checkWorkflow("follower.yml", withDependent(condition)).map((f) => f.rule);
+
+  it("accepts a job that is skipped with the checked job it needs", () => {
+    expect(dependentRules("needs.build.outputs.blocked == 'true'")).toEqual([]);
+  });
+
+  it("flags a job that runs even when the checked job it needs was skipped", () => {
+    expect(dependentRules("always()")).toEqual(["workflow-run-fork-unchecked"]);
+    expect(dependentRules('"!cancelled()"')).toEqual(["workflow-run-fork-unchecked"]);
+    expect(dependentRules('"!success()"')).toEqual(["workflow-run-fork-unchecked"]);
   });
 });
 
@@ -288,13 +327,30 @@ describe("check-workflow-permissions CLI", () => {
     expect(run(fixture({ "a.yml": CLEAN })).code).toBe(0);
   });
 
-  it("reads each upstream's triggers to decide whether a fork can reach the workflow_run", () => {
+  const grouped = (group) =>
+    `${followsCi({ condition: SAME_REPO })}concurrency:
+  group: ${group}
+  cancel-in-progress: true
+`;
+  const groupRules = (group) => checkWorkflow("follower.yml", grouped(group)).map((f) => f.rule);
+
+  it("flags a shared concurrency group, where a fork's skipped run cancels a real one", () => {
+    expect(groupRules("deploy")).toEqual(["workflow-run-fork-concurrency"]);
+    expect(groupRules("deploy-${{ github.ref }}")).toEqual(["workflow-run-fork-concurrency"]);
+  });
+
+  it("accepts a concurrency group that gives each fork run its own", () => {
+    const fork =
+      "github.event_name == 'workflow_run' && github.event.workflow_run.head_repository.full_name != github.repository && format('fork-{0}', github.run_id)";
+    expect(groupRules(`\${{ (${fork}) || 'deploy' }}`)).toEqual([]);
+  });
+
+  it("fails an unchecked job even when the workflow it follows never runs for a PR", () => {
+    // workflow_run matches by name, and a fork PR may add its own workflow with that name.
     const follower = followsCi({ condition: "github.event.workflow_run.conclusion == 'failure'" });
     const upstream = CLEAN.replace("name: clean", "name: CI");
-    expect(run(fixture({ "ci.yml": upstream, "follower.yml": follower })).code).toBe(0);
-    const onPr = upstream.replace("on: [push]", "on: [push, pull_request]");
-    const failed = run(fixture({ "ci.yml": onPr, "follower.yml": follower }));
-    expect(failed.code).toBe(1);
-    expect(failed.out).toContain("workflow-run-fork-unchecked");
+    const { code, out } = run(fixture({ "ci.yml": upstream, "follower.yml": follower }));
+    expect(code).toBe(1);
+    expect(out).toContain("workflow-run-fork-unchecked");
   });
 });
