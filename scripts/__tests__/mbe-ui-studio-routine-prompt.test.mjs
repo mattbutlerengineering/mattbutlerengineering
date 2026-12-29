@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, it, expect } from "vitest";
+import { HEARTBEAT_ISSUE_NUMBER } from "../routine-manifest.mjs";
 
 const read = (path) =>
   readFileSync(fileURLToPath(new URL(`../../${path}`, import.meta.url)), "utf8");
@@ -73,6 +74,6 @@ describe("mbe-ui-studio routine", () => {
 
   it("posts a heartbeat on every fire", () => {
     expect(prompt).toContain("heartbeat: mbe-ui-studio");
-    expect(prompt).toContain("issues/6211/comments");
+    expect(prompt).toContain(`issues/${HEARTBEAT_ISSUE_NUMBER}/comments`);
   });
 });

@@ -82,7 +82,16 @@ const DEFAULT_ROUTINES_DIR = join(dirname(fileURLToPath(import.meta.url)), "rout
  * The intentionally CLOSED issue every heartbeat-signature routine comments on
  * once per fire. Configured here, in one place (Matt, 2026-10-10; #5978).
  */
-export const HEARTBEAT_ISSUE_NUMBER = 6211;
+export const HEARTBEAT_ISSUE_NUMBER = 14812;
+
+/**
+ * The log before that one. Still read, because a weekly routine's last heartbeat
+ * stays there for days after a move (#14790). To move to a new log: copy the
+ * current number here, set the new one above, and change the number in every
+ * `docs/routines/*.md` (pinned by routine-heartbeat-rest.test.mjs) and in any
+ * live trigger that holds a full prompt.
+ */
+export const PREVIOUS_HEARTBEAT_ISSUE_NUMBER = 6211;
 
 /**
  * @typedef {Object} RoutineManifestEntry
@@ -135,7 +144,7 @@ const BUILTIN_ROUTINES = [
     // #12865: switched from a conditional `pr-title` signature
     // (`optimize-implement-queue`, which only opens a PR when a main-located
     // file changes — reading dark for 70.2h on clean/metrics-only fires) to an
-    // unconditional `#6211` heartbeat, matching mbe-auditor/mbe-daily-issue/
+    // unconditional heartbeat, matching mbe-auditor/mbe-daily-issue/
     // mbe-morning/mbe-doc-rot.
     // activatedAt: grace until the live prompt gains the heartbeat step.
     activatedAt: "2026-12-19",
@@ -254,7 +263,7 @@ const BUILTIN_ROUTINES = [
     // mbe-feature-drain-a) and trig_013Yd7dJ2X98nAwME7fi7iqx (`33 * * * *`,
     // mbe-feature-drain-b, kept by Owner decision, #14007). `triggerId` names -a.
     // One manifest entry, one liveness question: did the drain fire today?
-    // The prompt posts `noop` at most once per UTC day to keep #6211 readable;
+    // The prompt posts `noop` at most once per UTC day to keep the log readable;
     // `ok`/`error`/`throttled` post on every fire.
     triggerId: "trig_01RT7JnCPWyxw4fcKKVmCTb8",
     periodDays: 1,

@@ -122,7 +122,7 @@ not a new row in the catalog below and not an edit of the builtin array in
 > heartbeat. A fire is skipped when the `ready` queue is empty and every open PR
 > is parked. Upstream skill fix: mattbutlerengineering/skills#2056. PR claims use the
 > `drain-claimed` label; issue claims use `in-progress`. Liveness is a heartbeat
-> on #6211 under the shared name `mbe-feature-drain` (one `noop` per day at
+> on #14812 under the shared name `mbe-feature-drain` (one `noop` per day at
 > most). Prompt: [`routines/mbe-feature-drain.md`](./routines/mbe-feature-drain.md).
 
 > **`mbe-ui-quality`** works the UI coverage ledger: it captures the due
@@ -466,7 +466,7 @@ queue-efficiency optimization in one persist PR. Keep the local
   can, so doc-rot leaves files an open `(mbe-auditor)` PR touches alone.
 - **Hands passing PRs to `merge-queue.yml` (`reviewed-merge` job)** per [`routines/fix-protocol.md`](./routines/fix-protocol.md); never merges in-session. One PR titled `docs: weekly rot sweep <date>`;
   `ready` issues only for rot it could not safely fix itself.
-- **Liveness is a heartbeat** on #6211, posted on every fire, because a clean week
+- **Liveness is a heartbeat** on #14812, posted on every fire, because a clean week
   opens no PR (#12598).
 - **Zero changes is a successful run.** The prompt explicitly forbids padding the
   PR with cosmetic rewording — rot means _wrong_, not unpolished.
@@ -701,7 +701,7 @@ new weekday schedule slot** (see Plan budget below).
 - **When:** daily 10:30am PT (`CRON_TZ=America/Los_Angeles 30 10 * * *`). Trigger:
   `trig_014DV4n8BqzFcQj4JaTAStJu`. Model: sonnet.
 - **What it does:** daily CI/guardrail watch — checks recent workflow/gate health
-  and ships at most 1 reviewed fix PR per fire (plus heartbeat on #6211, #12480).
+  and ships at most 1 reviewed fix PR per fire (plus heartbeat on #14812, #12480).
 
 ## `mbe-ui-studio`
 
@@ -738,7 +738,7 @@ it does **not** count against the claude.ai plan quota):
 sonnet triggers, 30 minutes apart (up to 48 fires/day). A fire with
 nothing in flight exits in a few minutes after one heartbeat check, so the real
 cost tracks how much work is actually queued, not the fire count. A `throttled`
-heartbeat on #6211 is the signal that this cadence has hit the plan's limits.
+heartbeat on #14812 is the signal that this cadence has hit the plan's limits.
 Note `mbe-doc-rot`'s 2026-10-09 fire already failed with `USAGE_LIMIT_REACHED`
 before any sub-hourly routine existed, so the Friday-morning stack is the hour
 to watch.
