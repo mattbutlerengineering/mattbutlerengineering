@@ -166,6 +166,17 @@ export class ResendNotificationAdapter implements NotificationPort {
         to: input.to,
         subject: input.subject,
         html: input.html,
+        ...(input.calendar
+          ? {
+              attachments: [
+                {
+                  filename: "reservation.ics",
+                  content: input.calendar.content,
+                  contentType: `text/calendar; method=${input.calendar.method}`,
+                },
+              ],
+            }
+          : {}),
       },
       input.idempotencyKey ? { idempotencyKey: input.idempotencyKey } : undefined
     );

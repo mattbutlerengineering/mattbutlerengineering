@@ -191,6 +191,23 @@ describe("Big Table event reminder", () => {
     settings: { reminderEmailEnabled?: boolean } | null = null
   ) => jobs.sendEventReminder({ ...reservation, ...over }, { settings }, kind);
 
+  it("the confirmation and the reminder give the venue's saved address (#14718)", async () => {
+    const address = {
+      line1: "1 Oak & 5th",
+      city: "Portland",
+      region: "OR",
+      postalCode: "97201",
+      country: "US",
+    };
+    tx.venue.findFirst.mockResolvedValue({ ...venue, settings: { profile: { address } } });
+    await run("confirmation");
+    await remind();
+    expect(send).toHaveBeenCalledTimes(2);
+    for (const [mail] of send.mock.calls) {
+      expect(mail.html).toContain("<p>1 Oak &amp; 5th, Portland, OR 97201, US</p>");
+    }
+  });
+
   it("names the whole party", async () => {
     expect(await remind()).toBe(true);
     const mail = send.mock.calls[0]![0];

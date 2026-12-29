@@ -185,14 +185,11 @@ function reminderOps(
 function confirmationChain(
   reservation: Reservation,
   manageToken: string,
-  now: Date,
-  moved = false
+  now: Date
 ): PlannedEffect[] {
   return [
     background(message({ kind: "booking-confirmation", reservation, manageToken }), "propagate"),
-    ...reminderOps(reservation, now, "schedule", moved).map((op) =>
-      background(job(op), "propagate")
-    ),
+    ...reminderOps(reservation, now, "schedule").map((op) => background(job(op), "propagate")),
   ];
 }
 
@@ -274,7 +271,10 @@ function planForFact(fact: TransitionFact, now: Date): PlannedEffect[] {
         ...(fact.timeChanged
           ? [
               ...cancelReminders(fact.after.id).map((op) => background(job(op), "log")),
-              ...confirmationChain(fact.after, fact.manageToken, now, true),
+              // The modified email below carries the new details: no second confirmation.
+              ...reminderOps(fact.after, now, "schedule", true).map((op) =>
+                background(job(op), "log")
+              ),
             ]
           : []),
         awaited(

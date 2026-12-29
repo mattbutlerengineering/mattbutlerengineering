@@ -302,6 +302,26 @@ describe("ResendNotificationAdapter", () => {
       expect(call.from).toBe("eat-sheet <bookings@mbe.dev>");
     });
 
+    it("sendClosureNotice attaches the calendar file it is given (#14724)", async () => {
+      const adapter = makeBrandedAdapter();
+      const notice = { to: "jane@example.com", subject: "Closed", html: "<p>closed</p>" };
+
+      await adapter.sendClosureNotice(notice);
+      await adapter.sendClosureNotice({
+        ...notice,
+        calendar: { content: "BEGIN:VCALENDAR", method: "CANCEL" },
+      });
+
+      expect(mockSend.mock.calls[0]![0]).not.toHaveProperty("attachments");
+      expect(mockSend.mock.calls[1]![0].attachments).toEqual([
+        {
+          filename: "reservation.ics",
+          content: "BEGIN:VCALENDAR",
+          contentType: "text/calendar; method=CANCEL",
+        },
+      ]);
+    });
+
     it("sendClosureNotice uses the eat-sheet brand for an eat-sheet.com booking", async () => {
       const adapter = makeBrandedAdapter();
 
