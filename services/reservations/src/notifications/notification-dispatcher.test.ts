@@ -60,6 +60,20 @@ describe("NotificationDispatcher", () => {
     expect(mockSmsAdapter.sendBookingReminder).toHaveBeenCalledOnce();
   });
 
+  it("passes the guest's language on to the reminder text (#14739)", async () => {
+    const dispatcher = new NotificationDispatcher({
+      emailAdapter: mockEmailAdapter,
+      smsAdapter: mockSmsAdapter,
+      smsManageBaseUrl: SMS_MANAGE_BASE_URL,
+    });
+
+    await dispatcher.sendBookingReminder({ ...emailInput, locale: "fr-CA" }, "sms_only");
+
+    expect(mockSmsAdapter.sendBookingReminder).toHaveBeenCalledWith(
+      expect.objectContaining({ locale: "fr-CA" })
+    );
+  });
+
   it("sends only email when preference is 'email_only'", async () => {
     const dispatcher = new NotificationDispatcher({
       emailAdapter: mockEmailAdapter,

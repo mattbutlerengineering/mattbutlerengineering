@@ -94,7 +94,8 @@ export function toVenueLocalTime(
 export function formatVenueLocalTimeWithZone(
   value: string,
   timezone: string,
-  fallbackDate: string
+  fallbackDate: string,
+  locale = "en-US"
 ): VenueLocalTimeWithZone {
   const local = toVenueLocalTime(value, timezone, fallbackDate);
   const bare = LOCAL_TIME.exec(value);
@@ -106,7 +107,7 @@ export function formatVenueLocalTimeWithZone(
     };
   }
   const instant = new Date(value);
-  const parts = new Intl.DateTimeFormat("en-US", {
+  const parts = new Intl.DateTimeFormat(locale, {
     timeZone: timezone,
     timeZoneName: "short",
     hour: "numeric",
@@ -120,10 +121,16 @@ export function formatVenueLocalTimeWithZone(
 }
 
 /** A YYYY-MM-DD date as guests read it: "Monday, June 15, 2026". */
-export function longDate(isoDate: string): string {
-  return new Intl.DateTimeFormat("en-US", { dateStyle: "full", timeZone: "UTC" }).format(
+export function longDate(isoDate: string, locale = "en-US"): string {
+  const text = new Intl.DateTimeFormat(locale, { dateStyle: "full", timeZone: "UTC" }).format(
     new Date(`${isoDate}T00:00:00.000Z`)
   );
+  return frenchFirst(text, locale);
+}
+
+/** French writes the first of a month "1er"; `Intl` does not. */
+export function frenchFirst(date: string, locale: string): string {
+  return locale === "fr-CA" ? date.replace(/(?<!\d)1 (?=\p{L})/u, "1er ") : date;
 }
 
 const ISO_SERVICE_DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
@@ -132,7 +139,7 @@ const ISO_SERVICE_DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
  * Formats a YYYY-MM-DD civil service date in UTC so timezone offsets can never
  * shift the displayed day.
  */
-export function formatServiceDate(serviceDate: string): string {
+export function formatServiceDate(serviceDate: string, locale = "en-US"): string {
   const match = ISO_SERVICE_DATE.exec(serviceDate);
   if (!match) {
     throw new Error(`Invalid service date: ${serviceDate}`);
@@ -148,12 +155,13 @@ export function formatServiceDate(serviceDate: string): string {
   ) {
     throw new Error(`Invalid service date: ${serviceDate}`);
   }
-  return date.toLocaleDateString("en-US", {
+  const text = date.toLocaleDateString(locale, {
     month: "long",
     day: "numeric",
     year: "numeric",
     timeZone: "UTC",
   });
+  return frenchFirst(text, locale);
 }
 
 /**

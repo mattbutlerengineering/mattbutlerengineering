@@ -132,6 +132,7 @@ export class NotificationDispatcher {
       venueName: input.venueName,
       manageToken: input.manageToken,
       manageBaseUrl: this.smsManageBaseUrl,
+      locale: input.locale,
     };
   }
 

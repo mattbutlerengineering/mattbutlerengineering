@@ -169,6 +169,7 @@ export function createReservationJobHandlers(deps: ReservationJobHandlerDeps): J
         updatedAt: reservation.updatedAt,
         manageToken: deps.generateManageToken(reservation.id, reservation.guestEmail),
         originHost: reservation.originHost ?? null,
+        locale: reservation.locale,
       };
 
       // Dispatcher failures propagate so BullMQ retries per the queue policy.

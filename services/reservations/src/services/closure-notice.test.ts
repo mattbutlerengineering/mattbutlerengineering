@@ -165,6 +165,12 @@ describe("CLOSURE_NOTICE handler", () => {
     expect(t.sendEmail).toHaveBeenCalledOnce();
   });
 
+  it("writes the calendar entry in the guest's language (#14727)", async () => {
+    const { run, sendEmail } = setup(outcome({ locale: "fr-CA" }));
+    await run();
+    expect(sendEmail.mock.calls[0]![0].calendar.content).toContain("SUMMARY:ANNULÉE : Réservation");
+  });
+
   it("leaves the calendar alone when the booking stands or the venue reopens (#14724)", async () => {
     const kept = setup(outcome({ action: "keep_notify" }));
     await kept.run();
