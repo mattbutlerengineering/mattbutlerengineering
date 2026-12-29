@@ -152,6 +152,8 @@ function ManageReservationPageContent() {
     },
     enabled: !!token,
     retry: false,
+    // Phones keep this page open for days, while the venue may move or cancel the booking.
+    refetchOnWindowFocus: true,
   });
 
   // A guest can be charged a late/no-show fee on self-service cancel (server:

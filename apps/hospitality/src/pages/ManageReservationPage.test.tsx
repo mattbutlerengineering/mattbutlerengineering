@@ -3,7 +3,7 @@ import { render, screen, waitFor, fireEvent, within, act } from "@testing-librar
 import { ManageReservationPage } from "./ManageReservationPage.js";
 import { evaluateCancellationQuote } from "../hooks/useCancellationQuote.js";
 import React from "react";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClient, QueryClientProvider, focusManager } from "@tanstack/react-query";
 import { formatLongDateWithYear, formatTimeIn } from "../utils/format.js";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
@@ -151,7 +151,8 @@ function makeManagedPayload(
 
 function createWrapper() {
   const queryClient = new QueryClient({
-    defaultOptions: { queries: { retry: false } },
+    // The app turns focus rereads off by default; this page turns its own on.
+    defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false } },
   });
   return function Wrapper({ children }: { children: React.ReactNode }) {
     return React.createElement(QueryClientProvider, { client: queryClient }, children);
@@ -672,6 +673,26 @@ describe("ManageReservationPage", () => {
       fireEvent.click(screen.getByRole("button", { name: "Retry" }));
       expect(await screen.findByText("6 guests")).toBeDefined();
       expect(screen.queryByText("Couldn't refresh your reservation")).toBeNull();
+    });
+
+    it("rereads the booking when the guest comes back to the page (#14976)", async () => {
+      mockSearchParams.set("token", "valid-token-abc");
+      mockFetch.mockResolvedValueOnce(makeOkResponse(makeManagedPayload()));
+      renderPage();
+      await waitFor(() => expect(screen.getByText("Jane Doe")).toBeDefined());
+
+      mockFetch.mockResolvedValueOnce(
+        makeOkResponse(makeManagedPayload({ reservation: { status: "CANCELLED" } }))
+      );
+      try {
+        await act(async () => focusManager.setFocused(false));
+        await act(async () => focusManager.setFocused(true));
+        await waitFor(() =>
+          expect(screen.queryByRole("button", { name: /change booking/i })).toBeNull()
+        );
+      } finally {
+        focusManager.setFocused(undefined);
+      }
     });
 
     it("shows a cancelled booking as cancelled when the reload fails (#14653)", async () => {
