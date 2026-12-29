@@ -89,7 +89,7 @@ function read(text: string, locale: string | undefined): DayOfYear | null {
     .trim()
     .split(SEPARATOR)
     .filter((token) => !/^del?$/i.test(token))
-    .map((token) => (/^1(?:er|º)$/i.test(token) ? "1" : token));
+    .map((token) => (/^1(?:er|[º°])$/i.test(token) ? "1" : token));
   const numbers = tokens.filter((token) => DIGITS.test(token));
   const words = tokens.filter((token) => !DIGITS.test(token));
   const years = numbers.filter((token) => token.length === 4);

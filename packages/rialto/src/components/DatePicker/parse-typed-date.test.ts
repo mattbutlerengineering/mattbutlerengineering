@@ -19,6 +19,9 @@ describe("parseTypedDate", () => {
     ["1er juillet 2024", "fr-CA", "2024-07-01"],
     ["20 de junio del 2024", "es-MX", "2024-06-20"],
     ["1º de julio de 2024", "es-MX", "2024-07-01"],
+    ["1° de julio de 2024", "es-MX", "2024-07-01"],
+    // Bengali January and June differ only by a vowel sign, which is no accent.
+    ["5 জুন 2027", "bn-BD", "2027-06-05"],
     ["20 fevrier 2025", "fr-CA", "2025-02-20"],
     ["1 AOUT 2024", "fr-CA", "2024-08-01"],
     ["  Jun 20, 2024  ", "en-US", "2024-06-20"],
