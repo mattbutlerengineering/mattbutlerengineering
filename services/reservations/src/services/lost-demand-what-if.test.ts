@@ -269,6 +269,47 @@ describe("estimateNewSeating", () => {
     expect(d.previewV2).not.toHaveBeenCalled();
   });
 
+  describe("a venue open past midnight (#14865)", () => {
+    const openUntil = (lastSeatingAt: number): AvailabilityConfigV2 => ({
+      ...baseConfig,
+      weeklyScheduleServices: baseConfig.weeklyScheduleServices.map((s) => ({
+        ...s,
+        lastSeatingAt,
+        closesAt: 26 * 60,
+      })),
+    });
+    const estimateHalfPastMidnight = (config: AvailabilityConfigV2) =>
+      estimateNewSeating(
+        { ...params, minute: 30 },
+        deps({
+          getConfigV2: vi.fn(async () => ({ config })),
+          previewV2: (_venueId, body, now) =>
+            previewAvailabilityConfigV2(
+              { venueId: "v1", body: { ...body, partySize: 2 }, now },
+              fakePreviewClient(config)
+            ),
+          rows: [{ date: "2026-11-24", requestedMinute: 30, partySize: 2, searches: 3 }],
+        })
+      );
+
+    it("says 12:30 AM is already offered when the night runs past it", async () => {
+      expect((await estimateHalfPastMidnight(openUntil(25 * 60))).outcome).toBe("already_offered");
+    });
+
+    it("adds 12:30 AM to the end of the night, not the start of the day", async () => {
+      const config = openUntil(24 * 60);
+      expect(await estimateHalfPastMidnight(config)).toMatchObject({
+        outcome: "estimated",
+        minute: 30,
+        searches: 3,
+      });
+      const draft = buildSeatingDraftV2(config, "2026-12-01", 30);
+      const exc = draft.kind === "draft" ? draft.changes.upsert.dateExceptions?.[0] : undefined;
+      const svc = exc?.kind === "different_hours" ? exc.services?.services[0] : undefined;
+      expect(svc).toMatchObject({ opensAt: DINNER, lastSeatingAt: 24 * 60 + 30 });
+    });
+  });
+
   it("a time near midnight stays on the same service day window", async () => {
     const d = deps({
       previewV2: vi.fn(async () => okPreview([23 * 60 + 45])),
