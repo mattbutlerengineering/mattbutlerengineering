@@ -195,12 +195,12 @@ export async function eventRoutes(fastify: FastifyInstance): Promise<void> {
       const { venueId, testClose } = request.query;
       const clientIp = request.ip;
 
-      // --- Guard: max connections per IP ---
+      // --- Guard: max connections per person ---
       const result = connectionManager.accept(request, reply);
       if (!result.ok) {
         request.log.warn(
           { ip: clientIp, reason: result.reason },
-          "SSE connection rejected: per-IP limit reached"
+          "SSE connection rejected: per-person limit reached"
         );
         return reply
           .code(429)

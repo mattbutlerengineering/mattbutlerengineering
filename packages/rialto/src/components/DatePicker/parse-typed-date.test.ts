@@ -14,6 +14,16 @@ describe("parseTypedDate", () => {
     ["20.06.2024", "de-DE", "2024-06-20"],
     ["20 jun 2024", "es-MX", "2024-06-20"],
     ["20 juin 2024", "fr-CA", "2024-06-20"],
+    ["20 de junio de 2024", "es-MX", "2024-06-20"],
+    ["20 de junio", "es-MX", "2024-06-20"],
+    ["1er juillet 2024", "fr-CA", "2024-07-01"],
+    ["20 de junio del 2024", "es-MX", "2024-06-20"],
+    ["1º de julio de 2024", "es-MX", "2024-07-01"],
+    ["1° de julio de 2024", "es-MX", "2024-07-01"],
+    // Bengali January and June differ only by a vowel sign, which is no accent.
+    ["5 জুন 2027", "bn-BD", "2027-06-05"],
+    ["20 fevrier 2025", "fr-CA", "2025-02-20"],
+    ["1 AOUT 2024", "fr-CA", "2024-08-01"],
     ["  Jun 20, 2024  ", "en-US", "2024-06-20"],
   ])("reads %s in %s as %s", (text, locale, expected) => {
     expect(parseTypedDate(text, locale, TODAY)).toBe(expected);
@@ -52,6 +62,9 @@ describe("parseTypedDate", () => {
     ["Jun 20, 2024 extra"],
     ["Jun Jul 20"],
     ["1 2 3 4"],
+    ["de Jun 20 extra"],
+    ["20 de"],
+    ["2er Jun"],
     ["0/0/0000"],
     // Date.UTC maps years 0-99 onto 1900-1999; a typed year is never rewritten.
     ["0050-06-20"],

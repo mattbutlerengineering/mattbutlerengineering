@@ -13,6 +13,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { Lock } from "lucide-react";
 import { useMotionPreset } from "../../providers/useMotionPreset";
 import { cn } from "../../utils/class-composer";
+import { searchText } from "../../utils/search-text";
 import { useCombobox } from "../../hooks/useCombobox";
 import { useFloatingPortal } from "../../hooks/useFloatingPortal";
 import { useLayerFloating, placeListbox } from "../../hooks/useLayerFloating";
@@ -101,7 +102,7 @@ export const Autocomplete = forwardRef<HTMLInputElement, AutocompleteProps>(
     const listRef = useRef<HTMLUListElement>(null);
 
     const filtered = useMemo(
-      () => options.filter((opt) => opt.label.toLowerCase().includes(inputValue.toLowerCase())),
+      () => options.filter((opt) => searchText(opt.label).includes(searchText(inputValue))),
       [options, inputValue]
     );
 

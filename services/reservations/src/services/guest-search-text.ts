@@ -1,7 +1,7 @@
 import { phoneSearchForms } from "@mbe/types";
 import type { Prisma } from "../generated/prisma/index.js";
 
-/** Guests this adds to the plain matches; far more than the 50 a search shows. */
+/** Rows this adds to the plain matches; far more than one page shows. */
 const MAX_FOLDED_MATCHES = 1000;
 
 /** Lower case without accents, so "José" and "jose" compare equal (#14570). */
@@ -56,6 +56,34 @@ export async function guestTextMatch(
       { phone: { contains: escapeLike(query) } },
       ...phoneForms.map((digits) => ({ phone: { contains: digits } })),
       ...(matches.length > 0 ? [{ id: { in: matches.map((guest) => guest.id) } }] : []),
+    ],
+  };
+}
+
+/** Matches typed text against the name on a booking, ignoring case and accents (#14762). */
+export async function bookingNameMatch(
+  tx: Prisma.TransactionClient,
+  typed: string,
+  venueId: string | undefined,
+  date: Date | undefined
+): Promise<Prisma.ReservationWhereInput> {
+  const query = typed.trim();
+  const folded = foldName(query);
+  const accented = venueId
+    ? await tx.$queryRaw<{ id: string }[]>`
+        SELECT id FROM reservations
+        WHERE venue_id = ${venueId}
+          AND (${date ?? null}::date IS NULL OR date = ${date ?? null}::date)
+          AND octet_length(guest_name) <> char_length(guest_name)
+          AND strpos(lower(regexp_replace(normalize(guest_name, NFD), '[\\u0300-\\u036f]', '', 'g')), ${folded}) > 0
+        ORDER BY start_time DESC, id
+        LIMIT ${MAX_FOLDED_MATCHES}`
+    : [];
+  return {
+    OR: [
+      { guestName: { contains: escapeLike(query), mode: "insensitive" } },
+      { guestName: { contains: escapeLike(folded), mode: "insensitive" } },
+      ...(accented.length > 0 ? [{ id: { in: accented.map((row) => row.id) } }] : []),
     ],
   };
 }

@@ -28,6 +28,7 @@ import { bookSlot, type SlotConflict } from "./book-slot.js";
 import { toReservation, toTable } from "./serializers.js";
 import { transitionReservation, ReservationTransitionError } from "./reservation-state-machine.js";
 import { guestService } from "./guest.js";
+import { bookingNameMatch } from "./guest-search-text.js";
 import { TableTransitionError, transitionTable } from "./table-state-machine.js";
 import { recordTableEvent, staffTableActor, SYSTEM_TABLE_ACTOR } from "./table-events.js";
 import {
@@ -235,10 +236,6 @@ export const reservationService = {
     if (guestId) {
       where.guestId = guestId;
     }
-    if (guestName) {
-      where.guestName = { contains: guestName, mode: "insensitive" };
-    }
-
     // One guest's history reads newest first; a day's bookings read in the order they arrive. The
     // id keeps bookings that start together from moving between pages.
     const order = (guestId || guestName) && !date ? "desc" : "asc";
@@ -247,6 +244,10 @@ export const reservationService = {
       prisma,
       getCurrentVenueId(),
       async (tx) => {
+        if (guestName) {
+          const day = date ? new Date(date) : undefined;
+          Object.assign(where, await bookingNameMatch(tx, guestName, venueId, day));
+        }
         const rows = await tx.reservation.findMany({
           where,
           ...paginate({ page, limit }),

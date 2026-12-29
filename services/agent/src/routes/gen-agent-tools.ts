@@ -635,8 +635,7 @@ export function createAgentTools(
             ...(name ? { guestName: name } : {}),
             limit: LOOKUP_LIMIT,
           });
-          const needle = name?.toLowerCase();
-          if (!needle)
+          if (!name)
             return maybeStash("lookup_reservation", { reservations: toLocal(venueList.data) });
           // The list is paginated, so a name filter over it alone misses most
           // of a busy venue: resolve the guest first, then list their bookings.
@@ -651,9 +650,8 @@ export function createAgentTools(
               })
             )
           );
-          // Walk-ins can carry a name with no guest profile; match those by name.
-          const byName = venueList.data.filter((r) => r.guestName?.toLowerCase().includes(needle));
-          const merged = [...byGuest.flatMap((page) => page.data), ...byName];
+          // Walk-ins can carry a name with no guest profile; the venue list matched those by name.
+          const merged = [...byGuest.flatMap((page) => page.data), ...venueList.data];
           const reservations = merged.filter(
             (r, i) => merged.findIndex((other) => other.id === r.id) === i
           );

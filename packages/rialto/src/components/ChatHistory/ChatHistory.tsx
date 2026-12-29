@@ -9,6 +9,7 @@ import {
   type KeyboardEvent,
 } from "react";
 import { cn } from "../../utils/class-composer";
+import { searchText } from "../../utils/search-text";
 import { useRialtoLocale } from "../../i18n/RialtoLocaleProvider";
 import { useMotionPreset } from "../../providers/useMotionPreset";
 import { Alert } from "../Alert";
@@ -215,8 +216,8 @@ export const ChatHistory = forwardRef<HTMLElement, ChatHistoryProps>(function Ch
         .sort((a, b) => b.time - a.time),
     [conversations]
   );
-  const needle = query.trim().toLowerCase();
-  const rows = needle ? sorted.filter((r) => labelOf(r).toLowerCase().includes(needle)) : sorted;
+  const needle = searchText(query.trim());
+  const rows = needle ? sorted.filter((r) => searchText(labelOf(r)).includes(needle)) : sorted;
 
   // The tab stop: the person's last pick, else the open thread, else the first row.
   const stop = [stopId, activeId].find((id) => rows.some((r) => r.id === id)) ?? rows[0]?.id;
