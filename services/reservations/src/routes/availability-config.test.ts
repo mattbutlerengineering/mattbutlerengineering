@@ -486,6 +486,15 @@ describe("availability config routes (V2)", () => {
       expect(DayTraceResultSchema.parse(res.json().data)).toEqual(limited);
     });
 
+    it("keeps the service's minimum on a time removed for too small a party (#14746)", async () => {
+      const reason = { code: "party_size", partySize: 2, maxPartySize: 8, minPartySize: 6 };
+      svc.traceDay.mockResolvedValueOnce({ ...TRACE, times: [{ ...TRACE.times[0], reason }] });
+
+      const res = await get();
+
+      expect(res.json().data.times[0].reason).toEqual(reason);
+    });
+
     it("labels a past date as what today's rules produce", async () => {
       svc.traceDay.mockResolvedValueOnce({ ...TRACE, basis: "current_rules_past_date" });
       const res = await get("date=2020-01-01&partySize=2");

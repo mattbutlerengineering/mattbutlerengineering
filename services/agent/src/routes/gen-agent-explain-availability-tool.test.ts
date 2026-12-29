@@ -130,6 +130,10 @@ describe("explain_availability", () => {
       { code: "party_size", partySize: 6, maxPartySize: 4 },
       /party of 6 is over the online limit of 4/i,
     ],
+    [
+      { code: "party_size", partySize: 2, maxPartySize: 0, minPartySize: 6 },
+      /^A party of 2 is too small: this service takes parties of 6 or more\.$/,
+    ],
   ])("explains a removed time with reason code %j", async (reason, expected) => {
     const { run } = build(
       vi.fn().mockResolvedValue({

@@ -490,6 +490,14 @@ describe("judgeBooking staff override", () => {
   });
 });
 
+describe("gateProblem soft-limit", () => {
+  it("does not call a refused party too large: it can be under a minimum (#14746)", () => {
+    expect(gateProblem({ code: "soft-limit", limits: ["party_size"] }).detail).toBe(
+      "This booking is outside the party sizes taken at this time."
+    );
+  });
+});
+
 describe("gateProblem date-mismatch", () => {
   it("renders a 422 naming the service day", () => {
     const problem = gateProblem({ code: "date-mismatch", serviceDate: "2026-11-05" });

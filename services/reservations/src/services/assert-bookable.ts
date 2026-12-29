@@ -547,7 +547,7 @@ const OUTSIDE_AVAILABILITY_DETAIL: Record<HardReason, string> = {
 const SOFT_LIMIT_DETAIL: Record<SoftLimit, string> = {
   after_last_seating: "after the last seating",
   pacing: "over the pacing limit",
-  party_size: "over the maximum party size",
+  party_size: "outside the party sizes taken at this time",
 };
 
 /** The human sentence for a {@link GateRejection}, shared by the 422 and the check endpoint. */

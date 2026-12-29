@@ -371,6 +371,18 @@ describe("createAgentTools", () => {
       expect(result.note).not.toMatch(/party_size:/);
     });
 
+    it("does not call a refused party too large: it can be under a minimum (#14746)", async () => {
+      (api.availability as Record<string, unknown>).checkBooking = vi.fn().mockResolvedValue({
+        kind: "soft",
+        limits: ["party_size"],
+        message: "Outside the party sizes",
+      });
+
+      const result = (await checkBookingTime()) as { note: string };
+
+      expect(result.note).toMatch(/party_size: .*smaller or larger/i);
+    });
+
     it.each([
       ["2026-02-30", "19:00"],
       ["2026-13-01", "19:00"],

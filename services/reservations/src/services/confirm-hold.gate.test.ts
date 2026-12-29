@@ -25,6 +25,7 @@ vi.mock("./availability.js", () => ({
   availabilityService: {
     fetchConflictData: vi.fn().mockResolvedValue({ reservations: [], holds: [] }),
     findBestTable: vi.fn(),
+    turnMinutes: vi.fn().mockResolvedValue(90),
   },
 }));
 

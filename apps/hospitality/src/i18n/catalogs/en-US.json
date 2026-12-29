@@ -1574,7 +1574,7 @@
       "limit": {
         "after_last_seating": "after last seating",
         "pacing": "over the pacing limit",
-        "party_size": "over the maximum party size"
+        "party_size": "outside the party sizes taken at this time"
       },
       "hardHeading": "Can't book: {{message}}",
       "pickAnotherTime": "Pick another time",
@@ -4715,6 +4715,7 @@
       "after_latest_date": "Too far ahead: guests can book up to {{latest}}.",
       "no_free_table": "Every suitable table is booked. Tables that seat this party: {{tables}}.",
       "party_size": "A party of {{partySize}} is over the online limit of {{maxPartySize}}.",
+      "party_size_min": "A party of {{partySize}} is too small: {{service}} takes parties of {{minPartySize}} or more.",
       "pacing": {
         "venue": "Pacing: {{covers}} of {{limit}} covers already booked at {{time}}, so a party of {{partySize}} would go over.",
         "service": "{{service}} pacing: {{covers}} of {{limit}} covers already booked at {{time}}, so a party of {{partySize}} would go over."
@@ -4811,7 +4812,7 @@
       "too_far": "it is further ahead than guests can book",
       "closed": "the venue is closed that day",
       "channel_not_offered": "no service takes this channel",
-      "party_size": "the party is larger than the maximum",
+      "party_size": "the party is smaller or larger than allowed",
       "outside_service": "the time is outside service hours or off the seating grid",
       "after_last_seating": "it is after the last seating",
       "blocked": "a closure covers this time",
@@ -4830,6 +4831,7 @@
       "services": "Services that day",
       "serviceName": "Service",
       "partySize": "Party size",
+      "minPartySize": "Smallest party",
       "maxPartySize": "Largest party",
       "minute": "Time",
       "opensAt": "Opens",
