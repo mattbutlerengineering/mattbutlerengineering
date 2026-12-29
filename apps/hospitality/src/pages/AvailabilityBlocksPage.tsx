@@ -62,6 +62,7 @@ import {
 import { weekdaySummary } from "../components/availability/weekday-summary.js";
 import { ruleDate, ruleDates } from "../components/availability/rule-subjects.js";
 import { describeV2Refusal, parseV2Conflict } from "../components/availability/v2/conflict-v2.js";
+import { editedSource } from "../components/availability/v2/edited-source.js";
 import { WEEKDAY_ORDER } from "../components/availability/v2/schedule-v2.js";
 import styles from "./AvailabilityV2Pages.module.css";
 
@@ -135,16 +136,23 @@ function isBlockDraftValid(draft: BlockDraft): boolean {
 }
 
 function toBlock(draft: BlockDraft): AvailabilityBlock {
+  const endsOn = draft.untilReopen ? null : draft.endsOn || draft.startsOn;
   const from = parseTimeMinutes(draft.fromTime) ?? 1020;
   const to = endMinuteOf(draft) ?? 1320;
   const base = {
     id: draft.id,
     startsOn: draft.startsOn,
-    endsOn: draft.untilReopen ? null : draft.endsOn || draft.startsOn,
+    endsOn,
     repeatWeekdays: draft.repeatWeekdays,
     excludedDates: draft.excludedDates,
     window: draft.allDay ? null : { version: 1 as const, from, to },
-    source: draft.source,
+    ...(draft.original
+      ? editedSource(draft.original, {
+          startsOn: draft.startsOn,
+          endsOn,
+          kindChanged: draft.original.targetKind !== draft.targetKind,
+        })
+      : { source: draft.source }),
     ...(draft.guestMessage.trim() ? { guestMessage: draft.guestMessage.trim() } : {}),
     ...(draft.staffNote.trim() ? { staffNote: draft.staffNote.trim() } : {}),
   };

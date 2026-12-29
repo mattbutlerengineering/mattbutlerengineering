@@ -292,6 +292,45 @@ describe("AvailabilityExceptionsPage", () => {
     expect(body.target.exception.id).not.toBe("ex-jul4");
   });
 
+  it("applies to every date when a change made for tonight is extended (#14834)", async () => {
+    const tonight = {
+      id: "ex-tonight",
+      kind: "different_hours" as const,
+      startsOn: "2027-07-01",
+      endsOn: "2027-07-01",
+      services: {
+        version: 1 as const,
+        services: [
+          {
+            venueServiceId: "svc-dinner",
+            opensAt: 1020,
+            lastSeatingAt: 1200,
+            closesAt: 1290,
+            seating: { version: 1 as const, interval: 30 },
+            bookingTypes: ["online" as const],
+          },
+        ],
+      },
+      source: "tonight" as const,
+      expiresAt: "2027-07-02T03:00:00.000Z",
+    };
+    useConfigV2.mockReturnValue({
+      data: { ...BASE_V2, config: { ...BASE_V2.config, dateExceptions: [tonight] } },
+      isLoading: false,
+      error: null,
+      refetch: vi.fn(),
+    });
+    renderPage();
+    fireEvent.click(screen.getByRole("button", { name: "Edit" }));
+    fireEvent.change(screen.getByLabelText("Ends on"), { target: { value: "2027-07-03" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save exception" }));
+
+    await waitFor(() => expect(createClosure).toHaveBeenCalledTimes(1));
+    const { exception } = createClosure.mock.calls[0]![0].body.target;
+    expect(exception).toMatchObject({ endsOn: "2027-07-03", source: "manual" });
+    expect(exception.expiresAt).toBeUndefined();
+  });
+
   it("does not offer to replace another exception while editing one (#14259)", async () => {
     // Replacing it here would reopen its dates without asking about the guests it cancelled.
     const second = {
