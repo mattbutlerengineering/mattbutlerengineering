@@ -2097,8 +2097,8 @@
       "authorize": "Autoriser {{amount}}",
       "saveCard": "Enregistrer le mode de paiement",
       "cancel": "Annuler",
-      "depositExists": "Il y a déjà un dépôt pour cette réservation. Communiquez avec l’établissement avant de payer de nouveau.",
-      "depositNotNeeded": "Cette réservation n’a plus besoin de dépôt. Revenez en arrière, vérifiez vos informations, puis continuez.",
+      "depositExists": "Cette réservation a déjà un dépôt. N’annulez pas et ne payez pas de nouveau. Communiquez avec l’établissement.",
+      "depositNotNeeded": "Cette réservation n’a pas besoin de dépôt en ce moment. Rechargez la page pour réserver de nouveau ou communiquez avec l’établissement.",
       "errorTitle": "Le paiement n’a pas abouti",
       "sessionExpired": "Votre session de réservation a expiré. Veuillez recommencer votre réservation.",
       "failed": "Le paiement a échoué"

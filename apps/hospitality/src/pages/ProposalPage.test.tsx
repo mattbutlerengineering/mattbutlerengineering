@@ -460,6 +460,8 @@ describe("ProposalPage", () => {
     await screen.findByTestId("payment-element");
     expect(capturedProposalElementsOptions.current).toMatchObject({
       clientSecret: "pi_prop_secret",
+      // Not Stripe's default, which follows the browser instead of the page (#14800).
+      locale: "en",
     });
     expect(JSON.stringify(capturedProposalElementsOptions.current)).not.toContain("var(");
 

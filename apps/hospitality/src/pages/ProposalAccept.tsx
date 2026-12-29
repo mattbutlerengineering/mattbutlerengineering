@@ -13,6 +13,7 @@ import {
 } from "@mbe/api-client";
 import { ErrorRetryBanner } from "../components/ErrorRetryBanner.js";
 import { describeGuestApiError } from "../lib/describe-api-error.js";
+import { toStripeLocale } from "../lib/stripe-locale.js";
 import { buildStripeAppearance } from "../lib/stripe-card-style.js";
 import { formatCurrencyFromCents } from "../utils/format.js";
 import styles from "./ProposalAccept.module.css";
@@ -191,12 +192,15 @@ export function ProposalAccept({
 }
 
 function DepositForm({ due, onPaid }: { due: PaymentDue; onPaid: () => void }) {
-  const [stripePromise] = useState<Promise<Stripe | null>>(() => loadStripe(STRIPE_KEY));
+  const locale = toStripeLocale(useTranslation().i18n.language);
+  const [stripePromise] = useState<Promise<Stripe | null>>(() =>
+    loadStripe(STRIPE_KEY, { locale })
+  );
   const [containerEl, setContainerEl] = useState<HTMLDivElement | null>(null);
   const appearance = useMemo(() => buildStripeAppearance(containerEl), [containerEl]);
   const elementsOptions: StripeElementsOptions = useMemo(
-    () => ({ clientSecret: due.clientSecret, appearance }),
-    [due.clientSecret, appearance]
+    () => ({ clientSecret: due.clientSecret, appearance, locale }),
+    [due.clientSecret, appearance, locale]
   );
 
   return (

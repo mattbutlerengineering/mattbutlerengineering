@@ -221,8 +221,43 @@ describe("PaymentStep", () => {
       expect(await screen.findByText(enUS.guestApiError.network)).toBeDefined();
     });
 
+    const switchToFrench = () => act(() => localeRuntime.changeLocale("fr-CA"));
+
+    it("re-words a refused deposit when the guest switches language", async () => {
+      mockApi.publicVenue.depositIntent.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+      render(<PaymentStep {...defaultProps} />);
+      expect(await screen.findByText(enUS.guestApiError.network)).toBeDefined();
+
+      await switchToFrench();
+
+      expect(await screen.findByText(frCA.guestApiError.network)).toBeDefined();
+    });
+
+    // Stripe words a refusal in the language it was loaded with, and loading it again would
+    // empty the card form.
+    it("drops Stripe's own words once they are in the wrong language", async () => {
+      const { useStripe, useElements } = await import("@stripe/react-stripe-js");
+      vi.mocked(useStripe).mockReturnValue({
+        confirmPayment: vi
+          .fn()
+          .mockResolvedValue({ error: { message: "Your card was declined." } }),
+      } as never);
+      vi.mocked(useElements).mockReturnValue({} as never);
+      render(<PaymentStep {...defaultProps} />);
+      await waitFor(() => expect(screen.getByTestId("payment-element")).toBeDefined());
+      fireEvent.click(screen.getByTestId("pay-button"));
+      expect(await screen.findByText("Your card was declined.")).toBeDefined();
+
+      await switchToFrench();
+
+      expect(await screen.findByText(frCA.bookingWidget.payment.failed)).toBeDefined();
+      expect(screen.queryByText("Your card was declined.")).toBeNull();
+      expect(capturedElementsOptions.current).toMatchObject({ locale: "fr-CA" });
+    });
+
     it.each([
       ["en-US", "en"],
+      ["en-GB", "en-GB"],
       ["es-MX", "es-419"],
       ["fr-CA", "fr-CA"],
     ] as const)("asks Stripe for %s card messages as %s", async (language, locale) => {
