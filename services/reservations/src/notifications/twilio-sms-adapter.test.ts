@@ -146,6 +146,21 @@ describe("TwilioSmsAdapter", () => {
     }
   );
 
+  it("sendBookingReminder keeps a curly apostrophe from making the text cost more (#14739)", async () => {
+    const adapter = new TwilioSmsAdapter({
+      client: mockTwilioClient as never,
+      fromNumber: "+15559876543",
+    });
+
+    await adapter.sendBookingReminder({
+      ...defaultSmsInput,
+      venueName: "L\u2019Express",
+      locale: "fr-CA",
+    });
+
+    expect(mockCreate.mock.calls[0]![0].body).toContain("L'Express");
+  });
+
   it("sendBookingReminder includes manage link", async () => {
     const adapter = new TwilioSmsAdapter({
       client: mockTwilioClient as never,
