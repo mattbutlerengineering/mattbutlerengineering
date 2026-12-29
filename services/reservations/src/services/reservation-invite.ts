@@ -197,16 +197,19 @@ const RSVP_EXTRA_SLOTS = 2;
 /** Declines take no place; this only bounds how many one booking can store. */
 const MAX_DECLINES = 50;
 
-export type RsvpResult = { kind: "ok" } | { kind: "full" } | { kind: "gone" } | { kind: "missing" };
+export type RsvpResult =
+  { kind: "ok"; replyId: string } | { kind: "full" } | { kind: "gone" } | { kind: "missing" };
 
 /**
  * Records one RSVP (first name and IN/OUT only, no contact data) on a live invite (#8663).
  * Guests who are coming are capped at partySize + {@link RSVP_EXTRA_SLOTS}. The cap check is count-then-insert, so two
  * simultaneous writes at the boundary can overshoot by one; the per-IP rate limit bounds it.
+ * `replyId` names the guest's earlier reply on this booking, which is changed instead (#14679);
+ * an id this booking does not have adds a reply.
  */
 export async function addInviteRsvp(
   token: string,
-  input: { firstName: string; status: "IN" | "OUT" },
+  input: { firstName: string; status: "IN" | "OUT"; replyId?: string },
   now: Date = new Date()
 ): Promise<RsvpResult> {
   const dot = token.indexOf(".");
@@ -215,21 +218,27 @@ export async function addInviteRsvp(
   return runWithVenueContext(venueId, async (): Promise<RsvpResult> => {
     const live = await resolveLiveInvite(token, venueId, now);
     if (live.kind !== "ok") return live;
+    const replies = bookingReplies(live.reservationId);
+    const earlier = input.replyId
+      ? await prisma.reservationRsvp.findFirst({ where: { ...replies, id: input.replyId } })
+      : null;
     const taken = await prisma.reservationRsvp.count({
-      where: { ...bookingReplies(live.reservationId), status: input.status },
+      where: {
+        ...replies,
+        status: input.status,
+        ...(earlier ? { id: { not: earlier.id } } : {}),
+      },
     });
     const cap =
       input.status === "IN" ? live.reservation.partySize + RSVP_EXTRA_SLOTS : MAX_DECLINES;
     if (taken >= cap) return { kind: "full" };
-    await prisma.reservationRsvp.create({
-      data: {
-        venueId,
-        inviteId: live.inviteId,
-        firstName: input.firstName,
-        status: input.status,
-      },
-    });
-    return { kind: "ok" };
+    const answer = { firstName: input.firstName, status: input.status };
+    const reply = earlier
+      ? await prisma.reservationRsvp.update({ where: { id: earlier.id }, data: answer })
+      : await prisma.reservationRsvp.create({
+          data: { venueId, inviteId: live.inviteId, ...answer },
+        });
+    return { kind: "ok", replyId: reply.id };
   });
 }
 
