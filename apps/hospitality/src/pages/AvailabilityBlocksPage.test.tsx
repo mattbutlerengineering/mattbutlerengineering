@@ -10,12 +10,17 @@ const previewImpact = vi.fn();
 const createClosure = vi.fn();
 const reopenClosure = vi.fn();
 const retryRefunds = vi.fn();
-const saving = vi.hoisted(() => ({ now: false, previewing: false, reopening: false }));
+const saving = vi.hoisted(() => ({
+  now: false,
+  previewing: false,
+  reopening: false,
+  config: false,
+}));
 const useClosureSummariesMock = vi.fn();
 
 vi.mock("../hooks/useAvailabilityV2.js", () => ({
   useAvailabilityConfigV2: () => useConfigV2(),
-  useSaveAvailabilityConfigV2: () => ({ mutateAsync: saveConfig, isPending: false }),
+  useSaveAvailabilityConfigV2: () => ({ mutateAsync: saveConfig, isPending: saving.config }),
   usePreviewClosureImpactV2: () => ({
     mutateAsync: previewImpact,
     isPending: saving.previewing,
@@ -219,6 +224,52 @@ describe("AvailabilityBlocksPage", () => {
     expect(await screen.findByText("Block conflict")).toBeInTheDocument();
     expect(screen.getByText(/Overlaps Tue, Jun 1, 2027 to Wed, Jun 30, 2027/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Edit existing block" })).toBeInTheDocument();
+  });
+
+  it("sends one save when an inline action is tapped again while it runs (#14967)", () => {
+    useConfigV2.mockReturnValue({
+      data: {
+        ...BASE_V2,
+        config: {
+          ...BASE_V2.config,
+          availabilityBlocks: [
+            ...BASE_V2.config.availabilityBlocks,
+            {
+              id: "blk-pause",
+              targetKind: "channel",
+              channels: ["online"],
+              startsOn: "2027-06-01",
+              endsOn: null,
+              repeatWeekdays: [],
+              excludedDates: [],
+              window: null,
+              source: "pause",
+            },
+          ],
+        },
+      },
+      isLoading: false,
+      error: null,
+      refetch: vi.fn(),
+    });
+    saving.reopening = true;
+    saving.config = true;
+    try {
+      renderPage();
+      const resume = screen.getByRole("button", { name: "Resume online" });
+      const restore = screen.getByRole("button", { name: "Restore Mon, Jun 14, 2027" });
+      fireEvent.change(screen.getByLabelText("Skip date"), { target: { value: "2027-06-21" } });
+      const skip = screen.getByRole("button", { name: "Skip date" });
+      for (const button of [resume, restore, skip]) {
+        expect(button).toHaveAttribute("aria-disabled", "true");
+        fireEvent.click(button);
+      }
+      expect(reopenClosure).not.toHaveBeenCalled();
+      expect(saveConfig).not.toHaveBeenCalled();
+    } finally {
+      saving.reopening = false;
+      saving.config = false;
+    }
   });
 
   it("shows active pause banner with Resume online when an online channel block is active", () => {
