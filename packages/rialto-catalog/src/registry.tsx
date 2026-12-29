@@ -414,16 +414,16 @@ function PaginationAdapter({ props, emit }: AdapterArgs<PaginationSpecProps>) {
 
 /**
  * A spec's preset is where a control starts, not where it stays: hold the user's
- * change here, and start over when the spec sends a new preset. A spec with no
- * preset leaves the control uncontrolled.
+ * change here, and start over when the spec sends a new preset. A spec that never
+ * had a preset leaves the control uncontrolled; one that drops it keeps the value.
  */
 function usePreset<T>(preset: T | undefined): [T | undefined, (next: T) => void] {
   const [held, setHeld] = useState({ preset, value: preset });
-  if (!Object.is(held.preset, preset)) setHeld({ preset, value: preset });
+  if (!Object.is(held.preset, preset)) setHeld({ preset, value: preset ?? held.value });
   return [
     held.value,
     (next) => {
-      if (preset !== undefined) setHeld({ preset, value: next });
+      if (held.value !== undefined) setHeld({ preset, value: next });
     },
   ];
 }
@@ -435,7 +435,12 @@ function SelectAdapter({ props, emit }: AdapterArgs<ComponentProps<typeof Select
       label={props.label}
       options={props.options}
       placeholder={props.placeholder}
+      hint={props.hint}
+      error={props.error}
       value={value}
+      defaultValue={props.defaultValue}
+      disabled={props.disabled}
+      disabledReason={props.disabledReason}
       onChange={(next) => {
         setValue(next);
         emit("change");
@@ -513,7 +518,52 @@ function CheckboxAdapter({ props, emit }: AdapterArgs<ComponentProps<typeof Chec
   );
 }
 
-function TabsAdapter({ props }: AdapterArgs<ComponentProps<typeof Tabs>>) {
+interface SliderSpecProps {
+  min?: number;
+  max?: number;
+  step?: number;
+  value?: number;
+  defaultValue?: number;
+  label?: string;
+  hint?: string;
+  error?: boolean;
+  required?: boolean;
+  showOptional?: boolean;
+  showValue?: boolean;
+  disabled?: boolean;
+  disabledReason?: string;
+}
+
+function SliderAdapter({ props, emit }: AdapterArgs<SliderSpecProps>) {
+  const [value, setValue] = usePreset(props.value);
+  return (
+    <Slider
+      {...props}
+      value={value}
+      onChange={(next) => {
+        setValue(next);
+        emit("change");
+      }}
+    />
+  );
+}
+
+function CollapsibleAdapter({
+  props,
+  children,
+}: {
+  props: CollapsibleSpecProps;
+  children?: ReactNode;
+}) {
+  const [open, setOpen] = usePreset(props.open);
+  return (
+    <Collapsible {...props} open={open} onOpenChange={setOpen}>
+      {children}
+    </Collapsible>
+  );
+}
+
+function TabsAdapter({ props }: Pick<AdapterArgs<ComponentProps<typeof Tabs>>, "props">) {
   const [value, setValue] = usePreset(props.value);
   return (
     <Tabs tabs={props.tabs} value={value} defaultTab={props.defaultTab} onTabChange={setValue} />
@@ -838,22 +888,32 @@ export const { registry, handlers, executeAction } = defineRegistry(catalog, {
         />
       ),
 
-      Select: typed(SelectAdapter),
+      Select: typed(({ props, emit }: AdapterArgs<ComponentProps<typeof Select>>) => (
+        <SelectAdapter props={props} emit={emit} />
+      )),
 
       // Combobox mirrors Select but adds multi-select. The registry seam
       // (`withSchemaValidation`) validates its props before this adapter runs.
-      Combobox: typed(ComboboxAdapter),
+      Combobox: typed(({ props, emit }: AdapterArgs<ComboboxSpecProps>) => (
+        <ComboboxAdapter props={props} emit={emit} />
+      )),
 
-      Toggle: typed(ToggleAdapter),
+      Toggle: typed(({ props, emit }: AdapterArgs<ComponentProps<typeof Toggle>>) => (
+        <ToggleAdapter props={props} emit={emit} />
+      )),
 
-      Checkbox: typed(CheckboxAdapter),
+      Checkbox: typed(({ props, emit }: AdapterArgs<ComponentProps<typeof Checkbox>>) => (
+        <CheckboxAdapter props={props} emit={emit} />
+      )),
 
       // ── Navigation ────────────────────────────────────────────────
       // Rialto Tabs uses `tabs` (Tab[]) and `defaultTab` props. The AI-facing
       // `items` / `defaultValue` aliases are declared in Tabs.catalog.ts and
       // normalized at the seam (see withAliasNormalization), so this adapter
       // reads only the canonical props.
-      Tabs: typed(TabsAdapter),
+      Tabs: typed(({ props }: AdapterArgs<ComponentProps<typeof Tabs>>) => (
+        <TabsAdapter props={props} />
+      )),
 
       Breadcrumb: ({ props }: any) => <Breadcrumb items={props.items} maxItems={props.maxItems} />,
 
@@ -1154,33 +1214,16 @@ export const { registry, handlers, executeAction } = defineRegistry(catalog, {
       InputGroup: ({ children }: { children?: ReactNode }) => <InputGroup>{children}</InputGroup>,
 
       Collapsible: typed(({ props, children }: AdapterArgs<CollapsibleSpecProps>) => (
-        <Collapsible {...props}>{children}</Collapsible>
+        <CollapsibleAdapter props={props}>{children}</CollapsibleAdapter>
       )),
 
       SegmentedControl: typed(({ props, emit }: AdapterArgs<SegmentedControlSpecProps>) => (
         <SegmentedControlAdapter props={props} emit={emit} />
       )),
 
-      // Slider keeps its own state when given `defaultValue`; only `change` is bridged.
-      Slider: typed(
-        ({
-          props,
-          emit,
-        }: AdapterArgs<{
-          min?: number;
-          max?: number;
-          step?: number;
-          defaultValue?: number;
-          label?: string;
-          hint?: string;
-          error?: boolean;
-          required?: boolean;
-          showOptional?: boolean;
-          showValue?: boolean;
-          disabled?: boolean;
-          disabledReason?: string;
-        }>) => <Slider {...props} onChange={() => emit("change")} />
-      ),
+      Slider: typed(({ props, emit }: AdapterArgs<SliderSpecProps>) => (
+        <SliderAdapter props={props} emit={emit} />
+      )),
 
       Pagination: typed(({ props, emit }: AdapterArgs<PaginationSpecProps>) => (
         <PaginationAdapter props={props} emit={emit} />

@@ -91,12 +91,60 @@ describe("controls with a preset value", () => {
     expect(getByRole("tab", { name: "Bravo" }).getAttribute("aria-selected")).toBe("true");
   });
 
+  it("Slider moves from its preset", () => {
+    const { container } = render(ui("Slider", { label: "Volume", value: 20 }));
+    const input = container.querySelector("input") as HTMLInputElement;
+
+    fireEvent.change(input, { target: { value: "50" } });
+
+    expect(input.value).toBe("50");
+  });
+
+  it("Collapsible opens from a closed preset", () => {
+    const { getByRole } = render(ui("Collapsible", { trigger: "More", open: false }));
+
+    fireEvent.click(getByRole("button", { name: "More" }));
+
+    expect(getByRole("button", { name: "More" }).getAttribute("aria-expanded")).toBe("true");
+  });
+
+  it("a disabled Select with a preset does not open", async () => {
+    const { getByRole, queryByRole } = render(
+      ui("Select", { label: "Room", options, value: "a", disabled: true })
+    );
+
+    await act(async () => void fireEvent.click(getByRole("combobox")));
+
+    expect(queryByRole("option", { name: "Bravo" })).toBeNull();
+  });
+
+  it("Select starts at its defaultValue", () => {
+    const { getByRole } = render(ui("Select", { label: "Room", options, defaultValue: "b" }));
+
+    expect(getByRole("combobox").textContent).toContain("Bravo");
+  });
+
+  it("keeps the user's change when the spec is sent again, with or without its preset", () => {
+    const { container, rerender } = render(ui("Toggle", { label: "Patio", checked: true }));
+    const input = container.querySelector("input") as HTMLInputElement;
+    fireEvent.click(input);
+
+    rerender(ui("Toggle", { label: "Patio", checked: true }));
+    expect(input.checked).toBe(false);
+
+    rerender(ui("Toggle", { label: "Patio" }));
+    expect(input.checked).toBe(false);
+    fireEvent.click(input);
+    expect(input.checked).toBe(true);
+    expect(input.getAttribute("aria-checked") ?? "true").toBe("true");
+  });
+
   // A new component with one of these props must say which kind it is.
   it("accounts for every catalog component that takes a preset", () => {
-    const editable = ["Checkbox", "Combobox", "Select", "Tabs", "Toggle"];
+    const editable = ["Checkbox", "Combobox", "Select", "Slider", "Tabs", "Toggle"];
     const editableElsewhere = ["ImageUpload", "NumberInput", "Pagination", "PinInput"];
     // Never controlled by their adapter, or display only.
-    const notControlled = ["Autocomplete", "ChatHistory", "Meter", "Progress", "Slider", "Stat"];
+    const notControlled = ["Autocomplete", "ChatHistory", "Meter", "Progress", "Stat"];
     const known = [
       ...editable,
       ...editableElsewhere,
