@@ -251,6 +251,46 @@ describe("menu chat tools", () => {
     expect(result).toMatchObject({ error: expect.stringContaining("Dinner, Brunch") });
   });
 
+  describe("names typed without their accents (#14770)", () => {
+    const FRENCH = {
+      ...DINNER,
+      name: "Dîner",
+      sections: [
+        { ...DINNER.sections[0]!, name: "Entrées", items: [item({ name: "Pâté" })] },
+        { ...DINNER.sections[1]!, name: "Desserts", items: [item({ id: "i3", name: "Pate" })] },
+      ],
+    };
+
+    beforeEach(() => {
+      api.menus.list.mockResolvedValue([{ ...MENUS[0], name: "Dîner" }]);
+      api.menus.getById.mockResolvedValue(FRENCH);
+    });
+
+    it("finds the menu, section and item", async () => {
+      await run("set_menu_item_availability", {
+        menu: "diner",
+        item: "pate",
+        section: "entrees",
+        availability: "sold_out",
+      });
+      expect(api.menus.updateItem.mock.calls[0]?.[3]).toBe("i1");
+    });
+
+    it("takes the exact spelling when both are on the menu", async () => {
+      await run("set_menu_item_availability", {
+        menu: "diner",
+        item: "pate",
+        availability: "sold_out",
+      });
+      expect(api.menus.updateItem.mock.calls[0]?.[3]).toBe("i3");
+    });
+
+    it("reorders sections and items", async () => {
+      await run("reorder_menu_items", { menu: "diner", section: "entrees", items: ["pate"] });
+      expect(api.menus.reorderItems).toHaveBeenCalled();
+    });
+  });
+
   describe("set_menu_item_availability", () => {
     it("marks an item sold out, as the menu editor's toggle does", async () => {
       const result = await run("set_menu_item_availability", {

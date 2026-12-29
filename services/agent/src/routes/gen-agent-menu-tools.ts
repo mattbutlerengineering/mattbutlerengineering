@@ -4,6 +4,7 @@ import { z } from "zod";
 import type { FastifyBaseLogger } from "fastify";
 import {
   NO_VENUE,
+  calledBy,
   minorDigits,
   priceText,
   readFailure,
@@ -49,9 +50,10 @@ const ItemSchema = {
     .describe("Only when two items on the menu share the name: the item's section"),
 };
 
-/** One menu by name (case-insensitive) or by the id of the menu the page has open. */
+/** One menu by name (whatever its case or accents) or by the id of the menu the page has open. */
 export function findMenu(menus: readonly Menu[], ref: string): { menu: Menu } | { error: string } {
-  const matches = menus.filter((m) => m.id === ref || sameName(m.name, ref));
+  const byId = menus.filter((m) => m.id === ref);
+  const matches = byId.length > 0 ? byId : calledBy(ref, menus, (m) => m.name);
   if (matches.length === 1) return { menu: matches[0]! };
   const names = menus.map((m) => m.name).join(", ");
   return matches.length === 0
@@ -65,11 +67,12 @@ function findItem(
   itemRef: string,
   sectionRef: string | undefined
 ): { section: MenuSection; item: MenuItem } | { error: string } {
-  const matches = menu.sections
-    .filter((s) => sectionRef === undefined || sameName(s.name, sectionRef))
-    .flatMap((section) =>
-      section.items.filter((i) => sameName(i.name, itemRef)).map((item) => ({ section, item }))
-    );
+  const sectionsNamed =
+    sectionRef === undefined ? menu.sections : calledBy(sectionRef, menu.sections, (s) => s.name);
+  const items = sectionsNamed.flatMap((section) =>
+    section.items.map((item) => ({ section, item }))
+  );
+  const matches = calledBy(itemRef, items, ({ item }) => item.name);
   if (matches.length === 1) return matches[0]!;
   if (matches.length === 0) {
     const where = sectionRef ? `the ${sectionRef} section of ${menu.name}` : menu.name;
