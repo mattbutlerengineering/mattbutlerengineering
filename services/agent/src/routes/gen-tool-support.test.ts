@@ -308,6 +308,8 @@ describe("resolveTable", () => {
     expect(resolveTable(cafe, "cafe 1")).toEqual({ table: cafe[0] });
     const both = [table("t1", "Café 1"), table("t2", "Cafe 1")];
     expect(resolveTable(both, "cafe 1")).toEqual({ table: both[1] });
+    // A vowel sign is a letter, not an accent.
+    expect(resolveTable([table("t1", "জুন")], "জন")).toHaveProperty("error");
 
     const service = (id: string, name: string) => ({ id, name, archivedAt: null });
     const config = { venueServices: [service("s1", "Déjeuner"), service("s2", "Souper")] };

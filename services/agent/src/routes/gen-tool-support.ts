@@ -13,7 +13,10 @@ export const NO_VENUE = {
  */
 export function calledBy<T>(typed: string, rows: readonly T[], nameOf: (row: T) => string): T[] {
   const cased = (text: string) => text.trim().normalize("NFC").toLowerCase();
-  const plain = (text: string) => cased(text).normalize("NFD").replace(/\p{M}/gu, "");
+  const plain = (text: string) =>
+    cased(text)
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "");
   const exact = rows.filter((row) => cased(nameOf(row)) === cased(typed));
   return exact.length > 0 ? exact : rows.filter((row) => plain(nameOf(row)) === plain(typed));
 }

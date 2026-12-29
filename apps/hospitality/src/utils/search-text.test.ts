@@ -11,6 +11,14 @@ describe("searchText", () => {
   });
 });
 
+describe("vowel signs", () => {
+  // Bengali January and June differ only by a vowel sign, which is a letter and no accent.
+  it("keeps names apart that differ only by one", () => {
+    expect(searchText("জানু")).not.toBe(searchText("জুন"));
+    expect(findByName([{ name: "জুন" }], "জন")).toBeUndefined();
+  });
+});
+
 describe("findByName", () => {
   const rows = [{ name: "Déjeuner" }, { name: "Dejeuner" }, { name: "Café" }];
 

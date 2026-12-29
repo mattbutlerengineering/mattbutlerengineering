@@ -6,7 +6,10 @@ const MAX_FOLDED_MATCHES = 1000;
 
 /** Lower case without accents, so "José" and "jose" compare equal (#14570). */
 function foldName(text: string): string {
-  return text.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "");
+  return text
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "");
 }
 
 /** Prisma passes these to LIKE as they are, where "%" and "_" would match anything. */
