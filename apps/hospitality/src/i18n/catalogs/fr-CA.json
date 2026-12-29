@@ -1328,6 +1328,7 @@
       }
     },
     "cancel": {
+      "feeUnknown": "Nous n'avons pas pu vérifier les conditions d'annulation. L'annulation pourrait vous coûter une partie ou la totalité de votre dépôt.",
       "title": "Annuler la réservation",
       "intro": "Annulation de la réservation de <guest/>",
       "reasonLabel": "Motif",
@@ -1788,7 +1789,8 @@
       "previousAria": "Page précédente",
       "next": "Suivant",
       "nextAria": "Page suivante",
-      "page": "Page {{page}} sur {{total}}"
+      "page": "Page {{page}} sur {{total}}",
+      "pageOnly": "Page {{page}}"
     },
     "addDialog": {
       "title": "Ajouter un client",
@@ -5807,7 +5809,7 @@
       "region": "Province ou État",
       "postalCode": "Code postal",
       "country": "Pays",
-      "countryHint": "Code de pays à deux lettres, p. ex. CA",
+      "countryHint": "Code de pays à deux lettres, p. ex. CA. Les numéros de clients sans indicatif de pays sont enregistrés avec celui de ce pays.",
       "save": "Enregistrer le profil",
       "saving": "Enregistrement…",
       "saved": "Profil de l'établissement enregistré",
@@ -5929,6 +5931,7 @@
       "saved": "Politique de réparation enregistrée."
     },
     "autonomy": {
+      "loadError": "Impossible de charger les autorisations de l'assistant",
       "title": "Autonomie de l’assistant",
       "description": "Choisissez le niveau d’action de l’assistant de clavardage pour chaque type de tâche.",
       "autonomousDisabledReason": "L’exécution autonome n’est pas encore activée.",

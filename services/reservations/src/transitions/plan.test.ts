@@ -229,13 +229,12 @@ describe("planEffects — the effects table", () => {
       timeChanged,
     });
 
-    it("time change: one background chain — cancel ×2, confirmation, reschedule — then the modified email", () => {
+    it("time change: cancel ×2, reschedule, then one email, the modified one (#14715)", () => {
       expect(view(plan(fact(true, { startTime: at(96) })))).toEqual([
         "jobs:cancel booking-reminder_res-1 [background/log]",
         "jobs:cancel day-of-reminder_res-1 [background/log]",
-        "messaging:booking-confirmation [background/propagate]",
-        "jobs:schedule booking-reminder_res-1 @72h [background/propagate]",
-        "jobs:schedule day-of-reminder_res-1 @94h [background/propagate]",
+        "jobs:schedule booking-reminder_res-1 @72h [background/log]",
+        "jobs:schedule day-of-reminder_res-1 @94h [background/log]",
         "messaging:booking-modified [await/log]",
         "events:reservation:updated [await/log]",
       ]);

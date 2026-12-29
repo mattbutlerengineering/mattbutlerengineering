@@ -61,4 +61,19 @@ describe("AgentAutonomyCard (#12056)", () => {
       expect(btn).toBeDisabled();
     }
   });
+
+  it("claims no level it has not read, and reads again on Retry (#14707)", async () => {
+    mockGet.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+    renderCard();
+    expect(screen.queryByRole("radio")).toBeNull();
+
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent(/Couldn't load/);
+    expect(screen.queryByRole("radio")).toBeNull();
+
+    mockGet.mockResolvedValue(SETTINGS);
+    fireEvent.click(screen.getByRole("button", { name: /retry/i }));
+    const settingsGroup = await screen.findByRole("radiogroup", { name: "Venue settings" });
+    expect(within(settingsGroup).getByRole("radio", { name: "Observe" })).toBeChecked();
+  });
 });

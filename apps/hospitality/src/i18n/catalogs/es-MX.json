@@ -1328,6 +1328,7 @@
       }
     },
     "cancel": {
+      "feeUnknown": "No pudimos consultar las condiciones de cancelación. Es posible que pierdas parte o la totalidad de tu depósito si cancelas.",
       "title": "Cancelar reservación",
       "intro": "Cancelando la reservación de <guest/>",
       "reasonLabel": "Motivo",
@@ -1788,7 +1789,8 @@
       "previousAria": "Página anterior",
       "next": "Siguiente",
       "nextAria": "Página siguiente",
-      "page": "Página {{page}} de {{total}}"
+      "page": "Página {{page}} de {{total}}",
+      "pageOnly": "Página {{page}}"
     },
     "addDialog": {
       "title": "Agregar cliente",
@@ -5807,7 +5809,7 @@
       "region": "Estado o provincia",
       "postalCode": "Código postal",
       "country": "País",
-      "countryHint": "Código de país de dos letras, p. ej. MX",
+      "countryHint": "Código de país de dos letras, p. ej. MX. Los teléfonos de clientes sin código de país se guardan con el de este país.",
       "save": "Guardar perfil",
       "saving": "Guardando…",
       "saved": "Perfil del local guardado",
@@ -5929,6 +5931,7 @@
       "saved": "Política de remedio guardada."
     },
     "autonomy": {
+      "loadError": "No se pudieron cargar los permisos del asistente",
       "title": "Autonomía del asistente",
       "description": "Elige qué puede hacer el asistente de chat para cada tipo de tarea en este local.",
       "autonomousDisabledReason": "La ejecución autónoma aún no está habilitada.",

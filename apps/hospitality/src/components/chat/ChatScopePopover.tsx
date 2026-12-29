@@ -31,7 +31,10 @@ export interface ChatScopePopoverProps {
 export function ChatScopePopover({ onOpenSettings }: ChatScopePopoverProps) {
   const { t } = useTranslation();
   const { selectedVenueId } = useVenue();
-  const { data: settings } = useAgentAutonomy({ venueId: selectedVenueId });
+  const autonomyQuery = useAgentAutonomy({ venueId: selectedVenueId });
+  const settings = autonomyQuery.data;
+  const levelsFailure =
+    autonomyQuery.error && !settings ? describeApiError(autonomyQuery.error, t) : null;
   const notesQuery = useAgentMemoryNotes({ venueId: selectedVenueId });
   const notes = notesQuery.data ?? [];
   const loadFailure =
@@ -58,8 +61,16 @@ export function ChatScopePopover({ onOpenSettings }: ChatScopePopoverProps) {
             {t("chat.scope.manage")}
           </Button>
         </div>
+        {levelsFailure && (
+          <ErrorRetryBanner
+            title={t("settings.autonomy.loadError")}
+            error={levelsFailure.detail}
+            details={levelsFailure.raw}
+            onRetry={() => void autonomyQuery.refetch()}
+          />
+        )}
         <ul className={styles.list}>
-          {TASK_TYPES.map((taskType) => {
+          {(settings ? TASK_TYPES : []).map((taskType) => {
             const level = settings?.[taskType] ?? DEFAULT_LEVEL;
             return (
               <li key={taskType} className={styles.autonomyRow}>

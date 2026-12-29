@@ -225,6 +225,8 @@ export function GuestsPage({ _useGuestDirectory }: GuestsPageProps = {}) {
     updateGuest,
   } = directory;
   const loadFailure = error ? describeApiError(error) : null;
+  // A failed read has no guests to count: "0 of 0" would say the guest isn't in the book (#14699).
+  const guestsUnknown = loadFailure !== null && guests.length === 0;
 
   const [addDialogOpen, setAddDialogOpen] = useState(false);
 
@@ -282,7 +284,7 @@ export function GuestsPage({ _useGuestDirectory }: GuestsPageProps = {}) {
         guestCount={guests.length}
         totalCount={totalCount}
         isSearchActive={isSearchActive}
-        isLoading={isLoading}
+        isLoading={isLoading || guestsUnknown}
         isEmpty={!error && guests.length === 0}
       />
 
@@ -315,7 +317,7 @@ export function GuestsPage({ _useGuestDirectory }: GuestsPageProps = {}) {
         )}
 
         <Text className={styles.srOnly} aria-live="polite" role="status">
-          {t("guests.shown", { count: guests.length })}
+          {guestsUnknown ? "" : t("guests.shown", { count: guests.length })}
         </Text>
 
         {!isLoading && guests.length > 0 && (
@@ -327,7 +329,7 @@ export function GuestsPage({ _useGuestDirectory }: GuestsPageProps = {}) {
           />
         )}
 
-        {!isSearchActive && totalPages > 1 && (
+        {!isSearchActive && (totalPages > 1 || page > 1) && (
           <Stack direction="row" gap="sm" align="center" justify="center">
             <Button
               variant="ghost"
@@ -338,7 +340,9 @@ export function GuestsPage({ _useGuestDirectory }: GuestsPageProps = {}) {
               {t("guests.pagination.previous")}
             </Button>
             <Text variant="caption" color="secondary">
-              {t("guests.pagination.page", { page, total: totalPages })}
+              {guestsUnknown
+                ? t("guests.pagination.pageOnly", { page })
+                : t("guests.pagination.page", { page, total: totalPages })}
             </Text>
             <Button
               variant="ghost"

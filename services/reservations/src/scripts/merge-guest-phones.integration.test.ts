@@ -154,6 +154,41 @@ describe.skipIf(!DATABASE_URL)("mergeGuestPhones (real Postgres)", () => {
     expect(await run(true)).toMatchObject({ rewritten: 0, merged: [], review: [], failed: [] });
   });
 
+  it("adds the venue's country code, merging the pairs it reveals (#14400)", async () => {
+    const setSettings = (settings: object) =>
+      inVenue(() => prisma.venue.update({ where: { id: venueId }, data: { settings } }));
+    await addGuest("Ana", "+15551234567", { visitCount: 2 });
+    await addGuest("Ana R", "5551234567", { visitCount: 1 });
+    await addGuest("Bo", "5551234568", {});
+    await addGuest("Cy", "+525551234567", {});
+    expect(await run(true)).toMatchObject({ rewritten: 0, merged: [] });
+
+    await setSettings({
+      profile: {
+        address: {
+          line1: "1 Main St",
+          city: "Austin",
+          region: "TX",
+          postalCode: "78701",
+          country: "US",
+        },
+      },
+    });
+    try {
+      expect(await run(true)).toMatchObject({ rewritten: 1, merged: [expect.anything()] });
+    } finally {
+      await setSettings({});
+    }
+
+    expect(
+      (await guests()).map(({ name, phone, visitCount }) => [name, phone, visitCount])
+    ).toEqual([
+      ["Ana", "+15551234567", 3],
+      ["Bo", "+15551234568", 0],
+      ["Cy", "+525551234567", 0],
+    ]);
+  });
+
   it("keeps revoked agent tokens and writes the combined history", async () => {
     const keep = await inVenue(() =>
       prisma.guest.create({

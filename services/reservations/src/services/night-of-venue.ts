@@ -25,3 +25,18 @@ export function nightOfVenueFields(settings: unknown): {
     ...(note.length > 0 && note.length <= TONIGHT_NOTE_MAX_LENGTH ? { tonightNote: note } : {}),
   };
 }
+
+/** The venue's saved address on one line for emails and calendar entries, or null when it has none. */
+export function venueAddressLine(settings: unknown): string | null {
+  const { address } = nightOfVenueFields(settings);
+  if (!address) return null;
+  return [
+    address.line1,
+    address.line2,
+    address.city,
+    `${address.region} ${address.postalCode}`,
+    address.country,
+  ]
+    .filter(Boolean)
+    .join(", ");
+}

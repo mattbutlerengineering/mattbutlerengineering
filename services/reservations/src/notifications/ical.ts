@@ -10,6 +10,8 @@ export interface IcalEventInput {
   guestEmail: string | null;
   venueName: string;
   venueTimezone: string;
+  /** One-line postal address, added to LOCATION so the calendar entry can give directions. */
+  venueAddress?: string | null;
   /**
    * Optional deliverable organizer address for calendar invites.
    * Deliberately unset by default — the prior hardcoded `noreply@mbe.dev`
@@ -58,6 +60,9 @@ export function generateBookingIcal(input: IcalEventInput, method: IcalMethod): 
   const dtend = icalDateTimeLine("DTEND", input.endTime, input);
 
   const venueName = escapeIcalText(input.venueName);
+  const location = input.venueAddress
+    ? escapeIcalText(`${input.venueName}, ${input.venueAddress}`)
+    : venueName;
   const summary =
     method === "CANCEL" ? `CANCELLED: Reservation at ${venueName}` : `Reservation at ${venueName}`;
 
@@ -79,7 +84,7 @@ export function generateBookingIcal(input: IcalEventInput, method: IcalMethod): 
     dtstart,
     dtend,
     `SUMMARY:${summary}`,
-    `LOCATION:${venueName}`,
+    `LOCATION:${location}`,
     `DESCRIPTION:${description}`,
     `STATUS:${status}`,
     // Only emit ORGANIZER/ATTENDEE when a deliverable organizerEmail is

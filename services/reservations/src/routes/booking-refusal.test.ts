@@ -39,22 +39,47 @@ function capturePublic(refusal: BookingRefusal) {
 
 describe("sendBookingRefusal (STAFF_VIEW, the default)", () => {
   it.each([
-    ["invalid_request", { kind: "invalid_request", detail: "bad" }, 400],
-    ["unavailable", { kind: "unavailable", detail: "taken" }, 409],
-    ["party_does_not_fit", { kind: "party_does_not_fit", detail: "too big" }, 422],
-    ["table_not_in_venue", { kind: "table_not_in_venue" }, 403],
-    ["venue_not_found", { kind: "venue_not_found" }, 404],
-    ["reservation_not_found", { kind: "reservation_not_found" }, 404],
-    ["hold_not_found", { kind: "hold_not_found" }, 404],
-    ["hold_session_mismatch", { kind: "hold_session_mismatch" }, 403],
-    ["hold_expired", { kind: "hold_expired" }, 410],
-    ["member_required", { kind: "member_required" }, 409],
-    ["member_cap_reached", { kind: "member_cap_reached" }, 409],
-    ["member_suspended", { kind: "member_suspended" }, 409],
-  ] as const)("%s answers %d with the shared detail", (_name, refusal, status) => {
+    ["invalid_request", { kind: "invalid_request", detail: "bad" }, 400, "bad"],
+    ["unavailable", { kind: "unavailable", detail: "taken" }, 409, "taken"],
+    ["party_does_not_fit", { kind: "party_does_not_fit", detail: "too big" }, 422, "too big"],
+    [
+      "table_not_in_venue",
+      { kind: "table_not_in_venue" },
+      403,
+      "The requested table does not belong to this venue",
+    ],
+    ["venue_not_found", { kind: "venue_not_found" }, 404, "Venue not found"],
+    ["reservation_not_found", { kind: "reservation_not_found" }, 404, "Reservation not found"],
+    ["hold_not_found", { kind: "hold_not_found" }, 404, "Hold not found"],
+    [
+      "hold_session_mismatch",
+      { kind: "hold_session_mismatch" },
+      403,
+      "Session ID does not match the hold",
+    ],
+    ["hold_expired", { kind: "hold_expired" }, 410, "Hold has expired"],
+    [
+      "member_required",
+      { kind: "member_required" },
+      409,
+      "A valid member link for this email is required to book this time",
+    ],
+    [
+      "member_cap_reached",
+      { kind: "member_cap_reached" },
+      409,
+      "This member has reached the weekly limit for early bookings",
+    ],
+    [
+      "member_suspended",
+      { kind: "member_suspended" },
+      409,
+      "Early booking is paused for this member; please book in the public window",
+    ],
+  ] as const)("%s answers %d with its own detail sentence", (_name, refusal, status, detail) => {
     const out = capture(refusal as BookingRefusal);
     expect(out.status).toBe(status);
-    expect(typeof out.body.detail).toBe("string");
+    expect(out.body.detail).toBe(detail);
   });
 
   it("waitlist_party_not_waiting carries its own problem type", () => {
