@@ -27,6 +27,7 @@ const ANA = {
 } as unknown as Guest;
 
 const auth = { isAuthenticated: true, accessToken: "tok" };
+vi.mock("../../hooks/useGuestUsualTable.js", () => ({ useGuestUsualTable: () => null }));
 vi.mock("@mbe/auth/react", () => ({ useAuth: () => auth }));
 vi.mock("@mbe/sentry/react", () => ({ reportHandledError: vi.fn() }));
 
@@ -86,7 +87,7 @@ function makeTable(overrides: Partial<Table>): Table {
     tableNumber: "1",
     capacity: 2,
     minCovers: 1,
-    maxCovers: 2,
+    maxCovers: null,
     location: null,
     isActive: true,
     priority: 1,

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router";
@@ -168,6 +168,59 @@ describe("CommandPalette deterministic Tier 0 quick commands (#12945)", () => {
     expect(summaryDialog).toHaveTextContent(/2/);
   });
 
+  it("does not count a table staff have blocked as open", async () => {
+    mockApi.tables.list.mockResolvedValue({
+      data: ["t1", "t2", "t3"].map((id) => ({ id, name: id, status: "AVAILABLE", capacity: 4 })),
+    });
+    mockApi.availability.getConfigV2.mockResolvedValue({
+      version: 7,
+      config: {
+        venueServices: [],
+        weeklySchedules: [],
+        weeklyScheduleServices: [],
+        dateExceptions: [],
+        availabilityBlocks: [
+          {
+            id: "blk-1",
+            targetKind: "table",
+            tableIds: ["t2"],
+            startsOn: "2020-01-01",
+            endsOn: null,
+            repeatWeekdays: [],
+            excludedDates: [],
+            window: null,
+            source: "manual",
+          },
+        ],
+        availabilityBlockTables: [],
+      },
+    });
+    const user = userEvent.setup();
+    renderPalette();
+
+    await user.type(screen.getByRole("combobox"), "tonight");
+    await user.click(await screen.findByRole("option", { name: /tonight/i }));
+
+    const dialog = await screen.findByRole("dialog", { name: /tonight's service/i });
+    expect(dialog).toHaveTextContent("Open tables2");
+  });
+
+  it("shows an unknown figure, never 0, for a read that failed (#14460)", async () => {
+    mockApi.briefing.list.mockRejectedValue(new Error("offline"));
+    const user = userEvent.setup();
+    renderPalette();
+
+    await user.type(screen.getByRole("combobox"), "tonight");
+    await user.click(await screen.findByRole("option", { name: /tonight/i }));
+
+    const dialog = await screen.findByRole("dialog", { name: /tonight's service/i });
+    expect(within(dialog).getByLabelText("Covers, unavailable")).toHaveTextContent("—");
+    expect(within(dialog).getByLabelText("Bookings, unavailable")).toHaveTextContent("—");
+    // The reads that worked still show their figure.
+    expect(dialog).toHaveTextContent("Open tables1");
+    expect(dialog).toHaveTextContent("Waiting1");
+  });
+
   it("executes 'clean T4' locally with no delay and without calling /api/gen/agent and confirms via toast", async () => {
     const user = userEvent.setup();
     renderPalette();
@@ -224,6 +277,18 @@ describe("CommandPalette deterministic Tier 0 quick commands (#12945)", () => {
     expect(mockApi.tables.updateStatus.mock.calls).toEqual([["t4", "AVAILABLE"]]);
   });
 
+  it("reads the tables again when the change fails (#14731)", async () => {
+    mockApi.tables.updateStatus.mockRejectedValueOnce(new Error("boom"));
+    const user = userEvent.setup();
+    const { queryClient } = renderPalette();
+    const invalidate = vi.spyOn(queryClient, "invalidateQueries");
+
+    await cleanT4(user);
+    expect(await screen.findByText(/something went wrong/i)).toBeInTheDocument();
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ["tables"] });
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ["reservations"] });
+  });
+
   it("writes nothing when the table is already available", async () => {
     mockApi.tables.list.mockResolvedValue(tableT4("AVAILABLE"));
     const user = userEvent.setup();
@@ -247,6 +312,19 @@ describe("CommandPalette deterministic Tier 0 quick commands (#12945)", () => {
 
     expect(await screen.findByText(/T4 is occupied.*Mark dirty/i)).toBeInTheDocument();
     expect(mockApi.tables.updateStatus).not.toHaveBeenCalled();
+  });
+
+  it("matches a lettered table number case-insensitively, the same as a table name", async () => {
+    mockApi.tables.list.mockResolvedValue({
+      data: [{ id: "tb1", name: "Patio B1", tableNumber: "B1", status: "DIRTY", capacity: 2 }],
+    });
+    const user = userEvent.setup();
+    renderPalette();
+
+    await user.type(screen.getByRole("combobox"), "clean b1");
+    await user.click(await screen.findByRole("option", { name: /clean b1/i }));
+
+    expect(mockApi.tables.updateStatus).toHaveBeenCalledWith("tb1", "READY");
   });
 
   it("fails closed when 'clean Unknown' does not match a venue table with actionable next step", async () => {
@@ -274,6 +352,157 @@ describe("CommandPalette deterministic Tier 0 quick commands (#12945)", () => {
     });
     expect(fetchSpy).not.toHaveBeenCalled();
     expect(await screen.findByText(/Marked Ribeye sold out/i)).toBeInTheDocument();
+  });
+
+  it("finds a dish typed without its accents (#14666)", async () => {
+    const user = userEvent.setup();
+    const items = [{ id: "i9", name: "Crème brûlée", status: "AVAILABLE", priceCents: 900 }];
+    mockApi.menus.getById.mockResolvedValue({
+      id: "m1",
+      name: "Dinner",
+      status: "ACTIVE",
+      sections: [{ id: "s1", name: "Desserts", items }],
+    });
+    renderPalette();
+
+    await user.type(screen.getByRole("combobox"), "86 creme brulee");
+    await user.click(await screen.findByRole("option", { name: /86 creme brulee/i }));
+
+    await waitFor(() =>
+      expect(mockApi.menus.updateItem).toHaveBeenCalledWith("v1", "m1", "s1", "i9", {
+        status: "SOLD_OUT",
+      })
+    );
+  });
+
+  it("takes the dish typed exactly when another differs only by accents (#14666)", async () => {
+    const user = userEvent.setup();
+    const items = [
+      { id: "i1", name: "Rose", status: "AVAILABLE", priceCents: 900 },
+      { id: "i2", name: "Rosé", status: "AVAILABLE", priceCents: 1200 },
+    ];
+    mockApi.menus.getById.mockResolvedValue({
+      id: "m1",
+      name: "Dinner",
+      status: "ACTIVE",
+      sections: [{ id: "s1", name: "Drinks", items }],
+    });
+    renderPalette();
+
+    await user.type(screen.getByRole("combobox"), "86 rosé");
+    await user.click(await screen.findByRole("option", { name: /86 rosé/i }));
+
+    await waitFor(() =>
+      expect(mockApi.menus.updateItem).toHaveBeenCalledWith("v1", "m1", "s1", "i2", {
+        status: "SOLD_OUT",
+      })
+    );
+  });
+
+  it("finds a table typed without its accents (#14666)", async () => {
+    const user = userEvent.setup();
+    mockApi.tables.list.mockResolvedValue({
+      data: [{ id: "t9", name: "Balcón", tableNumber: null, status: "READY" }],
+    });
+    renderPalette();
+
+    await user.type(screen.getByRole("combobox"), "clean balcon");
+    await user.click(await screen.findByRole("option", { name: /clean balcon/i }));
+
+    await waitFor(() =>
+      expect(mockApi.tables.updateStatus).toHaveBeenCalledWith("t9", "AVAILABLE")
+    );
+  });
+
+  describe("a dish on more than one menu (#14732)", () => {
+    const ribeye = (id: string, status = "AVAILABLE") => ({
+      id,
+      name: "Ribeye",
+      status,
+      priceCents: 4800,
+    });
+    const serve = (menus: Record<string, ReturnType<typeof ribeye>[]>) => {
+      const statusOf = (id: string) => (id === "draft" ? "DRAFT" : "ACTIVE");
+      mockApi.menus.list.mockResolvedValue(
+        Object.keys(menus).map((id) => ({ id, name: id, status: statusOf(id) }))
+      );
+      mockApi.menus.getById.mockImplementation(async (_venue: string, id: string) => ({
+        id,
+        name: id,
+        status: statusOf(id),
+        sections: [{ id: `${id}-mains`, name: "Mains", items: menus[id] }],
+      }));
+    };
+    const run = async () => {
+      const user = userEvent.setup();
+      const utils = renderPalette();
+      await user.type(screen.getByRole("combobox"), "86 ribeye");
+      await user.click(await screen.findByRole("option", { name: /86 ribeye/i }));
+      return utils;
+    };
+    const SOLD_OUT = { status: "SOLD_OUT" };
+
+    it("marks it sold out on every menu that shows it", async () => {
+      serve({
+        lunch: [ribeye("i1")],
+        dinner: [ribeye("i2")],
+        archive: [ribeye("i3", "HIDDEN")],
+      });
+      await run();
+
+      expect(await screen.findByText("Marked Ribeye sold out on 2 menus.")).toBeInTheDocument();
+      expect(mockApi.menus.updateItem.mock.calls).toEqual([
+        ["v1", "lunch", "lunch-mains", "i1", SOLD_OUT],
+        ["v1", "dinner", "dinner-mains", "i2", SOLD_OUT],
+      ]);
+    });
+
+    it("leaves a draft menu alone when a live menu has the dish", async () => {
+      serve({ draft: [ribeye("i1"), ribeye("i2")], dinner: [ribeye("i3")] });
+      await run();
+
+      expect(await screen.findByText("Marked Ribeye sold out.")).toBeInTheDocument();
+      expect(mockApi.menus.updateItem.mock.calls).toEqual([
+        ["v1", "dinner", "dinner-mains", "i3", SOLD_OUT],
+      ]);
+    });
+
+    it("takes the live dish spelled with accents over a draft typed exactly (#14744)", async () => {
+      serve({
+        draft: [{ ...ribeye("i1"), name: "Ribeye" }],
+        dinner: [{ ...ribeye("i2"), name: "Ribéye" }],
+      });
+      await run();
+
+      expect(await screen.findByText("Marked Ribéye sold out.")).toBeInTheDocument();
+      expect(mockApi.menus.updateItem.mock.calls).toEqual([
+        ["v1", "dinner", "dinner-mains", "i2", SOLD_OUT],
+      ]);
+    });
+
+    it("still asks when one menu has two dishes of that name", async () => {
+      serve({ lunch: [ribeye("i1")], dinner: [ribeye("i2"), ribeye("i3")] });
+      await run();
+
+      expect(await screen.findByText(/More than one menu item matches/)).toBeInTheDocument();
+      expect(mockApi.menus.updateItem).not.toHaveBeenCalled();
+    });
+
+    it("reads the menus again when only the first menu could be changed", async () => {
+      serve({ lunch: [ribeye("i1")], dinner: [ribeye("i2")] });
+      mockApi.menus.updateItem
+        .mockResolvedValueOnce(ribeye("i1", "SOLD_OUT"))
+        .mockRejectedValueOnce(new Error("boom"));
+      const { queryClient } = renderPalette();
+      const invalidate = vi.spyOn(queryClient, "invalidateQueries");
+      const user = userEvent.setup();
+      await user.type(screen.getByRole("combobox"), "86 ribeye");
+      await user.click(await screen.findByRole("option", { name: /86 ribeye/i }));
+
+      expect(await screen.findByText(/something went wrong/i)).toBeInTheDocument();
+      expect(screen.queryByText(/Marked Ribeye/)).not.toBeInTheDocument();
+      expect(invalidate).toHaveBeenCalled();
+    });
   });
 
   it("refuses hidden menu items when running '86 Secret Soup' without mutating and names next step", async () => {

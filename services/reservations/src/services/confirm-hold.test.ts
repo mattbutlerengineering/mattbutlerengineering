@@ -325,7 +325,13 @@ describe("confirmHold", () => {
         memberEmail: "jane@example.com",
       });
     // reservation.count is the weekly member bookings; findMany the cancelled member bookings.
-    function stubHistory(opts: { weekly: number; lateCancels?: number; noShows?: number }) {
+    function stubHistory(opts: {
+      weekly: number;
+      lateCancels?: number;
+      noShows?: number;
+      closureCancel?: { closureOutcomes: { id: string }[] };
+      editedSince?: { events: { createdAt: Date }[] };
+    }) {
       vi.mocked(prisma.reservationHold.findUnique).mockResolvedValueOnce(memberHold() as never);
       vi.mocked(prisma.guest.findFirst).mockResolvedValueOnce({
         noShowCount: opts.noShows ?? 0,
@@ -338,6 +344,10 @@ describe("confirmHold", () => {
       const early = { startTime: start, updatedAt: new Date(start.getTime() - 48 * 3_600_000) };
       vi.mocked(prisma.reservation.findMany).mockResolvedValueOnce([
         ...Array.from({ length: opts.lateCancels ?? 0 }, () => late),
+        ...(opts.closureCancel
+          ? [{ ...late, cancellationReason: "venue_closure", ...opts.closureCancel }]
+          : []),
+        ...(opts.editedSince ? [{ ...late, ...opts.editedSince }] : []),
         early,
       ] as never);
     }
@@ -354,6 +364,54 @@ describe("confirmHold", () => {
           )
       );
     }
+
+    it.each([
+      ["does not count a booking the venue cancelled for a closure", [{ id: "outcome-1" }], true],
+      ["counts a late cancel where only the reason says venue_closure", [], false],
+    ])("%s", async (_name, closureOutcomes, allowed) => {
+      vi.mocked(prisma.venue.findUnique).mockResolvedValue({
+        id: "venue-1",
+        settings: { autoDepositAfterNoShows: 1 },
+      } as never);
+      stubHistory({ weekly: 0, closureCancel: { closureOutcomes } });
+      if (allowed) stubBook();
+
+      expect((await confirm()).success).toBe(allowed);
+      // A kept or moved booking also has an outcome row; only a cancel outcome is the venue's.
+      expect(prisma.reservation.findMany).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          select: expect.objectContaining({
+            closureOutcomes: { where: { action: "cancel" }, select: { id: true } },
+          }),
+        })
+      );
+    });
+
+    it("judges a cancelled booking staff edited later by when it was cancelled (#14572)", async () => {
+      vi.mocked(prisma.venue.findUnique).mockResolvedValue({
+        id: "venue-1",
+        settings: { autoDepositAfterNoShows: 1 },
+      } as never);
+      stubHistory({
+        weekly: 0,
+        editedSince: { events: [{ createdAt: new Date("2026-11-01T12:00:00Z") }] },
+      });
+      stubBook();
+
+      expect((await confirm()).success).toBe(true);
+      expect(prisma.reservation.findMany).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          select: expect.objectContaining({
+            events: {
+              where: { kind: "cancelled" },
+              orderBy: { createdAt: "desc" },
+              take: 1,
+              select: { createdAt: true },
+            },
+          }),
+        })
+      );
+    });
 
     it("refuses the booking past the venue's weekly cap, leaving the hold", async () => {
       vi.mocked(prisma.venue.findUnique).mockResolvedValue({

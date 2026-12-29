@@ -52,6 +52,12 @@ describe("Autocomplete", () => {
     expect(screen.queryByText("Cherry")).not.toBeInTheDocument();
   });
 
+  it("ignores accents when filtering", async () => {
+    render(<Autocomplete label="City" options={[{ value: "mtl", label: "Montréal" }]} />);
+    await user.type(screen.getByLabelText("City"), "montreal");
+    expect(screen.getByText("Montréal")).toBeInTheDocument();
+  });
+
   it("shows emptyText when no options match", async () => {
     render(<Autocomplete label="Fruit" options={options} emptyText="No fruits found" />);
     const input = screen.getByLabelText("Fruit");
@@ -401,5 +407,32 @@ describe("Autocomplete — caret keys", () => {
       rerender(<Autocomplete label="Street" options={options} disabled />);
       expect(container.querySelector('[class*="lockIcon"]')).not.toBeInTheDocument();
     });
+  });
+});
+
+describe("Autocomplete caller event handlers", () => {
+  const options = [{ value: "a", label: "Alpha" }];
+
+  it("keeps keyboard selection when the caller passes onKeyDown and onFocus", () => {
+    const onKeyDown = vi.fn();
+    const onFocus = vi.fn();
+    const onSelect = vi.fn();
+    render(
+      <Autocomplete
+        label="Item"
+        options={options}
+        onKeyDown={onKeyDown}
+        onFocus={onFocus}
+        onSelect={onSelect}
+      />
+    );
+    const input = screen.getByRole("combobox");
+    fireEvent.focus(input);
+    fireEvent.keyDown(input, { key: "ArrowDown" });
+    fireEvent.keyDown(input, { key: "Enter" });
+
+    expect(onFocus).toHaveBeenCalled();
+    expect(onKeyDown).toHaveBeenCalledTimes(2);
+    expect(onSelect).toHaveBeenCalledWith(options[0]);
   });
 });

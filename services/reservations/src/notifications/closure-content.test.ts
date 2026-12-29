@@ -47,6 +47,28 @@ describe("smsSegments", () => {
   });
 });
 
+describe("a booking after midnight (#14456)", () => {
+  const late: ClosureNoticeContent = {
+    ...base,
+    closureDate: "2026-06-05",
+    startTime: "2026-06-06T04:30:00.000Z", // Saturday 12:30 AM, on Friday's service
+    timezone: "America/New_York",
+  };
+
+  it.each(["cancelled", "moved", "kept"] as const)("%s names the day the guest arrives", (kind) => {
+    const { subject, html } = buildClosureEmail({ ...late, kind });
+    for (const text of [buildClosureSms({ ...late, kind }), subject, html]) {
+      expect(text).toMatch(/Jun(e)? 6/);
+      expect(text).not.toMatch(/Jun(e)? 5/);
+    }
+  });
+
+  it("reopened still names the day the venue had closed", () => {
+    expect(buildClosureSms({ ...late, kind: "reopened" })).toMatch(/Jun 5/);
+    expect(buildClosureEmail({ ...late, kind: "reopened" }).html).toMatch(/Jun(e)? 5/);
+  });
+});
+
 describe("buildClosureSms", () => {
   it.each(["cancelled", "moved", "kept", "reopened"] as const)(
     "%s fits in at most 3 segments with a realistic token",

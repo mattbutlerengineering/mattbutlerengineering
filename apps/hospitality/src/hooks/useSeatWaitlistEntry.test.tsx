@@ -47,7 +47,7 @@ describe("useSeatWaitlistEntry", () => {
     expect(refresh).toHaveBeenCalledTimes(1);
   });
 
-  it("maps any other 409 to table-unavailable", async () => {
+  it("maps any other 409 to table-unavailable and refreshes the stale screen (#14731)", async () => {
     walkIn.mockRejectedValue(problem(409));
     const { result } = renderHook(() => useSeatWaitlistEntry());
     let outcome;
@@ -55,6 +55,7 @@ describe("useSeatWaitlistEntry", () => {
       outcome = await result.current.seat(request);
     });
     expect(outcome).toMatchObject({ kind: "table-unavailable" });
+    expect(refresh).toHaveBeenCalledTimes(1);
   });
 
   it("maps other errors to failed carrying the error, without refreshing", async () => {

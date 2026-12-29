@@ -1,6 +1,7 @@
 import type { TFunction } from "i18next";
 import { addDays } from "@mbe/availability";
 import { formatCalendarDate } from "../../utils/format.js";
+import { findByName } from "../../utils/search-text.js";
 import {
   SERVICE_NAME_MAX_LENGTH,
   WEEK_DISPLAY_ORDER,
@@ -85,8 +86,6 @@ type Errors = Record<string, string>;
 export type HoursServicePatchResult =
   { ok: true; draft: QuickSetupDraft } | { ok: false; errors: Errors };
 
-const sameName = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
-
 function shapeErrors(fields: Record<string, string>, ctx: HoursPatchContext): Errors {
   const errors: Errors = {};
   for (const key of ["opens", "closes", "lastSeating"] as const) {
@@ -120,7 +119,7 @@ function targetOf(
 ): { service: ServiceDraft; isNew: boolean } | { error: string } {
   const named = fields.service?.trim();
   if (named) {
-    const found = current.services.find((s) => sameName(s.name, named));
+    const found = findByName(current.services, named);
     if (found) return { service: found, isNew: false };
     // A lone blank service takes the name: beside it, it would stay unfinished and block Save.
     const [only, ...others] = current.services;

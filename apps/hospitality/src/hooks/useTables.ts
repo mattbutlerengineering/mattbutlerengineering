@@ -2,7 +2,9 @@ import type { Table, TableStatus } from "@mbe/types";
 import type { ListTablesParams } from "@mbe/api-client";
 import { createMutationHook } from "./create-mutation-hook.js";
 import { createQueryHook } from "./create-query-hook.js";
+import { RESERVATIONS_QUERY_KEY } from "./useReservations.js";
 import { fetchRows } from "./fetch-all-pages.js";
+import { compareTableNames } from "../utils/table-order.js";
 
 export const TABLES_QUERY_KEY = "tables" as const;
 
@@ -12,7 +14,11 @@ export interface UseTablesParams extends ListTablesParams {
 
 export const useTables = createQueryHook<Table[], UseTablesParams>({
   key: TABLES_QUERY_KEY,
-  fetcher: (params, api) => fetchRows(params, (page) => api.tables.list(page)),
+  fetcher: async (params, api) => {
+    const rows = await fetchRows(params, (page) => api.tables.list(page));
+    // The API orders names as text, which puts Table 10 before Table 2.
+    return [...rows].sort((a, b) => compareTableNames(a.name, b.name));
+  },
   getEnabled: (params) => Boolean(params?.venueId),
 });
 
@@ -22,5 +28,7 @@ export const useUpdateTableStatus = createMutationHook<
   Table
 >({
   invalidateKeys: [TABLES_QUERY_KEY],
+  // Another host moved the table on, perhaps by seating a booking there.
+  conflictKeys: [TABLES_QUERY_KEY, RESERVATIONS_QUERY_KEY],
   mutationFn: (api, { tableId, status }) => api.tables.updateStatus(tableId, status),
 });

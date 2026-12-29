@@ -1,10 +1,25 @@
 export { todayIn, type ApiClient } from "../lib/gen-tool-helpers.js";
+export { minorDigits, priceText, withPriceTexts } from "../lib/price-text.js";
 
 /** Helpers the chat's tool modules share. */
 
 export const NO_VENUE = {
   error: "No venue is selected. Ask the user to pick a venue in the app, then try again.",
 } as const;
+
+/**
+ * The rows called `typed`, whatever the case. Only when none is, those whose name differs just by
+ * its accents: "Jose" finds "José", and still means "Jose" when both are there (#14592).
+ */
+export function calledBy<T>(typed: string, rows: readonly T[], nameOf: (row: T) => string): T[] {
+  const cased = (text: string) => text.trim().normalize("NFC").toLowerCase();
+  const plain = (text: string) =>
+    cased(text)
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "");
+  const exact = rows.filter((row) => cased(nameOf(row)) === cased(typed));
+  return exact.length > 0 ? exact : rows.filter((row) => plain(nameOf(row)) === plain(typed));
+}
 
 /**
  * Venue-local 24-hour `HH:mm` for an ISO time in `timeZone` (UTC when absent),
@@ -255,7 +270,7 @@ export interface NamedTable {
 /**
  * Resolve a staff reference ("12", "Patio 2") to one table. Tables may have a
  * number, a name, or both, so match in order of precision: number, exact
- * name, then case-insensitive name. More than one match at a step is an
+ * name, then the name whatever its case or accents. More than one match at a step is an
  * error, never a guess: the user confirmed this reference, not a table id.
  */
 export function resolveTable<T extends NamedTable>(
@@ -263,13 +278,18 @@ export function resolveTable<T extends NamedTable>(
   tableRef: string
 ): { table: T } | { error: string } {
   const ref = tableRef.trim();
-  const steps: ReadonlyArray<(t: T) => boolean> = [
-    (t) => t.tableNumber === ref,
-    (t) => t.name === ref,
-    (t) => t.name?.toLowerCase() === ref.toLowerCase(),
+  const steps = [
+    () => tables.filter((t) => t.tableNumber === ref),
+    () => tables.filter((t) => t.name === ref),
+    () =>
+      calledBy(
+        ref,
+        tables.filter((t) => t.name),
+        (t) => t.name ?? ""
+      ),
   ];
   for (const matches of steps) {
-    const found = tables.filter(matches);
+    const found = matches();
     if (found.length === 1) return { table: found[0]! };
     if (found.length > 1) {
       return { error: `Table ${tableRef} is ambiguous in this venue. Ask which table they mean.` };

@@ -95,6 +95,7 @@ function renderPage() {
     { initialEntries: ["/events/evr-1"] }
   );
   render(<RouterProvider router={router} />);
+  return router;
 }
 
 const loaded = (data: EventRequestSummary | null | undefined, over = {}) => ({
@@ -128,6 +129,47 @@ describe("EventRequestDetailPage", () => {
     expect(screen.getByText("1,000 to 2,500")).toBeInTheDocument();
     expect(screen.getByText("Long table by the window")).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "All event requests" })).not.toBeInTheDocument();
+  });
+
+  it("does not offer the builder until the existing proposals have loaded", () => {
+    useEventRequest.mockReturnValue(loaded(request));
+    useEventProposals.mockReturnValue({ data: undefined, isLoading: true, error: null });
+    renderPage();
+
+    expect(screen.getByRole("button", { name: "Build proposal" })).toBeDisabled();
+  });
+
+  it("says the proposals failed to load and offers a retry", async () => {
+    const refetch = vi.fn();
+    useEventRequest.mockReturnValue(loaded(request));
+    useEventProposals.mockReturnValue({
+      data: undefined,
+      isLoading: false,
+      error: new Error("boom"),
+      refetch,
+    });
+    renderPage();
+
+    expect(screen.getByRole("button", { name: "Build proposal" })).toBeDisabled();
+    await userEvent.click(screen.getByRole("button", { name: /retry|try again/i }));
+    expect(refetch).toHaveBeenCalled();
+  });
+
+  it("keeps an open proposal when a refresh fails (#14654)", async () => {
+    const user = userEvent.setup();
+    useEventRequest.mockReturnValue(loaded(request));
+    useEventProposals.mockReturnValue(loaded([] as never));
+    const router = renderPage();
+    await user.click(screen.getByRole("button", { name: "Build proposal" }));
+
+    const refetch = vi.fn();
+    useEventRequest.mockReturnValue(loaded(request, { error: new Error("offline"), refetch }));
+    await act(() => router.navigate("/events/evr-1?again"));
+
+    expect(await screen.findByRole("button", { name: "Retry" })).toBeInTheDocument();
+    expect(screen.getByText("proposal-builder")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Retry" }));
+    expect(refetch).toHaveBeenCalled();
   });
 
   it("opens the proposal builder from Build proposal", async () => {

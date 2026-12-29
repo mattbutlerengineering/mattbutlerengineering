@@ -65,6 +65,7 @@ function makeRecord(
       guestPhone: "+15551234567",
       communicationPreference: "email_only",
       originHost: null,
+      locale: "fr-CA",
       updatedAt: UPDATED_AT,
     },
     venue: {
@@ -141,6 +142,65 @@ describe("timeUpgradeNoticeJobId", () => {
 });
 
 describe("buildTimeUpgradeNoticeContent (DST-safe formatting)", () => {
+  it("keeps the calendar entry in the language the guest booked in (#14727)", () => {
+    const content = buildTimeUpgradeNoticeContent({
+      reservationId: "res-1",
+      venueName: "The Oak Table",
+      venueTimezone: "America/New_York",
+      serviceDate: "2026-06-15",
+      previousStartTime: "2026-06-15T22:00:00.000Z",
+      newStartTime: "2026-06-15T23:00:00.000Z",
+      newEndTime: "2026-06-16T01:00:00.000Z",
+      partySize: 2,
+      guestName: "Ana",
+      guestEmail: "ana@example.com",
+      updatedAt: "2026-06-01T00:00:00.000Z",
+      manageUrl: "https://example.com/manage",
+      locale: "es-MX",
+    });
+    expect(content.ical).toContain("SUMMARY:Reservación en The Oak Table");
+  });
+
+  const localized = (locale: string, guestName: string | null = "Ana") =>
+    buildTimeUpgradeNoticeContent({
+      reservationId: "res-1",
+      venueName: "Tom & Ana",
+      venueTimezone: "America/New_York",
+      serviceDate: "2026-05-31",
+      previousStartTime: "2026-06-01T03:30:00.000Z",
+      newStartTime: "2026-06-01T04:30:00.000Z",
+      newEndTime: "2026-06-01T06:00:00.000Z",
+      partySize: 2,
+      guestName,
+      guestEmail: "ana@example.com",
+      updatedAt: "2026-05-20T00:00:00.000Z",
+      manageUrl: "https://example.com/m?token=t",
+      locale,
+    });
+
+  it("writes the Spanish notice (#14739)", () => {
+    const content = localized("es-MX");
+    expect(content.subject).toBe("Nuevo horario: Tom & Ana, 1 de junio de 2026");
+    expect(content.html).toContain("<h1>El horario de tu reservación cambió</h1>");
+    expect(content.html).toContain("<p>Hola, Ana:</p>");
+    expect(content.html).toContain("<strong>Tom &amp; Ana</strong> para 2 personas");
+    expect(content.html).toContain("11:30 pm GMT-4 (31 de mayo de 2026)");
+    expect(content.smsBody).toBe(
+      "Tom & Ana: tu reservacion del 1 de junio de 2026 (2 personas) cambio de 11:30 pm GMT-4 (31 de mayo de 2026) a 12:30 am GMT-4. Administra: https://example.com/m?token=t"
+    );
+  });
+
+  it("writes the French notice, naming no one when the booking has no name (#14739)", () => {
+    const content = localized("fr-CA", null);
+    expect(content.subject).toBe("Nouvelle heure : Tom & Ana, 1er juin 2026");
+    expect(content.html).toContain("<h1>L'heure de votre réservation a changé</h1>");
+    expect(content.html).toContain("<p>Bonjour,</p>");
+    expect(content.html).toContain("0 h 30 HAE");
+    expect(content.html).not.toMatch(/reservation at|party|previous|calendar|view/i);
+    expect(content.smsBody).toContain("https://example.com/m?token=t");
+    expect(content.smsBody).not.toMatch(/moved|party|Manage/);
+  });
+
   it("formats old and new venue-local times unambiguously across the fall-back DST boundary", () => {
     // 2026-11-01 in America/New_York falls back at 2:00 AM EDT -> 1:00 AM EST.
     // Both instants display 1:30 AM locally; zone abbr disambiguates EDT vs EST.
@@ -178,6 +238,36 @@ describe("buildTimeUpgradeNoticeContent (DST-safe formatting)", () => {
     expect(content.ical).toContain(
       `SEQUENCE:${Math.floor(Date.parse("2026-11-01T03:00:00.000Z") / 1000)}`
     );
+  });
+
+  it("names the day the guest arrives for a time after midnight (#14456)", () => {
+    const move = (previousStartTime: string, newStartTime: string) =>
+      buildTimeUpgradeNoticeContent({
+        reservationId: RES_ID,
+        venueName: "Bistro Noir",
+        venueTimezone: "America/New_York",
+        serviceDate: "2026-06-05",
+        previousStartTime,
+        newStartTime,
+        newEndTime: "2026-06-06T06:30:00.000Z",
+        partySize: 2,
+        guestName: "Grace",
+        guestEmail: "grace@example.com",
+        updatedAt: UPDATED_AT.toISOString(),
+        manageUrl: "https://example.com/hospitality/reservations/manage?token=tok-1",
+      });
+    // 1:00 AM to 12:30 AM, both on Saturday.
+    const late = move("2026-06-06T05:00:00.000Z", "2026-06-06T04:30:00.000Z");
+    for (const text of [late.subject, late.html, late.smsBody]) {
+      expect(text).toContain("June 6, 2026");
+      expect(text).not.toContain("June 5, 2026");
+    }
+    // 12:30 AM on Saturday to 11:30 PM on Friday: each time carries its own day.
+    const earlier = move("2026-06-06T04:30:00.000Z", "2026-06-06T03:30:00.000Z");
+    expect(earlier.subject).toContain("June 5, 2026");
+    for (const text of [earlier.html, earlier.smsBody]) {
+      expect(text).toContain("12:30 AM EDT (June 6, 2026)");
+    }
   });
 
   it("formats EDT times correctly during summer service and escapes HTML", () => {
@@ -238,6 +328,33 @@ describe("deliverTimeUpgradeNotice", () => {
     vi.useRealTimers();
   });
 
+  it("keeps the venue's saved address in the updated calendar entry (#14718)", async () => {
+    const address = {
+      line1: "1 Oak St",
+      city: "Portland",
+      region: "OR",
+      postalCode: "97201",
+      country: "US",
+    };
+    const venue = {
+      id: VENUE_ID,
+      name: "Bistro Noir",
+      ianaTimezone: "America/New_York",
+      settings: { profile: { address } },
+    };
+    const harness = makeDeps(makeRecord({ venue }));
+
+    await deliverTimeUpgradeNotice({ notificationId: NOTIF_ID, venueId: VENUE_ID }, harness.deps, {
+      isFinalAttempt: true,
+    });
+
+    expect(harness.sendEmail).toHaveBeenCalledWith(
+      expect.objectContaining({
+        ical: expect.stringContaining("LOCATION:Bistro Noir\\, 1 Oak St\\, Portland"),
+      })
+    );
+  });
+
   it("delivers via email with provider evidence and idempotency key, then suppresses duplicate retries", async () => {
     const harness = makeDeps(makeRecord());
 
@@ -253,6 +370,7 @@ describe("deliverTimeUpgradeNotice", () => {
         to: "ada@example.com",
         idempotencyKey: `time-upgrade-moved:${AUTH_ID}:email`,
         icalMethod: "REQUEST",
+        ical: expect.stringContaining("SUMMARY:Réservation chez Bistro Noir"),
       })
     );
     expect(harness.sendSms).not.toHaveBeenCalled();
@@ -421,6 +539,23 @@ describe("deliverTimeUpgradeNotice", () => {
     expect(harness.sendEmail).not.toHaveBeenCalled();
     expect(harness.sendSms).not.toHaveBeenCalled();
     expect(harness.getStored()?.status).toBe("CANCELLED");
+  });
+
+  it.each([
+    ["table", { tableId: "table-other" }],
+    ["end time", { endTime: new Date(NEW_END.getTime() + 30 * 60_000) }],
+  ])("still tells the guest when only the %s changed since (#14609)", async (_what, edit) => {
+    const harness = makeDeps(
+      makeRecord({ reservation: { ...makeRecord().reservation!, ...edit } })
+    );
+
+    const result = await deliverTimeUpgradeNotice(
+      { notificationId: NOTIF_ID, venueId: VENUE_ID },
+      harness.deps,
+      { isFinalAttempt: true }
+    );
+
+    expect(result).toEqual({ outcome: "sent", deliveredChannels: ["email"] });
   });
 
   it("fails cleanly without sending when no usable channel remains at send time", async () => {

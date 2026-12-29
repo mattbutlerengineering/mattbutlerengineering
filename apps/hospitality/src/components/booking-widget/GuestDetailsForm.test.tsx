@@ -288,6 +288,15 @@ describe("GuestDetailsForm required contact details", () => {
     expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ phone: "5551234567" }));
   });
 
+  it("sends the name without the spaces autofill left around it (#14476)", () => {
+    const onSubmit = renderWith({ requirePhone: true });
+    fill(/^name/i, " Ada Lovelace ");
+    fill(/^phone/i, "5551234567");
+    submit();
+
+    expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ name: "Ada Lovelace" }));
+  });
+
   it("rejects a whitespace-only phone number when a phone is required", () => {
     const onSubmit = renderWith({ requirePhone: true });
     fill(/^email/i, "jane@example.com");
@@ -915,7 +924,7 @@ describe("GuestDetailsForm", () => {
       mockApi.publicVenue.recognizeGuest.mockResolvedValue({
         recognized: true,
         firstName: "Jane",
-        visitCount: 5,
+        visitCount: 4,
         hasPreferences: false,
       });
 
@@ -929,6 +938,21 @@ describe("GuestDetailsForm", () => {
 
       // Phone is NOT pre-filled from recognition response
       expect((screen.getByTestId("phone") as HTMLInputElement).value).toBe("");
+    });
+
+    it("greets a known guest with no finished visit without a number (#14515)", async () => {
+      mockApi.publicVenue.recognizeGuest.mockResolvedValue({
+        recognized: true,
+        firstName: "Jane",
+        visitCount: 0,
+        hasPreferences: false,
+      });
+
+      render(<GuestDetailsForm {...propsWithSlug} />);
+
+      await triggerRecognition(screen.getByTestId("email"), "jane@example.com");
+
+      expect(screen.getByTestId("recognition-banner")).toHaveTextContent("Welcome back, Jane!");
     });
 
     it("shows preferences badge when hasPreferences is true", async () => {

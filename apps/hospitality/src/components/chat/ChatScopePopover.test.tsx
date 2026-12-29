@@ -9,19 +9,31 @@ vi.mock("../../contexts/VenueContext.js", () => ({
   useVenue: () => ({ selectedVenueId: "v1" }),
 }));
 
+const LEVELS = {
+  reservations: "confirm",
+  availability: "propose",
+  menus: "observe",
+  guests: "confirm",
+  settings: "confirm",
+};
+interface LevelsQuery {
+  data?: typeof LEVELS;
+  isLoading?: boolean;
+  error?: Error;
+  refetch?: () => void;
+}
+const mockUseAgentAutonomy = vi.fn((): LevelsQuery => ({ data: LEVELS }));
 vi.mock("../../hooks/useAgentAutonomy.js", () => ({
-  useAgentAutonomy: () => ({
-    data: {
-      reservations: "confirm",
-      availability: "propose",
-      menus: "observe",
-      guests: "confirm",
-      settings: "confirm",
-    },
-  }),
+  useAgentAutonomy: () => mockUseAgentAutonomy(),
 }));
 
-const mockUseAgentMemoryNotes = vi.fn(() => ({
+interface NotesQuery {
+  data?: { id: string; content: string }[];
+  isLoading: boolean;
+  error?: Error;
+  refetch?: () => void;
+}
+const mockUseAgentMemoryNotes = vi.fn((): NotesQuery => ({
   data: [{ id: "m1", content: "Seat VIPs in booth 4" }],
   isLoading: false,
 }));
@@ -35,6 +47,41 @@ vi.mock("../../hooks/useAgentMemory.js", () => ({
 }));
 
 describe("ChatScopePopover (#13632)", () => {
+  it("says the notes could not be loaded instead of that there are none (#14509)", async () => {
+    const refetch = vi.fn();
+    mockUseAgentMemoryNotes.mockReturnValueOnce({
+      data: undefined,
+      isLoading: false,
+      error: new Error("offline"),
+      refetch,
+    });
+    render(<ChatScopePopover onOpenSettings={vi.fn()} />);
+    expect(screen.getByText("Couldn't load memory notes")).toBeInTheDocument();
+    expect(screen.queryByText("No saved memory notes yet.")).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Retry" }));
+    expect(refetch).toHaveBeenCalled();
+  });
+
+  it("claims no level it could not read (#14707)", async () => {
+    const refetch = vi.fn();
+    mockUseAgentAutonomy.mockReturnValueOnce({ error: new TypeError("Failed to fetch"), refetch });
+    render(<ChatScopePopover onOpenSettings={vi.fn()} />);
+
+    expect(screen.queryByText("Confirm")).toBeNull();
+    expect(screen.getByText(/Couldn't load/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: /retry/i }));
+    expect(refetch).toHaveBeenCalledTimes(1);
+  });
+
+  it("says so when a note could not be deleted (#14694)", async () => {
+    mutateAsync.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+    render(<ChatScopePopover onOpenSettings={vi.fn()} />);
+
+    await userEvent.click(screen.getAllByRole("button", { name: /remove|delete/i })[0]!);
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(/Can't reach/);
+  });
+
   it("does not show the empty-notes message while memory notes are still loading", () => {
     mockUseAgentMemoryNotes.mockReturnValueOnce({ data: [], isLoading: true });
 

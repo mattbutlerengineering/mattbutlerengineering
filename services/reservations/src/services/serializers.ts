@@ -61,6 +61,7 @@ export interface PrismaReservationRow {
   overrideReason?: string | null;
   /** The host the guest booked on (#7892); selected rows predating the column omit it. */
   originHost?: string | null;
+  locale?: string;
   /** Booking channel attribution (#12879); selected rows predating the column omit it. */
   source?: string | null;
   tableId: string;
@@ -167,6 +168,7 @@ export function toReservation(row: PrismaReservationRow): Reservation {
     userId: row.userId,
     overrideReason: row.overrideReason ?? null,
     originHost: row.originHost ?? null,
+    ...(row.locale !== undefined ? { locale: row.locale } : {}),
     source: (row.source as Reservation["source"]) ?? null,
     tableId: row.tableId,
     table: row.table ? toTable(row.table) : undefined,
@@ -183,9 +185,10 @@ export function toReservation(row: PrismaReservationRow): Reservation {
   };
 }
 
-/** IN count of the reservation's first live invite against the party size; null with no live invite. */
+/** IN count across the booking's live invites against the party size; null with no live invite. */
 function toInviteRsvp(row: PrismaReservationRow): Reservation["inviteRsvp"] {
-  const live = row.invites?.find((invite) => invite.revokedAt === null);
-  if (!live) return null;
-  return { in: live.rsvps.filter((r) => r.status === "IN").length, partySize: row.partySize };
+  const live = row.invites?.filter((invite) => invite.revokedAt === null) ?? [];
+  if (live.length === 0) return null;
+  const coming = live.flatMap((invite) => invite.rsvps).filter((r) => r.status === "IN");
+  return { in: coming.length, partySize: row.partySize };
 }

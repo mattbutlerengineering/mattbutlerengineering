@@ -13,7 +13,8 @@ import {
   Text,
 } from "@mattbutlerengineering/rialto";
 import { useVenueFormat } from "../../hooks/useVenueFormat.js";
-import { describeApiError } from "../../lib/describe-api-error.js";
+import { describeGuestApiError } from "../../lib/describe-api-error.js";
+import { mayLoadLater } from "../error-page/load-failure.js";
 import { appUrl } from "../../lib/host-brand.js";
 import { formatSlotAlertWindow } from "./WaitlistJoinView.js";
 import type { BookingWidgetApiClient } from "./PaymentStep.js";
@@ -101,13 +102,13 @@ export function SlotAlertManageView({
 
   const searchHref = bookingSearchUrl(venueSlug);
 
-  const { data, isLoading, error, refetch } = useQuery({
+  const { data, isPending, error, refetch } = useQuery({
     queryKey: ["slotAlertStatus", venueSlug, manageToken],
     queryFn: async (): Promise<SlotAlertStatusView> => {
       try {
         return await api.publicVenue.slotAlertStatus(venueSlug!, manageToken!);
       } catch (err) {
-        if (err instanceof ApiClientError && err.statusCode < 500) {
+        if (!mayLoadLater(err)) {
           throw new ManageSlotAlertLoadError("Invalid link", "invalid");
         }
         throw new ManageSlotAlertLoadError("Unable to load", "error");
@@ -135,7 +136,7 @@ export function SlotAlertManageView({
       } else {
         setActionError({
           title: t("bookingWidget.slotAlert.manage.cancelFailedTitle"),
-          detail: describeApiError(err, t).detail,
+          detail: describeGuestApiError(err, t).detail,
         });
       }
     } finally {
@@ -159,7 +160,7 @@ export function SlotAlertManageView({
       } else {
         setActionError({
           title: t("bookingWidget.slotAlert.manage.declineFailedTitle"),
-          detail: describeApiError(err, t).detail,
+          detail: describeGuestApiError(err, t).detail,
         });
       }
     } finally {
@@ -182,10 +183,13 @@ export function SlotAlertManageView({
     } catch (err) {
       if (err instanceof ApiClientError && err.statusCode === 409) {
         setClaimOutcome({ kind: "already_claimed" });
-      } else if (err instanceof ApiClientError && err.statusCode === 410) {
+      } else if (
+        err instanceof ApiClientError &&
+        (err.statusCode === 410 || err.statusCode === 404)
+      ) {
         setClaimOutcome({ kind: "expired" });
       } else {
-        setClaimOutcome({ kind: "error", message: describeApiError(err, t).detail });
+        setClaimOutcome({ kind: "error", message: describeGuestApiError(err, t).detail });
       }
     } finally {
       setBusyAction(null);
@@ -212,7 +216,7 @@ export function SlotAlertManageView({
     );
   }
 
-  if (isLoading) {
+  if (isPending) {
     return (
       <div className={styles.container}>
         <Heading level={1}>{t("bookingWidget.slotAlert.manage.loading")}</Heading>
@@ -220,8 +224,10 @@ export function SlotAlertManageView({
     );
   }
 
-  if (error || !currentAlert) {
-    const kind: LoadErrorKind = error instanceof ManageSlotAlertLoadError ? error.kind : "invalid";
+  const kind: LoadErrorKind | null =
+    error instanceof ManageSlotAlertLoadError ? error.kind : currentAlert ? null : "invalid";
+  // A refresh that fails for now leaves the offer, and its claim button, on the page.
+  if (!currentAlert || kind === "invalid") {
     if (kind === "error") {
       return (
         <div className={styles.container}>
@@ -256,7 +262,8 @@ export function SlotAlertManageView({
   const windowLabel = formatSlotAlertWindow(
     currentAlert.windowStartMin,
     currentAlert.windowEndMin,
-    t
+    t,
+    format.formatLocalTime
   );
   const offerEnded = claimOutcome?.kind === "already_claimed" || claimOutcome?.kind === "expired";
   const isWaiting = currentAlert.status === "WAITING";
@@ -328,7 +335,7 @@ export function SlotAlertManageView({
       )}
 
       {claimOutcome?.kind === "error" && (
-        <Alert variant="error" title={t("bookingWidget.slotAlert.claimExpiredTitle")}>
+        <Alert variant="error" title={t("bookingWidget.slotAlert.claimFailedTitle")}>
           {claimOutcome.message}
         </Alert>
       )}

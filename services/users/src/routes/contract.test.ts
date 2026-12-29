@@ -132,6 +132,7 @@ describe("User Service API Contract", () => {
       vi.mocked(userService.list).mockResolvedValueOnce({
         data: [mockUser],
         pagination: { page: 1, limit: 10, total: 1, totalPages: 1, hasNext: false, hasPrev: false },
+        stats: { total: 1, verified: 1, newThisMonth: 1 },
       });
 
       const response = await app.inject({

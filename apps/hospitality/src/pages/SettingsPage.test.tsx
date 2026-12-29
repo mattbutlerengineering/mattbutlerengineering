@@ -203,25 +203,6 @@ vi.mock("@mattbutlerengineering/rialto", () => ({
   ),
   Stack: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
   Text: ({ children }: { children: React.ReactNode }) => <span>{children}</span>,
-  Toggle: ({
-    label,
-    checked,
-    onCheckedChange,
-  }: {
-    label?: string;
-    checked?: boolean;
-    onCheckedChange?: (checked: boolean) => void;
-  }) => (
-    <div>
-      <label>{label}</label>
-      <input
-        type="checkbox"
-        data-testid={`toggle-${label}`}
-        checked={checked}
-        onChange={(e) => onCheckedChange?.(e.target.checked)}
-      />
-    </div>
-  ),
 }));
 
 // ── Typed mock factories ─────────────────────────────────────────────────────
@@ -398,11 +379,14 @@ describe("SettingsPage", () => {
     });
   });
 
-  it("renders notifications card after loading", async () => {
+  it("offers no personal email switches, since nothing reads them (#14510)", async () => {
     renderPage();
     await waitFor(() => {
-      expect(screen.getByText("Notifications")).toBeDefined();
+      expect(screen.getByText("Appearance")).toBeDefined();
     });
+    expect(screen.queryByText("Notifications")).toBeNull();
+    expect(screen.queryByText("Email notifications")).toBeNull();
+    expect(screen.queryByText("Marketing emails")).toBeNull();
   });
 
   it("renders sign out button", async () => {
@@ -509,50 +493,6 @@ describe("SettingsPage", () => {
       expect(mockSetTheme).toHaveBeenCalledWith("dark");
       await waitFor(() => {
         expect(mockApiClient.users.updatePreferences).toHaveBeenCalledWith({ theme: "dark" });
-      });
-    });
-  });
-
-  describe("notification toggles", () => {
-    it("calls updatePreferences when email notifications toggled", async () => {
-      mockApiClient.users.updatePreferences.mockResolvedValue({
-        ...defaultUser,
-        preferences: { emailNotifications: false },
-      });
-
-      renderPage();
-
-      await waitFor(() => {
-        expect(screen.getByTestId("toggle-Email notifications")).toBeDefined();
-      });
-
-      fireEvent.click(screen.getByTestId("toggle-Email notifications"));
-
-      await waitFor(() => {
-        expect(mockApiClient.users.updatePreferences).toHaveBeenCalledWith({
-          emailNotifications: false,
-        });
-      });
-    });
-
-    it("calls updatePreferences when marketing emails toggled", async () => {
-      mockApiClient.users.updatePreferences.mockResolvedValue({
-        ...defaultUser,
-        preferences: { marketingEmails: true },
-      });
-
-      renderPage();
-
-      await waitFor(() => {
-        expect(screen.getByTestId("toggle-Marketing emails")).toBeDefined();
-      });
-
-      fireEvent.click(screen.getByTestId("toggle-Marketing emails"));
-
-      await waitFor(() => {
-        expect(mockApiClient.users.updatePreferences).toHaveBeenCalledWith({
-          marketingEmails: true,
-        });
       });
     });
   });

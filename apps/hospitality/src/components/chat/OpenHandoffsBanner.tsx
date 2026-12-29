@@ -134,7 +134,8 @@ export function OpenHandoffsIndicator() {
       t
     ).map((r) => [r.id, r.label])
   );
-  const top = handoffs[0]!;
+  // Newest first, but one that still needs someone comes ahead of one already claimed.
+  const top = handoffs.find((h) => h.status === "open") ?? handoffs[0]!;
   const recipient = displayHandoffRecipient(top.toLabel, top.toUserId, recipientMap, t);
   const detail = top.note || top.summary;
 

@@ -112,6 +112,7 @@ describe("User Routes", () => {
           hasNext: false,
           hasPrev: false,
         },
+        stats: { total: 1, verified: 1, newThisMonth: 1 },
       });
 
       const response = await app.inject({
@@ -138,6 +139,7 @@ describe("User Routes", () => {
           hasNext: false,
           hasPrev: true,
         },
+        stats: { total: 10, verified: 4, newThisMonth: 2 },
       });
 
       await app.inject({
@@ -147,6 +149,33 @@ describe("User Routes", () => {
       });
 
       expect(userService.list).toHaveBeenCalledWith(2, 5);
+    });
+
+    it("includes aggregate stats across every user, not just the returned page", async () => {
+      // A venue with far more users than fit on one page (10): the response
+      // schema must carry `stats` through -- an undeclared field here would
+      // be silently stripped by Fastify's response serializer.
+      vi.mocked(userService.list).mockResolvedValueOnce({
+        data: [mockUser],
+        pagination: {
+          page: 1,
+          limit: 10,
+          total: 237,
+          totalPages: 24,
+          hasNext: true,
+          hasPrev: false,
+        },
+        stats: { total: 237, verified: 7, newThisMonth: 3 },
+      });
+
+      const response = await app.inject({
+        method: "GET",
+        url: "/api/v1/users",
+        headers: { authorization: "Bearer valid-token" },
+      });
+
+      const body = JSON.parse(response.body);
+      expect(body.stats).toEqual({ total: 237, verified: 7, newThisMonth: 3 });
     });
   });
 

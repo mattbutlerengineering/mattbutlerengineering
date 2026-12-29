@@ -137,7 +137,9 @@ export const publicProposalRoutes: FastifyPluginAsync = async (fastify) => {
           .status(400)
           .send(createProblemDetails(400, "Bad Request", "Invalid decline note"));
       }
-      const outcome = await declineProposal(request.params.token, parsed.data.note);
+      const outcome = await declineProposal(request.params.token, parsed.data.note, undefined, {
+        requestChanges: parsed.data.requestChanges,
+      });
       switch (outcome.kind) {
         case "missing":
           return reply
@@ -159,6 +161,8 @@ export const publicProposalRoutes: FastifyPluginAsync = async (fastify) => {
             );
         case "declined":
           return reply.status(200).send({ data: { status: "DECLINED" } });
+        case "changes_requested":
+          return reply.status(200).send({ data: { status: "CHANGES_REQUESTED" } });
       }
     }
   );

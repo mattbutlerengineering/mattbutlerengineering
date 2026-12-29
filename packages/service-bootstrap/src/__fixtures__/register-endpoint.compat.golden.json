@@ -141,7 +141,7 @@
     "configAbsent": true,
     "schemaHeadersAbsent": true,
     "requestSha256": "a4c76234b753bfe3f73a943ce10c9d94e54964c76fb88d97ef63e6dbf0e99d87",
-    "responseSha256": "34bcc2eef08038bce4d4738dc50cabdc00e0393d049ec68544f038b1f69c46f2"
+    "responseSha256": "286da4088a9cee66b62eb454c5b2f02cd7fcfe5d3fb0e43c6e60900bd964d976"
   },
   "guestsEndpoints.listMembers": {
     "method": "GET",
@@ -299,7 +299,7 @@
     "configAbsent": true,
     "schemaHeadersAbsent": true,
     "requestSha256": "72d4590f8420cc8205fa70994cff8f01ff3f1f005b50e76a63213d791a0cdb3f",
-    "responseSha256": "c70d7bf07ca73539e3c8d61153bd5717af913ee166882981e3c7ad1bf0534867"
+    "responseSha256": "d90b3f53129719bbcf5fe201dd8aca4033ba9912f97b3f75bf1e3ba1f088996f"
   },
   "availabilityConfigEndpoints.walkRequest": {
     "method": "GET",
@@ -1102,7 +1102,19 @@
     "configAbsent": true,
     "schemaHeadersAbsent": true,
     "requestSha256": "d7d71d419b582408a051d990f6bd4ed4392e04df63310454de1d0c8366b09598",
-    "responseSha256": "fde8b31997db479b9c16b7cadf9096004a30cab6f6f8cd9891b568a0844a5c06"
+    "responseSha256": "3a18a68cb8a82d739538cec1101ff6ad299b860af4a9747e227c76ede825d318"
+  },
+  "publicAvailabilityEndpoints.hours": {
+    "method": "GET",
+    "url": "/public/v1/venues/:slug/availability/hours",
+    "request": {
+      "params": ["slug"],
+      "querystring": ["from", "to"]
+    },
+    "configAbsent": true,
+    "schemaHeadersAbsent": true,
+    "requestSha256": "b3b81fa875e5327622c9d298fe1b0514e5714539c912485e5c6435508db523d6",
+    "responseSha256": "6938813ce586184bf571b7fc190d7c45a8c222514ab78fbfe0695366283f1c95"
   },
   "publicAvailabilityEndpoints.overflow": {
     "method": "GET",
@@ -1579,11 +1591,11 @@
     "url": "/api/v1/availability/:venueId",
     "request": {
       "params": ["venueId"],
-      "querystring": ["date", "duration", "partySize"]
+      "querystring": ["date", "duration", "excludeReservationId", "partySize"]
     },
     "configAbsent": true,
     "schemaHeadersAbsent": true,
-    "requestSha256": "5591f980ec043d372dfdcb9a58955cd6112701d715c96f41529ec2167ade4b61",
+    "requestSha256": "bdf07cb78df041ce3700a615850e888c9858a5aaecf5d4784b7cdc55cdb17e70",
     "responseSha256": "73e26d980f11fbb5a8f7bab0449a8913f77600250e264e952ffbe6492ee51bc9"
   },
   "availabilityEndpoints.dates": {
@@ -1591,11 +1603,11 @@
     "url": "/api/v1/availability/:venueId/dates",
     "request": {
       "params": ["venueId"],
-      "querystring": ["endDate", "partySize", "startDate"]
+      "querystring": ["endDate", "excludeReservationId", "partySize", "startDate"]
     },
     "configAbsent": true,
     "schemaHeadersAbsent": true,
-    "requestSha256": "62193adc2d58f63b2bf08b391e80ccb60428994cd751be5b6256c225c553eddb",
+    "requestSha256": "49c165ab2165cabfcebdd70e8658e0b2e34352b5485160a493bff16edc96f30f",
     "responseSha256": "1e0cd06678d2773490334fcd3d3b3217995e2fdef20d842b25e1c2ea7cbd9145"
   },
   "holdEndpoints.create": {

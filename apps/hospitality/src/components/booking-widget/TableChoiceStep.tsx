@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button, Text } from "@mattbutlerengineering/rialto";
 import type { PublicTableMapTable } from "@mbe/api-client";
@@ -8,7 +8,6 @@ import styles from "./TableChoiceStep.module.css";
 
 export interface TableChoiceStepProps {
   tables: PublicTableMapTable[];
-  partySize: number;
   /** Lost-race message shown above the list; null when there is none. */
   notice: string | null;
   /** A confirmed table's id, or null for "Any table". */
@@ -27,7 +26,12 @@ const clamp = (index: number, length: number) => {
 };
 
 const hasUpgradeFee = (table: PublicTableMapTable) => (table.upgradeFeeCents ?? 0) > 0;
+/** The server marks a table available only when it is free and takes this party. */
+const canChoose = (table: PublicTableMapTable) => table.available;
 const hasMinimumSpend = (table: PublicTableMapTable) => (table.minimumSpendCents ?? 0) > 0;
+
+/** The largest party the table takes: its usual seats can be fewer than the guest's party. */
+const mostSeats = (table: PublicTableMapTable) => table.maxCovers ?? table.capacity;
 
 /**
  * Optional "Choose your table" step: "Any table" is explicitly free and one tap away, while
@@ -36,7 +40,6 @@ const hasMinimumSpend = (table: PublicTableMapTable) => (table.minimumSpendCents
  */
 export function TableChoiceStep({
   tables,
-  partySize,
   notice,
   onChoose,
   busy,
@@ -45,11 +48,7 @@ export function TableChoiceStep({
 }: TableChoiceStepProps) {
   const { t } = useTranslation();
   const { formatMoney } = useVenueFormat(venue);
-  const fits = useCallback(
-    (table: PublicTableMapTable) => table.available && table.capacity >= partySize,
-    [partySize]
-  );
-  const choices = useMemo(() => tables.filter(fits), [tables, fits]);
+  const choices = useMemo(() => tables.filter(canChoose), [tables]);
   const anyTablePriced = choices.some((table) => hasUpgradeFee(table) || hasMinimumSpend(table));
   const itemRefsRef = useRef<Map<number, HTMLButtonElement>>(new Map());
   const pendingFocusRef = useRef(false);
@@ -133,7 +132,7 @@ export function TableChoiceStep({
       </Button>
       <TableMap
         tables={tables}
-        fits={fits}
+        fits={canChoose}
         selectedTableId={selectedTable?.id ?? null}
         onChoose={busy ? () => {} : previewTable}
       />
@@ -149,7 +148,7 @@ export function TableChoiceStep({
               {selectedTable.name}
             </Text>
             <Text as="span" className={styles.meta}>
-              {t("bookingWidget.tableChoice.seats", { count: selectedTable.capacity })}
+              {t("bookingWidget.tableChoice.seats", { count: mostSeats(selectedTable) })}
             </Text>
           </div>
           {selectedTable.features.length > 0 && (
@@ -227,7 +226,7 @@ export function TableChoiceStep({
                   {table.name}
                 </Text>
                 <Text as="span" className={styles.meta}>
-                  {t("bookingWidget.tableChoice.seats", { count: table.capacity })}
+                  {t("bookingWidget.tableChoice.seats", { count: mostSeats(table) })}
                   {table.features.length > 0
                     ? ` · ${table.features
                         .map((feature) =>

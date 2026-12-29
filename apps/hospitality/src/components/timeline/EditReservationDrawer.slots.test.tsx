@@ -55,17 +55,17 @@ const free = (id: string, name: string) => ({
   maxCovers: 4,
 });
 
-// 18:00 is absent: the engine counts the reservation's own booking against it.
+// 18:00 is absent: the engine no longer offers the reservation's own time.
 const SLOTS = [
   { time: "2026-05-14T17:00:00.000Z", available: true, tables: [free("table-2", "Table 2")] },
   { time: "2026-05-14T17:30:00.000Z", available: false, tables: [] },
   { time: "2026-05-14T18:30:00.000Z", available: true, tables: [free("table-2", "Table 2")] },
 ] as unknown as TimeSlot[];
 
-function renderDrawer() {
+function renderDrawer(over: Partial<Reservation> = {}) {
   return render(
     <EditReservationDrawer
-      reservation={reservation}
+      reservation={{ ...reservation, ...over }}
       tables={tables}
       onSave={vi.fn().mockResolvedValue(undefined)}
       onClose={vi.fn()}
@@ -89,6 +89,15 @@ describe("EditReservationDrawer valid-only inputs", () => {
     await waitFor(() =>
       expect(getTimeSlots).toHaveBeenCalledWith(
         expect.objectContaining({ venueId: "venue-1", date: "2026-05-14", partySize: 4 })
+      )
+    );
+  });
+
+  it("asks for the slots as if this booking had moved (#14525)", async () => {
+    renderDrawer();
+    await waitFor(() =>
+      expect(getTimeSlots).toHaveBeenCalledWith(
+        expect.objectContaining({ excludeReservationId: "res-1" })
       )
     );
   });

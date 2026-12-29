@@ -20,6 +20,7 @@ const waitlistService = {
   getById: vi.fn(),
   withLiveEstimates: vi.fn(),
   isLeftOver: vi.fn().mockResolvedValue(false),
+  isPaused: vi.fn().mockResolvedValue(false),
   seat: vi.fn(),
   cancel: vi.fn(),
   expire: vi.fn(),
@@ -133,6 +134,36 @@ describe("POST /public/v1/venues/:slug/waitlist", () => {
     };
     expect(body.data.position).toBe(4);
     expect(body.data.estimatedWaitMinutes).toBe(45);
+  });
+
+  it("stores the form's language and texts the guest in it (#14763)", async () => {
+    vi.mocked(waitlistService.create).mockResolvedValue({ ...mockEntry, locale: "fr-CA" } as never);
+
+    const res = await app.inject({
+      method: "POST",
+      url: "/public/v1/venues/the-oak-table/waitlist",
+      payload: { ...validPayload, locale: "fr-CA" },
+    });
+
+    expect(res.statusCode).toBe(201);
+    expect(waitlistService.create).toHaveBeenCalledWith(
+      expect.objectContaining({ locale: "fr-CA" })
+    );
+    expect(app.waitlistNotifier.notifyAdded).toHaveBeenCalledWith(
+      expect.objectContaining({ locale: "fr-CA" })
+    );
+  });
+
+  it("refuses to join a paused waitlist, and says why (#14447)", async () => {
+    vi.mocked(waitlistService.isPaused).mockResolvedValueOnce(true);
+    const res = await app.inject({
+      method: "POST",
+      url: "/public/v1/venues/the-oak-table/waitlist",
+      payload: validPayload,
+    });
+    expect(res.statusCode).toBe(409);
+    expect(res.json().detail).toContain("waitlist is closed");
+    expect(waitlistService.create).not.toHaveBeenCalled();
   });
 
   it("returns a null estimate (not 0) when the entry has none, and still matches the shared schema", async () => {

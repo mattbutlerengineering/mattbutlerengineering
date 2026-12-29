@@ -12,12 +12,19 @@ export type UndoSnapshot =
       readonly tableId: string;
       readonly previousStatus: TableStatus;
       readonly newStatus: TableStatus;
+      /** The table's `updatedAt` after the write: a full turn can end on the same status. */
+      readonly writtenAt?: string | undefined;
     }
   | {
       readonly kind: "modify_reservation";
       readonly reservationId: string;
       /** Exact inverse patch for `api.reservations.update(reservationId, previous)`. */
       readonly previous: Readonly<Record<string, unknown>>;
+      /**
+       * The booking's status after the write, and what it left in the fields of `previous`;
+       * anything else there now is a newer change.
+       */
+      readonly written: Readonly<Record<string, unknown>>;
     };
 
 export interface UndoTokenRecord {

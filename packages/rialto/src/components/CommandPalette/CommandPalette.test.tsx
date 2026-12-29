@@ -419,6 +419,12 @@ describe("CommandPalette", () => {
 });
 
 describe("rankCommandMatch", () => {
+  it("ignores accents, on either side", () => {
+    expect(rankCommandMatch("Événements", "evenements")).toBe(0);
+    expect(rankCommandMatch("Ouvrir José", "jose")).toBe(1);
+    expect(rankCommandMatch("Jose", "josé")).toBe(0);
+  });
+
   it("returns 0 when the label starts with the query", () => {
     expect(rankCommandMatch("New File", "new")).toBe(0);
     expect(rankCommandMatch("Walk-in guest", "walk")).toBe(0);

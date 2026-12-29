@@ -4,6 +4,7 @@ import { Alert, Button, Dialog, Select, Stack } from "@mattbutlerengineering/ria
 import type { AvailabilityConfigV2State, DateException } from "@mbe/types";
 import { useAvailabilityUndo } from "../../hooks/useAvailabilityUndo.js";
 import { useSaveAvailabilityConfigV2 } from "../../hooks/useAvailabilityV2.js";
+import { useVenueFormat } from "../../hooks/useVenueFormat.js";
 import { describeApiError } from "../../lib/describe-api-error.js";
 import { scheduleNameText } from "./day-summary.js";
 import styles from "./ScheduleFormParts.module.css";
@@ -25,6 +26,7 @@ export interface UseScheduleDialogProps {
 export function UseScheduleDialog(props: UseScheduleDialogProps) {
   const { open, venueId, state, dates, onClose, onFinished } = props;
   const { t } = useTranslation();
+  const format = useVenueFormat();
   const offerUndo = useAvailabilityUndo();
   const saveV2 = useSaveAvailabilityConfigV2();
   const schedules = useMemo(
@@ -38,7 +40,13 @@ export function UseScheduleDialog(props: UseScheduleDialogProps) {
 
   const oneDate = dates.length === 1 && dates[0] ? dates[0] : null;
   const title = oneDate
-    ? t("availability.selection.use.titleScheduleOne", { date: oneDate })
+    ? t("availability.selection.use.titleScheduleOne", {
+        date: format.formatCalendarDate(oneDate, {
+          weekday: "long",
+          month: "long",
+          day: "numeric",
+        }),
+      })
     : t("availability.selection.use.titleSchedule");
 
   const close = () => {

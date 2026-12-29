@@ -4,7 +4,11 @@ import { Button, Dialog, Select, TextArea, Stack, Text } from "@mattbutlerengine
 import type { CancellationQuote } from "../../hooks/useCancellationQuote.js";
 import { ErrorRetryBanner } from "../ErrorRetryBanner.js";
 import { UNLESS_COVERED, useFocusAfter } from "../../hooks/useFocusAfter.js";
-import { describeApiError, type ApiErrorDescription } from "../../lib/describe-api-error.js";
+import {
+  describeApiError,
+  describeGuestApiError,
+  type ApiErrorDescription,
+} from "../../lib/describe-api-error.js";
 import styles from "./CancelReservationDialog.module.css";
 
 interface CancelReservationDialogProps {
@@ -15,6 +19,12 @@ interface CancelReservationDialogProps {
   onClose: () => void;
   /** Fee quote (evaluated fee + display label). When provided, shows the fee before confirm. */
   quote?: CancellationQuote | null;
+  /** One table of a Big Table event: the deposit covers the event, so no fee is quoted (#14702). */
+  isEventTable?: boolean;
+  /** The event's own deposit, formatted, when this table is the one it is recorded on. */
+  eventDepositLabel?: string | null;
+  /** A deposit was paid but the terms could not be read: warn, since a fee may still be kept. */
+  isFeeUnknown?: boolean;
   /** `guest` (manage-reservation page) hides the staff reason select and records `guest_cancelled`. */
   variant?: "staff" | "guest";
 }
@@ -38,6 +48,9 @@ export function CancelReservationDialog({
   onConfirm,
   onClose,
   quote,
+  isEventTable = false,
+  eventDepositLabel,
+  isFeeUnknown = false,
   variant = "staff",
 }: CancelReservationDialogProps) {
   const { t } = useTranslation();
@@ -69,7 +82,7 @@ export function CancelReservationDialog({
     try {
       await onConfirm(reason, note);
     } catch (err) {
-      setFailure(describeApiError(err));
+      setFailure(variant === "guest" ? describeGuestApiError(err, t) : describeApiError(err));
       if (confirmRef.current)
         focusAfter({ kind: "element", element: confirmRef.current }, UNLESS_COVERED);
     } finally {
@@ -108,12 +121,31 @@ export function CancelReservationDialog({
           />
         </Text>
 
-        {quote && (
+        {isEventTable && (
+          <div className={styles.feeBanner}>
+            <Stack gap="xs">
+              <Text variant="caption">{t("timeline.cancel.eventTable")}</Text>
+              {eventDepositLabel && (
+                <Text variant="caption">
+                  {t("timeline.cancel.eventDeposit", { amount: eventDepositLabel })}
+                </Text>
+              )}
+            </Stack>
+          </div>
+        )}
+
+        {quote && !isEventTable && (
           <div
             className={`${styles.feeBanner} ${quote.fee.feeType !== "none" ? styles.feeBannerWarning : ""}`}
             data-testid="cancellation-fee-banner"
           >
             <Text variant="caption">{quote.label}</Text>
+          </div>
+        )}
+
+        {!quote && isFeeUnknown && (
+          <div className={`${styles.feeBanner} ${styles.feeBannerWarning}`}>
+            <Text variant="caption">{t("timeline.cancel.feeUnknown")}</Text>
           </div>
         )}
 

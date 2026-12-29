@@ -99,8 +99,8 @@ describe("GET /public/v1/venues/:slug/table-map", () => {
       isActive: true,
       layoutJson: { secret: "layout" },
       tables: [
-        planTable("t1", { upgradeFeeCents: 2500, minimumSpendCents: 15000 }),
-        planTable("t2", { features: [] }),
+        planTable("t1", { upgradeFeeCents: 2500, minimumSpendCents: 15000, maxCovers: 6 }),
+        planTable("t2", { features: [], maxCovers: null }),
         planTable("t3", { isActive: false }),
       ],
     } as never);
@@ -119,6 +119,7 @@ describe("GET /public/v1/venues/:slug/table-map", () => {
             name: "Table t1",
             shapeMetadata: shape,
             capacity: 4,
+            maxCovers: 6,
             features: ["window"],
             upgradeFeeCents: 2500,
             minimumSpendCents: 15000,
@@ -129,6 +130,7 @@ describe("GET /public/v1/venues/:slug/table-map", () => {
             name: "Table t2",
             shapeMetadata: shape,
             capacity: 4,
+            maxCovers: 4,
             features: [],
             upgradeFeeCents: null,
             minimumSpendCents: null,

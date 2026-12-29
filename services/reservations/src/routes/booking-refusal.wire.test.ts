@@ -43,7 +43,11 @@ vi.mock("../services/current-service-day.js", () => ({
   currentServiceDay: vi.fn().mockResolvedValue("2026-05-05"),
 }));
 vi.mock("../services/availability.js", () => ({
-  availabilityService: { fetchConflictData: vi.fn(), findBestTable: vi.fn() },
+  availabilityService: {
+    fetchConflictData: vi.fn(),
+    findBestTable: vi.fn(),
+    turnMinutes: vi.fn().mockResolvedValue(90),
+  },
 }));
 vi.mock("../services/guest-reliability.js", async (importOriginal) => ({
   ...(await importOriginal<object>()),
@@ -262,7 +266,7 @@ describe("POST /api/v1/reservations/walk-in", () => {
   });
 
   it.each([
-    ["CONFLICT", "overlap", "Table is not available"],
+    ["CONFLICT", "overlap", "This table is not available for that long. Pick another table."],
     ["PACING_EXCEEDED", "Pacing limit reached", "Pacing limit reached"],
   ])("409 for a %s pre-check", async (code, message, detail) => {
     precheckRefuses(code, message);
@@ -273,7 +277,11 @@ describe("POST /api/v1/reservations/walk-in", () => {
     slotRefuses({ code: "CONFLICT", message: "overlap" });
     expect(await walkIn()).toEqual({
       status: 409,
-      body: problem(409, "Conflict", "Table is not available"),
+      body: problem(
+        409,
+        "Conflict",
+        "This table is not available for that long. Pick another table."
+      ),
     });
   });
 

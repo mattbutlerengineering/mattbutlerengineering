@@ -4,7 +4,13 @@ import { Button, Heading, Text } from "@mattbutlerengineering/rialto";
 import type { OperatingHours, VenueProfile } from "@mbe/types";
 import { useVenueFormat } from "../../hooks/useVenueFormat.js";
 import { directionsUrl } from "./directionsUrl.js";
-import { getLocalDate, getLocalWeekday, getOpenStatus, type DateOverrides } from "./openNow.js";
+import {
+  getLocalDate,
+  getLocalWeekday,
+  getOpenStatus,
+  wallTime,
+  type DateOverrides,
+} from "./openNow.js";
 import styles from "./VenueHero.module.css";
 
 const WEEK = [
@@ -22,8 +28,11 @@ export interface VenueHeroProps {
   profile?: VenueProfile;
   operatingHours: OperatingHours | null;
   ianaTimezone: string;
-  /** Dates that differ from the weekly hours: `null` is closed all day. */
-  dateOverrides?: DateOverrides;
+  /**
+   * The hours each date really has, which win over the weekly ones. Null while they are not known:
+   * nothing is said about today, since the venue may be closed on a day the week says open.
+   */
+  dateOverrides?: DateOverrides | null;
   /** Clock for the open-now chip; tests pin it. */
   now?: Date;
 }
@@ -76,7 +85,7 @@ export function VenueHero({
   if (identity.length === 0 && !description && !hasHours && !address && !website) return null;
 
   let status: string | null = null;
-  if (hasHours) {
+  if (hasHours && dateOverrides) {
     const open = getOpenStatus(operatingHours, ianaTimezone, clock, dateOverrides);
     if (open.state === "open") {
       status = t("publicBooking.venue.status.open", {
@@ -99,16 +108,27 @@ export function VenueHero({
   }
 
   let todayHoursText: string | null = null;
-  if (hasHours) {
+  if (hasHours && dateOverrides) {
     const today = getLocalWeekday(clock, ianaTimezone);
     if (today) {
       const todaySchedule = operatingHours[today];
       const date = getLocalDate(clock, ianaTimezone);
-      const closedToday = date !== null && dateOverrides[date] === null;
-      const todayClosed = closedToday || !todaySchedule || todaySchedule.closed === true;
-      todayHoursText = todayClosed
-        ? t("publicBooking.venue.closed")
-        : `${format.formatLocalTime(todaySchedule.open)} – ${format.formatLocalTime(todaySchedule.close)}`;
+      const weekly =
+        todaySchedule && todaySchedule.closed !== true
+          ? [{ open: todaySchedule.open, close: todaySchedule.close }]
+          : [];
+      const real = date === null ? undefined : dateOverrides[date];
+      const hoursToday =
+        real?.map(({ from, to }) => ({ open: wallTime(from), close: wallTime(to) })) ?? weekly;
+      todayHoursText =
+        hoursToday.length === 0
+          ? t("publicBooking.venue.closed")
+          : hoursToday
+              .map(
+                ({ open, close }) =>
+                  `${format.formatLocalTime(open)} – ${format.formatLocalTime(close)}`
+              )
+              .join(", ");
     }
   }
 

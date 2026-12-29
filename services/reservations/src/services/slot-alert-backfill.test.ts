@@ -28,6 +28,7 @@ vi.mock("./database.js", () => ({
   prisma: {
     slotAlert: slotAlertTable,
     venue: { findUnique: vi.fn() },
+    table: { findUnique: vi.fn() },
     reservationHold: { findUnique: vi.fn() },
   },
 }));
@@ -72,6 +73,7 @@ function makeInMemoryStore(initial: SlotAlertRecord[] = []): SlotAlertStore & {
         guestName: data.guestName,
         guestPhone: data.guestPhone,
         guestEmail: data.guestEmail,
+        ...(data.locale ? { locale: data.locale } : {}),
         status: "WAITING",
         claimToken: null,
         holdId: null,
@@ -294,6 +296,14 @@ describe("matchesSlotAlert & findMatchingSlotAlerts", () => {
     ).toBe(false);
   });
 
+  it("counts after-midnight slots (past 1440) only for a window that runs to the end of the day (#14638)", () => {
+    const toEnd = makeAlert({ windowStartMin: 1080, windowEndMin: 1440 });
+    const evening = makeAlert({ windowStartMin: 1080, windowEndMin: 1200 });
+    const slot = { date: "2026-07-18", slotMin: 1440 + 30, capacity: 4 };
+    expect(matchesSlotAlert(toEnd, slot)).toBe(true);
+    expect(matchesSlotAlert(evening, slot)).toBe(false);
+  });
+
   it("returns matches ordered FIFO by createdAt ascending", () => {
     const later = makeAlert({ id: "a2", createdAt: new Date("2026-07-10T12:00:00Z") });
     const earlier = makeAlert({ id: "a1", createdAt: new Date("2026-07-10T09:00:00Z") });
@@ -389,7 +399,7 @@ describe("createSlotAlertService", () => {
         slug: "the-oak-table",
         ianaTimezone,
       }),
-      getTableCapacity: vi.fn().mockResolvedValue(4),
+      getTableMaxCovers: vi.fn().mockResolvedValue(4),
       createHold,
       getHoldById: async (id) => holds.get(id) ?? null,
       peekHold: async (id): Promise<PeekedHoldSlot | null> => {
@@ -574,10 +584,66 @@ describe("createSlotAlertService", () => {
     expect(res.matched).toBe(true);
     expect(sendSms).toHaveBeenCalledWith(
       expect.objectContaining({
-        body: expect.stringContaining("7:00 PM"),
+        body: expect.stringContaining("on Saturday, July 18, 2026 at 7:00 PM"),
+      })
+    );
+    expect(sendEmail).toHaveBeenCalledWith(
+      expect.objectContaining({
+        html: expect.stringContaining("on Saturday, July 18, 2026 at 7:00 PM"),
       })
     );
   });
+
+  it.each([
+    [
+      "es-MX",
+      "Se liberó una mesa en The Oak Table",
+      [
+        "Hola, ",
+        "mesa para 4 personas",
+        "sábado, 18 de julio de 2026, 7:00 pm",
+        "Reservar la mesa",
+      ],
+      "The Oak Table: hay una mesa libre para 4 personas, sabado, 18 de julio de 2026, 7:00 pm.",
+    ],
+    [
+      "fr-CA",
+      "Une table vient de se libérer chez The Oak Table",
+      ["Bonjour ", "pour 4 personnes", "samedi 18 juillet 2026 à 19 h 00", "Réserver la table"],
+      "The Oak Table : une table pour 4 personnes s'est libérée, samedi 18 juillet 2026 à 19 h 00.",
+    ],
+  ])(
+    "stores a %s guest's language and writes the offer in it (#14763)",
+    async (locale, subject, inEmail, sms) => {
+      const store = makeInMemoryStore();
+      const service = buildService(store, { ianaTimezone: "America/New_York" });
+      await service.createAlert("venue-1", {
+        date: "2026-07-18",
+        windowStartMin: 1080,
+        windowEndMin: 1200,
+        partySize: 4,
+        guestName: "Ana",
+        guestPhone: "+15550001111",
+        guestEmail: "ana@example.com",
+        notificationConsentAt: "2026-07-10T12:00:00.000Z",
+        locale,
+      });
+      expect([...store.rows.values()][0]?.locale).toBe(locale);
+
+      await service.backfillCancelledReservation({
+        venueId: "venue-1",
+        date: "2026-07-18",
+        startTime: "2026-07-18T23:00:00.000Z",
+        tableId: "table-7",
+        partySize: 4,
+      });
+
+      const email = sendEmail.mock.calls[0]![0] as { subject: string; html: string };
+      expect(email.subject).toBe(subject);
+      for (const text of inEmail) expect(email.html).toContain(text);
+      expect(sendSms.mock.calls[0]![0].body).toContain(sms);
+    }
+  );
 
   const freedSlot = {
     venueId: "venue-1",
@@ -1169,16 +1235,59 @@ describe("createSlotAlertService", () => {
     if (dup.ok) expect(dup.manageToken).toBeUndefined();
   });
 
+  it("offers a 12:30 AM table of the same service to an alert running to the end of the day, naming the day the guest arrives (#14638)", async () => {
+    const alert = makeAlert({
+      id: "alert-late",
+      date: "2026-07-17",
+      windowStartMin: 18 * 60,
+      windowEndMin: 1440,
+    });
+    const store = makeInMemoryStore([alert]);
+    const service = buildService(store);
+    // Friday service 2026-07-17; the freed table is Saturday 00:30 UTC, after midnight.
+    const res = await service.backfillCancelledReservation(
+      {
+        venueId: "venue-1",
+        date: "2026-07-17",
+        startTime: "2026-07-18T00:30:00.000Z",
+        tableId: "table-7",
+        partySize: 4,
+      },
+      new Date("2026-07-18T00:10:00.000Z")
+    );
+    expect(res.matched).toBe(true);
+    expect(sendSms).toHaveBeenCalledWith(
+      expect.objectContaining({
+        body: expect.stringContaining("on Saturday, July 18, 2026 at 12:30 AM"),
+      })
+    );
+  });
+
+  it("keeps an alert for the previous service date claimable after midnight (#14638)", async () => {
+    const alert = makeAlert({
+      id: "alert-keep",
+      date: "2026-07-17",
+      windowStartMin: 18 * 60,
+      windowEndMin: 1440,
+    });
+    const store = makeInMemoryStore([alert]);
+    const service = buildService(store);
+    await service.expireAndCascade("venue-1", new Date("2026-07-18T00:10:00.000Z"));
+    expect(store.rows.get("alert-keep")?.status).toBe("WAITING");
+    await service.expireAndCascade("venue-1", new Date("2026-07-19T00:10:00.000Z"));
+    expect(store.rows.get("alert-keep")?.status).toBe("EXPIRED");
+  });
+
   it("expires stale WAITING alerts for past service dates and never offers them (#13626)", async () => {
-    const stale = makeAlert({ id: "alert-stale", date: "2026-07-14" });
+    const stale = makeAlert({ id: "alert-stale", date: "2026-07-13" });
     const future = makeAlert({ id: "alert-future", date: "2026-07-18" });
     const store = makeInMemoryStore([stale, future]);
     const service = buildService(store);
 
     const res = await service.backfillSlot({
       venueId: "venue-1",
-      date: "2026-07-14",
-      startTime: "2026-07-14T19:00:00.000Z",
+      date: "2026-07-13",
+      startTime: "2026-07-13T19:00:00.000Z",
       tableId: "table-7",
       capacity: 4,
     });
@@ -1687,6 +1796,33 @@ describe("createDefaultSlotAlertService without a configured email provider (#14
     expect(createHold).not.toHaveBeenCalled();
     expect(sendClosureEmail).not.toHaveBeenCalled();
   });
+
+  it.each([
+    { maxCovers: 5, matched: true },
+    { maxCovers: null, matched: false },
+  ])(
+    "matches a freed 4-top with maxCovers $maxCovers to a party of 5: $matched (#14485)",
+    async ({ maxCovers, matched }) => {
+      arrange();
+      slotAlertTable.findMany.mockResolvedValue([makeAlert({ guestPhone: null, partySize: 5 })]);
+      vi.mocked(prisma.table.findUnique).mockResolvedValue({ capacity: 4, maxCovers } as never);
+      const service = createDefaultSlotAlertService({
+        dispatcher: {
+          emailEnabled: true,
+          smsEnabled: false,
+          sendClosureEmail: vi.fn().mockResolvedValue(undefined),
+          sendClosureSms: vi.fn(),
+        },
+      });
+
+      const res = await service.backfillCancelledReservation(
+        { ...freed, tableId: "table-7", partySize: 2 },
+        at
+      );
+
+      expect(res.matched).toBe(matched);
+    }
+  );
 
   it("offers by email when the provider is configured", async () => {
     arrange();

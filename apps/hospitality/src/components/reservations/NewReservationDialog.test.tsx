@@ -11,6 +11,13 @@ import enUS from "../../i18n/catalogs/en-US.json";
 
 // These suites test the form itself; the Fill with chat toggle is for signed-in staff, so they
 // render signed out (the chat has its own suite, NewReservationDialog.chat.test.tsx).
+const usualTable = vi.hoisted(() => ({ current: null as string | null, askedFor: vi.fn() }));
+vi.mock("../../hooks/useGuestUsualTable.js", () => ({
+  useGuestUsualTable: (venueId: string, guestId?: string) => {
+    usualTable.askedFor(venueId, guestId);
+    return usualTable.current;
+  },
+}));
 vi.mock("@mbe/auth/react", () => ({
   useAuth: () => ({ isAuthenticated: false, accessToken: null, signInSilent: vi.fn() }),
 }));
@@ -52,7 +59,7 @@ function makeTable(overrides: Partial<Table> = {}): Table {
     tableNumber: "1",
     capacity: 2,
     minCovers: 1,
-    maxCovers: 2,
+    maxCovers: null,
     location: null,
     isActive: true,
     priority: 1,
@@ -112,6 +119,7 @@ describe("NewReservationDialog", () => {
     vi.clearAllMocks();
     mockUseGuestLookup.mockReset();
     mockUseGuestLookup.mockReturnValue(idleLookup);
+    usualTable.current = null;
   });
 
   function fillRequiredFields() {
@@ -196,6 +204,19 @@ describe("NewReservationDialog", () => {
     // Table 3 (cap 6) is inactive, so best fit becomes Table 4 (cap 8)
     const trigger = screen.getByRole("combobox", { name: /table/i });
     expect(trigger).toHaveTextContent("Table 4 (seats 8)");
+  });
+
+  it("fits the party as booking does, not by seat count (#14481)", () => {
+    const limits = [
+      makeTable({ id: "big", name: "Kept", capacity: 4, minCovers: 3, maxCovers: 4 }),
+      makeTable({ id: "flex", name: "Flex", capacity: 5, minCovers: 1, maxCovers: 7 }),
+    ];
+    render(<NewReservationDialog {...defaultProps} tables={limits} />);
+    const trigger = screen.getByRole("combobox", { name: /table/i });
+    // A party of 2 is below Kept's smallest party.
+    expect(trigger).toHaveTextContent("Flex");
+    fireEvent.change(screen.getByLabelText(/other party size/i), { target: { value: "7" } });
+    expect(screen.getByRole("combobox", { name: /table/i })).toHaveTextContent("Flex");
   });
 
   it("should show a message and disable submit when no table fits", () => {
@@ -665,6 +686,20 @@ describe("NewReservationDialog", () => {
   });
 
   describe("suggested tables", () => {
+    it("suggests the picked guest's usual table first (#14612)", () => {
+      const priya = makeGuest();
+      usualTable.current = "table-2";
+      render(<NewReservationDialog {...defaultProps} />);
+      const field = screen.getByRole("combobox", { name: /guest name/i });
+      mockUseGuestLookup.mockReturnValue({ ...idleLookup, rows: [priya], query: "Pri" });
+      fireEvent.change(field, { target: { value: "Pri" } });
+      fireEvent.mouseDown(screen.getByRole("option", { name: /Priya Shah/ }));
+
+      expect(usualTable.askedFor).toHaveBeenLastCalledWith("venue-1", priya.id);
+      const strip = screen.getByTestId("suggested-tables");
+      expect(strip).toHaveTextContent(/Table 2.*Guest's usual table/);
+    });
+
     it("shows top pick and runner-up with one-line reasons and lets host quick-select or override", () => {
       render(<NewReservationDialog {...defaultProps} />);
       fireEvent.change(screen.getByLabelText(/start time/i), { target: { value: "18:30" } });

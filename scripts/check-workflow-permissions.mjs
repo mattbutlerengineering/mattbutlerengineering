@@ -12,6 +12,15 @@
  *   - pr-target-head-checkout: a `pull_request_target` workflow never checks
  *     out the PR head (`github.event.pull_request.head.*`, `refs/pull/...`, or
  *     `gh pr checkout`), which would run untrusted code with a privileged token.
+ *   - workflow-run-fork-unchecked: every `workflow_run` job's `if:` compares
+ *     `workflow_run.head_repository` with this repo (#14618). Following a
+ *     trusted workflow, or only branch `main`, is not enough: GitHub does
+ *     not rule out a fork PR adding a workflow with that name on such a branch.
+ *   - workflow-run-untrusted-code: a `workflow_run` job that a fork's run can
+ *     reach uses no actions and fetches no code or files.
+ *   - workflow-run-fork-concurrency: a `workflow_run` workflow's concurrency
+ *     group gives each fork run a group of its own. A skipped run still joins
+ *     its group, where it cancels a pending or running one.
  *   - permissions-write-all: no workflow or job sets `permissions: write-all`.
  *
  * Existing gaps live in `scripts/workflow-permissions-allowlist.json` (rule,
@@ -38,6 +47,19 @@ const PR_HEAD_REF = /github\.(?:event\.pull_request|head_ref)|pull_request\.head
 /** `gh pr checkout` fetches and checks out the PR head; `git fetch refs/pull/N/head` (data only) is fine. */
 const GH_PR_CHECKOUT = /\bgh\s+pr\s+checkout\b/;
 const WRITE_ALL = "write-all";
+/** Commands that could bring in another repo's code or a run's artifacts. */
+const FETCHES_FILES = /\b(?:git|curl|wget)\s|\bgh\s+(?:run|repo|pr)\s|artifacts|tarball|zipball/;
+const HEAD_REPO = String.raw`github\.event\.workflow_run\.head_repository\.full_name`;
+const SAME_REPO = new RegExp(`^${HEAD_REPO}\\s*==\\s*github\\.repository$`);
+const OTHER_REPO = new RegExp(`^${HEAD_REPO}\\s*!=\\s*github\\.repository$`);
+const OTHER_EVENT = /^github\.event_name\s*(?:==\s*'(?!workflow_run')\w+'|!=\s*'workflow_run')$/;
+/** Opens a concurrency group by sending each fork run to its own, unique group. */
+const FORK_GROUP = new RegExp(
+  `^\\$\\{\\{\\s*\\(github\\.event_name == 'workflow_run' && ${HEAD_REPO} != github\\.repository && format\\('[\\w-]+-\\{0\\}', github\\.run_id\\)\\) \\|\\| `
+);
+const BOT_ACTOR = /^github\.event\.workflow_run\.actor\.login\s*==\s*'[\w-]+\[bot\]'$/;
+/** With one of these, a job runs even though a job it needs was skipped. */
+const STATUS_FUNCTION = /\b(?:always|cancelled|failure|success)\s*\(/;
 
 /** True when a step checks out something that resolves to the PR head. */
 function checksOutPrHead(step) {
@@ -50,6 +72,87 @@ function checksOutPrHead(step) {
 /** True when a step runs `gh pr checkout`, which checks out the PR head. */
 function runsPrCheckout(step) {
   return GH_PR_CHECKOUT.test(String(step.run ?? ""));
+}
+
+/** True unless a step is a plain script that fetches no code or files. */
+function couldTakeFiles(step) {
+  return Boolean(step.uses) || FETCHES_FILES.test(String(step.run ?? ""));
+}
+
+/** Splits an expression on `operator` outside parentheses and quoted strings. */
+function splitTopLevel(expression, operator) {
+  const parts = [""];
+  let depth = 0;
+  let quoted = false;
+  for (let i = 0; i < expression.length; i++) {
+    const char = expression[i];
+    if (char === "'") quoted = !quoted;
+    else if (!quoted && char === "(") depth++;
+    else if (!quoted && char === ")") depth--;
+    if (!quoted && depth === 0 && expression.startsWith(operator, i)) {
+      parts.push("");
+      i += operator.length - 1;
+    } else {
+      parts[parts.length - 1] += char;
+    }
+  }
+  return parts;
+}
+
+/** Drops `${{ }}` and any parentheses around the whole expression. */
+function unwrap(expression) {
+  let text = String(expression ?? "")
+    .trim()
+    .replace(/^\$\{\{([\s\S]*)\}\}$/, "$1")
+    .trim();
+  while (text.startsWith("(") && closesAtEnd(text)) text = text.slice(1, -1).trim();
+  return text;
+}
+
+/** True when the parenthesis that opens `text` is closed by its last character. */
+function closesAtEnd(text) {
+  let depth = 0;
+  let quoted = false;
+  for (let i = 0; i < text.length; i++) {
+    if (text[i] === "'") quoted = !quoted;
+    else if (!quoted && text[i] === "(") depth++;
+    else if (!quoted && text[i] === ")" && --depth === 0) return i === text.length - 1;
+  }
+  return false;
+}
+
+/** True when the condition can only hold for this repo's own runs, or for another event. */
+function provesSameRepo(condition) {
+  const text = unwrap(condition);
+  const alternatives = splitTopLevel(text, "||");
+  if (alternatives.length > 1) return alternatives.every(provesSameRepo);
+  const required = splitTopLevel(text, "&&");
+  if (required.length > 1) return required.some(provesSameRepo);
+  return SAME_REPO.test(text) || OTHER_EVENT.test(text);
+}
+
+/** True when the job only runs for forks (and named bots), so it admits them on purpose. */
+function isForkOnly(alternative) {
+  return splitTopLevel(unwrap(alternative), "&&").some((term) => {
+    const atoms = splitTopLevel(unwrap(term), "||").map(unwrap);
+    return (
+      atoms.some((atom) => OTHER_REPO.test(atom)) &&
+      atoms.every((atom) => OTHER_REPO.test(atom) || BOT_ACTOR.test(atom))
+    );
+  });
+}
+
+/** Names of the jobs a fork's run can never start, directly or through the jobs they need. */
+function sameRepoJobs(jobs) {
+  const safe = new Set();
+  const isSafe = ([name, job]) =>
+    !safe.has(name) &&
+    (provesSameRepo(job.if) ||
+      (!STATUS_FUNCTION.test(String(job.if ?? "")) && job.needs.some((need) => safe.has(need))));
+  for (let found = jobs.filter(isSafe); found.length > 0; found = jobs.filter(isSafe)) {
+    for (const [name] of found) safe.add(name);
+  }
+  return safe;
 }
 
 /** Pure check for one workflow's text — returns findings, never logs or exits. */
@@ -76,6 +179,40 @@ export function checkWorkflow(file, text) {
     );
   if (headCheckout) {
     add("pr-target-head-checkout", "`pull_request_target` workflow checks out the PR head");
+  }
+
+  if ("workflow_run" in workflow.on) {
+    const jobs = Object.entries(workflow.jobs);
+    const safe = sameRepoJobs(jobs);
+    const reachable = jobs.filter(([name]) => !safe.has(name));
+    const names = (matching) => matching.map(([name]) => `\`${name}\``).join(", ");
+
+    const unchecked = reachable.filter(
+      ([, job]) =>
+        !splitTopLevel(unwrap(job.if), "||").every(
+          (alternative) => provesSameRepo(alternative) || isForkOnly(alternative)
+        )
+    );
+    if (unchecked.length > 0) {
+      add(
+        "workflow-run-fork-unchecked",
+        `a fork PR's run can start ${names(unchecked)}; require \`github.event.workflow_run.head_repository.full_name == github.repository\` in its \`if:\``
+      );
+    }
+    const group = workflow.concurrency?.group ?? workflow.concurrency;
+    if (group && !FORK_GROUP.test(group)) {
+      add(
+        "workflow-run-fork-concurrency",
+        "a fork PR's run can cancel a real one; start `concurrency.group` with an arm that gives it its own group (see pulumi-up.yml)"
+      );
+    }
+    const untrusted = reachable.filter(([, job]) => job.steps.some(couldTakeFiles));
+    if (untrusted.length > 0) {
+      add(
+        "workflow-run-untrusted-code",
+        `${names(untrusted)} can take code or artifacts from a fork PR's run`
+      );
+    }
   }
   return findings;
 }

@@ -280,11 +280,14 @@ describe("the expression evaluator used by the truth table", () => {
 });
 
 describe("revert-watchdog.yml job conditions", () => {
+  // A fork can name its branch `main`, which passes the workflow's branch filter (#14618).
+  const OWN_RUN =
+    "github.event_name == 'workflow_run' && github.event.workflow_run.head_repository.full_name == github.repository";
   const RED =
-    "github.event_name == 'workflow_run' && (github.event.workflow_run.conclusion == 'failure' || (github.event.workflow_run.conclusion == 'cancelled' && github.event.workflow_run.run_attempt > 1))";
+    "(github.event.workflow_run.conclusion == 'failure' || (github.event.workflow_run.conclusion == 'cancelled' && github.event.workflow_run.run_attempt > 1))";
 
   it("runs confirm-red for a failed run and for a cancelled rerun", () => {
-    expect(JOBS["confirm-red"].if).toBe(`\${{ ${RED} }}`);
+    expect(JOBS["confirm-red"].if).toBe(`\${{ ${OWN_RUN} && ${RED} }}`);
     expect(JOBS["confirm-red"].needs).toBeUndefined();
     expect(JOBS["confirm-red"].outputs).toEqual({
       confirmed: "${{ steps.decide.outputs.confirmed }}",
@@ -294,14 +297,14 @@ describe("revert-watchdog.yml job conditions", () => {
   it("gates on-failure on the confirmation and fails closed when confirm-red did not succeed", () => {
     expect(JOBS["on-failure"].needs).toBe("confirm-red");
     expect(JOBS["on-failure"].if).toBe(
-      `\${{ always() && !cancelled() && ${RED} && (needs.confirm-red.result != 'success' || needs.confirm-red.outputs.confirmed == 'true') }}`
+      `\${{ always() && !cancelled() && ${OWN_RUN} && ${RED} && (needs.confirm-red.result != 'success' || needs.confirm-red.outputs.confirmed == 'true') }}`
     );
   });
 
   it("leaves on-success independent of confirm-red, and adds the dispatch escape hatch", () => {
     expect(JOBS["on-success"].needs).toBeUndefined();
     expect(JOBS["on-success"].if).toBe(
-      "${{ (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success') || github.event_name == 'workflow_dispatch' }}"
+      `\${{ (${OWN_RUN} && github.event.workflow_run.conclusion == 'success') || github.event_name == 'workflow_dispatch' }}`
     );
   });
 

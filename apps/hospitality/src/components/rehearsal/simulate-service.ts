@@ -1,3 +1,4 @@
+import { partyFitsTable, tableMaxCovers } from "@mbe/types";
 import type {
   RehearsalEvent,
   RehearsalProfile,
@@ -89,10 +90,6 @@ function turnMinutes(random: () => number, size: number): number {
   return base + Math.round((random() * 20 - 10) / 5) * 5;
 }
 
-function fits(table: RehearsalTable, size: number): boolean {
-  return size >= table.minCovers && size <= table.capacity;
-}
-
 /**
  * One simulated service as a time-sorted event log. Pure and deterministic for a given
  * input — no `Math.random`, no `Date.now` — so a rehearsal can be replayed and tuned.
@@ -111,7 +108,7 @@ export function simulateService({
   const lastArrival = close - LAST_SEATING_BEFORE_CLOSE_MINUTES;
   if (tables.length === 0 || lastArrival <= open) return [];
 
-  const maxCapacity = Math.max(...tables.map((t) => t.capacity));
+  const largestParty = Math.max(...tables.map(tableMaxCovers));
   const totalSeats = tables.reduce((sum, t) => sum + t.capacity, 0);
   const partyCount = Math.round((totalSeats / 3) * shape.turns);
   const peak = Math.min(Math.max(shape.peakMinutes, open + 60), lastArrival);
@@ -120,7 +117,7 @@ export function simulateService({
     const arrival = peak + gaussian(random) * shape.spreadMinutes;
     return {
       arrival: Math.round(Math.min(Math.max(arrival, open), lastArrival) / 5) * 5,
-      size: pickPartySize(random, maxCapacity),
+      size: pickPartySize(random, largestParty),
       walkIn: random() < shape.walkInShare,
       noShow: random() < shape.noShowShare,
       turn: 0,
@@ -135,7 +132,7 @@ export function simulateService({
 
   for (const party of parties) {
     const candidates = tables
-      .filter((t) => fits(t, party.size))
+      .filter((t) => partyFitsTable(t, party.size))
       .sort((a, b) => a.capacity - b.capacity);
     if (candidates.length === 0) continue;
 

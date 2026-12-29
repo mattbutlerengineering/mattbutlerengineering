@@ -6,6 +6,7 @@ import {
   validatePhone,
 } from "./waitlist-notifier.js";
 import type { WaitlistNotifierDeps } from "./waitlist-notifier.js";
+import { runWithVenueContext } from "./venue-context-store.js";
 import { JobQueueUnavailableError } from "./notifier-runtime.js";
 
 // ─── Mocks ──────────────────────────────────────────────────────────────────
@@ -70,6 +71,69 @@ describe("validatePhone", () => {
   });
 });
 
+describe("WaitlistNotifier guest language (#14763)", () => {
+  const guest = { id: "entry-1", guestPhone: "+15551234567", guestName: "Ana", locale: "es-MX" };
+  const spanish = expect.objectContaining({ locale: "es-MX" });
+
+  it("passes it on in every text", async () => {
+    const sendTimeWaitlistOffer = vi.fn().mockResolvedValue(undefined);
+    const deps = buildDeps();
+    const notifier = createWaitlistNotifier({
+      ...deps,
+      smsAdapter: { ...deps.smsAdapter!, sendTimeWaitlistOffer },
+    });
+
+    await notifier.notifyAdded({ ...guest, position: 2, estimatedWaitMinutes: 10 });
+    await notifier.notifyPositionUpdate({
+      ...guest,
+      previousPosition: 2,
+      newPosition: 1,
+      estimatedWaitMinutes: 5,
+    });
+    await notifier.notifyTableReady({ ...guest, venueId: "venue-1" });
+    await notifier.notifyTimeWaitlistOffer!({
+      ...guest,
+      venueId: "venue-1",
+      venueName: "Oak",
+      venueSlug: "oak",
+      serviceDate: "2026-06-15",
+      requestedTime: "19:00",
+      partySize: 2,
+      claimToken: "tok",
+    });
+
+    expect(mockSendWaitlistAdded).toHaveBeenCalledWith(spanish);
+    expect(mockSendWaitlistPositionUpdate).toHaveBeenCalledWith(spanish);
+    expect(mockSendWaitlistTableReady).toHaveBeenCalledWith(spanish);
+    expect(sendTimeWaitlistOffer).toHaveBeenCalledWith(spanish);
+  });
+
+  it("passes it on in the table-ready email", async () => {
+    const sendWaitlistTableReady = vi.fn().mockResolvedValue(undefined);
+    const notifier = createWaitlistNotifier(
+      buildDeps({ smsAdapter: null, emailAdapter: { emailEnabled: true, sendWaitlistTableReady } })
+    );
+
+    await notifier.notifyTableReady({
+      ...guest,
+      guestEmail: "ana@example.com",
+      venueId: "venue-1",
+    });
+
+    expect(sendWaitlistTableReady).toHaveBeenCalledWith(spanish);
+  });
+
+  it("keeps it when a claim window runs out and the next party is called", async () => {
+    mockExpire.mockResolvedValueOnce({ venueId: "venue-1" });
+    mockListWaiting.mockResolvedValueOnce([guest]);
+    mockNotifyTableReady.mockResolvedValueOnce(true);
+
+    await createWaitlistNotifier(buildDeps()).handleExpiry({ waitlistEntryId: "entry-0" });
+
+    expect(mockNotifyTableReady).toHaveBeenCalledWith(spanish);
+  });
+});
+
 // ─── notifyAdded ──────────────────────────────────────────────────────────
 
 describe("WaitlistNotifier.notifyAdded", () => {
@@ -90,6 +154,7 @@ describe("WaitlistNotifier.notifyAdded", () => {
       guestName: "Alice",
       position: 3,
       estimatedWaitMinutes: 45,
+      venueName: null,
     });
   });
 
@@ -129,6 +194,38 @@ describe("WaitlistNotifier.notifyAdded", () => {
   });
 });
 
+describe("WaitlistNotifier — the venue's name in its texts (#14738)", () => {
+  const guest = { id: "entry-1", guestPhone: "+15551234567", guestName: "Alice" };
+  const sendAll = async (getVenueName: WaitlistNotifierDeps["getVenueName"]) => {
+    const notifier = createWaitlistNotifier(buildDeps({ getVenueName }));
+    await runWithVenueContext("venue-1", async () => {
+      await notifier.notifyAdded({ ...guest, position: 3, estimatedWaitMinutes: 45 });
+      await notifier.notifyPositionUpdate({
+        ...guest,
+        previousPosition: 3,
+        newPosition: 2,
+        estimatedWaitMinutes: 30,
+      });
+    });
+    await notifier.notifyTableReady({ ...guest, venueId: "venue-1" });
+    return [mockSendWaitlistAdded, mockSendWaitlistPositionUpdate, mockSendWaitlistTableReady];
+  };
+
+  it("passes the name to all three", async () => {
+    const getVenueName = vi.fn().mockResolvedValue("The Oak Table");
+    for (const send of await sendAll(getVenueName)) {
+      expect(send).toHaveBeenCalledWith(expect.objectContaining({ venueName: "The Oak Table" }));
+    }
+    expect(getVenueName.mock.calls).toEqual([["venue-1"], ["venue-1"], ["venue-1"]]);
+  });
+
+  it("still texts the guest when the name cannot be read", async () => {
+    for (const send of await sendAll(vi.fn().mockRejectedValue(new Error("db down")))) {
+      expect(send).toHaveBeenCalledOnce();
+    }
+  });
+});
+
 // ─── notifyPositionUpdate ─────────────────────────────────────────────────
 
 describe("WaitlistNotifier.notifyPositionUpdate", () => {
@@ -150,6 +247,7 @@ describe("WaitlistNotifier.notifyPositionUpdate", () => {
       guestName: "Alice",
       position: 3,
       estimatedWaitMinutes: 30,
+      venueName: null,
     });
   });
 
@@ -225,6 +323,7 @@ describe("WaitlistNotifier.notifyTableReady", () => {
     expect(mockSendWaitlistTableReady).toHaveBeenCalledWith({
       guestPhone: "+15551234567",
       guestName: "Alice",
+      venueName: null,
     });
 
     // ADR-026 §3.3 item 7: venueId travels with the job payload so the
@@ -368,7 +467,7 @@ describe("WaitlistNotifier.notifyTableReady", () => {
     expect(sendEmail).toHaveBeenCalledWith({
       guestEmail: "alice@example.com",
       guestName: "Alice",
-      venueName: "the restaurant",
+      venueName: null,
       waitlistEntryId: "entry-1",
     });
     expect(setNotifiedChannel).toHaveBeenCalledWith("entry-1", "email");

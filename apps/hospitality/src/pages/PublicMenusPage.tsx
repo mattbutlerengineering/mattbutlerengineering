@@ -4,6 +4,8 @@ import { useTranslation } from "react-i18next";
 import { EmptyState, Text } from "@mattbutlerengineering/rialto";
 import type { PublicGuestBotSlotChip } from "@mbe/types";
 import { PageHeader } from "../components/PageHeader.js";
+import { mayLoadLater } from "../components/error-page/load-failure.js";
+import { TryAgainPage } from "../components/error-page/TryAgainPage.js";
 import { WidgetLocaleScope, VenueThemeScope } from "../components/booking-widget/index.js";
 import { GuestConciergeTrigger } from "../components/booking-widget/GuestConciergeTrigger.js";
 import { usePublicApiClient } from "../hooks/usePublicApiClient.js";
@@ -67,8 +69,9 @@ function PublicMenusPageContent() {
 
   const venue = venueQuery.data;
   const menu = sole ? detailQuery.data : undefined;
-  const isNotFound =
-    !venueSlug || venueQuery.error || menusQuery.error || (sole && detailQuery.error);
+  // Only what is still missing counts: a failed refresh leaves the loaded page alone.
+  const failed = [venueQuery, menusQuery, detailQuery].filter((q) => q.error && !q.data);
+  const isNotFound = !venueSlug || failed.some((q) => !mayLoadLater(q.error));
   useDocumentTitle(
     venue && menu
       ? t("publicMenu.menuDocumentTitle", { menu: menu.name, venue: venue.name })
@@ -96,6 +99,17 @@ function PublicMenusPageContent() {
             }
           />
         </div>
+      </main>
+    );
+  }
+
+  if (failed[0]) {
+    return (
+      <main className={styles.page}>
+        <TryAgainPage
+          error={failed[0].error}
+          onRetry={() => failed.forEach((query) => void query.refetch())}
+        />
       </main>
     );
   }

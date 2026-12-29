@@ -387,6 +387,7 @@ export default {
           input: "Input",
           textarea: "TextArea",
           table: "Table",
+          select: "Select",
           h1: "Heading",
           h2: "Heading",
           h3: "Heading",
@@ -1087,6 +1088,30 @@ export default {
         };
       },
     },
+    "no-raw-calendar-date": {
+      meta: {
+        type: "problem",
+        docs: {
+          description:
+            "Disallow printing a `.date` field (`YYYY-MM-DD` on API records) straight into " +
+            "JSX: it skips the venue's date formatting (the guest drawer's recent reservations).",
+        },
+        schema: [],
+      },
+      create(context) {
+        return {
+          "JSXExpressionContainer > MemberExpression[property.name='date']"(node) {
+            const parent = node.parent.parent;
+            // As a prop value (`date={r.date}`) the receiver formats it.
+            if (parent.type !== "JSXElement" && parent.type !== "JSXFragment") return;
+            context.report({
+              node,
+              message: "Format a calendar date with useVenueFormat().formatCalendarDate().",
+            });
+          },
+        };
+      },
+    },
     "no-member-list-owner-derivation": {
       meta: {
         type: "problem",
@@ -1328,6 +1353,59 @@ export default {
             }
             if (delayArg.value < 100) return;
             context.report({ node, messageId: "fixedSleep", data: { ms: String(delayArg.value) } });
+          },
+        };
+      },
+    },
+    "require-selection-aware-paste-splice": {
+      meta: {
+        type: "problem",
+        docs: {
+          description:
+            "Require a clipboard paste handler that preventDefaults and splits the pasted text into a list to also read the input's current selection, so pasting over a selection or at a mid-draft caret splices at that point instead of silently appending to the end (TagsInput, #14532).",
+        },
+        schema: [],
+      },
+      create(context) {
+        const sourceCode = context.sourceCode ?? context.getSourceCode();
+
+        const enclosingFunction = (node) => {
+          let current = node.parent;
+          while (current) {
+            if (
+              current.type === "FunctionDeclaration" ||
+              current.type === "FunctionExpression" ||
+              current.type === "ArrowFunctionExpression"
+            ) {
+              return current;
+            }
+            current = current.parent;
+          }
+          return null;
+        };
+
+        return {
+          CallExpression(node) {
+            const callee = node.callee;
+            if (callee.type !== "MemberExpression" || callee.property.name !== "preventDefault") {
+              return;
+            }
+            const fn = enclosingFunction(node);
+            if (!fn) return;
+            const text = sourceCode.getText(fn);
+            // Scope to a clipboard paste handler that builds a new value by splitting the
+            // pasted text into a list (the TagsInput shape). A handler with no .split( at
+            // all (PinInput: fills fixed per-character slots by index) is a different data
+            // model with no caret/selection to preserve, so it is not in scope.
+            if (!/\.clipboardData\b/.test(text)) return;
+            if (!/\.split\(/.test(text)) return;
+            if (/selectionStart|selectionEnd|setSelectionRange/.test(text)) return;
+
+            context.report({
+              node,
+              message:
+                "This paste handler reads clipboardData and splits it into a list, but never reads selectionStart/selectionEnd. Pasting over a selection, or at a caret mid-draft, will append to the end instead of splicing at the caret — read e.currentTarget.selectionStart/selectionEnd before building the new value (TagsInput.tsx).",
+            });
           },
         };
       },

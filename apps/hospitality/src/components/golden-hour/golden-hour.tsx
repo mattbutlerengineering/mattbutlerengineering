@@ -1,6 +1,6 @@
 import { useTranslation } from "react-i18next";
 import { useState } from "react";
-import { Button } from "@mattbutlerengineering/rialto";
+import { Button, Select } from "@mattbutlerengineering/rialto";
 import { RESERVATIONS_QUERY_KEY } from "../../hooks/useReservations.js";
 import { useMutation, useQueryClient, useQuery } from "@tanstack/react-query";
 import type { ReactNode } from "react";
@@ -36,23 +36,23 @@ export function GoldenHour({
       ]);
     },
   });
-  const { data, error } = useQuery({
+  const { data, error, isPlaceholderData } = useQuery({
     queryKey: ["golden-hour", venue.id, date, size, live, venue.settings?.goldenHourExperiences],
-    queryFn: () => api.availability.goldenHour(venue.id, date, size, live),
+    // The size travels with its answer, so covers and prices match the tables being shown.
+    queryFn: async () => ({
+      ...(await api.availability.goldenHour(venue.id, date, size, live)),
+      size,
+    }),
+    placeholderData: (previous, query) => (query?.queryKey[2] === date ? previous : undefined),
     refetchInterval: live ? 15000 : 60000,
   });
-  if (!data || error)
-    return (
-      <>
-        {error && <span role="status">{t("goldenHour.error")}</span>}
-        {renderGrid?.()}
-      </>
-    );
+  const failure = error && <span role="status">{t("goldenHour.error")}</span>;
 
   if (now)
-    return data.commitments.length ? (
+    return failure || data?.commitments.length ? (
       <aside className={styles.panel} aria-live="polite">
-        {data.commitments.map((c) => {
+        {failure}
+        {data?.commitments.map((c) => {
           const left = (Date.parse(c.end) - now.getTime()) / 60000;
           const prompt = !c.seated
             ? ""
@@ -88,49 +88,56 @@ export function GoldenHour({
       </aside>
     ) : null;
   const money = (amount: number) => formatMoney(majorToMinorUnits(amount, currency));
+  // Once open, the panel stays while another size loads or fails, so its picker does too.
+  const panel = (data || show) && (
+    <details open={show} onToggle={(e) => setShow(e.currentTarget.open)} className={styles.panel}>
+      <summary>
+        {data
+          ? t("goldenHour.summary", {
+              openings: data.openings.length,
+              covers: data.openings.length * data.size,
+              amount: money(
+                data.openings.reduce((sum, o) => sum + data.size * o.experience.spend, 0)
+              ),
+            })
+          : t("goldenHour.title")}
+      </summary>
+      <div className={styles.row}>
+        <Select
+          label={t("goldenHour.size")}
+          value={String(size)}
+          onChange={(next) => setSize(Number(next))}
+          options={Array.from(
+            { length: Math.min(100, venue.settings?.maxPartySize ?? 100) },
+            (_, i) => ({ value: String(i + 1), label: String(i + 1) })
+          )}
+        />
+        {t("goldenHour.note")}
+      </div>
+      {data?.openings.map((o) => (
+        <div key={o.tableId + o.time} className={styles.row}>
+          <strong>{o.table}</strong> {time(o.time)} – {time(o.end)} · {o.experience.name} ·{" "}
+          {money(o.experience.spend * data.size)}
+        </div>
+      ))}
+      {data && <strong>{t("goldenHour.range", { date })}</strong>}
+      {data?.history.map((h, i) => (
+        <p key={i}>
+          {h.name} · {t("goldenHour.stats", { ...h, amount: money(h.revenue) })}{" "}
+          {h.delayed || h.completed > h.onTime
+            ? t("goldenHour.review")
+            : h.completed
+              ? t("goldenHour.more")
+              : t("goldenHour.wait")}
+        </p>
+      ))}
+    </details>
+  );
   return (
     <>
-      <details open={show} onToggle={(e) => setShow(e.currentTarget.open)} className={styles.panel}>
-        <summary>
-          {t("goldenHour.summary", {
-            openings: data.openings.length,
-            covers: data.openings.length * size,
-            amount: money(data.openings.reduce((sum, o) => sum + size * o.experience.spend, 0)),
-          })}
-        </summary>
-        <div className={styles.row}>
-          <label>
-            {t("goldenHour.size")}
-            <select value={size} onChange={(e) => setSize(Number(e.target.value))}>
-              {Array.from(
-                { length: Math.min(100, venue.settings?.maxPartySize ?? 100) },
-                (_, i) => (
-                  <option key={i + 1}>{i + 1}</option>
-                )
-              )}
-            </select>
-          </label>
-          {t("goldenHour.note")}
-        </div>
-        {data.openings.map((o) => (
-          <div key={o.tableId + o.time} className={styles.row}>
-            <strong>{o.table}</strong> {time(o.time)} – {time(o.end)} · {o.experience.name} ·{" "}
-            {money(o.experience.spend * size)}
-          </div>
-        ))}
-        <strong>{t("goldenHour.range", { date })}</strong>
-        {data.history.map((h, i) => (
-          <p key={i}>
-            {h.name} · {t("goldenHour.stats", { ...h, amount: money(h.revenue) })}{" "}
-            {h.delayed || h.completed > h.onTime
-              ? t("goldenHour.review")
-              : h.completed
-                ? t("goldenHour.more")
-                : t("goldenHour.wait")}
-          </p>
-        ))}
-      </details>
-      {renderGrid?.(show ? data.openings : undefined)}
+      {failure}
+      {panel}
+      {renderGrid?.(show && !isPlaceholderData ? data?.openings : undefined)}
     </>
   );
 }

@@ -111,7 +111,7 @@ export function RecoveryInbox({ venueId }: { venueId: string }) {
         />
       )}
 
-      {!isLoading && !errorDescription && anyActive && (
+      {!isLoading && anyActive && (
         <>
           <div className={styles.toolbar}>
             <SegmentedControl

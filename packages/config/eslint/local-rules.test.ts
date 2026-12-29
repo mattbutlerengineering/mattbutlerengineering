@@ -62,6 +62,18 @@ ruleTester.run("prefer-rialto-components", rule, {
       errors: 2,
       output: `import { Text } from "${RIALTO}";\nconst x = () => <Text>hi</Text>;\n`,
     },
+    // select -> Select, no import: warns, no autofix.
+    {
+      code: `const x = () => <select><option value="a">A</option></select>;\n`,
+      errors: 2,
+      output: null,
+    },
+    // Select IS imported: fixer renames both tags.
+    {
+      code: `import { Select } from "${RIALTO}";\nconst x = () => <select><option value="a">A</option></select>;\n`,
+      errors: 2,
+      output: `import { Select } from "${RIALTO}";\nconst x = () => <Select><option value="a">A</option></Select>;\n`,
+    },
   ],
 });
 
@@ -386,6 +398,47 @@ ruleTester.run("require-exit-code-in-main-catch", requireExitCodeInMainCatch, {
     // Inline handler that logs but never exits non-zero.
     {
       code: "main().catch((error) => { console.error(error); });",
+      errors: 1,
+    },
+  ],
+});
+
+const requireSelectionAwarePasteSplice = localRules.rules["require-selection-aware-paste-splice"];
+if (!requireSelectionAwarePasteSplice) {
+  throw new Error("require-selection-aware-paste-splice rule not found");
+}
+
+// The TagsInput bug (#14532): pasting a comma list always appended to the end of the
+// draft, dropping any selection or caret position.
+ruleTester.run("require-selection-aware-paste-splice", requireSelectionAwarePasteSplice, {
+  valid: [
+    // The fix shape: reads selectionStart/selectionEnd before splicing.
+    {
+      code: "const onPaste = (e) => { const text = e.clipboardData.getData('text'); e.preventDefault(); const { selectionStart, selectionEnd } = e.currentTarget; const start = selectionStart ?? draft.length; const end = selectionEnd ?? start; commit(`${draft.slice(0, start)}${text}${draft.slice(end)}`.split(/[,\\n]/)); };",
+    },
+    // PinInput shape: a clipboard paste handler, but fills fixed per-character slots by
+    // index — no .split(, so there is no list-from-text build to splice at a caret.
+    {
+      code: "const handlePaste = (index) => (e) => { e.preventDefault(); const pasted = e.clipboardData.getData('text/plain').trim(); const next = [...chars]; let cursor = index; for (const ch of pasted) { next[cursor] = ch; cursor++; } updateValue(next); };",
+    },
+    // preventDefault with no clipboardData at all — not a paste handler.
+    {
+      code: "const onSubmit = (e) => { e.preventDefault(); commit(value.split(',')); };",
+    },
+    // Reads clipboardData and preventDefaults, but never splits into a list.
+    {
+      code: "const onPaste = (e) => { const text = e.clipboardData.getData('text'); e.preventDefault(); setValue(text); };",
+    },
+  ],
+  invalid: [
+    // The exact bug: appends pasted text to the draft, then splits — selection is lost.
+    {
+      code: "const onPaste = (e) => { const text = e.clipboardData.getData('text'); if (!/[,\\n]/.test(text)) return; e.preventDefault(); commit(`${draft}${text}`.split(/[,\\n]/)); };",
+      errors: 1,
+    },
+    // Same shape via string concatenation instead of a template literal.
+    {
+      code: "const onPaste = (e) => { const text = e.clipboardData.getData('text'); e.preventDefault(); commit((draft + text).split(',')); };",
       errors: 1,
     },
   ],

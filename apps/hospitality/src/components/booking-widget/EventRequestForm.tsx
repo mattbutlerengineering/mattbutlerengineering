@@ -11,7 +11,7 @@ import {
 } from "@mattbutlerengineering/rialto";
 import { EVENT_REQUEST_BUDGET_BANDS, eventEndMinute } from "@mbe/types/schemas";
 import type { EventRequestBody } from "@mbe/types/schemas";
-import { describeApiError } from "../../lib/describe-api-error.js";
+import { describeGuestApiError } from "../../lib/describe-api-error.js";
 import type { BookingWidgetApiClient } from "./PaymentStep.js";
 import { isValidGuestEmail } from "./guest-email.js";
 import styles from "./EventRequestForm.module.css";
@@ -24,6 +24,8 @@ export interface EventRequestFormProps {
   maxPartySize: number;
   /** The date picked in the selector, if any; the guest can still change it here. */
   date: string | null;
+  /** Today at the venue, `YYYY-MM-DD`: nothing earlier can be requested. */
+  today: string;
 }
 
 type FieldKey =
@@ -58,6 +60,7 @@ export function EventRequestForm({
   partySize,
   maxPartySize,
   date,
+  today,
 }: EventRequestFormProps) {
   const { t } = useTranslation();
   const [name, setName] = useState("");
@@ -107,7 +110,11 @@ export function EventRequestForm({
         : !isValidGuestEmail(trimmedEmail)
           ? { email: t("bookingWidget.eventRequest.emailInvalid") }
           : {}),
-      ...(requestedDate === "" ? { date: t("bookingWidget.eventRequest.dateRequired") } : {}),
+      ...(requestedDate === ""
+        ? { date: t("bookingWidget.eventRequest.dateRequired") }
+        : requestedDate < today
+          ? { date: t("bookingWidget.eventRequest.datePast") }
+          : {}),
       ...(trimmedEnd !== "" && trimmedStart === ""
         ? { startTime: t("bookingWidget.eventRequest.startTimeRequired") }
         : {}),
@@ -117,7 +124,7 @@ export function EventRequestForm({
         ? { endTime: t("bookingWidget.eventRequest.endTimeAfterStart") }
         : {}),
     };
-  }, [name, email, requestedDate, enteredPartySize, minPartySize, startTime, endTime, t]);
+  }, [name, email, requestedDate, today, enteredPartySize, minPartySize, startTime, endTime, t]);
 
   const handleSubmit = useCallback(
     async (e: React.FormEvent) => {
@@ -155,7 +162,7 @@ export function EventRequestForm({
         setPhase("sent");
       } catch (err) {
         setPhase("editing");
-        const described = describeApiError(err, t);
+        const described = describeGuestApiError(err, t);
         if (described.category === "rateLimited") {
           setSubmitError(t("bookingWidget.eventRequest.rateLimited"));
           return;
@@ -165,7 +172,8 @@ export function EventRequestForm({
           const key = SERVER_FIELD[field];
           if (key === "name") serverErrors.name = t("bookingWidget.eventRequest.nameRequired");
           if (key === "email") serverErrors.email = t("bookingWidget.eventRequest.emailInvalid");
-          if (key === "date") serverErrors.date = t("bookingWidget.eventRequest.dateRequired");
+          // The input only yields real dates, so a refused one has passed at the venue.
+          if (key === "date") serverErrors.date = t("bookingWidget.eventRequest.datePast");
           if (key === "partySize") {
             serverErrors.partySize = t("bookingWidget.eventRequest.partySizeInvalid", {
               min: minPartySize,
@@ -292,6 +300,7 @@ export function EventRequestForm({
               label={t("bookingWidget.eventRequest.date")}
               required
               type="date"
+              min={today}
               error={Boolean(fieldErrors.date)}
               hint={fieldErrors.date}
               value={requestedDate}

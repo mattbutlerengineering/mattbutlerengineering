@@ -341,6 +341,7 @@ describe("reservation transitions — verbs", () => {
         venueId: base.venueId,
         serviceDate: base.date,
         startTime: base.startTime,
+        endTime: base.endTime,
       });
     });
 

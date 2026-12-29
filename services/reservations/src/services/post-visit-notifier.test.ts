@@ -47,6 +47,11 @@ describe("createPostVisitNotifier.sendPostVisitEmail", () => {
     vi.clearAllMocks();
   });
 
+  it("passes the language the guest booked in on to the email (#14763)", async () => {
+    await createPostVisitNotifier(makeDeps()).sendPostVisitEmail(makeInput({ locale: "fr-CA" }));
+    expect(mockSendEmail).toHaveBeenCalledWith(expect.objectContaining({ locale: "fr-CA" }));
+  });
+
   it("sends email and sets emailStatus to SENT when all conditions pass", async () => {
     const notifier = createPostVisitNotifier(makeDeps());
     await notifier.sendPostVisitEmail(makeInput());
@@ -148,10 +153,11 @@ describe("createPostVisitNotifier.sendPostVisitEmail", () => {
     expect(mockUpdateReservationEmailStatus).not.toHaveBeenCalled();
   });
 
-  it("still sends for a booking with no linked profile", async () => {
+  it("sends nothing for a visit with no profile: its opt-out link could not work (#14436)", async () => {
     await createPostVisitNotifier(makeDeps()).sendPostVisitEmail(makeInput({ guestId: null }));
 
-    expect(sentToken()).toBe("");
+    expect(mockSendEmail).not.toHaveBeenCalled();
+    expect(mockUpdateReservationEmailStatus).not.toHaveBeenCalled();
   });
 
   it("threads venueSlug and originHost so the thank-you email includes a one-tap Book again link", async () => {

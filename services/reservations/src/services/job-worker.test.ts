@@ -185,6 +185,20 @@ describe("reservations JobWorker wiring — schedule → dequeue → deliver", (
   });
 
   // #7892: the reminder email brands by the host the booking came from.
+  it("BOOKING_REMINDER: carries the language the guest booked in (#14727)", async () => {
+    const deps = makeDeps();
+    deps.getReservation.mockResolvedValue(makeReservation({ locale: "es-MX" }));
+    const handlers = createReservationJobHandlers(deps);
+
+    await handlers[JOB_TYPES.BOOKING_REMINDER]!(reminderPayload, {
+      updateData: vi.fn(),
+      isFinalAttempt: false,
+    });
+
+    const [input] = deps.dispatcher.sendBookingReminder.mock.calls[0]!;
+    expect(input.locale).toBe("es-MX");
+  });
+
   it("BOOKING_REMINDER: carries the reservation's originHost", async () => {
     const deps = makeDeps();
     deps.getReservation.mockResolvedValue(makeReservation({ originHost: "eat-sheet.com" }));
@@ -495,6 +509,31 @@ describe("reservations JobWorker wiring — schedule → dequeue → deliver", (
     await bus.processor!({ name: JOB_TYPES.BOOKING_REMINDER, data: reminderPayload });
 
     expect(deps.dispatcher.sendBookingReminder).not.toHaveBeenCalled();
+  });
+
+  it("a reminder carries the venue's saved address (#14718)", async () => {
+    const address = {
+      line1: "1 Oak St",
+      city: "Portland",
+      region: "OR",
+      postalCode: "97201",
+      country: "US",
+    };
+    const deps = makeDeps();
+    deps.getVenue.mockResolvedValueOnce({
+      ...makeVenue(),
+      settings: { profile: { address } },
+    } as Venue);
+    new JobWorker({
+      redisUrl: "redis://localhost:6379",
+      handlers: createReservationJobHandlers(deps),
+    });
+
+    await bus.processor!({ name: JOB_TYPES.BOOKING_REMINDER, data: reminderPayload });
+
+    expect(deps.dispatcher.sendBookingReminder.mock.calls[0]![0]).toMatchObject({
+      venueAddress: "1 Oak St, Portland, OR 97201, US",
+    });
   });
 
   it.each([JOB_TYPES.BOOKING_REMINDER, JOB_TYPES.DAY_OF_REMINDER] as const)(
@@ -895,6 +934,10 @@ describe("PostgresJobWorker fallback — all 7 lifecycle handlers (#13681)", () 
       closureDate: "2026-12-26",
       message: "Closed for repairs",
       startTime: new Date("2026-12-26T19:00:00.000Z"),
+      status: "CONFIRMED",
+      endTime: new Date("2026-12-24T21:00:00.000Z"),
+      updatedAt: new Date("2026-12-20T10:00:00.000Z"),
+      venueAddress: null,
       partySize: 2,
       guestName: "Jane",
       guestEmail: "jane@example.com",
@@ -954,6 +997,10 @@ describe("PostgresJobWorker fallback — all 7 lifecycle handlers (#13681)", () 
         closureDate: "2026-12-26",
         message: "Closed for repairs",
         startTime: new Date("2026-12-26T19:00:00.000Z"),
+        status: "CONFIRMED",
+        endTime: new Date("2026-12-24T21:00:00.000Z"),
+        updatedAt: new Date("2026-12-20T10:00:00.000Z"),
+        venueAddress: null,
         partySize: 2,
         guestName: "Jane",
         guestEmail: "jane@example.com",
@@ -1145,6 +1192,7 @@ describe("POST_VISIT_FEEDBACK handler (#13682)", () => {
             guestName: "Jane Doe",
             guestEmail: "jane@example.com",
             guestId: "guest_1",
+            locale: "fr-CA",
             guest: {
               visitCount: 2,
               unsubscribed: false,
@@ -1192,6 +1240,7 @@ describe("POST_VISIT_FEEDBACK handler (#13682)", () => {
       venueName: "The Oak Table",
       venueSlug: "the-oak-table",
       originHost: null,
+      locale: "fr-CA",
       venuePostVisitEmailEnabled: true,
       visitDate: "2026-12-24",
       feedbackUrl: "https://example.com/feedback",

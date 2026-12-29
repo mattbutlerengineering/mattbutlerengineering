@@ -175,6 +175,52 @@ describe("change detail builders", () => {
       });
     });
 
+    describe("once a dated change has taken over (#14500)", () => {
+      const week = (regularClose: number, springClose: number, endsOn: string | null = null) =>
+        config(
+          [
+            row(5, { closesAt: regularClose }),
+            row(5, { id: "wss-spring-5", weeklyScheduleId: "ws-spring", closesAt: springClose }),
+          ],
+          {
+            weeklySchedules: [
+              { id: "ws-reg", name: "Regular", isDefault: true },
+              { id: "ws-spring", name: "Spring", isDefault: false },
+            ],
+            dateExceptions: [
+              {
+                id: "ex-spring",
+                kind: "use_schedule",
+                startsOn: "2026-10-01",
+                endsOn,
+                scheduleId: "ws-spring",
+                source: "manual",
+              },
+            ],
+          }
+        );
+
+      it("names the days edited in the week in force", () => {
+        expect(configSavedDetailV2(diff, week(1380, 1380), week(1380, 1410), TODAY)).toMatchObject({
+          code: "regular_week_changed",
+          weekdays: [5],
+        });
+      });
+
+      it("is config_saved when only the hours it replaced change", () => {
+        expect(configSavedDetailV2(diff, week(1380, 1380), week(1410, 1380), TODAY)).toMatchObject({
+          code: "config_saved",
+        });
+      });
+
+      it("still reads a season as a season", () => {
+        const end = "2026-11-30";
+        expect(
+          configSavedDetailV2(diff, week(1380, 1380, end), week(1380, 1410, end), TODAY)
+        ).toMatchObject({ code: "config_saved" });
+      });
+    });
+
     it("ignores a row's id and bookingTypes order: the same week saved again is config_saved", () => {
       const before = config(fullWeek());
       const after = config(

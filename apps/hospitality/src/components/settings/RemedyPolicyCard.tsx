@@ -18,6 +18,7 @@ import {
 } from "@mbe/types/schemas";
 import { useVenue } from "../../contexts/VenueContext.js";
 import { useUpdateVenue } from "../../hooks/useVenues.js";
+import { useIsManager } from "../../hooks/useIsManager.js";
 import { describeApiError } from "../../lib/describe-api-error.js";
 
 const DEFAULT_LATE_SEATING_THRESHOLD_MINUTES = 15;
@@ -62,6 +63,7 @@ export function RemedyPolicyCard() {
   const { toast } = useToast();
   const { selectedVenue, selectedVenueId } = useVenue();
   const updateVenueMutation = useUpdateVenue();
+  const isManager = useIsManager();
 
   const [draft, setDraft] = useState<RemedyDraft>(() =>
     draftFrom(selectedVenue?.settings?.remedyPolicy)
@@ -76,7 +78,8 @@ export function RemedyPolicyCard() {
     setSaveError(null);
   }
 
-  if (!selectedVenueId) return null;
+  // Saving a venue is Manager-only in the API.
+  if (!selectedVenueId || !isManager) return null;
 
   const handleSave = async () => {
     setIsSaving(true);

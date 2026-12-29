@@ -142,6 +142,15 @@ export function App() {
   useEffect(() => {
     if (gate.phase === "signed-out" || gate.phase === "expired") clearChatConversations();
   }, [gate.phase]);
+  // Loaded on demand: a visitor who never signed in has nothing kept, and no need of the code.
+  const afterSignOut = gate.phase === "signed-out" && gate.afterSignOut;
+  useEffect(() => {
+    if (!afterSignOut) return;
+    import("./lib/offline-cache.js")
+      .then((cache) => cache.clearOfflineCache())
+      // Blocked storage kept nothing.
+      .catch(() => undefined);
+  }, [afterSignOut]);
   // Only the public showcase landing is indexable; everything else behind App is not.
   useRobotsMeta(gate.phase !== "ready" && showsShowcaseLanding(gate, pathname));
 

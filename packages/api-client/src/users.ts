@@ -1,24 +1,27 @@
 import type {
   PaginatedResponse,
   User,
+  UserStats,
   CreateUserRequest,
   UpdateUserRequest,
   UpdatePreferencesRequest,
 } from "@mbe/types";
-import { UserSchema, paginatedResponseSchema } from "@mbe/types";
+import { UserSchema, UserStatsSchema, paginatedResponseSchema } from "@mbe/types";
 import type { z } from "zod";
 import type { ApiClient } from "./client.js";
 
-const userListSchema: z.ZodSchema<PaginatedResponse<User>> = paginatedResponseSchema(UserSchema);
+const userListSchema: z.ZodSchema<PaginatedResponse<User> & { stats: UserStats }> =
+  paginatedResponseSchema(UserSchema).extend({ stats: UserStatsSchema });
 
 export class UsersClient {
   constructor(private client: ApiClient) {}
 
   /**
-   * List all users with pagination
+   * List all users with pagination, plus aggregate stats (total, verified,
+   * new this month) across every user -- not just the returned page.
    */
-  async list(page = 1, limit = 10): Promise<PaginatedResponse<User>> {
-    return this.client.get<PaginatedResponse<User>>(
+  async list(page = 1, limit = 10): Promise<PaginatedResponse<User> & { stats: UserStats }> {
+    return this.client.get<PaginatedResponse<User> & { stats: UserStats }>(
       `/api/v1/users?page=${page}&limit=${limit}`,
       undefined,
       userListSchema

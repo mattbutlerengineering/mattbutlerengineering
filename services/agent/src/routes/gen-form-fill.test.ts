@@ -142,6 +142,16 @@ describe("POST /api/gen/form-fill", () => {
     expect(res.statusCode).toBe(400);
   });
 
+  it("reads a booking note of the full length (#14611)", async () => {
+    vi.mocked(streamText).mockReturnValueOnce({ fullStream: iter([]) } as never);
+    const res = await app.inject({
+      method: "POST",
+      url: URL_,
+      payload: { ...body, draft: { notes: "n".repeat(500) } },
+    });
+    expect(res.statusCode).toBe(200);
+  });
+
   it("offers propose_form_patch and a prompt carrying the form's own draft only", async () => {
     vi.mocked(streamText).mockReturnValueOnce({ fullStream: iter([]) } as never);
     await app.inject({

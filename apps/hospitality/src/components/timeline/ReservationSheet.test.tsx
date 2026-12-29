@@ -227,6 +227,14 @@ describe("ReservationSheet", () => {
       expect(within(dialog).getByText("Confirmed")).toBeInTheDocument();
     });
 
+    it("names every table of a joined party, its own first (#14467)", () => {
+      renderSheet({
+        reservation: makeReservation({ combinedTableIds: ["t4", "t5"] }),
+        tables: [makeTable({ id: "t5", name: "Table 5" }), makeTable()],
+      });
+      expect(screen.getByText("Table 4 + Table 5")).toBeInTheDocument();
+    });
+
     it("reads 'table unknown' when the table is absent from the list", () => {
       renderSheet({ tables: [] });
       expect(screen.getByText("table unknown")).toBeInTheDocument();
@@ -359,6 +367,38 @@ describe("ReservationSheet", () => {
   });
 
   describe("tag row (guest-signals)", () => {
+    it("says so when the guest profile, and any allergy in it, did not load (#14528)", () => {
+      const refetch = vi.fn();
+      mockUseGuest.mockReturnValue({
+        data: undefined,
+        isLoading: false,
+        error: new Error("offline"),
+        refetch,
+      });
+      renderSheet({ reservation: makeReservation({ guestId: "g1" }) });
+
+      expect(screen.getByText(enUS.crm.card.loadFailedTitle)).toBeInTheDocument();
+      fireEvent.click(screen.getByRole("button", { name: /retry|try again/i }));
+      expect(refetch).toHaveBeenCalledTimes(1);
+
+      // Opened up, the guest card says it instead.
+      fireEvent.click(moreButton());
+      expect(screen.queryByText(enUS.crm.card.loadFailedTitle)).not.toBeInTheDocument();
+    });
+
+    it("keeps showing a profile it already has when a refresh fails (#14528)", () => {
+      mockUseGuest.mockReturnValue({
+        data: { id: "g1", visitCount: 1, tags: [], dietaryRestrictions: ["Nut allergy"] },
+        isLoading: false,
+        error: new Error("offline"),
+        refetch: vi.fn(),
+      });
+      renderSheet({ reservation: makeReservation({ guestId: "g1" }) });
+
+      expect(screen.getByText("Allergy: Nut allergy")).toBeInTheDocument();
+      expect(screen.queryByText(enUS.crm.card.loadFailedTitle)).not.toBeInTheDocument();
+    });
+
     it("shows the segment badge and the allergy tags from the guest profile", () => {
       mockUseGuest.mockReturnValue({
         data: makeGuest({

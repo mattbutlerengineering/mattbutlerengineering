@@ -216,6 +216,23 @@ describe("useTimelineKeyboard", () => {
     });
   });
 
+  it("steps over a table with no booking of its own, both ways (#14442)", () => {
+    const joined = [makeEntry("res-1", 0), makeEntry("res-3", 2), makeEntry("res-4", 2)];
+    const { result } = renderHook(() => useTimelineKeyboard({ entries: joined }));
+    const press = (key: string) =>
+      act(() =>
+        result.current.handleKeyDown({
+          key,
+          preventDefault: vi.fn(),
+        } as unknown as React.KeyboardEvent)
+      );
+    press("ArrowRight");
+    press("ArrowDown");
+    expect(result.current.focusedId).toBe("res-3");
+    press("ArrowUp");
+    expect(result.current.focusedId).toBe("res-1");
+  });
+
   describe("Enter / Space", () => {
     it("calls onActivate with focused reservationId on Enter", () => {
       const onActivate = vi.fn();

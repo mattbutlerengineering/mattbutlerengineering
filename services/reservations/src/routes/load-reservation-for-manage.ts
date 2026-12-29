@@ -1,14 +1,26 @@
 import type { Reservation } from "@mbe/types";
 import { createProblemDetails } from "@mbe/types";
 
+type ClosedReason = "cancelled" | "completed" | "over";
+
 export type ManagePreambleResult =
-  | { ok: true; reservation: Reservation }
-  | { ok: false; status: 409; reason: "cancelled" | "completed" };
+  { ok: true; reservation: Reservation } | { ok: false; status: 409; reason: ClosedReason };
+
+export const RESERVATION_OVER_DETAIL =
+  "This reservation is over. To come again, make a new booking.";
+
+/**
+ * A booking stays CONFIRMED until staff close it, so its status alone does not say it is over.
+ * Past its end a guest's cancel would count as a no-show, and a change would revive it.
+ */
+export function isReservationOver(reservation: Pick<Reservation, "endTime">): boolean {
+  return new Date(reservation.endTime).getTime() <= Date.now();
+}
 
 /**
  * Shared terminal-state guard for the manage-token routes (cancel, modify).
  * The reservation itself is loaded once by `manageTokenScoped`; both routes
- * then need the same 409-if-CANCELLED / 409-if-COMPLETED check, and only the
+ * then need the same 409 if CANCELLED, COMPLETED or past its end, and only the
  * reply body text differs, which callers supply by switching on `reason`.
  */
 export function guardManageState(reservation: Reservation): ManagePreambleResult {
@@ -17,6 +29,9 @@ export function guardManageState(reservation: Reservation): ManagePreambleResult
   }
   if (reservation.status === "COMPLETED") {
     return { ok: false, status: 409, reason: "completed" };
+  }
+  if (isReservationOver(reservation)) {
+    return { ok: false, status: 409, reason: "over" };
   }
   return { ok: true, reservation };
 }
@@ -41,7 +56,7 @@ const NOT_FOUND_MESSAGE: ProblemMessage = {
  * different guest-facing copy (e.g. cancel treats "already cancelled" as
  * near-idempotent, modify treats it as blocked) — keyed by action.
  */
-const ACTION_MESSAGES: Record<ManageAction, Record<"cancelled" | "completed", ProblemMessage>> = {
+const ACTION_MESSAGES: Record<ManageAction, Record<ClosedReason, ProblemMessage>> = {
   cancel: {
     cancelled: {
       title: "Already Cancelled",
@@ -52,6 +67,11 @@ const ACTION_MESSAGES: Record<ManageAction, Record<"cancelled" | "completed", Pr
       title: "Cannot Cancel",
       detail: "Cannot cancel a completed reservation",
       code: "RESERVATION_ALREADY_COMPLETED",
+    },
+    over: {
+      title: "Cannot Cancel",
+      detail: RESERVATION_OVER_DETAIL,
+      code: "RESERVATION_OVER",
     },
   },
   modify: {
@@ -64,6 +84,11 @@ const ACTION_MESSAGES: Record<ManageAction, Record<"cancelled" | "completed", Pr
       title: "Cannot Modify",
       detail: "Cannot modify a completed reservation",
       code: "RESERVATION_ALREADY_COMPLETED",
+    },
+    over: {
+      title: "Cannot Modify",
+      detail: RESERVATION_OVER_DETAIL,
+      code: "RESERVATION_OVER",
     },
   },
 };

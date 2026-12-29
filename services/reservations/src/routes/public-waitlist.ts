@@ -22,6 +22,7 @@ interface PublicWaitlistJoinBody {
   guestName: string;
   guestPhone: string;
   guestEmail?: string;
+  locale?: string;
 }
 
 /**
@@ -65,12 +66,13 @@ export const publicWaitlistRoutes: FastifyPluginAsync = async (fastify) => {
           },
           400: { $ref: "Error#" },
           404: { $ref: "Error#" },
+          409: { $ref: "Error#" },
         },
       },
     },
     publicVenueScoped({ slug: (request) => request.params.slug }, async (request, reply) => {
       const { slug } = request.params;
-      const { partySize, guestName, guestPhone, guestEmail } = request.body;
+      const { partySize, guestName, guestPhone, guestEmail, locale } = request.body;
 
       // ADR-026 §3.3 item 3: resolve via the SECURITY DEFINER function, then
       // run the rest of the join inside that venue's RLS context — never the
@@ -89,6 +91,18 @@ export const publicWaitlistRoutes: FastifyPluginAsync = async (fastify) => {
           .send(createProblemDetails(400, "Bad Request", "Invalid phone number"));
       }
 
+      if (await waitlistService.isPaused(venue.id)) {
+        return reply
+          .code(409)
+          .send(
+            createProblemDetails(
+              409,
+              "Conflict",
+              "The waitlist is closed right now. Choose another date or party size, or contact the venue."
+            )
+          );
+      }
+
       // Always join under the venue resolved from the trusted slug — never the
       // client-supplied body.venueId, which could target another venue.
       const entry = await waitlistService.create({
@@ -97,6 +111,7 @@ export const publicWaitlistRoutes: FastifyPluginAsync = async (fastify) => {
         guestName,
         guestPhone,
         ...(guestEmail ? { guestEmail } : {}),
+        ...(locale ? { locale } : {}),
       });
       fastify.reservationEvents.emitWaitlistChanged(venue.id);
 
@@ -105,6 +120,7 @@ export const publicWaitlistRoutes: FastifyPluginAsync = async (fastify) => {
         .notifyAdded({
           id: entry.id,
           guestPhone: entry.guestPhone,
+          ...(entry.locale ? { locale: entry.locale } : {}),
           guestName: entry.guestName,
           position: entry.position,
           estimatedWaitMinutes: entry.estimatedWaitMinutes,

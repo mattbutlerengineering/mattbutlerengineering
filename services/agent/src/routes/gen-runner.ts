@@ -22,6 +22,7 @@ import { describeFields, type ProposalContext } from "./gen-field-descriptors.js
 import type { DescribeProposal } from "./gen-proposal-context.js";
 import { describeReadResult } from "./gen-read-cards.js";
 import {
+  askChoiceStep,
   CONVERSATION_TOOL_NAMES,
   conversationEventOfResult,
   type ConversationEvent,
@@ -35,13 +36,7 @@ import { KNOWLEDGE_TOOL_NAMES } from "./gen-agent-knowledge-tools.js";
 import { genTelemetryOptions } from "./gen-telemetry.js";
 import type { SavedSteps } from "./gen-tool-support.js";
 import { outcomeOfResult } from "./gen-write-outcome.js";
-import {
-  createComponentCallScrubber,
-  createHtmlFormScrubber,
-  createJsonElementsScrubber,
-  createRestatementFilter,
-  createStepJoiner,
-} from "./gen-text-scrub.js";
+import { createReplyTextFilter } from "./gen-text-scrub.js";
 
 /** No-write patch tools and the stream event each one's accepted result becomes. */
 const PATCH_TOOL_EVENTS: Readonly<Record<string, "onboarding_patch" | "form_patch">> = {
@@ -371,8 +366,13 @@ export function createGenRunner(config: GenRunnerConfig): GenRunner {
                   return { toolChoice: "none" as const };
                 }
                 const scoped = active ? { activeTools: [...active] } : undefined;
-                const stop = askedQuestionStop(steps);
-                if (stop) return stop;
+                const ask = askChoiceStep({
+                  stepNumber,
+                  steps,
+                  offered: active ?? Object.keys(tools),
+                  request: [...messages].reverse().find((m) => m.role === "user")?.content ?? "",
+                });
+                if (ask) return ask;
                 if (stepNumber !== config.maxSteps - 1 || steps.some(stepShowedOutput)) {
                   return scoped;
                 }
@@ -394,8 +394,6 @@ export function createGenRunner(config: GenRunnerConfig): GenRunner {
           : undefined,
       });
 
-      // Text from a later step (after a tool call) would otherwise run straight
-      // on from the previous step's: "…for 2 people:Monday's slots…" (F29).
       let renderJson = "";
       let renderEmitted = 0;
       let trackingRender = false;
@@ -403,23 +401,13 @@ export function createGenRunner(config: GenRunnerConfig): GenRunner {
       const callInputs = new Map<string, unknown>();
       // Cards already shown this run, so an identical repeat read adds no second panel.
       const shownCards = new Set<string>();
-      // F36: a model that writes a component call as prose must not show it.
-      const scrubber = createComponentCallScrubber({ knownNames: catalogComponentNames() });
-      // #13619: strip hallucinated raw HTML <form ...> blocks from streamed text.
-      const formScrubber = createHtmlFormScrubber();
-      // #13621: strip hallucinated raw {"elements": [...]} JSON specs from streamed text.
-      const jsonScrubber = createJsonElementsScrubber();
+      const replyText = createReplyTextFilter({ knownNames: catalogComponentNames() });
       // #13618: once ask_choice emits a question, suppress any write proposal later in this turn.
       let questionAsked = false;
       const suppressedWriteIds = new Set<string>();
-      // F35: a later step must not restate a sentence an earlier step already showed.
-      const restatements = createRestatementFilter();
-      // F29: each step's text starts on its own paragraph.
-      const joiner = createStepJoiner();
       // #11178: a "confirm or cancel" reply with no proposal behind it.
       const deadEnd = createDeadEndConfirmGuard();
-      const emitText = async (clean: string) => {
-        const content = joiner.push(clean);
+      const emitText = async (content: string) => {
         deadEnd.text(content);
         if (content !== "") await onEvent({ type: "text", content });
       };
@@ -456,18 +444,9 @@ export function createGenRunner(config: GenRunnerConfig): GenRunner {
           }
           renderEmitted = ready.length;
         } else if (event.type === "text-delta") {
-          await emitText(
-            restatements.push(jsonScrubber.push(formScrubber.push(scrubber.push(event.text))))
-          );
+          await emitText(replyText.push(event.text));
         } else if (event.type === "finish-step" && event.finishReason !== "length") {
-          // A call cut off in this step must not swallow the next step's prose.
-          await emitText(
-            restatements.push(
-              jsonScrubber.push(formScrubber.push(scrubber.reset()) + formScrubber.reset()) +
-                jsonScrubber.reset()
-            ) + restatements.endStep()
-          );
-          joiner.endStep();
+          await emitText(replyText.endStep());
         } else if (event.type === "tool-call") {
           if (event.toolName === "render_component") {
             if (isExtraRender(event.toolCallId)) continue;
@@ -589,12 +568,7 @@ export function createGenRunner(config: GenRunnerConfig): GenRunner {
           throw toError(event.error);
         }
       }
-      await emitText(
-        restatements.push(
-          jsonScrubber.push(formScrubber.push(scrubber.flush()) + formScrubber.flush()) +
-            jsonScrubber.flush()
-        ) + restatements.flush()
-      );
+      await emitText(replyText.flush());
       if (deadEnd.deadEnded()) {
         await onEvent({ type: "text", content: `\n\n${NOTHING_PROPOSED_NOTICE}` });
       }
@@ -607,32 +581,6 @@ export function createGenRunner(config: GenRunnerConfig): GenRunner {
       }
     },
   };
-}
-
-/**
- * #13618: once ask_choice asks a clarifying question, answer in text without proposing writes
- * on guessed values. The chat eval applies this same rule (#14095), so the two cannot drift.
- */
-export function askedQuestionStop(
-  steps: ReadonlyArray<Parameters<typeof stepAskedQuestion>[0]> | undefined
-): { readonly toolChoice: "none" } | undefined {
-  return steps?.some(stepAskedQuestion) ? { toolChoice: "none" } : undefined;
-}
-
-function stepAskedQuestion(step: {
-  readonly toolCalls: ReadonlyArray<{ readonly toolName: string; readonly toolCallId?: string }>;
-  readonly toolResults?: ReadonlyArray<{ readonly toolCallId: string; readonly output?: unknown }>;
-}): boolean {
-  const questionIds = new Set(
-    step.toolResults
-      ?.filter(
-        (r) => (r.output as { event?: { type?: unknown } } | null)?.event?.type === "question"
-      )
-      .map((r) => r.toolCallId)
-  );
-  return step.toolCalls.some(
-    (call) => call.toolName === "ask_choice" && questionIds.has(call.toolCallId ?? "")
-  );
 }
 
 /**
@@ -664,7 +612,7 @@ function isProposalTool(toolName: string): boolean {
 }
 
 /** Catalog component names, for scrubbing one-hump calls like `Calendar(`. Test mocks may omit them. */
-function catalogComponentNames(): string[] {
+export function catalogComponentNames(): string[] {
   const data = (catalog as { data?: { components?: Record<string, unknown> } }).data;
   return Object.keys(data?.components ?? {});
 }

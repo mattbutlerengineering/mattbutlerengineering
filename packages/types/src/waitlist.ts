@@ -5,6 +5,8 @@ export interface WaitlistJoinRequest {
   guestName: string;
   guestPhone: string;
   guestEmail?: string;
+  /** The form's locale tag: the language of the guest's later notices. Unsupported tags read as en-US. */
+  locale?: string;
 }
 
 /** Response shape for `POST /public/v1/venues/:slug/waitlist` (unauthenticated booking widget). */
@@ -89,6 +91,8 @@ export interface TimeWaitlistJoinRequest {
   partySize: number;
   guestName: string;
   guestPhone: string;
+  /** The form's locale tag: the language of the guest's later notices. Unsupported tags read as en-US. */
+  locale?: string;
 }
 
 /** Response data for `POST /public/v1/venues/:slug/time-waitlist` (no guest PII). */

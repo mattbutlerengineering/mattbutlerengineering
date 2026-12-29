@@ -26,8 +26,10 @@ import {
 } from "@mbe/types";
 import { usePublicApiClient } from "../../hooks/usePublicApiClient.js";
 import { useVenueFormat } from "../../hooks/useVenueFormat.js";
-import { currencyMinorUnits, currencySymbol, majorToMinorUnits } from "../../utils/format.js";
+import { currencySymbol } from "../../utils/format.js";
 import { addDays, venueDate } from "../../utils/service-day.js";
+import { parseAmountToCents } from "../events/parse-amount.js";
+import { hasExpired } from "../../lib/has-expired.js";
 import styles from "./GuestAssistantCard.module.css";
 
 const API_BASE = import.meta.env.VITE_API_URL ?? "";
@@ -256,7 +258,12 @@ function ConnectionItem({
             : t("manageReservation.assistant.list.neverUsed")}
           {" · "}
           {item.expiresAt
-            ? t("manageReservation.assistant.list.expires", { date: formatDate(item.expiresAt) })
+            ? t(
+                hasExpired(item.expiresAt)
+                  ? "manageReservation.assistant.list.expired"
+                  : "manageReservation.assistant.list.expires",
+                { date: formatDate(item.expiresAt) }
+              )
             : t("manageReservation.assistant.list.neverExpires")}
         </Text>
       </div>
@@ -290,9 +297,6 @@ export function GuestAssistantCard({
   const headingId = useId();
   const normalizedCurrency = currencyCode.toUpperCase();
   const format = useVenueFormat({ ianaTimezone, currencyCode: normalizedCurrency });
-  const minorUnits = currencyMinorUnits(normalizedCurrency);
-  const maxDepositMajor = GUEST_AGENT_TOKEN_MAX_DEPOSIT_CENTS / 10 ** minorUnits;
-  const depositStep = minorUnits === 0 ? "1" : (1 / 10 ** minorUnits).toFixed(minorUnits);
   const symbol = currencySymbol(normalizedCurrency, i18n.language);
 
   const [today] = useState(() => venueDate(new Date(), ianaTimezone));
@@ -423,8 +427,8 @@ export function GuestAssistantCard({
       return;
     }
 
-    const parsedDepositMajor = maxDeposit.trim() === "" ? Number.NaN : Number(maxDeposit);
-    if (!Number.isFinite(parsedDepositMajor) || parsedDepositMajor < 0) {
+    const maxDepositCents = parseAmountToCents(maxDeposit, normalizedCurrency);
+    if (maxDepositCents === null || maxDepositCents > GUEST_AGENT_TOKEN_MAX_DEPOSIT_CENTS) {
       setActionError(
         t("manageReservation.assistant.form.depositInvalid", {
           max: format.formatMoney(GUEST_AGENT_TOKEN_MAX_DEPOSIT_CENTS),
@@ -432,16 +436,6 @@ export function GuestAssistantCard({
       );
       return;
     }
-    const maxDepositCents = majorToMinorUnits(parsedDepositMajor, normalizedCurrency);
-    if (maxDepositCents > GUEST_AGENT_TOKEN_MAX_DEPOSIT_CENTS) {
-      setActionError(
-        t("manageReservation.assistant.form.depositInvalid", {
-          max: format.formatMoney(GUEST_AGENT_TOKEN_MAX_DEPOSIT_CENTS),
-        })
-      );
-      return;
-    }
-
     let expiresInDays: number | undefined;
     if (expiryDate) {
       const diff = calendarDaysBetween(today, expiryDate);
@@ -640,10 +634,7 @@ export function GuestAssistantCard({
                 disabled={isMinting}
               />
               <Input
-                type="number"
-                min={0}
-                max={maxDepositMajor}
-                step={depositStep}
+                type="text"
                 inputMode="decimal"
                 label={t("manageReservation.assistant.form.maxDepositLabel", { symbol })}
                 hint={t("manageReservation.assistant.form.maxDepositHint")}

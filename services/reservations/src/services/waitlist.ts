@@ -5,7 +5,9 @@ import type { WaitlistStatus } from "../generated/prisma/index.js";
 import { inVenueTransaction } from "./in-venue-transaction.js";
 import { departuresOf } from "./departed-parties.js";
 import { bookableTableWhere } from "./bookable-tables.js";
-import { serviceDayStart } from "./current-service-day.js";
+import { currentServiceDateV2 } from "@mbe/availability";
+import { loadHours, serviceDayStart } from "./current-service-day.js";
+import { isWaitlistPaused } from "./availability-notices.js";
 import { pausedTableIds } from "./paused-tables.js";
 import {
   estimateWaitlistQueue,
@@ -13,7 +15,12 @@ import {
   type EstimateReservation,
   type EstimateTable,
 } from "./waitlist-estimate.js";
-import { partyFitsTable, type VenueSettings, type WaitlistNotificationChannel } from "@mbe/types";
+import {
+  partyFitsTable,
+  resolveGuestNoticeLocale,
+  type VenueSettings,
+  type WaitlistNotificationChannel,
+} from "@mbe/types";
 
 /** How long a notified party has to claim their table before the entry expires. */
 const NOTIFY_CLAIM_WINDOW_MS = 5 * 60 * 1000;
@@ -51,6 +58,8 @@ export interface WaitlistEntryData {
   expiresAt: Date | null;
   createdAt: Date;
   updatedAt: Date;
+  /** The guest's language; en-US when absent. */
+  locale?: string;
 }
 
 export interface CreateWaitlistEntryInput {
@@ -60,6 +69,8 @@ export interface CreateWaitlistEntryInput {
   guestPhone: string;
   guestEmail?: string;
   avgTurnTimeMinutes?: number;
+  /** The guest's language; en-US when absent. */
+  locale?: string;
 }
 
 const LOOKAHEAD_MS = 24 * 60 * 60 * 1000;
@@ -216,6 +227,7 @@ async function recalculateVenuePositions(
         partySize: true,
         guestName: true,
         guestPhone: true,
+        locale: true,
         position: true,
       },
     });
@@ -242,7 +254,7 @@ async function recalculateVenuePositions(
 
 type WaitingRow = Pick<
   WaitlistEntryData,
-  "id" | "venueId" | "partySize" | "guestName" | "guestPhone" | "position"
+  "id" | "venueId" | "partySize" | "guestName" | "guestPhone" | "locale" | "position"
 >;
 
 async function reportImproved(
@@ -289,6 +301,7 @@ async function reportImproved(
         id: e.id,
         venueId: e.venueId,
         guestPhone: e.guestPhone,
+        ...(e.locale ? { locale: e.locale } : {}),
         guestName: e.guestName,
         previousPosition: e.position,
         newPosition,
@@ -336,6 +349,7 @@ export const waitlistService = {
           guestName,
           guestPhone,
           ...(normalizedEmail ? { guestEmail: normalizedEmail } : {}),
+          ...(input.locale ? { locale: resolveGuestNoticeLocale(input.locale) } : {}),
           position,
           estimatedWaitMinutes: estimatedWait,
         },
@@ -427,6 +441,13 @@ export const waitlistService = {
       for (const id of tablesFor(called) ?? []) taken.add(id);
     }
     return waiting.filter((party) => tablesFor(party) !== undefined);
+  },
+
+  /** Whether staff paused tonight's walk-in list (#14447). */
+  async isPaused(venueId: string): Promise<boolean> {
+    const now = new Date();
+    const hours = await loadHours(venueId, now);
+    return hours !== null && isWaitlistPaused(hours, currentServiceDateV2(hours, now), now);
   },
 
   /** Whether an open entry was left on the list from an earlier service day (#14326). */

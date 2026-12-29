@@ -13,12 +13,18 @@ import {
   type CommandItem,
   type CommandPaletteProps,
 } from "@mattbutlerengineering/rialto";
+import type { AvailabilityConfigV2 } from "@mbe/types";
 import { useVenue } from "../contexts/VenueContext.js";
 import { useApiClient } from "../hooks/useApiClient.js";
+import { RESERVATIONS_QUERY_KEY } from "../hooks/useReservations.js";
+import { TABLES_QUERY_KEY } from "../hooks/useTables.js";
 import { currentServiceDate } from "../utils/current-service-date.js";
 import { describeApiError } from "../lib/describe-api-error.js";
 import { formatInstant, resolveTimeZone } from "../utils/format.js";
+import { searchText } from "../utils/search-text.js";
 import { serviceMinuteOf } from "../utils/service-day.js";
+import { closedTableIdsAt } from "../utils/tonight-blocks.js";
+import { KpiStat } from "./KpiStat.js";
 import styles from "./CommandPalette.module.css";
 
 /** Maximum online pause duration accepted by the quick command (12 hours). */
@@ -78,12 +84,13 @@ function todayInZone(timeZone: string | undefined): string {
   );
 }
 
+/** A `null` figure is one whose read failed: shown as unknown, never as 0. */
 interface TonightSummaryState {
   readonly kind: "tonight";
-  readonly covers: number;
-  readonly bookings: number;
-  readonly openTables: number;
-  readonly waiting: number;
+  readonly covers: number | null;
+  readonly bookings: number | null;
+  readonly openTables: number | null;
+  readonly waiting: number | null;
 }
 
 interface PauseConfirmState {
@@ -103,7 +110,8 @@ function matchTable<T extends { id: string; name?: string | null; tableNumber?: 
   const predicates: ReadonlyArray<(t: T) => boolean> = [
     (t) => t.tableNumber === ref,
     (t) => t.name === ref,
-    (t) => t.name?.toLowerCase() === ref.toLowerCase(),
+    (t) => searchText(t.name ?? "") === searchText(ref),
+    (t) => searchText(t.tableNumber ?? "") === searchText(ref),
   ];
   for (const predicate of predicates) {
     const matches = tables.filter(predicate);
@@ -157,10 +165,12 @@ export function CommandPalette({
       return;
     }
     const timeZone = resolveTimeZone(selectedVenue.ianaTimezone) ?? "UTC";
+    const now = new Date();
     let date = todayInZone(timeZone);
+    let config: AvailabilityConfigV2 | null = null;
     try {
-      const state = await api.availability.getConfigV2(selectedVenue.id);
-      date = currentServiceDate(state.config, timeZone, new Date());
+      ({ config } = await api.availability.getConfigV2(selectedVenue.id));
+      date = currentServiceDate(config, timeZone, now);
     } catch (err) {
       // Fall back to venue-local calendar date if config cannot be fetched.
       console.warn("Venue config unavailable; using the calendar date", err);
@@ -178,13 +188,21 @@ export function CommandPalette({
       toast({ title: describeApiError(briefingRes.reason, t).detail, variant: "error" });
       return;
     }
-    const briefing = briefingRes.status === "fulfilled" ? briefingRes.value : [];
-    const tables = tablesRes.status === "fulfilled" ? tablesRes.value.data : [];
-    const waitlist = waitlistRes.status === "fulfilled" ? waitlistRes.value : [];
-    const covers = briefing.reduce((sum, entry) => sum + entry.partySize, 0);
-    const openTables = tables.filter((tbl) => tbl.status === "AVAILABLE").length;
-    const waiting = waitlist.filter((w) => ACTIVE_WAITLIST.has(w.status)).length;
-    setActiveCard({ kind: "tonight", covers, bookings: briefing.length, openTables, waiting });
+    const briefing = briefingRes.status === "fulfilled" ? briefingRes.value : null;
+    const tables = tablesRes.status === "fulfilled" ? tablesRes.value.data : null;
+    const blocked =
+      config && tables
+        ? closedTableIdsAt(config, timeZone, tables, date, serviceMinuteOf(now, timeZone, date))
+        : null;
+    const waitlist = waitlistRes.status === "fulfilled" ? waitlistRes.value : null;
+    setActiveCard({
+      kind: "tonight",
+      covers: briefing?.reduce((sum, entry) => sum + entry.partySize, 0) ?? null,
+      bookings: briefing?.length ?? null,
+      openTables:
+        tables?.filter((tbl) => tbl.status === "AVAILABLE" && !blocked?.has(tbl.id)).length ?? null,
+      waiting: waitlist?.filter((w) => ACTIVE_WAITLIST.has(w.status)).length ?? null,
+    });
   }, [api, selectedVenue, t, toast]);
 
   const runCleanTable = useCallback(
@@ -235,6 +253,9 @@ export function CommandPalette({
           variant: "success",
         });
       } catch (err) {
+        // Another host moved the table on, or only the first of the two writes landed.
+        void queryClient.invalidateQueries({ queryKey: [TABLES_QUERY_KEY] });
+        void queryClient.invalidateQueries({ queryKey: [RESERVATIONS_QUERY_KEY] });
         toast({ title: describeApiError(err, t).detail, variant: "error" });
       }
     },
@@ -252,43 +273,57 @@ export function CommandPalette({
         const details = await Promise.all(
           menus.map((menu) => api.menus.getById(selectedVenue.id, menu.id))
         );
-        const needle = itemRef.trim().toLowerCase();
-        const matches = details.flatMap((menu) =>
+        const items = details.flatMap((menu) =>
           menu.sections.flatMap((section) =>
-            section.items
-              .filter((item) => item.name.trim().toLowerCase() === needle)
-              .map((item) => ({ menuId: menu.id, sectionId: section.id, item }))
+            section.items.map((item) => ({
+              menuId: menu.id,
+              live: menu.status === "ACTIVE",
+              sectionId: section.id,
+              item,
+            }))
           )
         );
+        const named = (among: typeof items, fold: (text: string) => string) =>
+          among.filter(({ item }) => fold(item.name.trim()) === fold(itemRef.trim()));
+        // The name as typed comes first: "Rose" and "Rosé" can both be on the menu.
+        const findIn = (among: typeof items) => {
+          const exact = named(among, (text) => text.toLowerCase());
+          return exact.length > 0 ? exact : named(among, searchText);
+        };
+        // Next season's draft must not go live with tonight's sold-out dish.
+        const live = findIn(items.filter((entry) => entry.live));
+        const matches = live.length > 0 ? live : findIn(items);
         if (matches.length === 0) {
           toast({ title: t("commandPalette.itemNotFound", { item: itemRef }), variant: "error" });
           return;
         }
-        if (matches.length > 1) {
+        const shown = matches.filter(({ item }) => item.status !== "HIDDEN");
+        const name = (shown[0] ?? matches[0]!).item.name;
+        if (shown.length === 0) {
+          toast({ title: t("commandPalette.itemHidden", { item: name }), variant: "error" });
+          return;
+        }
+        // One per menu is the same dish on each; two on one menu are two dishes.
+        if (new Set(shown.map(({ menuId }) => menuId)).size < shown.length) {
           toast({ title: t("commandPalette.itemAmbiguous", { item: itemRef }), variant: "error" });
           return;
         }
-        const target = matches[0]!;
-        if (target.item.status === "HIDDEN") {
-          toast({
-            title: t("commandPalette.itemHidden", { item: target.item.name }),
-            variant: "error",
+        for (const { menuId, sectionId, item } of shown) {
+          await api.menus.updateItem(selectedVenue.id, menuId, sectionId, item.id, {
+            status: "SOLD_OUT",
           });
-          return;
         }
-        await api.menus.updateItem(
-          selectedVenue.id,
-          target.menuId,
-          target.sectionId,
-          target.item.id,
-          { status: "SOLD_OUT" }
-        );
         void queryClient.invalidateQueries();
         toast({
-          title: t("commandPalette.item86Status", { item: target.item.name }),
+          title:
+            shown.length === 1
+              ? t("commandPalette.item86Status", { item: name })
+              : t("commandPalette.item86MenusStatus", { item: name, count: shown.length }),
           variant: "success",
         });
       } catch (err) {
+        // A dish on two menus may have been marked on the first only.
+        void queryClient.invalidateQueries();
         toast({ title: describeApiError(err, t).detail, variant: "error" });
       }
     },
@@ -421,20 +456,16 @@ export function CommandPalette({
         >
           <div className={styles.statsGrid}>
             <div className={styles.statCell}>
-              <Text className={styles.statLabel}>{t("commandPalette.covers")}</Text>
-              <Text className={styles.statValue}>{activeCard.covers}</Text>
+              <KpiStat label={t("commandPalette.covers")} value={activeCard.covers} />
             </div>
             <div className={styles.statCell}>
-              <Text className={styles.statLabel}>{t("commandPalette.bookings")}</Text>
-              <Text className={styles.statValue}>{activeCard.bookings}</Text>
+              <KpiStat label={t("commandPalette.bookings")} value={activeCard.bookings} />
             </div>
             <div className={styles.statCell}>
-              <Text className={styles.statLabel}>{t("commandPalette.openTables")}</Text>
-              <Text className={styles.statValue}>{activeCard.openTables}</Text>
+              <KpiStat label={t("commandPalette.openTables")} value={activeCard.openTables} />
             </div>
             <div className={styles.statCell}>
-              <Text className={styles.statLabel}>{t("commandPalette.waiting")}</Text>
-              <Text className={styles.statValue}>{activeCard.waiting}</Text>
+              <KpiStat label={t("commandPalette.waiting")} value={activeCard.waiting} />
             </div>
           </div>
         </Dialog>

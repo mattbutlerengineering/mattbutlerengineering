@@ -10,6 +10,7 @@ const read = vi.hoisted(() => ({
   source: "rows" as "rows" | "empty" | "legacy",
   migrated: false,
   decisions: [] as unknown[] | undefined,
+  days: [] as unknown[],
 }));
 const team = vi.hoisted(() => ({ value: undefined as Partial<VenueTeam> | undefined }));
 const venue = vi.hoisted(() => ({
@@ -45,7 +46,7 @@ vi.mock("../hooks/useAvailabilityV2.js", async (importOriginal) => ({
 }));
 vi.mock("../hooks/useAvailability.js", async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
-  useAvailabilityDays: () => ({ data: [], isLoading: false, error: null, refetch: vi.fn() }),
+  useAvailabilityDays: () => ({ data: read.days, isLoading: false, error: null, refetch: vi.fn() }),
   useAvailabilityConfig: () => ({
     data: {
       config: read.config,
@@ -126,6 +127,7 @@ describe("AvailabilityPage regular-week line", () => {
     read.source = "rows";
     read.migrated = false;
     read.decisions = [];
+    read.days = [];
     team.value = { viewerRole: "manager" };
   });
 
@@ -165,6 +167,39 @@ describe("AvailabilityPage regular-week line", () => {
       renderPage();
       expect(screen.getByText(/^Regular hours: /)).toBeInTheDocument();
     });
+  });
+
+  it("leaves days on the week in force unmarked once a dated change has taken over (#14493)", () => {
+    read.config = {
+      ...DEMO_WEEK_CONFIG,
+      weeklySchedules: [
+        ...DEMO_WEEK_CONFIG.weeklySchedules,
+        { id: "next", name: "From October", isDefault: false },
+      ],
+      dateExceptions: [
+        {
+          id: "ex-next",
+          kind: "use_schedule",
+          startsOn: "2026-10-01",
+          endsOn: null,
+          scheduleId: "next",
+          source: "manual",
+        },
+      ],
+    } satisfies AvailabilityConfigV2;
+    read.days = [
+      {
+        serviceDate: "2026-11-06",
+        label: "From October",
+        scheduleId: "next",
+        serviceCount: 1,
+        services: [],
+        closures: [],
+        bookingOpen: { online: true, phone: true, waitlist: true },
+      },
+    ];
+    renderPage("/availability?tab=calendar&view=month");
+    expect(screen.getByRole("button", { name: /Friday, November 6/ })).toHaveTextContent(/^6\s*$/);
   });
 
   it("opens Details to seven weekdays", () => {

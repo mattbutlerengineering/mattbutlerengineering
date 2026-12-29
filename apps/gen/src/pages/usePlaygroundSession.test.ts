@@ -267,6 +267,23 @@ describe("usePlaygroundSession", () => {
       expect(result.current.activeSpecId).toBe("new-id");
     });
 
+    it("keeps the base on screen when the row picked mid-stream is deleted", () => {
+      specsApiState = {
+        specs: [makeStoredSpec({ id: "parent", spec: BASE }), makeStoredSpec({ id: "other" })],
+        isLoading: false,
+      };
+      const { result, rerender } = setup();
+      act(() => result.current.selectHistory("parent"));
+      act(() => result.current.refineNode("card", "grid"));
+      genStreamState = { ...genStreamState, isStreaming: true, spec: REPLACEMENT };
+      rerender();
+      act(() => result.current.selectHistory("other"));
+
+      act(() => result.current.deleteSpec("other"));
+
+      expect(result.current.displaySpec).toEqual(BASE);
+    });
+
     it("saves the node refinement as a diff on the active entry", async () => {
       specsApiState = {
         specs: [makeStoredSpec({ id: "parent", spec: BASE })],
@@ -476,6 +493,23 @@ describe("usePlaygroundSession", () => {
       act(() => result.current.retry());
       expect(mockSend).toHaveBeenCalledTimes(1);
       expect(mockSend.mock.calls[0]?.[2]).toEqual({ target: { key: "card", type: "Stack" } });
+    });
+
+    it("retries a row picked during a node refine as that row, not the failed refine", () => {
+      specsApiState = {
+        specs: [makeStoredSpec({ id: "s1", prompt: "draw a table" })],
+        isLoading: false,
+      };
+      const { result, rerender } = setup();
+      act(() => result.current.refineNode("card", "grid"));
+      genStreamState = { ...genStreamState, isStreaming: true };
+      rerender();
+      act(() => result.current.selectHistory("s1"));
+      genStreamState = { ...genStreamState, isStreaming: false, error: new Error("boom") };
+      rerender();
+      mockSend.mockClear();
+      act(() => result.current.retry());
+      expect(mockSend.mock.calls).toEqual([["draw a table"]]);
     });
 
     it("feeds catalog validation errors into subtree retry and preserves parentId and kind recover", async () => {
@@ -1123,6 +1157,149 @@ describe("usePlaygroundSession", () => {
       });
     });
 
+    it("refines the same base spec when a failed refine is submitted again", async () => {
+      const currentSpec = { type: "Card", children: [] } as unknown as Spec;
+      genStreamState = { ...genStreamState, spec: currentSpec, error: null, isStreaming: false };
+      const { result, rerender } = renderHook(() => usePlaygroundSession());
+
+      act(() => result.current.refine());
+      act(() => result.current.submit("make it blue"));
+
+      // useGenStream drops its spec when a request starts, so a failure leaves none.
+      genStreamState = {
+        ...genStreamState,
+        spec: null,
+        error: new Error("Request failed: Too Many Requests"),
+      };
+      rerender();
+
+      act(() => result.current.submit("make it blue"));
+
+      expect(mockSend).toHaveBeenNthCalledWith(
+        2,
+        createRefinementPrompt(currentSpec, "make it blue")
+      );
+
+      const completedSpec = { type: "Box", children: [] } as unknown as Spec;
+      await act(async () => {
+        capturedOnComplete?.(completedSpec, ["{line}"]);
+        await Promise.resolve();
+      });
+
+      expect(mockSaveSpec).toHaveBeenCalledWith(expect.objectContaining({ kind: "refine" }));
+    });
+
+    it("refines the same base spec when a refine, then its retry, both fail", () => {
+      const currentSpec = { type: "Card", children: [] } as unknown as Spec;
+      const failed = { spec: null, error: new Error("Request failed: Too Many Requests") };
+      genStreamState = { ...genStreamState, spec: currentSpec, error: null, isStreaming: false };
+      const { result, rerender } = renderHook(() => usePlaygroundSession());
+
+      act(() => result.current.refine());
+      act(() => result.current.submit("make it blue"));
+      genStreamState = { ...genStreamState, ...failed };
+      rerender();
+      act(() => result.current.retry());
+      rerender();
+      act(() => result.current.submit("make it blue"));
+
+      expect(result.current.mode).toBe("refine");
+      expect(mockSend).toHaveBeenNthCalledWith(
+        3,
+        createRefinementPrompt(currentSpec, "make it blue")
+      );
+    });
+
+    it("refines the base spec, not a partial one, after a refine fails mid-stream", () => {
+      const currentSpec = { type: "Card", children: [] } as unknown as Spec;
+      const partialSpec = { type: "Box", children: [] } as unknown as Spec;
+      genStreamState = { ...genStreamState, spec: currentSpec, error: null, isStreaming: false };
+      const { result, rerender } = renderHook(() => usePlaygroundSession());
+
+      act(() => result.current.refine());
+      act(() => result.current.submit("make it blue"));
+
+      genStreamState = { ...genStreamState, spec: partialSpec, error: new Error("network error") };
+      rerender();
+
+      act(() => result.current.submit("make it green"));
+
+      expect(mockSend).toHaveBeenNthCalledWith(
+        2,
+        createRefinementPrompt(currentSpec, "make it green")
+      );
+    });
+
+    it("does not refine an abandoned spec after New and a deleted history entry", () => {
+      const currentSpec = { type: "Card", children: [] } as unknown as Spec;
+      specsApiState = {
+        specs: [makeStoredSpec({ id: "s1", prompt: "draw a table" })],
+        isLoading: false,
+      };
+      genStreamState = { ...genStreamState, spec: currentSpec, error: null, isStreaming: false };
+      const { result, rerender } = renderHook(() => usePlaygroundSession());
+
+      act(() => result.current.refine());
+      act(() => result.current.submit("make it blue"));
+      genStreamState = { ...genStreamState, spec: null };
+      act(() => result.current.reset());
+      act(() => result.current.selectHistory("s1"));
+      act(() => result.current.refine());
+      // The selected entry is deleted, so nothing is on screen to refine.
+      specsApiState = { specs: [], isLoading: false };
+      rerender();
+      act(() => result.current.submit("draw a menu"));
+
+      expect(mockSend).toHaveBeenNthCalledWith(2, "draw a menu");
+    });
+
+    it("keeps the refine base for Retry after a history row is picked and deleted", () => {
+      const currentSpec = { type: "Card", children: [] } as unknown as Spec;
+      specsApiState = {
+        specs: [makeStoredSpec({ id: "s1", prompt: "draw a table" })],
+        isLoading: false,
+      };
+      genStreamState = { ...genStreamState, spec: currentSpec, error: null, isStreaming: false };
+      const { result, rerender } = renderHook(() => usePlaygroundSession());
+
+      act(() => result.current.refine());
+      act(() => result.current.submit("make it blue"));
+      genStreamState = { ...genStreamState, spec: null, error: new Error("Model returned no UI") };
+      rerender();
+      act(() => result.current.selectHistory("s1"));
+      act(() => result.current.deleteSpec("s1"));
+      specsApiState = { specs: [], isLoading: false };
+      rerender();
+      act(() => result.current.retry());
+
+      expect(mockSend).toHaveBeenNthCalledWith(
+        2,
+        createErrorRecoveryPrompt(
+          createRefinementPrompt(currentSpec, "make it blue"),
+          "Model returned no UI"
+        )
+      );
+    });
+
+    it("refines the base spec again after a refine comes back off-catalog", () => {
+      const currentSpec = { type: "Card", children: [] } as unknown as Spec;
+      const offCatalog = { type: "Nope", children: [] } as unknown as Spec;
+      genStreamState = { ...genStreamState, spec: currentSpec, error: null, isStreaming: false };
+      const { result } = renderHook(() => usePlaygroundSession());
+
+      act(() => result.current.refine());
+      act(() => result.current.submit("make it blue"));
+      mockValidateSpec.mockReturnValue({ ok: false, message: "unknown type Nope" });
+      genStreamState = { ...genStreamState, spec: offCatalog };
+      act(() => capturedOnComplete?.(offCatalog, ["{line}"]));
+      act(() => result.current.submit("make it blue"));
+
+      expect(mockSend).toHaveBeenNthCalledWith(
+        2,
+        createRefinementPrompt(currentSpec, "make it blue")
+      );
+    });
+
     it("does not apply the live refine spec when retrying a selected history entry", () => {
       const currentSpec = { type: "Card", children: [] } as unknown as Spec;
       specsApiState = {
@@ -1130,6 +1307,28 @@ describe("usePlaygroundSession", () => {
         isLoading: false,
       };
       genStreamState = { ...genStreamState, spec: currentSpec, error: null, isStreaming: false };
+      const { result } = renderHook(() => usePlaygroundSession());
+
+      act(() => result.current.refine());
+      act(() => result.current.submit("make it blue"));
+      act(() => result.current.selectHistory("s1"));
+      act(() => result.current.retry());
+
+      expect(mockSend).toHaveBeenNthCalledWith(2, "draw a table");
+    });
+
+    it("does not carry a failed live refine into the retry of a selected history entry", () => {
+      const currentSpec = { type: "Card", children: [] } as unknown as Spec;
+      specsApiState = {
+        specs: [makeStoredSpec({ id: "s1", prompt: "draw a table" })],
+        isLoading: false,
+      };
+      genStreamState = {
+        ...genStreamState,
+        spec: currentSpec,
+        error: new Error("Model returned no UI"),
+        isStreaming: false,
+      };
       const { result } = renderHook(() => usePlaygroundSession());
 
       act(() => result.current.refine());
@@ -1287,6 +1486,92 @@ describe("usePlaygroundSession", () => {
       act(() => result.current.deleteSpec("s2"));
 
       expect(result.current.activeSpecId).toBe("s1");
+    });
+  });
+
+  describe("deleting a row picked mid-generation", () => {
+    beforeEach(() => {
+      specsApiState = { specs: [makeStoredSpec({ id: "held" })], isLoading: false };
+      genStreamState = { ...genStreamState, isStreaming: true };
+    });
+
+    it("stops offering Share for it once the run has finished", () => {
+      const { result, rerender } = renderHook(() => usePlaygroundSession());
+      act(() => result.current.selectHistory("held"));
+      genStreamState = { ...genStreamState, isStreaming: false };
+      rerender();
+
+      act(() => result.current.deleteSpec("held"));
+
+      expect(result.current.activeSpecId).toBeNull();
+    });
+
+    describe("after a node refine finished behind the picked row", () => {
+      const BASE: Spec = {
+        root: "root",
+        elements: {
+          root: { type: "Stack", props: {}, children: ["card"] },
+          card: { type: "Stack", props: {}, children: [] },
+        },
+      };
+      const SUBTREE: Spec = {
+        root: "card",
+        elements: { card: { type: "Grid", props: { columns: 3 }, children: [] } },
+      };
+
+      it("never falls back to the bare streamed subtree once the picked row is deleted (#14786)", async () => {
+        genStreamState = { ...genStreamState, spec: BASE, isStreaming: false };
+        const { result, rerender } = renderHook(() => usePlaygroundSession());
+        act(() => result.current.refineNode("card", "grid"));
+        genStreamState = { ...genStreamState, spec: SUBTREE, isStreaming: true };
+        rerender();
+        act(() => result.current.selectHistory("held"));
+        await act(async () => {
+          capturedOnComplete?.(SUBTREE, ["{line}"]);
+          await Promise.resolve();
+          await Promise.resolve();
+        });
+        genStreamState = { ...genStreamState, isStreaming: false };
+        rerender();
+        mockClear.mockClear();
+
+        act(() => result.current.deleteSpec("held"));
+
+        expect(mockClear).toHaveBeenCalled();
+      });
+
+      it("clears the streamed subtree when the row of a just-finished refine is deleted (#14786)", async () => {
+        specsApiState = { specs: [makeStoredSpec({ id: "new-id" })], isLoading: false };
+        genStreamState = { ...genStreamState, spec: BASE, isStreaming: false };
+        const { result, rerender } = renderHook(() => usePlaygroundSession());
+        act(() => result.current.refineNode("card", "grid"));
+        await act(async () => {
+          capturedOnComplete?.(SUBTREE, ["{line}"]);
+          await Promise.resolve();
+          await Promise.resolve();
+        });
+        genStreamState = { ...genStreamState, spec: SUBTREE };
+        rerender();
+        mockClear.mockClear();
+
+        act(() => result.current.deleteSpec("new-id"));
+
+        expect(mockClear).toHaveBeenCalled();
+        expect(result.current.activeSpecId).toBeNull();
+      });
+    });
+
+    it("lets the still-running generation take the selection when it lands", async () => {
+      const { result, rerender } = renderHook(() => usePlaygroundSession());
+      act(() => result.current.selectHistory("held"));
+      act(() => result.current.deleteSpec("held"));
+      expect(result.current.activeSpecId).toBeNull();
+
+      await act(async () => capturedOnComplete?.({ root: "a", elements: {} } as never, []));
+      genStreamState = { ...genStreamState, isStreaming: false };
+      rerender();
+
+      expect(result.current.activeSpecId).toBe("new-id");
     });
   });
 

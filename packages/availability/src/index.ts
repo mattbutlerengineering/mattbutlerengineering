@@ -15,6 +15,7 @@ export {
   type TraceWindow,
   type TracedTime,
 } from "./trace-day.js";
+export { openWindowsOf, type OpenWindow } from "./open-windows.js";
 export { localDateTimeOf, serviceDayInstant } from "./instant.js";
 export type {
   LayerDetail,
@@ -138,6 +139,7 @@ export {
   owningServiceDateV2,
   owningServiceDateV2 as owningServiceDate,
   owningServiceDayV2,
+  turnMinutesAtV2,
   plannedDayV2,
   resolveDaySummaryV2,
   resolveDaySummaryV2 as resolveDaySummary,
@@ -171,9 +173,11 @@ export {
   type SharedBlockTarget,
   type ValidateConfigV2Options,
 } from "./validate-config-v2.js";
+export { regularScheduleOn } from "./regular-schedule.js";
 export {
   projectLegacyOperatingHoursV2,
   projectLegacyOperatingHoursV2 as projectLegacyOperatingHours,
+  weeklyHoursOf,
   type LegacyDayHours,
   type LegacyOperatingHours,
 } from "./legacy-projection-v2.js";

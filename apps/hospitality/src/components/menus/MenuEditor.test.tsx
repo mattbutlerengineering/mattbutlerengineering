@@ -62,8 +62,9 @@ const menu = {
   ],
 } as MenuWithSections;
 
-function renderEditor() {
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+function renderEditor(
+  queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+) {
   return render(
     <QueryClientProvider client={queryClient}>
       <MenuEditor
@@ -192,6 +193,20 @@ describe("MenuEditor", () => {
     await waitFor(() => expect(api.reorderSections).toHaveBeenCalledWith("v1", "m1", ["s2", "s1"]));
   });
 
+  it("keeps a dish being typed when a refresh fails (#14654)", async () => {
+    const user = userEvent.setup();
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    renderEditor(queryClient);
+    const form = await screen.findByRole("form", { name: "Add a dish to Mains" });
+    await user.type(within(form).getByLabelText("Dish name"), "Steak");
+
+    api.getById.mockRejectedValue(new Error("offline"));
+    await act(() => queryClient.invalidateQueries());
+
+    expect(await screen.findByRole("button", { name: "Retry" })).toBeInTheDocument();
+    expect(screen.getByDisplayValue("Steak")).toBeInTheDocument();
+  });
+
   it("adds a dish with the price converted to integer cents", async () => {
     const user = userEvent.setup();
     renderEditor();
@@ -199,6 +214,23 @@ describe("MenuEditor", () => {
     const form = await screen.findByRole("form", { name: "Add a dish to Mains" });
     await user.type(within(form).getByLabelText("Dish name"), "Steak");
     await user.type(within(form).getByLabelText("Price (USD)"), "12.50");
+    await user.click(within(form).getByRole("button", { name: "Add dish" }));
+
+    await waitFor(() =>
+      expect(api.createItem).toHaveBeenCalledWith("v1", "m1", "s2", {
+        name: "Steak",
+        description: null,
+        priceCents: 1250,
+      })
+    );
+  });
+
+  it("accepts a comma as the decimal mark in a dish price", async () => {
+    const user = userEvent.setup();
+    renderEditor();
+    const form = await screen.findByRole("form", { name: "Add a dish to Mains" });
+    await user.type(within(form).getByLabelText("Dish name"), "Steak");
+    await user.type(within(form).getByLabelText("Price (USD)"), "12,50");
     await user.click(within(form).getByRole("button", { name: "Add dish" }));
 
     await waitFor(() =>

@@ -109,7 +109,11 @@ async function seatReservation(
     done = { confirmed: true };
     steps.saved(summary, done);
   }
-  if (tableId !== reservation.tableId) {
+  // Any table of a joined booking is its own: the server seats the party at all of them, and a
+  // move to one would break the join (#14593).
+  const holdsTable =
+    tableId === reservation.tableId || reservation.combinedTableIds?.includes(tableId);
+  if (!holdsTable) {
     await api.reservations.update(reservationId, { tableId });
     const moving = summary
       ? `${summary} and moving it to ${tableLabel}`
@@ -128,7 +132,7 @@ export function createTimelineTools(
   return {
     seat_reservation: tool({
       description:
-        "Seat a booked party that has arrived: at its booked table, or at the table staff name. Marks the table occupied, as the timeline's Seat button does. For a walk-in with no booking, use offer_form with walkIn. Requires confirmation.",
+        "Seat a booked party that has arrived: at its booked table, or at the table staff name. Marks the table occupied. For a walk-in with no booking, use offer_form with walkIn. Requires confirmation.",
       inputSchema: z.object({
         reservationId: ReservationIdSchema,
         table: z

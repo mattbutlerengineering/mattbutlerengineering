@@ -34,7 +34,7 @@ import {
   stripReservationsIntent,
   SELECTED_PARAM,
 } from "../utils/timeline-intent.js";
-import { ordinalVisitLabel } from "../i18n/ordinal-visit.js";
+import { VisitBadge } from "../components/reservations/VisitBadge.js";
 import { ErrorRetryBanner } from "../components/ErrorRetryBanner.js";
 import { OfflineBanner } from "../components/OfflineBanner.js";
 import { KpiStat } from "../components/KpiStat.js";
@@ -136,7 +136,7 @@ function UpdatedAgo({ lastUpdated }: { lastUpdated: Date }) {
 /* ── Main component ─────────────────────────── */
 
 export function ReservationsPage() {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const navigate = useNavigate();
   const fmt = useVenueFormat();
   const { selectedVenueId } = useVenue();
@@ -175,7 +175,11 @@ export function ReservationsPage() {
     searchQuery,
   });
 
-  const { data: tables, isLoading: tablesLoading } = useTables({
+  const {
+    data: tables,
+    error: tablesError,
+    refetch: refetchTables,
+  } = useTables({
     venueId: selectedVenueId ?? undefined,
     enabled: !!selectedVenueId,
   });
@@ -183,6 +187,12 @@ export function ReservationsPage() {
     () => new Map((tables ?? []).map((table) => [table.id, table])),
     [tables]
   );
+  const tablesFailure = tablesError ? describeApiError(tablesError) : null;
+  // The dialog needs the tables, so asking for it is also another try at reading them (#14665).
+  const openNewReservation = () => {
+    setShowNewReservationDialog(true);
+    if (tablesError && !tables) void refetchTables();
+  };
   const { mutateAsync: createReservation } = useCreateReservation();
   const isPhone = useViewport() === "phone";
   const tableNameFor = useCallback(
@@ -287,12 +297,23 @@ export function ReservationsPage() {
             variant="primary"
             size="sm"
             className={styles.newReservation}
-            onClick={() => setShowNewReservationDialog(true)}
+            onClick={openNewReservation}
             disabled={!selectedVenueId}
           >
             {t("reservations.newReservation")}
           </Button>
         </div>
+
+        {tablesFailure && (
+          <div className={styles.banner}>
+            <ErrorRetryBanner
+              title={t("alertTitle.tablesLoadFailed")}
+              error={tablesFailure.detail}
+              details={tablesFailure.raw}
+              onRetry={() => void refetchTables()}
+            />
+          </div>
+        )}
 
         {errorDescription && (
           <div className={styles.banner}>
@@ -319,11 +340,7 @@ export function ReservationsPage() {
             heading={t("reservations.emptyDay.heading", { date: dateLabel })}
             description={t("reservations.emptyDay.description")}
             action={
-              <Button
-                variant="secondary"
-                onClick={() => setShowNewReservationDialog(true)}
-                disabled={!selectedVenueId}
-              >
+              <Button variant="secondary" onClick={openNewReservation} disabled={!selectedVenueId}>
                 {t("reservations.newReservation")}
               </Button>
             }
@@ -387,11 +404,7 @@ export function ReservationsPage() {
                             {reservation.guestEmail}
                           </Text>
                         )}
-                        {reservation.guest && reservation.guest.visitCount > 1 && (
-                          <Badge variant="accent" size="sm">
-                            {ordinalVisitLabel(t, i18n.language, reservation.guest.visitCount)}
-                          </Badge>
-                        )}
+                        <VisitBadge reservation={reservation} />
                       </td>
                       <td className={styles.td}>{reservation.partySize}</td>
                       <td className={styles.td}>
@@ -426,9 +439,9 @@ export function ReservationsPage() {
       </div>
 
       {/* The dialog seeds its table from `tables` once, at mount — a URL-open must not race the query. */}
-      {(intent.newReservation || showNewReservationDialog) && selectedVenueId && !tablesLoading && (
+      {(intent.newReservation || showNewReservationDialog) && selectedVenueId && tables && (
         <NewReservationDialog
-          tables={tables ?? []}
+          tables={tables}
           venueId={selectedVenueId}
           defaultDate={selectedDate}
           reservations={data}

@@ -62,10 +62,6 @@ export interface NumberInputProps extends Pick<
 const INITIAL_DELAY = 400;
 const REPEAT_INTERVAL = 80;
 
-/**
- * Number in an in-progress field, or null while it is empty or only a sign
- * or decimal point — the next keystroke can still complete those.
- */
 /** Decimal places implied by `step`: `1` → 0, `0.5` → 1, `1e-7` → 7. */
 function stepPrecision(step: number): number {
   if (!Number.isFinite(step) || step === 0) return 0;
@@ -100,8 +96,21 @@ function snapToStep(value: number, step: number, min?: number): number {
   return roundToPrecision(origin + stepsFromOrigin * step, stepPrecision(step));
 }
 
+const POINT_DECIMAL = /^[+-]?\d*\.?\d*$/;
+const COMMA_DECIMAL = /^[+-]?\d*[.,]?\d*$/;
+
+/** Whether `locale` writes decimals with a comma. No locale means en-US. */
+function usesDecimalComma(locale: string | undefined): boolean {
+  return locale !== undefined && new Intl.NumberFormat(locale).format(1.5).includes(",");
+}
+
+/**
+ * Number in an in-progress field, or null while it is empty or only a sign
+ * or decimal point — the next keystroke can still complete those.
+ */
 function parseTypedNumber(raw: string): number | null {
-  const trimmed = raw.trim();
+  // Only a comma-decimal locale lets a comma into the draft.
+  const trimmed = raw.trim().replace(",", ".");
   if (
     trimmed === "" ||
     trimmed === "-" ||
@@ -139,7 +148,7 @@ export const NumberInput = forwardRef<HTMLDivElement, NumberInputProps>(
     },
     ref
   ) => {
-    const { messages } = useRialtoLocale();
+    const { locale, messages } = useRialtoLocale();
     const field = useField({ id, hint, error, required, showOptional: showOptionalProp });
     const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
     const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -210,7 +219,9 @@ export const NumberInput = forwardRef<HTMLDivElement, NumberInputProps>(
       intervalRef.current = null;
     }, []);
 
-    const startRepeat = useCallback((action: () => void) => {
+    const startRepeat = useCallback((event: React.PointerEvent, action: () => void) => {
+      // A right or middle click is not a press, and its context menu can swallow the release.
+      if (event.button !== 0) return;
       action();
       timerRef.current = setTimeout(() => {
         intervalRef.current = setInterval(action, REPEAT_INTERVAL);
@@ -220,16 +231,17 @@ export const NumberInput = forwardRef<HTMLDivElement, NumberInputProps>(
     useEffect(() => stopRepeat, [stopRepeat]);
 
     /* ── Direct input — clamp when the field commits, not per keystroke ── */
+    const typed = usesDecimalComma(locale) ? COMMA_DECIMAL : POINT_DECIMAL;
     const handleInputChange = useCallback(
       (e: React.ChangeEvent<HTMLInputElement>) => {
         // type="text" so a leading "-" or "0" survives until blur. A number input
         // sanitizes both, which is what made "-5" and "07" clamp a digit at a time.
         const raw = e.target.value;
-        if (raw !== "" && !/^[+-]?\d*\.?\d*$/.test(raw)) return;
+        if (raw !== "" && !typed.test(raw)) return;
         setAdjustmentAnnouncement("");
         setDraftText(raw);
       },
-      [setDraftText]
+      [setDraftText, typed]
     );
 
     const handleBlur = useCallback(() => {
@@ -295,7 +307,7 @@ export const NumberInput = forwardRef<HTMLDivElement, NumberInputProps>(
               disabled={disabled || rest.readOnly || atMin}
               tabIndex={-1}
               aria-label={messages.decrease}
-              onPointerDown={() => startRepeat(decrement)}
+              onPointerDown={(event) => startRepeat(event, decrement)}
               onPointerUp={stopRepeat}
               onPointerLeave={stopRepeat}
             >
@@ -329,7 +341,7 @@ export const NumberInput = forwardRef<HTMLDivElement, NumberInputProps>(
               disabled={disabled || rest.readOnly || atMax}
               tabIndex={-1}
               aria-label={messages.increase}
-              onPointerDown={() => startRepeat(increment)}
+              onPointerDown={(event) => startRepeat(event, increment)}
               onPointerUp={stopRepeat}
               onPointerLeave={stopRepeat}
             >

@@ -1,4 +1,5 @@
 import type { FastifyPluginAsync } from "fastify";
+import { localDateTimeOf } from "@mbe/availability";
 import type { ApiResponse } from "@mbe/types";
 import type { EventRequestResult } from "@mbe/types/schemas";
 import { createProblemDetails, eventRequestResultJsonSchema } from "@mbe/types";
@@ -72,6 +73,20 @@ export const publicEventRequestRoutes: FastifyPluginAsync = async (fastify) => {
             invalid(
               { partySize: `Party size must be above ${maxPartySize}.` },
               `Parties of ${maxPartySize} or fewer book a table directly.`
+            )
+          );
+      }
+
+      if (
+        venue &&
+        parsed.data.requestedDate < localDateTimeOf(new Date(), venue.ianaTimezone).date
+      ) {
+        return reply
+          .code(422)
+          .send(
+            invalid(
+              { requestedDate: "That date has passed." },
+              "An event cannot be requested for a past date."
             )
           );
       }

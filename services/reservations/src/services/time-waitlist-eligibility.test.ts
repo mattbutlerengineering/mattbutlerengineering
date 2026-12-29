@@ -1,8 +1,14 @@
 import { describe, it, expect } from "vitest";
 import type { AvailabilityConfig, VenueSettings } from "@mbe/types";
-import type { BookingSnapshot, EngineTable, Slot } from "@mbe/availability";
+import {
+  serviceDayInstant,
+  type BookingSnapshot,
+  type EngineTable,
+  type Slot,
+} from "@mbe/availability";
 import {
   computeWaitlistEligibleTimes,
+  evaluateTimeWaitlistEligibility,
   formatMinuteHHMM,
   parseRequestedTimeMinute,
 } from "./time-waitlist-eligibility.js";
@@ -258,6 +264,46 @@ describe("computeWaitlistEligibleTimes", () => {
     });
 
     expect(result).toEqual([]);
+  });
+
+  it("closes only while a part-day waitlist pause runs, for the listing and the join (#14447)", () => {
+    const snapshot = fullByReservation({
+      config: baseConfig({
+        availabilityBlocks: [
+          {
+            id: "blk-wl-evening",
+            targetKind: "channel",
+            channels: ["waitlist"],
+            startsOn: SERVICE_DATE,
+            endsOn: SERVICE_DATE,
+            repeatWeekdays: [],
+            excludedDates: [],
+            window: { version: 1, from: 17 * 60, to: 18 * 60 },
+            source: "manual",
+          },
+        ],
+      }),
+    });
+    const at = (minute: number) => {
+      const now = serviceDayInstant(SERVICE_DATE, minute, TIMEZONE)!;
+      const shared = {
+        snapshot,
+        venueSettings: makeVenueSettings(),
+        serviceDate: SERVICE_DATE,
+        partySize: 2,
+        now,
+      };
+      return {
+        listed: computeWaitlistEligibleTimes({
+          ...shared,
+          offered: [noTableSlot()],
+          serviceNames: new Map(),
+        }).length,
+        join: evaluateTimeWaitlistEligibility({ ...shared, requestedTime: "19:00" }),
+      };
+    };
+    expect(at(16 * 60)).toMatchObject({ listed: 1, join: { eligible: true } });
+    expect(at(17 * 60 + 30)).toMatchObject({ listed: 0, join: { reason: "waitlist_closed" } });
   });
 
   it("returns no entries for a party no table at the venue could ever seat", () => {

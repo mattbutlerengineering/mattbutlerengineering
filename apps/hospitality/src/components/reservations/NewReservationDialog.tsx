@@ -1,9 +1,10 @@
+import { useGuestUsualTable } from "../../hooks/useGuestUsualTable.js";
 import { useState, useCallback, useEffect, useId, useMemo, useRef } from "react";
 import { useForm } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 import { Button, Dialog, Input, Select, Stack, Text } from "@mattbutlerengineering/rialto";
-import { inferGuestUsualTableId, suggestTables } from "@mbe/availability";
-import { isValidGuestPhone } from "@mbe/types";
+import { suggestTables } from "@mbe/availability";
+import { isValidGuestPhone, partyFitsTable } from "@mbe/types";
 import type {
   CreateReservationRequest,
   Guest,
@@ -22,7 +23,7 @@ import { pickAnnouncement } from "../crm/guest-lookup-rows.js";
 import { applyClear, applyPick, type PrefillSnapshot } from "../crm/guest-prefill.js";
 import { useVenueFormat } from "../../hooks/useVenueFormat.js";
 import { serviceDayCalendarDate, serviceDayStartInstant } from "../../utils/service-day-start.js";
-import { isOtherPartySizeInvalid } from "../../utils/party-size.js";
+import { isOtherPartySizeInvalid, parseOtherPartySize } from "../../utils/party-size.js";
 import { useStaffBookingCheck } from "../../hooks/useStaffBookingCheck.js";
 import { useOpenTimes } from "../../hooks/useOpenTimes.js";
 import { useStaffTonight } from "../../hooks/useStaffTonight.js";
@@ -80,7 +81,7 @@ const NO_BLOCKED: ReadonlySet<string> = new Set();
 
 function findBestTable(tables: Table[], partySize: number): string {
   const eligible = tables
-    .filter((t) => t.isActive && t.capacity >= partySize)
+    .filter((t) => t.isActive && partyFitsTable(t, partySize))
     .sort((a, b) => a.capacity - b.capacity);
   return eligible[0]?.id ?? "";
 }
@@ -195,7 +196,7 @@ export function NewReservationDialog({
   };
 
   const availableTables = tables
-    .filter((table) => table.isActive && table.capacity >= partySize)
+    .filter((table) => table.isActive && partyFitsTable(table, partySize))
     .sort((a, b) => a.capacity - b.capacity);
 
   // What the booking will land on when an after-midnight time puts it past the service day.
@@ -235,10 +236,7 @@ export function NewReservationDialog({
     () => (bookingWindow ? toSuggestBookings(reservations) : []),
     [bookingWindow, reservations]
   );
-  const usualTableId = useMemo(
-    () => inferGuestUsualTableId(link?.guest.reservations),
-    [link?.guest.reservations]
-  );
+  const usualTableId = useGuestUsualTable(venueId, link?.guest.id);
   const suggestions = useMemo(
     () =>
       suggestTables({
@@ -577,8 +575,8 @@ export function NewReservationDialog({
                     onChange={(e) => {
                       const raw = e.target.value;
                       setOtherPartySize(raw);
-                      const parsed = Number(raw);
-                      if (raw !== "" && Number.isInteger(parsed) && parsed >= 1) {
+                      const parsed = parseOtherPartySize(raw);
+                      if (parsed !== null) {
                         handlePartySizeChange(parsed);
                       }
                     }}

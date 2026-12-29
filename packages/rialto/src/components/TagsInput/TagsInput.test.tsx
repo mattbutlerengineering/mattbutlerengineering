@@ -60,6 +60,30 @@ describe("TagsInput", () => {
     expect(onValueChange).toHaveBeenLastCalledWith(["a", "b", "c"]);
   });
 
+  it("replaces the selected draft text when pasting a comma list", async () => {
+    const user = userEvent.setup();
+    const onValueChange = vi.fn();
+    render(<TagsInput label="T" onValueChange={onValueChange} />);
+    const input = screen.getByLabelText("T") as HTMLInputElement;
+    await user.click(input);
+    await user.keyboard("peanut");
+    input.setSelectionRange(0, 6);
+    await user.paste("dairy, gluten");
+    expect(onValueChange).toHaveBeenLastCalledWith(["dairy", "gluten"]);
+  });
+
+  it("splices a pasted list in at the caret, not the end of the draft", async () => {
+    const user = userEvent.setup();
+    const onValueChange = vi.fn();
+    render(<TagsInput label="T" onValueChange={onValueChange} />);
+    const input = screen.getByLabelText("T") as HTMLInputElement;
+    await user.click(input);
+    await user.keyboard("xy");
+    input.setSelectionRange(1, 1);
+    await user.paste("a,b");
+    expect(onValueChange).toHaveBeenLastCalledWith(["xa", "by"]);
+  });
+
   it("removes the last tag on Backspace in an empty input", async () => {
     const user = userEvent.setup();
     const onValueChange = vi.fn();
@@ -163,6 +187,25 @@ describe("TagsInput", () => {
     render(<TagsInput label="Dietary" required />);
     expect(screen.getByLabelText(/Dietary/)).toBeRequired();
     expect(screen.getByText("*")).toBeInTheDocument();
+  });
+
+  it("lets a form submit once a required field holds a tag, and blocks it again when emptied", async () => {
+    const user = userEvent.setup();
+    const { container } = render(
+      <form>
+        <TagsInput label="Dietary" required />
+      </form>
+    );
+    const form = container.querySelector("form") as HTMLFormElement;
+    expect(form.checkValidity()).toBe(false);
+
+    const input = screen.getByLabelText(/Dietary/);
+    await user.type(input, "vegan{Enter}");
+    expect(form.checkValidity()).toBe(true);
+    expect(input).toHaveAttribute("aria-required", "true");
+
+    await user.type(input, "{Backspace}");
+    expect(form.checkValidity()).toBe(false);
   });
 
   it("shows optional marker only when showOptional is set and required is false", () => {

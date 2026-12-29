@@ -5,9 +5,14 @@ const mockVenueMembershipFindMany = vi.hoisted(() => vi.fn());
 const mockVenueFindUnique = vi.hoisted(() => vi.fn());
 const mockReservationGroupBy = vi.hoisted(() => vi.fn());
 const mockReservationAggregate = vi.hoisted(() => vi.fn());
+const mockReservationFindMany = vi.hoisted(() => vi.fn());
+const mockTableFindMany = vi.hoisted(() => vi.fn());
+const mockTableEventFindMany = vi.hoisted(() => vi.fn());
 const mockWaitlistAggregate = vi.hoisted(() => vi.fn());
 const mockDepositAggregate = vi.hoisted(() => vi.fn());
 const mockNoSlotSearchAggregate = vi.hoisted(() => vi.fn());
+const mockListWaiting = vi.hoisted(() => vi.fn());
+const mockWithLiveEstimates = vi.hoisted(() => vi.fn());
 
 vi.mock("./database.js", () => ({
   prisma: {
@@ -20,7 +25,10 @@ vi.mock("./database.js", () => ({
     reservation: {
       groupBy: mockReservationGroupBy,
       aggregate: mockReservationAggregate,
+      findMany: mockReservationFindMany,
     },
+    table: { findMany: mockTableFindMany },
+    tableEvent: { findMany: mockTableEventFindMany },
     waitlistEntry: {
       aggregate: mockWaitlistAggregate,
     },
@@ -41,6 +49,10 @@ vi.mock("./current-service-day.js", () => ({
 }));
 
 import { venueLocalDateString } from "./slot-rules.js";
+vi.mock("./waitlist.js", () => ({
+  waitlistService: { listWaiting: mockListWaiting, withLiveEstimates: mockWithLiveEstimates },
+}));
+
 import { venueGroupTonightService } from "./venue-group-tonight.js";
 
 interface MockVenueRow {
@@ -108,10 +120,10 @@ const PII_KEYS = [
 function zeroAggregates() {
   mockReservationGroupBy.mockResolvedValue([]);
   mockReservationAggregate.mockResolvedValue({ _sum: { partySize: null } });
-  mockWaitlistAggregate.mockResolvedValue({
-    _count: 0,
-    _max: { estimatedWaitMinutes: null },
-  });
+  mockReservationFindMany.mockResolvedValue([]);
+  mockWaitlistAggregate.mockResolvedValue({ _count: 0 });
+  mockListWaiting.mockResolvedValue([]);
+  mockWithLiveEstimates.mockImplementation(async (entries: unknown[]) => entries);
   mockDepositAggregate.mockResolvedValue({
     _count: 0,
     _sum: { amountCents: null },
@@ -161,6 +173,41 @@ describe("venueGroupTonightService", () => {
     expect(mockReservationGroupBy.mock.calls[0]![0].where.date).toEqual(
       new Date("2026-07-10T00:00:00.000Z")
     );
+  });
+
+  it("counts a party seated well before its time, not one whose table others have (#14427)", async () => {
+    const now = new Date("2026-06-15T22:20:00.000Z");
+    const inMinutes = (minutes: number) => new Date(now.getTime() + minutes * 60_000);
+    mockVenueMembershipFindMany.mockResolvedValueOnce([{ venueId: VENUE_ALPHA.id }]);
+    setupVenueLookup([VENUE_ALPHA]);
+    mockReservationAggregate.mockResolvedValue({ _sum: { partySize: 2 } });
+    const early = { startTime: inMinutes(40), endTime: inMinutes(130), combination: null };
+    mockReservationFindMany.mockResolvedValue([
+      { ...early, id: "sat", tableId: "t1", partySize: 6 },
+      { ...early, id: "due", tableId: "t2", partySize: 3 },
+    ]);
+    mockTableFindMany.mockResolvedValue([
+      { id: "t1", status: "OCCUPIED" },
+      { id: "t2", status: "OCCUPIED" },
+    ]);
+    mockTableEventFindMany.mockResolvedValue([
+      { tableId: "t1", reservationId: "sat", toStatus: "OCCUPIED", createdAt: inMinutes(-1) },
+      { tableId: "t2", reservationId: null, toStatus: "OCCUPIED", createdAt: inMinutes(-5) },
+    ]);
+
+    const result = await venueGroupTonightService.getGroupTonight({
+      groupId: "group-1",
+      userSub: "auth0|owner",
+      now,
+    });
+
+    expect(result.kind === "ok" && result.data.venues[0]?.seatedCovers).toBe(8);
+    expect(mockReservationFindMany.mock.calls[0]![0].where).toMatchObject({
+      venueId: VENUE_ALPHA.id,
+      status: "CONFIRMED",
+      table: { status: "OCCUPIED" },
+      startTime: { gt: inMinutes(15) },
+    });
   });
 
   it("returns forbidden without touching RLS tables when caller has zero venue memberships", async () => {
@@ -267,9 +314,16 @@ describe("venueGroupTonightService", () => {
         venueId: getCurrentVenueId(),
         queryVenueId: where.venueId,
       });
-      return where.venueId === VENUE_ALPHA.id
-        ? { _count: 3, _max: { estimatedWaitMinutes: 25 } }
-        : { _count: 5, _max: { estimatedWaitMinutes: 40 } };
+      return where.venueId === VENUE_ALPHA.id ? { _count: 3 } : { _count: 5 };
+    });
+    mockListWaiting.mockImplementation(async (venueId: string) => {
+      observedContexts.push({
+        op: "waitlist.listWaiting",
+        venueId: getCurrentVenueId(),
+        queryVenueId: venueId,
+      });
+      const minutes = venueId === VENUE_ALPHA.id ? [10, 25] : [40, null];
+      return minutes.map((estimatedWaitMinutes) => ({ estimatedWaitMinutes }));
     });
 
     mockDepositAggregate.mockImplementation(
@@ -342,7 +396,6 @@ describe("venueGroupTonightService", () => {
         openDepositExposureCents: 15000,
         openDepositCount: 3,
         lostDemandMissesToday: 9,
-        emergencyClosedCount: 1,
       },
       venues: [
         {
@@ -360,7 +413,6 @@ describe("venueGroupTonightService", () => {
           openDepositExposureCents: 10000,
           openDepositCount: 2,
           lostDemandMissesToday: 7,
-          hostEmergencyClose: false,
         },
         {
           venueId: VENUE_BETA.id,
@@ -377,7 +429,6 @@ describe("venueGroupTonightService", () => {
           openDepositExposureCents: 5000,
           openDepositCount: 1,
           lostDemandMissesToday: 2,
-          hostEmergencyClose: true,
         },
       ],
     });
@@ -387,6 +438,44 @@ describe("venueGroupTonightService", () => {
     for (const piiKey of PII_KEYS) {
       expect(serialized).not.toContain(`"${piiKey}"`);
     }
+  });
+
+  it("reports the longest live estimate, not the figure quoted when a party joined", async () => {
+    mockVenueMembershipFindMany.mockResolvedValueOnce([{ venueId: VENUE_ALPHA.id }]);
+    setupVenueLookup([VENUE_ALPHA]);
+    mockWaitlistAggregate.mockResolvedValue({ _count: 1, _max: { estimatedWaitMinutes: 45 } });
+    mockListWaiting.mockResolvedValue([{ estimatedWaitMinutes: 45 }]);
+    mockWithLiveEstimates.mockResolvedValue([{ estimatedWaitMinutes: 0 }]);
+
+    const result = await venueGroupTonightService.getGroupTonight({
+      groupId: "group-1",
+      userSub: "auth0|user",
+    });
+
+    if (result.kind !== "ok") throw new Error("expected ok");
+    expect(result.data.totals.maxEstimatedWaitMinutes).toBe(0);
+    expect(mockListWaiting).toHaveBeenCalledWith(VENUE_ALPHA.id);
+  });
+
+  it("still answers, with no longest wait, when a venue's estimate fails", async () => {
+    mockVenueMembershipFindMany.mockResolvedValueOnce([{ venueId: VENUE_ALPHA.id }]);
+    setupVenueLookup([VENUE_ALPHA]);
+    mockWaitlistAggregate.mockResolvedValue({ _count: 2 });
+    mockWithLiveEstimates.mockRejectedValue(new Error("no duration rules"));
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+
+    const result = await venueGroupTonightService.getGroupTonight({
+      groupId: "group-1",
+      userSub: "auth0|user",
+    });
+
+    if (result.kind !== "ok") throw new Error("expected ok");
+    expect(result.data.venues[0]).toMatchObject({
+      activeWaitlistCount: 2,
+      maxEstimatedWaitMinutes: null,
+    });
+    expect(warn).toHaveBeenCalledOnce();
+    warn.mockRestore();
   });
 
   it("computes each venue's own local service date near midnight across timezones", async () => {
@@ -478,7 +567,6 @@ describe("venueGroupTonightService", () => {
       openDepositExposureCents: 0,
       openDepositCount: 0,
       lostDemandMissesToday: 0,
-      emergencyClosedCount: 0,
     });
     expect(result.data.venues).toEqual([
       {
@@ -496,7 +584,6 @@ describe("venueGroupTonightService", () => {
         openDepositExposureCents: 0,
         openDepositCount: 0,
         lostDemandMissesToday: 0,
-        hostEmergencyClose: false,
       },
     ]);
   });

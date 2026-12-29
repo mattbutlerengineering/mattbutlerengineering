@@ -4,6 +4,8 @@ import { resolveChannel } from "../../services/contact-policy.js";
 import type { PostVisitNotifier } from "../../services/post-visit-notifier.js";
 import type { EffectLogger } from "../run.js";
 import type { CancelInitiator, MessagingPort } from "../ports.js";
+import { firstNameOf } from "../../services/first-name.js";
+import { venueAddressLine } from "../../services/night-of-venue.js";
 
 export interface DispatcherMessagingDeps {
   dispatcher: NotificationDispatcher;
@@ -49,10 +51,11 @@ export function createDispatcherMessaging(deps: DispatcherMessagingDeps): Messag
       specialRequests: reservation.notes ?? null,
       venueName: venue.name,
       venueTimezone: venue.ianaTimezone,
-      venueAddress: null,
+      venueAddress: venueAddressLine(venue.settings),
       manageToken,
       updatedAt: reservation.updatedAt,
       originHost: reservation.originHost ?? null,
+      locale: reservation.locale,
     });
   }
 
@@ -81,10 +84,11 @@ export function createDispatcherMessaging(deps: DispatcherMessagingDeps): Messag
           specialRequests: reservation.notes ?? null,
           venueName: venue.name,
           venueTimezone: venue.ianaTimezone,
-          venueAddress: null,
+          venueAddress: venueAddressLine(venue.settings),
           manageToken,
           updatedAt: reservation.updatedAt,
           originHost: reservation.originHost ?? null,
+          locale: reservation.locale,
         },
         preference
       );
@@ -117,15 +121,19 @@ export function createDispatcherMessaging(deps: DispatcherMessagingDeps): Messag
           specialRequests: updated.notes ?? null,
           venueName: venue.name,
           venueTimezone: venue.ianaTimezone,
-          venueAddress: null,
+          venueAddress: venueAddressLine(venue.settings),
           manageToken,
           updatedAt: updated.updatedAt,
           originHost: updated.originHost ?? null,
+          locale: updated.locale,
         },
         preference
       );
-    } catch {
-      logger?.error({}, "Failed to send booking modified notification");
+    } catch (err) {
+      logger?.error(
+        { err, reservationId: updated.id },
+        "Failed to send booking modified notification"
+      );
     }
   }
 
@@ -138,13 +146,14 @@ export function createDispatcherMessaging(deps: DispatcherMessagingDeps): Messag
       reservationId: reservation.id,
       guestId: reservation.guestId ?? null,
       guestEmail: reservation.guestEmail ?? null,
-      guestFirstName: reservation.guestName?.split(" ")[0] ?? null,
+      guestFirstName: firstNameOf(reservation.guestName),
       unsubscribed: Boolean(reservation.guest?.unsubscribed),
       communicationPreference:
         (reservation.guest?.communicationPreference as CommunicationPreference | null) ?? null,
       venueName: venue?.name ?? "",
       venueSlug: venue?.slug ?? null,
       originHost: reservation.originHost ?? null,
+      locale: reservation.locale,
       venuePostVisitEmailEnabled: postVisitEmailEnabled,
       visitDate: reservation.date,
       feedbackUrl: (settings.feedbackUrl as string | null) ?? null,

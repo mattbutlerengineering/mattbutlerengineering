@@ -46,6 +46,9 @@ vi.mock("../hooks/useGroupTonight.js", () => ({
   useGroupTonight: () => mockGroupTonightResult,
 }));
 
+const mockDays = vi.hoisted(() => vi.fn());
+vi.mock("../hooks/useAvailability.js", () => ({ useAvailabilityDays: mockDays }));
+
 vi.mock("../hooks/useNow.js", () => ({
   useNow: () => new Date("2026-12-25T23:00:00Z"),
 }));
@@ -73,7 +76,7 @@ const VENUE_BETA: Venue = {
   ianaTimezone: "America/Los_Angeles",
   currencyCode: "USD",
   operatingHours: {
-    friday: { open: "17:00", close: "23:00" },
+    friday: { open: "11:00", close: "23:00" },
   },
   settings: null,
   createdAt: "2025-01-01T00:00:00Z",
@@ -93,7 +96,6 @@ const TONIGHT_SNAPSHOT: VenueGroupTonight = {
     openDepositExposureCents: 15000,
     openDepositCount: 3,
     lostDemandMissesToday: 11,
-    emergencyClosedCount: 1,
   },
   venues: [
     {
@@ -111,7 +113,6 @@ const TONIGHT_SNAPSHOT: VenueGroupTonight = {
       openDepositExposureCents: 10000,
       openDepositCount: 2,
       lostDemandMissesToday: 6,
-      hostEmergencyClose: false,
     },
     {
       venueId: "venue-b",
@@ -128,7 +129,6 @@ const TONIGHT_SNAPSHOT: VenueGroupTonight = {
       openDepositExposureCents: 5000,
       openDepositCount: 1,
       lostDemandMissesToday: 5,
-      hostEmergencyClose: true,
     },
   ],
 };
@@ -144,6 +144,7 @@ function renderPage(initialEntry = "/group") {
 describe("GroupCommandCenterPage", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mockDays.mockReturnValue({ data: undefined });
     mockVenueContext = {
       venues: [VENUE_ALPHA, VENUE_BETA],
       selectedVenueId: VENUE_ALPHA.id,
@@ -212,7 +213,7 @@ describe("GroupCommandCenterPage", () => {
     expect(screen.getByText("No venue group yet")).toBeInTheDocument();
   });
 
-  it("renders group totals and live venue cards with open and emergency-close badges", () => {
+  it("renders group totals and live venue cards with their open state", () => {
     renderPage();
 
     const totalsSection = screen.getByRole("region", { name: "Group totals" });
@@ -231,8 +232,54 @@ describe("GroupCommandCenterPage", () => {
 
     const betaCard = screen.getByTestId("group-venue-card-osteria-beta");
     expect(within(betaCard).getByText("Osteria Beta")).toBeInTheDocument();
-    expect(within(betaCard).getByText("Emergency close")).toBeInTheDocument();
+    // Its Hosts may close in an emergency; that is a permission, not a closed venue (#14511).
+    expect(within(betaCard).queryByText("Emergency close")).toBeNull();
+    expect(within(betaCard).getByText("Open")).toBeInTheDocument();
     expect(within(betaCard).getByText("$50.00")).toBeInTheDocument();
+  });
+
+  it("shows a venue closed for its service day as Closed (#14440)", () => {
+    mockDays.mockImplementation(({ venueId, from }: { venueId: string; from: string }) => ({
+      data: venueId === "venue-a" ? [{ serviceDate: from, label: "Closed", closures: [] }] : [],
+    }));
+    renderPage();
+
+    const alphaCard = screen.getByTestId("group-venue-card-bistro-alpha");
+    expect(within(alphaCard).getByText("Closed")).toBeInTheDocument();
+    expect(within(alphaCard).queryByText("Open")).toBeNull();
+    expect(mockDays).toHaveBeenCalledWith({
+      venueId: "venue-a",
+      from: "2026-12-25",
+      to: "2026-12-25",
+    });
+  });
+
+  it("shows a venue that closed early tonight as Closed (#14516)", () => {
+    mockDays.mockImplementation(({ venueId, from }: { venueId: string; from: string }) => ({
+      data:
+        venueId === "venue-a"
+          ? [
+              {
+                serviceDate: from,
+                label: "Regular",
+                closures: [{ ruleId: "r1", targetKind: "venue", from: 1050, to: 2880 }],
+                services: [
+                  {
+                    venueServiceId: "vs1",
+                    name: "Dinner",
+                    opensAt: 1020,
+                    lastSeatingAt: 1320,
+                    closesAt: 1380,
+                  },
+                ],
+              },
+            ]
+          : [],
+    }));
+    renderPage();
+
+    const alphaCard = screen.getByTestId("group-venue-card-bistro-alpha");
+    expect(within(alphaCard).getByText("Closed")).toBeInTheDocument();
   });
 
   it("displays per-currency deposit totals when group venues use multiple currencies", () => {

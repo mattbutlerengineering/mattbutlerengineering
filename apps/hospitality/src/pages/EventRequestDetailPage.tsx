@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { useParams } from "react-router";
 import {
@@ -32,13 +32,10 @@ import {
 } from "../hooks/useEventRequests.js";
 import { useFocusAfter } from "../hooks/useFocusAfter.js";
 import { useVenueFormat } from "../hooks/useVenueFormat.js";
+import { blocksPage, isNotFound } from "../lib/blocks-page.js";
 import { describeApiError } from "../lib/describe-api-error.js";
 import { EventStatusBadge } from "./EventsPage.js";
 import styles from "./EventRequestDetailPage.module.css";
-
-function isNotFound(error: unknown): boolean {
-  return (error as { statusCode?: unknown } | null)?.statusCode === 404;
-}
 
 function isTerminalStatus(status: EventRequestSummary["status"]): boolean {
   return status === "ACCEPTED" || status === "DECLINED" || status === "EXPIRED";
@@ -283,10 +280,18 @@ export function EventRequestDetailPage() {
   const { focusAfter } = useFocusAfter();
   useEffect(() => focusAfter({ kind: "pageHeading" }), [focusAfter]);
   const { data, isLoading, error, refetch } = useEventRequest({ venueId: selectedVenueId, id });
-  const { data: proposals = [] } = useEventProposals({ venueId: selectedVenueId, requestId: id });
+  const proposalsQuery = useEventProposals({ venueId: selectedVenueId, requestId: id });
 
-  if (error) {
-    const failure = describeApiError(error);
+  const failure = error ? describeApiError(error) : null;
+  const loadBanner = failure && (
+    <ErrorRetryBanner
+      title={t("events.detail.loadFailed")}
+      error={failure.detail}
+      details={failure.raw}
+      onRetry={() => void refetch()}
+    />
+  );
+  if (blocksPage(error, data)) {
     return (
       <div className={styles.page}>
         {isNotFound(error) ? (
@@ -294,12 +299,7 @@ export function EventRequestDetailPage() {
             {t("events.detail.notFound")}
           </Text>
         ) : (
-          <ErrorRetryBanner
-            title={t("events.detail.loadFailed")}
-            error={failure.detail}
-            details={failure.raw}
-            onRetry={() => void refetch()}
-          />
+          loadBanner
         )}
       </div>
     );
@@ -319,7 +319,11 @@ export function EventRequestDetailPage() {
     <EventRequestDetailContent
       key={data.id}
       data={data}
-      proposals={proposals}
+      loadBanner={loadBanner}
+      proposals={proposalsQuery.data ?? []}
+      proposalsLoaded={proposalsQuery.data !== undefined}
+      proposalsError={proposalsQuery.data === undefined ? proposalsQuery.error : null}
+      onRetryProposals={() => void proposalsQuery.refetch()}
       selectedVenueId={selectedVenueId}
     />
   );
@@ -327,11 +331,21 @@ export function EventRequestDetailPage() {
 
 function EventRequestDetailContent({
   data,
+  loadBanner,
   proposals,
+  proposalsLoaded,
+  proposalsError,
+  onRetryProposals,
   selectedVenueId,
 }: {
   data: EventRequestSummary;
+  /** Shown above the request when a refresh failed; null otherwise. */
+  loadBanner: ReactNode;
   proposals: EventProposalSummary[];
+  /** The builder is seeded once, so it must not open before the saved draft is known. */
+  proposalsLoaded: boolean;
+  proposalsError: Error | null;
+  onRetryProposals: () => void;
   selectedVenueId: string | null | undefined;
 }) {
   const { t } = useTranslation();
@@ -384,14 +398,26 @@ function EventRequestDetailContent({
               </Button>
             ) : null}
             {!terminal && !building ? (
-              <Button variant="primary" onClick={() => setBuilding(true)}>
+              <Button
+                variant="primary"
+                disabled={!proposalsLoaded}
+                onClick={() => setBuilding(true)}
+              >
                 {t("events.buildProposal")}
               </Button>
             ) : null}
           </>
         }
       />
+      {loadBanner}
       <Fields request={data} />
+      {proposalsError ? (
+        <ErrorRetryBanner
+          title={t("events.detail.proposalsLoadFailed")}
+          error={describeApiError(proposalsError, t).detail}
+          onRetry={onRetryProposals}
+        />
+      ) : null}
       {selectedVenueId ? (
         <ProposalsSection
           proposals={proposals}

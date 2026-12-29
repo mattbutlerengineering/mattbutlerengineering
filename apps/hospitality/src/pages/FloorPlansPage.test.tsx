@@ -157,9 +157,10 @@ function createWrapper() {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
-  return function Wrapper({ children }: { children: ReactNode }) {
+  function Wrapper({ children }: { children: ReactNode }) {
     return createElement(QueryClientProvider, { client: queryClient }, children);
-  };
+  }
+  return { Wrapper, queryClient };
 }
 
 /* ── Test data ───────────────────────────────── */
@@ -185,14 +186,15 @@ const mockFloorPlan2 = {
 const mockNavigate = vi.fn();
 
 function renderPage() {
-  const Wrapper = createWrapper();
-  return render(
+  const { Wrapper, queryClient } = createWrapper();
+  const view = render(
     <Wrapper>
       <MemoryRouter>
         <FloorPlansPage />
       </MemoryRouter>
     </Wrapper>
   );
+  return { ...view, queryClient };
 }
 
 describe("FloorPlansPage", () => {
@@ -288,6 +290,19 @@ describe("FloorPlansPage", () => {
     expect(screen.getByText("1 table")).toBeDefined();
 
     expect(screen.getByText("Updated 01/15/2026")).toBeDefined();
+  });
+
+  it("dates a change on the venue's day, not the UTC one (#14490)", async () => {
+    vi.mocked(useVenue).mockReturnValue({
+      selectedVenueId: "venue-1",
+      selectedVenue: { ianaTimezone: "America/Los_Angeles", currencyCode: "USD" },
+    } as unknown as ReturnType<typeof useVenue>);
+    mockFloorPlansList.mockResolvedValue({
+      data: [{ ...mockFloorPlan, updatedAt: "2026-01-16T01:00:00Z" }],
+    });
+    renderPage();
+
+    expect(await screen.findByText("Updated 01/15/2026")).toBeInTheDocument();
   });
 
   it("truncates a 120-character plan name and meta lines, keeping the full value in title", async () => {
@@ -415,6 +430,16 @@ describe("FloorPlansPage", () => {
       rejectClone(serverError("POST", "/api/v1/floor-plans/fp-1/clone"));
     });
     await waitFor(() => expect(cloneBtn.disabled).toBe(false));
+  });
+
+  it("keeps the plans on screen when a refresh fails (#14664)", async () => {
+    const { queryClient } = renderPage();
+    await screen.findByText("Main Dining");
+    mockFloorPlansList.mockRejectedValue(serverError("GET", "/api/v1/floor-plans"));
+    await act(() => queryClient.refetchQueries());
+
+    expect(await screen.findByText("Couldn't load floor plans.")).toBeDefined();
+    expect(screen.getByText("Main Dining")).toBeDefined();
   });
 
   it("clone error shows a visible alert, not just the sr-only live region", async () => {

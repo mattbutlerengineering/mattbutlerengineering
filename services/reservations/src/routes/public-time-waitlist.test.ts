@@ -167,6 +167,21 @@ describe("Time-based waitlist routes (ADR-042)", () => {
       expect(res.payload).not.toContain("tw-1");
     });
 
+    it("passes on the form's language (#14763)", async () => {
+      vi.mocked(timeWaitlistService.join).mockResolvedValueOnce({ ok: true, entry: mockEntry });
+
+      await app.inject({
+        method: "POST",
+        url: "/public/v1/venues/the-oak-table/time-waitlist",
+        payload: { ...validBody, locale: "fr-CA" },
+      });
+
+      expect(timeWaitlistService.join).toHaveBeenCalledWith(
+        expect.any(String),
+        expect.objectContaining({ locale: "fr-CA" })
+      );
+    });
+
     it("refuses join with 409 and code when time is available or closed/blocked", async () => {
       vi.mocked(timeWaitlistService.join).mockResolvedValueOnce({
         ok: false,
@@ -332,6 +347,39 @@ describe("Time-based waitlist routes (ADR-042)", () => {
         payload: { claimToken: "tok-blocked" },
       });
       expect(blocked.statusCode).toBe(409);
+      expect(blocked.json().detail).toBe("This table is no longer available to claim.");
+
+      vi.mocked(timeWaitlistService.claimOffer).mockResolvedValueOnce({
+        ok: false,
+        reason: "already_claimed",
+      });
+      const again = await app.inject({
+        method: "POST",
+        url: "/public/v1/venues/the-oak-table/time-waitlist/claim",
+        payload: { claimToken: "tok-again" },
+      });
+      expect(again.statusCode).toBe(409);
+      expect(again.json()).toMatchObject({
+        code: "already_claimed",
+        detail: "This table is already claimed.",
+      });
+
+      vi.mocked(timeWaitlistService.claimOffer).mockResolvedValueOnce({
+        ok: false,
+        reason: "no_longer_available",
+        code: "no_table",
+        keptPlace: true,
+      });
+      const taken = await app.inject({
+        method: "POST",
+        url: "/public/v1/venues/the-oak-table/time-waitlist/claim",
+        payload: { claimToken: "tok-taken" },
+      });
+      expect(taken.statusCode).toBe(409);
+      expect(taken.json().keptPlace).toBe(true);
+      expect(taken.json().detail).toBe(
+        "This table is no longer available. You’re still on the waitlist, and we’ll text you if one opens for this time."
+      );
     });
   });
 

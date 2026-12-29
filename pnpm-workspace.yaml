@@ -14,11 +14,11 @@ catalog:
   vitest: "^5.1.2"
   "@vitest/coverage-v8": "^5.1.2"
   typescript: "^6.0.3"
-  "@types/node": "^26.6.11"
+  "@types/node": "^26.6.12"
   fastify: "^5.12.8"
   react: "^19.3.1"
   react-dom: "^19.3.1"
-  "@types/react": "^19.3.3"
+  "@types/react": "^19.3.4"
   "@types/react-dom": "^19.3.0"
   "@vitejs/plugin-react": "^6.3.1"
   vite: "^8.4.1"
@@ -130,11 +130,15 @@ overrides:
 patchedDependencies:
   "@stryker-mutator/vitest-runner@10.1.1": "patches/@stryker-mutator__vitest-runner@10.1.1.patch"
 
+# Every previous entry here (GHSA-mrhx-c7xc-m3w5, GHSA-gcqx-w48m-w2h4,
+# GHSA-fc5q-39xc-vjpf) went stale with no local diff to catch it: two were
+# withdrawn by GitHub and one (actually zod, not the http-cache-semantics-
+# style package its id suggested) is long patched at the catalog's pinned
+# 4.6.6. scripts/check-stale-audit-ignores.mjs checks this list against the
+# npm registry's live advisory data in CI, so a future entry that goes stale
+# fails the build instead of lingering silently.
 audit:
-  ignore:
-    - "GHSA-mrhx-c7xc-m3w5"
-    - "GHSA-gcqx-w48m-w2h4"
-    - "GHSA-fc5q-39xc-vjpf"
+  ignore: []
 
 # pnpm runs no dependency build script unless listed here (strictDepBuilds).
 allowBuilds:

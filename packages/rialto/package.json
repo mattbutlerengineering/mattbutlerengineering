@@ -1,6 +1,6 @@
 {
   "name": "@mattbutlerengineering/rialto",
-  "version": "4.2.2",
+  "version": "4.2.5",
   "type": "module",
   "main": "./dist/lib/rialto.js",
   "module": "./dist/lib/rialto.js",
@@ -747,7 +747,7 @@
     "@vitest/browser-playwright": "^5.1.2",
     "@vitest/coverage-v8": "catalog:",
     "axe-core": "^4.14.1",
-    "eslint-plugin-storybook": "^11.0.2",
+    "eslint-plugin-storybook": "^11.0.7",
     "framer-motion": "catalog:",
     "jsdom": "catalog:",
     "lucide-react": "catalog:",

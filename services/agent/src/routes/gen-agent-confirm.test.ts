@@ -59,32 +59,48 @@ function createMemoryConfirmedRunStore(): ConfirmedRunStore {
   };
 }
 
+/** Reads answer what the last write left, as the real API does: Undo looks before it writes. */
 function createMockApi() {
+  let writes = 0;
+  const changedAt = () => new Date(Date.UTC(2026, 11, 20, 18, 0, writes++)).toISOString();
+  let table = {
+    id: "t1",
+    name: "Table 3",
+    tableNumber: "3",
+    status: "OCCUPIED",
+    updatedAt: changedAt(),
+  };
+  let booking: Record<string, unknown> = {
+    id: "r1",
+    venueId: "v1",
+    date: "2026-12-20",
+    startTime: "2026-12-20T19:00:00.000Z",
+    endTime: "2026-12-20T20:30:00.000Z",
+    partySize: 2,
+    tableId: "t1",
+    notes: "Window seat",
+    guestName: "Ada",
+    status: "CONFIRMED",
+  };
   return {
     tables: {
-      list: vi.fn().mockResolvedValue({
-        data: [{ id: "t1", name: "Table 3", tableNumber: "3", status: "OCCUPIED" }],
-      }),
-      updateStatus: vi.fn().mockResolvedValue({ id: "t1", tableNumber: "3", status: "DIRTY" }),
+      list: vi.fn(async () => ({ data: [table] })),
+      get: vi.fn(async () => table),
+      updateStatus: vi.fn(
+        async (_id: string, status: string) =>
+          (table = { ...table, status, updatedAt: changedAt() })
+      ),
     },
     reservations: {
-      get: vi.fn().mockResolvedValue({
-        id: "r1",
-        venueId: "v1",
-        date: "2026-12-20",
-        startTime: "2026-12-20T19:00:00.000Z",
-        endTime: "2026-12-20T20:30:00.000Z",
-        partySize: 2,
-        tableId: "t1",
-        notes: "Window seat",
-        guestName: "Ada",
-        status: "CONFIRMED",
-      }),
-      update: vi.fn().mockResolvedValue({
-        id: "r1",
-        venueId: "v1",
-        partySize: 4,
-        notes: "Birthday",
+      get: vi.fn(async () => booking),
+      // Naming a table without a join drops the join.
+      update: vi.fn(async (_id: string, patch: Record<string, unknown>) => {
+        booking = {
+          ...booking,
+          ...("tableId" in patch ? { combinationId: null } : {}),
+          ...patch,
+        };
+        return booking;
       }),
       create: vi.fn().mockResolvedValue({ id: "r2", guestName: "Garcia", status: "CONFIRMED" }),
     },
@@ -210,6 +226,32 @@ describe("POST /api/gen/agent/confirm (#12940)", () => {
     expect(api.tables.updateStatus).toHaveBeenLastCalledWith("t1", "OCCUPIED");
   });
 
+  it("leaves a table alone that was turned since, though its status reads the same (#14658)", async () => {
+    await build();
+    await api.tables.updateStatus("t1", "AVAILABLE");
+    const res = await post({
+      venueId: "v1",
+      actionConfirm: {
+        actionId: "act-turn",
+        toolName: "update_table_status",
+        toolInput: { table: "3", status: "OCCUPIED" },
+      },
+    });
+    // The host clears the table and seats the next party.
+    await api.tables.updateStatus("t1", "DIRTY");
+    await api.tables.updateStatus("t1", "OCCUPIED");
+
+    const undo = await app.inject({
+      method: "POST",
+      url: "/api/gen/agent/undo",
+      headers: AUTH,
+      payload: { venueId: "v1", undoToken: res.json().undoToken },
+    });
+    expect(undo.statusCode).toBe(409);
+    expect(undo.json()).toMatchObject({ code: "superseded" });
+    expect(api.tables.updateStatus).toHaveBeenLastCalledWith("t1", "OCCUPIED");
+  });
+
   it("executes modify_reservation and restores exact prior fields on Undo", async () => {
     await build();
 
@@ -244,6 +286,54 @@ describe("POST /api/gen/agent/confirm (#12940)", () => {
     expect(api.reservations.update).toHaveBeenLastCalledWith("r1", {
       partySize: 2,
       notes: "Window seat",
+    });
+  });
+
+  it("undoes a note on a booking that was already completed (#14652)", async () => {
+    await build();
+    await api.reservations.update("r1", { status: "COMPLETED" });
+    const res = await post({
+      venueId: "v1",
+      timeZone: "UTC",
+      actionConfirm: {
+        actionId: "act-mod-done",
+        toolName: "modify_reservation",
+        toolInput: { reservationId: "r1", notes: "Left a scarf" },
+      },
+    });
+    const undo = await app.inject({
+      method: "POST",
+      url: "/api/gen/agent/undo",
+      headers: AUTH,
+      payload: { venueId: "v1", undoToken: res.json().undoToken },
+    });
+    expect(undo.statusCode).toBe(200);
+    expect(api.reservations.update).toHaveBeenLastCalledWith("r1", { notes: "Window seat" });
+  });
+
+  it("puts a moved booking back on all its joined tables on Undo (#14596)", async () => {
+    await build();
+    await api.reservations.update("r1", { tableId: "t1", combinationId: "c1" });
+
+    const res = await post({
+      venueId: "v1",
+      timeZone: "UTC",
+      actionConfirm: {
+        actionId: "act-mod-joined",
+        toolName: "modify_reservation",
+        toolInput: { reservationId: "r1", tableId: "t9" },
+      },
+    });
+    await app.inject({
+      method: "POST",
+      url: "/api/gen/agent/undo",
+      headers: AUTH,
+      payload: { venueId: "v1", undoToken: res.json().undoToken },
+    });
+
+    expect(api.reservations.update).toHaveBeenLastCalledWith("r1", {
+      tableId: "t1",
+      combinationId: "c1",
     });
   });
 

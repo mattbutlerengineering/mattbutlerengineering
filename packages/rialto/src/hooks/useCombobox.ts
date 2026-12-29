@@ -6,6 +6,7 @@ import {
   type KeyboardEvent,
   type RefObject,
 } from "react";
+import { searchText } from "../utils/search-text";
 
 /**
  * A single item in the combobox listbox. `value` is the stable identity,
@@ -145,17 +146,19 @@ export function useCombobox({
   const handleTypeahead = useCallback(
     (char: string) => {
       clearTimeout(typeaheadTimerRef.current);
-      typeaheadRef.current += char.toLowerCase();
+      typeaheadRef.current += searchText(char);
       typeaheadTimerRef.current = setTimeout(() => (typeaheadRef.current = ""), TYPEAHEAD_RESET_MS);
 
       const query = typeaheadRef.current;
-      const startIndex = open ? focusedIndex + 1 : 0;
+      // A first letter moves on; more letters keep the current match while it still fits.
+      const from = query.length > 1 ? focusedIndex : focusedIndex + 1;
+      const startIndex = open ? Math.max(from, 0) : 0;
 
       // Search from current position, then wrap around.
       for (let i = 0; i < items.length; i++) {
         const idx = (startIndex + i) % items.length;
         const opt = items[idx];
-        if (opt && !opt.disabled && opt.label.toLowerCase().startsWith(query)) {
+        if (opt && !opt.disabled && searchText(opt.label).startsWith(query)) {
           if (open) {
             setFocusedIndex(idx);
           } else {

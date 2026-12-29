@@ -161,7 +161,10 @@ export const TagsInput = forwardRef<HTMLInputElement, TagsInputProps>(
       const text = e.clipboardData.getData("text");
       if (!/[,\n]/.test(text)) return;
       e.preventDefault();
-      commit(`${draft}${text}`.split(/[,\n]/));
+      const { selectionStart, selectionEnd } = e.currentTarget;
+      const start = selectionStart ?? draft.length;
+      const end = selectionEnd ?? start;
+      commit(`${draft.slice(0, start)}${text}${draft.slice(end)}`.split(/[,\n]/));
     };
 
     // Key by text plus occurrence among equal tags, so removing a chip never re-keys later ones.
@@ -212,6 +215,9 @@ export const TagsInput = forwardRef<HTMLInputElement, TagsInputProps>(
             <input
               ref={inputRef}
               {...field.controlProps}
+              // The draft is cleared after every tag, so native `required` follows the tags instead.
+              required={required && tags.length === 0}
+              aria-required={required || undefined}
               className={styles.input}
               type="text"
               value={draft}

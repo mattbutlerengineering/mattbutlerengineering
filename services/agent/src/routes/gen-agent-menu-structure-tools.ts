@@ -3,7 +3,7 @@ import type { ToolSet } from "ai";
 import { z } from "zod";
 import type { FastifyBaseLogger } from "fastify";
 import { findMenu, sameName } from "./gen-agent-menu-tools.js";
-import { NO_VENUE, type ApiClient } from "./gen-tool-support.js";
+import { NO_VENUE, calledBy, type ApiClient } from "./gen-tool-support.js";
 import { runWrite } from "./gen-write-outcome.js";
 
 /**
@@ -39,7 +39,7 @@ function orderByNames(
 ): { ids: string[]; order: string[] } | { error: string } {
   const picked: Named[] = [];
   for (const name of names) {
-    const matches = rows.filter((r) => sameName(r.name, name));
+    const matches = calledBy(name, rows, (r) => r.name);
     if (matches.length === 0) {
       return { error: `No ${what} called ${name} on ${where}. Nothing was changed.` };
     }
@@ -157,7 +157,7 @@ export function createMenuStructureTools(
             const found = findMenu(await api.menus.list(venueId), menuRef);
             if ("error" in found) return found;
             const detail = await api.menus.getById(venueId, found.menu.id);
-            const sections = detail.sections.filter((s) => sameName(s.name, sectionRef));
+            const sections = calledBy(sectionRef, detail.sections, (s) => s.name);
             if (sections.length !== 1) {
               const names = detail.sections.map((s) => s.name).join(", ");
               return {

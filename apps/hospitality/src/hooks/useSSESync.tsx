@@ -103,6 +103,14 @@ type SSEConnectionAction =
 const TOAST_WINDOW_MS = 10_000;
 const TOAST_MAX = 3;
 
+const NOTICE_WHEN: Intl.DateTimeFormatOptions = {
+  weekday: "short",
+  month: "short",
+  day: "numeric",
+  hour: "numeric",
+  minute: "2-digit",
+};
+
 /* ── Reconnect refetch ───────────────────────────────────────────── */
 
 // Every query key some event invalidates. Read from the catalog, not from
@@ -280,7 +288,7 @@ export function useSSESync(): { reconnect: () => void } {
           if (canShowToastRef.current()) {
             toastRef.current({
               ...liveReservationToast(eventType, reservation, tRef.current, (iso) =>
-                fmtRef.current.formatInstant(iso, { hour: "2-digit", minute: "2-digit" })
+                fmtRef.current.formatInstant(iso, NOTICE_WHEN)
               ),
               variant: "accent",
               duration: 5000,
@@ -293,7 +301,7 @@ export function useSSESync(): { reconnect: () => void } {
           if (canShowToastRef.current()) {
             toastRef.current({
               ...liveReservationToast(eventType, reservation, tRef.current, (iso) =>
-                fmtRef.current.formatInstant(iso, { hour: "2-digit", minute: "2-digit" })
+                fmtRef.current.formatInstant(iso, NOTICE_WHEN)
               ),
               variant: "error",
               duration: 5000,

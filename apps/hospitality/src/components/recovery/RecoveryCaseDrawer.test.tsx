@@ -1,8 +1,11 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { useState } from "react";
-import { render, screen, within } from "@testing-library/react";
+import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { localeRuntime } from "../../i18n/runtime.js";
+import esMX from "../../i18n/catalogs/es-MX.json";
+import frCA from "../../i18n/catalogs/fr-CA.json";
 import { makeRecoveryCase } from "./recovery-fixtures.js";
 
 const api = vi.hoisted(() => ({ list: vi.fn(), update: vi.fn() }));
@@ -92,6 +95,10 @@ describe("RecoveryCaseDrawer", () => {
     api.update.mockReset();
     api.update.mockResolvedValue(makeRecoveryCase({ status: "DRAFTED" }));
   });
+  afterEach(async () => {
+    cleanup();
+    await localeRuntime.i18n.changeLanguage("en-US");
+  });
 
   it("shows the night-of evidence: events, waitlist, deposit and the guest's note", () => {
     renderDrawer();
@@ -101,7 +108,45 @@ describe("RecoveryCaseDrawer", () => {
     expect(screen.getByRole("heading", { name: "Table events" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Waitlist" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Deposit" })).toBeInTheDocument();
-    expect(screen.getByText(/held/i)).toBeInTheDocument();
+    expect(screen.getByText("No Show")).toBeInTheDocument();
+    expect(screen.getByText("Available to Occupied")).toBeInTheDocument();
+    expect(screen.getByText("Party of 4, Seated")).toBeInTheDocument();
+  });
+
+  it("gives the deposit in its own currency, with the word booking details use (#14471)", () => {
+    // The venue trades in CAD now; this deposit was taken in euros.
+    const base = makeRecoveryCase();
+    const deposit = { ...base.evidenceSnapshot.deposit!, currency: "EUR" };
+    renderDrawer(
+      vi.fn(),
+      makeRecoveryCase({ evidenceSnapshot: { ...base.evidenceSnapshot, deposit } })
+    );
+
+    expect(screen.getByText("€40.00 deposit, Authorized")).toBeInTheDocument();
+  });
+
+  it.each([
+    ["es-MX", ["No asistió", "Disponible a Ocupada", "Grupo de 4, Sentado"], /Autorizado$/, esMX],
+    ["fr-CA", ["Absent", "Disponible à Occupée", "Groupe de 4, Installé"], /Autorisé$/, frCA],
+  ])("speaks %s throughout the evidence (#14471)", async (tag, words, deposit, catalog) => {
+    localeRuntime.i18n.addResourceBundle(tag, "translation", catalog, true, true);
+    await localeRuntime.i18n.changeLanguage(tag);
+
+    renderDrawer();
+
+    for (const word of words) expect(screen.getByText(word)).toBeInTheDocument();
+    expect(screen.getByText(deposit)).toBeInTheDocument();
+  });
+
+  it("still shows a status this build does not know", () => {
+    const base = makeRecoveryCase();
+    const deposit = { ...base.evidenceSnapshot.deposit!, status: "under_review" };
+    renderDrawer(
+      vi.fn(),
+      makeRecoveryCase({ evidenceSnapshot: { ...base.evidenceSnapshot, deposit } })
+    );
+
+    expect(screen.getByText(/deposit, under review$/)).toBeInTheDocument();
   });
 
   it("previews the draft reply and only saves it after the host confirms", async () => {
@@ -120,6 +165,25 @@ describe("RecoveryCaseDrawer", () => {
       status: "DRAFTED",
       resolutionNote: (preview as HTMLTextAreaElement).value,
     });
+  });
+
+  it("goes on from the saved reply, not the stock text (#14439)", async () => {
+    const user = userEvent.setup();
+    const resolutionNote = "Sorry about the cold soup, Ana. Dessert is on us next time.";
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <RecoveryCaseDrawer
+          venueId="v1"
+          recoveryCase={makeRecoveryCase({ status: "DRAFTED", resolutionNote })}
+          open
+          onClose={vi.fn()}
+        />
+      </QueryClientProvider>
+    );
+
+    await user.click(screen.getByRole("button", { name: "Draft reply" }));
+
+    expect(screen.getByRole("textbox", { name: "Reply preview" })).toHaveValue(resolutionNote);
   });
 
   it("cancelling the preview writes nothing", async () => {

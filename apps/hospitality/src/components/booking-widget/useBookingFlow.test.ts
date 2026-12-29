@@ -8,7 +8,7 @@ import { addDays, venueDate } from "../../utils/service-day.js";
 import type { BookingWidgetApiClient } from "./PaymentStep.js";
 import { useBookingFlow, deriveStepKeys, MISSING_VENUE_SLUG_ERROR } from "./useBookingFlow.js";
 import { ApiClientError } from "@mbe/api-client";
-import { ERROR_COPY } from "../../lib/describe-api-error.js";
+import enUS from "../../i18n/catalogs/en-US.json";
 
 /** A 5xx the way `@mbe/api-client` raises it; the guest must see the house sentence, never `raw`. */
 function serverError(method: string, path: string): ApiClientError {
@@ -375,7 +375,7 @@ describe("useBookingFlow", () => {
       act(() => result.current.actions.setSelectedDate("2026-05-20"));
       await act(async () => result.current.actions.goToTimeSlot());
 
-      expect(result.current.data.slotsError).toBe(ERROR_COPY.serverError.detail);
+      expect(result.current.data.slotsError).toBe(enUS.guestApiError.serverError);
       expect(result.current.data.slotsError).not.toContain("failed: 500");
       expect(result.current.data.slotsLoading).toBe(false);
     });
@@ -460,7 +460,7 @@ describe("useBookingFlow", () => {
         await result.current.actions.selectSlotAndHold(mockSlot);
       });
 
-      expect(result.current.data.holdError).toBe(ERROR_COPY.serverError.detail);
+      expect(result.current.data.holdError).toBe(enUS.guestApiError.serverError);
       expect(result.current.data.holdError).not.toContain("failed: 500");
       expect(result.current.state).toBe("time-slot");
       expect(result.current.data.holdLoading).toBe(false);
@@ -503,6 +503,22 @@ describe("useBookingFlow", () => {
         "/public/v1/venues/the-oak-table/holds"
       );
     }
+
+    it("pauses when the free table takes more than its seats (#14481)", async () => {
+      const fakeApi = makeFakeApi();
+      fakeApi.availability.getPublicTableMap.mockResolvedValue({
+        enabled: true,
+        tables: [{ ...freeTable, capacity: 1 }],
+      });
+      const { result } = renderBookingFlow(fakeApi);
+      act(() => result.current.actions.setSelectedDate("2026-05-20"));
+      await act(async () => result.current.actions.goToTimeSlot());
+      await act(async () => {
+        await result.current.actions.selectSlotAndHold(mockSlot);
+      });
+      expect(result.current.data.tableChoice?.tables).toHaveLength(1);
+      expect(fakeApi.holds.createForVenue).not.toHaveBeenCalled();
+    });
 
     it("pauses on the table choice when the venue enables it and a table is free", async () => {
       const fakeApi = makeFakeApi();
@@ -860,7 +876,7 @@ describe("useBookingFlow", () => {
         await result.current.actions.confirmReservation(guestDetails);
       });
 
-      expect(result.current.data.confirmError).toBe(ERROR_COPY.serverError.detail);
+      expect(result.current.data.confirmError).toBe(enUS.guestApiError.serverError);
       expect(result.current.data.confirmError).not.toContain("failed: 500");
       expect(result.current.state).toBe("guest-details");
       expect(result.current.data.confirmLoading).toBe(false);
@@ -896,7 +912,7 @@ describe("useBookingFlow", () => {
         await Promise.all([p1, p2]);
       });
 
-      expect(result.current.data.confirmError).toBe(ERROR_COPY.serverError.detail);
+      expect(result.current.data.confirmError).toBe(enUS.guestApiError.serverError);
       await act(async () => {
         await result.current.actions.confirmReservation(guestDetails);
       });
@@ -2400,6 +2416,53 @@ describe("useBookingFlow", () => {
       expect(result.current.data.partySize).toBe(4);
       expect(result.current.data.selectedSectionId).toBe("sec-patio");
       expect(result.current.data.selectedSlot).toEqual(targetSlot);
+
+      // A time with no section lists the whole room, so the earlier filter goes (#14626).
+      rerender({ prefill: { key: "any-section", date: "2026-12-25", partySize: 4 } });
+      await waitFor(() => expect(result.current.data.slotsLoading).toBe(false));
+      expect(fakeApi.availability.getPublicAvailability).toHaveBeenLastCalledWith(DEFAULT_SLUG, {
+        date: "2026-12-25",
+        partySize: 4,
+      });
+      expect(result.current.data.selectedSectionId).toBeNull();
+    });
+
+    it("releases a hold that answers after another time was picked (#14628)", async () => {
+      const fakeApi = makeFakeApi();
+      let answer: (value: { hold: typeof mockHold }) => void = () => {};
+      fakeApi.holds.createForVenue.mockReturnValue(
+        new Promise((resolve) => {
+          answer = resolve;
+        })
+      );
+      type Picked = { key: string; date: string; partySize: number };
+      const { result, rerender } = renderHook(
+        ({ prefill }: { prefill: Picked | null }) =>
+          useBookingFlow({
+            api: fakeApi as unknown as BookingWidgetApiClient,
+            venueSlug: DEFAULT_SLUG,
+            prefill,
+          }),
+        { initialProps: { prefill: null as Picked | null } }
+      );
+      act(() => result.current.actions.setSelectedDate("2026-12-20"));
+      act(() => result.current.actions.goToTimeSlot());
+      await waitFor(() => expect(result.current.data.slotsLoading).toBe(false));
+      let pending: Promise<boolean> = Promise.resolve(true);
+      act(() => {
+        pending = result.current.actions.selectSlotAndHold(mockSlot);
+      });
+      await waitFor(() => expect(fakeApi.holds.createForVenue).toHaveBeenCalled());
+
+      rerender({ prefill: { key: "picked", date: "2026-12-25", partySize: 4 } });
+      await act(async () => {
+        answer({ hold: mockHold });
+        await pending;
+      });
+
+      expect(result.current.state).toBe("time-slot");
+      expect(result.current.data.hold).toBeNull();
+      expect(fakeApi.holds.releaseForVenue).toHaveBeenCalledWith(DEFAULT_SLUG, mockHold.id);
     });
 
     it.each([

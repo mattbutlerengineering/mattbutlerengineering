@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import type { FastifyBaseLogger } from "fastify";
 import { CreateReservationBodySchema } from "@mbe/types";
 import { createAgentTools, localToInstant } from "./gen-agent-tools.js";
+import { createMemoryUndoTokenStore } from "../lib/gen-undo-store.js";
 
 /** Every write outside the v1 availability set reports that it cannot be undone (#12049). */
 const NOT_UNDOABLE = { undoable: false, reason: expect.any(String) };
@@ -370,6 +371,18 @@ describe("createAgentTools", () => {
       expect(result.note).not.toMatch(/party_size:/);
     });
 
+    it("does not call a refused party too large: it can be under a minimum (#14746)", async () => {
+      (api.availability as Record<string, unknown>).checkBooking = vi.fn().mockResolvedValue({
+        kind: "soft",
+        limits: ["party_size"],
+        message: "Outside the party sizes",
+      });
+
+      const result = (await checkBookingTime()) as { note: string };
+
+      expect(result.note).toMatch(/party_size: .*smaller or larger/i);
+    });
+
     it.each([
       ["2026-02-30", "19:00"],
       ["2026-13-01", "19:00"],
@@ -521,6 +534,17 @@ describe("createAgentTools", () => {
         limit: 100,
       });
       expect(result).toEqual({ reservations: mockRes.data });
+    });
+
+    it("keeps a booking whose name differs only by an accent (#14762)", async () => {
+      const walkIn = { id: "r1", guestName: "José Walk-in" };
+      api.reservations.list.mockResolvedValue({ data: [walkIn] });
+      api.guests.search.mockResolvedValue({ data: [] });
+
+      const tools = createAgentTools(log, api as never, { venueId: "v1" });
+      const result = await tools.lookup_reservation!.execute!({ guestName: "Jose" }, toolCtx);
+
+      expect(result).toEqual({ reservations: [walkIn] });
     });
 
     it("returns error on failure", async () => {
@@ -1118,6 +1142,42 @@ describe("createAgentTools", () => {
       expect(result).toMatchObject({ pendingConfirmation: true });
     });
 
+    it("keeps what the change left, so Undo can tell a newer one from it (#14652)", async () => {
+      const undoStore = createMemoryUndoTokenStore();
+      const input = { reservationId: "r1", partySize: 6 };
+      api.reservations.update.mockResolvedValue({ id: "r1", partySize: 6, notes: "Birthday" });
+      const tools = createAgentTools(log, api as never, {
+        venueId: "v1",
+        timeZone: "America/Los_Angeles",
+        userId: "user-1",
+        undoStore,
+        confirmedAction: { actionId: "call-1", toolName: "modify_reservation", toolInput: input },
+      });
+
+      const result = await tools.modify_reservation!.execute!(input, toolCtx);
+      const { changeId } = (result as { undo: { changeId: string } }).undo;
+      expect(undoStore.get(changeId)?.snapshot).toMatchObject({ written: { partySize: 6 } });
+    });
+
+    it("keeps that the booking had no joined tables after a table move (#14652)", async () => {
+      const undoStore = createMemoryUndoTokenStore();
+      const input = { reservationId: "r1", tableId: "t2" };
+      api.reservations.update.mockResolvedValue({ id: "r1", tableId: "t2" });
+      const tools = createAgentTools(log, api as never, {
+        venueId: "v1",
+        timeZone: "America/Los_Angeles",
+        userId: "user-1",
+        undoStore,
+        confirmedAction: { actionId: "call-1", toolName: "modify_reservation", toolInput: input },
+      });
+
+      const result = await tools.modify_reservation!.execute!(input, toolCtx);
+      const { changeId } = (result as { undo: { changeId: string } }).undo;
+      expect(undoStore.get(changeId)?.snapshot).toMatchObject({
+        written: { tableId: "t2", combinationId: null },
+      });
+    });
+
     it("sends only what changed, with times as venue-local instants", async () => {
       const mockUpdated = { id: "r1", partySize: 6 };
       api.reservations.update.mockResolvedValue(mockUpdated);
@@ -1499,7 +1559,7 @@ describe("createAgentTools", () => {
       api.reservations.list.mockImplementation(async (params: { guestId?: string }) =>
         params.guestId === "g-garcia"
           ? { data: [{ id: "r-late", guestName: "Ana Garcia" }] }
-          : { data: [{ id: "r1", guestName: "Tom Lee" }] }
+          : { data: [] }
       );
       const tools = createAgentTools(log, api as never, { venueId: "venue-1" });
 
@@ -1517,11 +1577,7 @@ describe("createAgentTools", () => {
     it("lookup_reservation also matches reservations whose guest has no profile", async () => {
       api.guests.search.mockResolvedValue({ data: [] });
       api.reservations.list.mockResolvedValue({
-        data: [
-          { id: "r1", guestName: "Ana Garcia" },
-          { id: "r2", guestName: "Tom Lee" },
-          { id: "r3", guestName: null },
-        ],
+        data: [{ id: "r1", guestName: "Ana Garcia" }],
       });
       const tools = createAgentTools(log, api as never, { venueId: "venue-1" });
 

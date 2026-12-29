@@ -1,18 +1,7 @@
 import { localDateTimeOf } from "@mbe/availability";
-import type {
-  VenueSettings,
-  OperatingHours,
-  DaySchedule,
-  DurationRule,
-  ReservationStatus,
-} from "@mbe/types";
+import type { VenueSettings, OperatingHours, DaySchedule, ReservationStatus } from "@mbe/types";
 
-const DEFAULT_DURATION_RULES: DurationRule[] = [
-  { minPartySize: 1, maxPartySize: 2, durationMinutes: 75 },
-  { minPartySize: 3, maxPartySize: 4, durationMinutes: 90 },
-  { minPartySize: 5, maxPartySize: 6, durationMinutes: 105 },
-  { minPartySize: 7, maxPartySize: 10, durationMinutes: 120 },
-];
+export { estimateDuration } from "@mbe/availability";
 
 export const DEFAULT_SLOT_INTERVAL = 15; // minutes
 
@@ -62,24 +51,6 @@ export interface HoldSlim {
 }
 
 // --- Pure rule functions ---
-
-export function estimateDuration(partySize: number, venueSettings?: VenueSettings | null): number {
-  // An empty array is treated as unset: reduce() below needs at least one rule.
-  const configured = venueSettings?.durationRules;
-  const rules = configured && configured.length > 0 ? configured : DEFAULT_DURATION_RULES;
-  const rule = rules.find((r) => partySize >= r.minPartySize && partySize <= r.maxPartySize);
-
-  if (rule) return rule.durationMinutes;
-
-  if (venueSettings?.defaultReservationDuration) {
-    return venueSettings.defaultReservationDuration;
-  }
-
-  const largestRule = rules.reduce((max, r) => (r.maxPartySize > max.maxPartySize ? r : max));
-  const extraGuests = partySize - largestRule.maxPartySize;
-  const extraTime = Math.ceil(extraGuests / 2) * 15;
-  return largestRule.durationMinutes + extraTime;
-}
 
 export function parseOperatingHours(
   operatingHours: OperatingHours | null,

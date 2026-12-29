@@ -4,6 +4,7 @@ import { FOCUSABLE_SELECTOR } from "@mattbutlerengineering/rialto/hooks";
 import { ApiClientError } from "@mbe/api-client";
 import { CancelReservationDialog } from "./CancelReservationDialog.js";
 import { ERROR_COPY } from "../../lib/describe-api-error.js";
+import enUS from "../../i18n/catalogs/en-US.json";
 import type { CancellationQuote } from "../../hooks/useCancellationQuote.js";
 
 /** A 500 the way `@mbe/api-client` raises it: `raw` is "<METHOD> <path> failed: 500 …". */
@@ -49,6 +50,13 @@ describe("CancelReservationDialog", () => {
       await waitFor(() =>
         expect(onConfirm).toHaveBeenCalledWith("guest_cancelled", "plans changed")
       );
+    });
+
+    it("tells a guest who is offline what a guest can do, not a member of staff (#14645)", async () => {
+      const onConfirm = vi.fn().mockRejectedValue(new TypeError("Failed to fetch"));
+      render(<CancelReservationDialog {...defaultProps} variant="guest" onConfirm={onConfirm} />);
+      fireEvent.click(screen.getByRole("button", { name: "Cancel Reservation" }));
+      expect(await screen.findByText(enUS.guestApiError.network)).toBeDefined();
     });
 
     it("keeps the failure banner for retry", async () => {
@@ -291,6 +299,30 @@ describe("CancelReservationDialog", () => {
       label: "No-show fee: $50.00 forfeited — refund $0.00",
       currency: "usd",
     };
+
+    it("says what happens to the event's deposit instead of quoting a refund (#14702)", () => {
+      const quote: CancellationQuote = {
+        fee: {
+          feeType: "none",
+          feeAmountCents: 0,
+          refundAmountCents: 5000,
+          depositAction: "refund_full",
+        },
+        label: "No cancellation fee — full refund of $50.00",
+        currency: "usd",
+      };
+      render(
+        <CancelReservationDialog
+          {...defaultProps}
+          quote={quote}
+          isEventTable
+          eventDepositLabel="$500.00"
+        />
+      );
+      expect(screen.getByText(enUS.timeline.cancel.eventTable)).toBeDefined();
+      expect(screen.getByText("The event's deposit: $500.00.")).toBeDefined();
+      expect(screen.queryByText(/full refund/)).toBeNull();
+    });
 
     it("shows the free-cancellation label", () => {
       render(<CancelReservationDialog {...defaultProps} quote={freeQuote} />);

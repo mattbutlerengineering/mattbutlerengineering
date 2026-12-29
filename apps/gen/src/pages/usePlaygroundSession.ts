@@ -362,9 +362,14 @@ export function usePlaygroundSession(options?: UsePlaygroundSessionOptions): Pla
       rememberPendingPrompt(prompt);
       setRawPrompt(prompt);
       clearNodeRefine();
-      if (mode === "refine" && displaySpec) {
-        refineSpecRef.current = displaySpec;
-        const refinementPrompt = createRefinementPrompt(displaySpec, prompt);
+      // A failed refine leaves no spec, or a partial one, on screen: refine its
+      // base again. A pinned spec (undo, node refine) is newer than that run.
+      const liveFailed = activeId === null && !pinnedSpec && Boolean(validationError ?? error);
+      const base =
+        (liveFailed ? refineSpecRef.current : null) ?? displaySpec ?? refineSpecRef.current;
+      if (mode === "refine" && base) {
+        refineSpecRef.current = base;
+        const refinementPrompt = createRefinementPrompt(base, prompt);
         promptRef.current = prompt;
         kindRef.current = "refine";
         setActiveId(null);
@@ -377,7 +382,18 @@ export function usePlaygroundSession(options?: UsePlaygroundSessionOptions): Pla
         void send(prompt);
       }
     },
-    [mode, displaySpec, isStreaming, send, stop, clearNodeRefine]
+    [
+      mode,
+      displaySpec,
+      activeId,
+      pinnedSpec,
+      error,
+      validationError,
+      isStreaming,
+      send,
+      stop,
+      clearNodeRefine,
+    ]
   );
 
   const sendNodeRefine = useCallback(
@@ -510,7 +526,7 @@ export function usePlaygroundSession(options?: UsePlaygroundSessionOptions): Pla
     // A failed node refine is retried as a node refine on the same spec; a
     // whole-spec resubmit would replace the user's UI with a subtree.
     const nodeRefine = nodeRefineRef.current;
-    if (nodeRefine) {
+    if (nodeRefine && !activeEntry) {
       const recoverableError = refineError ?? (error && !isTransportError(error) ? error : null);
       sendNodeRefine(
         nodeRefine.base,
@@ -527,10 +543,12 @@ export function usePlaygroundSession(options?: UsePlaygroundSessionOptions): Pla
     heldIdRef.current = null;
     setHeldId(null);
     rememberPendingPrompt(retryPrompt);
-    const recoverableError = validationError ?? (error && !isTransportError(error) ? error : null);
+    // A history entry is not the last live run, so that run's error and spec are not its context.
+    const recoverableError = activeEntry
+      ? null
+      : (validationError ?? (error && !isTransportError(error) ? error : null));
     setRawPrompt(retryPrompt);
     promptRef.current = retryPrompt;
-    // A history entry is not the last live submit, so that submit's spec is not its context.
     if (activeEntry) refineSpecRef.current = null;
     const refineSpec = refineSpecRef.current;
     const promptWithContext = refineSpec
@@ -538,6 +556,8 @@ export function usePlaygroundSession(options?: UsePlaygroundSessionOptions): Pla
       : retryPrompt;
     kindRef.current = recoverableError ? "recover" : refineSpec ? "refine" : "generate";
     resetTo(null);
+    // Still the same refine, so submitting again after this run fails must refine too.
+    if (refineSpec) enterRefinement();
     void send(
       recoverableError
         ? createErrorRecoveryPrompt(promptWithContext, recoverableError.message)
@@ -552,6 +572,7 @@ export function usePlaygroundSession(options?: UsePlaygroundSessionOptions): Pla
     isStreaming,
     stop,
     resetTo,
+    enterRefinement,
     send,
     sendNodeRefine,
   ]);
@@ -616,6 +637,7 @@ export function usePlaygroundSession(options?: UsePlaygroundSessionOptions): Pla
     clearPendingPrompt();
     heldIdRef.current = null;
     setHeldId(null);
+    refineSpecRef.current = null;
     clear();
     resetTo(null);
   }, [isStreaming, stop, clear, resetTo]);
@@ -628,9 +650,26 @@ export function usePlaygroundSession(options?: UsePlaygroundSessionOptions): Pla
   const handleDeleteSpec = useCallback(
     (id: string) => {
       void deleteSpec(id);
-      if (activeId === id) setActiveId(null);
+      if (activeId === id) {
+        setActiveId(null);
+        // Nothing is running that could still own the preview, so drop what a
+        // finished node refine left behind (the streamed subtree, its pin);
+        // otherwise the preview falls back to a bare subtree (#14786).
+        if (!isStreaming && !nodeRefineRef.current) {
+          clear();
+          setPinnedSpec(null);
+        }
+      }
+      // A row picked mid-stream is also held; release it, or Share keeps
+      // offering a link to the deleted spec.
+      if (heldIdRef.current === id) {
+        heldIdRef.current = null;
+        setHeldId(null);
+        // A node refine still in flight streams only a subtree: show its base.
+        if (nodeRefineRef.current) setPinnedSpec(nodeRefineRef.current.base);
+      }
     },
-    [deleteSpec, activeId]
+    [deleteSpec, activeId, isStreaming, clear]
   );
 
   return {

@@ -210,7 +210,9 @@ export const FileUpload = forwardRef<HTMLDivElement, FileUploadProps>(
               accept={accept}
               multiple={multiple}
               disabled={disabled}
-              required={required}
+              // The input is cleared after every pick and a drop never fills it, so
+              // native `required` follows the listed files instead.
+              required={required && files.length === 0}
               aria-required={required || undefined}
               tabIndex={-1}
               aria-invalid={error ? true : undefined}

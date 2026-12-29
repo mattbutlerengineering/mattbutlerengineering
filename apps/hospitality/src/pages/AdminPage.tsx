@@ -21,6 +21,7 @@ import { PageHeader } from "../components/PageHeader";
 import { ErrorRetryBanner } from "../components/ErrorRetryBanner";
 import { describeApiError } from "../lib/describe-api-error.js";
 import { useUsers } from "../hooks/useUsers.js";
+import { searchText } from "../utils/search-text.js";
 import styles from "./AdminPage.module.css";
 
 type StatusFilter = "all" | "verified" | "unverified";
@@ -53,12 +54,6 @@ function themeText(t: TFunction, theme: string): string {
   if (theme === "light") return t("settings.theme.light");
   if (theme === "dark") return t("settings.theme.dark");
   return theme;
-}
-
-function isCurrentMonth(dateString: string): boolean {
-  const date = new Date(dateString);
-  const now = new Date();
-  return date.getFullYear() === now.getFullYear() && date.getMonth() === now.getMonth();
 }
 
 function formatFullDate(dateString: string, fmt: VenueFormat): string {
@@ -172,18 +167,22 @@ export function AdminPage() {
   const {
     data: users = [],
     pagination,
+    // Aggregate counts across every user, not the `users` page above -- a
+    // page-local `.filter()` here silently undercounted "Verified" and "New
+    // this month" for any venue with more than one page of users.
+    stats = { total: 0, verified: 0, newThisMonth: 0 },
     isLoading,
     error,
     refetch,
   } = useUsers({ page: isFiltering ? 1 : currentPage, limit: isFiltering ? 100 : 10 });
 
   const filteredUsers = useMemo(() => {
-    const query = searchQuery.toLowerCase().trim();
+    const query = searchText(searchQuery.trim());
     return users.filter((user) => {
       const matchesSearch =
         query === "" ||
-        (user.name?.toLowerCase().includes(query) ?? false) ||
-        user.email.toLowerCase().includes(query);
+        searchText(user.name ?? "").includes(query) ||
+        searchText(user.email).includes(query);
 
       const matchesStatus =
         statusFilter === "all" ||
@@ -193,13 +192,6 @@ export function AdminPage() {
       return matchesSearch && matchesStatus;
     });
   }, [users, searchQuery, statusFilter]);
-
-  const stats = useMemo(() => {
-    const total = pagination?.total ?? users.length;
-    const verified = users.filter((u) => u.emailVerified).length;
-    const newThisMonth = users.filter((u) => isCurrentMonth(u.createdAt)).length;
-    return { total, verified, newThisMonth };
-  }, [users, pagination]);
 
   const handleToggleExpand = useCallback((userId: string) => {
     setExpandedUserId((prev) => (prev === userId ? null : userId));

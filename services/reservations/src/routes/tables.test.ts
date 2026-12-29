@@ -8,6 +8,7 @@ import { TableTransitionError, TableConcurrentUpdateError } from "../services/ta
 import { jwtVerify } from "jose";
 import type { VenueMembershipLookup } from "@mbe/auth/fastify";
 import { resolveVenueId } from "../services/resolve-venue.js";
+import { completeDepartedParty } from "../services/departed-party-completion.js";
 
 // Domain services are injected via buildApp({ services }) (issue #3357), so the
 // tables route no longer needs a vi.mock ring of sibling service modules to
@@ -61,6 +62,11 @@ vi.mock("../services/database.js", async () => {
 // specific-case behavior.
 vi.mock("../services/resolve-venue.js", () => ({
   resolveVenueId: vi.fn().mockResolvedValue("venue-1"),
+}));
+
+// The completion itself is covered by departed-party-completion.test.ts.
+vi.mock("../services/departed-party-completion.js", () => ({
+  completeDepartedParty: vi.fn(),
 }));
 
 // Mock jose library for JWT verification
@@ -388,6 +394,54 @@ describe("Table Routes", () => {
         null
       );
       expect(stubEvents.emitTableUpdated).toHaveBeenCalledWith(occupiedTable);
+    });
+
+    it.each([
+      ["DIRTY", 1],
+      ["READY", 0],
+    ] as const)(
+      "setting %s completes a departed party's booking %i time(s) (#14274)",
+      async (status, times) => {
+        vi.mocked(jwtVerify).mockResolvedValueOnce({
+          payload: mockJWTPayload,
+          protectedHeader: { alg: "RS256" },
+        } as never);
+        vi.mocked(tableService.updateStatus).mockResolvedValueOnce({ ...mockTable, status });
+
+        const response = await app.inject({
+          method: "PATCH",
+          url: "/api/v1/tables/table-123/status",
+          headers: { "x-auth-bypass": "true" },
+          payload: { status },
+        });
+
+        expect(response.statusCode).toBe(200);
+        expect(completeDepartedParty).toHaveBeenCalledTimes(times);
+      }
+    );
+
+    it("completes for the cleared table, as the staff member who cleared it", async () => {
+      vi.mocked(jwtVerify).mockResolvedValueOnce({
+        payload: mockJWTPayload,
+        protectedHeader: { alg: "RS256" },
+      } as never);
+      vi.mocked(tableService.updateStatus).mockResolvedValueOnce({
+        ...mockTable,
+        status: "DIRTY" as const,
+      });
+
+      await app.inject({
+        method: "PATCH",
+        url: "/api/v1/tables/table-123/status",
+        headers: { "x-auth-bypass": "true", "x-acted-via": "agent" },
+        payload: { status: "DIRTY" },
+      });
+
+      expect(completeDepartedParty).toHaveBeenCalledWith(
+        "table-123",
+        expect.objectContaining({ type: "staff", via: "agent" }),
+        expect.objectContaining({ transitions: app.transitions })
+      );
     });
 
     it("passes acted-via 'agent' to the service when the agent header is set", async () => {

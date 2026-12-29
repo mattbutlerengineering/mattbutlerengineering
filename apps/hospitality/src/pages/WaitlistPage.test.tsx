@@ -723,6 +723,41 @@ describe("WaitlistPage", () => {
     expect(refetch).toHaveBeenCalled();
   });
 
+  it("keeps the waiting parties on screen when a refresh fails (#14664)", () => {
+    vi.mocked(useWaitlist).mockReturnValue({
+      data: [makeEntry({ guestName: "Maya" })],
+      isLoading: false,
+      error: serverError("GET", "/api/v1/waitlist?venueId=venue-abc"),
+      refetch: vi.fn(),
+    });
+
+    renderPage();
+    expect(screen.getByRole("alert")).toHaveTextContent("Couldn't load the waitlist.");
+    expect(screen.getByText("Maya")).toBeInTheDocument();
+  });
+
+  it("says the tables did not load, not that none fits (#14665)", () => {
+    const refetch = vi.fn();
+    vi.mocked(useWaitlist).mockReturnValue({
+      data: [makeEntry()],
+      isLoading: false,
+      error: null,
+      refetch: vi.fn(),
+    });
+    vi.mocked(useTables).mockReturnValue({
+      data: undefined,
+      isLoading: false,
+      error: serverError("GET", "/api/v1/tables"),
+      refetch,
+    });
+
+    renderPage();
+    expect(screen.queryByText("No tables available")).toBeNull();
+    expect(screen.getByRole("alert")).toHaveTextContent("Couldn't load tables");
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    expect(refetch).toHaveBeenCalled();
+  });
+
   it("mounts one empty polite status region from the first render (S12)", () => {
     vi.mocked(useWaitlist).mockReturnValue({
       data: [makeEntry()],
@@ -1638,7 +1673,7 @@ describe("WaitlistPage", () => {
       expect(document.activeElement).toBe(screen.getByTestId("waitlist-empty"));
     });
 
-    it('on a 409 table-unavailable failure, shows "Not seated." with the server\'s own detail, leaves the entry waiting, and refreshes nothing', async () => {
+    it('on a 409 table-unavailable failure, shows "Not seated." with the server\'s own detail, leaves the entry waiting, and reads the tables again (#14731)', async () => {
       const walkIn = vi.fn().mockRejectedValue(
         new ApiClientError(
           {
@@ -1668,7 +1703,7 @@ describe("WaitlistPage", () => {
       expect(banner).toHaveTextContent("Not seated.");
       expect(banner).toHaveTextContent("Table is not available");
       expect(screen.queryByText(/failed: 409/)).toBeNull();
-      expect(mockRefreshList).not.toHaveBeenCalled();
+      expect(mockRefreshList).toHaveBeenCalledTimes(1);
       expect(mockToast).not.toHaveBeenCalled();
       expect(pageStatus()).toHaveTextContent("");
       expect(screen.getByRole("button", { name: "Seat" })).toBeInTheDocument();

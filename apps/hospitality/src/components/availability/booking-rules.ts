@@ -1,5 +1,6 @@
 import type { TFunction } from "i18next";
 import type { VenueSettings, VenueSettingsPatch } from "@mbe/types";
+import { parseStrictNumber } from "../../utils/strict-number.js";
 
 /**
  * The venue-wide limits on when and how large a guest can book (`Venue.settings`): how far ahead
@@ -48,7 +49,7 @@ export function invalidBookingRules(form: BookingRulesForm): readonly BookingRul
   const bad = (Object.keys(LIMITS) as BookingRulesField[]).filter((field) => {
     const raw = form[field].trim();
     if (raw === "") return false;
-    const n = Number(raw);
+    const n = parseStrictNumber(raw);
     const { min, max } = LIMITS[field];
     return !Number.isInteger(n) || n < min || n > max;
   });

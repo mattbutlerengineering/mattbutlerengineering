@@ -414,11 +414,11 @@ describe("BriefingPage", () => {
       expect(screen.getByText("4 covers")).toBeInTheDocument(); // party size badge
     });
 
-    it("shows visit count when available", () => {
-      mockBriefing({ data: [makeEntry()] });
+    it("counts tonight on top of the guest's past visits (#14515)", () => {
+      mockBriefing({ data: [makeEntry({ guest: { ...makeEntry().guest!, visitCount: 1 } })] });
 
       renderPage();
-      expect(screen.getByText(/3rd visit/i)).toBeInTheDocument();
+      expect(screen.getByText("2nd visit")).toBeInTheDocument();
     });
 
     it("renders the VIP segment badge from guest.tags (A10.1)", () => {
@@ -486,6 +486,30 @@ describe("BriefingPage", () => {
 
       expect(screen.getByText("5:30 PM")).toBeInTheDocument();
       expect(screen.queryByText("05:30 PM")).toBeNull();
+    });
+  });
+
+  describe("notes on the guest's profile (#14585)", () => {
+    const label = enUS.crm.drawer.notes;
+    const show = (profileNotes: string | null, requests: string | null = null) => {
+      mockBriefing({
+        data: [
+          makeEntry({ notes: requests, guest: { ...makeEntry().guest, notes: profileNotes } }),
+        ],
+      });
+      renderPage();
+      return screen.queryByRole("group", { name: label });
+    };
+
+    it("shows them under their own label", () => {
+      expect(show("Carries an EpiPen", "High chair")?.textContent).toContain("Carries an EpiPen");
+    });
+
+    it.each([
+      ["blank", "  ", null],
+      ["the booking's own requests again", "High chair", "High chair "],
+    ])("shows no group for %s", (_label, profileNotes, requests) => {
+      expect(show(profileNotes, requests)).toBeNull();
     });
   });
 
@@ -569,6 +593,24 @@ describe("BriefingPage", () => {
       expect(screen.getByText("5:30 PM")).toBeInTheDocument();
       expect(screen.getByText("6:30 PM")).toBeInTheDocument();
       expect(screen.getByText("9:00 PM")).toBeInTheDocument();
+    });
+
+    it("lists a booking after midnight, on the next calendar day, under Late (#14429)", () => {
+      mockBriefing({
+        data: [
+          makeEntry({
+            id: "after-midnight",
+            guestName: "Night Owl",
+            date: `${TODAY}T00:00:00.000Z`,
+            startTime: new Date("2026-09-05T00:30:00").toISOString(),
+          }),
+        ] as never,
+      });
+      renderPage();
+      fireEvent.click(screen.getByTestId("segment-early"));
+      expect(screen.queryByText("Night Owl")).toBeNull();
+      fireEvent.click(screen.getByTestId("segment-late"));
+      expect(screen.getByText("Night Owl")).toBeInTheDocument();
     });
 
     // #5276: the labels used to read "Dinner (6–8 PM)" / "Late (after 8 PM)" against an

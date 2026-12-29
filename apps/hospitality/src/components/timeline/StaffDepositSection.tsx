@@ -1,18 +1,14 @@
 import { useState, useCallback } from "react";
 import { useTranslation } from "react-i18next";
-import type { TFunction } from "i18next";
 import { Button, Input, Alert, Text } from "@mattbutlerengineering/rialto";
 import type { DepositStatusView } from "@mbe/types";
 import { useCreateDeposit } from "../../hooks/useDeposits.js";
 import { describeApiError } from "../../lib/describe-api-error.js";
-import {
-  currencyMinorUnits,
-  currencySymbol,
-  formatCurrencyFromCents,
-  majorToMinorUnits,
-} from "../../utils/format.js";
+import { currencyMinorUnits, currencySymbol, formatCurrencyFromCents } from "../../utils/format.js";
 import { useVenueFormat } from "../../hooks/useVenueFormat.js";
 import { useIsAdmin } from "../../hooks/useIsAdmin.js";
+import { depositStatusWord } from "./status-keys.js";
+import { parseAmountToCents } from "../events/parse-amount.js";
 import styles from "./StaffDepositSection.module.css";
 
 interface StaffDepositSectionProps {
@@ -22,22 +18,6 @@ interface StaffDepositSectionProps {
   isLoading?: boolean;
   /** A failure from that same lookup — distinct from the create-deposit form's own `error` state. */
   fetchError?: unknown;
-}
-
-const DEPOSIT_STATUS_KEYS = {
-  pending: "timeline.deposit.statuses.pending",
-  held: "timeline.deposit.statuses.held",
-  applied: "timeline.deposit.statuses.applied",
-  refunded: "timeline.deposit.statuses.refunded",
-  forfeited: "timeline.deposit.statuses.forfeited",
-  partial_refunded: "timeline.deposit.statuses.partialRefunded",
-  uncollectable: "timeline.deposit.statuses.uncollectable",
-} as const;
-
-function depositStatusLabel(status: string, t: TFunction): string {
-  return status in DEPOSIT_STATUS_KEYS
-    ? t(DEPOSIT_STATUS_KEYS[status as keyof typeof DEPOSIT_STATUS_KEYS])
-    : status;
 }
 
 export function StaffDepositSection({
@@ -59,13 +39,11 @@ export function StaffDepositSection({
   // Every hook must run before any early return below (rules-of-hooks) — the
   // lookup-state branches short-circuit rendering, not hook order.
   const handleCollect = useCallback(async () => {
-    const amountDollars = parseFloat(amountInput);
-    if (isNaN(amountDollars) || amountDollars <= 0) {
+    const amountCents = parseAmountToCents(amountInput, fmt.currency);
+    if (amountCents === null || amountCents <= 0) {
       setError(t("timeline.deposit.invalidAmount"));
       return;
     }
-    const amountCents = majorToMinorUnits(amountDollars, fmt.currency);
-
     setError(null);
 
     try {
@@ -117,7 +95,7 @@ export function StaffDepositSection({
                 existingDeposit.currency,
                 fmt.locale
               ),
-              status: depositStatusLabel(existingDeposit.status, t),
+              status: depositStatusWord(existingDeposit.status, t) ?? existingDeposit.status,
             })}
           </Text>
         </div>
@@ -155,7 +133,8 @@ export function StaffDepositSection({
             label={t("timeline.deposit.amountLabel", {
               symbol: currencySymbol(fmt.currency, fmt.locale),
             })}
-            type="number"
+            type="text"
+            inputMode="decimal"
             value={amountInput}
             onChange={(e) => setAmountInput(e.target.value)}
             placeholder={(25).toFixed(currencyMinorUnits(fmt.currency))}

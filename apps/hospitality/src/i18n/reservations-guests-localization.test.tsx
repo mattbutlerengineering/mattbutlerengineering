@@ -44,7 +44,7 @@ const RESERVATION = {
   status: "CONFIRMED",
   notes: null,
   guestName: "Alice Johnson",
-  guest: { visitCount: 3 },
+  guest: { visitCount: 2 },
   tableId: "missing",
   table: null,
 } as unknown as Reservation;
@@ -71,6 +71,7 @@ const ENTRY = {
   notifiedAt: null,
 } as unknown as WaitlistEntry;
 
+vi.mock("../hooks/useGuestUsualTable.js", () => ({ useGuestUsualTable: () => null }));
 vi.mock("../contexts/VenueContext.js", () => ({
   useVenue: () => ({ selectedVenueId: "venue-1" }),
 }));

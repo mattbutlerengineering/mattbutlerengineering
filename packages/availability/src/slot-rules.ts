@@ -90,29 +90,32 @@ export function estimateDuration(partySize: number, settings?: EngineSettings | 
   }
 
   const largestRule = rules.reduce((max, r) => (r.maxPartySize > max.maxPartySize ? r : max));
+  // Below or between the venue's rules: the standard lengths, which cover every small party.
+  if (rules !== DEFAULT_DURATION_RULES && partySize < largestRule.maxPartySize) {
+    return estimateDuration(partySize);
+  }
   const extraGuests = partySize - largestRule.maxPartySize;
   const extraTime = Math.ceil(extraGuests / 2) * 15;
   return largestRule.durationMinutes + extraTime;
 }
 
 /**
- * Duration estimate for a booking starting in `service`: uses the service's own
- * `durationRules` when non-empty, otherwise falls back identically to
- * `estimateDuration(partySize, settings)` (#12842).
+ * Duration estimate for a booking starting in `service`: the service's own `durationRules`
+ * for the party sizes they reach, and `estimateDuration(partySize, settings)` for the rest
+ * (#12842, #14743). A party larger than every rule extends the service's largest one.
  */
 export function estimateDurationForService(
   partySize: number,
   settings?: EngineSettings | null,
   service?: { durationRules?: readonly DurationRule[] } | null
 ): number {
-  const serviceRules = service?.durationRules;
-  if (serviceRules && serviceRules.length > 0) {
-    return estimateDuration(partySize, {
-      ...settings,
-      durationRules: [...serviceRules],
-    });
+  const rules = service?.durationRules ?? [];
+  const covered = rules.some((r) => partySize >= r.minPartySize && partySize <= r.maxPartySize);
+  const largerThanAll = rules.every((r) => partySize > r.maxPartySize);
+  if (rules.length === 0 || !(covered || largerThanAll)) {
+    return estimateDuration(partySize, settings);
   }
-  return estimateDuration(partySize, settings);
+  return estimateDuration(partySize, { ...settings, durationRules: [...rules] });
 }
 
 export function filterSuitableTables<T extends TableFilter>(

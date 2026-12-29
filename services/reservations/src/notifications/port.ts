@@ -24,6 +24,8 @@ export interface BookingNotificationInput {
    * mattbutlerengineering.com brand and from-address.
    */
   originHost?: string | null;
+  /** The language the guest booked in; absent or unsupported means en-US (#14727). */
+  locale?: string;
 }
 
 export interface WinBackNotificationInput {
@@ -34,6 +36,8 @@ export interface WinBackNotificationInput {
   venueSlug?: string | null;
   /** Sent to the provider so a retried call for the same claim delivers once. */
   idempotencyKey?: string;
+  /** The language of the guest's latest booking; absent or unsupported means en-US (#14763). */
+  locale?: string;
 }
 
 export interface ThankYouEmailInput {
@@ -50,12 +54,16 @@ export interface ThankYouEmailInput {
   /** Capability for the private `/feedback/:token` page (#14091). Never log it. */
   feedbackToken: string;
   unsubscribeToken: string;
+  /** The language the guest booked in; absent or unsupported means en-US (#14763). */
+  locale?: string;
 }
 
 export interface ClosureEmailInput {
   to: string;
   subject: string;
   html: string;
+  /** Calendar file that updates or removes the guest's entry for the booking. */
+  calendar?: { content: string; method: "REQUEST" | "CANCEL" };
   /** Sent to the provider so a retried job delivers once; the payload must not change. */
   idempotencyKey?: string;
   /** The host the guest booked on (#7892) — `null`/absent keeps the mattbutlerengineering.com brand. */
@@ -79,8 +87,11 @@ export interface TimeUpgradeEmailInput {
 export interface WaitlistTableReadyEmailInput {
   guestEmail: string;
   guestName: string | null;
-  venueName: string;
+  /** Null when it could not be read. */
+  venueName: string | null;
   waitlistEntryId?: string;
+  /** The guest's language; en-US when absent. */
+  locale?: string;
 }
 
 export interface NotificationPort {

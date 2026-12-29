@@ -9,6 +9,7 @@ import { axe } from "vitest-axe";
 import userEvent from "@testing-library/user-event";
 
 import { NumberInput } from "./NumberInput";
+import { RialtoLocaleProvider } from "../../i18n/RialtoLocaleProvider";
 
 const noop = () => {};
 
@@ -614,5 +615,43 @@ describe("NumberInput — Enter in a form", () => {
     await user.type(input, "250{Enter}");
 
     expect(onSubmit).toHaveBeenCalledWith(99);
+  });
+});
+
+describe("NumberInput — only the primary button steps (#14557)", () => {
+  it.each([
+    ["middle", 1],
+    ["right", 2],
+  ])("ignores a %s click on either stepper", (_name, button) => {
+    const onChange = vi.fn();
+    render(<NumberInput label="Qty" value={5} onChange={onChange} />);
+    fireEvent.pointerDown(screen.getByLabelText("Increase"), { button });
+    fireEvent.pointerDown(screen.getByLabelText("Decrease"), { button });
+    expect(onChange).not.toHaveBeenCalled();
+  });
+});
+
+describe("NumberInput — comma-decimal locales", () => {
+  async function typeInto(locale: string, text: string) {
+    const onChange = vi.fn();
+    render(
+      <RialtoLocaleProvider locale={locale}>
+        <NumberInput label="Price" value={0} step={0.5} onChange={onChange} />
+      </RialtoLocaleProvider>
+    );
+    const user = userEvent.setup();
+    const input = screen.getByRole("spinbutton");
+    await user.clear(input);
+    await user.type(input, text);
+    await user.tab();
+    return onChange;
+  }
+
+  it("reads a typed comma as the decimal separator", async () => {
+    expect(await typeInto("fr-CA", "12,5")).toHaveBeenCalledWith(12.5);
+  });
+
+  it("still ignores the comma where it separates thousands", async () => {
+    expect(await typeInto("en-US", "1,000")).toHaveBeenCalledWith(1000);
   });
 });

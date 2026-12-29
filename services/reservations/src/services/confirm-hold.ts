@@ -21,6 +21,7 @@ import {
   SYSTEM_ACTOR,
   type ReservationEventActor,
 } from "./reservation-events.js";
+import { sameEmail } from "./email-match.js";
 
 export interface ConfirmHoldInput {
   holdId: string;
@@ -90,7 +91,8 @@ const MS_PER_DAY = 24 * 60 * 60 * 1000;
 
 /**
  * Refuses a member-window booking past the venue's weekly cap, or from a member suspended by
- * no-shows plus late cancels (a cancel inside 24h of the start) of member-window bookings (#9628).
+ * no-shows plus late cancels (the member's own, inside 24h of the start) of member-window bookings
+ * (#9628).
  */
 async function memberWindowRefusal(venueId: string, guestEmail: string): Promise<Refused | null> {
   const email = normalizeEmail(guestEmail);
@@ -99,7 +101,7 @@ async function memberWindowRefusal(venueId: string, guestEmail: string): Promise
   const memberBookings = {
     venueId,
     memberWindow: true,
-    guestEmail: { equals: email, mode: "insensitive" as const },
+    guestEmail: sameEmail(email),
   };
 
   const [venue, guest, weekly, cancelled] = await Promise.all([
@@ -110,12 +112,27 @@ async function memberWindowRefusal(venueId: string, guestEmail: string): Promise
     }),
     prisma.reservation.findMany({
       where: { ...memberBookings, status: "CANCELLED" },
-      select: { startTime: true, updatedAt: true },
+      select: {
+        startTime: true,
+        updatedAt: true,
+        cancellationReason: true,
+        closureOutcomes: { where: { action: "cancel" }, select: { id: true } },
+        events: {
+          where: { kind: "cancelled" },
+          orderBy: { createdAt: "desc" },
+          take: 1,
+          select: { createdAt: true },
+        },
+      },
     }),
   ]);
-  // updatedAt is the cancel time: a cancelled row is final.
+  // The history has the cancel time; updatedAt moves on when staff edit a cancelled booking
+  // (#14572), so it only stands in where no event was written. A closure's cancel is the venue's,
+  // not the member's; the reason alone proves nothing, since a guest's own cancel can send any text.
   const lateCancelCount = cancelled.filter(
-    (r) => r.startTime.getTime() - r.updatedAt.getTime() < MS_PER_DAY
+    (r) =>
+      !(r.cancellationReason === "venue_closure" && (r.closureOutcomes?.length ?? 0) > 0) &&
+      r.startTime.getTime() - (r.events?.[0]?.createdAt ?? r.updatedAt).getTime() < MS_PER_DAY
   ).length;
   const settings = (venue?.settings ?? null) as VenueSettings | null;
 

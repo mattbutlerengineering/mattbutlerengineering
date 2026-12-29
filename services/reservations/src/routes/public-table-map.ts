@@ -3,6 +3,7 @@ import {
   createProblemDetails,
   PublicTableMapQuerySchema,
   publicTableMapQueryJsonSchema,
+  tableMaxCovers,
 } from "@mbe/types";
 import { validateDateString, validatePartySize } from "@mbe/database";
 import { publicRateLimitHook } from "../middleware/public-rate-limit.js";
@@ -50,6 +51,7 @@ const tableMapResponseJsonSchema = {
                 },
               },
               capacity: { type: "integer" },
+              maxCovers: { type: "integer" },
               features: { type: "array", items: { type: "string" } },
               upgradeFeeCents: { type: ["integer", "null"] },
               minimumSpendCents: { type: ["integer", "null"] },
@@ -60,6 +62,7 @@ const tableMapResponseJsonSchema = {
               "name",
               "shapeMetadata",
               "capacity",
+              "maxCovers",
               "features",
               "upgradeFeeCents",
               "minimumSpendCents",
@@ -87,7 +90,7 @@ export const publicTableMapRoutes: FastifyPluginAsync = async (fastify) => {
       schema: {
         summary: "Tables on the active floor plan and which are free for a slot (public)",
         description:
-          "`time` is the slot's start as listed by the availability route. Returns only what a guest may see: id, name, shape, capacity, features, availability.",
+          "`time` is the slot's start as listed by the availability route. Returns only what a guest may see: id, name, shape, seats, features, availability.",
         tags: ["Public"],
         params: {
           type: "object",
@@ -178,6 +181,7 @@ export const publicTableMapRoutes: FastifyPluginAsync = async (fastify) => {
             name: t.name,
             shapeMetadata: t.shapeMetadata,
             capacity: t.capacity,
+            maxCovers: tableMaxCovers(t),
             features: t.features ?? [],
             upgradeFeeCents: t.upgradeFeeCents ?? null,
             minimumSpendCents: t.minimumSpendCents ?? null,

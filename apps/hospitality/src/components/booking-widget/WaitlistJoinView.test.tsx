@@ -1,11 +1,20 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent, waitFor, act, within } from "@testing-library/react";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import {
+  render as renderBare,
+  screen,
+  fireEvent,
+  waitFor,
+  act,
+  within,
+} from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import type { ReactElement } from "react";
 import { ApiClientError } from "@mbe/api-client";
 import { GUEST_NAME_MAX_LENGTH, GUEST_PHONE_MAX_LENGTH } from "@mbe/types";
 import { WaitlistJoinView } from "./WaitlistJoinView.js";
-import { ERROR_COPY } from "../../lib/describe-api-error.js";
 import enUS from "../../i18n/catalogs/en-US.json";
+import { localeRuntime } from "../../i18n/runtime.js";
 
 vi.mock("@mattbutlerengineering/rialto", () => ({
   Button: ({ children, disabled, ...props }: any) => (
@@ -74,9 +83,42 @@ vi.mock("@mattbutlerengineering/rialto", () => ({
       {error && <span data-testid="checkbox-error">{error}</span>}
     </div>
   ),
+  // Mirrors GuestDetailsForm.test.tsx's Select mock: Rialto's real Select is a
+  // custom listbox, not a native <select>, so onChange hands back the plain
+  // string value rather than a change event.
+  Select: ({ label, value, onChange, options = [] }: any) => {
+    const id = label?.toLowerCase().replace(/\s/g, "-") ?? "select";
+    return (
+      <div data-testid="select-wrapper">
+        <label htmlFor={id}>{label}</label>
+        <select
+          id={id}
+          data-testid={id}
+          value={value ?? ""}
+          onChange={(e) => onChange?.(e.target.value)}
+        >
+          {options.map((opt: { value: string; label: string }) => (
+            <option key={opt.value} value={opt.value}>
+              {opt.label}
+            </option>
+          ))}
+        </select>
+      </div>
+    );
+  },
 }));
 
+const render = (ui: ReactElement) => {
+  const client = new QueryClient();
+  return renderBare(ui, {
+    wrapper: ({ children }) => (
+      <QueryClientProvider client={client}>{children}</QueryClientProvider>
+    ),
+  });
+};
+
 const mockApi = {
+  availability: { getOpenHours: vi.fn() },
   publicVenue: {
     joinWaitlist: vi.fn(),
     createSlotAlert: vi.fn(),
@@ -95,8 +137,15 @@ const DEFAULT_PROPS = {
 };
 
 describe("WaitlistJoinView", () => {
+  afterEach(async () => {
+    await act(async () => {
+      await localeRuntime.i18n.changeLanguage("en-US");
+    });
+  });
+
   beforeEach(() => {
     vi.resetAllMocks();
+    mockApi.availability.getOpenHours.mockRejectedValue(new Error("offline"));
   });
 
   it("shows no invented wait estimate when the server has not supplied one", () => {
@@ -290,10 +339,12 @@ describe("WaitlistJoinView", () => {
       partySize: 2,
       guestName: "Jane Doe",
       guestPhone: "+15551234567",
+      locale: "en-US",
     });
   });
 
   it("submits optional walk-in guestEmail when valid and rejects invalid non-empty email", async () => {
+    await localeRuntime.i18n.changeLanguage("fr-CA");
     const onJoined = vi.fn();
     mockApi.publicVenue.joinWaitlist.mockResolvedValue({
       statusToken: "tok-email",
@@ -327,7 +378,27 @@ describe("WaitlistJoinView", () => {
       guestName: "Jane Doe",
       guestPhone: "+15551234567",
       guestEmail: "jane@example.com",
+      locale: "fr-CA",
     });
+  });
+
+  it("tells the guest what to do when staff have paused the list (#14447)", async () => {
+    mockApi.publicVenue.joinWaitlist.mockRejectedValue(
+      new ApiClientError(
+        { type: "about:blank", title: "Conflict", status: 409, detail: "server wording" },
+        "POST",
+        "/public/v1/venues/test-venue/waitlist"
+      )
+    );
+
+    render(<WaitlistJoinView {...DEFAULT_PROPS} />);
+    fireEvent.change(screen.getByTestId("input-name"), { target: { value: "Jane Doe" } });
+    fireEvent.change(screen.getByTestId("input-phone"), { target: { value: "+15551234567" } });
+    fireEvent.click(screen.getByText(/Join Waitlist/i));
+
+    expect(await screen.findByTestId("alert")).toHaveTextContent(
+      "The waitlist is closed right now. Go back to choose another date or party size, or contact the venue."
+    );
   });
 
   it("shows error alert on API failure", async () => {
@@ -346,7 +417,7 @@ describe("WaitlistJoinView", () => {
 
     await waitFor(() => {
       expect(screen.getByTestId("alert")).toBeDefined();
-      expect(screen.getByText(ERROR_COPY.serverError.detail)).toBeDefined();
+      expect(screen.getByText(enUS.guestApiError.serverError)).toBeDefined();
     });
     // Neither the server's 500 detail nor the raw request line reaches the guest.
     expect(screen.queryByText("Server error")).toBeNull();
@@ -422,6 +493,11 @@ describe("WaitlistJoinView", () => {
       venueTimezone: "UTC",
     };
 
+    it("renders the time window picker through Rialto's Select, not a native browser select", () => {
+      render(<WaitlistJoinView {...FUTURE_PROPS} />);
+      expect(screen.getByTestId("select-wrapper")).toBeDefined();
+    });
+
     it("renders 'Notify me if a table opens' with time window selector and never calls walk-in joinWaitlist", async () => {
       const onSlotAlertCreated = vi.fn();
       const created = {
@@ -461,6 +537,7 @@ describe("WaitlistJoinView", () => {
         guestName: "Alex Rivera",
         guestEmail: "alex@example.com",
         notificationConsentAt: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T.*(Z|[+-]\d{2}:\d{2})$/),
+        locale: "en-US",
       });
       expect(mockApi.publicVenue.joinWaitlist).not.toHaveBeenCalled();
     });
@@ -510,6 +587,7 @@ describe("WaitlistJoinView", () => {
     });
 
     it("allows submitting a future-date alert with phone only and shows inline confirmation if no callback", async () => {
+      await localeRuntime.i18n.changeLanguage("fr-CA");
       mockApi.publicVenue.createSlotAlert.mockResolvedValueOnce({
         id: "alert-2",
         date: "2099-07-18",
@@ -540,6 +618,7 @@ describe("WaitlistJoinView", () => {
         guestName: "Alex Rivera",
         guestPhone: "+15551234567",
         notificationConsentAt: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T.*(Z|[+-]\d{2}:\d{2})$/),
+        locale: "fr-CA",
       });
     });
 
@@ -630,5 +709,88 @@ describe("WaitlistJoinView", () => {
       });
       await waitFor(() => expect(onSlotAlertCreated).toHaveBeenCalledTimes(1));
     });
+  });
+});
+
+describe("WaitlistJoinView alert windows (#14635)", () => {
+  const PROPS = { ...DEFAULT_PROPS, requestedDate: "2099-07-18", venueTimezone: "UTC" };
+  const windowSelect = () => screen.getByTestId("preferred-time-window") as HTMLSelectElement;
+  const offered = () => [...windowSelect().options].map((o) => o.value);
+  const openFor = (...windows: { from: number; to: number }[]) =>
+    mockApi.availability.getOpenHours.mockResolvedValue([{ date: PROPS.requestedDate, windows }]);
+
+  beforeEach(() => {
+    vi.resetAllMocks();
+  });
+
+  it("offers only the daytime to a guest of a lunch-only venue, and asks for it", async () => {
+    openFor({ from: 11 * 60, to: 15 * 60 });
+    mockApi.publicVenue.createSlotAlert.mockReturnValue(new Promise(() => undefined));
+    render(<WaitlistJoinView {...PROPS} />);
+    await waitFor(() => expect(offered()).toEqual(["day"]));
+    expect(windowSelect().value).toBe("day");
+    expect(mockApi.availability.getOpenHours).toHaveBeenCalledWith("test-venue", {
+      from: PROPS.requestedDate,
+      to: PROPS.requestedDate,
+    });
+
+    fireEvent.change(screen.getByTestId("input-name"), { target: { value: "Ada" } });
+    fireEvent.change(screen.getByTestId("input-email"), { target: { value: "ada@example.com" } });
+    fireEvent.click(screen.getByRole("checkbox"));
+    fireEvent.submit(windowSelect().closest("form")!);
+    await waitFor(() =>
+      expect(mockApi.publicVenue.createSlotAlert).toHaveBeenCalledWith(
+        "test-venue",
+        expect.objectContaining({ windowStartMin: 0, windowEndMin: 1020 })
+      )
+    );
+  });
+
+  it("offers brunch, dinner and the whole day where the venue serves both", async () => {
+    openFor({ from: 10 * 60, to: 15 * 60 }, { from: 17 * 60, to: 22 * 60 });
+    render(<WaitlistJoinView {...PROPS} />);
+    await waitFor(() => expect(windowSelect().value).toBe("prime"));
+    expect(offered()).toEqual(["day", "early", "prime", "late", "any", "allDay"]);
+  });
+
+  it.each([
+    ["serves dinner past 11 PM", { from: 17 * 60, to: 26 * 60 }, ["early", "prime", "late", "any"]],
+    ["closes at 11 PM", { from: 17 * 60, to: 23 * 60 }, ["early", "prime", "late", "any"], false],
+    ["opens at 10 PM", { from: 22 * 60, to: 27 * 60 }, ["late"]],
+    ["opens at 11 PM", { from: 23 * 60, to: 27 * 60 }, []],
+  ])("offers any time that day where the venue %s", async (_name, hours, others, late = true) => {
+    openFor(hours);
+    render(<WaitlistJoinView {...PROPS} />);
+    await waitFor(() => expect(offered()).toEqual(late ? [...others, "allDay"] : others));
+  });
+
+  it("keeps the widest choice when a guest picks before the hours arrive", async () => {
+    let arrive: (days: unknown) => void = () => undefined;
+    mockApi.availability.getOpenHours.mockReturnValue(new Promise((r) => (arrive = r)));
+    render(<WaitlistJoinView {...PROPS} />);
+    fireEvent.change(windowSelect(), { target: { value: "allDay" } });
+    await waitFor(() => expect(mockApi.availability.getOpenHours).toHaveBeenCalled());
+    arrive([{ date: PROPS.requestedDate, windows: [{ from: 17 * 60, to: 23 * 60 }] }]);
+    await waitFor(() => expect(offered()).toEqual(["early", "prime", "late", "any"]));
+    expect(windowSelect().value).toBe("any");
+  });
+
+  it("leaves out times after the venue closes", async () => {
+    openFor({ from: 17 * 60, to: 21 * 60 });
+    render(<WaitlistJoinView {...PROPS} />);
+    await waitFor(() => expect(offered()).toEqual(["early", "prime", "any"]));
+  });
+
+  it("offers every window when the hours cannot be read, or the date has none", async () => {
+    mockApi.availability.getOpenHours.mockResolvedValue([]);
+    render(<WaitlistJoinView {...PROPS} />);
+    await waitFor(() => expect(mockApi.availability.getOpenHours).toHaveBeenCalled());
+    expect(offered()).toHaveLength(6);
+    expect(windowSelect().value).toBe("prime");
+  });
+
+  it("does not ask for hours when joining tonight's list", () => {
+    render(<WaitlistJoinView {...DEFAULT_PROPS} />);
+    expect(mockApi.availability.getOpenHours).not.toHaveBeenCalled();
   });
 });

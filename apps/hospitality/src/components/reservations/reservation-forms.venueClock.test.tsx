@@ -11,6 +11,7 @@ withTimeZone("America/New_York");
 
 // These suites test the forms themselves; the Fill with chat toggle is for signed-in staff, so they
 // render signed out (the chat has its own suite, NewReservationDialog.chat.test.tsx).
+vi.mock("../../hooks/useGuestUsualTable.js", () => ({ useGuestUsualTable: () => null }));
 vi.mock("@mbe/auth/react", () => ({
   useAuth: () => ({ isAuthenticated: false, accessToken: null, signInSilent: vi.fn() }),
 }));
@@ -40,6 +41,8 @@ const TABLE = {
   id: "table-1",
   name: "Table 1",
   capacity: 4,
+  minCovers: 1,
+  maxCovers: null,
   isActive: true,
   status: "AVAILABLE",
 } as unknown as Table;

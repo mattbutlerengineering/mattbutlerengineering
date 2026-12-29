@@ -225,6 +225,7 @@ describe("floorPlanService", () => {
               count: vi.fn().mockResolvedValue(1),
               findUnique: vi.fn().mockResolvedValue(cloned),
             },
+            tableCombination: { findMany: vi.fn().mockResolvedValue([]) },
             floorPlanSection: { findMany: vi.fn().mockResolvedValue([]), create: vi.fn() },
             table: {
               findMany: vi.fn().mockResolvedValue([{ name: "Table 1" }]),
@@ -262,6 +263,7 @@ describe("floorPlanService", () => {
               count: vi.fn().mockResolvedValue(1),
               findUnique: vi.fn().mockResolvedValue(makePrismaFloorPlan({ id: "fp-2" })),
             },
+            tableCombination: { findMany: vi.fn().mockResolvedValue([]) },
             floorPlanSection: { findMany: vi.fn().mockResolvedValue([]), create: vi.fn() },
             table: { findMany: vi.fn().mockResolvedValue([]), createMany },
           })
@@ -291,6 +293,7 @@ describe("floorPlanService", () => {
               count: vi.fn().mockResolvedValue(activePlans),
               findUnique: vi.fn().mockResolvedValue(makePrismaFloorPlan({ id: "fp-2" })),
             },
+            tableCombination: { findMany: vi.fn().mockResolvedValue([]) },
             floorPlanSection: { findMany: vi.fn().mockResolvedValue([]), create: vi.fn() },
             table: { findMany: vi.fn().mockResolvedValue([]), createMany },
           })
@@ -327,6 +330,7 @@ describe("floorPlanService", () => {
               count: vi.fn().mockResolvedValue(1),
               findUnique: vi.fn().mockResolvedValue(cloned),
             },
+            tableCombination: { findMany: vi.fn().mockResolvedValue([]) },
             floorPlanSection: { findMany: vi.fn().mockResolvedValue([]), create: vi.fn() },
             table: {
               findMany: vi.fn().mockResolvedValue([{ name: "Table 1" }]),
@@ -362,6 +366,7 @@ describe("floorPlanService", () => {
               count: vi.fn().mockResolvedValue(1),
               findUnique: vi.fn().mockResolvedValue(makePrismaFloorPlan({ id: "fp-2" })),
             },
+            tableCombination: { findMany: vi.fn().mockResolvedValue([]) },
             floorPlanSection: {
               findMany: vi.fn().mockResolvedValue([
                 {
@@ -409,6 +414,7 @@ describe("floorPlanService", () => {
               count: vi.fn().mockResolvedValue(1),
               findUnique: vi.fn().mockResolvedValue(makePrismaFloorPlan({ id: "fp-2" })),
             },
+            tableCombination: { findMany: vi.fn().mockResolvedValue([]) },
             floorPlanSection: { findMany: vi.fn().mockResolvedValue([]), create: vi.fn() },
             table: { findMany: vi.fn().mockResolvedValue([]), createMany },
           })
@@ -470,7 +476,7 @@ describe("floorPlanService", () => {
           deleteMany: vi.fn(),
           update: vi.fn(),
         },
-        tableCombination: { updateMany: vi.fn() },
+        tableCombination: { deleteMany: vi.fn(), updateMany: vi.fn() },
         reservation: {
           count: vi
             .fn()

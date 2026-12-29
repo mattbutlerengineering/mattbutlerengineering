@@ -27,6 +27,7 @@ export interface ParsedArgs {
  * into positionals and repeatable `--flag value` pairs. Every flag in this
  * codebase's usage takes exactly one value, so a bare `--flag` at the end of
  * the array is recorded with an empty-string value rather than throwing.
+ * `--draft` is the exception: it never takes a value.
  */
 export function parseArgs(args: string[]): ParsedArgs {
   const positional: string[] = [];
@@ -39,6 +40,10 @@ export function parseArgs(args: string[]): ParsedArgs {
     if (token === undefined) continue;
     if (token.startsWith("--")) {
       const key = token.slice(2);
+      if (key === "draft") {
+        flags[key] = ["true"];
+        continue;
+      }
       const value = args[i + 1] ?? "";
       flags[key] = [...(flags[key] ?? []), value];
       i++;

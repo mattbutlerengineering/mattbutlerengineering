@@ -3,7 +3,6 @@ import {
   filterSuitableCombinations,
   filterSuitableTables,
   localDateTimeOf,
-  resolveDay,
   runPipeline,
   serviceDayInstant,
   type BookingSnapshot,
@@ -16,6 +15,7 @@ import type {
   TimeWaitlistEligibleSlot,
   VenueSettings,
 } from "@mbe/types";
+import { isWaitlistPaused } from "./availability-notices.js";
 import { bookingWindow } from "./slot-rules.js";
 
 /** Pipeline refusal codes that mean the venue is full and waitlist is allowed (ADR-042). */
@@ -66,7 +66,7 @@ export interface EvaluateTimeWaitlistInput {
 /**
  * Pure ADR-042 eligibility check. Runs the full availability pipeline for
  * `(serviceDate, requestedTime, partySize)` and admits a join ONLY when:
- * 1. `bookingOpen.waitlist` is true on `serviceDate`,
+ * 1. staff have not paused the waitlist on `serviceDate`, for the day or for right now,
  * 2. at least one bookable table at the venue can seat `partySize`,
  * 3. the pipeline refuses with `no_table` or `pacing` (never `available`,
  *    closures, blocks, out-of-window, off-grid, channel-off, or party-size), and
@@ -86,8 +86,7 @@ export function evaluateTimeWaitlistEligibility(
   const start = serviceDayInstant(serviceDate, minute, snapshot.timezone);
   if (!start) return { eligible: false, reason: "outside_service" };
 
-  const day = resolveDay(snapshot, serviceDate);
-  if (!day.bookingOpen.waitlist) {
+  if (isWaitlistPaused(snapshot, serviceDate, now)) {
     return { eligible: false, reason: "waitlist_closed" };
   }
 
@@ -153,8 +152,7 @@ export function computeWaitlistEligibleTimes(params: {
 }): TimeWaitlistEligibleSlot[] {
   const { snapshot, venueSettings, serviceDate, partySize, offered, serviceNames, now } = params;
 
-  const day = resolveDay(snapshot, serviceDate);
-  if (!day.bookingOpen.waitlist) return [];
+  if (isWaitlistPaused(snapshot, serviceDate, now)) return [];
   if (
     filterSuitableTables(snapshot.tables, partySize).length === 0 &&
     filterSuitableCombinations(snapshot.combinations, snapshot.tables, partySize).length === 0

@@ -200,7 +200,7 @@ export function NightSummaryPage() {
 
   const errorDescription = queryError ? describeApiError(queryError) : null;
   const dateLabel = selectedDate ? fmt.formatServiceDate(selectedDate) : "";
-  const loaded = selectedDate !== null && !isLoading && !errorDescription && summary != null;
+  const loaded = selectedDate !== null && !isLoading && summary != null;
   const loadedDate = loaded ? summary.date : null;
 
   // Every date change (and a successful retry) is spoken once its figures land.

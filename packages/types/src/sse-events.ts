@@ -82,7 +82,7 @@ export type SseEventName = keyof SsePayloadMap;
  * `satisfies` check and a test); @mbe/types never imports from an app.
  */
 export type SseQueryKey =
-  "reservations" | "tables" | "floorPlans" | "lapsingGuests" | "activity" | "waitlist";
+  "reservations" | "tables" | "floorPlans" | "lapsingGuests" | "activity" | "waitlist" | "deposits";
 
 export interface SseEventDefinition {
   /** Query-key roots to invalidate when this event arrives (may be empty). */
@@ -94,7 +94,8 @@ export const SSE_EVENT_CATALOG = {
   // A walk-in is created already at its table (#14362). The quoted waits are worked out from the bookings and the tables (#14358).
   "reservation:created": { invalidates: ["reservations", "tables", "activity", "waitlist"] },
   "reservation:updated": { invalidates: ["reservations", "activity", "waitlist"] },
-  "reservation:cancelled": { invalidates: ["reservations", "activity", "waitlist"] },
+  // Cancelling one table of an event moves its deposit to another (#14702).
+  "reservation:cancelled": { invalidates: ["reservations", "activity", "waitlist", "deposits"] },
   "hold:created": { invalidates: [] },
   "hold:released": { invalidates: [] },
   "hold:confirmed": { invalidates: ["reservations", "activity"] },

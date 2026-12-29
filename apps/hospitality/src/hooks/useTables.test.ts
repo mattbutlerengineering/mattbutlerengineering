@@ -2,16 +2,19 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { renderHook, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createElement, type ReactNode } from "react";
-import { useTables } from "./useTables.js";
+import { ApiClientError } from "@mbe/api-client";
+import { RESERVATIONS_QUERY_KEY } from "./useReservations.js";
+import { TABLES_QUERY_KEY, useTables, useUpdateTableStatus } from "./useTables.js";
 import type { Table, PaginatedResponse } from "@mbe/types";
 
 /* ── Mocks ──────────────────────────────────────────── */
 
 const mockList = vi.fn();
+const mockUpdateStatus = vi.fn();
 
 vi.mock("./useApiClient.js", () => ({
   useApiClient: () => ({
-    tables: { list: mockList },
+    tables: { list: mockList, updateStatus: mockUpdateStatus },
   }),
 }));
 
@@ -69,6 +72,19 @@ function createWrapper() {
 describe("useTables", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+  });
+
+  it("lists tables by number, not as text (#14442)", async () => {
+    const names = ["Table 1", "Table 10", "Table 2"];
+    mockList.mockResolvedValue(
+      makePaginatedResponse(names.map((name) => makeTable({ id: name, name })))
+    );
+    const { result } = renderHook(() => useTables({ venueId: "venue-1" }), {
+      wrapper: createWrapper(),
+    });
+    await waitFor(() =>
+      expect(result.current.data?.map((t) => t.name)).toEqual(["Table 1", "Table 2", "Table 10"])
+    );
   });
 
   it("loads every page when the caller sets no limit", async () => {
@@ -217,5 +233,25 @@ describe("useTables", () => {
       expect(mockList).toHaveBeenCalledTimes(1);
     });
     expect(mockList).toHaveBeenCalledWith({ venueId: "v1", page: 1, limit: 100 });
+  });
+});
+
+describe("useUpdateTableStatus", () => {
+  it("reads the tables and bookings again when the table has already moved on (#14733)", async () => {
+    mockUpdateStatus.mockRejectedValue(
+      new ApiClientError({ type: "about:blank", title: "Err", status: 409, detail: "nope" })
+    );
+    const queryClient = new QueryClient();
+    const invalidate = vi.spyOn(queryClient, "invalidateQueries");
+    const { result } = renderHook(() => useUpdateTableStatus(), {
+      wrapper: ({ children }: { children: ReactNode }) =>
+        createElement(QueryClientProvider, { client: queryClient }, children),
+    });
+
+    await expect(
+      result.current.mutateAsync({ tableId: "table-1", status: "READY" })
+    ).rejects.toThrow();
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: [TABLES_QUERY_KEY] });
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: [RESERVATIONS_QUERY_KEY] });
   });
 });

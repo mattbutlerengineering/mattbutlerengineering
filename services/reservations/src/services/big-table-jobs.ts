@@ -60,14 +60,19 @@ export function setBigTableJobs(
   outbox = options.outbox ?? false;
 }
 
-export const bigTableJobId = (emailKind: BigTableEmailKind, id: string): string =>
-  `big-table_${emailKind}_${id}`;
+export const bigTableJobId = (emailKind: BigTableEmailKind, id: string, round?: string): string =>
+  `big-table_${emailKind}_${id}${round ? `_${round}` : ""}`;
 
-const emailJob = (emailKind: BigTableEmailKind, venueId: string, id: string): JobSpec => ({
+const emailJob = (
+  emailKind: BigTableEmailKind,
+  venueId: string,
+  id: string,
+  round?: string
+): JobSpec => ({
   jobType: JOB_TYPES.BIG_TABLE_EMAIL,
-  payload: { emailKind, venueId, id },
+  payload: { emailKind, venueId, id, ...(round && { round }) },
   delayMs: 0,
-  jobId: bigTableJobId(emailKind, id),
+  jobId: bigTableJobId(emailKind, id, round),
 });
 
 /** An email must never fail an answer that already committed; it is logged instead. */
@@ -134,9 +139,10 @@ export function stageBigTableEmail(
   tx: Prisma.TransactionClient,
   emailKind: BigTableEmailKind,
   venueId: string,
-  id: string
+  id: string,
+  round?: string
 ): Promise<AfterCommit> {
-  return stage(tx, venueId, [emailJob(emailKind, venueId, id)]);
+  return stage(tx, venueId, [emailJob(emailKind, venueId, id, round)]);
 }
 
 /** Looks at an unpaid event once its time to pay is over, so its tables go back on sale (#14341). */

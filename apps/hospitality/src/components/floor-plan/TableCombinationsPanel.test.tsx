@@ -73,11 +73,11 @@ const COMBO: TableCombination = {
   updatedAt: "2026-10-01T00:00:00.000Z",
 };
 
-function renderPanel() {
+function renderPanel(tables: Table[] = TABLES) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={qc}>
-      <TableCombinationsPanel venueId="v1" tables={TABLES} />
+      <TableCombinationsPanel venueId="v1" tables={tables} />
     </QueryClientProvider>
   );
 }
@@ -85,6 +85,15 @@ function renderPanel() {
 describe("TableCombinationsPanel", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+  });
+
+  it("says the combinations could not be loaded instead of that there are none (#14509)", async () => {
+    mockList.mockRejectedValueOnce(new Error("offline")).mockResolvedValue([COMBO]);
+    renderPanel();
+    expect(await screen.findByText("Couldn't load table combinations")).toBeInTheDocument();
+    expect(screen.queryByText("No joinable table combinations yet.")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    expect(await screen.findByText("T1 + T2")).toBeInTheDocument();
   });
 
   it("does not show the empty-combinations message while combinations are still loading", () => {
@@ -169,6 +178,42 @@ describe("TableCombinationsPanel", () => {
         minSeats: 5,
         maxSeats: 8,
       });
+    });
+  });
+
+  describe("suggested guest range (#14588)", () => {
+    const min = () => screen.getByLabelText("Min guests");
+    const max = () => screen.getByLabelText("Max guests");
+
+    function pickBoth(seats: [Partial<Table>, Partial<Table>]) {
+      mockList.mockResolvedValue([]);
+      mockCreate.mockResolvedValue(COMBO);
+      renderPanel(TABLES.map((table, i) => ({ ...table, ...seats[i] })));
+      fireEvent.click(screen.getByRole("button", { name: /add combination/i }));
+      fireEvent.click(screen.getByRole("button", { name: "T1" }));
+      fireEvent.click(screen.getByRole("button", { name: "T2" }));
+    }
+
+    it.each([
+      ["two 2-tops", { capacity: 2, maxCovers: null }, { capacity: 2, maxCovers: null }, 3, 4],
+      ["a 6-top that squeezes 7 and a 4-top", { capacity: 6, maxCovers: 7 }, {}, 8, 11],
+    ])("is what the picked tables seat: %s", (_label, first, second, wantMin, wantMax) => {
+      pickBoth([first, second]);
+      expect(min()).toHaveValue(wantMin);
+      expect(max()).toHaveValue(wantMax);
+    });
+
+    it("keeps a typed limit when the tables change, and starts fresh after a save", async () => {
+      pickBoth([{}, {}]);
+      fireEvent.change(max(), { target: { value: "7" } });
+      fireEvent.click(screen.getByRole("button", { name: "T2" }));
+      fireEvent.click(screen.getByRole("button", { name: "T2" }));
+      expect(max()).toHaveValue(7);
+
+      fireEvent.change(screen.getByLabelText(/combination name/i), { target: { value: "Pair" } });
+      fireEvent.click(screen.getByRole("button", { name: /save combination/i }));
+      fireEvent.click(await screen.findByRole("button", { name: /add combination/i }));
+      expect(max()).toHaveValue(null);
     });
   });
 

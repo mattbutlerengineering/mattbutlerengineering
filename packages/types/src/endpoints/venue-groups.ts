@@ -117,8 +117,6 @@ const VenueGroupTonightVenueSchema = z.object({
   openDepositCount: z.number().int().nonnegative(),
   /** Total no-slot searches recorded in the Lost Demand Ledger for `serviceDate`. */
   lostDemandMissesToday: z.number().int().nonnegative(),
-  /** Whether the host emergency-close switch is currently active for this venue. */
-  hostEmergencyClose: z.boolean(),
 });
 
 export type VenueGroupTonightVenue = z.infer<typeof VenueGroupTonightVenueSchema>;
@@ -133,7 +131,6 @@ const VenueGroupTonightTotalsSchema = z.object({
   openDepositExposureCents: z.number().int().nonnegative(),
   openDepositCount: z.number().int().nonnegative(),
   lostDemandMissesToday: z.number().int().nonnegative(),
-  emergencyClosedCount: z.number().int().nonnegative(),
 });
 
 export type VenueGroupTonightTotals = z.infer<typeof VenueGroupTonightTotalsSchema>;

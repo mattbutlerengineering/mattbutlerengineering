@@ -485,7 +485,7 @@ export function ReservationsListExamplePage() {
     setSelectedKeys([]);
   };
 
-  // Select-all replaces the selection with the current slice. Leaving that
+  // Select-all keeps any selected keys outside the current slice. Leaving that
   // slice (another page, or a search/filter/sort that builds a new one) must
   // drop those keys, or Cancel selected still targets rows that are gone.
   // Activating the page control that is already showing does not.

@@ -26,8 +26,9 @@ import { useLapsingGuests, useSendWinBack } from "../hooks/useGuests.js";
 import { useLostDemand } from "../hooks/useLostDemand.js";
 import { useBookingChannels } from "../hooks/useBookingChannels.js";
 import { useNow } from "../hooks/useNow.js";
+import { useStaffTonight } from "../hooks/useStaffTonight.js";
 import { useSSEStatus, useSSEEventFeed } from "../hooks/useSSESync.js";
-import { deriveVenueOpenState } from "../utils/venueOpenState.js";
+import { deriveVenueOpenState, openStateOnDay } from "../utils/venueOpenState.js";
 import { formatVenueOpenLabel } from "../utils/venueOpenLabel.js";
 import styles from "./HomePage.module.css";
 import { availabilityPath } from "../components/availability/availability-address.js";
@@ -50,10 +51,13 @@ const WIN_BACK_UNSURE_CLIENT_STATUSES: ReadonlySet<number> = new Set([408, 429])
 function describeWinBackFailure(error: unknown, t: TFunction): { title: string; detail: string } {
   const { statusCode, problemDetails } = (error ?? {}) as {
     statusCode?: unknown;
-    problemDetails?: { detail?: unknown };
+    problemDetails?: { code?: unknown; detail?: unknown };
   };
   const status = typeof statusCode === "number" ? statusCode : null;
   const notSent = t("home.winBackFailed");
+  if (problemDetails?.code === "guest-booked") {
+    return { title: notSent, detail: t("home.winBackGuestBooked") };
+  }
   const serverDetail =
     typeof problemDetails?.detail === "string" ? problemDetails.detail.trim() : "";
   if (status !== null && WIN_BACK_REASON_STATUSES.has(status) && serverDetail) {
@@ -86,7 +90,7 @@ export function HomePage() {
   const { user } = useAuth();
   const [autoWinBackError, setAutoWinBackError] = useState<string | null>(null);
   const navigate = useNavigate();
-  const { reservations, stats, isLoading, error, refetch } = useDashboardStatsQuery();
+  const { reservations, stats, isLoading, error, failedReads, refetch } = useDashboardStatsQuery();
   const loadFailure = error ? describeApiError(error) : null;
   // A failed refetch keeps the last good reservations: show them beside the banner; hide only when there is nothing real to show.
   const showData = !loadFailure || reservations.length > 0;
@@ -120,13 +124,20 @@ export function HomePage() {
     : null;
   const now = useNow();
   // Render-time derivation on the venue's own clock; `null` means "no sign".
-  const openState = selectedVenue
+  const weeklyState = selectedVenue
     ? deriveVenueOpenState({
         operatingHours: selectedVenue.operatingHours,
         ianaTimezone: selectedVenue.ianaTimezone,
         now,
       })
     : null;
+  const { summary: tonight } = useStaffTonight(selectedVenueId);
+  const openState = openStateOnDay({
+    weekly: weeklyState,
+    day: tonight,
+    now,
+    ianaTimezone: selectedVenue?.ianaTimezone,
+  });
 
   const handleRetry = useCallback(() => {
     refetch();
@@ -182,6 +193,19 @@ export function HomePage() {
           />
         )}
 
+        {failedReads.map(({ read, error: readError, retry }) => {
+          const { detail, raw } = describeApiError(readError);
+          return (
+            <ErrorRetryBanner
+              key={read}
+              title={t(read === "waitlist" ? "waitlist.loadFailed" : "home.depositsLoadFailed")}
+              error={detail}
+              details={raw}
+              onRetry={retry}
+            />
+          );
+        })}
+
         {isLoading ? <StatsLoading /> : showData && <StatRow stats={stats} />}
 
         <div className={styles.actionsRow}>
@@ -236,13 +260,16 @@ export function HomePage() {
           {sendWinBackFailure && (
             <ErrorRetryBanner title={sendWinBackFailure.title} error={sendWinBackFailure.detail} />
           )}
-          {!isLoading && showData && (
-            <DepositExposureWidget
-              depositAtRiskCount={stats.depositAtRiskCount}
-              noShowExposureCents={stats.noShowExposureCents}
-              currency={fmt.currency}
-            />
-          )}
+          {!isLoading &&
+            showData &&
+            stats.depositAtRiskCount !== null &&
+            stats.noShowExposureCents !== null && (
+              <DepositExposureWidget
+                depositAtRiskCount={stats.depositAtRiskCount}
+                noShowExposureCents={stats.noShowExposureCents}
+                currency={fmt.currency}
+              />
+            )}
           {channelsFailure ? (
             <ErrorRetryBanner
               title={t("home.channels.loadFailed")}

@@ -117,6 +117,8 @@ export interface PostVisitEmailInput {
   venuePostVisitEmailEnabled: boolean;
   visitDate: string;
   feedbackUrl: string | null;
+  /** The language the guest booked in; absent or unsupported means en-US (#14763). */
+  locale?: string;
 }
 
 export interface PostVisitNotifier {
@@ -179,6 +181,7 @@ export function createPostVisitNotifier(deps: PostVisitNotifierDeps): PostVisitN
         venuePostVisitEmailEnabled,
         visitDate,
         feedbackUrl,
+        locale,
       } = input;
 
       // Gate checks — skip silently when conditions not met
@@ -200,8 +203,8 @@ export function createPostVisitNotifier(deps: PostVisitNotifierDeps): PostVisitN
 
       // The unsubscribe token changes the profile's preference, so it goes only to the profile's
       // own email. Without one this marketing message has no working opt-out, so it is not sent.
-      if (guestId && !isProfileEmail(await findGuestEmail(guestId), guestEmail)) return;
-      const unsubscribeToken = guestId ? generateUnsubscribeToken(guestId) : "";
+      if (!guestId || !isProfileEmail(await findGuestEmail(guestId), guestEmail)) return;
+      const unsubscribeToken = generateUnsubscribeToken(guestId);
 
       try {
         await sendThankYouEmail({
@@ -214,6 +217,7 @@ export function createPostVisitNotifier(deps: PostVisitNotifierDeps): PostVisitN
           feedbackUrl,
           feedbackToken: generateFeedbackToken(reservationId),
           unsubscribeToken,
+          ...(locale !== undefined ? { locale } : {}),
         });
       } catch {
         await updateReservationEmailStatus(reservationId, "FAILED");

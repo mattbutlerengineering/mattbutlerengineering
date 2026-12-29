@@ -142,9 +142,9 @@ export const AvailabilityChangeEntrySchema = AvailabilityChangeSummarySchema.ext
 export const AVAILABILITY_CHANGES_MAX_LIMIT = 100;
 
 export const AvailabilityChangesQuerySchema = z.object({
-  /** Made on or after this UTC date. */
+  /** Made on or after this date at the venue. */
   from: ServiceDateSchema.optional(),
-  /** Made on or before this UTC date. */
+  /** Made on or before this date at the venue. */
   to: ServiceDateSchema.optional(),
   actorId: z.string().min(1).optional(),
   kind: z.string().min(1).optional(),
@@ -530,6 +530,8 @@ export const TraceReasonSchema = z.discriminatedUnion("code", [
     code: z.literal("party_size"),
     partySize: z.number().int(),
     maxPartySize: z.number().int(),
+    /** Set only when the party is under the service's smallest party. */
+    minPartySize: z.number().int().optional(),
   }),
   z.object({
     code: z.literal("pacing"),

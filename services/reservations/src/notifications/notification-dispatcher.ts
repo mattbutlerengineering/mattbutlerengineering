@@ -132,6 +132,7 @@ export class NotificationDispatcher {
       venueName: input.venueName,
       manageToken: input.manageToken,
       manageBaseUrl: this.smsManageBaseUrl,
+      locale: input.locale,
     };
   }
 
@@ -260,6 +261,7 @@ export class NotificationDispatcher {
       guestPhone: string;
       venueName: string;
       venueSlug?: string | null;
+      locale?: string;
     },
     preference: CommunicationPreference
   ): Promise<void> {
@@ -273,6 +275,7 @@ export class NotificationDispatcher {
       guestPhone: input.guestPhone,
       venueName: input.venueName,
       manageBaseUrl: bookUrl,
+      ...(input.locale ? { locale: input.locale } : {}),
     });
   }
 

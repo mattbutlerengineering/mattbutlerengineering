@@ -56,6 +56,7 @@ vi.mock("./table-venue.js", async (importOriginal) => {
 import { prisma } from "./database.js";
 import { inVenueTransaction } from "./in-venue-transaction.js";
 import { tableCombinationService } from "./table-combination.js";
+import { availabilityService } from "./availability.js";
 import { holdService } from "./hold.js";
 import { reservationService } from "./reservation.js";
 
@@ -78,6 +79,7 @@ describe("tableCombinationService", () => {
     vi.clearAllMocks();
     mockTx.reservation.findFirst.mockReset().mockResolvedValue(null);
     mockTx.reservationHold.findFirst.mockReset().mockResolvedValue(null);
+    mockTx.table.count.mockReset();
   });
 
   it("lists venue table combinations with member tableIds", async () => {
@@ -281,6 +283,28 @@ describe("tableCombinationService", () => {
     });
   });
 
+  describe("switching a set back on (#14434)", () => {
+    it.each([
+      ["a deleted table", [{ tableId: "t1" }], 1],
+      ["a table off the active plan", ROW.members, 1],
+    ])("is refused with %s", async (_label, members, bookable) => {
+      mockTx.tableCombination.findFirst.mockResolvedValueOnce({ ...ROW, isActive: false, members });
+      mockTx.table.count.mockResolvedValueOnce(bookable);
+      expect(await tableCombinationService.update("venue-1", "comb-1", { isActive: true })).toEqual(
+        { ok: false, error: "tables_unavailable" }
+      );
+      expect(mockTx.tableCombination.update).not.toHaveBeenCalled();
+    });
+
+    it("works while every table can be booked", async () => {
+      mockTx.tableCombination.findFirst.mockResolvedValueOnce({ ...ROW, isActive: false });
+      mockTx.table.count.mockResolvedValueOnce(2);
+      mockTx.tableCombination.update.mockResolvedValueOnce(ROW);
+      const result = await tableCombinationService.update("venue-1", "comb-1", { isActive: true });
+      expect(result.ok).toBe(true);
+    });
+  });
+
   it("resolves active combinations in one venue transaction within seat bounds and bookable tables", async () => {
     mockTx.tableCombination.findFirst.mockResolvedValueOnce(ROW as never);
     mockTx.table.count.mockResolvedValueOnce(2);
@@ -321,6 +345,7 @@ describe("tableCombinationService", () => {
       settings: null,
     } as never);
     mockTx.tableCombination.findFirst.mockResolvedValueOnce(null);
+    vi.spyOn(availabilityService, "turnMinutes").mockResolvedValueOnce(90);
     const holdRes = await holdService.create(
       {
         venueId: "venue-1",

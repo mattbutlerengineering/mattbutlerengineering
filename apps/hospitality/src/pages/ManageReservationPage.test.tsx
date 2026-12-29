@@ -25,7 +25,7 @@ vi.mock("../components/manage-reservation/ChangeBookingDialog.js", () => ({
     onClose: () => void;
   }) => (
     <div>
-      <button type="button" onClick={() => onChanged({})}>
+      <button type="button" onClick={() => onChanged({ partySize: 5 })}>
         mock-change-done
       </button>
       <button type="button" onClick={onClose}>
@@ -118,6 +118,9 @@ const validVenue = {
   tonightNote: null as string | null,
 };
 
+/** The fixtures' bookings are in June 2026: the page reads them before they are over. */
+const BEFORE_BOOKINGS = new Date("2026-06-01T12:00:00.000Z");
+
 const validReservation = {
   id: "res_1",
   date: "2026-06-15",
@@ -169,6 +172,11 @@ beforeEach(() => {
   mockSearchParams.delete("token");
   mockSearchParams.delete("rebook");
   mockUseVenuePolicy.mockReturnValue({ policy: null, currencyCode: null, isLoading: false });
+  vi.setSystemTime(BEFORE_BOOKINGS);
+});
+
+afterEach(() => {
+  vi.useRealTimers();
 });
 
 describe("ManageReservationPage", () => {
@@ -300,6 +308,22 @@ describe("ManageReservationPage", () => {
       expect(callLink.getAttribute("href")).toBe(`tel:${validVenue.phone}`);
     });
 
+    it("keeps the manage link in every calendar entry (#14779)", async () => {
+      mockSearchParams.set("token", "valid-token-abc");
+      mockFetch.mockResolvedValueOnce(makeOkResponse(makeManagedPayload()));
+
+      renderPage();
+      await waitFor(() => expect(screen.getByText("Jane Doe")).toBeDefined());
+
+      const link = "/reservations/manage?token=valid-token-abc";
+      const google = screen.getByRole<HTMLAnchorElement>("link", { name: /google calendar/i });
+      expect(new URL(google.href).searchParams.get("details")).toContain(link);
+      const outlook = screen.getByRole<HTMLAnchorElement>("link", { name: /outlook/i });
+      expect(new URL(outlook.href).searchParams.get("body")).toContain(link);
+      fireEvent.click(screen.getByRole("button", { name: /download \.ics/i }));
+      expect(JSON.stringify(mockBuildIcs.mock.lastCall)).toContain(link);
+    });
+
     it("cancels the reservation via the reused CancelReservationDialog", async () => {
       mockSearchParams.set("token", "valid-token-abc");
       mockFetch.mockResolvedValueOnce(makeOkResponse(makeManagedPayload()));
@@ -393,12 +417,12 @@ describe("ManageReservationPage", () => {
     // 1h out, inside the 2h free window → a late fee, evaluated the same way the staff
     // dialog's quote is (evaluateCancellationQuote), with initiator fixed to "guest" (a
     // manage-token cancel is never a staff cancel, whoever is signed in elsewhere).
-    const reservationStart = new Date(Date.now() + 60 * 60 * 1000);
+    const reservationStart = new Date(BEFORE_BOOKINGS.getTime() + 60 * 60 * 1000);
     const expectedQuote = evaluateCancellationQuote(
       policy,
       reservationStart,
       "usd",
-      undefined,
+      BEFORE_BOOKINGS,
       "guest"
     );
 
@@ -503,6 +527,35 @@ describe("ManageReservationPage", () => {
       expect(within(dialog).queryByTestId("cancellation-fee-banner")).toBeNull();
     });
 
+    it.each([
+      ["warns a guest who paid a deposit", 2500, true],
+      ["says nothing to a guest who paid none", null, false],
+    ])("when the terms could not be read, %s (#14704)", async (_name, amountCents, warned) => {
+      const refetchTerms = vi.fn();
+      mockUseVenuePolicy.mockReturnValue({
+        policy: null,
+        currencyCode: null,
+        isLoading: false,
+        isUnknown: true,
+        refetch: refetchTerms,
+      });
+      mockSearchParams.set("token", "valid-token-no-terms");
+      const deposit = { id: "dep-1", amountCents, currency: "USD", status: "held" };
+      mockFetch.mockResolvedValueOnce(
+        makeOkResponse({
+          data: { ...makeManagedPayload({}).data, deposit: amountCents === null ? null : deposit },
+        })
+      );
+
+      renderPage();
+      await waitFor(() => expect(screen.getByText("Jane Doe")).toBeDefined());
+      fireEvent.click(screen.getByRole("button", { name: /cancel reservation/i }));
+      const dialog = await screen.findByRole("dialog");
+      const warning = within(dialog).queryByText(/may cost you part or all of your deposit/);
+      expect(warning !== null).toBe(warned);
+      expect(refetchTerms).toHaveBeenCalledTimes(1);
+    });
+
     it("prefers stored data.deposit.amountCents over venue config (including 0)", async () => {
       const perPersonPolicy = { ...policy, depositAmountCents: 2500 };
       mockUseVenuePolicy.mockReturnValue({
@@ -596,6 +649,60 @@ describe("ManageReservationPage", () => {
       },
       20_000
     );
+
+    it("keeps the booking on screen when the reload after a change fails (#14653)", async () => {
+      mockSearchParams.set("token", "valid-token-abc");
+      mockFetch.mockResolvedValueOnce(makeOkResponse(makeManagedPayload()));
+      renderPage();
+      await waitFor(() => expect(screen.getByText("Jane Doe")).toBeDefined());
+
+      fireEvent.click(screen.getByRole("button", { name: /change booking/i }));
+      mockFetch.mockResolvedValueOnce(makeErrorResponse(500, { status: 500, detail: "x" }));
+      fireEvent.click(screen.getByRole("button", { name: "mock-change-done" }));
+
+      expect(await screen.findByText("Couldn't refresh your reservation")).toBeDefined();
+      expect(screen.getByText("Jane Doe")).toBeDefined();
+      // The change was saved, so the page shows the new booking, not the old one.
+      expect(screen.getByText("5 guests")).toBeDefined();
+      expect(screen.queryByText("Something went wrong")).toBeNull();
+
+      mockFetch.mockResolvedValueOnce(
+        makeOkResponse(makeManagedPayload({ reservation: { partySize: 6 } }))
+      );
+      fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+      expect(await screen.findByText("6 guests")).toBeDefined();
+      expect(screen.queryByText("Couldn't refresh your reservation")).toBeNull();
+    });
+
+    it("shows a cancelled booking as cancelled when the reload fails (#14653)", async () => {
+      mockSearchParams.set("token", "valid-token-abc");
+      mockFetch.mockResolvedValueOnce(makeOkResponse(makeManagedPayload()));
+      renderPage();
+      await waitFor(() => expect(screen.getByText("Jane Doe")).toBeDefined());
+
+      fireEvent.click(screen.getByRole("button", { name: /cancel reservation/i }));
+      const dialog = await screen.findByRole("dialog");
+      mockFetch.mockResolvedValueOnce(makeOkResponse({ data: { status: "CANCELLED" } }));
+      mockFetch.mockResolvedValueOnce(makeErrorResponse(500, { status: 500, detail: "x" }));
+      fireEvent.click(within(dialog).getByRole("button", { name: /^cancel reservation$/i }));
+
+      expect(await screen.findByText("Couldn't refresh your reservation")).toBeDefined();
+      expect(screen.getAllByText(/this reservation has been cancelled/i).length).toBeGreaterThan(0);
+      expect(screen.queryByRole("button", { name: /cancel reservation/i })).toBeNull();
+    });
+
+    it("still says the link has expired when a reload finds that out", async () => {
+      mockSearchParams.set("token", "valid-token-abc");
+      mockFetch.mockResolvedValueOnce(makeOkResponse(makeManagedPayload()));
+      renderPage();
+      await waitFor(() => expect(screen.getByText("Jane Doe")).toBeDefined());
+
+      fireEvent.click(screen.getByRole("button", { name: /change booking/i }));
+      mockFetch.mockResolvedValueOnce(makeErrorResponse(410, { status: 410, detail: "x" }));
+      fireEvent.click(screen.getByRole("button", { name: "mock-change-done" }));
+
+      await waitFor(() => expect(screen.queryByText("Jane Doe")).toBeNull());
+    });
 
     it("shows a retry action for a server error, not the invalid-link message", async () => {
       mockSearchParams.set("token", "valid-token-abc");
@@ -968,6 +1075,26 @@ describe("ManageReservationPage change booking", () => {
     expect(screen.getAllByRole("link", { name: /call the oak table/i }).length).toBeGreaterThan(0);
   });
 
+  it("offers a new booking, not a change or cancel, once the booking is over (#14648)", async () => {
+    mockPayload({ status: "CONFIRMED", startTime: hoursFromNow(-20), endTime: hoursFromNow(-18) });
+    renderPage();
+    expect(await screen.findByText(enUS.manageReservation.over)).toBeDefined();
+    expect(screen.getByRole("link", { name: enUS.manageReservation.bookAgain })).toHaveAttribute(
+      "href",
+      expect.stringContaining("book/the-oak-table")
+    );
+    expect(screen.queryByRole("button", { name: /change booking/i })).toBeNull();
+    expect(screen.queryByRole("button", { name: enUS.manageReservation.cancel })).toBeNull();
+  });
+
+  it("keeps change and cancel while a late guest's table is still booked", async () => {
+    mockPayload({ status: "CONFIRMED", startTime: hoursFromNow(-0.5), endTime: hoursFromNow(1.5) });
+    renderPage();
+    expect(await screen.findByRole("button", { name: /change booking/i })).toBeDefined();
+    expect(screen.getByRole("button", { name: enUS.manageReservation.cancel })).toBeDefined();
+    expect(screen.queryByText(enUS.manageReservation.over)).toBeNull();
+  });
+
   it("tracks the live clock: the button hides once the cutoff passes while the page stays open", async () => {
     vi.useFakeTimers({ toFake: ["Date", "setInterval", "clearInterval"] });
     vi.setSystemTime(new Date("2026-06-01T00:00:00.000Z"));
@@ -1006,6 +1133,8 @@ describe("ManageReservationPage change booking", () => {
       fireEvent.click(screen.getByRole("button", { name: /download \.ics/i }));
       expect(mockBuildIcs).toHaveBeenLastCalledWith(
         expect.objectContaining({ startTime: newStart }),
+        expect.anything(),
+        expect.anything(),
         expect.anything()
       );
     });
@@ -1339,7 +1468,8 @@ describe("ManageReservationPage night-of layout", () => {
   it("keeps focus on Change booking when the venue's clock passes midnight mid-page (#14099)", async () => {
     vi.useFakeTimers({ toFake: ["Date", "setInterval", "clearInterval"] });
     vi.setSystemTime(new Date("2026-06-15T06:59:50.000Z")); // 23:59:50 PDT on the day
-    await renderLoaded(nightPayload(NIGHT));
+    // A 23:00 table: still booked after midnight, with the signal window closed.
+    await renderLoaded(nightPayload({ ...NIGHT, startTime: "2026-06-15T06:00:00.000Z" }));
     const changeButton = screen.getByRole("button", { name: "Change booking" });
     act(() => changeButton.focus());
     expect(changeButton).toHaveFocus();

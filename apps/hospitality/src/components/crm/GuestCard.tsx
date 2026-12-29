@@ -162,8 +162,9 @@ export function GuestCard({ guestId, onEditProfile }: GuestCardProps) {
   const visibleNotes = showAllNotes ? sortedNotes : sortedNotes.slice(0, 3);
   const hasMoreNotes = sortedNotes.length > 3;
 
+  // A cancelled or missed booking keeps its occasion, but it never happened.
   const occasionReservations = (reservations as Reservation[]).filter(
-    (r) => r.occasion && r.occasion !== "none"
+    (r) => r.occasion && r.occasion !== "none" && !["CANCELLED", "NO_SHOW"].includes(r.status)
   );
 
   /* ── Render ───────────────────────────────────────── */
@@ -254,7 +255,11 @@ export function GuestCard({ guestId, onEditProfile }: GuestCardProps) {
               {occasionReservations.map((r) => (
                 <Text key={r.id} variant="caption" color="secondary">
                   {isOccasionKey(r.occasion!) ? t(OCCASION_KEYS[r.occasion!]) : r.occasion} &mdash;{" "}
-                  {fmt.formatCalendarDate(r.date, { month: "short", day: "numeric" })}
+                  {fmt.formatCalendarDate(r.date, {
+                    month: "short",
+                    day: "numeric",
+                    year: "numeric",
+                  })}
                 </Text>
               ))}
             </Stack>

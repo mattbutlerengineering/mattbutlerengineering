@@ -1,8 +1,8 @@
 import { serviceLog } from "./service-log.js";
 
 import type { JobScheduler, JobType, JobPayloadMap, ScheduleOptions } from "../jobs/index.js";
-import { TwilioSmsAdapter } from "../notifications/index.js";
 import type { SmsPort } from "../notifications/index.js";
+import { createSmsSender } from "./sms-sender.js";
 
 /**
  * The slice of the real typed JobScheduler the reservations notifiers depend
@@ -71,19 +71,7 @@ export function createNotifierRuntime(): NotifierRuntime {
     );
   }
 
-  const smsAdapter: SmsPort | null =
-    process.env.TWILIO_ACCOUNT_SID &&
-    process.env.TWILIO_AUTH_TOKEN &&
-    process.env.TWILIO_FROM_NUMBER
-      ? new TwilioSmsAdapter({
-          // eslint-disable-next-line @typescript-eslint/no-require-imports
-          client: require("twilio")(
-            process.env.TWILIO_ACCOUNT_SID,
-            process.env.TWILIO_AUTH_TOKEN
-          ) as never,
-          fromNumber: process.env.TWILIO_FROM_NUMBER,
-        })
-      : null;
+  const smsAdapter = createSmsSender();
 
   // Defer both module load and construction to the first schedule/cancel/requeue.
   // When REDIS_URL is set, use the existing BullMQ JobScheduler unchanged;

@@ -59,6 +59,8 @@ import {
   hasBroaderClosure,
   toggleExcludedDate,
 } from "../components/availability/v2/blocks-v2.js";
+import { weekdaySummary } from "../components/availability/weekday-summary.js";
+import { ruleDate, ruleDates } from "../components/availability/rule-subjects.js";
 import { describeV2Refusal, parseV2Conflict } from "../components/availability/v2/conflict-v2.js";
 import { WEEKDAY_ORDER } from "../components/availability/v2/schedule-v2.js";
 import styles from "./AvailabilityV2Pages.module.css";
@@ -326,7 +328,7 @@ export function AvailabilityBlocksPage() {
         setErrorKind(found ? "conflict" : "refresh");
         setError(
           found
-            ? describeV2Refusal(err, t("alertTitle.saveFailed"))
+            ? t("availabilityV2.common.overlaps", { span: ruleDates(found, format, t) })
             : t("availabilityV2.common.conflictRefresh")
         );
         return;
@@ -346,10 +348,7 @@ export function AvailabilityBlocksPage() {
     );
     if (localConflict) {
       setConflictBlock(localConflict);
-      const span =
-        localConflict.endsOn && localConflict.endsOn !== localConflict.startsOn
-          ? `${localConflict.startsOn} – ${localConflict.endsOn}`
-          : localConflict.startsOn;
+      const span = ruleDates(localConflict, format, t);
       setErrorKind("conflict");
       setError(t("availabilityV2.common.overlaps", { span }));
       return;
@@ -383,7 +382,7 @@ export function AvailabilityBlocksPage() {
         setErrorKind(found ? "conflict" : "refresh");
         setError(
           found
-            ? describeV2Refusal(err, t("alertTitle.saveFailed"))
+            ? t("availabilityV2.common.overlaps", { span: ruleDates(found, format, t) })
             : t("availabilityV2.common.conflictRefresh")
         );
         return;
@@ -414,9 +413,26 @@ export function AvailabilityBlocksPage() {
       setSkipDateInputs((prev) => ({ ...prev, [block.id]: "" }));
       toast({ title: t("availabilityV2.blocks.saved"), variant: "success" });
     } catch (err) {
+      const conflict = parseV2Conflict(err);
+      const other =
+        conflict?.kind === "block_conflict"
+          ? liveBlocks.find((b) => b.id !== block.id && conflict.blockIds.includes(b.id))
+          : undefined;
       setErrorKind("save");
-      setError(describeV2Refusal(err, t("alertTitle.saveFailed")));
+      setError(
+        other
+          ? t("availabilityV2.common.overlaps", { span: ruleDates(other, format, t) })
+          : describeV2Refusal(err, t("alertTitle.saveFailed"))
+      );
     }
+  };
+
+  const handleSkipDate = (block: AvailabilityBlock, date: string) => {
+    if (block.excludedDates.includes(date)) {
+      setSkipDateInputs((prev) => ({ ...prev, [block.id]: "" }));
+      return;
+    }
+    void handleToggleExcludedDate(block, date);
   };
 
   const handleRetryRefunds = async (ruleId: string) => {
@@ -584,12 +600,10 @@ export function AvailabilityBlocksPage() {
                     )}
                   </div>
                   <Text variant="caption" color="secondary">
-                    {block.startsOn}
                     {block.endsOn
-                      ? block.endsOn !== block.startsOn
-                        ? ` – ${block.endsOn}`
-                        : ""
-                      : ` · ${t("availabilityV2.blocks.untilReopen")}`}
+                      ? ruleDates(block, format, t)
+                      : `${ruleDate(block.startsOn, format)} · ${t("availabilityV2.blocks.untilReopen")}`}
+                    {isRepeating && ` · ${weekdaySummary(block.repeatWeekdays, format, t)}`}
                   </Text>
                   {isRepeating && scope.isManager && (
                     <Stack gap="xs">
@@ -606,9 +620,7 @@ export function AvailabilityBlocksPage() {
                           variant="secondary"
                           size="sm"
                           disabled={!skipDateInputs[block.id]}
-                          onClick={() =>
-                            void handleToggleExcludedDate(block, skipDateInputs[block.id] ?? "")
-                          }
+                          onClick={() => handleSkipDate(block, skipDateInputs[block.id] ?? "")}
                         >
                           {t("availabilityV2.blocks.skipDate")}
                         </Button>
@@ -625,7 +637,7 @@ export function AvailabilityBlocksPage() {
                               size="sm"
                               onClick={() => void handleToggleExcludedDate(block, d)}
                             >
-                              {t("availabilityV2.blocks.restoreDate")} {d}
+                              {t("availabilityV2.blocks.restoreDate")} {ruleDate(d, format)}
                             </Button>
                           ))}
                         </div>
@@ -888,7 +900,11 @@ export function AvailabilityBlocksPage() {
                     label={t("availabilityV2.blocks.startsOn")}
                     type="date"
                     value={draft.startsOn}
-                    onChange={(e) => setDraft({ ...draft, startsOn: e.target.value })}
+                    onChange={(e) => {
+                      const startsOn = e.target.value;
+                      const endsOn = draft.endsOn < startsOn ? startsOn : draft.endsOn;
+                      setDraft({ ...draft, startsOn, endsOn });
+                    }}
                   />
                   {!draft.untilReopen && (
                     <Input

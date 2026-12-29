@@ -27,9 +27,9 @@ vi.mock("react-router", () => ({
 // Hoisted mock for the seam hook — the public booking page resolves the venue
 // through the unauthenticated by-slug read (getBySlug -> /api/v1/venues/by-slug/:slug),
 // the endpoint dedicated to public booking URLs.
-const { mockGetBySlug, mockListPublicMenus, mockGetPublicConfig, mockGetPeek, mockGetClosedDates } =
+const { mockGetBySlug, mockListPublicMenus, mockGetPublicConfig, mockGetPeek, mockGetOpenHours } =
   vi.hoisted(() => ({
-    mockGetClosedDates: vi.fn(),
+    mockGetOpenHours: vi.fn(),
     mockGetPeek: vi.fn(),
     mockGetBySlug: vi.fn(),
     mockListPublicMenus: vi.fn(),
@@ -43,7 +43,7 @@ vi.mock("../hooks/usePublicApiClient.js", () => ({
       getPublicConfig: mockGetPublicConfig,
     },
     menus: { listPublic: mockListPublicMenus },
-    availability: { getPublicFloorPlanPeek: mockGetPeek, getClosedDates: mockGetClosedDates },
+    availability: { getPublicFloorPlanPeek: mockGetPeek, getOpenHours: mockGetOpenHours },
   })),
 }));
 
@@ -137,6 +137,12 @@ vi.mock("@mattbutlerengineering/rialto", () => ({
     <As>{children}</As>
   ),
   Stack: ({ children }: { children?: ReactNode }) => <div>{children}</div>,
+  PaperTear: ({ children, lower }: { children?: ReactNode; lower?: ReactNode }) => (
+    <div>
+      {children}
+      {lower}
+    </div>
+  ),
   Button: ({
     children,
     onClick,
@@ -191,6 +197,7 @@ vi.mock("./PublicBookingPage.module.css", () => ({
 
 import { useParams, useSearchParams } from "react-router";
 import { PublicBookingPage } from "./PublicBookingPage.js";
+import { connectionLost, notFoundError } from "../test/api-errors.js";
 
 const mockUseParams = vi.mocked(useParams);
 const NEXT_MACROTASK_MS = 0;
@@ -207,10 +214,6 @@ const mockVenue: Venue = {
   createdAt: "2025-01-01T00:00:00Z",
   updatedAt: "2025-01-01T00:00:00Z",
 };
-
-// Simulates the ApiClientError the transport throws on a 404 — its `.message`
-// carries the internal endpoint path, which must NEVER reach the guest.
-const LEAKY_404_MESSAGE = "GET /api/v1/venues/by-slug/the-grand-table failed: 404 Not Found";
 
 // Minimal PublicVenueConfig — the payload VenueThemeScope's theme comes from (#11823).
 const mockVenueConfig = {
@@ -253,7 +256,7 @@ beforeEach(() => {
   mockUseParams.mockReturnValue({ venueSlug: "the-grand-table" });
   mockListPublicMenus.mockResolvedValue([]);
   mockGetPublicConfig.mockResolvedValue(mockVenueConfig);
-  mockGetClosedDates.mockResolvedValue([]);
+  mockGetOpenHours.mockResolvedValue([]);
 });
 
 describe("PublicBookingPage", () => {
@@ -350,7 +353,7 @@ describe("PublicBookingPage", () => {
     });
 
     it("wraps the not-found state in a single main landmark", async () => {
-      mockGetBySlug.mockRejectedValue(new Error("nope"));
+      mockGetBySlug.mockRejectedValue(notFoundError());
       renderPage();
       await waitFor(() => {
         expect(screen.getByRole("main").textContent).toContain("Venue not found");
@@ -359,7 +362,7 @@ describe("PublicBookingPage", () => {
     });
 
     it("titles the not-found state with the page's h1, since nothing else on it is a heading", async () => {
-      mockGetBySlug.mockRejectedValue(new Error("nope"));
+      mockGetBySlug.mockRejectedValue(notFoundError());
       renderPage();
       expect(
         await screen.findByRole("heading", { level: 1, name: "Venue not found" })
@@ -401,7 +404,7 @@ describe("PublicBookingPage", () => {
     });
 
     it("keeps exactly one h1 in the not-found state", async () => {
-      mockGetBySlug.mockRejectedValue(new Error("nope"));
+      mockGetBySlug.mockRejectedValue(notFoundError());
       renderPage();
       await screen.findByRole("heading", { level: 1, name: "Venue not found" });
       expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
@@ -432,9 +435,54 @@ describe("PublicBookingPage", () => {
     });
   });
 
+  describe("a load that fails for a moment (#14431)", () => {
+    it("offers to try again after a lost connection, and then shows the venue", async () => {
+      mockGetBySlug.mockRejectedValueOnce(connectionLost()).mockResolvedValue(mockVenue);
+      renderPage();
+      fireEvent.click(await screen.findByRole("button", { name: "Try again" }));
+      expect(await screen.findByTestId("booking-widget")).toBeDefined();
+    });
+
+    it("goes on loading when the guest tries again while still offline", async () => {
+      mockGetBySlug.mockRejectedValueOnce(connectionLost()).mockResolvedValue(mockVenue);
+      renderPage();
+      const retry = await screen.findByRole("button", { name: "Try again" });
+      onlineManager.setOnline(false);
+      try {
+        fireEvent.click(retry);
+        expect(await screen.findByText(/loading/i)).toBeDefined();
+      } finally {
+        act(() => onlineManager.setOnline(true));
+      }
+      expect(await screen.findByTestId("booking-widget")).toBeDefined();
+    });
+
+    it("never calls the venue missing", async () => {
+      mockGetBySlug.mockRejectedValue(connectionLost());
+      renderPage();
+      await screen.findByRole("button", { name: "Try again" });
+      expect(screen.queryByText("Venue not found")).toBeNull();
+      expect(screen.getAllByRole("main")).toHaveLength(1);
+    });
+
+    it("keeps a loaded page, and the booking typed into it, when a refresh fails", async () => {
+      mockGetBySlug.mockResolvedValueOnce(mockVenue).mockRejectedValue(connectionLost());
+      const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+      render(
+        <QueryClientProvider client={queryClient}>
+          <PublicBookingPage />
+        </QueryClientProvider>
+      );
+      await screen.findByTestId("booking-widget");
+      await act(() => queryClient.refetchQueries({ queryKey: ["publicVenueBySlug"] }));
+      expect(mockGetBySlug).toHaveBeenCalledTimes(2);
+      expect(screen.getByTestId("booking-widget")).toBeDefined();
+    });
+  });
+
   describe("unknown / error slug", () => {
     it("shows a branded not-found message and never leaks the internal API path", async () => {
-      mockGetBySlug.mockRejectedValue(new Error(LEAKY_404_MESSAGE));
+      mockGetBySlug.mockRejectedValue(notFoundError("/api/v1/venues/by-slug/the-grand-table"));
       const { container } = renderPage();
 
       await waitFor(() => {
@@ -446,7 +494,6 @@ describe("PublicBookingPage", () => {
       // without a leading "/api/" so this assertion is not itself a hardcoded
       // route.
       const rendered = container.textContent ?? "";
-      expect(rendered).not.toContain(LEAKY_404_MESSAGE);
       expect(rendered).not.toContain("v1/venues");
       expect(rendered).not.toContain("by-slug");
       expect(rendered).not.toContain("failed: 404");
@@ -469,7 +516,7 @@ describe("PublicBookingPage", () => {
     it("offers a real navigable link, not a bare history.back() action, when there is no browser history", async () => {
       const historyLengthSpy = vi.spyOn(window.history, "length", "get").mockReturnValue(1);
       try {
-        mockGetBySlug.mockRejectedValue(new Error(LEAKY_404_MESSAGE));
+        mockGetBySlug.mockRejectedValue(notFoundError("/api/v1/venues/by-slug/the-grand-table"));
         renderPage();
 
         await waitFor(() => {
@@ -492,7 +539,7 @@ describe("PublicBookingPage", () => {
     it("keeps the Go Back button when real browser history is available", async () => {
       const historyLengthSpy = vi.spyOn(window.history, "length", "get").mockReturnValue(2);
       try {
-        mockGetBySlug.mockRejectedValue(new Error(LEAKY_404_MESSAGE));
+        mockGetBySlug.mockRejectedValue(notFoundError("/api/v1/venues/by-slug/the-grand-table"));
         renderPage();
 
         await waitFor(() => {
@@ -1109,35 +1156,43 @@ describe("PublicBookingPage open-now chip and closed dates", () => {
     sunday: allDay,
   };
 
-  /** Every date of the asked range, closed with the given flag. */
-  function closeEveryDate(isAllDay: boolean) {
-    mockGetClosedDates.mockImplementation(async (_slug: string, range: { from: string }) =>
+  /** Every date of the asked range, with the same open hours. */
+  function everyDate(windows: { from: number; to: number }[]) {
+    mockGetOpenHours.mockImplementation(async (_slug: string, range: { from: string }) =>
       Array.from({ length: 10 }, (_, i) => {
         const date = new Date(`${range.from}T00:00:00Z`);
         date.setUTCDate(date.getUTCDate() + i);
-        return {
-          date: date.toISOString().slice(0, 10),
-          closure: { message: "Closed", ...(isAllDay ? { allDay: true } : {}) },
-        };
+        return { date: date.toISOString().slice(0, 10), windows };
       })
     );
   }
 
   it("does not say open on a day the venue is closed", async () => {
     mockGetBySlug.mockResolvedValue({ ...mockVenue, operatingHours: alwaysOpen });
-    closeEveryDate(true);
+    everyDate([]);
     renderPage();
     await screen.findByTestId("venue-hero");
     await waitFor(() => expect(screen.queryByText(/Open now/)).not.toBeInTheDocument());
   });
 
-  it("keeps saying open when only online booking is closed", async () => {
+  it("says open while the day's real hours run, though the week says closed (#14540)", async () => {
+    mockGetBySlug.mockResolvedValue({
+      ...mockVenue,
+      operatingHours: { monday: { ...allDay, closed: true } },
+    });
+    everyDate([{ from: 0, to: 1440 }]);
+    renderPage();
+    expect(await screen.findByText(/Open now/)).toBeInTheDocument();
+  });
+
+  it("claims nothing about today when the real hours do not load (#14709)", async () => {
     mockGetBySlug.mockResolvedValue({ ...mockVenue, operatingHours: alwaysOpen });
-    closeEveryDate(false);
+    mockGetOpenHours.mockRejectedValue(new Error("offline"));
     renderPage();
     await screen.findByTestId("venue-hero");
-    await waitFor(() => expect(mockGetClosedDates).toHaveBeenCalled());
+    await waitFor(() => expect(mockGetOpenHours).toHaveBeenCalled());
     await act(async () => {});
-    expect(screen.getByText(/Open now/)).toBeInTheDocument();
+    expect(screen.queryByText(/Open now/)).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /all hours/i })).toBeInTheDocument();
   });
 });

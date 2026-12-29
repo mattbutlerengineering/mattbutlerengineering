@@ -113,6 +113,25 @@ describe("Big Table email job", () => {
     expect(mail.html).toContain("&lt;b&gt;7pm?");
   });
 
+  it("tells the venue what the guest wants changed, once per round (#14545)", async () => {
+    tx.eventProposal.findFirst.mockResolvedValue({
+      ...proposal,
+      status: "CHANGES_REQUESTED",
+      declineNote: "7pm?",
+    });
+    const payload = { emailKind: "changes-requested", venueId: "v1", id: "evp-1" } as const;
+    await jobs.handle({ ...payload, round: "aaa" });
+    await jobs.handle({ ...payload, round: "bbb" });
+
+    expect(send.mock.calls[0]![0]).toMatchObject({
+      to: "owner@example.com",
+      subject: "Ada asked for changes to the event proposal",
+      html: expect.stringContaining("7pm?"),
+    });
+    const [first, second] = send.mock.calls.map(([mail]) => mail.idempotencyKey);
+    expect(first).not.toBe(second);
+  });
+
   it("tells the guest about a staff decline", async () => {
     await run("request-declined");
     expect(send.mock.calls[0]![0]).toMatchObject({
@@ -171,6 +190,23 @@ describe("Big Table event reminder", () => {
     kind: "booking-reminder" | "day-of-reminder" = "booking-reminder",
     settings: { reminderEmailEnabled?: boolean } | null = null
   ) => jobs.sendEventReminder({ ...reservation, ...over }, { settings }, kind);
+
+  it("the confirmation and the reminder give the venue's saved address (#14718)", async () => {
+    const address = {
+      line1: "1 Oak & 5th",
+      city: "Portland",
+      region: "OR",
+      postalCode: "97201",
+      country: "US",
+    };
+    tx.venue.findFirst.mockResolvedValue({ ...venue, settings: { profile: { address } } });
+    await run("confirmation");
+    await remind();
+    expect(send).toHaveBeenCalledTimes(2);
+    for (const [mail] of send.mock.calls) {
+      expect(mail.html).toContain("<p>1 Oak &amp; 5th, Portland, OR 97201, US</p>");
+    }
+  });
 
   it("names the whole party", async () => {
     expect(await remind()).toBe(true);

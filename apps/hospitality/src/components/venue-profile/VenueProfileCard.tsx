@@ -16,6 +16,7 @@ import {
 import { VENUE_DESCRIPTION_MAX_LENGTH } from "@mbe/types/schemas";
 import { useVenue } from "../../contexts/VenueContext.js";
 import { useUpdateVenue } from "../../hooks/useVenues.js";
+import { useIsManager } from "../../hooks/useIsManager.js";
 import { describeApiError } from "../../lib/describe-api-error.js";
 import {
   parseVenueProfileForm,
@@ -116,6 +117,7 @@ export function VenueProfileCard() {
   const { toast } = useToast();
   const { selectedVenue, selectedVenueId } = useVenue();
   const updateVenueMutation = useUpdateVenue();
+  const isManager = useIsManager();
 
   const [form, setForm] = useState<VenueProfileForm>(() =>
     toVenueProfileForm(selectedVenue?.settings?.profile)
@@ -185,6 +187,9 @@ export function VenueProfileCard() {
       </Card>
     );
   }
+
+  // Saving a venue is Manager-only in the API.
+  if (!isManager) return null;
 
   const isSaving = phase === "saving";
   const fields: FieldsProps = { form, errors, disabled: isSaving, onChange: handleChange };

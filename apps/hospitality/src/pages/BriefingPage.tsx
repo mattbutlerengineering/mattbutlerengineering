@@ -23,7 +23,7 @@ import { useStatusMessage } from "../hooks/useStatusMessage.js";
 import { useViewport } from "../hooks/useViewport.js";
 import { describeApiError } from "../lib/describe-api-error.js";
 import { formatWallHour, formatWallHourRange } from "../utils/format.js";
-import { ordinalVisitLabel } from "../i18n/ordinal-visit.js";
+import { ordinalVisitLabel, thisVisitNumber } from "../i18n/ordinal-visit.js";
 import { useVenueFormat } from "../hooks/useVenueFormat.js";
 import { minutesOfDayIn, venueDate } from "../utils/service-day.js";
 import { specialRequestsText } from "../utils/reservation-display.js";
@@ -100,7 +100,10 @@ export function segmentForHour(hour: number): BriefingSegment {
 }
 
 function segmentForEntry(entry: BriefingEntry, timeZone?: string): BriefingSegment {
-  return segmentForHour(Math.floor(minutesOfDayIn(new Date(entry.startTime), timeZone) / 60));
+  const start = new Date(entry.startTime);
+  // After midnight, on the calendar day after the service day: the end of the night.
+  if (venueDate(start, timeZone) > entry.date.slice(0, 10)) return "late";
+  return segmentForHour(Math.floor(minutesOfDayIn(start, timeZone) / 60));
 }
 
 /* ── Loading skeleton ────────────────────────────── */
@@ -140,9 +143,12 @@ function BriefingCard({ entry }: { entry: BriefingEntry }) {
   const fmt = useVenueFormat();
   const { t, i18n } = useTranslation();
   const requestsLabelId = useId();
+  const profileNotesLabelId = useId();
   const { guest } = entry;
   const requests = specialRequestsText(entry.notes);
+  const profileNotes = specialRequestsText(guest?.notes);
   const tableNames = entry.joinedTableNames ?? (entry.table ? [entry.table.name] : []);
+  const visitNumber = thisVisitNumber(guest, entry.status);
   const segmentLabel = guest ? getSegmentLabel(guest.visitCount, guest.tags) : null;
 
   return (
@@ -178,9 +184,9 @@ function BriefingCard({ entry }: { entry: BriefingEntry }) {
               </Badge>
             )}
           </div>
-          {guest && guest.visitCount > 1 && (
+          {visitNumber !== null && (
             <Text variant="caption" color="secondary">
-              {ordinalVisitLabel(t, i18n.language, guest.visitCount)}
+              {ordinalVisitLabel(t, i18n.language, visitNumber)}
             </Text>
           )}
           {entry.seatingPreference && entry.seatingPreference !== "no_preference" && (
@@ -215,6 +221,17 @@ function BriefingCard({ entry }: { entry: BriefingEntry }) {
             </Text>
             <Text variant="caption" color="primary" dir="auto" className={styles.requests}>
               {requests}
+            </Text>
+          </Stack>
+        )}
+
+        {profileNotes !== null && profileNotes !== requests && (
+          <Stack gap="2xs" role="group" aria-labelledby={profileNotesLabelId}>
+            <Text id={profileNotesLabelId} variant="label" color="secondary">
+              {t("crm.drawer.notes")}
+            </Text>
+            <Text variant="caption" color="primary" dir="auto" className={styles.requests}>
+              {profileNotes}
             </Text>
           </Stack>
         )}

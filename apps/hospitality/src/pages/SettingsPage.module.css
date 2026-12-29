@@ -31,15 +31,3 @@
 .fieldRow {
   max-width: 20rem;
 }
-
-/* ── Toggle rows ────────────────────────────── */
-
-.toggleRow {
-  display: flex;
-  flex-direction: column;
-  gap: var(--rialto-space-2xs);
-}
-
-.toggleDescription {
-  padding-inline-start: calc(var(--rialto-space-2xs) * 13);
-}

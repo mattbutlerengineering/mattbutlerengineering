@@ -13,6 +13,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { Lock } from "lucide-react";
 import { useMotionPreset } from "../../providers/useMotionPreset";
 import { cn } from "../../utils/class-composer";
+import { searchText } from "../../utils/search-text";
 import { useCombobox } from "../../hooks/useCombobox";
 import { useFloatingPortal } from "../../hooks/useFloatingPortal";
 import { useLayerFloating, placeListbox } from "../../hooks/useLayerFloating";
@@ -79,6 +80,8 @@ export const Autocomplete = forwardRef<HTMLInputElement, AutocompleteProps>(
       placeholder,
       "aria-label": ariaLabel,
       "aria-describedby": ariaDescribedBy,
+      onKeyDown,
+      onFocus,
       ...props
     },
     ref
@@ -99,7 +102,7 @@ export const Autocomplete = forwardRef<HTMLInputElement, AutocompleteProps>(
     const listRef = useRef<HTMLUListElement>(null);
 
     const filtered = useMemo(
-      () => options.filter((opt) => opt.label.toLowerCase().includes(inputValue.toLowerCase())),
+      () => options.filter((opt) => searchText(opt.label).includes(searchText(inputValue))),
       [options, inputValue]
     );
 
@@ -269,13 +272,20 @@ export const Autocomplete = forwardRef<HTMLInputElement, AutocompleteProps>(
               aria-describedby={describedBy}
               autoComplete="off"
               value={inputValue}
-              onChange={handleInputChange}
-              onKeyDown={handleKeyDown}
-              onFocus={() => inputValue && openWithFocus()}
               placeholder={placeholder}
               required={required}
               disabled={disabled}
               {...props}
+              // After the spread, so a caller's handler adds to these instead of replacing them.
+              onChange={handleInputChange}
+              onKeyDown={(e) => {
+                onKeyDown?.(e);
+                if (!e.defaultPrevented) handleKeyDown(e);
+              }}
+              onFocus={(e) => {
+                onFocus?.(e);
+                if (inputValue) openWithFocus();
+              }}
             />
             {disabled && disabledReason && (
               <Lock size={12} aria-hidden className={styles.lockIcon} />

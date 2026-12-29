@@ -176,6 +176,10 @@ gh api -X POST repos/mattbutlerengineering/mattbutlerengineering/issues \
 When a regression is filed, schedule an async eval to distinguish agent/prompt quality issues from harder-task drift:
 
 ```bash
+# A fresh worktree has no tools/cli/dist (bootstrap:worktree only builds dist-consumed
+# packages; nothing in-repo imports @mbe/cli's dist, so it's skipped). Build it first or
+# the eval launches straight into MODULE_NOT_FOUND.
+pnpm build --filter @mbe/cli...
 # Fire and forget — NEVER await this in the daily slot (uses claude-cli subscription login; no ANTHROPIC_API_KEY in CCR)
 nohup node tools/cli/dist/index.js agent eval --adapter agy >/tmp/queue-eval.log 2>&1 &
 ```

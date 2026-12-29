@@ -1,8 +1,9 @@
+import { useGuestUsualTable } from "../../hooks/useGuestUsualTable.js";
 import { useState, useCallback, useEffect, useId, useMemo, useRef } from "react";
 import { useForm } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 import { Button, Dialog, Input, Select, Stack, Text } from "@mattbutlerengineering/rialto";
-import { inferGuestUsualTableId, suggestTables } from "@mbe/availability";
+import { suggestTables } from "@mbe/availability";
 import type {
   Guest,
   Occasion,
@@ -20,7 +21,7 @@ import { UNLESS_COVERED, useFocusAfter } from "../../hooks/useFocusAfter.js";
 import { useStatusMessage } from "../../hooks/useStatusMessage.js";
 import { describeApiError, type ApiErrorDescription } from "../../lib/describe-api-error.js";
 import { tablesThatFit } from "../../utils/seating.js";
-import { isOtherPartySizeInvalid } from "../../utils/party-size.js";
+import { isOtherPartySizeInvalid, parseOtherPartySize } from "../../utils/party-size.js";
 import { OccasionSeatingFields } from "../reservations/OccasionSeatingFields.js";
 import { useApiClient } from "../../hooks/useApiClient.js";
 import { FilledField } from "../form-chat/FilledField.js";
@@ -107,6 +108,7 @@ export function WalkInDialog({
   const { status, announce } = useStatusMessage();
 
   const pressedRef = useRef<HTMLButtonElement>(null);
+  const otherSizeRef = useRef<HTMLInputElement>(null);
   const tableFieldRef = useRef<HTMLDivElement>(null);
   const submitRef = useRef<HTMLButtonElement>(null);
   const submittingRef = useRef(false);
@@ -146,13 +148,15 @@ export function WalkInDialog({
 
   const availableTables = tablesThatFit(tables, partySize);
   const noTableFits = availableTables.length === 0;
+  // The Table control goes with the last table that fits: keep focus in the dialog.
+  useEffect(() => {
+    if (!noTableFits || document.activeElement !== document.body) return;
+    (pressedRef.current ?? otherSizeRef.current)?.focus();
+  }, [noTableFits]);
   const otherSizeInvalid = isOtherPartySizeInvalid(otherPartySize);
 
   const suggestBookings = useMemo(() => toSuggestBookings(reservations), [reservations]);
-  const usualTableId = useMemo(
-    () => inferGuestUsualTableId(pickedGuest?.reservations),
-    [pickedGuest?.reservations]
-  );
+  const usualTableId = useGuestUsualTable(venueId, pickedGuest?.id);
   const suggestions = useMemo(
     () =>
       suggestTables({
@@ -166,12 +170,20 @@ export function WalkInDialog({
     [tables, partySize, openedAt, suggestBookings, pausedTableIds, seatingPreference, usualTableId]
   );
 
+  // The chosen table was taken meanwhile: ask again rather than swap it without a word.
+  const takenTable =
+    chosenTableId && !availableTables.some(({ id }) => id === chosenTableId)
+      ? tables.find(({ id }) => id === chosenTableId)
+      : undefined;
   // Nothing chosen yet: take the best table as soon as one is free to suggest.
-  const tableId =
-    chosenTableId || (suggestions[0]?.tableId ?? findBestTable(tables, partySize, pausedTableIds));
+  const tableId = takenTable
+    ? ""
+    : chosenTableId ||
+      (suggestions[0]?.tableId ?? findBestTable(tables, partySize, pausedTableIds));
   // `tableId` is also empty when every table that fits is paused, until the host picks one.
   const allPaused = !noTableFits && availableTables.every(({ id }) => pausedTableIds.has(id));
-  const seatHint = !tableId && (noTableFits || allPaused) ? noTableCaptionId : undefined;
+  const seatHint =
+    !tableId && (noTableFits || allPaused || takenTable) ? noTableCaptionId : undefined;
 
   const tableOptions = availableTables.map((table) => ({
     value: table.id,
@@ -346,14 +358,15 @@ export function WalkInDialog({
                     type="number"
                     min={1}
                     inputMode="numeric"
+                    ref={otherSizeRef}
                     aria-label={t("timeline.walkInDialog.partySizeOther")}
                     placeholder={t("timeline.walkInDialog.partySizeOther")}
                     value={otherPartySize}
                     onChange={(e) => {
                       const raw = e.target.value;
                       setOtherPartySize(raw);
-                      const parsed = Number(raw);
-                      if (raw !== "" && Number.isInteger(parsed) && parsed >= 1) {
+                      const parsed = parseOtherPartySize(raw);
+                      if (parsed !== null) {
                         handlePartySizeChange(parsed);
                       }
                     }}
@@ -401,9 +414,11 @@ export function WalkInDialog({
                       options={tableOptions}
                     />
                   </FilledField>
-                  {!tableId && allPaused && (
+                  {!tableId && (allPaused || takenTable) && (
                     <Text variant="caption" color="secondary" id={noTableCaptionId}>
-                      {t("timeline.walkInDialog.allPaused")}
+                      {allPaused
+                        ? t("timeline.walkInDialog.allPaused")
+                        : t("hostStand.seat.taken", { table: takenTable?.name })}
                     </Text>
                   )}
                   <TableSuggestionList

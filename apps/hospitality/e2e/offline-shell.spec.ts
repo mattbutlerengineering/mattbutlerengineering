@@ -337,6 +337,24 @@ test.describe("Offline-first shell (#4189)", () => {
     await expect(page.getByTestId("floor-plan-stale-indicator")).toBeHidden();
   });
 
+  test("an unsaved day says it can't load, never that the night is empty (#14688)", async ({
+    page,
+    context,
+  }) => {
+    await mockApi(page);
+    await mockReservationsSuccess(page);
+    await page.goto("timeline");
+    await expect(page.getByTestId("reservation-block-res_e2e_001")).toBeVisible();
+
+    await context.setOffline(true);
+    await page.getByRole("button", { name: "Next day" }).click();
+
+    await expect(page.getByText(/Can't reach the reservations service/)).toBeVisible();
+
+    await context.setOffline(false);
+    await expect(page.getByText(/Can't reach the reservations service/)).toBeHidden();
+  });
+
   test("SSE disconnected alone shows the offline banner, independent of the cache-fallback path", async ({
     page,
   }) => {

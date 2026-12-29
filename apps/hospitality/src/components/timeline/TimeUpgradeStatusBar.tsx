@@ -235,7 +235,11 @@ export function TimeUpgradeStatusBar({
             {t(`timeUpgrades.mode.${settings.timeUpgradeMode}`)}
           </Badge>
           <Text variant="caption" color="secondary">
-            {t("timeUpgrades.timeline.changedCount", { count: movedCount })}
+            {changesQuery.data
+              ? t("timeUpgrades.timeline.changedCount", { count: movedCount })
+              : changesQuery.error
+                ? t("timeUpgrades.changes.loadError")
+                : null}
           </Text>
           {settings.pendingNotifications > 0 && (
             <Badge size="sm" variant="warning">
@@ -265,7 +269,9 @@ export function TimeUpgradeStatusBar({
             data-testid="time-upgrade-changes-trigger"
             onClick={() => setDrawerOpen(true)}
           >
-            {t("timeUpgrades.timeline.openChanges", { count: changes.length })}
+            {changesQuery.data
+              ? t("timeUpgrades.timeline.openChanges", { count: changes.length })
+              : t("timeUpgrades.timeline.openChangesUnread")}
           </Button>
           {settings.canPause && settings.timeUpgradeMode !== "DISABLED" && (
             <Button

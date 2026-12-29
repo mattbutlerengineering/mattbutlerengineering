@@ -95,6 +95,25 @@ describe("panel content per code", () => {
     ]);
   });
 
+  it("shows a service's smallest party, and links to its hours when the party is under it (#14746)", () => {
+    const step = (partySize: number) =>
+      walkSteps({
+        service_filter: {
+          status: "soft",
+          code: "party_size",
+          facts: { serviceName: "Dinner", partySize, maxPartySize: 12, minPartySize: 6 },
+        },
+      })[3]!;
+    expect(factLines(step(2), catalog, format).map((line) => [line.label, line.value])).toEqual([
+      ["Service", "Dinner"],
+      ["Party size", "2"],
+      ["Smallest party", "6"],
+      ["Largest party", "12"],
+    ]);
+    expect(walkDestination(step(2))).toBe("regularHours");
+    expect(walkDestination(step(14))).toBe("bookingRules");
+  });
+
   it("says each outcome in one sentence naming the gate and the reason", () => {
     expect(walkSummaryText(BLOCKED_WALK, "7:00 PM", catalog)).toBe(
       "7:00 PM for a party of 2 is not bookable. It stopped at Blocks: a closure covers this time."

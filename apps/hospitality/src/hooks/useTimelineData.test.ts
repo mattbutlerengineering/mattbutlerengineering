@@ -3,6 +3,7 @@ import { renderHook, act, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createElement, type ReactNode } from "react";
 import { useTimelineData } from "./useTimelineData.js";
+import { ApiClientError } from "@mbe/api-client";
 import type { Reservation, Table } from "@mbe/types";
 
 /* ── Mocks ──────────────────────────────────────────── */
@@ -81,10 +82,9 @@ function makeTable(overrides: Partial<Table> = {}): Table {
   };
 }
 
-function createWrapper() {
-  const queryClient = new QueryClient({
-    defaultOptions: { queries: { retry: false } },
-  });
+function createWrapper(
+  queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+) {
   return function Wrapper({ children }: { children: ReactNode }) {
     return createElement(QueryClientProvider, { client: queryClient }, children);
   };
@@ -143,6 +143,16 @@ describe("useTimelineData", () => {
       await waitFor(() => expect(result.current.isLoading).toBe(false));
       const ids = result.current.tables.map((t) => t.id);
       expect(ids).toEqual(["t1", "t2", "t3"]);
+    });
+
+    it("puts table 2 before table 10 (#14442)", async () => {
+      const tables = ["10", "2"].map((n) => makeTable({ id: n, name: n, tableNumber: n }));
+      mockReservationsList.mockResolvedValue({ data: [] });
+      mockTablesList.mockResolvedValue({ data: tables });
+      const { result } = renderHook(() => useTimelineData({ venueId: "venue-1", date: todayStr }), {
+        wrapper: createWrapper(),
+      });
+      await waitFor(() => expect(result.current.tables.map((t) => t.id)).toEqual(["2", "10"]));
     });
 
     it("filters reservations to the selected date", async () => {
@@ -300,6 +310,24 @@ describe("useTimelineData", () => {
         cancellationReason: "no_show",
         cancellationNote: "test",
       });
+    });
+
+    it("reads deposits again, because an event's deposit moves to another of its tables (#14702)", async () => {
+      mockReservationsList.mockResolvedValue({ data: [] });
+      mockTablesList.mockResolvedValue({ data: [] });
+      mockReservationsCancelWithReason.mockResolvedValue({ id: "r1", status: "CANCELLED" });
+      const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+      const otherTable = ["deposits", { reservationId: "r2" }];
+      queryClient.setQueryData(otherTable, null);
+
+      const { result } = renderHook(() => useTimelineData({ venueId: "venue-1", date: todayStr }), {
+        wrapper: createWrapper(queryClient),
+      });
+      await act(async () => {
+        await result.current.cancelReservation("r1", { reason: "other", note: "", quote: null });
+      });
+
+      expect(queryClient.getQueryState(otherTable)?.isInvalidated).toBe(true);
     });
 
     it("records the quoted fee in the cancellation note when a fee applies", async () => {
@@ -578,6 +606,50 @@ describe("useTimelineData", () => {
       });
 
       expect(mockTablesUpdateStatus).toHaveBeenCalledWith("t1", "OCCUPIED");
+    });
+  });
+
+  describe("a write refused because the floor has changed (#14731)", () => {
+    const load = async () => {
+      mockReservationsList.mockResolvedValue({ data: [] });
+      mockTablesList.mockResolvedValue({ data: [] });
+      const { result } = renderHook(() => useTimelineData({ venueId: "venue-1", date: todayStr }), {
+        wrapper: createWrapper(),
+      });
+      await waitFor(() => expect(result.current.isLoading).toBe(false));
+      mockReservationsList.mockClear();
+      mockTablesList.mockClear();
+      return result;
+    };
+    const refusal = (status: number) =>
+      new ApiClientError({ type: "about:blank", title: "Err", status, detail: "nope" });
+    const walkIn = { partySize: 2, tableId: "t1", venueId: "venue-1" };
+
+    it("reads the tables and bookings again after a 409, and still reports it", async () => {
+      const result = await load();
+      const error = refusal(409);
+      mockReservationsWalkIn.mockRejectedValue(error);
+      await act(async () => {
+        await expect(result.current.createWalkIn(walkIn)).rejects.toBe(error);
+      });
+      await waitFor(() => expect(mockTablesList).toHaveBeenCalled());
+      expect(mockReservationsList).toHaveBeenCalled();
+
+      mockTablesList.mockClear();
+      mockTablesUpdateStatus.mockRejectedValue(error);
+      await act(async () => {
+        await expect(result.current.updateTableStatus("t1", "OCCUPIED")).rejects.toBe(error);
+      });
+      await waitFor(() => expect(mockTablesList).toHaveBeenCalled());
+    });
+
+    it("reads nothing again after another kind of failure", async () => {
+      const result = await load();
+      mockReservationsWalkIn.mockRejectedValue(refusal(500));
+      await act(async () => {
+        await expect(result.current.createWalkIn(walkIn)).rejects.toThrow();
+      });
+      expect(mockTablesList).not.toHaveBeenCalled();
     });
   });
 

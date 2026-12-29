@@ -4,6 +4,7 @@ import type { ListReservationsParams } from "@mbe/api-client";
 import { deviceDate } from "../utils/service-day.js";
 import { useVenue } from "../contexts/VenueContext.js";
 import { RESERVATIONS_QUERY_KEY } from "./useReservations.js";
+import { readError } from "./create-query-hook.js";
 import { useApiClient } from "./useApiClient.js";
 import { fetchRows } from "./fetch-all-pages.js";
 import { useStaffTonight } from "./useStaffTonight.js";
@@ -16,17 +17,27 @@ export interface DashboardStats {
   upcomingCount: number;
   cancellationRate: number;
   cancellationTrend: "up" | "down" | "neutral";
-  waitlistCount: number;
-  longestWaitMinutes: number;
-  depositAtRiskCount: number;
-  noShowExposureCents: number;
+  /** The four below are `null` while not known: still loading, or the read failed (#14663). */
+  waitlistCount: number | null;
+  longestWaitMinutes: number | null;
+  depositAtRiskCount: number | null;
+  noShowExposureCents: number | null;
+}
+
+/** A read beside the reservations that failed, so its figures may be missing or old. */
+export interface FailedRead {
+  readonly read: "waitlist" | "deposits";
+  readonly error: Error;
+  readonly retry: () => void;
 }
 
 export interface UseDashboardStatsQueryResult {
   reservations: readonly Reservation[];
   stats: DashboardStats;
   isLoading: boolean;
+  /** The reservations read's own failure. */
   error: Error | null;
+  failedReads: readonly FailedRead[];
   refetch: () => void;
 }
 
@@ -59,6 +70,9 @@ const FALLBACK_WAITLIST_STATS: WaitlistStats = {
   waitlistCount: 0,
   longestWaitMinutes: 0,
 };
+
+const UNKNOWN_WAITLIST_STATS: WaitlistStats = { waitlistCount: null, longestWaitMinutes: null };
+const UNKNOWN_DEPOSIT_STATS: DepositStats = { depositAtRiskCount: null, noShowExposureCents: null };
 
 const FALLBACK_DEPOSIT_STATS: DepositStats = {
   depositAtRiskCount: 0,
@@ -98,21 +112,28 @@ export function computeStatsFromReservations(
 export function computeWaitlistStats(entries: readonly WaitlistEntry[]): WaitlistStats {
   if (entries.length === 0) return FALLBACK_WAITLIST_STATS;
 
+  const waits = entries.flatMap((e) => e.estimatedWaitMinutes ?? []);
   return {
     waitlistCount: entries.length,
-    longestWaitMinutes: Math.max(
-      0,
-      ...entries.flatMap((e) => (e.estimatedWaitMinutes === null ? [] : [e.estimatedWaitMinutes]))
-    ),
+    longestWaitMinutes: waits.length > 0 ? Math.max(...waits) : null,
   };
 }
 
-export function computeDepositStats(deposits: readonly Deposit[]): DepositStats {
+export function computeDepositStats(
+  deposits: readonly Deposit[],
+  reservations: readonly Reservation[]
+): DepositStats {
   if (deposits.length === 0) return FALLBACK_DEPOSIT_STATS;
 
+  // A deposit never paid stays `pending` after its booking is gone (same rule as the group dashboard).
+  const stillOn = new Set(
+    reservations.filter((r) => r.status === "PENDING" || r.status === "CONFIRMED").map((r) => r.id)
+  );
+
   return {
-    depositAtRiskCount: deposits.filter((d) => d.status === "pending" || d.status === "held")
-      .length,
+    depositAtRiskCount: deposits.filter(
+      (d) => d.status === "held" || (d.status === "pending" && stillOn.has(d.reservationId))
+    ).length,
     noShowExposureCents: deposits
       .filter((d) => d.status === "forfeited")
       .reduce((sum, d) => sum + d.amountCents, 0),
@@ -152,20 +173,31 @@ export function useDashboardStatsQuery(): UseDashboardStatsQueryResult {
   });
 
   const reservations = reservationsQuery.data ?? [];
-  const waitlistEntries = waitlistQuery.data ?? [];
-  const deposits = depositsQuery.data ?? [];
 
   const stats: DashboardStats = {
     ...computeStatsFromReservations(reservations),
-    ...computeWaitlistStats(waitlistEntries),
-    ...computeDepositStats(deposits),
+    ...(waitlistQuery.data ? computeWaitlistStats(waitlistQuery.data) : UNKNOWN_WAITLIST_STATS),
+    ...(depositsQuery.data
+      ? computeDepositStats(depositsQuery.data, reservations)
+      : UNKNOWN_DEPOSIT_STATS),
   };
+
+  const failedReads = (
+    [
+      ["waitlist", waitlistQuery],
+      ["deposits", depositsQuery],
+    ] as const
+  ).flatMap(([read, query]): FailedRead[] => {
+    const error = readError(query);
+    return error ? [{ read, error, retry: () => void query.refetch() }] : [];
+  });
 
   return {
     reservations,
     stats,
+    failedReads,
     isLoading: reservationsQuery.isLoading,
-    error: reservationsQuery.error ?? null,
+    error: readError(reservationsQuery),
     refetch: () => {
       void reservationsQuery.refetch();
     },

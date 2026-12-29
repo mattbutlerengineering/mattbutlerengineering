@@ -162,7 +162,7 @@ describe("briefing tools", () => {
     toTableName: "12",
   };
 
-  const approve = (reservations: object, waitlist: object = {}) =>
+  const approve = (reservations: object) =>
     run(
       createBriefingTools(
         log,
@@ -171,7 +171,6 @@ describe("briefing tools", () => {
             getAutopilotProposals: resolves({ moves: [move] }),
             ...reservations,
           },
-          waitlist,
         }),
         context
       ),
@@ -179,14 +178,9 @@ describe("briefing tools", () => {
       { moveId: "move-1", party: "Rivera", to: "12" }
     );
 
-  it("types an applied move as saved, also when only the waitlist row is stale", async () => {
-    expect(await approve({ walkIn: resolves({}) }, { seat: resolves({}) })).toMatchObject({
+  it("types an applied move as saved", async () => {
+    expect(await approve({ walkIn: resolves({}) })).toMatchObject({
       seated: true,
-      outcome: "saved",
-    });
-    expect(await approve({ walkIn: resolves({}) }, { seat: rejects(timedOut()) })).toMatchObject({
-      seated: true,
-      waitlistStale: true,
       outcome: "saved",
     });
   });
@@ -456,7 +450,14 @@ const menuReads = {
 
 describe("menu tools", () => {
   const tools = (menus: object) =>
-    createMenuTools(log, asApi({ menus: { ...menuReads, ...menus } }), context);
+    createMenuTools(
+      log,
+      asApi({
+        venues: { get: resolves({ currencyCode: "USD" }) },
+        menus: { ...menuReads, ...menus },
+      }),
+      context
+    );
   const writes: readonly WriteCase[] = [
     [
       "set_menu_item_availability",
@@ -707,7 +708,7 @@ describe("waitlist tools", () => {
     createWaitlistTools(
       log,
       asApi({
-        waitlist: { list: resolves([entry]), seat: resolves({}), ...waitlist },
+        waitlist: { list: resolves([entry]), ...waitlist },
         tables: {
           list: resolves({ data: [{ id: "t1", tableNumber: "12", status: "AVAILABLE" }] }),
         },
@@ -730,12 +731,6 @@ describe("waitlist tools", () => {
 
   it("types a seating as saved, refused or unsure by its walk-in", async () => {
     await expectSentOutcomes((walkIn) => run(tools({}, walkIn), "seat_waitlist_party", seat));
-  });
-
-  it("types a seating whose waitlist row is stale as saved", async () => {
-    const result = await run(tools({ seat: rejects(timedOut()) }), "seat_waitlist_party", seat);
-
-    expect(result).toMatchObject({ seated: true, waitlistStale: true, outcome: "saved" });
   });
 
   it("types a party that isn't waiting as not-executed", async () => {

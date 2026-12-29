@@ -20,6 +20,7 @@ type TablesRead = {
 const tables = vi.hoisted(() => ({
   read: {} as unknown,
   calls: [] as unknown[],
+  joined: undefined as unknown,
   venue: null as { id: string; ianaTimezone: string; currencyCode: string } | null,
 }));
 
@@ -28,6 +29,9 @@ vi.mock("../../hooks/useTables.js", () => ({
     tables.calls.push(params);
     return tables.read;
   },
+}));
+vi.mock("../../hooks/useTableCombinations.js", () => ({
+  useTableCombinations: () => ({ data: tables.joined }),
 }));
 // The venue's zone, so the week is the same on a UTC runner and a Pacific laptop.
 vi.mock("../../contexts/venue-context-object.js", () => ({
@@ -84,6 +88,7 @@ describe("RegularWeekStrip", () => {
   beforeEach(() => {
     tables.read = read();
     tables.calls = [];
+    tables.joined = [];
     tables.venue = { id: "venue-1", ianaTimezone: "America/Los_Angeles", currencyCode: "USD" };
   });
 
@@ -187,6 +192,48 @@ describe("RegularWeekStrip", () => {
     fireEvent.click(screen.getByRole("option", { name: "8" }));
     expect(row("Friday")).toHaveTextContent("Runs, but no table fits a party of 8.");
     expect(row("Friday")).toHaveTextContent("Dinner");
+  });
+
+  describe("fits a party as booking does (#14479)", () => {
+    const pickParty = (size: string) => {
+      render(<RegularWeekStrip draft={demoDraft()} />);
+      fireEvent.click(screen.getByLabelText("Party"));
+      fireEvent.click(screen.getByRole("option", { name: size }));
+    };
+    const joined = { id: "c1", minSeats: 5, maxSeats: 8, isActive: true };
+
+    it("at a table set to take more than its seats", () => {
+      tables.read = read({ data: [table({ capacity: 4, maxCovers: 6 })] });
+      pickParty("6");
+      expect(row("Friday")).not.toHaveTextContent("no table fits");
+    });
+
+    it("not below a table's smallest party", () => {
+      tables.read = read({ data: [table({ capacity: 4, minCovers: 2 })] });
+      pickParty("1");
+      expect(row("Friday")).toHaveTextContent("no table fits a party of 1");
+    });
+
+    it("at joined tables, once they are switched on", () => {
+      tables.read = read({ data: [table()] });
+      tables.joined = [joined];
+      pickParty("8");
+      expect(row("Friday")).not.toHaveTextContent("no table fits");
+    });
+
+    it("not at joined tables that are switched off", () => {
+      tables.read = read({ data: [table()] });
+      tables.joined = [{ ...joined, isActive: false }];
+      pickParty("8");
+      expect(row("Friday")).toHaveTextContent("no table fits a party of 8");
+    });
+
+    it("claims nothing until the joined tables are read", () => {
+      tables.read = read({ data: [table()] });
+      tables.joined = undefined;
+      pickParty("8");
+      expect(row("Friday")).not.toHaveTextContent("no table fits");
+    });
   });
 
   it("asks for a service, then for days, and says what is left out", () => {

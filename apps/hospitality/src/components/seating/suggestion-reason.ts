@@ -34,6 +34,8 @@ export function formatSuggestionReason(t: TFunction, suggestion: TableSuggestion
   const count = reason.wastedSeats;
 
   switch (reason.code) {
+    case "booked_table":
+      return t("suggestedTable.reason.bookedTable");
     case "usual_table":
       return t("suggestedTable.reason.usualTable");
     case "matches_preference":

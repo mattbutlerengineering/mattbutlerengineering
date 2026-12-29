@@ -2,6 +2,7 @@ import type { GuestNoticeLocale } from "@mbe/types";
 import { closureCatalog, type ClosureCatalog, type DateParts } from "./closure-catalogs/index.js";
 import { escapeHtml, sanitizeUrl } from "./sanitize.js";
 import { toVenueLocalTime } from "./venue-time.js";
+import { firstNameOf } from "../services/first-name.js";
 
 /**
  * Closure notice builders (docs/features/venue-availability/ux.md F10): the one
@@ -85,6 +86,11 @@ function foldToGsm(text: string): string {
     .join("");
 }
 
+/** A booking text ready to send: Spanish and French fold to GSM-7, English goes out as worded. */
+export function guestSms(body: string, locale: GuestNoticeLocale): string {
+  return locale === "en-US" ? body : foldToGsm(toGsm(body));
+}
+
 /** Billable SMS segments for a body: GSM-7 (160/153) or UCS-2 (70/67). */
 export function smsSegments(body: string): number {
   let septets = 0;
@@ -163,9 +169,14 @@ function timeOf(c: ClosureNoticeContent): string {
   return clockOf(c.startTime, c.timezone, c.closureDate, closureCatalog(c.locale));
 }
 
-function firstName(name: string | null): string {
-  return name?.trim().split(/\s+/)[0] ?? "";
+/** The day a notice is about: the one the guest arrives, or, for a reopening, the closed one. */
+function dayOf(c: ClosureNoticeContent): string {
+  return c.kind === "reopened"
+    ? c.closureDate
+    : toVenueLocalTime(c.startTime, c.timezone, c.closureDate).date;
 }
+
+const firstName = (name: string | null): string => firstNameOf(name) ?? "";
 
 // ── SMS ─────────────────────────────────────────────────────────────────────
 
@@ -173,7 +184,7 @@ function firstName(name: string | null): string {
 function facts(c: ClosureNoticeContent, catalog: ClosureCatalog) {
   return {
     venue: c.venueName,
-    date: catalog.shortDate(civilParts(c.closureDate, catalog)),
+    date: catalog.shortDate(civilParts(dayOf(c), catalog)),
     time: timeOf(c),
     party: c.partySize,
   };
@@ -210,7 +221,7 @@ function keptSms(c: ClosureNoticeContent, withMessage: boolean): string {
 function reopenedSms(c: ClosureNoticeContent): string {
   const catalog = closureCatalog(c.locale);
   return catalog.sms.reopened({
-    date: catalog.shortDate(civilParts(c.closureDate, catalog)),
+    date: catalog.shortDate(civilParts(dayOf(c), catalog)),
     venue: c.venueName,
     url: c.manageUrl,
   });
@@ -264,7 +275,7 @@ export function buildClosureSms(c: ClosureNoticeContent): string {
 
 function emailSubject(c: ClosureNoticeContent): string {
   const catalog = closureCatalog(c.locale);
-  const date = catalog.emailDate(civilParts(c.closureDate, catalog));
+  const date = catalog.emailDate(civilParts(dayOf(c), catalog));
   const subject = catalog.email.subject[c.kind];
   return subject(c.venueName, date);
 }
@@ -278,7 +289,7 @@ function emailLines(c: ClosureNoticeContent): string[] {
   const catalog = closureCatalog(c.locale);
   const copy = catalog.email;
   const venue = escapeHtml(c.venueName);
-  const date = catalog.emailDate(civilParts(c.closureDate, catalog));
+  const date = catalog.emailDate(civilParts(dayOf(c), catalog));
   const f = { venue, date, time: timeOf(c), party: c.partySize };
   const message = c.message ? [`<p>${escapeHtml(c.message)}</p>`] : [];
   switch (c.kind) {

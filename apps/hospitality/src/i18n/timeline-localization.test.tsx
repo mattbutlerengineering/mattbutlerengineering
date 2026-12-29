@@ -54,6 +54,7 @@ vi.mock("../hooks/useDashboardStatsQuery.js", () => ({
     stats: STATS,
     isLoading: false,
     error: null,
+    failedReads: [],
     refetch: vi.fn(),
   }),
 }));
@@ -195,7 +196,7 @@ const RESERVATION = {
   seatingPreference: null,
   tableId: "t1",
   venueId: "v1",
-  guest: { visitCount: 2 },
+  guest: { visitCount: 1 },
 } as unknown as Reservation;
 
 const TABLE = {
@@ -470,7 +471,7 @@ describe("home and timeline in fr-CA", () => {
   it("translates the visit ordinal and the table menu", () => {
     const { unmount } = render(
       <ReservationBlock
-        reservation={{ ...RESERVATION, guest: { visitCount: 1 + 1 } } as Reservation}
+        reservation={{ ...RESERVATION, guest: { visitCount: 1 } } as Reservation}
         style={{ left: 0, width: 100 }}
       />
     );

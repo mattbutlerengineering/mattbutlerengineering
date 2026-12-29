@@ -63,6 +63,8 @@ const FOREIGN_ID_GUARDS: Readonly<Record<string, Guard>> = {
     provenBy: "services/table.test.ts",
   },
   // Deposits: the venue is resolved from the reservation itself.
+  "GET /api/v1/availability/:venueId query.excludeReservationId": { none: "filter only" },
+  "GET /api/v1/availability/:venueId/dates query.excludeReservationId": { none: "filter only" },
   "GET /api/v1/deposits query.reservationId": { none: "is the scope" },
   "POST /api/v1/deposits body.reservationId": { none: "is the scope" },
   "POST /public/v1/venues/:slug/deposits/payment-intent body.reservationId": {
@@ -229,6 +231,10 @@ const FOREIGN_ID_GUARDS: Readonly<Record<string, Guard>> = {
   },
 
   // Public rebook.
+  "POST /public/v1/invites/:token/rsvp body.replyId": {
+    guard: "reservation-invite.ts: replyId looked up among the booking's own replies, else ignored",
+    provenBy: "services/reservation-invite.test.ts",
+  },
   "POST /public/v1/reservations/manage/rebook body.offerId": { none: "derived slot id" },
 
   // Section preference in table fit (#10485).
@@ -363,7 +369,7 @@ function entityIdFields(spec: OpenApiSpec) {
   return [...new Set(found)].sort();
 }
 
-const EXPECTED_FIELD_COUNT = 63;
+const EXPECTED_FIELD_COUNT = 66;
 
 describe("entityIdFields", () => {
   const spec = {

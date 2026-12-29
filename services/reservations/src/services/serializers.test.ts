@@ -149,6 +149,10 @@ describe("toReservation", () => {
     expect(toReservation(makePrismaReservation()).overrideReason).toBeNull();
   });
 
+  it("carries the language the guest booked in, which their emails are written in (#14727)", () => {
+    expect(toReservation(makePrismaReservation({ locale: "fr-CA" })).locale).toBe("fr-CA");
+  });
+
   it("carries the origin host, and null when the booking has none (#7892)", () => {
     const branded = toReservation(makePrismaReservation({ originHost: "eat-sheet.com" }));
     expect(branded.originHost).toBe("eat-sheet.com");
@@ -215,6 +219,16 @@ describe("toReservation inviteRsvp", () => {
   it("ignores a revoked invite", () => {
     const result = toReservation(makePrismaReservation({ invites: [invite(["IN"], NOW)] }));
     expect(result.inviteRsvp).toBeNull();
+  });
+
+  it("counts IN across every live link of the booking (#14649)", () => {
+    const result = toReservation(
+      makePrismaReservation({
+        partySize: 6,
+        invites: [invite(["IN"]), invite(["IN"], NOW), invite(["IN", "OUT", "IN"])],
+      })
+    );
+    expect(result.inviteRsvp).toEqual({ in: 3, partySize: 6 });
   });
 
   it("is zero IN for a live invite nobody has answered", () => {

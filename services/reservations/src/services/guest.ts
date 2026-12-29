@@ -18,11 +18,23 @@ import { findLapseCandidates } from "./lapse-candidates.js";
 import { runLapsedGuestScan, type LapsedGuestScanDeps } from "./lapsed-guest-scan.js";
 import { buildGuestUpdateData } from "./guest-identity.js";
 import { assessGuestReliability } from "./guest-reliability.js";
+import { findGuestIdByOldPhone } from "./guest-old-phone.js";
+import type { CountryCode } from "libphonenumber-js";
 import { normalizeGuestPhone } from "./guest-phone.js";
+import { getPhoneCountry } from "./venue-phone-country.js";
+import { guestTextMatch } from "./guest-search-text.js";
 import { getCurrentVenueId } from "./venue-context-store.js";
 import type { GuestExportRecord } from "./guest-export.js";
+import { sameEmail } from "./email-match.js";
 
 const EXPORT_BATCH_SIZE = 500;
+
+/** Staff notes are stored oldest first; staff read the newest first. */
+export function newestFirst(notes: readonly StaffNote[] | null): StaffNote[] {
+  return [...(notes ?? [])].sort(
+    (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+  );
+}
 
 function mapPrismaGuest(guest: {
   id: string;
@@ -44,14 +56,6 @@ function mapPrismaGuest(guest: {
   createdAt: Date;
   updatedAt: Date;
 }): Guest {
-  const rawNotes = guest.staffNotes as StaffNote[] | null;
-  // Return notes in reverse chronological order (newest first)
-  const staffNotes = rawNotes
-    ? [...rawNotes].sort(
-        (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
-      )
-    : [];
-
   // No VenueSettings is fetched on this read path, so the shared default
   // threshold applies (unchanged from pre-#3230 behavior).
   const riskScore = assessGuestReliability(
@@ -80,7 +84,7 @@ function mapPrismaGuest(guest: {
     communicationPreference: guest.communicationPreference as CommunicationPreference,
     unsubscribed: guest.unsubscribed,
     dietaryRestrictions: guest.dietaryRestrictions as string[] | null,
-    staffNotes,
+    staffNotes: newestFirst(guest.staffNotes as StaffNote[] | null),
     createdAt: guest.createdAt.toISOString(),
     updatedAt: guest.updatedAt.toISOString(),
   };
@@ -119,11 +123,22 @@ async function countVipAndNew(venueId: string): Promise<{ vip: number; fresh: nu
   return { vip: rows[0]?.vip ?? 0, fresh: rows[0]?.fresh ?? 0 };
 }
 
+/** The venue's phone country, read only when there is a phone to normalise. */
+async function phoneCountryFor(
+  venueId: string | null | undefined,
+  phone: string | null | undefined
+): Promise<CountryCode | null> {
+  return venueId && phone ? getPhoneCountry(prisma, venueId) : null;
+}
+
 /** The Prisma update payload for a `PATCH /guests/:id` body: replace, not merge. */
-function patchUpdateData(data: UpdateGuestRequest): Prisma.GuestUpdateInput {
+function patchUpdateData(
+  data: UpdateGuestRequest,
+  country: CountryCode | null
+): Prisma.GuestUpdateInput {
   const updateData: Prisma.GuestUpdateInput = {};
   if (data.email !== undefined) updateData.email = data.email;
-  if (data.phone !== undefined) updateData.phone = normalizeGuestPhone(data.phone);
+  if (data.phone !== undefined) updateData.phone = normalizeGuestPhone(data.phone, country);
   if (data.name !== undefined) updateData.name = data.name;
   if (data.notes !== undefined) updateData.notes = data.notes;
   if (data.tags !== undefined) updateData.tags = data.tags as Prisma.InputJsonValue;
@@ -151,24 +166,34 @@ interface FindOrCreateGuestInput {
   dietaryRestrictions?: string[];
 }
 
+/**
+ * The guest with this normalised phone, else one stored in an old format (#14563): booking again
+ * must not give them a second profile. Every read always runs, so timing does not tell a known
+ * phone from an unknown one (`resolveGuestLink` relies on this).
+ */
+async function findGuestRowByPhone(venueId: string, phone: string, country: CountryCode | null) {
+  const [current, oldPhoneGuestId] = await Promise.all([
+    prisma.guest.findUnique({ where: { venueId_phone: { venueId, phone } } }),
+    findGuestIdByOldPhone(venueId, phone, country),
+  ]);
+  const oldPhoneGuest = await prisma.guest.findUnique({ where: { id: oldPhoneGuestId ?? "" } });
+  return current ?? oldPhoneGuest;
+}
+
 async function findGuestByContact(
   venueId: string,
-  data: Pick<FindOrCreateGuestInput, "email" | "phone">
+  data: Pick<FindOrCreateGuestInput, "email" | "phone">,
+  country: CountryCode | null
 ) {
-  const phone = normalizeGuestPhone(data.phone);
+  const phone = normalizeGuestPhone(data.phone, country);
   // Resolve identity: email takes precedence over phone. Email matches
   // case-insensitively, same as findByEmail.
   return (
     (data.email
       ? await prisma.guest.findFirst({
-          where: { venueId, email: { equals: data.email, mode: "insensitive" } },
+          where: { venueId, email: sameEmail(data.email) },
         })
-      : null) ??
-    (phone
-      ? await prisma.guest.findUnique({
-          where: { venueId_phone: { venueId, phone } },
-        })
-      : null)
+      : null) ?? (phone ? await findGuestRowByPhone(venueId, phone, country) : null)
   );
 }
 
@@ -194,7 +219,13 @@ async function mergeGuestRecord(
   };
   const updateData = buildGuestUpdateData(snapshot, data);
   if (Object.keys(updateData).length > 0) {
-    const updated = await prisma.guest.update({ where: { id: existing.id }, data: updateData });
+    const update = (changes: typeof updateData) =>
+      prisma.guest.update({ where: { id: existing.id }, data: changes });
+    const updated = await update(updateData).catch((err: unknown) => {
+      // Another guest here already has this phone, such as a partner: each keeps their own.
+      if (updateData.phone === undefined || !isPrismaUniqueViolation(err)) throw err;
+      return update({ ...updateData, phone: undefined });
+    });
     return mapPrismaGuest(updated);
   }
   return mapPrismaGuest(existing as Parameters<typeof mapPrismaGuest>[0]);
@@ -206,7 +237,8 @@ export const guestService = {
       prisma.guest.findMany({
         where: { venueId },
         ...paginate({ page, limit }),
-        orderBy: { name: "asc" },
+        // Names repeat: without the id, equal names can move between pages and drop a guest.
+        orderBy: [{ name: "asc" }, { id: "asc" }],
       }),
       prisma.guest.count({ where: { venueId } }),
     ]);
@@ -270,17 +302,16 @@ export const guestService = {
   // same guest, not a stranger.
   async findByEmail(venueId: string, email: string): Promise<Guest | null> {
     const guest = await prisma.guest.findFirst({
-      where: { venueId, email: { equals: email, mode: "insensitive" } },
+      where: { venueId, email: sameEmail(email) },
     });
     return guest ? mapPrismaGuest(guest) : null;
   },
 
   async findByPhone(venueId: string, rawPhone: string): Promise<Guest | null> {
-    const phone = normalizeGuestPhone(rawPhone);
+    const country = await getPhoneCountry(prisma, venueId);
+    const phone = normalizeGuestPhone(rawPhone, country);
     if (!phone) return null;
-    const guest = await prisma.guest.findUnique({
-      where: { venueId_phone: { venueId, phone } },
-    });
+    const guest = await findGuestRowByPhone(venueId, phone, country);
     return guest ? mapPrismaGuest(guest) : null;
   },
 
@@ -289,12 +320,13 @@ export const guestService = {
    * Merges dietary restrictions (union, no duplicates) when updating an existing guest.
    */
   async findOrCreate(venueId: string, input: FindOrCreateGuestInput): Promise<Guest> {
+    const country = await phoneCountryFor(venueId, input.phone);
     // Normalise once so lookup, merge and create all see the same phone (#14279).
     const data: FindOrCreateGuestInput = {
       ...input,
-      phone: normalizeGuestPhone(input.phone) ?? undefined,
+      phone: normalizeGuestPhone(input.phone, country) ?? undefined,
     };
-    const existing = await findGuestByContact(venueId, data);
+    const existing = await findGuestByContact(venueId, data, country);
     if (existing) return mergeGuestRecord(existing, data);
 
     // Create new guest — no no-shows yet. If a concurrent request inserted
@@ -304,7 +336,7 @@ export const guestService = {
         data: {
           venueId,
           email: data.email,
-          phone: normalizeGuestPhone(data.phone) ?? undefined,
+          phone: data.phone,
           name: data.name,
           ...(data.notes ? { notes: data.notes } : {}),
           ...(data.dietaryRestrictions && data.dietaryRestrictions.length > 0
@@ -315,7 +347,7 @@ export const guestService = {
       return mapPrismaGuest(guest);
     } catch (err: unknown) {
       if (isPrismaUniqueViolation(err)) {
-        const raced = await findGuestByContact(venueId, data);
+        const raced = await findGuestByContact(venueId, data, country);
         if (raced) return mergeGuestRecord(raced, data);
       }
       throw err;
@@ -323,11 +355,12 @@ export const guestService = {
   },
 
   async create(data: CreateGuestRequest): Promise<Guest> {
+    const country = await phoneCountryFor(data.venueId, data.phone);
     const guest = await prisma.guest.create({
       data: {
         venueId: data.venueId,
         email: data.email,
-        phone: normalizeGuestPhone(data.phone) ?? undefined,
+        phone: normalizeGuestPhone(data.phone, country) ?? undefined,
         name: data.name,
         notes: data.notes,
         tags: data.tags,
@@ -341,7 +374,11 @@ export const guestService = {
 
   async update(id: string, data: UpdateGuestRequest): Promise<Guest | null> {
     try {
-      const guest = await prisma.guest.update({ where: { id }, data: patchUpdateData(data) });
+      const country = await phoneCountryFor(getCurrentVenueId(), data.phone);
+      const guest = await prisma.guest.update({
+        where: { id },
+        data: patchUpdateData(data, country),
+      });
       return mapPrismaGuest(guest);
     } catch (err: unknown) {
       if (isPrismaNotFound(err)) return null;
@@ -364,6 +401,7 @@ export const guestService = {
     if (data.email === undefined && data.phone === undefined) {
       return { kind: "ok", guest: await this.update(id, data) };
     }
+    const country = await phoneCountryFor(getCurrentVenueId(), data.phone);
     return inVenueTransaction(prisma, getCurrentVenueId(), async (tx) => {
       const [current] = await tx.$queryRaw<Array<{ email: string | null; phone: string | null }>>`
         SELECT email, phone FROM guests WHERE id = ${id} FOR UPDATE
@@ -371,12 +409,13 @@ export const guestService = {
       if (!current) return { kind: "ok", guest: null };
 
       const nextEmail = data.email !== undefined ? data.email : current.email;
-      const nextPhone = data.phone !== undefined ? normalizeGuestPhone(data.phone) : current.phone;
+      const nextPhone =
+        data.phone !== undefined ? normalizeGuestPhone(data.phone, country) : current.phone;
       if (!hasGuestContact({ email: nextEmail, phone: nextPhone })) {
         return { kind: "no_contact" };
       }
 
-      const guest = await tx.guest.update({ where: { id }, data: patchUpdateData(data) });
+      const guest = await tx.guest.update({ where: { id }, data: patchUpdateData(data, country) });
       return { kind: "ok", guest: mapPrismaGuest(guest) };
     });
   },
@@ -493,22 +532,12 @@ export const guestService = {
     const where: Prisma.GuestWhereInput = { venueId };
 
     // Text search on name, email, phone
-    const conditions: Record<string, unknown>[] = [];
+    const conditions: Prisma.GuestWhereInput[] = [];
 
-    if (query) {
-      // Stored phones are digits-only (+ kept), so match the typed digits too.
-      const phoneDigits = query.replace(/\D/g, "");
-      conditions.push({
-        OR: [
-          { name: { contains: query, mode: "insensitive" } },
-          { email: { contains: query, mode: "insensitive" } },
-          { phone: { contains: query } },
-          ...(phoneDigits.length >= 3 && phoneDigits !== query
-            ? [{ phone: { contains: phoneDigits } }]
-            : []),
-        ],
-      });
-    }
+    const textMatch = query
+      ? await guestTextMatch(query, venueId, (work) => inVenueTransaction(prisma, venueId, work))
+      : null;
+    if (textMatch) conditions.push(textMatch);
 
     // Filter by tags (JSON array contains)
     if (tags && tags.length > 0) {

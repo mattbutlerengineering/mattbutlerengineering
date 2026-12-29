@@ -1,5 +1,6 @@
 import type { TFunction } from "i18next";
 import { GUEST_MESSAGE_MAX_LENGTH } from "@mbe/types";
+import { findByName } from "../../utils/search-text.js";
 import type { FormChatAdapter, FormPatch } from "../form-chat/form-chat-adapter.js";
 import type { FormPatchOutcome } from "../form-chat/form-chat-stream.js";
 import {
@@ -42,8 +43,6 @@ const CHANNELS: readonly BookingChannel[] = ["online", "phone", "waitlist"];
 
 type Data = Record<string, string>;
 
-const sameName = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
-
 /** A `YYYY-MM-DD` that exists on the calendar: 2026-02-31 has the shape but not the day. */
 function isRealDay(value: string): boolean {
   const parsed = new Date(`${value}T00:00:00Z`);
@@ -62,10 +61,7 @@ function whatOf(form: CloseForm, data: Data, services: readonly CloseServiceOpti
   const channels = data.channels === undefined ? null : channelsOf(data.channels);
   const resolved = kind ?? (channels ? "booking" : form.what.kind);
   if (resolved === "service") {
-    const named =
-      data.service === undefined
-        ? undefined
-        : services.find((s) => sameName(s.name, data.service!));
+    const named = data.service === undefined ? undefined : findByName(services, data.service);
     if (named) return { kind: "service", serviceId: named.id };
     return form.what.kind === "service" && data.service === undefined
       ? form.what

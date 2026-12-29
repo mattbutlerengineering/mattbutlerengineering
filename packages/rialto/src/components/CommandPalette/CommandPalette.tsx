@@ -10,6 +10,7 @@ import {
 } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { useMotionPreset } from "../../providers/useMotionPreset";
+import { searchText } from "../../utils/search-text";
 import { useReturnFocus } from "../../hooks/useReturnFocus";
 import { useFocusTrap } from "../../hooks/useFocusTrap";
 import { useEscapeKey } from "../../hooks/useEscapeKey";
@@ -83,7 +84,7 @@ export interface CommandPaletteProps {
 export type CommandMatchRank = 0 | 1 | 2 | 3;
 
 /**
- * Ranks `label` against a non-empty `query`, case-insensitively:
+ * Ranks `label` against a non-empty `query`, ignoring case and accents:
  * - `0` — the label starts with the query
  * - `1` — a later word starts with the query
  * - `2` — the query appears anywhere in the label
@@ -95,9 +96,9 @@ export type CommandMatchRank = 0 | 1 | 2 | 3;
  * `"walk"` does not match `"Waitlist"` at all.
  */
 export function rankCommandMatch(label: string, query: string): CommandMatchRank | null {
-  const q = query.trim().toLowerCase();
+  const q = searchText(query.trim());
   if (!q) return null;
-  const lower = label.toLowerCase();
+  const lower = searchText(label);
   if (lower.startsWith(q)) return 0;
   const words = lower.split(/\s+/).filter(Boolean);
   if (words.slice(1).some((word) => word.startsWith(q))) return 1;

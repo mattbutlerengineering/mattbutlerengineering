@@ -127,10 +127,15 @@ describe("Public slot-alert routes (#12877)", () => {
           guestName: "Alex Rivera",
           guestEmail: "alex@example.com",
           notificationConsentAt: CONSENT_AT,
+          locale: "fr-CA",
         },
       });
 
       expect(res.statusCode).toBe(201);
+      expect(slotAlertService.createAlert).toHaveBeenCalledWith(
+        expect.any(String),
+        expect.objectContaining({ locale: "fr-CA" })
+      );
       const body = res.json() as { data: { manageToken?: string } };
       expect(SlotAlertResponseSchema.safeParse(body.data).success).toBe(true);
       expect(body.data.manageToken).toBe("tok-manage-1");

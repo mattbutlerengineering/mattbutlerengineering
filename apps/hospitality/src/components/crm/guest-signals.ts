@@ -5,21 +5,15 @@
  */
 
 import type { TFunction } from "i18next";
-import { classifyGuestSegment, type GuestRiskScore } from "@mbe/types";
+import { classifyGuestSegment, namesAllergen, type GuestRiskScore } from "@mbe/types";
 import { defaultT } from "../../i18n/default-t.js";
 import { DIETARY_RESTRICTION_OPTIONS } from "./guest-form-schema.js";
-
-/** Substrings that mark a dietary restriction as an allergy (ux.md Screen 1). */
-export const ALLERGY_KEYWORDS: readonly string[] = ["allergy", "nut", "shellfish", "dairy"];
 
 export type GuestSegmentVariant = "accent" | "success" | "neutral";
 export type GuestRiskVariant = "error" | "warning" | "neutral";
 
-/** True when a dietary restriction reads as an allergy (case-insensitive substring match). */
-export function isAllergyTag(tag: string): boolean {
-  const lower = tag.toLowerCase();
-  return ALLERGY_KEYWORDS.some((keyword) => lower.includes(keyword));
-}
+/** True when a dietary restriction reads as an allergy. */
+export const isAllergyTag = namesAllergen;
 
 /** Badge label from the shared segment rule (`classifyGuestSegment` in @mbe/types, also used by the server's segment counts). */
 export function getSegmentLabel(visitCount: number, tags: readonly string[] | null): string {

@@ -18,6 +18,9 @@ function createMockLogger(): FastifyBaseLogger {
 
 function createMockApiClient() {
   return {
+    venues: {
+      get: vi.fn().mockResolvedValue({ id: "v1", currencyCode: "USD" }),
+    },
     menus: {
       list: vi.fn(),
       getById: vi.fn(),
@@ -248,6 +251,48 @@ describe("menu chat tools", () => {
     expect(result).toMatchObject({ error: expect.stringContaining("Dinner, Brunch") });
   });
 
+  describe("names typed without their accents (#14770)", () => {
+    const FRENCH = {
+      ...DINNER,
+      name: "Dîner",
+      sections: [
+        { ...DINNER.sections[0]!, name: "Entrées", items: [item({ name: "Pâté" })] },
+        { ...DINNER.sections[1]!, name: "Desserts", items: [item({ id: "i3", name: "Pate" })] },
+      ],
+    };
+
+    beforeEach(() => {
+      api.menus.list.mockResolvedValue([{ ...MENUS[0], name: "Dîner" }]);
+      api.menus.getById.mockResolvedValue(FRENCH);
+    });
+
+    it("finds the menu, section and item", async () => {
+      await run("set_menu_item_availability", {
+        menu: "diner",
+        item: "pate",
+        section: "entrees",
+        availability: "sold_out",
+      });
+      expect(api.menus.updateItem.mock.calls[0]?.[3]).toBe("i1");
+    });
+
+    it("takes the exact spelling when both are on the menu", async () => {
+      await run("set_menu_item_availability", {
+        menu: "diner",
+        item: "pate",
+        availability: "sold_out",
+      });
+      expect(api.menus.updateItem.mock.calls[0]?.[3]).toBe("i3");
+    });
+
+    it("reorders sections and items", async () => {
+      await run("reorder_menu_items", { menu: "diner", section: "entrees", items: ["pate"] });
+      expect(api.menus.reorderItems).toHaveBeenCalledWith("v1", "m1", "s1", ["i1"]);
+      await run("reorder_menu_sections", { menu: "diner", sections: ["desserts", "entrees"] });
+      expect(api.menus.reorderSections).toHaveBeenCalledWith("v1", "m1", ["s2", "s1"]);
+    });
+  });
+
   describe("set_menu_item_availability", () => {
     it("marks an item sold out, as the menu editor's toggle does", async () => {
       const result = await run("set_menu_item_availability", {
@@ -344,6 +389,40 @@ describe("menu chat tools", () => {
       expect(schema.safeParse({ menu: "Dinner", item: "Burrata", price: "16.1" }).success).toBe(
         true
       );
+    });
+  });
+
+  // Menu prices are minor units of the venue's currency: whole yen for JPY (#14448).
+  describe("a currency without two decimals", () => {
+    beforeEach(() => {
+      api.venues.get.mockResolvedValue({ id: "v1", currencyCode: "JPY" });
+    });
+
+    it("reads a yen price as the yen guests are charged", async () => {
+      const result = await run("get_menu", { menu: "Dinner" });
+
+      expect(result).toMatchObject({
+        sections: [{ items: [{ price: "1450" }, { price: "900" }] }, expect.anything()],
+      });
+    });
+
+    it.each(["1500", "1500.00"])("saves %s as 1500 yen, not 150000", async (price) => {
+      await run("update_menu_item", { menu: "Dinner", item: "Burrata", price });
+
+      expect(api.menus.updateItem).toHaveBeenCalledWith("v1", "m1", "s1", "i1", {
+        priceCents: 1500,
+      });
+    });
+
+    it("changes nothing when the price has decimals the currency lacks", async () => {
+      const result = await run("update_menu_item", {
+        menu: "Dinner",
+        item: "Burrata",
+        price: "15.50",
+      });
+
+      expect(result).toMatchObject({ error: expect.stringMatching(/JPY.*Nothing was changed/) });
+      expect(api.menus.updateItem).not.toHaveBeenCalled();
     });
   });
 

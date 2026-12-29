@@ -8,8 +8,8 @@
 
 /** Configuration for SSE resource limits. */
 export interface SseConnectionConfig {
-  /** Maximum concurrent SSE connections per IP address. */
-  readonly maxConnectionsPerIp: number;
+  /** Maximum concurrent SSE connections per signed-in person. */
+  readonly maxConnectionsPerPerson: number;
   /** Maximum connection lifetime in milliseconds. */
   readonly connectionTimeoutMs: number;
   /** Maximum queued events per connection before dropping oldest. */

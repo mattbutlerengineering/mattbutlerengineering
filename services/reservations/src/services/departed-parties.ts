@@ -2,8 +2,11 @@ import type { Prisma } from "../generated/prisma/index.js";
 import { tableTakenUntil, type ReservationSlim } from "./slot-rules.js";
 
 const MS_PER_MINUTE = 60_000;
-/** How long before its time a party may be seated: the arrivals list offers Seat this early. */
-const SEATED_AHEAD_MS = 90 * MS_PER_MINUTE;
+/**
+ * How long before its time a party may have left. Further ahead, a cleared table more likely means
+ * the wrong booking was seated, and must not give away a table held for later.
+ */
+const LEFT_AHEAD_MS = 90 * MS_PER_MINUTE;
 /** How far back the history is read: well past the longest sitting. */
 const HISTORY_MS = 24 * 60 * MS_PER_MINUTE;
 
@@ -34,8 +37,11 @@ export interface Sitting {
   seated: string[];
 }
 
+export const mayHaveLeft = (booking: Pick<SittingBooking, "startTime">, now: Date): boolean =>
+  booking.startTime.getTime() <= now.getTime() + LEFT_AHEAD_MS;
+
 /**
- * What the table history says of the bookings under way. A booking keeps its planned times when
+ * What the table history says of bookings that have not ended. A booking keeps its planned times when
  * guests come or leave early, so this reads instead whether the party was seated at the table for
  * this booking and whether the table is still in use. Seating the table again, as after a clear by
  * mistake, takes a departure back. Bookings the history says nothing about are left out.
@@ -47,8 +53,9 @@ export async function sittingsOf<T extends SittingBooking>(
   bookings: readonly T[],
   known?: readonly { id: string; status: string }[]
 ): Promise<Map<T, Sitting>> {
-  const latestStart = now.getTime() + SEATED_AHEAD_MS;
-  const underway = bookings.filter((b) => b.endTime > now && b.startTime.getTime() <= latestStart);
+  const underway = bookings.filter(
+    (b) => b.endTime > now && b.startTime.getTime() <= now.getTime() + HISTORY_MS
+  );
   if (underway.length === 0) return new Map();
 
   const tableIds = [...new Set(underway.flatMap(tablesOf))];
@@ -82,6 +89,7 @@ export async function sittingsOf<T extends SittingBooking>(
     if (!sat) return { at: null, isSeated: false };
     const cleared = here.find((e) => e.toStatus === "DIRTY" && e.createdAt >= sat.createdAt);
     if (inUse.has(tableId)) return { at: null, isSeated: !cleared };
+    if (!mayHaveLeft(booking, now)) return { at: null, isSeated: false };
     return { at: cleared?.createdAt ?? now, isSeated: false };
   };
 
@@ -103,9 +111,14 @@ export async function sittingsOf<T extends SittingBooking>(
 
 /** The bookings under way whose party sat down and has left some or all of its tables (#14357). */
 export async function departuresOf<T extends SittingBooking>(
-  ...args: Parameters<typeof sittingsOf<T>>
+  db: DeparturesClient,
+  venueId: string,
+  now: Date,
+  bookings: readonly T[],
+  known?: readonly { id: string; status: string }[]
 ): Promise<Map<T, Departure>> {
-  const sittings = await sittingsOf<T>(...args);
+  const started = bookings.filter((booking) => mayHaveLeft(booking, now));
+  const sittings = await sittingsOf(db, venueId, now, started, known);
   return new Map(
     [...sittings].flatMap(([booking, { departure }]) =>
       departure ? [[booking, departure] as const] : []

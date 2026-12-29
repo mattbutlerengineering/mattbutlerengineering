@@ -388,6 +388,7 @@ describe("ChangeBookingDialog", () => {
     ["SLOT_UNAVAILABLE", /original booking is unchanged/i],
     ["HOLD_EXPIRED", /hold expired/i],
     ["PARTY_SIZE_DEPOSIT_HELD", /deposit/i],
+    ["DEPOSIT_WOULD_EXPIRE", /deposit.*(contact|cancel)/i],
     ["MODIFICATION_CUTOFF", /too close/i],
     ["PARTY_SIZE_CHANGE_TOO_LARGE", /too large/i],
   ])("shows a distinct message for %s", async (code, pattern) => {
@@ -399,18 +400,20 @@ describe("ChangeBookingDialog", () => {
     expect(alert.textContent).toMatch(pattern);
   });
 
-  it.each(["PARTY_SIZE_DEPOSIT_HELD", "PARTY_SIZE_CHANGE_TOO_LARGE", "MODIFICATION_CUTOFF"])(
-    "offers a tel: link to the venue for %s when the venue has a phone",
-    async (code) => {
-      mockModifyManaged.mockRejectedValueOnce(problem(409, code));
-      setup({ venue: { ...venue, phone: "+1 555 0100" } });
-      await pickSlot();
-      fireEvent.click(await screen.findByRole("button", { name: /confirm change/i }));
-      const alert = await screen.findByRole("alert");
-      const link = within(alert).getByRole("link", { name: /\+1 555 0100/ });
-      expect(link.getAttribute("href")).toBe("tel:+1 555 0100");
-    }
-  );
+  it.each([
+    "PARTY_SIZE_DEPOSIT_HELD",
+    "DEPOSIT_WOULD_EXPIRE",
+    "PARTY_SIZE_CHANGE_TOO_LARGE",
+    "MODIFICATION_CUTOFF",
+  ])("offers a tel: link to the venue for %s when the venue has a phone", async (code) => {
+    mockModifyManaged.mockRejectedValueOnce(problem(409, code));
+    setup({ venue: { ...venue, phone: "+1 555 0100" } });
+    await pickSlot();
+    fireEvent.click(await screen.findByRole("button", { name: /confirm change/i }));
+    const alert = await screen.findByRole("alert");
+    const link = within(alert).getByRole("link", { name: /\+1 555 0100/ });
+    expect(link.getAttribute("href")).toBe("tel:+1 555 0100");
+  });
 
   it("shows no contact link when the venue has no phone", async () => {
     mockModifyManaged.mockRejectedValueOnce(problem(409, "PARTY_SIZE_DEPOSIT_HELD"));

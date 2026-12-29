@@ -20,6 +20,7 @@ import type {
 import {
   NO_REPLAY,
   NO_VENUE,
+  calledBy,
   failureLog,
   localTimeIn,
   readFailure,
@@ -237,18 +238,18 @@ export function describeTonightRule(
   return { change, ...stopTimes(block.window) };
 }
 
-/** `service` as a venue service id, by exact then case-insensitive name. */
+/** `service` as a venue service id, by exact name, then whatever its case or accents. */
 export function resolveService(
   config: Pick<AvailabilityConfigV2, "venueServices">,
   name: string
 ): { id: string } | { error: string } {
   const live = config.venueServices.filter((s) => !s.archivedAt);
-  const steps: ReadonlyArray<(s: (typeof live)[number]) => boolean> = [
-    (s) => s.name === name.trim(),
-    (s) => s.name.toLowerCase() === name.trim().toLowerCase(),
+  const steps = [
+    () => live.filter((s) => s.name === name.trim()),
+    () => calledBy(name, live, (s) => s.name),
   ];
   for (const matches of steps) {
-    const found = live.filter(matches);
+    const found = matches();
     if (found.length === 1) return { id: found[0]!.id };
     if (found.length > 1) return { error: `More than one service is called ${name}. Ask which.` };
   }

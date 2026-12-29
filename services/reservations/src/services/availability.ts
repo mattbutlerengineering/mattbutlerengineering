@@ -8,6 +8,7 @@ import type {
   DateAvailability,
   AvailabilityClosure,
   BookingPaused,
+  PublicOpenHours,
   TimeWaitlistEligibleSlot,
 } from "@mbe/types";
 import {
@@ -23,11 +24,13 @@ import {
   type BookingSnapshotV2,
   type ResolvedCombinationMatch,
   type Slot,
+  turnMinutesAtV2,
 } from "@mbe/availability";
 import type { Table } from "../generated/prisma/index.js";
 import { prisma } from "./database.js";
 import { loadTaken } from "./departed-parties.js";
 import { bookableTableWhere } from "./bookable-tables.js";
+import { withHeldTable, type HeldTable } from "./own-table.js";
 import {
   selectBestTable,
   filterSuitableTables,
@@ -44,7 +47,12 @@ import {
   type LoadedSnapshot,
   type SnapshotLogger,
 } from "./availability-snapshot.js";
-import { allDayClosureV2, dayNoticesV2 } from "./availability-notices.js";
+import {
+  allDayClosureV2,
+  dayNoticesV2,
+  isWaitlistPaused,
+  openHoursV2,
+} from "./availability-notices.js";
 import { partySizeBoundsBySlot, slotKey } from "./slot-party-sizes.js";
 import { computeWaitlistEligibleTimes } from "./time-waitlist-eligibility.js";
 
@@ -73,8 +81,22 @@ export interface ListingOptions {
   partySizeBounds?: boolean;
   /** Preferred floor-plan section; strictly filters table fit to this section (#10485). */
   sectionId?: string;
-  /** The booking its guest is changing (#14304): it must not take times or covers from itself. */
+  /** The booking being changed, by its guest (#14304) or by staff (#14525): it must not take times or covers from itself. */
   excludeReservationId?: string;
+  /**
+   * With `excludeReservationId`: staff are moving it, so its own table goes on taking its party
+   * (#14523). A guest's change is held like a new booking, which must fit.
+   */
+  staffMove?: boolean;
+}
+
+/** The one table a booking holds; null for a joined party, which is judged in full. */
+async function heldTableOf(venueId: string, reservationId: string): Promise<HeldTable | null> {
+  const booking = await prisma.reservation.findFirst({
+    where: { id: reservationId, venueId },
+    select: { tableId: true, partySize: true, combinationId: true },
+  });
+  return booking && !booking.combinationId ? booking : null;
 }
 
 /** One date for the guest: its slots plus what to tell them when there are none. */
@@ -85,6 +107,8 @@ export interface DayAvailability {
   bookingPaused?: BookingPaused;
   /** Full seatings eligible for the time-based waitlist (`no_table` or `pacing`, waitlist open; ADR-042). */
   waitlistTimes?: TimeWaitlistEligibleSlot[];
+  /** Staff paused the date's waitlist, so a walk-in cannot join it (#14447). */
+  waitlistPaused?: boolean;
   /**
    * Engine-internal, for the Lost Demand Ledger (#9621); the public route strips it.
    * `hasSeatings`: the venue runs online seatings that date. `refusals`: those it refused.
@@ -97,6 +121,7 @@ async function loadOrNull(
   fromDate: string,
   toDate: string,
   now: Date,
+  partySize: number,
   options: ListingOptions
 ): Promise<LoadedSnapshot | null> {
   try {
@@ -105,10 +130,12 @@ async function loadOrNull(
     });
     const { excludeReservationId } = options;
     if (!excludeReservationId) return loaded;
-    const snapshot = {
+    const held = options.staffMove ? await heldTableOf(venueId, excludeReservationId) : null;
+    const others = {
       ...loaded.snapshot,
       reservations: loaded.snapshot.reservations.filter((r) => r.id !== excludeReservationId),
     };
+    const snapshot = withHeldTable(others, held, partySize);
     return { ...loaded, snapshot, snapshotV2: snapshot };
   } catch (error) {
     if (error instanceof VenueNotFoundError) return null;
@@ -295,7 +322,7 @@ async function getDayAvailability(
   options: ListingOptions = {}
 ): Promise<DayAvailability> {
   const now = new Date();
-  const loaded = await loadOrNull(venueId, date, date, now, options);
+  const loaded = await loadOrNull(venueId, date, date, now, partySize, options);
   if (!loaded) return { slots: [] };
   const timed = withTimedLoaded(loaded, partySize, durationOverride);
   const { demandSlots, offered, seatingCount } = listDay(
@@ -360,6 +387,7 @@ async function getDayAvailability(
     slots: offered.map((slot) => toTimeSlot(slot, names, bounds)),
     ...notices,
     ...(waitlistTimes.length > 0 ? { waitlistTimes } : {}),
+    ...(isWaitlistPaused(loaded.snapshot, date, now) ? { waitlistPaused: true } : {}),
     demand: { hasSeatings: demandSlots.length > 0, refusals },
   };
 }
@@ -410,7 +438,9 @@ async function getAvailableDates(
   const dates = rangeDates(startDate, endDate);
   const lastDate = dates.at(-1);
   const now = new Date();
-  const loaded = lastDate ? await loadOrNull(venueId, startDate, lastDate, now, options) : null;
+  const loaded = lastDate
+    ? await loadOrNull(venueId, startDate, lastDate, now, partySize, options)
+    : null;
   if (!loaded) return dates.map((date) => ({ date, hasAvailability: false, slotCount: 0 }));
 
   return dates.map((date) => {
@@ -444,7 +474,9 @@ async function getClosedDates(
   const dates = rangeDates(startDate, endDate);
   const lastDate = dates.at(-1);
   const now = new Date();
-  const loaded = lastDate ? await loadOrNull(venueId, startDate, lastDate, now, options) : null;
+  const loaded = lastDate
+    ? await loadOrNull(venueId, startDate, lastDate, now, partySize, options)
+    : null;
   if (!loaded) return [];
 
   return dates.flatMap((date) => {
@@ -452,6 +484,26 @@ async function getClosedDates(
       listSlotsV2(dayView(loaded.snapshot, date), date, partySize, "online", now).length;
     const closure = listedClosure(loaded, date, seatingCount);
     return closure ? [{ date, closure }] : [];
+  });
+}
+
+/** The hours the venue really keeps on each date of a range; a shut date has no windows (#14540). */
+async function getOpenHours(
+  venueId: string,
+  startDate: string,
+  endDate: string,
+  options: Pick<ListingOptions, "logger"> = {}
+): Promise<PublicOpenHours[]> {
+  const dates = rangeDates(startDate, endDate);
+  const lastDate = dates.at(-1);
+  const loaded = lastDate
+    ? await loadOrNull(venueId, startDate, lastDate, new Date(), 1, options)
+    : null;
+  if (!loaded) return [];
+
+  return dates.flatMap((date) => {
+    const windows = openHoursV2(loaded.snapshot, date, loaded.unconfigured);
+    return windows ? [{ date, windows: [...windows] }] : [];
   });
 }
 
@@ -473,7 +525,7 @@ async function findBestTable(
   const conflicts = await fetchConflictData(venueId, date, excludeSessionId);
   const reservations = conflicts.reservations.filter((r) => r.id !== excludeReservationId);
   const { holds } = conflicts;
-  const loaded = await loadOrNull(venueId, addDays(date, -1), date, new Date(), {});
+  const loaded = await loadOrNull(venueId, addDays(date, -1), date, new Date(), partySize, {});
   // A hold must not pick a table the gate would refuse: one a venue block covers, or one
   // still inside its service's buffer after the booking before it.
   const blocked = loaded ? blockedTableIdsAtV2(loaded.snapshot, startTime) : new Set<string>();
@@ -529,7 +581,7 @@ async function findBestCombination(
   excludeReservationId?: string
 ): Promise<ResolvedCombinationMatch | null> {
   const now = new Date();
-  const loaded = await loadOrNull(venueId, addDays(date, -1), date, now, {
+  const loaded = await loadOrNull(venueId, addDays(date, -1), date, now, partySize, {
     excludeReservationId,
   });
   const rawSnap = loaded?.snapshot;
@@ -645,12 +697,29 @@ export async function fetchConflictData(
 }
 
 // availabilityService only contains IO methods — pure rules live in slot-rules.ts.
+/**
+ * Minutes an online booking of this party starting at `start` lasts: the length its time was
+ * offered with, so the service's own turn times count too (#14742).
+ */
+async function turnMinutes(
+  venue: { id: string; ianaTimezone: string },
+  start: Date,
+  partySize: number,
+  now: Date
+): Promise<number> {
+  const day = localDateTimeOf(start, venue.ianaTimezone).date;
+  const { snapshotV2 } = await loadAvailabilitySnapshot(venue.id, addDays(day, -1), day, now);
+  return turnMinutesAtV2(snapshotV2, start, partySize);
+}
+
 export const availabilityService = {
   generateTimeSlots,
   getDayAvailability,
   getAvailableDates,
   getClosedDates,
+  getOpenHours,
   findBestTable,
   findBestCombination,
   fetchConflictData,
+  turnMinutes,
 };

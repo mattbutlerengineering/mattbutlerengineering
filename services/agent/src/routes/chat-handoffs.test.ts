@@ -60,6 +60,19 @@ describe("chatHandoffRoutes (#12606, #12857)", () => {
     await app.close();
   });
 
+  it.each([
+    { method: "GET", url: BASE, payload: undefined },
+    { method: "POST", url: BASE, payload: {} },
+    { method: "PATCH", url: `${BASE}/ho_1`, payload: {} },
+  ] as const)(
+    "answers 401, not 400, to an unauthenticated $method with invalid input (#14670)",
+    async ({ method, url, payload }) => {
+      currentUserId = undefined;
+      const res = await app.inject({ method, url, ...(payload ? { payload } : {}) });
+      expect(res.statusCode).toBe(401);
+    }
+  );
+
   it("returns 401 unauthenticated and bare 404 for inaccessible venue", async () => {
     currentUserId = undefined;
     expect((await app.inject({ method: "GET", url: `${BASE}?venueId=venue-1` })).statusCode).toBe(

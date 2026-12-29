@@ -114,33 +114,36 @@ function createDeps(overrides: Partial<PublicGuestBotDeps> = {}) {
         },
       ],
     })),
-    fetchPublicMenus: vi.fn(async () => [
-      {
-        id: "menu-1",
-        name: "Dinner",
-        slug: "dinner",
-        description: "Evening dishes",
-        displayOrder: 0,
-        currencyCode: "USD",
-        sections: [
-          {
-            id: "s-1",
-            name: "Pasta",
-            displayOrder: 0,
-            items: [
-              {
-                id: "i-1",
-                name: "Gluten-Free Rigatoni",
-                description: "House-made gluten-free pasta with tomato basil.",
-                priceCents: 2400,
-                status: "AVAILABLE" as const,
-                displayOrder: 0,
-              },
-            ],
-          },
-        ],
-      },
-    ]),
+    fetchPublicMenus: vi.fn(async () => ({
+      leftOut: [],
+      menus: [
+        {
+          id: "menu-1",
+          name: "Dinner",
+          slug: "dinner",
+          description: "Evening dishes",
+          displayOrder: 0,
+          currencyCode: "USD",
+          sections: [
+            {
+              id: "s-1",
+              name: "Pasta",
+              displayOrder: 0,
+              items: [
+                {
+                  id: "i-1",
+                  name: "Gluten-Free Rigatoni",
+                  description: "House-made gluten-free pasta with tomato basil.",
+                  priceCents: 2400,
+                  status: "AVAILABLE" as const,
+                  displayOrder: 0,
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    })),
     generateTextFn,
     ...overrides,
   };
@@ -410,6 +413,9 @@ describe("POST /api/gen/public/venues/:slug/bot (#12949)", () => {
       const menuRes = await tools.list_public_menus!.execute({});
       expect(JSON.stringify(menuRes)).toContain("Gluten-Free Rigatoni");
       expect(JSON.stringify(menuRes)).toContain("mbe-data-");
+      // The price as guests read it: a bare "cents" count is 100 times out in yen (#14597).
+      expect(String(menuRes)).toContain('"price":"24.00"');
+      expect(String(menuRes)).not.toContain("priceCents");
       return {
         text: "We offer Gluten-Free Rigatoni on our Dinner menu.",
         usage: { inputTokens: 300, outputTokens: 60 },
@@ -585,17 +591,20 @@ describe("POST /api/gen/public/venues/:slug/bot (#12949)", () => {
       status: "AVAILABLE" as const,
       displayOrder: i,
     }));
-    vi.mocked(deps.fetchPublicMenus!).mockResolvedValueOnce([
-      {
-        id: "menu-big",
-        name: "Big Menu",
-        slug: "big",
-        description: null,
-        displayOrder: 0,
-        currencyCode: "USD",
-        sections: [{ id: "s-big", name: "All", displayOrder: 0, items: hugeItems }],
-      },
-    ]);
+    vi.mocked(deps.fetchPublicMenus!).mockResolvedValueOnce({
+      leftOut: [],
+      menus: [
+        {
+          id: "menu-big",
+          name: "Big Menu",
+          slug: "big",
+          description: null,
+          displayOrder: 0,
+          currencyCode: "USD",
+          sections: [{ id: "s-big", name: "All", displayOrder: 0, items: hugeItems }],
+        },
+      ],
+    });
 
     generateTextFn.mockImplementationOnce(async (args: Record<string, unknown>) => {
       const tools = args.tools as Record<
@@ -671,6 +680,19 @@ describe("POST /api/gen/public/venues/:slug/bot (#12949)", () => {
       "Je suis céliaque.",
       "Avez-vous un plat végétalien sans arachides ?",
       "J'ai une intolérance au lactose.",
+      // The allergens guest profiles know (#14623).
+      "Does the soup have shrimp?",
+      "Is there mustard in the dressing?",
+      "Any almonds in the cake?",
+      "¿El mole lleva almendras?",
+      "¿Lleva leche o pescado?",
+      "Avez-vous des plats végétariens ?",
+      "Il y a des crevettes dans la salade ?",
+      // Allergens inside a longer word, and short names for a diet.
+      "Is there buttermilk in the pancakes?",
+      "Is the bread wholewheat?",
+      "Do your wines have metabisulfites?",
+      "Do you have veggie options?",
     ];
     for (const content of prompts) {
       const res = await app.inject({
@@ -696,6 +718,28 @@ describe("POST /api/gen/public/venues/:slug/bot (#12949)", () => {
     expect(
       (normalRes.json() as { allergenDisclaimer: string | null }).allergenDisclaimer
     ).toBeNull();
+  });
+
+  it.each([
+    ["es-MX", "Confirma cualquier alergia grave"],
+    ["fr-CA", "Veuillez confirmer toute allergie grave"],
+    ["en-GB", "Please confirm any severe allergies"],
+    ["de-DE", "Please confirm any severe allergies"],
+    ["constructor", "Please confirm any severe allergies"],
+  ])("gives the allergy reminder in the language of a %s page (#14625)", async (locale, start) => {
+    const res = await app.inject({
+      method: "POST",
+      url: BOT_URL("the-oak"),
+      payload: { locale, messages: [{ role: "user", content: "gluten?" }] },
+    });
+    expect(res.statusCode).toBe(200);
+    const body = res.json();
+    expect(body.allergenDisclaimer.startsWith(start)).toBe(true);
+    expect(body.reply.endsWith(body.allergenDisclaimer)).toBe(true);
+    // The model is told the same words, or the reply would carry the reminder in two languages.
+    const args = generateTextFn.mock.calls.at(-1)?.[0] as { system: string };
+    expect(args.system).toContain("`incomplete`");
+    expect(args.system).toContain(body.allergenDisclaimer);
   });
 
   it("returns 502 instead of 200 empty reply when the model produces no text", async () => {
@@ -754,6 +798,7 @@ describe("default upstream fetchers for publicGuestBotRoutes (#12949)", () => {
   });
 
   it("uses default fetchers, preserves closure/bookingPaused/offers/waitlistTimes, and caps menus at 3", async () => {
+    let failMenu = true;
     fetchMock.mockImplementation((input: string | URL | Request) => {
       const url = String(input);
       if (url.includes("/api/v1/venues/by-slug/")) {
@@ -822,6 +867,10 @@ describe("default upstream fetchers for publicGuestBotRoutes (#12949)", () => {
       }
       if (url.includes("/menus/")) {
         const slug = url.split("/menus/")[1];
+        if (slug === "m2" && failMenu) {
+          failMenu = false;
+          return Promise.resolve(new Response("busy", { status: 503 }));
+        }
         return Promise.resolve(
           new Response(
             JSON.stringify({
@@ -856,7 +905,10 @@ describe("default upstream fetchers for publicGuestBotRoutes (#12949)", () => {
       const menusText = String(await tools.list_public_menus!.execute({}));
       expect(menusText).toContain("M1");
       expect(menusText).toContain("M3");
-      expect(menusText).not.toContain("M4");
+      expect(menusText).toContain('"menusNotShown":["M2","M4"]');
+      // The failed menu is read again, not remembered as missing.
+      const secondText = String(await tools.list_public_menus!.execute({}));
+      expect(secondText).toContain('"menusNotShown":["M4"]');
 
       return {
         text: "We are closed for the holiday.",

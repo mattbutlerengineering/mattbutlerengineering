@@ -12,6 +12,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { Lock, X } from "lucide-react";
 import { useMotionPreset } from "../../providers/useMotionPreset";
 import { cn } from "../../utils/class-composer";
+import { searchText } from "../../utils/search-text";
 import { useCombobox } from "../../hooks/useCombobox";
 import { useField } from "../../hooks/useField";
 import { useFloatingPortal } from "../../hooks/useFloatingPortal";
@@ -228,7 +229,7 @@ export const Combobox = forwardRef<HTMLInputElement, ComboboxProps>(
     const visible = useMemo(
       () =>
         filter && query
-          ? options.filter((o) => o.label.toLowerCase().includes(query.toLowerCase()))
+          ? options.filter((o) => searchText(o.label).includes(searchText(query)))
           : options,
       [filter, query, options]
     );

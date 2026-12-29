@@ -18,8 +18,10 @@ const LATE_WINDOW_MS = 45 * 60_000;
 const NO_TABLES: readonly Table[] = [];
 
 export interface HostStandPanelProps {
-  waitlist: readonly WaitlistEntry[];
-  reservations: readonly Reservation[];
+  /** Undefined while not known: the read failed. */
+  waitlist: readonly WaitlistEntry[] | undefined;
+  /** Undefined while not known: the read failed. */
+  reservations: readonly Reservation[] | undefined;
   /** The page's minute clock; arrivals are the 90 minutes after it, and late parties. */
   now: Date;
   /** Primary press on a waiting party arms a seat drag (it starts once the pointer moves). Omitted = rows are read-only. */
@@ -62,7 +64,7 @@ export function HostStandPanel({
 
   const waiting = useMemo(
     () =>
-      waitlist
+      (waitlist ?? [])
         .filter((entry) => entry.status === "waiting" || entry.status === "notified")
         .sort((a, b) => a.position - b.position),
     [waitlist]
@@ -72,7 +74,7 @@ export function HostStandPanel({
   const to = from + ARRIVAL_WINDOW_MS;
   const arrivals = useMemo(
     () =>
-      reservations
+      (reservations ?? [])
         .filter((r) => r.status === "CONFIRMED" || r.status === "PENDING")
         .filter((r) => {
           const at = Date.parse(r.startTime);
@@ -85,7 +87,7 @@ export function HostStandPanel({
           if (r.seatedTableIds?.length) return false;
           // An occupied table belongs to the booking that starts nearest to when it was taken.
           const takenAt = Date.parse(table?.updatedAt ?? r.startTime);
-          return reservations.some(
+          return (reservations ?? []).some(
             (before) =>
               (before.status === "CONFIRMED" || before.status === "COMPLETED") &&
               (before.tableId === r.tableId || before.combinedTableIds?.includes(r.tableId)) &&
@@ -126,7 +128,9 @@ export function HostStandPanel({
         <ul className={styles.rows} data-testid="host-stand-waitlist">
           {waiting.length === 0 && (
             <li className={styles.empty}>
-              <Text color="secondary">{t("hostStand.panel.waitlistEmpty")}</Text>
+              <Text color="secondary">
+                {t(waitlist ? "hostStand.panel.waitlistEmpty" : "waitlist.loadFailed")}
+              </Text>
             </li>
           )}
           {waiting.map((entry) => (
@@ -198,7 +202,9 @@ export function HostStandPanel({
         <ul className={styles.rows} data-testid="host-stand-arrivals">
           {arrivals.length === 0 && (
             <li className={styles.empty}>
-              <Text color="secondary">{t("hostStand.panel.arrivalsEmpty")}</Text>
+              <Text color="secondary">
+                {t(reservations ? "hostStand.panel.arrivalsEmpty" : "reservations.loadFailed")}
+              </Text>
             </li>
           )}
           {arrivals.map((r) => {

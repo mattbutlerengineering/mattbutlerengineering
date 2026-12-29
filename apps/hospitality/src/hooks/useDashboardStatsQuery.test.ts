@@ -175,6 +175,11 @@ describe("computeWaitlistStats", () => {
     expect(stats.longestWaitMinutes).toBe(35);
   });
 
+  it("does not call an unknown wait a wait of zero (#14663)", () => {
+    const stats = computeWaitlistStats([makeWaitlistEntry({ estimatedWaitMinutes: null })]);
+    expect(stats).toEqual({ waitlistCount: 1, longestWaitMinutes: null });
+  });
+
   it("ignores entries with no estimate when finding the longest wait", () => {
     const entries = [
       makeWaitlistEntry({ id: "wl-1", estimatedWaitMinutes: null }),
@@ -210,7 +215,7 @@ function makeDeposit(overrides: Partial<Deposit> = {}): Deposit {
 
 describe("computeDepositStats", () => {
   it("returns fallback stats for empty deposits list", () => {
-    const stats = computeDepositStats([]);
+    const stats = computeDepositStats([], []);
     expect(stats.depositAtRiskCount).toBe(0);
     expect(stats.noShowExposureCents).toBe(0);
   });
@@ -226,7 +231,7 @@ describe("computeDepositStats", () => {
       makeDeposit({ id: "d7", status: "uncollectable" }),
     ];
 
-    const stats = computeDepositStats(deposits);
+    const stats = computeDepositStats(deposits, [makeReservation()]);
     expect(stats.depositAtRiskCount).toBe(2);
   });
 
@@ -237,7 +242,7 @@ describe("computeDepositStats", () => {
       makeDeposit({ id: "d3", status: "pending" }),
     ];
 
-    const stats = computeDepositStats(deposits);
+    const stats = computeDepositStats(deposits, [makeReservation()]);
     expect(stats.depositAtRiskCount).toBe(3);
   });
 
@@ -249,7 +254,7 @@ describe("computeDepositStats", () => {
       makeDeposit({ id: "d4", status: "applied", amountCents: 1000 }),
     ];
 
-    const stats = computeDepositStats(deposits);
+    const stats = computeDepositStats(deposits, [makeReservation()]);
     expect(stats.noShowExposureCents).toBe(5000);
   });
 
@@ -259,7 +264,29 @@ describe("computeDepositStats", () => {
       makeDeposit({ id: "d2", status: "forfeited", amountCents: 2500 }),
     ];
 
-    const stats = computeDepositStats(deposits);
+    const stats = computeDepositStats(deposits, [makeReservation()]);
     expect(stats.noShowExposureCents).toBe(4000);
+  });
+
+  it("leaves out an unpaid deposit whose booking is no longer on", () => {
+    const reservations = [
+      makeReservation({ id: "on", status: "PENDING" }),
+      makeReservation({ id: "cancelled", status: "CANCELLED" }),
+      makeReservation({ id: "no-show", status: "NO_SHOW" }),
+    ];
+    const deposits = reservations.map((r) =>
+      makeDeposit({ id: `d-${r.id}`, reservationId: r.id, status: "pending" })
+    );
+
+    expect(computeDepositStats(deposits, reservations).depositAtRiskCount).toBe(1);
+  });
+
+  it("still counts a held deposit after its booking is cancelled", () => {
+    const stats = computeDepositStats(
+      [makeDeposit({ status: "held" })],
+      [makeReservation({ status: "CANCELLED" })]
+    );
+
+    expect(stats.depositAtRiskCount).toBe(1);
   });
 });

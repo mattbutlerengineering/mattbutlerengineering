@@ -20,7 +20,7 @@ import {
   withProposalContext,
   type DescribeProposal,
 } from "./gen-proposal-context.js";
-import { reservationChanges } from "./gen-reservation-changes.js";
+import { movesTime, reservationChanges } from "./gen-reservation-changes.js";
 import { createAvailabilityTools } from "./gen-agent-availability-tools.js";
 import { createExplainAvailabilityTools } from "./gen-agent-explain-availability-tool.js";
 import { createBriefingTools } from "./gen-agent-briefing-tools.js";
@@ -62,7 +62,7 @@ import {
 import { runWrite } from "./gen-write-outcome.js";
 import { withUndoReport, withUndoSnapshot, type UndoSource } from "./gen-undo-window.js";
 import type { UndoTokenStore } from "../lib/gen-undo-store.js";
-import { currentServiceDayOf, listDayReservations } from "../lib/tonight.js";
+import { currentServiceDayOf, listDayReservations, serviceDaysOf } from "../lib/tonight.js";
 import type { TableStatus } from "@mbe/types";
 import type { RunOnce } from "./gen-confirmed-runs.js";
 
@@ -272,7 +272,7 @@ export function localToInstant(
   }
 }
 
-const UNREADABLE_TIME =
+export const UNREADABLE_TIME =
   "The date or time can't be read. Use a real date as YYYY-MM-DD and a 24-hour time as HH:MM.";
 
 /** The day after a YYYY-MM-DD date, or undefined when it isn't one. */
@@ -287,7 +287,7 @@ function nextDay(date: string): string | undefined {
  * ISO start and end for a booking given venue-local `HH:mm` times; an end at or
  * before the start is the next day. Undefined when any part is unreadable.
  */
-function reservationWindow(
+export function reservationWindow(
   date: string,
   startTime: string,
   endTime: string,
@@ -345,7 +345,7 @@ type SoftLimit = Extract<BookingVerdict, { kind: "soft" }>["limits"][number];
 
 /** What each soft limit means, in the words the model should relay. */
 const SOFT_LIMIT_MEANINGS: Record<SoftLimit, string> = {
-  party_size: "the party is larger than the venue's maximum party size",
+  party_size: "the party is smaller or larger than this service or the venue takes",
   pacing: "too many covers already start in this time window",
   after_last_seating: "the time is after the service's last seating",
 };
@@ -635,8 +635,7 @@ export function createAgentTools(
             ...(name ? { guestName: name } : {}),
             limit: LOOKUP_LIMIT,
           });
-          const needle = name?.toLowerCase();
-          if (!needle)
+          if (!name)
             return maybeStash("lookup_reservation", { reservations: toLocal(venueList.data) });
           // The list is paginated, so a name filter over it alone misses most
           // of a busy venue: resolve the guest first, then list their bookings.
@@ -651,9 +650,8 @@ export function createAgentTools(
               })
             )
           );
-          // Walk-ins can carry a name with no guest profile; match those by name.
-          const byName = venueList.data.filter((r) => r.guestName?.toLowerCase().includes(needle));
-          const merged = [...byGuest.flatMap((page) => page.data), ...byName];
+          // Walk-ins can carry a name with no guest profile; the venue list matched those by name.
+          const merged = [...byGuest.flatMap((page) => page.data), ...venueList.data];
           const reservations = merged.filter(
             (r, i) => merged.findIndex((other) => other.id === r.id) === i
           );
@@ -838,10 +836,11 @@ export function createAgentTools(
               }
             }
             if (!window) return { error: UNREADABLE_TIME };
+            const serviceDayOf = await serviceDaysOf(api, venueId, timeZone);
             steps.sending("lookup_reservation");
             const reservation = await api.reservations.create({
               guestName,
-              date,
+              date: serviceDayOf(window.start) ?? date,
               startTime: window.start,
               endTime: window.end,
               partySize,
@@ -887,7 +886,8 @@ export function createAgentTools(
               updates,
               timeZone,
               reservationWindow,
-              UNREADABLE_TIME
+              UNREADABLE_TIME,
+              movesTime(updates) ? await serviceDaysOf(api, venueId, timeZone) : undefined
             );
             if ("error" in changes) return changes;
             const prior = found.reservation;
@@ -905,14 +905,24 @@ export function createAgentTools(
             if ("startTime" in changes.update) previous["startTime"] = prior.startTime;
             if ("endTime" in changes.update) previous["endTime"] = prior.endTime;
             if ("partySize" in changes.update) previous["partySize"] = prior.partySize;
-            if ("tableId" in changes.update) previous["tableId"] = prior.tableId;
+            if ("tableId" in changes.update) {
+              previous["tableId"] = prior.tableId;
+              if (prior.combinationId) previous["combinationId"] = prior.combinationId;
+            }
             if ("notes" in changes.update) previous["notes"] = prior.notes ?? "";
             steps.sending("lookup_reservation");
             const reservation = await api.reservations.update(reservationId, changes.update);
+            const after: Readonly<Record<string, unknown>> = { ...reservation };
+            const written = {
+              status: after["status"],
+              ...Object.fromEntries(Object.keys(previous).map((field) => [field, after[field]])),
+              // Putting a table back also drops a join, so a later join must be seen.
+              ...("tableId" in previous ? { combinationId: after["combinationId"] ?? null } : {}),
+            };
             return Object.keys(previous).length > 0
               ? withUndoSnapshot(
                   { reservation },
-                  { kind: "modify_reservation", reservationId, previous }
+                  { kind: "modify_reservation", reservationId, previous, written }
                 )
               : { reservation };
           }
@@ -992,6 +1002,7 @@ export function createAgentTools(
                     tableId: table.id,
                     previousStatus,
                     newStatus,
+                    writtenAt: updated.updatedAt,
                   }
                 )
               : { table: updated };

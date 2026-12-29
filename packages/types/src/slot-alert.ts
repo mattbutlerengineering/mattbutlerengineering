@@ -17,6 +17,8 @@ export interface CreateSlotAlertBody {
   guestEmail?: string;
   /** ISO 8601 timestamp recording explicit guest consent to receive opening notifications (#13626). */
   notificationConsentAt: string;
+  /** The form's locale tag: the language of the guest's later notices. Unsupported tags read as en-US. */
+  locale?: string;
 }
 
 /** Public response data for `POST /public/v1/venues/:slug/slot-alerts` (no guest PII). */

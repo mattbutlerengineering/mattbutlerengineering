@@ -32,7 +32,7 @@ vi.mock("../floor-plan/FloorPlanCanvas", () => ({
     selectedTableId,
     readOnly,
   }: {
-    tables: Array<{ id: string; name: string }>;
+    tables: Array<{ id: string; name: string; maxCovers: number | null }>;
     tableStatuses: Map<string, string>;
     onTableSelect: (id: string | null) => void;
     selectedTableId: string | null;
@@ -46,6 +46,7 @@ vi.mock("../floor-plan/FloorPlanCanvas", () => ({
             key={t.id}
             type="button"
             data-status={tableStatuses.get(t.id)}
+            data-most={t.maxCovers}
             onClick={() => onTableSelect(t.id)}
           >
             map:{t.name}
@@ -81,12 +82,14 @@ const tables = [
   }),
   table({ id: "t2", name: "Booth 2", capacity: 6 }),
   table({ id: "t3", name: "Taken 3", capacity: 4, available: false }),
-  table({ id: "t4", name: "Bar 4", capacity: 2 }),
+  table({ id: "t4", name: "Bar 4", capacity: 2, available: false }),
 ];
+/** The server's answer for a smaller party: Bar 4 takes it too. */
+const tablesForTwo = tables.map((x) => (x.id === "t4" ? { ...x, available: true } : x));
 
 describe("TableChoiceStep", () => {
   it("lists only free tables that fit the party, with seats, features, and pricing badges", () => {
-    render(<TableChoiceStep tables={tables} partySize={4} notice={null} onChoose={vi.fn()} />);
+    render(<TableChoiceStep tables={tables} notice={null} onChoose={vi.fn()} />);
     const options = screen.getAllByRole("option");
     expect(options).toHaveLength(2);
     expect(options[0]?.textContent).toContain("Window 1");
@@ -100,9 +103,15 @@ describe("TableChoiceStep", () => {
     expect(screen.queryByText(/Bar 4/)).toBeNull();
   });
 
+  it("offers a free table set to take more than its seats (#14481)", () => {
+    // The server's "available" already means "free, and takes this party".
+    render(<TableChoiceStep tables={[table({ capacity: 4 })]} notice={null} onChoose={vi.fn()} />);
+    expect(screen.getAllByRole("option")).toHaveLength(1);
+  });
+
   it("selecting a table opens a preview with details and waits for Confirm this table before locking hold (#12876)", () => {
     const onChoose = vi.fn();
-    render(<TableChoiceStep tables={tables} partySize={4} notice={null} onChoose={onChoose} />);
+    render(<TableChoiceStep tables={tables} notice={null} onChoose={onChoose} />);
     fireEvent.click(screen.getAllByRole("option")[0]!);
     expect(onChoose).not.toHaveBeenCalled();
 
@@ -120,7 +129,7 @@ describe("TableChoiceStep", () => {
 
   it("Any table reports null immediately and is explicitly labelled free", () => {
     const onChoose = vi.fn();
-    render(<TableChoiceStep tables={[]} partySize={4} notice={null} onChoose={onChoose} />);
+    render(<TableChoiceStep tables={[]} notice={null} onChoose={onChoose} />);
     const anyBtn = screen.getByRole("button", { name: /bookingWidget\.tableChoice\.anyTable/ });
     expect(anyBtn.textContent).toContain("bookingWidget.tableChoice.free");
     fireEvent.click(anyBtn);
@@ -129,7 +138,7 @@ describe("TableChoiceStep", () => {
 
   it("selects into preview with Enter through the roving listbox, then confirms via CTA", () => {
     const onChoose = vi.fn();
-    render(<TableChoiceStep tables={tables} partySize={4} notice={null} onChoose={onChoose} />);
+    render(<TableChoiceStep tables={tables} notice={null} onChoose={onChoose} />);
     const options = screen.getAllByRole("option");
     fireEvent.keyDown(options[0]!, { key: "ArrowDown" });
     fireEvent.keyDown(options[1]!, { key: "Enter" });
@@ -143,7 +152,7 @@ describe("TableChoiceStep", () => {
   });
 
   it("previews a directly focused non-first table on Enter", () => {
-    render(<TableChoiceStep tables={tables} partySize={4} notice={null} onChoose={vi.fn()} />);
+    render(<TableChoiceStep tables={tables} notice={null} onChoose={vi.fn()} />);
     const options = screen.getAllByRole("option");
     fireEvent.focus(options[1]!);
     fireEvent.keyDown(options[1]!, { key: "Enter" });
@@ -153,7 +162,7 @@ describe("TableChoiceStep", () => {
   });
 
   it("moves from a directly focused non-first table on ArrowUp", () => {
-    render(<TableChoiceStep tables={tables} partySize={2} notice={null} onChoose={vi.fn()} />);
+    render(<TableChoiceStep tables={tablesForTwo} notice={null} onChoose={vi.fn()} />);
     const options = screen.getAllByRole("option");
     expect(options).toHaveLength(3);
     fireEvent.focus(options[2]!);
@@ -163,7 +172,7 @@ describe("TableChoiceStep", () => {
   });
 
   it("syncs roving tabindex on focus and handles direct-focus Space and ArrowDown", () => {
-    render(<TableChoiceStep tables={tables} partySize={2} notice={null} onChoose={vi.fn()} />);
+    render(<TableChoiceStep tables={tablesForTwo} notice={null} onChoose={vi.fn()} />);
     const options = screen.getAllByRole("option");
     fireEvent.focus(options[1]!);
     expect(options[1]?.getAttribute("tabindex")).toBe("0");
@@ -179,7 +188,7 @@ describe("TableChoiceStep", () => {
 
   it("does not steal focus on list shrink after pressing a boundary key", () => {
     const { rerender } = render(
-      <TableChoiceStep tables={tables} partySize={2} notice={null} onChoose={vi.fn()} />
+      <TableChoiceStep tables={tablesForTwo} notice={null} onChoose={vi.fn()} />
     );
     const options = screen.getAllByRole("option");
     fireEvent.focus(options[2]!);
@@ -194,7 +203,6 @@ describe("TableChoiceStep", () => {
     rerender(
       <TableChoiceStep
         tables={tables.slice(0, 2)}
-        partySize={2}
         notice="Someone just grabbed that one"
         onChoose={vi.fn()}
       />
@@ -204,34 +212,27 @@ describe("TableChoiceStep", () => {
 
   it("keeps a valid tab stop and Enter/Space preview as choices shrink from 3 to 2 to 0", () => {
     const { rerender } = render(
-      <TableChoiceStep tables={tables} partySize={2} notice={null} onChoose={vi.fn()} />
+      <TableChoiceStep tables={tablesForTwo} notice={null} onChoose={vi.fn()} />
     );
     const initial = screen.getAllByRole("option");
     fireEvent.focus(initial[2]!);
     expect(initial[2]?.getAttribute("tabindex")).toBe("0");
 
-    rerender(
-      <TableChoiceStep
-        tables={tables.slice(0, 2)}
-        partySize={2}
-        notice="Lost race"
-        onChoose={vi.fn()}
-      />
-    );
+    rerender(<TableChoiceStep tables={tables.slice(0, 2)} notice="Lost race" onChoose={vi.fn()} />);
     const remaining = screen.getAllByRole("option");
     expect(remaining).toHaveLength(2);
     expect(remaining[1]?.getAttribute("tabindex")).toBe("0");
     fireEvent.keyDown(remaining[1]!, { key: "Enter" });
     expect(screen.getByTestId("table-selection-preview").textContent).toContain("Booth 2");
 
-    rerender(<TableChoiceStep tables={[]} partySize={2} notice="None left" onChoose={vi.fn()} />);
+    rerender(<TableChoiceStep tables={[]} notice="None left" onChoose={vi.fn()} />);
     expect(screen.queryAllByRole("option")).toHaveLength(0);
     expect(screen.queryByTestId("table-selection-preview")).toBeNull();
   });
 
   it("marks the chosen table selected so a busy wait still shows which one", () => {
     const onChoose = vi.fn();
-    render(<TableChoiceStep tables={tables} partySize={4} notice={null} onChoose={onChoose} />);
+    render(<TableChoiceStep tables={tables} notice={null} onChoose={onChoose} />);
     const options = screen.getAllByRole("option");
     fireEvent.click(options[1]!);
     expect(options[1]).toHaveAttribute("aria-selected", "true");
@@ -240,27 +241,14 @@ describe("TableChoiceStep", () => {
 
   it("Back returns to the time list", () => {
     const onBack = vi.fn();
-    render(
-      <TableChoiceStep
-        tables={tables}
-        partySize={4}
-        notice={null}
-        onChoose={vi.fn()}
-        onBack={onBack}
-      />
-    );
+    render(<TableChoiceStep tables={tables} notice={null} onChoose={vi.fn()} onBack={onBack} />);
     fireEvent.click(screen.getByRole("button", { name: "bookingWidget.tableChoice.back" }));
     expect(onBack).toHaveBeenCalled();
   });
 
   it("shows the lost-race notice", () => {
     render(
-      <TableChoiceStep
-        tables={tables}
-        partySize={4}
-        notice="Someone just grabbed that one"
-        onChoose={vi.fn()}
-      />
+      <TableChoiceStep tables={tables} notice="Someone just grabbed that one" onChoose={vi.fn()} />
     );
     expect(screen.getByRole("alert").textContent).toContain("Someone just grabbed that one");
   });
@@ -289,7 +277,7 @@ describe("TableChoiceStep map", () => {
 
   it("tapping a table on the map opens its preview and highlights it before confirming (#12876)", async () => {
     const onChoose = vi.fn();
-    render(<TableChoiceStep tables={mapped} partySize={4} notice={null} onChoose={onChoose} />);
+    render(<TableChoiceStep tables={mapped} notice={null} onChoose={onChoose} />);
     const map = await screen.findByTestId("map");
     expect(map.getAttribute("data-readonly")).toBe("true");
     fireEvent.click(within(map).getByRole("button", { name: "map:Booth 2" }));
@@ -307,7 +295,7 @@ describe("TableChoiceStep map", () => {
   });
 
   it("highlights free fitting tables and leaves out tables with no position", async () => {
-    render(<TableChoiceStep tables={mapped} partySize={4} notice={null} onChoose={vi.fn()} />);
+    render(<TableChoiceStep tables={mapped} notice={null} onChoose={vi.fn()} />);
     const map = await screen.findByTestId("map");
     expect(within(map).getByRole("button", { name: "map:Window 1" }).dataset.status).toBe(
       "available"
@@ -322,7 +310,7 @@ describe("TableChoiceStep map", () => {
     canvasProps.throwOnRender = true;
     const spy = vi.spyOn(console, "error").mockImplementation(() => {});
     const onChoose = vi.fn();
-    render(<TableChoiceStep tables={mapped} partySize={4} notice={null} onChoose={onChoose} />);
+    render(<TableChoiceStep tables={mapped} notice={null} onChoose={onChoose} />);
     const options = await screen.findAllByRole("option");
     expect(screen.queryByTestId("map")).toBeNull();
     fireEvent.click(options[0]!);
@@ -335,8 +323,25 @@ describe("TableChoiceStep map", () => {
     canvasProps.throwOnRender = false;
   });
 
+  it("shows the most a table takes, not its usual seats (#14539)", async () => {
+    render(
+      <TableChoiceStep
+        tables={[table({ capacity: 8, maxCovers: 10, shapeMetadata: placed })]}
+        notice={null}
+        onChoose={vi.fn()}
+      />
+    );
+    const tenSeats = 'bookingWidget.tableChoice.seats:{"count":10}';
+    const option = screen.getByRole("option");
+    expect(option).toHaveTextContent(tenSeats);
+    fireEvent.click(option);
+    expect(screen.getByTestId("table-selection-preview")).toHaveTextContent(tenSeats);
+    const map = await screen.findByTestId("map");
+    expect(within(map).getByRole("button").dataset.most).toBe("10");
+  });
+
   it("shows no map when no table has a position", () => {
-    render(<TableChoiceStep tables={tables} partySize={4} notice={null} onChoose={vi.fn()} />);
+    render(<TableChoiceStep tables={tables} notice={null} onChoose={vi.fn()} />);
     expect(screen.queryByTestId("map")).toBeNull();
   });
 });

@@ -2,7 +2,14 @@ import { tool } from "ai";
 import type { ToolSet } from "ai";
 import { z } from "zod";
 import type { FastifyBaseLogger } from "fastify";
-import { NO_VENUE, readFailure, type ApiClient } from "./gen-tool-support.js";
+import {
+  NO_VENUE,
+  calledBy,
+  minorDigits,
+  priceText,
+  readFailure,
+  type ApiClient,
+} from "./gen-tool-support.js";
 import { runWrite } from "./gen-write-outcome.js";
 
 /**
@@ -13,7 +20,6 @@ import { runWrite } from "./gen-write-outcome.js";
  * stays on the Menus page.
  */
 
-const CENTS_PER_UNIT = 100;
 const PRICE = /^\d+$|^\d+\.\d\d?$/;
 
 type Menu = Awaited<ReturnType<ApiClient["menus"]["list"]>>[number];
@@ -24,15 +30,14 @@ type MenuItem = MenuSection["items"][number];
 export const sameName = (a: string, b: string): boolean =>
   a.trim().toLowerCase() === b.trim().toLowerCase();
 
-/** "14.50" from 1450: the price as staff read it. */
-function formatPrice(cents: number): string {
-  return (cents / CENTS_PER_UNIT).toFixed(2);
-}
-
-/** 1610 from "16.1", by digits so no floating-point rounding can reach a price. */
-function priceToCents(price: string): number {
+/**
+ * 1610 from "16.1" in dollars, by digits so no floating-point rounding can reach a price.
+ * `null` when the price is finer than the currency's smallest unit.
+ */
+function priceToMinor(price: string, digits: number): number | null {
   const [whole = "0", fraction = ""] = price.split(".");
-  return Number(whole) * CENTS_PER_UNIT + Number(fraction.padEnd(2, "0"));
+  if (/[1-9]/.test(fraction.slice(digits))) return null;
+  return Number(whole) * 10 ** digits + Number(fraction.slice(0, digits).padEnd(digits, "0"));
 }
 
 const ItemSchema = {
@@ -45,9 +50,10 @@ const ItemSchema = {
     .describe("Only when two items on the menu share the name: the item's section"),
 };
 
-/** One menu by name (case-insensitive) or by the id of the menu the page has open. */
+/** One menu by name (whatever its case or accents) or by the id of the menu the page has open. */
 export function findMenu(menus: readonly Menu[], ref: string): { menu: Menu } | { error: string } {
-  const matches = menus.filter((m) => m.id === ref || sameName(m.name, ref));
+  const byId = menus.filter((m) => m.id === ref);
+  const matches = byId.length > 0 ? byId : calledBy(ref, menus, (m) => m.name);
   if (matches.length === 1) return { menu: matches[0]! };
   const names = menus.map((m) => m.name).join(", ");
   return matches.length === 0
@@ -61,11 +67,12 @@ function findItem(
   itemRef: string,
   sectionRef: string | undefined
 ): { section: MenuSection; item: MenuItem } | { error: string } {
-  const matches = menu.sections
-    .filter((s) => sectionRef === undefined || sameName(s.name, sectionRef))
-    .flatMap((section) =>
-      section.items.filter((i) => sameName(i.name, itemRef)).map((item) => ({ section, item }))
-    );
+  const sectionsNamed =
+    sectionRef === undefined ? menu.sections : calledBy(sectionRef, menu.sections, (s) => s.name);
+  const items = sectionsNamed.flatMap((section) =>
+    section.items.map((item) => ({ section, item }))
+  );
+  const matches = calledBy(itemRef, items, ({ item }) => item.name);
   if (matches.length === 1) return matches[0]!;
   if (matches.length === 0) {
     const where = sectionRef ? `the ${sectionRef} section of ${menu.name}` : menu.name;
@@ -136,7 +143,10 @@ export function createMenuTools(
         try {
           const found = findMenu(await api.menus.list(venueId), menuRef);
           if ("error" in found) return found;
-          const detail = await api.menus.getById(venueId, found.menu.id);
+          const [detail, { currencyCode }] = await Promise.all([
+            api.menus.getById(venueId, found.menu.id),
+            api.venues.get(venueId),
+          ]);
           return {
             menu: detail.name,
             status: detail.status,
@@ -144,7 +154,7 @@ export function createMenuTools(
               name: s.name,
               items: s.items.map((i) => ({
                 name: i.name,
-                price: formatPrice(i.priceCents),
+                price: priceText(i.priceCents, currencyCode),
                 status: i.status,
                 description: i.description,
               })),
@@ -221,9 +231,20 @@ export function createMenuTools(
             log.info({ venueId }, "update_menu_item tool called");
             const target = await resolveTarget(api, venueId, menu, item, section);
             if ("error" in target) return target;
+            let priceCents: number | undefined;
+            if (price !== undefined) {
+              const { currencyCode } = await api.venues.get(venueId);
+              const minor = priceToMinor(price, minorDigits(currencyCode));
+              if (minor === null) {
+                return {
+                  error: `${currencyCode} prices can't have that many decimals, so ${price} isn't a price. Nothing was changed.`,
+                };
+              }
+              priceCents = minor;
+            }
             steps.sending("get_menu");
             await api.menus.updateItem(venueId, target.menuId, target.section.id, target.item.id, {
-              ...(price !== undefined ? { priceCents: priceToCents(price) } : {}),
+              ...(priceCents !== undefined ? { priceCents } : {}),
               ...(name !== undefined ? { name } : {}),
               ...(description !== undefined ? { description } : {}),
             });

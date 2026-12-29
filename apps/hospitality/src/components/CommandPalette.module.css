@@ -14,18 +14,6 @@
   background: var(--rialto-surface-recessed);
 }
 
-.statLabel {
-  color: var(--rialto-text-secondary);
-  font-size: var(--rialto-text-xs);
-}
-
-.statValue {
-  color: var(--rialto-text-primary);
-  font-family: var(--rialto-font-display);
-  font-size: var(--rialto-text-xl);
-  font-weight: var(--rialto-weight-medium);
-}
-
 .dialogActions {
   display: flex;
   justify-content: flex-end;

@@ -248,7 +248,7 @@ export async function givenBackGuestsV2(
       replaced.kind === "exception"
         ? { kind: "exception", exception: piece as typeof replaced.exception }
         : { kind: "block", block: piece as typeof replaced.block };
-    if (stillClosedAfterReopenV2(stored, pieceTarget, today).everyDate) continue;
+    if (stillClosedAfterReopenV2(stored, pieceTarget, today, sectionMembership).everyDate) continue;
     const rows = await db.closureOutcome.findMany({
       where: {
         ...outcomeOwnerWhere(venueId, repRow.id),

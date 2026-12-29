@@ -5,6 +5,7 @@ import type {
   PublicAvailabilityResponse,
   PublicOverflowAvailabilityResponse,
   PublicClosedDate,
+  PublicOpenHours,
   PublicSection,
   DateAvailability,
   ReservationHold,
@@ -60,6 +61,8 @@ export interface GetTimeSlotsParams {
   date: string;
   partySize: number;
   duration?: number;
+  /** The booking being changed, so it does not block its own table (#14525). */
+  excludeReservationId?: string;
 }
 
 export interface GetVenueTimeSlotsParams {
@@ -72,6 +75,8 @@ export interface GetDatesParams {
   startDate: string;
   endDate: string;
   partySize: number;
+  /** The booking being changed, so it does not block its own table (#14525). */
+  excludeReservationId?: string;
 }
 
 /** What `saveConfigV2` sends. */
@@ -100,6 +105,8 @@ export interface PublicTableMapTable {
     color?: string;
   } | null;
   capacity: number;
+  /** The largest party the table takes; absent from an older server. */
+  maxCovers?: number;
   features: string[];
   /** Optional seat-selection upgrade fee in cents; null or absent when free. */
   upgradeFeeCents?: number | null;
@@ -267,6 +274,18 @@ export class AvailabilityClient {
       from: range.from,
       to: range.to,
     });
+  }
+
+  /** The hours a venue really keeps on each date in `from`..`to`, from the public route. */
+  async getOpenHours(
+    slug: string,
+    range: { from: string; to: string }
+  ): Promise<PublicOpenHours[]> {
+    const { data } = await this.client.call(publicAvailabilityEndpoints.hours, {
+      params: { slug },
+      query: { from: range.from, to: range.to },
+    });
+    return data;
   }
 
   /**

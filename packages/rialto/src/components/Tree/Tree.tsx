@@ -10,6 +10,7 @@ import {
 import { motion } from "framer-motion";
 import { useMotionPreset } from "../../providers/useMotionPreset";
 import { cn } from "../../utils/class-composer";
+import { searchText } from "../../utils/search-text";
 import styles from "./Tree.module.css";
 
 /**
@@ -239,6 +240,7 @@ export const Tree = forwardRef<HTMLDivElement, TreeProps>(
       selectionMode = "single",
       indent = 20,
       className,
+      onKeyDown,
       ...props
     },
     ref
@@ -378,7 +380,7 @@ export const Tree = forwardRef<HTMLDivElement, TreeProps>(
             if (e.key.length === 1 && !e.ctrlKey && !e.altKey && !e.metaKey) {
               e.preventDefault();
               clearTimeout(typeAheadTimerRef.current);
-              typeAheadRef.current += e.key.toLowerCase();
+              typeAheadRef.current += searchText(e.key);
 
               const search = typeAheadRef.current;
               const startIdx = search.length === 1 ? currentIndex + 1 : currentIndex;
@@ -387,7 +389,7 @@ export const Tree = forwardRef<HTMLDivElement, TreeProps>(
               for (let offset = 0; offset < len; offset++) {
                 const idx = (startIdx + offset) % len;
                 const entry = visibleNodes[idx]!;
-                const label = entry.node.label.toLowerCase();
+                const label = searchText(entry.node.label);
                 if (label.startsWith(search) && !entry.node.disabled) {
                   focusNode(entry.node.id);
                   break;
@@ -430,8 +432,12 @@ export const Tree = forwardRef<HTMLDivElement, TreeProps>(
         className={cn(styles.tree, className)}
         role="tree"
         tabIndex={-1}
-        onKeyDown={handleKeyDown}
         {...props}
+        // After the spread, so a caller's handler adds to this one instead of replacing it.
+        onKeyDown={(e) => {
+          onKeyDown?.(e);
+          if (!e.defaultPrevented) handleKeyDown(e);
+        }}
       >
         {data.map((node) => (
           <TreeItem

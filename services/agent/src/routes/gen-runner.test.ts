@@ -1197,18 +1197,41 @@ describe("createGenRunner", () => {
     // #11132: stepCountIs(N) stops the loop after N steps. If every step ends in
     // a tool call (check_availability retries), the run emits no text and the
     // route answers with noOutputMessage. The last step must answer in text.
-    async function prepareStepOf(config: GenRunnerConfig, tools: Record<string, unknown> = {}) {
+    async function prepareStepOf(
+      config: GenRunnerConfig,
+      tools: Record<string, unknown> = {},
+      request = "hi"
+    ) {
       vi.mocked(streamText).mockReturnValueOnce({
         fullStream: mockAsyncIterable([]),
         usage: Promise.resolve({ inputTokens: 5, outputTokens: 3 }),
         providerMetadata: Promise.resolve({}),
       } as never);
-      await createGenRunner(config).run([{ role: "user", content: "hi" }], tools, async () => {});
+      await createGenRunner(config).run(
+        [{ role: "user", content: request }],
+        tools,
+        async () => {}
+      );
       const call = vi.mocked(streamText).mock.calls[0]![0] as {
         prepareStep?: (o: { stepNumber: number; steps?: unknown[] }) => unknown;
       };
       return call.prepareStep;
     }
+
+    const askOnly = {
+      activeTools: ["ask_choice"],
+      toolChoice: { type: "tool", toolName: "ask_choice" },
+    };
+    const vagueTime = "Do we have room for 4 on Friday night?";
+
+    it.each([
+      ["forces ask_choice on the first step", { ask_choice: {} }, 0, askOnly],
+      ["leaves later steps alone", { ask_choice: {} }, 1, undefined],
+      ["does nothing on a route without ask_choice", {}, 0, undefined],
+    ])("for a request naming only a part of day, %s (#14023)", async (_, tools, step, want) => {
+      const prepareStep = await prepareStepOf({ ...baseConfig, maxSteps: 5 }, tools, vagueTime);
+      expect(prepareStep?.({ stepNumber: step, steps: [] })).toEqual(want);
+    });
 
     const readStep = { text: "", toolCalls: [{ toolName: "check_availability" }] };
 

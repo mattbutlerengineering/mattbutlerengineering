@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { nightOfVenueFields } from "./night-of-venue.js";
+import { nightOfVenueFields, venueAddressLine } from "./night-of-venue.js";
 
 const ADDRESS = {
   line1: "1 Oak St",
@@ -35,5 +35,24 @@ describe("nightOfVenueFields", () => {
     const fields = nightOfVenueFields(settings);
     expect(fields.address).toBeUndefined();
     expect(fields.tonightNote).toBeUndefined();
+  });
+});
+
+describe("venueAddressLine (#14718)", () => {
+  it("writes the saved address on one line, skipping an empty second line", () => {
+    expect(venueAddressLine({ profile: { address: ADDRESS } })).toBe(
+      "1 Oak St, Portland, OR 97201, US"
+    );
+    expect(venueAddressLine({ profile: { address: { ...ADDRESS, line2: "Suite 4" } } })).toBe(
+      "1 Oak St, Suite 4, Portland, OR 97201, US"
+    );
+  });
+
+  it.each([
+    ["no settings", null],
+    ["no address", { profile: {} }],
+    ["an invalid address", { profile: { address: { line1: "" } } }],
+  ])("is null for %s", (_name, settings) => {
+    expect(venueAddressLine(settings)).toBeNull();
   });
 });

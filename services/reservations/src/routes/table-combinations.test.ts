@@ -181,6 +181,19 @@ describe("Table combination routes", () => {
     expect(blocked.json().detail).toMatch(/cancel those reservations/i);
   });
 
+  // 409, not 404: staff screens show a conflict's own reason and replace a 404's (#14434).
+  it("answers a set that cannot be switched back on with the reason", async () => {
+    svc.update.mockResolvedValueOnce({ ok: false, error: "tables_unavailable" });
+    const res = await app.inject({
+      method: "PATCH",
+      url: `${URL_}/comb-1${Q}`,
+      headers: ADMIN,
+      payload: { isActive: true },
+    });
+    expect(res.statusCode).toBe(409);
+    expect(res.json().detail).toContain("active floor plan");
+  });
+
   it("returns 400 problem+json when Zod refinements fail after schema validation", async () => {
     const res = await app.inject({
       method: "POST",

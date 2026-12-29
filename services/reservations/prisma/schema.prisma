@@ -196,7 +196,7 @@ model Venue {
   availabilityBlockTables   AvailabilityBlockTable[]
   /// Per-venue compare-and-set counter for availability config saves (ADR-030).
   availabilityVersion       Int               @default(0) @map("availability_version")
-  /// Host "stop all online bookings" switch.
+  /// Permission: Hosts may close the whole venue for tonight. Not whether it is closed.
   hostEmergencyClose        Boolean           @default(false) @map("host_emergency_close")
   guestTableChoice          Boolean           @default(false) @map("guest_table_choice")
   createdAt                 DateTime          @default(now()) @map("created_at")
@@ -575,6 +575,8 @@ model WaitlistEntry {
   guestName            String         @map("guest_name")
   guestPhone           String         @map("guest_phone")
   guestEmail           String?        @map("guest_email")
+  /// Language of the guest's notices, as `Reservation.locale` (#14763).
+  locale               String         @default("en-US")
   position             Int
   estimatedWaitMinutes Int?           @map("estimated_wait_minutes")
   status               WaitlistStatus @default(waiting)
@@ -601,6 +603,8 @@ model TimeWaitlistEntry {
   partySize      Int                @map("party_size")
   guestName      String             @map("guest_name")
   guestPhone     String             @map("guest_phone")
+  /// Language of the guest's notices, as `Reservation.locale` (#14763).
+  locale         String             @default("en-US")
   status         TimeWaitlistStatus @default(WAITING)
   /// High-entropy token minted when an offer is made; used to open the claim link and create a hold.
   claimToken     String?            @unique @map("claim_token")
@@ -631,6 +635,8 @@ model SlotAlert {
   guestName      String          @map("guest_name")
   guestPhone     String?         @map("guest_phone")
   guestEmail     String?         @map("guest_email")
+  /// Language of the guest's notices, as `Reservation.locale` (#14763).
+  locale         String          @default("en-US")
   status         SlotAlertStatus @default(WAITING)
   /// Cryptographically random token minted on backfill notification; opens `/v/:slug?claim=...`.
   claimToken     String?         @unique @map("claim_token")
@@ -1326,6 +1332,7 @@ model GuestMembership {
 enum EventRequestStatus {
   NEW
   PROPOSED
+  CHANGES_REQUESTED
   ACCEPTED
   DECLINED
   EXPIRED
@@ -1334,6 +1341,7 @@ enum EventRequestStatus {
 enum EventProposalStatus {
   DRAFT
   SENT
+  CHANGES_REQUESTED
   ACCEPTED
   DECLINED
   EXPIRED

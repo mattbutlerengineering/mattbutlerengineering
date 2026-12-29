@@ -383,12 +383,19 @@ function applyBlock(
   switch (block.targetKind) {
     case "venue":
       return withMsg({ ...day, closures, services: [] });
-    case "service":
+    case "service": {
+      // The service leaves `services`, so its closure carries the hours it would have run (#14524).
+      const gone = day.services.find((s) => s.venueServiceId === block.venueServiceId);
+      const closure = closureFromBlock(block, joinMap, sectionMembership);
       return withMsg({
         ...day,
-        closures,
+        closures: [
+          ...day.closures,
+          gone ? { ...closure, from: gone.opensAt, to: gone.closesAt } : closure,
+        ],
         services: day.services.filter((s) => s.venueServiceId !== block.venueServiceId),
       });
+    }
     case "channel":
       return withMsg({
         ...day,
@@ -735,6 +742,19 @@ export function owningServiceDateV2(
   start: Date
 ): ServiceDate | undefined {
   return owningServiceDayV2(snapshot, start)?.serviceDate;
+}
+
+/** How long a party starting at `start` stays, by the turn times of the service it falls in. */
+export function turnMinutesAtV2(
+  snapshot: BookingSnapshotV2,
+  start: Date,
+  partySize: number
+): number {
+  const owner = owningServiceDayV2(snapshot, start);
+  const service = owner
+    ? resolveDaySummaryV2(snapshot, owner.serviceDate).services.find(containing(owner.minute))
+    : undefined;
+  return estimateDurationForService(partySize, snapshot.settings, service);
 }
 
 const EMPTY_BLOCKED_V2: ReadonlySet<string> = new Set();

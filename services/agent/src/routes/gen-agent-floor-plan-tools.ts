@@ -2,7 +2,7 @@ import { tool } from "ai";
 import type { ToolSet } from "ai";
 import { z } from "zod";
 import type { FastifyBaseLogger } from "fastify";
-import { NO_VENUE, readFailure, type ApiClient } from "./gen-tool-support.js";
+import { NO_VENUE, calledBy, readFailure, type ApiClient } from "./gen-tool-support.js";
 import { runWrite } from "./gen-write-outcome.js";
 import { createFloorPlanProposalTool } from "./gen-agent-floor-plan-proposal.js";
 
@@ -17,15 +17,12 @@ const PLAN_PAGE_SIZE = 100;
 
 type FloorPlan = Awaited<ReturnType<ApiClient["floorPlans"]["list"]>>["data"][number];
 
-const sameName = (a: string, b: string): boolean =>
-  a.trim().toLowerCase() === b.trim().toLowerCase();
-
-/** One plan by name (case-insensitive). Two matches is a question, never a guess. */
+/** One plan by name, whatever its case or accents. Two matches is a question, never a guess. */
 function findPlan(
   plans: readonly FloorPlan[],
   ref: string
 ): { plan: FloorPlan } | { error: string } {
-  const matches = plans.filter((p) => sameName(p.name, ref));
+  const matches = calledBy(ref, plans, (p) => p.name);
   if (matches.length === 1) return { plan: matches[0]! };
   if (matches.length === 0) {
     const names = plans.map((p) => p.name).join(", ");

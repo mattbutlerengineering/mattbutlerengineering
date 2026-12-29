@@ -144,6 +144,36 @@ describe("Availability Routes", () => {
       );
     });
 
+    it("leaves out the booking staff are changing (#14525)", async () => {
+      vi.mocked(venueService.getById).mockResolvedValue(mockVenue);
+      vi.mocked(availabilityService.getDayAvailability).mockResolvedValue({ slots: mockTimeSlots });
+      vi.mocked(availabilityService.getAvailableDates).mockResolvedValue(mockDateAvailability);
+      const get = (path: string) =>
+        app.inject({
+          method: "GET",
+          url: `/api/v1/availability/venue-123${path}&partySize=4&excludeReservationId=res-1`,
+          headers: { "x-auth-bypass": "true" },
+        });
+
+      expect((await get("?date=2024-02-15")).statusCode).toBe(200);
+      expect((await get("/dates?startDate=2024-02-15&endDate=2024-02-17")).statusCode).toBe(200);
+
+      expect(availabilityService.getDayAvailability).toHaveBeenCalledWith(
+        "venue-123",
+        "2024-02-15",
+        4,
+        undefined,
+        { partySizeBounds: true, excludeReservationId: "res-1", staffMove: true }
+      );
+      expect(availabilityService.getAvailableDates).toHaveBeenCalledWith(
+        "venue-123",
+        "2024-02-15",
+        "2024-02-17",
+        4,
+        { excludeReservationId: "res-1", staffMove: true }
+      );
+    });
+
     it("returns the closure and bookingPaused notices next to data", async () => {
       vi.mocked(venueService.getById).mockResolvedValueOnce(mockVenue);
       vi.mocked(availabilityService.getDayAvailability).mockResolvedValueOnce({

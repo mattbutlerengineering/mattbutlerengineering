@@ -1,5 +1,6 @@
 import { forwardRef, type HTMLAttributes } from "react";
 import { cn } from "../../utils/class-composer";
+import { plainNumberText } from "../../utils/written-number";
 import styles from "./BarChart.module.css";
 
 /**
@@ -49,7 +50,7 @@ function parseAmount(value: unknown): ParsedAmount | null {
   if (typeof value !== "string") return null;
   const trimmed = value.trim();
   if (trimmed === "" || NON_FINITE.test(trimmed)) return null;
-  const numeric = trimmed.replace(/[$,]/g, "");
+  const numeric = plainNumberText(trimmed).replace(/,/g, "");
   // Only a whole exponent literal: "12 tickets" or "8 sales" read by their digits.
   if (/^-?\d+(\.\d+)?e[+-]?\d+$/i.test(numeric)) {
     const parsed = Number(numeric);

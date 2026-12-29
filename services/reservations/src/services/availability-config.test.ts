@@ -789,4 +789,63 @@ describe("previewAvailabilityConfig (V2)", () => {
     expect(outcome.result.days).toHaveLength(30);
     expect(outcome.result.days[0]?.added.length).toBeGreaterThan(0);
   });
+
+  const previewWithBlockOn = async (tableId: string, partySize = 2) => {
+    const venue = { ianaTimezone: TZ, settings: {}, operatingHours: null, availabilityVersion: 4 };
+    const size = { capacity: 4, minCovers: 1, maxCovers: 4, isActive: true, priority: 1 };
+    const tables = [
+      { id: "t-inside", name: "Inside", ...size, onActivePlan: true },
+      { id: "t-patio", name: "Patio", ...size, maxCovers: 8, capacity: 8, onActivePlan: false },
+    ];
+    const block = {
+      id: "blk-1",
+      targetKind: "table",
+      venueServiceId: null,
+      channels: [],
+      sectionId: null,
+      startsOn: new Date("2026-11-02T00:00:00.000Z"),
+      endsOn: new Date("2026-11-03T00:00:00.000Z"),
+      repeatWeekdays: [],
+      excludedDates: [],
+      window: { version: 1, from: 1080, to: 1200 },
+      source: "manual",
+      guestMessage: null,
+      staffNote: null,
+      expiresAt: null,
+      deletedAt: null,
+      tables: [{ tableId }],
+    };
+    const tx = {
+      ...previewTx(venue, async () => []),
+      availabilityBlock: { findMany: vi.fn(async () => [block]) },
+      table: {
+        findMany: vi.fn(async ({ where }: { where: { OR?: unknown } }) =>
+          where.OR ? tables.filter((t) => t.onActivePlan) : tables
+        ),
+      },
+    };
+    return previewAvailabilityConfig(
+      { venueId: "venue-1", body: { ...PREVIEW_BODY, partySize }, now: NOW },
+      storeClientOf(tx)
+    );
+  };
+
+  it("previews when a block names a table of a floor plan not in use (#14674)", async () => {
+    expect(await previewWithBlockOn("t-patio")).toMatchObject({ kind: "ok" });
+  });
+
+  it("counts no open time for a table of a floor plan not in use (#14674)", async () => {
+    // Only the patio table seats six.
+    const outcome = await previewWithBlockOn("t-patio", 6);
+    expect(outcome.kind).toBe("ok");
+    if (outcome.kind !== "ok") return;
+    expect(outcome.result.days.flatMap((day) => day.added)).toEqual([]);
+  });
+
+  it("still refuses a block on a table the venue does not have (#14674)", async () => {
+    expect(await previewWithBlockOn("t-elsewhere")).toMatchObject({
+      kind: "invalid",
+      issues: [{ code: "unknown_reference" }],
+    });
+  });
 });

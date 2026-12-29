@@ -5,14 +5,16 @@
  */
 import { generateText, stepCountIs, type LanguageModel, type ToolSet } from "ai";
 import { catalog } from "@mbe/rialto-catalog/catalog";
-import type { ChatEvalCase, ToolCall } from "./types.js";
+import type { ChatEvalCase, ModelOutput, ToolCall } from "./types.js";
 import {
   buildAgentSystemPrompt,
   chatComponentReference,
   type ChatPage,
 } from "../../src/routes/gen-agent-prompt.js";
 import { CONFIRMATION_PENDING, createAgentTools } from "../../src/routes/gen-agent-tools.js";
-import { askedQuestionStop, GEN_WRITE_TOOLS } from "../../src/routes/gen-runner.js";
+import { catalogComponentNames, GEN_WRITE_TOOLS } from "../../src/routes/gen-runner.js";
+import { createReplyTextFilter } from "../../src/routes/gen-text-scrub.js";
+import { askChoiceStep } from "../../src/routes/gen-agent-conversation-tools.js";
 import { CODE_MODE_TOOL_NAME, createCodeModeTool } from "../../src/routes/gen-agent-code-mode.js";
 import {
   activeToolNames,
@@ -120,7 +122,7 @@ export function runCaseTurn(c: ChatEvalCase, options: CaseTurnOptions) {
       : { prompt: c.request }),
     tools,
     stopWhen: stepCountIs(c.maxSteps ?? MAX_STEPS),
-    prepareStep: async ({ steps }) => {
+    prepareStep: async ({ stepNumber, steps }) => {
       await beforeStep?.();
       const active = activeToolNames(
         {
@@ -133,7 +135,8 @@ export function runCaseTurn(c: ChatEvalCase, options: CaseTurnOptions) {
         steps
       );
       if (active.length === 0) return { toolChoice: "none" as const };
-      return askedQuestionStop(steps) ?? { activeTools: active as never };
+      const ask = askChoiceStep({ stepNumber, steps, offered: active, request: c.request });
+      return (ask as never) ?? { activeTools: active as never };
     },
   });
 }
@@ -146,4 +149,21 @@ export function callsOf(result: Awaited<ReturnType<typeof runCaseTurn>>): ToolCa
       step,
     }))
   );
+}
+
+/** Every step's text as staff see it, not only the last step's (`result.text`). */
+function replyTextOf(result: Awaited<ReturnType<typeof runCaseTurn>>): string {
+  const filter = createReplyTextFilter({ knownNames: catalogComponentNames() });
+  const steps = result.steps.map((s) => filter.push(s.text) + filter.endStep());
+  return steps.join("") + filter.flush();
+}
+
+/** What the turn produced, for the scorer. */
+export function outputOf(result: Awaited<ReturnType<typeof runCaseTurn>>): ModelOutput {
+  return {
+    calls: callsOf(result),
+    text: replyTextOf(result),
+    steps: result.steps.length,
+    tokens: result.totalUsage.totalTokens ?? 0,
+  };
 }

@@ -1,6 +1,9 @@
 import {
+  openWindowsOf,
   resolveDayV2,
+  serviceDayInstant,
   type BookingSnapshotV2,
+  type OpenWindow,
   type ServiceDate,
   MINUTES_PER_DAY,
 } from "@mbe/availability";
@@ -19,6 +22,22 @@ export const PAUSED_MESSAGE = "Not taking reservations right now.";
 export interface DayNotices {
   closure?: AvailabilityClosure;
   bookingPaused?: BookingPaused;
+}
+
+/** Staff paused the waitlist for the whole service day, or for a time that is running now. */
+export function isWaitlistPaused(
+  snapshot: Pick<BookingSnapshotV2, "config" | "timezone" | "sectionMembership">,
+  serviceDate: ServiceDate,
+  now: Date
+): boolean {
+  const day = resolveDayV2(snapshot, serviceDate);
+  if (!day.bookingOpen.waitlist) return true;
+  return day.closures.some((band) => {
+    if (band.targetKind !== "booking" || !band.bookingTypes?.includes("waitlist")) return false;
+    const from = serviceDayInstant(serviceDate, band.from, snapshot.timezone);
+    const to = serviceDayInstant(serviceDate, band.to, snapshot.timezone);
+    return from !== null && to !== null && from <= now && now < to;
+  });
 }
 
 /** Reads folded `AvailabilityBlock`s and `DateException`s for a date's guest notices. */
@@ -76,6 +95,17 @@ function isShutAllDay(day: ReturnType<typeof resolveDayV2>, unconfigured: boolea
       (band) => band.targetKind === "venue" && band.from <= 0 && band.to >= MINUTES_PER_DAY
     )
   );
+}
+
+/** The hours the venue really keeps on a date; `undefined` when it never set any (#14540). */
+export function openHoursV2(
+  snapshot: BookingSnapshotV2,
+  serviceDate: ServiceDate,
+  unconfigured = false
+): readonly OpenWindow[] | undefined {
+  const day = resolveDayV2(snapshot, serviceDate);
+  if (isShutAllDay(day, unconfigured)) return [];
+  return unconfigured ? undefined : openWindowsOf(day.services, day.closures);
 }
 
 /**

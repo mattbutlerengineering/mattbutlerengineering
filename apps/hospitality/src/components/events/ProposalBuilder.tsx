@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Alert, Button, Card, Heading, Input, Text } from "@mattbutlerengineering/rialto";
+import { tableMaxCovers } from "@mbe/types";
 import type {
   EventProposalBody,
   EventProposalSent,
@@ -13,6 +14,7 @@ import { useFloorPlans } from "../../hooks/useFloorPlans.js";
 import { useTables } from "../../hooks/useTables.js";
 import { useVenueFormat } from "../../hooks/useVenueFormat.js";
 import { describeApiError } from "../../lib/describe-api-error.js";
+import { ErrorRetryBanner } from "../ErrorRetryBanner.js";
 import { FloorPlanCanvas } from "../floor-plan/index.js";
 import { centsToAmount, parseAmountToCents } from "./parse-amount.js";
 import styles from "./ProposalBuilder.module.css";
@@ -42,7 +44,8 @@ export function ProposalBuilder({
 }: ProposalBuilderProps) {
   const { t } = useTranslation();
   const { currency } = useVenueFormat();
-  const { data: tables = [], isLoading: tablesLoading } = useTables({ venueId, activeOnly: true });
+  const tablesRead = useTables({ venueId, activeOnly: true });
+  const tables = tablesRead.data ?? [];
   const { data: plans = [] } = useFloorPlans({ venueId });
   const save = useSaveEventProposal();
   const send = useSendEventProposal();
@@ -72,23 +75,30 @@ export function ProposalBuilder({
 
   // Ids that are no longer an active table (deactivated, deleted) cannot be seen or unselected,
   // and the server rejects them, so they are dropped once the tables have loaded (#14409).
-  const picked = tablesLoading
-    ? pickedRaw
-    : pickedRaw.filter((id) => tables.some((table) => table.id === id));
+  const picked = tablesRead.data
+    ? pickedRaw.filter((id) => tables.some((table) => table.id === id))
+    : pickedRaw;
 
   const activePlan = plans.find((plan) => plan.isActive) ?? plans[0];
   const seatCount = tables
     .filter((table) => picked.includes(table.id))
-    .reduce((sum, table) => sum + table.capacity, 0);
+    .reduce((sum, table) => sum + tableMaxCovers(table), 0);
+
+  /** What was saved or sent no longer says what is on screen, so neither is offered any more. */
+  const markChanged = () => {
+    setSaved(false);
+    setLink(null);
+    setCopied(false);
+  };
 
   const toggle = (tableId: string) => {
+    // The floor plan cannot be disabled, and a send under way must match what is on screen.
+    if (submittingRef.current) return;
     setPicked((current) =>
       current.includes(tableId) ? current.filter((id) => id !== tableId) : [...current, tableId]
     );
     setLastToggled(tableId);
-    setSaved(false);
-    setLink(null);
-    setCopied(false);
+    markChanged();
   };
 
   const trimmedStart = startTime.trim();
@@ -189,6 +199,15 @@ export function ProposalBuilder({
           </div>
         ) : null}
 
+        {tablesRead.error ? (
+          <ErrorRetryBanner
+            title={t("alertTitle.tablesLoadFailed")}
+            error={describeApiError(tablesRead.error).detail}
+            details={describeApiError(tablesRead.error).raw}
+            onRetry={() => void tablesRead.refetch()}
+          />
+        ) : null}
+
         <ul className={styles.tables} aria-label={t("events.proposal.tables")}>
           {tables.map((table) => (
             <li key={table.id}>
@@ -196,18 +215,23 @@ export function ProposalBuilder({
                 variant={picked.includes(table.id) ? "primary" : "secondary"}
                 size="sm"
                 aria-pressed={picked.includes(table.id)}
+                disabled={busy}
                 onClick={() => toggle(table.id)}
               >
-                {t("events.proposal.tableOption", { name: table.name, seats: table.capacity })}
+                {t("events.proposal.tableOption", {
+                  name: table.name,
+                  seats: tableMaxCovers(table),
+                })}
               </Button>
             </li>
           ))}
         </ul>
 
         <Text variant="body" role="status" aria-live="polite">
-          {t("events.proposal.seats", { seats: seatCount, party: request.partySize })}
+          {tablesRead.data &&
+            t("events.proposal.seats", { seats: seatCount, party: request.partySize })}
         </Text>
-        {!empty && seatCount < request.partySize ? (
+        {tablesRead.data && !empty && seatCount < request.partySize ? (
           <Alert variant="warning" title={t("alertTitle.proposalShort")}>
             {t("events.proposal.short")}
           </Alert>
@@ -218,7 +242,11 @@ export function ProposalBuilder({
             label={t("events.proposal.startTime")}
             type="time"
             value={startTime}
-            onChange={(e) => setStartTime(e.target.value)}
+            disabled={busy}
+            onChange={(e) => {
+              setStartTime(e.target.value);
+              markChanged();
+            }}
             error={Boolean(trimmedEnd !== "" && trimmedStart === "")}
             hint={
               trimmedEnd !== "" && trimmedStart === ""
@@ -230,7 +258,11 @@ export function ProposalBuilder({
             label={t("events.proposal.endTime")}
             type="time"
             value={endTime}
-            onChange={(e) => setEndTime(e.target.value)}
+            disabled={busy}
+            onChange={(e) => {
+              setEndTime(e.target.value);
+              markChanged();
+            }}
             error={endIsBeforeStart}
             hint={endIsBeforeStart ? t("events.proposal.endTimeAfterStart") : undefined}
           />
@@ -241,7 +273,11 @@ export function ProposalBuilder({
             label={t("events.proposal.price")}
             inputMode="decimal"
             value={price}
-            onChange={(e) => setPrice(e.target.value)}
+            disabled={busy}
+            onChange={(e) => {
+              setPrice(e.target.value);
+              markChanged();
+            }}
             error={isUnreadable(price)}
             hint={isUnreadable(price) ? t("timeline.deposit.invalidAmount") : undefined}
           />
@@ -249,7 +285,11 @@ export function ProposalBuilder({
             label={t("events.proposal.minimum")}
             inputMode="decimal"
             value={minimumSpend}
-            onChange={(e) => setMinimumSpend(e.target.value)}
+            disabled={busy}
+            onChange={(e) => {
+              setMinimumSpend(e.target.value);
+              markChanged();
+            }}
             error={isUnreadable(minimumSpend)}
             hint={isUnreadable(minimumSpend) ? t("timeline.deposit.invalidAmount") : undefined}
           />
@@ -257,7 +297,11 @@ export function ProposalBuilder({
             label={t("events.proposal.deposit")}
             inputMode="decimal"
             value={deposit}
-            onChange={(e) => setDeposit(e.target.value)}
+            disabled={busy}
+            onChange={(e) => {
+              setDeposit(e.target.value);
+              markChanged();
+            }}
             error={isUnreadable(deposit)}
             hint={isUnreadable(deposit) ? t("timeline.deposit.invalidAmount") : undefined}
           />

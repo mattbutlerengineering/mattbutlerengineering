@@ -1,5 +1,6 @@
 import type { Opening } from "@mbe/types";
 import { GoldenHour } from "../components/golden-hour/golden-hour.js";
+import { useDepositByReservation } from "../hooks/useDeposits.js";
 import { useVenueFormat } from "../hooks/useVenueFormat.js";
 import { usePublishChatFocus } from "../hooks/useChatFocus.js";
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -218,7 +219,10 @@ function LiveTimelinePage() {
     setShowNoShowDialog(false);
     setShowEditDrawer(false);
   });
-  const walkInDialogOpen = (intent.walkIn || showWalkInDialog) && !isLoading && !!selectedVenueId;
+  const nothingLoaded = fetchError !== null && tables.length === 0;
+  // Without tables the dialog would say nothing is free (#14687); it opens once Retry loads them.
+  const walkInDialogOpen =
+    (intent.walkIn || showWalkInDialog) && !isLoading && !nothingLoaded && !!selectedVenueId;
   // A loading refetch or a venue switch can flip `walkInDialogOpen` false without either of the
   // dialog's own close paths running — neither `onClose` nor Seat now's `onConfirm`. Its own
   // `returnFocus={false}` means nothing restores focus then, so this falls back to the Walk-in
@@ -257,12 +261,22 @@ function LiveTimelinePage() {
   // Derive the cancellation quote (fee + label) from the venue policy and the
   // selected reservation's time — one source for both the dialog display and
   // the executed cancel mutation.
-  const { quote: cancellationQuote } = useCancellationQuote({
+  // An event's deposit covers all its tables, so the venue policy says nothing about one of them.
+  const isEventTable = selectedReservation?.source === "event_proposal";
+  const { quote: policyQuote } = useCancellationQuote({
     slug: selectedVenue?.slug,
     reservationTime: selectedReservation ? new Date(selectedReservation.startTime) : undefined,
     partySize: selectedReservation?.partySize,
     currency: selectedVenue?.currencyCode?.toLowerCase(),
   });
+  const cancellationQuote = isEventTable ? null : policyQuote;
+  const { data: eventDeposit } = useDepositByReservation(
+    isEventTable ? selectedReservation?.id : null
+  );
+  const eventDepositLabel =
+    eventDeposit && (eventDeposit.status === "held" || eventDeposit.status === "applied")
+      ? fmt.formatMoney(eventDeposit.amountCents)
+      : null;
 
   const tableName = (tableId: string): string | undefined =>
     tables.find((table) => table.id === tableId)?.name;
@@ -556,7 +570,6 @@ function LiveTimelinePage() {
   const loadFailure = fetchError ? describeApiError(fetchError) : null;
   const pausedTableIds = usePausedTableIds(tonight, tables, now);
 
-  const nothingLoaded = fetchError !== null && tables.length === 0;
   const showLoadBanner = loadFailure !== null && !nothingLoaded;
   // "—" until the numbers are real (ux.md Screen 2): never 0 before data, never 0 after a failure.
   const statsReady = !isLoading && fetchError === null;
@@ -868,6 +881,8 @@ function LiveTimelinePage() {
           onConfirm={handleCancel}
           onClose={() => dismissConfirmDialog(setShowCancelDialog, selectedReservation)}
           quote={cancellationQuote}
+          isEventTable={isEventTable}
+          eventDepositLabel={eventDepositLabel}
         />
       )}
       {showNoShowDialog && selectedReservation && (

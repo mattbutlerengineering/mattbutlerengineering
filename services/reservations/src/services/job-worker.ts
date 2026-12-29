@@ -29,6 +29,8 @@ import { createClosureNoticeHandler, type ClosureNoticeDeps } from "./closure-no
 import { formatVisitDateInTimezone, type PostVisitNotifier } from "./post-visit-notifier.js";
 import { PostgresJobWorker } from "./postgres-job-worker.js";
 import { runWithVenueContext } from "./venue-context-store.js";
+import { firstNameOf } from "./first-name.js";
+import { venueAddressLine } from "./night-of-venue.js";
 
 const LIVE_REMINDER_STATUSES: ReadonlySet<Reservation["status"]> = new Set([
   "PENDING",
@@ -163,10 +165,11 @@ export function createReservationJobHandlers(deps: ReservationJobHandlerDeps): J
         specialRequests: reservation.notes ?? null,
         venueName: venue.name,
         venueTimezone: venue.ianaTimezone,
-        venueAddress: null,
+        venueAddress: venueAddressLine(venue.settings),
         updatedAt: reservation.updatedAt,
         manageToken: deps.generateManageToken(reservation.id, reservation.guestEmail),
         originHost: reservation.originHost ?? null,
+        locale: reservation.locale,
       };
 
       // Dispatcher failures propagate so BullMQ retries per the queue policy.
@@ -291,12 +294,13 @@ export function createReservationJobHandlers(deps: ReservationJobHandlerDeps): J
         reservationId: reservation.id,
         guestId: reservation.guestId ?? null,
         guestEmail: reservation.guestEmail,
-        guestFirstName: reservation.guestName?.split(" ")[0] ?? null,
+        guestFirstName: firstNameOf(reservation.guestName),
         unsubscribed,
         communicationPreference,
         venueName: venue.name,
         venueSlug: venue.slug ?? null,
         originHost: reservation.originHost ?? null,
+        locale: reservation.locale,
         venuePostVisitEmailEnabled,
         visitDate,
         feedbackUrl,

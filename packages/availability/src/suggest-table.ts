@@ -13,6 +13,9 @@ const MS_PER_MINUTE = 60_000;
 /** Default turn-time buffer (minutes) required between a seating ending and the next booking. */
 export const DEFAULT_TURN_BUFFER_MINUTES = 15;
 
+/** Finished visits at one table before it counts as the guest's usual one. */
+const MIN_VISITS_FOR_USUAL_TABLE = 2;
+
 /** Default number of ranked suggestions returned (top pick + runner-up). */
 export const DEFAULT_SUGGESTION_LIMIT = 2;
 
@@ -49,7 +52,10 @@ export interface SuggestBooking {
 
 export interface SuggestGuestPreference {
   preferredSectionId?: string | null;
+  /** The guest's usual table, from their finished visits. */
   preferredTableId?: string | null;
+  /** The table this booking already holds. Ranks like the usual one, but claims no habit (#14780). */
+  bookedTableId?: string | null;
   seatingPreference?: SeatingPreference | null;
 }
 
@@ -87,6 +93,7 @@ export interface SuggestTablesInput {
 }
 
 export type SuggestionReasonCode =
+  | "booked_table"
   | "usual_table"
   | "matches_preference"
   | "preferred_section"
@@ -208,6 +215,7 @@ interface ScoredCandidate {
   tightTurn: boolean;
   sectionActiveParties: number | undefined;
   isQuieterSection: boolean;
+  matchedBookedTable: boolean;
   matchedUsualTable: boolean;
   matchedSectionPref: boolean;
   matchedFeature: SeatingPreference | undefined;
@@ -226,6 +234,9 @@ function pickReason(candidate: ScoredCandidate): SuggestionReason {
 
   if (candidate.tightTurn) {
     return { ...base, code: "tight_turn" };
+  }
+  if (candidate.matchedBookedTable) {
+    return { ...base, code: "booked_table" };
   }
   if (candidate.matchedUsualTable) {
     return { ...base, code: "usual_table" };
@@ -262,7 +273,8 @@ function pickReason(candidate: ScoredCandidate): SuggestionReason {
  * 1. Wasted seats (exact fit / smallest excess capacity ranks highest)
  * 2. Fit with next bookings (clean turn-time buffer beats tight squeezes; direct overlaps excluded)
  * 3. Section balance (quieter sections with fewer active seated parties / covers rank higher)
- * 4. Guest preference (repeat guest usual table, seating feature tag, or preferred section)
+ * 4. Guest preference (the booking's own table, repeat guest usual table, seating feature tag,
+ *    or preferred section)
  */
 export function suggestTables(input: SuggestTablesInput): TableSuggestion[] {
   const {
@@ -397,7 +409,10 @@ export function suggestTables(input: SuggestTablesInput): TableSuggestion[] {
     const matchedUsualTable = Boolean(
       preference?.preferredTableId && table.id === preference.preferredTableId
     );
-    if (matchedUsualTable) preferenceScore += 35;
+    const matchedBookedTable = Boolean(
+      preference?.bookedTableId && table.id === preference.bookedTableId
+    );
+    if (matchedUsualTable || matchedBookedTable) preferenceScore += 35;
 
     const matchedSectionPref = Boolean(
       preference?.preferredSectionId && table.sectionId === preference.preferredSectionId
@@ -420,6 +435,7 @@ export function suggestTables(input: SuggestTablesInput): TableSuggestion[] {
       tightTurn,
       sectionActiveParties,
       isQuieterSection,
+      matchedBookedTable,
       matchedUsualTable,
       matchedSectionPref,
       matchedFeature,
@@ -456,8 +472,9 @@ export function suggestTables(input: SuggestTablesInput): TableSuggestion[] {
 }
 
 /**
- * Infers a repeat guest's usual table from their reservation history (most visited non-cancelled,
- * non-no-show table). Returns null when there are no qualifying visits.
+ * Infers a repeat guest's usual table from their reservation history: the one of the most
+ * finished visits, at least two of them: one visit is no habit (#14780). An upcoming booking is
+ * not a visit (#14607). Returns null when no table qualifies.
  */
 export function inferGuestUsualTableId(
   reservations: readonly { tableId?: string | null; status?: ReservationStatus }[] | undefined
@@ -466,12 +483,13 @@ export function inferGuestUsualTableId(
   const counts = new Map<string, number>();
   for (const r of reservations) {
     if (!r.tableId) continue;
-    if (r.status === "CANCELLED" || r.status === "NO_SHOW") continue;
+    if (r.status !== "COMPLETED") continue;
     counts.set(r.tableId, (counts.get(r.tableId) ?? 0) + 1);
   }
   let bestId: string | null = null;
   let bestCount = 0;
   for (const [tableId, count] of counts) {
+    if (count < MIN_VISITS_FOR_USUAL_TABLE) continue;
     if (count > bestCount || (count === bestCount && bestId !== null && tableId < bestId)) {
       bestId = tableId;
       bestCount = count;

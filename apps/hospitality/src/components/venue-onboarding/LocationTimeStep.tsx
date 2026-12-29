@@ -102,7 +102,8 @@ const TIMEZONE_LABELS: Readonly<Record<OfferedTimezone, string>> = {
 };
 
 const TIMEZONE_OPTIONS: ReadonlyArray<{ value: string; label: string }> = OFFERED_TIMEZONES.map(
-  (value) => ({ value, label: TIMEZONE_LABELS[value] })
+  // Autocomplete matches a substring of the label, so "_" would hide "New York" (#14771).
+  (value) => ({ value, label: TIMEZONE_LABELS[value].replaceAll("_", " ") })
 );
 
 /** ISO 4217 codes offered in the currency picker (shared, `@mbe/types`); names come from the locale (`formatCurrencyName`). */
@@ -198,7 +199,8 @@ export function LocationTimeStep({
             options={autocompleteOptions}
             value={tzSearch}
             onChange={(val) => {
-              setTzSearch(val);
+              // Labels spell "_" as a space, so a typed or pasted IANA id must too.
+              setTzSearch(val.replaceAll("_", " "));
               // If the user clears the field, clear the selection
               if (val === "") {
                 onChange({ ...data, ianaTimezone: "" });

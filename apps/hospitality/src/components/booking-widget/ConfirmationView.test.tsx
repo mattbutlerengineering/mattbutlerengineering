@@ -577,6 +577,27 @@ describe("ConfirmationView", () => {
       expect(screen.getByText("Outlook")).toBeDefined();
     });
 
+    it("sends the venue's address to the calendar (#14639)", () => {
+      const address = {
+        line1: "1 Market St",
+        city: "Portland",
+        region: "OR",
+        postalCode: "97201",
+        country: "US",
+      };
+      render(
+        <ConfirmationView
+          reservation={makeReservation()}
+          onNewBooking={vi.fn()}
+          venueConfig={{ ...makeVenueConfig(), profile: { address } }}
+        />
+      );
+      for (const name of ["Google Calendar", "Outlook"]) {
+        const href = screen.getByText(name, { exact: false }).closest("a")!.href;
+        expect(new URL(href).searchParams.get("location")).toContain("1 Market St, Portland");
+      }
+    });
+
     it("Google Calendar link opens calendar.google.com in a new tab safely", () => {
       render(
         <ConfirmationView

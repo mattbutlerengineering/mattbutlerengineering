@@ -8,7 +8,8 @@ import { inVenueTransaction } from "./in-venue-transaction.js";
 /** A link token is 32 random bytes, base64url-encoded: 43 characters. */
 export const TOKEN_PATTERN = /^[A-Za-z0-9_-]{43}$/;
 
-export type PublicProposalStatus = "SENT" | "ACCEPTED" | "DECLINED" | "EXPIRED";
+export type PublicProposalStatus =
+  "SENT" | "ACCEPTED" | "CHANGES_REQUESTED" | "DECLINED" | "EXPIRED";
 
 export interface PublicProposalView {
   venue: { name: string; slug: string; currencyCode: string; theme?: VenueTheme };
@@ -97,7 +98,9 @@ export async function getProposalPublicView(
     const status: PublicProposalStatus =
       lapsed || row.status === "EXPIRED"
         ? "EXPIRED"
-        : row.status === "ACCEPTED" || row.status === "DECLINED"
+        : row.status === "ACCEPTED" ||
+            row.status === "DECLINED" ||
+            row.status === "CHANGES_REQUESTED"
           ? row.status
           : "SENT";
     const tableIds = tableIdsOf(row.arrangement);

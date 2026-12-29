@@ -351,6 +351,24 @@ describe("AvailabilityClient", () => {
     });
   });
 
+  describe("getOpenHours (public, slug-scoped)", () => {
+    it("requests the open hours for the range", async () => {
+      const days = [{ date: "2026-12-24", windows: [{ from: 1020, to: 1200 }] }];
+      mockFetch.mockResolvedValueOnce(jsonResponse({ data: days }));
+
+      const result = await new AvailabilityClient(makeApiClient()).getOpenHours("joes-bistro", {
+        from: "2026-12-23",
+        to: "2026-12-24",
+      });
+
+      const parsed = new URL(mockFetch.mock.calls[0]![0] as string);
+      expect(parsed.pathname).toBe("/public/v1/venues/joes-bistro/availability/hours");
+      expect(parsed.searchParams.get("from")).toBe("2026-12-23");
+      expect(parsed.searchParams.get("to")).toBe("2026-12-24");
+      expect(result).toEqual(days);
+    });
+  });
+
   describe("getDates", () => {
     it("requests /api/v1/availability/:venueId/dates with params", async () => {
       mockFetch.mockResolvedValueOnce(jsonResponse({ data: [fakeDateAvailability] }));

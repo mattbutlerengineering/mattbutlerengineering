@@ -131,7 +131,8 @@ export const publicTimeWaitlistRoutes: FastifyPluginAsync = async (fastify) => {
             .code(400)
             .send(createProblemDetails(400, "Bad Request", "Invalid time-waitlist join payload"));
         }
-        const { serviceDate, requestedTime, partySize, guestName, guestPhone } = parsedBody.data;
+        const { serviceDate, requestedTime, partySize, guestName, guestPhone, locale } =
+          parsedBody.data;
 
         const dateResult = validateDateString(serviceDate);
         if (!dateResult.valid) {
@@ -150,6 +151,7 @@ export const publicTimeWaitlistRoutes: FastifyPluginAsync = async (fastify) => {
           partySize,
           guestName: guestName.trim(),
           guestPhone: guestPhone.trim(),
+          ...(locale ? { locale } : {}),
         });
 
         if (!result.ok) {
@@ -319,13 +321,22 @@ export const publicTimeWaitlistRoutes: FastifyPluginAsync = async (fastify) => {
               .code(410)
               .send(createProblemDetails(410, "Offer Expired", "This waitlist offer has expired."));
           }
+          if (result.reason === "already_claimed") {
+            return reply.code(409).send({
+              ...createProblemDetails(409, "Already Claimed", "This table is already claimed."),
+              code: result.reason,
+            });
+          }
           return reply.code(409).send({
             ...createProblemDetails(
               409,
               "Offer Unavailable",
-              "This table is no longer available to claim."
+              result.keptPlace
+                ? "This table is no longer available. You’re still on the waitlist, and we’ll text you if one opens for this time."
+                : "This table is no longer available to claim."
             ),
             ...(result.code ? { code: result.code } : {}),
+            ...(result.keptPlace ? { keptPlace: true } : {}),
           });
         }
 

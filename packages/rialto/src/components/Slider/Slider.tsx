@@ -156,7 +156,7 @@ export const Slider = forwardRef<HTMLDivElement, SliderProps>(
 
     const handlePointerDown = useCallback(
       (e: React.PointerEvent) => {
-        if (disabled) return;
+        if (disabled || e.button !== 0) return;
         e.preventDefault();
         (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
         setDragging(true);

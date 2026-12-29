@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import type { EventRequestSummary } from "@mbe/types/schemas";
+import type { EventProposalSummary, EventRequestSummary } from "@mbe/types/schemas";
 
 const useTables = vi.hoisted(() => vi.fn());
 const useFloorPlans = vi.hoisted(() => vi.fn());
@@ -65,6 +65,20 @@ describe("ProposalBuilder", () => {
 
     await user.click(t1);
     expect(screen.getByText("8 seats for a party of 20")).toBeInTheDocument();
+  });
+
+  it("counts the most each table takes, so a party that fits gets no warning (#14538)", async () => {
+    useTables.mockReturnValue({
+      data: tables.map((table) => ({ ...table, maxCovers: 10 })),
+      isLoading: false,
+    });
+    const user = userEvent.setup();
+    renderBuilder();
+    await user.click(screen.getByRole("button", { name: "Table 1 · 10 seats" }));
+    await user.click(screen.getByRole("button", { name: "Table 2 · 10 seats" }));
+
+    expect(screen.getByText("20 seats for a party of 20")).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
   it("toggles a table when it is picked on the floor plan", async () => {
@@ -142,6 +156,46 @@ describe("ProposalBuilder", () => {
     expect(await screen.findByText("Draft saved.")).toBeInTheDocument();
     expect(screen.queryByDisplayValue("https://x.test/p/secret-token")).not.toBeInTheDocument();
   });
+
+  it.each([
+    ["Price per guest", "95"],
+    ["Minimum spend", "900"],
+    ["Deposit", "50"],
+    ["Start time", "18:00"],
+    ["End time", "21:00"],
+  ])("drops the sent link once %s no longer matches it", async (field, value) => {
+    const user = userEvent.setup();
+    renderBuilder();
+    await user.click(screen.getByRole("button", { name: /Table 1/ }));
+    await user.click(screen.getByRole("button", { name: "Send proposal" }));
+    expect(await screen.findByDisplayValue("https://x.test/p/secret-token")).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText(field), { target: { value } });
+
+    expect(screen.queryByDisplayValue("https://x.test/p/secret-token")).not.toBeInTheDocument();
+    expect(screen.queryByText("Draft saved.")).not.toBeInTheDocument();
+  });
+
+  it.each(["Send proposal", "Save draft"])(
+    "keeps the terms and tables as they are while %s is under way (#14519)",
+    async (action) => {
+      const user = userEvent.setup();
+      let finishSave!: (value: unknown) => void;
+      saveProposal.mockImplementationOnce(() => new Promise((resolve) => (finishSave = resolve)));
+      renderBuilder();
+      await user.click(screen.getByRole("button", { name: /Table 1/ }));
+      await user.click(screen.getByRole("button", { name: action }));
+
+      const fields = ["Price per guest", "Minimum spend", "Deposit", "Start time", "End time"];
+      for (const field of fields) expect(screen.getByLabelText(field)).toBeDisabled();
+      expect(screen.getByRole("button", { name: /Table 2/ })).toBeDisabled();
+      await user.click(screen.getByRole("button", { name: "canvas-table-3" }));
+      expect(screen.getByText("8 seats for a party of 20")).toBeInTheDocument();
+
+      act(() => finishSave(proposal));
+      await waitFor(() => expect(screen.getByLabelText("Price per guest")).toBeEnabled());
+    }
+  );
 
   it("reports the save, which revokes any earlier link, even when sending then fails", async () => {
     const user = userEvent.setup();
@@ -243,6 +297,30 @@ describe("ProposalBuilder", () => {
 
     expect(await screen.findByText(message)).toBeInTheDocument();
     expect(screen.getByDisplayValue("https://x.test/p/secret-token")).toBeInTheDocument();
+  });
+
+  it("keeps the saved tables picked and offers a retry when the tables fail to load (#14665)", async () => {
+    const saved = { ...proposal, tableIds: ["t1", "t2"], depositCents: 0 } as EventProposalSummary;
+    const refetch = vi.fn();
+    useTables.mockReturnValue({
+      data: undefined,
+      isLoading: false,
+      error: new Error("boom"),
+      refetch,
+    });
+    render(<ProposalBuilder request={request} venueId="v1" initialProposal={saved} />);
+
+    expect(screen.getByRole("alert")).toHaveTextContent("Couldn't load tables");
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    expect(refetch).toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Save draft" }));
+    await waitFor(() =>
+      expect(saveProposal).toHaveBeenCalledWith(
+        expect.objectContaining({
+          body: expect.objectContaining({ tableIds: ["t1", "t2"] }),
+        })
+      )
+    );
   });
 
   it("shows an error and sends nothing when the save fails", async () => {

@@ -101,6 +101,18 @@ describe("eventProposalService.save", () => {
     );
   });
 
+  it("counts the most each table takes, like booking and seating (#14538)", async () => {
+    tx.table.findMany.mockResolvedValue([
+      { id: "t1", capacity: 8, maxCovers: 10 },
+      { id: "t2", capacity: 8, maxCovers: null },
+      { id: "t3", capacity: 6, maxCovers: 7 },
+    ]);
+    await eventProposalService.save("v1", "evr-1", body);
+    expect(tx.eventProposal.create).toHaveBeenCalledWith(
+      expect.objectContaining({ data: expect.objectContaining({ seatCount: 25 }) })
+    );
+  });
+
   it("looks tables up by this venue and active only", async () => {
     await eventProposalService.save("v1", "evr-1", body);
     expect(tx.table.findMany).toHaveBeenCalledWith(
@@ -210,11 +222,12 @@ describe("eventProposalService.save", () => {
           status: "DRAFT",
           tokenHash: null,
           expiresAt: null,
-          declineNote: null,
           eventId: null,
         }),
       })
     );
+    // Staff still need the guest's note while they revise.
+    expect(tx.eventProposal.update.mock.calls[0]![0].data).not.toHaveProperty("declineNote");
   });
 
   it("is a conflict to revise after the guest accepted", async () => {
@@ -252,7 +265,7 @@ describe("eventProposalService.send", () => {
     expect(tx.eventRequest.update).not.toHaveBeenCalled();
   });
 
-  it("refuses to send for a request that is neither NEW nor PROPOSED", async () => {
+  it("refuses to send for a closed request", async () => {
     tx.eventRequest.findFirst.mockResolvedValue({ ...request, status: "ACCEPTED" });
     expect(await eventProposalService.send("v1", "evr-1", "evp-1")).toEqual({
       ok: false,
@@ -338,6 +351,14 @@ describe("eventProposalService.send", () => {
     });
     expect(tx.eventProposal.updateMany).not.toHaveBeenCalled();
     expect(tx.eventRequest.update).not.toHaveBeenCalled();
+  });
+
+  it("sends a revision after the guest asked for changes (#14545)", async () => {
+    tx.eventRequest.findFirst.mockResolvedValue({ ...request, status: "CHANGES_REQUESTED" });
+    expect(await eventProposalService.send("v1", "evr-1", "evp-1")).toMatchObject({ ok: true });
+    expect(tx.eventProposal.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({ data: expect.objectContaining({ declineNote: null }) })
+    );
   });
 
   it("moves the request to PROPOSED", async () => {

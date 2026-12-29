@@ -17,7 +17,14 @@ import {
   type VenueKnowledgeEntryRecord,
   type VenueKnowledgeRepository,
 } from "../services/venue-knowledge.js";
-import { localTimeIn } from "./gen-tool-support.js";
+import { localTimeIn, withPriceTexts } from "./gen-tool-support.js";
+import {
+  INCOMPLETE_MENU_RULE,
+  guestMenusPayload,
+  readGuestMenus,
+  truncateText,
+  type GuestMenuList,
+} from "./guest-menus.js";
 import { startMcpCall } from "./mcp-call-log.js";
 import { mcpResult, mcpToolTitle } from "./mcp-result.js";
 import { agentApiOrigin } from "./venue-access.js";
@@ -52,11 +59,6 @@ const UPSTREAM_TIMEOUT_MS = 8_000;
 /** Matches public-table-map's venue-configurable ceiling so mandate-cap checks fire instead of Zod. */
 const MAX_REQUESTED_PARTY_SIZE = 100;
 const MAX_KNOWLEDGE_ENTRIES = 10;
-const MAX_FETCHED_MENUS = 3;
-const MAX_MENU_SECTIONS = 10;
-const MAX_MENU_ITEMS_PER_SECTION = 25;
-const MAX_TOTAL_MENU_ITEMS = 60;
-const MAX_MENU_DESCRIPTION_CHARS = 180;
 const MAX_RESERVATION_NOTES_CHARS = 200;
 const MAX_RESERVATION_ROWS = 50;
 const DEFAULT_RESERVATION_ROWS = 20;
@@ -119,7 +121,7 @@ export interface GuestMcpReadDeps {
     query: { date: string; partySize: number; sectionId?: string }
   ) => Promise<GuestAvailabilityPayload>;
   readonly fetchPublicSections?: (slug: string) => Promise<readonly PublicSection[]>;
-  readonly fetchPublicMenus?: (slug: string) => Promise<readonly PublicMenuDetail[]>;
+  readonly fetchPublicMenus?: (slug: string) => Promise<GuestMenuList>;
   readonly listGuestReservations?: (input: {
     readonly venueId: string;
     readonly guestId: string;
@@ -163,12 +165,6 @@ const LIST_MY_RESERVATIONS_INPUT_SCHEMA = z
     limit: z.number().int().min(1).max(MAX_RESERVATION_ROWS).default(DEFAULT_RESERVATION_ROWS),
   })
   .strict();
-
-function truncateText(value: string | null | undefined, maxChars: number): string | null {
-  if (value == null) return null;
-  if (value.length <= maxChars) return value;
-  return `${value.slice(0, maxChars - 1).trimEnd()}…`;
-}
 
 function unwrapData<T>(payload: unknown): T | null {
   if (payload && typeof payload === "object" && "data" in payload) {
@@ -289,22 +285,12 @@ async function defaultFetchPublicAvailability(
   };
 }
 
-async function defaultFetchPublicMenus(slug: string): Promise<PublicMenuDetail[]> {
-  const origin = agentApiOrigin(process.env.API_BASE_URL);
-  const list = await fetchJson<PublicMenu[]>(
-    `${origin}/public/v1/venues/${encodeURIComponent(slug)}/menus`
+async function defaultFetchPublicMenus(slug: string): Promise<GuestMenuList> {
+  const menusUrl = `${agentApiOrigin(process.env.API_BASE_URL)}/public/v1/venues/${encodeURIComponent(slug)}/menus`;
+  const listed = await fetchJson<PublicMenu[]>(menusUrl);
+  return readGuestMenus(Array.isArray(listed) ? listed : [], (menuSlug) =>
+    fetchJson<PublicMenuDetail>(`${menusUrl}/${encodeURIComponent(menuSlug)}`)
   );
-  if (!Array.isArray(list) || list.length === 0) return [];
-  const details = await Promise.all(
-    list
-      .slice(0, MAX_FETCHED_MENUS)
-      .map((menu) =>
-        fetchJson<PublicMenuDetail>(
-          `${origin}/public/v1/venues/${encodeURIComponent(slug)}/menus/${encodeURIComponent(menu.slug)}`
-        ).catch(() => null)
-      )
-  );
-  return details.filter((item): item is PublicMenuDetail => item !== null);
 }
 
 function projectSlot(slot: GuestAvailabilitySlot, timeZone: string | undefined) {
@@ -332,25 +318,6 @@ function projectSlot(slot: GuestAvailabilitySlot, timeZone: string | undefined) 
   };
 }
 
-function projectMenus(menus: readonly PublicMenuDetail[]) {
-  let remainingItems = MAX_TOTAL_MENU_ITEMS;
-  return menus.slice(0, MAX_FETCHED_MENUS).map((menu) => ({
-    name: menu.name,
-    currencyCode: menu.currencyCode,
-    sections: menu.sections.slice(0, MAX_MENU_SECTIONS).map((section) => {
-      const cap = Math.max(0, Math.min(MAX_MENU_ITEMS_PER_SECTION, remainingItems));
-      const items = section.items.slice(0, cap).map((item) => ({
-        name: item.name,
-        description: truncateText(item.description, MAX_MENU_DESCRIPTION_CHARS),
-        priceCents: item.priceCents,
-        status: item.status,
-      }));
-      remainingItems -= items.length;
-      return { name: section.name, items };
-    }),
-  }));
-}
-
 function projectPublicKnowledge(
   entries: readonly VenueKnowledgeEntryRecord[]
 ): PublicKnowledgeProjection[] {
@@ -367,12 +334,24 @@ function projectPublicKnowledge(
     }));
 }
 
-function projectReservation(row: GuestReservationRow) {
+/** The venue's wall-clock start and end, so the model never reads a UTC instant as local (#14587). */
+export function localTimes(
+  times: { readonly startTime: string; readonly endTime: string },
+  timeZone: string | null | undefined
+): { localTime?: string; localEndTime?: string } {
+  if (!timeZone) return {};
+  const localTime = localTimeIn(times.startTime, timeZone);
+  const localEndTime = localTimeIn(times.endTime, timeZone);
+  return localTime && localEndTime ? { localTime, localEndTime } : {};
+}
+
+function projectReservation(row: GuestReservationRow, timeZone: string | undefined) {
   return {
     id: row.id,
     date: row.date,
     startTime: row.startTime,
     endTime: row.endTime,
+    ...localTimes(row, timeZone),
     partySize: row.partySize,
     status: row.status,
     occasion: row.occasion ?? null,
@@ -513,7 +492,7 @@ export function registerGuestReadTools(
         const timeZone = config?.ianaTimezone;
 
         call.end("ok");
-        return mcpResult({
+        const result = {
           date,
           partySize,
           maxPartySize: token.scopes.maxPartySize,
@@ -541,7 +520,9 @@ export function registerGuestReadTools(
           ...(availability.waitlistTimes && availability.waitlistTimes.length > 0
             ? { waitlistTimes: availability.waitlistTimes }
             : {}),
-        });
+        };
+        const currencyCode = config?.currencyCode;
+        return mcpResult(currencyCode ? withPriceTexts(result, currencyCode) : result);
       } catch {
         call.end("error");
         return mcpResult(
@@ -557,7 +538,8 @@ export function registerGuestReadTools(
     {
       title: mcpToolTitle("get_venue_info"),
       description:
-        "Read operating hours, published guest menus, and public guest-facing venue policies and FAQs for the linked venue.",
+        "Read operating hours, published guest menus, and public guest-facing venue policies and FAQs for the linked venue. " +
+        INCOMPLETE_MENU_RULE,
       inputSchema: GET_VENUE_INFO_INPUT_SCHEMA,
       annotations: READ_ONLY,
     },
@@ -612,7 +594,7 @@ export function registerGuestReadTools(
           currencyCode: config.currencyCode,
           operatingHours: config.operatingHours,
           ...(config.profile ? { profile: config.profile } : {}),
-          menus: projectMenus(menus),
+          ...guestMenusPayload(menus, { withCents: true }),
           knowledge: projectPublicKnowledge(rawKnowledge),
         });
       } catch {
@@ -642,12 +624,19 @@ export function registerGuestReadTools(
       });
 
       try {
-        const result = await listGuestReservations({
-          venueId: token.venueId,
-          guestId: token.guestId,
-          scope,
-          limit,
-        });
+        const [result, timeZone] = await Promise.all([
+          listGuestReservations({
+            venueId: token.venueId,
+            guestId: token.guestId,
+            scope,
+            limit,
+          }),
+          // The bookings are still worth listing when the venue's zone can't be read.
+          resolveVenueSlug(token.venueId)
+            .then((slug) => (slug ? fetchPublicConfig(slug) : null))
+            .then((config) => config?.ianaTimezone)
+            .catch(() => undefined),
+        ]);
         if (!result.ok) {
           call.end("error");
           return mcpResult(
@@ -660,11 +649,12 @@ export function registerGuestReadTools(
         const scoped = result.reservations
           .filter((row) => row.venueId === token.venueId && row.guestId === token.guestId)
           .slice(0, limit)
-          .map(projectReservation);
+          .map((row) => projectReservation(row, timeZone));
 
         call.end("ok");
         return mcpResult({
           scope,
+          ...(timeZone ? { ianaTimezone: timeZone } : {}),
           reservations: scoped,
           count: scoped.length,
         });

@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 
 vi.mock("./database.js", async () => {
   const { createMockDatabaseService } = await import("@mbe/database/testing");
@@ -57,7 +57,7 @@ describe("userService", () => {
         makePrismaUser({ id: "user-2", email: "bob@example.com" }),
       ];
       vi.mocked(prisma.user.findMany).mockResolvedValueOnce(prismaUsers as never);
-      vi.mocked(prisma.user.count).mockResolvedValueOnce(2 as never);
+      vi.mocked(prisma.user.count).mockResolvedValue(2 as never);
 
       const result = await userService.list(1, 10);
 
@@ -80,7 +80,7 @@ describe("userService", () => {
 
     it("calculates skip correctly for page 3 with limit 5", async () => {
       vi.mocked(prisma.user.findMany).mockResolvedValueOnce([] as never);
-      vi.mocked(prisma.user.count).mockResolvedValueOnce(20 as never);
+      vi.mocked(prisma.user.count).mockResolvedValue(20 as never);
 
       await userService.list(3, 5);
 
@@ -91,7 +91,7 @@ describe("userService", () => {
 
     it("returns hasNext=true when more pages exist", async () => {
       vi.mocked(prisma.user.findMany).mockResolvedValueOnce([makePrismaUser()] as never);
-      vi.mocked(prisma.user.count).mockResolvedValueOnce(25 as never);
+      vi.mocked(prisma.user.count).mockResolvedValue(25 as never);
 
       const result = await userService.list(1, 10);
 
@@ -102,7 +102,7 @@ describe("userService", () => {
 
     it("returns hasPrev=true on subsequent pages", async () => {
       vi.mocked(prisma.user.findMany).mockResolvedValueOnce([makePrismaUser()] as never);
-      vi.mocked(prisma.user.count).mockResolvedValueOnce(25 as never);
+      vi.mocked(prisma.user.count).mockResolvedValue(25 as never);
 
       const result = await userService.list(2, 10);
 
@@ -111,7 +111,7 @@ describe("userService", () => {
 
     it("handles empty results", async () => {
       vi.mocked(prisma.user.findMany).mockResolvedValueOnce([] as never);
-      vi.mocked(prisma.user.count).mockResolvedValueOnce(0 as never);
+      vi.mocked(prisma.user.count).mockResolvedValue(0 as never);
 
       const result = await userService.list(1, 10);
 
@@ -124,7 +124,7 @@ describe("userService", () => {
 
     it("maps Prisma dates to ISO strings", async () => {
       vi.mocked(prisma.user.findMany).mockResolvedValueOnce([makePrismaUser()] as never);
-      vi.mocked(prisma.user.count).mockResolvedValueOnce(1 as never);
+      vi.mocked(prisma.user.count).mockResolvedValue(1 as never);
 
       const result = await userService.list(1, 10);
 
@@ -140,12 +140,64 @@ describe("userService", () => {
           makePrismaUser({ id: `user-${i}`, email: `user${i}@example.com` })
         ) as never
       );
-      vi.mocked(prisma.user.count).mockResolvedValueOnce(10 as never);
+      vi.mocked(prisma.user.count).mockResolvedValue(10 as never);
 
       const result = await userService.list(1, 10);
 
       expect(result.pagination.totalPages).toBe(1);
       expect(result.pagination.hasNext).toBe(false);
+    });
+
+    describe("stats", () => {
+      beforeEach(() => {
+        vi.useFakeTimers();
+        vi.setSystemTime(NOW); // 2026-01-25
+      });
+
+      afterEach(() => {
+        vi.useRealTimers();
+      });
+
+      it("counts verified and newThisMonth across the whole table, not one page", async () => {
+        // The page handed back by findMany can be as small as `limit` (10 by
+        // default), but a venue can have far more users than that. `stats`
+        // must reflect every user, not whatever page happened to load.
+        vi.mocked(prisma.user.findMany).mockResolvedValueOnce([makePrismaUser()] as never);
+        vi.mocked(prisma.user.count)
+          .mockResolvedValueOnce(237 as never) // total
+          .mockResolvedValueOnce(7 as never) // verified
+          .mockResolvedValueOnce(3 as never); // newThisMonth
+
+        const result = await userService.list(1, 10);
+
+        expect(result.stats).toEqual({ total: 237, verified: 7, newThisMonth: 3 });
+      });
+
+      it("scopes the verified count to emailVerified users", async () => {
+        vi.mocked(prisma.user.findMany).mockResolvedValueOnce([] as never);
+        vi.mocked(prisma.user.count)
+          .mockResolvedValueOnce(5 as never)
+          .mockResolvedValueOnce(5 as never)
+          .mockResolvedValueOnce(2 as never);
+
+        await userService.list(1, 10);
+
+        expect(prisma.user.count).toHaveBeenNthCalledWith(2, { where: { emailVerified: true } });
+      });
+
+      it("scopes the newThisMonth count to the first of the current month", async () => {
+        vi.mocked(prisma.user.findMany).mockResolvedValueOnce([] as never);
+        vi.mocked(prisma.user.count)
+          .mockResolvedValueOnce(5 as never)
+          .mockResolvedValueOnce(5 as never)
+          .mockResolvedValueOnce(2 as never);
+
+        await userService.list(1, 10);
+
+        expect(prisma.user.count).toHaveBeenNthCalledWith(3, {
+          where: { createdAt: { gte: new Date("2026-01-01T00:00:00.000Z") } },
+        });
+      });
     });
   });
 

@@ -123,6 +123,22 @@ describe("CloseStepTwo: proposed moves and failed moves", () => {
     expect(rows[1]).toHaveTextContent(/1:00 PM.*Chen.*moves to 11:30 AM/);
   });
 
+  it("shows a deposit in the currency it was taken in, not the venue's (#14479)", () => {
+    const group = SHORTENED.groups[0]!;
+    renderStep({
+      ...SHORTENED,
+      groups: [
+        {
+          ...group,
+          reservations: [
+            { ...group.reservations[0]!, deposit: { amountCents: 4000, currency: "cad" } },
+          ],
+        },
+      ],
+    });
+    expect(screen.getByRole("listitem")).toHaveTextContent("CA$40.00 to refund");
+  });
+
   it("lists the time each booking moves to once Move is chosen, and not before", () => {
     const { rerender } = renderStep(SHORTENED);
     expect(screen.queryByText(/moves to/)).toBeNull();

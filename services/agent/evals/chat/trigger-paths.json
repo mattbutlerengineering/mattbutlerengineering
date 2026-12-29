@@ -1,5 +1,5 @@
 {
-  "comment": "Files whose change can move a chat answer: the system prompt, every tool definition and group, the model id and provider, and the eval itself. .github/workflows/chat-eval.yml must list exactly these in its paths (pinned by scripts/__tests__/chat-eval-workflow.test.mjs).",
+  "comment": "Files whose change can move a chat answer: the system prompt, every tool definition and group, the model id and provider, the runner and its text filter, and the eval itself. .github/workflows/chat-eval.yml must list exactly these in its paths (pinned by scripts/__tests__/chat-eval-workflow.test.mjs).",
   "paths": [
     "services/agent/src/routes/gen-agent-prompt.ts",
     "services/agent/src/routes/gen-agent-pages.ts",
@@ -13,6 +13,8 @@
     "services/agent/src/routes/gen-agent-code-mode.ts",
     "services/agent/src/routes/gen-form-fill-tools.ts",
     "services/agent/src/routes/gen-field-descriptors.ts",
+    "services/agent/src/routes/gen-runner.ts",
+    "services/agent/src/routes/gen-text-scrub.ts",
     "services/agent/src/routes/gen-stream.ts",
     "services/agent/src/routes/gen-provider.ts",
     "services/agent/src/lib/gen-config.ts",

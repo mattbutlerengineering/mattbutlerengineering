@@ -1325,6 +1325,43 @@ jobs:
           echo "::error::pnpm audit failed after 3 attempts, all classified transient — registry may be down"
           exit 1
 
+      - name: Check for stale pnpm-workspace.yaml audit ignores (network-resilient)
+        # An `audit.ignore` entry goes stale with no local diff to catch it:
+        # GitHub withdraws the advisory, or an unrelated override/catalog
+        # bump moves the installed version past the patch. This runs on
+        # every CI run, not just dependency changes, since either of those
+        # can happen upstream with nothing here to trigger a re-check.
+        # Same registry-timeout risk as the pnpm audit step above (#4993),
+        # so it gets the identical outer retry; distinguished by exit code
+        # instead of text-classifying output (0 = clean, 1 = a real stale
+        # entry — fail, never retry, 2 = the registry request itself failed
+        # — retry-worthy). See scripts/check-stale-audit-ignores.mjs.
+        #
+        # GitHub runs this as `bash -e {0}`, so a bare `OUTPUT=$(...)`
+        # assignment would abort the step on the first failing attempt
+        # before CODE=$? could ever run — the exact trap
+        # deploy-services.yml's "Trigger deployment" step hit (#4040/#4064/
+        # #4069). Wrapped in if/else (exempt from `set -e`) instead, guarded
+        # by scripts/__tests__/workflow-set-e-assignment.test.mjs.
+        run: |
+          for i in 1 2 3; do
+            if OUTPUT=$(node scripts/check-stale-audit-ignores.mjs 2>&1); then
+              CODE=0
+            else
+              CODE=$?
+            fi
+            echo "$OUTPUT"
+            if [ "$CODE" -eq 0 ]; then exit 0; fi
+            if [ "$CODE" -eq 1 ]; then
+              echo "::error::pnpm-workspace.yaml has a stale audit.ignore entry"
+              exit 1
+            fi
+            echo "check-stale-audit-ignores attempt $i failed with a transient network error, retrying in 30s..."
+            sleep 30
+          done
+          echo "::error::check-stale-audit-ignores failed after 3 attempts, all classified transient — registry may be down"
+          exit 1
+
       - name: Verify generated artifacts are in sync
         # Single manifest-driven staleness check (scripts/regen-manifest.mjs is
         # the source of truth), replacing five separate regenerate+git-diff

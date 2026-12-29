@@ -58,12 +58,13 @@ const TABLE_CHANGED_MESSAGE = "Table has changed and can no longer take this par
 async function tableStillTakes(
   tx: Prisma.TransactionClient,
   tableId: string,
-  partySize: number
+  partySize: number,
+  alreadyThere: boolean
 ): Promise<boolean> {
   const [table] = await tx.$queryRaw<
     Array<PartyFitTable & { isActive: boolean }>
   >`SELECT capacity, min_covers AS "minCovers", max_covers AS "maxCovers", is_active AS "isActive" FROM "tables" WHERE id = ${tableId} FOR SHARE`;
-  return table !== undefined && table.isActive && partyFitsTable(table, partySize);
+  return !!table?.isActive && (alreadyThere || partyFitsTable(table, partySize));
 }
 
 async function combinationStillTakes(
@@ -118,6 +119,8 @@ export interface BookSlotIntent<T> {
   window: { startTime: Date; endTime: Date };
   /** Party size being booked. */
   partySize: number;
+  /** The party already holds this table, so its size is not judged again (#14523). */
+  alreadyThere?: boolean;
   /** Reservation excluded from the conflict re-check (moving an existing reservation). */
   excludeReservationId?: string;
   /** Hold excluded from the conflict re-check (confirming that hold). */
@@ -238,7 +241,7 @@ export async function bookSlot<T>(intent: BookSlotIntent<T>): Promise<SlotWriteR
 
     const stillTakes = isCombination
       ? await combinationStillTakes(tx, lockTableIds, intent.partySize, combinationId)
-      : await tableStillTakes(tx, tableId, intent.partySize);
+      : await tableStillTakes(tx, tableId, intent.partySize, intent.alreadyThere ?? false);
     if (!stillTakes) {
       return fail({ code: "CONFLICT", message: TABLE_CHANGED_MESSAGE });
     }
@@ -346,6 +349,7 @@ async function availabilityVerdict(
     priorOverride: gate.priorOverride,
     ignoreBuffer: gate.ignoreBuffer,
     excludeReservationId: intent.excludeReservationId,
+    alreadyThere: intent.alreadyThere,
     excludeHoldId: intent.excludeHoldId,
     excludeSessionId: intent.excludeSessionId,
   });

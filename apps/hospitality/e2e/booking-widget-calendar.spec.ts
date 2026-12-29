@@ -10,6 +10,8 @@ import { localDay } from "./local-day.js";
 // (and therefore the calendar artifacts built from it) is fixed.
 const VENUE_SLUG = "e2e-test-bistro";
 const VENUE_NAME = "E2E Test Bistro";
+// The address venues-list.json gives this venue.
+const VENUE_NAME_AND_ADDRESS = `${VENUE_NAME}, 120 Dock Street, Suite 2, Brooklyn, NY 11201, US`;
 const VENUE_TIMEZONE = "America/New_York";
 const EXPECTED_START = "20260517T140000"; // 2026-05-17T18:00:00Z in America/New_York (EDT)
 const EXPECTED_END = "20260517T153000"; // 2026-05-17T19:30:00Z in America/New_York (EDT)
@@ -96,6 +98,10 @@ test.describe("Public booking flow — Add to Calendar", () => {
 
     expect(icsContent).toContain("BEGIN:VCALENDAR");
     expect(icsContent).toContain(`SUMMARY:${VENUE_NAME} Reservation`);
+    // A long line is folded onto the next with a leading space (RFC 5545).
+    expect(icsContent.replace(/\r?\n /g, "")).toContain(
+      `LOCATION:${VENUE_NAME_AND_ADDRESS.replaceAll(",", "\\,")}`
+    );
     expect(icsContent).toContain(`DTSTART;TZID=${VENUE_TIMEZONE}:${EXPECTED_START}`);
     expect(icsContent).toContain(`DTEND;TZID=${VENUE_TIMEZONE}:${EXPECTED_END}`);
 
@@ -109,7 +115,7 @@ test.describe("Public booking flow — Add to Calendar", () => {
       "https://calendar.google.com/calendar/render"
     );
     expect(googleUrl.searchParams.get("text")).toBe(`${VENUE_NAME} Reservation`);
-    expect(googleUrl.searchParams.get("location")).toBe(VENUE_NAME);
+    expect(googleUrl.searchParams.get("location")).toBe(VENUE_NAME_AND_ADDRESS);
     expect(googleUrl.searchParams.get("dates")).toBe(`${EXPECTED_START}/${EXPECTED_END}`);
     expect(googleUrl.searchParams.get("ctz")).toBe(VENUE_TIMEZONE);
   });

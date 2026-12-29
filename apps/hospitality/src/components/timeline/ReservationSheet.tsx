@@ -17,6 +17,7 @@ import { useVenueFormat } from "../../hooks/useVenueFormat.js";
 import {
   RESERVATION_EDIT_TEST_ID,
   findReservationTable,
+  reservationTableNames,
   occupiedCaption,
   statusWord,
   useSeatGuest,
@@ -84,12 +85,13 @@ export function ReservationSheet({
   const detailId = useId();
 
   const table = findReservationTable(reservation, tables);
+  const tableNames = reservationTableNames(reservation, tables);
   const preferredSectionName = reservation.preferredSectionId
     ? sectionNames?.get(reservation.preferredSectionId)
     : undefined;
   const caption = occupiedCaption(reservation, table, now, t);
   const { seating, failure, seatRef, seat } = useSeatGuest(reservation.id, onSeat, seatFlights);
-  const { data: guest } = useGuest(reservation.guestId);
+  const { data: guest, error: guestError, refetch: refetchGuest } = useGuest(reservation.guestId);
   const {
     data: deposit,
     isLoading: depositLoading,
@@ -121,9 +123,9 @@ export function ReservationSheet({
           <Text as="span" variant="caption" color="tertiary" aria-hidden="true">
             ·
           </Text>
-          {table ? (
+          {tableNames ? (
             <Text as="span" variant="caption" color="secondary">
-              {table.name}
+              {tableNames}
             </Text>
           ) : (
             <>
@@ -162,6 +164,15 @@ export function ReservationSheet({
               </Tag>
             ))}
           </Stack>
+        )}
+
+        {/* Said here because no allergy tag would otherwise read as no allergy (#14528). */}
+        {guestError && !guest && !expanded && (
+          <ErrorRetryBanner
+            title={t("crm.card.loadFailedTitle")}
+            error={t("crm.card.loadFailed")}
+            onRetry={() => void refetchGuest()}
+          />
         )}
 
         <SpecialRequestsTicket notes={reservation.notes} />

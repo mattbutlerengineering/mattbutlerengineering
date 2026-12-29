@@ -4,6 +4,8 @@
  * page with nothing usable yields empty lists so the UI falls back to manual.
  */
 
+import { decodeAmpersands, headTags, styleBlocks } from "./html-scan.js";
+
 export type ColorSource = "css-variable" | "theme-color" | "frequent";
 
 export interface ColorCandidate {
@@ -37,8 +39,26 @@ const FONT_ALLOW_LIST: readonly string[] = [
 ];
 
 const MAX_COLORS = 8;
-const COLOR_RE = /#[0-9a-fA-F]{6}\b|#[0-9a-fA-F]{3}\b|rgba?\([^)]*\)|hsla?\([^)]*\)/g;
-const BRAND_VAR_RE = /--[\w-]*(?:primary|brand|accent)[\w-]*\s*:\s*([^;}]+)/gi;
+/** A real site uses a few hundred; past this only the colours already seen are counted. */
+const MAX_DISTINCT_COLORS = 5000;
+const COLOR_RE = /#[0-9a-fA-F]{6}\b|#[0-9a-fA-F]{3}\b|rgba?\([^)]{0,64}\)|hsla?\([^)]{0,64}\)/g;
+const MAX_VALUE_LENGTH = 200;
+
+/** The values given to names such as `--brand-dark` or `.btn--primary:hover`. */
+function* brandValues(css: string): Generator<string> {
+  let readTo = 0;
+  // Each name is read whole and once, so a long run of them costs no more than its length.
+  for (const m of css.matchAll(/(?<![\w-])([\w-]+)\s{0,100}:/g)) {
+    if (m.index < readTo) continue;
+    const name = m[1]!;
+    const dashes = name.indexOf("--");
+    if (dashes < 0 || !/primary|brand|accent/i.test(name.slice(dashes + 2))) continue;
+    const start = m.index + m[0].length;
+    const value = /^[^;}]*/.exec(css.slice(start, start + MAX_VALUE_LENGTH))![0];
+    readTo = start + value.length;
+    yield value;
+  }
+}
 
 const toHex2 = (n: number) =>
   Math.max(0, Math.min(255, Math.round(n)))
@@ -108,25 +128,29 @@ function firstColor(text: string): string | null {
 
 function extractFonts(html: string): string[] {
   const fonts: string[] = [];
-  for (const link of html.match(/<link\b[^>]*>/gi) ?? []) {
-    const href = /href\s*=\s*["']([^"']+)["']/i.exec(link)?.[1];
-    if (!href || !/fonts\.googleapis\.com/i.test(href)) continue;
-    for (const m of href.matchAll(/[?&]family=([^&:;"']+)/g)) {
-      let name: string;
+  for (const link of headTags(html, "link")) {
+    const href = decodeAmpersands(/href\s*=\s*["']([^"']+)["']/i.exec(link)?.[1] ?? "");
+    if (!/fonts\.googleapis\.com/i.test(href)) continue;
+    for (const m of href.matchAll(/[?&]family=([^&]+)/g)) {
+      let families: string;
       try {
-        name = decodeURIComponent(m[1]!.replace(/\+/g, " "));
+        families = decodeURIComponent(m[1]!.replace(/\+/g, " "));
       } catch {
         continue;
       }
-      if (FONT_ALLOW_LIST.includes(name) && !fonts.includes(name)) fonts.push(name);
+      // The older form joins families with "|"; weights follow a ":" in both.
+      for (const family of families.split("|")) {
+        const name = family.split(":")[0]!;
+        if (FONT_ALLOW_LIST.includes(name) && !fonts.includes(name)) fonts.push(name);
+      }
     }
   }
   return fonts;
 }
 
 function attr(tag: string, name: string): string | undefined {
-  for (const m of tag.matchAll(/([\w:-]+)\s*=\s*["']([^"']*)["']/g)) {
-    if (m[1]!.toLowerCase() === name) return m[2];
+  for (const m of tag.matchAll(/(?<![\w:-])([\w:-]{1,64})\s{0,100}=\s{0,100}["']([^"']*)["']/g)) {
+    if (m[1]!.toLowerCase() === name) return decodeAmpersands(m[2]!);
   }
   return undefined;
 }
@@ -141,7 +165,7 @@ function extractLogos(html: string, baseUrl?: string): string[] {
       return null;
     }
   };
-  for (const tag of html.match(/<(?:link|meta)\b[^>]*>/gi) ?? []) {
+  for (const tag of [...headTags(html, "link"), ...headTags(html, "meta")]) {
     const rel = attr(tag, "rel")?.toLowerCase();
     const prop = attr(tag, "property")?.toLowerCase();
     let kind: keyof typeof byKind | null = null;
@@ -163,16 +187,16 @@ export function extractBrand(
   const seen = new Set<string>();
   const ranked: ColorCandidate[] = [];
   const add = (hex: string | null, source: ColorSource) => {
-    if (hex && !seen.has(hex)) {
+    if (hex && ranked.length < MAX_COLORS && !seen.has(hex)) {
       seen.add(hex);
       ranked.push({ hex, source });
     }
   };
 
-  const css = [...cssTexts, ...(html.match(/<style\b[^>]*>[\s\S]*?<\/style>/gi) ?? [])].join("\n");
-  for (const m of css.matchAll(BRAND_VAR_RE)) add(firstColor(m[1]!), "css-variable");
+  const css = [...cssTexts, ...styleBlocks(html)].join("\n");
+  for (const value of brandValues(css)) add(firstColor(value), "css-variable");
 
-  const theme = (html.match(/<meta\b[^>]*>/gi) ?? []).find(
+  const theme = headTags(html, "meta").find(
     (t) => attr(t, "name")?.toLowerCase() === "theme-color"
   );
   add(theme ? normaliseColor(attr(theme, "content") ?? "") : null, "theme-color");
@@ -180,14 +204,17 @@ export function extractBrand(
   const counts = new Map<string, number>();
   for (const m of `${css}\n${html}`.matchAll(COLOR_RE)) {
     const hex = normaliseColor(m[0]);
-    if (hex) counts.set(hex, (counts.get(hex) ?? 0) + 1);
+    if (!hex) continue;
+    const count = counts.get(hex);
+    if (count !== undefined) counts.set(hex, count + 1);
+    else if (counts.size < MAX_DISTINCT_COLORS) counts.set(hex, 1);
   }
   const byCount = [...counts].sort((a, b) => b[1] - a[1]).map(([hex]) => hex);
   for (const hex of byCount.filter((h) => !isNeutral(h))) add(hex, "frequent");
   for (const hex of byCount.filter(isNeutral)) add(hex, "frequent");
 
   return {
-    colors: ranked.slice(0, MAX_COLORS),
+    colors: ranked,
     fonts: extractFonts(html),
     logos: extractLogos(html, baseUrl),
   };

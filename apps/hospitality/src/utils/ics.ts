@@ -7,7 +7,10 @@
  * "America/New_York") without one; a full VTIMEZONE block is unnecessary
  * for the common case this feature targets.
  */
+import type { TFunction } from "i18next";
 import type { Reservation, PublicVenueConfig } from "@mbe/types";
+import type { ManagedVenueAddress } from "@mbe/api-client";
+import { venueNameAndAddress } from "./directions-url.js";
 
 const MAX_LINE_OCTETS = 75;
 const CRLF = "\r\n";
@@ -20,7 +23,10 @@ const CRLF = "\r\n";
  * the public manage endpoint returns.
  */
 export type IcsReservation = Pick<Reservation, "id" | "startTime" | "endTime" | "partySize">;
-export type IcsVenue = Pick<PublicVenueConfig, "name" | "ianaTimezone">;
+export type IcsVenue = Pick<PublicVenueConfig, "name" | "ianaTimezone"> & {
+  /** Postal address, when the venue has one: a calendar entry's tap-for-directions. */
+  address?: ManagedVenueAddress;
+};
 
 // TextEncoder/TextDecoder (not Buffer) — this module runs in the browser.
 const textEncoder = new TextEncoder();
@@ -31,7 +37,10 @@ export interface BuildReservationIcsOptions {
   cancellationUrl?: string;
   /** Clock used for DTSTAMP. Defaults to `new Date()`. Pass explicitly for deterministic output. */
   now?: Date;
-  /** Calendar UID. Defaults to `${reservation.id}@mattbutlerengineering.com`. */
+  /**
+   * Calendar UID. Defaults to `${reservation.id}@mbe`, the one the emailed calendar files use
+   * (reservations service, `notifications/ical.ts`), so an emailed change updates this entry.
+   */
   uid?: string;
 }
 
@@ -110,9 +119,20 @@ export function formatIcsLocalDateTime(isoInstant: string, timeZone: string): st
   return `${get("year")}${get("month")}${get("day")}T${get("hour")}${get("minute")}${get("second")}`;
 }
 
-function buildDescription(reservation: IcsReservation, cancellationUrl?: string): string {
-  const partyLine = `Party of ${reservation.partySize}.`;
-  return cancellationUrl ? `${partyLine} Cancel or modify: ${cancellationUrl}` : partyLine;
+/** The calendar entry's title and text, in the guest's language; the web calendar links share it. */
+export function calendarEntryText(
+  reservation: Pick<IcsReservation, "partySize">,
+  venue: Pick<IcsVenue, "name">,
+  t: TFunction,
+  cancellationUrl?: string
+): { title: string; description: string } {
+  const partyLine = t("bookingWidget.calendar.entryParty", { count: reservation.partySize });
+  return {
+    title: t("bookingWidget.calendar.entryTitle", { venue: venue.name }),
+    description: cancellationUrl
+      ? `${partyLine} ${t("bookingWidget.calendar.entryManage", { url: cancellationUrl })}`
+      : partyLine,
+  };
 }
 
 /**
@@ -122,11 +142,13 @@ function buildDescription(reservation: IcsReservation, cancellationUrl?: string)
 export function buildReservationIcs(
   reservation: IcsReservation,
   venue: IcsVenue,
+  t: TFunction,
   opts: BuildReservationIcsOptions = {}
 ): string {
   const now = opts.now ?? new Date();
-  const uid = opts.uid ?? `${reservation.id}@mattbutlerengineering.com`;
+  const uid = opts.uid ?? `${reservation.id}@mbe`;
   const tzid = venue.ianaTimezone;
+  const { title, description } = calendarEntryText(reservation, venue, t, opts.cancellationUrl);
 
   const properties = [
     "BEGIN:VCALENDAR",
@@ -139,8 +161,9 @@ export function buildReservationIcs(
     `DTSTAMP:${formatIcsUtcTimestamp(now)}`,
     `DTSTART;TZID=${tzid}:${formatIcsLocalDateTime(reservation.startTime, tzid)}`,
     `DTEND;TZID=${tzid}:${formatIcsLocalDateTime(reservation.endTime, tzid)}`,
-    `SUMMARY:${escapeIcsText(`${venue.name} Reservation`)}`,
-    `DESCRIPTION:${escapeIcsText(buildDescription(reservation, opts.cancellationUrl))}`,
+    `SUMMARY:${escapeIcsText(title)}`,
+    `LOCATION:${escapeIcsText(venueNameAndAddress(venue.name, venue.address))}`,
+    `DESCRIPTION:${escapeIcsText(description)}`,
     "END:VEVENT",
     "END:VCALENDAR",
   ];

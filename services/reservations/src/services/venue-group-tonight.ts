@@ -5,10 +5,13 @@ import type {
 } from "@mbe/types";
 import { currentServiceDay, serviceDayStart } from "./current-service-day.js";
 import { prisma } from "./database.js";
+import { sittingsOf } from "./departed-parties.js";
 import { getMemberVenueIds } from "./member-venues.js";
+import { serviceLog } from "./service-log.js";
 import { runWithVenueContext } from "./venue-context-store.js";
+import { waitlistService } from "./waitlist.js";
 
-/** How early a party may be sat and still count as seated for its booking. */
+/** How early a party at an occupied table counts as seated without asking the table history. */
 const SEATED_EARLY_WINDOW_MS = 15 * 60_000;
 
 /**
@@ -24,7 +27,7 @@ const SEATED_EARLY_WINDOW_MS = 15 * 60_000;
  *   answers 403 without leaking whether the group or any other venue exists.
  *
  * Privacy:
- * - Aggregates counts, sums, and max wait estimates only. Zero guest PII,
+ * - Returns counts, sums, and max wait estimates only. Zero guest PII,
  *   zero reservation IDs, zero guest names/emails/phones.
  */
 
@@ -39,7 +42,53 @@ interface AuthorizedGroupVenue {
   slug: string;
   ianaTimezone: string;
   currencyCode: string;
-  hostEmergencyClose: boolean;
+}
+
+/** Covers of the parties sat earlier than that, which the table history names (#14427). */
+async function coversSeatedEarly(venueId: string, serviceDate: Date, now: Date): Promise<number> {
+  const rows = await prisma.reservation.findMany({
+    where: {
+      venueId,
+      date: serviceDate,
+      status: "CONFIRMED",
+      table: { status: "OCCUPIED" },
+      startTime: { gt: new Date(now.getTime() + SEATED_EARLY_WINDOW_MS) },
+    },
+    select: {
+      id: true,
+      tableId: true,
+      startTime: true,
+      endTime: true,
+      partySize: true,
+      combination: { select: { members: { select: { tableId: true } } } },
+    },
+  });
+  const bookings = rows.map(({ combination, ...row }) => ({
+    ...row,
+    occupiedTableIds: combination?.members.map((m) => m.tableId) ?? [],
+  }));
+  const sittings = await sittingsOf(prisma, venueId, now, bookings);
+  return [...sittings]
+    .filter(([, { seated }]) => seated.length > 0)
+    .reduce((covers, [{ partySize }]) => covers + partySize, 0);
+}
+
+/**
+ * The longest wait among parties still waiting, estimated now as the Host Stand does: the stored
+ * figure is the quote from when the party joined. Null when no estimate can be made.
+ */
+async function longestLiveWait(venueId: string): Promise<number | null> {
+  try {
+    const waiting = await waitlistService.withLiveEstimates(
+      await waitlistService.listWaiting(venueId)
+    );
+    const minutes = waiting.flatMap((e) => e.estimatedWaitMinutes ?? []);
+    return minutes.length > 0 ? Math.max(...minutes) : null;
+  } catch (err) {
+    // One venue's estimate (e.g. no duration rules) must not blank the whole group.
+    serviceLog().warn({ venueId, err }, "group tonight wait estimate failed");
+    return null;
+  }
 }
 
 async function aggregateVenueTonight(
@@ -81,7 +130,6 @@ async function aggregateVenueTonight(
           createdAt: { gte: listBegan },
         },
         _count: true,
-        _max: { estimatedWaitMinutes: true },
       }),
       prisma.deposit.aggregate({
         where: {
@@ -107,6 +155,8 @@ async function aggregateVenueTonight(
       }),
     ]);
 
+  const earlyCovers = await coversSeatedEarly(venue.id, serviceDateUtc, now);
+
   let bookedCovers = 0;
   let completedCovers = 0;
   for (const group of reservationGroups) {
@@ -117,6 +167,8 @@ async function aggregateVenueTonight(
     }
   }
 
+  const maxEstimatedWaitMinutes = await longestLiveWait(venue.id);
+
   return {
     venueId: venue.id,
     name: venue.name,
@@ -125,14 +177,13 @@ async function aggregateVenueTonight(
     currencyCode: venue.currencyCode,
     serviceDate,
     bookedCovers,
-    seatedCovers: seatedAgg._sum?.partySize ?? 0,
+    seatedCovers: (seatedAgg._sum?.partySize ?? 0) + earlyCovers,
     completedCovers,
     activeWaitlistCount: waitlistAgg._count ?? 0,
-    maxEstimatedWaitMinutes: waitlistAgg._max?.estimatedWaitMinutes ?? null,
+    maxEstimatedWaitMinutes,
     openDepositExposureCents: openDepositAgg._sum?.amountCents ?? 0,
     openDepositCount: openDepositAgg._count ?? 0,
     lostDemandMissesToday: lostDemandAgg._sum?.searches ?? 0,
-    hostEmergencyClose: venue.hostEmergencyClose,
   };
 }
 
@@ -145,7 +196,6 @@ function summarizeTotals(venues: readonly VenueGroupTonightVenue[]): VenueGroupT
   let openDepositExposureCents = 0;
   let openDepositCount = 0;
   let lostDemandMissesToday = 0;
-  let emergencyClosedCount = 0;
 
   for (const venue of venues) {
     bookedCovers += venue.bookedCovers;
@@ -155,9 +205,6 @@ function summarizeTotals(venues: readonly VenueGroupTonightVenue[]): VenueGroupT
     openDepositExposureCents += venue.openDepositExposureCents;
     openDepositCount += venue.openDepositCount;
     lostDemandMissesToday += venue.lostDemandMissesToday;
-    if (venue.hostEmergencyClose) {
-      emergencyClosedCount += 1;
-    }
     if (venue.maxEstimatedWaitMinutes !== null) {
       maxEstimatedWaitMinutes =
         maxEstimatedWaitMinutes === null
@@ -176,7 +223,6 @@ function summarizeTotals(venues: readonly VenueGroupTonightVenue[]): VenueGroupT
     openDepositExposureCents,
     openDepositCount,
     lostDemandMissesToday,
-    emergencyClosedCount,
   };
 }
 
@@ -203,7 +249,6 @@ async function getGroupTonight(params: {
             slug: true,
             ianaTimezone: true,
             currencyCode: true,
-            hostEmergencyClose: true,
           },
         })
       )

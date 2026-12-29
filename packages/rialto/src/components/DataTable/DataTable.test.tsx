@@ -220,6 +220,24 @@ describe("DataTable", () => {
       expect(all).toHaveProperty("indeterminate", false);
     });
 
+    // A parent that pages or filters `data` holds keys for rows not shown here.
+    it("multiple: select-all keeps the selection on rows that are not shown", async () => {
+      const user = userEvent.setup();
+      const onSelectionChange = vi.fn();
+      render(withSel("multiple", { selectedKeys: ["Senna"], onSelectionChange }));
+      await user.click(screen.getByRole("checkbox", { name: "Select all rows" }));
+      expect(onSelectionChange).toHaveBeenCalledWith(["Senna", ...data.map(rowKey)]);
+    });
+
+    it("multiple: clearing select-all clears only the rows shown", async () => {
+      const user = userEvent.setup();
+      const onSelectionChange = vi.fn();
+      const selectedKeys = ["Senna", ...data.map(rowKey)];
+      render(withSel("multiple", { selectedKeys, onSelectionChange }));
+      await user.click(screen.getByRole("checkbox", { name: "Select all rows" }));
+      expect(onSelectionChange).toHaveBeenCalledWith(["Senna"]);
+    });
+
     it("single: selecting a row deselects the previously selected row", async () => {
       const user = userEvent.setup();
       render(withSel("single"));
@@ -344,5 +362,28 @@ describe("DataTable", () => {
       );
       expect(await axe(container, axeOpts)).toHaveNoViolations();
     });
+  });
+});
+
+describe("DataTable sorting text cells by value (#14767)", () => {
+  it("puts 9 before 10, and blanks last both ways", async () => {
+    const user = userEvent.setup();
+    const parties = ["10", "", "9"].map((size, i) => ({ id: String(i), size }));
+    render(
+      <DataTable
+        columns={[{ key: "size", header: "Party", sortable: true }]}
+        data={parties}
+        rowKey={(row) => row.id}
+      />
+    );
+    const sizes = () =>
+      screen
+        .getAllByRole("row")
+        .slice(1)
+        .map((row) => row.textContent);
+    await user.click(screen.getByRole("button", { name: /Party/ }));
+    expect(sizes()).toEqual(["9", "10", ""]);
+    await user.click(screen.getByRole("button", { name: /Party/ }));
+    expect(sizes()).toEqual(["10", "9", ""]);
   });
 });

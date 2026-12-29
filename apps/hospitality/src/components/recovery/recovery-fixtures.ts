@@ -41,7 +41,7 @@ export function makeRecoveryCase(over: Partial<RecoveryCase> = {}): RecoveryCase
       reservationEvents: [
         {
           id: "re_1",
-          kind: "SEATED",
+          kind: "no_show",
           actorType: "STAFF",
           actedVia: null,
           fromState: null,
@@ -53,8 +53,8 @@ export function makeRecoveryCase(over: Partial<RecoveryCase> = {}): RecoveryCase
         {
           id: "te_1",
           tableId: "t1",
-          fromStatus: "available",
-          toStatus: "occupied",
+          fromStatus: "AVAILABLE",
+          toStatus: "OCCUPIED",
           actorType: "STAFF",
           actedVia: null,
           createdAt: "2026-11-20T18:40:00.000Z",
@@ -63,7 +63,7 @@ export function makeRecoveryCase(over: Partial<RecoveryCase> = {}): RecoveryCase
       waitlistEntries: [
         {
           id: "w_1",
-          status: "SEATED",
+          status: "seated",
           partySize: 4,
           position: 1,
           estimatedWaitMinutes: 20,

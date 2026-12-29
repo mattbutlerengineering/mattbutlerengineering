@@ -238,6 +238,7 @@ describe("snapshot-backed undo tokens (#12940)", () => {
       kind: "modify_reservation",
       reservationId: "r1",
       previous: { partySize: 2 },
+      written: { partySize: 4 },
     });
     const noUser = await withUndoReport(
       "modify_reservation",

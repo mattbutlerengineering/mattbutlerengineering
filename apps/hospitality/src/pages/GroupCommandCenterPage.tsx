@@ -16,6 +16,7 @@ import {
 import { PageHeader } from "../components/PageHeader.js";
 import { ErrorRetryBanner } from "../components/ErrorRetryBanner.js";
 import { useVenue } from "../contexts/VenueContext.js";
+import { useAvailabilityDays } from "../hooks/useAvailability.js";
 import { useGroupTonight } from "../hooks/useGroupTonight.js";
 import { useNow } from "../hooks/useNow.js";
 import { describeApiError } from "../lib/describe-api-error.js";
@@ -25,7 +26,7 @@ import {
   formatInstant,
   formatServiceDate,
 } from "../utils/format.js";
-import { deriveVenueOpenState } from "../utils/venueOpenState.js";
+import { deriveVenueOpenState, openStateOnDay } from "../utils/venueOpenState.js";
 import styles from "./GroupCommandCenterPage.module.css";
 
 type DrillInPath = "/host" | "/timeline" | "/briefing";
@@ -70,22 +71,26 @@ interface VenueStatusBadgeProps {
 
 function VenueStatusBadge({ row, venueRecord, now }: VenueStatusBadgeProps) {
   const { t } = useTranslation();
+  const days = useAvailabilityDays({
+    venueId: row.venueId,
+    from: row.serviceDate,
+    to: row.serviceDate,
+  });
+  const day = days.data?.find((d) => d.serviceDate === row.serviceDate);
 
-  if (row.hostEmergencyClose) {
-    return (
-      <Badge variant="error" dot className={styles.statusBadge}>
-        {t("groupCommandCenter.status.emergencyClosed")}
-      </Badge>
-    );
-  }
-
-  const openState = venueRecord
+  const weeklyState = venueRecord
     ? deriveVenueOpenState({
         operatingHours: venueRecord.operatingHours,
         ianaTimezone: row.ianaTimezone,
         now,
       })
     : null;
+  const openState = openStateOnDay({
+    weekly: weeklyState,
+    day,
+    now,
+    ianaTimezone: row.ianaTimezone,
+  });
 
   if (openState?.state === "open") {
     return (

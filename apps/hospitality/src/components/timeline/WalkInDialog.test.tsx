@@ -11,6 +11,13 @@ import { pickAnnouncement } from "../crm/guest-lookup-rows.js";
 
 // These suites test the form itself; the Fill with chat toggle is for signed-in staff, so they
 // render signed out (the chat has its own suite, WalkInDialog.chat.test.tsx).
+const usualTable = vi.hoisted(() => ({ current: null as string | null, askedFor: vi.fn() }));
+vi.mock("../../hooks/useGuestUsualTable.js", () => ({
+  useGuestUsualTable: (venueId: string, guestId?: string) => {
+    usualTable.askedFor(venueId, guestId);
+    return usualTable.current;
+  },
+}));
 vi.mock("@mbe/auth/react", () => ({
   useAuth: () => ({ isAuthenticated: false, accessToken: null, signInSilent: vi.fn() }),
 }));
@@ -153,6 +160,7 @@ describe("WalkInDialog", () => {
     vi.clearAllMocks();
     mockUseGuestLookup.mockReset();
     mockUseGuestLookup.mockReturnValue(idleLookup);
+    usualTable.current = null;
   });
 
   it("labels the dialog with a semantic heading", () => {
@@ -700,6 +708,61 @@ describe("WalkInDialog", () => {
       });
     });
 
+    it("asks for another table when the chosen one is taken meanwhile (#14731)", async () => {
+      const onConfirm = vi.fn().mockRejectedValue(conflictError("This table is not free."));
+      const { rerender } = render(<WalkInDialog {...defaultProps} onConfirm={onConfirm} />);
+      fireEvent.click(screen.getByRole("button", { name: "Seat now" }));
+      await screen.findByRole("alert");
+
+      const refreshed = makeTables([{ status: "OCCUPIED" }]);
+      rerender(<WalkInDialog {...defaultProps} tables={refreshed} onConfirm={onConfirm} />);
+
+      const seatNow = screen.getByRole("button", { name: "Seat now" });
+      expect(seatNow).toBeDisabled();
+      expect(seatNow).toHaveAccessibleDescription("Table 1 was just taken. Pick another table.");
+      expect(screen.getByRole("combobox", { name: /table/i })).not.toHaveTextContent("Table 2");
+
+      fireEvent.click(screen.getByRole("combobox", { name: /table/i }));
+      fireEvent.click(screen.getByRole("option", { name: /Table 2/ }));
+      onConfirm.mockResolvedValue(undefined);
+      fireEvent.click(screen.getByRole("button", { name: "Seat now" }));
+      await waitFor(() => expect(onConfirm).toHaveBeenCalledTimes(2));
+      expect(onConfirm.mock.calls[1]![0]).toMatchObject({ tableId: "table-2" });
+    });
+
+    it("keeps focus in the dialog when the last table that fits is taken (#14731)", async () => {
+      const only = makeTables().slice(0, 1);
+      const onConfirm = vi.fn().mockRejectedValue(conflictError("This table is not free."));
+      const props = { ...defaultProps, onConfirm };
+      const { rerender } = render(<WalkInDialog {...props} tables={only} />);
+      fireEvent.click(screen.getByRole("button", { name: "Seat now" }));
+      await waitFor(() => {
+        expect(screen.getByRole("combobox", { name: /table/i })).toHaveFocus();
+      });
+
+      rerender(<WalkInDialog {...props} tables={[{ ...only[0]!, status: "OCCUPIED" }]} />);
+
+      expect(screen.getByRole("button", { name: "Seat now" })).toBeDisabled();
+      expect(screen.getByRole("button", { name: "2" })).toHaveFocus();
+    });
+
+    it("returns focus to Other when a party over 8 loses its last table (#14733)", async () => {
+      const big = { ...makeTables()[3]!, capacity: 10 };
+      const onConfirm = vi.fn().mockRejectedValue(conflictError("This table is not free."));
+      const props = { ...defaultProps, onConfirm };
+      const { rerender } = render(<WalkInDialog {...props} tables={[big]} />);
+      const other = screen.getByLabelText(/other party size/i);
+      fireEvent.change(other, { target: { value: "10" } });
+      fireEvent.click(screen.getByRole("button", { name: "Seat now" }));
+      await waitFor(() => {
+        expect(screen.getByRole("combobox", { name: /table/i })).toHaveFocus();
+      });
+
+      rerender(<WalkInDialog {...props} tables={[{ ...big, status: "OCCUPIED" }]} />);
+
+      expect(other).toHaveFocus();
+    });
+
     it("a second Seat now after a failure calls onConfirm again with the kept values", async () => {
       const onConfirm = vi.fn().mockRejectedValueOnce(failure).mockResolvedValueOnce(undefined);
       render(<WalkInDialog {...defaultProps} onConfirm={onConfirm} />);
@@ -859,6 +922,20 @@ describe("WalkInDialog", () => {
   });
 
   describe("suggested tables", () => {
+    it("suggests the picked guest's usual table first (#14612)", () => {
+      const alice = makeAlice();
+      usualTable.current = "table-2";
+      render(<WalkInDialog {...defaultProps} />);
+      const field = screen.getByRole("combobox", { name: /guest name/i });
+      mockUseGuestLookup.mockReturnValue({ ...idleLookup, rows: [alice], query: "555123" });
+      fireEvent.change(field, { target: { value: "555123" } });
+      fireEvent.mouseDown(screen.getByRole("option", { name: /Alice Johnson/ }));
+
+      expect(usualTable.askedFor).toHaveBeenLastCalledWith("venue-1", alice.id);
+      const strip = screen.getByTestId("suggested-tables");
+      expect(strip).toHaveTextContent(/Table 2.*Guest's usual table/);
+    });
+
     it("shows top pick and runner-up with one-line reasons and lets host quick-select or override", async () => {
       render(<WalkInDialog {...defaultProps} />);
 

@@ -27,6 +27,9 @@ import {
 } from "../components/availability/quick-setup-draft.js";
 
 // LaunchStep's Guest preview reads no tables in the wizard (no venue yet); keep the hook inert.
+vi.mock("../hooks/useTableCombinations.js", () => ({
+  useTableCombinations: () => ({ data: [] }),
+}));
 vi.mock("../hooks/useTables.js", () => ({
   useTables: () => ({ data: undefined, isLoading: false, error: null, refetch: vi.fn() }),
 }));
