@@ -52,6 +52,9 @@ describe("commitAndPush with real git", { timeout: 60_000 }, () => {
     templateWork = join(templateRoot, "work");
     git(templateRoot, "init", "--bare", templateRemote);
     git(templateRoot, "clone", templateRemote, templateWork);
+    // Its lock file can vanish while the templates are copied.
+    git(templateRemote, "config", "maintenance.auto", "false");
+    git(templateWork, "config", "maintenance.auto", "false");
     git(templateWork, "checkout", "-b", BRANCH);
     writeFileSync(join(templateWork, "first"), "first");
     git(templateWork, "add", "-A");

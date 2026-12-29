@@ -59,7 +59,7 @@ test("venue onboarding journey against the live site", async ({ page }) => {
 
   await journey.step("Step 2 — location and time", async () => {
     await page.getByLabel("Time zone").fill("America/New_York");
-    await page.getByRole("option", { name: "Eastern Time (America/New_York)" }).click();
+    await page.getByRole("option", { name: "Eastern Time (America/New York)" }).click();
     await expect(page.getByLabel("Currency")).toBeVisible();
     await page.getByRole("button", { name: "Next" }).click();
   });

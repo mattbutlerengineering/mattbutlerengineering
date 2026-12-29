@@ -18,6 +18,8 @@ beforeAll(() => {
   shIn(templateDir, "config", "user.email", "t@t.t");
   shIn(templateDir, "config", "user.name", "t");
   shIn(templateDir, "config", "commit.gpgsign", "false");
+  // Its lock file can vanish while the template is copied.
+  shIn(templateDir, "config", "maintenance.auto", "false");
   mkdirSync(join(templateDir, "src"));
   writeFileSync(join(templateDir, "src/a.ts"), "export const a = 1;\n");
   shIn(templateDir, "add", ".");
