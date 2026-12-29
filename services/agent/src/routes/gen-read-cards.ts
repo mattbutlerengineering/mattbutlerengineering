@@ -273,7 +273,7 @@ const DEPOSIT_STATUS_LABELS: Readonly<Record<string, string>> = {
   pending: "Pending",
   held: "Held",
   applied: "Applied",
-  refunded: "Refunded",
+  refunded: "Released",
   partial_refunded: "Partially refunded",
   forfeited: "Forfeited",
   uncollectable: "Uncollectable",
