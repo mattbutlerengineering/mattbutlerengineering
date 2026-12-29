@@ -128,20 +128,19 @@
 
 /* A narrow page: search gets the full first row, the status menu and date share the second, so
    no field is stranded half-width on a row of its own. Narrower than both side by side (the
-   status menu's trigger is never under 200px), every field takes a full row of the same width. */
+   status menu's trigger is never under 200px: two of them and a gap need about 26rem), every field takes a full row of the same width. */
 @container (max-width: 40rem) {
   .toolbar {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .toolbar > :nth-child(2) {
+  .toolbar > :first-child {
     grid-column: 1 / -1;
-    order: -1;
   }
 }
 
-@container (max-width: 24rem) {
+@container (max-width: 27rem) {
   .toolbar {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -225,7 +224,10 @@
 }
 
 /* Parties that will not sit stay findable but stop competing with the ones that will. */
-.inactive tr:not(.groupRow) {
+.inactive .td,
+.inactive .tdMuted,
+.inactive .timeStart,
+.inactive .guestName {
   color: var(--rialto-text-secondary);
 }
 

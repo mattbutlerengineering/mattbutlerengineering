@@ -283,10 +283,10 @@ export function ReservationsPage() {
   const renderRow = (reservation: Reservation) => (
     <tr key={reservation.id} {...identityProps("reservation")}>
       <td className={`${styles.td} ${styles.tdTime}`}>
-        <Text className={`${styles.timeStamp} ${styles.timeStart}`}>
+        <Text as="span" className={`${styles.timeStamp} ${styles.timeStart}`}>
           {formatReservationTime(reservation.startTime, fmt.locale, fmt.timeZone)} -
         </Text>{" "}
-        <Text className={`${styles.timeStamp} ${styles.timeEnd}`}>
+        <Text as="span" className={`${styles.timeStamp} ${styles.timeEnd}`}>
           {formatReservationTime(reservation.endTime, fmt.locale, fmt.timeZone)}
         </Text>
       </td>
@@ -368,6 +368,13 @@ export function ReservationsPage() {
         </div>
 
         <div className={styles.toolbar}>
+          <Input
+            className={styles.search}
+            aria-label={t("reservations.search.label")}
+            placeholder={t("reservations.search.placeholder")}
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+          />
           {/* A menu, not a segmented row: six statuses do not fit beside the search field, and the
               ones past the edge of a row are easy to miss. */}
           <Select
@@ -385,13 +392,6 @@ export function ReservationsPage() {
             onChange={(value) => {
               setParam("status", value as typeof params.status);
             }}
-          />
-          <Input
-            className={styles.search}
-            aria-label={t("reservations.search.label")}
-            placeholder={t("reservations.search.placeholder")}
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
           />
           <Input
             aria-label={t("reservations.filterDate")}
@@ -485,17 +485,17 @@ export function ReservationsPage() {
                   <tbody key={hour.startTime} className={styles.tbody}>
                     <tr className={styles.groupRow}>
                       <th scope="rowgroup" colSpan={COLUMN_COUNT} className={styles.groupHead}>
-                        <span className={styles.groupHour}>
+                        <Text as="span" className={styles.groupHour}>
                           {fmt.formatInstant(hour.startTime, { hour: "numeric" })}
-                        </span>
-                        <span className={styles.groupMeta}>
+                        </Text>{" "}
+                        <Text as="span" className={styles.groupMeta}>
                           {t("reservations.group.summary", {
                             parties: t("reservations.group.parties", {
                               count: hour.reservations.length,
                             }),
                             covers: t("reservations.group.covers", { count: hour.covers }),
                           })}
-                        </span>
+                        </Text>
                       </th>
                     </tr>
                     {hour.reservations.map(renderRow)}
