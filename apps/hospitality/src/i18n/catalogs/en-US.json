@@ -1,5 +1,7 @@
 {
   "guestBot": {
+    "tooFast": "Wait a moment, then ask again.",
+    "dailyLimit": "The chat has reached today’s limit. Contact the venue, or ask again tomorrow.",
     "ask": "Ask the venue",
     "title": "Concierge",
     "placeholder": "Ask about tables or menu…",
@@ -1955,6 +1957,9 @@
       "tryDifferent": "Try a different date or party size.",
       "joinWaitlist": "Join Waitlist",
       "notifyMe": "Notify me if a table opens",
+      "closedDefault": "Closed on this date.",
+      "pausedDefault": "Not taking reservations right now.",
+      "pausedCallDefault": "Online booking is paused right now.",
       "closedHeading": "Closed on {{date}}",
       "seeOtherDates": "See other dates",
       "pausedHeading": "Online booking is paused right now",

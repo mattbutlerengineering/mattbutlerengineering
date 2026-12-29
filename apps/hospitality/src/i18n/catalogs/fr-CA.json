@@ -1,5 +1,7 @@
 {
   "guestBot": {
+    "tooFast": "Patientez un moment, puis reposez votre question.",
+    "dailyLimit": "Le clavardage a atteint sa limite pour aujourd’hui. Communiquez avec l’établissement ou réessayez demain.",
     "ask": "Poser une question",
     "title": "Concierge",
     "placeholder": "Tables ou menu…",
@@ -1998,6 +2000,9 @@
       "tryDifferent": "Essayez une autre date ou un autre nombre de personnes.",
       "joinWaitlist": "Rejoindre la liste d’attente",
       "notifyMe": "M’avertir si une table se libère",
+      "closedDefault": "Fermé à cette date.",
+      "pausedDefault": "Aucune réservation n’est acceptée pour l’instant.",
+      "pausedCallDefault": "La réservation en ligne est suspendue pour l’instant.",
       "closedHeading": "Fermé le {{date}}",
       "seeOtherDates": "Voir d’autres dates",
       "pausedHeading": "La réservation en ligne est suspendue pour l’instant",

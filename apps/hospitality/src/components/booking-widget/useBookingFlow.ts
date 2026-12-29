@@ -12,6 +12,7 @@ import {
   type DepositIntentType,
   type PublicSection,
   type PublicVenueConfig,
+  type AvailabilityClosure,
   type BookingPaused,
   type OverflowSiblingAvailability,
   type TimeWaitlistEligibleSlot,
@@ -57,10 +58,14 @@ export interface ClosedMidBooking {
   lostTime: string;
 }
 
+/** The venue's own closure message, or null when it wrote none and the page words it. */
+const ownMessage = (closure: AvailabilityClosure): string | null =>
+  closure.isDefault ? null : closure.message;
+
 /** One listing: the open times plus the engine's closure, pause, and eligible waitlist times. */
 export interface SlotListing {
   slots: TimeSlot[];
-  closure?: { message: string };
+  closure?: AvailabilityClosure;
   bookingPaused?: BookingPaused;
   waitlistTimes?: TimeWaitlistEligibleSlot[];
   waitlistPaused?: boolean;
@@ -104,7 +109,7 @@ export interface BookingFlowData {
    * API has no range listing, so the date step only knows a date is closed
    * after a listing for it has come back.
    */
-  closures: Record<string, string>;
+  closures: Record<string, string | null>;
   /**
    * Whether the upfront closed-dates feed has succeeded. Until it does (still
    * loading, or failed), the calendar falls back to the venue's weekly closed
@@ -219,7 +224,7 @@ type BookingFlowAction =
   | { type: "SELECT_SLOT"; slot: TimeSlot }
   | { type: "CLOSED_MID_BOOKING"; message: string }
   | { type: "CLOSED_DATES_REQUESTED" }
-  | { type: "SET_CLOSED_DATES"; closures: Record<string, string>; through: string }
+  | { type: "SET_CLOSED_DATES"; closures: Record<string, string | null>; through: string }
   | { type: "SET_SLOTS_ERROR"; error: string }
   | { type: "HOLD_START"; slot: TimeSlot }
   | { type: "TABLE_CHOICE_OPEN"; slot: TimeSlot; tables: PublicTableMapTable[]; lostRace: boolean }
@@ -551,7 +556,7 @@ function reducer(state: BookingFlowState, action: BookingFlowAction): BookingFlo
       const { [date ?? ""]: _previous, ...otherClosures } = state.data.closures;
       const closures =
         date && listing.closure
-          ? { ...otherClosures, [date]: listing.closure.message }
+          ? { ...otherClosures, [date]: ownMessage(listing.closure) }
           : otherClosures;
       const hasSoldOut = listing.slots.length === 0 && !listing.closure && !listing.bookingPaused;
       return {
@@ -1395,7 +1400,9 @@ export function useBookingFlow({
         if (cancelled) return;
         dispatch({
           type: "SET_CLOSED_DATES",
-          closures: Object.fromEntries(dates.map(({ date, closure }) => [date, closure.message])),
+          closures: Object.fromEntries(
+            dates.map(({ date, closure }) => [date, ownMessage(closure)])
+          ),
           through: to,
         });
       })

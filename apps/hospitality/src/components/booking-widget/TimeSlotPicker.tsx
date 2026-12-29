@@ -299,13 +299,18 @@ export function TimeSlotPicker({
 
   const renderEmpty = () => {
     if (bookingPaused) {
+      const pausedMessage = !bookingPaused.isDefault
+        ? bookingPaused.message
+        : bookingPaused.phone
+          ? t("bookingWidget.timeSlot.pausedCallDefault")
+          : t("bookingWidget.timeSlot.pausedDefault");
       return (
         <EmptyState
           heading={t("bookingWidget.timeSlot.pausedHeading")}
           description={
             bookingPaused.phone
-              ? `${bookingPaused.message} ${t("bookingWidget.timeSlot.pausedCall", { phone: bookingPaused.phone })}`
-              : bookingPaused.message
+              ? `${pausedMessage} ${t("bookingWidget.timeSlot.pausedCall", { phone: bookingPaused.phone })}`
+              : pausedMessage
           }
         />
       );

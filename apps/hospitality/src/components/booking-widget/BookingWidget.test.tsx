@@ -1072,6 +1072,47 @@ describe("BookingWidget", () => {
       expect(day.getAttribute("aria-label")).toMatch(/closed.*Closed for a private event/i);
     });
 
+    describe("our own notices, in the guest's language (#14787)", () => {
+      afterEach(() => act(() => localeRuntime.changeLocale("en-US")));
+      const slotCopy = esMX.bookingWidget.timeSlot;
+
+      it("words a closure the venue left without a message", async () => {
+        const closure = { message: "Closed on this date.", isDefault: true };
+        mockApi.availability.getClosedDates.mockResolvedValue([{ date: FUTURE_DATE, closure }]);
+        mockApi.availability.getPublicAvailability.mockResolvedValue({ data: [], closure });
+        renderWidget();
+        await waitFor(() =>
+          expect(screen.getByTestId("probe-day").getAttribute("aria-label")).toMatch(
+            /Closed on this date/
+          )
+        );
+        await act(() => localeRuntime.changeLocale("es-MX"));
+        expect(screen.getByTestId("probe-day").getAttribute("aria-label")).toContain(
+          slotCopy.closedDefault
+        );
+      });
+
+      it.each([
+        ["", slotCopy.pausedDefault],
+        ["(555) 123-4567", slotCopy.pausedCallDefault],
+      ])("words a pause the venue left without a message (phone %j)", async (phone, copy) => {
+        mockApi.availability.getPublicAvailability.mockResolvedValue({
+          data: [],
+          bookingPaused: {
+            message: "Server English.",
+            isDefault: true,
+            ...(phone ? { phone } : {}),
+          },
+        });
+        renderWidget();
+        chooseDateAndFindTimes();
+        expect(await screen.findByText("Online booking is paused right now")).toBeDefined();
+        await act(() => localeRuntime.changeLocale("es-MX"));
+        expect(screen.queryByText(/Server English/)).toBeNull();
+        expect(screen.getByText((text) => text.startsWith(copy))).toBeDefined();
+      });
+    });
+
     it("shows the paused state with the phone while phone booking is open", async () => {
       mockApi.availability.getPublicAvailability.mockResolvedValue({
         data: [],
