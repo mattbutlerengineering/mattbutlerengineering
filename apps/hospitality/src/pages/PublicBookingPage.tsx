@@ -153,7 +153,6 @@ function PublicBookingPageContent() {
       return Object.fromEntries(days.map((d) => [d.date, d.windows] as const));
     },
     enabled: !!venueSlug && !!venue,
-    retry: false,
   });
 
   // The default title (venue still resolving, or a not-found slug) distinguishes this guest
@@ -344,7 +343,7 @@ function PublicBookingPageContent() {
 
           <div className={styles.details} data-region="details">
             <VenueHero
-              dateOverrides={realHours}
+              dateOverrides={realHours ?? null}
               name={venue.name}
               profile={venueConfig?.profile}
               operatingHours={venue.operatingHours}
