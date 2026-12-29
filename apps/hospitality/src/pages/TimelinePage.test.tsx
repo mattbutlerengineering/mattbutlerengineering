@@ -21,8 +21,8 @@ import type { Reservation, Table } from "@mbe/types";
 import React from "react";
 
 vi.mock("../contexts/VenueContext.js", () => ({ useVenue: vi.fn() }));
-const role = vi.hoisted(() => ({ isManager: true, isPending: false }));
-vi.mock("../hooks/useIsManager.js", () => ({ useManagerAccess: () => role }));
+const role = vi.hoisted(() => ({ isManager: true }));
+vi.mock("../hooks/useIsManager.js", () => ({ useIsHost: () => !role.isManager }));
 vi.mock("../hooks/useSSESync.js", () => ({
   useSSEStatus: vi.fn(),
   useSSESync: vi.fn(() => ({ reconnect: vi.fn() })),

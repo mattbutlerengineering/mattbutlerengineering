@@ -108,9 +108,11 @@ export function ActivityPage() {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const { venues, selectedVenue, selectedVenueId, setVenueId } = useVenue();
-  const { isManager, isPending: rolePending } = useManagerAccess();
+  const { isManager, isPending } = useManagerAccess();
   // The floor plan editor is a manager's page, so a host goes to the Host Stand instead.
-  const isHost = !isManager && !rolePending;
+  const isHost = !isManager && !isPending;
+  // The role can differ at another venue: its table event waits here until that role is read.
+  const [awaitingRole, setAwaitingRole] = useState<ActivityItem | null>(null);
   const { isConnected } = useSSEStatus();
   const now = useNow();
 
@@ -285,10 +287,20 @@ export function ActivityPage() {
       if (item.venueId !== selectedVenueId) {
         setVenueId(item.venueId);
       }
+      if (item.detail?.floorPlanId && (isPending || item.venueId !== selectedVenueId)) {
+        setAwaitingRole(item);
+        return;
+      }
+      setAwaitingRole(null);
       navigate(destinationForItem(item, isHost));
     },
-    [selectedVenueId, setVenueId, navigate, isHost]
+    [selectedVenueId, setVenueId, navigate, isHost, isPending]
   );
+
+  useEffect(() => {
+    if (!awaitingRole || isPending || awaitingRole.venueId !== selectedVenueId) return;
+    navigate(destinationForItem(awaitingRole, isHost));
+  }, [awaitingRole, isPending, isHost, selectedVenueId, navigate]);
 
   const handlePresetClick = useCallback(
     (next: Exclude<TimePreset, "custom">) => {

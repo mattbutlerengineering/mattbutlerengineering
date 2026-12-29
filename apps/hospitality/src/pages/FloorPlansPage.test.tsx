@@ -72,6 +72,7 @@ vi.mock("../components/ErrorRetryBanner", () => ({
   ),
 }));
 vi.mock("../components/floor-plan", () => ({
+  createFloorPlanFromTemplate: (api: any, request: any) => api.floorPlans.create(request),
   NewFloorPlanDialog: ({ onClose, onCreated, onCreate }: any) => (
     <div data-testid="new-dialog">
       <button onClick={onClose}>Close</button>
@@ -224,6 +225,20 @@ describe("FloorPlansPage", () => {
 
     expect(screen.queryByTestId("new-dialog")).toBeNull();
     expect(screen.getByTestId("address")).toHaveTextContent("?keep=1");
+  });
+
+  it("does not leave the form's link behind a plan made from it, so Back can't reopen it (#14935)", async () => {
+    mockFloorPlansCreate.mockResolvedValue(mockFloorPlan);
+    renderPage("/?new=true");
+    await screen.findByTestId("new-dialog");
+
+    fireEvent.click(screen.getByText("Create"));
+
+    await waitFor(() =>
+      expect(mockNavigate).toHaveBeenCalledWith(`/availability/floor-plans/${mockFloorPlan.id}`, {
+        replace: true,
+      })
+    );
   });
 
   it.each([

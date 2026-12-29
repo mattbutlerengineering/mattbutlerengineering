@@ -10,7 +10,7 @@ vi.mock("./useVenueTeam.js", () => ({
   useVenueTeam: (params: unknown) => mockUseVenueTeam(params),
 }));
 
-import { useIsManager, useManagerAccess } from "./useIsManager.js";
+import { useIsHost, useIsManager, useManagerAccess } from "./useIsManager.js";
 
 function teamRead(over: Record<string, unknown>) {
   return { data: undefined, isLoading: false, error: null, refetch: vi.fn(), ...over };
@@ -84,5 +84,18 @@ describe("useManagerAccess", () => {
     mockUseVenueTeam.mockReturnValue(teamRead({ data: { viewerRole: "manager" } }));
     const { result } = renderHook(() => useManagerAccess());
     expect(result.current).toEqual({ isManager: true, isPending: false });
+  });
+});
+
+describe("useIsHost", () => {
+  it.each([
+    ["the role is still loading", { isLoading: true }, false],
+    ["the viewer is a manager", { data: { viewerRole: "manager" } }, false],
+    ["the viewer is a host", { data: { viewerRole: "host" } }, true],
+    ["the role could not be read", { error: new Error("boom") }, true],
+  ])("when %s", (_, read, expected) => {
+    mockUseVenue.mockReturnValue({ selectedVenueId: "v1", isLoading: false });
+    mockUseVenueTeam.mockReturnValue(teamRead(read));
+    expect(renderHook(() => useIsHost()).result.current).toBe(expected);
   });
 });

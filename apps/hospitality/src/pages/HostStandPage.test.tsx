@@ -42,8 +42,8 @@ vi.mock("../hooks/usePresence.js", () => ({
 vi.mock("../contexts/VenueContext.js", () => ({
   useVenue: () => ({ selectedVenueId: "v1" }),
 }));
-const role = vi.hoisted(() => ({ isManager: true, isPending: false }));
-vi.mock("../hooks/useIsManager.js", () => ({ useManagerAccess: () => role }));
+const role = vi.hoisted(() => ({ isManager: true }));
+vi.mock("../hooks/useIsManager.js", () => ({ useIsHost: () => !role.isManager }));
 vi.mock("../hooks/useSeatWaitlistEntry.js", () => ({
   useSeatWaitlistEntry: () => ({ seat: h.seat }),
 }));

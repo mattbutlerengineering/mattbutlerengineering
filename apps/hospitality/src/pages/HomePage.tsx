@@ -25,6 +25,7 @@ import { useDashboardStatsQuery } from "../hooks/useDashboardStatsQuery.js";
 import { useLapsingGuests, useSendWinBack } from "../hooks/useGuests.js";
 import { useLostDemand } from "../hooks/useLostDemand.js";
 import { useBookingChannels } from "../hooks/useBookingChannels.js";
+import { useIsHost } from "../hooks/useIsManager.js";
 import { useNow } from "../hooks/useNow.js";
 import { useStaffTonight } from "../hooks/useStaffTonight.js";
 import { useSSEStatus, useSSEEventFeed } from "../hooks/useSSESync.js";
@@ -126,6 +127,7 @@ export function HomePage() {
   const sendWinBackFailure = sendWinBack.isError
     ? describeWinBackFailure(sendWinBack.error, t)
     : null;
+  const isHost = useIsHost();
   const now = useNow();
   // Render-time derivation on the venue's own clock; `null` means "no sign".
   const weeklyState = selectedVenue
@@ -216,13 +218,15 @@ export function HomePage() {
           <Button variant="secondary" size="sm" onClick={() => navigate("/timeline?walkin=true")}>
             {t("home.actions.walkIn")}
           </Button>
-          <Button
-            variant="secondary"
-            size="sm"
-            onClick={() => navigate(availabilityPath({ view: "floorPlans" }))}
-          >
-            {t("home.actions.floorPlan")}
-          </Button>
+          {!isHost && (
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => navigate(availabilityPath({ view: "floorPlans" }))}
+            >
+              {t("home.actions.floorPlan")}
+            </Button>
+          )}
           <Button variant="secondary" size="sm" onClick={() => navigate("/guests")}>
             {t("home.actions.guestLookup")}
           </Button>

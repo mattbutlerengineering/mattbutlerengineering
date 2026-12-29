@@ -49,7 +49,10 @@ let mockActivityResult = {
 const mockUseActivity = vi.fn(() => mockActivityResult);
 
 const role = vi.hoisted(() => ({ isManager: true, isPending: false }));
-vi.mock("../hooks/useIsManager.js", () => ({ useManagerAccess: () => role }));
+vi.mock("../hooks/useIsManager.js", () => ({
+  useManagerAccess: () => role,
+  useIsHost: () => !role.isManager && !role.isPending,
+}));
 vi.mock("../hooks/useActivity.js", () => ({
   useActivity: (...args: unknown[]) => mockUseActivity(...(args as [])),
 }));
@@ -253,6 +256,43 @@ describe("ActivityPage", () => {
 
     expect(mockNavigate).toHaveBeenLastCalledWith("/host");
   });
+
+  it.each([
+    ["manager", "/availability/floor-plans/fp-1"],
+    ["host", "/host"],
+  ])(
+    "waits for the role at another venue before opening its table event as %s (#14937)",
+    async (there, destination) => {
+      const tableEvent = SAMPLE_PAGE.items.find((item) => item.id === "table:tev-1")!;
+      mockActivityResult = {
+        ...mockActivityResult,
+        pages: [{ ...SAMPLE_PAGE, items: [{ ...tableEvent, venueId: VENUE_BETA.id }] }],
+      };
+      const { rerender } = renderPage();
+      const switchTo = (over: Partial<typeof role>) => {
+        Object.assign(role, over);
+        mockVenueContext = { ...mockVenueContext, selectedVenueId: VENUE_BETA.id };
+        rerender(
+          <MemoryRouter initialEntries={["/activity"]}>
+            <ActivityPage />
+          </MemoryRouter>
+        );
+      };
+
+      try {
+        // A manager here, whatever they are there.
+        await userEvent.click(screen.getByTestId("activity-entry-table:tev-1"));
+        expect(mockSetVenueId).toHaveBeenCalledWith(VENUE_BETA.id);
+        switchTo({ isManager: false, isPending: true });
+        expect(mockNavigate).not.toHaveBeenCalled();
+
+        switchTo({ isManager: there === "manager", isPending: false });
+        expect(mockNavigate.mock.calls).toEqual([[destination]]);
+      } finally {
+        Object.assign(role, { isManager: true, isPending: false });
+      }
+    }
+  );
 
   it("does not say nothing matched while older activity is still unsearched", () => {
     mockActivityResult = { ...mockActivityResult, pages: [], hasNextPage: true };

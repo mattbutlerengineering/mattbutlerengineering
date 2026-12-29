@@ -55,7 +55,7 @@ import { useApproveAutopilotMove } from "../hooks/useApproveAutopilotMove.js";
 import { useTonightAutopilot } from "../hooks/useTonightAutopilot.js";
 import { useCancellationQuote } from "../hooks/useCancellationQuote.js";
 import { SETTLE_AFTER_RESTORE, UNLESS_COVERED, useFocusAfter } from "../hooks/useFocusAfter.js";
-import { useManagerAccess } from "../hooks/useIsManager.js";
+import { useIsHost } from "../hooks/useIsManager.js";
 import { useNow } from "../hooks/useNow.js";
 import { useStaffTonight } from "../hooks/useStaffTonight.js";
 import { useAvailabilityConfig } from "../hooks/useAvailability.js";
@@ -133,9 +133,8 @@ interface TableStatusFailure {
 function LiveTimelinePage() {
   const { t } = useTranslation();
   const { selectedVenueId, selectedVenue } = useVenue();
-  const { isManager, isPending: rolePending } = useManagerAccess();
   // Floor plans are managers' pages, so a host is told whom to ask instead.
-  const isHost = !isManager && !rolePending;
+  const isHost = useIsHost();
   const fmt = useVenueFormat();
   const { isConnected } = useSSEStatus();
   const viewport = useViewport();

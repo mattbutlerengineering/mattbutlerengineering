@@ -164,9 +164,12 @@ export function FloorPlansPage() {
 
   const handleCreated = useCallback(
     (floorPlan: FloorPlan) => {
-      navigate(availabilityPath({ view: "floorPlans", floorPlanId: floorPlan.id }));
+      const editor = availabilityPath({ view: "floorPlans", floorPlanId: floorPlan.id });
+      // The link that opened the form gives way to the new plan, so Back never reopens it.
+      if (openedFromLink) navigate(editor, { replace: true });
+      else navigate(editor);
     },
-    [navigate]
+    [navigate, openedFromLink]
   );
 
   const closeNewDialog = () => {
