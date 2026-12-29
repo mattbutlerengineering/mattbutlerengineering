@@ -92,6 +92,7 @@ import {
 } from "./services/post-visit-notifier.js";
 import { createNotifierRuntime } from "./services/notifier-runtime.js";
 import { createLapsedGuestMonitor, getAllVenueIds } from "./services/lapsed-guest-cron.js";
+import { createCompletedVisitDepositSweeper } from "./services/completed-visit-deposits.js";
 import { createClosureOutcomeSweeper } from "./services/closure-outcome-sweeper.js";
 import { createPrismaClosureOutcomeSweepStore } from "./services/closure-outcome-sweep-store.js";
 import { createClosureNoticeService } from "./services/closure-notice-service.js";
@@ -871,6 +872,15 @@ export async function buildApp(options: ReservationsAppOptions = {}): Promise<Fa
     });
     fastify.addHook("onReady", async () => closureOutcomeSweeper.start());
     fastify.addHook("onClose", async () => closureOutcomeSweeper.stop());
+
+    // Releases deposits still held after their visit was completed (#14685).
+    const visitDepositSweeper = createCompletedVisitDepositSweeper({
+      getVenueIds: () => getAllVenueIds(prisma),
+      deposits: services.depositService,
+      log: fastify.log,
+    });
+    fastify.addHook("onReady", async () => visitDepositSweeper.start());
+    fastify.addHook("onClose", async () => visitDepositSweeper.stop());
   }
 
   // Self-heal the public demo venue (#9877). Production only: NODE_ENV=production is

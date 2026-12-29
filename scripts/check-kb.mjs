@@ -23,6 +23,7 @@
  *     `git show`); shallow clones warn gracefully only when the verified
  *     commit is absent or past the truncated shallow boundary. A commit that
  *     is not on `origin/main` fails: a squash-merge would drop it (#14231).
+ *     A source the branch did not change itself only warns (#14820).
  *   - Drift: dangling paths/links/interpreter script args (respecting
  *     `.gitignore` and `<!-- drift-ignore: ... -->`), skill/agent table
  *     drift, slash commands (reusing `check-skill-references.mjs`'s single
@@ -778,6 +779,31 @@ function isBranchOnlyCommit(base, sha, git) {
   }
 }
 
+/**
+ * The cited files this branch itself changes: `null` when there is no
+ * `origin/main` to compare with. Empty on `main`. A source that went stale on
+ * `main` was re-verified by the PR that changed it, but its squash can lose
+ * the stamp when another PR stamped the same base first (#14820).
+ */
+function filesChangedOnBranch(base, files, git) {
+  try {
+    git([...base, "rev-parse", "--verify", "--quiet", "origin/main^{commit}"]);
+    const out = git([
+      ...base,
+      "diff",
+      "-z",
+      "--name-only",
+      "--no-renames",
+      "origin/main...HEAD",
+      "--",
+      ...files,
+    ]);
+    return new Set(out.split("\0").filter(Boolean));
+  } catch {
+    return null;
+  }
+}
+
 function checkStaleProblems(root, page, git, dirCache) {
   const label = `kb: ${page.path}`;
   const sha = page.fields.verified || "";
@@ -900,12 +926,10 @@ function checkStaleProblems(root, page, git, dirCache) {
     stale.push(source);
   }
   if (stale.length === 0) return { problems: [], warnings: [] };
-  return {
-    problems: [
-      `${label} is stale: ${stale.join(", ")} changed since verified ${diffBase.slice(0, 7)} — re-verify it (if the stamp does not change, edit the page)`,
-    ],
-    warnings: [],
-  };
+  const message = `${label} is stale: ${stale.join(", ")} changed since verified ${diffBase.slice(0, 7)} — re-verify it (if the stamp does not change, edit the page)`;
+  const onBranch = filesChangedOnBranch(base, insideFiles, git);
+  const isOurs = onBranch === null || stale.some((source) => onBranch.has(splitSource(source).rel));
+  return isOurs ? { problems: [message], warnings: [] } : { problems: [], warnings: [message] };
 }
 
 /** Lint `docs/kb/` and its managed index blocks in `CLAUDE.md`/`AGENTS.md`/`GEMINI.md`. */

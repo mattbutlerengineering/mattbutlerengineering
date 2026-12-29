@@ -638,6 +638,54 @@ describe("check-kb CLI", () => {
     }
   });
 
+  it("stays green on main when two PRs stamp the same page from the same base (#14820)", () => {
+    const summary = "Service fact.";
+    const page = (verified) => pageContent({ summary, sources: "src/service.ts", verified });
+    const {
+      dir,
+      git,
+      head: oldBase,
+    } = initGitRepo({ "src/service.ts": "export const x = 1;\n", "src/other.ts": "1;\n" });
+    const run = () => spawnSync("node", [CLI, dir], { encoding: "utf8" });
+    const commit = (message, files) => {
+      writeFiles(dir, files);
+      git("add", "-A");
+      git("commit", "-q", "-m", message);
+      return git("rev-parse", "HEAD").trim();
+    };
+    const setOriginMain = (sha) => git("update-ref", "refs/remotes/origin/main", sha);
+    try {
+      const block = syncedBlock([{ path: "docs/kb/svc.md", summary }]);
+      const base = commit("add kb", {
+        "docs/kb/svc.md": page(oldBase),
+        "CLAUDE.md": `# Claude\n\n${block}\n`,
+      });
+
+      // The first PR's squash stamps the page with the base both PRs started from.
+      setOriginMain(commit("first PR", { "docs/kb/svc.md": page(base) }));
+      // The second PR stamped it the same way, so its squash only holds the source change.
+      const squash = commit("second PR", { "src/service.ts": "export const x = 2;\n" });
+      setOriginMain(squash);
+
+      const onMain = run();
+      expect(onMain.stdout).toContain("PASS:");
+      expect(onMain.status).toBe(0);
+      expect(onMain.stderr).toContain("src/service.ts changed since verified");
+
+      // A later PR is not blamed for it either...
+      commit("unrelated PR", { "src/other.ts": "2;\n" });
+      expect(run().status).toBe(0);
+
+      // ...but one that changes the source itself still has to re-verify the page.
+      commit("source PR", { "src/service.ts": "export const x = 3;\n" });
+      const stale = run();
+      expect(stale.status).toBe(1);
+      expect(stale.stdout).toContain("src/service.ts changed since verified");
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
   it("advances diff base when the KB page is updated alongside a cited source (squash-merge safe)", () => {
     const {
       dir,

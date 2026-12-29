@@ -8,6 +8,17 @@ import { EditReservationDrawer } from "./EditReservationDrawer.js";
 import { ERROR_COPY } from "../../lib/describe-api-error.js";
 import type { Reservation, Table } from "@mbe/types";
 
+// No venue is mounted, so the drawer would read the device zone; the UTC instants below assume UTC (#14914).
+vi.mock("../../hooks/useVenueFormat.js", async (importOriginal) => {
+  const actual = await importOriginal<{
+    useVenueFormat: (venue?: unknown) => Record<string, unknown>;
+  }>();
+  return {
+    ...actual,
+    useVenueFormat: (venue?: unknown) => ({ ...actual.useVenueFormat(venue), timeZone: "UTC" }),
+  };
+});
+
 /** A 500 the way `@mbe/api-client` raises it: `raw` is "<METHOD> <path> failed: 500 …". */
 function serverError(method: string, path: string): ApiClientError {
   return new ApiClientError(

@@ -173,6 +173,12 @@ describe("StaffDepositSection", () => {
     expect(screen.getByText(/Uncollectable/)).toBeDefined();
   });
 
+  it("labels a deposit that was never charged as released, not refunded (#14411)", () => {
+    renderSection({ existingDeposit: { ...mockDeposit, status: "refunded" } });
+    expect(screen.getByText(/Released/)).toBeDefined();
+    expect(screen.queryByText(/Refunded/)).toBeNull();
+  });
+
   it("labels a partially refunded deposit (#5719 LOW)", () => {
     renderSection({ existingDeposit: { ...mockDeposit, status: "partial_refunded" } });
     expect(screen.getByText(/Partially Refunded/)).toBeDefined();

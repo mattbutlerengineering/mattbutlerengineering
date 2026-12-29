@@ -337,9 +337,14 @@ export function PaymentStep({
           )}
         </div>
         <Text variant="caption" color="secondary">
+          {/* A venue with no cancellation policy never charges a fee (#14685). */}
           {intent?.intentType === "setup"
-            ? t("bookingWidget.payment.saveCardNotice", { amount: displayAmount })
-            : t("bookingWidget.payment.authorizeNotice", { amount: displayAmount })}
+            ? cancellationTerms
+              ? t("bookingWidget.payment.saveCardNotice", { amount: displayAmount })
+              : t("bookingWidget.payment.saveCardNoticeNoFees")
+            : cancellationTerms
+              ? t("bookingWidget.payment.authorizeNotice", { amount: displayAmount })
+              : t("bookingWidget.payment.authorizeNoticeNoFees", { amount: displayAmount })}
         </Text>
       </div>
 

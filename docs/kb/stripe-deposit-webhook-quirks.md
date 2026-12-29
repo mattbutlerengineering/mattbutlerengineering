@@ -1,7 +1,7 @@
 ---
 summary: Deposit auth fires amount_capturable_updated (not succeeded); unknown cancel reasons mark uncollectable; pending refund throws 500.
-sources: services/reservations/src/routes/stripe-webhook.ts, services/reservations/src/services/deposit-state-machine.ts, services/reservations/src/services/hold-expiry.ts, services/reservations/src/services/deposit-hold-rls-policy.test.ts
-verified: 91c83623b12938e6813cf4aa3ee9b2850216a1c4
+sources: services/reservations/src/services/completed-visit-deposits.ts, services/reservations/src/transitions/index.ts, services/reservations/src/routes/stripe-webhook.ts, services/reservations/src/services/deposit-state-machine.ts, services/reservations/src/services/hold-expiry.ts, services/reservations/src/services/deposit-hold-rls-policy.test.ts
+verified: f449ffc91b580c0f5cbdfe0ce02fb8d447a6f891
 related: postgres-rls-owner-and-force
 ---
 
@@ -20,3 +20,9 @@ related: postgres-rls-owner-and-force
 - `charge.refunded` on a `held` deposit skips full refund transition for partial refunds and passes `skipStripeCancel: intent.status !== "requires_capture"` so Stripe retries never loop on 500.
 - `charge.refund.updated` (tagged `metadata.leg === "closureRefund"`) intentionally throws 500 when the refund outcome is still `pending`, relying on Stripe redelivery (~3 days) after the job records `done`.
 - `stripeWebhookRoutes` captures untouched bytes in an encapsulated `preParsing` hook and fails closed (503 if `STRIPE_WEBHOOK_SECRET` unset, 500 if `rawBody` missing).
+
+## Release when the visit completes
+
+- Staff completing a visit releases a `held` deposit (`releaseDepositForVisit` in `transitions/index.ts`, #14411), so any new way to complete a booking must go through `transitions.updateByStaff`; writing the status directly leaves the guest's card held.
+- A failed release never undoes the visit. It is logged and sent to Sentry, and the sweep in `completed-visit-deposits.ts` (#14685) tries again every 6 hours for 3 days. The sweep also releases a deposit whose webhook made it `held` after the visit was completed.
+- Big Table event deposits are charged up front and sit at `applied`, so completing a table leaves them alone.
