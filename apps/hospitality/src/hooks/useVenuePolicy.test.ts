@@ -129,6 +129,30 @@ describe("useVenuePolicy", () => {
     expect(mockReportHandledError).toHaveBeenCalledWith(failure, "venue-policy");
   });
 
+  it("says the terms are unknown after a failed read, and learns them on refetch (#14704)", async () => {
+    mockFetch.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+    const { result } = renderHook(() => useVenuePolicy("the-oak-table"), {
+      wrapper: createWrapper(),
+    });
+    await waitFor(() => expect(result.current.isUnknown).toBe(true));
+
+    mockFetch.mockResolvedValueOnce(
+      jsonResponse(
+        publicConfigEnvelope({
+          enabled: true,
+          amountCents: 2500,
+          depositType: "flat",
+          freeCancellationHours: 24,
+          lateCancellationFeePercent: 50,
+          noShowFeePercent: 100,
+        })
+      )
+    );
+    result.current.refetch();
+    await waitFor(() => expect(result.current.policy?.depositAmountCents).toBe(2500));
+    expect(result.current.isUnknown).toBe(false);
+  });
+
   it("does not report a 404 for an unknown venue slug (expected, not a fault, #10945)", async () => {
     mockFetch.mockResolvedValueOnce(
       jsonResponse(

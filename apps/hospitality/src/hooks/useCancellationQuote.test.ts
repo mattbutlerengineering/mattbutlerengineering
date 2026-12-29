@@ -172,6 +172,8 @@ describe("useCancellationQuote", () => {
       policy: basePolicy,
       currencyCode: null,
       isLoading: false,
+      isUnknown: false,
+      refetch: vi.fn(),
     });
     const { result } = renderHook(() =>
       useCancellationQuote({
@@ -191,6 +193,8 @@ describe("useCancellationQuote", () => {
       policy: basePolicy,
       currencyCode: null,
       isLoading: false,
+      isUnknown: false,
+      refetch: vi.fn(),
     });
     const { result } = renderHook(() =>
       useCancellationQuote({
@@ -208,6 +212,8 @@ describe("useCancellationQuote", () => {
       policy: basePolicy,
       currencyCode: null,
       isLoading: false,
+      isUnknown: false,
+      refetch: vi.fn(),
     });
     const { result } = renderHook(() =>
       useCancellationQuote({
@@ -223,6 +229,8 @@ describe("useCancellationQuote", () => {
       policy: basePolicy,
       currencyCode: null,
       isLoading: false,
+      isUnknown: false,
+      refetch: vi.fn(),
     });
     const { result } = renderHook(() =>
       useCancellationQuote({ slug: "the-oak-table", reservationTime: undefined })
@@ -235,6 +243,8 @@ describe("useCancellationQuote", () => {
       policy: null,
       currencyCode: null,
       isLoading: false,
+      isUnknown: false,
+      refetch: vi.fn(),
     });
     const { result } = renderHook(() =>
       useCancellationQuote({
@@ -252,6 +262,8 @@ describe("useCancellationQuote", () => {
       depositType: "per_person",
       currencyCode: "USD",
       isLoading: false,
+      isUnknown: false,
+      refetch: vi.fn(),
     });
     const { result } = renderHook(() =>
       useCancellationQuote({
@@ -272,6 +284,8 @@ describe("useCancellationQuote", () => {
       depositType: "per_person",
       currencyCode: "USD",
       isLoading: false,
+      isUnknown: false,
+      refetch: vi.fn(),
     });
     const { result } = renderHook(() =>
       useCancellationQuote({
@@ -293,6 +307,8 @@ describe("useCancellationQuote", () => {
       depositType: "flat",
       currencyCode: "USD",
       isLoading: false,
+      isUnknown: false,
+      refetch: vi.fn(),
     });
     const flat = renderHook(() =>
       useCancellationQuote({
@@ -308,6 +324,8 @@ describe("useCancellationQuote", () => {
       depositType: "per_person",
       currencyCode: "USD",
       isLoading: false,
+      isUnknown: false,
+      refetch: vi.fn(),
     });
     const noParty = renderHook(() =>
       useCancellationQuote({

@@ -19,6 +19,8 @@ interface CancelReservationDialogProps {
   onClose: () => void;
   /** Fee quote (evaluated fee + display label). When provided, shows the fee before confirm. */
   quote?: CancellationQuote | null;
+  /** A deposit was paid but the terms could not be read: warn, since a fee may still be kept. */
+  isFeeUnknown?: boolean;
   /** `guest` (manage-reservation page) hides the staff reason select and records `guest_cancelled`. */
   variant?: "staff" | "guest";
 }
@@ -42,6 +44,7 @@ export function CancelReservationDialog({
   onConfirm,
   onClose,
   quote,
+  isFeeUnknown = false,
   variant = "staff",
 }: CancelReservationDialogProps) {
   const { t } = useTranslation();
@@ -118,6 +121,12 @@ export function CancelReservationDialog({
             data-testid="cancellation-fee-banner"
           >
             <Text variant="caption">{quote.label}</Text>
+          </div>
+        )}
+
+        {!quote && isFeeUnknown && (
+          <div className={`${styles.feeBanner} ${styles.feeBannerWarning}`}>
+            <Text variant="caption">{t("timeline.cancel.feeUnknown")}</Text>
           </div>
         )}
 

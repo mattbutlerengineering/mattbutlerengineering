@@ -1328,6 +1328,7 @@
       }
     },
     "cancel": {
+      "feeUnknown": "No pudimos consultar las condiciones de cancelación. Es posible que pierdas parte o la totalidad de tu depósito si cancelas.",
       "title": "Cancelar reservación",
       "intro": "Cancelando la reservación de <guest/>",
       "reasonLabel": "Motivo",
