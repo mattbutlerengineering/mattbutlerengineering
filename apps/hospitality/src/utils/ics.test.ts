@@ -169,6 +169,8 @@ describe("buildReservationIcs", () => {
     const venue = makeVenue();
     const first = buildReservationIcs(reservation, venue, { now: FIXED_NOW });
     const second = buildReservationIcs(reservation, venue, { now: FIXED_NOW });
+    // The ID the emailed calendar files use, so their updates replace this entry (#14723).
+    expect(first).toContain(`UID:${reservation.id}@mbe\r\n`);
     expect(first).toBe(second);
   });
 

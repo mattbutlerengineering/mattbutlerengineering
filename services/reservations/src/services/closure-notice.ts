@@ -1,5 +1,5 @@
 import { rebookOfferId } from "@mbe/availability";
-import type { CommunicationPreference, GuestNoticeLocale } from "@mbe/types";
+import type { CommunicationPreference, GuestNoticeLocale, ReservationStatus } from "@mbe/types";
 import type { ClosureNoticePayload, JobContext } from "../jobs/index.js";
 import {
   buildClosureEmail,
@@ -8,8 +8,10 @@ import {
   type ClosureNoticeContent,
   type ClosureNoticeKind,
 } from "../notifications/closure-content.js";
+import { generateBookingIcal } from "../notifications/ical.js";
 import type { ClosureEmailInput } from "../notifications/port.js";
 import type { ClosureSmsInput } from "../notifications/sms-port.js";
+import { calendarSequence } from "../notifications/venue-time.js";
 import { closureNoticeChannels, type NoticeChannel } from "./contact-policy.js";
 import { runWithVenueContext } from "./venue-context-store.js";
 
@@ -41,6 +43,11 @@ export interface NoticeOutcome {
   message: string | null;
   /** The reservation's start as it stands now (the new time, for a move). */
   startTime: Date;
+  /** The reservation's status as it stands now: it can change before a delayed notice goes out. */
+  status: ReservationStatus;
+  endTime: Date;
+  /** The reservation's last write, which orders its calendar files. */
+  updatedAt: Date;
   partySize: number;
   guestName: string | null;
   guestEmail: string | null;
@@ -48,6 +55,8 @@ export interface NoticeOutcome {
   preference: CommunicationPreference | null;
   refund: { amountCents: number; currency: string } | null;
   venueName: string;
+  /** The venue's one-line address, or null when it has saved none. */
+  venueAddress: string | null;
   timezone: string;
   /** The host the guest booked on (#7892); null keeps the mattbutlerengineering.com brand. */
   originHost: string | null;
@@ -77,11 +86,16 @@ const KIND_OF_ACTION: Record<NoticeOutcome["action"], ClosureNoticeKind | null> 
   keep_silent: null,
 };
 
+/** The booking the closure moved or kept has since been cancelled, so its notice would mislead. */
+function cancelledSince(o: Pick<NoticeOutcome, "action" | "status">): boolean {
+  return o.status === "CANCELLED" && o.action !== "cancel";
+}
+
 /** Guests the call list is for: told, but with no confirmed delivery and no rebooking. */
 export function isOnCallList(
-  o: Pick<NoticeOutcome, "action" | "deliveries" | "rebooked">
+  o: Pick<NoticeOutcome, "action" | "status" | "deliveries" | "rebooked">
 ): boolean {
-  if (o.action === "keep_silent" || o.rebooked) return false;
+  if (o.action === "keep_silent" || o.rebooked || cancelledSince(o)) return false;
   return o.deliveries.email !== "sent" && o.deliveries.sms !== "sent";
 }
 
@@ -118,6 +132,29 @@ async function contentFor(
   };
 }
 
+/** What the closure did to the booking, for the guest's calendar; nothing when the booking stands. */
+function calendarFor(o: NoticeOutcome, kind: ClosureNoticeKind): ClosureEmailInput["calendar"] {
+  if (kind !== "cancelled" && kind !== "moved") return undefined;
+  const method = kind === "cancelled" ? "CANCEL" : "REQUEST";
+  const content = generateBookingIcal(
+    {
+      reservationId: o.reservationId,
+      date: o.closureDate,
+      startTime: o.startTime.toISOString(),
+      endTime: o.endTime.toISOString(),
+      partySize: o.partySize,
+      guestName: o.guestName,
+      guestEmail: null,
+      venueName: o.venueName,
+      venueTimezone: o.timezone,
+      venueAddress: o.venueAddress,
+      sequence: calendarSequence(o.updatedAt.toISOString()),
+    },
+    method
+  );
+  return { content, method };
+}
+
 async function send(
   channel: NoticeChannel,
   o: NoticeOutcome,
@@ -126,7 +163,14 @@ async function send(
 ): Promise<void> {
   if (channel === "email") {
     const { subject, html } = buildClosureEmail(content);
-    return deps.sendEmail({ to: o.guestEmail!.trim(), subject, html, originHost: o.originHost });
+    const calendar = calendarFor(o, content.kind);
+    return deps.sendEmail({
+      to: o.guestEmail!.trim(),
+      subject,
+      html,
+      originHost: o.originHost,
+      ...(calendar ? { calendar } : {}),
+    });
   }
   return deps.sendSms({ to: o.guestPhone!.trim(), body: buildClosureSms(content) });
 }
@@ -134,7 +178,7 @@ async function send(
 export function createClosureNoticeHandler(deps: ClosureNoticeDeps) {
   async function deliver(payload: ClosureNoticePayload, ctx: JobContext): Promise<void> {
     const o = await deps.load(payload.outcomeId);
-    if (!o) return;
+    if (!o || cancelledSince(o)) return;
     const reopened = payload.variant === "reopened";
     // A reopen notice goes only to guests the closure cancelled.
     const kind = reopened ? (o.action === "cancel" ? "reopened" : null) : KIND_OF_ACTION[o.action];
