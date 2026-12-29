@@ -172,7 +172,7 @@ describe("GuestAssistantCard", () => {
       target: { value: "6" },
     });
     fireEvent.change(screen.getByLabelText("Max deposit ($)"), {
-      target: { value: "50" },
+      target: { value: "12,50" },
     });
     fireEvent.change(screen.getByLabelText(/Expiration date/i), {
       target: { value: futureDateString(30) },
@@ -188,7 +188,7 @@ describe("GuestAssistantCard", () => {
     expect(calledBody).toMatchObject({
       label: "My ChatGPT",
       maxPartySize: 6,
-      maxDepositCents: 5000,
+      maxDepositCents: 1250,
       shareDietary: true,
       allowCancel: true,
     });
