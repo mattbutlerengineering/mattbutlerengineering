@@ -11,6 +11,7 @@ import {
   runPipelineV2,
   stillClosedAfterReopenV2,
   traceDayV2,
+  turnMinutesAtV2,
   type BookingSnapshotV2,
 } from "../index.js";
 
@@ -403,6 +404,65 @@ describe("engine-v2", () => {
     });
     expect(slots.find((s) => s.minute === 1200)).toMatchObject({
       available: true,
+    });
+  });
+
+  describe("turnMinutesAtV2 (#14742)", () => {
+    const rule = (durationMinutes: number) => ({
+      version: 1 as const,
+      durationRules: [{ minPartySize: 1, maxPartySize: 4, durationMinutes }],
+    });
+    const lateDinner = (overrides: Partial<AvailabilityConfigV2> = {}) =>
+      baseConfig({
+        weeklyScheduleServices: baseConfig().weeklyScheduleServices.map((s) => ({
+          ...s,
+          lastSeatingAt: 1470, // 00:30
+          closesAt: 1500, // 01:00
+          rules: rule(150),
+        })),
+        ...overrides,
+      });
+
+    it("uses last night's service for a start after midnight", () => {
+      const snap = makeSnapshot(lateDinner());
+      expect(turnMinutesAtV2(snap, new Date("2026-11-03T00:30:00.000Z"), 2)).toBe(150);
+    });
+
+    it("uses the turn times of a day with different hours, and only on that day", () => {
+      const snap = makeSnapshot(
+        lateDinner({
+          dateExceptions: [
+            {
+              id: "exc-turn",
+              kind: "different_hours",
+              startsOn: "2026-11-02",
+              endsOn: "2026-11-02",
+              services: {
+                version: 1,
+                services: [
+                  {
+                    venueServiceId: "vs-dinner",
+                    opensAt: 1020,
+                    lastSeatingAt: 1200,
+                    closesAt: 1320,
+                    seating: { version: 1, interval: 60 },
+                    bookingTypes: ["online"],
+                    rules: rule(45),
+                  },
+                ],
+              },
+              source: "manual",
+            },
+          ],
+        })
+      );
+      expect(turnMinutesAtV2(snap, new Date("2026-11-02T18:00:00.000Z"), 2)).toBe(45);
+      expect(turnMinutesAtV2(snap, new Date("2026-11-03T18:00:00.000Z"), 2)).toBe(150);
+    });
+
+    it("uses the standard length for the party outside every service", () => {
+      const snap = makeSnapshot(lateDinner());
+      expect(turnMinutesAtV2(snap, new Date("2026-11-02T10:00:00.000Z"), 2)).toBe(75);
     });
   });
 });
