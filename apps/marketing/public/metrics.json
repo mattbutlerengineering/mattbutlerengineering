@@ -1,6 +1,6 @@
 {
   "schema": "acmm-metrics/v1",
-  "generatedAt": "2026-12-28T12:58:03.652Z",
+  "generatedAt": "2026-12-29T12:08:29.156Z",
   "level": 6,
   "levelName": "Fully Autonomous",
   "role": "Strategist",
@@ -14,9 +14,9 @@
     "total": 8
   },
   "behavioral": {
-    "ciFlakeRate": 0.05711422845691383,
-    "agentPrAcceptanceRate": 0.9665697674418605,
-    "agentPrRevertRate": 0,
+    "ciFlakeRate": 0.056112224448897796,
+    "agentPrAcceptanceRate": 0.96875,
+    "agentPrRevertRate": 0.001466275659824047,
     "evalPassRate": 0.2857,
     "evalsStale": false,
     "evalsLastRun": "2026-12-25T17:16:41.860Z",
@@ -928,128 +928,134 @@
       "level": 6,
       "detected": 83,
       "total": 83
+    },
+    {
+      "date": "2026-12-29",
+      "level": 6,
+      "detected": 83,
+      "total": 83
     }
   ],
   "recentAgentChanges": [
     {
-      "number": 14531,
-      "title": "fix(reservations): label activity events with the table they happened on (mbe-bug-hunt)",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/14531",
-      "mergedAt": "2026-12-28T12:50:55Z"
+      "number": 14854,
+      "title": "test(agent): cover the deposit-released confirm summary branch (mbe-hourly-fix)",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/14854",
+      "mergedAt": "2026-12-29T11:44:01Z"
     },
     {
-      "number": 14518,
-      "title": "fix: stop treating venues whose Hosts may close in an emergency as closed",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/14518",
-      "mergedAt": "2026-12-28T12:35:36Z"
+      "number": 14850,
+      "title": "fix: a slow batch of jobs no longer sends reminders twice, and availability screens name the right day",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/14850",
+      "mergedAt": "2026-12-29T11:29:01Z"
     },
     {
-      "number": 14520,
-      "title": "fix(rialto): let a form submit once a required upload has a file (mbe-bug-hunt)",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/14520",
-      "mergedAt": "2026-12-28T12:17:18Z"
+      "number": 14841,
+      "title": "fix: a party that stays past its booked end still shows as seated",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/14841",
+      "mergedAt": "2026-12-29T11:04:00Z"
     },
     {
-      "number": 14512,
-      "title": "fix: save only your own edits on the Schedules page",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/14512",
-      "mergedAt": "2026-12-28T11:57:53Z"
+      "number": 14839,
+      "title": "fix(hospitality): let guests choose a party larger than 21 (mbe-bug-hunt)",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/14839",
+      "mergedAt": "2026-12-29T10:59:42Z"
     },
     {
-      "number": 14505,
-      "title": "fix: use the regular hours in force after a dated change",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/14505",
-      "mergedAt": "2026-12-28T11:39:58Z"
+      "number": 14837,
+      "title": "test(availability): cover lastServiceDateV2 lookback and fallback branches (mbe-hourly-fix)",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/14837",
+      "mergedAt": "2026-12-29T10:49:21Z"
     },
     {
-      "number": 14507,
-      "title": "fix(hospitality): mark cancelled and no-show bookings in a guest's recent reservations (mbe-bug-hunt)",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/14507",
-      "mergedAt": "2026-12-28T11:34:17Z"
+      "number": 14827,
+      "title": "fix: stays follow the venue's own turn times, and guests who share a contact keep separate profiles",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/14827",
+      "mergedAt": "2026-12-29T10:45:05Z"
     },
     {
-      "number": 14489,
-      "title": "fix: match parties to tables by their party limits, and page the full availability history",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/14489",
-      "mergedAt": "2026-12-28T11:17:48Z"
+      "number": 14831,
+      "title": "fix(rialto): start an uncontrolled Autocomplete at defaultValue (mbe-bug-hunt)",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/14831",
+      "mergedAt": "2026-12-29T10:27:03Z"
     },
     {
-      "number": 14496,
-      "title": "fix(gen): retry a saved history row without the latest run's error (mbe-bug-hunt)",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/14496",
-      "mergedAt": "2026-12-28T10:58:23Z"
+      "number": 14809,
+      "title": "fix(rialto): advance PinInput on a retyped digit (mbe-bug-hunt)",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/14809",
+      "mergedAt": "2026-12-29T10:12:36Z"
     },
     {
-      "number": 14487,
-      "title": "fix(hospitality): wait for saved proposals before offering the builder (mbe-bug-hunt)",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/14487",
-      "mergedAt": "2026-12-28T10:35:35Z"
+      "number": 14810,
+      "title": "fix: regulars seated from the waitlist are recognised, and staff can find no-shows and every party still expected",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/14810",
+      "mergedAt": "2026-12-29T09:54:42Z"
     },
     {
-      "number": 14480,
-      "title": "fix: mark more allergies, name every joined table, and date live notices",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/14480",
-      "mergedAt": "2026-12-28T10:33:02Z"
+      "number": 14826,
+      "title": "fix(hospitality): reject scientific-notation table capacity/min covers (mbe-hourly-fix)",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/14826",
+      "mergedAt": "2026-12-29T09:53:00Z"
     },
     {
-      "number": 14482,
-      "title": "fix(hospitality): leave unpaid deposits of dead bookings off Home's at-risk count (mbe-bug-hunt)",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/14482",
-      "mergedAt": "2026-12-28T10:09:42Z"
+      "number": 14818,
+      "title": "fix(automation): move the routine heartbeat log to a new issue and warn before it fills up",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/14818",
+      "mergedAt": "2026-12-29T09:32:51Z"
     },
     {
-      "number": 14474,
-      "title": "fix(hospitality): guest slot-alert window uses Rialto Select, not raw <select> (mbe-hourly-fix)",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/14474",
-      "mergedAt": "2026-12-28T09:54:17Z"
+      "number": 14804,
+      "title": "fix(reservations): release the deposit when the visit is completed",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/14804",
+      "mergedAt": "2026-12-29T08:44:08Z"
     },
     {
-      "number": 14469,
-      "title": "fix: name the right day after midnight and stop showing raw dates",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/14469",
-      "mergedAt": "2026-12-28T09:47:43Z"
+      "number": 14808,
+      "title": "chore(ui-quality): ledger 2026-12-29",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/14808",
+      "mergedAt": "2026-12-29T08:36:53Z"
     },
     {
-      "number": 14468,
-      "title": "fix(hospitality): drop a floor plan snapshot from an earlier service (mbe-bug-hunt)",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/14468",
-      "mergedAt": "2026-12-28T09:38:40Z"
+      "number": 14797,
+      "title": "fix: time upgrades and the staff assistant use each service's own turn times",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/14797",
+      "mergedAt": "2026-12-29T08:35:05Z"
     },
     {
-      "number": 14457,
-      "title": "fix: show closed days and paused waitlists honestly, sort tables by number, and write out booking dates",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/14457",
-      "mergedAt": "2026-12-28T09:22:32Z"
+      "number": 14792,
+      "title": "fix: guests read refusals and closed-day notices in their own language",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/14792",
+      "mergedAt": "2026-12-29T08:34:43Z"
     },
     {
-      "number": 14455,
-      "title": "fix(hospitality): start the venue knowledge card empty after a venue switch (mbe-bug-hunt)",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/14455",
-      "mergedAt": "2026-12-28T09:03:19Z"
+      "number": 14798,
+      "title": "docs(adr): record the workflow_run rules in ADR-066",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/14798",
+      "mergedAt": "2026-12-29T08:17:56Z"
     },
     {
-      "number": 14370,
-      "title": "fix(hospitality): Admin stats tiles undercount past the first page of users (mbe-hourly-fix)",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/14370",
-      "mergedAt": "2026-12-28T08:59:50Z"
+      "number": 14791,
+      "title": "fix(rialto): read a comma decimal in NumberInput (mbe-bug-hunt)",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/14791",
+      "mergedAt": "2026-12-29T08:05:32Z"
     },
     {
-      "number": 14281,
-      "title": "fix(reservations): guest-token log redaction gap on Error properties (mbe-hourly-fix held)",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/14281",
-      "mergedAt": "2026-12-28T08:58:21Z"
+      "number": 14781,
+      "title": "fix(hospitality): read a comma decimal in deposit fields (mbe-bug-hunt)",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/14781",
+      "mergedAt": "2026-12-29T08:05:06Z"
     },
     {
-      "number": 14185,
-      "title": "fix(agent): ask which time before checking availability",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/14185",
-      "mergedAt": "2026-12-28T08:58:09Z"
+      "number": 14650,
+      "title": "fix(reservations): export phone numbers unaltered and refuse win-back to a booked guest",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/14650",
+      "mergedAt": "2026-12-29T08:04:06Z"
     },
     {
-      "number": 14319,
-      "title": "fix(skills): build @mbe/cli before firing optimize-implement-queue's async eval (mbe-evening held)",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/14319",
-      "mergedAt": "2026-12-28T08:57:51Z"
+      "number": 14703,
+      "title": "fix(ci): keep fork PR runs out of privileged workflows, and probe two more APIs",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/14703",
+      "mergedAt": "2026-12-29T08:04:01Z"
     }
   ],
   "detectedByLevel": {
@@ -1064,35 +1070,35 @@
       "level": 3,
       "name": "ci-flake-rate",
       "passed": true,
-      "value": 0.05711422845691383,
+      "value": 0.056112224448897796,
       "threshold": 0.2
     },
     {
       "level": 4,
       "name": "agent-pr-acceptance",
       "passed": true,
-      "value": 0.9665697674418605,
+      "value": 0.96875,
       "threshold": 0.5
     },
     {
       "level": 5,
       "name": "auto-qa-tuning-history",
       "passed": true,
-      "value": 83,
+      "value": 84,
       "threshold": 1
     },
     {
       "level": 6,
       "name": "agent-pr-revert-rate",
       "passed": true,
-      "value": 0,
+      "value": 0.001466275659824047,
       "threshold": 0.1
     },
     {
       "level": 6,
       "name": "human-touch-ratio",
       "passed": true,
-      "value": 0.43007518796992483,
+      "value": 0.41642228739002934,
       "threshold": 0.5
     }
   ]
