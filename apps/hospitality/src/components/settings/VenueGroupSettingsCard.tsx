@@ -32,7 +32,9 @@ import {
   useVenueGroups,
 } from "../../hooks/useVenueGroups.js";
 import { describeApiError } from "../../lib/describe-api-error.js";
+import { blocksPage } from "../../lib/blocks-page.js";
 import { ErrorRetryBanner } from "../ErrorRetryBanner.js";
+import { RefreshFailedBanner } from "../RefreshFailedBanner.js";
 import { generateSlug } from "../venue-onboarding/generate-slug.js";
 import styles from "./VenueGroupSettingsCard.module.css";
 
@@ -114,6 +116,14 @@ export function VenueGroupSettingsCard() {
   } | null>(null);
   const [linkingVenueId, setLinkingVenueId] = useState<string | null>(null);
 
+  // The picked group and a failed save belong to the venue they were made on (#14950).
+  const [shownVenueId, setShownVenueId] = useState(selectedVenueId);
+  if (shownVenueId !== selectedVenueId) {
+    setShownVenueId(selectedVenueId);
+    setSelectedGroupId(null);
+    setFormError(null);
+  }
+
   const baseSettings = readGroupSettings(activeGroup);
   const activeDraft =
     activeGroup && draftState?.groupId === activeGroup.id
@@ -154,7 +164,7 @@ export function VenueGroupSettingsCard() {
     );
   }
 
-  if (groupsQuery.error) {
+  if (blocksPage(groupsQuery.error, groupsQuery.data)) {
     const failure = describeApiError(groupsQuery.error);
     return (
       <Card title={t("settings.venueGroup.title")} data-testid="venue-group-settings-card">
@@ -310,6 +320,11 @@ export function VenueGroupSettingsCard() {
   return (
     <Card title={t("settings.venueGroup.title")} data-testid="venue-group-settings-card">
       <Stack gap="md">
+        <RefreshFailedBanner
+          error={groupsQuery.error}
+          data={groupsQuery.data}
+          onRetry={() => void groupsQuery.refetch()}
+        />
         <div className={styles.headerRow}>
           <Text variant="caption" color="secondary">
             {t("settings.venueGroup.description")}

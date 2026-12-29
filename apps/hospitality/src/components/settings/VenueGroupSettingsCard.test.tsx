@@ -199,6 +199,51 @@ describe("VenueGroupSettingsCard (#13698)", () => {
     });
   });
 
+  it("keeps unsaved settings on screen when a refresh fails", () => {
+    mocks.groups = [group1];
+    const { rerender } = render(<VenueGroupSettingsCard />);
+    fireEvent.change(screen.getByRole("spinbutton"), { target: { value: "30" } });
+    mocks.groupsError = new Error("offline");
+    rerender(<VenueGroupSettingsCard />);
+
+    expect(screen.getByRole("spinbutton")).toHaveValue(30);
+    expect(screen.getByText("Couldn't refresh")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    expect(mocks.refetchGroups).toHaveBeenCalledTimes(1);
+  });
+
+  it("shows the new venue's own group after a venue switch", async () => {
+    const user = userEvent.setup();
+    Element.prototype.scrollIntoView = vi.fn();
+    const group2: VenueGroup = { ...group1, id: "g-2", name: "Pizza Group", slug: "pizza-group" };
+    const pizza = { ...venue1, venueGroupId: "g-2" };
+    mocks.groups = [group1, group2];
+    mocks.venueContext = {
+      venues: [pizza, venue2],
+      selectedVenue: pizza,
+      selectedVenueId: "v-1",
+      isMultiVenue: true,
+    };
+    mocks.updateGroup.mockRejectedValueOnce(new Error("offline"));
+    const { rerender } = render(<VenueGroupSettingsCard />);
+    const chosen = () => screen.getByTestId("venue-group-active-badge").parentElement;
+    const pick = async (name: string) => {
+      await user.click(screen.getByLabelText("Active venue group"));
+      await user.click(await screen.findByRole("option", { name }));
+      expect(chosen()).toHaveTextContent(name);
+    };
+    await pick("Bistro Group");
+    await pick("Pizza Group");
+    await user.click(screen.getByTestId("venue-group-save-button"));
+    expect(await screen.findByRole("alert")).toBeInTheDocument();
+
+    mocks.venueContext = { ...mocks.venueContext, selectedVenue: venue2, selectedVenueId: "v-2" };
+    rerender(<VenueGroupSettingsCard />);
+
+    expect(chosen()).toHaveTextContent("Bistro Group");
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
   it("keeps the letters of an accented name in the slug", async () => {
     const user = userEvent.setup();
     render(<VenueGroupSettingsCard />);
