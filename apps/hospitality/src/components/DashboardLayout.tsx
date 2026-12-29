@@ -245,7 +245,8 @@ function DashboardLayoutInner() {
   const isAdmin = useIsAdmin();
   const { selectedVenue, venuesError, refetchVenues } = useVenue();
   // The Events entry (The Big Table inbox) is Manager-only, like its API.
-  const canSeeEvents = useIsManager() || isAdmin;
+  const isManager = useIsManager();
+  const canSeeEvents = isManager || isAdmin;
   const eventsNew = useEventRequestNewCount({
     venueId: selectedVenue?.id,
     enabled: canSeeEvents,
@@ -528,7 +529,7 @@ function DashboardLayoutInner() {
     setOpen: setPaletteOpen,
     items: paletteItems,
     groups: paletteGroups,
-  } = useCommandPalette({ sections, runAction, toggleTheme });
+  } = useCommandPalette({ sections, runAction, toggleTheme, isManager });
 
   const activePath = location.pathname;
   const pageResource = resourceForPath(location.pathname, location.search);

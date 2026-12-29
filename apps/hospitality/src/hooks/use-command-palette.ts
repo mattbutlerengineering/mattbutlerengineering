@@ -17,6 +17,8 @@ interface UseCommandPaletteOptions {
   sections: readonly NavSection[];
   runAction: (action: NavAction) => void;
   toggleTheme: () => void;
+  /** Only a manager can add a floor plan, so only a manager is offered it. */
+  isManager: boolean;
 }
 
 interface UseCommandPaletteResult {
@@ -66,9 +68,21 @@ function buildNavItems(
 function buildActionItems(
   runAction: (action: NavAction) => void,
   toggleTheme: () => void,
+  isManager: boolean,
   t: TFunction
 ): CommandItem[] {
   const group = t("commandPalette.actionsGroup");
+  const newFloorPlan: CommandItem = {
+    id: "action-new-floor-plan",
+    label: t("floorPlan.newDialog.title"),
+    group,
+    icon: iconFor("action-new-floor-plan", "floorPlan"),
+    onSelect: () =>
+      runAction({
+        type: "route",
+        path: `${availabilityPath({ view: "floorPlans" })}?new=true`,
+      }),
+  };
   return [
     {
       id: "action-new-reservation",
@@ -86,13 +100,7 @@ function buildActionItems(
       icon: iconFor("action-walkin", "walkIn"),
       onSelect: () => runAction({ type: "route", path: "/timeline?walkin=true" }),
     },
-    {
-      id: "action-new-floor-plan",
-      label: t("floorPlan.newDialog.title"),
-      group,
-      icon: iconFor("action-new-floor-plan", "floorPlan"),
-      onSelect: () => runAction({ type: "route", path: availabilityPath({ view: "floorPlans" }) }),
-    },
+    ...(isManager ? [newFloorPlan] : []),
     {
       id: "action-toggle-theme",
       label: t("commandPalette.toggleTheme"),
@@ -124,6 +132,7 @@ export function useCommandPalette({
   sections,
   runAction,
   toggleTheme,
+  isManager,
 }: UseCommandPaletteOptions): UseCommandPaletteResult {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
@@ -140,9 +149,9 @@ export function useCommandPalette({
   const items = useMemo(
     () => [
       ...buildNavItems(sections, runAction, t),
-      ...buildActionItems(runAction, toggleTheme, t),
+      ...buildActionItems(runAction, toggleTheme, isManager, t),
     ],
-    [sections, runAction, toggleTheme, t]
+    [sections, runAction, toggleTheme, isManager, t]
   );
 
   const groups = useMemo(() => buildGroups(sections, t), [sections, t]);
