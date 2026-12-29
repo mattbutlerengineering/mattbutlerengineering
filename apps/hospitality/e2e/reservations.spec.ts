@@ -146,6 +146,19 @@ test.describe("CF-6: Reservations page with filtering", () => {
 // #10060: hosts work from phones during service; at 375px the list is cards, not a table that
 // scrolls sideways (it measured 933px of content in a 293px area).
 test.describe("Reservations on a phone (375px)", () => {
+  // jsdom has no layout: only a browser shows whether the row really scrolled (#14801).
+  test("a link to a filter past the edge of the row opens with that filter in view", async ({
+    mockedPage,
+  }) => {
+    await mockedPage.setViewportSize({ width: 375, height: 812 });
+    await mockedPage.goto("reservations?status=COMPLETED");
+
+    const completed = mockedPage.getByRole("radio", { name: "Completed", exact: true });
+    await expect(completed).toBeChecked();
+    await expect(completed).toBeInViewport({ ratio: 0.9 });
+    await expect(mockedPage.getByRole("radio", { name: "All", exact: true })).not.toBeInViewport();
+  });
+
   test("each reservation is a card with party, table, status and a 44px View; nothing scrolls sideways", async ({
     mockedPage,
   }) => {
