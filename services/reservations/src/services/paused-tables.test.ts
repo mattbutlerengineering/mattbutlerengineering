@@ -7,7 +7,7 @@ vi.mock("./database.js", async () => {
 vi.mock("./availability-config-v2.js", () => ({ loadConfigStateV2: vi.fn() }));
 
 import { loadConfigStateV2 } from "./availability-config-v2.js";
-import { pausedTableIds } from "./paused-tables.js";
+import { pausedTableIds, runningTurnRules } from "./paused-tables.js";
 
 const FRIDAY = "2026-06-05";
 
@@ -86,5 +86,26 @@ describe("pausedTableIds (#14412)", () => {
   it("lists none when the venue's settings cannot be read", async () => {
     vi.mocked(loadConfigStateV2).mockResolvedValue(null);
     expect(await pausedAt("2026-06-05T23:00:00Z")).toEqual([]);
+  });
+});
+
+describe("runningTurnRules (#14819)", () => {
+  const durationRules = [{ minPartySize: 1, maxPartySize: 8, durationMinutes: 45 }];
+  const withRules = dinner.map((row) => ({ ...row, rules: { version: 1, durationRules } }));
+
+  it.each([
+    ["during the service", "2026-06-05T23:00:00Z", durationRules],
+    ["past midnight, while it still runs", "2026-06-06T05:00:00Z", durationRules],
+    ["outside it", "2026-06-05T18:00:00Z", undefined],
+  ])("gives the service's own turn times %s", async (_name, now, expected) => {
+    venueWith([], withRules);
+    expect(await runningTurnRules("v1", new Date(now))).toEqual(expected);
+  });
+
+  it("gives none for a service without its own, or a venue with no hours", async () => {
+    venueWith([]);
+    expect(await runningTurnRules("v1", new Date("2026-06-05T23:00:00Z"))).toBeUndefined();
+    vi.mocked(loadConfigStateV2).mockResolvedValue(null as never);
+    expect(await runningTurnRules("v1", new Date("2026-06-05T23:00:00Z"))).toBeUndefined();
   });
 });

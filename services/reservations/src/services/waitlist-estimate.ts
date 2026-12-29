@@ -1,4 +1,5 @@
-import type { TableStatus, VenueSettings } from "@mbe/types";
+import { estimateDurationForService } from "@mbe/availability";
+import type { DurationRule, TableStatus, VenueSettings } from "@mbe/types";
 import { estimateDuration, filterSuitableTables, type TableFilter } from "./slot-rules.js";
 
 const MS_PER_MINUTE = 60_000;
@@ -54,6 +55,8 @@ export interface EstimateQueueInput {
   blockedTableIds?: ReadonlySet<string>;
   queue: readonly EstimateQueueParty[];
   settings?: VenueSettings | null;
+  /** The running service's own turn times, which come before the venue's (#14819). */
+  durationRules?: readonly DurationRule[];
   /** Clean turn-time buffer (minutes) between seatings. Defaults to 0 for tight parity with turnover estimates. */
   turnBufferMinutes?: number;
 }
@@ -178,8 +181,11 @@ export function estimateWaitlistQueue(input: EstimateQueueInput): Map<string, nu
     blockedTableIds,
     queue,
     settings,
+    durationRules,
     turnBufferMinutes = 0,
   } = input;
+  const stayMs = (size: number) =>
+    estimateDurationForService(size, settings, { durationRules }) * MS_PER_MINUTE;
   const nowMs = now.getTime();
   const bufferMs = Math.max(0, turnBufferMinutes) * MS_PER_MINUTE;
   const results = new Map<string, number | null>();
@@ -190,7 +196,7 @@ export function estimateWaitlistQueue(input: EstimateQueueInput): Map<string, nu
     .filter((t) => t.isActive && !blockedTableIds?.has(t.id))
     .map((table) => {
       const own = activeIntervalsForTable(table.id, nowMs, reservations, holds);
-      const defaultDurationMs = estimateDuration(table.capacity, settings) * MS_PER_MINUTE;
+      const defaultDurationMs = stayMs(table.capacity);
       const availableAtMs = tableEarliestFreeMs(table, nowMs, defaultDurationMs, own);
       const future = own
         .filter((iv) => iv.endMs + bufferMs > availableAtMs)
@@ -211,7 +217,7 @@ export function estimateWaitlistQueue(input: EstimateQueueInput): Map<string, nu
       continue;
     }
 
-    const durationMs = estimateDuration(party.partySize, settings) * MS_PER_MINUTE;
+    const durationMs = stayMs(party.partySize);
     let bestTable: (typeof simTables)[number] | null = null;
     let bestStartMs = Infinity;
     let bestWaste = Infinity;
