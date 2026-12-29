@@ -294,6 +294,24 @@ describe("ActivityPage", () => {
     }
   );
 
+  it("opens another venue's reservation at once: its Timeline is for every role (#14937)", async () => {
+    const reservation = SAMPLE_PAGE.items.find((item) => item.id === "reservation:rev-1")!;
+    mockActivityResult = {
+      ...mockActivityResult,
+      pages: [
+        {
+          ...SAMPLE_PAGE,
+          items: [{ ...reservation, detail: { ...reservation.detail, floorPlanId: "fp-1" } }],
+        },
+      ],
+    };
+    renderPage();
+    await userEvent.click(screen.getByTestId("activity-entry-reservation:rev-1"));
+
+    expect(mockSetVenueId).toHaveBeenCalledWith(VENUE_BETA.id);
+    expect(mockNavigate).toHaveBeenCalledWith("/timeline?date=2026-12-25&selected=res-1");
+  });
+
   it("does not say nothing matched while older activity is still unsearched", () => {
     mockActivityResult = { ...mockActivityResult, pages: [], hasNextPage: true };
     renderPage();

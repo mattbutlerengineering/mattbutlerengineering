@@ -287,7 +287,7 @@ export function ActivityPage() {
       if (item.venueId !== selectedVenueId) {
         setVenueId(item.venueId);
       }
-      if (item.detail?.floorPlanId && (isPending || item.venueId !== selectedVenueId)) {
+      if (item.category === "table" && (isPending || item.venueId !== selectedVenueId)) {
         setAwaitingRole(item);
         return;
       }
