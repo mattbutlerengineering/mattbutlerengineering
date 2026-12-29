@@ -6704,7 +6704,7 @@
       "noTableFits": "No table fits a party of {{size}}.",
       "notAFit": "That table can't take {{name}}, party of {{size}}. Pick a highlighted table.",
       "notATable": "Drop {{name}} on a highlighted table to seat them.",
-      "taken": "{{table}} was just taken.",
+      "taken": "{{table}} was just taken. Pick another table.",
       "alreadySeated": "{{name}} was already seated on another device.",
       "failed": "{{name}} was not seated. Try again.",
       "drag": "Drag {{name}} onto a table"

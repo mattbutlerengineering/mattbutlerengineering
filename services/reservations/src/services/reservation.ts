@@ -84,6 +84,12 @@ export type CreateReservationResult =
 /** Thrown inside the walk-in transaction so the reservation and table flip roll back (#9606). */
 class WaitlistEntryNotWaitingError extends Error {}
 
+/** A booking or an online hold needs the table before the walk-in would leave. */
+const WALK_IN_TABLE_TAKEN = "This table is not available for that long. Pick another table.";
+/** Someone sits at the table, or it is still being cleared (#14731). */
+const WALK_IN_TABLE_NOT_FREE =
+  "This table is not free. Pick another table, or clear this one first.";
+
 /** Thrown inside the walk-in transaction when the table is not free, so nothing is written (#14731). */
 class TableNotFreeError extends Error {}
 
@@ -1097,7 +1103,7 @@ export const reservationService = {
       return refused({ kind: "party_does_not_fit", detail: bookingError.message });
     }
     if (bookingError?.code === "CONFLICT") {
-      return refused({ kind: "unavailable", detail: "Table is not available" });
+      return refused({ kind: "unavailable", detail: WALK_IN_TABLE_TAKEN });
     }
     if (bookingError?.code === "PACING_EXCEEDED") {
       return refused({ kind: "unavailable", detail: bookingError.message });
@@ -1179,15 +1185,18 @@ export const reservationService = {
       },
     }).catch((err: unknown) => {
       if (err instanceof WaitlistEntryNotWaitingError) return null;
-      if (err instanceof TableNotFreeError) return { ok: false as const };
+      if (err instanceof TableNotFreeError) return "not-free" as const;
       throw err;
     });
 
     if (!result) {
       return refused({ kind: "waitlist_party_not_waiting" });
     }
+    if (result === "not-free") {
+      return refused({ kind: "unavailable", detail: WALK_IN_TABLE_NOT_FREE });
+    }
     if (!result.ok) {
-      return refused({ kind: "unavailable", detail: "Table is not available" });
+      return refused({ kind: "unavailable", detail: WALK_IN_TABLE_TAKEN });
     }
 
     return {

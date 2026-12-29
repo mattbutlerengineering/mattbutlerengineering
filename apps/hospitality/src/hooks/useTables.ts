@@ -27,5 +27,6 @@ export const useUpdateTableStatus = createMutationHook<
   Table
 >({
   invalidateKeys: [TABLES_QUERY_KEY],
+  refreshOnConflict: true,
   mutationFn: (api, { tableId, status }) => api.tables.updateStatus(tableId, status),
 });

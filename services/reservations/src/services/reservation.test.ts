@@ -2244,7 +2244,10 @@ describe("reservationService", () => {
 
       expect(result).toMatchObject({
         success: false,
-        refusal: { kind: "unavailable", detail: "Table is not available" },
+        refusal: {
+          kind: "unavailable",
+          detail: "This table is not free. Pick another table, or clear this one first.",
+        },
       });
       expect(rolledBack).toBe(true);
       expect(tableEvent).not.toHaveBeenCalled();
@@ -2566,7 +2569,9 @@ describe("reservationService", () => {
       });
 
       expect(result.success).toBe(false);
-      expect(detailOf(result)).toBe("Table is not available");
+      expect(detailOf(result)).toBe(
+        "This table is not available for that long. Pick another table."
+      );
       expect(availabilityService.fetchConflictData).toHaveBeenCalledTimes(1);
     });
 
@@ -2599,7 +2604,9 @@ describe("reservationService", () => {
       });
 
       expect(result.success).toBe(false);
-      expect(detailOf(result)).toBe("Table is not available");
+      expect(detailOf(result)).toBe(
+        "This table is not available for that long. Pick another table."
+      );
       expect(availabilityService.fetchConflictData).toHaveBeenCalledTimes(1);
     });
 
@@ -2634,7 +2641,9 @@ describe("reservationService", () => {
       });
 
       expect(result.success).toBe(false);
-      expect(detailOf(result)).toBe("Table is not available");
+      expect(detailOf(result)).toBe(
+        "This table is not available for that long. Pick another table."
+      );
     });
 
     it("defaults guestName to Walk-in", async () => {
@@ -2958,7 +2967,9 @@ describe("reservationService", () => {
       });
 
       expect(result.success).toBe(false);
-      expect(detailOf(result)).toBe("Table is not available");
+      expect(detailOf(result)).toBe(
+        "This table is not available for that long. Pick another table."
+      );
       expect(reservationCreate).not.toHaveBeenCalled();
       expect(tableUpdate).not.toHaveBeenCalled();
     });

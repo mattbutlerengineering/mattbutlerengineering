@@ -1,4 +1,5 @@
 import { useMutation, useQueryClient, type QueryClient } from "@tanstack/react-query";
+import { ApiClientError } from "@mbe/api-client";
 import { useApiClient } from "./useApiClient.js";
 
 /* ── Types ───────────────────────────────────────────── */
@@ -14,6 +15,8 @@ export interface CreateMutationHookOptions<TVariables, TData = unknown> {
    * the mutation's variables or returned data.
    */
   onSuccess?: (queryClient: QueryClient, data: TData, variables: TVariables) => void;
+  /** Also invalidate the static keys when the write is refused as out of date (409). */
+  refreshOnConflict?: boolean;
 }
 
 export interface MutationHookResult<TVariables, TData = unknown> {
@@ -37,20 +40,28 @@ export interface MutationHookResult<TVariables, TData = unknown> {
 export function createMutationHook<TVariables, TData = unknown>(
   options: CreateMutationHookOptions<TVariables, TData>
 ): () => MutationHookResult<TVariables, TData> {
-  const { invalidateKeys, mutationFn, onSuccess } = options;
+  const { invalidateKeys, mutationFn, onSuccess, refreshOnConflict } = options;
 
   return function useMutationHook(): MutationHookResult<TVariables, TData> {
     const api = useApiClient();
     const queryClient = useQueryClient();
 
+    const invalidateStatic = () => {
+      const keys = Array.isArray(invalidateKeys) ? invalidateKeys : [invalidateKeys];
+      for (const key of keys) {
+        void queryClient.invalidateQueries({ queryKey: [key] });
+      }
+    };
+
     const mutation = useMutation<TData, Error, TVariables>({
       mutationFn: (variables) => mutationFn(api, variables),
       onSuccess: (data, variables) => {
-        const keys = Array.isArray(invalidateKeys) ? invalidateKeys : [invalidateKeys];
-        for (const key of keys) {
-          void queryClient.invalidateQueries({ queryKey: [key] });
-        }
+        invalidateStatic();
         onSuccess?.(queryClient, data, variables);
+      },
+      onError: (error) => {
+        const isConflict = error instanceof ApiClientError && error.problemDetails.status === 409;
+        if (refreshOnConflict && isConflict) invalidateStatic();
       },
     });
 

@@ -16,6 +16,7 @@ import {
 import type { AvailabilityConfigV2 } from "@mbe/types";
 import { useVenue } from "../contexts/VenueContext.js";
 import { useApiClient } from "../hooks/useApiClient.js";
+import { TABLES_QUERY_KEY } from "../hooks/useTables.js";
 import { currentServiceDate } from "../utils/current-service-date.js";
 import { describeApiError } from "../lib/describe-api-error.js";
 import { formatInstant, resolveTimeZone } from "../utils/format.js";
@@ -251,6 +252,8 @@ export function CommandPalette({
           variant: "success",
         });
       } catch (err) {
+        // Another host moved the table on, or only the first of the two writes landed.
+        void queryClient.invalidateQueries({ queryKey: [TABLES_QUERY_KEY] });
         toast({ title: describeApiError(err, t).detail, variant: "error" });
       }
     },

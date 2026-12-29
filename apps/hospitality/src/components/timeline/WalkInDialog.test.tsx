@@ -708,6 +708,44 @@ describe("WalkInDialog", () => {
       });
     });
 
+    it("asks for another table when the chosen one is taken meanwhile (#14731)", async () => {
+      const onConfirm = vi.fn().mockRejectedValue(conflictError("This table is not free."));
+      const { rerender } = render(<WalkInDialog {...defaultProps} onConfirm={onConfirm} />);
+      fireEvent.click(screen.getByRole("button", { name: "Seat now" }));
+      await screen.findByRole("alert");
+
+      const refreshed = makeTables([{ status: "OCCUPIED" }]);
+      rerender(<WalkInDialog {...defaultProps} tables={refreshed} onConfirm={onConfirm} />);
+
+      const seatNow = screen.getByRole("button", { name: "Seat now" });
+      expect(seatNow).toBeDisabled();
+      expect(seatNow).toHaveAccessibleDescription("Table 1 was just taken. Pick another table.");
+      expect(screen.getByRole("combobox", { name: /table/i })).not.toHaveTextContent("Table 2");
+
+      fireEvent.click(screen.getByRole("combobox", { name: /table/i }));
+      fireEvent.click(screen.getByRole("option", { name: /Table 2/ }));
+      onConfirm.mockResolvedValue(undefined);
+      fireEvent.click(screen.getByRole("button", { name: "Seat now" }));
+      await waitFor(() => expect(onConfirm).toHaveBeenCalledTimes(2));
+      expect(onConfirm.mock.calls[1]![0]).toMatchObject({ tableId: "table-2" });
+    });
+
+    it("keeps focus in the dialog when the last table that fits is taken (#14731)", async () => {
+      const only = makeTables().slice(0, 1);
+      const onConfirm = vi.fn().mockRejectedValue(conflictError("This table is not free."));
+      const props = { ...defaultProps, onConfirm };
+      const { rerender } = render(<WalkInDialog {...props} tables={only} />);
+      fireEvent.click(screen.getByRole("button", { name: "Seat now" }));
+      await waitFor(() => {
+        expect(screen.getByRole("combobox", { name: /table/i })).toHaveFocus();
+      });
+
+      rerender(<WalkInDialog {...props} tables={[{ ...only[0]!, status: "OCCUPIED" }]} />);
+
+      expect(screen.getByRole("button", { name: "Seat now" })).toBeDisabled();
+      expect(screen.getByRole("button", { name: "2" })).toHaveFocus();
+    });
+
     it("a second Seat now after a failure calls onConfirm again with the kept values", async () => {
       const onConfirm = vi.fn().mockRejectedValueOnce(failure).mockResolvedValueOnce(undefined);
       render(<WalkInDialog {...defaultProps} onConfirm={onConfirm} />);
