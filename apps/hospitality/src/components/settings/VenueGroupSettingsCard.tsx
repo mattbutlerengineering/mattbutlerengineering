@@ -216,16 +216,17 @@ export function VenueGroupSettingsCard() {
           crossVenueRecognitionEnabled: false,
         },
       });
+      // The group exists from here on: a failed link must not leave its slug in the form (#14856).
+      setSelectedGroupId(created.id);
+      setNewName("");
+      setNewSlug("");
+      setSlugEdited(false);
       if (selectedVenue && !selectedVenue.venueGroupId) {
         await updateVenueMutation.mutateAsync({
           venueId: selectedVenue.id,
           data: { venueGroupId: created.id },
         });
       }
-      setSelectedGroupId(created.id);
-      setNewName("");
-      setNewSlug("");
-      setSlugEdited(false);
       toast({ title: t("settings.venueGroup.createdToast"), variant: "success" });
     } catch (err) {
       setFormError(describeApiError(err).detail);

@@ -173,6 +173,25 @@ describe("VenueGroupSettingsCard (#13698)", () => {
     });
   });
 
+  it("shows the new group and its Link button when only the link failed (#14856)", async () => {
+    const user = userEvent.setup();
+    mocks.createGroup.mockImplementationOnce(async () => {
+      mocks.groups = [group1];
+      return group1;
+    });
+    mocks.updateVenue.mockRejectedValueOnce(new Error("offline"));
+
+    render(<VenueGroupSettingsCard />);
+    await user.click(screen.getByTestId("venue-group-expand-button"));
+    await user.type(screen.getByLabelText("Group name"), "Bistro Group");
+    await user.click(screen.getByTestId("venue-group-create-button"));
+
+    expect(await screen.findByRole("alert")).toBeInTheDocument();
+    expect(screen.getByLabelText("Group name")).toHaveValue("");
+    expect(screen.getByLabelText("Group slug")).toHaveValue("");
+    expect(screen.getByTestId("venue-group-toggle-v-1")).toHaveTextContent("Link");
+  });
+
   it("keeps the letters of an accented name in the slug", async () => {
     const user = userEvent.setup();
     render(<VenueGroupSettingsCard />);
