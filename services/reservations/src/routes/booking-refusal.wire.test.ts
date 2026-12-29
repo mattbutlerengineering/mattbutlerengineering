@@ -14,6 +14,8 @@ vi.mock("../services/database.js", async () => {
       venue: { findUnique: vi.fn() },
       table: { findUnique: vi.fn() },
       guest: { findFirst: vi.fn() },
+      // Gone from the list by the time the host taps Seat.
+      waitlistEntry: { findFirst: vi.fn().mockResolvedValue(null) },
       reservation: {
         findUnique: vi.fn(),
         count: vi.fn(),
