@@ -12,7 +12,7 @@ import {
   type Table,
 } from "@mbe/types";
 import { placeOnGrid, type PlacedRect, type PlanCanvas } from "./floor-plan-grid-placer.js";
-import { failureLog, refusalOf, type ApiClient } from "./gen-tool-support.js";
+import { calledBy, failureLog, refusalOf, type ApiClient } from "./gen-tool-support.js";
 
 /**
  * The chat's floor plan editing tool. It writes nothing: it turns the model's
@@ -62,7 +62,7 @@ class OpError extends Error {}
 const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
 
 function sectionNamed(state: PlanState, name: string): FloorPlanSection {
-  const found = state.sections.filter((s) => same(s.name, name));
+  const found = calledBy(name, state.sections, (s) => s.name);
   if (found.length === 1) return found[0]!;
   const names = state.sections.map((s) => s.name).join(", ") || "none";
   throw new OpError(
@@ -75,7 +75,7 @@ function sectionNamed(state: PlanState, name: string): FloorPlanSection {
 /** The tables an update or remove names: one by name, or a whole section. */
 function targets(state: PlanState, op: Op): readonly Table[] {
   if (op.table !== undefined) {
-    const found = state.tables.filter((t) => same(t.name, op.table!));
+    const found = calledBy(op.table, state.tables, (t) => t.name);
     if (found.length === 1) return found;
     const names = state.tables.map((t) => t.name).join(", ") || "none";
     throw new OpError(

@@ -15,6 +15,7 @@ import {
   unsureFailure,
   type NamedTable,
 } from "./gen-tool-support.js";
+import { resolveService } from "./gen-agent-availability-tools.js";
 import { resultReportsUnsureSave } from "./gen-runner.js";
 
 describe("priceText (#14597)", () => {
@@ -299,6 +300,20 @@ describe("resolveTable", () => {
 
   it("trims whitespace from the reference before matching", () => {
     expect(resolveTable(tables, "  12  ")).toEqual({ table: tables[0] });
+  });
+
+  it("finds a table or service whatever its accents, the exact spelling first (#14766)", () => {
+    const table = (id: string, name: string): NamedTable => ({ id, tableNumber: id, name });
+    const cafe = [table("t1", "Café 1"), table("t2", "Patio")];
+    expect(resolveTable(cafe, "cafe 1")).toEqual({ table: cafe[0] });
+    const both = [table("t1", "Café 1"), table("t2", "Cafe 1")];
+    expect(resolveTable(both, "cafe 1")).toEqual({ table: both[1] });
+    // A vowel sign is a letter, not an accent.
+    expect(resolveTable([table("t1", "জুন")], "জন")).toHaveProperty("error");
+
+    const service = (id: string, name: string) => ({ id, name, archivedAt: null });
+    const config = { venueServices: [service("s1", "Déjeuner"), service("s2", "Souper")] };
+    expect(resolveService(config as never, "dejeuner")).toEqual({ id: "s1" });
   });
 
   it("returns an ambiguous error when more than one table matches a step", () => {

@@ -2,6 +2,7 @@ import { useId } from "react";
 import { Button, PaperStamp, PaperTicket, Stack, Text } from "@mattbutlerengineering/rialto";
 import type { Reservation, PublicVenueConfig, TimeSlot } from "@mbe/types";
 import { useTranslation } from "react-i18next";
+import type { TFunction } from "i18next";
 import { useVenueFormat } from "../../hooks/useVenueFormat.js";
 import { arrivalDate } from "../../utils/service-day.js";
 import { buildReservationIcs, downloadIcsFile, type IcsVenue } from "../../utils/ics.js";
@@ -50,9 +51,10 @@ function calendarVenue(venueConfig: PublicVenueConfig): IcsVenue {
 function downloadReservationIcs(
   reservation: Reservation,
   venueConfig: PublicVenueConfig,
+  t: TFunction,
   cancellationUrl?: string
 ): void {
-  const icsContent = buildReservationIcs(reservation, calendarVenue(venueConfig), {
+  const icsContent = buildReservationIcs(reservation, calendarVenue(venueConfig), t, {
     cancellationUrl,
   });
   downloadIcsFile(icsContent, `reservation-${reservation.id.slice(-8)}.ics`);
@@ -289,12 +291,12 @@ export function ConfirmationView({
           <div className={styles.calendarActions}>
             <Button
               variant="secondary"
-              onClick={() => downloadReservationIcs(reservation, venueConfig, cancellationUrl)}
+              onClick={() => downloadReservationIcs(reservation, venueConfig, t, cancellationUrl)}
             >
               {t("bookingWidget.calendar.downloadIcs")}
             </Button>
             <a
-              href={buildGoogleCalendarUrl(reservation, calendarVenue(venueConfig), {
+              href={buildGoogleCalendarUrl(reservation, calendarVenue(venueConfig), t, {
                 cancellationUrl,
               })}
               target="_blank"
@@ -304,7 +306,7 @@ export function ConfirmationView({
               {t("bookingWidget.calendar.google")}
             </a>
             <a
-              href={buildOutlookCalendarUrl(reservation, calendarVenue(venueConfig), {
+              href={buildOutlookCalendarUrl(reservation, calendarVenue(venueConfig), t, {
                 cancellationUrl,
               })}
               target="_blank"

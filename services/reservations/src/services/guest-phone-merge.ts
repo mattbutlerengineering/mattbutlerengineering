@@ -74,7 +74,12 @@ function isRealNumber(phone: string | null): boolean {
 }
 
 const nameWords = (name: string): string[] =>
-  name.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().split(/\s+/).filter(Boolean);
+  name
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .split(/\s+/)
+    .filter(Boolean);
 
 /** "Ana" and "Ana Ruiz" may be one person; "Ana Ruiz" and "Ben Ruiz" are not. */
 export function namesAgree(guests: ReadonlyArray<Pick<MergeableGuest, "name">>): boolean {

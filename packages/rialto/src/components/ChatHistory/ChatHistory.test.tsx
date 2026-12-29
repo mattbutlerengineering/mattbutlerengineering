@@ -168,6 +168,18 @@ describe("ChatHistory", () => {
       expect(screen.getByText("Réservé pour José")).toBeInTheDocument();
     });
 
+    it("ignores accents in type-ahead (#14765)", async () => {
+      setup({
+        conversations: [
+          { id: "a", title: "Patio", updatedAt: NOW },
+          { id: "e", title: "Événements", updatedAt: NOW },
+        ],
+      });
+      act(() => rowButtons()[0]?.focus());
+      await userEvent.keyboard("ev");
+      expect(screen.getByRole("button", { name: /^Événements/ })).toHaveFocus();
+    });
+
     it("does not run typeahead from the search box", async () => {
       setup();
       const search = screen.getByRole("searchbox", { name: "Search chats" });

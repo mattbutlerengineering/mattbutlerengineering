@@ -2059,7 +2059,11 @@
       "title": "Add to Calendar",
       "downloadIcs": "Download .ics",
       "google": "Google Calendar",
-      "outlook": "Outlook"
+      "outlook": "Outlook",
+      "entryTitle": "{{venue}} Reservation",
+      "entryParty_one": "Party of {{count}}.",
+      "entryParty_other": "Party of {{count}}.",
+      "entryManage": "Cancel or modify: {{url}}"
     },
     "timeWaitlist": {
       "heading": "Join the waitlist",
@@ -6784,6 +6788,7 @@
     "runnerUp": "Runner-up",
     "selectAria": "{{rank}}: {{table}} — {{reason}}",
     "reason": {
+      "bookedTable": "Booked table",
       "usualTable": "Guest's usual table",
       "matchesPreference": "Matches {{preference}} preference",
       "preferredSection": "In preferred section",

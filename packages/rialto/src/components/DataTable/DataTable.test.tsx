@@ -364,3 +364,26 @@ describe("DataTable", () => {
     });
   });
 });
+
+describe("DataTable sorting text cells by value (#14767)", () => {
+  it("puts 9 before 10, and blanks last both ways", async () => {
+    const user = userEvent.setup();
+    const parties = ["10", "", "9"].map((size, i) => ({ id: String(i), size }));
+    render(
+      <DataTable
+        columns={[{ key: "size", header: "Party", sortable: true }]}
+        data={parties}
+        rowKey={(row) => row.id}
+      />
+    );
+    const sizes = () =>
+      screen
+        .getAllByRole("row")
+        .slice(1)
+        .map((row) => row.textContent);
+    await user.click(screen.getByRole("button", { name: /Party/ }));
+    expect(sizes()).toEqual(["9", "10", ""]);
+    await user.click(screen.getByRole("button", { name: /Party/ }));
+    expect(sizes()).toEqual(["10", "9", ""]);
+  });
+});

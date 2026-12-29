@@ -3,6 +3,7 @@ import {
   inferGuestUsualTableId,
   suggestTables,
   type SuggestBooking,
+  type SuggestGuestPreference,
   type SuggestTableCandidate,
 } from "./suggest-table.js";
 
@@ -286,6 +287,20 @@ describe("suggestTables", () => {
       expect(result[0]!.reason.code).toBe("usual_table");
     });
 
+    it("says a booking's own table is booked, not usual (#14780)", () => {
+      const tables = [makeTable({ id: "t1", capacity: 4 }), makeTable({ id: "t2", capacity: 4 })];
+      const suggest = (preference: SuggestGuestPreference) =>
+        suggestTables({ tables, partySize: 4, at: AT, preference })[0]!;
+
+      const booked = suggest({ bookedTableId: "t2" });
+      expect(booked.tableId).toBe("t2");
+      expect(booked.reason.code).toBe("booked_table");
+      expect(booked.score).toBe(suggest({ preferredTableId: "t2" }).score);
+      const both = suggest({ bookedTableId: "t2", preferredTableId: "t2" });
+      expect(both.reason.code).toBe("booked_table");
+      expect(both.score).toBe(booked.score);
+    });
+
     it("matches seatingPreference feature tags and preferredSectionId", () => {
       const tables = [
         makeTable({ id: "t1", capacity: 4, sectionId: "sec-main", features: [] }),
@@ -423,9 +438,22 @@ describe("inferGuestUsualTableId", () => {
     expect(
       inferGuestUsualTableId([
         { tableId: "t1", status: "COMPLETED" },
+        { tableId: "t1", status: "COMPLETED" },
+        { tableId: "t2", status: "CONFIRMED" },
         { tableId: "t2", status: "CONFIRMED" },
         { tableId: "t2", status: "PENDING" },
       ])
     ).toBe("t1");
+  });
+
+  it("calls no table usual until the guest has finished two visits there (#14780)", () => {
+    expect(inferGuestUsualTableId([{ tableId: "t1", status: "COMPLETED" }])).toBeNull();
+    expect(
+      inferGuestUsualTableId([
+        { tableId: "t3", status: "COMPLETED" },
+        { tableId: "t1", status: "COMPLETED" },
+        { tableId: "t2", status: "COMPLETED" },
+      ])
+    ).toBeNull();
   });
 });

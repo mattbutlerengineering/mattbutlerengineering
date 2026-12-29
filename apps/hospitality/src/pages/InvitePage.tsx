@@ -1,6 +1,7 @@
 import { useRef, useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useParams, useSearchParams } from "react-router";
+import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
 import { Alert, Button, Card, EmptyState, Input, Stack, Text } from "@mattbutlerengineering/rialto";
 import { ApiClientError, type InviteData, type InviteRsvp } from "@mbe/api-client";
@@ -39,7 +40,7 @@ function prefersReducedMotion(): boolean {
  * The invite view has venue-local wall-clock date and time but no timezone, so the file
  * carries a floating local time (no TZID): the device shows the same wall time the card does.
  */
-function buildInviteIcs(invite: InviteData): string {
+function buildInviteIcs(invite: InviteData, t: TFunction): string {
   const start = new Date(`${invite.date}T${invite.time}:00Z`);
   const end = new Date(start.getTime() + ASSUMED_DURATION_MS);
   const ics = buildReservationIcs(
@@ -49,7 +50,8 @@ function buildInviteIcs(invite: InviteData): string {
       endTime: end.toISOString(),
       partySize: invite.partySize,
     },
-    { name: invite.venue.name, ianaTimezone: "UTC" }
+    { name: invite.venue.name, ianaTimezone: "UTC" },
+    t
   );
   return ics.replace(/;TZID=UTC:/g, ":");
 }
@@ -318,7 +320,7 @@ function InvitePageContent() {
             <Button
               variant="secondary"
               onClick={() =>
-                downloadIcsFile(buildInviteIcs(data), `invitation-${data.venue.slug}.ics`)
+                downloadIcsFile(buildInviteIcs(data, t), `invitation-${data.venue.slug}.ics`)
               }
             >
               {t("bookingWidget.calendar.downloadIcs")}

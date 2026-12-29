@@ -2104,7 +2104,12 @@
       "title": "Agregar al calendario",
       "downloadIcs": "Descargar .ics",
       "google": "Google Calendar",
-      "outlook": "Outlook"
+      "outlook": "Outlook",
+      "entryTitle": "Reserva en {{venue}}",
+      "entryParty_one": "Mesa para {{count}} persona.",
+      "entryParty_many": "Mesa para {{count}} personas.",
+      "entryParty_other": "Mesa para {{count}} personas.",
+      "entryManage": "Cancelar o modificar: {{url}}"
     },
     "timeWaitlist": {
       "heading": "Unirse a la lista de espera",
@@ -6923,6 +6928,7 @@
     "runnerUp": "Segunda opción",
     "selectAria": "{{rank}}: {{table}} — {{reason}}",
     "reason": {
+      "bookedTable": "Mesa reservada",
       "usualTable": "Mesa habitual del invitado",
       "matchesPreference": "Coincide con preferencia: {{preference}}",
       "preferredSection": "En la sección preferida",

@@ -145,6 +145,14 @@ describe("planPhoneMerge", () => {
     expect(plan.kind).toBe("merge");
   });
 
+  it("takes names that differ by a vowel sign for two people: it is a letter, not an accent", () => {
+    const plan = planPhoneMerge(
+      [guest({ id: "a", name: "রনি" }), guest({ id: "b", name: "রানা" })],
+      null
+    );
+    expect(plan).toMatchObject({ kind: "review", reasons: ["name"] });
+  });
+
   it.each(["000-000-0000", "call 1", "123456"])(
     "does not merge on %s, which is no real number",
     (phone) => {

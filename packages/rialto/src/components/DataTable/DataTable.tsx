@@ -7,6 +7,7 @@ import React, {
   type ReactNode,
 } from "react";
 import { cn } from "../../utils/class-composer";
+import { compareCells } from "../../utils/compare-cells";
 import { Checkbox } from "../Checkbox/Checkbox";
 import styles from "./DataTable.module.css";
 import { useRialtoLocale } from "../../i18n/RialtoLocaleProvider";
@@ -137,23 +138,11 @@ function nextSort(current: SortState | null, key: string): SortState | null {
   return null;
 }
 
-/** Null-safe comparator: numbers numerically, everything else by locale string. */
-function compareValues(a: unknown, b: unknown): number {
-  if (a == null && b == null) return 0;
-  if (a == null) return 1;
-  if (b == null) return -1;
-  if (typeof a === "number" && typeof b === "number") return a - b;
-  return String(a).localeCompare(String(b));
-}
-
 /** Return a sorted copy of `rows`, or the original when unsorted. */
 function sortRows<T extends Record<string, unknown>>(rows: T[], sort: SortState | null): T[] {
   if (!sort) return rows;
   const { key, direction } = sort;
-  return [...rows].sort((a, b) => {
-    const cmp = compareValues(a[key], b[key]);
-    return direction === "asc" ? cmp : -cmp;
-  });
+  return [...rows].sort((a, b) => compareCells(a[key], b[key], direction));
 }
 
 /** Coerce an unknown cell value into a renderable node without asserting a shape. */

@@ -308,6 +308,22 @@ describe("ManageReservationPage", () => {
       expect(callLink.getAttribute("href")).toBe(`tel:${validVenue.phone}`);
     });
 
+    it("keeps the manage link in every calendar entry (#14779)", async () => {
+      mockSearchParams.set("token", "valid-token-abc");
+      mockFetch.mockResolvedValueOnce(makeOkResponse(makeManagedPayload()));
+
+      renderPage();
+      await waitFor(() => expect(screen.getByText("Jane Doe")).toBeDefined());
+
+      const link = "/reservations/manage?token=valid-token-abc";
+      const google = screen.getByRole<HTMLAnchorElement>("link", { name: /google calendar/i });
+      expect(new URL(google.href).searchParams.get("details")).toContain(link);
+      const outlook = screen.getByRole<HTMLAnchorElement>("link", { name: /outlook/i });
+      expect(new URL(outlook.href).searchParams.get("body")).toContain(link);
+      fireEvent.click(screen.getByRole("button", { name: /download \.ics/i }));
+      expect(JSON.stringify(mockBuildIcs.mock.lastCall)).toContain(link);
+    });
+
     it("cancels the reservation via the reused CancelReservationDialog", async () => {
       mockSearchParams.set("token", "valid-token-abc");
       mockFetch.mockResolvedValueOnce(makeOkResponse(makeManagedPayload()));
@@ -1117,6 +1133,8 @@ describe("ManageReservationPage change booking", () => {
       fireEvent.click(screen.getByRole("button", { name: /download \.ics/i }));
       expect(mockBuildIcs).toHaveBeenLastCalledWith(
         expect.objectContaining({ startTime: newStart }),
+        expect.anything(),
+        expect.anything(),
         expect.anything()
       );
     });

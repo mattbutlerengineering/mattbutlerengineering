@@ -86,6 +86,17 @@ describe("propose_floor_plan_changes", () => {
     expect(GEN_WRITE_TOOL_NAMES).not.toContain("propose_floor_plan_changes");
   });
 
+  it("finds a table and a section named without their accents (#14770)", async () => {
+    const cafe = table("Café 1", { sectionId: "sec-patio" });
+    api.floorPlans.getById.mockResolvedValue({ ...PLAN, tables: [cafe] });
+    api.floorPlanSections.list.mockResolvedValue([{ id: "sec-patio", name: "Véranda" }]);
+
+    const byTable = await run([{ op: "update", table: "cafe 1", seats: 2 }]);
+    expect(byTable.proposal!.rows).toMatchObject([{ tableId: "id-Café 1" }]);
+    const bySection = await run([{ op: "remove", section: "veranda" }]);
+    expect(bySection.proposal!.rows).toMatchObject([{ tableId: "id-Café 1" }]);
+  });
+
   it("turns named changes into id rows, placing new tables itself, after a dry run", async () => {
     const result = await run([
       { op: "update", table: "t1", seats: 2 },
