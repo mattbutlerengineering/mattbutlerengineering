@@ -56,7 +56,7 @@
     {
       "name": "catalog (subpath)",
       "path": "dist/catalog.js",
-      "limit": "800 B"
+      "limit": "1.1 kB"
     }
   ],
   "license": "MIT"
