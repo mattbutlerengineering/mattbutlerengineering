@@ -5655,7 +5655,7 @@
     },
     {
       "name": "NumberInput",
-      "description": "Numeric input with increment/decrement stepper buttons and hold-to-repeat.\nAlways controlled — requires `value` and `onChange`. Stepper buttons and arrow keys\nclamp on each press. Typed text stays as entered until the field commits (blur),\nwhen it snaps to the `step` grid — whole numbers when `step` is an integer —\nand is clamped to `min`/`max`. A fractional `step` keeps decimal values.",
+      "description": "Numeric input with increment/decrement stepper buttons and hold-to-repeat.\nAlways controlled — requires `value` and `onChange`. Stepper buttons and arrow keys\nclamp on each press. Typed text stays as entered until the field commits (blur),\nwhen it snaps to the `step` grid measured from `min` — whole numbers when both\nare integers — and is clamped to `min`/`max`. A fractional `step` or `min`\nkeeps decimal values.",
       "importPath": "@mattbutlerengineering/rialto",
       "props": [
         {

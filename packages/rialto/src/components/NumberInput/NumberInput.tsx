@@ -19,8 +19,9 @@ import styles from "./NumberInput.module.css";
  * Numeric input with increment/decrement stepper buttons and hold-to-repeat.
  * Always controlled — requires `value` and `onChange`. Stepper buttons and arrow keys
  * clamp on each press. Typed text stays as entered until the field commits (blur),
- * when it snaps to the `step` grid — whole numbers when `step` is an integer —
- * and is clamped to `min`/`max`. A fractional `step` keeps decimal values.
+ * when it snaps to the `step` grid measured from `min` — whole numbers when both
+ * are integers — and is clamped to `min`/`max`. A fractional `step` or `min`
+ * keeps decimal values.
  *
  * @example
  * <NumberInput label="Quantity" value={qty} onChange={setQty} min={0} max={99} />
@@ -84,16 +85,20 @@ function roundToPrecision(value: number, decimals: number): number {
   return Math.round(value * factor) / factor;
 }
 
+/** Decimal places of the grid: `min` anchors it, so its places count too. */
+function gridPrecision(step: number, min?: number): number {
+  return Math.max(stepPrecision(step), stepPrecision(min ?? 0));
+}
+
 /**
  * Nearest multiple of `step`, measured from `min` when set (otherwise 0).
- * An integer step therefore commits whole numbers; a fractional step keeps
- * that many decimal places.
+ * The result keeps the decimal places of `step` or `min`, whichever has more.
  */
 function snapToStep(value: number, step: number, min?: number): number {
   if (!Number.isFinite(value) || !Number.isFinite(step) || step <= 0) return value;
   const origin = min != null && Number.isFinite(min) ? min : 0;
   const stepsFromOrigin = Math.round((value - origin) / step);
-  return roundToPrecision(origin + stepsFromOrigin * step, stepPrecision(step));
+  return roundToPrecision(origin + stepsFromOrigin * step, gridPrecision(step, min));
 }
 
 const POINT_DECIMAL = /^[+-]?\d*\.?\d*$/;
@@ -322,7 +327,7 @@ export const NumberInput = forwardRef<HTMLDivElement, NumberInputProps>(
               aria-valuenow={typeof live === "number" && Number.isFinite(live) ? live : undefined}
               aria-valuemin={min}
               aria-valuemax={max}
-              inputMode={stepPrecision(step) === 0 ? "numeric" : "decimal"}
+              inputMode={gridPrecision(step, min) === 0 ? "numeric" : "decimal"}
               className={styles.input}
               value={shown}
               onChange={handleInputChange}
