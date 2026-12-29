@@ -9,6 +9,7 @@ import type {
 } from "@mbe/types";
 import { useReservations, RESERVATIONS_QUERY_KEY } from "./useReservations.js";
 import { useTables, TABLES_QUERY_KEY } from "./useTables.js";
+import { DEPOSITS_QUERY_KEY } from "./useDeposits.js";
 import { useApiClient } from "./useApiClient.js";
 import { compareTableNames } from "../utils/table-order.js";
 import { withQuotedFeeNote, type CancellationQuote } from "./useCancellationQuote.js";
@@ -156,6 +157,8 @@ export function useTimelineData({ venueId, date }: UseTimelineDataParams): UseTi
       cancellationNote: withQuotedFeeNote(note, quote),
     });
     invalidateAll();
+    // Cancelling one table of an event moves its deposit to another.
+    void queryClient.invalidateQueries({ queryKey: [DEPOSITS_QUERY_KEY] });
   };
 
   const updateReservation = async (

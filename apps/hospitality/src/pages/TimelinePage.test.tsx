@@ -11,6 +11,7 @@ import { SHEET_BLOCK_SIZE } from "../components/timeline/sheet-size.js";
 import { useVenue } from "../contexts/VenueContext.js";
 import type { VenueContextValue } from "../contexts/VenueContext.js";
 import { useGuestSignals, useSSEStatus } from "../hooks/useSSESync.js";
+import { useDepositByReservation } from "../hooks/useDeposits.js";
 import { useCancellationQuote, type CancellationQuote } from "../hooks/useCancellationQuote.js";
 import { useTimelineData } from "../hooks/useTimelineData.js";
 import { useStaffTonight } from "../hooks/useStaffTonight.js";
@@ -192,13 +193,16 @@ vi.mock("../components/timeline/CancelReservationDialog", async () => {
     CancelReservationDialog: ({
       onConfirm,
       onClose,
+      eventDepositLabel,
     }: {
+      eventDepositLabel?: string | null;
       onConfirm: (reason: string, note: string) => Promise<void>;
       onClose: () => void;
     }) => {
       const [outcome, setOutcome] = useState("");
       return (
         <div data-testid="cancel-dialog">
+          <span data-testid="cancel-event-deposit">{eventDepositLabel}</span>
           <button
             data-testid="cancel-confirm"
             onClick={() =>
@@ -1173,6 +1177,12 @@ describe("TimelinePage", () => {
         ...data,
         reservations: data.reservations.map((r) => ({ ...r, source: "event_proposal" as const })),
       });
+      vi.mocked(useDepositByReservation).mockImplementation(
+        (id) =>
+          ({
+            data: id === "r1" ? { status: "applied", amountCents: 50_000, currency: "usd" } : null,
+          }) as ReturnType<typeof useDepositByReservation>
+      );
       const quote = { label: "full refund", currency: "usd" } as CancellationQuote;
       vi.mocked(useCancellationQuote).mockReturnValue({ quote, isLoading: false });
 
@@ -1188,6 +1198,7 @@ describe("TimelinePage", () => {
       await waitFor(() => {
         expect(screen.getByTestId("cancel-dialog")).toBeDefined();
       });
+      expect(screen.getByTestId("cancel-event-deposit")).toHaveTextContent("$500.00");
       fireEvent.click(screen.getByTestId("cancel-confirm"));
       await waitFor(() => {
         expect(cancelReservation).toHaveBeenCalledWith("r1", {
@@ -1197,6 +1208,11 @@ describe("TimelinePage", () => {
         });
       });
       vi.mocked(useCancellationQuote).mockReturnValue({ quote: null, isLoading: false });
+      vi.mocked(useDepositByReservation).mockReturnValue({
+        data: null,
+        isLoading: false,
+        error: null,
+      } as ReturnType<typeof useDepositByReservation>);
     });
 
     it("closes cancel dialog without cancelling", async () => {
