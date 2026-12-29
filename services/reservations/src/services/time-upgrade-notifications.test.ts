@@ -161,6 +161,46 @@ describe("buildTimeUpgradeNoticeContent (DST-safe formatting)", () => {
     expect(content.ical).toContain("SUMMARY:Reservación en The Oak Table");
   });
 
+  const localized = (locale: string, guestName: string | null = "Ana") =>
+    buildTimeUpgradeNoticeContent({
+      reservationId: "res-1",
+      venueName: "Tom & Ana",
+      venueTimezone: "America/New_York",
+      serviceDate: "2026-05-31",
+      previousStartTime: "2026-06-01T03:30:00.000Z",
+      newStartTime: "2026-06-01T04:30:00.000Z",
+      newEndTime: "2026-06-01T06:00:00.000Z",
+      partySize: 2,
+      guestName,
+      guestEmail: "ana@example.com",
+      updatedAt: "2026-05-20T00:00:00.000Z",
+      manageUrl: "https://example.com/m?token=t",
+      locale,
+    });
+
+  it("writes the Spanish notice (#14739)", () => {
+    const content = localized("es-MX");
+    expect(content.subject).toBe("Nuevo horario: Tom & Ana, 1 de junio de 2026");
+    expect(content.html).toContain("<h1>El horario de tu reservación cambió</h1>");
+    expect(content.html).toContain("<p>Hola, Ana:</p>");
+    expect(content.html).toContain("<strong>Tom &amp; Ana</strong> para 2 personas");
+    expect(content.html).toContain("11:30 pm GMT-4 (31 de mayo de 2026)");
+    expect(content.smsBody).toBe(
+      "Tom & Ana: tu reservacion del 1 de junio de 2026 (2 personas) cambio de 11:30 pm GMT-4 (31 de mayo de 2026) a 12:30 am GMT-4. Administra: https://example.com/m?token=t"
+    );
+  });
+
+  it("writes the French notice, naming no one when the booking has no name (#14739)", () => {
+    const content = localized("fr-CA", null);
+    expect(content.subject).toBe("Nouvelle heure : Tom & Ana, 1er juin 2026");
+    expect(content.html).toContain("<h1>L'heure de votre réservation a changé</h1>");
+    expect(content.html).toContain("<p>Bonjour,</p>");
+    expect(content.html).toContain("0 h 30 HAE");
+    expect(content.html).not.toMatch(/reservation at|party|previous|calendar|view/i);
+    expect(content.smsBody).toContain("https://example.com/m?token=t");
+    expect(content.smsBody).not.toMatch(/moved|party|Manage/);
+  });
+
   it("formats old and new venue-local times unambiguously across the fall-back DST boundary", () => {
     // 2026-11-01 in America/New_York falls back at 2:00 AM EDT -> 1:00 AM EST.
     // Both instants display 1:30 AM locally; zone abbr disambiguates EDT vs EST.

@@ -22,4 +22,38 @@ export interface BookingCatalog {
     cancelledSummary(venue: string): string;
     guest(name: string): string;
   };
+  /** Reminder texts, most informative first; the sender picks the first that fits one message. */
+  reminderSms(f: ReminderSmsFacts): readonly string[];
+  /** The notice that a time upgrade moved the booking. */
+  readonly timeUpgrade: {
+    /** `venue` is plain text, not HTML. */
+    subject(venue: string, date: string): string;
+    readonly heading: string;
+    /** `name`, `venue` and `date` are already HTML-escaped. */
+    hello(name: string | null): string;
+    body(f: { venue: string; date: string; party: number }): string;
+    readonly previousTime: string;
+    readonly newTime: string;
+    readonly calendarAttached: string;
+    readonly manageLink: string;
+    sms(f: TimeUpgradeSmsFacts): string;
+  };
+}
+
+export interface ReminderSmsFacts {
+  name: string | null;
+  venue: string;
+  date: string;
+  time: string;
+  party: number;
+  url: string;
+}
+
+export interface TimeUpgradeSmsFacts {
+  venue: string;
+  date: string;
+  party: number;
+  previous: string;
+  next: string;
+  url: string | null;
 }

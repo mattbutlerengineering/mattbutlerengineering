@@ -10,6 +10,8 @@ export interface SmsNotificationInput {
   venueName: string;
   manageToken: string;
   manageBaseUrl: string;
+  /** The language the guest booked in; absent or unsupported means en-US (#14739). */
+  locale?: string;
 }
 
 export interface WaitlistUpdateInput {

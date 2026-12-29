@@ -1,6 +1,10 @@
 import { retry } from "./retry.js";
 import { ProviderRejectedError } from "./provider-rejected-error.js";
-import { toVenueLocalTime } from "./venue-time.js";
+import { frenchFirst, toVenueLocalTime } from "./venue-time.js";
+import { resolveGuestNoticeLocale } from "@mbe/types";
+import { bookingCatalog } from "./booking-catalogs/index.js";
+import { guestSms } from "./closure-content.js";
+import { guestClock } from "./guest-clock.js";
 import { buildManageUrl } from "./manage-url.js";
 import type {
   ClosureSmsInput,
@@ -53,7 +57,7 @@ function isDefiniteRejection(error: unknown): boolean {
 
 const ISO_DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
 
-function formatDate(dateStr: string): string {
+function formatDate(dateStr: string, locale = "en-US"): string {
   const match = ISO_DATE.exec(dateStr);
   if (!match) {
     throw new Error(`Invalid date string: ${dateStr}`);
@@ -69,7 +73,12 @@ function formatDate(dateStr: string): string {
   ) {
     throw new Error(`Invalid date string: ${dateStr}`);
   }
-  return date.toLocaleDateString("en-US", { month: "long", day: "numeric", timeZone: "UTC" });
+  const text = date.toLocaleDateString(locale, {
+    month: "long",
+    day: "numeric",
+    timeZone: "UTC",
+  });
+  return frenchFirst(text, locale);
 }
 
 const SMS_SEGMENT_LIMIT = 160;
@@ -100,18 +109,20 @@ export class TwilioSmsAdapter implements SmsPort {
   async sendBookingReminder(input: SmsNotificationInput): Promise<void> {
     if (!this.client) return;
 
-    const name = input.guestName ?? "Guest";
-    const when = toVenueLocalTime(input.startTime, input.venueTimezone, input.date);
-    const dateStr = formatDate(when.date);
-    const manageUrl = buildManageUrl(input.manageBaseUrl, input.manageToken);
+    const locale = resolveGuestNoticeLocale(input.locale);
+    const when = guestClock(input.startTime, input.venueTimezone, input.date, locale);
+    const candidates = bookingCatalog(locale).reminderSms({
+      name: input.guestName,
+      venue: input.venueName,
+      date: formatDate(when.date, locale),
+      time: when.clock,
+      party: input.partySize,
+      url: buildManageUrl(input.manageBaseUrl, input.manageToken),
+    });
 
     await this.sendWithRetry(
       input.guestPhone,
-      fitReminderBody([
-        `${name}, reminder: ${input.venueName} ${dateStr} at ${when.display} for ${input.partySize}. Manage: ${manageUrl}`,
-        `${name}, reminder: ${input.venueName} ${dateStr} ${when.display}. Manage: ${manageUrl}`,
-        `${input.venueName} ${dateStr} ${when.display}: ${manageUrl}`,
-      ])
+      fitReminderBody(candidates.map((c) => guestSms(c, locale)))
     );
   }
 

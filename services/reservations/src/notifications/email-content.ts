@@ -1,10 +1,10 @@
 import { resolveGuestNoticeLocale, type GuestNoticeLocale } from "@mbe/types";
 import type { BookingNotificationInput } from "./port.js";
 import { bookingCatalog, type BookingEmailEvent } from "./booking-catalogs/index.js";
-import { closureCatalog } from "./closure-catalogs/index.js";
+import { guestClock } from "./guest-clock.js";
 import { escapeHtml, sanitizeUrl } from "./sanitize.js";
 import { escapeIcalText } from "./ical.js";
-import { formatVenueLocalTimeWithZone, longDate } from "./venue-time.js";
+import { longDate } from "./venue-time.js";
 import { buildManageUrl } from "./manage-url.js";
 import { emailedManageToken } from "../services/manage-token.js";
 
@@ -23,18 +23,11 @@ interface BookingEmailTemplate {
 
 /** The venue-local date and time as the guest's language writes them. */
 function whenLine(input: BookingNotificationInput, locale: GuestNoticeLocale): string {
-  const when = formatVenueLocalTimeWithZone(
-    input.startTime,
-    input.venueTimezone,
-    input.date,
-    locale
-  );
-  const [hour, minute] = when.time.split(":").map(Number) as [number, number];
-  const clock = closureCatalog(locale).clock(hour, minute);
+  const when = guestClock(input.startTime, input.venueTimezone, input.date, locale);
   const date = longDate(when.date, locale);
   return bookingCatalog(locale).when(
     date.charAt(0).toUpperCase() + date.slice(1),
-    when.timeZoneName ? `${clock} ${when.timeZoneName}` : clock
+    when.clockWithZone
   );
 }
 
