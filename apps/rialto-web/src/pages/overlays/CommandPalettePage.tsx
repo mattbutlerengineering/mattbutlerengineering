@@ -105,7 +105,7 @@ export function CommandPalettePage() {
               {`// Register ⌘K globally
 useEffect(() => {
   const handler = (e: KeyboardEvent) => {
-    if ((e.metaKey || e.ctrlKey) && e.key === "k") {
+    if ((e.metaKey || e.ctrlKey) && !e.shiftKey && e.key.toLowerCase() === "k") {
       e.preventDefault();
       setOpen(true);
     }

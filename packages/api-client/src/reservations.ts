@@ -149,6 +149,8 @@ export interface ManagedDeposit {
   amountCents: number;
   currency: string;
   refundAmountCents?: number | null;
+  /** Set when the guest dined at an upgraded table: only this much was charged (#14805). */
+  upgradeFeeChargedCents?: number | null;
 }
 
 export interface ManageReservationData {

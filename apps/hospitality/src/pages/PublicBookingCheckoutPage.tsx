@@ -407,6 +407,7 @@ function PublicBookingCheckoutContent({
                     ? quoteDeposit(effectivePaymentConfig, activeHold.partySize)
                     : null
                 }
+                upgradeFeeCents={effectivePaymentConfig?.upgradeFeeCents ?? null}
                 depositCurrency={effectivePaymentConfig?.currency ?? null}
                 cancellationPolicySummary={cancellationPolicySummary}
                 venueConfig={venueConfig}

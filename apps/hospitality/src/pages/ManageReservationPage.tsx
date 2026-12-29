@@ -345,11 +345,15 @@ function ManageReservationPageContent() {
   const formattedEnd = format.formatTime(reservation.endTime);
   const depositAmountLabel = deposit ? format.formatMoney(deposit.amountCents) : null;
   const depositStatusLabel = deposit
-    ? deposit.status === "partial_refunded" && deposit.refundAmountCents != null
-      ? t("manageReservation.deposit.status.partial_refundedWithAmount", {
-          refunded: format.formatMoney(deposit.refundAmountCents),
+    ? deposit.upgradeFeeChargedCents
+      ? t("manageReservation.deposit.status.upgradeFeeCharged", {
+          charged: format.formatMoney(deposit.upgradeFeeChargedCents),
         })
-      : t(`manageReservation.deposit.status.${deposit.status}`)
+      : deposit.status === "partial_refunded" && deposit.refundAmountCents != null
+        ? t("manageReservation.deposit.status.partial_refundedWithAmount", {
+            refunded: format.formatMoney(deposit.refundAmountCents),
+          })
+        : t(`manageReservation.deposit.status.${deposit.status}`)
     : null;
   const isOpen = CANCELLABLE_STATUSES.has(reservation.status);
   // Staff may not have closed the booking yet; the server refuses both actions past its end.

@@ -127,7 +127,7 @@ export const CommandPalette = forwardRef<HTMLDivElement, CommandPaletteProps>(
     /* ── Global ⌘K / Ctrl+K shortcut ────────── */
     useEffect(() => {
       const handler = (e: KeyboardEvent) => {
-        if ((e.metaKey || e.ctrlKey) && e.key === "k") {
+        if ((e.metaKey || e.ctrlKey) && !e.shiftKey && e.key.toLowerCase() === "k") {
           e.preventDefault();
           onOpenChange(!open);
         }

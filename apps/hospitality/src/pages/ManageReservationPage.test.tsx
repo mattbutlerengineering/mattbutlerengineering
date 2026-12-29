@@ -1627,6 +1627,31 @@ describe("ManageReservationPage brand match & deposit status (#12872)", () => {
     expect(card).not.toHaveTextContent(/refunded/i);
   });
 
+  it("names the table upgrade fee kept after the guest dined (#14805)", async () => {
+    mockSearchParams.set("token", "valid-token-abc");
+    const base = makeManagedPayload({ reservation: { status: "COMPLETED" } });
+    mockFetch.mockResolvedValueOnce(
+      makeOkResponse({
+        data: {
+          ...base.data,
+          deposit: {
+            status: "partial_refunded",
+            amountCents: 10000,
+            currency: "usd",
+            refundAmountCents: 7500,
+            upgradeFeeChargedCents: 2500,
+          },
+        },
+      })
+    );
+
+    renderPage();
+    await screen.findByText("Jane Doe");
+    const card = screen.getByTestId("manage-deposit-status");
+    expect(card).toHaveTextContent("Only the $25.00 table upgrade fee was charged");
+    expect(card).not.toHaveTextContent(/refunded/i);
+  });
+
   it("shows partial refund amount when deposit is partially refunded", async () => {
     mockSearchParams.set("token", "valid-token-abc");
     const base = makeManagedPayload({ reservation: { status: "CANCELLED" } });

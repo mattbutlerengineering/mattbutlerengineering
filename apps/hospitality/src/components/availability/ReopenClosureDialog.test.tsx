@@ -25,6 +25,31 @@ describe("ReopenClosureDialog", () => {
     resetFakeApi();
   });
 
+  it("cannot be closed while it reopens", async () => {
+    fakeApi.availability.reopenClosureV2.mockImplementation(() => new Promise(() => undefined));
+    const onClose = vi.fn();
+    renderWithApi(
+      <ReopenClosureDialog
+        venueId="venue-1"
+        ruleId="closure-1"
+        subject="Fri, Dec 25"
+        cancelled={0}
+        onRetryCount={vi.fn()}
+        rules={[rule]}
+        rule={rule}
+        today="2026-12-20"
+        services={[]}
+        onClose={onClose}
+      />
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Reopen" }));
+    const keep = screen.getByRole("button", { name: "Keep closed" });
+    await waitFor(() => expect(keep).toHaveAttribute("aria-disabled", "true"));
+    fireEvent.click(keep);
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
   it("ignores synchronous double-click while reopening a closure and allows retry after failure", async () => {
     const rejectors: Array<(reason?: unknown) => void> = [];
     fakeApi.availability.reopenClosureV2.mockImplementation(

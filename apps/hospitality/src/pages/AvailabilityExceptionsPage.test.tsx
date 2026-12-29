@@ -10,12 +10,16 @@ const previewImpact = vi.fn();
 const createClosure = vi.fn();
 const reopenClosure = vi.fn();
 const retryRefunds = vi.fn();
+const saving = vi.hoisted(() => ({ now: false, previewing: false, reopening: false }));
 
 vi.mock("../hooks/useAvailabilityV2.js", () => ({
   useAvailabilityConfigV2: () => useConfigV2(),
-  usePreviewClosureImpactV2: () => ({ mutateAsync: previewImpact, isPending: false }),
-  useCreateClosureV2: () => ({ mutateAsync: createClosure, isPending: false }),
-  useReopenClosureV2: () => ({ mutateAsync: reopenClosure, isPending: false }),
+  usePreviewClosureImpactV2: () => ({
+    mutateAsync: previewImpact,
+    isPending: saving.previewing,
+  }),
+  useCreateClosureV2: () => ({ mutateAsync: createClosure, isPending: saving.now }),
+  useReopenClosureV2: () => ({ mutateAsync: reopenClosure, isPending: saving.reopening }),
 }));
 
 const useClosureSummariesMock = vi.fn();
@@ -134,6 +138,9 @@ describe("AvailabilityExceptionsPage", () => {
     Element.prototype.scrollIntoView = vi.fn();
   });
   beforeEach(() => {
+    saving.now = false;
+    saving.previewing = false;
+    saving.reopening = false;
     useConfigV2.mockReturnValue({ data: BASE_V2, isLoading: false, error: null, refetch: vi.fn() });
     useClosureSummariesMock.mockReturnValue({ data: [], isLoading: false, error: null });
     useAvailabilityScopeMock.mockReturnValue({
@@ -162,6 +169,18 @@ describe("AvailabilityExceptionsPage", () => {
     createClosure.mockReset().mockResolvedValue({ ruleId: "ex-new", outcomes: [] });
     reopenClosure.mockReset().mockResolvedValue({ ruleId: "ex-jul4", cancelled: 0 });
     retryRefunds.mockReset().mockResolvedValue({ enqueued: 0 });
+  });
+
+  // A save first asks which bookings it affects, then saves.
+  it.each(["previewing", "now"] as const)("stays open while its save runs (%s)", (step) => {
+    saving[step] = true;
+    renderPage();
+    fireEvent.click(screen.getByRole("button", { name: "Add date exception" }));
+    const cancel = screen.getByRole("button", { name: "Cancel" });
+    expect(cancel).toHaveAttribute("aria-disabled", "true");
+    fireEvent.click(cancel);
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
   });
 
   it("lists date exceptions and opens single-date reopen for bounded closed ranges", async () => {
@@ -717,6 +736,18 @@ describe("AvailabilityExceptionsPage", () => {
     expect(screen.getByLabelText("Date to reopen")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Confirm" })).toBeDisabled();
     fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
+    expect(reopenClosure).not.toHaveBeenCalled();
+  });
+
+  it("keeps the reopen dialog open, and sends nothing twice, while it runs", () => {
+    saving.reopening = true;
+    renderPage();
+    fireEvent.click(screen.getByRole("button", { name: "Reopen one date" }));
+    fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    fireEvent.keyDown(document, { key: "Escape" });
+
+    expect(screen.getByLabelText("Date to reopen")).toBeInTheDocument();
     expect(reopenClosure).not.toHaveBeenCalled();
   });
 

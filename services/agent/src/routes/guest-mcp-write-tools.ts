@@ -329,6 +329,10 @@ const confirmFailure = (res: { status: number; code?: string; error: string }) =
 const CONFIRM_NEXT_STEP =
   "Show the guest this preview (including any deposit or cancellation fee) and ask them to confirm. Only after they agree, call the confirming tool with the exact confirmNonce. Never confirm on your own.";
 
+/** Added when the table has an upgrade fee: the guest agrees to it before booking (#14805). */
+const UPGRADE_FEE_STEP =
+  "Tell the guest that upgradeFee is charged to their card when they dine, and that the rest of the deposit is then released.";
+
 const refuseWithAudit = async (
   client: GuestMcpWriteClient,
   bearerToken: string,
@@ -528,7 +532,10 @@ export function registerGuestWriteTools(
         ),
         confirmNonce: signed.confirmToken,
         expiresAt: new Date(confirmExpiresAt).toISOString(),
-        next: CONFIRM_NEXT_STEP,
+        next:
+          res.data.upgradeFeeCents > 0
+            ? `${UPGRADE_FEE_STEP} ${CONFIRM_NEXT_STEP}`
+            : CONFIRM_NEXT_STEP,
       });
     }
   );

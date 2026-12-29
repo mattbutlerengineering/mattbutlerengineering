@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
 import {
@@ -129,7 +129,15 @@ function Evidence({ recoveryCase }: { recoveryCase: RecoveryCase }) {
           <Text variant="body" color="primary">
             {t("recovery.drawer.depositState", {
               amount: formatCurrencyFromCents(deposit.amountCents, deposit.currency, fmt.locale),
-              status: depositStatusWord(deposit.status, t) ?? humanize(deposit.status),
+              status: deposit.upgradeFeeChargedCents
+                ? t("timeline.deposit.upgradeFeeCharged", {
+                    charged: formatCurrencyFromCents(
+                      deposit.upgradeFeeChargedCents,
+                      deposit.currency,
+                      fmt.locale
+                    ),
+                  })
+                : (depositStatusWord(deposit.status, t) ?? humanize(deposit.status)),
             })}
           </Text>
         </EvidenceSection>
@@ -163,6 +171,10 @@ export function RecoveryCaseDrawer({
   const [lastCase, setLastCase] = useState(recoveryCase);
   if (recoveryCase !== null && recoveryCase !== lastCase) setLastCase(recoveryCase);
   const displayCase = recoveryCase ?? lastCase;
+  const shownIdRef = useRef(displayCase?.id);
+  useEffect(() => {
+    shownIdRef.current = displayCase?.id;
+  }, [displayCase?.id]);
   if (!displayCase) return null;
   return (
     <CaseDrawerBody
@@ -171,6 +183,10 @@ export function RecoveryCaseDrawer({
       recoveryCase={displayCase}
       open={open}
       onClose={onClose}
+      // The save may finish after staff opened another case, which must stay open.
+      onSettled={() => {
+        if (shownIdRef.current === displayCase.id) onClose();
+      }}
     />
   );
 }
@@ -180,7 +196,8 @@ function CaseDrawerBody({
   recoveryCase,
   open,
   onClose,
-}: RecoveryCaseDrawerProps & { recoveryCase: RecoveryCase }) {
+  onSettled,
+}: RecoveryCaseDrawerProps & { recoveryCase: RecoveryCase; onSettled: () => void }) {
   const { t } = useTranslation();
   const update = useUpdateRecoveryCase();
   const [reply, setReply] = useState<string | null>(null);
@@ -207,7 +224,7 @@ function CaseDrawerBody({
     try {
       await update.mutateAsync({ venueId, id: recoveryCase.id, body });
       setReply(null);
-      if (closeAfter) onClose();
+      if (closeAfter) onSettled();
     } catch (err) {
       setError(describeApiError(err, t));
     }

@@ -36,6 +36,8 @@ const APPLIED_DEPOSIT = {
   refundedAt: null,
   forfeitedAt: null,
   forfeitOrigin: null,
+  upgradeFeeCents: null,
+  upgradeFeeChargedCents: null,
   uncollectableAt: null,
   feeAmountCents: null,
   refundAmountCents: null,

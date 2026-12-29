@@ -41,6 +41,8 @@ export const ManagedDepositViewSchema = z.object({
   amountCents: z.number().int(),
   currency: z.string(),
   refundAmountCents: z.number().int().nullable().optional(),
+  /** Set when the guest dined at an upgraded table: only this much was charged (#14805). */
+  upgradeFeeChargedCents: z.number().int().nullable().optional(),
 });
 
 /**
