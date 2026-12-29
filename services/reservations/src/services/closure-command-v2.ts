@@ -54,6 +54,7 @@ import {
 import { outcomeOwnerWhere, type ClosureOwnerKind } from "./closure-outcome-link.js";
 import { carryByDate, rangeAroundBlock, rangeAroundException } from "./closure-reopen-date.js";
 import { prisma } from "./database.js";
+import { keepEventDeposits } from "./closure-event-deposits.js";
 import { inVenueTransaction } from "./in-venue-transaction.js";
 import { loadSectionIndex } from "./section-index.js";
 
@@ -68,10 +69,12 @@ type DbV2 = StoreDbV2 &
   Pick<
     PrismaClient,
     | "closureOutcome"
+    | "deposit"
     | "reservationEvent"
     | "reservationHold"
     | "reservationTimeUpgradeAuthorization"
     | "$executeRaw"
+    | "$queryRaw"
   >;
 
 type Refusal = Exclude<CreateClosureOutcome, { kind: "saved" }>;
@@ -677,7 +680,11 @@ async function commitV2(tx: DbV2, input: CommitInputV2): Promise<SavedV2> {
           };
         },
         afterChange: async () => {
-          if (plan.rows.length > 0) await tx.closureOutcome.createMany({ data: plan.rows });
+          if (plan.rows.length > 0) {
+            await tx.closureOutcome.createMany({
+              data: await keepEventDeposits(tx, venueId, plan.rows),
+            });
+          }
           const afterSnapshot: AvailabilitySnapshotV2 = {
             timezone: state.timezone,
             config: normalizeConfigV2WithBlocks(next, sectionsCache),

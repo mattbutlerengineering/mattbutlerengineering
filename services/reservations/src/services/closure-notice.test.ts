@@ -18,6 +18,10 @@ const outcome = (over: Partial<NoticeOutcome> = {}): NoticeOutcome => ({
   closureDate: "2026-12-24",
   message: "Closed for a private event.",
   startTime: new Date("2026-12-24T19:00:00.000Z"),
+  status: "CONFIRMED",
+  endTime: new Date("2026-12-24T21:00:00.000Z"),
+  updatedAt: new Date("2026-12-20T10:00:00.000Z"),
+  venueAddress: "1 Oak St, Portland, OR 97201, US",
   partySize: 2,
   guestName: "Ana Rivera",
   guestEmail: "ana@example.com",
@@ -127,6 +131,49 @@ describe("CLOSURE_NOTICE handler", () => {
     expect(t.sendEmail.mock.calls[0]![0].subject).toContain(subject);
   });
 
+  it("takes a cancelled booking off the guest's calendar and moves a moved one (#14724)", async () => {
+    const cancelled = setup(outcome());
+    await cancelled.run();
+    const removal = cancelled.sendEmail.mock.calls[0]![0].calendar;
+    expect(removal.method).toBe("CANCEL");
+    expect(removal.content).toContain("UID:res1@mbe");
+    expect(removal.content).toContain("STATUS:CANCELLED");
+
+    const moved = setup(outcome({ action: "move" }));
+    await moved.run();
+    const update = moved.sendEmail.mock.calls[0]![0].calendar;
+    expect(update.method).toBe("REQUEST");
+    expect(update.content).toContain("DTSTART:20261224T190000Z");
+    expect(update.content).toContain("DTEND:20261224T210000Z");
+    expect(update.content).toContain("1 Oak St");
+    expect(update.content).toMatch(/SEQUENCE:[1-9]/);
+  });
+
+  it.each(["move", "keep_notify"] as const)(
+    "a late %s notice is not sent for a booking that has since been cancelled (#14726)",
+    async (action) => {
+      const t = setup(outcome({ action, status: "CANCELLED" }));
+      await t.run({ urgent: true });
+      expect(t.sendEmail).not.toHaveBeenCalled();
+      expect(t.sendSms).not.toHaveBeenCalled();
+    }
+  );
+
+  it("still tells a guest whose booking the closure itself cancelled", async () => {
+    const t = setup(outcome({ status: "CANCELLED" }));
+    await t.run();
+    expect(t.sendEmail).toHaveBeenCalledOnce();
+  });
+
+  it("leaves the calendar alone when the booking stands or the venue reopens (#14724)", async () => {
+    const kept = setup(outcome({ action: "keep_notify" }));
+    await kept.run();
+    expect(kept.sendEmail.mock.calls[0]![0].calendar).toBeUndefined();
+    const reopened = setup(outcome());
+    await reopened.run({ variant: "reopened" });
+    expect(reopened.sendEmail.mock.calls[0]![0].calendar).toBeUndefined();
+  });
+
   it("sends the reopened notice only for cancelled guests and records it apart from the closure notice", async () => {
     const t = setup(outcome({ deliveries: { email: "sent" } }));
     await t.run({ variant: "reopened" });
@@ -182,23 +229,48 @@ describe("CLOSURE_NOTICE handler", () => {
 describe("isOnCallList", () => {
   it("lists a notified guest with no confirmed delivery and no rebooking", () => {
     expect(
-      isOnCallList({ action: "cancel", deliveries: { email: "failed" }, rebooked: false })
+      isOnCallList({
+        action: "cancel",
+        status: "CANCELLED",
+        deliveries: { email: "failed" },
+        rebooked: false,
+      })
     ).toBe(true);
-    expect(isOnCallList({ action: "move", deliveries: {}, rebooked: false })).toBe(true);
+    expect(
+      isOnCallList({ action: "move", status: "CONFIRMED", deliveries: {}, rebooked: false })
+    ).toBe(true);
     expect(
       isOnCallList({
         action: "cancel",
+        status: "CANCELLED",
         deliveries: { email: "skipped", sms: "skipped" },
         rebooked: false,
       })
     ).toBe(true);
   });
 
+  it("leaves off a guest who cancelled after their booking was moved or kept (#14726)", () => {
+    for (const action of ["move", "keep_notify"] as const) {
+      expect(isOnCallList({ action, status: "CANCELLED", deliveries: {}, rebooked: false })).toBe(
+        false
+      );
+    }
+  });
+
   it("leaves off delivered, rebooked and deliberately silent guests", () => {
-    expect(isOnCallList({ action: "cancel", deliveries: { sms: "sent" }, rebooked: false })).toBe(
-      false
-    );
-    expect(isOnCallList({ action: "cancel", deliveries: {}, rebooked: true })).toBe(false);
-    expect(isOnCallList({ action: "keep_silent", deliveries: {}, rebooked: false })).toBe(false);
+    expect(
+      isOnCallList({
+        action: "cancel",
+        status: "CANCELLED",
+        deliveries: { sms: "sent" },
+        rebooked: false,
+      })
+    ).toBe(false);
+    expect(
+      isOnCallList({ action: "cancel", status: "CANCELLED", deliveries: {}, rebooked: true })
+    ).toBe(false);
+    expect(
+      isOnCallList({ action: "keep_silent", status: "CONFIRMED", deliveries: {}, rebooked: false })
+    ).toBe(false);
   });
 });

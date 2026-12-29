@@ -36,7 +36,10 @@ export interface BuildReservationIcsOptions {
   cancellationUrl?: string;
   /** Clock used for DTSTAMP. Defaults to `new Date()`. Pass explicitly for deterministic output. */
   now?: Date;
-  /** Calendar UID. Defaults to `${reservation.id}@mattbutlerengineering.com`. */
+  /**
+   * Calendar UID. Defaults to `${reservation.id}@mbe`, the one the emailed calendar files use
+   * (reservations service, `notifications/ical.ts`), so an emailed change updates this entry.
+   */
   uid?: string;
 }
 
@@ -130,7 +133,7 @@ export function buildReservationIcs(
   opts: BuildReservationIcsOptions = {}
 ): string {
   const now = opts.now ?? new Date();
-  const uid = opts.uid ?? `${reservation.id}@mattbutlerengineering.com`;
+  const uid = opts.uid ?? `${reservation.id}@mbe`;
   const tzid = venue.ianaTimezone;
 
   const properties = [

@@ -81,10 +81,9 @@ function makeTable(overrides: Partial<Table> = {}): Table {
   };
 }
 
-function createWrapper() {
-  const queryClient = new QueryClient({
-    defaultOptions: { queries: { retry: false } },
-  });
+function createWrapper(
+  queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+) {
   return function Wrapper({ children }: { children: ReactNode }) {
     return createElement(QueryClientProvider, { client: queryClient }, children);
   };
@@ -310,6 +309,24 @@ describe("useTimelineData", () => {
         cancellationReason: "no_show",
         cancellationNote: "test",
       });
+    });
+
+    it("reads deposits again, because an event's deposit moves to another of its tables (#14702)", async () => {
+      mockReservationsList.mockResolvedValue({ data: [] });
+      mockTablesList.mockResolvedValue({ data: [] });
+      mockReservationsCancelWithReason.mockResolvedValue({ id: "r1", status: "CANCELLED" });
+      const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+      const otherTable = ["deposits", { reservationId: "r2" }];
+      queryClient.setQueryData(otherTable, null);
+
+      const { result } = renderHook(() => useTimelineData({ venueId: "venue-1", date: todayStr }), {
+        wrapper: createWrapper(queryClient),
+      });
+      await act(async () => {
+        await result.current.cancelReservation("r1", { reason: "other", note: "", quote: null });
+      });
+
+      expect(queryClient.getQueryState(otherTable)?.isInvalidated).toBe(true);
     });
 
     it("records the quoted fee in the cancellation note when a fee applies", async () => {

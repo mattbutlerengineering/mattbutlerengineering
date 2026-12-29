@@ -19,6 +19,10 @@ interface CancelReservationDialogProps {
   onClose: () => void;
   /** Fee quote (evaluated fee + display label). When provided, shows the fee before confirm. */
   quote?: CancellationQuote | null;
+  /** One table of a Big Table event: the deposit covers the event, so no fee is quoted (#14702). */
+  isEventTable?: boolean;
+  /** The event's own deposit, formatted, when this table is the one it is recorded on. */
+  eventDepositLabel?: string | null;
   /** A deposit was paid but the terms could not be read: warn, since a fee may still be kept. */
   isFeeUnknown?: boolean;
   /** `guest` (manage-reservation page) hides the staff reason select and records `guest_cancelled`. */
@@ -44,6 +48,8 @@ export function CancelReservationDialog({
   onConfirm,
   onClose,
   quote,
+  isEventTable = false,
+  eventDepositLabel,
   isFeeUnknown = false,
   variant = "staff",
 }: CancelReservationDialogProps) {
@@ -115,7 +121,20 @@ export function CancelReservationDialog({
           />
         </Text>
 
-        {quote && (
+        {isEventTable && (
+          <div className={styles.feeBanner}>
+            <Stack gap="xs">
+              <Text variant="caption">{t("timeline.cancel.eventTable")}</Text>
+              {eventDepositLabel && (
+                <Text variant="caption">
+                  {t("timeline.cancel.eventDeposit", { amount: eventDepositLabel })}
+                </Text>
+              )}
+            </Stack>
+          </div>
+        )}
+
+        {quote && !isEventTable && (
           <div
             className={`${styles.feeBanner} ${quote.fee.feeType !== "none" ? styles.feeBannerWarning : ""}`}
             data-testid="cancellation-fee-banner"
