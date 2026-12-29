@@ -17,7 +17,7 @@ import { TABLES_QUERY_KEY } from "./useTables.js";
 import { TABLE_COMBINATIONS_QUERY_KEY } from "./useTableCombinations.js";
 
 export const FLOOR_PLANS_QUERY_KEY = "floorPlans" as const;
-const FLOOR_PLAN_QUERY_KEY = "floorPlan" as const;
+export const FLOOR_PLAN_QUERY_KEY = "floorPlan" as const;
 
 /* ── useFloorPlans ───────────────────────────────────── */
 
@@ -183,8 +183,11 @@ export const useUpdateFloorPlanLayout = createMutationHook<
   invalidateKeys: [],
   mutationFn: (api, { floorPlanId, layoutJson }) =>
     api.floorPlans.update(floorPlanId, { layoutJson }),
-  onSuccess: (queryClient, _data, variables) => {
-    void queryClient.invalidateQueries({ queryKey: floorPlanQueryKey(variables.floorPlanId) });
+  onSuccess: (queryClient, _data, { floorPlanId, layoutJson }) => {
+    const queryKey = floorPlanQueryKey(floorPlanId);
+    // What was saved is on screen at once, so the editor can drop its draft (#14886).
+    queryClient.setQueryData<FloorPlan | null>(queryKey, (plan) => plan && { ...plan, layoutJson });
+    void queryClient.invalidateQueries({ queryKey });
   },
 });
 
