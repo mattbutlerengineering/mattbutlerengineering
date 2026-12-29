@@ -57,6 +57,39 @@ describe("guestService.scanLapsedGuests", () => {
     expect(emit).toHaveBeenCalledWith("venue-1", lapsing);
   });
 
+  it("matches a booking typed without the venue's country code (#14400)", async () => {
+    vi.mocked(prisma.venue.findUnique).mockResolvedValueOnce({
+      settings: {
+        profile: {
+          address: {
+            line1: "1 Main St",
+            city: "Austin",
+            region: "TX",
+            postalCode: "78701",
+            country: "US",
+          },
+        },
+      },
+    } as never);
+    vi.mocked(prisma.guest.findMany).mockResolvedValue([
+      { ...lapsedGuest("booked"), phone: "+15551234567" },
+      lapsedGuest("away"),
+    ] as never);
+    vi.mocked(prisma.reservation.findMany).mockResolvedValue([
+      {
+        guestId: null,
+        guestEmail: null,
+        guestPhone: "(555) 123-4567",
+        status: "CONFIRMED",
+        startTime: new Date(Date.now() + 3 * DAY_MS),
+      },
+    ] as never);
+
+    const lapsing = await guestService.scanLapsedGuests("venue-1", vi.fn());
+
+    expect(lapsing.map((g) => g.guestId)).toEqual(["away"]);
+  });
+
   it("leaves out a guest who dined recently though the visit was never completed (#14395)", async () => {
     vi.mocked(prisma.guest.findMany).mockResolvedValue([
       lapsedGuest("dined"),

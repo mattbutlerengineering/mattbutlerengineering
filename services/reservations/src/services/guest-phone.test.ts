@@ -23,7 +23,6 @@ describe("a number typed without a country code (#14400)", () => {
   it.each([
     ["(555) 123-4567", "US", "+15551234567"],
     ["1 555 123 4567", "CA", "+15551234567"],
-    ["(555) 123-4567 ext 9", "US", "+15551234567"],
     ["020 7946 0958", "GB", "+442079460958"],
     ["55 1234 5678", "MX", "+525512345678"],
   ] as const)("reads %s in %s as %s", (typed, country, stored) => {
@@ -34,8 +33,16 @@ describe("a number typed without a country code (#14400)", () => {
     expect(normalizeGuestPhone("+44 20 7946 0958", "US")).toBe("+442079460958");
   });
 
+  it("drops a bracketed trunk zero after the code", () => {
+    expect(normalizeGuestPhone("+44 (0)7700 900123", null)).toBe("+447700900123");
+    expect(normalizeGuestPhone("07700 900123", "GB")).toBe("+447700900123");
+    expect(normalizeGuestPhone("+39 06 1234 5678", null)).toBe("+390612345678");
+  });
+
   it.each([
+    ["from another country", "06 12 34 56 78", "0612345678"],
     ["too short for the country", "123-4567", "1234567"],
+    ["shared behind an extension", "(555) 123-4567 ext 9", "55512345679"],
     ["a placeholder", "000-000-0000", "0000000000"],
   ])("does not guess a code for a number that is %s", (_case, typed, stored) => {
     expect(normalizeGuestPhone(typed, "US")).toBe(stored);

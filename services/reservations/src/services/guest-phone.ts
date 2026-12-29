@@ -3,6 +3,7 @@ import {
   isSupportedCountry,
   parsePhoneNumberFromString,
   type CountryCode,
+  type PhoneNumber,
 } from "libphonenumber-js";
 
 /**
@@ -15,14 +16,18 @@ export function phoneCountryOf(venueSettings: unknown): CountryCode | null {
   return country && isSupportedCountry(country) ? country : null;
 }
 
+/** Every US and Canadian area code starts with 2 to 9, so anything else was typed for elsewhere. */
+const isImpossibleNorthAmerican = (parsed: PhoneNumber): boolean =>
+  parsed.countryCallingCode === "1" && /^[01]/.test(parsed.nationalNumber);
+
 /**
  * One stored shape per phone number, so "+15551234567" and "(555) 123-4567"
- * reach the same guest profile (#14279). Digits only, with a leading `+`
- * kept for numbers typed with one.
+ * reach the same guest profile (#14279): a `+`, the country code and the number.
  *
- * A number typed without a code gets the code of `country` (#14400). It stays as bare digits when
- * the country is unknown, when it is not a possible number there, or when it is a placeholder
- * such as "000-000-0000".
+ * A number typed without a code gets the code of `country` (#14400). A number stays as the digits
+ * typed when the country is unknown, when it is not a possible number there, when it is a
+ * placeholder such as "000-000-0000", or when it has an extension: colleagues can share the main
+ * number.
  */
 export function normalizeGuestPhone(
   phone: string | undefined | null,
@@ -32,8 +37,9 @@ export function normalizeGuestPhone(
   if (!trimmed) return null;
   const digits = trimmed.replace(/\D/g, "");
   if (!digits) return null;
-  if (trimmed.startsWith("+")) return `+${digits}`;
-  if (!country || new Set(digits).size === 1) return digits;
-  const parsed = parsePhoneNumberFromString(trimmed, country);
-  return parsed?.isPossible() ? parsed.number : digits;
+  const asTyped = trimmed.startsWith("+") ? `+${digits}` : digits;
+  if (new Set(digits).size === 1) return asTyped;
+  const parsed = parsePhoneNumberFromString(trimmed, country ?? undefined);
+  if (!parsed?.isPossible() || parsed.ext || isImpossibleNorthAmerican(parsed)) return asTyped;
+  return parsed.number;
 }
