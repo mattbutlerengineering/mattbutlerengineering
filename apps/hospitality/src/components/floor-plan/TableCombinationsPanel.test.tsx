@@ -257,6 +257,37 @@ describe("TableCombinationsPanel", () => {
     await waitFor(() => expect(mockCreate).toHaveBeenCalledTimes(2));
   });
 
+  it("forgets a picked table that is no longer on the plan (#14892)", async () => {
+    mockList.mockResolvedValue([]);
+    mockCreate.mockResolvedValue(COMBO);
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const panel = (tables: Table[]) => (
+      <QueryClientProvider client={qc}>
+        <TableCombinationsPanel venueId="v1" tables={tables} />
+      </QueryClientProvider>
+    );
+    const third: Table = { ...TABLES[0]!, id: "t3", name: "Table 3", tableNumber: "T3" };
+    const { rerender } = render(panel([...TABLES, third]));
+    fireEvent.click(screen.getByRole("button", { name: /add combination/i }));
+    fireEvent.change(screen.getByLabelText(/combination name/i), { target: { value: "Pair" } });
+    fireEvent.click(screen.getByRole("button", { name: "T1" }));
+    fireEvent.click(screen.getByRole("button", { name: "T3" }));
+
+    rerender(panel(TABLES));
+    fireEvent.click(screen.getByRole("button", { name: /save combination/i }));
+    expect(screen.getByRole("alert")).toHaveTextContent(/at least two/i);
+    expect(mockCreate).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole("button", { name: "T2" }));
+    fireEvent.click(screen.getByRole("button", { name: /save combination/i }));
+    await waitFor(() =>
+      expect(mockCreate).toHaveBeenCalledWith(
+        "v1",
+        expect.objectContaining({ tableIds: ["t1", "t2"] })
+      )
+    );
+  });
+
   it("resets the draft and selected table IDs when venueId changes", () => {
     mockList.mockResolvedValue([]);
     const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
