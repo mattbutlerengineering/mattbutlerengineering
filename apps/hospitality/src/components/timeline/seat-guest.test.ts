@@ -10,8 +10,12 @@ import {
 import { localeRuntime } from "../../i18n/runtime.js";
 
 const t = localeRuntime.i18n.t.bind(localeRuntime.i18n);
-const occupiedCaption = (reservation: Reservation, table: Table | undefined, now: Date) =>
-  occupiedCaptionIn(reservation, table, now, t);
+const occupiedCaption = (
+  reservation: Reservation,
+  table: Table | undefined,
+  now: Date,
+  seated = false
+) => occupiedCaptionIn(reservation, table, now, t, seated);
 const statusWord = (reservation: Reservation, seated: boolean) =>
   statusWordIn(reservation, seated, t);
 
@@ -99,9 +103,18 @@ describe("occupiedCaption", () => {
     const reservation = makeReservation();
     const table = makeTable({ status: "OCCUPIED" });
 
-    expect(occupiedCaption(reservation, table, at(START, -15 * MINUTE))).toBeNull();
-    expect(occupiedCaption(reservation, table, at(START))).toBeNull();
-    expect(occupiedCaption(reservation, table, at(END))).toBeNull();
+    expect(occupiedCaption(reservation, table, at(START, -15 * MINUTE), true)).toBeNull();
+    expect(occupiedCaption(reservation, table, at(START), true)).toBeNull();
+    expect(occupiedCaption(reservation, table, at(END), true)).toBeNull();
+  });
+
+  it("explains it at the party's own time too, when another party still has the table (#14828)", () => {
+    const reservation = makeReservation();
+    const table = makeTable({ status: "OCCUPIED" });
+
+    expect(occupiedCaption(reservation, table, at(START, 5 * MINUTE))).toBe(
+      "T5 is still occupied — turn it or move the party."
+    );
   });
 
   it("is null when the button is present (table not OCCUPIED)", () => {

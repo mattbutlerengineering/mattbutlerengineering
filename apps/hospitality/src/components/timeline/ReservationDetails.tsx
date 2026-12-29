@@ -83,7 +83,7 @@ export function ReservationDetails({
   const preferredSectionName = reservation.preferredSectionId
     ? sectionNames?.get(reservation.preferredSectionId)
     : undefined;
-  const caption = occupiedCaption(reservation, table, now, t);
+  const caption = occupiedCaption(reservation, table, now, t, seated);
   const { seating, failure, seatRef, seat } = useSeatGuest(reservation.id, onSeat, seatFlights);
   const {
     data: deposit,
