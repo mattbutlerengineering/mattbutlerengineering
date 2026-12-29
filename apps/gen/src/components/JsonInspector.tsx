@@ -16,18 +16,14 @@ export interface JsonInspectorProps {
 // Safe React-based syntax highlighting (no innerHTML, no third-party lib)
 // ---------------------------------------------------------------------------
 
-/** Start offsets of the case-insensitive, non-overlapping matches of `search` in `text`. */
+/**
+ * Start offsets of the case-insensitive, non-overlapping matches of `search` in `text`.
+ * Not `toLowerCase()` + `indexOf`: "İ" lowercases to two code units, which shifts every offset.
+ */
 function findMatches(text: string, search: string): number[] {
   if (!search) return [];
-  const lower = text.toLowerCase();
-  const searchLower = search.toLowerCase();
-  const starts: number[] = [];
-  let pos = lower.indexOf(searchLower);
-  while (pos !== -1) {
-    starts.push(pos);
-    pos = lower.indexOf(searchLower, pos + search.length);
-  }
-  return starts;
+  const literal = search.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return Array.from(text.matchAll(new RegExp(literal, "giu")), (match) => match.index);
 }
 
 /**

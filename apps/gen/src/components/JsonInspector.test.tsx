@@ -76,6 +76,16 @@ describe("JsonInspector", () => {
     expect(marked).toBe('"variant": "pri');
   });
 
+  it("marks the right text after a letter that grows when lowercased (#14672)", () => {
+    const { container } = render(
+      <JsonInspector rawLines={['{"İl":"ankara"}']} isStreaming={false} />
+    );
+    fireEvent.change(screen.getByRole("textbox", { name: "Search JSON" }), {
+      target: { value: "ANKARA" },
+    });
+    expect(container.querySelector("mark")?.textContent).toBe("ankara");
+  });
+
   // Browser audit #7463: two unlabeled <aside>s tripped axe landmark-unique.
   it("names its complementary landmark so it is distinct from the history panel", () => {
     render(<JsonInspector rawLines={[]} isStreaming={false} />);
