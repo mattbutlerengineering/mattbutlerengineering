@@ -26,7 +26,7 @@ The walk-in queue stays as it is.
 
 1. **Freed time:** automatic SMS notification, first come first served (`createdAt ASC`), with a hold created only when the guest opens the claim link.
 2. **Claim window for a future date:** 30 minutes (`TIME_WAITLIST_CLAIM_WINDOW_MS = 30 * 60 * 1000`).
-3. **Time matching:** exact requested time only (no nearby times).
+3. **Time matching:** a guest is only ever offered the exact time they asked for. When a booking is cancelled or moved, every waiting time it overlapped is checked, longest-waiting guest first, and one offer is made (#14417); before, only guests waiting for that booking's own start time were.
 4. **Notification channel:** SMS only, reusing the existing waitlist notifier (`waitlist-notifier.ts`).
 5. **Unseatable parties:** do not offer the waitlist to a party that no bookable table at the venue could ever seat.
 6. **Widget walk-in button:** the walk-in "Join waitlist" button stays for today only; future dates use time-based waitlist eligibility.
