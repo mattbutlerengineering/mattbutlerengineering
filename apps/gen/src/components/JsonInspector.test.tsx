@@ -64,6 +64,18 @@ describe("JsonInspector", () => {
     expect(key.closest("[class*=lineRow]")).toBe(value.closest("[class*=lineRow]"));
   });
 
+  it("marks a match that spans syntax tokens (#14672)", () => {
+    const { container } = render(
+      <JsonInspector rawLines={['{"variant":"primary"}']} isStreaming={false} />
+    );
+    fireEvent.change(screen.getByRole("textbox", { name: "Search JSON" }), {
+      target: { value: '"variant": "pri' },
+    });
+    const marked = Array.from(container.querySelectorAll("mark"), (m) => m.textContent).join("");
+    expect(screen.getByText("1 match")).toBeDefined();
+    expect(marked).toBe('"variant": "pri');
+  });
+
   // Browser audit #7463: two unlabeled <aside>s tripped axe landmark-unique.
   it("names its complementary landmark so it is distinct from the history panel", () => {
     render(<JsonInspector rawLines={[]} isStreaming={false} />);

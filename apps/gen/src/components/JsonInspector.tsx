@@ -16,31 +16,48 @@ export interface JsonInspectorProps {
 // Safe React-based syntax highlighting (no innerHTML, no third-party lib)
 // ---------------------------------------------------------------------------
 
-/**
- * Wrap occurrences of `search` within `text` in <mark> elements.
- * Returns an array of string and ReactNode fragments.
- */
-function wrapMatches(text: string, search: string, keyBase: number): ReactNode[] {
-  if (!search) return [text];
-
+/** Start offsets of the case-insensitive, non-overlapping matches of `search` in `text`. */
+function findMatches(text: string, search: string): number[] {
+  if (!search) return [];
   const lower = text.toLowerCase();
   const searchLower = search.toLowerCase();
+  const starts: number[] = [];
+  let pos = lower.indexOf(searchLower);
+  while (pos !== -1) {
+    starts.push(pos);
+    pos = lower.indexOf(searchLower, pos + search.length);
+  }
+  return starts;
+}
+
+/**
+ * Wrap the parts of `text` (the slice of a line starting at `offset`) that fall inside a match
+ * in <mark> elements. Matches are found on the whole line, so one that spans tokens is marked
+ * in each of them (#14672). Returns an array of string and ReactNode fragments.
+ */
+function wrapMatches(
+  text: string,
+  offset: number,
+  starts: readonly number[],
+  length: number,
+  keyBase: number
+): ReactNode[] {
   const parts: ReactNode[] = [];
   let cursor = 0;
-  let matchIdx = 0;
 
-  let pos = lower.indexOf(searchLower, cursor);
-  while (pos !== -1) {
-    if (pos > cursor) {
-      parts.push(text.slice(cursor, pos));
+  for (const start of starts) {
+    const from = Math.max(start - offset, 0);
+    const to = Math.min(start + length - offset, text.length);
+    if (from >= to) continue;
+    if (from > cursor) {
+      parts.push(text.slice(cursor, from));
     }
     parts.push(
-      <mark key={`m${keyBase}-${matchIdx++}`} className={styles.searchMatch}>
-        {text.slice(pos, pos + search.length)}
+      <mark key={`m${keyBase}-${from}`} className={styles.searchMatch}>
+        {text.slice(from, to)}
       </mark>
     );
-    cursor = pos + search.length;
-    pos = lower.indexOf(searchLower, cursor);
+    cursor = to;
   }
 
   if (cursor < text.length) {
@@ -66,12 +83,15 @@ function highlightJson(json: string, search: string): ReactNode[] {
   const parts: ReactNode[] = [];
   let lastIndex = 0;
   let keyIndex = 0;
+  const starts = findMatches(json, search);
+  const wrap = (text: string, offset: number, keyBase: number) =>
+    wrapMatches(text, offset, starts, search.length, keyBase);
 
   let match: RegExpExecArray | null;
   while ((match = TOKEN_REGEX.exec(json)) !== null) {
     if (match.index > lastIndex) {
       const gap = json.slice(lastIndex, match.index);
-      parts.push(...wrapMatches(gap, search, keyIndex++));
+      parts.push(...wrap(gap, lastIndex, keyIndex++));
     }
 
     const token = match[0];
@@ -94,11 +114,11 @@ function highlightJson(json: string, search: string): ReactNode[] {
       // token on its own line.
       parts.push(
         <Text as="span" key={keyIndex} className={className}>
-          {wrapMatches(token, search, keyIndex)}
+          {wrap(token, match.index, keyIndex)}
         </Text>
       );
     } else {
-      parts.push(...wrapMatches(token, search, keyIndex));
+      parts.push(...wrap(token, match.index, keyIndex));
     }
     keyIndex++;
 
@@ -106,7 +126,7 @@ function highlightJson(json: string, search: string): ReactNode[] {
   }
 
   if (lastIndex < json.length) {
-    parts.push(...wrapMatches(json.slice(lastIndex), search, keyIndex));
+    parts.push(...wrap(json.slice(lastIndex), lastIndex, keyIndex));
   }
 
   return parts;
@@ -129,22 +149,6 @@ function JsonInspectorLineImpl({ line, search }: JsonInspectorLineProps) {
 }
 
 const JsonInspectorLine = memo(JsonInspectorLineImpl);
-
-/**
- * Count case-insensitive occurrences of `search` in `text`.
- */
-function countMatches(text: string, search: string): number {
-  if (!search) return 0;
-  const lower = text.toLowerCase();
-  const searchLower = search.toLowerCase();
-  let count = 0;
-  let pos = lower.indexOf(searchLower);
-  while (pos !== -1) {
-    count++;
-    pos = lower.indexOf(searchLower, pos + search.length);
-  }
-  return count;
-}
 
 // ---------------------------------------------------------------------------
 // Component
@@ -213,7 +217,7 @@ export function JsonInspector({ rawLines, isStreaming, error = null }: JsonInspe
   /** Total search match count across all blocks. */
   const matchCount = useMemo(() => {
     if (!search) return 0;
-    return blocks.reduce((sum, b) => sum + countMatches(b.pretty, search), 0);
+    return blocks.reduce((sum, b) => sum + findMatches(b.pretty, search).length, 0);
   }, [blocks, search]);
 
   /** One real JSON document: the parsed lines as an array (non-JSON lines stay strings). */
