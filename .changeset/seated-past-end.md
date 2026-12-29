@@ -3,4 +3,4 @@
 "@mbe/hospitality": patch
 ---
 
-A party that stays past its booked end still shows as seated until its table is cleared, on the Timeline and in Group Tonight (#14828)
+A party that stays past its booked end still shows as seated until its table is cleared, on the Timeline and in Group Tonight, and the next party there is shown as still waiting, with the reason it cannot be seated yet (#14828)

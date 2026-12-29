@@ -154,6 +154,13 @@ describe("HostStandPanel", () => {
       expect(screen.queryByText("Late")).toBeNull();
     });
 
+    it("stays listed while the history shows another party at its table (#14828)", () => {
+      // Seated so late that the table was taken nearest to this booking's own start.
+      const staying = { ...partyBefore, seatedTableIds: ["t1"] };
+      lateAt("2026-12-15T17:59:00Z", "OCCUPIED", "2026-12-15T17:55:00Z", [staying]);
+      expect(screen.getByText("Late")).toBeTruthy();
+    });
+
     it("leaves the list after 45 minutes", () => {
       lateAt("2026-12-15T17:14:00Z", "AVAILABLE");
       expect(screen.queryByText("Late")).toBeNull();
@@ -243,7 +250,8 @@ describe("HostStandPanel", () => {
         <HostStandPanel now={NOW} waitlist={waitlist} reservations={reservations} />
       );
       expect(waitlistFilterCalls).toBe(1);
-      expect(reservationsFilterCalls).toBe(1);
+      // Once for who is seated, once for the arrivals.
+      expect(reservationsFilterCalls).toBe(2);
       // pickedEntryId changes; waitlist/reservations/now do not, so neither should recompute.
       rerender(
         <HostStandPanel
@@ -254,7 +262,7 @@ describe("HostStandPanel", () => {
         />
       );
       expect(waitlistFilterCalls).toBe(1);
-      expect(reservationsFilterCalls).toBe(1);
+      expect(reservationsFilterCalls).toBe(2);
     } finally {
       spy.mockRestore();
     }
