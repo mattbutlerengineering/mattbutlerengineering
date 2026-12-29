@@ -220,6 +220,9 @@
 }
 
 .groupMeta {
+  font-size: var(--rialto-text-sm);
+  font-weight: var(--rialto-weight-medium);
+  color: var(--rialto-text-secondary);
   font-variant-numeric: tabular-nums;
 }
 
@@ -246,6 +249,7 @@
 /* Below 1200px the start and end times stack, so the table fits beside the sidebar. */
 .timeStamp {
   white-space: nowrap;
+  font-size: var(--rialto-text-sm);
 }
 
 /* The arrival is what a host scans for; the end time is context. */
