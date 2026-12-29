@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import pg from "pg";
 import { prisma } from "./database.js";
 import { reservationService } from "./reservation.js";
+import { latestBookingLocale } from "./win-back-store.js";
 import { runWithVenueContext } from "./venue-context-store.js";
 import { waitlistService } from "./waitlist.js";
 
@@ -78,6 +79,53 @@ describe.skipIf(!DATABASE_URL)("seating a party from the waitlist (real Postgres
         data: { venueId, name: "Ana Ruiz", phone: "+12125550100" },
       });
       expect(await seat("+1 (212) 555-0100")).toMatchObject({ guestId: ana.id, locale: "es-MX" });
+    });
+  });
+
+  it("knows a guest's language from what they chose, not from English that staff never picked", async () => {
+    await inVenue(async () => {
+      const guest = await prisma.guest.create({
+        data: { venueId, name: "Luz", phone: "+12125550111" },
+      });
+      const table = await prisma.table.create({ data: { venueId, name: "T-luz", capacity: 4 } });
+      const book = (day: string, source: string | null, locale: string) =>
+        prisma.reservation.create({
+          data: {
+            venueId,
+            guestId: guest.id,
+            tableId: table.id,
+            partySize: 2,
+            date: new Date(day),
+            startTime: new Date(`${day}T18:00:00Z`),
+            endTime: new Date(`${day}T19:30:00Z`),
+            source,
+            locale,
+          },
+        });
+
+      await book("2027-01-01", "staff", "en-US");
+      expect(await latestBookingLocale(venueId, guest.id)).toBeUndefined();
+      await book("2027-01-02", "direct", "es-MX");
+      await book("2027-01-03", "staff", "en-US");
+      expect(await latestBookingLocale(venueId, guest.id)).toBe("es-MX");
+
+      const booked = await reservationService.createWithConflictCheck({
+        venueId,
+        tableId: table.id,
+        guestId: guest.id,
+        partySize: 2,
+        date: "2027-01-04",
+        startTime: "2027-01-04T18:00:00Z",
+        endTime: "2027-01-04T19:30:00Z",
+      });
+      if (!booked.success) throw new Error(JSON.stringify(booked.refusal));
+      const row = await prisma.reservation.findUniqueOrThrow({
+        where: { id: booked.reservation.id },
+      });
+      expect(row.locale).toBe("es-MX");
+
+      await book("2027-01-05", "direct", "en-US");
+      expect(await latestBookingLocale(venueId, guest.id)).toBe("en-US");
     });
   });
 

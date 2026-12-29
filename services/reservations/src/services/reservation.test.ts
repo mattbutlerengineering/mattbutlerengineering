@@ -871,6 +871,25 @@ describe("reservationService", () => {
       expect(assertBookable).toHaveBeenCalledTimes(1);
     });
 
+    it("writes to a known guest in the language of their earlier bookings (#14807)", async () => {
+      const tx = useSlotTxOnce(makePrismaReservation({ status: "PENDING" }));
+      vi.mocked(prisma.reservation.findFirst).mockResolvedValueOnce({ locale: "es-MX" } as never);
+
+      await reservationService.createWithConflictCheck({
+        date: "2026-05-05",
+        startTime: "2026-05-05T18:00:00Z",
+        endTime: "2026-05-05T19:30:00Z",
+        partySize: 2,
+        tableId: "table-1",
+        venueId: "venue-1",
+        guestId: "guest-1",
+      });
+
+      expect(tx.reservation.create).toHaveBeenCalledWith(
+        expect.objectContaining({ data: expect.objectContaining({ locale: "es-MX" }) })
+      );
+    });
+
     it("judges the slot on the phone channel and returns the gate's rejection", async () => {
       const rejection: GateRejection = { code: "soft-limit", limits: ["after_last_seating"] };
       vi.mocked(judgeBooking).mockResolvedValueOnce({ kind: "rejected", rejection });

@@ -6,6 +6,8 @@ import type { ReservationEvent } from "../services/events.js";
 import type { FastifyInstance } from "fastify";
 import type { VenueMembershipLookup } from "@mbe/auth/fastify";
 import { createMockJWTPayload } from "../test/mocks.js";
+import { resolveGuestLink } from "../services/guest-link.js";
+import { latestBookingLocale } from "../services/win-back-store.js";
 
 // Mock the waitlist service
 // Domain services are injected via buildApp({ services }) (issue #6772), so the
@@ -111,6 +113,14 @@ vi.mock("../services/guest.js", () => ({
     delete: vi.fn(),
     getSegments: vi.fn(),
   },
+}));
+
+vi.mock("../services/guest-link.js", () => ({
+  resolveGuestLink: vi.fn().mockResolvedValue({ ok: true, guestId: null }),
+}));
+vi.mock("../services/win-back-store.js", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  latestBookingLocale: vi.fn(),
 }));
 
 // Mock the floor plan service
@@ -300,6 +310,26 @@ describe("Waitlist Routes", () => {
         guestName: "Alice",
         guestPhone: "555-1234",
       });
+    });
+
+    it("writes to a known guest in the language of their bookings (#14807)", async () => {
+      vi.mocked(waitlistService.create).mockResolvedValue(mockEntry as never);
+      vi.mocked(resolveGuestLink).mockResolvedValueOnce({ ok: true, guestId: "guest-1" });
+      vi.mocked(latestBookingLocale).mockResolvedValueOnce("es-MX");
+      const payload = {
+        venueId: "venue-1",
+        partySize: 3,
+        guestName: "Alice",
+        guestPhone: "555-1234",
+      };
+
+      await app.inject({ method: "POST", url: WAITLIST_URL, headers: AUTH_HEADERS, payload });
+
+      expect(resolveGuestLink).toHaveBeenCalledWith(
+        expect.objectContaining({ venueId: "venue-1", guestPhone: "555-1234" })
+      );
+      expect(latestBookingLocale).toHaveBeenCalledWith("venue-1", "guest-1");
+      expect(waitlistService.create).toHaveBeenLastCalledWith({ ...payload, locale: "es-MX" });
     });
 
     it("passes optional guestEmail to service and returns it on wire", async () => {
