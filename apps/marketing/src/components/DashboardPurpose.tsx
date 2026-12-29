@@ -1,5 +1,6 @@
 import { Fragment } from "react";
 import { Text } from "@mattbutlerengineering/rialto";
+import styles from "./DashboardPurpose.module.css";
 
 type DashboardPath = "/metrics" | "/ai-health" | "/acmm";
 
@@ -24,7 +25,9 @@ export function DashboardPurpose({ current }: { current: DashboardPath }) {
       {others.map((d, i) => (
         <Fragment key={d.path}>
           {i > 0 && " and "}
-          <a href={d.path}>{d.label}</a>
+          <a href={d.path} className={styles.link}>
+            {d.label}
+          </a>
         </Fragment>
       ))}
       .
