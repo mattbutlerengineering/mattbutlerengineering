@@ -44,11 +44,22 @@ export function shellToggleResponse(url) {
 
 /** Tags that load an app's own code: its module scripts, preloads and same-origin styles. */
 const APP_CODE =
-  /<script\b[^>]*\btype="module"[^>]*>[\s\S]*?<\/script>|<link\b(?=[^>]*\brel="(?:modulepreload|stylesheet)")(?=[^>]*\bhref="\/)[^>]*>/g;
+  /<script\b[^>]*\btype="module"[^>]*>[\s\S]*?<\/script\b[^>]*>|<link\b(?=[^>]*\brel="(?:modulepreload|stylesheet)")(?=[^>]*\bhref="\/)[^>]*>/gi;
 const SHELL_HEAD_TAGS =
-  /<script\b[^>]*>[\s\S]*?<\/script>|<link\b[^>]*\brel="(?:modulepreload|stylesheet)"[^>]*>/g;
+  /<script\b[^>]*>[\s\S]*?<\/script\b[^>]*>|<link\b[^>]*\brel="(?:modulepreload|stylesheet)"[^>]*>/gi;
 // Anchored after </head> so "<body" written in a head comment is not taken for it.
-const BODY = /(?<=<\/head>[\s\S]*?)<body\b[^>]*>[\s\S]*<\/body>/;
+const BODY = /(?<=<\/head>[\s\S]*?)<body\b[^>]*>[\s\S]*<\/body>/i;
+
+/** Repeats until nothing matches, so removing one tag cannot leave another behind. */
+function withoutAppCode(html) {
+  let before;
+  let after = html;
+  do {
+    before = after;
+    after = before.replace(APP_CODE, "");
+  } while (after !== before);
+  return after;
+}
 
 export function composeShellDocument(appHtml, shellHtml) {
   const body = shellHtml.match(BODY)?.[0];
@@ -59,8 +70,7 @@ export function composeShellDocument(appHtml, shellHtml) {
     .filter((tag) => !tag.includes("data-font-stylesheet"))
     .join("\n");
   // Function replacements: page text may contain `$`, which a string would expand.
-  return appHtml
-    .replace(APP_CODE, "")
+  return withoutAppCode(appHtml)
     .replace("</head>", () => `${tags}\n</head>`)
     .replace(BODY, () => body);
 }

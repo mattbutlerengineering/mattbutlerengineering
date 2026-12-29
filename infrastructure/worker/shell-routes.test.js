@@ -85,6 +85,22 @@ describe("composeShellDocument", () => {
     expect(out).not.toContain("<title>Shell</title>");
   });
 
+  it("strips the app's code whatever the letter case or spacing of its tags", () => {
+    const loud = app
+      .replace('<script type="module"', '<SCRIPT TYPE="module"')
+      .replace('index.js"></script>', 'index.js"></SCRIPT >');
+    expect(loud).not.toBe(app);
+    expect(composeShellDocument(loud, shell)).not.toContain("/hospitality/assets/index.js");
+  });
+
+  it("leaves no module script behind when removing one forms another", () => {
+    const nested = app.replace(
+      "</head>",
+      '<scr<script type="module"></script>ipt type="module" src="/x.js"></script></head>'
+    );
+    expect(composeShellDocument(nested, shell)).not.toContain('src="/x.js"');
+  });
+
   it("returns null when the shell page is not a shell page", () => {
     expect(composeShellDocument(app, "<html><head></head><body>oops</body></html>")).toBeNull();
   });
