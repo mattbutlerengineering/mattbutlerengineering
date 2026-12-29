@@ -57,7 +57,8 @@ describe("GuestEmailsSettingsCard (#13791)", () => {
 
   it("says which bookings get reminders instead of promising them for all (#13925)", () => {
     render(<GuestEmailsSettingsCard />);
-    expect(screen.getByText(/booking widget or by staff don't get reminders yet/)).toBeDefined();
+    expect(screen.getByText(/book in your booking widget get a reminder 24 hours/)).toBeDefined();
+    expect(screen.getByText(/made by staff don't get them yet/)).toBeDefined();
     expect(screen.getByText(/phone-only guests get none/)).toBeDefined();
   });
 

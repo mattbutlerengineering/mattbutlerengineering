@@ -109,6 +109,12 @@ async function compose({
       return venueAnswerEmail(to, details, "declined", proposal.declineNote);
     }
 
+    if (emailKind === "changes-requested") {
+      const to = ownerAddress(venue);
+      if (proposal.status !== "CHANGES_REQUESTED" || !to) return null;
+      return venueAnswerEmail(to, details, "asked for changes to", proposal.declineNote);
+    }
+
     if (proposal.status !== "ACCEPTED") return null;
     if (emailKind === "accepted") {
       const to = ownerAddress(venue);
@@ -151,7 +157,10 @@ export function createBigTableEmailJobs(mailer: BigTableMailer): BigTableEmailJo
       const mail = await compose(payload);
       if (!mail) return;
       // The provider drops a repeat of this key, so a retry after a lost receipt sends once.
-      await deliver({ ...mail, idempotencyKey: bigTableJobId(payload.emailKind, payload.id) });
+      await deliver({
+        ...mail,
+        idempotencyKey: bigTableJobId(payload.emailKind, payload.id, payload.round),
+      });
     },
 
     async sendEventReminder(reservation, venueSettings, kind) {

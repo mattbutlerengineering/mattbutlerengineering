@@ -47,7 +47,11 @@ export type AcceptOutcome =
     };
 
 export type DeclineOutcome =
-  { kind: "missing" } | { kind: "expired" } | { kind: "conflict" } | { kind: "declined" };
+  | { kind: "missing" }
+  | { kind: "expired" }
+  | { kind: "conflict" }
+  | { kind: "declined" }
+  | { kind: "changes_requested" };
 
 export interface AcceptDeps {
   payments: PaymentsPort;
@@ -536,13 +540,14 @@ export async function acceptProposal(
 
 /**
  * Guest declines or requests changes on a sent proposal (#12878). Token-scoped: releases any
- * live pending holds, marks both the proposal and its request DECLINED, and records the optional
- * guest note for the venue operator.
+ * live pending holds, marks both the proposal and its request DECLINED (or CHANGES_REQUESTED), and
+ * records the optional guest note for the venue operator.
  */
 export async function declineProposal(
   token: string,
   note?: string,
-  now: Date = new Date()
+  now: Date = new Date(),
+  { requestChanges = false }: { requestChanges?: boolean } = {}
 ): Promise<DeclineOutcome> {
   if (!TOKEN_PATTERN.test(token)) return { kind: "missing" };
   const tokenHash = hashProposalToken(token);
@@ -560,6 +565,7 @@ export async function declineProposal(
     });
 
     if (proposal.status === "DECLINED") return { kind: "declined" };
+    if (proposal.status === "CHANGES_REQUESTED") return { kind: "changes_requested" };
     if (proposal.status === "ACCEPTED") return { kind: "conflict" };
     if (proposal.status !== "SENT" || (await answerClosed(tx, venueId, proposal, now))) {
       return { kind: "expired" };
@@ -570,18 +576,25 @@ export async function declineProposal(
     }
 
     const trimmedNote = note?.trim();
+    const status = requestChanges ? "CHANGES_REQUESTED" : "DECLINED";
     await tx.eventProposal.update({
       where: { id: proposal.id },
       data: {
-        status: "DECLINED",
+        status,
         eventId: null,
         declineNote: trimmedNote ? trimmedNote : null,
       },
     });
     await tx.eventRequest.update({
       where: { id: proposal.requestId },
-      data: { status: "DECLINED" },
+      data: { status },
     });
+    if (requestChanges) {
+      // A revision reuses this row, so each link's answer needs its own job.
+      const round = tokenHash.slice(0, 12);
+      afterCommit = await stageBigTableEmail(tx, "changes-requested", venueId, proposal.id, round);
+      return { kind: "changes_requested" };
+    }
     afterCommit = await stageBigTableEmail(tx, "declined", venueId, proposal.id);
     return { kind: "declined" };
   });

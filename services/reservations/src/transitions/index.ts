@@ -76,6 +76,7 @@ export interface ReservationTransitionsDeps {
     venueId: string;
     serviceDate: string;
     startTime: string;
+    endTime: string;
   }) => Promise<void>;
   /**
    * Called best-effort after a cancellation commits (inside `cancelReservationWithDeposit`, #12877)
@@ -205,6 +206,7 @@ export function createReservationTransitions(
         venueId: left.venueId,
         serviceDate: left.date,
         startTime: left.startTime,
+        endTime: left.endTime,
       });
     } catch (err) {
       logger.error(
@@ -275,6 +277,7 @@ export function createReservationTransitions(
             updated: result.reservation,
             manageToken: options.manageToken,
             initiator: options.initiator,
+            ...(result.eventContinues && { eventContinues: true }),
           },
           reservation.venueId
         );

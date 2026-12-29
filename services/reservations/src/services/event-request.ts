@@ -163,7 +163,7 @@ export const eventRequestService = {
   async pipeline(venueId: string): Promise<EventPipelineSummary> {
     return inVenueTransaction(prisma, venueId, async (tx) => {
       const rows = await tx.eventRequest.findMany({
-        where: { venueId, status: { in: ["NEW", "PROPOSED", "ACCEPTED"] } },
+        where: { venueId, status: { in: ["NEW", "PROPOSED", "CHANGES_REQUESTED", "ACCEPTED"] } },
         select: {
           status: true,
           partySize: true,
@@ -192,7 +192,7 @@ export const eventRequestService = {
         if (row.status === "NEW") {
           summary.newCount += 1;
           summary.newRevenueCents += revenue;
-        } else if (row.status === "PROPOSED") {
+        } else if (row.status === "PROPOSED" || row.status === "CHANGES_REQUESTED") {
           summary.proposedCount += 1;
           summary.proposedRevenueCents += revenue;
         } else if (row.status === "ACCEPTED") {
@@ -225,7 +225,7 @@ export const eventRequestService = {
         if (current.status === "DECLINED") return { ok: true, request: toWire(current) };
 
         const openProposals = await tx.eventProposal.findMany({
-          where: { venueId, requestId: id, status: { in: ["DRAFT", "SENT"] } },
+          where: { venueId, requestId: id, status: { in: ["DRAFT", "SENT", "CHANGES_REQUESTED"] } },
           select: { id: true, eventId: true },
         });
         const eventIds = openProposals
@@ -237,7 +237,7 @@ export const eventRequestService = {
 
         if (openProposals.length > 0) {
           await tx.eventProposal.updateMany({
-            where: { venueId, requestId: id, status: { in: ["DRAFT", "SENT"] } },
+            where: { venueId, requestId: id, id: { in: openProposals.map((p) => p.id) } },
             data: { status: "DECLINED", eventId: null },
           });
         }

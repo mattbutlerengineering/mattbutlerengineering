@@ -4,13 +4,8 @@ import { useParams } from "react-router";
 import { useTranslation } from "react-i18next";
 import { Alert, Button, Card, EmptyState, Stack, Text } from "@mattbutlerengineering/rialto";
 import type { FloorPlan, FloorPlanLayout, Table, TableShapeMetadata } from "@mbe/types";
-import {
-  ApiClientError,
-  type ProposalAcceptResult,
-  type ProposalData,
-  type ProposalDeclineResult,
-} from "@mbe/api-client";
-import { ProposalAccept } from "./ProposalAccept.js";
+import { ApiClientError, type ProposalAcceptResult, type ProposalData } from "@mbe/api-client";
+import { ProposalAccept, type ProposalAcceptProps } from "./ProposalAccept.js";
 import { usePublicApiClient } from "../hooks/usePublicApiClient.js";
 import { useDocumentTitle } from "../hooks/useDocumentTitle.js";
 import { PageHeader } from "../components/PageHeader.js";
@@ -288,7 +283,7 @@ function ProposalPageContent() {
               money={money}
               dateLabel={formatLongDateWithYear(data.date, i18n.language)}
               onAccept={() => api.reservations.acceptProposal(token)}
-              onDecline={(note) => api.reservations.declineProposal(token, note)}
+              onDecline={(note, options) => api.reservations.declineProposal(token, note, options)}
               onSettled={settle}
               onDeclined={reloadWithoutPolling}
             />
@@ -334,7 +329,7 @@ function ProposalOutcome({
   money: (cents: number) => string;
   dateLabel: string;
   onAccept: () => Promise<ProposalAcceptResult>;
-  onDecline: (note?: string) => Promise<ProposalDeclineResult>;
+  onDecline: NonNullable<ProposalAcceptProps["onDecline"]>;
   onSettled: () => void;
   onDeclined: () => void;
 }) {
@@ -372,6 +367,13 @@ function ProposalOutcome({
     return (
       <Alert variant="warning" title={t("proposalPage.expiredHeading")}>
         {t("proposalPage.expiredDescription")}
+      </Alert>
+    );
+  }
+  if (data.status === "CHANGES_REQUESTED") {
+    return (
+      <Alert variant="info" title={t("proposalPage.changesRequestedHeading")}>
+        {t("proposalPage.changesRequestedDescription")}
       </Alert>
     );
   }
