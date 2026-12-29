@@ -4948,6 +4948,7 @@
       "services": "Servicios ese día",
       "serviceName": "Servicio",
       "partySize": "Tamaño del grupo",
+      "minPartySize": "Grupo más pequeño",
       "maxPartySize": "Grupo más grande",
       "minute": "Hora",
       "opensAt": "Abre",

@@ -4831,6 +4831,7 @@
       "services": "Services that day",
       "serviceName": "Service",
       "partySize": "Party size",
+      "minPartySize": "Smallest party",
       "maxPartySize": "Largest party",
       "minute": "Time",
       "opensAt": "Opens",
