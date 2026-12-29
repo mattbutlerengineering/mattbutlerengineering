@@ -2,15 +2,16 @@ import { useState, useCallback, useEffect, useMemo, useRef } from "react";
 import { Elements, PaymentElement, useStripe, useElements } from "@stripe/react-stripe-js";
 // "/pure" does not inject js.stripe.com on import; only loadStripe() does, at the payment step.
 import { loadStripe } from "@stripe/stripe-js/pure";
-import type { Stripe, StripeElementsOptions } from "@stripe/stripe-js";
+import type { Stripe, StripeElementLocale, StripeElementsOptions } from "@stripe/stripe-js";
 import type { createApiClient } from "@mbe/api-client";
 import { Button, Alert, Text } from "@mattbutlerengineering/rialto";
 import type { DepositConfig, DepositIntentType } from "@mbe/types";
 import { quoteDeposit } from "@mbe/cancellation-policy";
+import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
 import { useVenueFormat } from "../../hooks/useVenueFormat.js";
 import { useDepositCancellationTerms } from "./formatDepositCancellationTerms.js";
-import { describeApiError } from "../../lib/describe-api-error.js";
+import { describeGuestApiError } from "../../lib/describe-api-error.js";
 import { buildStripeAppearance } from "../../lib/stripe-card-style.js";
 import styles from "./PaymentStep.module.css";
 
@@ -121,7 +122,7 @@ function PaymentForm({
         }
       }
     } catch (err) {
-      onError(describeApiError(err, t).detail);
+      onError(describeGuestApiError(err, t).detail);
     } finally {
       submittingRef.current = false;
       setIsProcessing(false);
@@ -171,6 +172,22 @@ function PaymentForm({
   );
 }
 
+/** Stripe has no es-MX, and would follow the browser's language if not told. */
+function toStripeLocale(language: string): StripeElementLocale {
+  if (language.startsWith("es")) return "es-419";
+  if (language.startsWith("fr")) return "fr-CA";
+  return "en";
+}
+
+/** Why the server would not take a deposit. The shared sentences talk about times and forms. */
+function depositRefusal(error: unknown, t: TFunction): string {
+  const { category, detail } = describeGuestApiError(error, t);
+  if (category === "conflict") return t("bookingWidget.payment.depositExists");
+  if (category === "validationError") return t("bookingWidget.payment.depositNotNeeded");
+  if (category === "notFound") return t("bookingWidget.errors.holdExpired");
+  return detail;
+}
+
 interface ResolvedIntent {
   clientSecret: string;
   intentType: DepositIntentType;
@@ -195,7 +212,6 @@ export function PaymentStep({
   finalizing = false,
   finalizeError = null,
 }: PaymentStepProps) {
-  const [stripePromise] = useState<Promise<Stripe | null>>(() => loadStripe(stripePublishableKey));
   const [containerEl, setContainerEl] = useState<HTMLDivElement | null>(null);
   const [fetchState, setFetchState] = useState<{
     key: string;
@@ -207,7 +223,13 @@ export function PaymentStep({
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [retryToken, setRetryToken] = useState(0);
 
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const stripeLocale = toStripeLocale(i18n.language);
+  // The locale here words card refusals; the one in `elementsOptions` words the card form and
+  // follows a later language change.
+  const [stripePromise] = useState<Promise<Stripe | null>>(() =>
+    loadStripe(stripePublishableKey, { locale: stripeLocale })
+  );
   const amountCents = quoteDeposit(depositConfig, partySize);
   const currency = depositConfig.currency ?? "usd";
   const { formatMoney } = useVenueFormat({ ianaTimezone: "", currencyCode: currency });
@@ -272,7 +294,7 @@ export function PaymentStep({
           inFlightRef.current = null;
         }
         if (cancelled) return;
-        setFetchState({ key: requestKey, error: describeApiError(err, tRef.current).detail });
+        setFetchState({ key: requestKey, error: depositRefusal(err, tRef.current) });
       });
 
     return () => {
@@ -299,8 +321,9 @@ export function PaymentStep({
 
   const appearance = useMemo(() => buildStripeAppearance(containerEl), [containerEl]);
   const elementsOptions: StripeElementsOptions | undefined = useMemo(
-    () => (intent ? { clientSecret: intent.clientSecret, appearance } : undefined),
-    [intent, appearance]
+    () =>
+      intent ? { clientSecret: intent.clientSecret, appearance, locale: stripeLocale } : undefined,
+    [intent, appearance, stripeLocale]
   );
 
   const busy = isProcessing || finalizing;

@@ -1,11 +1,13 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, fireEvent, waitFor, act } from "@testing-library/react";
 import React from "react";
 import { ApiClientError } from "@mbe/api-client";
 import { PaymentStep } from "./PaymentStep.js";
 import type { BookingWidgetApiClient } from "./PaymentStep.js";
 import type { DepositConfig } from "@mbe/types";
-import { ERROR_COPY } from "../../lib/describe-api-error.js";
+import enUS from "../../i18n/catalogs/en-US.json";
+import frCA from "../../i18n/catalogs/fr-CA.json";
+import { localeRuntime } from "../../i18n/runtime.js";
 
 const capturedElementsOptions = vi.hoisted(() => ({ current: null as unknown }));
 
@@ -174,7 +176,65 @@ describe("PaymentStep", () => {
     const { loadStripe } = await import("@stripe/stripe-js/pure");
     render(<PaymentStep {...defaultProps} />);
     await waitFor(() => expect(screen.getByTestId("payment-element")).toBeDefined());
-    expect(loadStripe).toHaveBeenCalledWith("pk_test_key");
+    expect(loadStripe).toHaveBeenCalledWith("pk_test_key", { locale: "en" });
+  });
+
+  describe("in the language the guest picked (#14800)", () => {
+    afterEach(async () => {
+      await act(async () => {
+        await localeRuntime.changeLocale("en-US");
+      });
+    });
+
+    it.each([
+      [409, frCA.bookingWidget.payment.depositExists],
+      [422, frCA.bookingWidget.payment.depositNotNeeded],
+      [404, frCA.bookingWidget.errors.holdExpired],
+      [502, frCA.guestApiError.serverError],
+    ])("words a %i from the deposit request in French", async (status, sentence) => {
+      await localeRuntime.changeLocale("fr-CA");
+      mockApi.publicVenue.depositIntent.mockRejectedValueOnce(
+        new ApiClientError(
+          { type: "about:blank", title: "Refused", status, detail: "Our own English sentence." },
+          "POST",
+          "/public/v1/venues/test-venue/deposits/intent"
+        )
+      );
+
+      render(<PaymentStep {...defaultProps} />);
+
+      expect(await screen.findByText(sentence)).toBeDefined();
+      expect(screen.queryByText(/our own english/i)).toBeNull();
+    });
+
+    it("words a failed card confirmation for a guest, not for staff", async () => {
+      const { useStripe, useElements } = await import("@stripe/react-stripe-js");
+      vi.mocked(useStripe).mockReturnValue({
+        confirmPayment: vi.fn().mockRejectedValue(new TypeError("Failed to fetch")),
+      } as never);
+      vi.mocked(useElements).mockReturnValue({} as never);
+
+      render(<PaymentStep {...defaultProps} />);
+      await waitFor(() => expect(screen.getByTestId("payment-element")).toBeDefined());
+      fireEvent.click(screen.getByTestId("pay-button"));
+
+      expect(await screen.findByText(enUS.guestApiError.network)).toBeDefined();
+    });
+
+    it.each([
+      ["en-US", "en"],
+      ["es-MX", "es-419"],
+      ["fr-CA", "fr-CA"],
+    ] as const)("asks Stripe for %s card messages as %s", async (language, locale) => {
+      const { loadStripe } = await import("@stripe/stripe-js/pure");
+      await localeRuntime.changeLocale(language);
+
+      render(<PaymentStep {...defaultProps} />);
+      await waitFor(() => expect(screen.getByTestId("payment-element")).toBeDefined());
+
+      expect(loadStripe).toHaveBeenCalledWith("pk_test_key", { locale });
+      expect(capturedElementsOptions.current).toMatchObject({ locale });
+    });
   });
 
   it("renders Stripe Elements with clientSecret and PaymentElement (#12870)", async () => {
@@ -412,7 +472,7 @@ describe("PaymentStep", () => {
 
     await waitFor(() => {
       expect(screen.getByTestId("alert")).toBeDefined();
-      expect(screen.getByText(ERROR_COPY.serverError.detail)).toBeDefined();
+      expect(screen.getByText(enUS.guestApiError.serverError)).toBeDefined();
     });
     expect(screen.queryByText(/POST .* failed/i)).toBeNull();
   });

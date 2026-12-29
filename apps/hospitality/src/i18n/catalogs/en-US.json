@@ -2047,6 +2047,8 @@
       "authorize": "Authorize {{amount}}",
       "saveCard": "Save Payment Method",
       "cancel": "Cancel",
+      "depositExists": "There is already a deposit for this booking. Contact the venue before you pay again.",
+      "depositNotNeeded": "This booking no longer needs a deposit. Go back, check your details and continue.",
       "errorTitle": "Payment didn't go through",
       "sessionExpired": "Your booking session has expired. Please start your booking again.",
       "failed": "Payment failed"
