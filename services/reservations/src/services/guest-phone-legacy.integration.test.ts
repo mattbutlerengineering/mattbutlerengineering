@@ -145,6 +145,30 @@ describe.skipIf(!DATABASE_URL)("a phone stored in an old format (real Postgres)"
       }
     });
 
+    it("still finds a guest by email when their phone now matches another profile", async () => {
+      const byEmail = await inVenue(() =>
+        prisma.guest.create({
+          data: { venueId, name: "Hal Roe", email: "hal@example.com", phone: "5554000004" },
+        })
+      );
+      await inVenue(() =>
+        prisma.guest.create({ data: { venueId, name: "Hal", phone: "+15554000004" } })
+      );
+      const found = await inVenue(() =>
+        guestService.findOrCreate(venueId, {
+          name: "Hal Roe",
+          email: "hal@example.com",
+          phone: "(555) 400-0004",
+          dietaryRestrictions: ["vegan"],
+        })
+      );
+      expect(found).toMatchObject({
+        id: byEmail.id,
+        phone: "5554000004",
+        dietaryRestrictions: ["vegan"],
+      });
+    });
+
     it("keeps the same local number in another country apart", async () => {
       await inVenue(() =>
         guestService.findOrCreate(venueId, { name: "Gus Lee", phone: "5554000003" })

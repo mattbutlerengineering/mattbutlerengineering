@@ -219,7 +219,13 @@ async function mergeGuestRecord(
   };
   const updateData = buildGuestUpdateData(snapshot, data);
   if (Object.keys(updateData).length > 0) {
-    const updated = await prisma.guest.update({ where: { id: existing.id }, data: updateData });
+    const update = (changes: typeof updateData) =>
+      prisma.guest.update({ where: { id: existing.id }, data: changes });
+    const updated = await update(updateData).catch((err: unknown) => {
+      // Another guest here already has this phone, such as a partner: each keeps their own.
+      if (updateData.phone === undefined || !isPrismaUniqueViolation(err)) throw err;
+      return update({ ...updateData, phone: undefined });
+    });
     return mapPrismaGuest(updated);
   }
   return mapPrismaGuest(existing as Parameters<typeof mapPrismaGuest>[0]);
