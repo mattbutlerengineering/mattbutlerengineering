@@ -267,6 +267,23 @@ describe("usePlaygroundSession", () => {
       expect(result.current.activeSpecId).toBe("new-id");
     });
 
+    it("keeps the base on screen when the row picked mid-stream is deleted", () => {
+      specsApiState = {
+        specs: [makeStoredSpec({ id: "parent", spec: BASE }), makeStoredSpec({ id: "other" })],
+        isLoading: false,
+      };
+      const { result, rerender } = setup();
+      act(() => result.current.selectHistory("parent"));
+      act(() => result.current.refineNode("card", "grid"));
+      genStreamState = { ...genStreamState, isStreaming: true, spec: REPLACEMENT };
+      rerender();
+      act(() => result.current.selectHistory("other"));
+
+      act(() => result.current.deleteSpec("other"));
+
+      expect(result.current.displaySpec).toEqual(BASE);
+    });
+
     it("saves the node refinement as a diff on the active entry", async () => {
       specsApiState = {
         specs: [makeStoredSpec({ id: "parent", spec: BASE })],
@@ -1469,6 +1486,37 @@ describe("usePlaygroundSession", () => {
       act(() => result.current.deleteSpec("s2"));
 
       expect(result.current.activeSpecId).toBe("s1");
+    });
+  });
+
+  describe("deleting a row picked mid-generation", () => {
+    beforeEach(() => {
+      specsApiState = { specs: [makeStoredSpec({ id: "held" })], isLoading: false };
+      genStreamState = { ...genStreamState, isStreaming: true };
+    });
+
+    it("stops offering Share for it once the run has finished", () => {
+      const { result, rerender } = renderHook(() => usePlaygroundSession());
+      act(() => result.current.selectHistory("held"));
+      genStreamState = { ...genStreamState, isStreaming: false };
+      rerender();
+
+      act(() => result.current.deleteSpec("held"));
+
+      expect(result.current.activeSpecId).toBeNull();
+    });
+
+    it("lets the still-running generation take the selection when it lands", async () => {
+      const { result, rerender } = renderHook(() => usePlaygroundSession());
+      act(() => result.current.selectHistory("held"));
+      act(() => result.current.deleteSpec("held"));
+      expect(result.current.activeSpecId).toBeNull();
+
+      await act(async () => capturedOnComplete?.({ root: "a", elements: {} } as never, []));
+      genStreamState = { ...genStreamState, isStreaming: false };
+      rerender();
+
+      expect(result.current.activeSpecId).toBe("new-id");
     });
   });
 

@@ -651,6 +651,14 @@ export function usePlaygroundSession(options?: UsePlaygroundSessionOptions): Pla
     (id: string) => {
       void deleteSpec(id);
       if (activeId === id) setActiveId(null);
+      // A row picked mid-stream is also held; release it, or Share keeps
+      // offering a link to the deleted spec.
+      if (heldIdRef.current === id) {
+        heldIdRef.current = null;
+        setHeldId(null);
+        // A node refine still in flight streams only a subtree: show its base.
+        if (nodeRefineRef.current) setPinnedSpec(nodeRefineRef.current.base);
+      }
     },
     [deleteSpec, activeId]
   );
