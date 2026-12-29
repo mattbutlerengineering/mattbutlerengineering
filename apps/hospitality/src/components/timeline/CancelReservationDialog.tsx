@@ -19,6 +19,8 @@ interface CancelReservationDialogProps {
   onClose: () => void;
   /** Fee quote (evaluated fee + display label). When provided, shows the fee before confirm. */
   quote?: CancellationQuote | null;
+  /** One table of a Big Table event: the deposit covers the event, so no fee is quoted (#14702). */
+  isEventTable?: boolean;
   /** `guest` (manage-reservation page) hides the staff reason select and records `guest_cancelled`. */
   variant?: "staff" | "guest";
 }
@@ -42,6 +44,7 @@ export function CancelReservationDialog({
   onConfirm,
   onClose,
   quote,
+  isEventTable = false,
   variant = "staff",
 }: CancelReservationDialogProps) {
   const { t } = useTranslation();
@@ -112,7 +115,13 @@ export function CancelReservationDialog({
           />
         </Text>
 
-        {quote && (
+        {isEventTable && (
+          <div className={styles.feeBanner}>
+            <Text variant="caption">{t("timeline.cancel.eventTable")}</Text>
+          </div>
+        )}
+
+        {quote && !isEventTable && (
           <div
             className={`${styles.feeBanner} ${quote.fee.feeType !== "none" ? styles.feeBannerWarning : ""}`}
             data-testid="cancellation-fee-banner"

@@ -1330,6 +1330,7 @@
     "cancel": {
       "title": "Cancelar reservación",
       "intro": "Cancelando la reservación de <guest/>",
+      "eventTable": "Esta mesa es parte de un evento. Si hay un depósito, se queda con el evento mientras tenga otras mesas y se liquida al cancelar la última.",
       "reasonLabel": "Motivo",
       "reasons": {
         "guestCancelled": "Canceló el invitado",

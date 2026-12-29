@@ -300,6 +300,22 @@ describe("CancelReservationDialog", () => {
       currency: "usd",
     };
 
+    it("says what happens to the event's deposit instead of quoting a refund (#14702)", () => {
+      const quote: CancellationQuote = {
+        fee: {
+          feeType: "none",
+          feeAmountCents: 0,
+          refundAmountCents: 5000,
+          depositAction: "refund_full",
+        },
+        label: "No cancellation fee — full refund of $50.00",
+        currency: "usd",
+      };
+      render(<CancelReservationDialog {...defaultProps} quote={quote} isEventTable />);
+      expect(screen.getByText(enUS.timeline.cancel.eventTable)).toBeDefined();
+      expect(screen.queryByText(/full refund/)).toBeNull();
+    });
+
     it("shows the free-cancellation label", () => {
       render(<CancelReservationDialog {...defaultProps} quote={freeQuote} />);
       expect(screen.getByText(/no cancellation fee/i)).toBeDefined();

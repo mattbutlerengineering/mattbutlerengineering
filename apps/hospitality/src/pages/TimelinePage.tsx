@@ -260,12 +260,15 @@ function LiveTimelinePage() {
   // Derive the cancellation quote (fee + label) from the venue policy and the
   // selected reservation's time — one source for both the dialog display and
   // the executed cancel mutation.
-  const { quote: cancellationQuote } = useCancellationQuote({
+  // An event's deposit covers all its tables, so the venue policy says nothing about one of them.
+  const isEventTable = selectedReservation?.source === "event_proposal";
+  const { quote: policyQuote } = useCancellationQuote({
     slug: selectedVenue?.slug,
     reservationTime: selectedReservation ? new Date(selectedReservation.startTime) : undefined,
     partySize: selectedReservation?.partySize,
     currency: selectedVenue?.currencyCode?.toLowerCase(),
   });
+  const cancellationQuote = isEventTable ? null : policyQuote;
 
   const tableName = (tableId: string): string | undefined =>
     tables.find((table) => table.id === tableId)?.name;
@@ -870,6 +873,7 @@ function LiveTimelinePage() {
           onConfirm={handleCancel}
           onClose={() => dismissConfirmDialog(setShowCancelDialog, selectedReservation)}
           quote={cancellationQuote}
+          isEventTable={isEventTable}
         />
       )}
       {showNoShowDialog && selectedReservation && (

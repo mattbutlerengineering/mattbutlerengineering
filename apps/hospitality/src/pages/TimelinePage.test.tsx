@@ -11,6 +11,7 @@ import { SHEET_BLOCK_SIZE } from "../components/timeline/sheet-size.js";
 import { useVenue } from "../contexts/VenueContext.js";
 import type { VenueContextValue } from "../contexts/VenueContext.js";
 import { useGuestSignals, useSSEStatus } from "../hooks/useSSESync.js";
+import { useCancellationQuote, type CancellationQuote } from "../hooks/useCancellationQuote.js";
 import { useTimelineData } from "../hooks/useTimelineData.js";
 import { useStaffTonight } from "../hooks/useStaffTonight.js";
 import { useTables } from "../hooks/useTables.js";
@@ -1163,6 +1164,39 @@ describe("TimelinePage", () => {
           quote: null,
         });
       });
+    });
+
+    it("quotes no policy refund for one table of an event (#14702)", async () => {
+      const cancelReservation = vi.fn().mockResolvedValue(undefined);
+      const data = makeTimelineData({ cancelReservation });
+      vi.mocked(useTimelineData).mockReturnValue({
+        ...data,
+        reservations: data.reservations.map((r) => ({ ...r, source: "event_proposal" as const })),
+      });
+      const quote = { label: "full refund", currency: "usd" } as CancellationQuote;
+      vi.mocked(useCancellationQuote).mockReturnValue({ quote, isLoading: false });
+
+      renderPage();
+      await waitFor(() => {
+        expect(screen.getByTestId("res-r1")).toBeDefined();
+      });
+      fireEvent.click(screen.getByTestId("res-r1"));
+      await waitFor(() => {
+        expect(screen.getByText("Cancel Reservation")).toBeDefined();
+      });
+      fireEvent.click(screen.getByText("Cancel Reservation"));
+      await waitFor(() => {
+        expect(screen.getByTestId("cancel-dialog")).toBeDefined();
+      });
+      fireEvent.click(screen.getByTestId("cancel-confirm"));
+      await waitFor(() => {
+        expect(cancelReservation).toHaveBeenCalledWith("r1", {
+          reason: "no_show",
+          note: "test note",
+          quote: null,
+        });
+      });
+      vi.mocked(useCancellationQuote).mockReturnValue({ quote: null, isLoading: false });
     });
 
     it("closes cancel dialog without cancelling", async () => {
