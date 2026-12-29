@@ -69,7 +69,8 @@ const toMs = (t: Instant): number => (t instanceof Date ? t.getTime() : Date.par
 /**
  * Real data has no "arrived" or "seated" column. A reservation is `seated` when its table is
  * OCCUPIED and its start time has passed (conservative: an overstaying party and a later
- * booking on the same table both read as seated, so neither is ever proposed for a move).
+ * booking on the same table both read as seated, so neither is ever proposed for a move). One past
+ * its end whose table is not in use is `done`, even if nobody marked it completed (#14832).
  */
 function phaseOf(
   r: LiveReservation,
@@ -82,6 +83,7 @@ function phaseOf(
   if (toMs(r.startTime) <= nowMs && tableIds.some((id) => byId.get(id)?.status === "OCCUPIED")) {
     return "seated";
   }
+  if (toMs(r.endTime) <= nowMs) return "done";
   return arrived.has(r.id) ? "arrived" : "booked";
 }
 
