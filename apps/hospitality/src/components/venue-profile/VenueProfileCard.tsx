@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
 import {
@@ -17,7 +17,7 @@ import { VENUE_DESCRIPTION_MAX_LENGTH } from "@mbe/types/schemas";
 import { useVenue } from "../../contexts/VenueContext.js";
 import { useUpdateVenue } from "../../hooks/useVenues.js";
 import { useIsManager } from "../../hooks/useIsManager.js";
-import { describeApiError } from "../../lib/describe-api-error.js";
+import { useVenueSave } from "../../hooks/useVenueSave.js";
 import {
   parseVenueProfileForm,
   toVenueProfileForm,
@@ -43,8 +43,6 @@ const ERROR_KEYS = {
   invalid: "settings.profile.errorInvalid",
   tooLong: "settings.profile.errorTooLong",
 } as const satisfies Record<VenueProfileFieldError, string>;
-
-type SavePhase = "idle" | "saving" | "invalid" | "failed";
 
 /* ── Helpers ────────────────────────────────── */
 
@@ -123,9 +121,8 @@ export function VenueProfileCard() {
     toVenueProfileForm(selectedVenue?.settings?.profile)
   );
   const [errors, setErrors] = useState<VenueProfileFormErrors>({});
-  const [phase, setPhase] = useState<SavePhase>("idle");
-  const [saveError, setSaveError] = useState<string | null>(null);
-  const savingRef = useRef(false);
+  const [isInvalid, setIsInvalid] = useState(false);
+  const { isSaving, saveError, save, clearError } = useVenueSave(selectedVenueId);
 
   // Re-seed during render when the venue switches while this card stays
   // mounted — React's documented reset-on-prop-change pattern, and the one
@@ -135,47 +132,44 @@ export function VenueProfileCard() {
     setSeededVenueId(selectedVenueId);
     setForm(toVenueProfileForm(selectedVenue?.settings?.profile));
     setErrors({});
-    setPhase("idle");
-    setSaveError(null);
+    setIsInvalid(false);
   }
+
+  const clearAlerts = () => {
+    setIsInvalid(false);
+    clearError();
+  };
 
   const handleChange = (field: VenueProfileTextField, value: string) => {
     setForm((current) => ({ ...current, [field]: value }));
     setErrors((current) => ({ ...current, [field]: undefined }));
-    setPhase("idle");
+    clearAlerts();
   };
 
   const handleSave = async () => {
-    if (!selectedVenueId || savingRef.current) return;
+    if (!selectedVenueId) return;
 
     const result = parseVenueProfileForm(form);
     if (!result.ok) {
       setErrors(result.errors);
-      setPhase("invalid");
+      setIsInvalid(true);
+      clearError();
       return;
     }
 
-    savingRef.current = true;
     setErrors({});
-    setPhase("saving");
-    setSaveError(null);
-    try {
-      await updateVenueMutation.mutateAsync({
+    setIsInvalid(false);
+    const saved = await save(() =>
+      updateVenueMutation.mutateAsync({
         venueId: selectedVenueId,
         data: {
           settingsPatch: {
             profile: Object.keys(result.profile ?? {}).length > 0 ? result.profile : null,
           },
         },
-      });
-      setPhase("idle");
-      toast({ title: t("settings.profile.saved"), variant: "success" });
-    } catch (err) {
-      setSaveError(describeApiError(err).detail);
-      setPhase("failed");
-    } finally {
-      savingRef.current = false;
-    }
+      })
+    );
+    if (saved) toast({ title: t("settings.profile.saved"), variant: "success" });
   };
 
   if (!selectedVenueId) {
@@ -191,7 +185,6 @@ export function VenueProfileCard() {
   // Saving a venue is Manager-only in the API.
   if (!isManager) return null;
 
-  const isSaving = phase === "saving";
   const fields: FieldsProps = { form, errors, disabled: isSaving, onChange: handleChange };
 
   return (
@@ -201,12 +194,12 @@ export function VenueProfileCard() {
           {t("settings.profile.description")}
         </Text>
 
-        {phase === "invalid" && (
+        {isInvalid && (
           <Alert variant="error" title={t("alertTitle.profileInvalid")}>
             {t("settings.profile.fixErrors")}
           </Alert>
         )}
-        {phase === "failed" && saveError && (
+        {saveError && (
           <Alert variant="error" title={t("alertTitle.saveFailed")}>
             {saveError}
           </Alert>
@@ -253,7 +246,7 @@ export function VenueProfileCard() {
           checked={form.showFloorPlan}
           onCheckedChange={(checked) => {
             setForm((current) => ({ ...current, showFloorPlan: checked }));
-            setPhase("idle");
+            clearAlerts();
           }}
           disabled={isSaving}
         />
