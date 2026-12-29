@@ -1465,7 +1465,7 @@
       "cancelled": "Cancelled"
     },
     "filter": {
-      "all": "All",
+      "all": "All statuses",
       "CONFIRMED": "Confirmed",
       "PENDING": "Pending",
       "CANCELLED": "Cancelled",
@@ -1476,6 +1476,7 @@
       "label": "Search by name, email or phone",
       "placeholder": "Name, email or phone..."
     },
+    "filterStatus": "Filter by status",
     "filterDate": "Filter by date",
     "newReservation": "New reservation",
     "loadFailed": "Couldn't load reservations.",

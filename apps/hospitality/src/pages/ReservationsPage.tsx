@@ -12,7 +12,7 @@ import {
   Card,
   EmptyState,
   Input,
-  SegmentedControl,
+  Select,
   Skeleton,
   SkeletonGroup,
   Text,
@@ -47,7 +47,7 @@ import styles from "./ReservationsPage.module.css";
 
 /* ── URL filter schema ──────────────────────── */
 
-const STATUS_SEGMENT_IDS = [
+const STATUS_FILTERS = [
   "all",
   "CONFIRMED",
   "PENDING",
@@ -58,7 +58,7 @@ const STATUS_SEGMENT_IDS = [
 
 const reservationsFilterSchema = z.object({
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
-  status: z.enum(STATUS_SEGMENT_IDS).default("all"),
+  status: z.enum(STATUS_FILTERS).default("all"),
 });
 
 /* ── Status filter segments ────────────────── */
@@ -273,16 +273,18 @@ export function ReservationsPage() {
         </div>
 
         <div className={styles.toolbar}>
-          <SegmentedControl
-            segments={STATUS_SEGMENT_IDS.map((id) => ({
-              id,
-              label: t(`reservations.filter.${id}`),
+          {/* A menu, not a segmented row: six statuses do not fit beside the search field, and the
+              ones past the edge of a row are easy to miss. */}
+          <Select
+            aria-label={t("reservations.filterStatus")}
+            options={STATUS_FILTERS.map((status) => ({
+              value: status,
+              label: t(`reservations.filter.${status}`),
             }))}
             value={statusFilter}
             onChange={(value) => {
               setParam("status", value as typeof params.status);
             }}
-            size="sm"
           />
           <Input
             className={styles.search}

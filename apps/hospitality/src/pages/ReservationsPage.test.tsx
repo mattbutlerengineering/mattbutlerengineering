@@ -164,22 +164,28 @@ vi.mock("@mattbutlerengineering/rialto", () => ({
       aria-label={props["aria-label"]}
     />
   ),
-  SegmentedControl: ({
-    segments,
-    value: _value,
+  Select: ({
+    options,
+    value,
     onChange,
+    ...props
   }: {
-    segments?: Array<{ id: string; label: string }>;
+    options: Array<{ value: string; label: string }>;
     value?: string;
-    onChange?: (id: string) => void;
+    onChange?: (value: string) => void;
+    "aria-label"?: string;
   }) => (
-    <div data-testid="segmented-control">
-      {segments?.map((s) => (
-        <button key={s.id} data-testid={`segment-${s.id}`} onClick={() => onChange?.(s.id)}>
-          {s.label}
-        </button>
+    <select
+      value={value}
+      onChange={(e) => onChange?.(e.target.value)}
+      aria-label={props["aria-label"]}
+    >
+      {options.map((o) => (
+        <option key={o.value} value={o.value}>
+          {o.label}
+        </option>
       ))}
-    </div>
+    </select>
   ),
   Skeleton: () => <div data-testid="skeleton" />,
   SkeletonGroup: ({ children }: { children?: React.ReactNode }) => <>{children}</>,
@@ -203,6 +209,8 @@ vi.mock("@mattbutlerengineering/rialto", () => ({
   ),
   Text: ({ children }: { children: React.ReactNode }) => <span>{children}</span>,
 }));
+
+const statusFilter = () => screen.getByRole("combobox", { name: "Filter by status" });
 
 // ── Typed mock factories ─────────────────────────────────────────────────────
 
@@ -381,12 +389,17 @@ describe("ReservationsPage", () => {
     expect(screen.getByText("Reservations")).toBeDefined();
   });
 
-  it("renders status filter segments", () => {
+  it("offers every status in the filter", () => {
     renderPage();
-    expect(screen.getByTestId("segmented-control")).toBeDefined();
-    expect(screen.getByTestId("segment-all")).toBeDefined();
-    expect(screen.getByTestId("segment-CONFIRMED")).toBeDefined();
-    expect(screen.getByTestId("segment-PENDING")).toBeDefined();
+    const options = within(statusFilter()).getAllByRole("option");
+    expect(options.map((o) => o.textContent)).toEqual([
+      "All statuses",
+      "Confirmed",
+      "Pending",
+      "Cancelled",
+      "No-show",
+      "Completed",
+    ]);
   });
 
   it("renders reservation stats", () => {
@@ -466,7 +479,7 @@ describe("ReservationsPage", () => {
   });
 
   describe("status filter", () => {
-    it("clicking CONFIRMED segment filters to confirmed only", async () => {
+    it("choosing Confirmed filters to confirmed only", async () => {
       renderPage();
 
       // Initially all shown (mock returns all)
@@ -481,7 +494,7 @@ describe("ReservationsPage", () => {
         filteredData: [defaultReservations[0]!], // only Alice
       });
 
-      fireEvent.click(screen.getByTestId("segment-CONFIRMED"));
+      fireEvent.change(statusFilter(), { target: { value: "CONFIRMED" } });
 
       await waitFor(() => {
         expect(screen.getByText("Alice")).toBeDefined();
@@ -496,12 +509,12 @@ describe("ReservationsPage", () => {
     ])("offers %s, and says so when there are none (#14794)", async (id, label, empty) => {
       renderPage();
       mockDisplayHook({ data: defaultReservations, stats: defaultStats, filteredData: [] });
-      expect(screen.getByTestId(`segment-${id}`).textContent).toBe(label);
-      fireEvent.click(screen.getByTestId(`segment-${id}`));
+      expect(within(statusFilter()).getByRole("option", { name: label })).toBeDefined();
+      fireEvent.change(statusFilter(), { target: { value: id } });
       expect(await screen.findByText(empty)).toBeDefined();
     });
 
-    it("clicking PENDING segment filters to pending only", async () => {
+    it("choosing Pending filters to pending only", async () => {
       renderPage();
 
       mockDisplayHook({
@@ -510,7 +523,7 @@ describe("ReservationsPage", () => {
         filteredData: [defaultReservations[1]!], // only Bob
       });
 
-      fireEvent.click(screen.getByTestId("segment-PENDING"));
+      fireEvent.change(statusFilter(), { target: { value: "PENDING" } });
 
       await waitFor(() => {
         expect(screen.queryByText("Alice")).toBeNull();
@@ -519,7 +532,7 @@ describe("ReservationsPage", () => {
       });
     });
 
-    it("clicking all segment shows all reservations again", async () => {
+    it("choosing All shows all reservations again", async () => {
       // Start with confirmed filter
       mockDisplayHook({
         data: defaultReservations,
@@ -528,7 +541,7 @@ describe("ReservationsPage", () => {
       });
       renderPage();
 
-      fireEvent.click(screen.getByTestId("segment-CONFIRMED"));
+      fireEvent.change(statusFilter(), { target: { value: "CONFIRMED" } });
       await waitFor(() => {
         expect(screen.queryByText("Bob")).toBeNull();
       });
@@ -540,7 +553,7 @@ describe("ReservationsPage", () => {
         filteredData: defaultReservations,
       });
 
-      fireEvent.click(screen.getByTestId("segment-all"));
+      fireEvent.change(statusFilter(), { target: { value: "all" } });
 
       await waitFor(() => {
         expect(screen.getByText("Alice")).toBeDefined();

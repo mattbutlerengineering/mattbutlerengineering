@@ -1498,7 +1498,7 @@
       "cancelled": "Canceladas"
     },
     "filter": {
-      "all": "Todas",
+      "all": "Todos los estados",
       "CONFIRMED": "Confirmadas",
       "PENDING": "Pendientes",
       "CANCELLED": "Canceladas",
@@ -1509,6 +1509,7 @@
       "label": "Buscar por nombre, correo o teléfono",
       "placeholder": "Nombre, correo o teléfono..."
     },
+    "filterStatus": "Filtrar por estado",
     "filterDate": "Filtrar por fecha",
     "newReservation": "Nueva reserva",
     "loadFailed": "No se pudieron cargar las reservas.",
