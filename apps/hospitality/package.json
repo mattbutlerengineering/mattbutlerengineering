@@ -368,7 +368,7 @@
     }
   ],
   "dependencies": {
-    "@json-render/react": "^0.24.0",
+    "@json-render/react": "^0.23.2",
     "@mattbutlerengineering/rialto": "workspace:*",
     "@mbe/api-client": "workspace:*",
     "@mbe/auth": "workspace:*",

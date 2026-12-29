@@ -33,7 +33,7 @@
     "@ai-sdk/google": "^4.0.147",
     "@ai-sdk/otel": "1.0.207",
     "@fastify/rate-limit": "^11.3.1",
-    "@json-render/core": "^0.24.0",
+    "@json-render/core": "^0.23.2",
     "@mbe/agent-core": "workspace:*",
     "@mbe/api-client": "workspace:^",
     "@mbe/auth": "workspace:^",
@@ -59,7 +59,7 @@
     "seed": "tsx prisma/seed.ts"
   },
   "devDependencies": {
-    "@json-render/react": "^0.24.0",
+    "@json-render/react": "^0.23.2",
     "@mbe/config": "workspace:*",
     "@modelcontextprotocol/client": "2.6.0",
     "@modelcontextprotocol/sdk": "^1.32.3",
