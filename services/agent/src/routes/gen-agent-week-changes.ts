@@ -44,7 +44,11 @@ const shutsVenueException = (exc: DateException): boolean => exc.kind === "close
 const shutsVenueBlock = (block: AvailabilityBlock): boolean =>
   block.targetKind === "venue" && block.window == null;
 
-/** The first date after a closure the venue has hours on, which may not be the next day (#14836). */
+/**
+ * The first date in the week after a closure the venue has hours on, which may not be the next day
+ * (#14836). It stops at a week, as the web list does: a venue with no hours would otherwise walk
+ * every date since a closure that ended years ago.
+ */
 function firstReopenDate(
   config: AvailabilityConfigV2,
   endsOn: string,
@@ -53,7 +57,10 @@ function firstReopenDate(
   exceptions: readonly DateException[],
   blocks: readonly AvailabilityBlock[]
 ): string | null {
-  for (let date = addDays(endsOn, 1); date <= to; date = addDays(date, 1)) {
+  const weekAfter = addDays(endsOn, WEEK_CHANGES_DAYS);
+  if (weekAfter < from) return null;
+  const limit = weekAfter < to ? weekAfter : to;
+  for (let date = addDays(endsOn, 1); date <= limit; date = addDays(date, 1)) {
     const stillShut =
       exceptions.some((e) => shutsVenueException(e) && exceptionCovers(e, date)) ||
       blocks.some((b) => shutsVenueBlock(b) && blockCoversDate(b, date));

@@ -96,6 +96,42 @@ describe("describeWeekChanges (ADR-041 V2)", () => {
     }
   );
 
+  it("does not look past the week after a closure for its reopening day", () => {
+    const cfg = (endsOn: string) =>
+      config({
+        venueServices: [{ id: "svc-d", name: "Dinner", position: 0 }],
+        // No regular hours at all: the only service is one special date.
+        dateExceptions: [
+          { id: "c", kind: "closed", startsOn: endsOn, endsOn, source: "manual" },
+          {
+            id: "open",
+            kind: "different_hours",
+            startsOn: "2026-12-04",
+            endsOn: "2026-12-04",
+            source: "manual",
+            services: {
+              version: 1,
+              services: [
+                {
+                  venueServiceId: "svc-d",
+                  opensAt: 1080,
+                  lastSeatingAt: 1260,
+                  closesAt: 1320,
+                  seating: { version: 1, interval: 15 },
+                  bookingTypes: ["online"],
+                },
+              ],
+            },
+          },
+        ],
+      });
+    const reopens = (endsOn: string) =>
+      weekChangesV2(cfg(endsOn), "2026-12-02").filter((c) => c.kind === "reopen");
+    expect(reopens("2026-11-27")).toHaveLength(1);
+    expect(reopens("2026-11-26")).toEqual([]);
+    expect(reopens("0100-01-01")).toEqual([]);
+  });
+
   it("describes date exceptions, blocks, and deduplicates reopens on the same day", () => {
     const cfg = config({
       venueServices: [{ id: "svc-d", name: "Dinner", position: 0 }],
