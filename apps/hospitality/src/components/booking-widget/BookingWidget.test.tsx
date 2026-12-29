@@ -4,7 +4,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BookingWidget } from "./BookingWidget.js";
 import { ApiClientError } from "@mbe/api-client";
 import { MISSING_VENUE_SLUG_ERROR } from "./useBookingFlow.js";
-import { ERROR_COPY } from "../../lib/describe-api-error.js";
+import enUS from "../../i18n/catalogs/en-US.json";
 import { usePublicApiClient } from "../../hooks/usePublicApiClient.js";
 import { addDays, venueDate } from "../../utils/service-day.js";
 import React from "react";
@@ -621,7 +621,7 @@ describe("BookingWidget", () => {
 
     fireEvent.click(screen.getByText("Find Available Times"));
 
-    await waitFor(() => expect(screen.getByText(ERROR_COPY.unknown.detail)).toBeDefined());
+    await waitFor(() => expect(screen.getByText(enUS.guestApiError.unknown)).toBeDefined());
     expect(screen.queryByText("API Down")).toBeNull();
   });
 

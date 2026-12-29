@@ -3,7 +3,7 @@ import { ApiClientError } from "@mbe/api-client";
 import esMX from "../i18n/catalogs/es-MX.json";
 import frCA from "../i18n/catalogs/fr-CA.json";
 import { browserDeps, createLocaleRuntime, localeRuntime } from "../i18n/runtime.js";
-import { describeApiError, ERROR_COPY } from "./describe-api-error.js";
+import { describeApiError, describeGuestApiError, ERROR_COPY } from "./describe-api-error.js";
 
 const PATH = "/api/v1/reservations/walk-in";
 
@@ -229,4 +229,52 @@ describe("describeApiError", () => {
       expect(ERROR_COPY[category].detail).not.toMatch(/nothing was changed|didn't go through/i);
     }
   );
+});
+
+describe("describeGuestApiError (#14645)", () => {
+  const STAFF_WORDS = /manager|venue's connection|reservations service|grid|your role/i;
+
+  it.each([
+    ["offline", new TypeError("Failed to fetch"), /check your internet connection/i],
+    ["an unknown failure", new Error("boom"), /contact the venue/i],
+    ["not found", apiError(404), /couldn’t find this/i],
+    ["refused", apiError(403), /can’t be done online/i],
+    ["a server failure", apiError(500), /on our side/i],
+    ["a conflict with no reason", apiError(409), /someone got there first/i],
+  ])("words %s for a guest", (_name, error, text) => {
+    const { detail } = describeGuestApiError(error);
+    expect(detail).toMatch(text);
+    expect(detail).not.toMatch(STAFF_WORDS);
+  });
+
+  it("keeps everything else the staff description has", () => {
+    const { detail: _guest, ...guest } = describeGuestApiError(apiError(429));
+    const { detail: _staff, ...staff } = describeApiError(apiError(429));
+    expect(guest).toEqual(staff);
+  });
+
+  it("still shows the server's own reason for a refusal the guest can act on", () => {
+    expect(describeGuestApiError(apiError(409, "This time was just taken.")).detail).toBe(
+      "This time was just taken."
+    );
+  });
+
+  // PaymentStep.tsx is payment code: it changes in a pull request of its own.
+  it("is what every guest screen uses", () => {
+    const sources = import.meta.glob<string>(
+      [
+        "../components/booking-widget/*.{ts,tsx}",
+        "../pages/PublicBookingCheckoutPage.tsx",
+        "../pages/ProposalAccept.tsx",
+        "!../**/*.test.*",
+        "!../components/booking-widget/PaymentStep.tsx",
+      ],
+      { query: "?raw", import: "default", eager: true }
+    );
+    expect(Object.keys(sources).length).toBeGreaterThan(10);
+    const staffWorded = Object.entries(sources)
+      .filter(([, source]) => source.includes("describeApiError"))
+      .map(([path]) => path);
+    expect(staffWorded).toEqual([]);
+  });
 });

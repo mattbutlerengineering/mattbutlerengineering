@@ -173,7 +173,8 @@ export type ClaimTimeWaitlistResult =
   | { ok: true; hold: ReservationHold; sessionId: string; entry: TimeWaitlistEntryRecord }
   | {
       ok: false;
-      reason: "not_found" | "offer_expired" | "not_offered" | "no_longer_available";
+      reason:
+        "not_found" | "offer_expired" | "not_offered" | "already_claimed" | "no_longer_available";
       code?: ReasonCode;
       /** The guest is back in line, in the place they had. */
       keptPlace?: boolean;
@@ -661,6 +662,9 @@ export function createTimeWaitlistService(deps: TimeWaitlistServiceDeps) {
     if (entry.status === "WAITING") {
       // Their offered table went to someone else, and they opened the same link again.
       return { ok: false, reason: "no_longer_available", keptPlace: true };
+    }
+    if (entry.status === "CLAIMED") {
+      return { ok: false, reason: "already_claimed" };
     }
     if (entry.status !== "OFFERED") {
       return { ok: false, reason: "not_offered" };

@@ -4,7 +4,11 @@ import { Button, Dialog, Select, TextArea, Stack, Text } from "@mattbutlerengine
 import type { CancellationQuote } from "../../hooks/useCancellationQuote.js";
 import { ErrorRetryBanner } from "../ErrorRetryBanner.js";
 import { UNLESS_COVERED, useFocusAfter } from "../../hooks/useFocusAfter.js";
-import { describeApiError, type ApiErrorDescription } from "../../lib/describe-api-error.js";
+import {
+  describeApiError,
+  describeGuestApiError,
+  type ApiErrorDescription,
+} from "../../lib/describe-api-error.js";
 import styles from "./CancelReservationDialog.module.css";
 
 interface CancelReservationDialogProps {
@@ -69,7 +73,7 @@ export function CancelReservationDialog({
     try {
       await onConfirm(reason, note);
     } catch (err) {
-      setFailure(describeApiError(err));
+      setFailure(variant === "guest" ? describeGuestApiError(err, t) : describeApiError(err));
       if (confirmRef.current)
         focusAfter({ kind: "element", element: confirmRef.current }, UNLESS_COVERED);
     } finally {

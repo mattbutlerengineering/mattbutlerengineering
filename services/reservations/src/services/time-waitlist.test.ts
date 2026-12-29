@@ -1115,6 +1115,15 @@ describe("createTimeWaitlistService (lifecycle, pipeline re-run, FIFO, expiry, c
       ]);
     });
 
+    it("says so when the guest already claimed the table (#14647)", async () => {
+      const { service, claimToken } = await offered();
+      expect(await service.claimOffer(VENUE_ID, claimToken, LATER)).toMatchObject({ ok: true });
+      expect(await service.claimOffer(VENUE_ID, claimToken, LATER)).toEqual({
+        ok: false,
+        reason: "already_claimed",
+      });
+    });
+
     it("lets the guest tap again when making the hold failed", async () => {
       const { service, claimToken } = await offered();
       createHold.mockRejectedValueOnce(new Error("db connection lost"));

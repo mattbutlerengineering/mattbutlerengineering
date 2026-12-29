@@ -23,7 +23,7 @@ import type { BookingWidgetApiClient } from "./PaymentStep.js";
 import { clearClaimedHold, loadClaimedHold, saveClaimedHold } from "./claimed-hold-storage.js";
 import type { GuestDetails } from "./GuestDetailsForm.js";
 import { effectiveDepositPolicy, provisionalDepositRequired } from "./effectiveDepositPolicy.js";
-import { describeApiError } from "../../lib/describe-api-error.js";
+import { describeGuestApiError } from "../../lib/describe-api-error.js";
 import { describeOfferRefusal } from "./time-waitlist-refusal.js";
 import { addDays, venueDate } from "../../utils/service-day.js";
 import { resolveTimeZone } from "../../utils/format.js";
@@ -1280,7 +1280,7 @@ export function useBookingFlow({
         })
         .catch((err: unknown) => {
           if (slotsGenerationRef.current !== generation) return;
-          dispatch({ type: "SET_SLOTS_ERROR", error: describeApiError(err, i18n.t).detail });
+          dispatch({ type: "SET_SLOTS_ERROR", error: describeGuestApiError(err, i18n.t).detail });
         });
     },
     [
@@ -1417,7 +1417,7 @@ export function useBookingFlow({
       })
       .catch((err: unknown) => {
         if (slotsGenerationRef.current !== generation) return;
-        dispatch({ type: "SET_SLOTS_ERROR", error: describeApiError(err, i18n.t).detail });
+        dispatch({ type: "SET_SLOTS_ERROR", error: describeGuestApiError(err, i18n.t).detail });
       });
   }, [
     flowState.data.selectedDate,
@@ -1539,7 +1539,7 @@ export function useBookingFlow({
       })
       .catch((err: unknown) => {
         if (slotsGenerationRef.current !== generation) return;
-        dispatch({ type: "SET_SLOTS_ERROR", error: describeApiError(err, i18n.t).detail });
+        dispatch({ type: "SET_SLOTS_ERROR", error: describeGuestApiError(err, i18n.t).detail });
       });
   }, [
     prefill,
@@ -1718,7 +1718,7 @@ export function useBookingFlow({
             return true;
           }
         }
-        dispatch({ type: "HOLD_ERROR", error: describeApiError(err, i18n.t).detail });
+        dispatch({ type: "HOLD_ERROR", error: describeGuestApiError(err, i18n.t).detail });
         return false;
       }
     },
@@ -1867,7 +1867,7 @@ export function useBookingFlow({
         }
         const closure = outsideAvailabilityMessage(err);
         if (closure === null) {
-          dispatch({ type: "CONFIRM_ERROR", error: describeApiError(err, i18n.t).detail });
+          dispatch({ type: "CONFIRM_ERROR", error: describeGuestApiError(err, i18n.t).detail });
           return;
         }
         // A closure saved after the hold was made (ux.md F9.5): the hold is dead, so release it
@@ -1956,7 +1956,7 @@ export function useBookingFlow({
               endExpiredHold();
               return;
             }
-            dispatch({ type: "CONFIRM_ERROR", error: describeApiError(err, i18n.t).detail });
+            dispatch({ type: "CONFIRM_ERROR", error: describeGuestApiError(err, i18n.t).detail });
             return;
           }
         }
@@ -2119,7 +2119,7 @@ export function useBookingFlow({
           type: "SLOT_ALERT_CLAIM_ERROR",
           error: isExpiredOrGone
             ? i18n.t("bookingWidget.slotAlert.claimExpiredBody")
-            : describeApiError(err, i18n.t).detail,
+            : describeGuestApiError(err, i18n.t).detail,
           expired: isExpiredOrGone,
         });
       });
