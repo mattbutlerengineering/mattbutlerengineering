@@ -255,7 +255,7 @@ export const eventRequestService = {
   },
 
   /** Declines an event request and any open proposals attached to it (releasing live holds). */
-  async decline(venueId: string, id: string): Promise<DeclineRequestResult> {
+  async decline(venueId: string, id: string, now = new Date()): Promise<DeclineRequestResult> {
     let afterCommit: AfterCommit | undefined;
     const result = await inVenueTransaction(
       prisma,
@@ -294,7 +294,10 @@ export const eventRequestService = {
           where: { id },
           data: { status: "DECLINED" },
         });
-        afterCommit = await stageBigTableEmail(tx, "request-declined", venueId, id);
+        // Once the date has passed the request had expired: the guest needs no answer about it.
+        if (current.requestedDate >= (await venueToday(tx, venueId, now))) {
+          afterCommit = await stageBigTableEmail(tx, "request-declined", venueId, id);
+        }
         return { ok: true, request: toWire(updated) };
       }
     );

@@ -274,7 +274,8 @@ describe("eventRequestService.decline", () => {
     tx.eventProposal.findMany.mockResolvedValue([]);
     tx.eventRequest.update.mockResolvedValue({ ...row, status: "DECLINED" });
 
-    await eventRequestService.decline("venue-1", "evr-1");
+    // Still 14 March, the event's date, in New York.
+    await eventRequestService.decline("venue-1", "evr-1", new Date("2027-03-15T02:00:00.000Z"));
 
     expect(stageBigTableEmail).toHaveBeenCalledExactlyOnceWith(
       tx,
@@ -283,6 +284,22 @@ describe("eventRequestService.decline", () => {
       "evr-1"
     );
     expect(dispatch).toHaveBeenCalledOnce();
+  });
+
+  it("closes a request whose date has passed without emailing the guest (#14855)", async () => {
+    tx.eventRequest.findFirst.mockResolvedValue(row);
+    tx.eventRequest.findUniqueOrThrow.mockResolvedValue(row);
+    tx.eventProposal.findMany.mockResolvedValue([]);
+    tx.eventRequest.update.mockResolvedValue({ ...row, status: "DECLINED" });
+
+    const result = await eventRequestService.decline(
+      "venue-1",
+      "evr-1",
+      new Date("2027-03-15T12:00:00.000Z")
+    );
+
+    expect(result).toEqual({ ok: true, request: expect.objectContaining({ status: "DECLINED" }) });
+    expect(stageBigTableEmail).not.toHaveBeenCalled();
   });
 
   it("emails nothing when the request was already declined", async () => {
