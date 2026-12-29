@@ -232,7 +232,7 @@ function LiveFloorPlanEditorPage() {
       (hasChanges || tableFormDirty) && currentLocation.pathname !== nextLocation.pathname
   );
 
-  const isLayoutSaving = layoutMutation.isPending;
+  const isLayoutSaving = isSaving || layoutMutation.isPending;
   // An edit put back by hand is no draft, or a colleague's later walls would look like an unsaved
   // change here (#14886). While a save is on its way the server is about to hold other walls.
   const toWallsDraft = useCallback(

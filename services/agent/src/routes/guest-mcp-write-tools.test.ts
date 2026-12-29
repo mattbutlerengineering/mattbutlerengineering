@@ -345,6 +345,101 @@ describe("guest MCP write tools (#13693)", () => {
     });
   });
 
+  describe("booking times on the venue's clock (#14890)", () => {
+    const LOCAL = { localTime: "08:00", localEndTime: "10:00" };
+
+    const confirmBooking = async () => {
+      const held = await callTool(app, "preview_and_hold", {
+        date: "2026-12-30",
+        time: "2026-12-30T19:00:00.000Z",
+        partySize: 2,
+      });
+      return parseResult(
+        await callTool(app, "confirm_booking", {
+          confirmNonce: String(parseResult(held).confirmNonce),
+        })
+      );
+    };
+
+    it("gives them for a booking just made", async () => {
+      const body = await confirmBooking();
+      expect(body).toMatchObject({ status: "confirmed", ianaTimezone: "Pacific/Auckland" });
+      expect(body.reservation).toMatchObject(LOCAL);
+    });
+
+    it("gives them in the preview of a move and once it is made", async () => {
+      const defaultPreview = client.previewReservation.getMockImplementation()!;
+      client.previewReservation.mockImplementation(async (...args) => {
+        const res = await defaultPreview(...args);
+        return res.ok
+          ? {
+              ...res,
+              data: {
+                ...res.data,
+                proposedChanges: {
+                  date: "2026-12-30",
+                  startTime: "2026-12-30T20:00:00.000Z",
+                  endTime: "2026-12-30T22:00:00.000Z",
+                },
+              },
+            }
+          : res;
+      });
+      const preview = parseResult(
+        await callTool(app, "modify_or_cancel_reservation", {
+          reservationId: "res_1",
+          action: "modify",
+        })
+      );
+      expect(preview.preview).toMatchObject({
+        ianaTimezone: "Pacific/Auckland",
+        reservation: LOCAL,
+        proposedChanges: { localTime: "09:00", localEndTime: "11:00" },
+      });
+
+      const done = parseResult(
+        await callTool(app, "modify_or_cancel_reservation", {
+          reservationId: "res_1",
+          action: "modify",
+          confirmNonce: String(preview.confirmNonce),
+        })
+      );
+      expect(done).toMatchObject({
+        status: "modified",
+        ianaTimezone: "Pacific/Auckland",
+        reservation: LOCAL,
+      });
+    });
+
+    it("adds no times to a change that keeps the slot", async () => {
+      const defaultPreview = client.previewReservation.getMockImplementation()!;
+      client.previewReservation.mockImplementation(async (...args) => {
+        const res = await defaultPreview(...args);
+        return res.ok
+          ? { ...res, data: { ...res.data, proposedChanges: { notes: "Window" } } }
+          : res;
+      });
+      const { preview } = parseResult(
+        await callTool(app, "modify_or_cancel_reservation", {
+          reservationId: "res_1",
+          action: "modify",
+          notes: "Window",
+        })
+      );
+      expect(preview).toMatchObject({ proposedChanges: { notes: "Window" } });
+      expect((preview as { proposedChanges: object }).proposedChanges).not.toHaveProperty(
+        "localTime"
+      );
+    });
+
+    it("still confirms when the venue's zone can't be read", async () => {
+      venueTimeZone.mockResolvedValueOnce("Pacific/Auckland").mockRejectedValueOnce(new Error("x"));
+      const body = await confirmBooking();
+      expect(body.status).toBe("confirmed");
+      expect(body.reservation).not.toHaveProperty("localTime");
+    });
+  });
+
   it("preview_and_hold refuses a time that is not an ISO datetime with 400 and audit", async () => {
     const res = await callTool(app, "preview_and_hold", {
       date: "2026-12-30",
