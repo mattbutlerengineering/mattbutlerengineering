@@ -27,19 +27,29 @@ interface HeatRows {
   readonly max: number;
 }
 
-/** Every hour from the first to the last with a count, quiet ones between included. */
+const HOURS_PER_DAY = 24;
+
+/**
+ * Every hour from the first to the last with a count, quiet ones between included. The rows start
+ * after the day's longest quiet stretch, so a night past midnight reads 10 PM, 11 PM, 12 AM.
+ */
+function hourRows(demand: LostDemand): readonly number[] {
+  const counted = [...new Set(demand.cells.map((c) => c.hour))].sort((a, b) => a - b);
+  // Hours without a count before each counted one, round the clock.
+  const quietBefore = counted.map(
+    (hour, i) => (hour - (counted.at(i - 1) ?? hour) + HOURS_PER_DAY - 1) % HOURS_PER_DAY
+  );
+  const longest = Math.max(...quietBefore);
+  const first = counted[quietBefore.indexOf(longest)];
+  if (first === undefined) return [];
+  return Array.from({ length: HOURS_PER_DAY - longest }, (_, i) => (first + i) % HOURS_PER_DAY);
+}
+
 function toRows(demand: LostDemand): HeatRows {
   const byCell = new Map(demand.cells.map((c) => [`${c.weekday}:${c.hour}`, c.searches]));
   const anyTime = new Map(demand.anyTime.map((a) => [a.weekday, a.searches]));
-  const hoursWithCounts = demand.cells.map((c) => c.hour);
-  const first = Math.min(...hoursWithCounts);
-  const last = Math.max(...hoursWithCounts);
-  const hours =
-    hoursWithCounts.length === 0
-      ? []
-      : Array.from({ length: last - first + 1 }, (_, i) => first + i);
   const max = Math.max(1, ...demand.cells.map((c) => c.searches), ...anyTime.values());
-  return { hours, byCell, anyTime, max };
+  return { hours: hourRows(demand), byCell, anyTime, max };
 }
 
 /** The same read narrowed to searches the venue's pacing refused (#9622); other reasons drop out. */
