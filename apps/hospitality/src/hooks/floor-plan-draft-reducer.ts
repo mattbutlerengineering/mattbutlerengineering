@@ -76,12 +76,21 @@ function onlyOf(map: PositionMap, tables: readonly Table[]): PositionMap {
     : new Map([...map].filter(([id]) => ids.has(id)));
 }
 
+/** With no unsaved move left there is nothing to retry, so an earlier failure is forgotten. */
+function settled(state: DraftState): DraftState {
+  return selectDirty(state) ? state : { ...state, saveFailure: null };
+}
+
 export function draftReducer(state: DraftState, action: DraftAction): DraftState {
   switch (action.type) {
     case "synced":
       // Server data replaces base only; unsaved edits and in-flight moves stay layered on top.
       // A move of a table that is gone would make every later save fail, so it goes too.
-      return { ...state, base: action.tables, edits: onlyOf(state.edits, action.tables) };
+      return settled({
+        ...state,
+        base: action.tables,
+        edits: onlyOf(state.edits, action.tables),
+      });
     case "moved":
       return {
         ...state,
@@ -90,12 +99,12 @@ export function draftReducer(state: DraftState, action: DraftAction): DraftState
     case "tableAdded":
       return { ...state, base: [...state.base, action.table] };
     case "tableRemoved":
-      return {
+      return settled({
         ...state,
         base: state.base.filter((t) => t.id !== action.tableId),
         edits: without(state.edits, action.tableId),
         inFlight: state.inFlight && without(state.inFlight, action.tableId),
-      };
+      });
     case "saveStarted":
       if (state.inFlight !== null || state.edits.size === 0) return state;
       return { ...state, inFlight: state.edits, edits: new Map(), saveFailure: null };
@@ -105,11 +114,11 @@ export function draftReducer(state: DraftState, action: DraftAction): DraftState
     case "saveFailed":
       // The failed moves become unsaved edits again, so the next save sends them (ADR-057). Moves
       // made while the save was in flight are newer and win.
-      return {
+      return settled({
         ...state,
-        edits: new Map([...(state.inFlight ?? []), ...state.edits]),
+        edits: onlyOf(new Map([...(state.inFlight ?? []), ...state.edits]), state.base),
         inFlight: null,
         saveFailure: { error: action.error },
-      };
+      });
   }
 }

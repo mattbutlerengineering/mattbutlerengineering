@@ -63,6 +63,45 @@ describe("draftReducer", () => {
     expect([...s.edits.keys()]).toEqual(["b"]);
   });
 
+  it("failed save does not bring back a move of a table that went meanwhile (#14884)", () => {
+    const s = run([
+      synced,
+      { type: "moved", tableId: "a", x: 9, y: 9 },
+      { type: "moved", tableId: "b", x: 7, y: 7 },
+      { type: "saveStarted" },
+      { type: "synced", tables: [table("b", 3, 4)] },
+      { type: "saveFailed", error: new Error("boom") },
+    ]);
+    expect([...s.edits.keys()]).toEqual(["b"]);
+  });
+
+  it("failed save of only vanished tables leaves nothing to retry (#14884)", () => {
+    const s = run([
+      synced,
+      { type: "moved", tableId: "a", x: 9, y: 9 },
+      { type: "saveStarted" },
+      { type: "synced", tables: [table("b", 3, 4)] },
+      { type: "saveFailed", error: new Error("boom") },
+    ]);
+    expect(selectDirty(s)).toBe(false);
+    expect(s.saveFailure).toBeNull();
+  });
+
+  it.each<[string, DraftAction]>([
+    ["removed", { type: "tableRemoved", tableId: "a" }],
+    ["gone from the server", { type: "synced", tables: [table("b", 3, 4)] }],
+  ])("forgets the failure once its only moved table is %s (#14884)", (_case, action) => {
+    const s = run([
+      synced,
+      { type: "moved", tableId: "a", x: 9, y: 9 },
+      { type: "saveStarted" },
+      { type: "saveFailed", error: new Error("boom") },
+      action,
+    ]);
+    expect(selectDirty(s)).toBe(false);
+    expect(s.saveFailure).toBeNull();
+  });
+
   it("successful save keeps in-flight-era moves dirty", () => {
     const s = run([
       synced,

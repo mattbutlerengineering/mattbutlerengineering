@@ -1443,6 +1443,30 @@ describe("FloorPlanEditorPage", () => {
       await waitFor(() => expect(screen.queryByText(ERROR_COPY.unknown.detail)).toBeNull());
     });
 
+    it("Retry sends only the surviving moves when a colleague deleted a moved table (#14884)", async () => {
+      mockGetById.mockResolvedValue({ ...FLOOR_PLAN, tables: [TABLE_A, TABLE_B] });
+      mockBulkUpdatePositions.mockRejectedValueOnce(
+        new ApiClientError(
+          { type: "about:blank", title: "Not Found", status: 404, detail: "x" },
+          "PATCH",
+          "/x"
+        )
+      );
+      mockBulkUpdatePositions.mockResolvedValueOnce(undefined);
+      renderPage();
+      await selectAndMove("table-a");
+      await selectAndMove("table-b");
+
+      mockGetById.mockResolvedValue({ ...FLOOR_PLAN, tables: [TABLE_A] });
+      fireEvent.click(await screen.findByText("Save Changes"));
+      await waitFor(() => expect(screen.queryByTestId("canvas-table-table-b")).toBeNull());
+
+      fireEvent.click(await screen.findByText("Retry"));
+      await waitFor(() => expect(mockBulkUpdatePositions).toHaveBeenCalledTimes(2));
+      const [, positions] = mockBulkUpdatePositions.mock.calls[1]!;
+      expect(positions.map((p: { tableId: string }) => p.tableId)).toEqual(["table-a"]);
+    });
+
     it("keeps a move made while a save is in flight", async () => {
       mockGetById.mockResolvedValue({ ...FLOOR_PLAN, tables: [TABLE_A, TABLE_B] });
       let resolveSave: () => void = () => {};
