@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { render, screen, waitFor, fireEvent, within, act } from "@testing-library/react";
+import { render, screen, waitFor, fireEvent, within, act, cleanup } from "@testing-library/react";
 import { ManageReservationPage } from "./ManageReservationPage.js";
 import { evaluateCancellationQuote } from "../hooks/useCancellationQuote.js";
 import React from "react";
@@ -690,7 +690,19 @@ describe("ManageReservationPage", () => {
         await waitFor(() =>
           expect(screen.queryByRole("button", { name: /change booking/i })).toBeNull()
         );
+
+        // Once the link has expired that is final: a later read that fails in passing must not
+        // bring the old booking back.
+        mockFetch.mockResolvedValueOnce(makeErrorResponse(410, { status: 410, detail: "x" }));
+        await act(async () => focusManager.setFocused(false));
+        await act(async () => focusManager.setFocused(true));
+        await waitFor(() => expect(screen.queryByText("Jane Doe")).toBeNull());
+        const reads = mockFetch.mock.calls.length;
+        await act(async () => focusManager.setFocused(false));
+        await act(async () => focusManager.setFocused(true));
+        expect(mockFetch).toHaveBeenCalledTimes(reads);
       } finally {
+        cleanup();
         focusManager.setFocused(undefined);
       }
     });

@@ -117,7 +117,13 @@ export function SlotAlertManageView({
         throw new ManageSlotAlertLoadError("Unable to load", "error");
       }
     },
-    enabled: Boolean(venueSlug && manageToken),
+    // A link the server calls over stays over: a later read that fails in passing would hide that.
+    enabled: (query) =>
+      Boolean(venueSlug && manageToken) &&
+      !(
+        query.state.error instanceof ManageSlotAlertLoadError &&
+        query.state.error.kind === "invalid"
+      ),
     refetchInterval: (query) => {
       const status = (updatedAlert ?? query.state.data)?.status;
       return status === "WAITING" || status === "NOTIFIED" ? POLL_MS : false;

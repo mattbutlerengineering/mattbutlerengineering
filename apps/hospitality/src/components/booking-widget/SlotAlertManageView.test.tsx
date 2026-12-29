@@ -196,6 +196,25 @@ describe("SlotAlertManageView (#13122)", () => {
     }
   });
 
+  it("stops rereading once the link is no longer good (#14974)", async () => {
+    vi.useFakeTimers();
+    try {
+      const api = makeApi();
+      api.publicVenue.slotAlertStatus.mockResolvedValue(BASE_NOTIFIED);
+      renderView({ api });
+      await act(() => vi.advanceTimersByTimeAsync(0));
+      api.publicVenue.slotAlertStatus.mockRejectedValue(apiError(404, "Not Found", "Gone"));
+      await act(() => vi.advanceTimersByTimeAsync(30_000));
+      expect(screen.queryByRole("heading", { name: /a table is available/i })).toBeNull();
+
+      const calls = api.publicVenue.slotAlertStatus.mock.calls.length;
+      await act(() => vi.advanceTimersByTimeAsync(120_000));
+      expect(api.publicVenue.slotAlertStatus).toHaveBeenCalledTimes(calls);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("handles 409 already-claimed and 410 expired claim errors clearly without retry", async () => {
     const api = makeApi();
     api.publicVenue.slotAlertStatus.mockResolvedValueOnce(BASE_NOTIFIED);

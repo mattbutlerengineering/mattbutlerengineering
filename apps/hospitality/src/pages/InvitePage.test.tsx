@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { act, render, screen, waitFor, fireEvent } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor, fireEvent } from "@testing-library/react";
 import { QueryClient, QueryClientProvider, focusManager } from "@tanstack/react-query";
 import { InvitePage } from "./InvitePage.js";
 
@@ -314,9 +314,14 @@ describe("InvitePage", () => {
       await comeBack();
       expect(await screen.findByText("This invitation has ended")).toBeDefined();
       expect(screen.queryByRole("button", { name: "I'm in" })).toBeNull();
+
+      // Final: a later read that fails in passing must not bring the old invitation back.
+      const reads = mockFetch.mock.calls.length;
+      await comeBack();
+      expect(mockFetch).toHaveBeenCalledTimes(reads);
     } finally {
+      cleanup();
       focusManager.setFocused(undefined);
-      mockFetch.mockReset();
     }
   });
 
