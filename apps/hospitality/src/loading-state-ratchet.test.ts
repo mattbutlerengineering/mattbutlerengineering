@@ -29,6 +29,11 @@ const NON_SKELETON_LOADER_BASELINE: Record<string, number> = {
 // straight into the UI instead of a house t() sentence).
 const SERVER_REASON_JOIN_BASELINE: Record<string, number> = {};
 
+// Rule 6: a list's "nothing here yet" branch also requires `!error`, so a failed
+// load falls back to the default empty array without claiming there is nothing to
+// show (RegularsClubPanel rendered "No members yet" on top of its own error Alert).
+const UNGUARDED_EMPTY_WHILE_ERROR_BASELINE: Record<string, number> = {};
+
 function sourceFiles(dir: string): string[] {
   return readdirSync(dir).flatMap((name) => {
     const path = join(dir, name);
@@ -63,6 +68,25 @@ function nonSkeletonLoaders(src: string): number {
 function rawIssueJoins(src: string): number {
   return (src.match(/\.issues\.map\([\s\S]{0,120}?\.message[\s\S]{0,120}?\)\.join\(/g) ?? [])
     .length;
+}
+
+/**
+ * A `{ data: X = [], isLoading, error }` hook result whose "X is empty" ternary branch
+ * has no `!error` guard: the default empty array then reads as "there is nothing here"
+ * even when the load failed.
+ */
+function unguardedEmptyWhileError(src: string): number {
+  let count = 0;
+  const destructureRe =
+    /const\s*\{\s*data:\s*(\w+)(?:\s*=\s*\[\])?\s*,[^}]*\berror\b[^}]*\}\s*=\s*use\w+\(/g;
+  for (const m of src.matchAll(destructureRe)) {
+    const list = m[1];
+    const branchRe = new RegExp(`:\\s*(!error\\s*&&\\s*)?${list}\\.length === 0\\s*\\?`, "g");
+    for (const bm of src.matchAll(branchRe)) {
+      if (!bm[1]) count += 1;
+    }
+  }
+  return count;
 }
 
 const files = sourceFiles(__dirname).map(
@@ -120,4 +144,11 @@ ratchet(
   nonSkeletonLoaders,
   NON_SKELETON_LOADER_BASELINE,
   "use Skeleton inside SkeletonGroup for a first load; see ADR-057"
+);
+
+ratchet(
+  "a list's empty-state branch also requires !error (ratchet)",
+  unguardedEmptyWhileError,
+  UNGUARDED_EMPTY_WHILE_ERROR_BASELINE,
+  "guard the `X.length === 0` empty branch with `!error &&` so a failed load doesn't claim there's nothing there"
 );

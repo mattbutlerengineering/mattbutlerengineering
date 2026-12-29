@@ -162,6 +162,13 @@ describe("RegularsClubPanel", () => {
     expect(screen.getByText(/No members yet/)).toBeInTheDocument();
   });
 
+  it("does not claim there are no members when the list failed to load", () => {
+    mockUseMembers.mockReturnValue({ data: [], isLoading: false, error: new Error("boom") });
+    render(<RegularsClubPanel />, { wrapper: ToastProvider });
+    expect(screen.getByText("Couldn't load the regulars club")).toBeInTheDocument();
+    expect(screen.queryByText(/No members yet/)).not.toBeInTheDocument();
+  });
+
   it("ignores synchronous double-submit while an invitation is in flight", async () => {
     const resolvers: Array<(value: GuestMember) => void> = [];
     mockInvite.mockImplementation(

@@ -188,7 +188,7 @@ export function RegularsClubPanel() {
               <Skeleton variant="card" width="100%" height={80} />
             </SkeletonGroup>
           ) : null
-        ) : members.length === 0 ? (
+        ) : !error && members.length === 0 ? (
           <Text color="secondary">{t("guests.regulars.empty")}</Text>
         ) : (
           <ul className={styles.list}>
