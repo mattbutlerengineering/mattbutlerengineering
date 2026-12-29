@@ -16,7 +16,10 @@ import enUS from "../i18n/catalogs/en-US.json";
 /* ── Module mocks ─────────────────────────── */
 
 vi.mock("../contexts/VenueContext.js", () => ({ useVenue: vi.fn() }));
-vi.mock("../hooks/useReservations.js", () => ({ useReservations: vi.fn() }));
+vi.mock("../hooks/useReservations.js", () => ({
+  RESERVATIONS_QUERY_KEY: "reservations",
+  useReservations: vi.fn(),
+}));
 // The guest drawer's Fill with chat toggle is for signed-in staff; these suites render signed out
 // (the chat has its own suite, GuestDrawer.chat.test.tsx).
 vi.mock("@mbe/auth/react", () => ({

@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { act, render, screen, waitFor, fireEvent } from "@testing-library/react";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { act, cleanup, render, screen, waitFor, fireEvent } from "@testing-library/react";
+import { QueryClient, QueryClientProvider, focusManager } from "@tanstack/react-query";
 import { InvitePage } from "./InvitePage.js";
 
 const mockDownload = vi.fn();
@@ -47,7 +47,10 @@ const invite = {
 };
 
 function renderPage() {
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  // The app turns focus rereads off by default; this page turns its own on.
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false } },
+  });
   return render(
     <QueryClientProvider client={queryClient}>
       <InvitePage />
@@ -290,6 +293,36 @@ describe("InvitePage", () => {
     await waitFor(() =>
       expect(screen.getByRole("alert").textContent).toMatch(/no longer available/i)
     );
+  });
+
+  it("rereads on return and says when the booking is over (#14978)", async () => {
+    const comeBack = async () => {
+      await act(async () => focusManager.setFocused(false));
+      await act(async () => focusManager.setFocused(true));
+    };
+    mockFetch.mockImplementation(async () => json(200, { data: invite }));
+    renderPage();
+    expect(await screen.findByText(/7:00/)).toBeDefined();
+    try {
+      mockFetch.mockImplementation(async () => json(200, { data: { ...invite, time: "20:30" } }));
+      await comeBack();
+      expect(await screen.findByText(/8:30/)).toBeDefined();
+
+      mockFetch.mockImplementation(async () =>
+        json(410, { type: "about:blank", title: "Invitation Ended", status: 410 })
+      );
+      await comeBack();
+      expect(await screen.findByText("This invitation has ended")).toBeDefined();
+      expect(screen.queryByRole("button", { name: "I'm in" })).toBeNull();
+
+      // Final: a later read that fails in passing must not bring the old invitation back.
+      const reads = mockFetch.mock.calls.length;
+      await comeBack();
+      expect(mockFetch).toHaveBeenCalledTimes(reads);
+    } finally {
+      cleanup();
+      focusManager.setFocused(undefined);
+    }
   });
 
   it("renders the ended state on 410", async () => {

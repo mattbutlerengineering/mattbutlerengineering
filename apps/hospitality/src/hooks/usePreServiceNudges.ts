@@ -13,6 +13,8 @@ export const usePreServiceNudges = createQueryHook<PreServiceNudgesResponse, { v
   key: PRE_SERVICE_NUDGES_QUERY_KEY,
   fetcher: (params, api) => api.preServiceNudges.get(params!.venueId),
   getEnabled: (params) => Boolean(params?.venueId),
+  // So the prompts clear once service starts on a screen that stays open (#14970).
+  refetchInterval: 5 * 60_000,
 });
 
 export const useDismissPreServiceNudge = createMutationHook<
