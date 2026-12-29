@@ -167,8 +167,8 @@ function ManageReservationPageContent() {
   // reservation-cancellation.ts evaluates one whenever the manage-token route's
   // initiator isn't "staff" — which, reached by manage token rather than a staff
   // session, it never is here) — quote it before they confirm. Reads
-  // `useVenuePolicy` directly rather than through `useCancellationQuote`, which quotes
-  // staff, whose fee is always waived.
+  // `useVenuePolicy` directly rather than through `useCancellationQuote`, which works out
+  // whether the signed-in staff member pays a fee.
   const {
     policy: cancellationPolicy,
     cancellationTerms,

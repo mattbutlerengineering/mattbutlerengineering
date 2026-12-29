@@ -15,6 +15,12 @@ import frCA from "../i18n/catalogs/fr-CA.json";
 // function WITHOUT rendering the cancel dialog. The hook wrapper is exercised
 // separately with a stubbed `useVenuePolicy`.
 vi.mock("./useVenuePolicy.js", () => ({ useVenuePolicy: vi.fn() }));
+const viewer = vi.hoisted(() => ({
+  user: { email: "ana@example.com", emailVerified: true as boolean | undefined },
+  isAdmin: false,
+}));
+vi.mock("@mbe/auth/react", () => ({ useAuth: () => ({ user: viewer.user }) }));
+vi.mock("./useIsAdmin.js", () => ({ useIsAdmin: () => viewer.isAdmin }));
 
 const basePolicy: CancellationPolicy = {
   depositAmountCents: 5000, // $50.00
@@ -185,7 +191,7 @@ describe("useCancellationQuote", () => {
     expect(result.current.isLoading).toBe(false);
   });
 
-  it("quotes staff no fee inside the late window: the server waives it for every member (#15000)", () => {
+  it("quotes staff no fee inside the late window: the server waives it for them (#15000)", () => {
     vi.mocked(useVenuePolicy).mockReturnValue({
       policy: basePolicy,
       currencyCode: null,
@@ -202,6 +208,36 @@ describe("useCancellationQuote", () => {
     expect(result.current.quote?.fee.feeType).toBe("none");
     expect(withQuotedFeeNote("n", result.current.quote)).toBe("n");
   });
+
+  it.each([
+    ["their own booking", "ana@example.com", true, false, "late"],
+    ["another guest's booking", "bo@example.com", true, false, "none"],
+    ["their own booking as an admin", "ana@example.com", true, true, "none"],
+    ["a booking under their unverified email", "ana@example.com", undefined, false, "none"],
+  ])(
+    "quotes staff cancelling %s as the server charges it (#15000)",
+    (_case, guestEmail, emailVerified, isAdmin, feeType) => {
+      viewer.user.emailVerified = emailVerified;
+      viewer.isAdmin = isAdmin;
+      vi.mocked(useVenuePolicy).mockReturnValue({
+        policy: basePolicy,
+        currencyCode: null,
+        isLoading: false,
+        isUnknown: false,
+        refetch: vi.fn(),
+      });
+      const { result } = renderHook(() =>
+        useCancellationQuote({
+          slug: "the-oak-table",
+          reservationTime: new Date(Date.now() + 60 * 60 * 1000),
+          guestEmail,
+        })
+      );
+      viewer.user.emailVerified = true;
+      viewer.isAdmin = false;
+      expect(result.current.quote?.fee.feeType).toBe(feeType);
+    }
+  );
 
   it("returns a null quote when no reservation time is supplied", () => {
     vi.mocked(useVenuePolicy).mockReturnValue({

@@ -1180,6 +1180,19 @@ describe("TimelinePage", () => {
       });
     });
 
+    it("tells the quote whose booking it is, so staff are charged for their own (#15000)", async () => {
+      const data = makeTimelineData();
+      vi.mocked(useTimelineData).mockReturnValue({
+        ...data,
+        reservations: data.reservations.map((r) => ({ ...r, guestEmail: "ana@example.com" })),
+      });
+      renderPage();
+      fireEvent.click(await screen.findByTestId("res-r1"));
+      expect(useCancellationQuote).toHaveBeenLastCalledWith(
+        expect.objectContaining({ guestEmail: "ana@example.com" })
+      );
+    });
+
     it("quotes no policy refund for one table of an event (#14702)", async () => {
       const cancelReservation = vi.fn().mockResolvedValue(undefined);
       const data = makeTimelineData({ cancelReservation });

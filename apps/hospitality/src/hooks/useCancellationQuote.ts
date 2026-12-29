@@ -8,11 +8,13 @@
  * interface explicit — one quote (policy + timing → fee + label) that both the
  * dialog and the cancel mutation consume, so a single evaluation drives both.
  */
+import { useAuth } from "@mbe/auth/react";
 import { evaluateCancellationFee, quoteDeposit } from "@mbe/cancellation-policy";
 import type { CancellationPolicy, CancellationFeeResult } from "@mbe/cancellation-policy";
 import { defaultT } from "../i18n/default-t.js";
 import { localeRuntime } from "../i18n/runtime.js";
 import { formatCurrencyFromCents } from "../utils/format.js";
+import { useIsAdmin } from "./useIsAdmin.js";
 import { useVenuePolicy } from "./useVenuePolicy.js";
 
 export interface CancellationQuote {
@@ -109,6 +111,8 @@ export interface UseCancellationQuoteParams {
   depositAmountCents?: number | null;
   /** ISO currency code (e.g. "usd"). Defaults to "usd". */
   currency?: string;
+  /** The booking's own email: staff cancelling a booking of theirs are charged as its guest. */
+  guestEmail?: string | null;
 }
 
 /**
@@ -123,11 +127,18 @@ export function useCancellationQuote({
   partySize,
   depositAmountCents,
   currency = "usd",
+  guestEmail,
 }: UseCancellationQuoteParams): {
   quote: CancellationQuote | null;
   isLoading: boolean;
 } {
   const { policy, depositType, isLoading } = useVenuePolicy(slug);
+  // As the server decides it (`venue-scope.ts`): the fee is waived for admins and venue members,
+  // except a member whose verified email is the booking's.
+  const { user } = useAuth();
+  const isAdmin = useIsAdmin();
+  const isOwnBooking =
+    !isAdmin && user?.emailVerified === true && !!guestEmail && user.email === guestEmail;
   const effectivePolicy =
     policy === null
       ? null
@@ -143,8 +154,13 @@ export function useCancellationQuote({
               ),
             };
   const quote = reservationTime
-    ? // Only the dashboard asks here, and the server waives the fee for every venue member.
-      evaluateCancellationQuote(effectivePolicy, reservationTime, currency, undefined, "staff")
+    ? evaluateCancellationQuote(
+        effectivePolicy,
+        reservationTime,
+        currency,
+        undefined,
+        isOwnBooking ? "guest" : "staff"
+      )
     : null;
   return { quote, isLoading };
 }
