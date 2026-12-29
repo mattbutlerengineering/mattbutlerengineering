@@ -4,6 +4,8 @@ on:
   workflow_run:
     workflows: ["CI"]
     types: [completed]
+    # A fork's branch can be named `main` too, so each job also checks
+    # `head_repository` (#14618).
     branches: [main]
   # Manual escape hatch for the close-stale-reverts job (#3691), mirroring
   # drift-fix.yml's pattern — lets a human/agent run the stale-revert-PR
@@ -45,7 +47,7 @@ jobs:
       actions: write
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    if: ${{ github.event_name == 'workflow_run' && (github.event.workflow_run.conclusion == 'failure' || (github.event.workflow_run.conclusion == 'cancelled' && github.event.workflow_run.run_attempt > 1)) }}
+    if: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_repository.full_name == github.repository && (github.event.workflow_run.conclusion == 'failure' || (github.event.workflow_run.conclusion == 'cancelled' && github.event.workflow_run.run_attempt > 1)) }}
     outputs:
       confirmed: ${{ steps.decide.outputs.confirmed }}
     steps:
@@ -113,7 +115,7 @@ jobs:
       actions: write
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    if: ${{ always() && !cancelled() && github.event_name == 'workflow_run' && (github.event.workflow_run.conclusion == 'failure' || (github.event.workflow_run.conclusion == 'cancelled' && github.event.workflow_run.run_attempt > 1)) && (needs.confirm-red.result != 'success' || needs.confirm-red.outputs.confirmed == 'true') }}
+    if: ${{ always() && !cancelled() && github.event_name == 'workflow_run' && github.event.workflow_run.head_repository.full_name == github.repository && (github.event.workflow_run.conclusion == 'failure' || (github.event.workflow_run.conclusion == 'cancelled' && github.event.workflow_run.run_attempt > 1)) && (needs.confirm-red.result != 'success' || needs.confirm-red.outputs.confirmed == 'true') }}
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -351,7 +353,7 @@ jobs:
       actions: write
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    if: ${{ (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success') || github.event_name == 'workflow_dispatch' }}
+    if: ${{ (github.event_name == 'workflow_run' && github.event.workflow_run.head_repository.full_name == github.repository && github.event.workflow_run.conclusion == 'success') || github.event_name == 'workflow_dispatch' }}
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

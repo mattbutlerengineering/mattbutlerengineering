@@ -68,6 +68,7 @@ jobs:
     # `pr_number` set off `main` still starts no runner.
     if: >-
       (github.event_name == 'workflow_run' &&
+        github.event.workflow_run.head_repository.full_name == github.repository &&
         github.event.workflow_run.name == 'CI' &&
         github.event.workflow_run.conclusion == 'success' &&
         github.event.workflow_run.event != 'push') ||
@@ -269,10 +270,12 @@ jobs:
     if: >-
       (github.event_name == 'pull_request_target' && github.event.label.name == 'reviewed') ||
       (github.event_name == 'workflow_run' &&
+        github.event.workflow_run.head_repository.full_name == github.repository &&
         github.event.workflow_run.name != 'CI' &&
         github.event.workflow_run.conclusion == 'success' &&
         github.event.workflow_run.event != 'push') ||
       (github.event_name == 'workflow_run' &&
+        github.event.workflow_run.head_repository.full_name == github.repository &&
         github.event.workflow_run.name == 'CI' &&
         github.event.workflow_run.conclusion == 'success' &&
         github.event.workflow_run.event != 'push') ||
@@ -350,6 +353,7 @@ jobs:
       (github.event_name == 'schedule' && github.event.schedule == '*/30 * * * *') ||
       (github.event_name == 'workflow_dispatch' && inputs.pr_number == '') ||
       (github.event_name == 'workflow_run' &&
+        github.event.workflow_run.head_repository.full_name == github.repository &&
         github.event.workflow_run.name == 'CI' &&
         github.event.workflow_run.conclusion == 'success' &&
         github.event.workflow_run.event != 'push')
