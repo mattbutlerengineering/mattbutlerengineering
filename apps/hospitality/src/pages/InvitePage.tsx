@@ -80,6 +80,10 @@ function EndedState({
   );
 }
 
+function isLinkOver(error: unknown): boolean {
+  return error instanceof InviteLoadError && (error.type === "ended" || error.type === "notFound");
+}
+
 /** Login-free party invitation at /i/:token. Never grants manage or cancel rights. */
 export function InvitePage() {
   return (
@@ -125,8 +129,11 @@ function InvitePageContent() {
         throw new InviteLoadError("error");
       }
     },
-    enabled: token !== "",
+    // A link the server calls over stays over: a later read that fails in passing would hide that.
+    enabled: (query) => token !== "" && !isLinkOver(query.state.error),
     retry: false,
+    // Phones keep this page open for days, while the booking may move or be cancelled.
+    refetchOnWindowFocus: true,
   });
 
   const rsvp = useMutation({
@@ -199,8 +206,9 @@ function InvitePageContent() {
     );
   }
 
-  if (!data) {
-    const kind = error instanceof InviteLoadError ? error.type : "error";
+  const kind = error instanceof InviteLoadError ? error.type : "error";
+  // A failed reread keeps the invitation, unless it says the booking is over.
+  if (!data || kind === "ended") {
     if (kind === "busy") {
       return (
         <main>

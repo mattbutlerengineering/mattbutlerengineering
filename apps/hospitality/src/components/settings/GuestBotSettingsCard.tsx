@@ -1,10 +1,9 @@
-import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Alert, Card, Stack, Text, Toggle, useToast } from "@mattbutlerengineering/rialto";
 import { useVenue } from "../../contexts/VenueContext.js";
 import { useUpdateVenue } from "../../hooks/useVenues.js";
 import { useVenueTeam } from "../../hooks/useVenueTeam.js";
-import { describeApiError } from "../../lib/describe-api-error.js";
+import { useVenueSave } from "../../hooks/useVenueSave.js";
 
 /**
  * Manager opt-in switch for `Venue.settings.guestBotEnabled` (#12949).
@@ -16,27 +15,20 @@ export function GuestBotSettingsCard() {
   const { selectedVenue, selectedVenueId } = useVenue();
   const updateVenueMutation = useUpdateVenue();
   const team = useVenueTeam({ venueId: selectedVenueId });
-  const [isSaving, setIsSaving] = useState(false);
-  const [saveError, setSaveError] = useState<string | null>(null);
+  const { isSaving, saveError, save } = useVenueSave(selectedVenueId);
 
   if (!selectedVenueId || team.data?.viewerRole !== "manager") return null;
 
   const enabled = selectedVenue?.settings?.guestBotEnabled === true;
 
   const handleChange = async (next: boolean) => {
-    setIsSaving(true);
-    setSaveError(null);
-    try {
-      await updateVenueMutation.mutateAsync({
+    const saved = await save(() =>
+      updateVenueMutation.mutateAsync({
         venueId: selectedVenueId,
         data: { guestBotEnabled: next },
-      });
-      toast({ title: t("settings.guestBot.saved"), variant: "success" });
-    } catch (err) {
-      setSaveError(describeApiError(err).detail);
-    } finally {
-      setIsSaving(false);
-    }
+      })
+    );
+    if (saved) toast({ title: t("settings.guestBot.saved"), variant: "success" });
   };
 
   return (

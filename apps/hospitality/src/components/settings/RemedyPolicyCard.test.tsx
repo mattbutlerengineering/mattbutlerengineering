@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { ToastProvider } from "@mattbutlerengineering/rialto";
-import { render, screen, waitFor, fireEvent } from "@testing-library/react";
+import { act, render, screen, waitFor, fireEvent } from "@testing-library/react";
 import type { Venue, VenueSettings } from "@mbe/types";
 
 const mutateAsync = vi.fn();
@@ -121,5 +121,26 @@ describe("RemedyPolicyCard", () => {
     fireEvent.click(screen.getByRole("button", { name: "Save remedy policy" }));
 
     expect(await screen.findByRole("alert")).toBeInTheDocument();
+  });
+
+  it("keeps a running save and its failure with the venue it was for (#14958)", async () => {
+    let failFirst: (error: Error) => void = () => {};
+    mutateAsync.mockReturnValueOnce(new Promise((_, reject) => (failFirst = reject)));
+    const { rerender } = render(<RemedyPolicyCard />, { wrapper: ToastProvider });
+    fireEvent.click(screen.getByRole("button", { name: "Save remedy policy" }));
+
+    const first = venueContext.value;
+    venueContext.value = {
+      selectedVenueId: "venue-2",
+      selectedVenue: { id: "venue-2", settings: { maxPartySize: 12 } },
+    };
+    rerender(<RemedyPolicyCard />);
+    expect(screen.getByRole("button", { name: "Save remedy policy" })).toBeEnabled();
+
+    await act(async () => failFirst(new Error("boom")));
+    expect(screen.queryByText(/Something went wrong/)).toBeNull();
+    venueContext.value = first;
+    rerender(<RemedyPolicyCard />);
+    expect(screen.getByText(/Something went wrong/)).toBeInTheDocument();
   });
 });

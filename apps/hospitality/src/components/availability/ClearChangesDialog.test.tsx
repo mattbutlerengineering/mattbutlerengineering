@@ -33,6 +33,33 @@ describe("ClearChangesDialog", () => {
     resetFakeApi();
   });
 
+  it("stays open while it saves, and says so when the save fails (#14968)", async () => {
+    const rejectors: Array<(reason?: unknown) => void> = [];
+    fakeApi.availability.saveConfigV2.mockImplementation(
+      () => new Promise((_resolve, reject) => void rejectors.push(reject))
+    );
+    const onClose = vi.fn();
+    renderWithApi(
+      <ClearChangesDialog
+        open
+        venueId="venue-1"
+        state={state}
+        dates={["2026-12-25"]}
+        onClose={onClose}
+        onFinished={vi.fn()}
+      />
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Clear changes" }));
+    const cancel = screen.getByRole("button", { name: "Keep changes" });
+    await waitFor(() => expect(cancel).toHaveAttribute("aria-disabled", "true"));
+    fireEvent.click(cancel);
+    fireEvent.keyDown(cancel, { key: "Escape" });
+    expect(onClose).not.toHaveBeenCalled();
+
+    await act(async () => rejectors[0]!(new TypeError("Failed to fetch")));
+    expect(await screen.findByRole("alert")).toBeInTheDocument();
+  });
+
   it("ignores synchronous double-click while clearing date changes", async () => {
     const resolvers: Array<(value: unknown) => void> = [];
     fakeApi.availability.saveConfigV2.mockImplementation(

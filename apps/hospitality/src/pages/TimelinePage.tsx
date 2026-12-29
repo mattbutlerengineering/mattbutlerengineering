@@ -57,6 +57,7 @@ import { useCancellationQuote } from "../hooks/useCancellationQuote.js";
 import { SETTLE_AFTER_RESTORE, UNLESS_COVERED, useFocusAfter } from "../hooks/useFocusAfter.js";
 import { useIsHost } from "../hooks/useIsManager.js";
 import { useNow } from "../hooks/useNow.js";
+import { useLiveAvailability } from "../hooks/useLiveAvailability.js";
 import { useStaffTonight } from "../hooks/useStaffTonight.js";
 import { useAvailabilityConfig } from "../hooks/useAvailability.js";
 import { useSectionNames } from "../hooks/useSectionNames.js";
@@ -153,6 +154,7 @@ function LiveTimelinePage() {
   // "Today" is the service day, which trails the calendar date after midnight; the device date
   // only stands in until the venue's config has loaded.
   const tonight = useStaffTonight(selectedVenueId);
+  useLiveAvailability();
   const todayStr = tonight.serviceDate ?? deviceDate(now);
   const selectedDate = searchParams.has("date") ? params.date : todayStr;
   // For use after an `await` (same pattern as `surfaceRef`, timeline-focus.ts): a walk-in save in

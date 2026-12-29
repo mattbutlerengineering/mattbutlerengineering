@@ -38,7 +38,10 @@ export const tonightRoutes: FastifyPluginAsync = async (fastify) => {
         now: new Date(),
         log: request.log,
       });
-      if (outcome.kind === "saved") return { data: outcome.result };
+      if (outcome.kind === "saved") {
+        fastify.reservationEvents.emitAvailabilityChanged(venueId);
+        return { data: outcome.result };
+      }
       return sendAvailabilityRefusal(reply, outcome, CLOSURE_REFUSAL_COPY);
     }),
   });
@@ -61,7 +64,10 @@ export const tonightRoutes: FastifyPluginAsync = async (fastify) => {
         caller,
         now: new Date(),
       });
-      if (outcome.kind === "ended") return { data: outcome.result };
+      if (outcome.kind === "ended") {
+        fastify.reservationEvents.emitAvailabilityChanged(venueId);
+        return { data: outcome.result };
+      }
       return reply
         .code(404)
         .send(createProblemDetails(404, "Not Found", "Tonight change not found"));

@@ -5,6 +5,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, fireEvent, waitFor, within, act } from "@testing-library/react";
 import { Link, MemoryRouter, useLocation } from "react-router";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { useLiveAvailability } from "../hooks/useLiveAvailability.js";
 import { TimelinePage } from "./TimelinePage.js";
 import { DINNER_CONFIG } from "../utils/dinner-config.fixture.js";
 import { SHEET_BLOCK_SIZE } from "../components/timeline/sheet-size.js";
@@ -30,6 +31,7 @@ vi.mock("../hooks/useSSESync.js", () => ({
   useGuestSignals: vi.fn(() => new Map()),
 }));
 vi.mock("../hooks/useTimelineData.js", () => ({ useTimelineData: vi.fn() }));
+vi.mock("../hooks/useLiveAvailability.js", () => ({ useLiveAvailability: vi.fn() }));
 vi.mock("../hooks/useStaffTonight.js", () => ({ useStaffTonight: vi.fn() }));
 vi.mock("../hooks/useCancellationQuote.js", () => ({
   useCancellationQuote: vi.fn().mockReturnValue({ quote: null, isLoading: false }),
@@ -738,6 +740,12 @@ describe("TimelinePage", () => {
     expect(vi.mocked(useTimelineData)).toHaveBeenCalledWith(
       expect.objectContaining({ date: "2020-02-02" })
     );
+  });
+
+  it("keeps availability live while the page stays open (#14959)", () => {
+    vi.mocked(useLiveAvailability).mockClear();
+    renderPage();
+    expect(useLiveAvailability).toHaveBeenCalled();
   });
 
   it("renders the timeline page header", async () => {

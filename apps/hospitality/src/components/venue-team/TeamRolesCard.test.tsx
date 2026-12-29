@@ -8,7 +8,7 @@ import {
   afterEach,
   type MockInstance,
 } from "vitest";
-import { render, screen, waitFor, fireEvent } from "@testing-library/react";
+import { act, render, screen, waitFor, fireEvent } from "@testing-library/react";
 import { axe } from "vitest-axe";
 import type { VenueTeam } from "@mbe/types";
 import { ApiClientError } from "@mbe/api-client";
@@ -228,5 +228,23 @@ describe("TeamRolesCard", () => {
     teamQuery.value = { data: team("host", true), isLoading: false, error: null };
     const host = renderCard();
     expect((await axe(host.container, AXE_OPTIONS)).violations).toEqual([]);
+  });
+
+  it("keeps a failed change with the venue it was for (#14958)", async () => {
+    let failFirst: (error: Error) => void = () => {};
+    setGrant.mockReturnValueOnce(new Promise((_, reject) => (failFirst = reject)));
+    teamQuery.value = { data: team("manager"), isLoading: false, error: null };
+    const { rerender } = render(<TeamRolesCard />);
+    fireEvent.click(screen.getByRole("switch"));
+
+    venueContext.selectedVenueId = "venue-2";
+    rerender(<TeamRolesCard />);
+    expect(screen.getByRole("switch")).toBeEnabled();
+
+    await act(async () => failFirst(new Error("boom")));
+    expect(screen.queryByText(/Something went wrong/)).toBeNull();
+    venueContext.selectedVenueId = "venue-1";
+    rerender(<TeamRolesCard />);
+    expect(screen.getByText(/Something went wrong/)).toBeInTheDocument();
   });
 });
