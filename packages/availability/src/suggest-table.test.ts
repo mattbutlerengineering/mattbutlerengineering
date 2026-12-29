@@ -3,6 +3,7 @@ import {
   inferGuestUsualTableId,
   suggestTables,
   type SuggestBooking,
+  type SuggestGuestPreference,
   type SuggestTableCandidate,
 } from "./suggest-table.js";
 
@@ -284,6 +285,20 @@ describe("suggestTables", () => {
 
       expect(result[0]!.tableId).toBe("t2");
       expect(result[0]!.reason.code).toBe("usual_table");
+    });
+
+    it("says a booking's own table is booked, not usual (#14780)", () => {
+      const tables = [makeTable({ id: "t1", capacity: 4 }), makeTable({ id: "t2", capacity: 4 })];
+      const suggest = (preference: SuggestGuestPreference) =>
+        suggestTables({ tables, partySize: 4, at: AT, preference })[0]!;
+
+      const booked = suggest({ bookedTableId: "t2" });
+      expect(booked.tableId).toBe("t2");
+      expect(booked.reason.code).toBe("booked_table");
+      expect(booked.score).toBe(suggest({ preferredTableId: "t2" }).score);
+      const both = suggest({ bookedTableId: "t2", preferredTableId: "t2" });
+      expect(both.reason.code).toBe("booked_table");
+      expect(both.score).toBe(booked.score);
     });
 
     it("matches seatingPreference feature tags and preferredSectionId", () => {

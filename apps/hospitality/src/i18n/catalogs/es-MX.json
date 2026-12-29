@@ -6928,6 +6928,7 @@
     "runnerUp": "Segunda opción",
     "selectAria": "{{rank}}: {{table}} — {{reason}}",
     "reason": {
+      "bookedTable": "Mesa reservada",
       "usualTable": "Mesa habitual del invitado",
       "matchesPreference": "Coincide con preferencia: {{preference}}",
       "preferredSection": "En la sección preferida",

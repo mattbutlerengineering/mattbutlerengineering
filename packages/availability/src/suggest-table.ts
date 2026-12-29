@@ -52,7 +52,10 @@ export interface SuggestBooking {
 
 export interface SuggestGuestPreference {
   preferredSectionId?: string | null;
+  /** The guest's usual table, from their finished visits. */
   preferredTableId?: string | null;
+  /** The table this booking already holds. Ranks like the usual one, but claims no habit (#14780). */
+  bookedTableId?: string | null;
   seatingPreference?: SeatingPreference | null;
 }
 
@@ -90,6 +93,7 @@ export interface SuggestTablesInput {
 }
 
 export type SuggestionReasonCode =
+  | "booked_table"
   | "usual_table"
   | "matches_preference"
   | "preferred_section"
@@ -211,6 +215,7 @@ interface ScoredCandidate {
   tightTurn: boolean;
   sectionActiveParties: number | undefined;
   isQuieterSection: boolean;
+  matchedBookedTable: boolean;
   matchedUsualTable: boolean;
   matchedSectionPref: boolean;
   matchedFeature: SeatingPreference | undefined;
@@ -229,6 +234,9 @@ function pickReason(candidate: ScoredCandidate): SuggestionReason {
 
   if (candidate.tightTurn) {
     return { ...base, code: "tight_turn" };
+  }
+  if (candidate.matchedBookedTable) {
+    return { ...base, code: "booked_table" };
   }
   if (candidate.matchedUsualTable) {
     return { ...base, code: "usual_table" };
@@ -265,7 +273,8 @@ function pickReason(candidate: ScoredCandidate): SuggestionReason {
  * 1. Wasted seats (exact fit / smallest excess capacity ranks highest)
  * 2. Fit with next bookings (clean turn-time buffer beats tight squeezes; direct overlaps excluded)
  * 3. Section balance (quieter sections with fewer active seated parties / covers rank higher)
- * 4. Guest preference (repeat guest usual table, seating feature tag, or preferred section)
+ * 4. Guest preference (the booking's own table, repeat guest usual table, seating feature tag,
+ *    or preferred section)
  */
 export function suggestTables(input: SuggestTablesInput): TableSuggestion[] {
   const {
@@ -400,7 +409,10 @@ export function suggestTables(input: SuggestTablesInput): TableSuggestion[] {
     const matchedUsualTable = Boolean(
       preference?.preferredTableId && table.id === preference.preferredTableId
     );
-    if (matchedUsualTable) preferenceScore += 35;
+    const matchedBookedTable = Boolean(
+      preference?.bookedTableId && table.id === preference.bookedTableId
+    );
+    if (matchedUsualTable || matchedBookedTable) preferenceScore += 35;
 
     const matchedSectionPref = Boolean(
       preference?.preferredSectionId && table.sectionId === preference.preferredSectionId
@@ -423,6 +435,7 @@ export function suggestTables(input: SuggestTablesInput): TableSuggestion[] {
       tightTurn,
       sectionActiveParties,
       isQuieterSection,
+      matchedBookedTable,
       matchedUsualTable,
       matchedSectionPref,
       matchedFeature,

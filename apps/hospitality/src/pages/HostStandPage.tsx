@@ -566,7 +566,7 @@ export function HostStandPage() {
       preference:
         activeParty.kind === "arrival"
           ? {
-              preferredTableId: activeParty.reservation.tableId,
+              bookedTableId: activeParty.reservation.tableId,
               seatingPreference: activeParty.reservation.seatingPreference,
             }
           : undefined,

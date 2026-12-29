@@ -6788,6 +6788,7 @@
     "runnerUp": "Runner-up",
     "selectAria": "{{rank}}: {{table}} — {{reason}}",
     "reason": {
+      "bookedTable": "Booked table",
       "usualTable": "Guest's usual table",
       "matchesPreference": "Matches {{preference}} preference",
       "preferredSection": "In preferred section",

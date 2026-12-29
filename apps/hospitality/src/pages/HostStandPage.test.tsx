@@ -902,6 +902,32 @@ describe("HostStandPage", () => {
       expect(screen.getByRole("dialog", { name: "Seat Maya, party of 4, at T6" })).toBeTruthy();
     });
 
+    it("calls an arrival's own table booked, not usual (#14780)", async () => {
+      h.tables.mockReturnValue(ok([t6, t4, t2]));
+      h.reservations.mockReturnValue({
+        ...ok([
+          {
+            id: "r1",
+            date: "2026-12-15",
+            startTime: new Date(Date.now() + 10 * 60_000).toISOString(),
+            endTime: new Date(Date.now() + 90 * 60_000).toISOString(),
+            partySize: 4,
+            status: "PENDING",
+            guestName: "Grace",
+            tableId: "t4",
+          },
+        ]),
+        isFromCache: false,
+        lastSyncedAt: undefined,
+      });
+      renderPage();
+      await userEvent.click(screen.getByText("Grace"));
+
+      const strip = screen.getByTestId("suggested-tables");
+      expect(strip).toHaveTextContent(/T4.*Booked table/);
+      expect(strip).not.toHaveTextContent(/usual/i);
+    });
+
     it("does not suggest a table staff paused (#14413)", () => {
       h.serviceDate.current = new Date().toISOString().slice(0, 10);
       h.tonight.current = {
