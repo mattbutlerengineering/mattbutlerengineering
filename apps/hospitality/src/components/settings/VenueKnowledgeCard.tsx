@@ -79,8 +79,10 @@ function VenueKnowledgeForm({ venueId }: { venueId: string }) {
   const deleteEntry = useDeleteVenueKnowledgeEntry();
 
   const [draft, setDraft] = useState<EntryDraft>(EMPTY_DRAFT);
-  const [editingId, setEditingId] = useState<string | null>(null);
-  const [editDraft, setEditDraft] = useState<EntryDraft>(EMPTY_DRAFT);
+  const [editing, setEditing] = useState<{ id: string; draft: EntryDraft } | null>(null);
+  const editDraft = editing?.draft ?? EMPTY_DRAFT;
+  const setEditDraft = (change: (draft: EntryDraft) => EntryDraft) =>
+    setEditing((current) => current && { ...current, draft: change(current.draft) });
   const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [rowError, setRowError] = useState<string | null>(null);
@@ -102,32 +104,35 @@ function VenueKnowledgeForm({ venueId }: { venueId: string }) {
         audience: draft.audience,
         pinned: draft.pinned,
       });
-      setDraft(EMPTY_DRAFT);
+      // Anything typed while it was being added is kept (#14951).
+      setDraft((current) => (current === draft ? EMPTY_DRAFT : current));
     } catch (err) {
       setError(describeApiError(err, t).detail);
     }
   };
 
   const handleStartEdit = (entry: VenueKnowledgeEntry) => {
-    setEditingId(entry.id);
-    setEditDraft({
-      title: entry.title,
-      content: entry.content,
-      category: entry.category,
-      audience: entry.audience,
-      pinned: entry.pinned,
+    setEditing({
+      id: entry.id,
+      draft: {
+        title: entry.title,
+        content: entry.content,
+        category: entry.category,
+        audience: entry.audience,
+        pinned: entry.pinned,
+      },
     });
   };
 
   const handleSaveEdit = async () => {
     const title = editDraft.title.trim();
     const content = editDraft.content.trim();
-    if (!editingId || !title || !content) return;
+    if (!editing || !title || !content) return;
     setRowError(null);
     try {
       await updateEntry.mutateAsync({
         venueId,
-        id: editingId,
+        id: editing.id,
         data: {
           title,
           content,
@@ -136,8 +141,8 @@ function VenueKnowledgeForm({ venueId }: { venueId: string }) {
           pinned: editDraft.pinned,
         },
       });
-      setEditingId(null);
-      setEditDraft(EMPTY_DRAFT);
+      // Anything typed or opened while it was being saved is kept (#14951).
+      setEditing((current) => (current === editing ? null : current));
     } catch (err) {
       setRowError(describeApiError(err, t).detail);
     }
@@ -191,7 +196,7 @@ function VenueKnowledgeForm({ venueId }: { venueId: string }) {
             <ul className={styles.list}>
               {entries.map((entry) => (
                 <li key={entry.id} className={styles.item}>
-                  {editingId === entry.id ? (
+                  {editing?.id === entry.id ? (
                     <Stack gap="sm">
                       <Input
                         label={t("settings.knowledge.editTitleLabel")}
@@ -252,14 +257,7 @@ function VenueKnowledgeForm({ venueId }: { venueId: string }) {
                         >
                           {t("settings.knowledge.save")}
                         </Button>
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          onClick={() => {
-                            setEditingId(null);
-                            setEditDraft(EMPTY_DRAFT);
-                          }}
-                        >
+                        <Button size="sm" variant="ghost" onClick={() => setEditing(null)}>
                           {t("settings.knowledge.cancel")}
                         </Button>
                       </div>

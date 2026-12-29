@@ -451,7 +451,11 @@ export function AvailabilityExceptionsPage() {
     if (seatingReady) setParams(withoutSeatingRequest, { replace: true });
   }, [seatingReady, setParams]);
 
+  // A form being saved cannot be cancelled any more (ADR-057 rule 4). Saving starts with the
+  // preview, which goes straight on to the save when no booking is affected.
+  const savingNow = previewImpact.isPending || createClosure.isPending || undefined;
   const closeDrawer = () => {
+    if (savingNow) return;
     submitKeyRef.current = null;
     setDraft(null);
     setImpact(null);
@@ -612,7 +616,15 @@ export function AvailabilityExceptionsPage() {
     }
   };
 
+  const reopeningNow = reopenClosure.isPending || undefined;
+  const closeReopen = () => {
+    if (reopeningNow) return;
+    setReopening(null);
+    clearError();
+  };
+
   const handleReopenConfirm = async () => {
+    if (reopeningNow) return;
     if (!scope.venueId || !reopening) return;
     if (reopening.mode === "single" && !reopening.singleDate) return;
     clearError();
@@ -862,7 +874,9 @@ export function AvailabilityExceptionsPage() {
             <div className={styles.drawerFooter}>
               <Button
                 variant="secondary"
+                aria-disabled={savingNow}
                 onClick={() => {
+                  if (savingNow) return;
                   if (impact) {
                     setImpact(null);
                     setAlongside(undefined);
@@ -1154,10 +1168,7 @@ export function AvailabilityExceptionsPage() {
       {reopening && (
         <Dialog
           open
-          onClose={() => {
-            setReopening(null);
-            clearError();
-          }}
+          onClose={closeReopen}
           title={
             reopening.mode === "single"
               ? t("availabilityV2.exceptions.reopenOneDate")
@@ -1165,18 +1176,13 @@ export function AvailabilityExceptionsPage() {
           }
           footer={
             <div className={styles.drawerFooter}>
-              <Button
-                variant="secondary"
-                onClick={() => {
-                  setReopening(null);
-                  clearError();
-                }}
-              >
+              <Button variant="secondary" aria-disabled={reopeningNow} onClick={closeReopen}>
                 {t("availabilityV2.common.cancel")}
               </Button>
               <Button
                 variant="primary"
                 disabled={reopening.mode === "single" && !reopening.singleDate}
+                aria-disabled={reopeningNow}
                 onClick={() => void handleReopenConfirm()}
               >
                 {t("availabilityV2.common.confirm")}

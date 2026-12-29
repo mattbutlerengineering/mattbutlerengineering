@@ -158,6 +158,7 @@ export function AvailabilitySchedulesPage() {
     weekday: number,
     existing: WeeklyScheduleService | null
   ) => {
+    if (savingNow) return;
     const interval =
       existing && "interval" in existing.seating ? String(existing.seating.interval) : "15";
     setEditingCell({
@@ -223,6 +224,7 @@ export function AvailabilitySchedulesPage() {
   };
 
   const removeCell = (scheduleId: string, venueServiceId: string, weekday: number) => {
+    if (savingNow) return;
     if (!effectiveConfig) return;
     keepEdits(
       upsertWeekdayService(
@@ -268,6 +270,7 @@ export function AvailabilitySchedulesPage() {
   };
 
   const closeForms = () => {
+    if (savingNow) return;
     setError(null);
     setFutureOpen(false);
     setNewAltOpen(false);
@@ -604,6 +607,7 @@ export function AvailabilitySchedulesPage() {
                                       <Button
                                         variant="secondary"
                                         size="sm"
+                                        aria-disabled={savingNow}
                                         onClick={() =>
                                           openCellEditor(
                                             activeSchedule.id,
@@ -619,6 +623,7 @@ export function AvailabilitySchedulesPage() {
                                       <Button
                                         variant="secondary"
                                         size="sm"
+                                        aria-disabled={savingNow}
                                         onClick={() =>
                                           removeCell(activeSchedule.id, row.venueServiceId, d)
                                         }
@@ -635,6 +640,7 @@ export function AvailabilitySchedulesPage() {
                                     <Button
                                       variant="secondary"
                                       size="sm"
+                                      aria-disabled={savingNow}
                                       onClick={() =>
                                         openCellEditor(
                                           activeSchedule.id,
@@ -818,7 +824,7 @@ export function AvailabilitySchedulesPage() {
           title={t("availabilityV2.schedules.futureTitle")}
           footer={
             <div className={styles.drawerFooter}>
-              <Button variant="secondary" onClick={closeForms}>
+              <Button variant="secondary" aria-disabled={savingNow} onClick={closeForms}>
                 {t("availabilityV2.common.cancel")}
               </Button>
               <Button
@@ -859,7 +865,7 @@ export function AvailabilitySchedulesPage() {
           title={t("availabilityV2.schedules.newAlternate")}
           footer={
             <div className={styles.drawerFooter}>
-              <Button variant="secondary" onClick={closeForms}>
+              <Button variant="secondary" aria-disabled={savingNow} onClick={closeForms}>
                 {t("availabilityV2.common.cancel")}
               </Button>
               <Button

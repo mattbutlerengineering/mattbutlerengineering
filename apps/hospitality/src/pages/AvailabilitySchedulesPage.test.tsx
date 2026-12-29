@@ -296,6 +296,20 @@ describe("AvailabilitySchedulesPage", () => {
       });
     });
 
+    // The save would replace the week they were made on.
+    it("takes no changes while a save is running", () => {
+      const { rerender } = renderPage();
+      saving.now = true;
+      rerender(page());
+      for (const name of ["Edit", "Remove", "Add"]) {
+        const button = screen.getAllByRole("button", { name })[0]!;
+        expect(button).toHaveAttribute("aria-disabled", "true");
+        fireEvent.click(button);
+      }
+      expect(screen.queryByRole("dialog")).toBeNull();
+      expect(screen.getByRole("button", { name: "Remove" })).toBeInTheDocument();
+    });
+
     it("leaves them behind when the venue is switched", () => {
       renderPage();
       removeDinner();
@@ -399,8 +413,10 @@ describe("AvailabilitySchedulesPage", () => {
   });
 
   it("does not send a second save while one is running (#14947)", () => {
+    const { rerender } = renderPage();
+    fireEvent.click(screen.getByRole("button", { name: "Remove" }));
     saving.now = true;
-    renderPage();
+    rerender(page());
     const press = (name: string) => {
       const button = screen.getByRole("button", { name });
       expect(button).toHaveAttribute("aria-disabled", "true");
@@ -409,10 +425,23 @@ describe("AvailabilitySchedulesPage", () => {
       fireEvent.click(button);
     };
     press("Duplicate");
-    fireEvent.click(screen.getByRole("button", { name: "Remove" }));
     press("Save changes");
     expect(saveMutate).not.toHaveBeenCalled();
   });
+
+  it.each(["New alternate schedule", "Apply starting on a date…"])(
+    "keeps the %s form open while its save runs",
+    (open) => {
+      saving.now = true;
+      renderPage();
+      fireEvent.click(screen.getByRole("button", { name: open }));
+      const cancel = screen.getByRole("button", { name: "Cancel" });
+      expect(cancel).toHaveAttribute("aria-disabled", "true");
+      fireEvent.click(cancel);
+      fireEvent.keyDown(document, { key: "Escape" });
+      expect(screen.getByLabelText("Schedule name")).toBeInTheDocument();
+    }
+  );
 
   it("names a duplicate in the language staff use (#14947)", async () => {
     localeRuntime.i18n.addResourceBundle("es-MX", "translation", esMX, true, true);
