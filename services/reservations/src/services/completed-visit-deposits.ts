@@ -1,4 +1,5 @@
 import type { FastifyBaseLogger } from "fastify";
+import { captureHandledError } from "@mbe/sentry/node";
 import { prisma } from "./database.js";
 import { DepositTransitionError } from "./deposit-state-machine.js";
 import { DepositConcurrentUpdateError, type DepositService } from "./deposit.js";
@@ -18,7 +19,7 @@ import { runWithVenueContext } from "./venue-context-store.js";
 /** A visit completed this recently may still be releasing its own deposit. */
 const GRACE_MS = 5 * 60 * 1000;
 /**
- * Each failed try adds two entries to the booking's history, so a card hold gets about a dozen.
+ * Each failed try adds two entries to the booking's history, so a card hold is not retried forever.
  * Long enough to outlast Stripe replaying a stored error for the same idempotency key (24 hours).
  */
 const RETRY_WINDOW_MS = 3 * 24 * 60 * 60 * 1000;
@@ -83,6 +84,7 @@ async function sweepVenue(
       if (await releaseVisitDeposit(deposits, depositId, SWEEP_ACTOR)) released += 1;
     } catch (err) {
       log.error({ err, venueId, depositId }, "Deposit still held after its visit was completed");
+      captureHandledError(err, { depositId });
     }
   }
   return released;

@@ -1,8 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const { findMany, currentVenue } = vi.hoisted(() => ({
+const { findMany, captureHandledError, currentVenue } = vi.hoisted(() => ({
   findMany: vi.fn(),
+  captureHandledError: vi.fn(),
   currentVenue: { id: null as string | null },
+}));
+vi.mock("@mbe/sentry/node", async (importActual) => ({
+  ...(await importActual<object>()),
+  captureHandledError,
 }));
 vi.mock("./database.js", () => ({ prisma: { deposit: { findMany } } }));
 vi.mock("./venue-context-store.js", () => ({
@@ -96,7 +101,7 @@ describe("sweepCompletedVisitDeposits (#14685)", () => {
     });
   });
 
-  it("logs a failed release and goes on with the next deposit", async () => {
+  it("logs a failed release, reports it to Sentry and goes on with the next deposit", async () => {
     const { deps, deposits } = setup();
     findMany.mockResolvedValueOnce([{ id: "dep-1" }, { id: "dep-2" }]);
     const err = new Error("stripe unavailable");
@@ -108,6 +113,7 @@ describe("sweepCompletedVisitDeposits (#14685)", () => {
       { err, venueId: "v1", depositId: "dep-1" },
       expect.stringContaining("still held")
     );
+    expect(captureHandledError).toHaveBeenCalledExactlyOnceWith(err, { depositId: "dep-1" });
   });
 
   it("logs a venue that cannot be read and goes on with the next venue", async () => {
