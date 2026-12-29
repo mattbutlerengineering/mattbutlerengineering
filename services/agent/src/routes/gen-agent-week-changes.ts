@@ -1,4 +1,4 @@
-import { addDays, blockCoversDate } from "@mbe/availability";
+import { addDays, blockCoversDate, hasHoursOn } from "@mbe/availability";
 import type { AvailabilityBlock, AvailabilityConfigV2, DateException } from "@mbe/types";
 
 export const WEEK_CHANGES_DAYS = 7;
@@ -44,18 +44,27 @@ const shutsVenueException = (exc: DateException): boolean => exc.kind === "close
 const shutsVenueBlock = (block: AvailabilityBlock): boolean =>
   block.targetKind === "venue" && block.window == null;
 
+/**
+ * The first date in the week after a closure the venue has hours on, which may not be the next day
+ * (#14836). It stops at a week, as the web list does: a venue with no hours would otherwise walk
+ * every date since a closure that ended years ago.
+ */
 function firstReopenDate(
+  config: AvailabilityConfigV2,
   endsOn: string,
   to: string,
   from: string,
   exceptions: readonly DateException[],
   blocks: readonly AvailabilityBlock[]
 ): string | null {
-  for (let date = addDays(endsOn, 1); date <= to; date = addDays(date, 1)) {
+  const weekAfter = addDays(endsOn, WEEK_CHANGES_DAYS);
+  if (weekAfter < from) return null;
+  const limit = weekAfter < to ? weekAfter : to;
+  for (let date = addDays(endsOn, 1); date <= limit; date = addDays(date, 1)) {
     const stillShut =
       exceptions.some((e) => shutsVenueException(e) && exceptionCovers(e, date)) ||
       blocks.some((b) => shutsVenueBlock(b) && blockCoversDate(b, date));
-    if (!stillShut) return date >= from ? date : null;
+    if (!stillShut && hasHoursOn(config, date)) return date >= from ? date : null;
   }
   return null;
 }
@@ -108,7 +117,7 @@ export function weekChangesV2(
         out.push({ kind: "closure", ruleId: exc.id, dates, source: "exception" });
       }
       if (exc.endsOn != null) {
-        const reopen = firstReopenDate(exc.endsOn, to, from, exceptions, blocks);
+        const reopen = firstReopenDate(config, exc.endsOn, to, from, exceptions, blocks);
         if (reopen != null) {
           out.push({ kind: "reopen", ruleId: exc.id, date: reopen, source: "exception" });
         }
@@ -151,7 +160,7 @@ export function weekChangesV2(
       out.push({ kind: "closure", ruleId: block.id, dates, source: "block" });
     }
     if (shutsVenueBlock(block) && !isRepeating && block.endsOn != null) {
-      const reopen = firstReopenDate(block.endsOn, to, from, exceptions, blocks);
+      const reopen = firstReopenDate(config, block.endsOn, to, from, exceptions, blocks);
       if (reopen != null) {
         out.push({ kind: "reopen", ruleId: block.id, date: reopen, source: "block" });
       }

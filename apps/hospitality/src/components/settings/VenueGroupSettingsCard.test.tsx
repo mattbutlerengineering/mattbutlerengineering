@@ -173,6 +173,16 @@ describe("VenueGroupSettingsCard (#13698)", () => {
     });
   });
 
+  it("keeps the letters of an accented name in the slug", async () => {
+    const user = userEvent.setup();
+    render(<VenueGroupSettingsCard />);
+    await user.click(screen.getByTestId("venue-group-expand-button"));
+
+    await user.type(screen.getByLabelText("Group name"), "Café Olé & Père");
+
+    expect(screen.getByLabelText("Group slug")).toHaveValue("cafe-ole-pere");
+  });
+
   it("validates overflowWindowMinutes bounds and saves group settings", async () => {
     const user = userEvent.setup();
     mocks.venueContext = {

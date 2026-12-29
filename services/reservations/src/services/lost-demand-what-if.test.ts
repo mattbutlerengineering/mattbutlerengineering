@@ -119,6 +119,24 @@ describe("buildSeatingDraftV2", () => {
     });
   });
 
+  it("keeps every booking rule of the service, party sizes and turn times too (#14833)", () => {
+    const rules = {
+      version: 1 as const,
+      pacing: { covers: 20, windowMinutes: 15 },
+      bufferMinutes: 15,
+      partyRange: { max: 4 },
+      durationRules: [{ minPartySize: 1, maxPartySize: 4, durationMinutes: 150 }],
+    };
+    const config: AvailabilityConfigV2 = {
+      ...baseConfig,
+      weeklyScheduleServices: baseConfig.weeklyScheduleServices.map((s) => ({ ...s, rules })),
+    };
+    const draft = buildSeatingDraftV2(config, "2026-12-01", NINE_THIRTY);
+    const exc = draft.kind === "draft" ? draft.changes.upsert.dateExceptions?.[0] : undefined;
+    const svc = exc?.kind === "different_hours" ? exc.services?.services[0] : undefined;
+    expect(svc?.rules).toEqual(rules);
+  });
+
   it("is closed when the weekday has no service", () => {
     const closed: AvailabilityConfigV2 = { ...baseConfig, weeklyScheduleServices: [] };
     expect(buildSeatingDraftV2(closed, "2026-12-01", NINE_THIRTY)).toEqual({ kind: "closed" });
