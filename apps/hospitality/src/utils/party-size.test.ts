@@ -25,4 +25,12 @@ describe("isOtherPartySizeInvalid", () => {
   it("is invalid for non-numeric text", () => {
     expect(isOtherPartySizeInvalid("abc")).toBe(true);
   });
+
+  it("is invalid for scientific notation", () => {
+    expect(isOtherPartySizeInvalid("1e2")).toBe(true);
+  });
+
+  it("is invalid for a hex literal", () => {
+    expect(isOtherPartySizeInvalid("0x10")).toBe(true);
+  });
 });

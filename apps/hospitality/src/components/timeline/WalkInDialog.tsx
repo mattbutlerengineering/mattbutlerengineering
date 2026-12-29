@@ -21,7 +21,7 @@ import { UNLESS_COVERED, useFocusAfter } from "../../hooks/useFocusAfter.js";
 import { useStatusMessage } from "../../hooks/useStatusMessage.js";
 import { describeApiError, type ApiErrorDescription } from "../../lib/describe-api-error.js";
 import { tablesThatFit } from "../../utils/seating.js";
-import { isOtherPartySizeInvalid } from "../../utils/party-size.js";
+import { isOtherPartySizeInvalid, parseOtherPartySize } from "../../utils/party-size.js";
 import { OccasionSeatingFields } from "../reservations/OccasionSeatingFields.js";
 import { useApiClient } from "../../hooks/useApiClient.js";
 import { FilledField } from "../form-chat/FilledField.js";
@@ -362,8 +362,8 @@ export function WalkInDialog({
                     onChange={(e) => {
                       const raw = e.target.value;
                       setOtherPartySize(raw);
-                      const parsed = Number(raw);
-                      if (raw !== "" && Number.isInteger(parsed) && parsed >= 1) {
+                      const parsed = parseOtherPartySize(raw);
+                      if (parsed !== null) {
                         handlePartySizeChange(parsed);
                       }
                     }}

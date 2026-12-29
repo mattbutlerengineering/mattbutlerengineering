@@ -1047,7 +1047,7 @@ describe("useSSESync — per-event invalidation contract", () => {
   const EXPECTED_INVALIDATIONS: ReadonlyArray<readonly [string, readonly string[]]> = [
     ["reservation:created", ["reservations", "tables", "activity", "waitlist"]],
     ["reservation:updated", ["reservations", "activity", "waitlist"]],
-    ["reservation:cancelled", ["reservations", "activity", "waitlist"]],
+    ["reservation:cancelled", ["reservations", "activity", "waitlist", "deposits"]],
     ["hold:created", []],
     ["hold:released", []],
     ["hold:confirmed", ["reservations", "activity"]],

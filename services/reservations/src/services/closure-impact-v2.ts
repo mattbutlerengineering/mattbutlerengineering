@@ -37,6 +37,7 @@ import { stillToServeWhere } from "./availability-config-shared.js";
 import { loadConfigStateV2, type ConfigStateV2, type StoreDbV2 } from "./availability-config-v2.js";
 import { civilDateIn } from "./availability-migration.js";
 import { owesRefund, refundOwedCents } from "./closure-deposit.js";
+import { depositsStayingWithEvent } from "./closure-event-deposits.js";
 import { givenBackGuestsV2 } from "./closure-given-back.js";
 import { prisma } from "./database.js";
 import { inVenueTransaction } from "./in-venue-transaction.js";
@@ -638,6 +639,7 @@ export async function impactInTransactionV2(
     },
     select: {
       id: true,
+      eventId: true,
       tableId: true,
       combination: { select: { members: { select: { tableId: true } } } },
       date: true,
@@ -660,28 +662,42 @@ export async function impactInTransactionV2(
       },
     },
   });
-  const bookings: ImpactBooking[] = rows.map(({ deposit, combination, ...row }) => ({
-    ...row,
-    occupiedTableIds: occupiedTableIdsOf({ tableId: row.tableId, combination }),
-    heldDeposit:
-      deposit?.stripePaymentIntentId && owesRefund(deposit)
-        ? { amountCents: refundOwedCents(deposit), currency: deposit.currency }
-        : null,
-  }));
+  const bookings: ImpactBooking[] = rows.map(
+    ({ deposit, combination, eventId: _eventId, ...row }) => ({
+      ...row,
+      occupiedTableIds: occupiedTableIdsOf({ tableId: row.tableId, combination }),
+      heldDeposit:
+        deposit?.stripePaymentIntentId && owesRefund(deposit)
+          ? { amountCents: refundOwedCents(deposit), currency: deposit.currency }
+          : null,
+    })
+  );
   const tableIds = [
     ...new Set(bookings.flatMap((b) => b.occupiedTableIds ?? (b.tableId ? [b.tableId] : []))),
   ];
   const expanded = normalizeConfigV2WithBlocks(state.effective, sections);
-  const impact = computeClosureImpactV2({
-    timezone: state.timezone,
-    config: state.effective,
-    sectionMembership: sections.membership,
-    target,
-    alongside,
-    bookings,
-    now,
-    occupancy: await loadOccupancyV2(tx, venueId, tableIds, range, now),
-  });
+  const occupancy = await loadOccupancyV2(tx, venueId, tableIds, range, now);
+  const impactOf = (booked: ImpactBooking[]) =>
+    computeClosureImpactV2({
+      timezone: state.timezone,
+      config: state.effective,
+      sectionMembership: sections.membership,
+      target,
+      alongside,
+      bookings: booked,
+      now,
+      occupancy,
+    });
+  let impact = impactOf(bookings);
+  const kept = await depositsStayingWithEvent(
+    tx,
+    venueId,
+    rows.filter((r) => r.deposit),
+    new Set(impact.groups.flatMap((g) => g.reservations.map((r) => r.id)))
+  );
+  if (kept.size > 0) {
+    impact = impactOf(bookings.map((b) => (kept.has(b.id) ? { ...b, heldDeposit: null } : b)));
+  }
   void expanded;
   return {
     kind: "ok",

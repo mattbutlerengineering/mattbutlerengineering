@@ -23,7 +23,7 @@ import { pickAnnouncement } from "../crm/guest-lookup-rows.js";
 import { applyClear, applyPick, type PrefillSnapshot } from "../crm/guest-prefill.js";
 import { useVenueFormat } from "../../hooks/useVenueFormat.js";
 import { serviceDayCalendarDate, serviceDayStartInstant } from "../../utils/service-day-start.js";
-import { isOtherPartySizeInvalid } from "../../utils/party-size.js";
+import { isOtherPartySizeInvalid, parseOtherPartySize } from "../../utils/party-size.js";
 import { useStaffBookingCheck } from "../../hooks/useStaffBookingCheck.js";
 import { useOpenTimes } from "../../hooks/useOpenTimes.js";
 import { useStaffTonight } from "../../hooks/useStaffTonight.js";
@@ -575,8 +575,8 @@ export function NewReservationDialog({
                     onChange={(e) => {
                       const raw = e.target.value;
                       setOtherPartySize(raw);
-                      const parsed = Number(raw);
-                      if (raw !== "" && Number.isInteger(parsed) && parsed >= 1) {
+                      const parsed = parseOtherPartySize(raw);
+                      if (parsed !== null) {
                         handlePartySizeChange(parsed);
                       }
                     }}

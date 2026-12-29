@@ -36,7 +36,7 @@ import { useStaffTonight } from "../hooks/useStaffTonight.js";
 import { useIsManager } from "../hooks/useIsManager.js";
 import { WaitlistClosedNotice } from "../components/waitlist/WaitlistClosedNotice.js";
 import { isTonightOnlyWaitlistClosure, waitlistClosingRule } from "../utils/tonight-blocks.js";
-import { isOtherPartySizeInvalid } from "../utils/party-size.js";
+import { isOtherPartySizeInvalid, parseOtherPartySize } from "../utils/party-size.js";
 import { PageHeader } from "../components/PageHeader";
 import { ErrorRetryBanner } from "../components/ErrorRetryBanner";
 import { LiveStatus } from "../components/LiveStatus.js";
@@ -287,9 +287,11 @@ function AddToWaitlistForm({
                 onChange={(e) => {
                   const raw = e.target.value;
                   setOtherPartySize(raw);
-                  const parsed = Number(raw);
                   if (raw === "") setPartySize(2);
-                  else if (Number.isInteger(parsed) && parsed >= 1) setPartySize(parsed);
+                  else {
+                    const parsed = parseOtherPartySize(raw);
+                    if (parsed !== null) setPartySize(parsed);
+                  }
                 }}
                 disabled={isPending}
                 className={styles.partySizeOther}
