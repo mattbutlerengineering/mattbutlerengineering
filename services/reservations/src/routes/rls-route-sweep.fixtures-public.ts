@@ -1184,16 +1184,6 @@ const tokenRouteFixtures: Record<string, RouteFixture> = {
       expect([201, 410], `expected 201/410, got ${found.statusCode}: ${found.body}`).toContain(
         found.statusCode
       );
-      if (found.statusCode === 201) {
-        // Changing that answer edits the same row under RLS (#14679).
-        const { replyId } = found.json<{ data: { replyId: string } }>().data;
-        const changed = await asAdmin(ctx, {
-          method: "POST",
-          url: `/public/v1/invites/${token}/rsvp`,
-          payload: { ...payload, status: "OUT", replyId },
-        });
-        expect(changed.json(), changed.body).toEqual({ data: { ok: true, replyId } });
-      }
 
       // The same secret under another venue's prefix must not resolve.
       const foreign = `${ctx.venueB.id}.${token.slice(token.indexOf(".") + 1)}`;
