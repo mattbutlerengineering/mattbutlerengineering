@@ -1,5 +1,6 @@
 import { useMemo } from "react";
 import { useQueryClient } from "@tanstack/react-query";
+import { ApiClientError } from "@mbe/api-client";
 import type {
   Reservation,
   Table,
@@ -137,57 +138,52 @@ export function useTimelineData({ venueId, date }: UseTimelineDataParams): UseTi
     void queryClient.invalidateQueries({ queryKey: [TABLES_QUERY_KEY] });
   };
 
-  const seatGuest = async (reservation: Reservation): Promise<Reservation> => {
-    // The server state machine has no CONFIRMED -> CONFIRMED edge, so only PENDING needs the update.
-    const updated =
-      reservation.status === "CONFIRMED"
-        ? reservation
-        : await api.reservations.update(reservation.id, { status: "CONFIRMED" });
-    await api.tables.updateStatus(reservation.tableId, "OCCUPIED", reservation.id);
-    invalidateAll();
-    return updated;
+  /** Runs a write and refreshes after it; also when it is refused as out of date (409). */
+  const write = async <T>(work: () => Promise<T>): Promise<T> => {
+    try {
+      const result = await work();
+      invalidateAll();
+      return result;
+    } catch (error) {
+      if (error instanceof ApiClientError && error.problemDetails.status === 409) invalidateAll();
+      throw error;
+    }
   };
 
-  const cancelReservation = async (
-    id: string,
-    { reason, note, quote }: CancelArgs
-  ): Promise<void> => {
-    await api.reservations.cancelWithReason(id, {
-      cancellationReason: reason,
-      cancellationNote: withQuotedFeeNote(note, quote),
+  const seatGuest = (reservation: Reservation): Promise<Reservation> =>
+    write(async () => {
+      // The server state machine has no CONFIRMED -> CONFIRMED edge, so only PENDING needs the update.
+      const updated =
+        reservation.status === "CONFIRMED"
+          ? reservation
+          : await api.reservations.update(reservation.id, { status: "CONFIRMED" });
+      await api.tables.updateStatus(reservation.tableId, "OCCUPIED", reservation.id);
+      return updated;
     });
-    invalidateAll();
-    // Cancelling one table of an event moves its deposit to another.
-    void queryClient.invalidateQueries({ queryKey: [DEPOSITS_QUERY_KEY] });
-  };
 
-  const updateReservation = async (
-    id: string,
-    data: UpdateReservationRequest
-  ): Promise<Reservation> => {
-    const updated = await api.reservations.update(id, data);
-    invalidateAll();
-    return updated;
-  };
+  const cancelReservation = (id: string, { reason, note, quote }: CancelArgs): Promise<void> =>
+    write(async () => {
+      await api.reservations.cancelWithReason(id, {
+        cancellationReason: reason,
+        cancellationNote: withQuotedFeeNote(note, quote),
+      });
+      // Cancelling one table of an event moves its deposit to another.
+      void queryClient.invalidateQueries({ queryKey: [DEPOSITS_QUERY_KEY] });
+    });
 
-  const markNoShow = async (
-    id: string
-  ): Promise<{ reservation: Reservation; warning?: string }> => {
-    const result = await api.reservations.markNoShow(id);
-    invalidateAll();
-    return result;
-  };
+  const updateReservation = (id: string, data: UpdateReservationRequest): Promise<Reservation> =>
+    write(() => api.reservations.update(id, data));
 
-  const createWalkIn = async (data: WalkInRequest): Promise<Reservation> => {
-    const created = await api.reservations.walkIn(data);
-    invalidateAll();
-    return created;
-  };
+  const markNoShow = (id: string): Promise<{ reservation: Reservation; warning?: string }> =>
+    write(() => api.reservations.markNoShow(id));
 
-  const updateTableStatus = async (tableId: string, status: TableStatus): Promise<void> => {
-    await api.tables.updateStatus(tableId, status);
-    invalidateAll();
-  };
+  const createWalkIn = (data: WalkInRequest): Promise<Reservation> =>
+    write(() => api.reservations.walkIn(data));
+
+  const updateTableStatus = (tableId: string, status: TableStatus): Promise<void> =>
+    write(async () => {
+      await api.tables.updateStatus(tableId, status);
+    });
 
   return {
     reservations,

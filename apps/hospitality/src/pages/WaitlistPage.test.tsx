@@ -1673,7 +1673,7 @@ describe("WaitlistPage", () => {
       expect(document.activeElement).toBe(screen.getByTestId("waitlist-empty"));
     });
 
-    it('on a 409 table-unavailable failure, shows "Not seated." with the server\'s own detail, leaves the entry waiting, and refreshes nothing', async () => {
+    it('on a 409 table-unavailable failure, shows "Not seated." with the server\'s own detail, leaves the entry waiting, and reads the tables again (#14731)', async () => {
       const walkIn = vi.fn().mockRejectedValue(
         new ApiClientError(
           {
@@ -1703,7 +1703,7 @@ describe("WaitlistPage", () => {
       expect(banner).toHaveTextContent("Not seated.");
       expect(banner).toHaveTextContent("Table is not available");
       expect(screen.queryByText(/failed: 409/)).toBeNull();
-      expect(mockRefreshList).not.toHaveBeenCalled();
+      expect(mockRefreshList).toHaveBeenCalledTimes(1);
       expect(mockToast).not.toHaveBeenCalled();
       expect(pageStatus()).toHaveTextContent("");
       expect(screen.getByRole("button", { name: "Seat" })).toBeInTheDocument();

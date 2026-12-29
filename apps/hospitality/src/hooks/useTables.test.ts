@@ -2,16 +2,18 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { renderHook, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createElement, type ReactNode } from "react";
-import { useTables } from "./useTables.js";
+import { ApiClientError } from "@mbe/api-client";
+import { TABLES_QUERY_KEY, useTables, useUpdateTableStatus } from "./useTables.js";
 import type { Table, PaginatedResponse } from "@mbe/types";
 
 /* ── Mocks ──────────────────────────────────────────── */
 
 const mockList = vi.fn();
+const mockUpdateStatus = vi.fn();
 
 vi.mock("./useApiClient.js", () => ({
   useApiClient: () => ({
-    tables: { list: mockList },
+    tables: { list: mockList, updateStatus: mockUpdateStatus },
   }),
 }));
 
@@ -230,5 +232,24 @@ describe("useTables", () => {
       expect(mockList).toHaveBeenCalledTimes(1);
     });
     expect(mockList).toHaveBeenCalledWith({ venueId: "v1", page: 1, limit: 100 });
+  });
+});
+
+describe("useUpdateTableStatus", () => {
+  it("reads the tables again when the table has already moved on (#14731)", async () => {
+    mockUpdateStatus.mockRejectedValue(
+      new ApiClientError({ type: "about:blank", title: "Err", status: 409, detail: "nope" })
+    );
+    const queryClient = new QueryClient();
+    const invalidate = vi.spyOn(queryClient, "invalidateQueries");
+    const { result } = renderHook(() => useUpdateTableStatus(), {
+      wrapper: ({ children }: { children: ReactNode }) =>
+        createElement(QueryClientProvider, { client: queryClient }, children),
+    });
+
+    await expect(
+      result.current.mutateAsync({ tableId: "table-1", status: "READY" })
+    ).rejects.toThrow();
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: [TABLES_QUERY_KEY] });
   });
 });

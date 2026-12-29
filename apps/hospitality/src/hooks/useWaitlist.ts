@@ -4,6 +4,7 @@ import type { CreateWaitlistEntryRequest, WaitlistEntry } from "@mbe/types";
 import { createQueryHook } from "./create-query-hook.js";
 import { createMutationHook } from "./create-mutation-hook.js";
 import { RESERVATIONS_QUERY_KEY } from "./useReservations.js";
+import { TABLES_QUERY_KEY } from "./useTables.js";
 
 export const WAITLIST_QUERY_KEY = "waitlist" as const;
 
@@ -37,7 +38,7 @@ export const useCreateWaitlistEntry = createMutationHook<CreateWaitlistEntryRequ
 export function useRefreshWaitlist(): () => void {
   const queryClient = useQueryClient();
   return useCallback(() => {
-    for (const key of [WAITLIST_QUERY_KEY, RESERVATIONS_QUERY_KEY]) {
+    for (const key of [WAITLIST_QUERY_KEY, RESERVATIONS_QUERY_KEY, TABLES_QUERY_KEY]) {
       void queryClient.invalidateQueries({ queryKey: [key] });
     }
   }, [queryClient]);
