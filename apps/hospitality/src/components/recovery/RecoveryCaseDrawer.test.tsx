@@ -53,6 +53,17 @@ function renderDrawer(onClose = vi.fn(), recoveryCase = makeRecoveryCase()) {
   return onClose;
 }
 
+it("dates each reservation event, since a booking is often made weeks before the visit (#15009)", () => {
+  const recoveryCase = makeRecoveryCase();
+  const [event] = recoveryCase.evidenceSnapshot.reservationEvents;
+  recoveryCase.evidenceSnapshot.reservationEvents = [
+    { ...event!, kind: "created", createdAt: "2026-07-02T18:05:00.000Z" },
+  ];
+  renderDrawer(vi.fn(), recoveryCase);
+  const row = screen.getByText("Booked").closest("li")!;
+  expect(row.textContent).toMatch(/^Jul 2, \d:05\sPM Booked$/);
+});
+
 /** Mirrors how RecoveryInbox derives `recoveryCase`/`open` from a selected id. */
 function SelectionHarness() {
   const [selected, setSelected] = useState<ReturnType<typeof makeRecoveryCase> | null>(() =>
