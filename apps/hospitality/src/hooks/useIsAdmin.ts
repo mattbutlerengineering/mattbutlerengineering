@@ -29,7 +29,7 @@ function includesAdmin(permissions: unknown): boolean {
  * ACCESS token only — the ID-token profile (`user.raw`) never carries it — so
  * the access token is read first, the same token the server checks (#6335).
  * Single source of truth for admin-only UI — the Admin nav section, the /admin
- * route guard, the system-health badge, and the staff cancellation quote all
+ * route guard, the system-health badge, and deposit collection all
  * read this so a non-admin never sees admin surfaces (#3069).
  */
 export function useIsAdmin(): boolean {

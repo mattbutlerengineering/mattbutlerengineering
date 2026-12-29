@@ -13,7 +13,6 @@ import type { CancellationPolicy, CancellationFeeResult } from "@mbe/cancellatio
 import { defaultT } from "../i18n/default-t.js";
 import { localeRuntime } from "../i18n/runtime.js";
 import { formatCurrencyFromCents } from "../utils/format.js";
-import { useIsAdmin } from "./useIsAdmin.js";
 import { useVenuePolicy } from "./useVenuePolicy.js";
 
 export interface CancellationQuote {
@@ -129,9 +128,6 @@ export function useCancellationQuote({
   isLoading: boolean;
 } {
   const { policy, depositType, isLoading } = useVenuePolicy(slug);
-  // The server treats an admin canceller as `staff` (fee waived); a non-admin
-  // can only cancel their own reservation and gets guest rules.
-  const isAdmin = useIsAdmin();
   const effectivePolicy =
     policy === null
       ? null
@@ -147,13 +143,8 @@ export function useCancellationQuote({
               ),
             };
   const quote = reservationTime
-    ? evaluateCancellationQuote(
-        effectivePolicy,
-        reservationTime,
-        currency,
-        undefined,
-        isAdmin ? "staff" : "guest"
-      )
+    ? // Only the dashboard asks here, and the server waives the fee for every venue member.
+      evaluateCancellationQuote(effectivePolicy, reservationTime, currency, undefined, "staff")
     : null;
   return { quote, isLoading };
 }
