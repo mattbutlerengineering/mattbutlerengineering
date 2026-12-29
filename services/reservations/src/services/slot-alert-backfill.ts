@@ -27,6 +27,7 @@ import { LONG_VISIT_MIN } from "./time-waitlist.js";
 import { runWithVenueContext } from "./venue-context-store.js";
 import { generateSlotAlertManageToken, hashSlotAlertManageToken } from "./waitlist-status-token.js";
 import { sameEmail } from "./email-match.js";
+import { normalizeGuestPhone, phoneCountryOf } from "./guest-phone.js";
 import { buildSlotAlertClaimUrl } from "../notifications/manage-url.js";
 import { escapeHtml } from "../notifications/sanitize.js";
 import type { NotificationDispatcher } from "../notifications/index.js";
@@ -186,6 +187,8 @@ export interface SlotAlertVenueInfo {
   name: string;
   slug: string;
   ianaTimezone: string;
+  /** Country of a phone typed without a code. */
+  phoneCountry: ReturnType<typeof phoneCountryOf>;
 }
 
 export interface PeekedHoldSlot {
@@ -716,7 +719,7 @@ export function createSlotAlertService(deps: SlotAlertServiceDeps) {
       partySize: input.partySize,
       guestName: input.guestName.trim(),
       guestEmail: normalizeEmail(input.guestEmail),
-      guestPhone: normalizePhone(input.guestPhone),
+      guestPhone: normalizeGuestPhone(input.guestPhone, venue.phoneCountry),
       ...(input.locale ? { locale: resolveGuestNoticeLocale(input.locale) } : {}),
       notificationConsentAt: input.notificationConsentAt
         ? new Date(input.notificationConsentAt)
@@ -1335,10 +1338,13 @@ export function createDefaultSlotAlertService(
   return createSlotAlertService({
     store: createPrismaSlotAlertStore(),
     async getVenue(venueId) {
-      return prisma.venue.findUnique({
+      const venue = await prisma.venue.findUnique({
         where: { id: venueId },
-        select: { id: true, name: true, slug: true, ianaTimezone: true },
+        select: { id: true, name: true, slug: true, ianaTimezone: true, settings: true },
       });
+      if (!venue) return null;
+      const { settings, ...info } = venue;
+      return { ...info, phoneCountry: phoneCountryOf(settings) };
     },
     async getTableMaxCovers(tableId) {
       const table = await prisma.table.findUnique({
