@@ -1,5 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import {
   render as renderBare,
   screen,
@@ -14,6 +14,7 @@ import { ApiClientError } from "@mbe/api-client";
 import { GUEST_NAME_MAX_LENGTH, GUEST_PHONE_MAX_LENGTH } from "@mbe/types";
 import { WaitlistJoinView } from "./WaitlistJoinView.js";
 import enUS from "../../i18n/catalogs/en-US.json";
+import { localeRuntime } from "../../i18n/runtime.js";
 
 vi.mock("@mattbutlerengineering/rialto", () => ({
   Button: ({ children, disabled, ...props }: any) => (
@@ -136,6 +137,12 @@ const DEFAULT_PROPS = {
 };
 
 describe("WaitlistJoinView", () => {
+  afterEach(async () => {
+    await act(async () => {
+      await localeRuntime.i18n.changeLanguage("en-US");
+    });
+  });
+
   beforeEach(() => {
     vi.resetAllMocks();
     mockApi.availability.getOpenHours.mockRejectedValue(new Error("offline"));
@@ -332,10 +339,12 @@ describe("WaitlistJoinView", () => {
       partySize: 2,
       guestName: "Jane Doe",
       guestPhone: "+15551234567",
+      locale: "en-US",
     });
   });
 
   it("submits optional walk-in guestEmail when valid and rejects invalid non-empty email", async () => {
+    await localeRuntime.i18n.changeLanguage("fr-CA");
     const onJoined = vi.fn();
     mockApi.publicVenue.joinWaitlist.mockResolvedValue({
       statusToken: "tok-email",
@@ -369,6 +378,7 @@ describe("WaitlistJoinView", () => {
       guestName: "Jane Doe",
       guestPhone: "+15551234567",
       guestEmail: "jane@example.com",
+      locale: "fr-CA",
     });
   });
 
@@ -527,6 +537,7 @@ describe("WaitlistJoinView", () => {
         guestName: "Alex Rivera",
         guestEmail: "alex@example.com",
         notificationConsentAt: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T.*(Z|[+-]\d{2}:\d{2})$/),
+        locale: "en-US",
       });
       expect(mockApi.publicVenue.joinWaitlist).not.toHaveBeenCalled();
     });
@@ -576,6 +587,7 @@ describe("WaitlistJoinView", () => {
     });
 
     it("allows submitting a future-date alert with phone only and shows inline confirmation if no callback", async () => {
+      await localeRuntime.i18n.changeLanguage("fr-CA");
       mockApi.publicVenue.createSlotAlert.mockResolvedValueOnce({
         id: "alert-2",
         date: "2099-07-18",
@@ -606,6 +618,7 @@ describe("WaitlistJoinView", () => {
         guestName: "Alex Rivera",
         guestPhone: "+15551234567",
         notificationConsentAt: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T.*(Z|[+-]\d{2}:\d{2})$/),
+        locale: "fr-CA",
       });
     });
 

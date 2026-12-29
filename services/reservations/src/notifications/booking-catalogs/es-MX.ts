@@ -2,6 +2,14 @@ import type { BookingCatalog } from "./types.js";
 
 const people = (size: number) => (size === 1 ? "1 persona" : `${size} personas`);
 
+const at = (venue: string | null) => (venue ? ` en ${venue}` : "");
+
+/** "Ana, tu mesa…", or "Tu mesa…" without a name or when a long one would not fit. */
+const greeted = (name: string | null, text: string) => [
+  ...(name ? [`${name}, ${text}`] : []),
+  text.replace(/\p{L}/u, (letter) => letter.toUpperCase()),
+];
+
 export const esMX: BookingCatalog = {
   locale: "es-MX",
   heading: {
@@ -67,5 +75,47 @@ export const esMX: BookingCatalog = {
       `Te extrañamos en ${venue}. Vuelve a reservar: ${url}`,
       `${venue}: ${url}`,
     ],
+  },
+  waitlist: {
+    addedSms: ({ name, venue, position, waitMinutes }) => {
+      const wait =
+        waitMinutes === null ? "sin tiempo estimado" : `espera aprox. de ${waitMinutes} min`;
+      return greeted(
+        name,
+        `tienes el lugar ${position} en la fila${at(venue)}, ${wait}. Te escribiremos cuando tu mesa esté lista.`
+      );
+    },
+    movedSms: ({ name, venue, position, waitMinutes }) => {
+      const wait = waitMinutes === null ? "" : `, aprox. ${waitMinutes} min`;
+      return greeted(name, `ahora tienes el lugar ${position} en la fila${at(venue)}${wait}.`);
+    },
+    readySms: ({ name, venue }) =>
+      greeted(name, `¡tu mesa${at(venue)} está lista! Preséntate en los próximos 5 minutos.`),
+    readyEmail: {
+      subject: (venue) => `Tu mesa en ${venue ?? "el restaurante"} está lista`,
+      title: "Tu mesa está lista",
+      heading: (venue) => `Tu mesa en ${venue ?? "el restaurante"} está lista`,
+      hello: (name) => (name ? `Hola, ${name}:` : "Hola:"),
+      body: "Preséntate en la entrada ahora: solo podemos guardar tu mesa unos minutos.",
+    },
+  },
+  timeOfferSms: ({ name, venue, date, time, party, url }) => {
+    const lead = name ? `${name}, hay` : "Hay";
+    return [
+      `${lead} una mesa libre en ${venue}: ${date}, ${time}, ${people(party)}. Resérvala en 30 min: ${url}`,
+      `${lead} una mesa libre en ${venue}: ${date}, ${time}. Tienes 30 min: ${url}`,
+      `${venue}, ${date}, ${time}: ${url}`,
+    ];
+  },
+  slotAlert: {
+    subject: (venue) => `Se liberó una mesa en ${venue}`,
+    hello: (name) => `Hola, ${name}:`,
+    opened: (f) =>
+      `¡Buenas noticias! Se liberó una mesa para ${people(f.party)} en <strong>${f.venue}</strong>: ${f.date}, ${f.time}.`,
+    held: (minutes) =>
+      `Te guardamos esta mesa durante ${minutes} minutos. Completa tu reservación antes de que se libere:`,
+    claim: "Reservar la mesa",
+    sms: (f) =>
+      `${f.venue}: hay una mesa libre para ${people(f.party)}, ${f.date}, ${f.time}. Te la guardamos ${f.minutes} min, resérvala: ${f.url}`,
   },
 };

@@ -167,6 +167,21 @@ describe("Time-based waitlist routes (ADR-042)", () => {
       expect(res.payload).not.toContain("tw-1");
     });
 
+    it("passes on the form's language (#14763)", async () => {
+      vi.mocked(timeWaitlistService.join).mockResolvedValueOnce({ ok: true, entry: mockEntry });
+
+      await app.inject({
+        method: "POST",
+        url: "/public/v1/venues/the-oak-table/time-waitlist",
+        payload: { ...validBody, locale: "fr-CA" },
+      });
+
+      expect(timeWaitlistService.join).toHaveBeenCalledWith(
+        expect.any(String),
+        expect.objectContaining({ locale: "fr-CA" })
+      );
+    });
+
     it("refuses join with 409 and code when time is available or closed/blocked", async () => {
       vi.mocked(timeWaitlistService.join).mockResolvedValueOnce({
         ok: false,

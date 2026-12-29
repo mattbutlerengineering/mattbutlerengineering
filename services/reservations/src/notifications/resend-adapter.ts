@@ -186,9 +186,10 @@ export class ResendNotificationAdapter implements NotificationPort {
 
   async sendWaitlistTableReady(input: WaitlistTableReadyEmailInput): Promise<void> {
     if (!this.resend) throw new EmailNotConfiguredError();
-    const safeVenueName = escapeHtml(input.venueName);
+    const locale = resolveGuestNoticeLocale(input.locale);
+    const copy = bookingCatalog(locale).waitlist.readyEmail;
+    const safeVenueName = input.venueName === null ? null : escapeHtml(input.venueName);
     const safeGuestName = input.guestName?.trim() ? escapeHtml(input.guestName.trim()) : null;
-    const greeting = safeGuestName ? `Hi ${safeGuestName},` : "Hi,";
     const idempotency = input.waitlistEntryId
       ? { idempotencyKey: `waitlist-table-ready:${input.waitlistEntryId}` }
       : undefined;
@@ -196,14 +197,14 @@ export class ResendNotificationAdapter implements NotificationPort {
       {
         from: this.fromAddress,
         to: input.guestEmail,
-        subject: `Your table at ${input.venueName} is ready`,
+        subject: copy.subject(input.venueName),
         html: `<!DOCTYPE html>
-<html lang="en">
-<head><meta charset="UTF-8" /><title>Your table is ready</title></head>
+<html lang="${locale === "en-US" ? "en" : locale}">
+<head><meta charset="UTF-8" /><title>${copy.title}</title></head>
 <body style="font-family:sans-serif;max-width:480px;margin:0 auto;padding:24px">
-  <h2>Your table at ${safeVenueName} is ready</h2>
-  <p>${greeting}</p>
-  <p>Please check in with the host stand now — we can only hold your table for a few minutes.</p>
+  <h2>${copy.heading(safeVenueName)}</h2>
+  <p>${copy.hello(safeGuestName)}</p>
+  <p>${copy.body}</p>
 </body>
 </html>`,
       },

@@ -22,6 +22,8 @@ export interface WaitlistEntryRef {
   position?: number;
   estimatedWaitMinutes?: number | null;
   status?: string;
+  /** The guest's language; en-US when absent. */
+  locale?: string;
 }
 
 export interface WaitlistNotifierDeps {
@@ -57,6 +59,8 @@ export interface NotifyAddedInput {
   guestName: string | null;
   position: number;
   estimatedWaitMinutes: number | null;
+  /** The guest's language; en-US when absent. */
+  locale?: string;
 }
 
 export interface NotifyPositionUpdateInput {
@@ -66,6 +70,8 @@ export interface NotifyPositionUpdateInput {
   previousPosition: number;
   newPosition: number;
   estimatedWaitMinutes: number | null;
+  /** The guest's language; en-US when absent. */
+  locale?: string;
 }
 
 export interface NotifyTableReadyInput {
@@ -80,6 +86,8 @@ export interface NotifyTableReadyInput {
    * RLS-protected read.
    */
   venueId: string;
+  /** The guest's language; en-US when absent. */
+  locale?: string;
 }
 
 export interface HandleExpiryInput {
@@ -103,6 +111,8 @@ export interface NotifyTimeWaitlistOfferInput {
   partySize: number;
   claimToken: string;
   claimBaseUrl?: string;
+  /** The guest's language; en-US when absent. */
+  locale?: string;
 }
 
 export interface WaitlistNotifier {
@@ -188,6 +198,7 @@ export function createWaitlistNotifier(deps: WaitlistNotifierDeps): WaitlistNoti
       await smsAdapter.sendWaitlistAdded({
         venueName: await venueNameOf(getCurrentVenueId()),
         guestPhone: input.guestPhone,
+        ...(input.locale ? { locale: input.locale } : {}),
         guestName: input.guestName,
         position: input.position,
         estimatedWaitMinutes: input.estimatedWaitMinutes,
@@ -205,6 +216,7 @@ export function createWaitlistNotifier(deps: WaitlistNotifierDeps): WaitlistNoti
       await smsAdapter.sendWaitlistPositionUpdate({
         venueName: await venueNameOf(getCurrentVenueId()),
         guestPhone: input.guestPhone,
+        ...(input.locale ? { locale: input.locale } : {}),
         guestName: input.guestName,
         position: input.newPosition,
         estimatedWaitMinutes: input.estimatedWaitMinutes,
@@ -239,6 +251,7 @@ export function createWaitlistNotifier(deps: WaitlistNotifierDeps): WaitlistNoti
       try {
         await smsAdapter.sendWaitlistTableReady({
           guestPhone: input.guestPhone,
+          ...(input.locale ? { locale: input.locale } : {}),
           guestName: input.guestName,
           venueName,
         });
@@ -259,8 +272,9 @@ export function createWaitlistNotifier(deps: WaitlistNotifierDeps): WaitlistNoti
       try {
         await emailAdapter.sendWaitlistTableReady({
           guestEmail,
+          ...(input.locale ? { locale: input.locale } : {}),
           guestName: input.guestName,
-          venueName: venueName ?? "the restaurant",
+          venueName,
           waitlistEntryId: input.id,
         });
         channel = "email";
@@ -331,6 +345,7 @@ export function createWaitlistNotifier(deps: WaitlistNotifierDeps): WaitlistNoti
         const notified = await notifyNextTableReady({
           id: next.id,
           guestPhone: next.guestPhone,
+          ...(next.locale ? { locale: next.locale } : {}),
           guestName: next.guestName,
           ...(next.guestEmail !== undefined ? { guestEmail: next.guestEmail } : {}),
           venueId: expired.venueId,
@@ -358,6 +373,7 @@ export function createWaitlistNotifier(deps: WaitlistNotifierDeps): WaitlistNoti
       if (smsAdapter.sendTimeWaitlistOffer) {
         await smsAdapter.sendTimeWaitlistOffer({
           guestPhone: input.guestPhone,
+          ...(input.locale ? { locale: input.locale } : {}),
           guestName: input.guestName,
           venueName: input.venueName,
           serviceDate: input.serviceDate,
@@ -368,6 +384,7 @@ export function createWaitlistNotifier(deps: WaitlistNotifierDeps): WaitlistNoti
       } else {
         await smsAdapter.sendWaitlistTableReady({
           guestPhone: input.guestPhone,
+          ...(input.locale ? { locale: input.locale } : {}),
           guestName: input.guestName,
           venueName: input.venueName,
         });

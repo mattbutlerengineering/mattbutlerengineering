@@ -1,5 +1,13 @@
 import type { BookingCatalog } from "./types.js";
 
+const at = (venue: string | null) => (venue ? ` at ${venue}` : "");
+
+/** "Ana, your table…", or "Your table…" when a long name would not fit one message. */
+const greeted = (name: string | null, text: string) => [
+  `${name ?? "Guest"}, ${text}`,
+  text.charAt(0).toUpperCase() + text.slice(1),
+];
+
 export const enUS: BookingCatalog = {
   locale: "en-US",
   heading: {
@@ -62,5 +70,43 @@ export const enUS: BookingCatalog = {
       `We miss you at ${venue}! Book again: ${url}`,
       `${venue}: ${url}`,
     ],
+  },
+  waitlist: {
+    addedSms: ({ name, venue, position, waitMinutes }) => {
+      const wait = waitMinutes === null ? "estimate unavailable" : `est. ${waitMinutes} min wait`;
+      return greeted(
+        name,
+        `you're #${position}${at(venue)}, ${wait}. We'll text when your table is ready.`
+      );
+    },
+    movedSms: ({ name, venue, position, waitMinutes }) => {
+      const wait = waitMinutes === null ? "" : `, est. ${waitMinutes} min`;
+      return greeted(name, `update: you're now #${position}${at(venue)}${wait}.`);
+    },
+    readySms: ({ name, venue }) =>
+      greeted(name, `your table${at(venue)} is ready! Please check in within 5 minutes.`),
+    readyEmail: {
+      subject: (venue) => `Your table at ${venue ?? "the restaurant"} is ready`,
+      title: "Your table is ready",
+      heading: (venue) => `Your table at ${venue ?? "the restaurant"} is ready`,
+      hello: (name) => (name ? `Hi ${name},` : "Hi,"),
+      body: "Please check in with the host stand now — we can only hold your table for a few minutes.",
+    },
+  },
+  timeOfferSms: ({ name, venue, date, time, party, url }) => [
+    `${name ?? "Guest"}, a table opened at ${venue} for ${date} at ${time} (party of ${party}). Claim within 30 min: ${url}`,
+    `${name ?? "Guest"}, table open at ${venue} ${date} ${time}. Claim in 30 min: ${url}`,
+    `${venue} ${date} ${time}: ${url}`,
+  ],
+  slotAlert: {
+    subject: (venue) => `A table just opened at ${venue}`,
+    hello: (name) => `Hi ${name},`,
+    opened: (f) =>
+      `Good news! A table for ${f.party === 1 ? "1 guest" : `${f.party} guests`} just opened at <strong>${f.venue}</strong> on ${f.date} at ${f.time}.`,
+    held: (minutes) =>
+      `We are holding this table for you for ${minutes} minutes. Complete your booking before the hold expires:`,
+    claim: "Claim your table",
+    sms: (f) =>
+      `${f.venue}: A table for ${f.party} opened on ${f.date} at ${f.time}. Held for ${f.minutes} min — claim now: ${f.url}`,
   },
 };

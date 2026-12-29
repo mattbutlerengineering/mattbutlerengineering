@@ -77,6 +77,19 @@ describe("sendWinBack", () => {
     expect(port.sendWinBackSms).toHaveBeenCalledWith(french, expect.any(String));
   });
 
+  it("starts no cooldown when the guest's language cannot be read (#14763)", async () => {
+    const claim = vi.fn().mockResolvedValue({ claimed: true, previousClaimedAt: null });
+    const guestLocale = vi.fn().mockRejectedValue(new Error("database is down"));
+    const port = makeNotificationPort();
+
+    await expect(
+      sendWinBack(makeGuest(), port, "Oak", deps({ claim, guestLocale }))
+    ).rejects.toThrow("database is down");
+
+    expect(claim).not.toHaveBeenCalled();
+    expect(port.sendWinBack).not.toHaveBeenCalled();
+  });
+
   it("passes the correct venueName to the notification dispatcher", async () => {
     const guest = makeGuest();
     const port = makeNotificationPort();

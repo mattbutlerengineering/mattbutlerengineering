@@ -646,6 +646,64 @@ describe("ResendNotificationAdapter", () => {
   });
 
   describe("sendWaitlistTableReady", () => {
+    it.each([
+      [
+        "es-MX",
+        "Oak & Co",
+        "Tu mesa en Oak & Co está lista",
+        "Tu mesa en Oak &amp; Co está lista",
+        "Hola, Ana:",
+      ],
+      [
+        "es-MX",
+        null,
+        "Tu mesa en el restaurante está lista",
+        "Tu mesa en el restaurante",
+        "Hola, Ana:",
+      ],
+      [
+        "fr-CA",
+        "Oak & Co",
+        "Votre table chez Oak & Co est prête",
+        "chez Oak &amp; Co est prête",
+        "Bonjour Ana,",
+      ],
+      [
+        "fr-CA",
+        null,
+        "Votre table au restaurant est prête",
+        "au restaurant est prête",
+        "Bonjour Ana,",
+      ],
+      [
+        undefined,
+        null,
+        "Your table at the restaurant is ready",
+        "at the restaurant is ready",
+        "Hi Ana,",
+      ],
+    ])("writes to a %s guest of %s", async (locale, venueName, subject, heading, hello) => {
+      const adapter = new ResendNotificationAdapter({
+        resend: mockResend as never,
+        fromAddress: "bookings@mbe.dev",
+        manageBaseUrl: "https://app.mbe.dev",
+        publicApiBaseUrl: "https://api.mbe.dev",
+      });
+
+      await adapter.sendWaitlistTableReady({
+        guestEmail: "ana@example.com",
+        guestName: "Ana",
+        venueName,
+        ...(locale ? { locale } : {}),
+      });
+
+      const [payload] = mockSend.mock.calls[0]!;
+      expect(payload.subject).toBe(subject);
+      expect(payload.html).toContain(`<html lang="${locale ?? "en"}">`);
+      expect(payload.html).toContain(heading);
+      expect(payload.html).toContain(hello);
+    });
+
     it("sends escaped HTML email with plain subject and idempotency key", async () => {
       const adapter = new ResendNotificationAdapter({
         resend: mockResend as never,

@@ -87,8 +87,11 @@ export interface TimeUpgradeEmailInput {
 export interface WaitlistTableReadyEmailInput {
   guestEmail: string;
   guestName: string | null;
-  venueName: string;
+  /** Null when it could not be read. */
+  venueName: string | null;
   waitlistEntryId?: string;
+  /** The guest's language; en-US when absent. */
+  locale?: string;
 }
 
 export interface NotificationPort {

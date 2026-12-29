@@ -9,11 +9,12 @@ import {
   type BookingSnapshotV2,
   type ReasonCode,
 } from "@mbe/availability";
-import type {
-  ReservationHold,
-  TimeWaitlistEligibleReason,
-  TimeWaitlistStatus,
-  VenueSettings,
+import {
+  resolveGuestNoticeLocale,
+  type ReservationHold,
+  type TimeWaitlistEligibleReason,
+  type TimeWaitlistStatus,
+  type VenueSettings,
 } from "@mbe/types";
 import { JOB_TYPES } from "../jobs/job-types.js";
 import { prisma } from "./database.js";
@@ -54,6 +55,8 @@ export interface TimeWaitlistEntryRecord {
   offerExpiresAt: Date | null;
   createdAt: Date;
   updatedAt: Date;
+  /** The guest's language; en-US when absent. */
+  locale?: string;
 }
 
 export interface CreateTimeWaitlistStoreInput {
@@ -64,6 +67,8 @@ export interface CreateTimeWaitlistStoreInput {
   guestName: string;
   guestPhone: string;
   createdAt?: Date;
+  /** The guest's language; en-US when absent. */
+  locale?: string;
 }
 
 export interface TimeWaitlistStore {
@@ -121,6 +126,8 @@ export interface TimeWaitlistOfferNotification {
   partySize: number;
   claimToken: string;
   offerExpiresAt: Date;
+  /** The guest's language; en-US when absent. */
+  locale?: string;
 }
 
 export interface TimeWaitlistServiceDeps {
@@ -163,6 +170,8 @@ export interface JoinTimeWaitlistInput {
   partySize: number;
   guestName: string;
   guestPhone: string;
+  /** The guest's language; en-US when absent. */
+  locale?: string;
 }
 
 export type JoinTimeWaitlistResult =
@@ -205,6 +214,7 @@ function createPrismaTimeWaitlistStore(): TimeWaitlistStore {
           partySize: data.partySize,
           guestName: data.guestName,
           guestPhone: data.guestPhone,
+          ...(data.locale ? { locale: data.locale } : {}),
           ...(data.createdAt ? { createdAt: data.createdAt } : {}),
         },
       });
@@ -396,6 +406,7 @@ export function createTimeWaitlistService(deps: TimeWaitlistServiceDeps) {
       partySize: input.partySize,
       guestName: input.guestName,
       guestPhone: input.guestPhone,
+      ...(input.locale ? { locale: resolveGuestNoticeLocale(input.locale) } : {}),
       createdAt: now,
     });
     return { ok: true, entry };
@@ -517,6 +528,7 @@ export function createTimeWaitlistService(deps: TimeWaitlistServiceDeps) {
           venueName: loaded.venueName,
           venueSlug: loaded.venueSlug,
           guestPhone: offered.guestPhone,
+          ...(offered.locale ? { locale: offered.locale } : {}),
           guestName: offered.guestName,
           serviceDate: offered.serviceDate,
           requestedTime: offered.requestedTime,

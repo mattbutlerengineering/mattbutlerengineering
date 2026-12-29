@@ -1,9 +1,11 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { addDays, localDateTimeOf, runPipeline, runPipelineV2 } from "@mbe/availability";
 import {
+  resolveGuestNoticeLocale,
   tableMaxCovers,
   toDateString,
   type CreateSlotAlertBody,
+  type GuestNoticeLocale,
   type Reservation,
   type ReservationHold,
   type SlotAlertStatus,
@@ -14,6 +16,9 @@ import { loadAvailabilitySnapshot } from "./availability-snapshot.js";
 import { holdService, type CreateHoldResult } from "./hold.js";
 import { releaseExpiringHolds } from "./hold-expiry.js";
 import { secureCompareHex } from "../lib/secure-compare.js";
+import { bookingCatalog } from "../notifications/booking-catalogs/index.js";
+import { closureCatalog } from "../notifications/closure-catalogs/index.js";
+import { guestSms } from "../notifications/closure-content.js";
 import { longDate } from "../notifications/venue-time.js";
 import { serviceLog } from "./service-log.js";
 import { bookingWindow } from "./slot-rules.js";
@@ -77,6 +82,8 @@ export interface SlotAlertRecord {
   manageTokenHash?: string | null;
   createdAt: Date;
   updatedAt: Date;
+  /** The guest's language; en-US when absent. */
+  locale?: string;
 }
 
 export interface FreedSlotMatchInput {
@@ -127,14 +134,10 @@ function serviceCutoff(venueToday: string): string {
   return addDays(venueToday, -1);
 }
 
-/** Formats minutes since midnight (e.g. `1140`) as a 12-hour clock label (`"7:00 PM"`). */
-export function formatMinutesLabel(minutes: number): string {
+/** Formats minutes since midnight (e.g. `1140`) as the guest's language writes it (`"7:00 PM"`). */
+export function formatMinutesLabel(minutes: number, locale: GuestNoticeLocale = "en-US"): string {
   const normalized = ((minutes % 1440) + 1440) % 1440;
-  const hour24 = Math.floor(normalized / 60);
-  const minute = normalized % 60;
-  const suffix = hour24 >= 12 ? "PM" : "AM";
-  const hour12 = hour24 % 12 === 0 ? 12 : hour24 % 12;
-  return `${hour12}:${String(minute).padStart(2, "0")} ${suffix}`;
+  return closureCatalog(locale).clock(Math.floor(normalized / 60), normalized % 60);
 }
 
 export interface CreateSlotAlertStoreInput {
@@ -147,6 +150,8 @@ export interface CreateSlotAlertStoreInput {
   guestPhone: string | null;
   guestEmail: string | null;
   notificationConsentAt?: Date | null;
+  /** The guest's language; en-US when absent. */
+  locale?: string;
 }
 
 export interface SlotAlertStore {
@@ -342,6 +347,7 @@ function createPrismaSlotAlertStore(): SlotAlertStore {
           guestName: data.guestName,
           guestPhone: data.guestPhone,
           guestEmail: data.guestEmail,
+          ...(data.locale ? { locale: data.locale } : {}),
           notificationConsentAt: data.notificationConsentAt ?? null,
         },
       });
@@ -520,24 +526,34 @@ function createPrismaSlotAlertStore(): SlotAlertStore {
 }
 
 function buildEmailHtml(payload: SlotAlertNotificationPayload): string {
-  const venueName = escapeHtml(payload.venue.name);
-  const guestName = escapeHtml(payload.alert.guestName);
-  const slotDate = escapeHtml(longDate(payload.slotDate));
-  const slotTime = escapeHtml(payload.slotTimeLabel);
-  const claimUrl = escapeHtml(payload.claimUrl);
-  const partySize = payload.alert.partySize;
-  const partyLabel = partySize === 1 ? "1 guest" : `${partySize} guests`;
+  const locale = resolveGuestNoticeLocale(payload.alert.locale);
+  const copy = bookingCatalog(locale).slotAlert;
+  const opened = copy.opened({
+    venue: escapeHtml(payload.venue.name),
+    date: escapeHtml(longDate(payload.slotDate, locale)),
+    time: escapeHtml(payload.slotTimeLabel),
+    party: payload.alert.partySize,
+  });
 
   return [
-    `<p>Hi ${guestName},</p>`,
-    `<p>Good news! A table for ${partyLabel} just opened at <strong>${venueName}</strong> on ${slotDate} at ${slotTime}.</p>`,
-    `<p>We are holding this table for you for ${SLOT_ALERT_HOLD_DURATION_MINUTES} minutes. Complete your booking before the hold expires:</p>`,
-    `<p><a href="${claimUrl}">Claim your table</a></p>`,
+    `<p>${copy.hello(escapeHtml(payload.alert.guestName))}</p>`,
+    `<p>${opened}</p>`,
+    `<p>${copy.held(SLOT_ALERT_HOLD_DURATION_MINUTES)}</p>`,
+    `<p><a href="${escapeHtml(payload.claimUrl)}">${copy.claim}</a></p>`,
   ].join("");
 }
 
 function buildSmsBody(payload: SlotAlertNotificationPayload): string {
-  return `${payload.venue.name}: A table for ${payload.alert.partySize} opened on ${longDate(payload.slotDate)} at ${payload.slotTimeLabel}. Held for ${SLOT_ALERT_HOLD_DURATION_MINUTES} min — claim now: ${payload.claimUrl}`;
+  const locale = resolveGuestNoticeLocale(payload.alert.locale);
+  const body = bookingCatalog(locale).slotAlert.sms({
+    venue: payload.venue.name,
+    party: payload.alert.partySize,
+    date: longDate(payload.slotDate, locale),
+    time: payload.slotTimeLabel,
+    minutes: SLOT_ALERT_HOLD_DURATION_MINUTES,
+    url: payload.claimUrl,
+  });
+  return guestSms(body, locale);
 }
 
 export function createSlotAlertService(deps: SlotAlertServiceDeps) {
@@ -568,7 +584,9 @@ export function createSlotAlertService(deps: SlotAlertServiceDeps) {
       try {
         await sendEmail({
           to: payload.alert.guestEmail,
-          subject: `A table just opened at ${payload.venue.name}`,
+          subject: bookingCatalog(resolveGuestNoticeLocale(payload.alert.locale)).slotAlert.subject(
+            payload.venue.name
+          ),
           html: buildEmailHtml(payload),
         });
         delivered = true;
@@ -693,6 +711,7 @@ export function createSlotAlertService(deps: SlotAlertServiceDeps) {
       guestName: input.guestName.trim(),
       guestEmail: normalizeEmail(input.guestEmail),
       guestPhone: normalizePhone(input.guestPhone),
+      ...(input.locale ? { locale: resolveGuestNoticeLocale(input.locale) } : {}),
       notificationConsentAt: input.notificationConsentAt
         ? new Date(input.notificationConsentAt)
         : currentNow,
@@ -803,8 +822,6 @@ export function createSlotAlertService(deps: SlotAlertServiceDeps) {
     }).filter(hasDeliverableChannel);
     if (candidates.length === 0) return { matched: false };
 
-    const slotTimeLabel = formatMinutesLabel(local.minute);
-
     for (const candidate of candidates) {
       const sessionId = randomUUID();
       const hold = await tryHoldForCandidate(input, candidate.partySize, sessionId);
@@ -845,7 +862,7 @@ export function createSlotAlertService(deps: SlotAlertServiceDeps) {
         alert: notified,
         venue,
         slotDate: local.date,
-        slotTimeLabel,
+        slotTimeLabel: formatMinutesLabel(local.minute, resolveGuestNoticeLocale(notified.locale)),
         claimUrl,
         expiresAt,
       });

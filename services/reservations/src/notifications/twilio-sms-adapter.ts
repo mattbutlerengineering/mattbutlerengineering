@@ -1,7 +1,7 @@
 import { retry } from "./retry.js";
 import { ProviderRejectedError } from "./provider-rejected-error.js";
-import { frenchFirst, toVenueLocalTime } from "./venue-time.js";
-import { resolveGuestNoticeLocale } from "@mbe/types";
+import { frenchFirst } from "./venue-time.js";
+import { resolveGuestNoticeLocale, type GuestNoticeLocale } from "@mbe/types";
 import { bookingCatalog } from "./booking-catalogs/index.js";
 import { guestSms } from "./closure-content.js";
 import { guestClock } from "./guest-clock.js";
@@ -95,13 +95,9 @@ function fitReminderBody(candidates: readonly string[]): string {
   );
 }
 
-/** "Ana, your table…", or "Your table…" when a long name would not fit one segment. */
-const fitGreeted = (name: string, text: string): string =>
-  fitReminderBody([`${name}, ${text}`, text.charAt(0).toUpperCase() + text.slice(1)]);
-
-/** Says which restaurant a text is from: guests can be in line at two places (#14738). */
-const atVenue = ({ venueName }: { venueName?: string | null }): string =>
-  venueName ? ` at ${venueName}` : "";
+/** The richest candidate, in the guest's language, that fits one message. */
+const fitGuestSms = (candidates: readonly string[], locale: GuestNoticeLocale): string =>
+  fitReminderBody(candidates.map((c) => guestSms(c, locale)));
 
 export class TwilioSmsAdapter implements SmsPort {
   private readonly client: TwilioClient | null;
@@ -128,10 +124,7 @@ export class TwilioSmsAdapter implements SmsPort {
       url: buildManageUrl(input.manageBaseUrl, input.manageToken),
     });
 
-    await this.sendWithRetry(
-      input.guestPhone,
-      fitReminderBody(candidates.map((c) => guestSms(c, locale)))
-    );
+    await this.sendWithRetry(input.guestPhone, fitGuestSms(candidates, locale));
   }
 
   async sendClosureNotice(input: ClosureSmsInput): Promise<void> {
@@ -176,59 +169,63 @@ export class TwilioSmsAdapter implements SmsPort {
     });
 
     // Win-back keeps its claim unless the text provably never went, so say when that is so.
-    await this.sendOrReject(
-      input.guestPhone,
-      fitReminderBody(candidates.map((c) => guestSms(c, locale)))
-    );
+    await this.sendOrReject(input.guestPhone, fitGuestSms(candidates, locale));
   }
 
   async sendWaitlistAdded(input: WaitlistAddedInput): Promise<void> {
     if (!this.client) return;
 
-    const name = input.guestName ?? "Guest";
-    const wait =
-      input.estimatedWaitMinutes === null
-        ? "estimate unavailable"
-        : `est. ${input.estimatedWaitMinutes} min wait`;
-    const text = `you're #${input.position}${atVenue(input)}, ${wait}. We'll text when your table is ready.`;
+    const locale = resolveGuestNoticeLocale(input.locale);
+    const texts = bookingCatalog(locale).waitlist.addedSms({
+      name: input.guestName,
+      venue: input.venueName ?? null,
+      position: input.position,
+      waitMinutes: input.estimatedWaitMinutes,
+    });
 
-    await this.sendWithRetry(input.guestPhone, fitGreeted(name, text));
+    await this.sendWithRetry(input.guestPhone, fitGuestSms(texts, locale));
   }
 
   async sendWaitlistPositionUpdate(input: WaitlistPositionUpdateInput): Promise<void> {
     if (!this.client) return;
 
-    const name = input.guestName ?? "Guest";
-    const wait =
-      input.estimatedWaitMinutes === null ? "" : `, est. ${input.estimatedWaitMinutes} min`;
-    const text = `update: you're now #${input.position}${atVenue(input)}${wait}.`;
+    const locale = resolveGuestNoticeLocale(input.locale);
+    const texts = bookingCatalog(locale).waitlist.movedSms({
+      name: input.guestName,
+      venue: input.venueName ?? null,
+      position: input.position,
+      waitMinutes: input.estimatedWaitMinutes,
+    });
 
-    await this.sendWithRetry(input.guestPhone, fitGreeted(name, text));
+    await this.sendWithRetry(input.guestPhone, fitGuestSms(texts, locale));
   }
 
   async sendWaitlistTableReady(input: WaitlistTableReadyInput): Promise<void> {
     if (!this.client) return;
 
-    const name = input.guestName ?? "Guest";
-    const text = `your table${atVenue(input)} is ready! Please check in within 5 minutes.`;
+    const locale = resolveGuestNoticeLocale(input.locale);
+    const texts = bookingCatalog(locale).waitlist.readySms({
+      name: input.guestName,
+      venue: input.venueName ?? null,
+    });
 
-    await this.sendWithRetry(input.guestPhone, fitGreeted(name, text));
+    await this.sendWithRetry(input.guestPhone, fitGuestSms(texts, locale));
   }
 
   async sendTimeWaitlistOffer(input: TimeWaitlistOfferSmsInput): Promise<void> {
     if (!this.client) return;
 
-    const name = input.guestName ?? "Guest";
-    const dateStr = formatDate(input.serviceDate);
-    const time = toVenueLocalTime(input.requestedTime, "UTC", input.serviceDate).display;
-    await this.sendWithRetry(
-      input.guestPhone,
-      fitReminderBody([
-        `${name}, a table opened at ${input.venueName} for ${dateStr} at ${time} (party of ${input.partySize}). Claim within 30 min: ${input.claimUrl}`,
-        `${name}, table open at ${input.venueName} ${dateStr} ${time}. Claim in 30 min: ${input.claimUrl}`,
-        `${input.venueName} ${dateStr} ${time}: ${input.claimUrl}`,
-      ])
-    );
+    const locale = resolveGuestNoticeLocale(input.locale);
+    const texts = bookingCatalog(locale).timeOfferSms({
+      name: input.guestName,
+      venue: input.venueName,
+      date: formatDate(input.serviceDate, locale),
+      time: guestClock(input.requestedTime, "UTC", input.serviceDate, locale).clock,
+      party: input.partySize,
+      url: input.claimUrl,
+    });
+
+    await this.sendWithRetry(input.guestPhone, fitGuestSms(texts, locale));
   }
 
   /** Like `sendWithRetry`, but throws `ProviderRejectedError` when no attempt can have sent. */

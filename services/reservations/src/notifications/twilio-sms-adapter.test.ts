@@ -419,6 +419,49 @@ describe("TwilioSmsAdapter", () => {
       }
     });
 
+    it.each([
+      [
+        "es-MX",
+        [
+          "Ana, tienes el lugar 3 en la fila en Oak, espera aprox. de 25 min. Te escribiremos cuando tu mesa esté lista.",
+          "Tienes el lugar 3 en la fila, sin tiempo estimado. Te escribiremos cuando tu mesa esté lista.",
+          "Ana, ahora tienes el lugar 1 en la fila en Oak, aprox. 5 min.",
+          "Ana, ¡tu mesa en Oak esta lista! Preséntate en los proximos 5 minutos.",
+          "¡Tu mesa esta lista! Preséntate en los proximos 5 minutos.",
+          "Ana, hay una mesa libre en Oak: 1 de marzo, 7:00 pm, 2 personas. Resérvala en 30 min: https://x.co/c",
+        ],
+      ],
+      [
+        "fr-CA",
+        [
+          "Ana, vous etes en position 3 chez Oak, environ 25 min d'attente. Nous vous écrirons quand votre table sera prete.",
+          "Vous etes en position 3, attente non estimée. Nous vous écrirons quand votre table sera prete.",
+          "Ana, vous etes maintenant en position 1 chez Oak, environ 5 min.",
+          "Ana, votre table chez Oak est prete! Présentez-vous d'ici 5 minutes.",
+          "Votre table est prete! Présentez-vous d'ici 5 minutes.",
+          "Ana, une table s'est libérée chez Oak : 1er mars à 19 h 00, 2 personnes. Réservez d'ici 30 min : https://x.co/c",
+        ],
+      ],
+    ])("writes every waitlist text in %s (#14763)", async (locale, texts) => {
+      const a = adapter();
+      const ana = { guestPhone: "+15551234567", guestName: "Ana", venueName: "Oak", locale };
+      const nobody = { ...ana, guestName: null, venueName: null };
+      await a.sendWaitlistAdded({ ...ana, position: 3, estimatedWaitMinutes: 25 });
+      await a.sendWaitlistAdded({ ...nobody, position: 3, estimatedWaitMinutes: null });
+      await a.sendWaitlistPositionUpdate({ ...ana, position: 1, estimatedWaitMinutes: 5 });
+      await a.sendWaitlistTableReady(ana);
+      await a.sendWaitlistTableReady(nobody);
+      await a.sendTimeWaitlistOffer({
+        ...ana,
+        serviceDate: "2027-03-01",
+        requestedTime: "19:00",
+        partySize: 2,
+        claimUrl: "https://x.co/c",
+      });
+
+      expect(mockCreate.mock.calls.map(([call]) => call.body)).toEqual(texts);
+    });
+
     it("no-ops gracefully when client is null", async () => {
       const a = new TwilioSmsAdapter({ client: null, fromNumber: "+15559876543" });
 
