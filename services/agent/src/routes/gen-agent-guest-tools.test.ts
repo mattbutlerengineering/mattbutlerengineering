@@ -116,6 +116,19 @@ describe("guest chat tools", () => {
     });
   });
 
+  it("add_guest says so when the contact already belongs to another guest (#14821)", async () => {
+    api.guests.findOrCreate.mockResolvedValue(guest({ id: "g2", name: "Bob Smith" }));
+
+    const result = await run("add_guest", { name: "Ana Smith", phone: "+15555550111" });
+
+    expect(result).toMatchObject({
+      alreadyOnFile: true,
+      guest: { name: "Bob Smith" },
+      note: expect.stringContaining("Ana Smith"),
+    });
+    expect(result).not.toHaveProperty("saved");
+  });
+
   describe("add_guest needs a way to reach the guest", () => {
     // The server refuses a guest with neither: catch it before the user is asked to confirm.
     it("rejects a guest with neither phone nor email before anything is confirmed", () => {

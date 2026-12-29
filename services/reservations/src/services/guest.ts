@@ -207,7 +207,8 @@ async function mergeGuestRecord(
     notes: string | null;
     [key: string]: unknown;
   },
-  data: FindOrCreateGuestInput
+  data: FindOrCreateGuestInput,
+  country: Awaited<ReturnType<typeof phoneCountryFor>>
 ): Promise<Guest> {
   const snapshot = {
     id: existing.id,
@@ -218,6 +219,15 @@ async function mergeGuestRecord(
     notes: existing.notes,
   };
   const updateData = buildGuestUpdateData(snapshot, data);
+  // The same number in an old format is rewritten; another number never replaces it.
+  if (
+    existing.phone &&
+    data.phone &&
+    existing.phone !== data.phone &&
+    normalizeGuestPhone(existing.phone, country) === data.phone
+  ) {
+    updateData.phone = data.phone;
+  }
   if (Object.keys(updateData).length > 0) {
     const update = (changes: typeof updateData) =>
       prisma.guest.update({ where: { id: existing.id }, data: changes });
@@ -327,7 +337,7 @@ export const guestService = {
       phone: normalizeGuestPhone(input.phone, country) ?? undefined,
     };
     const existing = await findGuestByContact(venueId, data, country);
-    if (existing) return mergeGuestRecord(existing, data);
+    if (existing) return mergeGuestRecord(existing, data, country);
 
     // Create new guest — no no-shows yet. If a concurrent request inserted
     // the same email/phone first (P2002), re-read and merge the winning row.
@@ -348,7 +358,7 @@ export const guestService = {
     } catch (err: unknown) {
       if (isPrismaUniqueViolation(err)) {
         const raced = await findGuestByContact(venueId, data, country);
-        if (raced) return mergeGuestRecord(raced, data);
+        if (raced) return mergeGuestRecord(raced, data, country);
       }
       throw err;
     }

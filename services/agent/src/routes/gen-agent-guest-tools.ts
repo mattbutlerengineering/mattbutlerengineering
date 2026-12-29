@@ -356,6 +356,13 @@ export function createGuestTools(
               ...(email ? { email } : {}),
               ...(dietaryRestrictions ? { dietaryRestrictions } : {}),
             });
+            if (!sameText(saved.name, name)) {
+              return {
+                alreadyOnFile: true,
+                guest: shown(saved),
+                note: `This phone or email already belongs to ${saved.name}, so no profile was added for ${name}. Their name and contact details are unchanged; any dietary restrictions given were added to their profile. Tell the user.`,
+              };
+            }
             return { saved: true, guest: shown(saved) };
           }
         ),

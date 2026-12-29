@@ -69,28 +69,26 @@ describe("buildGuestUpdateData", () => {
     expect(result).toEqual({});
   });
 
-  it("includes name when it differs", () => {
-    const guest = makeGuest({ name: "Old Name" });
-    const result = buildGuestUpdateData(guest, { name: "New Name" });
-    expect(result).toMatchObject({ name: "New Name" });
+  it("keeps the name and contact details a profile already has (#14821)", () => {
+    const guest = makeGuest({ name: "Bob", phone: "+10000000000", email: "bob@example.com" });
+    const result = buildGuestUpdateData(guest, {
+      name: "Ana",
+      phone: "+19999999999",
+      email: "ana@example.com",
+    });
+    expect(result).toEqual({});
   });
 
-  it("includes phone when it differs and incoming phone provided", () => {
-    const guest = makeGuest({ phone: "+10000000000" });
-    const result = buildGuestUpdateData(guest, { name: "Jane Doe", phone: "+19999999999" });
-    expect(result).toMatchObject({ phone: "+19999999999" });
+  it("fills in a missing phone and email", () => {
+    const guest = makeGuest({ phone: null, email: null });
+    const contact = { phone: "+19999999999", email: "new@example.com" };
+    expect(buildGuestUpdateData(guest, { name: "Jane Doe", ...contact })).toEqual(contact);
   });
 
   it("does not include phone when incoming has no phone", () => {
     const guest = makeGuest({ phone: "+10000000000" });
     const result = buildGuestUpdateData(guest, { name: "Jane Doe" });
     expect(result).not.toHaveProperty("phone");
-  });
-
-  it("includes email when it differs and incoming email provided", () => {
-    const guest = makeGuest({ email: "old@example.com" });
-    const result = buildGuestUpdateData(guest, { name: "Jane Doe", email: "new@example.com" });
-    expect(result).toMatchObject({ email: "new@example.com" });
   });
 
   it("does not include email when incoming has no email", () => {

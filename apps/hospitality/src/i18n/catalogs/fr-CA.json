@@ -1807,6 +1807,10 @@
       "page": "Page {{page}} sur {{total}}",
       "pageOnly": "Page {{page}}"
     },
+    "alreadyOnFile": {
+      "title": "Déjà dans votre répertoire",
+      "description": "{{name}} a cette adresse courriel ou ce téléphone; aucun client n’a donc été ajouté. Son nom et ses coordonnées n’ont pas changé."
+    },
     "addDialog": {
       "title": "Ajouter un client",
       "cancel": "Annuler",

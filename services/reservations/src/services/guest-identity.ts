@@ -55,17 +55,11 @@ export function buildGuestUpdateData(
 ): Prisma.GuestUpdateInput {
   const updateData: Prisma.GuestUpdateInput = {};
 
-  if (existing.name !== incoming.name) {
-    updateData.name = incoming.name;
-  }
-
-  if (incoming.email !== undefined && existing.email !== incoming.email) {
-    updateData.email = incoming.email;
-  }
-
-  if (incoming.phone !== undefined && existing.phone !== incoming.phone) {
-    updateData.phone = incoming.phone;
-  }
+  // A shared phone or email can belong to someone else, such as a partner: only blanks are filled
+  // in, so nobody's profile is renamed (#14821).
+  if (!existing.name) updateData.name = incoming.name;
+  if (!existing.email && incoming.email) updateData.email = incoming.email;
+  if (!existing.phone && incoming.phone) updateData.phone = incoming.phone;
 
   // Set notes when empty, otherwise append on a new line: a typed note is never lost and
   // an existing one never overwritten. A note already contained is not duplicated.

@@ -1807,6 +1807,10 @@
       "page": "Página {{page}} de {{total}}",
       "pageOnly": "Página {{page}}"
     },
+    "alreadyOnFile": {
+      "title": "Ya está en tu directorio",
+      "description": "{{name}} tiene este correo o teléfono, así que no se agregó un cliente nuevo. Su nombre y sus datos de contacto no cambiaron."
+    },
     "addDialog": {
       "title": "Agregar cliente",
       "cancel": "Cancelar",

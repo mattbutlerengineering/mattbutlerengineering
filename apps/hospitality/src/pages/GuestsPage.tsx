@@ -13,6 +13,7 @@ import {
   Stack,
   Stat,
   Text,
+  useToast,
 } from "@mattbutlerengineering/rialto";
 import { ErrorRetryBanner } from "../components/ErrorRetryBanner";
 import { describeApiError } from "../lib/describe-api-error.js";
@@ -23,6 +24,7 @@ import { NoVenueState } from "../components/NoVenueState";
 import { useGuestDirectory, type UseGuestDirectoryResult } from "../hooks/useGuestDirectory.js";
 import { useReservations } from "../hooks/useReservations.js";
 import { useFormState } from "../hooks/use-form-state.js";
+import { searchText } from "../utils/search-text.js";
 import { GuestTable } from "../components/crm/GuestTable.js";
 import { GuestDrawer } from "../components/crm/GuestDrawer.js";
 import { GuestExportButton } from "../components/crm/GuestExportButton.js";
@@ -228,6 +230,7 @@ export function GuestsPage({ _useGuestDirectory }: GuestsPageProps = {}) {
   // A failed read has no guests to count: "0 of 0" would say the guest isn't in the book (#14699).
   const guestsUnknown = loadFailure !== null && guests.length === 0;
 
+  const { toast } = useToast();
   const [addDialogOpen, setAddDialogOpen] = useState(false);
 
   const { data: guestReservations = [], isLoading: historyLoading } = useReservations({
@@ -239,14 +242,23 @@ export function GuestsPage({ _useGuestDirectory }: GuestsPageProps = {}) {
 
   const handleAddGuest = async (data: AddGuestFormValues) => {
     if (!selectedVenueId) return;
-    await addGuest({
+    const name = data.name.trim();
+    const saved = await addGuest({
       venueId: selectedVenueId,
-      name: data.name.trim(),
+      name,
       ...(data.email.trim() ? { email: data.email.trim() } : {}),
       ...(data.phone.trim() ? { phone: data.phone.trim() } : {}),
       ...(data.notes.trim() ? { notes: data.notes.trim() } : {}),
     });
     setAddDialogOpen(false);
+    // A shared phone or email belongs to a guest already on file, who keeps their name (#14821).
+    if (searchText(saved.name.trim()) !== searchText(name)) {
+      toast({
+        title: t("guests.alreadyOnFile.title"),
+        description: t("guests.alreadyOnFile.description", { name: saved.name }),
+      });
+      selectGuest(saved.id);
+    }
   };
 
   if (!selectedVenueId && !isLoading) {
