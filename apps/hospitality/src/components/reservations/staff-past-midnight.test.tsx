@@ -129,7 +129,7 @@ describe("NewReservationDialog past-midnight seatings", () => {
     const data = onConfirm.mock.calls[0]![0];
     expect(data.date).toBe("2026-05-10");
     expect(data.startTime).toBe("2026-05-11T07:30:00.000Z");
-    expect(data.endTime).toBe("2026-05-11T09:00:00.000Z");
+    expect(data.endTime).toBe("2026-05-11T08:45:00.000Z"); // 75 minutes for two
   });
 
   it("checks the live booking against the D+1 window it will send", () => {
@@ -145,7 +145,7 @@ describe("NewReservationDialog past-midnight seatings", () => {
     fireEvent.change(screen.getByLabelText(/start time/i), { target: { value: "00:30" } });
     expect(mockCheck).toHaveBeenLastCalledWith(
       expect.objectContaining({
-        window: { start: "2026-05-11T07:30:00.000Z", end: "2026-05-11T09:00:00.000Z" },
+        window: { start: "2026-05-11T07:30:00.000Z", end: "2026-05-11T08:45:00.000Z" },
       })
     );
   });

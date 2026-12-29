@@ -746,7 +746,7 @@ export function owningServiceDateV2(
 
 /** How long a party starting at `start` stays, by the turn times of the service it falls in. */
 export function turnMinutesAtV2(
-  snapshot: BookingSnapshotV2,
+  snapshot: AvailabilitySnapshotV2 & Pick<BookingSnapshotV2, "settings">,
   start: Date,
   partySize: number
 ): number {
