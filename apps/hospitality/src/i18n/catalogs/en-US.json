@@ -1768,7 +1768,7 @@
     },
     "alreadyOnFile": {
       "description": "This email or phone is {{name}}'s, so nothing was saved. Open their profile, or use a different email or phone.",
-      "openProfile": "Open {{name}}'s profile"
+      "openProfile": "Open profile"
     },
     "addDialog": {
       "title": "Add Guest",

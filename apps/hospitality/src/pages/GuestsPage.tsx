@@ -150,7 +150,7 @@ function AddGuestDialog({
             title={t("alertTitle.guestAddFailed")}
             actions={
               <Button variant="secondary" size="sm" onClick={() => onOpenProfile(contactOwner)}>
-                {t("guests.alreadyOnFile.openProfile", { name: contactOwner.name })}
+                {t("guests.alreadyOnFile.openProfile")}
               </Button>
             }
           >

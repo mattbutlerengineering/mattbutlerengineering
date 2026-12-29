@@ -1809,7 +1809,7 @@
     },
     "alreadyOnFile": {
       "description": "Este correo o teléfono es de {{name}}, así que no se guardó nada. Abre su perfil o usa otro correo o teléfono.",
-      "openProfile": "Abrir el perfil de {{name}}"
+      "openProfile": "Abrir perfil"
     },
     "addDialog": {
       "title": "Agregar cliente",

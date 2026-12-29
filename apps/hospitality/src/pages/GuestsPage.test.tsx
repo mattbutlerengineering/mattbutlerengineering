@@ -792,7 +792,7 @@ describe("GuestsPage - add guest dialog", () => {
     await user.type(await screen.findByLabelText("Name"), "Ana");
     await user.type(screen.getByLabelText("Phone"), "+12125550100");
     fireEvent.click(screen.getAllByText("Add Guest").at(-1)!);
-    fireEvent.click(await screen.findByText("Open Bob Smith's profile"));
+    fireEvent.click(await screen.findByText("Open profile"));
 
     expect(selectGuest).toHaveBeenCalledWith("g2");
     expect(screen.queryByTestId("dialog")).toBeNull();
