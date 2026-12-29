@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
 import {
@@ -14,18 +14,21 @@ import { stillClosedAfterReopenV2 } from "@mbe/availability";
 import {
   type AvailabilityBlock,
   type ClosureOverlap,
+  type DateException,
   type StrandedReservation,
   type VenueService,
 } from "@mbe/types";
 import { useAvailabilityUndo } from "../../hooks/useAvailabilityUndo.js";
 import { useReopenClosure } from "../../hooks/useClosures.js";
 import { useRefreshAvailability } from "../../hooks/useRefreshAvailability.js";
+import { useTables } from "../../hooks/useTables.js";
 import { useVenueFormat } from "../../hooks/useVenueFormat.js";
 import { describeApiError } from "../../lib/describe-api-error.js";
 import { addDays } from "../../utils/service-day.js";
 import { overlapLines } from "./closure-overlap-text.js";
 import { availabilityProblemOf, conflictOf } from "./conflict-problem.js";
 import type { ClosureKind } from "./rule-subjects.js";
+import { sectionMembership } from "./section-membership.js";
 import { StrandedBookings } from "./StrandedBookings.js";
 
 const NOTHING_STAYS: ClosureOverlap = { everyDate: false, by: [] };
@@ -58,6 +61,8 @@ export interface ReopenClosureDialogProps {
   readonly canPickDate?: boolean;
   /** The venue's availability blocks, and the one being reopened, to say what stays closed without it. */
   readonly rules: readonly AvailabilityBlock[];
+  /** The venue's date exceptions: a whole day closed also closes what a block would reopen. */
+  readonly exceptions?: readonly DateException[];
   readonly rule: AvailabilityBlock;
   /** Today on the venue clock. */
   readonly today: string;
@@ -197,14 +202,19 @@ export function ReopenClosureDialog(props: ReopenClosureDialogProps) {
     format.formatCalendarDate(d, { weekday: "short", month: "short", day: "numeric" });
   const one = date !== "";
   const subject = one ? dateText(date) : props.subject;
+  // Every table, as the server judges it. Until they load, or if they do not, the server's answer
+  // still decides who is told.
+  const tables = useTables({ venueId });
+  const sectionTables = useMemo(() => sectionMembership(tables.data ?? []), [tables.data]);
   // What stays closed is judged for what is being reopened: the one date, or the whole rule.
   const reopening = one ? { ...props.rule, startsOn: date, endsOn: date } : props.rule;
   const stays = isSeriesEdit
     ? NOTHING_STAYS
     : stillClosedAfterReopenV2(
-        { dateExceptions: [], availabilityBlocks: [...props.rules] },
+        { dateExceptions: [...(props.exceptions ?? [])], availabilityBlocks: [...props.rules] },
         { kind: "block", block: reopening },
-        props.today
+        props.today,
+        sectionTables
       );
   const words = kindWords(props, t);
   const staysLines = (overlap: ClosureOverlap) =>
