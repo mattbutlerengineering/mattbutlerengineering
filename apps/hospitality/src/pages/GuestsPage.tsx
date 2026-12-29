@@ -17,14 +17,18 @@ import {
 } from "@mattbutlerengineering/rialto";
 import { ErrorRetryBanner } from "../components/ErrorRetryBanner";
 import { describeApiError } from "../lib/describe-api-error.js";
-import { AddGuestFormSchema, type AddGuestFormValues, type GuestSegment } from "@mbe/types";
+import {
+  AddGuestFormSchema,
+  sameGuestName,
+  type AddGuestFormValues,
+  type GuestSegment,
+} from "@mbe/types";
 import { useVenue } from "../contexts/VenueContext.js";
 import { PageHeader } from "../components/PageHeader";
 import { NoVenueState } from "../components/NoVenueState";
 import { useGuestDirectory, type UseGuestDirectoryResult } from "../hooks/useGuestDirectory.js";
 import { useReservations } from "../hooks/useReservations.js";
 import { useFormState } from "../hooks/use-form-state.js";
-import { searchText } from "../utils/search-text.js";
 import { GuestTable } from "../components/crm/GuestTable.js";
 import { GuestDrawer } from "../components/crm/GuestDrawer.js";
 import { GuestExportButton } from "../components/crm/GuestExportButton.js";
@@ -251,8 +255,8 @@ export function GuestsPage({ _useGuestDirectory }: GuestsPageProps = {}) {
       ...(data.notes.trim() ? { notes: data.notes.trim() } : {}),
     });
     setAddDialogOpen(false);
-    // A shared phone or email belongs to a guest already on file, who keeps their name (#14821).
-    if (searchText(saved.name.trim()) !== searchText(name)) {
+    // A shared phone or email belongs to a guest already on file, whose profile is left as it was (#14821).
+    if (!sameGuestName(saved.name, name)) {
       toast({
         title: t("guests.alreadyOnFile.title"),
         description: t("guests.alreadyOnFile.description", { name: saved.name }),

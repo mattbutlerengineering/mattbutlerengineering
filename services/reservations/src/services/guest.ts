@@ -219,7 +219,7 @@ async function mergeGuestRecord(
     notes: existing.notes,
   };
   const updateData = buildGuestUpdateData(snapshot, data);
-  // The same number in an old format is rewritten; another number never replaces it.
+  // The same number in an old format is rewritten, whoever typed it.
   if (
     existing.phone &&
     data.phone &&

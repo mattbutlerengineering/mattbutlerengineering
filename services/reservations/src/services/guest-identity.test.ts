@@ -12,6 +12,7 @@ type MinimalGuest = {
   email: string | null;
   phone: string | null;
   dietaryRestrictions: string[] | null;
+  notes?: string | null;
 };
 
 function makeGuest(overrides: Partial<MinimalGuest> = {}): MinimalGuest {
@@ -79,10 +80,21 @@ describe("buildGuestUpdateData", () => {
     expect(result).toEqual({});
   });
 
-  it("fills in a missing phone and email", () => {
-    const guest = makeGuest({ phone: null, email: null });
+  it("writes nothing about one guest on another's profile, blanks included (#14821)", () => {
+    const guest = makeGuest({ name: "Bob", email: null, notes: null, dietaryRestrictions: null });
+    const ana = {
+      name: "Ana",
+      email: "ana@example.com",
+      notes: "x",
+      dietaryRestrictions: ["vegan"],
+    };
+    expect(buildGuestUpdateData(guest, ana)).toEqual({});
+  });
+
+  it("saves the new phone and email of the same guest, and keeps the name as it was", () => {
+    const guest = makeGuest({ name: "José Paz", phone: "+10000000000", email: null });
     const contact = { phone: "+19999999999", email: "new@example.com" };
-    expect(buildGuestUpdateData(guest, { name: "Jane Doe", ...contact })).toEqual(contact);
+    expect(buildGuestUpdateData(guest, { name: "jose paz", ...contact })).toEqual(contact);
   });
 
   it("does not include phone when incoming has no phone", () => {

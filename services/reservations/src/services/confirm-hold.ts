@@ -106,7 +106,12 @@ async function memberWindowRefusal(venueId: string, guestEmail: string): Promise
 
   const [venue, guest, weekly, cancelled] = await Promise.all([
     prisma.venue.findUnique({ where: { id: venueId }, select: { settings: true } }),
-    prisma.guest.findFirst({ where: { venueId, email }, select: { noShowCount: true } }),
+    // A profile can hold the email in another case, and two can differ only by that.
+    prisma.guest.findFirst({
+      where: { venueId, email: sameEmail(email) },
+      orderBy: { noShowCount: "desc" },
+      select: { noShowCount: true },
+    }),
     prisma.reservation.count({
       where: { ...memberBookings, createdAt: { gte: weekAgo }, status: { not: "CANCELLED" } },
     }),

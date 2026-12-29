@@ -6,6 +6,7 @@
  *
  * Both functions are pure: they work over pre-fetched data and never touch the database.
  */
+import { sameGuestName } from "@mbe/types";
 import type { Prisma } from "../generated/prisma/index.js";
 
 type GuestSnapshot = {
@@ -55,11 +56,13 @@ export function buildGuestUpdateData(
 ): Prisma.GuestUpdateInput {
   const updateData: Prisma.GuestUpdateInput = {};
 
-  // A shared phone or email can belong to someone else, such as a partner: only blanks are filled
-  // in, so nobody's profile is renamed (#14821).
+  // A shared phone or email can belong to someone else, such as a partner. Nothing about one guest
+  // is written on another's profile (#14821).
   if (!existing.name) updateData.name = incoming.name;
-  if (!existing.email && incoming.email) updateData.email = incoming.email;
-  if (!existing.phone && incoming.phone) updateData.phone = incoming.phone;
+  else if (!sameGuestName(existing.name, incoming.name)) return updateData;
+
+  if (incoming.email && incoming.email !== existing.email) updateData.email = incoming.email;
+  if (incoming.phone && incoming.phone !== existing.phone) updateData.phone = incoming.phone;
 
   // Set notes when empty, otherwise append on a new line: a typed note is never lost and
   // an existing one never overwritten. A note already contained is not duplicated.

@@ -2,7 +2,7 @@ import { tool } from "ai";
 import type { ToolSet } from "ai";
 import { z } from "zod";
 import type { FastifyBaseLogger } from "fastify";
-import { phoneSearchForms } from "@mbe/types";
+import { phoneSearchForms, sameGuestName } from "@mbe/types";
 import {
   NO_VENUE,
   calledBy,
@@ -356,11 +356,11 @@ export function createGuestTools(
               ...(email ? { email } : {}),
               ...(dietaryRestrictions ? { dietaryRestrictions } : {}),
             });
-            if (!sameText(saved.name, name)) {
+            if (!sameGuestName(saved.name, name)) {
               return {
                 alreadyOnFile: true,
                 guest: shown(saved),
-                note: `This phone or email already belongs to ${saved.name}, so no profile was added for ${name}. Their name and contact details are unchanged; any dietary restrictions given were added to their profile. Tell the user.`,
+                note: `This phone or email already belongs to ${saved.name}, so no profile was added for ${name}. Nothing on their profile was changed. Tell the user.`,
               };
             }
             return { saved: true, guest: shown(saved) };

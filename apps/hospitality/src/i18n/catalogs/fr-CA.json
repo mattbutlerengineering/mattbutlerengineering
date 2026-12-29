@@ -1809,7 +1809,7 @@
     },
     "alreadyOnFile": {
       "title": "Déjà dans votre répertoire",
-      "description": "{{name}} a cette adresse courriel ou ce téléphone; aucun client n’a donc été ajouté. Son nom et ses coordonnées n’ont pas changé."
+      "description": "{{name}} a cette adresse courriel ou ce téléphone; aucun client n’a donc été ajouté. Son profil n’a pas changé."
     },
     "addDialog": {
       "title": "Ajouter un client",
