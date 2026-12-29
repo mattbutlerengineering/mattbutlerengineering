@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import type { AvailabilityCheckResult } from "@mbe/types";
+import { readError } from "./create-query-hook.js";
 import { useApiClient } from "./useApiClient.js";
 
 const STAFF_BOOKING_CHECK_QUERY_KEY = "staffBookingCheck" as const;
@@ -75,7 +76,7 @@ export function useStaffBookingCheck({
   if (settled === null || settled.start !== window.start || settled.end !== window.end) {
     return { phase: "checking", verdict: null };
   }
-  if (query.isError) return { phase: "failed", verdict: null };
+  if (readError(query)) return { phase: "failed", verdict: null };
   if (query.data === undefined) return { phase: "checking", verdict: null };
   return { phase: "done", verdict: query.data };
 }

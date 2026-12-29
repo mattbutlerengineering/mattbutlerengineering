@@ -227,6 +227,24 @@ describe("VenueHero on a date the venue is closed", () => {
   });
 });
 
+describe("VenueHero before the real hours are known (#14709)", () => {
+  it("claims nothing about today, and still offers the regular week", () => {
+    render(
+      <VenueHero
+        name="The Grand Table"
+        profile={profile}
+        operatingHours={hours}
+        ianaTimezone="America/New_York"
+        now={NOW}
+        dateOverrides={null}
+      />
+    );
+    expect(screen.queryByText(/Open now|Opens/)).not.toBeInTheDocument();
+    expect(screen.queryByTestId("venue-today-hours")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /all hours/i })).toBeInTheDocument();
+  });
+});
+
 describe("VenueHero on a date with changed hours (#14540)", () => {
   it("follows tonight's hours, not the plain week", () => {
     render(

@@ -9,16 +9,22 @@ vi.mock("../../contexts/VenueContext.js", () => ({
   useVenue: () => ({ selectedVenueId: "v1" }),
 }));
 
+const LEVELS = {
+  reservations: "confirm",
+  availability: "propose",
+  menus: "observe",
+  guests: "confirm",
+  settings: "confirm",
+};
+interface LevelsQuery {
+  data?: typeof LEVELS;
+  isLoading?: boolean;
+  error?: Error;
+  refetch?: () => void;
+}
+const mockUseAgentAutonomy = vi.fn((): LevelsQuery => ({ data: LEVELS }));
 vi.mock("../../hooks/useAgentAutonomy.js", () => ({
-  useAgentAutonomy: () => ({
-    data: {
-      reservations: "confirm",
-      availability: "propose",
-      menus: "observe",
-      guests: "confirm",
-      settings: "confirm",
-    },
-  }),
+  useAgentAutonomy: () => mockUseAgentAutonomy(),
 }));
 
 interface NotesQuery {
@@ -54,6 +60,17 @@ describe("ChatScopePopover (#13632)", () => {
     expect(screen.queryByText("No saved memory notes yet.")).toBeNull();
     await userEvent.click(screen.getByRole("button", { name: "Retry" }));
     expect(refetch).toHaveBeenCalled();
+  });
+
+  it("claims no level it could not read (#14707)", async () => {
+    const refetch = vi.fn();
+    mockUseAgentAutonomy.mockReturnValueOnce({ error: new TypeError("Failed to fetch"), refetch });
+    render(<ChatScopePopover onOpenSettings={vi.fn()} />);
+
+    expect(screen.queryByText("Confirm")).toBeNull();
+    expect(screen.getByText(/Couldn't load/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: /retry/i }));
+    expect(refetch).toHaveBeenCalledTimes(1);
   });
 
   it("says so when a note could not be deleted (#14694)", async () => {

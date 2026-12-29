@@ -511,6 +511,35 @@ describe("ManageReservationPage", () => {
       expect(within(dialog).queryByTestId("cancellation-fee-banner")).toBeNull();
     });
 
+    it.each([
+      ["warns a guest who paid a deposit", 2500, true],
+      ["says nothing to a guest who paid none", null, false],
+    ])("when the terms could not be read, %s (#14704)", async (_name, amountCents, warned) => {
+      const refetchTerms = vi.fn();
+      mockUseVenuePolicy.mockReturnValue({
+        policy: null,
+        currencyCode: null,
+        isLoading: false,
+        isUnknown: true,
+        refetch: refetchTerms,
+      });
+      mockSearchParams.set("token", "valid-token-no-terms");
+      const deposit = { id: "dep-1", amountCents, currency: "USD", status: "held" };
+      mockFetch.mockResolvedValueOnce(
+        makeOkResponse({
+          data: { ...makeManagedPayload({}).data, deposit: amountCents === null ? null : deposit },
+        })
+      );
+
+      renderPage();
+      await waitFor(() => expect(screen.getByText("Jane Doe")).toBeDefined());
+      fireEvent.click(screen.getByRole("button", { name: /cancel reservation/i }));
+      const dialog = await screen.findByRole("dialog");
+      const warning = within(dialog).queryByText(/may cost you part or all of your deposit/);
+      expect(warning !== null).toBe(warned);
+      expect(refetchTerms).toHaveBeenCalledTimes(1);
+    });
+
     it("prefers stored data.deposit.amountCents over venue config (including 0)", async () => {
       const perPersonPolicy = { ...policy, depositAmountCents: 2500 };
       mockUseVenuePolicy.mockReturnValue({

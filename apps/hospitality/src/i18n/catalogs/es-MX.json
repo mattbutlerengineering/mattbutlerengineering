@@ -1328,6 +1328,7 @@
       }
     },
     "cancel": {
+      "feeUnknown": "No pudimos consultar las condiciones de cancelación. Es posible que pierdas parte o la totalidad de tu depósito si cancelas.",
       "title": "Cancelar reservación",
       "intro": "Cancelando la reservación de <guest/>",
       "eventTable": "Esta mesa es parte de un evento. Si hay un depósito, se queda con el evento mientras tenga otras mesas y se liquida al cancelar la última.",
@@ -1790,7 +1791,8 @@
       "previousAria": "Página anterior",
       "next": "Siguiente",
       "nextAria": "Página siguiente",
-      "page": "Página {{page}} de {{total}}"
+      "page": "Página {{page}} de {{total}}",
+      "pageOnly": "Página {{page}}"
     },
     "addDialog": {
       "title": "Agregar cliente",
@@ -5931,6 +5933,7 @@
       "saved": "Política de remedio guardada."
     },
     "autonomy": {
+      "loadError": "No se pudieron cargar los permisos del asistente",
       "title": "Autonomía del asistente",
       "description": "Elige qué puede hacer el asistente de chat para cada tipo de tarea en este local.",
       "autonomousDisabledReason": "La ejecución autónoma aún no está habilitada.",

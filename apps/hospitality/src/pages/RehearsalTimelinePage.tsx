@@ -3,10 +3,12 @@ import { Link } from "react-router";
 import { EmptyState } from "@mattbutlerengineering/rialto";
 import { TimelineSkeleton } from "../components/timeline";
 import { RehearsalTimeline } from "../components/rehearsal/RehearsalTimeline.js";
+import { ErrorRetryBanner } from "../components/ErrorRetryBanner.js";
 import { PageHeader } from "../components/PageHeader";
 import { useVenue } from "../contexts/VenueContext.js";
 import { useNow } from "../hooks/useNow.js";
 import { useTables } from "../hooks/useTables.js";
+import { describeApiError } from "../lib/describe-api-error.js";
 import { deviceDate } from "../utils/service-day.js";
 import styles from "./TimelinePage.module.css";
 import { availabilityPath } from "../components/availability/availability-address.js";
@@ -20,10 +22,17 @@ export function RehearsalTimelinePage() {
   const { t } = useTranslation();
   const { selectedVenueId } = useVenue();
   const now = useNow();
-  const { data: tables, isLoading } = useTables({
+  const {
+    data: tables,
+    isLoading,
+    error,
+    refetch,
+  } = useTables({
     venueId: selectedVenueId ?? undefined,
     enabled: !!selectedVenueId,
   });
+
+  const loadFailure = error && !tables ? describeApiError(error, t) : null;
 
   return (
     <div className={styles.root}>
@@ -37,7 +46,14 @@ export function RehearsalTimelinePage() {
       </div>
       <div className={styles.content} data-testid="primary-content">
         <div className={styles.timelineArea}>
-          {isLoading || !tables ? (
+          {loadFailure ? (
+            <ErrorRetryBanner
+              title={t("timeline.page.loadBanner")}
+              error={loadFailure.detail}
+              details={loadFailure.raw}
+              onRetry={() => void refetch()}
+            />
+          ) : isLoading || !tables ? (
             <TimelineSkeleton />
           ) : tables.length === 0 ? (
             <EmptyState
