@@ -243,7 +243,7 @@ export function DepositPolicyCard({ onDirtyChange }: DepositPolicyCardProps = {}
         draft.depositType === "per_person"
           ? "availability.depositPolicy.previewPerPersonNoFree"
           : "availability.depositPolicy.previewFlatNoFree",
-        { amount: displayAmount, latePercent: late, noShowPercent: noShow }
+        { amount: displayAmount, noShowPercent: noShow }
       );
     }
     return t(

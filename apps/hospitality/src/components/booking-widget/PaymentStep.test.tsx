@@ -313,10 +313,32 @@ describe("PaymentStep", () => {
         currency: "usd",
         holdExpiresAt: "2026-12-20T18:20:00.000Z",
       });
-      const depositConfig = { ...defaultProps.depositConfig, freeCancellationHours: null };
+      const depositConfig = { ...defaultProps.depositConfig, freeCancellationHours: 24 };
       render(<PaymentStep {...defaultProps} depositConfig={depositConfig} />);
       const shown = (await screen.findByText(notice)).textContent;
       expect(shown).toMatch(/only be charged .*if you cancel late or don't show up/);
+    }
+  );
+
+  it.each([
+    ["payment", /will be authorized for/i],
+    ["setup", /saved securely on file/i],
+  ] as const)(
+    "says before a %s deposit that nothing is charged when the venue has no cancellation policy (#14685)",
+    async (intentType, notice) => {
+      mockApi.publicVenue.depositIntent.mockResolvedValueOnce({
+        clientSecret: "secret",
+        intentType,
+        depositId: "dep-1",
+        amountCents: 2500,
+        currency: "usd",
+        holdExpiresAt: "2026-12-20T18:20:00.000Z",
+      });
+      const depositConfig = { ...defaultProps.depositConfig, freeCancellationHours: null };
+      render(<PaymentStep {...defaultProps} depositConfig={depositConfig} />);
+      const shown = (await screen.findByText(notice)).textContent;
+      expect(shown).toMatch(/won't be charged/);
+      expect(shown).not.toMatch(/cancel late/);
     }
   );
 

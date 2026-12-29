@@ -256,9 +256,12 @@ export function ConfirmationView({
             {t("bookingWidget.confirmation.deposit")}
           </Text>
           <Text variant="caption" color="secondary">
-            {t("bookingWidget.confirmation.depositNotice", {
-              amount: format.formatMoney(depositAmountCents),
-            })}
+            {t(
+              cancellationPolicySummary
+                ? "bookingWidget.confirmation.depositNotice"
+                : "bookingWidget.confirmation.depositNoticeNoFees",
+              { amount: format.formatMoney(depositAmountCents) }
+            )}
           </Text>
         </div>
       )}
