@@ -15,13 +15,19 @@ import { venueLocalDateString } from "./slot-rules.js";
 /** A repeat of the same submission inside this window is a double-click, not a second request. */
 const DEDUPE_WINDOW_MS = 60_000;
 
-/** Fallback midpoint estimates (in cents) when a request has no proposal yet. */
-const BUDGET_BAND_ESTIMATE_CENTS: Readonly<Record<string, number>> = {
-  under_1k: 75_000,
-  "1k_to_2_5k": 175_000,
-  "2_5k_to_5k": 375_000,
-  over_5k: 600_000,
+/** Fallback midpoint estimates, in whole units of the venue's currency, before any proposal. */
+const BUDGET_BAND_ESTIMATE: Readonly<Record<string, number>> = {
+  under_1k: 750,
+  "1k_to_2_5k": 1_750,
+  "2_5k_to_5k": 3_750,
+  over_5k: 6_000,
 };
+
+/** Minor units in one unit of `currency`: 100 for USD, 1 for JPY, 1000 for KWD. */
+function minorUnitsPerUnit(currency: string): number {
+  const format = new Intl.NumberFormat("en-US", { style: "currency", currency });
+  return 10 ** (format.resolvedOptions().maximumFractionDigits ?? 2);
+}
 
 export interface CreateEventRequestInput extends EventRequestBody {
   venueId: string;
@@ -90,11 +96,14 @@ function toWire(row: EventRequest): EventRequestSummary {
   };
 }
 
-function estimateRequestRevenueCents(row: {
-  partySize: number;
-  budgetBand: string | null;
-  proposals: Array<{ pricePerHeadCents: number | null; minimumSpendCents: number | null }>;
-}): number {
+function estimateRequestRevenueCents(
+  row: {
+    partySize: number;
+    budgetBand: string | null;
+    proposals: Array<{ pricePerHeadCents: number | null; minimumSpendCents: number | null }>;
+  },
+  minorPerUnit: number
+): number {
   const latest = row.proposals[0];
   if (latest) {
     const proposalTotal = Math.max(
@@ -103,7 +112,7 @@ function estimateRequestRevenueCents(row: {
     );
     if (proposalTotal > 0) return proposalTotal;
   }
-  return row.budgetBand ? (BUDGET_BAND_ESTIMATE_CENTS[row.budgetBand] ?? 0) : 0;
+  return row.budgetBand ? (BUDGET_BAND_ESTIMATE[row.budgetBand] ?? 0) * minorPerUnit : 0;
 }
 
 /**
@@ -200,7 +209,7 @@ export const eventRequestService = {
     );
   },
 
-  /** Venue-wide Big Table pipeline revenue summary (`NEW`, `PROPOSED`, `ACCEPTED`) in integer cents. */
+  /** Venue-wide Big Table pipeline revenue summary (`NEW`, `PROPOSED`, `ACCEPTED`) in the currency's minor units. */
   async pipeline(venueId: string, now: Date = new Date()): Promise<EventPipelineSummary> {
     return inVenueTransaction(prisma, venueId, async (tx) => {
       const today = await venueToday(tx, venueId, now);
@@ -225,6 +234,12 @@ export const eventRequestService = {
         },
       });
 
+      const venue = await tx.venue.findUnique({
+        where: { id: venueId },
+        select: { currencyCode: true },
+      });
+      const minorPerUnit = minorUnitsPerUnit(venue?.currencyCode ?? "USD");
+
       const summary: EventPipelineSummary = {
         newCount: 0,
         newRevenueCents: 0,
@@ -236,7 +251,7 @@ export const eventRequestService = {
       };
 
       for (const row of rows) {
-        const revenue = estimateRequestRevenueCents(row);
+        const revenue = estimateRequestRevenueCents(row, minorPerUnit);
         if (row.status === "NEW") {
           summary.newCount += 1;
           summary.newRevenueCents += revenue;
