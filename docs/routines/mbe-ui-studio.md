@@ -15,7 +15,7 @@ trigger holds only the stub, so an edit here takes effect on the next fire.
 Nothing improves the design of a whole screen. This routine redesigns one
 `apps/hospitality` screen per fire and leaves the merge to the Owner.
 
-**Liveness.** A heartbeat on #6211, read through
+**Liveness.** A heartbeat on #14812, read through
 `scripts/routines/mbe-ui-studio.json`.
 
 ## Prompt
@@ -67,5 +67,5 @@ Hard rules, for the whole fire:
   f. Run the reviewer on the diff as fix-protocol section 3 steps 1 to 3 say, and ignore steps 4 and 5. Fix what it finds.
   g. Once the branch's draft-stage ci.yml run exists, mark it ready: `gh api -X POST repos/mattbutlerengineering/mattbutlerengineering/pulls/<N>/ccr/ready_for_review`. Outside a cloud session that route does not exist: leave the pull request in draft and say so.
 
-(9) Heartbeat, on every fire. Post one comment: `gh api -X POST repos/mattbutlerengineering/mattbutlerengineering/issues/6211/comments -F body=@<file>`. #6211 is closed on purpose; do not reopen it. The first line is exactly `heartbeat: mbe-ui-studio <YYYY-MM-DD> <ok|noop|error> [note]` with today's UTC date. Use `ok` when you opened or updated a pull request, `noop` when you did neither, `error` when the fire failed. End the comment with `<!-- mbe-automation -->`. Then report briefly: the screen, the pull request, and what you are unsure of.
+(9) Heartbeat, on every fire. Post one comment: `gh api -X POST repos/mattbutlerengineering/mattbutlerengineering/issues/14812/comments -F body=@<file>`. #14812 is closed on purpose; do not reopen it. The first line is exactly `heartbeat: mbe-ui-studio <YYYY-MM-DD> <ok|noop|error> [note]` with today's UTC date. Use `ok` when you opened or updated a pull request, `noop` when you did neither, `error` when the fire failed. End the comment with `<!-- mbe-automation -->`. Then report briefly: the screen, the pull request, and what you are unsure of.
 ```
