@@ -45,4 +45,28 @@ export const frCA: BookingCatalog = {
     sms: (f) =>
       `${f.venue} : votre réservation du ${f.date} (${people(f.party)}) passe de ${f.previous} à ${f.next}.${f.url ? ` Gérez : ${f.url}` : ""}`,
   },
+  thankYou: {
+    subject: (venue) => `Merci de votre visite chez ${venue}!`,
+    title: (venue) => `Merci de votre visite chez ${venue}`,
+    heading: (name) => (name ? `Merci, ${name}!` : "Merci!"),
+    visited: (venue, date) =>
+      `Nous avons été ravis de vous recevoir chez <strong>${venue}</strong> le ${date}.`,
+    seeYouAgain: "Au plaisir de vous revoir bientôt.",
+    bookAgain: (venue) => `Réserver à nouveau chez ${venue}`,
+    privateFeedback: "Parler de votre visite à l'équipe en privé",
+    shareFeedback: (link) => `${link("Donnez votre avis")} : il nous aide à nous améliorer.`,
+    unsubscribe: (link) => `${link("Ne plus recevoir")} de courriels après mes visites.`,
+  },
+  winBack: {
+    subject: (name) => `Vous nous manquez, ${name}!`,
+    hello: (name) => `Bonjour ${name},`,
+    body: (venue) =>
+      `Cela fait un moment que nous ne vous avons pas vu chez ${venue}. Nous serions ravis de vous recevoir à nouveau : réservez votre prochaine visite quand vous voulez.`,
+    bookAgain: (venue) => `Réserver à nouveau chez ${venue}`,
+    sms: ({ name, venue, url }) => [
+      ...(name ? [`${name}, vous nous manquez chez ${venue}. Réservez à nouveau : ${url}`] : []),
+      `Vous nous manquez chez ${venue}. Réservez à nouveau : ${url}`,
+      `${venue} : ${url}`,
+    ],
+  },
 };

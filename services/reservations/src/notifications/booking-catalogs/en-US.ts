@@ -40,4 +40,27 @@ export const enUS: BookingCatalog = {
     sms: (f) =>
       `${f.venue}: reservation moved for ${f.date} (party of ${f.party}) from ${f.previous} to ${f.next}.${f.url ? ` Manage: ${f.url}` : ""}`,
   },
+  thankYou: {
+    subject: (venue) => `Thank you for visiting ${venue}!`,
+    title: (venue) => `Thank you for visiting ${venue}`,
+    heading: (name) => `Thank you, ${name ?? "Guest"}!`,
+    visited: (venue, date) => `We loved having you at <strong>${venue}</strong> on ${date}.`,
+    seeYouAgain: "We hope to see you again soon.",
+    bookAgain: (venue) => `Book again at ${venue}`,
+    privateFeedback: "Tell the team privately about your visit",
+    shareFeedback: (link) => `${link("Share your feedback")} — it helps us improve.`,
+    unsubscribe: (link) => `${link("Unsubscribe")} from post-visit emails.`,
+  },
+  winBack: {
+    subject: (name) => `We miss you, ${name}!`,
+    hello: (name) => `Hi ${name},`,
+    body: (venue) =>
+      `It&apos;s been a while since we&apos;ve seen you at ${venue}. We&apos;d love to welcome you back — book your next visit any time.`,
+    bookAgain: (venue) => `Book again at ${venue}`,
+    sms: ({ name, venue, url }) => [
+      `${name ?? "Guest"}, we miss you at ${venue}! Book again: ${url}`,
+      `We miss you at ${venue}! Book again: ${url}`,
+      `${venue}: ${url}`,
+    ],
+  },
 };

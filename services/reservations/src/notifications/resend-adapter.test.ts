@@ -372,6 +372,75 @@ describe("ResendNotificationAdapter", () => {
       unsubscribeToken: "tok_unsub123",
     };
 
+    it.each([
+      [
+        "es-MX",
+        "Jane",
+        "¡Gracias por visitar The Oak Table!",
+        ["<h2>¡Gracias, Jane!</h2>", "el lunes, 15 de junio de 2026", "Volver a reservar en"],
+      ],
+      [
+        "fr-CA",
+        null,
+        "Merci de votre visite chez The Oak Table!",
+        ["<h2>Merci!</h2>", "le lundi 15 juin 2026", "Réserver à nouveau chez"],
+      ],
+    ])(
+      "writes the feedback email in %s (#14763)",
+      async (locale, guestFirstName, subject, texts) => {
+        const adapter = new ResendNotificationAdapter({
+          resend: mockResend as never,
+          fromAddress: "bookings@mbe.dev",
+          manageBaseUrl: "https://app.mbe.dev",
+          publicApiBaseUrl: "https://api.mbe.dev",
+        });
+
+        await adapter.sendThankYouEmail({
+          ...thankYouInput,
+          guestFirstName,
+          venueSlug: "oak",
+          visitDate: "2026-06-15",
+          feedbackUrl: "https://example.com/fb",
+          locale,
+        });
+
+        const call = mockSend.mock.calls[0]![0];
+        expect(call.subject).toBe(subject);
+        expect(call.html).toContain(`<html lang="${locale.slice(0, 2)}">`);
+        for (const text of texts) expect(call.html).toContain(text);
+        expect(call.html).not.toMatch(
+          /thank you|we (loved|hope)|book again|share your|tell the|unsubscribe</i
+        );
+        expect(call.html).toContain("https://api.mbe.dev/public/v1/guests/unsubscribe?token=");
+      }
+    );
+
+    it.each([
+      ["es-MX", "¡Te extrañamos, Ana <3!", "<p>Hola, Ana &lt;3:</p>"],
+      ["fr-CA", "Vous nous manquez, Ana <3!", "<p>Bonjour Ana &lt;3,</p>"],
+    ])("writes the win-back email in %s (#14763)", async (locale, subject, hello) => {
+      const adapter = new ResendNotificationAdapter({
+        resend: mockResend as never,
+        fromAddress: "bookings@mbe.dev",
+        manageBaseUrl: "https://app.mbe.dev",
+        publicApiBaseUrl: "https://api.mbe.dev",
+      });
+
+      await adapter.sendWinBack({
+        guestName: "Ana <3",
+        guestEmail: "ana@example.com",
+        venueName: "Tom & Ana",
+        venueSlug: "tom-ana",
+        locale,
+      });
+
+      const call = mockSend.mock.calls[0]![0];
+      expect(call.subject).toBe(subject);
+      expect(call.html).toContain(hello);
+      expect(call.html).toContain("Tom &amp; Ana");
+      expect(call.html).not.toMatch(/hi |been a while|book again/i);
+    });
+
     it("sends a thank-you email to the guest", async () => {
       const adapter = new ResendNotificationAdapter({
         resend: mockResend as never,

@@ -209,6 +209,28 @@ describe("TwilioSmsAdapter", () => {
     expect(call.body.length).toBeLessThanOrEqual(160);
   });
 
+  it.each([
+    ["es-MX", "Jane, te extrañamos en The Oak Table. Vuelve a reservar: "],
+    ["fr-CA", "Jane, vous nous manquez chez The Oak Table. Réservez à nouveau : "],
+  ])(
+    "sendWinbackMessage writes to a guest who last booked in %s (#14763)",
+    async (locale, text) => {
+      const adapter = new TwilioSmsAdapter({
+        client: mockTwilioClient as never,
+        fromNumber: "+15559876543",
+      });
+
+      await adapter.sendWinbackMessage({
+        ...defaultWinbackInput,
+        guestName: "Jane",
+        manageBaseUrl: "https://m.co/v/oak",
+        locale,
+      });
+
+      expect(mockCreate.mock.calls[0]![0].body).toBe(`${text}https://m.co/v/oak`);
+    }
+  );
+
   it("no-ops gracefully when client is null (missing Twilio config)", async () => {
     const adapter = new TwilioSmsAdapter({
       client: null,

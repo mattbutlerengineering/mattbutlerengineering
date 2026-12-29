@@ -5,6 +5,7 @@ vi.mock("./database.js", () => ({ prisma: {} }));
 const {
   claimWinBack,
   markWinBackSent,
+  latestBookingLocale,
   releaseWinBackClaim,
   winBackStatusFor,
   WIN_BACK_COOLDOWN_MS,
@@ -251,5 +252,23 @@ describe("winBackStatusFor", () => {
     delegate.findMany.mockClear();
     expect((await winBackStatusFor("v1", [], db)).size).toBe(0);
     expect(delegate.findMany).not.toHaveBeenCalled();
+  });
+});
+
+describe("latestBookingLocale (#14763)", () => {
+  it("reads the guest's most recently made booking at the venue", async () => {
+    const findFirst = vi.fn().mockResolvedValue({ locale: "es-MX" });
+    const db = { reservation: { findFirst } } as never;
+    expect(await latestBookingLocale("venue-1", "guest-1", db)).toBe("es-MX");
+    expect(findFirst).toHaveBeenCalledWith({
+      where: { venueId: "venue-1", guestId: "guest-1" },
+      orderBy: { createdAt: "desc" },
+      select: { locale: true },
+    });
+  });
+
+  it("knows no language for a guest with no booking", async () => {
+    const db = { reservation: { findFirst: vi.fn().mockResolvedValue(null) } } as never;
+    expect(await latestBookingLocale("venue-1", "guest-1", db)).toBeUndefined();
   });
 });

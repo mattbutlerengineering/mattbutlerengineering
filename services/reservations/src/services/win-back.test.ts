@@ -16,6 +16,7 @@ function deps(overrides: Partial<WinBackDeps> = {}): WinBackDeps {
     markSent: () => Promise.resolve(),
     release: () => Promise.resolve(),
     now: () => NOW,
+    guestLocale: () => Promise.resolve(undefined),
     ...overrides,
   };
 }
@@ -54,6 +55,28 @@ function makeNotificationPort(): NotificationDispatcher {
 }
 
 describe("sendWinBack", () => {
+  it("writes the email and the text in the language of the guest's latest booking (#14763)", async () => {
+    const guestLocale = vi.fn().mockResolvedValue("fr-CA");
+    const port = {
+      ...makeNotificationPort(),
+      smsEnabled: true,
+      sendWinBackSms: vi.fn().mockResolvedValue(undefined),
+    } as unknown as NotificationDispatcher;
+
+    await sendWinBack(makeGuest(), port, "Oak", deps({ guestLocale }));
+    await sendWinBack(
+      makeGuest({ phone: "+15551234567", communicationPreference: "sms_only" }),
+      port,
+      "Oak",
+      deps({ guestLocale })
+    );
+
+    expect(guestLocale).toHaveBeenCalledWith("venue-1", "guest-1");
+    const french = expect.objectContaining({ locale: "fr-CA" });
+    expect(port.sendWinBack).toHaveBeenCalledWith(french, expect.any(String));
+    expect(port.sendWinBackSms).toHaveBeenCalledWith(french, expect.any(String));
+  });
+
   it("passes the correct venueName to the notification dispatcher", async () => {
     const guest = makeGuest();
     const port = makeNotificationPort();

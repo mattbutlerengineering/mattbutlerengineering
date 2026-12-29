@@ -45,4 +45,27 @@ export const esMX: BookingCatalog = {
     sms: (f) =>
       `${f.venue}: tu reservación del ${f.date} (${people(f.party)}) cambió de ${f.previous} a ${f.next}.${f.url ? ` Administra: ${f.url}` : ""}`,
   },
+  thankYou: {
+    subject: (venue) => `¡Gracias por visitar ${venue}!`,
+    title: (venue) => `Gracias por visitar ${venue}`,
+    heading: (name) => (name ? `¡Gracias, ${name}!` : "¡Gracias!"),
+    visited: (venue, date) => `Fue un gusto recibirte en <strong>${venue}</strong> el ${date}.`,
+    seeYouAgain: "Esperamos verte pronto de nuevo.",
+    bookAgain: (venue) => `Volver a reservar en ${venue}`,
+    privateFeedback: "Cuéntale al equipo en privado sobre tu visita",
+    shareFeedback: (link) => `${link("Comparte tu opinión")}: nos ayuda a mejorar.`,
+    unsubscribe: (link) => `${link("Dejar de recibir")} correos después de mis visitas.`,
+  },
+  winBack: {
+    subject: (name) => `¡Te extrañamos, ${name}!`,
+    hello: (name) => `Hola, ${name}:`,
+    body: (venue) =>
+      `Hace tiempo que no te vemos en ${venue}. Nos encantaría recibirte de nuevo: reserva tu próxima visita cuando quieras.`,
+    bookAgain: (venue) => `Volver a reservar en ${venue}`,
+    sms: ({ name, venue, url }) => [
+      ...(name ? [`${name}, te extrañamos en ${venue}. Vuelve a reservar: ${url}`] : []),
+      `Te extrañamos en ${venue}. Vuelve a reservar: ${url}`,
+      `${venue}: ${url}`,
+    ],
+  },
 };

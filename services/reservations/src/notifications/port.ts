@@ -36,6 +36,8 @@ export interface WinBackNotificationInput {
   venueSlug?: string | null;
   /** Sent to the provider so a retried call for the same claim delivers once. */
   idempotencyKey?: string;
+  /** The language of the guest's latest booking; absent or unsupported means en-US (#14763). */
+  locale?: string;
 }
 
 export interface ThankYouEmailInput {
@@ -52,6 +54,8 @@ export interface ThankYouEmailInput {
   /** Capability for the private `/feedback/:token` page (#14091). Never log it. */
   feedbackToken: string;
   unsubscribeToken: string;
+  /** The language the guest booked in; absent or unsupported means en-US (#14763). */
+  locale?: string;
 }
 
 export interface ClosureEmailInput {

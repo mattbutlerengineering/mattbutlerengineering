@@ -33,6 +33,7 @@ vi.mock("../services/win-back-store.js", async (importOriginal) => ({
   markWinBackSent,
   releaseWinBackClaim,
   winBackStatusFor,
+  latestBookingLocale: vi.fn().mockResolvedValue("fr-CA"),
 }));
 
 const guest = {
@@ -115,6 +116,10 @@ describe("win-back send record (#8041)", () => {
     expect(JSON.parse(res.body)).toEqual({ data: { sent: true } });
     expect(claimWinBack).toHaveBeenCalledWith("venue-1", "guest-1", expect.any(Date));
     expect(notificationPort.sendWinBack).toHaveBeenCalledOnce();
+    expect(notificationPort.sendWinBack).toHaveBeenCalledWith(
+      expect.objectContaining({ locale: "fr-CA" }),
+      expect.any(String)
+    );
     expect(markWinBackSent).toHaveBeenCalledWith(
       "venue-1",
       "guest-1",

@@ -300,6 +300,7 @@ export function createReservationJobHandlers(deps: ReservationJobHandlerDeps): J
         venueName: venue.name,
         venueSlug: venue.slug ?? null,
         originHost: reservation.originHost ?? null,
+        locale: reservation.locale,
         venuePostVisitEmailEnabled,
         visitDate,
         feedbackUrl,

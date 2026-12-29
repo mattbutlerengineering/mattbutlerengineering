@@ -29,6 +29,8 @@ export interface WinbackMessageInput {
   guestPhone: string;
   venueName: string;
   manageBaseUrl: string;
+  /** The language of the guest's latest booking; absent or unsupported means en-US (#14763). */
+  locale?: string;
 }
 
 export interface WaitlistAddedInput {

@@ -38,7 +38,35 @@ export interface BookingCatalog {
     readonly manageLink: string;
     sms(f: TimeUpgradeSmsFacts): string;
   };
+  /**
+   * The email after a visit. Values are already HTML-escaped, except in `subject`; `link` wraps
+   * its text in the anchor.
+   */
+  readonly thankYou: {
+    subject(venue: string): string;
+    title(venue: string): string;
+    heading(name: string | null): string;
+    visited(venue: string, date: string): string;
+    readonly seeYouAgain: string;
+    bookAgain(venue: string): string;
+    readonly privateFeedback: string;
+    shareFeedback(link: LinkText): string;
+    unsubscribe(link: LinkText): string;
+  };
+  /** The message to a guest who has not been in for a while. */
+  readonly winBack: {
+    /** `name` is plain text, not HTML. */
+    subject(name: string): string;
+    /** `name` and `venue` are already HTML-escaped. */
+    hello(name: string): string;
+    body(venue: string): string;
+    bookAgain(venue: string): string;
+    /** Texts, most informative first; the sender picks the first that fits one message. */
+    sms(f: { name: string | null; venue: string; url: string }): readonly string[];
+  };
 }
+
+type LinkText = (text: string) => string;
 
 export interface ReminderSmsFacts {
   name: string | null;

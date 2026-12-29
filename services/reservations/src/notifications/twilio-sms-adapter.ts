@@ -168,17 +168,17 @@ export class TwilioSmsAdapter implements SmsPort {
   async sendWinbackMessage(input: WinbackMessageInput): Promise<void> {
     if (!this.client) return;
 
-    const name = input.guestName ?? "Guest";
-    const url = input.manageBaseUrl;
+    const locale = resolveGuestNoticeLocale(input.locale);
+    const candidates = bookingCatalog(locale).winBack.sms({
+      name: input.guestName,
+      venue: input.venueName,
+      url: input.manageBaseUrl,
+    });
 
     // Win-back keeps its claim unless the text provably never went, so say when that is so.
     await this.sendOrReject(
       input.guestPhone,
-      fitReminderBody([
-        `${name}, we miss you at ${input.venueName}! Book again: ${url}`,
-        `We miss you at ${input.venueName}! Book again: ${url}`,
-        `${input.venueName}: ${url}`,
-      ])
+      fitReminderBody(candidates.map((c) => guestSms(c, locale)))
     );
   }
 
