@@ -467,6 +467,19 @@ describe("CommandPalette deterministic Tier 0 quick commands (#12945)", () => {
       ]);
     });
 
+    it("takes the live dish spelled with accents over a draft typed exactly (#14744)", async () => {
+      serve({
+        draft: [{ ...ribeye("i1"), name: "Ribeye" }],
+        dinner: [{ ...ribeye("i2"), name: "Ribéye" }],
+      });
+      await run();
+
+      expect(await screen.findByText("Marked Ribéye sold out.")).toBeInTheDocument();
+      expect(mockApi.menus.updateItem.mock.calls).toEqual([
+        ["v1", "dinner", "dinner-mains", "i2", SOLD_OUT],
+      ]);
+    });
+
     it("still asks when one menu has two dishes of that name", async () => {
       serve({ lunch: [ribeye("i1")], dinner: [ribeye("i2"), ribeye("i3")] });
       await run();

@@ -24,6 +24,7 @@ import {
   type BookingSnapshotV2,
   type ResolvedCombinationMatch,
   type Slot,
+  turnMinutesAtV2,
 } from "@mbe/availability";
 import type { Table } from "../generated/prisma/index.js";
 import { prisma } from "./database.js";
@@ -696,6 +697,21 @@ export async function fetchConflictData(
 }
 
 // availabilityService only contains IO methods — pure rules live in slot-rules.ts.
+/**
+ * Minutes an online booking of this party starting at `start` lasts: the length its time was
+ * offered with, so the service's own turn times count too (#14742).
+ */
+async function turnMinutes(
+  venue: { id: string; ianaTimezone: string },
+  start: Date,
+  partySize: number,
+  now: Date
+): Promise<number> {
+  const day = localDateTimeOf(start, venue.ianaTimezone).date;
+  const { snapshotV2 } = await loadAvailabilitySnapshot(venue.id, addDays(day, -1), day, now);
+  return turnMinutesAtV2(snapshotV2, start, partySize);
+}
+
 export const availabilityService = {
   generateTimeSlots,
   getDayAvailability,
@@ -705,4 +721,5 @@ export const availabilityService = {
   findBestTable,
   findBestCombination,
   fetchConflictData,
+  turnMinutes,
 };

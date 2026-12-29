@@ -283,14 +283,16 @@ export function CommandPalette({
             }))
           )
         );
-        const named = (fold: (text: string) => string) => {
-          const found = items.filter(({ item }) => fold(item.name.trim()) === fold(itemRef.trim()));
-          // Next season's draft must not go live with tonight's sold-out dish.
-          return found.some(({ live }) => live) ? found.filter(({ live }) => live) : found;
-        };
+        const named = (among: typeof items, fold: (text: string) => string) =>
+          among.filter(({ item }) => fold(item.name.trim()) === fold(itemRef.trim()));
         // The name as typed comes first: "Rose" and "Rosé" can both be on the menu.
-        const exact = named((text) => text.toLowerCase());
-        const matches = exact.length > 0 ? exact : named(searchText);
+        const findIn = (among: typeof items) => {
+          const exact = named(among, (text) => text.toLowerCase());
+          return exact.length > 0 ? exact : named(among, searchText);
+        };
+        // Next season's draft must not go live with tonight's sold-out dish.
+        const live = findIn(items.filter((entry) => entry.live));
+        const matches = live.length > 0 ? live : findIn(items);
         if (matches.length === 0) {
           toast({ title: t("commandPalette.itemNotFound", { item: itemRef }), variant: "error" });
           return;
