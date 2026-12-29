@@ -29,7 +29,12 @@ esac
 node scripts/chaos-agent.mjs --type lint-violation            # or add --dry-run
 ```
 
-2. **Verify detection:** confirm CI's `static-checks` lint step fails on the chaos PR and that `/ci-monitor` or the audit workflow surfaces it.
+2. **Verify detection:** the chaos PR is a draft so that nobody can merge it, and CI skips drafts. Start CI on its branch, then confirm CI's `static-checks` lint step fails on the chaos PR and that `/ci-monitor` or the audit workflow surfaces it:
+
+```bash
+gh workflow run ci.yml --ref <chaos branch>
+```
+
 3. **Close and clean up (48h hard deadline):** close the unmerged chaos PR, close any synthetic audit issue with a verification comment, and remove all stale chaos branches (local and remote):
 
 ```bash
