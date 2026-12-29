@@ -131,9 +131,21 @@ export function TableDetailsForm({
     setSubmitError(null);
     try {
       await onSave(table.id, changes);
-      followedKeyRef.current = latestKeyRef.current;
-      setInitial(current);
-      reset(current);
+      let saved = current;
+      if (latestKeyRef.current !== followedKeyRef.current) {
+        // The table was read again during the save: only what this save changed goes over it.
+        const edited = Object.entries(current).filter(
+          ([key, value]) => String(value) !== String(initial[key as keyof typeof initial])
+        );
+        const latest = JSON.parse(latestKeyRef.current) as TableDetailsFormValues;
+        saved = { ...latest, ...Object.fromEntries(edited) };
+        followedKeyRef.current = latestKeyRef.current;
+      }
+      setInitial(saved);
+      setIsActive(saved.isActive);
+      setSectionId(saved.sectionId);
+      setFeatures(saved.features);
+      reset(saved);
     } catch (err) {
       setSubmitError(describeApiError(err, t).detail);
     } finally {

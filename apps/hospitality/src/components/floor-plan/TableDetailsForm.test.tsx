@@ -174,6 +174,40 @@ describe("TableDetailsForm", () => {
         expect(screen.getByLabelText("Capacity")).toHaveValue(8);
       });
 
+      it("shows a colleague's change that lands during the save together with it", async () => {
+        let finish = () => {};
+        onSave.mockReturnValue(new Promise<void>((resolve) => (finish = resolve)));
+        const user = userEvent.setup();
+        const { rerender } = render(formFor(TABLE));
+        await user.clear(nameField());
+        await user.type(nameField(), "Mine");
+        await user.click(screen.getByRole("button", { name: "Save Table" }));
+        await waitFor(() => expect(onSave).toHaveBeenCalled());
+        rerender(formFor({ ...TABLE, name: "Mine", capacity: 8 }));
+        await act(async () => finish());
+        expect(nameField().value).toBe("Mine");
+        expect(screen.getByLabelText("Capacity")).toHaveValue(8);
+      });
+
+      it("keeps the first of two quick saves before the table is read again", async () => {
+        onSave.mockResolvedValue(undefined);
+        const user = userEvent.setup();
+        render(formFor(TABLE));
+        await user.clear(nameField());
+        await user.type(nameField(), "Mine");
+        await user.click(screen.getByRole("button", { name: "Save Table" }));
+        await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));
+        const capacity = screen.getByLabelText("Capacity");
+        await waitFor(() => expect(capacity).toBeEnabled());
+        await user.clear(capacity);
+        await user.type(capacity, "6");
+        await user.click(screen.getByRole("button", { name: "Save Table" }));
+        await waitFor(() => expect(onSave).toHaveBeenCalledTimes(2));
+        await waitFor(() => expect(capacity).toBeEnabled());
+        expect(nameField().value).toBe("Mine");
+        expect(capacity).toHaveValue(6);
+      });
+
       it("keeps a saved edit on screen until the table is read again", async () => {
         onSave.mockResolvedValue(undefined);
         const user = userEvent.setup();
