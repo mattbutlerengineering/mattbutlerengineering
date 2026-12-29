@@ -186,7 +186,7 @@ describe("POST /api/gen/agent/confirm (#12940)", () => {
     autonomy = DEFAULT_AUTONOMY;
   });
 
-  it("executes update_table_status directly with 0 LLM calls and returns undoToken", async () => {
+  it("executes update_table_status directly with 0 LLM calls and offers no Undo", async () => {
     await build();
 
     const res = await post({
@@ -211,45 +211,11 @@ describe("POST /api/gen/agent/confirm (#12940)", () => {
       toolName: "update_table_status",
       actionId: "act-1",
       summary: "Updated table 3 to dirty.",
-      undoToken: expect.stringMatching(/^undo_/),
-      undoableUntil: expect.any(String),
     });
 
-    // 1-tap Undo restores prior table status ("OCCUPIED").
-    const undoRes = await app.inject({
-      method: "POST",
-      url: "/api/gen/agent/undo",
-      headers: AUTH,
-      payload: { venueId: "v1", undoToken: body.undoToken },
-    });
-    expect(undoRes.statusCode).toBe(200);
-    expect(api.tables.updateStatus).toHaveBeenLastCalledWith("t1", "OCCUPIED");
-  });
-
-  it("leaves a table alone that was turned since, though its status reads the same (#14658)", async () => {
-    await build();
-    await api.tables.updateStatus("t1", "AVAILABLE");
-    const res = await post({
-      venueId: "v1",
-      actionConfirm: {
-        actionId: "act-turn",
-        toolName: "update_table_status",
-        toolInput: { table: "3", status: "OCCUPIED" },
-      },
-    });
-    // The host clears the table and seats the next party.
-    await api.tables.updateStatus("t1", "DIRTY");
-    await api.tables.updateStatus("t1", "OCCUPIED");
-
-    const undo = await app.inject({
-      method: "POST",
-      url: "/api/gen/agent/undo",
-      headers: AUTH,
-      payload: { venueId: "v1", undoToken: res.json().undoToken },
-    });
-    expect(undo.statusCode).toBe(409);
-    expect(undo.json()).toMatchObject({ code: "superseded" });
-    expect(api.tables.updateStatus).toHaveBeenLastCalledWith("t1", "OCCUPIED");
+    // Table statuses only move forward, so there is nothing to offer (#14895).
+    expect(body).not.toHaveProperty("undoToken");
+    expect(body).not.toHaveProperty("undoableUntil");
   });
 
   it("executes modify_reservation and restores exact prior fields on Undo", async () => {
@@ -485,7 +451,7 @@ describe("POST /api/gen/agent/confirm (#12940)", () => {
     expect(first.statusCode).toBe(200);
     expect(second.statusCode).toBe(200);
     expect(api.tables.updateStatus).toHaveBeenCalledTimes(1);
-    expect(second.json().undoToken).toBe(first.json().undoToken);
+    expect(second.json()).toEqual(first.json());
   });
 
   it("records the confirmed result in conversation history when conversationId is provided", async () => {
@@ -498,8 +464,8 @@ describe("POST /api/gen/agent/confirm (#12940)", () => {
       locale: "en-US",
       actionConfirm: {
         actionId: "act-hist",
-        toolName: "update_table_status",
-        toolInput: { table: "3", status: "READY" },
+        toolName: "modify_reservation",
+        toolInput: { reservationId: "r1", partySize: 4 },
       },
     });
 
@@ -512,13 +478,13 @@ describe("POST /api/gen/agent/confirm (#12940)", () => {
     expect(thread?.messages[0]).toMatchObject({
       idempotencyKey: "confirm:act-hist",
       role: "assistant",
-      content: "Updated table 3 to ready.",
+      content: "Reservation updated.",
       toolState: {
         confirmedAction: {
           actionId: "act-hist",
-          toolName: "update_table_status",
+          toolName: "modify_reservation",
           outcome: "saved",
-          undoToken: res.json().undoToken,
+          undoToken: expect.stringMatching(/^undo_/),
         },
       },
     });

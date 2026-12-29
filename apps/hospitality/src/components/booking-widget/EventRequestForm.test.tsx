@@ -4,6 +4,7 @@ import { act, render, screen, fireEvent, waitFor } from "@testing-library/react"
 import { ApiClientError } from "@mbe/api-client";
 import { EventRequestForm } from "./EventRequestForm.js";
 import enUS from "../../i18n/catalogs/en-US.json";
+import { localeRuntime } from "../../i18n/runtime.js";
 
 vi.mock("@mattbutlerengineering/rialto", () => ({
   Button: ({ children, ...props }: any) => <button {...props}>{children}</button>,
@@ -174,11 +175,33 @@ describe("EventRequestForm", () => {
       partySize: 24,
       requestedDate: "2027-03-14",
       occasion: "Birthday",
+      locale: "en-US",
     });
     const status = await screen.findByRole("status");
     expect(status.textContent).toContain(copy.successHeading);
     expect(status.textContent).toContain("ada@example.com");
     expect(screen.queryByRole("button", { name: copy.submit })).toBeNull();
+  });
+
+  it("sends the page's language, for the emails that follow (#14896)", async () => {
+    await act(async () => {
+      await localeRuntime.i18n.changeLanguage("fr-CA");
+    });
+    try {
+      requestEvent.mockResolvedValue({ id: "evr-1", status: "NEW" });
+      const { container } = renderForm();
+      const [name, email] = container.querySelectorAll("input");
+      fireEvent.change(name!, { target: { value: "Ada" } });
+      fireEvent.change(email!, { target: { value: "ada@example.com" } });
+      fireEvent.submit(container.querySelector("form")!);
+      await waitFor(() =>
+        expect(requestEvent.mock.calls[0]?.[1]).toMatchObject({ locale: "fr-CA" })
+      );
+    } finally {
+      await act(async () => {
+        await localeRuntime.i18n.changeLanguage("en-US");
+      });
+    }
   });
 
   it("shows field errors inline and sends nothing for a missing name and email", () => {

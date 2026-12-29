@@ -1362,6 +1362,8 @@ model EventRequest {
   occasion      String?
   budgetBand    String?            @map("budget_band")
   notes         String?
+  /// Language of the guest's notices, as `Reservation.locale` (#14896).
+  locale        String             @default("en-US")
   status        EventRequestStatus @default(NEW)
   createdAt     DateTime           @default(now()) @map("created_at")
   updatedAt     DateTime           @updatedAt @map("updated_at")

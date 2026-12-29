@@ -37,6 +37,7 @@ const request = {
   guestName: "Ada",
   guestEmail: "ada@example.com",
   requestedDate: new Date("2027-03-14T00:00:00Z"),
+  locale: "fr-CA",
   startTime: null,
   endTime: null,
   venue: { name: "Demo Bistro", ianaTimezone: "America/New_York" },
@@ -321,6 +322,7 @@ describe("eventProposalService.send", () => {
         venueName: "Demo Bistro",
         requestedDate: "2027-03-14",
         partySize: 24,
+        locale: "fr-CA",
       },
     });
   });

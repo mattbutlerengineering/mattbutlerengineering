@@ -1,3 +1,7 @@
+import { resolveGuestNoticeLocale, type GuestNoticeLocale } from "@mbe/types";
+import { bookingCatalog } from "./booking-catalogs/index.js";
+import type { EventFacts } from "./booking-catalogs/types.js";
+import { closureCatalog } from "./closure-catalogs/index.js";
 import { longDate } from "./venue-time.js";
 import { escapeHtml } from "./email-content.js";
 import type { ClosureEmailInput } from "./port.js";
@@ -6,26 +10,41 @@ import type { ClosureEmailInput } from "./port.js";
  * The Big Table (#13980) emails. All are transactional replies to something the
  * recipient started, so none carries an unsubscribe link.
  */
-export interface ProposalNotice {
-  guestEmail: string;
-  guestName: string;
+export interface EventDetails {
   venueName: string;
+  guestName: string;
   /** Venue-local calendar date, `YYYY-MM-DD`. */
   requestedDate: string;
   partySize: number;
+  /** The guest's language, for the emails written to them; anything unsupported is en-US. */
+  locale?: string;
+}
+
+export interface ProposalNotice extends EventDetails {
+  guestEmail: string;
+}
+
+/** The copy and the escaped values of an email to the guest, in their language. */
+function guestCopy(event: EventDetails) {
+  const locale = resolveGuestNoticeLocale(event.locale);
+  const facts: EventFacts = {
+    venue: escapeHtml(event.venueName),
+    date: longDate(event.requestedDate, locale),
+    party: event.partySize,
+  };
+  return { copy: bookingCatalog(locale).event, facts, locale };
 }
 
 export function proposalEmail(notice: ProposalNotice, link: string): ClosureEmailInput {
-  const venue = escapeHtml(notice.venueName);
-  return {
-    to: notice.guestEmail,
-    subject: `Your event proposal from ${notice.venueName}`,
-    html:
-      `<p>Hi ${escapeHtml(notice.guestName)},</p>` +
-      `<p>${venue} has put together a proposal for your party of ${notice.partySize} on ${longDate(notice.requestedDate)}.</p>` +
-      `<p><a href="${escapeHtml(link)}">View and answer your proposal</a></p>` +
-      `<p>The link works for 14 days and is only for you.</p>`,
-  };
+  const { copy, facts } = guestCopy(notice);
+  return toGuest(
+    notice.guestEmail,
+    copy.subject.proposal(notice.venueName),
+    copy.hello(escapeHtml(notice.guestName)),
+    `<p>${copy.proposal(facts)}</p>` +
+      `<p><a href="${escapeHtml(link)}">${copy.proposalLink}</a></p>` +
+      `<p>${copy.proposalLinkNote}</p>`
+  );
 }
 
 export interface BigTableMailer {
@@ -53,17 +72,9 @@ export async function trySendEmail(
   }
 }
 
-export interface EventDetails {
-  venueName: string;
-  guestName: string;
-  /** Venue-local calendar date, `YYYY-MM-DD`. */
-  requestedDate: string;
-  partySize: number;
-}
-
 /** An event the guest is coming to. */
 export interface UpcomingEvent extends EventDetails {
-  /** Venue-local start, e.g. "6:00 PM"; absent when the booking is gone. */
+  /** Venue-local start as "HH:MM"; absent when the booking is gone. */
   startTime: string | null;
   /** The venue's one-line address, or null when it has saved none. */
   venueAddress: string | null;
@@ -74,52 +85,58 @@ export interface ConfirmedEvent extends UpcomingEvent {
   deposit: string | null;
 }
 
-const when = (event: EventDetails, startTime: string | null): string =>
-  `${longDate(event.requestedDate)}${startTime ? ` at ${escapeHtml(startTime)}` : ""}`;
+/** "18:00" as the guest's language writes it. */
+function clockTime(time: string | null, locale: GuestNoticeLocale): string | null {
+  if (!time) return null;
+  const [hour, minute] = time.split(":").map(Number);
+  return escapeHtml(closureCatalog(locale).clock(hour!, minute!));
+}
 
 const where = (event: UpcomingEvent): string =>
   event.venueAddress ? `<p>${escapeHtml(event.venueAddress)}</p>` : "";
 
-const toGuest = (to: string, subject: string, name: string, body: string): ClosureEmailInput => ({
+const toGuest = (to: string, subject: string, hello: string, body: string): ClosureEmailInput => ({
   to,
   subject,
-  html: `<p>Hi ${escapeHtml(name)},</p>${body}`,
+  html: `<p>${hello}</p>${body}`,
 });
 
 export function confirmationEmail(to: string, event: ConfirmedEvent): ClosureEmailInput {
-  const venue = escapeHtml(event.venueName);
-  const deposit = event.deposit ? ` We received your ${escapeHtml(event.deposit)} deposit.` : "";
+  const { copy, facts, locale } = guestCopy(event);
+  const deposit = event.deposit ? ` ${copy.deposit(escapeHtml(event.deposit))}` : "";
   return toGuest(
     to,
-    `Your event at ${event.venueName} is confirmed`,
-    event.guestName,
-    `<p>Your event at ${venue} is confirmed for a party of ${event.partySize} on ${when(event, event.startTime)}.${deposit}</p>` +
+    copy.subject.confirmation(event.venueName),
+    copy.hello(escapeHtml(event.guestName)),
+    `<p>${copy.confirmation({ ...facts, time: clockTime(event.startTime, locale) })}${deposit}</p>` +
       where(event) +
-      `<p>To change anything, contact ${venue}.</p>`
+      `<p>${copy.toChange(facts.venue)}</p>`
   );
 }
 
 export function eventReminderEmail(to: string, event: UpcomingEvent): ClosureEmailInput {
-  const venue = escapeHtml(event.venueName);
+  const { copy, facts, locale } = guestCopy(event);
   return toGuest(
     to,
-    `Reminder: your event at ${event.venueName}`,
-    event.guestName,
-    `<p>${venue} is expecting your party of ${event.partySize} on ${when(event, event.startTime)}.</p>` +
+    copy.subject.reminder(event.venueName),
+    copy.hello(escapeHtml(event.guestName)),
+    `<p>${copy.reminder({ ...facts, time: clockTime(event.startTime, locale) })}</p>` +
       where(event) +
-      `<p>To change anything, contact ${venue}.</p>`
+      `<p>${copy.toChange(facts.venue)}</p>`
   );
 }
 
 export function requestDeclinedEmail(to: string, event: EventDetails): ClosureEmailInput {
+  const { copy, facts } = guestCopy(event);
   return toGuest(
     to,
-    `Your event request at ${event.venueName}`,
-    event.guestName,
-    `<p>${escapeHtml(event.venueName)} can't host your party of ${event.partySize} on ${longDate(event.requestedDate)}.</p>`
+    copy.subject.declined(event.venueName),
+    copy.hello(escapeHtml(event.guestName)),
+    `<p>${copy.declined(facts)}</p>`
   );
 }
 
+/** To the venue, so always in English. */
 export function venueAnswerEmail(
   to: string,
   event: EventDetails,

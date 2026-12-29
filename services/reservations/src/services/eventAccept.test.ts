@@ -462,6 +462,15 @@ describe("acceptProposal", () => {
     expect(m.createPaymentIntent).not.toHaveBeenCalled();
   });
 
+  it("books the tables in the language of the guest's request (#14896)", async () => {
+    seed([proposal("p1", TOKEN_A, ["t1", "t2"], { startTime: "18:00", endTime: "22:00" })]);
+    state.requests[0]!.locale = "es-MX";
+
+    await acceptProposal(TOKEN_A, makeDeps().deps, NOW);
+
+    expect(state.reservations.map((row) => row.locale)).toEqual(["es-MX", "es-MX"]);
+  });
+
   it("a link still inside its 14 days is expired once the event has started", async () => {
     seed([proposal("p1", TOKEN_A, ["t1"], { startTime: "18:00", endTime: "22:00" })]);
     state.requests[0]!.requestedDate = new Date("2026-12-31");

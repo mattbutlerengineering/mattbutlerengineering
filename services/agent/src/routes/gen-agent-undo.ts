@@ -35,7 +35,7 @@ export interface GenAgentUndoOptions {
   readonly createApi?: (token: string) => ApiClient;
   /** Test seam: the clock. */
   readonly now?: () => number;
-  /** Test seam: store for snapshot-backed undo tokens (`update_table_status`, `modify_reservation`). */
+  /** Test seam: store for snapshot-backed undo tokens (`modify_reservation`). */
   readonly undoStore?: UndoTokenStore;
 }
 
@@ -102,14 +102,6 @@ const CLOSED_STATUSES: ReadonlySet<string> = new Set(["CANCELLED", "NO_SHOW", "C
 
 /** True when someone changed the same thing after the write this snapshot would undo (#14652). */
 async function changedSince(api: ApiClient, snapshot: UndoSnapshot): Promise<boolean> {
-  if (snapshot.kind === "table_status") {
-    const table = await api.tables.get(snapshot.tableId);
-    // Any later write counts: cleared and reseated, it reads the same status (#14658).
-    return (
-      table.status !== snapshot.newStatus ||
-      (snapshot.writtenAt !== undefined && table.updatedAt !== snapshot.writtenAt)
-    );
-  }
   const current: Readonly<Record<string, unknown>> = {
     ...(await api.reservations.get(snapshot.reservationId)),
   };
@@ -171,7 +163,7 @@ export const genAgentUndoRoutes: FastifyPluginAsync<GenAgentUndoOptions> = async
       // 403/404 for a venue they cannot see, and that is all this route reveals.
       const api = createApi(token);
 
-      // Snapshot-backed undo tokens (`update_table_status`, `modify_reservation`, #12940).
+      // Snapshot-backed undo tokens (`modify_reservation`, #12940).
       const snapshotRecord = undoStore.get(changeId);
       if (snapshotRecord) {
         if (snapshotRecord.venueId !== venueId || snapshotRecord.userId !== request.user?.id) {
@@ -195,15 +187,6 @@ export const genAgentUndoRoutes: FastifyPluginAsync<GenAgentUndoOptions> = async
           if (await changedSince(api, snapshot)) {
             undoStore.releaseRevert(changeId);
             return supersededReply(reply);
-          }
-          if (snapshot.kind === "table_status") {
-            const table = await api.tables.updateStatus(snapshot.tableId, snapshot.previousStatus);
-            undoStore.completeRevert(changeId);
-            request.log.info(
-              { venueId, changeId, kind: snapshot.kind, tableId: snapshot.tableId },
-              "agent undo"
-            );
-            return { data: { undone: true, kind: snapshot.kind, table } };
           }
           const reservation = await api.reservations.update(
             snapshot.reservationId,
