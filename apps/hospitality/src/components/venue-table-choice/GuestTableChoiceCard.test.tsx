@@ -64,4 +64,15 @@ describe("GuestTableChoiceCard", () => {
     fireEvent.click(screen.getByRole("switch", { name: "Let guests choose their table" }));
     expect(await screen.findByRole("alert")).toBeInTheDocument();
   });
+
+  it("does not show one venue's failed save on the next venue", async () => {
+    mutateAsync.mockRejectedValueOnce(new Error("boom"));
+    const { rerender } = render(<GuestTableChoiceCard />, { wrapper: ToastProvider });
+    fireEvent.click(screen.getByRole("switch", { name: "Let guests choose their table" }));
+    expect(await screen.findByRole("alert")).toBeInTheDocument();
+
+    venueContext.value = { selectedVenueId: "venue-2", selectedVenue: { id: "venue-2" } };
+    rerender(<GuestTableChoiceCard />);
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
 });

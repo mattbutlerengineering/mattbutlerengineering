@@ -20,6 +20,13 @@ export function GuestTableChoiceCard() {
   const [isSaving, setIsSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
 
+  // A failed save belongs to the venue it was for (#14951).
+  const [shownVenueId, setShownVenueId] = useState(selectedVenueId);
+  if (shownVenueId !== selectedVenueId) {
+    setShownVenueId(selectedVenueId);
+    setSaveError(null);
+  }
+
   if (!selectedVenueId || team.data?.viewerRole !== "manager") return null;
 
   const handleChange = async (enabled: boolean) => {
