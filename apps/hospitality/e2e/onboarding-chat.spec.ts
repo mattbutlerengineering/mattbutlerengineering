@@ -109,7 +109,7 @@ test.describe("Onboarding chat", () => {
     await startOnboarding(page);
 
     await page.getByRole("combobox", { name: /Time zone/ }).fill("America/New_York");
-    await page.getByRole("option", { name: "Eastern Time (America/New_York)" }).click();
+    await page.getByRole("option", { name: "Eastern Time (America/New York)" }).click();
     await tellTheChat(page, "and we take cards");
 
     await expect.poll(() => requests.length).toBe(1);
