@@ -1,4 +1,5 @@
 import { render, screen, fireEvent } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { describe, it, expect, vi } from "vitest";
 import { axe } from "vitest-axe";
@@ -412,5 +413,22 @@ describe("PinInput correcting one cell", () => {
     fireEvent.keyDown(inputs[1]!, { key: "Backspace" });
     rerender(<PinInput value="" onChange={vi.fn()} />);
     expect(inputs.map((i) => i.value)).toEqual(["", "", "", ""]);
+  });
+});
+
+describe("PinInput retyping a digit a cell already holds", () => {
+  it("advances focus, so a re-entered code is not shifted left", async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    const { container } = render(<PinInput onChange={onChange} />);
+    const inputs = getInputs(container);
+    await user.click(inputs[0]!);
+    await user.keyboard("1111");
+
+    await user.click(inputs[0]!);
+    await user.keyboard("1234");
+
+    expect(inputs.map((i) => i.value)).toEqual(["1", "2", "3", "4"]);
+    expect(onChange).toHaveBeenLastCalledWith("1234");
   });
 });
