@@ -294,6 +294,19 @@ describe("RecoveryCaseDrawer", () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
+  it("keeps the typed reply while it is being saved (#14972)", async () => {
+    api.update.mockImplementation(() => new Promise(() => {}));
+    const user = userEvent.setup();
+    renderDrawer();
+    await user.click(screen.getByRole("button", { name: "Draft reply" }));
+    const reply = screen.getByRole("textbox");
+    await user.type(reply, " See you soon.");
+    await user.click(screen.getByRole("button", { name: "Confirm draft" }));
+    await user.click(screen.getByRole("button", { name: "Back" }));
+    await user.type(reply, "x");
+    expect((screen.getByRole("textbox") as HTMLTextAreaElement).value).toMatch(/See you soon\.$/);
+  });
+
   it("stays mounted through its close transition instead of vanishing instantly", async () => {
     const user = userEvent.setup();
     const queryClient = new QueryClient({ defaultOptions: { mutations: { retry: false } } });

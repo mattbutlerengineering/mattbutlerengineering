@@ -2170,6 +2170,7 @@
         "waitingBody": "We'll send a 15-minute claim link if a matching table opens up.",
         "notifiedHeading": "A table is available",
         "notifiedBody": "A matching opening is ready for you to claim before the hold expires.",
+        "notifiedClaimHint": "Use the link in the message we sent you to claim it.",
         "claimedHeading": "Table claimed",
         "claimedBody": "This opening has already been claimed. Return to the booking page to view availability.",
         "expiredHeading": "Offer expired",
