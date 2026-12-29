@@ -126,8 +126,11 @@ export function createDispatcherMessaging(deps: DispatcherMessagingDeps): Messag
         },
         preference
       );
-    } catch {
-      logger?.error({}, "Failed to send booking modified notification");
+    } catch (err) {
+      logger?.error(
+        { err, reservationId: updated.id },
+        "Failed to send booking modified notification"
+      );
     }
   }
 

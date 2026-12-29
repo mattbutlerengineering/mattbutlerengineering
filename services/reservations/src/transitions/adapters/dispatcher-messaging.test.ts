@@ -238,9 +238,13 @@ describe("dispatcher messaging adapter (send halves moved verbatim)", () => {
 
   it("booking-modified: a send failure is logged, not rethrown", async () => {
     const { messaging, dispatcher, logger } = setup();
-    dispatcher.sendBookingModified.mockRejectedValueOnce(new Error("resend down"));
+    const err = new Error("resend down");
+    dispatcher.sendBookingModified.mockRejectedValueOnce(err);
     await messaging.send({ kind: "booking-modified", reservation: res(), manageToken: "tok" });
-    expect(logger.error).toHaveBeenCalledWith({}, "Failed to send booking modified notification");
+    expect(logger.error).toHaveBeenCalledWith(
+      { err, reservationId: "res-1" },
+      "Failed to send booking modified notification"
+    );
   });
 
   it("post-visit-thank-you: greets a guest whose name was saved with a space in front (#14476)", async () => {
