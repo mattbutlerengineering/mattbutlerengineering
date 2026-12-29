@@ -53,6 +53,19 @@ const PREVIEW_RESULT = {
 describe("AvailabilityClient V2 config & closure API", () => {
   beforeEach(() => mockFetch.mockReset());
 
+  it("stayMinutes asks how long a party starting then stays (#14745)", async () => {
+    mockFetch.mockResolvedValueOnce(jsonResponse({ data: { minutes: 150 } }));
+
+    expect(await client().stayMinutes("v1", "2026-11-06T19:00:00.000Z", 4)).toBe(150);
+
+    const url = new URL(String(mockFetch.mock.calls[0]![0]));
+    expect(url.pathname).toBe("/api/v1/venues/v1/availability/stay");
+    expect(Object.fromEntries(url.searchParams)).toEqual({
+      start: "2026-11-06T19:00:00.000Z",
+      partySize: "4",
+    });
+  });
+
   it("getConfigV2 reads /api/v1/venues/:id/availability/v2/config", async () => {
     mockFetch.mockResolvedValueOnce(
       jsonResponse({ data: { config: CONFIG_V2, version: 2, source: "rows" } })

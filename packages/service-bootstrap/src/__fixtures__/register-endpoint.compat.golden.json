@@ -289,6 +289,18 @@
     "requestSha256": "afdade8c2c9eb115379101814f6e6a760c6f20e906de07bdbd99fe60fe552550",
     "responseSha256": "45439993da5b640c9937e5273baf1003a7ac3922651635a379d3cb32c0e1db87"
   },
+  "availabilityConfigEndpoints.stay": {
+    "method": "GET",
+    "url": "/api/v1/venues/:id/availability/stay",
+    "request": {
+      "params": ["id"],
+      "querystring": ["partySize", "start"]
+    },
+    "configAbsent": true,
+    "schemaHeadersAbsent": true,
+    "requestSha256": "0b62dc3221f3db5d5a3cb146dd42d4ee46538ced4c49c8f4c14c02c01079e993",
+    "responseSha256": "8255e74cdabfea425ccaf0cce2bbb456f0b24650807fdad37ecb28f88e66992c"
+  },
   "availabilityConfigEndpoints.traceDay": {
     "method": "GET",
     "url": "/api/v1/venues/:id/availability/trace",
