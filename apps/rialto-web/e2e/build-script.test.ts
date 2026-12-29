@@ -14,7 +14,7 @@ describe("rialto-web build script", () => {
   it("delegates dependency builds to Turbo instead of nesting pnpm --filter build", () => {
     const pkg = JSON.parse(readFileSync(PACKAGE_JSON_PATH, "utf8"));
 
-    expect(pkg.scripts.build).toBe("tsc -b && vite build");
+    expect(pkg.scripts.build).toBe("tsc -b && vite build && vite build -c vite.mfe.config.ts");
     expect(pkg.scripts.build).not.toContain("pnpm --filter");
     expect(pkg.dependencies["@mbe/api-client"]).toBe("workspace:*");
   });

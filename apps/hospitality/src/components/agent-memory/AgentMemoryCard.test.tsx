@@ -166,6 +166,76 @@ describe("AgentMemoryCard (#12055)", () => {
     await waitFor(() => expect(mockDelete).toHaveBeenCalledTimes(2));
   });
 
+  it("keeps what is typed in a note while an earlier save is running", async () => {
+    mockList.mockResolvedValue([NOTE, { ...NOTE, id: "mem_2", content: "Bar opens at 4" }]);
+    let finish = (_note: AgentMemoryNote) => {};
+    mockUpdate.mockReturnValueOnce(
+      new Promise<AgentMemoryNote>((resolve) => {
+        finish = resolve;
+      })
+    );
+    renderCard();
+    fireEvent.click((await screen.findAllByRole("button", { name: "Edit" }))[0]!);
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(mockUpdate).toHaveBeenCalled());
+
+    fireEvent.click(screen.getByRole("button", { name: "Edit" }));
+    fireEvent.change(screen.getByLabelText("Edit memory note"), {
+      target: { value: "Bar opens at 5" },
+    });
+    const reads = mockList.mock.calls.length;
+    finish(NOTE);
+    await waitFor(() => expect(mockList.mock.calls.length).toBeGreaterThan(reads));
+
+    await waitFor(() => expect(screen.getByRole("button", { name: "Save" })).toBeEnabled());
+    expect(screen.getByLabelText("Edit memory note")).toHaveValue("Bar opens at 5");
+  });
+
+  it("keeps what is typed while a new note is being added", async () => {
+    mockList.mockResolvedValue([]);
+    let finish = (_note: AgentMemoryNote) => {};
+    mockCreate.mockReturnValueOnce(
+      new Promise<AgentMemoryNote>((resolve) => {
+        finish = resolve;
+      })
+    );
+    renderCard();
+    const field = screen.getByRole("textbox");
+    fireEvent.change(field, { target: { value: "Patio closes" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save note" }));
+    await waitFor(() => expect(mockCreate).toHaveBeenCalled());
+    fireEvent.change(field, { target: { value: "Patio closes at 10" } });
+    finish(NOTE);
+
+    await waitFor(() => expect(screen.getByRole("button", { name: "Save note" })).toBeEnabled());
+    expect(field).toHaveValue("Patio closes at 10");
+  });
+
+  it("does not show a save that fails after the venue switch", async () => {
+    mockList.mockResolvedValue([]);
+    let fail = (_error: Error) => {};
+    mockCreate.mockReturnValueOnce(
+      new Promise<AgentMemoryNote>((_resolve, reject) => {
+        fail = reject;
+      })
+    );
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const card = () => (
+      <QueryClientProvider client={qc}>
+        <AgentMemoryCard />
+      </QueryClientProvider>
+    );
+    const { rerender } = render(card());
+    fireEvent.change(screen.getByRole("textbox"), { target: { value: "Patio closes" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save note" }));
+    await waitFor(() => expect(mockCreate).toHaveBeenCalled());
+    currentVenueId = "venue-2";
+    rerender(card());
+    await act(async () => fail(new Error("offline")));
+
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
   it("does not show the empty-notes message while notes are still loading", async () => {
     mockList.mockReturnValue(new Promise<AgentMemoryNote[]>(() => undefined));
 

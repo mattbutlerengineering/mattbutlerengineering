@@ -30,6 +30,7 @@ import { isKnownGenPath } from "./gen-routes.js";
 import { isKnownHospitalityPath } from "./hospitality-routes.js";
 import { inviteTokenFrom, injectInviteMeta } from "./invite-og.js";
 import { venueSlugFrom, injectVenueMeta } from "./venue-meta.js";
+import { applyShell, shellModeFor, shellToggleResponse } from "./shell-routes.js";
 import { handleHealthSystem } from "./health/system.js";
 import { handleHealthUptime } from "./health/uptime.js";
 import { handleHealthPerformance } from "./health/performance.js";
@@ -101,7 +102,7 @@ function isOriginRoute(pathname) {
  * when present so the app's `/hospitality/assets/*` URLs still resolve. Any
  * other host uses the path-prefix table, first match wins.
  */
-function resolveStaticRoute(url) {
+function resolveStaticRoute(url, env) {
   const hostRoute = topologyConfig.hostRoutes.find((h) => h.host === url.hostname);
   if (hostRoute) {
     const route = topologyConfig.staticRoutes.find((r) => r.routeName === hostRoute.routeName);
@@ -110,7 +111,11 @@ function resolveStaticRoute(url) {
     const strippedPath = underPrefix ? url.pathname.slice(p.length) || "/" : url.pathname;
     return { route, strippedPath, publicPrefix: "" };
   }
-  const route = topologyConfig.staticRoutes.find((r) =>
+  // shellRoutes (ADR-084) are asset mounts for the shell and navigation remote.
+  // They are kept apart so health checks do not require them before they exist.
+  // Unbound shell Workers do not exist yet, so their paths stay marketing's.
+  const shellRoutes = topologyConfig.shellRoutes.filter((r) => env[r.binding]);
+  const route = [...shellRoutes, ...topologyConfig.staticRoutes].find((r) =>
     r.prefix ? matchesPrefix(url.pathname, r.prefix) : true
   );
   const strippedPath = route.prefix ? url.pathname.slice(route.prefix.length) || "/" : url.pathname;
@@ -281,6 +286,11 @@ export default {
     // ── Block source maps (defense-in-depth) ─────────────────────────
     // Source maps are uploaded to Sentry during build and deleted from
     // dist/, but block at the edge in case any slip through.
+    // ── Microfrontend shell switch (ADR-084). Never on a single-app host. ──
+    const shellAllowed = !isHostRouted(url) && env.SHELL_MODE !== "off";
+    const toggled = shellAllowed ? shellToggleResponse(url) : null;
+    if (toggled) return toggled;
+
     if (url.pathname.endsWith(".map")) {
       return new Response("Not Found", { status: 404 });
     }
@@ -299,7 +309,11 @@ export default {
     // Route table comes from routes-config.json staticRoutes (and hostRoutes).
     // Entries are ordered: specific prefixes first, catch-all (empty prefix) last.
     // The path prefix is stripped before forwarding to the app Worker.
-    const { route: matchedRoute, strippedPath, publicPrefix: prefix } = resolveStaticRoute(url);
+    const {
+      route: matchedRoute,
+      strippedPath,
+      publicPrefix: prefix,
+    } = resolveStaticRoute(url, env);
     const bindingOrigin = matchedRoute.bindingOrigin;
     const routeName = matchedRoute.routeName;
     const binding = env[matchedRoute.binding];
@@ -416,6 +430,16 @@ export default {
 
     writeAnalytics(env, request, routeName, response.status, startTime);
 
+    // Every HTML answer below goes through here, so shell mode wraps all of them.
+    const finish = async (page) =>
+      addHeaders(
+        shellAllowed && shellModeFor(request, env) ? await applyShell(page, env) : page,
+        url.pathname,
+        nonce,
+        kvPolicy,
+        extraConnectSrc
+      );
+
     // ── Invite link preview (#8666): /i/:token on the hospitality app ─
     // Crawlers read og: tags from the served HTML, so inject them here. Fails
     // open to generic tags; the page is always served.
@@ -432,7 +456,7 @@ export default {
         url,
         publicPrefix: prefix,
       });
-      return addHeaders(withMeta, url.pathname, nonce, kvPolicy, extraConnectSrc);
+      return finish(withMeta);
     }
 
     // ── Venue page meta (#12539): /v/:slug and /book/:slug on hospitality ─
@@ -445,8 +469,8 @@ export default {
         : null;
     if (venueSlug && (response.headers.get("Content-Type") ?? "").includes("text/html")) {
       const withVenueMeta = await injectVenueMeta(response, { slug: venueSlug, env, url });
-      return addHeaders(withVenueMeta, url.pathname, nonce, kvPolicy, extraConnectSrc);
+      return finish(withVenueMeta);
     }
-    return addHeaders(response, url.pathname, nonce, kvPolicy, extraConnectSrc);
+    return finish(response);
   },
 };

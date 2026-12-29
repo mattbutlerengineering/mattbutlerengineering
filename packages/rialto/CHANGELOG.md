@@ -1,5 +1,17 @@
 # @mattbutlerengineering/rialto
 
+## 4.2.7
+
+### Patch Changes
+
+- [#14883](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/14883) [`b3ea0be`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/b3ea0beeee1b13a40011d737654b05842b3c2c2f) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - Combobox: with `filter={false}`, a picked value keeps its chip or label after new results no longer include it.
+
+- [#14908](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/14908) [`81520ae`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/81520aea941688213bb92b624285f48eb6599b80) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - SegmentedControl scrolls its row to the selected segment when it opens or its value changes, and keeps the indicator under it in a scrolled right-to-left row.
+
+- [#14874](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/14874) [`d2e74ba`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/d2e74ba98f15808a70545a3ba87a33cf41bb03cb) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - TimePicker: Enter now chooses the focused time after the pointer moves or the list scrolls.
+
+- [#14928](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/14928) [`eda128f`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/eda128f5b5e8ce18d122d5587deef62c4875204d) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - Tree can be tabbed into again when the selected or last focused item is inside a collapsed branch.
+
 ## 4.2.6
 
 ### Patch Changes

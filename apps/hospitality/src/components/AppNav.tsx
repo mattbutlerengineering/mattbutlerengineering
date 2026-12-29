@@ -1,5 +1,6 @@
 import { useTranslation } from "react-i18next";
-import { GlobalNav, ThemeToggle } from "@mattbutlerengineering/rialto";
+import { ThemeToggle } from "@mattbutlerengineering/rialto";
+import { SiteNav } from "@mbe/mfe/react";
 import { globalNavProps } from "@mbe/site-nav";
 import { homeUrl, type HostConfig } from "../lib/host-brand.js";
 import styles from "./AppNav.module.css";
@@ -22,7 +23,7 @@ export function AppNav({ host, theme, onThemeToggle }: AppNavProps) {
 
   if (!host.standalone) {
     return (
-      <GlobalNav
+      <SiteNav
         currentApp="hospitality"
         theme={theme}
         onThemeToggle={onThemeToggle}

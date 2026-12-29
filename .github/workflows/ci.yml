@@ -187,6 +187,7 @@ jobs:
             # manifests by ci-push-container-scope.test.mjs.
             ':!packages/gh-client/'
             ':!packages/hospitality-sidenav/'
+            ':!packages/mfe/'
             ':!packages/rialto/'
             ':!packages/rialto-plugin/'
             ':!packages/site-nav/'

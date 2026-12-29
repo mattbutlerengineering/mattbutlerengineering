@@ -17,6 +17,7 @@ const WORKER_GLOBALS = {
   TextDecoder: "readonly",
   TextEncoder: "readonly",
   URL: "readonly",
+  URLSearchParams: "readonly",
 };
 
 export default [

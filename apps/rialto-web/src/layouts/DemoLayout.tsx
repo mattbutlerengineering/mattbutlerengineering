@@ -1,12 +1,7 @@
 import { useState, useEffect } from "react";
 import { Outlet } from "react-router";
-import {
-  GlobalNav,
-  RialtoProvider,
-  useThemeState,
-  vibes,
-  type VibeName,
-} from "@mattbutlerengineering/rialto";
+import { RialtoProvider, useThemeState, vibes, type VibeName } from "@mattbutlerengineering/rialto";
+import { SiteNav } from "@mbe/mfe/react";
 import { globalNavProps } from "@mbe/site-nav";
 import { useCookieConsent } from "../components/CookieConsent/useCookieConsent";
 import { useScrollToTop } from "../hooks/use-scroll-to-top.js";
@@ -210,7 +205,7 @@ export function DemoLayout() {
         <a href="#main-content" className="skip-link">
           Skip to main content
         </a>
-        <GlobalNav
+        <SiteNav
           currentApp="rialto"
           theme={demoTheme}
           onThemeToggle={() => handleDarkModeChange(!darkMode)}
