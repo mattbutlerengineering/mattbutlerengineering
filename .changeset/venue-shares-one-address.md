@@ -5,4 +5,4 @@
 "@mbe/agent-service": patch
 ---
 
-A venue whose tablets share one internet address is no longer refused as "rate limited": signed-in people are counted per person (600 requests a minute), and visitors who are not signed in stay at 100 a minute per address.
+The services no longer count all tablets at one venue as one visitor: signed-in people are rate limited per person (600 requests a minute), and visitors who are not signed in stay at 100 a minute per address.
