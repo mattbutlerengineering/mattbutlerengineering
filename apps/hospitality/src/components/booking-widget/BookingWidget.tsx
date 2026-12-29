@@ -552,6 +552,7 @@ export function BookingWidget({
         <TableChoiceStep
           tables={data.tableChoice.tables}
           notice={data.tableChoice.lostRace ? t("bookingWidget.tableChoice.lostRace") : null}
+          error={data.holdError}
           busy={data.holdLoading}
           venue={data.venueConfig}
           onBack={() => retreatBookingHistory("time-slot", actions.goToTimeSlot)}
