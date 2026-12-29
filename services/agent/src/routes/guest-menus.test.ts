@@ -40,7 +40,8 @@ describe("guest menus (#14706)", () => {
     expect(read.leftOut).toEqual(["Dinner"]);
     const payload = guestMenusPayload(read);
     expect(payload.menusNotShown).toEqual(["Dinner"]);
-    expect(payload.incomplete).toMatch(/never say/i);
+    // A fact only: instructions inside tool data are ignored by design, so the rule is said outside.
+    expect(payload.incomplete).toBe(true);
   });
 
   it("names the menus past the third, and does not name one that was just unpublished", async () => {
@@ -53,7 +54,7 @@ describe("guest menus (#14706)", () => {
   it("says so when dishes were cut", () => {
     const payload = guestMenusPayload({ menus: [detail("Dinner", 26)], leftOut: [] });
     expect(payload.menus[0]?.sections[0]?.items).toHaveLength(25);
-    expect(payload.incomplete).toBeDefined();
+    expect(payload.incomplete).toBe(true);
     expect(payload).not.toHaveProperty("menusNotShown");
   });
 

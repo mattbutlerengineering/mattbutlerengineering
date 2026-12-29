@@ -738,6 +738,7 @@ describe("POST /api/gen/public/venues/:slug/bot (#12949)", () => {
     expect(body.reply.endsWith(body.allergenDisclaimer)).toBe(true);
     // The model is told the same words, or the reply would carry the reminder in two languages.
     const args = generateTextFn.mock.calls.at(-1)?.[0] as { system: string };
+    expect(args.system).toContain("`incomplete`");
     expect(args.system).toContain(body.allergenDisclaimer);
   });
 

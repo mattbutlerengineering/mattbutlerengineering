@@ -7,8 +7,12 @@ const MAX_MENU_ITEMS_PER_SECTION = 25;
 const MAX_TOTAL_MENU_ITEMS = 60;
 const MAX_MENU_DESCRIPTION_CHARS = 180;
 
-const INCOMPLETE_MENU_NOTE =
-  "This is not everything the venue serves. Never say it does not serve something because it is missing here; say you can't see the whole menu.";
+/**
+ * What `incomplete` means, for a prompt or a tool description. Not part of the payload: an
+ * instruction inside tool data is ignored by design (ADR-052).
+ */
+export const INCOMPLETE_MENU_RULE =
+  "When menus come back with `incomplete`, you have not seen everything the venue serves (`menusNotShown` names whole menus you did not see): never say a dish or menu is not offered because it is missing, say you can't see the whole menu.";
 
 export interface GuestMenuList {
   readonly menus: readonly PublicMenuDetail[];
@@ -75,6 +79,6 @@ export function guestMenusPayload({ menus, leftOut }: GuestMenuList, { withCents
   return {
     menus: shown,
     ...(leftOut.length > 0 ? { menusNotShown: leftOut } : {}),
-    ...(isCut || leftOut.length > 0 ? { incomplete: INCOMPLETE_MENU_NOTE } : {}),
+    ...(isCut || leftOut.length > 0 ? { incomplete: true } : {}),
   };
 }

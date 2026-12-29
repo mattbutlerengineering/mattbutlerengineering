@@ -19,6 +19,7 @@ import {
 } from "../services/venue-knowledge.js";
 import { localTimeIn, withPriceTexts } from "./gen-tool-support.js";
 import {
+  INCOMPLETE_MENU_RULE,
   guestMenusPayload,
   readGuestMenus,
   truncateText,
@@ -537,7 +538,8 @@ export function registerGuestReadTools(
     {
       title: mcpToolTitle("get_venue_info"),
       description:
-        "Read operating hours, published guest menus, and public guest-facing venue policies and FAQs for the linked venue.",
+        "Read operating hours, published guest menus, and public guest-facing venue policies and FAQs for the linked venue. " +
+        INCOMPLETE_MENU_RULE,
       inputSchema: GET_VENUE_INFO_INPUT_SCHEMA,
       annotations: READ_ONLY,
     },
