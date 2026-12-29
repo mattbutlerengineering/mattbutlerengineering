@@ -21,6 +21,8 @@ interface CancelReservationDialogProps {
   quote?: CancellationQuote | null;
   /** One table of a Big Table event: the deposit covers the event, so no fee is quoted (#14702). */
   isEventTable?: boolean;
+  /** The event's own deposit, formatted, when this table is the one it is recorded on. */
+  eventDepositLabel?: string | null;
   /** `guest` (manage-reservation page) hides the staff reason select and records `guest_cancelled`. */
   variant?: "staff" | "guest";
 }
@@ -45,6 +47,7 @@ export function CancelReservationDialog({
   onClose,
   quote,
   isEventTable = false,
+  eventDepositLabel,
   variant = "staff",
 }: CancelReservationDialogProps) {
   const { t } = useTranslation();
@@ -117,7 +120,14 @@ export function CancelReservationDialog({
 
         {isEventTable && (
           <div className={styles.feeBanner}>
-            <Text variant="caption">{t("timeline.cancel.eventTable")}</Text>
+            <Stack gap="xs">
+              <Text variant="caption">{t("timeline.cancel.eventTable")}</Text>
+              {eventDepositLabel && (
+                <Text variant="caption">
+                  {t("timeline.cancel.eventDeposit", { amount: eventDepositLabel })}
+                </Text>
+              )}
+            </Stack>
           </div>
         )}
 

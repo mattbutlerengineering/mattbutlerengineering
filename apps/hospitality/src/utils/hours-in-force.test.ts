@@ -76,7 +76,7 @@ const CASES: readonly Case[] = [
     notBookable: [h(15), h(22)],
   },
   {
-    name: "the whole venue closed for the day (#14457, #14518)",
+    name: "the whole venue closed for the day (#14457)",
     config: config({ dateExceptions: [{ id: "x", kind: "closed", ...onDay }] }),
     open: [],
     closed: [h(11), h(12), h(17), h(20)],
@@ -84,7 +84,7 @@ const CASES: readonly Case[] = [
     notBookable: [h(11), h(17), h(20)],
   },
   {
-    name: "closing early in the middle of service (#14518, #14527)",
+    name: "closing early in the middle of service (#14527)",
     config: config({
       availabilityBlocks: [
         { ...closure, targetKind: "venue", window: { version: 1, from: h(20), to: h(23) } },

@@ -1,5 +1,6 @@
 import type { Opening } from "@mbe/types";
 import { GoldenHour } from "../components/golden-hour/golden-hour.js";
+import { useDepositByReservation } from "../hooks/useDeposits.js";
 import { useVenueFormat } from "../hooks/useVenueFormat.js";
 import { usePublishChatFocus } from "../hooks/useChatFocus.js";
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -269,6 +270,13 @@ function LiveTimelinePage() {
     currency: selectedVenue?.currencyCode?.toLowerCase(),
   });
   const cancellationQuote = isEventTable ? null : policyQuote;
+  const { data: eventDeposit } = useDepositByReservation(
+    isEventTable ? selectedReservation?.id : null
+  );
+  const eventDepositLabel =
+    eventDeposit && (eventDeposit.status === "held" || eventDeposit.status === "applied")
+      ? fmt.formatMoney(eventDeposit.amountCents)
+      : null;
 
   const tableName = (tableId: string): string | undefined =>
     tables.find((table) => table.id === tableId)?.name;
@@ -874,6 +882,7 @@ function LiveTimelinePage() {
           onClose={() => dismissConfirmDialog(setShowCancelDialog, selectedReservation)}
           quote={cancellationQuote}
           isEventTable={isEventTable}
+          eventDepositLabel={eventDepositLabel}
         />
       )}
       {showNoShowDialog && selectedReservation && (

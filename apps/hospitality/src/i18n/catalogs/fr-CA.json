@@ -1331,6 +1331,7 @@
       "title": "Annuler la réservation",
       "intro": "Annulation de la réservation de <guest/>",
       "eventTable": "Cette table fait partie d’un événement. S’il y a un dépôt, il reste avec l’événement tant qu’il a d’autres tables et est réglé à l’annulation de la dernière.",
+      "eventDeposit": "Dépôt de l’événement : {{amount}}.",
       "reasonLabel": "Motif",
       "reasons": {
         "guestCancelled": "Annulée par le client",

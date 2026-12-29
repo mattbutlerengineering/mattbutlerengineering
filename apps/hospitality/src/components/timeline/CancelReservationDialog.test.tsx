@@ -311,8 +311,16 @@ describe("CancelReservationDialog", () => {
         label: "No cancellation fee — full refund of $50.00",
         currency: "usd",
       };
-      render(<CancelReservationDialog {...defaultProps} quote={quote} isEventTable />);
+      render(
+        <CancelReservationDialog
+          {...defaultProps}
+          quote={quote}
+          isEventTable
+          eventDepositLabel="$500.00"
+        />
+      );
       expect(screen.getByText(enUS.timeline.cancel.eventTable)).toBeDefined();
+      expect(screen.getByText("The event's deposit: $500.00.")).toBeDefined();
       expect(screen.queryByText(/full refund/)).toBeNull();
     });
 

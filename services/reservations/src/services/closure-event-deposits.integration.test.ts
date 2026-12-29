@@ -15,6 +15,8 @@ import { getClosureImpactV2 } from "./closure-impact-v2.js";
  */
 const DATABASE_URL = process.env.DATABASE_URL;
 const RLS_SUITE_LOCK_KEY = 5369;
+const BLOCKED_TIMEOUT_MS = 5_000;
+const POLL_MS = 20;
 const NOW = new Date("2026-11-01T12:00:00Z");
 const manager = { actorId: "auth0|mgr", actorName: "Mgr", isManager: true };
 
@@ -31,6 +33,20 @@ describe.skipIf(!DATABASE_URL)("closing an event's tables (real Postgres)", () =
       await tx.$executeRaw`SELECT set_config('app.venue_id', ${venueId}, true)`;
       return work(tx as unknown as PrismaClient);
     });
+  }
+
+  /** Resolves once the connection waits on a lock, as `venue-share-lock.integration.test.ts` does. */
+  async function untilBlocked(pid: number): Promise<void> {
+    const deadline = Date.now() + BLOCKED_TIMEOUT_MS;
+    while (Date.now() < deadline) {
+      const { rows } = await lockClient.query(
+        "SELECT 1 FROM pg_stat_activity WHERE pid = $1 AND wait_event_type = 'Lock'",
+        [pid]
+      );
+      if (rows.length > 0) return;
+      await new Promise((resolve) => setTimeout(resolve, POLL_MS));
+    }
+    throw new Error(`backend ${pid} never blocked on a lock`);
   }
 
   beforeAll(async () => {
@@ -192,22 +208,32 @@ describe.skipIf(!DATABASE_URL)("closing an event's tables (real Postgres)", () =
     ]);
   });
 
-  it("settles a deposit that reached a closing table after the closure read the bookings", async () => {
+  it("waits for a guest cancelling at the same moment, and settles the deposit they moved here", async () => {
     const ids = await book(["2026-12-23", "2026-12-24"]);
 
     // The plan was made while the other table held the deposit; that table has since been cancelled.
     const planned = [
       { venueId, reservationId: ids[1]!, action: "cancel", refund: "none" },
     ] as const;
-    const settled = await inVenue(async (tx) => {
+    let settling: ReturnType<typeof keepEventDeposits> | undefined;
+    await inVenue(async (tx) => {
       await tx.reservation.update({ where: { id: ids[0]! }, data: { status: "CANCELLED" } });
       await tx.deposit.updateMany({
         where: { reservationId: ids[0]! },
         data: { reservationId: ids[1]! },
       });
-      return keepEventDeposits(tx, venueId, [...planned]);
+      // Not committed yet: the closure starts now, on its own connection.
+      const closurePid = await new Promise<number>((started, failed) => {
+        settling = inVenue(async (other) => {
+          const [row] = await other.$queryRaw<{ pid: number }[]>`SELECT pg_backend_pid() AS pid`;
+          started(row!.pid);
+          return keepEventDeposits(other, venueId, [...planned]);
+        });
+        settling.catch(failed);
+      });
+      await untilBlocked(closurePid);
     });
 
-    expect(settled).toEqual([{ ...planned[0], refund: "pending", refundCents: 50_000 }]);
+    expect(await settling).toEqual([{ ...planned[0], refund: "pending", refundCents: 50_000 }]);
   });
 });
