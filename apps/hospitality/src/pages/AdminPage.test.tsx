@@ -327,6 +327,16 @@ describe("AdminPage", () => {
       });
     });
 
+    it("ignores accents when searching", async () => {
+      renderPage();
+
+      fireEvent.change(await screen.findByTestId("search-input"), { target: { value: "Hiddén" } });
+
+      await waitFor(() => {
+        expect(screen.getAllByText("Hidden User").length).toBeGreaterThan(0);
+      });
+    });
+
     it("widens the fetched page while a status filter is active", async () => {
       renderPage();
       const segment = await screen.findByTestId("segment-unverified");

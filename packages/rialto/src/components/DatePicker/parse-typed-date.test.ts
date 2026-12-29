@@ -17,6 +17,10 @@ describe("parseTypedDate", () => {
     ["20 de junio de 2024", "es-MX", "2024-06-20"],
     ["20 de junio", "es-MX", "2024-06-20"],
     ["1er juillet 2024", "fr-CA", "2024-07-01"],
+    ["20 de junio del 2024", "es-MX", "2024-06-20"],
+    ["1º de julio de 2024", "es-MX", "2024-07-01"],
+    ["20 fevrier 2025", "fr-CA", "2025-02-20"],
+    ["1 AOUT 2024", "fr-CA", "2024-08-01"],
     ["  Jun 20, 2024  ", "en-US", "2024-06-20"],
   ])("reads %s in %s as %s", (text, locale, expected) => {
     expect(parseTypedDate(text, locale, TODAY)).toBe(expected);

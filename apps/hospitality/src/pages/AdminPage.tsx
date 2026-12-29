@@ -21,6 +21,7 @@ import { PageHeader } from "../components/PageHeader";
 import { ErrorRetryBanner } from "../components/ErrorRetryBanner";
 import { describeApiError } from "../lib/describe-api-error.js";
 import { useUsers } from "../hooks/useUsers.js";
+import { searchText } from "../utils/search-text.js";
 import styles from "./AdminPage.module.css";
 
 type StatusFilter = "all" | "verified" | "unverified";
@@ -176,12 +177,12 @@ export function AdminPage() {
   } = useUsers({ page: isFiltering ? 1 : currentPage, limit: isFiltering ? 100 : 10 });
 
   const filteredUsers = useMemo(() => {
-    const query = searchQuery.toLowerCase().trim();
+    const query = searchText(searchQuery.trim());
     return users.filter((user) => {
       const matchesSearch =
         query === "" ||
-        (user.name?.toLowerCase().includes(query) ?? false) ||
-        user.email.toLowerCase().includes(query);
+        searchText(user.name ?? "").includes(query) ||
+        searchText(user.email).includes(query);
 
       const matchesStatus =
         statusFilter === "all" ||
