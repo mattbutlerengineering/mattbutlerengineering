@@ -4,7 +4,7 @@ import { formatInstant } from "./format.js";
 /** Parties that will not sit tonight: they leave the service sheet's hours and its covers. */
 const INACTIVE: ReadonlySet<ReservationStatus> = new Set(["CANCELLED", "NO_SHOW"]);
 
-export function isInactive(reservation: Reservation): boolean {
+function isInactive(reservation: Reservation): boolean {
   return INACTIVE.has(reservation.status);
 }
 
