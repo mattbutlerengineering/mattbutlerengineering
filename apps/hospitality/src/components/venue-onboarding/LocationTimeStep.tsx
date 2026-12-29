@@ -199,7 +199,8 @@ export function LocationTimeStep({
             options={autocompleteOptions}
             value={tzSearch}
             onChange={(val) => {
-              setTzSearch(val);
+              // Labels spell "_" as a space, so a typed or pasted IANA id must too.
+              setTzSearch(val.replaceAll("_", " "));
               // If the user clears the field, clear the selection
               if (val === "") {
                 onChange({ ...data, ianaTimezone: "" });

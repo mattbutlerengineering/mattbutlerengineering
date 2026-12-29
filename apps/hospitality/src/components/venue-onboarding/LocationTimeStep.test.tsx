@@ -89,6 +89,7 @@ describe("LocationTimeStep", () => {
     ["New York", /New York/],
     ["Los Angeles", /Los Angeles/],
     ["Ho Chi Minh", /Ho Chi Minh/],
+    ["America/New_York", /New York/],
   ])("finds the zone when the operator types %s", async (city, option) => {
     const user = userEvent.setup();
     render(
