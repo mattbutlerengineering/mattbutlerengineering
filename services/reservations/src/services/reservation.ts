@@ -22,7 +22,7 @@ import { getCurrentVenueId, runWithVenueContext } from "./venue-context-store.js
 import { availabilityService } from "./availability.js";
 import { assertBookable } from "./assert-bookable.js";
 import { currentServiceDay } from "./current-service-day.js";
-import { NOT_BOOKED_STATUSES } from "./slot-rules.js";
+import { DEFAULT_WALK_IN_MINUTES, NOT_BOOKED_STATUSES } from "./slot-rules.js";
 import { heldTableTakes } from "./own-table.js";
 import { bookSlot, type SlotConflict } from "./book-slot.js";
 import { toReservation, toTable } from "./serializers.js";
@@ -87,8 +87,6 @@ export type CreateReservationResult =
 /** Thrown inside the walk-in transaction so the reservation and table flip roll back (#9606). */
 class WaitlistEntryNotWaitingError extends Error {}
 
-/** A walk-in is given at least this long before the next booking, whatever the turn times. */
-const DEFAULT_WALK_IN_MINUTES = 90;
 /** A booking or an online hold needs the table before the walk-in would leave. */
 const WALK_IN_TABLE_TAKEN = "This table is not available for that long. Pick another table.";
 /** Someone sits at the table, or it is still being cleared (#14731). */

@@ -1,6 +1,11 @@
 import { estimateDurationForService } from "@mbe/availability";
 import type { DurationRule, TableStatus, VenueSettings } from "@mbe/types";
-import { estimateDuration, filterSuitableTables, type TableFilter } from "./slot-rules.js";
+import {
+  DEFAULT_WALK_IN_MINUTES,
+  estimateDuration,
+  filterSuitableTables,
+  type TableFilter,
+} from "./slot-rules.js";
 
 const MS_PER_MINUTE = 60_000;
 /** Default busser / overstay floor (minutes) for DIRTY or overstaying OCCUPIED tables. */
@@ -218,6 +223,8 @@ export function estimateWaitlistQueue(input: EstimateQueueInput): Map<string, nu
     }
 
     const durationMs = stayMs(party.partySize);
+    // As when they are seated: a longer stay alone does not keep them from a table.
+    const neededMs = Math.min(durationMs, DEFAULT_WALK_IN_MINUTES * MS_PER_MINUTE);
     let bestTable: (typeof simTables)[number] | null = null;
     let bestStartMs = Infinity;
     let bestWaste = Infinity;
@@ -227,7 +234,7 @@ export function estimateWaitlistQueue(input: EstimateQueueInput): Map<string, nu
       let candidateStart = st.availableAtMs;
       for (const block of st.future) {
         if (block.endMs <= candidateStart) continue;
-        if (block.startMs >= candidateStart + durationMs + bufferMs) break;
+        if (block.startMs >= candidateStart + neededMs + bufferMs) break;
         candidateStart = block.endMs;
       }
       const waste = st.table.capacity - party.partySize;
