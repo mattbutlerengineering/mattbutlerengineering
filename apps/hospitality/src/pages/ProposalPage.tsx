@@ -197,6 +197,7 @@ function ProposalPageContent() {
   const money = (cents: number) =>
     formatCurrencyFromCents(cents, data.venue.currencyCode, i18n.language);
   const timeRange = formatProposalTimeRange(data.startTime, data.endTime, i18n.language);
+  const planTables = data.tables.filter((table) => table.floorPlanId === data.floorPlan?.id);
   const highlight = new Map<string, TableDisplayStatus>(
     data.tables.map((table) => [table.id, "reserved-soon"])
   );
@@ -241,7 +242,7 @@ function ProposalPageContent() {
               >
                 <FloorPlanCanvas
                   floorPlan={toFloorPlan(data.floorPlan)}
-                  tables={data.tables.map(toTable)}
+                  tables={planTables.map(toTable)}
                   tableStatuses={highlight}
                   onTableMove={NO_OP}
                   onTableSelect={NO_OP}
