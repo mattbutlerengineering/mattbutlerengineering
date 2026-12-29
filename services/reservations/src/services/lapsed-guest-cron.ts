@@ -7,6 +7,7 @@ import { findLapseCandidates, withoutRecentOrUpcomingBooking } from "./lapse-can
 import { runLapsedGuestScan } from "./lapsed-guest-scan.js";
 import { inVenueTransaction } from "./in-venue-transaction.js";
 import { assumeAppRole } from "./assume-app-role.js";
+import { runWithVenueContext } from "./venue-context-store.js";
 import { sendWinBack, type WinBackDeps } from "./win-back.js";
 import {
   claimWinBack,
@@ -250,7 +251,10 @@ export async function dispatchAutoWinBacksForVenue(
     };
 
     try {
-      const outcome = await sendWinBack(guest, notificationPort, loaded.venue.name, baseDeps);
+      // The cron has no venue of its own; a text needs it for the country code (#14734).
+      const outcome = await runWithVenueContext(venueId, () =>
+        sendWinBack(guest, notificationPort, loaded.venue.name, baseDeps)
+      );
       summary[outcome.status] += 1;
       if (
         outcome.status === "sent" ||

@@ -108,6 +108,7 @@ export function WalkInDialog({
   const { status, announce } = useStatusMessage();
 
   const pressedRef = useRef<HTMLButtonElement>(null);
+  const otherSizeRef = useRef<HTMLInputElement>(null);
   const tableFieldRef = useRef<HTMLDivElement>(null);
   const submitRef = useRef<HTMLButtonElement>(null);
   const submittingRef = useRef(false);
@@ -149,7 +150,8 @@ export function WalkInDialog({
   const noTableFits = availableTables.length === 0;
   // The Table control goes with the last table that fits: keep focus in the dialog.
   useEffect(() => {
-    if (noTableFits && document.activeElement === document.body) pressedRef.current?.focus();
+    if (!noTableFits || document.activeElement !== document.body) return;
+    (pressedRef.current ?? otherSizeRef.current)?.focus();
   }, [noTableFits]);
   const otherSizeInvalid = isOtherPartySizeInvalid(otherPartySize);
 
@@ -356,6 +358,7 @@ export function WalkInDialog({
                     type="number"
                     min={1}
                     inputMode="numeric"
+                    ref={otherSizeRef}
                     aria-label={t("timeline.walkInDialog.partySizeOther")}
                     placeholder={t("timeline.walkInDialog.partySizeOther")}
                     value={otherPartySize}

@@ -746,6 +746,23 @@ describe("WalkInDialog", () => {
       expect(screen.getByRole("button", { name: "2" })).toHaveFocus();
     });
 
+    it("returns focus to Other when a party over 8 loses its last table (#14733)", async () => {
+      const big = { ...makeTables()[3]!, capacity: 10 };
+      const onConfirm = vi.fn().mockRejectedValue(conflictError("This table is not free."));
+      const props = { ...defaultProps, onConfirm };
+      const { rerender } = render(<WalkInDialog {...props} tables={[big]} />);
+      const other = screen.getByLabelText(/other party size/i);
+      fireEvent.change(other, { target: { value: "10" } });
+      fireEvent.click(screen.getByRole("button", { name: "Seat now" }));
+      await waitFor(() => {
+        expect(screen.getByRole("combobox", { name: /table/i })).toHaveFocus();
+      });
+
+      rerender(<WalkInDialog {...props} tables={[{ ...big, status: "OCCUPIED" }]} />);
+
+      expect(other).toHaveFocus();
+    });
+
     it("a second Seat now after a failure calls onConfirm again with the kept values", async () => {
       const onConfirm = vi.fn().mockRejectedValueOnce(failure).mockResolvedValueOnce(undefined);
       render(<WalkInDialog {...defaultProps} onConfirm={onConfirm} />);

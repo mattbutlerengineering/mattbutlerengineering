@@ -306,6 +306,29 @@ describe("TwilioSmsAdapter", () => {
       expect(call.body.length).toBeLessThanOrEqual(160);
     });
 
+    it("names the venue in every waitlist text (#14738)", async () => {
+      const a = adapter();
+      const venueName = "The Oak Table";
+      await a.sendWaitlistAdded({ ...addedInput, venueName });
+      await a.sendWaitlistPositionUpdate({ ...positionInput, venueName });
+      await a.sendWaitlistTableReady({ ...tableReadyInput, venueName });
+
+      expect(mockCreate.mock.calls.map(([call]) => call.body)).toEqual([
+        "Jane Doe, you're #3 at The Oak Table, est. 25 min wait. We'll text when your table is ready.",
+        "Jane Doe, update: you're now #1 at The Oak Table, est. 5 min.",
+        "Jane Doe, your table at The Oak Table is ready! Please check in within 5 minutes.",
+      ]);
+    });
+
+    it("drops the guest's name before the venue or the message when it is too long (#14738)", async () => {
+      const long = { guestName: "X".repeat(200), venueName: "The Oak Table" };
+      await adapter().sendWaitlistTableReady({ ...tableReadyInput, ...long });
+
+      expect(mockCreate.mock.calls[0]![0].body).toBe(
+        "Your table at The Oak Table is ready! Please check in within 5 minutes."
+      );
+    });
+
     it("uses the Guest fallback when guestName is null", async () => {
       const a = adapter();
       await a.sendWaitlistAdded({ ...addedInput, guestName: null });
@@ -327,11 +350,12 @@ describe("TwilioSmsAdapter", () => {
       expect(mockCreate).not.toHaveBeenCalled();
     });
 
-    it("truncates an over-long body to 160 chars", async () => {
+    it("fits an over-long name's text in one segment, whole", async () => {
       await adapter().sendWaitlistAdded({ ...addedInput, guestName: "X".repeat(200) });
 
-      const call = mockCreate.mock.calls[0]![0];
-      expect(call.body.length).toBe(160);
+      expect(mockCreate.mock.calls[0]![0].body).toBe(
+        "You're #3, est. 25 min wait. We'll text when your table is ready."
+      );
     });
   });
 

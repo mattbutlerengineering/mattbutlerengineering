@@ -281,14 +281,14 @@ describe("createMutationHook — multi-key and onSuccess callback", () => {
 
 /* ── Tests: a write refused as out of date ───────────── */
 
-describe("createMutationHook — refreshOnConflict (#14731)", () => {
-  const run = async (status: number, refreshOnConflict?: boolean) => {
+describe("createMutationHook — conflictKeys (#14731)", () => {
+  const run = async (status: number, conflictKeys?: string[]) => {
     mockApiMethod.mockRejectedValue(
       new ApiClientError({ type: "about:blank", title: "Err", status, detail: "nope" })
     );
     const useUpdateEntity = createMutationHook({
       invalidateKeys: "entities",
-      refreshOnConflict,
+      conflictKeys,
       mutationFn: () => mockApiMethod(),
     });
     const { wrapper, queryClient } = createWrapper();
@@ -301,11 +301,11 @@ describe("createMutationHook — refreshOnConflict (#14731)", () => {
   };
 
   it("reads the keys again after a 409 when asked to", async () => {
-    expect(await run(409, true)).toHaveBeenCalledWith({ queryKey: ["entities"] });
+    expect(await run(409, ["others"])).toHaveBeenCalledWith({ queryKey: ["others"] });
   });
 
   it("reads nothing again after another failure, or when not asked to", async () => {
-    expect(await run(500, true)).not.toHaveBeenCalled();
+    expect(await run(500, ["others"])).not.toHaveBeenCalled();
     expect(await run(409)).not.toHaveBeenCalled();
   });
 });

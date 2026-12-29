@@ -3,6 +3,7 @@ import { renderHook, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createElement, type ReactNode } from "react";
 import { ApiClientError } from "@mbe/api-client";
+import { RESERVATIONS_QUERY_KEY } from "./useReservations.js";
 import { TABLES_QUERY_KEY, useTables, useUpdateTableStatus } from "./useTables.js";
 import type { Table, PaginatedResponse } from "@mbe/types";
 
@@ -236,7 +237,7 @@ describe("useTables", () => {
 });
 
 describe("useUpdateTableStatus", () => {
-  it("reads the tables again when the table has already moved on (#14731)", async () => {
+  it("reads the tables and bookings again when the table has already moved on (#14733)", async () => {
     mockUpdateStatus.mockRejectedValue(
       new ApiClientError({ type: "about:blank", title: "Err", status: 409, detail: "nope" })
     );
@@ -251,5 +252,6 @@ describe("useUpdateTableStatus", () => {
       result.current.mutateAsync({ tableId: "table-1", status: "READY" })
     ).rejects.toThrow();
     expect(invalidate).toHaveBeenCalledWith({ queryKey: [TABLES_QUERY_KEY] });
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: [RESERVATIONS_QUERY_KEY] });
   });
 });
