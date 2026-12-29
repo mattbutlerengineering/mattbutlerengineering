@@ -77,11 +77,13 @@ export const defaultRebookDeps: RebookDeps = {
       experience: Boolean(row.reservation.experience),
     };
   },
-  findRebooked: (reservationId) =>
-    prisma.reservation.findUnique({
+  findRebooked: async (reservationId) => {
+    const row = await prisma.reservation.findUnique({
       where: { id: reservationId },
-      select: { id: true, startTime: true },
-    }),
+      select: { id: true, startTime: true, status: true },
+    });
+    return row && row.status !== "CANCELLED" ? { id: row.id, startTime: row.startTime } : null;
+  },
   requiresDeposit: rebookRequiresDeposit,
   loadSnapshot: (venueId, from, to, now) => loadAvailabilitySnapshot(venueId, from, to, now),
   createHold: (data, sessionId) => holdService.create(data, sessionId),
