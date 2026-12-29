@@ -1,18 +1,10 @@
-import {
-  addDays,
-  expandSectionBlocks,
-  resolveDayV2,
-  weekdayIndexOf,
-  type ResolvedService,
-} from "@mbe/availability";
+import { addDays, servicesWithSeating, weekdayIndexOf } from "@mbe/availability";
 import { PREVIEW_PARTY_DEFAULT, PREVIEW_PARTY_MAX, countWeekday } from "@mbe/types";
 import type {
   AvailabilityConfigV2,
   AvailabilityConfigV2Changes,
-  DateExceptionServiceV2,
   LostDemandWhatIf,
   PreviewAvailabilityV2Parsed,
-  Seating,
 } from "@mbe/types";
 import { prisma } from "./database.js";
 import {
@@ -30,7 +22,6 @@ import { defaultWindowStart, lostDemandReportService } from "./lost-demand-repor
  */
 
 export const SEATING_WINDOW_MINUTES = 30;
-const SEATING_TAIL_MINUTES = 60;
 const MINUTES_PER_DAY = 24 * 60;
 const MAX_DATE_SEARCH_DAYS = 7;
 export const MAX_PREVIEWED_PARTY_SIZES = 8;
@@ -65,40 +56,6 @@ export interface EstimateParams {
   now: Date;
 }
 
-const listedMinutes = (opensAt: number, lastSeatingAt: number, seating: Seating): number[] =>
-  "interval" in seating
-    ? Array.from(
-        { length: Math.floor((lastSeatingAt - opensAt) / seating.interval) + 1 },
-        (_, k) => opensAt + k * seating.interval
-      )
-    : [...seating.fixed];
-
-const distanceTo = (s: { opensAt: number; closesAt: number }, minute: number): number =>
-  Math.max(s.opensAt - minute, minute - s.closesAt, 0);
-
-/** Every booking rule of a resolved service, so the draft books as the service itself does (#14833). */
-function rulesOf(s: ResolvedService): DateExceptionServiceV2["rules"] {
-  const { pacing, bufferMinutes, partyRange, durationRules } = s;
-  if (!pacing && !bufferMinutes && !partyRange && !durationRules) return undefined;
-  return {
-    version: 1,
-    ...(pacing ? { pacing } : {}),
-    ...(bufferMinutes ? { bufferMinutes } : {}),
-    ...(partyRange ? { partyRange } : {}),
-    ...(durationRules ? { durationRules } : {}),
-  };
-}
-
-/**
- * `minute` counted from the start of the service day. Searches are stored by clock time, so at a
- * venue open late 12:30 AM is the end of the night (1470), not half an hour into the day (#14865).
- */
-function serviceMinute(services: readonly ResolvedService[], minute: number): number {
-  const nearest = (m: number) => Math.min(...services.map((s) => distanceTo(s, m)));
-  const nextMorning = minute + MINUTES_PER_DAY;
-  return nearest(nextMorning) < nearest(minute) ? nextMorning : minute;
-}
-
 /** Builds a one-date `different_hours` exception draft adding clock time `clockMinute` to the nearest service. */
 export function buildSeatingDraftV2(
   config: AvailabilityConfigV2,
@@ -113,42 +70,9 @@ export function buildSeatingDraftV2(
       /** The added seating, in minutes from the start of the service day. */
       minute: number;
     } {
-  const { services } = resolveDayV2(
-    {
-      timezone: "UTC",
-      config: {
-        ...config,
-        availabilityBlocks: expandSectionBlocks(config.availabilityBlocks, new Map()),
-      },
-    },
-    focusDate
-  );
-  if (services.length === 0) return { kind: "closed" };
-  const minute = serviceMinute(services, clockMinute);
-  const target = services.reduce((best, s) =>
-    distanceTo(s, minute) < distanceTo(best, minute) ? s : best
-  );
-  const resolved: DateExceptionServiceV2[] = services.map((s) => {
-    const rules = rulesOf(s);
-    const base: DateExceptionServiceV2 = {
-      venueServiceId: s.venueServiceId,
-      opensAt: s.opensAt,
-      lastSeatingAt: s.lastSeatingAt,
-      closesAt: s.closesAt,
-      seating: s.seating,
-      bookingTypes: s.bookingTypes,
-      ...(rules ? { rules } : {}),
-    };
-    if (s !== target) return base;
-    const times = new Set([...listedMinutes(s.opensAt, s.lastSeatingAt, s.seating), minute]);
-    return {
-      ...base,
-      opensAt: Math.min(s.opensAt, minute),
-      lastSeatingAt: Math.max(s.lastSeatingAt, minute),
-      closesAt: Math.max(s.closesAt, minute + SEATING_TAIL_MINUTES),
-      seating: { version: 1, fixed: [...times].sort((a, b) => a - b) },
-    };
-  });
+  const added = servicesWithSeating(config, focusDate, clockMinute);
+  if (!added) return { kind: "closed" };
+  const { services: resolved, minute } = added;
   const replacedIds = config.dateExceptions
     .filter((e) => !e.deletedAt && e.startsOn === focusDate && e.endsOn === focusDate)
     .map((e) => e.id);

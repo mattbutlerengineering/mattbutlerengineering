@@ -45,6 +45,10 @@ describe("availabilityPath", () => {
     [{ view: "hub" }, "/availability"],
     [{ view: "schedules" }, "/availability/schedules"],
     [{ view: "exceptions" }, "/availability/exceptions"],
+    [
+      { view: "exceptions", seating: { date: "2026-11-06", time: "21:00" } },
+      "/availability/exceptions?seatingDate=2026-11-06&seatingTime=21:00",
+    ],
     [{ view: "blocks" }, "/availability/blocks"],
     [{ view: "hours" }, "/availability/hours"],
     [{ view: "hours", service: "svc-dinner" }, "/availability/hours?service=svc-dinner"],

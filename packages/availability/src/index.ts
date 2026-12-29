@@ -1,4 +1,5 @@
 export { addDays, weekdayIndexOf, weekdayOf } from "./civil-date.js";
+export { servicesWithSeating } from "./add-seating.js";
 export { hasHoursOn } from "./has-hours.js";
 export { SCOPE_HORIZON_DAYS, coversDate } from "./scope-reach.js";
 export { currentServiceDateV2, lastServiceDateV2 } from "./current-service-date.js";

@@ -9,6 +9,9 @@ import { useLostDemandWhatIf } from "../../hooks/useLostDemandWhatIf.js";
 
 vi.mock("../../hooks/useLostDemandWhatIf.js", () => ({ useLostDemandWhatIf: vi.fn() }));
 
+const role = vi.hoisted(() => ({ isManager: true }));
+vi.mock("../../hooks/useIsManager.js", () => ({ useIsManager: () => role.isManager }));
+
 // 2026-11-01 is a Sunday: the window holds four Fridays and four Saturdays.
 const demand: LostDemand = {
   venueId: "v1",
@@ -51,6 +54,7 @@ function respond(over: Partial<LostDemandWhatIf>) {
 describe("AddSeatingWhatIf", () => {
   beforeEach(() => {
     vi.mocked(useLostDemandWhatIf).mockReset();
+    role.isManager = true;
     respond({});
   });
 
@@ -133,20 +137,29 @@ describe("AddSeatingWhatIf", () => {
     );
   });
 
-  it("navigates to Availability Special Dates pre-filled with editDate when inside a Router (#12873)", async () => {
+  it("asks the Exceptions page for the date and time when inside a Router (#14943)", async () => {
     const router = createMemoryRouter(
       [
         { path: "/", element: <AddSeatingWhatIf venueId="v1" demand={demand} /> },
-        { path: "/availability/special-dates", element: <div data-testid="special-dates-dest" /> },
+        { path: "/availability/exceptions", element: <div data-testid="exceptions-dest" /> },
       ],
       { initialEntries: ["/"] }
     );
     render(<RouterProvider router={router} />);
 
     await userEvent.click(screen.getByRole("button", { name: /apply this seating/i }));
-    expect(await screen.findByTestId("special-dates-dest")).toBeInTheDocument();
-    expect(router.state.location.pathname).toBe("/availability/special-dates");
-    expect(router.state.location.search).toMatch(/editDate=\d{4}-\d{2}-\d{2}/);
+    expect(await screen.findByTestId("exceptions-dest")).toBeInTheDocument();
+    const asked = new URLSearchParams(router.state.location.search);
+    expect(asked.get("seatingDate")).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    expect(asked.get("seatingTime")).toBe("21:00");
+  });
+
+  it("does not offer a Host hours they cannot change (#14943)", () => {
+    role.isManager = false;
+    render(<AddSeatingWhatIf venueId="v1" demand={demand} onApplySeating={vi.fn()} />);
+
+    expect(screen.getByText(/^Estimate:/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /apply this seating/i })).toBeNull();
   });
 
   it("shows a skeleton while the answer loads", () => {
