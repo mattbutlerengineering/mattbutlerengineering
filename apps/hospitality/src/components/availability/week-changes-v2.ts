@@ -1,4 +1,4 @@
-import { addDays, blockCoversDate } from "@mbe/availability";
+import { addDays, blockCoversDate, hasHoursOn } from "@mbe/availability";
 import type { AvailabilityConfigV2 } from "@mbe/types";
 
 export const WEEK_CHANGES_DAYS = 7;
@@ -29,6 +29,20 @@ const isWholeDayVenueClosure = (config: AvailabilityConfigV2, date: string): boo
       (ex.endsOn == null || date <= ex.endsOn)
   );
 };
+
+const opensOn = (config: AvailabilityConfigV2, date: string): boolean =>
+  !isWholeDayVenueClosure(config, date) && hasHoursOn(config, date);
+
+/** The first date with hours after a closure; days the venue never opens may sit between them. */
+function reopensOn(config: AvailabilityConfigV2, date: string): boolean {
+  if (!opensOn(config, date)) return false;
+  for (let back = 1; back <= WEEK_CHANGES_DAYS; back++) {
+    const before = addDays(date, -back);
+    if (isWholeDayVenueClosure(config, before)) return true;
+    if (hasHoursOn(config, before)) return false;
+  }
+  return false;
+}
 
 /** Computes upcoming V2 changes for the next `days` starting at `from`. */
 export function weekChangesV2(
@@ -70,9 +84,7 @@ export function weekChangesV2(
   }
 
   for (const d of windowDates) {
-    if (!isWholeDayVenueClosure(config, d) && isWholeDayVenueClosure(config, addDays(d, -1))) {
-      changes.push({ kind: "reopens", date: d });
-    }
+    if (reopensOn(config, d)) changes.push({ kind: "reopens", date: d });
   }
 
   return changes;
