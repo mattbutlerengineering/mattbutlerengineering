@@ -13,6 +13,7 @@ const ruleTester = new RuleTester({
 
 const TEST_FILE = "/repo/services/users/src/routes/example.test.ts";
 const NON_TEST_FILE = "/repo/services/users/src/routes/example.ts";
+const OTHER_PACKAGE_TEST_FILE = "/repo/services/agent/src/routes/example.test.ts";
 
 ruleTester.run("no-unrestored-env-mutation", rule, {
   valid: [
@@ -75,6 +76,18 @@ ruleTester.run("no-unrestored-env-mutation", rule, {
       `,
       filename: TEST_FILE,
     },
+    // `files` here is a broad "**/*.test.ts" (packages/config/eslint/node.js):
+    // a package outside services/users is out of scope regardless of whether
+    // it restores, since the scoping check is on context.filename, not on
+    // whether a cleanup exists.
+    {
+      code: `
+        beforeAll(() => {
+          process.env.AUTH_AUTHORITY = "https://test.auth0.com";
+        });
+      `,
+      filename: OTHER_PACKAGE_TEST_FILE,
+    },
   ],
   invalid: [
     // The exact defect: set in beforeAll, never restored anywhere.
@@ -107,6 +120,22 @@ ruleTester.run("no-unrestored-env-mutation", rule, {
       `,
       filename: TEST_FILE,
       errors: [{ messageId: "unrestored", data: { name: "GITHUB_TOKEN", hook: "beforeEach" } }],
+    },
+    // vi.unstubAllEnvs() called outside any afterAll/afterEach (here, inside
+    // an unrelated it()) must not count as cleanup — it restores nothing at
+    // suite teardown.
+    {
+      code: `
+        beforeAll(() => {
+          process.env.AUTH_AUTHORITY = "https://test.auth0.com";
+        });
+        it("resets some unrelated stub", () => {
+          vi.unstubAllEnvs();
+          expect(process.env.SOME_UNRELATED_STUB).toBeUndefined();
+        });
+      `,
+      filename: TEST_FILE,
+      errors: [{ messageId: "unrestored", data: { name: "AUTH_AUTHORITY", hook: "beforeAll" } }],
     },
   ],
 });

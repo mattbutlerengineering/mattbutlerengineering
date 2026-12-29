@@ -1371,7 +1371,14 @@ export default {
         },
       },
       create(context) {
+        // `files` globs in the shared node.js preset are resolved relative to
+        // each *consuming* package's own eslint.config.js (its basePath), not
+        // the repo root, so a repo-relative prefix like "services/users/**"
+        // never matches there. Scope inside the rule instead, on the absolute
+        // filename ESLint always gives create(), matching the rest of this
+        // file's filename-based scoping (e.g. no-fixed-sleep-in-integration-test).
         if (!context.filename.endsWith(".test.ts")) return {};
+        if (!/[\\/]services[\\/]users[\\/]/.test(context.filename)) return {};
 
         const SETUP_HOOKS = new Set(["beforeAll", "beforeEach"]);
         const CLEANUP_HOOKS = new Set(["afterAll", "afterEach"]);
@@ -1462,7 +1469,8 @@ export default {
               node.callee.property.type === "Identifier" &&
               node.callee.property.name === "unstubAllEnvs"
             ) {
-              hasWholesaleCleanup = true;
+              const hook = enclosingHookName(node);
+              if (hook && CLEANUP_HOOKS.has(hook)) hasWholesaleCleanup = true;
             }
           },
           "Program:exit"() {
