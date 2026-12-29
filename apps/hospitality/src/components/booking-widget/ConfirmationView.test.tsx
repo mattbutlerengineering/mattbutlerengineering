@@ -462,7 +462,7 @@ describe("ConfirmationView", () => {
     expect(screen.getByText(/secures a deposit/).textContent).toMatch(/if you cancel late/);
     rerender(view(null));
     const notice = screen.getByText(/secures a deposit/).textContent;
-    expect(notice).toMatch(/won't be charged/);
+    expect(notice).toMatch(/no late-cancellation or no-show fee/);
     expect(notice).not.toMatch(/cancel late/);
   });
 

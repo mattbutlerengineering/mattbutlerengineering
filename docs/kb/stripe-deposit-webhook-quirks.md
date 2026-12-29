@@ -24,5 +24,5 @@ related: postgres-rls-owner-and-force
 ## Release when the visit completes
 
 - Staff completing a visit releases a `held` deposit (`releaseDepositForVisit` in `transitions/index.ts`, #14411), so any new way to complete a booking must go through `transitions.updateByStaff`; writing the status directly leaves the guest's card held.
-- A failed release never undoes the visit. It is logged and sent to Sentry, and the hourly sweep in `completed-visit-deposits.ts` (#14685) tries again. The sweep also releases a deposit whose webhook made it `held` after the visit was completed.
+- A failed release never undoes the visit. It is logged and sent to Sentry, and the sweep in `completed-visit-deposits.ts` (#14685) tries again every 6 hours for 3 days. The sweep also releases a deposit whose webhook made it `held` after the visit was completed.
 - Big Table event deposits are charged up front and sit at `applied`, so completing a table leaves them alone.

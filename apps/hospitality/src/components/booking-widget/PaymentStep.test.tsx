@@ -337,7 +337,7 @@ describe("PaymentStep", () => {
       const depositConfig = { ...defaultProps.depositConfig, freeCancellationHours: null };
       render(<PaymentStep {...defaultProps} depositConfig={depositConfig} />);
       const shown = (await screen.findByText(notice)).textContent;
-      expect(shown).toMatch(/won't be charged/);
+      expect(shown).toMatch(/no late-cancellation or no-show fee/);
       expect(shown).not.toMatch(/cancel late/);
     }
   );

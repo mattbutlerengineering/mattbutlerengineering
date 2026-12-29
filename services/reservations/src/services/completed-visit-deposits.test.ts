@@ -72,7 +72,7 @@ describe("sweepCompletedVisitDeposits (#14685)", () => {
     expect(releasedIn).toEqual(["v1", "v2"]);
   });
 
-  it("asks only for held deposits of visits completed a few minutes ago, bounded", async () => {
+  it("stops retrying a card hold after three days, since each try is written to the booking history", async () => {
     const { deps } = setup();
     await sweepCompletedVisitDeposits(deps);
     expect(findMany).toHaveBeenCalledExactlyOnceWith({
@@ -83,9 +83,14 @@ describe("sweepCompletedVisitDeposits (#14685)", () => {
           status: "COMPLETED",
           updatedAt: { lt: new Date("2026-12-29T11:55:00Z") },
         },
+        OR: [
+          // A saved card has nothing at Stripe to release, so it cannot fail.
+          { stripePaymentIntentId: null },
+          { heldAt: { gte: new Date("2026-12-26T12:00:00Z") } },
+          { reservation: { updatedAt: { gte: new Date("2026-12-26T12:00:00Z") } } },
+        ],
       },
-      // Newest first, so holds that can never be released cannot crowd out the rest.
-      orderBy: { heldAt: "desc" },
+      orderBy: { heldAt: "asc" },
       take: 50,
       select: { id: true },
     });

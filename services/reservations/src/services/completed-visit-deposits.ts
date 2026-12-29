@@ -9,16 +9,21 @@ import { runWithVenueContext } from "./venue-context-store.js";
 /**
  * A deposit only guarantees that the guest comes, so a completed visit lets it go (#14411).
  * `transitions.updateByStaff` releases it at once; the sweep below catches what that misses
- * (#14685): a release Stripe refused, a process that died in between, and a deposit whose
- * authorization webhook arrived after the visit was completed.
+ * (#14685): a release Stripe refused, a process that died before starting one, and a deposit
+ * whose authorization webhook arrived after the visit was completed.
  *
  * Safe to run from several replicas: the deposit's compare-and-swap lets one of them win.
  */
 
 /** A visit completed this recently may still be releasing its own deposit. */
 const GRACE_MS = 5 * 60 * 1000;
+/**
+ * Each failed try adds two entries to the booking's history, so a card hold gets about a dozen.
+ * Long enough to outlast Stripe replaying a stored error for the same idempotency key (24 hours).
+ */
+const RETRY_WINDOW_MS = 3 * 24 * 60 * 60 * 1000;
 const BATCH_SIZE = 50;
-const DEFAULT_SWEEP_INTERVAL_MS = 60 * 60 * 1000;
+const DEFAULT_SWEEP_INTERVAL_MS = 6 * 60 * 60 * 1000;
 const DEFAULT_STARTUP_DELAY_MS = 2 * 60 * 1000;
 
 const SWEEP_ACTOR: ReservationEventActor = { type: "system", id: "completed-visit-deposits" };
@@ -51,17 +56,24 @@ async function sweepVenue(
   { deposits, log, now = () => new Date() }: CompletedVisitDepositSweeperDeps,
   venueId: string
 ): Promise<number> {
+  const nowMs = now().getTime();
+  const retryFrom = new Date(nowMs - RETRY_WINDOW_MS);
   const stuck = await prisma.deposit.findMany({
     where: {
       status: "held",
       reservation: {
         venueId,
         status: "COMPLETED",
-        updatedAt: { lt: new Date(now().getTime() - GRACE_MS) },
+        updatedAt: { lt: new Date(nowMs - GRACE_MS) },
       },
+      OR: [
+        // A saved card has nothing at Stripe to release, so it cannot fail.
+        { stripePaymentIntentId: null },
+        { heldAt: { gte: retryFrom } },
+        { reservation: { updatedAt: { gte: retryFrom } } },
+      ],
     },
-    // Newest first, so holds that can never be released cannot crowd out the rest.
-    orderBy: { heldAt: "desc" },
+    orderBy: { heldAt: "asc" },
     take: BATCH_SIZE,
     select: { id: true },
   });
