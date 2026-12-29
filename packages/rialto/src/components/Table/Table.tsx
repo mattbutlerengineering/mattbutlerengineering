@@ -1,5 +1,6 @@
 import React, { forwardRef, useState, useCallback, type ReactNode } from "react";
 import { cn } from "../../utils/class-composer";
+import { compareCells } from "../../utils/compare-cells";
 import styles from "./Table.module.css";
 import { useRialtoLocale } from "../../i18n/RialtoLocaleProvider";
 import { useOverflowingX } from "./useOverflowingX";
@@ -205,21 +206,7 @@ function TableInner<T extends Record<string, unknown>>(
   const sortedData =
     manualSort || !activeKey
       ? data
-      : [...data].sort((a, b) => {
-          const aVal = a[activeKey];
-          const bVal = b[activeKey];
-          if (aVal == null && bVal == null) return 0;
-          if (aVal == null) return 1;
-          if (bVal == null) return -1;
-
-          let cmp: number;
-          if (typeof aVal === "number" && typeof bVal === "number") {
-            cmp = aVal - bVal;
-          } else {
-            cmp = String(aVal).localeCompare(String(bVal));
-          }
-          return activeDir === "asc" ? cmp : -cmp;
-        });
+      : [...data].sort((a, b) => compareCells(a[activeKey], b[activeKey], activeDir));
 
   const densityClass = density !== "default" ? styles[density] : "";
   const tbodyClass = striped ? styles.striped : "";
