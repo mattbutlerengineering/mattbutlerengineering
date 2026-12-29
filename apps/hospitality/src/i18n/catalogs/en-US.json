@@ -1296,7 +1296,8 @@
         "refunded": "Released",
         "forfeited": "Forfeited",
         "partialRefunded": "Partially Refunded",
-        "uncollectable": "Uncollectable"
+        "uncollectable": "Uncollectable",
+        "upgradeFeeCharged": "Table upgrade fee charged"
       }
     },
     "cancel": {

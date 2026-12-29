@@ -707,10 +707,11 @@ export class DepositService {
         await this.refundPartial(depositId, deposit.refundAmountCents ?? 0, actor);
       } catch (error) {
         const cause = error instanceof DepositCaptureAmbiguousError ? error.cause : null;
-        const refused =
-          cause instanceof StripeOperationError &&
-          CAPTURE_NEVER_HAPPENED_STRIPE_TYPES.has(cause.stripeType);
-        if (refused) await this._rollbackToHeld(depositId, "partial_refunded", "refundedAt");
+        // Under this key a decline is the first try's answer too. Any other refusal is about the
+        // replay alone, and the first try may have charged the card.
+        const declined =
+          cause instanceof StripeOperationError && cause.stripeType === "StripeCardError";
+        if (declined) await this._rollbackToHeld(depositId, "partial_refunded", "refundedAt");
         throw error;
       }
       return;
@@ -1802,7 +1803,12 @@ export class DepositService {
             kind: "deposit_transition",
             actor,
             from: { depositStatus: fromStatus },
-            to: { depositStatus: data.status },
+            to: {
+              depositStatus: data.status,
+              ...(typeof data.upgradeFeeChargedCents === "number"
+                ? { upgradeFeeChargedCents: data.upgradeFeeChargedCents }
+                : {}),
+            },
           });
         }
       }

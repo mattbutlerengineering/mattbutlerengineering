@@ -2578,6 +2578,17 @@ describe("DepositService", () => {
       expect(statuses()).toEqual(["held"]);
     });
 
+    it("keeps the charge on record when a replay fails without saying what the first try did", async () => {
+      mockDepositDb.findUnique.mockResolvedValue(charged(savedCard));
+      mockStripe.chargeOffSession.mockRejectedValueOnce(
+        new StripeOperationError(new Error("bad key"), "StripeAuthenticationError", false)
+      );
+      await expect(depositService.confirmVisitCharge("dep-123")).rejects.toThrow(
+        DepositCaptureAmbiguousError
+      );
+      expect(mockDepositDb.updateMany).not.toHaveBeenCalled();
+    });
+
     it("never replays a saved-card charge once Stripe may have forgotten its key", async () => {
       mockDepositDb.findUnique.mockResolvedValue(
         charged({ ...savedCard, refundedAt: new Date(Date.now() - 24 * 60 * 60 * 1000) })
@@ -2850,6 +2861,28 @@ describe("DepositService", () => {
           toState: { depositStatus: to },
         }),
       });
+
+    it("records the fee charged after a visit, so history does not read as a refund (#14805)", async () => {
+      const deposit = makeDeposit({
+        status: "held",
+        stripePaymentIntentId: "pi_1",
+        upgradeFeeCents: 2_500,
+      });
+      mockDepositDb.findUnique.mockResolvedValue({
+        ...deposit,
+        reservation: { table: { upgradeFeeCents: 2_500 } },
+      });
+      mockDepositDb.updateMany.mockResolvedValueOnce({ count: 1 });
+
+      await inVenue(() => depositService.settleVisit("dep-123", {}));
+
+      expect(mockEventDb.create).toHaveBeenCalledExactlyOnceWith({
+        data: expect.objectContaining({
+          toState: { depositStatus: "partial_refunded", upgradeFeeChargedCents: 2_500 },
+        }),
+      });
+      mockDepositDb.findUnique.mockReset();
+    });
 
     it("hold writes one event attributed to the stripe webhook", async () => {
       mockDepositDb.findUnique.mockResolvedValueOnce(makeDeposit({ status: "pending" }));

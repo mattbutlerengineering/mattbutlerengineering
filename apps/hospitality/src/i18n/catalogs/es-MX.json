@@ -1328,7 +1328,8 @@
         "refunded": "Liberado",
         "forfeited": "Perdido",
         "partialRefunded": "Reembolsado parcialmente",
-        "uncollectable": "Incobrable"
+        "uncollectable": "Incobrable",
+        "upgradeFeeCharged": "Tarifa de mejora de mesa cobrada"
       }
     },
     "cancel": {

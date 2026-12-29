@@ -1328,7 +1328,8 @@
         "refunded": "Libéré",
         "forfeited": "Confisqué",
         "partialRefunded": "Partiellement remboursé",
-        "uncollectable": "Irrécouvrable"
+        "uncollectable": "Irrécouvrable",
+        "upgradeFeeCharged": "Frais de surclassement facturés"
       }
     },
     "cancel": {
