@@ -296,26 +296,18 @@ describe("AvailabilitySchedulesPage", () => {
       });
     });
 
-    it("keeps a change made while an earlier save is running", async () => {
-      let finish = (_result: unknown) => {};
-      saveMutate.mockReturnValueOnce(
-        new Promise((resolve) => {
-          finish = resolve;
-        })
-      );
-      renderPage();
-      const toggle = (channel: string) => {
-        fireEvent.click(screen.getAllByRole("button", { name: "Edit" })[0]!);
-        fireEvent.click(screen.getByLabelText(channel));
-        fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
-      };
-      toggle("Phone");
-      fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
-      removeDinner();
-      await act(async () => finish({ version: 5, changeId: "chg-1" }));
-
-      expect(screen.getByRole("button", { name: "Save changes" })).toBeInTheDocument();
-      expect(screen.queryByRole("button", { name: "Remove" })).toBeNull();
+    // The save would replace the week they were made on.
+    it("takes no changes while a save is running", () => {
+      const { rerender } = renderPage();
+      saving.now = true;
+      rerender(page());
+      for (const name of ["Edit", "Remove", "Add"]) {
+        const button = screen.getAllByRole("button", { name })[0]!;
+        expect(button).toHaveAttribute("aria-disabled", "true");
+        fireEvent.click(button);
+      }
+      expect(screen.queryByRole("dialog")).toBeNull();
+      expect(screen.getByRole("button", { name: "Remove" })).toBeInTheDocument();
     });
 
     it("leaves them behind when the venue is switched", () => {
@@ -421,8 +413,10 @@ describe("AvailabilitySchedulesPage", () => {
   });
 
   it("does not send a second save while one is running (#14947)", () => {
+    const { rerender } = renderPage();
+    fireEvent.click(screen.getByRole("button", { name: "Remove" }));
     saving.now = true;
-    renderPage();
+    rerender(page());
     const press = (name: string) => {
       const button = screen.getByRole("button", { name });
       expect(button).toHaveAttribute("aria-disabled", "true");
@@ -431,7 +425,6 @@ describe("AvailabilitySchedulesPage", () => {
       fireEvent.click(button);
     };
     press("Duplicate");
-    fireEvent.click(screen.getByRole("button", { name: "Remove" }));
     press("Save changes");
     expect(saveMutate).not.toHaveBeenCalled();
   });

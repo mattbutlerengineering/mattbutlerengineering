@@ -299,8 +299,9 @@ export function AvailabilityBlocksPage() {
     });
   };
 
-  // A form being saved cannot be cancelled any more (ADR-057 rule 4).
-  const savingNow = createClosure.isPending || undefined;
+  // A form being saved cannot be cancelled any more (ADR-057 rule 4). Saving starts with the
+  // preview, which goes straight on to the save when no booking is affected.
+  const savingNow = previewImpact.isPending || createClosure.isPending || undefined;
 
   const commitBlock = async (
     block: AvailabilityBlock,

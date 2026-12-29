@@ -2,4 +2,4 @@
 "@mbe/hospitality": patch
 ---
 
-An availability save keeps changes made while it runs, and its form can no longer be cancelled halfway.
+Availability forms can no longer be changed or cancelled halfway through a save that still goes through.

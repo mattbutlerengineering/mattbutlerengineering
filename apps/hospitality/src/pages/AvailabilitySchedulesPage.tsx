@@ -158,6 +158,7 @@ export function AvailabilitySchedulesPage() {
     weekday: number,
     existing: WeeklyScheduleService | null
   ) => {
+    if (savingNow) return;
     const interval =
       existing && "interval" in existing.seating ? String(existing.seating.interval) : "15";
     setEditingCell({
@@ -223,6 +224,7 @@ export function AvailabilitySchedulesPage() {
   };
 
   const removeCell = (scheduleId: string, venueServiceId: string, weekday: number) => {
+    if (savingNow) return;
     if (!effectiveConfig) return;
     keepEdits(
       upsertWeekdayService(
@@ -260,8 +262,7 @@ export function AvailabilitySchedulesPage() {
           },
         },
       });
-      // Changes made while it was saving stay unsaved.
-      setUnsaved((current) => (current === unsaved ? null : current));
+      setUnsaved(null);
       toast({ title: t("availabilityV2.schedules.saved"), variant: "success" });
     } catch (err) {
       setError(describeV2Refusal(err, t("alertTitle.saveFailed")));
@@ -606,6 +607,7 @@ export function AvailabilitySchedulesPage() {
                                       <Button
                                         variant="secondary"
                                         size="sm"
+                                        aria-disabled={savingNow}
                                         onClick={() =>
                                           openCellEditor(
                                             activeSchedule.id,
@@ -621,6 +623,7 @@ export function AvailabilitySchedulesPage() {
                                       <Button
                                         variant="secondary"
                                         size="sm"
+                                        aria-disabled={savingNow}
                                         onClick={() =>
                                           removeCell(activeSchedule.id, row.venueServiceId, d)
                                         }
@@ -637,6 +640,7 @@ export function AvailabilitySchedulesPage() {
                                     <Button
                                       variant="secondary"
                                       size="sm"
+                                      aria-disabled={savingNow}
                                       onClick={() =>
                                         openCellEditor(
                                           activeSchedule.id,

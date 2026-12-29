@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { ToastProvider } from "@mattbutlerengineering/rialto";
-import { render, screen, waitFor, fireEvent } from "@testing-library/react";
+import { act, render, screen, waitFor, fireEvent } from "@testing-library/react";
 import type { Venue } from "@mbe/types";
 
 const mutateAsync = vi.fn();
@@ -63,6 +63,25 @@ describe("GuestTableChoiceCard", () => {
     render(<GuestTableChoiceCard />, { wrapper: ToastProvider });
     fireEvent.click(screen.getByRole("switch", { name: "Let guests choose their table" }));
     expect(await screen.findByRole("alert")).toBeInTheDocument();
+  });
+
+  it("does not show a save that fails after the venue switch", async () => {
+    let fail = (_error: Error) => {};
+    mutateAsync.mockReturnValueOnce(
+      new Promise((_resolve, reject) => {
+        fail = reject;
+      })
+    );
+    const { rerender } = render(<GuestTableChoiceCard />, { wrapper: ToastProvider });
+    fireEvent.click(screen.getByRole("switch", { name: "Let guests choose their table" }));
+    venueContext.value = { selectedVenueId: "venue-2", selectedVenue: { id: "venue-2" } };
+    rerender(<GuestTableChoiceCard />);
+    await act(async () => fail(new Error("boom")));
+    expect(screen.queryByRole("alert")).toBeNull();
+
+    setVenue(undefined);
+    rerender(<GuestTableChoiceCard />);
+    expect(screen.getByRole("alert")).toBeInTheDocument();
   });
 
   it("does not show one venue's failed save on the next venue", async () => {

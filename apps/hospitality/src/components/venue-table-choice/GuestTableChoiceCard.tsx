@@ -18,20 +18,15 @@ export function GuestTableChoiceCard() {
   const updateVenueMutation = useUpdateVenue();
   const team = useVenueTeam({ venueId: selectedVenueId });
   const [isSaving, setIsSaving] = useState(false);
-  const [saveError, setSaveError] = useState<string | null>(null);
-
-  // A failed save belongs to the venue it was for (#14951).
-  const [shownVenueId, setShownVenueId] = useState(selectedVenueId);
-  if (shownVenueId !== selectedVenueId) {
-    setShownVenueId(selectedVenueId);
-    setSaveError(null);
-  }
+  // A failed save belongs to the venue it was for, also when it fails after a switch (#14951).
+  const [failed, setFailed] = useState<{ venueId: string; message: string } | null>(null);
+  const saveError = failed?.venueId === selectedVenueId ? failed.message : null;
 
   if (!selectedVenueId || team.data?.viewerRole !== "manager") return null;
 
   const handleChange = async (enabled: boolean) => {
     setIsSaving(true);
-    setSaveError(null);
+    setFailed(null);
     try {
       await updateVenueMutation.mutateAsync({
         venueId: selectedVenueId,
@@ -39,7 +34,7 @@ export function GuestTableChoiceCard() {
       });
       toast({ title: t("settings.tableChoice.saved"), variant: "success" });
     } catch (err) {
-      setSaveError(describeApiError(err).detail);
+      setFailed({ venueId: selectedVenueId, message: describeApiError(err).detail });
     } finally {
       setIsSaving(false);
     }

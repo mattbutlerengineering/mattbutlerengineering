@@ -26,7 +26,9 @@ export function AgentMemoryCard() {
   const [draft, setDraft] = useState("");
   const [editing, setEditing] = useState<{ id: string; text: string } | null>(null);
   const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  // Also a save that fails after a venue switch stays with the venue it was for.
+  const [failed, setFailed] = useState<{ venueId: string; message: string } | null>(null);
+  const error = failed?.venueId === selectedVenueId ? failed.message : null;
   const addingRef = useRef(false);
   const savingEditRef = useRef(false);
   const deletingRef = useRef(false);
@@ -37,7 +39,7 @@ export function AgentMemoryCard() {
     setDraft("");
     setEditing(null);
     setPendingDeleteId(null);
-    setError(null);
+    setFailed(null);
   }
 
   if (!selectedVenueId) return null;
@@ -47,13 +49,13 @@ export function AgentMemoryCard() {
     const content = draft.trim();
     if (!content) return;
     addingRef.current = true;
-    setError(null);
+    setFailed(null);
     try {
       await createNote.mutateAsync({ venueId: selectedVenueId, content });
       // Anything typed while it was being saved is kept.
       setDraft((current) => (current === draft ? "" : current));
     } catch (err) {
-      setError(describeApiError(err, t).detail);
+      setFailed({ venueId: selectedVenueId, message: describeApiError(err, t).detail });
     } finally {
       addingRef.current = false;
     }
@@ -64,13 +66,13 @@ export function AgentMemoryCard() {
     const content = editing?.text.trim();
     if (!editing || !content) return;
     savingEditRef.current = true;
-    setError(null);
+    setFailed(null);
     try {
       await updateNote.mutateAsync({ venueId: selectedVenueId, id: editing.id, content });
       // Anything typed or opened while it was being saved is kept.
       setEditing((current) => (current === editing ? null : current));
     } catch (err) {
-      setError(describeApiError(err, t).detail);
+      setFailed({ venueId: selectedVenueId, message: describeApiError(err, t).detail });
     } finally {
       savingEditRef.current = false;
     }
@@ -81,11 +83,11 @@ export function AgentMemoryCard() {
     const id = pendingDeleteId;
     deletingRef.current = true;
     setPendingDeleteId(null);
-    setError(null);
+    setFailed(null);
     try {
       await deleteNote.mutateAsync({ venueId: selectedVenueId, id });
     } catch (err) {
-      setError(describeApiError(err, t).detail);
+      setFailed({ venueId: selectedVenueId, message: describeApiError(err, t).detail });
     } finally {
       deletingRef.current = false;
     }

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, waitFor, fireEvent } from "@testing-library/react";
+import { act, render, screen, waitFor, fireEvent } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type * as Rialto from "@mattbutlerengineering/rialto";
 import type { Venue, VenueGroup } from "@mbe/types";
@@ -241,6 +241,37 @@ describe("VenueGroupSettingsCard (#13698)", () => {
     rerender(<VenueGroupSettingsCard />);
 
     expect(chosen()).toHaveTextContent("Bistro Group");
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("leaves the venue switched to alone when a new group's link fails late", async () => {
+    const user = userEvent.setup();
+    const created: VenueGroup = { ...group1, id: "g-9", name: "Late Group", slug: "late" };
+    mocks.groups = [group1];
+    mocks.venueContext = {
+      venues: [venue1, venue2],
+      selectedVenue: venue1,
+      selectedVenueId: "v-1",
+      isMultiVenue: true,
+    };
+    let finish = (_group: VenueGroup) => {};
+    mocks.createGroup.mockReturnValueOnce(
+      new Promise<VenueGroup>((resolve) => {
+        finish = resolve;
+      })
+    );
+    mocks.updateVenue.mockRejectedValueOnce(new Error("offline"));
+    const { rerender } = render(<VenueGroupSettingsCard />);
+    await user.type(screen.getByLabelText("Group name"), "Late Group");
+    await user.click(screen.getByTestId("venue-group-create-button"));
+
+    mocks.venueContext = { ...mocks.venueContext, selectedVenue: venue2, selectedVenueId: "v-2" };
+    rerender(<VenueGroupSettingsCard />);
+    await act(async () => finish(created));
+
+    expect(screen.getByTestId("venue-group-active-badge").parentElement).toHaveTextContent(
+      "Bistro Group"
+    );
     expect(screen.queryByRole("alert")).toBeNull();
   });
 

@@ -211,6 +211,31 @@ describe("AgentMemoryCard (#12055)", () => {
     expect(field).toHaveValue("Patio closes at 10");
   });
 
+  it("does not show a save that fails after the venue switch", async () => {
+    mockList.mockResolvedValue([]);
+    let fail = (_error: Error) => {};
+    mockCreate.mockReturnValueOnce(
+      new Promise<AgentMemoryNote>((_resolve, reject) => {
+        fail = reject;
+      })
+    );
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const card = () => (
+      <QueryClientProvider client={qc}>
+        <AgentMemoryCard />
+      </QueryClientProvider>
+    );
+    const { rerender } = render(card());
+    fireEvent.change(screen.getByRole("textbox"), { target: { value: "Patio closes" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save note" }));
+    await waitFor(() => expect(mockCreate).toHaveBeenCalled());
+    currentVenueId = "venue-2";
+    rerender(card());
+    await act(async () => fail(new Error("offline")));
+
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
   it("does not show the empty-notes message while notes are still loading", async () => {
     mockList.mockReturnValue(new Promise<AgentMemoryNote[]>(() => undefined));
 
