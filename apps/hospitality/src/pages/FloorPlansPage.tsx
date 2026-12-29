@@ -1,5 +1,5 @@
 import { useState, useCallback, useRef } from "react";
-import { useNavigate } from "react-router";
+import { useNavigate, useSearchParams } from "react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
@@ -26,6 +26,7 @@ import {
 import { useFloorPlans, useCloneFloorPlan, useDeleteFloorPlan } from "../hooks/useFloorPlans.js";
 import { TABLES_QUERY_KEY } from "../hooks/useTables.js";
 import { useApiClient } from "../hooks/useApiClient.js";
+import { useFocusAfter } from "../hooks/useFocusAfter.js";
 import { useVenueFormat } from "../hooks/useVenueFormat.js";
 import { ChipBeside } from "../resource-identity/ChipBeside.js";
 import { identityProps } from "../resource-identity/identity-props.js";
@@ -81,6 +82,12 @@ export function FloorPlansPage() {
   const api = useApiClient();
   const queryClient = useQueryClient();
   const [showNewDialog, setShowNewDialog] = useState(false);
+  // ⌘K "New floor plan" lands here as `?new=true`; closing the form strips it, so Back or a
+  // reload does not open it again.
+  const [searchParams, setSearchParams] = useSearchParams();
+  const openedFromLink = searchParams.get("new") === "true";
+  const newButtonRef = useRef<HTMLButtonElement>(null);
+  const { focusAfter } = useFocusAfter();
   const [liveMessage, setLiveMessage] = useState("");
   const [actionFailure, setActionFailure] = useState<ActionFailure | null>(null);
   const [pendingDelete, setPendingDelete] = useState<FloorPlan | null>(null);
@@ -157,10 +164,28 @@ export function FloorPlansPage() {
 
   const handleCreated = useCallback(
     (floorPlan: FloorPlan) => {
-      navigate(availabilityPath({ view: "floorPlans", floorPlanId: floorPlan.id }));
+      const editor = availabilityPath({ view: "floorPlans", floorPlanId: floorPlan.id });
+      // The link that opened the form gives way to the new plan, so Back never reopens it.
+      if (openedFromLink) navigate(editor, { replace: true });
+      else navigate(editor);
     },
-    [navigate]
+    [navigate, openedFromLink]
   );
+
+  const closeNewDialog = () => {
+    setShowNewDialog(false);
+    if (!openedFromLink) return;
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        next.delete("new");
+        return next;
+      },
+      { replace: true }
+    );
+    // Opened by a link, the dialog has no button to give focus back to.
+    if (newButtonRef.current) focusAfter({ kind: "element", element: newButtonRef.current });
+  };
 
   if (isLoading && floorPlans.length === 0) {
     return <FloorPlansLoadingSkeleton />;
@@ -178,6 +203,7 @@ export function FloorPlansPage() {
         description={t("floorPlan.list.description")}
         aside={
           <Button
+            ref={newButtonRef}
             variant="primary"
             onClick={() => setShowNewDialog(true)}
             disabled={!selectedVenueId}
@@ -188,12 +214,12 @@ export function FloorPlansPage() {
       />
 
       <div data-testid="primary-content">
-        {showNewDialog && selectedVenueId && (
+        {(showNewDialog || openedFromLink) && selectedVenueId && (
           <NewFloorPlanDialog
             venueId={selectedVenueId}
             onCreate={handleCreate}
             onCreated={handleCreated}
-            onClose={() => setShowNewDialog(false)}
+            onClose={closeNewDialog}
           />
         )}
 

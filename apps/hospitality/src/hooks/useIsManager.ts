@@ -29,3 +29,13 @@ export function useManagerAccess(): ManagerAccess {
 export function useIsManager(): boolean {
   return useManagerAccess().isManager;
 }
+
+/**
+ * True once the viewer is known not to be a Manager at the selected venue. Unlike
+ * `!useIsManager()` it stays false while the role loads, so a Manager never sees a
+ * Host's wording flash by.
+ */
+export function useIsHost(): boolean {
+  const { isManager, isPending } = useManagerAccess();
+  return !isManager && !isPending;
+}

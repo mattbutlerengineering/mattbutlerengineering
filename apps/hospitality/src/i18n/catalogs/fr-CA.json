@@ -705,6 +705,7 @@
     "ctrlKey": "Ctrl"
   },
   "floorPlan": {
+    "askManager": "Demandez à un gérant de configurer un plan de salle avec des tables.",
     "proposal": {
       "title": "Changements proposés",
       "summary": "Ajoutées : {{added}} · Retirées : {{removed}} · Modifiées : {{changed}}",

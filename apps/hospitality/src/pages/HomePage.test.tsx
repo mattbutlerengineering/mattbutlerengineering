@@ -344,6 +344,18 @@ describe("HomePage", () => {
       </MemoryRouter>
     );
 
+  it.each([
+    ["manager", true],
+    ["host", false],
+  ] as const)("a %s is offered the floor plans: %s (#14937)", (viewerRole, offered) => {
+    vi.mocked(useVenueTeam).mockReturnValue({
+      ...vi.mocked(useVenueTeam)(),
+      data: { viewerRole } as any,
+    });
+    renderPage();
+    expect(screen.queryByRole("button", { name: "View Floor Plan" }) !== null).toBe(offered);
+  });
+
   it("renders the dashboard page header with user name", () => {
     renderPage();
     expect(screen.getByText("Dashboard")).toBeDefined();

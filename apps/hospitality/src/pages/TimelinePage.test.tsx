@@ -21,6 +21,8 @@ import type { Reservation, Table } from "@mbe/types";
 import React from "react";
 
 vi.mock("../contexts/VenueContext.js", () => ({ useVenue: vi.fn() }));
+const role = vi.hoisted(() => ({ isManager: true }));
+vi.mock("../hooks/useIsManager.js", () => ({ useIsHost: () => !role.isManager }));
 vi.mock("../hooks/useSSESync.js", () => ({
   useSSEStatus: vi.fn(),
   useSSESync: vi.fn(() => ({ reconnect: vi.fn() })),
@@ -2025,6 +2027,22 @@ describe("TimelinePage", () => {
       });
       expect(screen.getByText("Set up a floor plan and the grid fills in.")).toBeDefined();
       expect(screen.queryByTestId("timeline-grid")).toBeNull();
+    });
+
+    it("tells a host to ask a manager instead of linking to the managers' page (#14937)", async () => {
+      vi.mocked(useTimelineData).mockReturnValue(
+        makeTimelineData({ reservations: [], tables: [] })
+      );
+      role.isManager = false;
+      try {
+        renderPage();
+        expect(
+          await screen.findByText("Ask a manager to set up a floor plan with tables.")
+        ).toBeDefined();
+      } finally {
+        role.isManager = true;
+      }
+      expect(screen.queryByRole("link", { name: "Floor Plan" })).toBeNull();
     });
 
     it("links the empty-state hint to the Floor Plan page instead of leaving it as inert text", async () => {

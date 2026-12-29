@@ -21,6 +21,7 @@ import { useSeatReservation } from "../hooks/useSeatReservation.js";
 import { SETTLE_AFTER_RESTORE, useFocusAfter } from "../hooks/useFocusAfter.js";
 import { useVenueFormat } from "../hooks/useVenueFormat.js";
 import { describeApiError } from "../lib/describe-api-error.js";
+import { useIsHost } from "../hooks/useIsManager.js";
 import { useStaffTonight } from "../hooks/useStaffTonight.js";
 import { venueDate } from "../utils/service-day.js";
 import { usePausedTableIds } from "../hooks/usePausedTableIds.js";
@@ -120,6 +121,8 @@ function activeReservationForTable(
 export function HostStandPage() {
   const { t } = useTranslation();
   const { selectedVenueId, selectedVenue } = useVenue();
+  // Floor plans are managers' pages, so a host is told whom to ask instead.
+  const isHost = useIsHost();
   const fmt = useVenueFormat();
   const now = useMinuteClock();
   // The service day trails the calendar date after midnight; the calendar date stands in until
@@ -695,11 +698,15 @@ export function HostStandPage() {
               tables.data && (
                 <EmptyState
                   heading={t("hostStand.noPlan.heading")}
-                  description={t("hostStand.noPlan.description")}
+                  description={
+                    isHost ? t("floorPlan.askManager") : t("hostStand.noPlan.description")
+                  }
                   action={
-                    <Link to="/floor-plans" className={styles.link}>
-                      {t("hostStand.noPlan.action")}
-                    </Link>
+                    isHost ? undefined : (
+                      <Link to="/floor-plans" className={styles.link}>
+                        {t("hostStand.noPlan.action")}
+                      </Link>
+                    )
                   }
                 />
               )
