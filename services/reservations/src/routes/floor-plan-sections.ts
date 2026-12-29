@@ -40,6 +40,7 @@ export const floorPlanSectionRoutes: FastifyPluginAsync = async (fastify) => {
       if (!section) {
         return reply.code(404).send(createProblemDetails(404, "Not Found", FLOOR_PLAN_NOT_FOUND));
       }
+      fastify.reservationEvents.emitFloorPlanChanged(venueId);
       return reply.code(201).send({ data: section });
     }),
   });
@@ -56,6 +57,7 @@ export const floorPlanSectionRoutes: FastifyPluginAsync = async (fastify) => {
       if (!sections) {
         return reply.code(404).send(createProblemDetails(404, "Not Found", SECTION_NOT_FOUND));
       }
+      fastify.reservationEvents.emitFloorPlanChanged(venueId);
       return { data: sections };
     }),
   });
@@ -72,6 +74,7 @@ export const floorPlanSectionRoutes: FastifyPluginAsync = async (fastify) => {
       if (!section) {
         return reply.code(404).send(createProblemDetails(404, "Not Found", SECTION_NOT_FOUND));
       }
+      fastify.reservationEvents.emitFloorPlanChanged(venueId);
       return { data: section };
     }),
   });

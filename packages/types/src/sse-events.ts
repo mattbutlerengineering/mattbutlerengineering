@@ -56,7 +56,7 @@ export interface WaitlistChangedEventData {
   venueId: string;
 }
 
-/** The venue whose tables or floor plans changed. Clients refetch what they show. */
+/** The venue whose tables, floor plans or sections changed. Clients refetch what they show. */
 export interface FloorPlanChangedEventData {
   venueId: string;
 }
@@ -98,6 +98,7 @@ export type SseQueryKey =
   | "tables"
   | "floorPlans"
   | "floorPlan"
+  | "floorPlanSections"
   | "lapsingGuests"
   | "activity"
   | "waitlist"
@@ -112,17 +113,19 @@ export interface SseEventDefinition {
 export const SSE_EVENT_CATALOG = {
   // A walk-in is created already at its table (#14362). The quoted waits are worked out from the bookings and the tables (#14358).
   "reservation:created": { invalidates: ["reservations", "tables", "activity", "waitlist"] },
-  "reservation:updated": { invalidates: ["reservations", "activity", "waitlist"] },
+  // A booking moved to or from today takes its deposit along (#14961).
+  "reservation:updated": { invalidates: ["reservations", "activity", "waitlist", "deposits"] },
   // Cancelling one table of an event moves its deposit to another (#14702).
   "reservation:cancelled": { invalidates: ["reservations", "activity", "waitlist", "deposits"] },
   "hold:created": { invalidates: [] },
   "hold:released": { invalidates: [] },
-  "hold:confirmed": { invalidates: ["reservations", "activity"] },
+  // An online booking: it changes the quoted waits and may carry a deposit (#14961).
+  "hold:confirmed": { invalidates: ["reservations", "activity", "waitlist", "deposits"] },
   // Clearing a table marks its party as gone on the bookings list (#14357).
   "table:updated": { invalidates: ["tables", "reservations", "activity", "waitlist"] },
   "floor-plan:created": { invalidates: ["floorPlans"] },
   // The editor reads one plan under its own key, apart from the list (#14886).
-  "floor-plan:changed": { invalidates: ["floorPlans", "floorPlan", "tables"] },
+  "floor-plan:changed": { invalidates: ["floorPlans", "floorPlan", "floorPlanSections", "tables"] },
   "guest:lapsing": { invalidates: ["lapsingGuests"] },
   "table-status:changed": { invalidates: [] },
   // Timeline bars read reservations; the floor plan reads tables + reservations.

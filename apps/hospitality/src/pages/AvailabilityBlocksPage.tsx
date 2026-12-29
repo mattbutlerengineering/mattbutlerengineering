@@ -201,6 +201,8 @@ export function AvailabilityBlocksPage() {
   const previewImpact = usePreviewClosureImpactV2();
   const createClosure = useCreateClosureV2();
   const reopenClosure = useReopenClosureV2();
+  // The version the last inline save left, which the reloaded config can lag behind.
+  const [inlineSaved, setInlineSaved] = useState<{ venueId: string; version: number } | null>(null);
   const retryRefunds = useRetryClosureRefunds();
 
   const [draft, setDraft] = useState<BlockDraft | null>(null);
@@ -302,6 +304,12 @@ export function AvailabilityBlocksPage() {
   // A form being saved cannot be cancelled any more (ADR-057 rule 4). Saving starts with the
   // preview, which goes straight on to the save when no booking is affected.
   const savingNow = previewImpact.isPending || createClosure.isPending || undefined;
+  // One tap, one save: a repeat would be refused as out of date after the first one worked. That
+  // holds until the list on screen has caught up with the save.
+  const listBehindSave =
+    inlineSaved?.venueId === scope.venueId && (v2?.version ?? 0) < (inlineSaved?.version ?? 0);
+  const inlineSavingNow =
+    saveConfig.isPending || reopenClosure.isPending || listBehindSave || undefined;
 
   const commitBlock = async (
     block: AvailabilityBlock,
@@ -413,17 +421,18 @@ export function AvailabilityBlocksPage() {
   };
 
   const handleToggleExcludedDate = async (block: AvailabilityBlock, date: string) => {
-    if (!scope.venueId || !v2 || !date) return;
+    if (inlineSavingNow || !scope.venueId || !v2 || !date) return;
     const updated = toggleExcludedDate(block, date);
     clearError();
     try {
-      await saveConfig.mutateAsync({
+      const { version } = await saveConfig.mutateAsync({
         venueId: scope.venueId,
         body: {
           expectedVersion: v2.version,
           changes: { upsert: { availabilityBlocks: [updated] }, remove: {} },
         },
       });
+      setInlineSaved({ venueId: scope.venueId, version });
       setSkipDateInputs((prev) => ({ ...prev, [block.id]: "" }));
       toast({ title: t("availabilityV2.blocks.saved"), variant: "success" });
     } catch (err) {
@@ -461,15 +470,16 @@ export function AvailabilityBlocksPage() {
   };
 
   const handleLiftBlock = async (block: AvailabilityBlock) => {
-    if (!scope.venueId) return;
+    if (inlineSavingNow || !scope.venueId) return;
     clearError();
     try {
-      await reopenClosure.mutateAsync({
+      const { version } = await reopenClosure.mutateAsync({
         venueId: scope.venueId,
         ruleId: block.id,
         tellCancelledGuests: false,
         seen: { kind: "block", block },
       });
+      setInlineSaved({ venueId: scope.venueId, version });
       toast({ title: t("availabilityV2.blocks.saved"), variant: "success" });
     } catch (err) {
       setErrorKind("save");
@@ -580,7 +590,12 @@ export function AvailabilityBlocksPage() {
       {activePause && (
         <Alert variant="warning" title={t("availabilityV2.blocks.pauseActive")}>
           {scope.isManager && (
-            <Button variant="secondary" size="sm" onClick={() => void handleLiftBlock(activePause)}>
+            <Button
+              variant="secondary"
+              size="sm"
+              aria-disabled={inlineSavingNow}
+              onClick={() => void handleLiftBlock(activePause)}
+            >
               {t("availabilityV2.blocks.resumePause")}
             </Button>
           )}
@@ -640,6 +655,7 @@ export function AvailabilityBlocksPage() {
                           variant="secondary"
                           size="sm"
                           disabled={!skipDateInputs[block.id]}
+                          aria-disabled={inlineSavingNow}
                           onClick={() => handleSkipDate(block, skipDateInputs[block.id] ?? "")}
                         >
                           {t("availabilityV2.blocks.skipDate")}
@@ -655,6 +671,7 @@ export function AvailabilityBlocksPage() {
                               key={d}
                               variant="secondary"
                               size="sm"
+                              aria-disabled={inlineSavingNow}
                               onClick={() => void handleToggleExcludedDate(block, d)}
                             >
                               {t("availabilityV2.blocks.restoreDate")} {ruleDate(d, format)}

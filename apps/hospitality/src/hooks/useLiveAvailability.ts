@@ -1,10 +1,20 @@
 import { useEffect, useRef } from "react";
 import { useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { AVAILABILITY_CONFIG_QUERY_KEY, AVAILABILITY_DAYS_QUERY_KEY } from "./useAvailability.js";
+import { OPEN_TIMES_QUERY_KEY } from "./useOpenTimes.js";
+import { STAFF_BOOKING_CHECK_QUERY_KEY } from "./useStaffBookingCheck.js";
 import { useSSEEventListener, useSSEStatus } from "./useSSESync.js";
 
+/** The config and day summaries, and what the new-booking form works out from them. */
+const AVAILABILITY_READ_KEYS = [
+  AVAILABILITY_CONFIG_QUERY_KEY,
+  AVAILABILITY_DAYS_QUERY_KEY,
+  OPEN_TIMES_QUERY_KEY,
+  STAFF_BOOKING_CHECK_QUERY_KEY,
+];
+
 function rereadAvailability(client: QueryClient, options?: { cancelRefetch: boolean }) {
-  for (const key of [AVAILABILITY_CONFIG_QUERY_KEY, AVAILABILITY_DAYS_QUERY_KEY]) {
+  for (const key of AVAILABILITY_READ_KEYS) {
     void client.invalidateQueries({ queryKey: [key] }, options);
   }
 }

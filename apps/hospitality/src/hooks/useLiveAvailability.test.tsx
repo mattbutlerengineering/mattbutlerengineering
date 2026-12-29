@@ -20,6 +20,9 @@ import { useLiveAvailability } from "./useLiveAvailability.js";
 const REREAD = [
   { queryKey: [AVAILABILITY_CONFIG_QUERY_KEY] },
   { queryKey: [AVAILABILITY_DAYS_QUERY_KEY] },
+  // The new-booking form's open times and its check of the chosen table (#14966).
+  { queryKey: ["staffOpenTimes"] },
+  { queryKey: ["staffBookingCheck"] },
 ];
 
 describe("useLiveAvailability (#14959)", () => {

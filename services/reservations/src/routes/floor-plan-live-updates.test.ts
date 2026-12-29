@@ -15,6 +15,7 @@ vi.mock("../services/floor-plan-proposal.js", () => ({
 import { floorPlanProposalService } from "../services/floor-plan-proposal.js";
 
 const table = { id: "table-1", name: "T1", venueId: "venue-1" };
+const section = { id: "sec-1", floorPlanId: "plan-1", name: "Patio" };
 const plan = { id: "plan-1", name: "Main", venueId: "venue-1" };
 
 const tableService = {
@@ -36,7 +37,13 @@ const floorPlanService = {
   removeTableFromFloorPlan: vi.fn(),
 };
 
-const floorPlanSectionService = { delete: vi.fn(), assignTables: vi.fn() };
+const floorPlanSectionService = {
+  create: vi.fn(),
+  update: vi.fn(),
+  reorder: vi.fn(),
+  delete: vi.fn(),
+  assignTables: vi.fn(),
+};
 
 const TABLES = "/api/v1/tables";
 const PLANS = "/api/v1/floor-plans";
@@ -63,6 +70,19 @@ const WRITES: Write[] = [
   ["a table put on a plan", "POST", `${PLANS}/tables/table-1/assign`, { floorPlanId: "plan-1" }],
   ["a table taken off a plan", "POST", `${PLANS}/tables/table-1/remove`],
   ["an applied proposal", "POST", `${PLANS}/plan-1/proposal`, rows],
+  [
+    "a new section",
+    "POST",
+    `${SECTIONS}?venueId=venue-1`,
+    { floorPlanId: "plan-1", name: "Patio" },
+  ],
+  ["a renamed section", "PATCH", `${SECTIONS}/sec-1?venueId=venue-1`, { name: "Patio" }],
+  [
+    "reordered sections",
+    "PUT",
+    `${SECTIONS}/order?venueId=venue-1`,
+    { floorPlanId: "plan-1", ids: ["sec-1"] },
+  ],
   ["a deleted section", "DELETE", `${SECTIONS}/sec-1?venueId=venue-1`],
   ["a section's tables", "PUT", `${SECTIONS}/sec-1/tables?venueId=venue-1`, { tableIds: [] }],
 ];
@@ -98,6 +118,9 @@ describe("live updates for table and floor plan writes (#14886)", () => {
     tableService.update.mockResolvedValue(table);
     tableService.delete.mockResolvedValue(true);
     floorPlanService.getById.mockResolvedValue(plan);
+    floorPlanSectionService.create.mockResolvedValue(section);
+    floorPlanSectionService.update.mockResolvedValue(section);
+    floorPlanSectionService.reorder.mockResolvedValue([section]);
     floorPlanSectionService.delete.mockResolvedValue(true);
     floorPlanSectionService.assignTables.mockResolvedValue([]);
     floorPlanService.create.mockResolvedValue(plan);
