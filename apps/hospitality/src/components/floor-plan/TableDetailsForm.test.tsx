@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { Table, UpdateTableRequest } from "@mbe/types";
 import { TableDetailsForm } from "./TableDetailsForm.js";
@@ -156,6 +156,22 @@ describe("TableDetailsForm", () => {
         expect(nameField().value).toBe("Mine");
         await user.click(screen.getByRole("button", { name: "Save Table" }));
         await waitFor(() => expect(onSave).toHaveBeenCalledWith("table-a", { name: "Mine" }));
+      });
+
+      it("keeps a saved edit when an older row lands during the save", async () => {
+        let finish = () => {};
+        onSave.mockReturnValue(new Promise<void>((resolve) => (finish = resolve)));
+        const user = userEvent.setup();
+        const { rerender } = render(formFor(TABLE));
+        await user.clear(nameField());
+        await user.type(nameField(), "Mine");
+        await user.click(screen.getByRole("button", { name: "Save Table" }));
+        await waitFor(() => expect(onSave).toHaveBeenCalled());
+        rerender(formFor({ ...TABLE, capacity: 8 }));
+        await act(async () => finish());
+        expect(nameField().value).toBe("Mine");
+        rerender(formFor({ ...TABLE, name: "Mine", capacity: 8 }));
+        expect(screen.getByLabelText("Capacity")).toHaveValue(8);
       });
 
       it("keeps a saved edit on screen until the table is read again", async () => {

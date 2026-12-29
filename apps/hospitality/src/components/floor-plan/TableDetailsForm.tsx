@@ -100,7 +100,9 @@ export function TableDetailsForm({
   const seedKey = JSON.stringify(seeded);
   // The table values already taken over: right after a save the table is still the old one.
   const followedKeyRef = useRef(seedKey);
+  const latestKeyRef = useRef(seedKey);
   useEffect(() => {
+    latestKeyRef.current = seedKey;
     if (hasChanges || isSubmitting || seedKey === followedKeyRef.current) return;
     followedKeyRef.current = seedKey;
     const next = JSON.parse(seedKey) as TableDetailsFormValues;
@@ -129,7 +131,7 @@ export function TableDetailsForm({
     setSubmitError(null);
     try {
       await onSave(table.id, changes);
-      followedKeyRef.current = seedKey;
+      followedKeyRef.current = latestKeyRef.current;
       setInitial(current);
       reset(current);
     } catch (err) {
