@@ -109,6 +109,8 @@ export function AvailabilitySchedulesPage() {
 
   const configQuery = useAvailabilityConfigV2({ venueId: scope.venueId });
   const saveConfig = useSaveAvailabilityConfigV2();
+  // A button waiting for a save keeps focus: aria-disabled, with the press ignored (ADR-057).
+  const savingNow = saveConfig.isPending || undefined;
 
   const [unsaved, setUnsaved] = useState<{ venueId: string; edits: ServiceRowEdits } | null>(null);
   const edits = unsaved?.venueId === scope.venueId ? unsaved.edits : null;
@@ -444,8 +446,8 @@ export function AvailabilitySchedulesPage() {
             {edits ? (
               <Button
                 variant="primary"
-                disabled={saveConfig.isPending}
-                onClick={() => void handleSaveMatrix()}
+                aria-disabled={savingNow}
+                onClick={() => !savingNow && void handleSaveMatrix()}
               >
                 {t("availabilityV2.schedules.save")}
               </Button>
@@ -690,8 +692,8 @@ export function AvailabilitySchedulesPage() {
                         <Button
                           variant="secondary"
                           size="sm"
-                          disabled={saveConfig.isPending}
-                          onClick={() => void handleDuplicate(alt)}
+                          aria-disabled={savingNow}
+                          onClick={() => !savingNow && void handleDuplicate(alt)}
                         >
                           {t("availabilityV2.schedules.duplicate")}
                         </Button>
@@ -709,8 +711,9 @@ export function AvailabilitySchedulesPage() {
                         <Button
                           variant="secondary"
                           size="sm"
-                          disabled={refs.length > 0 || saveConfig.isPending}
-                          onClick={() => void handleDeleteAlternate(alt)}
+                          disabled={refs.length > 0}
+                          aria-disabled={savingNow}
+                          onClick={() => !savingNow && void handleDeleteAlternate(alt)}
                         >
                           {t("availabilityV2.schedules.delete")}
                         </Button>
@@ -820,8 +823,9 @@ export function AvailabilitySchedulesPage() {
               </Button>
               <Button
                 variant="primary"
-                disabled={!futureName.trim() || !futureStart || saveConfig.isPending}
-                onClick={() => void handleFutureTransition()}
+                disabled={!futureName.trim() || !futureStart}
+                aria-disabled={savingNow}
+                onClick={() => !savingNow && void handleFutureTransition()}
               >
                 {t("availabilityV2.schedules.futureConfirm")}
               </Button>
@@ -860,8 +864,9 @@ export function AvailabilitySchedulesPage() {
               </Button>
               <Button
                 variant="primary"
-                disabled={!newAltName.trim() || saveConfig.isPending}
-                onClick={() => void handleCreateAlternate()}
+                disabled={!newAltName.trim()}
+                aria-disabled={savingNow}
+                onClick={() => !savingNow && void handleCreateAlternate()}
               >
                 {t("availabilityV2.schedules.save")}
               </Button>

@@ -401,9 +401,17 @@ describe("AvailabilitySchedulesPage", () => {
   it("does not send a second save while one is running (#14947)", () => {
     saving.now = true;
     renderPage();
-    expect(screen.getByRole("button", { name: "Duplicate" })).toBeDisabled();
+    const press = (name: string) => {
+      const button = screen.getByRole("button", { name });
+      expect(button).toHaveAttribute("aria-disabled", "true");
+      // Still enabled for the browser, so a keyboard user keeps their place.
+      expect(button).toBeEnabled();
+      fireEvent.click(button);
+    };
+    press("Duplicate");
     fireEvent.click(screen.getByRole("button", { name: "Remove" }));
-    expect(screen.getByRole("button", { name: "Save changes" })).toBeDisabled();
+    press("Save changes");
+    expect(saveMutate).not.toHaveBeenCalled();
   });
 
   it("names a duplicate in the language staff use (#14947)", async () => {
