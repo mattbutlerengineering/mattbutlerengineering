@@ -312,6 +312,97 @@ test.describe("scroll position on navigation", () => {
     await expect(page.getByRole("heading", { level: 1 })).toBeInViewport();
   });
 
+  test("browser Back to /metrics restores the offset left before a header navigation", async ({
+    page,
+  }) => {
+    // Header links are full document loads. Back therefore reloads /metrics.
+    // The lazy fallback and the metrics fetch leave the document shorter than
+    // the saved offset, so the browser clamps restoration (live: 700 → 0 or
+    // 554). Delay the JSON so that short window is still open when restore
+    // would otherwise run.
+    await page.setViewportSize({ width: 1280, height: 800 });
+    const metricsFetchDelayMs = 700;
+    await page.route("**/metrics.json", async (route) => {
+      await new Promise((resolve) => setTimeout(resolve, metricsFetchDelayMs));
+      await route.continue();
+    });
+
+    await page.goto("/metrics");
+    await expect(page.getByRole("heading", { name: "Quality Metrics", level: 1 })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Current Level" })).toBeVisible();
+    await expect(page.locator("#main-content:not(:has([data-route-fallback]))")).toBeVisible();
+
+    const offset = await scrollTo(page, 700);
+    expect(offset).toBeGreaterThan(650);
+    const headingBefore = await page
+      .getByRole("heading", { name: "Quality Metrics", level: 1 })
+      .evaluate((el) => el.getBoundingClientRect().top);
+
+    await page
+      .getByRole("navigation", { name: "Global navigation" })
+      .getByRole("link", { name: "Home", exact: true })
+      .click();
+    await expect(page.getByText("This site ships itself.")).toBeVisible();
+
+    await page.goBack();
+    await expect(page).toHaveURL(/\/metrics$/);
+    await expect(page.getByRole("heading", { name: "Quality Metrics", level: 1 })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Current Level" })).toBeVisible();
+    await expect
+      .poll(() => page.evaluate(() => window.scrollY), { timeout: 5000 })
+      .toBeGreaterThan(650);
+    const restored = await page.evaluate(() => window.scrollY);
+    expect(Math.abs(restored - offset)).toBeLessThan(2);
+    const headingAfter = await page
+      .getByRole("heading", { name: "Quality Metrics", level: 1 })
+      .evaluate((el) => el.getBoundingClientRect().top);
+    expect(Math.abs(headingAfter - headingBefore)).toBeLessThan(2);
+  });
+
+  test("browser Back to / and /shipped still restores scroll after a header navigation", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+
+    await page.goto("/");
+    await expect(page.getByText("This site ships itself.")).toBeVisible();
+    const homeOffset = await scrollTo(page, 700);
+    expect(homeOffset).toBeGreaterThan(650);
+    await page
+      .getByRole("navigation", { name: "Global navigation" })
+      .getByRole("button", { name: "Engineering" })
+      .click();
+    await page
+      .getByRole("navigation", { name: "Global navigation" })
+      .getByRole("link", { name: "Shipped", exact: true })
+      .click();
+    await expect(page.getByRole("heading", { name: "Shipped by the factory" })).toBeVisible();
+    await page.goBack();
+    await expect(page).toHaveURL(/\/$/);
+    await expect(page.getByText("This site ships itself.")).toBeVisible();
+    await expect
+      .poll(() => page.evaluate(() => window.scrollY), { timeout: 5000 })
+      .toBeGreaterThan(650);
+    expect(Math.abs((await page.evaluate(() => window.scrollY)) - homeOffset)).toBeLessThan(2);
+
+    await page.goto("/shipped");
+    await expect(page.getByRole("heading", { name: "Shipped by the factory" })).toBeVisible();
+    const shippedOffset = await scrollTo(page, 700);
+    expect(shippedOffset).toBeGreaterThan(650);
+    await page
+      .getByRole("navigation", { name: "Global navigation" })
+      .getByRole("link", { name: "Home", exact: true })
+      .click();
+    await expect(page.getByText("This site ships itself.")).toBeVisible();
+    await page.goBack();
+    await expect(page).toHaveURL(/\/shipped$/);
+    await expect(page.getByRole("heading", { name: "Shipped by the factory" })).toBeVisible();
+    await expect
+      .poll(() => page.evaluate(() => window.scrollY), { timeout: 5000 })
+      .toBeGreaterThan(650);
+    expect(Math.abs((await page.evaluate(() => window.scrollY)) - shippedOffset)).toBeLessThan(2);
+  });
+
   test("engineering menu document loads open at the top", async ({ page }) => {
     // GlobalNav and the footer use full <a href> loads, not React Router
     // <Link>. A new document already starts at the top; this locks that.

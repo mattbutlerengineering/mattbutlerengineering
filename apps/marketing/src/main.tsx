@@ -16,6 +16,7 @@ import { registerServiceWorker } from "./utils/register-service-worker";
 import { initSentry, handleErrorBoundary } from "@mbe/sentry/react";
 import { QueryProvider } from "./providers/QueryProvider.js";
 import { App } from "./App";
+import { installHistoryScrollRestoration } from "./history-scroll-restoration.js";
 import { installPreloadErrorReload } from "./utils/preload-reload";
 
 initSentry({
@@ -51,13 +52,17 @@ function Root() {
 }
 
 export function mountApp(element: HTMLElement): () => void {
+  const stopHistoryScroll = installHistoryScrollRestoration();
   const root = createRoot(element);
   root.render(
     <StrictMode>
       <Root />
     </StrictMode>
   );
-  return () => root.unmount();
+  return () => {
+    stopHistoryScroll();
+    root.unmount();
+  };
 }
 
 // Inside the shell (ADR-084) the shell calls `mountApp`; a standalone page mounts itself.
