@@ -1422,9 +1422,10 @@ describe("FloorPlanEditorPage", () => {
       fireEvent.click(button); // mocked canvas moves the table to (200, 300)
     }
 
-    it("a failed save rolls back to the last saved positions", async () => {
+    it("a failed save keeps the moves, and Retry sends them again (#14884)", async () => {
       mockGetById.mockResolvedValue({ ...FLOOR_PLAN, tables: [TABLE_A] });
-      mockBulkUpdatePositions.mockRejectedValue(new Error("Connection refused"));
+      mockBulkUpdatePositions.mockRejectedValueOnce(new Error("Connection refused"));
+      mockBulkUpdatePositions.mockResolvedValueOnce(undefined);
       renderPage();
 
       await selectAndMove("table-a");
@@ -1433,7 +1434,13 @@ describe("FloorPlanEditorPage", () => {
       fireEvent.click(await screen.findByText("Save Changes"));
       await screen.findByText(ERROR_COPY.unknown.detail);
 
-      expect(positionOf(100, 200)).toBeDefined();
+      expect(positionOf(200, 300)).toBeDefined();
+      expect(screen.getByText("Save Changes")).toBeDefined();
+
+      fireEvent.click(screen.getByText("Retry"));
+      await waitFor(() => expect(mockBulkUpdatePositions).toHaveBeenCalledTimes(2));
+      expect(mockBulkUpdatePositions.mock.calls[1]).toEqual(mockBulkUpdatePositions.mock.calls[0]);
+      await waitFor(() => expect(screen.queryByText(ERROR_COPY.unknown.detail)).toBeNull());
     });
 
     it("keeps a move made while a save is in flight", async () => {
