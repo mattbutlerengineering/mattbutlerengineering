@@ -4,7 +4,7 @@
  * network and no env access here — providers are injected.
  */
 import { flatToTree } from "@json-render/react";
-import { catalog } from "../src/catalog.ts";
+import { catalog, validateSpec } from "../src/catalog.ts";
 
 /* ── Types ───────────────────────────────────── */
 
@@ -181,9 +181,9 @@ export function validateModelOutput(text: string): Validation {
   if (!Array.isArray(elements) || elements.length === 0) {
     return { ok: false, error: 'Expected {"elements":[...]} with at least one element.' };
   }
-  let result: ReturnType<typeof catalog.validate>;
+  let result: ReturnType<typeof validateSpec>;
   try {
-    result = catalog.validate(flatToTree(elements as Parameters<typeof flatToTree>[0]));
+    result = validateSpec(flatToTree(elements as Parameters<typeof flatToTree>[0]));
   } catch (err) {
     // Malformed elements (e.g. null entries) are an invalid spec, not a provider error.
     return {

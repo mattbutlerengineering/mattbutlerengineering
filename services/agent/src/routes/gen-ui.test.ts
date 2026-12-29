@@ -35,12 +35,12 @@ vi.mock("../services/gen-spend-ceiling.js", async (importActual) => {
 
 // The real validator: the route decides what is cacheable with it.
 vi.mock("@mbe/rialto-catalog/catalog", async (importActual) => {
-  const { catalog } = await importActual<typeof RialtoCatalog>();
+  const { validateSpec } = await importActual<typeof RialtoCatalog>();
   return {
     catalog: {
       prompt: vi.fn(() => "mock system prompt"),
-      validate: (spec: unknown) => catalog.validate(spec),
     },
+    validateSpec,
   };
 });
 

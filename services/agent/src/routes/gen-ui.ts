@@ -1,6 +1,6 @@
 /// <reference types="@fastify/rate-limit" />
 // Import directly from catalog (not index) to avoid pulling in registry.tsx (browser-only)
-import { catalog } from "@mbe/rialto-catalog/catalog";
+import { catalog, validateSpec } from "@mbe/rialto-catalog/catalog";
 import { VisibilityConditionStrictSchema } from "@json-render/core";
 import { tool } from "ai";
 import { z } from "zod";
@@ -103,7 +103,7 @@ function isCatalogValid(lines: readonly unknown[]): boolean {
   // The tree @json-render/react's flatToTree builds in the client.
   const childrenOf = (key: string) =>
     elements.filter((element) => element.parentKey === key).map((element) => element.key);
-  return catalog.validate({
+  return validateSpec({
     root: elements.filter((element) => !element.parentKey).at(-1)?.key ?? "",
     elements: Object.fromEntries(
       elements.map(({ key, type, props, visible }) => [
