@@ -184,6 +184,7 @@ export function MenuEditor({
         name={menu.name}
         slug={menu.slug}
         status={menu.status}
+        updatedAt={menu.updatedAt}
         onSave={(data) =>
           run(
             () => updateMenu.mutateAsync({ venueId, menuId, data }),
@@ -325,6 +326,7 @@ interface MenuDetailsFormProps {
   name: string;
   slug: string;
   status: MenuStatus;
+  updatedAt: string;
   /** Only what was edited here, so a colleague's change to the rest stays. */
   onSave: (changes: { name?: string; slug?: string; status?: MenuStatus }) => Promise<boolean>;
 }
@@ -334,11 +336,14 @@ function MenuDetailsForm(props: MenuDetailsFormProps) {
   const [name, setName] = useState(props.name);
   const [slug, setSlug] = useState(props.slug);
   const [status, setStatus] = useState<MenuStatus>(props.status);
-  // The saved values last seen. When they change, only the fields left alone follow them.
+  // What the server last had: from the newest reread, or from a save made since then.
   const [saved, setSaved] = useState({ name: props.name, slug: props.slug, status: props.status });
-  if (saved.name !== props.name || saved.slug !== props.slug || saved.status !== props.status) {
+  const [seenAt, setSeenAt] = useState(props.updatedAt);
+  // A newer menu came in: only the fields left alone follow it.
+  if (seenAt !== props.updatedAt) {
+    setSeenAt(props.updatedAt);
     setSaved({ name: props.name, slug: props.slug, status: props.status });
-    if (name === saved.name) setName(props.name);
+    if (name.trim() === saved.name) setName(props.name);
     if (slug === saved.slug) setSlug(props.slug);
     if (status === saved.status) setStatus(props.status);
   }
@@ -360,9 +365,14 @@ function MenuDetailsForm(props: MenuDetailsFormProps) {
         };
         if (Object.keys(changes).length === 0) return;
         savingRef.current = true;
-        void props.onSave(changes).finally(() => {
-          savingRef.current = false;
-        });
+        void props
+          .onSave(changes)
+          .then((ok) => {
+            if (ok) setSaved((current) => ({ ...current, ...changes }));
+          })
+          .finally(() => {
+            savingRef.current = false;
+          });
       }}
     >
       <Input
@@ -421,6 +431,7 @@ function SectionCard(props: SectionCardProps) {
   const { t } = useTranslation();
   const [renaming, setRenaming] = useState(false);
   const [name, setName] = useState(section.name);
+  const [renamedFrom, setRenamedFrom] = useState(section.name);
   const [savingRename, setSavingRename] = useState(false);
   const savingRenameRef = useRef(false);
   const itemDrag = useDragReorder(
@@ -446,6 +457,11 @@ function SectionCard(props: SectionCardProps) {
             onSubmit={(event) => {
               event.preventDefault();
               if (name.trim() === "" || savingRenameRef.current) return;
+              // Untouched: sending it would undo a colleague's rename made meanwhile.
+              if (name.trim() === renamedFrom) {
+                setRenaming(false);
+                return;
+              }
               savingRenameRef.current = true;
               setSavingRename(true);
               void props
@@ -515,6 +531,7 @@ function SectionCard(props: SectionCardProps) {
             onClick={() => {
               // Start from the live name, not a draft an earlier Cancel left behind.
               setName(section.name);
+              setRenamedFrom(section.name);
               setRenaming(true);
             }}
           >

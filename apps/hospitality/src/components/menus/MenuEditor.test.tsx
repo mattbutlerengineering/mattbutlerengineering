@@ -344,6 +344,57 @@ describe("MenuEditor", () => {
     expect(api.update).toHaveBeenCalledWith("v1", "m1", { name: "Dinner and drinks" });
   });
 
+  it("saves a menu detail changed back before the menu is reread (#14996)", async () => {
+    const user = userEvent.setup();
+    renderEditor();
+    const nameField = within(await screen.findByRole("form", { name: "Menu details" }));
+    const name = () => nameField.getByLabelText("Name");
+    const save = () => user.click(screen.getByRole("button", { name: "Save changes" }));
+    const savedAs = (value: string) => ({ ...menu, name: value });
+    let finishFirst: (value: unknown) => void = () => {};
+    let finishReread: (value: unknown) => void = () => {};
+    api.update.mockReturnValueOnce(new Promise((resolve) => (finishFirst = resolve)));
+    api.getById.mockReturnValueOnce(new Promise((resolve) => (finishReread = resolve)));
+
+    await user.type(name(), " and drinks");
+    await save();
+    // Back to the old name while the save is still out.
+    await user.clear(name());
+    await user.type(name(), "Dinner");
+    await act(async () => finishFirst(savedAs("Dinner and drinks")));
+    expect(name()).toHaveValue("Dinner");
+    await save();
+    expect(api.update).toHaveBeenLastCalledWith("v1", "m1", { name: "Dinner" });
+    expect(api.update).toHaveBeenCalledTimes(2);
+
+    // A reread that read the menu between the two saves does not undo the typing.
+    await act(async () => finishReread(savedAs("Dinner and drinks")));
+    expect(name()).toHaveValue("Dinner");
+  });
+
+  it("sends a menu detail again after a failed save (#14996)", async () => {
+    const user = userEvent.setup();
+    renderEditor();
+    api.update.mockRejectedValueOnce(new Error("offline"));
+    const details = within(await screen.findByRole("form", { name: "Menu details" }));
+    await user.type(details.getByLabelText("Name"), " and drinks");
+    await user.click(screen.getByRole("button", { name: "Save changes" }));
+    await screen.findByRole("alert");
+    await user.click(screen.getByRole("button", { name: "Save changes" }));
+    expect(api.update).toHaveBeenCalledTimes(2);
+    expect(api.update).toHaveBeenLastCalledWith("v1", "m1", { name: "Dinner and drinks" });
+  });
+
+  it("closes a section rename that changed nothing without saving", async () => {
+    const user = userEvent.setup();
+    renderEditor();
+    await user.click(await screen.findByRole("button", { name: "Rename Starters" }));
+    const form = screen.getByDisplayValue("Starters").closest("form") as HTMLElement;
+    await user.click(within(form).getByRole("button", { name: "Save changes" }));
+    expect(screen.queryByDisplayValue("Starters")).not.toBeInTheDocument();
+    expect(api.updateSection).not.toHaveBeenCalled();
+  });
+
   it("discards a half-typed dish edit on Cancel", async () => {
     const user = userEvent.setup();
     renderEditor();
@@ -616,6 +667,9 @@ describe("MenuEditor", () => {
     renderEditor();
 
     fireEvent.click(await screen.findByRole("button", { name: "Rename Starters" }));
+    const rename = () =>
+      fireEvent.change(screen.getByDisplayValue("Starters"), { target: { value: "Small plates" } });
+    rename();
     const saveButtons = screen.getAllByRole("button", { name: "Save changes" });
     const saveBtn = saveButtons[saveButtons.length - 1]!;
     act(() => {
@@ -636,6 +690,7 @@ describe("MenuEditor", () => {
     );
 
     fireEvent.click(screen.getByRole("button", { name: "Rename Starters" }));
+    rename();
     fireEvent.click(screen.getAllByRole("button", { name: "Save changes" }).at(-1)!);
     await waitFor(() => expect(api.updateSection).toHaveBeenCalledTimes(2));
   });
