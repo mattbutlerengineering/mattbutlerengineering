@@ -21,3 +21,10 @@ export function isSilentAuthError(error: unknown): boolean {
   const source = (error as { source?: unknown }).source;
   return typeof source === "string" && SILENT_SOURCES.has(source);
 }
+
+/** True when a silent renewal failed because its request never reached the provider. */
+export function isUnsentRenewal(error: unknown): boolean {
+  if (!isSilentAuthError(error)) return false;
+  const { source, innerError } = error as { source: string; innerError?: unknown };
+  return source !== "signoutSilent" && innerError instanceof TypeError;
+}

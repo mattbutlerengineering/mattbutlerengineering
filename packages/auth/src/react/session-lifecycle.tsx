@@ -1,8 +1,12 @@
 import { useEffect, useMemo, useState } from "react";
 import type { ReactNode } from "react";
 import { useAuth as useOIDCAuth } from "react-oidc-context";
+import { isUnsentRenewal } from "./auth-error.js";
 import { SessionLifecycleContext } from "./session-lifecycle-context.js";
 import type { SessionLifecycleState } from "./session-lifecycle-context.js";
+
+/** Pause before asking again when a renewal could not reach the provider. */
+const RENEWAL_RETRY_MS = 10_000;
 
 /**
  * Follows a sign-out made in another tab, and
@@ -12,7 +16,7 @@ import type { SessionLifecycleState } from "./session-lifecycle-context.js";
  * for why this signal exists.
  */
 export function SessionLifecycleProvider({ children }: { readonly children: ReactNode }) {
-  const { events, settings, removeUser } = useOIDCAuth();
+  const { events, settings, removeUser, signinSilent, user, error } = useOIDCAuth();
   const storedUserKey = settings && `oidc.user:${settings.authority}:${settings.client_id}`;
   const [expired, setExpired] = useState(false);
 
@@ -46,6 +50,15 @@ export function SessionLifecycleProvider({ children }: { readonly children: Reac
     window.addEventListener("storage", handleStorage);
     return () => window.removeEventListener("storage", handleStorage);
   }, [storedUserKey, removeUser]);
+
+  // oidc-client-ts retries a renewal only when it times out, so a network drop at that moment ended
+  // a session that was still good (#14752). A retry that fails sets a new error, which runs this again.
+  const signedIn = Boolean(user);
+  useEffect(() => {
+    if (!signedIn || !isUnsentRenewal(error)) return undefined;
+    const timer = window.setTimeout(() => void signinSilent(), RENEWAL_RETRY_MS);
+    return () => window.clearTimeout(timer);
+  }, [signedIn, error, signinSilent]);
 
   const value = useMemo<SessionLifecycleState>(() => ({ expired }), [expired]);
 

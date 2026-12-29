@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, act } from "@testing-library/react";
 import "@testing-library/jest-dom/vitest";
 
@@ -160,5 +160,80 @@ describe("SessionLifecycleProvider when another tab signs out (#14661)", () => {
     unmount();
     removedElsewhere(KEY);
     expect(removeUser).not.toHaveBeenCalled();
+  });
+});
+
+describe("a renewal that could not reach the provider", () => {
+  const signedIn = { access_token: "token" };
+  const networkError = () => ({
+    source: "renewSilent",
+    message: "Failed to fetch",
+    innerError: new TypeError("Failed to fetch"),
+  });
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.useFakeTimers();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  const show = (state: object) => {
+    const signinSilent = vi.fn();
+    const at = (next: object) => {
+      mockUseAuth.mockReturnValue({ signinSilent, ...next });
+      return (
+        <SessionLifecycleProvider>
+          <Probe />
+        </SessionLifecycleProvider>
+      );
+    };
+    const view = render(at(state));
+    return { signinSilent, update: (next: object) => view.rerender(at(next)), view };
+  };
+
+  const wait = () => act(() => vi.advanceTimersByTimeAsync(60_000));
+
+  it("is tried again, once per failure, until it works", async () => {
+    const { signinSilent, update } = show({ user: signedIn, error: networkError() });
+    expect(signinSilent).not.toHaveBeenCalled();
+    await wait();
+    expect(signinSilent).toHaveBeenCalledTimes(1);
+
+    update({ user: signedIn, error: { ...networkError(), source: "signinSilent" } });
+    await wait();
+    expect(signinSilent).toHaveBeenCalledTimes(2);
+
+    update({ user: signedIn, error: undefined });
+    await wait();
+    expect(signinSilent).toHaveBeenCalledTimes(2);
+  });
+
+  it.each([
+    ["the provider refused", { source: "renewSilent", innerError: new Error("invalid_grant") }],
+    ["an interactive sign-in failed", { ...networkError(), source: "signinRedirect" }],
+    ["a background sign-out failed", { ...networkError(), source: "signoutSilent" }],
+  ])("is left alone when %s", async (_name, error) => {
+    const { signinSilent } = show({ user: signedIn, error });
+
+    await wait();
+
+    expect(signinSilent).not.toHaveBeenCalled();
+  });
+
+  it("is not tried again after signing out or leaving", async () => {
+    const error = networkError();
+    const signedOut = show({ user: signedIn, error });
+    signedOut.update({ user: null, error });
+    await wait();
+    expect(signedOut.signinSilent).not.toHaveBeenCalled();
+    signedOut.view.unmount();
+
+    const left = show({ user: signedIn, error });
+    left.view.unmount();
+    await wait();
+    expect(left.signinSilent).not.toHaveBeenCalled();
   });
 });
