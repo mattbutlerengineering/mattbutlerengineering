@@ -1,5 +1,5 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { RialtoProvider, ToastProvider } from "@mattbutlerengineering/rialto";
 import type { AvailabilityConfigV2State } from "@mbe/types";
@@ -8,10 +8,11 @@ const saveMutate = vi.fn();
 const previewMutate = vi.fn();
 const useConfigV2 = vi.fn();
 const scopeVenue = vi.hoisted(() => ({ id: "venue-1" }));
+const saving = vi.hoisted(() => ({ now: false }));
 
 vi.mock("../hooks/useAvailabilityV2.js", () => ({
   useAvailabilityConfigV2: () => useConfigV2(),
-  useSaveAvailabilityConfigV2: () => ({ mutateAsync: saveMutate, isPending: false }),
+  useSaveAvailabilityConfigV2: () => ({ mutateAsync: saveMutate, isPending: saving.now }),
   usePreviewAvailabilityV2: () => ({ mutateAsync: previewMutate, isPending: false }),
 }));
 
@@ -49,6 +50,8 @@ vi.mock("../hooks/useFocusAfter.js", () => ({
   useFocusAfter: () => ({ focusAfter: vi.fn() }),
 }));
 
+import { localeRuntime } from "../i18n/runtime.js";
+import esMX from "../i18n/catalogs/es-MX.json";
 import { AvailabilitySchedulesPage } from "./AvailabilitySchedulesPage.js";
 
 async function chooseTime(label: string, time: string) {
@@ -106,17 +109,16 @@ const BASE_V2: AvailabilityConfigV2State = {
   },
 };
 
-function renderPage(initialEntry = "/availability/schedules") {
-  return render(
-    <RialtoProvider>
-      <ToastProvider>
-        <MemoryRouter initialEntries={[initialEntry]}>
-          <AvailabilitySchedulesPage />
-        </MemoryRouter>
-      </ToastProvider>
-    </RialtoProvider>
-  );
-}
+const page = (initialEntry = "/availability/schedules") => (
+  <RialtoProvider>
+    <ToastProvider>
+      <MemoryRouter initialEntries={[initialEntry]}>
+        <AvailabilitySchedulesPage />
+      </MemoryRouter>
+    </ToastProvider>
+  </RialtoProvider>
+);
+const renderPage = (initialEntry?: string) => render(page(initialEntry));
 
 describe("AvailabilitySchedulesPage", () => {
   beforeAll(() => {
@@ -124,6 +126,7 @@ describe("AvailabilitySchedulesPage", () => {
   });
   beforeEach(() => {
     scopeVenue.id = "venue-1";
+    saving.now = false;
     saveMutate.mockReset().mockResolvedValue({ version: 4, changeId: "chg-1" });
     previewMutate.mockReset().mockResolvedValue({
       focusDate: "2027-05-01",
@@ -293,6 +296,20 @@ describe("AvailabilitySchedulesPage", () => {
       });
     });
 
+    // The save would replace the week they were made on.
+    it("takes no changes while a save is running", () => {
+      const { rerender } = renderPage();
+      saving.now = true;
+      rerender(page());
+      for (const name of ["Edit", "Remove", "Add"]) {
+        const button = screen.getAllByRole("button", { name })[0]!;
+        expect(button).toHaveAttribute("aria-disabled", "true");
+        fireEvent.click(button);
+      }
+      expect(screen.queryByRole("dialog")).toBeNull();
+      expect(screen.getByRole("button", { name: "Remove" })).toBeInTheDocument();
+    });
+
     it("leaves them behind when the venue is switched", () => {
       renderPage();
       removeDinner();
@@ -332,6 +349,114 @@ describe("AvailabilitySchedulesPage", () => {
     expect(screen.getByRole("alert")).toHaveTextContent("Backend unavailable.");
     fireEvent.click(screen.getByRole("button", { name: "Retry" }));
     expect(refetch).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps fixed seating times when another part of the day is edited (#14946)", async () => {
+    const seating = { version: 1 as const, fixed: [1050, 1200] };
+    const dinner = { ...BASE_V2.config.weeklyScheduleServices[0]!, seating };
+    useConfigV2.mockReturnValue({
+      data: { ...BASE_V2, config: { ...BASE_V2.config, weeklyScheduleServices: [dinner] } },
+      isLoading: false,
+      error: null,
+      refetch: vi.fn(),
+    });
+    renderPage();
+    fireEvent.click(screen.getAllByRole("button", { name: "Edit" })[0]!);
+    expect(screen.getByText("Fixed seating times: 17:30 and 20:00")).toBeInTheDocument();
+    expect(screen.queryByLabelText("Interval (min)")).toBeNull();
+    fireEvent.click(screen.getByRole("checkbox", { name: "Phone" }));
+    fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
+
+    await waitFor(() => expect(saveMutate).toHaveBeenCalledTimes(1));
+    expect(saveMutate.mock.calls[0]?.[0]?.body.changes.upsert.weeklyScheduleServices).toEqual([
+      expect.objectContaining({ seating, bookingTypes: ["online"] }),
+    ]);
+  });
+
+  it("keeps the open form when a refresh fails (#14947)", () => {
+    const refetch = vi.fn();
+    const { rerender } = renderPage();
+    fireEvent.click(screen.getByRole("button", { name: "New alternate schedule" }));
+    fireEvent.change(screen.getByLabelText("Schedule name"), { target: { value: "Patio" } });
+    useConfigV2.mockReturnValue({
+      data: BASE_V2,
+      isLoading: false,
+      error: { problemDetails: { detail: "Backend unavailable." } },
+      refetch,
+    });
+    rerender(page());
+
+    expect(screen.getByLabelText("Schedule name")).toHaveValue("Patio");
+    expect(screen.getByText("Couldn't refresh")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    expect(refetch).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ["New alternate schedule", "Save changes"],
+    ["Apply starting on a date…", "Schedule change"],
+  ])("says inside the form why %s was refused (#14947)", async (open, save) => {
+    saveMutate.mockRejectedValue({ problemDetails: { detail: "Version mismatch on save." } });
+    renderPage();
+    fireEvent.click(screen.getByRole("button", { name: open }));
+    fireEvent.change(screen.getByLabelText("Schedule name"), { target: { value: "Patio" } });
+    fireEvent.click(screen.getByRole("button", { name: save }));
+
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("Version mismatch on save.");
+    expect(screen.getByRole("dialog")).toContainElement(alert);
+    // A form opened again starts without the old refusal.
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    fireEvent.click(screen.getByRole("button", { name: open }));
+    expect(screen.queryByText("Version mismatch on save.")).toBeNull();
+  });
+
+  it("does not send a second save while one is running (#14947)", () => {
+    const { rerender } = renderPage();
+    fireEvent.click(screen.getByRole("button", { name: "Remove" }));
+    saving.now = true;
+    rerender(page());
+    const press = (name: string) => {
+      const button = screen.getByRole("button", { name });
+      expect(button).toHaveAttribute("aria-disabled", "true");
+      // Still enabled for the browser, so a keyboard user keeps their place.
+      expect(button).toBeEnabled();
+      fireEvent.click(button);
+    };
+    press("Duplicate");
+    press("Save changes");
+    expect(saveMutate).not.toHaveBeenCalled();
+  });
+
+  it.each(["New alternate schedule", "Apply starting on a date…"])(
+    "keeps the %s form open while its save runs",
+    (open) => {
+      saving.now = true;
+      renderPage();
+      fireEvent.click(screen.getByRole("button", { name: open }));
+      const cancel = screen.getByRole("button", { name: "Cancel" });
+      expect(cancel).toHaveAttribute("aria-disabled", "true");
+      fireEvent.click(cancel);
+      fireEvent.keyDown(document, { key: "Escape" });
+      expect(screen.getByLabelText("Schedule name")).toBeInTheDocument();
+    }
+  );
+
+  it("names a duplicate in the language staff use (#14947)", async () => {
+    localeRuntime.i18n.addResourceBundle("es-MX", "translation", esMX, true, true);
+    const { unmount } = renderPage();
+    await act(() => localeRuntime.i18n.changeLanguage("es-MX"));
+    try {
+      fireEvent.click(screen.getByRole("button", { name: "Duplicar" }));
+      await waitFor(() => expect(saveMutate).toHaveBeenCalledTimes(1));
+      expect(saveMutate.mock.calls[0]?.[0]?.body.changes.upsert.weeklySchedules[0].name).toBe(
+        "Summer hours (copia)"
+      );
+    } finally {
+      unmount();
+      await localeRuntime.i18n.changeLanguage("en-US");
+    }
   });
 
   it("titles mutation errors as save failures, not load errors", async () => {

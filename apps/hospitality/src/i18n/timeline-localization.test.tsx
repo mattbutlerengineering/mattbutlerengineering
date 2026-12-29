@@ -113,7 +113,7 @@ vi.mock("../hooks/useVenues.js", () => ({
   useUpdateVenue: () => ({ mutate: vi.fn(), mutateAsync: vi.fn(), isPending: false }),
 }));
 vi.mock("../hooks/useVenueTeam.js", () => ({
-  useVenueTeam: () => ({ data: undefined }),
+  useVenueTeam: () => ({ data: { viewerRole: "manager" } }),
 }));
 vi.mock("../hooks/useApproveAutopilotMove.js", () => ({
   useApproveAutopilotMove: () => ({ approve: vi.fn(), pendingMoveId: null }),

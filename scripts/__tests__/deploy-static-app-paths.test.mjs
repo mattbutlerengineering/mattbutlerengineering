@@ -17,7 +17,7 @@ import { fileURLToPath } from "node:url";
 import { loadWorkflow } from "../lib/workflow.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
-const APPS = ["marketing", "hospitality", "rialto-web"];
+const APPS = ["marketing", "hospitality", "rialto-web", "nav", "shell"];
 
 function readJson(path) {
   return JSON.parse(readFileSync(path, "utf8"));

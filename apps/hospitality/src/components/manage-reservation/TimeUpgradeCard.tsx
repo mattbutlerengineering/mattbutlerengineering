@@ -186,10 +186,12 @@ export function TimeUpgradeCard({
     start === undefined || Date.parse(start) === bookedFor;
   const currentOverride = isForThisTime(localOverride?.originalStartTime) ? localOverride : null;
   const latestSummary = fetched?.token === token ? fetched.summary : summaryProp;
-  const summary =
-    latestSummary?.status === "moved" || isForThisTime(latestSummary?.originalStartTime)
-      ? latestSummary
-      : null;
+  // A used upgrade describes the time it moved the booking to.
+  const describedTime =
+    latestSummary?.status === "moved"
+      ? latestSummary.targetStartTime
+      : latestSummary?.originalStartTime;
+  const summary = isForThisTime(describedTime) ? latestSummary : null;
   const eligibility = fetched?.token === token ? fetched.eligibility : eligibilityProp;
   const activeAuth =
     loadedAuth?.token === token && isForThisTime(loadedAuth.auth?.originalStartTime)
@@ -303,16 +305,9 @@ export function TimeUpgradeCard({
     eligibility?.eligible === true &&
     (displayStatus === null || displayStatus === "withdrawn");
 
-  // Preserve existing moved-notice guards (#13124): hide if cancelled, closure-handled, or no longer
-  // at the time the upgrade moved it to.
-  if (displayStatus === "moved") {
-    if (
-      reservation.status === "CANCELLED" ||
-      hasVenueCancellation ||
-      !isForThisTime(summary?.targetStartTime)
-    ) {
-      return null;
-    }
+  // Preserve existing moved-notice guards (#13124): hide if cancelled or closure-handled.
+  if (displayStatus === "moved" && (reservation.status === "CANCELLED" || hasVenueCancellation)) {
+    return null;
   }
 
   // Hide completely when there is nothing to show (disabled, ineligible, or loading on confirmation).

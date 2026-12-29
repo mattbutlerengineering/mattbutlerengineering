@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { useState } from "react";
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { act, cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { localeRuntime } from "../../i18n/runtime.js";
@@ -222,6 +222,33 @@ describe("RecoveryCaseDrawer", () => {
 
     expect(api.update).toHaveBeenCalledWith("v1", "rc_1", { status: "RESOLVED" });
     await vi.waitFor(() => expect(onClose).toHaveBeenCalled());
+  });
+
+  it("leaves another case open when an earlier one finishes saving", async () => {
+    let finish = (_case: unknown) => {};
+    api.update.mockReturnValueOnce(
+      new Promise((resolve) => {
+        finish = resolve;
+      })
+    );
+    const onClose = vi.fn();
+    const queryClient = new QueryClient({ defaultOptions: { mutations: { retry: false } } });
+    const drawer = (id: string) => (
+      <QueryClientProvider client={queryClient}>
+        <RecoveryCaseDrawer
+          venueId="v1"
+          recoveryCase={makeRecoveryCase({ id })}
+          open
+          onClose={onClose}
+        />
+      </QueryClientProvider>
+    );
+    const { rerender } = render(drawer("case-1"));
+    await userEvent.click(screen.getByRole("button", { name: "Mark resolved" }));
+    rerender(drawer("case-2"));
+    await act(async () => finish(makeRecoveryCase({ id: "case-1" })));
+
+    expect(onClose).not.toHaveBeenCalled();
   });
 
   it("dismisses the case", async () => {

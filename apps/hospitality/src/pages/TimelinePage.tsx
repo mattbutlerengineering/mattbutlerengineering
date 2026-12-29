@@ -55,6 +55,7 @@ import { useApproveAutopilotMove } from "../hooks/useApproveAutopilotMove.js";
 import { useTonightAutopilot } from "../hooks/useTonightAutopilot.js";
 import { useCancellationQuote } from "../hooks/useCancellationQuote.js";
 import { SETTLE_AFTER_RESTORE, UNLESS_COVERED, useFocusAfter } from "../hooks/useFocusAfter.js";
+import { useIsHost } from "../hooks/useIsManager.js";
 import { useNow } from "../hooks/useNow.js";
 import { useStaffTonight } from "../hooks/useStaffTonight.js";
 import { useAvailabilityConfig } from "../hooks/useAvailability.js";
@@ -132,6 +133,8 @@ interface TableStatusFailure {
 function LiveTimelinePage() {
   const { t } = useTranslation();
   const { selectedVenueId, selectedVenue } = useVenue();
+  // Floor plans are managers' pages, so a host is told whom to ask instead.
+  const isHost = useIsHost();
   const fmt = useVenueFormat();
   const { isConnected } = useSSEStatus();
   const viewport = useViewport();
@@ -616,11 +619,13 @@ function LiveTimelinePage() {
         <EmptyState
           variant="flat"
           heading={t("timeline.page.noTablesHeading")}
-          description={t("timeline.page.noTablesDescription")}
+          description={isHost ? t("floorPlan.askManager") : t("timeline.page.noTablesDescription")}
           action={
-            <Link to={availabilityPath({ view: "floorPlans" })} className={styles.emptyStateLink}>
-              {t("timeline.page.floorPlans")}
-            </Link>
+            isHost ? undefined : (
+              <Link to={availabilityPath({ view: "floorPlans" })} className={styles.emptyStateLink}>
+                {t("timeline.page.floorPlans")}
+              </Link>
+            )
           }
         />
       );

@@ -705,6 +705,7 @@
     "ctrlKey": "Ctrl"
   },
   "floorPlan": {
+    "askManager": "Pide a un gerente que configure un plano con mesas.",
     "proposal": {
       "title": "Cambios propuestos",
       "summary": "Agregadas: {{added}} · Quitadas: {{removed}} · Modificadas: {{changed}}",
@@ -1070,9 +1071,11 @@
     "loadFailed": "No se pudo cargar el panel.",
     "lapsingLoadFailed": "No se pudieron cargar los huéspedes inactivos.",
     "depositsLoadFailed": "No se pudieron cargar los depósitos.",
-    "winBackFailed": "No se pudo enviar la invitación para volver.",
+    "winBackFailed": "No se pudo enviar la invitación para volver a {{name}}.",
+    "winBackSent": "Invitación enviada a {{name}}",
+    "winBackUnreachable": "No hay forma de contactar a este huésped según sus preferencias. Revisa su perfil.",
     "winBackGuestBooked": "Este huésped ya tiene una próxima reserva.",
-    "winBackUnconfirmed": "No se pudo confirmar la invitación para volver.",
+    "winBackUnconfirmed": "No se pudo confirmar la invitación para volver a {{name}}.",
     "winBackUnconfirmedDetail": "Puede que haya llegado al huésped, o no. Si llegó, volver a enviarla queda bloqueado por una semana.",
     "actions": {
       "walkIn": "Sin reservación",
@@ -7070,6 +7073,7 @@
       "emptyVenue": "Aún no hay un horario semanal configurado."
     },
     "exceptions": {
+      "addsSeating": "Turno agregado: {{time}}.",
       "staysClosed": "Ningún servicio opera en esta fecha y guardar no lo cambia. Para abrirla, quita esta excepción y agrega una con horario.",
       "noServices": "No hay servicios a los que ponerles horario. Elige una fecha de inicio o agrega primero servicios al horario semanal.",
       "add": "Agregar excepción",

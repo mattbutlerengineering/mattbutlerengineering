@@ -17,6 +17,7 @@ import { normalizeConfigV2WithBlocks } from "./availability-config-plan-v2.js";
 import type { PrismaClient } from "../generated/prisma/index.js";
 import { toDbDate } from "./availability-config-shared.js";
 import { outcomeOwnerWhere } from "./closure-outcome-link.js";
+import { occupiedTableIdsOf } from "./occupied-tables.js";
 
 /**
  * Dates an edit of a closure gives back (ux.md F6 step 5, #8413). The edit saves the closure under
@@ -109,7 +110,14 @@ function blockClosesBooking(
   return block.window.from < minute + length && minute < block.window.to;
 }
 
-type BookingSpan = { date: Date; startTime: Date; endTime: Date; tableId?: string | null };
+type BookingSpan = {
+  date: Date;
+  startTime: Date;
+  endTime: Date;
+  tableId: string | null;
+  /** Every table the party holds, joined ones included. */
+  occupiedTableIds: readonly string[];
+};
 
 /**
  * Whether a service or section block still closes this booking's own service or table. Other kinds
@@ -123,8 +131,8 @@ function blockTargetsBooking(
   timezone: string
 ): boolean {
   if (block.targetKind === "section")
-    return (
-      booking.tableId != null && !!sectionMembership.get(block.sectionId)?.includes(booking.tableId)
+    return booking.occupiedTableIds.some((id) =>
+      sectionMembership.get(block.sectionId)?.includes(id)
     );
   if (block.targetKind !== "service") return true;
   const date = booking.date.toISOString().slice(0, 10);
@@ -169,7 +177,7 @@ function servesAgain(
   after: AvailabilityConfigV2,
   place: { timezone: string; sectionMembership: ReadonlyMap<string, readonly string[]> }
 ): boolean {
-  const { id, startTime, partySize, tableId = null } = booking;
+  const { id, startTime, partySize, tableId, occupiedTableIds } = booking;
   const snapshotOf = (config: AvailabilityConfigV2) => ({
     ...place,
     config: {
@@ -188,7 +196,8 @@ function servesAgain(
   // The services that seat them at their time. The engine lets staff book past the last seating.
   const seating = (config: AvailabilityConfigV2) => {
     const snapshot = snapshotOf(config);
-    if (strandReasonV2(snapshot, { id, startTime, partySize, tableId }) !== null) return [];
+    if (strandReasonV2(snapshot, { id, startTime, partySize, tableId, occupiedTableIds }) !== null)
+      return [];
     return resolveDayV2(snapshot, date).services.filter(
       (s) => s.opensAt <= from && from <= s.lastSeatingAt
     );
@@ -249,7 +258,7 @@ export async function givenBackGuestsV2(
         ? { kind: "exception", exception: piece as typeof replaced.exception }
         : { kind: "block", block: piece as typeof replaced.block };
     if (stillClosedAfterReopenV2(stored, pieceTarget, today, sectionMembership).everyDate) continue;
-    const rows = await db.closureOutcome.findMany({
+    const outcomes = await db.closureOutcome.findMany({
       where: {
         ...outcomeOwnerWhere(venueId, repRow.id),
         action: "cancel",
@@ -264,10 +273,21 @@ export async function givenBackGuestsV2(
       select: {
         id: true,
         reservation: {
-          select: { date: true, startTime: true, endTime: true, tableId: true, partySize: true },
+          select: {
+            date: true,
+            startTime: true,
+            endTime: true,
+            tableId: true,
+            partySize: true,
+            combination: { select: { members: { select: { tableId: true } } } },
+          },
         },
       },
     });
+    const rows = outcomes.map(({ id, reservation }) => ({
+      id,
+      reservation: { ...reservation, occupiedTableIds: occupiedTableIdsOf(reservation) },
+    }));
     const freed =
       next.kind !== "block"
         ? newHours

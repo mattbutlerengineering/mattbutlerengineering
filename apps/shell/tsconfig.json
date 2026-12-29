@@ -6,9 +6,12 @@
     "rootDir": "../..",
     "declaration": false,
     "declarationMap": false,
-    "lib": ["ES2022", "DOM"],
-    "types": ["node"]
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "jsx": "react-jsx",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "types": ["node", "vite/client"]
   },
-  "include": ["e2e", "*.ts"],
+  "include": ["e2e", "src", "*.ts"],
   "exclude": []
 }

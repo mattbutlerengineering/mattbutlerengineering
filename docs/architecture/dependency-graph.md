@@ -11,6 +11,7 @@ flowchart TD
     gen["gen"]
     hospitality["hospitality"]
     marketing["marketing"]
+    nav["nav"]
     rialto_web["rialto-web"]
     shell["shell"]
   end
@@ -29,6 +30,7 @@ flowchart TD
     database["database"]
     gh_client["gh-client"]
     hospitality_sidenav["hospitality-sidenav"]
+    mfe["mfe"]
     rialto["rialto"]
     rialto_catalog["rialto-catalog"]
     rialto_plugin["rialto-plugin"]
@@ -50,6 +52,7 @@ flowchart TD
   gen --> rialto
   gen --> api_client
   gen --> auth
+  gen --> mfe
   gen --> rialto_catalog
   gen --> sentry
   gen --> site_nav
@@ -59,6 +62,7 @@ flowchart TD
   hospitality --> auth
   hospitality --> availability
   hospitality --> cancellation_policy
+  hospitality --> mfe
   hospitality --> rialto_catalog
   hospitality --> sentry
   hospitality --> site_nav
@@ -66,16 +70,23 @@ flowchart TD
   hospitality --> config
   hospitality --> ui_quality_capture
   marketing --> rialto
+  marketing --> mfe
   marketing --> sentry
   marketing --> site_nav
   marketing --> config
   marketing --> ui_quality_capture
+  nav --> rialto
+  nav --> mfe
+  nav --> site_nav
+  nav --> config
   rialto_web --> rialto
   rialto_web --> api_client
+  rialto_web --> mfe
   rialto_web --> sentry
   rialto_web --> site_nav
   rialto_web --> config
   rialto_web --> ui_quality_capture
+  shell --> mfe
   shell --> config
   agent_service --> agent_core
   agent_service --> api_client
@@ -114,6 +125,8 @@ flowchart TD
   database --> config
   gh_client --> config
   hospitality_sidenav --> config
+  mfe --> rialto
+  mfe --> config
   rialto --> config
   rialto_catalog --> rialto
   rialto_catalog --> config
@@ -151,6 +164,7 @@ flowchart TD
   class gen frontend
   class hospitality frontend
   class marketing frontend
+  class nav frontend
   class rialto_web frontend
   class shell frontend
   class agent_service backend
@@ -165,6 +179,7 @@ flowchart TD
   class database shared
   class gh_client shared
   class hospitality_sidenav shared
+  class mfe shared
   class rialto shared
   class rialto_catalog shared
   class rialto_plugin entrypoint

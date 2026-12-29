@@ -48,6 +48,11 @@ let mockActivityResult = {
 
 const mockUseActivity = vi.fn(() => mockActivityResult);
 
+const role = vi.hoisted(() => ({ isManager: true, isPending: false }));
+vi.mock("../hooks/useIsManager.js", () => ({
+  useManagerAccess: () => role,
+  useIsHost: () => !role.isManager && !role.isPending,
+}));
 vi.mock("../hooks/useActivity.js", () => ({
   useActivity: (...args: unknown[]) => mockUseActivity(...(args as [])),
 }));
@@ -238,6 +243,73 @@ describe("ActivityPage", () => {
       "nav:/availability/floor-plans/fp-1",
       "nav:/availability/calendar?date=2026-12-26",
     ]);
+  });
+
+  it("takes a host from a table event to the Host Stand, not the managers' editor (#14937)", async () => {
+    role.isManager = false;
+    try {
+      renderPage();
+      await userEvent.click(screen.getByTestId("activity-entry-table:tev-1"));
+    } finally {
+      role.isManager = true;
+    }
+
+    expect(mockNavigate).toHaveBeenLastCalledWith("/host");
+  });
+
+  it.each([
+    ["manager", "/availability/floor-plans/fp-1"],
+    ["host", "/host"],
+  ])(
+    "waits for the role at another venue before opening its table event as %s (#14937)",
+    async (there, destination) => {
+      const tableEvent = SAMPLE_PAGE.items.find((item) => item.id === "table:tev-1")!;
+      mockActivityResult = {
+        ...mockActivityResult,
+        pages: [{ ...SAMPLE_PAGE, items: [{ ...tableEvent, venueId: VENUE_BETA.id }] }],
+      };
+      const { rerender } = renderPage();
+      const switchTo = (over: Partial<typeof role>) => {
+        Object.assign(role, over);
+        mockVenueContext = { ...mockVenueContext, selectedVenueId: VENUE_BETA.id };
+        rerender(
+          <MemoryRouter initialEntries={["/activity"]}>
+            <ActivityPage />
+          </MemoryRouter>
+        );
+      };
+
+      try {
+        // A manager here, whatever they are there.
+        await userEvent.click(screen.getByTestId("activity-entry-table:tev-1"));
+        expect(mockSetVenueId).toHaveBeenCalledWith(VENUE_BETA.id);
+        switchTo({ isManager: false, isPending: true });
+        expect(mockNavigate).not.toHaveBeenCalled();
+
+        switchTo({ isManager: there === "manager", isPending: false });
+        expect(mockNavigate.mock.calls).toEqual([[destination]]);
+      } finally {
+        Object.assign(role, { isManager: true, isPending: false });
+      }
+    }
+  );
+
+  it("opens another venue's reservation at once: its Timeline is for every role (#14937)", async () => {
+    const reservation = SAMPLE_PAGE.items.find((item) => item.id === "reservation:rev-1")!;
+    mockActivityResult = {
+      ...mockActivityResult,
+      pages: [
+        {
+          ...SAMPLE_PAGE,
+          items: [{ ...reservation, detail: { ...reservation.detail, floorPlanId: "fp-1" } }],
+        },
+      ],
+    };
+    renderPage();
+    await userEvent.click(screen.getByTestId("activity-entry-reservation:rev-1"));
+
+    expect(mockSetVenueId).toHaveBeenCalledWith(VENUE_BETA.id);
+    expect(mockNavigate).toHaveBeenCalledWith("/timeline?date=2026-12-25&selected=res-1");
   });
 
   it("does not say nothing matched while older activity is still unsearched", () => {

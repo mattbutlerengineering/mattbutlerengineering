@@ -27,17 +27,30 @@ interface HeatRows {
   readonly max: number;
 }
 
+const HOURS_PER_DAY = 24;
+
+/**
+ * Searches count toward the service night they were for, so an hour before this one belongs after
+ * the evening: 10 PM, 11 PM, 12 AM.
+ */
+const DAY_START_HOUR = 5;
+
+/** How far into the service day a clock hour falls. */
+const intoDay = (hour: number): number => (hour - DAY_START_HOUR + HOURS_PER_DAY) % HOURS_PER_DAY;
+
 /** Every hour from the first to the last with a count, quiet ones between included. */
 function toRows(demand: LostDemand): HeatRows {
   const byCell = new Map(demand.cells.map((c) => [`${c.weekday}:${c.hour}`, c.searches]));
   const anyTime = new Map(demand.anyTime.map((a) => [a.weekday, a.searches]));
-  const hoursWithCounts = demand.cells.map((c) => c.hour);
-  const first = Math.min(...hoursWithCounts);
-  const last = Math.max(...hoursWithCounts);
+  const counted = demand.cells.map((c) => intoDay(c.hour));
+  const first = Math.min(...counted);
   const hours =
-    hoursWithCounts.length === 0
+    counted.length === 0
       ? []
-      : Array.from({ length: last - first + 1 }, (_, i) => first + i);
+      : Array.from(
+          { length: Math.max(...counted) - first + 1 },
+          (_, i) => (first + i + DAY_START_HOUR) % HOURS_PER_DAY
+        );
   const max = Math.max(1, ...demand.cells.map((c) => c.searches), ...anyTime.values());
   return { hours, byCell, anyTime, max };
 }

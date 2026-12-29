@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
-import { Footer, GlobalNav, Text, useTheme } from "@mattbutlerengineering/rialto";
+import { Footer, Text, useTheme } from "@mattbutlerengineering/rialto";
+import { SiteNav } from "@mbe/mfe/react";
 import { globalNavProps, siteCopyright, siteFooterColumns } from "@mbe/site-nav";
 import styles from "./SiteChrome.module.css";
 
@@ -17,7 +18,7 @@ export function SiteChrome({ children }: { readonly children: ReactNode }) {
       <a href="#main-content" className={styles.skipLink}>
         Skip to main content
       </a>
-      <GlobalNav
+      <SiteNav
         currentApp="gen"
         theme={theme}
         onThemeToggle={toggleTheme}

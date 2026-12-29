@@ -201,9 +201,12 @@ export const GlobalNav = forwardRef<HTMLElement, GlobalNavProps>(
         if (event.persisted) closeOverlays();
       };
 
+      // A move within the document (Back, or the microfrontend shell) loads nothing.
+      window.addEventListener("popstate", closeOverlays);
       window.addEventListener("pagehide", onPageHide);
       window.addEventListener("pageshow", onPageShow);
       return () => {
+        window.removeEventListener("popstate", closeOverlays);
         window.removeEventListener("pagehide", onPageHide);
         window.removeEventListener("pageshow", onPageShow);
       };
