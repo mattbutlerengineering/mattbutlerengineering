@@ -303,6 +303,18 @@ describe("GlobalNav", () => {
       expect(screen.queryByRole("link", { name: "Metrics" })).toBeNull();
     });
 
+    it("closes the mobile menu when history moves without a document load", async () => {
+      const user = userEvent.setup();
+      render(<GlobalNav currentApp="marketing" currentPath="/" menu={engineering} />);
+
+      await user.click(screen.getByRole("button", { name: "Open menu" }));
+      act(() => {
+        window.dispatchEvent(new PopStateEvent("popstate"));
+      });
+
+      expectMobileMenuClosed();
+    });
+
     it("closes a menu that a persisted pageshow still restored open", async () => {
       const user = userEvent.setup();
       render(<GlobalNav currentApp="marketing" currentPath="/" menu={engineering} />);

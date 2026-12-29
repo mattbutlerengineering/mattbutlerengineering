@@ -7,6 +7,10 @@ export interface ShellDeps {
   /** Adds a stylesheet and resolves once it applies; the result removes it. */
   setStylesheet(href: string): Promise<() => void>;
   loadTimeoutMs?: number;
+  /** Called when an app did not load, so the next try fetches it afresh. */
+  forget?(app: AppRemote): void;
+  /** A document load, which is what shows the browser's unsaved-work prompt. */
+  leave?(url: string): void;
 }
 
 type Unmount = () => void;
@@ -123,6 +127,8 @@ export async function startShell(deps: ShellDeps): Promise<() => void> {
       document.title = app.title;
     }
     previous?.unmount();
+    // At once: its global CSS must not paint whatever loads next.
+    previous?.removeStyle();
     root.replaceChildren();
 
     const container = document.createElement("div");
@@ -138,14 +144,13 @@ export async function startShell(deps: ShellDeps): Promise<() => void> {
       );
     try {
       const [removeStyle, module] = await within(timeout, Promise.all([style, deps.loadApp(app)]));
-      previous?.removeStyle();
       if (mine !== sequence) return removeStyle();
       root.replaceChildren(container);
       current = { id: app.id, unmount: module.mount(container), removeStyle };
     } catch (error) {
       console.error(`shell: ${app.id} did not load`, error);
-      previous?.removeStyle();
       dropStyle();
+      deps.forget?.(app);
       if (mine === sequence) showFailure(app);
       return;
     }
@@ -176,21 +181,38 @@ export async function startShell(deps: ShellDeps): Promise<() => void> {
     if (url.hash && url.pathname === window.location.pathname) return;
     if (hasUnsavedWork()) return;
     event.preventDefault();
-    // The navigation closes its menus on `pagehide`; no document load will fire it.
-    window.dispatchEvent(new Event("pagehide"));
     window.history.pushState(null, "", path);
     // The shell's own listener swaps apps; the current app's router handles the rest.
     window.dispatchEvent(new PopStateEvent("popstate", { state: null }));
   }
+
+  // The address the current app is on. On Back or Forward the browser has
+  // already changed it, so this is the only record of where to stay.
+  const addressNow = () => window.location.pathname + window.location.search + window.location.hash;
+  let address = addressNow();
+  const { pushState, replaceState } = window.history;
+  const record =
+    (write: History["pushState"]): History["pushState"] =>
+    (...args) => {
+      write.apply(window.history, args);
+      address = addressNow();
+    };
+  window.history.pushState = record(pushState);
+  window.history.replaceState = record(replaceState);
+  const leave = deps.leave ?? ((url: string) => window.location.assign(url));
 
   function onPopState(event: PopStateEvent): void {
     const crossing = current && resolveApp(window.location.pathname).id !== current.id;
     if (crossing && hasUnsavedWork()) {
       // Registered before any app's router, so the router never sees this entry.
       event.stopImmediatePropagation();
-      window.location.reload();
+      const target = addressNow();
+      // Restored first, so choosing to stay leaves the address on this app.
+      window.history.pushState(null, "", address);
+      leave(target);
       return;
     }
+    address = addressNow();
     void show();
   }
   window.addEventListener("popstate", onPopState);
@@ -201,6 +223,8 @@ export async function startShell(deps: ShellDeps): Promise<() => void> {
     window.removeEventListener("popstate", onPopState);
     window.removeEventListener("click", onClick);
     clearTimeout(hideTimer);
+    window.history.pushState = pushState;
+    window.history.replaceState = replaceState;
     current?.unmount();
     delete window.__mbeHost;
   };

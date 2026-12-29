@@ -40,9 +40,13 @@ function setStylesheet(href: string): Promise<() => void> {
   });
 }
 
+const remoteName = (app: AppRemote) => `mbe_${app.id}`;
+
 void startShell({
   setStylesheet,
-  loadApp: (app: AppRemote) => load<AppModule>(`mbe_${app.id}`, app.entry),
+  loadApp: (app: AppRemote) => load<AppModule>(remoteName(app), app.entry),
+  // A load the shell gave up on never rejected here, so it is marked from outside.
+  forget: (app: AppRemote) => failed.add(remoteName(app)),
   loadNav: async () => {
     await setStylesheet(NAV_REMOTE.stylesheet);
     return load<NavModule>("mbe_nav", NAV_REMOTE.entry);

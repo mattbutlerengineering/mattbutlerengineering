@@ -40,3 +40,17 @@ describe("pending prompt", () => {
     expect(readInterruptedPrompt()).toBeNull();
   });
 });
+
+describe("inside the shell", () => {
+  it("ignores a beforeunload that no browser fired, so a finished prompt is still cleared", () => {
+    resetInterruptedPromptCache();
+    window.__mbeHost = { claimNav: () => null };
+    rememberPendingPrompt("a floor plan");
+
+    window.dispatchEvent(new Event("beforeunload", { cancelable: true }));
+    clearPendingPrompt();
+    delete window.__mbeHost;
+
+    expect(window.sessionStorage.getItem(PENDING_PROMPT_KEY)).toBeNull();
+  });
+});

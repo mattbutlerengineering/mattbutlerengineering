@@ -24,6 +24,10 @@ function deps(overrides: Partial<ShellDeps> = {}) {
 
 let stop: () => void = () => {};
 
+/** Changes the address as Back would: without the shell seeing a history call. */
+const nativeReplace = (path: string) =>
+  History.prototype.replaceState.call(window.history, null, "", path);
+
 /** Load failures are logged on purpose; the warning guard fails on unexpected output. */
 const expectLoggedFailure = () => vi.spyOn(console, "error").mockImplementation(() => {});
 
@@ -179,14 +183,60 @@ describe("shell", () => {
     expect(unmount).not.toHaveBeenCalled();
   });
 
-  it("tells the navigation the page is changing, so open menus close", async () => {
+  it("never fakes the page leaving, which apps act on", async () => {
     const { all } = deps();
     stop = await startShell(all);
     const onHide = vi.fn();
     window.addEventListener("pagehide", onHide);
     click("/shipped");
+    click("/gen/");
     window.removeEventListener("pagehide", onHide);
-    expect(onHide).toHaveBeenCalledTimes(1);
+    expect(onHide).not.toHaveBeenCalled();
+  });
+
+  it("puts the address back before leaving a dirty app on Back", async () => {
+    window.history.replaceState(null, "", "/hospitality/");
+    const leave = vi.fn();
+    const { all, unmount } = deps({ leave });
+    stop = await startShell(all);
+    window.history.pushState(null, "", "/hospitality/floor");
+    const guard = (event: Event) => event.preventDefault();
+    window.addEventListener("beforeunload", guard);
+    // Back to another app: the browser has already changed the address.
+    nativeReplace("/status");
+    window.dispatchEvent(new PopStateEvent("popstate"));
+    await flush();
+    window.removeEventListener("beforeunload", guard);
+    expect(window.location.pathname).toBe("/hospitality/floor");
+    expect(leave).toHaveBeenCalledWith("/status");
+    expect(unmount).not.toHaveBeenCalled();
+  });
+
+  it("forgets a remote that did not answer, so a retry fetches it again", async () => {
+    expectLoggedFailure();
+    const forget = vi.fn();
+    const { all } = deps({
+      forget,
+      loadTimeoutMs: SHORT_TIMEOUT_MS,
+      loadApp: vi.fn(() => new Promise<never>(() => {})),
+    });
+    stop = await startShell(all);
+    expect(forget).toHaveBeenCalledWith(expect.objectContaining({ id: "marketing" }));
+  });
+
+  it("drops the previous app's styles at once, not when the next app arrives", async () => {
+    const removed: string[] = [];
+    const good = deps();
+    const { all } = deps({
+      setStylesheet: vi.fn(async (href: string) => () => void removed.push(href)),
+      loadApp: vi.fn(async (app) => {
+        if (app.id === "hospitality") await new Promise<void>(() => {});
+        return good.all.loadApp(app);
+      }),
+    });
+    stop = await startShell(all);
+    click("/hospitality/");
+    expect(removed).toEqual(["/mfe/style.css"]);
   });
 
   it("retries the failed app when a link stays inside it", async () => {
