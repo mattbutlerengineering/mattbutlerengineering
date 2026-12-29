@@ -17,6 +17,7 @@ export class ActivityClient {
       from: query.from,
       to: query.to,
       q: query.q,
+      shown: query.shown,
       cursor: query.cursor,
       limit: query.limit !== undefined ? String(query.limit) : undefined,
     };

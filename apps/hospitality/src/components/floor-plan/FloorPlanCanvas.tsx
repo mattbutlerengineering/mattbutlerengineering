@@ -70,6 +70,11 @@ export interface FloorPlanCanvasProps {
   onTableMove: (tableId: string, x: number, y: number) => void;
   onTableSelect: (tableId: string | null) => void;
   selectedTableId: string | null;
+  /**
+   * Tables marked as picked, for a caller that picks several. Pass `selectedTableId={null}` with
+   * it, so that tapping a picked table reports its id rather than null.
+   */
+  selectedTableIds?: ReadonlySet<string>;
   readOnly?: boolean;
   /**
    * Live per-table status, keyed by table id (see `useTableStatuses`).
@@ -159,6 +164,7 @@ export function FloorPlanCanvas({
   onTableMove,
   onTableSelect,
   selectedTableId,
+  selectedTableIds,
   readOnly = false,
   tableStatuses,
   isStale = false,
@@ -479,7 +485,9 @@ export function FloorPlanCanvas({
               <TableShape
                 key={table.id}
                 table={table}
-                isSelected={table.id === selectedTableId}
+                isSelected={
+                  table.id === selectedTableId || Boolean(selectedTableIds?.has(table.id))
+                }
                 isDragging={table.id === draggingTableId}
                 onSelect={handleSelect}
                 onDragStart={handleDragStart}
@@ -513,6 +521,7 @@ export function FloorPlanCanvas({
           tables={tables}
           scale={scale}
           selectedTableId={selectedTableId}
+          selectedTableIds={selectedTableIds}
           onSelect={handleSelect}
           tableStatuses={displayStatuses}
           guestSignalBadges={guestSignalBadges}

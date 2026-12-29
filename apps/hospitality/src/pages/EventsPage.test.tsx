@@ -212,6 +212,25 @@ describe("EventsPage", () => {
     expect(screen.getByText(/is a guest asking for a table/)).toBeInTheDocument();
   });
 
+  it("says no request has the chosen status, not that there are none at all", () => {
+    useEventRequests.mockReturnValue(result(page([])));
+    renderPage();
+    fireEvent.click(screen.getByRole("combobox", { name: "Status" }));
+    fireEvent.click(screen.getByRole("option", { name: "Declined" }));
+    expect(screen.getByText("No requests with this status")).toBeInTheDocument();
+    expect(screen.queryByText("No event requests yet")).not.toBeInTheDocument();
+  });
+
+  it("goes back to the last page when the one on screen no longer exists", () => {
+    useEventRequests.mockReturnValue(result(page([request()], 26)));
+    renderPage();
+    useEventRequests.mockImplementation(({ page: asked }: { page: number }) =>
+      result(page(asked === 1 ? [request()] : [], 25))
+    );
+    fireEvent.click(screen.getByRole("button", { name: /next/i }));
+    expect(screen.getByText("Ada Lovelace")).toBeInTheDocument();
+  });
+
   it("pages through hundreds of requests", () => {
     useEventRequests.mockReturnValue(result(page([request()], 120)));
     renderPage();

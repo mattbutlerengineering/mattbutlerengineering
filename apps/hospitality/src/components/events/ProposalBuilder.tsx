@@ -51,7 +51,6 @@ export function ProposalBuilder({
   const send = useSendEventProposal();
 
   const [pickedRaw, setPicked] = useState<readonly string[]>(() => initialProposal?.tableIds ?? []);
-  const [lastToggled, setLastToggled] = useState<string | null>(null);
   const [prefill] = useState(() => resolveEventTimePair(initialProposal ?? {}, request));
   const [startTime, setStartTime] = useState(prefill.startTime ?? "");
   const [endTime, setEndTime] = useState(prefill.endTime ?? "");
@@ -96,7 +95,6 @@ export function ProposalBuilder({
     setPicked((current) =>
       current.includes(tableId) ? current.filter((id) => id !== tableId) : [...current, tableId]
     );
-    setLastToggled(tableId);
     markChanged();
   };
 
@@ -189,10 +187,11 @@ export function ProposalBuilder({
           <div className={styles.canvas}>
             <FloorPlanCanvas
               floorPlan={activePlan}
-              tables={tables}
+              tables={tables.filter((table) => table.floorPlanId === activePlan.id)}
               onTableMove={() => undefined}
               onTableSelect={(id) => id && toggle(id)}
-              selectedTableId={lastToggled}
+              selectedTableId={null}
+              selectedTableIds={new Set(picked)}
               readOnly
             />
           </div>
