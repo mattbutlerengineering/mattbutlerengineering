@@ -299,6 +299,49 @@ describe("PaymentStep", () => {
     expect(confirmPayment).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ["payment", /will be authorized for/i],
+    ["setup", /saved securely on file/i],
+  ] as const)(
+    "says before a %s deposit that dining costs the guest none of it (#14411)",
+    async (intentType, notice) => {
+      mockApi.publicVenue.depositIntent.mockResolvedValueOnce({
+        clientSecret: "secret",
+        intentType,
+        depositId: "dep-1",
+        amountCents: 2500,
+        currency: "usd",
+        holdExpiresAt: "2026-12-20T18:20:00.000Z",
+      });
+      const depositConfig = { ...defaultProps.depositConfig, freeCancellationHours: 24 };
+      render(<PaymentStep {...defaultProps} depositConfig={depositConfig} />);
+      const shown = (await screen.findByText(notice)).textContent;
+      expect(shown).toMatch(/only be charged .*if you cancel late or don't show up/);
+    }
+  );
+
+  it.each([
+    ["payment", /will be authorized for/i],
+    ["setup", /saved securely on file/i],
+  ] as const)(
+    "says before a %s deposit that nothing is charged when the venue has no cancellation policy (#14685)",
+    async (intentType, notice) => {
+      mockApi.publicVenue.depositIntent.mockResolvedValueOnce({
+        clientSecret: "secret",
+        intentType,
+        depositId: "dep-1",
+        amountCents: 2500,
+        currency: "usd",
+        holdExpiresAt: "2026-12-20T18:20:00.000Z",
+      });
+      const depositConfig = { ...defaultProps.depositConfig, freeCancellationHours: null };
+      render(<PaymentStep {...defaultProps} depositConfig={depositConfig} />);
+      const shown = (await screen.findByText(notice)).textContent;
+      expect(shown).toMatch(/no late-cancellation or no-show fee/);
+      expect(shown).not.toMatch(/cancel late/);
+    }
+  );
+
   it("reads scoped dark VenueThemeScope colors from the container over documentElement (#12869)", async () => {
     const darkScopeText = "#f8fafc";
     const scopeStyle = { "--rialto-text-primary": darkScopeText } as React.CSSProperties;

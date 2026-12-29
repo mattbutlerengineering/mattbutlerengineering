@@ -35,7 +35,7 @@ type DepositType = "flat" | "per_person"; // stored on Venue.depositType
 ```
 pending ──(payment_intent.succeeded webhook)──> held
 held    ──(capture / full no-show)──> applied | forfeited
-held    ──(free cancellation)──> refunded
+held    ──(free cancellation / visit completed)──> refunded
 held    ──(late cancel / partial no-show)──> partial_refunded
 ```
 
@@ -43,7 +43,7 @@ held    ──(late cancel / partial no-show)──> partial_refunded
 fee applies: the hold is captured and the un-charged remainder is partially
 refunded to the guest. A full `forfeited` is reserved for the true 100% case.
 
-Stripe PaymentIntents are created with **manual capture** (authorize-only hold). The webhook transitions `pending → held` when the payment is authorized. Staff actions then capture (`held → applied`), refund (`held → refunded`), or forfeit (`held → forfeited`).
+Stripe PaymentIntents are created with **manual capture** (authorize-only hold). The webhook transitions `pending → held` when the payment is authorized. Completing the visit releases it (`held → refunded`): a deposit is only a guarantee, never part of the bill. If the release fails, the visit stays completed, the failure is logged, and a sweep tries again every 6 hours for 3 days. Staff actions can also capture (`held → applied`), refund (`held → refunded`), or forfeit (`held → forfeited`).
 
 ### WaitlistEntry
 

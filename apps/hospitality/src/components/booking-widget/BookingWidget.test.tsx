@@ -773,10 +773,10 @@ describe("BookingWidget", () => {
     await waitFor(() => expect(screen.getByText(/Authorize \$40\.00/)).toBeDefined());
     fireEvent.click(screen.getByText(/Authorize \$40\.00/));
 
-    // Step 5: Confirmation — the "authorized for" notice must show the
+    // Step 5: Confirmation — the deposit notice must show the
     // charged TOTAL ($40.00), never the per-person base ($10.00).
     await waitFor(() => expect(screen.getByText("Reservation Confirmed!")).toBeDefined());
-    const depositNotice = screen.getByText(/authorized for/i);
+    const depositNotice = screen.getByText(/your card secures a deposit of/i);
     expect(depositNotice.textContent).toContain("$40.00");
     expect(depositNotice.textContent).not.toContain("$10.00");
   });

@@ -3,6 +3,7 @@ import { JOB_TYPES } from "../jobs/job-types.js";
 import type { JobScheduler } from "../jobs/index.js";
 import { closureNoticeJobId, type ClosureNoticeService } from "./closure-notice-service.js";
 import { closureRefundJobId } from "./closure-refund.js";
+import { createSweepTimer, type SweepTimer } from "./sweep-timer.js";
 import { runWithVenueContext } from "./venue-context-store.js";
 
 /**
@@ -181,48 +182,19 @@ export async function sweepClosureOutcomes(deps: ClosureOutcomeSweeperDeps): Pro
   return total;
 }
 
-export interface ClosureOutcomeSweeper {
-  start(): void;
-  stop(): void;
-}
+export type ClosureOutcomeSweeper = SweepTimer;
 
 /** Interval timer around `sweepClosureOutcomes`; a sweep never overlaps the previous one. */
 export function createClosureOutcomeSweeper(
   deps: ClosureOutcomeSweeperDeps,
   opts: { intervalMs?: number; startupDelayMs?: number } = {}
 ): ClosureOutcomeSweeper {
-  const { intervalMs = DEFAULT_SWEEP_INTERVAL_MS, startupDelayMs = DEFAULT_STARTUP_DELAY_MS } =
-    opts;
-  let startup: ReturnType<typeof setTimeout> | null = null;
-  let interval: ReturnType<typeof setInterval> | null = null;
-  let running = false;
-
-  const tick = async (): Promise<void> => {
-    if (running) return;
-    running = true;
-    try {
-      await sweepClosureOutcomes(deps);
-    } catch (err) {
-      deps.log.error({ err }, "closure sweeper: sweep failed");
-    } finally {
-      running = false;
+  return createSweepTimer(
+    () => sweepClosureOutcomes(deps),
+    (err) => deps.log.error({ err }, "closure sweeper: sweep failed"),
+    {
+      intervalMs: opts.intervalMs ?? DEFAULT_SWEEP_INTERVAL_MS,
+      startupDelayMs: opts.startupDelayMs ?? DEFAULT_STARTUP_DELAY_MS,
     }
-  };
-
-  return {
-    start() {
-      if (startup !== null || interval !== null) return;
-      startup = setTimeout(() => {
-        startup = null;
-        void tick();
-        interval = setInterval(() => void tick(), intervalMs);
-      }, startupDelayMs);
-    },
-    stop() {
-      if (startup !== null) clearTimeout(startup);
-      if (interval !== null) clearInterval(interval);
-      startup = null;
-      interval = null;
-    },
-  };
+  );
 }
