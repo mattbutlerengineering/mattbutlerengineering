@@ -645,6 +645,23 @@ describe("Guest Routes", () => {
       expect(response.statusCode).toBe(200);
     });
 
+    it("refuses an email another guest has (#14998)", async () => {
+      vi.mocked(jwtVerify).mockResolvedValueOnce({
+        payload: mockJWTPayload,
+        protectedHeader: { alg: "RS256" },
+      } as never);
+      vi.mocked(guestService.updateContactGuarded).mockResolvedValueOnce({ kind: "email_taken" });
+      const response = await app.inject({
+        method: "PATCH",
+        url: "/api/v1/guests/guest-123",
+        headers: { "x-auth-bypass": "true" },
+        payload: { email: "Ana@Example.com" },
+      });
+
+      expect(response.statusCode).toBe(400);
+      expect(JSON.parse(response.body).detail).toContain("already has this email");
+    });
+
     it("returns 404 when updating nonexistent guest", async () => {
       vi.mocked(jwtVerify).mockResolvedValueOnce({
         payload: mockJWTPayload,

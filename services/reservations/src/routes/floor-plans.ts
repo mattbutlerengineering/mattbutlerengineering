@@ -348,6 +348,8 @@ export const floorPlanRoutes: FastifyPluginAsync = async (fastify) => {
           .send(createProblemDetails(409, titleForStatus(409), DELETE_REFUSED[outcome]));
       }
       fastify.reservationEvents.emitFloorPlanChanged(venueId);
+      // Closures of its sections were rewritten as closures of their tables.
+      fastify.reservationEvents.emitAvailabilityChanged(venueId);
       // "deleted" or "archived": either way the plan is gone for the caller.
       return reply.code(204).send();
     }),

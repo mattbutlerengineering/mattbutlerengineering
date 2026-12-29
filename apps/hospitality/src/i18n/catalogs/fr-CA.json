@@ -2217,6 +2217,7 @@
         "waitingBody": "Nous vous enverrons un lien valide 15 minutes si une table correspondante se libère.",
         "notifiedHeading": "Une table est disponible",
         "notifiedBody": "Une table correspondante est prête à être réclamée avant l’expiration de la retenue.",
+        "notifiedClaimHint": "Utilisez le lien dans le message que nous vous avons envoyé pour la réclamer.",
         "claimedHeading": "Table réclamée",
         "claimedBody": "Cette offre a déjà été réclamée. Retournez sur la page de réservation pour voir les disponibilités.",
         "expiredHeading": "Offre expirée",

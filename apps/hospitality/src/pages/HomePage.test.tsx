@@ -1,5 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { useLiveAvailability } from "../hooks/useLiveAvailability.js";
 import { render, screen, fireEvent, act } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import type * as ReactRouter from "react-router";
@@ -69,6 +70,7 @@ vi.mock("../hooks/useSSESync.js", () => ({
 }));
 
 const tonight = vi.hoisted(() => ({ summary: null as unknown }));
+vi.mock("../hooks/useLiveAvailability.js", () => ({ useLiveAvailability: vi.fn() }));
 vi.mock("../hooks/useStaffTonight.js", () => ({ useStaffTonight: () => tonight }));
 vi.mock("../hooks/useLostDemand.js", () => ({ useLostDemand: vi.fn() }));
 vi.mock("../hooks/useBookingChannels.js", () => ({ useBookingChannels: vi.fn() }));
@@ -354,6 +356,12 @@ describe("HomePage", () => {
     });
     renderPage();
     expect(screen.queryByRole("button", { name: "View Floor Plan" }) !== null).toBe(offered);
+  });
+
+  it("keeps availability live while the page stays open (#14966)", () => {
+    vi.mocked(useLiveAvailability).mockClear();
+    renderPage();
+    expect(useLiveAvailability).toHaveBeenCalled();
   });
 
   it("renders the dashboard page header with user name", () => {

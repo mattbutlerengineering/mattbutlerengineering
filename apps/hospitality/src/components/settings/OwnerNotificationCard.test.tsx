@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type * as Rialto from "@mattbutlerengineering/rialto";
 
@@ -7,12 +7,13 @@ const mocks = vi.hoisted(() => ({
   mutateAsync: vi.fn(),
   viewerRole: "manager" as "manager" | "host",
   settings: {} as Record<string, unknown>,
+  venueId: "v-1",
 }));
 
 vi.mock("../../contexts/VenueContext.js", () => ({
   useVenue: () => ({
-    selectedVenueId: "v-1",
-    selectedVenue: { id: "v-1", settings: mocks.settings },
+    selectedVenueId: mocks.venueId,
+    selectedVenue: { id: mocks.venueId, settings: mocks.settings },
   }),
 }));
 vi.mock("../../hooks/useVenues.js", () => ({
@@ -41,6 +42,7 @@ describe("OwnerNotificationCard", () => {
     vi.clearAllMocks();
     mocks.viewerRole = "manager";
     mocks.settings = {};
+    mocks.venueId = "v-1";
     mocks.mutateAsync.mockResolvedValue({ id: "v-1" });
   });
 
@@ -77,5 +79,23 @@ describe("OwnerNotificationCard", () => {
     mocks.viewerRole = "host";
     const { container } = render(<OwnerNotificationCard />);
     expect(container.firstChild).toBeNull();
+  });
+
+  it("keeps a late failure for the venue it was for (#14958)", async () => {
+    let failFirst: (error: Error) => void = () => {};
+    mocks.mutateAsync.mockReturnValueOnce(new Promise((_, reject) => (failFirst = reject)));
+    const user = userEvent.setup();
+    const { rerender } = render(<OwnerNotificationCard />);
+    await user.click(save());
+
+    mocks.venueId = "v-2";
+    rerender(<OwnerNotificationCard />);
+    expect(save()).toBeEnabled();
+    await act(async () => failFirst(new Error("boom")));
+    expect(screen.queryByText(/Something went wrong/)).toBeNull();
+
+    mocks.venueId = "v-1";
+    rerender(<OwnerNotificationCard />);
+    expect(screen.getByText(/Something went wrong/)).toBeInTheDocument();
   });
 });

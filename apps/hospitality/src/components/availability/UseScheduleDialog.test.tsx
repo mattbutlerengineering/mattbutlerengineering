@@ -22,6 +22,34 @@ describe("UseScheduleDialog", () => {
     resetFakeApi();
   });
 
+  it("stays open while it saves, and says so when the save fails (#14968)", async () => {
+    const rejectors: Array<(reason?: unknown) => void> = [];
+    fakeApi.availability.saveConfigV2.mockImplementation(
+      () => new Promise((_resolve, reject) => void rejectors.push(reject))
+    );
+    const onClose = vi.fn();
+    renderWithApi(
+      <UseScheduleDialog
+        open
+        venueId="venue-1"
+        state={state}
+        timezone="America/Los_Angeles"
+        dates={["2026-12-25"]}
+        onClose={onClose}
+        onFinished={vi.fn()}
+      />
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Apply to 1 date" }));
+    const cancel = screen.getByRole("button", { name: "Cancel" });
+    await waitFor(() => expect(cancel).toHaveAttribute("aria-disabled", "true"));
+    fireEvent.click(cancel);
+    fireEvent.keyDown(cancel, { key: "Escape" });
+    expect(onClose).not.toHaveBeenCalled();
+
+    await act(async () => rejectors[0]!(new TypeError("Failed to fetch")));
+    expect(await screen.findByRole("alert")).toBeInTheDocument();
+  });
+
   it("ignores synchronous double-click while applying a schedule and allows retry after failure", async () => {
     const rejectors: Array<(reason?: unknown) => void> = [];
     fakeApi.availability.saveConfigV2.mockImplementation(

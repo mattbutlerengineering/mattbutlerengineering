@@ -49,7 +49,10 @@ export function UseScheduleDialog(props: UseScheduleDialogProps) {
       })
     : t("availability.selection.use.titleSchedule");
 
+  // Once the save has started, leaving would hide that it still applies, or that it failed.
+  const savingNow = saveV2.isPending || undefined;
   const close = () => {
+    if (savingNow) return;
     setFailure(null);
     onClose();
   };
@@ -101,7 +104,7 @@ export function UseScheduleDialog(props: UseScheduleDialogProps) {
       title={title}
       footer={
         <div className={styles.footer}>
-          <Button variant="secondary" onClick={close}>
+          <Button variant="secondary" aria-disabled={savingNow} onClick={close}>
             {t("availability.selection.use.cancel")}
           </Button>
           <Button

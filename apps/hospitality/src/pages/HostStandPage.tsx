@@ -22,6 +22,7 @@ import { SETTLE_AFTER_RESTORE, useFocusAfter } from "../hooks/useFocusAfter.js";
 import { useVenueFormat } from "../hooks/useVenueFormat.js";
 import { describeApiError } from "../lib/describe-api-error.js";
 import { useIsHost } from "../hooks/useIsManager.js";
+import { useLiveAvailability } from "../hooks/useLiveAvailability.js";
 import { useStaffTonight } from "../hooks/useStaffTonight.js";
 import { venueDate } from "../utils/service-day.js";
 import { usePausedTableIds } from "../hooks/usePausedTableIds.js";
@@ -128,6 +129,7 @@ export function HostStandPage() {
   // The service day trails the calendar date after midnight; the calendar date stands in until
   // the venue's hours have loaded.
   const tonight = useStaffTonight(selectedVenueId);
+  useLiveAvailability();
   const { serviceDate } = tonight;
   const today = serviceDate ?? venueDate(now, fmt.timeZone);
   const enabled = !!selectedVenueId;

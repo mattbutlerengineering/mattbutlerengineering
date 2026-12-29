@@ -2217,6 +2217,7 @@
         "waitingBody": "Te enviaremos un enlace de 15 minutos si se libera una mesa compatible.",
         "notifiedHeading": "Hay una mesa disponible",
         "notifiedBody": "Una mesa compatible está lista para que la reclames antes de que venza la retención.",
+        "notifiedClaimHint": "Usa el enlace del mensaje que te enviamos para reclamarla.",
         "claimedHeading": "Mesa reclamada",
         "claimedBody": "Esta oferta ya fue reclamada. Regresa a la página de reservaciones para consultar disponibilidad.",
         "expiredHeading": "La oferta venció",

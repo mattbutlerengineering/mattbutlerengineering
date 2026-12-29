@@ -84,7 +84,11 @@ export function ChangeBookingDialog({
       ? Math.max(1, reservation.partySize - venue.maxPartySizeChange)
       : null;
 
+  // Leaving, or picking again, gives up the held table, which the change being confirmed needs.
+  const confirmingNow = status === "confirming" || undefined;
+
   const close = () => {
+    if (confirmingNow) return;
     void abandon();
     onClose();
   };
@@ -95,12 +99,14 @@ export function ChangeBookingDialog({
   };
 
   const backToDates = () => {
+    if (confirmingNow) return;
     void abandon();
     setSelected(null);
     actions.goToDateParty();
   };
 
   const pick = (slot: TimeSlot) => {
+    if (confirmingNow) return;
     setSelected(slot);
     void selectSlot({
       date,
@@ -125,7 +131,7 @@ export function ChangeBookingDialog({
       title={t("manageReservation.change.title")}
       footer={
         <div className={styles.actions}>
-          <Button variant="secondary" onClick={close} disabled={status === "confirming"}>
+          <Button variant="secondary" onClick={close} aria-disabled={confirmingNow}>
             {t("manageReservation.change.cancel")}
           </Button>
           <Button

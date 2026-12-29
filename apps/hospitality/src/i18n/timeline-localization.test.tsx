@@ -91,6 +91,7 @@ vi.mock("../hooks/useTimeUpgrades.js", () => ({
 vi.mock("../hooks/useAvailabilityV2.js", () => ({
   useAvailabilityConfigV2: () => ({ data: null }),
 }));
+vi.mock("../hooks/useLiveAvailability.js", () => ({ useLiveAvailability: () => undefined }));
 vi.mock("../hooks/useAvailability.js", () => ({
   useAvailabilityConfig: () => ({ data: null }),
   useAvailabilityDays: () => ({ data: undefined }),
