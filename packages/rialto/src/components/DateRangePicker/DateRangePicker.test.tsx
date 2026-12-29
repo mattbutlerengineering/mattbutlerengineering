@@ -54,6 +54,12 @@ describe("DateRangePicker", () => {
     expect(screen.getByRole("grid")).toBeInTheDocument();
   });
 
+  it("opens with focus on the selected start day, not a month button", async () => {
+    const { trigger } = renderPicker({ value: { start: "2024-06-10", end: "2024-06-20" } });
+    await user.click(trigger);
+    await waitFor(() => expect(cell(document.body, "2024-06-10")).toHaveFocus());
+  });
+
   it("picking only a start date keeps the popover open", async () => {
     // No start yet — the first click always sets a fresh start (never an end),
     // so the popover must stay open regardless of which day is clicked.
