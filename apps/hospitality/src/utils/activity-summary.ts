@@ -1,6 +1,11 @@
 import type { TFunction } from "i18next";
 import type { ActivityDetail, ActivityItem, ReservationStatus } from "@mbe/types";
-import { depositStatusWord, RESERVATION_STATUS_KEYS } from "../components/timeline/status-keys.js";
+import {
+  DEPOSIT_STATUS_KEYS,
+  depositStatusWord,
+  RESERVATION_STATUS_KEYS,
+} from "../components/timeline/status-keys.js";
+import { searchText } from "./search-text.js";
 
 const K = "activity.summary";
 
@@ -92,4 +97,36 @@ export function activitySummary(item: ActivityItem, t: TFunction): string {
         ? tableText(detail, t)
         : null;
   return text ?? item.summary;
+}
+
+const codesFor = <Key extends string>(group: string, keys: Readonly<Record<string, Key>>) =>
+  Object.entries<Key>(keys).map(([status, key]) => [`${group}:${status}`, key] as const);
+
+/** The code the API knows an entry by, with a catalog text the page shows on such an entry. */
+const SHOWN_TEXTS = [
+  ["reservation:created", `${K}.created`],
+  ["reservation:cancelled", `${K}.cancelled`],
+  ["reservation:no_show", `${K}.noShow`],
+  ["reservation:updated", `${K}.updated`],
+  ["reservation:moved", `${K}.moved`],
+  ["reservation:status_changed", `${K}.status`],
+  ["reservation:status_changed", `${K}.statusChanged`],
+  ["reservation:deposit_transition", `${K}.deposit`],
+  ["reservation:deposit_transition", `${K}.depositUpdated`],
+  ["reservation:transition_rejected", `${K}.refused`],
+  ["signal:arrived", `${K}.arrived`],
+  ["signal:running-late", `${K}.runningLate`],
+  ["signal:running-late", `${K}.runningLateBy`],
+  ...codesFor("reservation", RESERVATION_STATUS_KEYS),
+  ...codesFor("deposit", DEPOSIT_STATUS_KEYS),
+  ...codesFor("table", TABLE_STATUS_KEYS),
+] as const;
+
+/** What the API should also match for a search: the entries whose words on this page hold it. */
+export function activitySearchCodes(typed: string, t: TFunction): string {
+  const wanted = searchText(typed.trim());
+  if (!wanted) return "";
+  const blanks = { from: "", to: "", minutes: "" };
+  const codes = SHOWN_TEXTS.filter(([, key]) => searchText(t(key, blanks)).includes(wanted));
+  return [...new Set(codes.map(([code]) => code))].join(",");
 }

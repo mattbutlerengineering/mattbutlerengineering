@@ -23,7 +23,7 @@ import { useStaffTonight } from "../hooks/useStaffTonight.js";
 import { useNow } from "../hooks/useNow.js";
 import { availabilityPath } from "../components/availability/availability-address.js";
 import { describeApiError } from "../lib/describe-api-error.js";
-import { activitySummary } from "../utils/activity-summary.js";
+import { activitySearchCodes, activitySummary } from "../utils/activity-summary.js";
 import { formatInstant, formatRelativeTime, formatServiceDate } from "../utils/format.js";
 import { addDays, venueDate } from "../utils/service-day.js";
 import styles from "./ActivityPage.module.css";
@@ -186,6 +186,7 @@ export function ActivityPage() {
 
   const venueGroupId = selectedVenue?.venueGroupId ?? undefined;
 
+  const shown = activitySearchCodes(urlQuery, t);
   const queryParams = useMemo(
     () => ({
       ...(venueGroupId ? { venueGroupId } : {}),
@@ -199,6 +200,7 @@ export function ActivityPage() {
       ...(effectiveDates.from ? { from: effectiveDates.from } : {}),
       ...(effectiveDates.to ? { to: effectiveDates.to } : {}),
       ...(urlQuery ? { q: urlQuery } : {}),
+      ...(shown ? { shown } : {}),
     }),
     [
       venueGroupId,
@@ -208,6 +210,7 @@ export function ActivityPage() {
       actorFilter,
       effectiveDates,
       urlQuery,
+      shown,
     ]
   );
 

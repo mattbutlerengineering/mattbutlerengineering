@@ -36,6 +36,11 @@ export const ActivityQuerySchema = z.object({
   /** ISO-8601 date (`YYYY-MM-DD`) or timestamp (inclusive upper bound). */
   to: z.string().min(1).optional(),
   q: z.string().max(100).optional(),
+  /**
+   * Comma-separated codes of the entries whose words on the caller's screen hold `q`, e.g.
+   * `reservation:cancelled,table:DIRTY`. They match too, since `summary` is always English.
+   */
+  shown: z.string().max(1000).optional(),
   cursor: z.string().min(1).optional(),
   limit: z.coerce.number().int().min(1).max(ACTIVITY_MAX_LIMIT).default(ACTIVITY_DEFAULT_LIMIT),
 });

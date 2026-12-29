@@ -520,6 +520,35 @@ describe("listActivity", () => {
     );
   });
 
+  it("finds an entry by the words the reader's page shows for it (#14846)", async () => {
+    const row = (id: string, fromStatus: string, toStatus: string, minute: number) => ({
+      id,
+      tableId: "t1",
+      fromStatus,
+      toStatus,
+      actorType: "staff",
+      actorId: "s1",
+      reservationId: null,
+      actedVia: null,
+      createdAt: new Date(Date.UTC(2026, 11, 25, 19, minute)),
+      table: { name: "T", tableNumber: "1", floorPlanId: null },
+    });
+    mockPrisma.tableEvent.findMany.mockResolvedValue([
+      row("e2", "OCCUPIED", "DIRTY", 2),
+      row("e1", "AVAILABLE", "OCCUPIED", 1),
+    ]);
+    const res = await listActivity({
+      venueId: "venue-a",
+      categories: "table",
+      q: "por limpiar",
+      shown: "table:DIRTY",
+      limit: 10,
+      userSub: "user-1",
+      isAdmin: false,
+    });
+    expect(res.kind === "ok" && res.data.items.map((i) => i.id)).toEqual(["table:e2"]);
+  });
+
   describe("search further back than one scan", () => {
     /** `count` seatings, one a minute, newest first; only the oldest is at table "Patio". */
     const seatings = (count: number) =>

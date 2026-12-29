@@ -10,6 +10,7 @@
         "from",
         "limit",
         "q",
+        "shown",
         "to",
         "venueGroupId",
         "venueId"
@@ -17,7 +18,7 @@
     },
     "configAbsent": true,
     "schemaHeadersAbsent": true,
-    "requestSha256": "2f1632e52ea55d524f07e3ef2160588f05d487272b327e3c69e159c6f2cb1d79",
+    "requestSha256": "04454edf3ebe440243cb149be40517d968028f8336dbe57cc05c31784231e9e9",
     "responseSha256": "f31f8927ca296edab72c58b62cc26afc9ca842131dae67097a739872378901f4"
   },
   "guestsEndpoints.list": {

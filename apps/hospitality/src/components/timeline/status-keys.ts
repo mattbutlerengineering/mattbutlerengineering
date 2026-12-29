@@ -14,7 +14,7 @@ export const RESERVATION_STATUS_KEYS = {
 } as const satisfies Record<ReservationStatus, string>;
 
 /** Catalog keys for a deposit's status word, shared by booking details and the recovery case. */
-const DEPOSIT_STATUS_KEYS = {
+export const DEPOSIT_STATUS_KEYS = {
   pending: "timeline.deposit.statuses.pending",
   held: "timeline.deposit.statuses.held",
   applied: "timeline.deposit.statuses.applied",

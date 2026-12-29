@@ -258,6 +258,16 @@ describe("ActivityPage", () => {
     );
   });
 
+  it("also asks for the entries whose words on the page hold the search (#14846)", async () => {
+    renderPage();
+    await userEvent.type(screen.getByRole("searchbox"), "refused");
+    await waitFor(() =>
+      expect(mockUseActivity).toHaveBeenLastCalledWith(
+        expect.objectContaining({ q: "refused", shown: "reservation:transition_rejected" })
+      )
+    );
+  });
+
   it("keeps the space typed between two words when the search runs in between (#14452)", async () => {
     renderPage();
     const box = screen.getByRole("searchbox");

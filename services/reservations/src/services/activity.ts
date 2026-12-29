@@ -313,6 +313,8 @@ export interface ListActivityParams {
   from?: string;
   to?: string;
   q?: string;
+  /** See `ActivityQuerySchema.shown`. */
+  shown?: string;
   cursor?: string;
   limit?: number;
   userSub: string;
@@ -683,7 +685,19 @@ async function fetchVenueEvents(
   });
 }
 
-function matchesSearch(item: ActivityItem, query: string): boolean {
+/** The codes a caller can name an entry by (`ActivityQuerySchema.shown`). */
+function searchCodes({ category, kind, detail }: ActivityItem): string[] {
+  const codes = [`${category}:${kind}`];
+  if (detail?.signal) codes.push(`signal:${detail.signal}`);
+  const statusOf = kind === "deposit_transition" ? "deposit" : category;
+  if (kind === "status_changed" || kind === "deposit_transition") {
+    codes.push(`${statusOf}:${detail?.fromStatus}`, `${statusOf}:${detail?.toStatus}`);
+  }
+  return codes;
+}
+
+function matchesSearch(item: ActivityItem, query: string, shown: ReadonlySet<string>): boolean {
+  if (searchCodes(item).some((code) => shown.has(code))) return true;
   const haystack = [
     item.summary,
     item.kind,
@@ -707,6 +721,7 @@ export async function listActivity(params: ListActivityParams): Promise<Activity
   const toDate = params.to ? parseBoundDate(params.to, "to") : undefined;
   const cursor = params.cursor ? decodeActivityCursor(params.cursor) : undefined;
   const search = params.q?.trim().toLowerCase() ?? "";
+  const shown = new Set(params.shown?.split(","));
 
   const auth = await resolveAuthorizedVenues({
     venueGroupId: params.venueGroupId,
@@ -760,7 +775,7 @@ export async function listActivity(params: ListActivityParams): Promise<Activity
     let take = Math.min((limit + 1) * 4, MAX_SEARCH_SCAN);
     for (let pass = 0; pass < MAX_SEARCH_PASSES && found.length <= limit; pass++) {
       const scanned = await scan(after, take);
-      found.push(...scanned.filter((item) => matchesSearch(item, search)));
+      found.push(...scanned.filter((item) => matchesSearch(item, search, shown)));
       resumeAt = scanned.length === take ? scanned[take - 1] : undefined;
       if (!resumeAt) break;
       after = { occurredAt: new Date(resumeAt.occurredAt), id: resumeAt.id };

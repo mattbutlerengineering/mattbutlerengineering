@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import type { ActivityDetail, ActivityItem } from "@mbe/types";
 import esMX from "../i18n/catalogs/es-MX.json";
 import { localeRuntime } from "../i18n/runtime.js";
-import { activitySummary } from "./activity-summary.js";
+import { activitySearchCodes, activitySummary } from "./activity-summary.js";
 
 const item = (
   category: ActivityItem["category"],
@@ -91,5 +91,32 @@ describe("activitySummary", () => {
     expect(say(item("reservation", "created", { partySize: 4 }))).toBe(
       "Reservación creada · Grupo de 4"
     );
+  });
+});
+
+describe("activitySearchCodes", () => {
+  const codes = (typed: string) => activitySearchCodes(typed, localeRuntime.i18n.t).split(",");
+
+  afterEach(async () => {
+    await localeRuntime.i18n.changeLanguage("en-US");
+  });
+
+  it("names the entries whose words on screen hold what was typed (#14846)", () => {
+    expect(codes("refused")).toEqual(["reservation:transition_rejected"]);
+    expect(codes("no-show")).toEqual(["reservation:no_show"]);
+    expect(codes("authorized")).toEqual(["deposit:held"]);
+    expect(codes("have arrived")).toEqual(["signal:arrived"]);
+  });
+
+  it("names nothing for a table or a person", () => {
+    expect(activitySearchCodes("Patio 12", localeRuntime.i18n.t)).toBe("");
+  });
+
+  it("reads the reader's language, with or without accents", async () => {
+    localeRuntime.i18n.addResourceBundle("es-MX", "translation", esMX, true, true);
+    await localeRuntime.i18n.changeLanguage("es-MX");
+    const word = esMX.activity.summary.cancelled;
+    expect(codes(word.toUpperCase())).toContain("reservation:cancelled");
+    expect(codes(esMX.floorPlan.tableStatus.dirty)).toContain("table:DIRTY");
   });
 });
