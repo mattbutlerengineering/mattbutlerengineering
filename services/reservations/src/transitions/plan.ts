@@ -42,6 +42,8 @@ export type TransitionFact =
       updated: Reservation;
       manageToken: string;
       initiator: CancelInitiator;
+      /** One table of a Big Table event went and the event goes on: nothing to tell the guest. */
+      eventContinues?: boolean;
     }
   | { kind: "no-show"; reservation: Reservation }
   | {
@@ -234,18 +236,22 @@ function planForFact(fact: TransitionFact, now: Date): PlannedEffect[] {
     case "cancelled":
       return [
         ...cancelReminders(fact.reservation.id).map((op) => awaited(job(op), "log")),
-        awaited(
-          message({
-            kind: "booking-cancelled",
-            // What the guest is told is the pre-cancel booking, but the calendar
-            // SEQUENCE derives from updatedAt, so the cancel must carry the
-            // committed row's — else it ties the last modify and is ignored.
-            reservation: { ...fact.reservation, updatedAt: fact.updated.updatedAt },
-            manageToken: fact.manageToken,
-            initiator: fact.initiator,
-          }),
-          "propagate"
-        ),
+        ...(fact.eventContinues
+          ? []
+          : [
+              awaited(
+                message({
+                  kind: "booking-cancelled",
+                  // What the guest is told is the pre-cancel booking, but the calendar
+                  // SEQUENCE derives from updatedAt, so the cancel must carry the
+                  // committed row's — else it ties the last modify and is ignored.
+                  reservation: { ...fact.reservation, updatedAt: fact.updated.updatedAt },
+                  manageToken: fact.manageToken,
+                  initiator: fact.initiator,
+                }),
+                "propagate"
+              ),
+            ]),
         live(reservationEvent("reservation:cancelled", fact.updated)),
       ];
 

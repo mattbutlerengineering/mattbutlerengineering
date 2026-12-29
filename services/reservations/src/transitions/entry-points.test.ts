@@ -24,7 +24,7 @@ const h = vi.hoisted(() => ({
     floorPlan: { findUnique: vi.fn(), findFirst: vi.fn(), findMany: vi.fn() },
     guest: { findMany: vi.fn() },
     guestWinBack: { findMany: vi.fn() },
-    reservation: { findMany: vi.fn() },
+    reservation: { findMany: vi.fn(), findUnique: vi.fn() },
     // The staff hold routes resolve the hold's venue for requireVenueAccess
     // and the confirm's venue context (holdService.getVenueId).
     reservationHold: { findUnique: vi.fn() },

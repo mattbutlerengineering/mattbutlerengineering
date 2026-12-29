@@ -275,6 +275,7 @@ export function createReservationTransitions(
             updated: result.reservation,
             manageToken: options.manageToken,
             initiator: options.initiator,
+            ...(result.eventContinues && { eventContinues: true }),
           },
           reservation.venueId
         );

@@ -66,6 +66,16 @@ describe("planEffects — the effects table", () => {
       }
     );
 
+    it("sends the guest nothing while the rest of a Big Table event goes on (#14343)", () => {
+      expect(
+        view(plan({ ...fact("staff-patch"), eventContinues: true } as TransitionFact))
+      ).toEqual([
+        "jobs:cancel booking-reminder_res-1 [await/log]",
+        "jobs:cancel day-of-reminder_res-1 [await/log]",
+        "events:reservation:cancelled [await/log]",
+      ]);
+    });
+
     it("tells the guest about the pre-cancel reservation and live clients about the committed row", () => {
       const planned = plan(fact("staff-patch"));
       const msg = planned.find((p) => p.effect.port === "messaging")!.effect;
