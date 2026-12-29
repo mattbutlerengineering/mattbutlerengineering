@@ -287,7 +287,9 @@ describe("menu chat tools", () => {
 
     it("reorders sections and items", async () => {
       await run("reorder_menu_items", { menu: "diner", section: "entrees", items: ["pate"] });
-      expect(api.menus.reorderItems).toHaveBeenCalled();
+      expect(api.menus.reorderItems).toHaveBeenCalledWith("v1", "m1", "s1", ["i1"]);
+      await run("reorder_menu_sections", { menu: "diner", sections: ["desserts", "entrees"] });
+      expect(api.menus.reorderSections).toHaveBeenCalledWith("v1", "m1", ["s2", "s1"]);
     });
   });
 
