@@ -44,6 +44,7 @@ import { runWithVenueContext } from "../services/venue-context-store.js";
 import type { VenuePolicy } from "../services/venue.js";
 import { generateGuestCheckoutToken } from "../services/guest-checkout-token.js";
 import { generateManageToken } from "../services/manage-token.js";
+import { RESERVATION_OVER_DETAIL, isReservationOver } from "./load-reservation-for-manage.js";
 import { VENUE_SCOPE } from "./venue-scope.js";
 
 export interface InternalAuthHelpers {
@@ -85,6 +86,14 @@ function guestCheckoutUrl(
 }
 
 const TERMINAL_STATUSES = new Set(["CANCELLED", "COMPLETED", "NO_SHOW"]);
+
+/** Why the guest's booking can no longer be changed or cancelled, or null while it can. */
+function closedDetail(reservation: Reservation): string | null {
+  if (TERMINAL_STATUSES.has(reservation.status)) {
+    return `Reservation cannot be changed from status ${reservation.status}.`;
+  }
+  return isReservationOver(reservation) ? RESERVATION_OVER_DETAIL : null;
+}
 const DEFAULT_CURRENCY_CODE = "USD";
 
 const projectReservation = (
@@ -1009,13 +1018,14 @@ export function registerInternalGuestAgentRoutes(
         return auth.sendProblem(reply, 404, "Not Found", "Reservation not found.");
       }
 
-      if (TERMINAL_STATUSES.has(reservation.status)) {
+      const closed = closedDetail(reservation);
+      if (closed) {
         await recordAuditSafe(venueId, token.id, "modify_or_cancel_reservation", 409);
         return auth.sendProblem(
           reply,
           409,
           "Reservation Closed",
-          `Reservation cannot be changed from status ${reservation.status}.`,
+          closed,
           "about:blank",
           "RESERVATION_CLOSED"
         );
@@ -1195,17 +1205,13 @@ export function registerInternalGuestAgentRoutes(
         );
       }
 
-      if (TERMINAL_STATUSES.has(reservation.status)) {
+      const closed = closedDetail(reservation);
+      if (closed) {
         return finish(
           409,
-          createProblemDetails(
-            409,
-            "Reservation Closed",
-            `Reservation cannot be changed from status ${reservation.status}.`,
-            "about:blank",
-            undefined,
-            { code: "RESERVATION_CLOSED" }
-          )
+          createProblemDetails(409, "Reservation Closed", closed, "about:blank", undefined, {
+            code: "RESERVATION_CLOSED",
+          })
         );
       }
 

@@ -1,0 +1,4 @@
+.link {
+  color: var(--rialto-text-primary);
+  text-decoration: underline;
+}

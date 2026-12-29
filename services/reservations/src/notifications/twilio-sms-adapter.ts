@@ -1,4 +1,5 @@
 import { retry } from "./retry.js";
+import { ProviderRejectedError } from "./provider-rejected-error.js";
 import { toVenueLocalTime } from "./venue-time.js";
 import { buildManageUrl } from "./manage-url.js";
 import type {
@@ -35,6 +36,20 @@ export interface TwilioSmsAdapterConfig {
 
 const MAX_RETRIES = 3;
 const DEFAULT_RETRY_DELAY_MS = 1000;
+
+/** 4xx statuses that do not prove the message went unsent: a timeout or a rate limit. */
+const AMBIGUOUS_CLIENT_STATUSES: ReadonlySet<number> = new Set([408, 429]);
+
+/** Whether Twilio's answer proves it did not accept the message. */
+function isDefiniteRejection(error: unknown): boolean {
+  const status = (error as { status?: unknown } | null)?.status;
+  return (
+    typeof status === "number" &&
+    status >= 400 &&
+    status <= 499 &&
+    !AMBIGUOUS_CLIENT_STATUSES.has(status)
+  );
+}
 
 const ISO_DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
 
@@ -137,7 +152,8 @@ export class TwilioSmsAdapter implements SmsPort {
     const name = input.guestName ?? "Guest";
     const url = input.manageBaseUrl;
 
-    await this.sendWithRetry(
+    // Win-back keeps its claim unless the text provably never went, so say when that is so.
+    await this.sendOrReject(
       input.guestPhone,
       fitReminderBody([
         `${name}, we miss you at ${input.venueName}! Book again: ${url}`,
@@ -199,17 +215,41 @@ export class TwilioSmsAdapter implements SmsPort {
     );
   }
 
+  /** Like `sendWithRetry`, but throws `ProviderRejectedError` when no attempt can have sent. */
+  private async sendOrReject(to: string, body: string): Promise<void> {
+    let maybeSent = false;
+    try {
+      await this.sendWithRetryResult(to, body, (error) => {
+        maybeSent ||= !isDefiniteRejection(error);
+      });
+    } catch (error) {
+      if (maybeSent) throw error;
+      // Twilio's message can quote the guest's number, and this one is logged.
+      const { status, code } = error as { status?: number; code?: number };
+      throw new ProviderRejectedError(
+        `Twilio refused the message (status ${status}, code ${code})`
+      );
+    }
+  }
+
   private async sendWithRetry(to: string, body: string): Promise<void> {
     await this.sendWithRetryResult(to, body);
   }
 
-  private sendWithRetryResult(to: string, body: string): Promise<{ sid: string; status: string }> {
+  private sendWithRetryResult(
+    to: string,
+    body: string,
+    onFailure?: (error: unknown) => void
+  ): Promise<{ sid: string; status: string }> {
     return retry(
       () =>
         this.client!.messages.create({
           to,
           from: this.fromNumber,
           body,
+        }).catch((error: unknown) => {
+          onFailure?.(error);
+          throw error;
         }),
       {
         maxRetries: MAX_RETRIES - 1,

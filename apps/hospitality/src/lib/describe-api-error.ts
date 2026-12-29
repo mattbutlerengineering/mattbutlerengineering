@@ -122,31 +122,48 @@ function describe(
   category: ApiErrorCategory,
   raw: string,
   t: TFunction,
+  copy: "apiError" | "guestApiError",
   detail?: string
 ): ApiErrorDescription {
   return {
     category,
     ...COPY_BEHAVIOUR[category],
-    detail: detail ?? t(`apiError.${category}`),
+    detail: detail ?? t(`${copy}.${category}`),
     raw,
   };
 }
 
-/**
- * `t` defaults to the dashboard runtime's. Guest surfaces (booking widget, waitlist join) run
- * their own i18next instance, so they pass theirs — otherwise the sentence follows the staff
- * language instead of the one the guest picked.
- */
-export function describeApiError(error: unknown, t: TFunction = defaultT): ApiErrorDescription {
+function describeWith(
+  copy: "apiError" | "guestApiError",
+  error: unknown,
+  t: TFunction
+): ApiErrorDescription {
   const raw = rawMessage(error);
 
   if (isApiClientError(error)) {
     const shown = SHOWS_PROBLEM_DETAIL.has(error.category)
       ? humanProblemDetail(error.problemDetails)
       : null;
-    return describe(error.category, raw, t, shown ?? undefined);
+    return describe(error.category, raw, t, copy, shown ?? undefined);
   }
-  if (isTimeout(error)) return describe("timeout", raw, t);
-  if (error instanceof TypeError) return describe("network", raw, t);
-  return describe("unknown", raw, t);
+  if (isTimeout(error)) return describe("timeout", raw, t, copy);
+  if (error instanceof TypeError) return describe("network", raw, t, copy);
+  return describe("unknown", raw, t, copy);
+}
+
+/** What a member of staff reads when a request fails. Guest screens use {@link describeGuestApiError}. */
+export function describeApiError(error: unknown, t: TFunction = defaultT): ApiErrorDescription {
+  return describeWith("apiError", error, t);
+}
+
+/**
+ * The same description worded for a guest, who has no manager, grid or venue connection to check.
+ * Guest surfaces run their own i18next instance, so they pass its `t`: otherwise the sentence
+ * follows the staff language instead of the one the guest picked.
+ */
+export function describeGuestApiError(
+  error: unknown,
+  t: TFunction = defaultT
+): ApiErrorDescription {
+  return describeWith("guestApiError", error, t);
 }

@@ -187,6 +187,8 @@ describe("win-back send record (#8041)", () => {
 
     expect(res.statusCode).toBe(424);
     expect(JSON.parse(res.body).detail).toMatch(/Nothing was sent.*try again/i);
+    // The same refusal answers for a text, so it must not name a channel.
+    expect(JSON.parse(res.body).detail).not.toMatch(/email/i);
     expect(releaseWinBackClaim).toHaveBeenCalledWith("venue-1", "guest-1", expect.any(Date), null);
     expect(markWinBackSent).not.toHaveBeenCalled();
   });

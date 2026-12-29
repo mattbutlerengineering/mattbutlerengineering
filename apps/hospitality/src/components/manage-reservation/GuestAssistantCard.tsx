@@ -28,6 +28,7 @@ import { usePublicApiClient } from "../../hooks/usePublicApiClient.js";
 import { useVenueFormat } from "../../hooks/useVenueFormat.js";
 import { currencyMinorUnits, currencySymbol, majorToMinorUnits } from "../../utils/format.js";
 import { addDays, venueDate } from "../../utils/service-day.js";
+import { hasExpired } from "../../lib/has-expired.js";
 import styles from "./GuestAssistantCard.module.css";
 
 const API_BASE = import.meta.env.VITE_API_URL ?? "";
@@ -256,7 +257,12 @@ function ConnectionItem({
             : t("manageReservation.assistant.list.neverUsed")}
           {" · "}
           {item.expiresAt
-            ? t("manageReservation.assistant.list.expires", { date: formatDate(item.expiresAt) })
+            ? t(
+                hasExpired(item.expiresAt)
+                  ? "manageReservation.assistant.list.expired"
+                  : "manageReservation.assistant.list.expires",
+                { date: formatDate(item.expiresAt) }
+              )
             : t("manageReservation.assistant.list.neverExpires")}
         </Text>
       </div>

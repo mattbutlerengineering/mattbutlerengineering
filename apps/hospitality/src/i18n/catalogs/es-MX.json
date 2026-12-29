@@ -1067,6 +1067,7 @@
     "welcomeNamed": "Bienvenido de nuevo, {{name}}",
     "loadFailed": "No se pudo cargar el panel.",
     "lapsingLoadFailed": "No se pudieron cargar los huéspedes inactivos.",
+    "depositsLoadFailed": "No se pudieron cargar los depósitos.",
     "winBackFailed": "No se pudo enviar la invitación para volver.",
     "winBackGuestBooked": "Este huésped ya tiene una próxima reserva.",
     "winBackUnconfirmed": "No se pudo confirmar la invitación para volver.",
@@ -1437,6 +1438,19 @@
   "errorBanner": {
     "retry": "Reintentar",
     "showDetails": "Mostrar detalles"
+  },
+  "guestApiError": {
+    "network": "No pudimos conectarnos. Revisa tu conexión a internet e inténtalo de nuevo.",
+    "timeout": "Tardó demasiado. Inténtalo de nuevo.",
+    "serverError": "Algo salió mal de nuestro lado. Inténtalo de nuevo en un momento.",
+    "rateLimited": "Demasiados intentos a la vez. Espera un minuto e inténtalo de nuevo.",
+    "conflict": "Alguien se adelantó. Elige otra hora.",
+    "validationError": "Algo en el formulario no está bien. Revisa tus datos e inténtalo de nuevo.",
+    "badRequest": "Algo en el formulario no está bien. Revisa tus datos e inténtalo de nuevo.",
+    "unauthorized": "Esta página venció. Vuelve a cargarla e inténtalo de nuevo.",
+    "forbidden": "Esto no se puede hacer en línea. Comunícate con el lugar para recibir ayuda.",
+    "notFound": "No lo encontramos. Puede que se haya cancelado o cambiado. Comunícate con el lugar para recibir ayuda.",
+    "unknown": "Algo salió mal. Inténtalo de nuevo y, si sigue pasando, comunícate con el lugar."
   },
   "apiError": {
     "network": "No se puede conectar con el servicio de reservaciones. Revisa la conexión del local e inténtalo de nuevo.",
@@ -2106,6 +2120,7 @@
       "joinOpenNow": "Buenas noticias: hay una mesa libre a esta hora. Regresa y elige la hora para reservarla.",
       "joinRefused": "Ya no puedes unirte a la lista de espera para esta hora. Regresa y elige otra hora.",
       "offerExpired": "Esta oferta venció. Todavía puedes reservar otra hora.",
+      "offerAlreadyClaimed": "Ya reclamaste esta mesa. Termina la reserva en el dispositivo donde la reclamaste. Si ya la terminaste, todo está listo. Si se te acabó el tiempo, vuelve a reservar desde la página de reservas.",
       "offerGone": "Esta mesa ya no está disponible. Todavía puedes reservar otra hora.",
       "offerGoneKeptPlace": "Alguien más reservó esta mesa primero. Sigues en la lista de espera y te enviaremos un mensaje si se libera otra a esta hora.",
       "claimFailedTitle": "Oferta no disponible",
@@ -2330,6 +2345,8 @@
     "expiredDescription": "Los enlaces de reservación dejan de funcionar con el tiempo. Comunícate con el restaurante y te ayudarán con tu reservación.",
     "invalidHeading": "No se puede usar este enlace",
     "invalidDescription": "Puede que ya se haya usado o que se haya copiado incompleto. Abre el enlace de tu correo de confirmación más reciente, o comunícate con el restaurante.",
+    "staleTitle": "No se pudo actualizar tu reservación",
+    "staleBody": "Es posible que algunos datos no estén al día. Revisa tu conexión e inténtalo de nuevo.",
     "errorHeading": "Algo salió mal",
     "errorDescription": "No pudimos cargar tu reservación. Revisa tu conexión e inténtalo de nuevo.",
     "fallbackTitle": "Tu reserva",
@@ -2362,6 +2379,8 @@
     "call": "Llamar a {{venue}}",
     "cancel": "Cancelar reserva",
     "cancelled": "Esta reserva se canceló.",
+    "over": "Esta reserva ya terminó.",
+    "bookAgain": "Reservar de nuevo",
     "change": {
       "title": "Cambiar tu reservación",
       "cancel": "Cancelar",
@@ -2490,6 +2509,7 @@
         "lastUsed": "Último uso {{date}}",
         "neverUsed": "Sin usar",
         "expires": "Vence {{date}}",
+        "expired": "Venció {{date}}",
         "neverExpires": "Sin vencimiento",
         "revoke": "Revocar",
         "revokeNamed": "Revocar {{label}}",
@@ -2696,6 +2716,7 @@
     "guestDocumentTitle": "Página no encontrada - {{brand}}"
   },
   "chat": {
+    "deleteFailed": "No se eliminó el chat.",
     "title": "Chat",
     "welcome": {
       "title": "¿En qué te ayudo esta noche?",
@@ -3048,7 +3069,9 @@
       "failed": "No se pudo deshacer ese cambio. Inténtalo de nuevo.",
       "expired": "Ya pasó el tiempo para deshacer este cambio.",
       "alreadyUndone": "Ese cambio ya se deshizo.",
-      "notUndoable": "Este cambio no se puede deshacer desde el chat."
+      "notUndoable": "Este cambio no se puede deshacer desde el chat.",
+      "changedSince": "Alguien lo cambió después, así que no se puede deshacer. Revisa cómo está ahora.",
+      "guestsTold": "Ya se avisó a los clientes, así que esto no se puede deshacer. Para revertirlo, haz un cambio nuevo y avísales."
     },
     "presence": {
       "working": "El agente está trabajando",
@@ -5654,14 +5677,6 @@
       "title": "Apariencia",
       "description": "Controla el aspecto de la aplicación."
     },
-    "notifications": {
-      "title": "Notificaciones",
-      "description": "Elige qué actualizaciones quieres recibir.",
-      "email": "Notificaciones por correo",
-      "emailHint": "Recibe actualizaciones y alertas importantes por correo",
-      "marketing": "Correos de marketing",
-      "marketingHint": "Recibe noticias, novedades y contenido promocional"
-    },
     "venue": {
       "title": "Local",
       "description": "Administra los días y horarios en que tu local acepta reservas."
@@ -5830,6 +5845,7 @@
       "lastUsed": "Último uso: {{date}}",
       "neverUsed": "Nunca usado",
       "expires": "Vence el {{date}}",
+      "expired": "Venció el {{date}}",
       "neverExpires": "No vence",
       "revoke": "Revocar",
       "revokeNamed": "Revocar {{name}}",
@@ -6762,6 +6778,7 @@
     "guestSaveFailed": "No se pudo guardar al huésped",
     "regularsUpdateFailed": "El club de clientes frecuentes no se actualizó",
     "regularsLoadFailed": "No se pudo cargar el club de clientes frecuentes",
+    "tablesLoadFailed": "No se pudieron cargar las mesas",
     "proposalShort": "Menos asientos que invitados",
     "proposalNotEmailed": "Comensal sin correo",
     "proposalLinkFailed": "No se pudo crear la propuesta",

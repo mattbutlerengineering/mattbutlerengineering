@@ -27,7 +27,7 @@ describe("describeWaitlistJoinRefusal (#14642)", () => {
 
   it("leaves other failures to the usual wording", () => {
     expect(describeWaitlistJoinRefusal(new TypeError("Failed to fetch"), defaultT)).toBe(
-      defaultT("apiError.network")
+      defaultT("guestApiError.network")
     );
   });
 });
@@ -36,6 +36,11 @@ describe("describeOfferRefusal (#14642)", () => {
   it.each([
     ["an offer past its 30 minutes", refusal(410), /offer has run out/],
     ["a table that has gone", refusal(409, { code: "blocked" }), /no longer available/],
+    [
+      "a table the guest claimed before",
+      refusal(409, { code: "already_claimed" }),
+      /already claimed/,
+    ],
     ["a link that finds nothing", refusal(404), /no longer available/],
     [
       "a table that has gone, with the place kept",
@@ -47,6 +52,8 @@ describe("describeOfferRefusal (#14642)", () => {
   });
 
   it("leaves other failures to the usual wording", () => {
-    expect(describeOfferRefusal(refusal(500), defaultT)).toBe(defaultT("apiError.serverError"));
+    expect(describeOfferRefusal(refusal(500), defaultT)).toBe(
+      defaultT("guestApiError.serverError")
+    );
   });
 });

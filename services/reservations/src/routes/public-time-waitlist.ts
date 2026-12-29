@@ -319,6 +319,12 @@ export const publicTimeWaitlistRoutes: FastifyPluginAsync = async (fastify) => {
               .code(410)
               .send(createProblemDetails(410, "Offer Expired", "This waitlist offer has expired."));
           }
+          if (result.reason === "already_claimed") {
+            return reply.code(409).send({
+              ...createProblemDetails(409, "Already Claimed", "This table is already claimed."),
+              code: result.reason,
+            });
+          }
           return reply.code(409).send({
             ...createProblemDetails(
               409,

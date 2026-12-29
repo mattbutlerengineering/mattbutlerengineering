@@ -175,6 +175,11 @@ describe("computeWaitlistStats", () => {
     expect(stats.longestWaitMinutes).toBe(35);
   });
 
+  it("does not call an unknown wait a wait of zero (#14663)", () => {
+    const stats = computeWaitlistStats([makeWaitlistEntry({ estimatedWaitMinutes: null })]);
+    expect(stats).toEqual({ waitlistCount: 1, longestWaitMinutes: null });
+  });
+
   it("ignores entries with no estimate when finding the longest wait", () => {
     const entries = [
       makeWaitlistEntry({ id: "wl-1", estimatedWaitMinutes: null }),

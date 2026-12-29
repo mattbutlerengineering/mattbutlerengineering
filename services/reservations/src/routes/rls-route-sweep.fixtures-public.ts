@@ -1083,7 +1083,11 @@ const tokenRouteFixtures: Record<string, RouteFixture> = {
     run: async (ctx) => {
       const { generateManageToken } = await loadTokenHelpers();
       const guestEmail = `rls-sweep-modify-${randomUUID()}@example.com`;
-      const reservationId = await createDisposableManagedReservation(ctx, guestEmail, "2026-10-13");
+      const reservationId = await createDisposableManagedReservation(
+        ctx,
+        guestEmail,
+        inWindowDate(3)
+      );
       const token = generateManageToken(reservationId, guestEmail);
 
       expectOk(
@@ -1446,7 +1450,11 @@ const tokenRouteFixtures: Record<string, RouteFixture> = {
     run: async (ctx) => {
       const { generateManageToken } = await loadTokenHelpers();
       const guestEmail = `rls-sweep-cancel-${randomUUID()}@example.com`;
-      const reservationId = await createDisposableManagedReservation(ctx, guestEmail, "2026-10-16");
+      const reservationId = await createDisposableManagedReservation(
+        ctx,
+        guestEmail,
+        inWindowDate(4)
+      );
       const token = generateManageToken(reservationId, guestEmail);
 
       expectOk(
@@ -1472,7 +1480,11 @@ const tokenRouteFixtures: Record<string, RouteFixture> = {
       const guestEmail = `rls-sweep-rebook-${randomUUID()}@example.com`;
       // A live (not venue-cancelled) booking: the scoped read resolves it under
       // its venue and the rebook refuses it with 409, writing nothing.
-      const reservationId = await createDisposableManagedReservation(ctx, guestEmail, "2026-10-18");
+      const reservationId = await createDisposableManagedReservation(
+        ctx,
+        guestEmail,
+        inWindowDate(5)
+      );
       const token = generateManageToken(reservationId, guestEmail);
 
       const refused = await asAdmin(ctx, {
@@ -1498,7 +1510,11 @@ const tokenRouteFixtures: Record<string, RouteFixture> = {
     run: async (ctx) => {
       const { generateManageToken } = await loadTokenHelpers();
       const guestEmail = `rls-sweep-confirm-attendance-${randomUUID()}@example.com`;
-      const reservationId = await createDisposableManagedReservation(ctx, guestEmail, "2026-10-17");
+      const reservationId = await createDisposableManagedReservation(
+        ctx,
+        guestEmail,
+        inWindowDate(6)
+      );
       const token = generateManageToken(reservationId, guestEmail);
 
       expectOk(

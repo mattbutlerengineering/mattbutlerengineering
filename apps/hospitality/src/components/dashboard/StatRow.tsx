@@ -11,7 +11,8 @@ interface StatRowProps {
 
 interface CountMetric {
   readonly label: string;
-  readonly value: number;
+  /** `null` means not known, which is not the same as zero. */
+  readonly value: number | null;
 }
 
 /* Cancellation rate is a percentage — a bounded 0-100 metric, so it reads on a
@@ -40,9 +41,16 @@ export function StatRow({ stats }: StatRowProps) {
   return (
     <div className={styles.statsRow}>
       {counts.map((metric) => (
-        <div key={metric.label} role="group" aria-label={metric.label} className={styles.tile}>
+        <div
+          key={metric.label}
+          role="group"
+          aria-label={
+            metric.value === null ? t("kpi.unavailable", { label: metric.label }) : metric.label
+          }
+          className={styles.tile}
+        >
           <Text variant="display" className={styles.figure}>
-            {metric.value}
+            {metric.value ?? "—"}
           </Text>
           <Text className={styles.label}>{metric.label}</Text>
         </div>

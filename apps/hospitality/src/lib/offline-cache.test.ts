@@ -9,7 +9,7 @@ import {
   setCachedReservations,
   getCachedFloorPlanSnapshot,
   setCachedFloorPlanSnapshot,
-  evictStaleEntries,
+  clearOfflineCache,
 } from "./offline-cache.js";
 
 function makeReservation(overrides: Partial<Reservation> = {}): Reservation {
@@ -144,34 +144,44 @@ describe("offline-cache: floor plan snapshot of unknown age", () => {
   });
 });
 
-describe("offline-cache: evictStaleEntries", () => {
-  it("removes reservation entries cached under a different date and leaves today's intact", async () => {
-    await setCachedReservations("venue-1", "2026-08-14", [makeReservation({ date: "2026-08-14" })]);
-    await setCachedReservations("venue-1", "2026-08-15", [makeReservation({ date: "2026-08-15" })]);
+describe("offline-cache: old reservations (#14661)", () => {
+  it("drops lists saved more than a day ago when a fresh one is saved", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(2026, 7, 13, 18, 0));
+    await setCachedReservations("venue-1", "2026-08-13", [makeReservation()]);
+    vi.setSystemTime(new Date(2026, 7, 14, 18, 30));
+    await setCachedReservations("venue-1", "2026-08-15", [makeReservation()]);
+    vi.setSystemTime(new Date(2026, 7, 15, 11, 0));
+    await setCachedReservations("venue-2", "2026-08-15", [makeReservation()]);
 
-    await evictStaleEntries("2026-08-15");
-
-    const stale = await getCachedReservations("venue-1", "2026-08-14");
-    const fresh = await getCachedReservations("venue-1", "2026-08-15");
-    expect(stale).toBeNull();
-    expect(fresh).not.toBeNull();
+    expect(await getCachedReservations("venue-1", "2026-08-13")).toBeNull();
+    expect(await getCachedReservations("venue-1", "2026-08-15")).not.toBeNull();
+    expect(await getCachedReservations("venue-2", "2026-08-15")).not.toBeNull();
   });
 
-  it("removes floor-plan snapshot entries cached under a different date and leaves today's intact", async () => {
-    // Only the `Date` global is faked — fake-indexeddb schedules its own
-    // internal work via real timers, so faking those too hangs every request.
-    vi.useFakeTimers({ toFake: ["Date"] });
-    vi.setSystemTime(new Date(2026, 7, 14, 23, 0));
+  it("drops a list saved without a time, whose age is unknown", async () => {
+    vi.resetModules();
+    const cache = await import("./offline-cache.js");
+    await cache.getCachedReservations("venue-1", "2026-08-13"); // creates the stores
+    const db = await openDB(cache.DB_NAME);
+    await db.put(
+      "reservations",
+      { venueId: "venue-1", date: "2026-08-13", reservations: [] },
+      "venue-1::2026-08-13"
+    );
+    db.close();
+
+    await cache.setCachedReservations("venue-1", "2026-08-15", []);
+    expect(await cache.getCachedReservations("venue-1", "2026-08-13")).toBeNull();
+  });
+
+  it("clears everything", async () => {
+    await setCachedReservations("venue-1", "2026-08-15", [makeReservation()]);
     await setCachedFloorPlanSnapshot("venue-1", makeFloorPlanSnapshot());
 
-    vi.setSystemTime(new Date(2026, 7, 15, 1, 0));
-    await setCachedFloorPlanSnapshot("venue-2", makeFloorPlanSnapshot());
+    await clearOfflineCache();
 
-    await evictStaleEntries("2026-08-15");
-
-    const stale = await getCachedFloorPlanSnapshot("venue-1");
-    const fresh = await getCachedFloorPlanSnapshot("venue-2");
-    expect(stale).toBeNull();
-    expect(fresh).not.toBeNull();
+    expect(await getCachedReservations("venue-1", "2026-08-15")).toBeNull();
+    expect(await getCachedFloorPlanSnapshot("venue-1")).toBeNull();
   });
 });

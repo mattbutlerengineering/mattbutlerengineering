@@ -15,6 +15,7 @@ These tables list every value of the problem body's `code` member. Many error re
 | `RESERVATION_NOT_FOUND`         | 404  | `GET`, `PATCH`, `DELETE` manage; `POST` manage`/rebook`, `/signal`; `GET`, `POST` `/invite` | The token's reservation (or, for `/signal`, its venue) cannot be found |
 | `RESERVATION_ALREADY_CANCELLED` | 409  | `PATCH`, `DELETE` manage                                                                    | The reservation is cancelled                                           |
 | `RESERVATION_ALREADY_COMPLETED` | 409  | `PATCH`, `DELETE` manage                                                                    | The reservation is completed                                           |
+| `RESERVATION_OVER`              | 409  | `PATCH`, `DELETE` manage                                                                    | The booking's end time has passed                                      |
 | `STATUS_CHANGE_NOT_ALLOWED`     | 400  | `PATCH` manage                                                                              | The body carries `status`                                              |
 | `NO_CHANGES_PROVIDED`           | 400  | `PATCH` manage                                                                              | No field to change and no hold                                         |
 | `HOLD_REQUIRED`                 | 400  | `PATCH` manage                                                                              | A date, time or party-size change came without a hold and session      |
