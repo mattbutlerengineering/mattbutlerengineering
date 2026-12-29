@@ -243,6 +243,23 @@ describe("StaffDepositSection", () => {
     expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: [RESERVATIONS_QUERY_KEY] });
   });
 
+  it.each([
+    ["12,50", 1250],
+    ["12.50", 1250],
+    ["1,500", 150000],
+  ])("reads a typed %s as %i minor units", async (typed, amountCents) => {
+    mockFetch.mockResolvedValueOnce(jsonResponse({ data: mockDeposit }));
+
+    renderSection();
+    fireEvent.click(screen.getByText("+ Collect Deposit"));
+    fireEvent.change(screen.getByTestId("amount-input"), { target: { value: typed } });
+    fireEvent.click(screen.getByText("Create Deposit"));
+
+    await waitFor(() => expect(mockFetch).toHaveBeenCalled());
+    const [, options] = mockFetch.mock.calls[0]!;
+    expect(JSON.parse(options?.body as string)).toMatchObject({ amountCents });
+  });
+
   it("creates the deposit in the selected venue's currency (CAD venue)", async () => {
     venueState.venue = { ianaTimezone: "America/Toronto", currencyCode: "CAD" };
     mockFetch.mockResolvedValueOnce(
