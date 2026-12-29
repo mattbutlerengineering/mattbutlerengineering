@@ -45,6 +45,8 @@ function PublicMenusPageContent() {
     queryFn: () => publicApiClient.menus.listPublic(venueSlug as string),
     enabled: !!venueSlug,
     retry: false,
+    // Guests keep the menu open through the meal, while dishes sell out.
+    refetchOnWindowFocus: true,
   });
   // Optional extra: a failed config request leaves stock rialto, never breaks the menu page.
   const { data: venueConfig } = useQuery({
@@ -65,6 +67,7 @@ function PublicMenusPageContent() {
     queryFn: () => publicApiClient.menus.getPublic(venueSlug as string, sole?.slug as string),
     enabled: !!venueSlug && !!sole,
     retry: false,
+    refetchOnWindowFocus: true,
   });
 
   const venue = venueQuery.data;

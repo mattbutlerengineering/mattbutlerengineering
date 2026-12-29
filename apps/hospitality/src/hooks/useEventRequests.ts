@@ -20,6 +20,9 @@ const EVENT_PROPOSALS_QUERY_KEY = "eventProposals" as const;
 /** No live event says an inquiry came in, or that a guest answered a proposal (#14970). */
 const EVENTS_REFETCH_MS = 5 * 60_000;
 
+/** One request is open while staff wait on its guest, so it is asked for more often (#14987). */
+const OPEN_EVENT_REFETCH_MS = 60_000;
+
 const EMPTY_PIPELINE: EventPipelineSummary = {
   newCount: 0,
   newRevenueCents: 0,
@@ -62,6 +65,7 @@ export const useEventRequest = createQueryHook<EventRequestSummary | null, UseEv
     return api.eventRequests.get(params.venueId, params.id);
   },
   getEnabled: (params) => Boolean(params?.venueId && params.id),
+  refetchInterval: OPEN_EVENT_REFETCH_MS,
 });
 
 export interface UseEventRequestNewCountParams {
@@ -103,6 +107,7 @@ export const useEventProposals = createQueryHook<EventProposalSummary[], UseEven
     return api.eventRequests.listProposals(params.venueId, params.requestId);
   },
   getEnabled: (params) => Boolean(params?.venueId && params.requestId),
+  refetchInterval: OPEN_EVENT_REFETCH_MS,
 });
 
 export interface CreateEventRequestVariables {

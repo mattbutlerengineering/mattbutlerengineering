@@ -41,6 +41,8 @@ function PublicMenuPageContent() {
     queryFn: () => publicApiClient.menus.getPublic(venueSlug as string, menuSlug as string),
     enabled: !!venueSlug && !!menuSlug,
     retry: false,
+    // Guests keep the menu open through the meal, while dishes sell out.
+    refetchOnWindowFocus: true,
   });
   const { data: venueConfig } = useQuery({
     queryKey: ["publicVenueConfig", venueSlug],

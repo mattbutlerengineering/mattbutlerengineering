@@ -1,4 +1,12 @@
-import { useReducer, useEffect, useCallback, useMemo, useState, type ChangeEvent } from "react";
+import {
+  useReducer,
+  useEffect,
+  useCallback,
+  useMemo,
+  useRef,
+  useState,
+  type ChangeEvent,
+} from "react";
 import { useTranslation } from "react-i18next";
 import {
   Alert,
@@ -154,6 +162,9 @@ export function GuestDrawer({
   const { toast } = useToast();
   const { formatCalendarDate } = useVenueFormat();
 
+  /** What the form holds now, replaced on every edit. */
+  const latestEditRef = useRef<object | null>(null);
+
   const {
     fields,
     setField,
@@ -171,6 +182,7 @@ export function GuestDrawer({
     async (data) => {
       if (!guest) return;
       const original = seed ?? guest;
+      const submittedEdit = latestEditRef.current;
       await onSave(guest.id, {
         // Only what was edited here is sent, so a colleague's change made meanwhile stays.
         name: patchValue(data.name, original.name) ?? undefined,
@@ -192,12 +204,19 @@ export function GuestDrawer({
           dietaryRestrictions: extras.dietaryRestrictions,
         },
       });
-      dispatch({ type: "add_tag" });
-      dispatch({ type: "set_editing", isEditing: false });
+      // Edited again while the save was going: that change is not saved yet, so keep editing.
+      if (latestEditRef.current === submittedEdit) {
+        dispatch({ type: "add_tag" });
+        dispatch({ type: "set_editing", isEditing: false });
+      }
       toast({ title: t("crm.drawer.updated"), variant: "success" });
     },
     guestFormSchema
   );
+
+  useEffect(() => {
+    latestEditRef.current = { fields, extras };
+  }, [fields, extras]);
 
   useEffect(() => {
     if (guest && open) {
