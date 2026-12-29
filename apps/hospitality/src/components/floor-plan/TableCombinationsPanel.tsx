@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Badge, Button, Heading, Input, Stack, Text } from "@mattbutlerengineering/rialto";
-import type { Table } from "@mbe/types";
+import { tableMaxCovers, type Table } from "@mbe/types";
 import {
   useCreateTableCombination,
   useDeleteTableCombination,
@@ -15,6 +15,16 @@ import styles from "./TableCombinationsPanel.module.css";
 export interface TableCombinationsPanelProps {
   venueId: string;
   tables: readonly Table[];
+}
+
+/** More guests than the largest table seats alone, up to what the tables seat together (#14588). */
+function suggestedSeats(tables: readonly Table[]): { min: string; max: string } {
+  if (tables.length < 2) return { min: "", max: "" };
+  const seats = tables.map(tableMaxCovers);
+  return {
+    min: String(Math.max(...seats) + 1),
+    max: String(seats.reduce((sum, n) => sum + n, 0)),
+  };
 }
 
 export function TableCombinationsPanel({ venueId, tables }: TableCombinationsPanelProps) {
@@ -32,8 +42,12 @@ export function TableCombinationsPanel({ venueId, tables }: TableCombinationsPan
   const [isAdding, setIsAdding] = useState(false);
   const [name, setName] = useState("");
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
-  const [minSeats, setMinSeats] = useState("5");
-  const [maxSeats, setMaxSeats] = useState("8");
+  // null until typed: the suggestion follows the picked tables.
+  const [typedMin, setTypedMin] = useState<string | null>(null);
+  const [typedMax, setTypedMax] = useState<string | null>(null);
+  const suggested = suggestedSeats(tables.filter((table) => selectedIds.includes(table.id)));
+  const minSeats = typedMin ?? suggested.min;
+  const maxSeats = typedMax ?? suggested.max;
   const [error, setError] = useState<string | null>(null);
   const [rowError, setRowError] = useState<string | null>(null);
   const creatingRef = useRef(false);
@@ -44,8 +58,8 @@ export function TableCombinationsPanel({ venueId, tables }: TableCombinationsPan
     setIsAdding(false);
     setName("");
     setSelectedIds([]);
-    setMinSeats("5");
-    setMaxSeats("8");
+    setTypedMin(null);
+    setTypedMax(null);
     setError(null);
     setRowError(null);
   }
@@ -96,6 +110,8 @@ export function TableCombinationsPanel({ venueId, tables }: TableCombinationsPan
       });
       setName("");
       setSelectedIds([]);
+      setTypedMin(null);
+      setTypedMax(null);
       setIsAdding(false);
     } catch (err) {
       setError(describeApiError(err, t).detail);
@@ -224,13 +240,13 @@ export function TableCombinationsPanel({ venueId, tables }: TableCombinationsPan
               label={t("floorPlan.combinations.minSeats")}
               type="number"
               value={minSeats}
-              onChange={(e) => setMinSeats(e.target.value)}
+              onChange={(e) => setTypedMin(e.target.value)}
             />
             <Input
               label={t("floorPlan.combinations.maxSeats")}
               type="number"
               value={maxSeats}
-              onChange={(e) => setMaxSeats(e.target.value)}
+              onChange={(e) => setTypedMax(e.target.value)}
             />
           </div>
           {error && (

@@ -330,6 +330,7 @@ describe("confirmHold", () => {
       lateCancels?: number;
       noShows?: number;
       closureCancel?: { closureOutcomes: { id: string }[] };
+      editedSince?: { events: { createdAt: Date }[] };
     }) {
       vi.mocked(prisma.reservationHold.findUnique).mockResolvedValueOnce(memberHold() as never);
       vi.mocked(prisma.guest.findFirst).mockResolvedValueOnce({
@@ -346,6 +347,7 @@ describe("confirmHold", () => {
         ...(opts.closureCancel
           ? [{ ...late, cancellationReason: "venue_closure", ...opts.closureCancel }]
           : []),
+        ...(opts.editedSince ? [{ ...late, ...opts.editedSince }] : []),
         early,
       ] as never);
     }
@@ -380,6 +382,32 @@ describe("confirmHold", () => {
         expect.objectContaining({
           select: expect.objectContaining({
             closureOutcomes: { where: { action: "cancel" }, select: { id: true } },
+          }),
+        })
+      );
+    });
+
+    it("judges a cancelled booking staff edited later by when it was cancelled (#14572)", async () => {
+      vi.mocked(prisma.venue.findUnique).mockResolvedValue({
+        id: "venue-1",
+        settings: { autoDepositAfterNoShows: 1 },
+      } as never);
+      stubHistory({
+        weekly: 0,
+        editedSince: { events: [{ createdAt: new Date("2026-11-01T12:00:00Z") }] },
+      });
+      stubBook();
+
+      expect((await confirm()).success).toBe(true);
+      expect(prisma.reservation.findMany).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          select: expect.objectContaining({
+            events: {
+              where: { kind: "cancelled" },
+              orderBy: { createdAt: "desc" },
+              take: 1,
+              select: { createdAt: true },
+            },
           }),
         })
       );

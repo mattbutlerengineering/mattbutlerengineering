@@ -1,6 +1,90 @@
 {
-  "generatedAt": "2026-12-27T00:44:16.000Z",
+  "generatedAt": "2026-12-27T21:01:22.000Z",
   "features": [
+    {
+      "slug": "regulars-club-early-booking-window-14203",
+      "title": "Regulars Club early booking window",
+      "trackingIssue": 14203,
+      "proposalIssue": null,
+      "proposalEvidence": null,
+      "proposedAt": null,
+      "firstMergedAt": "2026-12-27T21:01:22.000Z",
+      "lastMergedAt": "2026-12-27T21:01:22.000Z",
+      "wallClockHours": 1.6,
+      "liveUrl": "/hospitality/guests",
+      "children": [
+        {
+          "issue": 14195,
+          "title": "[Feature] Regulars Club early booking window [1/3]: set the window and weekly cap in the panel",
+          "prs": [
+            {
+              "number": 14208,
+              "title": "feat: let venues set the Regulars Club early booking window",
+              "mergedAt": "2026-12-27T21:01:22.000Z",
+              "mergeCommit": "24d7bbb52c9f8b7649a506894b267b02c953978d",
+              "reviewVerdict": "pass",
+              "ciGate": "success"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "big-table-emails-14204",
+      "title": "Big Table emails",
+      "trackingIssue": 14204,
+      "proposalIssue": null,
+      "proposalEvidence": null,
+      "proposedAt": null,
+      "firstMergedAt": "2026-12-27T20:02:00.000Z",
+      "lastMergedAt": "2026-12-27T20:55:22.000Z",
+      "wallClockHours": 1.5,
+      "liveUrl": "/hospitality/settings",
+      "children": [
+        {
+          "issue": 14196,
+          "title": "[Feature] Big Table emails [1/5]: email the guest the proposal link on send",
+          "prs": [
+            {
+              "number": 14206,
+              "title": "feat: email the guest the Big Table proposal link on send",
+              "mergedAt": "2026-12-27T20:02:00.000Z",
+              "mergeCommit": "3eb02a016bea2bd3d76210e12abdef60c2e23fcd",
+              "reviewVerdict": "pass",
+              "ciGate": "success"
+            }
+          ]
+        },
+        {
+          "issue": 14198,
+          "title": "[Feature] Big Table emails [2/5]: owner notification email field in Settings",
+          "prs": [
+            {
+              "number": 14207,
+              "title": "feat: owner notification email field in Settings",
+              "mergedAt": "2026-12-27T20:22:40.000Z",
+              "mergeCommit": "1720240e678aab1a65cf6d1c5fd23218beba4728",
+              "reviewVerdict": "pass",
+              "ciGate": "success"
+            }
+          ]
+        },
+        {
+          "issue": 14200,
+          "title": "[Feature] Big Table emails [3/5]: one confirmation per event on first accept",
+          "prs": [
+            {
+              "number": 14213,
+              "title": "feat: email Big Table confirmations, reminders and answers",
+              "mergedAt": "2026-12-27T20:55:22.000Z",
+              "mergeCommit": "ee9158406a560e67aa86c8b651500274152b9d93",
+              "reviewVerdict": "pass",
+              "ciGate": "success"
+            }
+          ]
+        }
+      ]
+    },
     {
       "slug": "post-visit-feedback-link-14094",
       "title": "post-visit feedback link",

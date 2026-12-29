@@ -1437,6 +1437,19 @@
     "retry": "Reintentar",
     "showDetails": "Mostrar detalles"
   },
+  "guestApiError": {
+    "network": "No pudimos conectarnos. Revisa tu conexión a internet e inténtalo de nuevo.",
+    "timeout": "Tardó demasiado. Inténtalo de nuevo.",
+    "serverError": "Algo salió mal de nuestro lado. Inténtalo de nuevo en un momento.",
+    "rateLimited": "Demasiados intentos a la vez. Espera un minuto e inténtalo de nuevo.",
+    "conflict": "Alguien se adelantó. Elige otra hora.",
+    "validationError": "Algo en el formulario no está bien. Revisa tus datos e inténtalo de nuevo.",
+    "badRequest": "Algo en el formulario no está bien. Revisa tus datos e inténtalo de nuevo.",
+    "unauthorized": "Esta página venció. Vuelve a cargarla e inténtalo de nuevo.",
+    "forbidden": "Esto no se puede hacer en línea. Comunícate con el lugar para recibir ayuda.",
+    "notFound": "No lo encontramos. Puede que se haya cancelado o cambiado. Comunícate con el lugar para recibir ayuda.",
+    "unknown": "Algo salió mal. Inténtalo de nuevo y, si sigue pasando, comunícate con el lugar."
+  },
   "apiError": {
     "network": "No se puede conectar con el servicio de reservaciones. Revisa la conexión del local e inténtalo de nuevo.",
     "timeout": "Tardó demasiado. El servicio no respondió a tiempo; inténtalo de nuevo.",
@@ -1479,8 +1492,8 @@
       "CANCELLED": "Canceladas"
     },
     "search": {
-      "label": "Buscar por nombre del cliente",
-      "placeholder": "Buscar por nombre del cliente..."
+      "label": "Buscar por nombre, correo o teléfono",
+      "placeholder": "Nombre, correo o teléfono..."
     },
     "filterDate": "Filtrar por fecha",
     "newReservation": "Nueva reserva",
@@ -2102,6 +2115,12 @@
       "claimedHeading": "Mesa reclamada",
       "claim": "Reclamar mesa",
       "claiming": "Reclamando...",
+      "joinOpenNow": "Buenas noticias: hay una mesa libre a esta hora. Regresa y elige la hora para reservarla.",
+      "joinRefused": "Ya no puedes unirte a la lista de espera para esta hora. Regresa y elige otra hora.",
+      "offerExpired": "Esta oferta venció. Todavía puedes reservar otra hora.",
+      "offerAlreadyClaimed": "Ya reclamaste esta mesa. Termina la reserva en el dispositivo donde la reclamaste. Si ya la terminaste, todo está listo. Si se te acabó el tiempo, vuelve a reservar desde la página de reservas.",
+      "offerGone": "Esta mesa ya no está disponible. Todavía puedes reservar otra hora.",
+      "offerGoneKeptPlace": "Alguien más reservó esta mesa primero. Sigues en la lista de espera y te enviaremos un mensaje si se libera otra a esta hora.",
       "claimFailedTitle": "Oferta no disponible",
       "leaveFailedTitle": "No se pudo salir de la lista de espera",
       "leave": "Salir de la lista de espera",
@@ -2111,10 +2130,12 @@
       "heading": "Avísame si se libera una mesa",
       "prompt": "Recibe un aviso si se libera una cancelación el {{date}}.",
       "windowLabel": "Horario preferido",
+      "windowDay": "Desayuno o comida (antes de las 5:00 p. m.)",
       "windowEarly": "Temprano (5:00 p. m. – 7:00 p. m.)",
       "windowPrime": "Hora pico de cena (7:00 p. m. – 9:00 p. m.)",
       "windowLate": "Noche tarde (9:00 p. m. – 11:00 p. m.)",
       "windowAny": "Cualquier hora de la noche (5:00 p. m. – 11:00 p. m.)",
+      "windowAllDay": "Cualquier hora de ese día",
       "email": "Correo electrónico",
       "emailPlaceholder": "tu@ejemplo.com",
       "phoneOptional": "Teléfono (opcional)",
@@ -2354,6 +2375,8 @@
     "call": "Llamar a {{venue}}",
     "cancel": "Cancelar reserva",
     "cancelled": "Esta reserva se canceló.",
+    "over": "Esta reserva ya terminó.",
+    "bookAgain": "Reservar de nuevo",
     "change": {
       "title": "Cambiar tu reservación",
       "cancel": "Cancelar",
@@ -3040,7 +3063,9 @@
       "failed": "No se pudo deshacer ese cambio. Inténtalo de nuevo.",
       "expired": "Ya pasó el tiempo para deshacer este cambio.",
       "alreadyUndone": "Ese cambio ya se deshizo.",
-      "notUndoable": "Este cambio no se puede deshacer desde el chat."
+      "notUndoable": "Este cambio no se puede deshacer desde el chat.",
+      "changedSince": "Alguien lo cambió después, así que no se puede deshacer. Revisa cómo está ahora.",
+      "guestsTold": "Ya se avisó a los clientes, así que esto no se puede deshacer. Para revertirlo, haz un cambio nuevo y avísales."
     },
     "presence": {
       "working": "El agente está trabajando",
@@ -3897,6 +3922,7 @@
       "personMe": "Solo yo",
       "rangeLabel": "Hechos entre",
       "rangePlaceholder": "Cualquier fecha",
+      "rangeClear": "Borrar fechas",
       "entry": {
         "range": "del {{from}} al {{to}}",
         "onward": "desde el {{from}} en adelante",

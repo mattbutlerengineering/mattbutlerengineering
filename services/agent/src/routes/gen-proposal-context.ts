@@ -1,11 +1,12 @@
 import { partyFitsTable, type FieldOption, type Table } from "@mbe/types";
 import type { ProposalContext } from "./gen-field-descriptors.js";
 import { venueReservation } from "./gen-agent-timeline-tools.js";
+import { askedDate, sameNightDate } from "./gen-reservation-changes.js";
+import { serviceDaysOf } from "../lib/tonight.js";
 import {
   localTimeIn,
   refusalOf,
   resolveTable,
-  todayIn,
   type ApiClient,
   type NamedTable,
 } from "./gen-tool-support.js";
@@ -120,11 +121,11 @@ function bookingLabel(booking: Booking, timeZone: string | undefined): string {
 function bookingValues(
   booking: Booking,
   timeZone: string | undefined,
+  date: string | undefined,
   movedStart?: unknown
 ): Record<string, unknown> {
-  const start = new Date(booking.startTime);
   return {
-    ...(Number.isNaN(start.getTime()) ? {} : { date: todayIn(timeZone, start) }),
+    date,
     startTime: localTimeIn(booking.startTime, timeZone),
     endTime: keptLengthEnd(booking, movedStart) ?? localTimeIn(booking.endTime, timeZone),
     partySize: booking.partySize,
@@ -232,9 +233,19 @@ export function createProposalContext(
         { value: reservationId, label: bookingLabel(found.reservation, timeZone) },
       ];
       if (toolName === "modify_reservation") {
+        const { startTime } = found.reservation;
+        const named = typeof input["date"] === "string" ? input["date"] : undefined;
+        const moved = { ...input, date: askedDate(named, found.reservation.date) };
+        const clock = typeof input["startTime"] === "string" ? input["startTime"] : undefined;
+        // A new time alone keeps the booking on its own night, so the card shows that date.
+        const serviceDayOf =
+          clock !== undefined && moved.date === undefined
+            ? await serviceDaysOf(api, venueId, timeZone)
+            : () => undefined;
+        const date = sameNightDate(startTime, clock, timeZone, serviceDayOf);
         values = {
           ...values,
-          ...absentFrom(input, bookingValues(found.reservation, timeZone, input["startTime"])),
+          ...absentFrom(moved, bookingValues(found.reservation, timeZone, date, clock)),
         };
       }
     }

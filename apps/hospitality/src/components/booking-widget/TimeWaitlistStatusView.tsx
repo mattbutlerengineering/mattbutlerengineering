@@ -8,7 +8,7 @@ import type {
 } from "@mbe/types";
 import { Alert, Button, Heading, Text } from "@mattbutlerengineering/rialto";
 import { useVenueFormat } from "../../hooks/useVenueFormat.js";
-import { describeApiError } from "../../lib/describe-api-error.js";
+import { describeGuestApiError } from "../../lib/describe-api-error.js";
 import { arrivalDate } from "../../utils/service-day.js";
 import type { BookingWidgetApiClient } from "./PaymentStep.js";
 import styles from "./WaitlistConfirmationView.module.css";
@@ -84,7 +84,7 @@ export function TimeWaitlistStatusView({
       await api.publicVenue.leaveTimeWaitlist(venueSlug, joined.statusToken);
       setLocalStatus("CANCELLED");
     } catch (err) {
-      setLeaveError(describeApiError(err, t).detail);
+      setLeaveError(describeGuestApiError(err, t).detail);
     } finally {
       setLeaving(false);
     }

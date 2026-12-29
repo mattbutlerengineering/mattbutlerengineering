@@ -52,7 +52,6 @@ function fakeClient(scanned: Row[], locked: Row[] = scanned, winBacks: unknown[]
       update: vi.fn(async () => ({})),
       deleteMany: vi.fn(async () => ({})),
     },
-    reservation: { updateMany: vi.fn(async () => ({})) },
     guestMembership: { updateMany: vi.fn(async () => ({})) },
     guestAgentToken: { updateMany: vi.fn(async () => ({})) },
     guestWinBack: { findMany: vi.fn(async () => winBacks), update: vi.fn(async () => ({})) },

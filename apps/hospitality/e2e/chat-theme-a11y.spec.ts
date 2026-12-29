@@ -2,6 +2,8 @@ import { AxeBuilder } from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
 import { WCAG_A_AA_TAGS } from "./axe-tags.js";
 import { test, expect } from "./fixtures.js";
+import { localDay } from "./local-day.js";
+import { pinClock } from "./helpers/pin-clock.js";
 
 /**
  * Chat in light and dark with no serious or critical axe violation (#11645), on the full page and
@@ -111,6 +113,9 @@ test.describe("Chat theme and accessibility", () => {
         await page.emulateMedia({ reducedMotion: "reduce" });
         // Stored before load, so the page paints in `theme` from the start.
         await page.addInitScript((t) => localStorage.setItem("mbe-theme-preference", t), theme);
+        // The timeline behind the drawer scrolls to the current time. Its left edge must not cut
+        // through a booking: axe leaves out clipped words, then reports the label (#14668).
+        await pinClock(page, new Date(`${localDay()}T17:30:00`));
         await mockAgent(page);
         await open(page);
         await expect

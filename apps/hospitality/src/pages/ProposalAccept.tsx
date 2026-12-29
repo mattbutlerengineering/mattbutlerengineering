@@ -12,7 +12,7 @@ import {
   type ProposalDeclineResult,
 } from "@mbe/api-client";
 import { ErrorRetryBanner } from "../components/ErrorRetryBanner.js";
-import { describeApiError } from "../lib/describe-api-error.js";
+import { describeGuestApiError } from "../lib/describe-api-error.js";
 import { buildStripeAppearance } from "../lib/stripe-card-style.js";
 import { formatCurrencyFromCents } from "../utils/format.js";
 import styles from "./ProposalAccept.module.css";
@@ -28,7 +28,7 @@ interface Failure {
 }
 
 function failureOf(err: unknown, t: TFunction, action: "accept" | "decline"): Failure {
-  const { detail, raw, retryable } = describeApiError(err, t);
+  const { detail, raw, retryable } = describeGuestApiError(err, t);
   return { detail, raw, retryable, action };
 }
 

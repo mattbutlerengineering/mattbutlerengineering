@@ -17,7 +17,7 @@ import {
   type VenueKnowledgeEntryRecord,
   type VenueKnowledgeRepository,
 } from "../services/venue-knowledge.js";
-import { localTimeIn } from "./gen-tool-support.js";
+import { localTimeIn, priceText, withPriceTexts } from "./gen-tool-support.js";
 import { startMcpCall } from "./mcp-call-log.js";
 import { mcpResult, mcpToolTitle } from "./mcp-result.js";
 import { agentApiOrigin } from "./venue-access.js";
@@ -342,6 +342,7 @@ function projectMenus(menus: readonly PublicMenuDetail[]) {
       const items = section.items.slice(0, cap).map((item) => ({
         name: item.name,
         description: truncateText(item.description, MAX_MENU_DESCRIPTION_CHARS),
+        price: priceText(item.priceCents, menu.currencyCode),
         priceCents: item.priceCents,
         status: item.status,
       }));
@@ -367,12 +368,24 @@ function projectPublicKnowledge(
     }));
 }
 
-function projectReservation(row: GuestReservationRow) {
+/** The venue's wall-clock start and end, so the model never reads a UTC instant as local (#14587). */
+export function localTimes(
+  times: { readonly startTime: string; readonly endTime: string },
+  timeZone: string | null | undefined
+): { localTime?: string; localEndTime?: string } {
+  if (!timeZone) return {};
+  const localTime = localTimeIn(times.startTime, timeZone);
+  const localEndTime = localTimeIn(times.endTime, timeZone);
+  return localTime && localEndTime ? { localTime, localEndTime } : {};
+}
+
+function projectReservation(row: GuestReservationRow, timeZone: string | undefined) {
   return {
     id: row.id,
     date: row.date,
     startTime: row.startTime,
     endTime: row.endTime,
+    ...localTimes(row, timeZone),
     partySize: row.partySize,
     status: row.status,
     occasion: row.occasion ?? null,
@@ -513,7 +526,7 @@ export function registerGuestReadTools(
         const timeZone = config?.ianaTimezone;
 
         call.end("ok");
-        return mcpResult({
+        const result = {
           date,
           partySize,
           maxPartySize: token.scopes.maxPartySize,
@@ -541,7 +554,9 @@ export function registerGuestReadTools(
           ...(availability.waitlistTimes && availability.waitlistTimes.length > 0
             ? { waitlistTimes: availability.waitlistTimes }
             : {}),
-        });
+        };
+        const currencyCode = config?.currencyCode;
+        return mcpResult(currencyCode ? withPriceTexts(result, currencyCode) : result);
       } catch {
         call.end("error");
         return mcpResult(
@@ -642,12 +657,19 @@ export function registerGuestReadTools(
       });
 
       try {
-        const result = await listGuestReservations({
-          venueId: token.venueId,
-          guestId: token.guestId,
-          scope,
-          limit,
-        });
+        const [result, timeZone] = await Promise.all([
+          listGuestReservations({
+            venueId: token.venueId,
+            guestId: token.guestId,
+            scope,
+            limit,
+          }),
+          // The bookings are still worth listing when the venue's zone can't be read.
+          resolveVenueSlug(token.venueId)
+            .then((slug) => (slug ? fetchPublicConfig(slug) : null))
+            .then((config) => config?.ianaTimezone)
+            .catch(() => undefined),
+        ]);
         if (!result.ok) {
           call.end("error");
           return mcpResult(
@@ -660,11 +682,12 @@ export function registerGuestReadTools(
         const scoped = result.reservations
           .filter((row) => row.venueId === token.venueId && row.guestId === token.guestId)
           .slice(0, limit)
-          .map(projectReservation);
+          .map((row) => projectReservation(row, timeZone));
 
         call.end("ok");
         return mcpResult({
           scope,
+          ...(timeZone ? { ianaTimezone: timeZone } : {}),
           reservations: scoped,
           count: scoped.length,
         });

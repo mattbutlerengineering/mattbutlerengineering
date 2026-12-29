@@ -15,6 +15,7 @@ export {
   type TraceWindow,
   type TracedTime,
 } from "./trace-day.js";
+export { openWindowsOf, type OpenWindow } from "./open-windows.js";
 export { localDateTimeOf, serviceDayInstant } from "./instant.js";
 export type {
   LayerDetail,

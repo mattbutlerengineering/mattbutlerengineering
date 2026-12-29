@@ -32,6 +32,8 @@ export interface CreateQueryHookOptions<TData, TParams = undefined, TResult = TD
   select?: (data: TData | undefined) => TResult;
   /** Keep the previous key's data on screen while a new key loads (TanStack `keepPreviousData`). */
   keepPreviousData?: boolean;
+  /** Reads again this often (ms) while mounted and the tab is visible; for data with no live event. */
+  refetchInterval?: number;
 }
 
 /**
@@ -46,7 +48,14 @@ export interface CreateQueryHookOptions<TData, TParams = undefined, TResult = TD
 export function createQueryHook<TData, TParams = undefined, TResult = TData>(
   options: CreateQueryHookOptions<TData, TParams, TResult>
 ): (params?: (TParams & { enabled?: boolean }) | undefined) => QueryHookResult<TResult> {
-  const { key, fetcher, getEnabled, select, keepPreviousData: keepPrevious } = options;
+  const {
+    key,
+    fetcher,
+    getEnabled,
+    select,
+    keepPreviousData: keepPrevious,
+    refetchInterval,
+  } = options;
 
   return function useQueryHook(
     params?: (TParams & { enabled?: boolean }) | undefined
@@ -63,6 +72,7 @@ export function createQueryHook<TData, TParams = undefined, TResult = TData>(
       queryKey: buildQueryKey(key, params),
       queryFn: () => fetcher(queryParams as TParams | undefined, api),
       enabled,
+      ...(refetchInterval !== undefined ? { refetchInterval } : {}),
       ...(keepPrevious
         ? { placeholderData: placeholderDataScopedToVenue<TData>(queryParams) }
         : {}),

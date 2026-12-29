@@ -101,6 +101,7 @@ type LiveInvite =
   | {
       kind: "ok";
       inviteId: string;
+      reservationId: string;
       venueId: string;
       reservation: {
         startTime: Date;
@@ -141,9 +142,18 @@ async function resolveLiveInvite(token: string, venueId: string, now: Date): Pro
   return {
     kind: "ok",
     inviteId: invite.id,
+    reservationId: invite.reservationId,
     venueId,
     reservation: { ...reservation, venue: reservation.venue },
   };
+}
+
+/**
+ * The replies on every live link of one booking. Each share mints its own link, so a guest
+ * reads, and the places limit counts, the booking's replies rather than one link's (#14649).
+ */
+function bookingReplies(reservationId: string) {
+  return { invite: { reservationId, revokedAt: null } };
 }
 
 /**
@@ -163,7 +173,7 @@ export async function getInvitePublicView(
     if (live.kind !== "ok") return live;
     const { reservation } = live;
     const rsvps = await prisma.reservationRsvp.findMany({
-      where: { inviteId: live.inviteId },
+      where: bookingReplies(live.reservationId),
       orderBy: { createdAt: "asc" },
     });
     const { date, time } = localParts(reservation.startTime, reservation.venue.ianaTimezone);
@@ -184,7 +194,7 @@ export async function getInvitePublicView(
 /** Guests may RSVP up to this many beyond the booked party size (plus-ones). */
 const RSVP_EXTRA_SLOTS = 2;
 
-/** Declines take no place; this only bounds how many one link can store. */
+/** Declines take no place; this only bounds how many one booking can store. */
 const MAX_DECLINES = 50;
 
 export type RsvpResult = { kind: "ok" } | { kind: "full" } | { kind: "gone" } | { kind: "missing" };
@@ -206,7 +216,7 @@ export async function addInviteRsvp(
     const live = await resolveLiveInvite(token, venueId, now);
     if (live.kind !== "ok") return live;
     const taken = await prisma.reservationRsvp.count({
-      where: { inviteId: live.inviteId, status: input.status },
+      where: { ...bookingReplies(live.reservationId), status: input.status },
     });
     const cap =
       input.status === "IN" ? live.reservation.partySize + RSVP_EXTRA_SLOTS : MAX_DECLINES;

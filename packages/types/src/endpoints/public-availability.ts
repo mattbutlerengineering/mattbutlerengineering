@@ -7,9 +7,11 @@
 import { defineEndpoint, problem } from "./define.js";
 import {
   PublicAvailabilityResponseSchema,
+  PublicOpenHoursResponseSchema,
   PublicOverflowAvailabilityResponseSchema,
 } from "../schemas/availability-response.js";
 import {
+  PublicAvailabilityDatesQuerySchema,
   PublicAvailabilityQuerySchema,
   PublicOverflowAvailabilityQuerySchema,
 } from "../schemas/reservation-requests.js";
@@ -28,6 +30,18 @@ export const publicAvailabilityEndpoints = {
       200: { body: PublicAvailabilityResponseSchema },
       400: problem(),
       404: problem(),
+    },
+  }),
+  hours: defineEndpoint({
+    method: "GET",
+    path: `${PUBLIC_AVAILABILITY_PATH}/hours`,
+    params: z.object({ slug: z.string() }),
+    query: PublicAvailabilityDatesQuerySchema,
+    responses: {
+      200: { body: PublicOpenHoursResponseSchema },
+      400: problem(),
+      404: problem(),
+      429: problem(),
     },
   }),
   overflow: defineEndpoint({

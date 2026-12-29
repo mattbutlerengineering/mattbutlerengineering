@@ -288,19 +288,9 @@ export function createBriefingTools(
               partySize: move.partySize,
               tableId: move.toTableId,
               ...(move.partyLabel ? { guestName: move.partyLabel } : {}),
+              // The server takes them off the waitlist in the same transaction (#14594).
+              waitlistEntryId: move.waitlistEntryId,
             });
-            try {
-              await api.waitlist.seat(move.waitlistEntryId);
-            } catch (err) {
-              // The walk-in exists, so the party is seated; only the waitlist row is stale.
-              log.error({ ...failureLog(err), venueId, moveId }, "approve_autopilot_move failed");
-              return {
-                seated: true,
-                waitlistStale: true,
-                to: move.toTableName,
-                note: `The party is seated at ${move.toTableName}, but they are still shown on the waitlist. Tell the user to remove them from the Waitlist page.`,
-              };
-            }
             return { seated: true, party, to: move.toTableName };
           }
         ),

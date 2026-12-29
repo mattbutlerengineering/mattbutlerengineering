@@ -101,7 +101,7 @@ describe("getOpenStatus date overrides", () => {
   const monday = new Date("2026-12-14T19:00:00Z");
 
   it("is closed on a closed date even during normal weekly hours, opening the next trading day", () => {
-    expect(getOpenStatus(hours, "America/New_York", monday, { "2026-12-14": null })).toEqual({
+    expect(getOpenStatus(hours, "America/New_York", monday, { "2026-12-14": [] })).toEqual({
       state: "closed",
       nextOpen: { day: "tuesday", time: "11:00", daysAhead: 1 },
     });
@@ -110,7 +110,7 @@ describe("getOpenStatus date overrides", () => {
   it("skips closed dates when finding the next opening", () => {
     // Tuesday and Wednesday (already weekly-closed) are closed: next is Thursday.
     expect(
-      getOpenStatus(hours, "America/New_York", monday, { "2026-12-14": null, "2026-12-15": null })
+      getOpenStatus(hours, "America/New_York", monday, { "2026-12-14": [], "2026-12-15": [] })
     ).toEqual({
       state: "closed",
       nextOpen: { day: "thursday", time: "11:00", daysAhead: 3 },
@@ -124,17 +124,15 @@ describe("getOpenStatus date overrides", () => {
       state: "open",
       closesAt: "01:00",
     });
-    expect(getOpenStatus(hours, "America/New_York", afterMidnight, { "2026-12-18": null })).toEqual(
-      {
-        state: "closed",
-        nextOpen: { day: "saturday", time: "17:00", daysAhead: 0 },
-      }
-    );
+    expect(getOpenStatus(hours, "America/New_York", afterMidnight, { "2026-12-18": [] })).toEqual({
+      state: "closed",
+      nextOpen: { day: "saturday", time: "17:00", daysAhead: 0 },
+    });
   });
 
   it("reads closed dates as venue-local dates, not the viewer's", () => {
     // 2026-12-14T19:00Z is still the 14th in New York, already the 15th in Tokyo.
-    expect(getOpenStatus(hours, "America/New_York", monday, { "2026-12-15": null }).state).toBe(
+    expect(getOpenStatus(hours, "America/New_York", monday, { "2026-12-15": [] }).state).toBe(
       "open"
     );
   });
@@ -146,7 +144,7 @@ describe("getOpenStatus date overrides", () => {
   });
 
   it("uses a special-hours date's hours instead of the weekly ones", () => {
-    const special = { "2026-12-14": { open: "12:00", close: "16:00" } };
+    const special = { "2026-12-14": [{ from: 720, to: 960 }] };
     // 14:00 NY is inside the special shift; 17:00 NY is past it though weekly hours run to 22:00.
     expect(getOpenStatus(hours, "America/New_York", monday, special)).toEqual({
       state: "open",
@@ -157,6 +155,30 @@ describe("getOpenStatus date overrides", () => {
     ).toEqual({
       state: "closed",
       nextOpen: { day: "tuesday", time: "11:00", daysAhead: 1 },
+    });
+  });
+
+  it("follows a closure in the middle of the day (#14540)", () => {
+    // Open 11:00-13:00 and 17:00-22:00; it is 14:00.
+    const split = {
+      "2026-12-14": [
+        { from: 660, to: 780 },
+        { from: 1020, to: 1320 },
+      ],
+    };
+    expect(getOpenStatus(hours, "America/New_York", monday, split)).toEqual({
+      state: "closed",
+      nextOpen: { day: "monday", time: "17:00", daysAhead: 0 },
+    });
+  });
+
+  it("keeps a changed night open past midnight (#14540)", () => {
+    // Monday runs to 01:00 instead of 22:00; it is Tuesday 00:30.
+    const late = { "2026-12-14": [{ from: 660, to: 1500 }] };
+    const afterMidnight = new Date("2026-12-15T05:30:00Z");
+    expect(getOpenStatus(hours, "America/New_York", afterMidnight, late)).toEqual({
+      state: "open",
+      closesAt: "01:00",
     });
   });
 

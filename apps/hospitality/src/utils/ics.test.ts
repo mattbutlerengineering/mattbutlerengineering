@@ -131,6 +131,25 @@ describe("buildReservationIcs", () => {
     expect(description).toContain("https://mattbutlerengineering.com/cancel/res_12345678");
   });
 
+  it("carries the venue's name and address, or its name alone (#14639)", () => {
+    const ADDRESS = {
+      line1: "1 Market St",
+      line2: "Suite 2",
+      city: "Portland",
+      region: "OR",
+      postalCode: "97201",
+      country: "US",
+    };
+    const locationOf = (venue: Parameters<typeof buildReservationIcs>[1]) =>
+      unfold(buildReservationIcs(makeReservation(), venue, { now: FIXED_NOW })).filter((l) =>
+        l.startsWith("LOCATION:")
+      );
+    expect(locationOf({ ...makeVenue(), address: ADDRESS })).toEqual([
+      "LOCATION:The Rialto Grill\\, 1 Market St\\, Suite 2\\, Portland\\, OR 97201\\, US",
+    ]);
+    expect(locationOf(makeVenue())).toEqual(["LOCATION:The Rialto Grill"]);
+  });
+
   it("escapes commas, semicolons, and backslashes in TEXT values", () => {
     const venue = makeVenue({ name: "Smith, Jones & Co." });
     const reservation = makeReservation({ guestName: "O'Brien; The \\Test\\" });

@@ -5,6 +5,7 @@ import {
   TIME_WAITLIST_GUEST_NAME_MAX_LENGTH,
   TIME_WAITLIST_GUEST_PHONE_MAX_LENGTH,
 } from "@mbe/types";
+import { ApiClientError } from "@mbe/api-client";
 import { TimeWaitlistJoinView } from "./TimeWaitlistJoinView.js";
 
 vi.mock("@mattbutlerengineering/rialto", () => ({
@@ -144,6 +145,23 @@ describe("TimeWaitlistJoinView", () => {
     await waitFor(() => {
       expect(onJoined).toHaveBeenCalledTimes(1);
     });
+  });
+
+  it("tells a guest whose time has just opened to book it (#14642)", async () => {
+    mockApi.publicVenue.joinTimeWaitlist.mockRejectedValueOnce(
+      new ApiClientError({
+        type: "about:blank",
+        title: "Waitlist Not Available",
+        status: 409,
+        detail: "This time is not eligible for the waitlist (available).",
+        code: "available",
+      })
+    );
+    render(<TimeWaitlistJoinView {...DEFAULT_PROPS} />);
+    fireEvent.change(screen.getByTestId("input-name"), { target: { value: "Jane" } });
+    fireEvent.change(screen.getByTestId("input-phone"), { target: { value: "+15035550100" } });
+    fireEvent.submit(screen.getByTestId("input-name").closest("form")!);
+    expect(await screen.findByTestId("alert")).toHaveTextContent(/a table is free at this time/);
   });
 
   it("shows a fallback message instead of the phone form when the venue cannot send texts", () => {

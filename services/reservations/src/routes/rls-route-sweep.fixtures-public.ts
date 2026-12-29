@@ -310,6 +310,26 @@ const publicFunnelFixtures: Record<string, RouteFixture> = {
       );
     },
   },
+  "GET /public/v1/venues/:slug/availability/hours": {
+    kind: "ok",
+    run: async (ctx) => {
+      expectOk(
+        await asAdmin(ctx, {
+          method: "GET",
+          url: `/public/v1/venues/${ctx.venueA.slug}/availability/hours?from=2026-10-01&to=2026-10-07`,
+        }),
+        "list open hours under the slug-resolved venue"
+      );
+
+      expectDenied(
+        await asAdmin(ctx, {
+          method: "GET",
+          url: `/public/v1/venues/${UNKNOWN_SLUG}/availability/hours?from=2026-10-01&to=2026-10-07`,
+        }),
+        "unknown slug"
+      );
+    },
+  },
   "GET /public/v1/venues/:slug/member": {
     kind: "ok",
     run: async (ctx) => {
@@ -1063,7 +1083,11 @@ const tokenRouteFixtures: Record<string, RouteFixture> = {
     run: async (ctx) => {
       const { generateManageToken } = await loadTokenHelpers();
       const guestEmail = `rls-sweep-modify-${randomUUID()}@example.com`;
-      const reservationId = await createDisposableManagedReservation(ctx, guestEmail, "2026-10-13");
+      const reservationId = await createDisposableManagedReservation(
+        ctx,
+        guestEmail,
+        inWindowDate(3)
+      );
       const token = generateManageToken(reservationId, guestEmail);
 
       expectOk(
@@ -1426,7 +1450,11 @@ const tokenRouteFixtures: Record<string, RouteFixture> = {
     run: async (ctx) => {
       const { generateManageToken } = await loadTokenHelpers();
       const guestEmail = `rls-sweep-cancel-${randomUUID()}@example.com`;
-      const reservationId = await createDisposableManagedReservation(ctx, guestEmail, "2026-10-16");
+      const reservationId = await createDisposableManagedReservation(
+        ctx,
+        guestEmail,
+        inWindowDate(4)
+      );
       const token = generateManageToken(reservationId, guestEmail);
 
       expectOk(
@@ -1452,7 +1480,11 @@ const tokenRouteFixtures: Record<string, RouteFixture> = {
       const guestEmail = `rls-sweep-rebook-${randomUUID()}@example.com`;
       // A live (not venue-cancelled) booking: the scoped read resolves it under
       // its venue and the rebook refuses it with 409, writing nothing.
-      const reservationId = await createDisposableManagedReservation(ctx, guestEmail, "2026-10-18");
+      const reservationId = await createDisposableManagedReservation(
+        ctx,
+        guestEmail,
+        inWindowDate(5)
+      );
       const token = generateManageToken(reservationId, guestEmail);
 
       const refused = await asAdmin(ctx, {
@@ -1478,7 +1510,11 @@ const tokenRouteFixtures: Record<string, RouteFixture> = {
     run: async (ctx) => {
       const { generateManageToken } = await loadTokenHelpers();
       const guestEmail = `rls-sweep-confirm-attendance-${randomUUID()}@example.com`;
-      const reservationId = await createDisposableManagedReservation(ctx, guestEmail, "2026-10-17");
+      const reservationId = await createDisposableManagedReservation(
+        ctx,
+        guestEmail,
+        inWindowDate(6)
+      );
       const token = generateManageToken(reservationId, guestEmail);
 
       expectOk(

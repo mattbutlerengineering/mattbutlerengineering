@@ -71,6 +71,7 @@ const ENTRY = {
   notifiedAt: null,
 } as unknown as WaitlistEntry;
 
+vi.mock("../hooks/useGuestUsualTable.js", () => ({ useGuestUsualTable: () => null }));
 vi.mock("../contexts/VenueContext.js", () => ({
   useVenue: () => ({ selectedVenueId: "venue-1" }),
 }));

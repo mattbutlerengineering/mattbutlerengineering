@@ -453,6 +453,23 @@ describe("deliverTimeUpgradeNotice", () => {
     expect(harness.getStored()?.status).toBe("CANCELLED");
   });
 
+  it.each([
+    ["table", { tableId: "table-other" }],
+    ["end time", { endTime: new Date(NEW_END.getTime() + 30 * 60_000) }],
+  ])("still tells the guest when only the %s changed since (#14609)", async (_what, edit) => {
+    const harness = makeDeps(
+      makeRecord({ reservation: { ...makeRecord().reservation!, ...edit } })
+    );
+
+    const result = await deliverTimeUpgradeNotice(
+      { notificationId: NOTIF_ID, venueId: VENUE_ID },
+      harness.deps,
+      { isFinalAttempt: true }
+    );
+
+    expect(result).toEqual({ outcome: "sent", deliveredChannels: ["email"] });
+  });
+
   it("fails cleanly without sending when no usable channel remains at send time", async () => {
     const record = makeRecord({
       reservation: {

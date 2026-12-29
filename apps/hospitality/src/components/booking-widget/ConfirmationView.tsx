@@ -4,7 +4,7 @@ import type { Reservation, PublicVenueConfig, TimeSlot } from "@mbe/types";
 import { useTranslation } from "react-i18next";
 import { useVenueFormat } from "../../hooks/useVenueFormat.js";
 import { arrivalDate } from "../../utils/service-day.js";
-import { buildReservationIcs, downloadIcsFile } from "../../utils/ics.js";
+import { buildReservationIcs, downloadIcsFile, type IcsVenue } from "../../utils/ics.js";
 import { buildGoogleCalendarUrl, buildOutlookCalendarUrl } from "../../utils/calendarLinks.js";
 import { specialRequestsText } from "../../utils/reservation-display.js";
 import { PartyInviteCard } from "../manage-reservation/PartyInviteCard.js";
@@ -43,12 +43,18 @@ export interface ConfirmationViewProps {
 }
 
 /** Builds the .ics content and triggers a same-tab file download. */
+function calendarVenue(venueConfig: PublicVenueConfig): IcsVenue {
+  return { ...venueConfig, address: venueConfig.profile?.address };
+}
+
 function downloadReservationIcs(
   reservation: Reservation,
   venueConfig: PublicVenueConfig,
   cancellationUrl?: string
 ): void {
-  const icsContent = buildReservationIcs(reservation, venueConfig, { cancellationUrl });
+  const icsContent = buildReservationIcs(reservation, calendarVenue(venueConfig), {
+    cancellationUrl,
+  });
   downloadIcsFile(icsContent, `reservation-${reservation.id.slice(-8)}.ics`);
 }
 
@@ -288,7 +294,9 @@ export function ConfirmationView({
               {t("bookingWidget.calendar.downloadIcs")}
             </Button>
             <a
-              href={buildGoogleCalendarUrl(reservation, venueConfig, { cancellationUrl })}
+              href={buildGoogleCalendarUrl(reservation, calendarVenue(venueConfig), {
+                cancellationUrl,
+              })}
               target="_blank"
               rel="noopener noreferrer"
               className={styles.calendarLink}
@@ -296,7 +304,9 @@ export function ConfirmationView({
               {t("bookingWidget.calendar.google")}
             </a>
             <a
-              href={buildOutlookCalendarUrl(reservation, venueConfig, { cancellationUrl })}
+              href={buildOutlookCalendarUrl(reservation, calendarVenue(venueConfig), {
+                cancellationUrl,
+              })}
               target="_blank"
               rel="noopener noreferrer"
               className={styles.calendarLink}

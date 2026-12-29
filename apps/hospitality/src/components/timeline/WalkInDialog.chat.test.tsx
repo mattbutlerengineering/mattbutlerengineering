@@ -8,6 +8,7 @@ import { WalkInDialog } from "./WalkInDialog.js";
 const ANA = { id: "g-ana", name: "Ana Garcia", visitCount: 12 } as unknown as Guest;
 
 const auth = { isAuthenticated: true, accessToken: "tok" };
+vi.mock("../../hooks/useGuestUsualTable.js", () => ({ useGuestUsualTable: () => null }));
 vi.mock("@mbe/auth/react", () => ({ useAuth: () => auth }));
 vi.mock("@mbe/sentry/react", () => ({ reportHandledError: vi.fn() }));
 

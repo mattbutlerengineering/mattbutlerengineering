@@ -1404,6 +1404,19 @@
     "retry": "Retry",
     "showDetails": "Show details"
   },
+  "guestApiError": {
+    "network": "We couldn’t connect. Check your internet connection, then try again.",
+    "timeout": "That took too long. Try again.",
+    "serverError": "Something went wrong on our side. Try again in a moment.",
+    "rateLimited": "Too many tries at once. Wait a minute, then try again.",
+    "conflict": "Someone got there first. Choose another time.",
+    "validationError": "Something in the form isn’t right. Check your details, then try again.",
+    "badRequest": "Something in the form isn’t right. Check your details, then try again.",
+    "unauthorized": "This page has timed out. Reload it, then try again.",
+    "forbidden": "This can’t be done online. Contact the venue for help.",
+    "notFound": "We couldn’t find this. It may have been cancelled or changed. Contact the venue for help.",
+    "unknown": "Something went wrong. Try again, and contact the venue if it keeps happening."
+  },
   "apiError": {
     "network": "Can't reach the reservations service. Check the venue's connection, then try again.",
     "timeout": "That took too long. The service didn't answer in time — try again.",
@@ -1446,8 +1459,8 @@
       "CANCELLED": "Cancelled"
     },
     "search": {
-      "label": "Search by guest name",
-      "placeholder": "Search by guest name..."
+      "label": "Search by name, email or phone",
+      "placeholder": "Name, email or phone..."
     },
     "filterDate": "Filter by date",
     "newReservation": "New reservation",
@@ -2056,6 +2069,12 @@
       "claimedHeading": "Table claimed",
       "claim": "Claim table",
       "claiming": "Claiming...",
+      "joinOpenNow": "Good news: a table is free at this time. Go back and choose the time to book it.",
+      "joinRefused": "You can’t join the waitlist for this time any more. Go back and choose another time.",
+      "offerExpired": "This offer has run out. You can still book another time.",
+      "offerAlreadyClaimed": "You’ve already claimed this table. Finish the booking on the device you claimed it on. If you’ve already finished, you’re all set. If you ran out of time, book again from the booking page.",
+      "offerGone": "This table is no longer available. You can still book another time.",
+      "offerGoneKeptPlace": "Someone else booked this table first. You’re still on the waitlist, and we’ll text you if another opens for this time.",
       "claimFailedTitle": "Offer unavailable",
       "leaveFailedTitle": "Could not leave waitlist",
       "leave": "Leave waitlist",
@@ -2065,10 +2084,12 @@
       "heading": "Notify me if a table opens",
       "prompt": "Get notified if a cancellation opens up on {{date}}.",
       "windowLabel": "Preferred time window",
+      "windowDay": "Breakfast or lunch (before 5:00 PM)",
       "windowEarly": "Early evening (5:00 PM – 7:00 PM)",
       "windowPrime": "Prime dinner (7:00 PM – 9:00 PM)",
       "windowLate": "Late evening (9:00 PM – 11:00 PM)",
       "windowAny": "Any evening time (5:00 PM – 11:00 PM)",
+      "windowAllDay": "Any time that day",
       "email": "Email",
       "emailPlaceholder": "you@example.com",
       "phoneOptional": "Phone (optional)",
@@ -2306,6 +2327,8 @@
     "call": "Call {{venue}}",
     "cancel": "Cancel Reservation",
     "cancelled": "This reservation has been cancelled.",
+    "over": "This reservation is over.",
+    "bookAgain": "Book again",
     "change": {
       "title": "Change your booking",
       "cancel": "Cancel",
@@ -2986,7 +3009,9 @@
       "failed": "Couldn't undo that change. Try again.",
       "expired": "The time to undo this change has passed.",
       "alreadyUndone": "That change was already undone.",
-      "notUndoable": "This change can't be undone from chat."
+      "notUndoable": "This change can't be undone from chat.",
+      "changedSince": "Someone has changed this since, so it can't be undone. Check it as it is now.",
+      "guestsTold": "Guests were already told, so this can't be undone. To change it back, make a new change and tell them."
     },
     "presence": {
       "working": "Agent is working",
@@ -3817,6 +3842,7 @@
       "personMe": "Only me",
       "rangeLabel": "Made between",
       "rangePlaceholder": "Any dates",
+      "rangeClear": "Clear dates",
       "entry": {
         "range": "{{from}} to {{to}}",
         "onward": "from {{from}} onward",

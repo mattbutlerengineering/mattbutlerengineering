@@ -4,7 +4,13 @@ import { Button, Heading, Text } from "@mattbutlerengineering/rialto";
 import type { OperatingHours, VenueProfile } from "@mbe/types";
 import { useVenueFormat } from "../../hooks/useVenueFormat.js";
 import { directionsUrl } from "./directionsUrl.js";
-import { getLocalDate, getLocalWeekday, getOpenStatus, type DateOverrides } from "./openNow.js";
+import {
+  getLocalDate,
+  getLocalWeekday,
+  getOpenStatus,
+  wallTime,
+  type DateOverrides,
+} from "./openNow.js";
 import styles from "./VenueHero.module.css";
 
 const WEEK = [
@@ -22,7 +28,7 @@ export interface VenueHeroProps {
   profile?: VenueProfile;
   operatingHours: OperatingHours | null;
   ianaTimezone: string;
-  /** Dates that differ from the weekly hours: `null` is closed all day. */
+  /** The hours each date really has, which win over the weekly ones. */
   dateOverrides?: DateOverrides;
   /** Clock for the open-now chip; tests pin it. */
   now?: Date;
@@ -104,11 +110,22 @@ export function VenueHero({
     if (today) {
       const todaySchedule = operatingHours[today];
       const date = getLocalDate(clock, ianaTimezone);
-      const closedToday = date !== null && dateOverrides[date] === null;
-      const todayClosed = closedToday || !todaySchedule || todaySchedule.closed === true;
-      todayHoursText = todayClosed
-        ? t("publicBooking.venue.closed")
-        : `${format.formatLocalTime(todaySchedule.open)} – ${format.formatLocalTime(todaySchedule.close)}`;
+      const weekly =
+        todaySchedule && todaySchedule.closed !== true
+          ? [{ open: todaySchedule.open, close: todaySchedule.close }]
+          : [];
+      const real = date === null ? undefined : dateOverrides[date];
+      const hoursToday =
+        real?.map(({ from, to }) => ({ open: wallTime(from), close: wallTime(to) })) ?? weekly;
+      todayHoursText =
+        hoursToday.length === 0
+          ? t("publicBooking.venue.closed")
+          : hoursToday
+              .map(
+                ({ open, close }) =>
+                  `${format.formatLocalTime(open)} – ${format.formatLocalTime(close)}`
+              )
+              .join(", ");
     }
   }
 

@@ -1437,6 +1437,19 @@
     "retry": "Réessayer",
     "showDetails": "Afficher les détails"
   },
+  "guestApiError": {
+    "network": "Connexion impossible. Vérifiez votre connexion Internet, puis réessayez.",
+    "timeout": "L’opération a pris trop de temps. Réessayez.",
+    "serverError": "Une erreur s’est produite de notre côté. Réessayez dans un instant.",
+    "rateLimited": "Trop de tentatives à la fois. Attendez une minute, puis réessayez.",
+    "conflict": "Quelqu’un vous a devancé. Choisissez une autre heure.",
+    "validationError": "Le formulaire contient une erreur. Vérifiez vos informations, puis réessayez.",
+    "badRequest": "Le formulaire contient une erreur. Vérifiez vos informations, puis réessayez.",
+    "unauthorized": "Cette page a expiré. Rechargez-la, puis réessayez.",
+    "forbidden": "Cette opération n’est pas possible en ligne. Communiquez avec l’établissement pour obtenir de l’aide.",
+    "notFound": "Introuvable. L’élément a peut-être été annulé ou modifié. Communiquez avec l’établissement pour obtenir de l’aide.",
+    "unknown": "Une erreur s’est produite. Réessayez et, si le problème persiste, communiquez avec l’établissement."
+  },
   "apiError": {
     "network": "Impossible de joindre le service de réservations. Vérifiez la connexion de l'établissement, puis réessayez.",
     "timeout": "Ça a pris trop de temps. Le service n'a pas répondu à temps; réessayez.",
@@ -1479,8 +1492,8 @@
       "CANCELLED": "Annulées"
     },
     "search": {
-      "label": "Rechercher par nom de client",
-      "placeholder": "Rechercher par nom de client..."
+      "label": "Rechercher par nom, courriel ou téléphone",
+      "placeholder": "Nom, courriel ou téléphone..."
     },
     "filterDate": "Filtrer par date",
     "newReservation": "Nouvelle réservation",
@@ -2102,6 +2115,12 @@
       "claimedHeading": "Table réclamée",
       "claim": "Réclamer la table",
       "claiming": "Réclamation en cours...",
+      "joinOpenNow": "Bonne nouvelle : une table est libre à cette heure. Revenez en arrière et choisissez l’heure pour la réserver.",
+      "joinRefused": "Vous ne pouvez plus rejoindre la liste d’attente pour cette heure. Revenez en arrière et choisissez une autre heure.",
+      "offerExpired": "Cette offre a expiré. Vous pouvez encore réserver une autre heure.",
+      "offerAlreadyClaimed": "Vous avez déjà réclamé cette table. Terminez la réservation sur l’appareil utilisé pour la réclamer. Si c’est déjà fait, tout est en ordre. Si le temps est écoulé, réservez de nouveau depuis la page de réservation.",
+      "offerGone": "Cette table n’est plus disponible. Vous pouvez encore réserver une autre heure.",
+      "offerGoneKeptPlace": "Quelqu’un d’autre a réservé cette table avant vous. Vous êtes toujours sur la liste d’attente, et nous vous enverrons un texto si une autre se libère à cette heure.",
       "claimFailedTitle": "Offre indisponible",
       "leaveFailedTitle": "Impossible de quitter la liste d’attente",
       "leave": "Quitter la liste d’attente",
@@ -2111,10 +2130,12 @@
       "heading": "M’avertir si une table se libère",
       "prompt": "Recevez une alerte si une annulation libère une table le {{date}}.",
       "windowLabel": "Plage horaire préférée",
+      "windowDay": "Déjeuner ou dîner (avant 17 h)",
       "windowEarly": "Début de soirée (17 h – 19 h)",
       "windowPrime": "Souper principal (19 h – 21 h)",
       "windowLate": "Fin de soirée (21 h – 23 h)",
       "windowAny": "N’importe quelle heure en soirée (17 h – 23 h)",
+      "windowAllDay": "N’importe quelle heure ce jour-là",
       "email": "Courriel",
       "emailPlaceholder": "vous@exemple.com",
       "phoneOptional": "Téléphone (facultatif)",
@@ -2354,6 +2375,8 @@
     "call": "Appeler {{venue}}",
     "cancel": "Annuler la réservation",
     "cancelled": "Cette réservation a été annulée.",
+    "over": "Cette réservation est terminée.",
+    "bookAgain": "Réserver à nouveau",
     "change": {
       "title": "Modifier votre réservation",
       "cancel": "Annuler",
@@ -3040,7 +3063,9 @@
       "failed": "Impossible d’annuler cette modification. Réessayez.",
       "expired": "Le délai pour annuler cette modification est expiré.",
       "alreadyUndone": "Cette modification a déjà été annulée.",
-      "notUndoable": "Cette modification ne peut pas être annulée depuis le clavardage."
+      "notUndoable": "Cette modification ne peut pas être annulée depuis le clavardage.",
+      "changedSince": "Quelqu'un l'a modifié depuis, on ne peut donc pas annuler. Vérifiez son état actuel.",
+      "guestsTold": "Les clients ont déjà été avertis, on ne peut donc pas annuler. Pour revenir en arrière, faites une nouvelle modification et avertissez-les."
     },
     "presence": {
       "working": "L’agent travaille",
@@ -3897,6 +3922,7 @@
       "personMe": "Moi seulement",
       "rangeLabel": "Faites entre",
       "rangePlaceholder": "Toutes les dates",
+      "rangeClear": "Effacer les dates",
       "entry": {
         "range": "du {{from}} au {{to}}",
         "onward": "à partir du {{from}}",

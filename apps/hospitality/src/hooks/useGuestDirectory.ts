@@ -73,7 +73,7 @@ export function useGuestDirectory({ venueId }: UseGuestDirectoryParams): UseGues
 
   useEffect(() => {
     const timer = setTimeout(() => {
-      setDebouncedQuery(searchQuery);
+      setDebouncedQuery(searchQuery.trim());
     }, DEBOUNCE_MS);
     return () => clearTimeout(timer);
   }, [searchQuery]);

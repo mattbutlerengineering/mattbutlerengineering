@@ -200,6 +200,39 @@ describe("guest chat tools", () => {
       expect(api.guests.update).toHaveBeenCalledWith("g2", { tags: ["regular", "vip"] });
     });
 
+    it.each(["(555) 555-0999", "0999", "ZED@example.com"])(
+      "tells two guests with one name apart by the contact typed as %s (#14592)",
+      async (contact) => {
+        api.guests.search.mockResolvedValue({
+          data: [guest({}), guest({ id: "g2", phone: "+15555550999", email: "zed@example.com" })],
+        });
+        api.guests.update.mockResolvedValue(guest({ id: "g2" }));
+
+        await run("update_guest", { guest: "Ana Lopez", contact, addTags: ["vip"] });
+
+        expect(api.guests.update).toHaveBeenCalledWith("g2", { tags: ["regular", "vip"] });
+      }
+    );
+
+    it.each([
+      ["without its accents", "Jose Nunez", [{ id: "g3", name: "José Núñez" }]],
+      [
+        "exactly, beside one that differs by accents",
+        "José Núñez",
+        [
+          { id: "g2", name: "Jose Nunez" },
+          { id: "g3", name: "José Núñez" },
+        ],
+      ],
+    ])("finds a guest whose name is typed %s (#14592)", async (_label, typed, found) => {
+      api.guests.search.mockResolvedValue({ data: found.map(guest) });
+      api.guests.update.mockResolvedValue(guest({ id: "g3" }));
+
+      await run("update_guest", { guest: typed, addTags: ["vip"] });
+
+      expect(api.guests.update).toHaveBeenCalledWith("g3", expect.anything());
+    });
+
     it("refuses a guest that isn't found rather than creating one", async () => {
       api.guests.search.mockResolvedValue({ data: [] });
 

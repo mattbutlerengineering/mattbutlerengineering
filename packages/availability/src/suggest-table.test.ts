@@ -400,7 +400,7 @@ describe("suggestTables", () => {
 });
 
 describe("inferGuestUsualTableId", () => {
-  it("returns the most frequently visited active/completed table and ignores cancelled or no-show", () => {
+  it("returns the table of the most finished visits, ignoring cancelled bookings and no-shows", () => {
     expect(inferGuestUsualTableId([])).toBeNull();
     expect(
       inferGuestUsualTableId([
@@ -412,9 +412,20 @@ describe("inferGuestUsualTableId", () => {
       inferGuestUsualTableId([
         { tableId: "t2", status: "COMPLETED" },
         { tableId: "t1", status: "COMPLETED" },
-        { tableId: "t2", status: "CONFIRMED" },
+        { tableId: "t2", status: "COMPLETED" },
         { tableId: "t1", status: "CANCELLED" },
       ])
     ).toBe("t2");
+  });
+
+  it("does not count a booking the guest has not sat down for yet", () => {
+    expect(inferGuestUsualTableId([{ tableId: "t1", status: "CONFIRMED" }])).toBeNull();
+    expect(
+      inferGuestUsualTableId([
+        { tableId: "t1", status: "COMPLETED" },
+        { tableId: "t2", status: "CONFIRMED" },
+        { tableId: "t2", status: "PENDING" },
+      ])
+    ).toBe("t1");
   });
 });
