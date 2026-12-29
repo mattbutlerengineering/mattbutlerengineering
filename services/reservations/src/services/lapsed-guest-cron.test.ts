@@ -568,7 +568,10 @@ describe("dispatchAutoWinBacksForVenue (#12879)", () => {
         $executeRawUnsafe: vi.fn().mockResolvedValue(0),
         venue: { findUnique: venueFindUnique },
         guest: { findMany: guestFindMany },
-        reservation: { findMany: reservationFindMany },
+        reservation: {
+          findMany: reservationFindMany,
+          findFirst: vi.fn().mockResolvedValue({ locale: "fr-CA" }),
+        },
         guestWinBack: { findMany: vi.fn().mockResolvedValue(winBacks) },
       })
     );
@@ -928,6 +931,9 @@ describe("dispatchAutoWinBacksForVenue (#12879)", () => {
       "both"
     );
     expect(markSent).toHaveBeenCalledTimes(2);
+    const french = expect.objectContaining({ locale: "fr-CA" });
+    expect(sendWinBack).toHaveBeenCalledWith(french, expect.any(String));
+    expect(sendWinBackSms).toHaveBeenCalledWith(french, expect.any(String));
   });
 
   it("messages a guest once each time they drift away, however long they stay away (#14372)", async () => {

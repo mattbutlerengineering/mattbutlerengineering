@@ -173,11 +173,12 @@ describe("waitlistService", () => {
         guestName: "Sam Roe",
         guestPhone: "+15550000000",
         guestEmail: "  Sam@Example.COM  ",
+        locale: "fr-CA",
         avgTurnTimeMinutes: 15,
       });
 
       expect(prisma.waitlistEntry.create).toHaveBeenCalledWith({
-        data: expect.objectContaining({ guestEmail: "sam@example.com" }),
+        data: expect.objectContaining({ guestEmail: "sam@example.com", locale: "fr-CA" }),
       });
     });
 
@@ -359,6 +360,7 @@ describe("waitlistService", () => {
           partySize: true,
           guestName: true,
           guestPhone: true,
+          locale: true,
           position: true,
         },
       });
@@ -381,6 +383,7 @@ describe("waitlistService", () => {
           partySize: 2,
           guestName: "A",
           guestPhone: "+1",
+          locale: "fr-CA",
           position: 2,
         },
         {
@@ -413,6 +416,7 @@ describe("waitlistService", () => {
       expect(changes.map((c) => c.id)).toEqual(["a", "b"]);
       expect(changes[0]).toMatchObject({
         guestPhone: "+1",
+        locale: "fr-CA",
         guestName: "A",
         previousPosition: 2,
         newPosition: 1,

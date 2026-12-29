@@ -38,7 +38,7 @@ export function TimeWaitlistJoinView({
   smsEnabled = true,
   onBack,
 }: TimeWaitlistJoinViewProps) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const format = useVenueFormat({ ianaTimezone: venueTimezone ?? "", currencyCode: "USD" });
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
@@ -84,6 +84,7 @@ export function TimeWaitlistJoinView({
           partySize,
           guestName: name.trim(),
           guestPhone: phone.trim(),
+          locale: i18n.language,
         });
         onJoined(result);
       } catch (err) {
@@ -93,7 +94,7 @@ export function TimeWaitlistJoinView({
         setIsLoading(false);
       }
     },
-    [name, phone, venueSlug, requestedDate, slot.time, partySize, api, onJoined, t]
+    [name, phone, venueSlug, requestedDate, slot.time, partySize, api, onJoined, t, i18n.language]
   );
 
   const formattedDate = format.formatLongDate(

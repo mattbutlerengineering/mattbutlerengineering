@@ -442,6 +442,7 @@ function createInMemoryStore(): {
         partySize: data.partySize,
         guestName: data.guestName,
         guestPhone: data.guestPhone,
+        ...(data.locale ? { locale: data.locale } : {}),
         status: "WAITING",
         claimToken: null,
         offerExpiresAt: null,
@@ -693,6 +694,28 @@ describe("createTimeWaitlistService (lifecycle, pipeline re-run, FIFO, expiry, c
     expect(rows[0]!.status).toBe("WAITING");
     expect(notifyOffer).not.toHaveBeenCalled();
     expect(createHold).not.toHaveBeenCalled();
+  });
+
+  it("stores the guest's language and offers the time in it (#14763)", async () => {
+    const { service, rows } = buildService();
+    await service.join(
+      VENUE_ID,
+      {
+        serviceDate: SERVICE_DATE,
+        requestedTime: REQUESTED_TIME,
+        partySize: 2,
+        guestName: "Ana",
+        guestPhone: "+15550000001",
+        locale: "es-MX",
+      },
+      NOW
+    );
+    expect(rows[0]?.locale).toBe("es-MX");
+
+    snapshotRef = makeSnapshot({ reservations: [] });
+    await service.processFreedTime(VENUE_ID, SERVICE_DATE, REQUESTED_TIME, NOW);
+
+    expect(notifyOffer).toHaveBeenCalledWith(expect.objectContaining({ locale: "es-MX" }));
   });
 
   it("two waiting parties and one freed table: only the first eligible by join time is offered (30-min window, SMS only, no hold yet)", async () => {

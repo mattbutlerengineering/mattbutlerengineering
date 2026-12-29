@@ -85,6 +85,7 @@ export const waitlistRoutes: FastifyPluginAsync = async (fastify) => {
         .notifyAdded({
           id: entry.id,
           guestPhone: entry.guestPhone,
+          ...(entry.locale ? { locale: entry.locale } : {}),
           guestName: entry.guestName,
           position: entry.position,
           estimatedWaitMinutes: entry.estimatedWaitMinutes,
@@ -142,6 +143,7 @@ export const waitlistRoutes: FastifyPluginAsync = async (fastify) => {
           notified = await fastify.waitlistNotifier.notifyTableReady({
             id: entry.id,
             guestPhone: entry.guestPhone,
+            ...(entry.locale ? { locale: entry.locale } : {}),
             guestName: entry.guestName,
             guestEmail: entry.guestEmail ?? null,
             venueId: entry.venueId,

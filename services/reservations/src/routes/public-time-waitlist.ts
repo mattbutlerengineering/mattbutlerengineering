@@ -131,7 +131,8 @@ export const publicTimeWaitlistRoutes: FastifyPluginAsync = async (fastify) => {
             .code(400)
             .send(createProblemDetails(400, "Bad Request", "Invalid time-waitlist join payload"));
         }
-        const { serviceDate, requestedTime, partySize, guestName, guestPhone } = parsedBody.data;
+        const { serviceDate, requestedTime, partySize, guestName, guestPhone, locale } =
+          parsedBody.data;
 
         const dateResult = validateDateString(serviceDate);
         if (!dateResult.valid) {
@@ -150,6 +151,7 @@ export const publicTimeWaitlistRoutes: FastifyPluginAsync = async (fastify) => {
           partySize,
           guestName: guestName.trim(),
           guestPhone: guestPhone.trim(),
+          ...(locale ? { locale } : {}),
         });
 
         if (!result.ok) {

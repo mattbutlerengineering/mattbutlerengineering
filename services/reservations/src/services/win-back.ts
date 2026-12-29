@@ -7,6 +7,7 @@ import {
 import { canContact, resolveChannel } from "./contact-policy.js";
 import {
   claimWinBack,
+  latestBookingLocale,
   markWinBackSent,
   releaseWinBackClaim,
   WIN_BACK_COOLDOWN_MS,
@@ -40,6 +41,8 @@ export interface WinBackDeps {
     previousClaimedAt: Date | null
   ): Promise<void>;
   now(): Date;
+  /** The language to write to the guest in (#14763). */
+  guestLocale(venueId: string, guestId: string): Promise<string | undefined>;
   /** Optional venue slug for building `/v/:slug?src=win_back` links (#12879). */
   venueSlug?: string;
   /** Where a rejection is logged (the request logger). Never given guest contact details. */
@@ -53,6 +56,7 @@ export const defaultWinBackDeps: WinBackDeps = {
   release: (venueId, guestId, claimedAt, previousClaimedAt) =>
     releaseWinBackClaim(venueId, guestId, claimedAt, previousClaimedAt),
   now: () => new Date(),
+  guestLocale: (venueId, guestId) => latestBookingLocale(venueId, guestId),
 };
 
 /**
@@ -113,6 +117,8 @@ export async function sendWinBack(
     return { status: "skipped" };
   }
 
+  // Read before the claim: a failed read must not start a cooldown.
+  const locale = await deps.guestLocale(guest.venueId, guest.id);
   const claimedAt = deps.now();
   const claim = await deps.claim(guest.venueId, guest.id, claimedAt);
   if (!claim.claimed) {
@@ -133,6 +139,7 @@ export async function sendWinBack(
           guestEmail: guest.email,
           venueName,
           ...(deps.venueSlug ? { venueSlug: deps.venueSlug } : {}),
+          ...(locale ? { locale } : {}),
           idempotencyKey: `win-back/${guest.id}/${claimedAt.toISOString()}`,
         },
         channel
@@ -144,6 +151,7 @@ export async function sendWinBack(
           guestPhone: guest.phone,
           venueName,
           ...(deps.venueSlug ? { venueSlug: deps.venueSlug } : {}),
+          ...(locale ? { locale } : {}),
         },
         channel
       );

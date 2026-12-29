@@ -6,6 +6,7 @@ export const WaitlistJoinRequestSchema = z.object({
   guestName: z.string(),
   guestPhone: z.string(),
   guestEmail: z.string().optional(),
+  locale: z.string().optional(),
 });
 
 export const WaitlistJoinResultSchema = z.object({
@@ -89,6 +90,8 @@ export const TimeWaitlistJoinRequestSchema = z.object({
   partySize: z.number().int().min(1),
   guestName: z.string().trim().min(1).max(TIME_WAITLIST_GUEST_NAME_MAX_LENGTH),
   guestPhone: z.string().trim().min(1).max(TIME_WAITLIST_GUEST_PHONE_MAX_LENGTH),
+  /** The booking widget's locale tag; stored as the language of the guest's later notices. Unsupported tags read as en-US. */
+  locale: z.string().max(35).optional(),
 });
 
 export const TimeWaitlistJoinResultSchema = z.object({

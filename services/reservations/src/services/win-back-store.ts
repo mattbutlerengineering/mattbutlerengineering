@@ -15,6 +15,20 @@ import { prisma } from "./database.js";
 
 type Db = Pick<PrismaClient, "guestWinBack">;
 
+/** The language of the booking the guest made most recently at this venue, if they have one. */
+export async function latestBookingLocale(
+  venueId: string,
+  guestId: string,
+  db: Pick<PrismaClient, "reservation"> = prisma
+): Promise<string | undefined> {
+  const latest = await db.reservation.findFirst({
+    where: { venueId, guestId },
+    orderBy: { createdAt: "desc" },
+    select: { locale: true },
+  });
+  return latest?.locale;
+}
+
 /** A guest whose send was claimed is not claimed again for this long. */
 export const WIN_BACK_COOLDOWN_MS = 7 * 24 * 60 * 60 * 1000;
 
