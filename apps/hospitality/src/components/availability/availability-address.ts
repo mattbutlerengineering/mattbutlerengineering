@@ -213,6 +213,20 @@ const walkTime = (value: string | null): string | null => {
   return `${String(hours).padStart(2, "0")}:${match[2]}`;
 };
 
+const shiftHours = (time: string, by: number): string =>
+  `${String(Number(time.slice(0, 2)) + by).padStart(2, "0")}${time.slice(2)}`;
+
+/** A walk's time on the clock: "24:30" is 00:30 the next day. */
+export function walkClock(time: string): { readonly clock: string; readonly nextDay: boolean } {
+  const nextDay = Number(time.slice(0, 2)) >= 24;
+  return { clock: nextDay ? shiftHours(time, -24) : time, nextDay };
+}
+
+/** The walk time for a clock time picked while `current` is shown: past midnight, it stays that night. */
+export function pickWalkTime(clock: string, current: string): string {
+  return walkClock(current).nextDay ? (walkTime(shiftHours(clock, 24)) ?? clock) : clock;
+}
+
 /** The walk for one Explain row: that date, the row's time (a service-day minute), party and channel. */
 export function walkPathForTime(request: {
   readonly date: string;
