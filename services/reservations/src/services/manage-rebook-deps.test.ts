@@ -177,7 +177,11 @@ describe("defaultRebookDeps.findRebooked", () => {
   beforeEach(() => vi.clearAllMocks());
 
   it("reads the rebooked reservation's id and start time", async () => {
-    reservationFindUnique.mockResolvedValue({ id: "res-2", startTime: new Date("2026-12-05") });
+    reservationFindUnique.mockResolvedValue({
+      id: "res-2",
+      startTime: new Date("2026-12-05"),
+      status: "CONFIRMED",
+    });
 
     await expect(defaultRebookDeps.findRebooked("res-2")).resolves.toEqual({
       id: "res-2",
@@ -185,8 +189,18 @@ describe("defaultRebookDeps.findRebooked", () => {
     });
     expect(reservationFindUnique).toHaveBeenCalledWith({
       where: { id: "res-2" },
-      select: { id: true, startTime: true },
+      select: { id: true, startTime: true, status: true },
     });
+  });
+
+  it("finds none once the new booking was cancelled too (#14857)", async () => {
+    reservationFindUnique.mockResolvedValue({
+      id: "res-2",
+      startTime: new Date("2026-12-05"),
+      status: "CANCELLED",
+    });
+
+    await expect(defaultRebookDeps.findRebooked("res-2")).resolves.toBeNull();
   });
 });
 
