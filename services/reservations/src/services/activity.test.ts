@@ -307,6 +307,7 @@ describe("listActivity", () => {
     });
     const on = (tableId: string) => ({ tableId, partySize: 2 });
     mockPrisma.reservationEvent.findMany.mockResolvedValue([
+      event("rev-4", 4, "guest_signal", null, { signal: "running-late", minutes: 15 }),
       event("rev-3", 3, "moved", on("tbl-5"), on("tbl-5")),
       event("rev-2", 2, "moved", on("tbl-1"), on("tbl-5")),
       event("rev-1", 1, "created", null, on("tbl-1")),
@@ -320,11 +321,23 @@ describe("listActivity", () => {
     expect(result.kind).toBe("ok");
     if (result.kind !== "ok") return;
     expect(result.data.items.map((item) => item.summary)).toEqual([
+      "Guest signaled running 15 min late · 5",
       "Reservation moved (party of 2) · 5",
       "Reservation moved to 5",
       "Reservation created for party of 2 · 1",
     ]);
-    expect(result.data.items[2]?.detail).toMatchObject({
+    // The app words an entry in its reader's language from these, not from `summary` (#14846).
+    expect(result.data.items[0]?.detail).toMatchObject({
+      signal: "running-late",
+      signalMinutes: 15,
+    });
+    expect(result.data.items.map((item) => item.detail?.movedTable)).toEqual([
+      undefined,
+      false,
+      true,
+      undefined,
+    ]);
+    expect(result.data.items[3]?.detail).toMatchObject({
       tableId: "tbl-1",
       tableNumber: "1",
       floorPlanId: "fp-2",

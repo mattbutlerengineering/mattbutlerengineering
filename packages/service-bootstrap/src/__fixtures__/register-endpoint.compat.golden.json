@@ -18,7 +18,7 @@
     "configAbsent": true,
     "schemaHeadersAbsent": true,
     "requestSha256": "2f1632e52ea55d524f07e3ef2160588f05d487272b327e3c69e159c6f2cb1d79",
-    "responseSha256": "94b81da505576337e38b5612a90092f25bc26066043a5137c345cc1b3328ce17"
+    "responseSha256": "f31f8927ca296edab72c58b62cc26afc9ca842131dae67097a739872378901f4"
   },
   "guestsEndpoints.list": {
     "method": "GET",

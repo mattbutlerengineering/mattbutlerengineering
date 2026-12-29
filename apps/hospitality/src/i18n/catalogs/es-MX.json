@@ -5582,7 +5582,8 @@
         "expired": "Vencido",
         "cancelled": "Cancelado"
       }
-    }
+    },
+    "noComment": "Sin comentario"
   },
   "night": {
     "title": "La noche en números",
@@ -7394,6 +7395,26 @@
       "filteredDescription": "Intenta ampliar el rango de fechas o limpiar los filtros.",
       "moreHeading": "Aún no se encontró nada",
       "moreDescription": "Falta buscar en la actividad anterior. Carga actividad anterior para seguir buscando."
+    },
+    "summary": {
+      "created": "Reservación creada",
+      "cancelled": "Reservación cancelada",
+      "noShow": "Marcada como no asistió",
+      "updated": "Reservación actualizada",
+      "moved": "Reservación cambiada",
+      "movedTo": "Reservación cambiada a {{table}}",
+      "status": "Estado de la reservación: {{from}} → {{to}}",
+      "statusChanged": "Cambió el estado de la reservación",
+      "deposit": "Depósito: {{from}} → {{to}}",
+      "depositUpdated": "Depósito actualizado",
+      "runningLate": "El invitado viene con retraso",
+      "runningLateBy": "El invitado viene con {{minutes}} min de retraso",
+      "arrived": "El invitado avisa que ya llegó",
+      "guestUpdate": "El invitado envió un aviso",
+      "refused": "Cambio de la reservación rechazado",
+      "party": "Grupo de {{size}}",
+      "table": "{{table}}: {{from}} → {{to}}",
+      "unnamedTable": "Mesa"
     }
   }
 }

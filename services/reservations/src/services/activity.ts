@@ -574,6 +574,7 @@ async function fetchVenueEvents(
           : leftTables.get(tableId ?? "");
       const tableNumber = table?.tableNumber ?? table?.name ?? undefined;
       const fromTableId = stringField(fromObj, "tableId");
+      const keptTable = fromTableId !== undefined && fromTableId === stringField(toObj, "tableId");
       const serviceDate =
         stringField(toObj, "date")?.slice(0, 10) ??
         stringField(fromObj, "date")?.slice(0, 10) ??
@@ -595,6 +596,9 @@ async function fetchVenueEvents(
         ...(partySize ? { partySize } : {}),
         ...(fromStatus ? { fromStatus } : {}),
         ...(toStatus ? { toStatus } : {}),
+        ...(signal ? { signal } : {}),
+        ...(signalMinutes ? { signalMinutes } : {}),
+        ...(row.kind === "moved" ? { movedTable: !keptTable } : {}),
       };
 
       items.push({
@@ -616,7 +620,7 @@ async function fetchVenueEvents(
           toStatus,
           signal,
           signalMinutes,
-          keptTable: fromTableId !== undefined && fromTableId === stringField(toObj, "tableId"),
+          keptTable,
         }),
         detail,
       });

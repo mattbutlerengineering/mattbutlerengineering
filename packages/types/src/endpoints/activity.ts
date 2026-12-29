@@ -52,6 +52,12 @@ export const ActivityDetailSchema = z.object({
   partySize: z.number().int().positive().optional(),
   fromStatus: z.string().optional(),
   toStatus: z.string().optional(),
+  /** What the guest sent, e.g. "running-late" (`guest_signal`). */
+  signal: z.string().optional(),
+  /** How late the guest said they are, in minutes. */
+  signalMinutes: z.number().int().positive().optional(),
+  /** True when a `moved` reservation changed table, not only its date or time. */
+  movedTable: z.boolean().optional(),
   availabilityChangeId: z.string().optional(),
   notifiedGuests: z.boolean().optional(),
   reverted: z.boolean().optional(),

@@ -106,7 +106,12 @@ const SAMPLE_PAGE: ActivityPageData = {
       actorName: null,
       actedVia: null,
       summary: "Reservation created for party of 4 · 12",
-      detail: { reservationId: "res-1", serviceDate: "2026-12-25", partySize: 4 },
+      detail: {
+        reservationId: "res-1",
+        serviceDate: "2026-12-25",
+        partySize: 4,
+        tableNumber: "12",
+      },
     },
     {
       id: "table:tev-1",
@@ -120,7 +125,13 @@ const SAMPLE_PAGE: ActivityPageData = {
       actorName: null,
       actedVia: "agent",
       summary: "T4 status AVAILABLE → OCCUPIED",
-      detail: { tableId: "t-4", floorPlanId: "fp-1" },
+      detail: {
+        tableId: "t-4",
+        tableNumber: "T4",
+        floorPlanId: "fp-1",
+        fromStatus: "AVAILABLE",
+        toStatus: "OCCUPIED",
+      },
     },
     {
       id: "availability:chg-1",
@@ -204,7 +215,7 @@ describe("ActivityPage", () => {
     expect(screen.getByText("Live")).toBeInTheDocument();
     expect(screen.getByRole("heading", { level: 2, name: "Today" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { level: 2, name: "Yesterday" })).toBeInTheDocument();
-    expect(screen.getByText("Reservation created for party of 4 · 12")).toBeInTheDocument();
+    expect(screen.getByText("Reservation created · Party of 4 · 12")).toBeInTheDocument();
     expect(screen.getByText("via AI agent")).toBeInTheDocument();
     const resEntry = screen.getByTestId("activity-entry-reservation:rev-1");
     expect(within(resEntry).getByText("Osteria Beta")).toBeInTheDocument();

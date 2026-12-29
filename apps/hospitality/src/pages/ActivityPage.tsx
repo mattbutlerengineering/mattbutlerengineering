@@ -23,6 +23,7 @@ import { useStaffTonight } from "../hooks/useStaffTonight.js";
 import { useNow } from "../hooks/useNow.js";
 import { availabilityPath } from "../components/availability/availability-address.js";
 import { describeApiError } from "../lib/describe-api-error.js";
+import { activitySummary } from "../utils/activity-summary.js";
 import { formatInstant, formatRelativeTime, formatServiceDate } from "../utils/format.js";
 import { addDays, venueDate } from "../utils/service-day.js";
 import styles from "./ActivityPage.module.css";
@@ -506,7 +507,7 @@ export function ActivityPage() {
                         </div>
                       </div>
                       <Text variant="body" color="primary" className={styles.entrySummary}>
-                        {item.summary}
+                        {activitySummary(item, t)}
                       </Text>
                       <div className={styles.entryMeta}>
                         <Text variant="caption" color="secondary">
