@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { eventReminderEmail, proposalEmail } from "./big-table-emails.js";
+import {
+  confirmationEmail,
+  eventReminderEmail,
+  proposalEmail,
+  requestDeclinedEmail,
+} from "./big-table-emails.js";
 
 const event = {
   venueName: "Café & Cie",
@@ -49,5 +54,31 @@ describe("Big Table emails in the guest's language (#14896)", () => {
       locale: "fr-CA",
     });
     expect(mail.html).toContain("24 personnes : dimanche 14 mars 2027.");
+  });
+
+  it.each([
+    [
+      "es-MX",
+      "Tu evento en Café & Cie está confirmado",
+      "24 personas: domingo, 14 de marzo de 2027, 6:00 pm. Recibimos tu depósito de $500.",
+      "Tu solicitud de evento en Café & Cie",
+      "no puede recibir a tu grupo de 24 personas el domingo, 14 de marzo de 2027.",
+    ],
+    [
+      "fr-CA",
+      "Votre événement chez Café & Cie est confirmé",
+      "24 personnes : dimanche 14 mars 2027 à 18 h 00. Nous avons reçu votre dépôt de $500.",
+      "Votre demande d'événement chez Café & Cie",
+      "ne peut pas recevoir votre groupe de 24 personnes le dimanche 14 mars 2027.",
+    ],
+  ])("sends the yes and the no in %s", (locale, confirmed, yes, declined, no) => {
+    const upcoming = { ...event, startTime: "18:00", venueAddress: null, deposit: "$500", locale };
+    const accepted = confirmationEmail("ada@example.com", upcoming);
+    expect(accepted.subject).toBe(confirmed);
+    expect(accepted.html).toContain(yes);
+
+    const refused = requestDeclinedEmail("ada@example.com", { ...event, locale });
+    expect(refused.subject).toBe(declined);
+    expect(refused.html).toContain(no);
   });
 });
