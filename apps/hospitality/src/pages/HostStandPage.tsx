@@ -604,6 +604,8 @@ export function HostStandPage() {
 
   const queries = [plans, tables, waitlist, reservations];
   const failed = queries.find((q) => q.error);
+  // Until both are read, "no table fits" would be a guess.
+  const tablesKnown = plans.data !== undefined && tables.data !== undefined;
   const loading = queries.some((q) => q.isLoading && q.data === undefined);
 
   const header = (
@@ -706,8 +708,8 @@ export function HostStandPage() {
             reservations={reservations.data}
             onSeatDragStart={(entry, pointer) => seatDrag.start(entry, pointer)}
             tables={planTables}
-            onSeatAt={plans.data && tables.data ? handleDrop : undefined}
-            onPickUp={pick.pickUp}
+            onSeatAt={tablesKnown ? handleDrop : undefined}
+            onPickUp={tablesKnown ? pick.pickUp : undefined}
             pickedEntryId={pick.pickedEntryId}
             selectedPartyId={activePartyId}
             onSelectParty={setSelectedParty}

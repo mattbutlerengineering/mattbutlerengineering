@@ -366,6 +366,8 @@ describe("HostStandPage", () => {
       h.waitlist.mockReturnValue(ok([maya]));
       renderPage();
       expect(screen.getByText("Maya")).toBeTruthy();
+      // Space on her row would answer "No table fits", so the row does not offer it.
+      expect(screen.queryByRole("group", { name: /Press Space/ })).toBeNull();
       expect(screen.queryByText(/No table fits/)).toBeNull();
     }
   );
