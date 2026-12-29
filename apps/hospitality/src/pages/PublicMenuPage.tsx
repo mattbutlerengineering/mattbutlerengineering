@@ -37,8 +37,17 @@ function PublicMenuPageContent() {
     retry: false,
   });
   const menuQuery = useQuery({
-    queryKey: ["publicMenu", venueSlug, menuSlug],
-    queryFn: () => publicApiClient.menus.getPublic(venueSlug as string, menuSlug as string),
+    // Its own key: PublicMenusPage reads the same menu, but without the null.
+    queryKey: ["publicMenuPage", venueSlug, menuSlug],
+    queryFn: async () => {
+      try {
+        return await publicApiClient.menus.getPublic(venueSlug as string, menuSlug as string);
+      } catch (error) {
+        if (mayLoadLater(error)) throw error;
+        // Gone is an answer, not a failed refresh: it replaces a menu shown earlier.
+        return null;
+      }
+    },
     enabled: !!venueSlug && !!menuSlug,
     retry: false,
     // Guests keep the menu open through the meal, while dishes sell out.
@@ -54,8 +63,9 @@ function PublicMenuPageContent() {
   const venue = venueQuery.data;
   const menu = menuQuery.data;
   // Only what is still missing counts: a failed refresh leaves the loaded page alone.
-  const failed = [venueQuery, menuQuery].filter((q) => q.error && !q.data);
-  const isNotFound = !venueSlug || !menuSlug || failed.some((q) => !mayLoadLater(q.error));
+  const failed = [venueQuery, menuQuery].filter((q) => q.error && q.data === undefined);
+  const isNotFound =
+    !venueSlug || !menuSlug || menu === null || failed.some((q) => !mayLoadLater(q.error));
   useDocumentTitle(
     venue && menu
       ? t("publicMenu.menuDocumentTitle", { menu: menu.name, venue: venue.name })
