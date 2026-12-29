@@ -412,6 +412,114 @@ function PaginationAdapter({ props, emit }: AdapterArgs<PaginationSpecProps>) {
   );
 }
 
+/**
+ * A spec's preset is where a control starts, not where it stays: hold the user's
+ * change here, and start over when the spec sends a new preset. A spec with no
+ * preset leaves the control uncontrolled.
+ */
+function usePreset<T>(preset: T | undefined): [T | undefined, (next: T) => void] {
+  const [held, setHeld] = useState({ preset, value: preset });
+  if (!Object.is(held.preset, preset)) setHeld({ preset, value: preset });
+  return [
+    held.value,
+    (next) => {
+      if (preset !== undefined) setHeld({ preset, value: next });
+    },
+  ];
+}
+
+function SelectAdapter({ props, emit }: AdapterArgs<ComponentProps<typeof Select>>) {
+  const [value, setValue] = usePreset(props.value);
+  return (
+    <Select
+      label={props.label}
+      options={props.options}
+      placeholder={props.placeholder}
+      value={value}
+      onChange={(next) => {
+        setValue(next);
+        emit("change");
+      }}
+    />
+  );
+}
+
+interface ComboboxSpecProps {
+  label?: string;
+  options: { value: string; label: string; disabled?: boolean }[];
+  placeholder?: string;
+  value?: string;
+  multiple?: boolean;
+  disabled?: boolean;
+  disabledReason?: string;
+  "aria-label"?: string;
+}
+
+function ComboboxAdapter({ props, emit }: AdapterArgs<ComboboxSpecProps>) {
+  const [value, setValue] = usePreset(props.value);
+  return (
+    <Combobox
+      label={props.label}
+      options={props.options}
+      placeholder={props.placeholder}
+      value={value}
+      multiple={props.multiple}
+      disabled={props.disabled}
+      disabledReason={props.disabledReason}
+      aria-label={props["aria-label"]}
+      onChange={(next) => {
+        setValue(next);
+        emit("change");
+      }}
+      onValuesChange={() => emit("change")}
+    />
+  );
+}
+
+function ToggleAdapter({ props, emit }: AdapterArgs<ComponentProps<typeof Toggle>>) {
+  const [checked, setChecked] = usePreset(props.checked);
+  return (
+    <Toggle
+      label={props.label}
+      hint={props.hint}
+      error={props.error}
+      checked={checked}
+      disabled={props.disabled}
+      disabledReason={props.disabledReason}
+      onCheckedChange={(next) => {
+        setChecked(next);
+        emit("change");
+      }}
+    />
+  );
+}
+
+function CheckboxAdapter({ props, emit }: AdapterArgs<ComponentProps<typeof Checkbox>>) {
+  const [checked, setChecked] = usePreset(props.checked);
+  const [indeterminate, setIndeterminate] = usePreset(props.indeterminate);
+  return (
+    <Checkbox
+      label={props.label}
+      description={props.description}
+      checked={checked}
+      indeterminate={indeterminate}
+      disabled={props.disabled}
+      onCheckedChange={(next) => {
+        setChecked(next);
+        setIndeterminate(false);
+        emit("change");
+      }}
+    />
+  );
+}
+
+function TabsAdapter({ props }: AdapterArgs<ComponentProps<typeof Tabs>>) {
+  const [value, setValue] = usePreset(props.value);
+  return (
+    <Tabs tabs={props.tabs} value={value} defaultTab={props.defaultTab} onTabChange={setValue} />
+  );
+}
+
 interface MenuEntrySpec {
   type?: "item" | "divider" | "label";
   id?: string;
@@ -730,77 +838,22 @@ export const { registry, handlers, executeAction } = defineRegistry(catalog, {
         />
       ),
 
-      Select: ({ props, emit }: any) => (
-        <Select
-          label={props.label}
-          options={props.options}
-          placeholder={props.placeholder}
-          value={props.value}
-          onChange={() => emit("change")}
-        />
-      ),
+      Select: typed(SelectAdapter),
 
       // Combobox mirrors Select but adds multi-select. The registry seam
-      // (`withSchemaValidation`) validates its props before this adapter runs; the
-      // cast narrows the untyped props bag (mirrors IconButton, avoiding an `any`).
-      Combobox: ({ props, emit }: { props: unknown; emit: (event: string) => void }) => {
-        const p = props as {
-          label?: string;
-          options: { value: string; label: string; disabled?: boolean }[];
-          placeholder?: string;
-          value?: string;
-          multiple?: boolean;
-          disabled?: boolean;
-          disabledReason?: string;
-          "aria-label"?: string;
-        };
-        return (
-          <Combobox
-            label={p.label}
-            options={p.options}
-            placeholder={p.placeholder}
-            value={p.value}
-            multiple={p.multiple}
-            disabled={p.disabled}
-            disabledReason={p.disabledReason}
-            aria-label={p["aria-label"]}
-            onChange={() => emit("change")}
-            onValuesChange={() => emit("change")}
-          />
-        );
-      },
+      // (`withSchemaValidation`) validates its props before this adapter runs.
+      Combobox: typed(ComboboxAdapter),
 
-      Toggle: ({ props, emit }: any) => (
-        <Toggle
-          label={props.label}
-          hint={props.hint}
-          error={props.error}
-          checked={props.checked}
-          disabled={props.disabled}
-          disabledReason={props.disabledReason}
-          onCheckedChange={() => emit("change")}
-        />
-      ),
+      Toggle: typed(ToggleAdapter),
 
-      Checkbox: ({ props, emit }: any) => (
-        <Checkbox
-          label={props.label}
-          description={props.description}
-          checked={props.checked}
-          indeterminate={props.indeterminate}
-          disabled={props.disabled}
-          onCheckedChange={() => emit("change")}
-        />
-      ),
+      Checkbox: typed(CheckboxAdapter),
 
       // ── Navigation ────────────────────────────────────────────────
       // Rialto Tabs uses `tabs` (Tab[]) and `defaultTab` props. The AI-facing
       // `items` / `defaultValue` aliases are declared in Tabs.catalog.ts and
       // normalized at the seam (see withAliasNormalization), so this adapter
       // reads only the canonical props.
-      Tabs: ({ props }: any) => (
-        <Tabs tabs={props.tabs} value={props.value} defaultTab={props.defaultTab} />
-      ),
+      Tabs: typed(TabsAdapter),
 
       Breadcrumb: ({ props }: any) => <Breadcrumb items={props.items} maxItems={props.maxItems} />,
 
