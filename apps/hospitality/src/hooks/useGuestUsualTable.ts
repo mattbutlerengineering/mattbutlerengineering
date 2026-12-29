@@ -21,7 +21,7 @@ const useGuestVisits = createQueryHook<Reservation[], { venueId: string; guestId
   getEnabled: (params) => !!params?.venueId && !!params.guestId,
 });
 
-/** The table a picked guest has finished the most visits at; null until known, or when none. */
+/** The table a picked guest has finished the most visits at (two or more); null until known. */
 export function useGuestUsualTable(venueId: string, guestId: string | undefined): string | null {
   const { data } = useGuestVisits({ venueId, ...(guestId ? { guestId } : {}) });
   return inferGuestUsualTableId(data);

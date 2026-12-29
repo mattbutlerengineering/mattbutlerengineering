@@ -13,6 +13,9 @@ const MS_PER_MINUTE = 60_000;
 /** Default turn-time buffer (minutes) required between a seating ending and the next booking. */
 export const DEFAULT_TURN_BUFFER_MINUTES = 15;
 
+/** Finished visits at one table before it counts as the guest's usual one. */
+const MIN_VISITS_FOR_USUAL_TABLE = 2;
+
 /** Default number of ranked suggestions returned (top pick + runner-up). */
 export const DEFAULT_SUGGESTION_LIMIT = 2;
 
@@ -457,7 +460,8 @@ export function suggestTables(input: SuggestTablesInput): TableSuggestion[] {
 
 /**
  * Infers a repeat guest's usual table from their reservation history: the one of the most
- * finished visits. An upcoming booking is not a visit (#14607). Returns null when there are none.
+ * finished visits, at least two of them: one visit is no habit (#14780). An upcoming booking is
+ * not a visit (#14607). Returns null when no table qualifies.
  */
 export function inferGuestUsualTableId(
   reservations: readonly { tableId?: string | null; status?: ReservationStatus }[] | undefined
@@ -472,6 +476,7 @@ export function inferGuestUsualTableId(
   let bestId: string | null = null;
   let bestCount = 0;
   for (const [tableId, count] of counts) {
+    if (count < MIN_VISITS_FOR_USUAL_TABLE) continue;
     if (count > bestCount || (count === bestCount && bestId !== null && tableId < bestId)) {
       bestId = tableId;
       bestCount = count;

@@ -423,9 +423,22 @@ describe("inferGuestUsualTableId", () => {
     expect(
       inferGuestUsualTableId([
         { tableId: "t1", status: "COMPLETED" },
+        { tableId: "t1", status: "COMPLETED" },
+        { tableId: "t2", status: "CONFIRMED" },
         { tableId: "t2", status: "CONFIRMED" },
         { tableId: "t2", status: "PENDING" },
       ])
     ).toBe("t1");
+  });
+
+  it("calls no table usual until the guest has finished two visits there (#14780)", () => {
+    expect(inferGuestUsualTableId([{ tableId: "t1", status: "COMPLETED" }])).toBeNull();
+    expect(
+      inferGuestUsualTableId([
+        { tableId: "t3", status: "COMPLETED" },
+        { tableId: "t1", status: "COMPLETED" },
+        { tableId: "t2", status: "COMPLETED" },
+      ])
+    ).toBeNull();
   });
 });
