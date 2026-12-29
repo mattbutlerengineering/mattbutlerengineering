@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { renderHook, waitFor } from "@testing-library/react";
+import { act, renderHook, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createElement, type ReactNode } from "react";
 import { createApiClient } from "@mbe/api-client";
@@ -134,9 +134,19 @@ describe("useVenuePolicy", () => {
     const { result } = renderHook(() => useVenuePolicy("the-oak-table"), {
       wrapper: createWrapper(),
     });
-    await waitFor(() => expect(result.current.isUnknown).toBe(true));
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+    expect(result.current.isUnknown).toBe(true);
 
-    mockFetch.mockResolvedValueOnce(
+    let answer: (response: Response) => void = () => undefined;
+    mockFetch.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
+    act(() => result.current.refetch());
+    await waitFor(() => expect(mockFetch).toHaveBeenCalledTimes(2));
+    // Only the first read holds the Cancel button: disabled under its own dialog, it can't take
+    // the focus back when the dialog closes.
+    await act(() => Promise.resolve());
+    expect(result.current.isLoading).toBe(false);
+
+    answer(
       jsonResponse(
         publicConfigEnvelope({
           enabled: true,
@@ -148,7 +158,6 @@ describe("useVenuePolicy", () => {
         })
       )
     );
-    result.current.refetch();
     await waitFor(() => expect(result.current.policy?.depositAmountCents).toBe(2500));
     expect(result.current.isUnknown).toBe(false);
   });

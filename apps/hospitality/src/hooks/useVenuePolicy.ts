@@ -49,6 +49,7 @@ const NO_POLICY: VenuePolicyResult = {
  * `isUnknown` is a policy not read (yet), which is not the same as none: `refetch` asks again.
  */
 export function useVenuePolicy(slug: string | undefined): VenuePolicyResult & {
+  /** The first read only: asking again after a failure is `isUnknown`, not loading. */
   isLoading: boolean;
   isUnknown: boolean;
   refetch: () => void;
@@ -108,7 +109,7 @@ export function useVenuePolicy(slug: string | undefined): VenuePolicyResult & {
     depositType: query.data?.depositType ?? null,
     currencyCode: query.data?.currencyCode ?? null,
     theme: query.data?.theme ?? null,
-    isLoading: query.isLoading,
+    isLoading: query.isLoading && query.errorUpdateCount === 0,
     isUnknown: !!slug && query.data === undefined,
     refetch: () => void query.refetch(),
   };
