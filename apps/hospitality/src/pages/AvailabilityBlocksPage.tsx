@@ -201,6 +201,8 @@ export function AvailabilityBlocksPage() {
   const previewImpact = usePreviewClosureImpactV2();
   const createClosure = useCreateClosureV2();
   const reopenClosure = useReopenClosureV2();
+  // The version the last inline save left, which the reloaded config can lag behind.
+  const [inlineSaved, setInlineSaved] = useState<{ venueId: string; version: number } | null>(null);
   const retryRefunds = useRetryClosureRefunds();
 
   const [draft, setDraft] = useState<BlockDraft | null>(null);
@@ -302,8 +304,12 @@ export function AvailabilityBlocksPage() {
   // A form being saved cannot be cancelled any more (ADR-057 rule 4). Saving starts with the
   // preview, which goes straight on to the save when no booking is affected.
   const savingNow = previewImpact.isPending || createClosure.isPending || undefined;
-  // One tap, one save: a repeat would be refused as out of date after the first one worked.
-  const inlineSavingNow = saveConfig.isPending || reopenClosure.isPending || undefined;
+  // One tap, one save: a repeat would be refused as out of date after the first one worked. That
+  // holds until the list on screen has caught up with the save.
+  const listBehindSave =
+    inlineSaved?.venueId === scope.venueId && (v2?.version ?? 0) < (inlineSaved?.version ?? 0);
+  const inlineSavingNow =
+    saveConfig.isPending || reopenClosure.isPending || listBehindSave || undefined;
 
   const commitBlock = async (
     block: AvailabilityBlock,
@@ -419,13 +425,14 @@ export function AvailabilityBlocksPage() {
     const updated = toggleExcludedDate(block, date);
     clearError();
     try {
-      await saveConfig.mutateAsync({
+      const { version } = await saveConfig.mutateAsync({
         venueId: scope.venueId,
         body: {
           expectedVersion: v2.version,
           changes: { upsert: { availabilityBlocks: [updated] }, remove: {} },
         },
       });
+      setInlineSaved({ venueId: scope.venueId, version });
       setSkipDateInputs((prev) => ({ ...prev, [block.id]: "" }));
       toast({ title: t("availabilityV2.blocks.saved"), variant: "success" });
     } catch (err) {
@@ -466,12 +473,13 @@ export function AvailabilityBlocksPage() {
     if (inlineSavingNow || !scope.venueId) return;
     clearError();
     try {
-      await reopenClosure.mutateAsync({
+      const { version } = await reopenClosure.mutateAsync({
         venueId: scope.venueId,
         ruleId: block.id,
         tellCancelledGuests: false,
         seen: { kind: "block", block },
       });
+      setInlineSaved({ venueId: scope.venueId, version });
       toast({ title: t("availabilityV2.blocks.saved"), variant: "success" });
     } catch (err) {
       setErrorKind("save");

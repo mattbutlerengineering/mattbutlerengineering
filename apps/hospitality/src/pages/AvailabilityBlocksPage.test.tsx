@@ -122,16 +122,18 @@ const BASE_V2: AvailabilityConfigV2State = {
   },
 };
 
+const page = () => (
+  <RialtoProvider>
+    <ToastProvider>
+      <MemoryRouter initialEntries={["/availability/blocks"]}>
+        <AvailabilityBlocksPage />
+      </MemoryRouter>
+    </ToastProvider>
+  </RialtoProvider>
+);
+
 function renderPage() {
-  return render(
-    <RialtoProvider>
-      <ToastProvider>
-        <MemoryRouter initialEntries={["/availability/blocks"]}>
-          <AvailabilityBlocksPage />
-        </MemoryRouter>
-      </ToastProvider>
-    </RialtoProvider>
-  );
+  return render(page());
 }
 
 describe("AvailabilityBlocksPage", () => {
@@ -153,7 +155,7 @@ describe("AvailabilityBlocksPage", () => {
       groups: [],
     } satisfies ClosureImpact);
     createClosure.mockReset().mockResolvedValue({ ruleId: "blk-new", outcomes: [] });
-    reopenClosure.mockReset().mockResolvedValue({ ruleId: "blk-patio", cancelled: 0 });
+    reopenClosure.mockReset().mockResolvedValue({ version: 8, changeId: "chg-1" });
   });
 
   // A save first asks which bookings it affects, then saves.
@@ -184,6 +186,29 @@ describe("AvailabilityBlocksPage", () => {
       id: "blk-patio",
       excludedDates: [],
     });
+  });
+
+  it("waits for the list to catch up before it takes another inline change (#14967)", async () => {
+    const { rerender } = renderPage();
+    const restore = () => screen.getByRole("button", { name: "Restore Mon, Jun 14, 2027" });
+    fireEvent.click(restore());
+    // The save answered, and the list on screen is still the one from before it.
+    await waitFor(() => expect(screen.getByText("Block saved")).toBeInTheDocument());
+    fireEvent.click(restore());
+    expect(saveConfig).toHaveBeenCalledTimes(1);
+    expect(restore()).toHaveAttribute("aria-disabled", "true");
+
+    useConfigV2.mockReturnValue({
+      data: { ...BASE_V2, version: 8 },
+      isLoading: false,
+      error: null,
+      refetch: vi.fn(),
+    });
+    rerender(page());
+    expect(restore()).not.toHaveAttribute("aria-disabled");
+    fireEvent.click(restore());
+    await waitFor(() => expect(saveConfig).toHaveBeenCalledTimes(2));
+    expect(saveConfig.mock.calls[1]?.[0]?.body.expectedVersion).toBe(8);
   });
 
   it("adds an excluded date inline on a repeating block", async () => {
