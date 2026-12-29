@@ -164,6 +164,16 @@ export class ReservationEventEmitter extends EventEmitter {
     });
   }
 
+  /** Hours, closures, pauses or Tonight changes were saved, reopened or undone (#14959). */
+  emitAvailabilityChanged(venueId: string): void {
+    this.emitChange({
+      type: "availability:changed",
+      venueId,
+      timestamp: new Date().toISOString(),
+      data: { venueId },
+    });
+  }
+
   /** Emit a guest night-of signal, scoped to the venue that owns the reservation. */
   emitGuestSignal(venueId: string, data: GuestSignalEventData): void {
     this.emitChange({

@@ -87,6 +87,9 @@ export const floorPlanSectionRoutes: FastifyPluginAsync = async (fastify) => {
       if (!(await floorPlanSectionService.delete(venueId, request.params.sectionId, actor))) {
         return reply.code(404).send(createProblemDetails(404, "Not Found", SECTION_NOT_FOUND));
       }
+      // A closure of this section was rewritten as a closure of its tables.
+      fastify.reservationEvents.emitAvailabilityChanged(venueId);
+      fastify.reservationEvents.emitFloorPlanChanged(venueId);
       return reply.code(204).send();
     }),
   });
@@ -108,6 +111,7 @@ export const floorPlanSectionRoutes: FastifyPluginAsync = async (fastify) => {
       if (!tables) {
         return reply.code(404).send(createProblemDetails(404, "Not Found", TABLES_NOT_FOUND));
       }
+      fastify.reservationEvents.emitFloorPlanChanged(venueId);
       return { data: tables };
     }),
   });

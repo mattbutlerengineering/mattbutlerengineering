@@ -1,11 +1,10 @@
-import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Alert, Card, Divider, Stack, Text, Toggle, useToast } from "@mattbutlerengineering/rialto";
 import type { VenueSettingsPatch } from "@mbe/types";
 import { useVenue } from "../../contexts/VenueContext.js";
 import { useUpdateVenue } from "../../hooks/useVenues.js";
 import { useVenueTeam } from "../../hooks/useVenueTeam.js";
-import { describeApiError } from "../../lib/describe-api-error.js";
+import { useVenueSave } from "../../hooks/useVenueSave.js";
 import { PostVisitDelayForm } from "./PostVisitDelayForm.js";
 
 /**
@@ -20,30 +19,19 @@ export function GuestEmailsSettingsCard() {
   const { selectedVenue, selectedVenueId } = useVenue();
   const updateVenueMutation = useUpdateVenue();
   const team = useVenueTeam({ venueId: selectedVenueId });
-  const [isSaving, setIsSaving] = useState(false);
-  const [saveErrorState, setSaveErrorState] = useState<{
-    venueId: string;
-    message: string;
-  } | null>(null);
+  const { isSaving, saveError, save: runSave } = useVenueSave(selectedVenueId);
 
   if (!selectedVenueId || team.data?.viewerRole !== "manager") return null;
 
-  const saveError = saveErrorState?.venueId === selectedVenueId ? saveErrorState.message : null;
   const confirmationEnabled = selectedVenue?.settings?.confirmationEmailEnabled !== false;
   const reminderEnabled = selectedVenue?.settings?.reminderEmailEnabled !== false;
   const postVisitEnabled = selectedVenue?.settings?.postVisitEmailEnabled === true;
 
   const save = async (settingsPatch: VenueSettingsPatch) => {
-    setIsSaving(true);
-    setSaveErrorState(null);
-    try {
-      await updateVenueMutation.mutateAsync({ venueId: selectedVenueId, data: { settingsPatch } });
-      toast({ title: t("settings.guestEmails.saved"), variant: "success" });
-    } catch (err) {
-      setSaveErrorState({ venueId: selectedVenueId, message: describeApiError(err).detail });
-    } finally {
-      setIsSaving(false);
-    }
+    const saved = await runSave(() =>
+      updateVenueMutation.mutateAsync({ venueId: selectedVenueId, data: { settingsPatch } })
+    );
+    if (saved) toast({ title: t("settings.guestEmails.saved"), variant: "success" });
   };
 
   return (

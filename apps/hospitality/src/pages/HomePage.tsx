@@ -41,6 +41,7 @@ const HOME_FEED_IGNORED_EVENTS = [
   "presence:changed",
   "waitlist:changed",
   "floor-plan:changed",
+  "availability:changed",
 ] as const;
 
 const WIN_BACK_REASON_STATUSES: ReadonlySet<number> = new Set([409, 424]);

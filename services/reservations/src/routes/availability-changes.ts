@@ -81,6 +81,7 @@ export const availabilityChangesRoutes: FastifyPluginAsync = async (fastify) => 
         });
         switch (outcome.kind) {
           case "saved":
+            fastify.reservationEvents.emitAvailabilityChanged(venueId);
             return { data: { version: outcome.version, changeId: outcome.changeId } };
           case "not_found":
             return reply.code(404).send(createProblemDetails(404, "Not Found", "Venue not found"));

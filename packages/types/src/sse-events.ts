@@ -61,6 +61,11 @@ export interface FloorPlanChangedEventData {
   venueId: string;
 }
 
+/** The venue whose availability changed. Service screens refetch it; see the catalog row. */
+export interface AvailabilityChangedEventData {
+  venueId: string;
+}
+
 /** Payload carried in `data` for each SSE event name. */
 export interface SsePayloadMap {
   "reservation:created": Reservation;
@@ -77,6 +82,7 @@ export interface SsePayloadMap {
   "reservation:guest-signal": GuestSignalEventData;
   "presence:changed": PresenceChangedEventData;
   "waitlist:changed": WaitlistChangedEventData;
+  "availability:changed": AvailabilityChangedEventData;
 }
 
 /** Every SSE event name the server can emit. */
@@ -124,6 +130,10 @@ export const SSE_EVENT_CATALOG = {
   // Ephemeral staff presence: carried in the event itself, nothing to refetch.
   "presence:changed": { invalidates: [] },
   "waitlist:changed": { invalidates: ["waitlist"] },
+  // Refetched by the service screens only (`useLiveAvailability`). An open availability editor
+  // saves its draft against the loaded version, so refreshing it here would let an old draft
+  // overwrite a colleague's change instead of being refused (#14959).
+  "availability:changed": { invalidates: [] },
 } as const satisfies { readonly [K in SseEventName]: SseEventDefinition };
 
 /** Every catalog event name, in catalog order — the client's subscription list. */

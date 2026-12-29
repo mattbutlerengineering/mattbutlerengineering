@@ -15,6 +15,7 @@ const SERVER_DECLARED_NAMES = [
   "table:updated",
   "floor-plan:created",
   "floor-plan:changed",
+  "availability:changed",
   "guest:lapsing",
   "table-status:changed",
   "reservation:guest-signal",
