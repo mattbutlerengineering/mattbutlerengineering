@@ -28,11 +28,17 @@
 /* Date navigation row */
 .dateNav {
   display: flex;
+  /* The stats drop below the date where the docked chat leaves less room (#14876). */
+  flex-wrap: wrap;
+  gap: var(--rialto-space-md);
   align-items: center;
   justify-content: space-between;
 }
 
 .dateNavLeft {
+  /* Room for the longest date and its arrows on one line before the stats drop. */
+  flex: 1 1 22rem;
+  min-inline-size: 0;
   display: flex;
   align-items: center;
   flex-wrap: wrap;
@@ -79,6 +85,7 @@
 /* Stats row */
 .statsRow {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--rialto-space-lg);
   font-size: var(--rialto-text-sm);
@@ -301,6 +308,8 @@
   }
 
   .dateNavLeft {
+    /* Stacked: the basis would be a height. */
+    flex: none;
     flex-wrap: wrap;
     justify-content: center;
   }

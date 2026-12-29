@@ -10,9 +10,7 @@ import { resolve } from "node:path";
 const css = readFileSync(resolve(process.cwd(), "src/pages/SettingsPage.module.css"), "utf8");
 const twoColumnBreakpoint = (): number =>
   Number(
-    /@media\s*\(min-width:\s*(\d+)px\)\s*\{\s*\.layout\s*\{[^}]*grid-template-columns:\s*1fr\s+260px/.exec(
-      css
-    )?.[1]
+    /@media\s*\(min-width:\s*(\d+)px\)\s*\{\s*\.layout\s*\{[^}]*flex-wrap:\s*wrap/.exec(css)?.[1]
   );
 
 describe("SettingsPage two-column layout", () => {
