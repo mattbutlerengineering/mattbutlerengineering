@@ -86,6 +86,7 @@ export default [
       ],
       "mbe-local/prefer-rialto-components": "warn",
       "mbe-local/require-accessible-field-label": "error",
+      "mbe-local/no-case-sensitive-shortcut": "error",
       "mbe-local/require-required-prop-with-visible-marker": "error",
       "mbe-local/scroll-to-anchor-moves-focus": "error",
       "mbe-local/no-static-aria-selected": "error",
@@ -119,6 +120,8 @@ export default [
       // verifying no <label> renders when the label prop is omitted) —
       // that's a valid, intentional case, not a real accessibility gap.
       "mbe-local/require-accessible-field-label": "off",
+      // Test stubs that stand in for a shortcut handler are not one.
+      "mbe-local/no-case-sensitive-shortcut": "off",
       // Tests may use `any` for mock shapes without failing lint (102 existing
       // uses measured 2026-07-12, issue #3402); production code errors via base.
       "@typescript-eslint/no-explicit-any": "warn",
