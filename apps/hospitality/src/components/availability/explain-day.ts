@@ -43,7 +43,11 @@ const MANAGER_ONLY: ReadonlySet<ExplainDestination> = new Set([
 export const isManagerOnly = (destination: ExplainDestination): boolean =>
   MANAGER_ONLY.has(destination);
 
-export const destinationOf = (reason: TraceReason): ExplainDestination => DESTINATION[reason.code];
+/** A smallest party is a rule of one service, so it is edited with that service's hours. */
+export const destinationOf = (reason: TraceReason): ExplainDestination =>
+  reason.code === "party_size" && reason.minPartySize !== undefined
+    ? "regularHours"
+    : DESTINATION[reason.code];
 
 /** Where the deciding rule is edited; `service` and `date` aim the screen at this time. */
 export function destinationPath(
@@ -128,6 +132,13 @@ export function reasonText(
     case "no_free_table":
       return t(`${K}.no_free_table`, { tables: reason.suitableTables });
     case "party_size":
+      if (reason.minPartySize !== undefined) {
+        return t(`${K}.party_size_min`, {
+          service: time.serviceName,
+          partySize: reason.partySize,
+          minPartySize: reason.minPartySize,
+        });
+      }
       return t(`${K}.party_size`, {
         partySize: reason.partySize,
         maxPartySize: reason.maxPartySize,

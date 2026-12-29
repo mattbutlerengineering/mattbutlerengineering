@@ -530,6 +530,8 @@ export const TraceReasonSchema = z.discriminatedUnion("code", [
     code: z.literal("party_size"),
     partySize: z.number().int(),
     maxPartySize: z.number().int(),
+    /** Set only when the party is under the service's smallest party. */
+    minPartySize: z.number().int().optional(),
   }),
   z.object({
     code: z.literal("pacing"),

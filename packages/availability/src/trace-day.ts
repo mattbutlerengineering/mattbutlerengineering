@@ -23,7 +23,13 @@ export type TraceReason =
   | { code: "before_earliest"; earliest: string }
   | { code: "after_latest_date"; latestLocalDate: string }
   | { code: "no_free_table"; suitableTables: number }
-  | { code: "party_size"; partySize: number; maxPartySize: number }
+  | {
+      code: "party_size";
+      partySize: number;
+      maxPartySize: number;
+      /** Set only when the party is under the service's smallest party. */
+      minPartySize?: number;
+    }
   | {
       code: "pacing";
       scope: "venue" | "service";
@@ -101,12 +107,15 @@ export function reasonFromPipeline(
     }
     case "channel_not_offered":
       return { code: "channel_not_offered", channel };
-    case "party_size":
+    case "party_size": {
+      const min = Number(facts.minPartySize ?? 0);
       return {
         code: "party_size",
         partySize,
         maxPartySize: Number(facts.maxPartySize ?? 0),
+        ...(partySize < min ? { minPartySize: min } : {}),
       };
+    }
     case "blocked":
       return {
         code: "closure",

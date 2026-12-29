@@ -170,6 +170,48 @@ describe("engine-v2", () => {
     expect(trace.day.explanation.some((l) => l.kind === "closure")).toBe(true);
   });
 
+  it.each([
+    { venueMax: 6, online: 6 },
+    { venueMax: undefined, online: 0 },
+  ])(
+    "traceDayV2 says a party is under the service's minimum, venue max $venueMax (#14746)",
+    ({ venueMax, online }) => {
+      const base = makeSnapshot(
+        baseConfig({
+          weeklyScheduleServices: baseConfig().weeklyScheduleServices.map((s) => ({
+            ...s,
+            rules: { version: 1 as const, partyRange: { min: 3 } },
+          })),
+        })
+      );
+      const snap = { ...base, settings: { ...base.settings, maxPartySize: venueMax } };
+      const small = traceDayV2(snap, "2026-11-02", { partySize: 2, now, channel: "online" });
+      expect(small.times[0]?.reason).toEqual({
+        code: "party_size",
+        partySize: 2,
+        maxPartySize: online,
+        minPartySize: 3,
+      });
+    }
+  );
+
+  it("traceDayV2 leaves the minimum out for a party over the maximum (#14746)", () => {
+    const snap = makeSnapshot(
+      baseConfig({
+        weeklyScheduleServices: baseConfig().weeklyScheduleServices.map((s) => ({
+          ...s,
+          rules: { version: 1 as const, partyRange: { min: 2, max: 3 } },
+        })),
+      })
+    );
+    const large = traceDayV2(snap, "2026-11-02", { partySize: 4, now, channel: "online" });
+    expect(large.times[0]?.reason).toEqual({
+      code: "party_size",
+      partySize: 4,
+      maxPartySize: 3,
+    });
+  });
+
   it("currentServiceDateV2 returns yesterday during a past-midnight service", () => {
     const config = baseConfig({
       weeklyScheduleServices: [0, 1, 2, 3, 4, 5, 6].map((weekday) => ({

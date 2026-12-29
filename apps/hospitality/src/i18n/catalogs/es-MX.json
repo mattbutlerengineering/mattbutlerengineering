@@ -1609,7 +1609,7 @@
       "limit": {
         "after_last_seating": "después del último turno",
         "pacing": "por encima del ritmo permitido",
-        "party_size": "por encima del tamaño máximo del grupo"
+        "party_size": "fuera de los tamaños de grupo que se aceptan a esa hora"
       },
       "hardHeading": "No se puede reservar: {{message}}",
       "pickAnotherTime": "Elegir otro horario",
@@ -4832,6 +4832,7 @@
       "after_latest_date": "Demasiado adelantado: los clientes pueden reservar hasta el {{latest}}.",
       "no_free_table": "Todas las mesas adecuadas están reservadas. Mesas con lugar para este grupo: {{tables}}.",
       "party_size": "Un grupo de {{partySize}} supera el límite en línea de {{maxPartySize}}.",
+      "party_size_min": "Un grupo de {{partySize}} es demasiado pequeño: {{service}} acepta grupos de {{minPartySize}} o más.",
       "pacing": {
         "venue": "Ritmo: {{covers}} de {{limit}} cubiertos ya reservados a las {{time}}, así que un grupo de {{partySize}} lo superaría.",
         "service": "Ritmo de {{service}}: {{covers}} de {{limit}} cubiertos ya reservados a las {{time}}, así que un grupo de {{partySize}} lo superaría."
@@ -4928,7 +4929,7 @@
       "too_far": "está más lejos de lo que los clientes pueden reservar",
       "closed": "el local está cerrado ese día",
       "channel_not_offered": "ningún servicio acepta este canal",
-      "party_size": "el grupo es mayor que el máximo",
+      "party_size": "el grupo es más pequeño o más grande de lo permitido",
       "outside_service": "la hora está fuera del servicio o de la cuadrícula de asientos",
       "after_last_seating": "es después del último asiento",
       "blocked": "un cierre cubre esta hora",
