@@ -93,19 +93,16 @@ function startsDuring(
 }
 
 /** Covers over the service's pacing cap in its worst window; 0 with no pacing rule. */
-function coversOverPacing(service: Service, booked: readonly NudgeReservation[], tz: string) {
+function coversOverPacing(service: Service, booked: readonly NudgeReservation[]) {
   const { pacing } = service;
   if (!pacing) return 0;
-  const seated = booked.map((r) => {
-    const local = localDateTimeOf(new Date(r.startTime), tz);
-    // A minute below opensAt is past midnight: `booked` holds only this service's bookings.
-    const minute = local.minute < service.opensAt ? local.minute + MINUTES_PER_DAY : local.minute;
-    return { minute, partySize: r.partySize };
-  });
-  // A sliding window, as the booking engine applies it: the fullest one starts at a booking.
-  const perWindow = seated.map(({ minute: from }) =>
+  // A sliding window over elapsed time, as the booking engine applies it, so a clock change
+  // neither joins nor splits bookings. The fullest window starts at a booking.
+  const windowMs = pacing.windowMinutes * 60_000;
+  const seated = booked.map((r) => ({ at: Date.parse(r.startTime), partySize: r.partySize }));
+  const perWindow = seated.map(({ at: from }) =>
     seated
-      .filter(({ minute }) => minute >= from && minute < from + pacing.windowMinutes)
+      .filter(({ at }) => at >= from && at < from + windowMs)
       .reduce((covers, r) => covers + r.partySize, 0)
   );
   return Math.max(0, ...perWindow.map((covers) => covers - pacing.covers));
@@ -146,7 +143,7 @@ export function computePreServiceNudges(inputs: NudgeInputs): NudgeResult {
   );
   const vips = booked.filter(isVip);
   const counts: Record<NudgeSignal, number> = {
-    overbooking: coversOverPacing(upcoming.service, booked, inputs.timezone),
+    overbooking: coversOverPacing(upcoming.service, booked),
     vip_arrivals: vips.length,
     eighty_sixed_items: inputs.soldOutItemCount,
   };

@@ -107,6 +107,29 @@ describe("computePreServiceNudges", () => {
     expect(result.nudges).toEqual([]);
   });
 
+  it("measures the pacing window in elapsed time across a clock change", () => {
+    // New York falls back at 02:00 on 2026-11-01: 01:45 EDT and 02:00 EST are 75 minutes apart.
+    const lateNight: AvailabilityConfigV2 = {
+      ...config,
+      weeklyScheduleServices: config.weeklyScheduleServices.map((s) => ({
+        ...s,
+        closesAt: 1620,
+        lastSeatingAt: 1560,
+      })),
+    };
+    const result = computePreServiceNudges({
+      ...quiet,
+      timezone: "America/New_York",
+      config: lateNight,
+      now: new Date("2026-10-31T16:00:00.000Z"),
+      reservations: [
+        booking({ startTime: "2026-11-01T05:45:00.000Z", partySize: 12 }),
+        booking({ startTime: "2026-11-01T07:00:00.000Z", partySize: 12 }),
+      ],
+    });
+    expect(result).toEqual({ serviceKey: "2026-10-31:v1", nudges: [] });
+  });
+
   it("ignores a later service's bookings while the next service is an earlier one", () => {
     const withLunch: AvailabilityConfigV2 = {
       ...config,
