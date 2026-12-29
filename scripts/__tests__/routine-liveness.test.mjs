@@ -17,6 +17,9 @@ import {
   runRoutineLivenessCheck,
   isObservationBlackout,
   fetchObservedArtifactsViaGhClient,
+  warnHeartbeatLogNearLimit,
+  buildHeartbeatLogTitle,
+  HEARTBEAT_LOG_WARN_AT,
   parseHeartbeatLine,
   buildFleetLateTitle,
   GH_CLIENT_TIMEOUT_MS,
@@ -25,6 +28,7 @@ import {
   ROUTINE_MANIFEST,
   parseRoutineCatalog,
   HEARTBEAT_ISSUE_NUMBER,
+  PREVIOUS_HEARTBEAT_ISSUE_NUMBER,
 } from "../routine-manifest.mjs";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -1905,6 +1909,52 @@ describe("heartbeat manifest entries and checker (#6190, #6157, #7043)", () => {
   });
 });
 
+describe("warnHeartbeatLogNearLimit (#14790)", () => {
+  const title = buildHeartbeatLogTitle(HEARTBEAT_ISSUE_NUMBER);
+  const run = ({ count, issues = [], dryRun = false }) => {
+    const created = [];
+    warnHeartbeatLogNearLimit({
+      ghClient: {
+        issue: { view: () => ({ comments: Array.from({ length: count }, () => ({})) }) },
+      },
+      searchIssues: () => issues,
+      getIssueState: (number) => issues.find((i) => i.number === number)?.state ?? "missing",
+      createIssue: (...args) => created.push(args),
+      dryRun,
+    });
+    return created;
+  };
+
+  it("files nothing while the log has room", () => {
+    expect(run({ count: HEARTBEAT_LOG_WARN_AT - 1 })).toEqual([]);
+  });
+
+  it("files one issue for the Owner once the log nears GitHub's limit", () => {
+    const created = run({ count: HEARTBEAT_LOG_WARN_AT });
+    expect(created).toHaveLength(1);
+    const [createdTitle, body, , status] = created[0];
+    expect(createdTitle).toBe(title);
+    expect(body).toContain("PREVIOUS_HEARTBEAT_ISSUE_NUMBER");
+    expect(buildRoutineFindingCreateArgs(createdTitle, body, status)).toContain("ready-for-human");
+  });
+
+  it("does not file again while that issue is open, and does once it was closed unfixed", () => {
+    const issue = (state) => [{ number: 7, title, state }];
+    expect(run({ count: 2400, issues: issue("open") })).toEqual([]);
+    expect(run({ count: 2400, issues: issue("closed") })).toHaveLength(1);
+    // A failed state lookup must not read as "not open" and file a duplicate.
+    expect(run({ count: 2400, issues: issue("error") })).toEqual([]);
+  });
+
+  it("writes nothing on a dry run", () => {
+    expect(run({ count: 2400, dryRun: true })).toEqual([]);
+  });
+
+  it("uses a title no routine's own finding can match", () => {
+    expect(extractRoutineNameFromIssueTitle({ title })).toBeNull();
+  });
+});
+
 describe("fetchObservedArtifactsViaGhClient — heartbeat", () => {
   const comments = [
     { body: "heartbeat: mbe-auditor 2026-10-09 ok", created_at: "2026-10-09T09:40:00Z" },
@@ -1919,17 +1969,44 @@ describe("fetchObservedArtifactsViaGhClient — heartbeat", () => {
       issue: {
         view: (number, args) => {
           calls.push([number, args]);
-          return { comments };
+          return { comments: number === HEARTBEAT_ISSUE_NUMBER ? comments : [] };
         },
       },
     };
     const entry = { name: "mbe-auditor", signature: { type: "heartbeat" } };
     const out = fetchObservedArtifactsViaGhClient(ghClient, entry);
-    expect(calls).toEqual([[HEARTBEAT_ISSUE_NUMBER, ["--json", "comments"]]]);
+    expect(calls[0]).toEqual([HEARTBEAT_ISSUE_NUMBER, ["--json", "comments"]]);
     expect(out).toEqual([
       { type: "heartbeat", state: "ok", note: "", observedAt: "2026-10-09T09:40:00Z" },
       { type: "heartbeat", state: "noop", note: "", observedAt: "2026-10-10T09:40:00Z" },
     ]);
+  });
+
+  // #14790: after a move to a new log, a weekly routine's last heartbeat is
+  // still on the old one. Reading only the new log would call it dark.
+  it("also reads the previous log, once each for all routines", () => {
+    const calls = [];
+    const ghClient = {
+      issue: {
+        view: (number) => {
+          calls.push(number);
+          return { comments: number === PREVIOUS_HEARTBEAT_ISSUE_NUMBER ? comments : [] };
+        },
+      },
+    };
+    const observe = (name) =>
+      fetchObservedArtifactsViaGhClient(ghClient, { name, signature: { type: "heartbeat" } });
+    expect(observe("mbe-auditor")).toHaveLength(2);
+    expect(observe("mbe-morning")).toHaveLength(1);
+    expect(calls).toEqual([HEARTBEAT_ISSUE_NUMBER, PREVIOUS_HEARTBEAT_ISSUE_NUMBER]);
+  });
+
+  it("reads only a routine's own issue when it has one", () => {
+    const calls = [];
+    const ghClient = { issue: { view: (number) => (calls.push(number), { comments }) } };
+    const signature = { type: "heartbeat", issueNumber: 42 };
+    fetchObservedArtifactsViaGhClient(ghClient, { name: "mbe-auditor", signature });
+    expect(calls).toEqual([42]);
   });
 
   // #8059: an "error" heartbeat's note (why the routine's daily goal wasn't
@@ -1938,13 +2015,16 @@ describe("fetchObservedArtifactsViaGhClient — heartbeat", () => {
   it("carries the heartbeat's note through to the observed artifact", () => {
     const ghClient = {
       issue: {
-        view: () => ({
-          comments: [
-            {
-              body: "heartbeat: mbe-daily-issue 2026-11-01 error PR #8057 awaiting human merge (known #6125)",
-              createdAt: "2026-11-01T14:55:06Z",
-            },
-          ],
+        view: (number) => ({
+          comments:
+            number !== HEARTBEAT_ISSUE_NUMBER
+              ? []
+              : [
+                  {
+                    body: "heartbeat: mbe-daily-issue 2026-11-01 error PR #8057 awaiting human merge (known #6125)",
+                    createdAt: "2026-11-01T14:55:06Z",
+                  },
+                ],
         }),
       },
     };

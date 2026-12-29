@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
+import { HEARTBEAT_ISSUE_NUMBER } from "../routine-manifest.mjs";
 
 // mbe-ui-quality's GitHub path is `gh api` REST; the built-in GitHub MCP
 // server is retired (#10814).
@@ -15,6 +16,6 @@ describe("mbe-ui-quality prompt uses gh api REST (#10814)", () => {
     expect(text).toContain("-X POST repos/mattbutlerengineering/mattbutlerengineering/issues");
     expect(text).toContain("-X PATCH");
     expect(text).toContain("search/issues");
-    expect(text).toContain("issues/6211/comments");
+    expect(text).toContain(`issues/${HEARTBEAT_ISSUE_NUMBER}/comments`);
   });
 });
