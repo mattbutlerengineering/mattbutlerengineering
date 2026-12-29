@@ -1129,6 +1129,13 @@ describe("HostStandPage", () => {
         expect(drawer().getByText("Elena Rostova")).toBeInTheDocument();
       });
 
+      it("shows the party the table history names, however late it was seated (#14828)", async () => {
+        const due = { id: "r2", startTime: at(0), endTime: at(90), guestName: "Due Next" };
+        const late = guest({ startTime: at(-95), endTime: at(-5), seatedTableIds: ["t1"] });
+        await open([late, guest(due)], { t1: { status: "OCCUPIED", updatedAt: at(-3) } });
+        expect(drawer().getByText("Elena Rostova")).toBeInTheDocument();
+      });
+
       it("shows the next guest once a party has left or its booking is over", async () => {
         const next = { id: "r2", startTime: at(60), endTime: at(150), guestName: "Next Guest" };
         await open([
