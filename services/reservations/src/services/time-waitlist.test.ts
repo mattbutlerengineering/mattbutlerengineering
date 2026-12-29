@@ -973,15 +973,22 @@ describe("createTimeWaitlistService (lifecycle, pipeline re-run, FIFO, expiry, c
         expect(rows.map((row) => row.status)).toEqual(["WAITING", "OFFERED"]);
       });
 
-      it("leaves guests alone whose time is too far from it", async () => {
-        const { service, first } = await firstOffered([
+      it("reaches everyone the booking was in the way of, however far from the first offer", async () => {
+        const { service, rows } = buildService();
+        await waitFor(service, [
           ["17:00", "Ana"],
           ["21:00", "Ben"],
         ]);
+        const { offered: first } = await service.onBookingFreed(
+          VENUE_ID,
+          freed("18:00", "21:30"),
+          NOW
+        );
+        expect(first?.guestName).toBe("Ana");
 
-        const { offered } = await service.handleOfferExpiry(VENUE_ID, first.id, AFTER_OFFER);
+        await service.handleOfferExpiry(VENUE_ID, first!.id, AFTER_OFFER);
 
-        expect(offered).toBeNull();
+        expect(rows.map((row) => row.status)).toEqual(["EXPIRED", "OFFERED"]);
       });
     });
 

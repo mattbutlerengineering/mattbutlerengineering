@@ -38,7 +38,7 @@ export {
 export const TIME_WAITLIST_CLAIM_WINDOW_MS = 30 * 60 * 1000;
 
 /** Minutes. Few parties stay longer, so a freed booking rarely opens a time further ahead of it. */
-const LONG_VISIT_MIN = 4 * 60;
+export const LONG_VISIT_MIN = 4 * 60;
 
 // ── Persistence contract & service ───────────────────────────────────────────
 
@@ -579,24 +579,16 @@ export function createTimeWaitlistService(deps: TimeWaitlistServiceDeps) {
 
   /**
    * Passes on an offer that came to nothing. The booking whose table it was can have opened other
-   * times too (#14417), and nobody else looks at those again: so it checks everyone waiting for a
-   * time within {@link LONG_VISIT_MIN} of the offered one (#14893). The pipeline decides.
+   * times too (#14417), and nobody else looks at those again. The offer no longer knows that
+   * booking, so everyone waiting that day is checked (#14893), and the pipeline decides.
    */
   async function passOnOffer(
-    { venueId, serviceDate, requestedTime }: TimeWaitlistEntryRecord,
+    { venueId, serviceDate }: TimeWaitlistEntryRecord,
     now: Date,
     /** Someone just told the table is gone: they are not offered it again in the same breath. */
     exceptEntryId?: string
   ): Promise<{ offered: TimeWaitlistEntryRecord | null }> {
-    const offeredMinute = parseRequestedTimeMinute(requestedTime);
-    if (offeredMinute === null) return { offered: null };
-    return offerFirstWaiting(
-      venueId,
-      serviceDate,
-      () => (minute) => Math.abs(minute - offeredMinute) < LONG_VISIT_MIN,
-      now,
-      exceptEntryId
-    );
+    return offerFirstWaiting(venueId, serviceDate, () => () => true, now, exceptEntryId);
   }
 
   /**
