@@ -107,6 +107,8 @@ export interface PlaygroundSession {
   refineNode: (key: string, instruction: string) => void;
   replay: (id: string) => void;
   retry: () => void;
+  /** False on a failed refinement picked from History: its prompt is only the edit instruction. */
+  canRetry: boolean;
   selectHistory: (id: string) => void;
   toggleFavorite: (id: string) => void;
   deleteSpec: (id: string) => void;
@@ -338,6 +340,7 @@ export function usePlaygroundSession(options?: UsePlaygroundSessionOptions): Pla
       : activeEntry?.kind === "failed"
         ? FAILED_ENTRY_ERROR
         : null;
+  const canRetry = !activeEntry || !isFailedRefinement(activeEntry);
   const activeSpecId = heldId ?? (!isStreaming && activeId ? activeId : null);
   // Only the live generation's failure restores rawPrompt; a selected history
   // entry's failure is unrelated to whatever was last typed.
@@ -548,7 +551,7 @@ export function usePlaygroundSession(options?: UsePlaygroundSessionOptions): Pla
       );
       return;
     }
-    if (activeEntry && isFailedRefinement(activeEntry)) return;
+    if (!canRetry) return;
     const retryPrompt = activeEntry ? resolveEntry(activeEntry).prompt : rawPrompt;
     if (!retryPrompt) return;
     if (isStreaming) stop();
@@ -579,6 +582,7 @@ export function usePlaygroundSession(options?: UsePlaygroundSessionOptions): Pla
     );
   }, [
     activeEntry,
+    canRetry,
     error,
     refineError,
     validationError,
@@ -721,6 +725,7 @@ export function usePlaygroundSession(options?: UsePlaygroundSessionOptions): Pla
     refineNode,
     replay,
     retry,
+    canRetry,
     selectHistory,
     // Fire-and-forget: toggleFavorite is an optimistic update that already
     // logs its own failure internally (see useSpecsApi), so the caller has

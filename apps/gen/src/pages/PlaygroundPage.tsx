@@ -104,6 +104,7 @@ export function PlaygroundBody({ session, onSignOut, toggleTheme }: PlaygroundBo
     exitRefinement,
     replay,
     retry,
+    canRetry,
     selectHistory,
     toggleFavorite,
     deleteSpec,
@@ -251,7 +252,7 @@ export function PlaygroundBody({ session, onSignOut, toggleTheme }: PlaygroundBo
               spec={displaySpec}
               isStreaming={isStreaming}
               error={displayError}
-              onRetry={retry}
+              onRetry={canRetry ? retry : undefined}
               activeSpecId={activeSpecId}
               onShare={handleShare}
               onRefine={refine}
