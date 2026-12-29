@@ -5931,6 +5931,7 @@
       "saved": "Politique de réparation enregistrée."
     },
     "autonomy": {
+      "loadError": "Impossible de charger les autorisations de l'assistant",
       "title": "Autonomie de l’assistant",
       "description": "Choisissez le niveau d’action de l’assistant de clavardage pour chaque type de tâche.",
       "autonomousDisabledReason": "L’exécution autonome n’est pas encore activée.",

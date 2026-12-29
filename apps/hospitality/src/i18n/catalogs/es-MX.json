@@ -5931,6 +5931,7 @@
       "saved": "Política de remedio guardada."
     },
     "autonomy": {
+      "loadError": "No se pudieron cargar los permisos del asistente",
       "title": "Autonomía del asistente",
       "description": "Elige qué puede hacer el asistente de chat para cada tipo de tarea en este local.",
       "autonomousDisabledReason": "La ejecución autónoma aún no está habilitada.",

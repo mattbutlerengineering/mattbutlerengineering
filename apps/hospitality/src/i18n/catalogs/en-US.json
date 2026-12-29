@@ -5799,6 +5799,7 @@
       "saved": "Remedy policy saved."
     },
     "autonomy": {
+      "loadError": "Couldn't load assistant permissions",
       "title": "Assistant autonomy",
       "description": "Choose how far the chat assistant can go for each kind of task at this venue.",
       "autonomousDisabledReason": "Autonomous execution is not enabled yet.",
