@@ -60,6 +60,20 @@ describe("NotificationDispatcher", () => {
     expect(mockSmsAdapter.sendBookingReminder).toHaveBeenCalledOnce();
   });
 
+  it("passes the guest's language on to the reminder text (#14739)", async () => {
+    const dispatcher = new NotificationDispatcher({
+      emailAdapter: mockEmailAdapter,
+      smsAdapter: mockSmsAdapter,
+      smsManageBaseUrl: SMS_MANAGE_BASE_URL,
+    });
+
+    await dispatcher.sendBookingReminder({ ...emailInput, locale: "fr-CA" }, "sms_only");
+
+    expect(mockSmsAdapter.sendBookingReminder).toHaveBeenCalledWith(
+      expect.objectContaining({ locale: "fr-CA" })
+    );
+  });
+
   it("sends only email when preference is 'email_only'", async () => {
     const dispatcher = new NotificationDispatcher({
       emailAdapter: mockEmailAdapter,
@@ -365,6 +379,7 @@ describe("NotificationDispatcher", () => {
           guestPhone: "+15551234567",
           venueName: "The Oak Table",
           venueSlug: "the-oak-table",
+          locale: "fr-CA",
         },
         "both"
       );
@@ -374,6 +389,7 @@ describe("NotificationDispatcher", () => {
         guestPhone: "+15551234567",
         venueName: "The Oak Table",
         manageBaseUrl: "https://eat-sheet.com/v/the-oak-table?src=win_back",
+        locale: "fr-CA",
       });
     });
 

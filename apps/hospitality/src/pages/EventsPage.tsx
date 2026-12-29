@@ -43,12 +43,11 @@ import styles from "./EventsPage.module.css";
 const PAGE_SIZE = 25;
 const ALL = "ALL";
 
-/** The wire status value on a badge: new requests stand out, the rest are neutral. */
+/** Requests waiting on the venue stand out, the rest are neutral. */
 export function EventStatusBadge({ status }: { status: EventRequestStatus }) {
   const { t } = useTranslation();
-  return (
-    <Badge variant={status === "NEW" ? "accent" : "neutral"}>{t(`events.status.${status}`)}</Badge>
-  );
+  const awaitsVenue = status === "NEW" || status === "CHANGES_REQUESTED";
+  return <Badge variant={awaitsVenue ? "accent" : "neutral"}>{t(`events.status.${status}`)}</Badge>;
 }
 
 function formatTimeRange(
@@ -397,6 +396,8 @@ export function EventsPage() {
     ...EVENT_REQUEST_STATUSES.map((value) => ({ value, label: t(`events.status.${value}`) })),
   ];
   const totalPages = data ? Math.max(1, Math.ceil(data.meta.total / data.meta.pageSize)) : 1;
+  // Requests that changed status can empty the page on screen: show the last one that exists.
+  if (data && page > totalPages) setPage(totalPages);
   const failure = error ? describeApiError(error) : null;
 
   return (
@@ -431,14 +432,15 @@ export function EventsPage() {
           details={failure.raw}
           onRetry={() => void refetch()}
         />
-      ) : isLoading && !data ? (
+      ) : null}
+      {isLoading && !data ? (
         <SkeletonGroup>
           <Skeleton variant="card" width="100%" height={88} />
         </SkeletonGroup>
       ) : data && data.data.length === 0 ? (
         <EmptyState
-          heading={t("events.empty.heading")}
-          description={t("events.empty.description")}
+          heading={t(status ? "events.empty.filteredHeading" : "events.empty.heading")}
+          description={t(status ? "events.empty.filteredDescription" : "events.empty.description")}
         />
       ) : (
         data && (

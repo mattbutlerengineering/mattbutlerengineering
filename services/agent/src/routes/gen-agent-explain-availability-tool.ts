@@ -43,6 +43,9 @@ function reasonText(reason: TraceReason): string {
     case "no_free_table":
       return `All ${reason.suitableTables} tables that fit this party are taken for the length of the stay.`;
     case "party_size":
+      if (reason.minPartySize !== undefined) {
+        return `A party of ${reason.partySize} is too small: this service takes parties of ${reason.minPartySize} or more.`;
+      }
       return `A party of ${reason.partySize} is over the online limit of ${reason.maxPartySize}.`;
     case "pacing":
       return `Pacing: ${reason.covers} covers already start in the ${reason.windowMinutes} minutes from this time, and adding ${reason.partySize} would pass the ${reason.scope} limit of ${reason.limit}.`;

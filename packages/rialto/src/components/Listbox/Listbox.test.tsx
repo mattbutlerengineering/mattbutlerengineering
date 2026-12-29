@@ -66,6 +66,19 @@ describe("Listbox", () => {
     expect(activeLabel()).toBe("Delta");
   });
 
+  it("type-ahead ignores accents (#14765)", async () => {
+    const user = userEvent.setup();
+    renderListbox({
+      options: [
+        { value: "a", label: "Alpha" },
+        { value: "e", label: "Événements" },
+      ],
+    });
+    await user.tab();
+    await user.keyboard("ev");
+    expect(activeLabel()).toBe("Événements");
+  });
+
   it("multiple: Space toggles, Shift+Arrow extends, Ctrl+A selects all enabled", async () => {
     const user = userEvent.setup();
     const onValueChange = vi.fn();

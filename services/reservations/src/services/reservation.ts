@@ -22,12 +22,16 @@ import { getCurrentVenueId, runWithVenueContext } from "./venue-context-store.js
 import { availabilityService } from "./availability.js";
 import { assertBookable } from "./assert-bookable.js";
 import { currentServiceDay } from "./current-service-day.js";
-import { NOT_BOOKED_STATUSES } from "./slot-rules.js";
+import { DEFAULT_WALK_IN_MINUTES, NOT_BOOKED_STATUSES } from "./slot-rules.js";
 import { heldTableTakes } from "./own-table.js";
 import { bookSlot, type SlotConflict } from "./book-slot.js";
 import { toReservation, toTable } from "./serializers.js";
 import { transitionReservation, ReservationTransitionError } from "./reservation-state-machine.js";
 import { guestService } from "./guest.js";
+import { resolveGuestLink } from "./guest-link.js";
+import { latestBookingLocale } from "./win-back-store.js";
+import { bookingNameMatch } from "./guest-search-text.js";
+import { TableTransitionError, transitionTable } from "./table-state-machine.js";
 import { recordTableEvent, staffTableActor, SYSTEM_TABLE_ACTOR } from "./table-events.js";
 import {
   recordReservationEvent,
@@ -82,6 +86,46 @@ export type CreateReservationResult =
 
 /** Thrown inside the walk-in transaction so the reservation and table flip roll back (#9606). */
 class WaitlistEntryNotWaitingError extends Error {}
+
+/** A booking or an online hold needs the table before the walk-in would leave. */
+const WALK_IN_TABLE_TAKEN = "This table is not available for that long. Pick another table.";
+/** Someone sits at the table, or it is still being cleared (#14731). */
+const WALK_IN_TABLE_NOT_FREE =
+  "This table is not free. Pick another table, or clear this one first.";
+
+/** Thrown inside the walk-in transaction when the table is not free, so nothing is written (#14731). */
+class TableNotFreeError extends Error {}
+
+/** Marks a walk-in's table in use, only from a status the table state machine lets a party into. */
+async function occupyFreeTable(
+  tx: Prisma.TransactionClient,
+  tableId: string,
+  event: Pick<Parameters<typeof recordTableEvent>[1], "actor" | "reservationId">
+) {
+  const from = await tx.table.findUniqueOrThrow({
+    where: { id: tableId },
+    select: { status: true, venueId: true },
+  });
+  try {
+    transitionTable(from.status, "OCCUPIED");
+    // The status read above is part of the write: a status tap takes no table lock.
+    const table = await tx.table.update({
+      where: { id: tableId, status: from.status },
+      data: { status: "OCCUPIED" },
+    });
+    await recordTableEvent(tx, {
+      tableId,
+      venueId: from.venueId,
+      fromStatus: from.status,
+      toStatus: "OCCUPIED",
+      ...event,
+    });
+    return table;
+  } catch (err: unknown) {
+    if (err instanceof TableTransitionError || isPrismaNotFound(err)) throw new TableNotFreeError();
+    throw err;
+  }
+}
 
 /** True when the patch moves the reservation's slot (date, time or table). */
 function isSlotMove(data: UpdateReservationRequest): boolean {
@@ -194,10 +238,6 @@ export const reservationService = {
     if (guestId) {
       where.guestId = guestId;
     }
-    if (guestName) {
-      where.guestName = { contains: guestName, mode: "insensitive" };
-    }
-
     // One guest's history reads newest first; a day's bookings read in the order they arrive. The
     // id keeps bookings that start together from moving between pages.
     const order = (guestId || guestName) && !date ? "desc" : "asc";
@@ -206,6 +246,10 @@ export const reservationService = {
       prisma,
       getCurrentVenueId(),
       async (tx) => {
+        if (guestName) {
+          const day = date ? new Date(date) : undefined;
+          Object.assign(where, await bookingNameMatch(tx, guestName, venueId, day));
+        }
         const rows = await tx.reservation.findMany({
           where,
           ...paginate({ page, limit }),
@@ -434,6 +478,10 @@ export const reservationService = {
       selectedTableIds = resolvedCombo.tableIds;
     }
 
+    // Staff do not pick a language: a guest who has booked here keeps theirs (#14807).
+    const locale =
+      venueId && data.guestId ? await latestBookingLocale(venueId, data.guestId) : undefined;
+
     if (venueId) {
       // Fetch venue settings + conflict slices once, then evaluate the single
       // canonical booking invariant (party fit + conflict) through assertBookable —
@@ -497,6 +545,7 @@ export const reservationService = {
             userId: userId ?? null,
             venueId: data.venueId ?? null,
             source: data.source ?? "staff",
+            ...(locale ? { locale } : {}),
             ...overrideColumns(data.override, gated.overrideLimits),
           },
           include: {
@@ -1018,8 +1067,6 @@ export const reservationService = {
     actor: ReservationEventActor = SYSTEM_ACTOR
   ): Promise<CreateReservationResult> {
     const now = new Date();
-    const durationMinutes = data.durationMinutes ?? 90;
-    const endTime = new Date(now.getTime() + durationMinutes * 60 * 1000);
 
     // Refuse another venue's table before reading conflict data or flipping
     // its status to OCCUPIED.
@@ -1036,6 +1083,27 @@ export const reservationService = {
     // to prevent TOCTOU races). Fetch the conflict slices once and use the
     // canonical assertBookable predicate (conflict + pacing in one call).
     const venue = await prisma.venue.findUnique({ where: { id: data.venueId } });
+    // As long as a web booking would last: the turn times of the service it falls in (#14815).
+    let stay = data.durationMinutes ?? DEFAULT_WALK_IN_MINUTES;
+    if (venue && data.durationMinutes === undefined) {
+      stay = await availabilityService.turnMinutes(venue, now, data.partySize, now);
+    }
+    const waiting = data.waitlistEntryId
+      ? await prisma.waitlistEntry.findFirst({
+          where: { id: data.waitlistEntryId, venueId: data.venueId },
+          select: { guestPhone: true, guestEmail: true, locale: true },
+        })
+      : null;
+    // As a web or staff booking does: a contact that matches a profile joins it (#14803).
+    const link =
+      waiting && !data.guestId
+        ? await resolveGuestLink({
+            venueId: data.venueId,
+            guestPhone: waiting.guestPhone,
+            guestEmail: waiting.guestEmail,
+          })
+        : null;
+    const guestId = data.guestId ?? (link?.ok ? link.guestId : null);
 
     // Date only (no time component): the venue's service day, not the UTC date (#5096), and
     // after midnight still the day that opened (#14239).
@@ -1048,21 +1116,36 @@ export const reservationService = {
       dateStr
     );
 
-    const bookingError = assertBookable({
-      tableId: data.tableId,
-      table: await loadTableFit(data.tableId),
-      window: { startTime: now, endTime },
-      partySize: data.partySize,
-      settings,
-      reservations,
-      holds,
-    });
+    const table = await loadTableFit(data.tableId);
+    const endAfter = (minutes: number) => new Date(now.getTime() + minutes * 60_000);
+    const judge = (end: Date) =>
+      assertBookable({
+        tableId: data.tableId,
+        table,
+        window: { startTime: now, endTime: end },
+        partySize: data.partySize,
+        settings,
+        reservations,
+        holds,
+      });
+    let endTime = endAfter(stay);
+    let bookingError = judge(endTime);
+    // The host sees the table: a longer turn time alone never refuses a party that fits the
+    // usual stay before the next booking.
+    if (
+      bookingError?.code === "CONFLICT" &&
+      data.durationMinutes === undefined &&
+      stay > DEFAULT_WALK_IN_MINUTES
+    ) {
+      endTime = endAfter(DEFAULT_WALK_IN_MINUTES);
+      bookingError = judge(endTime);
+    }
 
     if (bookingError?.code === "PARTY_DOES_NOT_FIT") {
       return refused({ kind: "party_does_not_fit", detail: bookingError.message });
     }
     if (bookingError?.code === "CONFLICT") {
-      return refused({ kind: "unavailable", detail: "Table is not available" });
+      return refused({ kind: "unavailable", detail: WALK_IN_TABLE_TAKEN });
     }
     if (bookingError?.code === "PACING_EXCEEDED") {
       return refused({ kind: "unavailable", detail: bookingError.message });
@@ -1092,9 +1175,10 @@ export const reservationService = {
             tableId: data.tableId,
             status: "CONFIRMED",
             guestName: data.guestName ?? "Walk-in",
-            guestEmail: null,
-            guestPhone: null,
-            guestId: data.guestId ?? null,
+            guestEmail: waiting?.guestEmail ?? null,
+            guestPhone: waiting?.guestPhone ?? null,
+            guestId,
+            ...(waiting ? { locale: waiting.locale } : {}),
             userId: userId ?? null,
             venueId: data.venueId ?? null,
             source: "staff",
@@ -1119,19 +1203,7 @@ export const reservationService = {
           to: toEventState(createdReservation),
         });
 
-        const seatedFrom = await tx.table.findUniqueOrThrow({
-          where: { id: data.tableId },
-          select: { status: true, venueId: true },
-        });
-        const occupiedTable = await tx.table.update({
-          where: { id: data.tableId },
-          data: { status: "OCCUPIED" },
-        });
-        await recordTableEvent(tx, {
-          tableId: data.tableId,
-          venueId: seatedFrom.venueId,
-          fromStatus: seatedFrom.status,
-          toStatus: "OCCUPIED",
+        const occupiedTable = await occupyFreeTable(tx, data.tableId, {
           actor: actor.type === "staff" ? staffTableActor(actor.id, actor.via) : SYSTEM_TABLE_ACTOR,
           reservationId: createdReservation.id,
         });
@@ -1156,14 +1228,18 @@ export const reservationService = {
       },
     }).catch((err: unknown) => {
       if (err instanceof WaitlistEntryNotWaitingError) return null;
+      if (err instanceof TableNotFreeError) return "not-free" as const;
       throw err;
     });
 
     if (!result) {
       return refused({ kind: "waitlist_party_not_waiting" });
     }
+    if (result === "not-free") {
+      return refused({ kind: "unavailable", detail: WALK_IN_TABLE_NOT_FREE });
+    }
     if (!result.ok) {
-      return refused({ kind: "unavailable", detail: "Table is not available" });
+      return refused({ kind: "unavailable", detail: WALK_IN_TABLE_TAKEN });
     }
 
     return {

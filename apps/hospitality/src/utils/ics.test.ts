@@ -1,6 +1,8 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import type { Reservation } from "@mbe/types";
 import type { PublicVenueConfig } from "@mbe/types";
+import { defaultT } from "../i18n/default-t.js";
+import { localeRuntime } from "../i18n/runtime.js";
 import { buildReservationIcs, downloadIcsFile } from "./ics.js";
 
 const FIXED_NOW = new Date("2026-01-10T12:00:00.000Z");
@@ -65,13 +67,13 @@ function unfold(ics: string): string[] {
 
 describe("buildReservationIcs", () => {
   it("returns a string starting with BEGIN:VCALENDAR and ending with END:VCALENDAR", () => {
-    const ics = buildReservationIcs(makeReservation(), makeVenue(), { now: FIXED_NOW });
+    const ics = buildReservationIcs(makeReservation(), makeVenue(), defaultT, { now: FIXED_NOW });
     expect(ics.startsWith("BEGIN:VCALENDAR")).toBe(true);
     expect(ics.endsWith("END:VCALENDAR")).toBe(true);
   });
 
   it("uses CRLF line endings throughout, including the final line", () => {
-    const ics = buildReservationIcs(makeReservation(), makeVenue(), { now: FIXED_NOW });
+    const ics = buildReservationIcs(makeReservation(), makeVenue(), defaultT, { now: FIXED_NOW });
     expect(ics).not.toMatch(/(?<!\r)\n/); // no bare LF
     const lines = ics.split("\r\n");
     expect(lines[lines.length - 1]).toBe("END:VCALENDAR");
@@ -82,7 +84,7 @@ describe("buildReservationIcs", () => {
       guestName: "Jane Doe with a Very Long Name That Keeps On Going and Going",
     });
     const venue = makeVenue({ name: "The Rialto Grill & Wine Bar Downtown Location" });
-    const ics = buildReservationIcs(reservation, venue, {
+    const ics = buildReservationIcs(reservation, venue, defaultT, {
       now: FIXED_NOW,
       cancellationUrl:
         "https://mattbutlerengineering.com/cancel/res_12345678?token=placeholder-token",
@@ -94,7 +96,7 @@ describe("buildReservationIcs", () => {
 
   it("folds long lines with a single leading space and no split mid-codepoint", () => {
     const venue = makeVenue({ name: "Café Résumé ".repeat(6).trim() }); // multi-byte chars
-    const ics = buildReservationIcs(makeReservation(), venue, { now: FIXED_NOW });
+    const ics = buildReservationIcs(makeReservation(), venue, defaultT, { now: FIXED_NOW });
     const lines = ics.split("\r\n");
     const continuationLines = lines.filter((line) => line.startsWith(" "));
     expect(continuationLines.length).toBeGreaterThan(0);
@@ -110,7 +112,7 @@ describe("buildReservationIcs", () => {
   });
 
   it("sets DTSTART/DTEND with TZID=<ianaTimezone> and no trailing Z, matching local time", () => {
-    const ics = buildReservationIcs(makeReservation(), makeVenue(), { now: FIXED_NOW });
+    const ics = buildReservationIcs(makeReservation(), makeVenue(), defaultT, { now: FIXED_NOW });
     const lines = unfold(ics);
     const dtstart = lines.find((line) => line.startsWith("DTSTART"));
     const dtend = lines.find((line) => line.startsWith("DTEND"));
@@ -121,7 +123,7 @@ describe("buildReservationIcs", () => {
   });
 
   it("includes party size and the cancellation link in DESCRIPTION", () => {
-    const ics = buildReservationIcs(makeReservation({ partySize: 6 }), makeVenue(), {
+    const ics = buildReservationIcs(makeReservation({ partySize: 6 }), makeVenue(), defaultT, {
       now: FIXED_NOW,
       cancellationUrl: "https://mattbutlerengineering.com/cancel/res_12345678",
     });
@@ -141,8 +143,8 @@ describe("buildReservationIcs", () => {
       country: "US",
     };
     const locationOf = (venue: Parameters<typeof buildReservationIcs>[1]) =>
-      unfold(buildReservationIcs(makeReservation(), venue, { now: FIXED_NOW })).filter((l) =>
-        l.startsWith("LOCATION:")
+      unfold(buildReservationIcs(makeReservation(), venue, defaultT, { now: FIXED_NOW })).filter(
+        (l) => l.startsWith("LOCATION:")
       );
     expect(locationOf({ ...makeVenue(), address: ADDRESS })).toEqual([
       "LOCATION:The Rialto Grill\\, 1 Market St\\, Suite 2\\, Portland\\, OR 97201\\, US",
@@ -153,7 +155,7 @@ describe("buildReservationIcs", () => {
   it("escapes commas, semicolons, and backslashes in TEXT values", () => {
     const venue = makeVenue({ name: "Smith, Jones & Co." });
     const reservation = makeReservation({ guestName: "O'Brien; The \\Test\\" });
-    const ics = buildReservationIcs(reservation, venue, {
+    const ics = buildReservationIcs(reservation, venue, defaultT, {
       now: FIXED_NOW,
       cancellationUrl: "https://example.com/cancel?a=1,2;b=3",
     });
@@ -167,13 +169,15 @@ describe("buildReservationIcs", () => {
   it("is deterministic given the same now/uid inputs (no Date.now() leakage)", () => {
     const reservation = makeReservation();
     const venue = makeVenue();
-    const first = buildReservationIcs(reservation, venue, { now: FIXED_NOW });
-    const second = buildReservationIcs(reservation, venue, { now: FIXED_NOW });
+    const first = buildReservationIcs(reservation, venue, defaultT, { now: FIXED_NOW });
+    const second = buildReservationIcs(reservation, venue, defaultT, { now: FIXED_NOW });
+    // The ID the emailed calendar files use, so their updates replace this entry (#14723).
+    expect(first).toContain(`UID:${reservation.id}@mbe\r\n`);
     expect(first).toBe(second);
   });
 
   it("emits DTSTAMP and UID lines", () => {
-    const ics = buildReservationIcs(makeReservation(), makeVenue(), { now: FIXED_NOW });
+    const ics = buildReservationIcs(makeReservation(), makeVenue(), defaultT, { now: FIXED_NOW });
     const lines = unfold(ics);
     expect(lines.some((line) => line.startsWith("DTSTAMP:20260110T120000Z"))).toBe(true);
     expect(lines.some((line) => line.startsWith("UID:"))).toBe(true);
@@ -192,7 +196,7 @@ describe("buildReservationIcs", () => {
         startTime: "2026-03-08T07:30:00.000Z",
         endTime: "2026-03-08T09:30:00.000Z",
       });
-      const ics = buildReservationIcs(reservation, makeVenue(), { now: FIXED_NOW });
+      const ics = buildReservationIcs(reservation, makeVenue(), defaultT, { now: FIXED_NOW });
       const lines = unfold(ics);
       const dtstart = lines.find((line) => line.startsWith("DTSTART"));
       const dtend = lines.find((line) => line.startsWith("DTEND"));
@@ -212,8 +216,12 @@ describe("buildReservationIcs", () => {
         startTime: "2026-11-01T05:30:00.000Z", // 01:30 EDT (first occurrence)
         endTime: "2026-11-01T07:30:00.000Z", // 02:30 EST (post-transition)
       });
-      expect(() => buildReservationIcs(reservation, makeVenue(), { now: FIXED_NOW })).not.toThrow();
-      const lines = unfold(buildReservationIcs(reservation, makeVenue(), { now: FIXED_NOW }));
+      expect(() =>
+        buildReservationIcs(reservation, makeVenue(), defaultT, { now: FIXED_NOW })
+      ).not.toThrow();
+      const lines = unfold(
+        buildReservationIcs(reservation, makeVenue(), defaultT, { now: FIXED_NOW })
+      );
       const dtstart = lines.find((line) => line.startsWith("DTSTART"));
       const dtend = lines.find((line) => line.startsWith("DTEND"));
       expect(dtstart).toBe("DTSTART;TZID=America/New_York:20261101T013000");
@@ -225,7 +233,7 @@ describe("buildReservationIcs", () => {
         startTime: "2026-06-11T03:00:00.000Z", // 23:00 EDT on 2026-06-10
         endTime: "2026-06-11T05:00:00.000Z", // 01:00 EDT on 2026-06-11
       });
-      const ics = buildReservationIcs(reservation, makeVenue(), { now: FIXED_NOW });
+      const ics = buildReservationIcs(reservation, makeVenue(), defaultT, { now: FIXED_NOW });
       const lines = unfold(ics);
       const dtstart = lines.find((line) => line.startsWith("DTSTART"));
       const dtend = lines.find((line) => line.startsWith("DTEND"));
@@ -241,7 +249,9 @@ describe("buildReservationIcs", () => {
       const originalTz = process.env.TZ;
       process.env.TZ = "Pacific/Kiritimati";
       try {
-        const ics = buildReservationIcs(makeReservation(), makeVenue(), { now: FIXED_NOW });
+        const ics = buildReservationIcs(makeReservation(), makeVenue(), defaultT, {
+          now: FIXED_NOW,
+        });
         const lines = unfold(ics);
         const dtstart = lines.find((line) => line.startsWith("DTSTART"));
         expect(dtstart).toBe("DTSTART;TZID=America/New_York:20260214T190000");
@@ -249,6 +259,35 @@ describe("buildReservationIcs", () => {
         process.env.TZ = originalTz;
       }
     });
+  });
+});
+
+describe("the guest's language (#14778)", () => {
+  afterEach(() => localeRuntime.changeLocale("en-US"));
+
+  it.each([
+    [
+      "es-MX",
+      4,
+      "SUMMARY:Reserva en The Rialto Grill",
+      "Mesa para 4 personas. Cancelar o modificar: https://x.test/m",
+    ],
+    ["es-MX", 1, "SUMMARY:Reserva en The Rialto Grill", "Mesa para 1 persona. "],
+    [
+      "fr-CA",
+      4,
+      "SUMMARY:Réservation – The Rialto Grill",
+      "Table pour 4 personnes. Annuler ou modifier : https://x.test/m",
+    ],
+  ] as const)("writes the entry in %s for %i", async (locale, partySize, summary, text) => {
+    await localeRuntime.changeLocale(locale);
+    const lines = unfold(
+      buildReservationIcs(makeReservation({ partySize }), makeVenue(), defaultT, {
+        cancellationUrl: "https://x.test/m",
+      })
+    );
+    expect(lines).toContain(summary);
+    expect(lines.find((l) => l.startsWith("DESCRIPTION:"))).toContain(text);
   });
 });
 

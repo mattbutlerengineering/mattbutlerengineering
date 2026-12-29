@@ -79,6 +79,7 @@ import {
 } from "../components/availability/v2/exceptions-v2.js";
 import { ruleDates } from "../components/availability/rule-subjects.js";
 import { describeV2Refusal, parseV2Conflict } from "../components/availability/v2/conflict-v2.js";
+import { editedSource } from "../components/availability/v2/edited-source.js";
 import { getAlternateSchedules } from "../components/availability/v2/schedule-v2.js";
 import styles from "./AvailabilityV2Pages.module.css";
 
@@ -191,6 +192,15 @@ function inheritsHours(draft: ExceptionDraft, config: AvailabilityConfigV2): boo
   return (sameDates && !special.services) || !regularOf(draft, config).borrowed;
 }
 
+/** A Tonight change edited past its own night, or into another kind, is an ordinary exception. */
+const sourceOf = (draft: ExceptionDraft) =>
+  editedSource(draft.original, {
+    startsOn: draft.startsOn,
+    endsOn:
+      draft.kind === "use_schedule" && draft.openEnded ? null : draft.endsOn || draft.startsOn,
+    kindChanged: draft.original?.kind !== draft.kind,
+  });
+
 function toException(draft: ExceptionDraft, config: AvailabilityConfigV2): DateException {
   if (draft.kind === "closed") {
     return {
@@ -198,7 +208,7 @@ function toException(draft: ExceptionDraft, config: AvailabilityConfigV2): DateE
       kind: "closed",
       startsOn: draft.startsOn,
       endsOn: draft.endsOn || draft.startsOn,
-      source: draft.original?.source ?? "manual",
+      ...sourceOf(draft),
       ...keptOf(draft.original),
       ...(draft.guestMessage.trim() ? { guestMessage: draft.guestMessage.trim() } : {}),
       ...(draft.staffNote.trim() ? { staffNote: draft.staffNote.trim() } : {}),
@@ -211,7 +221,7 @@ function toException(draft: ExceptionDraft, config: AvailabilityConfigV2): DateE
       startsOn: draft.startsOn,
       endsOn: draft.openEnded ? null : draft.endsOn || draft.startsOn,
       scheduleId: draft.scheduleId,
-      source: draft.original?.source ?? "manual",
+      ...sourceOf(draft),
       ...keptOf(draft.original),
       ...keptReleaseOf(draft.original),
       ...(draft.guestMessage.trim() ? { guestMessage: draft.guestMessage.trim() } : {}),
@@ -232,7 +242,7 @@ function toException(draft: ExceptionDraft, config: AvailabilityConfigV2): DateE
     endsOn: draft.endsOn || draft.startsOn,
     services: servicesPayload,
     ...(pacingCap !== null ? { pacingCap } : {}),
-    source: draft.original?.source ?? "manual",
+    ...sourceOf(draft),
     ...keptOf(draft.original),
     ...keptReleaseOf(draft.original),
     ...(draft.guestMessage.trim() ? { guestMessage: draft.guestMessage.trim() } : {}),

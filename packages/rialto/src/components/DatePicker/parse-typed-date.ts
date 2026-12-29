@@ -8,13 +8,16 @@
  * - the locale's numeric order with `/`, `.` or `-` (`6/20/2024` in en-US,
  *   `20/6/2024` in en-GB)
  * - a short or long month name with a day, in either order (`Jun 20, 2024`,
- *   `20 juin 2024`), which covers what the field itself displays
+ *   `20 juin 2024`), which covers what the field itself displays, with the
+ *   Spanish `de` or `del` between the parts (`20 de junio de 2024`), a first
+ *   written `1er` or `1º`, and month names with or without their accents
  *
  * The year may be left off (`Dec 26`, `1/4`): the date is then its next
  * occurrence on or after `today`. A year, when typed, must have four digits
  * and be 1000 or later.
  */
 import { parseIsoDate } from "../Calendar/date-grid";
+import { withoutAccents } from "../../utils/search-text";
 
 /**
  * Exactly one separator between parts: spaces (after an optional comma or
@@ -36,7 +39,7 @@ interface DayOfYear {
 }
 
 function normalise(word: string, locale: string | undefined): string {
-  return word.toLocaleLowerCase(locale).replace(/\.$/, "");
+  return withoutAccents(word.toLocaleLowerCase(locale)).replace(/\.$/, "");
 }
 
 const monthNameCache = new Map<string, Map<string, number>>();
@@ -82,7 +85,11 @@ function dayComesFirst(locale: string | undefined): boolean {
  * separator) counts as a word that names no month, so it is refused.
  */
 function read(text: string, locale: string | undefined): DayOfYear | null {
-  const tokens = text.trim().split(SEPARATOR);
+  const tokens = text
+    .trim()
+    .split(SEPARATOR)
+    .filter((token) => !/^del?$/i.test(token))
+    .map((token) => (/^1(?:er|[º°])$/i.test(token) ? "1" : token));
   const numbers = tokens.filter((token) => DIGITS.test(token));
   const words = tokens.filter((token) => !DIGITS.test(token));
   const years = numbers.filter((token) => token.length === 4);

@@ -295,6 +295,29 @@ describe("prCreate", () => {
     expect(http.mock.calls[2]![0].url).toContain("/issues/42/labels");
   });
 
+  it("opens a draft for --draft and keeps the flag after it (#14686)", () => {
+    const http = vi
+      .fn()
+      .mockReturnValueOnce({
+        status: 201,
+        body: JSON.stringify({ number: 42, html_url: "https://github.com/owner/repo/pull/42" }),
+      })
+      .mockReturnValueOnce({ status: 200, body: "{}" });
+
+    prCreate(
+      makeCtx(http),
+      parseArgs(["--draft", "--title", "t", "--body", "b", "--head", "h", "--base", "main"])
+    );
+
+    expect(JSON.parse(http.mock.calls[0]![0].body)).toEqual({
+      title: "t",
+      body: "b",
+      head: "h",
+      base: "main",
+      draft: true,
+    });
+  });
+
   it("reuses the existing PR instead of throwing when GitHub reports one already exists (#11473)", () => {
     const http = vi
       .fn()

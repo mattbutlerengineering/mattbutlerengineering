@@ -1,5 +1,7 @@
 {
   "guestBot": {
+    "tooFast": "Patientez un moment, puis reposez votre question.",
+    "dailyLimit": "Le clavardage a atteint sa limite pour aujourd’hui. Communiquez avec l’établissement ou réessayez plus tard.",
     "ask": "Poser une question",
     "title": "Concierge",
     "placeholder": "Tables ou menu…",
@@ -1067,7 +1069,9 @@
     "welcomeNamed": "Bon retour, {{name}}",
     "loadFailed": "Impossible de charger le tableau de bord.",
     "lapsingLoadFailed": "Impossible de charger les clients inactifs.",
+    "depositsLoadFailed": "Impossible de charger les dépôts.",
     "winBackFailed": "Impossible d’envoyer l’invitation de retour.",
+    "winBackGuestBooked": "Ce client a déjà une réservation à venir.",
     "winBackUnconfirmed": "Impossible de confirmer l’invitation de retour.",
     "winBackUnconfirmedDetail": "Elle a pu atteindre le client, ou non. Si c’est le cas, un nouvel envoi est bloqué pendant une semaine.",
     "actions": {
@@ -1327,8 +1331,11 @@
       }
     },
     "cancel": {
+      "feeUnknown": "Nous n'avons pas pu vérifier les conditions d'annulation. L'annulation pourrait vous coûter une partie ou la totalité de votre dépôt.",
       "title": "Annuler la réservation",
       "intro": "Annulation de la réservation de <guest/>",
+      "eventTable": "Cette table fait partie d’un événement. S’il y a un dépôt, il reste avec l’événement tant qu’il a d’autres tables et est réglé à l’annulation de la dernière.",
+      "eventDeposit": "Dépôt de l’événement : {{amount}}.",
       "reasonLabel": "Motif",
       "reasons": {
         "guestCancelled": "Annulée par le client",
@@ -1435,9 +1442,16 @@
   },
   "errorBanner": {
     "retry": "Réessayer",
-    "showDetails": "Afficher les détails"
+    "showDetails": "Afficher les détails",
+    "refreshFailedTitle": "Actualisation impossible",
+    "refreshFailed": "Ce que vous voyez n’est peut-être plus à jour."
   },
   "guestApiError": {
+    "cancelConflict": "Nous n’avons pas pu annuler votre réservation pour l’instant. Rechargez la page et, si elle y est toujours, réessayez dans quelques minutes.",
+    "memberCap": "Vous avez fait toutes les réservations anticipées possibles pour l’instant. Réessayez dans quelques jours ou communiquez avec l’établissement.",
+    "contactRequired": "Cet établissement demande une adresse courriel ou un numéro de téléphone. Vérifiez vos informations, puis réessayez.",
+    "invalidPhone": "Entrez un numéro de téléphone valide.",
+    "timeUnavailable": "Cette heure n’est pas disponible. Choisissez une autre heure.",
     "network": "Connexion impossible. Vérifiez votre connexion Internet, puis réessayez.",
     "timeout": "L’opération a pris trop de temps. Réessayez.",
     "serverError": "Une erreur s’est produite de notre côté. Réessayez dans un instant.",
@@ -1486,15 +1500,18 @@
       "cancelled": "Annulées"
     },
     "filter": {
-      "all": "Toutes",
+      "all": "Tous les statuts",
       "CONFIRMED": "Confirmées",
       "PENDING": "En attente",
-      "CANCELLED": "Annulées"
+      "CANCELLED": "Annulées",
+      "NO_SHOW": "Absences",
+      "COMPLETED": "Terminées"
     },
     "search": {
       "label": "Rechercher par nom, courriel ou téléphone",
       "placeholder": "Nom, courriel ou téléphone..."
     },
+    "filterStatus": "Filtrer par statut",
     "filterDate": "Filtrer par date",
     "newReservation": "Nouvelle réservation",
     "loadFailed": "Impossible de charger les réservations.",
@@ -1512,7 +1529,9 @@
         "all": "Aucune réservation trouvée pour le {{date}}.",
         "CONFIRMED": "Aucune réservation confirmée trouvée pour le {{date}}.",
         "PENDING": "Aucune réservation en attente trouvée pour le {{date}}.",
-        "CANCELLED": "Aucune réservation annulée trouvée pour le {{date}}."
+        "CANCELLED": "Aucune réservation annulée trouvée pour le {{date}}.",
+        "NO_SHOW": "Aucune absence le {{date}}.",
+        "COMPLETED": "Aucune réservation terminée trouvée pour le {{date}}."
       }
     },
     "col": {
@@ -1605,7 +1624,7 @@
       "limit": {
         "after_last_seating": "après la dernière heure d’arrivée",
         "pacing": "au-delà du rythme permis",
-        "party_size": "au-delà de la taille maximale du groupe"
+        "party_size": "hors des tailles de groupe acceptées à cette heure"
       },
       "hardHeading": "Réservation impossible : {{message}}",
       "pickAnotherTime": "Choisir une autre heure",
@@ -1787,7 +1806,12 @@
       "previousAria": "Page précédente",
       "next": "Suivant",
       "nextAria": "Page suivante",
-      "page": "Page {{page}} sur {{total}}"
+      "page": "Page {{page}} sur {{total}}",
+      "pageOnly": "Page {{page}}"
+    },
+    "alreadyOnFile": {
+      "description": "Ce courriel ou ce téléphone appartient à {{name}}; rien n’a donc été enregistré. Ouvrez son profil ou utilisez un autre courriel ou téléphone.",
+      "openProfile": "Ouvrir le profil"
     },
     "addDialog": {
       "title": "Ajouter un client",
@@ -1988,6 +2012,9 @@
       "tryDifferent": "Essayez une autre date ou un autre nombre de personnes.",
       "joinWaitlist": "Rejoindre la liste d’attente",
       "notifyMe": "M’avertir si une table se libère",
+      "closedDefault": "Fermé à cette date.",
+      "pausedDefault": "Aucune réservation n’est acceptée pour l’instant.",
+      "pausedCallDefault": "La réservation en ligne est suspendue pour l’instant.",
       "closedHeading": "Fermé le {{date}}",
       "seeOtherDates": "Voir d’autres dates",
       "pausedHeading": "La réservation en ligne est suspendue pour l’instant",
@@ -2099,7 +2126,12 @@
       "title": "Ajouter au calendrier",
       "downloadIcs": "Télécharger le fichier .ics",
       "google": "Google Agenda",
-      "outlook": "Outlook"
+      "outlook": "Outlook",
+      "entryTitle": "Réservation – {{venue}}",
+      "entryParty_one": "Table pour {{count}} personne.",
+      "entryParty_many": "Table pour {{count}} personnes.",
+      "entryParty_other": "Table pour {{count}} personnes.",
+      "entryManage": "Annuler ou modifier : {{url}}"
     },
     "timeWaitlist": {
       "heading": "Rejoindre la liste d’attente",
@@ -2343,6 +2375,8 @@
     "expiredDescription": "Les liens de réservation cessent de fonctionner après un certain temps. Communiquez avec le restaurant, qui vous aidera avec votre réservation.",
     "invalidHeading": "Ce lien ne peut pas être utilisé",
     "invalidDescription": "Il a peut-être déjà été utilisé ou copié de façon incomplète. Ouvrez le lien de votre plus récent courriel de confirmation, ou communiquez avec le restaurant.",
+    "staleTitle": "Impossible d’actualiser votre réservation",
+    "staleBody": "Certains détails ci-dessous ne sont peut-être plus à jour. Vérifiez votre connexion et réessayez.",
     "errorHeading": "Une erreur s'est produite",
     "errorDescription": "Nous n'avons pas pu charger votre réservation. Vérifiez votre connexion et réessayez.",
     "fallbackTitle": "Votre réservation",
@@ -2389,6 +2423,7 @@
         "SLOT_UNAVAILABLE": "Cette heure vient d'être prise. Votre réservation initiale est inchangée; choisissez une autre heure.",
         "HOLD_EXPIRED": "Votre réservation temporaire a expiré. Votre réservation initiale est inchangée; choisissez à nouveau une heure.",
         "PARTY_SIZE_DEPOSIT_HELD": "Cette réservation comporte un dépôt; le nombre de personnes ne peut pas être modifié en ligne. Veuillez communiquer avec l'établissement.",
+        "DEPOSIT_WOULD_EXPIRE": "Le dépôt sur votre carte expirerait avant cette date; vous ne pouvez donc pas déplacer la réservation en ligne. Veuillez communiquer avec l'établissement, ou annuler et réserver de nouveau.",
         "MODIFICATION_CUTOFF": "Il est trop tard pour modifier votre réservation en ligne. Veuillez communiquer avec l'établissement.",
         "PARTY_SIZE_CHANGE_TOO_LARGE": "Cette modification du nombre de personnes est trop importante pour être faite en ligne. Veuillez communiquer avec l'établissement.",
         "UNKNOWN": "Impossible de modifier votre réservation. Votre réservation initiale est inchangée; veuillez réessayer."
@@ -2505,6 +2540,7 @@
         "lastUsed": "Dernière utilisation {{date}}",
         "neverUsed": "Jamais utilisé",
         "expires": "Expire le {{date}}",
+        "expired": "Expirée le {{date}}",
         "neverExpires": "Aucune expiration",
         "revoke": "Révoquer",
         "revokeNamed": "Révoquer {{label}}",
@@ -2580,7 +2616,10 @@
     "declineNoteLabel": "Note pour l’établissement (facultatif)",
     "declineNotePlaceholder": "Indiquez si vous souhaitez une autre heure, date ou configuration…",
     "declineCancel": "Annuler",
-    "declineConfirm": "Envoyer la réponse",
+    "declineConfirm": "Refuser la proposition",
+    "requestChanges": "Demander des changements",
+    "changesRequestedHeading": "Changements demandés",
+    "changesRequestedDescription": "L’établissement a reçu votre demande et peut vous envoyer une proposition révisée. Elle comportera un nouveau lien; celui-ci est fermé.",
     "declining": "Envoi…",
     "summaryVenue": "Établissement",
     "summaryDate": "Date",
@@ -2711,6 +2750,7 @@
     "guestDocumentTitle": "Page introuvable - {{brand}}"
   },
   "chat": {
+    "deleteFailed": "Clavardage non supprimé.",
     "title": "Clavardage",
     "welcome": {
       "title": "Comment puis-je vous aider ce soir?",
@@ -4819,6 +4859,7 @@
       "after_latest_date": "Trop à l’avance : les clients peuvent réserver jusqu’au {{latest}}.",
       "no_free_table": "Toutes les tables adaptées sont réservées. Tables pour ce groupe : {{tables}}.",
       "party_size": "Un groupe de {{partySize}} dépasse la limite en ligne de {{maxPartySize}}.",
+      "party_size_min": "Un groupe de {{partySize}} est trop petit : {{service}} accepte les groupes de {{minPartySize}} ou plus.",
       "pacing": {
         "venue": "Rythme : {{covers}} couverts sur {{limit}} déjà réservés à {{time}}, donc un groupe de {{partySize}} dépasserait la limite.",
         "service": "Rythme de {{service}} : {{covers}} couverts sur {{limit}} déjà réservés à {{time}}, donc un groupe de {{partySize}} dépasserait la limite."
@@ -4915,7 +4956,7 @@
       "too_far": "c’est plus loin que les clients ne peuvent réserver",
       "closed": "l’établissement est fermé ce jour-là",
       "channel_not_offered": "aucun service n’accepte ce canal",
-      "party_size": "le groupe dépasse le maximum",
+      "party_size": "le groupe est plus petit ou plus grand que permis",
       "outside_service": "l’heure est hors du service ou de la grille des heures d’arrivée",
       "after_last_seating": "c’est après la dernière arrivée",
       "blocked": "une fermeture couvre cette heure",
@@ -4934,6 +4975,7 @@
       "services": "Services ce jour-là",
       "serviceName": "Service",
       "partySize": "Taille du groupe",
+      "minPartySize": "Plus petit groupe",
       "maxPartySize": "Plus grand groupe",
       "minute": "Heure",
       "opensAt": "Ouverture",
@@ -5542,7 +5584,8 @@
         "expired": "Expiré",
         "cancelled": "Annulé"
       }
-    }
+    },
+    "noComment": "Aucun commentaire"
   },
   "night": {
     "title": "La soirée en chiffres",
@@ -5671,14 +5714,6 @@
       "title": "Apparence",
       "description": "Contrôlez l'apparence de l'application."
     },
-    "notifications": {
-      "title": "Notifications",
-      "description": "Choisissez les mises à jour que vous souhaitez recevoir.",
-      "email": "Notifications par courriel",
-      "emailHint": "Recevez les mises à jour et alertes importantes par courriel",
-      "marketing": "Courriels promotionnels",
-      "marketingHint": "Recevez des nouvelles, des mises à jour et du contenu promotionnel"
-    },
     "venue": {
       "title": "Établissement",
       "description": "Gérez les jours et les heures où votre établissement accepte les réservations."
@@ -5729,7 +5764,7 @@
       "confirmationLabel": "Envoyer les courriels de confirmation",
       "confirmationHint": "Envoie une confirmation avec une invitation de calendrier lorsqu'un client réserve en ligne, réserve de nouveau ou change l'heure de sa réservation.",
       "reminderLabel": "Envoyer les courriels de rappel",
-      "reminderHint": "Les réservations faites dans votre module de réservation ou par le personnel ne reçoivent pas encore de rappels. Un client qui change l’heure de sa réservation peut en recevoir 24 heures et 2 heures avant. Les rappels exigent une adresse courriel : les clients avec seulement un téléphone n’en reçoivent aucun. Cet interrupteur ne touche que les courriels, pas les rappels par SMS.",
+      "reminderHint": "Les clients qui réservent dans votre module de réservation reçoivent un rappel 24 heures et 2 heures avant. Les réservations faites par le personnel n’en reçoivent pas encore, sauf si le client change lui-même l’heure. Les rappels exigent une adresse courriel : les clients avec seulement un téléphone n’en reçoivent aucun. Cet interrupteur ne touche que les courriels, pas les rappels par SMS.",
       "saved": "Paramètres de courriels enregistrés.",
       "postVisitLabel": "Envoyer les courriels d’avis après la visite",
       "postVisitHint": "Remercie les clients et leur demande un avis privé après que vous avez marqué leur réservation comme terminée. Une adresse courriel est requise, et les clients qui ont refusé les courriels promotionnels n’en reçoivent aucun.",
@@ -5806,7 +5841,7 @@
       "region": "Province ou État",
       "postalCode": "Code postal",
       "country": "Pays",
-      "countryHint": "Code de pays à deux lettres, p. ex. CA",
+      "countryHint": "Code de pays à deux lettres, p. ex. CA. Les numéros de clients sans indicatif de pays sont enregistrés avec celui de ce pays.",
       "save": "Enregistrer le profil",
       "saving": "Enregistrement…",
       "saved": "Profil de l'établissement enregistré",
@@ -5847,6 +5882,7 @@
       "lastUsed": "Dernière utilisation : {{date}}",
       "neverUsed": "Jamais utilisé",
       "expires": "Expire le {{date}}",
+      "expired": "Expiré le {{date}}",
       "neverExpires": "N'expire jamais",
       "revoke": "Révoquer",
       "revokeNamed": "Révoquer {{name}}",
@@ -5927,6 +5963,7 @@
       "saved": "Politique de réparation enregistrée."
     },
     "autonomy": {
+      "loadError": "Impossible de charger les autorisations de l'assistant",
       "title": "Autonomie de l’assistant",
       "description": "Choisissez le niveau d’action de l’assistant de clavardage pour chaque type de tâche.",
       "autonomousDisabledReason": "L’exécution autonome n’est pas encore activée.",
@@ -6116,6 +6153,9 @@
       "dragAria": "Faites glisser {{name}} pour réordonner",
       "soldOut": "Épuisé",
       "soldOutAria": "{{name}} épuisé",
+      "hidden": "Masqué aux clients",
+      "show": "Afficher aux clients",
+      "showAria": "Afficher aux clients : {{name}}",
       "announceSoldOut": "{{name}} marqué comme épuisé.",
       "announceAvailable": "{{name}} est de nouveau disponible.",
       "announceMoved": "{{name}} déplacé à la position {{position}} sur {{count}}.",
@@ -6647,6 +6687,7 @@
       "NEW": "Nouvelle",
       "PROPOSED": "Proposée",
       "ACCEPTED": "Acceptée",
+      "CHANGES_REQUESTED": "Changements demandés",
       "DECLINED": "Refusée",
       "EXPIRED": "Expirée"
     },
@@ -6656,6 +6697,8 @@
       "partySize_other": "Groupe de {{count}}"
     },
     "empty": {
+      "filteredHeading": "Aucune demande avec ce statut",
+      "filteredDescription": "Choisissez Toutes pour voir toutes les demandes.",
       "heading": "Aucune demande d'événement",
       "description": "Une demande d'événement vient d'un client qui souhaite une table pour un groupe plus grand que votre maximum de réservation. Quand elle arrive, elle apparaît ici et vous êtes avisé."
     },
@@ -6727,6 +6770,7 @@
         "DRAFT": "Brouillon",
         "SENT": "Envoyée",
         "ACCEPTED": "Acceptée",
+        "CHANGES_REQUESTED": "Changements demandés",
         "DECLINED": "Refusée",
         "EXPIRED": "Expirée"
       },
@@ -6774,11 +6818,13 @@
     "memberBooking": "Réservation pour les membres",
     "eventRequestFailed": "Impossible d'envoyer votre demande",
     "bookingConfirmFailed": "Impossible de confirmer votre réservation",
+    "tableHoldFailed": "Impossible de retenir cette table",
     "timesLoadFailed": "Impossible d'obtenir les heures",
     "waitlistJoinFailed": "Impossible de joindre la liste d'attente",
     "guestSaveFailed": "Impossible d'enregistrer l'invité",
     "regularsUpdateFailed": "Le club des habitués n'a pas été mis à jour",
     "regularsLoadFailed": "Impossible de charger le club des habitués",
+    "tablesLoadFailed": "Impossible de charger les tables",
     "proposalShort": "Moins de places que d'invités",
     "proposalNotEmailed": "Client non avisé",
     "proposalLinkFailed": "Impossible de créer la proposition",
@@ -6833,7 +6879,7 @@
       "noTableFits": "Aucune table ne convient à un groupe de {{size}}.",
       "notAFit": "Cette table ne peut pas accueillir {{name}}, groupe de {{size}}. Choisissez une table en surbrillance.",
       "notATable": "Déposez {{name}} sur une table en surbrillance pour l'asseoir.",
-      "taken": "{{table}} vient d'être prise.",
+      "taken": "{{table}} vient d'être prise. Choisissez une autre table.",
       "alreadySeated": "{{name}} a déjà été assis sur un autre appareil.",
       "failed": "{{name}} n'a pas été assis. Réessayez.",
       "drag": "Glisser {{name}} sur une table"
@@ -6911,6 +6957,7 @@
     "runnerUp": "2e choix",
     "selectAria": "{{rank}} : {{table}} — {{reason}}",
     "reason": {
+      "bookedTable": "Table réservée",
       "usualTable": "Table habituelle du client",
       "matchesPreference": "Correspond à la préférence : {{preference}}",
       "preferredSection": "Dans la section préférée",
@@ -6964,6 +7011,9 @@
     "tableNotFound": "Table {{table}} introuvable. Vérifiez Plans de salle ou saisissez son nom ou numéro exact.",
     "tableAmbiguous": "Plusieurs tables correspondent à {{table}}. Saisissez son nom ou numéro exact ou vérifiez Plans de salle.",
     "item86Status": "{{item}} marqué épuisé.",
+    "item86MenusStatus_one": "{{item}} marqué épuisé sur {{count}} menu.",
+    "item86MenusStatus_many": "{{item}} marqué épuisé sur {{count}} de menus.",
+    "item86MenusStatus_other": "{{item}} marqué épuisé sur {{count}} menus.",
     "itemNotFound": "{{item}} est introuvable dans vos menus. Vérifiez Menus ou saisissez le nom exact de l'article.",
     "itemHidden": "{{item}} est masqué dans Menus et n'a pas été modifié. Affichez-le d'abord dans Menus pour le marquer épuisé.",
     "itemAmbiguous": "Plusieurs articles correspondent à {{item}}. Modifiez le bon article dans Menus.",
@@ -7350,6 +7400,26 @@
       "filteredDescription": "Essayez d’élargir la période ou de réinitialiser vos filtres.",
       "moreHeading": "Rien trouvé pour le moment",
       "moreDescription": "L’activité plus ancienne n’a pas encore été parcourue. Chargez-la pour poursuivre la recherche."
+    },
+    "summary": {
+      "created": "Réservation créée",
+      "cancelled": "Réservation annulée",
+      "noShow": "Marquée comme absence",
+      "updated": "Réservation modifiée",
+      "moved": "Réservation déplacée",
+      "movedTo": "Réservation déplacée à {{table}}",
+      "status": "Statut de la réservation : {{from}} → {{to}}",
+      "statusChanged": "Statut de la réservation modifié",
+      "deposit": "Dépôt : {{from}} → {{to}}",
+      "depositUpdated": "Dépôt mis à jour",
+      "runningLate": "Le client sera en retard",
+      "runningLateBy": "Le client aura {{minutes}} min de retard",
+      "arrived": "Le client signale son arrivée",
+      "guestUpdate": "Le client a envoyé un message",
+      "refused": "Changement de la réservation refusé",
+      "party": "Groupe de {{size}}",
+      "table": "{{table}} : {{from}} → {{to}}",
+      "unnamedTable": "Table"
     }
   }
 }

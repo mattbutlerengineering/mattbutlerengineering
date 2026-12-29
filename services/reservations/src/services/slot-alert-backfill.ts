@@ -1,9 +1,11 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { addDays, localDateTimeOf, runPipeline, runPipelineV2 } from "@mbe/availability";
 import {
+  resolveGuestNoticeLocale,
   tableMaxCovers,
   toDateString,
   type CreateSlotAlertBody,
+  type GuestNoticeLocale,
   type Reservation,
   type ReservationHold,
   type SlotAlertStatus,
@@ -11,12 +13,17 @@ import {
 import { JOB_TYPES } from "../jobs/job-types.js";
 import { prisma } from "./database.js";
 import { loadAvailabilitySnapshot } from "./availability-snapshot.js";
+import { availabilityService } from "./availability.js";
 import { holdService, type CreateHoldResult } from "./hold.js";
 import { releaseExpiringHolds } from "./hold-expiry.js";
 import { secureCompareHex } from "../lib/secure-compare.js";
+import { bookingCatalog } from "../notifications/booking-catalogs/index.js";
+import { closureCatalog } from "../notifications/closure-catalogs/index.js";
+import { guestSms } from "../notifications/closure-content.js";
 import { longDate } from "../notifications/venue-time.js";
 import { serviceLog } from "./service-log.js";
 import { bookingWindow } from "./slot-rules.js";
+import { LONG_VISIT_MIN } from "./time-waitlist.js";
 import { runWithVenueContext } from "./venue-context-store.js";
 import { generateSlotAlertManageToken, hashSlotAlertManageToken } from "./waitlist-status-token.js";
 import { sameEmail } from "./email-match.js";
@@ -77,6 +84,8 @@ export interface SlotAlertRecord {
   manageTokenHash?: string | null;
   createdAt: Date;
   updatedAt: Date;
+  /** The guest's language; en-US when absent. */
+  locale?: string;
 }
 
 export interface FreedSlotMatchInput {
@@ -106,20 +115,6 @@ export function matchesSlotAlert(
 }
 
 /**
- * Pure matcher: returns all matching `WAITING` alerts ordered FIFO by `createdAt`.
- */
-export function findMatchingSlotAlerts<
-  T extends Pick<
-    SlotAlertRecord,
-    "status" | "date" | "partySize" | "windowStartMin" | "windowEndMin" | "createdAt"
-  >,
->(alerts: readonly T[], slot: FreedSlotMatchInput): T[] {
-  return alerts
-    .filter((alert) => matchesSlotAlert(alert, slot))
-    .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
-}
-
-/**
  * Earliest service date still live on `venueToday`: yesterday's service runs past
  * midnight, so its alerts stay open until the next local day (#14638).
  */
@@ -127,14 +122,10 @@ function serviceCutoff(venueToday: string): string {
   return addDays(venueToday, -1);
 }
 
-/** Formats minutes since midnight (e.g. `1140`) as a 12-hour clock label (`"7:00 PM"`). */
-export function formatMinutesLabel(minutes: number): string {
+/** Formats minutes since midnight (e.g. `1140`) as the guest's language writes it (`"7:00 PM"`). */
+export function formatMinutesLabel(minutes: number, locale: GuestNoticeLocale = "en-US"): string {
   const normalized = ((minutes % 1440) + 1440) % 1440;
-  const hour24 = Math.floor(normalized / 60);
-  const minute = normalized % 60;
-  const suffix = hour24 >= 12 ? "PM" : "AM";
-  const hour12 = hour24 % 12 === 0 ? 12 : hour24 % 12;
-  return `${hour12}:${String(minute).padStart(2, "0")} ${suffix}`;
+  return closureCatalog(locale).clock(Math.floor(normalized / 60), normalized % 60);
 }
 
 export interface CreateSlotAlertStoreInput {
@@ -147,6 +138,8 @@ export interface CreateSlotAlertStoreInput {
   guestPhone: string | null;
   guestEmail: string | null;
   notificationConsentAt?: Date | null;
+  /** The guest's language; en-US when absent. */
+  locale?: string;
 }
 
 export interface SlotAlertStore {
@@ -215,6 +208,21 @@ export interface SlotAlertNotificationPayload {
   expiresAt: Date;
 }
 
+/** A bookable time of the day, with the tables that can take the party then. */
+export interface OpenTime {
+  time: string;
+  tableIds: string[];
+}
+
+/** The instants a freed booking was in the way of, both ends left out. */
+interface OpenedSpan {
+  after: number;
+  before: number;
+}
+
+/** An offer that came to nothing no longer knows whose booking it was, so it looks everywhere. */
+const WHOLE_DAY: OpenedSpan = { after: -Infinity, before: Infinity };
+
 export interface SlotAlertServiceDeps {
   store: SlotAlertStore;
   getVenue(venueId: string): Promise<SlotAlertVenueInfo | null>;
@@ -232,6 +240,8 @@ export interface SlotAlertServiceDeps {
     sessionId: string,
     options?: { waiveUpgradeFee?: boolean }
   ): Promise<CreateHoldResult>;
+  /** The day's bookable times for a party; without it only the freed start time is offered. */
+  listOpenTimes?: (venueId: string, date: string, partySize: number) => Promise<OpenTime[]>;
   getHoldById(holdId: string): Promise<ReservationHold | null>;
   peekHold(holdId: string): Promise<PeekedHoldSlot | null>;
   releaseHold(holdId: string, sessionId: string): Promise<boolean>;
@@ -342,6 +352,7 @@ function createPrismaSlotAlertStore(): SlotAlertStore {
           guestName: data.guestName,
           guestPhone: data.guestPhone,
           guestEmail: data.guestEmail,
+          ...(data.locale ? { locale: data.locale } : {}),
           notificationConsentAt: data.notificationConsentAt ?? null,
         },
       });
@@ -520,24 +531,34 @@ function createPrismaSlotAlertStore(): SlotAlertStore {
 }
 
 function buildEmailHtml(payload: SlotAlertNotificationPayload): string {
-  const venueName = escapeHtml(payload.venue.name);
-  const guestName = escapeHtml(payload.alert.guestName);
-  const slotDate = escapeHtml(longDate(payload.slotDate));
-  const slotTime = escapeHtml(payload.slotTimeLabel);
-  const claimUrl = escapeHtml(payload.claimUrl);
-  const partySize = payload.alert.partySize;
-  const partyLabel = partySize === 1 ? "1 guest" : `${partySize} guests`;
+  const locale = resolveGuestNoticeLocale(payload.alert.locale);
+  const copy = bookingCatalog(locale).slotAlert;
+  const opened = copy.opened({
+    venue: escapeHtml(payload.venue.name),
+    date: escapeHtml(longDate(payload.slotDate, locale)),
+    time: escapeHtml(payload.slotTimeLabel),
+    party: payload.alert.partySize,
+  });
 
   return [
-    `<p>Hi ${guestName},</p>`,
-    `<p>Good news! A table for ${partyLabel} just opened at <strong>${venueName}</strong> on ${slotDate} at ${slotTime}.</p>`,
-    `<p>We are holding this table for you for ${SLOT_ALERT_HOLD_DURATION_MINUTES} minutes. Complete your booking before the hold expires:</p>`,
-    `<p><a href="${claimUrl}">Claim your table</a></p>`,
+    `<p>${copy.hello(escapeHtml(payload.alert.guestName))}</p>`,
+    `<p>${opened}</p>`,
+    `<p>${copy.held(SLOT_ALERT_HOLD_DURATION_MINUTES)}</p>`,
+    `<p><a href="${escapeHtml(payload.claimUrl)}">${copy.claim}</a></p>`,
   ].join("");
 }
 
 function buildSmsBody(payload: SlotAlertNotificationPayload): string {
-  return `${payload.venue.name}: A table for ${payload.alert.partySize} opened on ${longDate(payload.slotDate)} at ${payload.slotTimeLabel}. Held for ${SLOT_ALERT_HOLD_DURATION_MINUTES} min — claim now: ${payload.claimUrl}`;
+  const locale = resolveGuestNoticeLocale(payload.alert.locale);
+  const body = bookingCatalog(locale).slotAlert.sms({
+    venue: payload.venue.name,
+    party: payload.alert.partySize,
+    date: longDate(payload.slotDate, locale),
+    time: payload.slotTimeLabel,
+    minutes: SLOT_ALERT_HOLD_DURATION_MINUTES,
+    url: payload.claimUrl,
+  });
+  return guestSms(body, locale);
 }
 
 export function createSlotAlertService(deps: SlotAlertServiceDeps) {
@@ -546,6 +567,7 @@ export function createSlotAlertService(deps: SlotAlertServiceDeps) {
     getVenue,
     getTableMaxCovers,
     createHold,
+    listOpenTimes,
     getHoldById,
     peekHold,
     releaseHold,
@@ -568,7 +590,9 @@ export function createSlotAlertService(deps: SlotAlertServiceDeps) {
       try {
         await sendEmail({
           to: payload.alert.guestEmail,
-          subject: `A table just opened at ${payload.venue.name}`,
+          subject: bookingCatalog(resolveGuestNoticeLocale(payload.alert.locale)).slotAlert.subject(
+            payload.venue.name
+          ),
           html: buildEmailHtml(payload),
         });
         delivered = true;
@@ -693,6 +717,7 @@ export function createSlotAlertService(deps: SlotAlertServiceDeps) {
       guestName: input.guestName.trim(),
       guestEmail: normalizeEmail(input.guestEmail),
       guestPhone: normalizePhone(input.guestPhone),
+      ...(input.locale ? { locale: resolveGuestNoticeLocale(input.locale) } : {}),
       notificationConsentAt: input.notificationConsentAt
         ? new Date(input.notificationConsentAt)
         : currentNow,
@@ -760,18 +785,53 @@ export function createSlotAlertService(deps: SlotAlertServiceDeps) {
     return fallback.success ? fallback.hold : null;
   }
 
+  /** The day's times between two instants, both left out, at which the freed table takes the party. */
+  async function timesTheTableOpened(
+    slot: { venueId: string; date: string; tableId?: string },
+    partySize: number,
+    between: OpenedSpan
+  ): Promise<string[]> {
+    if (!listOpenTimes || !slot.tableId) return [];
+    const { tableId } = slot;
+    try {
+      const open = await listOpenTimes(slot.venueId, slot.date, partySize);
+      return open
+        .filter(({ time, tableIds }) => {
+          const start = Date.parse(time);
+          return start > between.after && start < between.before && tableIds.includes(tableId);
+        })
+        .map(({ time }) => time);
+    } catch (err) {
+      // The freed start time can still be offered.
+      serviceLog().warn(
+        { err, venueId: slot.venueId, date: slot.date },
+        "could not read the times a freed table opened"
+      );
+      return [];
+    }
+  }
+
+  /**
+   * Offers a freed table to the guest who has waited longest for it. With `opened`, guests whose
+   * window leaves out `startTime` are checked too, for the other times the table opened (#14894).
+   */
   async function backfillSlot(
     input: {
       venueId: string;
       date: string;
       startTime: string;
+      opened?: OpenedSpan;
       tableId?: string;
       capacity: number;
     },
     currentNow: Date = now()
   ): Promise<BackfillSlotResult> {
     const startInstant = new Date(input.startTime);
-    if (Number.isNaN(startInstant.getTime()) || startInstant <= currentNow) {
+    if (Number.isNaN(startInstant.getTime())) return { matched: false };
+    const { opened } = input;
+    // Once the start has passed, only the later times the table opened are left to offer.
+    const startIsAhead = startInstant > currentNow;
+    if (!startIsAhead && !(opened && opened.before > currentNow.getTime())) {
       return { matched: false };
     }
 
@@ -786,29 +846,60 @@ export function createSlotAlertService(deps: SlotAlertServiceDeps) {
       return { matched: false };
     }
 
-    const local = localDateTimeOf(startInstant, venue.ianaTimezone);
     // ADR-029: past-midnight seatings belong to input.date while carrying the next local
     // calendar date. They count as minutes past 1440, so they never match a same-day
     // morning window (#14638).
-    const afterMidnight = local.date > input.date;
-    if (afterMidnight && local.date !== addDays(input.date, 1)) return { matched: false };
-    const slotMin = afterMidnight ? local.minute + 1440 : local.minute;
+    const serviceMinute = (instant: Date): number | null => {
+      const { date, minute } = localDateTimeOf(instant, venue.ianaTimezone);
+      if (date <= input.date) return minute;
+      return date === addDays(input.date, 1) ? minute + 1440 : null;
+    };
+    const slotMin = serviceMinute(startInstant);
+    if (slotMin === null) return { matched: false };
     const waiting = await store.findWaitingForDate(input.venueId, input.date);
     if (waiting.length === 0) return { matched: false };
 
-    const candidates = findMatchingSlotAlerts(waiting, {
-      date: input.date,
-      slotMin,
-      capacity: input.capacity,
-    }).filter(hasDeliverableChannel);
+    const wants = (alert: SlotAlertRecord, minute: number) =>
+      matchesSlotAlert(alert, { date: input.date, slotMin: minute, capacity: input.capacity });
+    const candidates = waiting
+      .filter((alert) => (opened ? alert.partySize <= input.capacity : wants(alert, slotMin)))
+      .filter(hasDeliverableChannel)
+      .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
     if (candidates.length === 0) return { matched: false };
 
-    const slotTimeLabel = formatMinutesLabel(local.minute);
+    const timesByPartySize = new Map<number, string[]>();
+    /** The opened times the guest wants, earliest first. */
+    const openedTimesFor = async (alert: SlotAlertRecord): Promise<string[]> => {
+      if (!opened) return [];
+      let times = timesByPartySize.get(alert.partySize);
+      if (!times) {
+        times = await timesTheTableOpened(input, alert.partySize, opened);
+        timesByPartySize.set(alert.partySize, times);
+      }
+      return times.filter((time) => {
+        const instant = new Date(time);
+        const minute = serviceMinute(instant);
+        return instant > currentNow && minute !== null && wants(alert, minute);
+      });
+    };
+    /** Holds the freed time if the guest wants it and it can be held, else another they want. */
+    const holdFor = async (alert: SlotAlertRecord, sessionId: string) => {
+      if (startIsAhead && wants(alert, slotMin)) {
+        const hold = await tryHoldForCandidate(input, alert.partySize, sessionId);
+        if (hold) return { hold, offeredStart: startInstant };
+      }
+      for (const startTime of await openedTimesFor(alert)) {
+        const hold = await tryHoldForCandidate({ ...input, startTime }, alert.partySize, sessionId);
+        if (hold) return { hold, offeredStart: new Date(startTime) };
+      }
+      return null;
+    };
 
     for (const candidate of candidates) {
       const sessionId = randomUUID();
-      const hold = await tryHoldForCandidate(input, candidate.partySize, sessionId);
-      if (!hold) continue;
+      const held = await holdFor(candidate, sessionId);
+      if (!held) continue;
+      const { hold, offeredStart } = held;
 
       const claimToken = generateClaimToken();
       const expiresAt = new Date(hold.expiresAt);
@@ -817,7 +908,7 @@ export function createSlotAlertService(deps: SlotAlertServiceDeps) {
         notified = await store.markNotified(candidate.id, {
           claimToken,
           holdId: hold.id,
-          offeredStartTime: startInstant,
+          offeredStartTime: offeredStart,
           offeredTableId: hold.tableId,
           notifiedAt: currentNow,
           expiresAt,
@@ -840,12 +931,13 @@ export function createSlotAlertService(deps: SlotAlertServiceDeps) {
         delayMs: Math.max(0, expiresAt.getTime() - now().getTime()),
       });
 
+      const local = localDateTimeOf(offeredStart, venue.ianaTimezone);
       const claimUrl = buildSlotAlertClaimUrl(claimBaseUrl, venue.slug, claimToken);
       const delivered = await dispatchNotification({
         alert: notified,
         venue,
         slotDate: local.date,
-        slotTimeLabel,
+        slotTimeLabel: formatMinutesLabel(local.minute, resolveGuestNoticeLocale(notified.locale)),
         claimUrl,
         expiresAt,
       });
@@ -863,7 +955,9 @@ export function createSlotAlertService(deps: SlotAlertServiceDeps) {
   }
 
   async function backfillCancelledReservation(
-    reservation: Pick<Reservation, "venueId" | "date" | "startTime" | "tableId" | "partySize">,
+    /** A booking has an end time. Holds and time upgrades come without one: only their start counts. */
+    reservation: Pick<Reservation, "venueId" | "date" | "startTime" | "tableId" | "partySize"> &
+      Partial<Pick<Reservation, "endTime">>,
     currentNow: Date = now()
   ): Promise<BackfillSlotResult> {
     if (!reservation.venueId) return { matched: false };
@@ -876,6 +970,15 @@ export function createSlotAlertService(deps: SlotAlertServiceDeps) {
         venueId: reservation.venueId,
         date: reservation.date,
         startTime: reservation.startTime,
+        ...(reservation.endTime
+          ? {
+              opened: {
+                // A party that comes earlier may stay longer than this one did.
+                after: Date.parse(reservation.startTime) - LONG_VISIT_MIN * 60_000,
+                before: Date.parse(reservation.endTime),
+              },
+            }
+          : {}),
         tableId: reservation.tableId,
         capacity,
       },
@@ -954,6 +1057,7 @@ export function createSlotAlertService(deps: SlotAlertServiceDeps) {
         venueId,
         date: existing.date,
         startTime,
+        opened: WHOLE_DAY,
         tableId,
         capacity,
       },
@@ -1000,7 +1104,14 @@ export function createSlotAlertService(deps: SlotAlertServiceDeps) {
     const capacity = Math.max(tableMax ?? 0, holdSlot?.partySize ?? 0, alert.partySize);
 
     const cascaded = await backfillSlot(
-      { venueId, date: alert.date, startTime, tableId, capacity },
+      {
+        venueId,
+        date: alert.date,
+        startTime,
+        opened: WHOLE_DAY,
+        tableId,
+        capacity,
+      },
       currentNow
     );
     return cascaded.matched;
@@ -1238,6 +1349,18 @@ export function createDefaultSlotAlertService(
     },
     createHold: (input, sessionId, holdOptions) =>
       holdService.create(input, sessionId, holdOptions),
+    async listOpenTimes(venueId, date, partySize) {
+      const { slots } = await availabilityService.getDayAvailability(venueId, date, partySize);
+      return slots
+        .filter((slot) => slot.available)
+        .map((slot) => ({
+          time: slot.time,
+          tableIds: [
+            ...(slot.tables ?? []).map(({ id }) => id),
+            ...(slot.combination?.tableIds ?? []),
+          ],
+        }));
+    },
     getHoldById: (holdId) => holdService.getById(holdId),
     async peekHold(holdId) {
       const hold = await prisma.reservationHold.findUnique({

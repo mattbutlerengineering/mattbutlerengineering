@@ -43,6 +43,9 @@ exports[`Agent service schemas > ErrorSchema matches snapshot 1`] = `
 {
   "$id": "AgentProblemDetails",
   "properties": {
+    "code": {
+      "type": "string",
+    },
     "detail": {
       "type": "string",
     },

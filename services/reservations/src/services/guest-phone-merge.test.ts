@@ -24,7 +24,7 @@ const guest = (over: Partial<MergeableGuest> & { id: string }): MergeableGuest =
 });
 
 const merged = (guests: MergeableGuest[]) => {
-  const plan = planPhoneMerge(guests);
+  const plan = planPhoneMerge(guests, null);
   if (plan.kind !== "merge") throw new Error(`expected a merge, got ${plan.kind}`);
   return plan;
 };
@@ -132,7 +132,7 @@ describe("planPhoneMerge", () => {
     ["membership", { hasMembership: true }, { hasMembership: true }],
     ["agent_token", { hasLiveAgentToken: true }, {}],
   ] as const)("leaves the profiles alone for a person when they clash on %s", (reason, a, b) => {
-    const plan = planPhoneMerge([guest({ id: "a", ...a }), guest({ id: "b", ...b })]);
+    const plan = planPhoneMerge([guest({ id: "a", ...a }), guest({ id: "b", ...b })], null);
     expect(plan).toEqual({ kind: "review", reasons: [reason], guestIds: ["a", "b"] });
   });
 
@@ -141,14 +141,22 @@ describe("planPhoneMerge", () => {
     ["ANA  RUIZ", "Ana Ruiz"],
     ["José Ruiz", "Jose Ruiz"],
   ])("takes %s and %s for one person", (a, b) => {
-    const plan = planPhoneMerge([guest({ id: "a", name: a }), guest({ id: "b", name: b })]);
+    const plan = planPhoneMerge([guest({ id: "a", name: a }), guest({ id: "b", name: b })], null);
     expect(plan.kind).toBe("merge");
+  });
+
+  it("takes names that differ by a vowel sign for two people: it is a letter, not an accent", () => {
+    const plan = planPhoneMerge(
+      [guest({ id: "a", name: "রনি" }), guest({ id: "b", name: "রানা" })],
+      null
+    );
+    expect(plan).toMatchObject({ kind: "review", reasons: ["name"] });
   });
 
   it.each(["000-000-0000", "call 1", "123456"])(
     "does not merge on %s, which is no real number",
     (phone) => {
-      expect(planPhoneMerge([guest({ id: "a", phone }), guest({ id: "b", phone })])).toEqual({
+      expect(planPhoneMerge([guest({ id: "a", phone }), guest({ id: "b", phone })], null)).toEqual({
         kind: "review",
         reasons: ["number"],
         guestIds: ["a", "b"],
@@ -157,6 +165,17 @@ describe("planPhoneMerge", () => {
   );
 
   it("does not hold back a lone profile that has a live agent token", () => {
-    expect(planPhoneMerge([guest({ id: "a", hasLiveAgentToken: true })]).kind).toBe("merge");
+    expect(planPhoneMerge([guest({ id: "a", hasLiveAgentToken: true })], null).kind).toBe("merge");
+  });
+
+  it("stores the kept profile's number with the venue's country code (#14400)", () => {
+    const plan = planPhoneMerge(
+      [
+        guest({ id: "a", phone: "5551234567", visitCount: 9 }),
+        guest({ id: "b", phone: "+15551234567", visitCount: 1 }),
+      ],
+      "US"
+    );
+    expect(plan).toMatchObject({ kind: "merge", survivorId: "a", data: { phone: "+15551234567" } });
   });
 });

@@ -14,6 +14,7 @@ import type { RecoveryCase } from "@mbe/types";
 import { useRecoveryCases } from "../../hooks/useRecoveryCases.js";
 import { describeApiError } from "../../lib/describe-api-error.js";
 import { ErrorRetryBanner } from "../ErrorRetryBanner.js";
+import { caseSummary } from "./evidence-words.js";
 import { RecoveryCaseDrawer } from "./RecoveryCaseDrawer.js";
 import styles from "./RecoveryInbox.module.css";
 
@@ -46,7 +47,7 @@ function RecoveryRow({
     <li>
       <Button variant="secondary" className={styles.row} onClick={() => onSelect(recoveryCase.id)}>
         <Text as="span" variant="body" color="primary">
-          {recoveryCase.summary}
+          {caseSummary(recoveryCase, t)}
         </Text>
         <Text className={styles.meta}>
           {rating !== null && (
@@ -111,7 +112,7 @@ export function RecoveryInbox({ venueId }: { venueId: string }) {
         />
       )}
 
-      {!isLoading && !errorDescription && anyActive && (
+      {!isLoading && anyActive && (
         <>
           <div className={styles.toolbar}>
             <SegmentedControl

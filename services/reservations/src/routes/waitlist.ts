@@ -9,6 +9,8 @@ import {
   SmsNotConfiguredError,
   validatePhone,
 } from "../services/waitlist-notifier.js";
+import { resolveGuestLink } from "../services/guest-link.js";
+import { latestBookingLocale } from "../services/win-back-store.js";
 import { venueScoped } from "./venue-scope.js";
 
 /** 404 `detail` for a waitlist entry addressed by `:id`. */
@@ -77,7 +79,15 @@ export const waitlistRoutes: FastifyPluginAsync = async (fastify) => {
           .send(createProblemDetails(400, "Bad Request", "Invalid phone number"));
       }
 
-      const entry = await waitlistService.create(request.body);
+      // Staff do not pick a language: a guest who has booked here keeps theirs (#14807).
+      const body = request.body;
+      const link = await resolveGuestLink(body);
+      const locale =
+        link.ok && link.guestId ? await latestBookingLocale(body.venueId, link.guestId) : undefined;
+      const entry = await waitlistService.create({
+        ...body,
+        ...(locale ? { locale } : {}),
+      });
       fastify.reservationEvents.emitWaitlistChanged(entry.venueId);
 
       // Fire-and-forget: SMS delivery failures must not block the response
@@ -85,6 +95,7 @@ export const waitlistRoutes: FastifyPluginAsync = async (fastify) => {
         .notifyAdded({
           id: entry.id,
           guestPhone: entry.guestPhone,
+          ...(entry.locale ? { locale: entry.locale } : {}),
           guestName: entry.guestName,
           position: entry.position,
           estimatedWaitMinutes: entry.estimatedWaitMinutes,
@@ -142,6 +153,7 @@ export const waitlistRoutes: FastifyPluginAsync = async (fastify) => {
           notified = await fastify.waitlistNotifier.notifyTableReady({
             id: entry.id,
             guestPhone: entry.guestPhone,
+            ...(entry.locale ? { locale: entry.locale } : {}),
             guestName: entry.guestName,
             guestEmail: entry.guestEmail ?? null,
             venueId: entry.venueId,

@@ -10,6 +10,7 @@ import {
 } from "react";
 import { useRialtoLocale } from "../../i18n/RialtoLocaleProvider";
 import { cn } from "../../utils/class-composer";
+import { searchText } from "../../utils/search-text";
 import styles from "./Listbox.module.css";
 
 /**
@@ -159,11 +160,11 @@ export const Listbox = forwardRef<HTMLDivElement, ListboxProps>(
         const t = typed.current;
         t.text = now - t.at > TYPEAHEAD_RESET_MS ? key : t.text + key;
         t.at = now;
-        const needle = t.text.toLowerCase();
+        const needle = searchText(t.text);
         const from = t.text.length > 1 ? active : active + 1;
         for (let n = 0; n < options.length; n++) {
           const i = (Math.max(from, 0) + n) % options.length;
-          if (enabled(i) && options[i]?.label.toLowerCase().startsWith(needle)) {
+          if (enabled(i) && searchText(options[i]?.label ?? "").startsWith(needle)) {
             move(i, false);
             break;
           }

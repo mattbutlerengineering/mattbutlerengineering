@@ -21,6 +21,8 @@ export interface TableSelectionOverlayProps {
   tables: Table[];
   scale: number;
   selectedTableId: string | null;
+  /** Every picked table, for a caller that picks several. */
+  selectedTableIds?: ReadonlySet<string>;
   onSelect: (tableId: string) => void;
   /**
    * Live status per table. When supplied, each button's name carries the status
@@ -58,6 +60,7 @@ export function TableSelectionOverlay({
   tables,
   scale,
   selectedTableId,
+  selectedTableIds,
   onSelect,
   tableStatuses,
   guestSignalBadges,
@@ -77,7 +80,7 @@ export function TableSelectionOverlay({
         const shape = table.shapeMetadata?.shape ?? "rectangle";
         const width = table.shapeMetadata?.width ?? SHAPE_DEFAULTS[shape].width;
         const height = table.shapeMetadata?.height ?? SHAPE_DEFAULTS[shape].height;
-        const isSelected = table.id === selectedTableId;
+        const isSelected = table.id === selectedTableId || Boolean(selectedTableIds?.has(table.id));
 
         const badge = guestSignalBadges?.get(table.id);
         const suggestion = suggestionsById?.get(table.id);

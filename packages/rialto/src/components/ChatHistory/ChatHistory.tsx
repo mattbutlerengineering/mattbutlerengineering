@@ -9,6 +9,7 @@ import {
   type KeyboardEvent,
 } from "react";
 import { cn } from "../../utils/class-composer";
+import { searchText } from "../../utils/search-text";
 import { useRialtoLocale } from "../../i18n/RialtoLocaleProvider";
 import { useMotionPreset } from "../../providers/useMotionPreset";
 import { Alert } from "../Alert";
@@ -215,8 +216,8 @@ export const ChatHistory = forwardRef<HTMLElement, ChatHistoryProps>(function Ch
         .sort((a, b) => b.time - a.time),
     [conversations]
   );
-  const needle = query.trim().toLowerCase();
-  const rows = needle ? sorted.filter((r) => labelOf(r).toLowerCase().includes(needle)) : sorted;
+  const needle = searchText(query.trim());
+  const rows = needle ? sorted.filter((r) => searchText(labelOf(r)).includes(needle)) : sorted;
 
   // The tab stop: the person's last pick, else the open thread, else the first row.
   const stop = [stopId, activeId].find((id) => rows.some((r) => r.id === id)) ?? rows[0]?.id;
@@ -259,11 +260,11 @@ export const ChatHistory = forwardRef<HTMLElement, ChatHistoryProps>(function Ch
     const state0 = typed.current;
     state0.text = t0 - state0.at > TYPEAHEAD_RESET_MS ? key : state0.text + key;
     state0.at = t0;
-    const prefix = state0.text.toLowerCase();
+    const prefix = searchText(state0.text);
     const start = state0.text.length > 1 ? from : from + 1;
     for (let n = 0; n < rows.length; n++) {
       const i = (Math.max(start, 0) + n) % rows.length;
-      if (rows[i] && labelOf(rows[i]).toLowerCase().startsWith(prefix)) return focusRow(i);
+      if (rows[i] && searchText(labelOf(rows[i])).startsWith(prefix)) return focusRow(i);
     }
   };
 

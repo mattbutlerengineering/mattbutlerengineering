@@ -55,6 +55,7 @@ const svc = {
   check: vi.fn(),
   traceDay: vi.fn(),
   walkRequest: vi.fn(),
+  stay: vi.fn(),
 };
 const impactSvc = { impactV2: vi.fn() };
 const commandSvc = { mayCloseV2: vi.fn(), createV2: vi.fn(), reopenV2: vi.fn() };
@@ -486,6 +487,15 @@ describe("availability config routes (V2)", () => {
       expect(DayTraceResultSchema.parse(res.json().data)).toEqual(limited);
     });
 
+    it("keeps the service's minimum on a time removed for too small a party (#14746)", async () => {
+      const reason = { code: "party_size", partySize: 2, maxPartySize: 8, minPartySize: 6 };
+      svc.traceDay.mockResolvedValueOnce({ ...TRACE, times: [{ ...TRACE.times[0], reason }] });
+
+      const res = await get();
+
+      expect(res.json().data.times[0].reason).toEqual(reason);
+    });
+
     it("labels a past date as what today's rules produce", async () => {
       svc.traceDay.mockResolvedValueOnce({ ...TRACE, basis: "current_rules_past_date" });
       const res = await get("date=2020-01-01&partySize=2");
@@ -546,6 +556,31 @@ describe("availability config routes (V2)", () => {
       expect(res.statusCode).toBe(403);
       expect(svc.traceDay).not.toHaveBeenCalled();
       await other.close();
+    });
+  });
+
+  describe("GET /stay (#14745)", () => {
+    const get = (query: string) =>
+      app.inject({ method: "GET", url: `${BASE}/stay?${query}`, headers: ADMIN });
+
+    it("returns how long the party stays", async () => {
+      svc.stay.mockResolvedValueOnce({ minutes: 60 });
+
+      const res = await get("start=2026-11-06T17:00:00.000Z&partySize=4");
+
+      expect(res.statusCode).toBe(200);
+      expect(res.json()).toEqual({ data: { minutes: 60 } });
+      expect(svc.stay).toHaveBeenCalledWith(
+        "venue-1",
+        { start: "2026-11-06T17:00:00.000Z", partySize: 4 },
+        expect.any(Date)
+      );
+    });
+
+    it("404s an unknown venue and 400s a start with no zone", async () => {
+      svc.stay.mockResolvedValueOnce(null);
+      expect((await get("start=2026-11-06T17:00:00.000Z&partySize=4")).statusCode).toBe(404);
+      expect((await get("start=2026-11-06T17:00:00&partySize=4")).statusCode).toBe(400);
     });
   });
 

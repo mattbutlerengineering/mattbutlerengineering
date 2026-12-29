@@ -141,6 +141,8 @@ describe("check-union-merge-format (real union merge)", () => {
     git(templateRoot, ["init", "-q", "-b", "main", baseTemplate]);
     git(baseTemplate, ["config", "user.email", "guard@test.invalid"]);
     git(baseTemplate, ["config", "user.name", "guard"]);
+    // Newer git runs this in the background after a commit; its lock file can vanish mid-cpSync.
+    git(baseTemplate, ["config", "maintenance.auto", "false"]);
     // Mirror the repo's own attribute for .claude/improvement-loop/log.md.
     writeFileSync(join(baseTemplate, ".gitattributes"), "log.md merge=union\n");
     writeFileSync(join(baseTemplate, "log.md"), "# Loop log\n");

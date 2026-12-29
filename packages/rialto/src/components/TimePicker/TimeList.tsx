@@ -155,7 +155,15 @@ export function TimeList({
             className={cn(styles.option, selected && styles.optionSelected)}
             onClick={isDisabled ? undefined : () => onChange(slot.time)}
             onKeyDown={handleKeyDown}
-            onMouseEnter={() => !isDisabled && setActiveIndex(index)}
+            // `mousemove`, not `mouseenter`: the latter also fires when the list scrolls
+            // under a resting pointer. Focus follows, so Enter picks what is focused.
+            onMouseMove={(event) => {
+              if (isDisabled || activeIndex === index) return;
+              setActiveIndex(index);
+              if (listRef.current?.contains(document.activeElement)) {
+                event.currentTarget.focus({ preventScroll: true });
+              }
+            }}
           >
             <Check className={styles.check} size={14} aria-hidden="true" />
             {slot.label}

@@ -8,12 +8,13 @@ import type {
   EventProposalSummary,
   EventRequestSummary,
 } from "@mbe/types/schemas";
-import { eventEndMinute } from "@mbe/types/schemas";
+import { eventEndMinute, resolveEventTimePair } from "@mbe/types/schemas";
 import { useSaveEventProposal, useSendEventProposal } from "../../hooks/useEventRequests.js";
 import { useFloorPlans } from "../../hooks/useFloorPlans.js";
 import { useTables } from "../../hooks/useTables.js";
 import { useVenueFormat } from "../../hooks/useVenueFormat.js";
 import { describeApiError } from "../../lib/describe-api-error.js";
+import { ErrorRetryBanner } from "../ErrorRetryBanner.js";
 import { FloorPlanCanvas } from "../floor-plan/index.js";
 import { centsToAmount, parseAmountToCents } from "./parse-amount.js";
 import styles from "./ProposalBuilder.module.css";
@@ -43,17 +44,16 @@ export function ProposalBuilder({
 }: ProposalBuilderProps) {
   const { t } = useTranslation();
   const { currency } = useVenueFormat();
-  const { data: tables = [], isLoading: tablesLoading } = useTables({ venueId, activeOnly: true });
+  const tablesRead = useTables({ venueId, activeOnly: true });
+  const tables = tablesRead.data ?? [];
   const { data: plans = [] } = useFloorPlans({ venueId });
   const save = useSaveEventProposal();
   const send = useSendEventProposal();
 
   const [pickedRaw, setPicked] = useState<readonly string[]>(() => initialProposal?.tableIds ?? []);
-  const [lastToggled, setLastToggled] = useState<string | null>(null);
-  const [startTime, setStartTime] = useState(
-    () => initialProposal?.startTime ?? request.startTime ?? ""
-  );
-  const [endTime, setEndTime] = useState(() => initialProposal?.endTime ?? request.endTime ?? "");
+  const [prefill] = useState(() => resolveEventTimePair(initialProposal ?? {}, request));
+  const [startTime, setStartTime] = useState(prefill.startTime ?? "");
+  const [endTime, setEndTime] = useState(prefill.endTime ?? "");
   const [price, setPrice] = useState(() =>
     centsToAmount(initialProposal?.pricePerHeadCents, currency)
   );
@@ -73,9 +73,9 @@ export function ProposalBuilder({
 
   // Ids that are no longer an active table (deactivated, deleted) cannot be seen or unselected,
   // and the server rejects them, so they are dropped once the tables have loaded (#14409).
-  const picked = tablesLoading
-    ? pickedRaw
-    : pickedRaw.filter((id) => tables.some((table) => table.id === id));
+  const picked = tablesRead.data
+    ? pickedRaw.filter((id) => tables.some((table) => table.id === id))
+    : pickedRaw;
 
   const activePlan = plans.find((plan) => plan.isActive) ?? plans[0];
   const seatCount = tables
@@ -95,7 +95,6 @@ export function ProposalBuilder({
     setPicked((current) =>
       current.includes(tableId) ? current.filter((id) => id !== tableId) : [...current, tableId]
     );
-    setLastToggled(tableId);
     markChanged();
   };
 
@@ -188,13 +187,23 @@ export function ProposalBuilder({
           <div className={styles.canvas}>
             <FloorPlanCanvas
               floorPlan={activePlan}
-              tables={tables}
+              tables={tables.filter((table) => table.floorPlanId === activePlan.id)}
               onTableMove={() => undefined}
               onTableSelect={(id) => id && toggle(id)}
-              selectedTableId={lastToggled}
+              selectedTableId={null}
+              selectedTableIds={new Set(picked)}
               readOnly
             />
           </div>
+        ) : null}
+
+        {tablesRead.error ? (
+          <ErrorRetryBanner
+            title={t("alertTitle.tablesLoadFailed")}
+            error={describeApiError(tablesRead.error).detail}
+            details={describeApiError(tablesRead.error).raw}
+            onRetry={() => void tablesRead.refetch()}
+          />
         ) : null}
 
         <ul className={styles.tables} aria-label={t("events.proposal.tables")}>
@@ -217,9 +226,10 @@ export function ProposalBuilder({
         </ul>
 
         <Text variant="body" role="status" aria-live="polite">
-          {t("events.proposal.seats", { seats: seatCount, party: request.partySize })}
+          {tablesRead.data &&
+            t("events.proposal.seats", { seats: seatCount, party: request.partySize })}
         </Text>
-        {!empty && seatCount < request.partySize ? (
+        {tablesRead.data && !empty && seatCount < request.partySize ? (
           <Alert variant="warning" title={t("alertTitle.proposalShort")}>
             {t("events.proposal.short")}
           </Alert>

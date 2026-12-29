@@ -1,5 +1,5 @@
 import { addDays, rebookOffers, rebookOffersV2 } from "@mbe/availability";
-import { resolveGuestNoticeLocale } from "@mbe/types";
+import { resolveGuestNoticeLocale, type ReservationStatus } from "@mbe/types";
 import type { PrismaClient } from "../generated/prisma/index.js";
 import { loadAvailabilitySnapshot } from "./availability-snapshot.js";
 import { civilDateIn } from "./availability-migration.js";
@@ -8,6 +8,7 @@ import { isOnCallList, type Deliveries, type NoticeOutcome } from "./closure-not
 import { outcomeGuestMessage, outcomeOwnerId, outcomeOwnerWhere } from "./closure-outcome-link.js";
 import { prisma } from "./database.js";
 import { rebookRequiresDeposit } from "./manage-rebook-deps.js";
+import { venueAddressLine } from "./night-of-venue.js";
 
 /**
  * Reads and writes behind CLOSURE_NOTICE. Every function runs through the
@@ -165,11 +166,14 @@ export async function loadNoticeOutcome(
       refundCents: true,
       dateException: { select: { guestMessage: true } },
       availabilityBlock: { select: { guestMessage: true } },
-      venue: { select: { name: true, ianaTimezone: true } },
+      venue: { select: { name: true, ianaTimezone: true, settings: true } },
       reservation: {
         select: {
           date: true,
           startTime: true,
+          status: true,
+          endTime: true,
+          updatedAt: true,
           partySize: true,
           guestName: true,
           guestEmail: true,
@@ -204,6 +208,9 @@ export async function loadNoticeOutcome(
     closureDate: r.date.toISOString().slice(0, 10),
     message: outcomeGuestMessage(row),
     startTime: r.startTime,
+    status: r.status,
+    endTime: r.endTime,
+    updatedAt: r.updatedAt,
     partySize: r.partySize,
     guestName: r.guestName,
     guestEmail: r.guestEmail,
@@ -211,6 +218,7 @@ export async function loadNoticeOutcome(
     preference: r.guest?.communicationPreference ?? null,
     refund: promisedRefund(row.refund, row.refundCents, r.deposit),
     venueName: row.venue.name,
+    venueAddress: venueAddressLine(row.venue.settings),
     timezone: row.venue.ianaTimezone,
     originHost: r.originHost,
     locale: resolveGuestNoticeLocale(r.locale),
@@ -278,7 +286,13 @@ export async function listCallList(
       deliveries: true,
       rebookedReservationId: true,
       reservation: {
-        select: { guestName: true, partySize: true, startTime: true, guestPhone: true },
+        select: {
+          guestName: true,
+          partySize: true,
+          startTime: true,
+          guestPhone: true,
+          status: true,
+        },
       },
     },
   });
@@ -286,6 +300,7 @@ export async function listCallList(
     .filter((row) =>
       isOnCallList({
         action: row.action,
+        status: row.reservation.status,
         deliveries: row.deliveries as Deliveries,
         rebooked: row.rebookedReservationId !== null,
       })
@@ -324,6 +339,7 @@ interface SummaryRow {
   id: string;
   reservation: {
     guestName: string | null;
+    status: ReservationStatus;
     /** Only the summaries listing reads when the booking starts. */
     startTime?: Date;
     deposit: {
@@ -388,7 +404,10 @@ export function summarizeOutcomes(rows: readonly SummaryRow[]): ClosureSummary[]
       sent: prev.sent + (confirmed ? 1 : 0),
       rebooked: prev.rebooked + (rebooked ? 1 : 0),
       unreachable:
-        prev.unreachable + (isOnCallList({ action: row.action, deliveries, rebooked }) ? 1 : 0),
+        prev.unreachable +
+        (isOnCallList({ action: row.action, status: row.reservation.status, deliveries, rebooked })
+          ? 1
+          : 0),
       refundFailed: prev.refundFailed + (row.refund === "failed" ? 1 : 0),
       refundFailures:
         row.refund === "failed"
@@ -425,6 +444,7 @@ export async function listSummaries(
       reservation: {
         select: {
           guestName: true,
+          status: true,
           startTime: true,
           deposit: {
             select: {

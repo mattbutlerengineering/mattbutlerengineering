@@ -12,6 +12,8 @@ export type UndoSnapshot =
       readonly tableId: string;
       readonly previousStatus: TableStatus;
       readonly newStatus: TableStatus;
+      /** The table's `updatedAt` after the write: a full turn can end on the same status. */
+      readonly writtenAt?: string | undefined;
     }
   | {
       readonly kind: "modify_reservation";

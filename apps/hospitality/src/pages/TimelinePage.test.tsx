@@ -11,6 +11,8 @@ import { SHEET_BLOCK_SIZE } from "../components/timeline/sheet-size.js";
 import { useVenue } from "../contexts/VenueContext.js";
 import type { VenueContextValue } from "../contexts/VenueContext.js";
 import { useGuestSignals, useSSEStatus } from "../hooks/useSSESync.js";
+import { useDepositByReservation } from "../hooks/useDeposits.js";
+import { useCancellationQuote, type CancellationQuote } from "../hooks/useCancellationQuote.js";
 import { useTimelineData } from "../hooks/useTimelineData.js";
 import { useStaffTonight } from "../hooks/useStaffTonight.js";
 import { useTables } from "../hooks/useTables.js";
@@ -191,13 +193,16 @@ vi.mock("../components/timeline/CancelReservationDialog", async () => {
     CancelReservationDialog: ({
       onConfirm,
       onClose,
+      eventDepositLabel,
     }: {
+      eventDepositLabel?: string | null;
       onConfirm: (reason: string, note: string) => Promise<void>;
       onClose: () => void;
     }) => {
       const [outcome, setOutcome] = useState("");
       return (
         <div data-testid="cancel-dialog">
+          <span data-testid="cancel-event-deposit">{eventDepositLabel}</span>
           <button
             data-testid="cancel-confirm"
             onClick={() =>
@@ -1163,6 +1168,51 @@ describe("TimelinePage", () => {
           quote: null,
         });
       });
+    });
+
+    it("quotes no policy refund for one table of an event (#14702)", async () => {
+      const cancelReservation = vi.fn().mockResolvedValue(undefined);
+      const data = makeTimelineData({ cancelReservation });
+      vi.mocked(useTimelineData).mockReturnValue({
+        ...data,
+        reservations: data.reservations.map((r) => ({ ...r, source: "event_proposal" as const })),
+      });
+      vi.mocked(useDepositByReservation).mockImplementation(
+        (id) =>
+          ({
+            data: id === "r1" ? { status: "applied", amountCents: 50_000, currency: "usd" } : null,
+          }) as ReturnType<typeof useDepositByReservation>
+      );
+      const quote = { label: "full refund", currency: "usd" } as CancellationQuote;
+      vi.mocked(useCancellationQuote).mockReturnValue({ quote, isLoading: false });
+
+      renderPage();
+      await waitFor(() => {
+        expect(screen.getByTestId("res-r1")).toBeDefined();
+      });
+      fireEvent.click(screen.getByTestId("res-r1"));
+      await waitFor(() => {
+        expect(screen.getByText("Cancel Reservation")).toBeDefined();
+      });
+      fireEvent.click(screen.getByText("Cancel Reservation"));
+      await waitFor(() => {
+        expect(screen.getByTestId("cancel-dialog")).toBeDefined();
+      });
+      expect(screen.getByTestId("cancel-event-deposit")).toHaveTextContent("$500.00");
+      fireEvent.click(screen.getByTestId("cancel-confirm"));
+      await waitFor(() => {
+        expect(cancelReservation).toHaveBeenCalledWith("r1", {
+          reason: "no_show",
+          note: "test note",
+          quote: null,
+        });
+      });
+      vi.mocked(useCancellationQuote).mockReturnValue({ quote: null, isLoading: false });
+      vi.mocked(useDepositByReservation).mockReturnValue({
+        data: null,
+        isLoading: false,
+        error: null,
+      } as ReturnType<typeof useDepositByReservation>);
     });
 
     it("closes cancel dialog without cancelling", async () => {
@@ -2295,6 +2345,17 @@ describe("TimelinePage", () => {
   // ── Item 15 (#5034): the orchestrator's contract ─────────────────────────────
 
   describe("URL intent (item 15)", () => {
+    it("waits with the walk-in dialog until the tables have loaded", () => {
+      vi.mocked(useTimelineData).mockReturnValue(
+        makeTimelineData({ tables: [], reservations: [], fetchError: new Error("Network error") })
+      );
+      renderPage(["/timeline?walkin=true"]);
+
+      expect(screen.getByRole("button", { name: "Retry" })).toBeInTheDocument();
+      expect(screen.queryByTestId("walkin-dialog")).not.toBeInTheDocument();
+      expect(screen.getByTestId("location-search")).toHaveTextContent("?walkin=true");
+    });
+
     it("opens the walk-in dialog from /timeline?walkin=true and strips the param on close", async () => {
       renderPage(["/timeline?walkin=true"]);
       await waitFor(() => {

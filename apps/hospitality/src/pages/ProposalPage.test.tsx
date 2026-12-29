@@ -222,7 +222,7 @@ describe("ProposalPage", () => {
     expect(await screen.findByRole("button", { name: /try again/i })).toBeDefined();
   });
 
-  it("lets a guest decline or request changes with an optional note and reloads declined state", async () => {
+  it("lets a guest decline with an optional note and reloads declined state", async () => {
     mockFetch
       .mockResolvedValueOnce(json(200, { data: proposal }))
       .mockResolvedValueOnce(json(200, { data: { status: "DECLINED" } }))
@@ -235,7 +235,7 @@ describe("ProposalPage", () => {
     fireEvent.change(screen.getByLabelText(/note for the venue/i), {
       target: { value: "Could we start at 7pm instead?" },
     });
-    fireEvent.click(screen.getByRole("button", { name: /send response/i }));
+    fireEvent.click(screen.getByRole("button", { name: /decline proposal/i }));
 
     await screen.findByText(/this proposal was declined/i);
     const [url, init] = mockFetch.mock.calls[1]! as [string, RequestInit];
@@ -245,6 +245,27 @@ describe("ProposalPage", () => {
     expect(init.method).toBe("POST");
     expect(JSON.parse(String(init.body))).toEqual({ note: "Could we start at 7pm instead?" });
     expect(screen.queryByText(/confirming your deposit/i)).toBeNull();
+  });
+
+  it("lets a guest ask for changes, and says the venue can send a new proposal (#14545)", async () => {
+    mockFetch
+      .mockResolvedValueOnce(json(200, { data: proposal }))
+      .mockResolvedValueOnce(json(200, { data: { status: "CHANGES_REQUESTED" } }))
+      .mockResolvedValueOnce(
+        json(200, {
+          data: { ...proposal, status: "CHANGES_REQUESTED", floorPlan: null, tables: [] },
+        })
+      );
+    renderPage();
+
+    fireEvent.click(await screen.findByRole("button", { name: /decline \/ request changes/i }));
+    fireEvent.change(screen.getByLabelText(/note for the venue/i), { target: { value: "7pm?" } });
+    fireEvent.click(screen.getByRole("button", { name: /^request changes$/i }));
+
+    await screen.findByText(/can send you a revised proposal/i);
+    expect(screen.queryByRole("button", { name: /accept/i })).toBeNull();
+    const init = mockFetch.mock.calls[1]![1] as RequestInit;
+    expect(JSON.parse(String(init.body))).toEqual({ note: "7pm?", requestChanges: true });
   });
 
   it("retries decline (and never calls accept) when clicking Retry after a failed decline", async () => {
@@ -263,7 +284,7 @@ describe("ProposalPage", () => {
     fireEvent.change(screen.getByLabelText(/note for the venue/i), {
       target: { value: "Retry me" },
     });
-    fireEvent.click(screen.getByRole("button", { name: /send response/i }));
+    fireEvent.click(screen.getByRole("button", { name: /decline proposal/i }));
 
     await screen.findByRole("alert");
     fireEvent.click(screen.getByRole("button", { name: /retry/i }));
@@ -291,7 +312,7 @@ describe("ProposalPage", () => {
     renderPage();
 
     fireEvent.click(await screen.findByRole("button", { name: /decline \/ request changes/i }));
-    fireEvent.click(screen.getByRole("button", { name: /send response/i }));
+    fireEvent.click(screen.getByRole("button", { name: /decline proposal/i }));
 
     expect(await screen.findByText(/this proposal has been accepted/i)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /decline/i })).toBeNull();
@@ -497,7 +518,7 @@ describe("ProposalPage", () => {
     renderPage();
 
     fireEvent.click(await screen.findByRole("button", { name: /decline \/ request changes/i }));
-    const sendBtn = screen.getByRole("button", { name: /send response/i });
+    const sendBtn = screen.getByRole("button", { name: /decline proposal/i });
     act(() => {
       sendBtn.click();
       sendBtn.click();
@@ -519,7 +540,23 @@ describe("ProposalPage", () => {
     );
     await screen.findByRole("alert");
 
-    fireEvent.click(screen.getByRole("button", { name: /send response/i }));
+    fireEvent.click(screen.getByRole("button", { name: /decline proposal/i }));
     await screen.findByText(/this proposal was declined/i);
+  });
+
+  it("draws only the tables that stand on the floor plan shown (#14852)", async () => {
+    mockFetch.mockImplementation(async () =>
+      json(200, {
+        data: {
+          ...proposal,
+          tables: [
+            proposal.tables[0],
+            { id: "t9", name: "Patio 9", capacity: 8, floorPlanId: "fp2", shapeMetadata: null },
+          ],
+        },
+      })
+    );
+    renderPage();
+    expect((await screen.findByTestId("canvas")).textContent).toBe("T1");
   });
 });

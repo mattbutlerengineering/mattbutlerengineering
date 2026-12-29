@@ -1,5 +1,6 @@
 import { useInfiniteQuery } from "@tanstack/react-query";
 import type { ActivityPage, ActivityQuery } from "@mbe/types";
+import { readError } from "./create-query-hook.js";
 import { useApiClient } from "./useApiClient.js";
 
 export const ACTIVITY_QUERY_KEY = "activity" as const;
@@ -43,7 +44,7 @@ export function useActivity(params: UseActivityParams): UseActivityResult {
     isFetching: query.isFetching,
     isFetchingNextPage: query.isFetchingNextPage,
     hasNextPage: Boolean(query.hasNextPage),
-    error: query.error ?? null,
+    error: readError(query),
     fetchNextPage: query.fetchNextPage,
     refetch: query.refetch,
   };

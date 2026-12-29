@@ -96,6 +96,14 @@ describe("floor plan chat tools", () => {
     });
   });
 
+  it("activates a plan named without its accents (#14770)", async () => {
+    api.floorPlans.list.mockResolvedValue({
+      data: [PLANS[0], plan({ id: "p2", name: "Été", isActive: false })],
+    });
+    await run({ floorPlan: "ete" });
+    expect(api.floorPlans.setActive).toHaveBeenCalled();
+  });
+
   it("needs a selected venue to list", async () => {
     const tools = createAgentTools(log, api as never, {});
 

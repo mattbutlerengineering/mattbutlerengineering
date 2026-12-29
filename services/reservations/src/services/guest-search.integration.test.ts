@@ -4,6 +4,7 @@ import pg from "pg";
 import type { Prisma } from "../generated/prisma/index.js";
 import { prisma } from "./database.js";
 import { guestService } from "./guest.js";
+import { reservationService } from "./reservation.js";
 import { runWithVenueContext } from "./venue-context-store.js";
 
 /**
@@ -56,12 +57,34 @@ describe.skipIf(!DATABASE_URL)("guest search (real Postgres)", () => {
         SELECT ${venueId} || '-zoe-' || i, ${venueId}, 'Zoé ' || i, '2020-01-01T19:00:00Z', now()
         FROM generate_series(1, 1000) AS i
       `;
+      const { id: tableId } = await tx.table.create({
+        data: { venueId, name: "Search 1", capacity: 4 },
+      });
+      const booking = (guestName: string, day: string) => ({
+        venueId,
+        tableId,
+        guestName,
+        partySize: 2,
+        date: new Date(day),
+        startTime: new Date(`${day}T19:00:00Z`),
+        endTime: new Date(`${day}T20:00:00Z`),
+      });
+      await tx.reservation.createMany({
+        data: [
+          booking("José Walk-in", "2026-03-01"),
+          booking("Jose Table", "2026-03-02"),
+          booking("Zoé B", "2026-03-03"),
+          booking("50% Club", "2026-03-04"),
+        ],
+      });
     });
   });
 
   afterAll(async () => {
     try {
       await seed(async (tx) => {
+        await tx.reservation.deleteMany({ where: { venueId } });
+        await tx.table.deleteMany({ where: { venueId } });
         await tx.guest.deleteMany({ where: { venueId } });
         await tx.venue.deleteMany({ where: { id: venueId } });
       });
@@ -89,6 +112,21 @@ describe.skipIf(!DATABASE_URL)("guest search (real Postgres)", () => {
     ["100%", ["100% Fun"]],
   ])("finds a name typed as %j", async (query, names) => {
     expect(await found(query)).toEqual(names);
+  });
+
+  it.each([
+    ["jose", undefined, ["Jose Table", "José Walk-in"]],
+    ["José", undefined, ["Jose Table", "José Walk-in"]],
+    ["jose", "2026-03-01", ["José Walk-in"]],
+    ["ZOE", undefined, ["Zoé B"]],
+    ["50%", undefined, ["50% Club"]],
+    ["%", undefined, ["50% Club"]],
+  ])("finds bookings by a name typed as %j on %s (#14762)", async (guestName, date, names) => {
+    const { data, pagination } = await runWithVenueContext(venueId, () =>
+      reservationService.list({ page: 1, limit: 10, venueId, guestName, ...(date && { date }) })
+    );
+    expect(data.map((row) => row.guestName)).toEqual(names);
+    expect(pagination.total).toBe(names.length);
   });
 
   it("lists the latest visitor first when very many accented names match", async () => {

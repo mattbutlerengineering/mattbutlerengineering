@@ -1,3 +1,5 @@
+import { resolveGuestNoticeLocale } from "@mbe/types";
+import { bookingCatalog } from "./booking-catalogs/index.js";
 import { toVenueLocalTime } from "./venue-time.js";
 
 export interface IcalEventInput {
@@ -10,6 +12,8 @@ export interface IcalEventInput {
   guestEmail: string | null;
   venueName: string;
   venueTimezone: string;
+  /** One-line postal address, added to LOCATION so the calendar entry can give directions. */
+  venueAddress?: string | null;
   /**
    * Optional deliverable organizer address for calendar invites.
    * Deliberately unset by default — the prior hardcoded `noreply@mbe.dev`
@@ -17,6 +21,8 @@ export interface IcalEventInput {
    */
   organizerEmail?: string | null;
   sequence?: number;
+  /** The language the guest booked in; absent or unsupported means en-US (#14727). */
+  locale?: string;
 }
 
 export type IcalMethod = "REQUEST" | "CANCEL";
@@ -58,14 +64,20 @@ export function generateBookingIcal(input: IcalEventInput, method: IcalMethod): 
   const dtend = icalDateTimeLine("DTEND", input.endTime, input);
 
   const venueName = escapeIcalText(input.venueName);
+  const location = input.venueAddress
+    ? escapeIcalText(`${input.venueName}, ${input.venueAddress}`)
+    : venueName;
+  const copy = bookingCatalog(resolveGuestNoticeLocale(input.locale));
   const summary =
-    method === "CANCEL" ? `CANCELLED: Reservation at ${venueName}` : `Reservation at ${venueName}`;
+    method === "CANCEL"
+      ? copy.calendar.cancelledSummary(venueName)
+      : copy.calendar.summary(venueName);
 
   const status = method === "CANCEL" ? "CANCELLED" : "CONFIRMED";
 
   const description =
-    `Party of ${input.partySize}` +
-    (input.guestName ? `\\nGuest: ${escapeIcalText(input.guestName)}` : "");
+    copy.party(input.partySize) +
+    (input.guestName ? `\\n${copy.calendar.guest(escapeIcalText(input.guestName))}` : "");
 
   const lines = [
     "BEGIN:VCALENDAR",
@@ -79,7 +91,7 @@ export function generateBookingIcal(input: IcalEventInput, method: IcalMethod): 
     dtstart,
     dtend,
     `SUMMARY:${summary}`,
-    `LOCATION:${venueName}`,
+    `LOCATION:${location}`,
     `DESCRIPTION:${description}`,
     `STATUS:${status}`,
     // Only emit ORGANIZER/ATTENDEE when a deliverable organizerEmail is

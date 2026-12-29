@@ -36,7 +36,9 @@ function icalFor(input: BookingNotificationInput, method: IcalMethod): string {
       guestEmail: input.guestEmail,
       venueName: input.venueName,
       venueTimezone: input.venueTimezone,
+      venueAddress: input.venueAddress,
       sequence: sequenceFor(input),
+      locale: input.locale,
     },
     method
   );

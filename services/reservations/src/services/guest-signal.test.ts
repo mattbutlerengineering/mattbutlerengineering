@@ -68,7 +68,19 @@ describe("countGuestSignals", () => {
       { toState: { signal: "arrived" } },
       { toState: null },
     ] as never);
-    expect(await countGuestSignals("res_1")).toEqual({ late: 2, arrived: 1 });
+    expect(await countGuestSignals("res_1", "2026-07-10T22:00:00.000Z")).toEqual({
+      late: 2,
+      arrived: 1,
+    });
+    // Taps sent before a move to this time are about the old one (#14866).
+    expect(prisma.reservationEvent.findMany).toHaveBeenCalledWith({
+      where: {
+        reservationId: "res_1",
+        kind: "guest_signal",
+        createdAt: { gte: new Date("2026-07-10T19:00:00.000Z") },
+      },
+      select: { toState: true },
+    });
   });
 });
 
@@ -92,6 +104,14 @@ describe("recordGuestSignalIfAllowed", () => {
     expect(verdict).toEqual({ ok: true, startTime: "2026-07-10T22:00:00.000Z" });
     expect(setVenueContext).toHaveBeenCalledWith(tx, "venue_1");
     expect(calls).toEqual(["setVenueContext", "lock", "findMany", "create"]);
+    // Judged on the locked row's start, so taps from before a move are left out (#14866).
+    expect(tx.reservationEvent.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          createdAt: { gte: new Date("2026-07-10T19:00:00.000Z") },
+        }),
+      })
+    );
     expect(tx.reservationEvent.create).toHaveBeenCalledWith({
       data: expect.objectContaining({
         reservationId: "res_1",

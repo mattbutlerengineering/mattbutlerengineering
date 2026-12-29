@@ -3,6 +3,7 @@ import { renderHook, act } from "@testing-library/react";
 import { createElement, type ReactNode } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { Reservation, SseEvent } from "@mbe/types";
+import type { ReservationEvent } from "./useSSESync.js";
 import { useArrivalAlerts } from "./useArrivalAlerts.js";
 import { setArrivalChimeMuted } from "../lib/arrival-chime.js";
 
@@ -59,7 +60,7 @@ function setup(cached?: Reservation[]) {
   renderHook(() => useArrivalAlerts(), { wrapper });
 }
 
-async function fire(event: SseEvent) {
+async function fire(event: ReservationEvent) {
   await act(async () => {
     listener?.(event);
     await Promise.resolve();
@@ -129,9 +130,19 @@ describe("useArrivalAlerts", () => {
 
   it("alerts once per reservation even if the event is re-delivered", async () => {
     setup([reservation()]);
-    await fire(signal("r1", "arrived"));
-    await fire(signal("r1", "arrived"));
+    const tap = { ...signal("r1", "arrived"), frameTimestamp: "2026-11-11T18:00:00.000Z" };
+    await fire(tap);
+    await fire({ ...tap, timestamp: "2026-11-11T18:00:09.000Z" });
     expect(toastSpy).toHaveBeenCalledTimes(1);
     expect(chimeSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it("alerts again when a booking moved to another night arrives there (#14866)", async () => {
+    setup([reservation()]);
+    const tapAt = (frameTimestamp: string) => fire({ ...signal("r1", "arrived"), frameTimestamp });
+    await tapAt("2026-11-11T18:00:00.000Z");
+    await tapAt("2026-11-12T18:00:00.000Z");
+    expect(toastSpy).toHaveBeenCalledTimes(2);
+    expect(chimeSpy).toHaveBeenCalledTimes(2);
   });
 });

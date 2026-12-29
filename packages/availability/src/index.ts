@@ -1,4 +1,5 @@
 export { addDays, weekdayIndexOf, weekdayOf } from "./civil-date.js";
+export { hasHoursOn } from "./has-hours.js";
 export { SCOPE_HORIZON_DAYS, coversDate } from "./scope-reach.js";
 export { currentServiceDateV2, lastServiceDateV2 } from "./current-service-date.js";
 export { firstOccurrenceOnOrAfter, type OccurrenceRule } from "./first-occurrence.js";
@@ -139,6 +140,7 @@ export {
   owningServiceDateV2,
   owningServiceDateV2 as owningServiceDate,
   owningServiceDayV2,
+  turnMinutesAtV2,
   plannedDayV2,
   resolveDaySummaryV2,
   resolveDaySummaryV2 as resolveDaySummary,

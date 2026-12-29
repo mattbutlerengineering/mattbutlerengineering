@@ -16,9 +16,16 @@
  * - Provider failure or timeout marks `FAILED` and NEVER reverses the committed move.
  * - Stores strictly non-PII delivery metadata under `payload.delivery`.
  */
-import type { CommunicationPreference, Reservation } from "@mbe/types";
+import {
+  resolveGuestNoticeLocale,
+  type CommunicationPreference,
+  type Reservation,
+} from "@mbe/types";
 import type { Prisma } from "../generated/prisma/index.js";
 import type { JobContext } from "../jobs/index.js";
+import { bookingCatalog } from "../notifications/booking-catalogs/index.js";
+import { guestSms } from "../notifications/closure-content.js";
+import { guestClock } from "../notifications/guest-clock.js";
 import { buildManageUrl } from "../notifications/manage-url.js";
 import { generateBookingIcal } from "../notifications/ical.js";
 import type {
@@ -27,16 +34,13 @@ import type {
   TimeUpgradeSmsInput,
 } from "../notifications/index.js";
 import { escapeHtml, sanitizeUrl } from "../notifications/sanitize.js";
-import {
-  calendarSequence,
-  formatServiceDate,
-  formatVenueLocalTimeWithZone,
-} from "../notifications/venue-time.js";
+import { calendarSequence, formatServiceDate } from "../notifications/venue-time.js";
 import { buildReminderOps } from "../transitions/plan.js";
 import type { JobsPort } from "../transitions/ports.js";
 import { timeUpgradeNoticeChannels, type NoticeChannel } from "./contact-policy.js";
 import { prisma } from "./database.js";
 import { inVenueTransaction } from "./in-venue-transaction.js";
+import { venueAddressLine } from "./night-of-venue.js";
 import { runWithVenueContext } from "./venue-context-store.js";
 
 const DEFAULT_PROVIDER_TIMEOUT_MS = 15_000;
@@ -114,12 +118,14 @@ export interface TimeUpgradeNoticeRecord {
     guestPhone: string | null;
     communicationPreference: CommunicationPreference | null;
     originHost: string | null;
+    locale: string;
     updatedAt: Date;
   } | null;
   venue: {
     id: string;
     name: string;
     ianaTimezone: string;
+    settings?: unknown;
   } | null;
 }
 
@@ -280,6 +286,7 @@ export function buildTimeUpgradeNoticeContent(input: {
   reservationId: string;
   venueName: string;
   venueTimezone: string;
+  venueAddress?: string | null;
   serviceDate: string;
   previousStartTime: string;
   newStartTime: string;
@@ -289,50 +296,62 @@ export function buildTimeUpgradeNoticeContent(input: {
   guestEmail: string | null;
   updatedAt: string;
   manageUrl: string;
+  /** The language the guest booked in (#14727, #14739). */
+  locale?: string;
 }): RenderedTimeUpgradeNotice {
-  const previousLocal = formatVenueLocalTimeWithZone(
+  const locale = resolveGuestNoticeLocale(input.locale);
+  const copy = bookingCatalog(locale).timeUpgrade;
+  const previousLocal = guestClock(
     input.previousStartTime,
     input.venueTimezone,
-    input.serviceDate
+    input.serviceDate,
+    locale
   );
-  const newLocal = formatVenueLocalTimeWithZone(
-    input.newStartTime,
-    input.venueTimezone,
-    input.serviceDate
-  );
+  const newLocal = guestClock(input.newStartTime, input.venueTimezone, input.serviceDate, locale);
   // The day the guest arrives: a time after midnight falls on the day after its service date.
-  const serviceDateDisplay = formatServiceDate(newLocal.date);
+  const serviceDateDisplay = formatServiceDate(newLocal.date, locale);
   const previousText =
     previousLocal.date === newLocal.date
-      ? previousLocal.displayWithZone
-      : `${previousLocal.displayWithZone} (${formatServiceDate(previousLocal.date)})`;
+      ? previousLocal.clockWithZone
+      : `${previousLocal.clockWithZone} (${formatServiceDate(previousLocal.date, locale)})`;
   const safeManageUrl = sanitizeUrl(input.manageUrl);
 
-  const subject = `Updated time: ${input.venueName} on ${serviceDateDisplay}`;
-  const safeVenue = escapeHtml(input.venueName);
-  const safeDate = escapeHtml(serviceDateDisplay);
+  const subject = copy.subject(input.venueName, serviceDateDisplay);
   const safeOld = escapeHtml(previousText);
-  const safeNew = escapeHtml(newLocal.displayWithZone);
-  const greeting = input.guestName ? `Hi ${escapeHtml(input.guestName)},` : "Hello,";
+  const safeNew = escapeHtml(newLocal.clockWithZone);
+  const body = copy.body({
+    venue: escapeHtml(input.venueName),
+    date: escapeHtml(serviceDateDisplay),
+    party: input.partySize,
+  });
 
   const manageSection = safeManageUrl
-    ? `<p><a href="${escapeHtml(safeManageUrl)}">View or manage your reservation</a></p>`
+    ? `<p><a href="${escapeHtml(safeManageUrl)}">${copy.manageLink}</a></p>`
     : "";
 
   const html = [
-    `<h1>Your reservation time has moved</h1>`,
-    `<p>${greeting}</p>`,
-    `<p>Your reservation at <strong>${safeVenue}</strong> for a party of ${input.partySize} on <strong>${safeDate}</strong> has moved as requested:</p>`,
-    `<p><strong>Previous time:</strong> ${safeOld}<br /><strong>New time:</strong> ${safeNew}</p>`,
-    `<p>An updated calendar invitation is attached.</p>`,
+    `<h1>${copy.heading}</h1>`,
+    `<p>${copy.hello(input.guestName ? escapeHtml(input.guestName) : null)}</p>`,
+    `<p>${body}</p>`,
+    `<p><strong>${copy.previousTime}</strong> ${safeOld}<br /><strong>${copy.newTime}</strong> ${safeNew}</p>`,
+    `<p>${copy.calendarAttached}</p>`,
     manageSection,
   ]
     .filter(Boolean)
     .join("\n");
 
-  const smsBase = `${input.venueName}: reservation moved for ${serviceDateDisplay} (party of ${input.partySize}) from ${previousText} to ${newLocal.displayWithZone}.`;
   // Never truncate the manage link.
-  const smsBody = safeManageUrl ? `${smsBase} Manage: ${safeManageUrl}` : smsBase;
+  const smsBody = guestSms(
+    copy.sms({
+      venue: input.venueName,
+      date: serviceDateDisplay,
+      party: input.partySize,
+      previous: previousText,
+      next: newLocal.clockWithZone,
+      url: safeManageUrl,
+    }),
+    locale
+  );
 
   const ical = generateBookingIcal(
     {
@@ -345,7 +364,9 @@ export function buildTimeUpgradeNoticeContent(input: {
       guestEmail: input.guestEmail,
       venueName: input.venueName,
       venueTimezone: input.venueTimezone,
+      venueAddress: input.venueAddress,
       sequence: calendarSequence(input.updatedAt),
+      locale: input.locale,
     },
     "REQUEST"
   );
@@ -355,8 +376,8 @@ export function buildTimeUpgradeNoticeContent(input: {
     html,
     smsBody,
     ical,
-    previousDisplay: previousLocal.displayWithZone,
-    newDisplay: newLocal.displayWithZone,
+    previousDisplay: previousLocal.clockWithZone,
+    newDisplay: newLocal.clockWithZone,
     serviceDateDisplay,
     manageUrl: safeManageUrl,
   };
@@ -549,6 +570,7 @@ export async function deliverTimeUpgradeNotice(
       reservationId: reservation.id,
       venueName: venue.name,
       venueTimezone: timezone,
+      venueAddress: venueAddressLine(venue.settings),
       serviceDate,
       previousStartTime: payload.previousStartTime ?? reservation.startTime.toISOString(),
       newStartTime: reservation.startTime.toISOString(),
@@ -558,6 +580,7 @@ export async function deliverTimeUpgradeNotice(
       guestEmail: reservation.guestEmail,
       updatedAt: reservation.updatedAt.toISOString(),
       manageUrl,
+      locale: reservation.locale,
     });
 
     // 6. Send pending channels with timeout and provider idempotency keys.
@@ -704,11 +727,12 @@ export function createPrismaTimeUpgradeNoticeDeps(input: {
               guestEmail: true,
               guestPhone: true,
               originHost: true,
+              locale: true,
               updatedAt: true,
               guest: { select: { communicationPreference: true } },
             },
           },
-          venue: { select: { id: true, name: true, ianaTimezone: true } },
+          venue: { select: { id: true, name: true, ianaTimezone: true, settings: true } },
         },
       });
       if (!row) return null;
@@ -740,6 +764,7 @@ export function createPrismaTimeUpgradeNoticeDeps(input: {
                 (row.reservation.guest
                   ?.communicationPreference as CommunicationPreference | null) ?? null,
               originHost: row.reservation.originHost,
+              locale: row.reservation.locale,
               updatedAt: row.reservation.updatedAt,
             }
           : null,

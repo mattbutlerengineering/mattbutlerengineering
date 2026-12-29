@@ -259,6 +259,73 @@ describe("describeGuestApiError (#14645)", () => {
     );
   });
 
+  describe("in the guest's language (#14783)", () => {
+    afterEach(() => localeRuntime.changeLocale("en-US"));
+
+    const coded = (code: string, detail: string) =>
+      new ApiClientError(
+        { type: "about:blank", title: "Bad Request", status: 400, detail, code },
+        "POST",
+        PATH
+      );
+
+    it.each([
+      ["es-MX", esMX.guestApiError],
+      ["fr-CA", frCA.guestApiError],
+    ] as const)("never shows the server's English in %s", async (locale, copy) => {
+      await localeRuntime.changeLocale(locale);
+      const taken = describeGuestApiError(apiError(409, "Time slot is no longer available"));
+      expect(taken.detail).toBe(copy.conflict);
+      expect(taken.raw).toContain("Time slot is no longer available");
+      expect(
+        describeGuestApiError(coded("INVALID_GUEST_PHONE", "Enter a valid phone number.")).detail
+      ).toBe(copy.invalidPhone);
+      expect(
+        describeGuestApiError(
+          coded("CONTACT_REQUIRED", "This venue requires an email address to book.")
+        ).detail
+      ).toBe(copy.contactRequired);
+      expect(
+        describeGuestApiError(
+          coded("MEMBER_CAP_REACHED", "This member has reached the weekly limit for early bookings")
+        ).detail
+      ).toBe(copy.memberCap);
+    });
+
+    const gate = (extra: object) =>
+      new ApiClientError(
+        {
+          type: "about:blank",
+          title: "Outside Availability",
+          status: 422,
+          detail: "The venue is closed at this time.",
+          code: "outside-availability",
+          ...extra,
+        },
+        "POST",
+        PATH
+      );
+
+    it("says the time is not available, and passes on the venue's own words", async () => {
+      await localeRuntime.changeLocale("es-MX");
+      expect(describeGuestApiError(gate({})).detail).toBe(esMX.guestApiError.timeUnavailable);
+      const wedding = { detail: "Cerrado por una boda", guestMessage: "Cerrado por una boda" };
+      expect(describeGuestApiError(gate(wedding)).detail).toBe("Cerrado por una boda");
+      expect(
+        describeGuestApiError(gate({ code: "soft-limit", detail: "This booking is late." })).detail
+      ).toBe(esMX.guestApiError.timeUnavailable);
+    });
+
+    it("keeps the server's exact reason in British English", async () => {
+      await localeRuntime.changeLocale("en-GB");
+      expect(
+        describeGuestApiError(
+          coded("CONTACT_REQUIRED", "This venue requires an email address to book.")
+        ).detail
+      ).toBe("This venue requires an email address to book.");
+    });
+  });
+
   // PaymentStep.tsx is payment code: it changes in a pull request of its own.
   it("is what every guest screen uses", () => {
     const sources = import.meta.glob<string>(

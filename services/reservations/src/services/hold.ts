@@ -8,7 +8,7 @@ import {
 import type { ReservationHold as PrismaHold } from "../generated/prisma/index.js";
 import { prisma } from "./database.js";
 import { availabilityService } from "./availability.js";
-import { estimateDuration, bookingWindow, venueLocalDateString } from "./slot-rules.js";
+import { bookingWindow, venueLocalDateString } from "./slot-rules.js";
 import { assertBookable } from "./assert-bookable.js";
 import { bookSlot } from "./book-slot.js";
 import { isTableInVenue, loadTableFitWithPricing } from "./table-venue.js";
@@ -135,7 +135,9 @@ export const holdService = {
       : undefined;
     if ((data.experienceId || data.acceptedDeparture) && !opening)
       return unavailable("Experience or departure time unavailable");
-    const duration = opening?.experience.durationMinutes ?? estimateDuration(partySize, settings);
+    const duration =
+      opening?.experience.durationMinutes ??
+      (await availabilityService.turnMinutes(venue, startTime, partySize, now));
     const endTime = new Date(startTime.getTime() + duration * 60 * 1000);
     const expiresAt = new Date(Date.now() + holdDuration * 60 * 1000);
 

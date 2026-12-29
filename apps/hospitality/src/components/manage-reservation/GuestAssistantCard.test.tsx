@@ -118,6 +118,15 @@ describe("GuestAssistantCard", () => {
     ).toBeNull();
   });
 
+  it("says when a connection has expired (#14660)", async () => {
+    listTokens.mockResolvedValue([{ ...activeItem, expiresAt: "2026-01-15T12:00:00.000Z" }]);
+    render(
+      <GuestAssistantCard token="manage-tok" ianaTimezone="America/New_York" currencyCode="USD" />
+    );
+    const row = await screen.findByTestId("guest-assistant-item-gat_1");
+    expect(within(row).getByText(/Expired Jan 15, 2026/)).toBeInTheDocument();
+  });
+
   it("lists active and revoked connections with prefix, scopes, last-used, and 1-tap revoke only on active", async () => {
     listTokens.mockResolvedValue([activeItem, revokedItem]);
 
@@ -163,7 +172,7 @@ describe("GuestAssistantCard", () => {
       target: { value: "6" },
     });
     fireEvent.change(screen.getByLabelText("Max deposit ($)"), {
-      target: { value: "50" },
+      target: { value: "12,50" },
     });
     fireEvent.change(screen.getByLabelText(/Expiration date/i), {
       target: { value: futureDateString(30) },
@@ -179,7 +188,7 @@ describe("GuestAssistantCard", () => {
     expect(calledBody).toMatchObject({
       label: "My ChatGPT",
       maxPartySize: 6,
-      maxDepositCents: 5000,
+      maxDepositCents: 1250,
       shareDietary: true,
       allowCancel: true,
     });

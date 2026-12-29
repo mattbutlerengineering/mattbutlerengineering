@@ -54,8 +54,11 @@ import {
 } from "./types.js";
 import { blockCoversDate, intervalStrictlyContains } from "./validate-config-v2.js";
 
-const hoursEffect = (services: readonly { name: string; opensAt: number; closesAt: number }[]) =>
-  formatHoursEffect(services, formatMinute);
+/** A layer's hours, as data and in words. */
+const hoursLayer = (services: readonly LayerServiceHours[]) => ({
+  effect: formatHoursEffect(services, formatMinute),
+  services: services.map(({ name, opensAt, closesAt }) => ({ name, opensAt, closesAt })),
+});
 
 /**
  * Pure V2 day resolver and 8-gate pipeline (ADR-041).
@@ -98,11 +101,17 @@ export interface BookingSnapshotV2 extends AvailabilitySnapshotV2 {
 
 export type LayerKindV2 = "weekly_schedule" | "date_exception" | "availability_block";
 
+export type LayerServiceHours = Pick<ResolvedService, "name" | "opensAt" | "closesAt">;
+
 export interface LayerV2 {
   kind: LayerKindV2;
   id: string;
   label: string;
   effect: string;
+  /** The schedule or service `label` names, for a screen that writes its own words. */
+  subject?: string;
+  /** The hours `effect` lists, when it lists hours. */
+  services?: readonly LayerServiceHours[];
   removalResult?: ResolvedDaySummaryV2;
 }
 
@@ -420,15 +429,12 @@ function buildBlockTableJoinMap(
   return map;
 }
 
-function blockLabel(
-  block: ExpandedAvailabilityBlock,
-  venueServices: ReadonlyMap<string, VenueService>
-): string {
+function blockLabel(block: ExpandedAvailabilityBlock, service: string | undefined): string {
   switch (block.targetKind) {
     case "venue":
       return block.source === "tonight" ? "Tonight venue block" : "Closed";
     case "service":
-      return `${venueServices.get(block.venueServiceId)?.name ?? "Service"} closed`;
+      return `${service ?? "Service"} closed`;
     case "channel":
       return `${block.channels.join(", ")} booking closed`;
     case "section":
@@ -614,32 +620,46 @@ function resolveIndexedV2(
       kind: "weekly_schedule",
       id: indexed.defaultSchedule.id,
       label: indexed.defaultSchedule.name,
-      effect: hoursEffect(hoursOf(defServices)),
+      subject: indexed.defaultSchedule.name,
+      ...hoursLayer(hoursOf(defServices)),
     });
   }
   if (excRes.winningException) {
     const e = excRes.winningException;
+    const borrowed =
+      e.kind === "use_schedule" ? indexed.liveSchedules.get(e.scheduleId)?.name : undefined;
     const label =
       e.kind === "closed"
         ? "Closed"
         : e.kind === "use_schedule"
-          ? `Use ${indexed.liveSchedules.get(e.scheduleId)?.name ?? "Schedule"}`
+          ? `Use ${borrowed ?? "Schedule"}`
           : e.pacingCap != null && e.services == null
             ? "Tonight pacing"
             : "Different hours";
-    const effect =
+    const outcome =
       e.kind === "closed"
-        ? "All day"
+        ? { effect: "All day" }
         : e.kind === "different_hours" && e.pacingCap != null && e.services == null
-          ? `Pacing ${e.pacingCap} ${e.pacingCap === 1 ? "cover" : "covers"}`
-          : hoursEffect(hoursOf(excRes.services));
-    layers.push({ kind: "date_exception", id: e.id, label, effect });
+          ? { effect: `Pacing ${e.pacingCap} ${e.pacingCap === 1 ? "cover" : "covers"}` }
+          : hoursLayer(hoursOf(excRes.services));
+    layers.push({
+      kind: "date_exception",
+      id: e.id,
+      label,
+      ...(borrowed === undefined ? {} : { subject: borrowed }),
+      ...outcome,
+    });
   }
   for (const block of [...activeNonTonight, ...activeTonight]) {
+    const service =
+      block.targetKind === "service"
+        ? indexed.liveVenueServices.get(block.venueServiceId)?.name
+        : undefined;
     layers.push({
       kind: "availability_block",
       id: block.id,
-      label: blockLabel(block, indexed.liveVenueServices),
+      label: blockLabel(block, service),
+      ...(service === undefined ? {} : { subject: service }),
       effect: blockEffect(block),
     });
   }
@@ -742,6 +762,19 @@ export function owningServiceDateV2(
   start: Date
 ): ServiceDate | undefined {
   return owningServiceDayV2(snapshot, start)?.serviceDate;
+}
+
+/** How long a party starting at `start` stays, by the turn times of the service it falls in. */
+export function turnMinutesAtV2(
+  snapshot: AvailabilitySnapshotV2 & Pick<BookingSnapshotV2, "settings">,
+  start: Date,
+  partySize: number
+): number {
+  const owner = owningServiceDayV2(snapshot, start);
+  const service = owner
+    ? resolveDaySummaryV2(snapshot, owner.serviceDate).services.find(containing(owner.minute))
+    : undefined;
+  return estimateDurationForService(partySize, snapshot.settings, service);
 }
 
 const EMPTY_BLOCKED_V2: ReadonlySet<string> = new Set();

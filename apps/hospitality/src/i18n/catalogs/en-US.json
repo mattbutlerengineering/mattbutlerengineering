@@ -1,5 +1,7 @@
 {
   "guestBot": {
+    "tooFast": "Wait a moment, then ask again.",
+    "dailyLimit": "The chat has reached today’s limit. Contact the venue, or try again later.",
     "ask": "Ask the venue",
     "title": "Concierge",
     "placeholder": "Ask about tables or menu…",
@@ -1043,7 +1045,9 @@
     "welcomeNamed": "Welcome back, {{name}}",
     "loadFailed": "Couldn't load the dashboard.",
     "lapsingLoadFailed": "Couldn't load lapsing guests.",
+    "depositsLoadFailed": "Couldn't load deposits.",
     "winBackFailed": "Couldn't send the win-back message.",
+    "winBackGuestBooked": "This guest already has an upcoming booking.",
     "winBackUnconfirmed": "Couldn't confirm the win-back message.",
     "winBackUnconfirmedDetail": "It may or may not have reached the guest. If it did, sending again is blocked for a week.",
     "actions": {
@@ -1295,8 +1299,11 @@
       }
     },
     "cancel": {
+      "feeUnknown": "We couldn't check the cancellation terms. Cancelling may cost you part or all of your deposit.",
       "title": "Cancel Reservation",
       "intro": "Cancelling reservation for <guest/>",
+      "eventTable": "This table is part of an event. Any deposit stays with the event while it has other tables, and is settled when its last table is cancelled.",
+      "eventDeposit": "The event's deposit: {{amount}}.",
       "reasonLabel": "Reason",
       "reasons": {
         "guestCancelled": "Guest Cancelled",
@@ -1402,9 +1409,16 @@
   },
   "errorBanner": {
     "retry": "Retry",
-    "showDetails": "Show details"
+    "showDetails": "Show details",
+    "refreshFailedTitle": "Couldn't refresh",
+    "refreshFailed": "What you see may be out of date."
   },
   "guestApiError": {
+    "cancelConflict": "We couldn’t cancel your booking just now. Reload the page, and if it is still there try again in a few minutes.",
+    "memberCap": "You’ve made as many early bookings as you can for now. Try again in a few days, or contact the venue.",
+    "contactRequired": "This venue needs an email address or phone number. Check your details, then try again.",
+    "invalidPhone": "Enter a valid phone number.",
+    "timeUnavailable": "This time isn’t available. Choose another time.",
     "network": "We couldn’t connect. Check your internet connection, then try again.",
     "timeout": "That took too long. Try again.",
     "serverError": "Something went wrong on our side. Try again in a moment.",
@@ -1453,15 +1467,18 @@
       "cancelled": "Cancelled"
     },
     "filter": {
-      "all": "All",
+      "all": "All statuses",
       "CONFIRMED": "Confirmed",
       "PENDING": "Pending",
-      "CANCELLED": "Cancelled"
+      "CANCELLED": "Cancelled",
+      "NO_SHOW": "No-show",
+      "COMPLETED": "Completed"
     },
     "search": {
       "label": "Search by name, email or phone",
       "placeholder": "Name, email or phone..."
     },
+    "filterStatus": "Filter by status",
     "filterDate": "Filter by date",
     "newReservation": "New reservation",
     "loadFailed": "Couldn't load reservations.",
@@ -1478,7 +1495,9 @@
         "all": "No reservations found for {{date}}.",
         "CONFIRMED": "No confirmed reservations found for {{date}}.",
         "PENDING": "No pending reservations found for {{date}}.",
-        "CANCELLED": "No cancelled reservations found for {{date}}."
+        "CANCELLED": "No cancelled reservations found for {{date}}.",
+        "NO_SHOW": "No no-shows for {{date}}.",
+        "COMPLETED": "No completed reservations found for {{date}}."
       }
     },
     "col": {
@@ -1570,7 +1589,7 @@
       "limit": {
         "after_last_seating": "after last seating",
         "pacing": "over the pacing limit",
-        "party_size": "over the maximum party size"
+        "party_size": "outside the party sizes taken at this time"
       },
       "hardHeading": "Can't book: {{message}}",
       "pickAnotherTime": "Pick another time",
@@ -1746,7 +1765,12 @@
       "previousAria": "Previous page",
       "next": "Next",
       "nextAria": "Next page",
-      "page": "Page {{page}} of {{total}}"
+      "page": "Page {{page}} of {{total}}",
+      "pageOnly": "Page {{page}}"
+    },
+    "alreadyOnFile": {
+      "description": "This email or phone is {{name}}'s, so nothing was saved. Open their profile, or use a different email or phone.",
+      "openProfile": "Open profile"
     },
     "addDialog": {
       "title": "Add Guest",
@@ -1945,6 +1969,9 @@
       "tryDifferent": "Try a different date or party size.",
       "joinWaitlist": "Join Waitlist",
       "notifyMe": "Notify me if a table opens",
+      "closedDefault": "Closed on this date.",
+      "pausedDefault": "Not taking reservations right now.",
+      "pausedCallDefault": "Online booking is paused right now.",
       "closedHeading": "Closed on {{date}}",
       "seeOtherDates": "See other dates",
       "pausedHeading": "Online booking is paused right now",
@@ -2054,7 +2081,11 @@
       "title": "Add to Calendar",
       "downloadIcs": "Download .ics",
       "google": "Google Calendar",
-      "outlook": "Outlook"
+      "outlook": "Outlook",
+      "entryTitle": "{{venue}} Reservation",
+      "entryParty_one": "Party of {{count}}.",
+      "entryParty_other": "Party of {{count}}.",
+      "entryManage": "Cancel or modify: {{url}}"
     },
     "timeWaitlist": {
       "heading": "Join the waitlist",
@@ -2295,6 +2326,8 @@
     "expiredDescription": "Reservation links stop working after a while. Contact the restaurant and they will help you with your reservation.",
     "invalidHeading": "This link can't be used",
     "invalidDescription": "It may have already been used or copied incompletely. Open the link in your latest confirmation email, or contact the restaurant.",
+    "staleTitle": "Couldn't refresh your reservation",
+    "staleBody": "Some details below may be out of date. Check your connection and try again.",
     "errorHeading": "Something went wrong",
     "errorDescription": "We couldn't load your reservation. Check your connection and try again.",
     "fallbackTitle": "Your reservation",
@@ -2341,6 +2374,7 @@
         "SLOT_UNAVAILABLE": "That time was just taken. Your original booking is unchanged — please pick another time.",
         "HOLD_EXPIRED": "Your hold expired. Your original booking is unchanged — please pick a time again.",
         "PARTY_SIZE_DEPOSIT_HELD": "This booking has a deposit, so the party size can't be changed online. Please contact the venue.",
+        "DEPOSIT_WOULD_EXPIRE": "The deposit on your card would run out before this date, so you can't move the booking there online. Please contact the venue, or cancel and book again.",
         "MODIFICATION_CUTOFF": "It's too close to your booking time to change it online. Please contact the venue.",
         "PARTY_SIZE_CHANGE_TOO_LARGE": "That party size change is too large to make online. Please contact the venue.",
         "UNKNOWN": "We couldn't change your booking. Your original booking is unchanged — please try again."
@@ -2455,6 +2489,7 @@
         "lastUsed": "Last used {{date}}",
         "neverUsed": "Never used",
         "expires": "Expires {{date}}",
+        "expired": "Expired {{date}}",
         "neverExpires": "No expiration",
         "revoke": "Revoke",
         "revokeNamed": "Revoke {{label}}",
@@ -2529,7 +2564,10 @@
     "declineNoteLabel": "Note for the venue (optional)",
     "declineNotePlaceholder": "Let the venue know if you need a different time, date, or setup…",
     "declineCancel": "Cancel",
-    "declineConfirm": "Send response",
+    "declineConfirm": "Decline proposal",
+    "requestChanges": "Request changes",
+    "changesRequestedHeading": "Changes requested",
+    "changesRequestedDescription": "The venue has your request and can send you a revised proposal. It comes with a new link; this one is closed.",
     "declining": "Sending…",
     "summaryVenue": "Venue",
     "summaryDate": "Date",
@@ -2659,6 +2697,7 @@
     "guestDocumentTitle": "Page not found - {{brand}}"
   },
   "chat": {
+    "deleteFailed": "Chat not deleted.",
     "title": "Chat",
     "welcome": {
       "title": "How can I help tonight?",
@@ -4702,6 +4741,7 @@
       "after_latest_date": "Too far ahead: guests can book up to {{latest}}.",
       "no_free_table": "Every suitable table is booked. Tables that seat this party: {{tables}}.",
       "party_size": "A party of {{partySize}} is over the online limit of {{maxPartySize}}.",
+      "party_size_min": "A party of {{partySize}} is too small: {{service}} takes parties of {{minPartySize}} or more.",
       "pacing": {
         "venue": "Pacing: {{covers}} of {{limit}} covers already booked at {{time}}, so a party of {{partySize}} would go over.",
         "service": "{{service}} pacing: {{covers}} of {{limit}} covers already booked at {{time}}, so a party of {{partySize}} would go over."
@@ -4798,7 +4838,7 @@
       "too_far": "it is further ahead than guests can book",
       "closed": "the venue is closed that day",
       "channel_not_offered": "no service takes this channel",
-      "party_size": "the party is larger than the maximum",
+      "party_size": "the party is smaller or larger than allowed",
       "outside_service": "the time is outside service hours or off the seating grid",
       "after_last_seating": "it is after the last seating",
       "blocked": "a closure covers this time",
@@ -4817,6 +4857,7 @@
       "services": "Services that day",
       "serviceName": "Service",
       "partySize": "Party size",
+      "minPartySize": "Smallest party",
       "maxPartySize": "Largest party",
       "minute": "Time",
       "opensAt": "Opens",
@@ -5411,7 +5452,8 @@
         "expired": "Expired",
         "cancelled": "Cancelled"
       }
-    }
+    },
+    "noComment": "No comment left"
   },
   "night": {
     "title": "The night in numbers",
@@ -5539,14 +5581,6 @@
       "title": "Appearance",
       "description": "Control how the application looks and feels."
     },
-    "notifications": {
-      "title": "Notifications",
-      "description": "Choose which updates you want to receive.",
-      "email": "Email notifications",
-      "emailHint": "Receive important updates and alerts via email",
-      "marketing": "Marketing emails",
-      "marketingHint": "Receive news, updates, and promotional content"
-    },
     "venue": {
       "title": "Venue",
       "description": "Manage the days and times your venue is open for reservations."
@@ -5597,7 +5631,7 @@
       "confirmationLabel": "Send confirmation emails",
       "confirmationHint": "Emails a confirmation with a calendar invite when a guest books online, rebooks, or changes their reservation time.",
       "reminderLabel": "Send reminder emails",
-      "reminderHint": "Bookings made in your booking widget or by staff don't get reminders yet. A guest who changes their booking time can get them 24 hours and 2 hours before. Reminders need an email address, so phone-only guests get none. This switch affects email only, not text reminders.",
+      "reminderHint": "Guests who book in your booking widget get a reminder 24 hours and 2 hours before. Bookings made by staff don't get them yet, unless the guest changes the time themselves. Reminders need an email address, so phone-only guests get none. This switch affects email only, not text reminders.",
       "saved": "Guest email settings saved.",
       "postVisitLabel": "Send post-visit feedback emails",
       "postVisitHint": "Thanks guests and asks for private feedback after you mark their reservation completed. Guests need an email address, and those who opted out of marketing email get none.",
@@ -5674,7 +5708,7 @@
       "region": "State or province",
       "postalCode": "Postal code",
       "country": "Country",
-      "countryHint": "Two-letter country code, e.g. US",
+      "countryHint": "Two-letter country code, e.g. US. Guest phone numbers without a country code are saved with this country’s.",
       "save": "Save profile",
       "saving": "Saving…",
       "saved": "Venue profile saved",
@@ -5715,6 +5749,7 @@
       "lastUsed": "Last used {{date}}",
       "neverUsed": "Never used",
       "expires": "Expires {{date}}",
+      "expired": "Expired {{date}}",
       "neverExpires": "Never expires",
       "revoke": "Revoke",
       "revokeNamed": "Revoke {{name}}",
@@ -5795,6 +5830,7 @@
       "saved": "Remedy policy saved."
     },
     "autonomy": {
+      "loadError": "Couldn't load assistant permissions",
       "title": "Assistant autonomy",
       "description": "Choose how far the chat assistant can go for each kind of task at this venue.",
       "autonomousDisabledReason": "Autonomous execution is not enabled yet.",
@@ -5983,6 +6019,9 @@
       "dragAria": "Drag {{name}} to reorder",
       "soldOut": "Sold out",
       "soldOutAria": "{{name}} sold out",
+      "hidden": "Hidden from guests",
+      "show": "Show to guests",
+      "showAria": "Show to guests: {{name}}",
       "announceSoldOut": "{{name}} marked sold out.",
       "announceAvailable": "{{name}} is available again.",
       "announceMoved": "{{name}} moved to position {{position}} of {{count}}.",
@@ -6514,6 +6553,7 @@
       "NEW": "New",
       "PROPOSED": "Proposed",
       "ACCEPTED": "Accepted",
+      "CHANGES_REQUESTED": "Changes requested",
       "DECLINED": "Declined",
       "EXPIRED": "Expired"
     },
@@ -6522,6 +6562,8 @@
       "partySize_other": "Party of {{count}}"
     },
     "empty": {
+      "filteredHeading": "No requests with this status",
+      "filteredDescription": "Choose All to see every request.",
       "heading": "No event requests yet",
       "description": "An event request is a guest asking for a table for a party larger than your booking maximum. When one arrives it shows up here, and you are notified."
     },
@@ -6591,6 +6633,7 @@
         "DRAFT": "Draft",
         "SENT": "Sent",
         "ACCEPTED": "Accepted",
+        "CHANGES_REQUESTED": "Changes requested",
         "DECLINED": "Declined",
         "EXPIRED": "Expired"
       },
@@ -6638,11 +6681,13 @@
     "memberBooking": "Member booking",
     "eventRequestFailed": "Couldn't send your request",
     "bookingConfirmFailed": "Couldn't confirm your booking",
+    "tableHoldFailed": "Couldn't hold that table",
     "timesLoadFailed": "Couldn't get times",
     "waitlistJoinFailed": "Couldn't join the waitlist",
     "guestSaveFailed": "Couldn't save the guest",
     "regularsUpdateFailed": "Regulars club not updated",
     "regularsLoadFailed": "Couldn't load the regulars club",
+    "tablesLoadFailed": "Couldn't load tables",
     "proposalShort": "Fewer seats than guests",
     "proposalNotEmailed": "Guest not emailed",
     "proposalLinkFailed": "Couldn't create the proposal",
@@ -6696,7 +6741,7 @@
       "noTableFits": "No table fits a party of {{size}}.",
       "notAFit": "That table can't take {{name}}, party of {{size}}. Pick a highlighted table.",
       "notATable": "Drop {{name}} on a highlighted table to seat them.",
-      "taken": "{{table}} was just taken.",
+      "taken": "{{table}} was just taken. Pick another table.",
       "alreadySeated": "{{name}} was already seated on another device.",
       "failed": "{{name}} was not seated. Try again.",
       "drag": "Drag {{name}} onto a table"
@@ -6772,6 +6817,7 @@
     "runnerUp": "Runner-up",
     "selectAria": "{{rank}}: {{table}} — {{reason}}",
     "reason": {
+      "bookedTable": "Booked table",
       "usualTable": "Guest's usual table",
       "matchesPreference": "Matches {{preference}} preference",
       "preferredSection": "In preferred section",
@@ -6820,6 +6866,8 @@
     "tableNotFound": "Table {{table}} wasn't found. Check Floor plans or type its exact name or number.",
     "tableAmbiguous": "More than one table matches {{table}}. Type its exact name or number, or check Floor plans.",
     "item86Status": "Marked {{item}} sold out.",
+    "item86MenusStatus_one": "Marked {{item}} sold out on {{count}} menu.",
+    "item86MenusStatus_other": "Marked {{item}} sold out on {{count}} menus.",
     "itemNotFound": "{{item}} wasn't found on your menus. Check Menus or type the exact item name.",
     "itemHidden": "{{item}} is hidden on Menus and wasn't changed. Unhide it on Menus first if you want to mark it sold out.",
     "itemAmbiguous": "More than one menu item matches {{item}}. Update the right one on Menus.",
@@ -7205,6 +7253,26 @@
       "filteredDescription": "Try expanding the date range or clearing your filters.",
       "moreHeading": "Nothing found yet",
       "moreDescription": "Older activity has not been searched. Load older activity to keep looking."
+    },
+    "summary": {
+      "created": "Reservation created",
+      "cancelled": "Reservation cancelled",
+      "noShow": "Marked no-show",
+      "updated": "Reservation updated",
+      "moved": "Reservation moved",
+      "movedTo": "Reservation moved to {{table}}",
+      "status": "Reservation status: {{from}} → {{to}}",
+      "statusChanged": "Reservation status changed",
+      "deposit": "Deposit: {{from}} → {{to}}",
+      "depositUpdated": "Deposit updated",
+      "runningLate": "Guest is running late",
+      "runningLateBy": "Guest is running {{minutes}} min late",
+      "arrived": "Guest says they have arrived",
+      "guestUpdate": "Guest sent an update",
+      "refused": "Reservation change refused",
+      "party": "Party of {{size}}",
+      "table": "{{table}}: {{from}} → {{to}}",
+      "unnamedTable": "Table"
     }
   }
 }

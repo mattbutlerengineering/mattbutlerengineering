@@ -14,6 +14,8 @@ vi.mock("../services/database.js", async () => {
       venue: { findUnique: vi.fn() },
       table: { findUnique: vi.fn() },
       guest: { findFirst: vi.fn() },
+      // Gone from the list by the time the host taps Seat.
+      waitlistEntry: { findFirst: vi.fn().mockResolvedValue(null) },
       reservation: {
         findUnique: vi.fn(),
         count: vi.fn(),
@@ -43,7 +45,11 @@ vi.mock("../services/current-service-day.js", () => ({
   currentServiceDay: vi.fn().mockResolvedValue("2026-05-05"),
 }));
 vi.mock("../services/availability.js", () => ({
-  availabilityService: { fetchConflictData: vi.fn(), findBestTable: vi.fn() },
+  availabilityService: {
+    fetchConflictData: vi.fn(),
+    findBestTable: vi.fn(),
+    turnMinutes: vi.fn().mockResolvedValue(90),
+  },
 }));
 vi.mock("../services/guest-reliability.js", async (importOriginal) => ({
   ...(await importOriginal<object>()),
@@ -262,7 +268,7 @@ describe("POST /api/v1/reservations/walk-in", () => {
   });
 
   it.each([
-    ["CONFLICT", "overlap", "Table is not available"],
+    ["CONFLICT", "overlap", "This table is not available for that long. Pick another table."],
     ["PACING_EXCEEDED", "Pacing limit reached", "Pacing limit reached"],
   ])("409 for a %s pre-check", async (code, message, detail) => {
     precheckRefuses(code, message);
@@ -273,7 +279,11 @@ describe("POST /api/v1/reservations/walk-in", () => {
     slotRefuses({ code: "CONFLICT", message: "overlap" });
     expect(await walkIn()).toEqual({
       status: 409,
-      body: problem(409, "Conflict", "Table is not available"),
+      body: problem(
+        409,
+        "Conflict",
+        "This table is not available for that long. Pick another table."
+      ),
     });
   });
 
@@ -615,11 +625,11 @@ describe("POST /public/v1/venues/:slug/holds/:holdId/confirm", () => {
     ["expired", 410, "Hold Expired", EXPIRED],
     ["conflict", 409, "Conflict", TAKEN],
     ["memberRequired", 403, "Member Link Required", MEMBER_REQUIRED],
-    ["memberCap", 422, "Early Booking Limit Reached", MEMBER_CAP],
+    ["memberCap", 422, "Early Booking Limit Reached", MEMBER_CAP, { code: "MEMBER_CAP_REACHED" }],
     ["memberSuspended", 403, "Early Booking Paused", MEMBER_SUSPENDED],
-  ] as const)("%s", async (name, status, title, detail) => {
+  ] as const)("%s", async (name, status, title, detail, extra: object = {}) => {
     CONFIRM_REFUSALS[name]();
-    expect(await confirm()).toEqual({ status, body: problem(status, title, detail) });
+    expect(await confirm()).toEqual({ status, body: problem(status, title, detail, extra) });
   });
 
   it("422 for a gate rejection", async () => {

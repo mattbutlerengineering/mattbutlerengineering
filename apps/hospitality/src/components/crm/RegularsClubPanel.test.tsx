@@ -72,6 +72,21 @@ describe("RegularsClubPanel", () => {
     expect(screen.queryByRole("button", { name: "Revoke Bob" })).not.toBeInTheDocument();
   });
 
+  it("offers a retry for a failed load and does not say there are no members (#14665)", async () => {
+    const refetch = vi.fn();
+    mockUseMembers.mockReturnValue({
+      data: undefined,
+      isLoading: false,
+      error: new Error("boom"),
+      refetch,
+    });
+    render(<RegularsClubPanel />, { wrapper: ToastProvider });
+
+    expect(screen.queryByText("No members yet. Invite a regular above.")).not.toBeInTheDocument();
+    await userEvent.setup().click(screen.getByRole("button", { name: "Retry" }));
+    expect(refetch).toHaveBeenCalled();
+  });
+
   it("invites by email and confirms", async () => {
     mockInvite.mockResolvedValue(member());
     const user = userEvent.setup();

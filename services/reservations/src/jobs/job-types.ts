@@ -51,13 +51,16 @@ export function jobOptionsFor(
 // mis-enqueued job still fails loudly (retried, then failed) instead of
 // silently vanishing.
 
-export type BigTableEmailKind = "confirmation" | "accepted" | "declined" | "request-declined";
+export type BigTableEmailKind =
+  "confirmation" | "accepted" | "declined" | "changes-requested" | "request-declined";
 
 /** One Big Table email (#13980). `id` is the proposal, or the request for `request-declined`. */
 export interface BigTableEmailPayload {
   emailKind: BigTableEmailKind;
   venueId: string;
   id: string;
+  /** Tells apart repeats of a kind that can happen again for one id (`changes-requested`). */
+  round?: string;
 }
 
 export interface ReminderPayload {

@@ -1,7 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { identityOf } from "../resource-identity/registry.js";
 import { ERROR_COPY } from "../lib/describe-api-error.js";
-import { render, screen, fireEvent, waitFor, within } from "@testing-library/react";
+import { act, render, screen, fireEvent, waitFor, within } from "@testing-library/react";
+import { ApiClientError } from "@mbe/api-client";
 import React from "react";
 import { Link, MemoryRouter, Route, Routes } from "react-router";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -77,6 +78,9 @@ vi.mock("../components/floor-plan/WallsPanel.js", () => ({
         }
       >
         Stub add wall
+      </button>
+      <button type="button" onClick={() => onChange(walls.slice(0, -1))}>
+        Stub remove last wall
       </button>
     </div>
   ),
@@ -467,17 +471,18 @@ const TABLE_B: Table = {
   updatedAt: "2025-01-01T00:00:00Z",
 };
 
-function createWrapper() {
-  const queryClient = new QueryClient({
+function createWrapper(
+  queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
-  });
+  })
+) {
   return function Wrapper({ children }: { children: React.ReactNode }) {
     return React.createElement(QueryClientProvider, { client: queryClient }, children);
   };
 }
 
-function renderPage(id = "fp-1", search = "") {
-  const Wrapper = createWrapper();
+function renderPage(id = "fp-1", search = "", queryClient?: QueryClient) {
+  const Wrapper = createWrapper(queryClient);
   return render(
     <Wrapper>
       <MemoryRouter initialEntries={[`/availability/floor-plans/${id}${search}`]}>
@@ -581,8 +586,33 @@ describe("FloorPlanEditorPage", () => {
 
       await waitFor(() => {
         expect(screen.getByTestId("error-retry-banner")).toBeDefined();
-        expect(screen.getByText("Network error")).toBeDefined();
+        expect(screen.getByText(ERROR_COPY.unknown.detail)).toBeDefined();
+        expect(screen.queryByText("Network error")).toBeNull();
       });
+    });
+
+    it("keeps the plan on screen when a refresh fails, but not once it is gone (#14654)", async () => {
+      const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+      mockGetById.mockResolvedValue({ ...FLOOR_PLAN, tables: [TABLE_A] });
+      renderPage("fp-1", "", queryClient);
+      await waitFor(() => expect(screen.getByText("A1")).toBeDefined());
+
+      mockGetById.mockRejectedValue(new Error("offline"));
+      await act(() => queryClient.invalidateQueries());
+      await waitFor(() => expect(screen.getByTestId("error-retry-banner")).toBeDefined());
+      expect(screen.getByText("A1")).toBeDefined();
+      // In the app's words, not the raw error.
+      expect(screen.queryByText("offline")).toBeNull();
+
+      mockGetById.mockRejectedValue(
+        new ApiClientError(
+          { type: "about:blank", title: "Not Found", status: 404, detail: "x" },
+          "GET",
+          "/x"
+        )
+      );
+      await act(() => queryClient.invalidateQueries());
+      await waitFor(() => expect(screen.queryByText("A1")).toBeNull());
     });
 
     it("retries fetch when retry button is clicked", async () => {
@@ -603,7 +633,13 @@ describe("FloorPlanEditorPage", () => {
     });
 
     it("shows floor plan not found when floor plan is null", async () => {
-      mockGetById.mockRejectedValue(new Error("Floor plan not found"));
+      mockGetById.mockRejectedValue(
+        new ApiClientError(
+          { type: "about:blank", title: "Not Found", status: 404, detail: "no row" },
+          "GET",
+          "/x"
+        )
+      );
       renderPage();
 
       await waitFor(() => {
@@ -788,6 +824,112 @@ describe("FloorPlanEditorPage", () => {
           gridSize: 20,
           walls: [existing, expect.objectContaining({ id: "wall-9" })],
         },
+      });
+    });
+
+    describe("walls already saved (#14886)", () => {
+      const wall = (id: string) => ({ id, x1: 0, y1: 0, x2: 50, y2: 0, thickness: 8 });
+      const added = { id: "wall-9", x1: 0, y1: 0, x2: 100, y2: 0, thickness: 8 };
+      const planWith = (...walls: object[]) => ({
+        ...FLOOR_PLAN,
+        layoutJson: { width: 800, height: 600, walls },
+        tables: [],
+      });
+      const wallCount = () => screen.getByTestId("wall-count").textContent;
+
+      const openAndAddWall = async (plan: object = {}) => {
+        const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+        mockGetById.mockResolvedValue({ ...planWith(wall("a")), ...plan });
+        renderPage("fp-1", "", queryClient);
+        await waitFor(() => expect(wallCount()).toBe("1"));
+        fireEvent.click(screen.getByText("Stub add wall"));
+        return queryClient;
+      };
+
+      it("shows a colleague's later walls instead of offering to save the old ones", async () => {
+        const queryClient = await openAndAddWall();
+        mockUpdate.mockResolvedValue(FLOOR_PLAN);
+        mockGetById.mockResolvedValue(planWith(wall("a"), added));
+        fireEvent.click(screen.getByText("Save Changes"));
+        await waitFor(() => expect(screen.getByText("Saved")).toBeDefined());
+
+        mockGetById.mockResolvedValue(planWith(wall("a"), added, wall("c"), wall("d")));
+        await act(() => queryClient.invalidateQueries());
+
+        await waitFor(() => expect(wallCount()).toBe("4"));
+        expect(screen.getByText("Saved")).toBeDefined();
+      });
+
+      it("follows a colleague's walls after an edit that was put back by hand", async () => {
+        const queryClient = await openAndAddWall();
+        fireEvent.click(screen.getByText("Stub remove last wall"));
+        expect(wallCount()).toBe("1");
+
+        mockGetById.mockResolvedValue(planWith(wall("a"), wall("c"), wall("d")));
+        await act(() => queryClient.invalidateQueries());
+
+        await waitFor(() => expect(wallCount()).toBe("3"));
+        expect(screen.getByText("Saved")).toBeDefined();
+      });
+
+      it("keeps a wall removed again while the save was on its way", async () => {
+        await openAndAddWall();
+        let finish = (_plan: unknown) => {};
+        mockUpdate.mockReturnValue(new Promise((resolve) => (finish = resolve)));
+        mockGetById.mockReturnValue(new Promise(() => {}));
+        fireEvent.click(screen.getByText("Save Changes"));
+        await waitFor(() => expect(mockUpdate).toHaveBeenCalledTimes(1));
+        fireEvent.click(screen.getByText("Stub remove last wall"));
+
+        await act(async () => finish(FLOOR_PLAN));
+
+        await waitFor(() => expect(screen.getByText("Save Changes")).toBeDefined());
+        expect(wallCount()).toBe("1");
+      });
+
+      it("does not call a wall removed during the table save saved", async () => {
+        await openAndAddWall({ tables: [TABLE_A] });
+        let finishTables = () => {};
+        mockBulkUpdatePositions.mockReturnValue(
+          new Promise<void>((resolve) => (finishTables = resolve))
+        );
+        mockUpdate.mockResolvedValue(FLOOR_PLAN);
+        mockGetById.mockReturnValue(new Promise(() => {}));
+        fireEvent.click(screen.getByTestId("canvas-table-table-a"));
+        fireEvent.click(screen.getByText("Save Changes"));
+        await waitFor(() => expect(mockBulkUpdatePositions).toHaveBeenCalled());
+        fireEvent.click(screen.getByText("Stub remove last wall"));
+
+        await act(async () => finishTables());
+
+        await waitFor(() => expect(mockUpdate).toHaveBeenCalled());
+        await waitFor(() => expect(screen.getByText("Save Changes")).toBeDefined());
+        expect(wallCount()).toBe("1");
+      });
+
+      it("keeps the saved walls on screen while the plan is read again", async () => {
+        await openAndAddWall();
+        mockUpdate.mockResolvedValue(FLOOR_PLAN);
+        mockGetById.mockReturnValue(new Promise(() => {}));
+        fireEvent.click(screen.getByText("Save Changes"));
+
+        await waitFor(() => expect(screen.getByText("Saved")).toBeDefined());
+        expect(wallCount()).toBe("2");
+      });
+
+      it("keeps a wall added while the save was on its way", async () => {
+        await openAndAddWall();
+        let finish = (_plan: unknown) => {};
+        mockUpdate.mockReturnValue(new Promise((resolve) => (finish = resolve)));
+        mockGetById.mockReturnValue(new Promise(() => {}));
+        fireEvent.click(screen.getByText("Save Changes"));
+        await waitFor(() => expect(mockUpdate).toHaveBeenCalledTimes(1));
+        fireEvent.click(screen.getByText("Stub add wall"));
+
+        await act(async () => finish(FLOOR_PLAN));
+
+        await waitFor(() => expect(screen.getByText("Save Changes")).toBeDefined());
+        expect(wallCount()).toBe("3");
       });
     });
 
@@ -1389,9 +1531,10 @@ describe("FloorPlanEditorPage", () => {
       fireEvent.click(button); // mocked canvas moves the table to (200, 300)
     }
 
-    it("a failed save rolls back to the last saved positions", async () => {
+    it("a failed save keeps the moves, and Retry sends them again (#14884)", async () => {
       mockGetById.mockResolvedValue({ ...FLOOR_PLAN, tables: [TABLE_A] });
-      mockBulkUpdatePositions.mockRejectedValue(new Error("Connection refused"));
+      mockBulkUpdatePositions.mockRejectedValueOnce(new Error("Connection refused"));
+      mockBulkUpdatePositions.mockResolvedValueOnce(undefined);
       renderPage();
 
       await selectAndMove("table-a");
@@ -1400,7 +1543,37 @@ describe("FloorPlanEditorPage", () => {
       fireEvent.click(await screen.findByText("Save Changes"));
       await screen.findByText(ERROR_COPY.unknown.detail);
 
-      expect(positionOf(100, 200)).toBeDefined();
+      expect(positionOf(200, 300)).toBeDefined();
+      expect(screen.getByText("Save Changes")).toBeDefined();
+
+      fireEvent.click(screen.getByText("Retry"));
+      await waitFor(() => expect(mockBulkUpdatePositions).toHaveBeenCalledTimes(2));
+      expect(mockBulkUpdatePositions.mock.calls[1]).toEqual(mockBulkUpdatePositions.mock.calls[0]);
+      await waitFor(() => expect(screen.queryByText(ERROR_COPY.unknown.detail)).toBeNull());
+    });
+
+    it("Retry sends only the surviving moves when a colleague deleted a moved table (#14884)", async () => {
+      mockGetById.mockResolvedValue({ ...FLOOR_PLAN, tables: [TABLE_A, TABLE_B] });
+      mockBulkUpdatePositions.mockRejectedValueOnce(
+        new ApiClientError(
+          { type: "about:blank", title: "Not Found", status: 404, detail: "x" },
+          "PATCH",
+          "/x"
+        )
+      );
+      mockBulkUpdatePositions.mockResolvedValueOnce(undefined);
+      renderPage();
+      await selectAndMove("table-a");
+      await selectAndMove("table-b");
+
+      mockGetById.mockResolvedValue({ ...FLOOR_PLAN, tables: [TABLE_A] });
+      fireEvent.click(await screen.findByText("Save Changes"));
+      await waitFor(() => expect(screen.queryByTestId("canvas-table-table-b")).toBeNull());
+
+      fireEvent.click(await screen.findByText("Retry"));
+      await waitFor(() => expect(mockBulkUpdatePositions).toHaveBeenCalledTimes(2));
+      const [, positions] = mockBulkUpdatePositions.mock.calls[1]!;
+      expect(positions.map((p: { tableId: string }) => p.tableId)).toEqual(["table-a"]);
     });
 
     it("keeps a move made while a save is in flight", async () => {

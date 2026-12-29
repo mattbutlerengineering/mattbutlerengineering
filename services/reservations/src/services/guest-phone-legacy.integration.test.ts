@@ -69,12 +69,12 @@ describe.skipIf(!DATABASE_URL)("a phone stored in an old format (real Postgres)"
     const guest = await inVenue(() =>
       prisma.guest.create({ data: { venueId, name: "Separator", phone: stored } })
     );
-    expect(await inVenue(() => findGuestIdByOldPhone(venueId, normalised))).toBe(guest.id);
+    expect(await inVenue(() => findGuestIdByOldPhone(venueId, normalised, null))).toBe(guest.id);
     await inVenue(() => prisma.guest.delete({ where: { id: guest.id } }));
   });
 
   it("keeps a number with a country code apart from one without", async () => {
-    expect(await inVenue(() => findGuestIdByOldPhone(venueId, "15551234567"))).toBeNull();
+    expect(await inVenue(() => findGuestIdByOldPhone(venueId, "15551234567", null))).toBeNull();
   });
 
   it("picks the profile the backfill keeps, and none when the names differ", async () => {
@@ -86,12 +86,14 @@ describe.skipIf(!DATABASE_URL)("a phone stored in an old format (real Postgres)"
         data: { venueId, name: "Cy", phone: "555-300-0000", email: "cy@example.com" },
       }),
     ]);
-    expect(await inVenue(() => findGuestIdByOldPhone(venueId, "5553000000"))).toBe(withEmail.id);
+    expect(await inVenue(() => findGuestIdByOldPhone(venueId, "5553000000", null))).toBe(
+      withEmail.id
+    );
 
     await inVenue(() =>
       prisma.guest.update({ where: { id: mostVisits.id }, data: { name: "Di Moss" } })
     );
-    expect(await inVenue(() => findGuestIdByOldPhone(venueId, "5553000000"))).toBeNull();
+    expect(await inVenue(() => findGuestIdByOldPhone(venueId, "5553000000", null))).toBeNull();
     await inVenue(() =>
       prisma.guest.deleteMany({ where: { id: { in: [mostVisits.id, withEmail.id] } } })
     );
@@ -104,5 +106,74 @@ describe.skipIf(!DATABASE_URL)("a phone stored in an old format (real Postgres)"
     expect(found).toMatchObject({ id: regularId, phone: "+15551234567" });
     const all = await inVenue(() => prisma.guest.findMany({ where: { venueId } }));
     expect(all).toHaveLength(2);
+  });
+
+  describe("once the venue's address names a country (#14400)", () => {
+    const address = {
+      line1: "1 Main St",
+      city: "Austin",
+      region: "TX",
+      postalCode: "78701",
+      country: "US",
+    };
+
+    beforeAll(() =>
+      inVenue(() =>
+        prisma.venue.update({
+          where: { id: venueId },
+          data: { settings: { profile: { address } } },
+        })
+      )
+    );
+
+    it("reaches one profile with and without the country code", async () => {
+      const guest = await inVenue(() =>
+        guestService.findOrCreate(venueId, { name: "Eve Hart", phone: "+15554000001" })
+      );
+      const again = await inVenue(() =>
+        guestService.findOrCreate(venueId, { name: "Eve Hart", phone: "(555) 400-0001" })
+      );
+      expect(again.id).toBe(guest.id);
+    });
+
+    it("recognises a guest saved without a code before the country was known", async () => {
+      const saved = await inVenue(() =>
+        prisma.guest.create({ data: { venueId, name: "Finn Oke", phone: "5554000002" } })
+      );
+      for (const phone of ["555 400 0002", "+1 555 400 0002"]) {
+        expect((await inVenue(() => guestService.findByPhone(venueId, phone)))?.id).toBe(saved.id);
+      }
+    });
+
+    it("still finds a guest by email when their phone now matches another profile", async () => {
+      const byEmail = await inVenue(() =>
+        prisma.guest.create({
+          data: { venueId, name: "Hal Roe", email: "hal@example.com", phone: "5554000004" },
+        })
+      );
+      await inVenue(() =>
+        prisma.guest.create({ data: { venueId, name: "Hal", phone: "+15554000004" } })
+      );
+      const found = await inVenue(() =>
+        guestService.findOrCreate(venueId, {
+          name: "Hal Roe",
+          email: "hal@example.com",
+          phone: "(555) 400-0004",
+          dietaryRestrictions: ["vegan"],
+        })
+      );
+      expect(found).toMatchObject({
+        id: byEmail.id,
+        phone: "5554000004",
+        dietaryRestrictions: ["vegan"],
+      });
+    });
+
+    it("keeps the same local number in another country apart", async () => {
+      await inVenue(() =>
+        guestService.findOrCreate(venueId, { name: "Gus Lee", phone: "5554000003" })
+      );
+      expect(await inVenue(() => guestService.findByPhone(venueId, "+52 555 400 0003"))).toBeNull();
+    });
   });
 });

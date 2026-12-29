@@ -95,6 +95,7 @@ function renderPage() {
     { initialEntries: ["/events/evr-1"] }
   );
   render(<RouterProvider router={router} />);
+  return router;
 }
 
 const loaded = (data: EventRequestSummary | null | undefined, over = {}) => ({
@@ -151,6 +152,23 @@ describe("EventRequestDetailPage", () => {
 
     expect(screen.getByRole("button", { name: "Build proposal" })).toBeDisabled();
     await userEvent.click(screen.getByRole("button", { name: /retry|try again/i }));
+    expect(refetch).toHaveBeenCalled();
+  });
+
+  it("keeps an open proposal when a refresh fails (#14654)", async () => {
+    const user = userEvent.setup();
+    useEventRequest.mockReturnValue(loaded(request));
+    useEventProposals.mockReturnValue(loaded([] as never));
+    const router = renderPage();
+    await user.click(screen.getByRole("button", { name: "Build proposal" }));
+
+    const refetch = vi.fn();
+    useEventRequest.mockReturnValue(loaded(request, { error: new Error("offline"), refetch }));
+    await act(() => router.navigate("/events/evr-1?again"));
+
+    expect(await screen.findByRole("button", { name: "Retry" })).toBeInTheDocument();
+    expect(screen.getByText("proposal-builder")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Retry" }));
     expect(refetch).toHaveBeenCalled();
   });
 

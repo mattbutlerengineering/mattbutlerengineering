@@ -60,6 +60,12 @@ describe("close dialog chat adapter", () => {
     });
   });
 
+  it("maps a service whose name differs only by accents (#14766)", () => {
+    const { adapter, committed } = setup();
+    adapter.commit({ what: "service", service: "Dínner" });
+    expect(committed().what).toEqual({ kind: "service", serviceId: "svc-dinner" });
+  });
+
   it("pauses booking channels, and tonight needs no date", () => {
     const { adapter, committed } = setup();
     adapter.commit({ what: "booking", channels: "online,phone", when: "tonight" });

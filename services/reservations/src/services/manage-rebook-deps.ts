@@ -28,14 +28,23 @@ export async function rebookRequiresDeposit(
 
   const venue = await venueService.getById(venueId);
   const settings = venue?.settings ?? null;
-  const guest =
-    record ??
-    (reservation.guestEmail
-      ? await guestService.findByEmail(venueId, reservation.guestEmail)
-      : reservation.guestPhone
-        ? await guestService.findByPhone(venueId, reservation.guestPhone)
-        : null);
+  const guest = record ?? (await findGuestByContact(venueId, reservation));
   return guest !== null && assessGuestReliability(guest, settings) === "risky";
+}
+
+/**
+ * The guest a booking with this contact joins, email before phone (as `resolveGuestLink`). Both
+ * lookups run whenever their input is present, so timing does not tell a known contact apart.
+ */
+async function findGuestByContact(
+  venueId: string,
+  { guestEmail, guestPhone }: Pick<Reservation, "guestEmail" | "guestPhone">
+): Promise<Guest | null> {
+  const [byEmail, byPhone] = await Promise.all([
+    guestEmail ? guestService.findByEmail(venueId, guestEmail) : null,
+    guestPhone ? guestService.findByPhone(venueId, guestPhone) : null,
+  ]);
+  return byEmail ?? byPhone;
 }
 
 export const defaultRebookDeps: RebookDeps = {
@@ -68,11 +77,13 @@ export const defaultRebookDeps: RebookDeps = {
       experience: Boolean(row.reservation.experience),
     };
   },
-  findRebooked: (reservationId) =>
-    prisma.reservation.findUnique({
+  findRebooked: async (reservationId) => {
+    const row = await prisma.reservation.findUnique({
       where: { id: reservationId },
-      select: { id: true, startTime: true },
-    }),
+      select: { id: true, startTime: true, status: true },
+    });
+    return row && row.status !== "CANCELLED" ? { id: row.id, startTime: row.startTime } : null;
+  },
   requiresDeposit: rebookRequiresDeposit,
   loadSnapshot: (venueId, from, to, now) => loadAvailabilitySnapshot(venueId, from, to, now),
   createHold: (data, sessionId) => holdService.create(data, sessionId),

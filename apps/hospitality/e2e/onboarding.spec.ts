@@ -20,7 +20,7 @@ async function advanceToLaunchReview(page: Page, templateName: string, venueName
 
   await expect(page.getByLabel("Time zone")).toBeVisible();
   await page.getByLabel("Time zone").fill("America/New_York");
-  await page.getByRole("option", { name: "Eastern Time (America/New_York)" }).click();
+  await page.getByRole("option", { name: "Eastern Time (America/New York)" }).click();
   await page.getByRole("button", { name: "Next" }).click();
 
   // Step 3 (Regular week) is the availability quick-setup card: pick a
@@ -173,7 +173,7 @@ test.describe("Venue onboarding wizard", () => {
     // supported list (e.g. CI runners default to UTC) — select one explicitly.
     await expect(mockedPage.getByLabel("Time zone")).toBeVisible();
     await mockedPage.getByLabel("Time zone").fill("America/New_York");
-    await mockedPage.getByRole("option", { name: "Eastern Time (America/New_York)" }).click();
+    await mockedPage.getByRole("option", { name: "Eastern Time (America/New York)" }).click();
     await mockedPage.getByRole("button", { name: "Next" }).click();
 
     // Step 3 (Regular week) is the quick-setup card (F-ONB): a service and at

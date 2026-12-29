@@ -23,6 +23,7 @@ import { useStaffTonight } from "../hooks/useStaffTonight.js";
 import { useNow } from "../hooks/useNow.js";
 import { availabilityPath } from "../components/availability/availability-address.js";
 import { describeApiError } from "../lib/describe-api-error.js";
+import { activitySearchCodes, activitySummary } from "../utils/activity-summary.js";
 import { formatInstant, formatRelativeTime, formatServiceDate } from "../utils/format.js";
 import { addDays, venueDate } from "../utils/service-day.js";
 import styles from "./ActivityPage.module.css";
@@ -120,11 +121,15 @@ export function ActivityPage() {
   const [searchDraft, setSearchDraft] = useState(urlQuery);
   const [syncedUrlQuery, setSyncedUrlQuery] = useState(urlQuery);
 
+  // The page's own search on its way into the URL, until it lands there.
+  const [sentQuery, setSentQuery] = useState<string | null>(null);
+
   // Sync draft when URL changes externally (e.g. Clear filters or navigation).
   if (syncedUrlQuery !== urlQuery) {
     setSyncedUrlQuery(urlQuery);
-    // The page's own search trims what is typed: "john " must keep its space for the next word.
-    if (searchDraft.trim() !== urlQuery) setSearchDraft(urlQuery);
+    setSentQuery(null);
+    // Our own search must not touch the box: more may have been typed since, if only a space.
+    if (urlQuery !== sentQuery) setSearchDraft(urlQuery);
   }
 
   const updateParams = useCallback(
@@ -151,6 +156,7 @@ export function ActivityPage() {
   useEffect(() => {
     if (searchDraft.trim() === urlQuery) return;
     const handle = window.setTimeout(() => {
+      setSentQuery(searchDraft.trim());
       updateParams({ q: searchDraft.trim() || null });
     }, SEARCH_DEBOUNCE_MS);
     return () => window.clearTimeout(handle);
@@ -180,6 +186,7 @@ export function ActivityPage() {
 
   const venueGroupId = selectedVenue?.venueGroupId ?? undefined;
 
+  const shown = activitySearchCodes(urlQuery, t);
   const queryParams = useMemo(
     () => ({
       ...(venueGroupId ? { venueGroupId } : {}),
@@ -193,6 +200,7 @@ export function ActivityPage() {
       ...(effectiveDates.from ? { from: effectiveDates.from } : {}),
       ...(effectiveDates.to ? { to: effectiveDates.to } : {}),
       ...(urlQuery ? { q: urlQuery } : {}),
+      ...(shown ? { shown } : {}),
     }),
     [
       venueGroupId,
@@ -202,6 +210,7 @@ export function ActivityPage() {
       actorFilter,
       effectiveDates,
       urlQuery,
+      shown,
     ]
   );
 
@@ -501,7 +510,7 @@ export function ActivityPage() {
                         </div>
                       </div>
                       <Text variant="body" color="primary" className={styles.entrySummary}>
-                        {item.summary}
+                        {activitySummary(item, t)}
                       </Text>
                       <div className={styles.entryMeta}>
                         <Text variant="caption" color="secondary">

@@ -20,8 +20,9 @@ import {
 import { useVenue } from "../../contexts/VenueContext.js";
 import { useUpdateVenue } from "../../hooks/useVenues.js";
 import { useVenueFormat } from "../../hooks/useVenueFormat.js";
-import { currencyMinorUnits, majorToMinorUnits } from "../../utils/format.js";
+import { currencyMinorUnits } from "../../utils/format.js";
 import { describeApiError } from "../../lib/describe-api-error.js";
+import { parseAmountToCents } from "../events/parse-amount.js";
 import styles from "./DepositPolicyCard.module.css";
 
 export interface DepositPolicyCardProps {
@@ -56,19 +57,11 @@ function minorUnitsToMajorText(
   return Number.isInteger(major) ? String(major) : major.toFixed(decimals);
 }
 
-/**
- * Parses a major-unit string into integer minor units for `currency`, rejecting
- * inputs with more fractional digits than `currencyMinorUnits(currency)` instead
- * of silently rounding.
- */
-function parseMajorTextToMinorUnits(text: string, currency: string): number | null {
-  const decimals = currencyMinorUnits(currency);
-  const fractionGroup = decimals > 0 ? `(?:\\.(\\d{1,${decimals}}))?` : "";
-  const match = new RegExp(`^(\\d+)${fractionGroup}$`).exec(text.trim());
-  if (!match) return null;
-  const [, whole, fraction] = match;
-  const minor = majorToMinorUnits(Number(fraction ? `${whole}.${fraction}` : whole), currency);
-  if (!Number.isSafeInteger(minor) || minor < 0 || minor > MAX_DEPOSIT_AMOUNT_CENTS) return null;
+/** Typed text in the venue's currency to minor units, within the largest deposit allowed. */
+function parseDepositAmount(text: string, currency: string): number | null {
+  const minor = parseAmountToCents(text, currency);
+  if (minor === null || !Number.isSafeInteger(minor) || minor > MAX_DEPOSIT_AMOUNT_CENTS)
+    return null;
   return minor;
 }
 
@@ -180,7 +173,7 @@ export function DepositPolicyCard({ onDirtyChange }: DepositPolicyCardProps = {}
   if (!selectedVenueId) return null;
 
   const presets = buildPresets(currencyCode);
-  const amountCents = parseMajorTextToMinorUnits(draft.amountText, currencyCode);
+  const amountCents = parseDepositAmount(draft.amountText, currencyCode);
   const freeHours = parseIntInRange(draft.freeCancellationHoursText, 0, 168);
   const latePercent = parseIntInRange(draft.lateCancellationFeePercentText, 0, 100);
   const noShowPercent = parseIntInRange(draft.noShowFeePercentText, 0, 100);
@@ -262,12 +255,6 @@ export function DepositPolicyCard({ onDirtyChange }: DepositPolicyCardProps = {}
   })();
 
   const minDepositFormatted = formatMoney(MIN_DEPOSIT_MINOR_UNITS);
-  const amountStep = decimals === 0 ? "1" : (1 / 10 ** decimals).toFixed(decimals);
-  const minMajorText = minorUnitsToMajorText(
-    MIN_DEPOSIT_MINOR_UNITS,
-    currencyCode,
-    MIN_DEPOSIT_MINOR_UNITS
-  );
 
   return (
     <Card
@@ -368,10 +355,8 @@ export function DepositPolicyCard({ onDirtyChange }: DepositPolicyCardProps = {}
 
             <div className={styles.fieldGrid}>
               <Input
-                type="number"
+                type="text"
                 inputMode={decimals === 0 ? "numeric" : "decimal"}
-                step={amountStep}
-                min={minMajorText}
                 label={t("availability.depositPolicy.amount", { currency: currencyCode })}
                 value={draft.amountText}
                 error={amountInvalid}

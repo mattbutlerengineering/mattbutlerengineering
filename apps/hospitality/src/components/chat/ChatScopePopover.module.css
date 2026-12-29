@@ -53,6 +53,10 @@
   color: var(--rialto-text-primary);
 }
 
+.error {
+  color: var(--rialto-error);
+}
+
 .divider {
   border: 0;
   border-block-start: 1px solid var(--rialto-border);

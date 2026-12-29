@@ -33,7 +33,7 @@ import { CONFIRM_PATH, CONFIRM_RATE_LIMIT, genAgentConfirmRoutes } from "./gen-a
 import { genAgentUndoRoutes } from "./gen-agent-undo.js";
 import { GEN_WRITE_TOOL_NAMES } from "./gen-runner.js";
 import { createMemoryUndoTokenStore } from "../lib/gen-undo-store.js";
-import { formatConfirmSummary } from "./gen-confirm-summary.js";
+import { formatConfirmSummary, DEPOSIT_RELEASE_SAVED } from "./gen-confirm-summary.js";
 import { createMemoryChatConversationRepository } from "../services/chat-conversation-repository.js";
 import type { ConfirmedRunStore, StoredRun } from "../lib/gen-confirmed-run-types.js";
 import type { AutonomySettingsMap } from "../services/agent-autonomy-policy.js";
@@ -61,7 +61,15 @@ function createMemoryConfirmedRunStore(): ConfirmedRunStore {
 
 /** Reads answer what the last write left, as the real API does: Undo looks before it writes. */
 function createMockApi() {
-  let table = { id: "t1", name: "Table 3", tableNumber: "3", status: "OCCUPIED" };
+  let writes = 0;
+  const changedAt = () => new Date(Date.UTC(2026, 11, 20, 18, 0, writes++)).toISOString();
+  let table = {
+    id: "t1",
+    name: "Table 3",
+    tableNumber: "3",
+    status: "OCCUPIED",
+    updatedAt: changedAt(),
+  };
   let booking: Record<string, unknown> = {
     id: "r1",
     venueId: "v1",
@@ -78,7 +86,10 @@ function createMockApi() {
     tables: {
       list: vi.fn(async () => ({ data: [table] })),
       get: vi.fn(async () => table),
-      updateStatus: vi.fn(async (_id: string, status: string) => (table = { ...table, status })),
+      updateStatus: vi.fn(
+        async (_id: string, status: string) =>
+          (table = { ...table, status, updatedAt: changedAt() })
+      ),
     },
     reservations: {
       get: vi.fn(async () => booking),
@@ -212,6 +223,32 @@ describe("POST /api/gen/agent/confirm (#12940)", () => {
       payload: { venueId: "v1", undoToken: body.undoToken },
     });
     expect(undoRes.statusCode).toBe(200);
+    expect(api.tables.updateStatus).toHaveBeenLastCalledWith("t1", "OCCUPIED");
+  });
+
+  it("leaves a table alone that was turned since, though its status reads the same (#14658)", async () => {
+    await build();
+    await api.tables.updateStatus("t1", "AVAILABLE");
+    const res = await post({
+      venueId: "v1",
+      actionConfirm: {
+        actionId: "act-turn",
+        toolName: "update_table_status",
+        toolInput: { table: "3", status: "OCCUPIED" },
+      },
+    });
+    // The host clears the table and seats the next party.
+    await api.tables.updateStatus("t1", "DIRTY");
+    await api.tables.updateStatus("t1", "OCCUPIED");
+
+    const undo = await app.inject({
+      method: "POST",
+      url: "/api/gen/agent/undo",
+      headers: AUTH,
+      payload: { venueId: "v1", undoToken: res.json().undoToken },
+    });
+    expect(undo.statusCode).toBe(409);
+    expect(undo.json()).toMatchObject({ code: "superseded" });
     expect(api.tables.updateStatus).toHaveBeenLastCalledWith("t1", "OCCUPIED");
   });
 
@@ -652,6 +689,66 @@ describe("formatConfirmSummary unchanged branch", () => {
       unchanged: true,
     });
     expect(text).toBe(expected);
+  });
+});
+
+describe("formatConfirmSummary when the contact is another guest's (#14821)", () => {
+  it.each([
+    ["en-US", "No guest was added: that phone or email is Bob Smith's. Try a different one."],
+    ["es-MX", "No se agregó el cliente: ese teléfono o correo es de Bob Smith. Prueba con otro."],
+    [
+      "fr-CA",
+      "Aucun client ajouté : ce téléphone ou ce courriel appartient à Bob Smith. Essayez-en un autre.",
+    ],
+  ] as const)("does not say a guest was added in %s", (locale, expected) => {
+    const text = formatConfirmSummary({
+      toolName: "add_guest",
+      toolInput: { name: "Ana Smith" },
+      result: { alreadyOnFile: true, unchanged: true, guest: { name: "Bob Smith" } },
+      locale,
+      unchanged: true,
+    });
+    expect(text).toBe(expected);
+  });
+});
+
+describe("formatConfirmSummary when a deposit was released before the failure (#12940)", () => {
+  it.each([
+    [
+      "en-US",
+      "The deposit was released, but the reply may not be recorded. Check the recovery case.",
+    ],
+    [
+      "es-MX",
+      "El depósito se liberó, pero es posible que la respuesta no se haya registrado. Revisa el caso.",
+    ],
+    [
+      "fr-CA",
+      "Le dépôt a été libéré, mais la réponse n’est peut-être pas enregistrée. Vérifiez le dossier.",
+    ],
+  ] as const)("never says nothing was saved in %s", (locale, expected) => {
+    const text = formatConfirmSummary({
+      toolName: "send_recovery_reply",
+      toolInput: {},
+      result: { error: `${DEPOSIT_RELEASE_SAVED} was already saved. Check the recovery case.` },
+      locale,
+      failed: true,
+    });
+    expect(text).toBe(expected);
+  });
+
+  it("takes the deposit-released message over the unsure message", () => {
+    const text = formatConfirmSummary({
+      toolName: "send_recovery_reply",
+      toolInput: {},
+      result: { error: `${DEPOSIT_RELEASE_SAVED} was already saved. Check the recovery case.` },
+      locale: "en-US",
+      failed: true,
+      unsure: true,
+    });
+    expect(text).toBe(
+      "The deposit was released, but the reply may not be recorded. Check the recovery case."
+    );
   });
 });
 

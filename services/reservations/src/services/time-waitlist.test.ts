@@ -9,6 +9,7 @@ vi.mock("./database.js", async () => {
       timeWaitlistEntry: {
         findUnique: vi.fn(),
         update: vi.fn(),
+        findMany: vi.fn(),
       },
       venue: {
         findUnique: vi.fn(),
@@ -441,6 +442,7 @@ function createInMemoryStore(): {
         partySize: data.partySize,
         guestName: data.guestName,
         guestPhone: data.guestPhone,
+        ...(data.locale ? { locale: data.locale } : {}),
         status: "WAITING",
         claimToken: null,
         offerExpiresAt: null,
@@ -458,14 +460,10 @@ function createInMemoryStore(): {
       const found = rows.find((r) => r.claimToken === claimToken);
       return found ? { ...found } : null;
     },
-    async findWaitingForSlot(venueId, serviceDate, requestedTime) {
+    async findWaitingForDate(venueId, serviceDate) {
       return rows
         .filter(
-          (r) =>
-            r.venueId === venueId &&
-            r.serviceDate === serviceDate &&
-            r.requestedTime === requestedTime &&
-            r.status === "WAITING"
+          (r) => r.venueId === venueId && r.serviceDate === serviceDate && r.status === "WAITING"
         )
         .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime())
         .map((r) => ({ ...r }));
@@ -698,6 +696,28 @@ describe("createTimeWaitlistService (lifecycle, pipeline re-run, FIFO, expiry, c
     expect(createHold).not.toHaveBeenCalled();
   });
 
+  it("stores the guest's language and offers the time in it (#14763)", async () => {
+    const { service, rows } = buildService();
+    await service.join(
+      VENUE_ID,
+      {
+        serviceDate: SERVICE_DATE,
+        requestedTime: REQUESTED_TIME,
+        partySize: 2,
+        guestName: "Ana",
+        guestPhone: "+15550000001",
+        locale: "es-MX",
+      },
+      NOW
+    );
+    expect(rows[0]?.locale).toBe("es-MX");
+
+    snapshotRef = makeSnapshot({ reservations: [] });
+    await service.processFreedTime(VENUE_ID, SERVICE_DATE, REQUESTED_TIME, NOW);
+
+    expect(notifyOffer).toHaveBeenCalledWith(expect.objectContaining({ locale: "es-MX" }));
+  });
+
   it("two waiting parties and one freed table: only the first eligible by join time is offered (30-min window, SMS only, no hold yet)", async () => {
     const { service, rows } = buildService();
 
@@ -782,6 +802,209 @@ describe("createTimeWaitlistService (lifecycle, pipeline re-run, FIFO, expiry, c
     expect(outcome.offered).toBeNull();
     expect(rows[0]!.status).toBe("WAITING");
     expect(notifyOffer).not.toHaveBeenCalled();
+  });
+
+  describe("a freed booking (#14417)", () => {
+    const at = (time: string) => new Date(`${SERVICE_DATE}T${time}:00.000Z`);
+    const freed = (from: string, to: string) => ({
+      startTime: at(from),
+      endTime: at(to),
+      serviceDate: SERVICE_DATE,
+    });
+
+    async function waitFor(
+      service: ReturnType<typeof buildService>["service"],
+      times: Array<[time: string, name: string]>
+    ) {
+      for (const [requestedTime, guestName] of times) {
+        const [hours, minutes] = requestedTime.split(":").map(Number);
+        const start = at(requestedTime);
+        snapshotRef = makeSnapshot({
+          reservations: [
+            {
+              id: "res-blocking",
+              tableId: TABLE_4.id,
+              startTime: start,
+              endTime: new Date(start.getTime() + 90 * 60_000),
+              partySize: 2,
+            },
+          ],
+        });
+        const joined = await service.join(
+          VENUE_ID,
+          {
+            serviceDate: SERVICE_DATE,
+            requestedTime,
+            partySize: 2,
+            guestName,
+            guestPhone: `+1555000${hours}${minutes}`,
+          },
+          NOW
+        );
+        expect(joined.ok).toBe(true);
+      }
+      snapshotRef = makeSnapshot({ reservations: [] });
+    }
+
+    it("offers a guest the time they asked for when an overlapping booking goes", async () => {
+      const { service } = buildService();
+      await waitFor(service, [["19:00", "Seven Guest"]]);
+
+      const { offered } = await service.onBookingFreed(VENUE_ID, freed("18:45", "20:15"), NOW);
+
+      expect(offered).toMatchObject({ guestName: "Seven Guest", requestedTime: "19:00" });
+      expect(notifyOffer).toHaveBeenCalledTimes(1);
+      expect(notifyOffer).toHaveBeenCalledWith(expect.objectContaining({ requestedTime: "19:00" }));
+    });
+
+    it("offers a guest whose own visit would have run into the freed booking", async () => {
+      const { service } = buildService();
+      await waitFor(service, [["18:00", "Early Guest"]]);
+
+      const { offered } = await service.onBookingFreed(VENUE_ID, freed("19:00", "20:30"), NOW);
+
+      expect(offered?.guestName).toBe("Early Guest");
+    });
+
+    it("checks a time far enough ahead that only a longer visit would reach the booking", async () => {
+      const { service } = buildService();
+      await waitFor(service, [["17:00", "Large Party"]]);
+
+      const { offered } = await service.onBookingFreed(VENUE_ID, freed("19:00", "20:30"), NOW);
+
+      expect(offered?.guestName).toBe("Large Party");
+    });
+
+    it("makes one offer, to the guest waiting longest across those times", async () => {
+      const { service, rows } = buildService();
+      await waitFor(service, [
+        ["19:30", "First In Line"],
+        ["19:00", "Second In Line"],
+      ]);
+
+      const { offered } = await service.onBookingFreed(VENUE_ID, freed("19:00", "20:30"), NOW);
+
+      expect(offered?.guestName).toBe("First In Line");
+      expect(notifyOffer).toHaveBeenCalledTimes(1);
+      expect(rows.map((r) => r.status)).toEqual(["OFFERED", "WAITING"]);
+    });
+
+    it("skips a time already on offer and goes on to the next", async () => {
+      const { service, rows } = buildService();
+      await waitFor(service, [
+        ["19:00", "Offered Guest"],
+        ["19:00", "Same Time"],
+        ["19:30", "Other Time"],
+      ]);
+      await service.processFreedTime(VENUE_ID, SERVICE_DATE, "19:00", NOW);
+
+      const { offered } = await service.onBookingFreed(VENUE_ID, freed("19:00", "20:30"), NOW);
+
+      expect(offered?.guestName).toBe("Other Time");
+      expect(rows.map((r) => r.status)).toEqual(["OFFERED", "WAITING", "OFFERED"]);
+    });
+
+    it("leaves guests alone whose time the booking did not touch", async () => {
+      const { service } = buildService();
+      await waitFor(service, [["20:30", "Straight After"]]);
+
+      const { offered } = await service.onBookingFreed(VENUE_ID, freed("19:00", "20:30"), NOW);
+
+      expect(offered).toBeNull();
+      expect(notifyOffer).not.toHaveBeenCalled();
+    });
+
+    describe("when the offer comes to nothing (#14893)", () => {
+      const AFTER_OFFER = new Date(NOW.getTime() + 31 * 60_000);
+
+      async function firstOffered(times: Array<[time: string, name: string]>) {
+        const built = buildService();
+        await waitFor(built.service, times);
+        const { offered } = await built.service.onBookingFreed(
+          VENUE_ID,
+          freed("18:45", "20:15"),
+          NOW
+        );
+        expect(offered?.guestName).toBe(times[0]![1]);
+        return { ...built, first: offered! };
+      }
+
+      it("offers the table to a guest waiting for a nearby time once it runs out", async () => {
+        const { service, first } = await firstOffered([
+          ["18:30", "Ana"],
+          ["19:00", "Ben"],
+        ]);
+
+        const { offered } = await service.handleOfferExpiry(VENUE_ID, first.id, AFTER_OFFER);
+
+        expect(offered).toMatchObject({ guestName: "Ben", requestedTime: "19:00" });
+      });
+
+      it("offers it to them when the guest leaves", async () => {
+        const { service, rows, first } = await firstOffered([
+          ["18:30", "Ana"],
+          ["19:00", "Ben"],
+        ]);
+
+        await service.leave(VENUE_ID, first.id, NOW);
+
+        expect(rows.map((row) => row.status)).toEqual(["CANCELLED", "OFFERED"]);
+      });
+
+      it("offers it to them when the guest's own table has gone", async () => {
+        const { service, rows, first } = await firstOffered([
+          ["18:30", "Ana"],
+          ["21:00", "Ben"],
+        ]);
+        snapshotRef = makeSnapshot({
+          reservations: [
+            {
+              id: "res-other",
+              tableId: TABLE_4.id,
+              startTime: at("18:30"),
+              endTime: at("20:00"),
+              partySize: 2,
+            },
+          ],
+        });
+
+        await service.claimOffer(VENUE_ID, first.claimToken!, NOW);
+
+        expect(rows.map((row) => row.status)).toEqual(["WAITING", "OFFERED"]);
+      });
+
+      it("reaches everyone the booking was in the way of, however far from the first offer", async () => {
+        const { service, rows } = buildService();
+        await waitFor(service, [
+          ["17:00", "Ana"],
+          ["21:00", "Ben"],
+        ]);
+        const { offered: first } = await service.onBookingFreed(
+          VENUE_ID,
+          freed("18:00", "21:30"),
+          NOW
+        );
+        expect(first?.guestName).toBe("Ana");
+
+        await service.handleOfferExpiry(VENUE_ID, first!.id, AFTER_OFFER);
+
+        expect(rows.map((row) => row.status)).toEqual(["EXPIRED", "OFFERED"]);
+      });
+    });
+
+    it("counts a booking after midnight from its own service day", async () => {
+      const { service } = buildService();
+      await waitFor(service, [["19:00", "Evening Guest"]]);
+      const nextDay = (time: string) => new Date(at(time).getTime() + 24 * 60 * 60_000);
+
+      const { offered } = await service.onBookingFreed(
+        VENUE_ID,
+        { startTime: nextDay("19:00"), endTime: nextDay("20:30"), serviceDate: SERVICE_DATE },
+        NOW
+      );
+
+      expect(offered).toBeNull();
+    });
   });
 
   it("an expired offer transitions to EXPIRED and passes to the next waiting entry", async () => {
@@ -1284,7 +1507,7 @@ describe("createDefaultTimeWaitlistService markCancelled race", () => {
         claimToken: null,
         offerExpiresAt: null,
       } as never);
-    const venueSpy = vi.spyOn(prisma.venue, "findUnique").mockResolvedValue(null as never);
+    const waitingSpy = vi.spyOn(prisma.timeWaitlistEntry, "findMany").mockResolvedValue([]);
 
     const service = createDefaultTimeWaitlistService({
       notifyOffer: vi.fn().mockResolvedValue(undefined),
@@ -1303,7 +1526,11 @@ describe("createDefaultTimeWaitlistService markCancelled race", () => {
       where: { id: "tw-race-1", status: "OFFERED" },
       data: { status: "CANCELLED", claimToken: null, offerExpiresAt: null },
     });
-    expect(venueSpy).toHaveBeenCalled();
+    expect(waitingSpy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { venueId: VENUE_ID, serviceDate: SERVICE_DATE, status: "WAITING" },
+      })
+    );
   });
 
   it("returns null when both WAITING and OFFERED CAS updates hit P2025", async () => {

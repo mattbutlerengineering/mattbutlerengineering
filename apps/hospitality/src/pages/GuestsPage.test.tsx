@@ -114,7 +114,12 @@ interface MockTextAreaProps {
 vi.mock("@mattbutlerengineering/rialto", () => ({
   // ResourceChip resolves its glyph through getIcon; no glyph is fine for these assertions.
   getIcon: () => undefined,
-  Alert: ({ children }: { children: React.ReactNode }) => <div data-testid="alert">{children}</div>,
+  Alert: ({ children, actions }: { children: React.ReactNode; actions?: React.ReactNode }) => (
+    <div data-testid="alert">
+      {children}
+      {actions}
+    </div>
+  ),
   Badge: ({ children }: { children: React.ReactNode }) => (
     <span data-testid="badge">{children}</span>
   ),
@@ -334,7 +339,7 @@ function makeDirectoryResult(
     selectedGuest: null,
     selectGuest: vi.fn(),
     clearSelection: vi.fn(),
-    addGuest: vi.fn().mockResolvedValue(undefined),
+    addGuest: vi.fn(async ({ name }: { name: string }) => makeGuest({ id: "new", name })),
     updateGuest: vi.fn().mockResolvedValue(undefined),
     isAddingGuest: false,
     isUpdatingGuest: false,
@@ -408,6 +413,27 @@ describe("GuestsPage", () => {
     expect(screen.getByText("Couldn't load guests.")).toBeDefined();
     expect(screen.getByText(ERROR_COPY.serverError.detail)).toBeDefined();
     expect(screen.queryByText(/failed: 500/)).toBeNull();
+  });
+
+  it("counts no guests while it does not know them (#14699)", () => {
+    renderPage({ error: serverError("GET", "/api/v1/guests/search"), guests: [] });
+    expect(screen.queryByText(/Showing 0/)).not.toBeInTheDocument();
+    expect(screen.queryByText("0 guests shown")).not.toBeInTheDocument();
+  });
+
+  it("leads back from a page that could not be loaded (#14699)", async () => {
+    const setPage = vi.fn();
+    renderPage({ error: serverError("GET", "/api/v1/guests"), guests: [], page: 3, setPage });
+    expect(screen.getByRole("button", { name: /next/i })).toBeDisabled();
+    await userEvent.click(screen.getByRole("button", { name: /previous/i }));
+    expect(setPage).toHaveBeenCalledWith(2);
+  });
+
+  it("keeps the guests on screen when a refresh fails (#14664)", () => {
+    const error = serverError("GET", "/api/v1/guests?venueId=venue-1");
+    renderPage({ error, guests: [makeGuest({ name: "Maya Chen" })] });
+    expect(screen.getByTestId("error-banner")).toBeDefined();
+    expect(screen.getAllByText("Maya Chen").length).toBeGreaterThan(0);
   });
 
   it("shows Add Guest button", () => {
@@ -670,7 +696,7 @@ describe("GuestsPage - add guest dialog", () => {
   beforeEach(() => vi.clearAllMocks());
 
   it("calls addGuest when form is submitted", async () => {
-    const addGuest = vi.fn().mockResolvedValue(undefined);
+    const addGuest = vi.fn(async ({ name }: { name: string }) => makeGuest({ id: "new", name }));
     const user = userEvent.setup();
     const directory = makeDirectoryResult({ guests: [], addGuest });
     vi.mocked(useVenue).mockReturnValue(makeVenueContext());
@@ -696,7 +722,7 @@ describe("GuestsPage - add guest dialog", () => {
   });
 
   it("rejects a name-only guest client-side — the API requires email or phone", async () => {
-    const addGuest = vi.fn().mockResolvedValue(undefined);
+    const addGuest = vi.fn(async ({ name }: { name: string }) => makeGuest({ id: "new", name }));
     const user = userEvent.setup();
     renderPage({ guests: [], addGuest });
 
@@ -711,7 +737,7 @@ describe("GuestsPage - add guest dialog", () => {
   });
 
   it("sends the Notes field to the API", async () => {
-    const addGuest = vi.fn().mockResolvedValue(undefined);
+    const addGuest = vi.fn(async ({ name }: { name: string }) => makeGuest({ id: "new", name }));
     const user = userEvent.setup();
     renderPage({ guests: [], addGuest });
 
@@ -730,6 +756,48 @@ describe("GuestsPage - add guest dialog", () => {
     );
   });
 
+  it("keeps the form open and says whose contact it is when it is another guest's (#14821)", async () => {
+    const addGuest = vi
+      .fn()
+      .mockResolvedValueOnce(makeGuest({ id: "g2", name: "Bob Smith" }))
+      .mockResolvedValueOnce(makeGuest({ id: "g3", name: "ana" }));
+    const selectGuest = vi.fn();
+    const user = userEvent.setup();
+    renderPage({ guests: [], addGuest, selectGuest });
+    const submit = () => fireEvent.click(screen.getAllByText("Add Guest").at(-1)!);
+
+    fireEvent.click(screen.getByText("Add Guest"));
+    await user.type(await screen.findByLabelText("Name"), "Ana");
+    await user.type(screen.getByLabelText("Phone"), "+12125550100");
+    submit();
+
+    expect((await screen.findByTestId("alert")).textContent).toContain("Bob Smith");
+    expect(screen.getByLabelText("Name")).toHaveValue("Ana");
+    expect(selectGuest).not.toHaveBeenCalled();
+
+    // Another number is Ana's own: she is added and the form closes.
+    await user.type(screen.getByLabelText("Phone"), "9");
+    submit();
+    await waitFor(() => expect(screen.queryByTestId("dialog")).toBeNull());
+    expect(selectGuest).not.toHaveBeenCalled();
+  });
+
+  it("opens the profile that has the contact when asked (#14821)", async () => {
+    const addGuest = vi.fn().mockResolvedValue(makeGuest({ id: "g2", name: "Bob Smith" }));
+    const selectGuest = vi.fn();
+    const user = userEvent.setup();
+    renderPage({ guests: [], addGuest, selectGuest });
+
+    fireEvent.click(screen.getByText("Add Guest"));
+    await user.type(await screen.findByLabelText("Name"), "Ana");
+    await user.type(screen.getByLabelText("Phone"), "+12125550100");
+    fireEvent.click(screen.getAllByText("Add Guest").at(-1)!);
+    fireEvent.click(await screen.findByText("Open profile"));
+
+    expect(selectGuest).toHaveBeenCalledWith("g2");
+    expect(screen.queryByTestId("dialog")).toBeNull();
+  });
+
   it("disables submit button when name is empty", async () => {
     renderPage({ guests: [] });
 
@@ -742,7 +810,7 @@ describe("GuestsPage - add guest dialog", () => {
   });
 
   it("closes dialog on successful add", async () => {
-    const addGuest = vi.fn().mockResolvedValue(undefined);
+    const addGuest = vi.fn(async ({ name }: { name: string }) => makeGuest({ id: "new", name }));
     const user = userEvent.setup();
     const directory = makeDirectoryResult({ guests: [], addGuest });
     vi.mocked(useVenue).mockReturnValue(makeVenueContext());

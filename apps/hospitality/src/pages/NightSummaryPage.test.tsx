@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, waitFor, fireEvent } from "@testing-library/react";
+import { act, render, screen, waitFor, fireEvent, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
@@ -71,13 +71,14 @@ const summary = (over: Record<string, unknown> = {}) => ({
 
 function renderPage(path = "/night") {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  return render(
+  const view = render(
     <QueryClientProvider client={queryClient}>
       <MemoryRouter initialEntries={[path]}>
         <NightSummaryPage />
       </MemoryRouter>
     </QueryClientProvider>
   );
+  return { ...view, queryClient };
 }
 
 describe("NightSummaryPage", () => {
@@ -116,9 +117,28 @@ describe("NightSummaryPage", () => {
 
     const rating = await screen.findByRole("group", { name: "Average guest rating" });
     expect(rating).toHaveTextContent("3.5");
-    expect(screen.getByRole("group", { name: "Open recovery cases" })).toHaveTextContent("1");
+    expect(await screen.findByRole("group", { name: "Open recovery cases" })).toHaveTextContent(
+      "1"
+    );
     expect(screen.queryByText("Private comment")).not.toBeInTheDocument();
     expect(recoveryApi.list).toHaveBeenCalledWith("v1");
+  });
+
+  it("shows the rating, and says so, when the recovery cases can't be read (#14829)", async () => {
+    recoveryApi.list.mockRejectedValueOnce(new Error("down"));
+    api.getEndOfServiceSummary.mockResolvedValue(summary({ averageRating: 3.5 }));
+    renderPage();
+
+    const rating = await screen.findByRole("group", { name: "Average guest rating" });
+    expect(rating).toHaveTextContent("3.5");
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("Couldn't load recovery cases.");
+    expect(screen.queryByRole("group", { name: "Open recovery cases" })).toBeNull();
+
+    fireEvent.click(within(alert).getByRole("button", { name: "Retry" }));
+    expect(await screen.findByRole("group", { name: "Open recovery cases" })).toHaveTextContent(
+      "0"
+    );
   });
 
   it("shows a dash for the rating when no guest rated the night", async () => {
@@ -126,7 +146,9 @@ describe("NightSummaryPage", () => {
 
     const rating = await screen.findByRole("group", { name: "Average guest rating" });
     expect(rating).toHaveTextContent("—");
-    expect(screen.getByRole("group", { name: "Open recovery cases" })).toHaveTextContent("0");
+    expect(await screen.findByRole("group", { name: "Open recovery cases" })).toHaveTextContent(
+      "0"
+    );
   });
 
   it("shows covers, table turns and no-shows for the service date", async () => {
@@ -174,6 +196,16 @@ describe("NightSummaryPage", () => {
     fireEvent.click(screen.getByRole("button", { name: "Retry" }));
 
     expect(await screen.findByRole("group", { name: "Covers served" })).toHaveTextContent("84");
+  });
+
+  it("keeps the night's figures on screen when a refresh fails (#14664)", async () => {
+    const { queryClient } = renderPage();
+    await screen.findByRole("group", { name: "Covers served" });
+    api.getEndOfServiceSummary.mockRejectedValue(new Error("down"));
+    await act(() => queryClient.refetchQueries());
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Couldn't load the night");
+    expect(screen.getByRole("group", { name: "Covers served" })).toHaveTextContent("84");
   });
 
   it("refetches for the new date when the date changes", async () => {

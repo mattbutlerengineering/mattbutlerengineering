@@ -203,3 +203,16 @@ describe("Tree", () => {
     });
   });
 });
+
+describe("Tree caller event handlers", () => {
+  it("keeps arrow-key navigation when the caller passes onKeyDown", () => {
+    const onKeyDown = vi.fn();
+    render(<Tree data={treeData} onKeyDown={onKeyDown} />);
+    const [first, second] = screen.getAllByRole("treeitem");
+    act(() => first!.focus());
+    fireEvent.keyDown(first!, { key: "ArrowDown" });
+
+    expect(onKeyDown).toHaveBeenCalledTimes(1);
+    expect(second).toHaveFocus();
+  });
+});

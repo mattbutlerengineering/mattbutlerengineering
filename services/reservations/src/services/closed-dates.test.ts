@@ -356,11 +356,17 @@ describe("availabilityService.getClosedDates", () => {
     const closed = await availabilityService.getClosedDates(VENUE_ID, FROM, TO, 2);
 
     expect(closed).toEqual([
-      { date: "2026-05-03", closure: { message: "Closed on this date.", allDay: true } },
+      {
+        date: "2026-05-03",
+        closure: { message: "Closed on this date.", isDefault: true, allDay: true },
+      },
       { date: "2026-05-12", closure: { message: "Private hire", allDay: true } },
       { date: "2026-05-14", closure: { message: "Burst pipe", allDay: true } },
-      { date: "2026-05-21", closure: { message: "Closed on this date." } },
-      { date: "2026-05-27", closure: { message: "Closed on this date.", allDay: true } },
+      { date: "2026-05-21", closure: { message: "Closed on this date.", isDefault: true } },
+      {
+        date: "2026-05-27",
+        closure: { message: "Closed on this date.", isDefault: true, allDay: true },
+      },
     ]);
   });
 

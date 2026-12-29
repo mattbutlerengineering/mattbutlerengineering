@@ -500,6 +500,23 @@ describe("Select — ARIA semantics audit", () => {
     expect(screen.getByRole("listbox", { name: "Country" })).toBeInTheDocument();
   });
 
+  it.each([
+    ["10", "10:00"],
+    ["10:1", "10:15"],
+    ["evenements", "Événements"],
+    ["É", "Événements"],
+  ])("moves to the first match when %s is typed in the open list (#14765)", async (typed, name) => {
+    const labels = ["9:00", "10:00", "10:15", "10:30", "Événements"];
+    render(<Select options={labels.map((label) => ({ value: label, label }))} aria-label="Pick" />);
+    const trigger = screen.getByRole("combobox");
+    await u.click(trigger);
+    await u.keyboard(typed);
+    expect(trigger).toHaveAttribute(
+      "aria-activedescendant",
+      screen.getByRole("option", { name }).id
+    );
+  });
+
   it("names the listbox from aria-labelledby", async () => {
     render(
       <>

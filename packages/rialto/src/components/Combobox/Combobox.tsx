@@ -12,6 +12,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { Lock, X } from "lucide-react";
 import { useMotionPreset } from "../../providers/useMotionPreset";
 import { cn } from "../../utils/class-composer";
+import { searchText } from "../../utils/search-text";
 import { useCombobox } from "../../hooks/useCombobox";
 import { useField } from "../../hooks/useField";
 import { useFloatingPortal } from "../../hooks/useFloatingPortal";
@@ -220,6 +221,28 @@ export const Combobox = forwardRef<HTMLInputElement, ComboboxProps>(
     const selectedValue = value ?? internalValue;
     const selectedValues = values ?? internalValues;
 
+    // With `filter={false}`, `options` holds only the current results, so the
+    // labels of picked values are remembered for when they drop out of them.
+    const [keptLabels, setKeptLabels] = useState<ReadonlyMap<string, string>>(new Map());
+    const keepLabels = useCallback((found: ComboboxOption[]) => {
+      setKeptLabels((prev) => new Map([...prev, ...found.map((o) => [o.value, o.label] as const)]));
+    }, []);
+    const picked = multiple ? selectedValues : [selectedValue];
+    // First match per value only, as `labelOf` reads it: a value listed twice
+    // under two labels would otherwise re-store forever.
+    const unkept = filter
+      ? []
+      : picked.flatMap((v) => {
+          const found = options.find((o) => o.value === v);
+          return found && keptLabels.get(v) !== found.label ? [found] : [];
+        });
+    if (unkept.length > 0) keepLabels(unkept);
+    const labelOf = useCallback(
+      (v: string) =>
+        options.find((o) => o.value === v)?.label ?? (filter ? undefined : keptLabels.get(v)),
+      [options, filter, keptLabels]
+    );
+
     // ── Search text (controlled or internal) ──
     const [internalQuery, setInternalQuery] = useState<string | null>(null);
     const query = inputValue ?? internalQuery ?? "";
@@ -228,7 +251,7 @@ export const Combobox = forwardRef<HTMLInputElement, ComboboxProps>(
     const visible = useMemo(
       () =>
         filter && query
-          ? options.filter((o) => o.label.toLowerCase().includes(query.toLowerCase()))
+          ? options.filter((o) => searchText(o.label).includes(searchText(query)))
           : options,
       [filter, query, options]
     );
@@ -260,9 +283,9 @@ export const Combobox = forwardRef<HTMLInputElement, ComboboxProps>(
     // No free-text mode: the field shows the selected option's label (or is
     // empty). Text that was typed but never committed is discarded.
     const revertQuery = useCallback(() => {
-      const next = multiple ? "" : (options.find((o) => o.value === selectedValue)?.label ?? "");
+      const next = multiple ? "" : (labelOf(selectedValue) ?? "");
       if (next !== query) setQuery(next);
-    }, [multiple, options, selectedValue, query, setQuery]);
+    }, [multiple, labelOf, selectedValue, query, setQuery]);
 
     // Keep the single-select input in sync with a controlled value change.
     // Derived during render, not an effect, so the new label lands in the
@@ -272,7 +295,7 @@ export const Combobox = forwardRef<HTMLInputElement, ComboboxProps>(
     const [syncedValue, setSyncedValue] = useState<string | null>(null);
     const [syncedLabel, setSyncedLabel] = useState<string>("");
     if (!multiple && inputValue === undefined) {
-      const currentLabel = options.find((o) => o.value === selectedValue)?.label ?? "";
+      const currentLabel = labelOf(selectedValue) ?? "";
       if (syncedValue !== selectedValue || (!open && syncedLabel !== currentLabel)) {
         setSyncedValue(selectedValue);
         setSyncedLabel(currentLabel);
@@ -291,6 +314,8 @@ export const Combobox = forwardRef<HTMLInputElement, ComboboxProps>(
     const handleSelect = useCallback(
       (option: ComboboxOption) => {
         if (option.disabled) return;
+        // Kept here too: the pick can replace `options` before the next render.
+        keepLabels([option]);
         if (multiple) {
           const has = selectedValues.includes(option.value);
           commitValues(
@@ -309,7 +334,17 @@ export const Combobox = forwardRef<HTMLInputElement, ComboboxProps>(
           inputRef.current?.focus();
         }
       },
-      [multiple, selectedValues, commitValues, value, onChange, setQuery, close, setFocusedIndex]
+      [
+        multiple,
+        selectedValues,
+        commitValues,
+        value,
+        onChange,
+        setQuery,
+        close,
+        setFocusedIndex,
+        keepLabels,
+      ]
     );
 
     const removeValue = useCallback(
@@ -396,9 +431,10 @@ export const Combobox = forwardRef<HTMLInputElement, ComboboxProps>(
 
     const activeOptionId = open && focusedIndex >= 0 ? optionId(focusedIndex) : undefined;
     const chips = multiple
-      ? selectedValues
-          .map((v) => options.find((o) => o.value === v))
-          .filter((o): o is ComboboxOption => o !== undefined)
+      ? selectedValues.flatMap((value) => {
+          const label = labelOf(value);
+          return label === undefined ? [] : [{ value, label }];
+        })
       : [];
     const showEmpty = open && !loading && visible.length === 0;
     const liveMessage = announce(

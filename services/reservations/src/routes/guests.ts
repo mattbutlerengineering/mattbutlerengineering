@@ -16,7 +16,7 @@ import {
   sendWinBack,
   type WinBackResult,
 } from "../services/win-back.js";
-import { winBackStatusFor } from "../services/win-back-store.js";
+import { guestHasUpcomingBooking, winBackStatusFor } from "../services/win-back-store.js";
 import { resolveManageBaseUrl } from "../config/manage-base-url.js";
 import { listMembers, revokeMember } from "../services/guest-membership.js";
 import { inviteRegular, toGuestMember } from "../services/member-invite.js";
@@ -315,8 +315,26 @@ export const guestRoutes: FastifyPluginAsync = async (fastify) => {
       {
         venue: { entity: "guest", key: (request) => request.params.id, notFound: GUEST_NOT_FOUND },
       },
-      async (request, reply) => {
-        const result = await guestService.updateContactGuarded(request.params.id, request.body);
+      async (request, reply, { venueId }) => {
+        const { id } = request.params;
+        const data = request.body;
+        const taken = createProblemDetails(
+          400,
+          "Bad Request",
+          "Another guest at this venue already has this email or phone. Check it, or open that guest's profile instead."
+        );
+        // The unique key misses a phone stored in an old format (#14563).
+        const holder = data.phone ? await guestService.findByPhone(venueId, data.phone) : null;
+        if (holder && holder.id !== id) return reply.code(400).send(taken);
+
+        let result: Awaited<ReturnType<typeof guestService.updateContactGuarded>>;
+        try {
+          result = await guestService.updateContactGuarded(id, data);
+        } catch (error) {
+          if (error instanceof Error && error.message.includes("Unique constraint"))
+            return reply.code(400).send(taken);
+          throw error;
+        }
         if (result.kind === "no_contact") {
           return reply
             .code(400)
@@ -396,7 +414,7 @@ export const guestRoutes: FastifyPluginAsync = async (fastify) => {
       summary: "Send win-back message",
       operationId: "sendGuestWinBack",
       description:
-        "Send a personalized win-back message to a lapsing guest. Skipped if communicationPreference is transactional_only.",
+        "Send a personalized win-back message to a lapsing guest. Skipped if communicationPreference is transactional_only. Refused with 409 and code guest-booked if the guest has an upcoming booking.",
       tags: ["Guests"],
       security: [{ bearerAuth: [] }],
     },
@@ -421,6 +439,21 @@ export const guestRoutes: FastifyPluginAsync = async (fastify) => {
         },
       },
       async (request, reply, { entity }) => {
+        // Before sendWinBack, so a refusal claims nothing and counts as neither sent nor attempted.
+        if (await guestHasUpcomingBooking(entity.guest)) {
+          return reply
+            .code(409)
+            .send(
+              createProblemDetails(
+                409,
+                "Conflict",
+                `${entity.guest.name} has an upcoming booking, so no win-back message was sent.`,
+                undefined,
+                undefined,
+                { code: "guest-booked" }
+              )
+            );
+        }
         const result = await sendWinBack(entity.guest, fastify.notificationPort, entity.venueName, {
           ...defaultWinBackDeps,
           venueSlug: entity.venueSlug,

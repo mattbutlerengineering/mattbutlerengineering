@@ -32,6 +32,9 @@ describe("createPrismaClosureOutcomeSweepStore", () => {
         venueId: "v1",
         action: { not: "keep_silent" },
         deliveries: { equals: {} },
+        // The handler sends nothing for these and records nothing, so they would be re-queued
+        // on every sweep (#14726).
+        NOT: { action: { not: "cancel" }, reservation: { status: "CANCELLED" } },
         createdAt: { lt: CUTOFF },
       },
       orderBy: { createdAt: "asc" },

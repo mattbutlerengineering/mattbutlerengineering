@@ -251,6 +251,7 @@ describe("Section preference service layer (#10485)", () => {
       return { ok: true, value };
     });
 
+    vi.spyOn(availabilityService, "turnMinutes").mockResolvedValueOnce(90);
     const result = await holdService.create(
       {
         venueId: "venue-1",

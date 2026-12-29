@@ -62,7 +62,11 @@ export function useSeatWaitlistEntry() {
           refresh();
           return { kind: "already-seated", error };
         }
-        if (statusOf(error) === 409) return { kind: "table-unavailable", error };
+        if (statusOf(error) === 409) {
+          // This screen still showed the table as free: read the tables again.
+          refresh();
+          return { kind: "table-unavailable", error };
+        }
         return { kind: "failed", error };
       } finally {
         inFlight.current = false;

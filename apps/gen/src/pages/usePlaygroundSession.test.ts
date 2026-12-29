@@ -1,3 +1,4 @@
+import { FAILED_REFINE_MARKER } from "../lib/entry-kind.js";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { resetInterruptedPromptCache } from "../lib/pending-prompt.js";
 import { renderHook, act } from "@testing-library/react";
@@ -267,6 +268,23 @@ describe("usePlaygroundSession", () => {
       expect(result.current.activeSpecId).toBe("new-id");
     });
 
+    it("keeps the base on screen when the row picked mid-stream is deleted", () => {
+      specsApiState = {
+        specs: [makeStoredSpec({ id: "parent", spec: BASE }), makeStoredSpec({ id: "other" })],
+        isLoading: false,
+      };
+      const { result, rerender } = setup();
+      act(() => result.current.selectHistory("parent"));
+      act(() => result.current.refineNode("card", "grid"));
+      genStreamState = { ...genStreamState, isStreaming: true, spec: REPLACEMENT };
+      rerender();
+      act(() => result.current.selectHistory("other"));
+
+      act(() => result.current.deleteSpec("other"));
+
+      expect(result.current.displaySpec).toEqual(BASE);
+    });
+
     it("saves the node refinement as a diff on the active entry", async () => {
       specsApiState = {
         specs: [makeStoredSpec({ id: "parent", spec: BASE })],
@@ -476,6 +494,21 @@ describe("usePlaygroundSession", () => {
       act(() => result.current.retry());
       expect(mockSend).toHaveBeenCalledTimes(1);
       expect(mockSend.mock.calls[0]?.[2]).toEqual({ target: { key: "card", type: "Stack" } });
+    });
+
+    it("marks a failed node refine, also when its error-context retry fails", () => {
+      const { result, rerender } = setup();
+      act(() => result.current.refineNode("card", "grid"));
+      genStreamState = { ...genStreamState, spec: null, error: new Error("boom") };
+      rerender();
+      act(() => result.current.retry());
+      rerender();
+      act(() => {
+        capturedOnError?.(new Error("The model returned malformed output"));
+      });
+      expect(mockSaveSpec).toHaveBeenCalledWith(
+        expect.objectContaining({ kind: "failed", rawLines: [FAILED_REFINE_MARKER] })
+      );
     });
 
     it("retries a row picked during a node refine as that row, not the failed refine", () => {
@@ -782,6 +815,41 @@ describe("usePlaygroundSession", () => {
       expect(mockSend).toHaveBeenCalledWith("draw a form");
     });
 
+    it("does not replay or retry a failed refinement as a fresh generation", () => {
+      specsApiState = {
+        specs: [
+          makeStoredSpec({
+            id: "fr",
+            prompt: "make it blue",
+            kind: "failed",
+            rawLines: [FAILED_REFINE_MARKER],
+          }),
+        ],
+        isLoading: false,
+      };
+      const { result } = renderHook(() => usePlaygroundSession());
+      act(() => result.current.replay("fr"));
+      act(() => result.current.selectHistory("fr"));
+      act(() => result.current.retry());
+      expect(mockSend).not.toHaveBeenCalled();
+    });
+
+    it("records a failed refine with the refinement marker", () => {
+      const currentSpec = { type: "Card", children: [] } as unknown as Spec;
+      genStreamState = { ...genStreamState, spec: currentSpec, error: null, isStreaming: false };
+      const { result, rerender } = renderHook(() => usePlaygroundSession());
+      act(() => result.current.refine());
+      rerender();
+      act(() => result.current.submit("make it blue"));
+      rerender();
+      act(() => {
+        capturedOnError?.(new Error("The model returned malformed output"));
+      });
+      expect(mockSaveSpec).toHaveBeenCalledWith(
+        expect.objectContaining({ kind: "failed", rawLines: [FAILED_REFINE_MARKER] })
+      );
+    });
+
     it("does not replay a refine entry (its parent spec is not stored)", () => {
       specsApiState = {
         specs: [makeStoredSpec({ id: "s1", prompt: "make it blue", kind: "refine" })],
@@ -844,6 +912,21 @@ describe("usePlaygroundSession", () => {
         expect(mockSend).not.toHaveBeenCalled();
         expect(result.current.displaySpec).toEqual(REFINED);
         expect(onNotice).toHaveBeenCalledTimes(1);
+      });
+
+      it("re-applies the diff of a recovered node refine, never the bare instruction", () => {
+        specsApiState = {
+          specs: [
+            makeStoredSpec({ id: "parent", spec: PARENT }),
+            makeStoredSpec({ id: "child", kind: "recover", spec: REFINED, refinement }),
+          ],
+          isLoading: false,
+        };
+        const { result } = renderHook(() => usePlaygroundSession());
+        act(() => result.current.replay("child"));
+
+        expect(mockSend).not.toHaveBeenCalled();
+        expect(result.current.displaySpec).toEqual(REFINED);
       });
 
       it("stops an in-flight stream when replaying a diff-backed refine entry", () => {
@@ -1072,6 +1155,26 @@ describe("usePlaygroundSession", () => {
       const expected = createErrorRecoveryPrompt("draw a form", "Invalid nested layout");
       expect(mockSend).toHaveBeenNthCalledWith(2, expected);
       expect(mockSend).toHaveBeenNthCalledWith(3, expected);
+    });
+
+    it("saves a refine that succeeds on retry as a refine, so Replay is not offered", async () => {
+      const currentSpec = { type: "Card", children: [] } as unknown as Spec;
+      genStreamState = { ...genStreamState, spec: currentSpec, error: null, isStreaming: false };
+      const { result, rerender } = renderHook(() => usePlaygroundSession());
+
+      act(() => result.current.refine());
+      act(() => result.current.submit("make it red"));
+      genStreamState = { ...genStreamState, spec: null, error: new Error("boom") };
+      rerender();
+      act(() => result.current.retry());
+      await act(async () => {
+        capturedOnComplete?.(currentSpec, ["{line}"]);
+        await Promise.resolve();
+      });
+
+      expect(mockSaveSpec).toHaveBeenLastCalledWith(
+        expect.objectContaining({ kind: "refine", prompt: "make it red" })
+      );
     });
 
     it("keeps refinement spec context when retrying a failed refine attempt with error context", () => {
@@ -1469,6 +1572,92 @@ describe("usePlaygroundSession", () => {
       act(() => result.current.deleteSpec("s2"));
 
       expect(result.current.activeSpecId).toBe("s1");
+    });
+  });
+
+  describe("deleting a row picked mid-generation", () => {
+    beforeEach(() => {
+      specsApiState = { specs: [makeStoredSpec({ id: "held" })], isLoading: false };
+      genStreamState = { ...genStreamState, isStreaming: true };
+    });
+
+    it("stops offering Share for it once the run has finished", () => {
+      const { result, rerender } = renderHook(() => usePlaygroundSession());
+      act(() => result.current.selectHistory("held"));
+      genStreamState = { ...genStreamState, isStreaming: false };
+      rerender();
+
+      act(() => result.current.deleteSpec("held"));
+
+      expect(result.current.activeSpecId).toBeNull();
+    });
+
+    describe("after a node refine finished behind the picked row", () => {
+      const BASE: Spec = {
+        root: "root",
+        elements: {
+          root: { type: "Stack", props: {}, children: ["card"] },
+          card: { type: "Stack", props: {}, children: [] },
+        },
+      };
+      const SUBTREE: Spec = {
+        root: "card",
+        elements: { card: { type: "Grid", props: { columns: 3 }, children: [] } },
+      };
+
+      it("never falls back to the bare streamed subtree once the picked row is deleted (#14786)", async () => {
+        genStreamState = { ...genStreamState, spec: BASE, isStreaming: false };
+        const { result, rerender } = renderHook(() => usePlaygroundSession());
+        act(() => result.current.refineNode("card", "grid"));
+        genStreamState = { ...genStreamState, spec: SUBTREE, isStreaming: true };
+        rerender();
+        act(() => result.current.selectHistory("held"));
+        await act(async () => {
+          capturedOnComplete?.(SUBTREE, ["{line}"]);
+          await Promise.resolve();
+          await Promise.resolve();
+        });
+        genStreamState = { ...genStreamState, isStreaming: false };
+        rerender();
+        mockClear.mockClear();
+
+        act(() => result.current.deleteSpec("held"));
+
+        expect(mockClear).toHaveBeenCalled();
+      });
+
+      it("clears the streamed subtree when the row of a just-finished refine is deleted (#14786)", async () => {
+        specsApiState = { specs: [makeStoredSpec({ id: "new-id" })], isLoading: false };
+        genStreamState = { ...genStreamState, spec: BASE, isStreaming: false };
+        const { result, rerender } = renderHook(() => usePlaygroundSession());
+        act(() => result.current.refineNode("card", "grid"));
+        await act(async () => {
+          capturedOnComplete?.(SUBTREE, ["{line}"]);
+          await Promise.resolve();
+          await Promise.resolve();
+        });
+        genStreamState = { ...genStreamState, spec: SUBTREE };
+        rerender();
+        mockClear.mockClear();
+
+        act(() => result.current.deleteSpec("new-id"));
+
+        expect(mockClear).toHaveBeenCalled();
+        expect(result.current.activeSpecId).toBeNull();
+      });
+    });
+
+    it("lets the still-running generation take the selection when it lands", async () => {
+      const { result, rerender } = renderHook(() => usePlaygroundSession());
+      act(() => result.current.selectHistory("held"));
+      act(() => result.current.deleteSpec("held"));
+      expect(result.current.activeSpecId).toBeNull();
+
+      await act(async () => capturedOnComplete?.({ root: "a", elements: {} } as never, []));
+      genStreamState = { ...genStreamState, isStreaming: false };
+      rerender();
+
+      expect(result.current.activeSpecId).toBe("new-id");
     });
   });
 

@@ -1,10 +1,12 @@
 import { useRef, useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useParams, useSearchParams } from "react-router";
+import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
 import { Alert, Button, Card, EmptyState, Input, Stack, Text } from "@mattbutlerengineering/rialto";
 import { ApiClientError, type InviteData, type InviteRsvp } from "@mbe/api-client";
 import { usePublicApiClient } from "../hooks/usePublicApiClient.js";
+import { savedReplyFor, saveReply } from "../lib/invite-replies.js";
 import { useDocumentTitle } from "../hooks/useDocumentTitle.js";
 import { PageHeader } from "../components/PageHeader.js";
 import { WidgetLocaleScope, WidgetLocalePicker } from "../components/booking-widget/index.js";
@@ -38,7 +40,7 @@ function prefersReducedMotion(): boolean {
  * The invite view has venue-local wall-clock date and time but no timezone, so the file
  * carries a floating local time (no TZID): the device shows the same wall time the card does.
  */
-function buildInviteIcs(invite: InviteData): string {
+function buildInviteIcs(invite: InviteData, t: TFunction): string {
   const start = new Date(`${invite.date}T${invite.time}:00Z`);
   const end = new Date(start.getTime() + ASSUMED_DURATION_MS);
   const ics = buildReservationIcs(
@@ -48,7 +50,8 @@ function buildInviteIcs(invite: InviteData): string {
       endTime: end.toISOString(),
       partySize: invite.partySize,
     },
-    { name: invite.venue.name, ianaTimezone: "UTC" }
+    { name: invite.venue.name, ianaTimezone: "UTC" },
+    t
   );
   return ics.replace(/;TZID=UTC:/g, ":");
 }
@@ -127,11 +130,25 @@ function InvitePageContent() {
   });
 
   const rsvp = useMutation({
-    mutationFn: (reply: InviteRsvp) => api.reservations.rsvpInvite(token, reply),
-    onSuccess: (_result, reply) => {
-      queryClient.setQueryData<InviteData>(queryKey, (prev) =>
-        prev ? { ...prev, rsvps: [...prev.rsvps, reply] } : prev
-      );
+    mutationFn: (reply: InviteRsvp) => {
+      const replyId = data && savedReplyFor({ token, ...data }, reply.firstName)?.replyId;
+      return api.reservations.rsvpInvite(token, replyId ? { ...reply, replyId } : reply);
+    },
+    onSuccess: ({ replyId }, reply) => {
+      const before = data && savedReplyFor({ token, ...data }, reply.firstName);
+      const changed = before !== undefined && before.replyId === replyId;
+      queryClient.setQueryData<InviteData>(queryKey, (prev) => {
+        if (!prev) return prev;
+        const at = changed
+          ? prev.rsvps.findIndex(
+              (r) => r.firstName === before.firstName && r.status === before.status
+            )
+          : -1;
+        const rsvps =
+          at < 0 ? [...prev.rsvps, reply] : prev.rsvps.map((r, i) => (i === at ? reply : r));
+        return { ...prev, rsvps };
+      });
+      if (data && replyId) saveReply({ token, ...data }, reply, replyId);
       setFirstName("");
       setMessage({ kind: "success", text: t("invite.replied", { name: reply.firstName }) });
     },
@@ -303,7 +320,7 @@ function InvitePageContent() {
             <Button
               variant="secondary"
               onClick={() =>
-                downloadIcsFile(buildInviteIcs(data), `invitation-${data.venue.slug}.ics`)
+                downloadIcsFile(buildInviteIcs(data, t), `invitation-${data.venue.slug}.ics`)
               }
             >
               {t("bookingWidget.calendar.downloadIcs")}

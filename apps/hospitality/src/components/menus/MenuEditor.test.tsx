@@ -62,8 +62,9 @@ const menu = {
   ],
 } as MenuWithSections;
 
-function renderEditor() {
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+function renderEditor(
+  queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+) {
   return render(
     <QueryClientProvider client={queryClient}>
       <MenuEditor
@@ -153,6 +154,36 @@ describe("MenuEditor", () => {
     );
   });
 
+  it("no longer says the dish is sold out once the request failed", async () => {
+    api.updateItem.mockRejectedValue(new Error("boom"));
+    renderEditor();
+
+    fireEvent.click(await screen.findByRole("switch", { name: "Soup sold out" }));
+
+    await screen.findByRole("alert");
+    expect(screen.getByRole("status")).toBeEmptyDOMElement();
+  });
+
+  it("says a dish is hidden, and publishes it only when asked to show it", async () => {
+    const [starters, mains] = menu.sections;
+    const items = [item("i1", "Soup", 850, "HIDDEN")];
+    api.getById.mockResolvedValue({ ...menu, sections: [{ ...starters, items }, mains] });
+    api.updateItem.mockReturnValue(new Promise(() => {}));
+    renderEditor();
+
+    expect(await screen.findByText("Hidden from guests")).toBeVisible();
+    expect(screen.queryByRole("switch", { name: "Soup sold out" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Show to guests: Soup" }));
+
+    await waitFor(() =>
+      expect(api.updateItem).toHaveBeenCalledWith("v1", "m1", "s1", "i1", { status: "AVAILABLE" })
+    );
+    // The button is gone by now, so focus moves to the switch in its place.
+    await waitFor(() =>
+      expect(screen.getByRole("switch", { name: "Soup sold out" })).toHaveFocus()
+    );
+  });
+
   it("reorders dishes with the move buttons (keyboard path)", async () => {
     renderEditor();
 
@@ -190,6 +221,20 @@ describe("MenuEditor", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Move Starters down" }));
 
     await waitFor(() => expect(api.reorderSections).toHaveBeenCalledWith("v1", "m1", ["s2", "s1"]));
+  });
+
+  it("keeps a dish being typed when a refresh fails (#14654)", async () => {
+    const user = userEvent.setup();
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    renderEditor(queryClient);
+    const form = await screen.findByRole("form", { name: "Add a dish to Mains" });
+    await user.type(within(form).getByLabelText("Dish name"), "Steak");
+
+    api.getById.mockRejectedValue(new Error("offline"));
+    await act(() => queryClient.invalidateQueries());
+
+    expect(await screen.findByRole("button", { name: "Retry" })).toBeInTheDocument();
+    expect(screen.getByDisplayValue("Steak")).toBeInTheDocument();
   });
 
   it("adds a dish with the price converted to integer cents", async () => {

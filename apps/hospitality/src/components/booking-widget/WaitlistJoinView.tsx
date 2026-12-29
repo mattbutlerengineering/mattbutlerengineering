@@ -129,7 +129,7 @@ export function WaitlistJoinView({
   smsEnabled = false,
   onBack,
 }: WaitlistJoinViewProps) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const format = useVenueFormat({ ianaTimezone: venueTimezone ?? "", currencyCode: "USD" });
   const now = useNow();
   // #12877 P0 fix: future dates must NEVER enroll a guest into tonight's walk-in WaitlistEntry
@@ -247,6 +247,7 @@ export function WaitlistJoinView({
           guestName: name.trim(),
           guestPhone: phone.trim(),
           ...(cleanEmail ? { guestEmail: cleanEmail } : {}),
+          locale: i18n.language,
         });
         onJoined(result);
       } catch (err) {
@@ -260,7 +261,7 @@ export function WaitlistJoinView({
         setIsLoading(false);
       }
     },
-    [name, phone, email, venueId, venueSlug, partySize, api, onJoined, t]
+    [name, phone, email, venueId, venueSlug, partySize, api, onJoined, t, i18n.language]
   );
 
   const handleSlotAlertSubmit = async (e: React.FormEvent) => {
@@ -304,6 +305,7 @@ export function WaitlistJoinView({
         notificationConsentAt: new Date().toISOString(),
         ...(cleanEmail ? { guestEmail: cleanEmail } : {}),
         ...(cleanPhone ? { guestPhone: cleanPhone } : {}),
+        locale: i18n.language,
       });
       if (onSlotAlertCreated) {
         onSlotAlertCreated(result);

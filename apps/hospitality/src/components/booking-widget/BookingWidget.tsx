@@ -25,6 +25,7 @@ import { useVenueFormat } from "../../hooks/useVenueFormat.js";
 import { LiveWaitlistConfirmation } from "./LiveWaitlistConfirmation";
 import { TimeWaitlistJoinView } from "./TimeWaitlistJoinView.js";
 import { TimeWaitlistStatusView } from "./TimeWaitlistStatusView.js";
+import { closureMessages } from "./closure-messages.js";
 import { useBookingFlow } from "./useBookingFlow.js";
 import { effectiveDepositPolicy } from "./effectiveDepositPolicy.js";
 import { useMemberStatus } from "./useMemberStatus.js";
@@ -387,6 +388,7 @@ export function BookingWidget({
   // verdict at confirm). The widget must never recompute this decision separately.
   const { t } = useTranslation();
   const format = useVenueFormat({ ianaTimezone: venueTimezone ?? "", currencyCode: "USD" });
+  const closures = closureMessages(data.closures, t);
   const bookingSteps: StepItem[] = stepKeys
     .filter((key): key is keyof typeof STEP_LABEL_KEYS => key in STEP_LABEL_KEYS)
     .map((key) => ({ label: t(STEP_LABEL_KEYS[key]) }));
@@ -540,7 +542,7 @@ export function BookingWidget({
           minDate={minDate}
           maxDate={bookableThrough}
           venueTimezone={venueTimezone}
-          closedDates={data.closures}
+          closedDates={closures}
           fallbackOperatingHours={data.venueConfig?.operatingHours}
           closedDatesCoverageEnd={data.closedDatesCoverageEnd}
         />
@@ -550,6 +552,7 @@ export function BookingWidget({
         <TableChoiceStep
           tables={data.tableChoice.tables}
           notice={data.tableChoice.lostRace ? t("bookingWidget.tableChoice.lostRace") : null}
+          error={data.holdError}
           busy={data.holdLoading}
           venue={data.venueConfig}
           onBack={() => retreatBookingHistory("time-slot", actions.goToTimeSlot)}
@@ -587,7 +590,7 @@ export function BookingWidget({
             audience={audience}
             onSetHours={onSetHours}
             venueTimezone={venueTimezone}
-            closure={data.closures[data.selectedDate]}
+            closure={closures[data.selectedDate]}
             bookingPaused={data.bookingPaused}
             closedMidBooking={data.closedMidBooking}
             phone={phone}

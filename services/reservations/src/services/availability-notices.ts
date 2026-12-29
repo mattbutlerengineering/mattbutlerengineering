@@ -68,7 +68,7 @@ export function dayNoticesV2(
     const fallback = callable ? PAUSED_CALL_MESSAGE : PAUSED_MESSAGE;
     return {
       bookingPaused: {
-        message: pause.guestMessage ?? fallback,
+        ...noticeText(pause.guestMessage, fallback),
         ...(callable ? { phone: callable } : {}),
       },
     };
@@ -81,10 +81,18 @@ export function dayNoticesV2(
   const allDay = isShutAllDay(day, unconfigured);
   return {
     closure: {
-      message: day.guestMessage ?? DEFAULT_CLOSURE_MESSAGE,
+      ...noticeText(day.guestMessage, DEFAULT_CLOSURE_MESSAGE),
       ...(allDay ? { allDay } : {}),
     },
   };
+}
+
+/** The venue's own words, or our English default marked so a screen can word it itself (#14787). */
+function noticeText(
+  guestMessage: string | null | undefined,
+  fallback: string
+): { message: string; isDefault?: true } {
+  return guestMessage ? { message: guestMessage } : { message: fallback, isDefault: true };
 }
 
 /** The venue itself is shut: an online-only block leaves the doors open to a walk-in. */
@@ -119,5 +127,5 @@ export function allDayClosureV2(
 ): AvailabilityClosure | undefined {
   const day = resolveDayV2(snapshot, serviceDate);
   if (!isShutAllDay(day, unconfigured)) return undefined;
-  return { message: day.guestMessage ?? DEFAULT_CLOSURE_MESSAGE, allDay: true };
+  return { ...noticeText(day.guestMessage, DEFAULT_CLOSURE_MESSAGE), allDay: true };
 }

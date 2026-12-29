@@ -149,6 +149,10 @@ describe("toReservation", () => {
     expect(toReservation(makePrismaReservation()).overrideReason).toBeNull();
   });
 
+  it("carries the language the guest booked in, which their emails are written in (#14727)", () => {
+    expect(toReservation(makePrismaReservation({ locale: "fr-CA" })).locale).toBe("fr-CA");
+  });
+
   it("carries the origin host, and null when the booking has none (#7892)", () => {
     const branded = toReservation(makePrismaReservation({ originHost: "eat-sheet.com" }));
     expect(branded.originHost).toBe("eat-sheet.com");

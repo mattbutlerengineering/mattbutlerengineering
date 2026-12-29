@@ -41,7 +41,9 @@ export function TableCombinationsPanel({ venueId, tables }: TableCombinationsPan
 
   const [isAdding, setIsAdding] = useState(false);
   const [name, setName] = useState("");
-  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [pickedIds, setPickedIds] = useState<string[]>([]);
+  // A picked table can be deleted while the form is open: its button is gone, so its pick is too.
+  const selectedIds = pickedIds.filter((id) => tables.some((table) => table.id === id));
   // null until typed: the suggestion follows the picked tables.
   const [typedMin, setTypedMin] = useState<string | null>(null);
   const [typedMax, setTypedMax] = useState<string | null>(null);
@@ -57,7 +59,7 @@ export function TableCombinationsPanel({ venueId, tables }: TableCombinationsPan
     setSeededVenueId(venueId);
     setIsAdding(false);
     setName("");
-    setSelectedIds([]);
+    setPickedIds([]);
     setTypedMin(null);
     setTypedMax(null);
     setError(null);
@@ -79,7 +81,7 @@ export function TableCombinationsPanel({ venueId, tables }: TableCombinationsPan
   );
 
   const toggleTable = (tableId: string) => {
-    setSelectedIds((prev) =>
+    setPickedIds((prev) =>
       prev.includes(tableId) ? prev.filter((id) => id !== tableId) : [...prev, tableId]
     );
   };
@@ -109,7 +111,7 @@ export function TableCombinationsPanel({ venueId, tables }: TableCombinationsPan
         data: { name: trimmed, tableIds: selectedIds, minSeats: min, maxSeats: max },
       });
       setName("");
-      setSelectedIds([]);
+      setPickedIds([]);
       setTypedMin(null);
       setTypedMax(null);
       setIsAdding(false);

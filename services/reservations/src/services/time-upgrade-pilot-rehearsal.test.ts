@@ -781,7 +781,7 @@ vi.mock("./book-slot.js", () => ({
 }));
 
 vi.mock("./availability-snapshot.js", () => ({
-  loadAvailabilitySnapshot: vi.fn(),
+  loadAvailabilitySnapshot: vi.fn(async () => ({ snapshotV2: {} })),
 }));
 
 vi.mock("@mbe/availability", async () => {
@@ -790,6 +790,7 @@ vi.mock("@mbe/availability", async () => {
     ...actual,
     runPipeline: vi.fn(() => ({ outcome: "available", steps: [] })),
     runPipelineV2: vi.fn(() => ({ outcome: "available", steps: [] })),
+    turnMinutesAtV2: vi.fn(() => 90),
   };
 });
 
@@ -959,6 +960,7 @@ function createNoticeDeps(overrides: Partial<TimeUpgradeNoticeDeps> = {}) {
               guestPhone: r.guestPhone,
               communicationPreference: r.communicationPreference,
               originHost: r.originHost,
+              locale: "en-US",
               updatedAt: r.updatedAt,
             }
           : null,

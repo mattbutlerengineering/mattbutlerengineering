@@ -30,6 +30,23 @@ export function eventEndMinute(startTime: string, endTime: string): number | nul
     : null;
 }
 
+interface EventTimePair {
+  startTime?: string | null;
+  endTime?: string | null;
+}
+
+/**
+ * The times an event proposal means. A proposal with its own start supplies both fields, so a
+ * blank end stays blank (#14845); otherwise both come from the guest's request.
+ */
+export function resolveEventTimePair(
+  proposal: EventTimePair,
+  request: EventTimePair
+): { startTime: string | null; endTime: string | null } {
+  const { startTime, endTime } = proposal.startTime != null ? proposal : request;
+  return { startTime: startTime ?? null, endTime: endTime ?? null };
+}
+
 /**
  * Validates an optional `[startTime, endTime]` pair: `endTime` requires `startTime` and must be
  * later that day or early the next morning.
@@ -94,6 +111,8 @@ export const EventRequestResultSchema = z.object({
 export const EVENT_REQUEST_STATUSES = [
   "NEW",
   "PROPOSED",
+  /** The guest asked for changes to the proposal: staff revise it and send it again. */
+  "CHANGES_REQUESTED",
   "ACCEPTED",
   "DECLINED",
   "EXPIRED",
@@ -130,7 +149,7 @@ export const EventRequestListSchema = z.object({
 
 export const EventRequestNewCountSchema = z.object({ count: z.number().int() });
 
-/** Venue-wide Big Table pipeline revenue rollup (`NEW` / `PROPOSED` / `ACCEPTED`) in integer cents. */
+/** Venue-wide Big Table pipeline revenue rollup (`NEW` / `PROPOSED` / `ACCEPTED`) in integer cents. A request awaiting changes counts as proposed. */
 export const EventPipelineSummarySchema = z.object({
   newCount: z.number().int().min(0),
   newRevenueCents: z.number().int().min(0),

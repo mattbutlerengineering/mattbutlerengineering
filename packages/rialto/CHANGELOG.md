@@ -1,5 +1,35 @@
 # @mattbutlerengineering/rialto
 
+## 4.2.6
+
+### Patch Changes
+
+- [#14831](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/14831) [`9c2bffe`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/9c2bffe2e714a0e37860331aa3bd531148d2ab7e) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - `Autocomplete` now starts an uncontrolled field at `defaultValue` instead of empty.
+
+- [#14753](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/14753) [`7f2d8b7`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/7f2d8b7034a1a9ee1cd9db9c70573c657b91b45f) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - `Autocomplete` and `Tree` keep their keyboard support when the caller passes `onKeyDown` or `onFocus`.
+
+- [#14782](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/14782) [`b42239f`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/b42239f242d778fd76a8bbeb00bff7a78fb21474) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - `BarChart` reads "1 200,50 $", "CA$1,200" and a true minus sign by their value, so bars in French and Canadian series have the right height.
+
+- [#14717](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/14717) [`55254e0`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/55254e0688aae3d0351a6f42004006dcad6433f7) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - Opening `DateRangePicker` now focuses the selected start day (or today) instead of the previous-month button.
+
+- [#14791](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/14791) [`40f490c`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/40f490c764f5b0c9e37769a799eb592473430e21) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - NumberInput reads a typed comma as the decimal separator in comma-decimal locales, so "12,5" is 12.5 and no longer 125.
+
+- [#14809](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/14809) [`3fd5892`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/3fd589271282faf2f34668b65239056c4f8c447f) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - PinInput moves to the next cell when you type the character a cell already holds, so re-entering a code no longer shifts it.
+
+- [#14773](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/14773) [`6c56046`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/6c5604690217d71da89206a0be0d291fac7905e6) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - Search boxes (CommandPalette, Autocomplete, Combobox, ChatHistory) ignore accents, and an editable DatePicker reads "20 de junio", "1º de junio", "1er juillet" and month names typed without accents.
+
+- [#14782](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/14782) [`b42239f`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/b42239f242d778fd76a8bbeb00bff7a78fb21474) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - `Table` and `DataTable` sort numbers, amounts and clock times written as text by their value, and `DataTable` keeps blank cells last when descending.
+
+- [#14782](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/14782) [`b42239f`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/b42239f242d778fd76a8bbeb00bff7a78fb21474) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - Select: typing more letters keeps the current option while it still matches, so "10" stays on "10:00". Select, Listbox, Tree and ChatHistory ignore accents when you type to jump.
+
+## 4.2.5
+
+### Patch Changes
+
+- [#14677](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/14677) [`a61a517`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/a61a517e1500fe36ecf00820ca964f5bac58130b) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - DataTable: "Select all rows" now changes only the rows shown, so a paged or filtered table keeps the selection on its other rows.
+
+- [#14624](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/14624) [`e255c10`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/e255c1056ec7afc4af84b1bede46fd575f9cfcfb) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - PinInput: deleting a digit no longer pulls the later digits into its cell, so correcting one digit keeps the rest.
+
 ## 4.2.4
 
 ### Patch Changes

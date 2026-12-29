@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, waitFor, fireEvent } from "@testing-library/react";
+import { act, render, screen, waitFor, fireEvent } from "@testing-library/react";
 import { AdminPage } from "./AdminPage.js";
 import { ApiClientError } from "@mbe/api-client";
 import { ERROR_COPY } from "../lib/describe-api-error.js";
@@ -239,6 +239,26 @@ describe("AdminPage", () => {
     expect(screen.queryByText(/failed: 500/)).toBeNull();
   });
 
+  it("keeps the users on screen when a later refresh fails (#14862)", async () => {
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    // A new element each time: React skips one it has already drawn.
+    const page = () => (
+      <QueryClientProvider client={queryClient}>
+        <AdminPage />
+      </QueryClientProvider>
+    );
+    const { rerender } = render(page());
+    await waitFor(() => expect(screen.getAllByText("Admin User").length).toBeGreaterThan(0));
+
+    mockApiClient.users.list.mockRejectedValue(new Error("Network error"));
+    await act(() => queryClient.refetchQueries());
+    // The cache tells the page on a later tick; drawing it again reads the failure now.
+    rerender(page());
+
+    expect(screen.getAllByText("Admin User").length).toBeGreaterThan(0);
+    expect(screen.getByTestId("error-retry-banner")).toHaveTextContent("may be out of date");
+  });
+
   it("retries fetch when retry button is clicked after error", async () => {
     mockApiClient.users.list.mockRejectedValueOnce(new Error("Network error")).mockResolvedValue({
       data: defaultUsers,
@@ -321,6 +341,16 @@ describe("AdminPage", () => {
       });
 
       fireEvent.change(await screen.findByTestId("search-input"), { target: { value: "Hidden" } });
+
+      await waitFor(() => {
+        expect(screen.getAllByText("Hidden User").length).toBeGreaterThan(0);
+      });
+    });
+
+    it("ignores accents when searching", async () => {
+      renderPage();
+
+      fireEvent.change(await screen.findByTestId("search-input"), { target: { value: "Hiddén" } });
 
       await waitFor(() => {
         expect(screen.getAllByText("Hidden User").length).toBeGreaterThan(0);

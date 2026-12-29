@@ -5,6 +5,7 @@ export {
   getAuthPluginOptionsFromEnv,
   createJoseVerifier,
   hasPermission,
+  VerifierUnavailableError,
 } from "./plugin.js";
 export type { AuthPluginOptions, JwtVerifier } from "./plugin.js";
 export type { AuthUser } from "../types/index.js";

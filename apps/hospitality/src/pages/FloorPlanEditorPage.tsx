@@ -48,6 +48,7 @@ import { useTableStatuses } from "../hooks/useSSESync.js";
 import { useTableGuestSignalBadges } from "../hooks/useTableGuestSignalBadges.js";
 import { ChipBeside } from "../resource-identity/ChipBeside.js";
 import { identityProps } from "../resource-identity/identity-props.js";
+import { blocksPage, isNotFound } from "../lib/blocks-page.js";
 import { describeApiError } from "../lib/describe-api-error.js";
 import { compareTableNames } from "../utils/table-order.js";
 import styles from "./FloorPlanEditorPage.module.css";
@@ -159,11 +160,18 @@ function LiveFloorPlanEditorPage() {
 
   const floorPlanId = floorPlan?.id;
   const persist = useCallback(
-    (positions: PositionUpdate[]) => {
-      if (!floorPlanId) return Promise.reject(new Error(t("floorPlan.editor.notLoaded")));
-      return bulkUpdateMutation.mutateAsync({ floorPlanId, positions });
+    async (positions: PositionUpdate[]) => {
+      if (!floorPlanId) throw new Error(t("floorPlan.editor.notLoaded"));
+      try {
+        await bulkUpdateMutation.mutateAsync({ floorPlanId, positions });
+      } catch (err) {
+        // Someone deleted one of these tables, and one missing table refuses the whole save. Read
+        // the plan again so its move is dropped and a retry sends the rest (#14884).
+        if (isNotFound(err)) refetch();
+        throw err;
+      }
     },
-    [bulkUpdateMutation, floorPlanId, t]
+    [bulkUpdateMutation, floorPlanId, refetch, t]
   );
 
   const {
@@ -197,6 +205,9 @@ function LiveFloorPlanEditorPage() {
           floorPlanId: floorPlan.id,
           layoutJson: { ...floorPlan.layoutJson, walls: wallsDraft },
         });
+        // Saved walls are the server's again: a draft kept here would undo a colleague's later
+        // change (#14886). One edited while the save was on its way stays.
+        setWallsDraft((current) => (current === wallsDraft ? null : current));
       } catch (err) {
         setActionError(describeApiError(err, t).detail);
       }
@@ -221,17 +232,29 @@ function LiveFloorPlanEditorPage() {
       (hasChanges || tableFormDirty) && currentLocation.pathname !== nextLocation.pathname
   );
 
+  const isLayoutSaving = isSaving || layoutMutation.isPending;
+  // An edit put back by hand is no draft, or a colleague's later walls would look like an unsaved
+  // change here (#14886). While a save is on its way the server is about to hold other walls.
+  const toWallsDraft = useCallback(
+    (next: WallLayout[]) =>
+      !isLayoutSaving && JSON.stringify(next) === JSON.stringify(serverWalls ?? []) ? null : next,
+    [isLayoutSaving, serverWalls]
+  );
+  const handleWallsChange = (next: WallLayout[]) => setWallsDraft(toWallsDraft(next));
+
   // Stable identity (functional update over the draft-or-server walls) so WallShape's memo holds.
   const handleWallEndpointMove = useCallback(
     (wallId: string, end: WallEnd, p: Point) =>
       setWallsDraft((prev) =>
-        (prev ?? serverWalls ?? []).map((w) =>
-          w.id === wallId
-            ? moveWallEndpoint(w, end, p, GRID_SIZE, { width: planWidth, height: planHeight })
-            : w
+        toWallsDraft(
+          (prev ?? serverWalls ?? []).map((w) =>
+            w.id === wallId
+              ? moveWallEndpoint(w, end, p, GRID_SIZE, { width: planWidth, height: planHeight })
+              : w
+          )
         )
       ),
-    [serverWalls, planWidth, planHeight]
+    [serverWalls, planWidth, planHeight, toWallsDraft]
   );
 
   const requestDeleteTable = useCallback((tableId: string) => {
@@ -312,7 +335,10 @@ function LiveFloorPlanEditorPage() {
   const selectedTable = tables.find((t) => t.id === selectedTableId);
   // displayError only covers query-load failures. Save/mutation errors use saveError
   // and are shown inline so the floor plan editor remains accessible.
-  const displayError = error ? error.message : null;
+  const loadError = isNotFound(error)
+    ? t("floorPlan.editor.notFound")
+    : describeApiError(error, t).detail;
+  const displayError = error ? loadError : null;
 
   if (isLoading) {
     return (
@@ -329,7 +355,7 @@ function LiveFloorPlanEditorPage() {
     );
   }
 
-  if (displayError || !floorPlan) {
+  if (blocksPage(error, floorPlan) || !floorPlan) {
     return (
       <div className={styles.errorContainer}>
         <ErrorRetryBanner
@@ -383,6 +409,7 @@ function LiveFloorPlanEditorPage() {
       />
 
       {/* Inline save/mutation error — shown without replacing the editor */}
+      {displayError && <ErrorRetryBanner error={displayError} onRetry={refetch} />}
       {saveError && <ErrorRetryBanner error={saveError} onRetry={handleSave} />}
       {chatProposal.announcement}
 
@@ -499,7 +526,7 @@ function LiveFloorPlanEditorPage() {
           <WallsPanel
             walls={walls}
             selectedId={selectedWallId}
-            onChange={setWallsDraft}
+            onChange={handleWallsChange}
             onSelect={setSelectedWallId}
             planWidth={planWidth}
             planHeight={planHeight}

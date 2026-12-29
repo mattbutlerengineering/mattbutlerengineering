@@ -13,7 +13,8 @@
  * 2. lighthouse-perf: Adds a large invisible image (caught by Lighthouse)
  * 3. accessibility: Removes an aria-label (caught by Lighthouse a11y)
  * 4. scout-todo: Adds a FIXME comment (caught by site-audit scout)
- * 5. lint-violation: Adds an unused local (caught by ESLint in CI, on the PR)
+ * 5. lint-violation: Adds an unused local (caught by ESLint in CI, on the PR's branch;
+ *    the PR is a draft, so start that CI run by hand: see the chaos-agent skill)
  *
  * Types 1-4 are all checked by site-audit or Lighthouse, which run against
  * `main` or the deployed site. Chaos PRs are never merged, so those detectors
@@ -75,16 +76,20 @@ export function findTargetFile(_type) {
 export function buildChaosPrArgs(type, targetFile, relativePath) {
   const prBody = `## Chaos Agent Synthetic Bug Audit
 
-      This PR contains a synthetic **${type}** bug injected by the Chaos Agent.
+**Never merge this PR.** It stays a draft so GitHub refuses to; close it when the drill is over.
 
-      **File:** ${relativePath}
-      **Goal:** Verify that site-audit and lint loops detect this issue and file a corresponding GitHub issue.
+This PR contains a synthetic **${type}** bug injected by the Chaos Agent.
 
-      This PR is designed to be detectable but non-breaking for the build.
+**File:** ${relativePath}
+**Goal:** Verify that site-audit and lint loops detect this issue and file a corresponding GitHub issue.
 
-      Labels: \`chaos-audit\`, \`${COORDINATION_LABELS.READY}\`, \`audit\``;
+This PR is designed to be detectable but non-breaking for the build.
+
+Labels: \`chaos-audit\`, \`${COORDINATION_LABELS.READY}\`, \`audit\``;
 
   return [
+    // Drills merged by mistake put their bug on main (#5848, #10753, #14630).
+    "--draft",
     "--title",
     `chaos: synthetic ${type} bug in ${path.basename(targetFile)}`,
     "--body",

@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { createLapsedGuestMonitor, dispatchAutoWinBacksForVenue } from "./lapsed-guest-cron.js";
+import { getCurrentVenueId } from "./venue-context-store.js";
 import type { LapsingGuest } from "@mbe/types";
 import type { FastifyBaseLogger } from "fastify";
 import type { NotificationDispatcher } from "../notifications/index.js";
@@ -82,6 +83,7 @@ function makePrisma(
       $executeRaw: executeRaw,
       $executeRawUnsafe: executeRawUnsafe,
       $queryRaw: queryRaw,
+      venue: { findUnique: vi.fn().mockResolvedValue(null) },
       guest: { findMany: txGuestFindMany },
       // No guest here is booked to come back.
       reservation: { findMany: vi.fn().mockResolvedValue([]) },
@@ -566,7 +568,10 @@ describe("dispatchAutoWinBacksForVenue (#12879)", () => {
         $executeRawUnsafe: vi.fn().mockResolvedValue(0),
         venue: { findUnique: venueFindUnique },
         guest: { findMany: guestFindMany },
-        reservation: { findMany: reservationFindMany },
+        reservation: {
+          findMany: reservationFindMany,
+          findFirst: vi.fn().mockResolvedValue({ locale: "fr-CA" }),
+        },
         guestWinBack: { findMany: vi.fn().mockResolvedValue(winBacks) },
       })
     );
@@ -601,6 +606,40 @@ describe("dispatchAutoWinBacksForVenue (#12879)", () => {
     });
     expect(guestFindMany).not.toHaveBeenCalled();
     expect(port.sendWinBack).not.toHaveBeenCalled();
+  });
+
+  it("sends as the venue, so a text gets its country code (#14734)", async () => {
+    const { client } = makeAutoPrisma(
+      { name: "Oak", slug: "oak", settings: { autoWinBackEnabled: true } },
+      [
+        {
+          id: "away",
+          venueId: "v1",
+          name: "away",
+          email: null,
+          phone: "0412 345 678",
+          communicationPreference: "sms_only",
+          unsubscribed: false,
+          visitCount: 4,
+          noShowCount: 0,
+        },
+      ]
+    );
+    const venuesSeen: (string | null)[] = [];
+    const sendWinBackSms = vi.fn(async () => {
+      venuesSeen.push(getCurrentVenueId());
+    });
+    const port = { smsEnabled: true, sendWinBackSms } as unknown as NotificationDispatcher;
+
+    await dispatchAutoWinBacksForVenue(client, "v1", [makeLapsing("away")], port, makeLogger(), {
+      winBackDeps: {
+        claim: vi.fn().mockResolvedValue({ claimed: true, previousClaimedAt: null }),
+        markSent: vi.fn().mockResolvedValue(undefined),
+        release: vi.fn(),
+      },
+    });
+
+    expect(venuesSeen).toEqual(["v1"]);
   });
 
   it("leaves out guests already booked to come back, by guest record, email or phone", async () => {
@@ -892,6 +931,9 @@ describe("dispatchAutoWinBacksForVenue (#12879)", () => {
       "both"
     );
     expect(markSent).toHaveBeenCalledTimes(2);
+    const french = expect.objectContaining({ locale: "fr-CA" });
+    expect(sendWinBack).toHaveBeenCalledWith(french, expect.any(String));
+    expect(sendWinBackSms).toHaveBeenCalledWith(french, expect.any(String));
   });
 
   it("messages a guest once each time they drift away, however long they stay away (#14372)", async () => {

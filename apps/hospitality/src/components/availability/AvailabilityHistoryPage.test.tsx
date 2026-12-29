@@ -110,6 +110,8 @@ describe("AvailabilityHistoryPage", () => {
     expect(rows).toHaveLength(2);
     expect(rows[0]).toHaveTextContent("Availability updated: 1 added, 0 changed, 0 removed");
     expect(rows[0]).toHaveTextContent(/by you/i);
+    // The list can be filtered back over years (#14712).
+    expect(rows[0]).toHaveTextContent(/Oct 25, 2026/);
     expect(rows[1]).toHaveTextContent(/by a teammate/i);
   });
 

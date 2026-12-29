@@ -8,9 +8,20 @@
   margin-block-start: var(--rialto-space-lg);
 }
 
+/* The cards beside the form wrap below it where the docked chat leaves less room (#14876). */
 @media (min-width: 1025px) {
   .layout {
-    grid-template-columns: 1fr 260px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: stretch;
+  }
+
+  .main {
+    flex: 9999 1 18rem;
+  }
+
+  .sidebar {
+    flex: 1 1 260px;
   }
 }
 
@@ -30,16 +41,4 @@
 
 .fieldRow {
   max-width: 20rem;
-}
-
-/* ── Toggle rows ────────────────────────────── */
-
-.toggleRow {
-  display: flex;
-  flex-direction: column;
-  gap: var(--rialto-space-2xs);
-}
-
-.toggleDescription {
-  padding-inline-start: calc(var(--rialto-space-2xs) * 13);
 }

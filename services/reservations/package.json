@@ -41,6 +41,7 @@
     "fastify": "catalog:",
     "ioredis": "^6.2.0",
     "jose": "^6.3.0",
+    "libphonenumber-js": "1.13.19",
     "pg": "catalog:",
     "resend": "^6.50.1",
     "stripe": "^23.4.0",

@@ -22,6 +22,7 @@ interface PublicWaitlistJoinBody {
   guestName: string;
   guestPhone: string;
   guestEmail?: string;
+  locale?: string;
 }
 
 /**
@@ -71,7 +72,7 @@ export const publicWaitlistRoutes: FastifyPluginAsync = async (fastify) => {
     },
     publicVenueScoped({ slug: (request) => request.params.slug }, async (request, reply) => {
       const { slug } = request.params;
-      const { partySize, guestName, guestPhone, guestEmail } = request.body;
+      const { partySize, guestName, guestPhone, guestEmail, locale } = request.body;
 
       // ADR-026 §3.3 item 3: resolve via the SECURITY DEFINER function, then
       // run the rest of the join inside that venue's RLS context — never the
@@ -110,6 +111,7 @@ export const publicWaitlistRoutes: FastifyPluginAsync = async (fastify) => {
         guestName,
         guestPhone,
         ...(guestEmail ? { guestEmail } : {}),
+        ...(locale ? { locale } : {}),
       });
       fastify.reservationEvents.emitWaitlistChanged(venue.id);
 
@@ -118,6 +120,7 @@ export const publicWaitlistRoutes: FastifyPluginAsync = async (fastify) => {
         .notifyAdded({
           id: entry.id,
           guestPhone: entry.guestPhone,
+          ...(entry.locale ? { locale: entry.locale } : {}),
           guestName: entry.guestName,
           position: entry.position,
           estimatedWaitMinutes: entry.estimatedWaitMinutes,

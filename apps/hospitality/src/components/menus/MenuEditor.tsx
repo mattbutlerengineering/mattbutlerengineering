@@ -14,6 +14,7 @@ import {
   Text,
 } from "@mattbutlerengineering/rialto";
 import { ErrorRetryBanner } from "../ErrorRetryBanner";
+import { blocksPage } from "../../lib/blocks-page.js";
 import { describeApiError } from "../../lib/describe-api-error.js";
 import { appUrl } from "../../lib/host-brand.js";
 import {
@@ -113,17 +114,16 @@ export function MenuEditor({
       </SkeletonGroup>
     );
   }
-  if (error) {
-    const description = describeApiError(error);
-    return (
-      <ErrorRetryBanner
-        title={t("menus.loadFailed")}
-        error={description.detail}
-        details={description.raw}
-        onRetry={() => void refetch()}
-      />
-    );
-  }
+  const loadFailure = error ? describeApiError(error) : null;
+  const loadBanner = loadFailure && (
+    <ErrorRetryBanner
+      title={t("menus.loadFailed")}
+      error={loadFailure.detail}
+      details={loadFailure.raw}
+      onRetry={() => void refetch()}
+    />
+  );
+  if (blocksPage(error, menu)) return loadBanner;
   if (!menu) {
     return (
       <EmptyState heading={t("menus.notFound")} description={t("menus.notFoundDescription")} />
@@ -172,6 +172,8 @@ export function MenuEditor({
       <div role="status" aria-live="polite" aria-atomic="true" className={styles.srOnly}>
         {liveMessage}
       </div>
+
+      {loadBanner}
 
       {failure && (
         <ErrorRetryBanner title={failure.title} error={failure.detail} details={failure.raw} />
@@ -249,6 +251,7 @@ export function MenuEditor({
                 { venueId, menuId, sectionId: section.id, itemId: item.id, soldOut },
                 {
                   onError: (err) => {
+                    setLiveMessage("");
                     const description = describeApiError(err);
                     setFailure({
                       title: t("menus.saveFailed"),

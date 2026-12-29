@@ -337,6 +337,61 @@ describe("HostStandPage", () => {
     expect(screen.getByRole("button", { name: /retry/i })).toBeTruthy();
   });
 
+  it("does not call a list that failed to load empty (#14665)", () => {
+    const failed = {
+      data: undefined,
+      isLoading: false,
+      error: new Error("boom"),
+      refetch: vi.fn(),
+    };
+    h.waitlist.mockReturnValue(failed);
+    h.reservations.mockReturnValue(failed);
+    renderPage();
+    expect(screen.getByRole("button", { name: /retry/i })).toBeTruthy();
+    expect(screen.queryByText("Nobody waiting")).toBeNull();
+    expect(screen.queryByText("No arrivals in the next 90 minutes")).toBeNull();
+    expect(screen.getByText("Couldn't load the waitlist.")).toBeTruthy();
+    expect(screen.getByText("Couldn't load reservations.")).toBeTruthy();
+  });
+
+  it.each(["floorPlans", "tables"] as const)(
+    "does not say no table fits a party when the %s read failed (#14665)",
+    (read) => {
+      h[read].mockReturnValue({
+        data: undefined,
+        isLoading: false,
+        error: new Error("boom"),
+        refetch: vi.fn(),
+      });
+      h.waitlist.mockReturnValue(ok([maya]));
+      renderPage();
+      expect(screen.getByText("Maya")).toBeTruthy();
+      // Space on her row would answer "No table fits", so the row does not offer it.
+      expect(screen.queryByRole("group", { name: /Press Space/ })).toBeNull();
+      fireEvent.pointerDown(screen.getByText("Maya"), { clientX: 5, clientY: 5, button: 0 });
+      act(() => {
+        window.dispatchEvent(new MouseEvent("pointermove", { clientX: 60, clientY: 5 }));
+      });
+      expect(h.toast).not.toHaveBeenCalled();
+      expect(screen.queryByText(/No table fits/)).toBeNull();
+    }
+  );
+
+  it.each(["floorPlans", "tables"] as const)(
+    "does not say to set up a floor plan when the %s read failed (#14665)",
+    (read) => {
+      h[read].mockReturnValue({
+        data: undefined,
+        isLoading: false,
+        error: new Error("boom"),
+        refetch: vi.fn(),
+      });
+      renderPage();
+      expect(screen.getByRole("button", { name: /retry/i })).toBeTruthy();
+      expect(screen.queryByRole("link", { name: "Go to floor plans" })).toBeNull();
+    }
+  );
+
   it("shows skeletons while loading", () => {
     h.floorPlans.mockReturnValue({
       data: undefined,
@@ -529,11 +584,13 @@ describe("HostStandPage", () => {
       await userEvent.click(screen.getByRole("button", { name: "Seat now" }));
       await waitFor(() =>
         expect(h.toast).toHaveBeenCalledWith(
-          expect.objectContaining({ title: "T12 was just taken." })
+          expect.objectContaining({ title: "T12 was just taken. Pick another table." })
         )
       );
       expect(screen.getByTestId("canvas").dataset.t1Status).toBe("available");
-      expect(screen.getAllByText("T12 was just taken.").length).toBeGreaterThan(0);
+      expect(screen.getAllByText("T12 was just taken. Pick another table.").length).toBeGreaterThan(
+        0
+      );
     });
 
     it("says the party was already seated on another device", async () => {
@@ -790,7 +847,7 @@ describe("HostStandPage", () => {
       await userEvent.click(screen.getByRole("button", { name: "Seat now" }));
       await waitFor(() =>
         expect(h.toast).toHaveBeenCalledWith(
-          expect.objectContaining({ title: "T12 was just taken." })
+          expect.objectContaining({ title: "T12 was just taken. Pick another table." })
         )
       );
       expect(h.seatReservation).toHaveBeenCalledTimes(1);
@@ -843,6 +900,32 @@ describe("HostStandPage", () => {
       // Clicking the runner-up opens the same SeatDialog (host can pick runner-up or any other table)
       await userEvent.click(screen.getByRole("radio", { name: /T6/ }));
       expect(screen.getByRole("dialog", { name: "Seat Maya, party of 4, at T6" })).toBeTruthy();
+    });
+
+    it("calls an arrival's own table booked, not usual (#14780)", async () => {
+      h.tables.mockReturnValue(ok([t6, t4, t2]));
+      h.reservations.mockReturnValue({
+        ...ok([
+          {
+            id: "r1",
+            date: "2026-12-15",
+            startTime: new Date(Date.now() + 10 * 60_000).toISOString(),
+            endTime: new Date(Date.now() + 90 * 60_000).toISOString(),
+            partySize: 4,
+            status: "PENDING",
+            guestName: "Grace",
+            tableId: "t4",
+          },
+        ]),
+        isFromCache: false,
+        lastSyncedAt: undefined,
+      });
+      renderPage();
+      await userEvent.click(screen.getByText("Grace"));
+
+      const strip = screen.getByTestId("suggested-tables");
+      expect(strip).toHaveTextContent(/T4.*Booked table/);
+      expect(strip).not.toHaveTextContent(/usual/i);
     });
 
     it("does not suggest a table staff paused (#14413)", () => {
@@ -1043,6 +1126,13 @@ describe("HostStandPage", () => {
         await open([guest({ startTime: at(-60), endTime: at(5) }), guest(due)], {
           t1: { status: "OCCUPIED", updatedAt: at(-40) },
         });
+        expect(drawer().getByText("Elena Rostova")).toBeInTheDocument();
+      });
+
+      it("shows the party the table history names, however late it was seated (#14828)", async () => {
+        const due = { id: "r2", startTime: at(0), endTime: at(90), guestName: "Due Next" };
+        const late = guest({ startTime: at(-95), endTime: at(-5), seatedTableIds: ["t1"] });
+        await open([late, guest(due)], { t1: { status: "OCCUPIED", updatedAt: at(-3) } });
         expect(drawer().getByText("Elena Rostova")).toBeInTheDocument();
       });
 

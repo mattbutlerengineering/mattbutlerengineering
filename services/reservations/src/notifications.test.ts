@@ -37,6 +37,11 @@ vi.mock("./notifications/index.js", () => {
   };
 });
 
+vi.mock("./services/database.js", () => ({ prisma: {} }));
+vi.mock("./services/venue-phone-country.js", () => ({
+  getPhoneCountry: async (_db: unknown, venueId: string) => (venueId === "venue-au" ? "AU" : null),
+}));
+
 // Import lazily so we can control env vars before module evaluates
 async function importNotifications() {
   return import("./notifications.js");
@@ -206,6 +211,30 @@ describe("createNotificationPort", () => {
         smsAdapter: expect.anything(),
       })
     );
+  });
+
+  it("texts the guest at the number with the venue's country code (#14734)", async () => {
+    process.env.TWILIO_ACCOUNT_SID = "AC_test_sid";
+    process.env.TWILIO_AUTH_TOKEN = "test_auth_token";
+    process.env.TWILIO_FROM_NUMBER = "+15555550100";
+    const sendClosureNotice = vi.fn().mockResolvedValue(undefined);
+    const { NotificationDispatcher, TwilioSmsAdapter } = await import("./notifications/index.js");
+    vi.mocked(TwilioSmsAdapter).mockImplementation(function () {
+      return { sendClosureNotice } as unknown as InstanceType<typeof TwilioSmsAdapter>;
+    });
+
+    const { createNotificationPort } = await importNotifications();
+    createNotificationPort();
+    const { smsAdapter } = vi.mocked(NotificationDispatcher).mock.lastCall![0];
+    const { runWithVenueContext } = await import("./services/venue-context-store.js");
+    await runWithVenueContext("venue-au", async () =>
+      smsAdapter!.sendClosureNotice({ to: "0412 345 678", body: "Closed tonight" })
+    );
+
+    expect(sendClosureNotice).toHaveBeenCalledWith({
+      to: "+61412345678",
+      body: "Closed tonight",
+    });
   });
 
   it("leaves smsAdapter null when only some TWILIO_* env vars are set", async () => {

@@ -302,6 +302,35 @@ describe("AvailabilityBlocksPage", () => {
     expect(body.target.block.id).not.toBe("blk-patio");
   });
 
+  it("closes every date when tonight's closure is extended (#14834)", async () => {
+    const tonight = {
+      id: "blk-tonight",
+      targetKind: "venue" as const,
+      startsOn: "2027-06-10",
+      endsOn: "2027-06-10",
+      repeatWeekdays: [],
+      excludedDates: [],
+      window: { version: 1 as const, from: 1260, to: 2880 },
+      source: "tonight" as const,
+      expiresAt: "2027-06-11T03:00:00.000Z",
+    };
+    useConfigV2.mockReturnValue({
+      data: { ...BASE_V2, config: { ...BASE_V2.config, availabilityBlocks: [tonight] } },
+      isLoading: false,
+      error: null,
+      refetch: vi.fn(),
+    });
+    renderPage();
+    fireEvent.click(screen.getByRole("button", { name: "Edit" }));
+    fireEvent.change(screen.getByLabelText("Ends on"), { target: { value: "2027-06-13" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save block" }));
+
+    await waitFor(() => expect(createClosure).toHaveBeenCalledTimes(1));
+    const { block } = createClosure.mock.calls[0]![0].body.target;
+    expect(block).toMatchObject({ endsOn: "2027-06-13", source: "manual" });
+    expect(block.expiresAt).toBeUndefined();
+  });
+
   it("edits a closure that runs until close without changing its hours (#14354)", async () => {
     const window = { version: 1 as const, from: 1020, to: 2880 };
     const block = { ...BASE_V2.config.availabilityBlocks[0]!, window };

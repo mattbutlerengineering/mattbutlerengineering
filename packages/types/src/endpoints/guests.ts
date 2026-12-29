@@ -160,7 +160,7 @@ export const guestsEndpoints = {
       401: problem(),
       404: problem(),
       409: problem(
-        "A win-back was already sent or attempted within the cooldown; nothing was sent. `detail` says which, and when another is allowed."
+        "Nothing was sent: the guest has an upcoming booking (`code` is `guest-booked`), or a win-back was already sent or attempted within the cooldown, and `detail` says which and when another is allowed."
       ),
       424: problem(
         "The email provider rejected the message, or email isn't configured; nothing was sent and the guest can be tried again."

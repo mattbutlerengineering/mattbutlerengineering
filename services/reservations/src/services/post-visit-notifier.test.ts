@@ -47,6 +47,11 @@ describe("createPostVisitNotifier.sendPostVisitEmail", () => {
     vi.clearAllMocks();
   });
 
+  it("passes the language the guest booked in on to the email (#14763)", async () => {
+    await createPostVisitNotifier(makeDeps()).sendPostVisitEmail(makeInput({ locale: "fr-CA" }));
+    expect(mockSendEmail).toHaveBeenCalledWith(expect.objectContaining({ locale: "fr-CA" }));
+  });
+
   it("sends email and sets emailStatus to SENT when all conditions pass", async () => {
     const notifier = createPostVisitNotifier(makeDeps());
     await notifier.sendPostVisitEmail(makeInput());

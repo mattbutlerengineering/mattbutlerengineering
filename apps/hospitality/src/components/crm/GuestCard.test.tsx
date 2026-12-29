@@ -126,6 +126,19 @@ describe("GuestCard", () => {
       expect(screen.getByTestId("guest-card-error")).toBeDefined();
     });
 
+    it("keeps the guest on screen when a later refresh fails (#14862)", () => {
+      mockUseGuest.mockReturnValue({
+        data: makeGuest(),
+        isLoading: false,
+        error: new Error("Network error"),
+        refetch: vi.fn(),
+      });
+      render(<GuestCard guestId="guest-1" />);
+      expect(screen.getByText("Alice Smith")).toBeInTheDocument();
+      expect(screen.queryByTestId("guest-card-error")).toBeNull();
+      expect(screen.getByText("Couldn't refresh")).toBeInTheDocument();
+    });
+
     it("titles the load-failure alert", () => {
       mockUseGuest.mockReturnValue({
         data: undefined,
@@ -330,6 +343,16 @@ describe("GuestCard", () => {
       render(<GuestCard guestId="guest-1" />);
       expect(screen.getByText(/birthday/i)).toBeDefined();
       expect(screen.getByText(/anniversary/i)).toBeDefined();
+    });
+
+    it("says which year an occasion was (#14712)", () => {
+      mockUseReservations.mockReturnValue({
+        data: [makeReservation({ occasion: "birthday", date: "2024-03-15" })],
+        isLoading: false,
+        error: null,
+      });
+      render(<GuestCard guestId="guest-1" />);
+      expect(screen.getByText(/birthday.*Mar 15, 2024/i)).toBeInTheDocument();
     });
 
     it.each(["CANCELLED", "NO_SHOW"] as const)(

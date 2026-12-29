@@ -4,6 +4,7 @@ import type { TimeSlot } from "@mbe/types";
 import type { ManagedReservation, ManagedReservationVenue } from "@mbe/api-client";
 import { Alert, Button, Dialog, Stack } from "@mattbutlerengineering/rialto";
 import { DatePartySelector, TimeSlotPicker } from "../booking-widget/index.js";
+import { closureMessages } from "../booking-widget/closure-messages.js";
 import { useBookingFlow } from "../booking-widget/useBookingFlow.js";
 import { useChangeBooking } from "../../hooks/useChangeBooking.js";
 import { usePublicApiClient } from "../../hooks/usePublicApiClient.js";
@@ -21,6 +22,7 @@ const KNOWN_ERRORS = [
   "SLOT_UNAVAILABLE",
   "HOLD_EXPIRED",
   "PARTY_SIZE_DEPOSIT_HELD",
+  "DEPOSIT_WOULD_EXPIRE",
   "MODIFICATION_CUTOFF",
   "PARTY_SIZE_CHANGE_TOO_LARGE",
 ] as const;
@@ -29,6 +31,7 @@ type KnownError = (typeof KNOWN_ERRORS)[number];
 /** Refusals whose copy tells the guest to contact the venue: offer a tel: link (ADR-044). */
 const CONTACT_VENUE_ERRORS: readonly string[] = [
   "PARTY_SIZE_DEPOSIT_HELD",
+  "DEPOSIT_WOULD_EXPIRE",
   "MODIFICATION_CUTOFF",
   "PARTY_SIZE_CHANGE_TOO_LARGE",
 ];
@@ -65,6 +68,7 @@ export function ChangeBookingDialog({
   // The draft starts from the reservation and a calendar pick never clears it.
   const date = data.selectedDate ?? reservation.date;
   const { partySize } = data;
+  const closures = closureMessages(data.closures, t);
 
   const durationMs =
     new Date(reservation.endTime).getTime() - new Date(reservation.startTime).getTime();
@@ -149,7 +153,7 @@ export function ChangeBookingDialog({
             venueTimezone={venue.ianaTimezone}
             phone={venue.phone}
             maxDate={bookableThrough}
-            closedDates={data.closures}
+            closedDates={closures}
             fallbackOperatingHours={data.venueConfig?.operatingHours}
             closedDatesCoverageEnd={data.closedDatesCoverageEnd}
             keepSelectableDate={reservation.date}
@@ -168,7 +172,7 @@ export function ChangeBookingDialog({
             date={date}
             partySize={partySize}
             venueTimezone={venue.ianaTimezone}
-            closure={data.closures[date]}
+            closure={closures[date]}
             bookingPaused={data.bookingPaused}
           />
         )}

@@ -145,7 +145,9 @@ export const WalkInBodySchema = z
       .number()
       .int()
       .min(1)
-      .describe("Expected duration in minutes (defaults to 90)")
+      .describe(
+        "Expected duration in minutes (defaults to the turn time of the service, else the venue's)"
+      )
       .optional(),
     occasion: OccasionSchema.describe("Occasion for the reservation").optional(),
     seatingPreference: SeatingPreferenceSchema.describe("Guest seating preference").optional(),
@@ -845,4 +847,6 @@ export const PublicWaitlistBodySchema = z.object({
   guestName: z.string().regex(/\S/).max(GUEST_NAME_MAX_LENGTH),
   guestPhone: z.string().max(GUEST_PHONE_MAX_LENGTH),
   guestEmail: z.email().max(SLOT_ALERT_GUEST_EMAIL_MAX_LENGTH).optional(),
+  /** The booking widget's locale tag; stored as the language of the guest's later notices. Unsupported tags read as en-US. */
+  locale: z.string().max(35).optional(),
 });

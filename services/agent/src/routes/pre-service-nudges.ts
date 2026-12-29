@@ -95,9 +95,13 @@ export async function loadSourceAsCaller(
   const soldOutMenu = detailed.find((m) =>
     m.sections.some((s) => s.items.some((item) => item.status === "SOLD_OUT"))
   );
-  const soldOutItemCount = detailed
-    .flatMap((m) => m.sections.flatMap((s) => s.items))
-    .filter((item) => item.status === "SOLD_OUT").length;
+  // By name: a dish on the lunch and dinner menus is one dish.
+  const soldOutItemCount = new Set(
+    detailed
+      .flatMap((m) => m.sections.flatMap((s) => s.items))
+      .filter((item) => item.status === "SOLD_OUT")
+      .map((item) => item.name.trim().toLowerCase())
+  ).size;
   return {
     timezone: ianaTimezone,
     config,

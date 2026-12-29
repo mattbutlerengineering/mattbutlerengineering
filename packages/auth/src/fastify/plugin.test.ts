@@ -10,6 +10,7 @@ import {
   hasPermission,
   isTestBypass,
   toAuthUser,
+  VerifierUnavailableError,
 } from "./plugin.js";
 import type { AuthPluginOptions, JwtVerifier } from "./plugin.js";
 
@@ -203,6 +204,27 @@ describe("authPlugin onRequest (Fastify wiring, injected verifier)", () => {
     expect(body.type).toBe("about:blank");
     expect(body.title).toBe("Unauthorized");
     expect(body.detail).toBe("Invalid token");
+  });
+
+  it("answers 503 when the token could not be checked, not that it is invalid", async () => {
+    const verifier: JwtVerifier = async () => {
+      throw new VerifierUnavailableError();
+    };
+    await app.register(makeRoutes({ verifier }));
+    await app.ready();
+
+    const response = await app.inject({
+      method: "GET",
+      url: "/protected",
+      headers: { authorization: "Bearer fine-token" },
+    });
+
+    expect(response.statusCode).toBe(503);
+    expect(JSON.parse(response.body)).toMatchObject({
+      type: "about:blank",
+      status: 503,
+      detail: "Sign-in could not be checked. Try again in a moment.",
+    });
   });
 
   it("returns 401 with a missing-sub detail when the verified payload has no sub", async () => {

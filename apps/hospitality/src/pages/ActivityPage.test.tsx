@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { MemoryRouter } from "react-router";
+import { Link, MemoryRouter } from "react-router";
 import type * as ReactRouter from "react-router";
 import { axe } from "vitest-axe";
 import type { ActivityPage as ActivityPageData, Venue } from "@mbe/types";
@@ -106,7 +106,12 @@ const SAMPLE_PAGE: ActivityPageData = {
       actorName: null,
       actedVia: null,
       summary: "Reservation created for party of 4 · 12",
-      detail: { reservationId: "res-1", serviceDate: "2026-12-25", partySize: 4 },
+      detail: {
+        reservationId: "res-1",
+        serviceDate: "2026-12-25",
+        partySize: 4,
+        tableNumber: "12",
+      },
     },
     {
       id: "table:tev-1",
@@ -120,7 +125,13 @@ const SAMPLE_PAGE: ActivityPageData = {
       actorName: null,
       actedVia: "agent",
       summary: "T4 status AVAILABLE → OCCUPIED",
-      detail: { tableId: "t-4", floorPlanId: "fp-1" },
+      detail: {
+        tableId: "t-4",
+        tableNumber: "T4",
+        floorPlanId: "fp-1",
+        fromStatus: "AVAILABLE",
+        toStatus: "OCCUPIED",
+      },
     },
     {
       id: "availability:chg-1",
@@ -204,7 +215,7 @@ describe("ActivityPage", () => {
     expect(screen.getByText("Live")).toBeInTheDocument();
     expect(screen.getByRole("heading", { level: 2, name: "Today" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { level: 2, name: "Yesterday" })).toBeInTheDocument();
-    expect(screen.getByText("Reservation created for party of 4 · 12")).toBeInTheDocument();
+    expect(screen.getByText("Reservation created · Party of 4 · 12")).toBeInTheDocument();
     expect(screen.getByText("via AI agent")).toBeInTheDocument();
     const resEntry = screen.getByTestId("activity-entry-reservation:rev-1");
     expect(within(resEntry).getByText("Osteria Beta")).toBeInTheDocument();
@@ -247,6 +258,16 @@ describe("ActivityPage", () => {
     );
   });
 
+  it("also asks for the entries whose words on the page hold the search (#14846)", async () => {
+    renderPage();
+    await userEvent.type(screen.getByRole("searchbox"), "refused");
+    await waitFor(() =>
+      expect(mockUseActivity).toHaveBeenLastCalledWith(
+        expect.objectContaining({ q: "refused", shown: "reservation:transition_rejected" })
+      )
+    );
+  });
+
   it("keeps the space typed between two words when the search runs in between (#14452)", async () => {
     renderPage();
     const box = screen.getByRole("searchbox");
@@ -256,6 +277,39 @@ describe("ActivityPage", () => {
     );
     await userEvent.type(box, "smith");
     expect(box).toHaveValue("john smith");
+  });
+
+  it("keeps a letter typed while the search is still taking effect (#14740)", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      renderPage();
+      const box = screen.getByRole("searchbox");
+      fireEvent.change(box, { target: { value: "john " } });
+      // One act: the search starts, and the next letter lands before the page has caught up.
+      await act(async () => {
+        vi.advanceTimersByTime(250);
+        fireEvent.change(box, { target: { value: "john s" } });
+      });
+      expect(mockUseActivity).toHaveBeenCalledWith(expect.objectContaining({ q: "john" }));
+      expect(box).toHaveValue("john s");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("follows the address when it brings another search (#14740)", async () => {
+    render(
+      <MemoryRouter initialEntries={["/activity"]}>
+        <Link to="/activity?q=smith">smith</Link>
+        <ActivityPage />
+      </MemoryRouter>
+    );
+    await userEvent.type(screen.getByRole("searchbox"), "john");
+    await waitFor(() =>
+      expect(mockUseActivity).toHaveBeenLastCalledWith(expect.objectContaining({ q: "john" }))
+    );
+    await userEvent.click(screen.getByRole("link", { name: "smith" }));
+    expect(screen.getByRole("searchbox")).toHaveValue("smith");
   });
 
   it("offers 1-click preset switches from Tonight empty state", async () => {

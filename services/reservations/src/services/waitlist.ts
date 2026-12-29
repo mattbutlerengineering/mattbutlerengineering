@@ -8,14 +8,19 @@ import { bookableTableWhere } from "./bookable-tables.js";
 import { currentServiceDateV2 } from "@mbe/availability";
 import { loadHours, serviceDayStart } from "./current-service-day.js";
 import { isWaitlistPaused } from "./availability-notices.js";
-import { pausedTableIds } from "./paused-tables.js";
+import { pausedTableIds, runningTurnRules } from "./paused-tables.js";
 import {
   estimateWaitlistQueue,
   type EstimateHold,
   type EstimateReservation,
   type EstimateTable,
 } from "./waitlist-estimate.js";
-import { partyFitsTable, type VenueSettings, type WaitlistNotificationChannel } from "@mbe/types";
+import {
+  partyFitsTable,
+  resolveGuestNoticeLocale,
+  type VenueSettings,
+  type WaitlistNotificationChannel,
+} from "@mbe/types";
 
 /** How long a notified party has to claim their table before the entry expires. */
 const NOTIFY_CLAIM_WINDOW_MS = 5 * 60 * 1000;
@@ -53,6 +58,8 @@ export interface WaitlistEntryData {
   expiresAt: Date | null;
   createdAt: Date;
   updatedAt: Date;
+  /** The guest's language; en-US when absent. */
+  locale?: string;
 }
 
 export interface CreateWaitlistEntryInput {
@@ -62,6 +69,8 @@ export interface CreateWaitlistEntryInput {
   guestPhone: string;
   guestEmail?: string;
   avgTurnTimeMinutes?: number;
+  /** The guest's language; en-US when absent. */
+  locale?: string;
 }
 
 const LOOKAHEAD_MS = 24 * 60 * 60 * 1000;
@@ -74,6 +83,7 @@ interface EstimatorSnapshot {
   /** Tables staff paused: kept in `tables`, but no party is counted on to sit there. */
   blockedTableIds: ReadonlySet<string>;
   settings: VenueSettings | null | undefined;
+  durationRules: Awaited<ReturnType<typeof runningTurnRules>>;
 }
 
 /**
@@ -83,31 +93,33 @@ interface EstimatorSnapshot {
  */
 async function loadEstimatorSnapshot(venueId: string, now: Date): Promise<EstimatorSnapshot> {
   const lookahead = new Date(now.getTime() + LOOKAHEAD_MS);
-  const [venue, tables, rawReservations, rawHolds, blockedTableIds] = await Promise.all([
-    prisma.venue.findUnique({ where: { id: venueId }, select: { settings: true } }),
-    prisma.table.findMany({ where: bookableTableWhere(venueId) }),
-    prisma.reservation.findMany({
-      where: {
-        venueId,
-        status: { in: ["PENDING", "CONFIRMED"] },
-        endTime: { gt: now },
-        startTime: { lt: lookahead },
-      },
-      include: { combination: { select: { members: { select: { tableId: true } } } } },
-    }),
-    typeof prisma.reservationHold?.findMany === "function"
-      ? prisma.reservationHold.findMany({
-          where: {
-            venueId,
-            expiresAt: { gt: now },
-            endTime: { gt: now },
-            startTime: { lt: lookahead },
-          },
-          include: { combination: { select: { members: { select: { tableId: true } } } } },
-        })
-      : Promise.resolve([]),
-    pausedTableIds(venueId, now),
-  ]);
+  const [venue, tables, rawReservations, rawHolds, blockedTableIds, durationRules] =
+    await Promise.all([
+      prisma.venue.findUnique({ where: { id: venueId }, select: { settings: true } }),
+      prisma.table.findMany({ where: bookableTableWhere(venueId) }),
+      prisma.reservation.findMany({
+        where: {
+          venueId,
+          status: { in: ["PENDING", "CONFIRMED"] },
+          endTime: { gt: now },
+          startTime: { lt: lookahead },
+        },
+        include: { combination: { select: { members: { select: { tableId: true } } } } },
+      }),
+      typeof prisma.reservationHold?.findMany === "function"
+        ? prisma.reservationHold.findMany({
+            where: {
+              venueId,
+              expiresAt: { gt: now },
+              endTime: { gt: now },
+              startTime: { lt: lookahead },
+            },
+            include: { combination: { select: { members: { select: { tableId: true } } } } },
+          })
+        : Promise.resolve([]),
+      pausedTableIds(venueId, now),
+      runningTurnRules(venueId, now),
+    ]);
 
   const reservations: EstimateReservation[] = rawReservations.map((r) => {
     const memberIds = (
@@ -142,6 +154,7 @@ async function loadEstimatorSnapshot(venueId: string, now: Date): Promise<Estima
     reservations: await withoutDepartedParties(venueId, now, tables, reservations),
     holds,
     blockedTableIds,
+    durationRules,
     settings: venue?.settings as VenueSettings | null | undefined,
   };
 }
@@ -218,6 +231,7 @@ async function recalculateVenuePositions(
         partySize: true,
         guestName: true,
         guestPhone: true,
+        locale: true,
         position: true,
       },
     });
@@ -244,7 +258,7 @@ async function recalculateVenuePositions(
 
 type WaitingRow = Pick<
   WaitlistEntryData,
-  "id" | "venueId" | "partySize" | "guestName" | "guestPhone" | "position"
+  "id" | "venueId" | "partySize" | "guestName" | "guestPhone" | "locale" | "position"
 >;
 
 async function reportImproved(
@@ -291,6 +305,7 @@ async function reportImproved(
         id: e.id,
         venueId: e.venueId,
         guestPhone: e.guestPhone,
+        ...(e.locale ? { locale: e.locale } : {}),
         guestName: e.guestName,
         previousPosition: e.position,
         newPosition,
@@ -338,6 +353,7 @@ export const waitlistService = {
           guestName,
           guestPhone,
           ...(normalizedEmail ? { guestEmail: normalizedEmail } : {}),
+          ...(input.locale ? { locale: resolveGuestNoticeLocale(input.locale) } : {}),
           position,
           estimatedWaitMinutes: estimatedWait,
         },

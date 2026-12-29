@@ -51,7 +51,7 @@ describe("post-deploy-check.yml concurrency", () => {
   // 94 probes a day — while every assertion stayed green.
   const [, dispatchArm, autoArm] =
     (workflow.concurrency?.group ?? "").match(
-      /^\$\{\{ github\.workflow \}\}-\$\{\{ github\.event_name == 'workflow_dispatch' && (\S+) \|\| (\S+) \}\}$/
+      /\|\| format\('\{0\}-\{1\}', github\.workflow, github\.event_name == 'workflow_dispatch' && (\S+) \|\| (\S+)\) \}\}$/
     ) ?? [];
 
   it("keeps every deploy-triggered probe in one group, so supersession still applies", () => {
@@ -66,5 +66,13 @@ describe("post-deploy-check.yml concurrency", () => {
     // so it must neither be dropped by the next deploy nor drop that deploy's
     // probe. `github.run_id` is unique per run and always truthy.
     expect(dispatchArm).toBe("github.run_id");
+  });
+
+  it("keeps a skipped deploy run out of the shared group", () => {
+    // Pulumi Deploy also follows another workflow. When it skips a fork PR's run
+    // it still completes, as a run of this repo, and would drop a pending probe.
+    expect(workflow.concurrency.group).toContain(
+      "(github.event.workflow_run.conclusion == 'skipped' && format('skipped-{0}', github.run_id)) ||"
+    );
   });
 });

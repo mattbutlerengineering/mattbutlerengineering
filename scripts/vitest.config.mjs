@@ -15,6 +15,13 @@ export default defineConfig({
     // Most slow scripts tests wait on child subprocesses (git/eslint/prettier/turbo),
     // leaving 4-vCPU runners idle at vitest's default 3 workers (#10009).
     maxWorkers: 6,
+    // Background maintenance locks .git/objects after a commit, which breaks a
+    // fixture's cpSync when the lock vanishes mid-copy.
+    env: {
+      GIT_CONFIG_COUNT: "1",
+      GIT_CONFIG_KEY_0: "maintenance.auto",
+      GIT_CONFIG_VALUE_0: "false",
+    },
     // This config runs vitest directly, not through turbo's ^build, so fail
     // fast naming any unbuilt workspace dist instead of a bare resolver error
     // (#6840).

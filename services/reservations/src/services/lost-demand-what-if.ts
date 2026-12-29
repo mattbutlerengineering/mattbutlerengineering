@@ -1,4 +1,10 @@
-import { addDays, expandSectionBlocks, resolveDayV2, weekdayIndexOf } from "@mbe/availability";
+import {
+  addDays,
+  expandSectionBlocks,
+  resolveDayV2,
+  weekdayIndexOf,
+  type ResolvedService,
+} from "@mbe/availability";
 import { PREVIEW_PARTY_DEFAULT, PREVIEW_PARTY_MAX, countWeekday } from "@mbe/types";
 import type {
   AvailabilityConfigV2,
@@ -70,12 +76,43 @@ const listedMinutes = (opensAt: number, lastSeatingAt: number, seating: Seating)
 const distanceTo = (s: { opensAt: number; closesAt: number }, minute: number): number =>
   Math.max(s.opensAt - minute, minute - s.closesAt, 0);
 
-/** Builds a one-date `different_hours` exception draft adding `minute` to the nearest service. */
+/** Every booking rule of a resolved service, so the draft books as the service itself does (#14833). */
+function rulesOf(s: ResolvedService): DateExceptionServiceV2["rules"] {
+  const { pacing, bufferMinutes, partyRange, durationRules } = s;
+  if (!pacing && !bufferMinutes && !partyRange && !durationRules) return undefined;
+  return {
+    version: 1,
+    ...(pacing ? { pacing } : {}),
+    ...(bufferMinutes ? { bufferMinutes } : {}),
+    ...(partyRange ? { partyRange } : {}),
+    ...(durationRules ? { durationRules } : {}),
+  };
+}
+
+/**
+ * `minute` counted from the start of the service day. Searches are stored by clock time, so at a
+ * venue open late 12:30 AM is the end of the night (1470), not half an hour into the day (#14865).
+ */
+function serviceMinute(services: readonly ResolvedService[], minute: number): number {
+  const nearest = (m: number) => Math.min(...services.map((s) => distanceTo(s, m)));
+  const nextMorning = minute + MINUTES_PER_DAY;
+  return nearest(nextMorning) < nearest(minute) ? nextMorning : minute;
+}
+
+/** Builds a one-date `different_hours` exception draft adding clock time `clockMinute` to the nearest service. */
 export function buildSeatingDraftV2(
   config: AvailabilityConfigV2,
   focusDate: string,
-  minute: number
-): { kind: "closed" } | { kind: "draft"; changes: AvailabilityConfigV2Changes; focusDate: string } {
+  clockMinute: number
+):
+  | { kind: "closed" }
+  | {
+      kind: "draft";
+      changes: AvailabilityConfigV2Changes;
+      focusDate: string;
+      /** The added seating, in minutes from the start of the service day. */
+      minute: number;
+    } {
   const { services } = resolveDayV2(
     {
       timezone: "UTC",
@@ -87,10 +124,12 @@ export function buildSeatingDraftV2(
     focusDate
   );
   if (services.length === 0) return { kind: "closed" };
+  const minute = serviceMinute(services, clockMinute);
   const target = services.reduce((best, s) =>
     distanceTo(s, minute) < distanceTo(best, minute) ? s : best
   );
   const resolved: DateExceptionServiceV2[] = services.map((s) => {
+    const rules = rulesOf(s);
     const base: DateExceptionServiceV2 = {
       venueServiceId: s.venueServiceId,
       opensAt: s.opensAt,
@@ -98,15 +137,7 @@ export function buildSeatingDraftV2(
       closesAt: s.closesAt,
       seating: s.seating,
       bookingTypes: s.bookingTypes,
-      ...(s.pacing || s.bufferMinutes
-        ? {
-            rules: {
-              version: 1 as const,
-              ...(s.pacing ? { pacing: s.pacing } : {}),
-              ...(s.bufferMinutes ? { bufferMinutes: s.bufferMinutes } : {}),
-            },
-          }
-        : {}),
+      ...(rules ? { rules } : {}),
     };
     if (s !== target) return base;
     const times = new Set([...listedMinutes(s.opensAt, s.lastSeatingAt, s.seating), minute]);
@@ -124,6 +155,7 @@ export function buildSeatingDraftV2(
   return {
     kind: "draft",
     focusDate,
+    minute,
     changes: {
       upsert: {
         dateExceptions: [
@@ -168,8 +200,7 @@ function busiestPartySizes(rows: readonly SearchRow[]): number[] {
 async function servedPartiesV2(
   deps: Pick<WhatIfDeps, "previewV2">,
   venueId: string,
-  draft: { changes: AvailabilityConfigV2Changes; focusDate: string },
-  minute: number,
+  draft: { changes: AvailabilityConfigV2Changes; focusDate: string; minute: number },
   sizes: readonly number[],
   now: Date
 ): Promise<{ blocked: boolean; served: Set<number> }> {
@@ -189,7 +220,7 @@ async function servedPartiesV2(
     );
     if (outcome.kind !== "ok") return { blocked: true, served: new Set() };
     const day = outcome.result.days.find((d) => d.serviceDate === draft.focusDate);
-    if (day?.added.includes(minute)) served.add(partySize);
+    if (day?.added.includes(draft.minute)) served.add(partySize);
   }
   return { blocked: false, served };
 }
@@ -245,7 +276,7 @@ export async function estimateNewSeating(
   if (!loadedV2) return result("closed", 0);
   const draftV2 = buildSeatingDraftV2(loadedV2.config, focusDate, minute);
   if (draftV2.kind === "closed") return result("closed", 0);
-  const { blocked, served } = await servedPartiesV2(deps, venueId, draftV2, minute, sizes, now);
+  const { blocked, served } = await servedPartiesV2(deps, venueId, draftV2, sizes, now);
   if (blocked) return result("blocked", 0);
   if (served.size === 0) return result("already_offered", 0);
   const searches = inWindow

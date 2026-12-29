@@ -343,13 +343,14 @@ export function TimeUpgradeCard({
       ? currentOverride.originalStartTime
       : (summary?.originalStartTime ?? reservation.startTime)
   );
-  const targetTimeLabel = summary?.targetStartTime
-    ? format.formatTime(summary.targetStartTime)
-    : currentOverride?.token === token && currentOverride.targetStartTime
+  const targetTimeLabel =
+    currentOverride?.token === token && currentOverride.targetStartTime
       ? format.formatTime(currentOverride.targetStartTime)
-      : selectedCandidate
-        ? format.formatTime(selectedCandidate.iso)
-        : null;
+      : summary?.targetStartTime
+        ? format.formatTime(summary.targetStartTime)
+        : selectedCandidate
+          ? format.formatTime(selectedCandidate.iso)
+          : null;
   const durationMinutes = Math.max(
     15,
     Math.round((Date.parse(reservation.endTime) - Date.parse(reservation.startTime)) / 60_000)

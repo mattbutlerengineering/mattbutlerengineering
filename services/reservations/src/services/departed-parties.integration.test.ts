@@ -101,6 +101,19 @@ describe.skipIf(!DATABASE_URL)("a party that leaves early frees its table (real 
     });
   });
 
+  it("seats nobody at a table in use without a booking, or not cleared yet (#14731)", async () => {
+    await inVenue(async () => {
+      const table = await newTable("T14731");
+      const refusal = { success: false, refusal: { kind: "unavailable" } };
+      await tableService.updateStatus(table, "OCCUPIED");
+      expect(await seat(table, "Gus")).toMatchObject(refusal);
+      await tableService.updateStatus(table, "DIRTY");
+      expect(await seat(table, "Gus")).toMatchObject(refusal);
+      expect(await prisma.reservation.count({ where: { venueId, tableId: table } })).toBe(0);
+      expect((await prisma.table.findUnique({ where: { id: table } }))?.status).toBe("DIRTY");
+    });
+  });
+
   it("keeps a late guest's table theirs after a walk-in sat there and left", async () => {
     await inVenue(async () => {
       const table = await newTable("T3");

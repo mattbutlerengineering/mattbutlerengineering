@@ -86,6 +86,11 @@ function foldToGsm(text: string): string {
     .join("");
 }
 
+/** A booking text ready to send: Spanish and French fold to GSM-7, English goes out as worded. */
+export function guestSms(body: string, locale: GuestNoticeLocale): string {
+  return locale === "en-US" ? body : foldToGsm(toGsm(body));
+}
+
 /** Billable SMS segments for a body: GSM-7 (160/153) or UCS-2 (70/67). */
 export function smsSegments(body: string): number {
   let septets = 0;

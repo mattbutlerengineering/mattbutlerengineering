@@ -14,8 +14,13 @@ function matchingRsvps(where: Record<string, unknown>) {
         .filter((r) => r.reservationId === invite.reservationId && r.revokedAt === invite.revokedAt)
         .map((r) => r.id)
     : [where.inviteId];
+  const { not } = (where.id ?? {}) as { not?: string };
   return rsvpRows.filter(
-    (r) => inviteIds.includes(r.inviteId) && (!where.status || r.status === where.status)
+    (r) =>
+      inviteIds.includes(r.inviteId) &&
+      (!where.status || r.status === where.status) &&
+      (typeof where.id !== "string" || r.id === where.id) &&
+      (not === undefined || r.id !== not)
   );
 }
 
@@ -30,6 +35,16 @@ vi.mock("./database.js", async () => {
         ),
         count: vi.fn(
           async ({ where }: { where: Record<string, unknown> }) => matchingRsvps(where).length
+        ),
+        findFirst: vi.fn(
+          async ({ where }: { where: Record<string, unknown> }) => matchingRsvps(where)[0] ?? null
+        ),
+        update: vi.fn(
+          async ({ where, data }: { where: { id: string }; data: Record<string, unknown> }) =>
+            Object.assign(
+              rsvpRows.find((r) => r.id === where.id)!,
+              data
+            )
         ),
         create: vi.fn(async ({ data }: { data: Record<string, unknown> }) => {
           const row = { id: `rsvp-${rsvpRows.length + 1}`, createdAt: new Date(), ...data };
@@ -179,7 +194,7 @@ describe("reservation invite", () => {
     it("stores a first-name-only RSVP and the public view reflects it", async () => {
       const { token } = await createInvite({ venueId: "v1", reservationId: "r1" });
       const res = await addInviteRsvp(token, { firstName: "Sam", status: "IN" }, now);
-      expect(res).toEqual({ kind: "ok" });
+      expect(res).toEqual({ kind: "ok", replyId: rsvpRows[0]!.id });
       expect(rsvpRows).toHaveLength(1);
       expect(Object.keys(rsvpRows[0]!).sort()).toEqual(
         ["createdAt", "firstName", "id", "inviteId", "status", "venueId"].sort()
@@ -191,9 +206,11 @@ describe("reservation invite", () => {
     it("caps RSVPs at partySize + 2", async () => {
       const { token } = await createInvite({ venueId: "v1", reservationId: "r1" });
       for (let i = 0; i < 6; i += 1) {
-        expect(await addInviteRsvp(token, { firstName: `G${i}`, status: "IN" }, now)).toEqual({
-          kind: "ok",
-        });
+        expect(await addInviteRsvp(token, { firstName: `G${i}`, status: "IN" }, now)).toMatchObject(
+          {
+            kind: "ok",
+          }
+        );
       }
       expect(await addInviteRsvp(token, { firstName: "Late", status: "IN" }, now)).toEqual({
         kind: "full",
@@ -201,14 +218,58 @@ describe("reservation invite", () => {
       expect(rsvpRows).toHaveLength(6);
     });
 
+    describe("a changed answer (#14679)", () => {
+      const reply = async (
+        token: string,
+        firstName: string,
+        status: "IN" | "OUT",
+        replyId?: string
+      ) => {
+        const result = await addInviteRsvp(token, { firstName, status, replyId }, now);
+        if (result.kind !== "ok") throw new Error(result.kind);
+        return result.replyId;
+      };
+
+      it("replaces the earlier reply", async () => {
+        const { token } = await createInvite({ venueId: "v1", reservationId: "r1" });
+        const id = await reply(token, "Ana", "IN");
+        expect(await reply(token, "Ana", "OUT", id)).toBe(id);
+        const view = await getInvitePublicView(token, now);
+        expect(view.kind === "ok" && view.view.rsvps).toEqual([
+          { firstName: "Ana", status: "OUT" },
+        ]);
+      });
+
+      it("takes no second place when a full party's guest says so again", async () => {
+        const { token } = await createInvite({ venueId: "v1", reservationId: "r1" });
+        const id = await reply(token, "Ana", "IN");
+        for (let i = 0; i < 5; i += 1) await reply(token, `G${i}`, "IN");
+        expect(await reply(token, "Ana", "IN", id)).toBe(id);
+        expect(rsvpRows).toHaveLength(6);
+      });
+
+      it("never touches another booking's reply", async () => {
+        const mine = await createInvite({ venueId: "v1", reservationId: "r1" });
+        const other = await createInvite({ venueId: "v1", reservationId: "r2" });
+        const theirs = await reply(other.token, "Alex", "IN");
+        expect(await reply(mine.token, "Ana", "OUT", theirs)).not.toBe(theirs);
+        expect(rsvpRows.find((r) => r.id === theirs)).toMatchObject({
+          firstName: "Alex",
+          status: "IN",
+        });
+      });
+    });
+
     it("keeps places for people who are coming when others can't make it (#14266)", async () => {
       const { token } = await createInvite({ venueId: "v1", reservationId: "r1" });
       for (let i = 0; i < 8; i += 1) {
-        expect(await addInviteRsvp(token, { firstName: `G${i}`, status: "OUT" }, now)).toEqual({
+        expect(
+          await addInviteRsvp(token, { firstName: `G${i}`, status: "OUT" }, now)
+        ).toMatchObject({
           kind: "ok",
         });
       }
-      expect(await addInviteRsvp(token, { firstName: "Sam", status: "IN" }, now)).toEqual({
+      expect(await addInviteRsvp(token, { firstName: "Sam", status: "IN" }, now)).toMatchObject({
         kind: "ok",
       });
     });

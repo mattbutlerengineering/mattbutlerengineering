@@ -9,8 +9,10 @@ import {
   type MergedGuestData,
   type ReviewReason,
 } from "../services/guest-phone-merge.js";
+import type { CountryCode } from "libphonenumber-js";
 import { normalizeGuestPhone } from "../services/guest-phone.js";
 import { inVenueTransaction } from "../services/in-venue-transaction.js";
+import { getPhoneCountry } from "../services/venue-phone-country.js";
 import { getAllVenueIds } from "../services/lapsed-guest-cron.js";
 
 /**
@@ -126,17 +128,18 @@ async function applyMerge(
 async function findWork(
   prisma: PrismaClient,
   venueId: string
-): Promise<{ groups: Map<string, string[]>; unreadable: number }> {
-  const rows = await inVenueTransaction(prisma, venueId, (tx) =>
-    tx.guest.findMany({
+): Promise<{ groups: Map<string, string[]>; unreadable: number; country: CountryCode | null }> {
+  const { rows, country } = await inVenueTransaction(prisma, venueId, async (tx) => ({
+    country: await getPhoneCountry(tx, venueId),
+    rows: await tx.guest.findMany({
       where: { venueId, phone: { not: null } },
       select: { id: true, phone: true },
-    })
-  );
+    }),
+  }));
   const byPhone = new Map<string, typeof rows>();
   let unreadable = 0;
   for (const row of rows) {
-    const phone = normalizeGuestPhone(row.phone);
+    const phone = normalizeGuestPhone(row.phone, country);
     if (phone) byPhone.set(phone, [...(byPhone.get(phone) ?? []), row]);
     else unreadable += 1;
   }
@@ -149,7 +152,7 @@ async function findWork(
       );
     }
   }
-  return { groups, unreadable };
+  return { groups, unreadable, country };
 }
 
 async function mergeGroup(
@@ -157,6 +160,7 @@ async function mergeGroup(
   venueId: string,
   phone: string,
   guestIds: string[],
+  country: CountryCode | null,
   apply: boolean
 ) {
   return inVenueTransaction(prisma, venueId, async (tx) => {
@@ -171,11 +175,14 @@ async function mergeGroup(
       orderBy: { id: "asc" },
     });
     // Staff may have edited a phone since the scan.
-    const current = rows.filter((row) => normalizeGuestPhone(row.phone) === phone);
+    const current = rows.filter((row) => normalizeGuestPhone(row.phone, country) === phone);
     if (!current.some((row) => row.phone !== phone)) return null;
 
     const now = new Date();
-    const plan = planPhoneMerge(current.map((row) => toMergeable(row, now)));
+    const plan = planPhoneMerge(
+      current.map((row) => toMergeable(row, now)),
+      country
+    );
     if (plan.kind === "merge" && apply) {
       await applyMerge(tx, plan.survivorId, plan.absorbedIds, plan.data);
     }
@@ -209,16 +216,17 @@ export async function mergeGuestPhones(
   };
   for (const venueId of venueIds) {
     let groups = new Map<string, string[]>();
+    let country: CountryCode | null = null;
     try {
       const work = await findWork(prisma, venueId);
-      groups = work.groups;
+      ({ groups, country } = work);
       report.unreadable += work.unreadable;
     } catch (error) {
       report.failed.push({ venueId, guestIds: [], code: errorCode(error) });
     }
     for (const [phone, guestIds] of groups) {
       try {
-        const plan = await mergeGroup(prisma, venueId, phone, guestIds, options.apply);
+        const plan = await mergeGroup(prisma, venueId, phone, guestIds, country, options.apply);
         if (plan?.kind === "review") {
           report.review.push({ venueId, reasons: plan.reasons, guestIds: plan.guestIds });
         } else if (plan && plan.absorbedIds.length > 0) {

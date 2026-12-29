@@ -47,4 +47,20 @@ export default [
       ],
     },
   },
+  {
+    // A spread placed after a built-in handler lets the caller's prop replace it (#14748).
+    // Scoped: elsewhere the handler's prop is often destructured, which a selector cannot see.
+    files: ["src/components/Autocomplete/Autocomplete.tsx", "src/components/Tree/Tree.tsx"],
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        {
+          selector:
+            "JSXAttribute[name.name=/^on[A-Z]/]:matches([value.expression.name=/^handle/], [value.expression.type='ArrowFunctionExpression']) ~ JSXSpreadAttribute",
+          message:
+            "Spread props before built-in event handlers, and call the caller's handler from yours.",
+        },
+      ],
+    },
+  },
 ];

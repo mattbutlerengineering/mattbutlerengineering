@@ -36,7 +36,7 @@ import { useStaffTonight } from "../hooks/useStaffTonight.js";
 import { useIsManager } from "../hooks/useIsManager.js";
 import { WaitlistClosedNotice } from "../components/waitlist/WaitlistClosedNotice.js";
 import { isTonightOnlyWaitlistClosure, waitlistClosingRule } from "../utils/tonight-blocks.js";
-import { isOtherPartySizeInvalid } from "../utils/party-size.js";
+import { isOtherPartySizeInvalid, parseOtherPartySize } from "../utils/party-size.js";
 import { PageHeader } from "../components/PageHeader";
 import { ErrorRetryBanner } from "../components/ErrorRetryBanner";
 import { LiveStatus } from "../components/LiveStatus.js";
@@ -287,9 +287,11 @@ function AddToWaitlistForm({
                 onChange={(e) => {
                   const raw = e.target.value;
                   setOtherPartySize(raw);
-                  const parsed = Number(raw);
                   if (raw === "") setPartySize(2);
-                  else if (Number.isInteger(parsed) && parsed >= 1) setPartySize(parsed);
+                  else {
+                    const parsed = parseOtherPartySize(raw);
+                    if (parsed !== null) setPartySize(parsed);
+                  }
                 }}
                 disabled={isPending}
                 className={styles.partySizeOther}
@@ -329,7 +331,8 @@ function WaitlistRow({
   onSeated,
 }: {
   entry: WaitlistEntry;
-  tables: Table[];
+  /** Undefined until the tables have loaded. */
+  tables: Table[] | undefined;
   /** Never preselected, still there to pick (#14413). */
   pausedTableIds: ReadonlySet<string>;
   venueId: string;
@@ -346,7 +349,7 @@ function WaitlistRow({
   const [failure, setFailure] = useState<ActionFailure | null>(null);
   const [isSeating, setIsSeating] = useState(false);
 
-  const availableTables = tablesThatFit(tables, entry.partySize);
+  const availableTables = tablesThatFit(tables ?? NO_TABLES, entry.partySize);
   const suggestedTableId = availableTables.find(({ id }) => !pausedTableIds.has(id))?.id ?? "";
   const allPaused = availableTables.length > 0 && !suggestedTableId;
   const [tableId, setTableId] = useState(suggestedTableId);
@@ -492,9 +495,11 @@ function WaitlistRow({
               }))}
             />
           ) : (
-            <Text variant="caption" color="secondary">
-              {t("waitlist.row.noTables")}
-            </Text>
+            tables && (
+              <Text variant="caption" color="secondary">
+                {t("waitlist.row.noTables")}
+              </Text>
+            )
           )}
           {allPaused && !tableId && (
             <Text variant="caption" color="secondary">
@@ -563,7 +568,11 @@ export function WaitlistPage() {
   // membership against from `?venueId`. Firing with the empty placeholder
   // before the venue list resolves is a guaranteed 403 for any non-admin
   // operator, not an empty result.
-  const { data: tables } = useTables({
+  const {
+    data: tables,
+    error: tablesError,
+    refetch: refetchTables,
+  } = useTables({
     venueId: selectedVenueId ?? undefined,
     enabled: !!selectedVenueId,
   });
@@ -576,6 +585,7 @@ export function WaitlistPage() {
     : null;
 
   const loadFailure = queryError ? describeApiError(queryError) : null;
+  const tablesFailure = tablesError ? describeApiError(tablesError) : null;
   const displayEntries = [...(entries ?? [])].sort((a, b) => a.position - b.position);
 
   /**
@@ -666,6 +676,17 @@ export function WaitlistPage() {
           </div>
         )}
 
+        {tablesFailure && (
+          <div className={styles.section}>
+            <ErrorRetryBanner
+              title={t("alertTitle.tablesLoadFailed")}
+              error={tablesFailure.detail}
+              details={tablesFailure.raw}
+              onRetry={() => void refetchTables()}
+            />
+          </div>
+        )}
+
         {selectedVenueId && (
           <div ref={addToWaitlistFormRef} className={styles.section}>
             {tonight.waitlistClosed ? (
@@ -707,13 +728,13 @@ export function WaitlistPage() {
           </div>
         )}
 
-        {!isLoading && !loadFailure && displayEntries.length > 0 && (
+        {displayEntries.length > 0 && (
           <div className={styles.cards}>
             {displayEntries.map((entry) => (
               <WaitlistRow
                 key={entry.id}
                 entry={entry}
-                tables={tables ?? NO_TABLES}
+                tables={tables}
                 pausedTableIds={pausedTableIds}
                 venueId={selectedVenueId ?? ""}
                 onNotified={handleNotified}

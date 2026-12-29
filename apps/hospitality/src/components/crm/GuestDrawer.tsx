@@ -26,6 +26,7 @@ import { useFormOffer } from "../form-chat/useFormOffer.js";
 import { GuestCard } from "./GuestCard.js";
 import { createGuestDrawerChatAdapter } from "./guest-drawer-chat-adapter.js";
 import { createGuestFormSchema, DIETARY_RESTRICTION_OPTIONS } from "./guest-form-schema.js";
+import { dietaryRestrictionText } from "./guest-signals.js";
 
 /* ── Reducer ────────────────────────────────── */
 
@@ -275,6 +276,15 @@ export function GuestDrawer({
   // eslint-disable-next-line mbe-local/no-early-return-before-open-prop
   if (!guest) return null;
 
+  // The assistant can save any restriction: one outside the standard list must be removable too.
+  const dietaryOptions = [
+    ...new Set<string>([
+      ...DIETARY_RESTRICTION_OPTIONS,
+      ...(seed?.dietaryRestrictions ?? []),
+      ...extras.dietaryRestrictions,
+    ]),
+  ];
+
   const isEmailValid =
     !fields.email.trim() || guestFormSchema.shape.email.safeParse(fields.email).success;
   const isPhoneValid =
@@ -419,10 +429,10 @@ export function GuestDrawer({
                   {t("crm.card.dietary")}
                 </Text>
                 <Stack gap="xs">
-                  {DIETARY_RESTRICTION_OPTIONS.map((restriction) => (
+                  {dietaryOptions.map((restriction) => (
                     <Checkbox
                       key={restriction}
-                      label={t(`crm.drawer.dietaryOption.${restriction}`)}
+                      label={dietaryRestrictionText(restriction, t)}
                       checked={extras.dietaryRestrictions.includes(restriction)}
                       onCheckedChange={() => dispatch({ type: "toggle_dietary", restriction })}
                     />

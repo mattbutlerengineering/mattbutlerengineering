@@ -44,6 +44,9 @@ export function createPrismaClosureOutcomeSweepStore(): ClosureOutcomeSweepStore
           venueId,
           action: { not: "keep_silent" },
           deliveries: { equals: {} },
+          // A moved or kept booking cancelled since gets no notice (`closure-notice.ts`), so
+          // nothing is ever recorded for it.
+          NOT: { action: { not: "cancel" }, reservation: { status: "CANCELLED" } },
           createdAt: { lt: olderThan },
         },
         orderBy: { createdAt: "asc" },

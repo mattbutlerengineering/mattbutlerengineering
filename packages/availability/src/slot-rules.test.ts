@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import {
   estimateDuration,
+  estimateDurationForService,
   filterSuitableTables,
   overlapWindow,
   activeHoldWindow,
@@ -105,6 +106,37 @@ describe("estimateDuration", () => {
     };
     // party 6, max = 4, extra = 2, ceil(2/2)*15 = 15
     expect(estimateDuration(6, settings)).toBe(60 + 15);
+  });
+});
+
+describe("party sizes no turn-time rule covers (#14743)", () => {
+  const large = { minPartySize: 8, maxPartySize: 30, durationMinutes: 180 };
+
+  it.each([
+    [1, 75],
+    [4, 90],
+    [7, 120],
+    [8, 180],
+    [32, 195],
+  ])("a rule for large parties only leaves a party of %i at %i minutes", (partySize, minutes) => {
+    expect(estimateDuration(partySize, { durationRules: [large] })).toBe(minutes);
+  });
+
+  it("the venue's default length still comes first", () => {
+    const settings = { durationRules: [large], defaultReservationDuration: 100 };
+    expect(estimateDuration(2, settings)).toBe(100);
+  });
+
+  it("a service's rules leave the other sizes to the venue's rules", () => {
+    const settings = {
+      durationRules: [{ minPartySize: 1, maxPartySize: 2, durationMinutes: 60 }],
+      defaultReservationDuration: 100,
+    };
+    const service = { durationRules: [large] };
+    expect(estimateDurationForService(2, settings, service)).toBe(60);
+    expect(estimateDurationForService(5, settings, service)).toBe(100);
+    expect(estimateDurationForService(2, null, service)).toBe(75);
+    expect(estimateDurationForService(8, settings, service)).toBe(180);
   });
 });
 

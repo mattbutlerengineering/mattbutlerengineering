@@ -2,21 +2,18 @@
  * Pure, client-side deep-link URL builders for "add to calendar" flows
  * (Google Calendar, Outlook web). No file generation, no network calls.
  */
+import type { TFunction } from "i18next";
 import { venueNameAndAddress } from "./directions-url.js";
-import { formatIcsLocalDateTime, type IcsReservation, type IcsVenue } from "./ics.js";
+import {
+  calendarEntryText,
+  formatIcsLocalDateTime,
+  type IcsReservation,
+  type IcsVenue,
+} from "./ics.js";
 
 export interface BuildCalendarLinkOptions {
   /** Guest-facing cancellation/manage-reservation link, included in the event description. */
   cancellationUrl?: string;
-}
-
-function buildEventTitle(venue: IcsVenue): string {
-  return `${venue.name} Reservation`;
-}
-
-function buildEventDescription(reservation: IcsReservation, cancellationUrl?: string): string {
-  const partyLine = `Party of ${reservation.partySize}.`;
-  return cancellationUrl ? `${partyLine} Cancel or modify: ${cancellationUrl}` : partyLine;
 }
 
 /**
@@ -28,15 +25,17 @@ function buildEventDescription(reservation: IcsReservation, cancellationUrl?: st
 export function buildGoogleCalendarUrl(
   reservation: IcsReservation,
   venue: IcsVenue,
+  t: TFunction,
   opts: BuildCalendarLinkOptions = {}
 ): string {
   const start = formatIcsLocalDateTime(reservation.startTime, venue.ianaTimezone);
   const end = formatIcsLocalDateTime(reservation.endTime, venue.ianaTimezone);
+  const { title, description } = calendarEntryText(reservation, venue, t, opts.cancellationUrl);
   const params = new URLSearchParams({
     action: "TEMPLATE",
-    text: buildEventTitle(venue),
+    text: title,
     dates: `${start}/${end}`,
-    details: buildEventDescription(reservation, opts.cancellationUrl),
+    details: description,
     location: venueNameAndAddress(venue.name, venue.address),
     ctz: venue.ianaTimezone,
   });
@@ -92,15 +91,17 @@ function formatIsoWithOffset(isoInstant: string, timeZone: string): string {
 export function buildOutlookCalendarUrl(
   reservation: IcsReservation,
   venue: IcsVenue,
+  t: TFunction,
   opts: BuildCalendarLinkOptions = {}
 ): string {
+  const { title, description } = calendarEntryText(reservation, venue, t, opts.cancellationUrl);
   const params = new URLSearchParams({
     path: "/calendar/action/compose",
     rru: "addevent",
-    subject: buildEventTitle(venue),
+    subject: title,
     startdt: formatIsoWithOffset(reservation.startTime, venue.ianaTimezone),
     enddt: formatIsoWithOffset(reservation.endTime, venue.ianaTimezone),
-    body: buildEventDescription(reservation, opts.cancellationUrl),
+    body: description,
     location: venueNameAndAddress(venue.name, venue.address),
   });
   return `https://outlook.live.com/calendar/0/deeplink/compose?${params.toString()}`;

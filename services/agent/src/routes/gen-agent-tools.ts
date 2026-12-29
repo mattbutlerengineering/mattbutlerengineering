@@ -2,7 +2,6 @@ import { tool } from "ai";
 import type { ToolSet } from "ai";
 import { z } from "zod";
 import type { FastifyBaseLogger } from "fastify";
-import { estimateDuration } from "@mbe/availability";
 import { createConversationTools } from "./gen-agent-conversation-tools.js";
 import { createMemoryTools } from "./gen-agent-memory-tools.js";
 import { createKnowledgeTools } from "./gen-agent-knowledge-tools.js";
@@ -306,7 +305,7 @@ const MS_PER_MINUTE = 60_000;
 
 /**
  * The booking's end when the user gave none: start plus the venue's own stay length for the
- * party (its duration rules, else the engine's defaults). The availability check and the
+ * party (the turn times of the service it starts in, else the venue's). The availability check and the
  * booking both use it, so they judge the same stay.
  */
 async function estimatedEnd(
@@ -315,8 +314,7 @@ async function estimatedEnd(
   start: string,
   partySize: number
 ): Promise<string> {
-  const venue = await api.venues.get(venueId);
-  const minutes = estimateDuration(partySize, venue.settings);
+  const minutes = await api.availability.stayMinutes(venueId, start, partySize);
   return new Date(Date.parse(start) + minutes * MS_PER_MINUTE).toISOString();
 }
 
@@ -345,7 +343,7 @@ type SoftLimit = Extract<BookingVerdict, { kind: "soft" }>["limits"][number];
 
 /** What each soft limit means, in the words the model should relay. */
 const SOFT_LIMIT_MEANINGS: Record<SoftLimit, string> = {
-  party_size: "the party is larger than the venue's maximum party size",
+  party_size: "the party is smaller or larger than this service or the venue takes",
   pacing: "too many covers already start in this time window",
   after_last_seating: "the time is after the service's last seating",
 };
@@ -618,7 +616,7 @@ export function createAgentTools(
     }),
 
     lookup_reservation: tool({
-      description: "Find reservations by guest name and/or date",
+      description: "Find reservations by guest name, date or both (at least one)",
       inputSchema: z.object({
         guestName: z.string().optional().describe("Guest name (or part of it) to search"),
         date: z.string().optional().describe("Date in YYYY-MM-DD format"),
@@ -628,6 +626,13 @@ export function createAgentTools(
         log.info({ date, venueId }, "lookup_reservation tool called");
         const dateFilter = date ? { date } : {};
         const name = guestName?.trim();
+        // With neither, the list starts at the venue's first booking ever.
+        if (!name && !date) {
+          return {
+            error:
+              "Look up a booking by a guest name or a date. For today's bookings use list_today_reservations.",
+          };
+        }
         try {
           const venueList = await api.reservations.list({
             venueId,
@@ -635,8 +640,7 @@ export function createAgentTools(
             ...(name ? { guestName: name } : {}),
             limit: LOOKUP_LIMIT,
           });
-          const needle = name?.toLowerCase();
-          if (!needle)
+          if (!name)
             return maybeStash("lookup_reservation", { reservations: toLocal(venueList.data) });
           // The list is paginated, so a name filter over it alone misses most
           // of a busy venue: resolve the guest first, then list their bookings.
@@ -651,9 +655,8 @@ export function createAgentTools(
               })
             )
           );
-          // Walk-ins can carry a name with no guest profile; match those by name.
-          const byName = venueList.data.filter((r) => r.guestName?.toLowerCase().includes(needle));
-          const merged = [...byGuest.flatMap((page) => page.data), ...byName];
+          // Walk-ins can carry a name with no guest profile; the venue list matched those by name.
+          const merged = [...byGuest.flatMap((page) => page.data), ...venueList.data];
           const reservations = merged.filter(
             (r, i) => merged.findIndex((other) => other.id === r.id) === i
           );
@@ -1004,6 +1007,7 @@ export function createAgentTools(
                     tableId: table.id,
                     previousStatus,
                     newStatus,
+                    writtenAt: updated.updatedAt,
                   }
                 )
               : { table: updated };

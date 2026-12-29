@@ -303,6 +303,7 @@ describe("HomePage", () => {
       },
       isLoading: false,
       error: null,
+      failedReads: [],
       refetch: vi.fn(),
     });
 
@@ -383,6 +384,7 @@ describe("HomePage", () => {
       },
       isLoading: true,
       error: null,
+      failedReads: [],
       refetch: vi.fn(),
     });
 
@@ -409,6 +411,7 @@ describe("HomePage", () => {
       },
       isLoading: false,
       error: serverError("GET", "/api/v1/reservations"),
+      failedReads: [],
       refetch: vi.fn(),
     });
 
@@ -421,6 +424,31 @@ describe("HomePage", () => {
     expect(banner.getAttribute("data-details")).toBe(
       "GET /api/v1/reservations failed: 500 Internal Server Error"
     );
+  });
+
+  it("offers a retry for a failed waitlist or deposits read, and shows no zero deposits (#14663)", () => {
+    const retry = vi.fn();
+    const current = vi.mocked(useDashboardStatsQuery)();
+    vi.mocked(useDashboardStatsQuery).mockReturnValue({
+      ...current,
+      stats: {
+        ...current.stats,
+        waitlistCount: null,
+        longestWaitMinutes: null,
+        depositAtRiskCount: null,
+        noShowExposureCents: null,
+      },
+      failedReads: [
+        { read: "waitlist", error: new Error("offline"), retry },
+        { read: "deposits", error: new Error("offline"), retry },
+      ],
+    });
+    renderPage();
+
+    expect(screen.getByText("Couldn't load the waitlist.")).toBeDefined();
+    expect(screen.getByText("Couldn't load deposits.")).toBeDefined();
+    expect(screen.queryByTestId("deposit-exposure-widget")).toBeNull();
+    expect(screen.getByTestId("stat-row")).toBeDefined();
   });
 
   it("hides the stats, reservation list and deposit widget when the dashboard failed to load (#11239)", () => {
@@ -439,6 +467,7 @@ describe("HomePage", () => {
       },
       isLoading: false,
       error: serverError("GET", "/api/v1/reservations"),
+      failedReads: [],
       refetch: vi.fn(),
     });
 
@@ -516,6 +545,7 @@ describe("HomePage", () => {
       },
       isLoading: true,
       error: null,
+      failedReads: [],
       refetch: vi.fn(),
     });
 
@@ -573,6 +603,25 @@ describe("HomePage", () => {
       const banner = screen.getByTestId("error-banner");
       expect(banner.textContent).toContain("Couldn't send the win-back message.");
       expect(banner.textContent).toContain("Nothing was sent now.");
+    });
+
+    it("says in the Host's language that the guest is already booked (#14398)", () => {
+      vi.mocked(useSendWinBack).mockReturnValue({
+        mutate: vi.fn(),
+        isPending: false,
+        isError: true,
+        error: Object.assign(new Error("request failed"), {
+          statusCode: 409,
+          problemDetails: { code: "guest-booked", detail: "server sentence" },
+        }),
+      } as never);
+
+      renderPage();
+
+      const banner = screen.getByTestId("error-banner");
+      expect(banner.textContent).toContain("Couldn't send the win-back message.");
+      expect(banner.textContent).toContain("This guest already has an upcoming booking.");
+      expect(banner.textContent).not.toContain("server sentence");
     });
 
     it("shows the server's reason when the provider rejected the send", () => {

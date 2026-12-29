@@ -45,7 +45,7 @@ describe("createJoseVerifier (default OIDC/JWKS adapter, ADR-010)", () => {
     const verify = createJoseVerifier("https://test.auth0.com", "https://api.example.com");
     const result = await verify("valid-token");
 
-    expect(mockJwtVerify).toHaveBeenCalledWith("valid-token", "mock-jwks", {
+    expect(mockJwtVerify).toHaveBeenCalledWith("valid-token", expect.any(Function), {
       issuer: "https://test.auth0.com/",
       audience: "https://api.example.com",
       algorithms: ["RS256"],

@@ -19,8 +19,11 @@ import {
 import type { User } from "@mbe/types";
 import { PageHeader } from "../components/PageHeader";
 import { ErrorRetryBanner } from "../components/ErrorRetryBanner";
+import { RefreshFailedBanner } from "../components/RefreshFailedBanner";
+import { blocksPage } from "../lib/blocks-page.js";
 import { describeApiError } from "../lib/describe-api-error.js";
 import { useUsers } from "../hooks/useUsers.js";
+import { searchText } from "../utils/search-text.js";
 import styles from "./AdminPage.module.css";
 
 type StatusFilter = "all" | "verified" | "unverified";
@@ -164,7 +167,7 @@ export function AdminPage() {
   const isFiltering = searchQuery.trim() !== "" || statusFilter !== "all";
 
   const {
-    data: users = [],
+    data,
     pagination,
     // Aggregate counts across every user, not the `users` page above -- a
     // page-local `.filter()` here silently undercounted "Verified" and "New
@@ -174,14 +177,15 @@ export function AdminPage() {
     error,
     refetch,
   } = useUsers({ page: isFiltering ? 1 : currentPage, limit: isFiltering ? 100 : 10 });
+  const users = useMemo(() => data ?? [], [data]);
 
   const filteredUsers = useMemo(() => {
-    const query = searchQuery.toLowerCase().trim();
+    const query = searchText(searchQuery.trim());
     return users.filter((user) => {
       const matchesSearch =
         query === "" ||
-        (user.name?.toLowerCase().includes(query) ?? false) ||
-        user.email.toLowerCase().includes(query);
+        searchText(user.name ?? "").includes(query) ||
+        searchText(user.email).includes(query);
 
       const matchesStatus =
         statusFilter === "all" ||
@@ -208,7 +212,7 @@ export function AdminPage() {
     return <LoadingSkeleton />;
   }
 
-  if (error) {
+  if (blocksPage(error, data)) {
     const loadFailure = describeApiError(error);
     return (
       <div>
@@ -226,6 +230,8 @@ export function AdminPage() {
   return (
     <div>
       <PageHeader title={t("admin.title")} description={t("admin.description")} />
+
+      <RefreshFailedBanner error={error} data={data} onRetry={refetch} />
 
       <div className={styles.statsRow}>
         <Stat label={t("admin.stats.total")} value={stats.total} size="sm" />

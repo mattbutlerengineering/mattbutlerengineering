@@ -2,6 +2,8 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { PublicGuestBotRequestSchema } from "@mbe/types";
+import esMX from "../../i18n/catalogs/es-MX.json";
+import { localeRuntime } from "../../i18n/runtime.js";
 import { GuestConciergeSheet } from "./GuestConciergeSheet.js";
 
 describe("GuestConciergeSheet (#12949)", () => {
@@ -132,7 +134,7 @@ describe("GuestConciergeSheet (#12949)", () => {
   it("shows an error alert when the bot request fails", async () => {
     const user = userEvent.setup();
     vi.mocked(globalThis.fetch).mockResolvedValueOnce(
-      new Response(JSON.stringify({ status: 429 }), { status: 429 })
+      new Response(JSON.stringify({ status: 500 }), { status: 500 })
     );
 
     render(
@@ -245,7 +247,37 @@ describe("GuestConciergeSheet (#12949)", () => {
     expect(body.messages[body.messages.length - 1]).toEqual({ role: "user", content: "Q5" });
   });
 
-  it("rolls back failed user turn, restores typed question, and surfaces 429 detail", async () => {
+  it.each([
+    ["about:blank", esMX.guestBot.tooFast],
+    ["urn:mbe:problem:gen-spend-ceiling-reached", esMX.guestBot.dailyLimit],
+  ])("words a 429 of type %s in the guest's language (#14787)", async (type, copy) => {
+    const user = userEvent.setup();
+    vi.mocked(globalThis.fetch).mockResolvedValueOnce(
+      new Response(JSON.stringify({ type, status: 429, title: "x", detail: "Server English." }), {
+        status: 429,
+      })
+    );
+    await localeRuntime.changeLocale("es-MX");
+    try {
+      render(
+        <GuestConciergeSheet
+          venueSlug="the-oak"
+          venueName="The Oak Table"
+          apiBaseUrl="https://api.example.com"
+          open
+          onClose={vi.fn()}
+        />
+      );
+      await user.type(screen.getByPlaceholderText(esMX.guestBot.placeholder), "¿Hay mesa?");
+      await user.click(screen.getByRole("button", { name: esMX.guestBot.send }));
+      expect(await screen.findByText(copy)).toBeInTheDocument();
+      expect(screen.queryByText("Server English.")).not.toBeInTheDocument();
+    } finally {
+      await act(() => localeRuntime.changeLocale("en-US"));
+    }
+  });
+
+  it("rolls back failed user turn, restores typed question, and says to wait", async () => {
     const user = userEvent.setup();
     vi.mocked(globalThis.fetch)
       .mockResolvedValueOnce(
@@ -285,7 +317,7 @@ describe("GuestConciergeSheet (#12949)", () => {
     await user.click(screen.getByRole("button", { name: "Ask" }));
 
     await waitFor(() => {
-      expect(screen.getByText("Please wait 10 seconds before asking again.")).toBeInTheDocument();
+      expect(screen.getByText("Wait a moment, then ask again.")).toBeInTheDocument();
     });
     expect(screen.queryByText("Any tables tonight?")).not.toBeInTheDocument();
     expect(input).toHaveValue("Any tables tonight?");

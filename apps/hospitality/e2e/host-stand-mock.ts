@@ -19,6 +19,11 @@ import type { Page } from "@playwright/test";
 import { loadFixture, mockApi } from "./api-mocks.js";
 import { onLocalDay } from "./local-day.js";
 
+/** The API's page shape. The client refuses any other, and the read then fails. */
+export function onePage(total: number) {
+  return { page: 1, limit: 100, total, totalPages: 1, hasNext: false, hasPrev: false };
+}
+
 export const VENUE_ID = "ven_e2e_001";
 
 /** Problem types the walk-in route answers a 409 with (`useSeatWaitlistEntry`). */
@@ -405,7 +410,7 @@ async function routeHostStand(page: Page, state: RouteState): Promise<void> {
       contentType: "application/json",
       body: JSON.stringify({
         data: state.reservations(),
-        pagination: { page: 1, pageSize: 100, total: state.reservations().length },
+        pagination: onePage(state.reservations().length),
       }),
     })
   );

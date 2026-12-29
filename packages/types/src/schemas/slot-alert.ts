@@ -55,6 +55,8 @@ export const CreateSlotAlertBodySchema = z
       .optional(),
     guestEmail: z.string().trim().email().max(SLOT_ALERT_GUEST_EMAIL_MAX_LENGTH).optional(),
     notificationConsentAt: z.string().datetime({ offset: true }),
+    /** The booking widget's locale tag; stored as the language of the guest's later notices. Unsupported tags read as en-US. */
+    locale: z.string().max(35).optional(),
   })
   .refine((data) => data.windowStartMin < data.windowEndMin, {
     message: "windowStartMin must be less than windowEndMin",

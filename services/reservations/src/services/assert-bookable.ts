@@ -547,7 +547,7 @@ const OUTSIDE_AVAILABILITY_DETAIL: Record<HardReason, string> = {
 const SOFT_LIMIT_DETAIL: Record<SoftLimit, string> = {
   after_last_seating: "after the last seating",
   pacing: "over the pacing limit",
-  party_size: "over the maximum party size",
+  party_size: "outside the party sizes taken at this time",
 };
 
 /** The human sentence for a {@link GateRejection}, shared by the 422 and the check endpoint. */
@@ -568,6 +568,11 @@ export function gateProblem(rejection: GateRejection): ProblemDetails {
     return createProblemDetails(422, "Outside Availability", detail, "about:blank", undefined, {
       code: rejection.code,
       reason: rejection.reason,
+      // The venue's own words, told apart from our English sentences for a guest reading another
+      // language (#14783).
+      ...(rejection.message && rejection.message !== BOOKING_WINDOW_DETAIL
+        ? { guestMessage: rejection.message }
+        : {}),
     });
   }
   if (rejection.code === "date-mismatch") {
