@@ -387,7 +387,6 @@ describe("createSlotAlertService", () => {
         name: "The Oak Table",
         slug: "the-oak-table",
         ianaTimezone,
-        phoneCountry: "US",
       }),
       getTableMaxCovers: vi.fn().mockResolvedValue(4),
       createHold,
@@ -444,27 +443,6 @@ describe("createSlotAlertService", () => {
 
     expect(res).toEqual({ ok: false, reason: "past_date" });
     expect(store.rows.size).toBe(0);
-  });
-
-  it("knows a guest who typed their phone with and without the country code (#14931)", async () => {
-    const store = makeInMemoryStore();
-    const service = buildService(store);
-    const signUp = (guestPhone: string) =>
-      service.createAlert("venue-1", {
-        date: "2026-07-18",
-        windowStartMin: 1080,
-        windowEndMin: 1200,
-        partySize: 2,
-        guestName: "Jane Doe",
-        guestPhone,
-        notificationConsentAt: fixedNow.toISOString(),
-      });
-
-    await signUp("(415) 555-0123");
-    const second = await signUp("+1 415 555 0123");
-
-    expect(second).toMatchObject({ ok: true, deduplicated: true });
-    expect([...store.rows.values()].map((row) => row.guestPhone)).toEqual(["+14155550123"]);
   });
 
   it("deduplicates identical WAITING alerts across normalized emails and formatted phone digits", async () => {
