@@ -6,14 +6,26 @@ import type { ReactNode } from "react";
 const read = vi.hoisted(() => vi.fn());
 vi.mock("./useApiClient.js", () => ({
   useApiClient: () => ({
-    eventRequests: { newCount: read, list: read, pipeline: read },
+    eventRequests: {
+      newCount: read,
+      list: read,
+      pipeline: read,
+      get: read,
+      listProposals: read,
+    },
     preServiceNudges: { get: read },
     reservations: { getAutopilotProposals: read },
   }),
 }));
 
 import { useAutopilotProposals } from "./useAutopilotProposals.js";
-import { useEventPipeline, useEventRequestNewCount, useEventRequests } from "./useEventRequests.js";
+import {
+  useEventPipeline,
+  useEventProposals,
+  useEventRequest,
+  useEventRequestNewCount,
+  useEventRequests,
+} from "./useEventRequests.js";
 import { usePreServiceNudges } from "./usePreServiceNudges.js";
 
 const MINUTE = 60_000;
@@ -33,6 +45,14 @@ describe("reads no live event covers (#14970)", () => {
       () => useEventRequests({ venueId: "v-1" }),
       5,
       { data: [], meta: { page: 1, pageSize: 25, total: 0 } },
+    ],
+    // #14987: a guest can answer a proposal while its page is open.
+    ["one event request", () => useEventRequest({ venueId: "v-1", id: "e-1" }), 1, { id: "e-1" }],
+    [
+      "its proposals",
+      () => useEventProposals({ venueId: "v-1", requestId: "e-1" }),
+      1,
+      [{ id: "p-1" }],
     ],
     ["the event totals", () => useEventPipeline({ venueId: "v-1" }), 5, { newCount: 1 }],
     [
