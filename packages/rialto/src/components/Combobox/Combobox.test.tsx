@@ -3,7 +3,7 @@
  */
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { Profiler } from "react";
+import { Profiler, useState } from "react";
 import { describe, it, expect, vi, beforeAll } from "vitest";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -679,5 +679,56 @@ describe("Combobox — disabledReason", () => {
     await user.type(input, "osteria");
     rerender(<Combobox label="Guest" options={[...options]} />);
     expect(input).toHaveValue("osteria");
+  });
+});
+
+describe("Combobox — async options that drop the selection", () => {
+  const all = [
+    { value: "alice", label: "Alice" },
+    { value: "bob", label: "Bob" },
+  ];
+  const onlyBob = [all[1]!];
+
+  it("keeps the chip of a picked value once new results no longer hold it", async () => {
+    const props = { label: "Guests", multiple: true, filter: false } as const;
+    const { rerender } = render(<Combobox {...props} options={all} />);
+    await user.click(screen.getByRole("combobox"));
+    await user.click(await screen.findByRole("option", { name: "Alice" }));
+
+    rerender(<Combobox {...props} options={onlyBob} />);
+
+    expect(screen.getByRole("button", { name: "Remove Alice" })).toBeInTheDocument();
+  });
+
+  it("keeps the chip when the pick itself clears the results", async () => {
+    function Search() {
+      const [results, setResults] = useState(all);
+      return (
+        <Combobox
+          label="Guests"
+          multiple
+          filter={false}
+          options={results}
+          onValuesChange={() => setResults([])}
+        />
+      );
+    }
+    render(<Search />);
+    await user.click(screen.getByRole("combobox"));
+    await user.click(await screen.findByRole("option", { name: "Alice" }));
+
+    expect(screen.getByRole("button", { name: "Remove Alice" })).toBeInTheDocument();
+  });
+
+  it("restores the selected label when a later search is left uncommitted", async () => {
+    const props = { label: "Guest", filter: false, value: "alice" } as const;
+    const { rerender } = render(<Combobox {...props} options={all} />);
+    const input = screen.getByRole("combobox");
+    await user.type(input, "bo");
+
+    rerender(<Combobox {...props} options={onlyBob} />);
+    await user.tab();
+
+    expect(input).toHaveValue("Alice");
   });
 });
