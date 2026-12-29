@@ -240,6 +240,40 @@ describe("PublicMenuPage", () => {
     expect(await screen.findByRole("heading", { level: 1, name: "Menu not found" })).toBeTruthy();
   });
 
+  it("drops a menu the venue has unpublished, and shows it again once it is back (#14991)", async () => {
+    const comeBack = async () => {
+      await act(async () => focusManager.setFocused(false));
+      await act(async () => focusManager.setFocused(true));
+    };
+    mockGetPublic.mockResolvedValue(menu("USD"));
+    renderPage();
+    await screen.findByText("Steak");
+    try {
+      mockGetPublic.mockRejectedValue(connectionLost());
+      await comeBack();
+      expect(mockGetPublic).toHaveBeenCalledTimes(2);
+      expect(screen.getByText("Steak")).toBeTruthy();
+
+      mockGetPublic.mockRejectedValue(notFoundError());
+      await comeBack();
+      expect(await screen.findByText("Menu not found")).toBeTruthy();
+      expect(screen.queryByText("Steak")).toBeNull();
+
+      // A read that fails in passing does not bring the old menu back.
+      mockGetPublic.mockRejectedValue(connectionLost());
+      await comeBack();
+      expect(mockGetPublic).toHaveBeenCalledTimes(4);
+      expect(screen.queryByText("Steak")).toBeNull();
+
+      mockGetPublic.mockResolvedValue(menu("USD"));
+      await comeBack();
+      expect(await screen.findByText("Steak")).toBeTruthy();
+    } finally {
+      cleanup();
+      focusManager.setFocused(undefined);
+    }
+  });
+
   it("offers to try again after a lost connection, and never calls the menu missing (#14431)", async () => {
     mockGetBySlug.mockRejectedValueOnce(connectionLost());
     mockGetPublic.mockReturnValue(new Promise(() => {}));
