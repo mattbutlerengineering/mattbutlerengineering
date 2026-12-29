@@ -52,6 +52,15 @@ describe("applyHoursServicePatch", () => {
     expect(out.ok && out.draft.services.map((s) => s.opens)).toEqual(["11:00", "17:00"]);
   });
 
+  it("targets a service whose name differs only by accents (#14766)", () => {
+    const french = {
+      ...TWO,
+      services: [{ ...TWO.services[0]!, name: "Déjeuner" }, TWO.services[1]!],
+    };
+    const out = applyHoursServicePatch(french, { service: "dejeuner", opens: "11:00" }, ctx);
+    expect(out.ok && out.draft.services.map((s) => s.opens)).toEqual(["11:00", "17:00"]);
+  });
+
   it("refuses to guess which service when there are several and the patch names none", () => {
     const out = applyHoursServicePatch(TWO, { closes: "23:00" }, ctx);
     expect(out).toEqual({
