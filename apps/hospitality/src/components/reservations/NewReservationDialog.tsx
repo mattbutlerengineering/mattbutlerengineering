@@ -3,7 +3,7 @@ import { useState, useCallback, useEffect, useId, useMemo, useRef } from "react"
 import { useForm } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 import { Button, Dialog, Input, Select, Stack, Text } from "@mattbutlerengineering/rialto";
-import { suggestTables } from "@mbe/availability";
+import { suggestTables, turnMinutesAtV2 } from "@mbe/availability";
 import { isValidGuestPhone, partyFitsTable } from "@mbe/types";
 import type {
   CreateReservationRequest,
@@ -28,6 +28,7 @@ import { useStaffBookingCheck } from "../../hooks/useStaffBookingCheck.js";
 import { useOpenTimes } from "../../hooks/useOpenTimes.js";
 import { useStaffTonight } from "../../hooks/useStaffTonight.js";
 import { closedTableIdsAt } from "../../utils/tonight-blocks.js";
+import { useOptionalVenue } from "../../contexts/venue-context-object.js";
 import { useApiClient } from "../../hooks/useApiClient.js";
 import { FilledField } from "../form-chat/FilledField.js";
 import { FormChatPanel } from "../form-chat/FormChatPanel.js";
@@ -73,8 +74,7 @@ interface GuestLink {
   snapshot: PrefillSnapshot;
 }
 
-// No duration control in this minimal form — 90 minutes matches the
-// walk-in route's server-side default (see reservationRoutes "/walk-in").
+/** How long a party stays until the venue's own turn times have loaded. */
 const DEFAULT_DURATION_MINUTES = 90;
 
 const NO_BLOCKED: ReadonlySet<string> = new Set();
@@ -148,6 +148,7 @@ export function NewReservationDialog({
   const startTime = watch("startTime");
 
   const tonight = useStaffTonight(venueId);
+  const venueSettings = useOptionalVenue()?.selectedVenue?.settings ?? null;
 
   // The dialog can mount before the config loads, prefilled with the calendar date. Move an
   // untouched date field to the service day once known, once, so 00:45 does not book next night.
@@ -162,13 +163,25 @@ export function NewReservationDialog({
 
   // The booking's real window on the venue clock; null until date and time are both entered.
   // `date` is the service day, so an after-midnight time sits on the next calendar date.
-  const bookingWindow = useMemo(() => {
-    if (!date || !startTime) return null;
+  // It lasts as long as an online booking would: the turn times of its service (#14816).
+  const { bookingWindow, stayMinutes } = useMemo(() => {
+    const unknown = { bookingWindow: null, stayMinutes: DEFAULT_DURATION_MINUTES };
+    if (!date || !startTime) return unknown;
     const start = serviceDayStartInstant(tonight.config, timeZone, date, startTime);
-    if (Number.isNaN(start.getTime())) return null;
-    const end = new Date(start.getTime() + DEFAULT_DURATION_MINUTES * 60_000);
-    return { start: start.toISOString(), end: end.toISOString() };
-  }, [date, startTime, timeZone, tonight.config]);
+    if (Number.isNaN(start.getTime())) return unknown;
+    const stayMinutes = tonight.config
+      ? turnMinutesAtV2(
+          { timezone: timeZone, config: tonight.config, settings: venueSettings },
+          start,
+          partySize
+        )
+      : DEFAULT_DURATION_MINUTES;
+    const end = new Date(start.getTime() + stayMinutes * 60_000);
+    return {
+      bookingWindow: { start: start.toISOString(), end: end.toISOString() },
+      stayMinutes,
+    };
+  }, [date, startTime, timeZone, tonight.config, venueSettings, partySize]);
 
   const handlePick = (guest: Guest) => {
     setValue("guestName", guest.name);
@@ -227,9 +240,9 @@ export function NewReservationDialog({
     if (!tonight.config || !date || !match) return NO_BLOCKED;
     const nextDay = calendarDate === date ? 0 : 24 * 60;
     const minute = Number(match[1]) * 60 + Number(match[2]) + nextDay;
-    const endMinute = minute + DEFAULT_DURATION_MINUTES;
+    const endMinute = minute + stayMinutes;
     return closedTableIdsAt(tonight.config, timeZone, tables, date, minute, endMinute);
-  }, [tonight.config, timeZone, tables, date, startTime, calendarDate]);
+  }, [tonight.config, timeZone, tables, date, startTime, calendarDate, stayMinutes]);
   const isTableBlocked = blockedIds.has(tableId);
 
   const suggestBookings = useMemo(
@@ -243,7 +256,7 @@ export function NewReservationDialog({
         tables,
         partySize,
         at: bookingWindow ? new Date(bookingWindow.start) : openedAt,
-        durationMinutes: DEFAULT_DURATION_MINUTES,
+        durationMinutes: stayMinutes,
         bookings: suggestBookings,
         blockedTableIds: blockedIds,
         requireAvailableStatus: false,
@@ -253,6 +266,7 @@ export function NewReservationDialog({
       tables,
       partySize,
       bookingWindow,
+      stayMinutes,
       openedAt,
       suggestBookings,
       blockedIds,
@@ -346,7 +360,7 @@ export function NewReservationDialog({
     // The picked date is the service day and the time the venue's wall clock; a time after
     // midnight of a past-midnight service is on the next calendar date. The API takes UTC.
     const startDate = serviceDayStartInstant(tonight.config, timeZone, data.date, data.startTime);
-    const endDate = new Date(startDate.getTime() + DEFAULT_DURATION_MINUTES * 60_000);
+    const endDate = new Date(startDate.getTime() + stayMinutes * 60_000);
 
     submittingRef.current = true;
     setIsLoading(true);

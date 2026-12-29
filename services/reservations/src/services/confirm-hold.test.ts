@@ -387,6 +387,22 @@ describe("confirmHold", () => {
       );
     });
 
+    it("finds the member's no-shows when their profile has the email in another case (#14821)", async () => {
+      vi.mocked(prisma.venue.findUnique).mockResolvedValue({
+        id: "venue-1",
+        settings: { autoDepositAfterNoShows: 1 },
+      } as never);
+      stubHistory({ weekly: 0, noShows: 1 });
+
+      expect((await confirm()).success).toBe(false);
+      expect(prisma.guest.findFirst).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          where: { venueId: "venue-1", email: { equals: "jane@example.com", mode: "insensitive" } },
+          orderBy: { noShowCount: "desc" },
+        })
+      );
+    });
+
     it("judges a cancelled booking staff edited later by when it was cancelled (#14572)", async () => {
       vi.mocked(prisma.venue.findUnique).mockResolvedValue({
         id: "venue-1",

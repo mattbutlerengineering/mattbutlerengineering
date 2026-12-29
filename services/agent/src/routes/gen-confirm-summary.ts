@@ -196,6 +196,14 @@ const UNSURE_MESSAGES: Readonly<Record<ConfirmSummaryLocale, string>> = {
   "fr-CA": "Impossible de confirmer l’enregistrement. Vérifiez l’état actuel avant de réessayer.",
 };
 
+const CONTACT_TAKEN_MESSAGES: Readonly<Record<ConfirmSummaryLocale, (owner: string) => string>> = {
+  "en-US": (owner) => `No guest was added: that phone or email is ${owner}'s. Try a different one.`,
+  "es-MX": (owner) =>
+    `No se agregó el cliente: ese teléfono o correo es de ${owner}. Prueba con otro.`,
+  "fr-CA": (owner) =>
+    `Aucun client ajouté : ce téléphone ou ce courriel appartient à ${owner}. Essayez-en un autre.`,
+};
+
 export interface FormatConfirmSummaryInput {
   readonly toolName: WriteToolName;
   readonly toolInput: Readonly<Record<string, unknown>>;
@@ -235,6 +243,12 @@ export function formatConfirmSummary({
     const errorDetail = stringProp(result, "error");
     if (lang === "en-US" && errorDetail) return errorDetail;
     return FAILED_MESSAGES[lang];
+  }
+
+  // Nothing was added, and staff need to know whose contact it is (#14821).
+  if (toolName === "add_guest" && unchanged) {
+    const owner = stringProp((result as { guest?: unknown } | null)?.guest, "name");
+    if (owner) return CONTACT_TAKEN_MESSAGES[lang](owner);
   }
 
   if (unchanged) {

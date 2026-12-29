@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent } from "@testing-library/react";
+import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { NewReservationDialog } from "./NewReservationDialog.js";
 import type { AvailabilityBlock, Table } from "@mbe/types";
 import { DINNER_CONFIG } from "../../utils/dinner-config.fixture.js";
@@ -11,7 +11,11 @@ vi.mock("@mbe/auth/react", () => ({
 
 vi.mock("../../contexts/venue-context-object.js", () => ({
   useOptionalVenue: () => ({
-    selectedVenue: { ianaTimezone: "America/Los_Angeles", currencyCode: "USD" },
+    selectedVenue: {
+      ianaTimezone: "America/Los_Angeles",
+      currencyCode: "USD",
+      settings: { durationRules: [{ minPartySize: 1, maxPartySize: 2, durationMinutes: 75 }] },
+    },
   }),
 }));
 vi.mock("../../hooks/useStaffBookingCheck.js", () => ({
@@ -135,7 +139,7 @@ describe("NewReservationDialog blocked tables (ux.md F8)", () => {
 
   it.each([
     ["starts partway through the booking", 1200, true],
-    ["starts as the booking ends", 1230, false],
+    ["starts as the booking ends", 1215, false],
   ])("marks a table whose closure %s: from minute %i, %s", (_name, from, isBlocked) => {
     mockTonight.mockReturnValue(
       tonightWith(SERVICE_DATE, {
@@ -144,9 +148,41 @@ describe("NewReservationDialog blocked tables (ux.md F8)", () => {
       })
     );
     render(<NewReservationDialog {...props} />);
-    openPickerAt("19:00"); // 90 minutes, so until minute 1230
+    openPickerAt("19:00"); // 75 minutes for two, so until minute 1215
 
     expect(screen.queryAllByText(/Blocked at this time/)).toHaveLength(isBlocked ? 1 : 0);
+  });
+
+  it.each([
+    ["the venue's turn time", undefined, "2026-04-11T03:15:00.000Z"],
+    [
+      "the service's own turn time",
+      [{ minPartySize: 1, maxPartySize: 4, durationMinutes: 120 }],
+      "2026-04-11T04:00:00.000Z",
+    ],
+  ])("books a party for %s (#14816)", async (_name, durationRules, endTime) => {
+    const weeklyScheduleServices = DINNER_CONFIG.weeklyScheduleServices.map((row) => ({
+      ...row,
+      ...(durationRules ? { rules: { version: 1 as const, durationRules } } : {}),
+    }));
+    mockTonight.mockReturnValue({
+      ...tonightWith(SERVICE_DATE, blockRule("2026-05-01")),
+      config: { ...DINNER_CONFIG, weeklyScheduleServices },
+    });
+    const onConfirm = vi.fn().mockResolvedValue(undefined);
+    render(<NewReservationDialog {...props} onConfirm={onConfirm} />);
+    fireEvent.change(screen.getByLabelText(/guest name/i), { target: { value: "Smith" } });
+    fireEvent.change(screen.getByLabelText(/guest email/i), {
+      target: { value: "smith@example.com" },
+    });
+    fireEvent.change(screen.getByLabelText(/start time/i), { target: { value: "19:00" } });
+    fireEvent.click(screen.getByRole("button", { name: "Create Reservation" }));
+
+    await waitFor(() =>
+      expect(onConfirm).toHaveBeenCalledWith(
+        expect.objectContaining({ startTime: "2026-04-11T02:00:00.000Z", endTime })
+      )
+    );
   });
 
   it("blocks nothing on another date", () => {

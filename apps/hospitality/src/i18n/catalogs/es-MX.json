@@ -1807,6 +1807,10 @@
       "page": "Página {{page}} de {{total}}",
       "pageOnly": "Página {{page}}"
     },
+    "alreadyOnFile": {
+      "description": "Este correo o teléfono es de {{name}}, así que no se guardó nada. Abre su perfil o usa otro correo o teléfono.",
+      "openProfile": "Abrir perfil"
+    },
     "addDialog": {
       "title": "Agregar cliente",
       "cancel": "Cancelar",
@@ -6146,6 +6150,9 @@
       "dragAria": "Arrastra {{name}} para reordenar",
       "soldOut": "Agotado",
       "soldOutAria": "{{name}} agotado",
+      "hidden": "Oculto para los clientes",
+      "show": "Mostrar a los clientes",
+      "showAria": "Mostrar a los clientes: {{name}}",
       "announceSoldOut": "{{name}} marcado como agotado.",
       "announceAvailable": "{{name}} vuelve a estar disponible.",
       "announceMoved": "{{name}} se movió a la posición {{position}} de {{count}}.",

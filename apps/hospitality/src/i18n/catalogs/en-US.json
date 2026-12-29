@@ -1766,6 +1766,10 @@
       "page": "Page {{page}} of {{total}}",
       "pageOnly": "Page {{page}}"
     },
+    "alreadyOnFile": {
+      "description": "This email or phone is {{name}}'s, so nothing was saved. Open their profile, or use a different email or phone.",
+      "openProfile": "Open profile"
+    },
     "addDialog": {
       "title": "Add Guest",
       "cancel": "Cancel",
@@ -6012,6 +6016,9 @@
       "dragAria": "Drag {{name}} to reorder",
       "soldOut": "Sold out",
       "soldOutAria": "{{name}} sold out",
+      "hidden": "Hidden from guests",
+      "show": "Show to guests",
+      "showAria": "Show to guests: {{name}}",
       "announceSoldOut": "{{name}} marked sold out.",
       "announceAvailable": "{{name}} is available again.",
       "announceMoved": "{{name}} moved to position {{position}} of {{count}}.",

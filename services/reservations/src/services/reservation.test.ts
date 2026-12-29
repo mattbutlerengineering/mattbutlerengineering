@@ -41,6 +41,7 @@ vi.mock("./availability.js", () => ({
     fetchConflictData: vi.fn(),
     estimateDuration: vi.fn(),
     findBestTable: vi.fn(),
+    turnMinutes: vi.fn(async () => 90),
   },
 }));
 
@@ -2373,6 +2374,13 @@ describe("reservationService", () => {
           guestEmail: "ana@example.com",
         });
         expect(saved).toMatchObject({ guestId: "guest-ana", locale: "es-MX" });
+      });
+
+      it("keeps their phone and email on the booking (#14813)", async () => {
+        expect(await seatFromWaitlist()).toMatchObject({
+          guestPhone: "(212) 555-0100",
+          guestEmail: "ana@example.com",
+        });
       });
 
       it("keeps the profile the host picked", async () => {

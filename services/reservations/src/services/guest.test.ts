@@ -235,22 +235,18 @@ describe("guestService", () => {
       expect(prisma.guest.create).not.toHaveBeenCalled();
     });
 
-    it("updates name when existing email guest has different name", async () => {
-      const existing = makePrismaGuest({ name: "Old Name" });
+    it("keeps the matched guest's own name and phone (#14821)", async () => {
+      const existing = makePrismaGuest({ name: "Bob", phone: "+10000000000" });
       vi.mocked(prisma.guest.findFirst).mockResolvedValueOnce(existing as never);
-      const updated = makePrismaGuest({ name: "New Name" });
-      vi.mocked(prisma.guest.update).mockResolvedValueOnce(updated as never);
 
       const result = await guestService.findOrCreate("venue-1", {
         email: "guest@example.com",
-        name: "New Name",
+        phone: "+19999999999",
+        name: "Ana",
       });
 
-      expect(result.name).toBe("New Name");
-      expect(prisma.guest.update).toHaveBeenCalledWith({
-        where: { id: "guest-1" },
-        data: expect.objectContaining({ name: "New Name" }),
-      });
+      expect(result).toMatchObject({ name: "Bob", phone: "+10000000000" });
+      expect(prisma.guest.update).not.toHaveBeenCalled();
     });
 
     it("updates phone on email-matched guest when phone differs", async () => {

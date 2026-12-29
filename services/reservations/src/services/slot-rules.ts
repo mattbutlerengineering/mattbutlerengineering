@@ -5,6 +5,9 @@ export { estimateDuration } from "@mbe/availability";
 
 export const DEFAULT_SLOT_INTERVAL = 15; // minutes
 
+/** A walk-in with this long before the next booking is seated, however long the turn times. */
+export const DEFAULT_WALK_IN_MINUTES = 90;
+
 const DAY_NAMES = [
   "sunday",
   "monday",

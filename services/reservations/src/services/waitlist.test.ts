@@ -41,11 +41,14 @@ vi.mock("./database.js", async () => {
 // Tonight's list began at noon; anyone who joined before it is left over from an earlier day.
 const DAY_START = new Date("2026-06-01T12:00:00Z");
 vi.mock("./current-service-day.js", () => ({ serviceDayStart: vi.fn(async () => DAY_START) }));
-vi.mock("./paused-tables.js", () => ({ pausedTableIds: vi.fn(async () => new Set()) }));
+vi.mock("./paused-tables.js", () => ({
+  pausedTableIds: vi.fn(async () => new Set()),
+  runningTurnRules: vi.fn(async () => undefined),
+}));
 
 import { waitlistService, type WaitlistEntryData } from "./waitlist.js";
 import { prisma } from "./database.js";
-import { pausedTableIds } from "./paused-tables.js";
+import { pausedTableIds, runningTurnRules } from "./paused-tables.js";
 import { createWaitlistNotifier } from "./waitlist-notifier.js";
 
 const NOW = new Date("2026-06-01T18:00:00Z");
@@ -852,6 +855,18 @@ describe("waitlistService", () => {
       const shown = await waitOf([dee, cy]);
       expect(shown[0]![0]).toBe("dee");
       expect(shown[0]![1]).toBeGreaterThan(0);
+    });
+
+    it("counts on the turn times of the service that is running (#14819)", async () => {
+      vi.mocked(runningTurnRules).mockResolvedValueOnce([
+        { minPartySize: 1, maxPartySize: 4, durationMinutes: 45 },
+      ]);
+      const first = makeEntry({ id: "a", partySize: 2, position: 1 });
+      const second = makeEntry({ id: "b", partySize: 2, position: 2 });
+      expect(await waitOf([first, second])).toEqual([
+        ["a", 0],
+        ["b", 45],
+      ]);
     });
 
     it("does not count a called party in a new party's position", async () => {
