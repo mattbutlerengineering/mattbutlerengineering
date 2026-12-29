@@ -1,4 +1,10 @@
-import type { AvailabilityCheckBody, AvailabilityCheckResult } from "@mbe/types";
+import type {
+  AvailabilityCheckBody,
+  AvailabilityCheckResult,
+  StayQuery,
+  StayResult,
+} from "@mbe/types";
+import { availabilityService } from "./availability.js";
 import { judgeBooking, rejectionDetail, type GateOutcome } from "./assert-bookable.js";
 import { prisma } from "./database.js";
 
@@ -50,4 +56,22 @@ export async function checkAvailability(
     now
   );
   return resultOf(outcome);
+}
+
+/**
+ * How long a booking of this party starting then lasts, by the turn times of its service: what
+ * a caller needs to send a staff booking's real end (#14745). Null for an unknown venue.
+ */
+export async function bookingStay(
+  venueId: string,
+  query: StayQuery,
+  now: Date
+): Promise<StayResult | null> {
+  const venue = await prisma.venue.findUnique({
+    where: { id: venueId },
+    select: { id: true, ianaTimezone: true },
+  });
+  if (!venue) return null;
+  const start = new Date(query.start);
+  return { minutes: await availabilityService.turnMinutes(venue, start, query.partySize, now) };
 }

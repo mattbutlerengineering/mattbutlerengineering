@@ -490,6 +490,17 @@ describe("judgeBooking staff override", () => {
   });
 });
 
+describe("gateProblem outside-availability (#14783)", () => {
+  it("names the venue's own message apart from the built-in English sentence", () => {
+    const closed = { code: "outside-availability", reason: "closed" } as const;
+    expect(gateProblem({ ...closed, message: "Fermé pour un mariage" })).toMatchObject({
+      detail: "Fermé pour un mariage",
+      guestMessage: "Fermé pour un mariage",
+    });
+    expect(gateProblem(closed)).not.toHaveProperty("guestMessage");
+  });
+});
+
 describe("gateProblem soft-limit", () => {
   it("does not call a refused party too large: it can be under a minimum (#14746)", () => {
     expect(gateProblem({ code: "soft-limit", limits: ["party_size"] }).detail).toBe(
@@ -554,6 +565,12 @@ describe("judgeBooking booking window at confirm (ADR-037 gate 2)", () => {
     // NOW is 2026-11-01 12:00Z; the seating is about 4 days out, so 120 hours of lead time is too much.
     const db = fakeDb({ venueSettings: { ...WINDOW, minAdvanceBooking: 120 } });
     expect(await judgeBooking(db, request({ bookingWindow: {} }), NOW)).toEqual(refusal);
+  });
+
+  it("does not pass our own sentence off as the venue's message (#14783)", () => {
+    const problem = gateProblem(refusal.rejection as GateRejection);
+    expect(problem.detail).toBe(refusal.rejection.message);
+    expect(problem).not.toHaveProperty("guestMessage");
   });
 
   it("refuses a guest booking past the maximum advance", async () => {

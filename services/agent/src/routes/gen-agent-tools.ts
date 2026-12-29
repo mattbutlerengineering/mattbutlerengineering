@@ -2,7 +2,6 @@ import { tool } from "ai";
 import type { ToolSet } from "ai";
 import { z } from "zod";
 import type { FastifyBaseLogger } from "fastify";
-import { estimateDuration } from "@mbe/availability";
 import { createConversationTools } from "./gen-agent-conversation-tools.js";
 import { createMemoryTools } from "./gen-agent-memory-tools.js";
 import { createKnowledgeTools } from "./gen-agent-knowledge-tools.js";
@@ -306,7 +305,7 @@ const MS_PER_MINUTE = 60_000;
 
 /**
  * The booking's end when the user gave none: start plus the venue's own stay length for the
- * party (its duration rules, else the engine's defaults). The availability check and the
+ * party (the turn times of the service it starts in, else the venue's). The availability check and the
  * booking both use it, so they judge the same stay.
  */
 async function estimatedEnd(
@@ -315,8 +314,7 @@ async function estimatedEnd(
   start: string,
   partySize: number
 ): Promise<string> {
-  const venue = await api.venues.get(venueId);
-  const minutes = estimateDuration(partySize, venue.settings);
+  const minutes = await api.availability.stayMinutes(venueId, start, partySize);
   return new Date(Date.parse(start) + minutes * MS_PER_MINUTE).toISOString();
 }
 

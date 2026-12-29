@@ -428,6 +428,19 @@ export const AvailabilityCheckBodySchema = z.object({
   tableId: z.string().describe("Table to check; omit to ask whether any table is free").optional(),
 });
 
+/** `GET …/availability/stay`: how long a party starting then keeps its table. */
+export const StayQuerySchema = z.object({
+  start: z.iso.datetime({ offset: true }).describe("Start time (ISO 8601)"),
+  partySize: z.coerce.number().int().min(1).describe("Number of guests"),
+});
+
+export const StayResultSchema = z.object({
+  minutes: z
+    .number()
+    .int()
+    .describe("Stay length by the turn times of the service the start falls in, else the venue's"),
+});
+
 /** The engine's verdict, with the human message the staff form shows. */
 export const AvailabilityCheckResultSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("ok") }),
@@ -837,6 +850,8 @@ export type RefundFailure = z.infer<typeof RefundFailureSchema>;
 export type ClosureSummary = z.infer<typeof ClosureSummarySchema>;
 export type RetryRefundsResult = z.infer<typeof RetryRefundsResultSchema>;
 export type ClosureCallListEntry = z.infer<typeof CallListEntrySchema>;
+export type StayQuery = z.infer<typeof StayQuerySchema>;
+export type StayResult = z.infer<typeof StayResultSchema>;
 export type AvailabilityCheckBody = z.infer<typeof AvailabilityCheckBodySchema>;
 export type TraceReason = z.infer<typeof TraceReasonSchema>;
 export type TracedTime = z.infer<typeof TracedTimeSchema>;

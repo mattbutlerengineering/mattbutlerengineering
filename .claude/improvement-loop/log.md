@@ -1354,3 +1354,18 @@ none this run (0 `agent-skip`).
 ### Skipped Issues
 
 none this run (0 `agent-skip`).
+
+## 2026-12-29 — mbe-ui-quality
+
+- **State:** `state.mjs checkout` source `branch` (`ui-quality/ledger`, merged `origin/main` 208e1c114, resolved nothing).
+- **Builds:** cli, rialto, marketing, rialto-web, hospitality all built (exit 0). Browser resolved (`chrome-headless-shell` 1243).
+- **Routes:** 40 due (+35 `unreachable:auth` hospitality, 1 `unreachable:build` rialto-web `*` no-fixture) / 39 captured / 39 audited (marketing 5, rialto-web 32, hospitality 2).
+- **Unjudged:** 0. **Dropped tells:** 0. Mechanical findings: 0. Judged findings: 1 (marketing `metrics` — `agent-built/gray-card-border`), dropped by the plan under the `failed` calibration stamp, so not filed.
+- **Calibration stamp:** `failed` (claude-opus-5-5, rubric v3: agreement 0.4, 3 inversions vs pass mark 0.8/0). Rating pairs/record skipped; calibration not re-run.
+- **Rubric migration:** not needed — no open key predates rubric v3.
+- **Issues:** created 0, reopened 0, commented 0 (plan had no actions; 44 known issues all closed, 49 `ui-quality`-labelled issues read). Seeds: 0. Checkpoint pushed (35d3b0bcb).
+- **Fix PRs:** none — plan had no `fix_pr_candidate`.
+- **P1 breaches escalated:** 0 (0 open P1).
+- **Coverage before this fire:** 100% (183/183), `coverage.mjs` exit 0.
+- **Notes (no rubric tell, not filed):** rialto-web `components/navbar` at 375px renders the demo navbar over the page's own header and title (looks fixed-positioned outside its demo container); `components/letterboard` at 375px breaks "HOUR" mid-word across two rows ("H / OUR"); marketing `shipped` "Latest release" video shows a blank white poster frame.
+- Blockers / stopped filing / pipeline bugs: none.

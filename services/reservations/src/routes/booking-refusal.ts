@@ -53,7 +53,12 @@ function bookingProblem(refusal: BookingRefusal, view: RefusalView): ProblemDeta
   const [status, title] = view(refusal.kind);
   const type =
     refusal.kind === "waitlist_party_not_waiting" ? WAITLIST_ENTRY_NOT_WAITING_TYPE : undefined;
-  return createProblemDetails(status, title, refusalDetail(refusal), type);
+  // The only public confirm refusal of its status the guest can do nothing about in the form.
+  const extensions =
+    view === PUBLIC_CONFIRM_VIEW && refusal.kind === "member_cap_reached"
+      ? { code: PUBLIC_BOOKING_CODE.member_cap_reached }
+      : undefined;
+  return createProblemDetails(status, title, refusalDetail(refusal), type, undefined, extensions);
 }
 
 export function sendBookingRefusal(
