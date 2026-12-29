@@ -1501,7 +1501,9 @@
       "all": "Todas",
       "CONFIRMED": "Confirmadas",
       "PENDING": "Pendientes",
-      "CANCELLED": "Canceladas"
+      "CANCELLED": "Canceladas",
+      "NO_SHOW": "No se presentaron",
+      "COMPLETED": "Completadas"
     },
     "search": {
       "label": "Buscar por nombre, correo o teléfono",
@@ -1524,7 +1526,9 @@
         "all": "No se encontraron reservas para el {{date}}.",
         "CONFIRMED": "No se encontraron reservas confirmadas para el {{date}}.",
         "PENDING": "No se encontraron reservas pendientes para el {{date}}.",
-        "CANCELLED": "No se encontraron reservas canceladas para el {{date}}."
+        "CANCELLED": "No se encontraron reservas canceladas para el {{date}}.",
+        "NO_SHOW": "Nadie faltó a su reserva el {{date}}.",
+        "COMPLETED": "No se encontraron reservas completadas para el {{date}}."
       }
     },
     "col": {

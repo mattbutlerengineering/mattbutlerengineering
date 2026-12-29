@@ -628,6 +628,13 @@ export function createAgentTools(
         log.info({ date, venueId }, "lookup_reservation tool called");
         const dateFilter = date ? { date } : {};
         const name = guestName?.trim();
+        // With neither, the list starts at the venue's first booking ever.
+        if (!name && !date) {
+          return {
+            error:
+              "Look up a booking by a guest name or a date. For today's bookings use list_today_reservations.",
+          };
+        }
         try {
           const venueList = await api.reservations.list({
             venueId,

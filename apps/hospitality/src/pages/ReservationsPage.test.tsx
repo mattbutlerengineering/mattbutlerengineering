@@ -490,6 +490,17 @@ describe("ReservationsPage", () => {
       });
     });
 
+    it.each([
+      ["NO_SHOW", "No-show", /No no-shows for/],
+      ["COMPLETED", "Completed", /No completed reservations found for/],
+    ])("offers %s, and says so when there are none (#14794)", async (id, label, empty) => {
+      renderPage();
+      mockDisplayHook({ data: defaultReservations, stats: defaultStats, filteredData: [] });
+      expect(screen.getByTestId(`segment-${id}`).textContent).toBe(label);
+      fireEvent.click(screen.getByTestId(`segment-${id}`));
+      expect(await screen.findByText(empty)).toBeDefined();
+    });
+
     it("clicking PENDING segment filters to pending only", async () => {
       renderPage();
 

@@ -47,14 +47,21 @@ import styles from "./ReservationsPage.module.css";
 
 /* ── URL filter schema ──────────────────────── */
 
+const STATUS_SEGMENT_IDS = [
+  "all",
+  "CONFIRMED",
+  "PENDING",
+  "CANCELLED",
+  "NO_SHOW",
+  "COMPLETED",
+] as const;
+
 const reservationsFilterSchema = z.object({
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
-  status: z.enum(["all", "CONFIRMED", "PENDING", "CANCELLED"]).default("all"),
+  status: z.enum(STATUS_SEGMENT_IDS).default("all"),
 });
 
 /* ── Status filter segments ────────────────── */
-
-const STATUS_SEGMENT_IDS = ["all", "CONFIRMED", "PENDING", "CANCELLED"] as const;
 
 /* ── Loading rows ───────────────────────────── */
 
@@ -267,6 +274,7 @@ export function ReservationsPage() {
 
         <div className={styles.toolbar}>
           <SegmentedControl
+            wrap
             segments={STATUS_SEGMENT_IDS.map((id) => ({
               id,
               label: t(`reservations.filter.${id}`),

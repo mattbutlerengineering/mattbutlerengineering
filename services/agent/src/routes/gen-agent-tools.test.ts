@@ -536,6 +536,17 @@ describe("createAgentTools", () => {
       expect(result).toEqual({ reservations: mockRes.data });
     });
 
+    it.each([{}, { guestName: "  " }])(
+      "asks for a name or a date instead of reading the oldest bookings (%j) (#14795)",
+      async (input) => {
+        const tools = createAgentTools(log, api as never, { venueId: "v1" });
+        const result = await tools.lookup_reservation!.execute!(input, toolCtx);
+
+        expect(result).toEqual({ error: expect.stringMatching(/guest name or a date/) });
+        expect(api.reservations.list).not.toHaveBeenCalled();
+      }
+    );
+
     it("keeps a booking whose name differs only by an accent (#14762)", async () => {
       const walkIn = { id: "r1", guestName: "José Walk-in" };
       api.reservations.list.mockResolvedValue({ data: [walkIn] });
@@ -1906,7 +1917,7 @@ describe("createAgentTools", () => {
         const a = { id: "r1", startTime: "2026-10-16T16:26:00.000Z" };
         const b = { id: "r2", startTime: "2026-11-04T05:15:00.000Z" }; // Nov 3, 21:15 in LA
         api.reservations.list.mockResolvedValue(page([a, b]));
-        const result = await run("lookup_reservation", {}, LA);
+        const result = await run("lookup_reservation", { date: "2026-05-18" }, LA);
         expect(result).toEqual({
           reservations: [
             { ...a, localTime: "2026-10-16 09:26", localDateTime: expect.any(String) },
@@ -1920,7 +1931,7 @@ describe("createAgentTools", () => {
         const nov3 = { id: "r2", startTime: "2026-11-04T05:15:00.000Z" };
         const oct16 = { id: "r3", startTime: "2026-10-16T16:26:00.000Z" };
         api.reservations.list.mockResolvedValue(page([oct26, nov3, oct16]));
-        const result = await run("lookup_reservation", {}, LA);
+        const result = await run("lookup_reservation", { date: "2026-05-18" }, LA);
         expect(
           (result as { reservations: { id: string }[] }).reservations.map((r) => r.id)
         ).toEqual(["r3", "r1", "r2"]);
@@ -1930,7 +1941,7 @@ describe("createAgentTools", () => {
         const a = { id: "r1", startTime: "2026-10-16T16:26:00.000Z" };
         const b = { id: "r2", startTime: "2026-10-17T02:15:00.000Z" }; // Oct 16, 19:15 in LA
         api.reservations.list.mockResolvedValue(page([a, b]));
-        const result = await run("lookup_reservation", {}, LA);
+        const result = await run("lookup_reservation", { date: "2026-05-18" }, LA);
         expect(result).toEqual({
           reservations: [
             { ...a, localTime: "09:26", localDateTime: expect.any(String) },
