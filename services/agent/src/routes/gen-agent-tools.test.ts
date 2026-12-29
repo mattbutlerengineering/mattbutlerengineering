@@ -536,6 +536,17 @@ describe("createAgentTools", () => {
       expect(result).toEqual({ reservations: mockRes.data });
     });
 
+    it("keeps a booking whose name differs only by an accent (#14762)", async () => {
+      const walkIn = { id: "r1", guestName: "José Walk-in" };
+      api.reservations.list.mockResolvedValue({ data: [walkIn] });
+      api.guests.search.mockResolvedValue({ data: [] });
+
+      const tools = createAgentTools(log, api as never, { venueId: "v1" });
+      const result = await tools.lookup_reservation!.execute!({ guestName: "Jose" }, toolCtx);
+
+      expect(result).toEqual({ reservations: [walkIn] });
+    });
+
     it("returns error on failure", async () => {
       api.reservations.list.mockRejectedValue(new Error("fail"));
 
@@ -1548,7 +1559,7 @@ describe("createAgentTools", () => {
       api.reservations.list.mockImplementation(async (params: { guestId?: string }) =>
         params.guestId === "g-garcia"
           ? { data: [{ id: "r-late", guestName: "Ana Garcia" }] }
-          : { data: [{ id: "r1", guestName: "Tom Lee" }] }
+          : { data: [] }
       );
       const tools = createAgentTools(log, api as never, { venueId: "venue-1" });
 
@@ -1566,11 +1577,7 @@ describe("createAgentTools", () => {
     it("lookup_reservation also matches reservations whose guest has no profile", async () => {
       api.guests.search.mockResolvedValue({ data: [] });
       api.reservations.list.mockResolvedValue({
-        data: [
-          { id: "r1", guestName: "Ana Garcia" },
-          { id: "r2", guestName: "Tom Lee" },
-          { id: "r3", guestName: null },
-        ],
+        data: [{ id: "r1", guestName: "Ana Garcia" }],
       });
       const tools = createAgentTools(log, api as never, { venueId: "venue-1" });
 

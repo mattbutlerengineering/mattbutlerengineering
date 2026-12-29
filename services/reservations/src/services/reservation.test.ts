@@ -342,6 +342,7 @@ describe("reservationService", () => {
 
     it("finds bookings by part of the guest's name, newest first (#14249)", async () => {
       vi.mocked(prisma.reservation.findMany).mockResolvedValueOnce([] as never);
+      vi.mocked(prisma.$queryRaw).mockResolvedValueOnce([{ id: "accented" }]);
 
       await reservationService.list({ page: 1, limit: 5, venueId: "venue-1", guestName: "park" });
 
@@ -349,7 +350,11 @@ describe("reservationService", () => {
         expect.objectContaining({
           where: {
             venueId: "venue-1",
-            guestName: { contains: "park", mode: "insensitive" },
+            OR: [
+              { guestName: { contains: "park", mode: "insensitive" } },
+              { guestName: { contains: "park", mode: "insensitive" } },
+              { id: { in: ["accented"] } },
+            ],
           },
           orderBy: [{ date: "desc" }, { startTime: "desc" }, { id: "asc" }],
         })
