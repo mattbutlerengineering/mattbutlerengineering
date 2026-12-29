@@ -1,10 +1,10 @@
 import type { Spec } from "@json-render/react";
-import { catalog } from "@mbe/rialto-catalog/catalog";
+import { validateSpec } from "@mbe/rialto-catalog/catalog";
 
 export type CatalogValidation = { ok: true } | { ok: false; message: string };
 
 /**
- * catalog.validate() stringifies the Zod issue, including the entire component
+ * validateSpec() stringifies the Zod issue, including the entire component
  * allow-list, which overflows the preview error. Say which component was
  * rejected and stop there.
  */
@@ -45,9 +45,9 @@ function receivedFrom(message: string): string | null {
   return match?.[1] ?? null;
 }
 
-/** Whether `spec` only uses component types and props the Rialto catalog defines. */
+/** Whether `spec` only uses component types the Rialto catalog defines. */
 export function validateSpecAgainstCatalog(spec: Spec): CatalogValidation {
-  const result = catalog.validate(spec);
+  const result = validateSpec(spec);
   if (result.success) return { ok: true };
   const raw = result.error?.message ?? "Spec does not conform to the Rialto catalog";
   return { ok: false, message: readableCatalogMessage(raw) };

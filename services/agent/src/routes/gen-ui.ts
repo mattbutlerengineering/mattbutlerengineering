@@ -1,6 +1,6 @@
 /// <reference types="@fastify/rate-limit" />
 // Import directly from catalog (not index) to avoid pulling in registry.tsx (browser-only)
-import { catalog } from "@mbe/rialto-catalog/catalog";
+import { catalog, validateSpec } from "@mbe/rialto-catalog/catalog";
 import { VisibilityConditionStrictSchema } from "@json-render/core";
 import { tool } from "ai";
 import { z } from "zod";
@@ -103,7 +103,7 @@ function isCatalogValid(lines: readonly unknown[]): boolean {
   // The tree @json-render/react's flatToTree builds in the client.
   const childrenOf = (key: string) =>
     elements.filter((element) => element.parentKey === key).map((element) => element.key);
-  return catalog.validate({
+  return validateSpec({
     root: elements.filter((element) => !element.parentKey).at(-1)?.key ?? "",
     elements: Object.fromEntries(
       elements.map(({ key, type, props, visible }) => [
@@ -132,6 +132,16 @@ function isCatalogValid(lines: readonly unknown[]): boolean {
 // item/index comparisons, $and/$or composition) as part of the render
 // contract, so a boolean-only schema would reject exactly the shape the
 // model is instructed to produce (#5720 review).
+//
+// The AI SDK sends the input side of a schema as JSON Schema. json-render's own
+// condition schema has custom checks that cannot be written that way, so it only
+// checks what the model returns, behind a plain input shape (#14913).
+const conditionInput = z.record(z.string(), z.unknown());
+const visibleSchema = z
+  .union([z.boolean(), conditionInput, z.array(conditionInput)])
+  .transform((visible): unknown => visible)
+  .pipe(VisibilityConditionStrictSchema);
+
 function createRenderComponentTool() {
   return tool({
     description:
@@ -143,7 +153,7 @@ function createRenderComponentTool() {
           parentKey: z.string().nullable().optional(),
           type: z.string(),
           props: z.record(z.string(), z.unknown()).optional(),
-          visible: VisibilityConditionStrictSchema.optional(),
+          visible: visibleSchema.optional(),
         })
       ),
     }),
