@@ -251,6 +251,7 @@ export function MenuEditor({
                 { venueId, menuId, sectionId: section.id, itemId: item.id, soldOut },
                 {
                   onError: (err) => {
+                    setLiveMessage("");
                     const description = describeApiError(err);
                     setFailure({
                       title: t("menus.saveFailed"),

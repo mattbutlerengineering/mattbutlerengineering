@@ -169,6 +169,27 @@ describe("estimateWaitlistQueue (multi-class DES)", () => {
     expect(quotes.get("p6-1")).toBe(0);
   });
 
+  it.each([
+    ["100 minutes, so they can sit for 90 first", 100, 0],
+    ["80 minutes, too soon for anyone", 80, 160],
+  ])("seats a long-staying party before a booking in %s (#14819)", (_name, start, wait) => {
+    const quotes = estimateWaitlistQueue({
+      now: NOW,
+      tables: [table("t1")],
+      reservations: [
+        { tableId: "t1", startTime: at(start), endTime: at(160), status: "CONFIRMED" },
+      ],
+      queue: [
+        { id: "first", partySize: 2 },
+        { id: "second", partySize: 2 },
+      ],
+      durationRules: [{ minPartySize: 1, maxPartySize: 4, durationMinutes: 150 }],
+    });
+    expect(quotes.get("first")).toBe(wait);
+    // Whoever comes next waits for the booked party to leave as well.
+    expect(quotes.get("second")).toBe(wait === 0 ? 160 : 310);
+  });
+
   it("jumps past future blocking reservations and respects unexpired holds & combination occupancy", () => {
     const tables = [table("t1"), table("t2")];
     const reservations: EstimateReservation[] = [

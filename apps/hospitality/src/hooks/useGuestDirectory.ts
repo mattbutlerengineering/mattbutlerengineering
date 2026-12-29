@@ -47,7 +47,8 @@ export interface UseGuestDirectoryResult {
   clearSelection: () => void;
 
   // Mutations
-  addGuest: (data: FindOrCreateGuestRequest) => Promise<void>;
+  /** Resolves to the guest saved, or the one already on file with that email or phone. */
+  addGuest: (data: FindOrCreateGuestRequest) => Promise<Guest>;
   updateGuest: (guestId: string, data: UpdateGuestRequest) => Promise<void>;
   isAddingGuest: boolean;
   isUpdatingGuest: boolean;
@@ -136,9 +137,8 @@ export function useGuestDirectory({ venueId }: UseGuestDirectoryParams): UseGues
     },
   });
 
-  const addGuest = async (data: FindOrCreateGuestRequest): Promise<void> => {
-    await addGuestMutation.mutateAsync(data);
-  };
+  const addGuest = (data: FindOrCreateGuestRequest): Promise<Guest> =>
+    addGuestMutation.mutateAsync(data);
 
   const updateGuest = async (guestId: string, data: UpdateGuestRequest): Promise<void> => {
     await updateGuestMutation.mutateAsync({ guestId, data });

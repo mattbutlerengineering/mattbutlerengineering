@@ -498,6 +498,31 @@ describe("GuestDrawer", () => {
     expect(onSave.mock.calls[0]![1].tags).toEqual(["vip", "nut allergy"]);
   });
 
+  it("lets staff remove a restriction that is not a standard option (#14814)", async () => {
+    const onSave = vi.fn().mockResolvedValue(undefined);
+    render(
+      <GuestDrawer
+        guest={makeGuest({ dietaryRestrictions: ["vegan", "sesame allergy"] })}
+        open={true}
+        onClose={vi.fn()}
+        onSave={onSave}
+        guestReservations={[]}
+        isLoadingHistory={false}
+      />
+    );
+    await userEvent.click(screen.getByText("Edit Guest"));
+
+    const sesame = screen.getByRole("checkbox", { name: "sesame allergy" });
+    expect(sesame).toBeChecked();
+    await userEvent.click(sesame);
+    // Still offered, so a slip can be undone before saving.
+    expect(screen.getByRole("checkbox", { name: "sesame allergy" })).not.toBeChecked();
+    await userEvent.click(screen.getByText("Save"));
+
+    await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));
+    expect(onSave.mock.calls[0]![1].dietaryRestrictions).toEqual(["vegan"]);
+  });
+
   it("shows dietary restriction checkboxes in edit mode", async () => {
     render(
       <GuestDrawer

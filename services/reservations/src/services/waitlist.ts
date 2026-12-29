@@ -8,7 +8,7 @@ import { bookableTableWhere } from "./bookable-tables.js";
 import { currentServiceDateV2 } from "@mbe/availability";
 import { loadHours, serviceDayStart } from "./current-service-day.js";
 import { isWaitlistPaused } from "./availability-notices.js";
-import { pausedTableIds } from "./paused-tables.js";
+import { pausedTableIds, runningTurnRules } from "./paused-tables.js";
 import {
   estimateWaitlistQueue,
   type EstimateHold,
@@ -83,6 +83,7 @@ interface EstimatorSnapshot {
   /** Tables staff paused: kept in `tables`, but no party is counted on to sit there. */
   blockedTableIds: ReadonlySet<string>;
   settings: VenueSettings | null | undefined;
+  durationRules: Awaited<ReturnType<typeof runningTurnRules>>;
 }
 
 /**
@@ -92,31 +93,33 @@ interface EstimatorSnapshot {
  */
 async function loadEstimatorSnapshot(venueId: string, now: Date): Promise<EstimatorSnapshot> {
   const lookahead = new Date(now.getTime() + LOOKAHEAD_MS);
-  const [venue, tables, rawReservations, rawHolds, blockedTableIds] = await Promise.all([
-    prisma.venue.findUnique({ where: { id: venueId }, select: { settings: true } }),
-    prisma.table.findMany({ where: bookableTableWhere(venueId) }),
-    prisma.reservation.findMany({
-      where: {
-        venueId,
-        status: { in: ["PENDING", "CONFIRMED"] },
-        endTime: { gt: now },
-        startTime: { lt: lookahead },
-      },
-      include: { combination: { select: { members: { select: { tableId: true } } } } },
-    }),
-    typeof prisma.reservationHold?.findMany === "function"
-      ? prisma.reservationHold.findMany({
-          where: {
-            venueId,
-            expiresAt: { gt: now },
-            endTime: { gt: now },
-            startTime: { lt: lookahead },
-          },
-          include: { combination: { select: { members: { select: { tableId: true } } } } },
-        })
-      : Promise.resolve([]),
-    pausedTableIds(venueId, now),
-  ]);
+  const [venue, tables, rawReservations, rawHolds, blockedTableIds, durationRules] =
+    await Promise.all([
+      prisma.venue.findUnique({ where: { id: venueId }, select: { settings: true } }),
+      prisma.table.findMany({ where: bookableTableWhere(venueId) }),
+      prisma.reservation.findMany({
+        where: {
+          venueId,
+          status: { in: ["PENDING", "CONFIRMED"] },
+          endTime: { gt: now },
+          startTime: { lt: lookahead },
+        },
+        include: { combination: { select: { members: { select: { tableId: true } } } } },
+      }),
+      typeof prisma.reservationHold?.findMany === "function"
+        ? prisma.reservationHold.findMany({
+            where: {
+              venueId,
+              expiresAt: { gt: now },
+              endTime: { gt: now },
+              startTime: { lt: lookahead },
+            },
+            include: { combination: { select: { members: { select: { tableId: true } } } } },
+          })
+        : Promise.resolve([]),
+      pausedTableIds(venueId, now),
+      runningTurnRules(venueId, now),
+    ]);
 
   const reservations: EstimateReservation[] = rawReservations.map((r) => {
     const memberIds = (
@@ -151,6 +154,7 @@ async function loadEstimatorSnapshot(venueId: string, now: Date): Promise<Estima
     reservations: await withoutDepartedParties(venueId, now, tables, reservations),
     holds,
     blockedTableIds,
+    durationRules,
     settings: venue?.settings as VenueSettings | null | undefined,
   };
 }

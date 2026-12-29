@@ -692,6 +692,26 @@ describe("formatConfirmSummary unchanged branch", () => {
   });
 });
 
+describe("formatConfirmSummary when the contact is another guest's (#14821)", () => {
+  it.each([
+    ["en-US", "No guest was added: that phone or email is Bob Smith's. Try a different one."],
+    ["es-MX", "No se agregó el cliente: ese teléfono o correo es de Bob Smith. Prueba con otro."],
+    [
+      "fr-CA",
+      "Aucun client ajouté : ce téléphone ou ce courriel appartient à Bob Smith. Essayez-en un autre.",
+    ],
+  ] as const)("does not say a guest was added in %s", (locale, expected) => {
+    const text = formatConfirmSummary({
+      toolName: "add_guest",
+      toolInput: { name: "Ana Smith" },
+      result: { alreadyOnFile: true, unchanged: true, guest: { name: "Bob Smith" } },
+      locale,
+      unchanged: true,
+    });
+    expect(text).toBe(expected);
+  });
+});
+
 describe("formatConfirmSummary failed branch without a deposit release", () => {
   it("passes through the result's own error detail in en-US", () => {
     const text = formatConfirmSummary({

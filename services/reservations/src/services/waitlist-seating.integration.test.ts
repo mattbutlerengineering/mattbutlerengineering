@@ -3,6 +3,8 @@ import { randomUUID } from "node:crypto";
 import pg from "pg";
 import { prisma } from "./database.js";
 import { reservationService } from "./reservation.js";
+import { inVenueTransaction } from "./in-venue-transaction.js";
+import { assembleRecoveryEvidence } from "./recovery-case.js";
 import { latestBookingLocale } from "./win-back-store.js";
 import { runWithVenueContext } from "./venue-context-store.js";
 import { waitlistService } from "./waitlist.js";
@@ -79,6 +81,47 @@ describe.skipIf(!DATABASE_URL)("seating a party from the waitlist (real Postgres
         data: { venueId, name: "Ana Ruiz", phone: "+12125550100" },
       });
       expect(await seat("+1 (212) 555-0100")).toMatchObject({ guestId: ana.id, locale: "es-MX" });
+    });
+  });
+
+  it("holds the table for as long as the venue says such a party stays (#14815)", async () => {
+    await inVenue(async () => {
+      const durationRules = [{ minPartySize: 1, maxPartySize: 4, durationMinutes: 150 }];
+      await prisma.venue.update({ where: { id: venueId }, data: { settings: { durationRules } } });
+      const seated = await seat("+12125550133");
+      expect(seated.endTime.getTime() - seated.startTime.getTime()).toBe(150 * 60_000);
+
+      // Booked again in two hours: the walk-in still sits there, as it could before.
+      const table = await prisma.table.create({ data: { venueId, name: "T-soon", capacity: 4 } });
+      const start = new Date(Date.now() + 120 * 60_000);
+      await prisma.reservation.create({
+        data: {
+          venueId,
+          tableId: table.id,
+          partySize: 2,
+          date: seated.date,
+          startTime: start,
+          endTime: new Date(start.getTime() + 60 * 60_000),
+        },
+      });
+      const walkIn = await reservationService.createWalkIn({
+        venueId,
+        tableId: table.id,
+        partySize: 2,
+      });
+      if (!walkIn.success) throw new Error(JSON.stringify(walkIn.refusal));
+      const { startTime, endTime } = walkIn.reservation;
+      expect(Date.parse(endTime) - Date.parse(startTime)).toBe(90 * 60_000);
+    });
+  });
+
+  it("shows a complaint how long the party waited (#14813)", async () => {
+    await inVenue(async () => {
+      const seated = await seat("+12125550122");
+      const { snapshot } = await inVenueTransaction(prisma, venueId, (tx) =>
+        assembleRecoveryEvidence(tx, { venueId, reservationId: seated.id })
+      );
+      expect(snapshot.waitlistEntries).toMatchObject([{ status: "seated", partySize: 2 }]);
     });
   });
 

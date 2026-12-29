@@ -323,6 +323,53 @@ describe("V2 availability engine (ADR-041)", () => {
     expect(overlap.everyDate).toBe(false);
   });
 
+  it("currentServiceDateV2 returns today when neither today nor yesterday's overnight service is open", () => {
+    // 08:00 UTC: today's 17:00 dinner service hasn't opened, and yesterday's
+    // dinner service (17:00-23:00, same calendar day) doesn't run past
+    // midnight into this minute either, so neither branch of "is it still
+    // yesterday's overnight service" applies and today is returned.
+    expect(currentServiceDateV2(makeSnapshot(), new Date("2026-12-15T08:00:00Z"))).toBe(
+      "2026-12-15"
+    );
+  });
+
+  it("lastServiceDateV2 looks back past multiple closed days, and falls back to yesterday when the whole lookback window is closed", () => {
+    const closedTwoDays = makeConfig({
+      dateExceptions: [
+        {
+          id: "ex-closed-run",
+          kind: "closed",
+          startsOn: "2026-12-13",
+          endsOn: "2026-12-14",
+          source: "manual",
+        },
+      ],
+    });
+    // 10:00 UTC on 2026-12-15, before today's 17:00 opening: today has no
+    // opened service yet, and the two days immediately before it are closed,
+    // so the loop must walk past both to reach 2026-12-12.
+    expect(lastServiceDateV2(makeSnapshot(closedTwoDays), new Date("2026-12-15T10:00:00Z"))).toBe(
+      "2026-12-12"
+    );
+
+    const closedWholeWindow = makeConfig({
+      dateExceptions: [
+        {
+          id: "ex-closed-week",
+          kind: "closed",
+          startsOn: "2026-12-08",
+          endsOn: "2026-12-14",
+          source: "manual",
+        },
+      ],
+    });
+    // Every day in the 7-day lookback (2026-12-08..2026-12-14) is closed, so
+    // the loop exhausts it and falls back to yesterday.
+    expect(
+      lastServiceDateV2(makeSnapshot(closedWholeWindow), new Date("2026-12-15T10:00:00Z"))
+    ).toBe("2026-12-14");
+  });
+
   it("freeCombinationsV2 respects date-exception rules and turnover buffer", () => {
     const dayIso = "2026-06-15"; // Monday
     const now = new Date("2026-06-15T12:00:00.000Z");
