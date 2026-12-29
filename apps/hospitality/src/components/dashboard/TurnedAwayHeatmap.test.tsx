@@ -110,6 +110,27 @@ describe("TurnedAwayHeatmap", () => {
     expect(hourHeaders).toHaveLength(3); // 7 PM, 8 PM, 9 PM
   });
 
+  it.each([
+    ["runs a night past midnight on from its evening", [22, 0], ["10 PM", "11 PM", "12 AM"]],
+    ["keeps a day in clock order", [11, 13], ["11 AM", "12 PM", "1 PM"]],
+    ["keeps a lone after-midnight hour", [1], ["1 AM"]],
+    ["puts midnight after noon, however few the counts", [0, 22], ["10 PM", "11 PM", "12 AM"]],
+    [
+      "never starts a day in its evening because the afternoon was quiet",
+      [6, 21],
+      Array.from({ length: 16 }, (_, i) => `${((i + 5) % 12) + 1} ${i < 6 ? "AM" : "PM"}`),
+    ],
+  ])("%s", (_, hours, expected) => {
+    const cells = hours.map((hour) => ({ weekday: 5, hour, searches: 2 }));
+    render(<TurnedAwayHeatmap demand={{ ...demand, cells, anyTime: [] }} />);
+
+    const hourHeaders = screen
+      .getAllByRole("rowheader")
+      .map((h) => (h.textContent ?? "").replace(/\s/g, " "))
+      .filter((text) => !/no time/i.test(text));
+    expect(hourHeaders).toEqual(expected);
+  });
+
   it("puts searches that named no time in their own row, never in an hour", () => {
     render(<TurnedAwayHeatmap demand={demand} />);
 
