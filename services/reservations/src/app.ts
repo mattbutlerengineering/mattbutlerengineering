@@ -416,6 +416,7 @@ export async function buildApp(options: ReservationsAppOptions = {}): Promise<Fa
           venueName: offer.venueName,
           venueSlug: offer.venueSlug,
           guestPhone: offer.guestPhone,
+          ...(offer.locale ? { locale: offer.locale } : {}),
           guestName: offer.guestName,
           serviceDate: offer.serviceDate,
           requestedTime: offer.requestedTime,

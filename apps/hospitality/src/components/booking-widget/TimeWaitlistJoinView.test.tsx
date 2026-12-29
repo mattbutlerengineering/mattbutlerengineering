@@ -1,11 +1,12 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, fireEvent, waitFor, act } from "@testing-library/react";
 import {
   TIME_WAITLIST_GUEST_NAME_MAX_LENGTH,
   TIME_WAITLIST_GUEST_PHONE_MAX_LENGTH,
 } from "@mbe/types";
 import { ApiClientError } from "@mbe/api-client";
+import { localeRuntime } from "../../i18n/runtime.js";
 import { TimeWaitlistJoinView } from "./TimeWaitlistJoinView.js";
 
 vi.mock("@mattbutlerengineering/rialto", () => ({
@@ -77,6 +78,12 @@ const DEFAULT_PROPS = {
 };
 
 describe("TimeWaitlistJoinView", () => {
+  afterEach(async () => {
+    await act(async () => {
+      await localeRuntime.i18n.changeLanguage("en-US");
+    });
+  });
+
   beforeEach(() => {
     vi.resetAllMocks();
   });
@@ -100,6 +107,7 @@ describe("TimeWaitlistJoinView", () => {
       status: "WAITING",
     });
     const onJoined = vi.fn();
+    await localeRuntime.i18n.changeLanguage("fr-CA");
 
     render(<TimeWaitlistJoinView {...DEFAULT_PROPS} onJoined={onJoined} />);
     fireEvent.change(screen.getByTestId("input-name"), { target: { value: "Jane Doe" } });
@@ -111,7 +119,11 @@ describe("TimeWaitlistJoinView", () => {
     });
     expect(mockApi.publicVenue.joinTimeWaitlist).toHaveBeenCalledWith(
       "test-venue",
-      expect.objectContaining({ guestName: "Jane Doe", guestPhone: "+15551234567" })
+      expect.objectContaining({
+        guestName: "Jane Doe",
+        guestPhone: "+15551234567",
+        locale: "fr-CA",
+      })
     );
   });
 

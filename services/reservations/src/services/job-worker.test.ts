@@ -1192,6 +1192,7 @@ describe("POST_VISIT_FEEDBACK handler (#13682)", () => {
             guestName: "Jane Doe",
             guestEmail: "jane@example.com",
             guestId: "guest_1",
+            locale: "fr-CA",
             guest: {
               visitCount: 2,
               unsubscribed: false,
@@ -1239,6 +1240,7 @@ describe("POST_VISIT_FEEDBACK handler (#13682)", () => {
       venueName: "The Oak Table",
       venueSlug: "the-oak-table",
       originHost: null,
+      locale: "fr-CA",
       venuePostVisitEmailEnabled: true,
       visitDate: "2026-12-24",
       feedbackUrl: "https://example.com/feedback",

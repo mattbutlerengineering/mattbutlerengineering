@@ -73,6 +73,7 @@ function makeInMemoryStore(initial: SlotAlertRecord[] = []): SlotAlertStore & {
         guestName: data.guestName,
         guestPhone: data.guestPhone,
         guestEmail: data.guestEmail,
+        ...(data.locale ? { locale: data.locale } : {}),
         status: "WAITING",
         claimToken: null,
         holdId: null,
@@ -592,6 +593,57 @@ describe("createSlotAlertService", () => {
       })
     );
   });
+
+  it.each([
+    [
+      "es-MX",
+      "Se liberó una mesa en The Oak Table",
+      [
+        "Hola, ",
+        "mesa para 4 personas",
+        "sábado, 18 de julio de 2026, 7:00 pm",
+        "Reservar la mesa",
+      ],
+      "The Oak Table: hay una mesa libre para 4 personas, sabado, 18 de julio de 2026, 7:00 pm.",
+    ],
+    [
+      "fr-CA",
+      "Une table vient de se libérer chez The Oak Table",
+      ["Bonjour ", "pour 4 personnes", "samedi 18 juillet 2026 à 19 h 00", "Réserver la table"],
+      "The Oak Table : une table pour 4 personnes s'est libérée, samedi 18 juillet 2026 à 19 h 00.",
+    ],
+  ])(
+    "stores a %s guest's language and writes the offer in it (#14763)",
+    async (locale, subject, inEmail, sms) => {
+      const store = makeInMemoryStore();
+      const service = buildService(store, { ianaTimezone: "America/New_York" });
+      await service.createAlert("venue-1", {
+        date: "2026-07-18",
+        windowStartMin: 1080,
+        windowEndMin: 1200,
+        partySize: 4,
+        guestName: "Ana",
+        guestPhone: "+15550001111",
+        guestEmail: "ana@example.com",
+        notificationConsentAt: "2026-07-10T12:00:00.000Z",
+        locale,
+      });
+      expect([...store.rows.values()][0]?.locale).toBe(locale);
+
+      await service.backfillCancelledReservation({
+        venueId: "venue-1",
+        date: "2026-07-18",
+        startTime: "2026-07-18T23:00:00.000Z",
+        tableId: "table-7",
+        partySize: 4,
+      });
+
+      const email = sendEmail.mock.calls[0]![0] as { subject: string; html: string };
+      expect(email.subject).toBe(subject);
+      for (const text of inEmail) expect(email.html).toContain(text);
+      expect(sendSms.mock.calls[0]![0].body).toContain(sms);
+    }
+  );
 
   const freedSlot = {
     venueId: "venue-1",

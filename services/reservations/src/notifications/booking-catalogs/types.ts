@@ -38,6 +38,71 @@ export interface BookingCatalog {
     readonly manageLink: string;
     sms(f: TimeUpgradeSmsFacts): string;
   };
+  /**
+   * The email after a visit. Values are already HTML-escaped, except in `subject`; `link` wraps
+   * its text in the anchor.
+   */
+  readonly thankYou: {
+    subject(venue: string): string;
+    title(venue: string): string;
+    heading(name: string | null): string;
+    visited(venue: string, date: string): string;
+    readonly seeYouAgain: string;
+    bookAgain(venue: string): string;
+    readonly privateFeedback: string;
+    shareFeedback(link: LinkText): string;
+    unsubscribe(link: LinkText): string;
+  };
+  /** The message to a guest who has not been in for a while. */
+  readonly winBack: {
+    /** `name` is plain text, not HTML. */
+    subject(name: string): string;
+    /** `name` and `venue` are already HTML-escaped. */
+    hello(name: string): string;
+    body(venue: string): string;
+    bookAgain(venue: string): string;
+    /** Texts, most informative first; the sender picks the first that fits one message. */
+    sms(f: { name: string | null; venue: string; url: string }): readonly string[];
+  };
+  /** Notices to a party in tonight's line. `venue` is null when it could not be read. */
+  readonly waitlist: {
+    /** Texts, most informative first; the sender picks the first that fits one message. */
+    addedSms(f: WaitlistPlaceFacts): readonly string[];
+    movedSms(f: WaitlistPlaceFacts): readonly string[];
+    readySms(f: { name: string | null; venue: string | null }): readonly string[];
+    readonly readyEmail: {
+      /** `venue` is plain text in `subject` and already HTML-escaped in `heading`. */
+      subject(venue: string | null): string;
+      readonly title: string;
+      heading(venue: string | null): string;
+      /** `name` is already HTML-escaped. */
+      hello(name: string | null): string;
+      readonly body: string;
+    };
+  };
+  /** The text that offers a guest the full time they waited for; candidates as above. */
+  timeOfferSms(f: ReminderSmsFacts): readonly string[];
+  /** The offer of a table that opened on a date a guest asked about. */
+  readonly slotAlert: {
+    /** `venue` is plain text, not HTML. */
+    subject(venue: string): string;
+    /** `name`, `venue`, `date` and `time` are already HTML-escaped. */
+    hello(name: string): string;
+    opened(f: { venue: string; date: string; time: string; party: number }): string;
+    held(minutes: number): string;
+    readonly claim: string;
+    sms(f: Omit<ReminderSmsFacts, "name"> & { minutes: number }): string;
+  };
+}
+
+type LinkText = (text: string) => string;
+
+export interface WaitlistPlaceFacts {
+  name: string | null;
+  venue: string | null;
+  position: number;
+  /** Null when no estimate is available. */
+  waitMinutes: number | null;
 }
 
 export interface ReminderSmsFacts {

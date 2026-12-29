@@ -1569,6 +1569,7 @@ describe("BookingWidget", () => {
         partySize: 2,
         guestName: "Ada Guest",
         guestPhone: "(555) 123-4567",
+        locale: "en-US",
       });
     });
 

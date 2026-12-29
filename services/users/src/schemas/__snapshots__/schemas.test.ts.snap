@@ -4,6 +4,9 @@ exports[`User service schemas > ErrorSchema matches snapshot 1`] = `
 {
   "$id": "ProblemDetails",
   "properties": {
+    "code": {
+      "type": "string",
+    },
     "detail": {
       "type": "string",
     },

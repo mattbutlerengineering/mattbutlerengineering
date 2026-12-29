@@ -29,6 +29,8 @@ export interface WinbackMessageInput {
   guestPhone: string;
   venueName: string;
   manageBaseUrl: string;
+  /** The language of the guest's latest booking; absent or unsupported means en-US (#14763). */
+  locale?: string;
 }
 
 export interface WaitlistAddedInput {
@@ -38,6 +40,8 @@ export interface WaitlistAddedInput {
   venueName?: string | null;
   position: number;
   estimatedWaitMinutes: number | null;
+  /** The guest's language; en-US when absent. */
+  locale?: string;
 }
 
 export interface WaitlistPositionUpdateInput {
@@ -47,6 +51,8 @@ export interface WaitlistPositionUpdateInput {
   venueName?: string | null;
   position: number;
   estimatedWaitMinutes: number | null;
+  /** The guest's language; en-US when absent. */
+  locale?: string;
 }
 
 export interface WaitlistTableReadyInput {
@@ -54,6 +60,8 @@ export interface WaitlistTableReadyInput {
   guestName: string | null;
   /** Left out of the text when it could not be read. */
   venueName?: string | null;
+  /** The guest's language; en-US when absent. */
+  locale?: string;
 }
 
 export interface TimeWaitlistOfferSmsInput {
@@ -64,6 +72,8 @@ export interface TimeWaitlistOfferSmsInput {
   requestedTime: string;
   partySize: number;
   claimUrl: string;
+  /** The guest's language; en-US when absent. */
+  locale?: string;
 }
 
 export interface ClosureSmsInput {

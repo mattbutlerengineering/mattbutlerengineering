@@ -68,6 +68,8 @@ jobs:
           }
 
           check_endpoint "users-health" "https://api.mattbutlerengineering.com/api/v1/users/health"
+          check_endpoint "reservations-health" "https://api.mattbutlerengineering.com/api/v1/reservations/health"
+          check_endpoint "agent-health" "https://api.mattbutlerengineering.com/api/gen/health"
           check_endpoint "marketing-site" "https://mattbutlerengineering.com"
           check_endpoint "hospitality-site" "https://mattbutlerengineering.com/hospitality/"
           check_endpoint "rialto-storybook" "https://mattbutlerengineering.github.io/mattbutlerengineering/"

@@ -605,6 +605,25 @@ describe("HomePage", () => {
       expect(banner.textContent).toContain("Nothing was sent now.");
     });
 
+    it("says in the Host's language that the guest is already booked (#14398)", () => {
+      vi.mocked(useSendWinBack).mockReturnValue({
+        mutate: vi.fn(),
+        isPending: false,
+        isError: true,
+        error: Object.assign(new Error("request failed"), {
+          statusCode: 409,
+          problemDetails: { code: "guest-booked", detail: "server sentence" },
+        }),
+      } as never);
+
+      renderPage();
+
+      const banner = screen.getByTestId("error-banner");
+      expect(banner.textContent).toContain("Couldn't send the win-back message.");
+      expect(banner.textContent).toContain("This guest already has an upcoming booking.");
+      expect(banner.textContent).not.toContain("server sentence");
+    });
+
     it("shows the server's reason when the provider rejected the send", () => {
       failWith(424, "The email provider rejected the win-back message. Nothing was sent.");
 

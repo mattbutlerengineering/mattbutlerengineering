@@ -153,6 +153,7 @@ export function createDispatcherMessaging(deps: DispatcherMessagingDeps): Messag
       venueName: venue?.name ?? "",
       venueSlug: venue?.slug ?? null,
       originHost: reservation.originHost ?? null,
+      locale: reservation.locale,
       venuePostVisitEmailEnabled: postVisitEmailEnabled,
       visitDate: reservation.date,
       feedbackUrl: (settings.feedbackUrl as string | null) ?? null,

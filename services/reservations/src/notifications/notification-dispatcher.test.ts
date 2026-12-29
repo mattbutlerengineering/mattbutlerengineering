@@ -379,6 +379,7 @@ describe("NotificationDispatcher", () => {
           guestPhone: "+15551234567",
           venueName: "The Oak Table",
           venueSlug: "the-oak-table",
+          locale: "fr-CA",
         },
         "both"
       );
@@ -388,6 +389,7 @@ describe("NotificationDispatcher", () => {
         guestPhone: "+15551234567",
         venueName: "The Oak Table",
         manageBaseUrl: "https://eat-sheet.com/v/the-oak-table?src=win_back",
+        locale: "fr-CA",
       });
     });
 
