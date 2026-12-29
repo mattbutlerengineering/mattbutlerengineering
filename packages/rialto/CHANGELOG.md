@@ -1,5 +1,13 @@
 # @mattbutlerengineering/rialto
 
+## 4.2.5
+
+### Patch Changes
+
+- [#14677](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/14677) [`a61a517`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/a61a517e1500fe36ecf00820ca964f5bac58130b) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - DataTable: "Select all rows" now changes only the rows shown, so a paged or filtered table keeps the selection on its other rows.
+
+- [#14624](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/14624) [`e255c10`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/e255c1056ec7afc4af84b1bede46fd575f9cfcfb) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - PinInput: deleting a digit no longer pulls the later digits into its cell, so correcting one digit keeps the rest.
+
 ## 4.2.4
 
 ### Patch Changes
