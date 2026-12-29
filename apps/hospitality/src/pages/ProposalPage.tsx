@@ -111,6 +111,9 @@ export function ProposalPage() {
   );
 }
 
+const isLinkOver = (error: unknown): boolean =>
+  error instanceof ProposalLoadError && error.type === "notFound";
+
 /** Paid, but the webhook that accepts the proposal has not landed yet. */
 const isUnsettled = (status: ProposalData["status"] | undefined): boolean =>
   status === "SENT" || status === "EXPIRED";
@@ -135,8 +138,11 @@ function ProposalPageContent() {
         throw new ProposalLoadError("error");
       }
     },
-    enabled: token !== "",
+    // A replaced link stays over: a later read that fails in passing would bring its terms back.
+    enabled: (query) => token !== "" && (awaiting || !isLinkOver(query.state.error)),
     retry: false,
+    // Guests keep an offer open for days, while the venue may revise or withdraw it.
+    refetchOnWindowFocus: true,
     // After paying, the deposit capture arrives by webhook: poll until the proposal turns ACCEPTED.
     refetchInterval: (query) => (awaiting && isUnsettled(query.state.data?.status) ? 2000 : false),
   });
@@ -166,7 +172,7 @@ function ProposalPageContent() {
     );
   }
 
-  if (!data) {
+  if (!data || (isLinkOver(error) && !awaiting)) {
     if (error instanceof ProposalLoadError && error.type === "busy") {
       return (
         <main>

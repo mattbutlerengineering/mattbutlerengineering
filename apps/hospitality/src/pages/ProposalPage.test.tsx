@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { QueryClient, QueryClientProvider, focusManager } from "@tanstack/react-query";
 import { ProposalPage } from "./ProposalPage.js";
 
 const mockConfirmPayment = vi.fn();
@@ -67,7 +67,10 @@ const proposal = {
 };
 
 function renderPage() {
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  // The app's own defaults turn focus rereads off (QueryProvider).
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false } },
+  });
   return render(
     <QueryClientProvider client={queryClient}>
       <ProposalPage />
@@ -192,6 +195,50 @@ describe("ProposalPage", () => {
     await screen.findByText(/this proposal was declined/i);
     expect(screen.queryByRole("button", { name: /accept/i })).toBeNull();
   });
+
+  it("rereads on return, and drops the terms once their link is replaced", async () => {
+    const comeBack = async () => {
+      await act(async () => focusManager.setFocused(false));
+      await act(async () => focusManager.setFocused(true));
+    };
+    mockFetch.mockImplementation(async () => json(200, { data: proposal }));
+    renderPage();
+    expect(await screen.findByText("$90.00")).toBeDefined();
+    try {
+      mockFetch.mockImplementation(async () =>
+        json(200, { data: { ...proposal, pricePerHeadCents: 9500 } })
+      );
+      await comeBack();
+      expect(await screen.findByText("$95.00")).toBeDefined();
+
+      mockFetch.mockImplementation(async () => json(404, { title: "Not Found", status: 404 }));
+      await comeBack();
+      expect(await screen.findByText("Proposal not found")).toBeDefined();
+      expect(screen.queryByText("$95.00")).toBeNull();
+      expect(screen.queryByRole("button", { name: /accept/i })).toBeNull();
+      const reads = mockFetch.mock.calls.length;
+      await comeBack();
+      expect(mockFetch).toHaveBeenCalledTimes(reads);
+    } finally {
+      cleanup();
+      focusManager.setFocused(undefined);
+    }
+  });
+
+  it.each([/^accept/i, /decline/i])(
+    "shows that a replaced link is over when the guest answers it (%s)",
+    async (answer) => {
+      mockFetch.mockImplementation(async () => json(200, { data: proposal }));
+      renderPage();
+      const button = await screen.findByRole("button", { name: answer });
+      mockFetch.mockImplementation(async () => json(404, { title: "Not Found", status: 404 }));
+      fireEvent.click(button);
+      const confirm = screen.queryByRole("button", { name: "Decline proposal" });
+      if (confirm) fireEvent.click(confirm);
+      expect(await screen.findByText("Proposal not found")).toBeDefined();
+      expect(screen.queryByText("$90.00")).toBeNull();
+    }
+  );
 
   it("shows a friendly not-found page for an unknown token", async () => {
     mockFetch.mockResolvedValueOnce(
