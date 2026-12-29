@@ -432,8 +432,6 @@ describe("guestService", () => {
 
   describe("create", () => {
     it("creates guest with all fields", async () => {
-      vi.mocked(prisma.$transaction).mockImplementationOnce(((fn: (client: unknown) => unknown) =>
-        fn({ ...prisma, $executeRaw: vi.fn(), $executeRawUnsafe: vi.fn() })) as never);
       vi.mocked(prisma.guest.create).mockResolvedValueOnce(makePrismaGuest() as never);
 
       const result = await guestService.create({
@@ -481,73 +479,6 @@ describe("guestService", () => {
       vi.mocked(prisma.guest.update).mockRejectedValueOnce(new Error("DB error") as never);
 
       await expect(guestService.update("g1", { name: "X" })).rejects.toThrow("DB error");
-    });
-  });
-
-  describe("an email that differs only in capitals (#14998)", () => {
-    function transaction(holder: unknown, currentEmail = "john@example.com") {
-      const tx = {
-        $executeRawUnsafe: vi.fn().mockResolvedValue(0),
-        $executeRaw: vi.fn().mockResolvedValue(0),
-        $queryRaw: vi
-          .fn()
-          .mockResolvedValue([{ venue_id: "venue-1", email: currentEmail, phone: null }]),
-        guest: {
-          findFirst: vi.fn().mockResolvedValue(holder),
-          create: vi.fn().mockResolvedValue(makePrismaGuest()),
-          update: vi.fn().mockResolvedValue(makePrismaGuest()),
-        },
-      };
-      vi.mocked(prisma.$transaction).mockImplementationOnce(((fn: (client: unknown) => unknown) =>
-        fn(tx)) as never);
-      return tx;
-    }
-    /** The statements that took the per-address lock. */
-    const lockKeys = (tx: ReturnType<typeof transaction>) =>
-      tx.$executeRaw.mock.calls
-        .filter(([sql]) => String(sql).includes("pg_advisory_xact_lock"))
-        .map(([, key]) => key);
-
-    it("is not created, checked under a lock on the lowercased address", async () => {
-      const tx = transaction(makePrismaGuest());
-
-      await expect(
-        guestService.create({ venueId: "venue-1", name: "Ana", email: "Ana@Example.com" })
-      ).rejects.toMatchObject({ code: "P2002" });
-
-      expect(tx.guest.create).not.toHaveBeenCalled();
-      expect(lockKeys(tx)).toEqual(["guest_email:venue-1:ana@example.com"]);
-    });
-
-    it("is created when no guest has the address", async () => {
-      const tx = transaction(null);
-
-      await guestService.create({ venueId: "venue-1", name: "Ana", email: "ana@example.com" });
-
-      expect(tx.guest.create).toHaveBeenCalledTimes(1);
-    });
-
-    it("is not saved onto another guest", async () => {
-      const tx = transaction(makePrismaGuest({ id: "guest-2" }));
-
-      const result = await guestService.updateContactGuarded("guest-1", {
-        email: "Ana@Example.com",
-      });
-
-      expect(result).toEqual({ kind: "email_taken" });
-      expect(tx.guest.update).not.toHaveBeenCalled();
-      expect(lockKeys(tx)).toEqual(["guest_email:venue-1:ana@example.com"]);
-    });
-
-    it("lets a guest with a case-variant twin recapitalise their own address", async () => {
-      const tx = transaction(makePrismaGuest({ id: "guest-2" }));
-
-      const result = await guestService.updateContactGuarded("guest-1", {
-        email: "John@example.com",
-      });
-
-      expect(result.kind).toBe("ok");
-      expect(tx.guest.update).toHaveBeenCalledTimes(1);
     });
   });
 

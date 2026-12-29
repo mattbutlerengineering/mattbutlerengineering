@@ -335,7 +335,6 @@ export const guestRoutes: FastifyPluginAsync = async (fastify) => {
             return reply.code(400).send(taken);
           throw error;
         }
-        if (result.kind === "email_taken") return reply.code(400).send(taken);
         if (result.kind === "no_contact") {
           return reply
             .code(400)
