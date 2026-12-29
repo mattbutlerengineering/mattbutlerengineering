@@ -4,7 +4,6 @@ import { getCurrentVenueId } from "./venue-context-store.js";
 const mockVenueMembershipFindMany = vi.hoisted(() => vi.fn());
 const mockVenueFindUnique = vi.hoisted(() => vi.fn());
 const mockReservationGroupBy = vi.hoisted(() => vi.fn());
-const mockReservationAggregate = vi.hoisted(() => vi.fn());
 const mockReservationFindMany = vi.hoisted(() => vi.fn());
 const mockTableFindMany = vi.hoisted(() => vi.fn());
 const mockTableEventFindMany = vi.hoisted(() => vi.fn());
@@ -24,7 +23,6 @@ vi.mock("./database.js", () => ({
     },
     reservation: {
       groupBy: mockReservationGroupBy,
-      aggregate: mockReservationAggregate,
       findMany: mockReservationFindMany,
     },
     table: { findMany: mockTableFindMany },
@@ -119,7 +117,6 @@ const PII_KEYS = [
 
 function zeroAggregates() {
   mockReservationGroupBy.mockResolvedValue([]);
-  mockReservationAggregate.mockResolvedValue({ _sum: { partySize: null } });
   mockReservationFindMany.mockResolvedValue([]);
   mockWaitlistAggregate.mockResolvedValue({ _count: 0 });
   mockListWaiting.mockResolvedValue([]);
@@ -175,12 +172,11 @@ describe("venueGroupTonightService", () => {
     );
   });
 
-  it("counts a party that stays past its booked end (#14828)", async () => {
+  it("counts a party that stays past its booked end, not the next one at its table (#14828)", async () => {
     const now = new Date("2026-06-15T22:20:00.000Z");
     const inMinutes = (minutes: number) => new Date(now.getTime() + minutes * 60_000);
     mockVenueMembershipFindMany.mockResolvedValueOnce([{ venueId: VENUE_ALPHA.id }]);
     setupVenueLookup([VENUE_ALPHA]);
-    mockReservationAggregate.mockResolvedValue({ _sum: { partySize: 2 } });
     const over = { startTime: inMinutes(-100), endTime: inMinutes(-10), combination: null };
     mockReservationFindMany.mockResolvedValue([
       { ...over, id: "sat", tableId: "t1", partySize: 4 },
@@ -196,7 +192,7 @@ describe("venueGroupTonightService", () => {
       now,
     });
 
-    expect(result.kind === "ok" && result.data.venues[0]?.seatedCovers).toBe(6);
+    expect(result.kind === "ok" && result.data.venues[0]?.seatedCovers).toBe(4);
   });
 
   it("counts a party seated well before its time, not one whose table others have (#14427)", async () => {
@@ -204,7 +200,6 @@ describe("venueGroupTonightService", () => {
     const inMinutes = (minutes: number) => new Date(now.getTime() + minutes * 60_000);
     mockVenueMembershipFindMany.mockResolvedValueOnce([{ venueId: VENUE_ALPHA.id }]);
     setupVenueLookup([VENUE_ALPHA]);
-    mockReservationAggregate.mockResolvedValue({ _sum: { partySize: 2 } });
     const early = { startTime: inMinutes(40), endTime: inMinutes(130), combination: null };
     mockReservationFindMany.mockResolvedValue([
       { ...early, id: "sat", tableId: "t1", partySize: 6 },
@@ -225,12 +220,11 @@ describe("venueGroupTonightService", () => {
       now,
     });
 
-    expect(result.kind === "ok" && result.data.venues[0]?.seatedCovers).toBe(8);
+    expect(result.kind === "ok" && result.data.venues[0]?.seatedCovers).toBe(6);
     expect(mockReservationFindMany.mock.calls[0]![0].where).toMatchObject({
       venueId: VENUE_ALPHA.id,
       status: "CONFIRMED",
       table: { status: "OCCUPIED" },
-      OR: [{ startTime: { gt: inMinutes(15) } }, { endTime: { lt: now } }],
     });
   });
 
@@ -311,23 +305,29 @@ describe("venueGroupTonightService", () => {
       ];
     });
 
-    mockReservationAggregate.mockImplementation(
+    mockReservationFindMany.mockImplementation(
       async ({ where }: { where: { venueId: string } }) => {
         observedContexts.push({
-          op: "reservation.aggregate",
+          op: "reservation.findMany",
           venueId: getCurrentVenueId(),
           queryVenueId: where.venueId,
         });
-        // Seated as the Timeline means it (#14345): at an occupied table, up to 15 minutes early.
-        expect(where).toMatchObject({
-          status: "CONFIRMED",
-          table: { status: "OCCUPIED" },
-          startTime: { lte: expect.any(Date) },
-          endTime: { gte: expect.any(Date) },
+        expect(where).toMatchObject({ status: "CONFIRMED", table: { status: "OCCUPIED" } });
+        // Seated as the Timeline means it (#14345): from 15 minutes before the start to the end.
+        const row = (id: string, partySize: number, start: number, end: number) => ({
+          id,
+          tableId: `table-${id}`,
+          partySize,
+          startTime: new Date(now.getTime() + start * 60_000),
+          endTime: new Date(now.getTime() + end * 60_000),
+          combination: null,
         });
-        const { startTime, endTime } = where as never as Record<string, { lte: Date; gte: Date }>;
-        expect(startTime!.lte.getTime() - endTime!.gte.getTime()).toBe(15 * 60_000);
-        return { _sum: { partySize: where.venueId === VENUE_ALPHA.id ? 8 : 4 } };
+        return [
+          row("due", where.venueId === VENUE_ALPHA.id ? 5 : 1, 15, 105),
+          row("ending", 3, -90, 0),
+          row("later", 20, 16, 106),
+          row("ended", 30, -91, -1),
+        ];
       }
     );
 
@@ -542,19 +542,10 @@ describe("venueGroupTonightService", () => {
     );
 
     // Every venue-level query uses the venue's own service date
-    for (const call of mockReservationAggregate.mock.calls) {
-      const where = call[0].where as {
-        venueId: string;
-        date: Date;
-        startTime?: { lte: Date };
-        endTime?: { gte: Date };
-      };
+    for (const call of mockReservationFindMany.mock.calls) {
+      const where = call[0].where as { venueId: string; date: Date };
       const expected = where.venueId === VENUE_ALPHA.id ? "2026-06-14" : "2026-06-15";
       expect(where.date.toISOString().slice(0, 10)).toBe(expected);
-      expect(where.startTime).toEqual({
-        lte: new Date(nearMidnightUtc.getTime() + 15 * 60_000),
-      });
-      expect(where.endTime).toEqual({ gte: nearMidnightUtc });
     }
     for (const call of mockDepositAggregate.mock.calls) {
       const where = call[0].where as { reservation: { venueId: string; date: Date } };

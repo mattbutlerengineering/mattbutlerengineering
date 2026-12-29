@@ -75,6 +75,22 @@ describe("seatedReservationIds", () => {
     expect(seated.has("res_2")).toBe(false); // A4.2: the embedded copy is ignored
   });
 
+  it("marks only the party the history shows at the table, not the next one there (#14828)", () => {
+    const tables = [
+      { id: "tbl_1", status: "OCCUPIED" as const },
+      { id: "tbl_2", status: "OCCUPIED" as const },
+    ];
+    const staying = { ...confirmed, seatedTableIds: ["tbl_1", "tbl_2"] };
+    const next = { ...confirmed, startTime: END, endTime: "2026-09-04T22:00:00.000Z" };
+    const reservations = [
+      staying,
+      { ...next, id: "res_2" },
+      { ...next, id: "res_3", tableId: "tbl_9", combinedTableIds: ["tbl_9", "tbl_2"] },
+    ];
+
+    expect([...seatedReservationIds(reservations, tables, at(END, 5 * MINUTE))]).toEqual(["res_1"]);
+  });
+
   it("returns an empty set when nothing is seated", () => {
     expect(seatedReservationIds([confirmed], [], at(START)).size).toBe(0);
   });
