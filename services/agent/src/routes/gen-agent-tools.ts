@@ -618,7 +618,7 @@ export function createAgentTools(
     }),
 
     lookup_reservation: tool({
-      description: "Find reservations by guest name and/or date",
+      description: "Find reservations by guest name, date or both (at least one)",
       inputSchema: z.object({
         guestName: z.string().optional().describe("Guest name (or part of it) to search"),
         date: z.string().optional().describe("Date in YYYY-MM-DD format"),

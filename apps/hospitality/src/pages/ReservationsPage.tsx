@@ -274,7 +274,6 @@ export function ReservationsPage() {
 
         <div className={styles.toolbar}>
           <SegmentedControl
-            wrap
             segments={STATUS_SEGMENT_IDS.map((id) => ({
               id,
               label: t(`reservations.filter.${id}`),
