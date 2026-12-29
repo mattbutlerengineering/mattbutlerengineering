@@ -65,6 +65,7 @@ function makeRecord(
       guestPhone: "+15551234567",
       communicationPreference: "email_only",
       originHost: null,
+      locale: "fr-CA",
       updatedAt: UPDATED_AT,
     },
     venue: {
@@ -141,6 +142,25 @@ describe("timeUpgradeNoticeJobId", () => {
 });
 
 describe("buildTimeUpgradeNoticeContent (DST-safe formatting)", () => {
+  it("keeps the calendar entry in the language the guest booked in (#14727)", () => {
+    const content = buildTimeUpgradeNoticeContent({
+      reservationId: "res-1",
+      venueName: "The Oak Table",
+      venueTimezone: "America/New_York",
+      serviceDate: "2026-06-15",
+      previousStartTime: "2026-06-15T22:00:00.000Z",
+      newStartTime: "2026-06-15T23:00:00.000Z",
+      newEndTime: "2026-06-16T01:00:00.000Z",
+      partySize: 2,
+      guestName: "Ana",
+      guestEmail: "ana@example.com",
+      updatedAt: "2026-06-01T00:00:00.000Z",
+      manageUrl: "https://example.com/manage",
+      locale: "es-MX",
+    });
+    expect(content.ical).toContain("SUMMARY:Reservación en The Oak Table");
+  });
+
   it("formats old and new venue-local times unambiguously across the fall-back DST boundary", () => {
     // 2026-11-01 in America/New_York falls back at 2:00 AM EDT -> 1:00 AM EST.
     // Both instants display 1:30 AM locally; zone abbr disambiguates EDT vs EST.
@@ -310,6 +330,7 @@ describe("deliverTimeUpgradeNotice", () => {
         to: "ada@example.com",
         idempotencyKey: `time-upgrade-moved:${AUTH_ID}:email`,
         icalMethod: "REQUEST",
+        ical: expect.stringContaining("SUMMARY:Réservation chez Bistro Noir"),
       })
     );
     expect(harness.sendSms).not.toHaveBeenCalled();

@@ -115,6 +115,7 @@ export interface TimeUpgradeNoticeRecord {
     guestPhone: string | null;
     communicationPreference: CommunicationPreference | null;
     originHost: string | null;
+    locale: string;
     updatedAt: Date;
   } | null;
   venue: {
@@ -292,6 +293,8 @@ export function buildTimeUpgradeNoticeContent(input: {
   guestEmail: string | null;
   updatedAt: string;
   manageUrl: string;
+  /** The language the guest booked in, for the calendar entry (#14727). */
+  locale?: string;
 }): RenderedTimeUpgradeNotice {
   const previousLocal = formatVenueLocalTimeWithZone(
     input.previousStartTime,
@@ -350,6 +353,7 @@ export function buildTimeUpgradeNoticeContent(input: {
       venueTimezone: input.venueTimezone,
       venueAddress: input.venueAddress,
       sequence: calendarSequence(input.updatedAt),
+      locale: input.locale,
     },
     "REQUEST"
   );
@@ -563,6 +567,7 @@ export async function deliverTimeUpgradeNotice(
       guestEmail: reservation.guestEmail,
       updatedAt: reservation.updatedAt.toISOString(),
       manageUrl,
+      locale: reservation.locale,
     });
 
     // 6. Send pending channels with timeout and provider idempotency keys.
@@ -709,6 +714,7 @@ export function createPrismaTimeUpgradeNoticeDeps(input: {
               guestEmail: true,
               guestPhone: true,
               originHost: true,
+              locale: true,
               updatedAt: true,
               guest: { select: { communicationPreference: true } },
             },
@@ -745,6 +751,7 @@ export function createPrismaTimeUpgradeNoticeDeps(input: {
                 (row.reservation.guest
                   ?.communicationPreference as CommunicationPreference | null) ?? null,
               originHost: row.reservation.originHost,
+              locale: row.reservation.locale,
               updatedAt: row.reservation.updatedAt,
             }
           : null,

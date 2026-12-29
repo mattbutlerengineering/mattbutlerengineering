@@ -122,9 +122,11 @@ export function formatVenueLocalTimeWithZone(
 
 /** A YYYY-MM-DD date as guests read it: "Monday, June 15, 2026". */
 export function longDate(isoDate: string, locale = "en-US"): string {
-  return new Intl.DateTimeFormat(locale, { dateStyle: "full", timeZone: "UTC" }).format(
+  const text = new Intl.DateTimeFormat(locale, { dateStyle: "full", timeZone: "UTC" }).format(
     new Date(`${isoDate}T00:00:00.000Z`)
   );
+  // French writes the first of a month "1er"; Intl does not.
+  return locale === "fr-CA" ? text.replace(/ 1 /, " 1er ") : text;
 }
 
 const ISO_SERVICE_DATE = /^(\d{4})-(\d{2})-(\d{2})$/;

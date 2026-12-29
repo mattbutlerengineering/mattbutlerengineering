@@ -234,6 +234,12 @@ describe("buildBookingEmailContent", () => {
       expect(result.ical).toContain("DESCRIPTION:4 personnes\\nAu nom de : Ana\\, Ruiz");
     });
 
+    it("writes the first of a month the French way", () => {
+      const first = { ...french, startTime: "2026-03-01T23:00:00.000Z", partySize: 1 };
+      const result = buildBookingEmailContent(first, "reminder", manageBaseUrl);
+      expect(result.html).toContain("Dimanche 1er mars 2026 à 18 h 00 HNE — 1 personne<");
+    });
+
     it.each(["confirmation", "reminder", "modified", "cancelled"] as const)(
       "leaves no English in the %s email",
       (event) => {
