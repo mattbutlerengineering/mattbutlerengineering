@@ -5722,7 +5722,7 @@
       "confirmationLabel": "Enviar correos de confirmación",
       "confirmationHint": "Envía por correo una confirmación con invitación de calendario cuando un invitado reserva en línea, vuelve a reservar o cambia la hora de su reserva.",
       "reminderLabel": "Enviar correos de recordatorio",
-      "reminderHint": "Las reservas hechas en tu widget de reservas o por el personal todavía no reciben recordatorios. Un invitado que cambia la hora de su reserva puede recibirlos 24 horas y 2 horas antes. Los recordatorios requieren un correo, así que los invitados con solo teléfono no reciben ninguno. Este interruptor solo afecta el correo, no los recordatorios por SMS.",
+      "reminderHint": "Los invitados que reservan en tu widget de reservas reciben un recordatorio 24 horas y 2 horas antes. Las reservas hechas por el personal todavía no los reciben, salvo que el propio invitado cambie la hora. Los recordatorios requieren un correo, así que los invitados con solo teléfono no reciben ninguno. Este interruptor solo afecta el correo, no los recordatorios por SMS.",
       "saved": "Configuración de correos guardada.",
       "postVisitLabel": "Enviar correos de opinión después de la visita",
       "postVisitHint": "Agradece a los invitados y les pide una opinión privada después de que marques su reserva como completada. Se requiere un correo, y quienes rechazaron los correos promocionales no reciben ninguno.",

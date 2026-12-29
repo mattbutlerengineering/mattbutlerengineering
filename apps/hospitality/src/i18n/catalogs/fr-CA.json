@@ -5722,7 +5722,7 @@
       "confirmationLabel": "Envoyer les courriels de confirmation",
       "confirmationHint": "Envoie une confirmation avec une invitation de calendrier lorsqu'un client réserve en ligne, réserve de nouveau ou change l'heure de sa réservation.",
       "reminderLabel": "Envoyer les courriels de rappel",
-      "reminderHint": "Les réservations faites dans votre module de réservation ou par le personnel ne reçoivent pas encore de rappels. Un client qui change l’heure de sa réservation peut en recevoir 24 heures et 2 heures avant. Les rappels exigent une adresse courriel : les clients avec seulement un téléphone n’en reçoivent aucun. Cet interrupteur ne touche que les courriels, pas les rappels par SMS.",
+      "reminderHint": "Les clients qui réservent dans votre module de réservation reçoivent un rappel 24 heures et 2 heures avant. Les réservations faites par le personnel n’en reçoivent pas encore, sauf si le client change lui-même l’heure. Les rappels exigent une adresse courriel : les clients avec seulement un téléphone n’en reçoivent aucun. Cet interrupteur ne touche que les courriels, pas les rappels par SMS.",
       "saved": "Paramètres de courriels enregistrés.",
       "postVisitLabel": "Envoyer les courriels d’avis après la visite",
       "postVisitHint": "Remercie les clients et leur demande un avis privé après que vous avez marqué leur réservation comme terminée. Une adresse courriel est requise, et les clients qui ont refusé les courriels promotionnels n’en reçoivent aucun.",

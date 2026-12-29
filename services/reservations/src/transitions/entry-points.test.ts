@@ -728,7 +728,7 @@ describe("reservation transitions — effects per entry point", () => {
       expect(rec.effects.depositOps).toEqual([]);
     });
 
-    it("public-hold sends exactly one confirmation and schedules no reminder (#6713)", async () => {
+    it("public-hold sends exactly one confirmation and schedules both reminders (#14374)", async () => {
       arrangeConfirm();
       const response = await send(doors["public-hold"]());
       expect(response.statusCode).toBe(201);
@@ -736,7 +736,20 @@ describe("reservation transitions — effects per entry point", () => {
       expect(rec.effects.messages).toEqual([
         { kind: "booking-confirmation", reservationId: RES_ID, guestEmail: GUEST_EMAIL },
       ]);
-      expect(rec.effects.jobs).toEqual([]);
+      expect(rec.effects.jobs).toEqual([
+        {
+          op: "schedule",
+          jobType: "booking-reminder",
+          jobId: `booking-reminder_${RES_ID}`,
+          delayMs: (72 - 24) * HOUR,
+        },
+        {
+          op: "schedule",
+          jobType: "day-of-reminder",
+          jobId: `day-of-reminder_${RES_ID}`,
+          delayMs: (72 - 2) * HOUR,
+        },
+      ]);
       expect(rec.effects.depositOps).toEqual([]);
     });
 
@@ -783,7 +796,7 @@ describe("reservation transitions — effects per entry point", () => {
       ]);
     });
 
-    it("public-hold with confirmationEmailEnabled: false suppresses confirmation (#13791)", async () => {
+    it("public-hold with confirmationEmailEnabled: false suppresses confirmation and still schedules both reminders (#13791)", async () => {
       vi.mocked(venueService.getById).mockResolvedValue({
         ...VENUE,
         settings: { ...VENUE.settings, confirmationEmailEnabled: false },
@@ -792,7 +805,20 @@ describe("reservation transitions — effects per entry point", () => {
       const response = await send(doors["public-hold"]());
       expect(response.statusCode).toBe(201);
       expect(rec.effects.messages).toEqual([]);
-      expect(rec.effects.jobs).toEqual([]);
+      expect(rec.effects.jobs).toEqual([
+        {
+          op: "schedule",
+          jobType: "booking-reminder",
+          jobId: `booking-reminder_${RES_ID}`,
+          delayMs: (72 - 24) * HOUR,
+        },
+        {
+          op: "schedule",
+          jobType: "day-of-reminder",
+          jobId: `day-of-reminder_${RES_ID}`,
+          delayMs: (72 - 2) * HOUR,
+        },
+      ]);
     });
   });
 

@@ -277,11 +277,11 @@ describe("planEffects — the effects table", () => {
       ]);
     });
 
-    it("public-hold: exactly one confirmation, no reminders, hold:confirmed (#6713)", () => {
-      expect(view(plan(fact("public-hold")))).toEqual([
-        "messaging:booking-confirmation [background/propagate]",
-        "events:hold:confirmed [await/log]",
-      ]);
+    it("public-hold: exactly one confirmation, then both reminders like public-booking (#14374)", () => {
+      const planned = view(plan(fact("public-hold")));
+      expect(planned.filter((e) => e.startsWith("messaging:"))).toHaveLength(1);
+      expect(planned.filter((e) => e.startsWith("jobs:schedule"))).toHaveLength(2);
+      expect(planned).toEqual(view(plan(fact("public-booking"))));
     });
 
     it("public-hold without a manage token (phone-only guest) sends nothing", () => {

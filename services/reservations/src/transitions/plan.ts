@@ -197,32 +197,16 @@ function confirmationChain(
 }
 
 /**
- * The legacy `public-booking` door sends the confirmation and schedules both
- * reminders. The widget's `public-hold` door (#6713) sends the confirmation
- * only: reminders are a separate concern (they need Redis) and stay unwired
- * there. No manage token (phone-only guest) means no email to send.
+ * The guest's own bookings (the widget's `public-hold` door and the legacy `public-booking`)
+ * send the confirmation and schedule both reminders (#14374). No manage token (phone-only
+ * guest) means no email to send.
  */
 function holdConfirmedMessages(
   fact: Extract<TransitionFact, { kind: "hold-confirmed" }>,
   now: Date
 ): PlannedEffect[] {
-  if (fact.manageToken === undefined) return [];
-  if (fact.door === "public-booking") {
-    return confirmationChain(fact.reservation, fact.manageToken, now);
-  }
-  if (fact.door === "public-hold") {
-    return [
-      background(
-        message({
-          kind: "booking-confirmation",
-          reservation: fact.reservation,
-          manageToken: fact.manageToken,
-        }),
-        "propagate"
-      ),
-    ];
-  }
-  return [];
+  if (fact.manageToken === undefined || fact.door === "staff-hold") return [];
+  return confirmationChain(fact.reservation, fact.manageToken, now);
 }
 
 function isStaffTimeChange(patch: UpdateReservationRequest): boolean {
