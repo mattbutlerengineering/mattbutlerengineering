@@ -96,6 +96,8 @@ export interface DatePartySelectorProps {
 const MAX_RENDERED_PARTY_SIZE_BUTTONS = 20;
 /** The largest party the availability and booking requests accept (@mbe/types). */
 const MAX_BOOKABLE_PARTY_SIZE = 100;
+/** The largest party the event request form accepts (`EventRequestBodySchema`). */
+const MAX_EVENT_PARTY_SIZE = 10_000;
 
 export function DatePartySelector({
   selectedDate,
@@ -178,14 +180,22 @@ export function DatePartySelector({
   const needsExactSize =
     partySize > renderedMaxPartySize &&
     (maxPartySize === null || maxPartySize > renderedMaxPartySize);
+  // Held until the field is left or Enter: "25" on the way to "250" is not the guest's size.
   const [sizeDraft, setSizeDraft] = useState<string | null>(null);
-  const changeExactSize = (raw: string) => {
-    setSizeDraft(raw);
-    const size = parseStrictNumber(raw);
-    // Smaller sizes have buttons, and the "2" on the way to "23" must not remove the field.
-    if (Number.isInteger(size) && size > renderedMaxPartySize && size <= MAX_BOOKABLE_PARTY_SIZE) {
-      onPartySizeChange(size);
-    }
+  // Past the venue's maximum is the request form's business; an uncapped venue has no form.
+  const typedSizeLimit = maxPartySize === null ? MAX_BOOKABLE_PARTY_SIZE : MAX_EVENT_PARTY_SIZE;
+  const typedSize = sizeDraft === null ? null : parseStrictNumber(sizeDraft);
+  const isTypedSizeUsable =
+    typedSize === null ||
+    (Number.isInteger(typedSize) && typedSize >= 1 && typedSize <= typedSizeLimit);
+  const commitExactSize = () => {
+    if (typedSize === null || !isTypedSizeUsable) return;
+    onPartySizeChange(typedSize);
+    setSizeDraft(null);
+  };
+  const chooseSize = (size: number) => {
+    setSizeDraft(null);
+    onPartySizeChange(size);
   };
 
   // #4981: the date input's `min` attribute only guides the native picker —
@@ -198,7 +208,8 @@ export function DatePartySelector({
     !isDateBeforeMin &&
     partySize > 0 &&
     !isOverflowSelected &&
-    !isUnderflowSelected;
+    !isUnderflowSelected &&
+    !(needsExactSize && !isTypedSizeUsable);
 
   return (
     <div className={styles.container}>
@@ -280,7 +291,7 @@ export function DatePartySelector({
               type="button"
               aria-pressed={partySize === size}
               disabled={minPartySize !== null && size < minPartySize}
-              onClick={() => onPartySizeChange(size)}
+              onClick={() => chooseSize(size)}
               className={[
                 styles.partyButton,
                 partySize === size ? styles.partyButtonActive : "",
@@ -292,7 +303,7 @@ export function DatePartySelector({
           <Button
             type="button"
             aria-pressed={isOverflowButtonActive}
-            onClick={() => onPartySizeChange(renderedMaxPartySize + 1)}
+            onClick={() => chooseSize(renderedMaxPartySize + 1)}
             className={[
               styles.partyButton,
               isOverflowButtonActive ? styles.partyButtonActive : "",
@@ -306,8 +317,18 @@ export function DatePartySelector({
             label={t("bookingWidget.dateParty.partySize")}
             inputMode="numeric"
             value={sizeDraft ?? String(partySize)}
-            onChange={(e) => changeExactSize(e.target.value)}
-            onBlur={() => setSizeDraft(null)}
+            onChange={(e) => setSizeDraft(e.target.value)}
+            onBlur={commitExactSize}
+            onKeyDown={(e) => e.key === "Enter" && commitExactSize()}
+            error={!isTypedSizeUsable}
+            hint={
+              isTypedSizeUsable
+                ? undefined
+                : t("bookingWidget.eventRequest.partySizeInvalid", {
+                    min: 1,
+                    max: typedSizeLimit,
+                  })
+            }
           />
         )}
         {isOverflowSelected && api && venueSlug && (

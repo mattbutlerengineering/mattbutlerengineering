@@ -19,7 +19,9 @@ vi.mock("@mattbutlerengineering/rialto", async (importActual) => ({
           max={props.max}
           onChange={(e) => props.onChange?.({ target: { value: e.target.value } })}
           onBlur={props.onBlur}
+          onKeyDown={props.onKeyDown}
         />
+        {props.hint && <span>{props.hint}</span>}
       </div>
     );
   },
@@ -318,29 +320,59 @@ describe("DatePartySelector", () => {
     });
 
     // The overflow button only ever sets 21, so 22 and up need a field of their own (#14835).
-    it.each([25, null])("lets a guest enter any larger size (maxPartySize %s)", (max) => {
+    const typeSize = (props: Partial<React.ComponentProps<typeof DatePartySelector>>) => {
       const onPartySizeChange = vi.fn();
       render(
         <DatePartySelector
           {...defaultProps}
-          maxPartySize={max}
+          maxPartySize={25}
           partySize={21}
+          selectedDate="2026-05-20"
+          minDate="2020-01-01"
+          {...props}
           onPartySizeChange={onPartySizeChange}
         />
       );
       const field = screen.getByRole("textbox", { name: "Party Size" });
-      fireEvent.change(field, { target: { value: "2" } });
+      const type = (text: string) => {
+        for (let end = 1; end <= text.length; end += 1) {
+          fireEvent.change(field, { target: { value: text.slice(0, end) } });
+        }
+      };
+      return { field, type, onPartySizeChange };
+    };
+
+    it.each([
+      [25, "23"],
+      [null, "23"],
+      [25, "250"],
+      [25, "8"],
+    ])("takes the whole typed size (maxPartySize %s, %s)", (max, text) => {
+      const { field, type, onPartySizeChange } = typeSize({ maxPartySize: max });
+      type(text);
       expect(onPartySizeChange).not.toHaveBeenCalled();
-      fireEvent.change(field, { target: { value: "23" } });
-      expect(onPartySizeChange).toHaveBeenCalledWith(23);
+      fireEvent.blur(field);
+      expect(onPartySizeChange.mock.calls).toEqual([[Number(text)]]);
     });
 
-    it("shows the chosen size again when the field is left with an unusable entry", () => {
-      render(<DatePartySelector {...defaultProps} maxPartySize={25} partySize={22} />);
-      const field = screen.getByRole("textbox", { name: "Party Size" });
-      fireEvent.change(field, { target: { value: "" } });
+    it("takes the typed size on Enter", () => {
+      const { field, type, onPartySizeChange } = typeSize({});
+      type("24");
+      fireEvent.keyDown(field, { key: "Enter" });
+      expect(onPartySizeChange).toHaveBeenCalledWith(24);
+    });
+
+    it.each([
+      [25, ""],
+      [25, "20000"],
+      [null, "150"],
+    ])("explains an unusable size and waits (maxPartySize %s, '%s')", (max, text) => {
+      const { field, onPartySizeChange } = typeSize({ maxPartySize: max });
+      fireEvent.change(field, { target: { value: text } });
       fireEvent.blur(field);
-      expect(field).toHaveProperty("value", "22");
+      expect(onPartySizeChange).not.toHaveBeenCalled();
+      expect(screen.getByText(/enter a whole number of guests/i)).toBeDefined();
+      expect(screen.getByText("Find Available Times")).toHaveProperty("disabled", true);
     });
 
     it("has no size field when every size up to the maximum has a button", () => {
