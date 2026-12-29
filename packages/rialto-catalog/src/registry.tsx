@@ -419,11 +419,11 @@ function PaginationAdapter({ props, emit }: AdapterArgs<PaginationSpecProps>) {
  */
 function usePreset<T>(preset: T | undefined): [T | undefined, (next: T) => void] {
   const [held, setHeld] = useState({ preset, value: preset });
-  if (!Object.is(held.preset, preset)) setHeld({ preset, value: preset ?? held.value });
+  if (preset !== undefined && !Object.is(held.preset, preset)) setHeld({ preset, value: preset });
   return [
     held.value,
     (next) => {
-      if (held.value !== undefined) setHeld({ preset, value: next });
+      if (held.value !== undefined) setHeld({ preset: held.preset, value: next });
     },
   ];
 }

@@ -144,6 +144,9 @@ describe("controls with a preset value", () => {
 
     rerender(ui("Toggle", { label: "Patio" }));
     expect(input.checked).toBe(false);
+
+    rerender(ui("Toggle", { label: "Patio", checked: true }));
+    expect(input.checked).toBe(false);
     fireEvent.click(input);
     expect(input.checked).toBe(true);
     expect(input.getAttribute("aria-checked")).toBe("true");
