@@ -17,7 +17,13 @@ import {
   type VenueKnowledgeEntryRecord,
   type VenueKnowledgeRepository,
 } from "../services/venue-knowledge.js";
-import { localTimeIn, priceText, withPriceTexts } from "./gen-tool-support.js";
+import { localTimeIn, withPriceTexts } from "./gen-tool-support.js";
+import {
+  guestMenusPayload,
+  readGuestMenus,
+  truncateText,
+  type GuestMenuList,
+} from "./guest-menus.js";
 import { startMcpCall } from "./mcp-call-log.js";
 import { mcpResult, mcpToolTitle } from "./mcp-result.js";
 import { agentApiOrigin } from "./venue-access.js";
@@ -52,11 +58,6 @@ const UPSTREAM_TIMEOUT_MS = 8_000;
 /** Matches public-table-map's venue-configurable ceiling so mandate-cap checks fire instead of Zod. */
 const MAX_REQUESTED_PARTY_SIZE = 100;
 const MAX_KNOWLEDGE_ENTRIES = 10;
-const MAX_FETCHED_MENUS = 3;
-const MAX_MENU_SECTIONS = 10;
-const MAX_MENU_ITEMS_PER_SECTION = 25;
-const MAX_TOTAL_MENU_ITEMS = 60;
-const MAX_MENU_DESCRIPTION_CHARS = 180;
 const MAX_RESERVATION_NOTES_CHARS = 200;
 const MAX_RESERVATION_ROWS = 50;
 const DEFAULT_RESERVATION_ROWS = 20;
@@ -119,7 +120,7 @@ export interface GuestMcpReadDeps {
     query: { date: string; partySize: number; sectionId?: string }
   ) => Promise<GuestAvailabilityPayload>;
   readonly fetchPublicSections?: (slug: string) => Promise<readonly PublicSection[]>;
-  readonly fetchPublicMenus?: (slug: string) => Promise<readonly PublicMenuDetail[]>;
+  readonly fetchPublicMenus?: (slug: string) => Promise<GuestMenuList>;
   readonly listGuestReservations?: (input: {
     readonly venueId: string;
     readonly guestId: string;
@@ -163,12 +164,6 @@ const LIST_MY_RESERVATIONS_INPUT_SCHEMA = z
     limit: z.number().int().min(1).max(MAX_RESERVATION_ROWS).default(DEFAULT_RESERVATION_ROWS),
   })
   .strict();
-
-function truncateText(value: string | null | undefined, maxChars: number): string | null {
-  if (value == null) return null;
-  if (value.length <= maxChars) return value;
-  return `${value.slice(0, maxChars - 1).trimEnd()}…`;
-}
 
 function unwrapData<T>(payload: unknown): T | null {
   if (payload && typeof payload === "object" && "data" in payload) {
@@ -289,22 +284,12 @@ async function defaultFetchPublicAvailability(
   };
 }
 
-async function defaultFetchPublicMenus(slug: string): Promise<PublicMenuDetail[]> {
-  const origin = agentApiOrigin(process.env.API_BASE_URL);
-  const list = await fetchJson<PublicMenu[]>(
-    `${origin}/public/v1/venues/${encodeURIComponent(slug)}/menus`
+async function defaultFetchPublicMenus(slug: string): Promise<GuestMenuList> {
+  const menusUrl = `${agentApiOrigin(process.env.API_BASE_URL)}/public/v1/venues/${encodeURIComponent(slug)}/menus`;
+  const listed = await fetchJson<PublicMenu[]>(menusUrl);
+  return readGuestMenus(Array.isArray(listed) ? listed : [], (menuSlug) =>
+    fetchJson<PublicMenuDetail>(`${menusUrl}/${encodeURIComponent(menuSlug)}`)
   );
-  if (!Array.isArray(list) || list.length === 0) return [];
-  const details = await Promise.all(
-    list
-      .slice(0, MAX_FETCHED_MENUS)
-      .map((menu) =>
-        fetchJson<PublicMenuDetail>(
-          `${origin}/public/v1/venues/${encodeURIComponent(slug)}/menus/${encodeURIComponent(menu.slug)}`
-        ).catch(() => null)
-      )
-  );
-  return details.filter((item): item is PublicMenuDetail => item !== null);
 }
 
 function projectSlot(slot: GuestAvailabilitySlot, timeZone: string | undefined) {
@@ -330,26 +315,6 @@ function projectSlot(slot: GuestAvailabilitySlot, timeZone: string | undefined) 
     ...(slot.upgradeFeeCents !== undefined ? { upgradeFeeCents: slot.upgradeFeeCents } : {}),
     ...(slot.depositCents !== undefined ? { depositCents: slot.depositCents } : {}),
   };
-}
-
-function projectMenus(menus: readonly PublicMenuDetail[]) {
-  let remainingItems = MAX_TOTAL_MENU_ITEMS;
-  return menus.slice(0, MAX_FETCHED_MENUS).map((menu) => ({
-    name: menu.name,
-    currencyCode: menu.currencyCode,
-    sections: menu.sections.slice(0, MAX_MENU_SECTIONS).map((section) => {
-      const cap = Math.max(0, Math.min(MAX_MENU_ITEMS_PER_SECTION, remainingItems));
-      const items = section.items.slice(0, cap).map((item) => ({
-        name: item.name,
-        description: truncateText(item.description, MAX_MENU_DESCRIPTION_CHARS),
-        price: priceText(item.priceCents, menu.currencyCode),
-        priceCents: item.priceCents,
-        status: item.status,
-      }));
-      remainingItems -= items.length;
-      return { name: section.name, items };
-    }),
-  }));
 }
 
 function projectPublicKnowledge(
@@ -627,7 +592,7 @@ export function registerGuestReadTools(
           currencyCode: config.currencyCode,
           operatingHours: config.operatingHours,
           ...(config.profile ? { profile: config.profile } : {}),
-          menus: projectMenus(menus),
+          ...guestMenusPayload(menus, { withCents: true }),
           knowledge: projectPublicKnowledge(rawKnowledge),
         });
       } catch {
