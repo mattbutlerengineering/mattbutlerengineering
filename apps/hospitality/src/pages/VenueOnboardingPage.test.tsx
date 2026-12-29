@@ -3,6 +3,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent, waitFor, act } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import type { Venue, FloorPlan, Table } from "@mbe/types";
+import { connectionLost } from "../test/api-errors.js";
 import { VenueOnboardingPage } from "./VenueOnboardingPage";
 import { OnboardingWizardProvider } from "../components/venue-onboarding/OnboardingWizardContext";
 import { generateSlug } from "../components/venue-onboarding/generate-slug";
@@ -67,6 +68,7 @@ vi.mock("../contexts/VenueContext.js", () => ({
   useVenue: () => {
     const [venues, setVenues] = useState<Array<{ id: string }>>(() => mockVenuesFixture);
     const [selectedVenueId, setSelectedVenueId] = useState<string | null>(null);
+    const [venuesError, setVenuesError] = useState<Error | null>(null);
 
     const setVenueId = useCallback((id: string) => {
       mockSetVenueId(id);
@@ -79,11 +81,17 @@ vi.mock("../contexts/VenueContext.js", () => ({
     }, []);
 
     const refetchVenues = useCallback(async () => {
-      await mockRefetchVenues();
-      setVenues(mockVenuesFixture);
+      // Like the real one, a failed read never throws: it leaves the old list and an error.
+      try {
+        await mockRefetchVenues();
+        setVenues(mockVenuesFixture);
+        setVenuesError(null);
+      } catch (error) {
+        setVenuesError(error as Error);
+      }
     }, []);
 
-    return { venues, selectedVenueId, setVenueId, refetchVenues };
+    return { venues, venuesError, selectedVenueId, setVenueId, refetchVenues };
   },
 }));
 
@@ -1142,6 +1150,34 @@ describe("VenueOnboardingPage", () => {
     const setVenueIdOrder = mockSetVenueId.mock.invocationCallOrder[0];
     const navigateOrder = mockNavigate.mock.invocationCallOrder[0];
     expect(setVenueIdOrder).toBeLessThan(navigateOrder!);
+  });
+
+  it("rereads the venue list on Continue when it failed after the launch, and says so if it fails again (#14997)", async () => {
+    mockVenuesCreate.mockResolvedValueOnce(makeVenue("venue-1"));
+    mockFloorPlansCreate.mockResolvedValueOnce(makeFloorPlan("plan-1", "venue-1"));
+    mockFloorPlansSetActive.mockResolvedValueOnce(makeFloorPlan("plan-1", "venue-1", true));
+    renderPage();
+    advanceToLaunchStep("Choose Blank");
+    mockVenuesFixture = [{ id: "venue-1" }];
+    mockRefetchVenues.mockRejectedValueOnce(connectionLost());
+    mockRefetchVenues.mockRejectedValueOnce(connectionLost());
+
+    fireEvent.click(screen.getByText("Launch Venue"));
+    await waitFor(() => expect(mockRefetchVenues).toHaveBeenCalledOnce());
+    // The celebration still runs, so nothing is reported yet.
+    expect(screen.queryByText("Venues not loaded.")).toBeNull();
+
+    fireEvent.click(screen.getByText("Finish celebration"));
+    expect(await screen.findByText("Venues not loaded.")).toBeTruthy();
+    expect(mockRefetchVenues).toHaveBeenCalledTimes(2);
+    expect(mockNavigate).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    await waitFor(() =>
+      expect(mockNavigate).toHaveBeenCalledWith("/availability/floor-plans/plan-1", {
+        replace: true,
+      })
+    );
   });
 
   it("stays on the celebration and never navigates if refetchVenues never returns the new venue", async () => {
