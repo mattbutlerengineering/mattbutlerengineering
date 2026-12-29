@@ -364,6 +364,20 @@ describe("Interaction tests", () => {
     expect(screen.getByRole("treeitem", { name: "Charlie" })).toHaveFocus();
   });
 
+  it("Tree keyboard: type-ahead ignores accents (#14765)", async () => {
+    render(
+      <Tree
+        data={[
+          { id: "a", label: "Alpha" },
+          { id: "e", label: "Événements" },
+        ]}
+      />
+    );
+    act(() => screen.getByRole("treeitem", { name: "Alpha" }).focus());
+    await user.keyboard("ev");
+    expect(screen.getByRole("treeitem", { name: "Événements" })).toHaveFocus();
+  });
+
   it("Card with tilt applies data-tilt attribute", () => {
     render(
       <Card tilt title="Tilt">

@@ -260,11 +260,11 @@ export const ChatHistory = forwardRef<HTMLElement, ChatHistoryProps>(function Ch
     const state0 = typed.current;
     state0.text = t0 - state0.at > TYPEAHEAD_RESET_MS ? key : state0.text + key;
     state0.at = t0;
-    const prefix = state0.text.toLowerCase();
+    const prefix = searchText(state0.text);
     const start = state0.text.length > 1 ? from : from + 1;
     for (let n = 0; n < rows.length; n++) {
       const i = (Math.max(start, 0) + n) % rows.length;
-      if (rows[i] && labelOf(rows[i]).toLowerCase().startsWith(prefix)) return focusRow(i);
+      if (rows[i] && searchText(labelOf(rows[i])).startsWith(prefix)) return focusRow(i);
     }
   };
 
