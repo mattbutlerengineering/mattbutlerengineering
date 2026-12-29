@@ -1,11 +1,13 @@
 import { useCallback, useMemo, useState } from "react";
+import { useTranslation } from "react-i18next";
 import type { ChatConversationSummary } from "@mbe/api-client";
-import type { ChatPanelProps } from "@mattbutlerengineering/rialto";
+import { useToast, type ChatPanelProps } from "@mattbutlerengineering/rialto";
 import { useVenue } from "../contexts/VenueContext.js";
+import { describeApiError } from "../lib/describe-api-error.js";
 import { createQueryHook } from "./create-query-hook.js";
 import { createMutationHook } from "./create-mutation-hook.js";
 
-const CHAT_CONVERSATIONS_QUERY_KEY = "chatConversations" as const;
+export const CHAT_CONVERSATIONS_QUERY_KEY = "chatConversations" as const;
 
 const useChatConversations = createQueryHook<
   ChatConversationSummary[],
@@ -77,18 +79,18 @@ export function useChatHistoryPanel(storageKey: string | undefined): ChatHistory
   const deleteMutation = useDeleteChatConversation();
 
   const [sessionRevision, setSessionRevision] = useState(0);
-  const [selectedRemoteId, setSelectedRemoteId] = useState<string | undefined>(() =>
-    readStoredRemoteId(storageKey)
-  );
-  const [skipAutoLoad, setSkipAutoLoad] = useState(false);
+  // Kept with its venue's key: a fresh start at one venue says nothing about another (#14671).
+  const [freshKey, setFreshKey] = useState<string>();
+  const { t } = useTranslation();
+  const { toast } = useToast();
 
-  const activeId = selectedRemoteId ?? readStoredRemoteId(storageKey);
+  const skipAutoLoad = storageKey !== undefined && freshKey === storageKey;
+  const activeId = readStoredRemoteId(storageKey);
 
   const handleOpen = useCallback(
     (id: string) => {
       writeStoredThread(storageKey, id);
-      setSelectedRemoteId(id);
-      setSkipAutoLoad(false);
+      setFreshKey(undefined);
       setSessionRevision((rev) => rev + 1);
     },
     [storageKey]
@@ -96,27 +98,31 @@ export function useChatHistoryPanel(storageKey: string | undefined): ChatHistory
 
   const handleNew = useCallback(() => {
     writeStoredThread(storageKey);
-    setSelectedRemoteId(undefined);
-    setSkipAutoLoad(true);
+    setFreshKey(storageKey);
     setSessionRevision((rev) => rev + 1);
   }, [storageKey]);
 
+  const { mutateAsync: removeChat } = deleteMutation;
   const handleDelete = useCallback(
-    (id: string) => {
+    async (id: string) => {
       if (!venueId) return;
-      void deleteMutation.mutateAsync({ venueId, id });
-      if (id === activeId) {
-        writeStoredThread(storageKey);
-        setSelectedRemoteId(undefined);
-        setSkipAutoLoad(true);
-        setSessionRevision((rev) => rev + 1);
+      try {
+        await removeChat({ venueId, id });
+      } catch (error) {
+        toast({
+          title: t("chat.deleteFailed"),
+          description: describeApiError(error, t).detail,
+          variant: "error",
+        });
+        return;
       }
+      if (id === readStoredRemoteId(storageKey)) handleNew();
     },
-    [venueId, deleteMutation, activeId, storageKey]
+    [venueId, removeChat, storageKey, handleNew, t, toast]
   );
 
   const history = useMemo<NonNullable<ChatPanelProps["history"]>>(() => {
-    const state = query.isLoading ? "loading" : query.error ? "error" : "ready";
+    const state = query.isLoading ? "loading" : query.error && !query.data ? "error" : "ready";
     return {
       conversations: (query.data ?? []).map((c) => ({
         id: c.id,
@@ -130,7 +136,7 @@ export function useChatHistoryPanel(storageKey: string | undefined): ChatHistory
       },
       onOpen: handleOpen,
       onNew: handleNew,
-      onDelete: handleDelete,
+      onDelete: (id) => void handleDelete(id),
     };
   }, [query, activeId, handleOpen, handleNew, handleDelete]);
 

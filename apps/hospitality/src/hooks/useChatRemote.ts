@@ -1,9 +1,11 @@
 import { useMemo } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { ApiClientError, type ChatConversationsClient } from "@mbe/api-client";
 import type { ChatPanelProps } from "@mattbutlerengineering/rialto";
 import { useVenue } from "../contexts/VenueContext.js";
 import { notifyChatThreadUpdated } from "./useChatHandoff.js";
 import { useApiClient } from "./useApiClient.js";
+import { CHAT_CONVERSATIONS_QUERY_KEY } from "./useChatHistory.js";
 
 type ChatRemote = NonNullable<ChatPanelProps["remote"]>;
 type Page = NonNullable<Awaited<ReturnType<ChatRemote["load"]>>>;
@@ -23,7 +25,7 @@ function isStatus(error: unknown, status: number): boolean {
 export function createChatRemote(
   client: ChatConversationsClient,
   venueId: string,
-  options: { skipAutoLoad?: boolean } = {}
+  options: { skipAutoLoad?: boolean; onSaved?: () => void } = {}
 ): ChatRemote {
   const read = async (id: string, before?: number): Promise<Page | null> => {
     try {
@@ -61,6 +63,7 @@ export function createChatRemote(
     putMessage: async (conversationId, key, message) => {
       await client.putMessage(conversationId, key, { venueId, ...message });
       notifyChatThreadUpdated();
+      options.onSaved?.();
     },
     async setProposal(conversationId, key, state) {
       try {
@@ -76,12 +79,20 @@ export function createChatRemote(
 /** The stored copy of the signed-in user's chat at the selected venue, or none before a venue is. */
 export function useChatRemote(options: { skipAutoLoad?: boolean } = {}): ChatRemote | undefined {
   const api = useApiClient();
+  const queryClient = useQueryClient();
   const { selectedVenue } = useVenue();
   const venueId = selectedVenue?.id;
   const skipAutoLoad = Boolean(options.skipAutoLoad);
   return useMemo(
     () =>
-      venueId ? createChatRemote(api.chatConversations, venueId, { skipAutoLoad }) : undefined,
-    [api, venueId, skipAutoLoad]
+      venueId
+        ? createChatRemote(api.chatConversations, venueId, {
+            skipAutoLoad,
+            // The saved-chats list is read once; a message adds, renames or reorders its rows.
+            onSaved: () =>
+              void queryClient.invalidateQueries({ queryKey: [CHAT_CONVERSATIONS_QUERY_KEY] }),
+          })
+        : undefined,
+    [api, venueId, skipAutoLoad, queryClient]
   );
 }

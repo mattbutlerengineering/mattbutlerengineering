@@ -2663,6 +2663,7 @@
     "guestDocumentTitle": "Page not found - {{brand}}"
   },
   "chat": {
+    "deleteFailed": "Chat not deleted.",
     "title": "Chat",
     "welcome": {
       "title": "How can I help tonight?",

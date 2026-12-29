@@ -1,4 +1,5 @@
 import { describe, it, expect, vi } from "vitest";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Routes, Route } from "react-router";
@@ -80,14 +81,16 @@ vi.mock("../hooks/useChatHistory.js", () => ({
 describe("DashboardLayout when the venues fetch fails", () => {
   it("does not redirect to /onboarding and shows an error with a Retry action", async () => {
     render(
-      <MemoryRouter initialEntries={["/timeline"]}>
-        <Routes>
-          <Route path="onboarding" element={<div>Onboarding Content</div>} />
-          <Route path="/" element={<DashboardLayout />}>
-            <Route path="timeline" element={<div>Timeline Content</div>} />
-          </Route>
-        </Routes>
-      </MemoryRouter>
+      <QueryClientProvider client={new QueryClient()}>
+        <MemoryRouter initialEntries={["/timeline"]}>
+          <Routes>
+            <Route path="onboarding" element={<div>Onboarding Content</div>} />
+            <Route path="/" element={<DashboardLayout />}>
+              <Route path="timeline" element={<div>Timeline Content</div>} />
+            </Route>
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>
     );
 
     expect(screen.queryByText("Onboarding Content")).not.toBeInTheDocument();

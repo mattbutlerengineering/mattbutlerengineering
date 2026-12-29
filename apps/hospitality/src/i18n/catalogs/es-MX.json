@@ -2715,6 +2715,7 @@
     "guestDocumentTitle": "Página no encontrada - {{brand}}"
   },
   "chat": {
+    "deleteFailed": "No se eliminó el chat.",
     "title": "Chat",
     "welcome": {
       "title": "¿En qué te ayudo esta noche?",
