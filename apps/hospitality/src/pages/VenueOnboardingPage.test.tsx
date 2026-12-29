@@ -159,6 +159,7 @@ vi.mock("../components/venue-onboarding/LaunchStep", () => ({
     launch,
     onLaunch,
     onCelebrationDone,
+    onRehearse,
     onRetry,
   }: {
     basicInfo: { name: string };
@@ -166,6 +167,7 @@ vi.mock("../components/venue-onboarding/LaunchStep", () => ({
     launch?: { failedStage: string | null; errorMessage: string | null };
     onLaunch: () => Promise<void>;
     onCelebrationDone: () => void;
+    onRehearse: () => void;
     onRetry?: () => Promise<void>;
   }) => (
     <div data-testid="launch-step">
@@ -186,6 +188,7 @@ vi.mock("../components/venue-onboarding/LaunchStep", () => ({
           because the page's handleRetry catches its own failure. */}
       {launch?.failedStage && onRetry && <button onClick={onRetry}>Retry</button>}
       <button onClick={onCelebrationDone}>Finish celebration</button>
+      <button onClick={onRehearse}>Rehearse</button>
     </div>
   ),
 }));
@@ -1177,6 +1180,23 @@ describe("VenueOnboardingPage", () => {
       expect(mockNavigate).toHaveBeenCalledWith("/availability/floor-plans/plan-1", {
         replace: true,
       })
+    );
+  });
+
+  it("rereads the venue list for the rehearsal too when it failed after the launch (#14997)", async () => {
+    mockVenuesCreate.mockResolvedValueOnce(makeVenue("venue-1"));
+    mockFloorPlansCreate.mockResolvedValueOnce(makeFloorPlan("plan-1", "venue-1"));
+    mockFloorPlansSetActive.mockResolvedValueOnce(makeFloorPlan("plan-1", "venue-1", true));
+    renderPage();
+    advanceToLaunchStep("Choose Blank");
+    mockVenuesFixture = [{ id: "venue-1" }];
+    mockRefetchVenues.mockRejectedValueOnce(connectionLost());
+    fireEvent.click(screen.getByText("Launch Venue"));
+    await waitFor(() => expect(mockRefetchVenues).toHaveBeenCalledOnce());
+
+    fireEvent.click(screen.getByText("Rehearse"));
+    await waitFor(() =>
+      expect(mockNavigate).toHaveBeenCalledWith("/timeline?rehearsal=true", { replace: true })
     );
   });
 
