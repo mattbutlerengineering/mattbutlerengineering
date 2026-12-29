@@ -13,7 +13,7 @@ import {
   Text,
 } from "@mattbutlerengineering/rialto";
 import { useVenueFormat } from "../../hooks/useVenueFormat.js";
-import { describeApiError } from "../../lib/describe-api-error.js";
+import { describeGuestApiError } from "../../lib/describe-api-error.js";
 import { mayLoadLater } from "../error-page/load-failure.js";
 import { appUrl } from "../../lib/host-brand.js";
 import { formatSlotAlertWindow } from "./WaitlistJoinView.js";
@@ -136,7 +136,7 @@ export function SlotAlertManageView({
       } else {
         setActionError({
           title: t("bookingWidget.slotAlert.manage.cancelFailedTitle"),
-          detail: describeApiError(err, t).detail,
+          detail: describeGuestApiError(err, t).detail,
         });
       }
     } finally {
@@ -160,7 +160,7 @@ export function SlotAlertManageView({
       } else {
         setActionError({
           title: t("bookingWidget.slotAlert.manage.declineFailedTitle"),
-          detail: describeApiError(err, t).detail,
+          detail: describeGuestApiError(err, t).detail,
         });
       }
     } finally {
@@ -189,7 +189,7 @@ export function SlotAlertManageView({
       ) {
         setClaimOutcome({ kind: "expired" });
       } else {
-        setClaimOutcome({ kind: "error", message: describeApiError(err, t).detail });
+        setClaimOutcome({ kind: "error", message: describeGuestApiError(err, t).detail });
       }
     } finally {
       setBusyAction(null);

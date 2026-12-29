@@ -62,8 +62,9 @@ const menu = {
   ],
 } as MenuWithSections;
 
-function renderEditor() {
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+function renderEditor(
+  queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+) {
   return render(
     <QueryClientProvider client={queryClient}>
       <MenuEditor
@@ -190,6 +191,20 @@ describe("MenuEditor", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Move Starters down" }));
 
     await waitFor(() => expect(api.reorderSections).toHaveBeenCalledWith("v1", "m1", ["s2", "s1"]));
+  });
+
+  it("keeps a dish being typed when a refresh fails (#14654)", async () => {
+    const user = userEvent.setup();
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    renderEditor(queryClient);
+    const form = await screen.findByRole("form", { name: "Add a dish to Mains" });
+    await user.type(within(form).getByLabelText("Dish name"), "Steak");
+
+    api.getById.mockRejectedValue(new Error("offline"));
+    await act(() => queryClient.invalidateQueries());
+
+    expect(await screen.findByRole("button", { name: "Retry" })).toBeInTheDocument();
+    expect(screen.getByDisplayValue("Steak")).toBeInTheDocument();
   });
 
   it("adds a dish with the price converted to integer cents", async () => {

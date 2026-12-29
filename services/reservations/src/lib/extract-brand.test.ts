@@ -108,15 +108,24 @@ describe("extractBrand keeps what ordinary sites rely on (#14634)", () => {
   });
 });
 
-it("reads a site of a million different colours quickly", () => {
-  const css = Array.from(
-    { length: 1_000_000 },
-    (_, i) => `#${((i * 7919) % 0xffffff).toString(16).padStart(6, "0")}`
-  ).join("");
-  const start = performance.now();
-  expect(extractBrand("", [css]).colors).toHaveLength(8);
-  expect(performance.now() - start).toBeLessThan(1500);
-});
+// The slow versions took 2 s to over a minute on these inputs, the fast one under 0.6 s. CI runs
+// this with coverage on a shared machine, where the fast one has taken 2.7 s.
+const QUICK_MS = process.env.CI ? 10_000 : 1500;
+const QUICK_TIMEOUT_MS = 60_000;
+
+it(
+  "reads a site of a million different colours quickly",
+  () => {
+    const css = Array.from(
+      { length: 1_000_000 },
+      (_, i) => `#${((i * 7919) % 0xffffff).toString(16).padStart(6, "0")}`
+    ).join("");
+    const start = performance.now();
+    expect(extractBrand("", [css]).colors).toHaveLength(8);
+    expect(performance.now() - start).toBeLessThan(QUICK_MS);
+  },
+  QUICK_TIMEOUT_MS
+);
 
 describe("extractBrand on oddly formed pages (#14634)", () => {
   const LENGTH = 200_000;
@@ -131,12 +140,16 @@ describe("extractBrand on oddly formed pages (#14634)", () => {
     "hsl(1",
     '<link rel="',
     "<link a=",
-  ])("reads a page of repeated %j quickly", (part) => {
-    const text = part.repeat(LENGTH / part.length);
-    const start = performance.now();
-    extractBrand(text, [text]);
-    extractBrand(`<link ${text}>`, []);
-    extractBrand(`<link ${text.replace(/[<>]/g, " ").slice(0, 1900)}>`.repeat(1000), []);
-    expect(performance.now() - start).toBeLessThan(1500);
-  });
+  ])(
+    "reads a page of repeated %j quickly",
+    (part) => {
+      const text = part.repeat(LENGTH / part.length);
+      const start = performance.now();
+      extractBrand(text, [text]);
+      extractBrand(`<link ${text}>`, []);
+      extractBrand(`<link ${text.replace(/[<>]/g, " ").slice(0, 1900)}>`.repeat(1000), []);
+      expect(performance.now() - start).toBeLessThan(QUICK_MS);
+    },
+    QUICK_TIMEOUT_MS
+  );
 });

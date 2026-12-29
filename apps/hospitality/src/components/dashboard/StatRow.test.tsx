@@ -69,6 +69,14 @@ describe("StatRow", () => {
     expect(screen.getByText("25")).toBeDefined();
   });
 
+  it("shows a dash, not a zero, for a figure that is not known (#14663)", () => {
+    render(<StatRow stats={{ ...STATS, waitlistCount: null, longestWaitMinutes: null }} />);
+    expect(screen.getByRole("group", { name: "Waitlist, unavailable" })).toHaveTextContent("—");
+    expect(
+      screen.getByRole("group", { name: "Longest Wait (min), unavailable" })
+    ).toHaveTextContent("—");
+  });
+
   it("renders the bounded cancellation rate via a Meter with 0-100 bounds", () => {
     render(<StatRow stats={STATS} />);
 

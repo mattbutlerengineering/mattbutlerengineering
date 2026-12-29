@@ -109,9 +109,9 @@ const baseReservation = {
   id: "res_1",
   venueId: "venue_1",
   guestId: "guest_1",
-  date: "2026-12-30",
-  startTime: "2026-12-30T19:00:00.000Z",
-  endTime: "2026-12-30T21:00:00.000Z",
+  date: "2099-12-30",
+  startTime: "2099-12-30T19:00:00.000Z",
+  endTime: "2099-12-30T21:00:00.000Z",
   partySize: 2,
   status: "CONFIRMED",
   occasion: null,
@@ -131,9 +131,9 @@ const baseHold = {
   id: "hold_1",
   venueId: "venue_1",
   tableId: "table_1",
-  date: "2026-12-30",
-  startTime: "2026-12-30T19:00:00.000Z",
-  endTime: "2026-12-30T21:00:00.000Z",
+  date: "2099-12-30",
+  startTime: "2099-12-30T19:00:00.000Z",
+  endTime: "2099-12-30T21:00:00.000Z",
   partySize: 2,
   sessionId: "sess_1",
   expiresAt: new Date(Date.now() + 10 * 60_000).toISOString(),
@@ -234,14 +234,14 @@ describe("internal guest-agent routes (#13692, #13693)", () => {
     await app.close();
   });
 
-  it.each(["7pm", "19:00", "2026-12-30"])(
+  it.each(["7pm", "19:00", "2099-12-30"])(
     "refuses a hold time of %s with 400 and an audit row",
     async (time) => {
       const res = await app.inject({
         method: "POST",
         url: "/api/v1/internal/guest-agent/holds",
         headers: authHeaders,
-        payload: { date: "2026-12-30", time, partySize: 2 },
+        payload: { date: "2099-12-30", time, partySize: 2 },
       });
 
       expect(res.statusCode).toBe(400);
@@ -279,7 +279,7 @@ describe("internal guest-agent routes (#13692, #13693)", () => {
       method: "POST",
       url: "/api/v1/internal/guest-agent/holds",
       headers: authHeaders,
-      payload: { date: "2026-12-30", time: "2026-12-30T19:00:00.000Z", partySize: 6 },
+      payload: { date: "2099-12-30", time: "2099-12-30T19:00:00.000Z", partySize: 6 },
     });
     expect(overParty.statusCode).toBe(403);
     expect(overParty.json().code).toBe("PARTY_SIZE_EXCEEDED");
@@ -304,7 +304,7 @@ describe("internal guest-agent routes (#13692, #13693)", () => {
       method: "POST",
       url: "/api/v1/internal/guest-agent/holds",
       headers: authHeaders,
-      payload: { date: "2026-12-30", time: "2026-12-30T19:00:00.000Z", partySize: 2 },
+      payload: { date: "2099-12-30", time: "2099-12-30T19:00:00.000Z", partySize: 2 },
     });
     expect(overDeposit.statusCode).toBe(403);
     expect(overDeposit.json().code).toBe("DEPOSIT_EXCEEDED");
@@ -318,8 +318,8 @@ describe("internal guest-agent routes (#13692, #13693)", () => {
       url: "/api/v1/internal/guest-agent/holds",
       headers: authHeaders,
       payload: {
-        date: "2026-12-30",
-        time: "2026-12-30T19:00:00.000Z",
+        date: "2099-12-30",
+        time: "2099-12-30T19:00:00.000Z",
         partySize: 2,
         tableId: "table_1",
         combinationId: "combo_1",
@@ -480,7 +480,7 @@ describe("internal guest-agent routes (#13692, #13693)", () => {
       deduplicated: false,
       alert: {
         id: "alert_1",
-        date: "2026-12-30",
+        date: "2099-12-30",
         windowStartMin: 1140,
         windowEndMin: 1260,
         partySize: 2,
@@ -494,7 +494,7 @@ describe("internal guest-agent routes (#13692, #13693)", () => {
       url: "/api/v1/internal/guest-agent/slot-alerts",
       headers: authHeaders,
       payload: {
-        date: "2026-12-30",
+        date: "2099-12-30",
         windowStartMin: 1140,
         windowEndMin: 1260,
         partySize: 2,
@@ -532,7 +532,7 @@ describe("internal guest-agent routes (#13692, #13693)", () => {
       url: "/api/v1/internal/guest-agent/slot-alerts",
       headers: authHeaders,
       payload: {
-        date: "2026-12-30",
+        date: "2099-12-30",
         windowStartMin: 1140,
         windowEndMin: 1260,
         partySize: 2,
@@ -603,7 +603,7 @@ describe("internal guest-agent routes (#13692, #13693)", () => {
     vi.mocked(reservationService.getById).mockResolvedValue(baseReservation as never);
     vi.mocked(holdService.getById).mockResolvedValueOnce({
       ...baseHold,
-      startTime: "2026-12-30T20:00:00.000Z",
+      startTime: "2099-12-30T20:00:00.000Z",
       partySize: 3,
     } as never);
 
@@ -616,9 +616,9 @@ describe("internal guest-agent routes (#13692, #13693)", () => {
 
     expect(res.statusCode).toBe(200);
     expect(res.json().data.proposedChanges).toMatchObject({
-      date: "2026-12-30",
-      startTime: "2026-12-30T20:00:00.000Z",
-      endTime: "2026-12-30T21:00:00.000Z",
+      date: "2099-12-30",
+      startTime: "2099-12-30T20:00:00.000Z",
+      endTime: "2099-12-30T21:00:00.000Z",
       partySize: 3,
     });
   });
@@ -676,12 +676,36 @@ describe("internal guest-agent routes (#13692, #13693)", () => {
   });
 
   it.each([
+    ["/reservations/res_1/preview", {}],
+    ["/reservations/res_1/modify-or-cancel", { confirmNonce: "nonce_over" }],
+  ])("refuses to cancel a booking that is over: %s (#14648)", async (path, extra) => {
+    vi.mocked(reservationService.getById).mockResolvedValue({
+      ...baseReservation,
+      startTime: new Date(Date.now() - 3 * 60 * 60_000).toISOString(),
+      endTime: new Date(Date.now() - 60 * 60_000).toISOString(),
+    } as never);
+
+    const response = await app.inject({
+      method: "POST",
+      url: `/api/v1/internal/guest-agent${path}`,
+      headers: authHeaders,
+      payload: { action: "cancel", ...extra },
+    });
+
+    expect(response.statusCode).toBe(409);
+    expect(response.json()).toMatchObject({
+      code: "RESERVATION_CLOSED",
+      detail: "This reservation is over. To come again, make a new booking.",
+    });
+  });
+
+  it.each([
     ["confirm_booking", "/holds/confirm", { holdId: "hold_1", sessionId: "sess_1" }],
     ["modify_or_cancel_reservation", "/reservations/res_1/modify-or-cancel", { action: "cancel" }],
     [
       "join_slot_alert",
       "/slot-alerts",
-      { date: "2026-12-30", windowStartMin: 1140, windowEndMin: 1260, partySize: 2 },
+      { date: "2099-12-30", windowStartMin: 1140, windowEndMin: 1260, partySize: 2 },
     ],
   ])("records an audit row when a %s nonce is replayed", async (tool, url, payload) => {
     guestTokens.recordAudit.mockRejectedValueOnce(new DuplicateGuestAgentConfirmNonceError());
@@ -1029,7 +1053,7 @@ describe("internal guest-agent routes (#13692, #13693)", () => {
 
   it("caps a guest's active holds and frees a slot when one is confirmed", async () => {
     vi.mocked(holdService.create).mockResolvedValue({ success: true, hold: baseHold } as never);
-    const payload = { date: "2026-12-30", time: "2026-12-30T19:00:00.000Z", partySize: 2 };
+    const payload = { date: "2099-12-30", time: "2099-12-30T19:00:00.000Z", partySize: 2 };
 
     for (let i = 0; i < MAX_ACTIVE_HOLDS; i++) {
       expect((await post("/holds", payload)).statusCode).toBe(201);
@@ -1056,7 +1080,7 @@ describe("internal guest-agent routes (#13692, #13693)", () => {
       success: false,
       refusal: { kind: "unavailable" },
     } as never);
-    const payload = { date: "2026-12-30", time: "2026-12-30T19:00:00.000Z", partySize: 2 };
+    const payload = { date: "2099-12-30", time: "2099-12-30T19:00:00.000Z", partySize: 2 };
 
     for (let i = 0; i <= MAX_ACTIVE_HOLDS; i++) {
       expect((await post("/holds", payload)).statusCode).toBe(409);
@@ -1064,7 +1088,7 @@ describe("internal guest-agent routes (#13692, #13693)", () => {
   });
 
   it("does not count a hold whose creation threw against the cap", async () => {
-    const payload = { date: "2026-12-30", time: "2026-12-30T19:00:00.000Z", partySize: 2 };
+    const payload = { date: "2099-12-30", time: "2099-12-30T19:00:00.000Z", partySize: 2 };
     vi.mocked(holdService.create).mockRejectedValue(new Error("db down"));
     for (let i = 0; i < MAX_ACTIVE_HOLDS; i++) {
       expect((await post("/holds", payload)).statusCode).toBe(500);

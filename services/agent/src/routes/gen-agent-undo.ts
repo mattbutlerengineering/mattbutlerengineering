@@ -6,7 +6,11 @@ import { createProblemDetails } from "@mbe/types";
 import { createAgentApiClient } from "./gen-agent.js";
 import type { ApiClient } from "./gen-tool-support.js";
 import { GUESTS_TOLD_REASON, undoWindowOpen } from "./gen-undo-window.js";
-import { defaultUndoTokenStore, type UndoTokenStore } from "../lib/gen-undo-store.js";
+import {
+  defaultUndoTokenStore,
+  type UndoSnapshot,
+  type UndoTokenStore,
+} from "../lib/gen-undo-store.js";
 
 /** Same prefix as the chat route, so the ingress already sends it to agent-api. */
 const API_PREFIX = "/api";
@@ -53,7 +57,7 @@ function refuseRevert(reply: FastifyReply, err: unknown) {
   const { status, code } = problemOf(err);
   if (status === 403 || status === 404) return notFound(reply);
   if (code === "already-reverted") return alreadyUndone(reply);
-  if (code === "guests-notified") return notUndoable(reply, GUESTS_TOLD_REASON);
+  if (code === "guests-notified") return guestsTold(reply);
   if (code === "not-revertable") return notRevertableReply(reply);
   if (code === "superseded") return supersededReply(reply);
   if (status === 409) {
@@ -71,12 +75,51 @@ function refuseRevert(reply: FastifyReply, err: unknown) {
 
 const alreadyUndone = (reply: FastifyReply) =>
   conflict(reply, "already-undone", "Already Undone", "That change was already undone.");
-const notUndoable = (reply: FastifyReply, detail: string) =>
-  conflict(reply, "not-undoable", "Not Undoable", detail);
+/** `code` says why in one word, so the app can say it in the reader's language (#14652). */
+const notUndoable = (reply: FastifyReply, detail: string, code?: string) =>
+  reply.code(409).send(
+    createProblemDetails(409, "Not Undoable", detail, "/errors/not-undoable", undefined, {
+      ...(code ? { code } : {}),
+    })
+  );
+const guestsTold = (reply: FastifyReply) =>
+  notUndoable(reply, GUESTS_TOLD_REASON, "guests-notified");
 const supersededReply = (reply: FastifyReply) =>
-  notUndoable(reply, "A newer change was made, so this one can't be undone.");
+  notUndoable(reply, "A newer change was made, so this one can't be undone.", "superseded");
 const notRevertableReply = (reply: FastifyReply) =>
   notUndoable(reply, "This change was saved before the schedule fold and can't be undone.");
+
+/** A field's value in one form, however the API wrote it: "no notes" is null or empty. */
+function comparable(field: string, value: unknown): unknown {
+  if (value === undefined || value === null || value === "") return null;
+  if (field === "date") return String(value).slice(0, 10);
+  if (field === "startTime" || field === "endTime") return Date.parse(String(value));
+  return value;
+}
+
+/** A booking that ended after the write, one way or another: nothing on it is put back. */
+const CLOSED_STATUSES: ReadonlySet<string> = new Set(["CANCELLED", "NO_SHOW", "COMPLETED"]);
+
+/** True when someone changed the same thing after the write this snapshot would undo (#14652). */
+async function changedSince(api: ApiClient, snapshot: UndoSnapshot): Promise<boolean> {
+  if (snapshot.kind === "table_status") {
+    const table = await api.tables.get(snapshot.tableId);
+    // Any later write counts: cleared and reseated, it reads the same status (#14658).
+    return (
+      table.status !== snapshot.newStatus ||
+      (snapshot.writtenAt !== undefined && table.updatedAt !== snapshot.writtenAt)
+    );
+  }
+  const current: Readonly<Record<string, unknown>> = {
+    ...(await api.reservations.get(snapshot.reservationId)),
+  };
+  const { status: statusThen, ...written } = snapshot.written;
+  const statusNow = current["status"];
+  if (statusNow !== statusThen && CLOSED_STATUSES.has(String(statusNow))) return true;
+  return Object.entries(written).some(
+    ([field, value]) => comparable(field, current[field]) !== comparable(field, value)
+  );
+}
 
 export const genAgentUndoRoutes: FastifyPluginAsync<GenAgentUndoOptions> = async (
   fastify,
@@ -149,6 +192,10 @@ export const genAgentUndoRoutes: FastifyPluginAsync<GenAgentUndoOptions> = async
 
         try {
           const { snapshot } = snapshotRecord;
+          if (await changedSince(api, snapshot)) {
+            undoStore.releaseRevert(changeId);
+            return supersededReply(reply);
+          }
           if (snapshot.kind === "table_status") {
             const table = await api.tables.updateStatus(snapshot.tableId, snapshot.previousStatus);
             undoStore.completeRevert(changeId);
@@ -184,7 +231,7 @@ export const genAgentUndoRoutes: FastifyPluginAsync<GenAgentUndoOptions> = async
         const change = history.items.find((item) => item.id === changeId);
         if (!change) return notFound(reply);
         if (change.revertedById) return alreadyUndone(reply);
-        if (change.notifiedGuests) return notUndoable(reply, GUESTS_TOLD_REASON);
+        if (change.notifiedGuests) return guestsTold(reply);
         if (!undoWindowOpen(change.at, now())) {
           return conflict(
             reply,

@@ -26,7 +26,7 @@ import { TryAgainPage } from "../components/error-page/TryAgainPage.js";
 import { useDocumentTitle } from "../hooks/useDocumentTitle.js";
 import { usePublicApiClient } from "../hooks/usePublicApiClient.js";
 import { useVenueFormat } from "../hooks/useVenueFormat.js";
-import { describeApiError } from "../lib/describe-api-error.js";
+import { describeGuestApiError } from "../lib/describe-api-error.js";
 import { homeUrl, manageReservationUrl } from "../lib/host-brand.js";
 import {
   clearStoredCheckout,
@@ -262,7 +262,7 @@ function PublicBookingCheckoutContent({
               setExpired(true);
               return;
             }
-            setFinalizeError(describeApiError(err, t).detail);
+            setFinalizeError(describeGuestApiError(err, t).detail);
             return;
           }
         }

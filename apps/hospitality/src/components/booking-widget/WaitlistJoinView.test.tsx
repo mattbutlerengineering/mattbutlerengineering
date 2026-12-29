@@ -13,7 +13,6 @@ import type { ReactElement } from "react";
 import { ApiClientError } from "@mbe/api-client";
 import { GUEST_NAME_MAX_LENGTH, GUEST_PHONE_MAX_LENGTH } from "@mbe/types";
 import { WaitlistJoinView } from "./WaitlistJoinView.js";
-import { ERROR_COPY } from "../../lib/describe-api-error.js";
 import enUS from "../../i18n/catalogs/en-US.json";
 
 vi.mock("@mattbutlerengineering/rialto", () => ({
@@ -408,7 +407,7 @@ describe("WaitlistJoinView", () => {
 
     await waitFor(() => {
       expect(screen.getByTestId("alert")).toBeDefined();
-      expect(screen.getByText(ERROR_COPY.serverError.detail)).toBeDefined();
+      expect(screen.getByText(enUS.guestApiError.serverError)).toBeDefined();
     });
     // Neither the server's 500 detail nor the raw request line reaches the guest.
     expect(screen.queryByText("Server error")).toBeNull();

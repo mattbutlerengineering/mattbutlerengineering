@@ -24,6 +24,7 @@ import { useDelayedLoading } from "../../hooks/useDelayedLoading.js";
 import { useVenueFormat } from "../../hooks/useVenueFormat.js";
 import { describeApiError } from "../../lib/describe-api-error.js";
 import { ErrorRetryBanner } from "../ErrorRetryBanner.js";
+import { hasExpired } from "../../lib/has-expired.js";
 import styles from "./AccessTokensCard.module.css";
 
 const EXPIRY_DAYS = ["30", "90", "365", "never"] as const;
@@ -70,7 +71,12 @@ function TokenRow({ token, onRevoke }: TokenRowProps) {
             : t("settings.accessTokens.neverUsed")}
           {" · "}
           {token.expiresAt
-            ? t("settings.accessTokens.expires", { date: date(token.expiresAt) })
+            ? t(
+                hasExpired(token.expiresAt)
+                  ? "settings.accessTokens.expired"
+                  : "settings.accessTokens.expires",
+                { date: date(token.expiresAt) }
+              )
             : t("settings.accessTokens.neverExpires")}
         </Text>
       </div>

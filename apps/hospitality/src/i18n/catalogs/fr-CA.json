@@ -1067,6 +1067,7 @@
     "welcomeNamed": "Bon retour, {{name}}",
     "loadFailed": "Impossible de charger le tableau de bord.",
     "lapsingLoadFailed": "Impossible de charger les clients inactifs.",
+    "depositsLoadFailed": "Impossible de charger les dépôts.",
     "winBackFailed": "Impossible d’envoyer l’invitation de retour.",
     "winBackUnconfirmed": "Impossible de confirmer l’invitation de retour.",
     "winBackUnconfirmedDetail": "Elle a pu atteindre le client, ou non. Si c’est le cas, un nouvel envoi est bloqué pendant une semaine.",
@@ -1436,6 +1437,19 @@
   "errorBanner": {
     "retry": "Réessayer",
     "showDetails": "Afficher les détails"
+  },
+  "guestApiError": {
+    "network": "Connexion impossible. Vérifiez votre connexion Internet, puis réessayez.",
+    "timeout": "L’opération a pris trop de temps. Réessayez.",
+    "serverError": "Une erreur s’est produite de notre côté. Réessayez dans un instant.",
+    "rateLimited": "Trop de tentatives à la fois. Attendez une minute, puis réessayez.",
+    "conflict": "Quelqu’un vous a devancé. Choisissez une autre heure.",
+    "validationError": "Le formulaire contient une erreur. Vérifiez vos informations, puis réessayez.",
+    "badRequest": "Le formulaire contient une erreur. Vérifiez vos informations, puis réessayez.",
+    "unauthorized": "Cette page a expiré. Rechargez-la, puis réessayez.",
+    "forbidden": "Cette opération n’est pas possible en ligne. Communiquez avec l’établissement pour obtenir de l’aide.",
+    "notFound": "Introuvable. L’élément a peut-être été annulé ou modifié. Communiquez avec l’établissement pour obtenir de l’aide.",
+    "unknown": "Une erreur s’est produite. Réessayez et, si le problème persiste, communiquez avec l’établissement."
   },
   "apiError": {
     "network": "Impossible de joindre le service de réservations. Vérifiez la connexion de l'établissement, puis réessayez.",
@@ -2105,6 +2119,7 @@
       "joinOpenNow": "Bonne nouvelle : une table est libre à cette heure. Revenez en arrière et choisissez l’heure pour la réserver.",
       "joinRefused": "Vous ne pouvez plus rejoindre la liste d’attente pour cette heure. Revenez en arrière et choisissez une autre heure.",
       "offerExpired": "Cette offre a expiré. Vous pouvez encore réserver une autre heure.",
+      "offerAlreadyClaimed": "Vous avez déjà réclamé cette table. Terminez la réservation sur l’appareil utilisé pour la réclamer. Si c’est déjà fait, tout est en ordre. Si le temps est écoulé, réservez de nouveau depuis la page de réservation.",
       "offerGone": "Cette table n’est plus disponible. Vous pouvez encore réserver une autre heure.",
       "offerGoneKeptPlace": "Quelqu’un d’autre a réservé cette table avant vous. Vous êtes toujours sur la liste d’attente, et nous vous enverrons un texto si une autre se libère à cette heure.",
       "claimFailedTitle": "Offre indisponible",
@@ -2329,6 +2344,8 @@
     "expiredDescription": "Les liens de réservation cessent de fonctionner après un certain temps. Communiquez avec le restaurant, qui vous aidera avec votre réservation.",
     "invalidHeading": "Ce lien ne peut pas être utilisé",
     "invalidDescription": "Il a peut-être déjà été utilisé ou copié de façon incomplète. Ouvrez le lien de votre plus récent courriel de confirmation, ou communiquez avec le restaurant.",
+    "staleTitle": "Impossible d’actualiser votre réservation",
+    "staleBody": "Certains détails ci-dessous ne sont peut-être plus à jour. Vérifiez votre connexion et réessayez.",
     "errorHeading": "Une erreur s'est produite",
     "errorDescription": "Nous n'avons pas pu charger votre réservation. Vérifiez votre connexion et réessayez.",
     "fallbackTitle": "Votre réservation",
@@ -2361,6 +2378,8 @@
     "call": "Appeler {{venue}}",
     "cancel": "Annuler la réservation",
     "cancelled": "Cette réservation a été annulée.",
+    "over": "Cette réservation est terminée.",
+    "bookAgain": "Réserver à nouveau",
     "change": {
       "title": "Modifier votre réservation",
       "cancel": "Annuler",
@@ -2489,6 +2508,7 @@
         "lastUsed": "Dernière utilisation {{date}}",
         "neverUsed": "Jamais utilisé",
         "expires": "Expire le {{date}}",
+        "expired": "Expirée le {{date}}",
         "neverExpires": "Aucune expiration",
         "revoke": "Révoquer",
         "revokeNamed": "Révoquer {{label}}",
@@ -3047,7 +3067,9 @@
       "failed": "Impossible d’annuler cette modification. Réessayez.",
       "expired": "Le délai pour annuler cette modification est expiré.",
       "alreadyUndone": "Cette modification a déjà été annulée.",
-      "notUndoable": "Cette modification ne peut pas être annulée depuis le clavardage."
+      "notUndoable": "Cette modification ne peut pas être annulée depuis le clavardage.",
+      "changedSince": "Quelqu'un l'a modifié depuis, on ne peut donc pas annuler. Vérifiez son état actuel.",
+      "guestsTold": "Les clients ont déjà été avertis, on ne peut donc pas annuler. Pour revenir en arrière, faites une nouvelle modification et avertissez-les."
     },
     "presence": {
       "working": "L’agent travaille",
@@ -5653,14 +5675,6 @@
       "title": "Apparence",
       "description": "Contrôlez l'apparence de l'application."
     },
-    "notifications": {
-      "title": "Notifications",
-      "description": "Choisissez les mises à jour que vous souhaitez recevoir.",
-      "email": "Notifications par courriel",
-      "emailHint": "Recevez les mises à jour et alertes importantes par courriel",
-      "marketing": "Courriels promotionnels",
-      "marketingHint": "Recevez des nouvelles, des mises à jour et du contenu promotionnel"
-    },
     "venue": {
       "title": "Établissement",
       "description": "Gérez les jours et les heures où votre établissement accepte les réservations."
@@ -5829,6 +5843,7 @@
       "lastUsed": "Dernière utilisation : {{date}}",
       "neverUsed": "Jamais utilisé",
       "expires": "Expire le {{date}}",
+      "expired": "Expiré le {{date}}",
       "neverExpires": "N'expire jamais",
       "revoke": "Révoquer",
       "revokeNamed": "Révoquer {{name}}",

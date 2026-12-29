@@ -87,6 +87,26 @@ describe("useChatUndo (#12940)", () => {
     expect(invalidateSpy).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ["superseded", "Someone has changed this since, so it can't be undone. Check it as it is now."],
+    [
+      "guests-notified",
+      "Guests were already told, so this can't be undone. To change it back, make a new change and tell them.",
+    ],
+    [undefined, "This change can't be undone from chat."],
+  ])("says why the change can't be undone: %s (#14652)", async (code, message) => {
+    mockPost.mockRejectedValueOnce(
+      new ApiClientError(
+        { type: "/errors/not-undoable", title: "Not Undoable", status: 409, detail: "x", code },
+        "POST",
+        "/api/gen/agent/undo"
+      )
+    );
+    registerChatUndoToken("act-old", { undoToken: "undo_1", venueId: "v1" });
+
+    await expect(setup().onUndo("act-old")).rejects.toThrow(message);
+  });
+
   it("rejects with a localized message when no undoToken is registered for the actionId", async () => {
     const { onUndo } = setup();
 

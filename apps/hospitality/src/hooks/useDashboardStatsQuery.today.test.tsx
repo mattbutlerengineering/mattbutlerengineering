@@ -116,3 +116,35 @@ describe("useDashboardStatsQuery venue gating", () => {
     await waitFor(() => expect(result.current.isLoading).toBe(false));
   });
 });
+
+describe("useDashboardStatsQuery with a read that failed (#14663)", () => {
+  beforeEach(() => {
+    venueState.selectedVenueId = "venue-1";
+    list.mockResolvedValue({ data: [] });
+    waitlistList.mockRejectedValue(new Error("offline"));
+    listByVenueAndDate.mockRejectedValue(new Error("offline"));
+  });
+  afterEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("leaves those figures unknown and says which reads failed", async () => {
+    const { result } = renderHook(() => useDashboardStatsQuery(), { wrapper });
+    await waitFor(() => expect(result.current.failedReads).toHaveLength(2));
+
+    expect(result.current.error).toBeNull();
+    expect(result.current.failedReads.map((r) => r.read)).toEqual(["waitlist", "deposits"]);
+    expect(result.current.stats).toMatchObject({
+      totalReservations: 0,
+      waitlistCount: null,
+      longestWaitMinutes: null,
+      depositAtRiskCount: null,
+      noShowExposureCents: null,
+    });
+
+    waitlistList.mockResolvedValue([]);
+    result.current.failedReads[0]!.retry();
+    await waitFor(() => expect(result.current.stats.waitlistCount).toBe(0));
+    expect(result.current.failedReads.map((r) => r.read)).toEqual(["deposits"]);
+  });
+});

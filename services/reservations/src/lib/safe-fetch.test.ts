@@ -51,6 +51,11 @@ async function code(p: Promise<unknown>): Promise<string> {
   return "no-error";
 }
 
+// The slow versions took 2 s to over a minute on these inputs, the fast one under 0.6 s. CI runs
+// this with coverage on a shared machine, where the fast one has taken 2.7 s.
+const QUICK_MS = process.env.CI ? 10_000 : 1500;
+const QUICK_TIMEOUT_MS = 60_000;
+
 describe("safeFetchPage", () => {
   it("fetches a public https page", async () => {
     const d = deps(PUB, { "https://example.com/": res(200, "<html>hi</html>") });
@@ -272,8 +277,9 @@ describe("safeFetchPage", () => {
       const page = res(200, `${text}<link ${text}>${full}`);
       const start = performance.now();
       await safeFetchPage("https://example.com/", deps(PUB, { "https://example.com/": page }));
-      expect(performance.now() - start).toBeLessThan(1500);
-    }
+      expect(performance.now() - start).toBeLessThan(QUICK_MS);
+    },
+    QUICK_TIMEOUT_MS
   );
 
   it("skips an oversized stylesheet", async () => {
