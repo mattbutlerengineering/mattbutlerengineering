@@ -295,7 +295,7 @@ function LiveFloorPlanEditorPage() {
         return;
       }
 
-      if ((e.metaKey || e.ctrlKey) && e.key === "s") {
+      if ((e.metaKey || e.ctrlKey) && !e.shiftKey && e.key.toLowerCase() === "s") {
         e.preventDefault();
         handleSave();
         return;

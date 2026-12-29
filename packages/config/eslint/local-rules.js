@@ -22,6 +22,29 @@ function errorAlertAttrs(node) {
 
 export default {
   rules: {
+    "no-case-sensitive-shortcut": {
+      meta: { type: "problem", schema: [] },
+      create(context) {
+        return {
+          "BinaryExpression[operator='===']"(node) {
+            const sides = [node.left, node.right];
+            const readsKey = sides.some(
+              (n) => n.type === "MemberExpression" && n.property.name === "key"
+            );
+            const letter = sides.some((n) => n.type === "Literal" && /^[a-z]$/.test(n.value));
+            if (!readsKey || !letter) return;
+            let condition = node;
+            while (condition.parent.type === "LogicalExpression") condition = condition.parent;
+            if (!/\b(metaKey|ctrlKey)\b/.test(context.sourceCode.getText(condition))) return;
+            context.report({
+              node,
+              message:
+                "Caps Lock upper-cases event.key, so this shortcut stops working. Compare event.key.toLowerCase().",
+            });
+          },
+        };
+      },
+    },
     "no-tailwind-classes": {
       meta: {
         type: "problem",
