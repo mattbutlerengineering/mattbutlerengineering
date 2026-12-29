@@ -140,11 +140,26 @@ export function MenuItemRow({
           {t("menus.editor.soldOut")}
         </Badge>
       )}
-      <Toggle
-        label={t("menus.editor.soldOutAria", { name: item.name })}
-        checked={soldOut}
-        onCheckedChange={(next) => onToggleSoldOut(item, next)}
-      />
+      {/* The switch would publish a hidden dish either way, so it is left out (#14824). */}
+      {item.status === "HIDDEN" ? (
+        <>
+          <Badge size="sm">{t("menus.editor.hidden")}</Badge>
+          <Button
+            variant="secondary"
+            size="sm"
+            aria-label={t("menus.editor.showAria", { name: item.name })}
+            onClick={() => onToggleSoldOut(item, false)}
+          >
+            {t("menus.editor.show")}
+          </Button>
+        </>
+      ) : (
+        <Toggle
+          label={t("menus.editor.soldOutAria", { name: item.name })}
+          checked={soldOut}
+          onCheckedChange={(next) => onToggleSoldOut(item, next)}
+        />
+      )}
       <div className={styles.actions}>
         <IconButton
           icon={

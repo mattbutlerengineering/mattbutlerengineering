@@ -154,6 +154,31 @@ describe("MenuEditor", () => {
     );
   });
 
+  it("no longer says the dish is sold out once the request failed", async () => {
+    api.updateItem.mockRejectedValue(new Error("boom"));
+    renderEditor();
+
+    fireEvent.click(await screen.findByRole("switch", { name: "Soup sold out" }));
+
+    await screen.findByRole("alert");
+    expect(screen.getByRole("status")).toBeEmptyDOMElement();
+  });
+
+  it("says a dish is hidden, and publishes it only when asked to show it", async () => {
+    const [starters, mains] = menu.sections;
+    const items = [item("i1", "Soup", 850, "HIDDEN")];
+    api.getById.mockResolvedValue({ ...menu, sections: [{ ...starters, items }, mains] });
+    renderEditor();
+
+    expect(await screen.findByText("Hidden from guests")).toBeVisible();
+    expect(screen.queryByRole("switch", { name: "Soup sold out" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Show to guests: Soup" }));
+
+    await waitFor(() =>
+      expect(api.updateItem).toHaveBeenCalledWith("v1", "m1", "s1", "i1", { status: "AVAILABLE" })
+    );
+  });
+
   it("reorders dishes with the move buttons (keyboard path)", async () => {
     renderEditor();
 
