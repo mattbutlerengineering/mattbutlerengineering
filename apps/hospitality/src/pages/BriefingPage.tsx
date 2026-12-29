@@ -361,9 +361,13 @@ export function BriefingPage() {
         />
       )}
 
-      {loaded && displayEntries.length > 0 && filtered.length === 0 && timeSlot !== "all" && (
-        <EmptyState size="sm" variant="flat" heading={t(`briefing.noSeatings.${timeSlot}`)} />
-      )}
+      {loaded &&
+        !queryError &&
+        displayEntries.length > 0 &&
+        filtered.length === 0 &&
+        timeSlot !== "all" && (
+          <EmptyState size="sm" variant="flat" heading={t(`briefing.noSeatings.${timeSlot}`)} />
+        )}
 
       {loaded && filtered.length > 0 && (
         <div className={styles.cards}>

@@ -778,6 +778,16 @@ describe("BriefingPage", () => {
       expect(screen.queryByTestId("empty-state")).toBeNull();
     });
 
+    it("says nothing about an empty segment while its refresh is failing (#14877)", () => {
+      mockBriefing({ data: [makeEntry({ startTime: atLocal("19:00") })], error: serverError() });
+
+      renderPage();
+      fireEvent.click(screen.getByTestId("segment-early"));
+
+      expect(screen.queryByText("Jane Doe")).toBeNull();
+      expect(screen.queryByTestId("empty-state")).toBeNull();
+    });
+
     it("Retry calls useBriefing's refetch and, once it resolves, speaks one sentence", async () => {
       const failed = mockBriefing({ data: undefined, error: serverError() });
 

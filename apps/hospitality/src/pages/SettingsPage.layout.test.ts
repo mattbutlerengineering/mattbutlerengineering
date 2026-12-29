@@ -8,13 +8,16 @@ import { resolve } from "node:path";
  * on at a 768px viewport overflows the Theme select's card (#11240).
  */
 const css = readFileSync(resolve(process.cwd(), "src/pages/SettingsPage.module.css"), "utf8");
-const twoColumnBreakpoint = (): number =>
-  Number(
-    /@media\s*\(min-width:\s*(\d+)px\)\s*\{\s*\.layout\s*\{[^}]*flex-wrap:\s*wrap/.exec(css)?.[1]
+/** Every window width at which `.layout` leaves its single column. */
+const layoutBreakpoints = (): number[] =>
+  [...css.matchAll(/@media\s*\(min-width:\s*(\d+)px\)\s*\{\s*\.layout\s*\{/g)].map((match) =>
+    Number(match[1])
   );
 
 describe("SettingsPage two-column layout", () => {
   it("waits for a viewport wide enough to fit the dashboard sidebar plus both columns", () => {
-    expect(twoColumnBreakpoint()).toBeGreaterThanOrEqual(1025);
+    expect(css).toMatch(/^\.layout\s*\{[^}]*grid-template-columns:\s*1fr;/m);
+    expect(layoutBreakpoints()).not.toHaveLength(0);
+    expect(Math.min(...layoutBreakpoints())).toBeGreaterThanOrEqual(1025);
   });
 });
