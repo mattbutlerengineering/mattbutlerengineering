@@ -38,7 +38,7 @@ function toUpdate(table: Table | undefined, tableId: string, x: number, y: numbe
 
 /**
  * Owns draft vs. server floor-plan state: layered moves, dirty tracking,
- * save with rollback. A refetch never wipes unsaved moves, and moves made
+ * save that keeps its moves when it fails. A refetch never wipes unsaved moves, and moves made
  * during an in-flight save survive its resolution.
  */
 export function useFloorPlanDraft({ serverTables, persist }: UseFloorPlanDraftOptions) {

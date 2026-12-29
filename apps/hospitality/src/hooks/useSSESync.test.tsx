@@ -347,6 +347,28 @@ describe("useSSESync — disconnect → reconnect with backoff", () => {
 });
 
 describe("useSSEEventFeed — event feed via context", () => {
+  it("shows only the selected venue's events after a venue switch (#14881)", () => {
+    const { result, rerender } = renderHook(
+      () => ({ feed: useSSEEventFeed(), sync: useSSESync() }),
+      { wrapper: makeWrapper() }
+    );
+    const tableUpdated = (venueId: string) => ({
+      type: "table:updated",
+      venueId,
+      timestamp: "2026-01-01T00:00:00Z",
+      data: { id: "t1" },
+    });
+    act(() => simulateEvent("table:updated", tableUpdated("v1")));
+    expect(result.current.feed).toHaveLength(1);
+
+    vi.mocked(useVenue).mockReturnValue({ selectedVenueId: "v2" } as never);
+    rerender();
+    expect(result.current.feed).toHaveLength(0);
+
+    act(() => simulateEvent("table:updated", tableUpdated("v2")));
+    expect(result.current.feed.map((event) => event.venueId)).toEqual(["v2"]);
+  });
+
   it("receives broadcasted events", async () => {
     // Render both useSSESync (creates the connection) and useSSEEventFeed together
     const { result } = renderHook(() => ({ feed: useSSEEventFeed(), sync: useSSESync() }), {
@@ -608,6 +630,70 @@ describe("useTableStatuses — cumulative per-table status via context", () => {
     });
 
     expect(result.current.tableStatuses.statuses.size).toBe(0);
+  });
+});
+
+describe("useTableStatuses — a snapshot that fails while connected (#14880)", () => {
+  function renderStatuses() {
+    return renderHook(() => ({ tableStatuses: useTableStatuses(), sync: useSSESync() }), {
+      wrapper: makeWrapper(),
+    });
+  }
+
+  async function advance(ms: number): Promise<void> {
+    await act(async () => {
+      vi.advanceTimersByTime(ms);
+      await flushMicrotasks();
+    });
+  }
+
+  it("asks again until the snapshot lands, without waiting for the stream to drop", async () => {
+    mockGetStatuses
+      .mockRejectedValueOnce(new Error("unavailable"))
+      .mockRejectedValueOnce(new Error("unavailable"))
+      .mockResolvedValueOnce([{ tableId: "t1", status: "seated" }]);
+    const { result } = renderStatuses();
+    await act(async () => {
+      await simulateOpen();
+      await flushMicrotasks();
+    });
+    expect(result.current.tableStatuses.isStale).toBe(true);
+
+    await advance(5_000);
+    expect(mockGetStatuses).toHaveBeenCalledTimes(2);
+    await advance(10_000);
+
+    expect(result.current.tableStatuses.isStale).toBe(false);
+    expect(result.current.tableStatuses.statuses.get("t1")).toBe("seated");
+    await advance(120_000);
+    expect(mockGetStatuses).toHaveBeenCalledTimes(3);
+  });
+
+  it("does not repeat a refusal", async () => {
+    mockGetStatuses.mockRejectedValue(Object.assign(new Error("forbidden"), { statusCode: 403 }));
+    renderStatuses();
+    await act(async () => {
+      await simulateOpen();
+      await flushMicrotasks();
+    });
+
+    await advance(60_000);
+
+    expect(mockGetStatuses).toHaveBeenCalledTimes(1);
+  });
+
+  it("stops asking once the stream drops", async () => {
+    mockGetStatuses.mockRejectedValue(new Error("unavailable"));
+    renderStatuses();
+    await act(async () => {
+      await simulateOpen();
+      await flushMicrotasks();
+    });
+    act(() => simulateError());
+
+    await advance(60_000);
+
+    expect(mockGetStatuses).toHaveBeenCalledTimes(1);
   });
 });
 

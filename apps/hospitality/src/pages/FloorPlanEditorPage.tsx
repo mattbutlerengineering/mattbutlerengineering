@@ -160,11 +160,18 @@ function LiveFloorPlanEditorPage() {
 
   const floorPlanId = floorPlan?.id;
   const persist = useCallback(
-    (positions: PositionUpdate[]) => {
-      if (!floorPlanId) return Promise.reject(new Error(t("floorPlan.editor.notLoaded")));
-      return bulkUpdateMutation.mutateAsync({ floorPlanId, positions });
+    async (positions: PositionUpdate[]) => {
+      if (!floorPlanId) throw new Error(t("floorPlan.editor.notLoaded"));
+      try {
+        await bulkUpdateMutation.mutateAsync({ floorPlanId, positions });
+      } catch (err) {
+        // Someone deleted one of these tables, and one missing table refuses the whole save. Read
+        // the plan again so its move is dropped and a retry sends the rest (#14884).
+        if (isNotFound(err)) refetch();
+        throw err;
+      }
     },
-    [bulkUpdateMutation, floorPlanId, t]
+    [bulkUpdateMutation, floorPlanId, refetch, t]
   );
 
   const {
