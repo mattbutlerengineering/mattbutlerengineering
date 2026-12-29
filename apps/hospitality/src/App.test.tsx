@@ -13,6 +13,7 @@ import { useAuth, useAuthGate } from "@mbe/auth/react";
 import type { AuthGate } from "@mbe/auth/react";
 import { describeAuthError } from "./lib/describe-auth-error.js";
 import { App } from "./App.js";
+import { clearOfflineCache } from "./lib/offline-cache.js";
 import { currentHostConfig } from "./lib/host-brand.js";
 import type * as HostBrand from "./lib/host-brand.js";
 import React from "react";
@@ -55,6 +56,10 @@ vi.mock("./components/showcase/ShowcaseLanding.js", () => ({
       <button onClick={() => onSkyChange?.("dark")}>night falls</button>
     </div>
   ),
+}));
+
+vi.mock("./lib/offline-cache.js", () => ({
+  clearOfflineCache: vi.fn(() => Promise.resolve()),
 }));
 
 vi.mock("./lib/host-brand.js", async (importOriginal) => {
@@ -479,5 +484,28 @@ describe("kept chats", () => {
     render(<RouterProvider router={router} />);
 
     expect(sessionStorage.getItem("mbe-hospitality-chat:user:venue")).toBeNull();
+  });
+});
+
+describe("reservations kept for offline use (#14661)", () => {
+  const renderSignedOut = (afterSignOut: boolean) => {
+    vi.mocked(useAuth).mockReturnValue(authState());
+    vi.mocked(useAuthGate).mockReturnValue({ phase: "signed-out", afterSignOut });
+    const router = createMemoryRouter([{ path: "/callback", element: <App /> }], {
+      initialEntries: ["/callback"],
+    });
+    render(<RouterProvider router={router} />);
+  };
+
+  it("are cleared once staff have signed out", async () => {
+    renderSignedOut(true);
+    await waitFor(() => expect(clearOfflineCache).toHaveBeenCalledTimes(1));
+  });
+
+  it("are left alone for a visitor who never signed in", async () => {
+    renderSignedOut(false);
+    await expect(
+      vi.waitFor(() => expect(clearOfflineCache).toHaveBeenCalled(), { timeout: 100 })
+    ).rejects.toThrow();
   });
 });

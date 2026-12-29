@@ -105,3 +105,60 @@ describe("SessionLifecycleProvider", () => {
     expect(screen.getByTestId("expired")).toHaveTextContent("false");
   });
 });
+
+describe("SessionLifecycleProvider when another tab signs out (#14661)", () => {
+  const KEY = "oidc.user:https://test.auth0.com:client-abc";
+  const removeUser = vi.fn().mockResolvedValue(undefined);
+
+  /** What this tab hears when another one removes `key`. */
+  const removedElsewhere = (key: string | null) =>
+    act(() => {
+      window.dispatchEvent(
+        new StorageEvent("storage", { key, newValue: null, storageArea: window.localStorage })
+      );
+    });
+
+  beforeEach(() => {
+    window.localStorage.clear();
+    removeUser.mockClear();
+    mockUseAuth.mockReturnValue({
+      events: makeEvents(),
+      settings: { authority: "https://test.auth0.com", client_id: "client-abc" },
+      user: { access_token: "t" },
+      removeUser,
+    });
+  });
+
+  it("signs this tab out when the stored user is removed", () => {
+    render(<SessionLifecycleProvider>{null}</SessionLifecycleProvider>);
+    removedElsewhere(KEY);
+    expect(removeUser).toHaveBeenCalledTimes(1);
+  });
+
+  it("signs this tab out when all storage is cleared", () => {
+    render(<SessionLifecycleProvider>{null}</SessionLifecycleProvider>);
+    removedElsewhere(null);
+    expect(removeUser).toHaveBeenCalledTimes(1);
+  });
+
+  it("ignores other keys", () => {
+    render(<SessionLifecycleProvider>{null}</SessionLifecycleProvider>);
+    removedElsewhere("oidc.user:https://test.auth0.com:other-app");
+    removedElsewhere("theme");
+    expect(removeUser).not.toHaveBeenCalled();
+  });
+
+  it("leaves a new sign-in alone when the news of the sign-out arrives late", () => {
+    render(<SessionLifecycleProvider>{null}</SessionLifecycleProvider>);
+    window.localStorage.setItem(KEY, "{}");
+    removedElsewhere(KEY);
+    expect(removeUser).not.toHaveBeenCalled();
+  });
+
+  it("stops listening on unmount", () => {
+    const { unmount } = render(<SessionLifecycleProvider>{null}</SessionLifecycleProvider>);
+    unmount();
+    removedElsewhere(KEY);
+    expect(removeUser).not.toHaveBeenCalled();
+  });
+});

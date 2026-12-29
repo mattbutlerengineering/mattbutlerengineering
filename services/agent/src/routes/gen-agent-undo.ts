@@ -103,7 +103,12 @@ const CLOSED_STATUSES: ReadonlySet<string> = new Set(["CANCELLED", "NO_SHOW", "C
 /** True when someone changed the same thing after the write this snapshot would undo (#14652). */
 async function changedSince(api: ApiClient, snapshot: UndoSnapshot): Promise<boolean> {
   if (snapshot.kind === "table_status") {
-    return (await api.tables.get(snapshot.tableId)).status !== snapshot.newStatus;
+    const table = await api.tables.get(snapshot.tableId);
+    // Any later write counts: cleared and reseated, it reads the same status (#14658).
+    return (
+      table.status !== snapshot.newStatus ||
+      (snapshot.writtenAt !== undefined && table.updatedAt !== snapshot.writtenAt)
+    );
   }
   const current: Readonly<Record<string, unknown>> = {
     ...(await api.reservations.get(snapshot.reservationId)),

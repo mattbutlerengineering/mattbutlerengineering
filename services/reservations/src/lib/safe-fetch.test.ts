@@ -51,9 +51,9 @@ async function code(p: Promise<unknown>): Promise<string> {
   return "no-error";
 }
 
-// The slow versions took minutes on these inputs. The limit is wide because CI runs this with
-// coverage on a shared machine, where the fast version has taken 2.7 s.
-const QUICK_MS = 10_000;
+// The slow versions took 2 s to over a minute on these inputs, the fast one under 0.6 s. CI runs
+// this with coverage on a shared machine, where the fast one has taken 2.7 s.
+const QUICK_MS = process.env.CI ? 10_000 : 1500;
 const QUICK_TIMEOUT_MS = 60_000;
 
 describe("safeFetchPage", () => {
