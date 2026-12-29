@@ -79,6 +79,9 @@ vi.mock("../components/floor-plan/WallsPanel.js", () => ({
       >
         Stub add wall
       </button>
+      <button type="button" onClick={() => onChange(walls.slice(0, -1))}>
+        Stub remove last wall
+      </button>
     </div>
   ),
 }));
@@ -855,6 +858,33 @@ describe("FloorPlanEditorPage", () => {
 
         await waitFor(() => expect(wallCount()).toBe("4"));
         expect(screen.getByText("Saved")).toBeDefined();
+      });
+
+      it("follows a colleague's walls after an edit that was put back by hand", async () => {
+        const queryClient = await openAndAddWall();
+        fireEvent.click(screen.getByText("Stub remove last wall"));
+        expect(wallCount()).toBe("1");
+
+        mockGetById.mockResolvedValue(planWith(wall("a"), wall("c"), wall("d")));
+        await act(() => queryClient.invalidateQueries());
+
+        await waitFor(() => expect(wallCount()).toBe("3"));
+        expect(screen.getByText("Saved")).toBeDefined();
+      });
+
+      it("keeps a wall removed again while the save was on its way", async () => {
+        await openAndAddWall();
+        let finish = (_plan: unknown) => {};
+        mockUpdate.mockReturnValue(new Promise((resolve) => (finish = resolve)));
+        mockGetById.mockReturnValue(new Promise(() => {}));
+        fireEvent.click(screen.getByText("Save Changes"));
+        await waitFor(() => expect(mockUpdate).toHaveBeenCalledTimes(1));
+        fireEvent.click(screen.getByText("Stub remove last wall"));
+
+        await act(async () => finish(FLOOR_PLAN));
+
+        await waitFor(() => expect(screen.getByText("Save Changes")).toBeDefined());
+        expect(wallCount()).toBe("1");
       });
 
       it("keeps the saved walls on screen while the plan is read again", async () => {
