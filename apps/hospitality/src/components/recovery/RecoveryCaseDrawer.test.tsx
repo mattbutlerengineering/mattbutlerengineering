@@ -272,6 +272,28 @@ describe("RecoveryCaseDrawer", () => {
     expect(onClose).not.toHaveBeenCalled();
   });
 
+  it("stays open while a save runs, so a failure is never lost (#14972)", async () => {
+    let fail: (reason: Error) => void = () => {};
+    api.update.mockImplementation(() => new Promise((_resolve, reject) => (fail = reject)));
+    const user = userEvent.setup();
+    const onClose = renderDrawer();
+    const resolve = screen.getByRole("button", { name: "Mark resolved" });
+    await user.click(resolve);
+    expect(resolve).toHaveAttribute("aria-disabled", "true");
+    expect(resolve).toHaveFocus();
+
+    await user.click(resolve);
+    await user.click(screen.getByRole("button", { name: "Dismiss" }));
+    await user.keyboard("{Escape}");
+    expect(api.update).toHaveBeenCalledTimes(1);
+    expect(onClose).not.toHaveBeenCalled();
+
+    await act(async () => fail(new Error("boom")));
+    expect(screen.getByRole("alert")).toBeInTheDocument();
+    await user.keyboard("{Escape}");
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
   it("stays mounted through its close transition instead of vanishing instantly", async () => {
     const user = userEvent.setup();
     const queryClient = new QueryClient({ defaultOptions: { mutations: { retry: false } } });
