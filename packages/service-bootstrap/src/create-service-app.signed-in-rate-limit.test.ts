@@ -58,6 +58,17 @@ describe("the global rate limit for signed-in people", () => {
     expect((await get("manager")).statusCode).toBe(200);
   });
 
+  it("does not let a forged address use up a person's allowance", async () => {
+    for (let i = 0; i < 101; i += 1) {
+      await app.inject({
+        url: "/thing",
+        headers: { "x-forwarded-for": "user:auth0|host" },
+      });
+    }
+
+    expect((await get("host")).headers["x-ratelimit-remaining"]).toBe("599");
+  });
+
   it("counts a route's own limit per person too", async () => {
     const book = (name: string) =>
       app.inject({

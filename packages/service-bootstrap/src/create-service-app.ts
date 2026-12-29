@@ -300,8 +300,9 @@ export async function createServiceApp(
   // Every tablet in a restaurant shares one address, and one staff page makes up
   // to 25 requests, so a signed-in person is counted on their own (#14755). The
   // auth hook has verified the token before this limiter's route hook runs.
+  // The prefixes keep a forged X-Forwarded-For from naming a person.
   await fastify.register(rateLimit, {
-    keyGenerator: (req) => (req.user ? `user:${req.user.raw.sub}` : req.ip),
+    keyGenerator: (req) => (req.user ? `user:${req.user.raw.sub}` : `ip:${req.ip}`),
     max: (req) => (req.user ? SIGNED_IN_REQUESTS_PER_MINUTE : ANONYMOUS_REQUESTS_PER_MINUTE),
     timeWindow: "1 minute",
     onExceeded: (req) => {
