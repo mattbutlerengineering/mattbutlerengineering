@@ -40,6 +40,12 @@ describe("namesAllergen", () => {
     "sensitivity to gluten",
     "seafood",
     "frutos de mar",
+    "avenas",
+    "meros",
+    "lottes",
+    "tilapia",
+    "red snapper",
+    "pollock",
   ])("%j names an allergen", (text) => {
     expect(namesAllergen(text)).toBe(true);
   });
@@ -78,6 +84,7 @@ describe("namesAllergen", () => {
     "Marathon runners",
     "Georges is hosting",
     "un serveur avenant",
+    "Hakeem and Colin are regulars",
     "Sole guest tonight",
     "Seat at the bar",
     "Table by the grape vines",
