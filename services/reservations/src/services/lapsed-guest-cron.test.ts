@@ -1071,6 +1071,8 @@ describe("dispatchAutoWinBacksForVenue (#12879)", () => {
       ["3 AM", "2026-12-20T11:00:00Z", "2026-12-20T17:00:00Z"],
       ["8:59 AM", "2026-12-20T16:59:00Z", "2026-12-20T17:00:00Z"],
       ["8 PM", "2026-12-21T04:00:00Z", "2026-12-21T17:00:00Z"],
+      // Clocks go forward at 2 AM on March 14, so 9 AM comes an hour sooner.
+      ["8 PM before the clocks change", "2027-03-14T04:00:00Z", "2027-03-14T16:00:00Z"],
     ])("sends nothing at %s and names 9 AM as the next time", async (_label, at, next) => {
       const sendWinBack = vi.fn();
       const port = { smsEnabled: true, sendWinBack } as unknown as NotificationDispatcher;
