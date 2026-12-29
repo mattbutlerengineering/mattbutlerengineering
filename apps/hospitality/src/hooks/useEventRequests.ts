@@ -70,6 +70,8 @@ export const useEventRequestNewCount = createQueryHook<number, UseEventRequestNe
   fetcher: async (params, api) =>
     params?.venueId ? api.eventRequests.newCount(params.venueId) : 0,
   getEnabled: (params) => Boolean(params?.venueId),
+  // The badge is on every page and no live event says an inquiry came in (#14970).
+  refetchInterval: 5 * 60_000,
 });
 
 export interface UseEventPipelineParams {

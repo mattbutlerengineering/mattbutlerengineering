@@ -1,0 +1,58 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { act, renderHook } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import type { ReactNode } from "react";
+
+const read = vi.hoisted(() => vi.fn());
+vi.mock("./useApiClient.js", () => ({
+  useApiClient: () => ({
+    eventRequests: { newCount: read },
+    preServiceNudges: { get: read },
+    reservations: { getAutopilotProposals: read },
+  }),
+}));
+
+import { useAutopilotProposals } from "./useAutopilotProposals.js";
+import { useEventRequestNewCount } from "./useEventRequests.js";
+import { usePreServiceNudges } from "./usePreServiceNudges.js";
+
+const MINUTE = 60_000;
+
+describe("reads no live event covers (#14970)", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    read.mockReset();
+  });
+  afterEach(() => vi.useRealTimers());
+
+  it.each([
+    ["the new event request count", () => useEventRequestNewCount({ venueId: "v-1" }), 5, 3],
+    [
+      "the pre-service prompts",
+      () => usePreServiceNudges({ venueId: "v-1" }),
+      5,
+      { serviceKey: null, nudges: [], suppressedSignals: [] },
+    ],
+    [
+      "Autopilot's suggestions",
+      () => useAutopilotProposals({ venueId: "v-1", date: "2026-07-10" }),
+      1,
+      { date: "2026-07-10", venueId: "v-1", moves: [] },
+    ],
+  ] as const)("rereads %s while the app stays open", async (_what, useRead, minutes, answer) => {
+    read.mockResolvedValue(answer);
+    const client = new QueryClient();
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <QueryClientProvider client={client}>{children}</QueryClientProvider>
+    );
+    renderHook(() => useRead(), { wrapper });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    expect(read).toHaveBeenCalledTimes(1);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(minutes * MINUTE);
+    });
+    expect(read).toHaveBeenCalledTimes(2);
+  });
+});

@@ -20,4 +20,6 @@ export const useAutopilotProposals = createQueryHook<
     return api.reservations.getAutopilotProposals({ venueId: params.venueId, date: params.date });
   },
   getEnabled: (params) => Boolean(params?.venueId),
+  // A suggestion goes stale as soon as its booking changes (#14970).
+  refetchInterval: 60_000,
 });
