@@ -373,6 +373,18 @@ describe("listActivity", () => {
         createdAt: new Date("2026-12-25T22:00:00.000Z"),
         reservation: null,
       },
+      {
+        id: "rev-late-cancel",
+        reservationId: "res-2",
+        kind: "deposit_transition",
+        actorType: "staff",
+        actorId: "staff-1",
+        actedVia: null,
+        fromState: { depositStatus: "held" },
+        toState: { depositStatus: "partial_refunded" },
+        createdAt: new Date("2026-12-25T21:00:00.000Z"),
+        reservation: null,
+      },
     ]);
 
     const result = await listActivity({ venueId: "venue-a", userSub: "user-1", isAdmin: false });
@@ -381,6 +393,8 @@ describe("listActivity", () => {
       { fromStatus: "held", toStatus: "upgrade_fee_charged" },
       // A charge that failed is undone, not refunded (#14930).
       { fromStatus: "upgrade_fee_charged", toStatus: "held" },
+      // A late cancel that kept part of the deposit really did refund the rest.
+      { fromStatus: "held", toStatus: "partial_refunded" },
     ]);
   });
 
