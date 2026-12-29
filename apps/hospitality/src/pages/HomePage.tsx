@@ -28,6 +28,7 @@ import { useLostDemand } from "../hooks/useLostDemand.js";
 import { useBookingChannels } from "../hooks/useBookingChannels.js";
 import { useIsHost } from "../hooks/useIsManager.js";
 import { useNow } from "../hooks/useNow.js";
+import { useLiveAvailability } from "../hooks/useLiveAvailability.js";
 import { useStaffTonight } from "../hooks/useStaffTonight.js";
 import { useSSEStatus, useSSEEventFeed } from "../hooks/useSSESync.js";
 import { deriveVenueOpenState, openStateOnDay } from "../utils/venueOpenState.js";
@@ -41,6 +42,7 @@ const HOME_FEED_IGNORED_EVENTS = [
   "presence:changed",
   "waitlist:changed",
   "floor-plan:changed",
+  "availability:changed",
 ] as const;
 
 const WIN_BACK_REASON_STATUSES: ReadonlySet<number> = new Set([409, 424]);
@@ -225,6 +227,7 @@ export function HomePage() {
       })
     : null;
   const { summary: tonight } = useStaffTonight(selectedVenueId);
+  useLiveAvailability();
   const openState = openStateOnDay({
     weekly: weeklyState,
     day: tonight,

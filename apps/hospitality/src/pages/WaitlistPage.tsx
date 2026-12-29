@@ -32,6 +32,7 @@ import { useTables } from "../hooks/useTables.js";
 import { useSeatWaitlistEntry } from "../hooks/useSeatWaitlistEntry.js";
 import { useNow } from "../hooks/useNow.js";
 import { usePausedTableIds } from "../hooks/usePausedTableIds.js";
+import { useLiveAvailability } from "../hooks/useLiveAvailability.js";
 import { useStaffTonight } from "../hooks/useStaffTonight.js";
 import { useIsManager } from "../hooks/useIsManager.js";
 import { WaitlistClosedNotice } from "../components/waitlist/WaitlistClosedNotice.js";
@@ -578,6 +579,7 @@ export function WaitlistPage() {
   });
 
   const tonight = useStaffTonight(selectedVenueId);
+  useLiveAvailability();
   const pausedTableIds = usePausedTableIds(tonight, tables ?? NO_TABLES, useNow());
   const isManager = useIsManager();
   const closingBlock = tonight.serviceDate

@@ -81,7 +81,7 @@ export function ProposalAccept({
       else onSettled();
     } catch (err) {
       const status = err instanceof ApiClientError ? err.statusCode : 0;
-      if (status === 410) reloadOnly();
+      if (status === 410 || status === 404) reloadOnly();
       else if (status === 409) {
         setError({ detail: t("proposalPage.acceptConflict"), retryable: false, action: "accept" });
       } else setError(failureOf(err, t, "accept"));
@@ -104,7 +104,7 @@ export function ProposalAccept({
         reloadOnly();
       } catch (err) {
         const status = err instanceof ApiClientError ? err.statusCode : 0;
-        if (status === 410 || status === 409) reloadOnly();
+        if (status === 410 || status === 409 || status === 404) reloadOnly();
         else setError(failureOf(err, t, action));
       } finally {
         decliningRef.current = false;

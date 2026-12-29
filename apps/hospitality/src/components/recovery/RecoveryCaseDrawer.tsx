@@ -129,7 +129,15 @@ function Evidence({ recoveryCase }: { recoveryCase: RecoveryCase }) {
           <Text variant="body" color="primary">
             {t("recovery.drawer.depositState", {
               amount: formatCurrencyFromCents(deposit.amountCents, deposit.currency, fmt.locale),
-              status: depositStatusWord(deposit.status, t) ?? humanize(deposit.status),
+              status: deposit.upgradeFeeChargedCents
+                ? t("timeline.deposit.upgradeFeeCharged", {
+                    charged: formatCurrencyFromCents(
+                      deposit.upgradeFeeChargedCents,
+                      deposit.currency,
+                      fmt.locale
+                    ),
+                  })
+                : (depositStatusWord(deposit.status, t) ?? humanize(deposit.status)),
             })}
           </Text>
         </EvidenceSection>
@@ -192,6 +200,8 @@ function CaseDrawerBody({
 }: RecoveryCaseDrawerProps & { recoveryCase: RecoveryCase; onSettled: () => void }) {
   const { t } = useTranslation();
   const update = useUpdateRecoveryCase();
+  // Nothing leaves or changes the case until its save has ended (ADR-057 rule 4).
+  const pending = update.isPending || undefined;
   const [reply, setReply] = useState<string | null>(null);
   const [error, setError] = useState<ReturnType<typeof describeApiError> | null>(null);
 
@@ -212,6 +222,7 @@ function CaseDrawerBody({
     body: { status: RecoveryCaseStatus; resolutionNote?: string },
     closeAfter: boolean
   ) => {
+    if (pending) return;
     setError(null);
     try {
       await update.mutateAsync({ venueId, id: recoveryCase.id, body });
@@ -222,17 +233,23 @@ function CaseDrawerBody({
     }
   };
 
-  const pending = update.isPending;
   const previewing = reply !== null;
 
   const footer = previewing ? (
     <Stack direction="row" gap="sm" justify="end">
-      <Button variant="ghost" onClick={() => setReply(null)} disabled={pending}>
+      <Button
+        variant="ghost"
+        aria-disabled={pending}
+        onClick={() => {
+          if (!pending) setReply(null);
+        }}
+      >
         {t("recovery.drawer.back")}
       </Button>
       <Button
         variant="primary"
-        disabled={pending || reply.trim().length === 0}
+        disabled={reply.trim().length === 0}
+        aria-disabled={pending}
         onClick={() => void apply({ status: "DRAFTED", resolutionNote: reply }, false)}
       >
         {t("recovery.drawer.confirmDraft")}
@@ -242,22 +259,24 @@ function CaseDrawerBody({
     <Stack direction="row" gap="sm" justify="end" className={styles.footer}>
       <Button
         variant="ghost"
-        disabled={pending}
+        aria-disabled={pending}
         onClick={() => void apply({ status: "DISMISSED" }, true)}
       >
         {t("recovery.drawer.dismiss")}
       </Button>
       <Button
         variant="secondary"
-        disabled={pending}
+        aria-disabled={pending}
         onClick={() => void apply({ status: "RESOLVED" }, true)}
       >
         {t("recovery.drawer.resolve")}
       </Button>
       <Button
         variant="primary"
-        disabled={pending}
-        onClick={() => setReply(recoveryCase.resolutionNote ?? buildDraftReply(recoveryCase, t))}
+        aria-disabled={pending}
+        onClick={() => {
+          if (!pending) setReply(recoveryCase.resolutionNote ?? buildDraftReply(recoveryCase, t));
+        }}
       >
         {t("recovery.drawer.draftReply")}
       </Button>
@@ -267,7 +286,9 @@ function CaseDrawerBody({
   return (
     <Drawer
       open={open}
-      onClose={onClose}
+      onClose={() => {
+        if (!pending) onClose();
+      }}
       title={t("recovery.drawer.title")}
       side="right"
       footer={footer}
@@ -287,7 +308,7 @@ function CaseDrawerBody({
             rows={8}
             value={reply}
             onChange={(event) => setReply(event.target.value)}
-            disabled={pending}
+            readOnly={pending}
           />
         ) : (
           <Evidence recoveryCase={recoveryCase} />

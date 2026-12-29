@@ -345,6 +345,27 @@ describe("guest MCP write tools (#13693)", () => {
     });
   });
 
+  it("preview_and_hold has the assistant say a table upgrade fee is charged when the guest dines (#14805)", async () => {
+    const preview = async (upgradeFeeCents: number) => {
+      const createHold = client.createHold;
+      client.createHold = vi.fn(async (bearer, input) => {
+        const held = await createHold(bearer, input);
+        return held.ok ? { ...held, data: { ...held.data, upgradeFeeCents } } : held;
+      });
+      return parseResult(
+        await callTool(app, "preview_and_hold", {
+          date: "2026-12-30",
+          time: "2026-12-30T19:00:00.000Z",
+          partySize: 2,
+        })
+      );
+    };
+    const upgraded = await preview(1_500);
+    expect(upgraded.preview).toMatchObject({ upgradeFee: "15.00" });
+    expect(upgraded.next).toMatch(/upgradeFee is charged to their card when they dine/);
+    expect((await preview(0)).next).not.toMatch(/upgradeFee/);
+  });
+
   describe("booking times on the venue's clock (#14890)", () => {
     const LOCAL = { localTime: "08:00", localEndTime: "10:00" };
 

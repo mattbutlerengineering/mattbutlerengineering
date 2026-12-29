@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 const mocks = vi.hoisted(() => ({
@@ -14,7 +14,7 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock("../../contexts/VenueContext.js", () => ({
-  useVenue: () => ({ selectedVenueId: "v-1", selectedVenue: mocks.selectedVenue }),
+  useVenue: () => ({ selectedVenueId: mocks.selectedVenue.id, selectedVenue: mocks.selectedVenue }),
 }));
 
 vi.mock("../../hooks/useVenues.js", () => ({
@@ -127,5 +127,24 @@ describe("GuestBotSettingsCard (#12949)", () => {
       expect(screen.getByRole("alert")).toBeInTheDocument();
     });
     expect(mocks.toast).not.toHaveBeenCalled();
+  });
+
+  it("keeps a running save and its failure with the venue it was for (#14958)", async () => {
+    let failFirst: (error: Error) => void = () => {};
+    mocks.mutateAsync.mockReturnValueOnce(new Promise((_, reject) => (failFirst = reject)));
+    const user = userEvent.setup();
+    const { rerender } = render(<GuestBotSettingsCard />);
+    await user.click(screen.getByRole("switch", { name: "Enable Guest Concierge" }));
+
+    const first = mocks.selectedVenue;
+    mocks.selectedVenue = { ...first, id: "v-2" };
+    rerender(<GuestBotSettingsCard />);
+    expect(screen.getByRole("switch", { name: "Enable Guest Concierge" })).toBeEnabled();
+
+    await act(async () => failFirst(new Error("boom")));
+    expect(screen.queryByText(/Something went wrong/)).toBeNull();
+    mocks.selectedVenue = first;
+    rerender(<GuestBotSettingsCard />);
+    expect(screen.getByText(/Something went wrong/)).toBeInTheDocument();
   });
 });

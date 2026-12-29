@@ -111,7 +111,12 @@ describe("effectiveDepositPolicy", () => {
       serverRequiresDeposit: false,
       tableUpgradeFeeCents: 1500,
     });
-    expect(result).toMatchObject({ enabled: true, depositType: "flat", amountCents: 4000 });
+    expect(result).toMatchObject({
+      enabled: true,
+      depositType: "flat",
+      amountCents: 4000,
+      upgradeFeeCents: 1500,
+    });
   });
 
   it("folds a per_person deposit and flat table upgrade fee into one total flat amount (#12876)", () => {

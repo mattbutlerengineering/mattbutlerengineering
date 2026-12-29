@@ -684,6 +684,7 @@ export function BookingWidget({
               ? quoteDeposit(effectivePaymentConfig, data.partySize)
               : null
           }
+          upgradeFeeCents={effectivePaymentConfig?.upgradeFeeCents ?? null}
           depositCurrency={effectivePaymentConfig?.currency ?? null}
           cancellationPolicySummary={cancellationPolicySummary}
           onNewBooking={actions.resetFlow}

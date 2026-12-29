@@ -112,6 +112,12 @@ function DeadEndRescue({
   );
 }
 
+function isLinkOver(error: unknown): boolean {
+  return (
+    error instanceof ManageTokenError && (error.type === "expired" || error.type === "invalid")
+  );
+}
+
 /** Same guest locale scope as the booking page, so a choice made there carries here. */
 export function ManageReservationPage() {
   return (
@@ -150,8 +156,11 @@ function ManageReservationPageContent() {
         throw new ManageTokenError("Something went wrong", "error");
       }
     },
-    enabled: !!token,
+    // A link the server calls over stays over: a later read that fails in passing would hide that.
+    enabled: (query) => !!token && !isLinkOver(query.state.error),
     retry: false,
+    // Phones keep this page open for days, while the venue may move or cancel the booking.
+    refetchOnWindowFocus: true,
   });
 
   // A guest can be charged a late/no-show fee on self-service cancel (server:
@@ -345,11 +354,15 @@ function ManageReservationPageContent() {
   const formattedEnd = format.formatTime(reservation.endTime);
   const depositAmountLabel = deposit ? format.formatMoney(deposit.amountCents) : null;
   const depositStatusLabel = deposit
-    ? deposit.status === "partial_refunded" && deposit.refundAmountCents != null
-      ? t("manageReservation.deposit.status.partial_refundedWithAmount", {
-          refunded: format.formatMoney(deposit.refundAmountCents),
+    ? deposit.upgradeFeeChargedCents
+      ? t("manageReservation.deposit.status.upgradeFeeCharged", {
+          charged: format.formatMoney(deposit.upgradeFeeChargedCents),
         })
-      : t(`manageReservation.deposit.status.${deposit.status}`)
+      : deposit.status === "partial_refunded" && deposit.refundAmountCents != null
+        ? t("manageReservation.deposit.status.partial_refundedWithAmount", {
+            refunded: format.formatMoney(deposit.refundAmountCents),
+          })
+        : t(`manageReservation.deposit.status.${deposit.status}`)
     : null;
   const isOpen = CANCELLABLE_STATUSES.has(reservation.status);
   // Staff may not have closed the booking yet; the server refuses both actions past its end.

@@ -48,6 +48,7 @@ export const manageReservationRoutes: FastifyPluginAsync = async (fastify) => {
               amountCents: depositRecord.amountCents,
               currency: depositRecord.currency,
               refundAmountCents: depositRecord.refundAmountCents ?? null,
+              upgradeFeeChargedCents: depositRecord.upgradeFeeChargedCents ?? null,
             }
           : null;
         const loaded = await loadVenueCancellation(reservation, venueId);

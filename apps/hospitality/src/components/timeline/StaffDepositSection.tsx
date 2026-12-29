@@ -95,7 +95,15 @@ export function StaffDepositSection({
                 existingDeposit.currency,
                 fmt.locale
               ),
-              status: depositStatusWord(existingDeposit.status, t) ?? existingDeposit.status,
+              status: existingDeposit.upgradeFeeChargedCents
+                ? t("timeline.deposit.upgradeFeeCharged", {
+                    charged: formatCurrencyFromCents(
+                      existingDeposit.upgradeFeeChargedCents,
+                      existingDeposit.currency,
+                      fmt.locale
+                    ),
+                  })
+                : (depositStatusWord(existingDeposit.status, t) ?? existingDeposit.status),
             })}
           </Text>
         </div>

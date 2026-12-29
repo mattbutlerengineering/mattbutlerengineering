@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
 import { ApiClientError } from "@mbe/api-client";
 import type { FloorPlan, Table } from "@mbe/types";
+import { useLiveAvailability } from "../hooks/useLiveAvailability.js";
 import { HostStandPage } from "./HostStandPage.js";
 import { DINNER_CONFIG } from "../utils/dinner-config.fixture.js";
 import { useChatFocus } from "../hooks/useChatFocus.js";
@@ -67,6 +68,7 @@ vi.mock("../hooks/useTimeUpgrades.js", () => ({
   useVenueTimeUpgradeChanges: () => ({ data: [] }),
   useAcknowledgeTimeUpgradeFollowUp: () => ({ mutateAsync: vi.fn(), isPending: false }),
 }));
+vi.mock("../hooks/useLiveAvailability.js", () => ({ useLiveAvailability: vi.fn() }));
 vi.mock("../hooks/useStaffTonight.js", () => ({
   useStaffTonight: () => ({
     serviceDate: h.serviceDate.current,
@@ -217,6 +219,12 @@ const renderPage = () =>
   );
 
 describe("HostStandPage", () => {
+  it("keeps availability live while the page stays open (#14959)", () => {
+    vi.mocked(useLiveAvailability).mockClear();
+    renderPage();
+    expect(useLiveAvailability).toHaveBeenCalled();
+  });
+
   it("renders the read-only live plan, the clock and both lists", () => {
     renderPage();
     expect(screen.getByRole("heading", { level: 1, name: "Host stand" })).toBeTruthy();

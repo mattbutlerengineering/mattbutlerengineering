@@ -834,7 +834,7 @@
       "saveTableFailed": "Échec de l'enregistrement de la table.",
       "upgradeFee": "Frais de surclassement ({{currency}})",
       "upgradeFeePlaceholder": "0,00",
-      "upgradeFeeHint": "Frais facultatifs facturés lorsqu'un convive choisit cette table.",
+      "upgradeFeeHint": "Frais facultatifs ajoutés au dépôt lorsqu'un convive choisit cette table. Ils sont facturés lorsqu'il vient manger.",
       "minimumSpend": "Dépense minimale ({{currency}})",
       "minimumSpendPlaceholder": "0,00",
       "minimumSpendHint": "Dépense minimale facultative affichée avant la réservation.",
@@ -1323,6 +1323,7 @@
       "saving": "Enregistrement...",
       "statusLine": "{{amount}} — {{status}}",
       "refundedVia": "{{amount}} remboursés par Stripe",
+      "upgradeFeeCharged": "seuls les frais de surclassement de {{charged}} ont été facturés",
       "statuses": {
         "pending": "En attente",
         "held": "Autorisé",
@@ -1330,7 +1331,8 @@
         "refunded": "Libéré",
         "forfeited": "Confisqué",
         "partialRefunded": "Partiellement remboursé",
-        "uncollectable": "Irrécouvrable"
+        "uncollectable": "Irrécouvrable",
+        "upgradeFeeCharged": "Frais de surclassement facturés"
       }
     },
     "cancel": {
@@ -2082,8 +2084,12 @@
       "perPerson_other": "({{count}} convives × {{amount}})",
       "authorizeNotice": "Votre carte sera autorisée pour {{amount}}. Vous ne serez facturé (jusqu’à {{amount}}) qu’en cas d’annulation tardive ou de non-présentation. La retenue est libérée lorsque vous venez manger.",
       "authorizeNoticeNoFees": "Votre carte sera autorisée pour {{amount}} afin de garantir votre table. Cet établissement ne facture ni les annulations tardives ni les absences, et la retenue est libérée lorsque vous venez manger ou si vous annulez.",
+      "authorizeNoticeUpgrade": "Votre carte sera autorisée pour {{amount}}. Lorsque vous venez manger, les frais de surclassement de {{fee}} sont facturés et le reste de la retenue est libéré. En cas d’annulation tardive ou de non-présentation, vous pouvez être facturé jusqu’à {{amount}}.",
+      "authorizeNoticeUpgradeNoFees": "Votre carte sera autorisée pour {{amount}} afin de garantir votre table. Lorsque vous venez manger, les frais de surclassement de {{fee}} sont facturés et le reste de la retenue est libéré. Cet établissement ne facture ni les annulations tardives ni les absences.",
       "saveCardNotice": "Votre mode de paiement sera enregistré en toute sécurité. Vous ne serez facturé (jusqu’à {{amount}}) qu’en cas d’annulation tardive ou de non-présentation.",
       "saveCardNoticeNoFees": "Votre mode de paiement sera enregistré en toute sécurité afin de garantir votre table. Cet établissement ne facture ni les annulations tardives ni les absences.",
+      "saveCardNoticeUpgrade": "Votre mode de paiement sera enregistré en toute sécurité. Lorsque vous venez manger, les frais de surclassement de {{fee}} y sont facturés. En cas d’annulation tardive ou de non-présentation, vous pouvez être facturé jusqu’à {{amount}}.",
+      "saveCardNoticeUpgradeNoFees": "Votre mode de paiement sera enregistré en toute sécurité afin de garantir votre table. Lorsque vous venez manger, les frais de surclassement de {{fee}} y sont facturés. Cet établissement ne facture ni les annulations tardives ni les absences.",
       "cancellationPolicy": "Politique d’annulation",
       "cardDetails": "Renseignements de la carte",
       "loadingForm": "Chargement des modes de paiement...",
@@ -2114,6 +2120,8 @@
       "deposit": "Dépôt",
       "depositNotice": "Votre carte garantit un dépôt de {{amount}}. Il n’est prélevé qu’en cas d’annulation tardive ou de non-présentation.",
       "depositNoticeNoFees": "Votre carte garantit un dépôt de {{amount}}. Cet établissement ne facture ni les annulations tardives ni les absences.",
+      "depositNoticeUpgrade": "Votre carte garantit un dépôt de {{amount}}. Lorsque vous venez manger, seuls les frais de surclassement de {{fee}} sont facturés. En cas d’annulation tardive ou de non-présentation, vous pouvez être facturé jusqu’à {{amount}}.",
+      "depositNoticeUpgradeNoFees": "Votre carte garantit un dépôt de {{amount}}. Lorsque vous venez manger, seuls les frais de surclassement de {{fee}} sont facturés. Cet établissement ne facture ni les annulations tardives ni les absences.",
       "cancellationPolicy": "Politique d’annulation",
       "contactLine": "Aucun courriel ni texto de confirmation n’est envoyé pour cette réservation, alors conservez ces détails. L’établissement a {{contact}} à votre réservation.",
       "emailSentLine": "Nous envoyons une confirmation par courriel à {{contact}}.",
@@ -2211,6 +2219,7 @@
         "waitingBody": "Nous vous enverrons un lien valide 15 minutes si une table correspondante se libère.",
         "notifiedHeading": "Une table est disponible",
         "notifiedBody": "Une table correspondante est prête à être réclamée avant l’expiration de la retenue.",
+        "notifiedClaimHint": "Utilisez le lien dans le message que nous vous avons envoyé pour la réclamer.",
         "claimedHeading": "Table réclamée",
         "claimedBody": "Cette offre a déjà été réclamée. Retournez sur la page de réservation pour voir les disponibilités.",
         "expiredHeading": "Offre expirée",
@@ -2410,6 +2419,7 @@
         "refunded": "Libéré",
         "partial_refunded": "Partiellement remboursé",
         "partial_refundedWithAmount": "Partiellement remboursé ({{refunded}} remis)",
+        "upgradeFeeCharged": "Seuls les frais de surclassement de {{charged}} ont été facturés",
         "forfeited": "Retenu selon la politique",
         "uncollectable": "Retenue expirée"
       }
@@ -6597,7 +6607,7 @@
       "table": "Une place pour asseoir des clients. Son état passe de disponible à occupée, sale et prête, puis revient à disponible.",
       "partySize": "Le nombre de personnes d'une réservation ou d'un client sans réservation. Il décide quelles tables conviennent.",
       "bookingWidget": "La page que les clients utilisent pour réserver en ligne : date et taille du groupe, puis une heure, puis leurs coordonnées, et un dépôt si vous en demandez un.",
-      "deposit": "Une retenue sur la carte du client pour garantir une réservation. Elle est libérée lorsque le client vient manger, et peut être conservée en tout ou en partie en cas d'annulation tardive ou de non-présentation.",
+      "deposit": "Une retenue sur la carte du client pour garantir une réservation. Elle est libérée lorsque le client vient manger, et peut être conservée en tout ou en partie en cas d'annulation tardive ou de non-présentation. Les frais de surclassement de table sont facturés lorsqu'il vient manger.",
       "noShow": "Une réservation où le client ne s'est pas présenté. Des absences répétées peuvent hausser le niveau de risque d'un client et déclencher un dépôt.",
       "walkIn": "Un client qui arrive sans réservation; installé quand une table se libère, ou ajouté à la liste d'attente.",
       "waitlist": "La file des clients sans réservation qui attendent une table quand l'établissement est plein.",

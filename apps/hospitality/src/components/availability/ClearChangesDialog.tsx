@@ -101,6 +101,7 @@ export function ClearChangesDialog(props: ClearChangesDialogProps) {
       description={t("availability.selection.clearDialog.description")}
       confirmLabel={t("availability.selection.clearDialog.confirm")}
       cancelLabel={t("availability.selection.clearDialog.keep")}
+      isPending={saveV2.isPending}
       onConfirm={() => void confirm()}
       onCancel={onClose}
     />
