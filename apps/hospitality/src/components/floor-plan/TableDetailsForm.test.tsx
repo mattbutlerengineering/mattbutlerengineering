@@ -131,6 +131,49 @@ describe("TableDetailsForm", () => {
       expect(screen.getByRole("button", { name: "Save Table" })).toBeDisabled();
     });
 
+    describe("when the table changes while it is open", () => {
+      const nameField = () => screen.getByLabelText("Name") as HTMLInputElement;
+      const formFor = (table: Table) => (
+        <TableDetailsForm table={table} onSave={onSave} onDelete={onDelete} />
+      );
+
+      it("shows the new values when nothing is edited", () => {
+        const { rerender } = render(formFor(TABLE));
+        rerender(formFor({ ...TABLE, name: "Patio 9", isActive: false }));
+        expect(nameField().value).toBe("Patio 9");
+        expect(
+          (screen.getByRole("checkbox", { name: /active/i }) as HTMLInputElement).checked
+        ).toBe(false);
+      });
+
+      it("keeps what is being typed, and sends only that", async () => {
+        onSave.mockResolvedValue(undefined);
+        const user = userEvent.setup();
+        const { rerender } = render(formFor(TABLE));
+        await user.clear(nameField());
+        await user.type(nameField(), "Mine");
+        rerender(formFor({ ...TABLE, capacity: 8 }));
+        expect(nameField().value).toBe("Mine");
+        await user.click(screen.getByRole("button", { name: "Save Table" }));
+        await waitFor(() => expect(onSave).toHaveBeenCalledWith("table-a", { name: "Mine" }));
+      });
+
+      it("keeps a saved edit on screen until the table is read again", async () => {
+        onSave.mockResolvedValue(undefined);
+        const user = userEvent.setup();
+        const { rerender } = render(formFor(TABLE));
+        await user.clear(nameField());
+        await user.type(nameField(), "Mine");
+        await user.click(screen.getByRole("button", { name: "Save Table" }));
+        await waitFor(() => expect(onSave).toHaveBeenCalled());
+        rerender(formFor({ ...TABLE }));
+        expect(nameField().value).toBe("Mine");
+        rerender(formFor({ ...TABLE, name: "Mine", capacity: 8 }));
+        expect(nameField().value).toBe("Mine");
+        expect(screen.getByLabelText("Capacity")).toHaveValue(8);
+      });
+    });
+
     it("submits only the fields that changed", async () => {
       const user = userEvent.setup();
       renderForm();
@@ -332,7 +375,7 @@ describe("TableDetailsForm", () => {
       await user.type(screen.getByLabelText("Name"), "Booth 1");
       await user.click(screen.getByRole("button", { name: "Save Table" }));
 
-      expect(await screen.findByText(ERROR_COPY.unknown.detail)).toBeDefined();
+      expect((await screen.findByRole("alert")).textContent).toBe(ERROR_COPY.unknown.detail);
       expect(screen.queryByText(/PATCH .* failed/i)).toBeNull();
       expect(screen.getByLabelText("Name")).toHaveValue("Booth 1");
       expect(screen.getByRole("button", { name: "Save Table" })).toBeEnabled();
