@@ -827,6 +827,18 @@ describe("FloorPlanEditorPage", () => {
       });
     });
 
+    it("saves on Ctrl+S with Caps Lock on, instead of the browser's Save Page", async () => {
+      mockGetById.mockResolvedValue({ ...FLOOR_PLAN, tables: [] });
+      mockUpdate.mockResolvedValue(FLOOR_PLAN);
+      renderPage();
+
+      await waitFor(() => screen.getByText("Saved"));
+      fireEvent.click(screen.getByText("Stub add wall"));
+
+      expect(fireEvent.keyDown(window, { key: "S", ctrlKey: true })).toBe(false);
+      await waitFor(() => expect(mockUpdate).toHaveBeenCalled());
+    });
+
     describe("walls already saved (#14886)", () => {
       const wall = (id: string) => ({ id, x1: 0, y1: 0, x2: 50, y2: 0, thickness: 8 });
       const added = { id: "wall-9", x1: 0, y1: 0, x2: 100, y2: 0, thickness: 8 };
