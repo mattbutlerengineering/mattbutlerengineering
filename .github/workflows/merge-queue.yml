@@ -31,7 +31,7 @@ on:
 # merge or rescue run. cancel-in-progress stays false so a mid-merge/rescue run
 # is never killed.
 concurrency:
-  group: ${{ (github.event_name == 'workflow_run' && github.event.workflow_run.event == 'push' && format('merge-queue-noop-{0}', github.run_id)) || (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion != 'success' && format('merge-queue-noop-{0}', github.run_id)) || (github.event_name == 'pull_request_target' && github.event.label.name == 'reviewed' && format('merge-queue-reviewed-pr-{0}', github.event.pull_request.number)) || (github.event_name == 'pull_request_target' && github.event.label.name != 'reviewed' && format('merge-queue-pr-{0}', github.event.pull_request.number || github.run_id)) || (github.event_name == 'workflow_run' && format('merge-queue-wr-{0}', github.event.workflow_run.name)) || (github.event_name == 'schedule' && github.event.schedule == '15,45 * * * *' && 'merge-queue-reviewed-schedule') || 'merge-queue' }}
+  group: ${{ (github.event_name == 'workflow_run' && github.event.workflow_run.event == 'push' && format('merge-queue-noop-{0}', github.run_id)) || (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion != 'success' && format('merge-queue-noop-{0}', github.run_id)) || (github.event_name == 'workflow_run' && github.event.workflow_run.head_repository.full_name != github.repository && format('merge-queue-noop-{0}', github.run_id)) || (github.event_name == 'pull_request_target' && github.event.label.name == 'reviewed' && format('merge-queue-reviewed-pr-{0}', github.event.pull_request.number)) || (github.event_name == 'pull_request_target' && github.event.label.name != 'reviewed' && format('merge-queue-pr-{0}', github.event.pull_request.number || github.run_id)) || (github.event_name == 'workflow_run' && format('merge-queue-wr-{0}', github.event.workflow_run.name)) || (github.event_name == 'schedule' && github.event.schedule == '15,45 * * * *' && 'merge-queue-reviewed-schedule') || 'merge-queue' }}
   cancel-in-progress: false
 
 # Read-only by default; each job that writes declares its own scopes.
@@ -70,7 +70,8 @@ jobs:
       (github.event_name == 'workflow_run' &&
         github.event.workflow_run.name == 'CI' &&
         github.event.workflow_run.conclusion == 'success' &&
-        github.event.workflow_run.event != 'push') ||
+        github.event.workflow_run.event != 'push' &&
+        github.event.workflow_run.head_repository.full_name == github.repository) ||
       (github.event_name == 'schedule' && github.event.schedule == '*/30 * * * *') ||
       (github.event_name == 'workflow_dispatch' &&
         (inputs.pr_number == '' || github.ref == 'refs/heads/main')) ||
@@ -271,11 +272,13 @@ jobs:
       (github.event_name == 'workflow_run' &&
         github.event.workflow_run.name != 'CI' &&
         github.event.workflow_run.conclusion == 'success' &&
-        github.event.workflow_run.event != 'push') ||
+        github.event.workflow_run.event != 'push' &&
+        github.event.workflow_run.head_repository.full_name == github.repository) ||
       (github.event_name == 'workflow_run' &&
         github.event.workflow_run.name == 'CI' &&
         github.event.workflow_run.conclusion == 'success' &&
-        github.event.workflow_run.event != 'push') ||
+        github.event.workflow_run.event != 'push' &&
+        github.event.workflow_run.head_repository.full_name == github.repository) ||
       (github.event_name == 'schedule' && github.event.schedule == '15,45 * * * *') ||
       github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
@@ -352,7 +355,8 @@ jobs:
       (github.event_name == 'workflow_run' &&
         github.event.workflow_run.name == 'CI' &&
         github.event.workflow_run.conclusion == 'success' &&
-        github.event.workflow_run.event != 'push')
+        github.event.workflow_run.event != 'push' &&
+        github.event.workflow_run.head_repository.full_name == github.repository)
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:

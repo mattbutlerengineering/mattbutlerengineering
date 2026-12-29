@@ -1029,6 +1029,10 @@ describe("pass-selection CLI wiring", () => {
     expect(workflow).toContain("cancel-in-progress: false");
     expect(workflow).toContain("github.event.workflow_run.event == 'push'");
     expect(workflow).toContain("merge-queue-noop-{0}");
+    // A fork's run starts no job here, so it must not hold a real run's slot (#14618).
+    expect(workflow).toContain(
+      "github.event.workflow_run.head_repository.full_name != github.repository && format('merge-queue-noop-{0}', github.run_id)"
+    );
   });
 
   it("triggers workflow_run on completed (not requested) to avoid racing pull_request_target", () => {

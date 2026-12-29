@@ -231,6 +231,8 @@ function jobRuns(name, context) {
   return evaluate(job.if, context);
 }
 
+const REPO = "owner/repo";
+
 /**
  * Runs the three jobs for one event. `confirmRed` is what the confirm-red job
  * did IF it ran: `{result, confirmed}`. When its own `if:` is false the job is
@@ -242,10 +244,21 @@ function runWatchdog({
   attempt,
   confirmRed,
   workflowCancelled = false,
+  headRepo = REPO,
 }) {
   const github = {
     event_name: event,
-    event: event === "workflow_run" ? { workflow_run: { conclusion, run_attempt: attempt } } : {},
+    repository: REPO,
+    event:
+      event === "workflow_run"
+        ? {
+            workflow_run: {
+              conclusion,
+              run_attempt: attempt,
+              head_repository: { full_name: headRepo },
+            },
+          }
+        : {},
   };
   const confirmRuns = jobRuns("confirm-red", { github, needs: {}, workflowCancelled: false });
   const outcome = confirmRuns ? confirmRed : { result: "skipped" };
@@ -281,7 +294,7 @@ describe("the expression evaluator used by the truth table", () => {
 
 describe("revert-watchdog.yml job conditions", () => {
   const RED =
-    "github.event_name == 'workflow_run' && (github.event.workflow_run.conclusion == 'failure' || (github.event.workflow_run.conclusion == 'cancelled' && github.event.workflow_run.run_attempt > 1))";
+    "github.event_name == 'workflow_run' && github.event.workflow_run.head_repository.full_name == github.repository && (github.event.workflow_run.conclusion == 'failure' || (github.event.workflow_run.conclusion == 'cancelled' && github.event.workflow_run.run_attempt > 1))";
 
   it("runs confirm-red for a failed run and for a cancelled rerun", () => {
     expect(JOBS["confirm-red"].if).toBe(`\${{ ${RED} }}`);
@@ -301,7 +314,7 @@ describe("revert-watchdog.yml job conditions", () => {
   it("leaves on-success independent of confirm-red, and adds the dispatch escape hatch", () => {
     expect(JOBS["on-success"].needs).toBeUndefined();
     expect(JOBS["on-success"].if).toBe(
-      "${{ (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success') || github.event_name == 'workflow_dispatch' }}"
+      "${{ (github.event_name == 'workflow_run' && github.event.workflow_run.head_repository.full_name == github.repository && github.event.workflow_run.conclusion == 'success') || github.event_name == 'workflow_dispatch' }}"
     );
   });
 
@@ -443,6 +456,12 @@ describe("revert-watchdog.yml job conditions", () => {
       CONFIRMED,
       { confirmRed: true, onFailure: false, onSuccess: false },
     ],
+    ...["failure", "cancelled", "success"].map((conclusion) => [
+      `a fork's branch called main: ${conclusion} (#14618)`,
+      { conclusion, attempt: 2, headRepo: "outsider/repo" },
+      CONFIRMED,
+      { confirmRed: false, onFailure: false, onSuccess: false },
+    ]),
     [
       "workflow_dispatch",
       { event: "workflow_dispatch" },
