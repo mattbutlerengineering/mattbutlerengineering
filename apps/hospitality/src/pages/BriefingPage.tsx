@@ -27,6 +27,7 @@ import { formatWallHour, formatWallHourRange } from "../utils/format.js";
 import { ordinalVisitLabel, thisVisitNumber } from "../i18n/ordinal-visit.js";
 import { useVenueFormat } from "../hooks/useVenueFormat.js";
 import { minutesOfDayIn, venueDate } from "../utils/service-day.js";
+import { occasionText, seatingText } from "../utils/booking-wishes.js";
 import { specialRequestsText } from "../utils/reservation-display.js";
 import {
   dietaryRestrictionText,
@@ -128,19 +129,6 @@ function BriefingLoadingSkeleton() {
 
 /* ── Reservation card ────────────────────────────── */
 
-const OCCASIONS = ["birthday", "anniversary", "business", "date_night", "other"] as const;
-const SEATINGS = ["booth", "patio", "bar", "window", "quiet"] as const;
-
-function occasionText(t: TFunction, value: string): string {
-  const known = OCCASIONS.find((o) => o === value);
-  return known ? t(`reservations.occasion.${known}`) : value.replace(/_/g, " ");
-}
-
-function seatingText(t: TFunction, value: string): string {
-  const known = SEATINGS.find((o) => o === value);
-  return known ? t(`reservations.seating.${known}`) : value.replace(/_/g, " ");
-}
-
 function BriefingCard({ entry }: { entry: BriefingEntry }) {
   const fmt = useVenueFormat();
   const { t, i18n } = useTranslation();
@@ -148,6 +136,8 @@ function BriefingCard({ entry }: { entry: BriefingEntry }) {
   const profileNotesLabelId = useId();
   const { guest } = entry;
   const requests = specialRequestsText(entry.notes);
+  const occasion = occasionText(t, entry.occasion);
+  const seating = seatingText(t, entry.seatingPreference);
   const profileNotes = specialRequestsText(guest?.notes);
   const tableNames = entry.joinedTableNames ?? (entry.table ? [entry.table.name] : []);
   const visitNumber = thisVisitNumber(guest, entry.status);
@@ -168,9 +158,9 @@ function BriefingCard({ entry }: { entry: BriefingEntry }) {
               {name}
             </Badge>
           ))}
-          {entry.occasion && entry.occasion !== "none" && (
+          {occasion && (
             <Badge variant="accent" size="sm">
-              {occasionText(t, entry.occasion)}
+              {occasion}
             </Badge>
           )}
         </div>
@@ -191,9 +181,9 @@ function BriefingCard({ entry }: { entry: BriefingEntry }) {
               {ordinalVisitLabel(t, i18n.language, visitNumber)}
             </Text>
           )}
-          {entry.seatingPreference && entry.seatingPreference !== "no_preference" && (
+          {seating && (
             <Text variant="caption" color="secondary">
-              {t("briefing.prefers", { seating: seatingText(t, entry.seatingPreference) })}
+              {t("briefing.prefers", { seating })}
             </Text>
           )}
         </div>

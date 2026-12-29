@@ -17,6 +17,7 @@ import {
 } from "./seat-guest.js";
 import { canSeat } from "../../utils/seating.js";
 import { StaffDepositSection } from "./StaffDepositSection.js";
+import { BookingWishes } from "./BookingWishes.js";
 import { SpecialRequestsTicket } from "./SpecialRequestsTicket.js";
 import { TimeUpgradeHistorySection } from "./TimeUpgradeHistorySection.js";
 import styles from "./ReservationDetails.module.css";
@@ -196,6 +197,8 @@ export function ReservationDetails({
           </Text>
         )}
       </div>
+
+      <BookingWishes reservation={reservation} />
 
       <SpecialRequestsTicket notes={reservation.notes} />
 

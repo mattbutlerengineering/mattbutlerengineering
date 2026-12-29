@@ -659,7 +659,7 @@ function LiveTimelinePage() {
         ghosts={autopilot.moves}
         bottomInset={
           viewport === "tablet" && selectedReservation
-            ? SHEET_BLOCK_SIZE[reservationSheetSize(selectedReservation.notes, sheetExpanded)]
+            ? SHEET_BLOCK_SIZE[reservationSheetSize(selectedReservation, sheetExpanded)]
             : undefined
         }
         emptyNight={
