@@ -73,7 +73,14 @@ export function VenueGroupSettingsCard() {
   const updateGroupMutation = useUpdateVenueGroup();
   const updateVenueMutation = useUpdateVenue();
 
-  const groups = useMemo<VenueGroup[]>(() => groupsQuery.data ?? [], [groupsQuery.data]);
+  // A group no venue is in yet, which the API does not list: its link failed (#14856).
+  const [createdGroup, setCreatedGroup] = useState<VenueGroup | null>(null);
+  const listedGroups = groupsQuery.data;
+  const isCreatedListed = listedGroups?.some((g) => g.id === createdGroup?.id) ?? false;
+  const groups = useMemo<VenueGroup[]>(() => {
+    const listed = listedGroups ?? [];
+    return createdGroup && !isCreatedListed ? [...listed, createdGroup] : listed;
+  }, [listedGroups, createdGroup, isCreatedListed]);
   const [selectedGroupId, setSelectedGroupId] = useState<string | null>(null);
   const [isExpanded, setIsExpanded] = useState(false);
 
@@ -217,6 +224,7 @@ export function VenueGroupSettingsCard() {
         },
       });
       // The group exists from here on: a failed link must not leave its slug in the form (#14856).
+      setCreatedGroup(created);
       setSelectedGroupId(created.id);
       setNewName("");
       setNewSlug("");
@@ -400,7 +408,7 @@ export function VenueGroupSettingsCard() {
                 data-testid="venue-group-save-button"
                 onClick={() => void handleSaveSettings()}
                 isLoading={updateGroupMutation.isPending}
-                disabled={isBusy}
+                disabled={isBusy || (activeGroup.id === createdGroup?.id && !isCreatedListed)}
               >
                 {t("settings.venueGroup.saveButton")}
               </Button>
