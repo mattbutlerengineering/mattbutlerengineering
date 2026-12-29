@@ -22,6 +22,9 @@ const outcome = (locale: GuestNoticeLocale, over: Partial<NoticeOutcome> = {}): 
   closureDate: "2026-12-24",
   message: "Fermé pour un événement privé.",
   startTime: new Date("2026-12-25T00:30:00.000Z"), // 7:30 PM on the 24th in New York
+  endTime: new Date("2026-12-24T21:00:00.000Z"),
+  updatedAt: new Date("2026-12-20T10:00:00.000Z"),
+  venueAddress: null,
   partySize: 4,
   guestName: "Camille Tremblay",
   guestEmail: "camille@example.com",

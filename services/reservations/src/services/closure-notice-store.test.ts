@@ -32,6 +32,9 @@ const outcome = {
   closureDate: "2026-10-21",
   message: null,
   startTime: new Date("2026-10-22T01:00:00Z"),
+  endTime: new Date("2026-12-24T21:00:00.000Z"),
+  updatedAt: new Date("2026-12-20T10:00:00.000Z"),
+  venueAddress: null,
   partySize: 2,
   guestName: "Ana",
   guestEmail: "ana@example.com",
@@ -90,6 +93,8 @@ describe("loadNoticeOutcome", () => {
       reservation: {
         date: new Date("2026-10-21"),
         startTime: new Date("2026-10-22T01:00:00Z"),
+        endTime: new Date("2026-10-22T03:00:00Z"),
+        updatedAt: new Date("2026-10-20T10:00:00Z"),
         partySize: 2,
         guestName: "Ana",
         guestEmail: "ana@example.com",
@@ -111,6 +116,24 @@ describe("loadNoticeOutcome", () => {
     };
     const result = await loadNoticeOutcome("out_1", db as never);
     expect(result?.originHost).toBe("eat-sheet.com");
+  });
+
+  it("carries what the calendar file needs (#14724)", async () => {
+    const address = {
+      line1: "1 Oak St",
+      city: "Portland",
+      region: "OR",
+      postalCode: "97201",
+      country: "US",
+    };
+    const row = { ...makeRow(), venue: { ...makeRow().venue, settings: { profile: { address } } } };
+    const db = { closureOutcome: { findUnique: vi.fn().mockResolvedValue(row) } };
+    const result = await loadNoticeOutcome("out_1", db as never);
+    expect(result).toMatchObject({
+      endTime: new Date("2026-10-22T03:00:00Z"),
+      updatedAt: new Date("2026-10-20T10:00:00Z"),
+      venueAddress: "1 Oak St, Portland, OR 97201, US",
+    });
   });
 
   it("is null for a booking with no origin", async () => {

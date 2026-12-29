@@ -8,6 +8,7 @@ import { isOnCallList, type Deliveries, type NoticeOutcome } from "./closure-not
 import { outcomeGuestMessage, outcomeOwnerId, outcomeOwnerWhere } from "./closure-outcome-link.js";
 import { prisma } from "./database.js";
 import { rebookRequiresDeposit } from "./manage-rebook-deps.js";
+import { venueAddressLine } from "./night-of-venue.js";
 
 /**
  * Reads and writes behind CLOSURE_NOTICE. Every function runs through the
@@ -165,11 +166,13 @@ export async function loadNoticeOutcome(
       refundCents: true,
       dateException: { select: { guestMessage: true } },
       availabilityBlock: { select: { guestMessage: true } },
-      venue: { select: { name: true, ianaTimezone: true } },
+      venue: { select: { name: true, ianaTimezone: true, settings: true } },
       reservation: {
         select: {
           date: true,
           startTime: true,
+          endTime: true,
+          updatedAt: true,
           partySize: true,
           guestName: true,
           guestEmail: true,
@@ -204,6 +207,8 @@ export async function loadNoticeOutcome(
     closureDate: r.date.toISOString().slice(0, 10),
     message: outcomeGuestMessage(row),
     startTime: r.startTime,
+    endTime: r.endTime,
+    updatedAt: r.updatedAt,
     partySize: r.partySize,
     guestName: r.guestName,
     guestEmail: r.guestEmail,
@@ -211,6 +216,7 @@ export async function loadNoticeOutcome(
     preference: r.guest?.communicationPreference ?? null,
     refund: promisedRefund(row.refund, row.refundCents, r.deposit),
     venueName: row.venue.name,
+    venueAddress: venueAddressLine(row.venue.settings),
     timezone: row.venue.ianaTimezone,
     originHost: r.originHost,
     locale: resolveGuestNoticeLocale(r.locale),
