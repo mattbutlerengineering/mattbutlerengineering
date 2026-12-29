@@ -19,6 +19,8 @@ export interface ConfirmationViewProps {
   /** The booking's manage token; when present the guest can share an invite to their party. */
   manageToken?: string;
   depositAmountCents?: number | null;
+  /** The part of the deposit charged when the guest dines (#14805). */
+  upgradeFeeCents?: number | null;
   depositCurrency?: string | null;
   cancellationPolicySummary?: string | null;
   /**
@@ -82,6 +84,7 @@ export function ConfirmationView({
   cancellationUrl,
   manageToken,
   depositAmountCents,
+  upgradeFeeCents,
   depositCurrency,
   cancellationPolicySummary,
   venueConfig,
@@ -257,10 +260,17 @@ export function ConfirmationView({
           </Text>
           <Text variant="caption" color="secondary">
             {t(
-              cancellationPolicySummary
-                ? "bookingWidget.confirmation.depositNotice"
-                : "bookingWidget.confirmation.depositNoticeNoFees",
-              { amount: format.formatMoney(depositAmountCents) }
+              upgradeFeeCents
+                ? cancellationPolicySummary
+                  ? "bookingWidget.confirmation.depositNoticeUpgrade"
+                  : "bookingWidget.confirmation.depositNoticeUpgradeNoFees"
+                : cancellationPolicySummary
+                  ? "bookingWidget.confirmation.depositNotice"
+                  : "bookingWidget.confirmation.depositNoticeNoFees",
+              {
+                amount: format.formatMoney(depositAmountCents),
+                fee: format.formatMoney(upgradeFeeCents ?? 0),
+              }
             )}
           </Text>
         </div>

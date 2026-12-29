@@ -751,7 +751,7 @@
     "configAbsent": true,
     "schemaHeadersAbsent": true,
     "requestSha256": "a4a89ce827b400216d16afe4601c0b6d3fbf29023185bc6afafee032345f5bff",
-    "responseSha256": "61b7432d0b133df83ffd240b37210340ab23a99519c3636620f6ae06dbac15fd"
+    "responseSha256": "40ed030ee66f3270c73ec83b4cd38b783565fba64b8fb4a3a32e450bc247a521"
   },
   "floorPlanSectionEndpoints.list": {
     "method": "GET",
@@ -1185,7 +1185,7 @@
     "configAbsent": true,
     "schemaHeadersAbsent": true,
     "requestSha256": "43e7171e73a35ceca2b9732b6cbdf430a76c725651170dfa2a669268df3aaebe",
-    "responseSha256": "492f9ffafd6bd321416216a471302b42c3bad5ca88a9c2758613760b5e675f38"
+    "responseSha256": "01bfb228cfebd18d3231f8141c8b931dfd806529b9f939d597ef43301b0eb9d9"
   },
   "recoveryCaseEndpoints.get": {
     "method": "GET",
@@ -1197,7 +1197,7 @@
     "configAbsent": true,
     "schemaHeadersAbsent": true,
     "requestSha256": "b4d5e92b14934f805d3ab6837e0b96bb2e7275e9c185b98ecd9b0b3efbd33298",
-    "responseSha256": "bbd8db654494c869e5c9c6b6ae1a848c0f8d6c4fd587efd73b3527fdd9c63c12"
+    "responseSha256": "4e49a8934baefb12427b1d6aab4cd9fa0dc7955cbd94a31eb51817dc34310459"
   },
   "recoveryCaseEndpoints.create": {
     "method": "POST",
@@ -1209,7 +1209,7 @@
     "configAbsent": true,
     "schemaHeadersAbsent": true,
     "requestSha256": "e46c98a6580f49ea8a1b23cdb4d0658b8add41777d40fddfa5339d80f6b73ab7",
-    "responseSha256": "31f771fc92fb06bd754a1880e5c7ccd296636a43d1074a878484aca6d452ed55"
+    "responseSha256": "262c3cbcd83ed52f7c9c9e5e066a6b80c528719f0801fbc7ee957ede48e96930"
   },
   "recoveryCaseEndpoints.update": {
     "method": "PATCH",
@@ -1222,7 +1222,7 @@
     "configAbsent": true,
     "schemaHeadersAbsent": true,
     "requestSha256": "519e0b1ea95b221f5a98fce1685929ada2cdc5dd98277a49bc5998532107831a",
-    "responseSha256": "4279a8c593f021a7207fbd54e296d32bf22341b43b430ce62a7bdcce23f6d8fb"
+    "responseSha256": "fedf3fea305ffbc5bd39498f71552cbb86e94c67e3b5f8afc4ddf2bd86083b10"
   },
   "briefingEndpoints.list": {
     "method": "GET",

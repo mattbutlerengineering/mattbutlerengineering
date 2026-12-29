@@ -278,6 +278,8 @@ export interface CreateDepositPaymentIntentRequest {
   guestEmail?: string;
   guestName?: string;
   guestPhone?: string;
+  /** The table upgrade fee the page told the guest is charged when they dine (#14805). */
+  shownUpgradeFeeCents?: number;
 }
 
 /** Stripe intent kind created for a deposit (`setup` for bookings >6 days out, `payment` otherwise). */

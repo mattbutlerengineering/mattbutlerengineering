@@ -1034,6 +1034,9 @@ describe("internal guest-agent routes (#13692, #13693)", () => {
 
       expect(res.statusCode).toBe(201);
       expect(payments.chargeOffSession).toHaveBeenCalledTimes(1);
+      expect(depositService.create).toHaveBeenLastCalledWith(
+        expect.objectContaining({ upgradeFeeCents: 5_000 })
+      );
     });
 
     it("refuses when a deposit is already on the hold and required contact is missing", async () => {

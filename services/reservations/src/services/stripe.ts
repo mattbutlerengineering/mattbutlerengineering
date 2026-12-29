@@ -292,17 +292,19 @@ export class StripeService {
   /**
    * Captures a previously authorized PaymentIntent (authorize → charge).
    * An optional idempotency key makes safe retries — Stripe returns the
-   * original result instead of double-charging.
+   * original result instead of double-charging. With `amountCents`, only that much is charged and
+   * Stripe releases the rest of the hold.
    */
   async capturePaymentIntent(
     paymentIntentId: string,
-    idempotencyKey?: string
+    idempotencyKey?: string,
+    amountCents?: number
   ): Promise<{ id: string; status: string }> {
     try {
       const stripe = await this.getClient();
       const intent = await stripe.paymentIntents.capture(
         paymentIntentId,
-        undefined,
+        amountCents === undefined ? undefined : { amount_to_capture: amountCents },
         idempotencyKey ? { idempotencyKey } : undefined
       );
       return { id: intent.id, status: intent.status };

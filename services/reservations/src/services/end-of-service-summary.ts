@@ -34,16 +34,20 @@ export interface GetEndOfServiceSummaryParams {
 interface DepositMoney {
   amountCents: number;
   status: string;
+  feeAmountCents: number | null;
   postCaptureRefundCents: number | null;
 }
 
 /**
  * What the venue has of a deposit. A `held` one is only an authorisation or a saved card, so
- * nothing was charged; money given back after the charge does not count (#14406).
+ * nothing was charged; money given back after the charge does not count (#14406). A
+ * `partial_refunded` one kept only its fee, such as a table upgrade (#14805).
  */
 function collectedCents(deposit: DepositMoney | null): number {
-  if (deposit?.status !== "applied") return 0;
-  return Math.max(0, deposit.amountCents - (deposit.postCaptureRefundCents ?? 0));
+  if (deposit?.status !== "applied" && deposit?.status !== "partial_refunded") return 0;
+  const chargedCents =
+    deposit.status === "applied" ? deposit.amountCents : (deposit.feeAmountCents ?? 0);
+  return Math.max(0, chargedCents - (deposit.postCaptureRefundCents ?? 0));
 }
 
 function isDirectSource(source: ReservationSource): boolean {
@@ -118,6 +122,7 @@ async function getSummary(params: GetEndOfServiceSummaryParams): Promise<EndOfSe
           select: {
             amountCents: true,
             status: true,
+            feeAmountCents: true,
             postCaptureRefundCents: true,
           },
         },

@@ -64,7 +64,7 @@ export type EventState = {
 export type GuestSignalEventState = { signal: "running-late" | "arrived"; minutes?: number };
 
 /** Deposit status snapshot stored in `from_state` / `to_state` of a `deposit_transition` event. */
-export type DepositEventState = { depositStatus: string };
+export type DepositEventState = { depositStatus: string; upgradeFeeChargedCents?: number };
 
 export function toEventState(row: {
   status: string;

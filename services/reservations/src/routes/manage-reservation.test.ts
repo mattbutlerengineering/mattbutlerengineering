@@ -383,6 +383,7 @@ describe("GET /public/v1/reservations/manage", () => {
       amountCents: 5000,
       currency: "usd",
       refundAmountCents: null,
+      upgradeFeeChargedCents: null,
     });
     expect(response.body).not.toContain("pi_secret_123");
     expect(response.body).not.toContain("dep_internal");
