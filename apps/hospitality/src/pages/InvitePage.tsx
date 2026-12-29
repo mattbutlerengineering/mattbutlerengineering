@@ -129,11 +129,11 @@ function InvitePageContent() {
 
   const rsvp = useMutation({
     mutationFn: (reply: InviteRsvp) => {
-      const replyId = data && savedReplyFor(data, reply.firstName)?.replyId;
+      const replyId = data && savedReplyFor({ token, ...data }, reply.firstName)?.replyId;
       return api.reservations.rsvpInvite(token, replyId ? { ...reply, replyId } : reply);
     },
     onSuccess: ({ replyId }, reply) => {
-      const before = data && savedReplyFor(data, reply.firstName);
+      const before = data && savedReplyFor({ token, ...data }, reply.firstName);
       const changed = before !== undefined && before.replyId === replyId;
       queryClient.setQueryData<InviteData>(queryKey, (prev) => {
         if (!prev) return prev;
@@ -146,7 +146,7 @@ function InvitePageContent() {
           at < 0 ? [...prev.rsvps, reply] : prev.rsvps.map((r, i) => (i === at ? reply : r));
         return { ...prev, rsvps };
       });
-      if (data && replyId) saveReply(data, reply, replyId);
+      if (data && replyId) saveReply({ token, ...data }, reply, replyId);
       setFirstName("");
       setMessage({ kind: "success", text: t("invite.replied", { name: reply.firstName }) });
     },

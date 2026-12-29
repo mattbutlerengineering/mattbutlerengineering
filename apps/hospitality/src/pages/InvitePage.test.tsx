@@ -195,6 +195,19 @@ describe("InvitePage", () => {
       expect(await answer("Ana", "Can't make it")).toMatchObject({ replyId: "reply-1" });
     });
 
+    it("still finds the reply after the booking moved to another time", async () => {
+      const first = await open();
+      saved("reply-1");
+      await answer("Ana", "I'm in");
+      first.unmount();
+
+      mockFetch.mockResolvedValueOnce(json(200, { data: { ...invite, time: "20:00", rsvps: [] } }));
+      renderPage();
+      await waitFor(() => expect(screen.getByText("The Oak Table")).toBeInTheDocument());
+      saved("reply-1");
+      expect(await answer("Ana", "Can't make it")).toMatchObject({ replyId: "reply-1" });
+    });
+
     it("starts afresh for another booking", async () => {
       const first = await open();
       saved("reply-1");
