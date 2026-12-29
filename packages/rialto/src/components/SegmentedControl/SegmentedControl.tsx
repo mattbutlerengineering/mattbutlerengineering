@@ -119,7 +119,7 @@ export const SegmentedControl = forwardRef<HTMLDivElement, SegmentedControlProps
       // which flaked the `light / segmentedcontrol-default` visual snapshot
       // in CI (#8515). scrollLeft keeps that same number when the track has
       // not scrolled, and keeps the indicator under the segment once it has.
-      const scrollAdjust = dir === "rtl" ? -container.scrollLeft : container.scrollLeft;
+      const scrollAdjust = dir === "rtl" ? 0 : container.scrollLeft;
       setIndicator({
         offset: Math.round(
           (dir === "rtl" ? cRect.right - eRect.right : eRect.left - cRect.left) + scrollAdjust
@@ -133,18 +133,6 @@ export const SegmentedControl = forwardRef<HTMLDivElement, SegmentedControlProps
     useLayoutEffect(() => {
       measure();
     }, [measure]);
-
-    // Bring the selected segment into a track that scrolls. Not scrollIntoView: that also scrolls
-    // the page, on load. After measure, which makes an overflowing track scrollable.
-    useLayoutEffect(() => {
-      const container = containerRef.current;
-      const el = segmentRefs.current.get(value);
-      if (!container || !el || container.scrollWidth <= container.clientWidth + 1) return;
-      const track = container.getBoundingClientRect();
-      const segment = el.getBoundingClientRect();
-      if (segment.left < track.left) container.scrollLeft += segment.left - track.left;
-      else if (segment.right > track.right) container.scrollLeft += segment.right - track.right;
-    }, [value]);
 
     useEffect(() => {
       const container = containerRef.current;
