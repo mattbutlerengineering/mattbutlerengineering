@@ -6,14 +6,14 @@ import type { ReactNode } from "react";
 const read = vi.hoisted(() => vi.fn());
 vi.mock("./useApiClient.js", () => ({
   useApiClient: () => ({
-    eventRequests: { newCount: read },
+    eventRequests: { newCount: read, list: read, pipeline: read },
     preServiceNudges: { get: read },
     reservations: { getAutopilotProposals: read },
   }),
 }));
 
 import { useAutopilotProposals } from "./useAutopilotProposals.js";
-import { useEventRequestNewCount } from "./useEventRequests.js";
+import { useEventPipeline, useEventRequestNewCount, useEventRequests } from "./useEventRequests.js";
 import { usePreServiceNudges } from "./usePreServiceNudges.js";
 
 const MINUTE = 60_000;
@@ -27,6 +27,14 @@ describe("reads no live event covers (#14970)", () => {
 
   it.each([
     ["the new event request count", () => useEventRequestNewCount({ venueId: "v-1" }), 5, 3],
+    // #14983: the page the badge points to must not disagree with it.
+    [
+      "the event requests",
+      () => useEventRequests({ venueId: "v-1" }),
+      5,
+      { data: [], meta: { page: 1, pageSize: 25, total: 0 } },
+    ],
+    ["the event totals", () => useEventPipeline({ venueId: "v-1" }), 5, { newCount: 1 }],
     [
       "the pre-service prompts",
       () => usePreServiceNudges({ venueId: "v-1" }),

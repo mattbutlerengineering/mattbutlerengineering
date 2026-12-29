@@ -17,6 +17,9 @@ const EVENT_REQUEST_NEW_COUNT_QUERY_KEY = "eventRequestNewCount" as const;
 const EVENT_PIPELINE_QUERY_KEY = "eventPipeline" as const;
 const EVENT_PROPOSALS_QUERY_KEY = "eventProposals" as const;
 
+/** No live event says an inquiry came in, or that a guest answered a proposal (#14970). */
+const EVENTS_REFETCH_MS = 5 * 60_000;
+
 const EMPTY_PIPELINE: EventPipelineSummary = {
   newCount: 0,
   newRevenueCents: 0,
@@ -44,6 +47,7 @@ export const useEventRequests = createQueryHook<EventRequestList, UseEventReques
   },
   getEnabled: (params) => Boolean(params?.venueId),
   keepPreviousData: true,
+  refetchInterval: EVENTS_REFETCH_MS,
 });
 
 export interface UseEventRequestParams {
@@ -70,8 +74,7 @@ export const useEventRequestNewCount = createQueryHook<number, UseEventRequestNe
   fetcher: async (params, api) =>
     params?.venueId ? api.eventRequests.newCount(params.venueId) : 0,
   getEnabled: (params) => Boolean(params?.venueId),
-  // The badge is on every page and no live event says an inquiry came in (#14970).
-  refetchInterval: 5 * 60_000,
+  refetchInterval: EVENTS_REFETCH_MS,
 });
 
 export interface UseEventPipelineParams {
@@ -84,6 +87,7 @@ export const useEventPipeline = createQueryHook<EventPipelineSummary, UseEventPi
   fetcher: async (params, api) =>
     params?.venueId ? api.eventRequests.pipeline(params.venueId) : EMPTY_PIPELINE,
   getEnabled: (params) => Boolean(params?.venueId),
+  refetchInterval: EVENTS_REFETCH_MS,
 });
 
 export interface UseEventProposalsParams {
