@@ -107,6 +107,26 @@ export const esMX: BookingCatalog = {
       `${venue}, ${date}, ${time}: ${url}`,
     ];
   },
+  event: {
+    subject: {
+      proposal: (venue) => `Tu propuesta de evento de ${venue}`,
+      confirmation: (venue) => `Tu evento en ${venue} está confirmado`,
+      reminder: (venue) => `Recordatorio: tu evento en ${venue}`,
+      declined: (venue) => `Tu solicitud de evento en ${venue}`,
+    },
+    hello: (name) => `Hola, ${name}:`,
+    proposal: (f) =>
+      `${f.venue} preparó una propuesta para tu grupo de ${people(f.party)} el ${f.date}.`,
+    proposalLink: "Ver y responder tu propuesta",
+    proposalLinkNote: "El enlace funciona durante 14 días y es solo para ti.",
+    confirmation: (f) =>
+      `Tu evento en ${f.venue} está confirmado para ${people(f.party)}: ${f.date}${f.time ? `, ${f.time}` : ""}.`,
+    deposit: (amount) => `Recibimos tu depósito de ${amount}.`,
+    reminder: (f) =>
+      `${f.venue} espera a tu grupo de ${people(f.party)}: ${f.date}${f.time ? `, ${f.time}` : ""}.`,
+    declined: (f) => `${f.venue} no puede recibir a tu grupo de ${people(f.party)} el ${f.date}.`,
+    toChange: (venue) => `Para cambiar algo, comunícate con ${venue}.`,
+  },
   slotAlert: {
     subject: (venue) => `Se liberó una mesa en ${venue}`,
     hello: (name) => `Hola, ${name}:`,
