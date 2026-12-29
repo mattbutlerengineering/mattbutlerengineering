@@ -127,6 +127,8 @@ function InvitePageContent() {
     },
     enabled: token !== "",
     retry: false,
+    // Phones keep this page open for days, while the booking may move or be cancelled.
+    refetchOnWindowFocus: true,
   });
 
   const rsvp = useMutation({
@@ -199,8 +201,9 @@ function InvitePageContent() {
     );
   }
 
-  if (!data) {
-    const kind = error instanceof InviteLoadError ? error.type : "error";
+  const kind = error instanceof InviteLoadError ? error.type : "error";
+  // A failed reread keeps the invitation, unless it says the booking is over.
+  if (!data || kind === "ended") {
     if (kind === "busy") {
       return (
         <main>
