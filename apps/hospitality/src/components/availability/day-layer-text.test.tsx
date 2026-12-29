@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { act, render, screen, within } from "@testing-library/react";
+import { act, cleanup, render, screen, within } from "@testing-library/react";
 import { resolveDayV2 } from "@mbe/availability";
 import type { AvailabilityBlock, DateException } from "@mbe/types";
 import { localeRuntime } from "../../i18n/runtime.js";
@@ -113,6 +113,14 @@ describe("the layers of a day", () => {
       },
     };
     expect(layersOf([hours], [])[1]).toBe("Special hours | Dinner 5:00 PM – 1:00 AM (next day)");
+  });
+
+  it("calls a pacing cap tonight's only while it is a tonight change", () => {
+    expect(layersOf([PACING], [])[1]).toBe("Tonight | Pacing 1 cover");
+    cleanup();
+    expect(layersOf([{ ...PACING, source: "manual" }], [])[1]).toBe(
+      "Special hours | Pacing 1 cover"
+    );
   });
 
   it("words a day closed by a rule", () => {

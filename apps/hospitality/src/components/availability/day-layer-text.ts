@@ -38,7 +38,9 @@ function exceptionText(layer: LayerV2, rule: DateException, ctx: DayLayerContext
     return { label: t("availabilitySpecial.kind.closure"), effect: t(`${K}.allDay`) };
   }
   if (rule.kind === "different_hours" && rule.pacingCap != null && rule.services == null) {
-    return { label: t(`${K}.tonight`), effect: t(`${K}.pacing`, { count: rule.pacingCap }) };
+    const label =
+      rule.source === "tonight" ? t(`${K}.tonight`) : t("availabilitySpecial.kind.specialHours");
+    return { label, effect: t(`${K}.pacing`, { count: rule.pacingCap }) };
   }
   const effect = hoursText(layer.services, ctx);
   return rule.kind === "use_schedule" && layer.subject !== undefined
