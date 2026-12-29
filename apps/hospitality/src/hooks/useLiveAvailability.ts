@@ -1,7 +1,13 @@
 import { useEffect, useRef } from "react";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { AVAILABILITY_CONFIG_QUERY_KEY, AVAILABILITY_DAYS_QUERY_KEY } from "./useAvailability.js";
 import { useSSEEventListener, useSSEStatus } from "./useSSESync.js";
+
+function rereadAvailability(client: QueryClient, options?: { cancelRefetch: boolean }) {
+  for (const key of [AVAILABILITY_CONFIG_QUERY_KEY, AVAILABILITY_DAYS_QUERY_KEY]) {
+    void client.invalidateQueries({ queryKey: [key] }, options);
+  }
+}
 
 /**
  * Keeps closures, pauses and the waitlist's open state current on a screen that stays open all
@@ -13,19 +19,19 @@ export function useLiveAvailability(): void {
   const { isConnected } = useSSEStatus();
   const droppedRef = useRef(false);
 
-  const reread = () => {
-    for (const key of [AVAILABILITY_CONFIG_QUERY_KEY, AVAILABILITY_DAYS_QUERY_KEY]) {
-      void queryClient.invalidateQueries({ queryKey: [key] });
-    }
-  };
-
   useSSEEventListener((event) => {
-    if (event.type === "availability:changed") reread();
+    if (event.type === "availability:changed") rereadAvailability(queryClient);
   });
+
+  // Nothing listened while staff were on another page, so what is cached may be out of date. A
+  // first read already under way is left to finish.
+  useEffect(() => {
+    rereadAvailability(queryClient, { cancelRefetch: false });
+  }, [queryClient]);
 
   // The stream has no replay, so whatever changed while it was down has to be read again.
   useEffect(() => {
-    if (isConnected && droppedRef.current) reread();
+    if (isConnected && droppedRef.current) rereadAvailability(queryClient);
     droppedRef.current = !isConnected;
   });
 }

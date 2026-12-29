@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { renderHook } from "@testing-library/react";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { renderHook, waitFor } from "@testing-library/react";
+import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 
 const sse = vi.hoisted(() => ({
@@ -30,20 +30,46 @@ describe("useLiveAvailability (#14959)", () => {
   );
 
   beforeEach(() => {
+    client.clear();
     reread.mockClear();
     sse.isConnected = true;
   });
 
   it("rereads availability when another device changes it", () => {
     renderHook(() => useLiveAvailability(), { wrapper });
+    reread.mockClear();
     sse.listener({ type: "table:updated" });
     expect(reread).not.toHaveBeenCalled();
     sse.listener({ type: "availability:changed" });
     expect(reread.mock.calls.map(([filters]) => filters)).toEqual(REREAD);
   });
 
+  it("shows a change made while staff were briefly on another page", async () => {
+    let stored = "open";
+    const queryFn = vi.fn(async () => stored);
+    const useScreen = () => {
+      const { data } = useQuery({
+        queryKey: [AVAILABILITY_CONFIG_QUERY_KEY, "v-1"],
+        queryFn,
+        staleTime: 30_000,
+      });
+      useLiveAvailability();
+      return data;
+    };
+    const first = renderHook(useScreen, { wrapper });
+    await waitFor(() => expect(first.result.current).toBe("open"));
+    expect(queryFn).toHaveBeenCalledTimes(1);
+    first.unmount();
+
+    stored = "closed";
+    const { result } = renderHook(useScreen, { wrapper });
+    await waitFor(() => expect(result.current).toBe("closed"));
+  });
+
   it("rereads it once the connection is back, since nothing sent meanwhile is replayed", () => {
     const { rerender } = renderHook(() => useLiveAvailability(), { wrapper });
+    reread.mockClear();
+    rerender();
     expect(reread).not.toHaveBeenCalled();
     sse.isConnected = false;
     rerender();

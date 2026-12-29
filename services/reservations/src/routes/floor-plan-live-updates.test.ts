@@ -36,15 +36,18 @@ const floorPlanService = {
   removeTableFromFloorPlan: vi.fn(),
 };
 
+const floorPlanSectionService = { delete: vi.fn(), assignTables: vi.fn() };
+
 const TABLES = "/api/v1/tables";
 const PLANS = "/api/v1/floor-plans";
+const SECTIONS = "/api/v1/floor-plan-sections";
 const shapeMetadata = { x: 1, y: 2, width: 80, height: 80, shape: "rectangle" };
 const positions = { floorPlanId: "plan-1", positions: [{ tableId: "table-1", shapeMetadata }] };
 const rows = {
   rows: [{ op: "remove", tableId: "table-1", baseUpdatedAt: "2026-05-01T00:00:00.000Z" }],
 };
 
-type Method = "POST" | "PATCH" | "DELETE";
+type Method = "POST" | "PUT" | "PATCH" | "DELETE";
 type Write = [what: string, method: Method, url: string, body?: object];
 
 const WRITES: Write[] = [
@@ -60,6 +63,8 @@ const WRITES: Write[] = [
   ["a table put on a plan", "POST", `${PLANS}/tables/table-1/assign`, { floorPlanId: "plan-1" }],
   ["a table taken off a plan", "POST", `${PLANS}/tables/table-1/remove`],
   ["an applied proposal", "POST", `${PLANS}/plan-1/proposal`, rows],
+  ["a deleted section", "DELETE", `${SECTIONS}/sec-1?venueId=venue-1`],
+  ["a section's tables", "PUT", `${SECTIONS}/sec-1/tables?venueId=venue-1`, { tableIds: [] }],
 ];
 
 describe("live updates for table and floor plan writes (#14886)", () => {
@@ -79,7 +84,7 @@ describe("live updates for table and floor plan writes (#14886)", () => {
     app = await buildApp({
       logger: false,
       reservationEvents: events,
-      services: { tableService, floorPlanService } as never,
+      services: { tableService, floorPlanService, floorPlanSectionService } as never,
     });
     await app.ready();
     ({ nextTest } = perTestClientIp(app));
@@ -93,6 +98,8 @@ describe("live updates for table and floor plan writes (#14886)", () => {
     tableService.update.mockResolvedValue(table);
     tableService.delete.mockResolvedValue(true);
     floorPlanService.getById.mockResolvedValue(plan);
+    floorPlanSectionService.delete.mockResolvedValue(true);
+    floorPlanSectionService.assignTables.mockResolvedValue([]);
     floorPlanService.create.mockResolvedValue(plan);
     floorPlanService.clone.mockResolvedValue(plan);
     floorPlanService.update.mockResolvedValue(plan);
@@ -129,6 +136,14 @@ describe("live updates for table and floor plan writes (#14886)", () => {
     const response = await send(method, url, body);
     expect(response.statusCode, response.body).toBeLessThan(300);
     expect(announce.mock.calls).toEqual([["venue-1"]]);
+  });
+
+  it("tells other screens to reread closures when a plan goes with its sections (#14959)", async () => {
+    const closures = vi.spyOn(events, "emitAvailabilityChanged");
+    await send("PATCH", `${PLANS}/plan-1`, { name: "Patio" });
+    expect(closures).not.toHaveBeenCalled();
+    await send("DELETE", `${PLANS}/plan-1`);
+    expect(closures.mock.calls).toEqual([["venue-1"]]);
   });
 
   it("says nothing when a write is refused or finds nothing", async () => {

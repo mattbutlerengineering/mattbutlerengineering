@@ -15,6 +15,8 @@ const closureService = {
   isTablePause: vi.fn(),
 };
 
+const sectionService = { delete: vi.fn() };
+
 const VENUE = `${AVAILABILITY_CONFIG_PREFIX}/venue-1`;
 const V2 = `${VENUE}/availability/v2`;
 const outcomes = { cancel: 0, move: 0, keep_notify: 0, keep_silent: 0 };
@@ -132,6 +134,7 @@ describe("live updates for availability writes (#14959)", () => {
         availabilityChangesService: changesService,
         tonightCommandService: tonightService,
         closureCommandService: closureService,
+        floorPlanSectionService: sectionService,
       } as never,
     });
     await app.ready();
@@ -163,6 +166,23 @@ describe("live updates for availability writes (#14959)", () => {
     save.mockResolvedValueOnce(outcome);
     const response = await send(write);
     expect(response.statusCode, response.body).toBe(200);
+    expect(sent).toEqual(["venue-1"]);
+  });
+
+  // Deleting a closed section rewrites its closure as a closure of its tables.
+  it("tells other screens about a deleted section", async () => {
+    const remove = () =>
+      app.inject({
+        method: "DELETE",
+        url: "/api/v1/floor-plan-sections/sec-1?venueId=venue-1",
+        headers: { "x-auth-bypass": "true" },
+      });
+    sectionService.delete.mockResolvedValueOnce(false);
+    expect((await remove()).statusCode).toBe(404);
+    expect(sent).toEqual([]);
+
+    sectionService.delete.mockResolvedValueOnce(true);
+    expect((await remove()).statusCode).toBe(204);
     expect(sent).toEqual(["venue-1"]);
   });
 
