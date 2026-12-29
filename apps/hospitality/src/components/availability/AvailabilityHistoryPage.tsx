@@ -60,6 +60,7 @@ function EntryRow({ entry, mine, canRevert, reverting, onRevert, onOpenDay }: En
   const when = format.formatInstant(entry.at, {
     month: "short",
     day: "numeric",
+    year: "numeric",
     hour: "numeric",
     minute: "2-digit",
   });

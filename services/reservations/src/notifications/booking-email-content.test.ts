@@ -47,6 +47,7 @@ describe("buildBookingEmailContent", () => {
       expect(result.ical).toBeDefined();
       expect(result.ical).toContain("BEGIN:VCALENDAR");
       expect(result.ical).toContain("METHOD:REQUEST");
+      expect(result.ical).toContain("123 Main St\\, Portland OR");
       expect(result.icalMethod).toBe("REQUEST");
     });
 

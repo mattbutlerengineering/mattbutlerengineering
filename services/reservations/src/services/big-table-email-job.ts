@@ -13,6 +13,7 @@ import type { ClosureEmailInput } from "../notifications/port.js";
 import { InvalidRecipientError } from "../notifications/provider-rejected-error.js";
 import { toVenueLocalTime } from "../notifications/venue-time.js";
 import { bigTableJobId, queueEventThankYou } from "./big-table-jobs.js";
+import { venueAddressLine } from "./night-of-venue.js";
 import { prisma } from "./database.js";
 import { inVenueTransaction } from "./in-venue-transaction.js";
 
@@ -135,6 +136,7 @@ async function compose({
       ...details,
       requestedDate: start?.date ?? details.requestedDate,
       startTime: start?.display ?? null,
+      venueAddress: venueAddressLine(venue.settings),
       deposit: money(proposal.depositCents, venue.currencyCode),
     });
   });
@@ -198,6 +200,7 @@ export function createBigTableEmailJobs(mailer: BigTableMailer): BigTableEmailJo
           ...details,
           requestedDate: start.date,
           startTime: start.display,
+          venueAddress: venueAddressLine(found.venue.settings),
         }),
         idempotencyKey: `big-table_reminder_${kind}_${id}_${reservation.startTime}`,
       });

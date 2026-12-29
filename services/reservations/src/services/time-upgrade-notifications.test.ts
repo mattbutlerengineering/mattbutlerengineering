@@ -268,6 +268,33 @@ describe("deliverTimeUpgradeNotice", () => {
     vi.useRealTimers();
   });
 
+  it("keeps the venue's saved address in the updated calendar entry (#14718)", async () => {
+    const address = {
+      line1: "1 Oak St",
+      city: "Portland",
+      region: "OR",
+      postalCode: "97201",
+      country: "US",
+    };
+    const venue = {
+      id: VENUE_ID,
+      name: "Bistro Noir",
+      ianaTimezone: "America/New_York",
+      settings: { profile: { address } },
+    };
+    const harness = makeDeps(makeRecord({ venue }));
+
+    await deliverTimeUpgradeNotice({ notificationId: NOTIF_ID, venueId: VENUE_ID }, harness.deps, {
+      isFinalAttempt: true,
+    });
+
+    expect(harness.sendEmail).toHaveBeenCalledWith(
+      expect.objectContaining({
+        ical: expect.stringContaining("LOCATION:Bistro Noir\\, 1 Oak St\\, Portland"),
+      })
+    );
+  });
+
   it("delivers via email with provider evidence and idempotency key, then suppresses duplicate retries", async () => {
     const harness = makeDeps(makeRecord());
 
