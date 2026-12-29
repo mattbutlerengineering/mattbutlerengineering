@@ -62,7 +62,6 @@ import { runWrite } from "./gen-write-outcome.js";
 import { withUndoReport, withUndoSnapshot, type UndoSource } from "./gen-undo-window.js";
 import type { UndoTokenStore } from "../lib/gen-undo-store.js";
 import { currentServiceDayOf, listDayReservations, serviceDaysOf } from "../lib/tonight.js";
-import type { TableStatus } from "@mbe/types";
 import type { RunOnce } from "./gen-confirmed-runs.js";
 
 export { todayIn } from "./gen-tool-support.js";
@@ -105,19 +104,6 @@ export interface CreateAgentToolsOptions {
   readonly workingMemoryStore?: WorkingMemoryStore | undefined;
   /** Byte threshold above which large read results are stashed under a `ref_` handle (#13719). */
   readonly workingMemoryThresholdBytes?: number | undefined;
-}
-
-const VALID_TABLE_STATUSES: ReadonlySet<string> = new Set([
-  "AVAILABLE",
-  "OCCUPIED",
-  "DIRTY",
-  "READY",
-]);
-
-function asTableStatus(value: unknown): TableStatus | undefined {
-  return typeof value === "string" && VALID_TABLE_STATUSES.has(value)
-    ? (value as TableStatus)
-    : undefined;
 }
 
 /** The reservations API's page-size ceiling. */
@@ -996,21 +982,8 @@ export function createAgentTools(
             const resolved = resolveTable(tablesResult.data, tableRef);
             if ("error" in resolved) return resolved;
             const { table } = resolved;
-            const previousStatus = asTableStatus((table as { status?: unknown }).status);
             steps.sending("get_table_status");
-            const updated = await api.tables.updateStatus(table.id, newStatus);
-            return previousStatus && previousStatus !== newStatus
-              ? withUndoSnapshot(
-                  { table: updated },
-                  {
-                    kind: "table_status",
-                    tableId: table.id,
-                    previousStatus,
-                    newStatus,
-                    writtenAt: updated.updatedAt,
-                  }
-                )
-              : { table: updated };
+            return { table: await api.tables.updateStatus(table.id, newStatus) };
           }
         ),
     }),
