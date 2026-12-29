@@ -1,6 +1,5 @@
 import { useState, type ReactNode } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { ApiClientError } from "@mbe/api-client";
 
 interface QueryProviderProps {
   readonly children: ReactNode;
@@ -10,8 +9,9 @@ const MAX_RETRIES = 3;
 
 /** A refusal (4xx) stays a refusal, so asking again only delays telling the person. */
 function shouldRetry(failureCount: number, error: Error): boolean {
-  const refused =
-    error instanceof ApiClientError && error.statusCode >= 400 && error.statusCode < 500;
+  // Read by shape: importing ApiClientError would put the API client in the public landing bundle.
+  const status = "statusCode" in error ? Number(error.statusCode) : 0;
+  const refused = status >= 400 && status < 500;
   return !refused && failureCount < MAX_RETRIES;
 }
 
