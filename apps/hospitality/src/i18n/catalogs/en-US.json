@@ -5539,14 +5539,6 @@
       "title": "Appearance",
       "description": "Control how the application looks and feels."
     },
-    "notifications": {
-      "title": "Notifications",
-      "description": "Choose which updates you want to receive.",
-      "email": "Email notifications",
-      "emailHint": "Receive important updates and alerts via email",
-      "marketing": "Marketing emails",
-      "marketingHint": "Receive news, updates, and promotional content"
-    },
     "venue": {
       "title": "Venue",
       "description": "Manage the days and times your venue is open for reservations."

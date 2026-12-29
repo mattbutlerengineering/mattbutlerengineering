@@ -5671,14 +5671,6 @@
       "title": "Apariencia",
       "description": "Controla el aspecto de la aplicación."
     },
-    "notifications": {
-      "title": "Notificaciones",
-      "description": "Elige qué actualizaciones quieres recibir.",
-      "email": "Notificaciones por correo",
-      "emailHint": "Recibe actualizaciones y alertas importantes por correo",
-      "marketing": "Correos de marketing",
-      "marketingHint": "Recibe noticias, novedades y contenido promocional"
-    },
     "venue": {
       "title": "Local",
       "description": "Administra los días y horarios en que tu local acepta reservas."

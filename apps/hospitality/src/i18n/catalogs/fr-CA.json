@@ -5671,14 +5671,6 @@
       "title": "Apparence",
       "description": "Contrôlez l'apparence de l'application."
     },
-    "notifications": {
-      "title": "Notifications",
-      "description": "Choisissez les mises à jour que vous souhaitez recevoir.",
-      "email": "Notifications par courriel",
-      "emailHint": "Recevez les mises à jour et alertes importantes par courriel",
-      "marketing": "Courriels promotionnels",
-      "marketingHint": "Recevez des nouvelles, des mises à jour et du contenu promotionnel"
-    },
     "venue": {
       "title": "Établissement",
       "description": "Gérez les jours et les heures où votre établissement accepte les réservations."

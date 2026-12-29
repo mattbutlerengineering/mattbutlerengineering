@@ -14,7 +14,6 @@ import {
   SkeletonGroup,
   Stack,
   Text,
-  Toggle,
   useToast,
 } from "@mattbutlerengineering/rialto";
 import type { UserPreferences } from "@mbe/types";
@@ -128,8 +127,6 @@ export function SettingsPage() {
     );
   }
 
-  const preferences = user?.preferences ?? {};
-
   return (
     <div>
       <PageHeader title={t("settings.title")} description={t("settings.description")} />
@@ -176,51 +173,6 @@ export function SettingsPage() {
                         }}
                         disabled={isSaving}
                       />
-                    </div>
-                  </Stack>
-                </Card>
-
-                {/* Notifications */}
-                <Card title={t("settings.notifications.title")}>
-                  <Stack gap="sm">
-                    <Text variant="caption" color="secondary">
-                      {t("settings.notifications.description")}
-                    </Text>
-
-                    <div className={styles.toggleRow}>
-                      <Toggle
-                        label={t("settings.notifications.email")}
-                        checked={preferences.emailNotifications ?? true}
-                        onCheckedChange={(checked) =>
-                          updatePreference("emailNotifications", checked)
-                        }
-                        disabled={isSaving}
-                      />
-                      <Text
-                        variant="caption"
-                        color="secondary"
-                        className={styles.toggleDescription}
-                      >
-                        {t("settings.notifications.emailHint")}
-                      </Text>
-                    </div>
-
-                    <Divider spacing="compact" />
-
-                    <div className={styles.toggleRow}>
-                      <Toggle
-                        label={t("settings.notifications.marketing")}
-                        checked={preferences.marketingEmails ?? false}
-                        onCheckedChange={(checked) => updatePreference("marketingEmails", checked)}
-                        disabled={isSaving}
-                      />
-                      <Text
-                        variant="caption"
-                        color="secondary"
-                        className={styles.toggleDescription}
-                      >
-                        {t("settings.notifications.marketingHint")}
-                      </Text>
                     </div>
                   </Stack>
                 </Card>
