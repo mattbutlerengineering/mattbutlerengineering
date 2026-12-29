@@ -422,11 +422,14 @@ describe("CommandPalette deterministic Tier 0 quick commands (#12945)", () => {
       priceCents: 4800,
     });
     const serve = (menus: Record<string, ReturnType<typeof ribeye>[]>) => {
-      mockApi.menus.list.mockResolvedValue(Object.keys(menus).map((id) => ({ id, name: id })));
+      const statusOf = (id: string) => (id === "draft" ? "DRAFT" : "ACTIVE");
+      mockApi.menus.list.mockResolvedValue(
+        Object.keys(menus).map((id) => ({ id, name: id, status: statusOf(id) }))
+      );
       mockApi.menus.getById.mockImplementation(async (_venue: string, id: string) => ({
         id,
         name: id,
-        status: "ACTIVE",
+        status: statusOf(id),
         sections: [{ id: `${id}-mains`, name: "Mains", items: menus[id] }],
       }));
     };
@@ -451,6 +454,16 @@ describe("CommandPalette deterministic Tier 0 quick commands (#12945)", () => {
       expect(mockApi.menus.updateItem.mock.calls).toEqual([
         ["v1", "lunch", "lunch-mains", "i1", SOLD_OUT],
         ["v1", "dinner", "dinner-mains", "i2", SOLD_OUT],
+      ]);
+    });
+
+    it("leaves a draft menu alone when a live menu has the dish", async () => {
+      serve({ draft: [ribeye("i1"), ribeye("i2")], dinner: [ribeye("i3")] });
+      await run();
+
+      expect(await screen.findByText("Marked Ribeye sold out.")).toBeInTheDocument();
+      expect(mockApi.menus.updateItem.mock.calls).toEqual([
+        ["v1", "dinner", "dinner-mains", "i3", SOLD_OUT],
       ]);
     });
 

@@ -4,6 +4,7 @@ import type { NotificationPort, SmsPort } from "../notifications/index.js";
 import { buildTimeWaitlistClaimUrl } from "../notifications/manage-url.js";
 import { waitlistService } from "./waitlist.js";
 import { JobQueueUnavailableError } from "./notifier-runtime.js";
+import { getCurrentVenueId } from "./venue-context-store.js";
 import type { NotifierRuntime, NotifierScheduler } from "./notifier-runtime.js";
 
 export interface WaitlistNotifierLogger {
@@ -170,10 +171,22 @@ export function createWaitlistNotifier(deps: WaitlistNotifierDeps): WaitlistNoti
     logger,
   } = deps;
 
+  /** Null when it cannot be read: the notice still goes out, without the name. */
+  async function venueNameOf(venueId: string | null): Promise<string | null> {
+    if (!getVenueName || !venueId) return null;
+    try {
+      return await getVenueName(venueId);
+    } catch (err) {
+      logger.warn({ err, venueId }, "waitlist notice: failed to load venue name");
+      return null;
+    }
+  }
+
   async function notifyAdded(input: NotifyAddedInput): Promise<void> {
     if (!smsAdapter) return;
     try {
       await smsAdapter.sendWaitlistAdded({
+        venueName: await venueNameOf(getCurrentVenueId()),
         guestPhone: input.guestPhone,
         guestName: input.guestName,
         position: input.position,
@@ -190,6 +203,7 @@ export function createWaitlistNotifier(deps: WaitlistNotifierDeps): WaitlistNoti
     if (!smsAdapter) return;
     try {
       await smsAdapter.sendWaitlistPositionUpdate({
+        venueName: await venueNameOf(getCurrentVenueId()),
         guestPhone: input.guestPhone,
         guestName: input.guestName,
         position: input.newPosition,
@@ -217,6 +231,7 @@ export function createWaitlistNotifier(deps: WaitlistNotifierDeps): WaitlistNoti
     const marked = await markNotified(input.id);
     if (!marked) return false;
 
+    const venueName = await venueNameOf(input.venueId);
     let channel: WaitlistNotificationChannel | null = null;
     let lastError: unknown;
 
@@ -225,6 +240,7 @@ export function createWaitlistNotifier(deps: WaitlistNotifierDeps): WaitlistNoti
         await smsAdapter.sendWaitlistTableReady({
           guestPhone: input.guestPhone,
           guestName: input.guestName,
+          venueName,
         });
         channel = "sms";
       } catch (err) {
@@ -240,22 +256,11 @@ export function createWaitlistNotifier(deps: WaitlistNotifierDeps): WaitlistNoti
           "waitlist SMS failed; falling back to table-ready email"
         );
       }
-      let venueName = "the restaurant";
-      if (getVenueName) {
-        try {
-          venueName = (await getVenueName(input.venueId)) ?? "the restaurant";
-        } catch (err) {
-          logger.warn(
-            { err, waitlistEntryId: input.id, venueId: input.venueId },
-            "waitlist email fallback: failed to load venue name"
-          );
-        }
-      }
       try {
         await emailAdapter.sendWaitlistTableReady({
           guestEmail,
           guestName: input.guestName,
-          venueName,
+          venueName: venueName ?? "the restaurant",
           waitlistEntryId: input.id,
         });
         channel = "email";
@@ -364,6 +369,7 @@ export function createWaitlistNotifier(deps: WaitlistNotifierDeps): WaitlistNoti
         await smsAdapter.sendWaitlistTableReady({
           guestPhone: input.guestPhone,
           guestName: input.guestName,
+          venueName: input.venueName,
         });
       }
     } catch (err) {

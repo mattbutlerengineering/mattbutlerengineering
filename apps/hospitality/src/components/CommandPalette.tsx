@@ -275,11 +275,19 @@ export function CommandPalette({
         );
         const items = details.flatMap((menu) =>
           menu.sections.flatMap((section) =>
-            section.items.map((item) => ({ menuId: menu.id, sectionId: section.id, item }))
+            section.items.map((item) => ({
+              menuId: menu.id,
+              live: menu.status === "ACTIVE",
+              sectionId: section.id,
+              item,
+            }))
           )
         );
-        const named = (fold: (text: string) => string) =>
-          items.filter(({ item }) => fold(item.name.trim()) === fold(itemRef.trim()));
+        const named = (fold: (text: string) => string) => {
+          const found = items.filter(({ item }) => fold(item.name.trim()) === fold(itemRef.trim()));
+          // Next season's draft must not go live with tonight's sold-out dish.
+          return found.some(({ live }) => live) ? found.filter(({ live }) => live) : found;
+        };
         // The name as typed comes first: "Rose" and "Rosé" can both be on the menu.
         const exact = named((text) => text.toLowerCase());
         const matches = exact.length > 0 ? exact : named(searchText);
