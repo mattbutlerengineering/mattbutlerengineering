@@ -85,11 +85,29 @@ export function createQueryHook<TData, TParams = undefined, TResult = TData>(
     return {
       data,
       isLoading: query.isLoading,
-      error: query.error ?? null,
+      error: readError(query),
       isPlaceholderData: query.isPlaceholderData,
       refetch: query.refetch,
     };
   };
+}
+
+/** `TypeError`, as fetch throws it, so `describeApiError` gives it the "network" sentence. */
+const NO_CONNECTION = new TypeError("No network connection");
+
+/**
+ * Why a read has nothing to show, or null. Without a connection TanStack pauses a read instead of
+ * failing it: not loading, no error, no data. Screens drew that as "nothing here" and the offline
+ * copy never showed (#14688). The read still carries on by itself once the connection is back.
+ */
+export function readError(query: {
+  data: unknown;
+  error: Error | null;
+  isPaused: boolean;
+  failureReason: Error | null;
+}): Error | null {
+  if (query.error) return query.error;
+  return query.isPaused && query.data === undefined ? (query.failureReason ?? NO_CONNECTION) : null;
 }
 
 /**

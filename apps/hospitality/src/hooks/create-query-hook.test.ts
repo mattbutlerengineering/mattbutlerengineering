@@ -1,8 +1,9 @@
-import { describe, it, expect, vi } from "vitest";
-import { renderHook, waitFor } from "@testing-library/react";
-import { useQuery, QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { describe, it, expect, vi, afterEach } from "vitest";
+import { act, renderHook, waitFor } from "@testing-library/react";
+import { onlineManager, useQuery, QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createElement, type ReactNode } from "react";
 import { createQueryHook, endpointQueryKey, endpointQueryOptions } from "./create-query-hook.js";
+import { describeApiError } from "../lib/describe-api-error.js";
 import { defineEndpoint, problem } from "@mbe/types";
 import { z } from "zod";
 
@@ -51,6 +52,45 @@ describe("createQueryHook — key derivation", () => {
 
     // Params and api passed to fetcher
     expect(mockFetch).toHaveBeenCalledWith({ venueId: "v1" }, expect.anything());
+  });
+});
+
+/* ── Tests: no connection ────────────────────────────── */
+
+describe("createQueryHook — no connection (#14688)", () => {
+  afterEach(() => onlineManager.setOnline(true));
+
+  it("reports a lost connection when nothing is loaded, then carries on by itself", async () => {
+    onlineManager.setOnline(false);
+    const useItems = createQueryHook({ key: "items", fetcher: async () => ["item1"] });
+    const { result } = renderHook(() => useItems(), { wrapper: createWrapper() });
+
+    expect(result.current).toMatchObject({ data: undefined, isLoading: false });
+    expect(describeApiError(result.current.error).category).toBe("network");
+
+    act(() => onlineManager.setOnline(true));
+    await waitFor(() => expect(result.current.data).toEqual(["item1"]));
+    expect(result.current.error).toBeNull();
+  });
+
+  it("keeps showing loaded data without an error when the connection drops", async () => {
+    const useItems = createQueryHook({ key: "items", fetcher: async () => ["item1"] });
+    const { result } = renderHook(() => useItems(), { wrapper: createWrapper() });
+    await waitFor(() => expect(result.current.data).toEqual(["item1"]));
+
+    act(() => onlineManager.setOnline(false));
+    act(() => void result.current.refetch());
+
+    expect(result.current).toMatchObject({ data: ["item1"], error: null });
+  });
+
+  it("reports nothing for a read that is switched off", () => {
+    onlineManager.setOnline(false);
+    const useItems = createQueryHook({ key: "items", fetcher: async () => ["item1"] });
+    const { result } = renderHook(() => useItems({ enabled: false } as never), {
+      wrapper: createWrapper(),
+    });
+    expect(result.current.error).toBeNull();
   });
 });
 
