@@ -2375,6 +2375,13 @@ describe("reservationService", () => {
         expect(saved).toMatchObject({ guestId: "guest-ana", locale: "es-MX" });
       });
 
+      it("keeps their phone and email on the booking (#14813)", async () => {
+        expect(await seatFromWaitlist()).toMatchObject({
+          guestPhone: "(212) 555-0100",
+          guestEmail: "ana@example.com",
+        });
+      });
+
       it("keeps the profile the host picked", async () => {
         const saved = await seatFromWaitlist({ guestId: "guest-picked" });
 

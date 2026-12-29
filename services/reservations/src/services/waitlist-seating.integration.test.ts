@@ -3,6 +3,8 @@ import { randomUUID } from "node:crypto";
 import pg from "pg";
 import { prisma } from "./database.js";
 import { reservationService } from "./reservation.js";
+import { inVenueTransaction } from "./in-venue-transaction.js";
+import { assembleRecoveryEvidence } from "./recovery-case.js";
 import { latestBookingLocale } from "./win-back-store.js";
 import { runWithVenueContext } from "./venue-context-store.js";
 import { waitlistService } from "./waitlist.js";
@@ -79,6 +81,16 @@ describe.skipIf(!DATABASE_URL)("seating a party from the waitlist (real Postgres
         data: { venueId, name: "Ana Ruiz", phone: "+12125550100" },
       });
       expect(await seat("+1 (212) 555-0100")).toMatchObject({ guestId: ana.id, locale: "es-MX" });
+    });
+  });
+
+  it("shows a complaint how long the party waited (#14813)", async () => {
+    await inVenue(async () => {
+      const seated = await seat("+12125550122");
+      const { snapshot } = await inVenueTransaction(prisma, venueId, (tx) =>
+        assembleRecoveryEvidence(tx, { venueId, reservationId: seated.id })
+      );
+      expect(snapshot.waitlistEntries).toMatchObject([{ status: "seated", partySize: 2 }]);
     });
   });
 
