@@ -403,6 +403,44 @@ test.describe("scroll position on navigation", () => {
     expect(Math.abs((await page.evaluate(() => window.scrollY)) - shippedOffset)).toBeLessThan(2);
   });
 
+  test("Back to /shipped restores scroll after a story reload and a second Back", async ({
+    page,
+  }) => {
+    // Story links are client-side. A header link then leaves the document.
+    // The first Back reloads the story; the second Back is a POP inside that
+    // reloaded document, where the in-memory scroll map is empty.
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto("/shipped");
+    await expect(page.getByRole("heading", { name: "Shipped by the factory" })).toBeVisible();
+
+    const offset = await scrollTo(page, 700);
+    expect(offset).toBeGreaterThan(650);
+    const href = await uniqueStoryHrefInView(page);
+    expect(href).toMatch(/^\/shipped\/[^/]+$/);
+
+    await page.locator(`main a[href="${href}"]`).click();
+    await expect(page).toHaveURL(new RegExp(`${href}$`));
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+
+    await page
+      .getByRole("navigation", { name: "Global navigation" })
+      .getByRole("link", { name: "Home", exact: true })
+      .click();
+    await expect(page.getByText("This site ships itself.")).toBeVisible();
+
+    await page.goBack();
+    await expect(page).toHaveURL(new RegExp(`${href}$`));
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+
+    await page.goBack();
+    await expect(page).toHaveURL(/\/shipped$/);
+    await expect(page.getByRole("heading", { name: "Shipped by the factory" })).toBeVisible();
+    await expect
+      .poll(() => page.evaluate(() => window.scrollY), { timeout: 5000 })
+      .toBeGreaterThan(650);
+    expect(Math.abs((await page.evaluate(() => window.scrollY)) - offset)).toBeLessThan(2);
+  });
+
   test("engineering menu document loads open at the top", async ({ page }) => {
     // GlobalNav and the footer use full <a href> loads, not React Router
     // <Link>. A new document already starts at the top; this locks that.

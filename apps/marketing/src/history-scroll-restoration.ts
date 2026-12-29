@@ -4,7 +4,8 @@
  * while that document is still the empty shell or the lazy-route fallback.
  * `/metrics` stays short until `/metrics.json` arrives, so restoration clamps
  * (700 → 0 or 554). Persist the offset and reapply it once the page can hold
- * it. Client-side Back stays with `useScrollToTop`.
+ * it. Client-side Back uses the same saved offset when the in-memory map
+ * was cleared by that reload.
  */
 
 export const HISTORY_SCROLL_STORAGE_KEY = "mbe:marketing-scroll";
@@ -107,12 +108,7 @@ export function installHistoryScrollRestoration(): () => void {
     timeout = 0;
   };
 
-  const restoreIfNeeded = (persisted: boolean) => {
-    stopWaiting();
-    if (persisted || cancelled) return;
-    const type = navigationType();
-    if (type !== "back_forward" && type !== "reload") return;
-
+  const restoreStoredOffset = () => {
     const stored = readMap()[entryId()];
     if (stored === undefined || stored <= 0) return;
 
@@ -141,10 +137,28 @@ export function installHistoryScrollRestoration(): () => void {
     attempt();
   };
 
+  const restoreIfNeeded = (persisted: boolean) => {
+    stopWaiting();
+    if (persisted || cancelled) return;
+    const type = navigationType();
+    if (type !== "back_forward" && type !== "reload") return;
+    restoreStoredOffset();
+  };
+
   const onPageShow = (event: PageTransitionEvent) => {
     restoreIfNeeded(event.persisted);
   };
+  const onPopState = () => {
+    // A Back that reloads a story leaves this document in charge of the next
+    // Back, which is a client-side POP. `scrollRestoration = "manual"` stops
+    // the browser restoring that offset, and `useScrollToTop` has an empty
+    // in-memory map after the reload, so reapply the session offset here.
+    stopWaiting();
+    if (cancelled || window.location.hash.length > 0) return;
+    restoreStoredOffset();
+  };
   window.addEventListener("pageshow", onPageShow);
+  window.addEventListener("popstate", onPopState);
 
   restoreIfNeeded(false);
 
@@ -155,5 +169,6 @@ export function installHistoryScrollRestoration(): () => void {
     window.removeEventListener("click", save, true);
     window.removeEventListener("pagehide", save);
     window.removeEventListener("pageshow", onPageShow);
+    window.removeEventListener("popstate", onPopState);
   };
 }

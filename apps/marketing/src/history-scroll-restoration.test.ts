@@ -97,6 +97,20 @@ describe("installHistoryScrollRestoration", () => {
     expect(scrollY).toBe(700);
   });
 
+  it("restores a saved offset on a client-side popstate after the document reloaded", async () => {
+    setNavigationType("navigate");
+    sessionStorage.setItem(HISTORY_SCROLL_STORAGE_KEY, JSON.stringify({ "0|/metrics": 700 }));
+    uninstall = installHistoryScrollRestoration();
+    scrollTo.mockClear();
+    scrollY = 0;
+    setScrollHeight(5000);
+    window.dispatchEvent(new PopStateEvent("popstate"));
+    await vi.waitFor(() => {
+      expect(scrollTo).toHaveBeenCalledWith({ top: 700, left: 0, behavior: "instant" });
+    });
+    expect(scrollY).toBe(700);
+  });
+
   it("does not restore a bfcache pageshow, which already kept the offset", () => {
     setNavigationType("back_forward");
     sessionStorage.setItem(HISTORY_SCROLL_STORAGE_KEY, JSON.stringify({ "0|/metrics": 700 }));
