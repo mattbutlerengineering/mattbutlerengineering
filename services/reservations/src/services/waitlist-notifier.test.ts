@@ -6,6 +6,7 @@ import {
   validatePhone,
 } from "./waitlist-notifier.js";
 import type { WaitlistNotifierDeps } from "./waitlist-notifier.js";
+import { runWithVenueContext } from "./venue-context-store.js";
 import { JobQueueUnavailableError } from "./notifier-runtime.js";
 
 // ─── Mocks ──────────────────────────────────────────────────────────────────
@@ -90,6 +91,7 @@ describe("WaitlistNotifier.notifyAdded", () => {
       guestName: "Alice",
       position: 3,
       estimatedWaitMinutes: 45,
+      venueName: null,
     });
   });
 
@@ -129,6 +131,38 @@ describe("WaitlistNotifier.notifyAdded", () => {
   });
 });
 
+describe("WaitlistNotifier — the venue's name in its texts (#14738)", () => {
+  const guest = { id: "entry-1", guestPhone: "+15551234567", guestName: "Alice" };
+  const sendAll = async (getVenueName: WaitlistNotifierDeps["getVenueName"]) => {
+    const notifier = createWaitlistNotifier(buildDeps({ getVenueName }));
+    await runWithVenueContext("venue-1", async () => {
+      await notifier.notifyAdded({ ...guest, position: 3, estimatedWaitMinutes: 45 });
+      await notifier.notifyPositionUpdate({
+        ...guest,
+        previousPosition: 3,
+        newPosition: 2,
+        estimatedWaitMinutes: 30,
+      });
+    });
+    await notifier.notifyTableReady({ ...guest, venueId: "venue-1" });
+    return [mockSendWaitlistAdded, mockSendWaitlistPositionUpdate, mockSendWaitlistTableReady];
+  };
+
+  it("passes the name to all three", async () => {
+    const getVenueName = vi.fn().mockResolvedValue("The Oak Table");
+    for (const send of await sendAll(getVenueName)) {
+      expect(send).toHaveBeenCalledWith(expect.objectContaining({ venueName: "The Oak Table" }));
+    }
+    expect(getVenueName.mock.calls).toEqual([["venue-1"], ["venue-1"], ["venue-1"]]);
+  });
+
+  it("still texts the guest when the name cannot be read", async () => {
+    for (const send of await sendAll(vi.fn().mockRejectedValue(new Error("db down")))) {
+      expect(send).toHaveBeenCalledOnce();
+    }
+  });
+});
+
 // ─── notifyPositionUpdate ─────────────────────────────────────────────────
 
 describe("WaitlistNotifier.notifyPositionUpdate", () => {
@@ -150,6 +184,7 @@ describe("WaitlistNotifier.notifyPositionUpdate", () => {
       guestName: "Alice",
       position: 3,
       estimatedWaitMinutes: 30,
+      venueName: null,
     });
   });
 
@@ -225,6 +260,7 @@ describe("WaitlistNotifier.notifyTableReady", () => {
     expect(mockSendWaitlistTableReady).toHaveBeenCalledWith({
       guestPhone: "+15551234567",
       guestName: "Alice",
+      venueName: null,
     });
 
     // ADR-026 §3.3 item 7: venueId travels with the job payload so the

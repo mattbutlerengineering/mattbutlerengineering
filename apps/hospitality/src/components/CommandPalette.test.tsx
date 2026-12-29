@@ -277,6 +277,18 @@ describe("CommandPalette deterministic Tier 0 quick commands (#12945)", () => {
     expect(mockApi.tables.updateStatus.mock.calls).toEqual([["t4", "AVAILABLE"]]);
   });
 
+  it("reads the tables again when the change fails (#14731)", async () => {
+    mockApi.tables.updateStatus.mockRejectedValueOnce(new Error("boom"));
+    const user = userEvent.setup();
+    const { queryClient } = renderPalette();
+    const invalidate = vi.spyOn(queryClient, "invalidateQueries");
+
+    await cleanT4(user);
+    expect(await screen.findByText(/something went wrong/i)).toBeInTheDocument();
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ["tables"] });
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ["reservations"] });
+  });
+
   it("writes nothing when the table is already available", async () => {
     mockApi.tables.list.mockResolvedValue(tableT4("AVAILABLE"));
     const user = userEvent.setup();
@@ -400,6 +412,84 @@ describe("CommandPalette deterministic Tier 0 quick commands (#12945)", () => {
     await waitFor(() =>
       expect(mockApi.tables.updateStatus).toHaveBeenCalledWith("t9", "AVAILABLE")
     );
+  });
+
+  describe("a dish on more than one menu (#14732)", () => {
+    const ribeye = (id: string, status = "AVAILABLE") => ({
+      id,
+      name: "Ribeye",
+      status,
+      priceCents: 4800,
+    });
+    const serve = (menus: Record<string, ReturnType<typeof ribeye>[]>) => {
+      const statusOf = (id: string) => (id === "draft" ? "DRAFT" : "ACTIVE");
+      mockApi.menus.list.mockResolvedValue(
+        Object.keys(menus).map((id) => ({ id, name: id, status: statusOf(id) }))
+      );
+      mockApi.menus.getById.mockImplementation(async (_venue: string, id: string) => ({
+        id,
+        name: id,
+        status: statusOf(id),
+        sections: [{ id: `${id}-mains`, name: "Mains", items: menus[id] }],
+      }));
+    };
+    const run = async () => {
+      const user = userEvent.setup();
+      const utils = renderPalette();
+      await user.type(screen.getByRole("combobox"), "86 ribeye");
+      await user.click(await screen.findByRole("option", { name: /86 ribeye/i }));
+      return utils;
+    };
+    const SOLD_OUT = { status: "SOLD_OUT" };
+
+    it("marks it sold out on every menu that shows it", async () => {
+      serve({
+        lunch: [ribeye("i1")],
+        dinner: [ribeye("i2")],
+        archive: [ribeye("i3", "HIDDEN")],
+      });
+      await run();
+
+      expect(await screen.findByText("Marked Ribeye sold out on 2 menus.")).toBeInTheDocument();
+      expect(mockApi.menus.updateItem.mock.calls).toEqual([
+        ["v1", "lunch", "lunch-mains", "i1", SOLD_OUT],
+        ["v1", "dinner", "dinner-mains", "i2", SOLD_OUT],
+      ]);
+    });
+
+    it("leaves a draft menu alone when a live menu has the dish", async () => {
+      serve({ draft: [ribeye("i1"), ribeye("i2")], dinner: [ribeye("i3")] });
+      await run();
+
+      expect(await screen.findByText("Marked Ribeye sold out.")).toBeInTheDocument();
+      expect(mockApi.menus.updateItem.mock.calls).toEqual([
+        ["v1", "dinner", "dinner-mains", "i3", SOLD_OUT],
+      ]);
+    });
+
+    it("still asks when one menu has two dishes of that name", async () => {
+      serve({ lunch: [ribeye("i1")], dinner: [ribeye("i2"), ribeye("i3")] });
+      await run();
+
+      expect(await screen.findByText(/More than one menu item matches/)).toBeInTheDocument();
+      expect(mockApi.menus.updateItem).not.toHaveBeenCalled();
+    });
+
+    it("reads the menus again when only the first menu could be changed", async () => {
+      serve({ lunch: [ribeye("i1")], dinner: [ribeye("i2")] });
+      mockApi.menus.updateItem
+        .mockResolvedValueOnce(ribeye("i1", "SOLD_OUT"))
+        .mockRejectedValueOnce(new Error("boom"));
+      const { queryClient } = renderPalette();
+      const invalidate = vi.spyOn(queryClient, "invalidateQueries");
+      const user = userEvent.setup();
+      await user.type(screen.getByRole("combobox"), "86 ribeye");
+      await user.click(await screen.findByRole("option", { name: /86 ribeye/i }));
+
+      expect(await screen.findByText(/something went wrong/i)).toBeInTheDocument();
+      expect(screen.queryByText(/Marked Ribeye/)).not.toBeInTheDocument();
+      expect(invalidate).toHaveBeenCalled();
+    });
   });
 
   it("refuses hidden menu items when running '86 Secret Soup' without mutating and names next step", async () => {

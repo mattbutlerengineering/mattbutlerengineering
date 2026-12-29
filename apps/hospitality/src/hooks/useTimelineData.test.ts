@@ -3,6 +3,7 @@ import { renderHook, act, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createElement, type ReactNode } from "react";
 import { useTimelineData } from "./useTimelineData.js";
+import { ApiClientError } from "@mbe/api-client";
 import type { Reservation, Table } from "@mbe/types";
 
 /* ── Mocks ──────────────────────────────────────────── */
@@ -605,6 +606,50 @@ describe("useTimelineData", () => {
       });
 
       expect(mockTablesUpdateStatus).toHaveBeenCalledWith("t1", "OCCUPIED");
+    });
+  });
+
+  describe("a write refused because the floor has changed (#14731)", () => {
+    const load = async () => {
+      mockReservationsList.mockResolvedValue({ data: [] });
+      mockTablesList.mockResolvedValue({ data: [] });
+      const { result } = renderHook(() => useTimelineData({ venueId: "venue-1", date: todayStr }), {
+        wrapper: createWrapper(),
+      });
+      await waitFor(() => expect(result.current.isLoading).toBe(false));
+      mockReservationsList.mockClear();
+      mockTablesList.mockClear();
+      return result;
+    };
+    const refusal = (status: number) =>
+      new ApiClientError({ type: "about:blank", title: "Err", status, detail: "nope" });
+    const walkIn = { partySize: 2, tableId: "t1", venueId: "venue-1" };
+
+    it("reads the tables and bookings again after a 409, and still reports it", async () => {
+      const result = await load();
+      const error = refusal(409);
+      mockReservationsWalkIn.mockRejectedValue(error);
+      await act(async () => {
+        await expect(result.current.createWalkIn(walkIn)).rejects.toBe(error);
+      });
+      await waitFor(() => expect(mockTablesList).toHaveBeenCalled());
+      expect(mockReservationsList).toHaveBeenCalled();
+
+      mockTablesList.mockClear();
+      mockTablesUpdateStatus.mockRejectedValue(error);
+      await act(async () => {
+        await expect(result.current.updateTableStatus("t1", "OCCUPIED")).rejects.toBe(error);
+      });
+      await waitFor(() => expect(mockTablesList).toHaveBeenCalled());
+    });
+
+    it("reads nothing again after another kind of failure", async () => {
+      const result = await load();
+      mockReservationsWalkIn.mockRejectedValue(refusal(500));
+      await act(async () => {
+        await expect(result.current.createWalkIn(walkIn)).rejects.toThrow();
+      });
+      expect(mockTablesList).not.toHaveBeenCalled();
     });
   });
 

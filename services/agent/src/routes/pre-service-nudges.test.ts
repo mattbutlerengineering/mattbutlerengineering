@@ -276,18 +276,32 @@ describe("loadSourceAsCaller", () => {
       if (menuId === "menu-inactive") {
         return {
           id: "menu-inactive",
-          sections: [{ items: [{ status: "SOLD_OUT" }, { status: "SOLD_OUT" }] }],
+          sections: [
+            {
+              items: [
+                { name: "Dish 1", status: "SOLD_OUT" },
+                { name: "Dish 2", status: "SOLD_OUT" },
+              ],
+            },
+          ],
         };
       }
       if (menuId === "menu-active-clean") {
         return {
           id: "menu-active-clean",
-          sections: [{ items: [{ status: "AVAILABLE" }] }],
+          sections: [{ items: [{ name: "Dish 3", status: "AVAILABLE" }] }],
         };
       }
       return {
         id: "menu-active-86",
-        sections: [{ items: [{ status: "SOLD_OUT" }, { status: "AVAILABLE" }] }],
+        sections: [
+          {
+            items: [
+              { name: "Dish 4", status: "SOLD_OUT" },
+              { name: "Dish 5", status: "AVAILABLE" },
+            ],
+          },
+        ],
       };
     });
 
@@ -297,6 +311,28 @@ describe("loadSourceAsCaller", () => {
     expect(apiMocks.menusGetById).not.toHaveBeenCalledWith("venue-1", "menu-inactive");
     expect(loaded.soldOutItemCount).toBe(1);
     expect(loaded.soldOutMenuId).toBe("menu-active-86");
+  });
+
+  it("counts a dish sold out on two menus once (#14732)", async () => {
+    apiMocks.menusList.mockResolvedValue([
+      { id: "lunch", status: "ACTIVE" },
+      { id: "dinner", status: "ACTIVE" },
+    ]);
+    apiMocks.menusGetById.mockImplementation(async (_venueId: string, id: string) => ({
+      id,
+      sections: [
+        {
+          items: [
+            { name: id === "lunch" ? "Ribeye" : "ribeye ", status: "SOLD_OUT" },
+            { name: `${id} special`, status: "SOLD_OUT" },
+          ],
+        },
+      ],
+    }));
+
+    const loaded = await loadSourceAsCaller("tok", "venue-1", BEFORE);
+
+    expect(loaded.soldOutItemCount).toBe(3);
   });
 
   it("preserves briefing entry id and VIP tags so nudges link to /timeline?selected=<id>", async () => {

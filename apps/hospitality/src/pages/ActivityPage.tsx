@@ -120,11 +120,15 @@ export function ActivityPage() {
   const [searchDraft, setSearchDraft] = useState(urlQuery);
   const [syncedUrlQuery, setSyncedUrlQuery] = useState(urlQuery);
 
+  // The page's own search on its way into the URL, until it lands there.
+  const [sentQuery, setSentQuery] = useState<string | null>(null);
+
   // Sync draft when URL changes externally (e.g. Clear filters or navigation).
   if (syncedUrlQuery !== urlQuery) {
     setSyncedUrlQuery(urlQuery);
-    // The page's own search trims what is typed: "john " must keep its space for the next word.
-    if (searchDraft.trim() !== urlQuery) setSearchDraft(urlQuery);
+    setSentQuery(null);
+    // Our own search must not touch the box: more may have been typed since, if only a space.
+    if (urlQuery !== sentQuery) setSearchDraft(urlQuery);
   }
 
   const updateParams = useCallback(
@@ -151,6 +155,7 @@ export function ActivityPage() {
   useEffect(() => {
     if (searchDraft.trim() === urlQuery) return;
     const handle = window.setTimeout(() => {
+      setSentQuery(searchDraft.trim());
       updateParams({ q: searchDraft.trim() || null });
     }, SEARCH_DEBOUNCE_MS);
     return () => window.clearTimeout(handle);

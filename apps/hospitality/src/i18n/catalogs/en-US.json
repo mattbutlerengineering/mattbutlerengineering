@@ -6707,7 +6707,7 @@
       "noTableFits": "No table fits a party of {{size}}.",
       "notAFit": "That table can't take {{name}}, party of {{size}}. Pick a highlighted table.",
       "notATable": "Drop {{name}} on a highlighted table to seat them.",
-      "taken": "{{table}} was just taken.",
+      "taken": "{{table}} was just taken. Pick another table.",
       "alreadySeated": "{{name}} was already seated on another device.",
       "failed": "{{name}} was not seated. Try again.",
       "drag": "Drag {{name}} onto a table"
@@ -6831,6 +6831,8 @@
     "tableNotFound": "Table {{table}} wasn't found. Check Floor plans or type its exact name or number.",
     "tableAmbiguous": "More than one table matches {{table}}. Type its exact name or number, or check Floor plans.",
     "item86Status": "Marked {{item}} sold out.",
+    "item86MenusStatus_one": "Marked {{item}} sold out on {{count}} menu.",
+    "item86MenusStatus_other": "Marked {{item}} sold out on {{count}} menus.",
     "itemNotFound": "{{item}} wasn't found on your menus. Check Menus or type the exact item name.",
     "itemHidden": "{{item}} is hidden on Menus and wasn't changed. Unhide it on Menus first if you want to mark it sold out.",
     "itemAmbiguous": "More than one menu item matches {{item}}. Update the right one on Menus.",

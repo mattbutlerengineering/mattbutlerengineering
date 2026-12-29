@@ -6844,7 +6844,7 @@
       "noTableFits": "Ninguna mesa admite un grupo de {{size}}.",
       "notAFit": "Esa mesa no puede recibir a {{name}}, grupo de {{size}}. Elige una mesa resaltada.",
       "notATable": "Suelta a {{name}} sobre una mesa resaltada para sentarle.",
-      "taken": "{{table}} acaba de ocuparse.",
+      "taken": "{{table}} acaba de ocuparse. Elige otra mesa.",
       "alreadySeated": "{{name}} ya fue sentado en otro dispositivo.",
       "failed": "No se sentó a {{name}}. Inténtalo de nuevo.",
       "drag": "Arrastra a {{name}} a una mesa"
@@ -6975,6 +6975,9 @@
     "tableNotFound": "No se encontró la mesa {{table}}. Revisa Planos o escribe su nombre o número exacto.",
     "tableAmbiguous": "Varias mesas coinciden con {{table}}. Escribe su nombre o número exacto o revisa Planos.",
     "item86Status": "{{item}} marcado como agotado.",
+    "item86MenusStatus_one": "{{item}} marcado como agotado en {{count}} menú.",
+    "item86MenusStatus_many": "{{item}} marcado como agotado en {{count}} de menús.",
+    "item86MenusStatus_other": "{{item}} marcado como agotado en {{count}} menús.",
     "itemNotFound": "No se encontró {{item}} en tus menús. Revisa Menús o escribe el nombre exacto del platillo.",
     "itemHidden": "{{item}} está oculto en Menús y no se modificó. Hazlo visible en Menús primero si quieres marcarlo como agotado.",
     "itemAmbiguous": "Varios platillos coinciden con {{item}}. Actualiza el correcto en Menús.",

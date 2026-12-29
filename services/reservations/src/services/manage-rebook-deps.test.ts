@@ -77,6 +77,23 @@ describe("rebookRequiresDeposit (the closure rebook's money rule)", () => {
     expect(findByPhone).toHaveBeenCalledWith("v1", "+15555550100");
   });
 
+  it("judges the guest the phone belongs to when the email is new (#14728)", async () => {
+    getPolicyById.mockResolvedValue({ depositAmountCents: 2000, depositEnabled: false });
+    findByEmail.mockResolvedValue(null);
+    findByPhone.mockResolvedValue({ id: "g2" });
+    assessGuestReliability.mockReturnValue("risky");
+    await expect(rebookRequiresDeposit("v1", reservation)).resolves.toBe(true);
+    expect(assessGuestReliability).toHaveBeenCalledWith({ id: "g2" }, null);
+  });
+
+  it("judges the email's guest when the email and the phone match different guests", async () => {
+    getPolicyById.mockResolvedValue({ depositAmountCents: 2000, depositEnabled: false });
+    findByPhone.mockResolvedValue({ id: "g2" });
+    assessGuestReliability.mockReturnValue("reliable");
+    await expect(rebookRequiresDeposit("v1", reservation)).resolves.toBe(false);
+    expect(assessGuestReliability).toHaveBeenCalledWith({ id: "g1" }, null);
+  });
+
   it("judges a known guest record without looking anyone up by contact (#13902)", async () => {
     getPolicyById.mockResolvedValue({ depositAmountCents: 2000, depositEnabled: false });
     assessGuestReliability.mockReturnValue("risky");

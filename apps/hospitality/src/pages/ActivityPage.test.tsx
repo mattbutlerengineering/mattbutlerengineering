@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { MemoryRouter } from "react-router";
+import { Link, MemoryRouter } from "react-router";
 import type * as ReactRouter from "react-router";
 import { axe } from "vitest-axe";
 import type { ActivityPage as ActivityPageData, Venue } from "@mbe/types";
@@ -256,6 +256,39 @@ describe("ActivityPage", () => {
     );
     await userEvent.type(box, "smith");
     expect(box).toHaveValue("john smith");
+  });
+
+  it("keeps a letter typed while the search is still taking effect (#14740)", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      renderPage();
+      const box = screen.getByRole("searchbox");
+      fireEvent.change(box, { target: { value: "john " } });
+      // One act: the search starts, and the next letter lands before the page has caught up.
+      await act(async () => {
+        vi.advanceTimersByTime(250);
+        fireEvent.change(box, { target: { value: "john s" } });
+      });
+      expect(mockUseActivity).toHaveBeenCalledWith(expect.objectContaining({ q: "john" }));
+      expect(box).toHaveValue("john s");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("follows the address when it brings another search (#14740)", async () => {
+    render(
+      <MemoryRouter initialEntries={["/activity"]}>
+        <Link to="/activity?q=smith">smith</Link>
+        <ActivityPage />
+      </MemoryRouter>
+    );
+    await userEvent.type(screen.getByRole("searchbox"), "john");
+    await waitFor(() =>
+      expect(mockUseActivity).toHaveBeenLastCalledWith(expect.objectContaining({ q: "john" }))
+    );
+    await userEvent.click(screen.getByRole("link", { name: "smith" }));
+    expect(screen.getByRole("searchbox")).toHaveValue("smith");
   });
 
   it("offers 1-click preset switches from Tonight empty state", async () => {

@@ -108,6 +108,7 @@ export function WalkInDialog({
   const { status, announce } = useStatusMessage();
 
   const pressedRef = useRef<HTMLButtonElement>(null);
+  const otherSizeRef = useRef<HTMLInputElement>(null);
   const tableFieldRef = useRef<HTMLDivElement>(null);
   const submitRef = useRef<HTMLButtonElement>(null);
   const submittingRef = useRef(false);
@@ -147,6 +148,11 @@ export function WalkInDialog({
 
   const availableTables = tablesThatFit(tables, partySize);
   const noTableFits = availableTables.length === 0;
+  // The Table control goes with the last table that fits: keep focus in the dialog.
+  useEffect(() => {
+    if (!noTableFits || document.activeElement !== document.body) return;
+    (pressedRef.current ?? otherSizeRef.current)?.focus();
+  }, [noTableFits]);
   const otherSizeInvalid = isOtherPartySizeInvalid(otherPartySize);
 
   const suggestBookings = useMemo(() => toSuggestBookings(reservations), [reservations]);
@@ -164,12 +170,20 @@ export function WalkInDialog({
     [tables, partySize, openedAt, suggestBookings, pausedTableIds, seatingPreference, usualTableId]
   );
 
+  // The chosen table was taken meanwhile: ask again rather than swap it without a word.
+  const takenTable =
+    chosenTableId && !availableTables.some(({ id }) => id === chosenTableId)
+      ? tables.find(({ id }) => id === chosenTableId)
+      : undefined;
   // Nothing chosen yet: take the best table as soon as one is free to suggest.
-  const tableId =
-    chosenTableId || (suggestions[0]?.tableId ?? findBestTable(tables, partySize, pausedTableIds));
+  const tableId = takenTable
+    ? ""
+    : chosenTableId ||
+      (suggestions[0]?.tableId ?? findBestTable(tables, partySize, pausedTableIds));
   // `tableId` is also empty when every table that fits is paused, until the host picks one.
   const allPaused = !noTableFits && availableTables.every(({ id }) => pausedTableIds.has(id));
-  const seatHint = !tableId && (noTableFits || allPaused) ? noTableCaptionId : undefined;
+  const seatHint =
+    !tableId && (noTableFits || allPaused || takenTable) ? noTableCaptionId : undefined;
 
   const tableOptions = availableTables.map((table) => ({
     value: table.id,
@@ -344,6 +358,7 @@ export function WalkInDialog({
                     type="number"
                     min={1}
                     inputMode="numeric"
+                    ref={otherSizeRef}
                     aria-label={t("timeline.walkInDialog.partySizeOther")}
                     placeholder={t("timeline.walkInDialog.partySizeOther")}
                     value={otherPartySize}
@@ -399,9 +414,11 @@ export function WalkInDialog({
                       options={tableOptions}
                     />
                   </FilledField>
-                  {!tableId && allPaused && (
+                  {!tableId && (allPaused || takenTable) && (
                     <Text variant="caption" color="secondary" id={noTableCaptionId}>
-                      {t("timeline.walkInDialog.allPaused")}
+                      {allPaused
+                        ? t("timeline.walkInDialog.allPaused")
+                        : t("hostStand.seat.taken", { table: takenTable?.name })}
                     </Text>
                   )}
                   <TableSuggestionList

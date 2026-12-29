@@ -291,6 +291,8 @@ export const DateRange = forwardRef<HTMLDivElement, DateRangeProps>(function Dat
           aria-label={messages.previousMonth}
           disabled={previousDisabled}
           aria-disabled={previousDisabled || undefined}
+          // In an overlay's focus trap, opening focus belongs on the roving day.
+          data-focus-trap-skip-initial="true"
         >
           <ChevronLeft size={16} aria-hidden="true" />
         </button>
@@ -304,6 +306,7 @@ export const DateRange = forwardRef<HTMLDivElement, DateRangeProps>(function Dat
           aria-label={messages.nextMonth}
           disabled={nextDisabled}
           aria-disabled={nextDisabled || undefined}
+          data-focus-trap-skip-initial="true"
         >
           <ChevronRight size={16} aria-hidden="true" />
         </button>
