@@ -1,7 +1,7 @@
 {
   "guestBot": {
     "tooFast": "Espera un momento y vuelve a preguntar.",
-    "dailyLimit": "El chat alcanzó el límite de hoy. Comunícate con el lugar o vuelve a preguntar mañana.",
+    "dailyLimit": "El chat alcanzó el límite de hoy. Comunícate con el lugar o inténtalo más tarde.",
     "ask": "Preguntar al local",
     "title": "Conserje",
     "placeholder": "Pregunta por mesas o menú…",

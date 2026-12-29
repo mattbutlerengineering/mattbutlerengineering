@@ -1,7 +1,7 @@
 {
   "guestBot": {
     "tooFast": "Wait a moment, then ask again.",
-    "dailyLimit": "The chat has reached today’s limit. Contact the venue, or ask again tomorrow.",
+    "dailyLimit": "The chat has reached today’s limit. Contact the venue, or try again later.",
     "ask": "Ask the venue",
     "title": "Concierge",
     "placeholder": "Ask about tables or menu…",

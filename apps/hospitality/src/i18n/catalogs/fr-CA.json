@@ -1,7 +1,7 @@
 {
   "guestBot": {
     "tooFast": "Patientez un moment, puis reposez votre question.",
-    "dailyLimit": "Le clavardage a atteint sa limite pour aujourd’hui. Communiquez avec l’établissement ou réessayez demain.",
+    "dailyLimit": "Le clavardage a atteint sa limite pour aujourd’hui. Communiquez avec l’établissement ou réessayez plus tard.",
     "ask": "Poser une question",
     "title": "Concierge",
     "placeholder": "Tables ou menu…",
