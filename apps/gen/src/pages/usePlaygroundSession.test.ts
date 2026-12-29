@@ -1540,19 +1540,23 @@ describe("usePlaygroundSession", () => {
         expect(mockClear).toHaveBeenCalled();
       });
 
-      it("drops the pinned spec when the row of a just-finished refine is deleted", async () => {
+      it("clears the streamed subtree when the row of a just-finished refine is deleted (#14786)", async () => {
         specsApiState = { specs: [makeStoredSpec({ id: "new-id" })], isLoading: false };
         genStreamState = { ...genStreamState, spec: BASE, isStreaming: false };
-        const { result } = renderHook(() => usePlaygroundSession());
+        const { result, rerender } = renderHook(() => usePlaygroundSession());
         act(() => result.current.refineNode("card", "grid"));
         await act(async () => {
           capturedOnComplete?.(SUBTREE, ["{line}"]);
           await Promise.resolve();
           await Promise.resolve();
         });
+        genStreamState = { ...genStreamState, spec: SUBTREE };
+        rerender();
+        mockClear.mockClear();
+
         act(() => result.current.deleteSpec("new-id"));
 
-        expect(result.current.displaySpec).not.toBe(SUBTREE);
+        expect(mockClear).toHaveBeenCalled();
         expect(result.current.activeSpecId).toBeNull();
       });
     });
