@@ -73,6 +73,11 @@ describe("caseSummary", () => {
     expect(title).toMatch(/^Cold soup\. .*…$/);
   });
 
+  it("never cuts an emoji in half", () => {
+    const comment = `${"a".repeat(139)}😡 and more`;
+    expect(summaryOf("1-star feedback: x", { rating: 1, comment })).toBe(`${"a".repeat(139)}😡…`);
+  });
+
   it("keeps a summary a person wrote", () => {
     expect(summaryOf("Called to complain about the wait", null)).toBe(
       "Called to complain about the wait"

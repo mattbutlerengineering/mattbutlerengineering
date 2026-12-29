@@ -109,6 +109,7 @@ const SHOWN_TEXTS = [
   ["reservation:no_show", `${K}.noShow`],
   ["reservation:updated", `${K}.updated`],
   ["reservation:moved", `${K}.moved`],
+  ["reservation:moved", `${K}.movedTo`],
   ["reservation:status_changed", `${K}.status`],
   ["reservation:status_changed", `${K}.statusChanged`],
   ["reservation:deposit_transition", `${K}.deposit`],
@@ -126,7 +127,7 @@ const SHOWN_TEXTS = [
 export function activitySearchCodes(typed: string, t: TFunction): string {
   const wanted = searchText(typed.trim());
   if (!wanted) return "";
-  const blanks = { from: "", to: "", minutes: "" };
+  const blanks = { from: "", to: "", minutes: "", table: "" };
   const codes = SHOWN_TEXTS.filter(([, key]) => searchText(t(key, blanks)).includes(wanted));
   return [...new Set(codes.map(([code]) => code))].join(",");
 }

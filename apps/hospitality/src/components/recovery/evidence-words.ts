@@ -63,7 +63,10 @@ export function caseSummary({ summary, evidenceSnapshot }: RecoveryCase, t: TFun
   if (!feedback || !summary.startsWith(`${feedback.rating}-star feedback`)) return summary;
   const comment = feedback.comment?.trim();
   if (comment) {
-    return comment.length > TITLE_MAX ? `${comment.slice(0, TITLE_MAX).trimEnd()}…` : comment;
+    // By character, not code unit, so an emoji is never cut in half.
+    const characters = [...comment];
+    if (characters.length <= TITLE_MAX) return comment;
+    return `${characters.slice(0, TITLE_MAX).join("").trimEnd()}…`;
   }
   return feedback.tags.map((tag) => tagWord(tag, t)).join(", ") || t("recovery.noComment");
 }

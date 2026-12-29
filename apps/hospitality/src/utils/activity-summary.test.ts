@@ -103,6 +103,7 @@ describe("activitySearchCodes", () => {
 
   it("names the entries whose words on screen hold what was typed (#14846)", () => {
     expect(codes("refused")).toEqual(["reservation:transition_rejected"]);
+    expect(codes("moved to")).toEqual(["reservation:moved"]);
     expect(codes("no-show")).toEqual(["reservation:no_show"]);
     expect(codes("authorized")).toEqual(["deposit:held"]);
     expect(codes("have arrived")).toEqual(["signal:arrived"]);
