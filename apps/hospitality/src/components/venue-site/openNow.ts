@@ -34,7 +34,7 @@ function minutes(time: string): number | null {
 }
 
 /** "01:00" for minute 1500 of a service day. */
-export function wallTime(minute: number): string {
+function wallTime(minute: number): string {
   const pad = (n: number) => String(n).padStart(2, "0");
   return `${pad(Math.floor(minute / 60) % 24)}:${pad(minute % 60)}`;
 }
@@ -78,12 +78,6 @@ function localClock(
   }
 }
 
-/** Venue-local weekday name for `now`, or null if `timeZone` is unreadable. */
-export function getLocalWeekday(now: Date, timeZone: string): DayName | null {
-  const clock = localClock(now, timeZone);
-  return clock ? (DAYS[clock.dayIndex] ?? null) : null;
-}
-
 /** Venue-local YYYY-MM-DD for `now`, or null if `timeZone` is unreadable. */
 export function getLocalDate(now: Date, timeZone: string): string | null {
   return localClock(now, timeZone)?.date ?? null;
@@ -94,6 +88,53 @@ export function addDays(date: string, days: number): string {
   const d = new Date(`${date}T00:00:00Z`);
   d.setUTCDate(d.getUTCDate() + days);
   return d.toISOString().slice(0, 10);
+}
+
+type LocalClock = NonNullable<ReturnType<typeof localClock>>;
+
+const dayOf = (clock: LocalClock, ahead: number): DayName =>
+  DAYS[(clock.dayIndex + ahead + 7) % 7]!;
+
+/** The windows of the service date `ahead` days from today, in minutes from today's midnight. */
+function windowsOn(
+  operatingHours: OperatingHours,
+  clock: LocalClock,
+  dateOverrides: DateOverrides,
+  ahead: number
+): readonly OpenWindow[] {
+  const windows =
+    dateOverrides[addDays(clock.date, ahead)] ?? weeklyWindows(operatingHours, dayOf(clock, ahead));
+  return windows.map(({ from, to }) => ({
+    from: from + ahead * MINUTES_PER_DAY,
+    to: to + ahead * MINUTES_PER_DAY,
+  }));
+}
+
+const isRunning = ({ from, to }: OpenWindow, minute: number): boolean =>
+  from <= minute && minute < to;
+
+/**
+ * The hours of the service day guests call today: last night's while it still runs, so this never
+ * contradicts `getOpenStatus` after midnight (#14869), else the calendar date's. Null for an
+ * unknown zone.
+ */
+export function getTodayHours(
+  operatingHours: OperatingHours,
+  ianaTimezone: string,
+  now: Date,
+  dateOverrides: DateOverrides = {}
+): readonly { open: string; close: string }[] | null {
+  const clock = localClock(now, ianaTimezone);
+  if (!clock) return null;
+  const lastNight = windowsOn(operatingHours, clock, dateOverrides, -1);
+  const windows = lastNight.some((w) => isRunning(w, clock.minute))
+    ? lastNight
+    : windowsOn(operatingHours, clock, dateOverrides, 0);
+  // Last night's minutes count from before today's midnight, so shift them back onto the clock.
+  return windows.map(({ from, to }) => ({
+    open: wallTime(from + MINUTES_PER_DAY),
+    close: wallTime(to + MINUTES_PER_DAY),
+  }));
 }
 
 /**
@@ -115,18 +156,10 @@ export function getOpenStatus(
   const clock = localClock(now, ianaTimezone);
   if (!clock) return { state: "closed" };
 
-  const dayOf = (ahead: number): DayName => DAYS[(clock.dayIndex + ahead + 7) % 7]!;
-  /** A date's windows, in minutes from today's midnight. */
-  const windowsOn = (ahead: number): readonly OpenWindow[] =>
-    (dateOverrides[addDays(clock.date, ahead)] ?? weeklyWindows(operatingHours, dayOf(ahead))).map(
-      ({ from, to }) => ({
-        from: from + ahead * MINUTES_PER_DAY,
-        to: to + ahead * MINUTES_PER_DAY,
-      })
-    );
-
-  const coming = Array.from({ length: 9 }, (_, i) => windowsOn(i - 1)).flat();
-  const current = coming.find(({ from, to }) => from <= clock.minute && clock.minute < to);
+  const coming = Array.from({ length: 9 }, (_, i) =>
+    windowsOn(operatingHours, clock, dateOverrides, i - 1)
+  ).flat();
+  const current = coming.find((w) => isRunning(w, clock.minute));
   if (current) return { state: "open", closesAt: wallTime(current.to) };
 
   const next = coming.find(({ from }) => from > clock.minute);
@@ -134,6 +167,6 @@ export function getOpenStatus(
   const daysAhead = Math.floor(next.from / MINUTES_PER_DAY);
   return {
     state: "closed",
-    nextOpen: { day: dayOf(daysAhead), time: wallTime(next.from), daysAhead },
+    nextOpen: { day: dayOf(clock, daysAhead), time: wallTime(next.from), daysAhead },
   };
 }

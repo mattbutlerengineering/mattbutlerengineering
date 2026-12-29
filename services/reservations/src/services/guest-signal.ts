@@ -1,7 +1,12 @@
 import { prisma } from "./database.js";
 import { inVenueTransaction } from "./in-venue-transaction.js";
 import { recordReservationEvent, guestActor } from "./reservation-events.js";
-import { canSignal, type CanSignalResult, type GuestSignalKind } from "./can-signal.js";
+import {
+  canSignal,
+  signalsOpenAt,
+  type CanSignalResult,
+  type GuestSignalKind,
+} from "./can-signal.js";
 
 function tallyGuestSignals(rows: Array<{ toState: unknown }>): { late: number; arrived: number } {
   let late = 0;
@@ -14,12 +19,20 @@ function tallyGuestSignals(rows: Array<{ toState: unknown }>): { late: number; a
   return { late, arrived };
 }
 
-/** How many of each signal this reservation has already sent (read inside the venue context). */
+/** The taps sent about this booking's current time. */
+const signalsFor = (reservationId: string, startTime: string) => ({
+  reservationId,
+  kind: "guest_signal",
+  createdAt: { gte: signalsOpenAt(startTime) },
+});
+
+/** How many of each signal this booking has sent for its current time (read inside the venue context). */
 export async function countGuestSignals(
-  reservationId: string
+  reservationId: string,
+  startTime: string
 ): Promise<{ late: number; arrived: number }> {
   const rows = await prisma.reservationEvent.findMany({
-    where: { reservationId, kind: "guest_signal" },
+    where: signalsFor(reservationId, startTime),
     select: { toState: true },
   });
   return tallyGuestSignals(rows);
@@ -77,7 +90,7 @@ export async function recordGuestSignalIfAllowed(input: {
         ? liveRow.start_time.toISOString()
         : new Date(liveRow.start_time).toISOString();
     const rows = await tx.reservationEvent.findMany({
-      where: { reservationId: input.reservationId, kind: "guest_signal" },
+      where: signalsFor(input.reservationId, liveStartTime),
       select: { toState: true },
     });
     const verdict = canSignal({

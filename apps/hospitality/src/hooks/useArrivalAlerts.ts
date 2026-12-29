@@ -9,9 +9,9 @@
  * reservations query cache, else one `reservations.get`. If neither works the
  * toast still shows, with a generic line, rather than being dropped.
  *
- * Dedupe: the server allows one arrived signal per reservation, so an arrival
- * is announced at most once per reservation id per session; a re-delivered
- * event (reconnect, duplicate) is ignored.
+ * Dedupe: a re-delivered event (reconnect, duplicate) carries the server's
+ * timestamp of the first, so the same tap is announced once. A booking moved to
+ * another night can arrive again there, and that is a new tap (#14866).
  *
  * Call once inside DashboardLayoutInner, next to useSSESync().
  */
@@ -20,9 +20,8 @@ import { useCallback, useEffect, useRef, useSyncExternalStore } from "react";
 import { useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { useToast } from "@mattbutlerengineering/rialto";
 import { useTranslation } from "react-i18next";
-import type { SseEvent } from "@mbe/types";
 import { useApiClient } from "./useApiClient.js";
-import { useSSEEventListener } from "./useSSESync.js";
+import { useSSEEventListener, type ReservationEvent } from "./useSSESync.js";
 import { RESERVATIONS_QUERY_KEY } from "./useReservations.js";
 import {
   isArrivalChimeMuted,
@@ -77,11 +76,12 @@ export function useArrivalAlerts(): void {
     latestRef.current = { queryClient, api, toast, t };
   });
 
-  const onEvent = useCallback((event: SseEvent) => {
+  const onEvent = useCallback((event: ReservationEvent) => {
     if (event.type !== "reservation:guest-signal" || event.data.kind !== "arrived") return;
     const { reservationId } = event.data;
-    if (announcedRef.current.has(reservationId)) return;
-    announcedRef.current.add(reservationId);
+    const tap = `${reservationId}@${event.frameTimestamp ?? ""}`;
+    if (announcedRef.current.has(tap)) return;
+    announcedRef.current.add(tap);
     if (announcedRef.current.size > MAX_REMEMBERED) {
       const oldest = announcedRef.current.values().next().value;
       if (oldest !== undefined) announcedRef.current.delete(oldest);
