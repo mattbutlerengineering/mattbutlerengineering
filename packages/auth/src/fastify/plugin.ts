@@ -95,6 +95,20 @@ export function toAuthUser(payload: VerifiedJWTPayload): AuthUser | null {
   };
 }
 
+/** The token could not be checked, which says nothing about whether it is valid. */
+export class VerifierUnavailableError extends Error {}
+
+/** jose's key lookup errors that the token itself causes; any other is a failed read. */
+const TOKEN_FAULT_CODES: ReadonlySet<unknown> = new Set([
+  "ERR_JWKS_NO_MATCHING_KEY",
+  "ERR_JWKS_MULTIPLE_MATCHING_KEYS",
+  "ERR_JOSE_NOT_SUPPORTED",
+]);
+
+function isTokenFault(error: unknown): boolean {
+  return TOKEN_FAULT_CODES.has((error as { code?: unknown } | null)?.code);
+}
+
 /**
  * Default verifier: standard OIDC/JWKS verification via jose (ADR-010, no Auth0
  * SDK). Fetches signing keys from `{authority}/.well-known/jwks.json` and checks
@@ -107,8 +121,21 @@ export function createJoseVerifier(authority: string, audience: string): JwtVeri
   const JWKS = createRemoteJWKSet(new URL(jwksUri));
   const issuer = `${normalizedAuthority}/`;
 
+  const signingKey = async (...args: Parameters<typeof JWKS>) => {
+    try {
+      return await JWKS(...args);
+    } catch (error) {
+      if (isTokenFault(error)) throw error;
+      throw new VerifierUnavailableError("Key list could not be read", { cause: error });
+    }
+  };
+
   return async (token) => {
-    const { payload } = await jwtVerify(token, JWKS, { issuer, audience, algorithms: ["RS256"] });
+    const { payload } = await jwtVerify(token, signingKey, {
+      issuer,
+      audience,
+      algorithms: ["RS256"],
+    });
     return payload;
   };
 }
@@ -270,6 +297,19 @@ async function authPluginImpl(fastify: FastifyInstance, options: AuthPluginOptio
       await attempt?.settle(false);
       request.user = user;
     } catch (error) {
+      if (error instanceof VerifierUnavailableError) {
+        await attempt?.settle(false);
+        request.log.error({ error }, "JWT could not be checked");
+        return reply
+          .code(503)
+          .send(
+            createProblemDetails(
+              503,
+              titleForStatus(503),
+              "Sign-in could not be checked. Try again in a moment."
+            )
+          );
+      }
       // An expired token had a good signature (jose checks that first), so it is
       // a client due for a refresh rather than a guess.
       await attempt?.settle((error as { code?: unknown } | null)?.code !== "ERR_JWT_EXPIRED");
