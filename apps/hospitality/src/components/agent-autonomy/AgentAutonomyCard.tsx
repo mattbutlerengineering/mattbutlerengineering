@@ -12,6 +12,7 @@ import {
 import type { AgentAutonomyLevel, AgentAutonomyTaskType } from "@mbe/api-client";
 import { useVenue } from "../../contexts/VenueContext.js";
 import { useAgentAutonomy, useUpdateAgentAutonomy } from "../../hooks/useAgentAutonomy.js";
+import { ErrorRetryBanner } from "../ErrorRetryBanner.js";
 import { describeApiError } from "../../lib/describe-api-error.js";
 import styles from "./AgentAutonomyCard.module.css";
 
@@ -28,7 +29,10 @@ const DEFAULT_LEVEL: AgentAutonomyLevel = "confirm";
 export function AgentAutonomyCard() {
   const { t } = useTranslation();
   const { selectedVenueId } = useVenue();
-  const { data: settings } = useAgentAutonomy({ venueId: selectedVenueId });
+  const autonomyQuery = useAgentAutonomy({ venueId: selectedVenueId });
+  const settings = autonomyQuery.data;
+  const loadFailure =
+    autonomyQuery.error && !settings ? describeApiError(autonomyQuery.error, t) : null;
   const updateAutonomy = useUpdateAgentAutonomy();
   const [error, setError] = useState<string | null>(null);
 
@@ -61,8 +65,17 @@ export function AgentAutonomyCard() {
             {t("settings.autonomy.description")}
           </Text>
 
+          {loadFailure && (
+            <ErrorRetryBanner
+              title={t("settings.autonomy.loadError")}
+              error={loadFailure.detail}
+              details={loadFailure.raw}
+              onRetry={() => void autonomyQuery.refetch()}
+            />
+          )}
+
           <div className={styles.rows}>
-            {TASK_TYPES.map((taskType) => {
+            {(settings ? TASK_TYPES : []).map((taskType) => {
               const value = settings?.[taskType] ?? DEFAULT_LEVEL;
               return (
                 <div key={taskType} className={styles.row}>

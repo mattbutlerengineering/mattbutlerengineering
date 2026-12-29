@@ -1296,6 +1296,7 @@
       }
     },
     "cancel": {
+      "feeUnknown": "We couldn't check the cancellation terms. Cancelling may cost you part or all of your deposit.",
       "title": "Cancel Reservation",
       "intro": "Cancelling reservation for <guest/>",
       "reasonLabel": "Reason",
@@ -1747,7 +1748,8 @@
       "previousAria": "Previous page",
       "next": "Next",
       "nextAria": "Next page",
-      "page": "Page {{page}} of {{total}}"
+      "page": "Page {{page}} of {{total}}",
+      "pageOnly": "Page {{page}}"
     },
     "addDialog": {
       "title": "Add Guest",
@@ -5797,6 +5799,7 @@
       "saved": "Remedy policy saved."
     },
     "autonomy": {
+      "loadError": "Couldn't load assistant permissions",
       "title": "Assistant autonomy",
       "description": "Choose how far the chat assistant can go for each kind of task at this venue.",
       "autonomousDisabledReason": "Autonomous execution is not enabled yet.",

@@ -1185,13 +1185,14 @@ describe("PublicBookingPage open-now chip and closed dates", () => {
     expect(await screen.findByText(/Open now/)).toBeInTheDocument();
   });
 
-  it("keeps the weekly hours when the real ones do not load", async () => {
+  it("claims nothing about today when the real hours do not load (#14709)", async () => {
     mockGetBySlug.mockResolvedValue({ ...mockVenue, operatingHours: alwaysOpen });
     mockGetOpenHours.mockRejectedValue(new Error("offline"));
     renderPage();
     await screen.findByTestId("venue-hero");
     await waitFor(() => expect(mockGetOpenHours).toHaveBeenCalled());
     await act(async () => {});
-    expect(screen.getByText(/Open now/)).toBeInTheDocument();
+    expect(screen.queryByText(/Open now/)).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /all hours/i })).toBeInTheDocument();
   });
 });

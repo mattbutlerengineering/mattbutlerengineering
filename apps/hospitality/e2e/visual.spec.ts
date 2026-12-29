@@ -559,7 +559,7 @@ for (const { route } of pages) {
       );
       const slots = buildSlotsBody(FIXED_NOW);
       await page.route(
-        /\/(api\/v1\/availability\/[^/?]+(\?|$)|public\/v1\/venues\/[^/]+\/availability)/,
+        /\/(api\/v1\/availability\/[^/?]+(\?|$)|public\/v1\/venues\/[^/]+\/availability(\?|$))/,
         (r) => r.fulfill({ status: 200, contentType: "application/json", body: slots })
       );
       // availability/explain (#10047) reads the engine's trace for whatever date and party the

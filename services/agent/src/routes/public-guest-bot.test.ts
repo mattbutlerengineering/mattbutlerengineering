@@ -114,33 +114,36 @@ function createDeps(overrides: Partial<PublicGuestBotDeps> = {}) {
         },
       ],
     })),
-    fetchPublicMenus: vi.fn(async () => [
-      {
-        id: "menu-1",
-        name: "Dinner",
-        slug: "dinner",
-        description: "Evening dishes",
-        displayOrder: 0,
-        currencyCode: "USD",
-        sections: [
-          {
-            id: "s-1",
-            name: "Pasta",
-            displayOrder: 0,
-            items: [
-              {
-                id: "i-1",
-                name: "Gluten-Free Rigatoni",
-                description: "House-made gluten-free pasta with tomato basil.",
-                priceCents: 2400,
-                status: "AVAILABLE" as const,
-                displayOrder: 0,
-              },
-            ],
-          },
-        ],
-      },
-    ]),
+    fetchPublicMenus: vi.fn(async () => ({
+      leftOut: [],
+      menus: [
+        {
+          id: "menu-1",
+          name: "Dinner",
+          slug: "dinner",
+          description: "Evening dishes",
+          displayOrder: 0,
+          currencyCode: "USD",
+          sections: [
+            {
+              id: "s-1",
+              name: "Pasta",
+              displayOrder: 0,
+              items: [
+                {
+                  id: "i-1",
+                  name: "Gluten-Free Rigatoni",
+                  description: "House-made gluten-free pasta with tomato basil.",
+                  priceCents: 2400,
+                  status: "AVAILABLE" as const,
+                  displayOrder: 0,
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    })),
     generateTextFn,
     ...overrides,
   };
@@ -588,17 +591,20 @@ describe("POST /api/gen/public/venues/:slug/bot (#12949)", () => {
       status: "AVAILABLE" as const,
       displayOrder: i,
     }));
-    vi.mocked(deps.fetchPublicMenus!).mockResolvedValueOnce([
-      {
-        id: "menu-big",
-        name: "Big Menu",
-        slug: "big",
-        description: null,
-        displayOrder: 0,
-        currencyCode: "USD",
-        sections: [{ id: "s-big", name: "All", displayOrder: 0, items: hugeItems }],
-      },
-    ]);
+    vi.mocked(deps.fetchPublicMenus!).mockResolvedValueOnce({
+      leftOut: [],
+      menus: [
+        {
+          id: "menu-big",
+          name: "Big Menu",
+          slug: "big",
+          description: null,
+          displayOrder: 0,
+          currencyCode: "USD",
+          sections: [{ id: "s-big", name: "All", displayOrder: 0, items: hugeItems }],
+        },
+      ],
+    });
 
     generateTextFn.mockImplementationOnce(async (args: Record<string, unknown>) => {
       const tools = args.tools as Record<
@@ -732,6 +738,7 @@ describe("POST /api/gen/public/venues/:slug/bot (#12949)", () => {
     expect(body.reply.endsWith(body.allergenDisclaimer)).toBe(true);
     // The model is told the same words, or the reply would carry the reminder in two languages.
     const args = generateTextFn.mock.calls.at(-1)?.[0] as { system: string };
+    expect(args.system).toContain("`incomplete`");
     expect(args.system).toContain(body.allergenDisclaimer);
   });
 
@@ -791,6 +798,7 @@ describe("default upstream fetchers for publicGuestBotRoutes (#12949)", () => {
   });
 
   it("uses default fetchers, preserves closure/bookingPaused/offers/waitlistTimes, and caps menus at 3", async () => {
+    let failMenu = true;
     fetchMock.mockImplementation((input: string | URL | Request) => {
       const url = String(input);
       if (url.includes("/api/v1/venues/by-slug/")) {
@@ -859,6 +867,10 @@ describe("default upstream fetchers for publicGuestBotRoutes (#12949)", () => {
       }
       if (url.includes("/menus/")) {
         const slug = url.split("/menus/")[1];
+        if (slug === "m2" && failMenu) {
+          failMenu = false;
+          return Promise.resolve(new Response("busy", { status: 503 }));
+        }
         return Promise.resolve(
           new Response(
             JSON.stringify({
@@ -893,7 +905,10 @@ describe("default upstream fetchers for publicGuestBotRoutes (#12949)", () => {
       const menusText = String(await tools.list_public_menus!.execute({}));
       expect(menusText).toContain("M1");
       expect(menusText).toContain("M3");
-      expect(menusText).not.toContain("M4");
+      expect(menusText).toContain('"menusNotShown":["M2","M4"]');
+      // The failed menu is read again, not remembered as missing.
+      const secondText = String(await tools.list_public_menus!.execute({}));
+      expect(secondText).toContain('"menusNotShown":["M4"]');
 
       return {
         text: "We are closed for the holiday.",
