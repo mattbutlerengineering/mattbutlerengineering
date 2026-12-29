@@ -39,7 +39,7 @@ export async function hasUpcomingGuestReservation(
   now: Date = new Date()
 ): Promise<boolean> {
   const email = guest.email?.toLowerCase();
-  const phone = normalizeGuestPhone(guest.phone);
+  const phone = normalizeGuestPhone(guest.phone, null);
   const bookings = await db.reservation.findMany({
     where: {
       venueId: guest.venueId,
@@ -58,6 +58,6 @@ export async function hasUpcomingGuestReservation(
     (b) =>
       b.guestId === guest.id ||
       (Boolean(email) && b.guestEmail?.toLowerCase() === email) ||
-      (Boolean(phone) && normalizeGuestPhone(b.guestPhone) === phone)
+      (Boolean(phone) && normalizeGuestPhone(b.guestPhone, null) === phone)
   );
 }
