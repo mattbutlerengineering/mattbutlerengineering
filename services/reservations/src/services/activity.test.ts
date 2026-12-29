@@ -307,6 +307,7 @@ describe("listActivity", () => {
     });
     const on = (tableId: string) => ({ tableId, partySize: 2 });
     mockPrisma.reservationEvent.findMany.mockResolvedValue([
+      event("rev-4", 4, "guest_signal", null, { signal: "running-late", minutes: 15 }),
       event("rev-3", 3, "moved", on("tbl-5"), on("tbl-5")),
       event("rev-2", 2, "moved", on("tbl-1"), on("tbl-5")),
       event("rev-1", 1, "created", null, on("tbl-1")),
@@ -320,11 +321,23 @@ describe("listActivity", () => {
     expect(result.kind).toBe("ok");
     if (result.kind !== "ok") return;
     expect(result.data.items.map((item) => item.summary)).toEqual([
+      "Guest signaled running 15 min late · 5",
       "Reservation moved (party of 2) · 5",
       "Reservation moved to 5",
       "Reservation created for party of 2 · 1",
     ]);
-    expect(result.data.items[2]?.detail).toMatchObject({
+    // The app words an entry in its reader's language from these, not from `summary` (#14846).
+    expect(result.data.items[0]?.detail).toMatchObject({
+      signal: "running-late",
+      signalMinutes: 15,
+    });
+    expect(result.data.items.map((item) => item.detail?.movedTable)).toEqual([
+      undefined,
+      false,
+      true,
+      undefined,
+    ]);
+    expect(result.data.items[3]?.detail).toMatchObject({
       tableId: "tbl-1",
       tableNumber: "1",
       floorPlanId: "fp-2",
@@ -505,6 +518,35 @@ describe("listActivity", () => {
     expect(mockPrisma.availabilityChange.findMany).toHaveBeenCalledWith(
       expect.objectContaining({ take: 44 })
     );
+  });
+
+  it("finds an entry by the words the reader's page shows for it (#14846)", async () => {
+    const row = (id: string, fromStatus: string, toStatus: string, minute: number) => ({
+      id,
+      tableId: "t1",
+      fromStatus,
+      toStatus,
+      actorType: "staff",
+      actorId: "s1",
+      reservationId: null,
+      actedVia: null,
+      createdAt: new Date(Date.UTC(2026, 11, 25, 19, minute)),
+      table: { name: "T", tableNumber: "1", floorPlanId: null },
+    });
+    mockPrisma.tableEvent.findMany.mockResolvedValue([
+      row("e2", "OCCUPIED", "DIRTY", 2),
+      row("e1", "AVAILABLE", "OCCUPIED", 1),
+    ]);
+    const res = await listActivity({
+      venueId: "venue-a",
+      categories: "table",
+      q: "por limpiar",
+      shown: "table:DIRTY",
+      limit: 10,
+      userSub: "user-1",
+      isAdmin: false,
+    });
+    expect(res.kind === "ok" && res.data.items.map((i) => i.id)).toEqual(["table:e2"]);
   });
 
   describe("search further back than one scan", () => {

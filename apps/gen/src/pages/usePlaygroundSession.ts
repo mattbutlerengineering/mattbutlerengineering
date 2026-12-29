@@ -474,10 +474,11 @@ export function usePlaygroundSession(options?: UsePlaygroundSessionOptions): Pla
       const entry = specs.find((s) => s.id === id);
       if (!entry) return;
       const { kind, prompt } = resolveEntry(entry);
-      if (kind === "refine") {
-        // A refine entry is replayed by re-applying its stored diff, never by
-        // re-sending the bare instruction. Legacy entries carry no diff.
-        const diff = entry.refinement;
+      const diff = entry.refinement;
+      if (kind === "refine" || diff) {
+        // A refinement is replayed by re-applying its stored diff, never by
+        // re-sending the bare instruction. Legacy entries carry no diff. A
+        // retried node refine is kind "recover", so the diff decides too.
         if (!diff) return;
         const parent = diff.parentId ? specs.find((s) => s.id === diff.parentId) : undefined;
         const parentSpec = parent ? decodeSpec(parent.spec) : null;
@@ -554,7 +555,9 @@ export function usePlaygroundSession(options?: UsePlaygroundSessionOptions): Pla
     const promptWithContext = refineSpec
       ? createRefinementPrompt(refineSpec, retryPrompt)
       : retryPrompt;
-    kindRef.current = recoverableError ? "recover" : refineSpec ? "refine" : "generate";
+    // "refine" wins over "recover": its prompt is only the edit instruction, so
+    // History must not offer to replay it as a fresh generation.
+    kindRef.current = refineSpec ? "refine" : recoverableError ? "recover" : "generate";
     resetTo(null);
     // Still the same refine, so submitting again after this run fails must refine too.
     if (refineSpec) enterRefinement();

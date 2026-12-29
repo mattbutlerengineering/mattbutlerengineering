@@ -13,7 +13,7 @@ describe("closure notice delivery", () => {
       publicApiBaseUrl: null,
     });
     await adapter.sendClosureNotice({ to: "a@x.co", subject: "S", html: "<p>h</p>" });
-    expect(send).toHaveBeenCalledWith({
+    expect(send.mock.calls[0]?.[0]).toEqual({
       from: "b@mbe.dev",
       to: "a@x.co",
       subject: "S",

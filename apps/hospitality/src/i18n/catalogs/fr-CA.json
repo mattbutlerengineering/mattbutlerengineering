@@ -1442,7 +1442,9 @@
   },
   "errorBanner": {
     "retry": "Réessayer",
-    "showDetails": "Afficher les détails"
+    "showDetails": "Afficher les détails",
+    "refreshFailedTitle": "Actualisation impossible",
+    "refreshFailed": "Ce que vous voyez n’est peut-être plus à jour."
   },
   "guestApiError": {
     "cancelConflict": "Nous n’avons pas pu annuler votre réservation pour l’instant. Rechargez la page et, si elle y est toujours, réessayez dans quelques minutes.",
@@ -5585,7 +5587,8 @@
         "expired": "Expiré",
         "cancelled": "Annulé"
       }
-    }
+    },
+    "noComment": "Aucun commentaire"
   },
   "night": {
     "title": "La soirée en chiffres",
@@ -6697,6 +6700,8 @@
       "partySize_other": "Groupe de {{count}}"
     },
     "empty": {
+      "filteredHeading": "Aucune demande avec ce statut",
+      "filteredDescription": "Choisissez Toutes pour voir toutes les demandes.",
       "heading": "Aucune demande d'événement",
       "description": "Une demande d'événement vient d'un client qui souhaite une table pour un groupe plus grand que votre maximum de réservation. Quand elle arrive, elle apparaît ici et vous êtes avisé."
     },
@@ -7397,6 +7402,26 @@
       "filteredDescription": "Essayez d’élargir la période ou de réinitialiser vos filtres.",
       "moreHeading": "Rien trouvé pour le moment",
       "moreDescription": "L’activité plus ancienne n’a pas encore été parcourue. Chargez-la pour poursuivre la recherche."
+    },
+    "summary": {
+      "created": "Réservation créée",
+      "cancelled": "Réservation annulée",
+      "noShow": "Marquée comme absence",
+      "updated": "Réservation modifiée",
+      "moved": "Réservation déplacée",
+      "movedTo": "Réservation déplacée à {{table}}",
+      "status": "Statut de la réservation : {{from}} → {{to}}",
+      "statusChanged": "Statut de la réservation modifié",
+      "deposit": "Dépôt : {{from}} → {{to}}",
+      "depositUpdated": "Dépôt mis à jour",
+      "runningLate": "Le client sera en retard",
+      "runningLateBy": "Le client aura {{minutes}} min de retard",
+      "arrived": "Le client signale son arrivée",
+      "guestUpdate": "Le client a envoyé un message",
+      "refused": "Changement de la réservation refusé",
+      "party": "Groupe de {{size}}",
+      "table": "{{table}} : {{from}} → {{to}}",
+      "unnamedTable": "Table"
     }
   }
 }

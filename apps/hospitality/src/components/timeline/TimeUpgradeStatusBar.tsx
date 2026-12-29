@@ -21,8 +21,10 @@ import {
   useVenueTimeUpgradeChanges,
   useVenueTimeUpgradeSettings,
 } from "../../hooks/useTimeUpgrades.js";
+import { blocksPage } from "../../lib/blocks-page.js";
 import { describeApiError } from "../../lib/describe-api-error.js";
 import { ErrorRetryBanner } from "../ErrorRetryBanner.js";
+import { RefreshFailedBanner } from "../RefreshFailedBanner.js";
 import styles from "./TimeUpgradeStatusBar.module.css";
 
 export interface TimeUpgradeStatusBarProps {
@@ -104,7 +106,7 @@ export function TimeUpgradeStatusBar({
 
   if (!venueId || settingsQuery.isLoading) return null;
 
-  if (settingsQuery.error || !settingsQuery.data) {
+  if (blocksPage(settingsQuery.error, settingsQuery.data) || !settingsQuery.data) {
     const failure = describeApiError(settingsQuery.error);
     return (
       <section
@@ -221,6 +223,11 @@ export function TimeUpgradeStatusBar({
 
   return (
     <>
+      <RefreshFailedBanner
+        error={settingsQuery.error}
+        data={settings}
+        onRetry={() => void settingsQuery.refetch()}
+      />
       <section
         aria-label={t("timeUpgrades.timeline.regionLabel")}
         className={styles.bar}

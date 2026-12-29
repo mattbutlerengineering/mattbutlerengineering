@@ -15,11 +15,28 @@ vi.mock("../../hooks/useEventRequests.js", () => ({
   useSendEventProposal: () => ({ mutateAsync: sendProposal, isPending: false }),
 }));
 vi.mock("../floor-plan/index.js", () => ({
-  FloorPlanCanvas: ({ onTableSelect }: { onTableSelect: (id: string | null) => void }) => (
-    <button type="button" onClick={() => onTableSelect("t3")}>
-      canvas-table-3
-    </button>
-  ),
+  // As the real canvas: a tap on the selected table reports null.
+  FloorPlanCanvas: ({
+    tables: drawn,
+    selectedTableId,
+    selectedTableIds,
+    onTableSelect,
+  }: {
+    tables: { id: string }[];
+    selectedTableId: string | null;
+    selectedTableIds?: ReadonlySet<string>;
+    onTableSelect: (id: string | null) => void;
+  }) =>
+    drawn.map(({ id }) => (
+      <button
+        key={id}
+        type="button"
+        aria-pressed={id === selectedTableId || Boolean(selectedTableIds?.has(id))}
+        onClick={() => onTableSelect(id === selectedTableId ? null : id)}
+      >
+        {id.replace("t", "canvas-table-")}
+      </button>
+    )),
 }));
 vi.mock("../../contexts/VenueContext.js", () => ({
   useVenue: () => ({ selectedVenue: { ianaTimezone: "UTC", currencyCode: "USD" } }),
@@ -29,9 +46,9 @@ import { ProposalBuilder } from "./ProposalBuilder.js";
 
 const request = { id: "evr-1", partySize: 20, guestName: "Ada" } as EventRequestSummary;
 const tables = [
-  { id: "t1", name: "Table 1", capacity: 8, isActive: true },
-  { id: "t2", name: "Table 2", capacity: 8, isActive: true },
-  { id: "t3", name: "Table 3", capacity: 6, isActive: true },
+  { id: "t1", name: "Table 1", capacity: 8, isActive: true, floorPlanId: "fp1" },
+  { id: "t2", name: "Table 2", capacity: 8, isActive: true, floorPlanId: "fp1" },
+  { id: "t3", name: "Table 3", capacity: 6, isActive: true, floorPlanId: "fp1" },
 ];
 const proposal = { id: "evp-1", requestId: "evr-1", status: "DRAFT" };
 
@@ -86,6 +103,30 @@ describe("ProposalBuilder", () => {
     renderBuilder();
     await user.click(screen.getByRole("button", { name: "canvas-table-3" }));
     expect(screen.getByText("6 seats for a party of 20")).toBeInTheDocument();
+  });
+
+  it("unpicks a table tapped again on the floor plan, which marks every picked table (#14852)", async () => {
+    const user = userEvent.setup();
+    renderBuilder();
+    const onPlan = (n: number) => screen.getByRole("button", { name: `canvas-table-${n}` });
+    await user.click(onPlan(1));
+    await user.click(onPlan(3));
+    expect(onPlan(1)).toHaveAttribute("aria-pressed", "true");
+    expect(onPlan(3)).toHaveAttribute("aria-pressed", "true");
+
+    await user.click(onPlan(3));
+    expect(screen.getByText("8 seats for a party of 20")).toBeInTheDocument();
+    expect(onPlan(3)).toHaveAttribute("aria-pressed", "false");
+  });
+
+  it("draws only the tables of the floor plan on screen (#14852)", () => {
+    useTables.mockReturnValue({
+      data: [...tables, { ...tables[0], id: "t9", name: "Patio 9", floorPlanId: "fp2" }],
+      isLoading: false,
+    });
+    renderBuilder();
+    expect(screen.queryByRole("button", { name: "canvas-table-9" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Patio 9/ })).toBeInTheDocument();
   });
 
   it("warns when seats fall short of the party but still allows sending", async () => {
@@ -360,6 +401,26 @@ describe("ProposalBuilder", () => {
         }),
       })
     );
+  });
+
+  it("does not borrow the request's end time for a proposal saved without one", async () => {
+    const user = userEvent.setup();
+    render(
+      <ProposalBuilder
+        request={{ ...request, startTime: "18:00", endTime: "21:00" }}
+        venueId="v1"
+        initialProposal={
+          { ...proposal, tableIds: ["t1"], startTime: "12:00", endTime: null } as never
+        }
+      />
+    );
+
+    await user.click(screen.getByRole("button", { name: "Save draft" }));
+
+    await waitFor(() => expect(saveProposal).toHaveBeenCalled());
+    const [{ body }] = saveProposal.mock.calls[0]!;
+    expect(body.startTime).toBe("12:00");
+    expect(body).not.toHaveProperty("endTime");
   });
 
   it("blocks saving when endTime is not after startTime", async () => {

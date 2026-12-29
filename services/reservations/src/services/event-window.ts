@@ -1,6 +1,8 @@
 import { serviceDayInstant } from "@mbe/availability";
-import { eventEndMinute } from "@mbe/types";
+import { eventEndMinute, resolveEventTimePair } from "@mbe/types";
 import type { Prisma } from "../generated/prisma/index.js";
+
+export { resolveEventTimePair };
 
 const HOUR_MS = 60 * 60 * 1000;
 const MINUTE_MS = 60 * 1000;
@@ -33,19 +35,6 @@ function resolveServiceInstant(serviceDate: string, minute: number, tz: string):
     serviceDayInstant(serviceDate, minute + 60, tz) ??
     new Date(new Date(`${serviceDate}T00:00:00.000Z`).getTime() + minute * MINUTE_MS)
   );
-}
-
-/**
- * Resolves a `(startTime, endTime)` pair atomically: if the proposal specifies its own `startTime`,
- * both fields come from the proposal (never mixing `proposal.startTime` with `request.endTime`).
- */
-export function resolveEventTimePair(
-  proposal: { startTime: string | null; endTime: string | null },
-  request: { startTime: string | null; endTime: string | null }
-): { startTime: string | null; endTime: string | null } {
-  return proposal.startTime != null
-    ? { startTime: proposal.startTime, endTime: proposal.endTime }
-    : { startTime: request.startTime, endTime: request.endTime };
 }
 
 /**

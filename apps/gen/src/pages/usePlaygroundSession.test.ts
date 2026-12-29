@@ -863,6 +863,21 @@ describe("usePlaygroundSession", () => {
         expect(onNotice).toHaveBeenCalledTimes(1);
       });
 
+      it("re-applies the diff of a recovered node refine, never the bare instruction", () => {
+        specsApiState = {
+          specs: [
+            makeStoredSpec({ id: "parent", spec: PARENT }),
+            makeStoredSpec({ id: "child", kind: "recover", spec: REFINED, refinement }),
+          ],
+          isLoading: false,
+        };
+        const { result } = renderHook(() => usePlaygroundSession());
+        act(() => result.current.replay("child"));
+
+        expect(mockSend).not.toHaveBeenCalled();
+        expect(result.current.displaySpec).toEqual(REFINED);
+      });
+
       it("stops an in-flight stream when replaying a diff-backed refine entry", () => {
         specsApiState = {
           specs: [
@@ -1089,6 +1104,26 @@ describe("usePlaygroundSession", () => {
       const expected = createErrorRecoveryPrompt("draw a form", "Invalid nested layout");
       expect(mockSend).toHaveBeenNthCalledWith(2, expected);
       expect(mockSend).toHaveBeenNthCalledWith(3, expected);
+    });
+
+    it("saves a refine that succeeds on retry as a refine, so Replay is not offered", async () => {
+      const currentSpec = { type: "Card", children: [] } as unknown as Spec;
+      genStreamState = { ...genStreamState, spec: currentSpec, error: null, isStreaming: false };
+      const { result, rerender } = renderHook(() => usePlaygroundSession());
+
+      act(() => result.current.refine());
+      act(() => result.current.submit("make it red"));
+      genStreamState = { ...genStreamState, spec: null, error: new Error("boom") };
+      rerender();
+      act(() => result.current.retry());
+      await act(async () => {
+        capturedOnComplete?.(currentSpec, ["{line}"]);
+        await Promise.resolve();
+      });
+
+      expect(mockSaveSpec).toHaveBeenLastCalledWith(
+        expect.objectContaining({ kind: "refine", prompt: "make it red" })
+      );
     });
 
     it("keeps refinement spec context when retrying a failed refine attempt with error context", () => {

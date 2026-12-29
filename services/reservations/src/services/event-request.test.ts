@@ -22,6 +22,9 @@ const tx = {
   reservationEvent: {
     create: vi.fn(),
   },
+  venue: {
+    findUnique: vi.fn(async () => ({ ianaTimezone: "America/New_York" })),
+  },
 };
 
 vi.mock("./database.js", () => ({
@@ -102,6 +105,9 @@ const row = {
   updatedAt: new Date("2026-12-01T10:00:00.000Z"),
 };
 
+const now = new Date("2026-12-02T12:00:00.000Z");
+const today = new Date("2026-12-02T00:00:00.000Z");
+
 describe("eventRequestService.list", () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -132,10 +138,12 @@ describe("eventRequestService.list", () => {
     tx.eventRequest.findMany.mockResolvedValue([]);
     tx.eventRequest.count.mockResolvedValue(0);
 
-    await eventRequestService.list("venue-1", { status: "NEW", page: 1, pageSize: 25 });
+    await eventRequestService.list("venue-1", { status: "NEW", page: 1, pageSize: 25 }, now);
 
     expect(tx.eventRequest.findMany).toHaveBeenCalledWith(
-      expect.objectContaining({ where: { venueId: "venue-1", status: "NEW" } })
+      expect.objectContaining({
+        where: { venueId: "venue-1", status: "NEW", requestedDate: { gte: today } },
+      })
     );
   });
 });
@@ -159,7 +167,7 @@ describe("eventRequestService.getById", () => {
   it("returns the wire shape for the venue's own row", async () => {
     tx.eventRequest.findFirst.mockResolvedValue(row);
 
-    const result = await eventRequestService.getById("venue-1", "evr-1");
+    const result = await eventRequestService.getById("venue-1", "evr-1", now);
 
     expect(result).toMatchObject({ id: "evr-1", partySize: 24, status: "NEW" });
   });
@@ -169,9 +177,9 @@ describe("eventRequestService.countNew", () => {
   it("counts the venue's NEW requests", async () => {
     tx.eventRequest.count.mockResolvedValue(4);
 
-    expect(await eventRequestService.countNew("venue-1")).toBe(4);
+    expect(await eventRequestService.countNew("venue-1", now)).toBe(4);
     expect(tx.eventRequest.count).toHaveBeenCalledWith({
-      where: { venueId: "venue-1", status: "NEW" },
+      where: { venueId: "venue-1", status: "NEW", requestedDate: { gte: today } },
     });
   });
 });
@@ -266,7 +274,8 @@ describe("eventRequestService.decline", () => {
     tx.eventProposal.findMany.mockResolvedValue([]);
     tx.eventRequest.update.mockResolvedValue({ ...row, status: "DECLINED" });
 
-    await eventRequestService.decline("venue-1", "evr-1");
+    // Still 14 March, the event's date, in New York.
+    await eventRequestService.decline("venue-1", "evr-1", new Date("2027-03-15T02:00:00.000Z"));
 
     expect(stageBigTableEmail).toHaveBeenCalledExactlyOnceWith(
       tx,
@@ -275,6 +284,22 @@ describe("eventRequestService.decline", () => {
       "evr-1"
     );
     expect(dispatch).toHaveBeenCalledOnce();
+  });
+
+  it("closes a request whose date has passed without emailing the guest (#14855)", async () => {
+    tx.eventRequest.findFirst.mockResolvedValue(row);
+    tx.eventRequest.findUniqueOrThrow.mockResolvedValue(row);
+    tx.eventProposal.findMany.mockResolvedValue([]);
+    tx.eventRequest.update.mockResolvedValue({ ...row, status: "DECLINED" });
+
+    const result = await eventRequestService.decline(
+      "venue-1",
+      "evr-1",
+      new Date("2027-03-15T12:00:00.000Z")
+    );
+
+    expect(result).toEqual({ ok: true, request: expect.objectContaining({ status: "DECLINED" }) });
+    expect(stageBigTableEmail).not.toHaveBeenCalled();
   });
 
   it("emails nothing when the request was already declined", async () => {

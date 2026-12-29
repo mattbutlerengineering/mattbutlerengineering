@@ -177,6 +177,19 @@ describe("AddSeatingWhatIf", () => {
     expect(refetch).toHaveBeenCalled();
   });
 
+  it("keeps the estimate on screen when a later refresh fails (#14862)", () => {
+    vi.mocked(useLostDemandWhatIf).mockReturnValue({
+      data: answer,
+      isLoading: false,
+      error: new Error("boom"),
+      refetch: vi.fn(),
+    });
+    render(<AddSeatingWhatIf venueId="v1" demand={demand} />);
+
+    expect(screen.getByText(/^Estimate:/)).toBeInTheDocument();
+    expect(screen.queryByText(/couldn't estimate this seating/i)).toBeNull();
+  });
+
   it("renders nothing, and asks nothing, without timed demand or a venue", () => {
     const first = render(<AddSeatingWhatIf venueId="v1" demand={{ ...demand, cells: [] }} />);
     expect(first.container).toBeEmptyDOMElement();

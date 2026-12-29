@@ -543,4 +543,20 @@ describe("ProposalPage", () => {
     fireEvent.click(screen.getByRole("button", { name: /decline proposal/i }));
     await screen.findByText(/this proposal was declined/i);
   });
+
+  it("draws only the tables that stand on the floor plan shown (#14852)", async () => {
+    mockFetch.mockImplementation(async () =>
+      json(200, {
+        data: {
+          ...proposal,
+          tables: [
+            proposal.tables[0],
+            { id: "t9", name: "Patio 9", capacity: 8, floorPlanId: "fp2", shapeMetadata: null },
+          ],
+        },
+      })
+    );
+    renderPage();
+    expect((await screen.findByTestId("canvas")).textContent).toBe("T1");
+  });
 });

@@ -189,6 +189,24 @@ const defaultProps = {
 
 /* ── Tests ────────────────────────────────────────────────────── */
 
+describe("FloorPlanCanvas picking several tables", () => {
+  it("marks every picked table and reports the id of one tapped again (#14852)", () => {
+    const onTableSelect = vi.fn();
+    render(
+      <FloorPlanCanvas
+        {...defaultProps}
+        selectedTableIds={new Set(["t1", "t2"])}
+        onTableSelect={onTableSelect}
+      />
+    );
+    expect(screen.getByTestId("table-shape-t1")).toHaveAttribute("data-selected", "true");
+    expect(screen.getByTestId("table-shape-t2")).toHaveAttribute("data-selected", "true");
+    const [first] = screen.getAllByRole("button", { pressed: true });
+    fireEvent.click(first!);
+    expect(onTableSelect).toHaveBeenCalledWith("t1");
+  });
+});
+
 describe("FloorPlanCanvas sections", () => {
   const zone = { id: "s1", name: "Patio", color: "#3366cc", x: 0, y: 0, width: 100, height: 100 };
 
