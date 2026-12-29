@@ -75,12 +75,50 @@ describe("LocationTimeStep", () => {
     );
 
     const timezoneInput = screen.getByLabelText(/time zone/i);
-    expect(timezoneInput).toHaveValue("Eastern Time (America/New_York)");
+    expect(timezoneInput).toHaveValue("Eastern Time (America/New York)");
 
     await user.clear(timezoneInput);
     await user.type(timezoneInput, "NYC");
     await user.tab();
 
-    expect(timezoneInput).toHaveValue("Eastern Time (America/New_York)");
+    expect(timezoneInput).toHaveValue("Eastern Time (America/New York)");
+  });
+
+  // #14771: Autocomplete matches a substring of the label, and IANA ids spell spaces as "_".
+  it.each([
+    ["New York", /New York/],
+    ["Los Angeles", /Los Angeles/],
+    ["Ho Chi Minh", /Ho Chi Minh/],
+    ["America/New_York", /New York/],
+  ])("finds the zone when the operator types %s", async (city, option) => {
+    const user = userEvent.setup();
+    render(
+      <LocationTimeStep
+        data={{ ianaTimezone: "", currencyCode: "USD" }}
+        errors={{}}
+        onChange={() => {}}
+      />
+    );
+
+    await user.type(screen.getByLabelText(/time zone/i), city);
+
+    expect(screen.getByRole("option", { name: option })).toBeInTheDocument();
+  });
+
+  it("never shows an underscore in any offered zone, which a typed space cannot match", async () => {
+    const user = userEvent.setup();
+    render(
+      <LocationTimeStep
+        data={{ ianaTimezone: "", currencyCode: "USD" }}
+        errors={{}}
+        onChange={() => {}}
+      />
+    );
+
+    await user.type(screen.getByLabelText(/time zone/i), "/");
+
+    const labels = screen.getAllByRole("option").map((option) => option.textContent);
+    expect(labels.length).toBeGreaterThan(50);
+    expect(labels.filter((label) => label?.includes("_"))).toEqual([]);
   });
 });

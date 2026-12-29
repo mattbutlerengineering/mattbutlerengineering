@@ -11,6 +11,7 @@ import {
 } from "@mbe/types";
 import { useUpdateVenue } from "../../hooks/useVenues.js";
 import { describeApiError } from "../../lib/describe-api-error.js";
+import { parseStrictNumber } from "../../utils/strict-number.js";
 import styles from "./RegularsClubPanel.module.css";
 
 interface MemberWindowFormProps {
@@ -19,7 +20,8 @@ interface MemberWindowFormProps {
 }
 
 /** `Number("")` is 0, a valid lead, so a blank field has to fail on its own. */
-const toNumber = (value: string): number => (value.trim() === "" ? Number.NaN : Number(value));
+const toNumber = (value: string): number =>
+  value.trim() === "" ? Number.NaN : parseStrictNumber(value);
 
 /**
  * How many days early Regulars book, and how often (`Venue.settings.memberLeadDays` and
