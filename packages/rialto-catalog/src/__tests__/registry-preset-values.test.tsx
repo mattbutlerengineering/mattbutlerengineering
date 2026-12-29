@@ -1,0 +1,118 @@
+/**
+ * A spec's preset (`checked`, `value`) is where a control starts, not where it
+ * stays: a JSON spec carries no state store, so the adapter has to hold it (#14811).
+ */
+
+import { describe, it, expect, beforeAll } from "vitest";
+import { render, fireEvent, act } from "@testing-library/react";
+import { Renderer, JSONUIProvider } from "@json-render/react";
+import { registry } from "../registry.js";
+import { generatedSchemas } from "../generated-schemas.js";
+
+type Spec = Parameters<typeof Renderer>[0]["spec"];
+
+function ui(type: string, props: Record<string, unknown>) {
+  const spec: Spec = { root: "x", elements: { x: { type, props } } };
+  return (
+    <JSONUIProvider registry={registry}>
+      <Renderer spec={spec} registry={registry} />
+    </JSONUIProvider>
+  );
+}
+
+const options = [
+  { value: "a", label: "Alpha" },
+  { value: "b", label: "Bravo" },
+];
+
+describe("controls with a preset value", () => {
+  // jsdom has no layout, so it has no scrollIntoView for the open listbox to call.
+  beforeAll(() => {
+    Element.prototype.scrollIntoView = () => {};
+  });
+
+  it.each(["Toggle", "Checkbox"])("%s changes when clicked", (type) => {
+    const { container } = render(ui(type, { label: "Patio", checked: false }));
+    const input = container.querySelector("input") as HTMLInputElement;
+
+    fireEvent.click(input);
+
+    expect(input.checked).toBe(true);
+  });
+
+  it("Checkbox leaves the indeterminate state when clicked", () => {
+    const { container } = render(ui("Checkbox", { label: "All", indeterminate: true }));
+    const input = container.querySelector("input") as HTMLInputElement;
+
+    fireEvent.click(input);
+
+    expect(input.indeterminate).toBe(false);
+  });
+
+  it("Toggle takes a new preset when the spec changes", () => {
+    const { container, rerender } = render(ui("Toggle", { label: "Patio", checked: false }));
+
+    rerender(ui("Toggle", { label: "Patio", checked: true }));
+
+    expect((container.querySelector("input") as HTMLInputElement).checked).toBe(true);
+  });
+
+  it("Select shows the picked option", async () => {
+    const { getByRole } = render(ui("Select", { label: "Room", options, value: "a" }));
+    const trigger = getByRole("combobox");
+
+    await act(async () => void fireEvent.click(trigger));
+    await act(async () => void fireEvent.click(getByRole("option", { name: "Bravo" })));
+
+    expect(trigger.textContent).toContain("Bravo");
+  });
+
+  it("Combobox shows the picked option", async () => {
+    const { getByRole } = render(ui("Combobox", { label: "Room", options, value: "a" }));
+    const input = getByRole("combobox") as HTMLInputElement;
+
+    await act(async () => void fireEvent.change(input, { target: { value: "Brav" } }));
+    await act(async () => void fireEvent.mouseDown(getByRole("option", { name: "Bravo" })));
+
+    // The field shows the picked text either way; reopening shows what is selected.
+    await act(async () => void fireEvent.keyDown(input, { key: "ArrowDown" }));
+    expect(getByRole("option", { name: "Bravo" }).getAttribute("aria-selected")).toBe("true");
+  });
+
+  it("Tabs moves to the clicked tab", () => {
+    const tabs = [
+      { id: "a", label: "Alpha", content: "first" },
+      { id: "b", label: "Bravo", content: "second" },
+    ];
+    const { getByRole } = render(ui("Tabs", { tabs, value: "a" }));
+
+    fireEvent.click(getByRole("tab", { name: "Bravo" }));
+
+    expect(getByRole("tab", { name: "Bravo" }).getAttribute("aria-selected")).toBe("true");
+  });
+
+  // A new component with one of these props must say which kind it is.
+  it("accounts for every catalog component that takes a preset", () => {
+    const editable = ["Checkbox", "Combobox", "Select", "Tabs", "Toggle"];
+    const editableElsewhere = ["ImageUpload", "NumberInput", "Pagination", "PinInput"];
+    // Never controlled by their adapter, or display only.
+    const notControlled = ["Autocomplete", "ChatHistory", "Meter", "Progress", "Slider", "Stat"];
+    const known = [
+      ...editable,
+      ...editableElsewhere,
+      ...notControlled,
+      "SegmentedControl",
+      "Steps",
+    ];
+
+    const withPreset = Object.entries(generatedSchemas)
+      .filter(([, schema]) =>
+        ["value", "checked", "page", "activeId", "currentStep"].some(
+          (key) => key in (schema as { shape: object }).shape
+        )
+      )
+      .map(([name]) => name);
+
+    expect(withPreset.filter((name) => !known.includes(name))).toEqual([]);
+  });
+});
