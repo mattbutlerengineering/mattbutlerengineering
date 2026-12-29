@@ -1322,7 +1322,7 @@
         "pending": "Pendiente",
         "held": "Autorizado",
         "applied": "Cobrado",
-        "refunded": "Reembolsado",
+        "refunded": "Liberado",
         "forfeited": "Perdido",
         "partialRefunded": "Reembolsado parcialmente",
         "uncollectable": "Incobrable"
@@ -2378,7 +2378,7 @@
         "pending": "Autorización pendiente",
         "held": "Retenido en la tarjeta",
         "applied": "Aplicado a la cuenta",
-        "refunded": "Reembolsado",
+        "refunded": "Liberado",
         "partial_refunded": "Reembolsado parcialmente",
         "partial_refundedWithAmount": "Reembolsado parcialmente ({{refunded}} devueltos)",
         "forfeited": "Retenido por política",

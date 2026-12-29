@@ -1290,7 +1290,7 @@
         "pending": "Pending",
         "held": "Authorized",
         "applied": "Charged",
-        "refunded": "Refunded",
+        "refunded": "Released",
         "forfeited": "Forfeited",
         "partialRefunded": "Partially Refunded",
         "uncollectable": "Uncollectable"
@@ -2329,7 +2329,7 @@
         "pending": "Pending authorization",
         "held": "Held on card",
         "applied": "Applied to bill",
-        "refunded": "Refunded",
+        "refunded": "Released",
         "partial_refunded": "Partially refunded",
         "partial_refundedWithAmount": "Partially refunded ({{refunded}} returned)",
         "forfeited": "Forfeited",
