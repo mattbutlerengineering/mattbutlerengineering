@@ -28,6 +28,7 @@ interface Fixture {
 interface DepositFixture {
   amountCents: number;
   status: string;
+  feeAmountCents?: number;
   postCaptureRefundCents: number | null;
 }
 
@@ -190,6 +191,12 @@ describe("endOfServiceSummaryService.getSummary", () => {
       row(paid(4000, "held")),
       row({ ...paid(3000, "applied"), postCaptureRefundCents: 1000 }),
       row({ ...paid(2000, "applied"), postCaptureRefundCents: 2000 }),
+      // Dined at an upgraded table: only the fee was charged (#14805).
+      row({
+        ...paid(10000, "partial_refunded"),
+        feeAmountCents: 2500,
+        postCaptureRefundCents: 500,
+      }),
     ] as never);
 
     const { attribution } = await endOfServiceSummaryService.getSummary({
@@ -197,7 +204,7 @@ describe("endOfServiceSummaryService.getSummary", () => {
       date: "2026-06-19",
     });
 
-    expect(attribution).toMatchObject({ directDepositCents: 7000, totalDepositCents: 7000 });
+    expect(attribution).toMatchObject({ directDepositCents: 9000, totalDepositCents: 9000 });
     expect(prisma.reservation.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
         select: expect.objectContaining({
@@ -205,6 +212,7 @@ describe("endOfServiceSummaryService.getSummary", () => {
             select: {
               amountCents: true,
               status: true,
+              feeAmountCents: true,
               postCaptureRefundCents: true,
             },
           },

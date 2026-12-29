@@ -125,6 +125,23 @@ describe("RecoveryCaseDrawer", () => {
     expect(screen.getByText("€40.00 deposit, Authorized")).toBeInTheDocument();
   });
 
+  it("names the table upgrade fee charged after the visit (#14805)", () => {
+    const base = makeRecoveryCase();
+    const deposit = {
+      ...base.evidenceSnapshot.deposit!,
+      status: "partial_refunded",
+      upgradeFeeChargedCents: 1500,
+    };
+    renderDrawer(
+      vi.fn(),
+      makeRecoveryCase({ evidenceSnapshot: { ...base.evidenceSnapshot, deposit } })
+    );
+
+    expect(
+      screen.getByText("$40.00 deposit, only the $15.00 table upgrade fee was charged")
+    ).toBeInTheDocument();
+  });
+
   it.each([
     ["es-MX", ["No asistió", "Disponible a Ocupada", "Grupo de 4, Sentado"], /Autorizado$/, esMX],
     ["fr-CA", ["Absent", "Disponible à Occupée", "Groupe de 4, Installé"], /Autorisé$/, frCA],

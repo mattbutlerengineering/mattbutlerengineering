@@ -562,7 +562,10 @@ async function fetchVenueEvents(
       const fromObj = isRecord(row.fromState) ? row.fromState : null;
       const toObj = isRecord(row.toState) ? row.toState : null;
       const fromStatus = stringField(fromObj, "status") ?? stringField(fromObj, "depositStatus");
-      const toStatus = stringField(toObj, "status") ?? stringField(toObj, "depositStatus");
+      // `partial_refunded` would tell staff money went back, when a fee was charged (#14805).
+      const toStatus = positiveIntField(toObj, "upgradeFeeChargedCents")
+        ? "upgrade_fee_charged"
+        : (stringField(toObj, "status") ?? stringField(toObj, "depositStatus"));
       const partySize =
         positiveIntField(toObj, "partySize") ??
         positiveIntField(fromObj, "partySize") ??

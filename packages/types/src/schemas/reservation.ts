@@ -178,6 +178,8 @@ export const DepositStatusViewSchema = z.object({
   // amount). Written before the Stripe refund is confirmed (deposit.ts refundPartial), so
   // never present it as money already returned.
   refundAmountCents: z.number().int().nullable().optional(),
+  /** Set when the guest dined at an upgraded table: only this much was charged (#14805). */
+  upgradeFeeChargedCents: z.number().int().nullable().optional(),
 });
 
 export type DepositStatusView = z.infer<typeof DepositStatusViewSchema>;

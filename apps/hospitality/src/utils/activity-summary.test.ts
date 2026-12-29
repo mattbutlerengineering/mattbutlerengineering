@@ -50,6 +50,11 @@ describe("activitySummary", () => {
       { fromStatus: "held", toStatus: "partial_refunded" },
       "Deposit: Authorized → Partially Refunded",
     ],
+    [
+      "deposit_transition",
+      { fromStatus: "held", toStatus: "upgrade_fee_charged" },
+      "Deposit: Authorized → Table upgrade fee charged",
+    ],
     ["deposit_transition", { toStatus: "held" }, "Deposit updated"],
     [
       "guest_signal",

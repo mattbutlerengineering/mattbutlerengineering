@@ -347,6 +347,30 @@ describe("listActivity", () => {
     );
   });
 
+  it("tells a table upgrade fee charged after a visit from a refund (#14805)", async () => {
+    mockPrisma.reservationEvent.findMany.mockResolvedValue([
+      {
+        id: "rev-1",
+        reservationId: "res-1",
+        kind: "deposit_transition",
+        actorType: "system",
+        actorId: "completed-visit-sweep",
+        actedVia: null,
+        fromState: { depositStatus: "held" },
+        toState: { depositStatus: "partial_refunded", upgradeFeeChargedCents: 2_500 },
+        createdAt: new Date("2026-12-25T23:00:00.000Z"),
+        reservation: null,
+      },
+    ]);
+
+    const result = await listActivity({ venueId: "venue-a", userSub: "user-1", isAdmin: false });
+
+    expect(result.kind === "ok" && result.data.items[0]?.detail).toMatchObject({
+      fromStatus: "held",
+      toStatus: "upgrade_fee_charged",
+    });
+  });
+
   it("paginates deterministically with exact keyset tie-breaking on (occurredAt, id)", async () => {
     const sameTime = new Date("2026-12-25T21:00:00.000Z");
     mockPrisma.tableEvent.findMany.mockResolvedValue([

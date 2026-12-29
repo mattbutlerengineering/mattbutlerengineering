@@ -183,6 +183,18 @@ describe("StripeService", () => {
         idempotencyKey: "dep-123:apply",
       });
     });
+
+    it("captures only part of the hold when given an amount (#14805)", async () => {
+      mockPaymentIntents.capture.mockResolvedValueOnce({ id: "pi_test_123", status: "succeeded" });
+
+      await stripeService.capturePaymentIntent("pi_test_123", "dep-123:visitFee:2500", 2500);
+
+      expect(mockPaymentIntents.capture).toHaveBeenCalledWith(
+        "pi_test_123",
+        { amount_to_capture: 2500 },
+        { idempotencyKey: "dep-123:visitFee:2500" }
+      );
+    });
   });
 
   describe("cancelPaymentIntent", () => {

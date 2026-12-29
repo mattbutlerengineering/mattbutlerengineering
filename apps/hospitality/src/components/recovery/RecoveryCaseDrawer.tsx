@@ -129,7 +129,15 @@ function Evidence({ recoveryCase }: { recoveryCase: RecoveryCase }) {
           <Text variant="body" color="primary">
             {t("recovery.drawer.depositState", {
               amount: formatCurrencyFromCents(deposit.amountCents, deposit.currency, fmt.locale),
-              status: depositStatusWord(deposit.status, t) ?? humanize(deposit.status),
+              status: deposit.upgradeFeeChargedCents
+                ? t("timeline.deposit.upgradeFeeCharged", {
+                    charged: formatCurrencyFromCents(
+                      deposit.upgradeFeeChargedCents,
+                      deposit.currency,
+                      fmt.locale
+                    ),
+                  })
+                : (depositStatusWord(deposit.status, t) ?? humanize(deposit.status)),
             })}
           </Text>
         </EvidenceSection>
