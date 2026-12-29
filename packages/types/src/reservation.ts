@@ -103,6 +103,8 @@ export interface Reservation {
    * unrecognized origin — those keep the mattbutlerengineering.com brand.
    */
   originHost?: string | null;
+  /** The language the guest booked in (en-US, es-MX or fr-CA); their emails are written in it. */
+  locale?: string;
   /** Booking channel attribution (#12879); null or absent for legacy rows. */
   source?: ReservationSource | null;
   tableId: string;

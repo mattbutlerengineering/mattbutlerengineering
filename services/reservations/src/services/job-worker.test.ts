@@ -185,6 +185,20 @@ describe("reservations JobWorker wiring — schedule → dequeue → deliver", (
   });
 
   // #7892: the reminder email brands by the host the booking came from.
+  it("BOOKING_REMINDER: carries the language the guest booked in (#14727)", async () => {
+    const deps = makeDeps();
+    deps.getReservation.mockResolvedValue(makeReservation({ locale: "es-MX" }));
+    const handlers = createReservationJobHandlers(deps);
+
+    await handlers[JOB_TYPES.BOOKING_REMINDER]!(reminderPayload, {
+      updateData: vi.fn(),
+      isFinalAttempt: false,
+    });
+
+    const [input] = deps.dispatcher.sendBookingReminder.mock.calls[0]!;
+    expect(input.locale).toBe("es-MX");
+  });
+
   it("BOOKING_REMINDER: carries the reservation's originHost", async () => {
     const deps = makeDeps();
     deps.getReservation.mockResolvedValue(makeReservation({ originHost: "eat-sheet.com" }));

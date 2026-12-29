@@ -24,6 +24,8 @@ export interface BookingNotificationInput {
    * mattbutlerengineering.com brand and from-address.
    */
   originHost?: string | null;
+  /** The language the guest booked in; absent or unsupported means en-US (#14727). */
+  locale?: string;
 }
 
 export interface WinBackNotificationInput {

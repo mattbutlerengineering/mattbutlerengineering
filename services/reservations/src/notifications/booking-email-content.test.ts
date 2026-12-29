@@ -202,4 +202,68 @@ describe("buildBookingEmailContent", () => {
       expect(result.html).toContain("&lt;b&gt;Evil&lt;/b&gt;");
     });
   });
+
+  describe("in the language the guest booked in (#14727)", () => {
+    const spanish = {
+      ...defaultInput,
+      startTime: "2026-06-16T02:00:00.000Z",
+      endTime: "2026-06-16T04:00:00.000Z",
+      venueTimezone: "America/New_York",
+      guestName: "Ana, Ruiz",
+      locale: "es-MX",
+    };
+    const french = { ...spanish, locale: "fr-CA" };
+
+    it("writes the Spanish email and calendar entry", () => {
+      const result = buildBookingEmailContent(spanish, "confirmation", manageBaseUrl);
+      expect(result.subject).toBe("Reservación confirmada — The Oak Table");
+      expect(result.html).toContain("<h1>Tu reservación está confirmada</h1>");
+      expect(result.html).toContain(
+        "<p>Lunes, 15 de junio de 2026, 10:00 pm GMT-4 — 4 personas</p>"
+      );
+      expect(result.html).toContain(">Modificar o cancelar</a>");
+      expect(result.ical).toContain("SUMMARY:Reservación en The Oak Table");
+      expect(result.ical).toContain("DESCRIPTION:4 personas\\nA nombre de: Ana\\, Ruiz");
+    });
+
+    it("writes the French email and calendar entry", () => {
+      const result = buildBookingEmailContent(french, "cancelled", manageBaseUrl);
+      expect(result.subject).toBe("Annulée : réservation chez The Oak Table");
+      expect(result.html).toContain("<p>Lundi 15 juin 2026 à 22 h 00 HAE — 4 personnes</p>");
+      expect(result.ical).toContain("SUMMARY:ANNULÉE : Réservation chez The Oak Table");
+      expect(result.ical).toContain("DESCRIPTION:4 personnes\\nAu nom de : Ana\\, Ruiz");
+    });
+
+    it.each(["confirmation", "reminder", "modified", "cancelled"] as const)(
+      "leaves no English in the %s email",
+      (event) => {
+        for (const input of [spanish, french]) {
+          const {
+            subject,
+            html,
+            ical = "",
+          } = buildBookingEmailContent(input, event, manageBaseUrl);
+          const text = [
+            subject,
+            html.replace(/<[^>]+>/g, " "),
+            ical.match(/^(SUMMARY|DESCRIPTION).*$/gm),
+          ];
+          expect(text.join(" ")).not.toMatch(
+            /reservation (is|has|at)|party|guest|june|monday| at /i
+          );
+        }
+      }
+    );
+
+    it.each([undefined, "de-DE"])("falls back to English for the language %s", (locale) => {
+      const result = buildBookingEmailContent(
+        { ...spanish, locale },
+        "confirmation",
+        manageBaseUrl
+      );
+      expect(result.subject).toBe("Reservation Confirmed — The Oak Table");
+      expect(result.html).toContain("Monday, June 15, 2026 at 10:00 PM EDT — Party of 4");
+      expect(result.ical).toContain("DESCRIPTION:Party of 4\\nGuest: Ana\\, Ruiz");
+    });
+  });
 });

@@ -1,4 +1,7 @@
+import { resolveGuestNoticeLocale, type GuestNoticeLocale } from "@mbe/types";
 import type { BookingNotificationInput } from "./port.js";
+import { bookingCatalog, type BookingEmailEvent } from "./booking-catalogs/index.js";
+import { closureCatalog } from "./closure-catalogs/index.js";
 import { escapeHtml, sanitizeUrl } from "./sanitize.js";
 import { escapeIcalText } from "./ical.js";
 import { formatVenueLocalTimeWithZone, longDate } from "./venue-time.js";
@@ -7,7 +10,7 @@ import { emailedManageToken } from "../services/manage-token.js";
 
 export { escapeHtml, sanitizeUrl, escapeIcalText };
 
-export type NotificationEventType = "confirmation" | "reminder" | "modified" | "cancelled";
+export type NotificationEventType = BookingEmailEvent;
 
 export interface BookingEmailTemplateInput extends BookingNotificationInput {
   manageBaseUrl: string;
@@ -18,55 +21,32 @@ interface BookingEmailTemplate {
   html: string;
 }
 
-interface EventCopy {
-  heading: string;
-  subject: string;
-  includeAddress: boolean;
-  includeManageLink: boolean;
-}
-
-function eventCopy(venueName: string, event: NotificationEventType): EventCopy {
-  switch (event) {
-    case "confirmation":
-      return {
-        heading: "Your reservation is confirmed",
-        subject: `Reservation Confirmed — ${venueName}`,
-        includeAddress: true,
-        includeManageLink: true,
-      };
-    case "reminder":
-      return {
-        heading: "Your reservation is coming up",
-        subject: `Reminder: Reservation at ${venueName}`,
-        includeAddress: true,
-        includeManageLink: true,
-      };
-    case "modified":
-      return {
-        heading: "Your reservation has been updated",
-        subject: `Updated: Reservation at ${venueName}`,
-        includeAddress: true,
-        includeManageLink: true,
-      };
-    case "cancelled":
-      return {
-        heading: "Your reservation has been cancelled",
-        subject: `Cancelled: Reservation at ${venueName}`,
-        includeAddress: false,
-        includeManageLink: false,
-      };
-  }
+/** The venue-local date and time as the guest's language writes them. */
+function whenLine(input: BookingNotificationInput, locale: GuestNoticeLocale): string {
+  const when = formatVenueLocalTimeWithZone(
+    input.startTime,
+    input.venueTimezone,
+    input.date,
+    locale
+  );
+  const [hour, minute] = when.time.split(":").map(Number) as [number, number];
+  const clock = closureCatalog(locale).clock(hour, minute);
+  const date = longDate(when.date, locale);
+  return bookingCatalog(locale).when(
+    date.charAt(0).toUpperCase() + date.slice(1),
+    when.timeZoneName ? `${clock} ${when.timeZoneName}` : clock
+  );
 }
 
 /**
  * Builds the manage/cancel link HTML, or "" if the constructed URL fails
  * sanitizeUrl's scheme check — never renders an unsafe href.
  */
-function manageLinkHtml(manageBaseUrl: string, manageToken: string): string {
+function manageLinkHtml(manageBaseUrl: string, manageToken: string, label: string): string {
   const rawUrl = buildManageUrl(manageBaseUrl, emailedManageToken(manageToken));
   const safeUrl = sanitizeUrl(rawUrl);
   if (!safeUrl) return "";
-  return `<p><a href="${escapeHtml(safeUrl)}">Modify or Cancel</a></p>`;
+  return `<p><a href="${escapeHtml(safeUrl)}">${label}</a></p>`;
 }
 
 /**
@@ -79,22 +59,23 @@ export function buildBookingEmail(
   input: BookingEmailTemplateInput,
   event: NotificationEventType
 ): BookingEmailTemplate {
-  const copy = eventCopy(input.venueName, event);
-  const when = formatVenueLocalTimeWithZone(input.startTime, input.venueTimezone, input.date);
+  const locale = resolveGuestNoticeLocale(input.locale);
+  const copy = bookingCatalog(locale);
+  const isCancelled = event === "cancelled";
 
   const lines = [
-    `<h1>${copy.heading}</h1>`,
+    `<h1>${copy.heading[event]}</h1>`,
     `<p><strong>${escapeHtml(input.venueName)}</strong></p>`,
-    `<p>${longDate(when.date)} at ${when.displayWithZone} — Party of ${input.partySize}</p>`,
+    `<p>${whenLine(input, locale)} — ${copy.party(input.partySize)}</p>`,
   ];
 
-  if (copy.includeAddress && input.venueAddress) {
+  if (!isCancelled && input.venueAddress) {
     lines.push(`<p>${escapeHtml(input.venueAddress)}</p>`);
   }
 
-  if (copy.includeManageLink) {
-    lines.push(manageLinkHtml(input.manageBaseUrl, input.manageToken));
+  if (!isCancelled) {
+    lines.push(manageLinkHtml(input.manageBaseUrl, input.manageToken, copy.manageLink));
   }
 
-  return { subject: copy.subject, html: lines.join("\n") };
+  return { subject: copy.subject[event](input.venueName), html: lines.join("\n") };
 }
