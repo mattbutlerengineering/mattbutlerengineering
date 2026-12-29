@@ -1,8 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClient, QueryClientProvider, focusManager } from "@tanstack/react-query";
 
 const { mockGetBySlug, mockGetPublicConfig, mockGetPublic } = vi.hoisted(() => ({
   mockGetBySlug: vi.fn(),
@@ -84,7 +84,10 @@ function BookRouteSpy() {
 }
 
 function renderPage(path = "/menu/grand/dinner") {
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  // The app's own defaults turn focus rereads off (QueryProvider).
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false } },
+  });
   return render(
     <QueryClientProvider client={queryClient}>
       <MemoryRouter initialEntries={[path]}>
@@ -117,6 +120,30 @@ describe("PublicMenuPage", () => {
         noShowFeePercent: null,
       },
     });
+  });
+
+  it("rereads when the guest comes back, so a dish that sold out says so (#14989)", async () => {
+    const dinner = menu("USD");
+    mockGetPublic.mockResolvedValue(dinner);
+    renderPage();
+    await screen.findByText("Steak");
+    expect(screen.getAllByText("Sold out")).toHaveLength(1);
+    try {
+      const [mains, starters] = dinner.sections;
+      mockGetPublic.mockResolvedValue({
+        ...dinner,
+        sections: [
+          { ...mains, items: mains?.items.map((item) => ({ ...item, status: "SOLD_OUT" })) },
+          starters,
+        ],
+      });
+      await act(async () => focusManager.setFocused(false));
+      await act(async () => focusManager.setFocused(true));
+      await waitFor(() => expect(screen.getAllByText("Sold out")).toHaveLength(2));
+    } finally {
+      cleanup();
+      focusManager.setFocused(undefined);
+    }
   });
 
   it("renders sections and items in display order", async () => {
