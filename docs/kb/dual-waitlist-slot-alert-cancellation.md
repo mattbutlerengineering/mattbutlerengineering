@@ -1,7 +1,7 @@
 ---
 summary: Cancel runs SlotAlert (15m pre-hold) before TimeWaitlist (30m pipeline recheck, no hold), then time upgrades.
 sources: services/reservations/src/services/reservation-cancellation.ts, services/reservations/src/transitions/index.ts, services/reservations/src/app.ts, services/reservations/src/services/slot-alert-backfill.ts, services/reservations/src/services/time-waitlist.ts, services/reservations/src/services/time-waitlist-eligibility.ts, services/reservations/src/services/availability-notices.ts, docs/adr/ADR-042-a-time-based-waitlist-opens-only-when-the-venue-is-full.md
-verified: f73f428e8b572ec775f1c6292544d56148bcdec6
+verified: f2427d7e8e2d3fd061e983c3ff737796f18babe2
 related:
 ---
 
