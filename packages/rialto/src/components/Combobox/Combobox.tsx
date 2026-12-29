@@ -228,9 +228,14 @@ export const Combobox = forwardRef<HTMLInputElement, ComboboxProps>(
       setKeptLabels((prev) => new Map([...prev, ...found.map((o) => [o.value, o.label] as const)]));
     }, []);
     const picked = multiple ? selectedValues : [selectedValue];
+    // First match per value only, as `labelOf` reads it: a value listed twice
+    // under two labels would otherwise re-store forever.
     const unkept = filter
       ? []
-      : options.filter((o) => picked.includes(o.value) && keptLabels.get(o.value) !== o.label);
+      : picked.flatMap((v) => {
+          const found = options.find((o) => o.value === v);
+          return found && keptLabels.get(v) !== found.label ? [found] : [];
+        });
     if (unkept.length > 0) keepLabels(unkept);
     const labelOf = useCallback(
       (v: string) =>

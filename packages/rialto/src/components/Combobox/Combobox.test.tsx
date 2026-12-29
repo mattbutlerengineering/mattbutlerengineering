@@ -731,4 +731,12 @@ describe("Combobox — async options that drop the selection", () => {
 
     expect(input).toHaveValue("Alice");
   });
+
+  it("does not loop when results list one value under two labels", () => {
+    const twice = [all[0]!, { value: "alice", label: "Alice B." }];
+
+    render(<Combobox label="Guest" filter={false} value="alice" options={twice} />);
+
+    expect(screen.getByRole("combobox")).toHaveValue("Alice");
+  });
 });
