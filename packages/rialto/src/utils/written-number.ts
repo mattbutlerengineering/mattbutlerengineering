@@ -6,13 +6,15 @@ const DECIMAL_COMMA = /(?<![\d,])(\d+),(\d{1,2})(?![\d,])/g;
 
 /**
  * `text` with its number written the way `Number` reads one: no currency, no separators between
- * thousands, a point for the decimals and a plain minus. "1 200,50 $" is "1200.50".
+ * thousands, a point for the decimals, a plain minus and plain spaces. "1 200,50 $" is "1200.50".
  */
 export function plainNumberText(text: string): string {
   return text
     .replace(CURRENCY, "")
     .trim()
     .replace(/\u2212/g, "-")
+    .replace(/^-\s+/, "-")
     .replace(GROUPED, (digits) => digits.replace(/\D/g, ""))
-    .replace(DECIMAL_COMMA, "$1.$2");
+    .replace(DECIMAL_COMMA, "$1.$2")
+    .replace(/[\u00a0\u202f]/g, " ");
 }

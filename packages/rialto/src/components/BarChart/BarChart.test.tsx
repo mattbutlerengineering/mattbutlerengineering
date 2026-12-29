@@ -35,6 +35,8 @@ describe("BarChart", () => {
     ["French", ["600\u00a0$", "90,50\u00a0$", "1\u00a0200,00\u00a0$"]],
     ["French with plain spaces", ["600 $", "90,50 $", "1 200 $"]],
     ["narrow spaces", ["600", "90,5", "1\u202f200"]],
+    ["short French", ["600\u00a0$", "90\u00a0$", "1,2\u00a0k\u00a0$"]],
+    ["short Spanish", ["$600", "$90", "$1.2\u00a0k"]],
     ["Canadian dollars abroad", ["CA$600.00", "CA$90.50", "CA$1,200.00"]],
   ])("reads %s amounts by their value (#14772)", (_name, values) => {
     const { container } = render(
@@ -46,7 +48,7 @@ describe("BarChart", () => {
     expect(heights).toEqual([50, 8, 100]);
   });
 
-  it.each(["\u221240 $", "-CA$40.00", "-€40.00"])(
+  it.each(["\u221240 $", "-CA$40.00", "-€40.00", "-USD\u00a040.00"])(
     "draws %s below the baseline (#14772)",
     (loss) => {
       const { container } = render(
