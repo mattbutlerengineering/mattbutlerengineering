@@ -5,6 +5,7 @@ import type { OperatingHours } from "@mbe/types";
 import { useVenueFormat } from "../../hooks/useVenueFormat.js";
 import { formatLocalTime } from "../../utils/format.js";
 import { addDays, venueDate } from "../../utils/service-day.js";
+import { parseStrictNumber } from "../../utils/strict-number.js";
 import { isWeeklyClosedDay } from "./hasOperatingHours.js";
 import { EventRequestForm } from "./EventRequestForm.js";
 import type { BookingWidgetApiClient } from "./PaymentStep.js";
@@ -93,6 +94,8 @@ export interface DatePartySelectorProps {
  * venue's real maxPartySize can be arbitrarily large; beyond this the
  * overflow option is the only way to indicate a bigger party. */
 const MAX_RENDERED_PARTY_SIZE_BUTTONS = 20;
+/** The largest party the availability and booking requests accept (@mbe/types). */
+const MAX_BOOKABLE_PARTY_SIZE = 100;
 
 export function DatePartySelector({
   selectedDate,
@@ -171,6 +174,19 @@ export function DatePartySelector({
   // Null has no real number to show on the overflow button or in the "call the venue" copy —
   // fall back to the render cap, which is the first value the button can't already reach.
   const overflowLabel = maxPartySize ?? renderedMaxPartySize;
+  // Past the last button, a venue that takes larger parties needs the size typed (#14835).
+  const needsExactSize =
+    partySize > renderedMaxPartySize &&
+    (maxPartySize === null || maxPartySize > renderedMaxPartySize);
+  const [sizeDraft, setSizeDraft] = useState<string | null>(null);
+  const changeExactSize = (raw: string) => {
+    setSizeDraft(raw);
+    const size = parseStrictNumber(raw);
+    // Smaller sizes have buttons, and the "2" on the way to "23" must not remove the field.
+    if (Number.isInteger(size) && size > renderedMaxPartySize && size <= MAX_BOOKABLE_PARTY_SIZE) {
+      onPartySizeChange(size);
+    }
+  };
 
   // #4981: the date input's `min` attribute only guides the native picker —
   // a typed (or pasted) past date is still accepted, so canProceed must
@@ -282,9 +298,18 @@ export function DatePartySelector({
               isOverflowButtonActive ? styles.partyButtonActive : "",
             ].join(" ")}
           >
-            {overflowLabel}+
+            {renderedMaxPartySize}+
           </Button>
         </div>
+        {needsExactSize && (
+          <Input
+            label={t("bookingWidget.dateParty.partySize")}
+            inputMode="numeric"
+            value={sizeDraft ?? String(partySize)}
+            onChange={(e) => changeExactSize(e.target.value)}
+            onBlur={() => setSizeDraft(null)}
+          />
+        )}
         {isOverflowSelected && api && venueSlug && (
           <EventRequestForm
             api={api}

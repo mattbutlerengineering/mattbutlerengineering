@@ -93,6 +93,23 @@ describe("EventRequestForm", () => {
     expect(requestEvent).not.toHaveBeenCalled();
   });
 
+  // The selector's exact-size field can change it while the form is open (#14835).
+  it("follows the selector's party size until the guest types their own", () => {
+    const props = {
+      api,
+      venueSlug: "the-oak-table",
+      maxPartySize: 25,
+      date: "2027-03-14",
+      today: "2027-01-10",
+    };
+    const { rerender } = render(<EventRequestForm {...props} partySize={30} />);
+    rerender(<EventRequestForm {...props} partySize={45} />);
+    expect(screen.getByLabelText(copy.partySize)).toHaveProperty("value", "45");
+    fill(copy.partySize, "50");
+    rerender(<EventRequestForm {...props} partySize={60} />);
+    expect(screen.getByLabelText(copy.partySize)).toHaveProperty("value", "50");
+  });
+
   it("names the venue maximum and the party size", () => {
     renderForm();
     expect(screen.getByText(copy.intro.replace("{{max}}", "10"))).toBeDefined();

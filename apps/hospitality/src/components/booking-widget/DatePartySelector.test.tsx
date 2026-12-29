@@ -18,6 +18,7 @@ vi.mock("@mattbutlerengineering/rialto", async (importActual) => ({
           min={props.min}
           max={props.max}
           onChange={(e) => props.onChange?.({ target: { value: e.target.value } })}
+          onBlur={props.onBlur}
         />
       </div>
     );
@@ -293,7 +294,7 @@ describe("DatePartySelector", () => {
           onPartySizeChange={onPartySizeChange}
         />
       );
-      fireEvent.click(screen.getByText("25+"));
+      fireEvent.click(screen.getByText("20+"));
       expect(onPartySizeChange).toHaveBeenCalledWith(21);
     });
 
@@ -314,6 +315,37 @@ describe("DatePartySelector", () => {
     it("does not show the 'call the venue' note for an overflow size still within maxPartySize", () => {
       render(<DatePartySelector {...defaultProps} maxPartySize={25} partySize={21} />);
       expect(screen.queryByText(/contact the venue directly/i)).toBeNull();
+    });
+
+    // The overflow button only ever sets 21, so 22 and up need a field of their own (#14835).
+    it.each([25, null])("lets a guest enter any larger size (maxPartySize %s)", (max) => {
+      const onPartySizeChange = vi.fn();
+      render(
+        <DatePartySelector
+          {...defaultProps}
+          maxPartySize={max}
+          partySize={21}
+          onPartySizeChange={onPartySizeChange}
+        />
+      );
+      const field = screen.getByRole("textbox", { name: "Party Size" });
+      fireEvent.change(field, { target: { value: "2" } });
+      expect(onPartySizeChange).not.toHaveBeenCalled();
+      fireEvent.change(field, { target: { value: "23" } });
+      expect(onPartySizeChange).toHaveBeenCalledWith(23);
+    });
+
+    it("shows the chosen size again when the field is left with an unusable entry", () => {
+      render(<DatePartySelector {...defaultProps} maxPartySize={25} partySize={22} />);
+      const field = screen.getByRole("textbox", { name: "Party Size" });
+      fireEvent.change(field, { target: { value: "" } });
+      fireEvent.blur(field);
+      expect(field).toHaveProperty("value", "22");
+    });
+
+    it("has no size field when every size up to the maximum has a button", () => {
+      render(<DatePartySelector {...defaultProps} maxPartySize={8} partySize={9} />);
+      expect(screen.queryByRole("textbox", { name: "Party Size" })).toBeNull();
     });
   });
 
