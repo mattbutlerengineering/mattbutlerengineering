@@ -29,6 +29,7 @@ import { CancelReservationDialog } from "../components/timeline/CancelReservatio
 import { evaluateCancellationQuote, withQuotedFeeNote } from "../hooks/useCancellationQuote.js";
 import { useVenuePolicy } from "../hooks/useVenuePolicy.js";
 import { buildReservationIcs, downloadIcsFile } from "../utils/ics.js";
+import { manageReservationUrl } from "../lib/host-brand.js";
 import { buildGoogleCalendarUrl, buildOutlookCalendarUrl } from "../utils/calendarLinks.js";
 import { specialRequestsText } from "../utils/reservation-display.js";
 import {
@@ -291,6 +292,9 @@ function ManageReservationPageContent() {
       </main>
     );
   }
+
+  // Same entry id as the confirmation page's, so without the link this one would remove it (#14779).
+  const calendarOptions = { cancellationUrl: manageReservationUrl(token) };
 
   const errorType = error instanceof ManageTokenError ? error.type : "invalid";
   // A reload that failed in passing leaves the booking, and any open dialog, on screen (#14653).
@@ -592,7 +596,7 @@ function ManageReservationPageContent() {
                       variant="secondary"
                       onClick={() =>
                         downloadIcsFile(
-                          buildReservationIcs(reservation, venue),
+                          buildReservationIcs(reservation, venue, t, calendarOptions),
                           `reservation-${reservation.id.slice(-8)}.ics`
                         )
                       }
@@ -601,7 +605,7 @@ function ManageReservationPageContent() {
                     </Button>
                     <a
                       className={styles.calendarLink}
-                      href={buildGoogleCalendarUrl(reservation, venue)}
+                      href={buildGoogleCalendarUrl(reservation, venue, t, calendarOptions)}
                       target="_blank"
                       rel="noopener noreferrer"
                     >
@@ -609,7 +613,7 @@ function ManageReservationPageContent() {
                     </a>
                     <a
                       className={styles.calendarLink}
-                      href={buildOutlookCalendarUrl(reservation, venue)}
+                      href={buildOutlookCalendarUrl(reservation, venue, t, calendarOptions)}
                       target="_blank"
                       rel="noopener noreferrer"
                     >

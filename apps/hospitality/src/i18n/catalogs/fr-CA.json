@@ -2104,7 +2104,12 @@
       "title": "Ajouter au calendrier",
       "downloadIcs": "Télécharger le fichier .ics",
       "google": "Google Agenda",
-      "outlook": "Outlook"
+      "outlook": "Outlook",
+      "entryTitle": "Réservation – {{venue}}",
+      "entryParty_one": "Table pour {{count}} personne.",
+      "entryParty_many": "Table pour {{count}} personnes.",
+      "entryParty_other": "Table pour {{count}} personnes.",
+      "entryManage": "Annuler ou modifier : {{url}}"
     },
     "timeWaitlist": {
       "heading": "Rejoindre la liste d’attente",
