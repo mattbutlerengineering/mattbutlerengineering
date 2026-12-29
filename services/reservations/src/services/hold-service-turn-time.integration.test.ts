@@ -4,6 +4,7 @@ import pg from "pg";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "../generated/prisma/index.js";
 import { availabilityService } from "./availability.js";
+import { bookingStay } from "./availability-check.js";
 import { holdService } from "./hold.js";
 import { runWithVenueContext } from "./venue-context-store.js";
 
@@ -115,5 +116,14 @@ describe.skipIf(!DATABASE_URL)("hold length by service (real Postgres)", () => {
     );
     const free = slots.filter((s) => s.available && s.time >= at("17:00")).map((s) => s.time);
     expect(free).toEqual([at("20:30"), at("21:00"), at("21:30"), at("22:00")]);
+  });
+
+  it("tells the staff assistant each service's own turn time (#14745)", async () => {
+    const stay = (time: string) =>
+      runWithVenueContext(venueId, () =>
+        bookingStay(venueId, { start: at(time), partySize: 2 }, new Date())
+      );
+    expect(await stay("12:00")).toEqual({ minutes: 75 });
+    expect(await stay("18:00")).toEqual({ minutes: 150 });
   });
 });

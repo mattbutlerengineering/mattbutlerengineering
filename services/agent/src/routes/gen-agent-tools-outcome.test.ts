@@ -21,6 +21,7 @@ const log = {
 
 function createMockApiClient() {
   return {
+    availability: { stayMinutes: vi.fn() },
     venues: { get: vi.fn() },
     reservations: { get: vi.fn(), create: vi.fn(), update: vi.fn(), walkIn: vi.fn() },
     tables: { list: vi.fn(), updateStatus: vi.fn() },
@@ -154,7 +155,7 @@ describe("create_reservation outcome beyond the shared cases", () => {
 
   it("is not-executed when the stay length can't be read", async () => {
     const api = createMockApiClient();
-    api.venues.get.mockRejectedValue(timedOut());
+    api.availability.stayMinutes.mockRejectedValue(timedOut());
 
     expect(await run(api, { ...input, endTime: undefined })).toMatchObject({
       outcome: "not-executed",

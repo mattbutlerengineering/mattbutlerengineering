@@ -1184,6 +1184,10 @@ const availabilityFixtures: Record<string, RouteFixture> = {
     (venueId) =>
       `${AVAILABILITY_CONFIG_PREFIX}/${venueId}/availability/days?from=2026-10-01&to=2026-10-07`
   ),
+  "GET /api/v1/venues/:id/availability/stay": okAvailabilityByParam(
+    (venueId) =>
+      `${AVAILABILITY_CONFIG_PREFIX}/${venueId}/availability/stay?start=2026-10-01T23:00:00.000Z&partySize=2`
+  ),
   "GET /api/v1/venues/:id/availability/trace": okAvailabilityByParam(
     (venueId) =>
       `${AVAILABILITY_CONFIG_PREFIX}/${venueId}/availability/trace?date=2026-10-01&partySize=2`

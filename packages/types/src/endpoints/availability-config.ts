@@ -11,6 +11,8 @@ import {
   AvailabilityChangesPageSchema,
   AvailabilityChangesQuerySchema,
   AvailabilityCheckBodySchema,
+  StayQuerySchema,
+  StayResultSchema,
   AvailabilityCheckResultSchema,
   DayTraceResultSchema,
   TraceDayQuerySchema,
@@ -189,6 +191,21 @@ export const availabilityConfigEndpoints = {
       200: {
         description: "The booking gate's verdict on this staff booking, with a human message",
         body: z.object({ data: AvailabilityCheckResultSchema }),
+      },
+      401: authRequired,
+      403: notMember,
+      404: venueNotFound,
+    },
+  }),
+  stay: defineEndpoint({
+    method: "GET",
+    path: `${AVAILABILITY_CONFIG_PREFIX}/:id/availability/stay`,
+    params: VenueParamsSchema,
+    query: StayQuerySchema,
+    responses: {
+      200: {
+        description: "How long a booking of this party at this time lasts",
+        body: z.object({ data: StayResultSchema }),
       },
       401: authRequired,
       403: notMember,

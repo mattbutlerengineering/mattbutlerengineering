@@ -1,4 +1,4 @@
-import { checkAvailability } from "./availability-check.js";
+import { bookingStay, checkAvailability } from "./availability-check.js";
 import { traceAvailabilityDay } from "./availability-trace.js";
 import { walkAvailabilityRequest } from "./availability-walk.js";
 import {
@@ -20,6 +20,7 @@ export const availabilityConfigService = {
   traceDay: traceAvailabilityDay,
   walkRequest: walkAvailabilityRequest,
   check: checkAvailability,
+  stay: bookingStay,
   getV2: getAvailabilityConfigV2,
   saveV2: saveAvailabilityConfigV2,
   previewV2: previewAvailabilityConfigV2,
