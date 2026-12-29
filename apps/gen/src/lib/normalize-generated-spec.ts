@@ -25,10 +25,13 @@ interface GenElement {
 const POINT =
   /^([A-Za-z][A-Za-z0-9.'-]{0,12})\s+(\$\d[\d,]*(?:\.\d+)?[kKmMbB]?|\d[\d,]*(?:\.\d+)?%)$/;
 
+// A comma between a digit and exactly three more is part of the amount ("$18,200").
+const POINT_SEPARATOR = /\s*(?:[·•|]|(?<!\d),|,(?!\d{3}(?!\d)))\s*/;
+
 export function parseTrendPoints(text: string): { label: string; value: string }[] | null {
   const trimmed = text.trim();
   if (trimmed.length < 8 || trimmed.length > 400) return null;
-  const parts = trimmed.split(/\s*[·•|,]\s*/);
+  const parts = trimmed.split(POINT_SEPARATOR);
   if (parts.length < 3) return null;
   const points: { label: string; value: string }[] = [];
   for (const part of parts) {

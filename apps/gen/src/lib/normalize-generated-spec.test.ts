@@ -25,6 +25,15 @@ describe("parseTrendPoints", () => {
     expect(parseTrendPoints("Jan 12% · Feb 15% · Mar 18%")).toHaveLength(3);
   });
 
+  it.each(["·", ","])("keeps thousands separators inside amounts split by %s", (separator) => {
+    const series = ["Jan $18,200", "Feb $19,900", "Mar $1,021,400"].join(`${separator} `);
+    expect(parseTrendPoints(series)?.map((point) => point.value)).toEqual([
+      "$18,200",
+      "$19,900",
+      "$1,021,400",
+    ]);
+  });
+
   it("rejects ordinary sentences", () => {
     expect(parseTrendPoints("Revenue trend")).toBeNull();
     expect(parseTrendPoints("Last 6 months")).toBeNull();
