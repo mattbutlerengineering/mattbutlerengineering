@@ -46,6 +46,7 @@ import {
   type ConfirmHoldResult,
 } from "../services/confirm-hold.js";
 import { planEffects, type CancelDoor, type HoldDoor, type TransitionFact } from "./plan.js";
+import { releaseVisitDeposit } from "../services/completed-visit-deposits.js";
 import type { DepositService } from "../services/deposit.js";
 import { captureHandledError } from "@mbe/sentry/node";
 import { runEffects, type EffectLogger } from "./run.js";
@@ -241,7 +242,8 @@ export function createReservationTransitions(
 
   /**
    * A deposit only guarantees that the guest comes, so a completed visit lets it go (#14411). Runs
-   * after the completion commits: a failed release is reported, never undoes the visit.
+   * after the completion commits: a failed release is reported, never undoes the visit, and the
+   * completed-visit sweep tries it again.
    */
   async function releaseDepositForVisit(
     completed: Reservation,
@@ -250,7 +252,7 @@ export function createReservationTransitions(
     try {
       const deposit = await deposits.getByReservationId(completed.id);
       if (deposit?.status !== "held") return;
-      await deposits.refund(deposit.id, { actor });
+      await releaseVisitDeposit(deposits, deposit.id, actor);
     } catch (err) {
       logger.error(
         { err, venueId: completed.venueId, reservationId: completed.id },

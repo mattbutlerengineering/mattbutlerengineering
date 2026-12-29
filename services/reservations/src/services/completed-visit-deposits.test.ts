@@ -1,0 +1,139 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+const { findMany, currentVenue } = vi.hoisted(() => ({
+  findMany: vi.fn(),
+  currentVenue: { id: null as string | null },
+}));
+vi.mock("./database.js", () => ({ prisma: { deposit: { findMany } } }));
+vi.mock("./venue-context-store.js", () => ({
+  runWithVenueContext: async (venueId: string, work: () => Promise<unknown>) => {
+    currentVenue.id = venueId;
+    try {
+      return await work();
+    } finally {
+      currentVenue.id = null;
+    }
+  },
+}));
+
+const { DepositConcurrentUpdateError } = await import("./deposit.js");
+const { DepositTransitionError } = await import("./deposit-state-machine.js");
+const { createCompletedVisitDepositSweeper, releaseVisitDeposit, sweepCompletedVisitDeposits } =
+  await import("./completed-visit-deposits.js");
+
+const NOW = new Date("2026-12-29T12:00:00Z");
+const log = { error: vi.fn(), info: vi.fn() };
+
+function setup(venueIds: string[] = ["v1"]) {
+  const releasedIn: (string | null)[] = [];
+  const deposits = {
+    refund: vi.fn(async (_id: string) => {
+      releasedIn.push(currentVenue.id);
+      return {} as never;
+    }),
+  };
+  return {
+    releasedIn,
+    deposits,
+    deps: { getVenueIds: async () => venueIds, deposits, log, now: () => NOW },
+  };
+}
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  findMany.mockReset().mockResolvedValue([]);
+});
+
+describe("releaseVisitDeposit (#14685)", () => {
+  it.each([
+    ["another request won the race", new DepositConcurrentUpdateError("dep-1", "refund")],
+    ["it is already settled", new DepositTransitionError("refunded", "refunded", [])],
+  ])("treats a deposit as dealt with when %s", async (_why, error) => {
+    const { deposits } = setup();
+    deposits.refund.mockRejectedValueOnce(error);
+    await expect(releaseVisitDeposit(deposits, "dep-1")).resolves.toBe(false);
+  });
+
+  it("passes any other failure on", async () => {
+    const { deposits } = setup();
+    deposits.refund.mockRejectedValueOnce(new Error("stripe unavailable"));
+    await expect(releaseVisitDeposit(deposits, "dep-1")).rejects.toThrow("stripe unavailable");
+  });
+});
+
+describe("sweepCompletedVisitDeposits (#14685)", () => {
+  it("releases deposits still held on completed visits, inside each venue's context", async () => {
+    const { deps, deposits, releasedIn } = setup(["v1", "v2"]);
+    findMany.mockResolvedValueOnce([{ id: "dep-1" }]).mockResolvedValueOnce([{ id: "dep-2" }]);
+
+    await expect(sweepCompletedVisitDeposits(deps)).resolves.toBe(2);
+
+    expect(deposits.refund.mock.calls.map(([id]) => id)).toEqual(["dep-1", "dep-2"]);
+    expect(releasedIn).toEqual(["v1", "v2"]);
+  });
+
+  it("asks only for held deposits of visits completed a few minutes ago, bounded", async () => {
+    const { deps } = setup();
+    await sweepCompletedVisitDeposits(deps);
+    expect(findMany).toHaveBeenCalledExactlyOnceWith({
+      where: {
+        status: "held",
+        reservation: {
+          venueId: "v1",
+          status: "COMPLETED",
+          updatedAt: { lt: new Date("2026-12-29T11:55:00Z") },
+        },
+      },
+      // Newest first, so holds that can never be released cannot crowd out the rest.
+      orderBy: { heldAt: "desc" },
+      take: 50,
+      select: { id: true },
+    });
+  });
+
+  it("logs a failed release and goes on with the next deposit", async () => {
+    const { deps, deposits } = setup();
+    findMany.mockResolvedValueOnce([{ id: "dep-1" }, { id: "dep-2" }]);
+    const err = new Error("stripe unavailable");
+    deposits.refund.mockRejectedValueOnce(err);
+
+    await expect(sweepCompletedVisitDeposits(deps)).resolves.toBe(1);
+
+    expect(log.error).toHaveBeenCalledExactlyOnceWith(
+      { err, venueId: "v1", depositId: "dep-1" },
+      expect.stringContaining("still held")
+    );
+  });
+
+  it("logs a venue that cannot be read and goes on with the next venue", async () => {
+    const { deps } = setup(["v1", "v2"]);
+    const err = new Error("db down");
+    findMany.mockRejectedValueOnce(err).mockResolvedValueOnce([{ id: "dep-2" }]);
+
+    await expect(sweepCompletedVisitDeposits(deps)).resolves.toBe(1);
+
+    expect(log.error).toHaveBeenCalledExactlyOnceWith({ err, venueId: "v1" }, expect.any(String));
+  });
+});
+
+describe("createCompletedVisitDepositSweeper (#14685)", () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
+
+  it("sweeps shortly after start, then every interval, and stops", async () => {
+    const { deps } = setup();
+    const sweeper = createCompletedVisitDepositSweeper(deps, {
+      startupDelayMs: 10,
+      intervalMs: 100,
+    });
+    sweeper.start();
+    expect(findMany).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(10);
+    expect(findMany).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(100);
+    expect(findMany).toHaveBeenCalledTimes(2);
+    sweeper.stop();
+    await vi.advanceTimersByTimeAsync(500);
+    expect(findMany).toHaveBeenCalledTimes(2);
+  });
+});

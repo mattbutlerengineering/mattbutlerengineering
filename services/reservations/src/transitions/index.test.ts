@@ -18,7 +18,7 @@ import { ReservationTransitionError } from "../services/reservation-state-machin
 import { createReservationTransitions } from "./index.js";
 import { createInMemoryEvents, createInMemoryJobs, createInMemoryMessaging } from "./in-memory.js";
 import type { VenueEffectPolicySource } from "./venue-policy.js";
-import type { DepositService } from "../services/deposit.js";
+import { DepositConcurrentUpdateError, type DepositService } from "../services/deposit.js";
 
 const NOW = new Date("2030-06-01T12:00:00.000Z");
 const reservation = {
@@ -567,5 +567,15 @@ describe("completing a visit releases its deposit (#14411)", () => {
       "Releasing the deposit after a completed visit failed"
     );
     expect(events.published).toHaveLength(1);
+  });
+
+  it("does not report a failure when something else settled the deposit first (#14685)", async () => {
+    const { transitions, depositService, logger } = visitSetup({ id: "dep-1", status: "held" });
+    depositService.refund.mockRejectedValueOnce(
+      new DepositConcurrentUpdateError("dep-1", "refund")
+    );
+    await transitions.updateByStaff(reservation, { status: "COMPLETED" });
+    expect(depositService.refund).toHaveBeenCalledOnce();
+    expect(logger.error).not.toHaveBeenCalled();
   });
 });
