@@ -2581,7 +2581,10 @@
     "declineNoteLabel": "Nota para el lugar (opcional)",
     "declineNotePlaceholder": "Cuéntale al lugar si necesitas otra hora, fecha o distribución…",
     "declineCancel": "Cancelar",
-    "declineConfirm": "Enviar respuesta",
+    "declineConfirm": "Rechazar propuesta",
+    "requestChanges": "Pedir cambios",
+    "changesRequestedHeading": "Cambios solicitados",
+    "changesRequestedDescription": "El lugar recibió tu solicitud y puede enviarte una propuesta revisada. Mientras tanto, este enlace queda cerrado.",
     "declining": "Enviando…",
     "summaryVenue": "Lugar",
     "summaryDate": "Fecha",
@@ -6640,6 +6643,7 @@
       "NEW": "Nueva",
       "PROPOSED": "Propuesta",
       "ACCEPTED": "Aceptada",
+      "CHANGES_REQUESTED": "Cambios solicitados",
       "DECLINED": "Rechazada",
       "EXPIRED": "Vencida"
     },
@@ -6720,6 +6724,7 @@
         "DRAFT": "Borrador",
         "SENT": "Enviada",
         "ACCEPTED": "Aceptada",
+        "CHANGES_REQUESTED": "Cambios solicitados",
         "DECLINED": "Rechazada",
         "EXPIRED": "Vencida"
       },

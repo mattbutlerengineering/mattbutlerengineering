@@ -209,6 +209,12 @@ describe("eventRequestService.pipeline", () => {
         proposals: [{ pricePerHeadCents: 10_000, minimumSpendCents: 200_000 }],
       },
       {
+        status: "CHANGES_REQUESTED",
+        partySize: 10,
+        budgetBand: null,
+        proposals: [{ pricePerHeadCents: 10_000, minimumSpendCents: null }],
+      },
+      {
         status: "ACCEPTED",
         partySize: 30,
         budgetBand: "over_5k",
@@ -221,11 +227,11 @@ describe("eventRequestService.pipeline", () => {
     expect(summary).toEqual({
       newCount: 1,
       newRevenueCents: 175_000,
-      proposedCount: 1,
-      proposedRevenueCents: 240_000,
+      proposedCount: 2,
+      proposedRevenueCents: 340_000,
       acceptedCount: 1,
       acceptedRevenueCents: 500_000,
-      totalRevenueCents: 915_000,
+      totalRevenueCents: 1_015_000,
     });
   });
 });

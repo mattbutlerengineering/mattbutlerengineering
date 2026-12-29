@@ -2530,7 +2530,10 @@
     "declineNoteLabel": "Note for the venue (optional)",
     "declineNotePlaceholder": "Let the venue know if you need a different time, date, or setup…",
     "declineCancel": "Cancel",
-    "declineConfirm": "Send response",
+    "declineConfirm": "Decline proposal",
+    "requestChanges": "Request changes",
+    "changesRequestedHeading": "Changes requested",
+    "changesRequestedDescription": "The venue has your request and can send you a revised proposal. This link stays closed until then.",
     "declining": "Sending…",
     "summaryVenue": "Venue",
     "summaryDate": "Date",
@@ -6507,6 +6510,7 @@
       "NEW": "New",
       "PROPOSED": "Proposed",
       "ACCEPTED": "Accepted",
+      "CHANGES_REQUESTED": "Changes requested",
       "DECLINED": "Declined",
       "EXPIRED": "Expired"
     },
@@ -6584,6 +6588,7 @@
         "DRAFT": "Draft",
         "SENT": "Sent",
         "ACCEPTED": "Accepted",
+        "CHANGES_REQUESTED": "Changes requested",
         "DECLINED": "Declined",
         "EXPIRED": "Expired"
       },

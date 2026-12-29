@@ -43,12 +43,11 @@ import styles from "./EventsPage.module.css";
 const PAGE_SIZE = 25;
 const ALL = "ALL";
 
-/** The wire status value on a badge: new requests stand out, the rest are neutral. */
+/** Requests waiting on the venue stand out, the rest are neutral. */
 export function EventStatusBadge({ status }: { status: EventRequestStatus }) {
   const { t } = useTranslation();
-  return (
-    <Badge variant={status === "NEW" ? "accent" : "neutral"}>{t(`events.status.${status}`)}</Badge>
-  );
+  const awaitsVenue = status === "NEW" || status === "CHANGES_REQUESTED";
+  return <Badge variant={awaitsVenue ? "accent" : "neutral"}>{t(`events.status.${status}`)}</Badge>;
 }
 
 function formatTimeRange(

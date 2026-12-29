@@ -31,6 +31,7 @@ export const EVENT_PROPOSAL_STATUSES = [
   "DRAFT",
   "SENT",
   "ACCEPTED",
+  "CHANGES_REQUESTED",
   "DECLINED",
   "EXPIRED",
 ] as const;
@@ -67,6 +68,8 @@ export const EventProposalSentSchema = z.object({
 /** Optional guest message when declining or requesting changes on a public proposal. */
 export const PublicProposalDeclineBodySchema = z.object({
   note: z.string().trim().max(1000).optional(),
+  /** True keeps the request open for a revised proposal; otherwise the answer is a final no. */
+  requestChanges: z.boolean().optional(),
 });
 
 export type EventProposalStatus = (typeof EVENT_PROPOSAL_STATUSES)[number];

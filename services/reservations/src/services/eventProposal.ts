@@ -17,7 +17,11 @@ import { cancelPendingEvents } from "./eventAccept.js";
 const LINK_TTL_MS = 14 * 24 * 60 * 60 * 1000;
 
 /** Only an open request may have a proposal sent; anything else was closed or already settled. */
-const SENDABLE_REQUEST_STATUSES: ReadonlySet<string> = new Set(["NEW", "PROPOSED"]);
+const SENDABLE_REQUEST_STATUSES: ReadonlySet<string> = new Set([
+  "NEW",
+  "PROPOSED",
+  "CHANGES_REQUESTED",
+]);
 
 export type SaveProposalResult =
   | { ok: true; proposal: EventProposalSummary }
