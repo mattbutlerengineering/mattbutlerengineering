@@ -35,7 +35,7 @@ type DepositType = "flat" | "per_person"; // stored on Venue.depositType
 ```
 pending ──(payment_intent.succeeded webhook)──> held
 held    ──(capture / full no-show)──> applied | forfeited
-held    ──(free cancellation)──> refunded
+held    ──(free cancellation / visit completed)──> refunded
 held    ──(late cancel / partial no-show)──> partial_refunded
 ```
 
