@@ -752,6 +752,42 @@ describe("BriefingPage", () => {
       expect(screen.queryByTestId("empty-state")).toBeNull();
     });
 
+    it("keeps the guest cards, and says they may be out of date, when a refresh fails (#14877)", async () => {
+      const briefing = mockBriefing({ data: [makeEntry()], error: serverError() });
+
+      renderPage();
+
+      expect(screen.getByText("Jane Doe")).toBeInTheDocument();
+      expect(screen.getByTestId("banner-title")).toHaveTextContent(
+        enUS.errorBanner.refreshFailedTitle
+      );
+      await act(async () => {
+        fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+      });
+      expect(briefing.refetch).toHaveBeenCalledTimes(1);
+    });
+
+    it("says nothing about an empty night while its refresh is failing (#14877)", () => {
+      mockBriefing({ data: [], error: serverError() });
+
+      renderPage();
+
+      expect(screen.getByTestId("banner-title")).toHaveTextContent(
+        enUS.errorBanner.refreshFailedTitle
+      );
+      expect(screen.queryByTestId("empty-state")).toBeNull();
+    });
+
+    it("says nothing about an empty segment while its refresh is failing (#14877)", () => {
+      mockBriefing({ data: [makeEntry({ startTime: atLocal("19:00") })], error: serverError() });
+
+      renderPage();
+      fireEvent.click(screen.getByTestId("segment-early"));
+
+      expect(screen.queryByText("Jane Doe")).toBeNull();
+      expect(screen.queryByTestId("empty-state")).toBeNull();
+    });
+
     it("Retry calls useBriefing's refetch and, once it resolves, speaks one sentence", async () => {
       const failed = mockBriefing({ data: undefined, error: serverError() });
 

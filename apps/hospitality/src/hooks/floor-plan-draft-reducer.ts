@@ -69,11 +69,28 @@ function without(map: PositionMap, id: string): PositionMap {
   return next;
 }
 
+function onlyOf(map: PositionMap, tables: readonly Table[]): PositionMap {
+  const ids = new Set(tables.map((t) => t.id));
+  return [...map.keys()].every((id) => ids.has(id))
+    ? map
+    : new Map([...map].filter(([id]) => ids.has(id)));
+}
+
+/** With no unsaved move left there is nothing to retry, so an earlier failure is forgotten. */
+function settled(state: DraftState): DraftState {
+  return selectDirty(state) ? state : { ...state, saveFailure: null };
+}
+
 export function draftReducer(state: DraftState, action: DraftAction): DraftState {
   switch (action.type) {
     case "synced":
       // Server data replaces base only; unsaved edits and in-flight moves stay layered on top.
-      return { ...state, base: action.tables };
+      // A move of a table that is gone would make every later save fail, so it goes too.
+      return settled({
+        ...state,
+        base: action.tables,
+        edits: onlyOf(state.edits, action.tables),
+      });
     case "moved":
       return {
         ...state,
@@ -82,12 +99,12 @@ export function draftReducer(state: DraftState, action: DraftAction): DraftState
     case "tableAdded":
       return { ...state, base: [...state.base, action.table] };
     case "tableRemoved":
-      return {
+      return settled({
         ...state,
         base: state.base.filter((t) => t.id !== action.tableId),
         edits: without(state.edits, action.tableId),
         inFlight: state.inFlight && without(state.inFlight, action.tableId),
-      };
+      });
     case "saveStarted":
       if (state.inFlight !== null || state.edits.size === 0) return state;
       return { ...state, inFlight: state.edits, edits: new Map(), saveFailure: null };
@@ -95,8 +112,13 @@ export function draftReducer(state: DraftState, action: DraftAction): DraftState
       if (state.inFlight === null) return state;
       return { ...state, base: applyPositions(state.base, state.inFlight), inFlight: null };
     case "saveFailed":
-      // Rollback: drop the failed moves so positions revert to base. Moves made while the
-      // save was in flight are newer and stay as edits.
-      return { ...state, inFlight: null, saveFailure: { error: action.error } };
+      // The failed moves become unsaved edits again, so the next save sends them (ADR-057). Moves
+      // made while the save was in flight are newer and win.
+      return settled({
+        ...state,
+        edits: onlyOf(new Map([...(state.inFlight ?? []), ...state.edits]), state.base),
+        inFlight: null,
+        saveFailure: { error: action.error },
+      });
   }
 }

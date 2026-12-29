@@ -24,6 +24,11 @@ const INITIAL_BACKOFF_MS = 1_000;
 const MAX_BACKOFF_MS = 30_000;
 const RATE_LIMIT_COOLDOWN_MS = 60_000;
 const MAX_BACKOFF_ATTEMPTS = 8;
+/**
+ * The server pings every 30 s, so this long without a byte means the network went away without
+ * closing the connection: a tablet that changed Wi-Fi point or slept (#14879).
+ */
+const SILENCE_LIMIT_MS = 75_000;
 
 /* ── Types ──────────────────────────────────────────────────────── */
 
@@ -63,6 +68,7 @@ export class SseClient {
     SseClientOptions;
   private abortController: AbortController | null = null;
   private reconnectTimer: ReturnType<typeof setTimeout> | null = null;
+  private silenceTimer: ReturnType<typeof setTimeout> | null = null;
   private reconnectAttempts = 0;
   private lastEventId: string | null = null;
 
@@ -84,12 +90,14 @@ export class SseClient {
   /** Close the connection and cancel any pending reconnect. */
   disconnect(): void {
     this.clearReconnectTimer();
+    this.clearSilenceTimer();
     this.closeConnection();
   }
 
   private openConnection(): void {
     const controller = new AbortController();
     this.abortController = controller;
+    this.watchForSilence(controller);
 
     const headers: Record<string, string> = {};
     const token = this.options.getAccessToken?.();
@@ -108,9 +116,12 @@ export class SseClient {
             throw new Error(`SSE connection failed: ${response.status}`);
           }
           this.reconnectAttempts = 0;
+          this.watchForSilence(controller);
           this.options.onConnected();
         },
+        // Runs for the server's pings too: they arrive as messages with an empty event name.
         onmessage: (ev: { event: string; data: string; id: string }) => {
+          this.watchForSilence(controller);
           if (ev.id) {
             this.lastEventId = ev.id;
           }
@@ -149,7 +160,26 @@ export class SseClient {
     this.options.onEvent(type, payload);
   }
 
+  /** (Re)starts the countdown after which `controller`'s connection counts as dead. */
+  private watchForSilence(controller: AbortController): void {
+    this.clearSilenceTimer();
+    if (controller.signal.aborted) return;
+    this.silenceTimer = setTimeout(() => {
+      controller.abort();
+      this.options.onError(new Error("SSE stream went silent"));
+      this.handleDrop();
+    }, SILENCE_LIMIT_MS);
+  }
+
+  private clearSilenceTimer(): void {
+    if (this.silenceTimer !== null) {
+      clearTimeout(this.silenceTimer);
+      this.silenceTimer = null;
+    }
+  }
+
   private handleDrop(): void {
+    this.clearSilenceTimer();
     this.abortController = null;
     this.options.onDisconnected();
     this.scheduleReconnect();

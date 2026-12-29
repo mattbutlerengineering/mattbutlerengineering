@@ -42,6 +42,8 @@ const ARROW_DELTAS: Readonly<Record<string, readonly [number, number]>> = {
  * overlay covers tables, and the page title already names the plan (#10037).
  */
 const NAME_OVERLAY_MIN_SCALE = 0.5;
+/** The widest classic scrollbar (Windows). */
+const MAX_SCROLLBAR_WIDTH = 17;
 
 const clamp = (value: number, min: number, max: number) => Math.min(Math.max(value, min), max);
 
@@ -263,21 +265,39 @@ export function FloorPlanCanvas({
 
   // Resize canvas to fit container
   useEffect(() => {
-    const updateDimensions = () => {
-      if (containerRef.current) {
-        const { width } = containerRef.current.getBoundingClientRect();
-        const aspectRatio = planHeight / planWidth;
-        setDimensions({
-          width,
-          height: width * aspectRatio,
-        });
-        setScale(width / planWidth);
-      }
+    const container = containerRef.current;
+    if (!container) return;
+    let current = NaN;
+    let previous = NaN;
+
+    const fitTo = (width: number) => {
+      if (width === current) return;
+      previous = current;
+      current = width;
+      setDimensions({ width, height: width * (planHeight / planWidth) });
+      setScale(width / planWidth);
+    };
+    const handleWindowResize = () => fitTo(container.getBoundingClientRect().width);
+    // The chat docking beside the plan narrows the container without resizing the window.
+    const handleContainerResize = () => {
+      const { width } = container.getBoundingClientRect();
+      // Growing straight back by a scrollbar's width: the plan's own height is adding and removing
+      // that scrollbar. Stay at the narrower fit, or it would flicker forever.
+      const grownBy = width - current;
+      if (width === previous && grownBy > 0 && grownBy <= MAX_SCROLLBAR_WIDTH) return;
+      fitTo(width);
     };
 
-    updateDimensions();
-    window.addEventListener("resize", updateDimensions);
-    return () => window.removeEventListener("resize", updateDimensions);
+    handleWindowResize();
+    window.addEventListener("resize", handleWindowResize);
+    // Absent in jsdom.
+    const observer =
+      typeof ResizeObserver === "undefined" ? null : new ResizeObserver(handleContainerResize);
+    observer?.observe(container);
+    return () => {
+      window.removeEventListener("resize", handleWindowResize);
+      observer?.disconnect();
+    };
   }, [planWidth, planHeight]);
 
   const handleDragStart = useCallback(

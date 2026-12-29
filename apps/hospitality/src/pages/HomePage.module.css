@@ -11,7 +11,11 @@
 
 .contentGrid {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  /* Two columns, one where the docked chat leaves less room; the 1px absorbs rounding (#14876). */
+  grid-template-columns: repeat(
+    auto-fill,
+    minmax(max(min(16rem, 100%), calc((100% - var(--rialto-space-lg)) / 2 - 1px)), 1fr)
+  );
   gap: var(--rialto-space-lg);
 }
 
@@ -71,7 +75,11 @@
 
 .dashboardWidgets {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  /* As .contentGrid. */
+  grid-template-columns: repeat(
+    auto-fill,
+    minmax(max(min(16rem, 100%), calc((100% - var(--rialto-space-lg)) / 2 - 1px)), 1fr)
+  );
   gap: var(--rialto-space-lg);
   margin-block-start: var(--rialto-space-lg);
 }
@@ -167,7 +175,11 @@
 
 .skeletonStats {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  /* As StatRow, which takes its place. */
+  grid-template-columns: repeat(
+    auto-fill,
+    minmax(max(6.5rem, calc((100% - 3 * var(--rialto-space-md)) / 4 - 1px)), 1fr)
+  );
   gap: var(--rialto-space-md);
   margin-block-end: var(--rialto-space-xl);
 }
