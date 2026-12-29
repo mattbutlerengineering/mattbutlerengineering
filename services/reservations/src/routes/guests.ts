@@ -256,6 +256,10 @@ export const guestRoutes: FastifyPluginAsync = async (fastify) => {
         "Bad Request",
         "A guest with this email or phone already exists at this venue"
       );
+      // The unique key is case-sensitive, and guest lookup by email is not (#14998).
+      if (input.email && (await guestService.findByEmail(input.venueId, input.email))) {
+        return reply.code(400).send(duplicate);
+      }
       // The unique key misses a phone stored in an old format (#14563).
       if (input.phone && (await guestService.findByPhone(input.venueId, input.phone))) {
         return reply.code(400).send(duplicate);
@@ -323,6 +327,14 @@ export const guestRoutes: FastifyPluginAsync = async (fastify) => {
           "Bad Request",
           "Another guest at this venue already has this email or phone. Check it, or open that guest's profile instead."
         );
+        // The unique key is case-sensitive, and guest lookup by email is not (#14998).
+        const emailHolder = data.email ? await guestService.findByEmail(venueId, data.email) : null;
+        if (emailHolder && emailHolder.id !== id) {
+          // A profile that already has a case-variant twin keeps its own address.
+          const current = await guestService.getById(id);
+          if (current?.email?.toLowerCase() !== data.email?.toLowerCase())
+            return reply.code(400).send(taken);
+        }
         // The unique key misses a phone stored in an old format (#14563).
         const holder = data.phone ? await guestService.findByPhone(venueId, data.phone) : null;
         if (holder && holder.id !== id) return reply.code(400).send(taken);

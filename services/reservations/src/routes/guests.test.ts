@@ -473,6 +473,25 @@ describe("Guest Routes", () => {
       expect(body.detail).toContain("already exists");
     });
 
+    it("returns 400 when another guest has the email in different capitals (#14998)", async () => {
+      vi.mocked(jwtVerify).mockResolvedValueOnce({
+        payload: mockJWTPayload,
+        protectedHeader: { alg: "RS256" },
+      } as never);
+      vi.mocked(guestService.findByEmail).mockResolvedValueOnce(mockGuest);
+
+      const response = await app.inject({
+        method: "POST",
+        url: "/api/v1/guests",
+        headers: { "x-auth-bypass": "true" },
+        payload: { venueId: "venue-123", name: "John Doe", email: "John@Example.com" },
+      });
+
+      expect(response.statusCode).toBe(400);
+      expect(JSON.parse(response.body).detail).toContain("already exists");
+      expect(guestService.create).not.toHaveBeenCalled();
+    });
+
     it("returns 400 without email or phone", async () => {
       vi.mocked(jwtVerify).mockResolvedValueOnce({
         payload: mockJWTPayload,
@@ -643,6 +662,58 @@ describe("Guest Routes", () => {
       });
 
       expect(response.statusCode).toBe(200);
+    });
+
+    it("refuses an email another guest has in different capitals (#14998)", async () => {
+      vi.mocked(jwtVerify).mockResolvedValueOnce({
+        payload: mockJWTPayload,
+        protectedHeader: { alg: "RS256" },
+      } as never);
+      vi.mocked(guestService.findByEmail).mockResolvedValueOnce({
+        ...mockGuest,
+        id: "guest-old",
+      });
+      vi.mocked(guestService.getById).mockResolvedValue({
+        ...mockGuest,
+        email: "john@example.com",
+      });
+      const response = await app.inject({
+        method: "PATCH",
+        url: "/api/v1/guests/guest-123",
+        headers: { "x-auth-bypass": "true" },
+        payload: { email: "Ana@Example.com" },
+      });
+
+      expect(response.statusCode).toBe(400);
+      expect(guestService.updateContactGuarded).toHaveBeenCalledTimes(0);
+    });
+
+    it("lets a guest with a case-variant twin keep their own email (#14998)", async () => {
+      vi.mocked(jwtVerify).mockResolvedValueOnce({
+        payload: mockJWTPayload,
+        protectedHeader: { alg: "RS256" },
+      } as never);
+      vi.mocked(guestService.findByEmail).mockResolvedValueOnce({
+        ...mockGuest,
+        id: "guest-old",
+      });
+      vi.mocked(guestService.getById).mockResolvedValue({
+        ...mockGuest,
+        email: "john@example.com",
+      });
+      vi.mocked(guestService.updateContactGuarded).mockResolvedValueOnce({
+        kind: "ok",
+        guest: mockGuest,
+      });
+      const response = await app.inject({
+        method: "PATCH",
+        url: "/api/v1/guests/guest-123",
+        headers: { "x-auth-bypass": "true" },
+        payload: { email: "John@example.com" },
+      });
+
+      expect(response.statusCode).toBe(200);
+      expect(guestService.updateContactGuarded).toHaveBeenCalledTimes(1);
     });
 
     it("returns 404 when updating nonexistent guest", async () => {
