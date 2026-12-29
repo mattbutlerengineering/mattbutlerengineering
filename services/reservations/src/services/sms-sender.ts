@@ -8,10 +8,10 @@ import { getPhoneCountry } from "./venue-phone-country.js";
 const require = createRequire(import.meta.url);
 
 /**
- * How long one try may take. The adapter makes three, and all of them must end inside the job
- * worker's 60-second lease, or a second server sends the same text.
+ * How long one try may take. A try that runs out is not repeated (`twilio-sms-adapter.ts`), so it
+ * ends inside the job worker's 60-second lease; past that, a second server sends the same text.
  */
-const SMS_TRY_TIMEOUT_MS = 15_000;
+const SMS_TRY_TIMEOUT_MS = 30_000;
 
 /**
  * The one place a Twilio sender is built, so every guest text goes to the number with the

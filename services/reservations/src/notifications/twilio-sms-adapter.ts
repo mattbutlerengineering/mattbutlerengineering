@@ -55,6 +55,12 @@ function isDefiniteRejection(error: unknown): boolean {
   );
 }
 
+/** The request ran out of time, so Twilio may already have the text: another try could send two. */
+function timedOut(error: unknown): boolean {
+  const code = (error as { code?: unknown } | null)?.code;
+  return code === "ECONNABORTED" || code === "ETIMEDOUT";
+}
+
 const ISO_DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
 
 function formatDate(dateStr: string, locale = "en-US"): string {
@@ -268,6 +274,7 @@ export class TwilioSmsAdapter implements SmsPort {
         maxRetries: MAX_RETRIES - 1,
         baseDelayMs: this.retryDelayMs,
         jitter: true,
+        isRetryable: (error) => !timedOut(error),
       }
     );
   }
