@@ -1,7 +1,7 @@
 ---
 summary: New API prefix returns HTML 200 or 404 unless listed in both routes-config.json originRoutes and Pulumi DO ingress.
 sources: infrastructure/worker/routes-config.json, infrastructure/worker/origin-proxy.js, infrastructure/pulumi/ingress-coverage.test.ts, docs/adr/ADR-011-edge-routing-architecture.md
-verified: 63efde82d8de694c3cd3bb6a8c08936b46a005fc
+verified: 81520aea941688213bb92b624285f48eb6599b80
 related:
 ---
 
