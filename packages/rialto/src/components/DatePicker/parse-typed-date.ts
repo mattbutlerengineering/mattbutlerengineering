@@ -8,7 +8,8 @@
  * - the locale's numeric order with `/`, `.` or `-` (`6/20/2024` in en-US,
  *   `20/6/2024` in en-GB)
  * - a short or long month name with a day, in either order (`Jun 20, 2024`,
- *   `20 juin 2024`), which covers what the field itself displays
+ *   `20 juin 2024`), which covers what the field itself displays, with the
+ *   Spanish `de` between the parts (`20 de junio de 2024`) or the French `1er`
  *
  * The year may be left off (`Dec 26`, `1/4`): the date is then its next
  * occurrence on or after `today`. A year, when typed, must have four digits
@@ -82,7 +83,11 @@ function dayComesFirst(locale: string | undefined): boolean {
  * separator) counts as a word that names no month, so it is refused.
  */
 function read(text: string, locale: string | undefined): DayOfYear | null {
-  const tokens = text.trim().split(SEPARATOR);
+  const tokens = text
+    .trim()
+    .split(SEPARATOR)
+    .filter((token) => !/^de$/i.test(token))
+    .map((token) => (/^1er$/i.test(token) ? "1" : token));
   const numbers = tokens.filter((token) => DIGITS.test(token));
   const words = tokens.filter((token) => !DIGITS.test(token));
   const years = numbers.filter((token) => token.length === 4);

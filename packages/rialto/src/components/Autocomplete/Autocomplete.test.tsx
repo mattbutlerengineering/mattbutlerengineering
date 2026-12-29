@@ -52,6 +52,12 @@ describe("Autocomplete", () => {
     expect(screen.queryByText("Cherry")).not.toBeInTheDocument();
   });
 
+  it("ignores accents when filtering", async () => {
+    render(<Autocomplete label="City" options={[{ value: "mtl", label: "Montréal" }]} />);
+    await user.type(screen.getByLabelText("City"), "montreal");
+    expect(screen.getByText("Montréal")).toBeInTheDocument();
+  });
+
   it("shows emptyText when no options match", async () => {
     render(<Autocomplete label="Fruit" options={options} emptyText="No fruits found" />);
     const input = screen.getByLabelText("Fruit");

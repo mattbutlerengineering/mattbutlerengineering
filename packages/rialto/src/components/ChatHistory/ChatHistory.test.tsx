@@ -162,6 +162,12 @@ describe("ChatHistory", () => {
       }
     });
 
+    it("ignores accents when searching", async () => {
+      setup({ conversations: [{ id: "x", title: "Réservé pour José", updatedAt: NOW }] });
+      await userEvent.type(screen.getByRole("searchbox", { name: "Search chats" }), "jose");
+      expect(screen.getByText("Réservé pour José")).toBeInTheDocument();
+    });
+
     it("does not run typeahead from the search box", async () => {
       setup();
       const search = screen.getByRole("searchbox", { name: "Search chats" });

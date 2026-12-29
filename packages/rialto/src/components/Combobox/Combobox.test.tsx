@@ -112,6 +112,12 @@ describe("Combobox — opening & filtering", () => {
     expect(screen.queryByText("Cherry")).not.toBeInTheDocument();
   });
 
+  it("ignores accents when filtering", async () => {
+    render(<Combobox label="City" options={[{ value: "mtl", label: "Montréal" }]} />);
+    await user.type(screen.getByRole("combobox"), "montreal");
+    expect(screen.getByText("Montréal")).toBeInTheDocument();
+  });
+
   it("does not filter internally when filter=false (async mode)", async () => {
     render(<Combobox label="Fruit" options={options} filter={false} onInputChange={vi.fn()} />);
     const input = screen.getByRole("combobox");
