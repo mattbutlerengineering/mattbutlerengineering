@@ -2,6 +2,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, act } from "@testing-library/react";
 import "@testing-library/jest-dom/vitest";
+import { ErrorTimeout } from "oidc-client-ts";
 
 const mockUseAuth = vi.fn();
 
@@ -19,15 +20,20 @@ function makeEvents() {
   const listeners: Record<string, Set<Listener>> = {
     expired: new Set(),
     loaded: new Set(),
+    unloaded: new Set(),
   };
   return {
     addAccessTokenExpired: vi.fn((cb: Listener) => listeners.expired!.add(cb)),
     removeAccessTokenExpired: vi.fn((cb: Listener) => listeners.expired!.delete(cb)),
     addUserLoaded: vi.fn((cb: Listener) => listeners.loaded!.add(cb)),
     removeUserLoaded: vi.fn((cb: Listener) => listeners.loaded!.delete(cb)),
+    addUserUnloaded: vi.fn((cb: Listener) => listeners.unloaded!.add(cb)),
+    removeUserUnloaded: vi.fn((cb: Listener) => listeners.unloaded!.delete(cb)),
+    fireUnloaded: () => listeners.unloaded!.forEach((cb) => cb()),
     fireExpired: () => listeners.expired!.forEach((cb) => cb()),
     fireLoaded: () => listeners.loaded!.forEach((cb) => cb()),
-    listenerCount: () => listeners.expired!.size + listeners.loaded!.size,
+    listenerCount: (name?: string) =>
+      name ? listeners[name]!.size : listeners.expired!.size + listeners.loaded!.size,
   };
 }
 
@@ -206,9 +212,33 @@ describe("a renewal that could not reach the provider", () => {
     await wait();
     expect(signinSilent).toHaveBeenCalledTimes(2);
 
+    update({
+      user: signedIn,
+      error: { source: "signinSilent", innerError: new ErrorTimeout("Network timed out") },
+    });
+    await wait();
+    expect(signinSilent).toHaveBeenCalledTimes(3);
+
     update({ user: signedIn, error: undefined });
     await wait();
-    expect(signinSilent).toHaveBeenCalledTimes(2);
+    expect(signinSilent).toHaveBeenCalledTimes(3);
+  });
+
+  it.each([
+    ["ends again a session that was signed out while it was under way", true, 1],
+    ["leaves the session it renewed alone", false, 0],
+  ])("%s", async (_name, signsOut, removals) => {
+    const events = makeEvents();
+    const removeUser = vi.fn();
+    const { signinSilent } = show({ user: signedIn, error: networkError(), events, removeUser });
+    signinSilent.mockImplementation(async () => {
+      if (signsOut) events.fireUnloaded();
+    });
+
+    await wait();
+
+    expect(removeUser).toHaveBeenCalledTimes(removals);
+    expect(events.listenerCount("unloaded")).toBe(0);
   });
 
   it.each([

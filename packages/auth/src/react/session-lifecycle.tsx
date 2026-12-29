@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import type { ReactNode } from "react";
 import { useAuth as useOIDCAuth } from "react-oidc-context";
-import { isUnsentRenewal } from "./auth-error.js";
+import { isUnansweredRenewal } from "./auth-error.js";
 import { SessionLifecycleContext } from "./session-lifecycle-context.js";
 import type { SessionLifecycleState } from "./session-lifecycle-context.js";
 
@@ -51,14 +51,26 @@ export function SessionLifecycleProvider({ children }: { readonly children: Reac
     return () => window.removeEventListener("storage", handleStorage);
   }, [storedUserKey, removeUser]);
 
-  // oidc-client-ts retries a renewal only when it times out, so a network drop at that moment ended
-  // a session that was still good (#14752). A retry that fails sets a new error, which runs this again.
+  // oidc-client-ts tries its own renewal again only when it times out, so a network drop at that
+  // moment ended a session that was still good (#14752). A retry that fails sets a new error, which
+  // runs this again.
   const signedIn = Boolean(user);
   useEffect(() => {
-    if (!signedIn || !isUnsentRenewal(error)) return undefined;
-    const timer = window.setTimeout(() => void signinSilent(), RENEWAL_RETRY_MS);
+    if (!signedIn || !isUnansweredRenewal(error)) return undefined;
+    const retry = async () => {
+      let signedOut = false;
+      const noteSignOut = () => {
+        signedOut = true;
+      };
+      events?.addUserUnloaded(noteSignOut);
+      await signinSilent();
+      events?.removeUserUnloaded(noteSignOut);
+      // The library stores the renewed user even if a sign-out came in between.
+      if (signedOut) await removeUser();
+    };
+    const timer = window.setTimeout(() => void retry(), RENEWAL_RETRY_MS);
     return () => window.clearTimeout(timer);
-  }, [signedIn, error, signinSilent]);
+  }, [signedIn, error, signinSilent, events, removeUser]);
 
   const value = useMemo<SessionLifecycleState>(() => ({ expired }), [expired]);
 

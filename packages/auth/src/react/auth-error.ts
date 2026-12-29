@@ -1,3 +1,5 @@
+import { ErrorTimeout } from "oidc-client-ts";
+
 /**
  * Classifies react-oidc-context errors by the operation that produced them.
  *
@@ -22,9 +24,10 @@ export function isSilentAuthError(error: unknown): boolean {
   return typeof source === "string" && SILENT_SOURCES.has(source);
 }
 
-/** True when a silent renewal failed because its request never reached the provider. */
-export function isUnsentRenewal(error: unknown): boolean {
+/** True when a silent renewal got no answer: its request was not sent, or it timed out. */
+export function isUnansweredRenewal(error: unknown): boolean {
   if (!isSilentAuthError(error)) return false;
   const { source, innerError } = error as { source: string; innerError?: unknown };
-  return source !== "signoutSilent" && innerError instanceof TypeError;
+  const unanswered = innerError instanceof TypeError || innerError instanceof ErrorTimeout;
+  return source !== "signoutSilent" && unanswered;
 }
