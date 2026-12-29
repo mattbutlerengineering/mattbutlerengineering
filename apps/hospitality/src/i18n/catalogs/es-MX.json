@@ -1808,8 +1808,8 @@
       "pageOnly": "Página {{page}}"
     },
     "alreadyOnFile": {
-      "title": "Ya está en tu directorio",
-      "description": "{{name}} tiene este correo o teléfono, así que no se agregó un cliente nuevo. Su perfil no cambió y no se guardó nada de lo que escribiste."
+      "description": "Este correo o teléfono es de {{name}}, así que no se guardó nada. Abre su perfil o usa otro correo o teléfono.",
+      "openProfile": "Abrir el perfil de {{name}}"
     },
     "addDialog": {
       "title": "Agregar cliente",

@@ -359,6 +359,7 @@ export function createGuestTools(
             if (!sameGuestName(saved.name, name)) {
               return {
                 alreadyOnFile: true,
+                unchanged: true,
                 guest: shown(saved),
                 note: `This phone or email already belongs to ${saved.name}, so no profile was added for ${name}. Their profile is unchanged and nothing given was saved, dietary restrictions included. Tell the user.`,
               };

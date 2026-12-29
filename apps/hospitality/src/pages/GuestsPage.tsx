@@ -13,7 +13,6 @@ import {
   Stack,
   Stat,
   Text,
-  useToast,
 } from "@mattbutlerengineering/rialto";
 import { ErrorRetryBanner } from "../components/ErrorRetryBanner";
 import { describeApiError } from "../lib/describe-api-error.js";
@@ -21,6 +20,7 @@ import {
   AddGuestFormSchema,
   sameGuestName,
   type AddGuestFormValues,
+  type Guest,
   type GuestSegment,
 } from "@mbe/types";
 import { useVenue } from "../contexts/VenueContext.js";
@@ -91,11 +91,20 @@ function segmentName(name: string, t: TFunction): string {
 
 interface AddGuestDialogProps {
   open: boolean;
+  /** The guest who already has the typed email or phone: nothing was saved. */
+  contactOwner: Guest | null;
+  onOpenProfile: (guest: Guest) => void;
   onClose: () => void;
   onSubmit: (data: AddGuestFormValues) => Promise<void>;
 }
 
-function AddGuestDialog({ open, onClose, onSubmit }: AddGuestDialogProps) {
+function AddGuestDialog({
+  open,
+  contactOwner,
+  onOpenProfile,
+  onClose,
+  onSubmit,
+}: AddGuestDialogProps) {
   const { t } = useTranslation();
   const { fields, setField, isPending, error, fieldErrors, reset, handleSubmit } = useFormState(
     ADD_GUEST_INITIAL,
@@ -133,6 +142,19 @@ function AddGuestDialog({ open, onClose, onSubmit }: AddGuestDialogProps) {
         {error && (
           <Alert variant="error" title={t("alertTitle.guestAddFailed")}>
             {error}
+          </Alert>
+        )}
+        {contactOwner && (
+          <Alert
+            variant="error"
+            title={t("alertTitle.guestAddFailed")}
+            actions={
+              <Button variant="secondary" size="sm" onClick={() => onOpenProfile(contactOwner)}>
+                {t("guests.alreadyOnFile.openProfile", { name: contactOwner.name })}
+              </Button>
+            }
+          >
+            {t("guests.alreadyOnFile.description", { name: contactOwner.name })}
           </Alert>
         )}
         <Input
@@ -234,8 +256,14 @@ export function GuestsPage({ _useGuestDirectory }: GuestsPageProps = {}) {
   // A failed read has no guests to count: "0 of 0" would say the guest isn't in the book (#14699).
   const guestsUnknown = loadFailure !== null && guests.length === 0;
 
-  const { toast } = useToast();
   const [addDialogOpen, setAddDialogOpen] = useState(false);
+  /** The guest who already has the typed email or phone, under another name (#14821). */
+  const [contactOwner, setContactOwner] = useState<Guest | null>(null);
+
+  const closeAddDialog = () => {
+    setContactOwner(null);
+    setAddDialogOpen(false);
+  };
 
   const { data: guestReservations = [], isLoading: historyLoading } = useReservations({
     guestId: selectedGuestId ?? undefined,
@@ -246,6 +274,7 @@ export function GuestsPage({ _useGuestDirectory }: GuestsPageProps = {}) {
 
   const handleAddGuest = async (data: AddGuestFormValues) => {
     if (!selectedVenueId) return;
+    setContactOwner(null);
     const name = data.name.trim();
     const saved = await addGuest({
       venueId: selectedVenueId,
@@ -254,15 +283,8 @@ export function GuestsPage({ _useGuestDirectory }: GuestsPageProps = {}) {
       ...(data.phone.trim() ? { phone: data.phone.trim() } : {}),
       ...(data.notes.trim() ? { notes: data.notes.trim() } : {}),
     });
-    setAddDialogOpen(false);
-    // A shared phone or email belongs to a guest already on file, whose profile is left as it was (#14821).
-    if (!sameGuestName(saved.name, name)) {
-      toast({
-        title: t("guests.alreadyOnFile.title"),
-        description: t("guests.alreadyOnFile.description", { name: saved.name }),
-      });
-      selectGuest(saved.id);
-    }
+    if (sameGuestName(saved.name, name)) closeAddDialog();
+    else setContactOwner(saved);
   };
 
   if (!selectedVenueId && !isLoading) {
@@ -386,7 +408,16 @@ export function GuestsPage({ _useGuestDirectory }: GuestsPageProps = {}) {
       />
 
       {addDialogOpen && (
-        <AddGuestDialog open onClose={() => setAddDialogOpen(false)} onSubmit={handleAddGuest} />
+        <AddGuestDialog
+          open
+          contactOwner={contactOwner}
+          onOpenProfile={(guest) => {
+            closeAddDialog();
+            selectGuest(guest.id);
+          }}
+          onClose={closeAddDialog}
+          onSubmit={handleAddGuest}
+        />
       )}
     </div>
   );

@@ -1808,8 +1808,8 @@
       "pageOnly": "Page {{page}}"
     },
     "alreadyOnFile": {
-      "title": "Déjà dans votre répertoire",
-      "description": "{{name}} a cette adresse courriel ou ce téléphone; aucun client n’a donc été ajouté. Son profil n’a pas changé et rien de ce que vous avez saisi n’a été enregistré."
+      "description": "Ce courriel ou ce téléphone appartient à {{name}}; rien n’a donc été enregistré. Ouvrez son profil ou utilisez un autre courriel ou téléphone.",
+      "openProfile": "Ouvrir le profil de {{name}}"
     },
     "addDialog": {
       "title": "Ajouter un client",

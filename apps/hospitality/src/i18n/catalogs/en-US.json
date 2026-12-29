@@ -1767,8 +1767,8 @@
       "pageOnly": "Page {{page}}"
     },
     "alreadyOnFile": {
-      "title": "Already in your directory",
-      "description": "{{name}} has this email or phone, so no new guest was added. Their profile is unchanged, and nothing you entered was saved."
+      "description": "This email or phone is {{name}}'s, so nothing was saved. Open their profile, or use a different email or phone.",
+      "openProfile": "Open {{name}}'s profile"
     },
     "addDialog": {
       "title": "Add Guest",

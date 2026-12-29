@@ -114,7 +114,12 @@ interface MockTextAreaProps {
 vi.mock("@mattbutlerengineering/rialto", () => ({
   // ResourceChip resolves its glyph through getIcon; no glyph is fine for these assertions.
   getIcon: () => undefined,
-  Alert: ({ children }: { children: React.ReactNode }) => <div data-testid="alert">{children}</div>,
+  Alert: ({ children, actions }: { children: React.ReactNode; actions?: React.ReactNode }) => (
+    <div data-testid="alert">
+      {children}
+      {actions}
+    </div>
+  ),
   Badge: ({ children }: { children: React.ReactNode }) => (
     <span data-testid="badge">{children}</span>
   ),
@@ -751,12 +756,34 @@ describe("GuestsPage - add guest dialog", () => {
     );
   });
 
-  it.each([
-    ["says so and shows the profile when the contact is another guest's (#14821)", "Bob Smith", 1],
-    ["says nothing when it is the same guest", "ana", 0],
-  ])("%s", async (_name, name, told) => {
-    mockToast.mockClear();
-    const addGuest = vi.fn().mockResolvedValue(makeGuest({ id: "g2", name }));
+  it("keeps the form open and says whose contact it is when it is another guest's (#14821)", async () => {
+    const addGuest = vi
+      .fn()
+      .mockResolvedValueOnce(makeGuest({ id: "g2", name: "Bob Smith" }))
+      .mockResolvedValueOnce(makeGuest({ id: "g3", name: "ana" }));
+    const selectGuest = vi.fn();
+    const user = userEvent.setup();
+    renderPage({ guests: [], addGuest, selectGuest });
+    const submit = () => fireEvent.click(screen.getAllByText("Add Guest").at(-1)!);
+
+    fireEvent.click(screen.getByText("Add Guest"));
+    await user.type(await screen.findByLabelText("Name"), "Ana");
+    await user.type(screen.getByLabelText("Phone"), "+12125550100");
+    submit();
+
+    expect((await screen.findByTestId("alert")).textContent).toContain("Bob Smith");
+    expect(screen.getByLabelText("Name")).toHaveValue("Ana");
+    expect(selectGuest).not.toHaveBeenCalled();
+
+    // Another number is Ana's own: she is added and the form closes.
+    await user.type(screen.getByLabelText("Phone"), "9");
+    submit();
+    await waitFor(() => expect(screen.queryByTestId("dialog")).toBeNull());
+    expect(selectGuest).not.toHaveBeenCalled();
+  });
+
+  it("opens the profile that has the contact when asked (#14821)", async () => {
+    const addGuest = vi.fn().mockResolvedValue(makeGuest({ id: "g2", name: "Bob Smith" }));
     const selectGuest = vi.fn();
     const user = userEvent.setup();
     renderPage({ guests: [], addGuest, selectGuest });
@@ -765,14 +792,10 @@ describe("GuestsPage - add guest dialog", () => {
     await user.type(await screen.findByLabelText("Name"), "Ana");
     await user.type(screen.getByLabelText("Phone"), "+12125550100");
     fireEvent.click(screen.getAllByText("Add Guest").at(-1)!);
+    fireEvent.click(await screen.findByText("Open Bob Smith's profile"));
 
-    await waitFor(() => expect(screen.queryByTestId("dialog")).toBeNull());
-    expect(mockToast).toHaveBeenCalledTimes(told);
-    expect(selectGuest).toHaveBeenCalledTimes(told);
-    if (told) {
-      expect(selectGuest).toHaveBeenCalledWith("g2");
-      expect(mockToast.mock.calls[0]![0].description).toContain("Bob Smith");
-    }
+    expect(selectGuest).toHaveBeenCalledWith("g2");
+    expect(screen.queryByTestId("dialog")).toBeNull();
   });
 
   it("disables submit button when name is empty", async () => {

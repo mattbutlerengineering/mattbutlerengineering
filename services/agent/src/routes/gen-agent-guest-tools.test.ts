@@ -123,6 +123,7 @@ describe("guest chat tools", () => {
 
     expect(result).toMatchObject({
       alreadyOnFile: true,
+      unchanged: true,
       guest: { name: "Bob Smith" },
       note: expect.stringContaining("Ana Smith"),
     });
