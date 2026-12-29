@@ -220,6 +220,24 @@ describe("DataTable", () => {
       expect(all).toHaveProperty("indeterminate", false);
     });
 
+    // A parent that pages or filters `data` holds keys for rows not shown here.
+    it("multiple: select-all keeps the selection on rows that are not shown", async () => {
+      const user = userEvent.setup();
+      const onSelectionChange = vi.fn();
+      render(withSel("multiple", { selectedKeys: ["Senna"], onSelectionChange }));
+      await user.click(screen.getByRole("checkbox", { name: "Select all rows" }));
+      expect(onSelectionChange).toHaveBeenCalledWith(["Senna", ...data.map(rowKey)]);
+    });
+
+    it("multiple: clearing select-all clears only the rows shown", async () => {
+      const user = userEvent.setup();
+      const onSelectionChange = vi.fn();
+      const selectedKeys = ["Senna", ...data.map(rowKey)];
+      render(withSel("multiple", { selectedKeys, onSelectionChange }));
+      await user.click(screen.getByRole("checkbox", { name: "Select all rows" }));
+      expect(onSelectionChange).toHaveBeenCalledWith(["Senna"]);
+    });
+
     it("single: selecting a row deselects the previously selected row", async () => {
       const user = userEvent.setup();
       render(withSel("single"));
