@@ -18,7 +18,7 @@ import {
   useToast,
 } from "@mattbutlerengineering/rialto";
 import { regularScheduleOn } from "@mbe/availability";
-import type { WeeklySchedule, WeeklyScheduleService } from "@mbe/types";
+import type { Seating, WeeklySchedule, WeeklyScheduleService } from "@mbe/types";
 import {
   useAvailabilityConfigV2,
   useSaveAvailabilityConfigV2,
@@ -27,6 +27,8 @@ import { useAvailabilityScope } from "../hooks/useAvailabilityScope.js";
 import { useFocusAfter } from "../hooks/useFocusAfter.js";
 import { useVenueFormat } from "../hooks/useVenueFormat.js";
 import { ErrorRetryBanner } from "../components/ErrorRetryBanner.js";
+import { RefreshFailedBanner } from "../components/RefreshFailedBanner.js";
+import { blocksPage } from "../lib/blocks-page.js";
 import {
   toClock,
   type LinkedTimes,
@@ -37,6 +39,7 @@ import {
   editedTimesOf,
 } from "../components/availability/service-fields/EditedTimesRow.js";
 import { PageHeader } from "../components/PageHeader.js";
+import { FixedSeatingTimes } from "../components/availability/service-fields/ServiceOptions.js";
 import { ServicePacingFields } from "../components/availability/ServicePacingFields.js";
 import {
   ServicePartyAndDurationFields,
@@ -73,6 +76,8 @@ interface EditingCell {
   readonly weekday: number;
   times: LinkedTimes;
   interval: string;
+  /** Fixed seating times, kept as they are; the interval is then not asked for. */
+  readonly fixedSeating: Extract<Seating, { fixed: unknown }> | null;
   online: boolean;
   phone: boolean;
   pacingCovers: string;
@@ -160,6 +165,7 @@ export function AvailabilitySchedulesPage() {
       weekday,
       times: editedTimesOf(existing ?? { opensAt: 1020, lastSeatingAt: 1290, closesAt: 1380 }),
       interval,
+      fixedSeating: existing && "fixed" in existing.seating ? existing.seating : null,
       online: existing ? existing.bookingTypes.includes("online") : true,
       phone: existing ? existing.bookingTypes.includes("phone") : true,
       pacingCovers: existing?.rules?.pacing ? String(existing.rules.pacing.covers) : "",
@@ -198,7 +204,7 @@ export function AvailabilitySchedulesPage() {
 
     const patch: WeekdayServicePatch = {
       ...hours,
-      seating: { version: 1, interval },
+      seating: editingCell.fixedSeating ?? { version: 1, interval },
       bookingTypes,
       ...(rules ? { rules } : {}),
     };
@@ -257,6 +263,12 @@ export function AvailabilitySchedulesPage() {
     } catch (err) {
       setError(describeV2Refusal(err, t("alertTitle.saveFailed")));
     }
+  };
+
+  const closeForms = () => {
+    setError(null);
+    setFutureOpen(false);
+    setNewAltOpen(false);
   };
 
   const handleFutureTransition = async () => {
@@ -327,7 +339,7 @@ export function AvailabilitySchedulesPage() {
     const dup = duplicateWeeklySchedule(
       effectiveConfig,
       schedule.id,
-      `${schedule.name} (copy)`,
+      t("availabilitySchedules.copyName", { name: schedule.name }),
       crypto.randomUUID(),
       () => crypto.randomUUID()
     );
@@ -377,7 +389,7 @@ export function AvailabilitySchedulesPage() {
     );
   }
 
-  if (configQuery.error) {
+  if (blocksPage(configQuery.error, configQuery.data)) {
     return (
       <div className={styles.page}>
         <PageHeader title={t("availabilityV2.routes.schedules")} />
@@ -408,6 +420,13 @@ export function AvailabilitySchedulesPage() {
     ? compareSchedules(effectiveConfig, chosenCompareService, allSchedules)
     : [];
 
+  // Shown where the save was pressed: in the open form, else on the page.
+  const saveError = error && (
+    <Alert variant="error" title={t("alertTitle.saveFailed")}>
+      {error}
+    </Alert>
+  );
+
   return (
     <div className={styles.page} data-testid="schedules-v2-page">
       <PageHeader
@@ -423,11 +442,21 @@ export function AvailabilitySchedulesPage() {
                 : t("availabilityV2.schedules.compare")}
             </Button>
             {edits ? (
-              <Button variant="primary" onClick={() => void handleSaveMatrix()}>
+              <Button
+                variant="primary"
+                disabled={saveConfig.isPending}
+                onClick={() => void handleSaveMatrix()}
+              >
                 {t("availabilityV2.schedules.save")}
               </Button>
             ) : (
-              <Button variant="primary" onClick={() => setNewAltOpen(true)}>
+              <Button
+                variant="primary"
+                onClick={() => {
+                  setError(null);
+                  setNewAltOpen(true);
+                }}
+              >
                 {t("availabilityV2.schedules.newAlternate")}
               </Button>
             )}
@@ -436,11 +465,13 @@ export function AvailabilitySchedulesPage() {
         asideBesideTitle
       />
 
-      {error && (
-        <Alert variant="error" title={t("alertTitle.saveFailed")}>
-          {error}
-        </Alert>
-      )}
+      <RefreshFailedBanner
+        error={configQuery.error}
+        data={configQuery.data}
+        onRetry={() => void configQuery.refetch()}
+      />
+
+      {!futureOpen && !newAltOpen && saveError}
 
       {compareMode ? (
         <section className={styles.section} data-testid="compare-services-section">
@@ -516,7 +547,14 @@ export function AvailabilitySchedulesPage() {
                     {t("availabilityV2.schedules.backToSchedules")}
                   </Button>
                 )}
-                <Button variant="secondary" size="sm" onClick={() => setFutureOpen(true)}>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => {
+                    setError(null);
+                    setFutureOpen(true);
+                  }}
+                >
                   {t("availabilityV2.schedules.futureChange")}
                 </Button>
               </div>
@@ -652,6 +690,7 @@ export function AvailabilitySchedulesPage() {
                         <Button
                           variant="secondary"
                           size="sm"
+                          disabled={saveConfig.isPending}
                           onClick={() => void handleDuplicate(alt)}
                         >
                           {t("availabilityV2.schedules.duplicate")}
@@ -670,7 +709,7 @@ export function AvailabilitySchedulesPage() {
                         <Button
                           variant="secondary"
                           size="sm"
-                          disabled={refs.length > 0}
+                          disabled={refs.length > 0 || saveConfig.isPending}
                           onClick={() => void handleDeleteAlternate(alt)}
                         >
                           {t("availabilityV2.schedules.delete")}
@@ -715,14 +754,18 @@ export function AvailabilitySchedulesPage() {
               onChange={(times) => setEditingCell({ ...editingCell, times })}
               idScope="cell-hours"
             />
-            <div className={styles.formGrid}>
-              <Input
-                label={t("availabilityV2.schedules.interval")}
-                value={editingCell.interval}
-                inputMode="numeric"
-                onChange={(e) => setEditingCell({ ...editingCell, interval: e.target.value })}
-              />
-            </div>
+            {editingCell.fixedSeating ? (
+              <FixedSeatingTimes fixed={editingCell.fixedSeating.fixed} />
+            ) : (
+              <div className={styles.formGrid}>
+                <Input
+                  label={t("availabilityV2.schedules.interval")}
+                  value={editingCell.interval}
+                  inputMode="numeric"
+                  onChange={(e) => setEditingCell({ ...editingCell, interval: e.target.value })}
+                />
+              </div>
+            )}
             <div className={styles.rowActions}>
               <Checkbox
                 label={t("availabilityV2.schedules.online")}
@@ -768,16 +811,16 @@ export function AvailabilitySchedulesPage() {
       {futureOpen && (
         <Drawer
           open
-          onClose={() => setFutureOpen(false)}
+          onClose={closeForms}
           title={t("availabilityV2.schedules.futureTitle")}
           footer={
             <div className={styles.drawerFooter}>
-              <Button variant="secondary" onClick={() => setFutureOpen(false)}>
+              <Button variant="secondary" onClick={closeForms}>
                 {t("availabilityV2.common.cancel")}
               </Button>
               <Button
                 variant="primary"
-                disabled={!futureName.trim() || !futureStart}
+                disabled={!futureName.trim() || !futureStart || saveConfig.isPending}
                 onClick={() => void handleFutureTransition()}
               >
                 {t("availabilityV2.schedules.futureConfirm")}
@@ -786,6 +829,7 @@ export function AvailabilitySchedulesPage() {
           }
         >
           <Stack gap="md">
+            {saveError}
             <Text variant="caption" color="secondary">
               {t("availabilityV2.schedules.futureHint")}
             </Text>
@@ -807,16 +851,16 @@ export function AvailabilitySchedulesPage() {
       {newAltOpen && (
         <Drawer
           open
-          onClose={() => setNewAltOpen(false)}
+          onClose={closeForms}
           title={t("availabilityV2.schedules.newAlternate")}
           footer={
             <div className={styles.drawerFooter}>
-              <Button variant="secondary" onClick={() => setNewAltOpen(false)}>
+              <Button variant="secondary" onClick={closeForms}>
                 {t("availabilityV2.common.cancel")}
               </Button>
               <Button
                 variant="primary"
-                disabled={!newAltName.trim()}
+                disabled={!newAltName.trim() || saveConfig.isPending}
                 onClick={() => void handleCreateAlternate()}
               >
                 {t("availabilityV2.schedules.save")}
@@ -825,6 +869,7 @@ export function AvailabilitySchedulesPage() {
           }
         >
           <Stack gap="md">
+            {saveError}
             <Input
               label={t("availabilityV2.schedules.futureName")}
               value={newAltName}

@@ -38,6 +38,8 @@ import { useNow } from "../hooks/useNow.js";
 import { useVenueFormat } from "../hooks/useVenueFormat.js";
 import { minutesOfDayIn } from "../utils/service-day.js";
 import { ErrorRetryBanner } from "../components/ErrorRetryBanner.js";
+import { RefreshFailedBanner } from "../components/RefreshFailedBanner.js";
+import { blocksPage } from "../lib/blocks-page.js";
 import { PageHeader } from "../components/PageHeader.js";
 import { CallListDialog } from "../components/availability/CallListDialog.js";
 import { CloseStepTwo } from "../components/availability/CloseStepTwo.js";
@@ -480,7 +482,7 @@ export function AvailabilityBlocksPage() {
     );
   }
 
-  if (configQuery.error) {
+  if (blocksPage(configQuery.error, configQuery.data)) {
     return (
       <div className={styles.page}>
         <PageHeader title={t("availabilityV2.routes.blocks")} />
@@ -563,6 +565,12 @@ export function AvailabilityBlocksPage() {
           ) : undefined
         }
         asideBesideTitle
+      />
+
+      <RefreshFailedBanner
+        error={configQuery.error}
+        data={configQuery.data}
+        onRetry={() => void configQuery.refetch()}
       />
 
       {activePause && (

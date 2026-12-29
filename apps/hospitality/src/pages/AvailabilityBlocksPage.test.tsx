@@ -477,6 +477,23 @@ describe("AvailabilityBlocksPage", () => {
     expect(rotatedKey).not.toBe(firstKey);
   });
 
+  it("keeps the open form when a refresh fails (#14947)", () => {
+    renderPage();
+    fireEvent.click(screen.getByRole("button", { name: "Add block" }));
+    fireEvent.change(screen.getByLabelText(/staff note/i), { target: { value: "Call first" } });
+    useConfigV2.mockReturnValue({
+      data: BASE_V2,
+      isLoading: false,
+      error: { problemDetails: { detail: "Backend unavailable." } },
+      refetch: vi.fn(),
+    });
+    // Any render picks the failed read up.
+    fireEvent.change(screen.getByLabelText(/guest message/i), { target: { value: "Back soon" } });
+
+    expect(screen.getByLabelText(/staff note/i)).toHaveValue("Call first");
+    expect(screen.getByText("Couldn't refresh")).toBeInTheDocument();
+  });
+
   it("renders ErrorRetryBanner on load error and calls refetch when retrying", () => {
     const refetch = vi.fn();
     useConfigV2.mockReturnValue({
