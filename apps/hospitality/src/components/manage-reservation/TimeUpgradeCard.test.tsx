@@ -403,6 +403,20 @@ describe("TimeUpgradeCard (#13120)", () => {
       expect(screen.queryByTestId("manage-time-upgrade-notice")).toBeNull();
     });
 
+    it("offers an earlier time again when the upgrade no longer describes the booking (#14933)", () => {
+      renderWithLocale({
+        token: "tok-1",
+        reservation: moved,
+        ianaTimezone: "America/New_York",
+        summary: { ...ACTIVE_SUMMARY, status: "moved" },
+        eligibility: { ...ELIGIBLE, cutoffAt: "2026-07-10T20:00:00.000Z" },
+        now: BASE_NOW,
+      });
+
+      expect(screen.queryByTestId("manage-time-upgrade-notice")).toBeNull();
+      expect(screen.getByRole("checkbox")).not.toBeChecked();
+    });
+
     it("drops an opt-in made earlier in the same visit", async () => {
       mockApi.createManagedTimeUpgrade.mockResolvedValueOnce(ACTIVE_AUTH);
       const props = {
