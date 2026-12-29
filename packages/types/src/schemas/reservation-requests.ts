@@ -145,7 +145,9 @@ export const WalkInBodySchema = z
       .number()
       .int()
       .min(1)
-      .describe("Expected duration in minutes (defaults to 90)")
+      .describe(
+        "Expected duration in minutes (defaults to the turn time of the service, else the venue's)"
+      )
       .optional(),
     occasion: OccasionSchema.describe("Occasion for the reservation").optional(),
     seatingPreference: SeatingPreferenceSchema.describe("Guest seating preference").optional(),

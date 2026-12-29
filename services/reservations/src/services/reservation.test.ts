@@ -41,6 +41,7 @@ vi.mock("./availability.js", () => ({
     fetchConflictData: vi.fn(),
     estimateDuration: vi.fn(),
     findBestTable: vi.fn(),
+    turnMinutes: vi.fn(async () => 90),
   },
 }));
 

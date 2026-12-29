@@ -87,6 +87,8 @@ export type CreateReservationResult =
 /** Thrown inside the walk-in transaction so the reservation and table flip roll back (#9606). */
 class WaitlistEntryNotWaitingError extends Error {}
 
+/** A walk-in is given at least this long before the next booking, whatever the turn times. */
+const DEFAULT_WALK_IN_MINUTES = 90;
 /** A booking or an online hold needs the table before the walk-in would leave. */
 const WALK_IN_TABLE_TAKEN = "This table is not available for that long. Pick another table.";
 /** Someone sits at the table, or it is still being cleared (#14731). */
@@ -1067,8 +1069,6 @@ export const reservationService = {
     actor: ReservationEventActor = SYSTEM_ACTOR
   ): Promise<CreateReservationResult> {
     const now = new Date();
-    const durationMinutes = data.durationMinutes ?? 90;
-    const endTime = new Date(now.getTime() + durationMinutes * 60 * 1000);
 
     // Refuse another venue's table before reading conflict data or flipping
     // its status to OCCUPIED.
@@ -1085,6 +1085,11 @@ export const reservationService = {
     // to prevent TOCTOU races). Fetch the conflict slices once and use the
     // canonical assertBookable predicate (conflict + pacing in one call).
     const venue = await prisma.venue.findUnique({ where: { id: data.venueId } });
+    // As long as a web booking would last: the turn times of the service it falls in (#14815).
+    let stay = data.durationMinutes ?? DEFAULT_WALK_IN_MINUTES;
+    if (venue && data.durationMinutes === undefined) {
+      stay = await availabilityService.turnMinutes(venue, now, data.partySize, now);
+    }
     const waiting = data.waitlistEntryId
       ? await prisma.waitlistEntry.findFirst({
           where: { id: data.waitlistEntryId, venueId: data.venueId },
@@ -1113,15 +1118,30 @@ export const reservationService = {
       dateStr
     );
 
-    const bookingError = assertBookable({
-      tableId: data.tableId,
-      table: await loadTableFit(data.tableId),
-      window: { startTime: now, endTime },
-      partySize: data.partySize,
-      settings,
-      reservations,
-      holds,
-    });
+    const table = await loadTableFit(data.tableId);
+    const endAfter = (minutes: number) => new Date(now.getTime() + minutes * 60_000);
+    const judge = (end: Date) =>
+      assertBookable({
+        tableId: data.tableId,
+        table,
+        window: { startTime: now, endTime: end },
+        partySize: data.partySize,
+        settings,
+        reservations,
+        holds,
+      });
+    let endTime = endAfter(stay);
+    let bookingError = judge(endTime);
+    // The host sees the table: a longer turn time alone never refuses a party that fits the
+    // usual stay before the next booking.
+    if (
+      bookingError?.code === "CONFLICT" &&
+      data.durationMinutes === undefined &&
+      stay > DEFAULT_WALK_IN_MINUTES
+    ) {
+      endTime = endAfter(DEFAULT_WALK_IN_MINUTES);
+      bookingError = judge(endTime);
+    }
 
     if (bookingError?.code === "PARTY_DOES_NOT_FIT") {
       return refused({ kind: "party_does_not_fit", detail: bookingError.message });
