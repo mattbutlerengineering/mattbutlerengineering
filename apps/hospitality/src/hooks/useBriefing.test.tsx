@@ -1,12 +1,14 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
-import { renderHook, waitFor } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { act, renderHook, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 
 const call = vi.hoisted(() => vi.fn());
-vi.mock("./useApiClient.js", () => ({ useApiClient: () => ({ client: { call } }) }));
+const guests = vi.hoisted(() => ({ update: vi.fn(), addNote: vi.fn() }));
+vi.mock("./useApiClient.js", () => ({ useApiClient: () => ({ client: { call }, guests }) }));
 
 import { useBriefing } from "./useBriefing.js";
+import { useAddStaffNote, useUpdateGuest } from "./useGuests.js";
 import { RESERVATIONS_QUERY_KEY } from "./useReservations.js";
 
 describe("useBriefing", () => {
@@ -27,5 +29,51 @@ describe("useBriefing", () => {
     call.mockResolvedValue({ data: [{ id: "r-1" }, { id: "r-2" }] });
     void client.invalidateQueries({ queryKey: [RESERVATIONS_QUERY_KEY] });
     await waitFor(() => expect(result.current.data).toHaveLength(2));
+  });
+
+  describe("when a guest's profile changes (#14982)", () => {
+    afterEach(() => vi.useRealTimers());
+
+    function open() {
+      const client = new QueryClient();
+      const wrapper = ({ children }: { children: ReactNode }) => (
+        <QueryClientProvider client={client}>{children}</QueryClientProvider>
+      );
+      call.mockResolvedValue({ data: [{ id: "r-1" }] });
+      return renderHook(
+        () => ({
+          briefing: useBriefing({ date: "2026-07-10", venueId: "v-1" }),
+          update: useUpdateGuest(),
+          note: useAddStaffNote(),
+        }),
+        { wrapper }
+      );
+    }
+
+    it("rereads after an edit or a staff note on this device", async () => {
+      guests.update.mockResolvedValue({ id: "g-1" });
+      guests.addNote.mockResolvedValue({ id: "g-1" });
+      const { result } = open();
+      await waitFor(() => expect(result.current.briefing.data).toHaveLength(1));
+
+      await act(() =>
+        result.current.update.mutateAsync({
+          guestId: "g-1",
+          data: { dietaryRestrictions: ["Nuts"] },
+        })
+      );
+      await waitFor(() => expect(call).toHaveBeenCalledTimes(2));
+      await act(() => result.current.note.mutateAsync({ guestId: "g-1", text: "Window seat" }));
+      await waitFor(() => expect(call).toHaveBeenCalledTimes(3));
+    });
+
+    it("rereads every five minutes, for edits made on another device", async () => {
+      vi.useFakeTimers();
+      open();
+      await act(() => vi.advanceTimersByTimeAsync(0));
+      expect(call).toHaveBeenCalledTimes(1);
+      await act(() => vi.advanceTimersByTimeAsync(5 * 60_000));
+      expect(call).toHaveBeenCalledTimes(2);
+    });
   });
 });

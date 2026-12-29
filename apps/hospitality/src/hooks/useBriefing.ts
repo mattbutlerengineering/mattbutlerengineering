@@ -26,6 +26,8 @@ export function useBriefing(params?: UseBriefingParams): QueryHookResult<Briefin
     queryKey: [RESERVATIONS_QUERY_KEY, "briefing", { date, venueId }],
     enabled,
     select: (res) => res.data,
+    // No live event says a guest's profile changed, and an allergy must reach this page (#14982).
+    refetchInterval: 5 * 60_000,
   });
 
   return {
