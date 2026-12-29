@@ -31,6 +31,37 @@ describe("BarChart", () => {
     expect(heights.map(parseFloat).some((h) => Math.abs(h - (18.2 / 22) * 100) < 1e-3)).toBe(true);
   });
 
+  it.each([
+    ["French", ["600\u00a0$", "90,50\u00a0$", "1\u00a0200,00\u00a0$"]],
+    ["French with plain spaces", ["600 $", "90,50 $", "1 200 $"]],
+    ["narrow spaces", ["600", "90,5", "1\u202f200"]],
+    ["Canadian dollars abroad", ["CA$600.00", "CA$90.50", "CA$1,200.00"]],
+  ])("reads %s amounts by their value (#14772)", (_name, values) => {
+    const { container } = render(
+      <BarChart label="Sales" data={values.map((value, i) => ({ label: `D${i}`, value }))} />
+    );
+    const heights = Array.from(container.querySelectorAll("span"))
+      .filter((bar) => bar.style.blockSize)
+      .map((bar) => Math.round(Number.parseFloat(bar.style.blockSize)));
+    expect(heights).toEqual([50, 8, 100]);
+  });
+
+  it.each(["\u221240 $", "-CA$40.00", "-€40.00"])(
+    "draws %s below the baseline (#14772)",
+    (loss) => {
+      const { container } = render(
+        <BarChart
+          label="Change"
+          data={[
+            { label: "A", value: loss },
+            { label: "B", value: 40 },
+          ]}
+        />
+      );
+      expect(container.querySelectorAll("[data-sign='negative']")).toHaveLength(1);
+    }
+  );
+
   it("does not let a suffixed duplicate of the first month flatten the rest of the series", () => {
     // Live dashboard: one huge "Jan $142k" bar, then Jan–Jun at 142…203 drawn as slivers.
     const mixed = [
