@@ -57,16 +57,21 @@ function isOccupiedByThisReservation(reservation: Reservation, now: Date): boole
 
 /**
  * The sentence that explains a missing Seat Guest: the table is OCCUPIED, but not by this party.
- * Null whenever the button is present, or absent for a reason the Host can already see.
+ * Null whenever the button is present, or absent for a reason the Host can already see. `seated` is
+ * the page's own answer (`seatedReservationIds`).
  */
 export function occupiedCaption(
   reservation: Reservation,
   table: Table | undefined,
   now: Date,
-  t: TFunction
+  t: TFunction,
+  seated: boolean
 ): string | null {
   if (!isSeatableStatus(reservation) || table?.status !== "OCCUPIED") return null;
-  if (isOccupiedByThisReservation(reservation, now)) return null;
+  // Not seated at its own time: the history names another party at the table (#14828).
+  const underWay = now.getTime() <= new Date(reservation.endTime).getTime();
+  const othersHaveIt = underWay && !seated && !reservation.seatedTableIds?.length;
+  if (!othersHaveIt && isOccupiedByThisReservation(reservation, now)) return null;
   return t("timeline.details.occupied", { table: table.name });
 }
 

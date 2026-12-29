@@ -1,15 +1,14 @@
 /**
  * Generate a URL-safe slug from a venue name.
- * Lowercase, replace spaces/special chars with hyphens, collapse multiples, trim edges.
+ * Lowercase, drop accents and apostrophes, turn each run of anything else into one hyphen, trim edges.
  */
 export function generateSlug(name: string): string {
   return name
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
     .toLowerCase()
-    .replace(/[^a-z0-9\s-]/g, "")
-    .replace(/[\s]+/g, "-")
-    .replace(/-+/g, "-")
+    .replace(/['’‘]/g, "")
+    .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-|-$/g, "");
 }
 

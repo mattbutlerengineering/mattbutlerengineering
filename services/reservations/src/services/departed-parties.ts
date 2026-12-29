@@ -41,10 +41,11 @@ export const mayHaveLeft = (booking: Pick<SittingBooking, "startTime">, now: Dat
   booking.startTime.getTime() <= now.getTime() + LEFT_AHEAD_MS;
 
 /**
- * What the table history says of bookings that have not ended. A booking keeps its planned times when
- * guests come or leave early, so this reads instead whether the party was seated at the table for
- * this booking and whether the table is still in use. Seating the table again, as after a clear by
- * mistake, takes a departure back. Bookings the history says nothing about are left out.
+ * What the table history says of bookings. A booking keeps its planned times when guests come or
+ * leave early, so this reads instead whether the party was seated at the table for this booking and
+ * whether the table is still in use. Seating the table again, as after a clear by mistake, takes a
+ * departure back. One past its end can only still be seated (#14828): its tables are free of it
+ * already. Bookings the history says nothing about are left out.
  */
 export async function sittingsOf<T extends SittingBooking>(
   db: DeparturesClient,
@@ -54,7 +55,9 @@ export async function sittingsOf<T extends SittingBooking>(
   known?: readonly { id: string; status: string }[]
 ): Promise<Map<T, Sitting>> {
   const underway = bookings.filter(
-    (b) => b.endTime > now && b.startTime.getTime() <= now.getTime() + HISTORY_MS
+    (b) =>
+      b.endTime.getTime() > now.getTime() - HISTORY_MS &&
+      b.startTime.getTime() <= now.getTime() + HISTORY_MS
   );
   if (underway.length === 0) return new Map();
 
@@ -89,7 +92,7 @@ export async function sittingsOf<T extends SittingBooking>(
     if (!sat) return { at: null, isSeated: false };
     const cleared = here.find((e) => e.toStatus === "DIRTY" && e.createdAt >= sat.createdAt);
     if (inUse.has(tableId)) return { at: null, isSeated: !cleared };
-    if (!mayHaveLeft(booking, now)) return { at: null, isSeated: false };
+    if (booking.endTime <= now || !mayHaveLeft(booking, now)) return { at: null, isSeated: false };
     return { at: cleared?.createdAt ?? now, isSeated: false };
   };
 
@@ -117,7 +120,7 @@ export async function departuresOf<T extends SittingBooking>(
   bookings: readonly T[],
   known?: readonly { id: string; status: string }[]
 ): Promise<Map<T, Departure>> {
-  const started = bookings.filter((booking) => mayHaveLeft(booking, now));
+  const started = bookings.filter((b) => b.endTime > now && mayHaveLeft(b, now));
   const sittings = await sittingsOf(db, venueId, now, started, known);
   return new Map(
     [...sittings].flatMap(([booking, { departure }]) =>

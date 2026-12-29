@@ -7,6 +7,19 @@ import {
   type WeekChangeV2,
 } from "./gen-agent-week-changes.js";
 
+const dinnerOn = (weekdays: number[]): AvailabilityConfigV2["weeklyScheduleServices"] =>
+  weekdays.map((weekday) => ({
+    id: `wss-${weekday}`,
+    weeklyScheduleId: "regular",
+    venueServiceId: "svc-d",
+    weekday,
+    opensAt: 1020,
+    lastSeatingAt: 1260,
+    closesAt: 1350,
+    seating: { version: 1, interval: 30 },
+    bookingTypes: ["online"],
+  }));
+
 function config(overrides: Partial<AvailabilityConfigV2> = {}): AvailabilityConfigV2 {
   return {
     venueServices: [],
@@ -55,9 +68,74 @@ describe("describeWeekChanges (ADR-041 V2)", () => {
     expect(result).toEqual([{ change: "schedule_ends", date: "2026-12-07", schedule: "gone" }]);
   });
 
+  it.each(["exception", "block"] as const)(
+    "reopens after a closed %s on the next day the venue has hours (#14836)",
+    (source) => {
+      // Closed Thursday to Saturday; the venue never opens on Sundays or Mondays.
+      const dates = { startsOn: "2026-12-03", endsOn: "2026-12-05", source: "manual" as const };
+      const cfg = config({
+        venueServices: [{ id: "svc-d", name: "Dinner", position: 0 }],
+        weeklyScheduleServices: dinnerOn([2, 3, 4, 5, 6]),
+        dateExceptions: source === "exception" ? [{ ...dates, id: "c", kind: "closed" }] : [],
+        availabilityBlocks:
+          source === "block"
+            ? [
+                {
+                  ...dates,
+                  id: "c",
+                  targetKind: "venue",
+                  repeatWeekdays: [],
+                  excludedDates: [],
+                  window: null,
+                },
+              ]
+            : [],
+      });
+      const reopens = weekChangesV2(cfg, "2026-12-02").filter((c) => c.kind === "reopen");
+      expect(reopens).toEqual([{ kind: "reopen", ruleId: "c", date: "2026-12-08", source }]);
+    }
+  );
+
+  it("does not look past the week after a closure for its reopening day", () => {
+    const cfg = (endsOn: string) =>
+      config({
+        venueServices: [{ id: "svc-d", name: "Dinner", position: 0 }],
+        // No regular hours at all: the only service is one special date.
+        dateExceptions: [
+          { id: "c", kind: "closed", startsOn: endsOn, endsOn, source: "manual" },
+          {
+            id: "open",
+            kind: "different_hours",
+            startsOn: "2026-12-04",
+            endsOn: "2026-12-04",
+            source: "manual",
+            services: {
+              version: 1,
+              services: [
+                {
+                  venueServiceId: "svc-d",
+                  opensAt: 1080,
+                  lastSeatingAt: 1260,
+                  closesAt: 1320,
+                  seating: { version: 1, interval: 15 },
+                  bookingTypes: ["online"],
+                },
+              ],
+            },
+          },
+        ],
+      });
+    const reopens = (endsOn: string) =>
+      weekChangesV2(cfg(endsOn), "2026-12-02").filter((c) => c.kind === "reopen");
+    expect(reopens("2026-11-27")).toHaveLength(1);
+    expect(reopens("2026-11-26")).toEqual([]);
+    expect(reopens("0100-01-01")).toEqual([]);
+  });
+
   it("describes date exceptions, blocks, and deduplicates reopens on the same day", () => {
     const cfg = config({
       venueServices: [{ id: "svc-d", name: "Dinner", position: 0 }],
+      weeklyScheduleServices: dinnerOn([0, 1, 2, 3, 4, 5, 6]),
       dateExceptions: [
         {
           id: "e-closed",

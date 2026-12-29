@@ -147,6 +147,15 @@ describe("sittingsOf: where a party is sitting now (#14427)", () => {
     expect(await seatedAt([seated(-40), cleared(-10), seated(-5, null)])).toEqual([]);
   });
 
+  it("knows a party that stays past its booked end, until its table is cleared (#14828)", async () => {
+    const over = { startTime: at(-100), endTime: at(-10) };
+    expect(await seatedAt([seated(-98)], over)).toEqual(["t1"]);
+    // Cleared, and the next guests sit there.
+    expect(await seatedAt([seated(-98), cleared(-5), seated(-1, null)], over)).toEqual([]);
+    // Its planned end already freed the table for the conflict rules.
+    expect(await departureOf([seated(-98), cleared(-5)], over)).toBeUndefined();
+  });
+
   it("knows the tables of a joined party", async () => {
     const events = [seated(-5), seated(-5, "r1", "t2")];
     expect(await seatedAt(events, { occupiedTableIds: ["t1", "t2"] })).toEqual(["t1", "t2"]);
