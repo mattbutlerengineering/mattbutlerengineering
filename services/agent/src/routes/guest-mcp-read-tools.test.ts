@@ -279,7 +279,7 @@ describe("guest MCP read tools (#13692)", () => {
       fetchPublicConfig: vi.fn(async () => VENUE_CONFIG),
       fetchPublicAvailability,
       fetchPublicSections: vi.fn(async () => SECTIONS),
-      fetchPublicMenus: vi.fn(async () => MENUS),
+      fetchPublicMenus: vi.fn(async () => ({ menus: MENUS, leftOut: [] })),
       listGuestReservations,
     };
 
@@ -483,7 +483,7 @@ describe("guest MCP read tools (#13692)", () => {
           knowledgeRepository: leakyRepo,
           resolveVenueSlug: async () => "the-oak-table",
           fetchPublicConfig: async () => VENUE_CONFIG,
-          fetchPublicMenus: async () => MENUS,
+          fetchPublicMenus: async () => ({ menus: MENUS, leftOut: [] }),
         },
       });
       try {

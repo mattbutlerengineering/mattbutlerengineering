@@ -178,7 +178,18 @@ describe("GET /public/v1/proposals/:token", () => {
       const res = await post(TOKEN, { note: "Can we push to 7pm?" });
       expect(res.statusCode).toBe(200);
       expect(res.json()).toEqual({ data: { status: "DECLINED" } });
-      expect(declineProposal).toHaveBeenCalledWith(TOKEN, "Can we push to 7pm?");
+      expect(declineProposal).toHaveBeenCalledWith(TOKEN, "Can we push to 7pm?", undefined, {
+        requestChanges: undefined,
+      });
+    });
+
+    it("passes on a request for changes (#14545)", async () => {
+      vi.mocked(declineProposal).mockResolvedValue({ kind: "changes_requested" });
+      const res = await post(TOKEN, { note: "7pm?", requestChanges: true });
+      expect(res.json()).toEqual({ data: { status: "CHANGES_REQUESTED" } });
+      expect(declineProposal).toHaveBeenCalledWith(TOKEN, "7pm?", undefined, {
+        requestChanges: true,
+      });
     });
 
     it.each([

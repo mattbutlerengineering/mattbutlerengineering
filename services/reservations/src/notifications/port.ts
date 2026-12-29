@@ -56,6 +56,8 @@ export interface ClosureEmailInput {
   to: string;
   subject: string;
   html: string;
+  /** Calendar file that updates or removes the guest's entry for the booking. */
+  calendar?: { content: string; method: "REQUEST" | "CANCEL" };
   /** Sent to the provider so a retried job delivers once; the payload must not change. */
   idempotencyKey?: string;
   /** The host the guest booked on (#7892) — `null`/absent keeps the mattbutlerengineering.com brand. */

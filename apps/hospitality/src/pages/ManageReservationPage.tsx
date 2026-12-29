@@ -166,6 +166,8 @@ function ManageReservationPageContent() {
     currencyCode,
     theme: venueTheme,
     isLoading: isPolicyLoading,
+    isUnknown: isPolicyUnknown,
+    refetch: refetchPolicy,
   } = useVenuePolicy(data?.venue?.slug);
 
   const format = useVenueFormat({
@@ -411,7 +413,10 @@ function ManageReservationPageContent() {
           className={styles.fullRow}
           disabled={isPolicyLoading}
           isLoading={isPolicyLoading}
-          onClick={() => setShowCancelDialog(true)}
+          onClick={() => {
+            if (isPolicyUnknown) refetchPolicy();
+            setShowCancelDialog(true);
+          }}
         >
           {t("manageReservation.cancel")}
         </Button>
@@ -661,6 +666,7 @@ function ManageReservationPageContent() {
                 returnFocusTo(cancelTriggerRef.current);
               }}
               quote={cancellationQuote}
+              isFeeUnknown={isPolicyUnknown && (deposit?.amountCents ?? 0) > 0}
             />
           )}
         </Stack>

@@ -410,6 +410,20 @@ describe("GuestsPage", () => {
     expect(screen.queryByText(/failed: 500/)).toBeNull();
   });
 
+  it("counts no guests while it does not know them (#14699)", () => {
+    renderPage({ error: serverError("GET", "/api/v1/guests/search"), guests: [] });
+    expect(screen.queryByText(/Showing 0/)).not.toBeInTheDocument();
+    expect(screen.queryByText("0 guests shown")).not.toBeInTheDocument();
+  });
+
+  it("leads back from a page that could not be loaded (#14699)", async () => {
+    const setPage = vi.fn();
+    renderPage({ error: serverError("GET", "/api/v1/guests"), guests: [], page: 3, setPage });
+    expect(screen.getByRole("button", { name: /next/i })).toBeDisabled();
+    await userEvent.click(screen.getByRole("button", { name: /previous/i }));
+    expect(setPage).toHaveBeenCalledWith(2);
+  });
+
   it("keeps the guests on screen when a refresh fails (#14664)", () => {
     const error = serverError("GET", "/api/v1/guests?venueId=venue-1");
     renderPage({ error, guests: [makeGuest({ name: "Maya Chen" })] });

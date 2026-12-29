@@ -28,8 +28,11 @@ export interface VenueHeroProps {
   profile?: VenueProfile;
   operatingHours: OperatingHours | null;
   ianaTimezone: string;
-  /** The hours each date really has, which win over the weekly ones. */
-  dateOverrides?: DateOverrides;
+  /**
+   * The hours each date really has, which win over the weekly ones. Null while they are not known:
+   * nothing is said about today, since the venue may be closed on a day the week says open.
+   */
+  dateOverrides?: DateOverrides | null;
   /** Clock for the open-now chip; tests pin it. */
   now?: Date;
 }
@@ -82,7 +85,7 @@ export function VenueHero({
   if (identity.length === 0 && !description && !hasHours && !address && !website) return null;
 
   let status: string | null = null;
-  if (hasHours) {
+  if (hasHours && dateOverrides) {
     const open = getOpenStatus(operatingHours, ianaTimezone, clock, dateOverrides);
     if (open.state === "open") {
       status = t("publicBooking.venue.status.open", {
@@ -105,7 +108,7 @@ export function VenueHero({
   }
 
   let todayHoursText: string | null = null;
-  if (hasHours) {
+  if (hasHours && dateOverrides) {
     const today = getLocalWeekday(clock, ianaTimezone);
     if (today) {
       const todaySchedule = operatingHours[today];

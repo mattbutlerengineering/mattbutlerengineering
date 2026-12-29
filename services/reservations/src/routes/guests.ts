@@ -315,8 +315,26 @@ export const guestRoutes: FastifyPluginAsync = async (fastify) => {
       {
         venue: { entity: "guest", key: (request) => request.params.id, notFound: GUEST_NOT_FOUND },
       },
-      async (request, reply) => {
-        const result = await guestService.updateContactGuarded(request.params.id, request.body);
+      async (request, reply, { venueId }) => {
+        const { id } = request.params;
+        const data = request.body;
+        const taken = createProblemDetails(
+          400,
+          "Bad Request",
+          "Another guest at this venue already has this email or phone. Check it, or open that guest's profile instead."
+        );
+        // The unique key misses a phone stored in an old format (#14563).
+        const holder = data.phone ? await guestService.findByPhone(venueId, data.phone) : null;
+        if (holder && holder.id !== id) return reply.code(400).send(taken);
+
+        let result: Awaited<ReturnType<typeof guestService.updateContactGuarded>>;
+        try {
+          result = await guestService.updateContactGuarded(id, data);
+        } catch (error) {
+          if (error instanceof Error && error.message.includes("Unique constraint"))
+            return reply.code(400).send(taken);
+          throw error;
+        }
         if (result.kind === "no_contact") {
           return reply
             .code(400)

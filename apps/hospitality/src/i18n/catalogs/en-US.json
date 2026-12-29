@@ -1297,8 +1297,11 @@
       }
     },
     "cancel": {
+      "feeUnknown": "We couldn't check the cancellation terms. Cancelling may cost you part or all of your deposit.",
       "title": "Cancel Reservation",
       "intro": "Cancelling reservation for <guest/>",
+      "eventTable": "This table is part of an event. Any deposit stays with the event while it has other tables, and is settled when its last table is cancelled.",
+      "eventDeposit": "The event's deposit: {{amount}}.",
       "reasonLabel": "Reason",
       "reasons": {
         "guestCancelled": "Guest Cancelled",
@@ -1748,7 +1751,8 @@
       "previousAria": "Previous page",
       "next": "Next",
       "nextAria": "Next page",
-      "page": "Page {{page}} of {{total}}"
+      "page": "Page {{page}} of {{total}}",
+      "pageOnly": "Page {{page}}"
     },
     "addDialog": {
       "title": "Add Guest",
@@ -2345,6 +2349,7 @@
         "SLOT_UNAVAILABLE": "That time was just taken. Your original booking is unchanged — please pick another time.",
         "HOLD_EXPIRED": "Your hold expired. Your original booking is unchanged — please pick a time again.",
         "PARTY_SIZE_DEPOSIT_HELD": "This booking has a deposit, so the party size can't be changed online. Please contact the venue.",
+        "DEPOSIT_WOULD_EXPIRE": "The deposit on your card would run out before this date, so you can't move the booking there online. Please contact the venue, or cancel and book again.",
         "MODIFICATION_CUTOFF": "It's too close to your booking time to change it online. Please contact the venue.",
         "PARTY_SIZE_CHANGE_TOO_LARGE": "That party size change is too large to make online. Please contact the venue.",
         "UNKNOWN": "We couldn't change your booking. Your original booking is unchanged — please try again."
@@ -2534,7 +2539,10 @@
     "declineNoteLabel": "Note for the venue (optional)",
     "declineNotePlaceholder": "Let the venue know if you need a different time, date, or setup…",
     "declineCancel": "Cancel",
-    "declineConfirm": "Send response",
+    "declineConfirm": "Decline proposal",
+    "requestChanges": "Request changes",
+    "changesRequestedHeading": "Changes requested",
+    "changesRequestedDescription": "The venue has your request and can send you a revised proposal. It comes with a new link; this one is closed.",
     "declining": "Sending…",
     "summaryVenue": "Venue",
     "summaryDate": "Date",
@@ -5595,7 +5603,7 @@
       "confirmationLabel": "Send confirmation emails",
       "confirmationHint": "Emails a confirmation with a calendar invite when a guest books online, rebooks, or changes their reservation time.",
       "reminderLabel": "Send reminder emails",
-      "reminderHint": "Bookings made in your booking widget or by staff don't get reminders yet. A guest who changes their booking time can get them 24 hours and 2 hours before. Reminders need an email address, so phone-only guests get none. This switch affects email only, not text reminders.",
+      "reminderHint": "Guests who book in your booking widget get a reminder 24 hours and 2 hours before. Bookings made by staff don't get them yet, unless the guest changes the time themselves. Reminders need an email address, so phone-only guests get none. This switch affects email only, not text reminders.",
       "saved": "Guest email settings saved.",
       "postVisitLabel": "Send post-visit feedback emails",
       "postVisitHint": "Thanks guests and asks for private feedback after you mark their reservation completed. Guests need an email address, and those who opted out of marketing email get none.",
@@ -5672,7 +5680,7 @@
       "region": "State or province",
       "postalCode": "Postal code",
       "country": "Country",
-      "countryHint": "Two-letter country code, e.g. US",
+      "countryHint": "Two-letter country code, e.g. US. Guest phone numbers without a country code are saved with this country’s.",
       "save": "Save profile",
       "saving": "Saving…",
       "saved": "Venue profile saved",
@@ -5794,6 +5802,7 @@
       "saved": "Remedy policy saved."
     },
     "autonomy": {
+      "loadError": "Couldn't load assistant permissions",
       "title": "Assistant autonomy",
       "description": "Choose how far the chat assistant can go for each kind of task at this venue.",
       "autonomousDisabledReason": "Autonomous execution is not enabled yet.",
@@ -6513,6 +6522,7 @@
       "NEW": "New",
       "PROPOSED": "Proposed",
       "ACCEPTED": "Accepted",
+      "CHANGES_REQUESTED": "Changes requested",
       "DECLINED": "Declined",
       "EXPIRED": "Expired"
     },
@@ -6590,6 +6600,7 @@
         "DRAFT": "Draft",
         "SENT": "Sent",
         "ACCEPTED": "Accepted",
+        "CHANGES_REQUESTED": "Changes requested",
         "DECLINED": "Declined",
         "EXPIRED": "Expired"
       },

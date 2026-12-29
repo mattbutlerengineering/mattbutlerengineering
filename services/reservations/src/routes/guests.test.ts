@@ -589,6 +589,62 @@ describe("Guest Routes", () => {
       expect(body.data.name).toBe("Jane Doe");
     });
 
+    it("says another guest has the phone or email (#14710)", async () => {
+      vi.mocked(jwtVerify).mockResolvedValueOnce({
+        payload: mockJWTPayload,
+        protectedHeader: { alg: "RS256" },
+      } as never);
+      vi.mocked(guestService.updateContactGuarded).mockRejectedValueOnce(
+        new Error("Unique constraint failed")
+      );
+      const response = await app.inject({
+        method: "PATCH",
+        url: "/api/v1/guests/guest-123",
+        headers: { "x-auth-bypass": "true" },
+        payload: { phone: "+15551234567" },
+      });
+
+      expect(response.statusCode).toBe(400);
+      expect(JSON.parse(response.body).detail).toMatch(/^Another guest at this venue/);
+    });
+
+    it("refuses a phone another guest has in an old format (#14710)", async () => {
+      vi.mocked(jwtVerify).mockResolvedValueOnce({
+        payload: mockJWTPayload,
+        protectedHeader: { alg: "RS256" },
+      } as never);
+      vi.mocked(guestService.findByPhone).mockResolvedValueOnce({ id: "guest-old" } as never);
+      const response = await app.inject({
+        method: "PATCH",
+        url: "/api/v1/guests/guest-123",
+        headers: { "x-auth-bypass": "true" },
+        payload: { phone: "+15551234567" },
+      });
+
+      expect(response.statusCode).toBe(400);
+      expect(guestService.updateContactGuarded).not.toHaveBeenCalled();
+    });
+
+    it("lets a guest keep their own phone (#14710)", async () => {
+      vi.mocked(jwtVerify).mockResolvedValueOnce({
+        payload: mockJWTPayload,
+        protectedHeader: { alg: "RS256" },
+      } as never);
+      vi.mocked(guestService.findByPhone).mockResolvedValueOnce({ id: "guest-123" } as never);
+      vi.mocked(guestService.updateContactGuarded).mockResolvedValueOnce({
+        kind: "ok",
+        guest: mockGuest,
+      });
+      const response = await app.inject({
+        method: "PATCH",
+        url: "/api/v1/guests/guest-123",
+        headers: { "x-auth-bypass": "true" },
+        payload: { phone: "+15551234567" },
+      });
+
+      expect(response.statusCode).toBe(200);
+    });
+
     it("returns 404 when updating nonexistent guest", async () => {
       vi.mocked(jwtVerify).mockResolvedValueOnce({
         payload: mockJWTPayload,

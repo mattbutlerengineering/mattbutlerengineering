@@ -1,6 +1,6 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, onTestFinished } from "vitest";
 import { renderHook, waitFor } from "@testing-library/react";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { onlineManager, QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createElement, type ReactNode } from "react";
 import { useReservations } from "./useReservations.js";
 import type { UseReservationsParams, UseReservationsResult } from "./useReservations.js";
@@ -200,6 +200,21 @@ describe("useReservations", () => {
     expect(result.current.data).toEqual(cachedReservations);
     expect(result.current.error).toBeNull();
     expect(result.current.lastSyncedAt).toBe(1_700_000_000_000);
+  });
+
+  it("shows the saved reservations as soon as the connection is gone (#14688)", async () => {
+    onTestFinished(() => onlineManager.setOnline(true));
+    onlineManager.setOnline(false);
+    const saved = [makeReservation({ id: "cached-1" })];
+    mockGetCachedReservations.mockResolvedValue(cachedEntry(saved));
+
+    const { result } = renderHook(() => useReservations({ date: "2026-01-15", venueId: "v1" }), {
+      wrapper: createWrapper(),
+    });
+
+    await waitFor(() => expect(result.current.isFromCache).toBe(true));
+    expect(result.current).toMatchObject({ data: saved, error: null });
+    expect(mockList).not.toHaveBeenCalled();
   });
 
   it("exposes lastSyncedAt for a fresh (non-cached) fetch", async () => {

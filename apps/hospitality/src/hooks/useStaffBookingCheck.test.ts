@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { act, renderHook, waitFor } from "@testing-library/react";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { onlineManager, QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createElement, type ReactNode } from "react";
 import { useStaffBookingCheck, type StaffCheckParams } from "./useStaffBookingCheck.js";
 
@@ -58,6 +58,16 @@ describe("useStaffBookingCheck", () => {
       channel: "phone",
       tableId: "t1",
     });
+  });
+
+  it("fails instead of checking forever with no connection (#14688)", async () => {
+    onlineManager.setOnline(false);
+    try {
+      const { result } = setup();
+      await waitFor(() => expect(result.current.phase).toBe("failed"));
+    } finally {
+      onlineManager.setOnline(true);
+    }
   });
 
   it("sends one request when the window changes during the pause", async () => {

@@ -21,7 +21,7 @@ import {
 } from "./useAvailability.js";
 import { trackOwnSave } from "../components/availability/use-reload-hold.js";
 import { createMutationHook } from "./create-mutation-hook.js";
-import { buildQueryKey, createQueryHook } from "./create-query-hook.js";
+import { buildQueryKey, createQueryHook, readError } from "./create-query-hook.js";
 import { useApiClient } from "./useApiClient.js";
 
 const CLOSURE_IMPACT_QUERY_KEY = "closureImpact" as const;
@@ -69,7 +69,7 @@ export function useClosureImpacts(params: {
   return {
     data: answered ? queries.map((q) => q.data!) : undefined,
     isLoading: queries.some((q) => q.isLoading),
-    error: queries.find((q) => q.error)?.error ?? null,
+    error: queries.map(readError).find((error) => error !== null) ?? null,
     refetch: () => Promise.all(queries.map((q) => q.refetch())),
   };
 }

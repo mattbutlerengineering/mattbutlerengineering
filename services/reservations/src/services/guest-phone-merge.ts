@@ -1,4 +1,5 @@
 import { isValidGuestPhone } from "@mbe/types";
+import type { CountryCode } from "libphonenumber-js";
 import { normalizeGuestPhone } from "./guest-phone.js";
 
 type ContactPreference = "email_only" | "sms_only" | "both" | "transactional_only";
@@ -68,7 +69,7 @@ function strictestPreference(guests: readonly MergeableGuest[]): ContactPreferen
 
 /** A placeholder such as "000-000-0000" or "call 1" is shared by strangers. */
 function isRealNumber(phone: string | null): boolean {
-  const digits = normalizeGuestPhone(phone)?.replace("+", "") ?? "";
+  const digits = normalizeGuestPhone(phone, null)?.replace("+", "") ?? "";
   return isValidGuestPhone(digits) && new Set(digits).size > 1;
 }
 
@@ -103,7 +104,10 @@ function clashes(guests: readonly MergeableGuest[]): ReviewReason[] {
  * with the most visits, then the oldest.
  * Counts add up; allergies, tags and notes are unioned; an opt-out on any profile holds.
  */
-export function planPhoneMerge(guests: readonly MergeableGuest[]): PhoneMergePlan {
+export function planPhoneMerge(
+  guests: readonly MergeableGuest[],
+  country: CountryCode | null
+): PhoneMergePlan {
   const ranked = [...guests].sort(
     (a, b) =>
       Number(Boolean(b.email)) - Number(Boolean(a.email)) ||
@@ -112,7 +116,7 @@ export function planPhoneMerge(guests: readonly MergeableGuest[]): PhoneMergePla
   );
   const [survivor, ...absorbed] = ranked;
   if (!survivor) throw new Error("planPhoneMerge needs at least one guest");
-  const phone = normalizeGuestPhone(survivor.phone);
+  const phone = normalizeGuestPhone(survivor.phone, country);
 
   if (absorbed.length === 0) {
     return { kind: "merge", survivorId: survivor.id, absorbedIds: [], data: { phone } };

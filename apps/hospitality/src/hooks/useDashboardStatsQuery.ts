@@ -4,6 +4,7 @@ import type { ListReservationsParams } from "@mbe/api-client";
 import { deviceDate } from "../utils/service-day.js";
 import { useVenue } from "../contexts/VenueContext.js";
 import { RESERVATIONS_QUERY_KEY } from "./useReservations.js";
+import { readError } from "./create-query-hook.js";
 import { useApiClient } from "./useApiClient.js";
 import { fetchRows } from "./fetch-all-pages.js";
 import { useStaffTonight } from "./useStaffTonight.js";
@@ -186,16 +187,17 @@ export function useDashboardStatsQuery(): UseDashboardStatsQueryResult {
       ["waitlist", waitlistQuery],
       ["deposits", depositsQuery],
     ] as const
-  ).flatMap(([read, query]): FailedRead[] =>
-    query.error ? [{ read, error: query.error, retry: () => void query.refetch() }] : []
-  );
+  ).flatMap(([read, query]): FailedRead[] => {
+    const error = readError(query);
+    return error ? [{ read, error, retry: () => void query.refetch() }] : [];
+  });
 
   return {
     reservations,
     stats,
     failedReads,
     isLoading: reservationsQuery.isLoading,
-    error: reservationsQuery.error ?? null,
+    error: readError(reservationsQuery),
     refetch: () => {
       void reservationsQuery.refetch();
     },

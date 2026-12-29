@@ -9,6 +9,7 @@
  * nearby, and the staff dashboard's own session token would be wasted on a
  * request that never checks it.
  */
+import { useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { reportHandledError } from "@mbe/sentry/react";
 import { ApiClientError } from "@mbe/api-client";
@@ -45,9 +46,13 @@ const NO_POLICY: VenuePolicyResult = {
  * Returns the cancellation policy for a venue by slug.
  * Returns `policy: null` when no deposit is enabled or policy fields are absent;
  * `cancellationTerms` is still returned for already-paid bookings.
+ * `isUnknown` is a policy not read (yet), which is not the same as none: `refetch` asks again.
  */
 export function useVenuePolicy(slug: string | undefined): VenuePolicyResult & {
+  /** The first read only: asking again after a failure is `isUnknown`, not loading. */
   isLoading: boolean;
+  isUnknown: boolean;
+  refetch: () => void;
 } {
   const api = usePublicApiClient();
 
@@ -84,15 +89,19 @@ export function useVenuePolicy(slug: string | undefined): VenuePolicyResult & {
         };
       } catch (error) {
         // An unknown slug is a guest typo or stale link, not a fault (#10945).
-        if (!(error instanceof ApiClientError && error.statusCode === 404)) {
-          reportHandledError(error, "venue-policy");
-        }
-        return NO_POLICY;
+        if (error instanceof ApiClientError && error.statusCode === 404) return NO_POLICY;
+        throw error;
       }
     },
     enabled: !!slug,
+    retry: false,
     staleTime: 5 * 60 * 1000, // 5 minutes — policy rarely changes during a shift
   });
+
+  const { error } = query;
+  useEffect(() => {
+    if (error) reportHandledError(error, "venue-policy");
+  }, [error]);
 
   return {
     policy: query.data?.policy ?? null,
@@ -100,6 +109,8 @@ export function useVenuePolicy(slug: string | undefined): VenuePolicyResult & {
     depositType: query.data?.depositType ?? null,
     currencyCode: query.data?.currencyCode ?? null,
     theme: query.data?.theme ?? null,
-    isLoading: query.isLoading,
+    isLoading: query.isLoading && query.errorUpdateCount === 0,
+    isUnknown: !!slug && query.data === undefined,
+    refetch: () => void query.refetch(),
   };
 }

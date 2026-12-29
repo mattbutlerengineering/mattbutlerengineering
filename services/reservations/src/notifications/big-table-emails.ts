@@ -61,15 +61,24 @@ export interface EventDetails {
   partySize: number;
 }
 
-export interface ConfirmedEvent extends EventDetails {
+/** An event the guest is coming to. */
+export interface UpcomingEvent extends EventDetails {
   /** Venue-local start, e.g. "6:00 PM"; absent when the booking is gone. */
   startTime: string | null;
+  /** The venue's one-line address, or null when it has saved none. */
+  venueAddress: string | null;
+}
+
+export interface ConfirmedEvent extends UpcomingEvent {
   /** Formatted money, or null for a free proposal. */
   deposit: string | null;
 }
 
 const when = (event: EventDetails, startTime: string | null): string =>
   `${longDate(event.requestedDate)}${startTime ? ` at ${escapeHtml(startTime)}` : ""}`;
+
+const where = (event: UpcomingEvent): string =>
+  event.venueAddress ? `<p>${escapeHtml(event.venueAddress)}</p>` : "";
 
 const toGuest = (to: string, subject: string, name: string, body: string): ClosureEmailInput => ({
   to,
@@ -85,20 +94,19 @@ export function confirmationEmail(to: string, event: ConfirmedEvent): ClosureEma
     `Your event at ${event.venueName} is confirmed`,
     event.guestName,
     `<p>Your event at ${venue} is confirmed for a party of ${event.partySize} on ${when(event, event.startTime)}.${deposit}</p>` +
+      where(event) +
       `<p>To change anything, contact ${venue}.</p>`
   );
 }
 
-export function eventReminderEmail(
-  to: string,
-  event: EventDetails & { startTime: string | null }
-): ClosureEmailInput {
+export function eventReminderEmail(to: string, event: UpcomingEvent): ClosureEmailInput {
   const venue = escapeHtml(event.venueName);
   return toGuest(
     to,
     `Reminder: your event at ${event.venueName}`,
     event.guestName,
     `<p>${venue} is expecting your party of ${event.partySize} on ${when(event, event.startTime)}.</p>` +
+      where(event) +
       `<p>To change anything, contact ${venue}.</p>`
   );
 }
@@ -115,7 +123,7 @@ export function requestDeclinedEmail(to: string, event: EventDetails): ClosureEm
 export function venueAnswerEmail(
   to: string,
   event: EventDetails,
-  answer: "accepted" | "declined",
+  answer: "accepted" | "declined" | "asked for changes to",
   note: string | null
 ): ClosureEmailInput {
   const guest = escapeHtml(event.guestName);

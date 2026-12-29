@@ -81,6 +81,16 @@ describe("generateBookingIcal", () => {
     expect(result).toContain("DTEND;TZID=America/Los_Angeles:20260615T210000");
   });
 
+  it("puts the venue's address in LOCATION, escaped (#14718)", () => {
+    const result = generateBookingIcal(
+      { ...defaultInput, venueAddress: "1 Oak St, Portland, OR 97201, US" },
+      "REQUEST"
+    );
+    expect(result.replace(/\r\n /g, "")).toContain(
+      "LOCATION:The Oak Table\\, 1 Oak St\\, Portland\\, OR 97201\\, US\r\n"
+    );
+  });
+
   it("METHOD:REQUEST includes SUMMARY, LOCATION, STATUS:CONFIRMED", () => {
     const result = generateBookingIcal(defaultInput, "REQUEST");
 

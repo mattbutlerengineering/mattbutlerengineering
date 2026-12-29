@@ -355,9 +355,14 @@ function DataTableInner<T extends Record<string, unknown>>(
     [selectionMode, selected, setSelected]
   );
 
+  // Only the rows shown: a parent that pages or filters `data` holds other keys.
   const toggleAll = useCallback(
-    (checked: boolean) => setSelected(checked ? allKeys : []),
-    [allKeys, setSelected]
+    (checked: boolean) => {
+      const shown = new Set(allKeys);
+      const hidden = selected.filter((k) => !shown.has(k));
+      setSelected(checked ? [...hidden, ...allKeys] : hidden);
+    },
+    [allKeys, selected, setSelected]
   );
 
   const sortedData = useMemo(() => sortRows(data, sort), [data, sort]);

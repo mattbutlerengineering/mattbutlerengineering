@@ -21,6 +21,7 @@ const KNOWN_ERRORS = [
   "SLOT_UNAVAILABLE",
   "HOLD_EXPIRED",
   "PARTY_SIZE_DEPOSIT_HELD",
+  "DEPOSIT_WOULD_EXPIRE",
   "MODIFICATION_CUTOFF",
   "PARTY_SIZE_CHANGE_TOO_LARGE",
 ] as const;
@@ -29,6 +30,7 @@ type KnownError = (typeof KNOWN_ERRORS)[number];
 /** Refusals whose copy tells the guest to contact the venue: offer a tel: link (ADR-044). */
 const CONTACT_VENUE_ERRORS: readonly string[] = [
   "PARTY_SIZE_DEPOSIT_HELD",
+  "DEPOSIT_WOULD_EXPIRE",
   "MODIFICATION_CUTOFF",
   "PARTY_SIZE_CHANGE_TOO_LARGE",
 ];

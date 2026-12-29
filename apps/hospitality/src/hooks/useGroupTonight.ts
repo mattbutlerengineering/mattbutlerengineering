@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import type { VenueGroupTonight } from "@mbe/types";
+import { readError } from "./create-query-hook.js";
 import { useApiClient } from "./useApiClient.js";
 
 const GROUP_TONIGHT_QUERY_KEY = "groupTonight" as const;
@@ -31,7 +32,7 @@ export function useGroupTonight(groupId: string | null | undefined): UseGroupTon
     data: query.data,
     isLoading: query.isLoading,
     isFetching: query.isFetching,
-    error: query.error ?? null,
+    error: readError(query),
     refetch: query.refetch,
   };
 }

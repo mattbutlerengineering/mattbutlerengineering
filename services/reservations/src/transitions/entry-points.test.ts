@@ -24,10 +24,11 @@ const h = vi.hoisted(() => ({
     floorPlan: { findUnique: vi.fn(), findFirst: vi.fn(), findMany: vi.fn() },
     guest: { findMany: vi.fn() },
     guestWinBack: { findMany: vi.fn() },
-    reservation: { findMany: vi.fn() },
+    reservation: { findMany: vi.fn(), findUnique: vi.fn() },
     // The staff hold routes resolve the hold's venue for requireVenueAccess
     // and the confirm's venue context (holdService.getVenueId).
     reservationHold: { findUnique: vi.fn() },
+    venue: { findUnique: vi.fn() },
     $transaction: vi.fn(),
   },
 }));
@@ -578,11 +579,11 @@ describe("reservation transitions — effects per entry point", () => {
       headers: { ...manageAuth(), "x-session-id": "sess-1" },
     });
 
-    it("time change sends confirmation AND modified emails (today's quirk) and reschedules reminders", async () => {
+    it("time change sends one email, the modified one, and reschedules reminders (#14715)", async () => {
       arrangeHeldMove(newTime);
       const response = await send(heldMove());
       expect(response.statusCode).toBe(200);
-      expect(kinds()).toEqual(["booking-confirmation", "booking-modified"]);
+      expect(kinds()).toEqual(["booking-modified"]);
       expect(rec.effects.jobs).toEqual([
         { op: "cancel", jobId: `booking-reminder_${RES_ID}` },
         { op: "cancel", jobId: `day-of-reminder_${RES_ID}` },
@@ -728,7 +729,7 @@ describe("reservation transitions — effects per entry point", () => {
       expect(rec.effects.depositOps).toEqual([]);
     });
 
-    it("public-hold sends exactly one confirmation and schedules no reminder (#6713)", async () => {
+    it("public-hold sends exactly one confirmation and schedules both reminders (#14374)", async () => {
       arrangeConfirm();
       const response = await send(doors["public-hold"]());
       expect(response.statusCode).toBe(201);
@@ -736,7 +737,20 @@ describe("reservation transitions — effects per entry point", () => {
       expect(rec.effects.messages).toEqual([
         { kind: "booking-confirmation", reservationId: RES_ID, guestEmail: GUEST_EMAIL },
       ]);
-      expect(rec.effects.jobs).toEqual([]);
+      expect(rec.effects.jobs).toEqual([
+        {
+          op: "schedule",
+          jobType: "booking-reminder",
+          jobId: `booking-reminder_${RES_ID}`,
+          delayMs: (72 - 24) * HOUR,
+        },
+        {
+          op: "schedule",
+          jobType: "day-of-reminder",
+          jobId: `day-of-reminder_${RES_ID}`,
+          delayMs: (72 - 2) * HOUR,
+        },
+      ]);
       expect(rec.effects.depositOps).toEqual([]);
     });
 
@@ -783,7 +797,7 @@ describe("reservation transitions — effects per entry point", () => {
       ]);
     });
 
-    it("public-hold with confirmationEmailEnabled: false suppresses confirmation (#13791)", async () => {
+    it("public-hold with confirmationEmailEnabled: false suppresses confirmation and still schedules both reminders (#13791)", async () => {
       vi.mocked(venueService.getById).mockResolvedValue({
         ...VENUE,
         settings: { ...VENUE.settings, confirmationEmailEnabled: false },
@@ -792,7 +806,20 @@ describe("reservation transitions — effects per entry point", () => {
       const response = await send(doors["public-hold"]());
       expect(response.statusCode).toBe(201);
       expect(rec.effects.messages).toEqual([]);
-      expect(rec.effects.jobs).toEqual([]);
+      expect(rec.effects.jobs).toEqual([
+        {
+          op: "schedule",
+          jobType: "booking-reminder",
+          jobId: `booking-reminder_${RES_ID}`,
+          delayMs: (72 - 24) * HOUR,
+        },
+        {
+          op: "schedule",
+          jobType: "day-of-reminder",
+          jobId: `day-of-reminder_${RES_ID}`,
+          delayMs: (72 - 2) * HOUR,
+        },
+      ]);
     });
   });
 

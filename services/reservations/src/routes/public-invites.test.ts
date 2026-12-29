@@ -158,12 +158,23 @@ describe("GET /public/v1/invites/:token", () => {
       app.inject({ method: "POST", url: `/public/v1/invites/${token}/rsvp`, payload });
 
     it("stores a valid RSVP", async () => {
-      vi.mocked(addInviteRsvp).mockResolvedValue({ kind: "ok" });
+      vi.mocked(addInviteRsvp).mockResolvedValue({ kind: "ok", replyId: "reply-1" });
       const res = await post({ firstName: "Sam", status: "IN" });
       expect(res.statusCode).toBe(201);
+      expect(res.json()).toEqual({ data: { ok: true, replyId: "reply-1" } });
       expect(addInviteRsvp).toHaveBeenCalledWith("venue_1.secret", {
         firstName: "Sam",
         status: "IN",
+      });
+    });
+
+    it("passes on which earlier reply this one changes (#14679)", async () => {
+      vi.mocked(addInviteRsvp).mockResolvedValue({ kind: "ok", replyId: "reply-1" });
+      await post({ firstName: "Sam", status: "OUT", replyId: "reply-1" });
+      expect(addInviteRsvp).toHaveBeenCalledWith("venue_1.secret", {
+        firstName: "Sam",
+        status: "OUT",
+        replyId: "reply-1",
       });
     });
 
@@ -173,6 +184,7 @@ describe("GET /public/v1/invites/:token", () => {
       [{ firstName: "   ", status: "IN" }],
       [{ firstName: "<script>", status: "IN" }],
       [{ firstName: "Sam", status: "MAYBE" }],
+      [{ firstName: "Sam", status: "IN", replyId: "x".repeat(65) }],
       [{ status: "IN" }],
     ])("rejects invalid body %j with 400", async (body) => {
       const res = await post(body);
@@ -181,7 +193,7 @@ describe("GET /public/v1/invites/:token", () => {
     });
 
     it("drops unknown body fields instead of storing them", async () => {
-      vi.mocked(addInviteRsvp).mockResolvedValue({ kind: "ok" });
+      vi.mocked(addInviteRsvp).mockResolvedValue({ kind: "ok", replyId: "reply-1" });
       await post({ firstName: "Sam", status: "IN", email: "a@b.co" });
       expect(addInviteRsvp).toHaveBeenCalledWith("venue_1.secret", {
         firstName: "Sam",
@@ -209,7 +221,7 @@ describe("GET /public/v1/invites/:token", () => {
   // exhausts the budget of its own address instead of the one the other cases
   // use. That keeps the file order-independent (#10219).
   it("rate limits the RSVP write with 429", async () => {
-    vi.mocked(addInviteRsvp).mockResolvedValue({ kind: "ok" });
+    vi.mocked(addInviteRsvp).mockResolvedValue({ kind: "ok", replyId: "reply-1" });
     let last = 0;
     for (let i = 0; i < 21; i += 1) {
       last = (

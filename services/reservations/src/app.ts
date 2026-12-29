@@ -586,13 +586,13 @@ export async function buildApp(options: ReservationsAppOptions = {}): Promise<Fa
       const venue = await baseServices.venueService.getById(venueId);
       return resolvePostVisitDelayMs(venue?.settings);
     },
-    onSlotFreed: ({ venueId, serviceDate, startTime }) =>
+    onSlotFreed: ({ venueId, serviceDate, startTime, endTime }) =>
       runWithVenueContext(venueId, async () => {
-        await baseServices.timeWaitlistService.onInstantFreed(
-          venueId,
-          new Date(startTime),
-          serviceDate
-        );
+        await baseServices.timeWaitlistService.onBookingFreed(venueId, {
+          startTime: new Date(startTime),
+          endTime: new Date(endTime),
+          serviceDate,
+        });
       }),
     onCancelledBackfill: (reservation) =>
       reservation.venueId
