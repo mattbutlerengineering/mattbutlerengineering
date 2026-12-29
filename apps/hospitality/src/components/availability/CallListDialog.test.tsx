@@ -45,6 +45,6 @@ describe("CallListDialog", () => {
     const dialog = openList();
 
     expect(dialog.getByText("Ana Ruiz")).toBeInTheDocument();
-    expect(dialog.queryByRole("button", { name: /retry/i })).toBeNull();
+    expect(dialog.getByRole("alert")).toHaveTextContent("Couldn't refresh");
   });
 });

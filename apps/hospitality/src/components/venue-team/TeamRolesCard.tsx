@@ -24,6 +24,7 @@ import {
 import { blocksPage } from "../../lib/blocks-page.js";
 import { describeApiError } from "../../lib/describe-api-error.js";
 import { ErrorRetryBanner } from "../ErrorRetryBanner.js";
+import { RefreshFailedBanner } from "../RefreshFailedBanner.js";
 import styles from "./TeamRolesCard.module.css";
 
 const ROLE_KEYS = {
@@ -206,6 +207,7 @@ export function TeamRolesCard() {
         <Text variant="caption" color="secondary">
           {t("settings.team.description")}
         </Text>
+        <RefreshFailedBanner error={error} data={team} onRetry={() => void refetch()} />
         {body}
       </Stack>
     </Card>

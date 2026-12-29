@@ -66,6 +66,7 @@ describe("TimeUpgradeModeCard (#13124)", () => {
     render(<TimeUpgradeModeCard />);
 
     expect(screen.getByTestId("time-upgrade-mode-badge")).toHaveTextContent("Pilot active");
+    expect(screen.getByRole("alert")).toHaveTextContent("Couldn't refresh");
   });
 
   it("shows active mode, counts, and pause button for managers", async () => {

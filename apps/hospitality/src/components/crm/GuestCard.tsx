@@ -28,6 +28,7 @@ import {
   dietaryRestrictionText,
 } from "./guest-signals.js";
 import { ErrorRetryBanner } from "../ErrorRetryBanner.js";
+import { RefreshFailedBanner } from "../RefreshFailedBanner.js";
 import { blocksPage } from "../../lib/blocks-page.js";
 import { describeApiError } from "../../lib/describe-api-error.js";
 import styles from "./GuestCard.module.css";
@@ -173,6 +174,7 @@ export function GuestCard({ guestId, onEditProfile }: GuestCardProps) {
   return (
     <Card className={styles.guestCard}>
       <Stack gap="lg">
+        <RefreshFailedBanner error={error} data={guest} onRetry={() => void refetch()} />
         {/* Header */}
         <Stack gap="xs">
           <Stack direction="row" gap="sm" align="center" wrap>

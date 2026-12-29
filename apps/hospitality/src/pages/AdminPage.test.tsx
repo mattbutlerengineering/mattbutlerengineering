@@ -256,7 +256,7 @@ describe("AdminPage", () => {
     rerender(page());
 
     expect(screen.getAllByText("Admin User").length).toBeGreaterThan(0);
-    expect(screen.queryByTestId("error-retry-banner")).toBeNull();
+    expect(screen.getByTestId("error-retry-banner")).toHaveTextContent("may be out of date");
   });
 
   it("retries fetch when retry button is clicked after error", async () => {

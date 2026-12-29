@@ -19,6 +19,7 @@ import {
 import type { User } from "@mbe/types";
 import { PageHeader } from "../components/PageHeader";
 import { ErrorRetryBanner } from "../components/ErrorRetryBanner";
+import { RefreshFailedBanner } from "../components/RefreshFailedBanner";
 import { blocksPage } from "../lib/blocks-page.js";
 import { describeApiError } from "../lib/describe-api-error.js";
 import { useUsers } from "../hooks/useUsers.js";
@@ -229,6 +230,8 @@ export function AdminPage() {
   return (
     <div>
       <PageHeader title={t("admin.title")} description={t("admin.description")} />
+
+      <RefreshFailedBanner error={error} data={data} onRetry={refetch} />
 
       <div className={styles.statsRow}>
         <Stat label={t("admin.stats.total")} value={stats.total} size="sm" />

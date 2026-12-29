@@ -198,7 +198,7 @@ describe("AccessTokensCard", () => {
     tokensQuery.value = { data: [claudeToken], isLoading: false, error: new Error("offline") };
     renderCard();
     expect(screen.getByText(claudeToken.name)).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /retry/i })).toBeNull();
+    expect(screen.getByRole("alert")).toHaveTextContent("Couldn't refresh");
   });
 
   it("has no axe violations", async () => {

@@ -107,6 +107,7 @@ describe("TimeUpgradeStatusBar (#13124)", () => {
 
     expect(screen.getByTestId("time-upgrade-status-bar")).toBeInTheDocument();
     expect(screen.queryByTestId("time-upgrade-status-bar-error")).toBeNull();
+    expect(screen.getByRole("alert")).toHaveTextContent("Couldn't refresh");
   });
 
   it("shows pause error scoped to the venue and clears it when switching venues", async () => {

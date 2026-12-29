@@ -24,6 +24,7 @@ import {
 import { blocksPage } from "../../lib/blocks-page.js";
 import { describeApiError } from "../../lib/describe-api-error.js";
 import { ErrorRetryBanner } from "../ErrorRetryBanner.js";
+import { RefreshFailedBanner } from "../RefreshFailedBanner.js";
 import styles from "./TimeUpgradeStatusBar.module.css";
 
 export interface TimeUpgradeStatusBarProps {
@@ -222,6 +223,11 @@ export function TimeUpgradeStatusBar({
 
   return (
     <>
+      <RefreshFailedBanner
+        error={settingsQuery.error}
+        data={settings}
+        onRetry={() => void settingsQuery.refetch()}
+      />
       <section
         aria-label={t("timeUpgrades.timeline.regionLabel")}
         className={styles.bar}

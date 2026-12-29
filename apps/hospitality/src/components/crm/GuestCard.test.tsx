@@ -136,6 +136,7 @@ describe("GuestCard", () => {
       render(<GuestCard guestId="guest-1" />);
       expect(screen.getByText("Alice Smith")).toBeInTheDocument();
       expect(screen.queryByTestId("guest-card-error")).toBeNull();
+      expect(screen.getByText("Couldn't refresh")).toBeInTheDocument();
     });
 
     it("titles the load-failure alert", () => {

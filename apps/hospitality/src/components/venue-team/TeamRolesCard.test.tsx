@@ -115,6 +115,7 @@ describe("TeamRolesCard", () => {
     renderCard();
 
     expect(screen.getByRole("combobox", { name: "Role for auth0|maria" })).toBeInTheDocument();
+    expect(screen.getByRole("alert")).toHaveTextContent("Couldn't refresh");
   });
 
   it("shows an owner's role as read-only text to a manager who is not an owner", () => {

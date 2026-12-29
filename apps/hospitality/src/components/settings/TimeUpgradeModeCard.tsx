@@ -21,6 +21,7 @@ import {
 import { blocksPage } from "../../lib/blocks-page.js";
 import { describeApiError } from "../../lib/describe-api-error.js";
 import { ErrorRetryBanner } from "../ErrorRetryBanner.js";
+import { RefreshFailedBanner } from "../RefreshFailedBanner.js";
 import styles from "./TimeUpgradeModeCard.module.css";
 
 function modeBadgeVariant(mode: TimeUpgradeMode): "neutral" | "accent" | "warning" {
@@ -109,6 +110,12 @@ export function TimeUpgradeModeCard() {
         <Text variant="caption" color="secondary">
           {t("timeUpgrades.settings.description")}
         </Text>
+
+        <RefreshFailedBanner
+          error={settingsQuery.error}
+          data={settings}
+          onRetry={() => void settingsQuery.refetch()}
+        />
 
         {saveError && (
           <Alert variant="error" title={t("alertTitle.saveFailed")}>
