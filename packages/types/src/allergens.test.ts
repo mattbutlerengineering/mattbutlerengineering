@@ -36,8 +36,36 @@ describe("namesAllergen", () => {
     "saumon",
     "thon",
     "anchois",
+    "Sensitive to gluten",
+    "sensitivity to gluten",
+    "seafood",
+    "frutos de mar",
   ])("%j names an allergen", (text) => {
     expect(namesAllergen(text)).toBe(true);
+  });
+
+  it.each([
+    ["salmon", "salmón", "saumon"],
+    ["tunas", "atunes", "thons"],
+    ["anchovy", "boquerones", "anchois"],
+    ["cod", "bacalao", "cabillaud"],
+    ["trout", "trucha", "truite"],
+    ["sardines", "sardinas", "sardines"],
+    ["mackerel", "caballa", "maquereau"],
+    ["hake", "merluza", "merlu"],
+    ["herring", "arenque", "hareng"],
+    ["halibut", "fletán", "flétan"],
+    ["haddock", "eglefino", "aiglefin"],
+    ["sea bass", "lubina", "loup de mer"],
+    ["sea bream", "besugo", "dorade"],
+    ["Dover sole", "lenguado", "limande"],
+    ["turbot", "rodaballo", "turbot"],
+    ["swordfish", "pez espada", "espadon"],
+    ["grouper", "mero", "mérou"],
+    ["monkfish", "pescado", "lotte"],
+    ["octopus", "pulpo", "poulpe"],
+  ])("names %s, %s and %s", (...names) => {
+    expect(names.filter((name) => !namesAllergen(name))).toEqual([]);
   });
 
   it.each([
@@ -49,6 +77,10 @@ describe("namesAllergen", () => {
     "Next to the coat rack",
     "Marathon runners",
     "Georges is hosting",
+    "un serveur avenant",
+    "Sole guest tonight",
+    "Seat at the bar",
+    "Table by the grape vines",
     "doughnuts",
     "We are 15 minutes late",
     "¿A qué hora abren?",
