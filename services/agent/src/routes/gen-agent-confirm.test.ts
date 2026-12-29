@@ -61,7 +61,15 @@ function createMemoryConfirmedRunStore(): ConfirmedRunStore {
 
 /** Reads answer what the last write left, as the real API does: Undo looks before it writes. */
 function createMockApi() {
-  let table = { id: "t1", name: "Table 3", tableNumber: "3", status: "OCCUPIED" };
+  let writes = 0;
+  const changedAt = () => new Date(Date.UTC(2026, 11, 20, 18, 0, writes++)).toISOString();
+  let table = {
+    id: "t1",
+    name: "Table 3",
+    tableNumber: "3",
+    status: "OCCUPIED",
+    updatedAt: changedAt(),
+  };
   let booking: Record<string, unknown> = {
     id: "r1",
     venueId: "v1",
@@ -78,7 +86,10 @@ function createMockApi() {
     tables: {
       list: vi.fn(async () => ({ data: [table] })),
       get: vi.fn(async () => table),
-      updateStatus: vi.fn(async (_id: string, status: string) => (table = { ...table, status })),
+      updateStatus: vi.fn(
+        async (_id: string, status: string) =>
+          (table = { ...table, status, updatedAt: changedAt() })
+      ),
     },
     reservations: {
       get: vi.fn(async () => booking),
@@ -212,6 +223,32 @@ describe("POST /api/gen/agent/confirm (#12940)", () => {
       payload: { venueId: "v1", undoToken: body.undoToken },
     });
     expect(undoRes.statusCode).toBe(200);
+    expect(api.tables.updateStatus).toHaveBeenLastCalledWith("t1", "OCCUPIED");
+  });
+
+  it("leaves a table alone that was turned since, though its status reads the same (#14658)", async () => {
+    await build();
+    await api.tables.updateStatus("t1", "AVAILABLE");
+    const res = await post({
+      venueId: "v1",
+      actionConfirm: {
+        actionId: "act-turn",
+        toolName: "update_table_status",
+        toolInput: { table: "3", status: "OCCUPIED" },
+      },
+    });
+    // The host clears the table and seats the next party.
+    await api.tables.updateStatus("t1", "DIRTY");
+    await api.tables.updateStatus("t1", "OCCUPIED");
+
+    const undo = await app.inject({
+      method: "POST",
+      url: "/api/gen/agent/undo",
+      headers: AUTH,
+      payload: { venueId: "v1", undoToken: res.json().undoToken },
+    });
+    expect(undo.statusCode).toBe(409);
+    expect(undo.json()).toMatchObject({ code: "superseded" });
     expect(api.tables.updateStatus).toHaveBeenLastCalledWith("t1", "OCCUPIED");
   });
 

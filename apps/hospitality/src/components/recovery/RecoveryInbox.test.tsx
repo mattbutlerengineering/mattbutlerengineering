@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { makeRecoveryCase } from "./recovery-fixtures.js";
@@ -20,11 +20,12 @@ import { RecoveryInbox } from "./RecoveryInbox.js";
 
 function renderInbox() {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  return render(
+  const view = render(
     <QueryClientProvider client={queryClient}>
       <RecoveryInbox venueId="v1" />
     </QueryClientProvider>
   );
+  return { ...view, queryClient };
 }
 
 const open = makeRecoveryCase();
@@ -96,6 +97,16 @@ describe("RecoveryInbox", () => {
 
     expect(await screen.findByText("Waited 40 minutes for our table")).toBeInTheDocument();
     await waitFor(() => expect(api.list).toHaveBeenCalledTimes(2));
+  });
+
+  it("keeps the cases on screen when a refresh fails (#14664)", async () => {
+    const { queryClient } = renderInbox();
+    await screen.findByText("Waited 40 minutes for our table");
+    api.list.mockRejectedValue(new Error("boom"));
+    await act(() => queryClient.refetchQueries());
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Couldn't load recovery cases.");
+    expect(screen.getByText("Waited 40 minutes for our table")).toBeInTheDocument();
   });
 
   it("opens the case drawer when a case is chosen", async () => {

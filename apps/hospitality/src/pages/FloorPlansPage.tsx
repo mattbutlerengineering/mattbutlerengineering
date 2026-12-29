@@ -240,7 +240,7 @@ export function FloorPlansPage() {
           />
         )}
 
-        {!isLoading && !error && floorPlans.length > 0 && (
+        {!isLoading && floorPlans.length > 0 && (
           <div className={styles.cardGrid}>
             {floorPlans.map((floorPlan) => (
               <article

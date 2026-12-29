@@ -318,7 +318,7 @@ export function GuestsPage({ _useGuestDirectory }: GuestsPageProps = {}) {
           {t("guests.shown", { count: guests.length })}
         </Text>
 
-        {!isLoading && !error && guests.length > 0 && (
+        {!isLoading && guests.length > 0 && (
           <GuestTable
             guests={guests}
             selectedGuestId={selectedGuestId}

@@ -106,6 +106,14 @@ export default function MyComponent() {
     expect(prArgs).toContain("audit");
   });
 
+  test("opens a draft that says never to merge it: GitHub refuses to merge a draft (#14686)", () => {
+    const prArgs = buildChaosPrArgs("scout-todo", "/repo/apps/x/Foo.tsx", "apps/x/Foo.tsx");
+
+    expect(prArgs).toContain("--draft");
+    // At the start of its line: an indented one renders as a code block.
+    expect(prArgs[prArgs.indexOf("--body") + 1]).toMatch(/^\*\*Never merge this PR\.\*\*/m);
+  });
+
   test("sets a local git identity before committing (#4287 — CI runners have none)", () => {
     const calls = [];
     const exec = (cmd, args) => calls.push([cmd, ...args]);

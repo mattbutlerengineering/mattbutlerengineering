@@ -248,6 +248,8 @@ describe.skipIf(!DATABASE_URL)("reopening one date of a range (real Postgres)", 
           await tx.table.deleteMany({ where });
           await tx.availabilityBlockTable.deleteMany({ where });
           await tx.availabilityBlock.deleteMany({ where });
+          await tx.floorPlanSection.deleteMany({ where });
+          await tx.floorPlan.deleteMany({ where });
           await tx.dateException.deleteMany({ where });
           await tx.weeklyScheduleService.deleteMany({ where });
           await tx.weeklySchedule.deleteMany({ where });
@@ -576,5 +578,57 @@ describe.skipIf(!DATABASE_URL)("reopening one date of a range (real Postgres)", 
     );
     expect(change.affectedFrom?.toISOString().slice(0, 10)).toBe(DAYS[1]);
     expect(change.affectedTo?.toISOString().slice(0, 10)).toBe(DAYS[1]);
+  });
+
+  it("judges a reopened section by its own tables, not by a table blocked elsewhere (#14675)", async () => {
+    const w = await world();
+    const day = new Date(`${DAYS[0]}T00:00:00Z`);
+    const { patioBlock, patioTableBlock } = await w.inVenue(async (tx) => {
+      const { venueId } = w;
+      const plan = await tx.floorPlan.create({
+        data: { venueId, name: "Main", isActive: true, layoutJson: {} },
+      });
+      const patio = await tx.floorPlanSection.create({
+        data: { venueId, floorPlanId: plan.id, name: "Patio" },
+      });
+      const patioTable = await tx.table.create({
+        data: { venueId, name: "P1", capacity: 4, floorPlanId: plan.id, sectionId: patio.id },
+      });
+      const bar = await tx.table.findFirstOrThrow({ where: { venueId, name: "T1" } });
+      const base = { venueId, startsOn: day, endsOn: day, createdBy: CALLER.actorId };
+      const tableBlock = (tableId: string) =>
+        tx.availabilityBlock.create({
+          data: { ...base, targetKind: "table", tables: { create: { tableId, venueId } } },
+        });
+      await tableBlock(bar.id);
+      return {
+        patioBlock: await tx.availabilityBlock.create({
+          data: { ...base, targetKind: "section", sectionId: patio.id },
+        }),
+
+        patioTableBlock: await tableBlock(patioTable.id),
+      };
+    });
+    const reopenBlock = async (ruleId: string) => {
+      const outcome = await reopenClosureV2(
+        { venueId: w.venueId, ruleId, caller: CALLER, tellCancelledGuests: true, now: NOW },
+        client
+      );
+      if (outcome.kind !== "reopened") throw new Error(`reopen ${outcome.kind}`);
+      return outcome;
+    };
+
+    // Its section is still closed, so the table is too.
+    const table = await reopenBlock(patioTableBlock.id);
+    expect(table.result.stillClosed).toMatchObject({
+      everyDate: true,
+      by: [{ ruleId: patioBlock.id }],
+    });
+    expect(table.notice).toBeNull();
+
+    // Only the bar table is blocked now: the patio is open, and its guests can be told.
+    const patio = await reopenBlock(patioBlock.id);
+    expect(patio.result.stillClosed).toEqual({ everyDate: false, by: [] });
+    expect(patio.notice).toMatchObject({ ruleId: patioBlock.id });
   });
 });

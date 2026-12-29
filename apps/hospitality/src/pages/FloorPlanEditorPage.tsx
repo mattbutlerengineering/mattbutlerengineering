@@ -48,6 +48,7 @@ import { useTableStatuses } from "../hooks/useSSESync.js";
 import { useTableGuestSignalBadges } from "../hooks/useTableGuestSignalBadges.js";
 import { ChipBeside } from "../resource-identity/ChipBeside.js";
 import { identityProps } from "../resource-identity/identity-props.js";
+import { blocksPage, isNotFound } from "../lib/blocks-page.js";
 import { describeApiError } from "../lib/describe-api-error.js";
 import { compareTableNames } from "../utils/table-order.js";
 import styles from "./FloorPlanEditorPage.module.css";
@@ -312,7 +313,10 @@ function LiveFloorPlanEditorPage() {
   const selectedTable = tables.find((t) => t.id === selectedTableId);
   // displayError only covers query-load failures. Save/mutation errors use saveError
   // and are shown inline so the floor plan editor remains accessible.
-  const displayError = error ? error.message : null;
+  const loadError = isNotFound(error)
+    ? t("floorPlan.editor.notFound")
+    : describeApiError(error, t).detail;
+  const displayError = error ? loadError : null;
 
   if (isLoading) {
     return (
@@ -329,7 +333,7 @@ function LiveFloorPlanEditorPage() {
     );
   }
 
-  if (displayError || !floorPlan) {
+  if (blocksPage(error, floorPlan) || !floorPlan) {
     return (
       <div className={styles.errorContainer}>
         <ErrorRetryBanner
@@ -383,6 +387,7 @@ function LiveFloorPlanEditorPage() {
       />
 
       {/* Inline save/mutation error — shown without replacing the editor */}
+      {displayError && <ErrorRetryBanner error={displayError} onRetry={refetch} />}
       {saveError && <ErrorRetryBanner error={saveError} onRetry={handleSave} />}
       {chatProposal.announcement}
 

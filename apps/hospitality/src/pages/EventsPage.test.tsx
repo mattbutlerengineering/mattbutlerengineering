@@ -248,6 +248,13 @@ describe("EventsPage", () => {
     );
   });
 
+  it("keeps the requests on screen when a refresh fails (#14664)", () => {
+    useEventRequests.mockReturnValue(result(page([request()]), { error: new Error("boom") }));
+    renderPage();
+    expect(screen.getByRole("alert")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Ada Lovelace/ })).toBeInTheDocument();
+  });
+
   it("shows a retry banner when the load fails", () => {
     const refetch = vi.fn();
     useEventRequests.mockReturnValue(result(undefined, { error: new Error("boom"), refetch }));

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { z } from "zod";
 import { useTranslation } from "react-i18next";
 import { useUrlParams } from "../hooks/use-url-params.js";
@@ -8,10 +8,15 @@ import { inGuestSignalWindow } from "../utils/guest-signal.js";
 import { arrivalDate, venueDate } from "../utils/service-day.js";
 import { useVenueFormat } from "../hooks/useVenueFormat.js";
 import { Stack, Text, Card, Button, EmptyState, Badge } from "@mattbutlerengineering/rialto";
-import { ApiClientError, type ManageReservationData } from "@mbe/api-client";
+import {
+  ApiClientError,
+  type ManagedReservation,
+  type ManageReservationData,
+} from "@mbe/api-client";
 import { usePublicApiClient } from "../hooks/usePublicApiClient.js";
 import { useDocumentTitle } from "../hooks/useDocumentTitle.js";
 import { useFocusAfter } from "../hooks/useFocusAfter.js";
+import { ErrorRetryBanner } from "../components/ErrorRetryBanner.js";
 import { PageHeader } from "../components/PageHeader.js";
 import { ChangeBookingDialog } from "../components/manage-reservation/ChangeBookingDialog.js";
 import { GroupRecognitionCard } from "../components/manage-reservation/GroupRecognitionCard.js";
@@ -126,8 +131,10 @@ function ManageReservationPageContent() {
   const specialRequestsId = useId();
   const detailsHeadingId = useId();
 
+  const queryClient = useQueryClient();
+  const queryKey = ["manageReservation", token];
   const { data, isLoading, error, refetch } = useQuery({
-    queryKey: ["manageReservation", token],
+    queryKey,
     queryFn: async (): Promise<ManageReservationData> => {
       try {
         return await publicApiClient.reservations.manageReservation(token!);
@@ -228,11 +235,18 @@ function ManageReservationPageContent() {
     lastFocusedActionRef.current = null;
   });
 
+  /** What the server just saved shows whatever the reload after it answers (#14653). */
+  const showSaved = (saved: Partial<ManagedReservation>) =>
+    queryClient.setQueryData<ManageReservationData>(queryKey, (prev) =>
+      prev ? { ...prev, reservation: { ...prev.reservation, ...saved } } : prev
+    );
+
   const handleCancelConfirm = async (reason: string, note: string): Promise<void> => {
     await publicApiClient.reservations.cancelManaged(token!, {
       cancellationReason: reason,
       cancellationNote: withQuotedFeeNote(note, cancellationQuote),
     });
+    showSaved({ status: "CANCELLED" });
     await refetch();
     setShowCancelDialog(false);
     setAnnouncement("cancelled");
@@ -240,7 +254,8 @@ function ManageReservationPageContent() {
     focusAfter({ kind: "pageHeading" });
   };
 
-  const handleChanged = async (): Promise<void> => {
+  const handleChanged = async (changed: ManagedReservation): Promise<void> => {
+    showSaved(changed);
     setShowChangeDialog(false);
     returnFocusTo(changeTriggerRef.current);
     await refetch();
@@ -275,9 +290,10 @@ function ManageReservationPageContent() {
     );
   }
 
-  if (error || !data) {
-    const errorType = error instanceof ManageTokenError ? error.type : "invalid";
-
+  const errorType = error instanceof ManageTokenError ? error.type : "invalid";
+  // A reload that failed in passing leaves the booking, and any open dialog, on screen (#14653).
+  const reloadFailed = Boolean(error) && (errorType === "busy" || errorType === "error");
+  if (!data || (error && !reloadFailed)) {
     if (errorType === "busy") {
       return (
         <main>
@@ -417,6 +433,14 @@ function ManageReservationPageContent() {
           <Stack gap="lg" style={{ maxWidth: 600, width: "100%" }}>
             <WidgetLocalePicker />
             <PageHeader title={venue ? venue.name : t("manageReservation.fallbackTitle")} />
+
+            {reloadFailed && (
+              <ErrorRetryBanner
+                title={t("manageReservation.staleTitle")}
+                error={t("manageReservation.staleBody")}
+                onRetry={() => void refetch()}
+              />
+            )}
 
             {venue && data.venueCancellation && (
               <VenueCancelledCard
@@ -618,7 +642,7 @@ function ManageReservationPageContent() {
               token={token}
               venue={venue}
               reservation={reservation}
-              onChanged={() => void handleChanged()}
+              onChanged={(changed) => void handleChanged(changed)}
               onClose={() => {
                 setShowChangeDialog(false);
                 returnFocusTo(changeTriggerRef.current);

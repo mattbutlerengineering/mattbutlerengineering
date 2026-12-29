@@ -342,6 +342,66 @@ describe("CommandPalette deterministic Tier 0 quick commands (#12945)", () => {
     expect(await screen.findByText(/Marked Ribeye sold out/i)).toBeInTheDocument();
   });
 
+  it("finds a dish typed without its accents (#14666)", async () => {
+    const user = userEvent.setup();
+    const items = [{ id: "i9", name: "Crème brûlée", status: "AVAILABLE", priceCents: 900 }];
+    mockApi.menus.getById.mockResolvedValue({
+      id: "m1",
+      name: "Dinner",
+      status: "ACTIVE",
+      sections: [{ id: "s1", name: "Desserts", items }],
+    });
+    renderPalette();
+
+    await user.type(screen.getByRole("combobox"), "86 creme brulee");
+    await user.click(await screen.findByRole("option", { name: /86 creme brulee/i }));
+
+    await waitFor(() =>
+      expect(mockApi.menus.updateItem).toHaveBeenCalledWith("v1", "m1", "s1", "i9", {
+        status: "SOLD_OUT",
+      })
+    );
+  });
+
+  it("takes the dish typed exactly when another differs only by accents (#14666)", async () => {
+    const user = userEvent.setup();
+    const items = [
+      { id: "i1", name: "Rose", status: "AVAILABLE", priceCents: 900 },
+      { id: "i2", name: "Rosé", status: "AVAILABLE", priceCents: 1200 },
+    ];
+    mockApi.menus.getById.mockResolvedValue({
+      id: "m1",
+      name: "Dinner",
+      status: "ACTIVE",
+      sections: [{ id: "s1", name: "Drinks", items }],
+    });
+    renderPalette();
+
+    await user.type(screen.getByRole("combobox"), "86 rosé");
+    await user.click(await screen.findByRole("option", { name: /86 rosé/i }));
+
+    await waitFor(() =>
+      expect(mockApi.menus.updateItem).toHaveBeenCalledWith("v1", "m1", "s1", "i2", {
+        status: "SOLD_OUT",
+      })
+    );
+  });
+
+  it("finds a table typed without its accents (#14666)", async () => {
+    const user = userEvent.setup();
+    mockApi.tables.list.mockResolvedValue({
+      data: [{ id: "t9", name: "Balcón", tableNumber: null, status: "READY" }],
+    });
+    renderPalette();
+
+    await user.type(screen.getByRole("combobox"), "clean balcon");
+    await user.click(await screen.findByRole("option", { name: /clean balcon/i }));
+
+    await waitFor(() =>
+      expect(mockApi.tables.updateStatus).toHaveBeenCalledWith("t9", "AVAILABLE")
+    );
+  });
+
   it("refuses hidden menu items when running '86 Secret Soup' without mutating and names next step", async () => {
     const user = userEvent.setup();
     renderPalette();

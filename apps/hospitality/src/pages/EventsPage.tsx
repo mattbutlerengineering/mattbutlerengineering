@@ -430,7 +430,8 @@ export function EventsPage() {
           details={failure.raw}
           onRetry={() => void refetch()}
         />
-      ) : isLoading && !data ? (
+      ) : null}
+      {isLoading && !data ? (
         <SkeletonGroup>
           <Skeleton variant="card" width="100%" height={88} />
         </SkeletonGroup>

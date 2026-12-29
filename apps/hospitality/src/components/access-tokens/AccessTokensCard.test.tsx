@@ -89,6 +89,17 @@ describe("AccessTokensCard", () => {
     expect(within(idle).getByText(/Never expires/)).toBeInTheDocument();
   });
 
+  it("says when a token has expired (#14660)", () => {
+    tokensQuery.value = {
+      data: [{ ...claudeToken, expiresAt: "2026-01-15T12:00:00.000Z" }],
+      isLoading: false,
+      error: null,
+    };
+    renderCard();
+    const row = screen.getByRole("listitem", { name: "Claude Desktop" });
+    expect(within(row).getByText(/Expired Jan 15, 2026/)).toBeInTheDocument();
+  });
+
   it("shows the plaintext once with a copy button and a one-time note", async () => {
     const writeText = vi.fn().mockResolvedValue(undefined);
     Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });

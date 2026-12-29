@@ -1004,6 +1004,7 @@ export function createAgentTools(
                     tableId: table.id,
                     previousStatus,
                     newStatus,
+                    writtenAt: updated.updatedAt,
                   }
                 )
               : { table: updated };

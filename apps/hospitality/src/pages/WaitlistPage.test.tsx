@@ -723,6 +723,41 @@ describe("WaitlistPage", () => {
     expect(refetch).toHaveBeenCalled();
   });
 
+  it("keeps the waiting parties on screen when a refresh fails (#14664)", () => {
+    vi.mocked(useWaitlist).mockReturnValue({
+      data: [makeEntry({ guestName: "Maya" })],
+      isLoading: false,
+      error: serverError("GET", "/api/v1/waitlist?venueId=venue-abc"),
+      refetch: vi.fn(),
+    });
+
+    renderPage();
+    expect(screen.getByRole("alert")).toHaveTextContent("Couldn't load the waitlist.");
+    expect(screen.getByText("Maya")).toBeInTheDocument();
+  });
+
+  it("says the tables did not load, not that none fits (#14665)", () => {
+    const refetch = vi.fn();
+    vi.mocked(useWaitlist).mockReturnValue({
+      data: [makeEntry()],
+      isLoading: false,
+      error: null,
+      refetch: vi.fn(),
+    });
+    vi.mocked(useTables).mockReturnValue({
+      data: undefined,
+      isLoading: false,
+      error: serverError("GET", "/api/v1/tables"),
+      refetch,
+    });
+
+    renderPage();
+    expect(screen.queryByText("No tables available")).toBeNull();
+    expect(screen.getByRole("alert")).toHaveTextContent("Couldn't load tables");
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    expect(refetch).toHaveBeenCalled();
+  });
+
   it("mounts one empty polite status region from the first render (S12)", () => {
     vi.mocked(useWaitlist).mockReturnValue({
       data: [makeEntry()],

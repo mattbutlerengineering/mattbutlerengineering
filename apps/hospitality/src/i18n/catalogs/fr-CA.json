@@ -1067,6 +1067,7 @@
     "welcomeNamed": "Bon retour, {{name}}",
     "loadFailed": "Impossible de charger le tableau de bord.",
     "lapsingLoadFailed": "Impossible de charger les clients inactifs.",
+    "depositsLoadFailed": "Impossible de charger les dépôts.",
     "winBackFailed": "Impossible d’envoyer l’invitation de retour.",
     "winBackUnconfirmed": "Impossible de confirmer l’invitation de retour.",
     "winBackUnconfirmedDetail": "Elle a pu atteindre le client, ou non. Si c’est le cas, un nouvel envoi est bloqué pendant une semaine.",
@@ -2343,6 +2344,8 @@
     "expiredDescription": "Les liens de réservation cessent de fonctionner après un certain temps. Communiquez avec le restaurant, qui vous aidera avec votre réservation.",
     "invalidHeading": "Ce lien ne peut pas être utilisé",
     "invalidDescription": "Il a peut-être déjà été utilisé ou copié de façon incomplète. Ouvrez le lien de votre plus récent courriel de confirmation, ou communiquez avec le restaurant.",
+    "staleTitle": "Impossible d’actualiser votre réservation",
+    "staleBody": "Certains détails ci-dessous ne sont peut-être plus à jour. Vérifiez votre connexion et réessayez.",
     "errorHeading": "Une erreur s'est produite",
     "errorDescription": "Nous n'avons pas pu charger votre réservation. Vérifiez votre connexion et réessayez.",
     "fallbackTitle": "Votre réservation",
@@ -2506,6 +2509,7 @@
         "lastUsed": "Dernière utilisation {{date}}",
         "neverUsed": "Jamais utilisé",
         "expires": "Expire le {{date}}",
+        "expired": "Expirée le {{date}}",
         "neverExpires": "Aucune expiration",
         "revoke": "Révoquer",
         "revokeNamed": "Révoquer {{label}}",
@@ -2715,6 +2719,7 @@
     "guestDocumentTitle": "Page introuvable - {{brand}}"
   },
   "chat": {
+    "deleteFailed": "Clavardage non supprimé.",
     "title": "Clavardage",
     "welcome": {
       "title": "Comment puis-je vous aider ce soir?",
@@ -5843,6 +5848,7 @@
       "lastUsed": "Dernière utilisation : {{date}}",
       "neverUsed": "Jamais utilisé",
       "expires": "Expire le {{date}}",
+      "expired": "Expiré le {{date}}",
       "neverExpires": "N'expire jamais",
       "revoke": "Révoquer",
       "revokeNamed": "Révoquer {{name}}",
@@ -6777,6 +6783,7 @@
     "guestSaveFailed": "Impossible d'enregistrer l'invité",
     "regularsUpdateFailed": "Le club des habitués n'a pas été mis à jour",
     "regularsLoadFailed": "Impossible de charger le club des habitués",
+    "tablesLoadFailed": "Impossible de charger les tables",
     "proposalShort": "Moins de places que d'invités",
     "proposalNotEmailed": "Client non avisé",
     "proposalLinkFailed": "Impossible de créer la proposition",

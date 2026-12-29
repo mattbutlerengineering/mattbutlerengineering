@@ -122,6 +122,7 @@ export function prCreate(ctx: RestContext, parsed: ParsedArgs, opts: PrCreateOpt
       body: flag(parsed, "body") ?? "",
       head,
       base,
+      ...(flag(parsed, "draft") ? { draft: true } : {}),
     });
     created = json as { number: number; html_url: string };
   } catch (err) {

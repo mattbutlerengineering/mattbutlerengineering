@@ -1067,6 +1067,7 @@
     "welcomeNamed": "Bienvenido de nuevo, {{name}}",
     "loadFailed": "No se pudo cargar el panel.",
     "lapsingLoadFailed": "No se pudieron cargar los huéspedes inactivos.",
+    "depositsLoadFailed": "No se pudieron cargar los depósitos.",
     "winBackFailed": "No se pudo enviar la invitación para volver.",
     "winBackUnconfirmed": "No se pudo confirmar la invitación para volver.",
     "winBackUnconfirmedDetail": "Puede que haya llegado al huésped, o no. Si llegó, volver a enviarla queda bloqueado por una semana.",
@@ -2343,6 +2344,8 @@
     "expiredDescription": "Los enlaces de reservación dejan de funcionar con el tiempo. Comunícate con el restaurante y te ayudarán con tu reservación.",
     "invalidHeading": "No se puede usar este enlace",
     "invalidDescription": "Puede que ya se haya usado o que se haya copiado incompleto. Abre el enlace de tu correo de confirmación más reciente, o comunícate con el restaurante.",
+    "staleTitle": "No se pudo actualizar tu reservación",
+    "staleBody": "Es posible que algunos datos no estén al día. Revisa tu conexión e inténtalo de nuevo.",
     "errorHeading": "Algo salió mal",
     "errorDescription": "No pudimos cargar tu reservación. Revisa tu conexión e inténtalo de nuevo.",
     "fallbackTitle": "Tu reserva",
@@ -2506,6 +2509,7 @@
         "lastUsed": "Último uso {{date}}",
         "neverUsed": "Sin usar",
         "expires": "Vence {{date}}",
+        "expired": "Venció {{date}}",
         "neverExpires": "Sin vencimiento",
         "revoke": "Revocar",
         "revokeNamed": "Revocar {{label}}",
@@ -2715,6 +2719,7 @@
     "guestDocumentTitle": "Página no encontrada - {{brand}}"
   },
   "chat": {
+    "deleteFailed": "No se eliminó el chat.",
     "title": "Chat",
     "welcome": {
       "title": "¿En qué te ayudo esta noche?",
@@ -5843,6 +5848,7 @@
       "lastUsed": "Último uso: {{date}}",
       "neverUsed": "Nunca usado",
       "expires": "Vence el {{date}}",
+      "expired": "Venció el {{date}}",
       "neverExpires": "No vence",
       "revoke": "Revocar",
       "revokeNamed": "Revocar {{name}}",
@@ -6777,6 +6783,7 @@
     "guestSaveFailed": "No se pudo guardar al huésped",
     "regularsUpdateFailed": "El club de clientes frecuentes no se actualizó",
     "regularsLoadFailed": "No se pudo cargar el club de clientes frecuentes",
+    "tablesLoadFailed": "No se pudieron cargar las mesas",
     "proposalShort": "Menos asientos que invitados",
     "proposalNotEmailed": "Comensal sin correo",
     "proposalLinkFailed": "No se pudo crear la propuesta",

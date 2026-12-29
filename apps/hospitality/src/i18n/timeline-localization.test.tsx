@@ -54,6 +54,7 @@ vi.mock("../hooks/useDashboardStatsQuery.js", () => ({
     stats: STATS,
     isLoading: false,
     error: null,
+    failedReads: [],
     refetch: vi.fn(),
   }),
 }));
