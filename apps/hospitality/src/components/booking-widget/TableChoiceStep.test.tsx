@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from "vitest";
 import { render, screen, fireEvent, within } from "@testing-library/react";
-import type { ComponentPropsWithRef, HTMLAttributes } from "react";
+import type { ComponentPropsWithRef, HTMLAttributes, ReactNode } from "react";
 import { TableChoiceStep } from "./TableChoiceStep.js";
 import type { PublicTableMapTable } from "@mbe/api-client";
 
@@ -13,6 +13,20 @@ vi.mock("@mattbutlerengineering/rialto", () => ({
     children,
     ...props
   }: HTMLAttributes<HTMLElement> & { as?: "span" | "p" }) => <Tag {...props}>{children}</Tag>,
+  Alert: ({
+    children,
+    variant,
+    title,
+  }: {
+    children: ReactNode;
+    variant: string;
+    title?: string;
+  }) => (
+    <div data-testid="alert" data-variant={variant}>
+      {title && <p>{title}</p>}
+      {children}
+    </div>
+  ),
 }));
 
 vi.mock("react-i18next", () => ({
@@ -251,6 +265,25 @@ describe("TableChoiceStep", () => {
       <TableChoiceStep tables={tables} notice="Someone just grabbed that one" onChoose={vi.fn()} />
     );
     expect(screen.getByRole("alert").textContent).toContain("Someone just grabbed that one");
+  });
+
+  it("shows a hold error instead of leaving the guest on a silently-stopped spinner (#14891)", () => {
+    render(
+      <TableChoiceStep
+        tables={tables}
+        notice={null}
+        onChoose={vi.fn()}
+        error="We couldn't hold that table. Please try again."
+      />
+    );
+    const alert = screen.getByTestId("alert");
+    expect(alert).toHaveAttribute("data-variant", "error");
+    expect(alert.textContent).toContain("We couldn't hold that table. Please try again.");
+  });
+
+  it("renders no error alert when error is null", () => {
+    render(<TableChoiceStep tables={tables} notice={null} onChoose={vi.fn()} error={null} />);
+    expect(screen.queryByTestId("alert")).not.toBeInTheDocument();
   });
 });
 

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Button, Text } from "@mattbutlerengineering/rialto";
+import { Alert, Button, Text } from "@mattbutlerengineering/rialto";
 import type { PublicTableMapTable } from "@mbe/api-client";
 import { useVenueFormat, type VenueFormatSource } from "../../hooks/useVenueFormat.js";
 import { TableMap } from "./TableMap";
@@ -14,6 +14,12 @@ export interface TableChoiceStepProps {
   onChoose: (tableId: string | null) => void;
   /** Disables choices while the hold request is in flight. */
   busy?: boolean;
+  /**
+   * The hold request's own failure (e.g. a non-409 error, or a 409 with no
+   * fallback tables left) — distinct from `notice`, which is the lost-race
+   * retry prompt. Null when there is none (#14891).
+   */
+  error?: string | null;
   /** Back to the time list; omitted = no back button. */
   onBack?: () => void;
   /** Venue currency/timezone source for formatting upgrade fees and minimum spends. */
@@ -45,6 +51,7 @@ export function TableChoiceStep({
   busy,
   onBack,
   venue,
+  error,
 }: TableChoiceStepProps) {
   const { t } = useTranslation();
   const { formatMoney } = useVenueFormat(venue);
@@ -123,6 +130,11 @@ export function TableChoiceStep({
         <Text as="p" role="alert" className={styles.notice}>
           {notice}
         </Text>
+      )}
+      {error && (
+        <Alert variant="error" title={t("alertTitle.tableHoldFailed")}>
+          {error}
+        </Alert>
       )}
       <Button className={styles.anyTable} disabled={busy} onClick={() => onChoose(null)}>
         <Text as="span">{t("bookingWidget.tableChoice.anyTable")}</Text>

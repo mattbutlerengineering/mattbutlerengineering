@@ -6818,6 +6818,7 @@
     "memberBooking": "Réservation pour les membres",
     "eventRequestFailed": "Impossible d'envoyer votre demande",
     "bookingConfirmFailed": "Impossible de confirmer votre réservation",
+    "tableHoldFailed": "Impossible de retenir cette table",
     "timesLoadFailed": "Impossible d'obtenir les heures",
     "waitlistJoinFailed": "Impossible de joindre la liste d'attente",
     "guestSaveFailed": "Impossible d'enregistrer l'invité",
