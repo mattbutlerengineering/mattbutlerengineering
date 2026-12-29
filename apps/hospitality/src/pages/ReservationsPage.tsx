@@ -20,6 +20,7 @@ import {
 import { useVenue } from "../contexts/VenueContext.js";
 import { useReservationDisplay } from "../hooks/useReservationDisplay.js";
 import { useTables } from "../hooks/useTables.js";
+import { useLiveAvailability } from "../hooks/useLiveAvailability.js";
 import { useStaffTonight } from "../hooks/useStaffTonight.js";
 import { useCreateReservation } from "../hooks/useReservations.js";
 import { SETTLE_AFTER_RESTORE, useFocusAfter } from "../hooks/useFocusAfter.js";
@@ -150,6 +151,7 @@ export function ReservationsPage() {
   // "Today" is the service running now (00:30 Friday is still Thursday's); the device date only
   // stands in until the venue's config has loaded.
   const tonight = useStaffTonight(selectedVenueId);
+  useLiveAvailability();
   const [deviceToday] = useState(() => deviceDate(new Date()));
   const defaultDate = tonight.serviceDate ?? deviceToday;
   const defaults = useMemo(() => ({ date: defaultDate, status: "all" as const }), [defaultDate]);

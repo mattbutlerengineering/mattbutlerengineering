@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
+import { useLiveAvailability } from "../hooks/useLiveAvailability.js";
 import { identityOf } from "../resource-identity/registry.js";
 import { render, screen, waitFor, fireEvent, within, act } from "@testing-library/react";
 import { MemoryRouter, useLocation, useNavigate } from "react-router";
@@ -26,6 +27,7 @@ const today = "2026-05-14";
 vi.mock("../contexts/VenueContext.js", () => ({ useVenue: vi.fn() }));
 vi.mock("../hooks/useReservationDisplay.js", () => ({ useReservationDisplay: vi.fn() }));
 vi.mock("../hooks/useTables.js", () => ({ useTables: vi.fn() }));
+vi.mock("../hooks/useLiveAvailability.js", () => ({ useLiveAvailability: vi.fn() }));
 vi.mock("../hooks/useStaffTonight.js", () => ({
   useStaffTonight: () => ({
     serviceDate: "2026-05-14",
@@ -364,6 +366,12 @@ describe("ReservationsPage", () => {
         <ReservationsPage />
       </MemoryRouter>
     );
+
+  it("keeps availability live while the page stays open (#14966)", () => {
+    vi.mocked(useLiveAvailability).mockClear();
+    renderPage();
+    expect(useLiveAvailability).toHaveBeenCalled();
+  });
 
   it("lists the running service day after midnight, not the calendar date (#14278)", () => {
     renderPage();
