@@ -59,6 +59,26 @@ describe("CancelReservationDialog", () => {
       expect(await screen.findByText(enUS.guestApiError.network)).toBeDefined();
     });
 
+    it("tells a guest whose booking changed meanwhile to reload, not to pick a time (#14783)", async () => {
+      const onConfirm = vi.fn().mockRejectedValue(
+        new ApiClientError(
+          {
+            type: "about:blank",
+            title: "Conflict",
+            status: 409,
+            detail: "Reservation was already cancelled by a concurrent request",
+          },
+          "POST",
+          "/public/v1/reservations/manage/cancel"
+        )
+      );
+      render(<CancelReservationDialog {...defaultProps} variant="guest" onConfirm={onConfirm} />);
+      fireEvent.click(screen.getByRole("button", { name: "Cancel Reservation" }));
+      expect(
+        await screen.findByText("This booking just changed. Reload the page to see it.")
+      ).toBeDefined();
+    });
+
     it("keeps the failure banner for retry", async () => {
       const onConfirm = vi
         .fn()

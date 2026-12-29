@@ -1,3 +1,4 @@
+import type { TFunction } from "i18next";
 import { useReducer, useCallback, useEffect, useLayoutEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import enUS from "../../i18n/catalogs/en-US.json";
@@ -23,7 +24,7 @@ import type { BookingWidgetApiClient } from "./PaymentStep.js";
 import { clearClaimedHold, loadClaimedHold, saveClaimedHold } from "./claimed-hold-storage.js";
 import type { GuestDetails } from "./GuestDetailsForm.js";
 import { effectiveDepositPolicy, provisionalDepositRequired } from "./effectiveDepositPolicy.js";
-import { describeGuestApiError } from "../../lib/describe-api-error.js";
+import { describeGuestApiError, guestProblemDetail } from "../../lib/describe-api-error.js";
 import { describeOfferRefusal } from "./time-waitlist-refusal.js";
 import { addDays, venueDate } from "../../utils/service-day.js";
 import { resolveTimeZone } from "../../utils/format.js";
@@ -402,16 +403,23 @@ const CLOSURE_REASONS: ReadonlySet<string> = new Set(["closed", "outside_service
 const CLOSED_DATES_LOOKAHEAD_DAYS = 60;
 
 /** The guest message of a gate refusal for a closed time, or null for any other error. */
-function outsideAvailabilityMessage(error: unknown): string | null {
+function outsideAvailabilityMessage(error: unknown, t: TFunction): string | null {
   if (typeof error !== "object" || error === null || !("problemDetails" in error)) return null;
   const problem = (
-    error as { problemDetails: { code?: unknown; reason?: unknown; detail?: unknown } }
+    error as {
+      problemDetails: {
+        code?: unknown;
+        reason?: unknown;
+        detail?: unknown;
+        guestMessage?: unknown;
+      };
+    }
   ).problemDetails;
   if (problem.code !== "outside-availability") return null;
   // Only a closed venue makes "this time just closed" true; a blocked table or
   // a closed booking type is an ordinary refusal and keeps its own message.
   if (!CLOSURE_REASONS.has(String(problem.reason))) return null;
-  return typeof problem.detail === "string" ? problem.detail : "";
+  return guestProblemDetail(problem, t) ?? "";
 }
 
 function reducer(state: BookingFlowState, action: BookingFlowAction): BookingFlowState {
@@ -1865,7 +1873,7 @@ export function useBookingFlow({
           dispatch({ type: "GO_TO_PAYMENT", serverRequiresBaseDeposit: true });
           return;
         }
-        const closure = outsideAvailabilityMessage(err);
+        const closure = outsideAvailabilityMessage(err, i18n.t);
         if (closure === null) {
           dispatch({ type: "CONFIRM_ERROR", error: describeGuestApiError(err, i18n.t).detail });
           return;

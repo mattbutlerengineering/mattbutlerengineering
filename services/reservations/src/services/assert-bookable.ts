@@ -568,6 +568,9 @@ export function gateProblem(rejection: GateRejection): ProblemDetails {
     return createProblemDetails(422, "Outside Availability", detail, "about:blank", undefined, {
       code: rejection.code,
       reason: rejection.reason,
+      // The venue's own words, told apart from our English sentence for a guest reading another
+      // language (#14783).
+      ...(rejection.message ? { guestMessage: rejection.message } : {}),
     });
   }
   if (rejection.code === "date-mismatch") {

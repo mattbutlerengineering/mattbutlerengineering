@@ -1409,6 +1409,10 @@
     "showDetails": "Show details"
   },
   "guestApiError": {
+    "bookingChanged": "This booking just changed. Reload the page to see it.",
+    "contactRequired": "This venue needs an email address or phone number. Check your details, then try again.",
+    "invalidPhone": "Enter a valid phone number.",
+    "timeUnavailable": "This time isn’t available. Choose another time.",
     "network": "We couldn’t connect. Check your internet connection, then try again.",
     "timeout": "That took too long. Try again.",
     "serverError": "Something went wrong on our side. Try again in a moment.",

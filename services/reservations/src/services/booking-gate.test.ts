@@ -490,6 +490,17 @@ describe("judgeBooking staff override", () => {
   });
 });
 
+describe("gateProblem outside-availability (#14783)", () => {
+  it("names the venue's own message apart from the built-in English sentence", () => {
+    const closed = { code: "outside-availability", reason: "closed" } as const;
+    expect(gateProblem({ ...closed, message: "Fermé pour un mariage" })).toMatchObject({
+      detail: "Fermé pour un mariage",
+      guestMessage: "Fermé pour un mariage",
+    });
+    expect(gateProblem(closed)).not.toHaveProperty("guestMessage");
+  });
+});
+
 describe("gateProblem soft-limit", () => {
   it("does not call a refused party too large: it can be under a minimum (#14746)", () => {
     expect(gateProblem({ code: "soft-limit", limits: ["party_size"] }).detail).toBe(

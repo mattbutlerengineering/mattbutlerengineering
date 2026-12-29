@@ -1442,6 +1442,10 @@
     "showDetails": "Afficher les détails"
   },
   "guestApiError": {
+    "bookingChanged": "Cette réservation vient de changer. Rechargez la page pour la voir.",
+    "contactRequired": "Cet établissement demande une adresse courriel ou un numéro de téléphone. Vérifiez vos informations, puis réessayez.",
+    "invalidPhone": "Entrez un numéro de téléphone valide.",
+    "timeUnavailable": "Cette heure n’est pas disponible. Choisissez une autre heure.",
     "network": "Connexion impossible. Vérifiez votre connexion Internet, puis réessayez.",
     "timeout": "L’opération a pris trop de temps. Réessayez.",
     "serverError": "Une erreur s’est produite de notre côté. Réessayez dans un instant.",
