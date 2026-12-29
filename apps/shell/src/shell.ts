@@ -7,8 +7,8 @@ export interface ShellDeps {
   /** Adds a stylesheet and resolves once it applies; the result removes it. */
   setStylesheet(href: string): Promise<() => void>;
   loadTimeoutMs?: number;
-  /** Called when an app did not load, so the next try fetches it afresh. */
-  forget?(app: AppRemote): void;
+  /** A fresh document, the one sure way to fetch a remote that hung. */
+  reload?(): void;
   /** A document load, which is what shows the browser's unsaved-work prompt. */
   leave?(url: string): void;
 }
@@ -99,7 +99,7 @@ export async function startShell(deps: ShellDeps): Promise<() => void> {
     const retry = document.createElement("button");
     retry.type = "button";
     retry.textContent = "Try again";
-    retry.addEventListener("click", () => void show());
+    retry.addEventListener("click", () => (deps.reload ?? (() => window.location.reload()))());
     const link = document.createElement("a");
     link.href = "/";
     link.textContent = "Go to the home page";
@@ -150,7 +150,6 @@ export async function startShell(deps: ShellDeps): Promise<() => void> {
     } catch (error) {
       console.error(`shell: ${app.id} did not load`, error);
       dropStyle();
-      deps.forget?.(app);
       if (mine === sequence) showFailure(app);
       return;
     }

@@ -10,7 +10,7 @@ const registered = new Set<string>();
 const failed = new Set<string>();
 
 async function load<T>(name: string, entry: string): Promise<T> {
-  // `force` drops a failed attempt, so the retry button really refetches.
+  // `force` drops a failed attempt, so entering the app again refetches it.
   if (!registered.has(name) || failed.has(name)) {
     registerRemotes([{ name, entry, type: "module" }], { force: failed.has(name) });
     registered.add(name);
@@ -40,13 +40,9 @@ function setStylesheet(href: string): Promise<() => void> {
   });
 }
 
-const remoteName = (app: AppRemote) => `mbe_${app.id}`;
-
 void startShell({
   setStylesheet,
-  loadApp: (app: AppRemote) => load<AppModule>(remoteName(app), app.entry),
-  // A load the shell gave up on never rejected here, so it is marked from outside.
-  forget: (app: AppRemote) => failed.add(remoteName(app)),
+  loadApp: (app: AppRemote) => load<AppModule>(`mbe_${app.id}`, app.entry),
   loadNav: async () => {
     await setStylesheet(NAV_REMOTE.stylesheet);
     return load<NavModule>("mbe_nav", NAV_REMOTE.entry);

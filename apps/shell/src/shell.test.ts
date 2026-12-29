@@ -126,21 +126,20 @@ describe("shell", () => {
     expect(appRoot().textContent).toBe("app marketing");
   });
 
-  it("offers a retry and visible navigation when an app fails to load", async () => {
+  it("offers a reload and visible navigation when an app fails to load", async () => {
     expectLoggedFailure();
-    const good = deps();
-    const loadApp = vi
-      .fn()
-      .mockRejectedValueOnce(new Error("down"))
-      .mockImplementation(good.all.loadApp);
-    const { all, render } = deps({ loadApp });
+    const reload = vi.fn();
+    const { all, render } = deps({
+      reload,
+      loadApp: vi.fn(async () => Promise.reject(new Error("down"))),
+    });
     stop = await startShell(all);
     expect(appRoot().querySelector('[role="alert"]')).not.toBeNull();
     expect(home().hidden).toBe(false);
     expect(render).toHaveBeenLastCalledWith(expect.objectContaining({ currentPath: "/" }));
+    // Only a document load drops a module the browser is still waiting for.
     appRoot().querySelector("button")!.click();
-    await flush();
-    expect(appRoot().textContent).toBe("app marketing");
+    expect(reload).toHaveBeenCalledTimes(1);
   });
 
   it("drops an app that finishes loading after the visitor moved on", async () => {
@@ -210,18 +209,6 @@ describe("shell", () => {
     expect(window.location.pathname).toBe("/hospitality/floor");
     expect(leave).toHaveBeenCalledWith("/status");
     expect(unmount).not.toHaveBeenCalled();
-  });
-
-  it("forgets a remote that did not answer, so a retry fetches it again", async () => {
-    expectLoggedFailure();
-    const forget = vi.fn();
-    const { all } = deps({
-      forget,
-      loadTimeoutMs: SHORT_TIMEOUT_MS,
-      loadApp: vi.fn(() => new Promise<never>(() => {})),
-    });
-    stop = await startShell(all);
-    expect(forget).toHaveBeenCalledWith(expect.objectContaining({ id: "marketing" }));
   });
 
   it("drops the previous app's styles at once, not when the next app arrives", async () => {
