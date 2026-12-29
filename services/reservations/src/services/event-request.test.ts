@@ -23,7 +23,7 @@ const tx = {
     create: vi.fn(),
   },
   venue: {
-    findUnique: vi.fn(async () => ({ ianaTimezone: "America/New_York" })),
+    findUnique: vi.fn(async () => ({ ianaTimezone: "America/New_York", currencyCode: "USD" })),
   },
 };
 
@@ -241,6 +241,21 @@ describe("eventRequestService.pipeline", () => {
       acceptedRevenueCents: 500_000,
       totalRevenueCents: 1_015_000,
     });
+  });
+
+  it.each([
+    ["JPY", 6_000],
+    ["USD", 600_000],
+    ["KWD", 6_000_000],
+  ])("estimates a budget band in %s minor units", async (currencyCode, expected) => {
+    tx.venue.findUnique.mockResolvedValue({ ianaTimezone: "America/New_York", currencyCode });
+    tx.eventRequest.findMany.mockResolvedValue([
+      { status: "NEW", partySize: 20, budgetBand: "over_5k", proposals: [] },
+    ]);
+
+    const summary = await eventRequestService.pipeline("venue-1");
+
+    expect(summary.newRevenueCents).toBe(expected);
   });
 });
 

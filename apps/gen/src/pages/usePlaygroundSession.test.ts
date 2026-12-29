@@ -828,8 +828,10 @@ describe("usePlaygroundSession", () => {
         isLoading: false,
       };
       const { result } = renderHook(() => usePlaygroundSession());
+      expect(result.current.canRetry).toBe(true);
       act(() => result.current.replay("fr"));
       act(() => result.current.selectHistory("fr"));
+      expect(result.current.canRetry).toBe(false);
       act(() => result.current.retry());
       expect(mockSend).not.toHaveBeenCalled();
     });

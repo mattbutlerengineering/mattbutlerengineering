@@ -3,7 +3,7 @@ import type { Spec } from "@json-render/react";
 
 const mockValidate = vi.fn();
 vi.mock("@mbe/rialto-catalog/catalog", () => ({
-  catalog: { validate: (spec: unknown) => mockValidate(spec) },
+  validateSpec: (spec: unknown) => mockValidate(spec),
 }));
 
 import { readableCatalogMessage, validateSpecAgainstCatalog } from "./validate-spec.js";

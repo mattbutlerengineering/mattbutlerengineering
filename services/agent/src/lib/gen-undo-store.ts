@@ -1,31 +1,21 @@
 import { randomUUID } from "node:crypto";
-import type { TableStatus } from "@mbe/types";
 
 /**
  * Prior state captured right before a reversible non-availability chat write
- * (`update_table_status`, `modify_reservation`), so `POST /api/gen/agent/undo`
+ * (`modify_reservation`), so `POST /api/gen/agent/undo`
  * can restore the exact previous state cleanly inside the undo window (#12940).
  */
-export type UndoSnapshot =
-  | {
-      readonly kind: "table_status";
-      readonly tableId: string;
-      readonly previousStatus: TableStatus;
-      readonly newStatus: TableStatus;
-      /** The table's `updatedAt` after the write: a full turn can end on the same status. */
-      readonly writtenAt?: string | undefined;
-    }
-  | {
-      readonly kind: "modify_reservation";
-      readonly reservationId: string;
-      /** Exact inverse patch for `api.reservations.update(reservationId, previous)`. */
-      readonly previous: Readonly<Record<string, unknown>>;
-      /**
-       * The booking's status after the write, and what it left in the fields of `previous`;
-       * anything else there now is a newer change.
-       */
-      readonly written: Readonly<Record<string, unknown>>;
-    };
+export type UndoSnapshot = {
+  readonly kind: "modify_reservation";
+  readonly reservationId: string;
+  /** Exact inverse patch for `api.reservations.update(reservationId, previous)`. */
+  readonly previous: Readonly<Record<string, unknown>>;
+  /**
+   * The booking's status after the write, and what it left in the fields of `previous`;
+   * anything else there now is a newer change.
+   */
+  readonly written: Readonly<Record<string, unknown>>;
+};
 
 export interface UndoTokenRecord {
   readonly token: string;

@@ -98,6 +98,26 @@ export const enUS: BookingCatalog = {
     `${name ?? "Guest"}, table open at ${venue} ${date} ${time}. Claim in 30 min: ${url}`,
     `${venue} ${date} ${time}: ${url}`,
   ],
+  event: {
+    subject: {
+      proposal: (venue) => `Your event proposal from ${venue}`,
+      confirmation: (venue) => `Your event at ${venue} is confirmed`,
+      reminder: (venue) => `Reminder: your event at ${venue}`,
+      declined: (venue) => `Your event request at ${venue}`,
+    },
+    hello: (name) => `Hi ${name},`,
+    proposal: (f) =>
+      `${f.venue} has put together a proposal for your party of ${f.party} on ${f.date}.`,
+    proposalLink: "View and answer your proposal",
+    proposalLinkNote: "The link works for 14 days and is only for you.",
+    confirmation: (f) =>
+      `Your event at ${f.venue} is confirmed for a party of ${f.party} on ${f.date}${f.time ? ` at ${f.time}` : ""}.`,
+    deposit: (amount) => `We received your ${amount} deposit.`,
+    reminder: (f) =>
+      `${f.venue} is expecting your party of ${f.party} on ${f.date}${f.time ? ` at ${f.time}` : ""}.`,
+    declined: (f) => `${f.venue} can't host your party of ${f.party} on ${f.date}.`,
+    toChange: (venue) => `To change anything, contact ${venue}.`,
+  },
   slotAlert: {
     subject: (venue) => `A table just opened at ${venue}`,
     hello: (name) => `Hi ${name},`,

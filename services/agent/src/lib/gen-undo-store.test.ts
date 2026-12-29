@@ -4,10 +4,10 @@ import { createMemoryUndoTokenStore, type UndoTokenStore } from "./gen-undo-stor
 const NOW = Date.parse("2026-12-26T12:00:00.000Z");
 
 const snapshot = {
-  kind: "table_status" as const,
-  tableId: "t1",
-  previousStatus: "AVAILABLE" as const,
-  newStatus: "OCCUPIED" as const,
+  kind: "modify_reservation" as const,
+  reservationId: "r1",
+  previous: { partySize: 2 },
+  written: { partySize: 4 },
 };
 
 const put = (store: UndoTokenStore, overrides: { expiresAt?: string } = {}) =>

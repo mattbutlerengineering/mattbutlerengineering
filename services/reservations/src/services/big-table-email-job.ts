@@ -1,4 +1,5 @@
 import { UnrecoverableError } from "bullmq";
+import { resolveGuestNoticeLocale } from "@mbe/types";
 import type { Prisma } from "../generated/prisma/index.js";
 import type { BigTableEmailPayload, JOB_TYPES } from "../jobs/job-types.js";
 import {
@@ -42,6 +43,7 @@ type RequestRow = {
   guestEmail: string;
   partySize: number;
   requestedDate: Date;
+  locale: string;
 };
 
 type VenueRow = { name: string; ianaTimezone: string; currencyCode: string; settings: unknown };
@@ -52,6 +54,7 @@ function detailsOf(request: RequestRow, venue: VenueRow): EventDetails {
     guestName: request.guestName,
     partySize: request.partySize,
     requestedDate: request.requestedDate.toISOString().slice(0, 10),
+    locale: request.locale,
   };
 }
 
@@ -62,9 +65,12 @@ const ownerAddress = (venue: VenueRow): string | null => {
 };
 
 /** `cents` are the currency's minor units, so yen are whole yen. */
-const money = (cents: number, currency: string): string | null => {
+const money = (cents: number, currency: string, locale: string): string | null => {
   if (cents <= 0) return null;
-  const format = new Intl.NumberFormat("en-US", { style: "currency", currency });
+  const format = new Intl.NumberFormat(resolveGuestNoticeLocale(locale), {
+    style: "currency",
+    currency,
+  });
   return format.format(cents / 10 ** (format.resolvedOptions().maximumFractionDigits ?? 2));
 };
 
@@ -135,9 +141,9 @@ async function compose({
     return confirmationEmail(proposal.request.guestEmail, {
       ...details,
       requestedDate: start?.date ?? details.requestedDate,
-      startTime: start?.display ?? null,
+      startTime: start?.time ?? null,
       venueAddress: venueAddressLine(venue.settings),
-      deposit: money(proposal.depositCents, venue.currencyCode),
+      deposit: money(proposal.depositCents, venue.currencyCode, proposal.request.locale),
     });
   });
 }
@@ -199,7 +205,7 @@ export function createBigTableEmailJobs(mailer: BigTableMailer): BigTableEmailJo
         ...eventReminderEmail(guestEmail, {
           ...details,
           requestedDate: start.date,
-          startTime: start.display,
+          startTime: start.time,
           venueAddress: venueAddressLine(found.venue.settings),
         }),
         idempotencyKey: `big-table_reminder_${kind}_${id}_${reservation.startTime}`,

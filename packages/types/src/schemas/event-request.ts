@@ -100,6 +100,8 @@ export const EventRequestBodySchema = z
     occasion: z.string().max(100).optional(),
     budgetBand: z.enum(EVENT_REQUEST_BUDGET_BANDS).optional(),
     notes: z.string().max(2000).optional(),
+    /** The booking widget's locale tag; stored as the language of the guest's later notices. Unsupported tags read as en-US. */
+    locale: z.string().max(35).optional(),
   })
   .superRefine(validateEventTimeWindow);
 

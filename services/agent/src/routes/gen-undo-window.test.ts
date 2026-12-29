@@ -22,7 +22,6 @@ const UNDOABLE_TOOLS = [
   "resume_online_booking",
   "pause_tables",
   "resume_tables",
-  "update_table_status",
   "modify_reservation",
 ];
 
@@ -51,7 +50,7 @@ const change = (over: object = {}) => ({
 });
 
 describe("undo classification", () => {
-  it("covers the availability writes plus update_table_status and modify_reservation", () => {
+  it("covers the availability writes plus modify_reservation", () => {
     expect([...UNDOABLE_WRITE_TOOLS].sort()).toEqual([...UNDOABLE_TOOLS].sort());
   });
 
@@ -192,16 +191,16 @@ describe("undoWindowOpen", () => {
 });
 
 describe("snapshot-backed undo tokens (#12940)", () => {
-  it("stores a token for update_table_status and strips the internal snapshot symbol", async () => {
+  it("stores a token for modify_reservation and strips the internal snapshot symbol", async () => {
     const undoStore = createMemoryUndoTokenStore();
     const withSnap = withUndoSnapshot(saved, {
-      kind: "table_status",
-      tableId: "t1",
-      previousStatus: "OCCUPIED",
-      newStatus: "DIRTY",
+      kind: "modify_reservation",
+      reservationId: "r1",
+      previous: { partySize: 2 },
+      written: { partySize: 4 },
     });
     const result = await withUndoReport(
-      "update_table_status",
+      "modify_reservation",
       withSnap,
       { ...source([]), undoStore },
       NOW
@@ -217,10 +216,10 @@ describe("snapshot-backed undo tokens (#12940)", () => {
     expect(Object.getOwnPropertySymbols(result)).toEqual([]);
     const token = (result as { undo: { changeId: string } }).undo.changeId;
     expect(undoStore.get(token)?.snapshot).toEqual({
-      kind: "table_status",
-      tableId: "t1",
-      previousStatus: "OCCUPIED",
-      newStatus: "DIRTY",
+      kind: "modify_reservation",
+      reservationId: "r1",
+      previous: { partySize: 2 },
+      written: { partySize: 4 },
     });
   });
 

@@ -1,4 +1,5 @@
 import type { FastifyBaseLogger } from "fastify";
+import { localDateTimeOf, serviceDayInstant } from "@mbe/availability";
 import type { Guest, LapsingGuest, VenueSettings } from "@mbe/types";
 import type { Prisma, PrismaClient } from "../generated/prisma/index.js";
 import type { NotificationDispatcher } from "../notifications/index.js";
@@ -24,6 +25,18 @@ const DEFAULT_INTERVAL_MS = DAY_MS;
 /** Safety cap on automatic win-back dispatches per venue per scan cycle (#12879). */
 const DEFAULT_MAX_AUTO_WIN_BACK_PER_RUN = 25;
 
+/** Automatic messages go out from 9 AM until 8 PM, by the venue's clock (#14910). */
+const SEND_FROM_MINUTE = 9 * 60;
+const SEND_UNTIL_MINUTE = 20 * 60;
+
+/** When sending may begin: undefined while it may already, else the next 9 AM at the venue. */
+function nextSendTime(now: Date, timeZone: string): Date | undefined {
+  const { date, minute } = localDateTimeOf(now, timeZone);
+  if (minute >= SEND_FROM_MINUTE && minute < SEND_UNTIL_MINUTE) return undefined;
+  const opens = minute < SEND_FROM_MINUTE ? SEND_FROM_MINUTE : SEND_FROM_MINUTE + 24 * 60;
+  return serviceDayInstant(date, opens, timeZone) ?? new Date(now.getTime() + DAY_MS / 2);
+}
+
 export interface AutoWinBackRunSummary {
   enabled: boolean;
   sent: number;
@@ -31,6 +44,8 @@ export interface AutoWinBackRunSummary {
   cooldown: number;
   failed: number;
   unavailable: number;
+  /** Set when nothing was sent because it is night at the venue: when to try again. */
+  resumeAt?: Date;
 }
 
 /** Config using injected prisma client — qualification query lives here. */
@@ -141,8 +156,8 @@ async function notYetMessaged(
  * - Runs every DB read/write inside short venue-scoped transactions (`inVenueTransaction`)
  *   so RLS holds without ever holding a DB transaction open across outbound email/SMS calls.
  * - Enforces guest opt-outs (`unsubscribed`, `transactional_only`), the 7-day per-guest
- *   cooldown (`claimWinBack`), one message per lapse (`notYetMessaged`), and a per-run rate
- *   cap (`maxPerRun`).
+ *   cooldown (`claimWinBack`), daytime at the venue (`nextSendTime`), one message per lapse
+ *   (`notYetMessaged`), and a per-run rate cap (`maxPerRun`).
  */
 export async function dispatchAutoWinBacksForVenue(
   prisma: PrismaClient,
@@ -171,12 +186,14 @@ export async function dispatchAutoWinBacksForVenue(
   const loaded = await inVenueTransaction(prisma, venueId, async (tx) => {
     const venue = await tx.venue.findUnique({
       where: { id: venueId },
-      select: { name: true, slug: true, settings: true },
+      select: { name: true, slug: true, settings: true, ianaTimezone: true },
     });
     const settings = (venue?.settings ?? null) as VenueSettings | null;
     if (!venue || settings?.autoWinBackEnabled !== true) {
       return null;
     }
+    const resumeAt = nextSendTime(now(), venue.ianaTimezone);
+    if (resumeAt) return { resumeAt };
     const candidateIds = await notYetMessaged(tx, venueId, lapsing, now());
     if (candidateIds.length === 0) return { venue, candidateIds, guests: [] };
     const guests = await tx.guest.findMany({
@@ -208,6 +225,7 @@ export async function dispatchAutoWinBacksForVenue(
 
   if (!loaded) return summary;
   summary.enabled = true;
+  if ("resumeAt" in loaded) return { ...summary, resumeAt: loaded.resumeAt };
 
   const baseDeps: WinBackDeps = {
     claim: (vid, gid, now) =>
@@ -321,7 +339,8 @@ export async function getAllVenueIds(prisma: PrismaClient): Promise<string[]> {
 
 function buildPrismaCallbacks(
   config: LapsedGuestMonitorPrismaConfig,
-  getLog: () => FastifyBaseLogger | undefined
+  getLog: () => FastifyBaseLogger | undefined,
+  scanVenueAt: (venueId: string, at: Date) => void
 ): Pick<LapsedGuestMonitorCallbackConfig, "getVenueIds" | "runScan"> {
   const { prisma, emitLapsingGuests, notificationPort, maxAutoWinBackPerRun, winBackDeps } = config;
   return {
@@ -341,6 +360,7 @@ function buildPrismaCallbacks(
           log,
           { maxPerRun: maxAutoWinBackPerRun, winBackDeps }
         );
+        if (result.resumeAt) scanVenueAt(venueId, result.resumeAt);
         if (result.enabled && result.sent > 0) {
           log?.info(
             {
@@ -362,10 +382,30 @@ function buildPrismaCallbacks(
 export function createLapsedGuestMonitor(config: LapsedGuestMonitorConfig): LapsedGuestMonitor {
   const { startupDelayMs = DEFAULT_STARTUP_DELAY_MS, intervalMs = DEFAULT_INTERVAL_MS } = config;
   let activeLog: FastifyBaseLogger | undefined;
+  let stopped = false;
+  /** Venues where it was night at their last scan, to be scanned again when their day begins. */
+  const morningScans = new Map<string, ReturnType<typeof setTimeout>>();
 
   const { getVenueIds, runScan } = isPrismaConfig(config)
-    ? buildPrismaCallbacks(config, () => activeLog)
+    ? buildPrismaCallbacks(config, () => activeLog, scanVenueAt)
     : config;
+
+  function scanVenueAt(venueId: string, at: Date): void {
+    if (stopped) return;
+    clearTimeout(morningScans.get(venueId));
+    morningScans.set(
+      venueId,
+      setTimeout(
+        () => {
+          morningScans.delete(venueId);
+          runScan(venueId).catch((err: unknown) => {
+            activeLog?.error({ venueId, err }, "lapsed guest scan: venue error");
+          });
+        },
+        Math.max(0, at.getTime() - Date.now())
+      )
+    );
+  }
 
   let timeoutHandle: ReturnType<typeof setTimeout> | null = null;
   let intervalHandle: ReturnType<typeof setInterval> | null = null;
@@ -375,6 +415,7 @@ export function createLapsedGuestMonitor(config: LapsedGuestMonitorConfig): Laps
     start(log: FastifyBaseLogger): void {
       if (timeoutHandle !== null || intervalHandle !== null) return;
       activeLog = log;
+      stopped = false;
       const scan = async () => {
         if (inFlight) return;
         inFlight = true;
@@ -406,6 +447,9 @@ export function createLapsedGuestMonitor(config: LapsedGuestMonitorConfig): Laps
     },
 
     stop(): void {
+      stopped = true;
+      for (const handle of morningScans.values()) clearTimeout(handle);
+      morningScans.clear();
       if (timeoutHandle !== null) {
         clearTimeout(timeoutHandle);
         timeoutHandle = null;

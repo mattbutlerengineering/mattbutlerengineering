@@ -108,6 +108,27 @@ export const frCA: BookingCatalog = {
       `${venue}, ${date} à ${time} : ${url}`,
     ];
   },
+  event: {
+    subject: {
+      proposal: (venue) => `Votre proposition d'événement de ${venue}`,
+      confirmation: (venue) => `Votre événement chez ${venue} est confirmé`,
+      reminder: (venue) => `Rappel : votre événement chez ${venue}`,
+      declined: (venue) => `Votre demande d'événement chez ${venue}`,
+    },
+    hello: (name) => `Bonjour ${name},`,
+    proposal: (f) =>
+      `${f.venue} a préparé une proposition pour votre groupe de ${people(f.party)} le ${f.date}.`,
+    proposalLink: "Voir la proposition et y répondre",
+    proposalLinkNote: "Le lien fonctionne pendant 14 jours et vous est réservé.",
+    confirmation: (f) =>
+      `Votre événement chez ${f.venue} est confirmé pour ${people(f.party)} : ${f.date}${f.time ? ` à ${f.time}` : ""}.`,
+    deposit: (amount) => `Nous avons reçu votre dépôt de ${amount}.`,
+    reminder: (f) =>
+      `${f.venue} attend votre groupe de ${people(f.party)} : ${f.date}${f.time ? ` à ${f.time}` : ""}.`,
+    declined: (f) =>
+      `${f.venue} ne peut pas recevoir votre groupe de ${people(f.party)} le ${f.date}.`,
+    toChange: (venue) => `Pour modifier quoi que ce soit, communiquez avec ${venue}.`,
+  },
   slotAlert: {
     subject: (venue) => `Une table vient de se libérer chez ${venue}`,
     hello: (name) => `Bonjour ${name},`,
