@@ -570,16 +570,30 @@ export function createTimeWaitlistService(deps: TimeWaitlistServiceDeps) {
     venueId: string,
     serviceDate: string,
     requestedTime: string,
-    now: Date = new Date(),
-    /** Someone just told the table is gone: they are not offered it again in the same breath. */
-    exceptEntryId?: string
+    now: Date = new Date()
   ): Promise<{ offered: TimeWaitlistEntryRecord | null }> {
     const freed = parseRequestedTimeMinute(requestedTime);
     if (freed === null) return { offered: null };
+    return offerFirstWaiting(venueId, serviceDate, () => (minute) => minute === freed, now);
+  }
+
+  /**
+   * Passes on an offer that came to nothing. The booking whose table it was can have opened other
+   * times too (#14417), and nobody else looks at those again: so it checks everyone waiting for a
+   * time within {@link LONG_VISIT_MIN} of the offered one (#14893). The pipeline decides.
+   */
+  async function passOnOffer(
+    { venueId, serviceDate, requestedTime }: TimeWaitlistEntryRecord,
+    now: Date,
+    /** Someone just told the table is gone: they are not offered it again in the same breath. */
+    exceptEntryId?: string
+  ): Promise<{ offered: TimeWaitlistEntryRecord | null }> {
+    const offeredMinute = parseRequestedTimeMinute(requestedTime);
+    if (offeredMinute === null) return { offered: null };
     return offerFirstWaiting(
       venueId,
       serviceDate,
-      () => (minute) => minute === freed,
+      () => (minute) => Math.abs(minute - offeredMinute) < LONG_VISIT_MIN,
       now,
       exceptEntryId
     );
@@ -655,12 +669,7 @@ export function createTimeWaitlistService(deps: TimeWaitlistServiceDeps) {
     const expired = await store.markExpired(entryId);
     if (!expired) return { expired: null, offered: null };
 
-    const { offered } = await processFreedTime(
-      venueId,
-      expired.serviceDate,
-      expired.requestedTime,
-      now
-    );
+    const { offered } = await passOnOffer(expired, now);
     return { expired, offered };
   }
 
@@ -709,12 +718,7 @@ export function createTimeWaitlistService(deps: TimeWaitlistServiceDeps) {
     if (!cancelled) return null;
 
     if (cancelled.previousStatus === "OFFERED") {
-      await processFreedTime(
-        venueId,
-        cancelled.entry.serviceDate,
-        cancelled.entry.requestedTime,
-        now
-      );
+      await passOnOffer(cancelled.entry, now);
     }
 
     return cancelled.entry;
@@ -749,13 +753,13 @@ export function createTimeWaitlistService(deps: TimeWaitlistServiceDeps) {
     }
 
     /**
-     * The guest goes back to their place in line, and a later guest who still fits is offered the
-     * time now, not when this offer would have run out.
+     * The guest goes back to their place in line, and a later guest who still fits is offered
+     * their time now, not when this offer would have run out.
      */
     const tableGone = async (code?: ReasonCode): Promise<ClaimTimeWaitlistResult> => {
       const keptPlace = await store.returnToLine(entry.id, claimToken);
       if (keptPlace) {
-        await processFreedTime(venueId, entry.serviceDate, entry.requestedTime, now, entry.id);
+        await passOnOffer(entry, now, entry.id);
       }
       return { ok: false, reason: "no_longer_available", ...(code ? { code } : {}), keptPlace };
     };
