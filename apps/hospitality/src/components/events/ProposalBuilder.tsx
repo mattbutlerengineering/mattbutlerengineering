@@ -8,7 +8,7 @@ import type {
   EventProposalSummary,
   EventRequestSummary,
 } from "@mbe/types/schemas";
-import { eventEndMinute } from "@mbe/types/schemas";
+import { eventEndMinute, resolveEventTimePair } from "@mbe/types/schemas";
 import { useSaveEventProposal, useSendEventProposal } from "../../hooks/useEventRequests.js";
 import { useFloorPlans } from "../../hooks/useFloorPlans.js";
 import { useTables } from "../../hooks/useTables.js";
@@ -51,10 +51,9 @@ export function ProposalBuilder({
   const send = useSendEventProposal();
 
   const [pickedRaw, setPicked] = useState<readonly string[]>(() => initialProposal?.tableIds ?? []);
-  const [startTime, setStartTime] = useState(
-    () => initialProposal?.startTime ?? request.startTime ?? ""
-  );
-  const [endTime, setEndTime] = useState(() => initialProposal?.endTime ?? request.endTime ?? "");
+  const [prefill] = useState(() => resolveEventTimePair(initialProposal ?? {}, request));
+  const [startTime, setStartTime] = useState(prefill.startTime ?? "");
+  const [endTime, setEndTime] = useState(prefill.endTime ?? "");
   const [price, setPrice] = useState(() =>
     centsToAmount(initialProposal?.pricePerHeadCents, currency)
   );
