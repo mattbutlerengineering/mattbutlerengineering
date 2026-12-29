@@ -28,6 +28,8 @@ import { bookSlot, type SlotConflict } from "./book-slot.js";
 import { toReservation, toTable } from "./serializers.js";
 import { transitionReservation, ReservationTransitionError } from "./reservation-state-machine.js";
 import { guestService } from "./guest.js";
+import { resolveGuestLink } from "./guest-link.js";
+import { latestBookingLocale } from "./win-back-store.js";
 import { bookingNameMatch } from "./guest-search-text.js";
 import { TableTransitionError, transitionTable } from "./table-state-machine.js";
 import { recordTableEvent, staffTableActor, SYSTEM_TABLE_ACTOR } from "./table-events.js";
@@ -476,6 +478,10 @@ export const reservationService = {
       selectedTableIds = resolvedCombo.tableIds;
     }
 
+    // Staff do not pick a language: a guest who has booked here keeps theirs (#14807).
+    const locale =
+      venueId && data.guestId ? await latestBookingLocale(venueId, data.guestId) : undefined;
+
     if (venueId) {
       // Fetch venue settings + conflict slices once, then evaluate the single
       // canonical booking invariant (party fit + conflict) through assertBookable —
@@ -539,6 +545,7 @@ export const reservationService = {
             userId: userId ?? null,
             venueId: data.venueId ?? null,
             source: data.source ?? "staff",
+            ...(locale ? { locale } : {}),
             ...overrideColumns(data.override, gated.overrideLimits),
           },
           include: {
@@ -1078,6 +1085,22 @@ export const reservationService = {
     // to prevent TOCTOU races). Fetch the conflict slices once and use the
     // canonical assertBookable predicate (conflict + pacing in one call).
     const venue = await prisma.venue.findUnique({ where: { id: data.venueId } });
+    const waiting = data.waitlistEntryId
+      ? await prisma.waitlistEntry.findFirst({
+          where: { id: data.waitlistEntryId, venueId: data.venueId },
+          select: { guestPhone: true, guestEmail: true, locale: true },
+        })
+      : null;
+    // As a web or staff booking does: a contact that matches a profile joins it (#14803).
+    const link =
+      waiting && !data.guestId
+        ? await resolveGuestLink({
+            venueId: data.venueId,
+            guestPhone: waiting.guestPhone,
+            guestEmail: waiting.guestEmail,
+          })
+        : null;
+    const guestId = data.guestId ?? (link?.ok ? link.guestId : null);
 
     // Date only (no time component): the venue's service day, not the UTC date (#5096), and
     // after midnight still the day that opened (#14239).
@@ -1136,7 +1159,8 @@ export const reservationService = {
             guestName: data.guestName ?? "Walk-in",
             guestEmail: null,
             guestPhone: null,
-            guestId: data.guestId ?? null,
+            guestId,
+            ...(waiting ? { locale: waiting.locale } : {}),
             userId: userId ?? null,
             venueId: data.venueId ?? null,
             source: "staff",

@@ -1,7 +1,10 @@
+import type { Page } from "@playwright/test";
 import { test, expect } from "./fixtures.js";
 import { DB_NAME } from "../src/lib/offline-cache.js";
 import { SERVER_ERROR_BODY } from "./problem-details.js";
 // Screenshots saved to e2e/screenshots/{spec}-{state}.png on test run
+
+const statusFilter = (page: Page) => page.getByRole("combobox", { name: "Filter by status" });
 
 const KPI_LABELS = ["Total", "Confirmed", "Pending", "Cancelled"] as const;
 
@@ -24,13 +27,19 @@ test.describe("CF-6: Reservations page with filtering", () => {
     await mockedPage.screenshot({ path: "e2e/screenshots/reservations-list.png", fullPage: true });
   });
 
-  test("displays status filter segments and search input", async ({ mockedPage }) => {
+  test("offers every status in the filter, and shows the search input", async ({ mockedPage }) => {
     await mockedPage.goto("reservations");
 
-    await expect(mockedPage.getByRole("radio", { name: "All" })).toBeVisible();
-    await expect(mockedPage.getByRole("radio", { name: "Confirmed" })).toBeVisible();
-    await expect(mockedPage.getByRole("radio", { name: "Pending" })).toBeVisible();
-    await expect(mockedPage.getByRole("radio", { name: "Cancelled" })).toBeVisible();
+    await statusFilter(mockedPage).click();
+    await expect(mockedPage.getByRole("option")).toHaveText([
+      "All statuses",
+      "Confirmed",
+      "Pending",
+      "Cancelled",
+      "No-show",
+      "Completed",
+    ]);
+    await mockedPage.keyboard.press("Escape");
 
     const searchInput = mockedPage.getByPlaceholder("Name, email or phone...");
     await expect(searchInput).toBeVisible();
@@ -43,7 +52,8 @@ test.describe("CF-6: Reservations page with filtering", () => {
   test("status filter updates list when Confirmed is selected", async ({ mockedPage }) => {
     await mockedPage.goto("reservations");
 
-    await mockedPage.getByRole("radio", { name: "Confirmed" }).click();
+    await statusFilter(mockedPage).click();
+    await mockedPage.getByRole("option", { name: "Confirmed", exact: true }).click();
 
     await expect(mockedPage).toHaveURL(/status=CONFIRMED/);
   });
@@ -65,7 +75,8 @@ test.describe("CF-6: Reservations page with filtering", () => {
   test("All filter clears status selection", async ({ mockedPage }) => {
     await mockedPage.goto("reservations?status=CONFIRMED");
 
-    await mockedPage.getByRole("radio", { name: "All" }).click();
+    await statusFilter(mockedPage).click();
+    await mockedPage.getByRole("option", { name: "All statuses" }).click();
 
     await expect(mockedPage).not.toHaveURL(/status=CONFIRMED/);
   });
@@ -146,6 +157,16 @@ test.describe("CF-6: Reservations page with filtering", () => {
 // #10060: hosts work from phones during service; at 375px the list is cards, not a table that
 // scrolls sideways (it measured 933px of content in a 293px area).
 test.describe("Reservations on a phone (375px)", () => {
+  test("a link to a filter opens with that filter named on screen (#14801)", async ({
+    mockedPage,
+  }) => {
+    await mockedPage.setViewportSize({ width: 375, height: 812 });
+    await mockedPage.goto("reservations?status=COMPLETED");
+
+    await expect(statusFilter(mockedPage)).toHaveText("Completed");
+    await expect(statusFilter(mockedPage)).toBeInViewport({ ratio: 1 });
+  });
+
   test("each reservation is a card with party, table, status and a 44px View; nothing scrolls sideways", async ({
     mockedPage,
   }) => {

@@ -1102,7 +1102,7 @@ recovery: Draft and record a Recovery Desk reply to a guest complaint, with an o
     ],
   },
   {
-    "description": "Find reservations by guest name and/or date",
+    "description": "Find reservations by guest name, date or both (at least one)",
     "inputSchema": {
       "$schema": "http://json-schema.org/draft-07/schema#",
       "additionalProperties": false,

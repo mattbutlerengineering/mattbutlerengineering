@@ -100,8 +100,8 @@
   min-inline-size: min(100%, 17rem);
 }
 
-/* The compact button keeps a 44px target on touch and phone/tablet widths, like the
-   SegmentedControl beside it (a fine-pointer browser resized narrow gets no coarse match). */
+/* The compact button keeps a 44px target on touch and phone/tablet widths (a fine-pointer browser
+   resized narrow gets no coarse match). */
 @media (pointer: coarse), (max-width: 1024px) {
   .newReservation {
     min-block-size: 44px;

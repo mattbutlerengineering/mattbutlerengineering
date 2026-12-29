@@ -27,7 +27,8 @@ export const useUpdateTableStatus = createMutationHook<
   { tableId: string; status: TableStatus },
   Table
 >({
-  invalidateKeys: [TABLES_QUERY_KEY],
+  // Clearing a table also completes the booking that sat there.
+  invalidateKeys: [TABLES_QUERY_KEY, RESERVATIONS_QUERY_KEY],
   // Another host moved the table on, perhaps by seating a booking there.
   conflictKeys: [TABLES_QUERY_KEY, RESERVATIONS_QUERY_KEY],
   mutationFn: (api, { tableId, status }) => api.tables.updateStatus(tableId, status),
