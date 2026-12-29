@@ -650,7 +650,16 @@ export function usePlaygroundSession(options?: UsePlaygroundSessionOptions): Pla
   const handleDeleteSpec = useCallback(
     (id: string) => {
       void deleteSpec(id);
-      if (activeId === id) setActiveId(null);
+      if (activeId === id) {
+        setActiveId(null);
+        // Nothing is running that could still own the preview, so drop what a
+        // finished node refine left behind (the streamed subtree, its pin);
+        // otherwise the preview falls back to a bare subtree (#14786).
+        if (!isStreaming && !nodeRefineRef.current) {
+          clear();
+          setPinnedSpec(null);
+        }
+      }
       // A row picked mid-stream is also held; release it, or Share keeps
       // offering a link to the deleted spec.
       if (heldIdRef.current === id) {
@@ -660,7 +669,7 @@ export function usePlaygroundSession(options?: UsePlaygroundSessionOptions): Pla
         if (nodeRefineRef.current) setPinnedSpec(nodeRefineRef.current.base);
       }
     },
-    [deleteSpec, activeId]
+    [deleteSpec, activeId, isStreaming, clear]
   );
 
   return {
