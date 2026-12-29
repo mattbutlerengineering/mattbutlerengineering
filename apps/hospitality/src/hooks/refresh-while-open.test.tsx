@@ -13,6 +13,7 @@ vi.mock("./useApiClient.js", () => ({
       get: read,
       listProposals: read,
     },
+    menus: { list: read, getById: read },
     preServiceNudges: { get: read },
     reservations: { getAutopilotProposals: read },
   }),
@@ -26,6 +27,7 @@ import {
   useEventRequestNewCount,
   useEventRequests,
 } from "./useEventRequests.js";
+import { useMenu, useMenus } from "./useMenus.js";
 import { usePreServiceNudges } from "./usePreServiceNudges.js";
 
 const MINUTE = 60_000;
@@ -54,6 +56,9 @@ describe("reads no live event covers (#14970)", () => {
       1,
       [{ id: "p-1" }],
     ],
+    // A colleague may mark a dish sold out, or publish a menu.
+    ["the menus", () => useMenus({ venueId: "v-1" }), 1, [{ id: "m-1" }]],
+    ["one menu", () => useMenu({ venueId: "v-1", menuId: "m-1" }), 1, { id: "m-1", sections: [] }],
     ["the event totals", () => useEventPipeline({ venueId: "v-1" }), 5, { newCount: 1 }],
     [
       "the pre-service prompts",
