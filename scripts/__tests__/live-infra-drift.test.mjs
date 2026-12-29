@@ -277,7 +277,7 @@ function makeMatchingCloudflareState() {
         name: "RATE_LIMIT_API",
         type: "ratelimit",
         namespace_id: "1003",
-        simple: { limit: 1000, period: 60 },
+        simple: { limit: 100, period: 60 },
       },
       {
         name: "RATE_LIMIT_PUBLIC",
