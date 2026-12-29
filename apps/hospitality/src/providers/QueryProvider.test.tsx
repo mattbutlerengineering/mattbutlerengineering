@@ -1,6 +1,7 @@
 import { afterEach, describe, it, expect, vi } from "vitest";
 import { act, fireEvent, render, screen } from "@testing-library/react";
-import { onlineManager, useMutation, useQueryClient } from "@tanstack/react-query";
+import { onlineManager, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { ApiClientError } from "@mbe/api-client";
 import { QueryProvider } from "./QueryProvider.js";
 
 function TestConsumer() {
@@ -38,6 +39,51 @@ describe("a save with no connection (#14694)", () => {
   });
 });
 
+function Read({ read }: { read: () => Promise<string> }) {
+  const { isError, failureCount } = useQuery({ queryKey: ["read"], queryFn: read });
+  return <p>{isError ? "Refused" : `Loading after ${failureCount} failures`}</p>;
+}
+
+const answer = (status: number) =>
+  new ApiClientError({ type: "about:blank", title: "Error", status, detail: "Error" });
+
+describe("a failed read", () => {
+  it.each([403, 404, 429])("shows a %i refusal at once instead of asking again", async (status) => {
+    const read = vi.fn().mockRejectedValue(answer(status));
+    render(
+      <QueryProvider>
+        <Read read={read} />
+      </QueryProvider>
+    );
+
+    expect(await screen.findByText("Refused")).toBeInTheDocument();
+    expect(read).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ["server", answer(500)],
+    ["network", new TypeError("Failed to fetch")],
+  ])("is tried three more times after a %s error", async (_kind, error) => {
+    vi.useFakeTimers();
+    try {
+      const read = vi.fn().mockRejectedValue(error);
+      render(
+        <QueryProvider>
+          <Read read={read} />
+        </QueryProvider>
+      );
+
+      await act(() => vi.advanceTimersByTimeAsync(6_000));
+      expect(screen.getByText("Loading after 3 failures")).toBeInTheDocument();
+      await act(() => vi.advanceTimersByTimeAsync(2_000));
+      expect(screen.getByText("Refused")).toBeInTheDocument();
+      expect(read).toHaveBeenCalledTimes(4);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
 describe("QueryProvider", () => {
   it("provides a QueryClient to children", () => {
     render(
@@ -57,16 +103,6 @@ describe("QueryProvider", () => {
     );
 
     expect(screen.getByTestId("child")).toBeInTheDocument();
-  });
-
-  it("configures 3 retries for queries", () => {
-    render(
-      <QueryProvider>
-        <TestConsumer />
-      </QueryProvider>
-    );
-
-    expect(screen.getByTestId("retry")).toHaveTextContent("3");
   });
 
   it("configures 0 retries when __e2eNoRetry flag is set on window", () => {
