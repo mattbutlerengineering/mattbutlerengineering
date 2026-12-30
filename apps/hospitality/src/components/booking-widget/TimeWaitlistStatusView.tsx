@@ -75,12 +75,18 @@ export function TimeWaitlistStatusView({
     retry: false,
   });
 
+  // The offer the guest last tried to claim; each offer has its own token.
+  const [triedToken, setTriedToken] = useState<string | null>(null);
+
   // A refused claim has already moved the entry on, to expired or back in line.
   useEffect(() => {
     if (claimError) void refetch();
   }, [claimError, refetch]);
 
   const status: TimeWaitlistStatus = localStatus ?? data.status;
+
+  const isNewerOffer =
+    status === "OFFERED" && triedToken !== null && data.claimToken !== triedToken;
 
   const handleLeave = useCallback(async () => {
     setLeaving(true);
@@ -129,7 +135,7 @@ export function TimeWaitlistStatusView({
         </Text>
       )}
 
-      {claimError && (
+      {claimError && !isNewerOffer && (
         <Alert variant="error" title={t("bookingWidget.timeWaitlist.claimFailedTitle")}>
           {claimError}
         </Alert>
@@ -144,7 +150,10 @@ export function TimeWaitlistStatusView({
       {status === "OFFERED" && data.claimToken && onClaim && (
         <Button
           variant="primary"
-          onClick={() => void onClaim(data.claimToken!)}
+          onClick={() => {
+            setTriedToken(data.claimToken);
+            void onClaim(data.claimToken!);
+          }}
           disabled={claiming || leaving}
           type="button"
         >

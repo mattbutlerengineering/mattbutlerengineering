@@ -137,4 +137,36 @@ describe("TimeWaitlistStatusView", () => {
     renderStatus({ smsEnabled: true });
     expect(screen.getByText(/we.ll text you/i)).toBeInTheDocument();
   });
+
+  it("drops the refusal of an earlier offer once a new one arrives (#15212)", async () => {
+    const offer = (claimToken: string) => ({
+      ...JOINED,
+      status: "OFFERED" as const,
+      offerExpiresAt: "2026-05-20T22:30:00.000Z",
+      claimToken,
+    });
+    timeWaitlistStatus.mockResolvedValue(offer("claim-1"));
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const view = (claimError: string | null) => (
+      <QueryClientProvider client={client}>
+        <TimeWaitlistStatusView
+          api={api}
+          venueSlug="the-oak-table"
+          joined={JOINED}
+          onClaim={vi.fn()}
+          claimError={claimError}
+          onNewBooking={vi.fn()}
+        />
+      </QueryClientProvider>
+    );
+    const { rerender } = render(view(null));
+    fireEvent.click(await screen.findByRole("button", { name: /claim/i }));
+
+    rerender(view("Someone else booked this table first."));
+    expect(screen.getByTestId("alert")).toBeInTheDocument();
+
+    timeWaitlistStatus.mockResolvedValue(offer("claim-2"));
+    await client.refetchQueries();
+    await waitFor(() => expect(screen.queryByTestId("alert")).not.toBeInTheDocument());
+  });
 });
