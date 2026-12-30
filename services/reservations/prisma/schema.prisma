@@ -855,7 +855,9 @@ model GuestAgentAudit {
 
 /// Post-visit guest feedback (#13683). One row per reservation (unique),
 /// venue-scoped with ENABLE + FORCE RLS (ADR-026). Written via the public
-/// HMAC feedback-token route; never exposes guest PII on read.
+/// HMAC feedback-token route. The public routes never expose guest PII on read.
+/// Venue staff read the guest's name and comment for 4 and 5 star feedback
+/// through `GET /api/v1/recovery-cases/guest-notes` (#15054).
 model GuestFeedback {
   id            String      @id @default(cuid())
   venueId       String      @map("venue_id")
