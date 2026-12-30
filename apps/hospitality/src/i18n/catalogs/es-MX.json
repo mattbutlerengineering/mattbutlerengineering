@@ -686,6 +686,7 @@
     "resizeChat": "Cambiar el ancho del chat",
     "openSidebar": "Abrir barra lateral",
     "closeSidebar": "Cerrar barra lateral",
+    "signedInAs": "Sesión de {{name}}",
     "search": "Buscar",
     "ctrlKey": "Ctrl"
   },

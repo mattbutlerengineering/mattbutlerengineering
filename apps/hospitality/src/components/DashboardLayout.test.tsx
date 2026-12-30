@@ -15,6 +15,7 @@ import { localeRuntime } from "../i18n/runtime.js";
 const SESSION_LAPSE_COPY = getSessionLapseCopy(localeRuntime.i18n.t);
 import { useRecordCrumb } from "./availability/record-crumb.js";
 import { DashboardLayout, ROUTE_LABEL_KEYS } from "./DashboardLayout.js";
+import { useCommandPalette } from "../hooks/use-command-palette.js";
 import { launchChat } from "../hooks/useChatLaunch.js";
 import { PageHeader } from "./PageHeader.js";
 import { ChatPage } from "../pages/ChatPage.js";
@@ -65,6 +66,7 @@ vi.mock("@mattbutlerengineering/rialto", () => ({
   StickerPeel: ({ children }: { children: React.ReactNode }) => <span>{children}</span>,
   // The chips in the sidebar read the icon registry; no glyph is enough here.
   getIcon: () => undefined,
+  Avatar: ({ name }: { name: string }) => <span aria-hidden="true">{name[0]}</span>,
   Banner: ({
     children,
     action,
@@ -231,6 +233,17 @@ describe("DashboardLayout", () => {
     });
   });
 
+  const signedInAs = (user: { name?: string; email?: string }) => {
+    const signOut = vi.fn();
+    vi.mocked(useAuth).mockReturnValue({
+      signIn: vi.fn(),
+      signOut,
+      accessToken: "test-token",
+      user,
+    } as unknown as ReturnType<typeof useAuth>);
+    return signOut;
+  };
+
   // "onboarding" is a top-level sibling route here — matching the real app's
   // route tree (main.tsx), where /onboarding uses a separate OnboardingLayout
   // and is NOT nested inside DashboardLayout. This lets tests observe that
@@ -281,6 +294,43 @@ describe("DashboardLayout", () => {
       </QueryClientProvider>
     );
   };
+
+  describe("who is signed in (#15201)", () => {
+    it("shows the name in the side nav, with the only Sign Out there beside it", async () => {
+      const signOut = signedInAs({ name: "Jane Doe", email: "jane@example.com" });
+      renderLayout("/timeline");
+
+      const who = screen.getByRole("group", { name: "Signed in as Jane Doe" });
+      const signOutButton = screen.getByRole("button", { name: "Sign Out" });
+      expect(who).toContainElement(signOutButton);
+      await userEvent.setup().click(signOutButton);
+      expect(signOut).toHaveBeenCalledOnce();
+    });
+
+    it("shows the email when the account has no name", () => {
+      signedInAs({ name: " ", email: "jane@example.com" });
+      renderLayout("/timeline");
+      expect(
+        screen.getByRole("group", { name: "Signed in as jane@example.com" })
+      ).toBeInTheDocument();
+    });
+
+    it("still lists Sign Out in the command palette", () => {
+      renderLayout("/timeline");
+      const { sections } = vi.mocked(useCommandPalette).mock.lastCall![0];
+      expect(sections.flatMap((s) => s.items.map((i) => i.label))).toContain("Sign Out");
+    });
+
+    it("opens the side nav from the phone's initials button", async () => {
+      signedInAs({ name: "Jane Doe" });
+      renderLayout("/timeline");
+
+      const initials = screen.getByRole("button", { name: "Signed in as Jane Doe" });
+      expect(initials).toHaveAttribute("aria-expanded", "false");
+      await userEvent.setup().click(initials);
+      expect(initials).toHaveAttribute("aria-expanded", "true");
+    });
+  });
 
   it("renders a loading state instead of dashboard chrome while readiness status is loading", () => {
     const loading: VenueReadiness = {

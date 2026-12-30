@@ -677,6 +677,7 @@
     "resizeChat": "Resize chat",
     "openSidebar": "Open sidebar",
     "closeSidebar": "Close sidebar",
+    "signedInAs": "Signed in as {{name}}",
     "search": "Search",
     "ctrlKey": "Ctrl"
   },

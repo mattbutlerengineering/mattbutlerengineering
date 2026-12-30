@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
 import { useAuth, useAccessToken } from "@mbe/auth/react";
 import {
+  Avatar,
   Banner,
   Breadcrumb,
   ErrorBoundary,
@@ -59,6 +60,7 @@ import { DashboardSidebar } from "./DashboardSidebar.js";
 import { CommandPalette } from "./CommandPalette.js";
 import { FeedbackControl } from "./FeedbackControl.js";
 import { LocalePicker } from "./LocalePicker/index.js";
+import { SignedInUser } from "./SignedInUser.js";
 import { SystemHealthBadge } from "./SystemHealthBadge.js";
 import { availabilityPath } from "./availability/availability-address.js";
 import { OnlinePausedPill } from "./availability/OnlinePausedPill.js";
@@ -238,7 +240,8 @@ function DashboardLayoutInner() {
     [navigate]
   );
   const location = useLocation();
-  const { signIn, signOut, accessToken, activeNavigator } = useAuth();
+  const { signIn, signOut, accessToken, activeNavigator, user } = useAuth();
+  const userName = user?.name?.trim() || user?.email;
   const { refreshError } = useAccessToken();
   const { resolvedTheme, setTheme } = useTheme();
   const readiness = useVenueReadiness();
@@ -493,21 +496,7 @@ function DashboardLayoutInner() {
 
   const sections = useMemo(
     () => [
-      ...buildNavSections(readiness, isAdmin, t, navOptions).map((section) =>
-        section.id === ACCOUNT_SECTION_ID
-          ? {
-              ...section,
-              items: [
-                ...section.items,
-                {
-                  id: "signout",
-                  label: t("nav.items.signOut"),
-                  action: { type: "signout" } as const,
-                },
-              ],
-            }
-          : section
-      ),
+      ...buildNavSections(readiness, isAdmin, t, navOptions),
       {
         id: "Tools",
         label: t("nav.sections.tools"),
@@ -523,13 +512,34 @@ function DashboardLayoutInner() {
     [readiness, isAdmin, t, navOptions]
   );
 
+  // The side nav has Sign Out beside the person's name; the palette lists it under Account.
+  const paletteSections = useMemo(
+    () =>
+      sections.map((section) =>
+        section.id === ACCOUNT_SECTION_ID
+          ? {
+              ...section,
+              items: [
+                ...section.items,
+                {
+                  id: "signout",
+                  label: t("nav.items.signOut"),
+                  action: { type: "signout" } as const,
+                },
+              ],
+            }
+          : section
+      ),
+    [sections, t]
+  );
+
   // Command palette state — receives dynamic sections so items stay in sync
   const {
     open: paletteOpen,
     setOpen: setPaletteOpen,
     items: paletteItems,
     groups: paletteGroups,
-  } = useCommandPalette({ sections, runAction, toggleTheme, isManager });
+  } = useCommandPalette({ sections: paletteSections, runAction, toggleTheme, isManager });
 
   const activePath = location.pathname;
   const pageResource = resourceForPath(location.pathname, location.search);
@@ -657,6 +667,7 @@ function DashboardLayoutInner() {
                   <>
                     <FeedbackControl />
                     <LocalePicker variant="sidebar" />
+                    <SignedInUser name={userName} onSignOut={() => void signOut()} />
                   </>
                 }
               />
@@ -741,6 +752,17 @@ function DashboardLayoutInner() {
                       </Text>
                     )}
                 </Button>
+                {userName && (
+                  <Button
+                    className={styles.mobileSidebarToggle}
+                    onClick={handleMobileToggle}
+                    aria-label={t("layout.signedInAs", { name: userName })}
+                    aria-expanded={isMobileMenuOpen}
+                    type="button"
+                  >
+                    <Avatar name={userName} size="sm" title="" />
+                  </Button>
+                )}
                 {/* In the bar rather than floating, so it never sits over the page (visible < 768px). */}
                 <Button
                   className={styles.mobileSidebarToggle}
