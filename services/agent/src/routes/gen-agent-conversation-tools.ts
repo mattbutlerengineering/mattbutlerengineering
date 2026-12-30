@@ -10,7 +10,7 @@ import type { FastifyBaseLogger } from "fastify";
 import { z } from "zod";
 import { CHAT_PAGE_NAMES } from "./gen-agent-pages.js";
 import { proposeFormPatch } from "./gen-form-fill-tools.js";
-import { calledBy, failureLog, localTimeIn, todayIn, type ApiClient } from "./gen-tool-support.js";
+import { calledBy, failureLog, localTimeIn, type ApiClient } from "./gen-tool-support.js";
 
 export interface ConversationToolsOptions {
   readonly api?: ApiClient | undefined;
@@ -216,17 +216,6 @@ const offerFormInput = z.object({
   focusDate: z.string().regex(CALENDAR_DATE, "focusDate must be YYYY-MM-DD").optional(),
 });
 
-function localDateOf(iso: unknown, timeZone: string | undefined): string | undefined {
-  if (typeof iso !== "string") return undefined;
-  const instant = new Date(iso);
-  if (Number.isNaN(instant.getTime())) return undefined;
-  try {
-    return todayIn(timeZone, instant);
-  } catch {
-    return undefined;
-  }
-}
-
 async function listOpenLocalTimes(
   api: ApiClient,
   venueId: string,
@@ -267,7 +256,7 @@ async function groundOfferForm(
 
   // 1. Validate target record ownership when editing an existing reservation or guest.
   let existingReservation:
-    { venueId: string | null; startTime: string; partySize: number } | undefined;
+    { venueId: string | null; date: string; startTime: string; partySize: number } | undefined;
   if (formId === "editReservation" && recordId) {
     try {
       const found = await api.reservations.get(recordId);
@@ -275,7 +264,8 @@ async function groundOfferForm(
         return { ok: false, error: "Reservation was not found in this venue" };
       }
       existingReservation = found;
-      resolvedFocusDate ??= localDateOf(found.startTime, timeZone);
+      // The service date, which is the night before for a start after midnight (ADR-029).
+      resolvedFocusDate ??= found.date;
     } catch (err) {
       log?.error({ ...failureLog(err), venueId, recordId }, "offer_form reservation lookup failed");
       return { ok: false, error: "Reservation was not found in this venue" };
@@ -332,12 +322,9 @@ async function groundOfferForm(
     const existingLocalTime = existingReservation
       ? localTimeIn(existingReservation.startTime, timeZone)
       : undefined;
-    const existingLocalDate = existingReservation
-      ? localDateOf(existingReservation.startTime, timeZone)
-      : undefined;
     const keepsOwnSlot =
       existingReservation !== undefined &&
-      existingLocalDate === date &&
+      existingReservation.date === date &&
       existingLocalTime === grounded.startTime &&
       partySize === existingReservation.partySize;
     if (!keepsOwnSlot) {
