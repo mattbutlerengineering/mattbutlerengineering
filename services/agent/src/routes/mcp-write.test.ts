@@ -6,6 +6,7 @@ import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/
 import { unwrapMcpResult } from "./mcp-result.js";
 import { mcpRoutes, type McpApiFactory } from "./mcp.js";
 import { CONFIRM_TTL_MS } from "./mcp-confirm.js";
+import { fakeUpdateWithWarning } from "./update-with-warning.test-helper.js";
 
 function problem(status: number, detail = "Refused.") {
   return Object.assign(new Error(`${status} refused`), {
@@ -70,6 +71,7 @@ function createMockApi() {
         tableId: "t1",
         status: "CONFIRMED",
       })),
+      updateWithWarning: fakeUpdateWithWarning(),
       update: vi.fn(async () => ({ id: "r1", partySize: 4 })),
       list: vi.fn(async () => ({ data: [] })),
     },

@@ -37,6 +37,7 @@ import { formatConfirmSummary, DEPOSIT_RELEASE_SAVED } from "./gen-confirm-summa
 import { createMemoryChatConversationRepository } from "../services/chat-conversation-repository.js";
 import type { ConfirmedRunStore, StoredRun } from "../lib/gen-confirmed-run-types.js";
 import type { AutonomySettingsMap } from "../services/agent-autonomy-policy.js";
+import { fakeUpdateWithWarning } from "./update-with-warning.test-helper.js";
 
 const AUTH = { authorization: "Bearer staff-jwt" };
 
@@ -94,6 +95,7 @@ function createMockApi() {
     reservations: {
       get: vi.fn(async () => booking),
       // Naming a table without a join drops the join.
+      updateWithWarning: fakeUpdateWithWarning(),
       update: vi.fn(async (_id: string, patch: Record<string, unknown>) => {
         booking = {
           ...booking,

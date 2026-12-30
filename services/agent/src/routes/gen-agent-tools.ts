@@ -504,6 +504,10 @@ export function gateWriteTools(
   return gated;
 }
 
+/** Tells the model to pass on that a moved booking may lose its deposit (#15017). */
+const DEPOSIT_WOULD_EXPIRE =
+  "The change is saved, but tell the user: the deposit is a card hold that lasts about 7 days, so it may run out before the new date and a no-show may not be chargeable. To have a deposit, the guest has to book the new date online.";
+
 export function createAgentTools(
   log: FastifyBaseLogger,
   api: ApiClient,
@@ -902,7 +906,14 @@ export function createAgentTools(
             }
             if ("notes" in changes.update) previous["notes"] = prior.notes ?? "";
             steps.sending("lookup_reservation");
-            const reservation = await api.reservations.update(reservationId, changes.update);
+            const { reservation, warningCode } = await api.reservations.updateWithWarning(
+              reservationId,
+              changes.update
+            );
+            const saved = {
+              reservation,
+              ...(warningCode === "DEPOSIT_WOULD_EXPIRE" && { warning: DEPOSIT_WOULD_EXPIRE }),
+            };
             const after: Readonly<Record<string, unknown>> = { ...reservation };
             const written = {
               status: after["status"],
@@ -911,11 +922,13 @@ export function createAgentTools(
               ...("tableId" in previous ? { combinationId: after["combinationId"] ?? null } : {}),
             };
             return Object.keys(previous).length > 0
-              ? withUndoSnapshot(
-                  { reservation },
-                  { kind: "modify_reservation", reservationId, previous, written }
-                )
-              : { reservation };
+              ? withUndoSnapshot(saved, {
+                  kind: "modify_reservation",
+                  reservationId,
+                  previous,
+                  written,
+                })
+              : saved;
           }
         ),
     }),

@@ -3,6 +3,7 @@ import type { FastifyBaseLogger } from "fastify";
 import { CreateReservationBodySchema } from "@mbe/types";
 import { createAgentTools, localToInstant } from "./gen-agent-tools.js";
 import { createMemoryUndoTokenStore } from "../lib/gen-undo-store.js";
+import { fakeUpdateWithWarning } from "./update-with-warning.test-helper.js";
 
 /** Every write outside the v1 availability set reports that it cannot be undone (#12049). */
 const NOT_UNDOABLE = { undoable: false, reason: expect.any(String) };
@@ -35,6 +36,7 @@ function createMockApiClient() {
       get: vi.fn(),
       create: vi.fn(),
       update: vi.fn(),
+      updateWithWarning: fakeUpdateWithWarning(),
       cancel: vi.fn(),
       walkIn: vi.fn(),
     },
@@ -1152,6 +1154,28 @@ describe("createAgentTools", () => {
       );
 
       expect(result).toMatchObject({ pendingConfirmation: true });
+    });
+
+    it.each([
+      ["DEPOSIT_WOULD_EXPIRE", expect.stringMatching(/deposit.*card hold/)],
+      [undefined, undefined],
+    ])("says when a move outlives the deposit's card hold (%s, #15017)", async (code, warning) => {
+      const input = { reservationId: "r1", date: "2026-12-20" };
+      api.reservations.updateWithWarning.mockResolvedValue({
+        reservation: { ...BOOKED, date: "2026-12-20" },
+        ...(code && { warningCode: code }),
+      });
+      const tools = createAgentTools(log, api as never, {
+        venueId: "v1",
+        timeZone: "America/Los_Angeles",
+        userId: "user-1",
+        confirmedAction: { actionId: "call-1", toolName: "modify_reservation", toolInput: input },
+      });
+
+      const result = await tools.modify_reservation!.execute!(input, toolCtx);
+
+      expect(result).toMatchObject({ reservation: { id: "r1" }, outcome: "saved" });
+      expect((result as { warning?: string }).warning).toEqual(warning);
     });
 
     it("keeps what the change left, so Undo can tell a newer one from it (#14652)", async () => {
