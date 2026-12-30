@@ -1,4 +1,4 @@
-import { forwardRef, useCallback, useState } from "react";
+import { forwardRef, useCallback, useRef, useState } from "react";
 import { Clock } from "lucide-react";
 import { useRialtoLocale } from "../../i18n/RialtoLocaleProvider";
 import { Popover } from "../Popover/Popover";
@@ -19,6 +19,8 @@ const DEFAULT_STEP_MINUTES = 15;
  * no `Date` objects cross the public boundary. The list opens on click, Enter,
  * Space or ArrowDown, with the selected time active. Selecting a time (or
  * pressing Escape) closes the popover and returns focus to the trigger.
+ * Tab / Shift+Tab close the list without changing the value and move focus on,
+ * matching Combobox, Select, and Autocomplete.
  *
  * @example
  * const [time, setTime] = useState<string | null>(null);
@@ -28,7 +30,8 @@ const DEFAULT_STEP_MINUTES = 15;
  * @keyboard Home / End - Moves to the first or last time
  * @keyboard Enter / Space - Picks the focused time
  * @keyboard Escape - Closes the list
- * @keyboard focus - Moves into the list on open, stays trapped, returns to the trigger on close
+ * @keyboard Tab / Shift+Tab - Closes the list and moves on
+ * @keyboard focus - Moves into the list on open, returns to the trigger on close
  */
 export interface TimePickerProps {
   /** Selected time as a 24h `HH:mm` string, or `null` when empty. */
@@ -85,6 +88,7 @@ export const TimePicker = forwardRef<HTMLDivElement, TimePickerProps>(function T
   const { locale: contextLocale, messages } = useRialtoLocale();
   const locale = localeProp ?? contextLocale;
   const [open, setOpen] = useState(false);
+  const triggerRef = useRef<HTMLInputElement>(null);
 
   const handleSelect = useCallback(
     (next: string) => {
@@ -94,10 +98,19 @@ export const TimePicker = forwardRef<HTMLDivElement, TimePickerProps>(function T
     [onChange]
   );
 
+  const handleTabOut = useCallback(() => {
+    // Park focus on the trigger so Tab continues from the field, including
+    // inside an enclosing Dialog trap. Popover's preserveMovedFocus leaves
+    // the control Tab lands on.
+    triggerRef.current?.focus();
+    setOpen(false);
+  }, []);
+
   const display = value ? formatTimeDisplay(value, locale) : "";
 
   const trigger = (
     <Input
+      ref={triggerRef}
       id={id}
       label={label}
       value={display}
@@ -132,6 +145,7 @@ export const TimePicker = forwardRef<HTMLDivElement, TimePickerProps>(function T
             isTimeDisabled={isTimeDisabled}
             locale={locale}
             label={label ?? messages.chooseTime}
+            onTabOut={handleTabOut}
           />
         </div>
       </Popover>

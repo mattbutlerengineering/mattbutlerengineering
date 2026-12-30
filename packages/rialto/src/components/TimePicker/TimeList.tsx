@@ -22,6 +22,11 @@ export interface TimeListProps extends TimeBounds {
   locale?: string;
   /** Accessible name for the listbox. */
   label: string;
+  /**
+   * Called on Tab / Shift+Tab. Parks focus on the trigger and closes the
+   * popover so the browser's default Tab continues from the field.
+   */
+  onTabOut: () => void;
 }
 
 /** Next non-disabled index moving in `dir` from `from`; keeps `from` when none. */
@@ -64,6 +69,7 @@ export function TimeList({
   isTimeDisabled,
   locale,
   label,
+  onTabOut,
 }: TimeListProps) {
   const listRef = useRef<HTMLDivElement>(null);
   const pendingFocusRef = useRef(false);
@@ -105,7 +111,7 @@ export function TimeList({
 
   // The focused option is always the active one, so a single handler keyed off
   // `activeIndex` serves every option. Arrows/Home/End rove; Enter/Space select;
-  // everything else (Escape) bubbles to the panel.
+  // Tab closes without committing (Combobox/Select/Autocomplete); Escape bubbles.
   const handleKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
     let next: number;
     switch (event.key) {
@@ -128,6 +134,14 @@ export function TimeList({
         if (slot && !disabled[activeIndex]) onChange(slot.time);
         return;
       }
+      case "Tab":
+        // Do not preventDefault: after focus parks on the trigger, the browser
+        // moves to the next/previous control. stopPropagation keeps the Popover
+        // focus trap from wrapping Tab back onto this option. Highlighted time
+        // is not committed — Enter/Space/click still pick it.
+        event.stopPropagation();
+        onTabOut();
+        return;
       default:
         return;
     }

@@ -77,6 +77,61 @@ describe("TimePicker", () => {
     await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText("Time")));
   });
 
+  it("Tab closes the open listbox and moves focus to the next control without committing", async () => {
+    const onChange = vi.fn();
+    render(
+      <>
+        <button type="button">Before</button>
+        <TimePicker label="Time" value="09:00" onChange={onChange} locale="en-US" step={60} />
+        <button type="button">After</button>
+      </>
+    );
+    const trigger = screen.getByLabelText("Time");
+    await user.tab();
+    await user.tab();
+    expect(document.activeElement).toBe(trigger);
+
+    await user.keyboard("{ArrowDown}");
+    await waitFor(() => expect(option("09:00")).toHaveFocus());
+    await user.keyboard("{ArrowDown}");
+    expect(option("10:00")).toHaveAttribute("data-active", "true");
+    await waitFor(() => expect(option("10:00")).toHaveFocus());
+
+    await user.tab();
+
+    await waitFor(() => expect(screen.queryByRole("listbox")).not.toBeInTheDocument());
+    expect(screen.getByRole("button", { name: "After" })).toHaveFocus();
+    expect(onChange).not.toHaveBeenCalled();
+    expect((trigger as HTMLInputElement).value).toContain("9:00");
+  });
+
+  it("Shift+Tab closes the open listbox and moves focus to the previous control without committing", async () => {
+    const onChange = vi.fn();
+    render(
+      <>
+        <button type="button">Before</button>
+        <TimePicker label="Time" value="09:00" onChange={onChange} locale="en-US" step={60} />
+        <button type="button">After</button>
+      </>
+    );
+    const trigger = screen.getByLabelText("Time");
+    await user.tab();
+    await user.tab();
+    expect(document.activeElement).toBe(trigger);
+
+    await user.keyboard("{ArrowDown}");
+    await waitFor(() => expect(option("09:00")).toHaveFocus());
+    await user.keyboard("{ArrowDown}");
+    await waitFor(() => expect(option("10:00")).toHaveFocus());
+
+    await user.tab({ shift: true });
+
+    await waitFor(() => expect(screen.queryByRole("listbox")).not.toBeInTheDocument());
+    expect(screen.getByRole("button", { name: "Before" })).toHaveFocus();
+    expect(onChange).not.toHaveBeenCalled();
+    expect((trigger as HTMLInputElement).value).toContain("9:00");
+  });
+
   it("disables out-of-range options when min/max bounds are set", async () => {
     const { trigger } = renderPicker({ step: 60, min: "09:00", max: "17:00" });
     await user.click(trigger);
