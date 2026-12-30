@@ -78,6 +78,45 @@ describe("mergeOriginMain (#13166)", () => {
     expect(readFileSync(join(prWork, "main.txt"), "utf8")).toBe("main\n");
   });
 
+  // The E2E checkouts are blobless, so a merge downloads main's files as it goes. In a large one,
+  // git 2.56 also asks the remote for a file it has just combined itself, which is on no remote.
+  it("merges a large main into a blobless checkout when both sides edited a file (#15088)", () => {
+    const { mainWork, prWork } = makeRepos();
+    const root = join(prWork, "..");
+    const origin = join(root, "origin.git");
+    const lines = (file, first, last) =>
+      [first, ...Array.from({ length: 38 }, (_, n) => `${file}-${n}`), last].join("\n") + "\n";
+    const write = (cwd, count, first, last) => {
+      for (let file = 0; file < count; file += 1) {
+        writeFileSync(join(cwd, `f${file}.txt`), lines(file, first, last));
+      }
+    };
+    git(origin, "config", "uploadpack.allowFilter", "true");
+    git(origin, "config", "uploadpack.allowAnySHA1InWant", "true");
+    write(mainWork, 300, "base", "base");
+    git(mainWork, "add", ".");
+    git(mainWork, "commit", "-m", "files");
+    git(mainWork, "push", "origin", "main");
+    const blobless = join(root, "blobless");
+    execFileSync("git", ["clone", "--filter=blob:none", `file://${origin}`, blobless], {
+      stdio: "pipe",
+    });
+    git(blobless, "checkout", "-b", "pr-branch");
+    write(blobless, 20, "pr", "base");
+    git(blobless, "-c", "user.name=T", "-c", "user.email=t@e", "commit", "-am", "pr");
+    write(mainWork, 300, "base", "main");
+    for (let file = 0; file < 400; file += 1) {
+      writeFileSync(join(mainWork, `new${file}.txt`), `new ${file}\n`);
+    }
+    git(mainWork, "add", ".");
+    git(mainWork, "commit", "-m", "main");
+    git(mainWork, "push", "origin", "main");
+
+    const { logger } = silentLogger();
+    expect(mergeOriginMain({ cwd: blobless, logger })).toEqual({ merged: true, status: "merged" });
+    expect(readFileSync(join(blobless, "f0.txt"), "utf8")).toBe(lines(0, "pr", "main"));
+  });
+
   it("aborts cleanly and reports ::error:: naming conflicted files", () => {
     const { mainWork, prWork } = makeRepos();
     writeFileSync(join(prWork, "shared.txt"), "pr\n");
