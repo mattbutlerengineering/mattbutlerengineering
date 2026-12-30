@@ -53,6 +53,17 @@ describe("mapPr", () => {
     expect(mapped.mergedAt).toBe("2026-01-02T00:00:00Z");
   });
 
+  it("maps a merged PR from a Search API item, which nests merged_at under pull_request", () => {
+    const mapped = mapPr({
+      number: 1,
+      title: "fix",
+      state: "closed",
+      pull_request: { merged_at: "2026-01-02T00:00:00Z" },
+    });
+    expect(mapped.state).toBe("MERGED");
+    expect(mapped.mergedAt).toBe("2026-01-02T00:00:00Z");
+  });
+
   it("maps a closed-not-merged PR to state CLOSED", () => {
     const mapped = mapPr({ number: 1, title: "fix", state: "closed", merged_at: null });
     expect(mapped.state).toBe("CLOSED");
