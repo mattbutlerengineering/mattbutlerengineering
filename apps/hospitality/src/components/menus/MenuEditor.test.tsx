@@ -352,9 +352,9 @@ describe("MenuEditor", () => {
     const save = () => user.click(screen.getByRole("button", { name: "Save changes" }));
     const savedAs = (value: string) => ({ ...menu, name: value });
     let finishFirst: (value: unknown) => void = () => {};
-    let finishReread: (value: unknown) => void = () => {};
     api.update.mockReturnValueOnce(new Promise((resolve) => (finishFirst = resolve)));
-    api.getById.mockReturnValueOnce(new Promise((resolve) => (finishReread = resolve)));
+    // The reread after the save never answers.
+    api.getById.mockReturnValue(new Promise(() => {}));
 
     await user.type(name(), " and drinks");
     await save();
@@ -366,10 +366,32 @@ describe("MenuEditor", () => {
     await save();
     expect(api.update).toHaveBeenLastCalledWith("v1", "m1", { name: "Dinner" });
     expect(api.update).toHaveBeenCalledTimes(2);
+  });
 
-    // A reread that read the menu between the two saves does not undo the typing.
-    await act(async () => finishReread(savedAs("Dinner and drinks")));
-    expect(name()).toHaveValue("Dinner");
+  it("keeps typed menu details when a colleague's change is read during the save (#14996)", async () => {
+    const user = userEvent.setup();
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    renderEditor(queryClient);
+    const details = within(await screen.findByRole("form", { name: "Menu details" }));
+    let finish: (value: unknown) => void = () => {};
+    api.update.mockReturnValueOnce(new Promise((resolve) => (finish = resolve)));
+    await user.type(details.getByLabelText("Name"), " and drinks");
+    await user.click(screen.getByRole("button", { name: "Save changes" }));
+
+    api.getById.mockResolvedValue({
+      ...menu,
+      slug: "evening",
+      updatedAt: "2026-10-19T00:00:00Z",
+    });
+    await act(() => queryClient.invalidateQueries());
+    await waitFor(() => expect(details.getByLabelText("URL slug")).toHaveValue("evening"));
+    expect(details.getByLabelText("Name")).toHaveValue("Dinner and drinks");
+
+    await act(async () => finish(menu));
+    expect(details.getByLabelText("Name")).toHaveValue("Dinner and drinks");
+    // The save counts for the name, so nothing is left to send.
+    await user.click(screen.getByRole("button", { name: "Save changes" }));
+    expect(api.update).toHaveBeenCalledTimes(1);
   });
 
   it("sends a menu detail again after a failed save (#14996)", async () => {

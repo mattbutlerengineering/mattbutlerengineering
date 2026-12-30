@@ -18,7 +18,7 @@ import { formatCurrencyFromCents } from "../../utils/format.js";
 import { ErrorRetryBanner } from "../ErrorRetryBanner.js";
 import { depositStatusWord } from "../timeline/status-keys.js";
 import { tableStatusWord } from "../timeline/table-status-menu.js";
-import { caseSummary, eventWord, humanize, waitlistWord } from "./evidence-words.js";
+import { caseSummary, EVENT_TIME, eventWord, humanize, waitlistWord } from "./evidence-words.js";
 import styles from "./RecoveryCaseDrawer.module.css";
 
 export interface RecoveryCaseDrawerProps {
@@ -79,7 +79,7 @@ function Evidence({ recoveryCase }: { recoveryCase: RecoveryCase }) {
             {reservationEvents.map((event) => (
               <li key={event.id}>
                 <Text variant="caption" color="secondary">
-                  {fmt.formatTime(event.createdAt)}
+                  {fmt.formatInstant(event.createdAt, EVENT_TIME)}
                 </Text>{" "}
                 <Text as="span" variant="body" color="primary">
                   {eventWord(event.kind, t)}

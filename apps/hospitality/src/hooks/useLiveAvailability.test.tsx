@@ -47,6 +47,26 @@ describe("useLiveAvailability (#14959)", () => {
     expect(reread.mock.calls.map(([filters]) => filters)).toEqual(REREAD);
   });
 
+  it.each([
+    "reservation:created",
+    "reservation:updated",
+    "reservation:cancelled",
+    "hold:created",
+    "hold:released",
+    "hold:confirmed",
+  ])(
+    "rereads only the new-booking form's answers on %s, which takes or frees a time (#15008)",
+    (type) => {
+      renderHook(() => useLiveAvailability(), { wrapper });
+      reread.mockClear();
+      sse.listener({ type });
+      expect(reread.mock.calls.map(([filters]) => filters)).toEqual([
+        { queryKey: ["staffOpenTimes"] },
+        { queryKey: ["staffBookingCheck"] },
+      ]);
+    }
+  );
+
   it("shows a change made while staff were briefly on another page", async () => {
     let stored = "open";
     const queryFn = vi.fn(async () => stored);

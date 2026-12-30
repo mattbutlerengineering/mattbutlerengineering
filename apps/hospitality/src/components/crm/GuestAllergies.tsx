@@ -1,0 +1,34 @@
+import { useTranslation } from "react-i18next";
+import { Stack, Tag } from "@mattbutlerengineering/rialto";
+import { ErrorRetryBanner } from "../ErrorRetryBanner.js";
+import { useGuest } from "../../hooks/useGuests.js";
+import { dietaryRestrictionText, isAllergyTag } from "./guest-signals.js";
+
+/** The allergies on a guest's profile, or a warning when the profile could not be read. */
+export function GuestAllergies({ guestId }: { guestId: string }) {
+  const { t } = useTranslation();
+  const { data: guest, error, refetch } = useGuest(guestId);
+
+  // Said here because no allergy tag would otherwise read as no allergy (#14528).
+  if (error && !guest) {
+    return (
+      <ErrorRetryBanner
+        title={t("crm.card.loadFailedTitle")}
+        error={t("crm.card.loadFailed")}
+        onRetry={() => void refetch()}
+      />
+    );
+  }
+
+  const allergies = (guest?.dietaryRestrictions ?? []).filter(isAllergyTag);
+  if (allergies.length === 0) return null;
+  return (
+    <Stack direction="row" gap="xs" wrap>
+      {allergies.map((restriction) => (
+        <Tag key={restriction} variant="error">
+          {t("timeline.sheet.allergy", { restriction: dietaryRestrictionText(restriction, t) })}
+        </Tag>
+      ))}
+    </Stack>
+  );
+}

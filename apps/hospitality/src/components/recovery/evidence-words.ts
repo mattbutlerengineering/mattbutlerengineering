@@ -27,6 +27,14 @@ export function humanize(value: string): string {
   return value.replace(/_/g, " ").toLowerCase();
 }
 
+/** When a reservation event happened: its date too, since a booking can be weeks old. */
+export const EVENT_TIME: Intl.DateTimeFormatOptions = {
+  month: "short",
+  day: "numeric",
+  hour: "numeric",
+  minute: "2-digit",
+};
+
 export function eventWord(kind: string, t: TFunction): string {
   return Object.hasOwn(EVENT_KEYS, kind)
     ? t(EVENT_KEYS[kind as keyof typeof EVENT_KEYS])

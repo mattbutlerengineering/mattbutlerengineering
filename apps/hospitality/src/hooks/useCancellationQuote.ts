@@ -8,6 +8,7 @@
  * interface explicit — one quote (policy + timing → fee + label) that both the
  * dialog and the cancel mutation consume, so a single evaluation drives both.
  */
+import { useAuth } from "@mbe/auth/react";
 import { evaluateCancellationFee, quoteDeposit } from "@mbe/cancellation-policy";
 import type { CancellationPolicy, CancellationFeeResult } from "@mbe/cancellation-policy";
 import { defaultT } from "../i18n/default-t.js";
@@ -110,6 +111,8 @@ export interface UseCancellationQuoteParams {
   depositAmountCents?: number | null;
   /** ISO currency code (e.g. "usd"). Defaults to "usd". */
   currency?: string;
+  /** The booking's own email: staff cancelling a booking of theirs are charged as its guest. */
+  guestEmail?: string | null;
 }
 
 /**
@@ -124,14 +127,18 @@ export function useCancellationQuote({
   partySize,
   depositAmountCents,
   currency = "usd",
+  guestEmail,
 }: UseCancellationQuoteParams): {
   quote: CancellationQuote | null;
   isLoading: boolean;
 } {
   const { policy, depositType, isLoading } = useVenuePolicy(slug);
-  // The server treats an admin canceller as `staff` (fee waived); a non-admin
-  // can only cancel their own reservation and gets guest rules.
+  // As the server decides it (`venue-scope.ts`): the fee is waived for admins and venue members,
+  // except a member whose verified email is the booking's.
+  const { user } = useAuth();
   const isAdmin = useIsAdmin();
+  const isOwnBooking =
+    !isAdmin && user?.emailVerified === true && !!guestEmail && user.email === guestEmail;
   const effectivePolicy =
     policy === null
       ? null
@@ -152,7 +159,7 @@ export function useCancellationQuote({
         reservationTime,
         currency,
         undefined,
-        isAdmin ? "staff" : "guest"
+        isOwnBooking ? "guest" : "staff"
       )
     : null;
   return { quote, isLoading };
