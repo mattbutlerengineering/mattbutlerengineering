@@ -237,6 +237,39 @@ describe("Session Events SSE Integration", () => {
     setTimeoutSpy.mockRestore();
   });
 
+  it.each([
+    ["session:complete", { status: "succeeded" }, "succeeded"],
+    ["session:complete", { status: "failed" }, "failed"],
+    ["session:cancelled", {}, "cancelled"],
+    // A session:error can precede the final status write, so it claims none.
+    ["session:error", { message: "boom" }, undefined],
+  ])(
+    "ends a live %s stream with that event's outcome, not the status at connect",
+    async (type, data, status) => {
+      vi.mocked(prisma.session.findUnique).mockResolvedValue({
+        id: "session-end",
+        status: "RUNNING",
+        taskDescription: "test",
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      } as unknown as never);
+      vi.mocked(prisma.sessionEvent.findMany).mockResolvedValue([] as unknown as never);
+
+      const reply = app.inject({
+        method: "GET",
+        url: "/v1/sessions/session-end/events",
+        headers: { "x-auth-bypass": "true" },
+      });
+      await tick();
+
+      getSessionEventEmitter().publish(makeLiveEvent("session-end", "end-1", type, data));
+      const response = await reply;
+
+      const expected = { reason: "session_complete", ...(status && { status }) };
+      expect(response.body).toContain(`event: stream:end\ndata: ${JSON.stringify(expected)}\n`);
+    }
+  );
+
   it("shares a single emit across concurrent subscribers with one DB read each", async () => {
     vi.mocked(prisma.session.findUnique).mockResolvedValue({
       id: "session-multi",
