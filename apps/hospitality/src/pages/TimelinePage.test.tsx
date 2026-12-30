@@ -1204,6 +1204,43 @@ describe("TimelinePage", () => {
       );
     });
 
+    it("quotes the deposit held for this booking, not the venue policy's (#15003)", async () => {
+      vi.mocked(useDepositByReservation).mockReturnValue({
+        data: { status: "held", amountCents: 7_500, currency: "usd" },
+        isLoading: false,
+        error: null,
+      } as ReturnType<typeof useDepositByReservation>);
+      renderPage();
+      fireEvent.click(await screen.findByTestId("res-r1"));
+      expect(useCancellationQuote).toHaveBeenLastCalledWith(
+        expect.objectContaining({ depositAmountCents: 7_500 })
+      );
+      vi.mocked(useDepositByReservation).mockReturnValue({
+        data: null,
+        isLoading: false,
+        error: null,
+      } as ReturnType<typeof useDepositByReservation>);
+    });
+
+    it("says nothing about money when the booking holds no deposit (#15003)", async () => {
+      const cancelReservation = vi.fn().mockResolvedValue(undefined);
+      vi.mocked(useTimelineData).mockReturnValue(makeTimelineData({ cancelReservation }));
+      const quote = { label: "full refund of $50.00", currency: "usd" } as CancellationQuote;
+      vi.mocked(useCancellationQuote).mockReturnValue({ quote, isLoading: false });
+      renderPage();
+      fireEvent.click(await screen.findByTestId("res-r1"));
+      fireEvent.click(await screen.findByText("Cancel Reservation"));
+      await screen.findByTestId("cancel-dialog");
+      fireEvent.click(screen.getByTestId("cancel-confirm"));
+      await waitFor(() => {
+        expect(cancelReservation).toHaveBeenCalledWith(
+          "r1",
+          expect.objectContaining({ quote: null })
+        );
+      });
+      vi.mocked(useCancellationQuote).mockReturnValue({ quote: null, isLoading: false });
+    });
+
     it("quotes no policy refund for one table of an event (#14702)", async () => {
       const cancelReservation = vi.fn().mockResolvedValue(undefined);
       const data = makeTimelineData({ cancelReservation });
