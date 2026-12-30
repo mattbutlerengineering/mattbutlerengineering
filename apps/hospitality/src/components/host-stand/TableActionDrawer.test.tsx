@@ -65,6 +65,9 @@ describe("TableActionDrawer", () => {
     expect(screen.getByText("Patio")).toBeInTheDocument();
     expect(screen.getByText("Elena Rostova")).toBeInTheDocument();
     expect(screen.getByText(/Severe peanut allergy/)).toBeInTheDocument();
+    // The occasion and seating request, which a Host picks a table by (#15013).
+    expect(screen.getByText("Birthday")).toBeInTheDocument();
+    expect(screen.getByText("Prefers: Booth")).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: /mark dirty/i }));
     expect(onStatusChange).toHaveBeenCalledWith(baseTable, "DIRTY");

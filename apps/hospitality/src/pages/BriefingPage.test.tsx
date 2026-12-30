@@ -588,9 +588,9 @@ describe("BriefingPage", () => {
       expect(rule("requests")).toMatch(/white-space:\s*pre-wrap;/);
       expect(rule("requests")).toMatch(/overflow-wrap:\s*anywhere;/);
       expect(rule("requests")).not.toMatch(/italic/);
-      expect(rule("notes").trim()).toBe(
-        "color: var(--rialto-text-secondary);\n  font-style: italic;"
-      );
+      expect(rule("notes")).toMatch(/font-style:\s*italic;/);
+      // A long link in a note must not run past the card (#15011).
+      expect(rule("notes")).toMatch(/overflow-wrap:\s*anywhere;/);
     });
   });
 

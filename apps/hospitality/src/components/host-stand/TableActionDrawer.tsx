@@ -1,6 +1,7 @@
 import { useTranslation } from "react-i18next";
 import { Alert, Button, Divider, Drawer, Stack, Text } from "@mattbutlerengineering/rialto";
 import type { Reservation, Table, TableStatus } from "@mbe/types";
+import { BookingWishes } from "../timeline/BookingWishes.js";
 import { TableStatusBadge } from "../TableStatusBadge.js";
 import { specialRequestsText } from "../../utils/reservation-display.js";
 import styles from "./TableActionDrawer.module.css";
@@ -110,6 +111,7 @@ export function TableActionDrawer({
                 })}
               </Text>
             </div>
+            <BookingWishes reservation={reservation} />
             {notes !== null ? (
               <div className={styles.notesBox}>
                 <Text variant="caption" color="secondary">
