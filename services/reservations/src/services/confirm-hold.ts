@@ -262,11 +262,11 @@ async function bookHold(input: ConfirmHoldInput, hold: HoldRow): Promise<Confirm
   if (paymentRequired && !authorised && hold.expiresAt >= new Date()) {
     return refused({ kind: "payment_required" });
   }
-  // The deposit is visible to its venue only through the hold row (RLS), so it is voided BEFORE
-  // that row is deleted: after the delete the deposit could no longer be read, let alone cancelled.
-  const voidHoldDeposit = async () => {
-    if (holdDeposit) await input.voidDeposit?.(holdDeposit.id);
-  };
+  // Voiding asks Stripe, so it never happens inside the slot transaction, where other guests wait on
+  // its locks (#15308). The deposit is visible to its venue only through the hold row (RLS), so it is
+  // voided BEFORE that row is deleted: afterwards it could no longer be read, let alone cancelled.
+  // Not required of this guest and never authorised: cancel it rather than orphan it.
+  if (holdDeposit && !authorised) await input.voidDeposit?.(holdDeposit.id);
 
   // Step 3: Atomic slot write under the advisory lock + transaction.
   const holdTableIds = hold.combination?.members.map((m) => m.tableId);
@@ -308,7 +308,8 @@ async function bookHold(input: ConfirmHoldInput, hold: HoldRow): Promise<Confirm
       // Every unbookable outcome (expired, conflict, gate refusal) consumes the hold.
       // The guest may have authorised a deposit for this hold: release it first, then the hold.
       onUnbookable: async (tx) => {
-        await voidHoldDeposit();
+        // An authorised deposit is voided after this transaction, and its hold goes then.
+        if (authorised) return;
         try {
           await tx.reservationHold.delete({ where: { id: holdId } });
         } catch (err: unknown) {
@@ -374,9 +375,6 @@ async function bookHold(input: ConfirmHoldInput, hold: HoldRow): Promise<Confirm
           if (linked.count !== 1) {
             throw new Error(`deposit ${holdDeposit.id} is no longer held and unlinked`);
           }
-        } else {
-          // Not required of this guest and never authorised: cancel it rather than orphan it.
-          await voidHoldDeposit();
         }
 
         // Delete the hold in the same transaction as the reservation insert.
@@ -402,6 +400,18 @@ async function bookHold(input: ConfirmHoldInput, hold: HoldRow): Promise<Confirm
 
   if (!result.ok) {
     const { conflict } = result;
+    if (holdDeposit && authorised) {
+      try {
+        await input.voidDeposit?.(holdDeposit.id);
+        await prisma.reservationHold.deleteMany({ where: { id: holdId } });
+      } catch (err: unknown) {
+        // The hold stays, and the expiry sweep voids the deposit when it goes.
+        serviceLog().warn(
+          { err, holdId, depositId: holdDeposit.id },
+          "could not release the deposit of a refused booking"
+        );
+      }
+    }
     if (conflict.code === "NOT_BOOKABLE") {
       return refused({ kind: "gate_rejected", rejection: conflict.rejection });
     }

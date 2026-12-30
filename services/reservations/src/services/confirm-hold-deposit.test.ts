@@ -258,71 +258,76 @@ describe("confirmHold: deposit before confirm (ADR-040)", () => {
     });
   });
 
-  it("voids a deposit that is not authorised, before the hold row (its only door) is deleted", async () => {
-    const hold = makeHold();
-    const create = vi.fn().mockResolvedValue(reservationRow(hold));
-    const holdDelete = vi.fn().mockResolvedValue(undefined);
-    const voidDeposit = vi.fn().mockResolvedValue(undefined);
-    vi.mocked(prisma.reservationHold.findUnique).mockResolvedValueOnce(hold as never);
-    vi.mocked(prisma.deposit.findUnique).mockResolvedValueOnce(makeDeposit("pending") as never);
-    vi.mocked(prisma.$transaction).mockImplementationOnce(
-      async (fn: (tx: any) => Promise<unknown>) => fn(makeTx(create, vi.fn(), holdDelete))
-    );
-
-    const result = await confirm({ voidDeposit });
-
-    expect(result.success).toBe(true);
-    expect(voidDeposit).toHaveBeenCalledWith("dep-1");
-    expect(voidDeposit.mock.invocationCallOrder[0]).toBeLessThan(
-      holdDelete.mock.invocationCallOrder[0]!
-    );
-  });
-
-  it("voids the deposit when the re-check fails after authorisation (a new closure)", async () => {
-    const hold = makeHold();
+  describe("releasing a deposit the booking does not take (#15308)", () => {
+    const EXPIRED = { expiresAt: new Date(NOW.getTime() - 1000) };
+    /** What happened, in order: the slot transaction, the release, the hold row going. */
+    let steps: string[];
+    const voidDeposit = vi.fn();
     const create = vi.fn();
-    const voidDeposit = vi.fn().mockResolvedValue(undefined);
-    vi.mocked(prisma.reservationHold.findUnique).mockResolvedValueOnce(hold as never);
-    vi.mocked(prisma.deposit.findUnique).mockResolvedValueOnce(makeDeposit("held") as never);
-    vi.mocked(judgeBooking).mockResolvedValue({
-      kind: "rejected",
-      rejection: { reason: "closed", message: "Closed" },
-    } as never);
-    const holdDelete = vi.fn().mockResolvedValue(undefined);
-    vi.mocked(prisma.$transaction).mockImplementationOnce(
-      async (fn: (tx: any) => Promise<unknown>) => fn(makeTx(create, vi.fn(), holdDelete))
-    );
 
-    const result = await confirm({ depositRequired: true, voidDeposit });
+    function arrange(status: string, overrides: Record<string, unknown> = {}) {
+      const hold = makeHold(overrides);
+      create.mockResolvedValue(reservationRow(hold));
+      vi.mocked(prisma.reservationHold.findUnique).mockResolvedValueOnce(hold as never);
+      vi.mocked(prisma.deposit.findUnique).mockResolvedValueOnce(makeDeposit(status) as never);
+      const deleteHold = async () => void steps.push("hold deleted");
+      vi.mocked(prisma.$transaction).mockImplementationOnce(
+        async (fn: (tx: any) => Promise<unknown>) => {
+          steps.push("begin");
+          const result = await fn(makeTx(create, vi.fn(), vi.fn(deleteHold)));
+          steps.push("commit");
+          return result;
+        }
+      );
+      vi.mocked(prisma.reservationHold.deleteMany).mockImplementation(deleteHold as never);
+    }
 
-    expect(result.success).toBe(false);
-    expect(create).not.toHaveBeenCalled();
-    expect(voidDeposit).toHaveBeenCalledWith("dep-1");
-    // Once the hold row is gone the deposit is invisible to its venue (RLS): void first.
-    expect(voidDeposit.mock.invocationCallOrder[0]).toBeLessThan(
-      holdDelete.mock.invocationCallOrder[0]!
-    );
-  });
+    beforeEach(() => {
+      steps = [];
+      create.mockReset();
+      voidDeposit.mockReset().mockImplementation(async () => void steps.push("released"));
+    });
 
-  it("voids the deposit and creates no reservation when the hold expired before confirm", async () => {
-    const hold = makeHold({ expiresAt: new Date(NOW.getTime() - 1000) });
-    const create = vi.fn();
-    const voidDeposit = vi.fn().mockResolvedValue(undefined);
-    vi.mocked(prisma.reservationHold.findUnique).mockResolvedValueOnce(hold as never);
-    vi.mocked(prisma.deposit.findUnique).mockResolvedValueOnce(makeDeposit("held") as never);
-    const holdDelete = vi.fn().mockResolvedValue(undefined);
-    vi.mocked(prisma.$transaction).mockImplementationOnce(
-      async (fn: (tx: any) => Promise<unknown>) => fn(makeTx(create, vi.fn(), holdDelete))
-    );
+    it("releases one that was never authorised before taking the slot's locks", async () => {
+      arrange("pending");
 
-    const result = await confirm({ depositRequired: true, voidDeposit });
+      expect((await confirm({ voidDeposit })).success).toBe(true);
 
-    expect(result).toMatchObject({ success: false, refusal: { kind: "hold_expired" } });
-    expect(create).not.toHaveBeenCalled();
-    expect(voidDeposit).toHaveBeenCalledWith("dep-1");
-    expect(voidDeposit.mock.invocationCallOrder[0]).toBeLessThan(
-      holdDelete.mock.invocationCallOrder[0]!
-    );
+      expect(voidDeposit).toHaveBeenCalledWith("dep-1");
+      expect(steps).toEqual(["released", "begin", "hold deleted", "commit"]);
+    });
+
+    // The deposit can be read only through its hold (RLS), so the hold goes last.
+    it.each([
+      ["a new closure", {}, { kind: "gate_rejected" }],
+      ["an expired hold", EXPIRED, { kind: "hold_expired" }],
+    ])("after %s, releases an authorised one once the locks are gone", async (_, hold, refusal) => {
+      arrange("held", hold);
+      vi.mocked(judgeBooking).mockResolvedValue({
+        kind: "rejected",
+        rejection: { reason: "closed", message: "Closed" },
+      } as never);
+
+      const result = await confirm({ depositRequired: true, voidDeposit });
+
+      expect(result).toMatchObject({ success: false, refusal });
+      expect(create).not.toHaveBeenCalled();
+      expect(voidDeposit).toHaveBeenCalledWith("dep-1");
+      expect(steps).toEqual(["begin", "commit", "released", "hold deleted"]);
+    });
+
+    it("keeps the hold when the release fails, so the expiry sweep tries it again", async () => {
+      const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+      arrange("held", EXPIRED);
+      voidDeposit.mockRejectedValue(new Error("Stripe is down"));
+
+      const result = await confirm({ depositRequired: true, voidDeposit });
+
+      expect(result).toMatchObject({ success: false, refusal: { kind: "hold_expired" } });
+      expect(steps).toEqual(["begin", "commit"]);
+      expect(warn).toHaveBeenCalledOnce();
+      warn.mockRestore();
+    });
   });
 
   it("refuses with payment_required on a public confirm when the hold carries a snapshotted upgradeFeeCents > 0 even if venue depositRequired is false (#12876)", async () => {
