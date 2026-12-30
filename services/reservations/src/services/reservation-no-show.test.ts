@@ -533,6 +533,23 @@ describe("recordNoShow", () => {
     expect(logger.error).toHaveBeenCalled();
   });
 
+  it("asks to retry when the deposit's refund is already being sent (#15153)", async () => {
+    vi.mocked(depositService.getByReservationId).mockResolvedValueOnce({
+      ...heldDeposit,
+      status: "partial_refunded",
+      feeAmountCents: 6000,
+      refundAmountCents: 4000,
+    } as never);
+    vi.mocked(depositService.refundPartial).mockRejectedValueOnce(
+      new DepositConcurrentUpdateError("dep_1", "sendOwedRefund")
+    );
+
+    const result = await recordNoShow(makeReservation(), makeLogger(), deposits);
+
+    expect(result).toMatchObject({ success: false, status: 409 });
+    expect(reservationService.update).not.toHaveBeenCalled();
+  });
+
   it("captures only the disclosed noShowFeePercent and refunds the remainder (integer cents)", async () => {
     // The guest was disclosed a noShowFeePercent% fee (formatCancellationTerms),
     // but forfeit() captures the FULL deposit — a disclosure/charge mismatch.

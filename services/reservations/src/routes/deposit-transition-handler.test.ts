@@ -94,6 +94,25 @@ describe("depositTransitionHandler", () => {
     mockResolveVenueId.mockResolvedValue("venue-1");
   });
 
+  it.each([
+    ["deposit-changed", 409, new DepositConcurrentUpdateError("dep-1", "refund")],
+    ["deposit-already-done", 409, new DepositTransitionError("applied", "applied", [])],
+    ["deposit-not-possible", 422, new DepositTransitionError("refunded", "applied", [])],
+    [
+      "deposit-already-charged",
+      409,
+      new DepositAlreadyCapturedError("dep-1", "pi_1", "succeeded", new Error("x")),
+    ],
+  ])("says why it refused with the code %s (#15144)", async (code, status, error) => {
+    vi.mocked(depositService.getById).mockResolvedValueOnce(APPLIED_DEPOSIT as never);
+    const reply = makeReply();
+
+    await handlerFor(vi.fn().mockRejectedValueOnce(error))(makeRequest("dep-1"), reply);
+
+    expect(reply.code).toHaveBeenCalledWith(status);
+    expect(reply.send).toHaveBeenCalledWith(expect.objectContaining({ status, code }));
+  });
+
   it("returns 404 without calling the transition when the venue cannot be resolved", async () => {
     const transition = vi.fn();
     mockResolveVenueId.mockResolvedValueOnce(null);

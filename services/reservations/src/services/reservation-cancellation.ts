@@ -444,6 +444,13 @@ async function resolveDeposit(
         );
         return { ok: true, resolved: null };
       }
+      if (err instanceof DepositConcurrentUpdateError) {
+        logger.warn(
+          { err, reservationId: reservation.id, depositId: deposit.id },
+          "The deposit's refund is already being sent; cancellation can be retried"
+        );
+        return { ok: false, failure: DEPOSIT_CONCURRENT_RETRY_RESULT };
+      }
       logger.error(
         { err, reservationId: reservation.id, depositId: deposit.id },
         "Failed to replay partial refund on cancellation retry; aborting cancel"

@@ -34,7 +34,11 @@ export type StaffRefusalCode =
   | "combination-has-upcoming"
   | "floor-plan-active"
   | "floor-plan-has-upcoming"
-  | "floor-plan-just-booked";
+  | "floor-plan-just-booked"
+  | "deposit-changed"
+  | "deposit-already-done"
+  | "deposit-already-charged"
+  | "deposit-not-possible";
 
 export type BookingRefusal =
   /** The request itself cannot be applied. */

@@ -62,6 +62,27 @@ describe("e2e-select-specs bidirectional spec registry coverage (#3955 guard)", 
     expect(onDisk.length).toBeGreaterThanOrEqual(7);
   });
 
+  // A Timeline change once merged green while deposit-enabled-config.spec.ts, registered for the
+  // booking widget only, failed on main: its cancel dialog test was never selected.
+  it("selects every spec that opens the Timeline for a Timeline change", () => {
+    /** Open the Timeline only as the page behind the chat panel or the feedback dialog. */
+    const backdropOnly = [
+      "chat-resize.spec.ts",
+      "chat-theme-a11y.spec.ts",
+      "chat-viewport-fit.spec.ts",
+      "feedback.spec.ts",
+    ];
+    const missing = Object.entries(HOSPITALITY_SPEC_REGISTRY)
+      .filter(([, { domains }]) => !domains.includes("timeline"))
+      .map(([spec]) => spec)
+      .filter((spec) =>
+        /goto\(\s*["'`]\/?timeline/.test(
+          readFileSync(resolve(ROOT, "apps/hospitality/e2e", spec), "utf8")
+        )
+      );
+    expect(missing).toEqual(backdropOnly);
+  });
+
   it("only references real registered specs in core smoke and backend smoke sets", () => {
     for (const s of [...HOSPITALITY_CORE_SMOKE, ...HOSPITALITY_BACKEND_SMOKE]) {
       expect(HOSPITALITY_SPEC_REGISTRY).toHaveProperty(s);
@@ -112,11 +133,6 @@ describe("hospitality PR spec selection", () => {
     expect(plan.hospitality.specs).toContain("e2e/timeline.spec.ts");
     expect(plan.hospitality.specs).toContain("e2e/timeline-phone-dialogs.spec.ts");
     expect(plan.hospitality.specs).not.toContain("e2e/availability-v2.spec.ts");
-  });
-
-  it("runs the deposit cancel-dialog spec for a TimelinePage PR, since it drives that page", () => {
-    const plan = selectSpecsForPaths(["apps/hospitality/src/pages/TimelinePage.tsx"]);
-    expect(plan.hospitality.specs).toContain("e2e/deposit-enabled-config.spec.ts");
   });
 
   it("selects a 1-shard subset for a floor-plan, chat, guests, menus, or settings PR", () => {

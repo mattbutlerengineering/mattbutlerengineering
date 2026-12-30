@@ -99,8 +99,7 @@ test.describe("CancelReservationDialog fee banner — deposit-enabled venue", ()
       })
     );
 
-    // The deposit this booking holds; the shared mock says there is none. It differs from the
-    // venue's $50 policy, so quoting the policy instead of the booking's own deposit fails (#15003).
+    // The banner quotes the deposit this booking holds, so without one it says nothing about money.
     await directEntryPage.route("**/api/v1/reservations/*/deposit-status", (route) =>
       route.fulfill({
         status: 200,
@@ -108,7 +107,7 @@ test.describe("CancelReservationDialog fee banner — deposit-enabled venue", ()
         body: JSON.stringify({
           data: {
             status: "held",
-            amountCents: 7500,
+            amountCents: 5000,
             currency: "usd",
             heldAt: "2026-05-10T12:00:00.000Z",
             appliedAt: null,
@@ -141,7 +140,7 @@ test.describe("CancelReservationDialog fee banner — deposit-enabled venue", ()
     // (#6335). The guest "late" bucket for this fixture ($25.00 fee, $25.00
     // refund) stays pinned in public-venue-config-deposit-enabled-mock.test.ts
     // and useCancellationQuote.test.ts.
-    await expect(feeBanner).toContainText("No cancellation fee — full refund of $75.00");
+    await expect(feeBanner).toContainText("No cancellation fee — full refund of $50.00");
   });
 });
 

@@ -3208,6 +3208,40 @@ describe("DepositService", () => {
       expect(stamps).toEqual([{ refundRetriedAt: expect.any(Date) }, { refundRetriedAt: null }]);
     });
 
+    it.each([
+      ["unlocks it at once when Stripe clearly refuses", "StripeInvalidRequestError", 2],
+      // The refund may have gone through, so nobody may count it as paid another way yet.
+      ["keeps it locked when Stripe's answer is unclear", "StripeAPIError", 1],
+      [
+        "keeps it locked on a rate limit, which can follow a lost answer",
+        "StripeRateLimitError",
+        1,
+      ],
+    ])("%s (#15153)", async (_case, stripeType, writes) => {
+      mockDepositDb.findUnique.mockResolvedValue(
+        makeDeposit({ ...applied, refundOwedCents: 5000 })
+      );
+      refundedAtStripe(0);
+      const refusal = new StripeOperationError(new Error("no"), stripeType, false);
+      mockStripe.createPartialRefund.mockRejectedValueOnce(refusal);
+
+      await expect(depositService.retryFailedRefund("dep-123")).rejects.toBe(refusal);
+
+      const calls = mockDepositDb.updateMany.mock.calls.map(([call]) => call);
+      const claimed = calls[0]!.data.refundRetriedAt;
+      expect(claimed).toBeInstanceOf(Date);
+      expect(calls.slice(1)).toEqual(
+        writes === 2
+          ? [
+              {
+                where: { id: "dep-123", refundRetriedAt: claimed },
+                data: { refundRetriedAt: null },
+              },
+            ]
+          : []
+      );
+    });
+
     it("does not owe it again when the bank's notice is repeated", async () => {
       mockDepositDb.findUnique.mockResolvedValue(
         makeDeposit({ ...applied, refundSettledCents: 5000 })

@@ -1333,7 +1333,7 @@
         "refundSettled": "Refund paid another way"
       },
       "refundOwed": "The refund didn't go through. {{amount}} is still owed to the guest.",
-      "refundOwedAskAdmin": "The refund didn't go through. {{amount}} is still owed to the guest. Ask an admin to send it again.",
+      "refundOwedAskAdmin": "The refund didn't go through. {{amount}} is still owed to the guest. Ask an admin to send it again or mark it as paid.",
       "refundAgain": "Send refund again",
       "refundSending": "Sending…",
       "refundFailedAgain": "The refund failed again. Pay the guest another way.",
@@ -1344,8 +1344,7 @@
         "description": "Use this if you gave the guest {{amount}} in cash or by transfer. It won't be sent through Stripe after this, and you can't undo it.",
         "confirm": "Mark as paid",
         "cancel": "Cancel"
-      },
-      "refundInProgress": "This refund changed or is being sent right now. Reload the page and try again in 5 minutes."
+      }
     },
     "cancel": {
       "feeUnknown": "We couldn't check the cancellation terms. Cancelling may cost you part or all of your deposit.",
@@ -1498,7 +1497,11 @@
     "combination-has-upcoming": "This combination has upcoming bookings. Move or cancel them first. If someone is booking it right now, wait a few minutes and try again.",
     "floor-plan-active": "This is the active floor plan. Activate another one before you delete it.",
     "floor-plan-has-upcoming": "This floor plan's tables have upcoming bookings. Move or cancel them before you delete it.",
-    "floor-plan-just-booked": "A table on this floor plan was just booked. Try deleting it again."
+    "floor-plan-just-booked": "A table on this floor plan was just booked. Try deleting it again.",
+    "deposit-changed": "A colleague already changed this deposit, or its refund is being sent right now. Check the amount and try again in 5 minutes.",
+    "deposit-already-done": "This was already done for this deposit. There is nothing left to do.",
+    "deposit-already-charged": "The guest's card was already charged for this deposit, so it can't be released. Check the payment in Stripe.",
+    "deposit-not-possible": "This deposit can't be changed that way anymore. Close the booking and open it again to see where it stands."
   },
   "guestApiError": {
     "cancelConflict": "We couldn’t cancel your booking just now. Reload the page, and if it is still there try again in a few minutes.",

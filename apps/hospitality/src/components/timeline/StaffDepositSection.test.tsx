@@ -5,6 +5,7 @@ import React from "react";
 import { createApiClient, ApiClientError } from "@mbe/api-client";
 import { StaffDepositSection } from "./StaffDepositSection.js";
 import { ERROR_COPY } from "../../lib/describe-api-error.js";
+import { DEPOSITS_QUERY_KEY } from "../../hooks/useDeposits.js";
 import { RESERVATIONS_QUERY_KEY } from "../../hooks/useReservations.js";
 import type { Deposit, DepositStatusView } from "@mbe/types";
 
@@ -45,6 +46,8 @@ function jsonResponse(body: unknown, status = 200): Response {
     headers: { "Content-Type": "application/json" },
   });
 }
+
+const mockToast = vi.hoisted(() => vi.fn());
 
 vi.mock("@mattbutlerengineering/rialto", () => ({
   Button: ({
@@ -101,19 +104,22 @@ vi.mock("@mattbutlerengineering/rialto", () => ({
       />
     </div>
   ),
+  useToast: () => ({ toast: mockToast }),
   ConfirmDialog: ({
     open,
+    variant,
     description,
     confirmLabel,
     onConfirm,
   }: {
     open: boolean;
+    variant?: string;
     description?: React.ReactNode;
     confirmLabel?: string;
     onConfirm: () => void;
   }) =>
     open ? (
-      <div role="alertdialog">
+      <div role={variant === "destructive" ? "alertdialog" : "dialog"}>
         {description}
         <button onClick={onConfirm}>{confirmLabel}</button>
       </div>
@@ -157,7 +163,14 @@ function renderSection({ existingDeposit, isLoading, fetchError }: RenderOptions
       />
     </QueryClientProvider>
   );
-  return { ...utils, invalidateSpy };
+  /** What the refetch brings back. */
+  const showDeposit = (next: RenderOptions["existingDeposit"]) =>
+    utils.rerender(
+      <QueryClientProvider client={queryClient}>
+        <StaffDepositSection reservationId="res-1" existingDeposit={next} />
+      </QueryClientProvider>
+    );
+  return { ...utils, invalidateSpy, showDeposit };
 }
 
 /** A 403 the way `@mbe/api-client` raises it — non-admin looking up a deposit. */
@@ -280,6 +293,8 @@ describe("StaffDepositSection", () => {
 
       fireEvent.click(screen.getByText("Paid another way"));
       expect(mockFetch).not.toHaveBeenCalled();
+      // It cannot be undone, so the dialog starts on Cancel (#15154).
+      expect(screen.getByRole("alertdialog")).toBeDefined();
       fireEvent.click(screen.getByText("Mark as paid"));
 
       await waitFor(() => expect(mockFetch).toHaveBeenCalledTimes(2));
@@ -287,22 +302,73 @@ describe("StaffDepositSection", () => {
       expect(init?.method).toBe("POST");
       expect(String(url)).toMatch(/\/dep-1\/settle-refund$/);
       expect(JSON.parse(String(init?.body))).toEqual({ refundOwedCents: 2500 });
+      await waitFor(() =>
+        expect(mockToast).toHaveBeenCalledWith({
+          title: "$25.00 paid to the guest another way",
+          variant: "success",
+        })
+      );
     });
 
     it.each([
       ["Send refund again", null],
       ["Paid another way", "Mark as paid"],
-    ])("%s: says so when the refund is being sent already", async (button, confirm) => {
+    ])("%s: says so and reloads when the refund is being sent already", async (button, confirm) => {
       mockFetch
         .mockResolvedValueOnce(jsonResponse({ data: { ...mockDeposit, status: "applied" } }))
         .mockResolvedValueOnce(
-          jsonResponse({ type: "about:blank", title: "Conflict", status: 409, detail: "x" }, 409)
+          jsonResponse(
+            {
+              type: "about:blank",
+              title: "Conflict",
+              status: 409,
+              detail: "x",
+              code: "deposit-changed",
+            },
+            409
+          )
         );
-      renderSection({ existingDeposit: owed });
+      const { invalidateSpy, showDeposit } = renderSection({ existingDeposit: owed });
       fireEvent.click(screen.getByText(button));
       if (confirm) fireEvent.click(screen.getByText(confirm));
 
-      await waitFor(() => expect(screen.getByText(/is being sent right now/)).toBeDefined());
+      await waitFor(() =>
+        expect(screen.getByText(/colleague already changed this deposit/)).toBeDefined()
+      );
+      expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: [RESERVATIONS_QUERY_KEY] });
+      expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: [DEPOSITS_QUERY_KEY] });
+      // The colleague settled it, so nothing is owed any more; the reason must stay on screen.
+      showDeposit({ ...owed, refundOwedCents: null, refundSettledCents: 2500 });
+      expect(screen.getByText(/colleague already changed this deposit/)).toBeDefined();
+    });
+
+    it.each([
+      ["Send refund again", null, "Paid another way", "Mark as paid"],
+      ["Paid another way", "Mark as paid", "Send refund again", null],
+    ])("%s was refused: trying the other way clears that", async (first, ok1, second, ok2) => {
+      const refusal = {
+        type: "about:blank",
+        title: "Conflict",
+        status: 409,
+        detail: "x",
+        code: "deposit-changed",
+      };
+      const found = () => jsonResponse({ data: { ...mockDeposit, status: "applied" } });
+      mockFetch
+        .mockResolvedValueOnce(found())
+        .mockResolvedValueOnce(jsonResponse(refusal, 409))
+        .mockResolvedValueOnce(found())
+        .mockResolvedValueOnce(found());
+      renderSection({ existingDeposit: owed });
+      fireEvent.click(screen.getByText(first));
+      if (ok1) fireEvent.click(screen.getByText(ok1));
+      await screen.findByText(/colleague already changed this deposit/);
+
+      fireEvent.click(screen.getByText(second));
+      if (ok2) fireEvent.click(screen.getByText(ok2));
+
+      await waitFor(() => expect(mockFetch).toHaveBeenCalledTimes(4));
+      expect(screen.queryByText(/colleague already changed this deposit/)).toBeNull();
     });
 
     it("does not say money paid another way came back through Stripe (#15136)", () => {
@@ -339,7 +405,7 @@ describe("StaffDepositSection", () => {
       adminState.isAdmin = false;
       renderSection({ existingDeposit: owed });
 
-      expect(screen.getByText(/ask an admin/i)).toBeDefined();
+      expect(screen.getByText(/Ask an admin to send it again or mark it as paid/)).toBeDefined();
       expect(screen.queryByText("Send refund again")).toBeNull();
     });
   });

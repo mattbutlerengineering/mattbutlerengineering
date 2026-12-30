@@ -1,7 +1,7 @@
 ---
 summary: Deposit auth fires amount_capturable_updated (not succeeded); unknown cancel reasons mark uncollectable; pending refund throws 500.
 sources: services/reservations/src/services/completed-visit-deposits.ts, services/reservations/src/services/deposit.ts, services/reservations/src/transitions/index.ts, services/reservations/src/routes/stripe-webhook.ts, services/reservations/src/services/deposit-state-machine.ts, services/reservations/src/services/hold-expiry.ts, services/reservations/src/services/deposit-hold-rls-policy.test.ts, services/reservations/src/services/stripe-amount.ts
-verified: 6fc6a4e7b7fa005dd8f7295bd73c7d97c41c272e
+verified: dd5e1577ae27e15351d5d37f8ef3ead2ee3b7adf
 related: postgres-rls-owner-and-force
 ---
 
@@ -22,7 +22,7 @@ related: postgres-rls-owner-and-force
 
 - `payment_intent.canceled` treats only `null`, `requested_by_customer`, `duplicate`, `fraudulent`, and `abandoned` as deliberate releases (`refunded`). Every other reason (`automatic`, `expired`, `failed_invoice`, `void_invoice`, future SDK values) transitions to `uncollectable`.
 - `charge.refunded` on a `held` deposit skips full refund transition for partial refunds and passes `skipStripeCancel: intent.status !== "requires_capture"` so Stripe retries never loop on 500.
-- A refund Stripe accepted can still fail later (`failed` or `canceled`), and a repeated idempotency key returns the first reply without sending money. Both refund paths put the count of failed refunds in the retry's key (#15128). `refreshRefundOwed` reads Stripe's total and stores what is missing in `refund_owed_cents`; `retryFailedRefund` sends it (#15129). `refund_settled_cents` is what the venue paid outside Stripe; every refund path subtracts it, and stamps `refund_retried_at` first so the two cannot overlap (#15136). After that, `charge.refunded` reads the live total: a repeated event still counts the failed refund.
+- A refund Stripe accepted can still fail later (`failed` or `canceled`), and a repeated idempotency key returns the first reply without sending money. Both refund paths put the count of failed refunds in the retry's key (#15128). `refreshRefundOwed` reads Stripe's total and stores what is missing in `refund_owed_cents`; `retryFailedRefund` sends it (#15129). `refund_settled_cents` is what the venue paid outside Stripe; every refund path subtracts it, and stamps `refund_retried_at` first so the two cannot overlap; only a clear Stripe refusal, never a rate limit or a timeout, takes the stamp off early (#15153). After that, `charge.refunded` reads the live total: a repeated event still counts the failed refund.
 - `charge.refund.updated` (tagged `metadata.leg === "closureRefund"`) intentionally throws 500 when the refund outcome is still `pending`, relying on Stripe redelivery (~3 days) after the job records `done`.
 - `stripeWebhookRoutes` captures untouched bytes in an encapsulated `preParsing` hook and fails closed (503 if `STRIPE_WEBHOOK_SECRET` unset, 500 if `rawBody` missing).
 
