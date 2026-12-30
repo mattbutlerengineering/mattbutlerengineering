@@ -12,9 +12,10 @@ const { createPrismaTimeWaitlistStore } = await import("./time-waitlist.js");
 const store = createPrismaTimeWaitlistStore();
 const CLAIMED_AT = new Date("2026-07-10T12:00:00.000Z");
 const AFTER_CLAIM = new Date("2026-07-10T12:05:00.000Z");
+const JOINED_FIRST = new Date("2026-07-09T12:00:00.000Z");
 const waiting = [
-  { id: "same-guest", guestPhone: "4155550123" },
-  { id: "someone-else", guestPhone: "+14155559999" },
+  { id: "same-guest", guestPhone: "4155550123", createdAt: JOINED_FIRST },
+  { id: "someone-else", guestPhone: "+14155559999", createdAt: JOINED_FIRST },
 ];
 const alreadyBooked = async () => [...(await store.findAlreadyBooked("v1", "2026-07-18", waiting))];
 
@@ -113,6 +114,23 @@ describe("findAlreadyBooked", () => {
       },
     ]);
     expect(await alreadyBooked()).toEqual([]);
+  });
+
+  it("offers a guest who joins another list after booking the table they claimed (#15188)", async () => {
+    const joinedLater = {
+      id: "wants-this-too",
+      guestPhone: "4155550123",
+      createdAt: new Date("2026-07-10T18:00:00.000Z"),
+    };
+    const find = () => store.findAlreadyBooked("v1", "2026-07-18", [...waiting, joinedLater]);
+    expect([...(await find())]).toEqual(["same-guest"]);
+
+    // Booking a second offer settles the lists joined before it, as the first booking did.
+    db.reservation.findMany.mockResolvedValue([
+      { createdAt: AFTER_CLAIM, guestPhone: "+14155550123", guest: null },
+      { createdAt: new Date("2026-07-11T12:00:00.000Z"), guestPhone: "+14155550123", guest: null },
+    ]);
+    expect([...(await find())]).toEqual(["same-guest", "wants-this-too"]);
   });
 
   it("passes nobody over for a booking alone: anyone can type someone else's phone", async () => {
