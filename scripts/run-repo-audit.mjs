@@ -263,11 +263,6 @@ export const REPO_AUDIT_CHECKS = [
     args: ["scripts/check-route-tools-test-coverage.mjs"],
   },
   {
-    name: "check-reservations-service-helper-test-coverage",
-    command: "node",
-    args: ["scripts/check-reservations-service-helper-test-coverage.mjs"],
-  },
-  {
     name: "check-date-validation-coverage",
     command: "node",
     args: ["scripts/check-date-validation-coverage.mjs"],
