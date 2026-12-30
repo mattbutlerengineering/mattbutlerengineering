@@ -827,15 +827,8 @@ export class DepositService {
    * out of order, so a smaller/earlier cumulative amount must never regress an
    * already-recorded larger one (#5725 MEDIUM-2). This means a refund that
    * later FAILS — Stripe lowers `amount_refunded` and reports it via
-   * `charge.refund.updated` — is never reflected here: `postCaptureRefundCents`
-   * would stay at the higher, now-stale amount (#5753 LOW-D). Fixing that
-   * requires reconciling on `charge.refund.updated`, which needs a webhook-
-   * endpoint subscription change in the Stripe dashboard/API that cannot be
-   * verified from this repo alone — deliberately not implemented here.
-   * Deposits are refund/hold instruments, not charges we depend on for
-   * revenue, so an overstated `postCaptureRefundCents` after a rare refund
-   * failure is a stale reporting number, not a money-safety bug; the trade-
-   * off is accepted rather than guessed at.
+   * `charge.refund.updated` — is not taken off here: this stays what the guest
+   * is due, and {@link refreshRefundOwed} records what is missing (#15129).
    */
   async recordPostCaptureRefund(depositId: string, amountRefundedCents: number): Promise<Deposit> {
     const deposit = await this._requireDeposit(depositId);
@@ -859,6 +852,94 @@ export class DepositService {
     });
 
     return this._requireDeposit(depositId);
+  }
+
+  /** What Stripe should have sent back in all, by the row's own record. */
+  private _refundDueCents(deposit: Deposit, failedCents: number): number {
+    if (deposit.status === "applied") {
+      return Math.max(deposit.postCaptureRefundCents ?? 0, failedCents);
+    }
+    // A kept upgrade fee and a saved card's fee are charges with no refund behind them.
+    const isRefund =
+      deposit.status === "partial_refunded" &&
+      !deposit.upgradeFeeChargedCents &&
+      !deposit.stripeSetupIntentId;
+    return isRefund ? (deposit.refundAmountCents ?? 0) : 0;
+  }
+
+  /**
+   * Records what the guest is still owed after a refund Stripe accepted failed later, for example
+   * at their bank (#15129). Reads Stripe's total rather than the event, so a late or repeated event
+   * about an old refund changes nothing once a newer one, ours or a dashboard one, went through.
+   * `failedCents` is the refund that failed; it counts when the row had not recorded it yet.
+   */
+  async refreshRefundOwed(
+    depositId: string,
+    failedCents = 0,
+    actor: ReservationEventActor = SYSTEM_ACTOR
+  ): Promise<Deposit> {
+    const deposit = await this._requireDeposit(depositId);
+    const dueCents = this._refundDueCents(deposit, failedCents);
+    if (!deposit.stripePaymentIntentId || dueCents <= 0) return deposit;
+
+    const charge = await this.stripe.getChargeAmounts(deposit.stripePaymentIntentId);
+    const owedCents = Math.min(dueCents, charge.capturedCents) - charge.refundedCents;
+    const refundOwedCents = owedCents > 0 ? owedCents : null;
+    if (refundOwedCents === deposit.refundOwedCents) return deposit;
+
+    const venueId = getCurrentVenueId();
+    await inVenueTransaction(prisma, venueId, async (tx) => {
+      const { count } = await tx.deposit.updateMany({
+        where: { id: depositId, refundOwedCents: deposit.refundOwedCents },
+        data: {
+          refundOwedCents,
+          ...(refundOwedCents !== null && deposit.status === "applied"
+            ? { postCaptureRefundCents: dueCents }
+            : {}),
+        },
+      });
+      const isNews = (refundOwedCents === null) !== (deposit.refundOwedCents === null);
+      if (count === 0 || !isNews || deposit.reservationId === null) return;
+      const settled = { depositStatus: deposit.status };
+      const failed = { depositStatus: "refund_failed" };
+      await recordReservationEvent(tx, {
+        reservationId: deposit.reservationId,
+        venueId,
+        kind: "deposit_transition",
+        actor,
+        from: refundOwedCents === null ? failed : settled,
+        to: refundOwedCents === null ? settled : failed,
+      });
+    });
+    return this._requireDeposit(depositId);
+  }
+
+  /** Sends what {@link refreshRefundOwed} found owing. Sends nothing when nothing is owed. */
+  async retryFailedRefund(
+    depositId: string,
+    actor: ReservationEventActor = SYSTEM_ACTOR
+  ): Promise<Deposit> {
+    const deposit = await this._requireDeposit(depositId);
+    const paymentIntentId = deposit.stripePaymentIntentId;
+    if (!deposit.refundOwedCents || !paymentIntentId) return deposit;
+
+    const dueCents = this._refundDueCents(deposit, 0);
+    if (deposit.status === "partial_refunded") {
+      await this.refundPartial(depositId, dueCents, actor);
+    } else {
+      const charge = await this.stripe.getChargeAmounts(paymentIntentId);
+      const toSend = Math.min(dueCents, charge.capturedCents) - charge.refundedCents;
+      if (toSend > 0) {
+        const failed = await this.stripe.countFailedDepositRefunds(
+          paymentIntentId,
+          depositId,
+          "refundPartial"
+        );
+        const key = `${depositId}:retryRefund:${toSend}:${failed}`;
+        await this.stripe.createPartialRefund(paymentIntentId, toSend, depositId, key);
+      }
+    }
+    return this.refreshRefundOwed(depositId, 0, actor);
   }
 
   /**

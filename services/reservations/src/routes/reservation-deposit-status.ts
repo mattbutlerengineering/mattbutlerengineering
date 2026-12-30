@@ -19,6 +19,7 @@ function toDepositStatusView(deposit: Deposit): DepositStatusView {
     forfeitedAt: iso(deposit.forfeitedAt),
     uncollectableAt: iso(deposit.uncollectableAt),
     postCaptureRefundCents: deposit.postCaptureRefundCents,
+    refundOwedCents: deposit.refundOwedCents,
     refundAmountCents: deposit.refundAmountCents,
     upgradeFeeChargedCents: deposit.upgradeFeeChargedCents,
   };

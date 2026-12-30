@@ -24,6 +24,8 @@ export const DEPOSIT_STATUS_KEYS = {
   uncollectable: "timeline.deposit.statuses.uncollectable",
   // Not a stored status: the Activity feed's code for a deposit settled by charging the fee (#14805).
   upgrade_fee_charged: "timeline.deposit.statuses.upgradeFeeCharged",
+  // Not a stored status either: a refund the guest's bank sent back (#15129).
+  refund_failed: "timeline.deposit.statuses.refundFailed",
 } as const;
 
 /** Undefined for a status this build does not know (an API ahead of it). */

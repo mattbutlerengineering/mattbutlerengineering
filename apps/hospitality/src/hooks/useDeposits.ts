@@ -29,6 +29,20 @@ export function useDepositByReservation(reservationId: string | null | undefined
   return useDepositByReservationQuery({ reservationId });
 }
 
+/* ── useRetryDepositRefund mutation ──────────────────── */
+
+/**
+ * Sends again a refund the guest's bank returned (#15129). The status view carries no deposit id,
+ * so this admin action looks it up first.
+ */
+export const useRetryDepositRefund = createMutationHook<{ reservationId: string }, Deposit | null>({
+  invalidateKeys: [RESERVATIONS_QUERY_KEY, DEPOSITS_QUERY_KEY],
+  mutationFn: async (api, { reservationId }) => {
+    const deposit = await api.deposits.getByReservation(reservationId);
+    return deposit && api.deposits.retryRefund(deposit.id);
+  },
+});
+
 /* ── useCreateDeposit mutation ───────────────────────── */
 
 /**

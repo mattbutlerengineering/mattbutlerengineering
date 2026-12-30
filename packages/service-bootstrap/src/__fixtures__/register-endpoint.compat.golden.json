@@ -685,7 +685,7 @@
     "configAbsent": true,
     "schemaHeadersAbsent": true,
     "requestSha256": "573e070a6d74dcf05b19c450fb11475b56b7ab69e5724abf0607f895568f3a59",
-    "responseSha256": "97cf38018a78f9c73d0655b1d4e8945f733e4dad95e6042e25071600fb45502f"
+    "responseSha256": "0382c4b7e48db28086aa4a56a611e80dd8decbb231f8d3ccf5a614524e55122e"
   },
   "depositEndpoints.lookup": {
     "method": "GET",
@@ -696,7 +696,7 @@
     "configAbsent": true,
     "schemaHeadersAbsent": true,
     "requestSha256": "32326b3754dc672dee68cac9c365f978875bad6a6edc5ef839cd65c523405496",
-    "responseSha256": "8ab884e12e0135bf9e17a8ec724a44bfaaac7f333fe65ae75b4e1b5b2f4c2b76"
+    "responseSha256": "69fabf70374ff13d6d34d3ab87b3ca1decedd78d03995a520b2eac48c96f77ea"
   },
   "depositEndpoints.get": {
     "method": "GET",
@@ -707,7 +707,7 @@
     "configAbsent": true,
     "schemaHeadersAbsent": true,
     "requestSha256": "a4a89ce827b400216d16afe4601c0b6d3fbf29023185bc6afafee032345f5bff",
-    "responseSha256": "09b195c559cebf9a53d55c04f32722ffa044aa1a29d4072e706b89c25f111871"
+    "responseSha256": "12433347e986460e4526e49219518afa97b647b685f9803e1298586c71f29968"
   },
   "depositEndpoints.capture": {
     "method": "POST",
@@ -718,7 +718,7 @@
     "configAbsent": true,
     "schemaHeadersAbsent": true,
     "requestSha256": "a4a89ce827b400216d16afe4601c0b6d3fbf29023185bc6afafee032345f5bff",
-    "responseSha256": "0e3286bcf190460d5112e5b738188c01b984fc1159677424b2bb47d6948bf9d5"
+    "responseSha256": "f89202bfffdb5b4b137fd749d35d8bfa6d738e5af61b94bee7c38deb4eeda385"
   },
   "depositEndpoints.refund": {
     "method": "POST",
@@ -729,7 +729,7 @@
     "configAbsent": true,
     "schemaHeadersAbsent": true,
     "requestSha256": "a4a89ce827b400216d16afe4601c0b6d3fbf29023185bc6afafee032345f5bff",
-    "responseSha256": "e0501d8d5fbd0e4c0c84ebdc5dd92bd715c37463a84961c5bf5300b3b40de568"
+    "responseSha256": "ecb9a478be53819fbdb04ab46e6e1b0273043c69eb89e720ffcd9b18925fb092"
   },
   "depositEndpoints.forfeit": {
     "method": "POST",
@@ -740,7 +740,18 @@
     "configAbsent": true,
     "schemaHeadersAbsent": true,
     "requestSha256": "a4a89ce827b400216d16afe4601c0b6d3fbf29023185bc6afafee032345f5bff",
-    "responseSha256": "1b59080723c05da5bd5d3e81855e0f71241dae315c7d6687c65d47ed5ed2a536"
+    "responseSha256": "6ace88d01820105460613b73471df368352ab96f3ccf30c3a01c206826315021"
+  },
+  "depositEndpoints.retryRefund": {
+    "method": "POST",
+    "url": "/api/v1/deposits/:id/retry-refund",
+    "request": {
+      "params": ["id"]
+    },
+    "configAbsent": true,
+    "schemaHeadersAbsent": true,
+    "requestSha256": "a4a89ce827b400216d16afe4601c0b6d3fbf29023185bc6afafee032345f5bff",
+    "responseSha256": "23dc6eb11e793f2dd0e017a5f63a2d296aa68c90d437f6a0225f63cd78fe1a31"
   },
   "depositStatusEndpoints.get": {
     "method": "GET",
@@ -751,7 +762,7 @@
     "configAbsent": true,
     "schemaHeadersAbsent": true,
     "requestSha256": "a4a89ce827b400216d16afe4601c0b6d3fbf29023185bc6afafee032345f5bff",
-    "responseSha256": "40ed030ee66f3270c73ec83b4cd38b783565fba64b8fb4a3a32e450bc247a521"
+    "responseSha256": "50f6b4c218a5e4fd2d94cf0afcb6a66ddedadf3203cbf965ab03825f827832a9"
   },
   "floorPlanSectionEndpoints.list": {
     "method": "GET",

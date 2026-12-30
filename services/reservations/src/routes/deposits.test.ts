@@ -126,6 +126,7 @@ function makeDeposit(overrides: Partial<Deposit> = {}): Deposit {
     upgradeFeeCents: null,
     upgradeFeeChargedCents: null,
     upgradeFeeCheckedAt: null,
+    refundOwedCents: null,
     uncollectableAt: null,
     feeAmountCents: null,
     refundAmountCents: null,
@@ -573,6 +574,44 @@ describe("Deposit API routes", () => {
     });
   });
 
+  describe("POST /api/v1/deposits/:id/retry-refund", () => {
+    it("sends the refund the bank returned again (#15129)", async () => {
+      const owed = makeDeposit({
+        status: "applied",
+        stripePaymentIntentId: "pi_test_123",
+        postCaptureRefundCents: 5000,
+        refundOwedCents: 5000,
+      });
+      mockDepositDb.findUnique
+        .mockResolvedValueOnce(owed) // route existence check
+        .mockResolvedValueOnce(owed) // retryFailedRefund
+        .mockResolvedValueOnce(owed) // refreshRefundOwed
+        .mockResolvedValueOnce({ ...owed, refundOwedCents: null });
+      mockDepositDb.updateMany.mockResolvedValueOnce({ count: 1 });
+      const totals = [0, 5000];
+      payments.respond("getChargeAmounts", () => ({
+        capturedCents: 5000,
+        refundedCents: totals.shift()!,
+      }));
+      payments.respond("countFailedDepositRefunds", () => 1);
+      payments.respond("createPartialRefund", () => ({
+        id: "re_2",
+        status: "succeeded",
+        amount: 5000,
+      }));
+
+      const response = await app.inject({
+        method: "POST",
+        url: depositUrl("dep-123", "retry-refund"),
+        headers: { authorization: ADMIN_TOKEN },
+      });
+
+      expect(response.statusCode).toBe(200);
+      expect(JSON.parse(response.body).data.refundOwedCents).toBeNull();
+      expect(payments.calls.filter((call) => call.op === "createPartialRefund")).toHaveLength(1);
+    });
+  });
+
   describe("POST /api/v1/deposits/:id/forfeit", () => {
     it("forfeits a held deposit and returns 200", async () => {
       const heldDeposit = makeDeposit({
@@ -982,6 +1021,7 @@ describe("Deposit API routes", () => {
       forfeitedAt: null,
       uncollectableAt: null,
       postCaptureRefundCents: null,
+      refundOwedCents: null,
       createdAt: "2026-01-25T00:00:00.000Z",
       updatedAt: "2026-01-25T00:00:00.000Z",
     };

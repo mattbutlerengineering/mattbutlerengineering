@@ -37,6 +37,7 @@ const BASE_RESERVATION = {
     upgradeFeeCents: null,
     upgradeFeeChargedCents: null,
     upgradeFeeCheckedAt: null,
+    refundOwedCents: null,
     feeAmountCents: null,
     refundAmountCents: null,
     postCaptureRefundCents: null,

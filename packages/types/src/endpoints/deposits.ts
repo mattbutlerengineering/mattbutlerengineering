@@ -92,4 +92,10 @@ export const depositEndpoints = {
     params: depositParams,
     responses: transitionResponses("Deposit forfeited"),
   }),
+  retryRefund: defineEndpoint({
+    method: "POST",
+    path: `${DEPOSIT_PATH}/retry-refund`,
+    params: depositParams,
+    responses: transitionResponses("Refund sent again, or nothing was owed"),
+  }),
 };

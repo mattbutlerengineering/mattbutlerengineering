@@ -249,4 +249,17 @@ export const depositRoutes: FastifyPluginAsync = async (fastify) => {
     preHandler: requireAdmin,
     handler: depositTransitionHandler(depositService, (id) => depositService.forfeit(id, "staff")),
   });
+
+  registerEndpoint(fastify, depositEndpoints.retryRefund, {
+    docs: {
+      summary: "Send a failed refund again",
+      operationId: "retryDepositRefund",
+      description:
+        "Send again a refund that failed after Stripe accepted it, for example at the guest's bank. Sends only what Stripe shows as still owed.",
+      tags: ["Deposits"],
+    },
+    preValidation: requireAuth,
+    preHandler: requireAdmin,
+    handler: depositTransitionHandler(depositService, (id) => depositService.retryFailedRefund(id)),
+  });
 };

@@ -1350,8 +1350,14 @@
         "forfeited": "Perdido",
         "partialRefunded": "Reembolsado parcialmente",
         "uncollectable": "Incobrable",
-        "upgradeFeeCharged": "Tarifa de mejora de mesa cobrada"
-      }
+        "upgradeFeeCharged": "Tarifa de mejora de mesa cobrada",
+        "refundFailed": "El reembolso no llegó"
+      },
+      "refundOwed": "El reembolso no llegó. Todavía se le deben {{amount}} al cliente. Si ya le pagaste de otra forma, no lo envíes de nuevo.",
+      "refundOwedAskAdmin": "El reembolso no llegó. Todavía se le deben {{amount}} al cliente. Pide a un administrador que lo envíe de nuevo.",
+      "refundAgain": "Enviar reembolso de nuevo",
+      "refundSending": "Enviando…",
+      "refundFailedAgain": "El reembolso volvió a fallar. Paga al cliente de otra forma."
     },
     "cancel": {
       "feeUnknown": "No pudimos consultar las condiciones de cancelación. Es posible que pierdas parte o la totalidad de tu depósito si cancelas.",
@@ -6417,7 +6423,9 @@
     "feedbackNotSent": "Opinión no enviada",
     "depositConfirming": "Depósito en curso",
     "settingsSaveFailed": "No se pudieron guardar tus ajustes",
-    "formCheck": "Revisa el formulario"
+    "formCheck": "Revisa el formulario",
+    "refundReturned": "Reembolso no recibido",
+    "refundNotSent": "Reembolso no enviado"
   },
   "presence": {
     "fallbackName": "Un compañero",

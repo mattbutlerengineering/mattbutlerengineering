@@ -1,6 +1,6 @@
 import { expect } from "vitest";
 import { randomUUID } from "node:crypto";
-import { venueThemeEndpoints, venueTimeUpgradeEndpoints } from "@mbe/types";
+import { DEPOSITS_PREFIX, venueThemeEndpoints, venueTimeUpgradeEndpoints } from "@mbe/types";
 import type { FastifyInstance, InjectOptions, LightMyRequestResponse } from "fastify";
 import {
   ACCESS_TOKENS_PREFIX,
@@ -2628,6 +2628,16 @@ const depositFixtures: Record<string, RouteFixture> = {
     });
     expect(res.statusCode, `forfeit: expected the pending-deposit 422, got ${res.statusCode}`).toBe(
       422
+    );
+  }),
+  // Nothing is owed on a pending deposit, so this answers it unchanged and never reaches Stripe.
+  "POST /api/v1/deposits/:id/retry-refund": ok(async (ctx) => {
+    expectOk(
+      await asAdmin(ctx, {
+        method: "POST",
+        url: `${DEPOSITS_PREFIX}/${ctx.depositA}/retry-refund`,
+      }),
+      "retry a deposit refund"
     );
   }),
 };

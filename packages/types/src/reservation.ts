@@ -25,6 +25,8 @@ export interface Deposit {
    * deposit already reached a capture-based terminal status — e.g. a
    * dashboard-issued refund after our own capture (#5725). */
   postCaptureRefundCents?: number | null;
+  /** What the guest is still owed after a refund failed later at their bank (#15129). */
+  refundOwedCents?: number | null;
   createdAt: string;
   updatedAt: string;
 }
