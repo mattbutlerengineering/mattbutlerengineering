@@ -199,13 +199,17 @@ commit sits on a branch that no PR reads.
   agents or decides whether a PR is reviewed or merged: `.github/**`,
   `.claude/**` (settings, hooks, rules, agents, skills), `docs/routines/**`,
   the root `CLAUDE.md` or `AGENTS.md`, `scripts/reviewed-merge.mjs`,
-  `scripts/fast-path-decision.mjs`, `scripts/merge-queue-eligibility.mjs` or
+  `scripts/merge-guard.mjs`, `scripts/parallel-pr-review.mjs`,
+  `scripts/fast-path-decision.mjs`, `scripts/merge-queue-eligibility.mjs`,
+  `scripts/issue-author-trust.mjs`, `scripts/pr-branch-trust.mjs`,
+  `scripts/lib/merge-review-evidence.mjs`, `scripts/lib/guardrail-paths.mjs` or
   `packages/agent-core/src/pr-risk-classifier.ts`. A reviewer must never be
   the only check on an edit to its own rules.
 
-`merge-queue.yml` (`reviewed-merge` job) already holds every PR that touches a gate path
-(`docs/adr/**`, `docs/design/**`, any `prd.md` or `architecture.md`), so those
-need no extra step.
+`merge-queue.yml` (`reviewed-merge` job) refuses every PR that touches one of those
+guardrail paths or a gate path (`docs/adr/**`, `docs/design/**`, any `prd.md` or
+`architecture.md`), and every PR from a fork. Gate paths need no extra step; a
+guardrail PR still needs the `needs-review` label, or nobody picks it up.
 
 Use `gh api` REST (`repos/mattbutlerengineering/mattbutlerengineering/issues/<N>/comments`
 and `.../labels`) for comments and labels whenever a GraphQL-backed `gh`

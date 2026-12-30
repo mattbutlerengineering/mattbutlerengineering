@@ -206,7 +206,10 @@ export const RULES = [
     tier: T3,
     when: (f) =>
       /^\.github\//.test(f) ||
-      /^scripts\/(reviewed-merge|fast-path-decision)\.mjs$/.test(f) ||
+      /^scripts\/(reviewed-merge|merge-guard|parallel-pr-review|fast-path-decision|merge-queue-eligibility|issue-author-trust|pr-branch-trust)\.mjs$/.test(
+        f
+      ) ||
+      /^scripts\/lib\/(merge-review-evidence|guardrail-paths)\.mjs$/.test(f) ||
       f === "packages/agent-core/src/pr-risk-classifier.ts",
     why: "automation guardrail (fix-protocol hold list)",
   },
