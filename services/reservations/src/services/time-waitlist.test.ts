@@ -9,7 +9,9 @@ vi.mock("./database.js", async () => {
       timeWaitlistEntry: {
         findUnique: vi.fn(),
         update: vi.fn(),
-        findMany: vi.fn(),
+        findMany: vi.fn().mockResolvedValue([]),
+        updateMany: vi.fn().mockResolvedValue({ count: 0 }),
+        findFirst: vi.fn().mockResolvedValue(null),
       },
       venue: {
         findUnique: vi.fn(),
@@ -468,6 +470,9 @@ function createInMemoryStore(): {
         .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime())
         .map((r) => ({ ...r }));
     },
+    async findAlreadyBooked() {
+      return new Set();
+    },
     async findActiveOfferedForSlot(venueId, serviceDate, requestedTime, now) {
       const found = rows.find(
         (r) =>
@@ -628,7 +633,7 @@ describe("createTimeWaitlistService (lifecycle, pipeline re-run, FIFO, expiry, c
       createHold,
       watchHold,
     });
-    return { service, rows };
+    return { service, rows, store };
   }
 
   it("joins on no_table and stores a WAITING entry", async () => {
@@ -902,6 +907,38 @@ describe("createTimeWaitlistService (lifecycle, pipeline re-run, FIFO, expiry, c
 
       expect(offered?.guestName).toBe("Other Time");
       expect(rows.map((r) => r.status)).toEqual(["OFFERED", "WAITING", "OFFERED"]);
+    });
+
+    describe("a guest who booked the table they were offered (#14922)", () => {
+      it("is passed over for the day's other times, and keeps their place", async () => {
+        const { service, rows, store } = buildService();
+        await waitFor(service, [
+          ["19:30", "Booked Guest"],
+          ["19:00", "Next Guest"],
+        ]);
+        store.findAlreadyBooked = async () => new Set([rows[0]!.id]);
+
+        const { offered } = await service.onBookingFreed(VENUE_ID, freed("19:00", "20:30"), NOW);
+
+        expect(offered?.guestName).toBe("Next Guest");
+        expect(notifyOffer).toHaveBeenCalledTimes(1);
+        expect(rows.map((r) => r.status)).toEqual(["WAITING", "OFFERED"]);
+      });
+
+      it("never costs anyone an offer when bookings can't be read", async () => {
+        const { service, store } = buildService();
+        const logged = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+        await waitFor(service, [["19:00", "Waiting Guest"]]);
+        store.findAlreadyBooked = async () => {
+          throw new Error("database is away");
+        };
+
+        const { offered } = await service.onBookingFreed(VENUE_ID, freed("19:00", "20:30"), NOW);
+
+        expect(offered?.guestName).toBe("Waiting Guest");
+        expect(logged).toHaveBeenCalledOnce();
+        logged.mockRestore();
+      });
     });
 
     it("leaves guests alone whose time the booking did not touch", async () => {

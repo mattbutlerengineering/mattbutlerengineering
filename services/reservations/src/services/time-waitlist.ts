@@ -19,7 +19,9 @@ import {
 import { JOB_TYPES } from "../jobs/job-types.js";
 import { prisma } from "./database.js";
 import { loadAvailabilitySnapshot, VenueNotFoundError } from "./availability-snapshot.js";
-import { bookingWindow } from "./slot-rules.js";
+import { bookingWindow, NOT_BOOKED_STATUSES } from "./slot-rules.js";
+import { normalizeGuestPhone } from "./guest-phone.js";
+import { getPhoneCountry } from "./venue-phone-country.js";
 import { holdService, type CreateHoldResult } from "./hold.js";
 import { serviceLog } from "./service-log.js";
 import {
@@ -77,6 +79,15 @@ export interface TimeWaitlistStore {
   findByClaimToken(claimToken: string): Promise<TimeWaitlistEntryRecord | null>;
   /** Longest-waiting first. */
   findWaitingForDate(venueId: string, serviceDate: string): Promise<TimeWaitlistEntryRecord[]>;
+  /**
+   * The ids of the waiting entries whose guest claimed an offer for that date and has a booking
+   * for it (#14922). The claim is what shows the phone is theirs: the offer was texted to it.
+   */
+  findAlreadyBooked(
+    venueId: string,
+    serviceDate: string,
+    waiting: readonly Pick<TimeWaitlistEntryRecord, "id" | "guestPhone">[]
+  ): Promise<ReadonlySet<string>>;
   findActiveOfferedForSlot(
     venueId: string,
     serviceDate: string,
@@ -203,7 +214,8 @@ function isUniqueViolation(err: unknown): boolean {
   return typeof err === "object" && err !== null && (err as { code?: unknown }).code === "P2002";
 }
 
-function createPrismaTimeWaitlistStore(): TimeWaitlistStore {
+/** Exported for tests. */
+export function createPrismaTimeWaitlistStore(): TimeWaitlistStore {
   return {
     create(data) {
       return prisma.timeWaitlistEntry.create({
@@ -230,6 +242,33 @@ function createPrismaTimeWaitlistStore(): TimeWaitlistStore {
         where: { venueId, serviceDate, status: "WAITING" },
         orderBy: { createdAt: "asc" },
       });
+    },
+    async findAlreadyBooked(venueId, serviceDate, waiting) {
+      const claimed = await prisma.timeWaitlistEntry.findMany({
+        where: { venueId, serviceDate, status: "CLAIMED" },
+        select: { guestPhone: true },
+      });
+      if (claimed.length === 0) return new Set();
+
+      const [bookings, country] = await Promise.all([
+        prisma.reservation.findMany({
+          where: {
+            venueId,
+            date: new Date(serviceDate),
+            status: { notIn: [...NOT_BOOKED_STATUSES] },
+          },
+          select: { guestPhone: true, guest: { select: { phone: true } } },
+        }),
+        getPhoneCountry(prisma, venueId),
+      ]);
+      const phoneOf = (phone: string | null | undefined) => normalizeGuestPhone(phone, country);
+      const booked = new Set(bookings.map((b) => phoneOf(b.guestPhone ?? b.guest?.phone)));
+      const done = new Set(
+        claimed
+          .map((entry) => phoneOf(entry.guestPhone))
+          .filter((phone) => phone !== null && booked.has(phone))
+      );
+      return new Set(waiting.filter((e) => done.has(phoneOf(e.guestPhone))).map((e) => e.id));
     },
     findActiveOfferedForSlot(venueId, serviceDate, requestedTime, now) {
       return prisma.timeWaitlistEntry.findFirst({
@@ -445,9 +484,27 @@ export function createTimeWaitlistService(deps: TimeWaitlistServiceDeps) {
     );
   }
 
+  /** Not knowing who has booked costs one needless text, never someone's offer. */
+  async function alreadyBooked(
+    venueId: string,
+    serviceDate: string,
+    waiting: readonly TimeWaitlistEntryRecord[]
+  ): Promise<ReadonlySet<string>> {
+    try {
+      return await store.findAlreadyBooked(venueId, serviceDate, waiting);
+    } catch (err) {
+      serviceLog().warn(
+        { err, venueId, serviceDate },
+        "time-waitlist could not check who has booked"
+      );
+      return new Set();
+    }
+  }
+
   /**
    * Re-runs the full availability pipeline for the entries waiting for one of the freed times,
-   * longest-waiting first, each at the exact time it asked for. Offers ONLY the first whose
+   * longest-waiting first, each at the exact time it asked for. A guest who booked the table they
+   * were offered is passed over for that day, and keeps their place (#14922). Offers ONLY the first whose
    * pipeline run returns `available`, sends SMS, and schedules a 30-min expiry job. No hold is
    * created until the guest opens the claim link.
    */
@@ -473,11 +530,13 @@ export function createTimeWaitlistService(deps: TimeWaitlistServiceDeps) {
 
     const timezone = loaded.snapshotV2 ? loaded.snapshotV2.timezone : loaded.snapshot.timezone;
     const isFreed = freedMinutes(timezone);
-    const waiting = waitingToday.filter((entry) => {
+    const waitingForFreed = waitingToday.filter((entry) => {
       const minute = parseRequestedTimeMinute(entry.requestedTime);
       return minute !== null && isFreed(minute);
     });
-    if (waiting.length === 0) return { offered: null };
+    if (waitingForFreed.length === 0) return { offered: null };
+    const booked = await alreadyBooked(venueId, serviceDate, waitingForFreed);
+    const waiting = waitingForFreed.filter((entry) => !booked.has(entry.id));
 
     const onOffer = new Map<string, boolean>();
     for (const time of new Set(waiting.map((entry) => entry.requestedTime))) {
