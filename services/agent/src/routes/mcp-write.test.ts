@@ -268,6 +268,26 @@ describe("MCP write tools (#9781)", () => {
       await client.close();
     });
 
+    it("tells the caller that the move may outlast the deposit's card hold (#15017)", async () => {
+      api.reservations.updateWithWarning.mockResolvedValue({
+        reservation: { id: "r1", partySize: 4 },
+        warningCode: "DEPOSIT_WOULD_EXPIRE",
+      });
+      const client = await connect(WRITER);
+      const first = await call(client, "modify_reservation", modifyArgs);
+      expect(first.json).not.toHaveProperty("warningCode");
+      const second = await call(client, "modify_reservation", {
+        ...modifyArgs,
+        confirmToken: first.json?.confirmToken,
+      });
+      expect(second.isError).toBe(false);
+      expect(second.json).toMatchObject({
+        warningCode: "DEPOSIT_WOULD_EXPIRE",
+        warning: expect.stringMatching(/deposit may not last/),
+      });
+      await client.close();
+    });
+
     it("refuses a tampered token and writes nothing", async () => {
       const client = await connect(WRITER);
       const first = await call(client, "modify_reservation", modifyArgs);
