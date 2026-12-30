@@ -235,6 +235,23 @@ describe("PaymentStep", () => {
 
     // Stripe words a refusal in the language it was loaded with, and loading it again would
     // empty the card form.
+    it("keeps Stripe's reason between two kinds of English", async () => {
+      const { useStripe, useElements } = await import("@stripe/react-stripe-js");
+      vi.mocked(useStripe).mockReturnValue({
+        confirmPayment: vi
+          .fn()
+          .mockResolvedValue({ error: { message: "Your card was declined." } }),
+      } as never);
+      vi.mocked(useElements).mockReturnValue({} as never);
+      render(<PaymentStep {...defaultProps} />);
+      await waitFor(() => expect(screen.getByTestId("payment-element")).toBeDefined());
+      await act(() => localeRuntime.changeLocale("en-GB"));
+
+      fireEvent.click(screen.getByTestId("pay-button"));
+
+      expect(await screen.findByText("Your card was declined.")).toBeDefined();
+    });
+
     it("drops Stripe's own words once they are in the wrong language", async () => {
       const { useStripe, useElements } = await import("@stripe/react-stripe-js");
       vi.mocked(useStripe).mockReturnValue({

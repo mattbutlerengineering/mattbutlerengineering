@@ -353,7 +353,9 @@ export function PaymentStep({
   }, [existingClientSecret, existingIntentType, fetchState, requestKey]);
 
   const describe = (failure: PaymentFailure | null | undefined) =>
-    failure ? describeFailure(failure, t, stripeLocale === loadedLocale) : null;
+    failure
+      ? describeFailure(failure, t, stripeLocale.slice(0, 2) === loadedLocale.slice(0, 2))
+      : null;
   const initError = existingClientSecret
     ? null
     : sessionMissing
