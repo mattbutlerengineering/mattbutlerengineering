@@ -1101,6 +1101,7 @@ export class DepositService {
       if (refundAmountCents > 0) {
         let ourRefundAmountCents = 0;
         let toRefundCents = refundAmountCents;
+        let failedRefunds = 0;
         if (!didTransition) {
           // Same TTL concern as the capture leg above: a replayed refund call
           // past the key's expiry could otherwise double-refund (#5722 H2).
@@ -1122,6 +1123,11 @@ export class DepositService {
               const charge = await this.stripe.getChargeAmounts(deposit.stripePaymentIntentId);
               toRefundCents =
                 Math.min(refundAmountCents, charge.capturedCents) - charge.refundedCents;
+              failedRefunds = await this.stripe.countFailedDepositRefunds(
+                deposit.stripePaymentIntentId,
+                depositId,
+                "refundPartial"
+              );
             }
           } catch (error) {
             throw new DepositRefundLegIncompleteError(depositId, error);
@@ -1129,12 +1135,16 @@ export class DepositService {
         }
 
         if (ourRefundAmountCents < refundAmountCents && toRefundCents > 0) {
+          // Stripe answers a repeated key with its earlier reply, so a new amount, or a retry after
+          // a refund the bank rejected (#15128), needs a new one.
+          const isRepeat = toRefundCents === refundAmountCents && failedRefunds === 0;
+          const failedPart = failedRefunds > 0 ? `:${failedRefunds}` : "";
           try {
             await this.stripe.createPartialRefund(
               deposit.stripePaymentIntentId,
               toRefundCents,
               depositId,
-              toRefundCents < refundAmountCents ? `${refundKey}:${toRefundCents}` : refundKey
+              isRepeat ? refundKey : `${refundKey}:${toRefundCents}${failedPart}`
             );
           } catch (error) {
             throw new DepositRefundLegIncompleteError(depositId, error);

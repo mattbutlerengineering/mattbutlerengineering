@@ -68,7 +68,7 @@ function createMockStripe() {
     retrievePaymentIntent: vi.fn(),
     findDepositRefund: vi.fn(),
     getChargeAmounts: vi.fn(),
-    countFailedDepositRefunds: vi.fn(),
+    countFailedDepositRefunds: vi.fn(async () => 0),
   };
 }
 
@@ -1690,6 +1690,62 @@ describe("DepositService", () => {
           ? []
           : [["pi_test_123", sent, "dep-123", `dep-123:refundPartial:refund:${sent}`]]
       );
+    });
+
+    // Stripe answers a repeated key with the first refund's old reply and sends no money (#15128).
+    it.each([
+      ["the full amount", 1, 0, 3000, "dep-123:refundPartial:refund:3000:1"],
+      ["the full amount again", 2, 0, 3000, "dep-123:refundPartial:refund:3000:2"],
+      ["what staff left to refund", 1, 1000, 2000, "dep-123:refundPartial:refund:2000:1"],
+    ])(
+      "sends %s under a new key after failed refunds",
+      async (_c, failed, refundedCents, sent, key) => {
+        mockDepositDb.findUnique.mockResolvedValueOnce(
+          makeDeposit({
+            status: "partial_refunded",
+            stripePaymentIntentId: "pi_test_123",
+            refundedAt: new Date(),
+          })
+        );
+        mockStripe.retrievePaymentIntent.mockResolvedValueOnce({
+          id: "pi_test_123",
+          status: "succeeded",
+        });
+        mockStripe.findDepositRefund.mockResolvedValueOnce(null);
+        mockStripe.getChargeAmounts.mockResolvedValueOnce({
+          capturedCents: 5000,
+          refundedCents,
+        });
+        mockStripe.countFailedDepositRefunds.mockResolvedValueOnce(failed);
+
+        await depositService.refundPartial("dep-123", 3000);
+
+        expect(mockStripe.createPartialRefund.mock.calls).toEqual([
+          ["pi_test_123", sent, "dep-123", key],
+        ]);
+      }
+    );
+
+    it("sends no refund when the failed refunds cannot be counted", async () => {
+      mockDepositDb.findUnique.mockResolvedValueOnce(
+        makeDeposit({
+          status: "partial_refunded",
+          stripePaymentIntentId: "pi_test_123",
+          refundedAt: new Date(),
+        })
+      );
+      mockStripe.retrievePaymentIntent.mockResolvedValueOnce({
+        id: "pi_test_123",
+        status: "succeeded",
+      });
+      mockStripe.findDepositRefund.mockResolvedValueOnce(null);
+      mockStripe.getChargeAmounts.mockResolvedValueOnce({ capturedCents: 5000, refundedCents: 0 });
+      mockStripe.countFailedDepositRefunds.mockRejectedValueOnce(new Error("stripe down"));
+
+      await expect(depositService.refundPartial("dep-123", 3000)).rejects.toThrow(
+        DepositRefundLegIncompleteError
+      );
+      expect(mockStripe.createPartialRefund).not.toHaveBeenCalled();
     });
 
     it("sends no refund when Stripe's totals cannot be read on a retry", async () => {
