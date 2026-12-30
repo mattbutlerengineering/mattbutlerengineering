@@ -154,6 +154,28 @@ export default [
     },
   },
   {
+    // EventsPage.tsx's staff "New Event Inquiry" dialog reimplemented email
+    // validation as `.includes("@")`, which accepts "grace@" and other strings
+    // the reservations API's z.email() schema rejects: the staff member gets a
+    // confusing server error instead of the dialog's own inline message. Every
+    // other email field in this app validates with isValidGuestEmail
+    // (guest-email.ts), the one place that wraps z.email() so client and
+    // server never disagree. Scoped to src/** since this is the only ad-hoc
+    // `.includes("@")` email check in this package.
+    files: ["src/**/*.{ts,tsx}"],
+    ignores: ["**/*.test.{ts,tsx}", "src/components/booking-widget/guest-email.ts"],
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        {
+          selector: "CallExpression[callee.property.name='includes'][arguments.0.value='@']",
+          message:
+            "Do not hand-roll email validation with .includes('@'); it accepts strings the API's z.email() schema will reject. Use isValidGuestEmail from guest-email.ts instead.",
+        },
+      ],
+    },
+  },
+  {
     // #14688: offline, TanStack pauses a useQuery read instead of failing it (no
     // error, no data). create-query-hook.ts's readError turns that pause into a real
     // error; a hook or page that calls useQuery directly and skips it draws the pause
