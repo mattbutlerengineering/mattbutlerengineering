@@ -59,8 +59,8 @@ type PlanAction = (plan: FloorPlan) => Promise<unknown>;
 
 interface ActionFailure {
   readonly detail: string;
-  /** What Retry repeats; none when it was the walls, which saving sends again. */
-  readonly action?: PlanAction;
+  /** What Retry repeats. */
+  readonly action: PlanAction;
 }
 
 function LiveFloorPlanEditorPage() {
@@ -76,6 +76,7 @@ function LiveFloorPlanEditorPage() {
   // remounts the form (key={table.id}), so the flag resets with the selection.
   const [tableFormDirty, setTableFormDirty] = useState(false);
   const [actionFailure, setActionFailure] = useState<ActionFailure | null>(null);
+  const [wallFailure, setWallFailure] = useState<string | null>(null);
   const [showAddDialog, setShowAddDialog] = useState(false);
   const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
 
@@ -204,12 +205,15 @@ function LiveFloorPlanEditorPage() {
   });
   const guestSignalBadges = useTableGuestSignalBadges(floorPlan?.venueId);
   const draftSaveError = saveFailure ? describeApiError(saveFailure.error, t).detail : null;
-  const saveError = draftSaveError ?? actionFailure?.detail ?? null;
+  // The walls stay unsaved whatever else is done, so their failure outlasts another action's.
+  const saveError =
+    draftSaveError ?? actionFailure?.detail ?? (wallsDirty ? wallFailure : null) ?? null;
   const hasChanges = tablesDirty || wallsDirty;
 
   // A new save attempt supersedes any stale set-active/delete error.
   const handleSave = useCallback(async () => {
     setActionFailure(null);
+    setWallFailure(null);
     await saveDraft();
     if (wallsDirty && floorPlan && wallsDraft) {
       try {
@@ -221,13 +225,13 @@ function LiveFloorPlanEditorPage() {
         // change (#14886). One edited while the save was on its way stays.
         setWallsDraft((current) => (current === wallsDraft ? null : current));
       } catch (err) {
-        setActionFailure({ detail: describeApiError(err, t).detail });
+        setWallFailure(describeApiError(err, t).detail);
       }
     }
   }, [saveDraft, wallsDirty, floorPlan, wallsDraft, layoutMutation, t]);
 
   const retryFailed = () =>
-    !draftSaveError && actionFailure?.action ? runAction(actionFailure.action) : handleSave();
+    !draftSaveError && actionFailure ? runAction(actionFailure.action) : handleSave();
 
   // Warn on browser tab close / refresh when unsaved changes exist
   useEffect(() => {
