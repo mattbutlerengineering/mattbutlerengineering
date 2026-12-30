@@ -2878,13 +2878,13 @@
       "briefingOverview": "Summary before doors open"
     },
     "starterLive": {
-      "tonight_one": "{{covers}} covers across {{count}} booking tonight",
-      "tonight_other": "{{covers}} covers across {{count}} bookings tonight",
+      "tonight_one": "{{count}} booking tonight · covers: {{covers}}",
+      "tonight_other": "{{count}} bookings tonight · covers: {{covers}}",
       "waitlist_one": "{{count}} active waitlist entry",
       "waitlist_other": "{{count}} active waitlist entries",
       "vips_one": "{{count}} VIP arrival on tonight's book",
       "vips_other": "{{count}} VIP arrivals on tonight's book",
-      "tables": "{{tables}} active tables · {{seats}} total seats",
+      "tables": "Active tables: {{tables}} · seats: {{seats}}",
       "eightySixed_one": "{{count}} item marked 86'd",
       "eightySixed_other": "{{count}} items marked 86'd",
       "overbooking_one": "{{count}} overbooking alert to review",

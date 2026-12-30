@@ -11,13 +11,7 @@ import {
   Text,
   useToast,
 } from "@mattbutlerengineering/rialto";
-import {
-  RESERVATION_TIME_UPGRADE_EXPIRED_REASONS,
-  type Reservation,
-  type Table,
-  type TimeUpgradeChangeSummary,
-  type TimeUpgradeMode,
-} from "@mbe/types";
+import type { Reservation, Table, TimeUpgradeChangeSummary, TimeUpgradeMode } from "@mbe/types";
 import { useVenueFormat } from "../../hooks/useVenueFormat.js";
 import { useSSEEventListener } from "../../hooks/useSSESync.js";
 import {
@@ -31,6 +25,7 @@ import { blocksPage } from "../../lib/blocks-page.js";
 import { describeApiError } from "../../lib/describe-api-error.js";
 import { ErrorRetryBanner } from "../ErrorRetryBanner.js";
 import { RefreshFailedBanner } from "../RefreshFailedBanner.js";
+import { timeUpgradeReasonText } from "./time-upgrade-reason.js";
 import styles from "./TimeUpgradeStatusBar.module.css";
 
 export interface TimeUpgradeStatusBarProps {
@@ -147,17 +142,10 @@ export function TimeUpgradeStatusBar({
     }
   };
 
-  /** The stored code of an ended opt-in in words; a withdrawal's reason is already what someone typed. */
-  const reasonText = (change: TimeUpgradeChangeSummary): string | null => {
-    if (change.status !== "EXPIRED") return change.detailReason;
-    const code = RESERVATION_TIME_UPGRADE_EXPIRED_REASONS.find((r) => r === change.detailReason);
-    return code ? t(`timeUpgrades.expiredReasons.${code}`) : null;
-  };
-
   const renderChange = (change: TimeUpgradeChangeSummary) => {
     const booking = reservations.find((r) => r.id === change.reservationId);
     const guest = booking?.guestName ?? t("timeline.guest");
-    const reason = reasonText(change);
+    const reason = timeUpgradeReasonText(change, t);
     const origTime = fmt.formatTime(change.originalStartTime);
     const currTime = fmt.formatTime(change.currentStartTime);
     const targetTime = fmt.formatTime(change.targetStartTime);
