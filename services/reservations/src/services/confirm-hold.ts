@@ -86,6 +86,10 @@ export type ConfirmHoldResult =
 
 class HoldConsumedError extends Error {}
 
+/** `hold_id` is the only unique column a confirm can repeat. */
+const isUniqueViolation = (err: unknown): boolean =>
+  typeof err === "object" && err !== null && (err as { code?: unknown }).code === "P2002";
+
 const normalizeEmail = (email: string) => email.trim().toLowerCase();
 
 function isMemberBooking(memberEmail?: string | null, guestEmail?: string | null): boolean {
@@ -389,7 +393,8 @@ async function bookHold(input: ConfirmHoldInput, hold: HoldRow): Promise<Confirm
       },
     });
   } catch (err: unknown) {
-    if (err instanceof HoldConsumedError) {
+    // One hold makes one booking, so a twin's insert fails when the first one got there (#15179).
+    if (err instanceof HoldConsumedError || isUniqueViolation(err)) {
       return refused({ kind: "hold_not_found" });
     }
     throw err;

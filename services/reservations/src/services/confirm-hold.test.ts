@@ -1203,6 +1203,34 @@ describe("confirmHold", () => {
       expect(result).toMatchObject({ success: false, refusal: { kind: "hold_not_found" } });
     });
 
+    it("finds the booking a faster twin already made from this hold (#15179)", async () => {
+      const hold = makePrismaHold();
+      vi.mocked(prisma.reservationHold.findUnique).mockResolvedValueOnce(hold as never);
+      const create = vi
+        .fn()
+        .mockRejectedValueOnce(Object.assign(new Error("Unique constraint"), { code: "P2002" }));
+      vi.mocked(prisma.$transaction).mockImplementationOnce(async (fn) =>
+        fn(makeTxMock({ reservation: { ...makeTxMock().reservation, create } }) as never)
+      );
+      vi.mocked(prisma.reservation.findFirst).mockResolvedValueOnce({
+        ...makeReservationResult(hold),
+        status: "CANCELLED",
+      } as never);
+
+      const result = await confirmHold({
+        holdId: "hold-1",
+        sessionId: "session-abc",
+        venueId: "venue-1",
+        replayEarlierConfirm: true,
+        guestDetails: { guestName: "Jane Doe", guestEmail: "jane@example.com" },
+      });
+
+      expect(create).toHaveBeenCalledWith(
+        expect.objectContaining({ data: expect.objectContaining({ holdId: "hold-1" }) })
+      );
+      expect(result).toMatchObject({ success: true, replayed: true });
+    });
+
     it("rethrows non-P2025 errors from tx.reservationHold.delete in write", async () => {
       const hold = makePrismaHold();
       vi.mocked(prisma.reservationHold.findUnique).mockResolvedValueOnce(hold as never);
