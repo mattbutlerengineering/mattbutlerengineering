@@ -1355,6 +1355,7 @@
     },
     "cancel": {
       "feeUnknown": "No pudimos consultar las condiciones de cancelación. Es posible que pierdas parte o la totalidad de tu depósito si cancelas.",
+      "depositUnknown": "No pudimos consultar el depósito de esta reserva. Si tiene uno, al cancelar se podría reembolsar o cobrar un cargo.",
       "title": "Cancelar reservación",
       "intro": "Cancelando la reservación de <guest/>",
       "eventTable": "Esta mesa es parte de un evento. Si hay un depósito, se queda con el evento mientras tenga otras mesas y se liquida al cancelar la última.",
@@ -1484,7 +1485,7 @@
     "event-link-already-sent": "Ya se envió un enlace con estas condiciones. Cambia la propuesta para enviar uno nuevo.",
     "event-request-closed": "Esta solicitud se rechazó o venció. Pide al cliente que envíe una nueva.",
     "event-started": "Este evento ya empezó, así que su enlace no funcionaría. Si la hora de inicio está mal, corrígela y envía de nuevo. Si no, rechaza la solicitud o pide al cliente una nueva fecha.",
-    "event-proposal-not-sent": "Esta propuesta aún no se ha enviado, así que no tiene un enlace que reemplazar. Envíala primero.",
+    "event-proposal-not-sent": "Esta propuesta ya no espera la respuesta del cliente, así que no se puede reemplazar su enlace. Recarga la página para ver su estado.",
     "event-payment-in-progress": "Es posible que el cliente esté pagando ahora con el enlace actual. Inténtalo de nuevo en unos minutos.",
     "event-accepted-cannot-decline": "El cliente ya aceptó, así que esta solicitud no se puede rechazar. Para cancelar el evento, cancela sus mesas en la Cronología.",
     "PARTY_SIZE_DEPOSIT_HELD": "El depósito de esta reservación es por persona, así que el número de personas no se puede cambiar. Cancela la reservación y haz una nueva para el número correcto de clientes.",
@@ -2099,6 +2100,7 @@
       "noHoursGuestHeading": "Aún no aceptamos reservas en línea",
       "noHoursGuestDescription": "Este restaurante aún no ha configurado las reservas en línea. Comunícate directamente con ellos para reservar una mesa.",
       "noTimesHeading": "No hay horarios disponibles",
+      "noOtherTimesHeading": "No hay otros horarios disponibles",
       "tryDifferent": "Prueba con otra fecha u otro número de personas.",
       "joinWaitlist": "Unirse a la lista de espera",
       "notifyMe": "Avísame si se libera una mesa",
@@ -2126,6 +2128,7 @@
       "sectionLabel": "Sección",
       "anySection": "Cualquier sección",
       "noTimesInSectionHeading": "No hay horarios disponibles en {{section}}",
+      "noOtherTimesInSectionHeading": "No hay otros horarios disponibles en {{section}}",
       "noTimesInSectionDescription": "Prueba cualquier sección para ver todos los horarios disponibles."
     },
     "overflow": {

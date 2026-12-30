@@ -3,6 +3,7 @@ import { DEFAULT_SESSION_CONFIG } from "@mbe/agent-core";
 import type { AgentSession, ApiResponse } from "@mbe/types";
 import { createAgentApiClient } from "../../cli-api-client.js";
 import { formatDuration, formatCost, formatStatus } from "./shared.js";
+import { positiveInteger, positiveNumber } from "../../number-options.js";
 
 export const orchestrateCommand = new Command("orchestrate")
   .argument("<task>")
@@ -16,21 +17,27 @@ export const orchestrateCommand = new Command("orchestrate")
   .option(
     "--max-budget <usd>",
     "Budget cap per child session in USD",
-    String(DEFAULT_SESSION_CONFIG.maxBudgetUsd)
+    positiveNumber,
+    DEFAULT_SESSION_CONFIG.maxBudgetUsd
   )
-  .option("--max-turns <n>", "Max turns per child session", String(DEFAULT_SESSION_CONFIG.maxTurns))
+  .option(
+    "--max-turns <n>",
+    "Max turns per child session",
+    positiveInteger,
+    DEFAULT_SESSION_CONFIG.maxTurns
+  )
   .option("--base-branch <branch>", "Base branch", DEFAULT_SESSION_CONFIG.baseBranch)
-  .option("--max-concurrent <n>", "Max parallel child sessions", "3")
+  .option("--max-concurrent <n>", "Max parallel child sessions", positiveInteger, 3)
   .action(
     async (
       task: string,
       options: {
         model: string;
         sessionModel: string;
-        maxBudget: string;
-        maxTurns: string;
+        maxBudget: number;
+        maxTurns: number;
         baseBranch: string;
-        maxConcurrent: string;
+        maxConcurrent: number;
       }
     ) => {
       console.log("Orchestration");
@@ -38,7 +45,7 @@ export const orchestrateCommand = new Command("orchestrate")
       console.log(`Task:            ${task}`);
       console.log(`Orchestrator:    ${options.model}`);
       console.log(`Session model:   ${options.sessionModel}`);
-      console.log(`Budget/session:  ${formatCost(parseFloat(options.maxBudget))}`);
+      console.log(`Budget/session:  ${formatCost(options.maxBudget)}`);
       console.log(`Max concurrent:  ${options.maxConcurrent}`);
       console.log("");
       console.log("Sending to agent service...");
@@ -64,10 +71,10 @@ export const orchestrateCommand = new Command("orchestrate")
               taskDescription: task,
               model: options.model,
               sessionModel: options.sessionModel,
-              maxBudgetPerSession: parseFloat(options.maxBudget),
-              maxTurnsPerSession: parseInt(options.maxTurns, 10),
+              maxBudgetPerSession: options.maxBudget,
+              maxTurnsPerSession: options.maxTurns,
               baseBranch: options.baseBranch,
-              maxConcurrentSessions: parseInt(options.maxConcurrent, 10),
+              maxConcurrentSessions: options.maxConcurrent,
             }),
           }
         );

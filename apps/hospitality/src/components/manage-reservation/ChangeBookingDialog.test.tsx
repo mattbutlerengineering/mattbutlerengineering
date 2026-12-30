@@ -192,6 +192,16 @@ describe("ChangeBookingDialog", () => {
     );
   });
 
+  it("does not say 'other' times when only an experience it can't offer is left (#15169)", async () => {
+    mockGetAvailability.mockResolvedValue({
+      data: [],
+      offers: [{ ...slot, experience: { id: "exp_1", name: "Golden Hour" } }],
+    });
+    setup();
+    fireEvent.click(screen.getByRole("button", { name: /find available times/i }));
+    expect(await screen.findByText("No available times")).toBeDefined();
+  });
+
   it("shows the venue's pause notice from the listing, as the booking widget does", async () => {
     mockGetAvailability.mockResolvedValue({
       data: [],

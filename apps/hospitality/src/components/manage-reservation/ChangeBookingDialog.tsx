@@ -166,7 +166,8 @@ export function ChangeBookingDialog({
           />
         ) : (
           <TimeSlotPicker
-            slots={data.slots}
+            // This dialog doesn't list experiences, so the picker must not count them (#15169).
+            slots={data.slots.filter((s) => !s.experience)}
             selectedSlot={selected}
             // Also loading while a hold request for a just-tapped slot is in
             // flight, so a second tap can't race it into holding (and then

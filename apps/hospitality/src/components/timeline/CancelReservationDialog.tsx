@@ -24,8 +24,10 @@ interface CancelReservationDialogProps {
   isEventTable?: boolean;
   /** The event's own deposit, formatted, when this table is the one it is recorded on. */
   eventDepositLabel?: string | null;
-  /** A deposit was paid but the terms could not be read: warn, since a fee may still be kept. */
+  /** The deposit or its terms could not be read: warn, since a fee may still be kept. */
   isFeeUnknown?: boolean;
+  /** The deposit is still being read: confirming waits, so the fee is seen and noted first. */
+  isFeeLoading?: boolean;
   /** `guest` (manage-reservation page) hides the staff reason select and records `guest_cancelled`. */
   variant?: "staff" | "guest";
 }
@@ -60,6 +62,7 @@ export function CancelReservationDialog({
   isEventTable = false,
   eventDepositLabel,
   isFeeUnknown = false,
+  isFeeLoading = false,
   variant = "staff",
 }: CancelReservationDialogProps) {
   const { t } = useTranslation();
@@ -114,6 +117,7 @@ export function CancelReservationDialog({
             ref={confirmRef}
             variant="primary"
             onClick={handleConfirm}
+            disabled={isFeeLoading}
             isLoading={isLoading}
             loadingText={t("timeline.cancel.cancelling")}
           >
@@ -152,9 +156,15 @@ export function CancelReservationDialog({
           </div>
         )}
 
-        {!quote && isFeeUnknown && (
+        {!quote && isFeeUnknown && !isEventTable && (
           <div className={`${styles.feeBanner} ${styles.feeBannerWarning}`}>
-            <Text variant="caption">{t("timeline.cancel.feeUnknown")}</Text>
+            <Text variant="caption">
+              {t(
+                variant === "staff"
+                  ? "timeline.cancel.depositUnknown"
+                  : "timeline.cancel.feeUnknown"
+              )}
+            </Text>
           </div>
         )}
 
