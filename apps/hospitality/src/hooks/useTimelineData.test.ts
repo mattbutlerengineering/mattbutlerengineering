@@ -680,7 +680,7 @@ describe("useTimelineData", () => {
 
       expect(result.current.stats.confirmed).toBe(1);
       expect(result.current.stats.pending).toBe(1);
-      expect(result.current.stats.total).toBe(3);
+      expect(result.current.stats.total).toBe(2); // the Dashboard counts the same way (#15329)
       expect(result.current.stats.totalCovers).toBe(6); // 4 + 2 (CANCELLED excluded)
     });
 
