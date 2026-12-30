@@ -820,10 +820,8 @@ export class DepositService {
    * cumulative amount already includes what WE sent back. Subtracting our own
    * leg first means only a refund issued ON TOP of it (e.g. a further
    * dashboard refund) is ever recorded as post-capture; an amount at or below
-   * our own leg records nothing (#5725 HIGH-1). "Our own leg" is resolved via
-   * {@link _ownPartialRefundLegCents} against Stripe's ground truth, never
-   * the row's planned `refundAmountCents` directly (#5753 LOW-C) — see that
-   * method's doc comment for why the planned amount can lie.
+   * our own leg records nothing (#5725 HIGH-1). That holds whoever sent it: a refund staff made
+   * by hand because ours failed is the planned one, not an extra one (#15107).
    *
    * The write is also monotonic: Stripe webhooks can be redelivered or arrive
    * out of order, so a smaller/earlier cumulative amount must never regress an
@@ -842,10 +840,8 @@ export class DepositService {
   async recordPostCaptureRefund(depositId: string, amountRefundedCents: number): Promise<Deposit> {
     const deposit = await this._requireDeposit(depositId);
 
-    const ownRefundCents =
-      (await this._ownPartialRefundLegCents(deposit)) ||
-      this._visitReleaseCents(deposit, amountRefundedCents);
-    const postCaptureCents = amountRefundedCents - ownRefundCents;
+    const postCaptureCents =
+      amountRefundedCents - this._plannedRefundCents(deposit, amountRefundedCents);
 
     if (postCaptureCents <= 0) {
       return deposit;
@@ -866,46 +862,18 @@ export class DepositService {
   }
 
   /**
-   * How much of `amount_refunded` is the part of the hold {@link settleVisit} let go, rather than
-   * money given back. Stripe's docs do not say whether a partial capture's released remainder is
-   * counted there. A total that reaches the released amount is read as including it: at worst that
-   * understates a later refund in reports, and never moves money.
+   * How much of `amount_refunded` the row already counts in `refundAmountCents`. A saved card was
+   * only ever charged the fee, so nothing of it was.
+   *
+   * After {@link settleVisit} that amount is the part of the hold it let go. Stripe's docs do not
+   * say whether a partial capture's released remainder is counted in `amount_refunded`, so a total
+   * that reaches it is read as including it: at worst that understates a later refund in reports,
+   * and never moves money.
    */
-  private _visitReleaseCents(deposit: Deposit, amountRefundedCents: number): number {
-    const releasedCents = deposit.refundAmountCents ?? 0;
-    return deposit.upgradeFeeChargedCents &&
-      !deposit.stripeSetupIntentId &&
-      amountRefundedCents >= releasedCents
-      ? releasedCents
-      : 0;
-  }
-
-  /**
-   * Resolves how much of `refundPartial`'s OWN refund leg actually reached
-   * Stripe for a `partial_refunded` deposit — ground truth via
-   * {@link StripePort.findDepositRefund}, never the row's planned
-   * `refundAmountCents` (#5753 LOW-C). `refundAmountCents` is written
-   * DB-first, before `refundPartial`'s own Stripe refund call runs, so it
-   * stays populated even when that call never reached Stripe (a thrown
-   * {@link DepositRefundLegIncompleteError}) or landed at a `failed` status.
-   * Subtracting the planned amount unconditionally can erase a genuine,
-   * later manual refund of the exact same amount: staff completing in the
-   * dashboard what our own leg never actually sent makes
-   * `amount_refunded - refundAmountCents` come out to 0, even though nothing
-   * of OURS was ever returned. `findDepositRefund` already excludes
-   * `failed`/`canceled` refunds, so a leg that never truly succeeded
-   * correctly resolves to 0 here too — no separate check needed.
-   */
-  private async _ownPartialRefundLegCents(deposit: Deposit): Promise<number> {
-    if (deposit.status !== "partial_refunded" || !deposit.stripePaymentIntentId) {
-      return 0;
-    }
-
-    const ownRefund = await this.stripe.findDepositRefund(
-      deposit.stripePaymentIntentId,
-      deposit.id
-    );
-    return ownRefund?.amount ?? 0;
+  private _plannedRefundCents(deposit: Deposit, amountRefundedCents: number): number {
+    if (deposit.status !== "partial_refunded" || deposit.stripeSetupIntentId) return 0;
+    const plannedCents = deposit.refundAmountCents ?? 0;
+    return deposit.upgradeFeeChargedCents && amountRefundedCents < plannedCents ? 0 : plannedCents;
   }
 
   /**
