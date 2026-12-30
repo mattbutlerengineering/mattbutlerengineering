@@ -331,6 +331,33 @@ describe.skipIf(!DATABASE_URL)("booking race (real Postgres)", () => {
         },
       });
 
+    const dateServiceCap: Cap = async (tx, venueId) => {
+      const { id: venueServiceId } = await tx.venueService.findFirstOrThrow({ where: { venueId } });
+      return tx.dateException.create({
+        data: {
+          venueId,
+          kind: "different_hours",
+          startsOn: bookingSlot().date,
+          endsOn: bookingSlot().date,
+          services: {
+            version: 1,
+            services: [
+              {
+                venueServiceId,
+                opensAt: 1020,
+                lastSeatingAt: 1260,
+                closesAt: 1320,
+                seating: { version: 1, interval: 15 },
+                bookingTypes: ["online", "phone"],
+                rules: { version: 1, pacing: { covers: CAP, windowMinutes: 30 } },
+              },
+            ],
+          },
+          createdBy: "test",
+        },
+      });
+    };
+
     async function cappedVenue(tableCount: number, cap: Cap): Promise<SeededVenue> {
       const seeded = await venue(tableCount);
       await db.inVenue(seeded.venueId, (tx) => cap(tx, seeded.venueId));
@@ -352,6 +379,7 @@ describe.skipIf(!DATABASE_URL)("booking race (real Postgres)", () => {
       ["the venue", venueCap],
       ["the service", serviceCap],
       ["the date", dateCap],
+      ["the date's own service", dateServiceCap],
     ])("set on %s holds when guests book different tables at once", async (_where, cap) => {
       const { venueId, tableIds } = await cappedVenue(10, cap);
 
