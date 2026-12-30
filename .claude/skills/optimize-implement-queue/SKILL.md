@@ -42,7 +42,7 @@ Or capture the whole report for later regression detection:
 node scripts/sensor-report.mjs --json > /tmp/sensor-report.json
 ```
 
-Read `regressions[]` from the output. Any entries with `sensor: "queueEfficiency"` are internal regressions detected by the rolling-7-day-median baseline baked into the collector (`collect-queue-efficiency.mjs`).
+Read `regressions[]` from the output. Any entries with `sensor: "queueEfficiency"` are internal regressions against the median of the recorded daily scores, computed in the collector (`collect-queue-efficiency.mjs`).
 
 The `distribution` field provides difficulty-normalized context (size tiers): a session dominated by `size:xl` PRs will legitimately score lower — the `isRealRegression` check in `scripts/optimize-implement-queue.mjs` accounts for this.
 

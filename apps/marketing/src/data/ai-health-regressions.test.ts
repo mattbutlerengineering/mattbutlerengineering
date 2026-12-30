@@ -27,6 +27,9 @@ describe("normalizeSensorReport — regressions (#14078)", () => {
 
   it("omits values the report does not hold instead of inventing zeros", () => {
     expect(first({ sensor: "a", metric: "b", current: 3, previous: null })?.detail).toBe("Now 3");
+    expect(
+      first({ sensor: "a", metric: "b", current: 0.76, baseline: 0.9, delta: -0.14 })?.detail
+    ).toBe("Now 0.76, normally 0.9, change −0.14");
     expect(first({ sensor: "a", metric: "b" })?.detail).toBeNull();
   });
 

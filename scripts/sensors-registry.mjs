@@ -1378,15 +1378,17 @@ export const SENSORS = [
       confidence: "low",
     }),
     collect: ({ ghClient, now, root }) => {
+      const rows = safe(() => read("process-metrics", { root }));
       const data = collectQueueEfficiency(
         () => readQueueEfficiencyPrs(ghClient, now),
         undefined,
-        now
+        now,
+        undefined,
+        () => rows
       );
       if (!data?.available || !data.sub_metrics) return data;
       // #8184: carry the trailing review_coverage readings so the detector can
       // see a sustained decline the blended composite hides.
-      const rows = safe(() => read("process-metrics", { root }));
       const trail = buildReviewCoverageTrail(
         rows,
         data.sub_metrics,
@@ -1396,8 +1398,8 @@ export const SENSORS = [
     },
     format: (data, name) => {
       const baselineStr =
-        data.baseline != null
-          ? ` (baseline ${data.baseline.composite_median?.toFixed(3)}, ${data.baseline.weeks_sampled}w)`
+        data.baseline?.composite_median != null
+          ? ` (baseline ${data.baseline.composite_median.toFixed(3)}, ${data.baseline.days_sampled}d)`
           : " (no baseline yet)";
       const sub = data.sub_metrics;
       const costStr =
@@ -1419,13 +1421,7 @@ export const SENSORS = [
       // a genuinely quiet window (holiday, repo pause) can still swing the
       // composite hard on a tiny denominator, so QUEUE_EFFICIENCY_MIN_SAMPLE_SIZE
       // is a sanity floor below which the comparison is skipped outright.
-      // This is NOT backstopped by the baseline-vs-current regressions
-      // spread into `regressions` above: `baseline` requires PRs merged 7-28
-      // days ago, and readMergedAiPrsPaged drops every PR merged before
-      // exactly 7 days ago (see its own comment), so baseline is always null
-      // under the live reader — as it was in 100% of historical
-      // `metrics/sensor-report.jsonl` reports. Below the floor, this sensor
-      // currently raises nothing for that report.
+      // The baseline comparison spread into `regressions` above has the same floor.
       // #7023: the cost term is weighted 0.4 and scores any average >= $5/issue as
       // 0, so a cost newly non-null from a sparse reconciliation sample (9 of 264
       // after #6941) swings the composite with no real change. Hold the same floor

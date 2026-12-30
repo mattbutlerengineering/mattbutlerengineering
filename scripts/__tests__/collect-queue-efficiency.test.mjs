@@ -13,6 +13,8 @@ import {
   fetchCommitsBatched,
   readMergedAiPrsPaged,
 } from "../collect-queue-efficiency.mjs";
+import { carryOverEnvironmentUnavailable } from "../sensor-report.mjs";
+import { SENSORS } from "../sensors-registry.mjs";
 
 const TEST_NOW = new Date("2026-06-27T12:00:00Z");
 
@@ -73,16 +75,6 @@ const CLEAN_PRS = [
   makePr({ number: 1, commitCount: 1, createdAt: isoAgo(4), mergedAt: isoAgo(3) }),
   makePr({ number: 2, commitCount: 1, createdAt: isoAgo(5), mergedAt: isoAgo(4) }),
   makePr({ number: 3, commitCount: 2, createdAt: isoAgo(6), mergedAt: isoAgo(5) }),
-];
-
-/** Same 3 AI PRs but also with prior-week PRs to build a baseline */
-const PRS_WITH_HISTORY = [
-  ...CLEAN_PRS,
-  // week 2 (8–14 days ago)
-  makePr({ number: 10, commitCount: 1, createdAt: isoAgo(13), mergedAt: isoAgo(10) }),
-  makePr({ number: 11, commitCount: 1, createdAt: isoAgo(12), mergedAt: isoAgo(11) }),
-  // week 3 (15–21 days ago)
-  makePr({ number: 20, commitCount: 1, createdAt: isoAgo(19), mergedAt: isoAgo(17) }),
 ];
 
 /** Non-AI PRs (no agent-authored/has-pr label, no worktree-agent- branch) */
@@ -249,61 +241,147 @@ describe("collectQueueEfficiency", () => {
     expect(result.regressions).toEqual([]);
   });
 
-  it("computes baseline from prior weeks when history is available", () => {
-    const result = collectQueueEfficiency(() => PRS_WITH_HISTORY, NO_CCUSAGE, TEST_NOW);
+  describe("baseline from the recorded daily readings (#15282)", () => {
+    // process-metrics.jsonl, Dec 2-23: the composite, then first-pass success.
+    const DECEMBER = [
+      [0.949, 0.924],
+      [0.95, 0.925],
+      [0.95, 0.925],
+      [0.947, 0.92],
+      [0.904, 0.856],
+      [0.903, 0.855],
+      [0.893, 0.84],
+      [0.896, 0.844],
+      [0.89, 0.835],
+      [0.89, 0.835],
+      [0.891, 0.837],
+      [0.906, 0.859],
+      [0.889, 0.833],
+      [0.901, 0.852],
+      [0.906, 0.859],
+      [0.908, 0.862],
+      [0.909, 0.863],
+      [0.899, 0.849],
+      [0.899, 0.849],
+      [0.895, 0.843],
+      [0.887, 0.831],
+      [0.915, 0.872],
+    ].map(([composite, first_pass_success_rate], i) => ({
+      date: `2026-12-${String(i + 2).padStart(2, "0")}`,
+      sensor: "queueEfficiency",
+      available: true,
+      composite,
+      sub_metrics: {
+        first_pass_success_rate,
+        median_time_to_merge_hours: 0.2,
+        cost_per_issue_usd: null,
+      },
+    }));
+    const NOW = new Date("2026-12-30T12:00:00Z");
+    /** 25 merges two days ago, of which `reworked` needed a second commit. */
+    const collect = (rows, reworked = 0, { count = 25, now = NOW, telemetry = [] } = {}) =>
+      collectQueueEfficiency(
+        () =>
+          Array.from({ length: count }, (_, i) =>
+            makePr({
+              number: i + 1,
+              commitCount: i < reworked ? 4 : 1,
+              createdAt: new Date(+now - 2.01 * 86_400_000).toISOString(),
+              mergedAt: new Date(+now - 2 * 86_400_000).toISOString(),
+            })
+          ),
+        NO_CCUSAGE,
+        now,
+        () => telemetry,
+        () => rows
+      );
 
-    expect(result.baseline).not.toBeNull();
-    expect(result.baseline.weeks_sampled).toBeGreaterThanOrEqual(1);
-    expect(typeof result.baseline.composite_median).toBe("number");
-    expect(typeof result.baseline.fps_median).toBe("number");
-    expect(typeof result.baseline.ttm_median).toBe("number");
-  });
+    it("is the median of the latest 21 readings that are at least a week old", () => {
+      const rising = DECEMBER.map((r, i) => ({ ...r, composite: 0.9 + i / 1000 }));
+      const tooNew = { ...DECEMBER[0], date: "2026-12-24", composite: 0.99 };
+      expect(collect([...rising, tooNew]).baseline).toMatchObject({
+        composite_median: 0.911,
+        days_sampled: 21,
+      });
+    });
 
-  it("detects composite regression when current score drops below baseline band", () => {
-    // Use regression PRs (30–32) which have 4-6 commits each, all in current window
-    // BUT we need to keep prior-week PRs separate in the fixture
-    // The PRs_WITH_HISTORY current window is PRs 1,2,3 (good fps)
-    // Let's build a custom fixture: prior weeks have good fps, current week has bad fps
-    const priorWeekPrs = [
-      makePr({ number: 10, commitCount: 1, createdAt: isoAgo(13), mergedAt: isoAgo(10) }),
-      makePr({ number: 11, commitCount: 1, createdAt: isoAgo(12), mergedAt: isoAgo(11) }),
-      makePr({ number: 20, commitCount: 1, createdAt: isoAgo(19), mergedAt: isoAgo(17) }),
-      makePr({ number: 21, commitCount: 1, createdAt: isoAgo(18), mergedAt: isoAgo(16) }),
-    ];
-    const badCurrentPrs = [
-      makePr({ number: 30, commitCount: 8, createdAt: isoAgo(4), mergedAt: isoAgo(3) }),
-      makePr({ number: 31, commitCount: 9, createdAt: isoAgo(5), mergedAt: isoAgo(4) }),
-      makePr({ number: 32, commitCount: 7, createdAt: isoAgo(6), mergedAt: isoAgo(5) }),
-    ];
+    it("keeps reporting a long slump, and stops once the score recovers", () => {
+      const slump = Array.from({ length: 60 }, (_, i) => ({
+        ...DECEMBER[0],
+        date: new Date(Date.UTC(2026, 11, 24 + i)).toISOString().slice(0, 10),
+        composite: 0.76,
+        sub_metrics: { ...DECEMBER[0].sub_metrics, first_pass_success_rate: 0.64 },
+      }));
+      const later = new Date("2027-02-22T12:00:00Z");
+      const low = collect([...DECEMBER, ...slump], 10, { now: later });
+      expect(low.regressions.map((r) => r.metric)).toContain("composite");
+      expect(collect([...DECEMBER, ...slump], 3, { now: later }).regressions).toEqual([]);
+    });
 
-    const result = collectQueueEfficiency(
-      () => [...priorWeekPrs, ...badCurrentPrs],
-      NO_CCUSAGE,
-      TEST_NOW
-    );
+    // A few reconciled costs move the composite with no real change (#7023).
+    it("judges first-pass success alone when the costs are not comparable", () => {
+      const costs = (n) =>
+        Array.from({ length: n }, (_, i) => ({ pr_number: i + 1, cost_usd: 13 }));
+      const metrics = (n) =>
+        collect(DECEMBER, 10, { telemetry: costs(n) }).regressions.map((r) => r.metric);
+      expect(metrics(9)).toEqual(["first_pass_success_rate"]);
+      // Enough costs now, but the recorded days had none.
+      expect(metrics(20)).toEqual(["first_pass_success_rate"]);
+      // Older rows recorded an unknown cost as 0, and some days had only a few costs.
+      const free = DECEMBER.map((r) => ({
+        ...r,
+        sub_metrics: { ...r.sub_metrics, cost_per_issue_usd: 0 },
+      }));
+      const sparse = DECEMBER.map((r) => ({
+        ...r,
+        sub_metrics: { ...r.sub_metrics, cost_per_issue_usd: 13, cost_coverage_n: 9 },
+      }));
+      for (const rows of [free, sparse]) {
+        const { baseline } = collect(rows, 10, { telemetry: costs(20) });
+        expect(baseline.composite_median).toBeNull();
+      }
+    });
 
-    expect(result.available).toBe(true);
-    expect(result.regressions.length).toBeGreaterThan(0);
+    it("is null until a week of readings exists, counting a day once", () => {
+      const week = DECEMBER.slice(0, 7);
+      const failed = { ...DECEMBER[8], available: false };
+      expect(collect(week).baseline).not.toBeNull();
+      expect(collect([...week.slice(1), week[1], failed]).baseline).toBeNull();
+    });
 
-    const compositeRegression = result.regressions.find((r) => r.metric === "composite");
-    if (compositeRegression) {
-      expect(compositeRegression.sensor).toBe("queueEfficiency");
-      expect(compositeRegression.delta).toBeLessThan(0);
-      expect(["high", "medium"]).toContain(compositeRegression.severity);
-    }
-  });
+    it("flags a score well below it, and not one near it", () => {
+      const low = collect(DECEMBER, 10);
+      expect(low.regressions.map((r) => r.metric)).toEqual([
+        "composite",
+        "first_pass_success_rate",
+      ]);
+      expect(low.regressions[0].delta).toBeLessThan(-0.05);
+      expect(collect(DECEMBER, 3).regressions).toEqual([]);
+    });
 
-  it("does NOT flag a regression when metrics are within the band", () => {
-    // Both prior weeks and current week have identical good PRs
-    const uniformPrs = [
-      makePr({ number: 1, commitCount: 1, createdAt: isoAgo(4), mergedAt: isoAgo(3) }),
-      makePr({ number: 10, commitCount: 1, createdAt: isoAgo(11), mergedAt: isoAgo(10) }),
-      makePr({ number: 20, commitCount: 1, createdAt: isoAgo(18), mergedAt: isoAgo(17) }),
-    ];
+    it("does not judge a week with too few merges", () => {
+      expect(collect(DECEMBER, 10, { count: 14 }).regressions).toEqual([]);
+    });
 
-    const result = collectQueueEfficiency(() => uniformPrs, NO_CCUSAGE, TEST_NOW);
-    expect(result.available).toBe(true);
-    expect(result.regressions).toEqual([]);
+    it("still reports the drop from a carried-over reading", () => {
+      const { regressions, ...reading } = collect(DECEMBER, 10);
+      const report = {
+        generated_at: "2026-12-30T12:00:00Z",
+        sensors: { queueEfficiency: { ...reading, regressions } },
+      };
+      const { queueEfficiency } = carryOverEnvironmentUnavailable(
+        { queueEfficiency: { available: false, reason: "graphql_unavailable" } },
+        report,
+        new Date("2026-12-31T00:00:00Z")
+      );
+      const sensor = SENSORS.find((s) => s.id === "queueEfficiency");
+      const found = sensor.detectRegression(
+        queueEfficiency,
+        report.sensors.queueEfficiency,
+        sensor.thresholds
+      );
+      expect(found.map((r) => r.metric)).toContain("composite");
+    });
   });
 
   it("builds distribution keyed by size tier from size: label", () => {
@@ -872,22 +950,6 @@ describe("collectQueueEfficiency — known-row cost and coverage (#6941)", () =>
     expect(result.sub_metrics.review_coverage).toBe(0.25);
     expect(result.sub_metrics.review_coverage).toBeLessThanOrEqual(1);
   });
-
-  it("passes telemetry rows into the baseline weeks", () => {
-    const current = makePr({ number: 10, createdAt: isoAgo(4), mergedAt: isoAgo(3) });
-    const prior = makePr({ number: 20, createdAt: isoAgo(11), mergedAt: isoAgo(10) });
-    const result = run([current, prior], [{ pr_number: 20, cost_usd: 1.5 }]);
-    expect(result.baseline.cost_per_issue_median).toBe(1.5);
-  });
-
-  it("keeps the composite finite when the baseline cost is unknown", () => {
-    const current = makePr({ number: 10, createdAt: isoAgo(4), mergedAt: isoAgo(3) });
-    const prior = makePr({ number: 20, createdAt: isoAgo(11), mergedAt: isoAgo(10) });
-    const result = run([current, prior], []);
-    expect(result.baseline.cost_per_issue_median).toBeNull();
-    expect(Number.isFinite(result.baseline.composite_median)).toBe(true);
-    expect(Number.isFinite(result.composite)).toBe(true);
-  });
 });
 
 // ── readMergedAiPrsPaged / defaultReadPrs — paged fetch (#5746) ────────────
@@ -1016,9 +1078,7 @@ describe("readMergedAiPrsPaged (paged fetch by merged date, #5746)", () => {
   });
 
   // The `merged:>=` qualifier is date-granular and searches one extra day
-  // of slack, so the list returns PRs merged up to ~8.5 days ago. Those
-  // must not reach collectQueueEfficiency: they land in baseline week 1
-  // (days 7-14) as a 1-1.5-day slice posing as a full 3-week baseline.
+  // of slack, so the list returns PRs merged up to ~8.5 days ago.
   it("drops PRs merged before exactly 7 days ago, without fetching their commits", () => {
     const prs = [
       {
@@ -1042,47 +1102,6 @@ describe("readMergedAiPrsPaged (paged fetch by merged date, #5746)", () => {
     expect(result.map((pr) => pr.number)).toEqual([2]);
     expect(fetchCommits).toHaveBeenCalledTimes(1);
     expect(fetchCommits).toHaveBeenCalledWith([2]);
-  });
-
-  it("a PR merged 7.5 days ago yields no baseline and no regression", () => {
-    const DAY = 24 * 60 * 60 * 1000;
-    const at = (days) => new Date(+NOW - days * DAY).toISOString();
-    const prs = [
-      // Inside the 8-day search slack, outside the 7-day window: all 1-commit
-      // (perfect first pass), so if it leaked into baseline week 1 it would
-      // make the current window's multi-commit PRs look like a regression.
-      ...Array.from({ length: 10 }, (_, i) => ({
-        number: i,
-        headRefName: "worktree-agent-stale",
-        labels: [],
-        createdAt: at(7.6),
-        mergedAt: at(7.5),
-      })),
-      ...Array.from({ length: 20 }, (_, i) => ({
-        number: 100 + i,
-        headRefName: "worktree-agent-current",
-        labels: [],
-        createdAt: at(2.1),
-        mergedAt: at(2),
-      })),
-    ];
-    const ghClient = { pr: { list: vi.fn().mockReturnValue(prs), view: vi.fn() } };
-    const fetchCommits = fakeFetchCommits((n) =>
-      n >= 100 && n < 106
-        ? [{ messageHeadline: "a" }, { messageHeadline: "b" }, { messageHeadline: "c" }]
-        : [{ messageHeadline: "a" }]
-    );
-
-    const result = collectQueueEfficiency(
-      () => readMergedAiPrsPaged(ghClient, NOW, fetchCommits),
-      () => null,
-      NOW,
-      () => []
-    );
-
-    expect(result.available).toBe(true);
-    expect(result.baseline).toBeNull();
-    expect(result.regressions).toEqual([]);
   });
 });
 
