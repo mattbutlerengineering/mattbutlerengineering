@@ -493,6 +493,10 @@ export function gateWriteTools(
   return gated;
 }
 
+/** For a model reading the result, as over MCP; chat staff read the confirm summary (#15017). */
+const DEPOSIT_WOULD_EXPIRE =
+  "The change is saved, but tell the user: the deposit may not last to the new date. A card hold lasts about 7 days, so a no-show may not be chargeable by then. To have a deposit, the guest has to book the new date online.";
+
 export function createAgentTools(
   log: FastifyBaseLogger,
   api: ApiClient,
@@ -895,7 +899,17 @@ export function createAgentTools(
             }
             if ("notes" in changes.update) previous["notes"] = prior.notes ?? "";
             steps.sending("lookup_reservation");
-            const reservation = await api.reservations.update(reservationId, changes.update);
+            const { reservation, warningCode } = await api.reservations.updateWithWarning(
+              reservationId,
+              changes.update
+            );
+            const saved = {
+              reservation,
+              ...(warningCode === "DEPOSIT_WOULD_EXPIRE" && {
+                warningCode,
+                warning: DEPOSIT_WOULD_EXPIRE,
+              }),
+            };
             const after: Readonly<Record<string, unknown>> = { ...reservation };
             const written = {
               status: after["status"],
@@ -904,11 +918,13 @@ export function createAgentTools(
               ...("tableId" in previous ? { combinationId: after["combinationId"] ?? null } : {}),
             };
             return Object.keys(previous).length > 0
-              ? withUndoSnapshot(
-                  { reservation },
-                  { kind: "modify_reservation", reservationId, previous, written }
-                )
-              : { reservation };
+              ? withUndoSnapshot(saved, {
+                  kind: "modify_reservation",
+                  reservationId,
+                  previous,
+                  written,
+                })
+              : saved;
           }
         ),
     }),

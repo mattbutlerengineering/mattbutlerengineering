@@ -1186,6 +1186,14 @@
   "inviteRsvpChip": {
     "text": "{{in}} sur {{total}} confirmés"
   },
+  "tableClear": {
+    "cleared": "{{table}} : table libérée",
+    "clearedDetail": "Sa réservation sera terminée dans 5 minutes.",
+    "undo": "Annuler",
+    "undone": "{{table}} : le groupe est de retour à la table",
+    "undoFailed": "{{table}} : impossible d’annuler",
+    "undoFailedDetail": "La réservation est peut-être déjà terminée, ou la table est de nouveau occupée."
+  },
   "timeline": {
     "page": {
       "title": "Chronologie",
@@ -1208,6 +1216,11 @@
       "closeDetails": "Fermer les détails de la réservation",
       "loadBanner": "Impossible de charger les réservations de ce soir.",
       "tableStatusBanner": "Le statut de la table n'a pas été modifié."
+    },
+    "depositWouldExpire": {
+      "titleNamed": "Le dépôt de {{name}} pourrait ne pas durer jusqu’au {{date}}",
+      "title": "Le dépôt de cette réservation pourrait ne pas durer jusqu’au {{date}}",
+      "description": "Une retenue sur carte dure environ 7 jours; d’ici là, une absence pourrait ne plus être facturable. Si vous avez besoin d’un dépôt, le client doit réserver la nouvelle date en ligne. Cette réservation garde sa table jusqu’à ce que vous l’annuliez."
     },
     "announce": {
       "seatNotFinishedNamed": "L’installation de {{name}} n’a pas abouti. Vérifiez la réservation et la table.",

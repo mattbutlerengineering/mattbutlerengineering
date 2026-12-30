@@ -14,6 +14,7 @@ export type {
   PostVisitFollowupPayload,
   WaitlistExpiryPayload,
   TimeWaitlistExpiryPayload,
+  DepartedPartyPayload,
   EventHoldExpiryPayload,
   SlotAlertExpiryPayload,
   HoldExpiryPayload,

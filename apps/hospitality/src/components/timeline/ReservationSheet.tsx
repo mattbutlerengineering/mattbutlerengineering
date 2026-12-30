@@ -25,7 +25,7 @@ import {
   useSeatGuest,
   type SeatFlights,
 } from "./seat-guest.js";
-import { canSeat } from "../../utils/seating.js";
+import { canMarkNoShow, canSeat } from "../../utils/seating.js";
 import { StaffDepositSection } from "./StaffDepositSection.js";
 import { BookingWishes } from "./BookingWishes.js";
 import { CancellationDetails } from "./CancellationDetails.js";
@@ -242,7 +242,7 @@ export function ReservationSheet({
               {t("timeline.sheet.cancel")}
             </Button>
           )}
-          {reservation.status === "CONFIRMED" && (
+          {canMarkNoShow(reservation) && (
             <Button
               variant="ghost"
               onClick={(event) => onMarkNoShow(event.currentTarget)}

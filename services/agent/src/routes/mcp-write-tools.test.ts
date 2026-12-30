@@ -3,6 +3,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import type { FastifyBaseLogger } from "fastify";
 import { captureHandledError } from "@mbe/sentry/node";
 import { registerWriteTools, type WriteToolDeps } from "./mcp-write-tools.js";
+import { fakeUpdateWithWarning } from "./update-with-warning.test-helper.js";
 
 vi.mock("@mbe/sentry/node", () => ({ captureHandledError: vi.fn() }));
 
@@ -56,7 +57,7 @@ function createMockApiClient() {
     },
     tables: { list: vi.fn() },
     venues: { get: vi.fn() },
-    reservations: { get: vi.fn(), update: vi.fn() },
+    reservations: { get: vi.fn(), update: vi.fn(), updateWithWarning: fakeUpdateWithWarning() },
   };
 }
 

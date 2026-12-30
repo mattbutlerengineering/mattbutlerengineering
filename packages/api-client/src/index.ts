@@ -6,7 +6,11 @@ export type { RetryOptions } from "./retry.js";
 
 export { ActivityClient } from "./activity.js";
 export { UsersClient } from "./users.js";
-export { ReservationsClient, type ListReservationsParams } from "./reservations.js";
+export {
+  ReservationsClient,
+  type ListReservationsParams,
+  type ReservationUpdateResult,
+} from "./reservations.js";
 export { VenuesClient, VenueGroupsClient } from "./venues.js";
 export { VenueTeamClient } from "./venue-team.js";
 export {
@@ -17,7 +21,7 @@ export {
 } from "./time-upgrades.js";
 export { AccessTokensClient } from "./access-tokens.js";
 export { GuestAgentTokensClient } from "./guest-agent-tokens.js";
-export { TablesClient, type ListTablesParams } from "./tables.js";
+export { TablesClient, type ListTablesParams, type TableStatusChange } from "./tables.js";
 export {
   GuestsClient,
   type ListGuestsParams,

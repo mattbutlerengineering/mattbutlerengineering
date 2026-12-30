@@ -35,6 +35,7 @@ import {
   lostDemandEndpoints,
   bookingChannelEndpoints,
   publicFeedbackEndpoints,
+  reservationsEndpoints,
   paginatedResponseSchema,
 } from "@mbe/types";
 import type { ApiClient, PerRequestOptions, QueryParams } from "./client.js";
@@ -301,6 +302,12 @@ const manageReservationDataSchema: z.ZodType<ManageReservationData> = ManageRese
 
 const RESERVATION_BASE_PATH = "/api/v1/reservations";
 
+/** A saved change, and what staff should know about it. */
+export interface ReservationUpdateResult {
+  reservation: Reservation;
+  warningCode?: "DEPOSIT_WOULD_EXPIRE";
+}
+
 export class ReservationsClient {
   constructor(private client: ApiClient) {}
 
@@ -411,6 +418,27 @@ export class ReservationsClient {
   }
 
   /**
+   * `update()`, plus the code of a warning about the saved change (#14695). An unknown code from a
+   * newer server is dropped, never a failed save.
+   */
+  async updateWithWarning(
+    id: string,
+    data: UpdateReservationRequest
+  ): Promise<ReservationUpdateResult> {
+    const { data: reservation, warningCode } = await this.client.call(
+      reservationsEndpoints.update,
+      {
+        params: { id },
+        body: data,
+      }
+    );
+    return {
+      reservation,
+      ...(warningCode === "DEPOSIT_WOULD_EXPIRE" && { warningCode }),
+    };
+  }
+
+  /**
    * Mark a reservation as a no-show. A thin wrapper over the same PATCH
    * `update()` uses, but reads through `patch()` (not `patchOne()`'s
    * `{ data: T }`-only envelope) to also surface the optional top-level
@@ -420,7 +448,11 @@ export class ReservationsClient {
    * besides `data` (#5719 M2).
    */
   async markNoShow(id: string): Promise<{ reservation: Reservation; warning?: string }> {
-    const envelopeSchema = z.object({ data: ReservationSchema, warning: z.string().optional() });
+    const envelopeSchema = z.object({
+      data: ReservationSchema,
+      warning: z.string().optional(),
+      warningCode: z.string().optional(),
+    });
     const response = await this.client.patch(
       `${RESERVATION_BASE_PATH}/${id}`,
       { status: "NO_SHOW" },

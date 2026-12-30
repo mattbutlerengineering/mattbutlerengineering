@@ -6,6 +6,7 @@ import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/
 import { unwrapMcpResult } from "./mcp-result.js";
 import { mcpRoutes, type McpApiFactory } from "./mcp.js";
 import { CONFIRM_TTL_MS } from "./mcp-confirm.js";
+import { fakeUpdateWithWarning } from "./update-with-warning.test-helper.js";
 
 function problem(status: number, detail = "Refused.") {
   return Object.assign(new Error(`${status} refused`), {
@@ -70,6 +71,7 @@ function createMockApi() {
         tableId: "t1",
         status: "CONFIRMED",
       })),
+      updateWithWarning: fakeUpdateWithWarning(),
       update: vi.fn(async () => ({ id: "r1", partySize: 4 })),
       list: vi.fn(async () => ({ data: [] })),
     },
@@ -262,6 +264,26 @@ describe("MCP write tools (#9781)", () => {
       expect(writer?.headers).toMatchObject({
         "Mbe-Tool": "modify_reservation",
         "Mbe-Confirm-Nonce": expect.any(String),
+      });
+      await client.close();
+    });
+
+    it("tells the caller that the move may outlast the deposit's card hold (#15017)", async () => {
+      api.reservations.updateWithWarning.mockResolvedValue({
+        reservation: { id: "r1", partySize: 4 },
+        warningCode: "DEPOSIT_WOULD_EXPIRE",
+      });
+      const client = await connect(WRITER);
+      const first = await call(client, "modify_reservation", modifyArgs);
+      expect(first.json).not.toHaveProperty("warningCode");
+      const second = await call(client, "modify_reservation", {
+        ...modifyArgs,
+        confirmToken: first.json?.confirmToken,
+      });
+      expect(second.isError).toBe(false);
+      expect(second.json).toMatchObject({
+        warningCode: "DEPOSIT_WOULD_EXPIRE",
+        warning: expect.stringMatching(/deposit may not last/),
       });
       await client.close();
     });

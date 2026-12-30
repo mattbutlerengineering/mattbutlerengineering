@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import type { FastifyBaseLogger } from "fastify";
 import { createAgentTools } from "./gen-agent-tools.js";
 import { createProposalContext } from "./gen-proposal-context.js";
+import { fakeUpdateWithWarning } from "./update-with-warning.test-helper.js";
 
 const log = { info: vi.fn(), error: vi.fn(), warn: vi.fn() } as unknown as FastifyBaseLogger;
 const TZ = "America/New_York";
@@ -51,7 +52,12 @@ describe("bookings after midnight belong to the night that opened (#14595)", () 
   const api = {
     availability: { getConfigV2: vi.fn() },
     tables: { list: vi.fn() },
-    reservations: { get: vi.fn(), create: vi.fn(), update: vi.fn() },
+    reservations: {
+      get: vi.fn(),
+      create: vi.fn(),
+      update: vi.fn(),
+      updateWithWarning: fakeUpdateWithWarning(),
+    },
   };
 
   beforeEach(() => {
