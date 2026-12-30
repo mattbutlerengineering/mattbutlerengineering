@@ -428,6 +428,20 @@ describe("StaffDepositSection", () => {
       expect(screen.getByText(ERROR_COPY.serverError.detail)).toBeDefined();
     });
 
+    it("an earlier 'Paid another way' does not count as this one (#15183)", async () => {
+      mockFetch
+        .mockResolvedValueOnce(jsonResponse({ data: { ...mockDeposit, status: "applied" } }))
+        .mockResolvedValue(jsonResponse({ title: "Server", status: 500 }, 500));
+      const settledBefore = { ...owed, refundSettledCents: 1000 };
+      const { showDeposit } = renderSection({ existingDeposit: settledBefore });
+      fireEvent.click(screen.getByText("Paid another way"));
+      fireEvent.click(screen.getByText("Mark as paid"));
+      await screen.findByText(ERROR_COPY.serverError.detail);
+
+      showDeposit({ ...settledBefore, refundOwedCents: null });
+      expect(screen.getByText(ERROR_COPY.serverError.detail)).toBeDefined();
+    });
+
     it("says why when it could not be sent", async () => {
       mockFetch.mockResolvedValueOnce(jsonResponse({ title: "Server", status: 500 }, 500));
       renderSection({ existingDeposit: owed });
