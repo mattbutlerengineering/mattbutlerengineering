@@ -12,9 +12,16 @@ name: Booking Load Test
 # No Redis, as in production: the job queue runs on Postgres. The pool is the default 3
 # connections (5 second wait).
 #
-# Baseline: not yet measured. The thresholds are only invariants (surge bookings never exceed its
-# tables, both venues book something, the shared address is capped). Add latency and 5xx
-# thresholds from the first run's summary, not before.
+# Baseline (2026-12-30, 4 cores, Postgres 16, k6 on the same machine, one 30 second run per row
+# except three at 50 guests). Surge bookings never exceeded the tables and nothing returned 5xx.
+#   surge guests at once | surge p95      | control venue p95 | control bookings
+#   1                    | 69 ms          | 92 ms             | 30
+#   50 (this test)       | 2147 - 2306 ms | 1875 - 1941 ms    | 30
+#   200                  | 8390 ms        | 7515 ms           | 19
+#   400                  | 14112 ms       | 14134 ms          | 12
+# So a rush at one venue slows every venue: they share the 3 connections. No guest saw a pool wait
+# expire, even at 400. Thresholds: no 5xx, p95 under about twice the baseline at 50 guests, plus
+# the invariants (bookings within the tables, both venues book, the shared address is capped).
 #
 # Run locally, with Postgres on localhost and DATABASE_URL set:
 #   pnpm --filter @mbe/reservations-service db:migrate:deploy
@@ -22,6 +29,7 @@ name: Booking Load Test
 #   node scripts/load-test-booking-seed.mjs --date 2027-01-15
 #   k6 run -e DATE=2027-01-15 .github/workflows/load-test-booking.js
 #   node scripts/load-test-booking-seed.mjs --date 2027-01-15 --verify
+# Restart the API between runs: the limiter probe's three holds still count against its address.
 
 on:
   workflow_dispatch:

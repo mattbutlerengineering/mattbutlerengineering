@@ -54,10 +54,14 @@ export const options = {
       exec: "limiter",
     },
   },
-  // Only what must hold on any machine. No latency or error-rate numbers until a baseline run.
+  // The latency limits are about twice the baseline in load-test-booking.yml.
   thresholds: {
     surge_bookings: ["count>0", `count<=${SURGE_VENUE.tables}`],
     control_bookings: ["count>0"],
+    surge_status_5xx: ["count==0"],
+    control_status_5xx: ["count==0"],
+    surge_latency: ["p(95)<5000"],
+    control_latency: ["p(95)<4000"],
     "checks{scenario:limiter}": ["rate==1"],
   },
 };
