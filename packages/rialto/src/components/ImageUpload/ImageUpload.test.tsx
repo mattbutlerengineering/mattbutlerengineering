@@ -204,6 +204,15 @@ describe("ImageUpload", () => {
       render(<ImageUpload value="blob:x" error="Too big" />);
       expect(screen.getByRole("alert")).toHaveTextContent("Too big");
     });
+
+    // Screen readers announce an alert when it is inserted, not when an
+    // existing node gains the role, so the hint's node must not be reused.
+    it("inserts a new alert when the error replaces a visible hint", () => {
+      const { rerender } = render(<ImageUpload value="blob:x" hint="PNG up to 2MB" />);
+      const hint = screen.getByText("PNG up to 2MB");
+      rerender(<ImageUpload value="blob:x" hint="PNG up to 2MB" error="Too big" />);
+      expect(screen.getByRole("alert")).not.toBe(hint);
+    });
   });
 
   describe("disabled state", () => {
