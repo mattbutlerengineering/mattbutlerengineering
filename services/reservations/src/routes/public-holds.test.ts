@@ -934,7 +934,7 @@ describe("POST /public/v1/venues/:slug/holds/:holdId/confirm", () => {
     expect(response.json().data.id).toBe("res_1");
     expect(typeof response.json().manageToken).toBe("string");
     expect(confirmHold).toHaveBeenCalledWith({
-      replayBySession: true,
+      replayEarlierConfirm: true,
       holdId: "hold_1",
       sessionId: "sess_1",
       venueId: "venue_1",

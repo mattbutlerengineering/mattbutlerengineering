@@ -696,7 +696,7 @@ describe("confirmHold", () => {
       holdId: "hold-1",
       sessionId: "session-abc",
       venueId: "venue-1",
-      replayBySession: true,
+      replayEarlierConfirm: true,
       guestDetails: { guestName: "Jane Doe", guestEmail: "jane@example.com" },
     };
     const original = (overrides: Record<string, unknown> = {}) => ({
@@ -709,7 +709,7 @@ describe("confirmHold", () => {
       vi.mocked(prisma.reservation.findFirst).mockResolvedValueOnce(found as never);
     }
 
-    it("returns the session's booking in this venue, writing nothing", async () => {
+    it("returns the booking made from this hold, writing nothing", async () => {
       holdGone(original());
       const voidDeposit = vi.fn();
 
@@ -718,6 +718,7 @@ describe("confirmHold", () => {
       expect(result).toMatchObject({ success: true, replayed: true, reservation: { id: "res-1" } });
       expect(vi.mocked(prisma.reservation.findFirst).mock.calls[0]![0]!.where).toEqual({
         venueId: "venue-1",
+        holdId: "hold-1",
         originSessionId: "session-abc",
       });
       expect(prisma.$transaction).not.toHaveBeenCalled();
@@ -741,7 +742,7 @@ describe("confirmHold", () => {
     });
 
     it.each([
-      ["a caller that did not ask for replays", { replayBySession: undefined }],
+      ["a caller that did not ask for replays", { replayEarlierConfirm: undefined }],
       ["no session id", { sessionId: undefined }],
       ["no venue", { venueId: undefined }],
     ])("looks up nothing for %s", async (_label, override) => {
@@ -770,41 +771,6 @@ describe("confirmHold", () => {
       const result = await confirmHold(retry);
 
       expect(result).toMatchObject({ success: true, replayed: true, reservation: { id: "res-1" } });
-      // The hold was still readable, so the booking must be the one for that hold's slot.
-      const { tableId, date, startTime, endTime, partySize } = makePrismaHold();
-      expect(vi.mocked(prisma.reservation.findFirst).mock.calls[0]![0]!.where).toEqual({
-        venueId: "venue-1",
-        originSessionId: "session-abc",
-        tableId,
-        date,
-        startTime,
-        endTime,
-        partySize,
-      });
-    });
-
-    it("never answers a refused confirm of another slot with the session's earlier booking", async () => {
-      const laterHold = makePrismaHold({
-        id: "hold-2",
-        tableId: "table-2",
-        startTime: new Date("2026-05-06T01:00:00Z"),
-        endTime: new Date("2026-05-06T02:30:00Z"),
-      });
-      const earlier: Record<string, unknown> = { ...original(), originSessionId: "session-abc" };
-      vi.mocked(prisma.reservationHold.findUnique).mockResolvedValueOnce(laterHold as never);
-      // Answers like the database: the earlier booking only when every filter matches it.
-      const same = (a: unknown, b: unknown) =>
-        a instanceof Date && b instanceof Date ? a.getTime() === b.getTime() : a === b;
-      vi.mocked(prisma.reservation.findFirst).mockImplementationOnce((async (args: {
-        where: Record<string, unknown>;
-      }) =>
-        Object.entries(args.where).every(([key, value]) => same(earlier[key], value))
-          ? earlier
-          : null) as never);
-
-      const result = await confirmHold({ ...retry, holdId: "hold-2", depositRequired: true });
-
-      expect(result).toMatchObject({ success: false, refusal: { kind: "payment_required" } });
     });
 
     it("never replays for a session that does not own the hold", async () => {

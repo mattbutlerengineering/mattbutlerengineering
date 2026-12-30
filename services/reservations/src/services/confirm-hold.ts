@@ -74,12 +74,10 @@ export interface ConfirmHoldInput {
    */
   inTransaction?: (tx: Prisma.TransactionClient, reservationId: string) => Promise<void>;
   /**
-   * Answer a retried confirm with the booking the first one made (#15066), found by venue and
-   * session id, and by the hold's own slot while the hold row can still be read. Only for callers
-   * whose session id identifies one hold, as the public routes' does: once the hold is gone, the
-   * session id is all that ties the booking to it.
+   * Answer a retried confirm with the booking the first one made from this hold (#15066, #15179),
+   * for the session that held it.
    */
-  replayBySession?: boolean;
+  replayEarlierConfirm?: boolean;
 }
 
 /** `replayed` marks an earlier confirm's booking: nothing was written, so nothing is announced. */
@@ -172,28 +170,15 @@ const findHold = (holdId: string) =>
 
 type HoldRow = NonNullable<Awaited<ReturnType<typeof findHold>>>;
 
-/**
- * The booking this session already made at this venue, whatever its status is now. A hold that
- * could still be read narrows it to that hold's slot, so a refused confirm of one slot is never
- * answered with the session's booking of another.
- */
-async function findReplay(
-  { venueId, sessionId }: ConfirmHoldInput,
-  hold: HoldRow | null
-): Promise<ConfirmHoldResult | null> {
+/** The booking an earlier confirm made from this hold, whatever its status is now. */
+async function findReplay({
+  holdId,
+  venueId,
+  sessionId,
+}: ConfirmHoldInput): Promise<ConfirmHoldResult | null> {
   if (!venueId || !sessionId) return null;
-  const slot = hold
-    ? {
-        tableId: hold.tableId,
-        date: hold.date,
-        startTime: hold.startTime,
-        endTime: hold.endTime,
-        partySize: hold.partySize,
-      }
-    : {};
   const booked = await prisma.reservation.findFirst({
-    where: { venueId, originSessionId: sessionId, ...slot },
-    orderBy: { createdAt: "asc" },
+    where: { venueId, holdId, originSessionId: sessionId },
     include: {
       table: true,
       guest: { select: { visitCount: true, communicationPreference: true } },
@@ -209,16 +194,16 @@ async function findReplay(
 export async function confirmHold(input: ConfirmHoldInput): Promise<ConfirmHoldResult> {
   const hold = await findHold(input.holdId);
   const result = hold ? await bookHold(input, hold) : refused({ kind: "hold_not_found" });
-  if (result.success || !input.replayBySession) return result;
+  if (result.success || !input.replayEarlierConfirm) return result;
   if (result.refusal.kind === "hold_session_mismatch") return result;
-  return (await findReplay(input, hold)) ?? result;
+  return (await findReplay(input)) ?? result;
 }
 
 /**
  * Orchestrates hold-to-reservation confirmation.
  *
  * Steps:
- * 1. Hold looked up by ID (by {@link confirmHold}, which keeps it for the replay)
+ * 1. Hold looked up by ID (by {@link confirmHold})
  * 2. If sessionId provided, validate it matches
  * 3. bookSlot: advisory lock -> expiry guard -> conflict re-check -> availability
  *    gate (pacing, closures) -> create reservation -> delete hold
@@ -348,6 +333,7 @@ async function bookHold(input: ConfirmHoldInput, hold: HoldRow): Promise<Confirm
             userId: userId ?? null,
             // Ownership proof for the public deposit route (#6304).
             originSessionId: hold.sessionId,
+            holdId,
             memberWindow: hold.memberWindow,
             // The host the guest booked on (#7892); null for non-public confirm
             // paths or an unrecognized origin.
