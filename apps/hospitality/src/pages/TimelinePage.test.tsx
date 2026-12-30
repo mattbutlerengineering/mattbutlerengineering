@@ -206,8 +206,12 @@ vi.mock("../components/timeline/CancelReservationDialog", async () => {
       onConfirm,
       onClose,
       eventDepositLabel,
+      isFeeUnknown,
+      isFeeLoading,
     }: {
       eventDepositLabel?: string | null;
+      isFeeUnknown?: boolean;
+      isFeeLoading?: boolean;
       onConfirm: (reason: string, note: string) => Promise<void>;
       onClose: () => void;
     }) => {
@@ -215,6 +219,9 @@ vi.mock("../components/timeline/CancelReservationDialog", async () => {
       return (
         <div data-testid="cancel-dialog">
           <span data-testid="cancel-event-deposit">{eventDepositLabel}</span>
+          <span data-testid="cancel-fee-state">
+            {isFeeLoading ? "loading" : isFeeUnknown ? "unknown" : "known"}
+          </span>
           <button
             data-testid="cancel-confirm"
             onClick={() =>
@@ -1239,6 +1246,25 @@ describe("TimelinePage", () => {
         );
       });
       vi.mocked(useCancellationQuote).mockReturnValue({ quote: null, isLoading: false });
+    });
+
+    it.each([
+      ["unknown", { data: undefined, isLoading: false, error: new Error("503") }],
+      ["loading", { data: undefined, isLoading: true, error: null }],
+      ["known", { data: null, isLoading: false, error: null }],
+    ])("tells the cancel dialog the deposit is %s (#15170)", async (state, lookup) => {
+      vi.mocked(useDepositByReservation).mockReturnValue(
+        lookup as unknown as ReturnType<typeof useDepositByReservation>
+      );
+      renderPage();
+      fireEvent.click(await screen.findByTestId("res-r1"));
+      fireEvent.click(await screen.findByText("Cancel Reservation"));
+      expect(await screen.findByTestId("cancel-fee-state")).toHaveTextContent(state);
+      vi.mocked(useDepositByReservation).mockReturnValue({
+        data: null,
+        isLoading: false,
+        error: null,
+      } as ReturnType<typeof useDepositByReservation>);
     });
 
     it("quotes no policy refund for one table of an event (#14702)", async () => {

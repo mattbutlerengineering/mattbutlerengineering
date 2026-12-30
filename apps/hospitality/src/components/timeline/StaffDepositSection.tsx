@@ -7,7 +7,7 @@ import {
   useRetryDepositRefund,
   useSettleDepositRefund,
 } from "../../hooks/useDeposits.js";
-import { describeApiError } from "../../lib/describe-api-error.js";
+import { describeApiError, type ApiErrorDescription } from "../../lib/describe-api-error.js";
 import { currencyMinorUnits, currencySymbol, formatCurrencyFromCents } from "../../utils/format.js";
 import { useVenueFormat } from "../../hooks/useVenueFormat.js";
 import { useIsAdmin } from "../../hooks/useIsAdmin.js";
@@ -40,9 +40,9 @@ export function StaffDepositSection({
   const [amountInput, setAmountInput] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [showForm, setShowForm] = useState(false);
-  const [retryError, setRetryError] = useState<string | null>(null);
+  const [retryError, setRetryError] = useState<ApiErrorDescription | null>(null);
   const [hasFailedAgain, setHasFailedAgain] = useState(false);
-  const [settleError, setSettleError] = useState<string | null>(null);
+  const [settleError, setSettleError] = useState<ApiErrorDescription | null>(null);
   const [isConfirmingSettle, setIsConfirmingSettle] = useState(false);
 
   const isCreating = createDeposit.isPending;
@@ -81,7 +81,7 @@ export function StaffDepositSection({
       const deposit = await retryRefund.mutateAsync({ reservationId });
       setHasFailedAgain(!!deposit?.refundOwedCents);
     } catch (err) {
-      setRetryError(describeApiError(err).detail);
+      setRetryError(describeApiError(err));
     }
   };
 
@@ -97,7 +97,7 @@ export function StaffDepositSection({
         variant: "success",
       });
     } catch (err) {
-      setSettleError(describeApiError(err).detail);
+      setSettleError(describeApiError(err));
     }
   };
 
@@ -127,6 +127,10 @@ export function StaffDepositSection({
   if (existingDeposit) {
     const owedCents = existingDeposit.refundOwedCents ?? 0;
     const settledCents = existingDeposit.refundSettledCents ?? 0;
+    // A refusal stays when the reload shows nothing owed: a colleague may have settled it. Any
+    // other failure left the outcome open, and nothing owed answers it.
+    const isStillTrue = (failure: ApiErrorDescription) =>
+      owedCents > 0 || failure.category === "conflict";
     const isRefundBusy = retryRefund.isPending || settleRefund.isPending;
     // A partly refunded deposit counts only what came on top of the planned refund here.
     const paidBackCents =
@@ -185,15 +189,14 @@ export function StaffDepositSection({
             {t("timeline.deposit.refundFailedAgain")}
           </Alert>
         )}
-        {/* These stay when the reload shows nothing owed: a colleague may have settled it. */}
-        {retryError && (
+        {retryError && isStillTrue(retryError) && (
           <Alert variant="error" title={t("alertTitle.refundNotSent")}>
-            {retryError}
+            {retryError.detail}
           </Alert>
         )}
-        {settleError && (
+        {settleError && isStillTrue(settleError) && (
           <Alert variant="error" title={t("alertTitle.saveFailed")}>
-            {settleError}
+            {settleError.detail}
           </Alert>
         )}
         {owedCents > 0 && isAdmin && (
