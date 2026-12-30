@@ -3,18 +3,26 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { SHEET_BLOCK_SIZE, reservationSheetSize } from "./sheet-size.js";
 
+const PLAIN = { notes: null, occasion: "none", seatingPreference: "no_preference" } as const;
+
 describe("reservationSheetSize", () => {
+  it("makes room for an occasion or a seating request above the actions (#15013)", () => {
+    expect(reservationSheetSize({ ...PLAIN, occasion: "birthday" }, false)).toBe("default");
+    expect(reservationSheetSize({ ...PLAIN, seatingPreference: "bar" }, false)).toBe("default");
+    expect(reservationSheetSize(PLAIN, false)).toBe("compact");
+  });
+
   it.each([
     ["Birthday celebration", false, "default"],
     ["Birthday celebration", true, "default"],
     [null, true, "default"],
     [null, false, "compact"],
   ] as const)("notes %j, expanded %s → %s", (notes, expanded, size) => {
-    expect(reservationSheetSize(notes, expanded)).toBe(size);
+    expect(reservationSheetSize({ ...PLAIN, notes }, expanded)).toBe(size);
   });
 
   it("stays compact for whitespace-only notes while collapsed", () => {
-    expect(reservationSheetSize("   ", false)).toBe("compact");
+    expect(reservationSheetSize({ ...PLAIN, notes: "   " }, false)).toBe("compact");
   });
 });
 

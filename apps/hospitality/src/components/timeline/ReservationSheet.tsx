@@ -25,6 +25,7 @@ import {
 } from "./seat-guest.js";
 import { canSeat } from "../../utils/seating.js";
 import { StaffDepositSection } from "./StaffDepositSection.js";
+import { BookingWishes } from "./BookingWishes.js";
 import { SpecialRequestsTicket } from "./SpecialRequestsTicket.js";
 import { TimeUpgradeHistorySection } from "./TimeUpgradeHistorySection.js";
 import { reservationSheetSize } from "./sheet-size.js";
@@ -61,7 +62,7 @@ export interface ReservationSheetProps {
 /**
  * The phone's bottom sheet (ux.md Screen 4): the summary row, the guest's signals, any Special
  * Requests, and the actions, at compact height, or at the default height when there are Special
- * Requests; More ▾ grows it to the default height and reveals the `GuestCard` and contact details.
+ * Requests, an occasion or a seating request; More ▾ grows it to the default height and reveals the `GuestCard` and contact details.
  * The height change is a class swap — no transition — so the sheet never animates under a thumb.
  */
 export function ReservationSheet({
@@ -106,7 +107,7 @@ export function ReservationSheet({
       open={open}
       onClose={onClose}
       side="bottom"
-      size={reservationSheetSize(reservation.notes, expanded)}
+      size={reservationSheetSize(reservation, expanded)}
       title={reservation.guestName || t("timeline.guest")}
     >
       <Stack gap="md">
@@ -174,6 +175,8 @@ export function ReservationSheet({
             onRetry={() => void refetchGuest()}
           />
         )}
+
+        <BookingWishes reservation={reservation} />
 
         <SpecialRequestsTicket notes={reservation.notes} />
 

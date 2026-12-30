@@ -296,6 +296,14 @@ describe("ReservationSheet", () => {
     });
   });
 
+  it("shows the occasion and the seating request before More (#15013)", () => {
+    renderSheet({
+      reservation: makeReservation({ occasion: "date_night", seatingPreference: "booth" }),
+    });
+    expect(screen.getByText("Date Night")).toBeDefined();
+    expect(screen.getByText("Prefers: Booth")).toBeDefined();
+  });
+
   describe("Special Requests above the actions (remembered-on-arrival M4.3)", () => {
     const label = enUS.bookingWidget.specialRequests.label;
 

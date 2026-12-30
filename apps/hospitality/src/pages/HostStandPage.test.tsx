@@ -63,7 +63,13 @@ vi.mock("../hooks/useWaitlist.js", () => ({
   useWaitlist: h.waitlist,
   useNotifyWaitlistEntry: () => ({ mutateAsync: h.notify }),
 }));
-vi.mock("../hooks/useReservations.js", () => ({ useReservations: h.reservations }));
+vi.mock("../hooks/useReservations.js", () => ({
+  useReservations: h.reservations,
+  RESERVATIONS_QUERY_KEY: "reservations",
+}));
+vi.mock("../components/crm/GuestAllergies.js", () => ({
+  GuestAllergies: ({ guestId }: { guestId: string }) => <p>allergies of {guestId}</p>,
+}));
 vi.mock("../hooks/useTimeUpgrades.js", () => ({
   useVenueTimeUpgradeChanges: () => ({ data: [] }),
   useAcknowledgeTimeUpgradeFollowUp: () => ({ mutateAsync: vi.fn(), isPending: false }),
@@ -855,6 +861,24 @@ describe("HostStandPage", () => {
       expect(h.seatReservation).toHaveBeenCalledWith(arrival, table);
       await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
       expect(screen.getAllByText("Seated Grace at T12.").length).toBeGreaterThan(0);
+    });
+
+    it("shows allergies, requests and wishes before the Host confirms (#15018)", async () => {
+      const booking = {
+        ...arrival,
+        guestId: "g7",
+        notes: "Needs a high chair",
+        occasion: "anniversary",
+        seatingPreference: "window",
+      };
+      h.reservations.mockReturnValue(ok([booking]));
+      renderPage();
+      await userEvent.click(screen.getByRole("button", { name: "Seat Grace, party of 2" }));
+      const dialog = within(screen.getByRole("dialog"));
+      expect(dialog.getByText("allergies of g7")).toBeTruthy();
+      expect(dialog.getByText("Needs a high chair")).toBeTruthy();
+      expect(dialog.getByText("Anniversary")).toBeTruthy();
+      expect(dialog.getByText("Prefers: Window")).toBeTruthy();
     });
 
     it("says why when the table was taken, with no second write", async () => {
