@@ -5463,6 +5463,7 @@
       "waitlistEntry": "Party of {{size}}, {{status}}",
       "deposit": "Deposit",
       "depositState": "{{amount}} deposit, {{status}}",
+      "bookingState": "Booking status: {{state}}",
       "savedReply": "Saved reply",
       "draftReply": "Draft reply",
       "resolve": "Mark resolved",

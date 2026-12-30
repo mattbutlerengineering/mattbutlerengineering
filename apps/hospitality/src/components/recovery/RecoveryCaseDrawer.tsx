@@ -13,6 +13,7 @@ import {
 } from "@mattbutlerengineering/rialto";
 import type { RecoveryCase, RecoveryCaseStatus, TableStatus } from "@mbe/types";
 import { useUpdateRecoveryCase } from "../../hooks/useRecoveryCases.js";
+import { useReservationById } from "../../hooks/useReservationById.js";
 import { useVenueFormat } from "../../hooks/useVenueFormat.js";
 import { describeApiError } from "../../lib/describe-api-error.js";
 import { formatCurrencyFromCents } from "../../utils/format.js";
@@ -59,6 +60,32 @@ function EvidenceSection({ title, children }: { title: string; children: ReactNo
   );
 }
 
+/** The Timeline drops these bookings, so a link to one would open with nothing selected. */
+const OFF_TIMELINE = new Set(["CANCELLED", "NO_SHOW"]);
+
+/**
+ * The booking names the guest and how to reach them, which the case does not. Reads the booking
+ * as it is now: the snapshot's date is frozen at case creation. Unreadable (still loading, or
+ * another venue's id answering 404) shows nothing.
+ */
+function BookingLink({ reservationId }: { reservationId: string }) {
+  const { t } = useTranslation();
+  const { data: booking } = useReservationById(reservationId);
+  if (!booking) return null;
+  if (OFF_TIMELINE.has(booking.status)) {
+    return (
+      <Text variant="body" color="secondary">
+        {t("recovery.drawer.bookingState", { state: t(`reservations.status.${booking.status}`) })}
+      </Text>
+    );
+  }
+  return (
+    <Link className={styles.link} to={`/timeline?date=${booking.date}&selected=${booking.id}`}>
+      {t("waitlist.announce.viewOnTimeline")}
+    </Link>
+  );
+}
+
 function Evidence({ recoveryCase }: { recoveryCase: RecoveryCase }) {
   const { t } = useTranslation();
   const fmt = useVenueFormat();
@@ -76,13 +103,7 @@ function Evidence({ recoveryCase }: { recoveryCase: RecoveryCase }) {
           <Text variant="body" color="secondary">
             {visitLine(recoveryCase, fmt, t)}
           </Text>
-          {/* The booking names the guest and how to reach them, which the case does not. */}
-          <Link
-            className={styles.link}
-            to={`/timeline?date=${reservation.date}&selected=${reservation.id}`}
-          >
-            {t("waitlist.announce.viewOnTimeline")}
-          </Link>
+          <BookingLink reservationId={reservation.id} />
         </div>
       )}
       {feedback && (

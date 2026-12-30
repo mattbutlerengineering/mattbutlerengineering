@@ -5595,6 +5595,7 @@
       "waitlistEntry": "Groupe de {{size}}, {{status}}",
       "deposit": "Dépôt",
       "depositState": "Dépôt de {{amount}}, {{status}}",
+      "bookingState": "Statut de la réservation : {{state}}",
       "savedReply": "Réponse enregistrée",
       "draftReply": "Rédiger une réponse",
       "resolve": "Marquer comme résolu",
