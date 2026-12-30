@@ -13,7 +13,7 @@ import {
 } from "@mattbutlerengineering/rialto";
 import type { Reservation, Table, TimeUpgradeChangeSummary, TimeUpgradeMode } from "@mbe/types";
 import { useVenueFormat } from "../../hooks/useVenueFormat.js";
-import { useFocusAfter } from "../../hooks/useFocusAfter.js";
+import { UNLESS_COVERED, useFocusAfter } from "../../hooks/useFocusAfter.js";
 import { useSSEEventListener } from "../../hooks/useSSESync.js";
 import {
   TIME_UPGRADE_CHANGES_QUERY_KEY,
@@ -151,7 +151,7 @@ export function TimeUpgradeStatusBar({
     try {
       await setModeMutation.mutateAsync({ venueId, mode: "DISABLED" });
       toast({ title: t("timeUpgrades.settings.pausedToast"), variant: "success" });
-      focusAfter({ kind: "testId", testId: "time-upgrade-changes-trigger" });
+      focusAfter({ kind: "testId", testId: "time-upgrade-changes-trigger" }, UNLESS_COVERED);
     } catch (err) {
       setPauseErrorState({ venueId, message: describeApiError(err).detail });
     }
