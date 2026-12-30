@@ -204,6 +204,27 @@ describe("ImageUpload", () => {
       render(<ImageUpload value="blob:x" error="Too big" />);
       expect(screen.getByRole("alert")).toHaveTextContent("Too big");
     });
+
+    // The hasPreview hint/error span is a keyless ternary swap at the same
+    // tree position: without distinct keys, React reuses the hint's DOM node
+    // for the error (an attribute mutation, not a fresh insertion) whenever a
+    // hint was already showing — exactly the announcement-unreliable shape
+    // #4841 removed elsewhere. A hint is this component's documented default
+    // usage, so this is the realistic case, not an edge case.
+    it("mounts a fresh alert node, rather than mutating the hint node, when a hint was already shown", () => {
+      const { rerender } = render(<ImageUpload value="blob:x" hint="PNG, SVG, or JPG · max 2MB" />);
+      const hintNode = screen.getByText("PNG, SVG, or JPG · max 2MB");
+
+      rerender(<ImageUpload value="blob:x" hint="PNG, SVG, or JPG · max 2MB" error="Too big" />);
+      const alertNode = screen.getByRole("alert");
+
+      expect(alertNode).toHaveTextContent("Too big");
+      // Role="alert" is spec-reliable only on insertion-with-content. A
+      // keyless swap at the same tree position lets React reuse the hint's
+      // DOM node (an attribute mutation many AT/browser pairs never
+      // announce) instead of mounting a new one.
+      expect(alertNode).not.toBe(hintNode);
+    });
   });
 
   describe("disabled state", () => {
