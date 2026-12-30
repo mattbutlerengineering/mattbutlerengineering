@@ -192,6 +192,38 @@ describe("installHistoryScrollRestoration", () => {
     };
   }
 
+  it("still restores when the route takes longer than the timeout to render", async () => {
+    vi.useFakeTimers();
+    try {
+      startPendingRestore();
+      await vi.advanceTimersByTimeAsync(6000);
+      // Clamping to the skeleton here would strand the visitor at 554.
+      expect(scrollTo).not.toHaveBeenCalled();
+
+      setScrollHeight(5000);
+      document.querySelector("[data-route-fallback]")?.remove();
+      await vi.advanceTimersByTimeAsync(20);
+      expect(scrollY).toBe(700);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("clamps once the route has rendered and stayed too short for the timeout", async () => {
+    vi.useFakeTimers();
+    try {
+      startPendingRestore();
+      await vi.advanceTimersByTimeAsync(6000);
+      document.querySelector("[data-route-fallback]")?.remove();
+      await vi.advanceTimersByTimeAsync(4000);
+      expect(scrollTo).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(1100);
+      expect(scrollY).toBe(554);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it.each(["wheel", "touchstart", "keydown", "pointerdown"])(
     "does not restore after a %s while the page is still short",
     async (input) => {

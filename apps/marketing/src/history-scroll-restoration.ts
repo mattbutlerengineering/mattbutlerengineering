@@ -98,13 +98,12 @@ function maxScroll(): number {
   return Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
 }
 
-function pageCanHold(top: number): boolean {
+function destinationRendered(): boolean {
   // On `popstate` the URL has changed but the page being left is still on
   // screen, and it may be tall enough to take the offset by itself.
   const rendered = document.querySelector(RENDERED_PATH_SELECTOR);
   if (rendered?.getAttribute("data-rendered-path") !== window.location.pathname) return false;
-  if (document.querySelector(ROUTE_FALLBACK_SELECTOR)) return false;
-  return maxScroll() + 1 >= top;
+  return document.querySelector(ROUTE_FALLBACK_SELECTOR) === null;
 }
 
 function applyOffset(top: number): void {
@@ -168,31 +167,43 @@ export function installHistoryScrollRestoration(): () => void {
 
     const startedId = entryId();
     restoring = true;
-    const started = Date.now();
+    // Set when the destination first renders. A slow route chunk must not use
+    // up the timeout: clamping to its skeleton loses the offset for good. Until
+    // then only the observer wakes this, and user input or a navigation cancels.
+    let renderedAt: number | null = null;
+    const finish = (top: number) => {
+      applyOffset(top);
+      restoring = false;
+      stopWaiting();
+    };
     const attempt = () => {
       if (cancelled || !restoring) return;
       if (entryId() !== startedId) {
         cancelRestore();
         return;
       }
-      if (pageCanHold(stored)) {
-        applyOffset(stored);
-        restoring = false;
-        stopWaiting();
-        return;
+      if (!destinationRendered()) return;
+      if (renderedAt === null) {
+        renderedAt = Date.now();
+        // Backstop for a hidden tab, where animation frames do not run.
+        timeout = window.setTimeout(attempt, RESTORE_TIMEOUT_MS);
       }
-      if (Date.now() - started >= RESTORE_TIMEOUT_MS) {
-        applyOffset(Math.min(stored, maxScroll()));
-        restoring = false;
-        stopWaiting();
-        return;
+      if (maxScroll() + 1 >= stored) {
+        finish(stored);
+      } else if (Date.now() - renderedAt >= RESTORE_TIMEOUT_MS) {
+        finish(Math.min(stored, maxScroll()));
+      } else {
+        cancelAnimationFrame(frame);
+        frame = requestAnimationFrame(attempt);
       }
-      frame = requestAnimationFrame(attempt);
     };
 
     observer = new MutationObserver(attempt);
-    observer.observe(document.documentElement, { childList: true, subtree: true });
-    timeout = window.setTimeout(attempt, RESTORE_TIMEOUT_MS);
+    observer.observe(document.documentElement, {
+      childList: true,
+      subtree: true,
+      attributeFilter: ["data-rendered-path"],
+    });
     attempt();
   };
 
