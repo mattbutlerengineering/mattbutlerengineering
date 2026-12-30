@@ -1375,6 +1375,13 @@ export async function mockApi(page: Page, options?: MockApiOptions): Promise<Sse
       .sort((a, b) => (a.position as number) - (b.position as number));
   }
 
+  /** What the list endpoint returns: called parties stay on it until seated or removed. */
+  function activeEntries(): Array<Record<string, unknown>> {
+    return waitlistEntries
+      .filter((e) => e.status === "waiting" || e.status === "notified")
+      .sort((a, b) => (a.position as number) - (b.position as number));
+  }
+
   function buildWaitlistEntry(body: Record<string, unknown>): Record<string, unknown> {
     const now = clock.iso();
     return {
@@ -1458,7 +1465,7 @@ export async function mockApi(page: Page, options?: MockApiOptions): Promise<Sse
     })
   );
 
-  route("**/api/v1/waitlist?*", (route) => jsonOk(route, waitingEntries()));
+  route("**/api/v1/waitlist?*", (route) => jsonOk(route, activeEntries()));
   route("**/api/v1/waitlist", (route) => {
     let body: Record<string, unknown> = {};
     try {

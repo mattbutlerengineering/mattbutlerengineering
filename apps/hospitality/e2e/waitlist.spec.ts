@@ -78,13 +78,19 @@ test.describe("Hospitality waitlist [6/6]: add -> list -> seat", () => {
     await expect(entryCard(mockedPage, "Dana Ortiz")).toHaveCount(0);
     await expect(mockedPage.getByRole("heading", { level: 1, name: "Waitlist" })).toBeFocused();
 
-    // Notify the first entry: the list is status "waiting" only (the service's listWaiting, the
-    // mock alike), so the notified party leaves it and focus goes to the next entry's card.
+    // Notify the first entry: its row stays, without a queue number, and keeps focus.
     await entryCard(mockedPage, "Priya Shah")
       .getByRole("button", { name: "Notify", exact: true })
       .click();
     await expect(spoken(mockedPage, "Notified Priya Shah.")).toHaveCount(1, { timeout: 1000 });
-    await expect(entryCard(mockedPage, "Priya Shah")).toHaveCount(0);
+    const called = entryCard(mockedPage, "Priya Shah");
+    await expect(called.getByText("Notified", { exact: true })).toBeVisible();
+    await expect(called.getByText(/^#\d+$/)).toHaveCount(0);
+    await expect(called).toBeFocused();
+
+    // Remove them: the row leaves, so focus goes to the next entry's card.
+    await called.getByRole("button", { name: "Cancel", exact: true }).click();
+    await expect(called).toHaveCount(0);
     await expect(entryCard(mockedPage, "Marcus Lee")).toBeFocused();
 
     // Seat the survivor — a table is auto-selected (smallest AVAILABLE table that fits a party
