@@ -2878,12 +2878,17 @@
       "briefingOverview": "Summary before doors open"
     },
     "starterLive": {
-      "tonight": "{{covers}} covers across {{count}} bookings tonight",
-      "waitlist": "{{count}} active waitlist entries",
-      "vips": "{{count}} VIP arrivals on tonight's book",
+      "tonight_one": "{{covers}} covers across {{count}} booking tonight",
+      "tonight_other": "{{covers}} covers across {{count}} bookings tonight",
+      "waitlist_one": "{{count}} active waitlist entry",
+      "waitlist_other": "{{count}} active waitlist entries",
+      "vips_one": "{{count}} VIP arrival on tonight's book",
+      "vips_other": "{{count}} VIP arrivals on tonight's book",
       "tables": "{{tables}} active tables · {{seats}} total seats",
-      "eightySixed": "{{count}} items marked 86'd",
-      "overbooking": "{{count}} overbooking alerts to review"
+      "eightySixed_one": "{{count}} item marked 86'd",
+      "eightySixed_other": "{{count}} items marked 86'd",
+      "overbooking_one": "{{count}} overbooking alert to review",
+      "overbooking_other": "{{count}} overbooking alerts to review"
     },
     "context": {
       "pages": {
@@ -6943,7 +6948,8 @@
       "compare": "Compare services",
       "duplicate": "Duplicate",
       "delete": "Delete",
-      "deleteBlocked": "In use by {{count}} date exception(s)",
+      "deleteBlocked_one": "In use by {{count}} date exception",
+      "deleteBlocked_other": "In use by {{count}} date exceptions",
       "applyToDates": "Apply to dates…",
       "edit": "Edit",
       "closed": "Closed",
@@ -7002,7 +7008,8 @@
       "targetChannel": "Booking channel",
       "targetSection": "Section",
       "targetTable": "Specific tables",
-      "sectionCount": "{{count}} tables",
+      "sectionCount_one": "{{count}} table",
+      "sectionCount_other": "{{count}} tables",
       "startsOn": "Starts on",
       "endsOn": "Ends on",
       "untilReopen": "Until I reopen",
@@ -7090,9 +7097,12 @@
       "modeLabel": "Venue mode",
       "savedToast": "Time-upgrade mode set to {{mode}}",
       "pausedToast": "Time-upgrade moves paused",
-      "activeAuthorizations": "{{count}} active opt-ins",
-      "pendingNotifications": "{{count}} notices pending",
-      "failedNotifications": "{{count}} notices failed",
+      "activeAuthorizations_one": "{{count}} active opt-in",
+      "activeAuthorizations_other": "{{count}} active opt-ins",
+      "pendingNotifications_one": "{{count}} notice pending",
+      "pendingNotifications_other": "{{count}} notices pending",
+      "failedNotifications_one": "{{count}} notice failed",
+      "failedNotifications_other": "{{count}} notices failed",
       "readOnlyHint": "Only a Manager can change time-upgrade mode for this venue.",
       "pauseGuarantee": "Pausing stops queued and new moves immediately. Confirmed reservations, guest withdrawals, and pending delivery follow-up continue normally."
     },
@@ -7128,7 +7138,16 @@
       "modifiedAfterUpgrade": "Edited after move",
       "deliveryFailure": "Delivery failed after {{attempts}} attempts ({{error}}).",
       "unknownError": "unknown error",
-      "viewReservation": "Open reservation"
+      "viewReservation": "Open reservation",
+      "viewReservationFor": "Open reservation for {{guest}}"
+    },
+    "expiredReasons": {
+      "cancelled": "booking cancelled",
+      "manual_edit": "staff changed the booking",
+      "seated": "guest was seated",
+      "cutoff": "too close to the booking",
+      "completed": "visit finished",
+      "no_show": "guest didn't show"
     },
     "details": {
       "heading": "Time upgrade history",

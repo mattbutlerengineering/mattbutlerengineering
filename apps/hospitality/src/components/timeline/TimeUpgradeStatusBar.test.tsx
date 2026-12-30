@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type * as Rialto from "@mattbutlerengineering/rialto";
@@ -63,6 +63,10 @@ function renderBar(venueId: string | null = "v-1") {
       <TimeUpgradeStatusBar
         venueId={venueId}
         date="2026-07-10"
+        reservations={[
+          { id: "res-1", guestName: "Dana Reyes" } as never,
+          { id: "res-2", guestName: "Ana Ruiz" } as never,
+        ]}
         tables={[{ id: "tbl-orig", name: "T1" } as never, { id: "tbl-early", name: "T2" } as never]}
         onSelectReservation={vi.fn()}
       />
@@ -126,6 +130,7 @@ describe("TimeUpgradeStatusBar (#13124)", () => {
           venueId="v-2"
           date="2026-07-10"
           tables={[]}
+          reservations={[]}
           onSelectReservation={vi.fn()}
         />
       </QueryClientProvider>
@@ -157,5 +162,50 @@ describe("TimeUpgradeStatusBar (#13124)", () => {
 
     await user.click(screen.getByTestId("time-upgrade-changes-trigger"));
     expect(screen.getByText("No time-upgrade changes")).toBeInTheDocument();
+  });
+
+  it("names each guest, and says why an opt-in ended in words (#15090)", async () => {
+    const user = userEvent.setup();
+    const change = (id: number, overrides: Record<string, unknown>) => ({
+      authorizationId: `auth-${id}`,
+      reservationId: `res-${id}`,
+      originalStartTime: "2026-07-10T23:00:00.000Z",
+      currentStartTime: "2026-07-10T23:00:00.000Z",
+      targetStartTime: "2026-07-10T22:00:00.000Z",
+      originalTableId: null,
+      currentTableId: "tbl-early",
+      partySize: 4,
+      status: "EXPIRED",
+      reason: "time_upgrade_expired",
+      consistent: true,
+      notification: null,
+      ...overrides,
+    });
+    mocks.changes = [
+      change(1, { detailReason: "manual_edit" }),
+      change(2, {
+        status: "WITHDRAWN",
+        reason: "time_upgrade_withdrawn",
+        detailReason: "Guest called",
+      }),
+    ];
+    renderBar();
+    await user.click(screen.getByTestId("time-upgrade-changes-trigger"));
+
+    const drawer = screen.getByRole("dialog");
+    expect(within(drawer).getByText("Dana Reyes")).toBeInTheDocument();
+    expect(within(drawer).getByText("Ana Ruiz")).toBeInTheDocument();
+    expect(drawer).toHaveTextContent("Reason: staff changed the booking");
+    expect(drawer).toHaveTextContent("Reason: Guest called");
+    expect(drawer).not.toHaveTextContent("manual_edit");
+    expect(
+      within(drawer).getByRole("button", { name: "Open reservation for Dana Reyes" })
+    ).toBeInTheDocument();
+  });
+
+  it("counts a single failed notice as one (#15090)", () => {
+    mocks.settings = { ...mocks.settings!, failedNotifications: 1 };
+    renderBar();
+    expect(screen.getByText("1 notice failed")).toBeInTheDocument();
   });
 });

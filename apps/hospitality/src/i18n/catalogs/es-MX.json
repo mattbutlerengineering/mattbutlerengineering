@@ -2931,12 +2931,22 @@
       "briefingOverview": "Resumen antes de abrir puertas"
     },
     "starterLive": {
-      "tonight": "{{covers}} cubiertos en {{count}} reservas hoy",
-      "waitlist": "{{count}} grupos activos en espera",
-      "vips": "{{count}} llegadas VIP para hoy",
+      "tonight_one": "{{covers}} cubiertos en {{count}} reserva hoy",
+      "tonight_many": "{{covers}} cubiertos en {{count}} reservas hoy",
+      "tonight_other": "{{covers}} cubiertos en {{count}} reservas hoy",
+      "waitlist_one": "{{count}} grupo activo en espera",
+      "waitlist_many": "{{count}} grupos activos en espera",
+      "waitlist_other": "{{count}} grupos activos en espera",
+      "vips_one": "{{count}} llegada VIP para hoy",
+      "vips_many": "{{count}} llegadas VIP para hoy",
+      "vips_other": "{{count}} llegadas VIP para hoy",
       "tables": "{{tables}} mesas activas · {{seats}} asientos",
-      "eightySixed": "{{count}} platillos marcados agotados",
-      "overbooking": "{{count}} alertas de sobreventa por revisar"
+      "eightySixed_one": "{{count}} platillo marcado agotado",
+      "eightySixed_many": "{{count}} platillos marcados agotados",
+      "eightySixed_other": "{{count}} platillos marcados agotados",
+      "overbooking_one": "{{count}} alerta de sobreventa por revisar",
+      "overbooking_many": "{{count}} alertas de sobreventa por revisar",
+      "overbooking_other": "{{count}} alertas de sobreventa por revisar"
     },
     "context": {
       "pages": {
@@ -7090,7 +7100,9 @@
       "compare": "Comparar servicios",
       "duplicate": "Duplicar",
       "delete": "Eliminar",
-      "deleteBlocked": "En uso por {{count}} excepción(es)",
+      "deleteBlocked_one": "En uso por {{count}} excepción",
+      "deleteBlocked_many": "En uso por {{count}} excepciones",
+      "deleteBlocked_other": "En uso por {{count}} excepciones",
       "applyToDates": "Aplicar a fechas…",
       "edit": "Editar",
       "closed": "Cerrado",
@@ -7149,7 +7161,9 @@
       "targetChannel": "Canal de reserva",
       "targetSection": "Sección",
       "targetTable": "Mesas específicas",
-      "sectionCount": "{{count}} mesas",
+      "sectionCount_one": "{{count}} mesa",
+      "sectionCount_many": "{{count}} mesas",
+      "sectionCount_other": "{{count}} mesas",
       "startsOn": "Inicia el",
       "endsOn": "Termina el",
       "untilReopen": "Hasta reabrir",
@@ -7237,9 +7251,15 @@
       "modeLabel": "Modo del restaurante",
       "savedToast": "Modo de mejoras de horario: {{mode}}",
       "pausedToast": "Cambios de horario pausados",
-      "activeAuthorizations": "{{count}} autorizaciones activas",
-      "pendingNotifications": "{{count}} avisos pendientes",
-      "failedNotifications": "{{count}} avisos fallidos",
+      "activeAuthorizations_one": "{{count}} autorización activa",
+      "activeAuthorizations_many": "{{count}} autorizaciones activas",
+      "activeAuthorizations_other": "{{count}} autorizaciones activas",
+      "pendingNotifications_one": "{{count}} aviso pendiente",
+      "pendingNotifications_many": "{{count}} avisos pendientes",
+      "pendingNotifications_other": "{{count}} avisos pendientes",
+      "failedNotifications_one": "{{count}} aviso fallido",
+      "failedNotifications_many": "{{count}} avisos fallidos",
+      "failedNotifications_other": "{{count}} avisos fallidos",
       "readOnlyHint": "Solo un Gerente puede cambiar el modo de mejoras de horario.",
       "pauseGuarantee": "Pausar detiene cambios nuevos y en cola. Las reservaciones confirmadas, retiros de comensales y avisos pendientes siguen funcionando."
     },
@@ -7277,7 +7297,16 @@
       "modifiedAfterUpgrade": "Editada después",
       "deliveryFailure": "Falló la entrega tras {{attempts}} intentos ({{error}}).",
       "unknownError": "error desconocido",
-      "viewReservation": "Abrir reservación"
+      "viewReservation": "Abrir reservación",
+      "viewReservationFor": "Abrir reservación de {{guest}}"
+    },
+    "expiredReasons": {
+      "cancelled": "reservación cancelada",
+      "manual_edit": "el personal cambió la reservación",
+      "seated": "el cliente ya está en su mesa",
+      "cutoff": "muy cerca de la hora de la reservación",
+      "completed": "la visita terminó",
+      "no_show": "el cliente no llegó"
     },
     "details": {
       "heading": "Historial de mejora de horario",
