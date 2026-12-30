@@ -441,6 +441,33 @@ test.describe("scroll position on navigation", () => {
     expect(Math.abs((await page.evaluate(() => window.scrollY)) - offset)).toBeLessThan(2);
   });
 
+  test("a wheel during a metrics reload keeps the visitor's own offset", async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto("/metrics");
+    await expect(page.getByRole("heading", { name: "Current Level" })).toBeVisible();
+    const offset = await scrollTo(page, 700);
+    expect(offset).toBeGreaterThan(650);
+
+    const metricsFetchDelayMs = 3500;
+    await page.route("**/metrics.json", async (route) => {
+      await new Promise((resolve) => setTimeout(resolve, metricsFetchDelayMs));
+      await route.continue();
+    });
+    await page.reload();
+    await expect(page.getByRole("heading", { name: "Quality Metrics", level: 1 })).toBeVisible();
+    await page.mouse.wheel(0, 120);
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(80);
+    const wheeled = await page.evaluate(() => window.scrollY);
+
+    await expect(page.getByRole("heading", { name: "Current Level" })).toBeVisible();
+    const afterLoad = await page.evaluate(() => window.scrollY);
+    // Content replacing the spinner can shift the offset a few pixels. The
+    // failure this locks is a jump back to the pre-reload 700.
+    expect(afterLoad).toBeGreaterThan(80);
+    expect(afterLoad).toBeLessThan(400);
+    expect(Math.abs(afterLoad - wheeled)).toBeLessThan(40);
+  });
+
   test("engineering menu document loads open at the top", async ({ page }) => {
     // GlobalNav and the footer use full <a href> loads, not React Router
     // <Link>. A new document already starts at the top; this locks that.

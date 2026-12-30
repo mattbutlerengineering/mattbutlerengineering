@@ -79,11 +79,14 @@ function applyOffset(top: number): void {
  * Returns a disposer for tests and for `mountApp` unmount.
  */
 export function installHistoryScrollRestoration(): () => void {
+  const previousRestoration =
+    "scrollRestoration" in history ? history.scrollRestoration : undefined;
   if ("scrollRestoration" in history) {
     history.scrollRestoration = "manual";
   }
 
   let restoring = false;
+  let userTookOver = false;
   const save = () => {
     // A Back reload starts at the top while the destination is still short.
     // Saving that clamp would replace the offset this visit has to restore.
@@ -108,14 +111,30 @@ export function installHistoryScrollRestoration(): () => void {
     timeout = 0;
   };
 
+  const cancelRestore = () => {
+    if (!restoring) return;
+    restoring = false;
+    stopWaiting();
+  };
+
+  const onUserInput = () => {
+    userTookOver = true;
+    cancelRestore();
+  };
+
   const restoreStoredOffset = () => {
     const stored = readMap()[entryId()];
     if (stored === undefined || stored <= 0) return;
 
+    const startedId = entryId();
     restoring = true;
     const started = Date.now();
     const attempt = () => {
-      if (cancelled) return;
+      if (cancelled || !restoring) return;
+      if (entryId() !== startedId) {
+        cancelRestore();
+        return;
+      }
       if (pageCanHold(stored)) {
         applyOffset(stored);
         restoring = false;
@@ -138,8 +157,8 @@ export function installHistoryScrollRestoration(): () => void {
   };
 
   const restoreIfNeeded = (persisted: boolean) => {
-    stopWaiting();
-    if (persisted || cancelled) return;
+    cancelRestore();
+    if (persisted || cancelled || userTookOver) return;
     const type = navigationType();
     if (type !== "back_forward" && type !== "reload") return;
     restoreStoredOffset();
@@ -153,22 +172,37 @@ export function installHistoryScrollRestoration(): () => void {
     // Back, which is a client-side POP. `scrollRestoration = "manual"` stops
     // the browser restoring that offset, and `useScrollToTop` has an empty
     // in-memory map after the reload, so reapply the session offset here.
-    stopWaiting();
-    if (cancelled || window.location.hash.length > 0) return;
+    // Hash entries are included: manual restoration also disables the
+    // browser's own Back onto `#main-content`.
+    cancelRestore();
+    userTookOver = false;
+    if (cancelled) return;
     restoreStoredOffset();
   };
   window.addEventListener("pageshow", onPageShow);
   window.addEventListener("popstate", onPopState);
+  window.addEventListener("wheel", onUserInput, { passive: true });
+  window.addEventListener("touchstart", onUserInput, { passive: true });
+  window.addEventListener("keydown", onUserInput);
+  window.addEventListener("pointerdown", onUserInput);
 
   restoreIfNeeded(false);
 
   return () => {
     cancelled = true;
     stopWaiting();
+    restoring = false;
+    if (previousRestoration !== undefined) {
+      history.scrollRestoration = previousRestoration;
+    }
     window.removeEventListener("scroll", save);
     window.removeEventListener("click", save, true);
     window.removeEventListener("pagehide", save);
     window.removeEventListener("pageshow", onPageShow);
     window.removeEventListener("popstate", onPopState);
+    window.removeEventListener("wheel", onUserInput);
+    window.removeEventListener("touchstart", onUserInput);
+    window.removeEventListener("keydown", onUserInput);
+    window.removeEventListener("pointerdown", onUserInput);
   };
 }

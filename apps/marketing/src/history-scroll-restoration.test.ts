@@ -111,6 +111,36 @@ describe("installHistoryScrollRestoration", () => {
     expect(scrollY).toBe(700);
   });
 
+  it("does not restore after the visitor scrolls while the page is still short", async () => {
+    setNavigationType("reload");
+    sessionStorage.setItem(HISTORY_SCROLL_STORAGE_KEY, JSON.stringify({ "0|/metrics": 700 }));
+    setScrollHeight(1354);
+    const fallback = document.createElement("div");
+    fallback.setAttribute("data-route-fallback", "");
+    document.body.append(fallback);
+    uninstall = installHistoryScrollRestoration();
+    expect(scrollTo).not.toHaveBeenCalled();
+
+    scrollY = 120;
+    window.dispatchEvent(new WheelEvent("wheel"));
+    fallback.remove();
+    setScrollHeight(5000);
+    await new Promise((resolve) => {
+      requestAnimationFrame(() => requestAnimationFrame(resolve));
+    });
+    expect(scrollTo).not.toHaveBeenCalled();
+    expect(scrollY).toBe(120);
+  });
+
+  it("restores the previous scrollRestoration value on uninstall", () => {
+    setNavigationType("navigate");
+    uninstall = installHistoryScrollRestoration();
+    expect(history.scrollRestoration).toBe("manual");
+    uninstall();
+    uninstall = undefined;
+    expect(history.scrollRestoration).toBe("auto");
+  });
+
   it("does not restore a bfcache pageshow, which already kept the offset", () => {
     setNavigationType("back_forward");
     sessionStorage.setItem(HISTORY_SCROLL_STORAGE_KEY, JSON.stringify({ "0|/metrics": 700 }));
