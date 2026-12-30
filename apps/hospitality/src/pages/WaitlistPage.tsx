@@ -18,7 +18,7 @@ import {
   useToast,
 } from "@mattbutlerengineering/rialto";
 import { SLOT_ALERT_GUEST_EMAIL_MAX_LENGTH, isValidGuestPhone } from "@mbe/types";
-import type { Guest, Reservation, Table, WaitlistEntry } from "@mbe/types";
+import type { Guest, Reservation, Table, TableCombination, WaitlistEntry } from "@mbe/types";
 import { ApiClientError } from "@mbe/api-client";
 import { isValidGuestEmail } from "../components/booking-widget/guest-email.js";
 import { useVenue } from "../contexts/VenueContext.js";
@@ -29,6 +29,7 @@ import {
   useWaitlist,
 } from "../hooks/useWaitlist.js";
 import { useTables } from "../hooks/useTables.js";
+import { useTableCombinations } from "../hooks/useTableCombinations.js";
 import { useSeatWaitlistEntry } from "../hooks/useSeatWaitlistEntry.js";
 import { useNow } from "../hooks/useNow.js";
 import { usePausedTableIds } from "../hooks/usePausedTableIds.js";
@@ -48,7 +49,7 @@ import { applyClear, applyPick, type PrefillSnapshot } from "../components/crm/g
 import { useStatusMessage } from "../hooks/useStatusMessage.js";
 import { useFocusAfter } from "../hooks/useFocusAfter.js";
 import { describeApiError } from "../lib/describe-api-error.js";
-import { tablesThatFit } from "../utils/seating.js";
+import { placesThatFit, type SeatingPlace } from "../utils/seating.js";
 import { classifySmsFailure } from "../components/host-stand/useTextGuest.js";
 import { ChipBeside } from "../resource-identity/ChipBeside.js";
 import { identityOf } from "../resource-identity/registry.js";
@@ -56,6 +57,7 @@ import styles from "./WaitlistPage.module.css";
 
 const PARTY_SIZE_OPTIONS = [1, 2, 3, 4, 5, 6, 7, 8];
 const NO_TABLES: Table[] = [];
+const NO_COMBINATIONS: TableCombination[] = [];
 
 /** The recognised guest plus what the phone field held before prefill, so Clear can restore it. */
 interface RecognisedGuest {
@@ -323,6 +325,7 @@ function AddToWaitlistForm({
 function WaitlistRow({
   entry,
   tables,
+  combinations,
   pausedTableIds,
   venueId,
   onNotified,
@@ -334,6 +337,8 @@ function WaitlistRow({
   entry: WaitlistEntry;
   /** Undefined until the tables have loaded. */
   tables: Table[] | undefined;
+  /** Tables the venue lets staff join for one party. */
+  combinations: TableCombination[];
   /** Never preselected, still there to pick (#14413). */
   pausedTableIds: ReadonlySet<string>;
   venueId: string;
@@ -350,10 +355,11 @@ function WaitlistRow({
   const [failure, setFailure] = useState<ActionFailure | null>(null);
   const [isSeating, setIsSeating] = useState(false);
 
-  const availableTables = tablesThatFit(tables ?? NO_TABLES, entry.partySize);
-  const suggestedTableId = availableTables.find(({ id }) => !pausedTableIds.has(id))?.id ?? "";
-  const allPaused = availableTables.length > 0 && !suggestedTableId;
-  const [tableId, setTableId] = useState(suggestedTableId);
+  const places = placesThatFit(tables ?? NO_TABLES, combinations, entry.partySize);
+  const isPaused = (place: SeatingPlace) => place.tableIds.some((id) => pausedTableIds.has(id));
+  const suggestedPlaceId = places.find((place) => !isPaused(place))?.id ?? "";
+  const allPaused = places.length > 0 && !suggestedPlaceId;
+  const [placeId, setPlaceId] = useState(suggestedPlaceId);
   const [isHostPick, setIsHostPick] = useState(false);
 
   // useTables resolves asynchronously and independently of useWaitlist, so a
@@ -362,11 +368,11 @@ function WaitlistRow({
   // member already picked themselves. Render-time derivation (React's
   // "adjusting state when a prop changes" pattern) rather than a
   // useEffect+setState sync, which would cause an extra render pass.
-  const keepsTable =
-    availableTables.some((table) => table.id === tableId) &&
-    (isHostPick || !pausedTableIds.has(tableId));
-  if (!keepsTable && tableId !== suggestedTableId) {
-    setTableId(suggestedTableId);
+  const keepsPlace = places.some(
+    (place) => place.id === placeId && (isHostPick || !isPaused(place))
+  );
+  if (!keepsPlace && placeId !== suggestedPlaceId) {
+    setPlaceId(suggestedPlaceId);
     setIsHostPick(false);
   }
 
@@ -412,27 +418,27 @@ function WaitlistRow({
   };
 
   const handleSeat = async () => {
-    if (!tableId) {
+    const place = places.find(({ id }) => id === placeId);
+    if (!place) {
       setFailure({ detail: t("waitlist.row.selectTable") });
       return;
     }
     setFailure(null);
     setIsSeating(true);
-    const tableName =
-      availableTables.find((table) => table.id === tableId)?.name ?? t("waitlist.row.theTable");
     // The server marks the waitlist entry seated in the walk-in's own transaction (#9606), so
     // there is no second call that can fail and leave the party seated yet still waiting.
     const outcome = await seatEntry({
       entryId: entry.id,
       guestName: entry.guestName,
       partySize: entry.partySize,
-      tableId,
+      tableId: place.tableIds[0],
+      combinationId: place.combinationId,
       venueId,
     });
     // A second click while the first request runs sends nothing: leave the button disabled.
     if (outcome.kind === "in-flight") return;
     if (outcome.kind === "seated") {
-      onSeated(entry, outcome.reservation, tableName);
+      onSeated(entry, outcome.reservation, place.name);
       return;
     }
     if (outcome.kind === "already-seated") {
@@ -483,21 +489,18 @@ function WaitlistRow({
           </Badge>
         )}
         <div className={styles.actions}>
-          {availableTables.length > 0 ? (
+          {places.length > 0 ? (
             <Select
               label={t("waitlist.row.table")}
-              value={tableId}
+              value={placeId}
               onChange={(id) => {
-                setTableId(id);
+                setPlaceId(id);
                 setIsHostPick(true);
               }}
               disabled={isSeating}
-              options={availableTables.map((table) => ({
-                value: table.id,
-                label: t("waitlist.row.tableOption", {
-                  name: table.name,
-                  capacity: table.capacity,
-                }),
+              options={places.map(({ id, name, seats }) => ({
+                value: id,
+                label: t("waitlist.row.tableOption", { name, capacity: seats }),
               }))}
             />
           ) : (
@@ -507,7 +510,7 @@ function WaitlistRow({
               </Text>
             )
           )}
-          {allPaused && !tableId && (
+          {allPaused && !placeId && (
             <Text variant="caption" color="secondary">
               {t("waitlist.row.allPaused")}
             </Text>
@@ -518,7 +521,7 @@ function WaitlistRow({
             onClick={handleSeat}
             isLoading={isSeating}
             loadingText={t("waitlist.row.seating")}
-            disabled={!tableId}
+            disabled={!placeId}
           >
             {t("waitlist.row.seat")}
           </Button>
@@ -581,6 +584,11 @@ export function WaitlistPage() {
   } = useTables({
     venueId: selectedVenueId ?? undefined,
     enabled: !!selectedVenueId,
+  });
+
+  // A failed read only hides the joins; the tables still seat everyone else.
+  const { data: combinations = NO_COMBINATIONS } = useTableCombinations({
+    venueId: selectedVenueId,
   });
 
   const tonight = useStaffTonight(selectedVenueId);
@@ -741,6 +749,7 @@ export function WaitlistPage() {
                 key={entry.id}
                 entry={entry}
                 tables={tables}
+                combinations={combinations}
                 pausedTableIds={pausedTableIds}
                 venueId={selectedVenueId ?? ""}
                 onNotified={handleNotified}

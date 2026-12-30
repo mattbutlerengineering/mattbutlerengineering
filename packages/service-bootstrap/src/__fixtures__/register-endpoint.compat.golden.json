@@ -1939,6 +1939,7 @@
     "url": "/api/v1/reservations/walk-in",
     "request": {
       "body": [
+        "combinationId",
         "durationMinutes",
         "guestId",
         "guestName",
@@ -1952,7 +1953,7 @@
     },
     "configAbsent": true,
     "schemaHeadersAbsent": true,
-    "requestSha256": "7ad1d2517e9ebaa34b176920609b1cd16cfd1ef3fa77e526f4fa3f8b6b8e457d",
+    "requestSha256": "a900276559f0c179266eb85de4747a27f598272eaa4797c88b4705007f3e0c03",
     "responseSha256": "55f854edc3e8e1f2bd0cbf1db482cd63da0eb0f7047a1f63efb0d32af89c72c6"
   },
   "reservationsEndpoints.create": {

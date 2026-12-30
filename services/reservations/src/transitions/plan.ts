@@ -71,7 +71,7 @@ export type TransitionFact =
       kind: "created";
       door: "walk-in" | "staff-create";
       reservation: Reservation;
-      table?: Table;
+      tables?: readonly Table[];
     }
   | { kind: "attendance-confirmed"; reservation: Reservation }
   /** A venue closure cancelled the booking: guests hear through closure notices, not the cancel email. */
@@ -297,15 +297,9 @@ function planForFact(fact: TransitionFact, now: Date): PlannedEffect[] {
     case "created":
       return [
         live(reservationEvent("reservation:created", fact.reservation)),
-        ...(fact.door === "walk-in" && fact.table
-          ? [
-              live({
-                type: "table:updated",
-                venueId: fact.table.venueId ?? "",
-                data: fact.table,
-              }),
-            ]
-          : []),
+        ...(fact.tables ?? []).map((table) =>
+          live({ type: "table:updated", venueId: table.venueId ?? "", data: table })
+        ),
       ];
 
     case "attendance-confirmed":
