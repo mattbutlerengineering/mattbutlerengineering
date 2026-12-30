@@ -7,16 +7,17 @@ import {
   resolveModel,
 } from "@mbe/agent-core";
 import type { SessionEvent } from "@mbe/agent-core";
+import { positiveInteger, positiveNumber } from "../number-options.js";
 
 // ── Command ───────────────────────────────────────────────────────────────
 
 export const loopCommand = new Command("loop")
   .description("Run an agent directive in an autonomous loop (Ralph Wiggum pattern)")
   .argument("<directive>", "The task for the agent to complete")
-  .option("--max-loops <number>", "Maximum number of iterations", parseInt, 10)
+  .option("--max-loops <number>", "Maximum number of iterations", positiveInteger, 10)
   .option("--model <model>", "LLM model to use")
-  .option("--max-budget <usd>", "Maximum budget for the entire loop", "1.00")
-  .option("--max-turns <n>", "Maximum turns per iteration", parseInt, 50)
+  .option("--max-budget <usd>", "Maximum budget for the entire loop", positiveNumber, 1)
+  .option("--max-turns <n>", "Maximum turns per iteration", positiveInteger, 50)
   .option("-v, --verbose", "Show detailed agent events", false)
   .action(async (directive: string, options) => {
     let currentLoop = 1;
@@ -25,7 +26,7 @@ export const loopCommand = new Command("loop")
 
     // Resolve max budget
     const budgetConfig = resolveBudget(directive);
-    const maxBudgetUsd = options.maxBudget ? parseFloat(options.maxBudget) : budgetConfig.budgetUsd;
+    const maxBudgetUsd = options.maxBudget ?? budgetConfig.budgetUsd;
 
     console.log(`🚀 Starting Ralph Wiggum Loop: "${directive}"`);
     console.log(`Target: ${options.maxLoops} iterations, Max Budget: $${maxBudgetUsd}\n`);
