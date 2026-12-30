@@ -575,6 +575,7 @@ export const reservationService = {
           select: {
             status: true,
             guestId: true,
+            eventId: true,
             venueId: true,
             tableId: true,
             date: true,
@@ -617,7 +618,29 @@ export const reservationService = {
           });
           if (count === 0) return null;
 
-          if (data.status === "NO_SHOW" && existing.guestId) {
+          // A Big Table event is one dinner over several tables, so its guest is counted
+          // once (#15293). The row lock makes two tables closed together see each other.
+          let countsForGuest = true;
+          if (
+            existing.guestId &&
+            existing.eventId &&
+            (data.status === "NO_SHOW" || data.status === "COMPLETED")
+          ) {
+            await client.$queryRaw`SELECT id FROM guests WHERE id = ${existing.guestId} FOR UPDATE`;
+            const counted = await client.reservation.findFirst({
+              where: {
+                id: { not: id },
+                venueId: existing.venueId,
+                eventId: existing.eventId,
+                guestId: existing.guestId,
+                status: data.status,
+              },
+              select: { id: true },
+            });
+            countsForGuest = !counted;
+          }
+
+          if (data.status === "NO_SHOW" && existing.guestId && countsForGuest) {
             // Bump the guest's no-show counter (and thus risk score, which is
             // derived from it) in the SAME transaction as the status write
             // (#3231). A fire-and-forget write after commit could silently
@@ -626,7 +649,7 @@ export const reservationService = {
             await guestService.recordNoShow(existing.guestId, existing.startTime, client);
           }
 
-          if (data.status === "COMPLETED" && existing.guestId) {
+          if (data.status === "COMPLETED" && existing.guestId && countsForGuest) {
             // Count the visit in the SAME transaction as the status CAS. The
             // CAS (`count === 0` returns above) plus the state machine's
             // terminal COMPLETED state mean exactly one caller ever reaches
