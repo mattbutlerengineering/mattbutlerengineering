@@ -494,6 +494,12 @@ export async function recordNoShow(
         );
         depositWarning =
           "Deposit authorization could not be captured (it may have expired) — marked uncollectable.";
+      } else if (err instanceof DepositConcurrentUpdateError) {
+        logger.warn(
+          { err, reservationId: reservation.id, depositId: deposit.id },
+          "The deposit's refund is already being sent; the no-show can be retried"
+        );
+        return DEPOSIT_CONCURRENT_RETRY_RESULT;
       } else {
         logger.error(
           { err, reservationId: reservation.id, depositId: deposit.id },

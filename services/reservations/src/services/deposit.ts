@@ -133,7 +133,6 @@ const REFUND_SEND_WINDOW_MS = 5 * 60_000;
 /** Stripe turned the request down, so no money moved. Any other error leaves that open. */
 const REFUND_REFUSED_STRIPE_TYPES: ReadonlySet<string> = new Set([
   "StripeInvalidRequestError",
-  "StripeRateLimitError",
   "StripeAuthenticationError",
   "StripePermissionError",
 ]);

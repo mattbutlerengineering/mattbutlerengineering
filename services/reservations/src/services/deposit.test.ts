@@ -3212,6 +3212,11 @@ describe("DepositService", () => {
       ["unlocks it at once when Stripe clearly refuses", "StripeInvalidRequestError", 2],
       // The refund may have gone through, so nobody may count it as paid another way yet.
       ["keeps it locked when Stripe's answer is unclear", "StripeAPIError", 1],
+      [
+        "keeps it locked on a rate limit, which can follow a lost answer",
+        "StripeRateLimitError",
+        1,
+      ],
     ])("%s (#15153)", async (_case, stripeType, writes) => {
       mockDepositDb.findUnique.mockResolvedValue(
         makeDeposit({ ...applied, refundOwedCents: 5000 })
