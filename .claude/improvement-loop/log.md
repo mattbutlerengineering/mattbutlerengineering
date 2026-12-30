@@ -1385,3 +1385,17 @@ none this run (0 `agent-skip`).
 **Skill proposals:** not run — today is Tuesday, not the configured Friday extraction day
 **Fix-protocol PRs:** none opened — no regression surfaced this fire to root-cause or fix; no finding reached section 4 either.
 **Issues filed:** 0
+
+## 2026-12-30 — mbe-ui-quality
+
+- State: `state.mjs checkout` source `branch` (ui-quality/ledger, merged origin/main 69dd2d9c, no conflicts).
+- Routes: 39 due / 38 captured / 38 audited; 35 `unreachable:auth`, 1 `unreachable:build` (rialto-web `*`, no-fixture). All 3 app builds and captures green.
+- Judged: 38 routes, 0 unjudged, 0 dropped tells. 9 judged findings (all `agent-built/gray-card-border`: marketing `/`, `ai-health`, `metrics`, `shipped`, `shipped/:slug`, `work/chat-fills-forms`; hospitality `i/:token`, `p/:token`; rialto-web `examples/form`).
+- Mechanical findings: 0.
+- Calibration stamp: `failed` (claude-opus-5-5 / r3: agreement 0.4, 3 inversions vs pass 0.8/0). Rating pairs + record skipped; plan dropped all 9 agent-built findings (intended).
+- Rubric migration r1/r2 → r3: nothing rekeyed or retired.
+- Issues created 0 / reopened 0 / commented 0; seeds 0.
+- Fix PRs: none (no `fix_pr_candidate` actions).
+- P1 breaches escalated: 0 (0 open P1 issues).
+- Coverage before this fire: 100% (183/183).
+- Judge side-notes (not rubric tells, unfiled): rialto-web `demos/signup` cookie banner overlaps the form, text column collapses at 375px; rialto-web `examples/pricing-table` and `examples/reservations` full-page captures blank below the fold (capture timing or render); marketing `designs/:slug` capture renders the 404 page (fixture slug likely missing).
