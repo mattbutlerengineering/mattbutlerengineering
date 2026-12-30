@@ -89,13 +89,13 @@ describe("precheck lanes", () => {
     ]);
   });
 
-  it("--targeted-tests runs path-matched script pin tests plus affected packages instead of the full scripts suite", () => {
+  it("--targeted-tests runs path-matched script pin tests plus each affected package's related tests", () => {
     const lane = buildLanes(parseArgs(["--targeted-tests"])).find(
       (l) => l.name === "targeted-tests"
     );
     expect(lane).toBeDefined();
     expect(lane.cmd).toContain("node scripts/select-targeted-pin-tests.mjs --run");
-    expect(lane.cmd).toContain("--filter='...[origin/main]'");
+    expect(lane.cmd).toContain("node scripts/select-related-tests.mjs --run");
     expect(lane.cmd).not.toContain("pnpm --dir scripts test");
   });
 

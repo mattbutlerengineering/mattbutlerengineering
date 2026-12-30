@@ -64,7 +64,8 @@ Run it as one plain command: `node scripts/precheck.mjs [flags]` (same flags as 
 # Skip the knip lane (memory-heavy locally; a chained run was killed with exit 137 on 2026-10-25)
 /local-ci-precheck --skip-knip
 
-# Fast affected-only check + path-matched pin tests (~20–35s)
+# Fast affected-only check + path-matched pin tests + tests related to the change
+# (coverage floors are checked only for packages it runs in full; CI checks them all)
 node scripts/precheck.mjs --skip-install --affected --targeted-tests
 
 # Also run the tests CI runs (repo-wide pin tests + affected packages; ~5 min)

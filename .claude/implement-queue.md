@@ -187,7 +187,7 @@ node scripts/merge-guard.mjs check --pr <N> --sha <headRefOid>
 gh pr merge <N> --auto --squash --delete-branch --match-head-commit <headRefOid>
 ```
 
-**Post the § verdict comment, then guard, as its own Bash call (#10168, #11232):** exit 1 means `CI Gate` is not green on head, no `tier:*` label ([no tier hold](#no-tier-hold)), or an unreviewed non-fast-path agent PR. Do not merge; report `held — merge-guard: <reason>`.
+**Post the § verdict comment, then guard, as its own Bash call (#10168, #11232):** exit 1 means `CI Gate`, `Hospitality E2E` or `actionlint` is not green on head (still running: wait, ask again), no `tier:*` label ([no tier hold](#no-tier-hold)), or an unreviewed non-fast-path agent PR. Do not merge; report `held — merge-guard: <reason>`.
 
 `<headRefOid>` is the SHA the review passed (read before dispatching reviewers). If GitHub refuses a moved head, re-review; never drop the flag.
 

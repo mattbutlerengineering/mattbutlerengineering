@@ -135,7 +135,7 @@ jobs:
 
             if [ "$ACTION" = "enable" ]; then
               SHA=$(gh pr view "$pr" --json headRefOid -q .headRefOid)
-              if ! node scripts/merge-guard.mjs check --pr "$pr" --sha "$SHA"; then
+              if ! node scripts/merge-guard.mjs check --pr "$pr" --sha "$SHA" --arm-auto-merge; then
                 echo "Skipping #$pr: merge-guard refused"
                 continue
               fi
@@ -257,7 +257,7 @@ jobs:
           fi
 
           SHA=$(echo "$PR_JSON" | jq -r '.headRefOid')
-          if ! node scripts/merge-guard.mjs check --pr "$PR_NUMBER" --sha "$SHA"; then
+          if ! node scripts/merge-guard.mjs check --pr "$PR_NUMBER" --sha "$SHA" --arm-auto-merge; then
             echo "Skipping: merge-guard refused #$PR_NUMBER"
             exit 0
           fi

@@ -129,7 +129,7 @@ step on anything but a clean pass.
    gh pr merge <N> --auto --squash --delete-branch --match-head-commit <headRefOid>
    ```
 
-   Run the guard as its own Bash call first (#10168). Exit 1 means `CI Gate` is not green on the current head, no `tier:*` label is
+   Run the guard as its own Bash call first (#10168). Exit 1 means `CI Gate`, `Hospitality E2E` or `actionlint` is not green on the current head (still running: wait, ask again), no `tier:*` label is
    present, or an agent PR outside the fast path has no passing verdict (#11232):
    do not run the merge line; report `held — merge-guard: <reason>`.
 

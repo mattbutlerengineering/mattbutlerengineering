@@ -91,7 +91,7 @@ export function buildLanes(flags) {
   } else if (flags.has("--targeted-tests")) {
     lanes.push({
       name: "targeted-tests",
-      cmd: "s1=0; s2=0; node scripts/select-targeted-pin-tests.mjs --run || s1=$?; pnpm turbo test:coverage --concurrency=2 --filter='...[origin/main]' --filter='!@mbe/scripts' || s2=$?; exit $((s1 || s2))",
+      cmd: "s1=0; s2=0; node scripts/select-targeted-pin-tests.mjs --run || s1=$?; node scripts/select-related-tests.mjs --run || s2=$?; exit $((s1 || s2))",
     });
   }
   return lanes;
