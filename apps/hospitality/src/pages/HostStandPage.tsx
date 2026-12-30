@@ -121,7 +121,7 @@ function activeReservationForTable(
  * next arrivals docked beside it. Read-only in this piece.
  */
 export function HostStandPage() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { selectedVenueId, selectedVenue } = useVenue();
   // Floor plans are managers' pages, so a host is told whom to ask instead.
   const isHost = useIsHost();
@@ -595,9 +595,9 @@ export function HostStandPage() {
       suggestions.map((s) => ({
         tableId: s.tableId,
         rank: s.rank,
-        reason: formatSuggestionReason(t, s),
+        reason: formatSuggestionReason(t, s, i18n.language),
       })),
-    [suggestions, t]
+    [suggestions, t, i18n.language]
   );
 
   const suggestionHeading = activeParty
