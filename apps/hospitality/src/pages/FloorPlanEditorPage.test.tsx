@@ -512,6 +512,13 @@ beforeEach(async () => {
 
 describe("FloorPlanEditorPage", () => {
   describe("rehearsal mode (#7373)", () => {
+    it("explains in words when the plan can't be loaded (#15112)", async () => {
+      mockGetById.mockRejectedValue(new Error("GET /floor-plans/fp-1 failed"));
+      renderPage("fp-1", "?rehearsal=true");
+      expect(await screen.findByText(ERROR_COPY.unknown.detail)).toBeInTheDocument();
+      expect(screen.queryByText("GET /floor-plans/fp-1 failed")).toBeNull();
+    });
+
     it("shows the banner and a read-only canvas with no editing controls or API writes", async () => {
       mockGetById.mockResolvedValue({ ...FLOOR_PLAN, tables: [TABLE_A, TABLE_B] });
       renderPage("fp-1", "?rehearsal=true");
@@ -1342,6 +1349,75 @@ describe("FloorPlanEditorPage", () => {
 
       await waitFor(() => {
         expect(screen.getByText(ERROR_COPY.unknown.detail)).toBeDefined();
+      });
+    });
+
+    // Retry used to run the table save, which cleared the message and changed nothing (#15112).
+    describe("Retry repeats what failed (#15112)", () => {
+      const retry = async () => {
+        await screen.findByText(ERROR_COPY.unknown.detail);
+        fireEvent.click(screen.getByText("Retry"));
+      };
+      const messageGone = () =>
+        waitFor(() => expect(screen.queryByText(ERROR_COPY.unknown.detail)).toBeNull());
+
+      it("deletes the table", async () => {
+        mockGetById.mockResolvedValue({ ...FLOOR_PLAN, tables: [TABLE_A] });
+        mockTablesDelete
+          .mockRejectedValueOnce(new Error("Delete failed"))
+          .mockResolvedValue(undefined);
+        renderPage();
+
+        fireEvent.click(await screen.findByText("A1"));
+        fireEvent.click(await screen.findByText("Delete Table"));
+        const dialog = await screen.findByRole("dialog", { name: "Delete this table?" });
+        fireEvent.click(within(dialog).getByText("Delete"));
+
+        await retry();
+        await waitFor(() => expect(mockTablesDelete).toHaveBeenCalledTimes(2));
+        await messageGone();
+      });
+
+      it("activates the plan, and a success by hand clears the message too", async () => {
+        mockGetById.mockResolvedValue({ ...FLOOR_PLAN, isActive: false, tables: [] });
+        mockSetActive
+          .mockRejectedValueOnce(new Error("Activate failed"))
+          .mockRejectedValueOnce(new Error("Activate failed"))
+          .mockResolvedValue({ ...FLOOR_PLAN, isActive: true });
+        renderPage();
+
+        fireEvent.click(await screen.findByText("Set as Active"));
+        await retry();
+        await waitFor(() => expect(mockSetActive).toHaveBeenCalledTimes(2));
+
+        await screen.findByText(ERROR_COPY.unknown.detail);
+        fireEvent.click(screen.getByText("Set as Active"));
+        await waitFor(() => expect(mockSetActive).toHaveBeenCalledTimes(3));
+        await messageGone();
+      });
+
+      it("saves the plan's floor over the plan as it is now", async () => {
+        const walls = [{ id: "w1", x1: 0, y1: 0, x2: 100, y2: 0, thickness: 8 }];
+        mockGetById.mockResolvedValue({ ...FLOOR_PLAN });
+        mockUpdate.mockRejectedValueOnce(new Error("Plan floor save failed"));
+        const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+        renderPage("fp-1", "", queryClient);
+
+        fireEvent.click(await screen.findByText("Pick marble for room"));
+        await screen.findByText(ERROR_COPY.unknown.detail);
+
+        // A colleague adds a wall before Retry is pressed.
+        const layoutJson = { ...FLOOR_PLAN.layoutJson, walls };
+        mockGetById.mockResolvedValue({ ...FLOOR_PLAN, layoutJson });
+        mockUpdate.mockImplementation(async (_id, data) => ({ ...FLOOR_PLAN, ...data }));
+        await act(() => queryClient.invalidateQueries());
+
+        await retry();
+        await waitFor(() =>
+          expect(mockUpdate).toHaveBeenLastCalledWith("fp-1", {
+            layoutJson: { ...layoutJson, floorMaterial: "marble" },
+          })
+        );
       });
     });
 
