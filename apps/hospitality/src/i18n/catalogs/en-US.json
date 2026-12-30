@@ -1106,6 +1106,8 @@
       "cadence": "{{every}} · {{overdue}}",
       "sendWinBack": "Send win-back",
       "sendWinBackTo": "Send win-back to {{name}}",
+      "winBackSentOn": "Win-back sent {{date}}",
+      "winBackTried": "Win-back tried {{date}}, not confirmed",
       "autoWinBackLabel": "Auto win-back",
       "autoWinBackHint": "Automatically reach out to opted-in lapsing regulars with a direct booking link (respects opt-outs and 7-day cooldown).",
       "autoWinBackSaved": "Auto win-back updated"

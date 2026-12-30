@@ -1,6 +1,7 @@
 import { useTranslation } from "react-i18next";
 import { Alert, Button, Card, Divider, Text, Toggle } from "@mattbutlerengineering/rialto";
 import type { LapsingGuest } from "@mbe/types";
+import { useVenueFormat } from "../../hooks/useVenueFormat.js";
 import styles from "./LapsingGuestsWidget.module.css";
 
 interface LapsingGuestsWidgetProps {
@@ -11,6 +12,22 @@ interface LapsingGuestsWidgetProps {
   readonly autoWinBackSaving?: boolean;
   readonly autoWinBackError?: string | null;
   readonly onToggleAutoWinBack?: (enabled: boolean) => void;
+}
+
+/** When this guest was last sent a win-back. An unconfirmed attempt is newer than any confirmed send. */
+function LastWinBack({ guest }: { readonly guest: LapsingGuest }) {
+  const { t } = useTranslation();
+  const fmt = useVenueFormat();
+  const at = guest.winBackAttemptedAt ?? guest.lastWinBackAt;
+  if (!at) return null;
+  const date = fmt.formatInstant(at, { month: "short", day: "numeric", year: "numeric" });
+  return (
+    <Text className={styles.meta}>
+      {guest.winBackAttemptedAt
+        ? t("home.lapsing.winBackTried", { date })
+        : t("home.lapsing.winBackSentOn", { date })}
+    </Text>
+  );
 }
 
 export function LapsingGuestsWidget({
@@ -61,6 +78,7 @@ export function LapsingGuestsWidget({
                     overdue: t("home.lapsing.overdue", { count: Math.round(guest.daysOverdue) }),
                   })}
                 </Text>
+                <LastWinBack guest={guest} />
               </div>
               {guest.communicationPreference !== "transactional_only" && (
                 <Button

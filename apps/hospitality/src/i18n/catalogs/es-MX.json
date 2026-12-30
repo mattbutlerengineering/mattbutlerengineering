@@ -1132,6 +1132,8 @@
       "cadence": "{{every}} · {{overdue}}",
       "sendWinBack": "Enviar invitación para volver",
       "sendWinBackTo": "Enviar invitación para volver a {{name}}",
+      "winBackSentOn": "Invitación para volver enviada el {{date}}",
+      "winBackTried": "Invitación para volver intentada el {{date}}, sin confirmar",
       "autoWinBackLabel": "Reconquista automática",
       "autoWinBackHint": "Envía automáticamente un enlace directo de reserva a los habituales inactivos que aceptan mensajes (respeta bajas y un periodo de espera de 7 días).",
       "autoWinBackSaved": "Reconquista automática actualizada"
