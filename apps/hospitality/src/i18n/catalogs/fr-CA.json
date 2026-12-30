@@ -2734,16 +2734,14 @@
     "detailsTitle": "Détails de l'événement",
     "summaryTables": "Tables",
     "quoteTitle": "Votre devis",
-    "seatsTimesPrice_one": "{{count}} place × {{price}}",
-    "seatsTimesPrice_many": "{{count}} de places × {{price}}",
-    "seatsTimesPrice_other": "{{count}} places × {{price}}",
     "dueToday": "Dépôt à payer aujourd'hui",
     "dueTodayNote": "Débité à l'acceptation, pour retenir vos tables.",
     "acceptAndPay": "Accepter et payer {{amount}}",
     "acceptNoDeposit": "Accepter la proposition",
     "tablesAndMore_one": "{{names}} et {{count}} autre",
     "tablesAndMore_many": "{{names}} et {{count}} autres",
-    "tablesAndMore_other": "{{names}} et {{count}} autres"
+    "tablesAndMore_other": "{{names}} et {{count}} autres",
+    "pricePerHead": "Prix par convive"
   },
   "invite": {
     "documentTitle": "Vous êtes invité — Hospitality",

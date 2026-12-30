@@ -2680,14 +2680,13 @@
     "detailsTitle": "Event details",
     "summaryTables": "Tables",
     "quoteTitle": "Your quote",
-    "seatsTimesPrice_one": "{{count}} seat × {{price}}",
-    "seatsTimesPrice_other": "{{count}} seats × {{price}}",
     "dueToday": "Deposit due today",
     "dueTodayNote": "Charged when you accept, to hold your tables.",
     "acceptAndPay": "Accept & pay {{amount}}",
     "acceptNoDeposit": "Accept proposal",
     "tablesAndMore_one": "{{names}} and {{count}} more",
-    "tablesAndMore_other": "{{names}} and {{count}} more"
+    "tablesAndMore_other": "{{names}} and {{count}} more",
+    "pricePerHead": "Price per guest"
   },
   "invite": {
     "documentTitle": "You're invited — Hospitality",

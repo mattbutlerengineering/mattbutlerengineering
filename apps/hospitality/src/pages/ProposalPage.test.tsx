@@ -118,9 +118,9 @@ describe("ProposalPage", () => {
       await screen.findByRole("heading", { level: 1, name: "Your event at The Oak Table" })
     ).toBeInTheDocument();
     const quote = screen.getByRole("region", { name: "Your quote" });
-    // Seats × price per guest, worked out for the guest instead of left to arithmetic.
-    expect(quote).toHaveTextContent("16 seats × $90.00");
-    expect(quote).toHaveTextContent("$1,440.00");
+    expect(quote).toHaveTextContent("Price per guest$90.00");
+    // seatCount is table capacity, not the billed party size: never multiply it into a total.
+    expect(quote).not.toHaveTextContent("$1,440.00");
     expect(quote).toHaveTextContent("$1,500.00");
     expect(quote).toHaveTextContent("Deposit due today");
     expect(quote).toHaveTextContent("$500.00");
@@ -155,7 +155,6 @@ describe("ProposalPage", () => {
     expect(await screen.findByRole("button", { name: "Accept proposal" })).toBeInTheDocument();
     const quote = screen.getByRole("region", { name: "Your quote" });
     expect(quote).not.toHaveTextContent("Deposit due today");
-    expect(quote).not.toHaveTextContent("seats ×");
   });
 
   it("shows where the venue is, with directions, before and after the client accepts (#15172)", async () => {
@@ -281,18 +280,18 @@ describe("ProposalPage", () => {
     };
     mockFetch.mockImplementation(async () => json(200, { data: proposal }));
     renderPage();
-    expect(await screen.findByText("$1,440.00")).toBeDefined();
+    expect(await screen.findByText("$90.00")).toBeDefined();
     try {
       mockFetch.mockImplementation(async () =>
         json(200, { data: { ...proposal, pricePerHeadCents: 9500 } })
       );
       await comeBack();
-      expect(await screen.findByText("$1,520.00")).toBeDefined();
+      expect(await screen.findByText("$95.00")).toBeDefined();
 
       mockFetch.mockImplementation(async () => json(404, { title: "Not Found", status: 404 }));
       await comeBack();
       expect(await screen.findByText("Proposal not found")).toBeDefined();
-      expect(screen.queryByText("$1,520.00")).toBeNull();
+      expect(screen.queryByText("$95.00")).toBeNull();
       expect(screen.queryByRole("button", { name: /accept/i })).toBeNull();
       const reads = mockFetch.mock.calls.length;
       await comeBack();

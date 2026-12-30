@@ -303,12 +303,10 @@ function ProposalPageContent() {
                     </Heading>
                     <dl className={styles.terms}>
                       {data.pricePerHeadCents !== null ? (
+                        // Per guest only: seats are table capacity, not the party size the venue bills on.
                         <TermRow
-                          label={t("proposalPage.seatsTimesPrice", {
-                            count: data.seatCount,
-                            price: money(data.pricePerHeadCents),
-                          })}
-                          value={money(data.pricePerHeadCents * data.seatCount)}
+                          label={t("proposalPage.pricePerHead")}
+                          value={money(data.pricePerHeadCents)}
                         />
                       ) : null}
                       {data.minimumSpendCents !== null ? (
