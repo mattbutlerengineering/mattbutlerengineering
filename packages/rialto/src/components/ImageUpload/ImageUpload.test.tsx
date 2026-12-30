@@ -195,6 +195,24 @@ describe("ImageUpload", () => {
       const tile = screen.getByRole("button");
       expect(tile).toHaveAttribute("aria-describedby");
     });
+
+    // The !hasPreview branch announces its error via role="alert"; the
+    // hasPreview branch (replacing an existing image) must match, or a
+    // screen-reader user who already picked an image never hears a
+    // rejected-replacement error.
+    it("announces the error via an alert region when a preview is already shown", () => {
+      render(<ImageUpload value="blob:x" error="Too big" />);
+      expect(screen.getByRole("alert")).toHaveTextContent("Too big");
+    });
+
+    // Screen readers announce an alert when it is inserted, not when an
+    // existing node gains the role, so the hint's node must not be reused.
+    it("inserts a new alert when the error replaces a visible hint", () => {
+      const { rerender } = render(<ImageUpload value="blob:x" hint="PNG up to 2MB" />);
+      const hint = screen.getByText("PNG up to 2MB");
+      rerender(<ImageUpload value="blob:x" hint="PNG up to 2MB" error="Too big" />);
+      expect(screen.getByRole("alert")).not.toBe(hint);
+    });
   });
 
   describe("disabled state", () => {

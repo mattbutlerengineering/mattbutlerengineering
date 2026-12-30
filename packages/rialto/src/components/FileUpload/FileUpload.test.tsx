@@ -216,6 +216,11 @@ describe("FileUpload", () => {
     expect(text).toContain("PDF only");
   });
 
+  it("announces the error via an alert region", () => {
+    render(<FileUpload label="Files" error="Add at least one menu" />);
+    expect(screen.getByRole("alert")).toHaveTextContent("Add at least one menu");
+  });
+
   it("forwards its ref to the root element", () => {
     const ref = { current: null as HTMLDivElement | null };
     render(<FileUpload label="Files" ref={ref} />);
