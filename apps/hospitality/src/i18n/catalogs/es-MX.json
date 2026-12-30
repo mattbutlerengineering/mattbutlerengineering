@@ -2663,6 +2663,9 @@
     "copied": "Enlace copiado",
     "failedTitle": "Enlace de invitación no creado",
     "failed": "No pudimos crear tu enlace de invitación. Inténtalo de nuevo.",
+    "blockedTitle": "Tu enlace de invitación está listo",
+    "blocked": "Este navegador no permitió compartirlo. Copia el enlace de abajo y envíaselo a tus invitados.",
+    "linkLabel": "Enlace de invitación",
     "summary": "{{confirmed}} de {{total}} confirmados"
   },
   "groupRecognition": {
