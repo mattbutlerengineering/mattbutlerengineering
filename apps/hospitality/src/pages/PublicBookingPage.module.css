@@ -121,6 +121,7 @@
   align-items: center;
   min-block-size: 44px;
   color: var(--rialto-text-primary);
+  text-decoration: underline;
 }
 
 .menuLink {
