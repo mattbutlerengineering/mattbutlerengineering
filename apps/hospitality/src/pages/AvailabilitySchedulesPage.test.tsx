@@ -1,8 +1,9 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { RialtoProvider, ToastProvider } from "@mattbutlerengineering/rialto";
 import type { AvailabilityConfigV2State } from "@mbe/types";
+import { formatLocalTime } from "../utils/format.js";
 
 const saveMutate = vi.fn();
 const previewMutate = vi.fn();
@@ -41,7 +42,7 @@ vi.mock("../hooks/useVenueFormat.js", () => ({
     formatCalendarDate: (d: string) => d,
     formatInstant: (d: string) => d,
     formatTime: (d: string) => d,
-    formatLocalTime: (d: string) => d,
+    formatLocalTime: (hhmm: string) => formatLocalTime(hhmm, "en-US"),
     formatMoney: (c: number) => `$${(c / 100).toFixed(2)}`,
   }),
 }));
@@ -143,6 +144,15 @@ describe("AvailabilitySchedulesPage", () => {
     expect(screen.getByText("15 min")).toBeInTheDocument();
     expect(screen.queryByText(/precedence/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/dayHours/i)).not.toBeInTheDocument();
+  });
+
+  it("writes service hours the way the venue's language does, in both tables (#15098)", () => {
+    renderPage();
+    expect(screen.getByText("5:00 PM – 11:00 PM")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Compare services" }));
+    const compare = screen.getByTestId("compare-services-section");
+    expect(within(compare).getByText("5:00 PM – 11:00 PM")).toBeInTheDocument();
+    expect(within(compare).getByText("4:00 PM – 11:30 PM")).toBeInTheDocument();
   });
 
   it("disables Delete for alternate schedules referenced by a live DateException", () => {
@@ -362,7 +372,7 @@ describe("AvailabilitySchedulesPage", () => {
     });
     renderPage();
     fireEvent.click(screen.getAllByRole("button", { name: "Edit" })[0]!);
-    expect(screen.getByText("Fixed seating times: 17:30 and 20:00")).toBeInTheDocument();
+    expect(screen.getByText("Fixed seating times: 5:30 PM and 8:00 PM")).toBeInTheDocument();
     expect(screen.queryByLabelText("Interval (min)")).toBeNull();
     fireEvent.click(screen.getByRole("checkbox", { name: "Phone" }));
     fireEvent.click(screen.getByRole("button", { name: "Confirm" }));

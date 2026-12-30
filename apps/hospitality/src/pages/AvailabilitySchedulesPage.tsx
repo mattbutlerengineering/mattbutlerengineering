@@ -101,6 +101,11 @@ export function AvailabilitySchedulesPage() {
   const { t } = useTranslation();
   const scope = useAvailabilityScope();
   const format = useVenueFormat();
+  /** A narrow cell breaks at the dash, never between a time and its AM or PM. */
+  const clock = (minute: number) =>
+    format.formatLocalTime(toClock(minute)).replaceAll(" ", "\u00a0");
+  const hoursText = (row: { opensAt: number; closesAt: number }) =>
+    `${clock(row.opensAt)} – ${clock(row.closesAt)}`;
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const { toast } = useToast();
@@ -512,9 +517,7 @@ export function AvailabilitySchedulesPage() {
                         return (
                           <td key={row.weekday}>
                             {cell ? (
-                              <Text variant="caption">
-                                {toClock(cell.opensAt)}–{toClock(cell.closesAt)}
-                              </Text>
+                              <Text variant="caption">{hoursText(cell)}</Text>
                             ) : (
                               <Text variant="caption" color="secondary">
                                 {t("availabilityV2.schedules.closed")}
@@ -593,9 +596,7 @@ export function AvailabilitySchedulesPage() {
                               <div className={styles.dayCell}>
                                 {cell ? (
                                   <>
-                                    <Text variant="caption">
-                                      {toClock(cell.opensAt)}–{toClock(cell.closesAt)}
-                                    </Text>
+                                    <Text variant="caption">{hoursText(cell)}</Text>
                                     {cell.rules?.bufferMinutes ? (
                                       <Text variant="caption" color="secondary">
                                         {t("availabilityHub.serviceFields.minutes", {
