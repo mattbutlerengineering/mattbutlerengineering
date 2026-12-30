@@ -2256,6 +2256,7 @@
       "manageLink": "Manage or cancel request",
       "manage": {
         "documentTitle": "Manage Opening Request",
+        "venueDocumentTitle": "Manage Opening Request — {{venue}}",
         "loading": "Loading your request...",
         "invalidHeading": "Invalid or missing link",
         "invalidDescription": "This opening request link is missing, invalid, or no longer available. You can search for another time on the booking page.",

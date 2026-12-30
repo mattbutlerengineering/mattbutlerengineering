@@ -2305,6 +2305,7 @@
       "manageLink": "Administrar o cancelar solicitud",
       "manage": {
         "documentTitle": "Administrar solicitud de mesa",
+        "venueDocumentTitle": "Administrar solicitud de mesa — {{venue}}",
         "loading": "Cargando tu solicitud...",
         "invalidHeading": "Enlace inválido o faltante",
         "invalidDescription": "Este enlace de solicitud falta, no es válido o ya no está disponible. Puedes buscar otro horario en la página de reservaciones.",

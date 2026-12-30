@@ -295,8 +295,8 @@ export function SlotAlertManageView({
   return (
     <div className={styles.container}>
       <Card>
-        <Stack gap="md" className={styles.cardInset}>
-          <Heading level={1}>
+        <Stack gap="md">
+          <Heading level={1} size={3}>
             {claimOutcome?.kind === "already_claimed"
               ? t("bookingWidget.slotAlert.manage.alreadyClaimedTitle")
               : claimOutcome?.kind === "expired"

@@ -18,6 +18,7 @@ import { DEPOSITS_QUERY_KEY } from "./useDeposits.js";
 import { useApiClient } from "./useApiClient.js";
 import { compareTableNames } from "../utils/table-order.js";
 import { withQuotedFeeNote, type CancellationQuote } from "./useCancellationQuote.js";
+import { dayTotals } from "../utils/reservation-service-groups.js";
 
 /* ── Params ─────────────────────────────────────────── */
 
@@ -125,10 +126,8 @@ export function useTimelineData({ venueId, date }: UseTimelineDataParams): UseTi
   const stats = useMemo<TimelineStats>(() => {
     const confirmed = reservations.filter((r) => r.status === "CONFIRMED").length;
     const pending = reservations.filter((r) => r.status === "PENDING").length;
-    const totalCovers = reservations
-      .filter((r) => r.status !== "CANCELLED" && r.status !== "NO_SHOW")
-      .reduce((sum, r) => sum + r.partySize, 0);
-    return { confirmed, pending, totalCovers, total: reservations.length };
+    const { bookings, covers } = dayTotals(reservations);
+    return { confirmed, pending, totalCovers: covers, total: bookings };
   }, [reservations]);
 
   // Both queries settle before this resolves, so a Retry handler speaks about the whole grid.
