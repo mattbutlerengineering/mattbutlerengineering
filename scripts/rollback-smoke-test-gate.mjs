@@ -175,7 +175,7 @@ export function smokeTestsRanAndFailed(jobs) {
  * `GET /repos/{owner}/{repo}/actions/runs/{run_id}/jobs`.
  *
  * @param {{ name?: string, conclusion?: string|null, steps?: object[] }[]|undefined} currentJobs
- * @param {{ name?: string, conclusion?: string|null }[]|undefined} previousJobs
+ * @param {{ name?: string, conclusion?: string|null, steps?: object[] }[]|undefined} previousJobs
  * @returns {boolean}
  */
 export function isRegressionTransition(currentJobs, previousJobs) {
@@ -185,6 +185,9 @@ export function isRegressionTransition(currentJobs, previousJobs) {
     const previous = previousJobs.find((candidate) => candidate?.name === job?.name);
     // Absent from the previous run, or not demonstrably green there
     // (cancelled / skipped / null), is not proof this commit turned it red.
+    // Neither is a green run whose smoke tests were skipped because a newer
+    // deploy had replaced it (#15122): the breakage may date from that one.
+    if (findStep(previous?.steps, SMOKE_TEST_STEP_NAME)?.conclusion === "skipped") return false;
     return previous?.conclusion === "success";
   });
 }
