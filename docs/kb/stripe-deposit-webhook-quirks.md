@@ -1,7 +1,7 @@
 ---
 summary: Deposit auth fires amount_capturable_updated (not succeeded); unknown cancel reasons mark uncollectable; pending refund throws 500.
 sources: services/reservations/src/services/completed-visit-deposits.ts, services/reservations/src/services/deposit.ts, services/reservations/src/transitions/index.ts, services/reservations/src/routes/stripe-webhook.ts, services/reservations/src/services/deposit-state-machine.ts, services/reservations/src/services/hold-expiry.ts, services/reservations/src/services/deposit-hold-rls-policy.test.ts, services/reservations/src/services/stripe-amount.ts
-verified: dd5e1577ae27e15351d5d37f8ef3ead2ee3b7adf
+verified: d7ffdf4c02574cb4802913a13f052d28419e198f
 related: postgres-rls-owner-and-force
 ---
 
@@ -12,6 +12,7 @@ related: postgres-rls-owner-and-force
 - Deposits use `capture_method: "manual"`, so successful authorization fires `payment_intent.amount_capturable_updated` — not `payment_intent.succeeded` (which only fires on capture).
 - `stripe_payment_intent_id` is indexed, not unique. `withDepositVenueContext` (and `withSetupIntentVenueContext`) resolves via `SECURITY DEFINER` `app_resolve_venue_id`; zero or multiple matches return `null`, log a `warn`, and HTTP-200 no-op so Stripe does not retry forever.
 - `deposits` has no `venue_id` column. Its `deposit_isolation` RLS policy checks `reservation_id` and `hold_id` independently and requires at least one non-null — an OR across both would let one venue's row vouch for another venue's row.
+- A retried public confirm returns the first booking with `replayed: true` (#15066). It skips `onHoldConfirmed` and makes no Stripe call, so nothing that must happen on every confirm may depend on that callback.
 - `releaseExpiringHolds` returns only hold IDs whose Stripe cancel succeeded; holds whose cancel failed must not be deleted because a hold-backed deposit is visible to its venue only through its hold row.
 
 ## Amount units
