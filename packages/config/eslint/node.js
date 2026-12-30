@@ -163,22 +163,4 @@ export default [
       "mbe-local/no-fixed-sleep-in-integration-test": "error",
     },
   },
-  // problem-details.test.ts and users-edge-cases.test.ts set process.env.AUTH_AUTHORITY/
-  // AUTH_AUDIENCE in beforeAll with no afterAll cleanup — harmless under vitest's default
-  // per-file isolation, but it would leak into the next test file the moment isolate:false
-  // is set for this package (as it already is for services/reservations and services/agent).
-  // `files` here is deliberately broad ("**/*.test.ts", not a services/users/-prefixed
-  // path): this preset is consumed from each package's own eslint.config.js, which sets
-  // ESLint's basePath to that package's own directory, so a repo-relative prefix glob
-  // never matches there (confirmed empirically: it never fires under `pnpm lint` from
-  // inside a package, only under a flattened `eslint --rule` override that bypasses
-  // `files` scoping entirely). The rule scopes itself to services/users on the absolute
-  // context.filename instead, the same way no-fixed-sleep-in-integration-test above scopes
-  // on a filename suffix rather than a `files` glob.
-  {
-    files: ["**/*.test.ts"],
-    rules: {
-      "mbe-local/no-unrestored-env-mutation": "error",
-    },
-  },
 ];
