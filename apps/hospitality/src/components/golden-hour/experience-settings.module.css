@@ -1,0 +1,32 @@
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--rialto-space-md);
+}
+
+.experience {
+  display: flex;
+  flex-direction: column;
+  gap: var(--rialto-space-sm);
+  min-inline-size: 0;
+  margin: 0;
+  padding: var(--rialto-space-md);
+  border: 1px solid var(--rialto-border);
+  border-radius: var(--rialto-radius-soft);
+}
+
+.legend {
+  padding-inline: var(--rialto-space-xs);
+  font-weight: var(--rialto-weight-medium);
+}
+
+.fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr));
+  align-items: end;
+  gap: var(--rialto-space-md) var(--rialto-space-sm);
+}
+
+.wide {
+  grid-column: 1 / -1;
+}
