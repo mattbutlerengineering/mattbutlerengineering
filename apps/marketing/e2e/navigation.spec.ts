@@ -439,6 +439,42 @@ test.describe("scroll position on navigation", () => {
       .poll(() => page.evaluate(() => window.scrollY), { timeout: 5000 })
       .toBeGreaterThan(650);
     expect(Math.abs((await page.evaluate(() => window.scrollY)) - offset)).toBeLessThan(2);
+
+    await page.goForward();
+    await expect(page).toHaveURL(new RegExp(`${href}$`));
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+  });
+
+  test("Back to the first of two /shipped visits restores that visit's offset", async ({
+    page,
+  }) => {
+    // Each full header load restarts history state at `{ idx: 0 }`, so two
+    // /shipped entries share a path. The later visit starts at the top and
+    // must not replace the offset saved for the earlier one.
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto("/shipped");
+    await expect(page.getByRole("heading", { name: "Shipped by the factory" })).toBeVisible();
+    const offset = await scrollTo(page, 700);
+    expect(offset).toBeGreaterThan(650);
+
+    const nav = page.getByRole("navigation", { name: "Global navigation" });
+    await nav.getByRole("link", { name: "Home", exact: true }).click();
+    await expect(page.getByText("This site ships itself.")).toBeVisible();
+    await nav.getByRole("button", { name: "Engineering" }).click();
+    await nav.getByRole("link", { name: "Shipped", exact: true }).click();
+    await expect(page.getByRole("heading", { name: "Shipped by the factory" })).toBeVisible();
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+
+    await page.goBack();
+    await expect(page.getByText("This site ships itself.")).toBeVisible();
+    await page.goBack();
+    await expect(page).toHaveURL(/\/shipped$/);
+    await expect(page.getByRole("heading", { name: "Shipped by the factory" })).toBeVisible();
+    await expect
+      .poll(() => page.evaluate(() => window.scrollY), { timeout: 5000 })
+      .toBeGreaterThan(650);
+    expect(Math.abs((await page.evaluate(() => window.scrollY)) - offset)).toBeLessThan(2);
   });
 
   test("a wheel during a metrics reload keeps the visitor's own offset", async ({ page }) => {

@@ -1,8 +1,12 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import {
   installHistoryScrollRestoration,
+  HISTORY_SCROLL_ENTRY_KEY,
   HISTORY_SCROLL_STORAGE_KEY,
 } from "./history-scroll-restoration.js";
+
+const METRICS_ENTRY = "metrics-entry";
+const METRICS_SCROLL_KEY = `${METRICS_ENTRY}|/metrics`;
 
 // `vi.restoreAllMocks()` does not undo `Object.defineProperty`, so every
 // property these tests redefine is put back by hand.
@@ -53,7 +57,11 @@ describe("installHistoryScrollRestoration", () => {
       if (typeof target?.top === "number") scrollY = target.top;
     });
     setScrollHeight(2400);
-    history.replaceState({ idx: 0, key: "metrics" }, "", "/metrics");
+    history.replaceState(
+      { idx: 0, key: "metrics", [HISTORY_SCROLL_ENTRY_KEY]: METRICS_ENTRY },
+      "",
+      "/metrics"
+    );
     Object.defineProperty(history, "scrollRestoration", {
       configurable: true,
       writable: true,
@@ -75,7 +83,10 @@ describe("installHistoryScrollRestoration", () => {
 
   it("leaves a fresh navigation at the top", () => {
     setNavigationType("navigate");
-    sessionStorage.setItem(HISTORY_SCROLL_STORAGE_KEY, JSON.stringify({ "0|/metrics": 700 }));
+    sessionStorage.setItem(
+      HISTORY_SCROLL_STORAGE_KEY,
+      JSON.stringify({ [METRICS_SCROLL_KEY]: 700 })
+    );
     uninstall = installHistoryScrollRestoration();
     expect(history.scrollRestoration).toBe("manual");
     expect(scrollTo).not.toHaveBeenCalled();
@@ -104,7 +115,7 @@ describe("installHistoryScrollRestoration", () => {
     scrollY = 0;
     window.dispatchEvent(new Event("scroll"));
     expect(JSON.parse(sessionStorage.getItem(HISTORY_SCROLL_STORAGE_KEY) ?? "{}")).toEqual({
-      "0|/metrics": 700,
+      [METRICS_SCROLL_KEY]: 700,
     });
     setScrollHeight(5000);
     await vi.waitFor(() => {
@@ -115,7 +126,10 @@ describe("installHistoryScrollRestoration", () => {
 
   it("restores a saved offset on a client-side popstate after the document reloaded", async () => {
     setNavigationType("navigate");
-    sessionStorage.setItem(HISTORY_SCROLL_STORAGE_KEY, JSON.stringify({ "0|/metrics": 700 }));
+    sessionStorage.setItem(
+      HISTORY_SCROLL_STORAGE_KEY,
+      JSON.stringify({ [METRICS_SCROLL_KEY]: 700 })
+    );
     uninstall = installHistoryScrollRestoration();
     scrollTo.mockClear();
     scrollY = 0;
@@ -130,7 +144,10 @@ describe("installHistoryScrollRestoration", () => {
   /** A reload whose route fallback is still up, so the restore is pending. */
   function startPendingRestore(): () => Promise<void> {
     setNavigationType("reload");
-    sessionStorage.setItem(HISTORY_SCROLL_STORAGE_KEY, JSON.stringify({ "0|/metrics": 700 }));
+    sessionStorage.setItem(
+      HISTORY_SCROLL_STORAGE_KEY,
+      JSON.stringify({ [METRICS_SCROLL_KEY]: 700 })
+    );
     setScrollHeight(1354);
     const fallback = document.createElement("div");
     fallback.setAttribute("data-route-fallback", "");
@@ -161,7 +178,7 @@ describe("installHistoryScrollRestoration", () => {
 
   it("does not apply a pending offset to the page a client-side navigation opens", async () => {
     const finishLoading = startPendingRestore();
-    history.pushState({ idx: 1 }, "", "/shipped");
+    history.pushState({ idx: 1, [HISTORY_SCROLL_ENTRY_KEY]: "shipped-entry" }, "", "/shipped");
     await finishLoading();
     expect(scrollTo).not.toHaveBeenCalled();
   });
@@ -177,10 +194,70 @@ describe("installHistoryScrollRestoration", () => {
 
   it("does not restore a bfcache pageshow, which already kept the offset", () => {
     setNavigationType("back_forward");
-    sessionStorage.setItem(HISTORY_SCROLL_STORAGE_KEY, JSON.stringify({ "0|/metrics": 700 }));
+    sessionStorage.setItem(
+      HISTORY_SCROLL_STORAGE_KEY,
+      JSON.stringify({ [METRICS_SCROLL_KEY]: 700 })
+    );
     uninstall = installHistoryScrollRestoration();
     scrollTo.mockClear();
     window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true }));
     expect(scrollTo).not.toHaveBeenCalled();
+  });
+
+  it("scrolls a popstate back to the top when that entry was left at 0", async () => {
+    setNavigationType("navigate");
+    history.replaceState({ idx: 0 }, "", "/shipped");
+    uninstall = installHistoryScrollRestoration();
+    const shippedState = history.state;
+    scrollY = 0;
+    window.dispatchEvent(new Event("pagehide"));
+    history.pushState({ idx: 1, key: "story" }, "", "/shipped/story");
+    scrollY = 700;
+    window.dispatchEvent(new Event("scroll"));
+    scrollTo.mockClear();
+
+    history.replaceState(shippedState, "", "/shipped");
+    scrollY = 700;
+    window.dispatchEvent(new PopStateEvent("popstate"));
+    await vi.waitFor(() => {
+      expect(scrollTo).toHaveBeenCalledWith({ top: 0, left: 0, behavior: "instant" });
+    });
+    expect(scrollY).toBe(0);
+  });
+
+  it("keeps the first visit's offset when a later visit reloads the same path", async () => {
+    // Full `<a href>` loads restart React Router at `{ idx: 0 }` with no key.
+    // Two /shipped entries in one tab therefore share idx and path.
+    setNavigationType("navigate");
+    history.replaceState({ idx: 0 }, "", "/shipped");
+    uninstall = installHistoryScrollRestoration();
+    const firstState = history.state;
+    scrollY = 700;
+    window.dispatchEvent(new Event("scroll"));
+    window.dispatchEvent(new Event("pagehide"));
+    uninstall();
+
+    history.replaceState({ idx: 0 }, "", "/");
+    scrollY = 0;
+    uninstall = installHistoryScrollRestoration();
+    window.dispatchEvent(new Event("pagehide"));
+    uninstall();
+
+    history.replaceState({ idx: 0 }, "", "/shipped");
+    scrollY = 0;
+    uninstall = installHistoryScrollRestoration();
+    window.dispatchEvent(new Event("pagehide"));
+    uninstall();
+
+    history.replaceState(firstState, "", "/shipped");
+    scrollY = 0;
+    scrollTo.mockClear();
+    setScrollHeight(5000);
+    setNavigationType("back_forward");
+    uninstall = installHistoryScrollRestoration();
+    await vi.waitFor(() => {
+      expect(scrollTo).toHaveBeenCalledWith({ top: 700, left: 0, behavior: "instant" });
+    });
+    expect(scrollY).toBe(700);
   });
 });

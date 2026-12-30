@@ -10,15 +10,38 @@
 
 export const HISTORY_SCROLL_STORAGE_KEY = "mbe:marketing-scroll";
 
+/** Stamped onto `history.state` so two visits to the same path stay distinct. */
+export const HISTORY_SCROLL_ENTRY_KEY = "mbeScrollEntry";
+
 const RESTORE_TIMEOUT_MS = 5000;
 const ROUTE_FALLBACK_SELECTOR = "[data-route-fallback]";
 
 type ScrollMap = Record<string, number>;
 
+function historyState(): Record<string, unknown> {
+  const state = window.history.state as unknown;
+  if (state !== null && typeof state === "object" && !Array.isArray(state)) {
+    return { ...(state as Record<string, unknown>) };
+  }
+  return {};
+}
+
+/**
+ * Full `<a href>` loads restart the router at `{ idx: 0 }` with no key, so
+ * idx plus the path is shared by every later visit to that path. A token
+ * written onto this history entry survives Back, including a full reload.
+ */
+function ensureEntryToken(): string {
+  const state = historyState();
+  const existing = state[HISTORY_SCROLL_ENTRY_KEY];
+  if (typeof existing === "string" && existing.length > 0) return existing;
+  const token = crypto.randomUUID();
+  history.replaceState({ ...state, [HISTORY_SCROLL_ENTRY_KEY]: token }, "");
+  return token;
+}
+
 function entryId(): string {
-  const state = window.history.state as { idx?: unknown } | null;
-  const idx = state !== null && typeof state.idx === "number" ? String(state.idx) : "";
-  return `${idx}|${window.location.pathname}${window.location.search}${window.location.hash}`;
+  return `${ensureEntryToken()}|${window.location.pathname}${window.location.search}${window.location.hash}`;
 }
 
 function readMap(): ScrollMap {
@@ -84,6 +107,7 @@ export function installHistoryScrollRestoration(): () => void {
   if ("scrollRestoration" in history) {
     history.scrollRestoration = "manual";
   }
+  ensureEntryToken();
 
   let restoring = false;
   let userTookOver = false;
@@ -124,7 +148,9 @@ export function installHistoryScrollRestoration(): () => void {
 
   const restoreStoredOffset = () => {
     const stored = readMap()[entryId()];
-    if (stored === undefined || stored <= 0) return;
+    // A saved 0 is a real offset. Skipping it leaves the previous page's
+    // scroll in place, because `scrollRestoration` is manual.
+    if (stored === undefined) return;
 
     const startedId = entryId();
     restoring = true;
@@ -177,6 +203,7 @@ export function installHistoryScrollRestoration(): () => void {
     cancelRestore();
     userTookOver = false;
     if (cancelled) return;
+    ensureEntryToken();
     restoreStoredOffset();
   };
   window.addEventListener("pageshow", onPageShow);
