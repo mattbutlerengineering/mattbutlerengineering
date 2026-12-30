@@ -342,6 +342,7 @@ describe("offer_form", () => {
             vi.fn().mockResolvedValue({
               id: "res_1",
               venueId: "venue-1",
+              date: "2026-12-18",
               startTime: "2026-12-18T19:00:00.000Z",
               partySize: 4,
             }),
@@ -450,6 +451,53 @@ describe("offer_form", () => {
           id: "editReservation",
           data: { startTime: "20:00", notes: "Window table" },
         },
+      });
+    });
+
+    it("grounds an after-midnight booking on its service date, not the calendar date", async () => {
+      const getReservation = vi.fn().mockResolvedValue({
+        id: "res_1",
+        venueId: "venue-1",
+        date: "2026-12-18",
+        startTime: "2026-12-19T00:30:00.000Z",
+        partySize: 4,
+      });
+      const getTimeSlots = vi
+        .fn()
+        .mockResolvedValue([{ time: "2026-12-19T00:45:00.000Z", available: true }]);
+      const { runOffer } = groundedRunner({ getReservation, getTimeSlots });
+      const out = await runOffer({
+        formId: "editReservation",
+        recordId: "res_1",
+        patch: { startTime: "00:45" },
+        label: "Move to 12:45 AM",
+      });
+      expect(getTimeSlots).toHaveBeenCalledWith(expect.objectContaining({ date: "2026-12-18" }));
+      expect(conversationEventOfResult("offer_form", out)).toMatchObject({
+        focusDate: "2026-12-18",
+      });
+    });
+
+    it("keeps an after-midnight booking on its service date over a supplied focusDate", async () => {
+      const getReservation = vi.fn().mockResolvedValue({
+        id: "res_1",
+        venueId: "venue-1",
+        date: "2026-12-18",
+        startTime: "2026-12-19T00:30:00.000Z",
+        partySize: 4,
+      });
+      const getTimeSlots = vi.fn().mockResolvedValue([]);
+      const { runOffer } = groundedRunner({ getReservation, getTimeSlots });
+      const out = await runOffer({
+        formId: "editReservation",
+        recordId: "res_1",
+        focusDate: "2026-12-19",
+        patch: { startTime: "00:30", notes: "Window table" },
+        label: "Add note",
+      });
+      expect(getTimeSlots).not.toHaveBeenCalled();
+      expect(conversationEventOfResult("offer_form", out)).toMatchObject({
+        focusDate: "2026-12-18",
       });
     });
 
