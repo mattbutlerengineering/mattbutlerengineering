@@ -52,11 +52,12 @@ describe("@mbe/api-client Node.js compatibility (CLI integration)", () => {
   });
 
   describe("ApiClient instantiates correctly for CLI use cases", () => {
-    it("creates an unauthenticated client for the agent API service", () => {
+    it("creates a client for the agent API service", () => {
       // Mirrors createAgentApiClient() in cli-api-client.ts
       const client = new ApiClient({
         baseUrl: "http://localhost:3003",
         maxRetries: 0,
+        getAccessToken: () => null,
       });
       expect(client).toBeInstanceOf(ApiClient);
     });
