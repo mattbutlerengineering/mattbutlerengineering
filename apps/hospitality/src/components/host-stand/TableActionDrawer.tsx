@@ -182,6 +182,7 @@ export function TableActionDrawer({
                 <Button
                   variant="secondary"
                   disabled={isUpdating}
+                  isLoading={isUpdating}
                   onClick={() => void onStatusChange(table, "READY")}
                 >
                   {t("hostStand.tableDrawer.markReady")}
