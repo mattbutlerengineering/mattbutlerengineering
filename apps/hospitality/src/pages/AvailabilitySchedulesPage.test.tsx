@@ -39,7 +39,8 @@ vi.mock("../hooks/useAvailabilityScope.js", () => ({
 vi.mock("../hooks/useVenueFormat.js", () => ({
   useVenueFormat: () => ({
     locale: "en-US",
-    formatCalendarDate: (d: string) => d,
+    formatCalendarDate: (d: string, options: Intl.DateTimeFormatOptions) =>
+      new Intl.DateTimeFormat("en-US", { ...options, timeZone: "UTC" }).format(new Date(d)),
     formatInstant: (d: string) => d,
     formatTime: (d: string) => d,
     formatLocalTime: (hhmm: string) => formatLocalTime(hhmm, "en-US"),
@@ -269,7 +270,8 @@ describe("AvailabilitySchedulesPage", () => {
     });
     const refetchAs = (data: unknown) =>
       useConfigV2.mockReturnValue({ data, isLoading: false, error: null, refetch: vi.fn() });
-    const removeDinner = () => fireEvent.click(screen.getByRole("button", { name: "Remove" }));
+    const removeDinner = () =>
+      fireEvent.click(screen.getByRole("button", { name: "Remove: Dinner, Monday" }));
 
     it("saves only the edited service when others were stored meanwhile", async () => {
       renderPage();
@@ -286,7 +288,7 @@ describe("AvailabilitySchedulesPage", () => {
 
     it("writes to the service someone else stored in the same slot", async () => {
       renderPage();
-      fireEvent.click(screen.getAllByRole("button", { name: "Edit" })[0]!);
+      fireEvent.click(screen.getByRole("button", { name: "Edit: Dinner, Monday" }));
       fireEvent.click(screen.getByLabelText("Phone"));
       fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
       refetchAs({
@@ -311,13 +313,13 @@ describe("AvailabilitySchedulesPage", () => {
       const { rerender } = renderPage();
       saving.now = true;
       rerender(page());
-      for (const name of ["Edit", "Remove", "Add"]) {
+      for (const name of [/^Edit: /, /^Remove: /, /^Add: /]) {
         const button = screen.getAllByRole("button", { name })[0]!;
         expect(button).toHaveAttribute("aria-disabled", "true");
         fireEvent.click(button);
       }
       expect(screen.queryByRole("dialog")).toBeNull();
-      expect(screen.getByRole("button", { name: "Remove" })).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Remove: Dinner, Monday" })).toBeInTheDocument();
     });
 
     it("leaves them behind when the venue is switched", () => {
@@ -332,7 +334,7 @@ describe("AvailabilitySchedulesPage", () => {
     it("copies the week as shown into the next dated change", async () => {
       refetchAs(withRows([{ ...DINNER, id: "wss-tue", weekday: 2, opensAt: 1050 }]));
       renderPage();
-      fireEvent.click(screen.getAllByRole("button", { name: "Remove" })[0]!);
+      fireEvent.click(screen.getAllByRole("button", { name: "Remove: Dinner, Monday" })[0]!);
       fireEvent.click(screen.getByRole("button", { name: "Apply starting on a date…" }));
       fireEvent.change(screen.getByLabelText("Schedule name"), { target: { value: "Autumn" } });
       fireEvent.click(screen.getByRole("button", { name: "Schedule change" }));
@@ -371,7 +373,7 @@ describe("AvailabilitySchedulesPage", () => {
       refetch: vi.fn(),
     });
     renderPage();
-    fireEvent.click(screen.getAllByRole("button", { name: "Edit" })[0]!);
+    fireEvent.click(screen.getByRole("button", { name: "Edit: Dinner, Monday" }));
     expect(screen.getByText("Fixed seating times: 5:30 PM and 8:00 PM")).toBeInTheDocument();
     expect(screen.queryByLabelText("Interval (min)")).toBeNull();
     fireEvent.click(screen.getByRole("checkbox", { name: "Phone" }));
@@ -424,7 +426,7 @@ describe("AvailabilitySchedulesPage", () => {
 
   it("does not send a second save while one is running (#14947)", () => {
     const { rerender } = renderPage();
-    fireEvent.click(screen.getByRole("button", { name: "Remove" }));
+    fireEvent.click(screen.getByRole("button", { name: "Remove: Dinner, Monday" }));
     saving.now = true;
     rerender(page());
     const press = (name: string) => {
@@ -494,7 +496,7 @@ describe("AvailabilitySchedulesPage", () => {
       refetch: vi.fn(),
     });
     renderPage();
-    fireEvent.click(screen.getAllByRole("button", { name: "Edit" })[0]!);
+    fireEvent.click(screen.getByRole("button", { name: "Edit: Dinner, Monday" }));
     fireEvent.change(screen.getByLabelText("Interval (min)"), { target: { value: "30" } });
     fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
     fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
@@ -507,7 +509,7 @@ describe("AvailabilitySchedulesPage", () => {
 
   it("says when last seating is after closing instead of saving it (#14270)", async () => {
     renderPage();
-    fireEvent.click(screen.getAllByRole("button", { name: "Edit" })[0]!);
+    fireEvent.click(screen.getByRole("button", { name: "Edit: Dinner, Monday" }));
     await chooseTime("Last seating", "11:30 PM");
     expect(screen.getByText("Last seating must be before closing.")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Confirm" })).toBeDisabled();
@@ -516,7 +518,7 @@ describe("AvailabilitySchedulesPage", () => {
   it("edits and clears per-service partyRange and durationRules in the cell editor (#12842)", async () => {
     const first = renderPage();
     // Open Monday Dinner cell editor
-    fireEvent.click(screen.getAllByRole("button", { name: "Edit" })[0]!);
+    fireEvent.click(screen.getByRole("button", { name: "Edit: Dinner, Monday" }));
 
     // Edit partyRange min/max and add a durationRule
     fireEvent.change(screen.getByLabelText("Min party size"), { target: { value: "2" } });
@@ -559,7 +561,7 @@ describe("AvailabilitySchedulesPage", () => {
     });
     saveMutate.mockClear();
     renderPage();
-    fireEvent.click(screen.getAllByRole("button", { name: "Edit" })[0]!);
+    fireEvent.click(screen.getByRole("button", { name: "Edit: Dinner, Monday" }));
     fireEvent.change(screen.getByLabelText("Min party size"), { target: { value: "" } });
     fireEvent.change(screen.getByLabelText("Max party size"), { target: { value: "" } });
     fireEvent.click(screen.getByRole("button", { name: "Clear turn time rules" }));
@@ -577,7 +579,7 @@ describe("AvailabilitySchedulesPage", () => {
 
   it("blocks Confirm and shows inline validation for invalid partyRange or incomplete duration rules (#12842)", async () => {
     renderPage();
-    fireEvent.click(screen.getAllByRole("button", { name: "Edit" })[0]!);
+    fireEvent.click(screen.getByRole("button", { name: "Edit: Dinner, Monday" }));
 
     // Invalid partyRange: min > max
     fireEvent.change(screen.getByLabelText("Min party size"), { target: { value: "6" } });

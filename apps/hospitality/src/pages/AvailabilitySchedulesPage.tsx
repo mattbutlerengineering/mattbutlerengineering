@@ -101,6 +101,17 @@ export function AvailabilitySchedulesPage() {
   const { t } = useTranslation();
   const scope = useAvailabilityScope();
   const format = useVenueFormat();
+  /** "Edit: Dinner, Monday": the week table repeats these buttons for every service and day. */
+  const dayAction = (
+    action: "edit" | "removeServiceDay" | "addServiceDay",
+    service: string,
+    weekday: number
+  ) =>
+    t("availabilityV2.schedules.dayAction", {
+      action: t(`availabilityV2.schedules.${action}`),
+      service,
+      day: format.formatCalendarDate(weekdayDate(weekday), { weekday: "long" }),
+    });
   /** A narrow cell breaks at the dash, never between a time and its AM or PM. */
   const clock = (minute: number) =>
     format.formatLocalTime(toClock(minute)).replaceAll(" ", "\u00a0");
@@ -609,6 +620,7 @@ export function AvailabilitySchedulesPage() {
                                         variant="secondary"
                                         size="sm"
                                         aria-disabled={savingNow}
+                                        aria-label={dayAction("edit", row.name, d)}
                                         onClick={() =>
                                           openCellEditor(
                                             activeSchedule.id,
@@ -625,6 +637,7 @@ export function AvailabilitySchedulesPage() {
                                         variant="secondary"
                                         size="sm"
                                         aria-disabled={savingNow}
+                                        aria-label={dayAction("removeServiceDay", row.name, d)}
                                         onClick={() =>
                                           removeCell(activeSchedule.id, row.venueServiceId, d)
                                         }
@@ -642,6 +655,7 @@ export function AvailabilitySchedulesPage() {
                                       variant="secondary"
                                       size="sm"
                                       aria-disabled={savingNow}
+                                      aria-label={dayAction("addServiceDay", row.name, d)}
                                       onClick={() =>
                                         openCellEditor(
                                           activeSchedule.id,
