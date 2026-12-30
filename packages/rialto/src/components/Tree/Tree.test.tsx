@@ -64,6 +64,35 @@ describe("Tree", () => {
         "true"
       );
     });
+
+    it("exposes level and position in set on every item", () => {
+      render(<Tree data={treeData} defaultExpanded={["powertrain"]} />);
+      const powertrain = screen.getByRole("treeitem", { name: /powertrain/i });
+      const ice = screen.getByRole("treeitem", { name: /ice/i });
+      const mgu = screen.getByRole("treeitem", { name: /mgu-k/i });
+      const chassis = screen.getByRole("treeitem", { name: /chassis/i });
+      const aero = screen.getByRole("treeitem", { name: /aerodynamics/i });
+
+      expect(powertrain).toHaveAttribute("aria-level", "1");
+      expect(powertrain).toHaveAttribute("aria-posinset", "1");
+      expect(powertrain).toHaveAttribute("aria-setsize", "3");
+
+      expect(ice).toHaveAttribute("aria-level", "2");
+      expect(ice).toHaveAttribute("aria-posinset", "1");
+      expect(ice).toHaveAttribute("aria-setsize", "2");
+
+      expect(mgu).toHaveAttribute("aria-level", "2");
+      expect(mgu).toHaveAttribute("aria-posinset", "2");
+      expect(mgu).toHaveAttribute("aria-setsize", "2");
+
+      expect(chassis).toHaveAttribute("aria-level", "1");
+      expect(chassis).toHaveAttribute("aria-posinset", "2");
+      expect(chassis).toHaveAttribute("aria-setsize", "3");
+
+      expect(aero).toHaveAttribute("aria-level", "1");
+      expect(aero).toHaveAttribute("aria-posinset", "3");
+      expect(aero).toHaveAttribute("aria-setsize", "3");
+    });
   });
 
   describe("interactions", () => {

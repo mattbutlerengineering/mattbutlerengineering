@@ -8,16 +8,6 @@
 
 -
 
-## RIPER Phase
-
-<!-- Which RIPER phase does this PR represent? -->
-
-- [ ] Research
-- [ ] Innovate
-- [ ] Plan
-- [ ] Execute
-- [ ] Review
-
 ## Test Plan
 
 <!-- How was this tested? Verified via Silent TDD? -->

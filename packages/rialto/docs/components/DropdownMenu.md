@@ -18,6 +18,7 @@ Closed, open, item default, hover or focus, disabled item, destructive item. Ite
 
 - Popup is `role="menu"` named by the trigger (`aria-labelledby`); items are `role="menuitem"`; dividers `role="separator"`; section labels `role="presentation"`.
 - Trigger gets `aria-haspopup="menu"`, `aria-expanded` and `aria-controls` while open.
+- The trigger needs a descriptive accessible name. Icon-only triggers (`•••`) must set `aria-label`; a development warning fires when the name is missing or has no letter or digit. The open menu is named from the trigger.
 - Keyboard (from JSDoc): Enter, Space or ArrowDown open from the trigger onto the first enabled item; ArrowDown and ArrowUp move, wrapping; Home and End jump; Enter or Space chooses; Escape closes; Tab closes and moves on.
 - Focus: moves to the first item on open, returns to the trigger on close.
 - A shortcut hint is text only: the menu does not bind it.

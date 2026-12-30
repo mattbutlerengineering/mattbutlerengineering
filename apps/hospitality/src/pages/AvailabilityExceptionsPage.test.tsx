@@ -196,6 +196,50 @@ describe("AvailabilityExceptionsPage", () => {
     );
   });
 
+  it("lists what is still to come first, and what is over under Past, newest first (#15103)", () => {
+    const closed = (id: string, startsOn: string, endsOn: string) => ({
+      ...BASE_V2.config.dateExceptions[0]!,
+      id,
+      startsOn,
+      endsOn,
+      guestMessage: id,
+    });
+    useAvailabilityScopeMock.mockReturnValue({
+      ...useAvailabilityScopeMock(),
+      // Half past midnight: the night of June 30 is still running.
+      today: "2027-07-01",
+      serviceDate: "2027-06-30",
+    });
+    useConfigV2.mockReturnValue({
+      data: {
+        ...BASE_V2,
+        config: {
+          ...BASE_V2.config,
+          dateExceptions: [
+            closed("new year", "2027-01-01", "2027-01-01"),
+            closed("tonight", "2027-06-30", "2027-06-30"),
+            closed("easter", "2027-03-28", "2027-03-29"),
+            closed("labor day", "2027-09-06", "2027-09-06"),
+          ],
+        },
+      },
+      isLoading: false,
+      error: null,
+      refetch: vi.fn(),
+    });
+    renderPage();
+
+    const messages = screen.getAllByText(/^(new year|tonight|easter|labor day)$/);
+    expect(messages.map((el) => el.textContent)).toEqual([
+      "tonight",
+      "labor day",
+      "easter",
+      "new year",
+    ]);
+    const past = screen.getByRole("list", { name: "Past" });
+    expect(within(past).getAllByRole("listitem")).toHaveLength(2);
+  });
+
   it("shows ADR-044 conflict recovery with Replace existing on exception_conflict", async () => {
     renderPage();
     fireEvent.click(screen.getByRole("button", { name: "Add date exception" }));

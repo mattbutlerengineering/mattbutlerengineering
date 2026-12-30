@@ -55,6 +55,7 @@ import { RefreshFailedBanner } from "../components/RefreshFailedBanner.js";
 import { blocksPage } from "../lib/blocks-page.js";
 import { PageHeader } from "../components/PageHeader.js";
 import { CallListDialog } from "../components/availability/CallListDialog.js";
+import { RuleList } from "../components/availability/RuleList.js";
 import { CloseStepTwo } from "../components/availability/CloseStepTwo.js";
 import {
   toClock,
@@ -728,8 +729,8 @@ export function AvailabilityExceptionsPage() {
       {liveExceptions.length === 0 ? (
         <EmptyState heading={t("availabilityV2.exceptions.empty")} headingLevel={3} />
       ) : (
-        <ul className={styles.cardList}>
-          {liveExceptions.map((ex) => {
+        <RuleList rules={liveExceptions} serviceDate={scope.serviceDate ?? scope.today}>
+          {(ex) => {
             const summary = summaryByRule.get(ex.id);
             const isRange = ex.kind === "closed" && ex.endsOn > ex.startsOn;
             const kindLabel =
@@ -739,7 +740,7 @@ export function AvailabilityExceptionsPage() {
                   ? t("availabilityV2.exceptions.kindDifferentHours")
                   : t("availabilityV2.exceptions.kindUseSchedule");
             return (
-              <li key={ex.id} className={styles.card}>
+              <li className={styles.card}>
                 <div className={styles.cardMeta}>
                   <div className={styles.tagRow}>
                     <Text variant="body">{ruleDates(ex, format, t)}</Text>
@@ -814,8 +815,8 @@ export function AvailabilityExceptionsPage() {
                 </div>
               </li>
             );
-          })}
-        </ul>
+          }}
+        </RuleList>
       )}
 
       {scope.state && (

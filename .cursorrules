@@ -118,16 +118,6 @@ Apply this 3-tier model tiering strategy when choosing models or delegating to s
 
 Run `mbe check-model "<directive>"` for high-complexity work.
 
-## RIPER Workflow
-
-Follow **RIPER** and emit `<riper:research>`, `<riper:innovate>`, `<riper:plan>`, `<riper:execute>`, `<riper:review>`:
-
-1. **Research:** explore and gather requirements; **no file edits**.
-2. **Innovate:** score 2–3 approaches (correctness, complexity, blast radius, reversibility); log chosen/rejected rationale in comments, commit message, or pipeline artifact. Time-box ~5m routine / ~20m architectural; escalate to HITL if exceeded.
-3. **Plan:** write file changes and verification steps in the pipeline run's `breakdown.md` or the PR body. Never create `.planning/`.
-4. **Execute:** implement via Silent TDD Mode in 5m micro-tasks.
-5. **Review:** run tests, lint, typecheck; self-review against plan.
-
 ## AI Context Catalog
 
 The files agents should know about, in load order (`CLAUDE.md`, `.cursorrules`, `.claude/rules/gotchas.md`, per-package `CLAUDE.md`, …): [docs/agents-reference.md § AI Context Catalog](./docs/agents-reference.md#ai-context-catalog).

@@ -101,6 +101,22 @@ export function AvailabilitySchedulesPage() {
   const { t } = useTranslation();
   const scope = useAvailabilityScope();
   const format = useVenueFormat();
+  /** "Edit: Dinner, Monday": the week table repeats these buttons for every service and day. */
+  const dayAction = (
+    action: "edit" | "removeServiceDay" | "addServiceDay",
+    service: string,
+    weekday: number
+  ) =>
+    t("availabilityV2.schedules.dayAction", {
+      action: t(`availabilityV2.schedules.${action}`),
+      service,
+      day: format.formatCalendarDate(weekdayDate(weekday), { weekday: "long" }),
+    });
+  /** A narrow cell breaks at the dash, never between a time and its AM or PM. */
+  const clock = (minute: number) =>
+    format.formatLocalTime(toClock(minute)).replaceAll(" ", "\u00a0");
+  const hoursText = (row: { opensAt: number; closesAt: number }) =>
+    `${clock(row.opensAt)} – ${clock(row.closesAt)}`;
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const { toast } = useToast();
@@ -512,9 +528,7 @@ export function AvailabilitySchedulesPage() {
                         return (
                           <td key={row.weekday}>
                             {cell ? (
-                              <Text variant="caption">
-                                {toClock(cell.opensAt)}–{toClock(cell.closesAt)}
-                              </Text>
+                              <Text variant="caption">{hoursText(cell)}</Text>
                             ) : (
                               <Text variant="caption" color="secondary">
                                 {t("availabilityV2.schedules.closed")}
@@ -593,9 +607,7 @@ export function AvailabilitySchedulesPage() {
                               <div className={styles.dayCell}>
                                 {cell ? (
                                   <>
-                                    <Text variant="caption">
-                                      {toClock(cell.opensAt)}–{toClock(cell.closesAt)}
-                                    </Text>
+                                    <Text variant="caption">{hoursText(cell)}</Text>
                                     {cell.rules?.bufferMinutes ? (
                                       <Text variant="caption" color="secondary">
                                         {t("availabilityHub.serviceFields.minutes", {
@@ -608,6 +620,7 @@ export function AvailabilitySchedulesPage() {
                                         variant="secondary"
                                         size="sm"
                                         aria-disabled={savingNow}
+                                        aria-label={dayAction("edit", row.name, d)}
                                         onClick={() =>
                                           openCellEditor(
                                             activeSchedule.id,
@@ -624,6 +637,7 @@ export function AvailabilitySchedulesPage() {
                                         variant="secondary"
                                         size="sm"
                                         aria-disabled={savingNow}
+                                        aria-label={dayAction("removeServiceDay", row.name, d)}
                                         onClick={() =>
                                           removeCell(activeSchedule.id, row.venueServiceId, d)
                                         }
@@ -641,6 +655,7 @@ export function AvailabilitySchedulesPage() {
                                       variant="secondary"
                                       size="sm"
                                       aria-disabled={savingNow}
+                                      aria-label={dayAction("addServiceDay", row.name, d)}
                                       onClick={() =>
                                         openCellEditor(
                                           activeSchedule.id,

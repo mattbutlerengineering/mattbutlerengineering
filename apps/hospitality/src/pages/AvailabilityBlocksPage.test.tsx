@@ -170,6 +170,29 @@ describe("AvailabilityBlocksPage", () => {
     expect(screen.getByRole("dialog")).toBeInTheDocument();
   });
 
+  it("keeps a block with no end among the current ones (#15103)", () => {
+    const block = BASE_V2.config.availabilityBlocks[0]!;
+    useConfigV2.mockReturnValue({
+      data: {
+        ...BASE_V2,
+        config: {
+          ...BASE_V2.config,
+          availabilityBlocks: [
+            { ...block, id: "over", startsOn: "2027-05-01", endsOn: "2027-06-09" },
+            { ...block, id: "open", startsOn: "2027-05-01", endsOn: null },
+          ],
+        },
+      },
+      isLoading: false,
+      error: null,
+      refetch: vi.fn(),
+    });
+    renderPage();
+    const past = screen.getByRole("list", { name: "Past" });
+    expect(within(past).getAllByRole("listitem")).toHaveLength(1);
+    expect(past).not.toHaveTextContent("Until I reopen it");
+  });
+
   it("writes the dates of a block, its skipped dates and a clash out in words (#14451)", () => {
     renderPage();
     expect(screen.getByText("Tue, Jun 1, 2027 to Wed, Jun 30, 2027 · Mon")).toBeInTheDocument();
