@@ -10,7 +10,12 @@ import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
-import { applyAllowlist, scanConfig, scanTestFile } from "../check-test-hygiene.mjs";
+import {
+  applyAllowlist,
+  findMissingReasons,
+  scanConfig,
+  scanTestFile,
+} from "../check-test-hygiene.mjs";
 
 const SCRIPT = join(dirname(fileURLToPath(import.meta.url)), "..", "check-test-hygiene.mjs");
 
@@ -88,6 +93,19 @@ describe("prose-only rule (ADR-085)", () => {
     const dynamic = `${readsDoc()}await import(join(root, "x.mjs"));\n`;
     expect(scanTestFile("scripts/__tests__/a.test.mjs", spawns)).toEqual([]);
     expect(scanTestFile("scripts/__tests__/a.test.mjs", dynamic)).toEqual([]);
+  });
+
+  it("allows a test that also reads a code or config file", () => {
+    for (const file of [".github/workflows/ci.yml", "package.json", "src/app.ts", "a.sh"]) {
+      const text = `${readsDoc()}readFileSync("${file}", "utf-8");\n`;
+      expect(scanTestFile("scripts/__tests__/a.test.mjs", text)).toEqual([]);
+    }
+  });
+
+  it("allows a test that requires code or fetches", () => {
+    for (const run of [`require("../parse.js");`, `r("../p.cjs");`, `await fetch(url);`]) {
+      expect(scanTestFile("scripts/__tests__/a.test.mjs", `${readsDoc()}${run}\n`)).toEqual([]);
+    }
   });
 
   it("ignores a markdown path that is never read", () => {
@@ -211,5 +229,22 @@ describe("CLI", () => {
       {}
     );
     expect(run(root).code).toBe(1);
+  });
+});
+
+describe("prose-only allowlist reasons", () => {
+  const allow = { "prose-only": { "a.test.mjs": 1, "b.test.mjs": 1 } };
+
+  it("names each prose-only entry that has no reason", () => {
+    const reasons = {
+      "prose-only": { "a.test.mjs": "guards a heartbeat line", "b.test.mjs": " " },
+    };
+    expect(findMissingReasons(allow, reasons)).toEqual([
+      { rule: "prose-only", file: "b.test.mjs" },
+    ]);
+  });
+
+  it("asks no reason of the other rules", () => {
+    expect(findMissingReasons({ only: { "a.test.mjs": 1 } }, {})).toEqual([]);
   });
 });
