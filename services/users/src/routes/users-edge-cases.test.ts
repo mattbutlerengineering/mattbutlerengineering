@@ -41,14 +41,15 @@ describe("User routes — edge cases", () => {
   // instance across tests can't change any outcome; built once per suite
   // instead of once per test.
   beforeAll(async () => {
-    process.env.AUTH_AUTHORITY = "https://test.auth0.com";
-    process.env.AUTH_AUDIENCE = "https://api.test.com";
+    vi.stubEnv("AUTH_AUTHORITY", "https://test.auth0.com");
+    vi.stubEnv("AUTH_AUDIENCE", "https://api.test.com");
     app = await buildApp({ logger: false });
     await app.ready();
   });
 
   afterAll(async () => {
     await app.close();
+    vi.unstubAllEnvs();
   });
 
   afterEach(() => {
