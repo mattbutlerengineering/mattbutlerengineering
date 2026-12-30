@@ -1,6 +1,10 @@
 import { describe, it, expect, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
 import type { Reservation, Table } from "@mbe/types";
+vi.mock("../crm/GuestAllergies.js", () => ({
+  GuestAllergies: ({ guestId }: { guestId: string }) => <p>allergies of {guestId}</p>,
+}));
+
 import { TableActionDrawer } from "./TableActionDrawer.js";
 
 const baseTable = {
@@ -71,6 +75,22 @@ describe("TableActionDrawer", () => {
 
     fireEvent.click(screen.getByRole("button", { name: /mark dirty/i }));
     expect(onStatusChange).toHaveBeenCalledWith(baseTable, "DIRTY");
+  });
+
+  it("shows the allergies saved on the guest's profile, and asks for none without one (#15015)", () => {
+    const props = {
+      table: baseTable,
+      isUpdating: false,
+      formatTime: (iso: string) => iso.slice(11, 16),
+      onStatusChange: vi.fn().mockResolvedValue(undefined),
+      onClose: vi.fn(),
+    };
+    const { rerender } = render(
+      <TableActionDrawer {...props} reservation={{ ...seatedReservation, guestId: "g7" }} />
+    );
+    expect(screen.getByText("allergies of g7")).toBeInTheDocument();
+    rerender(<TableActionDrawer {...props} reservation={seatedReservation} />);
+    expect(screen.queryByText(/allergies of/)).toBeNull();
   });
 
   it("offers Mark available and Mark ready for a DIRTY table", () => {

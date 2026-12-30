@@ -63,7 +63,10 @@ vi.mock("../hooks/useWaitlist.js", () => ({
   useWaitlist: h.waitlist,
   useNotifyWaitlistEntry: () => ({ mutateAsync: h.notify }),
 }));
-vi.mock("../hooks/useReservations.js", () => ({ useReservations: h.reservations }));
+vi.mock("../hooks/useReservations.js", () => ({
+  useReservations: h.reservations,
+  RESERVATIONS_QUERY_KEY: "reservations",
+}));
 vi.mock("../hooks/useTimeUpgrades.js", () => ({
   useVenueTimeUpgradeChanges: () => ({ data: [] }),
   useAcknowledgeTimeUpgradeFollowUp: () => ({ mutateAsync: vi.fn(), isPending: false }),
