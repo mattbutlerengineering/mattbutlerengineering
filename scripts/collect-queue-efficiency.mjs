@@ -213,7 +213,8 @@ function normalReading(readings, today, drop) {
  * @param {Array<object>|null} rows - process-metrics rows
  * @param {Date} now
  * @param {boolean} hasCost - whether the current composite includes a cost; one
- *   that does is not comparable with one that does not
+ *   that does is not comparable with one that does not, nor with a day that had
+ *   only a few costs (older rows also recorded an unknown cost as 0)
  */
 function queueBaseline(rows, now, hasCost) {
   const byDate = new Map(
@@ -232,7 +233,11 @@ function queueBaseline(rows, now, hasCost) {
       drop
     );
   const composite = normal(
-    days.filter((r) => (r.sub_metrics?.cost_per_issue_usd != null) === hasCost),
+    days.filter(({ sub_metrics: m }) =>
+      hasCost
+        ? m?.cost_per_issue_usd != null && m.cost_coverage_n >= QUEUE_EFFICIENCY_MIN_SAMPLE_SIZE
+        : m?.cost_per_issue_usd == null
+    ),
     (r) => r.composite,
     QUEUE_EFFICIENCY_COMPOSITE_DROP
   );

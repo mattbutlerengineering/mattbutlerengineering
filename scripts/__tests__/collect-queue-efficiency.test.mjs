@@ -327,6 +327,19 @@ describe("collectQueueEfficiency", () => {
       expect(metrics(9)).toEqual(["first_pass_success_rate"]);
       // Enough costs now, but the recorded days had none.
       expect(metrics(20)).toEqual(["first_pass_success_rate"]);
+      // Older rows recorded an unknown cost as 0, and some days had only a few costs.
+      const free = DECEMBER.map((r) => ({
+        ...r,
+        sub_metrics: { ...r.sub_metrics, cost_per_issue_usd: 0 },
+      }));
+      const sparse = DECEMBER.map((r) => ({
+        ...r,
+        sub_metrics: { ...r.sub_metrics, cost_per_issue_usd: 13, cost_coverage_n: 9 },
+      }));
+      for (const rows of [free, sparse]) {
+        const { baseline } = collect(rows, 10, { telemetry: costs(20) });
+        expect(baseline.composite_median).toBeNull();
+      }
     });
 
     it("is null until a week of readings exists, counting a day once", () => {
