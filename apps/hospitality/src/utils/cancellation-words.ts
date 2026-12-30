@@ -25,7 +25,8 @@ export function cancellationParts(reservation: Cancelled): {
   const isSystemCode = reason !== null && !isReasonKey(reason) && /^[a-z]+(_[a-z]+)+$/.test(reason);
   return {
     reason: isSystemCode ? null : reason,
-    note: specialRequestsText(reservation.cancellationNote),
+    // A closure stores a fixed English note that only repeats the reason.
+    note: reason === "venue_closure" ? null : specialRequestsText(reservation.cancellationNote),
   };
 }
 

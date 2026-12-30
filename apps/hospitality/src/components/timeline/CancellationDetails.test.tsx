@@ -24,6 +24,11 @@ describe("CancellationDetails (#15028)", () => {
     expect(screen.getByText("Guest called from the road")).toBeDefined();
   });
 
+  it("leaves out the note a closure stores, which only repeats the reason in English", () => {
+    show("venue_closure", "Cancelled by the venue: closure");
+    expect(screen.queryByText("Cancelled by the venue: closure")).toBeNull();
+  });
+
   it("never shows a system code", () => {
     const { container } = show("event_deposit_failed");
     expect(container.textContent).toBe("");
