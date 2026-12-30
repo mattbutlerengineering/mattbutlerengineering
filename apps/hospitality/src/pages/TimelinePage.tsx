@@ -273,6 +273,7 @@ function LiveTimelinePage() {
     reservationTime: selectedReservation ? new Date(selectedReservation.startTime) : undefined,
     partySize: selectedReservation?.partySize,
     currency: selectedVenue?.currencyCode?.toLowerCase(),
+    guestEmail: selectedReservation?.guestEmail,
   });
   const cancellationQuote = isEventTable ? null : policyQuote;
   const { data: eventDeposit } = useDepositByReservation(

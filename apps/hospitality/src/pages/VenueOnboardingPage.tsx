@@ -31,6 +31,8 @@ import { OnboardingChat } from "../components/venue-onboarding/OnboardingChat.js
 import { chatStepFor } from "../components/venue-onboarding/onboarding-chat-types.js";
 import type { AppliedPatch } from "../components/venue-onboarding/onboarding-chat-stream.js";
 import { useOnboardingChatState } from "../components/venue-onboarding/useOnboardingChatState.js";
+import { ErrorRetryBanner } from "../components/ErrorRetryBanner.js";
+import { describeApiError } from "../lib/describe-api-error.js";
 import { LiveStatus } from "../components/LiveStatus.js";
 import { useStatusMessage } from "../hooks/useStatusMessage.js";
 import styles from "./VenueOnboardingPage.module.css";
@@ -41,7 +43,7 @@ export function VenueOnboardingPage() {
   const navigate = useNavigate();
   const { accessToken } = useAuth();
   const api = useApiClient();
-  const { venues, selectedVenueId, setVenueId, refetchVenues } = useVenue();
+  const { venues, venuesError, selectedVenueId, setVenueId, refetchVenues } = useVenue();
   const { toast } = useToast();
   // Set once LaunchStep's celebration animation finishes — a useState setter
   // is stable across renders, unlike setVenueId from context, so the
@@ -58,6 +60,9 @@ export function VenueOnboardingPage() {
   // dispatched SUBMIT_START since actions.submit was retired in #4804, so
   // that flag was permanently false and never actually guarded anything.
   const launchInFlight = launch.inFlightStage !== null;
+  const isLaunchedVenueListed = venues.some((venue) => venue.id === launch.venueId);
+  const listFailure =
+    celebrationDone && venuesError && !isLaunchedVenueListed ? describeApiError(venuesError) : null;
 
   // Chat beside the form (#9474, #9475). The venue's name (1) and Launch (6) have no chat.
   const { status, announce } = useStatusMessage();
@@ -152,11 +157,13 @@ export function VenueOnboardingPage() {
   // refetched venue list to have landed first.
   const handleCelebrationDone = () => {
     setCelebrationDone(true);
+    // The read after the launch may have failed, and nothing else would ask again (#14997).
+    if (!isLaunchedVenueListed) void refetchVenues();
   };
 
   const handleRehearse = () => {
     setRehearseAfterLaunch(true);
-    setCelebrationDone(true);
+    handleCelebrationDone();
   };
 
   // Called by LaunchStep's Retry banner. Retry bypasses LaunchStep's own
@@ -185,9 +192,9 @@ export function VenueOnboardingPage() {
   // refetchVenues (inside handleLaunch) to land first.
   useEffect(() => {
     if (launch.venueId === null || selectedVenueId === launch.venueId) return;
-    if (!venues.some((venue) => venue.id === launch.venueId)) return;
+    if (!isLaunchedVenueListed) return;
     setVenueId(launch.venueId);
-  }, [venues, launch.venueId, selectedVenueId, setVenueId]);
+  }, [isLaunchedVenueListed, launch.venueId, selectedVenueId, setVenueId]);
 
   // Handoff, part 2: once the new venue is selected and the celebration has
   // finished, hand off into the floor plan editor. If the refetch above
@@ -375,6 +382,15 @@ export function VenueOnboardingPage() {
                     readOnly={launch.venueId !== null}
                   />
                 </>
+              )}
+
+              {listFailure && (
+                <ErrorRetryBanner
+                  title={t("layout.venuesNotLoaded")}
+                  error={listFailure.detail}
+                  details={listFailure.raw}
+                  onRetry={() => void refetchVenues()}
+                />
               )}
 
               {step === 6 && (
