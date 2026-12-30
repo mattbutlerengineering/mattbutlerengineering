@@ -2,7 +2,7 @@
 title: Testing when AI writes the code
 summary: Which tests are worth keeping when writing one costs almost nothing, and how to run only the ones a change can affect.
 source: docs/features/testing-model/architecture.md
-source-sha256: 80fd77053aa58fdb48ffd0f62fa29ecb2652d74d8a550488c59f6605faa01d58
+source-sha256: d9fec58d1f80736894e3280b50c3f6525dddac4750118284280deed53cc092ff
 ---
 
 ## Problem
@@ -17,8 +17,8 @@ tests grew by about 284,000.
 
 Writing is the only part that got cheaper. Every test still takes time to run, and someone still
 has to fix it when it breaks. A test can also be wrong: when one assistant writes both the code and
-its test, both can share the same mistake. In one study, 8 to 17% of generated tests
-[expected the faulty behavior](https://arxiv.org/abs/2610.11835).
+its test, both can share the same mistake. In one study using deliberately planted faults and one small
+model, 8 to 17% of generated tests [expected the faulty behavior](https://arxiv.org/abs/2610.11835).
 
 At the same time, AI got much better at hunting for bugs. An automated bug hunt here landed 71
 fixes in its first three days, in code that already had many tests.

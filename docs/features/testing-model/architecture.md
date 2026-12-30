@@ -102,7 +102,7 @@ The pilot covers 20 product PRs. It stays only if it finds at least 2 confirmed 
 - **Delete only dead subjects.** Rejected: coverage-based reduction. Reduced suites missed faults in up to 52.2% of 1,478 real failed builds ([Shi et al., ISSTA 2018](https://mir.cs.illinois.edu/gyori/pubs/issta18.pdf)).
 - **Shadow before gating.** Rejected: selecting on PRs at once, which would find missed links by breaking `main`.
 - **Vitest's graph plus an always-run list.** Rejected: a per-test coverage map, which has to be recorded, stored and kept fresh.
-- **AI-written tests and bug hunts advise.** Rejected: letting them block a merge. The existing `reviewer` verdict still gates unattended merges. Generated tests can assert faulty behavior: 8-17% did in one study ([arXiv 2610.11835](https://arxiv.org/abs/2610.11835)).
+- **AI-written tests and bug hunts advise.** Rejected: letting them block a merge. The existing `reviewer` verdict still gates unattended merges. Generated tests can assert faulty behavior: 8-17% did in one preprint that used planted faults and one small model ([arXiv 2610.11835](https://arxiv.org/abs/2610.11835)).
 - **Keep test-first.** Rejected: dropping TDD. The change is in what gets committed.
 
 ## Risks
