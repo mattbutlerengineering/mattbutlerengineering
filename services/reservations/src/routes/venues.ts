@@ -11,6 +11,7 @@ import type {
   TableStatusDelta,
 } from "@mbe/types";
 import {
+  takesDepositsIn,
   createProblemDetails,
   venueGroupEndpoints,
   venueGroupTonightEndpoint,
@@ -915,7 +916,8 @@ export const venueRoutes: FastifyPluginAsync = async (fastify) => {
       if (
         body.depositEnabled !== undefined ||
         body.depositType !== undefined ||
-        body.depositAmountCents !== undefined
+        body.depositAmountCents !== undefined ||
+        body.currencyCode !== undefined
       ) {
         const current = await getCurrentVenue();
         if (!current) {
@@ -932,6 +934,24 @@ export const venueRoutes: FastifyPluginAsync = async (fastify) => {
             ? body.depositAmountCents
             : (current.depositAmountCents ?? null);
 
+        const changesDepositOrCurrency =
+          body.depositEnabled !== undefined ||
+          (body.currencyCode !== undefined && body.currencyCode !== current.currencyCode);
+        if (
+          effectiveEnabled &&
+          changesDepositOrCurrency &&
+          !takesDepositsIn(body.currencyCode ?? current.currencyCode)
+        ) {
+          return reply
+            .code(400)
+            .send(
+              createProblemDetails(
+                400,
+                "Bad Request",
+                "Deposits are not available in this currency. Turn deposits off first"
+              )
+            );
+        }
         if (effectiveEnabled) {
           if (effectiveType === null) {
             return reply

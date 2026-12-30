@@ -632,6 +632,17 @@ describe("venueService", () => {
   });
 
   describe("getPolicyById", () => {
+    it("reports no deposit in a currency we do not charge, whatever is stored (#15104)", async () => {
+      vi.mocked(prisma.venue.findUnique).mockResolvedValueOnce(
+        makePrismaVenue({ currencyCode: "KWD" }) as never
+      );
+      // No amount either: a risky guest owes one even where the venue's own policy is off (#11764).
+      expect(await venueService.getPolicyById("venue-1")).toMatchObject({
+        depositEnabled: false,
+        depositAmountCents: null,
+      });
+    });
+
     it("returns the typed policy projection for the venue", async () => {
       vi.mocked(prisma.venue.findUnique).mockResolvedValueOnce(makePrismaVenue() as never);
 
@@ -710,6 +721,14 @@ describe("venueService", () => {
   });
 
   describe("getPublicConfigBySlug", () => {
+    it("shows guests no deposit in a currency we do not charge (#15104)", async () => {
+      vi.mocked(prisma.venue.findFirst).mockResolvedValueOnce(
+        makePrismaVenue({ currencyCode: "KWD" }) as never
+      );
+      const result = await venueService.getPublicConfigBySlug("test-venue");
+      expect(result?.deposit).toMatchObject({ enabled: false, amountCents: null });
+    });
+
     it("maps base config plus deposit policy into the public shape", async () => {
       vi.mocked(prisma.venue.findFirst).mockResolvedValueOnce(makePrismaVenue() as never);
 

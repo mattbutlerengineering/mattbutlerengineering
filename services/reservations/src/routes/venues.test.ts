@@ -1651,6 +1651,21 @@ describe("Venue Routes", () => {
           { depositAmountCents: 50 },
         ],
         [
+          "enabling deposits in a currency we do not charge (#15104)",
+          { ...mockVenue, currencyCode: "KWD", depositEnabled: false },
+          { depositEnabled: true, depositType: "flat", depositAmountCents: 2500 },
+        ],
+        [
+          "moving to a currency we do not charge while deposits stay enabled (#15104)",
+          {
+            ...mockVenue,
+            depositEnabled: true,
+            depositType: "flat" as const,
+            depositAmountCents: 2500,
+          },
+          { currencyCode: "KWD" },
+        ],
+        [
           "clearing amount to null while deposits stay enabled",
           {
             ...mockVenue,
