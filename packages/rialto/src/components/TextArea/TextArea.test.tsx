@@ -256,4 +256,47 @@ describe("TextArea — auto resize", () => {
     rerender(<TextArea label="Session Notes" value="" onChange={() => {}} autoResize />);
     expect(textarea.style.height).toBe("80px");
   });
+
+  it("keeps a manual height when autoResize is off and the value changes", () => {
+    const { rerender } = render(
+      <TextArea label="Session Notes" value="hello" onChange={() => {}} rows={3} />
+    );
+    const textarea = screen.getByLabelText("Session Notes");
+    textarea.style.height = "240px";
+
+    rerender(<TextArea label="Session Notes" value="hello world" onChange={() => {}} rows={3} />);
+
+    expect(textarea.style.height).toBe("240px");
+  });
+
+  it("keeps a manual height when autoResize is off and the user types", () => {
+    render(<TextArea label="Session Notes" rows={3} />);
+    const textarea = screen.getByLabelText("Session Notes");
+    textarea.style.height = "240px";
+
+    fireEvent.change(textarea, { target: { value: "typed" } });
+
+    expect(textarea.style.height).toBe("240px");
+  });
+
+  it("clears the auto-resize height when autoResize turns off", () => {
+    stubScrollHeight(196);
+    const { rerender } = render(
+      <TextArea
+        label="Session Notes"
+        value={"Line\n".repeat(7)}
+        onChange={() => {}}
+        rows={3}
+        autoResize
+      />
+    );
+    const textarea = screen.getByLabelText("Session Notes");
+    expect(textarea.style.height).toBe("196px");
+
+    rerender(
+      <TextArea label="Session Notes" value={"Line\n".repeat(7)} onChange={() => {}} rows={3} />
+    );
+
+    expect(textarea.style.height).toBe("");
+  });
 });

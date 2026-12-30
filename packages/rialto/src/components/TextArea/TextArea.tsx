@@ -84,17 +84,25 @@ export const TextArea = forwardRef<HTMLDivElement, TextAreaProps>(
     const { messages } = useRialtoLocale();
     const field = useField({ id, hint, error, required, showOptional: showOptionalProp });
     const textareaRef = useRef<HTMLTextAreaElement>(null);
+    const autoResizeApplied = useRef(false);
     const [internalLength, setInternalLength] = useState(0);
 
     const handleAutoResize = useCallback(() => {
       const el = textareaRef.current;
       if (!el) return;
       if (!autoResize) {
-        el.style.height = "";
+        // Clear only the height auto-resize itself wrote. A drag on a
+        // textarea without autoResize also sets style.height, and wiping
+        // that on every keystroke would undo the user's resize.
+        if (autoResizeApplied.current) {
+          el.style.height = "";
+          autoResizeApplied.current = false;
+        }
         return;
       }
       el.style.height = "auto";
       el.style.height = `${el.scrollHeight}px`;
+      autoResizeApplied.current = true;
     }, [autoResize]);
 
     // Fit existing content when auto-resize turns on, and follow controlled
