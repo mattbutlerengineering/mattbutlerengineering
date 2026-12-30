@@ -1625,6 +1625,14 @@
         "party_size": "outside the party sizes taken at this time"
       },
       "hardHeading": "Can't book: {{message}}",
+      "reason": {
+        "closed": "The venue is closed at this time.",
+        "booking_closed": "Bookings are not being taken for this time.",
+        "outside_service": "This time is outside the venue's service hours.",
+        "table_blocked": "This table is not available at this time.",
+        "table_unavailable": "This table is out of service or does not fit the party size.",
+        "conflict": "This table is not available at this time."
+      },
       "pickAnotherTime": "Pick another time",
       "pickAnotherTable": "Pick another table",
       "reasonLabel": "Reason (required)",

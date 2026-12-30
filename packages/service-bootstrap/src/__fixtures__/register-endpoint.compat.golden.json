@@ -288,7 +288,7 @@
     "configAbsent": true,
     "schemaHeadersAbsent": true,
     "requestSha256": "afdade8c2c9eb115379101814f6e6a760c6f20e906de07bdbd99fe60fe552550",
-    "responseSha256": "45439993da5b640c9937e5273baf1003a7ac3922651635a379d3cb32c0e1db87"
+    "responseSha256": "6775ad5927c0232d20f1d437dc7f908c35f96c4d7ffc363f02888da67cdba2a7"
   },
   "availabilityConfigEndpoints.stay": {
     "method": "GET",

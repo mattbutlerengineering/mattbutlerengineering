@@ -5,7 +5,7 @@ import type {
   StayResult,
 } from "@mbe/types";
 import { availabilityService } from "./availability.js";
-import { judgeBooking, rejectionDetail, type GateOutcome } from "./assert-bookable.js";
+import { judgeBooking, rejectionDetail, venueWords, type GateOutcome } from "./assert-bookable.js";
 import { prisma } from "./database.js";
 
 function resultOf(outcome: GateOutcome): AvailabilityCheckResult {
@@ -27,7 +27,7 @@ function resultOf(outcome: GateOutcome): AvailabilityCheckResult {
       // The check endpoint sends no date, so it never yields `date-mismatch`.
       const reason =
         rejection.code === "outside-availability" ? rejection.reason : "outside_service";
-      return { kind: "hard", reason, message };
+      return { kind: "hard", reason, message, ...venueWords(rejection) };
     }
   }
 }

@@ -1662,6 +1662,14 @@
         "party_size": "fuera de los tamaños de grupo que se aceptan a esa hora"
       },
       "hardHeading": "No se puede reservar: {{message}}",
+      "reason": {
+        "closed": "El local está cerrado a esta hora.",
+        "booking_closed": "No se toman reservas para esta hora.",
+        "outside_service": "Esta hora está fuera del horario de servicio del local.",
+        "table_blocked": "Esta mesa no está disponible a esta hora.",
+        "table_unavailable": "Esta mesa está fuera de servicio o no es adecuada para el tamaño del grupo.",
+        "conflict": "Esta mesa no está disponible a esta hora."
+      },
       "pickAnotherTime": "Elegir otro horario",
       "pickAnotherTable": "Elegir otra mesa",
       "reasonLabel": "Motivo (obligatorio)",
