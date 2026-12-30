@@ -80,6 +80,7 @@ const EXPECTED_SITES = [
   "ci.yml:build.postgres",
   "e2e.yml:hospitality-e2e.postgres",
   "e2e.yml:hospitality-e2e.redis",
+  "load-test-booking.yml:booking-load-test.postgres",
 ];
 const siteLabel = (s) => `${s.file}:${s.jobId}.${s.serviceId}`;
 
