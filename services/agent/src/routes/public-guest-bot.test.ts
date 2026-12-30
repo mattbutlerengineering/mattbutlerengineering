@@ -308,6 +308,22 @@ describe("POST /api/gen/public/venues/:slug/bot (#12949)", () => {
     expect(tooLongUser.statusCode).toBe(400);
   });
 
+  it("answers a party larger than online booking slots and tells the model its real size", async () => {
+    const res = await app.inject({
+      method: "POST",
+      url: BOT_URL("the-oak"),
+      payload: {
+        messages: [{ role: "user", content: "Do you have a private room?" }],
+        date: "2026-12-25",
+        partySize: 25,
+      },
+    });
+
+    expect(res.statusCode).toBe(200);
+    const args = generateTextFn.mock.calls.at(-1)![0] as { system: string };
+    expect(args.system).toContain("partySize=25");
+  });
+
   it("runs with read-only tools only, maxSteps=2, maxOutputTokens=512, and never exposes staff_only knowledge or PII", async () => {
     await knowledgeRepo.create("venue-1", "staff-1", {
       audience: "guest_public",
