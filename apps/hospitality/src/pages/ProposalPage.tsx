@@ -2,7 +2,16 @@ import { useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useParams } from "react-router";
 import { useTranslation } from "react-i18next";
-import { Alert, Button, Card, EmptyState, Stack, Text } from "@mattbutlerengineering/rialto";
+import {
+  Alert,
+  Button,
+  Card,
+  Divider,
+  EmptyState,
+  Heading,
+  Stack,
+  Text,
+} from "@mattbutlerengineering/rialto";
 import type { FloorPlan, FloorPlanLayout, Table, TableShapeMetadata } from "@mbe/types";
 import { ApiClientError, type ProposalAcceptResult, type ProposalData } from "@mbe/api-client";
 import { ProposalAccept, type ProposalAcceptProps } from "./ProposalAccept.js";
@@ -36,6 +45,7 @@ class ProposalLoadError extends Error {
 }
 
 const NO_OP = () => undefined;
+const TABLE_NAMES_SHOWN = 6;
 
 function toFloorPlan(plan: NonNullable<ProposalData["floorPlan"]>): FloorPlan {
   return {
@@ -203,11 +213,41 @@ function ProposalPageContent() {
 
   const money = (cents: number) =>
     formatCurrencyFromCents(cents, data.venue.currencyCode, i18n.language);
+  const dateLabel = formatLongDateWithYear(data.date, i18n.language);
   const timeRange = formatProposalTimeRange(data.startTime, data.endTime, i18n.language);
   const planTables = data.tables.filter((table) => table.floorPlanId === data.floorPlan?.id);
   const highlight = new Map<string, TableDisplayStatus>(
     data.tables.map((table) => [table.id, "reserved-soon"])
   );
+  // Name the first few tables held; a long arrangement ends in a count, not a wall of names.
+  const shownTables = data.tables.slice(0, TABLE_NAMES_SHOWN).map((table) => table.name);
+  const hiddenTables = data.tables.length - shownTables.length;
+  const tableNames =
+    shownTables.length === 0
+      ? ""
+      : hiddenTables > 0
+        ? t("proposalPage.tablesAndMore", { names: shownTables.join(", "), count: hiddenTables })
+        : shownTables.join(", ");
+  // Still open: the quote carries the decision. Answered: the quote stays, the outcome follows it.
+  // Keyed on status alone, so a guest mid-payment keeps the same mounted form while it confirms.
+  const open = data.status === "SENT";
+  const dueToday = data.depositCents > 0 ? money(data.depositCents) : null;
+
+  const outcome =
+    // A paid guest whose event has just begun reads "confirming", never "expired".
+    confirming && data.status === "EXPIRED" ? null : (
+      <ProposalOutcome
+        data={data}
+        timeRange={timeRange}
+        money={money}
+        dateLabel={dateLabel}
+        dueToday={dueToday}
+        onAccept={() => api.reservations.acceptProposal(token)}
+        onDecline={(note, options) => api.reservations.declineProposal(token, note, options)}
+        onSettled={settle}
+        onDeclined={reloadWithoutPolling}
+      />
+    );
 
   return (
     <VenueThemeScope theme={data.venue.theme}>
@@ -217,96 +257,129 @@ function ProposalPageContent() {
             <WidgetLocalePicker />
           </Stack>
 
-          <PageHeader title={t("proposalPage.heading")} />
+          <PageHeader title={t("proposalPage.heading", { venue: data.venue.name })} />
 
-          <Card
-            role="group"
-            aria-label={t("proposalPage.cardLabel", { venue: data.venue.name })}
-            data-testid="proposal-card"
-          >
-            <Stack gap="sm" className={styles.cardInset}>
-              <Text as="p" variant="display">
-                {data.venue.name}
-              </Text>
-              <Text variant="body">{formatLongDateWithYear(data.date, i18n.language)}</Text>
-              {timeRange ? (
-                <Text variant="body" color="secondary">
-                  {timeRange}
-                </Text>
-              ) : null}
-              <Text variant="body" color="secondary">
-                {t("proposalPage.seats", { count: data.seatCount })}
-              </Text>
-              {data.venue.address ? (
-                <VenueLocation venueName={data.venue.name} address={data.venue.address} />
-              ) : null}
-            </Stack>
-          </Card>
-
-          {data.floorPlan ? (
-            <Card>
-              <div
-                className={styles.canvas}
-                role="group"
-                aria-label={t("proposalPage.arrangementLabel")}
-              >
-                <FloorPlanCanvas
-                  floorPlan={toFloorPlan(data.floorPlan)}
-                  tables={planTables.map(toTable)}
-                  tableStatuses={highlight}
-                  onTableMove={NO_OP}
-                  onTableSelect={NO_OP}
-                  selectedTableId={null}
-                  readOnly
-                />
-              </div>
+          <div className={styles.layout}>
+            <Card
+              role="group"
+              aria-label={t("proposalPage.cardLabel", { venue: data.venue.name })}
+              data-testid="proposal-card"
+              className={styles.details}
+            >
+              <Stack gap="md" className={styles.cardInset}>
+                <Heading level={2} size={6}>
+                  {t("proposalPage.detailsTitle")}
+                </Heading>
+                <dl className={styles.facts}>
+                  <Fact label={t("proposalPage.summaryDate")} value={dateLabel} />
+                  {timeRange ? (
+                    <Fact label={t("proposalPage.summaryTime")} value={timeRange} />
+                  ) : null}
+                  <Fact
+                    label={t("proposalPage.summarySeats")}
+                    value={t("proposalPage.seats", { count: data.seatCount })}
+                  />
+                </dl>
+                {tableNames ? (
+                  <div className={styles.tables}>
+                    <Text variant="caption" color="secondary">
+                      {t("proposalPage.summaryTables")}
+                    </Text>
+                    <Text variant="body">{tableNames}</Text>
+                  </div>
+                ) : null}
+                {data.venue.address ? (
+                  <VenueLocation venueName={data.venue.name} address={data.venue.address} />
+                ) : null}
+              </Stack>
             </Card>
-          ) : null}
 
-          <Card>
-            <Stack gap="sm" className={styles.cardInset}>
-              <Text as="h2" variant="label">
-                {t("proposalPage.termsTitle")}
-              </Text>
-              <dl className={styles.terms}>
-                {data.pricePerHeadCents !== null ? (
-                  <TermRow
-                    label={t("proposalPage.pricePerHead")}
-                    value={money(data.pricePerHeadCents)}
-                  />
+            <section aria-labelledby="proposal-quote-title" className={styles.decision}>
+              <Stack gap="md">
+                <Card variant="elevated">
+                  <Stack gap="md" className={styles.cardInset}>
+                    <Heading level={2} size={6} id="proposal-quote-title">
+                      {t("proposalPage.quoteTitle")}
+                    </Heading>
+                    <dl className={styles.terms}>
+                      {data.pricePerHeadCents !== null ? (
+                        // Per guest only: seats are table capacity, not the party size the venue bills on.
+                        <TermRow
+                          label={t("proposalPage.pricePerHead")}
+                          value={money(data.pricePerHeadCents)}
+                        />
+                      ) : null}
+                      {data.minimumSpendCents !== null ? (
+                        <TermRow
+                          label={t("proposalPage.minimumSpend")}
+                          value={money(data.minimumSpendCents)}
+                        />
+                      ) : null}
+                    </dl>
+                    {open && dueToday && !confirming ? (
+                      <>
+                        <Divider spacing="compact" />
+                        <div className={styles.due}>
+                          <Text variant="body" className={styles.dueLabel}>
+                            {t("proposalPage.dueToday")}
+                          </Text>
+                          <Text as="p" variant="display" className={styles.dueAmount}>
+                            {dueToday}
+                          </Text>
+                          <Text variant="caption" color="secondary">
+                            {t("proposalPage.dueTodayNote")}
+                          </Text>
+                        </div>
+                      </>
+                    ) : null}
+                    {open ? outcome : null}
+                  </Stack>
+                </Card>
+                {open ? null : outcome}
+                {confirming ? (
+                  <Alert variant="info" title={t("alertTitle.depositConfirming")}>
+                    {t("proposalPage.confirmingDeposit")}
+                  </Alert>
                 ) : null}
-                {data.minimumSpendCents !== null ? (
-                  <TermRow
-                    label={t("proposalPage.minimumSpend")}
-                    value={money(data.minimumSpendCents)}
-                  />
-                ) : null}
-                <TermRow label={t("proposalPage.deposit")} value={money(data.depositCents)} />
-              </dl>
-            </Stack>
-          </Card>
+              </Stack>
+            </section>
 
-          {/* A paid guest whose event has just begun reads "confirming", never "expired". */}
-          {confirming && data.status === "EXPIRED" ? null : (
-            <ProposalOutcome
-              data={data}
-              timeRange={timeRange}
-              money={money}
-              dateLabel={formatLongDateWithYear(data.date, i18n.language)}
-              onAccept={() => api.reservations.acceptProposal(token)}
-              onDecline={(note, options) => api.reservations.declineProposal(token, note, options)}
-              onSettled={settle}
-              onDeclined={reloadWithoutPolling}
-            />
-          )}
-          {confirming ? (
-            <Alert variant="info" title={t("alertTitle.depositConfirming")}>
-              {t("proposalPage.confirmingDeposit")}
-            </Alert>
-          ) : null}
+            {data.floorPlan ? (
+              <Card className={styles.plan}>
+                <div
+                  className={styles.canvas}
+                  role="group"
+                  aria-label={t("proposalPage.arrangementLabel")}
+                >
+                  <FloorPlanCanvas
+                    floorPlan={toFloorPlan(data.floorPlan)}
+                    tables={planTables.map(toTable)}
+                    tableStatuses={highlight}
+                    onTableMove={NO_OP}
+                    onTableSelect={NO_OP}
+                    selectedTableId={null}
+                    readOnly
+                  />
+                </div>
+              </Card>
+            ) : null}
+          </div>
         </Stack>
       </main>
     </VenueThemeScope>
+  );
+}
+
+function Fact({ label, value }: { label: string; value: string }) {
+  return (
+    <div className={styles.fact}>
+      <dt>
+        <Text variant="caption" color="secondary">
+          {label}
+        </Text>
+      </dt>
+      <dd className={styles.factValue}>{value}</dd>
+    </div>
   );
 }
 
@@ -330,6 +403,7 @@ function ProposalOutcome({
   timeRange,
   money,
   dateLabel,
+  dueToday,
   onAccept,
   onDecline,
   onSettled,
@@ -339,6 +413,7 @@ function ProposalOutcome({
   timeRange: string | null;
   money: (cents: number) => string;
   dateLabel: string;
+  dueToday: string | null;
   onAccept: () => Promise<ProposalAcceptResult>;
   onDecline: NonNullable<ProposalAcceptProps["onDecline"]>;
   onSettled: () => void;
@@ -397,6 +472,7 @@ function ProposalOutcome({
   }
   return (
     <ProposalAccept
+      dueToday={dueToday}
       onAccept={onAccept}
       onDecline={onDecline}
       onSettled={onSettled}
