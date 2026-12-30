@@ -193,10 +193,26 @@ export function TimeUpgradePilotReport({ venueId, date, locale }: TimeUpgradePil
                   </li>
                   <li className={styles.bucketRow}>
                     <Text variant="caption" color="secondary">
+                      {t("timeUpgrades.report.authConsumed")}
+                    </Text>
+                    <Text variant="caption">
+                      {formatCount(report.authorizations.consumed, locale)}
+                    </Text>
+                  </li>
+                  <li className={styles.bucketRow}>
+                    <Text variant="caption" color="secondary">
                       {t("timeUpgrades.report.authWithdrawn")}
                     </Text>
                     <Text variant="caption">
                       {formatCount(report.authorizations.withdrawn, locale)}
+                    </Text>
+                  </li>
+                  <li className={styles.bucketRow}>
+                    <Text variant="caption" color="secondary">
+                      {t("timeUpgrades.report.authExpired")}
+                    </Text>
+                    <Text variant="caption">
+                      {formatCount(report.authorizations.expired, locale)}
                     </Text>
                   </li>
                   <li className={styles.bucketRow}>
