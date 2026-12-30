@@ -72,7 +72,9 @@ vi.mock("./TableShape.js", () => ({
     status,
     dimmed,
     hideCovers,
+    draggable,
   }: {
+    draggable?: boolean;
     hideCovers?: boolean;
     dimmed?: boolean;
     table: Table;
@@ -89,6 +91,7 @@ vi.mock("./TableShape.js", () => ({
       // eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions
       <div
         data-hide-covers={String(hideCovers ?? false)}
+        data-draggable={String(draggable ?? true)}
         data-testid={`table-shape-${table.id}`}
         data-selected={isSelected}
         data-dragging={isDragging}
@@ -1292,6 +1295,11 @@ describe("FloorPlanCanvas guest view (#15294)", () => {
   it("hides the cover range from a guest", () => {
     render(<FloorPlanCanvas {...defaultProps} tables={oneTable} readOnly guestView />);
     expect(screen.getByTestId("table-shape-t1").dataset.hideCovers).toBe("true");
+  });
+
+  it("does not let a guest drag a table", () => {
+    render(<FloorPlanCanvas {...defaultProps} tables={oneTable} readOnly guestView />);
+    expect(screen.getByTestId("table-shape-t1").dataset.draggable).toBe("false");
   });
 
   it("does not tell a guest how to move tables", () => {

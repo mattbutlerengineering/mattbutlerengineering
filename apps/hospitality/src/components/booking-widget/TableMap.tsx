@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { Skeleton, SkeletonGroup, Text } from "@mattbutlerengineering/rialto";
 import type { FloorPlan, Table, TableDisplayStatus } from "@mbe/types";
 import type { PublicTableMapTable } from "@mbe/api-client";
+import { tableBounds } from "../floor-plan/room-geometry.js";
 import styles from "./TableChoiceStep.module.css";
 
 // Konva is heavy and the widget is embedded: load the canvas only when a map is drawn.
@@ -28,13 +29,15 @@ const isPlaced = (table: PublicTableMapTable): table is PlacedTable => {
 
 /** The box the tables occupy. `x`/`y` are each table's centre (see TableShape). */
 function boundsOf(placed: PlacedTable[]) {
-  const boxes = placed.map(({ shapeMetadata: m }) => {
-    const w = m.width ?? DEFAULT_TABLE_SIZE;
-    const h = m.height ?? DEFAULT_TABLE_SIZE;
-    const x = m.x ?? 0;
-    const y = m.y ?? 0;
-    return { left: x - w / 2, right: x + w / 2, top: y - h / 2, bottom: y + h / 2 };
-  });
+  const boxes = placed.map(({ shapeMetadata: m }) =>
+    tableBounds({
+      x: m.x ?? 0,
+      y: m.y ?? 0,
+      width: m.width ?? DEFAULT_TABLE_SIZE,
+      height: m.height ?? DEFAULT_TABLE_SIZE,
+      rotation: m.rotation ?? 0,
+    })
+  );
   const left = Math.min(...boxes.map((box) => box.left));
   const top = Math.min(...boxes.map((box) => box.top));
   const contentWidth = Math.max(...boxes.map((box) => box.right)) - left;

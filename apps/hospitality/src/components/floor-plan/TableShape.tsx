@@ -100,6 +100,8 @@ export interface TableShapeProps {
   dimmed?: boolean;
   /** Leave the cover range off the label (a guest reads seats from the list). */
   hideCovers?: boolean;
+  /** False keeps the table where the plan put it. */
+  draggable?: boolean;
 }
 
 function TableShapeComponent({
@@ -114,6 +116,7 @@ function TableShapeComponent({
   stageScale = 1,
   dimmed = false,
   hideCovers = false,
+  draggable = true,
 }: TableShapeProps) {
   const dragShadowRef = useRef<Konva.Shape>(null);
   const furnitureRef = useRef<Konva.Group>(null);
@@ -209,7 +212,7 @@ function TableShapeComponent({
       x={x}
       y={y}
       rotation={rotation}
-      draggable
+      draggable={draggable}
       onDragStart={handleDragStart}
       onDragEnd={handleDragEnd}
       onClick={handleClick}

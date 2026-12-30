@@ -6,7 +6,9 @@
 }
 
 .withConciergeClearance {
-  padding-block-end: calc(var(--rialto-space-4xl) + var(--rialto-space-xs));
+  /* The height the floating concierge pill takes; anything pinned to the bottom clears it. */
+  --concierge-clearance: calc(var(--rialto-space-4xl) + var(--rialto-space-xs));
+  padding-block-end: var(--concierge-clearance);
 }
 
 .errorCenter {

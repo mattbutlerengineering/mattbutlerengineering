@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, it, expect, vi } from "vitest";
 import { render, screen, fireEvent, within } from "@testing-library/react";
 import type { ComponentPropsWithRef, HTMLAttributes, ReactNode } from "react";
@@ -325,6 +327,19 @@ describe("TableChoiceStep layout", () => {
   });
 });
 
+describe("guest concierge clearance", () => {
+  const css = (path: string) => readFileSync(join(import.meta.dirname, path), "utf-8");
+
+  it("pins the preview above the concierge pill where there is one (#15295)", () => {
+    expect(css("../../pages/PublicBookingPage.module.css")).toMatch(
+      /\.withConciergeClearance\s*\{[^}]*--concierge-clearance:/
+    );
+    expect(css("TableChoiceStep.module.css")).toMatch(
+      /\.preview\s*\{[^}]*inset-block-end:\s*var\(--concierge-clearance,/
+    );
+  });
+});
+
 describe("TableChoiceStep map", () => {
   const placed = { x: 100, y: 80, width: 60, height: 60, shape: "square" };
   const mapped = [
@@ -386,6 +401,20 @@ describe("TableChoiceStep map", () => {
     expect(within(map).getByRole("button", { name: "map:A" }).dataset.at).toBe("78,78");
     expect(within(map).getByRole("button", { name: "map:B" }).dataset.at).toBe("478,278");
     expect(map.dataset.plan).toBe("556x356");
+  });
+
+  it("frames a rotated table by the space it actually takes (#15297)", async () => {
+    const long = { x: 500, y: 500, width: 300, height: 60, rotation: 90, shape: "rectangle" };
+    render(
+      <TableChoiceStep
+        tables={[table({ id: "a", name: "A", shapeMetadata: long })]}
+        notice={null}
+        onChoose={vi.fn()}
+      />
+    );
+    const map = await screen.findByTestId("map");
+    // Turned a quarter, it is 60 wide and 300 tall: 300 + 48 of padding each side.
+    expect(map.dataset.plan).toBe("400x396");
   });
 
   it("highlights free fitting tables and leaves out tables with no position", async () => {

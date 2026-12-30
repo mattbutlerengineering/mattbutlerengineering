@@ -53,6 +53,7 @@
   scroll-margin-block-end: 14rem;
   /* Long fr-CA feature names wrap instead of clipping at 375px. */
   overflow-wrap: anywhere;
+  white-space: normal;
 }
 
 .option:hover {
@@ -139,7 +140,7 @@
 .preview {
   /* Stays on screen however long the list is (#15295). */
   position: sticky;
-  inset-block-end: var(--rialto-space-xs);
+  inset-block-end: var(--concierge-clearance, var(--rialto-space-xs));
   z-index: var(--rialto-z-local);
   box-shadow: var(--rialto-shadow-lg);
   display: flex;

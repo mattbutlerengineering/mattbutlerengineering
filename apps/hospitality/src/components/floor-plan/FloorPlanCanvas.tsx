@@ -523,6 +523,7 @@ export function FloorPlanCanvas({
                 dimmed={dragCandidateTableIds ? !dragCandidateTableIds.has(table.id) : false}
                 stageScale={scale}
                 hideCovers={guestView}
+                draggable={!guestView}
               />
             ))}
           </Layer>
