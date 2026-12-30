@@ -46,6 +46,21 @@ async function isAlreadyCanceledPaymentIntentError(
 }
 
 export function createHoldDepositVoider(deps: HoldDepositVoiderDeps): HoldDepositVoider {
+  /** Cancels an intent; one that is already canceled or missing counts as done. */
+  const cancelIntent = async (depositId: string, paymentIntentId: string): Promise<void> => {
+    try {
+      await deps.payments.cancelPaymentIntent(paymentIntentId, `${depositId}:void`);
+    } catch (err) {
+      if (!(await isAlreadyCanceledPaymentIntentError(err, paymentIntentId, deps.payments))) {
+        throw err;
+      }
+      deps.logger.warn(
+        { err, depositId, paymentIntentId },
+        "hold payment intent already canceled or missing during void"
+      );
+    }
+  };
+
   const voidDeposit = async (depositId: string): Promise<void> => {
     const deposit = await deps.deposits.getById(depositId);
     if (!deposit || deposit.reservationId !== null) return;
@@ -65,29 +80,22 @@ export function createHoldDepositVoider(deps: HoldDepositVoiderDeps): HoldDeposi
       }
       return;
     }
+    if (deposit.status === "refunded" && deposit.stripePaymentIntentId) {
+      // refund() marks the row before Stripe answers, and puts it back if Stripe refuses. The caller
+      // may delete the hold next, which hides the row from that, so ask Stripe itself (#15308).
+      const intent = await deps.payments.retrievePaymentIntent?.(deposit.stripePaymentIntentId);
+      if (intent?.status === "requires_capture") {
+        await cancelIntent(depositId, deposit.stripePaymentIntentId);
+      }
+      return;
+    }
     if (deposit.status !== "pending") return;
 
     // Never authorised: cancel the intent so a late authorisation cannot land, then drop the row.
     // Treat already-canceled/missing intents (and already-succeeded SetupIntents) as voided so
     // an expired hold cannot stay pinned forever and starve cleanupExpired().
     if (deposit.stripePaymentIntentId) {
-      try {
-        await deps.payments.cancelPaymentIntent(deposit.stripePaymentIntentId, `${depositId}:void`);
-      } catch (err) {
-        if (
-          !(await isAlreadyCanceledPaymentIntentError(
-            err,
-            deposit.stripePaymentIntentId,
-            deps.payments
-          ))
-        ) {
-          throw err;
-        }
-        deps.logger.warn(
-          { err, depositId, paymentIntentId: deposit.stripePaymentIntentId },
-          "pending hold payment intent already canceled or missing during void"
-        );
-      }
+      await cancelIntent(depositId, deposit.stripePaymentIntentId);
     } else if (deposit.stripeSetupIntentId && deps.payments.cancelSetupIntent) {
       try {
         await deps.payments.cancelSetupIntent(deposit.stripeSetupIntentId, `${depositId}:void`);

@@ -262,11 +262,11 @@ async function bookHold(input: ConfirmHoldInput, hold: HoldRow): Promise<Confirm
   if (paymentRequired && !authorised && hold.expiresAt >= new Date()) {
     return refused({ kind: "payment_required" });
   }
-  // The deposit is visible to its venue only through the hold row (RLS), so it is voided BEFORE
-  // that row is deleted: after the delete the deposit could no longer be read, let alone cancelled.
-  const voidHoldDeposit = async () => {
-    if (holdDeposit) await input.voidDeposit?.(holdDeposit.id);
-  };
+  // Voiding asks Stripe, so it never happens inside the slot transaction, where other guests wait on
+  // its locks (#15308). The deposit is visible to its venue only through the hold row (RLS): once
+  // that row is deleted it can no longer be read, let alone cancelled.
+  // Not required of this guest and never authorised: cancel it rather than orphan it.
+  if (holdDeposit && !authorised) await input.voidDeposit?.(holdDeposit.id);
 
   // Step 3: Atomic slot write under the advisory lock + transaction.
   const holdTableIds = hold.combination?.members.map((m) => m.tableId);
@@ -306,9 +306,18 @@ async function bookHold(input: ConfirmHoldInput, hold: HoldRow): Promise<Confirm
         return undefined;
       },
       // Every unbookable outcome (expired, conflict, gate refusal) consumes the hold.
-      // The guest may have authorised a deposit for this hold: release it first, then the hold.
       onUnbookable: async (tx) => {
-        await voidHoldDeposit();
+        // A deposit is voided outside this transaction and is reachable only through the hold, so
+        // the hold is ended, which frees the table now. The expiry sweep deletes it once the
+        // deposit is released (#15308).
+        if (holdDeposit) {
+          const now = new Date();
+          await tx.reservationHold.updateMany({
+            where: { id: holdId, expiresAt: { gt: now } },
+            data: { expiresAt: now },
+          });
+          return;
+        }
         try {
           await tx.reservationHold.delete({ where: { id: holdId } });
         } catch (err: unknown) {
@@ -374,14 +383,14 @@ async function bookHold(input: ConfirmHoldInput, hold: HoldRow): Promise<Confirm
           if (linked.count !== 1) {
             throw new Error(`deposit ${holdDeposit.id} is no longer held and unlinked`);
           }
-        } else {
-          // Not required of this guest and never authorised: cancel it rather than orphan it.
-          await voidHoldDeposit();
         }
 
-        // Delete the hold in the same transaction as the reservation insert.
+        // Delete the hold in the same transaction as the reservation insert. One that a refusal has
+        // ended meanwhile books nothing.
         try {
-          await tx.reservationHold.delete({ where: { id: holdId } });
+          await tx.reservationHold.delete({
+            where: { id: holdId, expiresAt: { gte: new Date() } },
+          });
         } catch (err: unknown) {
           if (isPrismaNotFound(err)) throw new HoldConsumedError();
           throw err;
@@ -402,6 +411,17 @@ async function bookHold(input: ConfirmHoldInput, hold: HoldRow): Promise<Confirm
 
   if (!result.ok) {
     const { conflict } = result;
+    if (holdDeposit && authorised) {
+      try {
+        await input.voidDeposit?.(holdDeposit.id);
+      } catch (err: unknown) {
+        // The expiry sweep tries again before it deletes the hold.
+        serviceLog().warn(
+          { err, holdId, depositId: holdDeposit.id },
+          "could not release the deposit of a refused booking"
+        );
+      }
+    }
     if (conflict.code === "NOT_BOOKABLE") {
       return refused({ kind: "gate_rejected", rejection: conflict.rejection });
     }

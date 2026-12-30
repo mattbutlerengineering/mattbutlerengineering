@@ -1199,6 +1199,10 @@ describe("confirmHold", () => {
         inTransaction,
       });
 
+      // Not one that a refusal has ended meanwhile (#15308).
+      expect(holdDelete).toHaveBeenCalledWith({
+        where: { id: "hold-1", expiresAt: { gte: expect.any(Date) } },
+      });
       expect(txError).toBeInstanceOf(Error);
       expect(inTransaction).not.toHaveBeenCalled();
       expect(result).toMatchObject({ success: false, refusal: { kind: "hold_not_found" } });
