@@ -220,6 +220,18 @@ const DATA_COMPONENTS = [
   "NeonSign",
 ] as const;
 
+describe("manifest drift guard — InputGroup props", () => {
+  it("lists InputGroup wrapper props so the showcase Props table has rows", () => {
+    const entry = manifest.components.find((c) => c.name === "InputGroup");
+    expect(entry, "InputGroup is missing from the rialto manifest.").toBeDefined();
+    expect(
+      entry!.props.map((p) => p.name),
+      'InputGroup is in the manifest with no props, so its Props table renders "No data". ' +
+        'Declare the wrapper props on InputGroupProps and run "pnpm build --filter @mattbutlerengineering/rialto".'
+    ).toEqual(expect.arrayContaining(["className", "aria-label", "aria-labelledby"]));
+  });
+});
+
 describe("manifest drift guard — documented data shapes", () => {
   it.each([
     ["AccordionItem", ["id", "title", "content", "disabled"]],
