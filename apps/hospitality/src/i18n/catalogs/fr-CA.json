@@ -1376,8 +1376,7 @@
         "description": "Utilisez ceci si vous avez remis {{amount}} au client en argent comptant ou par virement. Le montant ne sera plus envoyé par Stripe et vous ne pourrez pas annuler.",
         "confirm": "Marquer comme payé",
         "cancel": "Annuler"
-      },
-      "refundInProgress": "Ce remboursement a changé ou est en cours d’envoi. Vérifiez le montant et réessayez dans 5 minutes."
+      }
     },
     "cancel": {
       "feeUnknown": "Nous n'avons pas pu vérifier les conditions d'annulation. L'annulation pourrait vous coûter une partie ou la totalité de votre dépôt.",
@@ -1531,7 +1530,11 @@
     "combination-has-upcoming": "Cette combinaison a des réservations à venir. Déplacez-les ou annulez-les d’abord. Si quelqu’un la réserve en ce moment, attendez quelques minutes et réessayez.",
     "floor-plan-active": "C’est le plan de salle actif. Activez-en un autre avant de le supprimer.",
     "floor-plan-has-upcoming": "Les tables de ce plan de salle ont des réservations à venir. Déplacez-les ou annulez-les avant de le supprimer.",
-    "floor-plan-just-booked": "Une table de ce plan de salle vient d’être réservée. Réessayez de le supprimer."
+    "floor-plan-just-booked": "Une table de ce plan de salle vient d’être réservée. Réessayez de le supprimer.",
+    "deposit-changed": "Un collègue a déjà modifié ce dépôt, ou son remboursement est en cours d’envoi. Vérifiez le montant et réessayez dans 5 minutes.",
+    "deposit-already-done": "C’est déjà fait pour ce dépôt. Il n’y a rien d’autre à faire.",
+    "deposit-already-charged": "Ce dépôt a déjà été débité de la carte du client et ne peut plus être libéré. Vérifiez le paiement dans Stripe.",
+    "deposit-not-possible": "Ce dépôt ne peut plus être modifié ainsi. Fermez la réservation et rouvrez-la pour voir où elle en est."
   },
   "guestApiError": {
     "cancelConflict": "Nous n’avons pas pu annuler votre réservation pour l’instant. Rechargez la page et, si elle y est toujours, réessayez dans quelques minutes.",
