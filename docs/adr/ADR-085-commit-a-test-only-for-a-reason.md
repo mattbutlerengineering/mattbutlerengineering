@@ -20,7 +20,7 @@ One study found 8-17% of generated tests asserted faulty behavior ([arXiv 2610.1
 - An agent may write any number of tests while working. Test-first stays mandatory.
 - A test is committed only for a **contract**, an **invariant**, a **regression** or a **journey**.
 - Expected values come from the requirement, never from the code's output.
-- AI bug hunting is advisory. A confirmed bug leaves one regression test.
+- AI bug hunting is advisory. A confirmed bug leaves one regression test. The existing `reviewer` verdict still gates unattended merges.
 - Tests are removed when their subject is dead, never on coverage overlap alone.
 
 The working rule is `.claude/rules/test-decisions.md`.
@@ -36,7 +36,7 @@ The working rule is `.claude/rules/test-decisions.md`.
 - **A cap on test count or lines.** A count says nothing about which tests matter.
 - **Coverage-based suite reduction.** Reduced suites missed faults in up to 52.2% of 1,478 real failed builds ([Shi et al.](https://mir.cs.illinois.edu/gyori/pubs/issta18.pdf)).
 - **Dropping test-first.** The change is in what gets committed, not in how code gets written.
-- **A blocking AI review of behavior.** Its false reports are too frequent for it to act as proof.
+- **Letting AI-written throwaway tests or bug hunts block a merge.** Their false reports are too frequent for them to act as proof.
 
 ## Consequences
 
