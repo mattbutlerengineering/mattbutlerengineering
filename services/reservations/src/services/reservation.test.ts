@@ -58,6 +58,7 @@ vi.mock("./assert-bookable.js", () => ({
 }));
 
 import { reservationService } from "./reservation.js";
+import type { ReservationStatus } from "@mbe/types";
 import { guestService } from "./guest.js";
 import { currentServiceDay } from "./current-service-day.js";
 import { resolveGuestLink } from "./guest-link.js";
@@ -3253,9 +3254,14 @@ describe("reservationService.listForGuestScope (#13693)", () => {
 describe("one Big Table dinner counts once against the guest (#15293)", () => {
   afterEach(() => vi.restoreAllMocks());
 
-  async function close(status: "COMPLETED" | "NO_SHOW", sibling: { id: string } | null) {
+  async function close(status: "COMPLETED" | "NO_SHOW", sibling?: ReservationStatus) {
     const row = makePrismaReservation({ status: "CONFIRMED", guestId: "g1", eventId: "evt_1" });
-    const findFirst = vi.fn().mockResolvedValue(sibling);
+    // The other table of the event, matched against the status filter the query asks for.
+    const findFirst = vi.fn(async ({ where }: any) => {
+      const wanted = where.status;
+      const hit = sibling && (wanted.notIn ? !wanted.notIn.includes(sibling) : wanted === sibling);
+      return hit ? { id: "res-0" } : null;
+    });
     vi.mocked(prisma.reservation.findUnique).mockResolvedValue(row as never);
     vi.mocked(prisma.$transaction).mockImplementationOnce(((
       fn: (client: unknown) => Promise<unknown>
@@ -3282,21 +3288,24 @@ describe("one Big Table dinner counts once against the guest (#15293)", () => {
     return { count: status === "COMPLETED" ? visit : noShow, findFirst };
   }
 
-  it.each(["COMPLETED", "NO_SHOW"] as const)("counts the first table marked %s", async (status) => {
-    const { count } = await close(status, null);
-    expect(count).toHaveBeenCalledTimes(1);
-  });
+  it.each([
+    ["COMPLETED", undefined, 1],
+    ["COMPLETED", "CONFIRMED", 1],
+    ["COMPLETED", "NO_SHOW", 1],
+    ["COMPLETED", "COMPLETED", 0],
+    ["NO_SHOW", undefined, 1],
+    ["NO_SHOW", "CANCELLED", 1],
+    ["NO_SHOW", "COMPLETED", 0],
+    ["NO_SHOW", "CONFIRMED", 0],
+    ["NO_SHOW", "NO_SHOW", 1],
+  ] as const)("marking %s beside a %s table counts %i", async (status, sibling, times) => {
+    const { count, findFirst } = await close(status, sibling);
 
-  it.each(["COMPLETED", "NO_SHOW"] as const)(
-    "does not count another table of the same event marked %s",
-    async (status) => {
-      const { count, findFirst } = await close(status, { id: "res-0" });
-      expect(count).not.toHaveBeenCalled();
-      expect(findFirst).toHaveBeenCalledWith(
-        expect.objectContaining({
-          where: expect.objectContaining({ eventId: "evt_1", guestId: "g1", status }),
-        })
-      );
-    }
-  );
+    expect(count).toHaveBeenCalledTimes(times);
+    expect(findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({ eventId: "evt_1", guestId: "g1" }),
+      })
+    );
+  });
 });

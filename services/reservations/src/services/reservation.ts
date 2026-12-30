@@ -618,22 +618,25 @@ export const reservationService = {
           });
           if (count === 0) return null;
 
-          // A Big Table event is one dinner over several tables, so its guest is counted
-          // once (#15293). The row lock makes two tables closed together see each other.
+          // A Big Table event is one dinner over several tables (#15293): one visit if any
+          // table completes, else one no-show when the last table closes. An unused table of
+          // a party that came is not a no-show. The row lock makes two tables closed
+          // together see each other.
           let countsForGuest = true;
           if (
             existing.guestId &&
             existing.eventId &&
             (data.status === "NO_SHOW" || data.status === "COMPLETED")
           ) {
-            await client.$queryRaw`SELECT id FROM guests WHERE id = ${existing.guestId} FOR UPDATE`;
+            await client.$queryRaw`SELECT id FROM guests WHERE id = ${existing.guestId} FOR NO KEY UPDATE`;
             const counted = await client.reservation.findFirst({
               where: {
                 id: { not: id },
                 venueId: existing.venueId,
                 eventId: existing.eventId,
                 guestId: existing.guestId,
-                status: data.status,
+                status:
+                  data.status === "COMPLETED" ? "COMPLETED" : { notIn: ["CANCELLED", "NO_SHOW"] },
               },
               select: { id: true },
             });
