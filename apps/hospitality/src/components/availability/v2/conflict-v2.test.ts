@@ -75,7 +75,7 @@ describe("describeV2Refusal (#15123)", () => {
     await localeRuntime.i18n.changeLanguage("es-MX");
     const text = describeV2Refusal(invalid("overlap", "Overlaps (17:00 – 23:00)."), t);
     await localeRuntime.i18n.changeLanguage("en-US");
-    expect(text).toBe("Este servicio se traslapa con otro.");
+    expect(text).toBe("Este servicio se traslapa con otro. Cambia las horas de uno de ellos.");
   });
 
   it("shows the server's sentence for a rule this version doesn't know", () => {

@@ -716,6 +716,17 @@ describe("AvailabilityPage", () => {
       expect(document.activeElement).toHaveAttribute("data-date");
     });
 
+    it("forgets typed hours once the manager leaves for another venue, so a colleague's week shows (#15123)", () => {
+      const { rerender } = renderPage();
+      fireEvent.click(screen.getByRole("button", { name: "Type hours" }));
+      configSource.value = "rows";
+      venue.selectedVenueId = "venue-2";
+      rerender(page());
+      venue.selectedVenueId = "venue-1";
+      rerender(page());
+      expect(screen.queryByRole("region", { name: "Quick setup" })).not.toBeInTheDocument();
+    });
+
     it("has no Today line: the setup form is the page", () => {
       renderPage();
       expect(screen.queryByRole("region", { name: "Today line" })).not.toBeInTheDocument();

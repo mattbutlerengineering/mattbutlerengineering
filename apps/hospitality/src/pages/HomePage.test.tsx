@@ -682,7 +682,7 @@ describe("HomePage", () => {
         "sending isn't set up",
         424,
         "win-back-unavailable",
-        "Email sending isn't set up for this venue, so nothing was sent.",
+        "Email sending isn't set up here, so nothing was sent. Contact the guest another way.",
       ],
     ])("says in the Host's own words that %s (#15125)", async (_case, status, code, words) => {
       await failWith(status, {

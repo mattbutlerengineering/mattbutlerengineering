@@ -810,6 +810,17 @@ describe("AvailabilityExceptionsPage", () => {
     expect(alert).toHaveTextContent("Couldn't save");
   });
 
+  it("says to close and open Reopen again when a colleague changed the date (#15123)", async () => {
+    reopenClosure.mockRejectedValue({ problemDetails: { code: "version-conflict" } });
+    renderPage();
+    fireEvent.click(screen.getByRole("button", { name: "Reopen one date" }));
+    fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
+
+    expect(await within(screen.getByRole("dialog")).findByRole("alert")).toHaveTextContent(
+      /close this and open it again/
+    );
+  });
+
   it("writes a clash the server finds in words (#14451)", async () => {
     createClosure.mockRejectedValue({
       problemDetails: {

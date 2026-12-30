@@ -257,6 +257,7 @@ function AvailabilityContent({ rootRef }: { readonly rootRef: RefObject<HTMLDivE
   );
   /** The venue whose first week is typed but not saved: a colleague's save must not take it away. */
   const [typingWeekFor, setTypingWeekFor] = useState<string | null>(null);
+  if (typingWeekFor !== null && typingWeekFor !== selectedVenueId) setTypingWeekFor(null);
   const settingUp =
     config.data?.source === "empty" ||
     (isManager && typingWeekFor !== null && typingWeekFor === selectedVenueId);

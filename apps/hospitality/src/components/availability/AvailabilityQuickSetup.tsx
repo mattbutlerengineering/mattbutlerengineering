@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 import type { AvailabilityConfigSaveResult, AvailabilityConfigV2State } from "@mbe/types";
 import { useAvailabilityUndo } from "../../hooks/useAvailabilityUndo.js";
 import { useSaveAvailabilityConfigV2 } from "../../hooks/useAvailabilityV2.js";
-import { describeApiError } from "../../lib/describe-api-error.js";
+import { describeV2Refusal } from "./v2/conflict-v2.js";
 import { QuickSetupCard } from "./QuickSetupCard.js";
 import { useWeekdaySummary } from "./ScheduleFormParts.js";
 import { useDraftGuard } from "./use-draft-guard.js";
@@ -61,7 +61,7 @@ export function AvailabilityQuickSetup({
       setErrorMessage(
         code === "version-conflict"
           ? t("availability.quickSetup.versionConflict")
-          : describeApiError(error, t).detail
+          : describeV2Refusal(error, t)
       );
     }
   };

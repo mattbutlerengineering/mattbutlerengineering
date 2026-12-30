@@ -643,7 +643,7 @@ export function AvailabilityExceptionsPage() {
       onDone?.();
     } catch (err) {
       setErrorKind("save");
-      setError(describeV2Refusal(err, t));
+      setError(describeV2Refusal(err, t, { editing: true }));
     }
   };
 
