@@ -3,14 +3,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { SHEET_BLOCK_SIZE, reservationSheetSize } from "./sheet-size.js";
 
-const PLAIN = {
-  notes: null,
-  occasion: "none",
-  seatingPreference: "no_preference",
-  status: "CONFIRMED",
-  cancellationReason: null,
-  cancellationNote: null,
-} as const;
+const PLAIN = { notes: null, occasion: "none", seatingPreference: "no_preference" } as const;
 
 describe("reservationSheetSize", () => {
   it("makes room for an occasion or a seating request above the actions (#15013)", () => {
@@ -26,17 +19,6 @@ describe("reservationSheetSize", () => {
     [null, false, "compact"],
   ] as const)("notes %j, expanded %s → %s", (notes, expanded, size) => {
     expect(reservationSheetSize({ ...PLAIN, notes }, expanded)).toBe(size);
-  });
-
-  it("makes room for profile notes and for why a booking was cancelled", () => {
-    expect(reservationSheetSize(PLAIN, false, "Severe shellfish allergy")).toBe("default");
-    expect(reservationSheetSize(PLAIN, false, "  ")).toBe("compact");
-    expect(
-      reservationSheetSize(
-        { ...PLAIN, status: "CANCELLED", cancellationReason: "other", cancellationNote: null },
-        false
-      )
-    ).toBe("default");
   });
 
   it("stays compact for whitespace-only notes while collapsed", () => {

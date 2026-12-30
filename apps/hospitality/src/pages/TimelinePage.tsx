@@ -49,7 +49,6 @@ import { OfflineBanner } from "../components/OfflineBanner.js";
 import { PageHeader } from "../components/PageHeader";
 import { useVenue } from "../contexts/VenueContext.js";
 import { useSSEStatus } from "../hooks/useSSESync.js";
-import { useGuest } from "../hooks/useGuests.js";
 import { useGuestSignalBadges } from "../hooks/useGuestSignalBadges.js";
 import { useTimelineData } from "../hooks/useTimelineData.js";
 import { useApproveAutopilotMove } from "../hooks/useApproveAutopilotMove.js";
@@ -214,8 +213,6 @@ function LiveTimelinePage() {
     () => (selectedId ? (reservations.find((r) => r.id === selectedId) ?? null) : null),
     [reservations, selectedId]
   );
-  // The sheet's height depends on the guest's notes, and the grid keeps clear of the sheet.
-  const { data: selectedGuest } = useGuest(selectedReservation?.guestId);
   const openPartyId = selectedReservation?.id ?? null;
   const seatFlights = useSeatFlights(openPartyId);
   // A dialog belongs to the party it was opened for: when that party stops being the one on the
@@ -662,9 +659,7 @@ function LiveTimelinePage() {
         ghosts={autopilot.moves}
         bottomInset={
           viewport === "tablet" && selectedReservation
-            ? SHEET_BLOCK_SIZE[
-                reservationSheetSize(selectedReservation, sheetExpanded, selectedGuest?.notes)
-              ]
+            ? SHEET_BLOCK_SIZE[reservationSheetSize(selectedReservation, sheetExpanded)]
             : undefined
         }
         emptyNight={

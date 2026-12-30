@@ -44,12 +44,6 @@ vi.mock("../hooks/useReservations.js", () => ({
   useReservations: vi.fn(),
   RESERVATIONS_QUERY_KEY: "reservations",
 }));
-vi.mock("../hooks/useGuests.js", async (importOriginal) => ({
-  ...(await importOriginal<Record<string, unknown>>()),
-  useGuest: (id: string | null | undefined) => ({
-    data: id === "gst_notes" ? { id, notes: "Severe shellfish allergy" } : undefined,
-  }),
-}));
 vi.mock("../hooks/useTables.js", () => ({ useTables: vi.fn(), TABLES_QUERY_KEY: "tables" }));
 // ReservationDetails/ReservationSheet are stubbed via the "../components/timeline" barrel mock
 // below for most consumers, but TimelinePage imports the real ReservationDetails directly
@@ -3162,15 +3156,6 @@ describe("TimelinePage", () => {
     it("insets the grid by the default sheet for a party with notes", async () => {
       renderPage();
       await selectReservation("r3");
-      expect(inset()).toHaveTextContent(SHEET_BLOCK_SIZE.default);
-    });
-
-    it("insets the grid by the default sheet for a guest whose profile has notes (#15025)", async () => {
-      vi.mocked(useTimelineData).mockReturnValue(
-        makeTimelineData({ reservations: [makeReservation({ id: "r1", guestId: "gst_notes" })] })
-      );
-      renderPage();
-      await selectReservation("r1");
       expect(inset()).toHaveTextContent(SHEET_BLOCK_SIZE.default);
     });
 

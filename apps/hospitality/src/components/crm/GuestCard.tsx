@@ -31,7 +31,6 @@ import { ErrorRetryBanner } from "../ErrorRetryBanner.js";
 import { RefreshFailedBanner } from "../RefreshFailedBanner.js";
 import { blocksPage } from "../../lib/blocks-page.js";
 import { describeApiError } from "../../lib/describe-api-error.js";
-import { ProfileNotes } from "./ProfileNotes.js";
 import styles from "./GuestCard.module.css";
 
 /* ── Constants ───────────────────────────────────────── */
@@ -228,8 +227,6 @@ export function GuestCard({ guestId, onEditProfile }: GuestCardProps) {
             </Stack>
           </>
         )}
-
-        <ProfileNotes notes={guest.notes} />
 
         {/* Contact */}
         <Divider />

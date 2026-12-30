@@ -1,5 +1,4 @@
 import type { Locator, Page, Request } from "@playwright/test";
-import { loadFixture } from "./api-mocks.js";
 import { test, expect } from "./fixtures.js";
 import { localDay } from "./local-day.js";
 // Screenshots saved to e2e/screenshots/{spec}-{state}.png on test run
@@ -215,20 +214,10 @@ test.describe("Table status from the row header", () => {
     expect(triggerBox!.y + triggerBox!.height).toBeLessThanOrEqual(rowBox!.y + rowBox!.height);
   });
 
-  /** Carol's profile with its notes blank: nothing left to make her sheet open tall. */
-  async function blankCarolsNotes(page: Page): Promise<void> {
-    const guests = JSON.parse(loadFixture("guests-list")) as { data: Array<{ id: string }> };
-    const carol = guests.data.find((guest) => guest.id === "gst_e2e_003");
-    await page.route("**/api/v1/guests/gst_e2e_003", (route) =>
-      route.fulfill({ json: { data: { ...carol, notes: null } } })
-    );
-  }
-
   test("at 1024×768 the selected party's sheet reserves its height in the grid and leaves at least four hour columns in view", async ({
     mockedPage,
   }) => {
     await mockedPage.setViewportSize(TABLET);
-    await blankCarolsNotes(mockedPage);
     await mockedPage.goto("timeline");
 
     await mockedPage.getByTestId("reservation-block-res_e2e_003").click();
@@ -282,29 +271,13 @@ test.describe("Table status from the row header", () => {
     await expectGridClearsSheet(mockedPage, sheet);
   });
 
-  test("at 1024×768 a guest's profile notes show without More, and the grid clears the taller sheet", async ({
-    mockedPage,
-  }) => {
-    await mockedPage.setViewportSize(TABLET);
-    await mockedPage.goto("timeline");
-
-    await mockedPage.getByTestId("reservation-block-res_e2e_003").click();
-    const sheet = mockedPage.getByRole("dialog", { name: "Carol Davis" });
-    await expect(sheet.getByText("Allergic to shellfish")).toBeInViewport();
-    await expect(mockedPage.getByTestId("timeline-grid")).toHaveCSS(
-      "scroll-padding-block-end",
-      "384px"
-    );
-  });
-
   test("at 1024×768 pressing More grows the sheet and the grid still clears all of it", async ({
     mockedPage,
   }) => {
     await mockedPage.setViewportSize(TABLET);
-    await blankCarolsNotes(mockedPage);
     await mockedPage.goto("timeline");
 
-    // Carol Davis (res_e2e_003) then has no notes: compact until More is pressed.
+    // Carol Davis (res_e2e_003) has no notes: compact until More is pressed.
     await mockedPage.getByTestId("reservation-block-res_e2e_003").click();
     const sheet = mockedPage.getByRole("dialog", { name: "Carol Davis" });
     await expect(sheet).toBeVisible();

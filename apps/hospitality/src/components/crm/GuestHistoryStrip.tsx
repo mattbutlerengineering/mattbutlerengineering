@@ -22,7 +22,6 @@ import {
   visitsSentence,
   type GuestLookupMode,
 } from "./guest-lookup-rows.js";
-import { ProfileNotes } from "./ProfileNotes.js";
 import styles from "./GuestHistoryStrip.module.css";
 
 export interface GuestHistoryStripProps {
@@ -86,7 +85,6 @@ export function GuestHistoryStrip({ guest, mode, caption, onClear }: GuestHistor
             )}
           </Stack>
         )}
-        <ProfileNotes notes={guest.notes} />
         {caption && (
           <Text variant="caption" color="secondary">
             {caption}

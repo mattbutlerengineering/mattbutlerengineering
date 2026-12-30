@@ -57,23 +57,6 @@ describe("GuestHistoryStrip", () => {
     expect(screen.queryByText(/Allergy: vegetarian/)).toBeNull();
   });
 
-  it("shows the notes saved on the profile, and nothing when they are blank (#15025)", () => {
-    const { rerender } = render(
-      <GuestHistoryStrip
-        guest={makeGuest({ notes: "Severe shellfish allergy" })}
-        mode="linked"
-        onClear={() => {}}
-      />
-    );
-    expect(screen.getByRole("group", { name: "Profile Notes" })).toHaveTextContent(
-      "Severe shellfish allergy"
-    );
-    rerender(
-      <GuestHistoryStrip guest={makeGuest({ notes: "  " })} mode="linked" onClear={() => {}} />
-    );
-    expect(screen.queryByText("Profile Notes")).toBeNull();
-  });
-
   it("clears through a ghost Button named for the guest", () => {
     const onClear = vi.fn();
     render(<GuestHistoryStrip guest={priya} mode="linked" onClear={onClear} />);
