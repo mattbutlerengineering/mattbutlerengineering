@@ -28,11 +28,14 @@ const AGENTS_DIR = join(REPO_ROOT, ".claude", "agents");
  *   issues, it doesn't review diffs.
  * - `hospitality-specialist-reviewer` — dispatched with an explicit role prompt
  *   (regression or test coverage), not routed by changed-file pattern.
+ * - `diff-catcher` — advisory (#15042), run by hand on chosen changes. Its
+ *   reports are advisory, so it must not join the merge gate.
  */
 const ALLOWLIST: ReadonlySet<string> = new Set([
   "reviewer",
   "implement-queue-worker",
   "hospitality-specialist-reviewer",
+  "diff-catcher",
 ]);
 
 /** Extracts the `name:` field from a markdown file's YAML frontmatter block. */

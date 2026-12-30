@@ -15,7 +15,6 @@ export const HISTORY_SCROLL_ENTRY_KEY = "mbeScrollEntry";
 
 const RESTORE_TIMEOUT_MS = 5000;
 const ROUTE_FALLBACK_SELECTOR = "[data-route-fallback]";
-const RENDERED_PATH_SELECTOR = "[data-rendered-path]";
 
 type ScrollMap = Record<string, number>;
 
@@ -98,12 +97,9 @@ function maxScroll(): number {
   return Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
 }
 
-function destinationRendered(): boolean {
-  // On `popstate` the URL has changed but the page being left is still on
-  // screen, and it may be tall enough to take the offset by itself.
-  const rendered = document.querySelector(RENDERED_PATH_SELECTOR);
-  if (rendered?.getAttribute("data-rendered-path") !== window.location.pathname) return false;
-  return document.querySelector(ROUTE_FALLBACK_SELECTOR) === null;
+function pageCanHold(top: number): boolean {
+  if (document.querySelector(ROUTE_FALLBACK_SELECTOR)) return false;
+  return maxScroll() + 1 >= top;
 }
 
 function applyOffset(top: number): void {
@@ -167,44 +163,35 @@ export function installHistoryScrollRestoration(): () => void {
 
     const startedId = entryId();
     restoring = true;
-    // Set when the destination first renders. A slow route chunk must not use
-    // up the timeout: clamping to its skeleton loses the offset for good. Until
-    // then only the observer wakes this, and user input or a navigation cancels.
-    let renderedAt: number | null = null;
-    const finish = (top: number) => {
-      applyOffset(top);
-      restoring = false;
-      stopWaiting();
-    };
+    const started = Date.now();
     const attempt = () => {
       if (cancelled || !restoring) return;
       if (entryId() !== startedId) {
         cancelRestore();
         return;
       }
-      if (!destinationRendered()) return;
-      if (renderedAt === null) {
-        renderedAt = Date.now();
-        // Backstop for a hidden tab, where animation frames do not run.
-        timeout = window.setTimeout(attempt, RESTORE_TIMEOUT_MS);
+      if (pageCanHold(stored)) {
+        applyOffset(stored);
+        restoring = false;
+        stopWaiting();
+        return;
       }
-      if (maxScroll() + 1 >= stored) {
-        finish(stored);
-      } else if (Date.now() - renderedAt >= RESTORE_TIMEOUT_MS) {
-        finish(Math.min(stored, maxScroll()));
-      } else {
-        cancelAnimationFrame(frame);
-        frame = requestAnimationFrame(attempt);
+      if (Date.now() - started >= RESTORE_TIMEOUT_MS) {
+        applyOffset(Math.min(stored, maxScroll()));
+        restoring = false;
+        stopWaiting();
+        return;
       }
+      frame = requestAnimationFrame(attempt);
     };
 
     observer = new MutationObserver(attempt);
-    observer.observe(document.documentElement, {
-      childList: true,
-      subtree: true,
-      attributeFilter: ["data-rendered-path"],
-    });
-    attempt();
+    observer.observe(document.documentElement, { childList: true, subtree: true });
+    timeout = window.setTimeout(attempt, RESTORE_TIMEOUT_MS);
+    // A client-side popstate fires before the router swaps the DOM, so an
+    // immediate check can see the page being left, not the one this offset
+    // was saved for. One frame gives that render a chance to land first.
+    frame = requestAnimationFrame(attempt);
   };
 
   const restoreIfNeeded = (persisted: boolean) => {

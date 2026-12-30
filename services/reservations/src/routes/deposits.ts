@@ -2,11 +2,12 @@ import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from "fastify";
 import { requireAuth, requireAdmin } from "@mbe/auth/fastify";
 import { validateDateString } from "@mbe/database";
 import { registerEndpoint } from "@mbe/service-bootstrap";
-import { createProblemDetails, depositEndpoints } from "@mbe/types";
+import { createProblemDetails, depositEndpoints, takesDepositsIn } from "@mbe/types";
 import { resolveVenueId } from "../services/resolve-venue.js";
 import { venueScoped } from "./venue-scope.js";
 import { depositTransitionHandler } from "./deposit-transition-handler.js";
 import { depositToWire } from "./deposit-wire.js";
+import { partyCame } from "../services/party-came.js";
 
 type DepositsQuery = { reservationId?: string; venueId?: string; date?: string };
 
@@ -72,7 +73,12 @@ async function requireDepositSelector(
  * inside its own definer body rather than as a separate unscoped Prisma read.
  */
 export const depositRoutes: FastifyPluginAsync = async (fastify) => {
-  const { depositService, venueService } = fastify.services;
+  const { depositService, venueService, reservationService } = fastify.services;
+
+  const bookingPartyCame = async (reservationId: string) => {
+    const reservation = await reservationService.getById(reservationId);
+    return reservation !== null && partyCame(reservation);
+  };
 
   // POST /api/v1/deposits — create a deposit
   registerEndpoint(fastify, depositEndpoints.create, {
@@ -114,6 +120,17 @@ export const depositRoutes: FastifyPluginAsync = async (fastify) => {
                 400,
                 "Bad Request",
                 `Deposit currency must match the venue currency (${currency}).`
+              )
+            );
+        }
+        if (!takesDepositsIn(currency)) {
+          return reply
+            .code(400)
+            .send(
+              createProblemDetails(
+                400,
+                "Bad Request",
+                "Deposits are not available in this currency."
               )
             );
         }
@@ -221,7 +238,11 @@ export const depositRoutes: FastifyPluginAsync = async (fastify) => {
     },
     preValidation: requireAuth,
     preHandler: requireAdmin,
-    handler: depositTransitionHandler(depositService, (id) => depositService.apply(id)),
+    handler: depositTransitionHandler(
+      depositService,
+      (id) => depositService.apply(id),
+      bookingPartyCame
+    ),
   });
 
   registerEndpoint(fastify, depositEndpoints.refund, {
@@ -247,7 +268,11 @@ export const depositRoutes: FastifyPluginAsync = async (fastify) => {
     },
     preValidation: requireAuth,
     preHandler: requireAdmin,
-    handler: depositTransitionHandler(depositService, (id) => depositService.forfeit(id, "staff")),
+    handler: depositTransitionHandler(
+      depositService,
+      (id) => depositService.forfeit(id, "staff"),
+      bookingPartyCame
+    ),
   });
 
   registerEndpoint(fastify, depositEndpoints.retryRefund, {

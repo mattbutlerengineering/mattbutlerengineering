@@ -106,13 +106,13 @@ export const Group: StoryObj<typeof AvatarGroup> = {
     const group = canvasElement.querySelector('[class*="group"]');
     if (!(group instanceof HTMLElement)) throw new Error("AvatarGroup root not found");
     const style = getComputedStyle(group);
-    // row-reverse + flex-end packs the stack to the inline-start. A stretched
-    // column (the docs section) otherwise pins it to the inline-end.
-    // Current Chromium computes `justify-content: flex-end` as `flow-end`.
-    await expect(style.flexDirection).toBe("row-reverse");
-    await expect(["flex-end", "flow-end"]).toContain(style.justifyContent);
+    // Source order matches visual order. flex-start packs the stack to the
+    // inline-start so a stretched column (the docs section) does not pin it
+    // to the inline-end.
+    await expect(style.flexDirection).toBe("row");
+    await expect(["flex-start", "flow-start"]).toContain(style.justifyContent);
     const box = group.getBoundingClientRect();
-    const first = group.lastElementChild;
+    const first = group.firstElementChild;
     if (!(first instanceof HTMLElement)) throw new Error("AvatarGroup has no avatars");
     const avatar = first.getBoundingClientRect();
     await expect(avatar.left - box.left).toBeLessThan(box.right - avatar.right);

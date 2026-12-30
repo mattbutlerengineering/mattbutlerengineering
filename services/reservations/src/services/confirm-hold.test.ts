@@ -691,6 +691,98 @@ describe("confirmHold", () => {
     });
   });
 
+  describe("a retried confirm (#15066)", () => {
+    const retry = {
+      holdId: "hold-1",
+      sessionId: "session-abc",
+      venueId: "venue-1",
+      replayEarlierConfirm: true,
+      guestDetails: { guestName: "Jane Doe", guestEmail: "jane@example.com" },
+    };
+    const original = (overrides: Record<string, unknown> = {}) => ({
+      ...makeReservationResult(makePrismaHold()),
+      ...overrides,
+    });
+
+    function holdGone(found: unknown) {
+      vi.mocked(prisma.reservationHold.findUnique).mockResolvedValueOnce(null as never);
+      vi.mocked(prisma.reservation.findFirst).mockResolvedValueOnce(found as never);
+    }
+
+    it("returns the booking made from this hold, writing nothing", async () => {
+      holdGone(original());
+      const voidDeposit = vi.fn();
+
+      const result = await confirmHold({ ...retry, voidDeposit });
+
+      expect(result).toMatchObject({ success: true, replayed: true, reservation: { id: "res-1" } });
+      expect(vi.mocked(prisma.reservation.findFirst).mock.calls[0]![0]!.where).toEqual({
+        venueId: "venue-1",
+        holdId: "hold-1",
+        originSessionId: "session-abc",
+      });
+      expect(prisma.$transaction).not.toHaveBeenCalled();
+      expect(voidDeposit).not.toHaveBeenCalled();
+    });
+
+    it("returns a cancelled booking as cancelled", async () => {
+      holdGone(original({ status: "CANCELLED" }));
+
+      const result = await confirmHold(retry);
+
+      expect(result).toMatchObject({ success: true, reservation: { status: "CANCELLED" } });
+    });
+
+    it("still answers hold_not_found for a session that never booked", async () => {
+      holdGone(null);
+
+      const result = await confirmHold(retry);
+
+      expect(result).toMatchObject({ success: false, refusal: { kind: "hold_not_found" } });
+    });
+
+    it.each([
+      ["a caller that did not ask for replays", { replayEarlierConfirm: undefined }],
+      ["no session id", { sessionId: undefined }],
+      ["no venue", { venueId: undefined }],
+    ])("looks up nothing for %s", async (_label, override) => {
+      vi.mocked(prisma.reservationHold.findUnique).mockResolvedValueOnce(null as never);
+
+      const result = await confirmHold({ ...retry, ...override });
+
+      expect(result).toMatchObject({ success: false, refusal: { kind: "hold_not_found" } });
+      expect(prisma.reservation.findFirst).not.toHaveBeenCalled();
+    });
+
+    it("replays for the confirm that lost to its own twin in flight", async () => {
+      vi.mocked(prisma.reservationHold.findUnique).mockResolvedValueOnce(makePrismaHold() as never);
+      vi.mocked(prisma.$transaction).mockImplementationOnce(async (fn) =>
+        fn(
+          makeTxMock({
+            reservation: {
+              ...makeTxMock().reservation,
+              findFirst: vi.fn().mockResolvedValue({ id: "res-1", venueId: null }),
+            },
+          }) as never
+        )
+      );
+      vi.mocked(prisma.reservation.findFirst).mockResolvedValueOnce(original() as never);
+
+      const result = await confirmHold(retry);
+
+      expect(result).toMatchObject({ success: true, replayed: true, reservation: { id: "res-1" } });
+    });
+
+    it("never replays for a session that does not own the hold", async () => {
+      vi.mocked(prisma.reservationHold.findUnique).mockResolvedValueOnce(makePrismaHold() as never);
+
+      const result = await confirmHold({ ...retry, sessionId: "someone-else" });
+
+      expect(result).toMatchObject({ success: false, refusal: { kind: "hold_session_mismatch" } });
+      expect(prisma.reservation.findFirst).not.toHaveBeenCalled();
+    });
+  });
+
   describe("Slice 3: Hold expired", () => {
     it("returns EXPIRED and deletes expired hold inside the transaction (no reservation created)", async () => {
       vi.mocked(prisma.reservationHold.findUnique).mockResolvedValueOnce(
@@ -769,7 +861,8 @@ describe("confirmHold", () => {
         // the advisory-lock call itself is asserted/ordered here.
         const sqlText = sql.sql ?? String(sql);
         if (sqlText.includes("FOR SHARE")) callOrder.push("venue-lock");
-        if (sqlText.includes("pg_advisory_xact_lock")) {
+        if (sqlText.includes("date_exceptions")) callOrder.push("pacing-lock");
+        else if (sqlText.includes("pg_advisory_xact_lock")) {
           callOrder.push("lock");
           // The SQL must take the advisory lock keyed on the table id, and must
           // bind tableId as a parameter (never string-interpolated).
@@ -813,12 +906,12 @@ describe("confirmHold", () => {
       });
 
       expect(result.success).toBe(true);
-      // Three $executeRaw calls: setVenueContext's set_config (ADR-026 part 6),
-      // the gate's venue-row share lock, then the advisory lock — acquired
-      // before BOTH conflict checks (#7679).
-      expect(executeRaw).toHaveBeenCalledTimes(3);
+      // Four $executeRaw calls: setVenueContext's set_config (ADR-026 part 6),
+      // the gate's venue-row share lock, the pacing lock (#15068), then the
+      // table lock — acquired before BOTH conflict checks (#7679).
+      expect(executeRaw).toHaveBeenCalledTimes(4);
       // Venue row before table lock: the closure command's order (#7679).
-      expect(callOrder.slice(0, 2)).toEqual(["venue-lock", "lock"]);
+      expect(callOrder.slice(0, 3)).toEqual(["venue-lock", "pacing-lock", "lock"]);
       expect(callOrder.indexOf("lock")).toBeLessThan(callOrder.indexOf("reservation.findFirst"));
       expect(callOrder.indexOf("lock")).toBeLessThan(callOrder.indexOf("hold.findFirst"));
     });
@@ -1109,6 +1202,34 @@ describe("confirmHold", () => {
       expect(txError).toBeInstanceOf(Error);
       expect(inTransaction).not.toHaveBeenCalled();
       expect(result).toMatchObject({ success: false, refusal: { kind: "hold_not_found" } });
+    });
+
+    it("finds the booking a faster twin already made from this hold (#15179)", async () => {
+      const hold = makePrismaHold();
+      vi.mocked(prisma.reservationHold.findUnique).mockResolvedValueOnce(hold as never);
+      const create = vi
+        .fn()
+        .mockRejectedValueOnce(Object.assign(new Error("Unique constraint"), { code: "P2002" }));
+      vi.mocked(prisma.$transaction).mockImplementationOnce(async (fn) =>
+        fn(makeTxMock({ reservation: { ...makeTxMock().reservation, create } }) as never)
+      );
+      vi.mocked(prisma.reservation.findFirst).mockResolvedValueOnce({
+        ...makeReservationResult(hold),
+        status: "CANCELLED",
+      } as never);
+
+      const result = await confirmHold({
+        holdId: "hold-1",
+        sessionId: "session-abc",
+        venueId: "venue-1",
+        replayEarlierConfirm: true,
+        guestDetails: { guestName: "Jane Doe", guestEmail: "jane@example.com" },
+      });
+
+      expect(create).toHaveBeenCalledWith(
+        expect.objectContaining({ data: expect.objectContaining({ holdId: "hold-1" }) })
+      );
+      expect(result).toMatchObject({ success: true, replayed: true });
     });
 
     it("rethrows non-P2025 errors from tx.reservationHold.delete in write", async () => {

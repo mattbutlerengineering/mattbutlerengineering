@@ -798,6 +798,7 @@
       "upgradeFee": "Upgrade Fee ({{currency}})",
       "upgradeFeePlaceholder": "0.00",
       "upgradeFeeHint": "Optional fee added to the deposit when a guest picks this table. It is charged when they dine.",
+      "upgradeFeeUnsupported": "Upgrade fees aren't available in {{currency}} yet.",
       "minimumSpend": "Minimum Spend ({{currency}})",
       "minimumSpendPlaceholder": "0.00",
       "minimumSpendHint": "Optional minimum-spend guarantee shown before booking.",
@@ -1352,6 +1353,9 @@
       "body": "Marking <guest/> as a no-show cannot be undone. If a deposit is on file, the venue's no-show fee policy applies — this may capture some or all of it, or refund it if no fee applies.",
       "failed": "Reservation not marked as no-show.",
       "keep": "Keep Reservation",
+      "confirmNeverSat": "They Never Sat, Mark No-Show",
+      "seatedTitle": "Are you sure?",
+      "seated": "The table history shows this party sat down. Mark them as a no-show only if the wrong booking was seated.",
       "confirm": "Mark No-Show",
       "marking": "Marking…"
     },
@@ -1444,10 +1448,11 @@
     "table-not-free": "This table is not free. Pick another table, or clear this one first.",
     "party-does-not-fit": "This table is not the right size for the party. Pick another table or change the party size.",
     "booking-busy": "This booking is being updated right now. Try again in a moment.",
-    "party-already-left": "This party was seated and has left, so it can't be marked as a no-show. Leave the booking as it is.",
+    "party-was-seated": "This party is on record as seated. Confirm that you want to go ahead.",
     "payment-settling": "The deposit is still being processed. Try again in a few minutes.",
     "event-table-not-active": "One of these tables is no longer in use. Take it off the proposal and try again.",
     "event-deposit-over-total": "The deposit can't be more than the total price. Lower the deposit or raise the total.",
+    "event-deposit-currency": "Deposits aren't available in this venue's currency yet. Set the deposit to zero.",
     "event-already-accepted": "The guest already accepted this proposal, so it can't be changed. Contact the guest about any change.",
     "event-link-already-sent": "A link was already sent for these terms. Change the proposal to send a new one.",
     "event-request-closed": "This request was declined or has expired. Ask the guest to send a new one.",
@@ -1933,7 +1938,6 @@
       "cancel": "Cancel",
       "cancelling": "Cancelling…",
       "selectTable": "Please select a table.",
-      "theTable": "the table",
       "alreadySeated": "{{name}} was already seated.",
       "notNotified": "Not notified.",
       "notRemoved": "Not removed.",
@@ -1968,7 +1972,10 @@
       "previewMinimumSpend": "Minimum spend: {{amount}}",
       "previewNoFee": "Included at no extra charge",
       "confirmTable": "Confirm this table",
-      "mapPricingLegend": "Select a table on the map to preview features and pricing."
+      "mapPricingLegend": "Select a table on the map to preview features and pricing.",
+      "mapAvailable": "Available",
+      "mapUnavailable": "Not available",
+      "mapInstructions": "Choose an available table to see its details."
     },
     "title": "Make a Reservation",
     "subtitle": {
@@ -4277,6 +4284,7 @@
       },
       "previewHeading": "What guests will see",
       "previewDisabled": "No deposit required. Guests can book online without entering a card.",
+      "currencyUnsupported": "Deposits aren't available in {{currency}} yet. Guests can book online without entering a card.",
       "previewPerPerson": "A {{amount}} per-person deposit hold is required to book. Free cancellation up to {{hours}} hours before; {{latePercent}}% fee for late cancellations; {{noShowPercent}}% fee for no-shows.",
       "previewFlat": "A {{amount}} flat deposit hold is required to book. Free cancellation up to {{hours}} hours before; {{latePercent}}% fee for late cancellations; {{noShowPercent}}% fee for no-shows.",
       "previewPerPersonNoFree": "A {{amount}} per-person deposit hold is required to book. Free cancellation until the reservation starts; {{noShowPercent}}% fee for no-shows.",
@@ -6343,6 +6351,7 @@
       "rowLabel": "{{name}}, party of {{size}}. Press Space to pick up and seat.",
       "pickedUp": "{{name}}, party of {{size}}, picked up. Choose a table with the arrow keys, Enter to seat, Escape to cancel.",
       "candidate": "{{table}}, seats {{capacity}}, available.",
+      "chooseFirst": "Nothing is selected. Use the arrow keys, then press Enter.",
       "cancelled": "{{name}} put down. Nobody was seated."
     },
     "arrival": {

@@ -45,6 +45,12 @@ const SAVE_FAILURES = {
     refusal: "event-deposit-over-total",
     detail: "The deposit cannot exceed the total price",
   },
+  deposit_currency_unsupported: {
+    code: 422,
+    title: "Unprocessable Entity",
+    refusal: "event-deposit-currency",
+    detail: "Deposits are not available in this venue's currency",
+  },
   already_accepted: {
     code: 409,
     title: "Conflict",

@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from "vitest";
 import { renderHook, act } from "@testing-library/react";
-import type { Table, WaitlistEntry } from "@mbe/types";
+import type { Table, TableCombination, WaitlistEntry } from "@mbe/types";
 import { usePickUpPlace, type PickUpEvent } from "./usePickUpPlace.js";
 
 function table(id: string, capacity: number, over: Partial<Table> = {}): Table {
@@ -60,7 +60,9 @@ describe("usePickUpPlace", () => {
     expect(hook.result.current.focusedTableId).toBe("T12");
     act(() => hook.result.current.move(-1));
     expect(
-      events.filter((e) => e.kind === "candidate").map((e) => (e as { table: Table }).table.id)
+      events
+        .filter((e) => e.kind === "candidate")
+        .map((e) => (e as Extract<PickUpEvent, { kind: "candidate" }>).place.id)
     ).toEqual(["T7", "T12", "T7"]);
   });
 
@@ -115,5 +117,44 @@ describe("usePickUpPlace", () => {
     hook.rerender({ tables: TABLES, entries: [] });
     expect(events.at(-1)).toEqual({ kind: "entry-gone", entry: maya });
     expect(hook.result.current.candidateIds).toBeUndefined();
+  });
+});
+
+describe("usePickUpPlace with joined tables (#15279)", () => {
+  const eight = { ...maya, partySize: 8 } as WaitlistEntry;
+  const tables = [table("a", 4), table("b", 4), table("c", 4)];
+  const join = (id: string, tableIds: string[]) =>
+    ({ id, name: id, tableIds, minSeats: 5, maxSeats: 8, isActive: true }) as TableCombination;
+
+  function pickUp(combinations: TableCombination[], paused: string[]) {
+    const onPlace = vi.fn();
+    const hook = renderHook(() =>
+      usePickUpPlace({
+        tables,
+        combinations,
+        pausedTableIds: new Set(paused),
+        entries: [eight],
+        onEvent: vi.fn(),
+        onPlace,
+      })
+    );
+    act(() => hook.result.current.pickUp(eight));
+    return { hook, onPlace };
+  }
+
+  it("starts on a join with no paused table", () => {
+    const { hook, onPlace } = pickUp([join("ab", ["a", "b"]), join("bc", ["b", "c"])], ["a"]);
+    act(() => hook.result.current.place());
+    expect(onPlace).toHaveBeenCalledWith(eight, expect.objectContaining({ id: "bc" }));
+  });
+
+  it("selects nothing when every join is paused, until the host moves to one", () => {
+    const { hook, onPlace } = pickUp([join("ab", ["a", "b"])], ["a"]);
+    act(() => hook.result.current.place());
+    expect(onPlace).not.toHaveBeenCalled();
+    expect(hook.result.current.pickedEntryId).toBe("w1");
+    act(() => hook.result.current.move(1));
+    act(() => hook.result.current.place());
+    expect(onPlace).toHaveBeenCalledWith(eight, expect.objectContaining({ id: "ab" }));
   });
 });

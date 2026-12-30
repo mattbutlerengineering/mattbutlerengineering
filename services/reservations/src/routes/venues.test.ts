@@ -1651,6 +1651,21 @@ describe("Venue Routes", () => {
           { depositAmountCents: 50 },
         ],
         [
+          "enabling deposits in a currency we do not charge (#15104)",
+          { ...mockVenue, currencyCode: "KWD", depositEnabled: false },
+          { depositEnabled: true, depositType: "flat", depositAmountCents: 2500 },
+        ],
+        [
+          "moving to a currency we do not charge while deposits stay enabled (#15104)",
+          {
+            ...mockVenue,
+            depositEnabled: true,
+            depositType: "flat" as const,
+            depositAmountCents: 2500,
+          },
+          { currencyCode: "KWD" },
+        ],
+        [
           "clearing amount to null while deposits stay enabled",
           {
             ...mockVenue,
@@ -1684,6 +1699,28 @@ describe("Venue Routes", () => {
 
           expect(response.statusCode).toBe(400);
           expect(venueService.update).not.toHaveBeenCalled();
+        }
+      );
+
+      it.each([
+        ["another setting", { name: "New name" }],
+        ["its currency unchanged", { currencyCode: "KWD" }],
+        ["deposits off", { depositEnabled: false }],
+      ])(
+        "still saves %s for a venue left with deposits on in KWD (#15104)",
+        async (_l, payload) => {
+          const stored = { ...mockVenue, currencyCode: "KWD", depositEnabled: true };
+          vi.mocked(venueService.getById).mockResolvedValue(stored);
+          vi.mocked(venueService.update).mockResolvedValueOnce(stored);
+
+          const response = await app.inject({
+            method: "PATCH",
+            url: `${VENUES_PATH}/venue-123`,
+            headers: { "x-auth-bypass": "true" },
+            payload,
+          });
+
+          expect(response.statusCode).toBe(200);
         }
       );
 

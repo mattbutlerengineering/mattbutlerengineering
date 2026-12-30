@@ -177,12 +177,17 @@ const FOREIGN_ID_GUARDS: Readonly<Record<string, Guard>> = {
     provenBy: "services/table-combination.test.ts",
   },
   "POST /api/v1/reservations body.tableId": {
-    guard: "reservationService.create: isTableInVenue → TABLE_NOT_IN_VENUE",
+    guard: "reservationService.createWithConflictCheck: isTableInVenue → TABLE_NOT_IN_VENUE",
     provenBy: "services/reservation.test.ts",
   },
   "PATCH /api/v1/reservations/:id body.tableId": {
     guard: "reservationService.update: isTableInVenue → TABLE_NOT_IN_VENUE",
     provenBy: "services/reservation.test.ts",
+  },
+  "POST /api/v1/reservations/walk-in body.combinationId": {
+    guard:
+      "reservationService.createWalkIn: resolveActiveCombination scopes it to the body's venue",
+    provenBy: "services/table-combination.test.ts",
   },
   "POST /api/v1/reservations/walk-in body.guestId": {
     guard: "reservations.ts walk-in: resolveGuestLink against the body's venue",
@@ -369,7 +374,7 @@ function entityIdFields(spec: OpenApiSpec) {
   return [...new Set(found)].sort();
 }
 
-const EXPECTED_FIELD_COUNT = 66;
+const EXPECTED_FIELD_COUNT = 67;
 
 describe("entityIdFields", () => {
   const spec = {

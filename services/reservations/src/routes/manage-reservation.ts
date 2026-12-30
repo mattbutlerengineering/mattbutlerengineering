@@ -20,6 +20,7 @@ import {
 import { manageTokenScoped } from "./manage-token-scope.js";
 import { reservationNotFoundProblem } from "./load-reservation-for-manage.js";
 import { generateManageToken } from "../services/manage-token.js";
+import { partyCame } from "../services/party-came.js";
 
 const getConsentEndpoint = groupRecognitionEndpoints.get;
 const enableConsentEndpoint = groupRecognitionEndpoints.enable;
@@ -83,6 +84,8 @@ export const manageReservationRoutes: FastifyPluginAsync = async (fastify) => {
           data: {
             reservation: serializeManagedReservation(reservation),
             deposit,
+            // Only a deposit can lose a fee, so only it pays for the history read.
+            partyCame: depositRecord !== null && (await partyCame(reservation)),
             venueCancellation,
             timeUpgrade,
             timeUpgradeEligibility,

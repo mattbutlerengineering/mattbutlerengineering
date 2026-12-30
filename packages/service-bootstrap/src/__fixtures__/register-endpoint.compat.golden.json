@@ -713,11 +713,12 @@
     "method": "POST",
     "url": "/api/v1/deposits/:id/capture",
     "request": {
-      "params": ["id"]
+      "params": ["id"],
+      "querystring": ["despiteSeating"]
     },
     "configAbsent": true,
     "schemaHeadersAbsent": true,
-    "requestSha256": "a4a89ce827b400216d16afe4601c0b6d3fbf29023185bc6afafee032345f5bff",
+    "requestSha256": "d79d49d4aac6eb7fe3954ab1a0251c6da1bda5b483042994bc5c907f8b5cd47d",
     "responseSha256": "e4cbcdfabcc618a88a99c58fcaad5a178e02ea4f2294de1e81a07610223a4c9a"
   },
   "depositEndpoints.refund": {
@@ -735,11 +736,12 @@
     "method": "POST",
     "url": "/api/v1/deposits/:id/forfeit",
     "request": {
-      "params": ["id"]
+      "params": ["id"],
+      "querystring": ["despiteSeating"]
     },
     "configAbsent": true,
     "schemaHeadersAbsent": true,
-    "requestSha256": "a4a89ce827b400216d16afe4601c0b6d3fbf29023185bc6afafee032345f5bff",
+    "requestSha256": "d79d49d4aac6eb7fe3954ab1a0251c6da1bda5b483042994bc5c907f8b5cd47d",
     "responseSha256": "08af4a05a4db39501945fea4cc809e69953cee98452e194bcc9205dd6440aa54"
   },
   "depositEndpoints.retryRefund": {
@@ -1184,7 +1186,7 @@
     },
     "configAbsent": true,
     "schemaHeadersAbsent": true,
-    "requestSha256": "d42e70a534959676d731263fa1a120a51b4ba52ef226a7efbf7de1d0ffe5c70d",
+    "requestSha256": "37eaddf236d4a11a88fdb4d4110ebebfa08c10b4dc6f060d791ffcbd37268651",
     "responseSha256": "84cf1d81edbf47e6ddc7a0ffe1ba1788a7d8b60b790ce1b13fe8f88d05dde39d"
   },
   "publicFeedbackEndpoints.get": {
@@ -1939,6 +1941,7 @@
     "url": "/api/v1/reservations/walk-in",
     "request": {
       "body": [
+        "combinationId",
         "durationMinutes",
         "guestId",
         "guestName",
@@ -1952,7 +1955,7 @@
     },
     "configAbsent": true,
     "schemaHeadersAbsent": true,
-    "requestSha256": "7ad1d2517e9ebaa34b176920609b1cd16cfd1ef3fa77e526f4fa3f8b6b8e457d",
+    "requestSha256": "a900276559f0c179266eb85de4747a27f598272eaa4797c88b4705007f3e0c03",
     "responseSha256": "55f854edc3e8e1f2bd0cbf1db482cd63da0eb0f7047a1f63efb0d32af89c72c6"
   },
   "reservationsEndpoints.create": {
@@ -1993,6 +1996,7 @@
         "cancellationReason",
         "combinationId",
         "date",
+        "despiteSeating",
         "endTime",
         "notes",
         "occasion",
@@ -2006,7 +2010,7 @@
     },
     "configAbsent": true,
     "schemaHeadersAbsent": true,
-    "requestSha256": "07105f27cf08722f3f4c16acec38d9e921ac23ef8f851168593e341c6a41df68",
+    "requestSha256": "2ccb5e0af4a28daa4ba2675dbe64b6a154f99ca98bf35d862af5756abd7a3d2c",
     "responseSha256": "a5a9f65582ca59dd030d912cbde28450bf7af1542c31432b51c548722ed9cdc6"
   },
   "reservationsEndpoints.cancel": {

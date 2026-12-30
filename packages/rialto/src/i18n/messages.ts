@@ -237,6 +237,8 @@ export interface RialtoMessages {
   readonly tagLimitReached: (max: number) => string;
   /** Accessible name of an AvatarGroup overflow count. */
   readonly moreCount: (count: number) => string;
+  /** Accessible name of an AvatarGroup when no member names are available. */
+  readonly avatarGroup: string;
   /** Accessible name of one PinInput digit cell (1-based `index`). */
   readonly digitOf: (index: number, length: number) => string;
   /** Chalkboard item sold-out marker. */
@@ -720,6 +722,7 @@ export const enUS: RialtoMessages = {
   tagDuplicate: (label) => `${label} is already added`,
   tagLimitReached: (max) => `Tag limit of ${max} reached`,
   moreCount: (count) => `${count} more`,
+  avatarGroup: "Avatar group",
   digitOf: (index, length) => `Digit ${index} of ${length}`,
   soldOut: "sold out",
   selectAllRows: "Select all rows",

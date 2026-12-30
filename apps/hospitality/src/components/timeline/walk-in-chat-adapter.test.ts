@@ -32,6 +32,7 @@ function setup(overrides: Partial<WalkInBindings> = {}) {
   const order: string[] = [];
   const bindings: WalkInBindings = {
     tables: TABLES,
+    combinations: [],
     draft: DRAFT,
     api: { guests: { get: vi.fn(async () => ANA) } } as unknown as WalkInBindings["api"],
     guestCache: new Map(),
@@ -164,4 +165,18 @@ describe("createWalkInChatAdapter", () => {
     expect(bindings.setOccasion).toHaveBeenCalledWith("birthday");
     expect(bindings.setSeatingPreference).toHaveBeenCalledWith("booth");
   });
+});
+
+it("accepts a join for a party no single table seats (#15279)", async () => {
+  const join = {
+    id: "join-1",
+    name: "Pair",
+    tableIds: ["t4", "t4b"],
+    minSeats: 5,
+    maxSeats: 8,
+    isActive: true,
+  } as WalkInBindings["combinations"][number];
+  const { adapter } = setup({ tables: [table("t4", 4), table("t4b", 4)], combinations: [join] });
+  const data = { partySize: "8", tableId: "join-1" };
+  expect(await adapter.validate(patch(data), { draft: DRAFT })).toEqual({ kind: "applied", data });
 });

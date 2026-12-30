@@ -15,7 +15,7 @@ type FloorBooking = Pick<
  * a free one is reserved from half an hour before a booking on it until that booking ends or its
  * party leaves, so a late guest's table stays theirs without reading as seated.
  */
-export function floorStatuses(
+function floorStatuses(
   tables: readonly Pick<Table, "id" | "status">[],
   bookings: readonly FloorBooking[],
   now: Date
@@ -36,4 +36,23 @@ export function floorStatuses(
       return [id, reserved.has(id) ? "reserved-soon" : "available"];
     })
   );
+}
+
+/**
+ * `floorStatuses` over the bookings once they are known. Until then the live feed says which free
+ * tables are spoken for. It never wins after that: each of its deltas reads only the booking that
+ * changed, so one for next week calls a seated table available (#15252).
+ */
+export function liveFloorStatuses(
+  tables: readonly Pick<Table, "id" | "status">[],
+  bookings: readonly FloorBooking[] | undefined,
+  now: Date,
+  feed: ReadonlyMap<string, TableDisplayStatus>
+): Map<string, TableDisplayStatus> {
+  const next = floorStatuses(tables, bookings ?? [], now);
+  if (bookings) return next;
+  for (const [id, shown] of next) {
+    if (shown === "available") next.set(id, feed.get(id) ?? shown);
+  }
+  return next;
 }

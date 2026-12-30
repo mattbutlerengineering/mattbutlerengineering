@@ -5,7 +5,12 @@ import { Text } from "@mattbutlerengineering/rialto";
 import type { Table } from "@mbe/types";
 import { SHAPE_DEFAULTS } from "./floor-plan-geometry.js";
 import type { TableDisplayStatus } from "./table-status.js";
-import { STATUS_LABEL_KEY, glyphKeyFor, type StatusGlyphKey } from "./table-status-glyph.js";
+import {
+  STATUS_LABEL_KEY,
+  glyphKeyFor,
+  type StatusGlyphKey,
+  type StatusLabelKeys,
+} from "./table-status-glyph.js";
 import { GuestSignalBadgeChip } from "../timeline/GuestSignalBadgeChip.js";
 import type { GuestSignalBadge } from "../timeline/guest-signal-badge.js";
 import { useChatHighlight } from "../../contexts/ChatHighlightContext.js";
@@ -36,12 +41,19 @@ export interface TableSelectionOverlayProps {
   suggestedTables?: readonly FloorPlanTableSuggestion[];
   /** Keyboard focus moved onto a table (its id) or off it (null). Omitted = not reported. */
   onTableFocus?: (tableId: string | null) => void;
+  /** What each status is called; defaults to the staff names. */
+  statusLabelKeys?: StatusLabelKeys;
 }
 
-function tableAriaLabel(t: TFunction, label: string, status: StatusGlyphKey | null): string {
+function tableAriaLabel(
+  t: TFunction,
+  label: string,
+  status: StatusGlyphKey | null,
+  labelKeys: StatusLabelKeys
+): string {
   return status === null
     ? t("floorPlan.canvas.tableAria", { label })
-    : t("floorPlan.canvas.tableAriaWithStatus", { label, status: t(STATUS_LABEL_KEY[status]) });
+    : t("floorPlan.canvas.tableAriaWithStatus", { label, status: t(labelKeys[status]) });
 }
 
 /**
@@ -66,6 +78,7 @@ export function TableSelectionOverlay({
   guestSignalBadges,
   suggestedTables,
   onTableFocus,
+  statusLabelKeys = STATUS_LABEL_KEY,
 }: TableSelectionOverlayProps) {
   const { t } = useTranslation();
   const highlight = useChatHighlight();
@@ -138,7 +151,8 @@ export function TableSelectionOverlay({
                 table.tableNumber || table.name,
                 // A table the feed has not reported (before the first snapshot) has no
                 // known status: say nothing rather than a guess.
-                glyphKeyFor(tableStatuses?.get(table.id), table.isActive)
+                glyphKeyFor(tableStatuses?.get(table.id), table.isActive),
+                statusLabelKeys
               )}
               onClick={() => onSelect(table.id)}
               onFocus={onTableFocus && (() => onTableFocus(table.id))}

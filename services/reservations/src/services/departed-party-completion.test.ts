@@ -1,7 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { JOB_TYPES } from "../jobs/index.js";
 import { createDepartedPartyCompletion } from "./departed-party-completion.js";
-import { partyHasLeft } from "./party-has-left.js";
 
 interface FakeBooking {
   id: string;
@@ -349,60 +348,5 @@ describe("departed party completion", () => {
       expect.objectContaining({ reservationId: "res-1" }),
       expect.any(String)
     );
-  });
-});
-
-describe("partyHasLeft (#14683, #15077)", () => {
-  const cleared = (minutesAgo: number): FakeEvent => ({
-    ...sat("t1", null, minutesAgo),
-    toStatus: "DIRTY",
-  });
-  const minutesFromNow = (minutes: number) => new Date(NOW.getTime() + minutes * 60_000);
-  const ask = (startTime = minutesFromNow(-90)) =>
-    partyHasLeft({ id: "res-1", venueId: "venue-1", startTime: startTime.toISOString() });
-
-  it("is true just after its table was cleared", async () => {
-    db.events.push(cleared(2));
-    expect(await ask()).toBe(true);
-  });
-
-  // An edit inside the undo window leaves the booking CONFIRMED for good.
-  it("is still true long after the clear, whatever table the booking now has", async () => {
-    db.events.push(cleared(60));
-    expect(await ask()).toBe(true);
-    expect(await ask(minutesFromNow(-60 + 90))).toBe(true);
-  });
-
-  it("is false once the booking is moved to a later visit", async () => {
-    db.events.push(cleared(60));
-    expect(await ask(minutesFromNow(-60 + 91))).toBe(false);
-  });
-
-  it("ignores a later party's clear of the same table", async () => {
-    // Seated by mistake a day early, then cleared; the clear just now ended another party's meal.
-    db.events = [sat("t1", "res-1", 1500), cleared(1495), sat("t1", "res-2", 90), cleared(2)];
-    expect(await ask(minutesFromNow(-60))).toBe(false);
-  });
-
-  it("is true when any of its joined tables was just cleared", async () => {
-    db.events = [
-      sat("t1", "res-1"),
-      sat("t2", "res-1"),
-      { ...cleared(7), tableId: "t2" },
-      cleared(1),
-    ];
-    expect(await ask()).toBe(true);
-    db.events.reverse();
-    expect(await ask()).toBe(true);
-  });
-
-  it.each([
-    ["it still sits there", () => undefined],
-    ["it never sat down", () => (db.events = [cleared(2)])],
-    ["the clear was before it sat down", () => db.events.push(cleared(85))],
-    ["it was put back", () => db.events.push(cleared(2), sat("t1", "res-1", 1))],
-  ])("is false when %s", async (_case, arrange) => {
-    arrange();
-    expect(await ask()).toBe(false);
   });
 });

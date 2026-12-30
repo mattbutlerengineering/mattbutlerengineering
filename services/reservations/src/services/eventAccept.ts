@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { tableMaxCovers } from "@mbe/types";
+import { depositIn, tableMaxCovers } from "@mbe/types";
 import type { Prisma } from "../generated/prisma/index.js";
 import type { PaymentsPort } from "../transitions/ports.js";
 import type { DepositService } from "./deposit.js";
@@ -21,7 +21,7 @@ import {
   overlapWindow,
   serviceDayConflictWindow,
 } from "./slot-rules.js";
-import { tableAdvisoryLockSql } from "./book-slot.js";
+import { tableAdvisoryLockSql, venueShareLockSql } from "./book-slot.js";
 import { runWithVenueContext } from "./venue-context-store.js";
 import {
   stageBigTableEmail,
@@ -216,6 +216,9 @@ async function holdTables(token: string, now: Date): Promise<HoldOutcome> {
 
   let afterCommit: AfterCommit | undefined;
   const outcome = await inVenueTransaction(prisma, venueId, async (tx): Promise<HoldOutcome> => {
+    // Venue row first, as in bookSlot: a closure command CASes that row and then takes table
+    // locks, so taking it after any row or table lock here could deadlock against it (#15065).
+    await tx.$executeRaw(venueShareLockSql(venueId));
     const found = await tx.eventProposal.findFirst({ where: { tokenHash, venueId } });
     if (!found) return { kind: "missing" };
     await tx.$queryRaw`SELECT id FROM event_proposals WHERE id = ${found.id} FOR UPDATE`;
@@ -232,6 +235,11 @@ async function holdTables(token: string, now: Date): Promise<HoldOutcome> {
     const tableIds = tableIdsOf(proposal.arrangement);
     if (tableIds.length === 0) return { kind: "conflict" };
     const currency = proposal.venue.currencyCode.toLowerCase();
+    // A proposal saved before may still carry one (#15104).
+    const depositCents = depositIn(currency, proposal.depositCents);
+    if (depositCents !== proposal.depositCents) {
+      await tx.eventProposal.update({ where: { id: proposal.id }, data: { depositCents } });
+    }
     const cutoff = new Date(now.getTime() - HOLD_MS);
 
     if (proposal.eventId) {
@@ -241,14 +249,7 @@ async function holdTables(token: string, now: Date): Promise<HoldOutcome> {
       });
       const anchor = live[0];
       if (anchor && live.length === tableIds.length) {
-        return holdResult(
-          venueId,
-          proposal.eventId,
-          anchor.id,
-          proposal.depositCents,
-          currency,
-          false
-        );
+        return holdResult(venueId, proposal.eventId, anchor.id, depositCents, currency, false);
       }
       // Only a complete hold may outlast the event's start; a broken one is not made again.
       if (proposalLapsed(proposal, now)) return { kind: "expired" };
@@ -318,7 +319,7 @@ async function holdTables(token: string, now: Date): Promise<HoldOutcome> {
       take: 1,
     });
     afterCommit = await stageEventHoldExpiry(tx, venueId, eventId);
-    return holdResult(venueId, eventId, anchor[0]!.id, proposal.depositCents, currency, true);
+    return holdResult(venueId, eventId, anchor[0]!.id, depositCents, currency, true);
   });
   await afterCommit?.();
   return outcome;

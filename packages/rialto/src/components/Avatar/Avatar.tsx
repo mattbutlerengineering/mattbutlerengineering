@@ -1,4 +1,4 @@
-import { forwardRef, useEffect, useRef, useState } from "react";
+import { forwardRef, useEffect, useRef, useState, type CSSProperties } from "react";
 import { motion } from "framer-motion";
 import { useMotionPreset } from "../../providers/useMotionPreset";
 import { StatusLED } from "../StatusLED";
@@ -39,6 +39,7 @@ export interface AvatarProps {
   /** Native tooltip text. Defaults to `name` when provided; pass `""` to suppress. */
   title?: string;
   className?: string;
+  style?: CSSProperties;
 }
 
 function getInitials(name: string): string {
@@ -60,7 +61,17 @@ const FLAP_CASCADE_MS = 80;
 
 export const Avatar = forwardRef<HTMLDivElement, AvatarProps>(
   (
-    { src, alt, name, size = "md", status, transition = "fade", title: titleProp, className },
+    {
+      src,
+      alt,
+      name,
+      size = "md",
+      status,
+      transition = "fade",
+      title: titleProp,
+      className,
+      style,
+    },
     ref
   ) => {
     // Record which src failed so a new URL can try again without a cleanup
@@ -91,7 +102,12 @@ export const Avatar = forwardRef<HTMLDivElement, AvatarProps>(
     const resolvedTitle = titleProp === undefined ? name : titleProp || undefined;
 
     return (
-      <div ref={ref} className={cn(styles.avatar, styles[size], className)} title={resolvedTitle}>
+      <div
+        ref={ref}
+        className={cn(styles.avatar, styles[size], className)}
+        title={resolvedTitle}
+        style={style}
+      >
         {showImage ? (
           <>
             <img
@@ -196,7 +212,7 @@ function FlapStage({ prevSrc, onComplete }: FlapStageProps) {
 /* ── Avatar Group ────────────────────────────── */
 /**
  * Displays a row of overlapping avatars with an overflow counter when the list exceeds `max`.
- * Avatars are rendered in reverse DOM order so the first avatar visually overlaps the rest.
+ * DOM order matches the visual left-to-right order; stacking uses z-index so the first avatar stays on top.
  *
  * @example
  * <AvatarGroup
@@ -214,30 +230,57 @@ export interface AvatarGroupProps {
   max?: number;
   size?: AvatarProps["size"];
   className?: string;
+  /** Accessible name for the group. Defaults to the member names. */
+  "aria-label"?: string;
+}
+
+function avatarGroupLabel(
+  avatars: AvatarProps[],
+  max: number,
+  moreCount: (count: number) => string,
+  fallback: string
+): string {
+  const names = avatars
+    .map((avatar) => avatar.alt ?? avatar.name)
+    .filter((name): name is string => Boolean(name));
+  if (names.length === 0) return fallback;
+  const visibleNames = names.slice(0, max);
+  const overflow = avatars.length - max;
+  return overflow > 0
+    ? `${visibleNames.join(", ")}, ${moreCount(overflow)}`
+    : visibleNames.join(", ");
 }
 
 export const AvatarGroup = forwardRef<HTMLDivElement, AvatarGroupProps>(
-  ({ avatars, max = 4, size = "md", className }, ref) => {
+  ({ avatars, max = 4, size = "md", className, "aria-label": ariaLabel }, ref) => {
     const { messages } = useRialtoLocale();
     const visible = avatars.slice(0, max);
     const overflow = avatars.length - max;
+    const label =
+      ariaLabel ?? avatarGroupLabel(avatars, max, messages.moreCount, messages.avatarGroup);
 
     return (
-      <div ref={ref} className={cn(styles.group, className)}>
+      <div ref={ref} role="group" aria-label={label} className={cn(styles.group, className)}>
+        {visible.map((avatar, i) => (
+          <Avatar
+            key={i}
+            {...avatar}
+            size={size}
+            style={{ ["--avatar-stack" as string]: visible.length - i }}
+          />
+        ))}
         {overflow > 0 && (
           <div
             className={cn(styles.overflow, styles[size])}
             role="img"
             aria-label={messages.moreCount(overflow)}
+            style={{ ["--avatar-stack" as string]: 0 }}
           >
             <span className={styles.overflowText} aria-hidden="true">
               +{overflow}
             </span>
           </div>
         )}
-        {[...visible].reverse().map((avatar, i) => (
-          <Avatar key={i} {...avatar} size={size} />
-        ))}
       </div>
     );
   }

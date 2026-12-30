@@ -12,6 +12,7 @@ import { pausedTableIds, runningTurnRules } from "./paused-tables.js";
 import {
   estimateWaitlistQueue,
   OVERSTAY_LOOKBACK_MS,
+  type EstimateCombination,
   type EstimateHold,
   type EstimateReservation,
   type EstimateTable,
@@ -83,6 +84,8 @@ interface EstimatorSnapshot {
   holds: EstimateHold[];
   /** Tables staff paused: kept in `tables`, but no party is counted on to sit there. */
   blockedTableIds: ReadonlySet<string>;
+  /** Tables the venue lets staff join for one party. */
+  combinations: EstimateCombination[];
   settings: VenueSettings | null | undefined;
   durationRules: Awaited<ReturnType<typeof runningTurnRules>>;
 }
@@ -94,7 +97,7 @@ interface EstimatorSnapshot {
  */
 async function loadEstimatorSnapshot(venueId: string, now: Date): Promise<EstimatorSnapshot> {
   const lookahead = new Date(now.getTime() + LOOKAHEAD_MS);
-  const [venue, tables, rawReservations, rawHolds, blockedTableIds, durationRules] =
+  const [venue, tables, rawReservations, rawHolds, blockedTableIds, durationRules, joins] =
     await Promise.all([
       prisma.venue.findUnique({ where: { id: venueId }, select: { settings: true } }),
       prisma.table.findMany({ where: bookableTableWhere(venueId) }),
@@ -121,6 +124,10 @@ async function loadEstimatorSnapshot(venueId: string, now: Date): Promise<Estima
         : Promise.resolve([]),
       pausedTableIds(venueId, now),
       runningTurnRules(venueId, now),
+      prisma.tableCombination.findMany({
+        where: { venueId, isActive: true },
+        select: { minSeats: true, maxSeats: true, members: { select: { tableId: true } } },
+      }),
     ]);
 
   const reservations: EstimateReservation[] = rawReservations.map((r) => {
@@ -156,6 +163,11 @@ async function loadEstimatorSnapshot(venueId: string, now: Date): Promise<Estima
     reservations: await stillAtTables(venueId, now, tables, reservations),
     holds,
     blockedTableIds,
+    combinations: joins.map(({ minSeats, maxSeats, members }) => ({
+      minSeats,
+      maxSeats,
+      tableIds: members.map(({ tableId }) => tableId),
+    })),
     durationRules,
     settings: venue?.settings as VenueSettings | null | undefined,
   };
@@ -418,13 +430,7 @@ export const waitlistService = {
     const waiting = inLine.filter((entry) => entry.status === "waiting");
     if (waiting.length === 0) return waiting;
     const now = new Date();
-    const [snap, combinations] = await Promise.all([
-      loadEstimatorSnapshot(venueId, now),
-      prisma.tableCombination.findMany({
-        where: { venueId, isActive: true },
-        select: { minSeats: true, maxSeats: true, members: { select: { tableId: true } } },
-      }),
-    ]);
+    const snap = await loadEstimatorSnapshot(venueId, now);
     if (snap.tables.length === 0) return waiting;
 
     const isFreeFor = (table: EstimateTable | undefined, party: WaitlistEntryData): boolean => {
@@ -444,10 +450,10 @@ export const waitlistService = {
           .filter((table) => partyFitsTable(table, party.partySize))
           .sort((a, b) => a.capacity - b.capacity)
           .map(({ id }) => [id]),
-        ...combinations
+        ...snap.combinations
           .filter((c) => c.minSeats <= party.partySize && party.partySize <= c.maxSeats)
           .sort((a, b) => a.maxSeats - b.maxSeats)
-          .map(({ members }) => members.map(({ tableId }) => tableId)),
+          .map(({ tableIds }) => [...tableIds]),
       ].find(
         (ids) =>
           ids.length > 0 && ids.every((id) => !taken.has(id) && isFreeFor(byId.get(id), party))

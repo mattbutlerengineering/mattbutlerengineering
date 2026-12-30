@@ -231,6 +231,16 @@ describe("timeline chat tools", () => {
       });
     });
 
+    it("sends staff to the timeline for a party on record as seated (#15086)", async () => {
+      api.reservations.get.mockResolvedValue(reservation());
+      api.reservations.markNoShow.mockRejectedValue(problem(409, { code: "party-was-seated" }));
+
+      const result = await run("mark_no_show", { reservationId: "r1" });
+
+      expect(result).toMatchObject({ error: expect.stringMatching(/seated.*timeline/i) });
+      expect(result).not.toHaveProperty("noShow");
+    });
+
     it("refuses a booking from another venue", async () => {
       api.reservations.get.mockResolvedValue(reservation({ venueId: "v2" }));
 

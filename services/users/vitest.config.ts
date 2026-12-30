@@ -1,10 +1,18 @@
+import { createRequire } from "node:module";
+import { dirname } from "node:path";
 import { fileURLToPath } from "node:url";
-import { defineVitestConfig } from "@mbe/config/vitest/node";
+import { defineVitestConfig, partitionPureVitestFiles } from "@mbe/config/vitest/node";
 
+const require = createRequire(import.meta.url);
+const WARNING_GUARD_SETUP_FILE = require.resolve("@mbe/config/vitest/warning-guard");
+
+const ROOT_DIR = dirname(fileURLToPath(import.meta.url));
 const SETUP_FILE = fileURLToPath(new URL("./vitest.setup.ts", import.meta.url));
+const { shared: sharedFiles, isolated: isolatedFiles } = partitionPureVitestFiles(ROOT_DIR, [
+  "src",
+]);
 
-export default defineVitestConfig({
-  include: ["src/**/*.test.ts"],
+const base = defineVitestConfig({
   coverage: {
     include: ["src/**/*.ts"],
     exclude: ["src/**/*.test.ts", "src/index.ts"],
@@ -17,7 +25,6 @@ export default defineVitestConfig({
   },
   extend: {
     test: {
-      setupFiles: [SETUP_FILE],
       server: { deps: { external: [/^@mbe\/types($|\/)/, /\/packages\/types\/dist\//] } },
       // buildApp() Fastify cold-start (plugins, Prisma, JSON schema compilation)
       // can exceed the 5s vitest default under CI's ~40-task concurrent run,
@@ -32,3 +39,40 @@ export default defineVitestConfig({
     },
   },
 });
+
+const { test: baseTest, ...vite } = base;
+const { coverage, reporters, outputFile, ...projectBase } = baseTest ?? {};
+
+export default {
+  ...vite,
+  test: {
+    coverage,
+    reporters,
+    outputFile,
+    maxWorkers: 6,
+    projects: [
+      {
+        ...vite,
+        extends: false,
+        test: {
+          ...projectBase,
+          name: "isolated",
+          isolate: true,
+          setupFiles: [WARNING_GUARD_SETUP_FILE, SETUP_FILE],
+          include: isolatedFiles,
+        },
+      },
+      {
+        ...vite,
+        extends: false,
+        test: {
+          ...projectBase,
+          name: "shared",
+          isolate: false,
+          setupFiles: [WARNING_GUARD_SETUP_FILE],
+          include: sharedFiles,
+        },
+      },
+    ],
+  },
+};

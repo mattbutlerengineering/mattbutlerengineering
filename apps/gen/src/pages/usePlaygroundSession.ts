@@ -282,6 +282,10 @@ export function usePlaygroundSession(options?: UsePlaygroundSessionOptions): Pla
           setActiveId((current) => (heldIdRef.current ? current : stored.id));
           setPinnedSpec(null);
         })
+        .catch((saveErr: unknown) => {
+          console.error("[usePlaygroundSession] Failed to save result to history:", saveErr);
+          options?.onNotice?.("This result was not saved to History.");
+        })
         .finally(() => {
           savePendingRef.current = false;
         });
@@ -509,6 +513,8 @@ export function usePlaygroundSession(options?: UsePlaygroundSessionOptions): Pla
         }
         heldIdRef.current = null;
         setHeldId(null);
+        // Nothing is sent, so the last run's error and raw lines must be dropped here.
+        clear();
         resetTo(null);
         setPinnedSpec(rebuilt.spec);
         return;
@@ -524,7 +530,7 @@ export function usePlaygroundSession(options?: UsePlaygroundSessionOptions): Pla
       resetTo(null);
       void send(prompt);
     },
-    [specs, isStreaming, stop, resetTo, send, options]
+    [specs, isStreaming, stop, clear, resetTo, send, options]
   );
 
   // "Retry with error context": when the last attempt failed with a

@@ -189,7 +189,7 @@ Then run the guard pinned to that head SHA as its own step (#10168):
 node scripts/merge-guard.mjs check --pr <PR_NUMBER> --sha <head SHA>
 ```
 
-Exit 1 means do not run the merge below: `CI Gate` is not green on the current head, no `tier:*` label exists, or there is no passing verdict on a non-fast-path diff. Only on exit 0:
+Exit 1 means do not run the merge below: `CI Gate`, `Hospitality E2E` or `actionlint` is not green on the current head (still running: wait, ask again), no `tier:*` label exists, or there is no passing verdict on a non-fast-path diff. Only on exit 0:
 
 ```bash
 gh pr merge <PR_NUMBER> --squash --delete-branch --match-head-commit <head SHA>

@@ -253,7 +253,7 @@ vi.mock("../components/timeline/MarkNoShowDialog", async () => {
       onConfirm,
       onClose,
     }: {
-      onConfirm: () => Promise<void>;
+      onConfirm: (despiteSeating: boolean) => Promise<void>;
       onClose: () => void;
     }) => {
       const [outcome, setOutcome] = useState("");
@@ -262,7 +262,7 @@ vi.mock("../components/timeline/MarkNoShowDialog", async () => {
           <button
             data-testid="no-show-confirm"
             onClick={() =>
-              onConfirm().then(
+              onConfirm(false).then(
                 () => setOutcome("resolved"),
                 () => setOutcome("rejected")
               )
@@ -317,6 +317,13 @@ vi.mock("../components/timeline/EditReservationDrawer", async () => {
   };
 });
 
+// Set by a test to have the dialog mock seat the walk-in on a join.
+const joined = vi.hoisted(() => ({ id: "" }));
+vi.mock("../hooks/useTableCombinations.js", async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  useTableCombinations: () => ({ data: [{ id: "join-1", name: "Patio pair" }] }),
+}));
+
 vi.mock("../components/timeline/WalkInDialog", async () => {
   const { useState } = await vi.importActual<typeof React>("react");
   return {
@@ -336,6 +343,7 @@ vi.mock("../components/timeline/WalkInDialog", async () => {
         venueId?: string;
         guestName: string;
         guestId?: string;
+        combinationId?: string;
       }) => Promise<void>;
       onClose: () => void;
     }) => {
@@ -351,6 +359,7 @@ vi.mock("../components/timeline/WalkInDialog", async () => {
                 venueId,
                 guestName: "Walk-in Guest",
                 guestId: "gst_1",
+                ...(joined.id ? { combinationId: joined.id } : {}),
               }).then(
                 () => setOutcome("resolved"),
                 () => setOutcome("rejected")
@@ -1450,7 +1459,7 @@ describe("TimelinePage", () => {
       });
       fireEvent.click(screen.getByTestId("no-show-confirm"));
       await waitFor(() => {
-        expect(markNoShow).toHaveBeenCalledWith("r1");
+        expect(markNoShow).toHaveBeenCalledWith("r1", false);
       });
     });
 
@@ -1695,6 +1704,16 @@ describe("TimelinePage", () => {
   });
 
   describe("walk-in flow", () => {
+    it("names the join a walk-in was seated on (#15279)", async () => {
+      joined.id = "join-1";
+      vi.mocked(useTimelineData).mockReturnValue(makeTimelineData());
+      renderPage();
+      fireEvent.click(await screen.findByText("Walk-in"));
+      fireEvent.click(await screen.findByTestId("walkin-confirm"));
+      expect((await screen.findAllByText(/Patio pair/)).length).toBeGreaterThan(0);
+      joined.id = "";
+    });
+
     it("calls createWalkIn from useTimelineData", async () => {
       const createWalkIn = vi.fn().mockResolvedValue(WALK_IN_RESERVATION);
       vi.mocked(useTimelineData).mockReturnValue(

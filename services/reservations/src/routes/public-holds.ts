@@ -19,6 +19,7 @@ import { generateManageToken } from "../services/manage-token.js";
 import { withoutGuestLink } from "../services/serializers.js";
 import { publicRateLimitHook } from "../middleware/public-rate-limit.js";
 import { publicVenueScoped } from "./public-venue-scope.js";
+import { replayedBooking, typedTheBookingsContact } from "./replayed-contact.js";
 import { verifiedMember } from "./public-member.js";
 import { bookingBeingChanged } from "./manage-token-scope.js";
 import {
@@ -511,6 +512,7 @@ export const publicHoldRoutes: FastifyPluginAsync = async (fastify) => {
             holdId,
             sessionId,
             venueId,
+            replayEarlierConfirm: true,
             guestDetails: {
               ...(guestId ? { guestId } : {}),
               guestName,
@@ -547,8 +549,14 @@ export const publicHoldRoutes: FastifyPluginAsync = async (fastify) => {
         }
 
         // The hold is consumed, so it no longer counts against the per-IP
-        // active-hold cap — same bookkeeping the release path does.
-        decrementHoldCount(ip);
+        // active-hold cap — same bookkeeping the release path does. A replay
+        // consumed nothing, or retries would free slots the caller still holds.
+        if (!result.replayed) decrementHoldCount(ip);
+        const withheld =
+          details.fromRecord ||
+          (result.replayed === true && !typedTheBookingsContact(result.reservation, details));
+
+        const booking = withoutGuestLink(result.reservation);
 
         return (
           reply
@@ -556,9 +564,9 @@ export const publicHoldRoutes: FastifyPluginAsync = async (fastify) => {
             // The deposit, if one was owed, is already authorised: nothing is left to pay.
             .send({
               ...publicConfirmation(
-                withoutGuestLink(result.reservation),
+                result.replayed ? replayedBooking(booking, withheld) : booking,
                 manageToken,
-                details.fromRecord
+                withheld
               ),
               depositRequired: false,
             })

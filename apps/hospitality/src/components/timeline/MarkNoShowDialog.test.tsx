@@ -18,6 +18,14 @@ function serverError(method: string, path: string): ApiClientError {
   );
 }
 
+/** A 409 with the reason code the app words it from. */
+const conflict = (code: string) =>
+  new ApiClientError(
+    { type: "about:blank", title: "Conflict", status: 409, detail: "Seated.", code } as never,
+    "PATCH",
+    "/api/v1/reservations/res-123"
+  );
+
 // Mock scrollIntoView for JSDOM (the focus trap scrolls its first target).
 window.HTMLElement.prototype.scrollIntoView = vi.fn();
 
@@ -30,6 +38,21 @@ describe("MarkNoShowDialog", () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+  });
+
+  it("asks again when the party is on record as seated, then marks it anyway (#15086)", async () => {
+    const onConfirm = vi
+      .fn()
+      .mockRejectedValueOnce(conflict("party-was-seated"))
+      .mockResolvedValueOnce(undefined);
+    render(<MarkNoShowDialog {...defaultProps} onConfirm={onConfirm} />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Mark No-Show" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(/shows this party sat down/i);
+    expect(onConfirm).toHaveBeenLastCalledWith(false);
+
+    fireEvent.click(screen.getByRole("button", { name: "They Never Sat, Mark No-Show" }));
+    await waitFor(() => expect(onConfirm).toHaveBeenLastCalledWith(true));
   });
 
   describe("while a save is in flight (#8029)", () => {

@@ -22,6 +22,7 @@ import {
 import { registerEndpoint } from "@mbe/service-bootstrap";
 import { validateDateString } from "@mbe/database";
 import { evaluateCancellationFee } from "../services/cancellation-policy.js";
+import { partyCame } from "../services/party-came.js";
 import {
   DuplicateGuestAgentConfirmNonceError,
   hashGuestAgentToken,
@@ -1046,12 +1047,13 @@ export function registerInternalGuestAgentRoutes(
           );
         }
 
-        const [deposit, policy] = await Promise.all([
+        const [deposit, policy, came] = await Promise.all([
           depositService.getByReservationId(reservation.id),
           venueService.getPolicyById(venueId),
+          partyCame(reservation),
         ]);
         const fee = evaluateCancellationFee(
-          deposit && policy?.freeCancellationHours != null
+          deposit && policy?.freeCancellationHours != null && !came
             ? {
                 depositAmountCents: deposit.amountCents,
                 freeCancellationHours: policy.freeCancellationHours,
@@ -1071,8 +1073,10 @@ export function registerInternalGuestAgentRoutes(
             cancellationFee: {
               feeType: fee.feeType,
               feeAmountCents: fee.feeAmountCents,
-              refundAmountCents: fee.refundAmountCents,
-              depositAction: fee.depositAction,
+              refundAmountCents:
+                came && deposit?.status === "held" ? deposit.amountCents : fee.refundAmountCents,
+              // Money already put towards the meal stays there.
+              depositAction: came && deposit?.status === "applied" ? "forfeit" : fee.depositAction,
               depositAmountCents: deposit?.amountCents ?? 0,
               depositStatus: deposit?.status ?? null,
               currencyCode: policy?.currencyCode ?? DEFAULT_CURRENCY_CODE,

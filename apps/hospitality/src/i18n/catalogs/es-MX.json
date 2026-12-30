@@ -815,6 +815,7 @@
       "upgradeFee": "Tarifa de mejora ({{currency}})",
       "upgradeFeePlaceholder": "0.00",
       "upgradeFeeHint": "Tarifa opcional que se suma al depósito cuando un invitado elige esta mesa. Se cobra cuando viene a comer.",
+      "upgradeFeeUnsupported": "Las tarifas de mejora aún no están disponibles en {{currency}}.",
       "minimumSpend": "Consumo mínimo ({{currency}})",
       "minimumSpendPlaceholder": "0.00",
       "minimumSpendHint": "Consumo mínimo opcional mostrado antes de reservar.",
@@ -1384,6 +1385,9 @@
       "body": "Marcar a <guest/> como inasistencia no se puede deshacer. Si hay un depósito registrado, se aplica la política de cargos por inasistencia del local: puede cobrarse una parte o la totalidad, o reembolsarse si no corresponde ningún cargo.",
       "failed": "No se marcó la reservación como inasistencia.",
       "keep": "Conservar reservación",
+      "confirmNeverSat": "No se sentó, marcar inasistencia",
+      "seatedTitle": "¿Seguro?",
+      "seated": "El historial de mesas indica que este grupo se sentó. Márcalo como inasistencia solo si se registró como sentada la reservación equivocada.",
       "confirm": "Marcar inasistencia",
       "marking": "Marcando…"
     },
@@ -1477,10 +1481,11 @@
     "table-not-free": "Esta mesa no está libre. Elige otra mesa o libera esta primero.",
     "party-does-not-fit": "Esta mesa no es del tamaño adecuado para el grupo. Elige otra mesa o cambia el tamaño del grupo.",
     "booking-busy": "Esta reservación se está actualizando en este momento. Inténtalo de nuevo en un momento.",
-    "party-already-left": "Este grupo ya se sentó y se fue, así que no se puede marcar como inasistencia. Deja la reservación como está.",
+    "party-was-seated": "Este grupo aparece como sentado. Confirma que quieres continuar.",
     "payment-settling": "El depósito aún se está procesando. Inténtalo de nuevo en unos minutos.",
     "event-table-not-active": "Una de estas mesas ya no está en uso. Quítala de la propuesta e inténtalo de nuevo.",
     "event-deposit-over-total": "El depósito no puede ser mayor que el precio total. Baja el depósito o sube el total.",
+    "event-deposit-currency": "Los depósitos aún no están disponibles en la moneda de este local. Pon el depósito en cero.",
     "event-already-accepted": "El cliente ya aceptó esta propuesta, así que no se puede cambiar. Comunícate con el cliente para cualquier cambio.",
     "event-link-already-sent": "Ya se envió un enlace con estas condiciones. Cambia la propuesta para enviar uno nuevo.",
     "event-request-closed": "Esta solicitud se rechazó o venció. Pide al cliente que envíe una nueva.",
@@ -1976,7 +1981,6 @@
       "cancel": "Cancelar",
       "cancelling": "Cancelando…",
       "selectTable": "Selecciona una mesa.",
-      "theTable": "la mesa",
       "alreadySeated": "{{name}} ya estaba sentado.",
       "notNotified": "No se notificó.",
       "notRemoved": "No se quitó.",
@@ -2011,7 +2015,10 @@
       "previewMinimumSpend": "Consumo mínimo: {{amount}}",
       "previewNoFee": "Incluida sin costo adicional",
       "confirmTable": "Confirmar esta mesa",
-      "mapPricingLegend": "Selecciona una mesa en el mapa para ver sus características y precios."
+      "mapPricingLegend": "Selecciona una mesa en el mapa para ver sus características y precios.",
+      "mapAvailable": "Disponible",
+      "mapUnavailable": "No disponible",
+      "mapInstructions": "Elige una mesa disponible para ver sus detalles."
     },
     "title": "Haz una reserva",
     "subtitle": {
@@ -4361,6 +4368,7 @@
       },
       "previewHeading": "Lo que verán los clientes",
       "previewDisabled": "No se requiere depósito. Los clientes pueden reservar en línea sin ingresar tarjeta.",
+      "currencyUnsupported": "Los depósitos aún no están disponibles en {{currency}}. Los clientes pueden reservar en línea sin ingresar tarjeta.",
       "previewPerPerson": "Se requiere un depósito de {{amount}} por persona para reservar. Cancelación gratuita hasta {{hours}} horas antes; cargo de {{latePercent}}% por cancelación tardía; cargo de {{noShowPercent}}% por ausencia.",
       "previewFlat": "Se requiere un depósito fijo de {{amount}} para reservar. Cancelación gratuita hasta {{hours}} horas antes; cargo de {{latePercent}}% por cancelación tardía; cargo de {{noShowPercent}}% por ausencia.",
       "previewPerPersonNoFree": "Se requiere un depósito de {{amount}} por persona para reservar. Cancelación gratuita hasta que empiece la reservación; cargo de {{noShowPercent}}% por ausencia.",
@@ -6449,6 +6457,7 @@
       "rowLabel": "{{name}}, grupo de {{size}}. Pulsa Espacio para recoger y sentar.",
       "pickedUp": "{{name}}, grupo de {{size}}, recogido. Elige una mesa con las flechas, Intro para sentar, Escape para cancelar.",
       "candidate": "{{table}}, para {{capacity}}, disponible.",
+      "chooseFirst": "No hay nada seleccionado. Usa las flechas y luego pulsa Intro.",
       "cancelled": "{{name}} soltado. No se sentó a nadie."
     },
     "arrival": {

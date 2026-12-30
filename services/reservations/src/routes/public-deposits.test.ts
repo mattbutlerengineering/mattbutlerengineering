@@ -270,6 +270,28 @@ describe("POST /public/v1/venues/:slug/deposits/payment-intent", () => {
     expect(body.detail).toContain("not enabled");
   });
 
+  it("charges no upgrade fee in a currency we do not charge (#15104)", async () => {
+    vi.mocked(venueService.getPolicyBySlug).mockResolvedValueOnce({
+      ...mockVenuePolicy,
+      currencyCode: "KWD",
+      depositEnabled: false,
+      depositAmountCents: null,
+    });
+    vi.mocked(reservationService.getById).mockResolvedValueOnce({
+      ...mockReservation,
+      table: { upgradeFeeCents: 2500 },
+    } as never);
+
+    const response = await app.inject({
+      method: "POST",
+      url: TEST_URL,
+      headers,
+      payload: { reservationId: "res-1" },
+    });
+
+    expect(response.statusCode).toBe(422);
+  });
+
   it("returns 404 (not 422) for missing reservation when deposits are disabled", async () => {
     vi.mocked(venueService.getPolicyBySlug).mockResolvedValueOnce({
       ...mockVenuePolicy,

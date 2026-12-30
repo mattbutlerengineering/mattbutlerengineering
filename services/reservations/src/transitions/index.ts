@@ -127,7 +127,8 @@ export interface ReservationTransitions {
   noShow(
     reservation: Reservation,
     log: DomainLogger,
-    actor?: ReservationEventActor
+    actor?: ReservationEventActor,
+    despiteSeating?: boolean
   ): Promise<RecordNoShowResult>;
   updateByStaff(
     before: Reservation,
@@ -323,8 +324,8 @@ export function createReservationTransitions(
       return result;
     },
 
-    async noShow(reservation, log, actor) {
-      const result = await recordNoShow(reservation, log, deposits, actor);
+    async noShow(reservation, log, actor, despiteSeating) {
+      const result = await recordNoShow(reservation, log, deposits, actor, despiteSeating);
       if (result.success) {
         await settle({ kind: "no-show", reservation: result.reservation }, reservation.venueId);
       }
@@ -420,7 +421,10 @@ export function createReservationTransitions(
 
     async confirmHold(input, options) {
       const result = await confirmHold(input);
-      if (result.success) {
+      if (result.success && result.replayed) {
+        // The first confirm announced this booking; the caller only needs its manage token.
+        options.manageToken?.(result.reservation);
+      } else if (result.success) {
         if (result.reservation.venueId && onHoldConfirmed) {
           try {
             await onHoldConfirmed({
@@ -455,7 +459,7 @@ export function createReservationTransitions(
             kind: "created",
             door: "walk-in",
             reservation: result.reservation,
-            table: result.table,
+            tables: result.tables,
           },
           result.reservation.venueId
         );

@@ -5,7 +5,7 @@ import {
   type Table,
   type TableStatus,
 } from "@mbe/types";
-import { canMarkNoShow, canSeat, tablesThatFit } from "./seating.js";
+import { canMarkNoShow, canSeat, placesThatFit, tablesThatFit } from "./seating.js";
 
 const TABLE_STATUSES = Object.keys(TABLE_VALID_TRANSITIONS) as TableStatus[];
 
@@ -66,10 +66,39 @@ describe("a party that has left (#14683)", () => {
     expect(canSeat(left, makeTable({ id: "t2", status: "DIRTY" }))).toBe(false);
   });
 
-  it("is no no-show, unlike one that never came", () => {
-    expect(canMarkNoShow(left)).toBe(false);
+  it("can still be a no-show: the wrong booking may have been seated (#15086)", () => {
+    expect(canMarkNoShow(left)).toBe(true);
     expect(canMarkNoShow(makeReservation("CONFIRMED"))).toBe(true);
     expect(canMarkNoShow(makeReservation("PENDING"))).toBe(false);
+  });
+});
+
+describe("placesThatFit (#15075)", () => {
+  const seat = (id: string, over: Partial<Table> = {}) => makeTable({ id, name: id, ...over });
+  const join = {
+    id: "j",
+    name: "Pair",
+    tableIds: ["a", "b"],
+    minSeats: 4,
+    maxSeats: 8,
+    isActive: true,
+  };
+  const ids = (tables: Table[], size: number, over = {}) =>
+    placesThatFit(tables, [{ ...join, ...over }], size).map(({ id }) => id);
+
+  it("offers single tables first, then tables that join", () => {
+    expect(ids([seat("a"), seat("b")], 4)).toEqual(["a", "b", "j"]);
+    expect(ids([seat("a"), seat("b")], 8)).toEqual(["j"]);
+  });
+
+  it.each([
+    ["one table is in use", [seat("a"), seat("b", { status: "OCCUPIED" })], {}],
+    ["one table is retired", [seat("a"), seat("b", { isActive: false })], {}],
+    ["one table is not on the list", [seat("a")], {}],
+    ["the join is switched off", [seat("a"), seat("b")], { isActive: false }],
+    ["the party is too big", [seat("a"), seat("b")], { maxSeats: 7 }],
+  ])("offers no join when %s", (_when, tables, over) => {
+    expect(ids(tables, 8, over)).toEqual([]);
   });
 });
 

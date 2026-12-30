@@ -81,6 +81,8 @@ export function InputGroupPage() {
   const [thresholdUnit, setThresholdUnit] = useState("rpm");
   const [tripleChannel, setTripleChannel] = useState("speed");
   const [filterChannel, setFilterChannel] = useState("speed");
+  const [filterMin, setFilterMin] = useState("");
+  const [filterMax, setFilterMax] = useState("");
 
   return (
     <ComponentPageLayout
@@ -181,11 +183,29 @@ export function InputGroupPage() {
                   value={filterChannel}
                   onChange={setFilterChannel}
                 />
-                <Input aria-label="Min value" placeholder="Min value..." />
-                <Input aria-label="Max value" placeholder="Max value..." />
+                <Input
+                  aria-label="Min value"
+                  placeholder="Min value..."
+                  value={filterMin}
+                  onChange={(e) => setFilterMin(e.target.value)}
+                />
+                <Input
+                  aria-label="Max value"
+                  placeholder="Max value..."
+                  value={filterMax}
+                  onChange={(e) => setFilterMax(e.target.value)}
+                />
               </InputGroup>
               <Stack direction="row" gap="sm" align="center" justify="end" wrap>
-                <Button variant="ghost" size="sm">
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => {
+                    setFilterChannel("speed");
+                    setFilterMin("");
+                    setFilterMax("");
+                  }}
+                >
                   Reset
                 </Button>
                 <Button variant="primary" size="sm">

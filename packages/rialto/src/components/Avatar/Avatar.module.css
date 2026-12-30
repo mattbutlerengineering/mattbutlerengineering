@@ -106,25 +106,25 @@
 /* ── Group stacking ──────────────────────────── */
 .group {
   display: inline-flex;
-  flex-direction: row-reverse;
-  /* flex-end is the inline-start when direction is row-reverse, so a
-     stretched column (the docs section) packs the stack to the start
-     edge. Overlap order is unchanged in LTR and RTL. */
-  justify-content: flex-end;
+  flex-direction: row;
+  /* Source order matches visual order. A stretched column packs the
+     stack to the inline-start edge. */
+  justify-content: flex-start;
 }
 
 .group .avatar {
   margin-inline-start: -8px;
+  z-index: var(--avatar-stack, auto);
   transition: transform var(--rialto-duration-standard) var(--rialto-ease-precision);
 }
 
-.group .avatar:last-child {
+.group .avatar:first-child {
   margin-inline-start: 0;
 }
 
 .group .avatar:hover {
   transform: translateY(-2px);
-  z-index: 1;
+  z-index: 20;
 }
 
 /* ── Overflow count ──────────────────────────── */

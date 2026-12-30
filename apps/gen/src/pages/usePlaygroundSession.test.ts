@@ -112,6 +112,20 @@ describe("usePlaygroundSession", () => {
     expect(onNotice).toHaveBeenCalledWith(expect.stringMatching(/interrupted/i));
   });
 
+  it("tells the user when a finished result cannot be saved to history", async () => {
+    mockSaveSpec.mockRejectedValueOnce(new Error("503"));
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+    const onNotice = vi.fn();
+    renderHook(() => usePlaygroundSession({ onNotice }));
+
+    await act(async () => {
+      capturedOnComplete?.({ root: "a", elements: {} }, []);
+    });
+
+    expect(onNotice).toHaveBeenCalledWith(expect.stringMatching(/not saved/i));
+    logged.mockRestore();
+  });
+
   it("drops the stashed prompt once the generation completes", async () => {
     const { result } = renderHook(() => usePlaygroundSession());
     act(() => result.current.submit("draw a table"));
@@ -914,6 +928,28 @@ describe("usePlaygroundSession", () => {
         expect(mockSend).not.toHaveBeenCalled();
         expect(result.current.displaySpec).toEqual(REFINED);
         expect(onNotice).toHaveBeenCalledTimes(1);
+      });
+
+      it("drops the last failed run's error and raw lines when a refinement is replayed", () => {
+        specsApiState = {
+          specs: [
+            makeStoredSpec({ id: "parent", spec: PARENT }),
+            makeStoredSpec({ id: "child", kind: "refine", spec: REFINED, refinement }),
+          ],
+          isLoading: false,
+        };
+        genStreamState = { ...genStreamState, error: new Error("boom"), rawLines: ["old"] };
+        mockClear.mockImplementationOnce(() => {
+          genStreamState = { ...genStreamState, spec: null, error: null, rawLines: [] };
+        });
+        const { result } = renderHook(() => usePlaygroundSession());
+        expect(result.current.displayError?.message).toBe("boom");
+
+        act(() => result.current.replay("child"));
+
+        expect(result.current.displaySpec).toEqual(REFINED);
+        expect(result.current.displayError).toBeNull();
+        expect(result.current.displayRawLines).toEqual([]);
       });
 
       it("re-applies the diff of a recovered node refine, never the bare instruction", () => {

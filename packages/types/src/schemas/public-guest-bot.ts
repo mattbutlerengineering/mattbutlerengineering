@@ -55,7 +55,9 @@ export const PublicGuestBotRequestSchema = z.object({
     .string()
     .regex(/^\d{4}-\d{2}-\d{2}$/, "Expected YYYY-MM-DD")
     .optional(),
-  partySize: z.number().int().min(1).max(20).optional(),
+  // Context for the answer, not a booking: the widget allows parties larger than
+  // the 20 an availability lookup takes, and they must still be able to ask.
+  partySize: z.number().int().min(1).max(10_000).optional(),
 });
 
 export const PublicGuestBotSlotChipSchema = z.object({

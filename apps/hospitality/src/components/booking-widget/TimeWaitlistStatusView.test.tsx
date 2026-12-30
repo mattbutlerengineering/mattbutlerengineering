@@ -133,40 +133,49 @@ describe("TimeWaitlistStatusView", () => {
     expect(screen.getByTestId("alert")).toHaveTextContent(kept);
   });
 
-  it("promises a text message when the venue can send one", () => {
-    renderStatus({ smsEnabled: true });
-    expect(screen.getByText(/we.ll text you/i)).toBeInTheDocument();
-  });
-
-  it("drops the refusal of an earlier offer once a new one arrives (#15212)", async () => {
-    const offer = (claimToken: string) => ({
+  it("clears the refusal of an earlier offer when a new offer arrives (#15212)", async () => {
+    const kept = "Someone else booked this table first. You’re still on the waitlist.";
+    const offered = (token: string) => ({
       ...JOINED,
-      status: "OFFERED" as const,
+      status: "OFFERED",
       offerExpiresAt: "2026-05-20T22:30:00.000Z",
-      claimToken,
+      claimToken: token,
     });
-    timeWaitlistStatus.mockResolvedValue(offer("claim-1"));
-    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-    const view = (claimError: string | null) => (
-      <QueryClientProvider client={client}>
+    timeWaitlistStatus.mockResolvedValue(offered("claim-1"));
+    const client = new QueryClient();
+    function Page() {
+      const [error, setError] = useState<string | null>(null);
+      return (
         <TimeWaitlistStatusView
           api={api}
           venueSlug="the-oak-table"
-          joined={JOINED}
-          onClaim={vi.fn()}
-          claimError={claimError}
+          joined={{ ...JOINED, status: "OFFERED" as const }}
+          onClaim={() => {
+            timeWaitlistStatus.mockResolvedValue({ ...JOINED, status: "WAITING" });
+            setError(kept);
+          }}
+          claimError={error}
           onNewBooking={vi.fn()}
         />
+      );
+    }
+    render(
+      <QueryClientProvider client={client}>
+        <Page />
       </QueryClientProvider>
     );
-    const { rerender } = render(view(null));
-    fireEvent.click(await screen.findByRole("button", { name: /claim/i }));
+    fireEvent.click(await screen.findByRole("button", { name: "Claim table" }));
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Claim table" })).toBeNull());
+    expect(screen.getByTestId("alert")).toHaveTextContent(kept);
 
-    rerender(view("Someone else booked this table first."));
-    expect(screen.getByTestId("alert")).toBeInTheDocument();
+    timeWaitlistStatus.mockResolvedValue(offered("claim-2"));
+    await client.invalidateQueries();
+    expect(await screen.findByRole("button", { name: "Claim table" })).toBeInTheDocument();
+    expect(screen.queryByTestId("alert")).not.toBeInTheDocument();
+  });
 
-    timeWaitlistStatus.mockResolvedValue(offer("claim-2"));
-    await client.refetchQueries();
-    await waitFor(() => expect(screen.queryByTestId("alert")).not.toBeInTheDocument());
+  it("promises a text message when the venue can send one", () => {
+    renderStatus({ smsEnabled: true });
+    expect(screen.getByText(/we.ll text you/i)).toBeInTheDocument();
   });
 });

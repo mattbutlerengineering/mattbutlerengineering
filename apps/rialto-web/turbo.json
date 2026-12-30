@@ -1,7 +1,7 @@
 {
   "$schema": "https://turbo.build/schema.json",
   "extends": ["//"],
-  "//": "typecheck: root inputs (inherited via $TURBO_EXTENDS$, so later root edits still apply) plus infrastructure/worker/csp.js, which e2e/csp.spec.ts and e2e/support/edge-csp.ts import as @mbe/edge-worker/csp.js, and error-page.js, which e2e/static-site-5xx.spec.ts imports. @mbe/edge-worker has no build task, so ^build adds nothing to this hash; tsconfig.e2e.json type-checks e2e/ with allowJs, so the .js file's JSDoc types are part of the program and an edit to it alone would otherwise replay a cached green (docs/fixes/test-typecheck-coverage). build/typecheck/test/test:coverage also list scripts/ui-quality/derive-path.* (imported at runtime by src/data/page-registry.ts); test/test:coverage also list the marketing sitemap.xml (sitemap-drift.test.ts imports it ?raw). Files outside the package are invisible to turbo's default hash (#6567, guarded by scripts/__tests__/turbo-out-of-package-inputs.test.mjs).",
+  "//": "typecheck: root inputs (inherited via $TURBO_EXTENDS$, so later root edits still apply) plus infrastructure/worker/csp.js, which e2e/csp.spec.ts and e2e/support/edge-csp.ts import as @mbe/edge-worker/csp.js, and error-page.js, which e2e/static-site-5xx.spec.ts imports. @mbe/edge-worker has no build task, so ^build adds nothing to this hash; tsconfig.e2e.json type-checks e2e/ with allowJs, so the .js file's JSDoc types are part of the program and an edit to it alone would otherwise replay a cached green (docs/fixes/test-typecheck-coverage). build/typecheck/test/test:coverage also list scripts/ui-quality/derive-path.* (imported at runtime by src/data/page-registry.ts); test/test:coverage also list the marketing sitemap.xml (sitemap-drift.test.ts imports it ?raw), and packages/rialto/src's css/ts/tsx files, which src/undefined-tokens.test.ts readFileSync's at runtime via a resolved __dirname path rather than a static import, so scripts/__tests__/turbo-out-of-package-inputs.test.mjs's specifier scanner cannot see it (guarded instead by scripts/__tests__/rialto-token-test-turbo-inputs.test.mjs). Files outside the package are invisible to turbo's default hash (#6567, guarded by scripts/__tests__/turbo-out-of-package-inputs.test.mjs).",
   "tasks": {
     "typecheck": {
       "inputs": [
@@ -31,7 +31,10 @@
         "!e2e/**/*.spec.ts",
         "!e2e/a11y.test.ts",
         "$TURBO_ROOT$/scripts/ui-quality/derive-path.*",
-        "$TURBO_ROOT$/apps/marketing/public/sitemap.xml"
+        "$TURBO_ROOT$/apps/marketing/public/sitemap.xml",
+        "$TURBO_ROOT$/packages/rialto/src/**/*.css",
+        "$TURBO_ROOT$/packages/rialto/src/**/*.ts",
+        "$TURBO_ROOT$/packages/rialto/src/**/*.tsx"
       ]
     },
     "test:coverage": {
@@ -40,7 +43,10 @@
         "!e2e/**/*.spec.ts",
         "!e2e/a11y.test.ts",
         "$TURBO_ROOT$/scripts/ui-quality/derive-path.*",
-        "$TURBO_ROOT$/apps/marketing/public/sitemap.xml"
+        "$TURBO_ROOT$/apps/marketing/public/sitemap.xml",
+        "$TURBO_ROOT$/packages/rialto/src/**/*.css",
+        "$TURBO_ROOT$/packages/rialto/src/**/*.ts",
+        "$TURBO_ROOT$/packages/rialto/src/**/*.tsx"
       ]
     },
     "lint": {

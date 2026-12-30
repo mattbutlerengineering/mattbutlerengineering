@@ -98,6 +98,31 @@ async function scrollTo(page: Page, top: number): Promise<number> {
   }, top);
 }
 
+/**
+ * Resolves once the document height has held for ~30 consecutive frames. Lazy
+ * sections settle a few hundred ms after the heading paints; scrolling before
+ * then lets the next header click (Playwright re-scrolls an unstable target)
+ * drag the page back to the top (#15221).
+ */
+async function layoutSettled(page: Page): Promise<void> {
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve) => {
+        let last = -1;
+        let stable = 0;
+        const tick = () => {
+          const h = document.documentElement.scrollHeight;
+          const busy = document.querySelector("[data-route-fallback]") !== null;
+          stable = h === last && !busy ? stable + 1 : 0;
+          last = h;
+          if (stable >= 30) resolve();
+          else requestAnimationFrame(tick);
+        };
+        requestAnimationFrame(tick);
+      })
+  );
+}
+
 async function nextFrames(page: Page): Promise<void> {
   await page.evaluate(
     () =>
@@ -366,6 +391,7 @@ test.describe("scroll position on navigation", () => {
 
     await page.goto("/");
     await expect(page.getByText("This site ships itself.")).toBeVisible();
+    await layoutSettled(page);
     const homeOffset = await scrollTo(page, 700);
     expect(homeOffset).toBeGreaterThan(650);
     await page
@@ -387,6 +413,7 @@ test.describe("scroll position on navigation", () => {
 
     await page.goto("/shipped");
     await expect(page.getByRole("heading", { name: "Shipped by the factory" })).toBeVisible();
+    await layoutSettled(page);
     const shippedOffset = await scrollTo(page, 700);
     expect(shippedOffset).toBeGreaterThan(650);
     await page
@@ -410,15 +437,6 @@ test.describe("scroll position on navigation", () => {
     // The first Back reloads the story; the second Back is a POP inside that
     // reloaded document, where the in-memory scroll map is empty.
     await page.setViewportSize({ width: 1280, height: 800 });
-    // Chrome's scroll anchoring can carry an offset from the story page onto
-    // the index by itself. Turn it off so only the app's restore is measured.
-    await page.addInitScript(() => {
-      document.addEventListener("DOMContentLoaded", () => {
-        const style = document.createElement("style");
-        style.textContent = "* { overflow-anchor: none !important; }";
-        document.head.append(style);
-      });
-    });
     await page.goto("/shipped");
     await expect(page.getByRole("heading", { name: "Shipped by the factory" })).toBeVisible();
 
@@ -427,9 +445,7 @@ test.describe("scroll position on navigation", () => {
     const href = await uniqueStoryHrefInView(page);
     expect(href).toMatch(/^\/shipped\/[^/]+$/);
 
-    // Not `.click()`: when the card is still moving, Playwright retries with a
-    // forced scroll, and the app then saves that offset instead of `offset`.
-    await page.locator(`main a[href="${href}"]`).dispatchEvent("click");
+    await page.locator(`main a[href="${href}"]`).click();
     await expect(page).toHaveURL(new RegExp(`${href}$`));
     await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
 

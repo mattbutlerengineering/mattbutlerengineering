@@ -1045,3 +1045,66 @@ describe("WalkInDialog", () => {
     });
   });
 });
+
+describe("WalkInDialog with joined tables (#15279)", () => {
+  const fourTops = () =>
+    makeTables()
+      .slice(0, 3)
+      .map((t) => ({ ...t, capacity: 4, status: "AVAILABLE" as const }));
+  const join = (id: string, tableIds: string[]) => ({
+    id,
+    venueId: "venue-1",
+    name: `Join ${id}`,
+    tableIds,
+    minSeats: 5,
+    maxSeats: 8,
+    isActive: true,
+    createdAt: "2026-01-01T00:00:00.000Z",
+    updatedAt: "2026-01-01T00:00:00.000Z",
+  });
+
+  function open(paused: string[] = []) {
+    mockUseGuestLookup.mockReturnValue(idleLookup);
+    const onConfirm = vi.fn(async () => {});
+    render(
+      <WalkInDialog
+        tables={fourTops()}
+        combinations={[join("ab", ["table-1", "table-2"]), join("bc", ["table-2", "table-3"])]}
+        pausedTableIds={new Set(paused)}
+        venueId="venue-1"
+        onConfirm={onConfirm}
+        onClose={vi.fn()}
+      />
+    );
+    fireEvent.click(screen.getByRole("button", { name: "8" }));
+    return onConfirm;
+  }
+
+  it("preselects a join that fits and seats every table of it", async () => {
+    const onConfirm = open();
+    fireEvent.click(screen.getByRole("button", { name: "Seat now" }));
+    await waitFor(() =>
+      expect(onConfirm).toHaveBeenCalledWith({
+        partySize: 8,
+        tableId: "table-1",
+        combinationId: "ab",
+        venueId: "venue-1",
+      })
+    );
+  });
+
+  it("never preselects a join with a paused table", async () => {
+    const onConfirm = open(["table-1"]);
+    fireEvent.click(screen.getByRole("button", { name: "Seat now" }));
+    await waitFor(() =>
+      expect(onConfirm).toHaveBeenCalledWith(
+        expect.objectContaining({ tableId: "table-2", combinationId: "bc" })
+      )
+    );
+  });
+
+  it("selects nothing when every join is paused", () => {
+    open(["table-2"]);
+    expect(screen.getByRole("button", { name: "Seat now" }).hasAttribute("disabled")).toBe(true);
+  });
+});

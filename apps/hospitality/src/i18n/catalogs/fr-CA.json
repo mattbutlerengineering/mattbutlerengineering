@@ -815,6 +815,7 @@
       "upgradeFee": "Frais de surclassement ({{currency}})",
       "upgradeFeePlaceholder": "0,00",
       "upgradeFeeHint": "Frais facultatifs ajoutés au dépôt lorsqu'un convive choisit cette table. Ils sont facturés lorsqu'il vient manger.",
+      "upgradeFeeUnsupported": "Les frais de surclassement ne sont pas encore offerts en {{currency}}.",
       "minimumSpend": "Dépense minimale ({{currency}})",
       "minimumSpendPlaceholder": "0,00",
       "minimumSpendHint": "Dépense minimale facultative affichée avant la réservation.",
@@ -1384,6 +1385,9 @@
       "body": "Marquer <guest/> comme absent ne peut pas être annulé. Si un dépôt est au dossier, la politique de frais d'absence de l'établissement s'applique : il peut être perçu en partie ou en totalité, ou remboursé si aucun frais ne s'applique.",
       "failed": "La réservation n'a pas été marquée comme une absence.",
       "keep": "Garder la réservation",
+      "confirmNeverSat": "Jamais placé, marquer absent",
+      "seatedTitle": "Êtes-vous sûr?",
+      "seated": "L'historique des tables indique que ce groupe a été placé. Marquez-le comme absent seulement si la mauvaise réservation a été placée.",
       "confirm": "Marquer comme absent",
       "marking": "Marquage…"
     },
@@ -1477,10 +1481,11 @@
     "table-not-free": "Cette table n’est pas libre. Choisissez une autre table ou libérez celle-ci d’abord.",
     "party-does-not-fit": "Cette table n’a pas la bonne taille pour le groupe. Choisissez une autre table ou changez la taille du groupe.",
     "booking-busy": "Cette réservation est en cours de mise à jour. Réessayez dans un instant.",
-    "party-already-left": "Ce groupe a été placé puis est parti; il ne peut pas être marqué comme absent. Laissez la réservation telle quelle.",
+    "party-was-seated": "Ce groupe est inscrit comme placé. Confirmez que vous voulez continuer.",
     "payment-settling": "Le dépôt est encore en cours de traitement. Réessayez dans quelques minutes.",
     "event-table-not-active": "Une de ces tables n’est plus en service. Retirez-la de la proposition et réessayez.",
     "event-deposit-over-total": "Le dépôt ne peut pas dépasser le prix total. Réduisez le dépôt ou augmentez le total.",
+    "event-deposit-currency": "Les dépôts ne sont pas encore offerts dans la devise de cet établissement. Mettez le dépôt à zéro.",
     "event-already-accepted": "Le client a déjà accepté cette proposition; elle ne peut plus être modifiée. Communiquez avec le client pour tout changement.",
     "event-link-already-sent": "Un lien a déjà été envoyé pour ces conditions. Modifiez la proposition pour en envoyer un nouveau.",
     "event-request-closed": "Cette demande a été refusée ou a expiré. Demandez au client d’en envoyer une nouvelle.",
@@ -1976,7 +1981,6 @@
       "cancel": "Annuler",
       "cancelling": "Annulation…",
       "selectTable": "Veuillez sélectionner une table.",
-      "theTable": "la table",
       "alreadySeated": "{{name}} était déjà installé.",
       "notNotified": "Non avisé.",
       "notRemoved": "Non retiré.",
@@ -2011,7 +2015,10 @@
       "previewMinimumSpend": "Dépense minimale : {{amount}}",
       "previewNoFee": "Incluse sans frais supplémentaires",
       "confirmTable": "Confirmer cette table",
-      "mapPricingLegend": "Sélectionnez une table sur le plan pour voir ses caractéristiques et ses tarifs."
+      "mapPricingLegend": "Sélectionnez une table sur le plan pour voir ses caractéristiques et ses tarifs.",
+      "mapAvailable": "Libre",
+      "mapUnavailable": "Non disponible",
+      "mapInstructions": "Choisissez une table libre pour voir ses détails."
     },
     "title": "Faire une réservation",
     "subtitle": {
@@ -4361,6 +4368,7 @@
       },
       "previewHeading": "Ce que les clients verront",
       "previewDisabled": "Aucun dépôt requis. Les clients peuvent réserver en ligne sans saisir de carte.",
+      "currencyUnsupported": "Les dépôts ne sont pas encore offerts en {{currency}}. Les clients peuvent réserver en ligne sans saisir de carte.",
       "previewPerPerson": "Une retenue de {{amount}} par personne est requise pour réserver. Annulation gratuite jusqu’à {{hours}} heures avant ; frais de {{latePercent}} % pour annulation tardive ; frais de {{noShowPercent}} % en cas d’absence.",
       "previewFlat": "Une retenue fixe de {{amount}} est requise pour réserver. Annulation gratuite jusqu’à {{hours}} heures avant ; frais de {{latePercent}} % pour annulation tardive ; frais de {{noShowPercent}} % en cas d’absence.",
       "previewPerPersonNoFree": "Une retenue de {{amount}} par personne est requise pour réserver. Annulation gratuite jusqu’au début de la réservation ; frais de {{noShowPercent}} % en cas d’absence.",
@@ -6449,6 +6457,7 @@
       "rowLabel": "{{name}}, groupe de {{size}}. Appuyez sur Espace pour prendre et installer.",
       "pickedUp": "{{name}}, groupe de {{size}}, pris. Choisissez une table avec les flèches, Entrée pour installer, Échap pour annuler.",
       "candidate": "{{table}}, {{capacity}} places, disponible.",
+      "chooseFirst": "Rien n'est sélectionné. Utilisez les flèches, puis appuyez sur Entrée.",
       "cancelled": "{{name}} reposé. Personne n'a été installé."
     },
     "arrival": {

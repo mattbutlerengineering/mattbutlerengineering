@@ -1867,6 +1867,7 @@ jobs:
           # (#13849): a failed first shard still fails this step and skips the
           # second, so no partial coverage can look green. Matrix values come
           # through env so shellcheck does not read GHA expressions as a subshell.
+          echo "TESTS_SINCE=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_ENV"
           read -r -a TASK_LIST <<< "$TASKS"
           read -r -a FILTER_PARTS <<< "$FILTER"
           for TASK in "${TASK_LIST[@]}"; do
@@ -1876,6 +1877,31 @@ jobs:
       - name: Run edge router bundle smoke test in workerd
         if: matrix.leg == 'rest' && needs.prepare.outputs.has_worker == 'true'
         run: pnpm --filter @mbe/edge-worker test:workerd
+
+      # Shadow of related-test selection (#15041): everything above still ran. This records
+      # which failures the selection would have missed and the time it would have saved, for
+      # scripts/related-tests-report.mjs. It never decides the job's result.
+      - name: Record related-test selection
+        if: always() && github.event_name == 'pull_request' && env.TESTS_SINCE != ''
+        continue-on-error: true
+        timeout-minutes: 3
+        env:
+          LEG: ${{ matrix.leg }}
+        run: |
+          set -euo pipefail
+          # The checkout holds only the merge commit; its first parent is the base.
+          git fetch --no-tags --depth=2 origin "$GITHUB_SHA"
+          node scripts/select-related-tests.mjs --base "HEAD^1" --since "$TESTS_SINCE" --record "related-tests-$LEG.json"
+
+      - name: Upload related-test selection record
+        if: always() && github.event_name == 'pull_request'
+        continue-on-error: true
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: related-tests-${{ matrix.leg }}
+          path: related-tests-*.json
+          retention-days: 30
+          if-no-files-found: ignore
 
       - name: Upload test results
         if: always()

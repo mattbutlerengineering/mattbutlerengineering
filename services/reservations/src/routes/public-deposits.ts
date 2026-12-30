@@ -1,6 +1,7 @@
 import { createHash, timingSafeEqual } from "crypto";
 import type { FastifyInstance, FastifyPluginAsync, FastifyReply, FastifyRequest } from "fastify";
 import {
+  depositIn,
   createProblemDetails,
   publicDepositBodyJsonSchema,
   type DepositIntentType,
@@ -162,10 +163,9 @@ export const publicDepositRoutes: FastifyPluginAsync = async (fastify) => {
       // A deposits-off venue still takes a deposit from a risky guest when an amount is
       // configured (#11764), or when the reserved table carries a paid upgrade fee (#12876).
       let baseApplies = policy.depositEnabled;
-      const upgradeFeeCents = await resolveTableUpgradeFeeCents(
-        tableService,
-        reservation.tableId,
-        reservation.table
+      const upgradeFeeCents = depositIn(
+        policy.currencyCode,
+        await resolveTableUpgradeFeeCents(tableService, reservation.tableId, reservation.table)
       );
       if (!policy.depositEnabled) {
         baseApplies = await rebookRequiresDeposit(policy.id, reservation);
@@ -523,7 +523,7 @@ async function createHoldDeposit(
       { guestEmail: guest.email ?? null, guestPhone: guest.phone ?? null },
       record
     ));
-  const upgradeFeeCents = Math.max(0, hold.upgradeFeeCents ?? 0);
+  const upgradeFeeCents = depositIn(policy.currencyCode, Math.max(0, hold.upgradeFeeCents ?? 0));
   if (!baseRequired && upgradeFeeCents <= 0) {
     return reply
       .status(422)

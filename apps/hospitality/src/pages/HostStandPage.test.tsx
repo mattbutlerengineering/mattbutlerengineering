@@ -8,6 +8,7 @@ import { useLiveAvailability } from "../hooks/useLiveAvailability.js";
 import { HostStandPage } from "./HostStandPage.js";
 import { DINNER_CONFIG } from "../utils/dinner-config.fixture.js";
 import { useChatFocus } from "../hooks/useChatFocus.js";
+import type * as PausedTables from "../hooks/usePausedTableIds.js";
 
 const h = vi.hoisted(() => ({
   floorPlans: vi.fn(),
@@ -27,6 +28,8 @@ const h = vi.hoisted(() => ({
   notify: vi.fn(),
   seatReservation: vi.fn(),
   onSeating: { current: null as null | ((m: unknown, tableId: string) => void) },
+  combinations: { current: [] as unknown[] },
+  paused: { current: null as ReadonlySet<string> | null },
 }));
 
 vi.mock("@mattbutlerengineering/rialto", async (importOriginal) => ({
@@ -54,6 +57,18 @@ vi.mock("../hooks/useSeatReservation.js", () => ({
 vi.mock("../hooks/useFloorPlans.js", () => ({
   useFloorPlans: h.floorPlans,
   useFloorPlanSections: h.floorPlanSections,
+}));
+vi.mock("../hooks/usePausedTableIds.js", async (importOriginal) => {
+  const actual = await importOriginal<typeof PausedTables>();
+  return {
+    usePausedTableIds: (...args: Parameters<typeof actual.usePausedTableIds>) => {
+      const real = actual.usePausedTableIds(...args);
+      return h.paused.current ?? real;
+    },
+  };
+});
+vi.mock("../hooks/useTableCombinations.js", () => ({
+  useTableCombinations: () => ({ data: h.combinations.current }),
 }));
 vi.mock("../hooks/useTables.js", () => ({
   useTables: h.tables,
@@ -215,6 +230,8 @@ beforeEach(() => {
   h.toast.mockReset();
   h.notify.mockReset();
   h.seat.mockReset();
+  h.combinations.current = [];
+  h.paused.current = null;
 });
 
 const renderPage = () =>
@@ -832,6 +849,69 @@ describe("HostStandPage", () => {
         screen.getAllByText("Maya was already seated on another device.").length
       ).toBeGreaterThan(0);
       expect(screen.getByTestId("canvas").dataset.keys).toBe("off");
+    });
+  });
+
+  describe("joined tables (#15279)", () => {
+    const second = { ...table, id: "t2", tableNumber: "T14" } as Table;
+    const party = { ...maya, partySize: 8 };
+    const join = {
+      id: "join-1",
+      name: "Patio pair",
+      tableIds: ["t1", "t2"],
+      minSeats: 5,
+      maxSeats: 8,
+      isActive: true,
+    };
+    const sent = {
+      entryId: "w1",
+      guestName: "Maya",
+      partySize: 8,
+      tableId: "t1",
+      combinationId: "join-1",
+      venueId: "v1",
+    };
+
+    beforeEach(() => {
+      h.tables.mockReturnValue(ok([table, second]));
+      h.waitlist.mockReturnValue(ok([party]));
+      h.combinations.current = [join];
+      h.seat.mockResolvedValue({ kind: "seated", reservation: { id: "r1" } });
+    });
+
+    const confirm = async () => {
+      expect(
+        screen.getByRole("dialog", { name: "Seat Maya, party of 8, at Patio pair" })
+      ).toBeTruthy();
+      await userEvent.click(screen.getByRole("button", { name: "Seat now" }));
+    };
+
+    it("Seat at... offers the join and seats the party on it", async () => {
+      renderPage();
+      await userEvent.click(screen.getByRole("combobox", { name: /seat maya/i }));
+      await userEvent.click(screen.getByRole("option", { name: "Patio pair (seats 8)" }));
+      await confirm();
+      expect(h.seat).toHaveBeenCalledWith(sent);
+    });
+
+    it("says to use the arrows on Enter when only a paused join fits", () => {
+      h.paused.current = new Set(["t2"]);
+      renderPage();
+      fireEvent.keyDown(screen.getByTestId("waitlist-row-w1"), { key: " " });
+      fireEvent.click(screen.getByText("key-place"));
+      expect(screen.queryByRole("dialog")).toBeNull();
+      expect(
+        screen.getAllByText("Nothing is selected. Use the arrow keys, then press Enter.")
+      ).toHaveLength(1);
+    });
+
+    it("keyboard pick-up highlights every table of the join and places the party on it", async () => {
+      renderPage();
+      fireEvent.keyDown(screen.getByTestId("waitlist-row-w1"), { key: " " });
+      expect(screen.getByTestId("canvas").dataset.candidates).toBe("t1,t2");
+      fireEvent.click(screen.getByText("key-place"));
+      await confirm();
+      expect(h.seat).toHaveBeenCalledWith(sent);
     });
   });
 

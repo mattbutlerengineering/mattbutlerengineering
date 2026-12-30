@@ -93,8 +93,7 @@ export function App({ theme, onThemeToggle }: AppProps) {
         onThemeToggle={onThemeToggle}
         {...globalNavProps(pathname)}
       />
-      {/* history-scroll-restoration waits for this to match the URL. */}
-      <main id="main-content" tabIndex={-1} className={styles.main} data-rendered-path={pathname}>
+      <main id="main-content" tabIndex={-1} className={styles.main}>
         <Suspense fallback={<RouteFallback />}>
           <Routes>
             <Route

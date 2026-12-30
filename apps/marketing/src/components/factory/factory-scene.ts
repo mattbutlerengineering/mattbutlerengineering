@@ -38,7 +38,7 @@ const LANES = [-1, -0.66, -0.33, 0, 0.33, 0.66, 1] as const;
 export function startFactoryScene(
   canvas: HTMLCanvasElement,
   inputs: FactorySceneInputs
-): () => void {
+): (() => void) | null {
   // Probed with the attributes the renderer needs: a second `getContext` call
   // returns the context created by the first, ignoring its arguments.
   const context = canvas.getContext("webgl2", {
@@ -47,7 +47,7 @@ export function startFactoryScene(
     depth: false,
     powerPreference: "high-performance",
   });
-  return context ? runScene(canvas, context as WebGL2RenderingContext, inputs) : () => {};
+  return context ? runScene(canvas, context as WebGL2RenderingContext, inputs) : null;
 }
 
 function runScene(

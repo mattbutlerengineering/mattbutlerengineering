@@ -187,6 +187,12 @@ describe("StaffDepositSection", () => {
     mockFetch.mockReset();
   });
 
+  it("offers no deposit in a currency we do not charge (#15104)", () => {
+    venueState.venue = { ianaTimezone: "Asia/Kuwait", currencyCode: "KWD" };
+    renderSection({ existingDeposit: null });
+    expect(screen.queryByText("+ Collect Deposit")).not.toBeInTheDocument();
+  });
+
   it("shows collect deposit button when no existing deposit", () => {
     renderSection();
     expect(screen.getByText("+ Collect Deposit")).toBeDefined();

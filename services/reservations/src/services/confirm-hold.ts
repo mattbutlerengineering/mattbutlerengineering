@@ -73,11 +73,22 @@ export interface ConfirmHoldInput {
    * rolls the whole confirm back (the hold survives for the caller to release).
    */
   inTransaction?: (tx: Prisma.TransactionClient, reservationId: string) => Promise<void>;
+  /**
+   * Answer a retried confirm with the booking the first one made from this hold (#15066, #15179),
+   * for the session that held it.
+   */
+  replayEarlierConfirm?: boolean;
 }
 
-export type ConfirmHoldResult = { success: true; reservation: Reservation } | Refused;
+/** `replayed` marks an earlier confirm's booking: nothing was written, so nothing is announced. */
+export type ConfirmHoldResult =
+  { success: true; reservation: Reservation; replayed?: true } | Refused;
 
 class HoldConsumedError extends Error {}
+
+/** `hold_id` is the only unique column a confirm can repeat. */
+const isUniqueViolation = (err: unknown): boolean =>
+  typeof err === "object" && err !== null && (err as { code?: unknown }).code === "P2002";
 
 const normalizeEmail = (email: string) => email.trim().toLowerCase();
 
@@ -155,11 +166,48 @@ async function memberWindowRefusal(venueId: string, guestEmail: string): Promise
   return null;
 }
 
+const findHold = (holdId: string) =>
+  prisma.reservationHold.findUnique({
+    where: { id: holdId },
+    include: { combination: { select: { members: { select: { tableId: true } } } } },
+  });
+
+type HoldRow = NonNullable<Awaited<ReturnType<typeof findHold>>>;
+
+/** The booking an earlier confirm made from this hold, whatever its status is now. */
+async function findReplay({
+  holdId,
+  venueId,
+  sessionId,
+}: ConfirmHoldInput): Promise<ConfirmHoldResult | null> {
+  if (!venueId || !sessionId) return null;
+  const booked = await prisma.reservation.findFirst({
+    where: { venueId, holdId, originSessionId: sessionId },
+    include: {
+      table: true,
+      guest: { select: { visitCount: true, communicationPreference: true } },
+    },
+  });
+  return booked ? { success: true, reservation: toReservation(booked), replayed: true } : null;
+}
+
+/**
+ * Confirms a hold. A refused public retry answers with the booking the first confirm made: its
+ * hold is gone, or its twin in flight took the table. A wrong session stays refused.
+ */
+export async function confirmHold(input: ConfirmHoldInput): Promise<ConfirmHoldResult> {
+  const hold = await findHold(input.holdId);
+  const result = hold ? await bookHold(input, hold) : refused({ kind: "hold_not_found" });
+  if (result.success || !input.replayEarlierConfirm) return result;
+  if (result.refusal.kind === "hold_session_mismatch") return result;
+  return (await findReplay(input)) ?? result;
+}
+
 /**
  * Orchestrates hold-to-reservation confirmation.
  *
  * Steps:
- * 1. Look up hold by ID
+ * 1. Hold looked up by ID (by {@link confirmHold})
  * 2. If sessionId provided, validate it matches
  * 3. bookSlot: advisory lock -> expiry guard -> conflict re-check -> availability
  *    gate (pacing, closures) -> create reservation -> delete hold
@@ -171,18 +219,8 @@ async function memberWindowRefusal(venueId: string, guestEmail: string): Promise
  * racing a walk-in create) on the same table serialize on the lock key and
  * cannot both pass their conflict checks and commit (write-skew double-booking).
  */
-export async function confirmHold(input: ConfirmHoldInput): Promise<ConfirmHoldResult> {
+async function bookHold(input: ConfirmHoldInput, hold: HoldRow): Promise<ConfirmHoldResult> {
   const { holdId, sessionId, guestDetails, userId, venueId, actor = SYSTEM_ACTOR } = input;
-
-  // Step 1: Look up hold
-  const hold = await prisma.reservationHold.findUnique({
-    where: { id: holdId },
-    include: { combination: { select: { members: { select: { tableId: true } } } } },
-  });
-
-  if (!hold) {
-    return refused({ kind: "hold_not_found" });
-  }
 
   // Step 1.5: Venue scoping (only when venueId is provided — slug-scoped public path)
   if (venueId !== undefined && hold.venueId !== venueId) {
@@ -299,6 +337,7 @@ export async function confirmHold(input: ConfirmHoldInput): Promise<ConfirmHoldR
             userId: userId ?? null,
             // Ownership proof for the public deposit route (#6304).
             originSessionId: hold.sessionId,
+            holdId,
             memberWindow: hold.memberWindow,
             // The host the guest booked on (#7892); null for non-public confirm
             // paths or an unrecognized origin.
@@ -354,7 +393,8 @@ export async function confirmHold(input: ConfirmHoldInput): Promise<ConfirmHoldR
       },
     });
   } catch (err: unknown) {
-    if (err instanceof HoldConsumedError) {
+    // One hold makes one booking, so a twin's insert fails when the first one got there (#15179).
+    if (err instanceof HoldConsumedError || isUniqueViolation(err)) {
       return refused({ kind: "hold_not_found" });
     }
     throw err;

@@ -22,6 +22,30 @@ function errorAlertAttrs(node) {
 
 export default {
   rules: {
+    "no-uncaught-then-finally": {
+      meta: { type: "problem", schema: [] },
+      create(context) {
+        return {
+          "UnaryExpression[operator='void']"(node) {
+            const seen = new Set();
+            let call = node.argument;
+            while (call.type === "CallExpression" && call.callee.type === "MemberExpression") {
+              const name = call.callee.property.name;
+              // A second argument to `.then` handles the rejection, as `.catch` does.
+              if (name === "catch" || (name === "then" && call.arguments.length > 1)) return;
+              seen.add(name);
+              call = call.callee.object;
+            }
+            if (!seen.has("then") || !seen.has("finally")) return;
+            context.report({
+              node,
+              message:
+                "This voided .then().finally() chain has no .catch(): a rejection goes unhandled and nothing tells the user.",
+            });
+          },
+        };
+      },
+    },
     "no-case-sensitive-shortcut": {
       meta: { type: "problem", schema: [] },
       create(context) {

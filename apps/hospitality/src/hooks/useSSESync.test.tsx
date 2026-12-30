@@ -1140,7 +1140,8 @@ describe("useSSESync — per-event invalidation contract", () => {
     ["table:updated", ["tables", "reservations", "activity", "waitlist"]],
     ["floor-plan:created", ["floorPlans"]],
     ["floor-plan:changed", ["floorPlans", "floorPlan", "floorPlanSections", "tables"]],
-    ["guest:lapsing", ["lapsingGuests"]],
+    // GET /guests/lapsing emits this, so refetching it here would loop (#15237).
+    ["guest:lapsing", []],
     ["table-status:changed", []],
     ["reservation:guest-signal", ["reservations", "tables", "activity"]],
     ["presence:changed", []],

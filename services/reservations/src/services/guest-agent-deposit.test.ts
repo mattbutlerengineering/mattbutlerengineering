@@ -39,6 +39,13 @@ describe("initiateGuestAgentDeposit", () => {
     expect(ports.chargeOffSession).not.toHaveBeenCalled();
   });
 
+  it("takes nothing in a currency we do not charge (#15104)", async () => {
+    const ports = makePorts();
+    const outcome = await initiateGuestAgentDeposit(ports, { ...baseInput, currency: "kwd" });
+    expect(outcome).toEqual({ kind: "none" });
+    expect(ports.chargeOffSession).not.toHaveBeenCalled();
+  });
+
   it("refuses a deposit above the mandate cap before any Stripe call", async () => {
     const ports = makePorts();
     const outcome = await initiateGuestAgentDeposit(ports, {
