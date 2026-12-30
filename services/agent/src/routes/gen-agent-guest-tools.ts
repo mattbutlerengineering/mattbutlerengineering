@@ -7,6 +7,7 @@ import {
   NO_VENUE,
   calledBy,
   failureLog,
+  localDateIn,
   localDateTimeIn,
   localTimeIn,
   notExecuted,
@@ -30,7 +31,7 @@ const DOSSIER_RESERVATIONS_LIMIT = 25;
 const DOSSIER_LIST_CAP = 5;
 const CANCELLED_STATUSES: ReadonlySet<string> = new Set(["CANCELLED", "NO_SHOW"]);
 
-function dossierGuest(guest: Guest) {
+function dossierGuest(guest: Guest, timeZone: string | undefined) {
   return {
     id: guest.id,
     name: guest.name,
@@ -42,7 +43,7 @@ function dossierGuest(guest: Guest) {
       visitCount: guest.visitCount,
       ...(typeof guest.noShowCount === "number" ? { noShowCount: guest.noShowCount } : {}),
       ...(guest.riskScore ? { riskScore: guest.riskScore } : {}),
-      ...(guest.lastVisit ? { lastVisit: guest.lastVisit } : {}),
+      ...(guest.lastVisit ? { lastVisit: localDateIn(guest.lastVisit, timeZone) } : {}),
     },
   };
 }
@@ -277,13 +278,13 @@ export function createGuestTools(
               "get_guest_dossier reservations partial failure"
             );
             return {
-              guest: dossierGuest(loadedGuest),
+              guest: dossierGuest(loadedGuest, timeZone),
               unavailable: ["reservations"],
             };
           }
           const venueRows = reservationsRes.value.data.filter((r) => r.venueId === venueId);
           return {
-            guest: dossierGuest(loadedGuest),
+            guest: dossierGuest(loadedGuest, timeZone),
             ...splitGuestReservations(venueRows, timeZone, locale),
           };
         } catch (err) {
@@ -309,8 +310,8 @@ export function createGuestTools(
                 name: g.name,
                 daysSinceLastVisit: g.daysSinceLastVisit,
                 daysOverdue: g.daysOverdue,
-                lastWinBackAt: g.lastWinBackAt ?? null,
-                winBackAttemptedAt: g.winBackAttemptedAt ?? null,
+                lastWinBackAt: localDateIn(g.lastWinBackAt, timeZone) ?? null,
+                winBackAttemptedAt: localDateIn(g.winBackAttemptedAt, timeZone) ?? null,
               })),
           };
         } catch (err) {

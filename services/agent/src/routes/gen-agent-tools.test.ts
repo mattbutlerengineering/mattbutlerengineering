@@ -660,9 +660,31 @@ describe("createAgentTools", () => {
   });
 
   describe("search_guests", () => {
+    it("gives each guest's last visit as the venue's own date (#15062)", async () => {
+      api.guests.search.mockResolvedValue({
+        data: [
+          { id: "g1", name: "Ana", lastVisit: "2026-11-13T01:00:00.000Z" },
+          { id: "g2", name: "Ben", lastVisit: null },
+        ],
+      });
+      const tools = createAgentTools(log, api as never, {
+        venueId: "v1",
+        timeZone: "America/New_York",
+      });
+
+      const result = await tools.search_guests!.execute!({ query: "a" } as never, toolCtx);
+
+      expect(result).toMatchObject({
+        guests: [
+          { id: "g1", lastVisit: "2026-11-12" },
+          { id: "g2", lastVisit: null },
+        ],
+      });
+    });
+
     it("calls api.guests.search with query and venueId", async () => {
       const mockGuests = {
-        data: [{ id: "g1", name: "Smith" }],
+        data: [{ id: "g1", name: "Smith", lastVisit: null }],
         total: 1,
         page: 1,
         limit: 20,
