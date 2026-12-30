@@ -602,7 +602,7 @@ describe("AvailabilityBlocksPage", () => {
     useConfigV2.mockReturnValue({
       data: BASE_V2,
       isLoading: false,
-      error: { problemDetails: { detail: "Backend unavailable." } },
+      error: { category: "badRequest", problemDetails: { detail: "Backend unavailable." } },
       refetch: vi.fn(),
     });
     // Any render picks the failed read up.
@@ -617,7 +617,7 @@ describe("AvailabilityBlocksPage", () => {
     useConfigV2.mockReturnValue({
       data: undefined,
       isLoading: false,
-      error: { problemDetails: { detail: "Blocks service unavailable." } },
+      error: { category: "badRequest", problemDetails: { detail: "Blocks service unavailable." } },
       refetch,
     });
     renderPage();
@@ -711,6 +711,7 @@ describe("AvailabilityBlocksPage", () => {
 
   it("uses a non-conflict title for non-422 drawer errors", async () => {
     createClosure.mockRejectedValue({
+      category: "badRequest",
       problemDetails: { detail: "Unexpected block save error." },
     });
     renderPage();
@@ -732,6 +733,7 @@ describe("AvailabilityBlocksPage", () => {
       error: null,
     });
     retryRefunds.mockRejectedValue({
+      category: "badRequest",
       problemDetails: { detail: "Refund retry failed." },
     });
     renderPage();

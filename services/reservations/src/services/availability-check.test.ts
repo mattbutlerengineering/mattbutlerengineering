@@ -68,6 +68,8 @@ describe("checkAvailability", () => {
       kind: "hard",
       reason: "closed",
       message: "Private event",
+      // Marked as the venue's own, so the form shows it as written (#15121).
+      guestMessage: "Private event",
     });
   });
 

@@ -281,7 +281,7 @@ export function AvailabilitySchedulesPage() {
       setUnsaved(null);
       toast({ title: t("availabilityV2.schedules.saved"), variant: "success" });
     } catch (err) {
-      setError(describeV2Refusal(err, t("alertTitle.saveFailed")));
+      setError(describeV2Refusal(err, t));
     }
   };
 
@@ -318,7 +318,7 @@ export function AvailabilitySchedulesPage() {
       setFutureName("");
       toast({ title: t("availabilityV2.schedules.saved"), variant: "success" });
     } catch (err) {
-      setError(describeV2Refusal(err, t("alertTitle.saveFailed")));
+      setError(describeV2Refusal(err, t));
     }
   };
 
@@ -350,7 +350,7 @@ export function AvailabilitySchedulesPage() {
       setNewAltName("");
       toast({ title: t("availabilityV2.schedules.saved"), variant: "success" });
     } catch (err) {
-      setError(describeV2Refusal(err, t("alertTitle.saveFailed")));
+      setError(describeV2Refusal(err, t));
     }
   };
 
@@ -380,7 +380,7 @@ export function AvailabilitySchedulesPage() {
       });
       toast({ title: t("availabilityV2.schedules.saved"), variant: "success" });
     } catch (err) {
-      setError(describeV2Refusal(err, t("alertTitle.saveFailed")));
+      setError(describeV2Refusal(err, t));
     }
   };
 
@@ -397,7 +397,7 @@ export function AvailabilitySchedulesPage() {
       });
       toast({ title: t("availabilityV2.schedules.saved"), variant: "success" });
     } catch (err) {
-      setError(describeV2Refusal(err, t("alertTitle.saveFailed")));
+      setError(describeV2Refusal(err, t));
     }
   };
 
@@ -416,7 +416,7 @@ export function AvailabilitySchedulesPage() {
         <PageHeader title={t("availabilityV2.routes.schedules")} />
         <ErrorRetryBanner
           title={t("availabilityV2.common.loadError")}
-          error={describeV2Refusal(configQuery.error, t("availabilityV2.common.loadError"))}
+          error={describeV2Refusal(configQuery.error, t)}
           onRetry={() => void configQuery.refetch()}
         />
       </div>

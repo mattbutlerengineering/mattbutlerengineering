@@ -148,8 +148,18 @@ vi.mock("../hooks/useVenues.js", async (importOriginal) => ({
   useUpdateVenue: () => ({ mutateAsync: vi.fn(), isPending: false }),
 }));
 vi.mock("../components/availability/AvailabilityQuickSetup.js", () => ({
-  AvailabilityQuickSetup: ({ venueId }: { venueId: string }) => (
-    <section aria-label="Quick setup">{venueId}</section>
+  AvailabilityQuickSetup: ({
+    venueId,
+    onUnsavedChange,
+  }: {
+    venueId: string;
+    onUnsavedChange: (unsaved: boolean) => void;
+  }) => (
+    <section aria-label="Quick setup">
+      {venueId}
+      <button onClick={() => onUnsavedChange(true)}>Type hours</button>
+      <button onClick={() => onUnsavedChange(false)}>Save hours</button>
+    </section>
   ),
 }));
 vi.mock("../components/availability/TodayLine.js", () => ({
@@ -692,6 +702,29 @@ describe("AvailabilityPage", () => {
       renderPage();
       expect(screen.getByRole("region", { name: "Quick setup" })).toHaveTextContent("venue-1");
       expect(screen.queryByRole("grid")).not.toBeInTheDocument();
+    });
+
+    it("keeps typed hours on screen when a colleague's hours arrive, until they are saved (#15123)", () => {
+      const { rerender } = renderPage("/availability/calendar?tab=calendar");
+      fireEvent.click(screen.getByRole("button", { name: "Type hours" }));
+      configSource.value = "rows";
+      rerender(page("/availability/calendar?tab=calendar"));
+      expect(screen.getByRole("region", { name: "Quick setup" })).toBeInTheDocument();
+
+      fireEvent.click(screen.getByRole("button", { name: "Save hours" }));
+      expect(screen.queryByRole("region", { name: "Quick setup" })).not.toBeInTheDocument();
+      expect(document.activeElement).toHaveAttribute("data-date");
+    });
+
+    it("forgets typed hours once the manager leaves for another venue, so a colleague's week shows (#15123)", () => {
+      const { rerender } = renderPage();
+      fireEvent.click(screen.getByRole("button", { name: "Type hours" }));
+      configSource.value = "rows";
+      venue.selectedVenueId = "venue-2";
+      rerender(page());
+      venue.selectedVenueId = "venue-1";
+      rerender(page());
+      expect(screen.queryByRole("region", { name: "Quick setup" })).not.toBeInTheDocument();
     });
 
     it("has no Today line: the setup form is the page", () => {

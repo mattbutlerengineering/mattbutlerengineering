@@ -66,9 +66,13 @@ describe("OnlinePausedBanner Resume (#7978)", () => {
     expect(await screen.findByText("Online booking resumed")).toBeTruthy();
   });
 
-  it("reloads on a version conflict, so a retry is not stuck on the same version", async () => {
-    fakeApi.availability.saveConfigV2.mockRejectedValue(
-      new ApiClientError(
+  it.each([
+    ["the whole pause goes", ["online"]],
+    ["phone stays paused", ["online", "phone"]],
+  ] as const)(
+    "reloads once on a version conflict when %s, so a retry is not stuck on the same version",
+    async (_case, channels) => {
+      const refused = new ApiClientError(
         {
           type: "about:blank",
           title: "Conflict",
@@ -78,15 +82,17 @@ describe("OnlinePausedBanner Resume (#7978)", () => {
         } as never,
         "PUT",
         "config"
-      )
-    );
-    const { invalidate } = renderBanner(pause(["online", "phone"]));
-    fireEvent.click(screen.getByRole("button", { name: "Resume" }));
-    await waitFor(() => expect(invalidate).toHaveBeenCalledWith(CONFIG_QUERY));
-    expect(
-      invalidate.mock.calls.filter(([f]) => f?.queryKey?.[0] === AVAILABILITY_CONFIG_QUERY_KEY)
-    ).toHaveLength(1);
-  });
+      );
+      fakeApi.availability.saveConfigV2.mockRejectedValue(refused);
+      fakeApi.availability.reopenClosureV2.mockRejectedValue(refused);
+      const { invalidate } = renderBanner(pause([...channels]));
+      fireEvent.click(screen.getByRole("button", { name: "Resume" }));
+      await waitFor(() => expect(invalidate).toHaveBeenCalledWith(CONFIG_QUERY));
+      expect(
+        invalidate.mock.calls.filter(([f]) => f?.queryKey?.[0] === AVAILABILITY_CONFIG_QUERY_KEY)
+      ).toHaveLength(1);
+    }
+  );
 
   it("does not reload on a failure that says nothing about the version", async () => {
     fakeApi.availability.saveConfigV2.mockRejectedValue(new TypeError("Failed to fetch"));

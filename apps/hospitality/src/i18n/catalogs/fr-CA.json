@@ -1075,6 +1075,10 @@
     "winBackSent": "Invitation envoyée à {{name}}",
     "winBackUnreachable": "Aucun moyen de joindre ce client selon ses préférences de contact. Vérifiez son profil.",
     "winBackGuestBooked": "Ce client a déjà une réservation à venir.",
+    "winBackSentRecently": "Une invitation lui a été envoyée au cours de la dernière semaine. Vous pourrez en envoyer une autre une semaine après celle-ci.",
+    "winBackTriedRecently": "L’envoi d’une invitation a été tenté au cours de la dernière semaine et n’a peut-être pas abouti. Vous pourrez en envoyer une autre une semaine après cette tentative.",
+    "winBackRejected": "Le message a été refusé; rien n’a été envoyé. Vous pouvez réessayer.",
+    "winBackUnavailable": "L’envoi de courriels n’est pas configuré ici; rien n’a été envoyé. Joignez le client autrement.",
     "winBackUnconfirmed": "Impossible de confirmer l’invitation de retour à {{name}}.",
     "winBackUnconfirmedDetail": "Elle a pu atteindre le client, ou non. Si c’est le cas, un nouvel envoi est bloqué pendant une semaine.",
     "actions": {
@@ -1661,7 +1665,16 @@
         "pacing": "au-delà du rythme permis",
         "party_size": "hors des tailles de groupe acceptées à cette heure"
       },
+      "pastLimits": "Dépasse une limite de réservation : {{limits}}.",
       "hardHeading": "Réservation impossible : {{message}}",
+      "reason": {
+        "closed": "L’établissement est fermé à cette heure.",
+        "booking_closed": "Aucune réservation n’est prise pour cette heure.",
+        "outside_service": "Cette heure est en dehors des heures de service de l’établissement.",
+        "table_blocked": "Cette table n’est pas disponible à cette heure.",
+        "table_unavailable": "Cette table est hors service ou ne convient pas à la taille du groupe.",
+        "conflict": "Cette table n’est pas disponible à cette heure."
+      },
       "pickAnotherTime": "Choisir une autre heure",
       "pickAnotherTable": "Choisir une autre table",
       "reasonLabel": "Motif (obligatoire)",
@@ -3606,7 +3619,7 @@
       "retry": "Réessayer",
       "saveErrorTitle": "Impossible d'enregistrer votre semaine",
       "savedToast": "Les réservations sont ouvertes {{days}}",
-      "versionConflict": "Quelqu'un vient de modifier les disponibilités. Réessayez d'enregistrer pour conserver votre semaine.",
+      "versionConflict": "Quelqu'un vient de modifier les disponibilités. Enregistrez de nouveau pour conserver votre semaine; elle remplace les heures que cette personne a pu définir.",
       "hostEmpty": "Aucune heure n'est définie. Un gestionnaire définit les heures habituelles ici.",
       "wizardIntro": "Indiquez aux clients quand vous prenez des réservations.",
       "issues": {
@@ -6593,6 +6606,30 @@
     "commandFailed": "Impossible d'exécuter cette commande. Réessayez."
   },
   "availabilityV2": {
+    "refusal": {
+      "invalid": "Quelque chose n’est pas valide ici. Vérifiez les dates et les heures.",
+      "no_default_schedule": "Choisissez un horaire hebdomadaire par défaut.",
+      "multiple_default_schedules": "Un seul horaire hebdomadaire peut être celui par défaut.",
+      "unknown_schedule": "Cet horaire hebdomadaire n’existe plus. Choisissez-en un autre.",
+      "close_before_open": "L’heure de fermeture doit être après l’ouverture.",
+      "last_seating_after_close": "La dernière table ne peut pas être après la fermeture.",
+      "last_seating_before_open": "La dernière table ne peut pas être avant l’ouverture.",
+      "seating_outside_service": "Les heures d’accueil doivent être entre l’ouverture et la dernière table.",
+      "duplicate_service_weekday": "Un service ne peut apparaître qu’une fois par jour dans un horaire hebdomadaire.",
+      "overlap": "Ce service en chevauche un autre. Changez les heures de l’un des deux.",
+      "ends_before_start": "La date de fin ne peut pas précéder la date de début.",
+      "window_ends_before_start": "L’heure de fin doit être après l’heure de début.",
+      "exception_conflict": "Ces dates chevauchent une autre exception de date. Changez les dates ou supprimez l’autre.",
+      "cannot_modify_closed_date": "L’établissement est fermé à cette date; ses heures ne peuvent donc pas être modifiées. Rouvrez-la d’abord.",
+      "different_hours_empty": "Ajoutez un service ou un plafond de cadence.",
+      "pacing_cap_single_date_only": "Un plafond de cadence ne fonctionne que pour une seule date.",
+      "pacing_cap_different_hours_only": "Un plafond de cadence ne fonctionne qu’avec des heures différentes.",
+      "block_conflict": "Ceci chevauche un autre blocage du même type. Changez les dates ou supprimez l’autre.",
+      "party_range_exceeds_venue_max": "Le plus grand groupe ne peut pas dépasser le maximum de l’établissement.",
+      "unknown_reference": "Un élément utilisé ici a été supprimé. Rechargez la page et choisissez de nouveau.",
+      "strands_booking": "Ceci laisserait des réservations existantes sans service. Déplacez-les ou annulez-les d’abord.",
+      "cannot_cancel": "Une réservation n’a pas pu être annulée parce qu’elle a changé. Vérifiez les réservations et enregistrez de nouveau."
+    },
     "routes": {
       "schedules": "Horaires hebdomadaires",
       "exceptions": "Exceptions de date",
@@ -6707,6 +6744,7 @@
       "noSections": "Aucune section trouvée."
     },
     "common": {
+      "ruleChanged": "La disponibilité a changé depuis l’ouverture de cette fenêtre. Enregistrez de nouveau. Si c’est encore refusé, fermez puis rouvrez pour voir la modification.",
       "cancel": "Annuler",
       "close": "Fermer",
       "confirm": "Confirmer",

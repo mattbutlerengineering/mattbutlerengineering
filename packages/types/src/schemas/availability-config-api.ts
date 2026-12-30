@@ -445,7 +445,15 @@ export const StayResultSchema = z.object({
 export const AvailabilityCheckResultSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("ok") }),
   z.object({ kind: z.literal("soft"), limits: z.array(SoftLimitSchema), message: z.string() }),
-  z.object({ kind: z.literal("hard"), reason: HardReasonSchema, message: z.string() }),
+  z.object({
+    kind: z.literal("hard"),
+    reason: HardReasonSchema,
+    message: z.string(),
+    guestMessage: z
+      .string()
+      .describe("The venue's own note, when that is what `message` holds")
+      .optional(),
+  }),
 ]);
 
 // ── Day trace ───────────────────────────────────────────────────────────────

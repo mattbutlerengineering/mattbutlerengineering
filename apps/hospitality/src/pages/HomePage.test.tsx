@@ -627,7 +627,10 @@ describe("HomePage", () => {
   describe("a refused or failed win-back send (#8041)", () => {
     const failWith = (
       statusCode: number,
-      problemDetails: Partial<{ detail: string; code: string }>
+      problemDetails: Partial<{
+        detail: string;
+        code: string;
+      }>
     ) =>
       pressWinBacks([
         () =>
@@ -654,6 +657,42 @@ describe("HomePage", () => {
       expect(banner.textContent).toContain("Couldn't send a win-back to Jane Doe.");
       expect(banner.textContent).toContain("This guest already has an upcoming booking.");
       expect(banner.textContent).not.toContain("server sentence");
+    });
+
+    it.each([
+      [
+        "a message went out this week",
+        409,
+        "win-back-sent-recently",
+        "They were sent a win-back within the last week. Another can go out a week after it.",
+      ],
+      [
+        "one was tried this week and never confirmed",
+        409,
+        "win-back-tried-recently",
+        "A win-back was tried within the last week and may not have gone out. Another can go out a week after it.",
+      ],
+      [
+        "the provider said no",
+        424,
+        "win-back-rejected",
+        "The message was rejected, so nothing was sent. You can try again.",
+      ],
+      [
+        "sending isn't set up",
+        424,
+        "win-back-unavailable",
+        "Email sending isn't set up here, so nothing was sent. Contact the guest another way.",
+      ],
+    ])("says in the Host's own words that %s (#15125)", async (_case, status, code, words) => {
+      await failWith(status, {
+        detail: "server sentence",
+        code,
+      });
+
+      const banner = screen.getByTestId("error-banner");
+      expect(banner).toHaveTextContent(words);
+      expect(banner).not.toHaveTextContent("server sentence");
     });
 
     it("shows the server's reason when the provider rejected the send", async () => {

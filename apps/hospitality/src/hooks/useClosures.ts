@@ -164,6 +164,12 @@ export const useReopenClosure = createMutationHook<ReopenClosureVariables, Reope
     AVAILABILITY_DAY_TRACE_QUERY_KEY,
     CLOSURE_SUMMARIES_QUERY_KEY,
   ],
+  // The refused retry would send the same stale `seen`, so read the rule that won.
+  conflictKeys: [
+    AVAILABILITY_CONFIG_QUERY_KEY,
+    AVAILABILITY_DAYS_QUERY_KEY,
+    AVAILABILITY_DAY_TRACE_QUERY_KEY,
+  ],
   mutationFn: (api, { venueId, ruleId, tellCancelledGuests, seen, date }) =>
     trackOwnSave(venueId, () =>
       api.availability.reopenClosureV2(venueId, ruleId, tellCancelledGuests, undefined, seen, date)

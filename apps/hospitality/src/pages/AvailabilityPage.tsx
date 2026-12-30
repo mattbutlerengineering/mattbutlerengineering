@@ -255,7 +255,13 @@ function AvailabilityContent({ rootRef }: { readonly rootRef: RefObject<HTMLDivE
     filterServices,
     chosenService.venueId === selectedVenueId ? chosenService.id : null
   );
-  const source = config.data?.source;
+  /** The venue whose first week is typed but not saved: a colleague's save must not take it away. */
+  const [typingWeekFor, setTypingWeekFor] = useState<string | null>(null);
+  if (typingWeekFor !== null && typingWeekFor !== selectedVenueId) setTypingWeekFor(null);
+  const settingUp =
+    config.data?.source === "empty" ||
+    (isManager && typingWeekFor !== null && typingWeekFor === selectedVenueId);
+  const source = settingUp ? "empty" : config.data?.source;
   const wasEmpty = useRef(false);
 
   // Quick setup's save swaps the card, and the focused Save with it, for the week panel.
@@ -381,12 +387,17 @@ function AvailabilityContent({ rootRef }: { readonly rootRef: RefObject<HTMLDivE
   }
 
   // A venue with no hours sees the quick-setup card instead of an empty calendar (S1).
-  if (config.data?.source === "empty") {
+  if (config.data && settingUp) {
     return (
       <Stack gap="md">
         {pageHeader(null)}
         {isManager ? (
-          <AvailabilityQuickSetup venueId={selectedVenueId} state={config.data} />
+          <AvailabilityQuickSetup
+            key={selectedVenueId}
+            venueId={selectedVenueId}
+            state={config.data}
+            onUnsavedChange={(unsaved) => setTypingWeekFor(unsaved ? selectedVenueId : null)}
+          />
         ) : team?.viewerRole ? (
           <Text variant="body" color="secondary">
             {t("availability.quickSetup.hostEmpty")}

@@ -1051,6 +1051,10 @@
     "winBackSent": "Win-back sent to {{name}}",
     "winBackUnreachable": "There's no way to reach them under their contact preferences. Check their guest profile.",
     "winBackGuestBooked": "This guest already has an upcoming booking.",
+    "winBackSentRecently": "They were sent a win-back within the last week. Another can go out a week after it.",
+    "winBackTriedRecently": "A win-back was tried within the last week and may not have gone out. Another can go out a week after it.",
+    "winBackRejected": "The message was rejected, so nothing was sent. You can try again.",
+    "winBackUnavailable": "Email sending isn't set up here, so nothing was sent. Contact the guest another way.",
     "winBackUnconfirmed": "Couldn't confirm the win-back to {{name}}.",
     "winBackUnconfirmedDetail": "It may or may not have reached the guest. If it did, sending again is blocked for a week.",
     "actions": {
@@ -1624,7 +1628,16 @@
         "pacing": "over the pacing limit",
         "party_size": "outside the party sizes taken at this time"
       },
+      "pastLimits": "Past a booking limit: {{limits}}.",
       "hardHeading": "Can't book: {{message}}",
+      "reason": {
+        "closed": "The venue is closed at this time.",
+        "booking_closed": "Bookings are not being taken for this time.",
+        "outside_service": "This time is outside the venue's service hours.",
+        "table_blocked": "This table is not available at this time.",
+        "table_unavailable": "This table is out of service or does not fit the party size.",
+        "conflict": "This table is not available at this time."
+      },
       "pickAnotherTime": "Pick another time",
       "pickAnotherTable": "Pick another table",
       "reasonLabel": "Reason (required)",
@@ -3537,7 +3550,7 @@
       "retry": "Retry",
       "saveErrorTitle": "Couldn't save your week",
       "savedToast": "Bookings are open {{days}}",
-      "versionConflict": "Someone else just changed availability. Try saving again to keep your week.",
+      "versionConflict": "Someone else just changed availability. Save again to keep your week; it replaces any hours they set.",
       "hostEmpty": "No hours are set yet. A manager sets the regular hours here.",
       "wizardIntro": "Tell guests when you take bookings.",
       "issues": {
@@ -6477,6 +6490,30 @@
     "commandFailed": "Could not run that command. Try again."
   },
   "availabilityV2": {
+    "refusal": {
+      "invalid": "Something here isn't valid. Check the dates and times.",
+      "no_default_schedule": "Choose one weekly schedule as the default.",
+      "multiple_default_schedules": "Only one weekly schedule can be the default.",
+      "unknown_schedule": "That weekly schedule no longer exists. Choose another.",
+      "close_before_open": "Closing time must be after opening.",
+      "last_seating_after_close": "Last seating can't be after closing.",
+      "last_seating_before_open": "Last seating can't be before opening.",
+      "seating_outside_service": "Seating times must fall between opening and last seating.",
+      "duplicate_service_weekday": "A service can appear only once per weekday in a weekly schedule.",
+      "overlap": "This service overlaps another one. Change the times of one of them.",
+      "ends_before_start": "The end date can't be before the start date.",
+      "window_ends_before_start": "The end time must be after the start time.",
+      "exception_conflict": "These dates overlap another date exception. Change the dates, or remove the other one.",
+      "cannot_modify_closed_date": "The venue is closed on that date, so its hours can't be changed. Reopen it first.",
+      "different_hours_empty": "Add a service or a pacing cap.",
+      "pacing_cap_single_date_only": "A pacing cap only works on a single date.",
+      "pacing_cap_different_hours_only": "A pacing cap only works with different hours.",
+      "block_conflict": "This overlaps another block of the same kind. Change the dates, or remove the other one.",
+      "party_range_exceeds_venue_max": "The largest party can't be more than the venue's maximum.",
+      "unknown_reference": "Something this uses was removed. Reload the page and choose again.",
+      "strands_booking": "This would leave existing bookings without service. Move or cancel them first.",
+      "cannot_cancel": "A booking couldn't be cancelled because it changed. Review the bookings and save again."
+    },
     "routes": {
       "schedules": "Weekly schedules",
       "exceptions": "Date exceptions",
@@ -6589,6 +6626,7 @@
       "noSections": "No sections found."
     },
     "common": {
+      "ruleChanged": "Availability changed since you opened this. Try saving again. If that's refused too, close this and open it again to see the change.",
       "cancel": "Cancel",
       "close": "Close",
       "confirm": "Confirm",

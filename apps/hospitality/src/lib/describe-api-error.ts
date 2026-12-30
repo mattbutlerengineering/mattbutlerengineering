@@ -86,6 +86,8 @@ interface ApiClientErrorLike {
     readonly detail?: unknown;
     readonly code?: unknown;
     readonly guestMessage?: unknown;
+    readonly reason?: unknown;
+    readonly limits?: unknown;
   };
 }
 
@@ -120,6 +122,29 @@ function humanProblemDetail(problemDetails: ApiClientErrorLike["problemDetails"]
   const detail = typeof problemDetails.detail === "string" ? problemDetails.detail.trim() : "";
   if (detail === "" || detail === "undefined" || /^\d{3}$/.test(detail)) return null;
   return detail;
+}
+
+type BookingCopy = (typeof enUS)["newReservation"]["check"];
+
+const hasKey = <T extends object>(copy: T, key: unknown): key is keyof T & string =>
+  typeof key === "string" && Object.hasOwn(copy, key);
+
+/** Why the venue's booking rules refused this, in the reader's language; `null` for anything else. */
+function bookingRuleRefusal(
+  { code, reason, guestMessage, limits }: ApiClientErrorLike["problemDetails"],
+  t: TFunction
+): string | null {
+  const copy: BookingCopy = enUS.newReservation.check;
+  if (code === "outside-availability") {
+    if (typeof guestMessage === "string" && guestMessage.trim()) return guestMessage;
+    return hasKey(copy.reason, reason) ? t(`newReservation.check.reason.${reason}`) : null;
+  }
+  if (code !== "soft-limit" || !Array.isArray(limits)) return null;
+  const known = limits.filter((limit) => hasKey(copy.limit, limit));
+  if (known.length === 0) return null;
+  return t("newReservation.check.pastLimits", {
+    limits: known.map((limit) => t(`newReservation.check.limit.${limit}`)).join(", "),
+  });
 }
 
 /** Translated sentences for the refusals a guest meets that carry a code. */
@@ -180,7 +205,7 @@ function describeWith(
     const shown = SHOWS_PROBLEM_DETAIL.has(error.category)
       ? copy === "guestApiError"
         ? guestRefusal(error.problemDetails, t)
-        : humanProblemDetail(error.problemDetails)
+        : (bookingRuleRefusal(error.problemDetails, t) ?? humanProblemDetail(error.problemDetails))
       : null;
     return describe(error.category, raw, t, copy, shown ?? undefined);
   }

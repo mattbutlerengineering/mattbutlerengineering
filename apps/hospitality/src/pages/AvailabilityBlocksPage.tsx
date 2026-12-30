@@ -357,7 +357,7 @@ export function AvailabilityBlocksPage() {
         return;
       }
       setErrorKind("save");
-      setError(describeV2Refusal(err, t("alertTitle.saveFailed")));
+      setError(describeV2Refusal(err, t, { editing: Boolean(draft?.original) }));
     }
   };
 
@@ -411,7 +411,7 @@ export function AvailabilityBlocksPage() {
         return;
       }
       setErrorKind("save");
-      setError(describeV2Refusal(err, t("alertTitle.saveFailed")));
+      setError(describeV2Refusal(err, t, { editing: Boolean(draft.original) }));
     }
   };
 
@@ -446,7 +446,7 @@ export function AvailabilityBlocksPage() {
       setError(
         other
           ? t("availabilityV2.common.overlaps", { span: ruleDates(other, format, t) })
-          : describeV2Refusal(err, t("alertTitle.saveFailed"))
+          : describeV2Refusal(err, t)
       );
     }
   };
@@ -466,7 +466,7 @@ export function AvailabilityBlocksPage() {
       await retryRefunds.mutateAsync({ venueId: scope.venueId, ruleId });
     } catch (err) {
       setErrorKind("save");
-      setError(describeV2Refusal(err, t("alertTitle.saveFailed")));
+      setError(describeV2Refusal(err, t));
     }
   };
 
@@ -484,7 +484,7 @@ export function AvailabilityBlocksPage() {
       toast({ title: t("availabilityV2.blocks.saved"), variant: "success" });
     } catch (err) {
       setErrorKind("save");
-      setError(describeV2Refusal(err, t("alertTitle.saveFailed")));
+      setError(describeV2Refusal(err, t));
     }
   };
 
@@ -503,7 +503,7 @@ export function AvailabilityBlocksPage() {
         <PageHeader title={t("availabilityV2.routes.blocks")} />
         <ErrorRetryBanner
           title={t("availabilityV2.common.loadError")}
-          error={describeV2Refusal(configQuery.error, t("availabilityV2.common.loadError"))}
+          error={describeV2Refusal(configQuery.error, t)}
           onRetry={() => void configQuery.refetch()}
         />
       </div>
