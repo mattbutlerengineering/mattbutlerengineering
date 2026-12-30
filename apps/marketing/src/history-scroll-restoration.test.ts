@@ -4,6 +4,19 @@ import {
   HISTORY_SCROLL_STORAGE_KEY,
 } from "./history-scroll-restoration.js";
 
+// `vi.restoreAllMocks()` does not undo `Object.defineProperty`, so every
+// property these tests redefine is put back by hand.
+const patched = [
+  [window, "scrollY"],
+  [window, "innerHeight"],
+  [document.documentElement, "scrollHeight"],
+  [performance, "getEntriesByType"],
+  [history, "scrollRestoration"],
+] as const;
+const originals = patched.map(
+  ([target, key]) => [target, key, Object.getOwnPropertyDescriptor(target, key)] as const
+);
+
 function setScrollHeight(height: number): void {
   Object.defineProperty(document.documentElement, "scrollHeight", {
     configurable: true,
@@ -53,7 +66,10 @@ describe("installHistoryScrollRestoration", () => {
     uninstall = undefined;
     scrollTo.mockRestore();
     vi.restoreAllMocks();
-    Reflect.deleteProperty(window, "scrollY");
+    for (const [target, key, descriptor] of originals) {
+      if (descriptor) Object.defineProperty(target, key, descriptor);
+      else Reflect.deleteProperty(target, key);
+    }
     document.body.replaceChildren();
   });
 
@@ -111,7 +127,8 @@ describe("installHistoryScrollRestoration", () => {
     expect(scrollY).toBe(700);
   });
 
-  it("does not restore after the visitor scrolls while the page is still short", async () => {
+  /** A reload whose route fallback is still up, so the restore is pending. */
+  function startPendingRestore(): () => Promise<void> {
     setNavigationType("reload");
     sessionStorage.setItem(HISTORY_SCROLL_STORAGE_KEY, JSON.stringify({ "0|/metrics": 700 }));
     setScrollHeight(1354);
@@ -121,15 +138,32 @@ describe("installHistoryScrollRestoration", () => {
     uninstall = installHistoryScrollRestoration();
     expect(scrollTo).not.toHaveBeenCalled();
 
-    scrollY = 120;
-    window.dispatchEvent(new WheelEvent("wheel"));
-    fallback.remove();
-    setScrollHeight(5000);
-    await new Promise((resolve) => {
-      requestAnimationFrame(() => requestAnimationFrame(resolve));
-    });
+    return async () => {
+      fallback.remove();
+      setScrollHeight(5000);
+      await new Promise((resolve) => {
+        requestAnimationFrame(() => requestAnimationFrame(resolve));
+      });
+    };
+  }
+
+  it.each(["wheel", "touchstart", "keydown", "pointerdown"])(
+    "does not restore after a %s while the page is still short",
+    async (input) => {
+      const finishLoading = startPendingRestore();
+      scrollY = 120;
+      window.dispatchEvent(new Event(input));
+      await finishLoading();
+      expect(scrollTo).not.toHaveBeenCalled();
+      expect(scrollY).toBe(120);
+    }
+  );
+
+  it("does not apply a pending offset to the page a client-side navigation opens", async () => {
+    const finishLoading = startPendingRestore();
+    history.pushState({ idx: 1 }, "", "/shipped");
+    await finishLoading();
     expect(scrollTo).not.toHaveBeenCalled();
-    expect(scrollY).toBe(120);
   });
 
   it("restores the previous scrollRestoration value on uninstall", () => {
