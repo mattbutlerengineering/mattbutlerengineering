@@ -470,9 +470,11 @@ function WaitlistRow({
             <ErrorRetryBanner title={failure.title} error={failure.detail} details={failure.raw} />
           )}
         </div>
-        <Text variant="caption" color="secondary">
-          {formatWait(entry.estimatedWaitMinutes, t)}
-        </Text>
+        {entry.status === "waiting" && (
+          <Text variant="caption" color="secondary">
+            {formatWait(entry.estimatedWaitMinutes, t)}
+          </Text>
+        )}
         {entry.notifiedAt && (
           <Badge variant="success" size="sm">
             {entry.notifiedChannel === "email"
