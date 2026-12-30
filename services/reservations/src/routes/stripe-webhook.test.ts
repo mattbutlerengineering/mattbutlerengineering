@@ -769,9 +769,15 @@ describe("POST /api/v1/stripe/webhook", () => {
     expect(mockDepositUpdate).not.toHaveBeenCalled();
   });
 
-  it.each(["applied", "forfeited", "partial_refunded"] as const)(
-    "reconciles charge.refunded against amount_refunded for a %s deposit (#5725 item 2)",
-    async (status) => {
+  it.each([
+    ["applied", "usd", 2500],
+    ["forfeited", "usd", 2500],
+    ["partial_refunded", "usd", 2500],
+    // Stripe reports forint in two decimals; the deposit row holds whole forint (#15019).
+    ["applied", "huf", 250_000],
+  ] as const)(
+    "reconciles charge.refunded against amount_refunded for a %s %s deposit (#5725 item 2)",
+    async (status, currency, amountRefunded) => {
       // A dashboard-issued refund after our own capture never touched the DB
       // before this fix — onChargeRefunded only ever acted on a `held`
       // deposit, so a forfeited/applied/partial_refunded row kept reporting
@@ -782,7 +788,8 @@ describe("POST /api/v1/stripe/webhook", () => {
           object: {
             id: "ch_post_capture",
             payment_intent: "pi_post_capture",
-            amount_refunded: 2500,
+            currency,
+            amount_refunded: amountRefunded,
           },
         },
       };
@@ -790,7 +797,7 @@ describe("POST /api/v1/stripe/webhook", () => {
         id: "dep_post_capture",
         reservationId: "res_post_capture",
         amountCents: 5000,
-        currency: "usd",
+        currency,
         status,
         stripePaymentIntentId: "pi_post_capture",
         stripeCustomerId: null,
