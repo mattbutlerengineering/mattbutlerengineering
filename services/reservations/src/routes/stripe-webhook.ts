@@ -1,7 +1,7 @@
 import type { FastifyPluginAsync } from "fastify";
 import type Stripe from "stripe";
 import { createProblemDetails } from "@mbe/types";
-import { fromStripeAmount } from "../services/stripe-amount.js";
+import { refundedAppAmount } from "../services/stripe-amount.js";
 import type { DepositService } from "../services/deposit.js";
 import type { PaymentsPort } from "../transitions/ports.js";
 import type { DomainServices } from "../services/domain-services.js";
@@ -321,7 +321,7 @@ async function onChargeRefunded(event: Stripe.Event, deps: WebhookDeps): Promise
       );
       await deps.deposits.recordPostCaptureRefund(
         deposit.id,
-        fromStripeAmount(charge.amount_refunded, charge.currency)
+        refundedAppAmount(charge.amount_refunded, charge.currency)
       );
     }
   });

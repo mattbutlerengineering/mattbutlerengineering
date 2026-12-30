@@ -1132,6 +1132,7 @@ export class DepositService {
       // idempotent (#5722 H1).
       if (refundAmountCents > 0) {
         let ourRefundAmountCents = 0;
+        let toRefundCents = refundAmountCents;
         if (!didTransition) {
           // Same TTL concern as the capture leg above: a replayed refund call
           // past the key's expiry could otherwise double-refund (#5722 H2).
@@ -1146,18 +1147,26 @@ export class DepositService {
               depositId
             );
             ourRefundAmountCents = ourRefund?.amount ?? 0;
+            if (ourRefundAmountCents < refundAmountCents) {
+              // A refund staff made in the Stripe dashboard since counts toward this one, as in
+              // `refundCaptured`: otherwise the guest is paid twice, or Stripe refuses more than
+              // is left on every retry (#15105).
+              const charge = await this.stripe.getChargeAmounts(deposit.stripePaymentIntentId);
+              toRefundCents =
+                Math.min(refundAmountCents, charge.capturedCents) - charge.refundedCents;
+            }
           } catch (error) {
             throw new DepositRefundLegIncompleteError(depositId, error);
           }
         }
 
-        if (ourRefundAmountCents < refundAmountCents) {
+        if (ourRefundAmountCents < refundAmountCents && toRefundCents > 0) {
           try {
             await this.stripe.createPartialRefund(
               deposit.stripePaymentIntentId,
-              refundAmountCents,
+              toRefundCents,
               depositId,
-              refundKey
+              toRefundCents < refundAmountCents ? `${refundKey}:${toRefundCents}` : refundKey
             );
           } catch (error) {
             throw new DepositRefundLegIncompleteError(depositId, error);

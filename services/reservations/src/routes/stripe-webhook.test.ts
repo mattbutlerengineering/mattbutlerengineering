@@ -776,6 +776,8 @@ describe("POST /api/v1/stripe/webhook", () => {
     // Stripe reports forint in two decimals; the deposit row holds whole forint (#15019).
     ["applied", "huf", 250_000],
     ["applied", "cop", 250_000],
+    // Rounded up, a later full refund would stop short of the guest's last 0.40 (#15105).
+    ["applied", "huf", 250_060],
   ] as const)(
     "reconciles charge.refunded against amount_refunded for a %s %s deposit (#5725 item 2)",
     async (status, currency, amountRefunded) => {
