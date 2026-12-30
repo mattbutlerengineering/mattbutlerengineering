@@ -1,52 +1,3 @@
-## 2026-12-10 — mbe-evening
-
-### Metrics
-
-| Metric                       | Value                                                                                                                                                                           | Status |
-| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ |
-| Created (7d, audit+ci-fix)   | 31                                                                                                                                                                              | -      |
-| Closed (7d, audit+ci-fix)    | 45                                                                                                                                                                              | -      |
-| Closure Rate                 | 145%                                                                                                                                                                            | Green  |
-| Time-to-Close                | mean 96.1h / median 18.5h (n=45; long-tail-skewed — a few old issues closed in bulk this week)                                                                                  | Yellow |
-| Agent Success                | 1 open `has-pr`, 0 `agent-failed` → 100% (n too small to be meaningful)                                                                                                         | n/a    |
-| CI Pass (main, last 20 runs) | 14 success / 6 skipped / 0 failure — the naive success/total formula reads 70%, but all 6 "skipped" are legitimate conditional-job skips, not failures; true failure rate is 0% | Green  |
-| Queue (ready)                | 0 — 9 "stateless" issues exist but all are explicitly `deferred`, Owner-gated ("needs the Owner's go before it is labelled ready"); none promoted                               | Green  |
-| Stale (ready >7d)            | 0 (no `ready` issues at all)                                                                                                                                                    | Green  |
-| Blocked (agent-failed)       | 0                                                                                                                                                                               | Green  |
-| Skipped (agent-skip)         | 0                                                                                                                                                                               | Green  |
-| Daily Spend (attributed)     | $0 today (agent-core)                                                                                                                                                           | Green  |
-| 7d Spend                     | $2.89 attributed (8 agent-core sessions) + 26 queue-worker sessions, 3,565,121 tokens, cost unknown                                                                             | n/a    |
-| Cost/Issue (attributed only) | ~$0.06 ($2.89 / 45 closed)                                                                                                                                                      | Green  |
-| Reverts (7d)                 | 0 (via `commits?sha=main&since=...`, not the shallow local checkout)                                                                                                            | Green  |
-
-### Patterns
-
-- **Empty, clean queue tonight.** 0 issues carry `ready`; Phase 1's `promote` hook correctly declined to promote any of the 9 reconciler-flagged "stateless" issues (#11333, #10485, #10484, #10483, #10482, #10481, #10480, #10479, #10478) — all 9 are `deferred` and the reservations-availability ones (#10478–10485) explicitly say they're waiting on the Owner's go-ahead before `ready`. This iteration correctly claimed and did nothing rather than force work.
-- The 3 open PRs (#11625, #11618, #11609) are all already `needs-review`/`agent-authored` from other routines, outside this queue's hold — not re-gated, not blocking.
-- Found and filed #11626: the live `mbe-evening` trigger (`updated_at: 2026-11-27`) has drifted from its authoritative doc (`docs/routines/mbe-evening.md`), missing a sentence about `/optimize-implement-queue`'s steps 3b–3d. No behavior change (those steps are marked "always" in the skill itself), but this is exactly the pattern CLAUDE.md's doc-wins rule exists to catch — the same shape as the still-open #10817/#11155 Owner-only trigger-resync issues. `update_trigger` refused me (routine created via `http_api`, not by an agent); only the Owner can apply it.
-- CI on main: 0 failures in the last 20 runs; the "skipped" conclusions are legitimate (conditional jobs), consistent with the known zero-job-skip noise pattern in `gotchas-ci-merge.md`.
-- 0 reverts in 7d.
-
-### Recommendations
-
-- No circuit-breaker or threshold action needed — everything is Green/healthy tonight.
-- #11626 (trigger resync) and the pre-existing #10817/#11155 are the same recurring shape (doc edited, live trigger not synced) — worth a standing reminder or lightweight drift-check rather than three separate one-off issues, if a fourth occurrence shows up.
-- Time-to-close's long tail (mean 96h vs median 18.5h) is the same shape seen historically; not flagging as a new regression without a multi-day trend.
-
-### Skipped Issues
-
-0 skipped after max retries (`agent-skip` label: empty).
-
-## 2026-12-10
-
-**queueEfficiency:** composite 0.891 (baseline n/a) — healthy
-**Difficulty distribution:** size:m:42, size:xl:6, size:s:80, size:xs:55, size:l:19
-**Issues filed:** 0
-
-**context:** median 127k tokens/worker, n=22 (prior 175k, -28%) · prompt 126 KB — not regressed. Biggest prompt file: the skill's own `SKILL.md` (20.7 KB), ahead of `references/work-orders.md` (16.3 KB) and this repo's own `.claude/implement-queue.md` (14.6 KB). Biggest worker row: PR #10990 at 369,963 tokens (`feat(agent): localized localDateTime for chat prose, drop post-tool restatements (F35)` — verified live, still 14 files/553 additions/31 deletions, merged — a cross-cutting change touching many call sites, not an outlier worth investigating; same PR has topped this line for several runs now as newer batches stay smaller).
-**tooling:** nothing new — 3 web searches (Claude Code changelog/subagents/worktrees, context compaction/progressive disclosure, tool search) returned no concrete, sourced change with a measurable expected effect on this queue.
-**3d:** no finding to file or fix — context improved (not regressed) and the tooling scan found nothing qualifying.
-
 ## 2026-12-10 — mbe-ui-quality
 
 - **State:** `state.mjs checkout` source `main` (`ui-quality/ledger` absent on origin; created from `origin/main` a42943a).
@@ -1369,3 +1320,15 @@ none this run (0 `agent-skip`).
 - **Coverage before this fire:** 100% (183/183), `coverage.mjs` exit 0.
 - **Notes (no rubric tell, not filed):** rialto-web `components/navbar` at 375px renders the demo navbar over the page's own header and title (looks fixed-positioned outside its demo container); `components/letterboard` at 375px breaks "HOUR" mid-word across two rows ("H / OUR"); marketing `shipped` "Latest release" video shows a blank white poster frame.
 - Blockers / stopped filing / pipeline bugs: none.
+
+## 2026-12-29 — mbe-learning-loop
+
+**Sensors:** 19/20 available — ✅ Healthy (`agentCost` not available, same gap as prior fires)
+**Regressions:** 0 detected, 0 issues created
+**Sentry triage (1b):** skipped — stored Sentry MCP token rejected ("Authorization Expired"); no re-auth available from this session
+**Verifications:** 5 checked (48h window), 5 verified, 0 failed, 0 skipped
+**AI issue feedback (2b):** 8 categories, 0 over the 40% rejection threshold (highest: meta-improvement 2/24 = 8%); all budgets stayed at 3
+**Threshold tuning:** verify-fixes' auto-tuner applied 1 adjustment (`ci-fix` 1.459 → 1.463, headroom). 30-day fix-effectiveness (excluding unverifiable `confidence:"skip"` rows): 83/88 = 94.3% — above the 50% floor, no strategy-review note needed. False-positive proxy (AI issue feedback rejection rate): 5/200 = 2.5% — below the 30% loosen-threshold line.
+**Skill proposals:** not run — today is Tuesday, not the configured Friday extraction day
+**Fix-protocol PRs:** none opened — no regression surfaced this fire to root-cause or fix; no finding reached section 4 either.
+**Issues filed:** 0

@@ -1264,6 +1264,8 @@
       "time": "Time",
       "partySize": "Party Size",
       "table": "Table",
+      "cancellation": "Cancellation",
+      "venueClosed": "Venue closed",
       "preferredSection": "Preferred Section",
       "status": "Status",
       "seatFailed": "Guest not seated.",
@@ -1643,6 +1645,8 @@
     },
     "card": {
       "specialOccasion": "Special Occasion",
+      "profileNotes": "Profile Notes",
+      "checkingAllergies": "Checking for allergies…",
       "loadFailedTitle": "Guest profile unavailable",
       "loadFailed": "Failed to load guest profile.",
       "allergyAlert": "Allergy Alert",
@@ -2053,6 +2057,8 @@
       "authorize": "Authorize {{amount}}",
       "saveCard": "Save Payment Method",
       "cancel": "Cancel",
+      "depositExists": "There is already a deposit on this booking. Don't cancel or pay again. Contact the venue.",
+      "depositNotNeeded": "This booking doesn't need a deposit right now. Reload the page to book again, or contact the venue.",
       "errorTitle": "Payment didn't go through",
       "sessionExpired": "Your booking session has expired. Please start your booking again.",
       "failed": "Payment failed"

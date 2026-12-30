@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
 const store = new Map<string, unknown>();
@@ -56,5 +57,20 @@ describe("login command", () => {
     const output = logSpy.mock.calls.flat().join("\n");
     expect(output).toContain("Device Authorization Flow");
     expect(output).toContain("mbe login --token");
+  });
+
+  it("points at the storage the dashboard sign-in writes the token to", async () => {
+    const provider = readFileSync(
+      new URL("../../../../packages/auth/src/react/provider.tsx", import.meta.url),
+      "utf8"
+    );
+    expect(provider).toContain("new WebStorageStateStore({ store: window.localStorage })");
+
+    await runLogin([]);
+
+    const output = logSpy.mock.calls.flat().join("\n");
+    expect(output).toContain("Application > Local Storage");
+    expect(output).toContain("oidc.user:");
+    expect(output).not.toContain("Session Storage");
   });
 });

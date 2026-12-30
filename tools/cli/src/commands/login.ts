@@ -28,6 +28,6 @@ export const loginCommand = new Command("login")
     console.log("");
     console.log("To get a token:");
     console.log("1. Sign in to the dashboard");
-    console.log("2. Open browser DevTools > Application > Session Storage");
-    console.log("3. Copy the access_token value");
+    console.log("2. Open browser DevTools > Application > Local Storage");
+    console.log("3. Open the entry that starts with oidc.user: and copy its access_token field");
   });

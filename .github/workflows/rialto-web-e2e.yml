@@ -81,6 +81,9 @@ on:
       # blocked Sentry envelopes — would not run the guard that exists to
       # catch it.
       - "infrastructure/worker/**"
+      # Every Playwright bump edits this file (the catalog pins it exactly), and
+      # a new browser draws text differently, so main must capture again (#14925).
+      - "pnpm-workspace.yaml"
   pull_request:
     paths:
       - "apps/rialto-web/**"

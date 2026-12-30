@@ -1304,6 +1304,8 @@
       "cancel": "Cancelar reservación",
       "noShow": "Marcar inasistencia",
       "occupied": "{{table}} sigue ocupada: libérala o cambia de mesa al grupo.",
+      "cancellation": "Cancelación",
+      "venueClosed": "Local cerrado",
       "preferredSection": "Sección preferida"
     },
     "sheet": {
@@ -1682,6 +1684,8 @@
     },
     "card": {
       "specialOccasion": "Ocasión especial",
+      "profileNotes": "Notas del perfil",
+      "checkingAllergies": "Revisando alergias…",
       "loadFailedTitle": "Perfil del cliente no disponible",
       "loadFailed": "No se pudo cargar el perfil del cliente.",
       "allergyAlert": "Alerta de alergia",
@@ -2097,6 +2101,8 @@
       "authorize": "Autorizar {{amount}}",
       "saveCard": "Guardar método de pago",
       "cancel": "Cancelar",
+      "depositExists": "Esta reserva ya tiene un depósito. No la canceles ni vuelvas a pagar. Comunícate con el restaurante.",
+      "depositNotNeeded": "Esta reserva no necesita un depósito en este momento. Recarga la página para reservar de nuevo o comunícate con el restaurante.",
       "errorTitle": "No se pudo procesar el pago",
       "sessionExpired": "Tu sesión de reserva expiró. Vuelve a iniciar tu reserva.",
       "failed": "El pago no se pudo procesar"
