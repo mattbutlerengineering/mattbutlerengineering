@@ -11,6 +11,7 @@ vi.mock("./database.js", async () => {
 });
 
 import { createHoldDepositVoider } from "./hold-deposit.js";
+import { StripeOperationError } from "./stripe.js";
 import { getCurrentVenueId } from "./venue-context-store.js";
 import type { Deposit } from "../generated/prisma/index.js";
 
@@ -114,6 +115,19 @@ describe("createHoldDepositVoider", () => {
     expect(await sweep()).toEqual(["hold-1"]);
     expect(payments.cancelPaymentIntent).toHaveBeenLastCalledWith("pi_1", "dep-1:void");
 
+    // Another request's cancel landed first.
+    payments.retrievePaymentIntent
+      .mockResolvedValueOnce({ status: "requires_capture" })
+      .mockResolvedValueOnce({ status: "canceled" });
+    payments.cancelPaymentIntent.mockRejectedValueOnce(
+      new StripeOperationError(
+        { code: "payment_intent_unexpected_state" },
+        "StripeInvalidRequestError",
+        false
+      )
+    );
+    expect(await sweep()).toEqual(["hold-1"]);
+
     payments.cancelPaymentIntent.mockClear();
     payments.retrievePaymentIntent.mockResolvedValue({ status: "canceled" });
     expect(await sweep()).toEqual(["hold-1"]);
@@ -149,7 +163,6 @@ describe("createHoldDepositVoider", () => {
   });
 
   it("drops a pending SetupIntent deposit when Stripe reports setup_intent_unexpected_state", async () => {
-    const { StripeOperationError } = await import("./stripe.js");
     deposits.getById.mockResolvedValueOnce(
       deposit({
         status: "pending",
