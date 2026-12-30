@@ -333,11 +333,21 @@ export const ImageUpload = forwardRef<HTMLDivElement, ImageUploadProps>(
                 </span>
               )}
               {error && hasPreview ? (
-                <span id={`${autoId}-error`} className={styles.hintError}>
+                <span
+                  key="error"
+                  id={`${autoId}-error`}
+                  className={styles.hintError}
+                  role="alert"
+                  aria-live="assertive"
+                >
                   {error}
                 </span>
               ) : (
-                hint && <span className={styles.hint}>{hint}</span>
+                hint && (
+                  <span key="hint" className={styles.hint}>
+                    {hint}
+                  </span>
+                )
               )}
             </div>
           )}

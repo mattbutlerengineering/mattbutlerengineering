@@ -198,7 +198,7 @@ export const Checkbox = forwardRef<HTMLDivElement, CheckboxProps>(
             )}
           </label>
           {error && (
-            <span id={errorId} className={styles.checkboxError}>
+            <span id={errorId} className={styles.checkboxError} role="alert" aria-atomic="true">
               <CircleAlert size={14} aria-hidden />
               {error}
             </span>
@@ -412,7 +412,7 @@ export const RadioGroup = forwardRef<HTMLFieldSetElement, RadioGroupProps>(
           </span>
         )}
         {error && (
-          <span id={errorId} className={styles.radioGroupError}>
+          <span id={errorId} className={styles.radioGroupError} role="alert" aria-atomic="true">
             <CircleAlert size={14} aria-hidden />
             {error}
           </span>

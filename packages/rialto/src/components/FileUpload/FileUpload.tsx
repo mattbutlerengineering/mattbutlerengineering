@@ -226,7 +226,7 @@ export const FileUpload = forwardRef<HTMLDivElement, FileUploadProps>(
             </span>
           )}
           {error && (
-            <span id={errorId} className={styles.errorText}>
+            <span id={errorId} className={styles.errorText} role="alert" aria-atomic="true">
               {error}
             </span>
           )}
