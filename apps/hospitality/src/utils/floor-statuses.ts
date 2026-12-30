@@ -15,7 +15,7 @@ type FloorBooking = Pick<
  * a free one is reserved from half an hour before a booking on it until that booking ends or its
  * party leaves, so a late guest's table stays theirs without reading as seated.
  */
-export function floorStatuses(
+function floorStatuses(
   tables: readonly Pick<Table, "id" | "status">[],
   bookings: readonly FloorBooking[],
   now: Date
