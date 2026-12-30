@@ -40,7 +40,7 @@ function tabbableIn(root: ParentNode): HTMLElement[] {
  * the field. An enclosing Dialog wraps; the page does not.
  */
 function moveFocusFromTrigger(trigger: HTMLElement, backwards: boolean): void {
-  const dialog = trigger.closest<HTMLElement>('[role="dialog"]');
+  const dialog = trigger.closest<HTMLElement>('[role="dialog"], [role="alertdialog"]');
   const scope = dialog ?? trigger.ownerDocument.body;
   const items = tabbableIn(scope);
   const index = items.indexOf(trigger);

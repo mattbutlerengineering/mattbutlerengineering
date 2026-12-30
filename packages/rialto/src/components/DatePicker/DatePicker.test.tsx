@@ -164,38 +164,45 @@ describe("DatePicker", () => {
   });
 
   it.each([
-    ["Tab", false],
-    ["Shift+Tab", true],
-  ])("keeps focus inside an enclosing Dialog on %s from the calendar", async (_key, shift) => {
-    const onClose = vi.fn();
-    render(
-      <>
-        <Dialog open onClose={onClose} title="Edit">
-          <DatePicker label="Date" value="2024-06-10" onChange={vi.fn()} locale="en-US" />
-        </Dialog>
-        <button type="button">Behind the modal</button>
-      </>
-    );
-    const trigger = screen.getByLabelText("Date");
-    act(() => trigger.focus());
-    await user.click(trigger);
-    await waitFor(() => expect(document.activeElement).toHaveAttribute("data-date", "2024-06-10"));
+    ["Tab", false, "dialog"],
+    ["Shift+Tab", true, "dialog"],
+    ["Tab", false, "alertdialog"],
+    ["Shift+Tab", true, "alertdialog"],
+  ] as const)(
+    "keeps focus inside an enclosing Dialog on %s from the calendar (row %#)",
+    async (_key, shift, role) => {
+      const onClose = vi.fn();
+      render(
+        <>
+          <Dialog open onClose={onClose} title="Edit" role={role}>
+            <DatePicker label="Date" value="2024-06-10" onChange={vi.fn()} locale="en-US" />
+          </Dialog>
+          <button type="button">Behind the modal</button>
+        </>
+      );
+      const trigger = screen.getByLabelText("Date");
+      act(() => trigger.focus());
+      await user.click(trigger);
+      await waitFor(() =>
+        expect(document.activeElement).toHaveAttribute("data-date", "2024-06-10")
+      );
 
-    if (shift) {
-      await user.tab({ shift: true });
-      await user.tab({ shift: true });
-      expect(screen.getByRole("button", { name: /previous month/i })).toHaveFocus();
+      if (shift) {
+        await user.tab({ shift: true });
+        await user.tab({ shift: true });
+        expect(screen.getByRole("button", { name: /previous month/i })).toHaveFocus();
+      }
+
+      await user.tab({ shift });
+
+      await waitFor(() => expect(screen.queryByRole("grid")).not.toBeInTheDocument());
+      expect(screen.getByRole(role, { name: "Edit" })).toContainElement(
+        document.activeElement as HTMLElement
+      );
+      expect(screen.getByRole("button", { name: "Behind the modal" })).not.toHaveFocus();
+      expect(onClose).not.toHaveBeenCalled();
     }
-
-    await user.tab({ shift });
-
-    await waitFor(() => expect(screen.queryByRole("grid")).not.toBeInTheDocument());
-    expect(screen.getByRole("dialog", { name: "Edit" })).toContainElement(
-      document.activeElement as HTMLElement
-    );
-    expect(screen.getByRole("button", { name: "Behind the modal" })).not.toHaveFocus();
-    expect(onClose).not.toHaveBeenCalled();
-  });
+  );
 
   it("Escape in a Dialog closes only the calendar and leaves the Dialog open", async () => {
     const onClose = vi.fn();
