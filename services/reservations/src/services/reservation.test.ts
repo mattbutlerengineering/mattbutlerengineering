@@ -620,55 +620,6 @@ describe("reservationService", () => {
     });
   });
 
-  describe("create", () => {
-    it("creates reservation with all fields", async () => {
-      const tx = useSlotTxOnce();
-
-      const result = await reservationService.create(
-        {
-          date: "2026-05-05",
-          startTime: "2026-05-05T18:00:00Z",
-          endTime: "2026-05-05T19:30:00Z",
-          partySize: 2,
-          tableId: "table-1",
-          guestName: "John Doe",
-          guestEmail: "john@example.com",
-          venueId: "venue-1",
-        },
-        "user-1"
-      );
-
-      expect(result.id).toBe("res-1");
-      expect(tx.reservation.create).toHaveBeenCalledWith(
-        expect.objectContaining({
-          data: expect.objectContaining({
-            partySize: 2,
-            tableId: "table-1",
-            userId: "user-1",
-          }),
-        })
-      );
-    });
-
-    it("creates reservation without userId", async () => {
-      const tx = useSlotTxOnce(makePrismaReservation({ userId: null }));
-
-      await reservationService.create({
-        date: "2026-05-05",
-        startTime: "2026-05-05T18:00:00Z",
-        endTime: "2026-05-05T19:30:00Z",
-        partySize: 2,
-        tableId: "table-1",
-      });
-
-      expect(tx.reservation.create).toHaveBeenCalledWith(
-        expect.objectContaining({
-          data: expect.objectContaining({ userId: null }),
-        })
-      );
-    });
-  });
-
   describe("created events (reservation-event-log)", () => {
     const request = {
       date: "2026-05-05",
@@ -694,26 +645,12 @@ describe("reservationService", () => {
       });
     }
 
-    it("create writes one created event on the transaction client", async () => {
+    it("a staff create runs in an explicit transaction that sets the venue context first", async () => {
       const tx = useSlotTxOnce();
-      await reservationService.create(request, "user-1");
-      expect(tx.reservationEvent.create).toHaveBeenCalledTimes(1);
-      expectOneCreatedEvent(tx, { type: "system", id: "unattributed" });
-    });
-
-    it("create runs in an explicit transaction that sets the venue context first", async () => {
-      const tx = useSlotTxOnce();
-      await reservationService.create(request, "user-1");
+      await reservationService.createWithConflictCheck(request, "user-1");
       expect(tx.$executeRawUnsafe.mock.invocationCallOrder[0]).toBeLessThan(
         tx.reservation.create.mock.invocationCallOrder[0]!
       );
-    });
-
-    it("create records the supplied actor", async () => {
-      const tx = useSlotTxOnce();
-      await reservationService.create(request, "user-1", { type: "staff", id: "user-1" });
-      expect(tx.reservationEvent.create).toHaveBeenCalledTimes(1);
-      expectOneCreatedEvent(tx, { type: "staff", id: "user-1" });
     });
 
     it("createWithConflictCheck writes one created event", async () => {
@@ -762,8 +699,11 @@ describe("reservationService", () => {
 
     it("a reservation with venueId null still creates, without an event", async () => {
       const tx = useSlotTxOnce(makePrismaReservation({ venueId: null }));
-      const result = await reservationService.create({ ...request, venueId: undefined });
-      expect(result.id).toBe("res-1");
+      const result = await reservationService.createWithConflictCheck({
+        ...request,
+        venueId: undefined,
+      });
+      expect(result.success).toBe(true);
       expect(tx.reservationEvent.create).not.toHaveBeenCalled();
     });
   });
@@ -783,15 +723,9 @@ describe("reservationService", () => {
       data: expect.objectContaining({ occasion: "anniversary", seatingPreference: "window" }),
     });
 
-    it("create writes both fields", async () => {
+    it("createWithConflictCheck writes null when the fields are omitted", async () => {
       const tx = useSlotTxOnce();
-      await reservationService.create(base);
-      expect(tx.reservation.create).toHaveBeenCalledWith(persisted);
-    });
-
-    it("create writes null when the fields are omitted", async () => {
-      const tx = useSlotTxOnce();
-      await reservationService.create({
+      await reservationService.createWithConflictCheck({
         ...base,
         occasion: undefined,
         seatingPreference: undefined,

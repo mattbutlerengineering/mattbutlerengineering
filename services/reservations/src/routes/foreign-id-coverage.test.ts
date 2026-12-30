@@ -177,7 +177,7 @@ const FOREIGN_ID_GUARDS: Readonly<Record<string, Guard>> = {
     provenBy: "services/table-combination.test.ts",
   },
   "POST /api/v1/reservations body.tableId": {
-    guard: "reservationService.create: isTableInVenue → TABLE_NOT_IN_VENUE",
+    guard: "reservationService.createWithConflictCheck: isTableInVenue → TABLE_NOT_IN_VENUE",
     provenBy: "services/reservation.test.ts",
   },
   "PATCH /api/v1/reservations/:id body.tableId": {

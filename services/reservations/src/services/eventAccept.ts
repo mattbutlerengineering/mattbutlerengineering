@@ -21,7 +21,7 @@ import {
   overlapWindow,
   serviceDayConflictWindow,
 } from "./slot-rules.js";
-import { tableAdvisoryLockSql } from "./book-slot.js";
+import { tableAdvisoryLockSql, venueShareLockSql } from "./book-slot.js";
 import { runWithVenueContext } from "./venue-context-store.js";
 import {
   stageBigTableEmail,
@@ -216,6 +216,9 @@ async function holdTables(token: string, now: Date): Promise<HoldOutcome> {
 
   let afterCommit: AfterCommit | undefined;
   const outcome = await inVenueTransaction(prisma, venueId, async (tx): Promise<HoldOutcome> => {
+    // Venue row first, as in bookSlot: a closure command CASes that row and then takes table
+    // locks, so taking it after any row or table lock here could deadlock against it (#15065).
+    await tx.$executeRaw(venueShareLockSql(venueId));
     const found = await tx.eventProposal.findFirst({ where: { tokenHash, venueId } });
     if (!found) return { kind: "missing" };
     await tx.$queryRaw`SELECT id FROM event_proposals WHERE id = ${found.id} FOR UPDATE`;
