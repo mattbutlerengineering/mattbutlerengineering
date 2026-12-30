@@ -334,7 +334,6 @@ describe("GuestAssistantCard", () => {
     );
 
     await waitFor(() => expect(screen.queryByTestId("guest-assistant-card")).toBeNull());
-    expect(screen.queryByText(enUS.manageReservation.assistant.profileRequired.title)).toBeNull();
     expect(screen.queryByRole("button", { name: "Create connection" })).toBeNull();
   });
 

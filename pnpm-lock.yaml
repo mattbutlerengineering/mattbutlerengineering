@@ -139,7 +139,7 @@ overrides:
   '@pulumi/pulumi>@opentelemetry/instrumentation-grpc': ^0.219.0
   qs@<6.16.0: ^6.16.0
   '@babel/core@<=7.29.5': '>=7.29.6 <8'
-  ioredis@<7: ^6.0.0
+  ioredis@<7: ^6.2.0
   form-data@<4.0.6: ^4.0.6
   axios@<1.22.0: '>=1.22.0 <2'
   js-yaml@<4.3.2: ^4.3.2
@@ -1642,13 +1642,13 @@ importers:
         version: 7.10.1
       bullmq:
         specifier: ^6.9.0
-        version: 6.9.3(ioredis@6.1.1(supports-color@7.2.0))(pg@8.23.1)
+        version: 6.9.3(ioredis@6.2.0(supports-color@7.2.0))(pg@8.23.1)
       fastify:
         specifier: 'catalog:'
         version: 5.12.10
       ioredis:
-        specifier: ^6.0.0
-        version: 6.1.1(supports-color@7.2.0)
+        specifier: ^6.2.0
+        version: 6.2.0(supports-color@7.2.0)
       jose:
         specifier: ^6.3.0
         version: 6.3.1
@@ -6119,7 +6119,7 @@ packages:
     engines: {node: '>=14.18.0'}
     peerDependencies:
       bullmq-otel: '>=2.0.0'
-      ioredis: ^6.0.0
+      ioredis: ^6.2.0
       pg: '>=8.0.0'
       redis: '>=5.0.0'
     peerDependenciesMeta:
@@ -7441,8 +7441,8 @@ packages:
   intl-messageformat@12.2.2:
     resolution: {integrity: sha512-tDkCDsIeW9iuvFeowjsbwmGZbYUbnqVkanDlgkzUZl1H5Um7Tp7OJEHNeUpW5MQo5MxEM2XzPt8IZJ5TFv47YQ==}
 
-  ioredis@6.1.1:
-    resolution: {integrity: sha512-aLLXoW/hhTysX3B2DFhVRZSaJ2J58xWDh7Z96Eyvph8sYQI7TBTzQ2emR7dqdHO+2+JpfVJut5zaXHYFJQRhVQ==}
+  ioredis@6.2.0:
+    resolution: {integrity: sha512-83CkI1bvtxX/Cw02kXUpLe4vrc5UX1N4q3iQawwXTiM2/+G0zSzkvUrTxn8fW4dCuWe5yDOd/HoYfmGLtk4Nfg==}
     engines: {node: '>=20.0.0'}
 
   ip-address@10.7.7:
@@ -14462,7 +14462,7 @@ snapshots:
       base64-js: 1.5.1
       ieee754: 1.2.1
 
-  bullmq@6.9.3(ioredis@6.1.1(supports-color@7.2.0))(pg@8.23.1):
+  bullmq@6.9.3(ioredis@6.2.0(supports-color@7.2.0))(pg@8.23.1):
     dependencies:
       cron-parser: 5.11.0
       msgpackr: 2.1.4
@@ -14470,7 +14470,7 @@ snapshots:
       semver: 7.8.6
       tslib: 2.9.1
     optionalDependencies:
-      ioredis: 6.1.1(supports-color@7.2.0)
+      ioredis: 6.2.0(supports-color@7.2.0)
       pg: 8.23.1
 
   bytes@3.1.2: {}
@@ -16096,7 +16096,7 @@ snapshots:
       '@formatjs/fast-memoize': 3.1.8
       '@formatjs/icu-messageformat-parser': 3.5.23
 
-  ioredis@6.1.1(supports-color@7.2.0):
+  ioredis@6.2.0(supports-color@7.2.0):
     dependencies:
       '@ioredis/commands': 2.4.0
       debug: 4.4.3(supports-color@7.2.0)
