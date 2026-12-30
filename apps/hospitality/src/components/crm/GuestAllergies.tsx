@@ -1,13 +1,13 @@
 import { useTranslation } from "react-i18next";
-import { Stack, Tag } from "@mattbutlerengineering/rialto";
+import { Stack, Tag, Text } from "@mattbutlerengineering/rialto";
 import { ErrorRetryBanner } from "../ErrorRetryBanner.js";
 import { useGuest } from "../../hooks/useGuests.js";
 import { dietaryRestrictionText, isAllergyTag } from "./guest-signals.js";
 
-/** The allergies on a guest's profile, or a warning when the profile could not be read. */
+/** The allergies on a guest's profile, and what stands in for them until the profile is read. */
 export function GuestAllergies({ guestId }: { guestId: string }) {
   const { t } = useTranslation();
-  const { data: guest, error, refetch } = useGuest(guestId);
+  const { data: guest, isLoading, error, refetch } = useGuest(guestId);
 
   // Said here because no allergy tag would otherwise read as no allergy (#14528).
   if (error && !guest) {
@@ -17,6 +17,14 @@ export function GuestAllergies({ guestId }: { guestId: string }) {
         error={t("crm.card.loadFailed")}
         onRetry={() => void refetch()}
       />
+    );
+  }
+
+  if (isLoading) {
+    return (
+      <Text variant="caption" color="secondary">
+        {t("crm.card.checkingAllergies")}
+      </Text>
     );
   }
 

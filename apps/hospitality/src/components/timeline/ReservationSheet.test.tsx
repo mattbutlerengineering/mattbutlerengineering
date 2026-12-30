@@ -394,6 +394,12 @@ describe("ReservationSheet", () => {
       expect(screen.queryByText(enUS.crm.card.loadFailedTitle)).not.toBeInTheDocument();
     });
 
+    it("says it is checking until the guest profile is there (#15020)", () => {
+      mockUseGuest.mockReturnValue({ data: undefined, isLoading: true, error: null });
+      renderSheet({ reservation: makeReservation({ guestId: "g1" }) });
+      expect(screen.getByText(enUS.crm.card.checkingAllergies)).toBeInTheDocument();
+    });
+
     it("keeps showing a profile it already has when a refresh fails (#14528)", () => {
       mockUseGuest.mockReturnValue({
         data: { id: "g1", visitCount: 1, tags: [], dietaryRestrictions: ["Nut allergy"] },

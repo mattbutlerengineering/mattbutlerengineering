@@ -1643,6 +1643,7 @@
     },
     "card": {
       "specialOccasion": "Special Occasion",
+      "checkingAllergies": "Checking for allergies…",
       "loadFailedTitle": "Guest profile unavailable",
       "loadFailed": "Failed to load guest profile.",
       "allergyAlert": "Allergy Alert",

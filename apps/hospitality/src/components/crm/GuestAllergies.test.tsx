@@ -29,6 +29,12 @@ describe("GuestAllergies (#15015)", () => {
     expect(h.refetch).toHaveBeenCalledTimes(1);
   });
 
+  it("says it is checking until the profile is there (#15020)", () => {
+    h.useGuest.mockReturnValue({ data: undefined, isLoading: true, error: null });
+    render(<GuestAllergies guestId="g1" />);
+    expect(screen.getByText("Checking for allergies…")).toBeDefined();
+  });
+
   it("keeps the tags while a later refresh fails", () => {
     h.useGuest.mockReturnValue({
       data: { dietaryRestrictions: ["Nut Allergy"] },

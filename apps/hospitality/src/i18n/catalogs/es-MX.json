@@ -1682,6 +1682,7 @@
     },
     "card": {
       "specialOccasion": "Ocasión especial",
+      "checkingAllergies": "Revisando alergias…",
       "loadFailedTitle": "Perfil del cliente no disponible",
       "loadFailed": "No se pudo cargar el perfil del cliente.",
       "allergyAlert": "Alerta de alergia",
