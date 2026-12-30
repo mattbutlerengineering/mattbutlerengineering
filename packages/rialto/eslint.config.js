@@ -48,6 +48,21 @@ export default [
     },
   },
   {
+    // Minor units differ by currency (JPY has none, KWD three digits), so a fixed 100 is wrong.
+    files: ["src/components/**/*.ts"],
+    ignores: ["**/*.test.ts"],
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        {
+          selector:
+            "CallExpression[callee.property.name='format'] > BinaryExpression[operator='/'][right.value=100]",
+          message: "Divide by the currency's own fraction digits, not a fixed 100.",
+        },
+      ],
+    },
+  },
+  {
     // A spread placed after a built-in handler lets the caller's prop replace it (#14748).
     // Scoped: elsewhere the handler's prop is often destructured, which a selector cannot see.
     files: ["src/components/Autocomplete/Autocomplete.tsx", "src/components/Tree/Tree.tsx"],
