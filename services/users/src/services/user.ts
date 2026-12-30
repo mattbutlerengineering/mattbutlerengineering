@@ -94,22 +94,29 @@ export const userService = {
 
   /**
    * Finds a user by email or creates one if not found.
-   * Uses upsert to prevent race conditions when two concurrent
-   * first-login requests arrive for the same email.
+   * Prisma runs an upsert with an empty `update` as a SELECT then an INSERT,
+   * so of two concurrent first logins one fails on the unique email (P2002).
+   * That one asks again and reads the winner's row.
    *
    * Callers must pass only an email the identity provider has verified
    * (`GET /me` rejects any other), so the row is stored as verified.
    */
   async findOrCreate(data: CreateUserRequest): Promise<User> {
-    const user = await prisma.user.upsert({
-      where: { email: data.email },
-      update: {}, // No-op if user already exists
-      create: {
-        email: data.email,
-        name: data.name ?? null,
-        picture: data.picture ?? null,
-        emailVerified: true,
-      },
+    const upsert = () =>
+      prisma.user.upsert({
+        where: { email: data.email },
+        // eslint-disable-next-line no-restricted-syntax -- the P2002 retry below covers the race
+        update: {}, // No-op if user already exists
+        create: {
+          email: data.email,
+          name: data.name ?? null,
+          picture: data.picture ?? null,
+          emailVerified: true,
+        },
+      });
+    const user = await upsert().catch((err: unknown) => {
+      if ((err as { code?: string }).code !== "P2002") throw err;
+      return upsert();
     });
     if (user.emailVerified) return mapPrismaUser(user);
     // Not in the upsert's `update`: that would bump `updatedAt` on every sign-in.

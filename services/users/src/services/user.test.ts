@@ -331,6 +331,27 @@ describe("userService", () => {
       expect(result.id).toBe("user-1");
     });
 
+    it("returns the winner's row when another first sign-in creates the user first", async () => {
+      // Prisma's upsert with an empty update is a SELECT then an INSERT, so the loser gets P2002.
+      vi.mocked(prisma.user.upsert)
+        .mockRejectedValueOnce(Object.assign(new Error("Unique constraint"), { code: "P2002" }))
+        .mockResolvedValueOnce(makePrismaUser() as never);
+
+      const result = await userService.findOrCreate({ email: "alice@example.com" });
+
+      expect(result.id).toBe("user-1");
+      expect(prisma.user.upsert).toHaveBeenCalledTimes(2);
+    });
+
+    it("passes on any other upsert failure without retrying", async () => {
+      vi.mocked(prisma.user.upsert).mockRejectedValueOnce(new Error("connection lost"));
+
+      await expect(userService.findOrCreate({ email: "alice@example.com" })).rejects.toThrow(
+        "connection lost"
+      );
+      expect(prisma.user.upsert).toHaveBeenCalledTimes(1);
+    });
+
     it("creates new user when not found via upsert", async () => {
       const newUser = makePrismaUser({ id: "user-new" });
       vi.mocked(prisma.user.upsert).mockResolvedValueOnce(newUser as never);
