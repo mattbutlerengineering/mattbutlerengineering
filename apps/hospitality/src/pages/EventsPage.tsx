@@ -64,6 +64,13 @@ function formatTimeRange(
 function PipelineSummaryBar({ pipeline }: { pipeline: EventPipelineSummary }) {
   const { t } = useTranslation();
   const { formatMoney } = useVenueFormat();
+  // A request has no price until the venue proposes one.
+  const amount = (cents: number) =>
+    cents > 0 && (
+      <Text variant="label" color="primary">
+        {formatMoney(cents)}
+      </Text>
+    );
 
   return (
     <section className={styles.pipeline} aria-label={t("events.pipeline.label")}>
@@ -73,33 +80,25 @@ function PipelineSummaryBar({ pipeline }: { pipeline: EventPipelineSummary }) {
             <Text variant="caption" color="secondary">
               {t("events.pipeline.new", { count: pipeline.newCount })}
             </Text>
-            <Text variant="label" color="primary">
-              {formatMoney(pipeline.newRevenueCents)}
-            </Text>
+            {amount(pipeline.newRevenueCents)}
           </div>
           <div className={styles.pipelineStat}>
             <Text variant="caption" color="secondary">
               {t("events.pipeline.proposed", { count: pipeline.proposedCount })}
             </Text>
-            <Text variant="label" color="primary">
-              {formatMoney(pipeline.proposedRevenueCents)}
-            </Text>
+            {amount(pipeline.proposedRevenueCents)}
           </div>
           <div className={styles.pipelineStat}>
             <Text variant="caption" color="secondary">
               {t("events.pipeline.accepted", { count: pipeline.acceptedCount })}
             </Text>
-            <Text variant="label" color="primary">
-              {formatMoney(pipeline.acceptedRevenueCents)}
-            </Text>
+            {amount(pipeline.acceptedRevenueCents)}
           </div>
           <div className={styles.pipelineStat}>
             <Text variant="caption" color="secondary">
               {t("events.pipeline.total")}
             </Text>
-            <Text variant="label" color="primary">
-              {formatMoney(pipeline.totalRevenueCents)}
-            </Text>
+            {amount(pipeline.totalRevenueCents)}
           </div>
         </div>
       </Card>
