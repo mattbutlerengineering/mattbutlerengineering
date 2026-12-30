@@ -37,12 +37,18 @@ export async function loadHours(
   };
 }
 
-async function loadTimezone(venueId: string): Promise<string> {
+export async function loadTimezone(venueId: string): Promise<string> {
   const venue = await prisma.venue.findUnique({
     where: { id: venueId },
     select: { ianaTimezone: true },
   });
   return venue?.ianaTimezone ?? "UTC";
+}
+
+/** The first instant of a calendar day in the venue's zone. */
+export function venueDayStart(date: string, timezone: string): Date {
+  // A clock change can skip midnight itself; the hour after it always exists.
+  return serviceDayInstant(date, 0, timezone) ?? serviceDayInstant(date, 60, timezone)!;
 }
 
 /**
