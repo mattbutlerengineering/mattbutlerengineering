@@ -431,6 +431,24 @@ describe("Pagination page window", () => {
     expect(screen.getByRole("status")).toHaveTextContent("Page 4 of 20");
   });
 
+  it("clamps a page past the last page so status never reads past the total", () => {
+    render(<Pagination page={15} totalPages={5} onChange={vi.fn()} />);
+    expect(screen.getByRole("status")).toHaveTextContent("Page 5 of 5");
+    expect(screen.getByRole("status")).not.toHaveTextContent("Page 15 of 5");
+    expect(screen.getByRole("button", { name: "Page 5" })).toHaveAttribute("aria-current", "page");
+    expect(screen.getByRole("button", { name: "Page 1" })).not.toHaveAttribute("aria-current");
+    expect(screen.getByRole("button", { name: "Previous page" })).not.toBeDisabled();
+    expect(screen.getByRole("button", { name: "Next page" })).toBeDisabled();
+  });
+
+  it("clamps a page below 1 to the first page", () => {
+    render(<Pagination page={0} totalPages={5} onChange={vi.fn()} />);
+    expect(screen.getByRole("status")).toHaveTextContent("Page 1 of 5");
+    expect(screen.getByRole("button", { name: "Page 1" })).toHaveAttribute("aria-current", "page");
+    expect(screen.getByRole("button", { name: "Previous page" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Next page" })).not.toBeDisabled();
+  });
+
   it("shows page 19 after Previous is clicked from page 20 to page 17", async () => {
     function Controlled() {
       const [page, setPage] = useState(20);
