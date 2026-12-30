@@ -1,7 +1,7 @@
 import { useNavigate, useSearchParams } from "react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
-import { Stack } from "@mattbutlerengineering/rialto";
+import { Heading, Stack } from "@mattbutlerengineering/rialto";
 import { usePublicApiClient } from "../hooks/usePublicApiClient.js";
 import { useDocumentTitle } from "../hooks/useDocumentTitle.js";
 import {
@@ -38,13 +38,22 @@ function ManageSlotAlertPageContent() {
     retry: false,
   });
 
-  useDocumentTitle(t("bookingWidget.slotAlert.manage.documentTitle"));
+  useDocumentTitle(
+    venueConfig
+      ? t("bookingWidget.slotAlert.manage.venueDocumentTitle", { venue: venueConfig.name })
+      : t("bookingWidget.slotAlert.manage.documentTitle")
+  );
 
   return (
     <VenueThemeScope theme={venueConfig?.theme}>
       <main className={styles.page}>
         <Stack gap="lg" className={styles.content}>
           <WidgetLocalePicker />
+          {venueConfig && (
+            <Heading as="p" size={4}>
+              {venueConfig.name}
+            </Heading>
+          )}
           <SlotAlertManageView
             api={publicApiClient}
             venueSlug={venueSlug}

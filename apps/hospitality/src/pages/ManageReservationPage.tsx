@@ -414,17 +414,16 @@ function ManageReservationPageContent() {
           })}
         </Text>
       )}
+      {/* When the venue cancelled, its own card above has the guest's next step. */}
+      {(isOver || (reservation.status === "CANCELLED" && !data.venueCancellation)) && venue && (
+        <a className={styles.callLink} href={`${import.meta.env.BASE_URL}book/${venue.slug}`}>
+          {t("manageReservation.bookAgain")}
+        </a>
+      )}
       {isOver && (
-        <>
-          {venue && (
-            <a className={styles.callLink} href={`${import.meta.env.BASE_URL}book/${venue.slug}`}>
-              {t("manageReservation.bookAgain")}
-            </a>
-          )}
-          <Text variant="caption" color="secondary" align="center" className={styles.fullRow}>
-            {t("manageReservation.over")}
-          </Text>
-        </>
+        <Text variant="caption" color="secondary" align="center" className={styles.fullRow}>
+          {t("manageReservation.over")}
+        </Text>
       )}
       {canCancel ? (
         <Button

@@ -2305,6 +2305,7 @@
       "manageLink": "Gérer ou annuler la demande",
       "manage": {
         "documentTitle": "Gérer la demande de disponibilité",
+        "venueDocumentTitle": "Gérer la demande de disponibilité — {{venue}}",
         "loading": "Chargement de votre demande...",
         "invalidHeading": "Lien invalide ou manquant",
         "invalidDescription": "Ce lien est manquant, invalide ou n’est plus disponible. Vous pouvez rechercher une autre heure sur la page de réservation.",

@@ -327,6 +327,17 @@ describe("PublicBookingCheckoutPage (#13694)", () => {
     expect(mockGetForVenue).not.toHaveBeenCalled();
   });
 
+  it("lets the guest call when a deposit cannot be taken online (#15328)", async () => {
+    window.sessionStorage.setItem("mbe:checkout-session:hold_1", "sess_secret");
+    renderPage("/book/the-oak-table/checkout?holdId=hold_1", "");
+
+    expect(await screen.findByText("Online deposit unavailable")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "+15551234567" })).toHaveAttribute(
+      "href",
+      "tel:+15551234567"
+    );
+  });
+
   it("shows an expired state when the hold lookup fails or has expired", async () => {
     window.sessionStorage.setItem("mbe:checkout-session:hold_1", "sess_secret");
     mockGetForVenue.mockRejectedValueOnce(

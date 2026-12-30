@@ -6,10 +6,6 @@
   max-width: 600px;
 }
 
-.cardInset {
-  padding: var(--rialto-space-lg);
-}
-
 .detailsList {
   display: flex;
   flex-direction: column;

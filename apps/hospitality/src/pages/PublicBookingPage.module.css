@@ -116,6 +116,14 @@
   text-decoration: underline;
 }
 
+.backLink {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: 44px;
+  color: var(--rialto-text-primary);
+  text-decoration: underline;
+}
+
 .menuLink {
   color: var(--rialto-text-primary);
   text-decoration: underline;

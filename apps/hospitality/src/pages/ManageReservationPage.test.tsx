@@ -825,6 +825,7 @@ describe("ManageReservationPage", () => {
       expect(screen.getByText(/deposit has been refunded/i)).toBeDefined();
       expect(screen.getAllByRole("button", { name: /^Rebook/ })).toHaveLength(1);
       expect(screen.queryByText("This reservation has been cancelled.")).toBeNull();
+      expect(screen.queryByRole("link", { name: enUS.manageReservation.bookAgain })).toBeNull();
     });
 
     it("says which date the venue is closed and quotes its message", async () => {
@@ -1145,6 +1146,15 @@ describe("ManageReservationPage change booking", () => {
     );
     expect(screen.queryByRole("button", { name: /change booking/i })).toBeNull();
     expect(screen.queryByRole("button", { name: enUS.manageReservation.cancel })).toBeNull();
+  });
+
+  it("offers a new booking on a cancelled one (#15328)", async () => {
+    mockPayload({ status: "CANCELLED" });
+    renderPage();
+    expect(
+      await screen.findByRole("link", { name: enUS.manageReservation.bookAgain })
+    ).toHaveAttribute("href", expect.stringContaining("book/the-oak-table"));
+    expect(screen.queryByText(enUS.manageReservation.over)).toBeNull();
   });
 
   it("keeps change and cancel while a late guest's table is still booked", async () => {
