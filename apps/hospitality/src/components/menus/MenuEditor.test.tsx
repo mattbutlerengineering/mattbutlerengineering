@@ -706,8 +706,8 @@ describe("MenuEditor", () => {
     const rename = () =>
       fireEvent.change(screen.getByDisplayValue("Starters"), { target: { value: "Small plates" } });
     rename();
-    const saveButtons = screen.getAllByRole("button", { name: "Save changes" });
-    const saveBtn = saveButtons[saveButtons.length - 1]!;
+    // The section's own Save comes before the menu details' one.
+    const saveBtn = screen.getAllByRole("button", { name: "Save changes" })[0]!;
     act(() => {
       saveBtn.click();
       saveBtn.click();
@@ -727,7 +727,7 @@ describe("MenuEditor", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Rename Starters" }));
     rename();
-    fireEvent.click(screen.getAllByRole("button", { name: "Save changes" }).at(-1)!);
+    fireEvent.click(screen.getAllByRole("button", { name: "Save changes" })[0]!);
     await waitFor(() => expect(api.updateSection).toHaveBeenCalledTimes(2));
   });
 

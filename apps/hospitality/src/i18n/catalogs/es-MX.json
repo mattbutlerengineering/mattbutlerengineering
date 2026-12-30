@@ -5652,6 +5652,7 @@
   "menus": {
     "title": "Menús",
     "description": "Arma los menús que leen los comensales y marca los platillos agotados durante el servicio.",
+    "viewAsGuest": "Ver como cliente",
     "newButton": "Nuevo menú",
     "emptyHeading": "Aún no hay menús",
     "emptyDescription": "Crea tu primer menú, agrega secciones y platillos, y ponlo en Activo para publicarlo.",

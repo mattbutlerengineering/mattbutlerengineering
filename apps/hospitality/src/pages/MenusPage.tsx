@@ -19,7 +19,8 @@ import { PageHeader } from "../components/PageHeader";
 import { ErrorRetryBanner } from "../components/ErrorRetryBanner";
 import { MenuEditor, SLUG_PATTERN } from "../components/menus/MenuEditor.js";
 import { describeApiError } from "../lib/describe-api-error.js";
-import { useCreateMenu, useDeleteMenu, useMenus } from "../hooks/useMenus.js";
+import { appUrl } from "../lib/host-brand.js";
+import { useCreateMenu, useDeleteMenu, useMenu, useMenus } from "../hooks/useMenus.js";
 import { useVenueFormat } from "../hooks/useVenueFormat.js";
 import styles from "./MenusPage.module.css";
 
@@ -49,6 +50,8 @@ export function MenusPage() {
     currencyCode: selectedVenue?.currencyCode ?? "USD",
   });
   const { data: menus = [], isLoading, error, refetch } = useMenus({ venueId: selectedVenueId });
+  // The editor below reads the same query.
+  const { data: openMenu } = useMenu({ venueId: selectedVenueId, menuId });
   const createMenu = useCreateMenu();
   const deleteMenu = useDeleteMenu();
 
@@ -85,10 +88,28 @@ export function MenusPage() {
   return (
     <>
       <PageHeader
-        title={t("menus.title")}
-        description={t("menus.description")}
+        title={openMenu?.name ?? t("menus.title")}
+        description={menuId ? undefined : t("menus.description")}
         aside={
-          menuId ? undefined : (
+          menuId ? (
+            openMenu && (
+              <div className={styles.menuState}>
+                <Badge variant={STATUS_VARIANT[openMenu.status]} size="sm">
+                  {t(`menus.status.${openMenu.status}`)}
+                </Badge>
+                {openMenu.status === "ACTIVE" && selectedVenue?.slug && (
+                  <a
+                    className={styles.guestLink}
+                    href={appUrl(`/menu/${selectedVenue.slug}/${openMenu.slug}`)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    {t("menus.viewAsGuest")}
+                  </a>
+                )}
+              </div>
+            )
+          ) : (
             <Button
               variant="primary"
               onClick={() => setCreating(true)}

@@ -179,26 +179,6 @@ export function MenuEditor({
         <ErrorRetryBanner title={failure.title} error={failure.detail} details={failure.raw} />
       )}
 
-      <MenuDetailsForm
-        key={menu.id}
-        name={menu.name}
-        slug={menu.slug}
-        status={menu.status}
-        updatedAt={menu.updatedAt}
-        onSave={(data) =>
-          run(
-            () => updateMenu.mutateAsync({ venueId, menuId, data }),
-            () => setLiveMessage(t("menus.editor.announceSaved"))
-          )
-        }
-      />
-
-      <MenuQrDownload
-        url={appUrl(`/menu/${venueSlug}/${menu.slug}`)}
-        active={menu.status === "ACTIVE"}
-        menuSlug={menu.slug}
-      />
-
       <section aria-labelledby="menu-sections-heading" className={styles.editor}>
         <Text as="h2" variant="label" id="menu-sections-heading">
           {t("menus.editor.sections")}
@@ -297,6 +277,26 @@ export function MenuEditor({
           }
         />
       </section>
+
+      <MenuDetailsForm
+        key={menu.id}
+        name={menu.name}
+        slug={menu.slug}
+        status={menu.status}
+        updatedAt={menu.updatedAt}
+        onSave={(data) =>
+          run(
+            () => updateMenu.mutateAsync({ venueId, menuId, data }),
+            () => setLiveMessage(t("menus.editor.announceSaved"))
+          )
+        }
+      />
+
+      <MenuQrDownload
+        url={appUrl(`/menu/${venueSlug}/${menu.slug}`)}
+        active={menu.status === "ACTIVE"}
+        menuSlug={menu.slug}
+      />
 
       <ConfirmDialog
         open={pendingDelete !== null}

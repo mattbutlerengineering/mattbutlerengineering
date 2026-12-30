@@ -5652,6 +5652,7 @@
   "menus": {
     "title": "Menus",
     "description": "Composez les menus que lisent les convives et marquez les plats épuisés pendant le service.",
+    "viewAsGuest": "Voir comme un client",
     "newButton": "Nouveau menu",
     "emptyHeading": "Aucun menu pour le moment",
     "emptyDescription": "Créez votre premier menu, ajoutez des sections et des plats, puis passez-le à Actif pour le publier.",

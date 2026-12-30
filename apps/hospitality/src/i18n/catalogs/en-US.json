@@ -5550,6 +5550,7 @@
   "menus": {
     "title": "Menus",
     "description": "Build the menus guests read and mark dishes sold out during service.",
+    "viewAsGuest": "View as a guest",
     "newButton": "New menu",
     "emptyHeading": "No menus yet",
     "emptyDescription": "Create your first menu, add sections and dishes, then set it to Active to publish it.",

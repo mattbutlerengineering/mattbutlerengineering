@@ -147,6 +147,38 @@ describe("MenusPage", () => {
     expect(api.getById).toHaveBeenCalledWith("v1", "m1");
   });
 
+  it("names an active menu, puts its dishes first and links to the page guests see", async () => {
+    vi.mocked(useVenue).mockReturnValue({
+      selectedVenueId: "v1",
+      selectedVenue: {
+        id: "v1",
+        slug: "oak-table",
+        ianaTimezone: "America/Toronto",
+        currencyCode: "CAD",
+      },
+    } as ReturnType<typeof useVenue>);
+    api.getById.mockResolvedValue({ ...menu("m1", "Dinner", "dinner", "ACTIVE"), sections: [] });
+    renderAt("/menus/m1");
+
+    expect(await screen.findByRole("heading", { level: 1, name: "Dinner" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "View as a guest" })).toHaveAttribute(
+      "href",
+      expect.stringMatching(/\/menu\/oak-table\/dinner$/)
+    );
+    const dishes = screen.getByRole("heading", { name: "Sections" });
+    expect(dishes.compareDocumentPosition(screen.getByLabelText("URL slug"))).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING
+    );
+  });
+
+  it("offers no guest link for a menu guests cannot open", async () => {
+    api.getById.mockResolvedValue({ ...menu("m2", "Brunch", "brunch", "DRAFT"), sections: [] });
+    renderAt("/menus/m2");
+
+    expect(await screen.findByRole("heading", { level: 1, name: "Brunch" })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "View as a guest" })).toBeNull();
+  });
+
   it("passes axe on the list", async () => {
     const { container } = renderAt("/menus");
     await screen.findByText("Dinner");
