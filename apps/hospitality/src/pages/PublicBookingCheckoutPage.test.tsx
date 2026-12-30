@@ -238,6 +238,8 @@ describe("PublicBookingCheckoutPage (#13694)", () => {
     renderPage("/book/the-oak-table/checkout?holdId=hold_1#session=sess_secret");
 
     await waitFor(() => expect(screen.getByTestId("payment-step")).toBeInTheDocument());
+    // This venue has saved no address, so there is nowhere to send the guest.
+    expect(screen.queryByRole("link", { name: /Get directions to/ })).toBeNull();
     expect(window.sessionStorage.getItem("mbe:checkout-session:hold_1")).toBe("sess_secret");
     expect(window.location.hash).toBe("");
     expect(replaceSpy).toHaveBeenCalledWith(

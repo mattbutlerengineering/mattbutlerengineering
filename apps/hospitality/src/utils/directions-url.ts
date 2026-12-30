@@ -2,6 +2,12 @@ import type { ManagedVenueAddress } from "@mbe/api-client";
 
 const MAPS_SEARCH_URL = "https://www.google.com/maps/search/";
 
+/** "1 Market St, Portland, OR 97201": for reading, so without the country. */
+export function addressLine(address: ManagedVenueAddress): string {
+  const { line1, line2, city, region, postalCode } = address;
+  return [line1, line2, city, `${region} ${postalCode}`].filter(Boolean).join(", ");
+}
+
 /** "Venue, 1 Market St, Portland, OR 97201, US", or the venue's name alone when it has no address. */
 export function venueNameAndAddress(
   venueName: string,
