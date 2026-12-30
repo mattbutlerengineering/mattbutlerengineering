@@ -58,15 +58,18 @@
           var urls = Array.prototype.map.call(links, function (link) {
             return link.href;
           });
-          var reload = function () {
-            location.reload();
-          };
-          setTimeout(reload, 3000);
-          Promise.all(
+          // allSettled: one failed refetch must not cut the others off.
+          var refetched = Promise.allSettled(
             urls.concat(script.src).map(function (url) {
               return fetch(url, { cache: "reload" });
             })
-          ).then(reload, reload);
+          );
+          var timedOut = new Promise(function (resolve) {
+            setTimeout(resolve, 3000);
+          });
+          Promise.race([refetched, timedOut]).then(function () {
+            location.reload();
+          });
         },
         true
       );
