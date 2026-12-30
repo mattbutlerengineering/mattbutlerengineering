@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { decideMerge, evaluateMergeGuard, sharedInvariantMatches } from "../merge-guard.mjs";
+import {
+  decideMerge,
+  evaluateMergeGuard,
+  makeRequiredChecksReader,
+  sharedInvariantMatches,
+} from "../merge-guard.mjs";
 
 const SHA = "a".repeat(40);
 const OTHER_SHA = "b".repeat(40);
@@ -80,6 +85,7 @@ describe("evaluateMergeGuard", () => {
   const view = (rollup, labels, head = SHA) => ({
     viewPr: () => ({ statusCheckRollup: rollup, headRefOid: head, labels }),
     fetchCheckRuns: () => [],
+    fetchRequiredChecks: () => ({ "Hospitality E2E": "success", actionlint: "success" }),
     fetchCommitMessages: () => [],
   });
 
@@ -125,6 +131,41 @@ describe("evaluateMergeGuard", () => {
         throw new Error("HTTP 500");
       })
     ).rejects.toThrow("HTTP 500");
+  });
+
+  // Branch protection lets an admin token through, so the guard is what enforces these (#15226).
+  it.each([
+    ["Hospitality E2E", "pending"],
+    ["Hospitality E2E", "failure"],
+    ["Hospitality E2E", undefined],
+    ["actionlint", "failure"],
+    ["actionlint", undefined],
+  ])("refuses while required check %s is %s, though CI Gate is green", async (name, state) => {
+    const rollup = [{ name: "CI Gate", status: "COMPLETED", conclusion: "SUCCESS" }];
+    const read = [];
+    const d = await evaluateMergeGuard("1", {
+      ...view(rollup, ["tier:trivial"]),
+      fetchRequiredChecks: (sha) => {
+        read.push(sha);
+        return { "Hospitality E2E": "success", actionlint: "success", [name]: state };
+      },
+    });
+    expect(d).toEqual({
+      allow: false,
+      reason: `required check ${name} is ${state ?? "missing"} on ${SHA}`,
+    });
+    expect(read).toEqual([SHA]);
+  });
+
+  // GitHub holds an armed PR until the required checks pass, and nothing re-asks after E2E.
+  it("arms auto-merge while E2E is still running", async () => {
+    const rollup = [{ name: "CI Gate", status: "COMPLETED", conclusion: "SUCCESS" }];
+    const deps = {
+      ...view(rollup, ["tier:trivial"]),
+      fetchRequiredChecks: () => ({ "Hospitality E2E": "pending" }),
+    };
+    expect((await evaluateMergeGuard("1", deps, { armOnly: true })).allow).toBe(true);
+    expect((await evaluateMergeGuard("1", deps)).allow).toBe(false);
   });
 
   it("refuses an empty rollup as gate-missing", async () => {
@@ -214,6 +255,7 @@ describe("evaluateMergeGuard: CI fix evidence (ADR-082)", () => {
       body,
     }),
     fetchCheckRuns: () => [],
+    fetchRequiredChecks: () => ({ "Hospitality E2E": "success", actionlint: "success" }),
     fetchCommitMessages: () => [],
     fetchIssueLabels: () => [],
     fetchPresentFiles: () => files,
@@ -235,5 +277,49 @@ describe("evaluateMergeGuard: CI fix evidence (ADR-082)", () => {
 describe("sharedInvariantMatches: KB pages (ADR-082)", () => {
   it("requires a PR touching a KB page to be up to date with main", () => {
     expect(sharedInvariantMatches(["docs/kb/page.md"])).toEqual(["docs/kb/page.md"]);
+  });
+});
+
+describe("makeRequiredChecksReader (#15226)", () => {
+  const reader = (statuses, runs) =>
+    makeRequiredChecksReader(([, path]) =>
+      JSON.stringify(path.includes("/status?") ? { statuses } : { check_runs: runs })
+    );
+  const E2E_OK = [{ context: "Hospitality E2E", state: "success" }];
+  const LINT_OK = { status: "completed", conclusion: "success" };
+
+  it("reads both checks as success", () => {
+    expect(reader(E2E_OK, [LINT_OK, LINT_OK])(SHA)).toEqual({
+      "Hospitality E2E": "success",
+      actionlint: "success",
+    });
+  });
+
+  it("reports a pending status and an unfinished run", () => {
+    const read = reader(
+      [{ context: "Hospitality E2E", state: "pending" }],
+      [{ status: "in_progress", conclusion: null }]
+    );
+    expect(read(SHA)).toEqual({ "Hospitality E2E": "pending", actionlint: "in_progress" });
+  });
+
+  it("reports the run that did not succeed when a head has several", () => {
+    const failed = { status: "completed", conclusion: "failure" };
+    expect(reader(E2E_OK, [LINT_OK, failed])(SHA).actionlint).toBe("failure");
+  });
+
+  // Reopening a PR cancels the first run and leaves it on the same head.
+  it("ignores a cancelled run only when another run succeeded", () => {
+    const cancelled = { status: "completed", conclusion: "cancelled" };
+    expect(reader(E2E_OK, [cancelled, LINT_OK])(SHA).actionlint).toBe("success");
+    expect(reader(E2E_OK, [cancelled])(SHA).actionlint).toBe("cancelled");
+  });
+
+  it("reports nothing for checks that never ran", () => {
+    expect(reader([], [])(SHA)).toEqual({ "Hospitality E2E": undefined, actionlint: undefined });
+  });
+
+  it("throws on an unreadable answer, which the CLI turns into a refusal", () => {
+    expect(() => makeRequiredChecksReader(() => "{}")(SHA)).toThrow();
   });
 });

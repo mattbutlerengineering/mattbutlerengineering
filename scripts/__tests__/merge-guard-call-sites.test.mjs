@@ -88,9 +88,13 @@ describe("merge-guard call sites", () => {
 
   it("the workflow passes the head SHA to the guard and grants statuses: read", () => {
     const wf = read(".github/workflows/merge-queue.yml");
-    expect(wf).toMatch(/node scripts\/merge-guard\.mjs check --pr "\$pr" --sha "\$SHA"/);
-    expect(wf).toMatch(/node scripts\/merge-guard\.mjs check --pr "\$PR_NUMBER" --sha "\$SHA"/);
-    expect(wf).toMatch(/node scripts\/merge-guard\.mjs check --pr "\$pr" --sha "\$sha"/);
+    expect(wf).toMatch(
+      /node scripts\/merge-guard\.mjs check --pr "\$pr" --sha "\$SHA" --arm-auto-merge/
+    );
+    expect(wf).toMatch(
+      /node scripts\/merge-guard\.mjs check --pr "\$PR_NUMBER" --sha "\$SHA" --arm-auto-merge/
+    );
+    expect(wf).toMatch(/node scripts\/merge-guard\.mjs check --pr "\$pr" --sha "\$sha"; then/); // merges directly, never arm-only
     expect(wf).toMatch(/^permissions:[\s\S]*?^ {2}statuses: read$/m);
     expect(wf).toMatch(/GH_REPO: \$\{\{ github\.repository \}\}/);
   });

@@ -101,7 +101,7 @@ function runStep(file, job, step, labels, guardExit) {
 describe.each(CASES)("$file $job $step merge-guard", ({ file, job, step, labels }) => {
   it("enables auto-merge only for the head the guard allowed", () => {
     const { merges, guards } = runStep(file, job, step, labels, 0);
-    expect(guards).toEqual([`scripts/merge-guard.mjs check --pr 7 --sha ${SHA}`]);
+    expect(guards).toEqual([`scripts/merge-guard.mjs check --pr 7 --sha ${SHA} --arm-auto-merge`]);
     expect(merges).toEqual([`pr merge 7 --auto --squash --match-head-commit ${SHA}`]);
   });
 

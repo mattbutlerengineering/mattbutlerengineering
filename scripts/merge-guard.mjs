@@ -11,6 +11,8 @@
  *   - `CI Gate` is `green` on the PR's CURRENT head SHA, per
  *     `classifyCiGateStatus()` (`gate-missing`, `gate-unattributed`, `failed`,
  *     `pending` and `unknown` all refuse), and
+ *   - the other required checks (`Hospitality E2E`, `actionlint`) succeeded on
+ *     that head: branch protection does not stop an admin token (#15226), and
  *   - a CI fix names its root cause and guard (ADR-082,
  *     `lib/ci-root-cause-evidence.mjs`), and
  *   - a `tier:*` label is present (mirrors `decideAutoMergeAction` in
@@ -24,7 +26,10 @@
  * Does not touch branch protection; `enforce_admins` stays an Owner decision.
  *
  * Usage (exit 0 = allow, 1 = refuse, 2 = usage error; prints JSON):
- *   node scripts/merge-guard.mjs check --pr <N> [--sha <expected head SHA>]
+ *   node scripts/merge-guard.mjs check --pr <N> [--sha <expected head SHA>] [--arm-auto-merge]
+ *
+ * `--arm-auto-merge` skips the other required checks: GitHub holds an armed PR until
+ * they pass. Only for a caller that runs `gh pr merge --auto` with a non-admin token.
  */
 
 import { execFileSync } from "node:child_process";
@@ -39,6 +44,9 @@ import {
 } from "./lib/ci-root-cause-evidence.mjs";
 import { findReviewVerdict, isAgentAuthoredPr } from "./lib/merge-review-evidence.mjs";
 import { TIER_LABEL_PREFIX } from "./merge-queue-eligibility.mjs";
+
+/** Required on `main` beside `CI Gate`, which reads neither. */
+const OTHER_REQUIRED_CHECKS = ["Hospitality E2E", "actionlint"];
 
 const SHA_PATTERN = /^[0-9a-f]{40}$/;
 
@@ -164,13 +172,15 @@ async function reviewFacts(prNumber, view, headSha, deps, cachedFiles) {
  * @param {{
  *   viewPr: (pr: string) => {statusCheckRollup?: unknown[]|null, headRefOid: string, labels?: string[], headRefName?: string, body?: string|null, author?: string},
  *   fetchCheckRuns: (sha: string) => unknown[]|null,
+ *   fetchRequiredChecks: (sha: string) => Record<string, string|undefined>,
  *   fetchCommitMessages: (pr: string) => string[],
  *   fetchComments: (pr: string) => object[],
  *   fetchFiles: (pr: string) => string[],
  *   isFastPath: (files: string[], labels: string[]) => Promise<boolean>,
  *   fetchBehindBy?: (headSha: string) => number | null,
  * }} deps
- * @param {{ expectedSha?: string }} [options] SHA the caller reviewed or built the merge body for
+ * @param {{ expectedSha?: string, armOnly?: boolean }} [options] SHA the caller reviewed or built
+ *   the merge body for; `armOnly` when the caller only enables GitHub auto-merge
  */
 export async function evaluateMergeGuard(prNumber, deps, options = {}) {
   const view = deps.viewPr(prNumber);
@@ -182,6 +192,14 @@ export async function evaluateMergeGuard(prNumber, deps, options = {}) {
   };
   const gated = decideMerge(input);
   if (!gated.allow) return gated;
+  const required = options.armOnly ? null : deps.fetchRequiredChecks(input.headSha);
+  const unmet = required && OTHER_REQUIRED_CHECKS.find((name) => required[name] !== "success");
+  if (unmet) {
+    return {
+      allow: false,
+      reason: `required check ${unmet} is ${required[unmet] ?? "missing"} on ${input.headSha}`,
+    };
+  }
   const held = holdCandidateNumbers(view.body).find((n) =>
     labelsOf(n, deps).includes(NEEDS_REVIEW_LABEL)
   );
@@ -264,9 +282,29 @@ const restRows = (path, jq) =>
     .filter(Boolean)
     .map((line) => JSON.parse(line));
 
+/**
+ * Reader for the state of each other required check. `Hospitality E2E` is a commit
+ * status; `actionlint` is a check run, and one head can carry several of those.
+ */
+export function makeRequiredChecksReader(ghApi) {
+  return (headSha) => {
+    const get = (path) =>
+      JSON.parse(ghApi(["api", `repos/{owner}/{repo}/commits/${headSha}/${path}`]));
+    const { statuses } = get("status?per_page=100");
+    const { check_runs: runs } = get("check-runs?check_name=actionlint");
+    const states = runs.map((run) => run.conclusion ?? run.status);
+    const counted = states.filter((state) => state !== "cancelled");
+    return {
+      "Hospitality E2E": statuses.find((s) => s.context === "Hospitality E2E")?.state,
+      actionlint: counted.find((state) => state !== "success") ?? counted[0] ?? states[0],
+    };
+  };
+}
+
 const realDeps = {
   viewPr,
   fetchCheckRuns: fetchHeadShaCheckRuns,
+  fetchRequiredChecks: makeRequiredChecksReader(gh),
   fetchCommitMessages: (pr) => restRows(`pulls/${pr}/commits`, ".[].commit.message | @json"),
   fetchComments: (pr) =>
     restRows(
@@ -291,7 +329,9 @@ function readFlag(args, name) {
 async function main(argv) {
   const pr = readFlag(argv, "--pr");
   if (argv[0] !== "check" || !/^\d+$/.test(pr ?? "")) {
-    process.stderr.write("Usage: merge-guard.mjs check --pr <N> [--sha <head SHA>]\n");
+    process.stderr.write(
+      "Usage: merge-guard.mjs check --pr <N> [--sha <head SHA>] [--arm-auto-merge]\n"
+    );
     return 2;
   }
   const print = (decision) =>
@@ -299,6 +339,7 @@ async function main(argv) {
   try {
     const decision = await evaluateMergeGuard(pr, realDeps, {
       expectedSha: readFlag(argv, "--sha") ?? undefined,
+      armOnly: argv.includes("--arm-auto-merge"),
     });
     print(decision);
     return decision.allow ? 0 : 1;
