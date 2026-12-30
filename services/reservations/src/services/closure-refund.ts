@@ -84,7 +84,7 @@ export interface ClosureRefundStore {
 export interface ClosureRefundDeps {
   deposits: Pick<
     DepositService,
-    "getByReservationId" | "hold" | "refund" | "writeOffUncaptured" | "claimRefundSend"
+    "getByReservationId" | "hold" | "refund" | "writeOffUncaptured" | "sendOwedRefund"
   >;
   payments: PaymentsPort;
   store: ClosureRefundStore;
@@ -188,8 +188,9 @@ async function refundCaptured(
   // idempotency cache under the same key, so each failure moves the key on.
   const failed = await deps.payments.countFailedDepositRefunds(pi, deposit.id, "closureRefund");
   const key = `${deposit.id}:closureRefund:${owed}${failed > 0 ? `:${failed}` : ""}`;
-  await deps.deposits.claimRefundSend(deposit);
-  await deps.payments.createPartialRefund(pi, owed, deposit.id, key, "closureRefund");
+  await deps.deposits.sendOwedRefund(deposit, () =>
+    deps.payments.createPartialRefund(pi, owed, deposit.id, key, "closureRefund")
+  );
   return "done";
 }
 

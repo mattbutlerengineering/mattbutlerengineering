@@ -130,6 +130,13 @@ class DepositNotFoundError extends Error {
 /** How long a resent refund may still be on its way to Stripe. */
 const REFUND_SEND_WINDOW_MS = 5 * 60_000;
 
+/** Stripe turned the request down, so no money moved. Any other error leaves that open. */
+const REFUND_REFUSED_STRIPE_TYPES: ReadonlySet<string> = new Set([
+  "StripeInvalidRequestError",
+  "StripeAuthenticationError",
+  "StripePermissionError",
+]);
+
 export class DepositConcurrentUpdateError extends Error {
   constructor(id: string, action: string) {
     super(
@@ -544,8 +551,9 @@ export class DepositService {
 
     const failed = await this.stripe.countFailedDepositRefunds(pi, deposit.id, "refundPartial");
     const key = `${deposit.id}:${keySuffix}:${owed}${failed > 0 ? `:${failed}` : ""}`;
-    await this.claimRefundSend(deposit);
-    await this.stripe.createPartialRefund(pi, owed, deposit.id, key);
+    await this.sendOwedRefund(deposit, () =>
+      this.stripe.createPartialRefund(pi, owed, deposit.id, key)
+    );
     await this.recordPostCaptureRefund(deposit.id, stripeRefundedCents + owed);
     return { refundedCents: owed };
   }
@@ -955,8 +963,9 @@ export class DepositService {
           "refundPartial"
         );
         const key = `${depositId}:retryRefund:${toSend}:${failed}`;
-        await this.claimRefundSend(deposit);
-        await this.stripe.createPartialRefund(paymentIntentId, toSend, depositId, key);
+        await this.sendOwedRefund(deposit, () =>
+          this.stripe.createPartialRefund(paymentIntentId, toSend, depositId, key)
+        );
       }
     }
     const updated = await this.refreshRefundOwed(depositId, 0, actor);
@@ -969,12 +978,16 @@ export class DepositService {
   }
 
   /**
-   * Stamps a deposit right before an owed refund goes to Stripe, so
-   * {@link settleRefundOutsideStripe} cannot count it as paid meanwhile, and refuses when it was
-   * already marked as paid or is being sent (#15136). Nothing owed needs no stamp.
+   * Sends an owed refund to Stripe with the deposit stamped, so {@link settleRefundOutsideStripe}
+   * cannot count it as paid meanwhile. Refuses when it was already marked as paid or is being sent
+   * (#15136). A clear refusal takes the stamp off again (#15153). Nothing owed needs no stamp.
    */
-  async claimRefundSend(deposit: Deposit): Promise<void> {
-    if (!deposit.refundOwedCents) return;
+  async sendOwedRefund(deposit: Deposit, send: () => Promise<unknown>): Promise<void> {
+    if (!deposit.refundOwedCents) {
+      await send();
+      return;
+    }
+    const refundRetriedAt = new Date();
     const { count } = await prisma.deposit.updateMany({
       where: {
         id: deposit.id,
@@ -982,12 +995,26 @@ export class DepositService {
         refundSettledCents: deposit.refundSettledCents,
         OR: [
           { refundRetriedAt: null },
-          { refundRetriedAt: { lt: new Date(Date.now() - REFUND_SEND_WINDOW_MS) } },
+          { refundRetriedAt: { lt: new Date(refundRetriedAt.getTime() - REFUND_SEND_WINDOW_MS) } },
         ],
       },
-      data: { refundRetriedAt: new Date() },
+      data: { refundRetriedAt },
     });
-    if (count === 0) throw new DepositConcurrentUpdateError(deposit.id, "claimRefundSend");
+    if (count === 0) throw new DepositConcurrentUpdateError(deposit.id, "sendOwedRefund");
+    try {
+      await send();
+    } catch (error) {
+      if (
+        error instanceof StripeOperationError &&
+        REFUND_REFUSED_STRIPE_TYPES.has(error.stripeType)
+      ) {
+        await prisma.deposit.updateMany({
+          where: { id: deposit.id, refundRetriedAt },
+          data: { refundRetriedAt: null },
+        });
+      }
+      throw error;
+    }
   }
 
   /**
@@ -1345,15 +1372,18 @@ export class DepositService {
           // a refund the bank rejected (#15128), needs a new one.
           const isRepeat = toRefundCents === refundAmountCents && failedRefunds === 0;
           const failedPart = failedRefunds > 0 ? `:${failedRefunds}` : "";
-          await this.claimRefundSend(deposit);
+          const paymentIntentId = deposit.stripePaymentIntentId;
           try {
-            await this.stripe.createPartialRefund(
-              deposit.stripePaymentIntentId,
-              toRefundCents,
-              depositId,
-              isRepeat ? refundKey : `${refundKey}:${toRefundCents}${failedPart}`
+            await this.sendOwedRefund(deposit, () =>
+              this.stripe.createPartialRefund(
+                paymentIntentId,
+                toRefundCents,
+                depositId,
+                isRepeat ? refundKey : `${refundKey}:${toRefundCents}${failedPart}`
+              )
             );
           } catch (error) {
+            if (error instanceof DepositConcurrentUpdateError) throw error;
             throw new DepositRefundLegIncompleteError(depositId, error);
           }
         }

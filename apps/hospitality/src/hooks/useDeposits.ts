@@ -37,6 +37,7 @@ export function useDepositByReservation(reservationId: string | null | undefined
  */
 export const useRetryDepositRefund = createMutationHook<{ reservationId: string }, Deposit | null>({
   invalidateKeys: [RESERVATIONS_QUERY_KEY, DEPOSITS_QUERY_KEY],
+  conflictKeys: [RESERVATIONS_QUERY_KEY, DEPOSITS_QUERY_KEY],
   mutationFn: async (api, { reservationId }) => {
     const deposit = await api.deposits.getByReservation(reservationId);
     return deposit && api.deposits.retryRefund(deposit.id);
@@ -51,6 +52,7 @@ export const useSettleDepositRefund = createMutationHook<
   Deposit | null
 >({
   invalidateKeys: [RESERVATIONS_QUERY_KEY, DEPOSITS_QUERY_KEY],
+  conflictKeys: [RESERVATIONS_QUERY_KEY, DEPOSITS_QUERY_KEY],
   mutationFn: async (api, { reservationId, refundOwedCents }) => {
     const deposit = await api.deposits.getByReservation(reservationId);
     return deposit && api.deposits.settleRefund(deposit.id, refundOwedCents);
