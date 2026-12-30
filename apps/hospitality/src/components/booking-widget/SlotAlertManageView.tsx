@@ -296,10 +296,19 @@ export function SlotAlertManageView({
     <div className={styles.container}>
       <Card>
         <Stack gap="md" className={styles.cardInset}>
-          <Heading level={1}>{t(statusHeadingKey(currentAlert))}</Heading>
-          <Text variant="body" color="secondary">
-            {t(statusBodyKey(currentAlert))}
-          </Text>
+          <Heading level={1}>
+            {claimOutcome?.kind === "already_claimed"
+              ? t("bookingWidget.slotAlert.manage.alreadyClaimedTitle")
+              : claimOutcome?.kind === "expired"
+                ? t("bookingWidget.slotAlert.manage.offerExpiredTitle")
+                : t(statusHeadingKey(currentAlert))}
+          </Heading>
+          {/* A refused claim is explained in the warning below. */}
+          {!offerEnded && (
+            <Text variant="body" color="secondary">
+              {t(statusBodyKey(currentAlert))}
+            </Text>
+          )}
           {isNotified && !claimToken && (
             <Text variant="body">{t("bookingWidget.slotAlert.manage.notifiedClaimHint")}</Text>
           )}
@@ -352,15 +361,11 @@ export function SlotAlertManageView({
       </Card>
 
       {claimOutcome?.kind === "already_claimed" && (
-        <Alert variant="warning" title={t("bookingWidget.slotAlert.manage.alreadyClaimedTitle")}>
-          {t("bookingWidget.slotAlert.manage.alreadyClaimedBody")}
-        </Alert>
+        <Alert variant="warning">{t("bookingWidget.slotAlert.manage.alreadyClaimedBody")}</Alert>
       )}
 
       {claimOutcome?.kind === "expired" && (
-        <Alert variant="warning" title={t("bookingWidget.slotAlert.manage.offerExpiredTitle")}>
-          {t("bookingWidget.slotAlert.manage.offerExpiredBody")}
-        </Alert>
+        <Alert variant="warning">{t("bookingWidget.slotAlert.manage.offerExpiredBody")}</Alert>
       )}
 
       {claimOutcome?.kind === "error" && (

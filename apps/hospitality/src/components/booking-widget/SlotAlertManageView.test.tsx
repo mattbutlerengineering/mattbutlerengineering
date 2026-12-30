@@ -281,6 +281,23 @@ describe("SlotAlertManageView (#13122)", () => {
     expect(screen.queryByRole("button", { name: /claim table/i })).toBeNull();
   });
 
+  it.each([
+    [409, "Table already claimed"],
+    [410, "Offer expired"],
+  ])(
+    "stops saying a table is available once a claim is refused with %i (#15202)",
+    async (code, said) => {
+      const api = makeApi();
+      api.publicVenue.slotAlertStatus.mockResolvedValue(BASE_NOTIFIED);
+      api.publicVenue.claimSlotAlert.mockRejectedValue(apiError(code, "Refused", "Refused."));
+      renderView({ api, claimToken: "claim-tok-late" });
+      fireEvent.click(await screen.findByRole("button", { name: /claim table/i }));
+      expect(await screen.findByRole("heading", { level: 1, name: said })).toBeInTheDocument();
+      expect(screen.queryByText("A table is available")).not.toBeInTheDocument();
+      expect(screen.queryByText(/ready for you to claim/)).not.toBeInTheDocument();
+    }
+  );
+
   it("does not call the link expired when a claim fails for a passing reason", async () => {
     const api = makeApi();
     api.publicVenue.slotAlertStatus.mockResolvedValueOnce(BASE_NOTIFIED);
