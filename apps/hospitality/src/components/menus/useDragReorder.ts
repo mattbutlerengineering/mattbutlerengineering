@@ -17,6 +17,10 @@ export function useDragReorder(ids: readonly string[], onReorder: (ids: string[]
         draggedRef.current = id;
         if (event.dataTransfer) event.dataTransfer.effectAllowed = "move";
       },
+      // A cancelled drag never reaches onDrop, and a later drop would replay it.
+      onDragEnd: () => {
+        draggedRef.current = null;
+      },
     }),
     rowProps: (id: string) => ({
       onDragOver: (event: DragEvent) => {
