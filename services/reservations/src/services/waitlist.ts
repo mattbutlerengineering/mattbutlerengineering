@@ -190,10 +190,16 @@ async function withoutDepartedParties(
   });
 }
 
+/** A called party keeps its old position, so it can share one with a waiting party (#15150). */
+const LINE_ORDER = [
+  { position: "asc" },
+  { createdAt: "asc" },
+] satisfies Prisma.WaitlistEntryOrderByWithRelationInput[];
+
 /** Everyone the wait estimate counts: the parties waiting, and those called to a table. */
 const queueQuery = (inLine: Awaited<ReturnType<typeof tonight>>) => ({
   where: { ...inLine, status: { in: ["waiting" as const, "notified" as const] } },
-  orderBy: { position: "asc" as const },
+  orderBy: LINE_ORDER,
   select: { id: true, partySize: true, status: true },
 });
 
@@ -388,7 +394,7 @@ export const waitlistService = {
   async listWaiting(venueId: string): Promise<WaitlistEntryData[]> {
     return prisma.waitlistEntry.findMany({
       where: { ...(await tonight(venueId)), status: "waiting" },
-      orderBy: { position: "asc" },
+      orderBy: LINE_ORDER,
     });
   },
 
@@ -401,7 +407,7 @@ export const waitlistService = {
   async listSeatableNow(venueId: string): Promise<WaitlistEntryData[]> {
     const inLine = await prisma.waitlistEntry.findMany({
       where: { ...(await tonight(venueId)), status: { in: ["waiting", "notified"] } },
-      orderBy: { position: "asc" },
+      orderBy: LINE_ORDER,
     });
     const waiting = inLine.filter((entry) => entry.status === "waiting");
     if (waiting.length === 0) return waiting;
@@ -464,7 +470,7 @@ export const waitlistService = {
   async listActive(venueId: string): Promise<WaitlistEntryData[]> {
     return prisma.waitlistEntry.findMany({
       where: { ...(await tonight(venueId)), status: { in: ["waiting", "notified"] } },
-      orderBy: { position: "asc" },
+      orderBy: LINE_ORDER,
     });
   },
 

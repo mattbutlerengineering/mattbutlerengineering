@@ -107,7 +107,7 @@ describe("waitlistService", () => {
           status: { in: ["waiting", "notified"] },
           createdAt: { gte: DAY_START },
         },
-        orderBy: { position: "asc" },
+        orderBy: [{ position: "asc" }, { createdAt: "asc" }],
         select: { id: true, partySize: true, status: true },
       });
       // Position 3 of 2 free tables: first table again after one 75min cycle.
@@ -277,7 +277,7 @@ describe("waitlistService", () => {
           status: { in: ["waiting", "notified"] },
           createdAt: { gte: DAY_START },
         },
-        orderBy: { position: "asc" },
+        orderBy: [{ position: "asc" }, { createdAt: "asc" }],
         select: { id: true, partySize: true, status: true },
       });
       expect(result).toHaveLength(1);
@@ -295,7 +295,7 @@ describe("waitlistService", () => {
 
       expect(prisma.waitlistEntry.findMany).toHaveBeenCalledWith({
         where: { venueId: "venue-1", status: "waiting", createdAt: { gte: DAY_START } },
-        orderBy: { position: "asc" },
+        orderBy: [{ position: "asc" }, { createdAt: "asc" }],
       });
       expect(result).toEqual(entries);
     });
@@ -314,7 +314,7 @@ describe("waitlistService", () => {
           status: { in: ["waiting", "notified"] },
           createdAt: { gte: DAY_START },
         },
-        orderBy: { position: "asc" },
+        orderBy: [{ position: "asc" }, { createdAt: "asc" }],
       });
       expect(result).toEqual([notified]);
     });
