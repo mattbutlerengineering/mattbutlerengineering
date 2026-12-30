@@ -177,7 +177,9 @@ test.describe("Availability V2 (ADR-041)", () => {
     await page.getByRole("button", { name: "New alternate schedule" }).click();
     await page.getByLabel("Schedule name").fill("Winter hours");
     await page.getByRole("button", { name: "Save changes" }).click();
-    await expect(page.getByText("Someone else saved availability first.")).toBeVisible();
+    // The app's own words, not the server's (#15123), with the typed name kept for the next try.
+    await expect(page.getByText(/Availability changed since you opened this/)).toBeVisible();
+    await expect(page.getByLabel("Schedule name")).toHaveValue("Winter hours");
   });
 
   test("creates, resolves exception_conflict, and reopens a date exception", async ({
