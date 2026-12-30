@@ -13,6 +13,7 @@ const CONCEPT_BY_NAV_ID: Readonly<Record<string, ConceptId>> = {
   menus: "menus",
   events: "events",
   chat: "chat",
+  "chat-panel": "chat",
   profile: "profile",
   settings: "settings",
   terminology: "terminology",

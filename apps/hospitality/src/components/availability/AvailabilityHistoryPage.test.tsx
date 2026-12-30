@@ -154,6 +154,18 @@ describe("AvailabilityHistoryPage", () => {
     expect(screen.getAllByRole("button", { name: "Undo" })).toHaveLength(1);
   });
 
+  it("lists that day's changes when only one day of the range is picked", () => {
+    renderPage();
+    fireEvent.click(screen.getByRole("combobox", { name: "Made between" }));
+    const day = screen.getAllByRole("gridcell").flatMap((cell) => {
+      const found = cell.matches("[data-date]") ? cell : cell.querySelector("[data-date]");
+      return found ? [found] : [];
+    })[10]!;
+    const date = day.getAttribute("data-date");
+    fireEvent.click(day);
+    expect(changes.mock.lastCall![0].query).toMatchObject({ from: date, to: date });
+  });
+
   it("removes a picked date range again", async () => {
     renderPage();
     const field = screen.getByRole("combobox", { name: "Made between" });

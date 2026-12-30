@@ -1608,7 +1608,7 @@
           "name": "history",
           "type": "Omit<ChatHistoryProps, \"className\" | \"announce\"> | undefined",
           "required": false,
-          "description": "Built-in toggleable thread history view shown from the header. ChatHistory is rendered\nwithout its own live region so ChatPanel keeps strictly one `role=\"status\"` region."
+          "description": "Built-in toggleable thread history view shown from the toolbar. ChatHistory is rendered\nwithout its own live region so ChatPanel keeps strictly one `role=\"status\"` region."
         },
         {
           "name": "headerActions",
@@ -1620,7 +1620,7 @@
           "name": "agentScope",
           "type": "ChatAgentScope | undefined",
           "required": false,
-          "description": "Optional Agent Scope & Memory popover rendered in the header."
+          "description": "Optional Agent Scope & Memory popover opened from the toolbar."
         },
         {
           "name": "describeDenial",

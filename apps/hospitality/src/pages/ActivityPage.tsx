@@ -503,32 +503,34 @@ export function ActivityPage() {
                       onClick={() => handleEntryClick(item)}
                       data-testid={`activity-entry-${item.id}`}
                     >
-                      <div className={styles.entryTop}>
-                        <div className={styles.entryBadges}>
-                          <Badge variant={categoryBadgeVariant(item.category)}>
-                            {t(`activity.categories.${item.category}`)}
-                          </Badge>
-                          {isMultiVenue && <Badge variant="neutral">{item.venueName}</Badge>}
-                          {item.actedVia === "agent" && (
-                            <Badge variant="accent">{t("activity.viaAgent")}</Badge>
-                          )}
+                      <div className={styles.entryContent}>
+                        <div className={styles.entryTop}>
+                          <div className={styles.entryBadges}>
+                            <Badge variant={categoryBadgeVariant(item.category)}>
+                              {t(`activity.categories.${item.category}`)}
+                            </Badge>
+                            {isMultiVenue && <Badge variant="neutral">{item.venueName}</Badge>}
+                            {item.actedVia === "agent" && (
+                              <Badge variant="accent">{t("activity.viaAgent")}</Badge>
+                            )}
+                          </div>
+                          <div className={styles.entryTime}>
+                            <Text variant="caption" color="secondary">
+                              {relTime}
+                            </Text>
+                            <Text variant="caption" color="tertiary">
+                              {exactTime}
+                            </Text>
+                          </div>
                         </div>
-                        <div className={styles.entryTime}>
-                          <Text variant="caption" color="secondary">
-                            {relTime}
-                          </Text>
-                          <Text variant="caption" color="tertiary">
-                            {exactTime}
-                          </Text>
-                        </div>
-                      </div>
-                      <Text variant="body" color="primary" className={styles.entrySummary}>
-                        {activitySummary(item, t)}
-                      </Text>
-                      <div className={styles.entryMeta}>
-                        <Text variant="caption" color="secondary">
-                          {t("activity.byActor", { actor: actorLabel(item) })}
+                        <Text variant="body" color="primary" className={styles.entrySummary}>
+                          {activitySummary(item, t)}
                         </Text>
+                        <div className={styles.entryMeta}>
+                          <Text variant="caption" color="secondary">
+                            {t("activity.byActor", { actor: actorLabel(item) })}
+                          </Text>
+                        </div>
                       </div>
                     </Button>
                   </li>

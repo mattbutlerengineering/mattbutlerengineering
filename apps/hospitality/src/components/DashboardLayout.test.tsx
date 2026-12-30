@@ -15,6 +15,7 @@ import { localeRuntime } from "../i18n/runtime.js";
 const SESSION_LAPSE_COPY = getSessionLapseCopy(localeRuntime.i18n.t);
 import { useRecordCrumb } from "./availability/record-crumb.js";
 import { DashboardLayout, ROUTE_LABEL_KEYS } from "./DashboardLayout.js";
+import { useCommandPalette } from "../hooks/use-command-palette.js";
 import { launchChat } from "../hooks/useChatLaunch.js";
 import { PageHeader } from "./PageHeader.js";
 import { ChatPage } from "../pages/ChatPage.js";
@@ -65,6 +66,15 @@ vi.mock("@mattbutlerengineering/rialto", () => ({
   StickerPeel: ({ children }: { children: React.ReactNode }) => <span>{children}</span>,
   // The chips in the sidebar read the icon registry; no glyph is enough here.
   getIcon: () => undefined,
+  // As in rialto: read out as the name unless alt is "", then as the initials it shows.
+  Avatar: ({ name, alt }: { name: string; alt?: string }) => {
+    const label = (alt ?? name) || undefined;
+    return (
+      <span role={label ? "img" : undefined} aria-label={label}>
+        {name.replace(/(\w)\w*\s*/g, "$1")}
+      </span>
+    );
+  },
   Banner: ({
     children,
     action,
@@ -195,13 +205,20 @@ vi.mock("@mattbutlerengineering/rialto", () => ({
     </button>
   ),
   Stack: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
+  VisuallyHidden: ({ children }: { children: React.ReactNode }) => <span>{children}</span>,
   Text: ({
     children,
     "data-testid": testId,
+    "aria-hidden": hidden,
   }: {
     children: React.ReactNode;
     "data-testid"?: string;
-  }) => <span data-testid={testId}>{children}</span>,
+    "aria-hidden"?: "true";
+  }) => (
+    <span data-testid={testId} aria-hidden={hidden}>
+      {children}
+    </span>
+  ),
   Heading: ({ children }: { children: React.ReactNode }) => <h2>{children}</h2>,
   useToast: () => ({ toast: vi.fn() }),
   useThemeState: () => ({
@@ -230,6 +247,17 @@ describe("DashboardLayout", () => {
       refreshError: null,
     });
   });
+
+  const signedInAs = (user: { name?: string; email?: string }) => {
+    const signOut = vi.fn();
+    vi.mocked(useAuth).mockReturnValue({
+      signIn: vi.fn(),
+      signOut,
+      accessToken: "test-token",
+      user,
+    } as unknown as ReturnType<typeof useAuth>);
+    return signOut;
+  };
 
   // "onboarding" is a top-level sibling route here — matching the real app's
   // route tree (main.tsx), where /onboarding uses a separate OnboardingLayout
@@ -281,6 +309,45 @@ describe("DashboardLayout", () => {
       </QueryClientProvider>
     );
   };
+
+  describe("who is signed in (#15201)", () => {
+    it("shows the name in the side nav, with the only Sign Out there beside it", async () => {
+      const signOut = signedInAs({ name: "Jane Doe", email: "jane@example.com" });
+      renderLayout("/timeline");
+
+      const who = screen.getByRole("group", { name: "Signed in as Jane Doe" });
+      const signOutButton = screen.getByRole("button", { name: "Sign Out" });
+      expect(who).toContainElement(signOutButton);
+      await userEvent.setup().click(signOutButton);
+      expect(signOut).toHaveBeenCalledOnce();
+    });
+
+    it("shows the email when the account has no name", () => {
+      signedInAs({ name: " ", email: "jane@example.com" });
+      renderLayout("/timeline");
+      expect(
+        screen.getByRole("group", { name: "Signed in as jane@example.com" })
+      ).toBeInTheDocument();
+    });
+
+    it("still lists Sign Out in the command palette", () => {
+      renderLayout("/timeline");
+      const { sections } = vi.mocked(useCommandPalette).mock.lastCall![0];
+      expect(sections.flatMap((s) => s.items.map((i) => i.label))).toContain("Sign Out");
+    });
+
+    it("opens the side nav from the phone's initials button", async () => {
+      signedInAs({ name: "Jane Doe" });
+      renderLayout("/timeline");
+
+      const initials = screen.getByRole("button", { name: /Signed in as Jane Doe$/ });
+      // The initials are what a voice user reads out, so they are part of the name (WCAG 2.5.3).
+      expect(initials).toHaveAccessibleName(/^JD\b/);
+      expect(initials).toHaveAttribute("aria-expanded", "false");
+      await userEvent.setup().click(initials);
+      expect(initials).toHaveAttribute("aria-expanded", "true");
+    });
+  });
 
   it("renders a loading state instead of dashboard chrome while readiness status is loading", () => {
     const loading: VenueReadiness = {
@@ -761,7 +828,7 @@ describe("DashboardLayout", () => {
     });
     renderLayout("/");
 
-    const chatNav = screen.getByText("Chat");
+    const chatNav = screen.getByText("Chat panel");
     const user = userEvent.setup();
     await user.click(chatNav);
 
@@ -951,7 +1018,7 @@ describe("DashboardLayout", () => {
     });
     renderLayout("/");
 
-    const chatNav = screen.getByText("Chat");
+    const chatNav = screen.getByText("Chat panel");
     const user = userEvent.setup();
 
     await user.click(chatNav);
@@ -969,7 +1036,7 @@ describe("DashboardLayout", () => {
       display: "none",
     });
 
-    await user.click(screen.getByText("Chat"));
+    await user.click(screen.getByText("Chat panel"));
 
     expect(screen.getByTestId("chat-panel")).toHaveAttribute("data-open", "true");
   });
@@ -984,7 +1051,7 @@ describe("DashboardLayout", () => {
     renderLayout("/host");
 
     const user = userEvent.setup();
-    await user.click(screen.getByText("Chat"));
+    await user.click(screen.getByText("Chat panel"));
 
     const panel = screen.getByTestId("chat-panel");
     expect(panel).toHaveAttribute("data-context-label", "Host Stand");
@@ -1184,7 +1251,7 @@ describe("DashboardLayout docked sidecar, presence, Cmd+J, and launch handoff (#
     expect(panel).toHaveAttribute("data-mode", "modal");
   });
 
-  it("surfaces background pending approval counts on both sidebar and mobile chat trigger", async () => {
+  it("surfaces background pending approval counts on both the side nav and the panel toggle", async () => {
     const user = userEvent.setup();
     renderDockedLayout("/timeline");
 
@@ -1192,11 +1259,47 @@ describe("DashboardLayout docked sidecar, presence, Cmd+J, and launch handoff (#
     await user.click(screen.getByRole("button", { name: "Emit pending agent state" }));
 
     expect(screen.getByTestId("chat-pending-badge")).toHaveTextContent("2");
-    expect(screen.getByTestId("mobile-chat-badge")).toHaveTextContent("2");
-    expect(screen.getByTestId("mobile-chat-trigger")).toHaveAttribute(
-      "aria-label",
-      "Open chat (2 pending approvals)"
-    );
+    expect(screen.getByTestId("chat-toggle-badge")).toHaveTextContent("2");
+    // Named by its content, so the name always holds the words and count it shows (WCAG 2.5.3).
+    const toggle = screen.getByRole("button", { name: "Chat panel 2 pending approvals" });
+    expect(toggle).not.toHaveAttribute("aria-label");
+  });
+
+  // The nav list links to pages; the panel has its own toggle (#15209).
+  it("goes to the chat page from the side nav, and toggles the panel from the top bar", async () => {
+    const user = userEvent.setup();
+    renderDockedLayout("/timeline");
+    const toggle = screen.getByRole("button", { name: "Chat panel" });
+    expect(toggle).toHaveTextContent("Chat panel");
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+
+    await user.click(toggle);
+    expect(toggle).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByTestId("chat-panel")).toHaveAttribute("data-open", "true");
+    await user.click(toggle);
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+
+    await user.click(screen.getByRole("button", { name: "Chat" }));
+    expect(screen.getByRole("heading", { level: 1, name: "Chat" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Chat" })).toHaveAttribute("aria-current", "page");
+    expect(screen.queryByRole("button", { name: "Chat panel" })).not.toBeInTheDocument();
+  });
+
+  it("lists the chat page and the panel in the command palette, but no panel on the page", () => {
+    const paletteActions = () =>
+      vi
+        .mocked(useCommandPalette)
+        .mock.lastCall![0].sections.flatMap((s) => s.items)
+        .filter((i) => i.id.startsWith("chat"))
+        .map((i) => [i.id, i.action.type]);
+    const { unmount } = renderDockedLayout("/timeline");
+    expect(paletteActions()).toEqual([
+      ["chat", "route"],
+      ["chat-panel", "chat"],
+    ]);
+    unmount();
+    renderDockedLayout("/chat");
+    expect(paletteActions()).toEqual([["chat", "route"]]);
   });
 
   it("opens chat pre-seeded from launchChat and reverts to live ContextChip on navigation", async () => {

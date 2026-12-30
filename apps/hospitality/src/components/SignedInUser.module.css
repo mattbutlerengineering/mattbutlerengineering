@@ -1,0 +1,29 @@
+.root {
+  display: flex;
+  align-items: center;
+  gap: var(--rialto-space-sm);
+  min-width: 0;
+  padding-inline: var(--rialto-space-sm);
+}
+
+.avatar {
+  display: flex;
+  flex-shrink: 0;
+}
+
+.text {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0;
+}
+
+.name {
+  max-width: 100%;
+  color: var(--rialto-text-primary);
+  font-weight: var(--rialto-weight-medium);
+}
+
+.signOut {
+  padding-inline: 0;
+}

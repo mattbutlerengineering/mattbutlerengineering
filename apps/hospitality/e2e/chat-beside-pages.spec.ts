@@ -24,7 +24,7 @@ async function openBesideChat(page: Page, { path, heading, loaded }: (typeof PAG
   await expect(page.getByRole("heading", { level: 1, name: heading })).toBeVisible();
   // The page's own data, not the skeletons in its place.
   await expect(page.getByRole("main").getByText(loaded).first()).toBeVisible();
-  await page.getByRole("button", { name: "Chat", exact: true }).click();
+  await page.getByRole("button", { name: "Chat panel", exact: true }).click();
   await expect(page.getByRole("complementary", { name: "Chat" })).toHaveCSS("width", "400px");
 }
 

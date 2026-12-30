@@ -74,7 +74,7 @@ test.describe("Chat scripted stream", () => {
     ).toBeVisible();
     await expect(page.getByRole("group", { name: "Ways to start" })).toBeVisible();
     // PageHeader + ChatPanel header both render the matching ADR-071 chat sticker
-    // (mobileChatTrigger inside <main> is CSS-hidden at desktop width).
+    // (the chat page has no panel toggle).
     await expect(
       page.getByRole("main").getByTestId("resource-sticker-chat").filter({ visible: true })
     ).toHaveCount(2);

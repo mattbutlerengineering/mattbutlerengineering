@@ -100,7 +100,7 @@ async function askForTwoTops(page: Page) {
   await expect(page.getByRole("heading", { name: "Main Floor", level: 1 })).toBeVisible();
   // Chat lives on the main rail; the editor shows the Availability section rail.
   await page.getByRole("button", { name: "Main menu" }).click();
-  await page.getByRole("button", { name: "Chat", exact: true }).click();
+  await page.getByRole("button", { name: "Chat panel", exact: true }).click();
   const input = page.getByRole("textbox", { name: "Chat input" });
   await input.fill("make the patio tables 2-tops");
   await input.press("Enter");

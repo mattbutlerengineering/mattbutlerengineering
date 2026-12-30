@@ -29,6 +29,7 @@ import type {
 } from "@mbe/types/schemas";
 import { ErrorRetryBanner } from "../components/ErrorRetryBanner.js";
 import { PageHeader } from "../components/PageHeader.js";
+import { isValidGuestEmail } from "../components/booking-widget/guest-email.js";
 import { useVenue } from "../contexts/VenueContext.js";
 import {
   useCreateEventRequest,
@@ -156,7 +157,7 @@ function NewEventInquiryDialog({ open, venueId, onClose }: NewEventInquiryDialog
     const trimmedEnd = endTime.trim();
 
     if (!trimmedName) return setError(t("bookingWidget.eventRequest.nameRequired"));
-    if (!trimmedEmail || !trimmedEmail.includes("@")) {
+    if (!trimmedEmail || !isValidGuestEmail(trimmedEmail)) {
       return setError(t("bookingWidget.eventRequest.emailInvalid"));
     }
     if (!Number.isInteger(parsedSize) || parsedSize < 1 || parsedSize > 10_000) {

@@ -19,6 +19,7 @@ vi.mock("react-oidc-context", () => ({
 import { AuthProvider } from "./provider.js";
 import { signinReturnTo } from "./signin-return-to.js";
 import type { OIDCConfig } from "../types/index.js";
+import { markSignedOut, wasSignedOut } from "./signed-out.js";
 
 const baseConfig: OIDCConfig = {
   authority: "https://test.auth0.com",
@@ -188,6 +189,19 @@ describe("AuthProvider", () => {
     oidcCallback();
 
     expect(onSigninCallback).toHaveBeenCalledOnce();
+  });
+
+  it("lets a completed sign-in end the ask-again that a sign-out started (#15201)", () => {
+    markSignedOut();
+    render(
+      <AuthProvider config={baseConfig}>
+        <div />
+      </AuthProvider>
+    );
+    const props = mockOIDCProvider.mock.calls[0]?.[0] as Record<string, unknown>;
+    (props.onSigninCallback as () => void)();
+
+    expect(wasSignedOut()).toBe(false);
   });
 
   it("threads the round-tripped returnTo from OIDC state to the onSigninCallback prop", () => {

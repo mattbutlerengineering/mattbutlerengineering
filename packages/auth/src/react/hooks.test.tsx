@@ -21,6 +21,7 @@ import {
   useStaleSession,
   useSessionTiming,
 } from "./hooks.js";
+import { clearSignedOut } from "./signed-out.js";
 
 const makeOIDCAuth = (overrides: Record<string, unknown> = {}) => ({
   isLoading: false,
@@ -54,6 +55,7 @@ const makeOIDCUser = (overrides: Record<string, unknown> = {}) => ({
 describe("useAuth", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    clearSignedOut();
   });
 
   it("returns unauthenticated state when user is null", () => {
@@ -112,6 +114,38 @@ describe("useAuth", () => {
     });
 
     expect(mockSigninRedirect).toHaveBeenCalledOnce();
+  });
+
+  it("asks for credentials at the next sign-in after someone signed out (#15201)", () => {
+    // Closing the tab before the identity provider finishes signing out leaves its session alive.
+    mockUseAuth.mockReturnValue(makeOIDCAuth());
+    const { result } = renderHook(() => useAuth());
+
+    act(() => void result.current.signIn());
+    expect(mockSigninRedirect.mock.lastCall![0]).not.toHaveProperty("prompt");
+
+    act(() => void result.current.signOut());
+    act(() => void result.current.signIn());
+    expect(mockSigninRedirect.mock.lastCall![0]).toMatchObject({ prompt: "login" });
+
+    act(() => clearSignedOut());
+    act(() => void result.current.signIn());
+    expect(mockSigninRedirect.mock.lastCall![0]).not.toHaveProperty("prompt");
+  });
+
+  it("still signs out when the browser refuses to store the marker (#15201)", () => {
+    mockUseAuth.mockReturnValue(makeOIDCAuth());
+    const setItem = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new DOMException("full", "QuotaExceededError");
+    });
+    const { result } = renderHook(() => useAuth());
+    try {
+      act(() => void result.current.signOut());
+    } finally {
+      setItem.mockRestore();
+    }
+
+    expect(mockSignoutRedirect).toHaveBeenCalledOnce();
   });
 
   it("calls signoutRedirect when signOut is invoked", () => {

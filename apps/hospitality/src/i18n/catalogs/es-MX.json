@@ -624,8 +624,7 @@
       "getStarted": "Primeros pasos",
       "manage": "Gestionar",
       "tonight": "Esta noche",
-      "guestsInsights": "Invitados y análisis",
-      "tools": "Herramientas"
+      "guestsInsights": "Invitados y análisis"
     },
     "items": {
       "profile": "Perfil",
@@ -686,6 +685,7 @@
     "resizeChat": "Cambiar el ancho del chat",
     "openSidebar": "Abrir barra lateral",
     "closeSidebar": "Cerrar barra lateral",
+    "signedInAs": "Sesión de {{name}}",
     "search": "Buscar",
     "ctrlKey": "Ctrl"
   },
@@ -3227,10 +3227,7 @@
       "pendingApproval_one": "{{count}} aprobación pendiente",
       "pendingApproval_many": "{{count}} aprobaciones pendientes",
       "pendingApproval_other": "{{count}} aprobaciones pendientes",
-      "open": "Abrir chat",
-      "openPending_one": "Abrir chat ({{count}} aprobación pendiente)",
-      "openPending_many": "Abrir chat ({{count}} aprobaciones pendientes)",
-      "openPending_other": "Abrir chat ({{count}} aprobaciones pendientes)",
+      "open": "Panel de chat",
       "error": "El agente necesita atención",
       "unread": "Nueva respuesta del chat"
     }

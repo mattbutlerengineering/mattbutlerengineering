@@ -132,13 +132,13 @@ describe("useCommandPalette", () => {
     expect(mockToggleTheme).toHaveBeenCalled();
   });
 
-  it("a chat nav item runs the chat action and never routes to a sentinel path", () => {
+  it("the chat panel item runs the chat action and never routes to a sentinel path", () => {
     const sections: NavSection[] = [
-      { label: "Tools", items: [{ id: "chat", label: "Chat", action: { type: "chat" } }] },
+      { items: [{ id: "chat-panel", label: "Chat panel", action: { type: "chat" } }] },
     ];
     const { result } = renderHook(() => useCommandPalette({ ...defaultOptions, sections }));
 
-    result.current.items.find((item) => item.id === "chat")?.onSelect!();
+    result.current.items.find((item) => item.id === "chat-panel")?.onSelect!();
 
     expect(mockRunAction).toHaveBeenCalledWith({ type: "chat" });
     expect(mockRunAction).not.toHaveBeenCalledWith({ type: "route", path: "/__chat__" });

@@ -88,8 +88,7 @@ describe("DashboardSidebar", () => {
       });
       const built: readonly NavItem[] = [readiness("operational"), readiness("setup")]
         .flatMap((venue) => buildNavSections(venue, true, undefined, { events: { newCount: 1 } }))
-        .flatMap((section) => section.items)
-        .concat({ id: "chat", label: "Chat", action: { type: "chat" } });
+        .flatMap((section) => section.items);
       const items = [...new Map(built.map((item) => [item.id, item])).values()].filter(
         (item) => !item.resource
       );
@@ -549,7 +548,7 @@ describe("DashboardSidebar", () => {
       {
         id: "Tools",
         label: "Tools",
-        items: [{ id: "chat", label: "Chat", action: { type: "chat" } }],
+        items: [{ id: "chat", label: "Chat", action: { type: "route", path: "/chat" } }],
       },
     ];
 

@@ -75,7 +75,7 @@ const SURFACES = {
   },
   "chat drawer": async (page: Page) => {
     await page.goto("timeline");
-    await page.getByRole("button", { name: "Chat", exact: true }).click();
+    await page.getByRole("button", { name: "Chat panel", exact: true }).click();
     await expect(
       page
         .getByRole("complementary", { name: "Chat" })
