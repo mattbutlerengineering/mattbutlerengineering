@@ -35,6 +35,7 @@ import {
   lostDemandEndpoints,
   bookingChannelEndpoints,
   publicFeedbackEndpoints,
+  reservationsEndpoints,
   paginatedResponseSchema,
 } from "@mbe/types";
 import type { ApiClient, PerRequestOptions, QueryParams } from "./client.js";
@@ -424,18 +425,16 @@ export class ReservationsClient {
     id: string,
     data: UpdateReservationRequest
   ): Promise<ReservationUpdateResult> {
-    const envelopeSchema = z.object({
-      data: ReservationSchema,
-      warningCode: z.enum(["DEPOSIT_WOULD_EXPIRE"]).optional().catch(undefined),
-    });
-    const response = await this.client.patch(
-      `${RESERVATION_BASE_PATH}/${id}`,
-      data,
-      envelopeSchema
+    const { data: reservation, warningCode } = await this.client.call(
+      reservationsEndpoints.update,
+      {
+        params: { id },
+        body: data,
+      }
     );
     return {
-      reservation: response.data,
-      ...(response.warningCode && { warningCode: response.warningCode }),
+      reservation,
+      ...(warningCode === "DEPOSIT_WOULD_EXPIRE" && { warningCode }),
     };
   }
 
@@ -449,7 +448,11 @@ export class ReservationsClient {
    * besides `data` (#5719 M2).
    */
   async markNoShow(id: string): Promise<{ reservation: Reservation; warning?: string }> {
-    const envelopeSchema = z.object({ data: ReservationSchema, warning: z.string().optional() });
+    const envelopeSchema = z.object({
+      data: ReservationSchema,
+      warning: z.string().optional(),
+      warningCode: z.string().optional(),
+    });
     const response = await this.client.patch(
       `${RESERVATION_BASE_PATH}/${id}`,
       { status: "NO_SHOW" },

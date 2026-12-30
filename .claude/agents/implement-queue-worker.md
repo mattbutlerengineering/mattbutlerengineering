@@ -75,6 +75,7 @@ Your job is to:
    - Write minimal code to pass (GREEN), run that file again, confirm it passes
    - Move to the next slice
    - A test written after its code is not RED evidence. If you slip, say so in the report instead of claiming otherwise.
+   - Before committing, keep only tests with a reason in `.claude/rules/test-decisions.md` (contract, invariant, regression, journey); drop the scaffolding ones. Expected values come from the issue, not from the code's output.
 
    Key rules:
    - Immutable patterns (never mutate, create new objects)

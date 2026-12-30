@@ -109,8 +109,9 @@ export const reservationsEndpoints = {
           // attention (deposit still pending, or written off) (#5719), and on a
           // move past the deposit's card hold (#14695).
           warning: z.string().optional(),
-          // Lets a client word the warning in the reader's language.
-          warningCode: z.enum(["DEPOSIT_WOULD_EXPIRE"]).optional(),
+          // Lets a client word the warning in the reader's language. A string, so a
+          // client keeps a saved change when a newer server sends a code it does not know.
+          warningCode: z.string().optional(),
         }),
       },
       400: problem("Invalid request"),

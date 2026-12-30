@@ -1,13 +1,15 @@
 #!/usr/bin/env node
 
 /**
- * Architecture fitness test: test files and test configs follow three hygiene
+ * Architecture fitness test: test files and test configs follow four hygiene
  * rules. Decision: docs/adr/ADR-061-coverage-floors-only-rise.md (Enforcement).
  *
  * Rules (the identifier in parentheses is what the allowlist records):
  *   - only: no committed `.only(` in `**\/*.test.{ts,tsx,mjs}`.
  *   - skip-without-issue: every `.skip(` / `.todo(` carries an `#<issue>`
  *     reference on the same or the previous line.
+ *   - prose-only (ADR-085): no test that only reads `.md` files, importing no
+ *     code and starting no process.
  *   - retries: `retries` / `retry` in each `playwright.config.*` and
  *     `vitest*.config.*` is literally `0` (or absent).
  *
@@ -38,6 +40,28 @@ function insideString(prefix) {
   return ['"', "'", "`"].some((quote) => prefix.split(quote).length % 2 === 0);
 }
 
+const READS_FILE = /\breadFile(?:Sync)?\(/;
+const MARKDOWN_LITERAL = /["'`][^"'`\n]*\.md["'`]/;
+const IMPORT_SPECIFIER = /\bfrom\s+["']([^"']+)["']|^\s*import\s+["']([^"']+)["']/gm;
+const RUNS_CODE = /\bimport\(|\brequire\(|\bcreateRequire\b|\bfetch\(/;
+const CODE_OR_CONFIG_LITERAL = /["'`][^"'`\n]*\.(?:ya?ml|json|tsx?|mjs|cjs|jsx?|sh|css|toml)["'`]/;
+const CODE_PACKAGE = /^(?:@\/|@mbe\/|@mattbutlerengineering\/|(?:node:)?child_process$)/;
+
+/** A sibling inside `__tests__` is a helper; any other relative import is code under test. */
+function isCodeImport(file, specifier) {
+  if (CODE_PACKAGE.test(specifier)) return true;
+  if (specifier.startsWith("../")) return true;
+  return specifier.startsWith("./") && !file.includes("__tests__/");
+}
+
+function isProseOnly(file, text) {
+  if (!READS_FILE.test(text) || !MARKDOWN_LITERAL.test(text)) return false;
+  // Import specifiers name helpers, not files the test reads.
+  const body = text.replace(IMPORT_SPECIFIER, "");
+  if (RUNS_CODE.test(text) || CODE_OR_CONFIG_LITERAL.test(body)) return false;
+  return ![...text.matchAll(IMPORT_SPECIFIER)].some((m) => isCodeImport(file, m[1] ?? m[2]));
+}
+
 /** Pure scan of one test file's text — returns findings, never logs or exits. */
 export function scanTestFile(file, text) {
   const lines = text.split("\n");
@@ -58,6 +82,13 @@ export function scanTestFile(file, text) {
       }
     }
   });
+  if (isProseOnly(file, text)) {
+    findings.push({
+      rule: "prose-only",
+      file,
+      message: "only reads markdown and runs no code (.claude/rules/test-decisions.md)",
+    });
+  }
   return findings;
 }
 
@@ -102,6 +133,13 @@ export function applyAllowlist(findings, allowlist) {
   return { newViolations, staleEntries };
 }
 
+/** Every prose-only entry says why it stays; other rules need no reason. */
+export function findMissingReasons(allowlist, reasons) {
+  return Object.keys(allowlist["prose-only"] ?? {})
+    .filter((file) => !reasons["prose-only"]?.[file]?.trim())
+    .map((file) => ({ rule: "prose-only", file }));
+}
+
 function* walk(dir) {
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
     if (entry.isDirectory()) {
@@ -126,12 +164,12 @@ function findRawHits(root = DEFAULT_ROOT) {
 
 function loadAllowlist(root = DEFAULT_ROOT) {
   const path = join(root, ALLOWLIST_PATH);
-  if (!existsSync(path)) return {};
-  const { _comment, ...rules } = JSON.parse(readFileSync(path, "utf-8"));
-  return rules;
+  if (!existsSync(path)) return { rules: {}, reasons: {} };
+  const { _comment, _reasons = {}, ...rules } = JSON.parse(readFileSync(path, "utf-8"));
+  return { rules, reasons: _reasons };
 }
 
-function buildAllowlist(findings) {
+function buildAllowlist(findings, reasons) {
   const rules = {};
   for (const { rule, file } of findings) {
     const byFile = (rules[rule] ??= {});
@@ -153,6 +191,13 @@ function buildAllowlist(findings) {
     _comment:
       "Ratchet allowlist for scripts/check-test-hygiene.mjs (ADR-061). rule -> file -> count. Entries only shrink: fix the hit, lower or delete the entry.",
     ...sorted,
+    _reasons: {
+      "prose-only": Object.fromEntries(
+        Object.keys(sorted["prose-only"] ?? {})
+          .filter((file) => reasons["prose-only"]?.[file])
+          .map((file) => [file, reasons["prose-only"][file]])
+      ),
+    },
   };
 }
 
@@ -168,15 +213,20 @@ if (isMain) {
   const raw = findRawHits(root);
 
   if (process.argv.includes("--write-allowlist")) {
-    writeFileSync(join(root, ALLOWLIST_PATH), `${JSON.stringify(buildAllowlist(raw), null, 2)}\n`);
+    writeFileSync(
+      join(root, ALLOWLIST_PATH),
+      `${JSON.stringify(buildAllowlist(raw, loadAllowlist(root).reasons), null, 2)}\n`
+    );
     process.stdout.write(`Wrote ${ALLOWLIST_PATH} with ${raw.length} hits.\n`);
     process.exit(0);
   }
 
-  const { newViolations, staleEntries } = applyAllowlist(raw, loadAllowlist(root));
+  const { rules, reasons } = loadAllowlist(root);
+  const { newViolations, staleEntries } = applyAllowlist(raw, rules);
   const findings = [
     ...newViolations.map((v) => ({ ...v, kind: "violation" })),
     ...staleEntries.map((s) => ({ ...s, kind: "stale" })),
+    ...findMissingReasons(rules, reasons).map((m) => ({ ...m, kind: "reason" })),
   ];
 
   process.exit(
@@ -184,9 +234,11 @@ if (isMain) {
       name: "Test hygiene",
       findings,
       formatFinding: (f) =>
-        f.kind === "violation"
-          ? `${f.file}: [${f.rule}] ${f.message}`
-          : `${f.file}: [${f.rule}] allowlist records ${f.recorded} but only ${f.actual} found — lower the count`,
+        f.kind === "reason"
+          ? `${f.file}: [${f.rule}] allowlist entry has no reason — add one under _reasons`
+          : f.kind === "violation"
+            ? `${f.file}: [${f.rule}] ${f.message}`
+            : `${f.file}: [${f.rule}] allowlist records ${f.recorded} but only ${f.actual} found — lower the count`,
       passMessage: "PASS: Every test file and config passes hygiene rules or is allowlisted.",
       failMessage:
         "FAIL: Test hygiene check found issues.\n" +
