@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { useState } from "react";
 import { act, cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { MemoryRouter } from "react-router";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { localeRuntime } from "../../i18n/runtime.js";
 import esMX from "../../i18n/catalogs/es-MX.json";
@@ -13,11 +14,11 @@ const api = vi.hoisted(() => ({ list: vi.fn(), update: vi.fn() }));
 vi.mock("../../hooks/useApiClient.js", () => ({
   useApiClient: vi.fn(() => ({ recoveryCases: api })),
 }));
-vi.mock("../../contexts/VenueContext.js", () => ({
-  useVenue: vi.fn(() => ({
-    selectedVenueId: "v1",
+vi.mock("../../contexts/venue-context-object.js", async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  useOptionalVenue: () => ({
     selectedVenue: { id: "v1", ianaTimezone: "America/Toronto", currencyCode: "CAD" },
-  })),
+  }),
 }));
 
 // jsdom's default stub (apps/hospitality/src/test/setup.ts) matches
@@ -46,9 +47,11 @@ import { RecoveryCaseDrawer } from "./RecoveryCaseDrawer.js";
 function renderDrawer(onClose = vi.fn(), recoveryCase = makeRecoveryCase()) {
   const queryClient = new QueryClient({ defaultOptions: { mutations: { retry: false } } });
   render(
-    <QueryClientProvider client={queryClient}>
-      <RecoveryCaseDrawer venueId="v1" recoveryCase={recoveryCase} open onClose={onClose} />
-    </QueryClientProvider>
+    <MemoryRouter>
+      <QueryClientProvider client={queryClient}>
+        <RecoveryCaseDrawer venueId="v1" recoveryCase={recoveryCase} open onClose={onClose} />
+      </QueryClientProvider>
+    </MemoryRouter>
   );
   return onClose;
 }
@@ -122,6 +125,39 @@ describe("RecoveryCaseDrawer", () => {
     expect(screen.getByText("No Show")).toBeInTheDocument();
     expect(screen.getByText("Available to Occupied")).toBeInTheDocument();
     expect(screen.getByText("Party of 4, Seated")).toBeInTheDocument();
+  });
+
+  it("says which visit it was and links to that booking (#15035)", () => {
+    renderDrawer();
+
+    const dialog = screen.getByRole("dialog");
+    expect(dialog).toHaveTextContent("Fri, Nov 20, 1:00 PM · Party of 4 · T4");
+    expect(within(dialog).getByRole("link", { name: "View on Timeline" })).toHaveAttribute(
+      "href",
+      "/timeline?date=2026-11-20&selected=res_1"
+    );
+  });
+
+  it("offers no booking link when the case has no booking (#15035)", () => {
+    const { evidenceSnapshot } = makeRecoveryCase();
+    renderDrawer(
+      vi.fn(),
+      makeRecoveryCase({ evidenceSnapshot: { ...evidenceSnapshot, reservation: null } })
+    );
+
+    expect(screen.queryByRole("link")).not.toBeInTheDocument();
+  });
+
+  it("shows the topics the guest picked beside their comment (#15035)", () => {
+    const { evidenceSnapshot } = makeRecoveryCase();
+    const feedback = { ...evidenceSnapshot.feedback!, tags: ["service", "pacing"] };
+    renderDrawer(
+      vi.fn(),
+      makeRecoveryCase({ evidenceSnapshot: { ...evidenceSnapshot, feedback } })
+    );
+
+    expect(screen.getByText("Too long a wait.")).toBeInTheDocument();
+    expect(screen.getByText("Service, Pacing")).toBeInTheDocument();
   });
 
   it("gives the deposit in its own currency, with the word booking details use (#14471)", () => {
@@ -199,14 +235,16 @@ describe("RecoveryCaseDrawer", () => {
     const user = userEvent.setup();
     const resolutionNote = "Sorry about the cold soup, Ana. Dessert is on us next time.";
     render(
-      <QueryClientProvider client={new QueryClient()}>
-        <RecoveryCaseDrawer
-          venueId="v1"
-          recoveryCase={makeRecoveryCase({ status: "DRAFTED", resolutionNote })}
-          open
-          onClose={vi.fn()}
-        />
-      </QueryClientProvider>
+      <MemoryRouter>
+        <QueryClientProvider client={new QueryClient()}>
+          <RecoveryCaseDrawer
+            venueId="v1"
+            recoveryCase={makeRecoveryCase({ status: "DRAFTED", resolutionNote })}
+            open
+            onClose={vi.fn()}
+          />
+        </QueryClientProvider>
+      </MemoryRouter>
     );
 
     await user.click(screen.getByRole("button", { name: "Draft reply" }));
@@ -245,14 +283,16 @@ describe("RecoveryCaseDrawer", () => {
     const onClose = vi.fn();
     const queryClient = new QueryClient({ defaultOptions: { mutations: { retry: false } } });
     const drawer = (id: string) => (
-      <QueryClientProvider client={queryClient}>
-        <RecoveryCaseDrawer
-          venueId="v1"
-          recoveryCase={makeRecoveryCase({ id })}
-          open
-          onClose={onClose}
-        />
-      </QueryClientProvider>
+      <MemoryRouter>
+        <QueryClientProvider client={queryClient}>
+          <RecoveryCaseDrawer
+            venueId="v1"
+            recoveryCase={makeRecoveryCase({ id })}
+            open
+            onClose={onClose}
+          />
+        </QueryClientProvider>
+      </MemoryRouter>
     );
     const { rerender } = render(drawer("case-1"));
     await userEvent.click(screen.getByRole("button", { name: "Mark resolved" }));
@@ -322,9 +362,11 @@ describe("RecoveryCaseDrawer", () => {
     const user = userEvent.setup();
     const queryClient = new QueryClient({ defaultOptions: { mutations: { retry: false } } });
     render(
-      <QueryClientProvider client={queryClient}>
-        <SelectionHarness />
-      </QueryClientProvider>
+      <MemoryRouter>
+        <QueryClientProvider client={queryClient}>
+          <SelectionHarness />
+        </QueryClientProvider>
+      </MemoryRouter>
     );
 
     await user.click(screen.getByRole("button", { name: "Close" }));
@@ -338,9 +380,11 @@ describe("RecoveryCaseDrawer", () => {
     const user = userEvent.setup();
     const queryClient = new QueryClient({ defaultOptions: { mutations: { retry: false } } });
     render(
-      <QueryClientProvider client={queryClient}>
-        <ReopenHarness />
-      </QueryClientProvider>
+      <MemoryRouter>
+        <QueryClientProvider client={queryClient}>
+          <ReopenHarness />
+        </QueryClientProvider>
+      </MemoryRouter>
     );
 
     await user.click(screen.getByRole("button", { name: "Draft reply" }));
