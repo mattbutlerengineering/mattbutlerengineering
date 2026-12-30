@@ -39,7 +39,11 @@ describe("ChatPanel enhancements (#13632)", () => {
     );
 
     expect(screen.getAllByRole("status")).toHaveLength(1);
-    await user.click(screen.getByRole("button", { name: "History" }));
+    // Visible words, not a bare icon (#15205).
+    const historyButton = screen.getByRole("button", { name: "History" });
+    expect(historyButton).toHaveTextContent("History");
+    await user.click(historyButton);
+    expect(screen.getByRole("button", { name: "Back to chat" })).toHaveTextContent("Back to chat");
 
     expect(screen.getByRole("searchbox", { name: "Search chats" })).toBeInTheDocument();
     // ChatHistory suppresses its own role="status" inside ChatPanel.
@@ -71,7 +75,9 @@ describe("ChatPanel enhancements (#13632)", () => {
       />
     );
 
-    await user.click(screen.getByRole("button", { name: "Agent scope & memory" }));
+    const scope = screen.getByRole("button", { name: "Agent scope & memory" });
+    expect(scope).toHaveTextContent("Agent scope & memory");
+    await user.click(scope);
     expect(screen.getByText("Reservations: Confirm")).toBeInTheDocument();
     expect(screen.getByText("Prefers corner booths for VIPs")).toBeInTheDocument();
   });

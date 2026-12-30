@@ -693,6 +693,7 @@
 
 .toolbar {
   display: flex;
+  flex-wrap: wrap;
   justify-content: flex-end;
   align-items: center;
   gap: var(--rialto-space-sm);
@@ -783,10 +784,18 @@
   box-shadow: var(--rialto-shadow-focus);
 }
 
+.toolbarButton,
 .incognitoToggle {
   composes: newChat;
 }
 
+@media (pointer: coarse) {
+  .toolbarButton {
+    min-block-size: 44px;
+  }
+}
+
+.toolbarButton[aria-expanded="true"],
 .incognitoToggle[aria-pressed="true"] {
   background: var(--rialto-surface-recessed);
   color: var(--rialto-text-primary);
@@ -826,49 +835,6 @@
 .memoryLink:focus-visible {
   outline: var(--rialto-focus-ring-width) solid transparent;
   box-shadow: var(--rialto-shadow-focus);
-}
-
-.headerActions {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--rialto-space-2xs);
-  flex-shrink: 0;
-}
-
-.headerActionButton {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  inline-size: 28px;
-  block-size: 28px;
-  border: 1px solid var(--rialto-border);
-  border-radius: var(--rialto-radius-default);
-  background: transparent;
-  color: var(--rialto-text-secondary);
-  cursor: pointer;
-  transition:
-    border-color var(--rialto-duration-fast) var(--rialto-ease-precision),
-    color var(--rialto-duration-fast) var(--rialto-ease-precision);
-}
-
-.headerActionButton:hover,
-.headerActionButton[aria-pressed="true"],
-.headerActionButton[aria-expanded="true"] {
-  border-color: var(--rialto-border-strong);
-  color: var(--rialto-text-primary);
-  background: var(--rialto-surface-recessed);
-}
-
-.headerActionButton:focus-visible {
-  outline: var(--rialto-focus-ring-width) solid transparent;
-  box-shadow: var(--rialto-shadow-focus);
-}
-
-@media (pointer: coarse) {
-  .headerActionButton {
-    inline-size: 44px;
-    block-size: 44px;
-  }
 }
 
 .historyView {

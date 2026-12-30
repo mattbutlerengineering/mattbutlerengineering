@@ -64,6 +64,13 @@ describe("buildNavSections", () => {
       ]);
     });
 
+    it("links the chat page while the venue is still in setup (#15209)", () => {
+      const chat = buildNavSections(SETUP_READINESS, false)
+        .flatMap((s) => s.items)
+        .find((i) => i.id === "chat");
+      expect(chat?.action).toEqual({ type: "route", path: "/chat" });
+    });
+
     it("counts completed steps, and never locks an item", () => {
       const none = buildNavSections(NO_VENUE_READINESS, false).flatMap((s) => s.items);
       expect(none.find((i) => i.id === "availability")?.badge).toBe("0 of 3");
@@ -125,10 +132,10 @@ describe("buildNavSections", () => {
   });
 
   describe("operational readiness", () => {
-    it("groups the operational nav: Dashboard alone, Tonight, Guests & insights, Manage", () => {
+    it("groups the operational nav: Dashboard and Chat, Tonight, Guests & insights, Manage", () => {
       const sections = buildNavSections(OPERATIONAL_READINESS, false);
       expect(sections.map((s) => [s.label, s.items.map((i) => i.id)])).toEqual([
-        [undefined, ["home"]],
+        [undefined, ["home", "chat"]],
         ["Tonight", ["briefing", "timeline", "reservations", "waitlist", "host"]],
         ["Guests & insights", ["guests", "night", "activity"]],
         ["Manage", ["availability", "menus", "booking-widget"]],

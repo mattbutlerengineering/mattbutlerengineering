@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -212,6 +214,19 @@ describe("ActivityPage", () => {
       fetchNextPage: mockFetchNextPage,
       refetch: mockRefetch,
     };
+  });
+
+  // Button centres its content and wraps it in one inline span, so each card needs a full-width
+  // column of its own or every card floats at a different indent (#15213).
+  it("lays each entry out in one full-width column that can wrap", () => {
+    renderPage();
+    const column = screen.getByTestId("activity-entry-reservation:rev-1").querySelector("div");
+    expect(column).toHaveClass("entryContent");
+    expect(column).toHaveTextContent("Party of 4");
+    const css = readFileSync(join(__dirname, "ActivityPage.module.css"), "utf8");
+    expect(css).toMatch(/\.entryButton\s*\{[^}]*display:\s*block;[^}]*white-space:\s*normal;/);
+    expect(css).toMatch(/\.entryBadges > \*\s*\{[^}]*white-space:\s*normal;/);
+    expect(css).toMatch(/\.entryTime\s*\{[^}]*margin-inline-start:\s*auto;/);
   });
 
   it("renders day-grouped activity entries with venue chip, AI agent badge, and live indicator", () => {

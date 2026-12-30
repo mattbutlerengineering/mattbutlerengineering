@@ -615,8 +615,7 @@
       "getStarted": "Get Started",
       "manage": "Manage",
       "tonight": "Tonight",
-      "guestsInsights": "Guests & insights",
-      "tools": "Tools"
+      "guestsInsights": "Guests & insights"
     },
     "items": {
       "profile": "Profile",
@@ -3165,9 +3164,9 @@
       "working": "Agent is working",
       "pendingApproval_one": "{{count}} pending approval",
       "pendingApproval_other": "{{count}} pending approvals",
-      "open": "Open chat",
-      "openPending_one": "Open chat ({{count}} pending approval)",
-      "openPending_other": "Open chat ({{count}} pending approvals)",
+      "open": "Chat panel",
+      "openPending_one": "Chat panel ({{count}} pending approval)",
+      "openPending_other": "Chat panel ({{count}} pending approvals)",
       "error": "Agent needs attention",
       "unread": "New chat reply"
     }

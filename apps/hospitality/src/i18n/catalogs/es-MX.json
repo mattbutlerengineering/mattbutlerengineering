@@ -624,8 +624,7 @@
       "getStarted": "Primeros pasos",
       "manage": "Gestionar",
       "tonight": "Esta noche",
-      "guestsInsights": "Invitados y análisis",
-      "tools": "Herramientas"
+      "guestsInsights": "Invitados y análisis"
     },
     "items": {
       "profile": "Perfil",
@@ -3228,10 +3227,10 @@
       "pendingApproval_one": "{{count}} aprobación pendiente",
       "pendingApproval_many": "{{count}} aprobaciones pendientes",
       "pendingApproval_other": "{{count}} aprobaciones pendientes",
-      "open": "Abrir chat",
-      "openPending_one": "Abrir chat ({{count}} aprobación pendiente)",
-      "openPending_many": "Abrir chat ({{count}} aprobaciones pendientes)",
-      "openPending_other": "Abrir chat ({{count}} aprobaciones pendientes)",
+      "open": "Panel de chat",
+      "openPending_one": "Panel de chat ({{count}} aprobación pendiente)",
+      "openPending_many": "Panel de chat ({{count}} aprobaciones pendientes)",
+      "openPending_other": "Panel de chat ({{count}} aprobaciones pendientes)",
       "error": "El agente necesita atención",
       "unread": "Nueva respuesta del chat"
     }

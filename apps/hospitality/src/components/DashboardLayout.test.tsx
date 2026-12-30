@@ -822,7 +822,7 @@ describe("DashboardLayout", () => {
     });
     renderLayout("/");
 
-    const chatNav = screen.getByText("Chat");
+    const chatNav = screen.getByText("Chat panel");
     const user = userEvent.setup();
     await user.click(chatNav);
 
@@ -1012,7 +1012,7 @@ describe("DashboardLayout", () => {
     });
     renderLayout("/");
 
-    const chatNav = screen.getByText("Chat");
+    const chatNav = screen.getByText("Chat panel");
     const user = userEvent.setup();
 
     await user.click(chatNav);
@@ -1030,7 +1030,7 @@ describe("DashboardLayout", () => {
       display: "none",
     });
 
-    await user.click(screen.getByText("Chat"));
+    await user.click(screen.getByText("Chat panel"));
 
     expect(screen.getByTestId("chat-panel")).toHaveAttribute("data-open", "true");
   });
@@ -1045,7 +1045,7 @@ describe("DashboardLayout", () => {
     renderLayout("/host");
 
     const user = userEvent.setup();
-    await user.click(screen.getByText("Chat"));
+    await user.click(screen.getByText("Chat panel"));
 
     const panel = screen.getByTestId("chat-panel");
     expect(panel).toHaveAttribute("data-context-label", "Host Stand");
@@ -1245,7 +1245,7 @@ describe("DashboardLayout docked sidecar, presence, Cmd+J, and launch handoff (#
     expect(panel).toHaveAttribute("data-mode", "modal");
   });
 
-  it("surfaces background pending approval counts on both sidebar and mobile chat trigger", async () => {
+  it("surfaces background pending approval counts on both the side nav and the panel toggle", async () => {
     const user = userEvent.setup();
     renderDockedLayout("/timeline");
 
@@ -1253,11 +1253,47 @@ describe("DashboardLayout docked sidecar, presence, Cmd+J, and launch handoff (#
     await user.click(screen.getByRole("button", { name: "Emit pending agent state" }));
 
     expect(screen.getByTestId("chat-pending-badge")).toHaveTextContent("2");
-    expect(screen.getByTestId("mobile-chat-badge")).toHaveTextContent("2");
-    expect(screen.getByTestId("mobile-chat-trigger")).toHaveAttribute(
-      "aria-label",
-      "Open chat (2 pending approvals)"
-    );
+    expect(screen.getByTestId("chat-toggle-badge")).toHaveTextContent("2");
+    expect(
+      screen.getByRole("button", { name: "Chat panel (2 pending approvals)" })
+    ).toBeInTheDocument();
+  });
+
+  // The nav list links to pages; the panel has its own toggle (#15209).
+  it("goes to the chat page from the side nav, and toggles the panel from the top bar", async () => {
+    const user = userEvent.setup();
+    renderDockedLayout("/timeline");
+    const toggle = screen.getByRole("button", { name: "Chat panel" });
+    expect(toggle).toHaveTextContent("Chat panel");
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+
+    await user.click(toggle);
+    expect(toggle).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByTestId("chat-panel")).toHaveAttribute("data-open", "true");
+    await user.click(toggle);
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+
+    await user.click(screen.getByRole("button", { name: "Chat" }));
+    expect(screen.getByRole("heading", { level: 1, name: "Chat" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Chat" })).toHaveAttribute("aria-current", "page");
+    expect(screen.queryByRole("button", { name: "Chat panel" })).not.toBeInTheDocument();
+  });
+
+  it("lists the chat page and the panel in the command palette, but no panel on the page", () => {
+    const paletteActions = () =>
+      vi
+        .mocked(useCommandPalette)
+        .mock.lastCall![0].sections.flatMap((s) => s.items)
+        .filter((i) => i.id.startsWith("chat"))
+        .map((i) => [i.id, i.action.type]);
+    const { unmount } = renderDockedLayout("/timeline");
+    expect(paletteActions()).toEqual([
+      ["chat", "route"],
+      ["chat-panel", "chat"],
+    ]);
+    unmount();
+    renderDockedLayout("/chat");
+    expect(paletteActions()).toEqual([["chat", "route"]]);
   });
 
   it("opens chat pre-seeded from launchChat and reverts to live ContextChip on navigation", async () => {

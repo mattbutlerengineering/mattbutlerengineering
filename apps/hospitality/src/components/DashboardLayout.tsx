@@ -44,7 +44,12 @@ import { useTheme } from "../hooks/use-theme.js";
 import { useVenueReadiness } from "../hooks/useVenueReadiness.js";
 import { useIsManager } from "../hooks/useIsManager.js";
 import { useEventRequestNewCount } from "../hooks/useEventRequests.js";
-import { buildNavSections, sectionLabelForSegment, ACCOUNT_SECTION_ID } from "../nav-sections.js";
+import {
+  buildNavSections,
+  sectionLabelForSegment,
+  ACCOUNT_SECTION_ID,
+  type NavItem,
+} from "../nav-sections.js";
 import { runNavAction } from "../nav-actions.js";
 import type { NavAction } from "../nav-actions.js";
 import { VenueProvider, useVenue } from "../contexts/VenueContext.js";
@@ -496,43 +501,35 @@ function DashboardLayoutInner() {
   );
 
   const sections = useMemo(
-    () => [
-      ...buildNavSections(readiness, isAdmin, t, navOptions),
-      {
-        id: "Tools",
-        label: t("nav.sections.tools"),
-        items: [
-          {
-            id: "chat",
-            label: t("nav.items.chat"),
-            action: { type: "chat" } as const,
-          },
-        ],
-      },
-    ],
+    () => buildNavSections(readiness, isAdmin, t, navOptions),
     [readiness, isAdmin, t, navOptions]
   );
 
-  // The side nav has Sign Out beside the person's name; the palette lists it under Account.
-  const paletteSections = useMemo(
-    () =>
-      sections.map((section) =>
-        section.id === ACCOUNT_SECTION_ID
-          ? {
-              ...section,
-              items: [
-                ...section.items,
-                {
-                  id: "signout",
-                  label: t("nav.items.signOut"),
-                  action: { type: "signout" } as const,
-                },
-              ],
-            }
-          : section
-      ),
-    [sections, t]
-  );
+  const onChatPage = path === "/chat";
+
+  // The palette also lists what the chrome offers outside the nav list: Sign Out with the account
+  // pages, and the chat panel after the chat page (which has no panel of its own).
+  const paletteSections = useMemo(() => {
+    const chatPanel: NavItem = {
+      id: "chat-panel",
+      label: t("chat.presence.open"),
+      action: { type: "chat" },
+    };
+    const signOutItem: NavItem = {
+      id: "signout",
+      label: t("nav.items.signOut"),
+      action: { type: "signout" },
+    };
+    return sections.map((section) => ({
+      ...section,
+      items: [
+        ...section.items.flatMap((item) =>
+          item.id === "chat" && !onChatPage ? [item, chatPanel] : [item]
+        ),
+        ...(section.id === ACCOUNT_SECTION_ID ? [signOutItem] : []),
+      ],
+    }));
+  }, [sections, t, onChatPage]);
 
   // Command palette state — receives dynamic sections so items stay in sync
   const {
@@ -715,46 +712,53 @@ function DashboardLayoutInner() {
                 <Breadcrumb items={breadcrumbs} />
                 <SystemHealthBadge />
                 <OnlinePausedPill />
-                {/* 1-tap chat trigger on narrow viewports (< 768px) with 44px+ touch floor. */}
-                <Button
-                  type="button"
-                  className={styles.mobileChatTrigger}
-                  onClick={toggleChat}
-                  aria-expanded={chatOpen}
-                  aria-label={
-                    chatAgentState.pendingCount > 0
-                      ? t("chat.presence.openPending", { count: chatAgentState.pendingCount })
-                      : t("chat.presence.open")
-                  }
-                  data-testid="mobile-chat-trigger"
-                >
-                  <ResourceChip resource="chat" size={20} />
-                  {(chatAgentState.status === "working" || chatAgentState.status === "error") && (
-                    <Text as="span" className={styles.mobileChatLed}>
-                      <StatusLED
-                        variant={chatAgentState.status === "error" ? "danger" : "accent"}
-                        size="xs"
-                        pulse={chatAgentState.status === "working"}
-                      />
-                    </Text>
-                  )}
-                  {chatAgentState.pendingCount > 0 && (
-                    <Text
-                      as="span"
-                      className={styles.mobileChatBadge}
-                      data-testid="mobile-chat-badge"
-                    >
-                      {chatAgentState.pendingCount}
-                    </Text>
-                  )}
-                  {chatAgentState.status === "idle" &&
-                    chatAgentState.pendingCount === 0 &&
-                    chatAgentState.hasUnread && (
-                      <Text as="span" className={styles.mobileChatLed}>
-                        <StatusLED variant="accent" size="xs" />
+                {/* Opens the panel beside the page; the side nav's Chat goes to the full page (#15209). */}
+                {!onChatPage && (
+                  <Button
+                    type="button"
+                    className={styles.chatToggle}
+                    onClick={toggleChat}
+                    aria-expanded={chatOpen}
+                    aria-label={
+                      chatAgentState.pendingCount > 0
+                        ? t("chat.presence.openPending", { count: chatAgentState.pendingCount })
+                        : t("chat.presence.open")
+                    }
+                  >
+                    <Text as="span" className={styles.chatToggleContent}>
+                      <ResourceChip resource="chat" size={20} />
+                      <Text as="span" className={styles.chatToggleLabel}>
+                        {t("chat.presence.open")}
                       </Text>
-                    )}
-                </Button>
+                      {(chatAgentState.status === "working" ||
+                        chatAgentState.status === "error") && (
+                        <Text as="span" className={styles.chatToggleLed}>
+                          <StatusLED
+                            variant={chatAgentState.status === "error" ? "danger" : "accent"}
+                            size="xs"
+                            pulse={chatAgentState.status === "working"}
+                          />
+                        </Text>
+                      )}
+                      {chatAgentState.pendingCount > 0 && (
+                        <Text
+                          as="span"
+                          className={styles.chatToggleBadge}
+                          data-testid="chat-toggle-badge"
+                        >
+                          {chatAgentState.pendingCount}
+                        </Text>
+                      )}
+                      {chatAgentState.status === "idle" &&
+                        chatAgentState.pendingCount === 0 &&
+                        chatAgentState.hasUnread && (
+                          <Text as="span" className={styles.chatToggleLed}>
+                            <StatusLED variant="accent" size="xs" />
+                          </Text>
+                        )}
+                    </Text>
+                  </Button>
+                )}
                 {userName && (
                   <Button
                     className={styles.mobileSidebarToggle}
@@ -789,7 +793,7 @@ function DashboardLayoutInner() {
               </ErrorBoundary>
             </main>
 
-            {chatMounted && path !== "/chat" && (
+            {chatMounted && !onChatPage && (
               <div
                 data-chat-wrapper=""
                 className={isDockedViewport && chatOpen ? styles.dockedChatWrapper : undefined}
