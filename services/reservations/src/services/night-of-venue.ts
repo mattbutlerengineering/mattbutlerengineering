@@ -1,6 +1,6 @@
 import { toPublicVenueProfile, type VenueProfile } from "@mbe/types";
 
-type VenueAddress = NonNullable<VenueProfile["address"]>;
+export type VenueAddress = NonNullable<VenueProfile["address"]>;
 
 /** Matches the plan's cap on `Venue.settings.tonightNote`; a longer stored value is ignored, never truncated. */
 const TONIGHT_NOTE_MAX_LENGTH = 200;

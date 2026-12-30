@@ -1771,6 +1771,50 @@ describe("ManageReservationPage brand match & deposit status (#12872)", () => {
   });
 });
 
+describe("ManageReservationPage venue address (#15159)", () => {
+  const address = {
+    line1: "1 Market St",
+    city: "Portland",
+    region: "OR",
+    postalCode: "97201",
+    country: "US",
+  };
+
+  async function renderWithAddress(status: string, savedAddress?: typeof address) {
+    mockSearchParams.set("token", "valid-token-abc");
+    mockFetch.mockResolvedValueOnce(
+      makeOkResponse(
+        makeManagedPayload({
+          reservation: { status } as never,
+          venue: { address: savedAddress } as never,
+        })
+      )
+    );
+    renderPage();
+    await screen.findByTestId("manage-ticket");
+  }
+
+  it("says where the venue is before the day itself", async () => {
+    await renderWithAddress("CONFIRMED", address);
+
+    const ticket = within(screen.getByTestId("manage-ticket"));
+    expect(ticket.getByText("1 Market St, Portland, OR 97201")).toBeInTheDocument();
+    expect(ticket.getByRole("link", { name: /Get directions to/ })).toBeInTheDocument();
+  });
+
+  it("offers no directions when the venue has saved no address", async () => {
+    await renderWithAddress("CONFIRMED");
+
+    expect(screen.queryByRole("link", { name: /Get directions to/ })).not.toBeInTheDocument();
+  });
+
+  it("sends nobody to a cancelled booking", async () => {
+    await renderWithAddress("CANCELLED", address);
+
+    expect(screen.queryByRole("link", { name: /Get directions to/ })).not.toBeInTheDocument();
+  });
+});
+
 describe("ManageReservationPage ticket (mbe-ui-studio)", () => {
   async function renderWith(status: string) {
     mockSearchParams.set("token", "valid-token-abc");

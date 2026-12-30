@@ -69,6 +69,7 @@ describe("NightOfCard", () => {
     renderCard({
       venue: { name: "The Oak Table", ianaTimezone: "America/Los_Angeles", address: ADDRESS },
     });
+    expect(screen.getByText("1 Oak St, Portland, OR 97201")).toBeInTheDocument();
     const link = screen.getByRole("link", { name: /Get directions/ });
     const url = new URL(link.getAttribute("href")!);
     expect(url.searchParams.get("query")).toBe("The Oak Table, 1 Oak St, Portland, OR 97201, US");

@@ -154,10 +154,30 @@ describe("reservation invite", () => {
           venue: { name: "The Oak Table", slug: "oak" },
           date: "2026-07-10",
           time: "18:00",
+          durationMinutes: 90,
           partySize: 4,
           rsvps: [],
           status: "CONFIRMED",
         },
+      });
+    });
+
+    it("says where the venue is when it has saved its address (#15152)", async () => {
+      const address = {
+        line1: "1 Market St",
+        city: "Portland",
+        region: "OR",
+        postalCode: "97201",
+        country: "US",
+      };
+      const venue = reservation.current!.venue as { settings?: unknown };
+      venue.settings = { profile: { address }, tonightNote: "Side door" };
+      const { token } = await createInvite({ venueId: "v1", reservationId: "r1" });
+      const found = await getInvitePublicView(token, now);
+      expect(found.kind === "ok" && found.view.venue).toEqual({
+        name: "The Oak Table",
+        slug: "oak",
+        address,
       });
     });
 

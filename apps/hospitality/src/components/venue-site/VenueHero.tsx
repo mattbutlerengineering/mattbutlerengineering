@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { Button, Heading, Text } from "@mattbutlerengineering/rialto";
 import type { OperatingHours, VenueProfile } from "@mbe/types";
 import { useVenueFormat } from "../../hooks/useVenueFormat.js";
+import { addressLine } from "../../utils/directions-url.js";
 import { directionsUrl } from "./directionsUrl.js";
 import { getOpenStatus, getTodayHours, type DateOverrides } from "./openNow.js";
 import styles from "./VenueHero.module.css";
@@ -178,6 +179,7 @@ export function VenueHero({
         </div>
       ) : null}
 
+      {address ? <Text color="secondary">{addressLine(address)}</Text> : null}
       {address || website ? (
         <div className={styles.links}>
           {address ? (

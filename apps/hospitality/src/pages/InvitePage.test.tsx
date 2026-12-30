@@ -413,6 +413,33 @@ describe("InvitePage", () => {
     expect(ics).not.toContain("/reservations/manage");
   });
 
+  it("says where the venue is, on the page and in the calendar entry (#15152)", async () => {
+    const address = {
+      line1: "1 Market St",
+      city: "Portland",
+      region: "OR",
+      postalCode: "97201",
+      country: "US",
+    };
+    mockFetch.mockResolvedValueOnce(
+      json(200, {
+        data: { ...invite, venue: { ...invite.venue, address }, durationMinutes: 90 },
+      })
+    );
+    renderPage();
+
+    expect(await screen.findByText("1 Market St, Portland, OR 97201")).toBeDefined();
+    const directions = screen.getByRole("link", { name: /Get directions to The Oak Table/ });
+    expect(new URL(directions.getAttribute("href")!).searchParams.get("query")).toBe(
+      "The Oak Table, 1 Market St, Portland, OR 97201, US"
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Download .ics" }));
+    const ics = (mockDownload.mock.calls[0]![0] as string).replace(/\r\n /g, "");
+    expect(ics).toContain("LOCATION:The Oak Table\\, 1 Market St\\, Portland\\, OR 97201\\, US");
+    expect(ics).toContain("DTEND:20260615T203000");
+  });
+
   it("plays the reveal animation by default", async () => {
     mockFetch.mockResolvedValueOnce(json(200, { data: invite }));
     renderPage();

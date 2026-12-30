@@ -78,6 +78,7 @@ describe("VenueHero", () => {
     expect(toggle).toHaveAttribute("aria-expanded", "false");
     expect(screen.queryByRole("list", { name: "Hours" })).not.toBeInTheDocument();
 
+    expect(screen.getByText("12 Main St & 5th, Brooklyn, NY 11201")).toBeInTheDocument();
     const directions = screen.getByRole("link", { name: /Get directions/ });
     const href = new URL(directions.getAttribute("href") ?? "");
     expect(href.searchParams.get("query")).toContain("12 Main St & 5th");
