@@ -2265,6 +2265,7 @@
         "declinedHeading": "Offer declined",
         "declinedBody": "You declined this offer and the table was released to the next waiting guest.",
         "dateLabel": "Date",
+        "offeredTimeLabel": "Time on offer",
         "windowLabel": "Preferred window",
         "partySizeLabel": "Party size",
         "expiresLabel": "Offer expires",

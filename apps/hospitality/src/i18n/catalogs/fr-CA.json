@@ -2314,6 +2314,7 @@
         "declinedHeading": "Offre refusée",
         "declinedBody": "Vous avez refusé cette offre et la table a été proposée au prochain client en attente.",
         "dateLabel": "Date souhaitée",
+        "offeredTimeLabel": "Heure offerte",
         "windowLabel": "Plage horaire préférée",
         "partySizeLabel": "Convives",
         "expiresLabel": "Expiration de l’offre",

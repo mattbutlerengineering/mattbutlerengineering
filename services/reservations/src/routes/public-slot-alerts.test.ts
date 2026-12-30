@@ -294,6 +294,25 @@ describe("Public slot-alert routes (#12877)", () => {
       expect(tampered.statusCode).toBe(403);
     });
 
+    it("names the offered time while the offer is open, and not after (#15178)", async () => {
+      const token = generateSlotAlertManageToken("alert-1", "venue-1");
+      const offeredStartTime = new Date("2026-07-18T19:00:00.000Z");
+      const read = async (status: "NOTIFIED" | "EXPIRED") => {
+        vi.mocked(slotAlertService.getStatusByManageToken).mockResolvedValueOnce({
+          ...mockAlert,
+          status,
+          offeredStartTime,
+        });
+        const res = await app.inject({
+          method: "GET",
+          url: `/public/v1/venues/the-oak-table/slot-alerts/status?token=${encodeURIComponent(token)}`,
+        });
+        return (res.json() as { data: { offeredStartTime?: string | null } }).data.offeredStartTime;
+      };
+      expect(await read("NOTIFIED")).toBe("2026-07-18T19:00:00.000Z");
+      expect(await read("EXPIRED")).toBeNull();
+    });
+
     it("declines an offered alert via POST /decline and returns 409 on invalid state", async () => {
       const token = generateSlotAlertManageToken("alert-1", "venue-1");
       const declinedAt = new Date("2026-07-10T13:00:00.000Z");

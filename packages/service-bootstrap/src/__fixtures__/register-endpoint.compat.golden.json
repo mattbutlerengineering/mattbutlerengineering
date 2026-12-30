@@ -1618,7 +1618,7 @@
     "configAbsent": true,
     "schemaHeadersAbsent": true,
     "requestSha256": "87337806e25eb9ccf47509c6b270361e35a64c3c442c7bb4551469e61b7472bc",
-    "responseSha256": "676ccb6836604ba0e4490442e00190ac774889d37e799d6578cb040ecd1a457c"
+    "responseSha256": "ba7a7d02df04e69e98763e240bbddba58291defac8d97699db1718c47f67c37b"
   },
   "slotAlertEndpoints.decline": {
     "method": "POST",
@@ -1630,7 +1630,7 @@
     "configAbsent": true,
     "schemaHeadersAbsent": true,
     "requestSha256": "6f69b8ddeded3a593c9980be637dc767dcc3ede190a8c03414767ced3eda170c",
-    "responseSha256": "d3cc3c8ba689ba4ad39c7c5d975efff9473ce5fa123982d15fa7a9eec8b803c6"
+    "responseSha256": "01401bd8d472592e66a97f3816933fdece2bd67f280fa6362f9f165afb563e17"
   },
   "slotAlertEndpoints.cancel": {
     "method": "DELETE",
@@ -1642,7 +1642,7 @@
     "configAbsent": true,
     "schemaHeadersAbsent": true,
     "requestSha256": "87337806e25eb9ccf47509c6b270361e35a64c3c442c7bb4551469e61b7472bc",
-    "responseSha256": "a5b6d5e32b56cbf2256320d5bbe3be1a18562ac641fafefa35ae52af112840a0"
+    "responseSha256": "41189141f4f6ed9a3c78039b7b3d2d21be16e4bf8bd8131ea604cb51ec47b66f"
   },
   "availabilityEndpoints.slots": {
     "method": "GET",

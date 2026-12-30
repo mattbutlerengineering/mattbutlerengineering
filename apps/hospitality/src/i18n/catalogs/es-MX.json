@@ -2314,6 +2314,7 @@
         "declinedHeading": "Oferta rechazada",
         "declinedBody": "Rechazaste esta oferta y la mesa pasó al siguiente huésped en espera.",
         "dateLabel": "Fecha",
+        "offeredTimeLabel": "Hora disponible",
         "windowLabel": "Horario preferido",
         "partySizeLabel": "Personas",
         "expiresLabel": "La oferta vence",

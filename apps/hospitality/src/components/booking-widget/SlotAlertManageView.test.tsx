@@ -172,6 +172,39 @@ describe("SlotAlertManageView (#13122)", () => {
     expect(screen.queryByRole("button", { name: /retry|try again/i })).toBeNull();
   });
 
+  it("says which time is on offer, on the day it falls on (#15178)", async () => {
+    const api = makeApi();
+    api.publicVenue.slotAlertStatus.mockResolvedValue({
+      ...BASE_NOTIFIED,
+      offeredStartTime: "2099-07-18T23:30:00.000Z",
+    });
+    const { unmount } = renderView({ api, claimToken: "claim-tok-1" });
+    expect(await screen.findByText("Time on offer")).toBeInTheDocument();
+    expect(screen.getByText(/^11:30\sPM$/)).toBeInTheDocument();
+    expect(screen.getByText(/July 18/)).toBeInTheDocument();
+    unmount();
+
+    // Half past midnight belongs to the 18th's service, but the guest turns up on the 19th.
+    api.publicVenue.slotAlertStatus.mockResolvedValue({
+      ...BASE_NOTIFIED,
+      offeredStartTime: "2099-07-19T00:30:00.000Z",
+    });
+    renderView({ api, claimToken: "claim-tok-1" });
+    expect(await screen.findByText(/^12:30\sAM$/)).toBeInTheDocument();
+    expect(screen.getByText(/July 19/)).toBeInTheDocument();
+  });
+
+  it("does not give the offered time on the device's clock while the venue's zone is unknown (#15178)", async () => {
+    const api = makeApi();
+    api.publicVenue.slotAlertStatus.mockResolvedValue({
+      ...BASE_NOTIFIED,
+      offeredStartTime: "2099-07-18T23:30:00.000Z",
+    });
+    renderView({ api, claimToken: "claim-tok-1", venueTimezone: undefined });
+    expect(await screen.findByRole("button", { name: /claim table/i })).toBeInTheDocument();
+    expect(screen.queryByText("Time on offer")).not.toBeInTheDocument();
+  });
+
   it("notices an offer while the page stays open, and says where to claim it (#14974)", async () => {
     vi.useFakeTimers();
     try {
