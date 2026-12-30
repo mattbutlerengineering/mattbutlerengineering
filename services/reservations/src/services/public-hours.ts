@@ -1,4 +1,10 @@
-import { localDateTimeOf, regularScheduleOn, weeklyHoursOf } from "@mbe/availability";
+import {
+  localDateTimeOf,
+  regularScheduleOn,
+  weeklyHoursOf,
+  withOpeningPeriods,
+  type LegacyOperatingHours,
+} from "@mbe/availability";
 import { toDbDate } from "./availability-config-shared.js";
 import { prisma } from "./database.js";
 
@@ -7,8 +13,8 @@ import { prisma } from "./database.js";
  * default schedule when the configuration is saved, so it misses a dated change to the regular
  * week that has started since ("Apply starting on a date"); those hours are read live.
  *
- * Public reads call this, so it takes one small query, and a second only while a change runs: the
- * full configuration read fans out wider than the connection pool. Runs in the caller's venue
+ * Public reads call this, so it takes two small queries, one after the other: the full
+ * configuration read fans out wider than the connection pool. Runs in the caller's venue
  * context; the lookups find nothing outside it (RLS).
  */
 export async function publicOperatingHours(
@@ -51,10 +57,18 @@ export async function publicOperatingHours(
     },
     today
   );
-  if (!regular || regular.isDefault) return venue.operatingHours;
+  const changed = regular && !regular.isDefault ? regular : null;
   const rows = await prisma.weeklyScheduleService.findMany({
-    where: { weeklyScheduleId: regular.id, venueService: { archivedAt: null } },
+    where: {
+      ...(changed
+        ? { weeklyScheduleId: changed.id }
+        : { venueId: venue.id, weeklySchedule: { isDefault: true, archivedAt: null } }),
+      venueService: { archivedAt: null },
+    },
     select: { weekday: true, opensAt: true, closesAt: true },
   });
-  return weeklyHoursOf(rows);
+  const hours = changed
+    ? weeklyHoursOf(rows)
+    : (venue.operatingHours as LegacyOperatingHours | null);
+  return hours && withOpeningPeriods(hours, rows);
 }
