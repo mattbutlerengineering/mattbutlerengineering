@@ -716,6 +716,12 @@ describe("ChatPanel", () => {
     expect(rule).toContain("cursor: not-allowed");
   });
 
+  it("gives the toolbar (Incognito, New chat) space above it in standalone mode, not flush against the header divider (#15203)", () => {
+    const css = readFileSync(join(__dirname, "ChatPanel.module.css"), "utf8");
+    const rule = /\.standalone\s*>\s*\.body\s*\{[^}]*\}/.exec(css)?.[0] ?? "";
+    expect(rule).toMatch(/padding-block-start:\s*var\(--rialto-space-/);
+  });
+
   it("offers no New chat in a chat that keeps nothing, such as a form's", () => {
     mockHookReturn = { ...mockHookReturn, messages: [{ role: "user", content: "hi" }] };
     render(<ChatPanel {...defaultProps} />);
