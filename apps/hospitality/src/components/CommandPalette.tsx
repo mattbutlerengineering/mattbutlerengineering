@@ -13,9 +13,12 @@ import {
   type CommandItem,
   type CommandPaletteProps,
 } from "@mattbutlerengineering/rialto";
-import type { AvailabilityConfigV2 } from "@mbe/types";
+import type { ListReservationsParams } from "@mbe/api-client";
+import type { AvailabilityConfigV2, Reservation } from "@mbe/types";
 import { useVenue } from "../contexts/VenueContext.js";
 import { useApiClient } from "../hooks/useApiClient.js";
+import { fetchRows } from "../hooks/fetch-all-pages.js";
+import { computeStatsFromReservations } from "../hooks/useDashboardStatsQuery.js";
 import { RESERVATIONS_QUERY_KEY } from "../hooks/useReservations.js";
 import { TABLES_QUERY_KEY } from "../hooks/useTables.js";
 import { currentServiceDate } from "../utils/current-service-date.js";
@@ -175,20 +178,27 @@ export function CommandPalette({
       // Fall back to venue-local calendar date if config cannot be fetched.
       console.warn("Venue config unavailable; using the calendar date", err);
     }
-    const [briefingRes, tablesRes, waitlistRes] = await Promise.allSettled([
-      api.briefing.list({ venueId: selectedVenue.id, date }),
+    const [reservationsRes, tablesRes, waitlistRes] = await Promise.allSettled([
+      // Every page of the whole day: the briefing drops parties once they are completed.
+      fetchRows<Reservation, ListReservationsParams>(
+        { venueId: selectedVenue.id, date },
+        (params) => api.reservations.list(params)
+      ),
       api.tables.list({ venueId: selectedVenue.id, limit: TABLES_LIMIT, activeOnly: true }),
       api.waitlist.list(selectedVenue.id),
     ]);
     if (
-      briefingRes.status === "rejected" &&
+      reservationsRes.status === "rejected" &&
       tablesRes.status === "rejected" &&
       waitlistRes.status === "rejected"
     ) {
-      toast({ title: describeApiError(briefingRes.reason, t).detail, variant: "error" });
+      toast({ title: describeApiError(reservationsRes.reason, t).detail, variant: "error" });
       return;
     }
-    const briefing = briefingRes.status === "fulfilled" ? briefingRes.value : null;
+    const stats =
+      reservationsRes.status === "fulfilled"
+        ? computeStatsFromReservations(reservationsRes.value)
+        : null;
     const tables = tablesRes.status === "fulfilled" ? tablesRes.value.data : null;
     const blocked =
       config && tables
@@ -197,8 +207,8 @@ export function CommandPalette({
     const waitlist = waitlistRes.status === "fulfilled" ? waitlistRes.value : null;
     setActiveCard({
       kind: "tonight",
-      covers: briefing?.reduce((sum, entry) => sum + entry.partySize, 0) ?? null,
-      bookings: briefing?.length ?? null,
+      covers: stats?.expectedCovers ?? null,
+      bookings: stats?.totalReservations ?? null,
       openTables:
         tables?.filter((tbl) => tbl.status === "AVAILABLE" && !blocked?.has(tbl.id)).length ?? null,
       waiting: waitlist?.filter((w) => ACTIVE_WAITLIST.has(w.status)).length ?? null,
