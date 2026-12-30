@@ -60,9 +60,10 @@ test.describe("The Big Table: request to proposal to held tables (#11815)", () =
 
     // The guest follows the link, which carries no login.
     await mockedPage.goto(`p/${PROPOSAL_TOKEN}`);
-    await expect(mockedPage.getByRole("heading", { name: "Your event proposal" })).toBeVisible();
-    await expect(mockedPage.getByTestId("proposal-card")).toContainText(VENUE_NAME);
-    await mockedPage.getByRole("button", { name: "Accept & pay deposit" }).click();
+    await expect(
+      mockedPage.getByRole("heading", { level: 1, name: `Your event at ${VENUE_NAME}` })
+    ).toBeVisible();
+    await mockedPage.getByRole("button", { name: "Accept proposal" }).click();
     await expect(mockedPage.getByText("Proposal accepted", { exact: true })).toBeVisible();
     expect(mock.heldTableIds()).toEqual([...ARRANGEMENT]);
 
@@ -83,10 +84,10 @@ test.describe("The Big Table: request to proposal to held tables (#11815)", () =
     await buildAndSendProposal(mockedPage);
 
     await mockedPage.goto(`p/${PROPOSAL_TOKEN}`);
-    await mockedPage.getByRole("button", { name: "Accept & pay deposit" }).click();
+    await mockedPage.getByRole("button", { name: "Accept proposal" }).click();
     await expect(mockedPage.getByText(/One of these tables is no longer available/)).toBeVisible();
     // Still offered, still not accepted.
-    await expect(mockedPage.getByRole("button", { name: "Accept & pay deposit" })).toBeVisible();
+    await expect(mockedPage.getByRole("button", { name: "Accept proposal" })).toBeVisible();
     expect(mock.heldTableIds()).toEqual([]);
 
     await mockedPage.goto("timeline");

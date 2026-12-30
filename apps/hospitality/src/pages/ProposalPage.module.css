@@ -8,7 +8,7 @@
 
 .column {
   width: 100%;
-  max-width: 40rem;
+  max-width: 64rem;
 }
 
 .cardInset {
@@ -40,4 +40,96 @@
 
 .termValue {
   text-align: end;
+}
+
+/*
+ * Phone and tablet: details, then the decision, then the drawn arrangement.
+ * Wide: details and arrangement on the left, the quote held in view beside them.
+ */
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas:
+    "details"
+    "decision"
+    "plan";
+  gap: var(--rialto-space-lg);
+  align-items: start;
+}
+
+.details {
+  grid-area: details;
+}
+
+.decision {
+  grid-area: decision;
+}
+
+.plan {
+  grid-area: plan;
+}
+
+.due {
+  display: flex;
+  flex-direction: column;
+  gap: var(--rialto-space-xs);
+}
+
+.dueAmount {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (min-width: 1025px) {
+  .layout {
+    grid-template-columns: minmax(0, 1fr) minmax(20rem, 24rem);
+    grid-template-areas:
+      "details decision"
+      "plan decision";
+  }
+
+  .decision {
+    position: sticky;
+    top: var(--rialto-space-lg);
+  }
+}
+
+/* Date, time and seats: the three facts a guest checks first, read at a glance. */
+.facts {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--rialto-space-md);
+  margin: 0;
+}
+
+.fact {
+  display: flex;
+  flex-direction: column;
+  gap: var(--rialto-space-xs);
+}
+
+.factValue {
+  margin: 0;
+  font-family: var(--rialto-font-display);
+  font-size: var(--rialto-text-lg);
+  line-height: var(--rialto-leading-tight);
+  color: var(--rialto-text-primary);
+}
+
+.tables {
+  display: flex;
+  flex-direction: column;
+  gap: var(--rialto-space-xs);
+  overflow-wrap: anywhere;
+}
+
+@media (min-width: 768px) {
+  .facts {
+    grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+  }
+}
+
+.dueLabel {
+  margin: 0;
+  font-weight: var(--rialto-weight-medium);
 }
