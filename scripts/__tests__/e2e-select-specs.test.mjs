@@ -114,6 +114,11 @@ describe("hospitality PR spec selection", () => {
     expect(plan.hospitality.specs).not.toContain("e2e/availability-v2.spec.ts");
   });
 
+  it("runs the deposit cancel-dialog spec for a TimelinePage PR, since it drives that page", () => {
+    const plan = selectSpecsForPaths(["apps/hospitality/src/pages/TimelinePage.tsx"]);
+    expect(plan.hospitality.specs).toContain("e2e/deposit-enabled-config.spec.ts");
+  });
+
   it("selects a 1-shard subset for a floor-plan, chat, guests, menus, or settings PR", () => {
     for (const [changedPath, expectedSpec] of [
       ["apps/hospitality/src/components/floor-plan/FloorCanvas.tsx", "e2e/floor-plan.spec.ts"],

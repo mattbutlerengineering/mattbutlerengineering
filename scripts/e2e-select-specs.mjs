@@ -128,7 +128,7 @@ export const HOSPITALITY_SPEC_REGISTRY = Object.freeze({
   "chat-viewport-fit.spec.ts": { domains: ["chat"], tests: 7 },
   "create-reservation.spec.ts": { domains: ["timeline", "reservations"], tests: 4 },
   "dashboard.spec.ts": { domains: ["briefing-dashboard"], tests: 6 },
-  "deposit-enabled-config.spec.ts": { domains: ["booking-widget"], tests: 2 },
+  "deposit-enabled-config.spec.ts": { domains: ["booking-widget", "timeline"], tests: 2 },
   "error-pages.spec.ts": { domains: ["core", "showcase-errors"], tests: 2 },
   "feedback.spec.ts": { domains: ["showcase-errors"], tests: 3 },
   "floor-plan-chat-proposal.spec.ts": { domains: ["floor-plan", "chat"], tests: 3 },
