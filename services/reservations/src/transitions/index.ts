@@ -127,7 +127,8 @@ export interface ReservationTransitions {
   noShow(
     reservation: Reservation,
     log: DomainLogger,
-    actor?: ReservationEventActor
+    actor?: ReservationEventActor,
+    despiteSeating?: boolean
   ): Promise<RecordNoShowResult>;
   updateByStaff(
     before: Reservation,
@@ -323,8 +324,8 @@ export function createReservationTransitions(
       return result;
     },
 
-    async noShow(reservation, log, actor) {
-      const result = await recordNoShow(reservation, log, deposits, actor);
+    async noShow(reservation, log, actor, despiteSeating) {
+      const result = await recordNoShow(reservation, log, deposits, actor, despiteSeating);
       if (result.success) {
         await settle({ kind: "no-show", reservation: result.reservation }, reservation.venueId);
       }

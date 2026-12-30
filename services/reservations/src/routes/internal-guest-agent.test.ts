@@ -22,6 +22,7 @@ vi.mock("../services/reservation.js", () => ({
   },
 }));
 
+vi.mock("../services/party-came.js", () => ({ partyCame: vi.fn(async () => false) }));
 vi.mock("../services/venue.js", () => ({
   venueService: { list: vi.fn(), getById: vi.fn(), getBySlug: vi.fn(), getPolicyById: vi.fn() },
   venueGroupService: {},
@@ -63,6 +64,7 @@ vi.mock("../services/reservation-modification.js", async () => {
 
 import { resolveVenueId } from "../services/resolve-venue.js";
 import { reservationService } from "../services/reservation.js";
+import { partyCame } from "../services/party-came.js";
 import { venueService } from "../services/venue.js";
 import { guestService } from "../services/guest.js";
 import { holdService } from "../services/hold.js";
@@ -414,6 +416,38 @@ describe("internal guest-agent routes (#13692, #13693)", () => {
     });
     expect(replayed.statusCode).toBe(409);
     expect(replayed.json().code).toBe("CONFIRM_NONCE_REUSED");
+  });
+
+  it("quotes no cancellation fee once the party has sat down (#15086)", async () => {
+    vi.mocked(reservationService.getById).mockResolvedValue({
+      ...baseReservation,
+      startTime: new Date(Date.now() - 60 * 60_000).toISOString(),
+    } as never);
+    vi.mocked(venueService.getPolicyById).mockResolvedValueOnce({
+      freeCancellationHours: 24,
+      lateCancellationFeePercent: 100,
+      noShowFeePercent: 100,
+      currencyCode: "USD",
+    } as never);
+    vi.mocked(depositService.getByReservationId).mockResolvedValueOnce({
+      id: "dep_1",
+      amountCents: 5_000,
+      status: "held",
+    } as never);
+    vi.mocked(partyCame).mockResolvedValueOnce(true);
+
+    const preview = await app.inject({
+      method: "POST",
+      url: "/api/v1/internal/guest-agent/reservations/res_1/preview",
+      headers: authHeaders,
+      payload: { action: "cancel", holdId: "hold_1", sessionId: "sess_1" },
+    });
+
+    expect(preview.json().data.cancellationFee).toMatchObject({
+      feeAmountCents: 0,
+      refundAmountCents: 5_000,
+      depositAction: "refund_full",
+    });
   });
 
   it("previews cancellation fee, enforces allowCancel, and executes cancel/modify with holdId and sessionId", async () => {

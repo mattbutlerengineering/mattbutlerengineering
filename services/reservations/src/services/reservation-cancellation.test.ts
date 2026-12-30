@@ -65,6 +65,8 @@ vi.mock("./reservation-invite.js", () => ({
   revokeInvitesForReservation: vi.fn().mockResolvedValue(1),
 }));
 
+vi.mock("./party-came.js", () => ({ partyCame: vi.fn(async () => false) }));
+
 vi.mock("./venue.js", () => ({
   venueService: {
     getById: vi.fn(),
@@ -73,6 +75,7 @@ vi.mock("./venue.js", () => ({
 }));
 
 import { reservationService } from "./reservation.js";
+import { partyCame } from "./party-came.js";
 import { venueService } from "./venue.js";
 import { revokeInvitesForReservation } from "./reservation-invite.js";
 import type { VenuePolicy } from "./venue.js";
@@ -189,6 +192,48 @@ describe("cancelReservationWithDeposit", () => {
     expect(depositService.forfeit).toHaveBeenCalledWith("dep_1", "cancellation");
     expect(depositService.refund).not.toHaveBeenCalled();
     expect(depositService.refundPartial).not.toHaveBeenCalled();
+  });
+
+  describe("a guest who cancels after sitting down (#15086)", () => {
+    const reservation = makeReservation({
+      startTime: new Date(Date.now() - 60 * 60 * 1000).toISOString(),
+    });
+
+    beforeEach(() => {
+      vi.mocked(partyCame).mockResolvedValueOnce(true);
+      vi.mocked(venueService.getPolicyById).mockResolvedValue(venuePolicy);
+      vi.mocked(reservationService.update).mockResolvedValueOnce({
+        ...reservation,
+        status: "CANCELLED",
+      } as never);
+    });
+
+    it("pays no fee: the held deposit is released", async () => {
+      vi.mocked(depositService.getByReservationId).mockResolvedValueOnce(heldDeposit as never);
+
+      const result = await cancelReservationWithDeposit(reservation, "token123", makeDeps());
+
+      expect(result.success).toBe(true);
+      expect(depositService.refund).toHaveBeenCalledWith("dep_1");
+      expect(depositService.forfeit).not.toHaveBeenCalled();
+    });
+
+    it("gets no money back by itself from a deposit already paid towards the meal", async () => {
+      vi.mocked(depositService.getByReservationId).mockResolvedValueOnce({
+        ...heldDeposit,
+        status: "applied",
+      } as never);
+      vi.mocked(depositService.verifyCaptureCompleted).mockResolvedValueOnce("succeeded");
+      vi.mocked(venueService.getPolicyById).mockResolvedValue({
+        ...venuePolicy,
+        noShowFeePercent: 50,
+      });
+
+      const result = await cancelReservationWithDeposit(reservation, "token123", makeDeps());
+
+      expect(result.success).toBe(true);
+      expect(depositService.refundCaptured).not.toHaveBeenCalled();
+    });
   });
 
   it("replays refundPartial from persisted amounts on retry across the no-show boundary", async () => {

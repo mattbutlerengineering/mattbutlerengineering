@@ -33,9 +33,9 @@ function clearedByMistake(
   );
 }
 
-/** A party that sat down and left came, so it is no no-show. */
-export function canMarkNoShow(reservation: Pick<Reservation, "status" | "leftTableIds">): boolean {
-  return reservation.status === "CONFIRMED" && !reservation.leftTableIds?.length;
+/** A party on record as seated may still be one, so the server asks staff to confirm (#15086). */
+export function canMarkNoShow(reservation: Pick<Reservation, "status">): boolean {
+  return reservation.status === "CONFIRMED";
 }
 
 /**

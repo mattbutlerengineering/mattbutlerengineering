@@ -471,8 +471,13 @@ export class ReservationsClient {
    * (e.g. the deposit was still pending, or was written off as
    * uncollectable) — `patchOne()`'s envelope schema silently strips any key
    * besides `data` (#5719 M2).
+   *
+   * `despiteSeating` goes ahead for a party on record as seated, which is refused without it.
    */
-  async markNoShow(id: string): Promise<{ reservation: Reservation; warning?: string }> {
+  async markNoShow(
+    id: string,
+    despiteSeating = false
+  ): Promise<{ reservation: Reservation; warning?: string }> {
     const envelopeSchema = z.object({
       data: ReservationSchema,
       warning: z.string().optional(),
@@ -480,7 +485,7 @@ export class ReservationsClient {
     });
     const response = await this.client.patch(
       `${RESERVATION_BASE_PATH}/${id}`,
-      { status: "NO_SHOW" },
+      { status: "NO_SHOW", ...(despiteSeating && { despiteSeating }) },
       envelopeSchema
     );
     return { reservation: response.data, ...(response.warning && { warning: response.warning }) };

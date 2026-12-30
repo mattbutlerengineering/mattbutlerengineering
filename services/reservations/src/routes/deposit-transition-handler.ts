@@ -1,5 +1,5 @@
 import type { FastifyRequest } from "fastify";
-import { createProblemDetails, type depositEndpoints, type EndpointRouteGeneric } from "@mbe/types";
+import { createProblemDetails, depositEndpoints, type EndpointRouteGeneric } from "@mbe/types";
 import {
   DepositAlreadyCapturedError,
   DepositConcurrentUpdateError,
@@ -9,6 +9,7 @@ import {
 } from "../services/deposit.js";
 import { depositToWire } from "./deposit-wire.js";
 import { venueScoped } from "./venue-scope.js";
+import { PARTY_WAS_SEATED_DETAIL } from "../services/party-came.js";
 import { staffActor, type ReservationEventActor } from "../services/reservation-events.js";
 import type { StaffRefusalCode } from "../services/booking-refusal.js";
 import type { Deposit } from "../generated/prisma/index.js";
@@ -38,7 +39,7 @@ import type { Deposit } from "../generated/prisma/index.js";
  * service's, unchanged.
  */
 /** The capture/refund/forfeit routes' generic, shared with `./deposits.ts`. */
-export type DepositTransitionRoute = EndpointRouteGeneric<typeof depositEndpoints.capture>;
+export type DepositTransitionRoute = EndpointRouteGeneric<typeof depositEndpoints.refund>;
 
 export function depositTransitionHandler(
   deposits: DepositService,
@@ -46,7 +47,9 @@ export function depositTransitionHandler(
     id: string,
     actor: ReservationEventActor,
     request: FastifyRequest
-  ) => Promise<Deposit>
+  ) => Promise<Deposit>,
+  /** Given by the routes that keep the guest's money: staff confirm it for a party that came. */
+  partyCame?: (reservationId: string) => Promise<boolean>
 ) {
   return venueScoped<DepositTransitionRoute, Deposit>(
     {
@@ -61,7 +64,20 @@ export function depositTransitionHandler(
         notFound: "Deposit not found",
       },
     },
-    async (request, reply) => {
+    async (request, reply, { entity: deposit }) => {
+      if (
+        partyCame &&
+        deposit.reservationId &&
+        !depositEndpoints.capture.query.parse(request.query).despiteSeating &&
+        (await partyCame(deposit.reservationId))
+      ) {
+        const code: StaffRefusalCode = "party-was-seated";
+        return reply.code(409).send(
+          createProblemDetails(409, "Conflict", PARTY_WAS_SEATED_DETAIL, undefined, undefined, {
+            code,
+          })
+        );
+      }
       try {
         const actor = staffActor(request.user?.id, request.actedVia);
         return {

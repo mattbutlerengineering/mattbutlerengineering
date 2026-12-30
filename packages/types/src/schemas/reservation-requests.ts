@@ -210,6 +210,10 @@ export const UpdateReservationBodySchema = z
       .describe("Optional joinable table combination ID (#10483), or null to clear")
       .optional(),
     status: ReservationStatusSchema.describe("New status").optional(),
+    despiteSeating: z
+      .boolean()
+      .describe("Mark NO_SHOW though the party is on record as seated")
+      .optional(),
     notes: z.string().describe("Updated notes").optional(),
     cancellationReason: z
       .string()

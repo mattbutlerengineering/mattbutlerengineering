@@ -19,7 +19,7 @@ export type StaffRefusalCode =
   | "table-changed"
   | "over-pacing"
   | "party-does-not-fit"
-  | "party-already-left"
+  | "party-was-seated"
   | "payment-settling"
   | "guest-exists"
   | "guest-contact-required"

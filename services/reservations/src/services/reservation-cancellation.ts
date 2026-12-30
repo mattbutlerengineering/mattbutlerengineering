@@ -5,6 +5,7 @@ import type { StaffRefusalCode } from "./booking-refusal.js";
 import { reservationService } from "./reservation.js";
 import { SYSTEM_ACTOR, type ReservationEventActor } from "./reservation-events.js";
 import { cancelEventTable } from "./event-table-cancellation.js";
+import { partyCame } from "./party-came.js";
 import { venueService } from "./venue.js";
 import { revokeInvitesForReservation } from "./reservation-invite.js";
 import {
@@ -211,9 +212,10 @@ async function resolveHeldDeposit(
   initiator: CancelInitiator,
   deposits: DepositService
 ): Promise<ResolveDepositOutcome> {
-  if (initiator === "staff") {
+  if (initiator === "staff" || (await partyCame(reservation))) {
     // Staff cancels on the venue's behalf — waive any cancellation fee and
     // refund the deposit in full instead of evaluating guest-facing policy.
+    // A guest who sat down owes no fee for coming either (#15086).
     try {
       await deposits.refund(deposit.id);
     } catch (err) {
@@ -224,7 +226,7 @@ async function resolveHeldDeposit(
           reservation,
           deposit.id,
           logger,
-          "Failed to refund deposit on staff cancellation; aborting cancel to avoid ghost state"
+          "Failed to refund deposit without a fee on cancellation; aborting cancel to avoid ghost state"
         ),
       };
     }
@@ -342,6 +344,9 @@ async function resolveAppliedDeposit(
   if ((deposit.postCaptureRefundCents ?? 0) >= deposit.amountCents) {
     return { ok: true, resolved: null };
   }
+
+  // This money already paid towards a meal the party sat down to: only staff give it back (#15086).
+  if (initiator !== "staff" && (await partyCame(reservation))) return { ok: true, resolved: null };
 
   let refundAmountCents: number;
   if (initiator === "staff") {

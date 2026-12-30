@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { JOB_TYPES } from "../jobs/index.js";
 import { createDepartedPartyCompletion } from "./departed-party-completion.js";
-import { partyHasLeft } from "./party-has-left.js";
+import { partyCame } from "./party-came.js";
 
 interface FakeBooking {
   id: string;
@@ -352,14 +352,14 @@ describe("departed party completion", () => {
   });
 });
 
-describe("partyHasLeft (#14683, #15077)", () => {
+describe("partyCame (#14683, #15077)", () => {
   const cleared = (minutesAgo: number): FakeEvent => ({
     ...sat("t1", null, minutesAgo),
     toStatus: "DIRTY",
   });
   const minutesFromNow = (minutes: number) => new Date(NOW.getTime() + minutes * 60_000);
   const ask = (startTime = minutesFromNow(-90)) =>
-    partyHasLeft({ id: "res-1", venueId: "venue-1", startTime: startTime.toISOString() });
+    partyCame({ id: "res-1", venueId: "venue-1", startTime: startTime.toISOString() }, NOW);
 
   it("is true just after its table was cleared", async () => {
     db.events.push(cleared(2));
@@ -396,13 +396,17 @@ describe("partyHasLeft (#14683, #15077)", () => {
     expect(await ask()).toBe(true);
   });
 
-  it.each([
-    ["it still sits there", () => undefined],
-    ["it never sat down", () => (db.events = [cleared(2)])],
-    ["the clear was before it sat down", () => db.events.push(cleared(85))],
-    ["it was put back", () => db.events.push(cleared(2), sat("t1", "res-1", 1))],
-  ])("is false when %s", async (_case, arrange) => {
-    arrange();
-    expect(await ask()).toBe(false);
+  it("is true while the party still sits there (#15086)", async () => {
+    expect(await ask()).toBe(true);
+    // The booking was moved to a later visit, and nobody cleared the table.
+    expect(await ask(minutesFromNow(91))).toBe(false);
   });
+
+  it.each([["it never sat down", () => (db.events = [cleared(2)])]])(
+    "is false when %s",
+    async (_case, arrange) => {
+      arrange();
+      expect(await ask()).toBe(false);
+    }
+  );
 });

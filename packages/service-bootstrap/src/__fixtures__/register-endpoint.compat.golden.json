@@ -713,11 +713,12 @@
     "method": "POST",
     "url": "/api/v1/deposits/:id/capture",
     "request": {
-      "params": ["id"]
+      "params": ["id"],
+      "querystring": ["despiteSeating"]
     },
     "configAbsent": true,
     "schemaHeadersAbsent": true,
-    "requestSha256": "a4a89ce827b400216d16afe4601c0b6d3fbf29023185bc6afafee032345f5bff",
+    "requestSha256": "d79d49d4aac6eb7fe3954ab1a0251c6da1bda5b483042994bc5c907f8b5cd47d",
     "responseSha256": "e4cbcdfabcc618a88a99c58fcaad5a178e02ea4f2294de1e81a07610223a4c9a"
   },
   "depositEndpoints.refund": {
@@ -735,11 +736,12 @@
     "method": "POST",
     "url": "/api/v1/deposits/:id/forfeit",
     "request": {
-      "params": ["id"]
+      "params": ["id"],
+      "querystring": ["despiteSeating"]
     },
     "configAbsent": true,
     "schemaHeadersAbsent": true,
-    "requestSha256": "a4a89ce827b400216d16afe4601c0b6d3fbf29023185bc6afafee032345f5bff",
+    "requestSha256": "d79d49d4aac6eb7fe3954ab1a0251c6da1bda5b483042994bc5c907f8b5cd47d",
     "responseSha256": "08af4a05a4db39501945fea4cc809e69953cee98452e194bcc9205dd6440aa54"
   },
   "depositEndpoints.retryRefund": {
@@ -1994,6 +1996,7 @@
         "cancellationReason",
         "combinationId",
         "date",
+        "despiteSeating",
         "endTime",
         "notes",
         "occasion",
@@ -2007,7 +2010,7 @@
     },
     "configAbsent": true,
     "schemaHeadersAbsent": true,
-    "requestSha256": "07105f27cf08722f3f4c16acec38d9e921ac23ef8f851168593e341c6a41df68",
+    "requestSha256": "2ccb5e0af4a28daa4ba2675dbe64b6a154f99ca98bf35d862af5756abd7a3d2c",
     "responseSha256": "a5a9f65582ca59dd030d912cbde28450bf7af1542c31432b51c548722ed9cdc6"
   },
   "reservationsEndpoints.cancel": {
