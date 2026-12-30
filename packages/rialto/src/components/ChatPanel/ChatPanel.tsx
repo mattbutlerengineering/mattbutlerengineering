@@ -727,7 +727,13 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
   }, [focusComposer]);
   // Runs after the drawer's own focus trap, so the composer wins over the first suggestion.
   useEffect(() => {
-    if (standalone ? focusOnMount : open) focusComposer();
+    if (standalone) {
+      if (focusOnMount) focusComposer();
+      return;
+    }
+    // The drawer is still off-screen as it slides in, so scrolling to the composer would drag the
+    // page beside a docked panel sideways (#15206).
+    if (open) inputRef.current?.focus({ preventScroll: true });
   }, [standalone, focusOnMount, open, focusComposer]);
 
   // A starter, chip or answer is the next user turn.

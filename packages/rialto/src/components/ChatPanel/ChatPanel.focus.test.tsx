@@ -143,8 +143,13 @@ describe("ChatPanel keyboard focus (#11441)", () => {
     }
     const user = userEvent.setup();
     render(<Host />);
+    const focus = vi.spyOn(HTMLTextAreaElement.prototype, "focus");
     await user.click(button("Open chat"));
     await waitFor(() => expect(composer()).toHaveFocus());
+    // The panel is still off-screen as it slides in: scrolling to the composer would drag the
+    // page beside it sideways (#15206).
+    for (const [options] of focus.mock.calls) expect(options).toEqual({ preventScroll: true });
+    focus.mockRestore();
     await user.keyboard("{Escape}");
     await waitFor(() => expect(button("Open chat")).toHaveFocus());
   });
