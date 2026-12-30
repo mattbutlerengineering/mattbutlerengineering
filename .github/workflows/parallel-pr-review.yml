@@ -44,6 +44,9 @@ jobs:
       - name: Checkout base
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          # Without a ref, checkout takes the pull request's own merge commit. The scripts and agent
+          # config used here must be the reviewed ones; the reviewer reads the change through git.
+          ref: ${{ github.event.pull_request.base.ref }}
           persist-credentials: false
           fetch-depth: 0
 
@@ -111,6 +114,7 @@ jobs:
             You are the independent read-only PR reviewer for PR #${{ github.event.pull_request.number }} (head SHA ${{ steps.decide.outputs.head_sha }}).
             Follow `.claude/agents/reviewer.md` strictly:
             1. Inspect the PR diff (`git diff ${{ github.event.pull_request.base.sha }}...${{ steps.decide.outputs.head_sha }}`) and PR metadata/linked issue (`gh api repos/${{ github.repository }}/pulls/${{ github.event.pull_request.number }}`).
+               The working tree is the base branch. Read a changed file with `git show ${{ steps.decide.outputs.head_sha }}:<path>`.
             2. Start at score 10 and deduct only for concrete, substantiated defects (hallucinations, regressions, security issues, untested escape-class edge cases with a concrete failing input, or missing acceptance criteria). Scores >= 7 pass; <= 6 flag.
             3. Do NOT edit any file inside the repository. Do NOT post PR comments or labels directly.
             4. Write your final verdict JSON to `/tmp/parallel-review-verdict.json` with the exact schema:

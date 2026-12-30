@@ -56,6 +56,10 @@ const METRICS_PREFIX = "metrics/";
  */
 const GITATTRIBUTES = "*.jsonl merge=union\n";
 
+/** Regular JSON files in plain folders. Agents read this checkout, so it holds nothing else. */
+const DATA_FILE = /^(?:\w[\w.-]*\/)*\w[\w.-]*\.jsonl?$/;
+const REGULAR_FILE_MODE = "100644";
+
 const emit = (msg) => process.stdout.write(`${msg}\n`);
 
 /**
@@ -137,10 +141,12 @@ export function pullDataBranch({ root = ROOT, runGit, log = emit }) {
       );
     }
     runGit(["-C", dir, "fetch", "-q", "origin", FETCH_REFSPEC]);
+    assertDataOnly(runGit(["ls-tree", "-r", REMOTE_REF]), REMOTE_REF);
     // Rebase, not reset: a commit left by a failed push must survive the pull.
     runGit(["-C", dir, "rebase", "-q", "-X", "theirs", REMOTE_REF]);
   } else {
     runGit(["fetch", "-q", "origin", FETCH_REFSPEC]);
+    assertDataOnly(runGit(["ls-tree", "-r", REMOTE_REF]), REMOTE_REF);
     // Drop a registration left behind when someone deleted the directory.
     runGit(["worktree", "prune"]);
     // Detached: a branch can be checked out in only one worktree, and local
@@ -149,6 +155,26 @@ export function pullDataBranch({ root = ROOT, runGit, log = emit }) {
     runGit(["worktree", "add", "-q", "--detach", dir, REMOTE_REF]);
   }
   log(`[metrics-data] ${dir} is at ${REMOTE_REF}.`);
+}
+
+/**
+ * Throw when a listing (`ls-tree -r` or `ls-files -s`) holds anything but data (#15032). The branch
+ * takes direct pushes with no review, so a planted instruction or script would reach every session.
+ */
+function assertDataOnly(listing, where) {
+  const bad = listing
+    .split("\n")
+    .filter(Boolean)
+    .map((line) => ({ mode: line.split(" ", 1)[0], file: line.slice(line.indexOf("\t") + 1) }))
+    .filter(
+      ({ mode, file }) =>
+        mode !== REGULAR_FILE_MODE || (file !== ".gitattributes" && !DATA_FILE.test(file))
+    )
+    .map(({ file }) => file);
+  if (bad.length === 0) return;
+  throw new Error(
+    `${where} holds files that are not metric data: ${bad.join(", ")}. Look at who added them, then remove them.`
+  );
 }
 
 /**
@@ -171,6 +197,12 @@ export function pushDataBranch({
 
   if (runGit(["-C", dir, "status", "--porcelain"]).trim() !== "") {
     runGit(["-C", dir, "add", "-A"]);
+    try {
+      assertDataOnly(runGit(["-C", dir, "ls-files", "-s"]), dir);
+    } catch (error) {
+      runGit(["-C", dir, "reset", "-q"]);
+      throw error;
+    }
     commit(runGit, dir, message);
   }
   const ahead = Number(runGit(["-C", dir, "rev-list", "--count", `${REMOTE_REF}..HEAD`]).trim());
@@ -178,6 +210,9 @@ export function pushDataBranch({
     log("[metrics-data] Nothing to push.");
     return { pushed: false, attempts: 0 };
   }
+
+  // Also covers a commit made by hand or left by an earlier failed push.
+  assertDataOnly(runGit(["-C", dir, "ls-tree", "-r", "HEAD"]), dir);
 
   let lastError;
   for (let attempt = 1; attempt <= maxAttempts; attempt++) {
@@ -192,6 +227,7 @@ export function pushDataBranch({
       if (attempt === maxAttempts) break;
       log(`[metrics-data] Push rejected (attempt ${attempt}); rebasing on ${REMOTE_REF}.`);
       runGit(["-C", dir, "fetch", "-q", "origin", FETCH_REFSPEC]);
+      assertDataOnly(runGit(["-C", dir, "ls-tree", "-r", REMOTE_REF]), REMOTE_REF);
       runGit(["-C", dir, "rebase", "-q", "-X", "theirs", REMOTE_REF]);
     }
   }
