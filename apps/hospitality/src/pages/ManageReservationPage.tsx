@@ -21,6 +21,7 @@ import { PageHeader } from "../components/PageHeader.js";
 import { ChangeBookingDialog } from "../components/manage-reservation/ChangeBookingDialog.js";
 import { GroupRecognitionCard } from "../components/manage-reservation/GroupRecognitionCard.js";
 import { NightOfCard } from "../components/manage-reservation/NightOfCard.js";
+import { VenueLocation } from "../components/manage-reservation/VenueLocation.js";
 import { GuestAssistantCard } from "../components/manage-reservation/GuestAssistantCard.js";
 import { PartyInviteCard } from "../components/manage-reservation/PartyInviteCard.js";
 import { TimeUpgradeCard } from "../components/manage-reservation/TimeUpgradeCard.js";
@@ -545,6 +546,9 @@ function ManageReservationPageContent() {
                       </Text>
                     </div>
                   </dl>
+                  {venue?.address && reservation.status !== "CANCELLED" && (
+                    <VenueLocation venueName={venue.name} address={venue.address} />
+                  )}
                   {actions}
                 </Stack>
               </Card>

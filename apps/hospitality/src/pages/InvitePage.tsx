@@ -4,19 +4,14 @@ import { useParams, useSearchParams } from "react-router";
 import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
 import { Alert, Button, Card, EmptyState, Input, Stack, Text } from "@mattbutlerengineering/rialto";
-import {
-  ApiClientError,
-  type InviteData,
-  type InviteRsvp,
-  type ManagedVenueAddress,
-} from "@mbe/api-client";
+import { ApiClientError, type InviteData, type InviteRsvp } from "@mbe/api-client";
 import { usePublicApiClient } from "../hooks/usePublicApiClient.js";
 import { savedReplyFor, saveReply } from "../lib/invite-replies.js";
 import { useDocumentTitle } from "../hooks/useDocumentTitle.js";
 import { PageHeader } from "../components/PageHeader.js";
 import { WidgetLocaleScope, WidgetLocalePicker } from "../components/booking-widget/index.js";
 import { formatLocalTime, formatLongDateWithYear } from "../utils/format.js";
-import { buildDirectionsUrl } from "../utils/directions-url.js";
+import { VenueLocation } from "../components/manage-reservation/VenueLocation.js";
 import { buildReservationIcs, downloadIcsFile } from "../utils/ics.js";
 import { ErrorPage } from "../components/error-page/ErrorPage.js";
 import { isBusyError } from "../components/error-page/is-busy-error.js";
@@ -61,12 +56,6 @@ function buildInviteIcs(invite: InviteData, t: TFunction): string {
     t
   );
   return ics.replace(/;TZID=UTC:/g, ":");
-}
-
-/** "1 Market St, Portland, OR 97201". */
-function addressLine(address: ManagedVenueAddress): string {
-  const { line1, line2, city, region, postalCode } = address;
-  return [line1, line2, city, `${region} ${postalCode}`].filter(Boolean).join(", ");
 }
 
 function EndedState({
@@ -277,22 +266,7 @@ function InvitePageContent() {
             <Text variant="body" color="secondary">
               {t("bookingWidget.guests", { count: data.partySize })}
             </Text>
-            {address && (
-              <>
-                <Text variant="body">{addressLine(address)}</Text>
-                <a
-                  className={styles.directions}
-                  href={buildDirectionsUrl(data.venue.name, address)}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  aria-label={t("manageReservation.nightOf.directionsLabel", {
-                    venue: data.venue.name,
-                  })}
-                >
-                  {t("manageReservation.nightOf.directions")}
-                </a>
-              </>
-            )}
+            {address && <VenueLocation venueName={data.venue.name} address={address} />}
           </Stack>
         </Card>
 

@@ -21,6 +21,7 @@ import { effectiveDepositPolicy } from "../components/booking-widget/effectiveDe
 import { arrivalDate } from "../utils/service-day.js";
 import { useDepositCancellationTerms } from "../components/booking-widget/formatDepositCancellationTerms.js";
 import { PageHeader } from "../components/PageHeader.js";
+import { VenueLocation } from "../components/manage-reservation/VenueLocation.js";
 import { mayLoadLater } from "../components/error-page/load-failure.js";
 import { TryAgainPage } from "../components/error-page/TryAgainPage.js";
 import { useDocumentTitle } from "../hooks/useDocumentTitle.js";
@@ -395,6 +396,9 @@ function PublicBookingCheckoutContent({
               </Text>
             }
           />
+          {venueConfig.profile?.address && (
+            <VenueLocation venueName={venue.name} address={venueConfig.profile.address} />
+          )}
         </header>
 
         <ContentReveal>
