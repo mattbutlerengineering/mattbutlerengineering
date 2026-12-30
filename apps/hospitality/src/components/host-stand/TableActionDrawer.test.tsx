@@ -114,6 +114,29 @@ describe("TableActionDrawer", () => {
     expect(onStatusChange).toHaveBeenCalledWith(dirtyTable, "READY");
   });
 
+  it("shows a busy indicator on Mark ready while updating, like its sibling Mark available", () => {
+    const dirtyTable = { ...baseTable, status: "DIRTY" as const };
+    render(
+      <TableActionDrawer
+        table={dirtyTable}
+        reservation={null}
+        isUpdating={true}
+        formatTime={(iso) => iso.slice(11, 16)}
+        onStatusChange={vi.fn().mockResolvedValue(undefined)}
+        onClose={vi.fn()}
+      />
+    );
+
+    expect(screen.getByRole("button", { name: /mark available/i })).toHaveAttribute(
+      "aria-busy",
+      "true"
+    );
+    expect(screen.getByRole("button", { name: /mark ready/i })).toHaveAttribute(
+      "aria-busy",
+      "true"
+    );
+  });
+
   it("offers Seat walk-in for an AVAILABLE table", () => {
     const availableTable = { ...baseTable, status: "AVAILABLE" as const };
     const onStatusChange = vi.fn().mockResolvedValue(undefined);

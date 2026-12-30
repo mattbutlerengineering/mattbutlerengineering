@@ -665,6 +665,30 @@ describe("agent command", () => {
       expect(exitSpy).not.toHaveBeenCalled();
     });
 
+    it("totals every page of sessions, not only the first", async () => {
+      const session = (id: string) => ({ id, status: "succeeded", costUsd: 1, numTurns: 1 });
+      globalThis.fetch = vi.fn().mockImplementation((url: string) => {
+        const page = Number(new URL(url).searchParams.get("page") ?? "1");
+        const body = {
+          // Page 2 repeats page 1's session, as when one is created mid-read.
+          data: page === 1 ? [session("sess-a")] : [session("sess-a"), session("sess-b")],
+          pagination: { page, limit: 100, total: 2, totalPages: 2, hasNext: page < 2 },
+        };
+        return Promise.resolve({
+          ok: true,
+          status: 200,
+          json: () => Promise.resolve(body),
+        });
+      });
+
+      const { agentCommand } = await import("../commands/agent.js");
+      await agentCommand.parseAsync(["cost", "--summary"], { from: "user" });
+
+      const allOutput = logSpy.mock.calls.map((c: unknown[]) => c[0]).join("\n");
+      expect(allOutput).toContain("2 total");
+      expect(allOutput).toContain("Total cost: $2.0000");
+    });
+
     it("shows per-session breakdown when id is provided", async () => {
       const session = {
         id: "sess-detail",

@@ -1,3 +1,5 @@
+import fs from "node:fs";
+import path from "node:path";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Collapsible } from "./Collapsible";
@@ -130,6 +132,15 @@ describe("Collapsible", () => {
         </Collapsible>
       );
       expect(ref.current).toBeInstanceOf(HTMLDivElement);
+    });
+  });
+
+  describe("focus ring", () => {
+    it("draws the trigger focus ring inset so overflow:hidden cannot clip it", () => {
+      const css = fs.readFileSync(path.join(__dirname, "Collapsible.module.css"), "utf8");
+      expect(css).toMatch(/\.collapsible\s*\{[^}]*overflow:\s*hidden/);
+      const focusRule = css.match(/\.collapsible \.trigger:focus-visible\s*\{([^}]+)\}/)?.[1] ?? "";
+      expect(focusRule).toMatch(/box-shadow:\s*inset/);
     });
   });
 });

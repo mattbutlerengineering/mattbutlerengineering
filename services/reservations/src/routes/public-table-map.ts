@@ -1,5 +1,6 @@
 import type { FastifyPluginAsync } from "fastify";
 import {
+  takesDepositsIn,
   createProblemDetails,
   PublicTableMapQuerySchema,
   publicTableMapQueryJsonSchema,
@@ -183,7 +184,9 @@ export const publicTableMapRoutes: FastifyPluginAsync = async (fastify) => {
             capacity: t.capacity,
             maxCovers: tableMaxCovers(t),
             features: t.features ?? [],
-            upgradeFeeCents: t.upgradeFeeCents ?? null,
+            upgradeFeeCents: takesDepositsIn(venue.currencyCode)
+              ? (t.upgradeFeeCents ?? null)
+              : null,
             minimumSpendCents: t.minimumSpendCents ?? null,
             available: free.has(t.id),
           }));

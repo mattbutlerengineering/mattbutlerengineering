@@ -4,6 +4,7 @@ import {
   DepositAlreadyCapturedError,
   DepositConcurrentUpdateError,
   DepositTransitionError,
+  DepositWrittenOffUncollectableError,
   type DepositService,
 } from "../services/deposit.js";
 import { depositToWire } from "./deposit-wire.js";
@@ -84,6 +85,9 @@ export function depositTransitionHandler(
           return err.from === err.to
             ? refuse(409, "Conflict", "deposit-already-done", err)
             : refuse(422, "Unprocessable Entity", "deposit-not-possible", err);
+        }
+        if (err instanceof DepositWrittenOffUncollectableError) {
+          return refuse(422, "Unprocessable Entity", "deposit-not-possible", err);
         }
         if (err instanceof DepositConcurrentUpdateError) {
           return refuse(409, "Conflict", "deposit-changed", err);

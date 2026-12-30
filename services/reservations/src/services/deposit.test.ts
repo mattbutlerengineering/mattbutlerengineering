@@ -3756,6 +3756,29 @@ describe("SetupIntent card-on-file deposits (#12870)", () => {
     });
   });
 
+  it("writes a saved card off, uncharged, in a currency we do not charge (#15104)", async () => {
+    const heldSetup = makeDeposit({
+      status: "held",
+      currency: "kwd",
+      stripeSetupIntentId: "seti_123",
+      stripePaymentMethodId: "pm_saved_1",
+      stripeCustomerId: "cus_123",
+    });
+    mockDepositDb.findUnique.mockResolvedValue(heldSetup);
+    mockDepositDb.updateMany.mockResolvedValue({ count: 1 });
+
+    await expect(
+      runWithVenueContext("venue-1", () => depositService.forfeit("dep-123", "no_show"))
+    ).rejects.toThrow(DepositWrittenOffUncollectableError);
+
+    expect(mockStripe.chargeOffSession).not.toHaveBeenCalled();
+    expect(mockDepositDb.updateMany).toHaveBeenLastCalledWith(
+      expect.objectContaining({ data: expect.objectContaining({ status: "uncollectable" }) })
+    );
+    mockDepositDb.findUnique.mockReset();
+    mockDepositDb.updateMany.mockReset();
+  });
+
   it("forfeit rolls back to held when off-session charge fails permanently with StripeCardError", async () => {
     const heldSetup = makeDeposit({
       status: "held",

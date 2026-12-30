@@ -200,6 +200,20 @@ describe("Deposit API routes", () => {
       expect(body.data.status).toBe("pending");
     });
 
+    it("records no deposit in a currency we do not charge (#15104)", async () => {
+      mockVenueDb.findUnique.mockResolvedValue({ currencyCode: "KWD" });
+
+      const response = await app.inject({
+        method: "POST",
+        url: DEPOSITS_URL,
+        headers: { authorization: ADMIN_TOKEN },
+        payload: { reservationId: "res-123", amountCents: 5000 },
+      });
+
+      expect(response.statusCode).toBe(400);
+      expect(mockDepositDb.create).not.toHaveBeenCalled();
+    });
+
     it("stores the reservation's venue currency, lowercased, when the body omits it", async () => {
       mockVenueDb.findUnique.mockResolvedValue({ currencyCode: "CAD" });
       mockDepositDb.create.mockResolvedValueOnce(makeDeposit({ currency: "cad" }));

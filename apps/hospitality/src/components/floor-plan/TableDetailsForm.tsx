@@ -2,7 +2,13 @@ import { useState, useEffect, useRef } from "react";
 import { useForm } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 import { Button, Checkbox, Input, Select, Text } from "@mattbutlerengineering/rialto";
-import { TABLE_FEATURES, type Table, type TableFeature, type UpdateTableRequest } from "@mbe/types";
+import {
+  TABLE_FEATURES,
+  type Table,
+  type TableFeature,
+  type UpdateTableRequest,
+  takesDepositsIn,
+} from "@mbe/types";
 import {
   buildTableUpdate,
   parseCurrencyInputToCents,
@@ -239,22 +245,28 @@ export function TableDetailsForm({
       />
 
       <div className={styles.pricingRow}>
-        <Input
-          label={t("floorPlan.editor.upgradeFee", { currency })}
-          type="number"
-          min={0}
-          step={currencyStep}
-          inputMode={decimals === 0 ? "numeric" : "decimal"}
-          placeholder={t("floorPlan.editor.upgradeFeePlaceholder")}
-          disabled={isSubmitting}
-          error={!!errors.upgradeFee}
-          hint={errors.upgradeFee?.message ?? t("floorPlan.editor.upgradeFeeHint")}
-          {...register("upgradeFee", {
-            validate: (value) =>
-              parseCurrencyInputToCents(value, currency) !== "invalid" ||
-              t("floorPlan.editor.pricingInvalid"),
-          })}
-        />
+        {takesDepositsIn(currency) ? (
+          <Input
+            label={t("floorPlan.editor.upgradeFee", { currency })}
+            type="number"
+            min={0}
+            step={currencyStep}
+            inputMode={decimals === 0 ? "numeric" : "decimal"}
+            placeholder={t("floorPlan.editor.upgradeFeePlaceholder")}
+            disabled={isSubmitting}
+            error={!!errors.upgradeFee}
+            hint={errors.upgradeFee?.message ?? t("floorPlan.editor.upgradeFeeHint")}
+            {...register("upgradeFee", {
+              validate: (value) =>
+                parseCurrencyInputToCents(value, currency) !== "invalid" ||
+                t("floorPlan.editor.pricingInvalid"),
+            })}
+          />
+        ) : (
+          <Text variant="caption" color="secondary">
+            {t("floorPlan.editor.upgradeFeeUnsupported", { currency })}
+          </Text>
+        )}
         <Input
           label={t("floorPlan.editor.minimumSpend", { currency })}
           type="number"

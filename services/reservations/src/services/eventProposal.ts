@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from "node:crypto";
-import { tableMaxCovers } from "@mbe/types";
+import { tableMaxCovers, takesDepositsIn } from "@mbe/types";
 import type {
   EventProposalBody,
   EventProposalSent,
@@ -27,7 +27,12 @@ export type SaveProposalResult =
   | { ok: true; proposal: EventProposalSummary }
   | {
       ok: false;
-      reason: "request_not_found" | "invalid_tables" | "deposit_exceeds_total" | "already_accepted";
+      reason:
+        | "request_not_found"
+        | "invalid_tables"
+        | "deposit_exceeds_total"
+        | "deposit_currency_unsupported"
+        | "already_accepted";
     };
 
 export type SendProposalResult =
@@ -128,8 +133,14 @@ export const eventProposalService = {
     body: EventProposalBody
   ): Promise<SaveProposalResult> {
     return inVenueTransaction(prisma, venueId, async (tx) => {
-      const request = await tx.eventRequest.findFirst({ where: { id: requestId, venueId } });
+      const request = await tx.eventRequest.findFirst({
+        where: { id: requestId, venueId },
+        include: { venue: { select: { currencyCode: true } } },
+      });
       if (!request) return { ok: false, reason: "request_not_found" };
+      if (body.depositCents > 0 && !takesDepositsIn(request.venue.currencyCode)) {
+        return { ok: false, reason: "deposit_currency_unsupported" };
+      }
 
       // Lock proposals in id order BEFORE the request row to match declineProposal/finalizeEventAccept
       // and eventRequestService.decline lock ordering, serialising saves against concurrent accepts

@@ -47,6 +47,15 @@ describe("StripeService", () => {
   });
 
   describe("createPaymentIntent", () => {
+    it("never starts a charge in a currency Stripe may read ten times too large (#15104)", async () => {
+      const charge = { amountCents: 2500, currency: "kwd" };
+      await expect(stripeService.createPaymentIntent(charge)).rejects.toThrow(/KWD/);
+      await expect(
+        stripeService.chargeOffSession({ ...charge, customerId: "cus_1", paymentMethodId: "pm_1" })
+      ).rejects.toThrow(/KWD/);
+      expect(mockPaymentIntents.create).not.toHaveBeenCalled();
+    });
+
     it("creates a PaymentIntent with manual capture method", async () => {
       const mockIntent = {
         id: "pi_test_123",
@@ -861,7 +870,7 @@ describe("StripeService", () => {
     expect(mockRefunds.create).not.toHaveBeenCalled();
   });
 
-  it.each(["usd", "jpy", "krw", "kwd"])("sends %s amounts unchanged", async (currency) => {
+  it.each(["usd", "jpy", "krw"])("sends %s amounts unchanged", async (currency) => {
     mockPaymentIntents.create.mockResolvedValueOnce({ id: "pi_1", status: "ok" });
 
     await stripeService.createPaymentIntent({ amountCents: 20000, currency });

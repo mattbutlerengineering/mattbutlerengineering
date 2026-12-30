@@ -40,7 +40,7 @@ const request = {
   locale: "fr-CA",
   startTime: null,
   endTime: null,
-  venue: { name: "Demo Bistro", ianaTimezone: "America/New_York" },
+  venue: { name: "Demo Bistro", ianaTimezone: "America/New_York", currencyCode: "USD" },
 };
 /** 6 PM in New York on the requested date: the assumed evening window is still open. */
 const EVENING_OF = new Date("2027-03-14T22:00:00Z");
@@ -160,6 +160,17 @@ describe("eventProposalService.save", () => {
     expect(
       await eventProposalService.save("v1", "evr-1", { ...body, depositCents: 216_001 })
     ).toEqual({ ok: false, reason: "deposit_exceeds_total" });
+  });
+
+  it("refuses a deposit in a currency we do not charge, not a proposal without one (#15104)", async () => {
+    tx.eventRequest.findFirst.mockResolvedValue({ ...request, venue: { currencyCode: "KWD" } });
+    expect(await eventProposalService.save("v1", "evr-1", { ...body, depositCents: 100 })).toEqual({
+      ok: false,
+      reason: "deposit_currency_unsupported",
+    });
+    expect(
+      await eventProposalService.save("v1", "evr-1", { ...body, depositCents: 0 })
+    ).toMatchObject({ ok: true });
   });
 
   it("refuses any deposit when no price or minimum spend is set", async () => {

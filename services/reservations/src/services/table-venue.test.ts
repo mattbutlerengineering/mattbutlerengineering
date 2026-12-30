@@ -11,7 +11,7 @@ vi.mock("./database.js", async () => {
   });
 });
 
-import { isTableInVenue } from "./table-venue.js";
+import { isTableInVenue, loadTableFitWithPricing } from "./table-venue.js";
 import { prisma } from "./database.js";
 
 describe("isTableInVenue", () => {
@@ -46,5 +46,22 @@ describe("isTableInVenue", () => {
       where: { id: "table-1" },
       select: { venueId: true },
     });
+  });
+});
+
+describe("loadTableFitWithPricing", () => {
+  it.each([
+    ["USD", 2500],
+    ["KWD", null],
+  ])("in %s, a 2500 upgrade fee is charged as %s (#15104)", async (currencyCode, expected) => {
+    vi.mocked(prisma.table.findUnique).mockResolvedValueOnce({
+      capacity: 4,
+      minCovers: 1,
+      maxCovers: null,
+      upgradeFeeCents: 2500,
+      venue: { currencyCode },
+    } as never);
+
+    expect((await loadTableFitWithPricing("table-1"))?.upgradeFeeCents).toBe(expected);
   });
 });

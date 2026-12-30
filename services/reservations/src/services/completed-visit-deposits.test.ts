@@ -21,7 +21,8 @@ vi.mock("./venue-context-store.js", () => ({
   },
 }));
 
-const { DepositConcurrentUpdateError } = await import("./deposit.js");
+const { DepositConcurrentUpdateError, DepositWrittenOffUncollectableError } =
+  await import("./deposit.js");
 const { DepositTransitionError } = await import("./deposit-state-machine.js");
 const { createCompletedVisitDepositSweeper, releaseVisitDeposit, sweepCompletedVisitDeposits } =
   await import("./completed-visit-deposits.js");
@@ -55,6 +56,7 @@ describe("releaseVisitDeposit (#14685)", () => {
   it.each([
     ["another request won the race", new DepositConcurrentUpdateError("dep-1", "refund")],
     ["it is already settled", new DepositTransitionError("refunded", "refunded", [])],
+    ["nothing can be charged (#15104)", new DepositWrittenOffUncollectableError("dep-1")],
   ])("treats a deposit as dealt with when %s", async (_why, error) => {
     const { deposits } = setup();
     deposits.settleVisit.mockRejectedValueOnce(error);
