@@ -204,6 +204,16 @@ const CONTACT_TAKEN_MESSAGES: Readonly<Record<ConfirmSummaryLocale, (owner: stri
     `Aucun client ajouté : ce téléphone ou ce courriel appartient à ${owner}. Essayez-en un autre.`,
 };
 
+/** Follows a saved move past the deposit's card hold, worded as the Timeline does (#15017). */
+const DEPOSIT_MAY_LAPSE_MESSAGES: Readonly<Record<ConfirmSummaryLocale, string>> = {
+  "en-US":
+    "Its deposit may not last to the new date: a card hold lasts about 7 days, so a no-show may not be chargeable by then. If you need a deposit, the guest has to book the new date online.",
+  "es-MX":
+    "Su depósito podría no durar hasta la nueva fecha: la retención en una tarjeta dura unos 7 días, así que quizá para entonces no se pueda cobrar si no se presenta. Si necesitas un depósito, el cliente debe reservar la nueva fecha en línea.",
+  "fr-CA":
+    "Son dépôt pourrait ne pas durer jusqu’à la nouvelle date : une retenue sur carte dure environ 7 jours; d’ici là, une absence pourrait ne plus être facturable. Si vous avez besoin d’un dépôt, le client doit réserver la nouvelle date en ligne.",
+};
+
 export interface FormatConfirmSummaryInput {
   readonly toolName: WriteToolName;
   readonly toolInput: Readonly<Record<string, unknown>>;
@@ -253,6 +263,13 @@ export function formatConfirmSummary({
 
   if (unchanged) {
     return UNCHANGED_MESSAGES[lang];
+  }
+
+  if (
+    toolName === "modify_reservation" &&
+    stringProp(result, "warningCode") === "DEPOSIT_WOULD_EXPIRE"
+  ) {
+    return `${SAVED_MESSAGES[lang][toolName]} ${DEPOSIT_MAY_LAPSE_MESSAGES[lang]}`;
   }
 
   if (toolName === "update_table_status") {

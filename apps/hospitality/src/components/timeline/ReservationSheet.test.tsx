@@ -394,6 +394,59 @@ describe("ReservationSheet", () => {
       expect(screen.queryByText(enUS.crm.card.loadFailedTitle)).not.toBeInTheDocument();
     });
 
+    it("shows profile notes until More opens the guest card that has them (#15025)", () => {
+      mockUseGuest.mockReturnValue({
+        data: { id: "g1", visitCount: 1, tags: [], notes: "Severe shellfish allergy" },
+        isLoading: false,
+        error: null,
+        refetch: vi.fn(),
+      });
+      renderSheet({ reservation: makeReservation({ guestId: "g1" }) });
+      expect(screen.getByText("Severe shellfish allergy")).toBeInTheDocument();
+      fireEvent.click(moreButton());
+      expect(screen.queryByText("Severe shellfish allergy")).not.toBeInTheDocument();
+    });
+
+    it("shows the newest staff note until More opens the guest card that has them all (#15063)", () => {
+      const staffNotes = [
+        { text: "Hates drafts", createdBy: "u1", createdAt: "2026-11-03T18:00:00.000Z" },
+      ];
+      mockUseGuest.mockReturnValue({
+        data: { id: "g1", visitCount: 1, tags: [], notes: null, staffNotes },
+        isLoading: false,
+        error: null,
+        refetch: vi.fn(),
+      });
+      renderSheet({ reservation: makeReservation({ guestId: "g1" }) });
+      expect(screen.getByText("Hates drafts")).toBeInTheDocument();
+      fireEvent.click(moreButton());
+      expect(screen.queryByText("Hates drafts")).not.toBeInTheDocument();
+    });
+
+    it("says why staff booked past a limit (#15072)", () => {
+      renderSheet({ reservation: makeReservation({ overrideReason: "Regular" }) });
+      expect(screen.getByRole("group", { name: "Booked past a limit" })).toHaveTextContent(
+        "Regular"
+      );
+    });
+
+    it("says why a cancelled booking was cancelled (#15028)", () => {
+      renderSheet({
+        reservation: makeReservation({
+          status: "CANCELLED",
+          cancellationReason: "guest_cancelled",
+          cancellationNote: "Flight delayed",
+        }),
+      });
+      expect(screen.getByText("Flight delayed")).toBeInTheDocument();
+    });
+
+    it("says it is checking until the guest profile is there (#15020)", () => {
+      mockUseGuest.mockReturnValue({ data: undefined, isLoading: true, error: null });
+      renderSheet({ reservation: makeReservation({ guestId: "g1" }) });
+      expect(screen.getByText(enUS.crm.card.checkingAllergies)).toBeInTheDocument();
+    });
+
     it("keeps showing a profile it already has when a refresh fails (#14528)", () => {
       mockUseGuest.mockReturnValue({
         data: { id: "g1", visitCount: 1, tags: [], dietaryRestrictions: ["Nut allergy"] },

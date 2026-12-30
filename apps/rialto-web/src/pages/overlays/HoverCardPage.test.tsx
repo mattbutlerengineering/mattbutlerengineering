@@ -1,5 +1,5 @@
 import { afterEach, describe, it, expect, vi } from "vitest";
-import { act, render, screen } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { HoverCardPage } from "./HoverCardPage";
 
@@ -49,7 +49,10 @@ describe("HoverCardPage keyboard", () => {
     });
     expect(screen.getByText("Lap 14 — Sector Breakdown")).toBeInTheDocument();
     await user.keyboard("{Escape}");
-    expect(screen.queryByText("Lap 14 — Sector Breakdown")).not.toBeInTheDocument();
+    // The card leaves the page only once its closing animation ends.
+    await waitFor(() =>
+      expect(screen.queryByText("Lap 14 — Sector Breakdown")).not.toBeInTheDocument()
+    );
     expect(lap).toHaveFocus();
   });
 });

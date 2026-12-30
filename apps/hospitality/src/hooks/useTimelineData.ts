@@ -1,6 +1,10 @@
 import { useMemo } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { ApiClientError } from "@mbe/api-client";
+import {
+  ApiClientError,
+  type ReservationUpdateResult,
+  type TableStatusChange,
+} from "@mbe/api-client";
 import type {
   Reservation,
   Table,
@@ -59,10 +63,13 @@ export interface UseTimelineDataResult {
   refetch: () => Promise<void>;
   seatGuest: (reservation: Reservation) => Promise<Reservation>;
   cancelReservation: (id: string, args: CancelArgs) => Promise<void>;
-  updateReservation: (id: string, data: UpdateReservationRequest) => Promise<Reservation>;
+  updateReservation: (
+    id: string,
+    data: UpdateReservationRequest
+  ) => Promise<ReservationUpdateResult>;
   markNoShow: (id: string) => Promise<{ reservation: Reservation; warning?: string }>;
   createWalkIn: (data: WalkInRequest) => Promise<Reservation>;
-  updateTableStatus: (tableId: string, status: TableStatus) => Promise<void>;
+  updateTableStatus: (tableId: string, status: TableStatus) => Promise<TableStatusChange>;
 }
 
 /* ── Hook ───────────────────────────────────────────── */
@@ -171,8 +178,10 @@ export function useTimelineData({ venueId, date }: UseTimelineDataParams): UseTi
       void queryClient.invalidateQueries({ queryKey: [DEPOSITS_QUERY_KEY] });
     });
 
-  const updateReservation = (id: string, data: UpdateReservationRequest): Promise<Reservation> =>
-    write(() => api.reservations.update(id, data));
+  const updateReservation = (
+    id: string,
+    data: UpdateReservationRequest
+  ): Promise<ReservationUpdateResult> => write(() => api.reservations.updateWithWarning(id, data));
 
   const markNoShow = (id: string): Promise<{ reservation: Reservation; warning?: string }> =>
     write(() => api.reservations.markNoShow(id));
@@ -180,10 +189,8 @@ export function useTimelineData({ venueId, date }: UseTimelineDataParams): UseTi
   const createWalkIn = (data: WalkInRequest): Promise<Reservation> =>
     write(() => api.reservations.walkIn(data));
 
-  const updateTableStatus = (tableId: string, status: TableStatus): Promise<void> =>
-    write(async () => {
-      await api.tables.updateStatus(tableId, status);
-    });
+  const updateTableStatus = (tableId: string, status: TableStatus): Promise<TableStatusChange> =>
+    write(() => api.tables.changeStatus(tableId, status));
 
   return {
     reservations,

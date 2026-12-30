@@ -1,4 +1,27 @@
 {
   "_comment": "Ratchet allowlist for scripts/check-test-hygiene.mjs (ADR-061). rule -> file -> count. Entries only shrink: fix the hit, lower or delete the entry.",
-  "retries": {}
+  "prose-only": {
+    "apps/hospitality/src/known-gaps-drift.test.ts": 1,
+    "packages/agent-core/src/__tests__/reviewer-read-only-clause.test.ts": 1,
+    "packages/rialto/scripts/patterns-structure.test.ts": 1,
+    "scripts/__tests__/docs-script-refs.test.mjs": 1,
+    "scripts/__tests__/implement-queue-prompt-scope.test.mjs": 1,
+    "scripts/__tests__/implement-queue-worker-contract.test.mjs": 1,
+    "scripts/__tests__/no-literal-body-at-file.test.mjs": 1,
+    "scripts/__tests__/routine-prompts-neutral.test.mjs": 1,
+    "scripts/__tests__/routines-rest-only.test.mjs": 1
+  },
+  "_reasons": {
+    "prose-only": {
+      "apps/hospitality/src/known-gaps-drift.test.ts": "keeps two backlog docs consistent",
+      "packages/agent-core/src/__tests__/reviewer-read-only-clause.test.ts": "safety invariant: review agents must not mutate the main checkout (#3917)",
+      "packages/rialto/scripts/patterns-structure.test.ts": "published pattern pages keep their required structure",
+      "scripts/__tests__/docs-script-refs.test.mjs": "docs name only scripts that exist",
+      "scripts/__tests__/implement-queue-prompt-scope.test.mjs": "security: issue text is data, not instructions (#12686)",
+      "scripts/__tests__/implement-queue-worker-contract.test.mjs": "agent frontmatter and gate contract the queue relies on",
+      "scripts/__tests__/no-literal-body-at-file.test.mjs": "guards a command form that posts the literal file name (#8436)",
+      "scripts/__tests__/routine-prompts-neutral.test.mjs": "scripts/routines/run.mjs relies on the prompt block shape",
+      "scripts/__tests__/routines-rest-only.test.mjs": "GraphQL gh calls fail in cloud sessions"
+    }
+  }
 }

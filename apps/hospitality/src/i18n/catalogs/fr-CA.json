@@ -1186,6 +1186,14 @@
   "inviteRsvpChip": {
     "text": "{{in}} sur {{total}} confirmés"
   },
+  "tableClear": {
+    "cleared": "{{table}} : table libérée",
+    "clearedDetail": "Sa réservation sera terminée dans 5 minutes.",
+    "undo": "Annuler",
+    "undone": "{{table}} : le groupe est de retour à la table",
+    "undoFailed": "{{table}} : impossible d’annuler",
+    "undoFailedDetail": "La réservation est peut-être déjà terminée, ou la table est de nouveau occupée."
+  },
   "timeline": {
     "page": {
       "title": "Chronologie",
@@ -1208,6 +1216,11 @@
       "closeDetails": "Fermer les détails de la réservation",
       "loadBanner": "Impossible de charger les réservations de ce soir.",
       "tableStatusBanner": "Le statut de la table n'a pas été modifié."
+    },
+    "depositWouldExpire": {
+      "titleNamed": "Le dépôt de {{name}} pourrait ne pas durer jusqu’au {{date}}",
+      "title": "Le dépôt de cette réservation pourrait ne pas durer jusqu’au {{date}}",
+      "description": "Une retenue sur carte dure environ 7 jours; d’ici là, une absence pourrait ne plus être facturable. Si vous avez besoin d’un dépôt, le client doit réserver la nouvelle date en ligne. Cette réservation garde sa table jusqu’à ce que vous l’annuliez."
     },
     "announce": {
       "seatNotFinishedNamed": "L’installation de {{name}} n’a pas abouti. Vérifiez la réservation et la table.",
@@ -1304,6 +1317,9 @@
       "cancel": "Annuler la réservation",
       "noShow": "Marquer comme absent",
       "occupied": "{{table}} est toujours occupée — libérez-la ou déplacez le groupe.",
+      "cancellation": "Annulation",
+      "override": "Réservation hors limites",
+      "venueClosed": "Établissement fermé",
       "preferredSection": "Section préférée"
     },
     "sheet": {
@@ -1499,7 +1515,8 @@
     "loaded": "Les réservations du {{date}} sont chargées.",
     "updated": "Mis à jour {{when}}",
     "kpi": {
-      "total": "Total",
+      "covers": "Couverts",
+      "total": "Réservations",
       "confirmed": "Confirmées",
       "pending": "En attente",
       "cancelled": "Annulées"
@@ -1510,7 +1527,8 @@
       "PENDING": "En attente",
       "CANCELLED": "Annulées",
       "NO_SHOW": "Absences",
-      "COMPLETED": "Terminées"
+      "COMPLETED": "Terminées",
+      "withCount": "{{label}} · {{count}}"
     },
     "search": {
       "label": "Rechercher par nom, courriel ou téléphone",
@@ -1588,6 +1606,16 @@
       "createdDescription": "{{name}} — {{time}}",
       "cancelledTitle": "Réservation annulée",
       "cancelledDescription": "La réservation de {{name}} pour {{time}} a été annulée"
+    },
+    "group": {
+      "summary": "{{parties}} · {{covers}}",
+      "parties_one": "{{count}} réservation",
+      "parties_many": "{{count}} réservations",
+      "parties_other": "{{count}} réservations",
+      "covers_one": "{{count}} couvert",
+      "covers_many": "{{count}} couverts",
+      "covers_other": "{{count}} couverts",
+      "inactive": "Annulées et absences · {{count}}"
     }
   },
   "newReservation": {
@@ -1682,6 +1710,8 @@
     },
     "card": {
       "specialOccasion": "Occasion spéciale",
+      "profileNotes": "Notes du profil",
+      "checkingAllergies": "Vérification des allergies…",
       "loadFailedTitle": "Profil du client indisponible",
       "loadFailed": "Impossible de charger le profil du client.",
       "allergyAlert": "Alerte allergie",
@@ -1689,6 +1719,8 @@
       "contact": "Coordonnées",
       "occasionHistory": "Historique des occasions",
       "staffNotes": "Notes du personnel",
+      "latestStaffNote": "Note du personnel la plus récente, {{date}} ({{total}} au total)",
+      "staffNoteOn": "Note du personnel, {{date}}",
       "showAll": "Tout afficher ({{count}})",
       "newNote": "Nouvelle note du personnel",
       "notePlaceholder": "Saisissez une note...",
@@ -2097,6 +2129,8 @@
       "authorize": "Autoriser {{amount}}",
       "saveCard": "Enregistrer le mode de paiement",
       "cancel": "Annuler",
+      "depositExists": "Cette réservation a déjà un dépôt. N’annulez pas et ne payez pas de nouveau. Communiquez avec l’établissement.",
+      "depositNotNeeded": "Cette réservation n’a pas besoin de dépôt en ce moment. Rechargez la page pour réserver de nouveau ou communiquez avec l’établissement.",
       "errorTitle": "Le paiement n’a pas abouti",
       "sessionExpired": "Votre session de réservation a expiré. Veuillez recommencer votre réservation.",
       "failed": "Le paiement a échoué"
@@ -5552,9 +5586,10 @@
       "DISMISSED": "Écarté"
     },
     "filter": {
-      "all": "Tous",
+      "all": "En attente",
       "open": "Ouverts",
-      "drafted": "Brouillons"
+      "drafted": "Brouillons",
+      "closed": "Fermés"
     },
     "empty": {
       "heading": "Aucun dossier à récupérer",
@@ -5601,7 +5636,15 @@
         "cancelled": "Annulé"
       }
     },
-    "noComment": "Aucun commentaire"
+    "noComment": "Aucun commentaire",
+    "notes": {
+      "title": "Mots de clients satisfaits",
+      "loadError": "Impossible de charger les mots des clients.",
+      "showAll_one": "Afficher les {{count}} mots",
+      "showAll_many": "Afficher les {{count}} mots",
+      "showAll_other": "Afficher les {{count}} mots",
+      "showFewer": "Afficher moins"
+    }
   },
   "night": {
     "title": "La soirée en chiffres",

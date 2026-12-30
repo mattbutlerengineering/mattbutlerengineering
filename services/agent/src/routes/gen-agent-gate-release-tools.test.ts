@@ -287,7 +287,7 @@ const CASES: readonly Case[] = [
     tool: "modify_reservation",
     input: { reservationId: "r1", partySize: 3 },
     arrange: (api) => api.reservations!.get!.mockResolvedValue({ id: "r1", venueId: "other" }),
-    writes: (api) => [api.reservations!.update!],
+    writes: (api) => [api.reservations!.updateWithWarning!],
   },
 ];
 
@@ -465,9 +465,9 @@ const SENT: readonly SentCase[] = [
     input: { reservationId: "r1", partySize: 3 },
     arrange: (api, fail) => {
       api.reservations!.get!.mockResolvedValue(BOOKED);
-      api.reservations!.update!.mockRejectedValue(fail);
+      api.reservations!.updateWithWarning!.mockRejectedValue(fail);
     },
-    write: (api) => api.reservations!.update!,
+    write: (api) => api.reservations!.updateWithWarning!,
   },
   {
     tool: "cancel_reservation",

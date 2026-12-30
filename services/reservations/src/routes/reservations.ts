@@ -8,7 +8,10 @@ import { parsePaginationQuery, buildPaginatedResponse } from "@mbe/database";
 import { ReservationTransitionError } from "../services/reservation.js";
 import { staffActor, type ReservationEventActor } from "../services/reservation-events.js";
 import type { DomainServices } from "../services/domain-services.js";
-import { isPartySizeDepositBlocked } from "../services/reservation-modification.js";
+import {
+  isPartySizeDepositBlocked,
+  moveOutlivesDeposit,
+} from "../services/reservation-modification.js";
 import { sendBookingRefusal } from "./booking-refusal.js";
 import { resolveGuestLink, linkOrCreateGuest } from "../services/guest-link.js";
 import { generateManageToken } from "../services/manage-token.js";
@@ -448,7 +451,26 @@ export const reservationRoutes: FastifyPluginAsync = async (fastify) => {
 
           if (!result.success) return sendBookingRefusal(reply, result.refusal);
 
-          return { data: result.reservation };
+          const depositLapses = await moveOutlivesDeposit(
+            reservation,
+            new Date(result.reservation.startTime),
+            fastify.services.depositService
+          ).catch((err: unknown) => {
+            // The move is saved; answering with an error would say it was not.
+            request.log.error(
+              { err, reservationId: reservation.id },
+              "Deposit expiry check failed"
+            );
+            return false;
+          });
+
+          return {
+            data: result.reservation,
+            ...(depositLapses && {
+              warning: "The deposit's card hold may run out before the new date.",
+              warningCode: "DEPOSIT_WOULD_EXPIRE" as const,
+            }),
+          };
         } catch (err) {
           if (err instanceof ReservationTransitionError) {
             return reply.code(409).send(createProblemDetails(409, "Conflict", err.message));

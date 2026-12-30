@@ -13,6 +13,8 @@ Decision rule from `#13282`: `ADOPT` only if `qmd` pass rate is **not lower** an
 - **Total API cost (USD):** `$0.8672` → `$1.1764` (**`+$0.3092` / `+35.7%` more expensive**; `qmd` won **12/30** pairs)
 - **Total wall time:** `210.9 s` → `516.2 s` (**`+144.8%` slower**, `2.45×`; `qmd` won **6/30** pairs)
 
+> The harness and its tests were removed in #15039 once the evaluation closed. See git history.
+
 ## Current State
 
 | Item                          | Value                                                                                                                                                                                          |
@@ -23,11 +25,11 @@ Decision rule from `#13282`: `ADOPT` only if `qmd` pass rate is **not lower** an
 | Living spec pilot (`#13283`)  | `docs/spec/hospitality/availability.md` (1 page)                                                                                                                                               |
 | Control arm tools             | `ripgrep 14.1.1` (`rg`) + `CI=1 python3 tools/factory/trace.py --root . <key>` + `Read`                                                                                                        |
 | Treatment arm tool            | `@tobilu/qmd@2.9.0` installed disposably in `/tmp/qmd-ablation-13282/tool` (removed after run; zero repo dependencies added)                                                                   |
-| Harness & unit tests          | [`scripts/ablate-qmd.mjs`](../../scripts/ablate-qmd.mjs) + [`scripts/__tests__/ablate-qmd.test.mjs`](../../scripts/__tests__/ablate-qmd.test.mjs) (14/14 passing)                              |
+| Harness & unit tests          | `scripts/ablate-qmd.mjs` + `scripts/__tests__/ablate-qmd.test.mjs` (14/14 passing)                                                                                                             |
 
 ## Method
 
-- **Pre-registered tasks:** 10 lookup questions over `docs/` (`TASKS` in [`scripts/ablate-qmd.mjs`](../../scripts/ablate-qmd.mjs)) were written and committed to the harness **before** running either arm. Every task is answerable strictly from `docs/` in both arms (no git-only history facts that `qmd` cannot see, and none copied verbatim in `CLAUDE.md`/`AGENTS.md`). Unit tests verify every `expectedDocs` path exists on disk.
+- **Pre-registered tasks:** 10 lookup questions over `docs/` (`TASKS` in `scripts/ablate-qmd.mjs`) were written and committed to the harness **before** running either arm. Every task is answerable strictly from `docs/` in both arms (no git-only history facts that `qmd` cannot see, and none copied verbatim in `CLAUDE.md`/`AGENTS.md`). Unit tests verify every `expectedDocs` path exists on disk.
 - **Model & isolation:** `claude-sonnet-5-6` (`--model sonnet`, Claude Code `2.1.358`) invoked headless with `--safe-mode --strict-mcp-config --output-format stream-json --verbose --max-turns 12 --no-session-persistence --permission-mode bypassPermissions --tools "Read,Bash"`. Both arms received equally short, strict system prompts restricting tool access to their own lookup surface.
 - **Parity:** CLI-vs-CLI (`rg` + `trace.py` vs `qmd` CLI) with zero MCP server schema overhead charged to either arm.
 - **Token accounting:** Matches [`scripts/analyze-session-tokens.mjs`](../../scripts/analyze-session-tokens.mjs): `totalTokens = input_tokens + output_tokens + cache_creation_input_tokens + cache_read_input_tokens`; `nonCacheTokens = input_tokens + output_tokens`.

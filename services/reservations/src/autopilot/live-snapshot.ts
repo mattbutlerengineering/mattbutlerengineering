@@ -30,6 +30,8 @@ export interface LiveReservation {
   startTime: Instant;
   endTime: Instant;
   guestName: string | null;
+  /** The party sat down and has left, though the booking is not completed yet (#14683). */
+  hasLeft?: boolean;
 }
 
 /** The fields of a waitlist row the snapshot reads (a subset of `WaitlistEntry`). */
@@ -83,7 +85,7 @@ function phaseOf(
   if (toMs(r.startTime) <= nowMs && tableIds.some((id) => byId.get(id)?.status === "OCCUPIED")) {
     return "seated";
   }
-  if (toMs(r.endTime) <= nowMs) return "done";
+  if (r.hasLeft || toMs(r.endTime) <= nowMs) return "done";
   return arrived.has(r.id) ? "arrived" : "booked";
 }
 

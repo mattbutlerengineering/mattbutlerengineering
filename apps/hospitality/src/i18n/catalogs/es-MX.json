@@ -1186,6 +1186,14 @@
   "inviteRsvpChip": {
     "text": "{{in}} de {{total}} confirmados"
   },
+  "tableClear": {
+    "cleared": "{{table}}: mesa desocupada",
+    "clearedDetail": "Su reservación se completa en 5 minutos.",
+    "undo": "Deshacer",
+    "undone": "{{table}}: el grupo está de vuelta en la mesa",
+    "undoFailed": "{{table}}: no se pudo deshacer",
+    "undoFailedDetail": "Es posible que la reservación ya se haya completado o que la mesa esté en uso de nuevo."
+  },
   "timeline": {
     "page": {
       "title": "Cronograma",
@@ -1208,6 +1216,11 @@
       "closeDetails": "Cerrar detalles de la reservación",
       "loadBanner": "No se pudieron cargar las reservaciones de esta noche.",
       "tableStatusBanner": "No se cambió el estado de la mesa."
+    },
+    "depositWouldExpire": {
+      "titleNamed": "El depósito de {{name}} podría no durar hasta el {{date}}",
+      "title": "El depósito de esta reservación podría no durar hasta el {{date}}",
+      "description": "La retención en una tarjeta dura unos 7 días, así que quizá para entonces no se pueda cobrar si no se presenta. Si necesitas un depósito, el cliente debe reservar la nueva fecha en línea. Esta reservación conserva su mesa hasta que la canceles."
     },
     "announce": {
       "seatNotFinishedNamed": "No se terminó de sentar a {{name}}. Revisa la reservación y la mesa.",
@@ -1304,6 +1317,9 @@
       "cancel": "Cancelar reservación",
       "noShow": "Marcar inasistencia",
       "occupied": "{{table}} sigue ocupada: libérala o cambia de mesa al grupo.",
+      "cancellation": "Cancelación",
+      "override": "Reservación fuera de los límites",
+      "venueClosed": "Local cerrado",
       "preferredSection": "Sección preferida"
     },
     "sheet": {
@@ -1499,7 +1515,8 @@
     "loaded": "Se cargaron las reservas del {{date}}.",
     "updated": "Actualizado {{when}}",
     "kpi": {
-      "total": "Total",
+      "covers": "Comensales",
+      "total": "Reservaciones",
       "confirmed": "Confirmadas",
       "pending": "Pendientes",
       "cancelled": "Canceladas"
@@ -1510,7 +1527,8 @@
       "PENDING": "Pendientes",
       "CANCELLED": "Canceladas",
       "NO_SHOW": "No se presentaron",
-      "COMPLETED": "Completadas"
+      "COMPLETED": "Completadas",
+      "withCount": "{{label}} · {{count}}"
     },
     "search": {
       "label": "Buscar por nombre, correo o teléfono",
@@ -1588,6 +1606,16 @@
       "createdDescription": "{{name}} — {{time}}",
       "cancelledTitle": "Reservación cancelada",
       "cancelledDescription": "Se canceló la reservación de {{name}} para {{time}}"
+    },
+    "group": {
+      "summary": "{{parties}} · {{covers}}",
+      "parties_one": "{{count}} reservación",
+      "parties_many": "{{count}} reservaciones",
+      "parties_other": "{{count}} reservaciones",
+      "covers_one": "{{count}} comensal",
+      "covers_many": "{{count}} comensales",
+      "covers_other": "{{count}} comensales",
+      "inactive": "Canceladas y no presentadas · {{count}}"
     }
   },
   "newReservation": {
@@ -1682,6 +1710,8 @@
     },
     "card": {
       "specialOccasion": "Ocasión especial",
+      "profileNotes": "Notas del perfil",
+      "checkingAllergies": "Revisando alergias…",
       "loadFailedTitle": "Perfil del cliente no disponible",
       "loadFailed": "No se pudo cargar el perfil del cliente.",
       "allergyAlert": "Alerta de alergia",
@@ -1689,6 +1719,8 @@
       "contact": "Contacto",
       "occasionHistory": "Historial de ocasiones",
       "staffNotes": "Notas del personal",
+      "latestStaffNote": "Nota más reciente del personal, {{date}} ({{total}} en total)",
+      "staffNoteOn": "Nota del personal, {{date}}",
       "showAll": "Mostrar todas ({{count}})",
       "newNote": "Nueva nota del personal",
       "notePlaceholder": "Escribe una nota...",
@@ -2097,6 +2129,8 @@
       "authorize": "Autorizar {{amount}}",
       "saveCard": "Guardar método de pago",
       "cancel": "Cancelar",
+      "depositExists": "Esta reserva ya tiene un depósito. No la canceles ni vuelvas a pagar. Comunícate con el restaurante.",
+      "depositNotNeeded": "Esta reserva no necesita un depósito en este momento. Recarga la página para reservar de nuevo o comunícate con el restaurante.",
       "errorTitle": "No se pudo procesar el pago",
       "sessionExpired": "Tu sesión de reserva expiró. Vuelve a iniciar tu reserva.",
       "failed": "El pago no se pudo procesar"
@@ -5552,9 +5586,10 @@
       "DISMISSED": "Descartado"
     },
     "filter": {
-      "all": "Todos",
+      "all": "Pendientes",
       "open": "Abiertos",
-      "drafted": "Con borrador"
+      "drafted": "Con borrador",
+      "closed": "Cerrados"
     },
     "empty": {
       "heading": "Ningún caso necesita recuperación",
@@ -5601,7 +5636,15 @@
         "cancelled": "Cancelado"
       }
     },
-    "noComment": "Sin comentario"
+    "noComment": "Sin comentario",
+    "notes": {
+      "title": "Notas de invitados contentos",
+      "loadError": "No se pudieron cargar las notas de los invitados.",
+      "showAll_one": "Ver las {{count}} notas",
+      "showAll_many": "Ver las {{count}} notas",
+      "showAll_other": "Ver las {{count}} notas",
+      "showFewer": "Ver menos"
+    }
   },
   "night": {
     "title": "La noche en números",

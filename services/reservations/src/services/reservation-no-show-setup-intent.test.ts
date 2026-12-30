@@ -54,6 +54,7 @@ vi.mock("./database.js", async () => {
     prisma: {
       deposit: mockDepositDb,
       reservationEvent: { create: vi.fn() },
+      tableEvent: { findMany: vi.fn(async () => []) },
     },
   });
 });
