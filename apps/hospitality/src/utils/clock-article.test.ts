@@ -16,13 +16,10 @@ import { clockHour, clockHourOfInstant } from "./clock-hour.js";
 const SENTENCES = [
   ["availability.drawer.layer.closesAt", "a"],
   ["availability.drawer.removal.opensAt", "a"],
-  ["availability.drawer.removal.closesLater", "a"],
-  ["availability.drawer.removal.closesEarlier", "a"],
   ["availability.drawer.removal.lastSeating", "a"],
   ["availability.quickSetup.lastSeatingHint", "a"],
   ["availability.editor.overnight", "a"],
   ["availability.editor.overnightNextDay", "a"],
-  ["availability.editor.conflict.theirs", "a"],
   ["availability.paused.waiting", "desde"],
   ["availability.paused.waitingNoneToday", "desde"],
   ["availability.tonight.toast.closed", "a"],
