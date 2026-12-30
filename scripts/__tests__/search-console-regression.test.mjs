@@ -42,7 +42,7 @@ function rowForWeeks({
 describe("evaluateSearchConsoleRegression", () => {
   it("compares consecutive seven-day windows and flags material clicks and impression drops", () => {
     const result = evaluateSearchConsoleRegression([
-      rowForWeeks({ currentClicks: 10, currentImpressions: 60 }),
+      rowForWeeks({ baselineClicks: 70, currentClicks: 35, currentImpressions: 60 }),
     ]);
 
     expect(result.status).toBe("evaluated");
@@ -75,6 +75,20 @@ describe("evaluateSearchConsoleRegression", () => {
       reason: "baseline_below_minimum_volume",
       regressions: [],
     });
+  });
+
+  // 22 to 14 is 36% down, and an ordinary week at this volume (#15269).
+  it("reports a small site's drop only when it is too large to be chance", () => {
+    const weeks = (previous, current) => {
+      const row = rowForWeeks({ baselineClicks: 0, currentClicks: 0 });
+      row.daily = row.daily.map((day) => ({ ...day, impressions: 0 }));
+      row.daily[0].impressions = previous;
+      row.daily[7].impressions = current;
+      return evaluateSearchConsoleRegression([row]).regressions.map((r) => r.metric);
+    };
+    expect(weeks(22, 14)).toEqual([]);
+    expect(weeks(22, 0)).toEqual(["impressions"]);
+    expect(weeks(200, 130)).toEqual(["impressions"]);
   });
 
   it("does not report a regression when the measured change stays under threshold", () => {
