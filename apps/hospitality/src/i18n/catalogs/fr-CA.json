@@ -1385,6 +1385,9 @@
       "body": "Marquer <guest/> comme absent ne peut pas être annulé. Si un dépôt est au dossier, la politique de frais d'absence de l'établissement s'applique : il peut être perçu en partie ou en totalité, ou remboursé si aucun frais ne s'applique.",
       "failed": "La réservation n'a pas été marquée comme une absence.",
       "keep": "Garder la réservation",
+      "confirmNeverSat": "Jamais placé, marquer absent",
+      "seatedTitle": "Êtes-vous sûr?",
+      "seated": "L'historique des tables indique que ce groupe a été placé. Marquez-le comme absent seulement si la mauvaise réservation a été placée.",
       "confirm": "Marquer comme absent",
       "marking": "Marquage…"
     },
@@ -1478,7 +1481,7 @@
     "table-not-free": "Cette table n’est pas libre. Choisissez une autre table ou libérez celle-ci d’abord.",
     "party-does-not-fit": "Cette table n’a pas la bonne taille pour le groupe. Choisissez une autre table ou changez la taille du groupe.",
     "booking-busy": "Cette réservation est en cours de mise à jour. Réessayez dans un instant.",
-    "party-already-left": "Ce groupe a été placé puis est parti; il ne peut pas être marqué comme absent. Laissez la réservation telle quelle.",
+    "party-was-seated": "Ce groupe est inscrit comme placé. Confirmez que vous voulez continuer.",
     "payment-settling": "Le dépôt est encore en cours de traitement. Réessayez dans quelques minutes.",
     "event-table-not-active": "Une de ces tables n’est plus en service. Retirez-la de la proposition et réessayez.",
     "event-deposit-over-total": "Le dépôt ne peut pas dépasser le prix total. Réduisez le dépôt ou augmentez le total.",

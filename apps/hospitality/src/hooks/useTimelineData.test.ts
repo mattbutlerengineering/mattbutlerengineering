@@ -447,10 +447,10 @@ describe("useTimelineData", () => {
 
       let returnValue: { reservation: Reservation; warning?: string } | undefined;
       await act(async () => {
-        returnValue = await result.current.markNoShow("r1");
+        returnValue = await result.current.markNoShow("r1", true);
       });
 
-      expect(mockReservationsMarkNoShow).toHaveBeenCalledWith("r1");
+      expect(mockReservationsMarkNoShow).toHaveBeenCalledWith("r1", true);
       expect(returnValue?.reservation.status).toBe("NO_SHOW");
       expect(returnValue?.warning).toMatch(/pending/i);
     });

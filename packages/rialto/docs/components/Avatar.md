@@ -19,6 +19,7 @@ Image, initials, and a generic person icon, in that order of preference. A `src`
 - When showing an image, the native `<img>` carries `alt` from `alt`, else `name`. When showing initials or the fallback icon, that element carries `role="img"` and `aria-label` from `alt`, else `name` (an unlabeled fallback icon stays `aria-hidden`). The outer wrapper carries no roleless `aria-label`, and any status LED stays a sibling `role="img"`.
 - The status LED has `role="img"` and its label is the status word, so `online` is announced.
 - The status is also shown by a colour dot; the word is the non-colour cue for screen readers only. Sighted users rely on colour, so say the state in text nearby when it matters.
+- `AvatarGroup` wraps the stack in `role="group"` named by the member names (or `aria-label` when the caller passes one). DOM order matches the visual left-to-right order.
 - Not interactive: no focus stop or keyboard map. Wrap it in a button or link when it should be clickable.
 - Reduced motion: the `splitflap` image swap snaps straight to the new image.
 - Touch target and announcements: none; `splitflap` flaps are `aria-hidden`.

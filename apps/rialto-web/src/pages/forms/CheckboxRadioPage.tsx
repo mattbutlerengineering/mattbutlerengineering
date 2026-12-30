@@ -26,6 +26,8 @@ export function CheckboxRadioPage() {
   const [pitStrategy, setPitStrategy] = useState("one");
   const [tyreCompound, setTyreCompound] = useState("medium");
   const [playgroundChecked, setPlaygroundChecked] = useState(false);
+  const [playgroundAbs, setPlaygroundAbs] = useState(true);
+  const [playgroundDrs, setPlaygroundDrs] = useState(false);
   const [playgroundRadio, setPlaygroundRadio] = useState("a");
 
   const allChecked = checkA && checkB && checkC;
@@ -180,8 +182,8 @@ export function CheckboxRadioPage() {
                   checked={playgroundChecked}
                   onCheckedChange={setPlaygroundChecked}
                 />
-                <Checkbox label="ABS" checked={true} onCheckedChange={() => {}} />
-                <Checkbox label="DRS" checked={false} onCheckedChange={() => {}} />
+                <Checkbox label="ABS" checked={playgroundAbs} onCheckedChange={setPlaygroundAbs} />
+                <Checkbox label="DRS" checked={playgroundDrs} onCheckedChange={setPlaygroundDrs} />
               </Stack>
               <RadioGroup
                 label="Brake balance"

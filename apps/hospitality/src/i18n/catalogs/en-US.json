@@ -1353,6 +1353,9 @@
       "body": "Marking <guest/> as a no-show cannot be undone. If a deposit is on file, the venue's no-show fee policy applies — this may capture some or all of it, or refund it if no fee applies.",
       "failed": "Reservation not marked as no-show.",
       "keep": "Keep Reservation",
+      "confirmNeverSat": "They Never Sat, Mark No-Show",
+      "seatedTitle": "Are you sure?",
+      "seated": "The table history shows this party sat down. Mark them as a no-show only if the wrong booking was seated.",
       "confirm": "Mark No-Show",
       "marking": "Marking…"
     },
@@ -1445,7 +1448,7 @@
     "table-not-free": "This table is not free. Pick another table, or clear this one first.",
     "party-does-not-fit": "This table is not the right size for the party. Pick another table or change the party size.",
     "booking-busy": "This booking is being updated right now. Try again in a moment.",
-    "party-already-left": "This party was seated and has left, so it can't be marked as a no-show. Leave the booking as it is.",
+    "party-was-seated": "This party is on record as seated. Confirm that you want to go ahead.",
     "payment-settling": "The deposit is still being processed. Try again in a few minutes.",
     "event-table-not-active": "One of these tables is no longer in use. Take it off the proposal and try again.",
     "event-deposit-over-total": "The deposit can't be more than the total price. Lower the deposit or raise the total.",

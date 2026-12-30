@@ -66,8 +66,8 @@ describe("a party that has left (#14683)", () => {
     expect(canSeat(left, makeTable({ id: "t2", status: "DIRTY" }))).toBe(false);
   });
 
-  it("is no no-show, unlike one that never came", () => {
-    expect(canMarkNoShow(left)).toBe(false);
+  it("can still be a no-show: the wrong booking may have been seated (#15086)", () => {
+    expect(canMarkNoShow(left)).toBe(true);
     expect(canMarkNoShow(makeReservation("CONFIRMED"))).toBe(true);
     expect(canMarkNoShow(makeReservation("PENDING"))).toBe(false);
   });

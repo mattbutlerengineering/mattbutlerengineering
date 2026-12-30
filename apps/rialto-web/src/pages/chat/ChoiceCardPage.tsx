@@ -56,7 +56,8 @@ const ANTI_PATTERNS: readonly DoDontItem[] = [
 ];
 
 export function ChoiceCardPage() {
-  const [sent, setSent] = useState<string | null>(null);
+  const [singleSent, setSingleSent] = useState<string | null>(null);
+  const [multiSent, setMultiSent] = useState<string | null>(null);
   return (
     <ComponentPageLayout
       name="Choice Card"
@@ -68,12 +69,12 @@ export function ChoiceCardPage() {
             prompt="Which service is this for?"
             options={SERVICES}
             allowOther
-            onAnswer={(answer) => setSent(answer.text)}
-            onSkip={() => setSent("Skip")}
+            onAnswer={(answer) => setSingleSent(answer.text)}
+            onSkip={() => setSingleSent("Skip")}
           />
         </div>
         <Text variant="body" color="secondary" role="status">
-          {sent ? `Sent: ${sent}` : "Answer or skip to send."}
+          {singleSent ? `Sent: ${singleSent}` : "Answer or skip to send."}
         </Text>
       </Section>
 
@@ -83,10 +84,13 @@ export function ChoiceCardPage() {
             prompt="Where can we seat them?"
             options={AREAS}
             multi
-            onAnswer={(answer) => setSent(answer.text)}
-            onSkip={() => setSent("Skip")}
+            onAnswer={(answer) => setMultiSent(answer.text)}
+            onSkip={() => setMultiSent("Skip")}
           />
         </div>
+        <Text variant="body" color="secondary" role="status">
+          {multiSent ? `Sent: ${multiSent}` : "Answer or skip to send."}
+        </Text>
       </Section>
 
       <Section title="Stream event">

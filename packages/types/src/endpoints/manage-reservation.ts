@@ -57,6 +57,8 @@ export const ManagedDepositViewSchema = z.object({
 export const ManageReservationLookupSchema = z.object({
   reservation: ManagedReservationViewSchema,
   deposit: ManagedDepositViewSchema.nullable().optional(),
+  /** The party is on record as seated, so cancelling costs no fee (#15086). */
+  partyCame: z.boolean().optional(),
   venue: z
     .object({
       id: z.string(),

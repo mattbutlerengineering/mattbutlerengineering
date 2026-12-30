@@ -384,12 +384,14 @@ export const reservationRoutes: FastifyPluginAsync = async (fastify) => {
             );
         }
 
-        if (request.body.status === "NO_SHOW") {
+        const { status, despiteSeating } = request.body;
+        if (status === "NO_SHOW") {
           try {
             const result = await fastify.transitions.noShow(
               reservation,
               request.log,
-              isVenueMember ? requestActor(request) : undefined
+              isVenueMember ? requestActor(request) : undefined,
+              despiteSeating
             );
 
             if (!result.success) {

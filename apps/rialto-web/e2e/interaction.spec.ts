@@ -277,6 +277,67 @@ test("Checkbox page — checking a checkbox toggles its state", async ({ page })
   expect(isNowChecked).toBe(!wasChecked);
 });
 
+test("Checkbox page — Session Configuration ABS and DRS toggle", async ({ page }) => {
+  await page.goto("components/checkbox-radio");
+  await page.waitForLoadState("networkidle");
+
+  const usage = page
+    .getByRole("heading", { name: "Usage Example" })
+    .locator("xpath=ancestor::div[1]");
+  const abs = usage.getByRole("checkbox", { name: "ABS", exact: true });
+  const drs = usage.getByRole("checkbox", { name: "DRS", exact: true });
+  const traction = usage.getByRole("checkbox", { name: "Traction control" });
+
+  await expect(abs).toBeChecked();
+  await expect(drs).not.toBeChecked();
+  await expect(abs).toBeEnabled();
+  await expect(drs).toBeEnabled();
+
+  const absId = await abs.getAttribute("id");
+  const drsId = await drs.getAttribute("id");
+  await page.locator(`label[for="${absId}"]`).click();
+  await expect(abs).not.toBeChecked();
+  await page.locator(`label[for="${drsId}"]`).click();
+  await expect(drs).toBeChecked();
+
+  await abs.focus();
+  await page.keyboard.press("Space");
+  await expect(abs).toBeChecked();
+  await drs.focus();
+  await page.keyboard.press("Space");
+  await expect(drs).not.toBeChecked();
+
+  const tractionWasChecked = await traction.isChecked();
+  const tractionId = await traction.getAttribute("id");
+  await page.locator(`label[for="${tractionId}"]`).click();
+  expect(await traction.isChecked()).toBe(!tractionWasChecked);
+});
+
+test("Pagination page — Usage Example does not change Small Range", async ({ page }) => {
+  await page.goto("components/pagination");
+  await page.waitForLoadState("networkidle");
+
+  const small = page.getByRole("navigation", { name: "Small range pagination" });
+  const usage = page.getByRole("navigation", { name: "Usage example pagination" });
+  const large = page.getByRole("navigation", { name: "Large range with ellipsis pagination" });
+  const veryLarge = page.getByRole("navigation", { name: "Very large range pagination" });
+
+  await expect(small.getByRole("status")).toHaveText("Page 1 of 5");
+  await expect(usage.getByRole("status")).toHaveText("Page 1 of 15");
+
+  await usage.getByRole("button", { name: "Page 15" }).click();
+
+  await expect(usage.getByRole("status")).toHaveText("Page 15 of 15");
+  await expect(small.getByRole("status")).toHaveText("Page 1 of 5");
+  await expect(small.getByRole("button", { name: "Page 1" })).toHaveAttribute(
+    "aria-current",
+    "page"
+  );
+  await expect(small.getByRole("button", { name: "Next page" })).toBeEnabled();
+  await expect(large.getByRole("status")).toHaveText("Page 7 of 20");
+  await expect(veryLarge.getByRole("status")).toHaveText("Page 50 of 100");
+});
+
 test("TapeChart page — overlapping bars are both clickable (no occlusion)", async ({ page }) => {
   await page.goto("components/tape-chart");
   await page.waitForLoadState("networkidle");

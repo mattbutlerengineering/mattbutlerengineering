@@ -1991,6 +1991,34 @@ describe("DepositService", () => {
       );
     });
 
+    it("lets a late fee that never landed go back to held, uncharged (#15086)", async () => {
+      mockDepositDb.findUnique.mockResolvedValueOnce(
+        makeDeposit({
+          status: "partial_refunded",
+          stripePaymentIntentId: "pi_test_123",
+          feeAmountCents: 2500,
+          refundAmountCents: 2500,
+          refundedAt: BEYOND_ROLLBACK_SAFETY_WINDOW,
+        })
+      );
+      mockStripe.retrievePaymentIntent.mockResolvedValueOnce({
+        id: "pi_test_123",
+        status: "requires_capture",
+      });
+      mockDepositDb.updateMany.mockResolvedValueOnce({ count: 1 });
+
+      await expect(
+        depositService.verifyCaptureCompleted("dep-123", "partial_refunded", "refundedAt", false)
+      ).resolves.toBe("rolled-back-to-held");
+
+      expect(mockStripe.capturePaymentIntent).not.toHaveBeenCalled();
+      expect(mockDepositDb.updateMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({ status: "held", feeAmountCents: null }),
+        })
+      );
+    });
+
     it("rolls back to held instead of re-capturing when allowRecapture is false — e.g. ANY cancel context (#5722 R5 MED-1)", async () => {
       // A staff cancel (waive fees, refund in full), a free-window guest
       // cancel, or a no-show whose policy calls for less than 100% must

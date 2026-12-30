@@ -145,7 +145,7 @@ export function ScrollAreaPage() {
                     <Text
                       style={{
                         fontSize: "var(--rialto-text-xs)",
-                        color: "var(--rialto-text-secondary)",
+                        color: "var(--rialto-text-primary)",
                       }}
                     >
                       Lap {i + 1}: 1:2{i}.{800 + i * 7}

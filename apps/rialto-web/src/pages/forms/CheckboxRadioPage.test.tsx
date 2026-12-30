@@ -65,3 +65,43 @@ describe("CheckboxRadioPage radio groups", () => {
     expect(radio("Driving Mode", "Wet")).not.toBeChecked();
   });
 });
+
+describe("CheckboxRadioPage usage example checkboxes", () => {
+  function usageExample() {
+    const heading = screen.getByText("Session Configuration");
+    const card = heading.closest("div");
+    if (!card) throw new Error("Session Configuration card missing");
+    return card;
+  }
+
+  it("toggles ABS and DRS in Session Configuration the same way Traction control does", async () => {
+    const user = userEvent.setup();
+    render(<CheckboxRadioPage />);
+
+    const usage = usageExample();
+    const traction = within(usage).getByRole("checkbox", { name: "Traction control" });
+    const abs = within(usage).getByRole("checkbox", { name: "ABS" });
+    const drs = within(usage).getByRole("checkbox", { name: "DRS" });
+
+    expect(traction).not.toBeChecked();
+    expect(abs).toBeChecked();
+    expect(drs).not.toBeChecked();
+    expect(abs).not.toBeDisabled();
+    expect(drs).not.toBeDisabled();
+
+    await user.click(traction);
+    expect(traction).toBeChecked();
+
+    await user.click(abs);
+    expect(abs).not.toBeChecked();
+    await user.click(drs);
+    expect(drs).toBeChecked();
+
+    abs.focus();
+    await user.keyboard(" ");
+    expect(abs).toBeChecked();
+    drs.focus();
+    await user.keyboard(" ");
+    expect(drs).not.toBeChecked();
+  });
+});
