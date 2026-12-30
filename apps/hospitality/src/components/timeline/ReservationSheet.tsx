@@ -299,6 +299,7 @@ export function ReservationSheet({
               </div>
             )}
             <StaffDepositSection
+              key={reservation.id}
               reservationId={reservation.id}
               existingDeposit={deposit ?? null}
               isLoading={depositLoading}

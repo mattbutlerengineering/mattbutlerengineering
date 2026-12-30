@@ -211,6 +211,7 @@ export function ReservationDetails({
       <TimeUpgradeHistorySection venueId={reservation.venueId} reservationId={reservation.id} />
 
       <StaffDepositSection
+        key={reservation.id}
         reservationId={reservation.id}
         existingDeposit={deposit ?? null}
         isLoading={depositLoading}

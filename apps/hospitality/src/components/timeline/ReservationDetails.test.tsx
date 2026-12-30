@@ -184,6 +184,16 @@ describe("ReservationDetails", () => {
   });
 
   describe("deposit visibility (#5725 item 1)", () => {
+    // A new element drops the section's state: a refund error must not follow staff to the next guest.
+    it("starts the deposit section afresh for another reservation (#15129)", () => {
+      const { rerender, props } = renderDetails({ reservation: makeReservation({ id: "r1" }) });
+      const first = screen.getByTestId("staff-deposit-section");
+
+      rerender(<ReservationDetails {...props} reservation={makeReservation({ id: "r2" })} />);
+
+      expect(screen.getByTestId("staff-deposit-section")).not.toBe(first);
+    });
+
     it("passes the reservation id and fetched deposit down to StaffDepositSection", () => {
       mockUseDepositByReservation.mockReturnValue({
         data: { status: "held" },
