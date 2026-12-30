@@ -44,6 +44,12 @@ describe("parseAgentFrontmatter", () => {
     });
   });
 
+  it("parses a block with CRLF line endings, as GitHub's web editor saves bodies", () => {
+    const result = parseAgentFrontmatter("```yaml agent\r\nmodel: opus\r\nbudget: 3\r\n```\r\n");
+    expect(result.warnings).toEqual([]);
+    expect(result.overrides).toEqual({ model: "opus", budget: 3 });
+  });
+
   it("parses a partial agent block (only model)", () => {
     const result = parseAgentFrontmatter(body("```yaml agent\nmodel: opus\n```"));
     expect(result.warnings).toEqual([]);

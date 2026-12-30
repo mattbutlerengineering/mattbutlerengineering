@@ -45,7 +45,7 @@ const KNOWN_KEYS: readonly string[] = [
 /** Safety ceiling: a typo'd budget must not exceed the daily spend limit. */
 const MAX_BUDGET_USD = 5;
 
-const AGENT_BLOCK = /```yaml agent[ \t]*\n([\s\S]*?)```/g;
+const AGENT_BLOCK = /```yaml agent[ \t]*\r?\n([\s\S]*?)```/g;
 
 export function parseAgentFrontmatter(issueBody: string): ParseResult {
   const matches = [...issueBody.matchAll(AGENT_BLOCK)];
