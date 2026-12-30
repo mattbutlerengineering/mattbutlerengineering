@@ -274,13 +274,27 @@ describe("confirmHold: deposit before confirm (ADR-040)", () => {
       vi.mocked(prisma.$transaction).mockImplementationOnce(
         async (fn: (tx: any) => Promise<unknown>) => {
           steps.push("begin");
-          const result = await fn(makeTx(create, vi.fn(), vi.fn(deleteHold)));
+          const tx = makeTx(create, vi.fn(), vi.fn(deleteHold));
+          const updateMany = vi.fn(async ({ where, data }) => {
+            expect(where).toEqual({ id: "hold-1", expiresAt: { gt: NOW } });
+            expect(data).toEqual({ expiresAt: NOW });
+            if (hold.expiresAt > NOW) steps.push("hold ended");
+          });
+          const result = await fn({
+            ...tx,
+            reservationHold: { ...tx.reservationHold, updateMany },
+          });
           steps.push("commit");
           return result;
         }
       );
-      vi.mocked(prisma.reservationHold.deleteMany).mockImplementation(deleteHold as never);
     }
+
+    const refuseSlot = () =>
+      vi.mocked(judgeBooking).mockResolvedValue({
+        kind: "rejected",
+        rejection: { reason: "closed", message: "Closed" },
+      } as never);
 
     beforeEach(() => {
       steps = [];
@@ -297,34 +311,46 @@ describe("confirmHold: deposit before confirm (ADR-040)", () => {
       expect(steps).toEqual(["released", "begin", "hold deleted", "commit"]);
     });
 
-    // The deposit can be read only through its hold (RLS), so the hold goes last.
+    // The deposit can be read only through its hold (RLS), so the hold is ended, not deleted: the
+    // expiry sweep deletes it once the release is certain.
     it.each([
-      ["a new closure", {}, { kind: "gate_rejected" }],
-      ["an expired hold", EXPIRED, { kind: "hold_expired" }],
-    ])("after %s, releases an authorised one once the locks are gone", async (_, hold, refusal) => {
-      arrange("held", hold);
-      vi.mocked(judgeBooking).mockResolvedValue({
-        kind: "rejected",
-        rejection: { reason: "closed", message: "Closed" },
-      } as never);
+      ["a new closure", {}, { kind: "gate_rejected" }, ["begin", "hold ended", "commit"]],
+      ["an expired hold", EXPIRED, { kind: "hold_expired" }, ["begin", "commit"]],
+    ])(
+      "after %s, releases an authorised one once the locks are gone",
+      async (_, hold, refusal, transaction) => {
+        arrange("held", hold);
+        refuseSlot();
 
-      const result = await confirm({ depositRequired: true, voidDeposit });
+        const result = await confirm({ depositRequired: true, voidDeposit });
 
-      expect(result).toMatchObject({ success: false, refusal });
-      expect(create).not.toHaveBeenCalled();
-      expect(voidDeposit).toHaveBeenCalledWith("dep-1");
-      expect(steps).toEqual(["begin", "commit", "released", "hold deleted"]);
+        expect(result).toMatchObject({ success: false, refusal });
+        expect(create).not.toHaveBeenCalled();
+        expect(voidDeposit).toHaveBeenCalledWith("dep-1");
+        expect(steps).toEqual([...transaction, "released"]);
+      }
+    );
+
+    // A twin's refusal finds the row refunded while Stripe may still be answering the first one.
+    it("does not delete the hold of a deposit that another request is releasing", async () => {
+      arrange("refunded");
+      refuseSlot();
+
+      expect((await confirm({ voidDeposit })).success).toBe(false);
+
+      expect(steps).toEqual(["released", "begin", "hold ended", "commit"]);
     });
 
-    it("keeps the hold when the release fails, so the expiry sweep tries it again", async () => {
+    it("still answers with the refusal when the release fails", async () => {
       const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-      arrange("held", EXPIRED);
+      arrange("held");
+      refuseSlot();
       voidDeposit.mockRejectedValue(new Error("Stripe is down"));
 
       const result = await confirm({ depositRequired: true, voidDeposit });
 
-      expect(result).toMatchObject({ success: false, refusal: { kind: "hold_expired" } });
-      expect(steps).toEqual(["begin", "commit"]);
+      expect(result).toMatchObject({ success: false, refusal: { kind: "gate_rejected" } });
+      expect(steps).toEqual(["begin", "hold ended", "commit"]);
       expect(warn).toHaveBeenCalledOnce();
       warn.mockRestore();
     });

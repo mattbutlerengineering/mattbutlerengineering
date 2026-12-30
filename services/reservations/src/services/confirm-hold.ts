@@ -263,8 +263,8 @@ async function bookHold(input: ConfirmHoldInput, hold: HoldRow): Promise<Confirm
     return refused({ kind: "payment_required" });
   }
   // Voiding asks Stripe, so it never happens inside the slot transaction, where other guests wait on
-  // its locks (#15308). The deposit is visible to its venue only through the hold row (RLS), so it is
-  // voided BEFORE that row is deleted: afterwards it could no longer be read, let alone cancelled.
+  // its locks (#15308). The deposit is visible to its venue only through the hold row (RLS): once
+  // that row is deleted it can no longer be read, let alone cancelled.
   // Not required of this guest and never authorised: cancel it rather than orphan it.
   if (holdDeposit && !authorised) await input.voidDeposit?.(holdDeposit.id);
 
@@ -306,10 +306,18 @@ async function bookHold(input: ConfirmHoldInput, hold: HoldRow): Promise<Confirm
         return undefined;
       },
       // Every unbookable outcome (expired, conflict, gate refusal) consumes the hold.
-      // The guest may have authorised a deposit for this hold: release it first, then the hold.
       onUnbookable: async (tx) => {
-        // An authorised deposit is voided after this transaction, and its hold goes then.
-        if (authorised) return;
+        // A deposit is voided outside this transaction and is reachable only through the hold, so
+        // the hold is ended, which frees the table now. The expiry sweep deletes it once the
+        // deposit is released (#15308).
+        if (holdDeposit) {
+          const now = new Date();
+          await tx.reservationHold.updateMany({
+            where: { id: holdId, expiresAt: { gt: now } },
+            data: { expiresAt: now },
+          });
+          return;
+        }
         try {
           await tx.reservationHold.delete({ where: { id: holdId } });
         } catch (err: unknown) {
@@ -403,9 +411,8 @@ async function bookHold(input: ConfirmHoldInput, hold: HoldRow): Promise<Confirm
     if (holdDeposit && authorised) {
       try {
         await input.voidDeposit?.(holdDeposit.id);
-        await prisma.reservationHold.deleteMany({ where: { id: holdId } });
       } catch (err: unknown) {
-        // The hold stays, and the expiry sweep voids the deposit when it goes.
+        // The expiry sweep tries again before it deletes the hold.
         serviceLog().warn(
           { err, holdId, depositId: holdDeposit.id },
           "could not release the deposit of a refused booking"
