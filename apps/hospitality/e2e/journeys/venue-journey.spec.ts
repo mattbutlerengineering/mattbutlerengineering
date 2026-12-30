@@ -96,7 +96,7 @@ test("venue onboarding journey against the live site", async ({ page }) => {
     //
     // Anchored on the card's own name and scoped to the room group: the card
     // label is "{{name}} — {{description}}" (#7256), and "blank" also occurs
-    // in this step's "Start blank instead" action and its validation copy, so
+    // in this step's validation copy, so
     // a substring match could resolve to the wrong control.
     await page
       .getByRole("radiogroup", { name: "Room template" })
