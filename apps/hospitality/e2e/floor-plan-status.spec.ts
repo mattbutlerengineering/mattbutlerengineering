@@ -65,6 +65,22 @@ async function mockTableStatuses(page: Page, status: "available" | "seated"): Pr
   );
 }
 
+/** No bookings tonight, so the first "available" sample cannot read "reserved soon". The page derives
+ * that from bookings and the wall clock (#15252); the fixture's bookings are shifted to today, so
+ * which colour tbl_e2e_001 showed first depended on the time of day the suite ran (#15271). */
+async function mockNoBookings(page: Page): Promise<void> {
+  await page.route(/\/api\/v1\/reservations\?/, (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        data: [],
+        pagination: { page: 1, limit: 25, total: 0, totalPages: 0, hasNext: false, hasPrev: false },
+      }),
+    })
+  );
+}
+
 /** Seats tbl_e2e_001 as the server does: the table itself reads OCCUPIED from now on (#15252). */
 async function seatTable(page: Page): Promise<void> {
   await page.route(/\/api\/v1\/tables\?/, async (route) => {
@@ -120,26 +136,29 @@ test.describe("Floor plan: live table status colors (#3803)", () => {
   test("table shape re-colors when a table-status:changed event fires", async ({ page }) => {
     const sse = await mockApi(page);
     await mockTableStatuses(page, "available");
+    await mockNoBookings(page);
 
     await page.goto("availability/floor-plans/fp_e2e_001");
     await expect(page.getByRole("heading", { name: "Main Floor" })).toBeVisible();
     await expect(page.getByTestId("floor-plan-canvas")).toBeVisible();
 
-    // Wait for the canvas to paint the settled "available" fill, not just any
-    // fill: Konva draws on the next animation frame, and a sample taken before
-    // the status colour lands reads the default (red-dominant) fill (#15271).
-    // "available" is rialto's success token — green-dominant in both themes
-    // (light #5e692e, dark #9aaa4c): green channel exceeds red.
+    // Wait for the canvas to actually paint the table fill (alpha > 0)
+    // before sampling — Konva draws on the next animation frame, not
+    // synchronously with React committing.
     let availableColor: Rgba = [0, 0, 0, 0];
     await expect
       .poll(
         async () => {
           availableColor = await sampleTableColor(page);
-          return availableColor[3] > 0 && availableColor[1] > availableColor[0];
+          return availableColor[3];
         },
         { timeout: SSE_TIMEOUT_MS }
       )
-      .toBe(true);
+      .toBeGreaterThan(0);
+
+    // "available" is rialto's success token — green-dominant in both themes
+    // (light #5e692e, dark #9aaa4c): green channel exceeds red.
+    expect(availableColor[1]).toBeGreaterThan(availableColor[0]);
 
     // Drive the transition: reservation moves into its seated window.
     // Re-mock the snapshot AND pre-configure the next connection's SSE
