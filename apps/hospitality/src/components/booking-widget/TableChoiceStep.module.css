@@ -50,7 +50,7 @@
   text-align: start;
   cursor: pointer;
   /* Keeps a focused row clear of the pinned preview (WCAG 2.4.11). */
-  scroll-margin-block-end: 14rem;
+  scroll-margin-block-end: calc(14rem + var(--concierge-clearance, 0px));
   /* Long fr-CA feature names wrap instead of clipping at 375px. */
   overflow-wrap: anywhere;
   white-space: normal;

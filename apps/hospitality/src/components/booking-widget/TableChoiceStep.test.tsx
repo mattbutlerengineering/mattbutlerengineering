@@ -337,6 +337,10 @@ describe("guest concierge clearance", () => {
     expect(css("TableChoiceStep.module.css")).toMatch(
       /\.preview\s*\{[^}]*inset-block-end:\s*var\(--concierge-clearance,/
     );
+    // A focused row has to clear the raised preview too (WCAG 2.4.11).
+    expect(css("TableChoiceStep.module.css")).toMatch(
+      /scroll-margin-block-end:\s*calc\(14rem \+ var\(--concierge-clearance, 0px\)\)/
+    );
   });
 });
 
