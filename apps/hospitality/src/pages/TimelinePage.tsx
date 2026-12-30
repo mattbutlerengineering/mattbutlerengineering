@@ -492,8 +492,18 @@ function LiveTimelinePage() {
   const handleEdit = async (id: string, data: UpdateReservationRequest) => {
     if (!selectedReservation) return;
     const sentAt = surfaceRef.current.dialogEpoch;
-    const updated = await sendFromDialog(selectedReservation, () => updateReservation(id, data));
+    const { reservation: updated, warningCode } = await sendFromDialog(selectedReservation, () =>
+      updateReservation(id, data)
+    );
     announce(savedSentence(updated, t));
+    if (warningCode === "DEPOSIT_WOULD_EXPIRE") {
+      toast({
+        title: t("timeline.depositWouldExpire.title"),
+        description: t("timeline.depositWouldExpire.description"),
+        // Stays until dismissed: nothing else on the page says it.
+        duration: 0,
+      });
+    }
     if (surfaceRef.current.dialogEpoch !== sentAt) return;
     closeHoldingFocus(() => {
       setShowEditDrawer(false);

@@ -1209,6 +1209,10 @@
       "loadBanner": "No se pudieron cargar las reservaciones de esta noche.",
       "tableStatusBanner": "No se cambió el estado de la mesa."
     },
+    "depositWouldExpire": {
+      "title": "El depósito no durará hasta la nueva fecha",
+      "description": "La retención en la tarjeta del cliente vence antes, así que no se podría cobrar si no se presenta. Para conservar un depósito, cancela y vuelve a reservar en la nueva fecha."
+    },
     "announce": {
       "seatNotFinishedNamed": "No se terminó de sentar a {{name}}. Revisa la reservación y la mesa.",
       "seatNotFinished": "No se terminó de sentar al huésped. Revisa la reservación y la mesa.",

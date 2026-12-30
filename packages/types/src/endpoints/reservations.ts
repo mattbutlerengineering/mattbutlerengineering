@@ -106,8 +106,11 @@ export const reservationsEndpoints = {
         body: z.object({
           data: ReservationSchema,
           // Set on a NO_SHOW transition when something non-fatal needs staff
-          // attention (deposit still pending, or written off) (#5719).
+          // attention (deposit still pending, or written off) (#5719), and on a
+          // move past the deposit's card hold (#14695).
           warning: z.string().optional(),
+          // Lets a client word the warning in the reader's language.
+          warningCode: z.enum(["DEPOSIT_WOULD_EXPIRE"]).optional(),
         }),
       },
       400: problem("Invalid request"),

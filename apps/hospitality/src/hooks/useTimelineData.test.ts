@@ -11,6 +11,7 @@ import type { Reservation, Table } from "@mbe/types";
 const mockReservationsList = vi.fn();
 const mockTablesList = vi.fn();
 const mockReservationsUpdate = vi.fn();
+const mockReservationsUpdateWithWarning = vi.fn();
 const mockReservationsMarkNoShow = vi.fn();
 const mockReservationsCancelWithReason = vi.fn();
 const mockReservationsWalkIn = vi.fn();
@@ -21,6 +22,7 @@ vi.mock("./useApiClient.js", () => ({
     reservations: {
       list: mockReservationsList,
       update: mockReservationsUpdate,
+      updateWithWarning: mockReservationsUpdateWithWarning,
       markNoShow: mockReservationsMarkNoShow,
       cancelWithReason: mockReservationsCancelWithReason,
       walkIn: mockReservationsWalkIn,
@@ -398,11 +400,14 @@ describe("useTimelineData", () => {
   });
 
   describe("mutation: updateReservation", () => {
-    it("calls reservations.update and returns updated reservation", async () => {
+    it("returns the updated reservation and any warning about it (#14695)", async () => {
       mockReservationsList.mockResolvedValue({ data: [] });
       mockTablesList.mockResolvedValue({ data: [] });
       const updated = makeReservation({ partySize: 6 });
-      mockReservationsUpdate.mockResolvedValue(updated);
+      mockReservationsUpdateWithWarning.mockResolvedValue({
+        reservation: updated,
+        warningCode: "DEPOSIT_WOULD_EXPIRE",
+      });
 
       const { result } = renderHook(() => useTimelineData({ venueId: "venue-1", date: todayStr }), {
         wrapper: createWrapper(),
@@ -410,13 +415,16 @@ describe("useTimelineData", () => {
 
       await waitFor(() => expect(result.current.isLoading).toBe(false));
 
-      let returnValue: Reservation | undefined;
+      let returnValue: unknown;
       await act(async () => {
         returnValue = await result.current.updateReservation("r1", { partySize: 6 });
       });
 
-      expect(mockReservationsUpdate).toHaveBeenCalledWith("r1", { partySize: 6 });
-      expect(returnValue?.partySize).toBe(6);
+      expect(mockReservationsUpdateWithWarning).toHaveBeenCalledWith("r1", { partySize: 6 });
+      expect(returnValue).toEqual({
+        reservation: updated,
+        warningCode: "DEPOSIT_WOULD_EXPIRE",
+      });
     });
   });
 

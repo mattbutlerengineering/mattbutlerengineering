@@ -301,6 +301,12 @@ const manageReservationDataSchema: z.ZodType<ManageReservationData> = ManageRese
 
 const RESERVATION_BASE_PATH = "/api/v1/reservations";
 
+/** A saved change, and what staff should know about it. */
+export interface ReservationUpdateResult {
+  reservation: Reservation;
+  warningCode?: "DEPOSIT_WOULD_EXPIRE";
+}
+
 export class ReservationsClient {
   constructor(private client: ApiClient) {}
 
@@ -408,6 +414,29 @@ export class ReservationsClient {
       data,
       ReservationSchema
     );
+  }
+
+  /**
+   * `update()`, plus the code of a warning about the saved change (#14695). An unknown code from a
+   * newer server is dropped, never a failed save.
+   */
+  async updateWithWarning(
+    id: string,
+    data: UpdateReservationRequest
+  ): Promise<ReservationUpdateResult> {
+    const envelopeSchema = z.object({
+      data: ReservationSchema,
+      warningCode: z.enum(["DEPOSIT_WOULD_EXPIRE"]).optional().catch(undefined),
+    });
+    const response = await this.client.patch(
+      `${RESERVATION_BASE_PATH}/${id}`,
+      data,
+      envelopeSchema
+    );
+    return {
+      reservation: response.data,
+      ...(response.warningCode && { warningCode: response.warningCode }),
+    };
   }
 
   /**

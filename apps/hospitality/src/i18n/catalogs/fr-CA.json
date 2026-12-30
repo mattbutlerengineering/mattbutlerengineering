@@ -1209,6 +1209,10 @@
       "loadBanner": "Impossible de charger les réservations de ce soir.",
       "tableStatusBanner": "Le statut de la table n'a pas été modifié."
     },
+    "depositWouldExpire": {
+      "title": "Le dépôt ne durera pas jusqu’à la nouvelle date",
+      "description": "La retenue sur la carte du client expire avant, donc une absence ne pourrait pas être facturée. Pour garder un dépôt, annulez et réservez de nouveau à la nouvelle date."
+    },
     "announce": {
       "seatNotFinishedNamed": "L’installation de {{name}} n’a pas abouti. Vérifiez la réservation et la table.",
       "seatNotFinished": "L’installation du client n’a pas abouti. Vérifiez la réservation et la table.",

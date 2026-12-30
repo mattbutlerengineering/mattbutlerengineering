@@ -6,7 +6,11 @@ export type { RetryOptions } from "./retry.js";
 
 export { ActivityClient } from "./activity.js";
 export { UsersClient } from "./users.js";
-export { ReservationsClient, type ListReservationsParams } from "./reservations.js";
+export {
+  ReservationsClient,
+  type ListReservationsParams,
+  type ReservationUpdateResult,
+} from "./reservations.js";
 export { VenuesClient, VenueGroupsClient } from "./venues.js";
 export { VenueTeamClient } from "./venue-team.js";
 export {

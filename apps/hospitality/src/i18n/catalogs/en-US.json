@@ -1179,6 +1179,10 @@
       "loadBanner": "Couldn't load tonight's reservations.",
       "tableStatusBanner": "Table status not changed."
     },
+    "depositWouldExpire": {
+      "title": "The deposit won't last to the new date",
+      "description": "The guest's card hold runs out first, so a no-show could not be charged. To keep a deposit, cancel and book the new date again."
+    },
     "announce": {
       "seatNotFinishedNamed": "Seating {{name}} did not finish. Check the reservation and the table.",
       "seatNotFinished": "Seating the guest did not finish. Check the reservation and the table.",
