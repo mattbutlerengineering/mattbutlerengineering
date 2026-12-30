@@ -668,12 +668,14 @@ function DashboardLayoutInner() {
                 {/* No aria-label: the name is the visible "<modifier> K Search" (WCAG 2.5.3). The
                 trailing spaces keep the words apart in the name; a trailing space in an
                 inline-flex keycap collapses, so nothing shifts visually. */}
-                <UtilityIcon glyph="search" context="inline" />
-                <Kbd>
-                  {navigator.platform?.includes("Mac") ? "\u2318 " : `${t("layout.ctrlKey")} `}
-                </Kbd>
-                <Kbd>{`${SEARCH_KEY} `}</Kbd>
-                <Text className={styles.commandHintLabel}>{t("layout.search")}</Text>
+                <Text as="span" className={styles.commandHintContent}>
+                  <UtilityIcon glyph="search" context="inline" />
+                  <Kbd>
+                    {navigator.platform?.includes("Mac") ? "\u2318 " : `${t("layout.ctrlKey")} `}
+                  </Kbd>
+                  <Kbd>{`${SEARCH_KEY} `}</Kbd>
+                  <Text>{t("layout.search")}</Text>
+                </Text>
               </Button>
             </div>
 

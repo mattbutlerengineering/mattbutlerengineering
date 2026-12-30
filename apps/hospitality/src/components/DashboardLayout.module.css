@@ -176,8 +176,11 @@
   box-shadow: var(--rialto-shadow-focus);
 }
 
-.commandHintLabel {
-  margin-inline-start: var(--rialto-space-xs);
+/* Button wraps its children in one span, so the gap lives here, not on .commandHint (#15200). */
+.commandHintContent {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--rialto-space-xs);
 }
 
 /* ── Breadcrumb bar ─────────────────────────── */
