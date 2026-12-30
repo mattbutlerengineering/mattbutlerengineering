@@ -21,6 +21,8 @@ vi.mock("../services/database.js", async () => {
         count: vi.fn(),
         findMany: vi.fn(),
         updateMany: vi.fn(),
+        // A refused public confirm looks for the booking an earlier one made (#15066).
+        findFirst: vi.fn(),
       },
       reservationHold: { findUnique: vi.fn(), findMany: vi.fn(async () => []), delete: vi.fn() },
       // A hold with no deposit: the confirm looks one up whether or not it is required (ADR-040).

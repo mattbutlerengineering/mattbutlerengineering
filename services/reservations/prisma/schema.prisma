@@ -457,6 +457,7 @@ model Reservation {
   @@index([eventId])
   @@index([combinationId])
   @@index([preferredSectionId])
+  @@index([originSessionId])
   @@map("reservations")
 }
 

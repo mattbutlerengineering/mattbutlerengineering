@@ -10,6 +10,7 @@
   "ignore": [
     "**/eslint.config.js",
     ".github/workflows/load-test.js",
+    ".github/workflows/load-test-booking.js",
     "docs/reference/**",
     "scripts/ui-quality/derive-path.d.mts",
     "scripts/vite-plugin-sri.d.mts",

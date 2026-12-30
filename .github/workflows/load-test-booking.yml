@@ -1,0 +1,145 @@
+name: Booking Load Test
+
+# Booking surge load test (#15067): many guests hold and confirm one seating of a 5-table venue
+# while a second venue takes a steady trickle. It boots the reservations API on this runner with a
+# real Postgres and never touches a deployed service: the scenario refuses any BASE_URL, and the
+# seed script any DATABASE_URL, that is not localhost.
+#
+# Rate limits: the API trusts two proxy hops, so each virtual guest sends its own X-Forwarded-For
+# and is limited on its own. Nothing in the service is bypassed or changed. A separate one-guest
+# scenario shares one address and expects 429 "Too Many Holds" at the fourth hold.
+#
+# No Redis, as in production: the job queue runs on Postgres. The pool is the default 3
+# connections (5 second wait).
+#
+# Baseline (2026-12-30, 4 cores, Postgres 16, k6 on the same machine, one 30 second run per row
+# except three at 50 guests). Surge bookings never exceeded the tables and nothing returned 5xx.
+#   surge guests at once | surge p95      | control venue p95 | control bookings
+#   1                    | 69 ms          | 92 ms             | 30
+#   50 (this test)       | 2147 - 2306 ms | 1875 - 1941 ms    | 30
+#   200                  | 8390 ms        | 7515 ms           | 19
+#   400                  | 14112 ms       | 14134 ms          | 12
+# So a rush at one venue slows every venue: they share the 3 connections. No guest saw a pool wait
+# expire, even at 400. Thresholds: no 5xx, p95 under about twice the baseline at 50 guests, plus
+# the invariants (bookings within the tables, both venues book, the shared address is capped).
+#
+# Run locally, with Postgres on localhost and DATABASE_URL set:
+#   pnpm --filter @mbe/reservations-service db:migrate:deploy
+#   pnpm --filter @mbe/reservations-service dev   (in another shell, with MANAGE_TOKEN_SECRET set)
+#   node scripts/load-test-booking-seed.mjs --date 2027-01-15
+#   k6 run -e DATE=2027-01-15 .github/workflows/load-test-booking.js
+#   node scripts/load-test-booking-seed.mjs --date 2027-01-15 --verify
+# Restart the API between runs: the limiter probe's three holds still count against its address.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  booking-load-test:
+    name: Booking surge load test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:17-alpine@sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325
+        env:
+          POSTGRES_USER: test
+          POSTGRES_PASSWORD: test
+          POSTGRES_DB: test
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+        ports:
+          - 5432:5432
+    env:
+      DATABASE_URL: postgresql://test:test@localhost:5432/test
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - name: Setup Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "26.15.1"
+          cache: pnpm
+
+      - name: Setup k6
+        uses: grafana/setup-k6-action@c47136d33d365efbeb9ae7266908b5dcf98cdece # v1
+        with:
+          k6-version: "2.4.0"
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build the service's workspace dependencies
+        run: pnpm build --filter '@mbe/reservations-service^...'
+
+      - name: Apply migrations
+        run: pnpm --filter @mbe/reservations-service db:migrate:deploy
+
+      # `dev` loads `.env`. The secrets sign links for this throwaway database only.
+      - name: Start the reservations API
+        run: |
+          cat > services/reservations/.env <<EOF
+          DATABASE_URL=${DATABASE_URL}
+          PORT=3004
+          HOST=127.0.0.1
+          LOG_LEVEL=warn
+          MANAGE_TOKEN_SECRET=load-test-only-secret
+          UNSUBSCRIBE_TOKEN_SECRET=load-test-only-secret
+          EOF
+          pnpm --filter @mbe/reservations-service dev > /tmp/reservations-api.log 2>&1 &
+
+      - name: Wait for backend health
+        run: |
+          url=http://localhost:3004/api/v1/reservations/health
+          for _ in $(seq 1 60); do
+            http_code=$(curl -s -o /dev/null -w "%{http_code}" "$url" || true)
+            if [ "$http_code" = "200" ]; then
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "::error::reservations-api never became healthy (last code: $http_code)"
+          cat /tmp/reservations-api.log || true
+          exit 1
+
+      - name: Seed the two venues
+        run: |
+          DATE=$(date -u -d "+7 days" +%F)
+          echo "DATE=$DATE" >> "$GITHUB_ENV"
+          node scripts/load-test-booking-seed.mjs --date "$DATE"
+
+      - name: Run the surge
+        run: k6 run .github/workflows/load-test-booking.js
+        env:
+          BASE_URL: http://localhost:3004
+
+      - name: Count the surge venue's bookings in the database
+        if: ${{ !cancelled() }}
+        run: node scripts/load-test-booking-seed.mjs --date "$DATE" --verify
+
+      - name: Report
+        if: ${{ !cancelled() }}
+        run: |
+          cat booking-summary.md >> "$GITHUB_STEP_SUMMARY" || true
+          tail -n 100 /tmp/reservations-api.log || true
+
+      - name: Upload results
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: booking-load-test-${{ github.run_id }}
+          path: booking-summary.json
+          retention-days: 30
+          if-no-files-found: ignore

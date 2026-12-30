@@ -73,9 +73,18 @@ export interface ConfirmHoldInput {
    * rolls the whole confirm back (the hold survives for the caller to release).
    */
   inTransaction?: (tx: Prisma.TransactionClient, reservationId: string) => Promise<void>;
+  /**
+   * Answer a retried confirm with the booking the first one made (#15066), found by venue and
+   * session id, and by the hold's own slot while the hold row can still be read. Only for callers
+   * whose session id identifies one hold, as the public routes' does: once the hold is gone, the
+   * session id is all that ties the booking to it.
+   */
+  replayBySession?: boolean;
 }
 
-export type ConfirmHoldResult = { success: true; reservation: Reservation } | Refused;
+/** `replayed` marks an earlier confirm's booking: nothing was written, so nothing is announced. */
+export type ConfirmHoldResult =
+  { success: true; reservation: Reservation; replayed?: true } | Refused;
 
 class HoldConsumedError extends Error {}
 
@@ -155,11 +164,61 @@ async function memberWindowRefusal(venueId: string, guestEmail: string): Promise
   return null;
 }
 
+const findHold = (holdId: string) =>
+  prisma.reservationHold.findUnique({
+    where: { id: holdId },
+    include: { combination: { select: { members: { select: { tableId: true } } } } },
+  });
+
+type HoldRow = NonNullable<Awaited<ReturnType<typeof findHold>>>;
+
+/**
+ * The booking this session already made at this venue, whatever its status is now. A hold that
+ * could still be read narrows it to that hold's slot, so a refused confirm of one slot is never
+ * answered with the session's booking of another.
+ */
+async function findReplay(
+  { venueId, sessionId }: ConfirmHoldInput,
+  hold: HoldRow | null
+): Promise<ConfirmHoldResult | null> {
+  if (!venueId || !sessionId) return null;
+  const slot = hold
+    ? {
+        tableId: hold.tableId,
+        date: hold.date,
+        startTime: hold.startTime,
+        endTime: hold.endTime,
+        partySize: hold.partySize,
+      }
+    : {};
+  const booked = await prisma.reservation.findFirst({
+    where: { venueId, originSessionId: sessionId, ...slot },
+    orderBy: { createdAt: "asc" },
+    include: {
+      table: true,
+      guest: { select: { visitCount: true, communicationPreference: true } },
+    },
+  });
+  return booked ? { success: true, reservation: toReservation(booked), replayed: true } : null;
+}
+
+/**
+ * Confirms a hold. A refused public retry answers with the booking the first confirm made: its
+ * hold is gone, or its twin in flight took the table. A wrong session stays refused.
+ */
+export async function confirmHold(input: ConfirmHoldInput): Promise<ConfirmHoldResult> {
+  const hold = await findHold(input.holdId);
+  const result = hold ? await bookHold(input, hold) : refused({ kind: "hold_not_found" });
+  if (result.success || !input.replayBySession) return result;
+  if (result.refusal.kind === "hold_session_mismatch") return result;
+  return (await findReplay(input, hold)) ?? result;
+}
+
 /**
  * Orchestrates hold-to-reservation confirmation.
  *
  * Steps:
- * 1. Look up hold by ID
+ * 1. Hold looked up by ID (by {@link confirmHold}, which keeps it for the replay)
  * 2. If sessionId provided, validate it matches
  * 3. bookSlot: advisory lock -> expiry guard -> conflict re-check -> availability
  *    gate (pacing, closures) -> create reservation -> delete hold
@@ -171,18 +230,8 @@ async function memberWindowRefusal(venueId: string, guestEmail: string): Promise
  * racing a walk-in create) on the same table serialize on the lock key and
  * cannot both pass their conflict checks and commit (write-skew double-booking).
  */
-export async function confirmHold(input: ConfirmHoldInput): Promise<ConfirmHoldResult> {
+async function bookHold(input: ConfirmHoldInput, hold: HoldRow): Promise<ConfirmHoldResult> {
   const { holdId, sessionId, guestDetails, userId, venueId, actor = SYSTEM_ACTOR } = input;
-
-  // Step 1: Look up hold
-  const hold = await prisma.reservationHold.findUnique({
-    where: { id: holdId },
-    include: { combination: { select: { members: { select: { tableId: true } } } } },
-  });
-
-  if (!hold) {
-    return refused({ kind: "hold_not_found" });
-  }
 
   // Step 1.5: Venue scoping (only when venueId is provided — slug-scoped public path)
   if (venueId !== undefined && hold.venueId !== venueId) {

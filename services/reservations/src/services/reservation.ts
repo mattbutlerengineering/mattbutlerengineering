@@ -401,54 +401,6 @@ export const reservationService = {
     return row?.originSessionId ?? null;
   },
 
-  async create(
-    data: CreateReservationRequest,
-    userId?: string,
-    actor: ReservationEventActor = SYSTEM_ACTOR
-  ): Promise<Reservation> {
-    // Explicit transaction so the `created` event joins the insert. This call
-    // bypasses the per-call auto-wrap in `services/venue-scoped-prisma.ts`, so
-    // set app.venue_id on THIS transaction's own `tx` (ADR-026 part 6).
-    const reservation = await inVenueTransaction(prisma, getCurrentVenueId(), async (tx) => {
-      const created = await tx.reservation.create({
-        data: {
-          date: new Date(data.date),
-          startTime: new Date(data.startTime),
-          endTime: new Date(data.endTime),
-          partySize: data.partySize,
-          tableId: data.tableId,
-          ...(data.combinationId ? { combinationId: data.combinationId } : {}),
-          notes: data.notes ?? null,
-          occasion: data.occasion ?? null,
-          seatingPreference: data.seatingPreference ?? null,
-          guestName: data.guestName ?? null,
-          guestEmail: data.guestEmail ?? null,
-          guestPhone: data.guestPhone ?? null,
-          guestId: data.guestId ?? null,
-          userId: userId ?? null,
-          venueId: data.venueId ?? null,
-          source: data.source ?? "staff",
-        },
-        include: {
-          table: true,
-          guest: {
-            select: { visitCount: true, communicationPreference: true, unsubscribed: true },
-          },
-        },
-      });
-      await recordReservationEvent(tx, {
-        reservationId: created.id,
-        venueId: created.venueId,
-        kind: "created",
-        actor,
-        from: null,
-        to: toEventState(created),
-      });
-      return created;
-    });
-    return toReservation(reservation);
-  },
-
   /**
    * Creates a reservation with conflict and pacing checks.
    * Used for staff direct booking (bypassing hold flow).
