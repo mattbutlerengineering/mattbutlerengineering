@@ -66,7 +66,15 @@ vi.mock("@mattbutlerengineering/rialto", () => ({
   StickerPeel: ({ children }: { children: React.ReactNode }) => <span>{children}</span>,
   // The chips in the sidebar read the icon registry; no glyph is enough here.
   getIcon: () => undefined,
-  Avatar: ({ name }: { name: string }) => <span aria-hidden="true">{name[0]}</span>,
+  // As in rialto: read out as the name unless alt is "", then as the initials it shows.
+  Avatar: ({ name, alt }: { name: string; alt?: string }) => {
+    const label = (alt ?? name) || undefined;
+    return (
+      <span role={label ? "img" : undefined} aria-label={label}>
+        {name.replace(/(\w)\w*\s*/g, "$1")}
+      </span>
+    );
+  },
   Banner: ({
     children,
     action,
@@ -197,6 +205,7 @@ vi.mock("@mattbutlerengineering/rialto", () => ({
     </button>
   ),
   Stack: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
+  VisuallyHidden: ({ children }: { children: React.ReactNode }) => <span>{children}</span>,
   Text: ({
     children,
     "data-testid": testId,
@@ -325,7 +334,9 @@ describe("DashboardLayout", () => {
       signedInAs({ name: "Jane Doe" });
       renderLayout("/timeline");
 
-      const initials = screen.getByRole("button", { name: "Signed in as Jane Doe" });
+      const initials = screen.getByRole("button", { name: /Signed in as Jane Doe$/ });
+      // The initials are what a voice user reads out, so they are part of the name (WCAG 2.5.3).
+      expect(initials).toHaveAccessibleName(/^JD\b/);
       expect(initials).toHaveAttribute("aria-expanded", "false");
       await userEvent.setup().click(initials);
       expect(initials).toHaveAttribute("aria-expanded", "true");

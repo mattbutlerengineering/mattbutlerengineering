@@ -13,6 +13,7 @@ import {
   Button,
   StatusLED,
   Text,
+  VisuallyHidden,
 } from "@mattbutlerengineering/rialto";
 import type { BreadcrumbItem, ChatAgentState } from "@mattbutlerengineering/rialto";
 import { registry } from "@mbe/rialto-catalog";
@@ -756,11 +757,11 @@ function DashboardLayoutInner() {
                   <Button
                     className={styles.mobileSidebarToggle}
                     onClick={handleMobileToggle}
-                    aria-label={t("layout.signedInAs", { name: userName })}
                     aria-expanded={isMobileMenuOpen}
                     type="button"
                   >
-                    <Avatar name={userName} size="sm" title="" />
+                    <Avatar name={userName} alt="" size="sm" title="" />{" "}
+                    <VisuallyHidden>{t("layout.signedInAs", { name: userName })}</VisuallyHidden>
                   </Button>
                 )}
                 {/* In the bar rather than floating, so it never sits over the page (visible < 768px). */}
