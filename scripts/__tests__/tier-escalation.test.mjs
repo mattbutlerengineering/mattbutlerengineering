@@ -12,6 +12,7 @@ import {
   replayRow,
   runReplay,
 } from "../tier-escalation.mjs";
+import { GUARDRAIL_FILES, isGuardrailPath } from "../lib/guardrail-paths.mjs";
 import { isAutoMergeEligible } from "../merge-queue-eligibility.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
@@ -399,6 +400,12 @@ describe("fix-protocol hold list agrees with the classifier", () => {
       .map((t) => [t, classifyPaths([sample(t)]).tier])
       .filter(([, tier]) => tier < 3);
     expect(low).toEqual([]);
+  });
+
+  it("names the same files the reviewed-merge job holds (#15032)", () => {
+    const unheld = tokens.filter((t) => !isGuardrailPath(sample(t)));
+    const undocumented = [...GUARDRAIL_FILES].filter((file) => !tokens.includes(file));
+    expect({ unheld, undocumented }).toEqual({ unheld: [], undocumented: [] });
   });
 });
 
