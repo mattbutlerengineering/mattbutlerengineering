@@ -516,23 +516,16 @@ jobs:
             exit 1
           fi
 
-          if [ "$CONFIRMED" = "superseded" ]; then
-            echo "::notice::A newer deploy (${LIVE_BUILD}) that contains this commit is live — smoke tests are left to that deploy's own check."
-            exit 0
-          fi
-
           echo "Deploy confirmed on production after ${ATTEMPTS} attempt(s): build-id=${LIVE_BUILD}"
 
       - name: Run smoke tests
         id: run-tests
-        if: steps.poll-deploy.outputs.sha_confirmed != 'superseded'
         env:
           SMOKE_BASE_URL: "https://mattbutlerengineering.com"
           SMOKE_API_URL: "https://api.mattbutlerengineering.com"
-        # `superseded` (#15122): a newer deploy is live and its own check tests
-        # it. A failure here would be blamed on, and could revert, this commit.
-        # The `if:` keeps the implicit success(), so poll-deploy failing
-        # (sha_confirmed=timeout) also skips this step. Running smoke tests against an unconfirmed build
+        # No explicit `if:` needed -- a step's default condition is
+        # success(), so poll-deploy failing (sha_confirmed=timeout) already
+        # skips this step. Running smoke tests against an unconfirmed build
         # would only reproduce the bug this fixes: a pass proves nothing
         # (could be the *old* build), and a fail is not attributable to this
         # deploy either.
