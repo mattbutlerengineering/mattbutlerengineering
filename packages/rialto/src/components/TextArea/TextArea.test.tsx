@@ -256,4 +256,24 @@ describe("TextArea — auto resize", () => {
     rerender(<TextArea label="Session Notes" value="" onChange={() => {}} autoResize />);
     expect(textarea.style.height).toBe("80px");
   });
+
+  it("keeps a manually resized height while typing when autoResize is off", () => {
+    render(<TextArea label="Session Notes" />);
+    const textarea = screen.getByLabelText("Session Notes");
+    // What dragging the native resize handle does.
+    textarea.style.height = "250px";
+
+    fireEvent.change(textarea, { target: { value: "a" } });
+
+    expect(textarea.style.height).toBe("250px");
+  });
+
+  it("drops the fitted height when autoResize turns off", () => {
+    stubScrollHeight(196);
+    const { rerender } = render(<TextArea label="Session Notes" autoResize />);
+
+    rerender(<TextArea label="Session Notes" />);
+
+    expect(screen.getByLabelText("Session Notes").style.height).toBe("");
+  });
 });

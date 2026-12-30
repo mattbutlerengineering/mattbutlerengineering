@@ -88,11 +88,8 @@ export const TextArea = forwardRef<HTMLDivElement, TextAreaProps>(
 
     const handleAutoResize = useCallback(() => {
       const el = textareaRef.current;
-      if (!el) return;
-      if (!autoResize) {
-        el.style.height = "";
-        return;
-      }
+      // Off: leave the height alone, so a manual resize survives typing.
+      if (!el || !autoResize) return;
       el.style.height = "auto";
       el.style.height = `${el.scrollHeight}px`;
     }, [autoResize]);
@@ -102,6 +99,15 @@ export const TextArea = forwardRef<HTMLDivElement, TextAreaProps>(
     useLayoutEffect(() => {
       handleAutoResize();
     }, [handleAutoResize, value, rows]);
+
+    // Turning auto-resize off hands the height back to `rows`.
+    useLayoutEffect(() => {
+      const el = textareaRef.current;
+      if (!autoResize || !el) return;
+      return () => {
+        el.style.height = "";
+      };
+    }, [autoResize]);
 
     const handleChange = useCallback(
       (e: React.ChangeEvent<HTMLTextAreaElement>) => {
