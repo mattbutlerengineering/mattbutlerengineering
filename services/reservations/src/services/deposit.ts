@@ -902,7 +902,11 @@ export class DepositService {
     const venueId = getCurrentVenueId();
     await inVenueTransaction(prisma, venueId, async (tx) => {
       const { count } = await tx.deposit.updateMany({
-        where: { id: depositId, refundOwedCents: deposit.refundOwedCents },
+        where: {
+          id: depositId,
+          refundOwedCents: deposit.refundOwedCents,
+          refundSettledCents: deposit.refundSettledCents,
+        },
         data: {
           refundOwedCents,
           ...(refundOwedCents !== null && deposit.status === "applied"
@@ -1010,7 +1014,12 @@ export class DepositService {
     const venueId = getCurrentVenueId();
     await inVenueTransaction(prisma, venueId, async (tx) => {
       const { count } = await tx.deposit.updateMany({
-        where: { id: depositId, refundOwedCents: expectedCents, refundRetriedAt },
+        where: {
+          id: depositId,
+          refundOwedCents: expectedCents,
+          refundSettledCents: deposit.refundSettledCents,
+          refundRetriedAt,
+        },
         data: {
           refundOwedCents: null,
           refundSettledCents: (deposit.refundSettledCents ?? 0) + expectedCents,

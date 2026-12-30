@@ -319,10 +319,12 @@ async function onChargeRefunded(event: Stripe.Event, deps: WebhookDeps): Promise
         { depositId: deposit.id, paymentIntentId, amountRefunded: charge.amount_refunded },
         "charge.refunded received for a captured deposit; reconciling post-capture refund"
       );
-      const recorded = await deps.deposits.recordPostCaptureRefund(
-        deposit.id,
-        refundedAppAmount(charge.amount_refunded, charge.currency)
-      );
+      // An old event still counts a refund that failed since. Once that money was paid another way,
+      // only Stripe's current total can be added to it (#15136).
+      const refundedCents = deposit.refundSettledCents
+        ? (await deps.payments.getChargeAmounts(paymentIntentId)).refundedCents
+        : refundedAppAmount(charge.amount_refunded, charge.currency);
+      const recorded = await deps.deposits.recordPostCaptureRefund(deposit.id, refundedCents);
       // Staff may have paid back a failed refund by hand (#15129).
       if (recorded.refundOwedCents) await deps.deposits.refreshRefundOwed(deposit.id);
     }

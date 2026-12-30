@@ -3022,7 +3022,7 @@ describe("DepositService", () => {
       await depositService.refreshRefundOwed("dep-123", 3000);
 
       expect(mockDepositDb.updateMany.mock.calls).toEqual([
-        [{ where: { id: "dep-123", refundOwedCents: null }, data }],
+        [{ where: { id: "dep-123", refundOwedCents: null, refundSettledCents: null }, data }],
       ]);
     });
 
@@ -3068,7 +3068,7 @@ describe("DepositService", () => {
         ["pi_1", 4000, "dep-123", "dep-123:retryRefund:4000:2"],
       ]);
       expect(mockDepositDb.updateMany).toHaveBeenCalledWith({
-        where: { id: "dep-123", refundOwedCents: 4000 },
+        where: { id: "dep-123", refundOwedCents: 4000, refundSettledCents: null },
         data: { refundOwedCents: null },
       });
     });
@@ -3088,7 +3088,7 @@ describe("DepositService", () => {
         ["pi_1", 3000, "dep-123", "dep-123:refundPartial:refund:3000:1"],
       ]);
       expect(mockDepositDb.updateMany).toHaveBeenCalledWith({
-        where: { id: "dep-123", refundOwedCents: 3000 },
+        where: { id: "dep-123", refundOwedCents: 3000, refundSettledCents: null },
         data: { refundOwedCents: null },
       });
     });
@@ -3139,7 +3139,12 @@ describe("DepositService", () => {
       expect(mockDepositDb.updateMany.mock.calls).toEqual([
         [
           {
-            where: { id: "dep-123", refundOwedCents: 4000, refundRetriedAt: null },
+            where: {
+              id: "dep-123",
+              refundOwedCents: 4000,
+              refundSettledCents: 1000,
+              refundRetriedAt: null,
+            },
             data: { refundOwedCents: null, refundSettledCents: 5000 },
           },
         ],
@@ -3173,7 +3178,7 @@ describe("DepositService", () => {
         DepositConcurrentUpdateError
       );
 
-      const written = mockDepositDb.updateMany.mock.calls.map(([call]) => call);
+      const written = mockDepositDb.updateMany.mock.calls.map(([call]) => call.data);
       if (count) expect(JSON.stringify(written)).not.toContain("refundSettledCents");
     });
 
