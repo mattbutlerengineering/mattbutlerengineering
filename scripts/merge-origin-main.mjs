@@ -49,6 +49,13 @@ export function mergeOriginMain({
     return { merged: false, status: "up-to-date" };
   }
 
+  // The E2E checkouts are blobless. Reading this diff downloads main's changed files in one go;
+  // left to the merge, git 2.56 also asks the remote for files it has just combined (#15088).
+  const downloaded = runGit(cwd, ["diff", "--shortstat", `HEAD...${targetRef}`]);
+  if (downloaded.status !== 0) {
+    fail(logger, `Failed to download ${targetRef}'s changes: ${downloaded.stderr.trim()}`);
+  }
+
   const merged = runGit(cwd, [
     "-c",
     "user.name=github-actions[bot]",

@@ -829,6 +829,7 @@ function LiveTimelinePage() {
             venueId={selectedVenueId ?? null}
             date={selectedDate}
             tables={tables}
+            reservations={reservations}
             onSelectReservation={(reservationId) => {
               const target = reservations.find((r) => r.id === reservationId);
               if (target) selectReservation(target);

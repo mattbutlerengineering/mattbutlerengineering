@@ -13,7 +13,7 @@ vi.mock("../constants/copilotContext.js", () => ({
   useChatSuggestions: () => [
     {
       label: "Tonight's overview",
-      description: "42 covers across 14 bookings tonight",
+      description: "14 bookings tonight · covers: 42",
       prompt: "How does tonight look?",
     },
   ],
@@ -170,7 +170,7 @@ describe("ChatPage", () => {
       JSON.stringify([
         {
           label: "Tonight's overview",
-          description: "42 covers across 14 bookings tonight",
+          description: "14 bookings tonight · covers: 42",
           prompt: "How does tonight look?",
         },
       ])

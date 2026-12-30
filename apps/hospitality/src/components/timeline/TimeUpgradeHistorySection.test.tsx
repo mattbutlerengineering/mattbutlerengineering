@@ -14,9 +14,11 @@ const events = vi.hoisted(() => ({
   ],
 }));
 
+const changes = vi.hoisted(() => ({ data: [] as unknown[] }));
+
 vi.mock("../../hooks/useTimeUpgrades.js", () => ({
   useReservationEvents: () => ({ data: events }),
-  useVenueTimeUpgradeChanges: () => ({ data: [] }),
+  useVenueTimeUpgradeChanges: () => changes,
 }));
 vi.mock("../../contexts/venue-context-object.js", () => ({
   useOptionalVenue: () => ({
@@ -27,7 +29,10 @@ vi.mock("../../contexts/venue-context-object.js", () => ({
 
 import { TimeUpgradeHistorySection } from "./TimeUpgradeHistorySection.js";
 
-afterEach(() => vi.clearAllMocks());
+afterEach(() => {
+  vi.clearAllMocks();
+  changes.data = [];
+});
 
 describe("TimeUpgradeHistorySection", () => {
   it("words and dates each event (#15009)", () => {
@@ -38,5 +43,21 @@ describe("TimeUpgradeHistorySection", () => {
       expect.stringMatching(/^Booked · Jul 2, 2:05\sPM$/),
       expect.stringMatching(/^Status changed · Jul 2, 2:06\sPM$/),
     ]);
+  });
+
+  it("says why an opt-in ended in words (#15090)", () => {
+    changes.data = [
+      {
+        status: "EXPIRED",
+        reason: "time_upgrade_expired",
+        detailReason: "no_show",
+        originalStartTime: "2026-07-10T23:00:00.000Z",
+        currentStartTime: "2026-07-10T23:00:00.000Z",
+        consistent: true,
+        notification: null,
+      },
+    ];
+    render(<TimeUpgradeHistorySection venueId="v1" reservationId="r1" />);
+    expect(screen.getByText("Reason: guest didn't show")).toBeInTheDocument();
   });
 });
