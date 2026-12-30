@@ -156,6 +156,17 @@ describe("TimeUpgradeStatusBar (#13124)", () => {
     expect(screen.getByTestId("time-upgrade-status-bar")).toHaveTextContent("0 moved");
   });
 
+  it("shows while time upgrades are off only if something is left to see", () => {
+    mocks.settings = { ...mocks.settings!, timeUpgradeMode: "DISABLED", activeAuthorizations: 0 };
+    const { unmount } = renderBar();
+    expect(screen.queryByTestId("time-upgrade-status-bar")).toBeNull();
+    unmount();
+
+    mocks.settings = { ...mocks.settings!, failedNotifications: 1 };
+    renderBar();
+    expect(screen.getByTestId("time-upgrade-status-bar")).toBeInTheDocument();
+  });
+
   it("opens drawer showing empty state when no changes exist", async () => {
     const user = userEvent.setup();
     renderBar();

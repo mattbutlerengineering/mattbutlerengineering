@@ -129,6 +129,14 @@ export function TimeUpgradeStatusBar({
 
   const settings = settingsQuery.data;
   const changes = changesQuery.data ?? [];
+  const nothingToSee =
+    settings.timeUpgradeMode === "DISABLED" &&
+    !changesQuery.error &&
+    changes.length === 0 &&
+    settings.activeAuthorizations + settings.pendingNotifications + settings.failedNotifications ===
+      0;
+  if (nothingToSee) return null;
+
   const movedCount = changes.filter((c) => c.status === "CONSUMED").length;
   const inconsistentCount = changes.filter((c) => !c.consistent).length;
 

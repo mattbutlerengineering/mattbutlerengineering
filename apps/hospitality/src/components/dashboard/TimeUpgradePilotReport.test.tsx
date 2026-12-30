@@ -54,7 +54,7 @@ describe("TimeUpgradePilotReport (#13124)", () => {
       venueId: "v-1",
       from: "2026-07-10",
       to: "2026-07-10",
-      timeUpgradeMode: "DISABLED",
+      timeUpgradeMode: "OBSERVATION",
       preferredTimeMatches: {
         moved: 0,
         observedMatch: 0,
@@ -74,8 +74,13 @@ describe("TimeUpgradePilotReport (#13124)", () => {
       byServiceDate: [],
     };
 
-    render(<TimeUpgradePilotReport venueId="v-1" date="2026-07-10" locale="en-US" />);
+    const page = <TimeUpgradePilotReport venueId="v-1" date="2026-07-10" locale="en-US" />;
+    const { rerender } = render(page);
     expect(screen.getByText("No pilot activity for this date")).toBeInTheDocument();
+
+    mocks.data = { ...mocks.data!, timeUpgradeMode: "DISABLED" };
+    rerender(<TimeUpgradePilotReport venueId="v-1" date="2026-07-10" locale="en-CA" />);
+    expect(screen.queryByTestId("time-upgrade-pilot-report")).toBeNull();
   });
 
   it("separates preferred-time moves, direct fills, subsequent reservations, and completed covers", () => {

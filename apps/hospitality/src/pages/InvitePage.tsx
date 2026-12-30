@@ -315,7 +315,7 @@ function InvitePageContent() {
               </Alert>
             )}
             <div className={styles.actions}>
-              <Button onClick={() => submit("IN")} disabled={rsvp.isPending}>
+              <Button variant="primary" onClick={() => submit("IN")} disabled={rsvp.isPending}>
                 {t("invite.imIn")}
               </Button>
               <Button variant="secondary" onClick={() => submit("OUT")} disabled={rsvp.isPending}>
