@@ -2833,8 +2833,7 @@ describe("reservationService", () => {
         where: { id: "table-1", status: "AVAILABLE" },
         data: { status: "OCCUPIED" },
       });
-      expect(ok(result).table).toBeDefined();
-      expect(ok(result).table!.id).toBe("table-1");
+      expect(ok(result).tables?.map(({ id }) => id)).toEqual(["table-1"]);
     });
 
     it("rolls back the reservation when the in-transaction table update fails", async () => {

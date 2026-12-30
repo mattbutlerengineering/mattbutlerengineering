@@ -1,4 +1,10 @@
-import { TABLE_VALID_TRANSITIONS, partyFitsTable, type Reservation, type Table } from "@mbe/types";
+import {
+  TABLE_VALID_TRANSITIONS,
+  partyFitsTable,
+  type Reservation,
+  type Table,
+  type TableCombination,
+} from "@mbe/types";
 
 /**
  * The client's one reading of "can this party sit at this table?". The table rule comes from
@@ -57,4 +63,45 @@ export function tablesThatFit<
       (table) => table.isActive && tableAcceptsParty(table) && partyFitsTable(table, partySize)
     )
     .sort((a, b) => a.capacity - b.capacity);
+}
+
+/** Somewhere to seat a party: one table, or tables that join. */
+export interface SeatingPlace {
+  id: string;
+  name: string;
+  seats: number;
+  /** Every table the party takes; the first stands for a join in the booking. */
+  tableIds: readonly [string, ...string[]];
+  combinationId?: string;
+}
+
+/** {@link tablesThatFit}, then the joins the party fits whose tables can all be sat at now. */
+export function placesThatFit(
+  tables: readonly Table[],
+  combinations: readonly Pick<
+    TableCombination,
+    "id" | "name" | "tableIds" | "minSeats" | "maxSeats" | "isActive"
+  >[],
+  partySize: number
+): SeatingPlace[] {
+  const free = new Set(
+    tables.filter((table) => table.isActive && tableAcceptsParty(table)).map(({ id }) => id)
+  );
+  const joins = combinations
+    .filter((c) => c.isActive && c.minSeats <= partySize && partySize <= c.maxSeats)
+    .sort((a, b) => a.maxSeats - b.maxSeats)
+    .flatMap(({ id, name, maxSeats, tableIds: [first, ...rest] }): SeatingPlace[] =>
+      first !== undefined && [first, ...rest].every((tableId) => free.has(tableId))
+        ? [{ id, name, seats: maxSeats, tableIds: [first, ...rest], combinationId: id }]
+        : []
+    );
+  return [
+    ...tablesThatFit(tables, partySize).map(({ id, name, capacity }): SeatingPlace => ({
+      id,
+      name,
+      seats: capacity,
+      tableIds: [id],
+    })),
+    ...joins,
+  ];
 }

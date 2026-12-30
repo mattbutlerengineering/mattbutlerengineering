@@ -20,6 +20,8 @@ export interface SeatWaitlistRequest {
   guestName: string;
   partySize: number;
   tableId: string;
+  /** Seat them on every table of this join (#15075). */
+  combinationId?: string;
   venueId: string;
 }
 
@@ -51,6 +53,7 @@ export function useSeatWaitlistEntry() {
         const reservation = await api.reservations.walkIn({
           partySize: request.partySize,
           tableId: request.tableId,
+          ...(request.combinationId ? { combinationId: request.combinationId } : {}),
           venueId: request.venueId,
           guestName: request.guestName,
           waitlistEntryId: request.entryId,

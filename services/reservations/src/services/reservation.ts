@@ -75,12 +75,12 @@ export type CreateReservationResult =
       success: true;
       reservation: Reservation;
       /**
-       * The table whose status was changed as part of creating the reservation.
-       * Set by {@link reservationService.createWalkIn} when it flips the table to
+       * The tables whose status was changed as part of creating the reservation.
+       * Set by {@link reservationService.createWalkIn} when it flips them to
        * OCCUPIED in the same transaction as the reservation insert, so the route
-       * can emit the `table:updated` SSE event only after the commit succeeds.
+       * can emit the `table:updated` SSE events only after the commit succeeds.
        */
-      table?: Table;
+      tables?: Table[];
     }
   | Refused;
 
@@ -1037,6 +1037,21 @@ export const reservationService = {
     if (!(await isTableInVenue(data.tableId, data.venueId))) {
       return TABLE_NOT_IN_VENUE;
     }
+    const joined = data.combinationId
+      ? await tableCombinationService.resolveActiveCombination(
+          data.venueId,
+          data.combinationId,
+          data.partySize
+        )
+      : null;
+    if (data.combinationId && !joined) {
+      return refused({
+        kind: "party_does_not_fit",
+        detail: `Party size ${data.partySize} does not fit this table combination`,
+      });
+    }
+    const tableId = joined?.tableId ?? data.tableId;
+    const tableIds = joined?.tableIds ?? [tableId];
 
     // Walk-ins deliberately skip the availability gate, and with it the service buffer
     // (#10482: the host sees the table): only overlap refuses one. They are counted, never
@@ -1080,12 +1095,12 @@ export const reservationService = {
       dateStr
     );
 
-    const table = await loadTableFit(data.tableId);
+    const fit = joined ? { tableIds } : { table: await loadTableFit(tableId) };
     const endAfter = (minutes: number) => new Date(now.getTime() + minutes * 60_000);
     const judge = (end: Date) =>
       assertBookable({
-        tableId: data.tableId,
-        table,
+        tableId,
+        ...fit,
         window: { startTime: now, endTime: end },
         partySize: data.partySize,
         settings,
@@ -1119,15 +1134,16 @@ export const reservationService = {
     // a concurrent hold creation/confirmation on the same table cannot both pass
     // and double-book. bookSlot re-checks reservation and hold conflicts under the lock.
     const result = await bookSlot({
-      tableId: data.tableId,
+      tableId,
+      ...(joined ? { tableIds, combinationId: joined.combinationId } : {}),
       venueId: data.venueId,
       date: dateOnly,
       window: { startTime: now, endTime },
       partySize: data.partySize,
       checkHoldConflict: true,
       write: async (tx) => {
-        // Create the reservation AND flip the table to OCCUPIED in the SAME
-        // transaction so the two writes commit or roll back together. If the
+        // Create the reservation AND flip its tables to OCCUPIED in the SAME
+        // transaction so the writes commit or roll back together. If a
         // table update throws, the reservation insert is aborted with it — no
         // orphaned reservation row, no table left showing AVAILABLE.
         const createdReservation = await tx.reservation.create({
@@ -1136,7 +1152,8 @@ export const reservationService = {
             startTime: now,
             endTime,
             partySize: data.partySize,
-            tableId: data.tableId,
+            tableId,
+            ...(joined ? { combinationId: joined.combinationId } : {}),
             status: "CONFIRMED",
             guestName: data.guestName ?? "Walk-in",
             guestEmail: waiting?.guestEmail ?? null,
@@ -1167,10 +1184,16 @@ export const reservationService = {
           to: toEventState(createdReservation),
         });
 
-        const occupiedTable = await occupyFreeTable(tx, data.tableId, {
-          actor: actor.type === "staff" ? staffTableActor(actor.id, actor.via) : SYSTEM_TABLE_ACTOR,
-          reservationId: createdReservation.id,
-        });
+        const occupied = [];
+        for (const id of tableIds) {
+          occupied.push(
+            await occupyFreeTable(tx, id, {
+              actor:
+                actor.type === "staff" ? staffTableActor(actor.id, actor.via) : SYSTEM_TABLE_ACTOR,
+              reservationId: createdReservation.id,
+            })
+          );
+        }
 
         // Seating a waitlist party: take them off the list in this same transaction, so a
         // failure can never leave them seated yet still waiting (and offered a second table).
@@ -1188,7 +1211,7 @@ export const reservationService = {
           if (seated.count === 0) throw new WaitlistEntryNotWaitingError();
         }
 
-        return { reservation: createdReservation, table: occupiedTable };
+        return { reservation: createdReservation, tables: occupied };
       },
     }).catch((err: unknown) => {
       if (err instanceof WaitlistEntryNotWaitingError) return null;
@@ -1209,7 +1232,7 @@ export const reservationService = {
     return {
       success: true,
       reservation: toReservation(result.value.reservation),
-      table: toTable(result.value.table),
+      tables: result.value.tables.map(toTable),
     };
   },
 };

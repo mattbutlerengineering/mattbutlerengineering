@@ -458,7 +458,7 @@ export function createReservationTransitions(
             kind: "created",
             door: "walk-in",
             reservation: result.reservation,
-            table: result.table,
+            tables: result.tables,
           },
           result.reservation.venueId
         );

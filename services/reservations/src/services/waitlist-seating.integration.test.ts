@@ -7,6 +7,7 @@ import { inVenueTransaction } from "./in-venue-transaction.js";
 import { assembleRecoveryEvidence } from "./recovery-case.js";
 import { latestBookingLocale } from "./win-back-store.js";
 import { runWithVenueContext } from "./venue-context-store.js";
+import { tableCombinationService } from "./table-combination.js";
 import { waitlistService } from "./waitlist.js";
 
 /**
@@ -65,6 +66,8 @@ describe.skipIf(!DATABASE_URL)("seating a party from the waitlist (real Postgres
       "table_events",
       "reservation_events",
       "reservations",
+      "table_combination_members",
+      "table_combinations",
       "tables",
       "guests",
     ]) {
@@ -169,6 +172,87 @@ describe.skipIf(!DATABASE_URL)("seating a party from the waitlist (real Postgres
 
       await book("2027-01-05", "direct", "en-US");
       expect(await latestBookingLocale(venueId, guest.id)).toBe("en-US");
+    });
+  });
+
+  describe("joined tables (#15075)", () => {
+    const joinTables = async (name: string) => {
+      const tables = await Promise.all(
+        ["A", "B"].map((side) =>
+          prisma.table.create({ data: { venueId, name: `${name}-${side}`, capacity: 4 } })
+        )
+      );
+      const tableIds = tables.map(({ id }) => id);
+      const joined = await tableCombinationService.create(venueId, {
+        name,
+        tableIds,
+        minSeats: 5,
+        maxSeats: 8,
+      });
+      if (!joined.ok) throw new Error(JSON.stringify(joined.error));
+      return { tableIds, combinationId: joined.combination.id };
+    };
+    const wait = (partySize: number, guestPhone: string) =>
+      waitlistService.create({ venueId, partySize, guestName: "Big party", guestPhone });
+    const statuses = async (tableIds: string[]) =>
+      (await prisma.table.findMany({ where: { id: { in: tableIds } } })).map((t) => t.status);
+
+    it("quotes no wait, then seats the party on every table of the join", async () => {
+      await inVenue(async () => {
+        const { tableIds, combinationId } = await joinTables("free");
+        const entry = await wait(8, "+12125550181");
+        expect(entry.estimatedWaitMinutes).toBe(0);
+
+        const result = await reservationService.createWalkIn({
+          venueId,
+          tableId: tableIds[0]!,
+          combinationId,
+          partySize: 8,
+          waitlistEntryId: entry.id,
+        });
+
+        if (!result.success) throw new Error(JSON.stringify(result.refusal));
+        expect(result.reservation.combinationId).toBe(combinationId);
+        expect(result.tables?.map(({ id }) => id).sort()).toEqual([...tableIds].sort());
+        expect(await statuses(tableIds)).toEqual(["OCCUPIED", "OCCUPIED"]);
+      });
+    });
+
+    it("writes nothing when one table of the join is in use", async () => {
+      await inVenue(async () => {
+        const { tableIds, combinationId } = await joinTables("half");
+        await prisma.table.update({ where: { id: tableIds[1]! }, data: { status: "DIRTY" } });
+        const entry = await wait(8, "+12125550182");
+
+        const result = await reservationService.createWalkIn({
+          venueId,
+          tableId: tableIds[0]!,
+          combinationId,
+          partySize: 8,
+          waitlistEntryId: entry.id,
+        });
+
+        expect(result).toMatchObject({ success: false, refusal: { code: "table-not-free" } });
+        expect((await statuses(tableIds)).sort()).toEqual(["AVAILABLE", "DIRTY"]);
+        expect(await prisma.reservation.count({ where: { venueId, combinationId } })).toBe(0);
+        expect(await waitlistService.getById(entry.id)).toMatchObject({ status: "waiting" });
+      });
+    });
+
+    it("refuses a party the join is too big for", async () => {
+      await inVenue(async () => {
+        const { tableIds, combinationId } = await joinTables("small");
+        const result = await reservationService.createWalkIn({
+          venueId,
+          tableId: tableIds[0]!,
+          combinationId,
+          partySize: 2,
+        });
+        expect(result).toMatchObject({
+          success: false,
+          refusal: { kind: "party_does_not_fit" },
+        });
+      });
     });
   });
 

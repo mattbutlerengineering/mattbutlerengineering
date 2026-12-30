@@ -49,6 +49,13 @@ export interface EstimateInput {
   settings?: VenueSettings | null;
 }
 
+/** Tables that can be pushed together for one party. */
+export interface EstimateCombination {
+  tableIds: readonly string[];
+  minSeats: number;
+  maxSeats: number;
+}
+
 export interface EstimateQueueParty {
   id: string;
   partySize: number;
@@ -60,6 +67,8 @@ export interface EstimateQueueInput {
   reservations: readonly EstimateReservation[];
   holds?: readonly EstimateHold[];
   blockedTableIds?: ReadonlySet<string>;
+  /** Joins a party may take when all of their tables are in `tables` and none is blocked. */
+  combinations?: readonly EstimateCombination[];
   queue: readonly EstimateQueueParty[];
   settings?: VenueSettings | null;
   /** The running service's own turn times, which come before the venue's (#14819). */
@@ -186,6 +195,7 @@ export function estimateWaitlistQueue(input: EstimateQueueInput): Map<string, nu
     reservations,
     holds,
     blockedTableIds,
+    combinations = [],
     queue,
     settings,
     durationRules,
@@ -212,6 +222,27 @@ export function estimateWaitlistQueue(input: EstimateQueueInput): Map<string, nu
       return { table, availableAtMs, future };
     });
 
+  type SimTable = (typeof simTables)[number];
+  const byId = new Map(simTables.map((st) => [st.table.id, st]));
+  const joins = combinations.flatMap(({ tableIds, minSeats, maxSeats }) => {
+    const seats = tableIds.flatMap((id) => byId.get(id) ?? []);
+    return seats.length > 0 && seats.length === tableIds.length
+      ? [{ seats, minSeats, maxSeats }]
+      : [];
+  });
+
+  /** The first moment all of `seats` are free together for at least `neededMs`. */
+  const earliestStart = (seats: readonly SimTable[], neededMs: number): number => {
+    let start = Math.max(...seats.map((st) => st.availableAtMs));
+    const blocks = seats.flatMap((st) => st.future).sort((a, b) => a.startMs - b.startMs);
+    for (const block of blocks) {
+      if (block.endMs <= start) continue;
+      if (block.startMs >= start + neededMs + bufferMs) break;
+      start = block.endMs;
+    }
+    return start;
+  };
+
   for (const party of queue) {
     const fittingIds = new Set(
       filterSuitableTables(
@@ -219,45 +250,36 @@ export function estimateWaitlistQueue(input: EstimateQueueInput): Map<string, nu
         party.partySize
       ).map((t) => t.id)
     );
-    if (fittingIds.size === 0) {
-      results.set(party.id, null);
-      continue;
-    }
+    // A party takes one table before tables that join, and the tightest fit before a roomier one.
+    const options = [
+      ...simTables
+        .filter((st) => fittingIds.has(st.table.id))
+        .map((st) => ({ seats: [st], waste: st.table.capacity - party.partySize })),
+      ...joins
+        .filter((join) => join.minSeats <= party.partySize && party.partySize <= join.maxSeats)
+        .map((join) => ({ seats: join.seats, waste: join.maxSeats - party.partySize })),
+    ];
 
     const durationMs = stayMs(party.partySize);
     // As when they are seated: a longer stay alone does not keep them from a table.
     const neededMs = Math.min(durationMs, DEFAULT_WALK_IN_MINUTES * MS_PER_MINUTE);
-    let bestTable: (typeof simTables)[number] | null = null;
-    let bestStartMs = Infinity;
-    let bestWaste = Infinity;
+    const best = options
+      .map((option) => ({ ...option, startMs: earliestStart(option.seats, neededMs) }))
+      .sort(
+        (a, b) =>
+          a.startMs - b.startMs ||
+          a.seats.length - b.seats.length ||
+          a.waste - b.waste ||
+          (a.seats[0]!.table.id < b.seats[0]!.table.id ? -1 : 1)
+      )[0];
 
-    for (const st of simTables) {
-      if (!fittingIds.has(st.table.id)) continue;
-      let candidateStart = st.availableAtMs;
-      for (const block of st.future) {
-        if (block.endMs <= candidateStart) continue;
-        if (block.startMs >= candidateStart + neededMs + bufferMs) break;
-        candidateStart = block.endMs;
-      }
-      const waste = st.table.capacity - party.partySize;
-      if (
-        candidateStart < bestStartMs ||
-        (candidateStart === bestStartMs &&
-          (waste < bestWaste || (waste === bestWaste && st.table.id < (bestTable?.table.id ?? ""))))
-      ) {
-        bestTable = st;
-        bestStartMs = candidateStart;
-        bestWaste = waste;
-      }
-    }
-
-    if (!bestTable) {
+    if (!best) {
       results.set(party.id, null);
       continue;
     }
 
-    bestTable.availableAtMs = bestStartMs + durationMs + bufferMs;
-    results.set(party.id, Math.max(0, Math.round((bestStartMs - nowMs) / MS_PER_MINUTE)));
+    for (const st of best.seats) st.availableAtMs = best.startMs + durationMs + bufferMs;
+    results.set(party.id, Math.max(0, Math.round((best.startMs - nowMs) / MS_PER_MINUTE)));
   }
 
   return results;

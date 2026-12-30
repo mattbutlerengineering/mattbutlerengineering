@@ -16,6 +16,7 @@ import {
   useRefreshWaitlist,
 } from "../hooks/useWaitlist.js";
 import { useTables } from "../hooks/useTables.js";
+import { useTableCombinations } from "../hooks/useTableCombinations.js";
 import { useApiClient } from "../hooks/useApiClient.js";
 import { useStaffTonight, type StaffTonight } from "../hooks/useStaffTonight.js";
 import { useVenueTeam } from "../hooks/useVenueTeam.js";
@@ -60,6 +61,7 @@ vi.mock("../hooks/useWaitlist.js", () => ({
   useRefreshWaitlist: vi.fn(),
 }));
 vi.mock("../hooks/useTables.js", () => ({ useTables: vi.fn() }));
+vi.mock("../hooks/useTableCombinations.js", () => ({ useTableCombinations: vi.fn() }));
 vi.mock("../hooks/useApiClient.js", () => ({ useApiClient: vi.fn() }));
 vi.mock("../hooks/useLiveAvailability.js", () => ({ useLiveAvailability: vi.fn() }));
 vi.mock("../hooks/useStaffTonight.js", () => ({ useStaffTonight: vi.fn() }));
@@ -398,6 +400,12 @@ describe("WaitlistPage", () => {
     vi.mocked(useVenue).mockReturnValue(mockVenue);
     vi.mocked(useTables).mockReturnValue({
       data: [makeTable()],
+      isLoading: false,
+      error: null,
+      refetch: vi.fn(),
+    });
+    vi.mocked(useTableCombinations).mockReturnValue({
+      data: [],
       isLoading: false,
       error: null,
       refetch: vi.fn(),
@@ -1608,6 +1616,61 @@ describe("WaitlistPage", () => {
         });
       });
       await waitFor(() => expect(mockRefreshList).toHaveBeenCalled());
+    });
+
+    it("seats a party no single table fits on tables that join (#15075)", async () => {
+      const walkIn = vi.fn().mockResolvedValue({ id: "res-1" });
+      vi.mocked(useApiClient).mockReturnValue({
+        reservations: { walkIn },
+      } as unknown as ReturnType<typeof useApiClient>);
+      vi.mocked(useTables).mockReturnValue({
+        data: [makeTable({ id: "t1" }), makeTable({ id: "t2" })],
+        isLoading: false,
+        error: null,
+        refetch: vi.fn(),
+      });
+      vi.mocked(useTableCombinations).mockReturnValue({
+        data: [
+          {
+            id: "join-1",
+            venueId: "venue-abc",
+            name: "Window pair",
+            tableIds: ["t1", "t2"],
+            minSeats: 5,
+            maxSeats: 8,
+            isActive: true,
+            createdAt: "2026-01-01T00:00:00.000Z",
+            updatedAt: "2026-01-01T00:00:00.000Z",
+          },
+        ],
+        isLoading: false,
+        error: null,
+        refetch: vi.fn(),
+      });
+      vi.mocked(useWaitlist).mockReturnValue({
+        data: [makeEntry({ id: "wl-1", partySize: 8, guestName: "Jane Doe" })],
+        isLoading: false,
+        error: null,
+        refetch: vi.fn(),
+      });
+
+      renderPage();
+      expect(screen.getByRole("option", { name: "Window pair (seats 8)" })).toBeInTheDocument();
+      fireEvent.click(screen.getByRole("button", { name: "Seat" }));
+
+      await waitFor(() => {
+        expect(walkIn).toHaveBeenCalledWith({
+          partySize: 8,
+          guestName: "Jane Doe",
+          venueId: "venue-abc",
+          tableId: "t1",
+          combinationId: "join-1",
+          waitlistEntryId: "wl-1",
+        });
+      });
+      await waitFor(() =>
+        expect(pageStatus()).toHaveTextContent(/^Seated Jane Doe at Window pair/)
+      );
     });
 
     it('seat success speaks the sentence once, toasts a "View on Timeline" handoff to the booking\'s day on the Timeline with the party selected, and focuses the next card', async () => {

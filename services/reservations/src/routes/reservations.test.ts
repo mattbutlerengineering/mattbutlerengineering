@@ -1436,7 +1436,7 @@ describe("Reservation Routes", () => {
       vi.mocked(reservationService.createWalkIn).mockResolvedValueOnce({
         success: true,
         reservation: walkInReservation,
-        table: occupiedTable,
+        tables: [occupiedTable],
       });
 
       const response = await app.inject({
