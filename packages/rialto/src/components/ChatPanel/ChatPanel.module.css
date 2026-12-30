@@ -114,6 +114,7 @@
   flex: 1;
   height: auto;
   min-block-size: 0;
+  padding-block-start: var(--rialto-space-sm);
 }
 
 .messagesWrap {

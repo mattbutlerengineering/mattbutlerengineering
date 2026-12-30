@@ -90,6 +90,7 @@ export const SlotAlertStatusViewSchema = z.object({
   partySize: z.number().int().min(1),
   status: SlotAlertStatusSchema,
   notifiedAt: z.string().nullable(),
+  offeredStartTime: z.string().nullable().optional(),
   expiresAt: z.string().nullable(),
   declinedAt: z.string().nullable(),
   createdAt: z.string(),

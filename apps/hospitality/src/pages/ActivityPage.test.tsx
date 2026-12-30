@@ -226,6 +226,38 @@ describe("ActivityPage", () => {
     expect(within(resEntry).getByText("Osteria Beta")).toBeInTheDocument();
   });
 
+  it("keeps the venue filter once one venue is chosen, so all venues can be shown again (#15197)", async () => {
+    const user = userEvent.setup();
+    // The server lists only the venue it was asked for.
+    mockActivityResult = {
+      ...mockActivityResult,
+      pages: [{ ...SAMPLE_PAGE, venues: [{ id: "venue-b", name: "Osteria Beta" }] }],
+    };
+    renderPage("/activity?venue=venue-b");
+    expect(mockUseActivity).toHaveBeenLastCalledWith(
+      expect.objectContaining({ venueId: "venue-b" })
+    );
+    await user.click(screen.getByRole("combobox", { name: "Venue" }));
+    await user.click(screen.getByRole("option", { name: "All venues in group" }));
+    expect(mockUseActivity).toHaveBeenLastCalledWith(
+      expect.not.objectContaining({ venueId: expect.anything() })
+    );
+  });
+
+  it("ignores a venue filter left from another group's venue (#15197)", () => {
+    const solo: Venue = { ...VENUE_ALPHA, id: "venue-c", venueGroupId: null, name: "Cafe Solo" };
+    mockVenueContext = {
+      ...mockVenueContext,
+      venues: [VENUE_ALPHA, VENUE_BETA, solo],
+      selectedVenueId: solo.id,
+      selectedVenue: solo,
+    };
+    renderPage("/activity?venue=venue-b");
+    expect(mockUseActivity).toHaveBeenLastCalledWith(
+      expect.objectContaining({ venueId: "venue-c" })
+    );
+  });
+
   it("switches venue when clicking another venue's entry and navigates to the destination", async () => {
     const order: string[] = [];
     mockSetVenueId.mockImplementation((id: string) => order.push(`venue:${id}`));

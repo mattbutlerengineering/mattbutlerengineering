@@ -1510,6 +1510,24 @@ exports[`Reservation service schemas > VenueSchema matches snapshot 1`] = `
                 "open": {
                   "type": "string",
                 },
+                "periods": {
+                  "items": {
+                    "properties": {
+                      "close": {
+                        "type": "string",
+                      },
+                      "open": {
+                        "type": "string",
+                      },
+                    },
+                    "required": [
+                      "open",
+                      "close",
+                    ],
+                    "type": "object",
+                  },
+                  "type": "array",
+                },
               },
               "required": [
                 "open",
@@ -1527,6 +1545,24 @@ exports[`Reservation service schemas > VenueSchema matches snapshot 1`] = `
                 },
                 "open": {
                   "type": "string",
+                },
+                "periods": {
+                  "items": {
+                    "properties": {
+                      "close": {
+                        "type": "string",
+                      },
+                      "open": {
+                        "type": "string",
+                      },
+                    },
+                    "required": [
+                      "open",
+                      "close",
+                    ],
+                    "type": "object",
+                  },
+                  "type": "array",
                 },
               },
               "required": [
@@ -1546,6 +1582,24 @@ exports[`Reservation service schemas > VenueSchema matches snapshot 1`] = `
                 "open": {
                   "type": "string",
                 },
+                "periods": {
+                  "items": {
+                    "properties": {
+                      "close": {
+                        "type": "string",
+                      },
+                      "open": {
+                        "type": "string",
+                      },
+                    },
+                    "required": [
+                      "open",
+                      "close",
+                    ],
+                    "type": "object",
+                  },
+                  "type": "array",
+                },
               },
               "required": [
                 "open",
@@ -1563,6 +1617,24 @@ exports[`Reservation service schemas > VenueSchema matches snapshot 1`] = `
                 },
                 "open": {
                   "type": "string",
+                },
+                "periods": {
+                  "items": {
+                    "properties": {
+                      "close": {
+                        "type": "string",
+                      },
+                      "open": {
+                        "type": "string",
+                      },
+                    },
+                    "required": [
+                      "open",
+                      "close",
+                    ],
+                    "type": "object",
+                  },
+                  "type": "array",
                 },
               },
               "required": [
@@ -1582,6 +1654,24 @@ exports[`Reservation service schemas > VenueSchema matches snapshot 1`] = `
                 "open": {
                   "type": "string",
                 },
+                "periods": {
+                  "items": {
+                    "properties": {
+                      "close": {
+                        "type": "string",
+                      },
+                      "open": {
+                        "type": "string",
+                      },
+                    },
+                    "required": [
+                      "open",
+                      "close",
+                    ],
+                    "type": "object",
+                  },
+                  "type": "array",
+                },
               },
               "required": [
                 "open",
@@ -1600,6 +1690,24 @@ exports[`Reservation service schemas > VenueSchema matches snapshot 1`] = `
                 "open": {
                   "type": "string",
                 },
+                "periods": {
+                  "items": {
+                    "properties": {
+                      "close": {
+                        "type": "string",
+                      },
+                      "open": {
+                        "type": "string",
+                      },
+                    },
+                    "required": [
+                      "open",
+                      "close",
+                    ],
+                    "type": "object",
+                  },
+                  "type": "array",
+                },
               },
               "required": [
                 "open",
@@ -1617,6 +1725,24 @@ exports[`Reservation service schemas > VenueSchema matches snapshot 1`] = `
                 },
                 "open": {
                   "type": "string",
+                },
+                "periods": {
+                  "items": {
+                    "properties": {
+                      "close": {
+                        "type": "string",
+                      },
+                      "open": {
+                        "type": "string",
+                      },
+                    },
+                    "required": [
+                      "open",
+                      "close",
+                    ],
+                    "type": "object",
+                  },
+                  "type": "array",
                 },
               },
               "required": [

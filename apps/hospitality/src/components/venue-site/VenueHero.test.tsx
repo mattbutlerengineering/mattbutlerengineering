@@ -46,6 +46,17 @@ function renderHero(p: VenueProfile | undefined, h: OperatingHours | null) {
 }
 
 describe("VenueHero", () => {
+  it("lists each period of a day that closes between services", () => {
+    const periods = [
+      { open: "12:00", close: "14:00" },
+      { open: "18:00", close: "22:00" },
+    ];
+    renderHero(profile, { ...hours, monday: { open: "12:00", close: "22:00", periods } });
+    fireEvent.click(screen.getByRole("button", { name: "All hours" }));
+    const monday = screen.getByText("Monday").closest("li")!;
+    expect(monday).toHaveTextContent("12:00 PM – 2:00 PM, 6:00 PM – 10:00 PM");
+  });
+
   it("titles the details as a named section, now that they follow the booking card", () => {
     renderHero(profile, hours);
     const heading = screen.getByRole("heading", { level: 2, name: "Before you go" });

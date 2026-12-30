@@ -117,7 +117,6 @@ export function ActivityPage() {
   const now = useNow();
 
   const preset = parsePreset(searchParams.get("preset"));
-  const venueFilter = searchParams.get("venue") ?? "";
   const categoryFilter = parseCategory(searchParams.get("category"));
   const actorFilter = parseActor(searchParams.get("actor"));
   const customFrom = searchParams.get("from") ?? "";
@@ -191,6 +190,15 @@ export function ActivityPage() {
   }, [preset, tonightFrom, todayKey, customFrom, customTo]);
 
   const venueGroupId = selectedVenue?.venueGroupId ?? undefined;
+  // From the app's own list: the server names only the venue it was asked for.
+  const availableVenues = useMemo(() => {
+    if (venueGroupId) return venues.filter((v) => v.venueGroupId === venueGroupId);
+    return selectedVenue ? [selectedVenue] : [];
+  }, [venueGroupId, venues, selectedVenue]);
+  const isMultiVenue = availableVenues.length > 1;
+  // A filter left from another group's venue names nothing here.
+  const venueParam = searchParams.get("venue");
+  const venueFilter = availableVenues.some((v) => v.id === venueParam) ? venueParam : null;
 
   const shown = activitySearchCodes(urlQuery, t);
   const queryParams = useMemo(
@@ -226,17 +234,6 @@ export function ActivityPage() {
   const firstPage = activity.pages[0];
   const items = useMemo(() => activity.pages.flatMap((page) => page.items), [activity.pages]);
 
-  const availableVenues = useMemo(() => {
-    if (firstPage && firstPage.venues.length > 0) return firstPage.venues;
-    if (venueGroupId) {
-      return venues
-        .filter((v) => v.venueGroupId === venueGroupId)
-        .map((v) => ({ id: v.id, name: v.name }));
-    }
-    return selectedVenue ? [{ id: selectedVenue.id, name: selectedVenue.name }] : [];
-  }, [firstPage, venueGroupId, venues, selectedVenue]);
-
-  const isMultiVenue = availableVenues.length > 1;
   const scopeTitle = firstPage?.venueGroup?.name ?? selectedVenue?.name ?? t("activity.title");
 
   const groupedByDay = useMemo(() => {

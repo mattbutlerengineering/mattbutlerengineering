@@ -1,6 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
+import { useState } from "react";
 import { describe, it, expect, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { TimeWaitlistStatusView } from "./TimeWaitlistStatusView.js";
 
@@ -64,6 +65,72 @@ describe("TimeWaitlistStatusView", () => {
     renderStatus();
     expect(screen.getByText(/7:00 PM/)).toBeInTheDocument();
     expect(screen.queryByText(/19:00/)).not.toBeInTheDocument();
+  });
+
+  it("says when an offer runs out, on the venue's clock, and that the table is not held (#15177)", async () => {
+    timeWaitlistStatus.mockResolvedValue({
+      ...JOINED,
+      status: "OFFERED",
+      offerExpiresAt: "2026-05-20T22:30:00.000Z",
+      claimToken: "claim-1",
+    });
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <TimeWaitlistStatusView
+          api={api}
+          venueSlug="the-oak-table"
+          joined={{ ...JOINED, status: "OFFERED" as const }}
+          venueTimezone="America/New_York"
+          onClaim={vi.fn()}
+          onNewBooking={vi.fn()}
+        />
+      </QueryClientProvider>
+    );
+    const deadline = await screen.findByText(/Claim it by 6:30\sPM/);
+    expect(deadline).toHaveTextContent(/someone else could book it first/i);
+  });
+
+  it("stops offering the table as soon as the claim is refused (#15204)", async () => {
+    const kept = "Someone else booked this table first. You’re still on the waitlist.";
+    const offered = {
+      ...JOINED,
+      status: "OFFERED",
+      offerExpiresAt: "2026-05-20T22:30:00.000Z",
+      claimToken: "claim-1",
+    };
+    // The refusal itself puts the guest back in line.
+    const claim = vi.fn(() => {
+      timeWaitlistStatus.mockResolvedValue({ ...JOINED, status: "WAITING" });
+    });
+    timeWaitlistStatus.mockResolvedValue(offered);
+    function Page() {
+      const [error, setError] = useState<string | null>(null);
+      return (
+        <TimeWaitlistStatusView
+          api={api}
+          venueSlug="the-oak-table"
+          joined={{ ...JOINED, status: "OFFERED" as const }}
+          onClaim={() => {
+            claim();
+            setError(kept);
+          }}
+          claimError={error}
+          onNewBooking={vi.fn()}
+        />
+      );
+    }
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <Page />
+      </QueryClientProvider>
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Claim table" }));
+    await waitFor(() =>
+      expect(screen.getByRole("heading")).toHaveTextContent("You’re on the waitlist")
+    );
+    expect(screen.queryByRole("button", { name: "Claim table" })).not.toBeInTheDocument();
+    expect(screen.getByTestId("alert")).toHaveTextContent(kept);
   });
 
   it("promises a text message when the venue can send one", () => {

@@ -229,14 +229,20 @@ function BriefingCard({ entry }: { entry: BriefingEntry }) {
         )}
 
         {guest?.staffNotes?.map((note) => (
-          <Text
-            key={`${note.createdAt}:${note.text}`}
-            variant="caption"
-            color="secondary"
-            className={styles.notes}
-          >
-            {note.text}
-          </Text>
+          <Stack key={`${note.createdAt}:${note.text}`} gap="2xs">
+            <Text variant="label" color="secondary">
+              {t("crm.card.staffNoteOn", {
+                date: fmt.formatInstant(note.createdAt, {
+                  month: "short",
+                  day: "numeric",
+                  year: "numeric",
+                }),
+              })}
+            </Text>
+            <Text variant="caption" color="secondary" dir="auto" className={styles.notes}>
+              {note.text}
+            </Text>
+          </Stack>
         ))}
       </div>
     </Card>

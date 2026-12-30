@@ -78,4 +78,17 @@ describe("DashboardLayout command-palette hint: label in name", () => {
     expect(hint).not.toHaveAttribute("aria-label");
     expect(hint).toHaveAccessibleName(/^Ctrl ?K Search$/);
   });
+
+  // Button wraps its children in one span, so the button's own flex gap never reached the icon,
+  // keycaps and label (#15200). They must share a flex row that owns the gap.
+  it("spaces the icon, keycaps and label inside one flex row", () => {
+    const { container } = renderLayout();
+    const kbds = container.querySelectorAll(".commandHint kbd");
+    expect(kbds).toHaveLength(2);
+    const row = kbds[0]?.parentElement;
+    expect(row).toHaveClass("commandHintContent");
+    expect(kbds[1]?.parentElement).toBe(row);
+    expect(row?.querySelector("svg, [data-glyph]")).not.toBeNull();
+    expect(row?.textContent).toBe("Ctrl K Search");
+  });
 });

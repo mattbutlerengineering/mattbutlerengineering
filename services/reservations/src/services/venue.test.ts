@@ -22,6 +22,7 @@ vi.mock("./database.js", async () => {
         count: vi.fn(),
       },
       dateException: { findMany: vi.fn(async () => []) },
+      weeklyScheduleService: { findMany: vi.fn(async () => []) },
       venueMembership: {
         create: vi.fn(),
         count: vi.fn(),
