@@ -3,8 +3,9 @@ import { Stack, Tag, Text } from "@mattbutlerengineering/rialto";
 import { ErrorRetryBanner } from "../ErrorRetryBanner.js";
 import { useGuest } from "../../hooks/useGuests.js";
 import { dietaryRestrictionText, isAllergyTag } from "./guest-signals.js";
+import { ProfileNotes } from "./ProfileNotes.js";
 
-/** The allergies on a guest's profile, and what stands in for them until the profile is read. */
+/** The allergies and notes on a guest's profile, and what stands in for them until the profile is read. */
 export function GuestAllergies({ guestId }: { guestId: string }) {
   const { t } = useTranslation();
   const { data: guest, isLoading, error, refetch } = useGuest(guestId);
@@ -29,14 +30,18 @@ export function GuestAllergies({ guestId }: { guestId: string }) {
   }
 
   const allergies = (guest?.dietaryRestrictions ?? []).filter(isAllergyTag);
-  if (allergies.length === 0) return null;
   return (
-    <Stack direction="row" gap="xs" wrap>
-      {allergies.map((restriction) => (
-        <Tag key={restriction} variant="error">
-          {t("timeline.sheet.allergy", { restriction: dietaryRestrictionText(restriction, t) })}
-        </Tag>
-      ))}
-    </Stack>
+    <>
+      {allergies.length > 0 && (
+        <Stack direction="row" gap="xs" wrap>
+          {allergies.map((restriction) => (
+            <Tag key={restriction} variant="error">
+              {t("timeline.sheet.allergy", { restriction: dietaryRestrictionText(restriction, t) })}
+            </Tag>
+          ))}
+        </Stack>
+      )}
+      <ProfileNotes notes={guest?.notes} />
+    </>
   );
 }
