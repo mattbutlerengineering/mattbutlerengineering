@@ -12,7 +12,8 @@ export interface SeatDialogProps {
     Partial<Pick<WaitlistEntry, "status" | "guestPhone">>;
   /** The booking being seated; its allergies, requests and wishes show before the Host confirms. */
   reservation?: Reservation;
-  table: Table;
+  /** A single table, or the join the party takes. */
+  table: Pick<Table, "name"> & Partial<Pick<Table, "tableNumber">>;
   isSeating: boolean;
   /** The live feed is down: the plan the host dropped on may be out of date. */
   isStale: boolean;

@@ -52,6 +52,7 @@ import { useSSEStatus } from "../hooks/useSSESync.js";
 import { useGuest } from "../hooks/useGuests.js";
 import { useGuestSignalBadges } from "../hooks/useGuestSignalBadges.js";
 import { useTimelineData } from "../hooks/useTimelineData.js";
+import { useTableCombinations } from "../hooks/useTableCombinations.js";
 import { useApproveAutopilotMove } from "../hooks/useApproveAutopilotMove.js";
 import { useTonightAutopilot } from "../hooks/useTonightAutopilot.js";
 import { useCancellationQuote } from "../hooks/useCancellationQuote.js";
@@ -209,6 +210,7 @@ function LiveTimelinePage() {
     updateTableStatus,
   } = useTimelineData({ venueId: selectedVenueId ?? undefined, date: selectedDate });
   const { data: availabilityConfig } = useAvailabilityConfig({ venueId: selectedVenueId ?? null });
+  const { data: combinations } = useTableCombinations({ venueId: selectedVenueId });
 
   // Derived from the id so the panel is never stale after a refetch.
   const selectedReservation = useMemo(
@@ -954,6 +956,7 @@ function LiveTimelinePage() {
       )}
       {walkInDialogOpen && selectedVenueId && (
         <WalkInDialog
+          combinations={combinations}
           tables={tables}
           venueId={selectedVenueId}
           reservations={reservations}

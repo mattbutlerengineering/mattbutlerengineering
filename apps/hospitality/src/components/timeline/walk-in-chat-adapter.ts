@@ -1,7 +1,7 @@
 import type { TFunction } from "i18next";
-import type { Guest, Occasion, SeatingPreference, Table } from "@mbe/types";
+import type { Guest, Occasion, SeatingPreference, Table, TableCombination } from "@mbe/types";
 import type { useApiClient } from "../../hooks/useApiClient.js";
-import { tablesThatFit } from "../../utils/seating.js";
+import { placesThatFit } from "../../utils/seating.js";
 import type { FormChatAdapter, FormPatch } from "../form-chat/form-chat-adapter.js";
 import { OCCASIONS, SEATINGS } from "../form-chat/form-chat-options.js";
 import type { FormPatchOutcome } from "../form-chat/form-chat-stream.js";
@@ -11,8 +11,8 @@ import type { FormPatchOutcome } from "../form-chat/form-chat-stream.js";
  * and its own setters, and nothing here saves anything.
  *
  * A party size may be one no table fits: the dialog then shows its nothing-free caption and the
- * table stays empty. A table must be one that seats the party now, judged against the party the
- * patch lands on.
+ * table stays empty. A table or join must be one that seats the party now, judged against the party
+ * the patch lands on.
  */
 
 const PARTY_SIZES = { min: 1 };
@@ -21,6 +21,7 @@ type Api = Pick<ReturnType<typeof useApiClient>, "guests">;
 
 export interface WalkInBindings {
   tables: readonly Table[];
+  combinations: readonly TableCombination[];
   /** The dialog's values right now, as flat strings (`guestId` is the picked guest's id). */
   draft: Record<string, string>;
   api: Api;
@@ -51,11 +52,11 @@ function tableErrors(
 ): Errors {
   if (data.tableId === undefined) return {};
   const size = Number(merged.partySize);
-  const fitting = tablesThatFit(b.tables, size);
+  const fitting = placesThatFit(b.tables, b.combinations, size);
   if (fitting.length === 0) {
     return { tableId: b.t("formChat.walkIn.noTableFits", { size: merged.partySize }) };
   }
-  return fitting.some((table) => table.id === data.tableId)
+  return fitting.some((place) => place.id === data.tableId)
     ? {}
     : { tableId: b.t("formChat.walkIn.tableUnavailable", { size: merged.partySize }) };
 }
