@@ -545,7 +545,8 @@
       "connecting": "Connecting your browser to Identity",
       "signIn": "Sign In",
       "busy": "Heading to sign-in",
-      "caption": "Manage reservations, guests, and floor plans"
+      "caption": "Manage reservations, guests, and floor plans",
+      "guestHint": "Here about a booking? Use the link in your confirmation email."
     },
     "callback": {
       "label": "Verifying your sign-in",

@@ -605,7 +605,7 @@ function ManageReservationPageContent() {
 
             {venue && !isNightOf && reservation.status !== "CANCELLED" && (
               <Card>
-                <Stack gap="md" style={{ padding: "1.5rem" }}>
+                <Stack gap="md" className={styles.cardInset}>
                   <Text as="h2" variant="label">
                     {t("bookingWidget.calendar.title")}
                   </Text>

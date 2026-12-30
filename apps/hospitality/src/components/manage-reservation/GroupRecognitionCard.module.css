@@ -2,6 +2,13 @@
   padding: var(--rialto-space-lg);
 }
 
+/* A phone has no width to spare for a second inset inside the card's own padding. */
+@media (max-width: 639px) {
+  .cardInset {
+    padding: 0;
+  }
+}
+
 .statusRow {
   display: flex;
   align-items: center;

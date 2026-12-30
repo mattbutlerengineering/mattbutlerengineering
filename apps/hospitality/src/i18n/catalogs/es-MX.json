@@ -554,7 +554,8 @@
       "connecting": "Conectando tu navegador con Identidad",
       "signIn": "Iniciar sesión",
       "busy": "Yendo al inicio de sesión",
-      "caption": "Administra reservas, clientes y planos de sala"
+      "caption": "Administra reservas, clientes y planos de sala",
+      "guestHint": "¿Vienes por una reserva? Usa el enlace de tu correo de confirmación."
     },
     "callback": {
       "label": "Verificando tu inicio de sesión",
