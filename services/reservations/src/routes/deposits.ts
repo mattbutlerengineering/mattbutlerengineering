@@ -7,6 +7,7 @@ import { resolveVenueId } from "../services/resolve-venue.js";
 import { venueScoped } from "./venue-scope.js";
 import { depositTransitionHandler } from "./deposit-transition-handler.js";
 import { depositToWire } from "./deposit-wire.js";
+import { partyCame } from "../services/party-came.js";
 
 type DepositsQuery = { reservationId?: string; venueId?: string; date?: string };
 
@@ -72,7 +73,12 @@ async function requireDepositSelector(
  * inside its own definer body rather than as a separate unscoped Prisma read.
  */
 export const depositRoutes: FastifyPluginAsync = async (fastify) => {
-  const { depositService, venueService } = fastify.services;
+  const { depositService, venueService, reservationService } = fastify.services;
+
+  const bookingPartyCame = async (reservationId: string) => {
+    const reservation = await reservationService.getById(reservationId);
+    return reservation !== null && partyCame(reservation);
+  };
 
   // POST /api/v1/deposits — create a deposit
   registerEndpoint(fastify, depositEndpoints.create, {
@@ -232,7 +238,11 @@ export const depositRoutes: FastifyPluginAsync = async (fastify) => {
     },
     preValidation: requireAuth,
     preHandler: requireAdmin,
-    handler: depositTransitionHandler(depositService, (id) => depositService.apply(id)),
+    handler: depositTransitionHandler(
+      depositService,
+      (id) => depositService.apply(id),
+      bookingPartyCame
+    ),
   });
 
   registerEndpoint(fastify, depositEndpoints.refund, {
@@ -258,7 +268,11 @@ export const depositRoutes: FastifyPluginAsync = async (fastify) => {
     },
     preValidation: requireAuth,
     preHandler: requireAdmin,
-    handler: depositTransitionHandler(depositService, (id) => depositService.forfeit(id, "staff")),
+    handler: depositTransitionHandler(
+      depositService,
+      (id) => depositService.forfeit(id, "staff"),
+      bookingPartyCame
+    ),
   });
 
   registerEndpoint(fastify, depositEndpoints.retryRefund, {

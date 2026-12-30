@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
-import { Button, Dialog, Stack, Text } from "@mattbutlerengineering/rialto";
+import { Alert, Button, Dialog, Stack, Text } from "@mattbutlerengineering/rialto";
+import { ApiClientError } from "@mbe/api-client";
 import { ErrorRetryBanner } from "../ErrorRetryBanner.js";
 import { UNLESS_COVERED, useFocusAfter } from "../../hooks/useFocusAfter.js";
 import { describeApiError, type ApiErrorDescription } from "../../lib/describe-api-error.js";
@@ -9,7 +10,7 @@ import styles from "./MarkNoShowDialog.module.css";
 interface MarkNoShowDialogProps {
   guestName: string | null;
   /** Rejects on failure — the dialog owns showing it (architecture § Dialog contracts). */
-  onConfirm: () => Promise<void>;
+  onConfirm: (despiteSeating: boolean) => Promise<void>;
   onClose: () => void;
 }
 
@@ -37,6 +38,8 @@ interface MarkNoShowDialogProps {
 export function MarkNoShowDialog({ guestName, onConfirm, onClose }: MarkNoShowDialogProps) {
   const { t } = useTranslation();
   const [isLoading, setIsLoading] = useState(false);
+  /** The server has the party on record as seated: pressing again says that it never sat (#15086). */
+  const [isSeatedOnRecord, setIsSeatedOnRecord] = useState(false);
   const [failure, setFailure] = useState<ApiErrorDescription | null>(null);
 
   const confirmRef = useRef<HTMLButtonElement>(null);
@@ -56,9 +59,11 @@ export function MarkNoShowDialog({ guestName, onConfirm, onClose }: MarkNoShowDi
     setIsLoading(true);
     setFailure(null);
     try {
-      await onConfirm();
+      await onConfirm(isSeatedOnRecord);
     } catch (err) {
-      setFailure(describeApiError(err));
+      if (err instanceof ApiClientError && err.problemDetails.code === "party-was-seated") {
+        setIsSeatedOnRecord(true);
+      } else setFailure(describeApiError(err));
       if (confirmRef.current)
         focusAfter({ kind: "element", element: confirmRef.current }, UNLESS_COVERED);
     } finally {
@@ -84,7 +89,11 @@ export function MarkNoShowDialog({ guestName, onConfirm, onClose }: MarkNoShowDi
             isLoading={isLoading}
             loadingText={t("timeline.noShowDialog.marking")}
           >
-            {t("timeline.noShowDialog.confirm")}
+            {t(
+              isSeatedOnRecord
+                ? "timeline.noShowDialog.confirmNeverSat"
+                : "timeline.noShowDialog.confirm"
+            )}
           </Button>
         </div>
       }
@@ -96,6 +105,12 @@ export function MarkNoShowDialog({ guestName, onConfirm, onClose }: MarkNoShowDi
             components={{ guest: <strong>{displayName}</strong> }}
           />
         </Text>
+
+        {isSeatedOnRecord && (
+          <Alert variant="warning" title={t("timeline.noShowDialog.seatedTitle")}>
+            {t("timeline.noShowDialog.seated")}
+          </Alert>
+        )}
 
         {failure && (
           <ErrorRetryBanner

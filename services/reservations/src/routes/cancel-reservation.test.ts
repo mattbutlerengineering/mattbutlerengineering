@@ -15,6 +15,7 @@ vi.mock("../services/reservation.js", () => ({
   },
 }));
 
+vi.mock("../services/party-came.js", () => ({ partyCame: vi.fn(async () => false) }));
 vi.mock("../services/venue.js", () => ({
   venueService: {
     list: vi.fn(),

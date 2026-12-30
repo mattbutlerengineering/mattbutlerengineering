@@ -2,6 +2,8 @@ import { describe, it, expect, vi, beforeAll, beforeEach, afterEach, afterAll } 
 import { buildApp } from "../app.js";
 import { perTestClientIp } from "../test/per-test-client-ip.js";
 import type { FastifyInstance } from "fastify";
+import type * as PartyCame from "../services/party-came.js";
+import { partyCame } from "../services/party-came.js";
 import { ReservationEventEmitter } from "../services/events.js";
 import {
   createMockReservation,
@@ -16,6 +18,11 @@ import {
 // un-migrated reservation-cancellation / no-show / modification / guest-link
 // services import these singletons directly; the same mocked objects are also
 // injected through buildApp({ services }) for the migrated routes.
+vi.mock("../services/party-came.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof PartyCame>()),
+  partyCame: vi.fn(async () => false),
+}));
+
 vi.mock("../services/reservation.js", () => ({
   reservationService: {
     list: vi.fn(),
@@ -1249,6 +1256,29 @@ describe("Reservation Routes", () => {
           { status: "NO_SHOW" },
           expect.objectContaining({ type: "staff" })
         );
+      });
+
+      it("asks first about a party on record as seated, then takes staff at their word (#15086)", async () => {
+        vi.mocked(partyCame).mockResolvedValue(true);
+        vi.mocked(reservationService.getById).mockResolvedValue(confirmedReservation);
+        vi.mocked(reservationService.update).mockResolvedValue(
+          createMockReservation({ id: "res-123", status: "NO_SHOW" })
+        );
+        const send = (payload: object) =>
+          app.inject({
+            method: "PATCH",
+            url: "/api/v1/reservations/res-123",
+            headers: { authorization: "Bearer valid-token" },
+            payload: { status: "NO_SHOW", ...payload },
+          });
+
+        const asked = await send({});
+        expect(asked.statusCode).toBe(409);
+        expect(asked.json().code).toBe("party-was-seated");
+        expect((await send({ despiteSeating: true })).statusCode).toBe(200);
+        vi.mocked(partyCame).mockResolvedValue(false);
+        vi.mocked(reservationService.getById).mockReset();
+        vi.mocked(reservationService.update).mockReset();
       });
 
       it("surfaces a depositWarning as `warning` in the HTTP response body (#5719 M2)", async () => {

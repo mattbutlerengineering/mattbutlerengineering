@@ -1,7 +1,7 @@
 ---
 summary: Deposit auth fires amount_capturable_updated (not succeeded); unknown cancel reasons mark uncollectable; pending refund throws 500.
 sources: services/reservations/src/services/completed-visit-deposits.ts, services/reservations/src/services/deposit.ts, services/reservations/src/transitions/index.ts, services/reservations/src/routes/stripe-webhook.ts, services/reservations/src/services/deposit-state-machine.ts, services/reservations/src/services/hold-expiry.ts, services/reservations/src/services/deposit-hold-rls-policy.test.ts, services/reservations/src/services/stripe-amount.ts
-verified: 33f0d1d3fa37f8c72c2336636140fbc726ca3064
+verified: f7d29ea8cff6c1639f7cf6b44e838c837b00f48f
 related: postgres-rls-owner-and-force
 ---
 
@@ -26,6 +26,11 @@ related: postgres-rls-owner-and-force
 - A refund Stripe accepted can still fail later (`failed` or `canceled`), and a repeated idempotency key returns the first reply without sending money. Both refund paths put the count of failed refunds in the retry's key (#15128). `refreshRefundOwed` reads Stripe's total and stores what is missing in `refund_owed_cents`; `retryFailedRefund` sends it (#15129). `refund_settled_cents` is what the venue paid outside Stripe; every refund path subtracts it, and stamps `refund_retried_at` first so the two cannot overlap; only a clear Stripe refusal, never a rate limit or a timeout, takes the stamp off early (#15153). After that, `charge.refunded` reads the live total: a repeated event still counts the failed refund.
 - `charge.refund.updated` (tagged `metadata.leg === "closureRefund"`) intentionally throws 500 when the refund outcome is still `pending`, relying on Stripe redelivery (~3 days) after the job records `done`.
 - `stripeWebhookRoutes` captures untouched bytes in an encapsulated `preParsing` hook and fails closed (503 if `STRIPE_WEBHOOK_SECRET` unset, 500 if `rawBody` missing).
+
+## A party on record as seated
+
+- `partyCame` (`services/party-came.ts`) reads the table history, not the booking's status, which can still be CONFIRMED (#15086). A guest cancel then charges no late fee: a `held` deposit is released and an `applied` one does not move. A half-done late fee is checked with Stripe, never replayed as a new charge.
+- Staff no-show, `capture` and `forfeit` answer 409 `party-was-seated` until `despiteSeating` is sent. A new route or tool that keeps a guest's money needs the same question.
 
 ## Release when the visit completes
 
