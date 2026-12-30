@@ -243,6 +243,37 @@ describe("eventRequestService.pipeline", () => {
     });
   });
 
+  it("leaves out an accepted event once none of its tables is still booked (#15124)", async () => {
+    const accepted = (eventId: string | null, cents: number) => ({
+      status: "ACCEPTED",
+      partySize: 30,
+      budgetBand: null,
+      proposals: [{ pricePerHeadCents: null, minimumSpendCents: cents, eventId }],
+    });
+    tx.eventRequest.findMany.mockResolvedValue([
+      accepted("evt-cancelled", 100_000),
+      accepted("evt-booked", 20_000),
+      // Never linked to its bookings, so nothing says it was cancelled.
+      accepted(null, 3_000),
+    ]);
+    tx.reservation.findMany.mockResolvedValue([{ eventId: "evt-booked" }]);
+
+    expect(await eventRequestService.pipeline("venue-1")).toMatchObject({
+      acceptedCount: 2,
+      acceptedRevenueCents: 23_000,
+      totalRevenueCents: 23_000,
+    });
+    expect(tx.reservation.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          venueId: "venue-1",
+          eventId: { in: ["evt-cancelled", "evt-booked"] },
+          status: { in: ["CONFIRMED", "COMPLETED"] },
+        },
+      })
+    );
+  });
+
   it.each([
     ["JPY", 6_000],
     ["USD", 600_000],

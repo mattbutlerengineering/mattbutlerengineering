@@ -1434,65 +1434,47 @@ describe("WaitlistPage", () => {
       expect(screen.queryByText(/failed: 500/)).toBeNull();
     });
 
-    it('notify success speaks "Notified <name>." once; the entry leaves the waiting list (the API lists status "waiting" only), so focus goes to the next entry\'s card', async () => {
+    it('notify success speaks "Notified <name>." once and focuses the row, which stays without a queue number', async () => {
       mockMutationHooks();
-      vi.mocked(useWaitlist).mockReturnValue({
-        data: [
-          makeEntry({ id: "wl-1", position: 1, guestName: "Jordan Lee" }),
-          makeEntry({ id: "wl-2", position: 2, guestName: "Sam Okafor" }),
-        ],
-        isLoading: false,
-        error: null,
-        refetch: vi.fn(),
-      });
+      const listed = (notified: boolean) =>
+        vi.mocked(useWaitlist).mockReturnValue({
+          data: [
+            makeEntry({
+              id: "wl-1",
+              position: 1,
+              guestName: "Jordan Lee",
+              ...(notified && { status: "notified", notifiedAt: "2026-01-15T00:05:00.000Z" }),
+            }),
+            makeEntry({ id: "wl-2", position: notified ? 1 : 2, guestName: "Sam Okafor" }),
+          ],
+          isLoading: false,
+          error: null,
+          refetch: vi.fn(),
+        });
+      listed(false);
 
-      renderPage();
-      fireEvent.click(screen.getAllByRole("button", { name: "Notify" })[0]!);
+      const view = renderPage();
+      const jordan = () => screen.getByTestId("waitlist-entry-wl-1");
+      expect(within(jordan()).getByText("#1")).toBeInTheDocument();
+      fireEvent.click(within(jordan()).getByRole("button", { name: "Notify" }));
 
       await waitFor(() => {
         expect(pageStatus()).toHaveTextContent(/^Notified Jordan Lee\.$/);
       });
       expect(pageStatusRegions()).toHaveLength(1);
-      // useFocusAfter focuses in an effect after the commit in which the target
-      // resolves — a later commit than the one that renders the status sentence
-      // above. Synchronize on focus itself, not on a different signal.
-      await waitFor(() => {
-        expect(document.activeElement).toBe(screen.getByTestId("waitlist-entry-wl-2"));
-      });
-    });
+      await waitFor(() => expect(jordan()).toHaveFocus());
 
-    it('notifying the only entry focuses the "No one waiting" block once the refetch empties the list', async () => {
-      mockMutationHooks();
-      vi.mocked(useWaitlist).mockReturnValue({
-        data: [makeEntry({ id: "wl-1", guestName: "Jordan Lee" })],
-        isLoading: false,
-        error: null,
-        refetch: vi.fn(),
-      });
-
-      const view = renderPage();
-      fireEvent.click(screen.getByRole("button", { name: "Notify" }));
-      await waitFor(() => {
-        expect(pageStatus()).toHaveTextContent(/^Notified Jordan Lee\.$/);
-      });
-
-      // The refetch lands: the notified party is no longer "waiting", so the list is empty.
-      vi.mocked(useWaitlist).mockReturnValue({
-        data: [],
-        isLoading: false,
-        error: null,
-        refetch: vi.fn(),
-      });
+      // The refetch lands: the service lists called parties too, and renumbers those still waiting.
+      listed(true);
       view.rerender(
         <MemoryRouter>
           <WaitlistPage />
         </MemoryRouter>
       );
-
-      await waitFor(() => {
-        expect(document.activeElement).toBe(screen.getByTestId("waitlist-empty"));
-      });
-      expect(screen.getByTestId("waitlist-empty")).toHaveTextContent("No one waiting");
+      expect(within(jordan()).queryByText(/^#/)).toBeNull();
+      expect(within(jordan()).getByText("Notified")).toBeInTheDocument();
+      expect(within(screen.getByTestId("waitlist-entry-wl-2")).getByText("#1")).toBeInTheDocument();
+      expect(jordan()).toHaveFocus();
     });
 
     it('cancel success speaks "Removed <name> from the waitlist." and focuses the next entry\'s card', async () => {

@@ -451,9 +451,12 @@ function WaitlistRow({
       identity={identityOf("waitlist").slot}
     >
       <div className={styles.row}>
-        <Badge variant="neutral" size="sm">
-          #{entry.position}
-        </Badge>
+        {/* A called party keeps the place it had, while those still waiting are renumbered from 1. */}
+        {entry.status === "waiting" && (
+          <Badge variant="neutral" size="sm">
+            #{entry.position}
+          </Badge>
+        )}
         <div className={styles.details}>
           <ChipBeside resource="waitlist">
             <Text variant="body" color="primary">
@@ -618,13 +621,12 @@ export function WaitlistPage() {
         ? t("waitlist.announce.notifiedEmail", { name: entry.guestName })
         : t("waitlist.announce.notified", { name: entry.guestName })
     );
-    // The list is status "waiting" only (the service's listWaiting), so a notified party leaves it
-    // on the refetch — opener and row both go, and rule (d) falls through to the next entry.
-    focusAfterRemoval(entry);
+    // The row stays (the service lists called parties too); only its Notify button goes.
+    focusAfter({ kind: "testId", testId: `waitlist-entry-${entry.id}` });
   };
 
   const handleAlreadyNotified = (entry: WaitlistEntry) => {
-    // A failed mutation invalidates nothing, so ask for the list that no longer has this row.
+    // A failed mutation invalidates nothing, so ask for the list that shows this row as called.
     void refetch();
     handleNotified(entry);
   };
