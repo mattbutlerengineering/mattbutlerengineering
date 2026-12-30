@@ -125,23 +125,21 @@ test.describe("Floor plan: live table status colors (#3803)", () => {
     await expect(page.getByRole("heading", { name: "Main Floor" })).toBeVisible();
     await expect(page.getByTestId("floor-plan-canvas")).toBeVisible();
 
-    // Wait for the canvas to actually paint the table fill (alpha > 0)
-    // before sampling — Konva draws on the next animation frame, not
-    // synchronously with React committing.
+    // Wait for the canvas to paint the settled "available" fill, not just any
+    // fill: Konva draws on the next animation frame, and a sample taken before
+    // the status colour lands reads the default (red-dominant) fill (#15271).
+    // "available" is rialto's success token — green-dominant in both themes
+    // (light #5e692e, dark #9aaa4c): green channel exceeds red.
     let availableColor: Rgba = [0, 0, 0, 0];
     await expect
       .poll(
         async () => {
           availableColor = await sampleTableColor(page);
-          return availableColor[3];
+          return availableColor[3] > 0 && availableColor[1] > availableColor[0];
         },
         { timeout: SSE_TIMEOUT_MS }
       )
-      .toBeGreaterThan(0);
-
-    // "available" is rialto's success token — green-dominant in both themes
-    // (light #5e692e, dark #9aaa4c): green channel exceeds red.
-    expect(availableColor[1]).toBeGreaterThan(availableColor[0]);
+      .toBe(true);
 
     // Drive the transition: reservation moves into its seated window.
     // Re-mock the snapshot AND pre-configure the next connection's SSE
