@@ -6,11 +6,11 @@ import {
   NO_REPLAY,
   NO_VENUE,
   failureLog,
+  refusalOf,
   resolveTable,
   type ApiClient,
   type SavedSteps,
 } from "./gen-tool-support.js";
-import { refusalOf } from "./gen-tool-support.js";
 import { runWrite, type WriteSteps } from "./gen-write-outcome.js";
 
 /**
