@@ -27,7 +27,9 @@ export function LatestStaffNote({ notes }: { notes: Guest["staffNotes"] | null |
   return (
     <Stack gap="2xs" role="group" aria-labelledby={labelId}>
       <Text id={labelId} variant="label" color="secondary">
-        {t("crm.card.latestStaffNote", { count: written.length, date })}
+        {written.length === 1
+          ? t("crm.card.staffNoteOn", { date })
+          : t("crm.card.latestStaffNote", { total: written.length, date })}
       </Text>
       <Text variant="body" as="div" dir="auto" className={styles.notes}>
         {latest.text}

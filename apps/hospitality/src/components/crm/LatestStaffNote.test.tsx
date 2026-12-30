@@ -15,7 +15,7 @@ describe("LatestStaffNote (#15063)", () => {
       />
     );
 
-    const group = screen.getByRole("group", { name: "Latest of 2 staff notes, Nov 3, 2026" });
+    const group = screen.getByRole("group", { name: "Latest staff note, Nov 3, 2026 (2 in all)" });
     expect(group).toHaveTextContent("Offer an arm on the patio step");
     expect(group).not.toHaveTextContent("Prefers Sam's section");
   });
