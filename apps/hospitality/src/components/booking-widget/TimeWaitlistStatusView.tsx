@@ -80,7 +80,17 @@ export function TimeWaitlistStatusView({
     if (claimError) void refetch();
   }, [claimError, refetch]);
 
+  // The offer a refusal was about, so a later offer doesn't inherit its message (#15212).
+  const [seenError, setSeenError] = useState<string | null>(null);
+  const [refusedToken, setRefusedToken] = useState<string | null>(null);
+  if (claimError !== seenError) {
+    setSeenError(claimError);
+    setRefusedToken(claimError ? data.claimToken : null);
+  }
+
   const status: TimeWaitlistStatus = localStatus ?? data.status;
+  const refusalIsStale =
+    status === "OFFERED" && data.claimToken !== null && data.claimToken !== refusedToken;
 
   const handleLeave = useCallback(async () => {
     setLeaving(true);
@@ -129,7 +139,7 @@ export function TimeWaitlistStatusView({
         </Text>
       )}
 
-      {claimError && (
+      {claimError && !refusalIsStale && (
         <Alert variant="error" title={t("bookingWidget.timeWaitlist.claimFailedTitle")}>
           {claimError}
         </Alert>
