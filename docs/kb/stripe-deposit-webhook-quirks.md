@@ -1,7 +1,7 @@
 ---
 summary: Deposit auth fires amount_capturable_updated (not succeeded); unknown cancel reasons mark uncollectable; pending refund throws 500.
 sources: services/reservations/src/services/completed-visit-deposits.ts, services/reservations/src/services/deposit.ts, services/reservations/src/transitions/index.ts, services/reservations/src/routes/stripe-webhook.ts, services/reservations/src/services/deposit-state-machine.ts, services/reservations/src/services/hold-expiry.ts, services/reservations/src/services/deposit-hold-rls-policy.test.ts, services/reservations/src/services/stripe-amount.ts
-verified: a5fbfcfea259b123ac3c0011267ba8a7a1aa1f0c
+verified: 1a41f433c27bd844cf7918b9c5c650d80d3f5f6b
 related: postgres-rls-owner-and-force
 ---
 
@@ -22,6 +22,7 @@ related: postgres-rls-owner-and-force
 
 - `payment_intent.canceled` treats only `null`, `requested_by_customer`, `duplicate`, `fraudulent`, and `abandoned` as deliberate releases (`refunded`). Every other reason (`automatic`, `expired`, `failed_invoice`, `void_invoice`, future SDK values) transitions to `uncollectable`.
 - `charge.refunded` on a `held` deposit skips full refund transition for partial refunds and passes `skipStripeCancel: intent.status !== "requires_capture"` so Stripe retries never loop on 500.
+- A refund Stripe accepted can still fail later (`failed` or `canceled`), and a repeated idempotency key returns the first reply without sending money. Both refund paths put the count of failed refunds in the retry's key (#15128).
 - `charge.refund.updated` (tagged `metadata.leg === "closureRefund"`) intentionally throws 500 when the refund outcome is still `pending`, relying on Stripe redelivery (~3 days) after the job records `done`.
 - `stripeWebhookRoutes` captures untouched bytes in an encapsulated `preParsing` hook and fails closed (503 if `STRIPE_WEBHOOK_SECRET` unset, 500 if `rawBody` missing).
 
