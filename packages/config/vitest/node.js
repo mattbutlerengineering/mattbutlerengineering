@@ -25,14 +25,18 @@ export function requiresTestIsolation(fileName, source) {
 }
 
 /**
- * Walks `roots` (relative to `rootDir`) and partitions `*.test.ts` files into
- * `shared` (`isolate: false`, no setup file) and `isolated` (`isolate: true`).
+ * Walks `roots` (relative to `rootDir`) and partitions test files matching
+ * `extensions` into `shared` (`isolate: false`, no setup file) and `isolated`
+ * (`isolate: true`). Defaults to `*.test.ts` for the TypeScript packages that
+ * first used this; a plain-JS package (no build step, like `infrastructure/worker`)
+ * passes `[".test.js"]`.
  *
  * @param {string} rootDir
  * @param {readonly string[]} roots
+ * @param {readonly string[]} [extensions]
  * @returns {{ shared: string[]; isolated: string[] }}
  */
-export function partitionPureVitestFiles(rootDir, roots) {
+export function partitionPureVitestFiles(rootDir, roots, extensions = [".test.ts"]) {
   /** @type {string[]} */
   const shared = [];
   /** @type {string[]} */
@@ -45,7 +49,7 @@ export function partitionPureVitestFiles(rootDir, roots) {
       const full = join(dir, entry);
       if (statSync(full).isDirectory()) {
         walk(full);
-      } else if (entry.endsWith(".test.ts")) {
+      } else if (extensions.some((ext) => entry.endsWith(ext))) {
         const rel = relative(rootDir, full).split(sep).join("/");
         const src = readFileSync(full, "utf8");
         if (requiresTestIsolation(entry, src)) isolated.push(rel);

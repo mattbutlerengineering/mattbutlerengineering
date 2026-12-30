@@ -248,4 +248,22 @@ describe("partitionPureVitestFiles", () => {
       "src/nested/rls.integration.test.ts",
     ]);
   });
+
+  it("partitions .test.js files when given a custom extensions list", () => {
+    const root = mkdtempSync(join(tmpdir(), "partition-vitest-js-"));
+    dirs.push(root);
+    mkdirSync(join(root, "src"), { recursive: true });
+
+    writeFileSync(join(root, "src/pure.test.js"), "it('pure', () => expect(1).toBe(1));");
+    writeFileSync(
+      join(root, "src/mocked.test.js"),
+      "vi.stubGlobal('fetch', fn);\nit('m', () => {});"
+    );
+    writeFileSync(join(root, "src/pure.test.ts"), 'it("ts ignored", () => {});');
+
+    const result = partitionPureVitestFiles(root, ["src"], [".test.js"]);
+
+    expect(result.shared).toEqual(["src/pure.test.js"]);
+    expect(result.isolated).toEqual(["src/mocked.test.js"]);
+  });
 });
