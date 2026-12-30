@@ -3,6 +3,7 @@ import { motion } from "framer-motion";
 import { useMotionPreset, useStaticReducedMotion } from "../../providers/useMotionPreset";
 import { CircleAlert, Lock } from "lucide-react";
 import { cn } from "../../utils/class-composer";
+import { isDevelopment } from "../../utils/is-development";
 import { DisabledTooltip } from "../DisabledTooltip/DisabledTooltip";
 import styles from "./Checkbox.module.css";
 
@@ -319,9 +320,6 @@ Radio.displayName = "Radio";
 
 /* ── Radio Group ─────────────────────────────── */
 
-/** Bundlers replace `process.env.NODE_ENV`; declared locally because rialto does not load Node types. */
-declare const process: { env: { NODE_ENV?: string } } | undefined;
-
 interface RadioGroupOption {
   value: string;
   label: string;
@@ -387,12 +385,7 @@ export const RadioGroup = forwardRef<HTMLFieldSetElement, RadioGroupProps>(
     const descId = useId();
     const errorId = useId();
     const hasChildren = Children.count(children) > 0;
-    if (
-      hasChildren &&
-      options &&
-      typeof process !== "undefined" &&
-      process.env.NODE_ENV !== "production"
-    ) {
+    if (hasChildren && options && isDevelopment()) {
       console.warn("RadioGroup: pass either `children` or `options`, not both. `children` wins.");
     }
     const describedBy =

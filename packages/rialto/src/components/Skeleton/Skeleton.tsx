@@ -1,10 +1,8 @@
 import { createContext, forwardRef, useContext, useEffect, type CSSProperties } from "react";
 import { useRialtoLocale } from "../../i18n/RialtoLocaleProvider";
 import { cn } from "../../utils/class-composer";
+import { isDevelopment } from "../../utils/is-development";
 import styles from "./Skeleton.module.css";
-
-/** Bundlers replace `process.env.NODE_ENV`; declared locally because rialto does not load Node types. */
-declare const process: { env: { NODE_ENV?: string } } | undefined;
 
 const SkeletonGroupContext = createContext(false);
 
@@ -43,7 +41,7 @@ export const Skeleton = forwardRef<HTMLDivElement, SkeletonProps>(
     const insideGroup = useContext(SkeletonGroupContext);
 
     useEffect(() => {
-      if (!insideGroup && typeof process !== "undefined" && process.env.NODE_ENV !== "production") {
+      if (!insideGroup && isDevelopment()) {
         console.warn(
           "Skeleton: a bare Skeleton is silent to screen readers. Wrap it in a SkeletonGroup so loading is announced."
         );

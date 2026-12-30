@@ -1,4 +1,5 @@
-import { render, screen } from "@testing-library/react";
+import { useState } from "react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Tabs, type Tab } from "./Tabs";
 
@@ -330,6 +331,30 @@ describe("Tabs", () => {
       expect(screen.getByRole("button", { name: "Save" })).toHaveFocus();
       expect(panel).not.toHaveFocus();
     });
+  });
+
+  it("makes a panel a tab stop when it swaps its only control for text by itself", async () => {
+    const user = userEvent.setup();
+    function Subscribe() {
+      const [done, setDone] = useState(false);
+      return done ? (
+        <p>Subscribed</p>
+      ) : (
+        <button type="button" onClick={() => setDone(true)}>
+          Subscribe
+        </button>
+      );
+    }
+    render(<Tabs tabs={[{ id: "news", label: "News", content: <Subscribe /> }]} />);
+    const panel = screen.getByRole("tabpanel");
+    expect(panel).not.toHaveAttribute("tabindex");
+
+    await user.click(screen.getByRole("button", { name: "Subscribe" }));
+    await waitFor(() => expect(panel).toHaveAttribute("tabindex", "0"));
+
+    screen.getByRole("tab", { name: "News" }).focus();
+    await user.tab();
+    expect(panel).toHaveFocus();
   });
 
   describe("controlled value", () => {

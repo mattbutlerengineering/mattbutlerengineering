@@ -285,6 +285,30 @@ describe("DropdownMenu", () => {
     expect(onSelect).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ["a label", () => screen.getByText("Clipboard")],
+    ["a divider", () => screen.getByRole("separator")],
+    ["the menu's padding", () => screen.getByRole("menu")],
+  ])("keeps arrow keys working after pressing %s", async (_name, target) => {
+    render(
+      <DropdownMenu
+        trigger={<Button>Actions</Button>}
+        items={[
+          { type: "label", label: "Clipboard" },
+          { id: "copy", label: "Copy" },
+          { type: "divider" },
+          { id: "paste", label: "Paste" },
+        ]}
+      />
+    );
+    await user.click(screen.getByRole("button", { name: /actions/i }));
+    await user.click(target());
+    expect(screen.getByRole("menuitem", { name: /copy/i })).toHaveFocus();
+
+    await user.keyboard("{ArrowDown}");
+    expect(screen.getByRole("menuitem", { name: /paste/i })).toHaveFocus();
+  });
+
   it("keeps keyboard focus in the open menu after a click on a disabled item", async () => {
     const onSelect = vi.fn();
     render(

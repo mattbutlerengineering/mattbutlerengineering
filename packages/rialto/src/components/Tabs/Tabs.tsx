@@ -205,7 +205,17 @@ export const Tabs = forwardRef<HTMLDivElement, TabsProps>(
         setPanelIsTabStop(false);
         return;
       }
-      setPanelIsTabStop(panel.querySelector(FOCUSABLE_SELECTOR) === null);
+      const update = () => setPanelIsTabStop(panel.querySelector(FOCUSABLE_SELECTOR) === null);
+      update();
+      // The content can also change by itself, without Tabs rendering again.
+      if (typeof MutationObserver === "undefined") return;
+      const observer = new MutationObserver(update);
+      observer.observe(panel, {
+        childList: true,
+        subtree: true,
+        attributeFilter: ["disabled", "href", "tabindex", "type"],
+      });
+      return () => observer.disconnect();
     }, [activeId, activeTab?.content]);
 
     return (
