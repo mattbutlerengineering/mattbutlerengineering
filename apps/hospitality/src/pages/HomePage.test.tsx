@@ -738,6 +738,21 @@ describe("HomePage", () => {
     });
   });
 
+  it("keeps the lapsing guests on screen when a later read fails (#15185)", () => {
+    vi.mocked(useLapsingGuests).mockReturnValue({
+      data: [{ guestId: "g-1", name: "Jane Doe" } as LapsingGuest],
+      isLoading: false,
+      error: new Error("boom"),
+      refetch: vi.fn(),
+    });
+
+    renderPage();
+    expect(screen.getByTestId("error-banner").textContent).toContain(
+      "Couldn't load lapsing guests."
+    );
+    expect(screen.getByTestId("lapsing-guests-widget").textContent).toContain("Jane Doe");
+  });
+
   it("shows an actionable error with retry when the lapsing-guests query fails", () => {
     const refetch = vi.fn();
     vi.mocked(useLapsingGuests).mockReturnValue({
