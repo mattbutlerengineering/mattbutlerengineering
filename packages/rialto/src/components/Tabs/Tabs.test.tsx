@@ -381,6 +381,15 @@ describe("Tabs", () => {
     expect(panel).not.toHaveAttribute("tabindex");
   });
 
+  it("does not update again after a panel with a control settles", async () => {
+    // The warning guard fails this test on a state update outside act().
+    render(
+      <Tabs tabs={[{ id: "form", label: "Form", content: <button type="button">Save</button> }]} />
+    );
+    await Promise.resolve(); // the observer has reported by now
+    expect(screen.getByRole("tabpanel")).not.toHaveAttribute("tabindex");
+  });
+
   describe("controlled value", () => {
     it("selects the controlled value even when defaultTab differs", () => {
       render(<Tabs tabs={tabs} value="details" defaultTab="overview" />);

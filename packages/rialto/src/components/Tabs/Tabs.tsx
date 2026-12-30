@@ -205,12 +205,14 @@ export const Tabs = forwardRef<HTMLDivElement, TabsProps>(
         setPanelIsTabStop(false);
         return;
       }
-      const update = () =>
-        setPanelIsTabStop(
-          // A focused panel stays one until it loses focus: without its tabindex the browser
-          // would drop the focus to the page.
-          panel === document.activeElement || panel.querySelector(FOCUSABLE_SELECTOR) === null
-        );
+      const update = () => {
+        // A focused panel stays one until it loses focus: without its tabindex the browser
+        // would drop the focus to the page.
+        const next =
+          panel === document.activeElement || panel.querySelector(FOCUSABLE_SELECTOR) === null;
+        // The observer also sees the panel's own tabindex change; that is not news.
+        if (next !== panel.hasAttribute("tabindex")) setPanelIsTabStop(next);
+      };
       update();
       panel.addEventListener("blur", update);
       // The content can also change by itself, without Tabs rendering again.
