@@ -1,0 +1,30 @@
+---
+id: ADR-089
+title: Each Figure and Action Has One Home
+status: active
+date: 2026-12-30
+---
+
+# ADR-089: Each Figure and Action Has One Home
+
+## Context
+
+Dashboard, Timeline, Reservations and Tonight's Service each count the day's bookings, and Dashboard and Timeline disagree (3 and 4, one counting a cancelled booking). History and Activity both list changes. Profile shows "Member since" twice. The Waitlist and Menus empty states repeat a button that is already visible.
+
+## Decision
+
+1. Each figure and each action has one owning page, listed in the [page standard](../design/hospitality-page-standard.md). Another page links to it, or shows the same value from the same code.
+2. "Reservations" and "covers" exclude cancelled and no-show bookings. A figure that includes them says so in its label.
+3. A page states a fact once.
+4. An empty state offers an action only when the same action is not already visible.
+5. A new page names, in its pull request, the job no existing page does.
+
+## Consequences
+
+- No test can judge duplicate purpose, so review holds these rules.
+- Existing duplicates are filed as issues. Merging or removing a page is the Owner's decision.
+
+## Alternatives Considered
+
+- **Merge the duplicates now.** It removes pages people may rely on, which is the Owner's call.
+- **Leave it to each feature.** That produced four counts of one day.

@@ -41,6 +41,7 @@ const TYPES = {
   unevenRow: (r) => r.uneven,
   smallText: (r) => r.smallText,
   clippedBox: (r) => r.clippedBox ?? [],
+  touching: (r) => r.touching ?? [],
 };
 
 const counts = {};

@@ -3,6 +3,9 @@ import allowlist from "../design-consistency-allowlist.json" with { type: "json"
 import { scanAnatomy } from "../style-scan.js";
 
 /**
+ * ADR-086 and ADR-087 add: `PageBody` on every dashboard page, subheadings smaller than the
+ * title, no back link in the header, and no width cap written in page CSS.
+ *
  * ADR-049: a dashboard page is `PageHeader` plus a body. Actions sit in `PageHeader`'s `aside`
  * (no wrapper header div), the layout owns page padding, loading is a Skeleton (no spinner), and
  * overlays are rialto `Dialog`/`ConfirmDialog`/`Drawer` (no hand-built `role="dialog"`).
@@ -13,6 +16,10 @@ const RULES = [
   "page-root-padding",
   "custom-spinner",
   "hand-built-dialog",
+  "missing-page-body",
+  "oversized-subheading",
+  "header-back-link",
+  "custom-page-width",
 ] as const;
 
 const allowed = allowlist as Record<string, Record<string, string>>;
