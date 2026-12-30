@@ -61,10 +61,11 @@ export function parseEvalHistory(text) {
 
 /**
  * Same rule as `taskDidNotRun()` in packages/agent-core/src/eval/run-detection.ts
- * (copied: this script cannot import the compiled TS package): no turns and no
- * cost means the agent never ran.
+ * (copied: this script cannot import the compiled TS package): a marked
+ * infrastructure failure, or no turns and no cost, means there was no real run.
  */
-const didNotRun = (task) => task.turns === 0 && task.costUsd === 0;
+const didNotRun = (task) =>
+  task.infrastructureFailure !== undefined || (task.turns === 0 && task.costUsd === 0);
 
 /**
  * The task's verdict in one run: true/false when it was really judged, null when

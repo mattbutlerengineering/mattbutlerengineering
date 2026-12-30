@@ -68,6 +68,23 @@ describe("classifyTaskStreaks", () => {
     expect(classifyTaskStreaks(history)).toMatchObject({ status: "ok", alarms: [] });
   });
 
+  it("does not judge a run marked as an infrastructure failure (#14137)", () => {
+    const history = [1, 2, 3, 4].map((d) => ({
+      ...row(d, FLAT),
+      tasks: [
+        { taskId: "good", passed: true },
+        {
+          taskId: "dep-bump",
+          passed: false,
+          turns: 5,
+          costUsd: 0.2,
+          infrastructureFailure: "command denied",
+        },
+      ],
+    }));
+    expect(classifyTaskStreaks(history)).toMatchObject({ status: "ok", alarms: [] });
+  });
+
   it("fails closed on an empty history", () => {
     expect(classifyTaskStreaks([])).toMatchObject({ status: "undeterminable" });
   });
