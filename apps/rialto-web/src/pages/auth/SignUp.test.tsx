@@ -91,11 +91,17 @@ vi.mock("@mattbutlerengineering/rialto", () => {
     checked,
     onCheckedChange,
     required,
+    error,
+    "aria-invalid": ariaInvalid,
+    "aria-describedby": ariaDescribedBy,
   }: {
     label?: ReactNode;
     checked?: boolean;
     onCheckedChange?: (checked: boolean) => void;
     required?: boolean;
+    error?: string;
+    "aria-invalid"?: boolean;
+    "aria-describedby"?: string;
   }) => (
     <label>
       {label}
@@ -103,8 +109,11 @@ vi.mock("@mattbutlerengineering/rialto", () => {
         type="checkbox"
         checked={checked ?? false}
         required={required}
+        aria-invalid={ariaInvalid ?? (error ? true : undefined)}
+        aria-describedby={ariaDescribedBy}
         onChange={(e) => onCheckedChange?.(e.target.checked)}
       />
+      {error ? <span>{error}</span> : null}
     </label>
   );
   const Divider = () => <hr />;
@@ -368,6 +377,9 @@ describe("SignUp — submit", () => {
     expect(toastSpy).not.toHaveBeenCalled();
     const error = screen.getByRole("alert");
     expect(error).toHaveTextContent(/agree first/i);
+    const terms = screen.getByRole("checkbox");
+    expect(terms).toHaveAttribute("aria-invalid", "true");
+    expect(terms.getAttribute("aria-describedby")).toBe(error.id);
   });
 
   it("blocks submission while the confirmation does not match", async () => {
@@ -396,7 +408,11 @@ describe("SignUp — empty submit validation", () => {
     expect(screen.getByLabelText("Email address")).toHaveAttribute("aria-invalid", "true");
     expect(screen.getByLabelText("Password")).toHaveAttribute("aria-invalid", "true");
     expect(screen.getByLabelText("Confirm password")).toHaveAttribute("aria-invalid", "true");
-    expect(screen.getByRole("alert")).toHaveTextContent(/agree first/i);
+    const termsError = screen.getByRole("alert");
+    expect(termsError).toHaveTextContent(/agree first/i);
+    const terms = screen.getByRole("checkbox");
+    expect(terms).toHaveAttribute("aria-invalid", "true");
+    expect(terms.getAttribute("aria-describedby")).toBe(termsError.id);
   });
 
   it("shows the email error message exactly once", () => {
