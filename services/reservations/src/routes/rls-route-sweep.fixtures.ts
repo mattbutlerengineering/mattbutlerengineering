@@ -2422,6 +2422,7 @@ const waitlistFixtures: Record<string, RouteFixture> = {
   }),
   // Remedy Desk recovery cases (#13685): venue-named staff routes.
   "GET /api/v1/recovery-cases": okScopedByQuery(RECOVERY_CASES_URL),
+  "GET /api/v1/recovery-cases/guest-notes": okScopedByQuery(`${RECOVERY_CASES_URL}/guest-notes`),
   "POST /api/v1/recovery-cases": ok(async (ctx) => {
     const payload = { summary: "RLS Sweep Complaint" };
     const created = await asMember(ctx, {

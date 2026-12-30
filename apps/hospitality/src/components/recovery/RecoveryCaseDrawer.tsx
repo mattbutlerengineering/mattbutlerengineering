@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
+import { Link } from "react-router";
 import type { TFunction } from "i18next";
 import {
   Badge,
@@ -18,7 +19,15 @@ import { formatCurrencyFromCents } from "../../utils/format.js";
 import { ErrorRetryBanner } from "../ErrorRetryBanner.js";
 import { depositStatusWord } from "../timeline/status-keys.js";
 import { tableStatusWord } from "../timeline/table-status-menu.js";
-import { caseSummary, EVENT_TIME, eventWord, humanize, waitlistWord } from "./evidence-words.js";
+import {
+  caseSummary,
+  EVENT_TIME,
+  eventWord,
+  humanize,
+  tagWords,
+  visitLine,
+  waitlistWord,
+} from "./evidence-words.js";
 import styles from "./RecoveryCaseDrawer.module.css";
 
 export interface RecoveryCaseDrawerProps {
@@ -54,18 +63,38 @@ function Evidence({ recoveryCase }: { recoveryCase: RecoveryCase }) {
   const { t } = useTranslation();
   const fmt = useVenueFormat();
   const evidence = recoveryCase.evidenceSnapshot;
-  const { feedback, deposit, reservationEvents, tableEvents, waitlistEntries } = evidence;
+  const { feedback, reservation, deposit, reservationEvents, tableEvents, waitlistEntries } =
+    evidence;
 
   return (
     <Stack gap="md">
       <Text variant="body" color="primary">
         {caseSummary(recoveryCase, t)}
       </Text>
+      {reservation && (
+        <div className={styles.visit}>
+          <Text variant="body" color="secondary">
+            {visitLine(recoveryCase, fmt, t)}
+          </Text>
+          {/* The booking names the guest and how to reach them, which the case does not. */}
+          <Link
+            className={styles.link}
+            to={`/timeline?date=${reservation.date}&selected=${reservation.id}`}
+          >
+            {t("waitlist.announce.viewOnTimeline")}
+          </Link>
+        </div>
+      )}
       {feedback && (
         <EvidenceSection title={t("recovery.drawer.feedback")}>
           <Badge variant={feedback.rating <= 2 ? "error" : "neutral"} size="sm">
             {t("recovery.rating", { rating: feedback.rating })}
           </Badge>
+          {feedback.tags.length > 0 && (
+            <Text variant="caption" color="secondary">
+              {tagWords(feedback.tags, t)}
+            </Text>
+          )}
           {feedback.comment && (
             <Text variant="body" color="secondary">
               {feedback.comment}

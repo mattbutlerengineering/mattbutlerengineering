@@ -1187,6 +1187,17 @@
     "requestSha256": "43e7171e73a35ceca2b9732b6cbdf430a76c725651170dfa2a669268df3aaebe",
     "responseSha256": "01bfb228cfebd18d3231f8141c8b931dfd806529b9f939d597ef43301b0eb9d9"
   },
+  "recoveryCaseEndpoints.guestNotes": {
+    "method": "GET",
+    "url": "/api/v1/recovery-cases/guest-notes",
+    "request": {
+      "querystring": ["venueId"]
+    },
+    "configAbsent": true,
+    "schemaHeadersAbsent": true,
+    "requestSha256": "56400c018b8eb6775ba3b17f504f6493378e362aa224022b62cea8b6c36a6b42",
+    "responseSha256": "196181106870e6021cd154f70d605fa4b80dd3a7d14a208a8ba4ea88d2dc7ab8"
+  },
   "recoveryCaseEndpoints.get": {
     "method": "GET",
     "url": "/api/v1/recovery-cases/:id",

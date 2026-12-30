@@ -12,9 +12,10 @@ import {
 } from "@mattbutlerengineering/rialto";
 import type { RecoveryCase } from "@mbe/types";
 import { useRecoveryCases } from "../../hooks/useRecoveryCases.js";
+import { useVenueFormat } from "../../hooks/useVenueFormat.js";
 import { describeApiError } from "../../lib/describe-api-error.js";
 import { ErrorRetryBanner } from "../ErrorRetryBanner.js";
-import { caseSummary } from "./evidence-words.js";
+import { caseSummary, visitLine } from "./evidence-words.js";
 import { RecoveryCaseDrawer } from "./RecoveryCaseDrawer.js";
 import styles from "./RecoveryInbox.module.css";
 
@@ -40,6 +41,7 @@ function RecoveryRow({
   onSelect: (id: string) => void;
 }) {
   const { t } = useTranslation();
+  const visit = visitLine(recoveryCase, useVenueFormat(), t);
   const rating = recoveryCase.evidenceSnapshot.feedback?.rating ?? null;
   const delay = recoveryCase.evidenceSnapshot.timing?.seatedDelayMinutes ?? null;
 
@@ -49,6 +51,11 @@ function RecoveryRow({
         <Text as="span" variant="body" color="primary">
           {caseSummary(recoveryCase, t)}
         </Text>
+        {visit && (
+          <Text as="span" variant="caption" color="secondary">
+            {visit}
+          </Text>
+        )}
         <Text className={styles.meta}>
           {rating !== null && (
             <Badge variant={rating <= 2 ? "error" : "neutral"} size="sm">

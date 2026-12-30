@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { MemoryRouter } from "react-router";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { makeRecoveryCase } from "./recovery-fixtures.js";
 
@@ -9,11 +10,11 @@ const api = vi.hoisted(() => ({ list: vi.fn(), update: vi.fn() }));
 vi.mock("../../hooks/useApiClient.js", () => ({
   useApiClient: vi.fn(() => ({ recoveryCases: api })),
 }));
-vi.mock("../../contexts/VenueContext.js", () => ({
-  useVenue: vi.fn(() => ({
-    selectedVenueId: "v1",
+vi.mock("../../contexts/venue-context-object.js", async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  useOptionalVenue: () => ({
     selectedVenue: { id: "v1", ianaTimezone: "America/Toronto", currencyCode: "CAD" },
-  })),
+  }),
 }));
 
 import { RecoveryInbox } from "./RecoveryInbox.js";
@@ -21,9 +22,11 @@ import { RecoveryInbox } from "./RecoveryInbox.js";
 function renderInbox() {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const view = render(
-    <QueryClientProvider client={queryClient}>
-      <RecoveryInbox venueId="v1" />
-    </QueryClientProvider>
+    <MemoryRouter>
+      <QueryClientProvider client={queryClient}>
+        <RecoveryInbox venueId="v1" />
+      </QueryClientProvider>
+    </MemoryRouter>
   );
   return { ...view, queryClient };
 }
@@ -64,6 +67,24 @@ describe("RecoveryInbox", () => {
     expect(screen.getByText("2 of 5")).toBeInTheDocument();
     expect(screen.getAllByText("40 min late")).toHaveLength(2);
     expect(api.list).toHaveBeenCalledWith("v1");
+  });
+
+  it("says which visit each case is about (#15035)", async () => {
+    renderInbox();
+
+    const row = await screen.findByRole("button", { name: /Waited 40 minutes/ });
+    expect(row).toHaveTextContent("Fri, Nov 20, 1:00 PM · Party of 4 · T4");
+  });
+
+  it("shows no visit line for a case without a booking (#15035)", async () => {
+    const { evidenceSnapshot } = makeRecoveryCase();
+    api.list.mockResolvedValue([
+      makeRecoveryCase({ evidenceSnapshot: { ...evidenceSnapshot, reservation: null } }),
+    ]);
+    renderInbox();
+
+    const row = await screen.findByRole("button", { name: /Waited 40 minutes/ });
+    expect(row).not.toHaveTextContent("Party of");
   });
 
   it("narrows to drafted cases with the quick filter", async () => {

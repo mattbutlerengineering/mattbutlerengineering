@@ -4,10 +4,10 @@ import { renderHook, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { makeRecoveryCase } from "../components/recovery/recovery-fixtures.js";
 
-const api = vi.hoisted(() => ({ list: vi.fn(), update: vi.fn() }));
+const api = vi.hoisted(() => ({ list: vi.fn(), update: vi.fn(), listGuestNotes: vi.fn() }));
 vi.mock("./useApiClient.js", () => ({ useApiClient: () => ({ recoveryCases: api }) }));
 
-import { useRecoveryCases, useUpdateRecoveryCase } from "./useRecoveryCases.js";
+import { useGuestNotes, useRecoveryCases, useUpdateRecoveryCase } from "./useRecoveryCases.js";
 
 function wrapper({ children }: { children: ReactNode }) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -32,6 +32,15 @@ describe("useRecoveryCases", () => {
     renderHook(() => useRecoveryCases({ venueId: "" }), { wrapper });
 
     expect(api.list).not.toHaveBeenCalled();
+  });
+
+  it("reads the venue's guest notes, and only with a venue (#15045)", async () => {
+    api.listGuestNotes.mockResolvedValue([]);
+    renderHook(() => useGuestNotes({ venueId: "" }), { wrapper });
+    const { result } = renderHook(() => useGuestNotes({ venueId: "v1" }), { wrapper });
+
+    await waitFor(() => expect(result.current.data).toEqual([]));
+    expect(api.listGuestNotes.mock.calls).toEqual([["v1"]]);
   });
 
   it("updates a case through the venue-scoped client", async () => {

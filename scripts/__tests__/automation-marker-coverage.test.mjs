@@ -24,7 +24,6 @@ const SCRIPT_ALLOWLIST = {
   "audit-intake.mjs":
     "reads comments only; the workflow posts with GITHUB_TOKEN (bot, excluded by isBotActor())",
   "visual-diff-comment.mjs": "builds the standing-comment prefix; posting is publish-visual-diffs",
-  "close-recovered-regressions.mjs": null, // marked
 };
 const WORKFLOW_REASON =
   "posts with GITHUB_TOKEN as github-actions[bot], already excluded by isBotActor()";

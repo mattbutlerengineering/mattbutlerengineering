@@ -5607,7 +5607,15 @@
         "cancelled": "Annulé"
       }
     },
-    "noComment": "Aucun commentaire"
+    "noComment": "Aucun commentaire",
+    "notes": {
+      "title": "Mots de clients satisfaits",
+      "loadError": "Impossible de charger les mots des clients.",
+      "showAll_one": "Afficher les {{count}} mots",
+      "showAll_many": "Afficher les {{count}} mots",
+      "showAll_other": "Afficher les {{count}} mots",
+      "showFewer": "Afficher moins"
+    }
   },
   "night": {
     "title": "La soirée en chiffres",

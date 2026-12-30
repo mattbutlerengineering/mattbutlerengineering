@@ -93,6 +93,20 @@ describe("users command", () => {
       expect(output).toContain("No users found");
     });
 
+    it("prints an empty JSON array under --json when the page is empty", async () => {
+      store.set("accessToken", "valid-token");
+      store.set("tokenExpiry", Date.now() + 60_000);
+
+      mockRequest.mockResolvedValue({
+        data: [],
+        pagination: { page: 9, totalPages: 1, total: 2 },
+      });
+
+      await runUsersList(["--page", "9", "--json"]);
+
+      expect(JSON.parse(logSpy.mock.calls.flat().join("\n"))).toEqual([]);
+    });
+
     it("exits with error when API fails", async () => {
       store.set("accessToken", "valid-token");
       store.set("tokenExpiry", Date.now() + 60_000);
