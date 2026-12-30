@@ -5,10 +5,11 @@
  * owner role under FORCE ROW LEVEL SECURITY. The bookings under test go through the service's own
  * `prisma`, which runs as `app_reservations`.
  */
-import { randomUUID } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 import pg from "pg";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient, type Prisma } from "../generated/prisma/index.js";
+import { hashProposalToken } from "../services/public-proposal.js";
 
 /** Shared with every other real-Postgres suite so none sees another's FORCE window. */
 const RLS_SUITE_LOCK_KEY = 5369;
@@ -161,6 +162,41 @@ export function seedHold(db: RaceDb, seed: HoldSeed): Promise<SeededHold> {
     });
     return { venueId, holdId: hold.id, sessionId };
   });
+}
+
+/** A sent, deposit-free Big Table proposal for `tableIds` at `slot`; returns its link token. */
+export async function seedProposal(
+  db: RaceDb,
+  venueId: string,
+  tableIds: readonly string[],
+  slot: BookingSlot
+): Promise<string> {
+  const token = randomBytes(32).toString("base64url");
+  await db.inVenue(venueId, async (tx) => {
+    const request = await tx.eventRequest.create({
+      data: {
+        venueId,
+        guestName: "Big Table",
+        guestEmail: "big.table@example.com",
+        partySize: tableIds.length * 4,
+        requestedDate: slot.date,
+        startTime: slot.startTime.toISOString().slice(11, 16),
+        endTime: slot.endTime.toISOString().slice(11, 16),
+      },
+    });
+    await tx.eventProposal.create({
+      data: {
+        venueId,
+        requestId: request.id,
+        arrangement: { tableIds: [...tableIds] },
+        seatCount: tableIds.length * 8,
+        tokenHash: hashProposalToken(token),
+        expiresAt: slot.startTime,
+        status: "SENT",
+      },
+    });
+  });
+  return token;
 }
 
 /** Deletes everything a race wrote for one venue, then the venue. */

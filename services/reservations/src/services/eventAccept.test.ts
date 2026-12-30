@@ -233,6 +233,28 @@ describe("acceptProposal", () => {
     expect(state.proposals[0]!.status).toBe("SENT");
   });
 
+  it("share-locks its own venue row before any row or table lock (#15065)", async () => {
+    tx.$executeRaw.mockClear();
+    tx.$queryRaw.mockClear();
+
+    await acceptProposal(TOKEN_A, makeDeps().deps, NOW);
+
+    const raw = tx.$executeRaw.mock.calls.map(
+      ([query]) => query as { strings: string[]; values: unknown[] }
+    );
+    const venueLocks = raw.filter((query) => query.strings.join("").includes("FROM venues"));
+    expect(raw[0]!.strings.join("")).toContain("FOR SHARE");
+    expect(venueLocks).toEqual([raw[0]]);
+    expect(raw[0]!.values).toEqual(["venue-1"]);
+    expect(raw.some((query) => query.strings.join("").includes("pg_advisory_xact_lock"))).toBe(
+      true
+    );
+    // The proposal's FOR UPDATE comes after: a closure command holds the venue row first too.
+    expect(tx.$executeRaw.mock.invocationCallOrder[0]!).toBeLessThan(
+      tx.$queryRaw.mock.invocationCallOrder[0]!
+    );
+  });
+
   it("books every guest when the arrangement has fewer seats than the party", async () => {
     state.requests[0]!.partySize = 20;
     await acceptProposal(TOKEN_A, makeDeps().deps, NOW);
