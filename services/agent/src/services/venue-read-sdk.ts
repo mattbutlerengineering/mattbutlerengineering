@@ -14,7 +14,7 @@
  */
 import { createProblemDetails, type ProblemDetails } from "@mbe/types";
 import { UNTRUSTED_NOTICE, mcpResult } from "../lib/mcp-result.js";
-import { todayIn, type ApiClient } from "../lib/gen-tool-helpers.js";
+import { localDateIn, todayIn, type ApiClient } from "../lib/gen-tool-helpers.js";
 import { withPriceTexts } from "../lib/price-text.js";
 import { lastNightFrom, serviceDayFrom } from "../lib/tonight.js";
 
@@ -73,7 +73,7 @@ function asOptionalString(value: unknown): string | undefined {
   return typeof value === "string" && value.length > 0 ? value : undefined;
 }
 
-function projectGuest(guest: Record<string, unknown>) {
+function projectGuest(guest: Record<string, unknown>, timeZone: string | undefined) {
   const staffNotes = Array.isArray(guest.staffNotes)
     ? guest.staffNotes.map((note) =>
         typeof note === "object" && note !== null && "text" in note
@@ -91,7 +91,7 @@ function projectGuest(guest: Record<string, unknown>) {
     visitCount: guest.visitCount ?? 0,
     ...(typeof guest.noShowCount === "number" ? { noShowCount: guest.noShowCount } : {}),
     ...(guest.riskScore ? { riskScore: guest.riskScore } : {}),
-    ...(guest.lastVisit ? { lastVisit: guest.lastVisit } : {}),
+    ...(guest.lastVisit ? { lastVisit: localDateIn(guest.lastVisit, timeZone) } : {}),
   };
 }
 
@@ -134,14 +134,14 @@ function projectWaitlistEntry(row: Record<string, unknown>) {
   };
 }
 
-function projectLapsingGuest(row: Record<string, unknown>) {
+function projectLapsingGuest(row: Record<string, unknown>, timeZone: string | undefined) {
   return {
     guestId: row.guestId,
     name: row.name,
     daysSinceLastVisit: row.daysSinceLastVisit,
     daysOverdue: row.daysOverdue,
-    lastWinBackAt: row.lastWinBackAt ?? null,
-    winBackAttemptedAt: row.winBackAttemptedAt ?? null,
+    lastWinBackAt: localDateIn(row.lastWinBackAt, timeZone) ?? null,
+    winBackAttemptedAt: localDateIn(row.winBackAttemptedAt, timeZone) ?? null,
   };
 }
 
@@ -327,7 +327,7 @@ export function createVenueReadSdk(options: VenueReadSdkOptions): CreatedVenueRe
         const page = await callUpstream(() => api.guests.search({ venueId, query }));
         return page.data
           .filter((g) => g.venueId === venueId)
-          .map((g) => projectGuest(g as unknown as Record<string, unknown>));
+          .map((g) => projectGuest(g as unknown as Record<string, unknown>, timeZone));
       },
       get: async (id: unknown) => {
         const guestId = asOptionalString(id);
@@ -338,11 +338,11 @@ export function createVenueReadSdk(options: VenueReadSdkOptions): CreatedVenueRe
         }
         const guest = await callUpstream(() => api.guests.get(guestId));
         if (guest.venueId !== venueId) throw notFound("Guest");
-        return projectGuest(guest as unknown as Record<string, unknown>);
+        return projectGuest(guest as unknown as Record<string, unknown>, timeZone);
       },
       listLapsing: async () => {
         const rows = await callUpstream(() => api.guests.getLapsing(venueId));
-        return rows.map((row) => projectLapsingGuest(row));
+        return rows.map((row) => projectLapsingGuest(row, timeZone));
       },
     },
     briefing: {
@@ -360,7 +360,7 @@ export function createVenueReadSdk(options: VenueReadSdkOptions): CreatedVenueRe
           occasion: entry.occasion,
           notes: entry.notes,
           guest: entry.guest
-            ? projectGuest(entry.guest as unknown as Record<string, unknown>)
+            ? projectGuest(entry.guest as unknown as Record<string, unknown>, timeZone)
             : null,
         }));
       },
