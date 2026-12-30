@@ -916,6 +916,28 @@ describe("usePlaygroundSession", () => {
         expect(onNotice).toHaveBeenCalledTimes(1);
       });
 
+      it("drops the last failed run's error and raw lines when a refinement is replayed", () => {
+        specsApiState = {
+          specs: [
+            makeStoredSpec({ id: "parent", spec: PARENT }),
+            makeStoredSpec({ id: "child", kind: "refine", spec: REFINED, refinement }),
+          ],
+          isLoading: false,
+        };
+        genStreamState = { ...genStreamState, error: new Error("boom"), rawLines: ["old"] };
+        mockClear.mockImplementationOnce(() => {
+          genStreamState = { ...genStreamState, spec: null, error: null, rawLines: [] };
+        });
+        const { result } = renderHook(() => usePlaygroundSession());
+        expect(result.current.displayError?.message).toBe("boom");
+
+        act(() => result.current.replay("child"));
+
+        expect(result.current.displaySpec).toEqual(REFINED);
+        expect(result.current.displayError).toBeNull();
+        expect(result.current.displayRawLines).toEqual([]);
+      });
+
       it("re-applies the diff of a recovered node refine, never the bare instruction", () => {
         specsApiState = {
           specs: [
