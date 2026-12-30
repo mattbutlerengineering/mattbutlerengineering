@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { JOB_TYPES } from "../jobs/index.js";
 import { createDepartedPartyCompletion } from "./departed-party-completion.js";
+import { partyJustLeft } from "./party-just-left.js";
 
 interface FakeBooking {
   id: string;
@@ -96,6 +97,21 @@ const sat = (tableId: string, reservationId: string | null, minutesAgo = 80): Fa
   createdAt: at(minutesAgo),
 });
 
+/** The booking as the API reads it. */
+const current = (id: string, over: Record<string, unknown> = {}) => {
+  const { tableId, memberIds, startTime } = (db.bookings as FakeBooking[]).find(
+    (b) => b.id === id
+  )!;
+  return {
+    id,
+    status: "CONFIRMED",
+    tableId,
+    startTime: startTime.toISOString(),
+    ...(memberIds ? { combinedTableIds: memberIds } : {}),
+    ...over,
+  };
+};
+
 const updateByStaff = vi.fn();
 const getById = vi.fn();
 const logger = { error: vi.fn(), warn: vi.fn() };
@@ -124,7 +140,7 @@ beforeEach(() => {
   db.statuses = { t1: "DIRTY" };
   db.events = [sat("t1", "res-1")];
   db.bookings = [booking()];
-  getById.mockImplementation(async (id: string) => ({ id, status: "CONFIRMED" }));
+  getById.mockImplementation(async (id: string) => current(id));
   updateByStaff.mockResolvedValue({ success: true });
 });
 
@@ -132,9 +148,7 @@ describe("departed party completion", () => {
   it("completes the booking seated at the cleared table", async () => {
     await clear("t1");
 
-    expect(updateByStaff.mock.calls).toEqual([
-      [{ id: "res-1", status: "CONFIRMED" }, { status: "COMPLETED" }, actor],
-    ]);
+    expect(updateByStaff.mock.calls).toEqual([[current("res-1"), { status: "COMPLETED" }, actor]]);
   });
 
   it.each(["COMPLETED", "CANCELLED", "NO_SHOW", "PENDING"])(
@@ -213,7 +227,7 @@ describe("departed party completion", () => {
   it("holds the completion for five minutes, and says so (#14683)", async () => {
     const undo = await completion().tableCleared("t1", actor, NOW);
 
-    expect(undo).toEqual({ reservationId: "res-1", until: "2026-03-01T20:05:00.000Z" });
+    expect(undo).toEqual({ reservationId: "res-1", forMs: 300_000 });
     expect(updateByStaff).not.toHaveBeenCalled();
     expect(schedule).toHaveBeenCalledExactlyOnceWith(
       JOB_TYPES.DEPARTED_PARTY,
@@ -222,6 +236,7 @@ describe("departed party completion", () => {
         reservationId: "res-1",
         venueId: "venue-1",
         clearedAt: NOW.toISOString(),
+        startTime: at(90).toISOString(),
         actor,
       },
       300_000,
@@ -252,6 +267,18 @@ describe("departed party completion", () => {
     await completion().complete(schedule.mock.calls[0]![1]);
 
     expect(updateByStaff).toHaveBeenCalledOnce();
+  });
+
+  it.each([
+    ["another time", { startTime: at(-10_000).toISOString() }],
+    ["another table", { tableId: "t8" }],
+  ])("leaves a booking moved to %s meanwhile", async (_case, moved) => {
+    await completion().tableCleared("t1", actor, NOW);
+    getById.mockResolvedValueOnce(current("res-1", moved));
+
+    await completion().complete(schedule.mock.calls[0]![1]);
+
+    expect(updateByStaff).not.toHaveBeenCalled();
   });
 
   it("gives a second clear its own window", async () => {
@@ -294,5 +321,29 @@ describe("departed party completion", () => {
       expect.objectContaining({ reservationId: "res-1" }),
       expect.any(String)
     );
+  });
+});
+
+describe("partyJustLeft (#14683)", () => {
+  const cleared = (minutesAgo: number): FakeEvent => ({
+    ...sat("t1", null, minutesAgo),
+    toStatus: "DIRTY",
+  });
+  const ask = () => partyJustLeft({ id: "res-1", venueId: "venue-1" }, NOW);
+
+  it("is true just after its table was cleared", async () => {
+    db.events.push(cleared(2));
+    expect(await ask()).toBe(true);
+  });
+
+  it.each([
+    ["it still sits there", () => undefined],
+    ["it never sat down", () => (db.events = [cleared(2)])],
+    ["the clear was before it sat down", () => db.events.push(cleared(85))],
+    ["it left longer ago", () => db.events.push(cleared(6))],
+    ["it was put back", () => db.events.push(cleared(2), sat("t1", "res-1", 1))],
+  ])("is false when %s", async (_case, arrange) => {
+    arrange();
+    expect(await ask()).toBe(false);
   });
 });

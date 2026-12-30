@@ -16,11 +16,7 @@ export function useClearUndo(): (
   const { toast } = useToast();
   const updateTableStatus = useUpdateTableStatus();
 
-  return (tableId, table, { reservationId, until }) => {
-    const duration = new Date(until).getTime() - Date.now();
-    // Zero would mean "stays until dismissed".
-    if (duration <= 0) return;
-
+  return (tableId, table, { reservationId, forMs }) => {
     const putBack = async () => {
       try {
         await updateTableStatus.mutateAsync({ tableId, status: "OCCUPIED", reservationId });
@@ -37,7 +33,7 @@ export function useClearUndo(): (
     toast({
       title: t("tableClear.cleared", { table }),
       description: t("tableClear.clearedDetail"),
-      duration,
+      duration: forMs,
       action: { label: t("tableClear.undo"), onClick: () => void putBack() },
     });
   };

@@ -267,8 +267,7 @@ export const tableService = {
         reservationId !== undefined &&
         current.status === "DIRTY" &&
         (await satLast(tx, id, reservationId));
-      if (putBack) joinedTableIds = [];
-      else transitionTable(current.status, status as TableStatus);
+      if (!putBack) transitionTable(current.status, status as TableStatus);
       const { count } = await tx.table.updateMany({
         where: { id, status: current.status },
         data: { status: status as TableStatus },
@@ -284,15 +283,18 @@ export const tableService = {
       });
       // The party sits at every joined table (#14289). One that is not free is left as it is.
       for (const tableId of joinedTableIds) {
+        // Put back, it returns to every table it sat at that nobody has used or cleaned since.
+        if (putBack && !(await satLast(tx, tableId, reservationId))) continue;
+        const freed = putBack ? "DIRTY" : "AVAILABLE";
         const joined = await tx.table.updateMany({
-          where: { id: tableId, status: "AVAILABLE" },
+          where: { id: tableId, status: freed },
           data: { status: "OCCUPIED" },
         });
         if (joined.count === 0) continue;
         await recordTableEvent(tx, {
           tableId,
           venueId: current.venueId,
-          fromStatus: "AVAILABLE",
+          fromStatus: freed,
           toStatus: "OCCUPIED",
           reservationId,
           actor: staffTableActor(userId, actedVia),

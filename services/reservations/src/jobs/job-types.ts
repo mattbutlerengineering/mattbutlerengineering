@@ -180,6 +180,8 @@ export interface DepartedPartyPayload {
   venueId: string;
   /** ISO time the party's last table was cleared. */
   clearedAt: string;
+  /** The booking's ISO start then: one moved since is not completed. */
+  startTime: string;
   /** Who cleared it: the completion is theirs. */
   actor: ReservationEventActor;
 }

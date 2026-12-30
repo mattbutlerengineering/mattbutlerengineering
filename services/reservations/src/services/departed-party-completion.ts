@@ -13,12 +13,10 @@ import type { ReservationTransitions } from "../transitions/index.js";
 import { prisma } from "./database.js";
 import { mayHaveLeft } from "./departed-parties.js";
 import { inVenueTransaction } from "./in-venue-transaction.js";
+import { UNDO_WINDOW_MS } from "./party-just-left.js";
 import type { reservationService } from "./reservation.js";
 import type { ReservationEventActor } from "./reservation-events.js";
 import { getCurrentVenueId } from "./venue-context-store.js";
-
-/** How long staff can take back a table cleared by mistake. */
-const UNDO_WINDOW_MS = 5 * 60_000;
 
 export interface DepartedPartyDeps {
   schedule(
@@ -39,7 +37,7 @@ export interface DepartedPartyDeps {
 async function departedBooking(
   tableId: string,
   now: Date
-): Promise<{ reservationId: string; venueId: string } | null> {
+): Promise<{ reservationId: string; venueId: string; startTime: string } | null> {
   return inVenueTransaction(prisma, getCurrentVenueId(), async (tx) => {
     const table = await tx.table.findUnique({ where: { id: tableId } });
     if (!table?.venueId) return null;
@@ -76,14 +74,14 @@ async function departedBooking(
     const sittings = await Promise.all(inUse.map(({ id }) => latestSitting(id)));
     return sittings.some((sitting) => sitting?.reservationId === reservationId)
       ? null
-      : { reservationId, venueId };
+      : { reservationId, venueId, startTime: booking.startTime.toISOString() };
   });
 }
 
-/** Until when seating the booking at the cleared table again takes the clear back. */
+/** For how long seating the booking at the cleared table again takes the clear back. */
 export interface ClearUndo {
   reservationId: string;
-  until: string;
+  forMs: number;
 }
 
 export interface DepartedPartyCompletion {
@@ -108,6 +106,7 @@ export function createDepartedPartyCompletion({
     reservationId,
     venueId,
     clearedAt,
+    startTime,
     actor,
   }: DepartedPartyPayload): Promise<void> {
     const seatedAgain = await inVenueTransaction(prisma, venueId, (tx) =>
@@ -124,6 +123,9 @@ export function createDepartedPartyCompletion({
     if (seatedAgain) return;
     const before = await reservations.getById(reservationId);
     if (before?.status !== "CONFIRMED") return;
+    // Moved since: it is now a visit still to come, not the one that ended.
+    const tables = [before.tableId, ...(before.combinedTableIds ?? [])];
+    if (Date.parse(before.startTime) !== Date.parse(startTime) || !tables.includes(tableId)) return;
     const result = await transitions.updateByStaff(before, { status: "COMPLETED" }, actor);
     if (!result.success) {
       logger.warn(
@@ -153,7 +155,7 @@ export function createDepartedPartyCompletion({
         await complete(payload);
         return null;
       }
-      return { reservationId, until: new Date(now.getTime() + UNDO_WINDOW_MS).toISOString() };
+      return { reservationId, forMs: UNDO_WINDOW_MS };
     } catch (err) {
       logger.error({ err, tableId }, "Completing the departed party's booking failed");
       captureHandledError(err, { tableId });

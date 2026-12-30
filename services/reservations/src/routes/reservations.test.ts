@@ -99,7 +99,10 @@ vi.mock("../services/floor-plan.js", () => ({
 // Mock the database (needed for health check registration)
 vi.mock("../services/database.js", async () => {
   const { createMockDatabaseService } = await import("@mbe/database/testing");
-  return createMockDatabaseService();
+  return createMockDatabaseService({
+    // No table history: nobody has sat down and left.
+    prisma: { tableEvent: { findFirst: vi.fn(async () => null) } },
+  });
 });
 
 // ADR-026 §3.3 item 2 / #5369 PR 5: former `loadInVenueContext`/`resolveVenueId`

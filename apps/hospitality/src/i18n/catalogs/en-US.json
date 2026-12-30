@@ -1190,7 +1190,7 @@
     "depositWouldExpire": {
       "titleNamed": "{{name}}'s deposit may not last to {{date}}",
       "title": "This booking's deposit may not last to {{date}}",
-      "description": "A card hold lasts about 7 days, so a no-show may not be chargeable by then. If you need a deposit, ask the guest to book the new date online, then cancel this booking."
+      "description": "A card hold lasts about 7 days, so a no-show may not be chargeable by then. If you need a deposit, the guest has to book the new date online. This booking keeps its table until you cancel it."
     },
     "announce": {
       "seatNotFinishedNamed": "Seating {{name}} did not finish. Check the reservation and the table.",

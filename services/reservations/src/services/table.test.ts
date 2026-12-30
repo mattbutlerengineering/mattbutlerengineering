@@ -601,31 +601,41 @@ describe("tableService", () => {
           makePrismaTable({ status: "DIRTY" }) as never
         );
         vi.mocked(prisma.reservation.findFirst).mockResolvedValueOnce({
-          combination: { members: [{ tableId: "table-1" }, { tableId: "table-2" }] },
+          combination: {
+            members: [{ tableId: "table-1" }, { tableId: "table-2" }, { tableId: "table-3" }],
+          },
         } as never);
         vi.mocked(prisma.tableEvent.findFirst).mockResolvedValueOnce(lastSitting as never);
         return tableService.updateStatus("table-1", "OCCUPIED", "user-9", null, "res-1");
       };
 
-      it("seats the last party again, at that table alone", async () => {
-        vi.mocked(prisma.table.updateMany).mockResolvedValueOnce({ count: 1 } as never);
+      it("seats the last party again, at every table it sat at", async () => {
+        vi.mocked(prisma.table.updateMany).mockResolvedValue({ count: 1 } as never);
         const result = putBack({ reservationId: "res-1" });
+        // Table 2 was the party's too; someone else has used table 3 since.
+        vi.mocked(prisma.tableEvent.findFirst)
+          .mockResolvedValueOnce({ reservationId: "res-1" } as never)
+          .mockResolvedValueOnce({ reservationId: "res-9" } as never);
         vi.mocked(prisma.table.findUnique).mockResolvedValueOnce(
           makePrismaTable({ status: "OCCUPIED" }) as never
         );
 
         expect((await result)!.status).toBe("OCCUPIED");
-        expect(prisma.table.updateMany).toHaveBeenCalledExactlyOnceWith({
-          where: { id: "table-1", status: "DIRTY" },
-          data: { status: "OCCUPIED" },
-        });
-        expect(prisma.tableEvent.create).toHaveBeenCalledExactlyOnceWith({
-          data: expect.objectContaining({
-            fromStatus: "DIRTY",
-            toStatus: "OCCUPIED",
-            reservationId: "res-1",
-          }),
-        });
+        expect(vi.mocked(prisma.table.updateMany).mock.calls.map(([{ where }]) => where)).toEqual([
+          { id: "table-1", status: "DIRTY" },
+          { id: "table-2", status: "DIRTY" },
+        ]);
+        const seated = vi.mocked(prisma.tableEvent.create).mock.calls.map(([{ data }]) => data);
+        expect(seated).toEqual(
+          ["table-1", "table-2"].map((tableId) =>
+            expect.objectContaining({
+              tableId,
+              fromStatus: "DIRTY",
+              toStatus: "OCCUPIED",
+              reservationId: "res-1",
+            })
+          )
+        );
       });
 
       it.each([[{ reservationId: "res-2" }], [{ reservationId: null }], [null]])(

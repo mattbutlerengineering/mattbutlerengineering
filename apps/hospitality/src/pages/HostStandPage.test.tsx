@@ -1080,7 +1080,7 @@ describe("HostStandPage", () => {
     it("offers to undo a clear that ends the party's visit (#14683)", async () => {
       h.updateTableStatus.mockResolvedValue({
         table: { ...table, status: "DIRTY" },
-        undo: { reservationId: "r1", until: new Date(Date.now() + 300_000).toISOString() },
+        undo: { reservationId: "r1", forMs: 300_000 },
       });
       h.tables.mockReturnValue(ok([{ ...table, status: "OCCUPIED" as const }]));
       renderPage();

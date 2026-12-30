@@ -85,9 +85,9 @@ export const tableEndpoints = {
       200: {
         description: "Table status updated successfully",
         body: tableBody.extend({
-          // Clearing the table is about to complete its party's booking. Until then,
+          // Clearing the table is about to complete its party's booking. For this long,
           // setting it OCCUPIED for that booking takes the clear back (#14683).
-          undo: z.object({ reservationId: z.string(), until: z.string() }).optional(),
+          undo: z.object({ reservationId: z.string(), forMs: z.number().int() }).optional(),
         }),
       },
       400: problem("Invalid status value"),

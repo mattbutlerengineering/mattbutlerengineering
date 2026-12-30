@@ -21,8 +21,8 @@ export interface ListTablesParams {
 /** A changed table. */
 export interface TableStatusChange {
   table: Table;
-  /** Set when the party's booking is about to be completed; seating it again before then undoes the clear. */
-  undo?: { reservationId: string; until: string };
+  /** Set when the party's booking is about to be completed; seating it again within `forMs` undoes the clear. */
+  undo?: { reservationId: string; forMs: number };
 }
 
 /**

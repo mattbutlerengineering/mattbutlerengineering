@@ -1485,7 +1485,7 @@ describe("TimelinePage", () => {
         expect(mockToast).toHaveBeenCalledWith(
           expect.objectContaining({
             title: expect.stringMatching(/deposit may not last to \w+ \d+/),
-            description: expect.stringMatching(/ask the guest to book .* online, then cancel/),
+            description: expect.stringMatching(/guest has to book the new date online/),
             duration: 0,
           })
         );
@@ -1706,7 +1706,7 @@ describe("TimelinePage", () => {
     });
 
     it("offers to undo a clear that ends the party's visit (#14683)", async () => {
-      const undo = { reservationId: "r1", until: "2026-03-01T20:05:00.000Z" };
+      const undo = { reservationId: "r1", forMs: 300_000 };
       const updateTableStatus = vi.fn().mockResolvedValue({ table: makeTable(), undo });
       vi.mocked(useTimelineData).mockReturnValue(makeTimelineData({ updateTableStatus }));
 

@@ -444,7 +444,7 @@ describe("Table Routes", () => {
     });
 
     it.each([
-      ["offers the undo", { reservationId: "res-1", until: "2026-03-01T20:05:00.000Z" }],
+      ["offers the undo", { reservationId: "res-1", forMs: 300_000 }],
       ["offers none when no booking is to be completed", null],
     ])("%s (#14683)", async (_case, undo) => {
       vi.mocked(jwtVerify).mockResolvedValueOnce({
