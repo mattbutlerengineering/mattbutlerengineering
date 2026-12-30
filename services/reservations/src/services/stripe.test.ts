@@ -806,6 +806,13 @@ describe("StripeService", () => {
       expect(await refundSent(intent, capturedCents - refundedCents)).toBe(left);
     });
 
+    it("reads a fractional capture that went back in full as nothing left (#15184)", async () => {
+      mockPaymentIntents.retrieve.mockResolvedValueOnce(charge("huf", 9960, 9960));
+      const { capturedCents, refundedCents } = await stripeService.getChargeAmounts("pi_1");
+
+      expect(refundedCents).toBe(capturedCents);
+    });
+
     it("sends the exact remaining amount when nothing was fractional", async () => {
       expect(await refundSent(charge("huf", 10_000, 100), 99)).toBe(9900);
     });

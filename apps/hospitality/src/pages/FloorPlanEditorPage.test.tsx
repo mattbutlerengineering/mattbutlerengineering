@@ -1352,6 +1352,27 @@ describe("FloorPlanEditorPage", () => {
       });
     });
 
+    it("keeps the failed wall save on screen when the plan is set active (#15181)", async () => {
+      mockGetById.mockResolvedValue({ ...FLOOR_PLAN, tables: [] });
+      mockUpdate.mockRejectedValueOnce(new Error("walls refused"));
+      mockSetActive.mockResolvedValue({ ...FLOOR_PLAN, isActive: true });
+      renderPage();
+      fireEvent.click(await screen.findByText("Stub add wall"));
+      fireEvent.click(screen.getByText("Save Changes"));
+      await screen.findByTestId("error-retry-banner");
+
+      fireEvent.click(screen.getByText("Set as Active"));
+      await waitFor(() => expect(mockSetActive).toHaveBeenCalledTimes(1));
+      await act(async () => {});
+      expect(screen.getByTestId("error-retry-banner")).toBeDefined();
+
+      mockUpdate.mockResolvedValue(FLOOR_PLAN);
+      fireEvent.click(screen.getByText("Retry"));
+      await waitFor(() => expect(mockUpdate).toHaveBeenCalledTimes(2));
+      await waitFor(() => expect(screen.queryByTestId("error-retry-banner")).toBeNull());
+      expect(mockSetActive).toHaveBeenCalledTimes(1);
+    });
+
     // Retry used to run the table save, which cleared the message and changed nothing (#15112).
     describe("Retry repeats what failed (#15112)", () => {
       const retry = async () => {

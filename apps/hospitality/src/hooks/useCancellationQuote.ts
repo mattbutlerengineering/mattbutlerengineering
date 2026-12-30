@@ -131,8 +131,10 @@ export function useCancellationQuote({
 }: UseCancellationQuoteParams): {
   quote: CancellationQuote | null;
   isLoading: boolean;
+  /** The policy could not be read, or not yet. */
+  isUnknown: boolean;
 } {
-  const { policy, depositType, isLoading } = useVenuePolicy(slug);
+  const { policy, depositType, isLoading, isUnknown } = useVenuePolicy(slug);
   // As the server decides it (`venue-scope.ts`): the fee is waived for admins and venue members,
   // except a member whose verified email is the booking's.
   const { user } = useAuth();
@@ -162,5 +164,5 @@ export function useCancellationQuote({
         isOwnBooking ? "guest" : "staff"
       )
     : null;
-  return { quote, isLoading };
+  return { quote, isLoading, isUnknown };
 }

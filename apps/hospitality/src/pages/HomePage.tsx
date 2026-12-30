@@ -126,7 +126,7 @@ function LapsingGuestsSection({ venue }: { readonly venue: Venue | null }) {
   const venueId = venue?.id ?? null;
   const updateVenue = useUpdateVenue();
   const venueTeam = useVenueTeam({ venueId });
-  const { data: guests = [], error: loadError, refetch } = useLapsingGuests(venueId);
+  const { data: guests, error: loadError, refetch } = useLapsingGuests(venueId);
   const loadFailure = loadError ? describeApiError(loadError) : null;
   const sendWinBack = useSendWinBack();
   const [autoWinBackError, setAutoWinBackError] = useState<string | null>(null);
@@ -147,7 +147,7 @@ function LapsingGuestsSection({ venue }: { readonly venue: Venue | null }) {
     if (sendingRef.current.has(guestId)) return;
     sendingRef.current.add(guestId);
     report(guestId, null);
-    const name = guests.find((g) => g.guestId === guestId)?.name ?? "";
+    const name = guests?.find((g) => g.guestId === guestId)?.name ?? "";
     void sendWinBack
       .mutateAsync(guestId)
       .then(
@@ -173,16 +173,18 @@ function LapsingGuestsSection({ venue }: { readonly venue: Venue | null }) {
 
   return (
     <>
-      {loadFailure ? (
+      {loadFailure && (
         <ErrorRetryBanner
           title={t("home.lapsingLoadFailed")}
           error={loadFailure.detail}
           details={loadFailure.raw}
           onRetry={refetch}
         />
-      ) : (
+      )}
+      {/* A failed refetch keeps the guests already read: show them beside the banner. */}
+      {(guests || !loadFailure) && (
         <LapsingGuestsWidget
-          guests={guests}
+          guests={guests ?? []}
           onSendWinBack={handleSend}
           autoWinBackEnabled={Boolean(venue?.settings?.autoWinBackEnabled)}
           autoWinBackSaving={updateVenue.isPending}

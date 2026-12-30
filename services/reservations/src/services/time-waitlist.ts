@@ -250,7 +250,7 @@ export function createPrismaTimeWaitlistStore(): TimeWaitlistStore {
     async findAlreadyBooked(venueId, serviceDate, waiting) {
       const claimed = await prisma.timeWaitlistEntry.findMany({
         where: { venueId, serviceDate, status: "CLAIMED" },
-        select: { guestPhone: true, claimSessionId: true },
+        select: { guestPhone: true, claimSessionId: true, updatedAt: true },
       });
       if (claimed.length === 0) return new Set();
 
@@ -261,19 +261,31 @@ export function createPrismaTimeWaitlistStore(): TimeWaitlistStore {
             date: new Date(serviceDate),
             status: { notIn: [...NOT_BOOKED_STATUSES] },
           },
-          select: { originSessionId: true, guestPhone: true, guest: { select: { phone: true } } },
+          select: {
+            createdAt: true,
+            originSessionId: true,
+            guestPhone: true,
+            guest: { select: { phone: true } },
+          },
         }),
         getPhoneCountry(prisma, venueId),
       ]);
       const phoneOf = (phone: string | null | undefined) => normalizeGuestPhone(phone, country);
       // The booking form takes a phone or an email, so the claimed table's booking may have no phone.
       const sessions = new Set(bookings.map((b) => b.originSessionId));
-      const bookedPhones = new Set(bookings.map((b) => phoneOf(b.guestPhone ?? b.guest?.phone)));
+      // A guest who claims in one session and starts over in another. A booking from before the claim
+      // is another table, and leaves them in line (#15187).
+      const hasBookedSince = (phone: string | null, claimedAt: Date) =>
+        bookings.some(
+          (b) => b.createdAt >= claimedAt && phoneOf(b.guestPhone ?? b.guest?.phone) === phone
+        );
       const done = new Set<string | null>();
-      for (const { guestPhone, claimSessionId } of claimed) {
+      // Nothing changes an entry after its claim, so `updatedAt` is when it was claimed.
+      for (const { guestPhone, claimSessionId, updatedAt } of claimed) {
         const phone = phoneOf(guestPhone);
         const hasBooked =
-          (claimSessionId !== null && sessions.has(claimSessionId)) || bookedPhones.has(phone);
+          (claimSessionId !== null && sessions.has(claimSessionId)) ||
+          hasBookedSince(phone, updatedAt);
         if (phone !== null && hasBooked) done.add(phone);
       }
       return new Set(waiting.filter((e) => done.has(phoneOf(e.guestPhone))).map((e) => e.id));

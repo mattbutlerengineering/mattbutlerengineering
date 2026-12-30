@@ -9,6 +9,8 @@ function isInactive(reservation: Reservation): boolean {
 }
 
 export interface ServiceHour {
+  /** The venue's calendar day and clock hour: stays the same as parties come and go. */
+  key: string;
   /** Start time of the hour's first arrival; format it with the hour alone for the label. */
   startTime: string;
   reservations: Reservation[];
@@ -37,7 +39,7 @@ export function groupForService(
   reservations: readonly Reservation[],
   timeZone: string
 ): ServiceGroups {
-  // A key, never shown: the venue's calendar day and clock hour of the arrival.
+  // Never shown.
   const hourOf = (iso: string) =>
     formatInstant(
       iso,
@@ -47,12 +49,11 @@ export function groupForService(
     );
   const sorted = [...reservations].sort(byArrival);
   const hours: ServiceHour[] = [];
-  let currentKey: string | null = null;
   for (const reservation of sorted) {
     if (isInactive(reservation)) continue;
     const key = hourOf(reservation.startTime);
     const last = hours.at(-1);
-    if (last && key === currentKey) {
+    if (last?.key === key) {
       hours[hours.length - 1] = {
         ...last,
         reservations: [...last.reservations, reservation],
@@ -60,11 +61,11 @@ export function groupForService(
       };
     } else {
       hours.push({
+        key,
         startTime: reservation.startTime,
         reservations: [reservation],
         covers: reservation.partySize,
       });
-      currentKey = key;
     }
   }
   return { hours, inactive: sorted.filter(isInactive) };

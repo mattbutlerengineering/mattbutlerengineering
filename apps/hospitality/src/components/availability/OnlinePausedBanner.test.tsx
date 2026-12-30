@@ -9,7 +9,10 @@ vi.mock("../../hooks/useApiClient.js", async () => {
 });
 
 import type { VenueContextValue } from "../../contexts/venue-context-object.js";
-import { AVAILABILITY_CONFIG_QUERY_KEY } from "../../hooks/useAvailability.js";
+import {
+  AVAILABILITY_CONFIG_QUERY_KEY,
+  AVAILABILITY_WALK_QUERY_KEY,
+} from "../../hooks/useAvailability.js";
 import { fakeApi, renderWithApi, resetFakeApi } from "./closure-api-test-helpers.js";
 import { OnlinePausedBanner } from "./OnlinePausedBanner.js";
 import { fixtureConfigV2 } from "./test-fixture-v2.js";
@@ -91,6 +94,7 @@ describe("OnlinePausedBanner Resume (#7978)", () => {
       expect(
         invalidate.mock.calls.filter(([f]) => f?.queryKey?.[0] === AVAILABILITY_CONFIG_QUERY_KEY)
       ).toHaveLength(1);
+      expect(invalidate).toHaveBeenCalledWith({ queryKey: [AVAILABILITY_WALK_QUERY_KEY] });
     }
   );
 

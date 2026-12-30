@@ -43,6 +43,8 @@ export function StaffDepositSection({
   const [retryError, setRetryError] = useState<ApiErrorDescription | null>(null);
   const [hasFailedAgain, setHasFailedAgain] = useState(false);
   const [settleError, setSettleError] = useState<ApiErrorDescription | null>(null);
+  /** What was already paid another way when that error came: only more than this answers it. */
+  const [settledAtError, setSettledAtError] = useState(0);
   const [isConfirmingSettle, setIsConfirmingSettle] = useState(false);
 
   const isCreating = createDeposit.isPending;
@@ -98,6 +100,7 @@ export function StaffDepositSection({
       });
     } catch (err) {
       setSettleError(describeApiError(err));
+      setSettledAtError(existingDeposit?.refundSettledCents ?? 0);
     }
   };
 
@@ -194,7 +197,8 @@ export function StaffDepositSection({
             {retryError.detail}
           </Alert>
         )}
-        {settleError && isStillTrue(settleError) && (
+        {/* Nothing owed can also mean Stripe sent it: only "paid another way" shows this was saved. */}
+        {settleError && (settledCents <= settledAtError || isStillTrue(settleError)) && (
           <Alert variant="error" title={t("alertTitle.saveFailed")}>
             {settleError.detail}
           </Alert>

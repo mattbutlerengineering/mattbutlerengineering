@@ -361,6 +361,34 @@ describe("ReservationsPage", () => {
     });
   });
 
+  // The list updates live, so an earlier party can come or go while a host is on a row.
+  it.each(["cancels", "is booked"])(
+    "keeps focus on a party's View button when an earlier party that hour %s (#15189)",
+    (change) => {
+      const ann = makeReservation({ id: "a", guestName: "Ann", startTime: "2026-01-15T18:00:00Z" });
+      const ben = makeReservation({ id: "b", guestName: "Ben", startTime: "2026-01-15T18:30:00Z" });
+      const [before, after] =
+        change === "cancels"
+          ? [
+              [ann, ben],
+              [{ ...ann, status: "CANCELLED" as const }, ben],
+            ]
+          : [[ben], [ann, ben]];
+      const page = () => (
+        <MemoryRouter>
+          <ReservationsPage />
+        </MemoryRouter>
+      );
+      mockDisplayHook({ data: before, filteredData: before });
+      const { rerender } = render(page());
+      screen.getByRole("button", { name: /Ben/ }).focus();
+
+      mockDisplayHook({ data: after, filteredData: after });
+      rerender(page());
+      expect(screen.getByRole("button", { name: /Ben/ })).toHaveFocus();
+    }
+  );
+
   const renderPage = () =>
     render(
       <MemoryRouter>

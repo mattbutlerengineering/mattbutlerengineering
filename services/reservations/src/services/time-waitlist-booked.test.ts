@@ -10,6 +10,8 @@ vi.mock("./database.js", () => ({ prisma: db }));
 const { createPrismaTimeWaitlistStore } = await import("./time-waitlist.js");
 
 const store = createPrismaTimeWaitlistStore();
+const CLAIMED_AT = new Date("2026-07-10T12:00:00.000Z");
+const AFTER_CLAIM = new Date("2026-07-10T12:05:00.000Z");
 const waiting = [
   { id: "same-guest", guestPhone: "4155550123" },
   { id: "someone-else", guestPhone: "+14155559999" },
@@ -33,16 +35,18 @@ describe("findAlreadyBooked", () => {
       },
     });
     db.timeWaitlistEntry.findMany.mockResolvedValue([
-      { guestPhone: "+14155550123", claimSessionId: "session-1" },
+      { guestPhone: "+14155550123", claimSessionId: "session-1", updatedAt: CLAIMED_AT },
     ]);
-    db.reservation.findMany.mockResolvedValue([{ guestPhone: "(415) 555-0123", guest: null }]);
+    db.reservation.findMany.mockResolvedValue([
+      { createdAt: AFTER_CLAIM, guestPhone: "(415) 555-0123", guest: null },
+    ]);
   });
 
   it("finds the guest's other entries, however the phone was typed", async () => {
     expect(await alreadyBooked()).toEqual(["same-guest"]);
     expect(db.timeWaitlistEntry.findMany).toHaveBeenCalledWith({
       where: { venueId: "v1", serviceDate: "2026-07-18", status: "CLAIMED" },
-      select: { guestPhone: true, claimSessionId: true },
+      select: { guestPhone: true, claimSessionId: true, updatedAt: true },
     });
     // A booking that was cancelled puts the guest back in line for offers.
     expect(db.reservation.findMany).toHaveBeenCalledWith({
@@ -51,30 +55,35 @@ describe("findAlreadyBooked", () => {
         date: new Date("2026-07-18T00:00:00.000Z"),
         status: { notIn: ["CANCELLED", "NO_SHOW"] },
       },
-      select: { originSessionId: true, guestPhone: true, guest: { select: { phone: true } } },
+      select: {
+        createdAt: true,
+        originSessionId: true,
+        guestPhone: true,
+        guest: { select: { phone: true } },
+      },
     });
   });
 
   it("reads the phone on the guest's profile when the booking has none", async () => {
     db.reservation.findMany.mockResolvedValue([
-      { guestPhone: null, guest: { phone: "+14155550123" } },
+      { createdAt: AFTER_CLAIM, guestPhone: null, guest: { phone: "+14155550123" } },
     ]);
     expect(await alreadyBooked()).toEqual(["same-guest"]);
   });
 
   it("knows a booking with no phone by the session that claimed the offer", async () => {
     db.reservation.findMany.mockResolvedValue([
-      { originSessionId: "session-1", guestPhone: null, guest: null },
+      { createdAt: AFTER_CLAIM, originSessionId: "session-1", guestPhone: null, guest: null },
     ]);
     expect(await alreadyBooked()).toEqual(["same-guest"]);
   });
 
   it("does not take two missing sessions for the same one", async () => {
     db.timeWaitlistEntry.findMany.mockResolvedValue([
-      { guestPhone: "+14155550123", claimSessionId: null },
+      { guestPhone: "+14155550123", claimSessionId: null, updatedAt: CLAIMED_AT },
     ]);
     db.reservation.findMany.mockResolvedValue([
-      { originSessionId: null, guestPhone: null, guest: null },
+      { createdAt: AFTER_CLAIM, originSessionId: null, guestPhone: null, guest: null },
     ]);
     expect(await alreadyBooked()).toEqual([]);
   });
@@ -88,7 +97,21 @@ describe("findAlreadyBooked", () => {
   });
 
   it("keeps offering a guest who claimed a table and never booked it", async () => {
-    db.reservation.findMany.mockResolvedValue([{ guestPhone: null, guest: null }]);
+    db.reservation.findMany.mockResolvedValue([
+      { createdAt: AFTER_CLAIM, guestPhone: null, guest: null },
+    ]);
+    expect(await alreadyBooked()).toEqual([]);
+  });
+
+  it("does not take a booking from before the claim for the claimed table (#15187)", async () => {
+    db.reservation.findMany.mockResolvedValue([
+      {
+        createdAt: new Date("2026-07-01T12:00:00.000Z"),
+        originSessionId: "another-visit",
+        guestPhone: "+14155550123",
+        guest: null,
+      },
+    ]);
     expect(await alreadyBooked()).toEqual([]);
   });
 

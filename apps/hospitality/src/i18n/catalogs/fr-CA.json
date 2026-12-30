@@ -1355,7 +1355,7 @@
     },
     "cancel": {
       "feeUnknown": "Nous n'avons pas pu vérifier les conditions d'annulation. L'annulation pourrait vous coûter une partie ou la totalité de votre dépôt.",
-      "depositUnknown": "Impossible de vérifier le dépôt de cette réservation. S'il y en a un, l'annulation peut le rembourser ou en retenir une partie.",
+      "depositUnknown": "Impossible de vérifier les conditions du dépôt de cette réservation. S'il y en a un, l'annulation peut le rembourser ou en retenir une partie.",
       "title": "Annuler la réservation",
       "intro": "Annulation de la réservation de <guest/>",
       "eventTable": "Cette table fait partie d’un événement. S’il y a un dépôt, il reste avec l’événement tant qu’il a d’autres tables et est réglé à l’annulation de la dernière.",
@@ -6565,7 +6565,7 @@
       "pacing_cap_single_date_only": "Un plafond de cadence ne fonctionne que pour une seule date.",
       "pacing_cap_different_hours_only": "Un plafond de cadence ne fonctionne qu’avec des heures différentes.",
       "block_conflict": "Ceci chevauche un autre blocage du même type. Changez les dates ou supprimez l’autre.",
-      "party_range_exceeds_venue_max": "Le plus grand groupe ne peut pas dépasser le maximum de l’établissement.",
+      "party_range_exceeds_venue_max": "Le plus grand groupe ne peut pas dépasser le maximum de l’établissement ({{limit}}).",
       "unknown_reference": "Un élément utilisé ici a été supprimé. Rechargez la page et choisissez de nouveau.",
       "strands_booking": "Ceci laisserait des réservations existantes sans service. Déplacez-les ou annulez-les d’abord.",
       "cannot_cancel": "Une réservation n’a pas pu être annulée parce qu’elle a changé. Vérifiez les réservations et enregistrez de nouveau."

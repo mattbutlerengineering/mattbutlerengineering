@@ -1323,7 +1323,7 @@
     },
     "cancel": {
       "feeUnknown": "We couldn't check the cancellation terms. Cancelling may cost you part or all of your deposit.",
-      "depositUnknown": "We couldn't check this booking's deposit. If it has one, cancelling may refund it or keep a fee.",
+      "depositUnknown": "We couldn't check the deposit terms of this booking. If it has a deposit, cancelling may refund it or keep a fee.",
       "title": "Cancel Reservation",
       "intro": "Cancelling reservation for <guest/>",
       "eventTable": "This table is part of an event. Any deposit stays with the event while it has other tables, and is settled when its last table is cancelled.",
@@ -6451,7 +6451,7 @@
       "pacing_cap_single_date_only": "A pacing cap only works on a single date.",
       "pacing_cap_different_hours_only": "A pacing cap only works with different hours.",
       "block_conflict": "This overlaps another block of the same kind. Change the dates, or remove the other one.",
-      "party_range_exceeds_venue_max": "The largest party can't be more than the venue's maximum.",
+      "party_range_exceeds_venue_max": "The largest party can't be more than the venue's maximum ({{limit}}).",
       "unknown_reference": "Something this uses was removed. Reload the page and choose again.",
       "strands_booking": "This would leave existing bookings without service. Move or cancel them first.",
       "cannot_cancel": "A booking couldn't be cancelled because it changed. Review the bookings and save again."

@@ -34,7 +34,9 @@ vi.mock("../hooks/useTimelineData.js", () => ({ useTimelineData: vi.fn() }));
 vi.mock("../hooks/useLiveAvailability.js", () => ({ useLiveAvailability: vi.fn() }));
 vi.mock("../hooks/useStaffTonight.js", () => ({ useStaffTonight: vi.fn() }));
 vi.mock("../hooks/useCancellationQuote.js", () => ({
-  useCancellationQuote: vi.fn().mockReturnValue({ quote: null, isLoading: false }),
+  useCancellationQuote: vi
+    .fn()
+    .mockReturnValue({ quote: null, isLoading: false, isUnknown: false }),
 }));
 // Block transitive resolution of packages unavailable in this worktree environment
 vi.mock("../hooks/useApiClient.js", () => ({ useApiClient: vi.fn() }));
@@ -1233,7 +1235,11 @@ describe("TimelinePage", () => {
       const cancelReservation = vi.fn().mockResolvedValue(undefined);
       vi.mocked(useTimelineData).mockReturnValue(makeTimelineData({ cancelReservation }));
       const quote = { label: "full refund of $50.00", currency: "usd" } as CancellationQuote;
-      vi.mocked(useCancellationQuote).mockReturnValue({ quote, isLoading: false });
+      vi.mocked(useCancellationQuote).mockReturnValue({
+        quote,
+        isLoading: false,
+        isUnknown: false,
+      });
       renderPage();
       fireEvent.click(await screen.findByTestId("res-r1"));
       fireEvent.click(await screen.findByText("Cancel Reservation"));
@@ -1245,7 +1251,11 @@ describe("TimelinePage", () => {
           expect.objectContaining({ quote: null })
         );
       });
-      vi.mocked(useCancellationQuote).mockReturnValue({ quote: null, isLoading: false });
+      vi.mocked(useCancellationQuote).mockReturnValue({
+        quote: null,
+        isLoading: false,
+        isUnknown: false,
+      });
     });
 
     it.each([
@@ -1267,6 +1277,33 @@ describe("TimelinePage", () => {
       } as ReturnType<typeof useDepositByReservation>);
     });
 
+    it.each([
+      ["unknown", { quote: null, isLoading: false, isUnknown: true }],
+      ["loading", { quote: null, isLoading: true, isUnknown: true }],
+      ["known", { quote: null, isLoading: false, isUnknown: false }],
+    ])("a deposit is held and the venue's policy is %s (#15183)", async (state, policy) => {
+      vi.mocked(useDepositByReservation).mockReturnValue({
+        data: { status: "held", amountCents: 7_500, currency: "usd" },
+        isLoading: false,
+        error: null,
+      } as ReturnType<typeof useDepositByReservation>);
+      vi.mocked(useCancellationQuote).mockReturnValue(policy);
+      renderPage();
+      fireEvent.click(await screen.findByTestId("res-r1"));
+      fireEvent.click(await screen.findByText("Cancel Reservation"));
+      expect(await screen.findByTestId("cancel-fee-state")).toHaveTextContent(state);
+      vi.mocked(useDepositByReservation).mockReturnValue({
+        data: null,
+        isLoading: false,
+        error: null,
+      } as ReturnType<typeof useDepositByReservation>);
+      vi.mocked(useCancellationQuote).mockReturnValue({
+        quote: null,
+        isLoading: false,
+        isUnknown: false,
+      });
+    });
+
     it("quotes no policy refund for one table of an event (#14702)", async () => {
       const cancelReservation = vi.fn().mockResolvedValue(undefined);
       const data = makeTimelineData({ cancelReservation });
@@ -1281,7 +1318,11 @@ describe("TimelinePage", () => {
           }) as ReturnType<typeof useDepositByReservation>
       );
       const quote = { label: "full refund", currency: "usd" } as CancellationQuote;
-      vi.mocked(useCancellationQuote).mockReturnValue({ quote, isLoading: false });
+      vi.mocked(useCancellationQuote).mockReturnValue({
+        quote,
+        isLoading: false,
+        isUnknown: false,
+      });
 
       renderPage();
       await waitFor(() => {
@@ -1304,7 +1345,11 @@ describe("TimelinePage", () => {
           quote: null,
         });
       });
-      vi.mocked(useCancellationQuote).mockReturnValue({ quote: null, isLoading: false });
+      vi.mocked(useCancellationQuote).mockReturnValue({
+        quote: null,
+        isLoading: false,
+        isUnknown: false,
+      });
       vi.mocked(useDepositByReservation).mockReturnValue({
         data: null,
         isLoading: false,
