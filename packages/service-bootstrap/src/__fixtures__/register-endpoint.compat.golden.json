@@ -1477,7 +1477,7 @@
     "configAbsent": true,
     "schemaHeadersAbsent": true,
     "requestSha256": "3c00885bb00314be00c4764a88a47687bbd1eacce325df3780640e4ccbebe11d",
-    "responseSha256": "52e9206accd7a3605f84673ca7cf2b167d574c7766b4cd883041391f88fb5974"
+    "responseSha256": "4cfaf0fdf6b66510c16ce1a50d2306c973585ded5800b5c995a1ea2a352ed978"
   },
   "tableEndpoints.delete": {
     "method": "DELETE",
@@ -1973,7 +1973,7 @@
     "configAbsent": true,
     "schemaHeadersAbsent": true,
     "requestSha256": "07105f27cf08722f3f4c16acec38d9e921ac23ef8f851168593e341c6a41df68",
-    "responseSha256": "775e3ae04a0de8150b17823c1526529f0acefaf60e6514dd468880dfd09be337"
+    "responseSha256": "a5a9f65582ca59dd030d912cbde28450bf7af1542c31432b51c548722ed9cdc6"
   },
   "reservationsEndpoints.cancel": {
     "method": "DELETE",

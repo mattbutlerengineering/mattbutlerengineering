@@ -43,9 +43,10 @@ export const mayHaveLeft = (booking: Pick<SittingBooking, "startTime">, now: Dat
 /**
  * What the table history says of bookings. A booking keeps its planned times when guests come or
  * leave early, so this reads instead whether the party was seated at the table for this booking and
- * whether the table is still in use. Seating the table again, as after a clear by mistake, takes a
- * departure back. One past its end can only still be seated (#14828): its tables are free of it
- * already. Bookings the history says nothing about are left out.
+ * whether the table is still in use. Seating the party again, as after a clear by mistake, takes a
+ * departure back, but only until its booking is completed a few minutes later. One past
+ * its end has left only if a clear says so (#14828, #14683). Bookings the history says nothing
+ * about are left out.
  */
 export async function sittingsOf<T extends SittingBooking>(
   db: DeparturesClient,
@@ -92,7 +93,9 @@ export async function sittingsOf<T extends SittingBooking>(
     if (!sat) return { at: null, isSeated: false };
     const cleared = here.find((e) => e.toStatus === "DIRTY" && e.createdAt >= sat.createdAt);
     if (inUse.has(tableId)) return { at: null, isSeated: !cleared };
-    if (booking.endTime <= now || !mayHaveLeft(booking, now)) return { at: null, isSeated: false };
+    if (!mayHaveLeft(booking, now)) return { at: null, isSeated: false };
+    // Past its end only a recorded clear says that the party left.
+    if (booking.endTime <= now) return { at: cleared?.createdAt ?? null, isSeated: false };
     return { at: cleared?.createdAt ?? now, isSeated: false };
   };
 

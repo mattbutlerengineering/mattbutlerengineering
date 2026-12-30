@@ -5,7 +5,7 @@ import {
   type Table,
   type TableStatus,
 } from "@mbe/types";
-import { canSeat, tablesThatFit } from "./seating.js";
+import { canMarkNoShow, canSeat, tablesThatFit } from "./seating.js";
 
 const TABLE_STATUSES = Object.keys(TABLE_VALID_TRANSITIONS) as TableStatus[];
 
@@ -55,6 +55,22 @@ describe("canSeat", () => {
       expect(canSeat(makeReservation(status), makeTable())).toBe(false);
     }
   );
+});
+
+describe("a party that has left (#14683)", () => {
+  const left = { ...makeReservation("CONFIRMED"), leftTableIds: ["t1"] };
+
+  it("can be put back at its table until someone cleans it", () => {
+    expect(canSeat(left, makeTable({ status: "DIRTY" }))).toBe(true);
+    expect(canSeat(left, makeTable({ status: "READY" }))).toBe(false);
+    expect(canSeat(left, makeTable({ id: "t2", status: "DIRTY" }))).toBe(false);
+  });
+
+  it("is no no-show, unlike one that never came", () => {
+    expect(canMarkNoShow(left)).toBe(false);
+    expect(canMarkNoShow(makeReservation("CONFIRMED"))).toBe(true);
+    expect(canMarkNoShow(makeReservation("PENDING"))).toBe(false);
+  });
 });
 
 describe("tablesThatFit", () => {

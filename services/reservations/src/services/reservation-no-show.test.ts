@@ -15,7 +15,10 @@ vi.mock("./venue.js", () => ({
   },
 }));
 
+vi.mock("./party-just-left.js", () => ({ partyJustLeft: vi.fn() }));
+
 import { reservationService } from "./reservation.js";
+import { partyJustLeft } from "./party-just-left.js";
 import {
   DepositConcurrentUpdateError,
   DepositRefundLegIncompleteError,
@@ -134,6 +137,16 @@ describe("recordNoShow", () => {
     if (result.success) {
       expect(result.reservation.status).toBe("NO_SHOW");
     }
+  });
+
+  it("refuses a party that sat down and has just left, and keeps its deposit (#14683)", async () => {
+    vi.mocked(partyJustLeft).mockResolvedValueOnce(true);
+
+    const result = await recordNoShow(makeReservation(), makeLogger(), deposits);
+
+    expect(result).toMatchObject({ success: false, status: 409 });
+    expect(depositService.forfeit).not.toHaveBeenCalled();
+    expect(reservationService.update).not.toHaveBeenCalled();
   });
 
   it("records NO_SHOW with no deposit — counter/risk path still runs, no forfeiture attempted", async () => {

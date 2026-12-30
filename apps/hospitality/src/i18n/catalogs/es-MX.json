@@ -1186,6 +1186,14 @@
   "inviteRsvpChip": {
     "text": "{{in}} de {{total}} confirmados"
   },
+  "tableClear": {
+    "cleared": "{{table}}: mesa desocupada",
+    "clearedDetail": "Su reservación se completa en 5 minutos.",
+    "undo": "Deshacer",
+    "undone": "{{table}}: el grupo está de vuelta en la mesa",
+    "undoFailed": "{{table}}: no se pudo deshacer",
+    "undoFailedDetail": "Es posible que la reservación ya se haya completado o que la mesa esté en uso de nuevo."
+  },
   "timeline": {
     "page": {
       "title": "Cronograma",
@@ -1208,6 +1216,11 @@
       "closeDetails": "Cerrar detalles de la reservación",
       "loadBanner": "No se pudieron cargar las reservaciones de esta noche.",
       "tableStatusBanner": "No se cambió el estado de la mesa."
+    },
+    "depositWouldExpire": {
+      "titleNamed": "El depósito de {{name}} podría no durar hasta el {{date}}",
+      "title": "El depósito de esta reservación podría no durar hasta el {{date}}",
+      "description": "La retención en una tarjeta dura unos 7 días, así que quizá para entonces no se pueda cobrar si no se presenta. Si necesitas un depósito, el cliente debe reservar la nueva fecha en línea. Esta reservación conserva su mesa hasta que la canceles."
     },
     "announce": {
       "seatNotFinishedNamed": "No se terminó de sentar a {{name}}. Revisa la reservación y la mesa.",

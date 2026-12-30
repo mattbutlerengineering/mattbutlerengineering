@@ -1,5 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { completeDepartedParty } from "./departed-party-completion.js";
+import { JOB_TYPES } from "../jobs/index.js";
+import { createDepartedPartyCompletion } from "./departed-party-completion.js";
+import { partyJustLeft } from "./party-just-left.js";
 
 interface FakeBooking {
   id: string;
@@ -40,9 +42,41 @@ vi.mock("./in-venue-transaction.js", () => ({
           where.id.in.filter((id) => db.statuses[id] === where.status).map((id) => ({ id })),
       },
       tableEvent: {
-        findFirst: async ({ where }: { where: { tableId: string; toStatus: string } }) =>
+        findMany: async ({
+          where,
+        }: {
+          where: {
+            tableId?: { in: string[] };
+            reservationId?: string;
+            toStatus: string;
+            createdAt?: { gt: Date };
+          };
+        }) =>
+          (db.events as FakeEvent[]).filter(
+            (e) =>
+              e.toStatus === where.toStatus &&
+              (!where.tableId || where.tableId.in.includes(e.tableId)) &&
+              (!where.reservationId || e.reservationId === where.reservationId) &&
+              (!where.createdAt || e.createdAt > where.createdAt.gt)
+          ),
+        findFirst: async ({
+          where,
+        }: {
+          where: {
+            tableId?: string;
+            toStatus: string;
+            reservationId?: string;
+            createdAt?: { gt: Date };
+          };
+        }) =>
           (db.events as FakeEvent[])
-            .filter((e) => e.tableId === where.tableId && e.toStatus === where.toStatus)
+            .filter(
+              (e) =>
+                e.toStatus === where.toStatus &&
+                (!where.tableId || e.tableId === where.tableId) &&
+                (!where.reservationId || e.reservationId === where.reservationId) &&
+                (!where.createdAt || e.createdAt > where.createdAt.gt)
+            )
             .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())[0] ?? null,
       },
       reservation: {
@@ -80,32 +114,58 @@ const sat = (tableId: string, reservationId: string | null, minutesAgo = 80): Fa
   createdAt: at(minutesAgo),
 });
 
+/** The booking as the API reads it. */
+const current = (id: string, over: Record<string, unknown> = {}) => {
+  const { tableId, memberIds, startTime } = (db.bookings as FakeBooking[]).find(
+    (b) => b.id === id
+  )!;
+  return {
+    id,
+    status: "CONFIRMED",
+    tableId,
+    startTime: startTime.toISOString(),
+    ...(memberIds ? { combinedTableIds: memberIds } : {}),
+    ...over,
+  };
+};
+
 const updateByStaff = vi.fn();
 const getById = vi.fn();
 const logger = { error: vi.fn(), warn: vi.fn() };
 
-const clear = (tableId: string) =>
-  completeDepartedParty(
-    tableId,
-    actor,
-    { transitions: { updateByStaff }, reservations: { getById }, logger },
-    NOW
-  );
+const schedule = vi.fn();
+
+const completion = () =>
+  createDepartedPartyCompletion({
+    schedule,
+    transitions: { updateByStaff },
+    reservations: { getById },
+    logger,
+  });
+
+/** Clears the table, and lets the undo window pass if the booking is to be completed. */
+async function clear(tableId: string) {
+  const undo = await completion().tableCleared(tableId, actor, NOW);
+  const [job] = schedule.mock.calls;
+  if (job) await completion().complete(job[1]);
+  return undo;
+}
 
 beforeEach(() => {
   vi.clearAllMocks();
+  schedule.mockReset().mockResolvedValue(undefined);
   db.statuses = { t1: "DIRTY" };
   db.events = [sat("t1", "res-1")];
   db.bookings = [booking()];
-  getById.mockImplementation(async (id: string) => ({ id }));
+  getById.mockImplementation(async (id: string) => current(id));
   updateByStaff.mockResolvedValue({ success: true });
 });
 
-describe("completeDepartedParty", () => {
+describe("departed party completion", () => {
   it("completes the booking seated at the cleared table", async () => {
     await clear("t1");
 
-    expect(updateByStaff.mock.calls).toEqual([[{ id: "res-1" }, { status: "COMPLETED" }, actor]]);
+    expect(updateByStaff.mock.calls).toEqual([[current("res-1"), { status: "COMPLETED" }, actor]]);
   });
 
   it.each(["COMPLETED", "CANCELLED", "NO_SHOW", "PENDING"])(
@@ -181,26 +241,138 @@ describe("completeDepartedParty", () => {
     expect(updateByStaff).toHaveBeenCalledTimes(1);
   });
 
-  it("logs and resolves when completing fails", async () => {
-    const failure = new Error("db down");
-    updateByStaff.mockRejectedValue(failure);
+  it("holds the completion for five minutes, and says so (#14683)", async () => {
+    const undo = await completion().tableCleared("t1", actor, NOW);
 
-    await expect(clear("t1")).resolves.toBeUndefined();
-
-    expect(logger.error).toHaveBeenCalledWith(
-      { err: failure, tableId: "t1" },
-      expect.stringContaining("Completing the departed party")
+    expect(undo).toEqual({ reservationId: "res-1", forMs: 300_000 });
+    expect(updateByStaff).not.toHaveBeenCalled();
+    expect(schedule).toHaveBeenCalledExactlyOnceWith(
+      JOB_TYPES.DEPARTED_PARTY,
+      {
+        tableId: "t1",
+        reservationId: "res-1",
+        venueId: "venue-1",
+        clearedAt: NOW.toISOString(),
+        startTime: at(90).toISOString(),
+        actor,
+      },
+      300_000,
+      expect.not.stringContaining(":")
     );
   });
 
+  it("offers no undo when nobody's booking is to be completed", async () => {
+    db.events = [sat("t1", null)];
+
+    expect(await completion().tableCleared("t1", actor, NOW)).toBeNull();
+    expect(schedule).not.toHaveBeenCalled();
+  });
+
+  it("leaves the booking open when the party was put back at the table (#14683)", async () => {
+    await completion().tableCleared("t1", actor, NOW);
+    db.events.push(sat("t1", "res-1", -1));
+
+    await completion().complete(schedule.mock.calls[0]![1]);
+
+    expect(updateByStaff).not.toHaveBeenCalled();
+  });
+
+  it("still completes when someone else has sat down since", async () => {
+    await completion().tableCleared("t1", actor, NOW);
+    db.events.push(sat("t1", "res-2", -4));
+
+    await completion().complete(schedule.mock.calls[0]![1]);
+
+    expect(updateByStaff).toHaveBeenCalledOnce();
+  });
+
+  it.each([
+    ["another time", { startTime: at(-10_000).toISOString() }],
+    ["another table", { tableId: "t8" }],
+  ])("leaves a booking moved to %s meanwhile", async (_case, moved) => {
+    await completion().tableCleared("t1", actor, NOW);
+    getById.mockResolvedValueOnce(current("res-1", moved));
+
+    await completion().complete(schedule.mock.calls[0]![1]);
+
+    expect(updateByStaff).not.toHaveBeenCalled();
+  });
+
+  it("gives a second clear its own window", async () => {
+    await completion().tableCleared("t1", actor, NOW);
+    await completion().tableCleared("t1", actor, at(-3));
+
+    const [first, second] = schedule.mock.calls.map((job) => job[3]);
+    expect(first).not.toBe(second);
+  });
+
+  it("completes at once, with no undo, when the wait cannot be scheduled", async () => {
+    schedule.mockRejectedValueOnce(new Error("queue down"));
+
+    expect(await completion().tableCleared("t1", actor, NOW)).toBeNull();
+
+    expect(updateByStaff).toHaveBeenCalledOnce();
+    expect(logger.error).toHaveBeenCalled();
+  });
+
+  it("never fails the clear itself", async () => {
+    schedule.mockRejectedValueOnce(new Error("queue down"));
+    updateByStaff.mockRejectedValueOnce(new Error("database down"));
+
+    await expect(completion().tableCleared("t1", actor, NOW)).resolves.toBeNull();
+    expect(logger.error).toHaveBeenCalled();
+  });
+
+  it("fails the job when completing fails, so it is tried again", async () => {
+    updateByStaff.mockRejectedValueOnce(new Error("database down"));
+
+    await expect(clear("t1")).rejects.toThrow("database down");
+  });
+
   it("logs a refused completion", async () => {
-    updateByStaff.mockResolvedValue({ success: false, refusal: { kind: "unavailable" } });
+    updateByStaff.mockResolvedValueOnce({ success: false, refusal: { reason: "conflict" } });
 
     await clear("t1");
 
     expect(logger.warn).toHaveBeenCalledWith(
-      { tableId: "t1", reservationId: "res-1", refusal: { kind: "unavailable" } },
-      expect.stringContaining("refused")
+      expect.objectContaining({ reservationId: "res-1" }),
+      expect.any(String)
     );
+  });
+});
+
+describe("partyJustLeft (#14683)", () => {
+  const cleared = (minutesAgo: number): FakeEvent => ({
+    ...sat("t1", null, minutesAgo),
+    toStatus: "DIRTY",
+  });
+  const ask = () => partyJustLeft({ id: "res-1", venueId: "venue-1" }, NOW);
+
+  it("is true just after its table was cleared", async () => {
+    db.events.push(cleared(2));
+    expect(await ask()).toBe(true);
+  });
+
+  it("is true when any of its joined tables was just cleared", async () => {
+    db.events = [
+      sat("t1", "res-1"),
+      sat("t2", "res-1"),
+      { ...cleared(7), tableId: "t2" },
+      cleared(1),
+    ];
+    expect(await ask()).toBe(true);
+    db.events.reverse();
+    expect(await ask()).toBe(true);
+  });
+
+  it.each([
+    ["it still sits there", () => undefined],
+    ["it never sat down", () => (db.events = [cleared(2)])],
+    ["the clear was before it sat down", () => db.events.push(cleared(85))],
+    ["it left longer ago", () => db.events.push(cleared(6))],
+    ["it was put back", () => db.events.push(cleared(2), sat("t1", "res-1", 1))],
+  ])("is false when %s", async (_case, arrange) => {
+    arrange();
+    expect(await ask()).toBe(false);
   });
 });
