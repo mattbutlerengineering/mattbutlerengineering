@@ -1,4 +1,4 @@
-import { useState, useCallback } from "react";
+import { useState, useCallback, useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import type {
@@ -55,7 +55,7 @@ export function TimeWaitlistStatusView({
   const [leaveError, setLeaveError] = useState<string | null>(null);
   const [localStatus, setLocalStatus] = useState<TimeWaitlistStatus | null>(null);
 
-  const { data } = useQuery<TimeWaitlistStatusView>({
+  const { data, refetch } = useQuery<TimeWaitlistStatusView>({
     queryKey: ["time-waitlist-status", venueSlug, joined.statusToken],
     queryFn: () => api.publicVenue.timeWaitlistStatus(venueSlug, joined.statusToken),
     initialData: {
@@ -74,6 +74,11 @@ export function TimeWaitlistStatusView({
     refetchIntervalInBackground: false,
     retry: false,
   });
+
+  // A refused claim has already moved the entry on, to expired or back in line.
+  useEffect(() => {
+    if (claimError) void refetch();
+  }, [claimError, refetch]);
 
   const status: TimeWaitlistStatus = localStatus ?? data.status;
 
