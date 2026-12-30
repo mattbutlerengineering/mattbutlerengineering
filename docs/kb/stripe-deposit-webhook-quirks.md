@@ -1,7 +1,7 @@
 ---
 summary: Deposit auth fires amount_capturable_updated (not succeeded); unknown cancel reasons mark uncollectable; pending refund throws 500.
-sources: services/reservations/src/services/completed-visit-deposits.ts, services/reservations/src/services/deposit.ts, services/reservations/src/transitions/index.ts, services/reservations/src/routes/stripe-webhook.ts, services/reservations/src/services/deposit-state-machine.ts, services/reservations/src/services/hold-expiry.ts, services/reservations/src/services/deposit-hold-rls-policy.test.ts
-verified: f44fdd2ff939004e580f5f23d688837bf084aa60
+sources: services/reservations/src/services/completed-visit-deposits.ts, services/reservations/src/services/deposit.ts, services/reservations/src/transitions/index.ts, services/reservations/src/routes/stripe-webhook.ts, services/reservations/src/services/deposit-state-machine.ts, services/reservations/src/services/hold-expiry.ts, services/reservations/src/services/deposit-hold-rls-policy.test.ts, services/reservations/src/services/stripe-amount.ts
+verified: 603f34dd8c404fec3a80501fc8a67e36928d127d
 related: postgres-rls-owner-and-force
 ---
 
@@ -13,6 +13,10 @@ related: postgres-rls-owner-and-force
 - `stripe_payment_intent_id` is indexed, not unique. `withDepositVenueContext` (and `withSetupIntentVenueContext`) resolves via `SECURITY DEFINER` `app_resolve_venue_id`; zero or multiple matches return `null`, log a `warn`, and HTTP-200 no-op so Stripe does not retry forever.
 - `deposits` has no `venue_id` column. Its `deposit_isolation` RLS policy checks `reservation_id` and `hold_id` independently and requires at least one non-null — an OR across both would let one venue's row vouch for another venue's row.
 - `releaseExpiringHolds` returns only hold IDs whose Stripe cancel succeeded; holds whose cancel failed must not be deleted because a hold-backed deposit is visible to its venue only through its hold row.
+
+## Amount units
+
+- Rows hold the minor unit `Intl` reports; Stripe differs for HUF, ISK, UGX, COP, IDR and others. Convert every amount to or from Stripe with `toStripeAmount` / `fromStripeAmount`, webhook payloads included (#15019).
 
 ## Cancellation & refund edge cases
 
