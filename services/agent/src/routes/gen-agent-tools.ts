@@ -504,9 +504,9 @@ export function gateWriteTools(
   return gated;
 }
 
-/** Tells the model to pass on that a moved booking may lose its deposit (#15017). */
+/** For a model reading the result, as over MCP; chat staff read the confirm summary (#15017). */
 const DEPOSIT_WOULD_EXPIRE =
-  "The change is saved, but tell the user: the deposit is a card hold that lasts about 7 days, so it may run out before the new date and a no-show may not be chargeable. To have a deposit, the guest has to book the new date online.";
+  "The change is saved, but tell the user: the deposit may not last to the new date. A card hold lasts about 7 days, so a no-show may not be chargeable by then. To have a deposit, the guest has to book the new date online.";
 
 export function createAgentTools(
   log: FastifyBaseLogger,
@@ -912,7 +912,10 @@ export function createAgentTools(
             );
             const saved = {
               reservation,
-              ...(warningCode === "DEPOSIT_WOULD_EXPIRE" && { warning: DEPOSIT_WOULD_EXPIRE }),
+              ...(warningCode === "DEPOSIT_WOULD_EXPIRE" && {
+                warningCode,
+                warning: DEPOSIT_WOULD_EXPIRE,
+              }),
             };
             const after: Readonly<Record<string, unknown>> = { ...reservation };
             const written = {

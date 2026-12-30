@@ -257,6 +257,35 @@ describe("POST /api/gen/agent/confirm (#12940)", () => {
     });
   });
 
+  it.each([
+    ["en-US", /^Reservation updated\. .*deposit may not last/],
+    ["es-MX", /^Reservación actualizada\. .*depósito podría no durar/],
+    ["fr-CA", /^Réservation mise à jour\. .*dépôt pourrait ne pas durer/],
+  ])(
+    "tells staff in %s that the deposit may not last to the new date (#15017)",
+    async (locale, text) => {
+      await build();
+      api.reservations.updateWithWarning.mockResolvedValueOnce({
+        reservation: { id: "r1", date: "2026-12-28" },
+        warningCode: "DEPOSIT_WOULD_EXPIRE",
+      });
+
+      const res = await post({
+        venueId: "v1",
+        timeZone: "UTC",
+        locale,
+        actionConfirm: {
+          actionId: `act-deposit-${locale}`,
+          toolName: "modify_reservation",
+          toolInput: { reservationId: "r1", date: "2026-12-28" },
+        },
+      });
+
+      expect(res.statusCode).toBe(200);
+      expect(res.json()).toMatchObject({ outcome: "saved", summary: expect.stringMatching(text) });
+    }
+  );
+
   it("undoes a note on a booking that was already completed (#14652)", async () => {
     await build();
     await api.reservations.update("r1", { status: "COMPLETED" });

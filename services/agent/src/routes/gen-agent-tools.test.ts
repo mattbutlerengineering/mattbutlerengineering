@@ -1157,7 +1157,7 @@ describe("createAgentTools", () => {
     });
 
     it.each([
-      ["DEPOSIT_WOULD_EXPIRE", expect.stringMatching(/deposit.*card hold/)],
+      ["DEPOSIT_WOULD_EXPIRE", expect.stringMatching(/deposit may not last/)],
       [undefined, undefined],
     ])("says when a move outlives the deposit's card hold (%s, #15017)", async (code, warning) => {
       const input = { reservationId: "r1", date: "2026-12-20" };
