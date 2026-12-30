@@ -28,6 +28,14 @@ function setScrollHeight(height: number): void {
   });
 }
 
+/** What App stamps on `<main>` once React has committed a route. */
+function renderRoute(path: string): void {
+  document.querySelector("main")?.remove();
+  const main = document.createElement("main");
+  main.setAttribute("data-rendered-path", path);
+  document.body.append(main);
+}
+
 function setNavigationType(type: string): void {
   Object.defineProperty(performance, "getEntriesByType", {
     configurable: true,
@@ -67,6 +75,7 @@ describe("installHistoryScrollRestoration", () => {
       writable: true,
       value: "auto",
     });
+    renderRoute("/metrics");
   });
 
   afterEach(() => {
@@ -139,6 +148,25 @@ describe("installHistoryScrollRestoration", () => {
       expect(scrollTo).toHaveBeenCalledWith({ top: 700, left: 0, behavior: "instant" });
     });
     expect(scrollY).toBe(700);
+  });
+
+  it("does not apply a popstate offset to the page being left, however tall it is", async () => {
+    setNavigationType("navigate");
+    sessionStorage.setItem(
+      HISTORY_SCROLL_STORAGE_KEY,
+      JSON.stringify({ [METRICS_SCROLL_KEY]: 700 })
+    );
+    uninstall = installHistoryScrollRestoration();
+    // Back to /metrics fires popstate while the previous route is still on screen.
+    renderRoute("/shipped/a-story");
+    setScrollHeight(5000);
+    window.dispatchEvent(new PopStateEvent("popstate"));
+    expect(scrollTo).not.toHaveBeenCalled();
+
+    renderRoute("/metrics");
+    await vi.waitFor(() => {
+      expect(scrollTo).toHaveBeenCalledWith({ top: 700, left: 0, behavior: "instant" });
+    });
   });
 
   /** A reload whose route fallback is still up, so the restore is pending. */
@@ -218,6 +246,7 @@ describe("installHistoryScrollRestoration", () => {
 
     history.replaceState(shippedState, "", "/shipped");
     scrollY = 700;
+    renderRoute("/shipped");
     window.dispatchEvent(new PopStateEvent("popstate"));
     await vi.waitFor(() => {
       expect(scrollTo).toHaveBeenCalledWith({ top: 0, left: 0, behavior: "instant" });
@@ -274,6 +303,7 @@ describe("installHistoryScrollRestoration", () => {
     uninstall();
 
     history.replaceState(firstState, "", "/shipped");
+    renderRoute("/shipped");
     scrollY = 0;
     scrollTo.mockClear();
     setScrollHeight(5000);

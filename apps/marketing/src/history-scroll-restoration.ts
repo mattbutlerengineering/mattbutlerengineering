@@ -15,6 +15,7 @@ export const HISTORY_SCROLL_ENTRY_KEY = "mbeScrollEntry";
 
 const RESTORE_TIMEOUT_MS = 5000;
 const ROUTE_FALLBACK_SELECTOR = "[data-route-fallback]";
+const RENDERED_PATH_SELECTOR = "[data-rendered-path]";
 
 type ScrollMap = Record<string, number>;
 
@@ -98,6 +99,10 @@ function maxScroll(): number {
 }
 
 function pageCanHold(top: number): boolean {
+  // On `popstate` the URL has changed but the page being left is still on
+  // screen, and it may be tall enough to take the offset by itself.
+  const rendered = document.querySelector(RENDERED_PATH_SELECTOR);
+  if (rendered?.getAttribute("data-rendered-path") !== window.location.pathname) return false;
   if (document.querySelector(ROUTE_FALLBACK_SELECTOR)) return false;
   return maxScroll() + 1 >= top;
 }

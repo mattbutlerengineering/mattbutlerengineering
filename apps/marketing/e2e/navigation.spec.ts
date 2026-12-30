@@ -410,6 +410,15 @@ test.describe("scroll position on navigation", () => {
     // The first Back reloads the story; the second Back is a POP inside that
     // reloaded document, where the in-memory scroll map is empty.
     await page.setViewportSize({ width: 1280, height: 800 });
+    // Chrome's scroll anchoring can carry an offset from the story page onto
+    // the index by itself. Turn it off so only the app's restore is measured.
+    await page.addInitScript(() => {
+      document.addEventListener("DOMContentLoaded", () => {
+        const style = document.createElement("style");
+        style.textContent = "* { overflow-anchor: none !important; }";
+        document.head.append(style);
+      });
+    });
     await page.goto("/shipped");
     await expect(page.getByRole("heading", { name: "Shipped by the factory" })).toBeVisible();
 
@@ -418,7 +427,9 @@ test.describe("scroll position on navigation", () => {
     const href = await uniqueStoryHrefInView(page);
     expect(href).toMatch(/^\/shipped\/[^/]+$/);
 
-    await page.locator(`main a[href="${href}"]`).click();
+    // Not `.click()`: when the card is still moving, Playwright retries with a
+    // forced scroll, and the app then saves that offset instead of `offset`.
+    await page.locator(`main a[href="${href}"]`).dispatchEvent("click");
     await expect(page).toHaveURL(new RegExp(`${href}$`));
     await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
 
