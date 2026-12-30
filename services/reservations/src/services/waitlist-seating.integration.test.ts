@@ -250,7 +250,7 @@ describe.skipIf(!DATABASE_URL)("seating a party from the waitlist (real Postgres
         });
         expect(result).toMatchObject({
           success: false,
-          refusal: { kind: "party_does_not_fit" },
+          refusal: { kind: "table_not_in_venue" },
         });
       });
     });

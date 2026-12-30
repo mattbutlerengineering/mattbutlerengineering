@@ -1044,12 +1044,7 @@ export const reservationService = {
           data.partySize
         )
       : null;
-    if (data.combinationId && !joined) {
-      return refused({
-        kind: "party_does_not_fit",
-        detail: `Party size ${data.partySize} does not fit this table combination`,
-      });
-    }
+    if (data.combinationId && !joined) return TABLE_NOT_IN_VENUE;
     const tableId = joined?.tableId ?? data.tableId;
     const tableIds = joined?.tableIds ?? [tableId];
 

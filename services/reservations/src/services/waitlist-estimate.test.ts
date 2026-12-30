@@ -239,6 +239,18 @@ describe("estimateWaitlistQueue (multi-class DES)", () => {
       expect(quotes.two).toBeGreaterThan(0);
     });
 
+    it("lets a small party use a table until the join it belongs to starts", () => {
+      expect(
+        quote(
+          [reservation("t2", 30, 200)],
+          [
+            { id: "eight", partySize: 8 },
+            { id: "two", partySize: 2 },
+          ]
+        )
+      ).toEqual({ eight: 200, two: 0 });
+    });
+
     it("seats a party at one table that fits before joining two", () => {
       const quotes = quote(
         [],

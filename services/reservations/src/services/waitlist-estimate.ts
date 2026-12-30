@@ -278,7 +278,10 @@ export function estimateWaitlistQueue(input: EstimateQueueInput): Map<string, nu
       continue;
     }
 
-    for (const st of best.seats) st.availableAtMs = best.startMs + durationMs + bufferMs;
+    const endMs = best.startMs + durationMs + bufferMs;
+    if (best.seats.length === 1) best.seats[0]!.availableAtMs = endMs;
+    // Joined tables rarely free together: parties behind may use one until the join starts.
+    else for (const st of best.seats) st.future.push({ startMs: best.startMs, endMs });
     results.set(party.id, Math.max(0, Math.round((best.startMs - nowMs) / MS_PER_MINUTE)));
   }
 

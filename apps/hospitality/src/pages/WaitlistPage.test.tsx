@@ -25,7 +25,7 @@ import {
   fakeApi,
   resetFakeApi,
 } from "../components/availability/closure-api-test-helpers.js";
-import type { AvailabilityBlock, Guest, Table, WaitlistEntry } from "@mbe/types";
+import type { AvailabilityBlock, Guest, Table, TableCombination, WaitlistEntry } from "@mbe/types";
 import type { UseGuestLookupParams, UseGuestLookupResult } from "../hooks/useGuestLookup.js";
 import { pickAnnouncement } from "../components/crm/guest-lookup-rows.js";
 import React from "react";
@@ -328,6 +328,19 @@ const makeTable = (overrides: Partial<Table> = {}): Table => ({
   shapeMetadata: { x: 0, y: 0, width: 100, height: 100, shape: "rectangle", rotation: 0 },
   venueId: "venue-abc",
   floorPlanId: "fp-1",
+  ...overrides,
+});
+
+const makeJoin = (overrides: Partial<TableCombination> = {}): TableCombination => ({
+  id: "join-1",
+  venueId: "venue-abc",
+  name: "Window pair",
+  tableIds: [],
+  minSeats: 5,
+  maxSeats: 8,
+  isActive: true,
+  createdAt: "2026-01-01T00:00:00.000Z",
+  updatedAt: "2026-01-01T00:00:00.000Z",
   ...overrides,
 });
 
@@ -1630,19 +1643,7 @@ describe("WaitlistPage", () => {
         refetch: vi.fn(),
       });
       vi.mocked(useTableCombinations).mockReturnValue({
-        data: [
-          {
-            id: "join-1",
-            venueId: "venue-abc",
-            name: "Window pair",
-            tableIds: ["t1", "t2"],
-            minSeats: 5,
-            maxSeats: 8,
-            isActive: true,
-            createdAt: "2026-01-01T00:00:00.000Z",
-            updatedAt: "2026-01-01T00:00:00.000Z",
-          },
-        ],
+        data: [makeJoin({ tableIds: ["t1", "t2"] })],
         isLoading: false,
         error: null,
         refetch: vi.fn(),
@@ -1923,6 +1924,31 @@ describe("WaitlistPage", () => {
       vi.mocked(useStaffTonight).mockReturnValue(pausedTonight(["t4", "t6"]));
       rerender(page);
       expect(screen.getByLabelText("Table")).toHaveValue("t4");
+    });
+
+    it("never preselects a join with a paused table, but lets the host pick it", async () => {
+      vi.mocked(useStaffTonight).mockReturnValue(pausedTonight(["t6"]));
+      vi.mocked(useWaitlist).mockReturnValue({
+        data: [makeEntry({ id: "wl-1", partySize: 8 })],
+        isLoading: false,
+        error: null,
+        refetch: vi.fn(),
+      });
+      vi.mocked(useTableCombinations).mockReturnValue({
+        data: [makeJoin({ tableIds: ["t4", "t6"] })],
+        isLoading: false,
+        error: null,
+        refetch: vi.fn(),
+      });
+      renderPage();
+      const seat = screen.getByRole("button", { name: "Seat" });
+      expect(seat).toBeDisabled();
+
+      fireEvent.change(screen.getByLabelText("Table"), { target: { value: "join-1" } });
+      fireEvent.click(seat);
+      await waitFor(() =>
+        expect(walkIn).toHaveBeenCalledWith(expect.objectContaining({ combinationId: "join-1" }))
+      );
     });
 
     it("holds Seat until the host picks one when every table that fits is paused", () => {

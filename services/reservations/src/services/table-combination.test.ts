@@ -333,7 +333,7 @@ describe("tableCombinationService", () => {
     ).toBeNull();
   });
 
-  it("rejects foreign-venue combinationId on hold creation, reservation creation, and reservation move", async () => {
+  it("rejects foreign-venue combinationId on hold creation, reservation creation, reservation move, and walk-in", async () => {
     const future = new Date(Date.now() + 2 * 24 * 60 * 60 * 1000);
     const dateStr = future.toISOString().slice(0, 10);
     const startIso = `${dateStr}T18:00:00.000Z`;
@@ -388,5 +388,14 @@ describe("tableCombinationService", () => {
       combinationId: "foreign-comb",
     });
     expect(updateRes).toEqual({ success: false, refusal: { kind: "table_not_in_venue" } });
+
+    mockTx.tableCombination.findFirst.mockResolvedValueOnce(null);
+    const walkInRes = await reservationService.createWalkIn({
+      venueId: "venue-1",
+      tableId: "t1",
+      combinationId: "foreign-comb",
+      partySize: 8,
+    });
+    expect(walkInRes).toEqual({ success: false, refusal: { kind: "table_not_in_venue" } });
   });
 });
