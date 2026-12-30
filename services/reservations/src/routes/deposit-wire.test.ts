@@ -23,6 +23,8 @@ function makeDeposit(overrides: Partial<Deposit> = {}): Deposit {
     upgradeFeeChargedCents: null,
     upgradeFeeCheckedAt: null,
     refundOwedCents: null,
+    refundSettledCents: null,
+    refundRetriedAt: null,
     uncollectableAt: null,
     feeAmountCents: null,
     refundAmountCents: null,
@@ -59,6 +61,7 @@ describe("depositToWire", () => {
       uncollectableAt: null,
       postCaptureRefundCents: 1500,
       refundOwedCents: null,
+      refundSettledCents: null,
       createdAt: "2026-01-25T00:00:00.000Z",
       updatedAt: "2026-01-25T00:00:00.000Z",
     });

@@ -40,6 +40,8 @@ const APPLIED_DEPOSIT = {
   upgradeFeeChargedCents: null,
   upgradeFeeCheckedAt: null,
   refundOwedCents: null,
+  refundSettledCents: null,
+  refundRetriedAt: null,
   uncollectableAt: null,
   feeAmountCents: null,
   refundAmountCents: null,
@@ -289,7 +291,11 @@ describe("depositTransitionHandler", () => {
 
     const result = await handlerFor(transition)(makeRequest("dep-1"), reply);
 
-    expect(transition).toHaveBeenCalledWith("dep-1");
+    expect(transition).toHaveBeenCalledWith(
+      "dep-1",
+      { type: "staff", id: "admin-1" },
+      expect.anything()
+    );
     expect(result).toEqual({
       data: {
         id: "dep-1",
@@ -306,6 +312,7 @@ describe("depositTransitionHandler", () => {
         uncollectableAt: null,
         postCaptureRefundCents: null,
         refundOwedCents: null,
+        refundSettledCents: null,
         createdAt: "2026-01-25T00:00:00.000Z",
         updatedAt: "2026-01-25T00:00:00.000Z",
       },

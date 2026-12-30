@@ -2630,6 +2630,24 @@ const depositFixtures: Record<string, RouteFixture> = {
       422
     );
   }),
+  "GET /api/v1/deposits/owed-refunds": ok(async (ctx) => {
+    expectOk(
+      await asAdmin(ctx, {
+        method: "GET",
+        url: `${DEPOSITS_PREFIX}/owed-refunds?venueId=${ctx.venueA}`,
+      }),
+      "list owed refunds"
+    );
+  }),
+  // Nothing is owed on a pending deposit, so naming an amount is refused before Stripe is asked.
+  "POST /api/v1/deposits/:id/settle-refund": ok(async (ctx) => {
+    const res = await asAdmin(ctx, {
+      method: "POST",
+      url: `${DEPOSITS_PREFIX}/${ctx.depositA}/settle-refund`,
+      payload: { refundOwedCents: 100 },
+    });
+    expect(res.statusCode, `settle-refund: expected 409, got ${res.statusCode}`).toBe(409);
+  }),
   // Nothing is owed on a pending deposit, so this answers it unchanged and never reaches Stripe.
   "POST /api/v1/deposits/:id/retry-refund": ok(async (ctx) => {
     expectOk(

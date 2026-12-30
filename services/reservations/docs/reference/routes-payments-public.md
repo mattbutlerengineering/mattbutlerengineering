@@ -6,16 +6,18 @@ Back to [docs/reference.md](../reference.md). See also [Core routes](./routes-co
 
 ### Deposits (authenticated)
 
-| Method | Path                                | Description                                                                        |
-| ------ | ----------------------------------- | ---------------------------------------------------------------------------------- |
-| POST   | `/api/v1/deposits`                  | Create deposit in `pending` state                                                  |
-| GET    | `/api/v1/deposits?reservationId=`   | Operator visibility: look up a reservation's deposit, or `null` if none            |
-| GET    | `/api/v1/deposits?venueId=&date=`   | Deposit-exposure dashboard: list all deposits for a venue's reservations on a date |
-| GET    | `/api/v1/deposits/:id`              | Get deposit by ID                                                                  |
-| POST   | `/api/v1/deposits/:id/capture`      | Apply (capture) a `held` deposit                                                   |
-| POST   | `/api/v1/deposits/:id/refund`       | Refund a `held` deposit                                                            |
-| POST   | `/api/v1/deposits/:id/forfeit`      | Forfeit a `held` deposit (no-show)                                                 |
-| POST   | `/api/v1/deposits/:id/retry-refund` | Send again a refund that failed later at the guest's bank                          |
+| Method | Path                                     | Description                                                                        |
+| ------ | ---------------------------------------- | ---------------------------------------------------------------------------------- |
+| POST   | `/api/v1/deposits`                       | Create deposit in `pending` state                                                  |
+| GET    | `/api/v1/deposits?reservationId=`        | Operator visibility: look up a reservation's deposit, or `null` if none            |
+| GET    | `/api/v1/deposits?venueId=&date=`        | Deposit-exposure dashboard: list all deposits for a venue's reservations on a date |
+| GET    | `/api/v1/deposits/:id`                   | Get deposit by ID                                                                  |
+| POST   | `/api/v1/deposits/:id/capture`           | Apply (capture) a `held` deposit                                                   |
+| POST   | `/api/v1/deposits/:id/refund`            | Refund a `held` deposit                                                            |
+| POST   | `/api/v1/deposits/:id/forfeit`           | Forfeit a `held` deposit (no-show)                                                 |
+| POST   | `/api/v1/deposits/:id/retry-refund`      | Send again a refund that failed later at the guest's bank                          |
+| POST   | `/api/v1/deposits/:id/settle-refund`     | Mark a failed refund as paid another way, so it is never sent again                |
+| GET    | `/api/v1/deposits/owed-refunds?venueId=` | List the bookings whose guest is still owed a deposit refund                       |
 
 ### Stripe Webhook (unauthenticated)
 

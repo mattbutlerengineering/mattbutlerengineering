@@ -569,6 +569,10 @@ model Deposit {
   /// What the guest is still owed because a refund Stripe accepted failed later, for example at
   /// their bank (#15129). Null when nothing is owed.
   refundOwedCents       Int?          @map("refund_owed_cents")
+  // What the venue gave back outside Stripe after a returned refund (#15136): never sent again.
+  refundSettledCents    Int?          @map("refund_settled_cents")
+  // When a returned refund was last sent again. A fresh one means Stripe may still be paying.
+  refundRetriedAt      DateTime?     @map("refund_retried_at")
   createdAt             DateTime      @default(now()) @map("created_at")
   updatedAt             DateTime      @updatedAt @map("updated_at")
 

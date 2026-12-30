@@ -988,6 +988,8 @@ describe("recordNoShow", () => {
       upgradeFeeChargedCents: null,
       upgradeFeeCheckedAt: null,
       refundOwedCents: null,
+      refundSettledCents: null,
+      refundRetriedAt: null,
     } as never);
     vi.mocked(depositService.verifyCaptureCompleted).mockResolvedValueOnce("rolled-back-to-held");
     vi.mocked(depositService.getById).mockResolvedValueOnce({

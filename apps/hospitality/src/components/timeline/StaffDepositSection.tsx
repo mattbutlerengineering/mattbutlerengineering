@@ -1,8 +1,12 @@
 import { useState, useCallback } from "react";
 import { useTranslation } from "react-i18next";
-import { Button, Input, Alert, Text } from "@mattbutlerengineering/rialto";
+import { Button, ConfirmDialog, Input, Alert, Text } from "@mattbutlerengineering/rialto";
 import type { DepositStatusView } from "@mbe/types";
-import { useCreateDeposit, useRetryDepositRefund } from "../../hooks/useDeposits.js";
+import {
+  useCreateDeposit,
+  useRetryDepositRefund,
+  useSettleDepositRefund,
+} from "../../hooks/useDeposits.js";
 import { describeApiError } from "../../lib/describe-api-error.js";
 import { currencyMinorUnits, currencySymbol, formatCurrencyFromCents } from "../../utils/format.js";
 import { useVenueFormat } from "../../hooks/useVenueFormat.js";
@@ -29,12 +33,15 @@ export function StaffDepositSection({
   const { t } = useTranslation();
   const createDeposit = useCreateDeposit();
   const retryRefund = useRetryDepositRefund();
+  const settleRefund = useSettleDepositRefund();
   const fmt = useVenueFormat();
   const isAdmin = useIsAdmin();
   const [amountInput, setAmountInput] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [showForm, setShowForm] = useState(false);
   const [retryError, setRetryError] = useState<string | null>(null);
+  const [settleError, setSettleError] = useState<string | null>(null);
+  const [isConfirmingSettle, setIsConfirmingSettle] = useState(false);
 
   const isCreating = createDeposit.isPending;
 
@@ -60,13 +67,28 @@ export function StaffDepositSection({
     }
   }, [amountInput, reservationId, createDeposit, fmt.currency, t]);
 
+  const describeRefundError = (err: unknown) => {
+    const { category, detail } = describeApiError(err);
+    return category === "conflict" ? t("timeline.deposit.refundInProgress") : detail;
+  };
+
   const handleRetryRefund = async () => {
     setRetryError(null);
     try {
       const deposit = await retryRefund.mutateAsync({ reservationId });
       if (deposit?.refundOwedCents) setRetryError(t("timeline.deposit.refundFailedAgain"));
     } catch (err) {
-      setRetryError(describeApiError(err).detail);
+      setRetryError(describeRefundError(err));
+    }
+  };
+
+  const handleSettleRefund = async (refundOwedCents: number) => {
+    setIsConfirmingSettle(false);
+    setSettleError(null);
+    try {
+      await settleRefund.mutateAsync({ reservationId, refundOwedCents });
+    } catch (err) {
+      setSettleError(describeRefundError(err));
     }
   };
 
@@ -95,10 +117,12 @@ export function StaffDepositSection({
 
   if (existingDeposit) {
     const owedCents = existingDeposit.refundOwedCents ?? 0;
+    const settledCents = existingDeposit.refundSettledCents ?? 0;
+    const isRefundBusy = retryRefund.isPending || settleRefund.isPending;
     // A partly refunded deposit counts only what came on top of the planned refund here.
     const paidBackCents =
       (existingDeposit.postCaptureRefundCents ?? 0) -
-      (existingDeposit.status === "applied" ? owedCents : 0);
+      (existingDeposit.status === "applied" ? owedCents + settledCents : 0);
     return (
       <div className={styles.section}>
         <Text variant="label" as="h4">
@@ -133,6 +157,13 @@ export function StaffDepositSection({
             })}
           </Text>
         )}
+        {settledCents > 0 && (
+          <Text variant="caption" color="secondary">
+            {t("timeline.deposit.refundSettled", {
+              amount: formatCurrencyFromCents(settledCents, existingDeposit.currency, fmt.locale),
+            })}
+          </Text>
+        )}
         {owedCents > 0 && (
           <Alert variant="warning" title={t("alertTitle.refundReturned")}>
             {t(isAdmin ? "timeline.deposit.refundOwed" : "timeline.deposit.refundOwedAskAdmin", {
@@ -145,14 +176,33 @@ export function StaffDepositSection({
             {retryError}
           </Alert>
         )}
+        {owedCents > 0 && settleError && (
+          <Alert variant="error" title={t("alertTitle.saveFailed")}>
+            {settleError}
+          </Alert>
+        )}
         {owedCents > 0 && isAdmin && (
           <div className={styles.formActions}>
+            <ConfirmDialog
+              open={isConfirmingSettle}
+              title={t("timeline.deposit.settleConfirm.title")}
+              description={t("timeline.deposit.settleConfirm.description", {
+                amount: formatCurrencyFromCents(owedCents, existingDeposit.currency, fmt.locale),
+              })}
+              confirmLabel={t("timeline.deposit.settleConfirm.confirm")}
+              cancelLabel={t("timeline.deposit.settleConfirm.cancel")}
+              onConfirm={() => void handleSettleRefund(owedCents)}
+              onCancel={() => setIsConfirmingSettle(false)}
+            />
             <Button
-              variant="primary"
+              variant="ghost"
               size="sm"
-              onClick={handleRetryRefund}
-              disabled={retryRefund.isPending}
+              onClick={() => setIsConfirmingSettle(true)}
+              disabled={isRefundBusy}
             >
+              {t("timeline.deposit.paidAnotherWay")}
+            </Button>
+            <Button variant="primary" size="sm" onClick={handleRetryRefund} disabled={isRefundBusy}>
               {retryRefund.isPending
                 ? t("timeline.deposit.refundSending")
                 : t("timeline.deposit.refundAgain")}

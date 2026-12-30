@@ -1132,6 +1132,8 @@ describe("POST /api/v1/stripe/webhook", () => {
       status: "partial_refunded",
       refundAmountCents: 3000,
       refundOwedCents: null,
+      refundSettledCents: null,
+      refundRetriedAt: null,
     };
 
     beforeEach(() => {

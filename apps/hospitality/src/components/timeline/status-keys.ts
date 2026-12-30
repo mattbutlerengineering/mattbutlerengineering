@@ -26,6 +26,7 @@ export const DEPOSIT_STATUS_KEYS = {
   upgrade_fee_charged: "timeline.deposit.statuses.upgradeFeeCharged",
   // Not a stored status either: a refund the guest's bank sent back (#15129).
   refund_failed: "timeline.deposit.statuses.refundFailed",
+  refund_settled: "timeline.deposit.statuses.refundSettled",
 } as const;
 
 /** Undefined for a status this build does not know (an API ahead of it). */

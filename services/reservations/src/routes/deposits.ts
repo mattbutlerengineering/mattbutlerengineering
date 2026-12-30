@@ -260,6 +260,47 @@ export const depositRoutes: FastifyPluginAsync = async (fastify) => {
     },
     preValidation: requireAuth,
     preHandler: requireAdmin,
-    handler: depositTransitionHandler(depositService, (id) => depositService.retryFailedRefund(id)),
+    handler: depositTransitionHandler(depositService, (id, actor) =>
+      depositService.retryFailedRefund(id, actor)
+    ),
+  });
+
+  registerEndpoint(fastify, depositEndpoints.settleRefund, {
+    docs: {
+      summary: "Mark a failed refund as paid another way",
+      operationId: "settleDepositRefund",
+      description:
+        "Record that the venue gave the guest what is still owed outside Stripe, for example in cash. Later refunds leave that amount out.",
+      tags: ["Deposits"],
+    },
+    preValidation: requireAuth,
+    preHandler: requireAdmin,
+    handler: depositTransitionHandler(depositService, (id, actor, request) => {
+      const { refundOwedCents } = depositEndpoints.settleRefund.body.parse(request.body);
+      return depositService.settleRefundOutsideStripe(id, refundOwedCents, actor);
+    }),
+  });
+
+  registerEndpoint(fastify, depositEndpoints.owedRefunds, {
+    docs: {
+      summary: "List bookings whose guest is still owed a deposit refund",
+      operationId: "listOwedDepositRefunds",
+      description:
+        "The venue's bookings whose deposit refund failed after Stripe accepted it and is still owed. Never returns Stripe identifiers.",
+      tags: ["Deposits"],
+    },
+    preValidation: requireAuth,
+    handler: venueScoped(
+      {
+        venue: {
+          resolve: async ({ query }) => query.venueId,
+          label: "venueId",
+          notFound: "Venue not found",
+        },
+      },
+      async (_request, _reply, { venueId }) => ({
+        data: await depositService.listOwedRefunds(venueId),
+      })
+    ),
   });
 };

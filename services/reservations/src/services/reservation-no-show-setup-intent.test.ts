@@ -147,6 +147,8 @@ describe("recordNoShow with SetupIntent card-on-file deposits (#12870)", () => {
       upgradeFeeChargedCents: null,
       upgradeFeeCheckedAt: null,
       refundOwedCents: null,
+      refundSettledCents: null,
+      refundRetriedAt: null,
       uncollectableAt: null,
       feeAmountCents: null,
       refundAmountCents: null,

@@ -1157,6 +1157,12 @@
       "noFee": "Direct and assistant bookings carry no marketplace fee.",
       "unspecified": "Not recorded",
       "loadFailed": "Couldn’t load booking channels"
+    },
+    "owedRefunds": {
+      "title": "Refunds still owed",
+      "booking": "{{guest}}, {{date}}",
+      "guestUnnamed": "Unnamed guest",
+      "loadFailed": "Couldn’t check for refunds still owed"
     }
   },
   "inviteRsvpChip": {
@@ -1323,13 +1329,23 @@
         "partialRefunded": "Partially Refunded",
         "uncollectable": "Uncollectable",
         "upgradeFeeCharged": "Table upgrade fee charged",
-        "refundFailed": "Refund didn't go through"
+        "refundFailed": "Refund didn't go through",
+        "refundSettled": "Refund paid another way"
       },
-      "refundOwed": "The refund didn't go through. {{amount}} is still owed to the guest. If you already paid them another way, don't send it again.",
+      "refundOwed": "The refund didn't go through. {{amount}} is still owed to the guest.",
       "refundOwedAskAdmin": "The refund didn't go through. {{amount}} is still owed to the guest. Ask an admin to send it again.",
       "refundAgain": "Send refund again",
       "refundSending": "Sending…",
-      "refundFailedAgain": "The refund failed again. Pay the guest another way."
+      "refundFailedAgain": "The refund failed again. Pay the guest another way.",
+      "refundSettled": "{{amount}} paid to the guest another way",
+      "paidAnotherWay": "Paid another way",
+      "settleConfirm": {
+        "title": "Already paid the guest?",
+        "description": "Use this if you gave the guest {{amount}} in cash or by transfer. It won't be sent through Stripe after this, and you can't undo it.",
+        "confirm": "Mark as paid",
+        "cancel": "Cancel"
+      },
+      "refundInProgress": "This refund changed or is being sent right now. Reload the page and try again in 5 minutes."
     },
     "cancel": {
       "feeUnknown": "We couldn't check the cancellation terms. Cancelling may cost you part or all of your deposit.",

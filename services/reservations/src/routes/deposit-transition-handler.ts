@@ -1,3 +1,4 @@
+import type { FastifyRequest } from "fastify";
 import { createProblemDetails, type depositEndpoints, type EndpointRouteGeneric } from "@mbe/types";
 import {
   DepositAlreadyCapturedError,
@@ -7,6 +8,7 @@ import {
 } from "../services/deposit.js";
 import { depositToWire } from "./deposit-wire.js";
 import { venueScoped } from "./venue-scope.js";
+import { staffActor, type ReservationEventActor } from "../services/reservation-events.js";
 import type { Deposit } from "../generated/prisma/index.js";
 
 /**
@@ -38,7 +40,11 @@ export type DepositTransitionRoute = EndpointRouteGeneric<typeof depositEndpoint
 
 export function depositTransitionHandler(
   deposits: DepositService,
-  transition: (id: string) => Promise<Deposit>
+  transition: (
+    id: string,
+    actor: ReservationEventActor,
+    request: FastifyRequest
+  ) => Promise<Deposit>
 ) {
   return venueScoped<DepositTransitionRoute, Deposit>(
     {
@@ -55,7 +61,10 @@ export function depositTransitionHandler(
     },
     async (request, reply) => {
       try {
-        return { data: depositToWire(await transition(request.params.id)) };
+        const actor = staffActor(request.user?.id, request.actedVia);
+        return {
+          data: depositToWire(await transition(request.params.id, actor, request)),
+        };
       } catch (err) {
         if (err instanceof DepositTransitionError) {
           // A repeat capture/refund/forfeit on a deposit already in that

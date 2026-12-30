@@ -101,6 +101,23 @@ vi.mock("@mattbutlerengineering/rialto", () => ({
       />
     </div>
   ),
+  ConfirmDialog: ({
+    open,
+    description,
+    confirmLabel,
+    onConfirm,
+  }: {
+    open: boolean;
+    description?: React.ReactNode;
+    confirmLabel?: string;
+    onConfirm: () => void;
+  }) =>
+    open ? (
+      <div role="alertdialog">
+        {description}
+        <button onClick={onConfirm}>{confirmLabel}</button>
+      </div>
+    ) : null,
 }));
 
 const mockDeposit: Deposit = {
@@ -253,6 +270,49 @@ describe("StaffDepositSection", () => {
       });
 
       expect(screen.getByText("Refunded $5.00 via Stripe")).toBeDefined();
+    });
+
+    it("marks it as paid another way, after asking (#15136)", async () => {
+      mockFetch
+        .mockResolvedValueOnce(jsonResponse({ data: { ...mockDeposit, status: "applied" } }))
+        .mockResolvedValueOnce(jsonResponse({ data: { ...mockDeposit, status: "applied" } }));
+      renderSection({ existingDeposit: owed });
+
+      fireEvent.click(screen.getByText("Paid another way"));
+      expect(mockFetch).not.toHaveBeenCalled();
+      fireEvent.click(screen.getByText("Mark as paid"));
+
+      await waitFor(() => expect(mockFetch).toHaveBeenCalledTimes(2));
+      const [url, init] = mockFetch.mock.calls[1]!;
+      expect(init?.method).toBe("POST");
+      expect(String(url)).toMatch(/\/dep-1\/settle-refund$/);
+      expect(JSON.parse(String(init?.body))).toEqual({ refundOwedCents: 2500 });
+    });
+
+    it.each([
+      ["Send refund again", null],
+      ["Paid another way", "Mark as paid"],
+    ])("%s: says so when the refund is being sent already", async (button, confirm) => {
+      mockFetch
+        .mockResolvedValueOnce(jsonResponse({ data: { ...mockDeposit, status: "applied" } }))
+        .mockResolvedValueOnce(
+          jsonResponse({ type: "about:blank", title: "Conflict", status: 409, detail: "x" }, 409)
+        );
+      renderSection({ existingDeposit: owed });
+      fireEvent.click(screen.getByText(button));
+      if (confirm) fireEvent.click(screen.getByText(confirm));
+
+      await waitFor(() => expect(screen.getByText(/is being sent right now/)).toBeDefined());
+    });
+
+    it("does not say money paid another way came back through Stripe (#15136)", () => {
+      renderSection({
+        existingDeposit: { ...owed, refundOwedCents: null, refundSettledCents: 1500 },
+      });
+
+      expect(screen.getByText("Refunded $10.00 via Stripe")).toBeDefined();
+      expect(screen.getByText("$15.00 paid to the guest another way")).toBeDefined();
+      expect(screen.queryByText("Send refund again")).toBeNull();
     });
 
     it("says so when it failed again at once", async () => {

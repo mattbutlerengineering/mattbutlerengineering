@@ -14,6 +14,7 @@ import {
   ActivityFeed,
   LapsingGuestsWidget,
   DepositExposureWidget,
+  OwedRefundsCard,
   ChannelAttributionWidget,
   StatRow,
   TurnedAwayHeatmap,
@@ -324,6 +325,7 @@ export function HomePage() {
         </div>
 
         <div className={styles.dashboardWidgets}>
+          <OwedRefundsCard venueId={selectedVenueId} />
           <LapsingGuestsSection key={selectedVenueId} venue={selectedVenue} />
           {!isLoading &&
             showData &&

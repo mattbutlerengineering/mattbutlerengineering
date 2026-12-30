@@ -12,7 +12,7 @@
  */
 import { z } from "zod";
 import { defineEndpoint, problem } from "./define.js";
-import { DepositSchema } from "../schemas/reservation.js";
+import { DepositSchema, OwedRefundSchema } from "../schemas/reservation.js";
 import { CreateDepositBodySchema } from "../schemas/reservation-requests.js";
 
 export const DEPOSITS_PREFIX = "/api/v1/deposits";
@@ -97,5 +97,25 @@ export const depositEndpoints = {
     path: `${DEPOSIT_PATH}/retry-refund`,
     params: depositParams,
     responses: transitionResponses("Refund sent again, or nothing was owed"),
+  }),
+  settleRefund: defineEndpoint({
+    method: "POST",
+    path: `${DEPOSIT_PATH}/settle-refund`,
+    params: depositParams,
+    // The amount the admin saw: refused when something else is owed by now.
+    body: z.object({ refundOwedCents: z.number().int().positive() }),
+    responses: transitionResponses("Marked as paid another way"),
+  }),
+  owedRefunds: defineEndpoint({
+    method: "GET",
+    path: `${DEPOSITS_PREFIX}/owed-refunds`,
+    query: z.object({ venueId: z.string() }),
+    responses: {
+      200: {
+        description: "The venue's bookings whose guest is still owed a deposit refund",
+        body: z.object({ data: z.array(OwedRefundSchema) }),
+      },
+      404: problem("Venue not found"),
+    },
   }),
 };
