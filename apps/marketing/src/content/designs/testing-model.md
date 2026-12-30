@@ -2,7 +2,7 @@
 title: Testing when AI writes the code
 summary: Which tests are worth keeping when writing one costs almost nothing, and how to run only the ones a change can affect.
 source: docs/features/testing-model/architecture.md
-source-sha256: 133baf88ad95e7c1bb5f04c0011ddac80e1612035a9c97696d22471c0f6919e0
+source-sha256: 80fd77053aa58fdb48ffd0f62fa29ecb2652d74d8a550488c59f6605faa01d58
 ---
 
 ## Problem
@@ -20,8 +20,8 @@ has to fix it when it breaks. A test can also be wrong: when one assistant write
 its test, both can share the same mistake. In one study, 8 to 17% of generated tests
 [expected the faulty behavior](https://arxiv.org/abs/2610.11835).
 
-At the same time, AI got much better at hunting for bugs. An automated bug hunt here landed 64
-fixes in about a month, in code that already had many tests.
+At the same time, AI got much better at hunting for bugs. An automated bug hunt here landed 71
+fixes in its first three days, in code that already had many tests.
 
 ## Approach
 
@@ -57,8 +57,9 @@ selection first runs silently beside the old full run, and records anything it w
   [missed faults in up to 52.2% of them](https://mir.cs.illinois.edu/gyori/pubs/issta18.pdf).
 - **Prove selection before trusting it.** Skipping tests from day one was rejected, because the
   first missed link would break the main copy of the code.
-- **AI findings advise.** Letting an AI reviewer block a change was rejected, because its reports
-  are not reliable enough to act as proof.
+- **AI-written tests and bug hunts advise.** Letting them block a change was rejected, because
+  they are not reliable enough to act as proof. The existing automated code review can still hold
+  a change back.
 - **Still write the test first.** Dropping test-first work was rejected. What changes is what gets
   kept afterwards.
 
