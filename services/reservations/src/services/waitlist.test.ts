@@ -254,6 +254,60 @@ describe("waitlistService", () => {
     });
   });
 
+  describe("a party that stays past its booking (#15192)", () => {
+    const ago = (minutes: number) => new Date(NOW.getTime() - minutes * 60_000);
+
+    /** The wait for a two-top whose only table is in use and whose booking ended 15 minutes ago. */
+    async function quoteWithHistory(events: { toStatus: string; createdAt: Date }[]) {
+      vi.useFakeTimers();
+      vi.setSystemTime(NOW);
+      vi.mocked(prisma.venue.findUnique).mockResolvedValueOnce({ settings: null } as never);
+      vi.mocked(prisma.table.findMany).mockResolvedValueOnce([
+        {
+          id: "t1",
+          capacity: 2,
+          minCovers: 1,
+          maxCovers: null,
+          isActive: true,
+          status: "OCCUPIED",
+        },
+      ] as never);
+      const booking = {
+        id: "r1",
+        tableId: "t1",
+        status: "CONFIRMED",
+        startTime: ago(90),
+        endTime: ago(15),
+      };
+      vi.mocked(prisma.reservation.findMany).mockImplementationOnce((async (args: {
+        where: { endTime: { gt: Date } };
+      }) => (booking.endTime > args.where.endTime.gt ? [booking] : [])) as never);
+      vi.mocked(prisma.tableEvent.findMany).mockResolvedValueOnce(
+        events.map((e) => ({ tableId: "t1", reservationId: "r1", ...e })) as never
+      );
+      vi.mocked(prisma.waitlistEntry.findMany).mockResolvedValueOnce([makeEntry()] as never);
+      const [entry] = await waitlistService.withLiveEstimates([makeEntry()] as never);
+      vi.useRealTimers();
+      return entry?.estimatedWaitMinutes;
+    }
+
+    it("quotes the overstay floor while the party still sits there", async () => {
+      expect(await quoteWithHistory([{ toStatus: "OCCUPIED", createdAt: ago(90) }])).toBe(10);
+    });
+
+    it("does not take a booking nobody sat for as the party at the table", async () => {
+      expect(await quoteWithHistory([])).toBe(38);
+    });
+
+    it("does not count a party whose table was cleared and taken again", async () => {
+      const events = [
+        { toStatus: "OCCUPIED", createdAt: ago(90) },
+        { toStatus: "DIRTY", createdAt: ago(20) },
+      ];
+      expect(await quoteWithHistory(events)).toBe(38);
+    });
+  });
+
   describe("withLiveEstimates for a single entry", () => {
     it("counts the parties ahead of it in the venue's queue", async () => {
       vi.useFakeTimers();

@@ -10,6 +10,8 @@ import {
 const MS_PER_MINUTE = 60_000;
 /** Default busser / overstay floor (minutes) for DIRTY or overstaying OCCUPIED tables. */
 const DIRTY_TURN_FLOOR_MS = 10 * MS_PER_MINUTE;
+/** How long after its booking ends a party still at the table counts as overstaying. */
+export const OVERSTAY_LOOKBACK_MS = 4 * 60 * MS_PER_MINUTE;
 /** Staff bookings default to PENDING; COMPLETED/CANCELLED/NO_SHOW free the table. */
 const OCCUPYING_STATUSES: ReadonlySet<string> = new Set(["PENDING", "CONFIRMED"]);
 
@@ -122,7 +124,7 @@ function tableEarliestFreeMs(
     } else {
       // Unlinked walk-in or overstaying party past scheduled endTime.
       const hadEnded = intervals.some(
-        (iv) => iv.endMs <= nowMs && iv.endMs > nowMs - 4 * 60 * MS_PER_MINUTE
+        (iv) => iv.endMs <= nowMs && iv.endMs > nowMs - OVERSTAY_LOOKBACK_MS
       );
       const floorMs = hadEnded ? DIRTY_TURN_FLOOR_MS : Math.round(defaultDurationMs * 0.5);
       freeAt = Math.max(freeAt, nowMs + floorMs);

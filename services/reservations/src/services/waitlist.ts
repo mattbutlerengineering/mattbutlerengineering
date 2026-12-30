@@ -3,7 +3,7 @@ import { calculatePosition, estimateWaitMinutes, recalculatePositions } from "./
 import { Prisma } from "../generated/prisma/index.js";
 import type { WaitlistStatus } from "../generated/prisma/index.js";
 import { inVenueTransaction } from "./in-venue-transaction.js";
-import { departuresOf } from "./departed-parties.js";
+import { sittingsOf, mayHaveLeft } from "./departed-parties.js";
 import { bookableTableWhere } from "./bookable-tables.js";
 import { currentServiceDateV2 } from "@mbe/availability";
 import { loadHours, serviceDayStart } from "./current-service-day.js";
@@ -11,6 +11,7 @@ import { isWaitlistPaused } from "./availability-notices.js";
 import { pausedTableIds, runningTurnRules } from "./paused-tables.js";
 import {
   estimateWaitlistQueue,
+  OVERSTAY_LOOKBACK_MS,
   type EstimateHold,
   type EstimateReservation,
   type EstimateTable,
@@ -101,7 +102,8 @@ async function loadEstimatorSnapshot(venueId: string, now: Date): Promise<Estima
         where: {
           venueId,
           status: { in: ["PENDING", "CONFIRMED"] },
-          endTime: { gt: now },
+          // Ended ones too: their party may still be at the table (#15192).
+          endTime: { gt: new Date(now.getTime() - OVERSTAY_LOOKBACK_MS) },
           startTime: { lt: lookahead },
         },
         include: { combination: { select: { members: { select: { tableId: true } } } } },
@@ -151,7 +153,7 @@ async function loadEstimatorSnapshot(venueId: string, now: Date): Promise<Estima
   return {
     now,
     tables,
-    reservations: await withoutDepartedParties(venueId, now, tables, reservations),
+    reservations: await stillAtTables(venueId, now, tables, reservations),
     holds,
     blockedTableIds,
     durationRules,
@@ -174,18 +176,22 @@ export interface ImprovedPosition {
 /** Called after a queue shuffle with the parties that moved up (never with an empty list). */
 export type OnPositionsImproved = (changes: ImprovedPosition[]) => void;
 
-/** The bookings, less the tables whose party sat down and has gone (#14359). */
-async function withoutDepartedParties(
+/**
+ * The bookings, less the tables whose party sat down and has gone (#14359). One past its end holds
+ * only the tables its party is surely still sitting at (#15192).
+ */
+async function stillAtTables(
   venueId: string,
   now: Date,
   tables: readonly { id: string; status: string }[],
   reservations: EstimateReservation[]
 ): Promise<EstimateReservation[]> {
-  const departures = await departuresOf(prisma, venueId, now, reservations, tables);
+  const started = reservations.filter((r) => mayHaveLeft(r, now));
+  const sittings = await sittingsOf(prisma, venueId, now, started, tables);
   return reservations.flatMap((r) => {
-    const departure = departures.get(r);
-    if (!departure) return [r];
-    const { kept } = departure;
+    const { departure, seated = [] } = sittings.get(r) ?? {};
+    const kept = r.endTime <= now ? seated : departure?.kept;
+    if (!kept) return [r];
     return kept[0] ? [{ ...r, tableId: kept[0], occupiedTableIds: kept }] : [];
   });
 }

@@ -11,6 +11,7 @@ import {
   AllAdaptersUnavailableError,
 } from "@mbe/agent-core";
 import { formatDuration, formatCost, formatStatus } from "./shared.js";
+import { positiveInteger, positiveNumber } from "../../number-options.js";
 
 function handleEvent(event: SessionEvent, verbose: boolean): void {
   if (!verbose) return;
@@ -52,9 +53,15 @@ export const runCommand = new Command("run")
   .option(
     "--max-budget <usd>",
     "Maximum budget in USD",
-    String(DEFAULT_SESSION_CONFIG.maxBudgetUsd)
+    positiveNumber,
+    DEFAULT_SESSION_CONFIG.maxBudgetUsd
   )
-  .option("--max-turns <n>", "Maximum conversation turns", String(DEFAULT_SESSION_CONFIG.maxTurns))
+  .option(
+    "--max-turns <n>",
+    "Maximum conversation turns",
+    positiveInteger,
+    DEFAULT_SESSION_CONFIG.maxTurns
+  )
   .option(
     "--base-branch <branch>",
     "Base branch for the worktree",
@@ -72,8 +79,8 @@ export const runCommand = new Command("run")
       task: string,
       options: {
         model: string;
-        maxBudget: string;
-        maxTurns: string;
+        maxBudget: number;
+        maxTurns: number;
         baseBranch: string;
         adapter: string;
         pr: boolean;
@@ -104,12 +111,8 @@ export const runCommand = new Command("run")
       const isDefaultTurns = command.getOptionValueSource("maxTurns") !== "cli";
 
       const resolvedModel = isDefaultModel ? smartModel : options.model;
-      const resolvedMaxTurns = isDefaultTurns
-        ? smartBudget.maxTurns
-        : parseInt(options.maxTurns, 10);
-      const resolvedMaxBudgetUsd = isDefaultBudget
-        ? smartBudget.budgetUsd
-        : parseFloat(options.maxBudget);
+      const resolvedMaxTurns = isDefaultTurns ? smartBudget.maxTurns : options.maxTurns;
+      const resolvedMaxBudgetUsd = isDefaultBudget ? smartBudget.budgetUsd : options.maxBudget;
 
       // Single entry point for every adapter (#2973): the failover cascade
       // and the full gate/publish pipeline live in agent-core, behind

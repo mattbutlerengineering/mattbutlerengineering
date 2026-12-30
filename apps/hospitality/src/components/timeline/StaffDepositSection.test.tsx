@@ -393,6 +393,24 @@ describe("StaffDepositSection", () => {
       await waitFor(() => expect(screen.getByText(/failed again/)).toBeDefined());
     });
 
+    it.each([
+      ["Send refund again", null],
+      ["Paid another way", "Mark as paid"],
+    ])("%s: a server error goes once the booking shows nothing owed", async (button, confirm) => {
+      if (confirm)
+        mockFetch.mockResolvedValueOnce(
+          jsonResponse({ data: { ...mockDeposit, status: "applied" } })
+        );
+      mockFetch.mockResolvedValue(jsonResponse({ title: "Server", status: 500 }, 500));
+      const { showDeposit } = renderSection({ existingDeposit: owed });
+      fireEvent.click(screen.getByText(button));
+      if (confirm) fireEvent.click(screen.getByText(confirm));
+      await screen.findByText(ERROR_COPY.serverError.detail);
+
+      showDeposit({ ...owed, refundOwedCents: null });
+      expect(screen.queryByText(ERROR_COPY.serverError.detail)).toBeNull();
+    });
+
     it("says why when it could not be sent", async () => {
       mockFetch.mockResolvedValueOnce(jsonResponse({ title: "Server", status: 500 }, 500));
       renderSection({ existingDeposit: owed });

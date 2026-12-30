@@ -272,9 +272,11 @@ function LiveTimelinePage() {
   // the executed cancel mutation.
   // An event's deposit covers all its tables, so the venue policy says nothing about one of them.
   const isEventTable = selectedReservation?.source === "event_proposal";
-  const { data: heldDeposit, isLoading: depositLoading } = useDepositByReservation(
-    selectedReservation?.id
-  );
+  const {
+    data: heldDeposit,
+    isLoading: depositLoading,
+    error: depositError,
+  } = useDepositByReservation(selectedReservation?.id);
   const heldDepositCents =
     heldDeposit && (heldDeposit.status === "held" || heldDeposit.status === "applied")
       ? heldDeposit.amountCents
@@ -921,6 +923,8 @@ function LiveTimelinePage() {
           onConfirm={handleCancel}
           onClose={() => dismissConfirmDialog(setShowCancelDialog, selectedReservation)}
           quote={cancellationQuote}
+          isFeeUnknown={!heldDeposit && !!depositError}
+          isFeeLoading={depositLoading}
           isEventTable={isEventTable}
           eventDepositLabel={eventDepositLabel}
         />

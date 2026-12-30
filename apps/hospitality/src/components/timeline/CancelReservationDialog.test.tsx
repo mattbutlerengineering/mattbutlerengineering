@@ -371,6 +371,24 @@ describe("CancelReservationDialog", () => {
       expect(screen.getByText(/\$50\.00 forfeited/i)).toBeDefined();
     });
 
+    it("tells staff when the deposit could not be checked (#15170)", () => {
+      render(<CancelReservationDialog {...defaultProps} isFeeUnknown />);
+      expect(screen.getByText(/couldn't check this booking's deposit/)).toBeInTheDocument();
+    });
+
+    it("adds no second deposit line for one table of an event (#15170)", () => {
+      render(<CancelReservationDialog {...defaultProps} isEventTable isFeeUnknown />);
+      expect(screen.queryByText(/couldn't check this booking's deposit/)).toBeNull();
+    });
+
+    it("waits for the deposit before it lets staff cancel (#15170)", () => {
+      const { rerender } = render(<CancelReservationDialog {...defaultProps} isFeeLoading />);
+      const confirm = () => screen.getByRole("button", { name: "Cancel Reservation" });
+      expect(confirm()).toBeDisabled();
+      rerender(<CancelReservationDialog {...defaultProps} />);
+      expect(confirm()).toBeEnabled();
+    });
+
     it("shows no fee section when no quote is provided", () => {
       render(<CancelReservationDialog {...defaultProps} />);
       expect(screen.queryByTestId("cancellation-fee-banner")).toBeNull();

@@ -3,6 +3,7 @@ import { DEFAULT_SESSION_CONFIG } from "@mbe/agent-core";
 import type { AgentSession, ApiResponse, PaginatedResponse, AgentSessionEvent } from "@mbe/types";
 import { createAgentApiClient, fetchAgentEventStream } from "../../cli-api-client.js";
 import { formatStatus, formatTimestamp, formatCost, printSession } from "./shared.js";
+import { positiveInteger, positiveNumber } from "../../number-options.js";
 
 // ── SSE streaming helper ─────────────────────────────────────────────────
 
@@ -81,9 +82,15 @@ export const startCommand = new Command("start")
   .option(
     "--max-budget <usd>",
     "Maximum budget in USD",
-    String(DEFAULT_SESSION_CONFIG.maxBudgetUsd)
+    positiveNumber,
+    DEFAULT_SESSION_CONFIG.maxBudgetUsd
   )
-  .option("--max-turns <n>", "Maximum conversation turns", String(DEFAULT_SESSION_CONFIG.maxTurns))
+  .option(
+    "--max-turns <n>",
+    "Maximum conversation turns",
+    positiveInteger,
+    DEFAULT_SESSION_CONFIG.maxTurns
+  )
   .option("--base-branch <branch>", "Base branch", DEFAULT_SESSION_CONFIG.baseBranch)
   .option("-f, --follow", "Follow session logs after creation", false)
   .action(
@@ -91,8 +98,8 @@ export const startCommand = new Command("start")
       task: string,
       options: {
         model: string;
-        maxBudget: string;
-        maxTurns: string;
+        maxBudget: number;
+        maxTurns: number;
         baseBranch: string;
         follow: boolean;
       }
@@ -105,8 +112,8 @@ export const startCommand = new Command("start")
             body: JSON.stringify({
               taskDescription: task,
               model: options.model,
-              maxTurns: parseInt(options.maxTurns, 10),
-              maxBudgetUsd: parseFloat(options.maxBudget),
+              maxTurns: options.maxTurns,
+              maxBudgetUsd: options.maxBudget,
               baseBranch: options.baseBranch,
             }),
           }

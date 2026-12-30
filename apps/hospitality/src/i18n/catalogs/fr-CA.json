@@ -1355,6 +1355,7 @@
     },
     "cancel": {
       "feeUnknown": "Nous n'avons pas pu vérifier les conditions d'annulation. L'annulation pourrait vous coûter une partie ou la totalité de votre dépôt.",
+      "depositUnknown": "Impossible de vérifier le dépôt de cette réservation. S'il y en a un, l'annulation peut le rembourser ou en retenir une partie.",
       "title": "Annuler la réservation",
       "intro": "Annulation de la réservation de <guest/>",
       "eventTable": "Cette table fait partie d’un événement. S’il y a un dépôt, il reste avec l’événement tant qu’il a d’autres tables et est réglé à l’annulation de la dernière.",
@@ -1484,7 +1485,7 @@
     "event-link-already-sent": "Un lien a déjà été envoyé pour ces conditions. Modifiez la proposition pour en envoyer un nouveau.",
     "event-request-closed": "Cette demande a été refusée ou a expiré. Demandez au client d’en envoyer une nouvelle.",
     "event-started": "Cet événement a déjà commencé; son lien ne fonctionnerait pas. Si l’heure de début est erronée, corrigez-la et renvoyez. Sinon, refusez la demande ou proposez au client une nouvelle date.",
-    "event-proposal-not-sent": "Cette proposition n’a pas encore été envoyée; elle n’a pas de lien à remplacer. Envoyez-la d’abord.",
+    "event-proposal-not-sent": "Cette proposition n’attend plus la réponse du client; son lien ne peut pas être remplacé. Actualisez la page pour voir où elle en est.",
     "event-payment-in-progress": "Le client est peut-être en train de payer avec le lien actuel. Réessayez dans quelques minutes.",
     "event-accepted-cannot-decline": "Le client a déjà accepté; cette demande ne peut pas être refusée. Pour annuler l’événement, annulez ses tables dans la Chronologie.",
     "PARTY_SIZE_DEPOSIT_HELD": "Le dépôt de cette réservation est calculé par personne; la taille du groupe ne peut donc pas être modifiée. Annulez la réservation et faites-en une nouvelle pour le bon nombre de clients.",
@@ -2099,6 +2100,7 @@
       "noHoursGuestHeading": "Aucune réservation en ligne pour le moment",
       "noHoursGuestDescription": "Cet établissement n’a pas encore configuré la réservation en ligne. Veuillez communiquer directement avec lui pour réserver une table.",
       "noTimesHeading": "Aucune heure disponible",
+      "noOtherTimesHeading": "Aucun autre horaire disponible",
       "tryDifferent": "Essayez une autre date ou un autre nombre de personnes.",
       "joinWaitlist": "Rejoindre la liste d’attente",
       "notifyMe": "M’avertir si une table se libère",
@@ -2126,6 +2128,7 @@
       "sectionLabel": "Section",
       "anySection": "N'importe quelle section",
       "noTimesInSectionHeading": "Aucune disponibilité dans {{section}}",
+      "noOtherTimesInSectionHeading": "Aucun autre horaire disponible dans {{section}}",
       "noTimesInSectionDescription": "Essayez n'importe quelle section pour voir toutes les disponibilités."
     },
     "overflow": {
