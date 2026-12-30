@@ -523,11 +523,7 @@ export function TimeSlotPicker({
       {closedMidBooking ? (
         renderMidBooking(closedMidBooking)
       ) : slots.length === 0 ? (
-        allSlots.some((s) => s.experience) ? (
-          renderTimeWaitlistSection()
-        ) : (
-          renderEmpty()
-        )
+        (allSlots.some((s) => s.experience) && renderTimeWaitlistSection()) || renderEmpty()
       ) : (
         <>
           {renderGroups()}
