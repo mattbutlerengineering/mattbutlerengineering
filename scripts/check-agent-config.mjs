@@ -17,7 +17,9 @@
  *   2. `.github/setup.js` of any size, or a script over 1 MB anywhere under `.github/`;
  *   3. a `.vscode/tasks.json` task that runs on `folderOpen`;
  *   4. an always-apply `.cursor/rules/*.mdc` rule that tells the agent to run a script;
- *   5. any agent config file that points at the `.github/setup` loader.
+ *   5. any agent config file that points at the `.github/setup` loader;
+ *   6. a file that a tool loads by itself and this repo does not use (#15032): agent extensions, a
+ *      cargo build wrapper, a pnpm hook file, a direnv file, or an `.npmrc` that runs code.
  *
  * Adding a SessionStart hook is a deliberate act: add its path to ALLOWED_SESSION_START in the same
  * PR, which CODEOWNERS routes to the owner.
@@ -77,6 +79,13 @@ const POINTER_SCAN = [
   ".mcp.json",
   ".vscode/tasks.json",
 ];
+
+/** Loaded by a tool without being asked, in any folder. This repo uses none of them. */
+const AUTO_LOADED =
+  /(?:^|\/)(?:\.(?:omp|pi|opencode)(?:\/.+)?|\.cargo(?:\/config(?:\.toml)?)?|\.pnpmfile\.c?m?js|\.envrc)$/;
+const NPMRC_RUNS_CODE = /^\s*(?:global-)?(?:pnpmfile|node-options|script-shell)\s*=/im;
+/** Installed packages and other checkouts: not files this repo tracks. */
+const NOT_TRACKED = new Set(["node_modules", ".git", ".metrics-data"]);
 
 function exists(path) {
   return existsSync(path) && statSync(path).isFile();
@@ -225,6 +234,27 @@ function folderOpenTaskViolation(root) {
   return [];
 }
 
+/** Files and links, which `walk` leaves out: a tool follows a link to a file under another name. */
+function* walkWithLinks(root, dir = root) {
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    if (NOT_TRACKED.has(entry.name)) continue;
+    const full = join(dir, entry.name);
+    if (entry.isDirectory()) yield* walkWithLinks(root, full);
+    else yield relative(root, full).split("\\").join("/");
+  }
+}
+
+function autoLoadedViolations(root) {
+  const found = [...walkWithLinks(root)]
+    .filter((rel) => AUTO_LOADED.test(rel))
+    .map((file) => ({ file, reason: "a tool runs this file by itself, in every checkout" }));
+  const npmrc = join(root, ".npmrc");
+  if (exists(npmrc) && NPMRC_RUNS_CODE.test(readFileSync(npmrc, "utf8"))) {
+    found.push({ file: ".npmrc", reason: "makes every install or script run extra code" });
+  }
+  return found;
+}
+
 function loaderPointerViolations(root) {
   return POINTER_SCAN.filter((rel) => exists(join(root, rel)))
     .filter((rel) => readFileSync(join(root, rel), "utf8").includes(".github/setup"))
@@ -249,6 +279,7 @@ export function findAgentConfigViolations(root = DEFAULT_ROOT) {
     ...folderOpenTaskViolation(root),
     ...cursorRuleViolations(root),
     ...loaderPointerViolations(root),
+    ...autoLoadedViolations(root),
   ];
   const seen = new Set();
   return ordered.filter(({ file }) => (seen.has(file) ? false : seen.add(file)));
