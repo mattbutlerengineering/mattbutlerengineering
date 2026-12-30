@@ -482,7 +482,7 @@ export function ReservationsPage() {
                   </tr>
                 </thead>
                 {groups.hours.map((hour) => (
-                  <tbody key={hour.startTime} className={styles.tbody}>
+                  <tbody key={hour.key} className={styles.tbody}>
                     <tr className={styles.groupRow}>
                       <th scope="rowgroup" colSpan={COLUMN_COUNT} className={styles.groupHead}>
                         <Text as="span" className={styles.groupHour}>
