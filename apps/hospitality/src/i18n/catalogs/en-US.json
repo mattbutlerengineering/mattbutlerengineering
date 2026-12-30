@@ -7105,9 +7105,11 @@
     },
     "hostStand": {
       "regionLabel": "Time-upgrade guest notices",
-      "failedTitle": "{{count}} moved reservation notice failed",
+      "failedTitle_one": "{{count}} moved reservation notice failed",
+      "failedTitle_other": "{{count}} moved reservation notices failed",
       "failedDescription": "The move is already confirmed. Contact the guest before service to confirm the new time.",
-      "pendingTitle": "{{count}} moved reservation notice still sending",
+      "pendingTitle_one": "{{count}} moved reservation notice still sending",
+      "pendingTitle_other": "{{count}} moved reservation notices still sending",
       "pendingDescription": "Delivery is in progress. Follow up manually if the guest has not been notified before service.",
       "markFollowedUp": "Mark followed up",
       "markFollowedUpLabel": "Mark manual follow-up complete for {{guest}}, moved from {{original}} to {{current}}",

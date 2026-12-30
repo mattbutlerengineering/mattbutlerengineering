@@ -167,6 +167,7 @@ describe("TimeUpgradeNoticesAlert", () => {
         />
       );
 
+      expect(screen.getByText("2 moved reservation notices failed")).toBeInTheDocument();
       const [dana, ana] = screen.getAllByRole("listitem");
       expect(within(dana!).getByText("Dana Reyes")).toBeInTheDocument();
       expect(within(dana!).getByRole("link", { name: "+12125550142" })).toHaveAttribute(

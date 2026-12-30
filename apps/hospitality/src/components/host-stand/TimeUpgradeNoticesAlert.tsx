@@ -140,7 +140,11 @@ export function TimeUpgradeNoticesAlert({
                         </Badge>
                       </div>
                       {/* tel/mailto anchor: no Rialto equivalent */}
-                      {contact && <a href={contact.href}>{contact.text}</a>}
+                      {contact && (
+                        <a href={contact.href} className={styles.contact}>
+                          {contact.text}
+                        </a>
+                      )}
                       {isFailed && (
                         <Text variant="caption" color="secondary">
                           {t("timeUpgrades.changes.deliveryFailure", {
