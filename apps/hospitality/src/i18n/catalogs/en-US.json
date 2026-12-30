@@ -2054,6 +2054,7 @@
       "noHoursGuestHeading": "Not taking online bookings yet",
       "noHoursGuestDescription": "This venue hasn't set up online reservations yet. Please contact them directly to book a table.",
       "noTimesHeading": "No available times",
+      "noOtherTimesHeading": "No other available times",
       "tryDifferent": "Try a different date or party size.",
       "joinWaitlist": "Join Waitlist",
       "notifyMe": "Notify me if a table opens",
@@ -2080,6 +2081,7 @@
       "sectionLabel": "Seating section",
       "anySection": "Any section",
       "noTimesInSectionHeading": "No available times in {{section}}",
+      "noOtherTimesInSectionHeading": "No other available times in {{section}}",
       "noTimesInSectionDescription": "Try any section to see all available times."
     },
     "overflow": {

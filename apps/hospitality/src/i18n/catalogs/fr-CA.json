@@ -2099,6 +2099,7 @@
       "noHoursGuestHeading": "Aucune réservation en ligne pour le moment",
       "noHoursGuestDescription": "Cet établissement n’a pas encore configuré la réservation en ligne. Veuillez communiquer directement avec lui pour réserver une table.",
       "noTimesHeading": "Aucune heure disponible",
+      "noOtherTimesHeading": "Aucun autre horaire disponible",
       "tryDifferent": "Essayez une autre date ou un autre nombre de personnes.",
       "joinWaitlist": "Rejoindre la liste d’attente",
       "notifyMe": "M’avertir si une table se libère",
@@ -2126,6 +2127,7 @@
       "sectionLabel": "Section",
       "anySection": "N'importe quelle section",
       "noTimesInSectionHeading": "Aucune disponibilité dans {{section}}",
+      "noOtherTimesInSectionHeading": "Aucun autre horaire disponible dans {{section}}",
       "noTimesInSectionDescription": "Essayez n'importe quelle section pour voir toutes les disponibilités."
     },
     "overflow": {

@@ -2099,6 +2099,7 @@
       "noHoursGuestHeading": "Aún no aceptamos reservas en línea",
       "noHoursGuestDescription": "Este restaurante aún no ha configurado las reservas en línea. Comunícate directamente con ellos para reservar una mesa.",
       "noTimesHeading": "No hay horarios disponibles",
+      "noOtherTimesHeading": "No hay otros horarios disponibles",
       "tryDifferent": "Prueba con otra fecha u otro número de personas.",
       "joinWaitlist": "Unirse a la lista de espera",
       "notifyMe": "Avísame si se libera una mesa",
@@ -2126,6 +2127,7 @@
       "sectionLabel": "Sección",
       "anySection": "Cualquier sección",
       "noTimesInSectionHeading": "No hay horarios disponibles en {{section}}",
+      "noOtherTimesInSectionHeading": "No hay otros horarios disponibles en {{section}}",
       "noTimesInSectionDescription": "Prueba cualquier sección para ver todos los horarios disponibles."
     },
     "overflow": {

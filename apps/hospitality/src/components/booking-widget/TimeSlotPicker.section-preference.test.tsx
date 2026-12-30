@@ -121,6 +121,28 @@ describe("TimeSlotPicker section preference (#10485)", () => {
     expect(onSelectSection).toHaveBeenCalledWith("sec-patio");
   });
 
+  // The experiences are listed above this component, so "no times" would deny them (#15169).
+  it("says there are no other times when the section only has experiences left", () => {
+    render(
+      <TimeSlotPicker
+        {...baseProps}
+        slots={[
+          {
+            time: "2026-05-20T18:00:00Z",
+            available: true,
+            experience: { id: "golden-1", name: "Golden Hour", end: "2026-05-20T19:00:00Z" },
+          },
+        ]}
+        sections={SECTIONS}
+        selectedSectionId="sec-patio"
+        onSelectSection={vi.fn()}
+      />
+    );
+
+    expect(screen.getByText("No other available times in Patio")).toBeDefined();
+    expect(screen.queryByText("No available times in Patio")).toBeNull();
+  });
+
   it("offers a one-tap Any section button when the selected section has no available times", () => {
     const onSelectSection = vi.fn();
     render(

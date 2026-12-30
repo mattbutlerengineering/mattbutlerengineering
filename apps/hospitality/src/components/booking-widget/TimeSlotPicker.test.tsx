@@ -433,7 +433,8 @@ describe("TimeSlotPicker", () => {
         experience: { id: "golden-1", name: "Golden Hour", end: "2026-05-20T21:00:00" },
       };
       render(<TimeSlotPicker {...defaultProps} slots={[experienceSlot]} />);
-      expect(screen.getByText("No available times")).toBeDefined();
+      expect(screen.getByText("No other available times")).toBeDefined();
+      expect(screen.queryByText("No available times")).toBeNull();
     });
   });
 
