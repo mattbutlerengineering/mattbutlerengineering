@@ -113,11 +113,8 @@ export const tableRoutes: FastifyPluginAsync = async (fastify) => {
           return reply.code(201).send({ data: table });
         } catch (error) {
           if (error instanceof Error && error.message.includes("Unique constraint")) {
-            const err = new Error("A table with this name already exists") as Error & {
-              statusCode?: number;
-            };
-            err.statusCode = 400;
-            throw err;
+            const code: StaffRefusalCode = "table-name-taken";
+            throw new AppError(code, 400, "A table with this name already exists");
           }
           throw error;
         }

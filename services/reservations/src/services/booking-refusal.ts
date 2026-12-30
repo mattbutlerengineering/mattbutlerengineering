@@ -20,7 +20,21 @@ export type StaffRefusalCode =
   | "over-pacing"
   | "party-does-not-fit"
   | "party-already-left"
-  | "payment-settling";
+  | "payment-settling"
+  | "guest-exists"
+  | "guest-contact-required"
+  | "recovery-case-closed"
+  | "team-last-manager"
+  | "table-name-taken"
+  | "table-in-combination"
+  | "combination-name-taken"
+  | "combination-too-few-tables"
+  | "combination-seats-invalid"
+  | "combination-tables-unavailable"
+  | "combination-has-upcoming"
+  | "floor-plan-active"
+  | "floor-plan-has-upcoming"
+  | "floor-plan-just-booked";
 
 export type BookingRefusal =
   /** The request itself cannot be applied. */

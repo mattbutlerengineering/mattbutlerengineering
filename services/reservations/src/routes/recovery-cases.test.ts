@@ -260,5 +260,6 @@ describe("/api/v1/recovery-cases", () => {
       payload: { status: "DISMISSED" },
     });
     expect(conflict.statusCode).toBe(409);
+    expect(conflict.json().code).toBe("recovery-case-closed");
   });
 });
