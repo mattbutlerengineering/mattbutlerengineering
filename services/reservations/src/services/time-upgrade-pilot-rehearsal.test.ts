@@ -546,11 +546,21 @@ function createDbClient() {
       findMany: async ({
         where,
       }: {
-        where: { venueId: string; authorization?: { serviceDate?: unknown } };
+        where: {
+          venueId: string;
+          status?: NotifStatus;
+          authorization?: { serviceDate?: unknown };
+          reservation?: { status: { in: string[] } };
+        };
       }) =>
         [...store.notifications.values()]
           .filter((n) => {
             if (n.venueId !== where.venueId) return false;
+            if (where.status && n.status !== where.status) return false;
+            const booking = store.reservations.get(n.reservationId)!;
+            if (where.reservation && !where.reservation.status.in.includes(booking.status)) {
+              return false;
+            }
             const auth = store.authorizations.get(n.authorizationId);
             if (!auth) return false;
             if (where.authorization?.serviceDate) {
@@ -702,6 +712,12 @@ vi.mock("./database.js", () => ({
   get prisma() {
     return dbHolder.current;
   },
+}));
+
+// Its own tests cover how the hours decide this; here each test says which night is running.
+const serviceDay = vi.hoisted(() => ({ current: "" }));
+vi.mock("./current-service-day.js", () => ({
+  currentServiceDay: async () => serviceDay.current,
 }));
 
 vi.mock("./in-venue-transaction.js", () => ({
@@ -1040,6 +1056,7 @@ function assertNoPiiKeys(value: unknown) {
 
 describe("Reservation time upgrades — end-to-end pilot rehearsal (#13125)", () => {
   beforeEach(() => {
+    serviceDay.current = SERVICE_DATE;
     store = createEmptyStore();
     txChain = Promise.resolve();
     setTimeUpgradeChannelAvailability({ emailEnabled: true, smsEnabled: false });
@@ -1507,6 +1524,19 @@ describe("Reservation time upgrades — end-to-end pilot rehearsal (#13125)", ()
     );
     expect(store.authorizations.get("auth-waiting")!.status).toBe("ACTIVE");
 
+    // The badge counts what staff can still act on, as the Host Stand does (#15186).
+    const badge = async () =>
+      (await venueTimeUpgradeService.getSettings({ venueId: VENUE_ID, canManage: true }))!
+        .failedNotifications;
+    expect(await badge()).toBe(1);
+    serviceDay.current = "2026-07-11";
+    expect(await badge()).toBe(0);
+    serviceDay.current = SERVICE_DATE;
+    const moved = store.reservations.get("res-830pm-committed")!;
+    moved.status = "CANCELLED";
+    expect(await badge()).toBe(0);
+    moved.status = "CONFIRMED";
+
     // Already-committed Move #1 stays intact, visible, and actionable for manual host follow-up
     const ack = await venueTimeUpgradeService.acknowledgeFollowUp({
       venueId: VENUE_ID,
@@ -1523,6 +1553,8 @@ describe("Reservation time upgrades — end-to-end pilot rehearsal (#13125)", ()
         "Called guest to confirm 7:00 PM move"
       );
     }
+
+    expect(await badge()).toBe(0);
 
     // Aggregate metrics keep FAILED honest even after manual host acknowledgment
     const report = await venueTimeUpgradeService.getReport({

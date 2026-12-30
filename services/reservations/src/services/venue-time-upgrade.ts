@@ -15,6 +15,7 @@
  *   matches, direct fills, subsequent reservations (vacated slots filled after a move),
  *   and completed covers into disjoint buckets so nothing is double-counted.
  */
+import type { Prisma } from "../generated/prisma/index.js";
 import {
   toDateString,
   type ManagedTimeUpgradeSummary,
@@ -33,6 +34,7 @@ import {
   type TimeUpgradePreferredMatchCounts,
   type VenueTimeUpgradeSettings,
 } from "@mbe/types";
+import { currentServiceDay } from "./current-service-day.js";
 import { prisma } from "./database.js";
 import { inVenueTransaction } from "./in-venue-transaction.js";
 import { defaultWindowStart } from "./lost-demand-report.js";
@@ -502,25 +504,51 @@ async function loadOriginalTableIds(
   return map;
 }
 
+/**
+ * Failed notices staff can still act on: the night is not over, the guest is still expected, and
+ * nobody has followed up yet (#15186).
+ */
+async function countOpenFailures(
+  client: SettingsClient,
+  venueId: string,
+  serviceDay: string
+): Promise<number> {
+  const failed = await client.reservationTimeUpgradeNotification.findMany({
+    where: {
+      venueId,
+      status: "FAILED",
+      authorization: { serviceDate: { gte: serviceDay } },
+      reservation: { status: { in: ["PENDING", "CONFIRMED"] } },
+    },
+    select: { payload: true },
+  });
+  return failed.filter((n) => !parseNotificationDeliveryMeta(n.payload).manualFollowUp).length;
+}
+
+type SettingsClient = Pick<
+  Prisma.TransactionClient,
+  "reservationTimeUpgradeAuthorization" | "reservationTimeUpgradeNotification"
+>;
+
 async function buildSettingsSnapshot(
+  client: SettingsClient,
   venue: {
     id: string;
     timeUpgradeMode: TimeUpgradeMode;
     hostEmergencyClose: boolean;
     updatedAt: Date;
   },
-  canManage: boolean
+  canManage: boolean,
+  serviceDay: string
 ): Promise<VenueTimeUpgradeSettings> {
   const [activeAuthorizations, pendingNotifications, failedNotifications] = await Promise.all([
-    prisma.reservationTimeUpgradeAuthorization.count({
+    client.reservationTimeUpgradeAuthorization.count({
       where: { venueId: venue.id, status: "ACTIVE" },
     }),
-    prisma.reservationTimeUpgradeNotification.count({
+    client.reservationTimeUpgradeNotification.count({
       where: { venueId: venue.id, status: { in: ["PENDING", "PROCESSING"] } },
     }),
-    prisma.reservationTimeUpgradeNotification.count({
-      where: { venueId: venue.id, status: "FAILED" },
-    }),
+    countOpenFailures(client, venue.id, serviceDay),
   ]);
 
   return {
@@ -545,10 +573,20 @@ async function getSettings(input: {
 }): Promise<VenueTimeUpgradeSettings | null> {
   const venue = await prisma.venue.findUnique({
     where: { id: input.venueId },
-    select: { id: true, timeUpgradeMode: true, hostEmergencyClose: true, updatedAt: true },
+    select: {
+      id: true,
+      timeUpgradeMode: true,
+      hostEmergencyClose: true,
+      updatedAt: true,
+    },
   });
   if (!venue) return null;
-  return buildSettingsSnapshot(venue, input.canManage);
+  return buildSettingsSnapshot(
+    prisma,
+    venue,
+    input.canManage,
+    await currentServiceDay(venue.id, new Date())
+  );
 }
 
 /**
@@ -562,6 +600,8 @@ async function setMode(input: {
   isAdmin: boolean;
 }): Promise<SetModeResult> {
   const canManage = input.canManage || input.isAdmin;
+
+  const serviceDay = await currentServiceDay(input.venueId, new Date());
 
   return inVenueTransaction(prisma, input.venueId, async (tx) => {
     const [locked] = await tx.$queryRaw<
@@ -620,30 +660,9 @@ async function setMode(input: {
             },
           });
 
-    const [activeAuthorizations, pendingNotifications, failedNotifications] = await Promise.all([
-      tx.reservationTimeUpgradeAuthorization.count({
-        where: { venueId: input.venueId, status: "ACTIVE" },
-      }),
-      tx.reservationTimeUpgradeNotification.count({
-        where: { venueId: input.venueId, status: { in: ["PENDING", "PROCESSING"] } },
-      }),
-      tx.reservationTimeUpgradeNotification.count({
-        where: { venueId: input.venueId, status: "FAILED" },
-      }),
-    ]);
-
     return {
       ok: true,
-      settings: {
-        venueId: updated.id,
-        timeUpgradeMode: updated.timeUpgradeMode,
-        canManage,
-        canPause: canManage || updated.hostEmergencyClose,
-        activeAuthorizations,
-        pendingNotifications,
-        failedNotifications,
-        updatedAt: updated.updatedAt.toISOString(),
-      },
+      settings: await buildSettingsSnapshot(tx, updated, canManage, serviceDay),
     };
   });
 }
