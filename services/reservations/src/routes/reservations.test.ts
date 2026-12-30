@@ -1332,6 +1332,7 @@ describe("Reservation Routes", () => {
         });
 
         expect(response.statusCode).toBe(409);
+        expect(response.json().code).toBe("booking-changed");
         expect(depositService.getByReservationId).not.toHaveBeenCalled();
         expect(reservationService.update).not.toHaveBeenCalled();
       });

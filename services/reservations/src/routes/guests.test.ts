@@ -445,6 +445,7 @@ describe("Guest Routes", () => {
 
       expect(response.statusCode).toBe(400);
       expect(JSON.parse(response.body).detail).toContain("already exists");
+      expect(response.json().code).toBe("guest-exists");
       expect(guestService.create).not.toHaveBeenCalled();
     });
 
@@ -660,6 +661,7 @@ describe("Guest Routes", () => {
 
       expect(response.statusCode).toBe(400);
       expect(JSON.parse(response.body).detail).toContain("already has this email");
+      expect(response.json().code).toBe("guest-exists");
     });
 
     it("returns 404 when updating nonexistent guest", async () => {
@@ -704,6 +706,7 @@ describe("Guest Routes", () => {
       expect(response.statusCode).toBe(400);
       const body = JSON.parse(response.body);
       expect(body.detail).toContain("email or phone");
+      expect(body.code).toBe("guest-contact-required");
       expect(guestService.update).not.toHaveBeenCalled();
     });
 

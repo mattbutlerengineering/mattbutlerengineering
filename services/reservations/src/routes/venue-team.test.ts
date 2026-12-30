@@ -450,6 +450,7 @@ describe("Venue team routes", () => {
         title: "Conflict",
         status: 409,
         detail: "A venue needs at least one Manager",
+        code: "team-last-manager",
       });
     });
 

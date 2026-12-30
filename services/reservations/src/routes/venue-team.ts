@@ -4,6 +4,7 @@ import { requireAuth } from "@mbe/auth/fastify";
 import { registerEndpoint } from "@mbe/service-bootstrap";
 import { LastManagerError, OwnerProtectedError } from "../services/venue-team.js";
 import { venueScoped } from "./venue-scope.js";
+import { staffFailureProblem } from "./booking-refusal.js";
 
 /** The team routes address the venue by its own `:id`, like the venue self-routes. */
 const venueFromRouteId = { venue: { from: "params", field: "id" } } as const;
@@ -74,7 +75,14 @@ export const venueTeamRoutes: FastifyPluginAsync = async (fastify) => {
           return reply.code(403).send(createProblemDetails(403, "Forbidden", error.message));
         }
         if (error instanceof LastManagerError) {
-          return reply.code(409).send(createProblemDetails(409, "Conflict", error.message));
+          return reply.code(409).send(
+            staffFailureProblem({
+              status: 409,
+              title: "Conflict",
+              detail: error.message,
+              code: "team-last-manager",
+            })
+          );
         }
         throw error;
       }

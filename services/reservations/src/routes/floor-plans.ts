@@ -13,15 +13,25 @@ import { parsePaginationQuery } from "@mbe/database";
 import { actorNameOf } from "../services/actor-name.js";
 import { inNamedVenueContext } from "./named-venue.js";
 import { venueScoped } from "./venue-scope.js";
+import { staffFailureProblem } from "./booking-refusal.js";
 
 /** 404 `detail` for a floor plan addressed by `:id` or a body `floorPlanId`. */
 const FLOOR_PLAN_NOT_FOUND = "Floor plan not found";
 /** 409 `detail`s for a floor plan delete the service refused (#8254). */
 const DELETE_REFUSED = {
-  active: "Activate another floor plan before deleting this one",
-  has_upcoming:
-    "Move or cancel the upcoming reservations on this floor plan's tables before deleting it",
-  in_use: "A table on this floor plan was just booked. Try deleting it again.",
+  active: {
+    code: "floor-plan-active",
+    detail: "Activate another floor plan before deleting this one",
+  },
+  has_upcoming: {
+    code: "floor-plan-has-upcoming",
+    detail:
+      "Move or cancel the upcoming reservations on this floor plan's tables before deleting it",
+  },
+  in_use: {
+    code: "floor-plan-just-booked",
+    detail: "A table on this floor plan was just booked. Try deleting it again.",
+  },
 } as const;
 /** 409 `detail`s for a proposal that wrote nothing (ADR-044: each says what to do). */
 const PROPOSAL_REFUSED = {
@@ -343,9 +353,13 @@ export const floorPlanRoutes: FastifyPluginAsync = async (fastify) => {
         return reply.code(404).send(createProblemDetails(404, "Not Found", FLOOR_PLAN_NOT_FOUND));
       }
       if (outcome === "active" || outcome === "has_upcoming" || outcome === "in_use") {
-        return reply
-          .code(409)
-          .send(createProblemDetails(409, titleForStatus(409), DELETE_REFUSED[outcome]));
+        return reply.code(409).send(
+          staffFailureProblem({
+            status: 409,
+            title: titleForStatus(409),
+            ...DELETE_REFUSED[outcome],
+          })
+        );
       }
       fastify.reservationEvents.emitFloorPlanChanged(venueId);
       // Closures of its sections were rewritten as closures of their tables.

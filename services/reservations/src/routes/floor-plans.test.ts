@@ -893,6 +893,7 @@ describe("Floor Plan Routes", () => {
         expect.objectContaining({
           status: 409,
           detail: "Activate another floor plan before deleting this one",
+          code: "floor-plan-active",
         })
       );
       expect(response.json()).not.toHaveProperty("prismaMeta");
@@ -908,6 +909,7 @@ describe("Floor Plan Routes", () => {
       });
 
       expect(response.statusCode).toBe(409);
+      expect(response.json().code).toBe("floor-plan-has-upcoming");
       expect(response.json().detail).toBe(
         "Move or cancel the upcoming reservations on this floor plan's tables before deleting it"
       );
@@ -923,6 +925,7 @@ describe("Floor Plan Routes", () => {
       });
 
       expect(response.statusCode).toBe(409);
+      expect(response.json().code).toBe("floor-plan-just-booked");
       expect(response.json().detail).toBe(
         "A table on this floor plan was just booked. Try deleting it again."
       );
@@ -1487,6 +1490,7 @@ describe("Floor Plan Routes", () => {
         type: "about:blank",
         title: "Conflict",
         status: 409,
+        code: "floor-plan-has-upcoming",
         detail:
           "Move or cancel the upcoming reservations on this floor plan's tables before deleting it",
       });

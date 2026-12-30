@@ -564,6 +564,7 @@ describe("Table Routes", () => {
       expect(body.status).toBe(409);
       expect(body.title).toBe("Conflict");
       expect(body.detail).toContain("concurrent update conflict");
+      expect(body.code).toBe("table-changed");
     });
 
     it("returns 401 without auth", async () => {
@@ -771,6 +772,26 @@ describe("Table Routes", () => {
       ]);
     });
 
+    it("names a table name that is already in use", async () => {
+      vi.mocked(tableService.create).mockRejectedValueOnce(new Error("Unique constraint failed"));
+      const res = await send("POST", TABLES_URL, { name: "T1", capacity: 2 });
+      expect(res.statusCode).toBe(400);
+      expect(res.json()).toMatchObject({
+        code: "table-name-taken",
+        detail: "A table with this name already exists",
+      });
+    });
+
+    it("names a table name that is already in use when a table is renamed", async () => {
+      vi.mocked(tableService.update).mockRejectedValueOnce(new Error("Unique constraint failed"));
+      const res = await send("PATCH", `${TABLES_URL}/table-1`, { name: "T2" });
+      expect(res.statusCode).toBe(409);
+      expect(res.json()).toMatchObject({
+        code: "table-name-taken",
+        detail: "A table with this name already exists",
+      });
+    });
+
     it("answers the exact 409 and 403 problem bodies", async () => {
       const transition = new TableTransitionError("AVAILABLE", "DIRTY", ["OCCUPIED"]);
       vi.mocked(tableService.updateStatus).mockRejectedValueOnce(transition);
@@ -781,6 +802,7 @@ describe("Table Routes", () => {
         title: "Conflict",
         status: 409,
         detail: transition.message,
+        code: "table-changed",
         instance: `${TABLES_URL}/table-9/status`,
       });
 

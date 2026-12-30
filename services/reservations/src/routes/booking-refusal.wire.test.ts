@@ -263,16 +263,24 @@ describe("POST /api/v1/reservations/walk-in", () => {
     precheckRefuses("PARTY_DOES_NOT_FIT", PARTY);
     expect(await walkIn()).toEqual({
       status: 422,
-      body: problem(422, "Unprocessable Entity", PARTY),
+      body: problem(422, "Unprocessable Entity", PARTY, { code: "party-does-not-fit" }),
     });
   });
 
   it.each([
-    ["CONFLICT", "overlap", "This table is not available for that long. Pick another table."],
-    ["PACING_EXCEEDED", "Pacing limit reached", "Pacing limit reached"],
-  ])("409 for a %s pre-check", async (code, message, detail) => {
+    [
+      "CONFLICT",
+      "overlap",
+      "This table is not available for that long. Pick another table.",
+      { code: "table-needed-sooner" },
+    ],
+    ["PACING_EXCEEDED", "Pacing limit reached", "Pacing limit reached", { code: "over-pacing" }],
+  ])("409 for a %s pre-check", async (code, message, detail, extra) => {
     precheckRefuses(code, message);
-    expect(await walkIn()).toEqual({ status: 409, body: problem(409, "Conflict", detail) });
+    expect(await walkIn()).toEqual({
+      status: 409,
+      body: problem(409, "Conflict", detail, extra),
+    });
   });
 
   it("409 when the slot is lost under the lock", async () => {
@@ -282,7 +290,8 @@ describe("POST /api/v1/reservations/walk-in", () => {
       body: problem(
         409,
         "Conflict",
-        "This table is not available for that long. Pick another table."
+        "This table is not available for that long. Pick another table.",
+        { code: "table-needed-sooner" }
       ),
     });
   });
@@ -327,18 +336,24 @@ describe("POST /api/v1/reservations", () => {
     precheckRefuses("PARTY_DOES_NOT_FIT", PARTY);
     expect(await create()).toEqual({
       status: 422,
-      body: problem(422, "Unprocessable Entity", PARTY),
+      body: problem(422, "Unprocessable Entity", PARTY, { code: "party-does-not-fit" }),
     });
   });
 
   it("409 for a conflicting pre-check", async () => {
     precheckRefuses("CONFLICT", "overlap");
-    expect(await create()).toEqual({ status: 409, body: problem(409, "Conflict", SLOT_CONFLICT) });
+    expect(await create()).toEqual({
+      status: 409,
+      body: problem(409, "Conflict", SLOT_CONFLICT, { code: "slot-taken" }),
+    });
   });
 
   it("409 when the slot is lost under the lock", async () => {
     slotRefuses({ code: "CONFLICT", message: "overlap" });
-    expect(await create()).toEqual({ status: 409, body: problem(409, "Conflict", SLOT_CONFLICT) });
+    expect(await create()).toEqual({
+      status: 409,
+      body: problem(409, "Conflict", SLOT_CONFLICT, { code: "slot-taken" }),
+    });
   });
 
   it("422 for a gate rejection", async () => {
@@ -378,7 +393,7 @@ describe("PATCH /api/v1/reservations/:id", () => {
     } as never);
     expect(await patch(move)).toEqual({
       status: 409,
-      body: problem(409, "Conflict", CHANGED_MEANWHILE),
+      body: problem(409, "Conflict", CHANGED_MEANWHILE, { code: "booking-changed" }),
     });
   });
 
@@ -394,7 +409,7 @@ describe("PATCH /api/v1/reservations/:id", () => {
     vi.mocked(loadTableFit).mockResolvedValue({ minCovers: 1, maxCovers: 4, capacity: 4 } as never);
     expect(await patch({ partySize: 9 })).toEqual({
       status: 422,
-      body: problem(422, "Unprocessable Entity", PARTY),
+      body: problem(422, "Unprocessable Entity", PARTY, { code: "party-does-not-fit" }),
     });
   });
 
@@ -402,7 +417,7 @@ describe("PATCH /api/v1/reservations/:id", () => {
     precheckRefuses("CONFLICT", "overlap");
     expect(await patch(move)).toEqual({
       status: 409,
-      body: problem(409, "Conflict", SLOT_CONFLICT),
+      body: problem(409, "Conflict", SLOT_CONFLICT, { code: "slot-taken" }),
     });
   });
 
@@ -410,7 +425,7 @@ describe("PATCH /api/v1/reservations/:id", () => {
     slotRefuses({ code: "CONFLICT", message: "overlap" });
     expect(await patch(move)).toEqual({
       status: 409,
-      body: problem(409, "Conflict", SLOT_CONFLICT),
+      body: problem(409, "Conflict", SLOT_CONFLICT, { code: "slot-taken" }),
     });
   });
 
@@ -418,7 +433,7 @@ describe("PATCH /api/v1/reservations/:id", () => {
     vi.mocked(bookSlot).mockResolvedValue({ ok: true, value: null } as never);
     expect(await patch(move)).toEqual({
       status: 409,
-      body: problem(409, "Conflict", CHANGED_MEANWHILE),
+      body: problem(409, "Conflict", CHANGED_MEANWHILE, { code: "booking-changed" }),
     });
   });
 
@@ -486,7 +501,7 @@ describe("POST /api/v1/holds", () => {
     precheckRefuses("PARTY_DOES_NOT_FIT", PARTY);
     expect(await create({ tableId: "table_1" })).toEqual({
       status: 422,
-      body: problem(422, "Unprocessable Entity", PARTY),
+      body: problem(422, "Unprocessable Entity", PARTY, { code: "party-does-not-fit" }),
     });
   });
 

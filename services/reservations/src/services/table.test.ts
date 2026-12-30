@@ -942,6 +942,7 @@ describe("tableService", () => {
 
       await expect(tableService.delete("table-2")).rejects.toMatchObject({
         statusCode: 409,
+        code: "table-in-combination",
         message: expect.stringMatching(/cancel those reservations/i),
       });
       expect(txDeactivate).not.toHaveBeenCalled();

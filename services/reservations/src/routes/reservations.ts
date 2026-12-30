@@ -12,7 +12,7 @@ import {
   isPartySizeDepositBlocked,
   moveOutlivesDeposit,
 } from "../services/reservation-modification.js";
-import { sendBookingRefusal } from "./booking-refusal.js";
+import { sendBookingRefusal, staffFailureProblem, transitionProblem } from "./booking-refusal.js";
 import { resolveGuestLink, linkOrCreateGuest } from "../services/guest-link.js";
 import { generateManageToken } from "../services/manage-token.js";
 import { bodyVenueId, inNamedVenueContext } from "./named-venue.js";
@@ -352,15 +352,13 @@ export const reservationRoutes: FastifyPluginAsync = async (fastify) => {
             );
 
             if (!result.success) {
-              return reply
-                .code(result.status)
-                .send(createProblemDetails(result.status, result.title, result.detail));
+              return reply.code(result.status).send(staffFailureProblem(result));
             }
 
             return { data: result.reservation };
           } catch (err) {
             if (err instanceof ReservationTransitionError) {
-              return reply.code(409).send(createProblemDetails(409, "Conflict", err.message));
+              return reply.code(409).send(transitionProblem(err.message));
             }
             throw err;
           }
@@ -395,9 +393,7 @@ export const reservationRoutes: FastifyPluginAsync = async (fastify) => {
             );
 
             if (!result.success) {
-              return reply
-                .code(result.status)
-                .send(createProblemDetails(result.status, result.title, result.detail));
+              return reply.code(result.status).send(staffFailureProblem(result));
             }
 
             return {
@@ -406,7 +402,7 @@ export const reservationRoutes: FastifyPluginAsync = async (fastify) => {
             };
           } catch (err) {
             if (err instanceof ReservationTransitionError) {
-              return reply.code(409).send(createProblemDetails(409, "Conflict", err.message));
+              return reply.code(409).send(transitionProblem(err.message));
             }
             throw err;
           }
@@ -473,7 +469,7 @@ export const reservationRoutes: FastifyPluginAsync = async (fastify) => {
           };
         } catch (err) {
           if (err instanceof ReservationTransitionError) {
-            return reply.code(409).send(createProblemDetails(409, "Conflict", err.message));
+            return reply.code(409).send(transitionProblem(err.message));
           }
           throw err;
         }
@@ -502,14 +498,12 @@ export const reservationRoutes: FastifyPluginAsync = async (fastify) => {
             { actor: isAdmin ? requestActor(request) : undefined }
           );
           if (!result.success) {
-            return reply
-              .code(result.status)
-              .send(createProblemDetails(result.status, result.title, result.detail));
+            return reply.code(result.status).send(staffFailureProblem(result));
           }
           return { data: result.reservation };
         } catch (err) {
           if (err instanceof ReservationTransitionError) {
-            return reply.code(409).send(createProblemDetails(409, "Conflict", err.message));
+            return reply.code(409).send(transitionProblem(err.message));
           }
           throw err;
         }

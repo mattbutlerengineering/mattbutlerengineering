@@ -408,7 +408,7 @@ describe("cancelReservationWithDeposit", () => {
 
     expect(result.success).toBe(false);
     if (!result.success) {
-      expect(result.status).toBe(409);
+      expect(result).toMatchObject({ status: 409, code: "payment-settling" });
       expect(result.detail).toMatch(/settl|retry/i);
     }
     expect(reservationService.update).not.toHaveBeenCalled();
@@ -515,7 +515,7 @@ describe("cancelReservationWithDeposit", () => {
 
     expect(result.success).toBe(false);
     if (!result.success) {
-      expect(result.status).toBe(409);
+      expect(result).toMatchObject({ status: 409, code: "booking-busy" });
     }
     expect(reservationService.update).not.toHaveBeenCalled();
   });
