@@ -2041,6 +2041,16 @@ describe("usePlaygroundSession", () => {
       expect(mockSend).not.toHaveBeenCalled();
     });
 
+    it("refines the shared spec instead of replacing it", async () => {
+      mockGet.mockResolvedValue({ data: makeStoredSpec({ id: "abc", spec: shared }) });
+      window.history.pushState({}, "", "/?spec=abc");
+      const { result } = renderHook(() => usePlaygroundSession());
+      await act(async () => {});
+      act(() => result.current.submit("make it primary"));
+
+      expect(mockSend).toHaveBeenCalledWith(createRefinementPrompt(shared, "make it primary"));
+    });
+
     it("says so when the shared spec cannot be loaded", async () => {
       mockGet.mockRejectedValue(new Error("404"));
       window.history.pushState({}, "", "/?spec=gone");

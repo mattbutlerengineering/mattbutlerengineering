@@ -512,14 +512,16 @@ export function usePlaygroundSession(options?: UsePlaygroundSessionOptions): Pla
       .then((json) => {
         if (movedOnRef.current) return;
         const shared = decodeSpec(json.data.spec);
-        if (shared) setPinnedSpec(shared);
-        else failed();
+        if (!shared) return failed();
+        setPinnedSpec(shared);
+        // Without this the next prompt would generate a new UI over the shared one.
+        enterRefinement();
       })
       .catch((err: unknown) => {
         console.error("[usePlaygroundSession] Failed to load shared spec:", err);
         failed();
       });
-  }, [client, options]);
+  }, [client, options, enterRefinement]);
 
   const replay = useCallback(
     (id: string) => {
