@@ -361,11 +361,15 @@ export function SlotAlertManageView({
       </Card>
 
       {claimOutcome?.kind === "already_claimed" && (
-        <Alert variant="warning">{t("bookingWidget.slotAlert.manage.alreadyClaimedBody")}</Alert>
+        <Alert variant="warning" title={t("bookingWidget.slotAlert.claimFailedTitle")}>
+          {t("bookingWidget.slotAlert.manage.alreadyClaimedBody")}
+        </Alert>
       )}
 
       {claimOutcome?.kind === "expired" && (
-        <Alert variant="warning">{t("bookingWidget.slotAlert.manage.offerExpiredBody")}</Alert>
+        <Alert variant="warning" title={t("bookingWidget.slotAlert.claimFailedTitle")}>
+          {t("bookingWidget.slotAlert.manage.offerExpiredBody")}
+        </Alert>
       )}
 
       {claimOutcome?.kind === "error" && (
