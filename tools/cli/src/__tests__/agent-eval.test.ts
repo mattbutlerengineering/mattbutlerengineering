@@ -169,6 +169,23 @@ describe("agent eval command", () => {
 
   // The command mbe-weekly-improve step 4 runs (#13869): the floor must trip on
   // the second failure of 6 tasks and tolerate the first.
+  it.each([
+    ["--threshold", "80%"],
+    ["--threshold", ""],
+    ["--threshold", "101"],
+    ["--max-cost-regression", "10%"],
+    ["--max-cost-regression", "-1"],
+  ])("rejects %s %j before any task runs", async (flag, value) => {
+    mockLoadSuite.mockResolvedValue([task]);
+    mockRunAgentSession.mockResolvedValue(fakeSession());
+
+    await agentEvalCommand.parseAsync([flag, value], { from: "user" });
+
+    expect(process.exitCode).toBe(1);
+    expect(errSpy.mock.calls.flat().join("\n")).toContain(`Invalid ${flag}`);
+    expect(mockRunAgentSession).not.toHaveBeenCalled();
+  });
+
   describe("the weekly checkpoint's floor (--adapter claude-cli --threshold 70)", () => {
     const suite = [1, 2, 3, 4, 5, 6].map((n) => ({ ...task, id: `t${n}`, prompt: `fix ${n}` }));
 
