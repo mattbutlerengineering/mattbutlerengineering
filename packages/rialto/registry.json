@@ -83,14 +83,52 @@
       "name": "AccordionItem",
       "description": "Descriptor for a single panel within an \n{@link \nAccordion \n}\n.",
       "importPath": "@mattbutlerengineering/rialto",
-      "props": [],
+      "props": [
+        {
+          "name": "id",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "title",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "content",
+          "type": "ReactNode",
+          "required": true
+        },
+        {
+          "name": "disabled",
+          "type": "boolean | undefined",
+          "required": false
+        }
+      ],
       "slots": []
     },
     {
       "name": "ActionDescription",
       "description": "How the confirm bar presents a pending write: a title, labelled values, and optional impact callout.",
       "importPath": "@mattbutlerengineering/rialto",
-      "props": [],
+      "props": [
+        {
+          "name": "title",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "details",
+          "type": "readonly { label: string; value: string; }[]",
+          "required": true
+        },
+        {
+          "name": "impact",
+          "type": "ProposalImpact | undefined",
+          "required": false,
+          "description": "Optional blast-radius indicator rendered above confirm controls."
+        }
+      ],
       "slots": []
     },
     {
@@ -123,7 +161,40 @@
       "name": "AgentActivityStep",
       "description": "One thing the agent did or is doing, worded for staff (e.g. \"Checking reservations\").",
       "importPath": "@mattbutlerengineering/rialto",
-      "props": [],
+      "props": [
+        {
+          "name": "id",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "label",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "status",
+          "type": "AgentActivityStatus",
+          "required": true,
+          "values": [
+            "done",
+            "failed",
+            "running"
+          ]
+        },
+        {
+          "name": "detail",
+          "type": "string | undefined",
+          "required": false,
+          "description": "What came back, shown behind the step's own toggle."
+        },
+        {
+          "name": "icon",
+          "type": "ReactNode",
+          "required": false,
+          "description": "Optional icon rendered beside the step marker."
+        }
+      ],
       "slots": []
     },
     {
@@ -539,7 +610,18 @@
       "name": "AutocompleteOption",
       "description": "One suggestion offered by `Autocomplete`: a stored value and its label.",
       "importPath": "@mattbutlerengineering/rialto",
-      "props": [],
+      "props": [
+        {
+          "name": "value",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "label",
+          "type": "string",
+          "required": true
+        }
+      ],
       "slots": []
     },
     {
@@ -790,7 +872,20 @@
       "name": "BarChartDatum",
       "description": "One bar of a `BarChart`: the label it sits under and the value it shows.",
       "importPath": "@mattbutlerengineering/rialto",
-      "props": [],
+      "props": [
+        {
+          "name": "label",
+          "type": "string",
+          "required": true,
+          "description": "Tick label, such as a month."
+        },
+        {
+          "name": "value",
+          "type": "string | number",
+          "required": true,
+          "description": "Bar magnitude. A formatted string such as \"$18.2k\" is accepted."
+        }
+      ],
       "slots": []
     },
     {
@@ -842,7 +937,31 @@
       "name": "BreadcrumbItem",
       "description": "A single entry in the breadcrumb trail.\nOmit `href` on the last item to mark it as the current page.",
       "importPath": "@mattbutlerengineering/rialto",
-      "props": [],
+      "props": [
+        {
+          "name": "label",
+          "type": "string",
+          "required": true,
+          "description": "Display label"
+        },
+        {
+          "name": "href",
+          "type": "string | undefined",
+          "required": false,
+          "description": "URL or click handler — omit for current page"
+        },
+        {
+          "name": "onClick",
+          "type": "(() => void) | undefined",
+          "required": false
+        },
+        {
+          "name": "icon",
+          "type": "ReactNode",
+          "required": false,
+          "description": "Optional icon rendered before label"
+        }
+      ],
       "slots": []
     },
     {
@@ -1223,21 +1342,73 @@
       "name": "ChatAgentScope",
       "description": "Header popover configuration for Agent Scope & Memory transparency.",
       "importPath": "@mattbutlerengineering/rialto",
-      "props": [],
+      "props": [
+        {
+          "name": "label",
+          "type": "string | undefined",
+          "required": false,
+          "description": "Accessible label for the header trigger button. Defaults to localized \"Scope & memory\"."
+        },
+        {
+          "name": "title",
+          "type": "string | undefined",
+          "required": false,
+          "description": "Popover heading. Defaults to `label` or localized \"Scope & memory\"."
+        },
+        {
+          "name": "content",
+          "type": "ReactNode",
+          "required": true,
+          "description": "Body rendered inside the Popover (autonomy summary, memory notes, deep links)."
+        }
+      ],
       "slots": []
     },
     {
       "name": "ChatAgentState",
       "description": "External summary of ChatPanel status so host shells can show background presence.",
       "importPath": "@mattbutlerengineering/rialto",
-      "props": [],
+      "props": [
+        {
+          "name": "status",
+          "type": "\"error\" | \"idle\" | \"working\" | \"awaitingApproval\"",
+          "required": true,
+          "values": [
+            "awaitingApproval",
+            "error",
+            "idle",
+            "working"
+          ]
+        },
+        {
+          "name": "pendingCount",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "hasUnread",
+          "type": "boolean",
+          "required": true
+        }
+      ],
       "slots": []
     },
     {
       "name": "ChatDraftSeed",
       "description": "One-shot pre-seeded draft applied to the composer whenever `id` changes.",
       "importPath": "@mattbutlerengineering/rialto",
-      "props": [],
+      "props": [
+        {
+          "name": "id",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "text",
+          "type": "string",
+          "required": true
+        }
+      ],
       "slots": []
     },
     {
@@ -1345,21 +1516,140 @@
       "name": "ChatHistoryConversation",
       "description": "One past chat thread the list shows: its id, plain-text title, last update and whether it waits for an answer.",
       "importPath": "@mattbutlerengineering/rialto",
-      "props": [],
+      "props": [
+        {
+          "name": "id",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "title",
+          "type": "string",
+          "required": true,
+          "description": "Plain text. Rendered as text only, never as markdown or HTML."
+        },
+        {
+          "name": "updatedAt",
+          "type": "string | number | Date",
+          "required": true,
+          "description": "When the thread last changed; threads are listed newest first."
+        },
+        {
+          "name": "pending",
+          "type": "boolean | undefined",
+          "required": false,
+          "description": "The thread waits for the person's answer (a pending proposal or question)."
+        }
+      ],
       "slots": []
     },
     {
       "name": "ChatMessage",
       "description": "One turn of a `ChatPanel` conversation, from the user or the assistant.",
       "importPath": "@mattbutlerengineering/rialto",
-      "props": [],
+      "props": [
+        {
+          "name": "role",
+          "type": "\"user\" | \"assistant\"",
+          "required": true,
+          "values": [
+            "assistant",
+            "user"
+          ]
+        },
+        {
+          "name": "content",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "key",
+          "type": "string | undefined",
+          "required": false,
+          "description": "Idempotency key for the stored copy: sending the same key again stores one message. Never sent to the model."
+        },
+        {
+          "name": "elements",
+          "type": "ChatMessageElement[] | undefined",
+          "required": false
+        },
+        {
+          "name": "cards",
+          "type": "ResourceCardData[] | undefined",
+          "required": false,
+          "description": "Read-only resource cards the server derived from read tool results."
+        },
+        {
+          "name": "followUps",
+          "type": "string[] | undefined",
+          "required": false,
+          "description": "Next steps the agent offers after this reply (the `suggestions` event)."
+        },
+        {
+          "name": "question",
+          "type": "ChatQuestion | undefined",
+          "required": false,
+          "description": "A clarifying question the agent asks after this reply (the `question` event)."
+        },
+        {
+          "name": "navigation",
+          "type": "ChatNavigation | undefined",
+          "required": false,
+          "description": "A button that opens a page, offered with this reply (the `navigation` event)."
+        },
+        {
+          "name": "memoryUpdates",
+          "type": "ChatMemoryUpdate[] | undefined",
+          "required": false,
+          "description": "Saved memory notes recorded during this reply (`memory_updated` events). Never sent back."
+        },
+        {
+          "name": "note",
+          "type": "string | undefined",
+          "required": false,
+          "description": "A local outcome shown under the message (e.g. a cancelled action)."
+        },
+        {
+          "name": "sources",
+          "type": "ChatSource[] | undefined",
+          "required": false,
+          "description": "Records the reply cites. `[^1]` in `content` is the first entry, `[^2]` the second. Never sent back."
+        },
+        {
+          "name": "traceId",
+          "type": "string | undefined",
+          "required": false,
+          "description": "Server's trace id for the turn that wrote this reply. Never sent back."
+        }
+      ],
       "slots": []
     },
     {
       "name": "ChatMessageElement",
       "description": "One generated UI element inside a chat message: a type, props and children.",
       "importPath": "@mattbutlerengineering/rialto",
-      "props": [],
+      "props": [
+        {
+          "name": "id",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "type",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "props",
+          "type": "Record<string, unknown> | undefined",
+          "required": false
+        },
+        {
+          "name": "children",
+          "type": "string[] | undefined",
+          "required": false
+        }
+      ],
       "slots": []
     },
     {
@@ -1652,7 +1942,37 @@
       "name": "ChatSource",
       "description": "A venue record a reply cites, shown as a numbered `SourceChip`.",
       "importPath": "@mattbutlerengineering/rialto",
-      "props": [],
+      "props": [
+        {
+          "name": "id",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "label",
+          "type": "string",
+          "required": true,
+          "description": "Names the record, e.g. \"Reservation for Avery Chen\"."
+        },
+        {
+          "name": "href",
+          "type": "string | undefined",
+          "required": false,
+          "description": "Same-origin relative path or https URL; anything else renders a chip with no link."
+        },
+        {
+          "name": "kind",
+          "type": "string | undefined",
+          "required": false,
+          "description": "Optional record kind (e.g. \"reservation\", \"table\") for spatial workspace highlighting."
+        },
+        {
+          "name": "preview",
+          "type": "SourceChipPreview | undefined",
+          "required": false,
+          "description": "Optional structured metadata displayed inside `SourceChip`'s `HoverCard` preview."
+        }
+      ],
       "slots": []
     },
     {
@@ -1666,7 +1986,28 @@
       "name": "ChatStreamRequest",
       "description": "A streaming request issued by the chat hook.",
       "importPath": "@mattbutlerengineering/rialto",
-      "props": [],
+      "props": [
+        {
+          "name": "url",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "body",
+          "type": "unknown",
+          "required": true
+        },
+        {
+          "name": "headers",
+          "type": "Record<string, string> | undefined",
+          "required": false
+        },
+        {
+          "name": "signal",
+          "type": "AbortSignal | undefined",
+          "required": false
+        }
+      ],
       "slots": []
     },
     {
@@ -1774,7 +2115,25 @@
       "name": "ChoiceAnswer",
       "description": "What the person chose. `text` is the answer in words, ready to send as a chat turn.",
       "importPath": "@mattbutlerengineering/rialto",
-      "props": [],
+      "props": [
+        {
+          "name": "values",
+          "type": "string[]",
+          "required": true,
+          "description": "Values of the listed options chosen, in the order offered."
+        },
+        {
+          "name": "other",
+          "type": "string | undefined",
+          "required": false,
+          "description": "What they typed under Other, when they used it."
+        },
+        {
+          "name": "text",
+          "type": "string",
+          "required": true
+        }
+      ],
       "slots": []
     },
     {
@@ -1860,7 +2219,20 @@
       "name": "ChoiceOption",
       "description": "One listed answer the agent offers to a clarifying question.",
       "importPath": "@mattbutlerengineering/rialto",
-      "props": [],
+      "props": [
+        {
+          "name": "value",
+          "type": "string",
+          "required": true,
+          "description": "Stable id of the answer, returned in `ChoiceAnswer.values`."
+        },
+        {
+          "name": "label",
+          "type": "string",
+          "required": true,
+          "description": "What the person reads, and what is sent as their turn."
+        }
+      ],
       "slots": []
     },
     {
@@ -2116,14 +2488,71 @@
       "name": "ComboboxOption",
       "description": "A single selectable option. `value` is the stable identity, `label` is the\ndisplay text and type-ahead target, and `disabled` options are skipped.",
       "importPath": "@mattbutlerengineering/rialto",
-      "props": [],
+      "props": [
+        {
+          "name": "value",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "label",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "disabled",
+          "type": "boolean | undefined",
+          "required": false
+        }
+      ],
       "slots": []
     },
     {
       "name": "CommandItem",
       "description": "A single entry in the command palette's item list.\nItems with the same `group` value are visually grouped under a shared header.",
       "importPath": "@mattbutlerengineering/rialto",
-      "props": [],
+      "props": [
+        {
+          "name": "id",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "label",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "group",
+          "type": "string | undefined",
+          "required": false,
+          "description": "Optional group name — items sharing a group are shown under a header"
+        },
+        {
+          "name": "shortcut",
+          "type": "string[] | undefined",
+          "required": false,
+          "description": "Keyboard shortcut keys, e.g. [\"⌘\",\"K\"]"
+        },
+        {
+          "name": "icon",
+          "type": "ReactNode",
+          "required": false,
+          "description": "Icon element rendered before the label"
+        },
+        {
+          "name": "onSelect",
+          "type": "(() => void) | undefined",
+          "required": false,
+          "description": "Called when the item is selected"
+        },
+        {
+          "name": "alwaysShow",
+          "type": "boolean | undefined",
+          "required": false,
+          "description": "Always surface this item at top rank when a query is entered (e.g. parsed quick commands)."
+        }
+      ],
       "slots": []
     },
     {
@@ -2402,7 +2831,16 @@
       "name": "ContextMenuDividerDef",
       "description": "A visual separator between groups of context menu items.",
       "importPath": "@mattbutlerengineering/rialto",
-      "props": [],
+      "props": [
+        {
+          "name": "type",
+          "type": "\"divider\"",
+          "required": true,
+          "values": [
+            "divider"
+          ]
+        }
+      ],
       "slots": []
     },
     {
@@ -2416,14 +2854,74 @@
       "name": "ContextMenuItemDef",
       "description": "An actionable item entry within a context menu.\nSet `destructive` to visually flag dangerous actions like deletion.",
       "importPath": "@mattbutlerengineering/rialto",
-      "props": [],
+      "props": [
+        {
+          "name": "type",
+          "type": "\"item\" | undefined",
+          "required": false,
+          "values": [
+            "item"
+          ]
+        },
+        {
+          "name": "id",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "label",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "icon",
+          "type": "ReactNode",
+          "required": false
+        },
+        {
+          "name": "shortcut",
+          "type": "string | undefined",
+          "required": false,
+          "description": "Keyboard shortcut hint displayed on the right side of the item"
+        },
+        {
+          "name": "disabled",
+          "type": "boolean | undefined",
+          "required": false
+        },
+        {
+          "name": "destructive",
+          "type": "boolean | undefined",
+          "required": false,
+          "description": "Renders the item in a warning/error style to flag dangerous actions"
+        },
+        {
+          "name": "onSelect",
+          "type": "(() => void) | undefined",
+          "required": false
+        }
+      ],
       "slots": []
     },
     {
       "name": "ContextMenuLabelDef",
       "description": "A non-interactive section heading rendered above a group of context menu items.",
       "importPath": "@mattbutlerengineering/rialto",
-      "props": [],
+      "props": [
+        {
+          "name": "type",
+          "type": "\"label\"",
+          "required": true,
+          "values": [
+            "label"
+          ]
+        },
+        {
+          "name": "label",
+          "type": "string",
+          "required": true
+        }
+      ],
       "slots": []
     },
     {
@@ -2575,7 +3073,24 @@
       "name": "DataListItem",
       "description": "A single key-value entry rendered inside a `DataList`.",
       "importPath": "@mattbutlerengineering/rialto",
-      "props": [],
+      "props": [
+        {
+          "name": "id",
+          "type": "string | undefined",
+          "required": false,
+          "description": "Optional stable identifier used as the React list key when items reorder."
+        },
+        {
+          "name": "label",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "value",
+          "type": "ReactNode",
+          "required": true
+        }
+      ],
       "slots": []
     },
     {
@@ -3031,21 +3546,72 @@
       "name": "DateRangeValue",
       "description": "A selected date range as `yyyy-mm-dd` ISO strings. Either endpoint may be\n`null` while a range is being picked. Matches the ISO-string vocabulary\n`Calendar`/`DatePicker` use, per ADR-024\n(`docs/adr/ADR-024-date-value-vocabulary.md`).",
       "importPath": "@mattbutlerengineering/rialto",
-      "props": [],
+      "props": [
+        {
+          "name": "start",
+          "type": "string | null",
+          "required": true
+        },
+        {
+          "name": "end",
+          "type": "string | null",
+          "required": true
+        }
+      ],
       "slots": []
     },
     {
       "name": "DenialDescription",
       "description": "Host-provided copy and recovery actions for a refused tool call.",
       "importPath": "@mattbutlerengineering/rialto",
-      "props": [],
+      "props": [
+        {
+          "name": "message",
+          "type": "string | undefined",
+          "required": false
+        },
+        {
+          "name": "primaryAction",
+          "type": "DenialRecoveryAction | undefined",
+          "required": false
+        },
+        {
+          "name": "secondaryAction",
+          "type": "DenialRecoveryAction | undefined",
+          "required": false
+        },
+        {
+          "name": "allowHandoff",
+          "type": "boolean | undefined",
+          "required": false,
+          "description": "Offers a 1-tap handoff trigger when `onHandoff` and `handoffDraft` are wired."
+        }
+      ],
       "slots": []
     },
     {
       "name": "DenialRecoveryAction",
       "description": "An inline recovery action shown on a permission denial alert.",
       "importPath": "@mattbutlerengineering/rialto",
-      "props": [],
+      "props": [
+        {
+          "name": "label",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "target",
+          "type": "ChatNavigationTarget | undefined",
+          "required": false,
+          "description": "Navigates to a manual screen via `onNavigate`."
+        },
+        {
+          "name": "onClick",
+          "type": "(() => void) | undefined",
+          "required": false,
+          "description": "Runs a custom callback when clicked."
+        }
+      ],
       "slots": []
     },
     {
@@ -3293,7 +3859,23 @@
       "name": "DomainContextSchema",
       "description": "Describes one domain object to the assistant: name, purpose and fields.",
       "importPath": "@mattbutlerengineering/rialto",
-      "props": [],
+      "props": [
+        {
+          "name": "name",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "description",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "fields",
+          "type": "string",
+          "required": true
+        }
+      ],
       "slots": []
     },
     {
@@ -3734,7 +4316,18 @@
       "name": "FeedbackContextItem",
       "description": "A line of the \"We'll include\" list, e.g. `{ label: \"Page\", value: \"/timeline\" }`.",
       "importPath": "@mattbutlerengineering/rialto",
-      "props": [],
+      "props": [
+        {
+          "name": "label",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "value",
+          "type": "string",
+          "required": true
+        }
+      ],
       "slots": []
     },
     {
@@ -3800,7 +4393,28 @@
       "name": "FeedbackDraft",
       "description": "What the reporter typed. `email` is absent when the field was left blank.",
       "importPath": "@mattbutlerengineering/rialto",
-      "props": [],
+      "props": [
+        {
+          "name": "type",
+          "type": "FeedbackKind",
+          "required": true,
+          "values": [
+            "bug",
+            "idea",
+            "other"
+          ]
+        },
+        {
+          "name": "message",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "email",
+          "type": "string | undefined",
+          "required": false
+        }
+      ],
       "slots": []
     },
     {
@@ -3814,7 +4428,76 @@
       "name": "FieldDescriptor",
       "description": "Wire shape of one field of a proposal. Mirrors `FieldDescriptor` in",
       "importPath": "@mattbutlerengineering/rialto",
-      "props": [],
+      "props": [
+        {
+          "name": "field",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "kind",
+          "type": "\"number\" | \"boolean\" | \"table\" | \"text\" | \"date\" | \"time\" | \"select\" | \"longText\" | \"money\" | \"partySize\" | \"days\" | \"tags\"",
+          "required": true,
+          "values": [
+            "boolean",
+            "date",
+            "days",
+            "longText",
+            "money",
+            "number",
+            "partySize",
+            "select",
+            "table",
+            "tags",
+            "text",
+            "time"
+          ]
+        },
+        {
+          "name": "label",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "value",
+          "type": "unknown",
+          "required": false
+        },
+        {
+          "name": "previous",
+          "type": "unknown",
+          "required": false,
+          "description": "The value before this change. When present and different, a proposal shows before and after."
+        },
+        {
+          "name": "options",
+          "type": "{ value: string; label: string; }[] | undefined",
+          "required": false
+        },
+        {
+          "name": "error",
+          "type": "string | undefined",
+          "required": false
+        },
+        {
+          "name": "min",
+          "type": "number | undefined",
+          "required": false,
+          "description": "Inclusive lower bound for `number` and `partySize` fields. Forwarded to NumberInput."
+        },
+        {
+          "name": "max",
+          "type": "number | undefined",
+          "required": false,
+          "description": "Inclusive upper bound for `number` and `partySize` fields. Forwarded to NumberInput."
+        },
+        {
+          "name": "step",
+          "type": "number | undefined",
+          "required": false,
+          "description": "Stepper increment for `number` and `partySize` fields. Forwarded to NumberInput."
+        }
+      ],
       "slots": []
     },
     {
@@ -4151,14 +4834,36 @@
       "name": "FooterColumn",
       "description": "A titled column of links in the `Footer` component.",
       "importPath": "@mattbutlerengineering/rialto",
-      "props": [],
+      "props": [
+        {
+          "name": "title",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "links",
+          "type": "FooterLink[]",
+          "required": true
+        }
+      ],
       "slots": []
     },
     {
       "name": "FooterLink",
       "description": "One link in a `Footer` column or its bottom row: label and href.",
       "importPath": "@mattbutlerengineering/rialto",
-      "props": [],
+      "props": [
+        {
+          "name": "label",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "href",
+          "type": "string",
+          "required": true
+        }
+      ],
       "slots": []
     },
     {
@@ -4309,7 +5014,30 @@
       "name": "GuestCard",
       "description": "One guest in `GuestCards`. Contact details, notes and spend are not part of\nthe card and are never shown.",
       "importPath": "@mattbutlerengineering/rialto",
-      "props": [],
+      "props": [
+        {
+          "name": "name",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "visits",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "risk",
+          "type": "string",
+          "required": true,
+          "description": "Raw risk score (e.g. \"trusted\", \"RISKY\"). An unknown value shows as written, in neutral."
+        },
+        {
+          "name": "tags",
+          "type": "string[] | undefined",
+          "required": false,
+          "description": "The guest's tags. Empty or absent leaves the tags row out."
+        }
+      ],
       "slots": []
     },
     {
@@ -4372,7 +5100,78 @@
       "name": "HandoffDraft",
       "description": "The handoff the host offers: what the manager gets, plus how to name and reach them.",
       "importPath": "@mattbutlerengineering/rialto",
-      "props": [],
+      "props": [
+        {
+          "name": "manager",
+          "type": "string | undefined",
+          "required": false,
+          "description": "Who is waited on, e.g. \"Sam\". Defaults to \"a manager\"."
+        },
+        {
+          "name": "transcriptHref",
+          "type": "string | undefined",
+          "required": false,
+          "description": "Same-origin relative path or https URL to the transcript; anything else shows no link."
+        },
+        {
+          "name": "recipients",
+          "type": "readonly HandoffRecipient[] | undefined",
+          "required": false,
+          "description": "Optional teammate / shift queue choices (#12606)."
+        },
+        {
+          "name": "defaultRecipientId",
+          "type": "string | undefined",
+          "required": false,
+          "description": "Preselected recipient id when `recipients` is provided (#12606)."
+        },
+        {
+          "name": "editableNote",
+          "type": "boolean | undefined",
+          "required": false,
+          "description": "Shows an editable shift note field before confirming (#12606)."
+        },
+        {
+          "name": "reason",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "summary",
+          "type": "string",
+          "required": true,
+          "description": "AI summary, written by the host."
+        },
+        {
+          "name": "suggestedNextStep",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "recipientId",
+          "type": "string | undefined",
+          "required": false,
+          "description": "Chosen recipient id when a recipient list was offered (#12606)."
+        },
+        {
+          "name": "recipientLabel",
+          "type": "string | undefined",
+          "required": false,
+          "description": "Chosen recipient display label (#12606)."
+        },
+        {
+          "name": "note",
+          "type": "string | undefined",
+          "required": false,
+          "description": "Optional shift note entered by staff before confirming (#12606)."
+        },
+        {
+          "name": "pendingActions",
+          "type": "readonly string[] | undefined",
+          "required": false,
+          "description": "Pending actions attached to the handoff (#12606)."
+        }
+      ],
       "slots": []
     },
     {
@@ -4386,7 +5185,48 @@
       "name": "HandoffRequest",
       "description": "What a teammate/manager receives when staff hand a conversation off. Never holds transcript text.",
       "importPath": "@mattbutlerengineering/rialto",
-      "props": [],
+      "props": [
+        {
+          "name": "reason",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "summary",
+          "type": "string",
+          "required": true,
+          "description": "AI summary, written by the host."
+        },
+        {
+          "name": "suggestedNextStep",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "recipientId",
+          "type": "string | undefined",
+          "required": false,
+          "description": "Chosen recipient id when a recipient list was offered (#12606)."
+        },
+        {
+          "name": "recipientLabel",
+          "type": "string | undefined",
+          "required": false,
+          "description": "Chosen recipient display label (#12606)."
+        },
+        {
+          "name": "note",
+          "type": "string | undefined",
+          "required": false,
+          "description": "Optional shift note entered by staff before confirming (#12606)."
+        },
+        {
+          "name": "pendingActions",
+          "type": "readonly string[] | undefined",
+          "required": false,
+          "description": "Pending actions attached to the handoff (#12606)."
+        }
+      ],
       "slots": []
     },
     {
@@ -5131,14 +5971,47 @@
       "name": "LetterboardSegment",
       "description": "A run of characters that shares one colour.",
       "importPath": "@mattbutlerengineering/rialto",
-      "props": [],
+      "props": [
+        {
+          "name": "text",
+          "type": "string",
+          "required": true,
+          "description": "The characters of the run."
+        },
+        {
+          "name": "accent",
+          "type": "boolean | undefined",
+          "required": false,
+          "description": "Slot this run's pieces as accent (red) letters.",
+          "default": "false"
+        }
+      ],
       "slots": []
     },
     {
       "name": "LetterboardTile",
       "description": "One letter piece — or the bare ridge a space leaves behind.",
       "importPath": "@mattbutlerengineering/rialto",
-      "props": [],
+      "props": [
+        {
+          "name": "char",
+          "type": "string",
+          "required": true,
+          "description": "The upper-cased glyph moulded on the piece."
+        },
+        {
+          "name": "accent",
+          "type": "boolean",
+          "required": true,
+          "description": "True for an accent (red) piece."
+        },
+        {
+          "name": "empty",
+          "type": "boolean",
+          "required": true,
+          "description": "True when the character is whitespace: no piece, just ridge."
+        }
+      ],
       "slots": []
     },
     {
@@ -5216,7 +6089,23 @@
       "name": "ListboxOption",
       "description": "One option in a `Listbox`: a stored value, its label and a disabled flag.",
       "importPath": "@mattbutlerengineering/rialto",
-      "props": [],
+      "props": [
+        {
+          "name": "value",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "label",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "disabled",
+          "type": "boolean | undefined",
+          "required": false
+        }
+      ],
       "slots": []
     },
     {
@@ -5448,7 +6337,25 @@
       "name": "NavItem",
       "description": "A single navigation link or a parent that contains nested child links.\nItems with `children` render as dropdown triggers; leaf items render as plain links.",
       "importPath": "@mattbutlerengineering/rialto",
-      "props": [],
+      "props": [
+        {
+          "name": "label",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "href",
+          "type": "string | undefined",
+          "required": false,
+          "description": "URL for leaf-level links. Ignored when `children` is provided."
+        },
+        {
+          "name": "children",
+          "type": "NavItem[] | undefined",
+          "required": false,
+          "description": "Nested items displayed in a dropdown panel."
+        }
+      ],
       "slots": []
     },
     {
@@ -5515,7 +6422,46 @@
       "name": "NavbarLink",
       "description": "A navigation link inside the Navbar, optionally nested to create expandable sub-menus.\nLinks with `children` render a chevron toggle that reveals the nested level inline.",
       "importPath": "@mattbutlerengineering/rialto",
-      "props": [],
+      "props": [
+        {
+          "name": "id",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "label",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "icon",
+          "type": "ReactNode",
+          "required": false
+        },
+        {
+          "name": "href",
+          "type": "string | undefined",
+          "required": false
+        },
+        {
+          "name": "badge",
+          "type": "number | undefined",
+          "required": false,
+          "description": "Numeric badge shown to the right of the label (e.g., unread count)."
+        },
+        {
+          "name": "current",
+          "type": "boolean | undefined",
+          "required": false,
+          "description": "Marks this link as the current page (`aria-current=\"page\"`)."
+        },
+        {
+          "name": "children",
+          "type": "NavbarLink[] | undefined",
+          "required": false,
+          "description": "Nested links revealed by an inline expand toggle."
+        }
+      ],
       "slots": []
     },
     {
@@ -5647,7 +6593,35 @@
       "name": "NeonSignTone",
       "description": "Colour of the word and, on shapes that have one, of the frame tubes around it.",
       "importPath": "@mattbutlerengineering/rialto",
-      "props": [],
+      "props": [
+        {
+          "name": "word",
+          "type": "NeonTone",
+          "required": true,
+          "values": [
+            "blue",
+            "green",
+            "orange",
+            "pink",
+            "purple",
+            "red"
+          ]
+        },
+        {
+          "name": "frame",
+          "type": "NeonTone | undefined",
+          "required": false,
+          "description": "Frame, ring, stars, arrow and banner lead. Defaults to the shape's own frame tone.",
+          "values": [
+            "blue",
+            "green",
+            "orange",
+            "pink",
+            "purple",
+            "red"
+          ]
+        }
+      ],
       "slots": []
     },
     {
@@ -6245,14 +7219,46 @@
       "name": "PendingAction",
       "description": "A write the assistant proposed that waits for the user to confirm it.",
       "importPath": "@mattbutlerengineering/rialto",
-      "props": [],
+      "props": [
+        {
+          "name": "actionId",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "toolName",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "toolInput",
+          "type": "Record<string, unknown>",
+          "required": true
+        },
+        {
+          "name": "fields",
+          "type": "FieldDescriptor[] | undefined",
+          "required": false
+        }
+      ],
       "slots": []
     },
     {
       "name": "PermissionDenial",
       "description": "Describes a tool call refused by server-side authorization during a chat stream.",
       "importPath": "@mattbutlerengineering/rialto",
-      "props": [],
+      "props": [
+        {
+          "name": "toolName",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "reason",
+          "type": "string",
+          "required": true
+        }
+      ],
       "slots": []
     },
     {
@@ -6448,7 +7454,18 @@
       "name": "PlanStep",
       "description": "One step of a multi-step plan the agent proposes, worded for staff.",
       "importPath": "@mattbutlerengineering/rialto",
-      "props": [],
+      "props": [
+        {
+          "name": "id",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "label",
+          "type": "string",
+          "required": true
+        }
+      ],
       "slots": []
     },
     {
@@ -6731,7 +7748,22 @@
       "name": "ProposalImpact",
       "description": "Blast-radius callout shown above confirm controls on a ProposalCard.",
       "importPath": "@mattbutlerengineering/rialto",
-      "props": [],
+      "props": [
+        {
+          "name": "level",
+          "type": "\"internal\" | \"external\"",
+          "required": true,
+          "values": [
+            "external",
+            "internal"
+          ]
+        },
+        {
+          "name": "label",
+          "type": "string",
+          "required": true
+        }
+      ],
       "slots": []
     },
     {
@@ -6928,7 +7960,31 @@
       "name": "ReservationListRow",
       "description": "One booking row in a `ReservationList`: time, guest, party size and status.",
       "importPath": "@mattbutlerengineering/rialto",
-      "props": [],
+      "props": [
+        {
+          "name": "time",
+          "type": "string",
+          "required": true,
+          "description": "Display text, such as \"7:30 PM\"; a bare 24-hour \"19:30\" shows in the locale's clock."
+        },
+        {
+          "name": "guest",
+          "type": "string | undefined",
+          "required": false,
+          "description": "Guest name. Absent or blank shows the locale's Walk-in word."
+        },
+        {
+          "name": "partySize",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "status",
+          "type": "string",
+          "required": true,
+          "description": "Raw status value (e.g. \"CONFIRMED\", \"no-show\"). An unknown value shows as written, in neutral."
+        }
+      ],
       "slots": []
     },
     {
@@ -7097,7 +8153,29 @@
       "name": "Segment",
       "description": "Describes a single option within a `SegmentedControl`.",
       "importPath": "@mattbutlerengineering/rialto",
-      "props": [],
+      "props": [
+        {
+          "name": "id",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "label",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "ariaLabel",
+          "type": "string | undefined",
+          "required": false,
+          "description": "Accessible name for the segment, when `label` is shortened to fit and a\nscreen reader needs the full wording. Keep the visible `label` inside it\n(WCAG 2.5.3 Label in Name). Defaults to `label`."
+        },
+        {
+          "name": "disabled",
+          "type": "boolean | undefined",
+          "required": false
+        }
+      ],
       "slots": []
     },
     {
@@ -7300,7 +8378,30 @@
       "name": "SelectOption",
       "description": "Describes a single option inside a `Select` dropdown.",
       "importPath": "@mattbutlerengineering/rialto",
-      "props": [],
+      "props": [
+        {
+          "name": "value",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "label",
+          "type": "ReactNode",
+          "required": true,
+          "description": "What the option renders. A string, or any node (e.g. an endonym wrapped in\n`<span lang>`)."
+        },
+        {
+          "name": "textValue",
+          "type": "string | undefined",
+          "required": false,
+          "description": "Plain-text form of `label` used by type-ahead. Derived from `label` when it\nis a string; a node `label` with no `textValue` is skipped by type-ahead."
+        },
+        {
+          "name": "disabled",
+          "type": "boolean | undefined",
+          "required": false
+        }
+      ],
       "slots": []
     },
     {
@@ -7362,14 +8463,63 @@
       "name": "SidebarItem",
       "description": "A single navigation link inside the sidebar.\nRenders as an `<a>` when `href` is provided, otherwise as a `<button>`.",
       "importPath": "@mattbutlerengineering/rialto",
-      "props": [],
+      "props": [
+        {
+          "name": "id",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "label",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "icon",
+          "type": "ReactNode",
+          "required": false
+        },
+        {
+          "name": "href",
+          "type": "string | undefined",
+          "required": false
+        },
+        {
+          "name": "active",
+          "type": "boolean | undefined",
+          "required": false,
+          "description": "Marks the item as the current page -- renders with accent highlight."
+        },
+        {
+          "name": "disabled",
+          "type": "boolean | undefined",
+          "required": false
+        },
+        {
+          "name": "onClick",
+          "type": "(() => void) | undefined",
+          "required": false
+        }
+      ],
       "slots": []
     },
     {
       "name": "SidebarSection",
       "description": "A labelled group of sidebar items, rendered under an optional section heading.\nThe heading is hidden automatically when the sidebar is collapsed.",
       "importPath": "@mattbutlerengineering/rialto",
-      "props": [],
+      "props": [
+        {
+          "name": "label",
+          "type": "string | undefined",
+          "required": false,
+          "description": "Section heading. Hidden when the sidebar is collapsed."
+        },
+        {
+          "name": "items",
+          "type": "SidebarItem[]",
+          "required": true
+        }
+      ],
       "slots": []
     },
     {
@@ -7603,7 +8753,22 @@
       "name": "SortState",
       "description": "The active sort: which column `key`, and the `direction`. `null` means unsorted.",
       "importPath": "@mattbutlerengineering/rialto",
-      "props": [],
+      "props": [
+        {
+          "name": "key",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "direction",
+          "type": "SortDirection",
+          "required": true,
+          "values": [
+            "asc",
+            "desc"
+          ]
+        }
+      ],
       "slots": []
     },
     {
@@ -7665,21 +8830,64 @@
       "name": "SourceChipPreview",
       "description": "Structured preview metadata rendered inside `HoverCard` on hover or focus.",
       "importPath": "@mattbutlerengineering/rialto",
-      "props": [],
+      "props": [
+        {
+          "name": "title",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "subtitle",
+          "type": "string | undefined",
+          "required": false
+        },
+        {
+          "name": "badge",
+          "type": "string | undefined",
+          "required": false
+        },
+        {
+          "name": "details",
+          "type": "readonly SourceChipPreviewDetail[] | undefined",
+          "required": false
+        }
+      ],
       "slots": []
     },
     {
       "name": "SourceChipPreviewDetail",
       "description": "One labelled detail row inside a `SourceChip` preview card.",
       "importPath": "@mattbutlerengineering/rialto",
-      "props": [],
+      "props": [
+        {
+          "name": "label",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "value",
+          "type": "string",
+          "required": true
+        }
+      ],
       "slots": []
     },
     {
       "name": "SourceChipRecordRef",
       "description": "Identifies the live workspace record a citation points to.",
       "importPath": "@mattbutlerengineering/rialto",
-      "props": [],
+      "props": [
+        {
+          "name": "kind",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "id",
+          "type": "string",
+          "required": true
+        }
+      ],
       "slots": []
     },
     {
@@ -7901,7 +9109,32 @@
       "name": "Starter",
       "description": "One starter card: what it is called, and what it sends.",
       "importPath": "@mattbutlerengineering/rialto",
-      "props": [],
+      "props": [
+        {
+          "name": "label",
+          "type": "string",
+          "required": true,
+          "description": "Short name of the starter, shown on the card."
+        },
+        {
+          "name": "description",
+          "type": "string | undefined",
+          "required": false,
+          "description": "One line that says what asking will get."
+        },
+        {
+          "name": "icon",
+          "type": "ReactNode",
+          "required": false,
+          "description": "Decorative icon above the label; hidden from screen readers."
+        },
+        {
+          "name": "prompt",
+          "type": "string | undefined",
+          "required": false,
+          "description": "The text sent when the card is chosen. Defaults to `label`."
+        }
+      ],
       "slots": []
     },
     {
@@ -8049,7 +9282,24 @@
       "name": "StepItem",
       "description": "Describes a single step in a multi-step flow.",
       "importPath": "@mattbutlerengineering/rialto",
-      "props": [],
+      "props": [
+        {
+          "name": "label",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "description",
+          "type": "string | undefined",
+          "required": false
+        },
+        {
+          "name": "completed",
+          "type": "boolean | undefined",
+          "required": false,
+          "description": "Set `false` to show a step before `currentStep` as not complete (number, not check mark),\nfor flows where earlier steps can be stopped or skipped. Defaults to complete."
+        }
+      ],
       "slots": []
     },
     {
@@ -8146,7 +9396,29 @@
       "name": "Tab",
       "description": "Describes a single tab panel -- its trigger label, content, and optional disabled state.",
       "importPath": "@mattbutlerengineering/rialto",
-      "props": [],
+      "props": [
+        {
+          "name": "id",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "label",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "disabled",
+          "type": "boolean | undefined",
+          "required": false
+        },
+        {
+          "name": "content",
+          "type": "ReactNode",
+          "required": true,
+          "description": "The panel content rendered when this tab is active."
+        }
+      ],
       "slots": []
     },
     {
@@ -8708,21 +9980,117 @@
       "name": "TapeChartFormattedParts",
       "description": "Pre-formatted strings for one `TapeChart` bar, handed to its renderers.",
       "importPath": "@mattbutlerengineering/rialto",
-      "props": [],
+      "props": [
+        {
+          "name": "startLong",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "endLong",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "nights",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "priceTotal",
+          "type": "string | undefined",
+          "required": false
+        },
+        {
+          "name": "partySize",
+          "type": "string | undefined",
+          "required": false
+        },
+        {
+          "name": "statusLabel",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "roomName",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "overlapLabel",
+          "type": "string | undefined",
+          "required": false,
+          "description": "Label for the bar's overlap kind; undefined when the bar overlaps nothing."
+        }
+      ],
       "slots": []
     },
     {
       "name": "TapeChartLayout",
       "description": "The computed `TapeChart` layout: bars per room, lanes and daily counts.",
       "importPath": "@mattbutlerengineering/rialto",
-      "props": [],
+      "props": [
+        {
+          "name": "barsByRoom",
+          "type": "Map<string, TapeChartPositionedBar[]>",
+          "required": true,
+          "description": "Map roomId → list of positioned bars, ordered by startOffset then lane."
+        },
+        {
+          "name": "dayCount",
+          "type": "number",
+          "required": true,
+          "description": "Total visible days (endDate - startDate)."
+        },
+        {
+          "name": "laneCountByRoom",
+          "type": "Map<string, number>",
+          "required": true,
+          "description": "Lanes in each room (≥ 1); drives that row's height."
+        },
+        {
+          "name": "maxLanes",
+          "type": "number",
+          "required": true,
+          "description": "Highest lane count across all rooms. Informational — row height is per room."
+        },
+        {
+          "name": "dailyCounts",
+          "type": "{ date: string; arrivals: number; departures: number; inHouse: number; }[]",
+          "required": true,
+          "description": "Per-day counts for the stat pills: arrivals, departures, in-house (as of that date)."
+        }
+      ],
       "slots": []
     },
     {
       "name": "TapeChartMovePayload",
       "description": "Where a reservation was moved to: its id, new room and new dates.",
       "importPath": "@mattbutlerengineering/rialto",
-      "props": [],
+      "props": [
+        {
+          "name": "id",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "toRoomId",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "newStart",
+          "type": "string",
+          "required": true,
+          "description": "New inclusive check-in date."
+        },
+        {
+          "name": "newEnd",
+          "type": "string",
+          "required": true,
+          "description": "New exclusive check-out date."
+        }
+      ],
       "slots": []
     },
     {
@@ -8736,21 +10104,174 @@
       "name": "TapeChartPositionedBar",
       "description": "Positioned bar result from useTapeChartLayout.",
       "importPath": "@mattbutlerengineering/rialto",
-      "props": [],
+      "props": [
+        {
+          "name": "reservation",
+          "type": "TapeChartReservation",
+          "required": true
+        },
+        {
+          "name": "startOffset",
+          "type": "number",
+          "required": true,
+          "description": "Offset in days from startDate (non-negative after clipping)."
+        },
+        {
+          "name": "span",
+          "type": "number",
+          "required": true,
+          "description": "Span in days (always >= 1 after clipping)."
+        },
+        {
+          "name": "lane",
+          "type": "number",
+          "required": true,
+          "description": "Lane within the row, 0-indexed. Overlapping reservations get separate lanes."
+        },
+        {
+          "name": "clippedStart",
+          "type": "boolean",
+          "required": true,
+          "description": "Whether the reservation extends past the visible range on either end."
+        },
+        {
+          "name": "clippedEnd",
+          "type": "boolean",
+          "required": true
+        },
+        {
+          "name": "overlap",
+          "type": "TapeChartOverlapKind | undefined",
+          "required": false,
+          "description": "Worst overlap kind across every pair this bar belongs to; absent when it overlaps nothing.",
+          "values": [
+            "conflict",
+            "shared"
+          ]
+        }
+      ],
       "slots": []
     },
     {
       "name": "TapeChartReservation",
       "description": "One stay drawn on a `TapeChart`: guest, room, dates and status.",
       "importPath": "@mattbutlerengineering/rialto",
-      "props": [],
+      "props": [
+        {
+          "name": "id",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "roomId",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "start",
+          "type": "string",
+          "required": true,
+          "description": "ISO date (YYYY-MM-DD), inclusive — the check-in day."
+        },
+        {
+          "name": "end",
+          "type": "string",
+          "required": true,
+          "description": "ISO date (YYYY-MM-DD), EXCLUSIVE — the check-out day (hotel convention)."
+        },
+        {
+          "name": "status",
+          "type": "TapeChartStatus",
+          "required": true,
+          "values": [
+            "cancelled",
+            "checkedIn",
+            "checkedOut",
+            "confirmed",
+            "noShow",
+            "tentative"
+          ]
+        },
+        {
+          "name": "guestName",
+          "type": "string | undefined",
+          "required": false
+        },
+        {
+          "name": "partySize",
+          "type": "number | undefined",
+          "required": false
+        },
+        {
+          "name": "ratePerNight",
+          "type": "number | undefined",
+          "required": false,
+          "description": "Minor units (e.g. cents)."
+        },
+        {
+          "name": "currency",
+          "type": "string | undefined",
+          "required": false,
+          "description": "ISO 4217 currency code."
+        },
+        {
+          "name": "notes",
+          "type": "string | undefined",
+          "required": false
+        },
+        {
+          "name": "blockedReason",
+          "type": "string | undefined",
+          "required": false,
+          "description": "When the reservation represents a block (maintenance, OOO), this is the reason."
+        },
+        {
+          "name": "source",
+          "type": "string | undefined",
+          "required": false,
+          "description": "Free-form booking source label (e.g. \"Direct\", \"Booking.com\")."
+        }
+      ],
       "slots": []
     },
     {
       "name": "TapeChartRoom",
       "description": "One room row of a `TapeChart`: its id, name and housekeeping status.",
       "importPath": "@mattbutlerengineering/rialto",
-      "props": [],
+      "props": [
+        {
+          "name": "id",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "category",
+          "type": "string | undefined",
+          "required": false,
+          "description": "Used for grouping and secondary sort."
+        },
+        {
+          "name": "capacity",
+          "type": "number | undefined",
+          "required": false
+        },
+        {
+          "name": "status",
+          "type": "TapeChartRoomStatus | undefined",
+          "required": false,
+          "values": [
+            "dirty",
+            "occupied",
+            "outOfOrder",
+            "ready"
+          ]
+        }
+      ],
       "slots": []
     },
     {
@@ -9251,7 +10772,40 @@
       "name": "TimelineEvent",
       "description": "A single event entry within a `Timeline`, representing one step in a sequence.",
       "importPath": "@mattbutlerengineering/rialto",
-      "props": [],
+      "props": [
+        {
+          "name": "id",
+          "type": "string | undefined",
+          "required": false,
+          "description": "Optional stable identifier used as the React list key when events reorder."
+        },
+        {
+          "name": "title",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "description",
+          "type": "string | undefined",
+          "required": false
+        },
+        {
+          "name": "timestamp",
+          "type": "string | undefined",
+          "required": false
+        },
+        {
+          "name": "status",
+          "type": "\"error\" | \"completed\" | \"active\" | \"upcoming\" | undefined",
+          "required": false,
+          "values": [
+            "active",
+            "completed",
+            "error",
+            "upcoming"
+          ]
+        }
+      ],
       "slots": []
     },
     {
@@ -9537,7 +11091,33 @@
       "name": "TreeNode",
       "description": "A recursive node in a `Tree` hierarchy. Each node may contain nested `children` to form an expandable tree structure.",
       "importPath": "@mattbutlerengineering/rialto",
-      "props": [],
+      "props": [
+        {
+          "name": "id",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "label",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "children",
+          "type": "TreeNode[] | undefined",
+          "required": false
+        },
+        {
+          "name": "disabled",
+          "type": "boolean | undefined",
+          "required": false
+        },
+        {
+          "name": "icon",
+          "type": "ReactNode",
+          "required": false
+        }
+      ],
       "slots": []
     },
     {
@@ -9769,14 +11349,65 @@
       "name": "WizardSchema",
       "description": "Structural subset of a Zod (or any Standard-Schema-like) object schema.",
       "importPath": "@mattbutlerengineering/rialto",
-      "props": [],
+      "props": [
+        {
+          "name": "safeParse",
+          "type": "(values: WizardValues) => { success: true; } | { success: false; error: { issues: readonly { path: readonly PropertyKey[]; message: string; }[]; }; }",
+          "required": true
+        }
+      ],
       "slots": []
     },
     {
       "name": "WizardStep",
       "description": "One declarative step of a Wizard: an id, a title, the fields it owns, the\ncomponent that renders it, and optional `when`, `schema` or `validate` hooks.",
       "importPath": "@mattbutlerengineering/rialto",
-      "props": [],
+      "props": [
+        {
+          "name": "id",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "title",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "description",
+          "type": "string | undefined",
+          "required": false
+        },
+        {
+          "name": "fields",
+          "type": "readonly string[]",
+          "required": true,
+          "description": "Value names this step owns. They are discarded when the step is not reachable."
+        },
+        {
+          "name": "component",
+          "type": "ComponentType<WizardStepContext>",
+          "required": true
+        },
+        {
+          "name": "when",
+          "type": "((values: WizardValues) => boolean) | undefined",
+          "required": false,
+          "description": "Shown only while this returns true. Omit for an always-shown step."
+        },
+        {
+          "name": "schema",
+          "type": "WizardSchema | undefined",
+          "required": false,
+          "description": "Validates this step's own fields (a Zod object schema fits)."
+        },
+        {
+          "name": "validate",
+          "type": "((values: WizardValues) => WizardErrors) | undefined",
+          "required": false,
+          "description": "Hand-written alternative to `schema`. Return field errors, empty when valid."
+        }
+      ],
       "slots": []
     },
     {
