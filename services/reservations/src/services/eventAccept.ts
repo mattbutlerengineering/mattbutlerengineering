@@ -237,6 +237,9 @@ async function holdTables(token: string, now: Date): Promise<HoldOutcome> {
     const currency = proposal.venue.currencyCode.toLowerCase();
     // A proposal saved before may still carry one (#15104).
     const depositCents = depositIn(currency, proposal.depositCents);
+    if (depositCents !== proposal.depositCents) {
+      await tx.eventProposal.update({ where: { id: proposal.id }, data: { depositCents } });
+    }
     const cutoff = new Date(now.getTime() - HOLD_MS);
 
     if (proposal.eventId) {

@@ -565,6 +565,8 @@ describe("acceptProposal", () => {
     expect((await acceptProposal(TOKEN_A, m.deps, NOW)).kind).toBe("accepted");
     expect(m.createPaymentIntent).not.toHaveBeenCalled();
     expect(state.reservations[0]!.status).toBe("CONFIRMED");
+    // What was agreed is what the guest and the venue read from now on.
+    expect(state.proposals[0]!.depositCents).toBe(0);
   });
 
   it("an already accepted proposal replays as accepted, holding nothing more", async () => {

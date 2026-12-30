@@ -1,5 +1,5 @@
 import { UnrecoverableError } from "bullmq";
-import { depositIn, resolveGuestNoticeLocale } from "@mbe/types";
+import { resolveGuestNoticeLocale } from "@mbe/types";
 import type { Prisma } from "../generated/prisma/index.js";
 import type { BigTableEmailPayload, JOB_TYPES } from "../jobs/job-types.js";
 import {
@@ -143,11 +143,7 @@ async function compose({
       requestedDate: start?.date ?? details.requestedDate,
       startTime: start?.time ?? null,
       venueAddress: venueAddressLine(venue.settings),
-      deposit: money(
-        depositIn(venue.currencyCode, proposal.depositCents),
-        venue.currencyCode,
-        proposal.request.locale
-      ),
+      deposit: money(proposal.depositCents, venue.currencyCode, proposal.request.locale),
     });
   });
 }

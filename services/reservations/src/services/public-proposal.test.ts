@@ -105,6 +105,14 @@ describe("getProposalPublicView", () => {
     });
     const result = await getProposalPublicView(TOKEN, NOW);
     expect(result).toMatchObject({ kind: "ok", view: { depositCents: 0 } });
+
+    tx.eventProposal.findFirst.mockResolvedValue({
+      ...stored,
+      status: "ACCEPTED",
+      venue: { ...stored.venue, currencyCode: "KWD" },
+    });
+    const paid = await getProposalPublicView(TOKEN, NOW);
+    expect(paid).toMatchObject({ kind: "ok", view: { depositCents: 50_000 } });
   });
 
   it("looks the proposal up by the token hash, scoped to the resolved venue", async () => {
