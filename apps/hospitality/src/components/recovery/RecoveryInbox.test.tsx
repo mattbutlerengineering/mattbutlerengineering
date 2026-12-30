@@ -135,6 +135,18 @@ describe("RecoveryInbox", () => {
     expect(screen.queryByText("No cases need recovery")).not.toBeInTheDocument();
   });
 
+  it("still says so when a chosen filter meets a venue with no cases (#15056)", async () => {
+    const user = userEvent.setup();
+    const { queryClient } = renderInbox();
+    await screen.findByText("Waited 40 minutes for our table");
+    await user.click(screen.getByRole("radio", { name: "Closed" }));
+
+    api.list.mockResolvedValue([]);
+    await act(() => queryClient.refetchQueries());
+
+    expect(await screen.findByText("No cases need recovery")).toBeInTheDocument();
+  });
+
   it("shows no filters when there has never been a case", async () => {
     api.list.mockResolvedValue([]);
     renderInbox();

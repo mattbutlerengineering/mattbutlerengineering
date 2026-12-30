@@ -87,8 +87,8 @@ export function RecoveryInbox({ venueId }: { venueId: string }) {
   const errorDescription = error ? describeApiError(error, t) : null;
   const cases = (data ?? []).filter((c) => matchesFilter(c, filter));
   const anyCase = (data ?? []).length > 0;
-  // Nothing waits: said in full, unless staff asked for a narrower list.
-  const allDone = !(data ?? []).some(isActive) && filter === "all";
+  // Nothing waits: said in full, unless staff asked for a narrower list and there are cases to narrow.
+  const allDone = !anyCase || (filter === "all" && !(data ?? []).some(isActive));
   const selected = (data ?? []).find((c) => c.id === selectedId) ?? null;
 
   return (
