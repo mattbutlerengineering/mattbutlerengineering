@@ -156,7 +156,7 @@ export function CancelReservationDialog({
           </div>
         )}
 
-        {!quote && isFeeUnknown && (
+        {!quote && isFeeUnknown && !isEventTable && (
           <div className={`${styles.feeBanner} ${styles.feeBannerWarning}`}>
             <Text variant="caption">
               {t(
