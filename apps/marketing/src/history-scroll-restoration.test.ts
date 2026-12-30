@@ -141,6 +141,28 @@ describe("installHistoryScrollRestoration", () => {
     expect(scrollY).toBe(700);
   });
 
+  it("does not check the new route's height until a render has had a chance to land", async () => {
+    // A client-side popstate fires before React Router swaps the DOM: at the
+    // instant the handler runs, scrollHeight still belongs to the page being
+    // left. Checking synchronously can apply the stored offset to that stale,
+    // taller layout instead of the page this entry's offset was saved for.
+    setNavigationType("navigate");
+    sessionStorage.setItem(
+      HISTORY_SCROLL_STORAGE_KEY,
+      JSON.stringify({ [METRICS_SCROLL_KEY]: 700 })
+    );
+    uninstall = installHistoryScrollRestoration();
+    scrollTo.mockClear();
+    scrollY = 0;
+    setScrollHeight(5000);
+    window.dispatchEvent(new PopStateEvent("popstate"));
+    expect(scrollTo).not.toHaveBeenCalled();
+    await vi.waitFor(() => {
+      expect(scrollTo).toHaveBeenCalledWith({ top: 700, left: 0, behavior: "instant" });
+    });
+    expect(scrollY).toBe(700);
+  });
+
   /** A reload whose route fallback is still up, so the restore is pending. */
   function startPendingRestore(): () => Promise<void> {
     setNavigationType("reload");
