@@ -1278,6 +1278,7 @@
       "partySize": "Party Size",
       "table": "Table",
       "cancellation": "Cancellation",
+      "override": "Booked past a limit",
       "venueClosed": "Venue closed",
       "preferredSection": "Preferred Section",
       "status": "Status",
@@ -1667,6 +1668,8 @@
       "contact": "Contact",
       "occasionHistory": "Occasion History",
       "staffNotes": "Staff Notes",
+      "latestStaffNote": "Latest staff note, {{date}} ({{total}} in all)",
+      "staffNoteOn": "Staff note, {{date}}",
       "showAll": "Show All ({{count}})",
       "newNote": "New Staff Note",
       "notePlaceholder": "Type a note...",
@@ -5439,9 +5442,10 @@
       "DISMISSED": "Dismissed"
     },
     "filter": {
-      "all": "All",
+      "all": "Waiting",
       "open": "Open",
-      "drafted": "Drafted"
+      "drafted": "Drafted",
+      "closed": "Closed"
     },
     "empty": {
       "heading": "No cases need recovery",

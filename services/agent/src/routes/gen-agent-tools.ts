@@ -53,6 +53,7 @@ import {
   refusalOf,
   resolveTable,
   saveUnsure,
+  localDateIn,
   todayIn,
   unsureFailure,
   type ApiClient,
@@ -121,18 +122,6 @@ function withLocalTime<T extends object>(
 ): T | (T & { localTime: string }) {
   const localTime = localTimeIn((item as Record<string, unknown>)[field], timeZone);
   return localTime ? { ...item, localTime } : item;
-}
-
-/** The venue-local YYYY-MM-DD of an ISO time, or undefined when it or the zone can't be read. */
-function localDateIn(iso: unknown, timeZone: string | undefined): string | undefined {
-  if (typeof iso !== "string") return undefined;
-  const instant = new Date(iso);
-  if (Number.isNaN(instant.getTime())) return undefined;
-  try {
-    return todayIn(timeZone, instant);
-  } catch {
-    return undefined; // unknown time zone (RangeError)
-  }
 }
 
 /** The epoch ms of an item's `startTime`, or Infinity when unreadable so it sorts last. */
@@ -668,7 +657,11 @@ export function createAgentTools(
         log.info({ venueId }, "search_guests tool called");
         try {
           const result = await api.guests.search({ venueId, query });
-          return maybeStash("search_guests", { guests: result.data });
+          const guests = result.data.map((g) => ({
+            ...g,
+            lastVisit: localDateIn(g.lastVisit, timeZone) ?? null,
+          }));
+          return maybeStash("search_guests", { guests });
         } catch (err) {
           log.error({ ...failureLog(err), venueId }, "search_guests failed");
           return readFailure(err, "the guests");

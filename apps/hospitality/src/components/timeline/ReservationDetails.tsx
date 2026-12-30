@@ -19,6 +19,7 @@ import { canMarkNoShow, canSeat } from "../../utils/seating.js";
 import { StaffDepositSection } from "./StaffDepositSection.js";
 import { BookingWishes } from "./BookingWishes.js";
 import { CancellationDetails } from "./CancellationDetails.js";
+import { OverrideDetails } from "./OverrideDetails.js";
 import { SpecialRequestsTicket } from "./SpecialRequestsTicket.js";
 import { TimeUpgradeHistorySection } from "./TimeUpgradeHistorySection.js";
 import styles from "./ReservationDetails.module.css";
@@ -200,6 +201,8 @@ export function ReservationDetails({
       </div>
 
       <CancellationDetails reservation={reservation} />
+
+      <OverrideDetails reason={reservation.overrideReason} />
 
       <BookingWishes reservation={reservation} />
 

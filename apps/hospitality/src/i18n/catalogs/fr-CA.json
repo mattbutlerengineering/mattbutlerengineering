@@ -1318,6 +1318,7 @@
       "noShow": "Marquer comme absent",
       "occupied": "{{table}} est toujours occupée — libérez-la ou déplacez le groupe.",
       "cancellation": "Annulation",
+      "override": "Réservation hors limites",
       "venueClosed": "Établissement fermé",
       "preferredSection": "Section préférée"
     },
@@ -1706,6 +1707,8 @@
       "contact": "Coordonnées",
       "occasionHistory": "Historique des occasions",
       "staffNotes": "Notes du personnel",
+      "latestStaffNote": "Note du personnel la plus récente, {{date}} ({{total}} au total)",
+      "staffNoteOn": "Note du personnel, {{date}}",
       "showAll": "Tout afficher ({{count}})",
       "newNote": "Nouvelle note du personnel",
       "notePlaceholder": "Saisissez une note...",
@@ -5571,9 +5574,10 @@
       "DISMISSED": "Écarté"
     },
     "filter": {
-      "all": "Tous",
+      "all": "En attente",
       "open": "Ouverts",
-      "drafted": "Brouillons"
+      "drafted": "Brouillons",
+      "closed": "Fermés"
     },
     "empty": {
       "heading": "Aucun dossier à récupérer",

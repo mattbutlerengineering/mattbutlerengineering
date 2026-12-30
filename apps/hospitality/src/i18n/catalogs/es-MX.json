@@ -1318,6 +1318,7 @@
       "noShow": "Marcar inasistencia",
       "occupied": "{{table}} sigue ocupada: libérala o cambia de mesa al grupo.",
       "cancellation": "Cancelación",
+      "override": "Reservación fuera de los límites",
       "venueClosed": "Local cerrado",
       "preferredSection": "Sección preferida"
     },
@@ -1706,6 +1707,8 @@
       "contact": "Contacto",
       "occasionHistory": "Historial de ocasiones",
       "staffNotes": "Notas del personal",
+      "latestStaffNote": "Nota más reciente del personal, {{date}} ({{total}} en total)",
+      "staffNoteOn": "Nota del personal, {{date}}",
       "showAll": "Mostrar todas ({{count}})",
       "newNote": "Nueva nota del personal",
       "notePlaceholder": "Escribe una nota...",
@@ -5571,9 +5574,10 @@
       "DISMISSED": "Descartado"
     },
     "filter": {
-      "all": "Todos",
+      "all": "Pendientes",
       "open": "Abiertos",
-      "drafted": "Con borrador"
+      "drafted": "Con borrador",
+      "closed": "Cerrados"
     },
     "empty": {
       "heading": "Ningún caso necesita recuperación",
