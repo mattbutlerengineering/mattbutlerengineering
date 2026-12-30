@@ -215,6 +215,20 @@ describe("MenuEditor", () => {
     );
   });
 
+  it("does not move a section after its drag was cancelled", async () => {
+    renderEditor();
+
+    fireEvent.dragStart(await screen.findByRole("img", { name: "Drag Mains to reorder" }));
+    // Escape, or a release outside every section: the drag ends without a drop.
+    fireEvent.dragEnd(screen.getByRole("img", { name: "Drag Mains to reorder" }));
+
+    fireEvent.dragStart(screen.getByRole("img", { name: "Drag Bread to reorder" }));
+    fireEvent.drop(screen.getByText("Soup").closest("li") as HTMLElement);
+
+    await waitFor(() => expect(api.reorderItems).toHaveBeenCalled());
+    expect(api.reorderSections).not.toHaveBeenCalled();
+  });
+
   it("reorders sections with the move buttons", async () => {
     renderEditor();
 

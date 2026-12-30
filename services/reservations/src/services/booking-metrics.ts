@@ -4,6 +4,8 @@ import {
   type BookingSourceCounts,
   type JobQueueHealthMetrics,
 } from "@mbe/types";
+import { addDays } from "@mbe/availability";
+import { loadTimezone, venueDayStart } from "./current-service-day.js";
 import { prisma } from "./database.js";
 import { RESERVATION_EVENT_KINDS, type ReservationEventKind } from "./reservation-events.js";
 
@@ -83,38 +85,42 @@ async function getDailyBookingMetrics(
 ): Promise<DailyBookingMetrics> {
   const { date, venueId } = params;
   // `Reservation.date` is a @db.Date column (no time component), so exact
-  // equality on UTC midnight scopes to the whole day. Deposit transition
-  // columns are full DateTime, so those need a [dayStart, dayEnd) range.
-  const dayStart = new Date(`${date}T00:00:00.000Z`);
-  const dayEnd = new Date(dayStart.getTime() + 24 * 60 * 60 * 1000);
+  // equality on UTC midnight scopes to the whole day. Deposit and event columns
+  // are instants, so those need the venue's own [midnight, next midnight).
+  const serviceDate = new Date(`${date}T00:00:00.000Z`);
+  const timezone = await loadTimezone(venueId);
+  const range = {
+    gte: venueDayStart(date, timezone),
+    lt: venueDayStart(addDays(date, 1), timezone),
+  };
 
   const [reservationGroups, sourceGroups, held, applied, refunded, forfeited, eventGroups] =
     await Promise.all([
       prisma.reservation.groupBy({
         by: ["status"],
-        where: { venueId, date: dayStart },
+        where: { venueId, date: serviceDate },
         _count: true,
       }),
       prisma.reservation.groupBy({
         by: ["source"],
-        where: { venueId, date: dayStart, status: { not: "CANCELLED" } },
+        where: { venueId, date: serviceDate, status: { not: "CANCELLED" } },
         _count: true,
       }),
       prisma.deposit.count({
-        where: { reservation: { venueId }, heldAt: { gte: dayStart, lt: dayEnd } },
+        where: { reservation: { venueId }, heldAt: range },
       }),
       prisma.deposit.count({
-        where: { reservation: { venueId }, appliedAt: { gte: dayStart, lt: dayEnd } },
+        where: { reservation: { venueId }, appliedAt: range },
       }),
       prisma.deposit.count({
-        where: { reservation: { venueId }, refundedAt: { gte: dayStart, lt: dayEnd } },
+        where: { reservation: { venueId }, refundedAt: range },
       }),
       prisma.deposit.count({
-        where: { reservation: { venueId }, forfeitedAt: { gte: dayStart, lt: dayEnd } },
+        where: { reservation: { venueId }, forfeitedAt: range },
       }),
       prisma.reservationEvent.groupBy({
         by: ["kind"],
-        where: { venueId, createdAt: { gte: dayStart, lt: dayEnd } },
+        where: { venueId, createdAt: range },
         _count: true,
       }),
     ]);

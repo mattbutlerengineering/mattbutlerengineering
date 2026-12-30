@@ -369,6 +369,28 @@ function destructuringDefaults(component: ts.Symbol): Map<string, string> {
   return defaults;
 }
 
+/** Interfaces and object type aliases can be documented as field tables.
+ * Skip unions, primitives, enums, and value exports (components, consts). */
+function isDocumentableShape(symbol: ts.Symbol): boolean {
+  if (symbol.flags & ts.SymbolFlags.Interface) return true;
+  if (!(symbol.flags & ts.SymbolFlags.TypeAlias)) return false;
+  const decl = symbol.declarations?.[0];
+  if (!decl || !ts.isTypeAliasDeclaration(decl)) return false;
+  return ts.isTypeLiteralNode(decl.type);
+}
+
+/** Type-only data shapes the showcase and registry should list field-by-field.
+ * Hook contracts, locale dictionaries, and provider internals stay nameless
+ * stubs — dumping RialtoMessages or UseChatStreamReturn would swamp the
+ * registry without helping a PropsTable. */
+function shouldDocumentShapeFields(name: string, symbol: ts.Symbol): boolean {
+  if (!isDocumentableShape(symbol)) return false;
+  if (/^Use[A-Z]/.test(name)) return false;
+  return !/(Messages|Return|Options|Context|ContextValue|Environment|Preset|Locale|Strings|Labels)$/.test(
+    name
+  );
+}
+
 /** True if the prop's first declaration lives inside the rialto package `src`
  * root (providers, components, hooks, etc.) — i.e. it is rialto-authored
  * source. Returns false for HTMLAttributes bleed-through, whose declarations
@@ -549,13 +571,19 @@ function extractComponents(
     const slots: string[] = [];
     const initializerDefaults = destructuringDefaults(resolved);
 
-    if (propsSymbol) {
-      const propsResolved =
-        propsSymbol.flags & ts.SymbolFlags.Alias
-          ? checker.getAliasedSymbol(propsSymbol)
-          : propsSymbol;
+    // Prefer ComponentNameProps. Data-shape exports such as AccordionItem have
+    // no Props interface — document the exported interface/object type itself
+    // so showcase "<X> Type" tables are not empty.
+    const shapeSymbol = propsSymbol
+      ? propsSymbol.flags & ts.SymbolFlags.Alias
+        ? checker.getAliasedSymbol(propsSymbol)
+        : propsSymbol
+      : shouldDocumentShapeFields(name, resolved)
+        ? resolved
+        : undefined;
 
-      const propsType = checker.getDeclaredTypeOfSymbol(propsResolved);
+    if (shapeSymbol) {
+      const propsType = checker.getDeclaredTypeOfSymbol(shapeSymbol);
 
       for (const prop of propsType.getProperties()) {
         const propName = prop.getName();

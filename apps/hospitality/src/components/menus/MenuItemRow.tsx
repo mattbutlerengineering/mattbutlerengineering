@@ -24,7 +24,11 @@ interface MenuItemRowProps {
   /** Only what the edit changed, so a colleague's change to the rest stays. */
   onSave: (item: MenuItem, changes: Partial<ItemDraft>) => Promise<boolean>;
   onDelete: (item: MenuItem) => void;
-  handleProps: { draggable: true; onDragStart: (event: DragEvent) => void };
+  handleProps: {
+    draggable: true;
+    onDragStart: (event: DragEvent) => void;
+    onDragEnd: () => void;
+  };
   rowProps: { onDragOver: (event: DragEvent) => void; onDrop: (event: DragEvent) => void };
 }
 

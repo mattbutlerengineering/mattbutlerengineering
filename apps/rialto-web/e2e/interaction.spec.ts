@@ -599,3 +599,108 @@ test("combobox empty listbox stays a light surface in light mode", async ({ page
   expect(background).not.toBe("rgba(42, 39, 37, 0.9)");
   expect(colorAlpha(background)).toBeGreaterThan(0);
 });
+
+async function setShowcaseTheme(page: Page, theme: "light" | "dark") {
+  await page.emulateMedia({ colorScheme: theme, reducedMotion: "reduce" });
+  await page.addInitScript((nextTheme) => {
+    localStorage.setItem("mbe-theme-preference", nextTheme);
+    localStorage.setItem(
+      "rialto-cookie-consent",
+      JSON.stringify({
+        consented: true,
+        preferences: { essential: true, analytics: true, functional: true, marketing: true },
+      })
+    );
+  }, theme);
+}
+
+async function expectPopoverAbovePropsTable(page: Page, triggerName: string) {
+  await page.getByRole("button", { name: triggerName, exact: true }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toBeVisible();
+
+  const coverage = await dialog.evaluate((panel) => {
+    const table = document.querySelector("table");
+    const rect = panel.getBoundingClientRect();
+    let covered = 0;
+    let sampled = 0;
+    for (let y = rect.top + 4; y < rect.bottom - 4; y += 10) {
+      for (let x = rect.left + 4; x < rect.right - 4; x += 10) {
+        sampled += 1;
+        const hit = document.elementFromPoint(x, y);
+        if (!panel.contains(hit)) covered += 1;
+      }
+    }
+    return {
+      covered,
+      sampled,
+      tableTop: table?.getBoundingClientRect().top ?? null,
+      panelBottom: rect.bottom,
+    };
+  });
+
+  expect(coverage.sampled).toBeGreaterThan(0);
+  expect(
+    coverage.covered,
+    `Props table painted over the ${triggerName} popover (${coverage.covered}/${coverage.sampled} sample points)`
+  ).toBe(0);
+
+  if (triggerName === "Export Data") {
+    await dialog.getByRole("button", { name: "Export CSV" }).click();
+    await expect(dialog).toBeVisible();
+  } else {
+    await dialog.getByRole("textbox", { name: "Session name" }).click();
+    await expect(dialog.getByRole("textbox", { name: "Session name" })).toBeFocused();
+  }
+
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByRole("button", { name: triggerName, exact: true })).toBeFocused();
+}
+
+test("Popover page — panel stays above the Props table and keeps dismiss/focus in light and dark", async ({
+  page,
+}) => {
+  for (const theme of ["dark", "light"] as const) {
+    await setShowcaseTheme(page, theme);
+    await page.goto("components/popover");
+    await page.evaluate((nextTheme) => {
+      localStorage.setItem("mbe-theme-preference", nextTheme);
+    }, theme);
+    await page.reload();
+    await page.waitForLoadState("networkidle");
+    await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+
+    await expectPopoverAbovePropsTable(page, "Export Data");
+    await expectPopoverAbovePropsTable(page, "Quick Edit");
+
+    await page.getByRole("button", { name: "Export Data", exact: true }).click();
+    await expect(page.getByRole("dialog")).toBeVisible();
+    await page.locator("h1").click();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+  }
+});
+
+test("Shape Type tables list AccordionItem, CommandItem, and NavItem fields", async ({ page }) => {
+  const cases = [
+    ["components/accordion", "AccordionItem Type", ["id", "title", "content", "disabled"]],
+    [
+      "components/command-palette",
+      "CommandItem Type",
+      ["id", "label", "group", "shortcut", "icon", "onSelect", "alwaysShow"],
+    ],
+    ["components/navigation-menu", "NavItem Shape", ["label", "href", "children"]],
+  ] as const;
+
+  for (const [path, heading, fields] of cases) {
+    await page.goto(path);
+    await page.waitForLoadState("networkidle");
+    const section = page.getByRole("heading", { name: heading }).locator("xpath=ancestor::div[1]");
+    const table = section.locator("table");
+    await expect(table).toBeVisible();
+    await expect(table.getByText("No data")).toHaveCount(0);
+    for (const field of fields) {
+      await expect(table.getByRole("cell", { name: field, exact: true })).toBeVisible();
+    }
+  }
+});
