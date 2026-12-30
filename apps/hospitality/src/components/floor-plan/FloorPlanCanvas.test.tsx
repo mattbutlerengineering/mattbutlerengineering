@@ -71,7 +71,9 @@ vi.mock("./TableShape.js", () => ({
     onDragEnd,
     status,
     dimmed,
+    hideCovers,
   }: {
+    hideCovers?: boolean;
     dimmed?: boolean;
     table: Table;
     isSelected: boolean;
@@ -86,6 +88,7 @@ vi.mock("./TableShape.js", () => ({
     return (
       // eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions
       <div
+        data-hide-covers={String(hideCovers ?? false)}
         data-testid={`table-shape-${table.id}`}
         data-selected={isSelected}
         data-dragging={isDragging}
@@ -1245,5 +1248,54 @@ describe("FloorPlanCanvas seat drag", () => {
       });
       expect(notPrevented).toBe(true);
     });
+  });
+});
+
+describe("FloorPlanCanvas guest view (#15294)", () => {
+  const statuses = new Map<string, TableDisplayStatus>([["t1", "available"]]);
+  const oneTable = [makeTable("t1", "Window 1", { isActive: false })];
+
+  it("drops the zoom badge and the plan name", () => {
+    render(<FloorPlanCanvas {...defaultProps} tables={oneTable} readOnly guestView />);
+    expect(screen.queryByText(/^\d+%$/)).toBeNull();
+    expect(screen.queryByText(defaultProps.floorPlan.name)).toBeNull();
+  });
+
+  it("explains only open and not available, in guest words", () => {
+    render(
+      <FloorPlanCanvas
+        {...defaultProps}
+        tables={oneTable}
+        tableStatuses={statuses}
+        readOnly
+        guestView
+      />
+    );
+    const items = screen.getAllByRole("listitem").map((item) => item.textContent);
+    expect(items).toEqual(["Available", "Not available"]);
+  });
+
+  it("announces an unpickable table as not available", () => {
+    render(
+      <FloorPlanCanvas
+        {...defaultProps}
+        tables={oneTable}
+        tableStatuses={statuses}
+        readOnly
+        guestView
+      />
+    );
+    expect(screen.getByRole("button", { name: /T1.*Not available/ })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Inactive/ })).toBeNull();
+  });
+
+  it("hides the cover range from a guest", () => {
+    render(<FloorPlanCanvas {...defaultProps} tables={oneTable} readOnly guestView />);
+    expect(screen.getByTestId("table-shape-t1").dataset.hideCovers).toBe("true");
+  });
+
+  it("does not tell a guest how to move tables", () => {
+    render(<FloorPlanCanvas {...defaultProps} tables={oneTable} readOnly guestView />);
+    expect(screen.queryByText(/arrow keys to move/)).toBeNull();
   });
 });

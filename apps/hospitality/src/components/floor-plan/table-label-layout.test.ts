@@ -182,3 +182,19 @@ describe("tableLabelLayout", () => {
     expect(layout.width).toBeLessThanOrEqual(60);
   });
 });
+
+describe("tableLabelLayout without a cover range (#15294)", () => {
+  it("draws the number alone, with no blank second line", () => {
+    const layout = tableLabelLayout({
+      number: "Bar 4",
+      covers: "",
+      shape: "square",
+      capacity: 2,
+      width: 80,
+      height: 80,
+      rotation: 0,
+      stageScale: 1,
+    });
+    expect(layout.text).toBe("Bar 4");
+  });
+});

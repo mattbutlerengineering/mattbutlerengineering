@@ -2012,7 +2012,10 @@
       "previewMinimumSpend": "Dépense minimale : {{amount}}",
       "previewNoFee": "Incluse sans frais supplémentaires",
       "confirmTable": "Confirmer cette table",
-      "mapPricingLegend": "Sélectionnez une table sur le plan pour voir ses caractéristiques et ses tarifs."
+      "mapPricingLegend": "Sélectionnez une table sur le plan pour voir ses caractéristiques et ses tarifs.",
+      "mapAvailable": "Libre",
+      "mapUnavailable": "Non disponible",
+      "mapInstructions": "Choisissez une table libre pour voir ses détails."
     },
     "title": "Faire une réservation",
     "subtitle": {

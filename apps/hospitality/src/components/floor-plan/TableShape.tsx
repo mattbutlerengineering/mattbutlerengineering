@@ -98,6 +98,8 @@ export interface TableShapeProps {
   stageScale?: number;
   /** A seat drag is under way and this table cannot take the party: drawn faint. */
   dimmed?: boolean;
+  /** Leave the cover range off the label (a guest reads seats from the list). */
+  hideCovers?: boolean;
 }
 
 function TableShapeComponent({
@@ -111,6 +113,7 @@ function TableShapeComponent({
   status,
   stageScale = 1,
   dimmed = false,
+  hideCovers = false,
 }: TableShapeProps) {
   const dragShadowRef = useRef<Konva.Shape>(null);
   const furnitureRef = useRef<Konva.Group>(null);
@@ -255,7 +258,7 @@ function TableShapeComponent({
       </Group>
       <TableLabel
         number={table.tableNumber || table.name}
-        covers={`${table.minCovers}-${table.maxCovers ?? table.capacity}`}
+        covers={hideCovers ? "" : `${table.minCovers}-${table.maxCovers ?? table.capacity}`}
         shape={shape}
         capacity={table.capacity}
         tableWidth={width}
