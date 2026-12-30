@@ -617,6 +617,8 @@ model TimeWaitlistEntry {
   /// High-entropy token minted when an offer is made; used to open the claim link and create a hold.
   claimToken     String?            @unique @map("claim_token")
   offerExpiresAt DateTime?          @map("offer_expires_at")
+  /// The session that claimed the offer, as `Reservation.originSessionId` on the booking (#14922).
+  claimSessionId String?            @map("claim_session_id")
   createdAt      DateTime           @default(now()) @map("created_at")
   updatedAt      DateTime           @updatedAt @map("updated_at")
 

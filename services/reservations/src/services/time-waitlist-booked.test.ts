@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
 const db = vi.hoisted(() => ({
-  timeWaitlistEntry: { findMany: vi.fn() },
+  timeWaitlistEntry: { findMany: vi.fn(), update: vi.fn() },
   reservation: { findMany: vi.fn() },
   venue: { findUnique: vi.fn() },
 }));
@@ -32,7 +32,9 @@ describe("findAlreadyBooked", () => {
         },
       },
     });
-    db.timeWaitlistEntry.findMany.mockResolvedValue([{ guestPhone: "+14155550123" }]);
+    db.timeWaitlistEntry.findMany.mockResolvedValue([
+      { guestPhone: "+14155550123", claimSessionId: "session-1" },
+    ]);
     db.reservation.findMany.mockResolvedValue([{ guestPhone: "(415) 555-0123", guest: null }]);
   });
 
@@ -40,7 +42,7 @@ describe("findAlreadyBooked", () => {
     expect(await alreadyBooked()).toEqual(["same-guest"]);
     expect(db.timeWaitlistEntry.findMany).toHaveBeenCalledWith({
       where: { venueId: "v1", serviceDate: "2026-07-18", status: "CLAIMED" },
-      select: { guestPhone: true },
+      select: { guestPhone: true, claimSessionId: true },
     });
     // A booking that was cancelled puts the guest back in line for offers.
     expect(db.reservation.findMany).toHaveBeenCalledWith({
@@ -49,7 +51,7 @@ describe("findAlreadyBooked", () => {
         date: new Date("2026-07-18T00:00:00.000Z"),
         status: { notIn: ["CANCELLED", "NO_SHOW"] },
       },
-      select: { guestPhone: true, guest: { select: { phone: true } } },
+      select: { originSessionId: true, guestPhone: true, guest: { select: { phone: true } } },
     });
   });
 
@@ -58,6 +60,31 @@ describe("findAlreadyBooked", () => {
       { guestPhone: null, guest: { phone: "+14155550123" } },
     ]);
     expect(await alreadyBooked()).toEqual(["same-guest"]);
+  });
+
+  it("knows a booking with no phone by the session that claimed the offer", async () => {
+    db.reservation.findMany.mockResolvedValue([
+      { originSessionId: "session-1", guestPhone: null, guest: null },
+    ]);
+    expect(await alreadyBooked()).toEqual(["same-guest"]);
+  });
+
+  it("does not take two missing sessions for the same one", async () => {
+    db.timeWaitlistEntry.findMany.mockResolvedValue([
+      { guestPhone: "+14155550123", claimSessionId: null },
+    ]);
+    db.reservation.findMany.mockResolvedValue([
+      { originSessionId: null, guestPhone: null, guest: null },
+    ]);
+    expect(await alreadyBooked()).toEqual([]);
+  });
+
+  it("keeps the session on the claim", async () => {
+    db.timeWaitlistEntry.update.mockResolvedValue({ id: "tw-1", status: "CLAIMED" });
+    await store.markClaimed("tw-1", "token", "session-1");
+    expect(db.timeWaitlistEntry.update).toHaveBeenCalledWith(
+      expect.objectContaining({ data: { status: "CLAIMED", claimSessionId: "session-1" } })
+    );
   });
 
   it("keeps offering a guest who claimed a table and never booked it", async () => {

@@ -116,7 +116,11 @@ export interface TimeWaitlistStore {
    * Also from WAITING, while the token is still this offer's: a second tap, refused by the first
    * one's own hold, may have put the guest back in line before the first tap finished.
    */
-  markClaimed(id: string, claimToken: string): Promise<TimeWaitlistEntryRecord | null>;
+  markClaimed(
+    id: string,
+    claimToken: string,
+    sessionId: string
+  ): Promise<TimeWaitlistEntryRecord | null>;
   markExpired(id: string): Promise<TimeWaitlistEntryRecord | null>;
   markCancelled(
     id: string
@@ -246,7 +250,7 @@ export function createPrismaTimeWaitlistStore(): TimeWaitlistStore {
     async findAlreadyBooked(venueId, serviceDate, waiting) {
       const claimed = await prisma.timeWaitlistEntry.findMany({
         where: { venueId, serviceDate, status: "CLAIMED" },
-        select: { guestPhone: true },
+        select: { guestPhone: true, claimSessionId: true },
       });
       if (claimed.length === 0) return new Set();
 
@@ -257,17 +261,21 @@ export function createPrismaTimeWaitlistStore(): TimeWaitlistStore {
             date: new Date(serviceDate),
             status: { notIn: [...NOT_BOOKED_STATUSES] },
           },
-          select: { guestPhone: true, guest: { select: { phone: true } } },
+          select: { originSessionId: true, guestPhone: true, guest: { select: { phone: true } } },
         }),
         getPhoneCountry(prisma, venueId),
       ]);
       const phoneOf = (phone: string | null | undefined) => normalizeGuestPhone(phone, country);
-      const booked = new Set(bookings.map((b) => phoneOf(b.guestPhone ?? b.guest?.phone)));
-      const done = new Set(
-        claimed
-          .map((entry) => phoneOf(entry.guestPhone))
-          .filter((phone) => phone !== null && booked.has(phone))
-      );
+      // The booking form takes a phone or an email, so the claimed table's booking may have no phone.
+      const sessions = new Set(bookings.map((b) => b.originSessionId));
+      const bookedPhones = new Set(bookings.map((b) => phoneOf(b.guestPhone ?? b.guest?.phone)));
+      const done = new Set<string | null>();
+      for (const { guestPhone, claimSessionId } of claimed) {
+        const phone = phoneOf(guestPhone);
+        const hasBooked =
+          (claimSessionId !== null && sessions.has(claimSessionId)) || bookedPhones.has(phone);
+        if (phone !== null && hasBooked) done.add(phone);
+      }
       return new Set(waiting.filter((e) => done.has(phoneOf(e.guestPhone))).map((e) => e.id));
     },
     findActiveOfferedForSlot(venueId, serviceDate, requestedTime, now) {
@@ -319,11 +327,11 @@ export function createPrismaTimeWaitlistStore(): TimeWaitlistStore {
       });
       return result.count > 0;
     },
-    async markClaimed(id, claimToken) {
+    async markClaimed(id, claimToken, sessionId) {
       try {
         return await prisma.timeWaitlistEntry.update({
           where: { id, claimToken, status: { in: ["OFFERED", "WAITING"] } },
-          data: { status: "CLAIMED" },
+          data: { status: "CLAIMED", claimSessionId: sessionId },
         });
       } catch (err) {
         if (isRecordNotFound(err)) return null;
@@ -875,7 +883,7 @@ export function createTimeWaitlistService(deps: TimeWaitlistServiceDeps) {
 
     let claimed: TimeWaitlistEntryRecord | null;
     try {
-      claimed = await store.markClaimed(entry.id, claimToken);
+      claimed = await store.markClaimed(entry.id, claimToken, sessionId);
     } catch (err) {
       await rollbackHold("failed to release hold after time-waitlist claim error");
       throw err;

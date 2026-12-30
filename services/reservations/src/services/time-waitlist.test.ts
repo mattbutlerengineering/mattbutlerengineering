@@ -1454,7 +1454,7 @@ describe("createTimeWaitlistService (lifecycle, pipeline re-run, FIFO, expiry, c
     await service.processFreedTime(VENUE_ID, SERVICE_DATE, REQUESTED_TIME, NOW);
     const claimToken = rows[0]!.claimToken!;
 
-    vi.spyOn(store, "markClaimed").mockResolvedValueOnce(null);
+    const markClaimed = vi.spyOn(store, "markClaimed").mockResolvedValueOnce(null);
 
     const claim = await service.claimOffer(
       VENUE_ID,
@@ -1465,6 +1465,8 @@ describe("createTimeWaitlistService (lifecycle, pipeline re-run, FIFO, expiry, c
     expect(claim).toEqual({ ok: false, reason: "not_offered" });
     expect(createHold).toHaveBeenCalledTimes(1);
     expect(releaseHold).toHaveBeenCalledWith("hold-claimed-1", expect.any(String));
+    // The claim keeps the session its hold, and so its booking, belongs to (#14922).
+    expect(markClaimed.mock.calls[0]?.[2]).toBe(createHold.mock.calls[0]?.[1]);
   });
 
   it("releases the newly created hold and rethrows if markClaimed throws during claimOffer", async () => {
