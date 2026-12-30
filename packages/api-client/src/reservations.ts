@@ -187,20 +187,37 @@ export interface InviteRsvp {
 }
 
 export interface InviteData {
-  venue: { name: string; slug: string };
+  /** `address` is present once the venue has saved it. */
+  venue: { name: string; slug: string; address?: ManagedVenueAddress };
   /** Venue-local calendar date, YYYY-MM-DD. */
   date: string;
   /** Venue-local start time, HH:mm. */
   time: string;
+  /** How long the table is booked; absent from an older API. */
+  durationMinutes?: number;
   partySize: number;
   rsvps: InviteRsvp[];
   status: string;
 }
 
 const inviteDataSchema: z.ZodSchema<InviteData> = z.object({
-  venue: z.object({ name: z.string(), slug: z.string() }),
+  venue: z.object({
+    name: z.string(),
+    slug: z.string(),
+    address: z
+      .object({
+        line1: z.string(),
+        line2: z.string().optional(),
+        city: z.string(),
+        region: z.string(),
+        postalCode: z.string(),
+        country: z.string(),
+      })
+      .optional(),
+  }),
   date: z.string(),
   time: z.string(),
+  durationMinutes: z.number().optional(),
   partySize: z.number(),
   rsvps: z.array(z.object({ firstName: z.string(), status: z.enum(["IN", "OUT"]) })),
   status: z.string(),

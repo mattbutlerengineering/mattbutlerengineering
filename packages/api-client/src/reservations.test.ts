@@ -907,9 +907,20 @@ describe("ReservationsClient invites", () => {
   });
 
   const invite = {
-    venue: { name: "The Oak Table", slug: "the-oak-table" },
+    venue: {
+      name: "The Oak Table",
+      slug: "the-oak-table",
+      address: {
+        line1: "1 Market St",
+        city: "Portland",
+        region: "OR",
+        postalCode: "97201",
+        country: "US",
+      },
+    },
     date: "2026-06-15",
     time: "19:00",
+    durationMinutes: 90,
     partySize: 4,
     rsvps: [{ firstName: "Sam", status: "IN" }],
     status: "CONFIRMED",

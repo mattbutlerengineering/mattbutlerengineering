@@ -44,12 +44,17 @@ export const publicInviteRoutes: FastifyPluginAsync = async (fastify) => {
             createProblemDetails(410, "Invitation Ended", "This invitation is no longer available")
           );
       }
-      const { venue, date, time, partySize, rsvps, status } = result.view;
+      const { venue, date, time, durationMinutes, partySize, rsvps, status } = result.view;
       return reply.status(200).send({
         data: {
-          venue: { name: venue.name, slug: venue.slug },
+          venue: {
+            name: venue.name,
+            slug: venue.slug,
+            ...(venue.address ? { address: venue.address } : {}),
+          },
           date,
           time,
+          durationMinutes,
           partySize,
           rsvps: rsvps.map((r) => ({ firstName: r.firstName, status: r.status })),
           status,

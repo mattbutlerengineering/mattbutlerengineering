@@ -4,13 +4,19 @@ import { useParams, useSearchParams } from "react-router";
 import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
 import { Alert, Button, Card, EmptyState, Input, Stack, Text } from "@mattbutlerengineering/rialto";
-import { ApiClientError, type InviteData, type InviteRsvp } from "@mbe/api-client";
+import {
+  ApiClientError,
+  type InviteData,
+  type InviteRsvp,
+  type ManagedVenueAddress,
+} from "@mbe/api-client";
 import { usePublicApiClient } from "../hooks/usePublicApiClient.js";
 import { savedReplyFor, saveReply } from "../lib/invite-replies.js";
 import { useDocumentTitle } from "../hooks/useDocumentTitle.js";
 import { PageHeader } from "../components/PageHeader.js";
 import { WidgetLocaleScope, WidgetLocalePicker } from "../components/booking-widget/index.js";
 import { formatLocalTime, formatLongDateWithYear } from "../utils/format.js";
+import { buildDirectionsUrl } from "../utils/directions-url.js";
 import { buildReservationIcs, downloadIcsFile } from "../utils/ics.js";
 import { ErrorPage } from "../components/error-page/ErrorPage.js";
 import { isBusyError } from "../components/error-page/is-busy-error.js";
@@ -18,8 +24,8 @@ import styles from "./InvitePage.module.css";
 
 const API_BASE = import.meta.env.VITE_API_URL ?? "";
 
-/** The invite view carries no end time; the calendar entry assumes a two-hour sitting. */
-const ASSUMED_DURATION_MS = 2 * 60 * 60 * 1000;
+/** Used when an older API does not say how long the table is booked. */
+const ASSUMED_DURATION_MINUTES = 120;
 
 class InviteLoadError extends Error {
   constructor(public readonly type: "ended" | "notFound" | "busy" | "error") {
@@ -42,7 +48,8 @@ function prefersReducedMotion(): boolean {
  */
 function buildInviteIcs(invite: InviteData, t: TFunction): string {
   const start = new Date(`${invite.date}T${invite.time}:00Z`);
-  const end = new Date(start.getTime() + ASSUMED_DURATION_MS);
+  const minutes = invite.durationMinutes ?? ASSUMED_DURATION_MINUTES;
+  const end = new Date(start.getTime() + minutes * 60_000);
   const ics = buildReservationIcs(
     {
       id: `invite-${invite.venue.slug}-${invite.date}T${invite.time}`,
@@ -50,10 +57,16 @@ function buildInviteIcs(invite: InviteData, t: TFunction): string {
       endTime: end.toISOString(),
       partySize: invite.partySize,
     },
-    { name: invite.venue.name, ianaTimezone: "UTC" },
+    { name: invite.venue.name, ianaTimezone: "UTC", address: invite.venue.address },
     t
   );
   return ics.replace(/;TZID=UTC:/g, ":");
+}
+
+/** "1 Market St, Portland, OR 97201". */
+function addressLine(address: ManagedVenueAddress): string {
+  const { line1, line2, city, region, postalCode } = address;
+  return [line1, line2, city, `${region} ${postalCode}`].filter(Boolean).join(", ");
 }
 
 function EndedState({
@@ -237,6 +250,8 @@ function InvitePageContent() {
     );
   }
 
+  const { address } = data.venue;
+
   return (
     <main className={styles.page} data-ref={ref || undefined}>
       <Stack gap="lg" className={styles.column}>
@@ -262,6 +277,22 @@ function InvitePageContent() {
             <Text variant="body" color="secondary">
               {t("bookingWidget.guests", { count: data.partySize })}
             </Text>
+            {address && (
+              <>
+                <Text variant="body">{addressLine(address)}</Text>
+                <a
+                  className={styles.directions}
+                  href={buildDirectionsUrl(data.venue.name, address)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label={t("manageReservation.nightOf.directionsLabel", {
+                    venue: data.venue.name,
+                  })}
+                >
+                  {t("manageReservation.nightOf.directions")}
+                </a>
+              </>
+            )}
           </Stack>
         </Card>
 

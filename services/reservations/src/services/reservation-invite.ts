@@ -1,5 +1,6 @@
 import { createHash, randomBytes } from "node:crypto";
 import { prisma } from "./database.js";
+import { nightOfVenueFields, type VenueAddress } from "./night-of-venue.js";
 import { runWithVenueContext } from "./venue-context-store.js";
 
 /**
@@ -66,9 +67,11 @@ export async function revokeInvitesForReservation(input: {
 
 /** The only fields an invite link may reveal. Never the booker's identity, notes or ids. */
 export interface InvitePublicView {
-  venue: { name: string; slug: string };
+  venue: { name: string; slug: string; address?: VenueAddress };
   date: string;
   time: string;
+  /** How long the table is booked, for the friend's calendar entry. */
+  durationMinutes: number;
   partySize: number;
   rsvps: Array<{ firstName: string; status: string }>;
   status: string;
@@ -105,9 +108,10 @@ type LiveInvite =
       venueId: string;
       reservation: {
         startTime: Date;
+        endTime: Date;
         partySize: number;
         status: string;
-        venue: { name: string; slug: string; ianaTimezone: string };
+        venue: { name: string; slug: string; ianaTimezone: string; settings: unknown };
       };
     }
   | { kind: "gone" }
@@ -129,7 +133,7 @@ async function resolveLiveInvite(token: string, venueId: string, now: Date): Pro
       endTime: true,
       partySize: true,
       status: true,
-      venue: { select: { name: true, slug: true, ianaTimezone: true } },
+      venue: { select: { name: true, slug: true, ianaTimezone: true, settings: true } },
     },
   });
   if (!reservation?.venue) return { kind: "missing" };
@@ -177,12 +181,20 @@ export async function getInvitePublicView(
       orderBy: { createdAt: "asc" },
     });
     const { date, time } = localParts(reservation.startTime, reservation.venue.ianaTimezone);
+    const { address } = nightOfVenueFields(reservation.venue.settings);
     return {
       kind: "ok",
       view: {
-        venue: { name: reservation.venue.name, slug: reservation.venue.slug },
+        venue: {
+          name: reservation.venue.name,
+          slug: reservation.venue.slug,
+          ...(address ? { address } : {}),
+        },
         date,
         time,
+        durationMinutes: Math.round(
+          (reservation.endTime.getTime() - reservation.startTime.getTime()) / 60_000
+        ),
         partySize: reservation.partySize,
         rsvps: rsvps.map((r) => ({ firstName: r.firstName, status: r.status })),
         status: reservation.status,
