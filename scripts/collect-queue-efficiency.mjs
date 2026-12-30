@@ -2,8 +2,8 @@
  * Pure collector for queue-efficiency scorecard.
  *
  * Reconstructs a composite efficiency metric from GitHub PR history + ccusage
- * spend — no changes to the agent hot path. Works on day 1 with an instant
- * rolling-7-day-median baseline because weeks of PR history already exist.
+ * spend — no changes to the agent hot path. The baseline is the median of the
+ * daily scores already recorded in process-metrics.jsonl.
  *
  * Composite weights: first-pass-success 0.4 / cost 0.4 / time-to-merge 0.2
  *
@@ -175,44 +175,77 @@ function median(values) {
   return sorted.length % 2 === 0 ? (sorted[mid - 1] + sorted[mid]) / 2 : sorted[mid];
 }
 
-/** Fewest recorded days a baseline is taken from. */
-const BASELINE_MIN_DAYS = 7;
+/** How many recorded days a baseline is taken from. */
+const BASELINE_DAYS = { min: 7, max: 21 };
 
 /**
- * What a normal score looks like: the median of the daily readings recorded 7
- * to 28 days ago, before the current 7-day window (#15282).
- * Null until {@link BASELINE_MIN_DAYS} days exist.
+ * What a normal daily reading looks like on `today`: the median of the latest
+ * normal ones, leaving out the last 7 days, which the current window covers
+ * (#15282). A reading that was itself well below normal is not one of them, so
+ * a long slump cannot become the baseline and clear its own alert.
+ *
+ * @param {Array<{ date: string, value: number }>} readings - oldest first
+ * @param {string} today - `YYYY-MM-DD`
+ * @param {number} drop - how far below normal is a regression
+ * @returns {{ median: number, days: number }|null} null until enough days exist
+ */
+function normalReading(readings, today, drop) {
+  const normal = [];
+  const normalOn = (date) => {
+    const weekBefore = new Date(Date.parse(date) - 7 * 86_400_000).toISOString().slice(0, 10);
+    const recent = normal.filter((r) => r.date <= weekBefore).slice(-BASELINE_DAYS.max);
+    if (recent.length < BASELINE_DAYS.min) return null;
+    return {
+      median: Math.round(median(recent.map((r) => r.value)) * 1000) / 1000,
+      days: recent.length,
+    };
+  };
+  for (const reading of readings) {
+    const usual = normalOn(reading.date);
+    if (usual === null || reading.value >= usual.median - drop) normal.push(reading);
+  }
+  return normalOn(today);
+}
+
+/**
+ * The recorded days' normal composite and first-pass success.
  *
  * @param {Array<object>|null} rows - process-metrics rows
  * @param {Date} now
+ * @param {boolean} hasCost - whether the current composite includes a cost; one
+ *   that does is not comparable with one that does not
  */
-function queueBaseline(rows, now) {
-  const day = (daysAgo) => new Date(+now - daysAgo * 86_400_000).toISOString().slice(0, 10);
-  const readings = [
-    ...new Map(
-      (rows ?? [])
-        .filter(
-          (r) =>
-            r?.sensor === "queueEfficiency" &&
-            r.available === true &&
-            typeof r.composite === "number" &&
-            r.date >= day(28) &&
-            r.date <= day(7)
-        )
-        .map((r) => [r.date, r])
-    ).values(),
-  ];
-  if (readings.length < BASELINE_MIN_DAYS) return null;
-  const medianOf = (valueOf) => {
-    const mid = median(readings.map(valueOf).filter((v) => typeof v === "number"));
-    return mid === null ? null : Math.round(mid * 1000) / 1000;
-  };
+function queueBaseline(rows, now, hasCost) {
+  const byDate = new Map(
+    (rows ?? [])
+      .filter((r) => r?.sensor === "queueEfficiency" && r.available === true)
+      .map((r) => [r.date, r])
+  );
+  const days = [...byDate.values()].sort((a, b) => (a.date < b.date ? -1 : 1));
+  const today = now.toISOString().slice(0, 10);
+  const normal = (from, valueOf, drop) =>
+    normalReading(
+      from
+        .map((r) => ({ date: r.date, value: valueOf(r) }))
+        .filter((r) => typeof r.value === "number"),
+      today,
+      drop
+    );
+  const composite = normal(
+    days.filter((r) => (r.sub_metrics?.cost_per_issue_usd != null) === hasCost),
+    (r) => r.composite,
+    QUEUE_EFFICIENCY_COMPOSITE_DROP
+  );
+  const firstPass = normal(
+    days,
+    (r) => r.sub_metrics?.first_pass_success_rate,
+    QUEUE_EFFICIENCY_FPS_DROP
+  );
+  if (!composite && !firstPass) return null;
   return {
-    composite_median: medianOf((r) => r.composite),
-    days_sampled: readings.length,
-    fps_median: medianOf((r) => r.sub_metrics?.first_pass_success_rate),
-    ttm_median: medianOf((r) => r.sub_metrics?.median_time_to_merge_hours),
-    cost_per_issue_median: medianOf((r) => r.sub_metrics?.cost_per_issue_usd),
+    composite_median: composite?.median ?? null,
+    fps_median: firstPass?.median ?? null,
+    days_sampled: (composite ?? firstPass).days,
   };
 }
 
@@ -833,18 +866,18 @@ export function collectQueueEfficiency(
 
   let baseline;
   try {
-    baseline = queueBaseline(readHistory(), now);
+    baseline = queueBaseline(readHistory(), now, currentMetrics.cost_per_issue_usd != null);
   } catch {
     baseline = null;
   }
   // The same floors as the comparison with the previous report (#5746, #7023).
-  const comparable =
-    currentMetrics.issues_merged >= QUEUE_EFFICIENCY_MIN_SAMPLE_SIZE &&
-    (currentMetrics.cost_per_issue_usd == null ||
-      currentMetrics.cost_coverage_n >= QUEUE_EFFICIENCY_MIN_SAMPLE_SIZE);
+  const enoughMerges = currentMetrics.issues_merged >= QUEUE_EFFICIENCY_MIN_SAMPLE_SIZE;
+  const enoughCosts =
+    currentMetrics.cost_per_issue_usd == null ||
+    currentMetrics.cost_coverage_n >= QUEUE_EFFICIENCY_MIN_SAMPLE_SIZE;
 
   const regressions = [];
-  if (comparable && baseline != null) {
+  if (enoughMerges && enoughCosts && baseline?.composite_median != null) {
     const delta = compositeScore - baseline.composite_median;
     if (delta < -QUEUE_EFFICIENCY_COMPOSITE_DROP) {
       regressions.push({
@@ -857,7 +890,7 @@ export function collectQueueEfficiency(
       });
     }
   }
-  if (comparable && baseline?.fps_median != null) {
+  if (enoughMerges && baseline?.fps_median != null) {
     const fpsDelta = currentMetrics.first_pass_success_rate - baseline.fps_median;
     if (fpsDelta < -QUEUE_EFFICIENCY_FPS_DROP) {
       regressions.push({

@@ -1398,8 +1398,8 @@ export const SENSORS = [
     },
     format: (data, name) => {
       const baselineStr =
-        data.baseline != null
-          ? ` (baseline ${data.baseline.composite_median?.toFixed(3)}, ${data.baseline.days_sampled}d)`
+        data.baseline?.composite_median != null
+          ? ` (baseline ${data.baseline.composite_median.toFixed(3)}, ${data.baseline.days_sampled}d)`
           : " (no baseline yet)";
       const sub = data.sub_metrics;
       const costStr =

@@ -7,13 +7,11 @@ export interface QueueEfficiencyTierStats {
   readonly avg_ttm_hours: number;
 }
 
-/** Rolling 3-week baseline for the composite score — null until enough history exists. */
+/** The recorded daily scores' normal level — null until enough history exists. */
 export interface QueueEfficiencyBaseline {
   readonly composite_median: number | null;
   readonly days_sampled: number;
   readonly fps_median: number | null;
-  readonly ttm_median: number | null;
-  readonly cost_per_issue_median: number | null;
 }
 
 /**
@@ -388,12 +386,14 @@ function formatRegressionDetail(regression: unknown): string | null {
   const r = asRecord(regression);
   const current = readNumber(r.current);
   const previous = readNumber(r.previous);
+  const baseline = readNumber(r.baseline);
   const delta = readNumber(r.delta);
   const severity = readString(r.severity);
   const plain = (value: number) => (value < 0 ? signed(value) : formatRegressionNumber(value));
   const parts = [
     current == null ? null : `now ${plain(current)}`,
     previous == null ? null : `was ${plain(previous)}`,
+    baseline == null ? null : `normally ${plain(baseline)}`,
     delta == null ? null : `change ${signed(delta)}`,
     severity == null ? null : `${severity} severity`,
   ].filter((part) => part != null);

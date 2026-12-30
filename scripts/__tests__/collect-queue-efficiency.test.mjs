@@ -279,30 +279,54 @@ describe("collectQueueEfficiency", () => {
     }));
     const NOW = new Date("2026-12-30T12:00:00Z");
     /** 25 merges two days ago, of which `reworked` needed a second commit. */
-    const collect = (rows, reworked = 0, count = 25) =>
+    const collect = (rows, reworked = 0, { count = 25, now = NOW, telemetry = [] } = {}) =>
       collectQueueEfficiency(
         () =>
           Array.from({ length: count }, (_, i) =>
             makePr({
               number: i + 1,
               commitCount: i < reworked ? 4 : 1,
-              createdAt: "2026-12-28T10:00:00Z",
-              mergedAt: "2026-12-28T10:12:00Z",
+              createdAt: new Date(+now - 2.01 * 86_400_000).toISOString(),
+              mergedAt: new Date(+now - 2 * 86_400_000).toISOString(),
             })
           ),
         NO_CCUSAGE,
-        NOW,
-        () => [],
+        now,
+        () => telemetry,
         () => rows
       );
 
-    it("is the median of the readings from 7 to 28 days ago", () => {
-      const tooOld = { ...DECEMBER[0], date: "2026-12-01", composite: 0 };
-      const tooNew = { ...DECEMBER[0], date: "2026-12-24", composite: 0 };
-      const { baseline } = collect([tooOld, ...DECEMBER, tooNew]);
-      expect(baseline).toMatchObject({ days_sampled: 22, cost_per_issue_median: null });
-      expect(baseline.composite_median).toBe(0.902);
-      expect(baseline.fps_median).toBe(0.853);
+    it("is the median of the latest 21 readings that are at least a week old", () => {
+      const rising = DECEMBER.map((r, i) => ({ ...r, composite: 0.9 + i / 1000 }));
+      const tooNew = { ...DECEMBER[0], date: "2026-12-24", composite: 0.99 };
+      expect(collect([...rising, tooNew]).baseline).toMatchObject({
+        composite_median: 0.911,
+        days_sampled: 21,
+      });
+    });
+
+    it("keeps reporting a long slump, and stops once the score recovers", () => {
+      const slump = Array.from({ length: 60 }, (_, i) => ({
+        ...DECEMBER[0],
+        date: new Date(Date.UTC(2026, 11, 24 + i)).toISOString().slice(0, 10),
+        composite: 0.76,
+        sub_metrics: { ...DECEMBER[0].sub_metrics, first_pass_success_rate: 0.64 },
+      }));
+      const later = new Date("2027-02-22T12:00:00Z");
+      const low = collect([...DECEMBER, ...slump], 10, { now: later });
+      expect(low.regressions.map((r) => r.metric)).toContain("composite");
+      expect(collect([...DECEMBER, ...slump], 3, { now: later }).regressions).toEqual([]);
+    });
+
+    // A few reconciled costs move the composite with no real change (#7023).
+    it("judges first-pass success alone when the costs are not comparable", () => {
+      const costs = (n) =>
+        Array.from({ length: n }, (_, i) => ({ pr_number: i + 1, cost_usd: 13 }));
+      const metrics = (n) =>
+        collect(DECEMBER, 10, { telemetry: costs(n) }).regressions.map((r) => r.metric);
+      expect(metrics(9)).toEqual(["first_pass_success_rate"]);
+      // Enough costs now, but the recorded days had none.
+      expect(metrics(20)).toEqual(["first_pass_success_rate"]);
     });
 
     it("is null until a week of readings exists, counting a day once", () => {
@@ -323,7 +347,7 @@ describe("collectQueueEfficiency", () => {
     });
 
     it("does not judge a week with too few merges", () => {
-      expect(collect(DECEMBER, 10, 14).regressions).toEqual([]);
+      expect(collect(DECEMBER, 10, { count: 14 }).regressions).toEqual([]);
     });
 
     it("still reports the drop from a carried-over reading", () => {
