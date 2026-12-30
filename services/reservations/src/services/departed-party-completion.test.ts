@@ -42,6 +42,23 @@ vi.mock("./in-venue-transaction.js", () => ({
           where.id.in.filter((id) => db.statuses[id] === where.status).map((id) => ({ id })),
       },
       tableEvent: {
+        findMany: async ({
+          where,
+        }: {
+          where: {
+            tableId?: { in: string[] };
+            reservationId?: string;
+            toStatus: string;
+            createdAt?: { gt: Date };
+          };
+        }) =>
+          (db.events as FakeEvent[]).filter(
+            (e) =>
+              e.toStatus === where.toStatus &&
+              (!where.tableId || where.tableId.in.includes(e.tableId)) &&
+              (!where.reservationId || e.reservationId === where.reservationId) &&
+              (!where.createdAt || e.createdAt > where.createdAt.gt)
+          ),
         findFirst: async ({
           where,
         }: {
@@ -333,6 +350,18 @@ describe("partyJustLeft (#14683)", () => {
 
   it("is true just after its table was cleared", async () => {
     db.events.push(cleared(2));
+    expect(await ask()).toBe(true);
+  });
+
+  it("is true when any of its joined tables was just cleared", async () => {
+    db.events = [
+      sat("t1", "res-1"),
+      sat("t2", "res-1"),
+      { ...cleared(7), tableId: "t2" },
+      cleared(1),
+    ];
+    expect(await ask()).toBe(true);
+    db.events.reverse();
     expect(await ask()).toBe(true);
   });
 

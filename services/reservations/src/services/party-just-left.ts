@@ -15,23 +15,24 @@ export async function partyJustLeft(
 ): Promise<boolean> {
   if (!venueId) return false;
   return inVenueTransaction(prisma, venueId, async (tx) => {
-    const sitting = await tx.tableEvent.findFirst({
+    const sittings = await tx.tableEvent.findMany({
       where: { venueId, reservationId: id, toStatus: "OCCUPIED" },
-      orderBy: { createdAt: "desc" },
       select: { tableId: true, createdAt: true },
     });
-    if (!sitting) return false;
-    const cleared = await tx.tableEvent.findFirst({
+    if (sittings.length === 0) return false;
+    const clears = await tx.tableEvent.findMany({
       where: {
         venueId,
-        tableId: sitting.tableId,
+        tableId: { in: [...new Set(sittings.map((s) => s.tableId))] },
         toStatus: "DIRTY",
-        createdAt: {
-          gt: new Date(Math.max(sitting.createdAt.getTime(), now.getTime() - UNDO_WINDOW_MS)),
-        },
+        createdAt: { gt: new Date(now.getTime() - UNDO_WINDOW_MS) },
       },
-      select: { id: true },
+      select: { tableId: true, createdAt: true },
     });
-    return cleared !== null;
+    // Not when it sat down there again after the clear.
+    return clears.some((clear) => {
+      const here = sittings.filter((s) => s.tableId === clear.tableId);
+      return here.every((s) => s.createdAt < clear.createdAt);
+    });
   });
 }
