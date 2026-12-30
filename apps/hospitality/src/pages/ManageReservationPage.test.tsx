@@ -1147,6 +1147,15 @@ describe("ManageReservationPage change booking", () => {
     expect(screen.queryByRole("button", { name: enUS.manageReservation.cancel })).toBeNull();
   });
 
+  it("offers a new booking on a cancelled one (#15328)", async () => {
+    mockPayload({ status: "CANCELLED" });
+    renderPage();
+    expect(
+      await screen.findByRole("link", { name: enUS.manageReservation.bookAgain })
+    ).toHaveAttribute("href", expect.stringContaining("book/the-oak-table"));
+    expect(screen.queryByText(enUS.manageReservation.over)).toBeNull();
+  });
+
   it("keeps change and cancel while a late guest's table is still booked", async () => {
     mockPayload({ status: "CONFIRMED", startTime: hoursFromNow(-0.5), endTime: hoursFromNow(1.5) });
     renderPage();
