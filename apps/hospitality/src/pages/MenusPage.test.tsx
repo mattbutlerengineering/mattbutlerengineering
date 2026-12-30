@@ -39,7 +39,7 @@ const menu = (id: string, name: string, slug: string, status: string) => ({
 
 function renderAt(path: string) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  return render(
+  const view = render(
     <QueryClientProvider client={queryClient}>
       <MemoryRouter initialEntries={[path]}>
         <Routes>
@@ -49,6 +49,7 @@ function renderAt(path: string) {
       </MemoryRouter>
     </QueryClientProvider>
   );
+  return { ...view, queryClient };
 }
 
 describe("MenusPage", () => {
@@ -161,10 +162,9 @@ describe("MenusPage", () => {
     renderAt("/menus/m1");
 
     expect(await screen.findByRole("heading", { level: 1, name: "Dinner" })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "View as a guest" })).toHaveAttribute(
-      "href",
-      expect.stringMatching(/\/menu\/oak-table\/dinner$/)
-    );
+    expect(
+      screen.getByRole("link", { name: "View as a guest (opens in a new tab)" })
+    ).toHaveAttribute("href", expect.stringMatching(/\/menu\/oak-table\/dinner$/));
     const dishes = screen.getByRole("heading", { name: "Sections" });
     expect(dishes.compareDocumentPosition(screen.getByLabelText("URL slug"))).toBe(
       Node.DOCUMENT_POSITION_FOLLOWING
@@ -176,7 +176,32 @@ describe("MenusPage", () => {
     renderAt("/menus/m2");
 
     expect(await screen.findByRole("heading", { level: 1, name: "Brunch" })).toBeInTheDocument();
-    expect(screen.queryByRole("link", { name: "View as a guest" })).toBeNull();
+    expect(screen.getAllByText("Draft").length).toBeGreaterThan(1); // the header's, and the form's
+    expect(screen.queryByRole("link", { name: /View as a guest/ })).toBeNull();
+  });
+
+  it("drops the name, status and guest link of a menu that was deleted meanwhile", async () => {
+    vi.mocked(useVenue).mockReturnValue({
+      selectedVenueId: "v1",
+      selectedVenue: {
+        id: "v1",
+        slug: "oak-table",
+        ianaTimezone: "America/Toronto",
+        currencyCode: "CAD",
+      },
+    } as ReturnType<typeof useVenue>);
+    api.getById.mockResolvedValueOnce({
+      ...menu("m1", "Dinner", "dinner", "ACTIVE"),
+      sections: [],
+    });
+    const { queryClient } = renderAt("/menus/m1");
+    await screen.findByRole("heading", { level: 1, name: "Dinner" });
+
+    api.getById.mockRejectedValue(Object.assign(new Error("gone"), { statusCode: 404 }));
+    await act(() => queryClient.refetchQueries());
+
+    expect(await screen.findByRole("heading", { level: 1, name: "Menus" })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /View as a guest/ })).toBeNull();
   });
 
   it("passes axe on the list", async () => {

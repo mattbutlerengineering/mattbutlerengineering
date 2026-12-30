@@ -415,7 +415,9 @@ describe("MenuEditor", () => {
     const details = within(await screen.findByRole("form", { name: "Menu details" }));
     await user.type(details.getByLabelText("Name"), " and drinks");
     await user.click(screen.getByRole("button", { name: "Save changes" }));
-    await screen.findByRole("alert");
+    // Beside Save: the top of the editor is off screen from here.
+    expect(await details.findByRole("alert")).toBeInTheDocument();
+    expect(screen.getAllByRole("alert")).toHaveLength(1);
     await user.click(screen.getByRole("button", { name: "Save changes" }));
     expect(api.update).toHaveBeenCalledTimes(2);
     expect(api.update).toHaveBeenLastCalledWith("v1", "m1", { name: "Dinner and drinks" });

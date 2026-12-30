@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import type { MenuItem, MenuSection, MenuStatus } from "@mbe/types";
 import { ApiClientError } from "@mbe/api-client";
@@ -40,6 +40,8 @@ import styles from "./MenuEditor.module.css";
 export const SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
 interface Failure {
+  /** Where the failed save was made, so the message shows next to it. */
+  at: "details" | "sections";
   title: string;
   detail: string;
   raw?: string;
@@ -89,7 +91,11 @@ export function MenuEditor({
   );
 
   /** Runs a mutation and surfaces its failure in the banner instead of throwing into React. */
-  async function run(action: () => Promise<unknown>, onDone?: () => void): Promise<boolean> {
+  async function run(
+    action: () => Promise<unknown>,
+    onDone?: () => void,
+    at: Failure["at"] = "sections"
+  ): Promise<boolean> {
     setFailure(null);
     try {
       await action();
@@ -99,6 +105,7 @@ export function MenuEditor({
       const description = describeApiError(err);
       const slugTaken = err instanceof ApiClientError && err.problemDetails.status === 409;
       setFailure({
+        at,
         title: t("menus.saveFailed"),
         detail: slugTaken ? t("menus.form.slugTaken") : description.detail,
         raw: description.raw,
@@ -167,6 +174,10 @@ export function MenuEditor({
     return moveId(ids, id, to);
   };
 
+  const failureBanner = failure && (
+    <ErrorRetryBanner title={failure.title} error={failure.detail} details={failure.raw} />
+  );
+
   return (
     <div className={styles.editor}>
       <div role="status" aria-live="polite" aria-atomic="true" className={styles.srOnly}>
@@ -175,9 +186,7 @@ export function MenuEditor({
 
       {loadBanner}
 
-      {failure && (
-        <ErrorRetryBanner title={failure.title} error={failure.detail} details={failure.raw} />
-      )}
+      {failure?.at === "sections" && failureBanner}
 
       <section aria-labelledby="menu-sections-heading" className={styles.editor}>
         <Text as="h2" variant="label" id="menu-sections-heading">
@@ -235,6 +244,7 @@ export function MenuEditor({
                     setLiveMessage("");
                     const description = describeApiError(err);
                     setFailure({
+                      at: "sections",
                       title: t("menus.saveFailed"),
                       detail: description.detail,
                       raw: description.raw,
@@ -284,10 +294,12 @@ export function MenuEditor({
         slug={menu.slug}
         status={menu.status}
         updatedAt={menu.updatedAt}
+        failure={failure?.at === "details" && failureBanner}
         onSave={(data) =>
           run(
             () => updateMenu.mutateAsync({ venueId, menuId, data }),
-            () => setLiveMessage(t("menus.editor.announceSaved"))
+            () => setLiveMessage(t("menus.editor.announceSaved")),
+            "details"
           )
         }
       />
@@ -327,6 +339,8 @@ interface MenuDetailsFormProps {
   slug: string;
   status: MenuStatus;
   updatedAt: string;
+  /** What went wrong with the last save made here. */
+  failure: ReactNode;
   /** Only what was edited here, so a colleague's change to the rest stays. */
   onSave: (changes: { name?: string; slug?: string; status?: MenuStatus }) => Promise<boolean>;
 }
@@ -396,6 +410,7 @@ function MenuDetailsForm(props: MenuDetailsFormProps) {
         }))}
         onChange={(value) => setStatus(value as MenuStatus)}
       />
+      {props.failure}
       <div>
         <Button type="submit" variant="primary" disabled={!canSave}>
           {t("menus.form.save")}

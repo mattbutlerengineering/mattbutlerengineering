@@ -19,6 +19,7 @@ import { PageHeader } from "../components/PageHeader";
 import { ErrorRetryBanner } from "../components/ErrorRetryBanner";
 import { MenuEditor, SLUG_PATTERN } from "../components/menus/MenuEditor.js";
 import { describeApiError } from "../lib/describe-api-error.js";
+import { blocksPage } from "../lib/blocks-page.js";
 import { appUrl } from "../lib/host-brand.js";
 import { useCreateMenu, useDeleteMenu, useMenu, useMenus } from "../hooks/useMenus.js";
 import { useVenueFormat } from "../hooks/useVenueFormat.js";
@@ -51,7 +52,8 @@ export function MenusPage() {
   });
   const { data: menus = [], isLoading, error, refetch } = useMenus({ venueId: selectedVenueId });
   // The editor below reads the same query.
-  const { data: openMenu } = useMenu({ venueId: selectedVenueId, menuId });
+  const { data: menuData, error: menuError } = useMenu({ venueId: selectedVenueId, menuId });
+  const openMenu = blocksPage(menuError, menuData) ? undefined : menuData;
   const createMenu = useCreateMenu();
   const deleteMenu = useDeleteMenu();
 
@@ -103,6 +105,7 @@ export function MenusPage() {
                     href={appUrl(`/menu/${selectedVenue.slug}/${openMenu.slug}`)}
                     target="_blank"
                     rel="noopener noreferrer"
+                    aria-label={t("menus.viewAsGuestLabel")}
                   >
                     {t("menus.viewAsGuest")}
                   </a>
