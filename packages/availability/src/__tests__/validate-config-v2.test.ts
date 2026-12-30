@@ -779,6 +779,7 @@ describe("validateConfigV2", () => {
         expect.objectContaining({
           path: "weeklyScheduleServices[0].rules.partyRange.max",
           code: "party_range_exceeds_venue_max",
+          limit: 8,
         }),
       ]);
     });

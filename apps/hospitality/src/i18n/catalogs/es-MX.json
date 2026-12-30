@@ -6565,7 +6565,7 @@
       "pacing_cap_single_date_only": "El límite de ritmo solo funciona en una sola fecha.",
       "pacing_cap_different_hours_only": "El límite de ritmo solo funciona con un horario distinto.",
       "block_conflict": "Esto se traslapa con otro bloqueo del mismo tipo. Cambia las fechas o quita el otro.",
-      "party_range_exceeds_venue_max": "El grupo más grande no puede superar el máximo del local.",
+      "party_range_exceeds_venue_max": "El grupo más grande no puede superar el máximo del local ({{limit}}).",
       "unknown_reference": "Se eliminó algo que esto usa. Vuelve a cargar la página y elige de nuevo.",
       "strands_booking": "Esto dejaría reservas existentes sin servicio. Primero muévelas o cancélalas.",
       "cannot_cancel": "No se pudo cancelar una reserva porque cambió. Revisa las reservas y guarda de nuevo."

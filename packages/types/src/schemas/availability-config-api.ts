@@ -242,6 +242,8 @@ export const AvailabilityConfigProblemSchema = z.object({
         blockIds: z.tuple([z.string(), z.string()]).optional(),
         firstConflictDate: ServiceDateSchema.optional(),
         overlapWindow: z.object({ from: z.number().int(), to: z.number().int() }).optional(),
+        /** `party_range_exceeds_venue_max`: the venue's largest party. */
+        limit: z.number().int().optional(),
       })
     )
     .optional(),

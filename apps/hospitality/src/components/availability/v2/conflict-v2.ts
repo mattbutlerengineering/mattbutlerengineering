@@ -34,6 +34,7 @@ interface RawProblemDetails {
     sharedTarget?: SharedBlockTarget;
     firstConflictDate?: string;
     overlapWindow?: { from: number; to: number };
+    limit?: number;
   }>;
 }
 
@@ -122,6 +123,12 @@ export function describeV2Refusal(
   }
   if (details?.code === "stranded-bookings") return t("availabilityV2.refusal.strands_booking");
   const issue = details?.issues?.[0];
+  if (issue?.code === "party_range_exceeds_venue_max") {
+    // A server that doesn't send the limit apart names it in its own sentence.
+    return issue.limit === undefined && issue.message
+      ? issue.message
+      : t("availabilityV2.refusal.party_range_exceeds_venue_max", { limit: issue.limit });
+  }
   if (hasRefusalCopy(issue?.code)) return t(`availabilityV2.refusal.${issue.code}`);
   return issue?.message ?? describeApiError(error, t).detail;
 }

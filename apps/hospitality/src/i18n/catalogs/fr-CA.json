@@ -6565,7 +6565,7 @@
       "pacing_cap_single_date_only": "Un plafond de cadence ne fonctionne que pour une seule date.",
       "pacing_cap_different_hours_only": "Un plafond de cadence ne fonctionne qu’avec des heures différentes.",
       "block_conflict": "Ceci chevauche un autre blocage du même type. Changez les dates ou supprimez l’autre.",
-      "party_range_exceeds_venue_max": "Le plus grand groupe ne peut pas dépasser le maximum de l’établissement.",
+      "party_range_exceeds_venue_max": "Le plus grand groupe ne peut pas dépasser le maximum de l’établissement ({{limit}}).",
       "unknown_reference": "Un élément utilisé ici a été supprimé. Rechargez la page et choisissez de nouveau.",
       "strands_booking": "Ceci laisserait des réservations existantes sans service. Déplacez-les ou annulez-les d’abord.",
       "cannot_cancel": "Une réservation n’a pas pu être annulée parce qu’elle a changé. Vérifiez les réservations et enregistrez de nouveau."

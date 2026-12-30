@@ -73,6 +73,8 @@ export interface ConfigIssueV2 {
   sharedTarget?: SharedBlockTarget;
   firstConflictDate?: ServiceDate;
   overlapWindow?: { from: number; to: number };
+  /** `party_range_exceeds_venue_max`: the venue's largest party. */
+  limit?: number;
 }
 
 type ServiceHours = Pick<
@@ -189,7 +191,8 @@ function partyRangeIssues(
       issue(
         `${path}.rules.partyRange.max`,
         "party_range_exceeds_venue_max",
-        `Party size maximum cannot exceed the venue maximum (${venueMaxPartySize}).`
+        `Party size maximum cannot exceed the venue maximum (${venueMaxPartySize}).`,
+        { limit: venueMaxPartySize }
       ),
     ];
   }
