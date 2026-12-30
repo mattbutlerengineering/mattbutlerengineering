@@ -441,10 +441,13 @@ export class StripeService {
       if (charge == null || typeof charge === "string") {
         throw new Error(`PaymentIntent ${paymentIntentId} has no charge to read amounts from`);
       }
-      return {
-        capturedCents: fromStripeAmount(charge.amount_captured, charge.currency),
-        refundedCents: refundedAppAmount(charge.amount_refunded, charge.currency),
-      };
+      const capturedCents = fromStripeAmount(charge.amount_captured, charge.currency);
+      // The two round differently, so a fractional capture refunded in full would look owed.
+      const refundedCents =
+        charge.amount_refunded >= charge.amount_captured
+          ? capturedCents
+          : refundedAppAmount(charge.amount_refunded, charge.currency);
+      return { capturedCents, refundedCents };
     } catch (err) {
       wrapStripeError(err);
     }
