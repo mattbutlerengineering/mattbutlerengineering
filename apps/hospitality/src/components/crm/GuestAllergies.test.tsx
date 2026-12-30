@@ -29,6 +29,23 @@ describe("GuestAllergies (#15015)", () => {
     expect(h.refetch).toHaveBeenCalledTimes(1);
   });
 
+  it("says it is checking until the profile is there (#15020)", () => {
+    h.useGuest.mockReturnValue({ data: undefined, isLoading: true, error: null });
+    render(<GuestAllergies guestId="g1" />);
+    expect(screen.getByText("Checking for allergies…")).toBeDefined();
+  });
+
+  it("shows the profile's notes, where staff also write allergies (#15025)", () => {
+    h.useGuest.mockReturnValue({
+      data: { dietaryRestrictions: null, notes: "Severe shellfish allergy" },
+      error: null,
+    });
+    render(<GuestAllergies guestId="g1" />);
+    expect(screen.getByRole("group", { name: "Profile Notes" }).textContent).toContain(
+      "Severe shellfish allergy"
+    );
+  });
+
   it("keeps the tags while a later refresh fails", () => {
     h.useGuest.mockReturnValue({
       data: { dietaryRestrictions: ["Nut Allergy"] },
