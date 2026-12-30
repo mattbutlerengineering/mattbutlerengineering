@@ -12,6 +12,7 @@ import {
   proposalLapsed,
   resolveEventTimePair,
 } from "./event-window.js";
+import { resolveGuestLink } from "./guest-link.js";
 import { inVenueTransaction } from "./in-venue-transaction.js";
 import { resolveProposalVenueId, hashProposalToken, TOKEN_PATTERN } from "./public-proposal.js";
 import { recordReservationEvent, toEventState, SYSTEM_ACTOR } from "./reservation-events.js";
@@ -203,6 +204,32 @@ async function anyTableTaken(
 }
 
 /**
+ * The requester's existing guest profile, as web and staff bookings link one (#15293). Read before
+ * the transaction, so no second connection is taken while it holds locks. A failed lookup must not
+ * stop a guest accepting: the tables are then held without a profile.
+ */
+async function requesterGuestId(venueId: string, tokenHash: string): Promise<string | null> {
+  try {
+    return await runWithVenueContext(venueId, async () => {
+      const found = await prisma.eventProposal.findFirst({
+        where: { tokenHash, venueId },
+        select: { request: { select: { guestEmail: true, guestPhone: true } } },
+      });
+      if (!found) return null;
+      const link = await resolveGuestLink({
+        venueId,
+        guestEmail: found.request.guestEmail,
+        guestPhone: found.request.guestPhone,
+      });
+      return link.ok ? link.guestId : null;
+    });
+  } catch (err) {
+    logger.warn({ venueId, err }, "guest profile lookup failed for an accepted proposal");
+    return null;
+  }
+}
+
+/**
  * Step one of accepting: under one transaction and the per-table advisory locks, hold every
  * arrangement table as a linked PENDING reservation sharing an `eventId`. All or nothing.
  * Concurrent or repeated accepts serialise on the proposal row, so a replay finds the live
@@ -213,6 +240,7 @@ async function holdTables(token: string, now: Date): Promise<HoldOutcome> {
   const tokenHash = hashProposalToken(token);
   const venueId = await resolveProposalVenueId(tokenHash);
   if (!venueId) return { kind: "missing" };
+  const guestId = await requesterGuestId(venueId, tokenHash);
 
   let afterCommit: AfterCommit | undefined;
   const outcome = await inVenueTransaction(prisma, venueId, async (tx): Promise<HoldOutcome> => {
@@ -295,6 +323,7 @@ async function holdTables(token: string, now: Date): Promise<HoldOutcome> {
           venueId,
           eventId,
           source: "event_proposal",
+          ...(guestId ? { guestId } : {}),
           guestName: proposal.request.guestName,
           guestEmail: proposal.request.guestEmail,
           guestPhone: proposal.request.guestPhone,

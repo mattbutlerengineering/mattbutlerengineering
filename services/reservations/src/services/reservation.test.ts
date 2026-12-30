@@ -1,6 +1,6 @@
 import { refusalDetail, type Refused } from "./booking-refusal.js";
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import type * as SlotRules from "./slot-rules.js";
 
 vi.mock("./database.js", async () => {
@@ -58,6 +58,7 @@ vi.mock("./assert-bookable.js", () => ({
 }));
 
 import { reservationService } from "./reservation.js";
+import { guestService } from "./guest.js";
 import { currentServiceDay } from "./current-service-day.js";
 import { resolveGuestLink } from "./guest-link.js";
 import { prisma } from "./database.js";
@@ -3247,4 +3248,55 @@ describe("reservationService.listForGuestScope (#13693)", () => {
       })
     );
   });
+});
+
+describe("one Big Table dinner counts once against the guest (#15293)", () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  async function close(status: "COMPLETED" | "NO_SHOW", sibling: { id: string } | null) {
+    const row = makePrismaReservation({ status: "CONFIRMED", guestId: "g1", eventId: "evt_1" });
+    const findFirst = vi.fn().mockResolvedValue(sibling);
+    vi.mocked(prisma.reservation.findUnique).mockResolvedValue(row as never);
+    vi.mocked(prisma.$transaction).mockImplementationOnce(((
+      fn: (client: unknown) => Promise<unknown>
+    ) =>
+      fn({
+        $executeRawUnsafe: vi.fn(),
+        $executeRaw: vi.fn(),
+        $queryRaw: vi.fn().mockResolvedValue([]),
+        reservation: {
+          updateMany: vi.fn().mockResolvedValue({ count: 1 }),
+          findUnique: vi.fn().mockResolvedValue({ ...row, status }),
+          findFirst,
+        },
+        reservationEvent: { create: vi.fn() },
+        reservationTimeUpgradeAuthorization: {
+          updateMany: vi.fn().mockResolvedValue({ count: 0 }),
+        },
+      })) as never);
+    const visit = vi.spyOn(guestService, "recordVisit").mockResolvedValue(null);
+    const noShow = vi.spyOn(guestService, "recordNoShow").mockResolvedValue(null);
+
+    await reservationService.update("res-1", { status });
+
+    return { count: status === "COMPLETED" ? visit : noShow, findFirst };
+  }
+
+  it.each(["COMPLETED", "NO_SHOW"] as const)("counts the first table marked %s", async (status) => {
+    const { count } = await close(status, null);
+    expect(count).toHaveBeenCalledTimes(1);
+  });
+
+  it.each(["COMPLETED", "NO_SHOW"] as const)(
+    "does not count another table of the same event marked %s",
+    async (status) => {
+      const { count, findFirst } = await close(status, { id: "res-0" });
+      expect(count).not.toHaveBeenCalled();
+      expect(findFirst).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({ eventId: "evt_1", guestId: "g1", status }),
+        })
+      );
+    }
+  );
 });
