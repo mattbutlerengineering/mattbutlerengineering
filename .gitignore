@@ -51,7 +51,7 @@ coverage/
 # Install sentinel written by implement-queue workers (ephemeral, never commit)
 .worktree-installed
 
-# Agent scratch/planning state (RIPER workflow, mbe stats --auto-plan)
+# Agent scratch/planning state (mbe stats --auto-plan)
 .planning/
 
 # Misc

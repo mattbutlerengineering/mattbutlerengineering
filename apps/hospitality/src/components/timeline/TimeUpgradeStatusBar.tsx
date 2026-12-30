@@ -11,7 +11,7 @@ import {
   Text,
   useToast,
 } from "@mattbutlerengineering/rialto";
-import type { Table, TimeUpgradeChangeSummary, TimeUpgradeMode } from "@mbe/types";
+import type { Reservation, Table, TimeUpgradeChangeSummary, TimeUpgradeMode } from "@mbe/types";
 import { useVenueFormat } from "../../hooks/useVenueFormat.js";
 import { useSSEEventListener } from "../../hooks/useSSESync.js";
 import {
@@ -25,12 +25,15 @@ import { blocksPage } from "../../lib/blocks-page.js";
 import { describeApiError } from "../../lib/describe-api-error.js";
 import { ErrorRetryBanner } from "../ErrorRetryBanner.js";
 import { RefreshFailedBanner } from "../RefreshFailedBanner.js";
+import { timeUpgradeReasonText } from "./time-upgrade-reason.js";
 import styles from "./TimeUpgradeStatusBar.module.css";
 
 export interface TimeUpgradeStatusBarProps {
   venueId: string | null;
   date: string;
   tables: readonly Table[];
+  /** The day's bookings: the change summary names no guest, so names come from here. */
+  reservations: readonly Reservation[];
   onSelectReservation: (reservationId: string) => void;
 }
 
@@ -74,6 +77,7 @@ export function TimeUpgradeStatusBar({
   venueId,
   date,
   tables,
+  reservations,
   onSelectReservation,
 }: TimeUpgradeStatusBarProps) {
   const { t } = useTranslation();
@@ -139,6 +143,9 @@ export function TimeUpgradeStatusBar({
   };
 
   const renderChange = (change: TimeUpgradeChangeSummary) => {
+    const booking = reservations.find((r) => r.id === change.reservationId);
+    const guest = booking?.guestName ?? t("timeline.guest");
+    const reason = timeUpgradeReasonText(change, t);
     const origTime = fmt.formatTime(change.originalStartTime);
     const currTime = fmt.formatTime(change.currentStartTime);
     const targetTime = fmt.formatTime(change.targetStartTime);
@@ -150,6 +157,9 @@ export function TimeUpgradeStatusBar({
         <Stack gap="xs">
           <div className={styles.changeHeader}>
             <div className={styles.timesLine}>
+              <Text variant="body" color="primary" as="span">
+                <strong>{guest}</strong>
+              </Text>
               <Text variant="body" color="primary" as="span">
                 {t("timeUpgrades.changes.timeShift", {
                   original: origTime,
@@ -189,9 +199,9 @@ export function TimeUpgradeStatusBar({
                 })}
           </Text>
 
-          {change.detailReason && (
+          {reason && (
             <Text variant="caption" color="secondary">
-              {t("timeUpgrades.changes.detailReason", { reason: change.detailReason })}
+              {t("timeUpgrades.changes.detailReason", { reason })}
             </Text>
           )}
 
@@ -208,6 +218,7 @@ export function TimeUpgradeStatusBar({
             <Button
               variant="ghost"
               size="sm"
+              aria-label={t("timeUpgrades.changes.viewReservationFor", { guest })}
               onClick={() => {
                 setDrawerOpen(false);
                 onSelectReservation(change.reservationId);

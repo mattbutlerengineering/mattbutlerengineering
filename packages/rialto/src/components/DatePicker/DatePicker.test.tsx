@@ -8,6 +8,7 @@ import { render, screen, act, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { axe } from "vitest-axe";
 import { DatePicker } from "./DatePicker";
+import { Dialog } from "../Dialog/Dialog";
 
 const user = userEvent.setup();
 
@@ -66,6 +67,160 @@ describe("DatePicker", () => {
 
     await waitFor(() => expect(screen.queryByRole("grid")).not.toBeInTheDocument());
     await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText("Date")));
+  });
+
+  it("Tab from the last calendar control closes the popup and moves to the next field without changing the date", async () => {
+    const onChange = vi.fn();
+    render(
+      <>
+        <button type="button">Before</button>
+        <DatePicker label="Date" value="2024-06-10" onChange={onChange} locale="en-US" />
+        <button type="button">After</button>
+      </>
+    );
+    const trigger = screen.getByLabelText("Date");
+    await user.click(trigger);
+    await waitFor(() => expect(document.activeElement).toHaveAttribute("data-date", "2024-06-10"));
+
+    await user.tab();
+
+    await waitFor(() => expect(screen.queryByRole("grid")).not.toBeInTheDocument());
+    expect(screen.getByRole("button", { name: "After" })).toHaveFocus();
+    expect(onChange).not.toHaveBeenCalled();
+    expect((trigger as HTMLInputElement).value).toContain("Jun");
+  });
+
+  it("Tab still moves among the calendar controls before leaving the popup", async () => {
+    render(
+      <>
+        <DatePicker label="Date" value="2024-06-10" onChange={vi.fn()} locale="en-US" />
+        <button type="button">After</button>
+      </>
+    );
+    await user.click(screen.getByLabelText("Date"));
+    await waitFor(() => expect(document.activeElement).toHaveAttribute("data-date", "2024-06-10"));
+
+    await user.tab({ shift: true });
+    expect(screen.getByRole("button", { name: /next month/i })).toHaveFocus();
+    expect(screen.getByRole("grid")).toBeInTheDocument();
+
+    await user.tab({ shift: true });
+    expect(screen.getByRole("button", { name: /previous month/i })).toHaveFocus();
+    expect(screen.getByRole("grid")).toBeInTheDocument();
+
+    await user.tab();
+    expect(screen.getByRole("button", { name: /next month/i })).toHaveFocus();
+    expect(screen.getByRole("grid")).toBeInTheDocument();
+  });
+
+  it("Shift+Tab from the first calendar control closes the popup and moves to the previous field without changing the date", async () => {
+    const onChange = vi.fn();
+    render(
+      <>
+        <button type="button">Before</button>
+        <DatePicker label="Date" value="2024-06-10" onChange={onChange} locale="en-US" />
+        <button type="button">After</button>
+      </>
+    );
+    const trigger = screen.getByLabelText("Date");
+    await user.click(trigger);
+    await waitFor(() => expect(document.activeElement).toHaveAttribute("data-date", "2024-06-10"));
+
+    await user.tab({ shift: true });
+    await user.tab({ shift: true });
+    expect(screen.getByRole("button", { name: /previous month/i })).toHaveFocus();
+
+    await user.tab({ shift: true });
+
+    await waitFor(() => expect(screen.queryByRole("grid")).not.toBeInTheDocument());
+    expect(screen.getByRole("button", { name: "Before" })).toHaveFocus();
+    expect(onChange).not.toHaveBeenCalled();
+    expect((trigger as HTMLInputElement).value).toContain("Jun");
+  });
+
+  it("Tab from a bounded calendar whose month buttons are disabled closes and moves on", async () => {
+    render(
+      <>
+        <DatePicker
+          label="Arrival"
+          value="2026-07-15"
+          onChange={vi.fn()}
+          min="2026-07-05"
+          max="2026-07-25"
+          locale="en-US"
+        />
+        <button type="button">After</button>
+      </>
+    );
+    await user.click(screen.getByLabelText("Arrival"));
+    expect(screen.getByRole("button", { name: /previous month/i })).toBeDisabled();
+    expect(screen.getByRole("button", { name: /next month/i })).toBeDisabled();
+    await waitFor(() => expect(document.activeElement).toHaveAttribute("role", "gridcell"));
+
+    await user.tab();
+
+    await waitFor(() => expect(screen.queryByRole("grid")).not.toBeInTheDocument());
+    expect(screen.getByRole("button", { name: "After" })).toHaveFocus();
+  });
+
+  it.each([
+    ["Tab", false, "dialog"],
+    ["Shift+Tab", true, "dialog"],
+    ["Tab", false, "alertdialog"],
+    ["Shift+Tab", true, "alertdialog"],
+  ] as const)(
+    "keeps focus inside an enclosing Dialog on %s from the calendar (row %#)",
+    async (_key, shift, role) => {
+      const onClose = vi.fn();
+      render(
+        <>
+          <Dialog open onClose={onClose} title="Edit" role={role}>
+            <DatePicker label="Date" value="2024-06-10" onChange={vi.fn()} locale="en-US" />
+          </Dialog>
+          <button type="button">Behind the modal</button>
+        </>
+      );
+      const trigger = screen.getByLabelText("Date");
+      act(() => trigger.focus());
+      await user.click(trigger);
+      await waitFor(() =>
+        expect(document.activeElement).toHaveAttribute("data-date", "2024-06-10")
+      );
+
+      if (shift) {
+        await user.tab({ shift: true });
+        await user.tab({ shift: true });
+        expect(screen.getByRole("button", { name: /previous month/i })).toHaveFocus();
+      }
+
+      await user.tab({ shift });
+
+      await waitFor(() => expect(screen.queryByRole("grid")).not.toBeInTheDocument());
+      expect(screen.getByRole(role, { name: "Edit" })).toContainElement(
+        document.activeElement as HTMLElement
+      );
+      expect(screen.getByRole("button", { name: "Behind the modal" })).not.toHaveFocus();
+      expect(onClose).not.toHaveBeenCalled();
+    }
+  );
+
+  it("Escape in a Dialog closes only the calendar and leaves the Dialog open", async () => {
+    const onClose = vi.fn();
+    render(
+      <Dialog open onClose={onClose} title="Edit">
+        <DatePicker label="Date" value="2024-06-10" onChange={vi.fn()} locale="en-US" />
+      </Dialog>
+    );
+    const trigger = screen.getByLabelText("Date");
+    await user.click(trigger);
+    await waitFor(() => expect(document.activeElement).toHaveAttribute("data-date", "2024-06-10"));
+
+    await user.keyboard("{Escape}");
+
+    await waitFor(() => expect(screen.queryByRole("grid")).not.toBeInTheDocument());
+    expect(onClose).not.toHaveBeenCalled();
+    expect(screen.getByRole("dialog", { name: "Edit" })).toBeInTheDocument();
+    await waitFor(() => expect(document.activeElement).toBe(trigger));
   });
 
   it("wires aria-expanded, aria-haspopup, and aria-controls on the trigger, toggling on open", async () => {

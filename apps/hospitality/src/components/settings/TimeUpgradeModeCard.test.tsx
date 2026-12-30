@@ -77,7 +77,7 @@ describe("TimeUpgradeModeCard (#13124)", () => {
 
     expect(screen.getByTestId("time-upgrade-mode-badge")).toHaveTextContent("Pilot active");
     expect(screen.getByText("3 active opt-ins")).toBeInTheDocument();
-    expect(screen.getByText("1 notices pending")).toBeInTheDocument();
+    expect(screen.getByText("1 notice pending")).toBeInTheDocument();
 
     await user.click(screen.getByTestId("time-upgrade-pause-button"));
 

@@ -10,9 +10,12 @@ import frCA from "../../i18n/catalogs/fr-CA.json";
 import { makeRecoveryCase } from "./recovery-fixtures.js";
 
 const api = vi.hoisted(() => ({ list: vi.fn(), update: vi.fn() }));
+const reservationApi = vi.hoisted(() => ({
+  get: vi.fn(async () => ({ id: "res_1", date: "2026-11-20", status: "COMPLETED" })),
+}));
 
 vi.mock("../../hooks/useApiClient.js", () => ({
-  useApiClient: vi.fn(() => ({ recoveryCases: api })),
+  useApiClient: vi.fn(() => ({ recoveryCases: api, reservations: reservationApi })),
 }));
 vi.mock("../../contexts/venue-context-object.js", async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
@@ -108,6 +111,8 @@ describe("RecoveryCaseDrawer", () => {
   beforeEach(() => {
     api.update.mockReset();
     api.update.mockResolvedValue(makeRecoveryCase({ status: "DRAFTED" }));
+    reservationApi.get.mockReset();
+    reservationApi.get.mockResolvedValue({ id: "res_1", date: "2026-11-20", status: "COMPLETED" });
   });
   afterEach(async () => {
     cleanup();
@@ -127,15 +132,58 @@ describe("RecoveryCaseDrawer", () => {
     expect(screen.getByText("Party of 4, Seated")).toBeInTheDocument();
   });
 
-  it("says which visit it was and links to that booking (#15035)", () => {
+  it("says which visit it was and links to that booking (#15035)", async () => {
     renderDrawer();
 
     const dialog = screen.getByRole("dialog");
     expect(dialog).toHaveTextContent("Fri, Nov 20, 1:00 PM · Party of 4 · T4");
-    expect(within(dialog).getByRole("link", { name: "View on Timeline" })).toHaveAttribute(
+    expect(await within(dialog).findByRole("link", { name: "View on Timeline" })).toHaveAttribute(
       "href",
       "/timeline?date=2026-11-20&selected=res_1"
     );
+    expect(reservationApi.get).toHaveBeenCalledWith("res_1");
+  });
+
+  it.each([
+    ["CANCELLED", "Cancelled"],
+    ["NO_SHOW", "No Show"],
+  ])(
+    "a %s booking has no Timeline link, since the Timeline drops it; the state shows in words (#15085)",
+    async (status, word) => {
+      reservationApi.get.mockResolvedValue({ id: "res_1", date: "2026-11-20", status });
+      renderDrawer();
+
+      expect(await screen.findByText(`Booking status: ${word}`)).toBeInTheDocument();
+      expect(screen.queryByRole("link")).not.toBeInTheDocument();
+    }
+  );
+
+  it("links to the day the booking moved to, not the day frozen in the case (#15085)", async () => {
+    reservationApi.get.mockResolvedValue({ id: "res_1", date: "2026-11-27", status: "CONFIRMED" });
+    renderDrawer();
+
+    expect(await screen.findByRole("link", { name: "View on Timeline" })).toHaveAttribute(
+      "href",
+      "/timeline?date=2026-11-27&selected=res_1"
+    );
+  });
+
+  it("offers no link or state for a booking it cannot read, such as another venue's (#15085)", async () => {
+    reservationApi.get.mockRejectedValue(new Error("not found"));
+    renderDrawer();
+
+    await vi.waitFor(() => expect(reservationApi.get).toHaveBeenCalled());
+    expect(screen.queryByRole("link")).not.toBeInTheDocument();
+    expect(screen.queryByText(/Booking status/)).not.toBeInTheDocument();
+  });
+
+  it("speaks the booking state in fr-CA (#15085)", async () => {
+    localeRuntime.i18n.addResourceBundle("fr-CA", "translation", frCA, true, true);
+    await localeRuntime.i18n.changeLanguage("fr-CA");
+    reservationApi.get.mockResolvedValue({ id: "res_1", date: "2026-11-20", status: "CANCELLED" });
+    renderDrawer();
+
+    expect(await screen.findByText(/^Statut de la réservation\s*:/)).toBeInTheDocument();
   });
 
   it("offers no booking link when the case has no booking (#15035)", () => {
@@ -146,6 +194,7 @@ describe("RecoveryCaseDrawer", () => {
     );
 
     expect(screen.queryByRole("link")).not.toBeInTheDocument();
+    expect(reservationApi.get).not.toHaveBeenCalled();
   });
 
   it("shows the topics the guest picked beside their comment (#15035)", () => {

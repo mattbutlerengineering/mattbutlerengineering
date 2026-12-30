@@ -16,7 +16,7 @@ Default, hover, focus, expanded, collapsed, selected and disabled (`node.disable
 
 ## Accessibility
 
-- Root `role="tree"`; items `role="treeitem"` with `aria-selected`, `aria-expanded` on nodes with children, `aria-disabled` when disabled; child groups `role="group"`.
+- Root `role="tree"`; items `role="treeitem"` with `aria-selected`, `aria-expanded` on nodes with children, `aria-disabled` when disabled; child groups `role="group"`. Each item exposes `aria-level`, `aria-posinset` and `aria-setsize` so assistive tech can announce hierarchy.
 - The tree is one tab stop; focus moves inside it with the arrow keys.
 - Keyboard: ArrowDown and ArrowUp move; ArrowRight expands or goes to the first child; ArrowLeft collapses or goes to the parent; Home and End jump; Enter or Space selects and toggles; typing a character jumps to a match.
 - Name the tree with `aria-label`; it has no default name.

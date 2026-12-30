@@ -17,36 +17,22 @@
 import { readFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { GATE_PATH_MATCHERS, isFastPathDiff, NEEDS_REVIEW_LABEL } from "./fast-path-decision.mjs";
+import { isFastPathDiff, NEEDS_REVIEW_LABEL } from "./fast-path-decision.mjs";
 import {
   isTrustedVerdictAuthor,
   MIN_SCORE,
   parseVerdict,
   REVIEWED_LABEL,
 } from "./reviewed-merge.mjs";
+import { changedPaths, isGuardrailPath } from "./lib/guardrail-paths.mjs";
 import { findReviewVerdict } from "./lib/merge-review-evidence.mjs";
 
 const AUTOMATION_MARKER = "<!-- mbe-automation -->";
 
-const EXTRA_GUARDRAIL_PREFIXES = [".github/", ".claude/", "docs/routines/"];
-const EXTRA_GUARDRAIL_EXACT = new Set([
-  "CLAUDE.md",
-  "AGENTS.md",
-  "scripts/reviewed-merge.mjs",
-  "scripts/merge-guard.mjs",
-  "scripts/parallel-pr-review.mjs",
-  "scripts/lib/merge-review-evidence.mjs",
-]);
+export { isGuardrailPath };
 
 const SKIPPED_BRANCH_PREFIXES = ["changeset-release/", "ui-quality/ledger", "metrics/"];
 const SKIPPED_AUTHORS = new Set(["dependabot[bot]", "renovate[bot]"]);
-
-/** True when a file touches a human-gated architecture, workflow, hook, or merge-policy path. */
-export function isGuardrailPath(file) {
-  if (GATE_PATH_MATCHERS.some((g) => g.matches(file))) return true;
-  if (EXTRA_GUARDRAIL_EXACT.has(file)) return true;
-  return EXTRA_GUARDRAIL_PREFIXES.some((prefix) => file.startsWith(prefix));
-}
 
 function hasExistingTrustedVerdict(comments, headSha) {
   if (findReviewVerdict(comments, headSha) !== null) return true;
@@ -211,13 +197,11 @@ async function main(argv) {
 
   if (cmd === "decide") {
     const rawPr = ghJson([`repos/${repo}/pulls/${prNum}`]);
-    const files = ghJson([
-      "--paginate",
-      "--slurp",
-      `repos/${repo}/pulls/${prNum}/files?per_page=100`,
-    ])
-      .flat()
-      .map((f) => f.filename);
+    const files = changedPaths(
+      ghJson(["--paginate", "--slurp", `repos/${repo}/pulls/${prNum}/files?per_page=100`]).flat(),
+      rawPr.changed_files
+    );
+    if (!files) throw new Error("GitHub did not list every changed file");
     const comments = ghJson([
       "--paginate",
       "--slurp",

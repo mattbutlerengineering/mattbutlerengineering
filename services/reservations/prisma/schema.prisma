@@ -617,6 +617,8 @@ model TimeWaitlistEntry {
   /// High-entropy token minted when an offer is made; used to open the claim link and create a hold.
   claimToken     String?            @unique @map("claim_token")
   offerExpiresAt DateTime?          @map("offer_expires_at")
+  /// The session that claimed the offer, as `Reservation.originSessionId` on the booking (#14922).
+  claimSessionId String?            @map("claim_session_id")
   createdAt      DateTime           @default(now()) @map("created_at")
   updatedAt      DateTime           @updatedAt @map("updated_at")
 
@@ -855,7 +857,9 @@ model GuestAgentAudit {
 
 /// Post-visit guest feedback (#13683). One row per reservation (unique),
 /// venue-scoped with ENABLE + FORCE RLS (ADR-026). Written via the public
-/// HMAC feedback-token route; never exposes guest PII on read.
+/// HMAC feedback-token route. The public routes never expose guest PII on read.
+/// Venue staff read the guest's name and comment for 4 and 5 star feedback
+/// through `GET /api/v1/recovery-cases/guest-notes` (#15054).
 model GuestFeedback {
   id            String      @id @default(cuid())
   venueId       String      @map("venue_id")

@@ -58,6 +58,24 @@ describe("parseVerdict", () => {
 });
 
 describe("decideReviewedMerge", () => {
+  it.each([
+    ".github/workflows/ci.yml",
+    ".claude/settings.json",
+    "docs/routines/fix-protocol.md",
+    "AGENTS.md",
+    "scripts/reviewed-merge.mjs",
+    "scripts/fast-path-decision.mjs",
+    "scripts/merge-queue-eligibility.mjs",
+    "packages/agent-core/src/pr-risk-classifier.ts",
+  ])("leaves a change to the merge rules to the owner: %s (#15032)", (file) => {
+    const decision = decideReviewedMerge(input({ pr: { files: ["README.md", file] } }));
+    expect(decision).toMatchObject({ action: "skip", reason: expect.stringContaining(file) });
+  });
+
+  it("never merges a pull request from a fork (#15032)", () => {
+    expect(decideReviewedMerge(input({ pr: { fromFork: true } })).action).toBe("skip");
+  });
+
   it("merges a reviewed PR whose verdict matches the head and CI Gate is green", () => {
     const d = decideReviewedMerge(input());
     expect(d).toMatchObject({
