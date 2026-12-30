@@ -1,18 +1,24 @@
+import type { Reservation } from "@mbe/types";
+import { hasBookingWishes } from "../../utils/booking-wishes.js";
 import { specialRequestsText } from "../../utils/reservation-display.js";
 
 export type ReservationSheetSize = "compact" | "default";
 
 /**
  * The tablet sheet's height, from the same two inputs everywhere: it opens at
- * the default height when More ▾ is open or the party has Special Requests
- * (shown above the actions), and compact otherwise. The sheet's Drawer `size`
+ * the default height when More ▾ is open or the party has Special Requests, an
+ * occasion or a seating request (shown above the actions), and compact otherwise. The sheet's Drawer `size`
  * and the grid's `bottomInset` both read this, so they cannot disagree.
  */
 export function reservationSheetSize(
-  notes: string | null | undefined,
+  reservation: Pick<Reservation, "notes" | "occasion" | "seatingPreference">,
   expanded: boolean
 ): ReservationSheetSize {
-  return expanded || specialRequestsText(notes) !== null ? "default" : "compact";
+  return expanded ||
+    specialRequestsText(reservation.notes) !== null ||
+    hasBookingWishes(reservation)
+    ? "default"
+    : "compact";
 }
 
 /**

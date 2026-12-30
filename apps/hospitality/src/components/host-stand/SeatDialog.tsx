@@ -1,12 +1,17 @@
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Button, Dialog, Text } from "@mattbutlerengineering/rialto";
-import type { Table, WaitlistEntry } from "@mbe/types";
+import { Button, Dialog, Stack, Text } from "@mattbutlerengineering/rialto";
+import type { Reservation, Table, WaitlistEntry } from "@mbe/types";
+import { GuestAllergies } from "../crm/GuestAllergies.js";
+import { BookingWishes } from "../timeline/BookingWishes.js";
+import { SpecialRequestsTicket } from "../timeline/SpecialRequestsTicket.js";
 import { hasUsablePhone, type NotifyOutcome } from "./useTextGuest.js";
 
 export interface SeatDialogProps {
   entry: Pick<WaitlistEntry, "guestName" | "partySize"> &
     Partial<Pick<WaitlistEntry, "status" | "guestPhone">>;
+  /** The booking being seated; its allergies, requests and wishes show before the Host confirms. */
+  reservation?: Reservation;
   table: Table;
   isSeating: boolean;
   /** The live feed is down: the plan the host dropped on may be out of date. */
@@ -23,6 +28,7 @@ type Notice = "already-texted" | "gone" | { readonly failed: string };
 /** Confirm step after dropping a waiting party on a table that fits it. */
 export function SeatDialog({
   entry,
+  reservation,
   table,
   isSeating,
   isStale,
@@ -119,6 +125,13 @@ export function SeatDialog({
         <Text role="status" color="secondary">
           {t("hostStand.seat.stale")}
         </Text>
+      )}
+      {reservation && (
+        <Stack gap="sm">
+          {reservation.guestId && <GuestAllergies guestId={reservation.guestId} />}
+          <BookingWishes reservation={reservation} />
+          <SpecialRequestsTicket notes={reservation.notes} />
+        </Stack>
       )}
       {step === "confirm" && <Text>{t("hostStand.text.confirm", { name })}</Text>}
       {canOfferText && !phoneOk && step === "choose" && (

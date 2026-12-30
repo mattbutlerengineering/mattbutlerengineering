@@ -69,6 +69,13 @@ describe("decideStaleInProgress", () => {
       "skip"
     );
   });
+  it.each(["ready-for-human", "needs-human"])(
+    "an issue waiting for a person (%s) is never handed back to the queue (#15010)",
+    (label) => {
+      const waiting = issue({ labels: [{ name: "in-progress" }, { name: label }] });
+      expect(d(waiting, []).action).toBe("skip");
+    }
+  );
   it("no PR and stale -> ready", () => {
     expect(d(issue(), []).action).toBe("ready");
   });

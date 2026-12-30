@@ -8,7 +8,6 @@ import {
   type CancellationQuote,
 } from "./useCancellationQuote.js";
 import { useVenuePolicy } from "./useVenuePolicy.js";
-import { useIsAdmin } from "./useIsAdmin.js";
 import { localeRuntime } from "../i18n/runtime.js";
 import frCA from "../i18n/catalogs/fr-CA.json";
 
@@ -16,7 +15,12 @@ import frCA from "../i18n/catalogs/fr-CA.json";
 // function WITHOUT rendering the cancel dialog. The hook wrapper is exercised
 // separately with a stubbed `useVenuePolicy`.
 vi.mock("./useVenuePolicy.js", () => ({ useVenuePolicy: vi.fn() }));
-vi.mock("./useIsAdmin.js", () => ({ useIsAdmin: vi.fn() }));
+const viewer = vi.hoisted(() => ({
+  user: { email: "ana@example.com", emailVerified: true as boolean | undefined },
+  isAdmin: false,
+}));
+vi.mock("@mbe/auth/react", () => ({ useAuth: () => ({ user: viewer.user }) }));
+vi.mock("./useIsAdmin.js", () => ({ useIsAdmin: () => viewer.isAdmin }));
 
 const basePolicy: CancellationPolicy = {
   depositAmountCents: 5000, // $50.00
@@ -187,8 +191,7 @@ describe("useCancellationQuote", () => {
     expect(result.current.isLoading).toBe(false);
   });
 
-  it("quotes no fee inside the late window for an admin (staff) canceller", () => {
-    vi.mocked(useIsAdmin).mockReturnValue(true);
+  it("quotes staff no fee inside the late window: the server waives it for them (#15000)", () => {
     vi.mocked(useVenuePolicy).mockReturnValue({
       policy: basePolicy,
       currencyCode: null,
@@ -206,23 +209,35 @@ describe("useCancellationQuote", () => {
     expect(withQuotedFeeNote("n", result.current.quote)).toBe("n");
   });
 
-  it("quotes the guest late fee for a non-admin canceller (server applies guest rules)", () => {
-    vi.mocked(useIsAdmin).mockReturnValue(false);
-    vi.mocked(useVenuePolicy).mockReturnValue({
-      policy: basePolicy,
-      currencyCode: null,
-      isLoading: false,
-      isUnknown: false,
-      refetch: vi.fn(),
-    });
-    const { result } = renderHook(() =>
-      useCancellationQuote({
-        slug: "the-oak-table",
-        reservationTime: new Date(Date.now() + 60 * 60 * 1000),
-      })
-    );
-    expect(result.current.quote?.fee.feeType).toBe("late");
-  });
+  it.each([
+    ["their own booking", "ana@example.com", true, false, "late"],
+    ["another guest's booking", "bo@example.com", true, false, "none"],
+    ["their own booking as an admin", "ana@example.com", true, true, "none"],
+    ["a booking under their unverified email", "ana@example.com", undefined, false, "none"],
+  ])(
+    "quotes staff cancelling %s as the server charges it (#15000)",
+    (_case, guestEmail, emailVerified, isAdmin, feeType) => {
+      viewer.user.emailVerified = emailVerified;
+      viewer.isAdmin = isAdmin;
+      vi.mocked(useVenuePolicy).mockReturnValue({
+        policy: basePolicy,
+        currencyCode: null,
+        isLoading: false,
+        isUnknown: false,
+        refetch: vi.fn(),
+      });
+      const { result } = renderHook(() =>
+        useCancellationQuote({
+          slug: "the-oak-table",
+          reservationTime: new Date(Date.now() + 60 * 60 * 1000),
+          guestEmail,
+        })
+      );
+      viewer.user.emailVerified = true;
+      viewer.isAdmin = false;
+      expect(result.current.quote?.fee.feeType).toBe(feeType);
+    }
+  );
 
   it("returns a null quote when no reservation time is supplied", () => {
     vi.mocked(useVenuePolicy).mockReturnValue({
@@ -256,7 +271,6 @@ describe("useCancellationQuote", () => {
   });
 
   it("multiplies per_person depositAmountCents by partySize when no actual deposit is supplied", () => {
-    vi.mocked(useIsAdmin).mockReturnValue(false);
     vi.mocked(useVenuePolicy).mockReturnValue({
       policy: { ...basePolicy, depositAmountCents: 2500, lateCancellationFeePercent: 50 },
       depositType: "per_person",
@@ -273,12 +287,10 @@ describe("useCancellationQuote", () => {
         currency: "usd",
       })
     );
-    expect(result.current.quote?.fee.feeAmountCents).toBe(5000);
-    expect(result.current.quote?.fee.refundAmountCents).toBe(5000);
+    expect(result.current.quote?.fee.refundAmountCents).toBe(10000);
   });
 
   it("prefers actual depositAmountCents over venue config calculation", () => {
-    vi.mocked(useIsAdmin).mockReturnValue(false);
     vi.mocked(useVenuePolicy).mockReturnValue({
       policy: { ...basePolicy, depositAmountCents: 2500, lateCancellationFeePercent: 50 },
       depositType: "per_person",
@@ -296,12 +308,10 @@ describe("useCancellationQuote", () => {
         currency: "usd",
       })
     );
-    expect(result.current.quote?.fee.feeAmountCents).toBe(6000);
-    expect(result.current.quote?.fee.refundAmountCents).toBe(6000);
+    expect(result.current.quote?.fee.refundAmountCents).toBe(12000);
   });
 
   it("does not multiply flat deposits by partySize and handles missing partySize or 0 deposit override", () => {
-    vi.mocked(useIsAdmin).mockReturnValue(false);
     vi.mocked(useVenuePolicy).mockReturnValue({
       policy: { ...basePolicy, depositAmountCents: 5000, lateCancellationFeePercent: 50 },
       depositType: "flat",
@@ -317,7 +327,7 @@ describe("useCancellationQuote", () => {
         partySize: 4,
       })
     );
-    expect(flat.result.current.quote?.fee.feeAmountCents).toBe(2500);
+    expect(flat.result.current.quote?.fee.refundAmountCents).toBe(5000);
 
     vi.mocked(useVenuePolicy).mockReturnValue({
       policy: { ...basePolicy, depositAmountCents: 2500, lateCancellationFeePercent: 50 },

@@ -155,6 +155,18 @@ describe("ReservationDetails", () => {
     });
   });
 
+  it("shows the occasion and the seating request, and nothing when neither was given (#15013)", () => {
+    const wishes = { occasion: "anniversary", seatingPreference: "window" } as const;
+    const { unmount } = renderDetails({ reservation: makeReservation(wishes) });
+    expect(screen.getByText("Anniversary")).toBeDefined();
+    expect(screen.getByText("Prefers: Window")).toBeDefined();
+    unmount();
+    renderDetails({
+      reservation: makeReservation({ occasion: "none", seatingPreference: "no_preference" }),
+    });
+    expect(screen.queryByText(/Anniversary|Prefers/)).toBeNull();
+  });
+
   describe("deposit visibility (#5725 item 1)", () => {
     it("passes the reservation id and fetched deposit down to StaffDepositSection", () => {
       mockUseDepositByReservation.mockReturnValue({

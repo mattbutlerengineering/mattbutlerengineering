@@ -273,6 +273,7 @@ function LiveTimelinePage() {
     reservationTime: selectedReservation ? new Date(selectedReservation.startTime) : undefined,
     partySize: selectedReservation?.partySize,
     currency: selectedVenue?.currencyCode?.toLowerCase(),
+    guestEmail: selectedReservation?.guestEmail,
   });
   const cancellationQuote = isEventTable ? null : policyQuote;
   const { data: eventDeposit } = useDepositByReservation(
@@ -658,7 +659,7 @@ function LiveTimelinePage() {
         ghosts={autopilot.moves}
         bottomInset={
           viewport === "tablet" && selectedReservation
-            ? SHEET_BLOCK_SIZE[reservationSheetSize(selectedReservation.notes, sheetExpanded)]
+            ? SHEET_BLOCK_SIZE[reservationSheetSize(selectedReservation, sheetExpanded)]
             : undefined
         }
         emptyNight={
