@@ -478,6 +478,29 @@ describe("offer_form", () => {
       });
     });
 
+    it("keeps an after-midnight booking on its service date over a supplied focusDate", async () => {
+      const getReservation = vi.fn().mockResolvedValue({
+        id: "res_1",
+        venueId: "venue-1",
+        date: "2026-12-18",
+        startTime: "2026-12-19T00:30:00.000Z",
+        partySize: 4,
+      });
+      const getTimeSlots = vi.fn().mockResolvedValue([]);
+      const { runOffer } = groundedRunner({ getReservation, getTimeSlots });
+      const out = await runOffer({
+        formId: "editReservation",
+        recordId: "res_1",
+        focusDate: "2026-12-19",
+        patch: { startTime: "00:30", notes: "Window table" },
+        label: "Add note",
+      });
+      expect(getTimeSlots).not.toHaveBeenCalled();
+      expect(conversationEventOfResult("offer_form", out)).toMatchObject({
+        focusDate: "2026-12-18",
+      });
+    });
+
     it("verifies guest recordId belongs to the venue", async () => {
       const getGuest = vi.fn().mockRejectedValue(new Error("404"));
       const { runOffer } = groundedRunner({ getGuest });

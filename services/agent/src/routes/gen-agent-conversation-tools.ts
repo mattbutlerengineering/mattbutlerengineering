@@ -265,7 +265,7 @@ async function groundOfferForm(
       }
       existingReservation = found;
       // The service date, which is the night before for a start after midnight (ADR-029).
-      resolvedFocusDate ??= found.date;
+      resolvedFocusDate = found.date;
     } catch (err) {
       log?.error({ ...failureLog(err), venueId, recordId }, "offer_form reservation lookup failed");
       return { ok: false, error: "Reservation was not found in this venue" };
