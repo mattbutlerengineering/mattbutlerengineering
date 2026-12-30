@@ -17,6 +17,7 @@ import { useApi } from "../hooks/useApi.js";
 import { useCopyToClipboard } from "../hooks/useCopyToClipboard.js";
 import type { StoredSpec } from "../types.js";
 import { decodeSpec } from "../lib/spec.js";
+import { specPath } from "../lib/spec-path.js";
 import { SpecProvider, SpecRenderer } from "../components/SpecRenderer.js";
 import styles from "./SharedSpecPage.module.css";
 
@@ -129,11 +130,10 @@ export function SharedSpecPage() {
 
     const specId = id;
     const controller = new AbortController();
-    const encodedId = encodeURIComponent(specId);
 
     async function fetchSpec() {
       try {
-        const json = await client.request<{ data: StoredSpec }>(`/api/gen/specs/${encodedId}`, {
+        const json = await client.request<{ data: StoredSpec }>(specPath(specId), {
           method: "GET",
           signal: controller.signal,
         });
@@ -263,7 +263,7 @@ export function SharedSpecPage() {
                       {copyButtonLabel()}
                     </Text>
                   </Button>
-                  <Link to="/">
+                  <Link to={`/?spec=${encodeURIComponent(storedSpec.id)}`}>
                     <Button variant="secondary" size="sm">
                       Open in Playground
                     </Button>

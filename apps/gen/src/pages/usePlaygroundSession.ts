@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { Spec } from "@json-render/react";
 import { useGenStream } from "../hooks/useGenStream.js";
 import { useSpecsApi } from "../hooks/useSpecsApi.js";
+import { useApi } from "../hooks/useApi.js";
 import { useSpecDiffHistory } from "../hooks/useSpecDiffHistory.js";
 import { createRefinementPrompt } from "./createRefinementPrompt.js";
 import { createErrorRecoveryPrompt } from "./createErrorRecoveryPrompt.js";
@@ -10,6 +11,7 @@ import { normalizeGeneratedSpec } from "../lib/normalize-generated-spec.js";
 import { usePlaygroundState } from "./usePlaygroundState.js";
 import type { PlaygroundMode } from "./usePlaygroundState.js";
 import { decodeSpec } from "../lib/spec.js";
+import { specPath } from "../lib/spec-path.js";
 import {
   ancestorChain,
   applySpecDiff,
@@ -28,6 +30,21 @@ import {
 } from "../lib/pending-prompt.js";
 import type { EntryKind, StoredSpec } from "../types.js";
 import type { SpecDiff } from "../lib/spec-subtree.js";
+
+/** Read a one-off URL param and remove it, so a reload or sign-in round-trip doesn't act again. */
+function consumeParam(name: string): string | undefined {
+  const params = new URLSearchParams(window.location.search);
+  const value = params.get(name)?.trim();
+  if (!value) return undefined;
+  params.delete(name);
+  const search = params.toString();
+  window.history.replaceState(
+    window.history.state,
+    "",
+    `${window.location.pathname}${search ? `?${search}` : ""}${window.location.hash}`
+  );
+  return value;
+}
 
 // A real, safely-renderable "empty" Spec — exactly what @json-render/react's
 // own flatToTree([]) produces, and Renderer no-ops on it (`!spec.root`).
@@ -192,6 +209,9 @@ export function usePlaygroundSession(options?: UsePlaygroundSessionOptions): Pla
   const [heldId, setHeldId] = useState<string | null>(null);
   const heldIdRef = useRef<string | null>(null);
   const noticedInterruptedRef = useRef(false);
+  const client = useApi();
+  // Set once the user moves on, so a slow shared-spec load can't replace what they're viewing.
+  const movedOnRef = useRef(false);
 
   useEffect(() => {
     if (!interruptedPrompt || noticedInterruptedRef.current) return;
@@ -351,6 +371,7 @@ export function usePlaygroundSession(options?: UsePlaygroundSessionOptions): Pla
   const failedPrompt = activeId === null && displayError ? rawPrompt : null;
 
   const clearNodeRefine = useCallback(() => {
+    movedOnRef.current = true;
     nodeRefineRef.current = null;
     setPinnedSpec(null);
     setRefineError(null);
@@ -472,19 +493,35 @@ export function usePlaygroundSession(options?: UsePlaygroundSessionOptions): Pla
   useEffect(() => {
     if (initialPromptHandledRef.current) return;
     initialPromptHandledRef.current = true;
-    const initialPrompt = new URLSearchParams(window.location.search).get("prompt")?.trim();
+    const initialPrompt = consumeParam("prompt");
     if (!initialPrompt) return;
-    // Consume the param so a reload or sign-in round-trip doesn't regenerate.
-    const params = new URLSearchParams(window.location.search);
-    params.delete("prompt");
-    const search = params.toString();
-    window.history.replaceState(
-      window.history.state,
-      "",
-      `${window.location.pathname}${search ? `?${search}` : ""}${window.location.hash}`
-    );
     queueMicrotask(() => submit(initialPrompt));
   }, [submit]);
+
+  // "Open in Playground" on a shared permalink (`?spec=<id>`): show that spec, ready to
+  // refine. Nothing is generated.
+  const sharedSpecHandledRef = useRef(false);
+  useEffect(() => {
+    if (sharedSpecHandledRef.current) return;
+    sharedSpecHandledRef.current = true;
+    const id = consumeParam("spec");
+    if (!id) return;
+    const failed = () => options?.onNotice?.("That shared spec could not be opened.");
+    client
+      .get<{ data: StoredSpec }>(specPath(id))
+      .then((json) => {
+        if (movedOnRef.current) return;
+        const shared = decodeSpec(json.data.spec);
+        if (!shared) return failed();
+        setPinnedSpec(shared);
+        // Without this the next prompt would generate a new UI over the shared one.
+        enterRefinement();
+      })
+      .catch((err: unknown) => {
+        console.error("[usePlaygroundSession] Failed to load shared spec:", err);
+        failed();
+      });
+  }, [client, options, enterRefinement]);
 
   const replay = useCallback(
     (id: string) => {
