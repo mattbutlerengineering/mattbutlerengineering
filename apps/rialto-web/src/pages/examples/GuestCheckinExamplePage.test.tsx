@@ -124,21 +124,36 @@ vi.mock("@mattbutlerengineering/rialto", () => {
     label,
     checked,
     onCheckedChange,
+    error,
+    hint,
   }: {
     label?: string;
     checked?: boolean;
     onCheckedChange?: (checked: boolean) => void;
-  }) => (
-    <label>
-      {label}
-      <input
-        type="checkbox"
-        aria-label={label}
-        checked={checked ?? false}
-        onChange={(e) => onCheckedChange?.(e.target.checked)}
-      />
-    </label>
-  );
+    error?: boolean;
+    hint?: string;
+  }) => {
+    const hintId = hint && label ? `${label}-hint` : undefined;
+    return (
+      <label>
+        {label}
+        <input
+          type="checkbox"
+          role="switch"
+          aria-label={label}
+          checked={checked ?? false}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={hintId}
+          onChange={(e) => onCheckedChange?.(e.target.checked)}
+        />
+        {hint ? (
+          <span id={hintId} role={error ? "alert" : "note"}>
+            {hint}
+          </span>
+        ) : null}
+      </label>
+    );
+  };
   const DataList = ({ items }: { items: { label: string; value: ReactNode }[] }) => (
     <dl>
       {items.map((item) => (
