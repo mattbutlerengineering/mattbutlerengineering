@@ -205,17 +205,25 @@ export const Tabs = forwardRef<HTMLDivElement, TabsProps>(
         setPanelIsTabStop(false);
         return;
       }
-      const update = () => setPanelIsTabStop(panel.querySelector(FOCUSABLE_SELECTOR) === null);
+      const update = () =>
+        setPanelIsTabStop(
+          // A focused panel stays one until it loses focus: without its tabindex the browser
+          // would drop the focus to the page.
+          panel === document.activeElement || panel.querySelector(FOCUSABLE_SELECTOR) === null
+        );
       update();
+      panel.addEventListener("blur", update);
       // The content can also change by itself, without Tabs rendering again.
-      if (typeof MutationObserver === "undefined") return;
       const observer = new MutationObserver(update);
       observer.observe(panel, {
         childList: true,
         subtree: true,
         attributeFilter: ["disabled", "href", "tabindex", "type"],
       });
-      return () => observer.disconnect();
+      return () => {
+        panel.removeEventListener("blur", update);
+        observer.disconnect();
+      };
     }, [activeId, activeTab?.content]);
 
     return (

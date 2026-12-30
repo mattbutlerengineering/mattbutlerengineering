@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Tabs, type Tab } from "./Tabs";
 
@@ -355,6 +355,30 @@ describe("Tabs", () => {
     screen.getByRole("tab", { name: "News" }).focus();
     await user.tab();
     expect(panel).toHaveFocus();
+  });
+
+  it("keeps focus on a panel whose control appears while the panel has focus", async () => {
+    const user = userEvent.setup();
+    let finishLoading = () => {};
+    function Slow() {
+      const [loaded, setLoaded] = useState(false);
+      finishLoading = () => setLoaded(true);
+      return loaded ? <button type="button">Edit</button> : <p>Loading</p>;
+    }
+    render(<Tabs tabs={[{ id: "slow", label: "Slow", content: <Slow /> }]} />);
+    const panel = screen.getByRole("tabpanel");
+    screen.getByRole("tab", { name: "Slow" }).focus();
+    await user.tab();
+    expect(panel).toHaveFocus();
+
+    // A browser drops the focus of an element that stops being focusable.
+    await act(async () => finishLoading());
+    expect(panel).toHaveFocus();
+    expect(panel).toHaveAttribute("tabindex", "0");
+
+    await user.tab();
+    expect(screen.getByRole("button", { name: "Edit" })).toHaveFocus();
+    expect(panel).not.toHaveAttribute("tabindex");
   });
 
   describe("controlled value", () => {
