@@ -8,6 +8,7 @@ import { EmptyState, Skeleton, SkeletonGroup, Text, useToast } from "@mattbutler
 import { useVenue } from "../contexts/VenueContext.js";
 import { useFloorPlanSections, useFloorPlans } from "../hooks/useFloorPlans.js";
 import { useTables, useUpdateTableStatus } from "../hooks/useTables.js";
+import { useClearUndo } from "../hooks/useClearUndo.js";
 import { useWaitlist } from "../hooks/useWaitlist.js";
 import { useReservations } from "../hooks/useReservations.js";
 import { floorStatuses } from "../utils/floor-statuses.js";
@@ -198,6 +199,7 @@ export function HostStandPage() {
   );
   const pausedTableIds = usePausedTableIds(tonight, planTables, now);
   const updateTableStatus = useUpdateTableStatus();
+  const offerClearUndo = useClearUndo();
   const [selectedTableId, setSelectedTableId] = useState<string | null>(null);
   const [tableStatusError, setTableStatusError] = useState<string | null>(null);
   const [updatingTableStatus, setUpdatingTableStatus] = useState(false);
@@ -290,7 +292,14 @@ export function HostStandPage() {
           await updateTableStatus.mutateAsync({ tableId: targetTable.id, status: "READY" });
           await updateTableStatus.mutateAsync({ tableId: targetTable.id, status: "AVAILABLE" });
         } else {
-          await updateTableStatus.mutateAsync({ tableId: targetTable.id, status: targetStatus });
+          const { undo } = await updateTableStatus.mutateAsync({
+            tableId: targetTable.id,
+            status: targetStatus,
+          });
+          if (undo) {
+            offerClearUndo(targetTable.id, tableLabel(targetTable), undo);
+            return;
+          }
         }
         tell(
           t("hostStand.tableDrawer.statusUpdated", {
@@ -304,7 +313,7 @@ export function HostStandPage() {
         setUpdatingTableStatus(false);
       }
     },
-    [updatingTableStatus, updateTableStatus, tell, t]
+    [updatingTableStatus, updateTableStatus, offerClearUndo, tell, t]
   );
 
   const handleDragCancel = useCallback(

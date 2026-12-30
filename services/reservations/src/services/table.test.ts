@@ -16,12 +16,12 @@ vi.mock("./database.js", async () => {
       tableCombination: { updateMany: vi.fn().mockResolvedValue({ count: 0 }) },
       reservation: { findFirst: vi.fn() },
       reservationTimeUpgradeAuthorization: { updateMany: vi.fn().mockResolvedValue({ count: 0 }) },
-      tableEvent: { create: vi.fn() },
+      tableEvent: { create: vi.fn(), findFirst: vi.fn() },
     },
   });
 });
 
-import { tableService, TableConcurrentUpdateError } from "./table.js";
+import { tableService, TableConcurrentUpdateError, TableTransitionError } from "./table.js";
 import { bookableTableWhere } from "./bookable-tables.js";
 import { prisma } from "./database.js";
 
@@ -593,6 +593,48 @@ describe("tableService", () => {
         expect.objectContaining({ tableId: "table-1", reservationId: "res-combo" }),
         expect.objectContaining({ tableId: "table-2", reservationId: "res-combo" }),
       ]);
+    });
+
+    describe("putting a party back after its table was cleared by mistake (#14683)", () => {
+      const putBack = (lastSitting: { reservationId: string | null } | null) => {
+        vi.mocked(prisma.table.findUnique).mockResolvedValueOnce(
+          makePrismaTable({ status: "DIRTY" }) as never
+        );
+        vi.mocked(prisma.reservation.findFirst).mockResolvedValueOnce({
+          combination: { members: [{ tableId: "table-1" }, { tableId: "table-2" }] },
+        } as never);
+        vi.mocked(prisma.tableEvent.findFirst).mockResolvedValueOnce(lastSitting as never);
+        return tableService.updateStatus("table-1", "OCCUPIED", "user-9", null, "res-1");
+      };
+
+      it("seats the last party again, at that table alone", async () => {
+        vi.mocked(prisma.table.updateMany).mockResolvedValueOnce({ count: 1 } as never);
+        const result = putBack({ reservationId: "res-1" });
+        vi.mocked(prisma.table.findUnique).mockResolvedValueOnce(
+          makePrismaTable({ status: "OCCUPIED" }) as never
+        );
+
+        expect((await result)!.status).toBe("OCCUPIED");
+        expect(prisma.table.updateMany).toHaveBeenCalledExactlyOnceWith({
+          where: { id: "table-1", status: "DIRTY" },
+          data: { status: "OCCUPIED" },
+        });
+        expect(prisma.tableEvent.create).toHaveBeenCalledExactlyOnceWith({
+          data: expect.objectContaining({
+            fromStatus: "DIRTY",
+            toStatus: "OCCUPIED",
+            reservationId: "res-1",
+          }),
+        });
+      });
+
+      it.each([[{ reservationId: "res-2" }], [{ reservationId: null }], [null]])(
+        "refuses a dirty table to a party that was not the last there (%o)",
+        async (lastSitting) => {
+          await expect(putBack(lastSitting)).rejects.toThrow(TableTransitionError);
+          expect(prisma.table.updateMany).not.toHaveBeenCalled();
+        }
+      );
     });
 
     it("throws TableConcurrentUpdateError when the compare-and-set loses the race", async () => {

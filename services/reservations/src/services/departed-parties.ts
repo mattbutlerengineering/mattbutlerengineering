@@ -43,8 +43,8 @@ export const mayHaveLeft = (booking: Pick<SittingBooking, "startTime">, now: Dat
 /**
  * What the table history says of bookings. A booking keeps its planned times when guests come or
  * leave early, so this reads instead whether the party was seated at the table for this booking and
- * whether the table is still in use. Seating the table again, as after a clear by mistake, takes a
- * departure back. One past its end can only still be seated (#14828): its tables are free of it
+ * whether the table is still in use. Seating the party again, as after a clear by mistake, takes a
+ * departure back, but only until its booking is completed a few minutes later. One past its end can only still be seated (#14828): its tables are free of it
  * already. Bookings the history says nothing about are left out.
  */
 export async function sittingsOf<T extends SittingBooking>(

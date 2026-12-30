@@ -177,6 +177,27 @@ describe("TablesClient", () => {
     });
   });
 
+  describe("changeStatus", () => {
+    it("returns the table and how to take the clear back (#14683)", async () => {
+      const table = { ...fakeTable, status: "DIRTY" };
+      const undo = { reservationId: "r1", until: "2026-03-01T20:05:00.000Z" };
+      mockFetch.mockResolvedValueOnce(jsonResponse({ data: table, undo }));
+
+      expect(await makeClient().changeStatus("t1", "DIRTY")).toEqual({ table, undo });
+    });
+
+    it("sends the booking to seat again", async () => {
+      mockFetch.mockResolvedValueOnce(jsonResponse({ data: fakeTable }));
+
+      await makeClient().changeStatus("t1", "OCCUPIED", "r1");
+
+      expect(JSON.parse(mockFetch.mock.calls[0]![1]?.body as string)).toEqual({
+        status: "OCCUPIED",
+        reservationId: "r1",
+      });
+    });
+  });
+
   describe("getStatuses", () => {
     it("requests GET /api/v1/venues/:venueId/table-statuses and unwraps data", async () => {
       const deltas = [

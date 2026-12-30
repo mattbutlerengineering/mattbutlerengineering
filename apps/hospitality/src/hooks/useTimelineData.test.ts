@@ -30,6 +30,7 @@ vi.mock("./useApiClient.js", () => ({
     tables: {
       list: mockTablesList,
       updateStatus: mockTablesUpdateStatus,
+      changeStatus: mockTablesUpdateStatus,
     },
   }),
 }));
@@ -598,7 +599,7 @@ describe("useTimelineData", () => {
   });
 
   describe("mutation: updateTableStatus", () => {
-    it("calls tables.updateStatus then invalidates", async () => {
+    it("changes the status then invalidates", async () => {
       mockReservationsList.mockResolvedValue({ data: [] });
       mockTablesList.mockResolvedValue({ data: [] });
       mockTablesUpdateStatus.mockResolvedValue({});

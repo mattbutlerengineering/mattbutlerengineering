@@ -100,6 +100,7 @@ import {
 } from "./timeline-sentences.js";
 import { RehearsalTimelinePage } from "./RehearsalTimelinePage.js";
 import { ChevronLeftIcon, ChevronRightIcon, CloseIcon } from "./timeline-icons.js";
+import { useClearUndo } from "../hooks/useClearUndo.js";
 import styles from "./TimelinePage.module.css";
 import { availabilityPath } from "../components/availability/availability-address.js";
 
@@ -498,7 +499,15 @@ function LiveTimelinePage() {
     announce(savedSentence(updated, t));
     if (warningCode === "DEPOSIT_WOULD_EXPIRE") {
       toast({
-        title: t("timeline.depositWouldExpire.title"),
+        title: t(
+          updated.guestName
+            ? "timeline.depositWouldExpire.titleNamed"
+            : "timeline.depositWouldExpire.title",
+          {
+            name: updated.guestName,
+            date: fmt.formatInstant(updated.startTime, { day: "numeric", month: "long" }),
+          }
+        ),
         description: t("timeline.depositWouldExpire.description"),
         // Stays until dismissed: nothing else on the page says it.
         duration: 0,
@@ -538,11 +547,13 @@ function LiveTimelinePage() {
     });
   };
 
+  const offerClearUndo = useClearUndo();
   const handleTableStatusChange = async (tableId: string, next: TableStatus) => {
     setTableStatusFailure(null);
     setPendingTableId(tableId);
     try {
-      await updateTableStatus(tableId, next);
+      const { undo } = await updateTableStatus(tableId, next);
+      if (undo) offerClearUndo(tableId, tableName(tableId) ?? t("timeline.announce.aTable"), undo);
       announce(
         t("timeline.announce.tableNow", {
           table: tableName(tableId) ?? t("timeline.announce.aTable"),

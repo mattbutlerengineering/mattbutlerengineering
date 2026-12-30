@@ -8,7 +8,6 @@ import { TableTransitionError, TableConcurrentUpdateError } from "../services/ta
 import { jwtVerify } from "jose";
 import type { VenueMembershipLookup } from "@mbe/auth/fastify";
 import { resolveVenueId } from "../services/resolve-venue.js";
-import { completeDepartedParty } from "../services/departed-party-completion.js";
 
 // Domain services are injected via buildApp({ services }) (issue #3357), so the
 // tables route no longer needs a vi.mock ring of sibling service modules to
@@ -65,8 +64,9 @@ vi.mock("../services/resolve-venue.js", () => ({
 }));
 
 // The completion itself is covered by departed-party-completion.test.ts.
+const { tableCleared } = vi.hoisted(() => ({ tableCleared: vi.fn() }));
 vi.mock("../services/departed-party-completion.js", () => ({
-  completeDepartedParty: vi.fn(),
+  createDepartedPartyCompletion: () => ({ tableCleared, complete: vi.fn() }),
 }));
 
 // Mock jose library for JWT verification
@@ -400,7 +400,7 @@ describe("Table Routes", () => {
       ["DIRTY", 1],
       ["READY", 0],
     ] as const)(
-      "setting %s completes a departed party's booking %i time(s) (#14274)",
+      "setting %s looks for a departed party's booking %i time(s) (#14274)",
       async (status, times) => {
         vi.mocked(jwtVerify).mockResolvedValueOnce({
           payload: mockJWTPayload,
@@ -416,7 +416,7 @@ describe("Table Routes", () => {
         });
 
         expect(response.statusCode).toBe(200);
-        expect(completeDepartedParty).toHaveBeenCalledTimes(times);
+        expect(tableCleared).toHaveBeenCalledTimes(times);
       }
     );
 
@@ -437,11 +437,35 @@ describe("Table Routes", () => {
         payload: { status: "DIRTY" },
       });
 
-      expect(completeDepartedParty).toHaveBeenCalledWith(
+      expect(tableCleared).toHaveBeenCalledWith(
         "table-123",
-        expect.objectContaining({ type: "staff", via: "agent" }),
-        expect.objectContaining({ transitions: app.transitions })
+        expect.objectContaining({ type: "staff", via: "agent" })
       );
+    });
+
+    it.each([
+      ["offers the undo", { reservationId: "res-1", until: "2026-03-01T20:05:00.000Z" }],
+      ["offers none when no booking is to be completed", null],
+    ])("%s (#14683)", async (_case, undo) => {
+      vi.mocked(jwtVerify).mockResolvedValueOnce({
+        payload: mockJWTPayload,
+        protectedHeader: { alg: "RS256" },
+      } as never);
+      vi.mocked(tableService.updateStatus).mockResolvedValueOnce({
+        ...mockTable,
+        status: "DIRTY" as const,
+      });
+      tableCleared.mockResolvedValueOnce(undo);
+
+      const response = await app.inject({
+        method: "PATCH",
+        url: "/api/v1/tables/table-123/status",
+        headers: { "x-auth-bypass": "true" },
+        payload: { status: "DIRTY" },
+      });
+
+      expect(response.statusCode).toBe(200);
+      expect(JSON.parse(response.body).undo).toEqual(undo ?? undefined);
     });
 
     it("passes acted-via 'agent' to the service when the agent header is set", async () => {

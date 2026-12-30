@@ -359,6 +359,8 @@ vi.mock("../components/timeline/WalkInDialog", async () => {
 });
 
 const mockToast = vi.hoisted(() => vi.fn());
+const offerClearUndo = vi.hoisted(() => vi.fn());
+vi.mock("../hooks/useClearUndo.js", () => ({ useClearUndo: () => offerClearUndo }));
 vi.mock("@mattbutlerengineering/rialto", async () => {
   const { useLayoutEffect, useRef } = await vi.importActual<typeof React>("react");
   return {
@@ -633,7 +635,7 @@ function makeTimelineData(overrides: Partial<UseTimelineDataResult> = {}): UseTi
     updateReservation: vi.fn().mockResolvedValue({ reservation: defaultReservation }),
     markNoShow: vi.fn().mockResolvedValue({ reservation: defaultReservation }),
     createWalkIn: vi.fn().mockResolvedValue(WALK_IN_RESERVATION),
-    updateTableStatus: vi.fn().mockResolvedValue(undefined),
+    updateTableStatus: vi.fn().mockResolvedValue({ table: defaultTable }),
     ...overrides,
   };
 }
@@ -1482,8 +1484,8 @@ describe("TimelinePage", () => {
       if (warnings) {
         expect(mockToast).toHaveBeenCalledWith(
           expect.objectContaining({
-            title: expect.stringMatching(/deposit/i),
-            description: expect.stringMatching(/card.*runs out/i),
+            title: expect.stringMatching(/deposit won.t last to \w+ \d+/),
+            description: expect.stringMatching(/ask the guest to book .* online, then cancel/),
             duration: 0,
           })
         );
@@ -1690,7 +1692,7 @@ describe("TimelinePage", () => {
 
   describe("table status changes", () => {
     it("calls updateTableStatus from useTimelineData", async () => {
-      const updateTableStatus = vi.fn().mockResolvedValue(undefined);
+      const updateTableStatus = vi.fn().mockResolvedValue({ table: makeTable() });
       vi.mocked(useTimelineData).mockReturnValue(makeTimelineData({ updateTableStatus }));
 
       renderPage();
@@ -1701,6 +1703,19 @@ describe("TimelinePage", () => {
       await waitFor(() => {
         expect(updateTableStatus).toHaveBeenCalledWith("t1", "OCCUPIED");
       });
+    });
+
+    it("offers to undo a clear that ends the party's visit (#14683)", async () => {
+      const undo = { reservationId: "r1", until: "2026-03-01T20:05:00.000Z" };
+      const updateTableStatus = vi.fn().mockResolvedValue({ table: makeTable(), undo });
+      vi.mocked(useTimelineData).mockReturnValue(makeTimelineData({ updateTableStatus }));
+
+      renderPage();
+      fireEvent.click(await screen.findByTestId("table-status-t1"));
+
+      await waitFor(() =>
+        expect(offerClearUndo).toHaveBeenCalledExactlyOnceWith("t1", expect.any(String), undo)
+      );
     });
 
     it("shows error message when updateTableStatus fails (e.g. 409 conflict)", async () => {
@@ -1766,7 +1781,7 @@ describe("TimelinePage", () => {
       const updateTableStatus = vi
         .fn()
         .mockRejectedValueOnce(new Error("Invalid table transition"))
-        .mockResolvedValueOnce(undefined);
+        .mockResolvedValueOnce({ table: makeTable() });
       vi.mocked(useTimelineData).mockReturnValue(makeTimelineData({ updateTableStatus }));
 
       renderPage();

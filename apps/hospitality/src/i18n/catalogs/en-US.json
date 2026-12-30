@@ -1156,6 +1156,14 @@
   "inviteRsvpChip": {
     "text": "{{in}} of {{total}} in"
   },
+  "tableClear": {
+    "cleared": "{{table}} is cleared",
+    "clearedDetail": "Its booking is completed in 5 minutes.",
+    "undo": "Undo",
+    "undone": "The party is back at {{table}}",
+    "undoFailed": "{{table}} could not be put back",
+    "undoFailedDetail": "Its booking may already be completed, or the table is in use again."
+  },
   "timeline": {
     "page": {
       "title": "Timeline",
@@ -1180,8 +1188,9 @@
       "tableStatusBanner": "Table status not changed."
     },
     "depositWouldExpire": {
-      "title": "The deposit won't last to the new date",
-      "description": "The guest's card hold runs out first, so a no-show could not be charged. To keep a deposit, cancel and book the new date again."
+      "titleNamed": "{{name}}'s deposit won't last to {{date}}",
+      "title": "This booking's deposit won't last to {{date}}",
+      "description": "A card hold runs out before then, so a no-show could not be charged. If you need a deposit, ask the guest to book the new date online, then cancel this booking."
     },
     "announce": {
       "seatNotFinishedNamed": "Seating {{name}} did not finish. Check the reservation and the table.",

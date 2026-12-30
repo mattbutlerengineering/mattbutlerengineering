@@ -1,6 +1,10 @@
 import { useMemo } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { ApiClientError, type ReservationUpdateResult } from "@mbe/api-client";
+import {
+  ApiClientError,
+  type ReservationUpdateResult,
+  type TableStatusChange,
+} from "@mbe/api-client";
 import type {
   Reservation,
   Table,
@@ -65,7 +69,7 @@ export interface UseTimelineDataResult {
   ) => Promise<ReservationUpdateResult>;
   markNoShow: (id: string) => Promise<{ reservation: Reservation; warning?: string }>;
   createWalkIn: (data: WalkInRequest) => Promise<Reservation>;
-  updateTableStatus: (tableId: string, status: TableStatus) => Promise<void>;
+  updateTableStatus: (tableId: string, status: TableStatus) => Promise<TableStatusChange>;
 }
 
 /* ── Hook ───────────────────────────────────────────── */
@@ -185,10 +189,8 @@ export function useTimelineData({ venueId, date }: UseTimelineDataParams): UseTi
   const createWalkIn = (data: WalkInRequest): Promise<Reservation> =>
     write(() => api.reservations.walkIn(data));
 
-  const updateTableStatus = (tableId: string, status: TableStatus): Promise<void> =>
-    write(async () => {
-      await api.tables.updateStatus(tableId, status);
-    });
+  const updateTableStatus = (tableId: string, status: TableStatus): Promise<TableStatusChange> =>
+    write(() => api.tables.changeStatus(tableId, status));
 
   return {
     reservations,

@@ -18,6 +18,13 @@ export interface ListTablesParams {
   activeOnly?: boolean;
 }
 
+/** A changed table. */
+export interface TableStatusChange {
+  table: Table;
+  /** Set when the party's booking is about to be completed; seating it again before then undoes the clear. */
+  undo?: { reservationId: string; until: string };
+}
+
 /**
  * Table management. Each method runs the endpoint definition the route in
  * `services/reservations/src/routes/tables.ts` is registered from.
@@ -74,13 +81,20 @@ export class TablesClient {
    * Update the status of a table
    */
   async updateStatus(id: string, tableStatus: string, reservationId?: string): Promise<Table> {
-    const status = tableStatus as TableStatus;
-    return (
-      await this.client.call(tableEndpoints.updateStatus, {
-        params: { id },
-        body: { status, ...(reservationId ? { reservationId } : {}) },
-      })
-    ).data;
+    return (await this.changeStatus(id, tableStatus, reservationId)).table;
+  }
+
+  /** `updateStatus()`, plus how to take the clear of a departed party's table back (#14683). */
+  async changeStatus(
+    id: string,
+    tableStatus: string,
+    reservationId?: string
+  ): Promise<TableStatusChange> {
+    const { data, undo } = await this.client.call(tableEndpoints.updateStatus, {
+      params: { id },
+      body: { status: tableStatus as TableStatus, ...(reservationId ? { reservationId } : {}) },
+    });
+    return { table: data, ...(undo && { undo }) };
   }
 
   /**

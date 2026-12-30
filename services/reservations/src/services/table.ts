@@ -86,6 +86,20 @@ async function updateCovers(
   });
 }
 
+/** Whether the booking's party was the last to sit at the table. */
+async function satLast(
+  tx: Prisma.TransactionClient,
+  tableId: string,
+  reservationId: string
+): Promise<boolean> {
+  const sitting = await tx.tableEvent.findFirst({
+    where: { tableId, toStatus: "OCCUPIED" },
+    orderBy: { createdAt: "desc" },
+    select: { reservationId: true },
+  });
+  return sitting?.reservationId === reservationId;
+}
+
 export const tableService = {
   async list(
     page: number,
@@ -248,7 +262,13 @@ export const tableService = {
           .map((member) => member.tableId)
           .filter((tableId) => tableId !== id);
       }
-      transitionTable(current.status, status as TableStatus);
+      // A table cleared by mistake goes back to the party that sat there last (#14683).
+      const putBack =
+        reservationId !== undefined &&
+        current.status === "DIRTY" &&
+        (await satLast(tx, id, reservationId));
+      if (putBack) joinedTableIds = [];
+      else transitionTable(current.status, status as TableStatus);
       const { count } = await tx.table.updateMany({
         where: { id, status: current.status },
         data: { status: status as TableStatus },

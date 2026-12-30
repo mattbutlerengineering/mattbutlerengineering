@@ -1,3 +1,5 @@
+import type { ReservationEventActor } from "../services/reservation-events.js";
+
 export const DEFAULT_QUEUE_NAME = "mbe-notifications";
 
 export const DEFAULT_JOB_OPTIONS = {
@@ -19,6 +21,7 @@ export const JOB_TYPES = {
   TIME_UPGRADE_NOTICE: "time-upgrade-notice",
   BIG_TABLE_EMAIL: "big-table-email",
   EVENT_HOLD_EXPIRY: "event-hold-expiry",
+  DEPARTED_PARTY: "departed-party",
 } as const;
 
 export type JobType = (typeof JOB_TYPES)[keyof typeof JOB_TYPES];
@@ -167,6 +170,17 @@ export interface EventHoldExpiryPayload {
   venueId: string;
 }
 
+/** Completes the booking of a party that left, once staff can no longer undo it (#14683). */
+export interface DepartedPartyPayload {
+  tableId: string;
+  reservationId: string;
+  venueId: string;
+  /** ISO time the party's last table was cleared. */
+  clearedAt: string;
+  /** Who cleared it: the completion is theirs. */
+  actor: ReservationEventActor;
+}
+
 /** Delivers a committed reservation time-upgrade notice and reconciles reminders/calendar (#13123). */
 export interface TimeUpgradeNoticePayload {
   notificationId: string;
@@ -185,6 +199,7 @@ export type JobPayloadMap = {
   [JOB_TYPES.SLOT_ALERT_EXPIRY]: SlotAlertExpiryPayload;
   [JOB_TYPES.HOLD_EXPIRY]: HoldExpiryPayload;
   [JOB_TYPES.EVENT_HOLD_EXPIRY]: EventHoldExpiryPayload;
+  [JOB_TYPES.DEPARTED_PARTY]: DepartedPartyPayload;
   [JOB_TYPES.CLOSURE_REFUND]: ClosureRefundPayload;
   [JOB_TYPES.TIME_UPGRADE_NOTICE]: TimeUpgradeNoticePayload;
 };
