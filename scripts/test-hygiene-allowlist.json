@@ -1,4 +1,33 @@
 {
   "_comment": "Ratchet allowlist for scripts/check-test-hygiene.mjs (ADR-061). rule -> file -> count. Entries only shrink: fix the hit, lower or delete the entry.",
-  "retries": {}
+  "prose-only": {
+    "apps/hospitality/src/known-gaps-drift.test.ts": 1,
+    "packages/agent-core/src/__tests__/reviewer-read-only-clause.test.ts": 1,
+    "packages/rialto/scripts/patterns-structure.test.ts": 1,
+    "scripts/__tests__/docs-script-refs.test.mjs": 1,
+    "scripts/__tests__/ideate-partial-batch.test.mjs": 1,
+    "scripts/__tests__/implement-queue-prompt-scope.test.mjs": 1,
+    "scripts/__tests__/implement-queue-worker-contract.test.mjs": 1,
+    "scripts/__tests__/no-literal-body-at-file.test.mjs": 1,
+    "scripts/__tests__/pr-batching.test.mjs": 1,
+    "scripts/__tests__/routine-prompts-neutral.test.mjs": 1,
+    "scripts/__tests__/routines-rest-only.test.mjs": 1,
+    "scripts/__tests__/scheduled-tasks-doc.test.mjs": 1
+  },
+  "_reasons": {
+    "prose-only": {
+      "apps/hospitality/src/known-gaps-drift.test.ts": "pre-existing when ADR-085 landed; review in #15039",
+      "packages/agent-core/src/__tests__/reviewer-read-only-clause.test.ts": "pre-existing when ADR-085 landed; review in #15039",
+      "packages/rialto/scripts/patterns-structure.test.ts": "pre-existing when ADR-085 landed; review in #15039",
+      "scripts/__tests__/docs-script-refs.test.mjs": "pre-existing when ADR-085 landed; review in #15039",
+      "scripts/__tests__/ideate-partial-batch.test.mjs": "pre-existing when ADR-085 landed; review in #15039",
+      "scripts/__tests__/implement-queue-prompt-scope.test.mjs": "pre-existing when ADR-085 landed; review in #15039",
+      "scripts/__tests__/implement-queue-worker-contract.test.mjs": "pre-existing when ADR-085 landed; review in #15039",
+      "scripts/__tests__/no-literal-body-at-file.test.mjs": "pre-existing when ADR-085 landed; review in #15039",
+      "scripts/__tests__/pr-batching.test.mjs": "pre-existing when ADR-085 landed; review in #15039",
+      "scripts/__tests__/routine-prompts-neutral.test.mjs": "pre-existing when ADR-085 landed; review in #15039",
+      "scripts/__tests__/routines-rest-only.test.mjs": "pre-existing when ADR-085 landed; review in #15039",
+      "scripts/__tests__/scheduled-tasks-doc.test.mjs": "pre-existing when ADR-085 landed; review in #15039"
+    }
+  }
 }
