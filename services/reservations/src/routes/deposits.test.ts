@@ -127,6 +127,8 @@ function makeDeposit(overrides: Partial<Deposit> = {}): Deposit {
     upgradeFeeChargedCents: null,
     upgradeFeeCheckedAt: null,
     refundOwedCents: null,
+    refundSettledCents: null,
+    refundRetriedAt: null,
     uncollectableAt: null,
     feeAmountCents: null,
     refundAmountCents: null,
@@ -587,7 +589,10 @@ describe("Deposit API routes", () => {
         .mockResolvedValueOnce(owed) // retryFailedRefund
         .mockResolvedValueOnce(owed) // refreshRefundOwed
         .mockResolvedValueOnce({ ...owed, refundOwedCents: null });
-      mockDepositDb.updateMany.mockResolvedValueOnce({ count: 1 });
+      mockDepositDb.updateMany
+        .mockResolvedValueOnce({ count: 1 }) // claimed for sending
+        .mockResolvedValueOnce({ count: 1 }) // nothing owed any more
+        .mockResolvedValueOnce({ count: 1 }); // claim released
       const totals = [0, 5000];
       payments.respond("getChargeAmounts", () => ({
         capturedCents: 5000,
@@ -609,6 +614,41 @@ describe("Deposit API routes", () => {
       expect(response.statusCode).toBe(200);
       expect(JSON.parse(response.body).data.refundOwedCents).toBeNull();
       expect(payments.calls.filter((call) => call.op === "createPartialRefund")).toHaveLength(1);
+    });
+  });
+
+  describe("GET /api/v1/deposits/owed-refunds (#15137)", () => {
+    it("lists who is still owed what, without payment ids", async () => {
+      mockDepositDb.findMany.mockResolvedValueOnce([
+        {
+          refundOwedCents: 2500,
+          currency: "usd",
+          reservation: { id: "res-9", date: new Date("2027-01-02"), guestName: "Ada" },
+        },
+      ]);
+
+      const response = await app.inject({
+        method: "GET",
+        url: "/api/v1/deposits/owed-refunds?venueId=venue-1",
+        headers: { authorization: ADMIN_TOKEN },
+      });
+
+      expect(response.statusCode).toBe(200);
+      expect(JSON.parse(response.body)).toEqual({
+        data: [
+          {
+            reservationId: "res-9",
+            guestName: "Ada",
+            date: "2027-01-02",
+            refundOwedCents: 2500,
+            currency: "usd",
+          },
+        ],
+      });
+      expect(mockDepositDb.findMany.mock.lastCall![0].where).toEqual({
+        reservation: { venueId: "venue-1" },
+        refundOwedCents: { gt: 0 },
+      });
     });
   });
 
@@ -1022,6 +1062,7 @@ describe("Deposit API routes", () => {
       uncollectableAt: null,
       postCaptureRefundCents: null,
       refundOwedCents: null,
+      refundSettledCents: null,
       createdAt: "2026-01-25T00:00:00.000Z",
       updatedAt: "2026-01-25T00:00:00.000Z",
     };

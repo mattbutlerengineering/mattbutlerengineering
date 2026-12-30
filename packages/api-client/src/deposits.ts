@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { Deposit, DepositStatusView } from "@mbe/types";
+import type { Deposit, DepositStatusView, OwedRefund } from "@mbe/types";
 import { DepositSchema, depositEndpoints, depositStatusEndpoints } from "@mbe/types";
 import { ApiValidationError, type ApiClient } from "./client.js";
 
@@ -107,6 +107,25 @@ export class DepositsClient {
    */
   async retryRefund(id: string): Promise<Deposit> {
     return (await this.client.call(depositEndpoints.retryRefund, { params: { id } })).data;
+  }
+
+  /**
+   * Record that the venue gave the guest what is owed outside Stripe, so it is never sent again.
+   */
+  async settleRefund(id: string, refundOwedCents: number): Promise<Deposit> {
+    return (
+      await this.client.call(depositEndpoints.settleRefund, {
+        params: { id },
+        body: { refundOwedCents },
+      })
+    ).data;
+  }
+
+  /**
+   * The venue's bookings whose guest is still owed a deposit refund.
+   */
+  async listOwedRefunds(venueId: string): Promise<OwedRefund[]> {
+    return (await this.client.call(depositEndpoints.owedRefunds, { query: { venueId } })).data;
   }
 
   /**

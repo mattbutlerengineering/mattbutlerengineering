@@ -1355,6 +1355,7 @@ export async function mockApi(page: Page, options?: MockApiOptions): Promise<Sse
   // (depositAtRiskCount) plus one forfeited (noShowExposureCents), matching
   // the shape computeDepositStats expects.
   route("**/api/v1/deposits?*", (route) => jsonOk(route, buildDepositsFixture(clock.now())));
+  route("**/api/v1/deposits/owed-refunds?*", (route) => jsonOk(route, []));
   // The details surface's single-deposit lookup (getStatusByReservation, #9558)
   // expects one deposit status or null: these reservations have none.
   route("**/api/v1/reservations/*/deposit-status", (route) => jsonOk(route, null));

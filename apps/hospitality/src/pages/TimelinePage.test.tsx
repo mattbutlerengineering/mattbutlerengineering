@@ -62,6 +62,7 @@ vi.mock("../hooks/useDeposits.js", () => ({
   useDepositByReservation: vi.fn().mockReturnValue({ data: null, isLoading: false, error: null }),
   useCreateDeposit: vi.fn().mockReturnValue({ isPending: false, mutateAsync: vi.fn() }),
   useRetryDepositRefund: () => ({ isPending: false, mutateAsync: vi.fn() }),
+  useSettleDepositRefund: () => ({ isPending: false, mutateAsync: vi.fn() }),
   DEPOSITS_QUERY_KEY: "deposits",
 }));
 

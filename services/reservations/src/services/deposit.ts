@@ -1,5 +1,6 @@
 import type { Deposit, DepositStatus, Prisma } from "../generated/prisma/index.js";
 import { prisma } from "./database.js";
+import type { OwedRefund } from "@mbe/types";
 import { inVenueTransaction } from "./in-venue-transaction.js";
 import { isProfileEmail } from "./guest-profile-email.js";
 import { getCurrentVenueId } from "./venue-context-store.js";
@@ -125,6 +126,9 @@ class DepositNotFoundError extends Error {
     this.name = "DepositNotFoundError";
   }
 }
+
+/** How long a resent refund may still be on its way to Stripe. */
+const REFUND_SEND_WINDOW_MS = 5 * 60_000;
 
 export class DepositConcurrentUpdateError extends Error {
   constructor(id: string, action: string) {
@@ -528,9 +532,11 @@ export class DepositService {
     const { capturedCents, refundedCents: stripeRefundedCents } =
       await this.stripe.getChargeAmounts(pi);
     const maxRefundable = Math.min(deposit.amountCents, capturedCents) - stripeRefundedCents;
-    const owed = Math.min(targetCents - stripeRefundedCents, maxRefundable);
+    const owed =
+      Math.min(targetCents - stripeRefundedCents, maxRefundable) -
+      (deposit.refundSettledCents ?? 0);
     if (owed <= 0) {
-      if (stripeRefundedCents > alreadyRecorded) {
+      if (stripeRefundedCents + (deposit.refundSettledCents ?? 0) > alreadyRecorded) {
         await this.recordPostCaptureRefund(deposit.id, stripeRefundedCents);
       }
       return { refundedCents: 0 };
@@ -538,6 +544,7 @@ export class DepositService {
 
     const failed = await this.stripe.countFailedDepositRefunds(pi, deposit.id, "refundPartial");
     const key = `${deposit.id}:${keySuffix}:${owed}${failed > 0 ? `:${failed}` : ""}`;
+    await this.claimRefundSend(deposit);
     await this.stripe.createPartialRefund(pi, owed, deposit.id, key);
     await this.recordPostCaptureRefund(deposit.id, stripeRefundedCents + owed);
     return { refundedCents: owed };
@@ -833,8 +840,10 @@ export class DepositService {
   async recordPostCaptureRefund(depositId: string, amountRefundedCents: number): Promise<Deposit> {
     const deposit = await this._requireDeposit(depositId);
 
+    // What was paid outside Stripe is part of what the guest is due (#15136).
+    const settledCents = deposit.status === "applied" ? (deposit.refundSettledCents ?? 0) : 0;
     const postCaptureCents =
-      amountRefundedCents - this._plannedRefundCents(deposit, amountRefundedCents);
+      amountRefundedCents - this._plannedRefundCents(deposit, amountRefundedCents) + settledCents;
 
     if (postCaptureCents <= 0) {
       return deposit;
@@ -883,14 +892,21 @@ export class DepositService {
     if (!deposit.stripePaymentIntentId || dueCents <= 0) return deposit;
 
     const charge = await this.stripe.getChargeAmounts(deposit.stripePaymentIntentId);
-    const owedCents = Math.min(dueCents, charge.capturedCents) - charge.refundedCents;
+    const owedCents =
+      Math.min(dueCents, charge.capturedCents) -
+      charge.refundedCents -
+      (deposit.refundSettledCents ?? 0);
     const refundOwedCents = owedCents > 0 ? owedCents : null;
     if (refundOwedCents === deposit.refundOwedCents) return deposit;
 
     const venueId = getCurrentVenueId();
     await inVenueTransaction(prisma, venueId, async (tx) => {
       const { count } = await tx.deposit.updateMany({
-        where: { id: depositId, refundOwedCents: deposit.refundOwedCents },
+        where: {
+          id: depositId,
+          refundOwedCents: deposit.refundOwedCents,
+          refundSettledCents: deposit.refundSettledCents,
+        },
         data: {
           refundOwedCents,
           ...(refundOwedCents !== null && deposit.status === "applied"
@@ -928,7 +944,10 @@ export class DepositService {
       await this.refundPartial(depositId, dueCents, actor);
     } else {
       const charge = await this.stripe.getChargeAmounts(paymentIntentId);
-      const toSend = Math.min(dueCents, charge.capturedCents) - charge.refundedCents;
+      const toSend =
+        Math.min(dueCents, charge.capturedCents) -
+        charge.refundedCents -
+        (deposit.refundSettledCents ?? 0);
       if (toSend > 0) {
         const failed = await this.stripe.countFailedDepositRefunds(
           paymentIntentId,
@@ -936,10 +955,114 @@ export class DepositService {
           "refundPartial"
         );
         const key = `${depositId}:retryRefund:${toSend}:${failed}`;
+        await this.claimRefundSend(deposit);
         await this.stripe.createPartialRefund(paymentIntentId, toSend, depositId, key);
       }
     }
-    return this.refreshRefundOwed(depositId, 0, actor);
+    const updated = await this.refreshRefundOwed(depositId, 0, actor);
+    // Stripe answered: if it failed again, it can be sent or marked as paid at once.
+    await prisma.deposit.updateMany({
+      where: { id: depositId, refundRetriedAt: updated.refundRetriedAt },
+      data: { refundRetriedAt: null },
+    });
+    return updated;
+  }
+
+  /**
+   * Stamps a deposit right before an owed refund goes to Stripe, so
+   * {@link settleRefundOutsideStripe} cannot count it as paid meanwhile, and refuses when it was
+   * already marked as paid or is being sent (#15136). Nothing owed needs no stamp.
+   */
+  async claimRefundSend(deposit: Deposit): Promise<void> {
+    if (!deposit.refundOwedCents) return;
+    const { count } = await prisma.deposit.updateMany({
+      where: {
+        id: deposit.id,
+        refundOwedCents: deposit.refundOwedCents,
+        refundSettledCents: deposit.refundSettledCents,
+        OR: [
+          { refundRetriedAt: null },
+          { refundRetriedAt: { lt: new Date(Date.now() - REFUND_SEND_WINDOW_MS) } },
+        ],
+      },
+      data: { refundRetriedAt: new Date() },
+    });
+    if (count === 0) throw new DepositConcurrentUpdateError(deposit.id, "claimRefundSend");
+  }
+
+  /**
+   * Records that the venue gave the guest what is owed outside Stripe, for example in cash (#15136).
+   * The amount stays on the row and every later refund leaves it out, so it is never paid twice.
+   */
+  async settleRefundOutsideStripe(
+    depositId: string,
+    expectedCents: number,
+    actor: ReservationEventActor = SYSTEM_ACTOR
+  ): Promise<Deposit> {
+    const conflict = () => new DepositConcurrentUpdateError(depositId, "settleRefundOutsideStripe");
+    // Read before Stripe is asked: a resend that starts after this changes the stamp, and the
+    // write below then finds no row.
+    const { refundOwedCents, refundRetriedAt } = await this._requireDeposit(depositId);
+    const isBeingSent =
+      refundRetriedAt !== null && refundRetriedAt.getTime() > Date.now() - REFUND_SEND_WINDOW_MS;
+    if (refundOwedCents !== expectedCents || isBeingSent) throw conflict();
+
+    // A resend that got through since is not the venue's cash.
+    const deposit = await this.refreshRefundOwed(depositId);
+    if (deposit.refundOwedCents !== expectedCents) throw conflict();
+
+    const venueId = getCurrentVenueId();
+    await inVenueTransaction(prisma, venueId, async (tx) => {
+      const { count } = await tx.deposit.updateMany({
+        where: {
+          id: depositId,
+          refundOwedCents: expectedCents,
+          refundSettledCents: deposit.refundSettledCents,
+          refundRetriedAt,
+        },
+        data: {
+          refundOwedCents: null,
+          refundSettledCents: (deposit.refundSettledCents ?? 0) + expectedCents,
+        },
+      });
+      if (count === 0) throw conflict();
+      if (deposit.reservationId === null) return;
+      await recordReservationEvent(tx, {
+        reservationId: deposit.reservationId,
+        venueId,
+        kind: "deposit_transition",
+        actor,
+        from: { depositStatus: "refund_failed" },
+        to: { depositStatus: "refund_settled" },
+      });
+    });
+    return this._requireDeposit(depositId);
+  }
+
+  /** The venue's deposits whose guest is still owed a refund, newest visit first (#15137). */
+  async listOwedRefunds(venueId: string): Promise<OwedRefund[]> {
+    const deposits = await prisma.deposit.findMany({
+      where: { reservation: { venueId }, refundOwedCents: { gt: 0 } },
+      select: {
+        refundOwedCents: true,
+        currency: true,
+        reservation: { select: { id: true, date: true, guestName: true } },
+      },
+      orderBy: { reservation: { date: "desc" } },
+    });
+    return deposits.flatMap(({ refundOwedCents, currency, reservation }) =>
+      reservation && refundOwedCents
+        ? [
+            {
+              reservationId: reservation.id,
+              guestName: reservation.guestName,
+              date: reservation.date.toISOString().slice(0, 10),
+              refundOwedCents,
+              currency,
+            },
+          ]
+        : []
+    );
   }
 
   /**
@@ -1203,7 +1326,9 @@ export class DepositService {
               // is left on every retry (#15105).
               const charge = await this.stripe.getChargeAmounts(deposit.stripePaymentIntentId);
               toRefundCents =
-                Math.min(refundAmountCents, charge.capturedCents) - charge.refundedCents;
+                Math.min(refundAmountCents, charge.capturedCents) -
+                charge.refundedCents -
+                (deposit.refundSettledCents ?? 0);
               failedRefunds = await this.stripe.countFailedDepositRefunds(
                 deposit.stripePaymentIntentId,
                 depositId,
@@ -1220,6 +1345,7 @@ export class DepositService {
           // a refund the bank rejected (#15128), needs a new one.
           const isRepeat = toRefundCents === refundAmountCents && failedRefunds === 0;
           const failedPart = failedRefunds > 0 ? `:${failedRefunds}` : "";
+          await this.claimRefundSend(deposit);
           try {
             await this.stripe.createPartialRefund(
               deposit.stripePaymentIntentId,

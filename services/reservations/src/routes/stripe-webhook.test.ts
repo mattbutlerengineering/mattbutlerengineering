@@ -1132,6 +1132,8 @@ describe("POST /api/v1/stripe/webhook", () => {
       status: "partial_refunded",
       refundAmountCents: 3000,
       refundOwedCents: null,
+      refundSettledCents: null,
+      refundRetriedAt: null,
     };
 
     beforeEach(() => {
@@ -1187,7 +1189,7 @@ describe("POST /api/v1/stripe/webhook", () => {
       expect(mockDepositUpdateMany.mock.calls).toEqual([
         [
           {
-            where: { id: "dep_closure", refundOwedCents: null },
+            where: { id: "dep_closure", refundOwedCents: null, refundSettledCents: null },
             data: { refundOwedCents: 3000 },
           },
         ],
@@ -1211,11 +1213,32 @@ describe("POST /api/v1/stripe/webhook", () => {
       expect(mockDepositUpdateMany.mock.calls).toEqual([
         [
           {
-            where: { id: "dep_closure", refundOwedCents: 3000 },
+            where: { id: "dep_closure", refundOwedCents: 3000, refundSettledCents: null },
             data: { refundOwedCents: null },
           },
         ],
       ]);
+    });
+
+    it("counts nothing from an old notice about a refund that was paid another way (#15136)", async () => {
+      const settled = {
+        ...partial,
+        status: "applied",
+        refundAmountCents: null,
+        postCaptureRefundCents: 3000,
+        refundSettledCents: 3000,
+      };
+      mockDepositFindFirst.mockResolvedValue(settled);
+      mockDepositFindUnique.mockResolvedValue(settled);
+      payments.respond("getChargeAmounts", () => ({ capturedCents: 5000, refundedCents: 0 }));
+
+      await post(
+        { payment_intent: "pi_closure", amount_refunded: 3000, currency: "usd", refunded: false },
+        "charge.refunded"
+      );
+
+      const due = mockDepositUpdateMany.mock.calls.map(([call]) => call.data);
+      expect(due).not.toContainEqual({ postCaptureRefundCents: 6000 });
     });
 
     it("ignores a refund that is not ours (no closureRefund leg)", async () => {

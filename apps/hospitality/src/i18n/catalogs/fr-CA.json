@@ -1187,6 +1187,12 @@
       "noFee": "Les réservations directes et par assistant ne comportent aucuns frais de plateforme.",
       "unspecified": "Non précisé",
       "loadFailed": "Impossible de charger les canaux de réservation"
+    },
+    "owedRefunds": {
+      "title": "Remboursements encore dus",
+      "booking": "{{guest}}, {{date}}",
+      "guestUnnamed": "Client sans nom",
+      "loadFailed": "Impossible de vérifier les remboursements encore dus"
     }
   },
   "inviteRsvpChip": {
@@ -1355,13 +1361,23 @@
         "partialRefunded": "Partiellement remboursé",
         "uncollectable": "Irrécouvrable",
         "upgradeFeeCharged": "Frais de surclassement facturés",
-        "refundFailed": "Le remboursement n’a pas abouti"
+        "refundFailed": "Le remboursement n’a pas abouti",
+        "refundSettled": "Remboursement payé autrement"
       },
-      "refundOwed": "Le remboursement n’a pas abouti. {{amount}} sont encore dus au client. Si vous l’avez déjà payé autrement, ne le renvoyez pas.",
+      "refundOwed": "Le remboursement n’a pas abouti. {{amount}} sont encore dus au client.",
       "refundOwedAskAdmin": "Le remboursement n’a pas abouti. {{amount}} sont encore dus au client. Demandez à un administrateur de le renvoyer.",
       "refundAgain": "Renvoyer le remboursement",
       "refundSending": "Envoi…",
-      "refundFailedAgain": "Le remboursement a encore échoué. Payez le client autrement."
+      "refundFailedAgain": "Le remboursement a encore échoué. Payez le client autrement.",
+      "refundSettled": "{{amount}} payés au client autrement",
+      "paidAnotherWay": "Payé autrement",
+      "settleConfirm": {
+        "title": "Client déjà payé?",
+        "description": "Utilisez ceci si vous avez remis {{amount}} au client en argent comptant ou par virement. Le montant ne sera plus envoyé par Stripe et vous ne pourrez pas annuler.",
+        "confirm": "Marquer comme payé",
+        "cancel": "Annuler"
+      },
+      "refundInProgress": "Ce remboursement a changé ou est en cours d’envoi. Rechargez la page et réessayez dans 5 minutes."
     },
     "cancel": {
       "feeUnknown": "Nous n'avons pas pu vérifier les conditions d'annulation. L'annulation pourrait vous coûter une partie ou la totalité de votre dépôt.",

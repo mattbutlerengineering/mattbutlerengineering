@@ -185,6 +185,7 @@ vi.mock("../components/dashboard", () => ({
   }) => (
     <div data-testid="add-seating-what-if" data-total={demand?.total ?? 0} data-venue={venueId} />
   ),
+  OwedRefundsCard: () => null,
   ChannelAttributionWidget: ({ bySource }: { bySource: { direct: number } }) => (
     <div data-testid="channel-attribution-widget" data-direct={bySource.direct} />
   ),

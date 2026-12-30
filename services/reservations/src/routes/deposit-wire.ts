@@ -30,6 +30,7 @@ export function depositToWire(deposit: Deposit): WireDeposit {
     uncollectableAt: isoOrNull(deposit.uncollectableAt),
     postCaptureRefundCents: deposit.postCaptureRefundCents,
     refundOwedCents: deposit.refundOwedCents,
+    refundSettledCents: deposit.refundSettledCents,
     createdAt: deposit.createdAt.toISOString(),
     updatedAt: deposit.updatedAt.toISOString(),
   };

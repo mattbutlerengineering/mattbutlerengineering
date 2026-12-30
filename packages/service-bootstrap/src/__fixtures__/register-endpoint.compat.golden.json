@@ -685,7 +685,7 @@
     "configAbsent": true,
     "schemaHeadersAbsent": true,
     "requestSha256": "573e070a6d74dcf05b19c450fb11475b56b7ab69e5724abf0607f895568f3a59",
-    "responseSha256": "0382c4b7e48db28086aa4a56a611e80dd8decbb231f8d3ccf5a614524e55122e"
+    "responseSha256": "1001a34a2fee9bd96844a867651a71b4267a2d79ad5391911da2118c1b5e4cfe"
   },
   "depositEndpoints.lookup": {
     "method": "GET",
@@ -696,7 +696,7 @@
     "configAbsent": true,
     "schemaHeadersAbsent": true,
     "requestSha256": "32326b3754dc672dee68cac9c365f978875bad6a6edc5ef839cd65c523405496",
-    "responseSha256": "69fabf70374ff13d6d34d3ab87b3ca1decedd78d03995a520b2eac48c96f77ea"
+    "responseSha256": "57676b72e29bdbd58228489f69c7f97ef8e3da3e7d5f36c67033d4823e800d9c"
   },
   "depositEndpoints.get": {
     "method": "GET",
@@ -707,7 +707,7 @@
     "configAbsent": true,
     "schemaHeadersAbsent": true,
     "requestSha256": "a4a89ce827b400216d16afe4601c0b6d3fbf29023185bc6afafee032345f5bff",
-    "responseSha256": "12433347e986460e4526e49219518afa97b647b685f9803e1298586c71f29968"
+    "responseSha256": "1cbf106946953c81e67e16d8f0df42ff90d4eb38b8a36f91f22bf193857ca441"
   },
   "depositEndpoints.capture": {
     "method": "POST",
@@ -718,7 +718,7 @@
     "configAbsent": true,
     "schemaHeadersAbsent": true,
     "requestSha256": "a4a89ce827b400216d16afe4601c0b6d3fbf29023185bc6afafee032345f5bff",
-    "responseSha256": "f89202bfffdb5b4b137fd749d35d8bfa6d738e5af61b94bee7c38deb4eeda385"
+    "responseSha256": "e4cbcdfabcc618a88a99c58fcaad5a178e02ea4f2294de1e81a07610223a4c9a"
   },
   "depositEndpoints.refund": {
     "method": "POST",
@@ -729,7 +729,7 @@
     "configAbsent": true,
     "schemaHeadersAbsent": true,
     "requestSha256": "a4a89ce827b400216d16afe4601c0b6d3fbf29023185bc6afafee032345f5bff",
-    "responseSha256": "ecb9a478be53819fbdb04ab46e6e1b0273043c69eb89e720ffcd9b18925fb092"
+    "responseSha256": "d6e7434d48b3e452b202a13cf1a4b9328692616a57395f7a3040127c34cff71c"
   },
   "depositEndpoints.forfeit": {
     "method": "POST",
@@ -740,7 +740,7 @@
     "configAbsent": true,
     "schemaHeadersAbsent": true,
     "requestSha256": "a4a89ce827b400216d16afe4601c0b6d3fbf29023185bc6afafee032345f5bff",
-    "responseSha256": "6ace88d01820105460613b73471df368352ab96f3ccf30c3a01c206826315021"
+    "responseSha256": "08af4a05a4db39501945fea4cc809e69953cee98452e194bcc9205dd6440aa54"
   },
   "depositEndpoints.retryRefund": {
     "method": "POST",
@@ -751,7 +751,30 @@
     "configAbsent": true,
     "schemaHeadersAbsent": true,
     "requestSha256": "a4a89ce827b400216d16afe4601c0b6d3fbf29023185bc6afafee032345f5bff",
-    "responseSha256": "23dc6eb11e793f2dd0e017a5f63a2d296aa68c90d437f6a0225f63cd78fe1a31"
+    "responseSha256": "c26fdb605bc2cd8c58e8721b194c72eccbd773573ec8a08622c4fcd8c005c8bc"
+  },
+  "depositEndpoints.settleRefund": {
+    "method": "POST",
+    "url": "/api/v1/deposits/:id/settle-refund",
+    "request": {
+      "params": ["id"],
+      "body": ["refundOwedCents"]
+    },
+    "configAbsent": true,
+    "schemaHeadersAbsent": true,
+    "requestSha256": "c36f1737cfa19a09fcfdb0603c66376366a7ec9733d96fb72f1f0f7a029b279b",
+    "responseSha256": "0d7adbc98e0a88dff3be3b24af663d68d4c09c1a5217921f66bcdc7931c192d7"
+  },
+  "depositEndpoints.owedRefunds": {
+    "method": "GET",
+    "url": "/api/v1/deposits/owed-refunds",
+    "request": {
+      "querystring": ["venueId"]
+    },
+    "configAbsent": true,
+    "schemaHeadersAbsent": true,
+    "requestSha256": "627f3bb3034bbb35764125485dab511b17016364d31d636536579ef86e5c0657",
+    "responseSha256": "0ae6bca00748a978f74bf4f791c61894dc1aff26f481e2ec7a421d6e2c61aaba"
   },
   "depositStatusEndpoints.get": {
     "method": "GET",
@@ -762,7 +785,7 @@
     "configAbsent": true,
     "schemaHeadersAbsent": true,
     "requestSha256": "a4a89ce827b400216d16afe4601c0b6d3fbf29023185bc6afafee032345f5bff",
-    "responseSha256": "50f6b4c218a5e4fd2d94cf0afcb6a66ddedadf3203cbf965ab03825f827832a9"
+    "responseSha256": "67975759322cc1d1a6ab55634bcbba6686e90675b75c89c94bd95668f702f066"
   },
   "floorPlanSectionEndpoints.list": {
     "method": "GET",
