@@ -25,6 +25,14 @@ function SavedProbe() {
   );
 }
 
+function fillRequiredDriverFields() {
+  fireEvent.change(screen.getByLabelText(/^Full Name/), { target: { value: "Test Driver" } });
+  fireEvent.change(screen.getByLabelText(/^Car Number/), { target: { value: "97" } });
+  fireEvent.blur(screen.getByLabelText(/^Car Number/));
+  fireEvent.change(screen.getByLabelText(/^Team/), { target: { value: "Ferrari" } });
+  fireEvent.change(screen.getByLabelText(/^Nationality/), { target: { value: "British" } });
+}
+
 function renderCreate() {
   return render(
     <MemoryRouter initialEntries={["/new"]}>
@@ -76,6 +84,21 @@ describe("DriverForm — create", () => {
     expect(screen.getByText("Nationality is required.")).toBeInTheDocument();
     expect(toastSpy).not.toHaveBeenCalled();
   });
+
+  it("blocks submit when the bio is over the 500 character limit", async () => {
+    renderCreate();
+    fillRequiredDriverFields();
+    fireEvent.click(screen.getByText("Additional Details"));
+    fireEvent.change(screen.getByLabelText(/^Bio/), { target: { value: "x".repeat(2000) } });
+    fireEvent.click(screen.getByRole("button", { name: "Add Driver" }));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(500);
+    });
+
+    expect(screen.getByText(/500 characters or fewer/i)).toBeInTheDocument();
+    expect(screen.getByLabelText(/^Bio/)).toHaveAttribute("aria-invalid", "true");
+    expect(toastSpy).not.toHaveBeenCalled();
+  });
 });
 
 describe("DriverForm — update", () => {
@@ -99,5 +122,20 @@ describe("DriverForm — update", () => {
     });
 
     expect(screen.getByTestId("saved")).toHaveTextContent("Monaco native.|1997-10-16");
+  });
+
+  it("blocks save when the bio is over the 500 character limit", async () => {
+    renderUpdate();
+    fireEvent.click(screen.getByText("Additional Details"));
+    fireEvent.change(screen.getByLabelText(/^Bio/), { target: { value: "x".repeat(2000) } });
+    fireEvent.click(screen.getByRole("button", { name: "Save Changes" }));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(500);
+    });
+
+    expect(screen.getByText(/500 characters or fewer/i)).toBeInTheDocument();
+    expect(screen.getByLabelText(/^Bio/)).toHaveAttribute("aria-invalid", "true");
+    expect(toastSpy).not.toHaveBeenCalled();
+    expect(screen.queryByTestId("saved")).not.toBeInTheDocument();
   });
 });
