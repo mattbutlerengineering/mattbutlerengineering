@@ -566,6 +566,9 @@ model Deposit {
   /// so the existing terminal status stays an accurate record of how our own
   /// state machine resolved the capture (#5725).
   postCaptureRefundCents Int?         @map("post_capture_refund_cents")
+  /// What the guest is still owed because a refund Stripe accepted failed later, for example at
+  /// their bank (#15129). Null when nothing is owed.
+  refundOwedCents       Int?          @map("refund_owed_cents")
   createdAt             DateTime      @default(now()) @map("created_at")
   updatedAt             DateTime      @updatedAt @map("updated_at")
 

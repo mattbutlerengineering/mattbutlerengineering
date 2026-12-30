@@ -2,7 +2,7 @@ import { useState, useCallback } from "react";
 import { useTranslation } from "react-i18next";
 import { Button, Input, Alert, Text } from "@mattbutlerengineering/rialto";
 import type { DepositStatusView } from "@mbe/types";
-import { useCreateDeposit } from "../../hooks/useDeposits.js";
+import { useCreateDeposit, useRetryDepositRefund } from "../../hooks/useDeposits.js";
 import { describeApiError } from "../../lib/describe-api-error.js";
 import { currencyMinorUnits, currencySymbol, formatCurrencyFromCents } from "../../utils/format.js";
 import { useVenueFormat } from "../../hooks/useVenueFormat.js";
@@ -28,11 +28,13 @@ export function StaffDepositSection({
 }: StaffDepositSectionProps) {
   const { t } = useTranslation();
   const createDeposit = useCreateDeposit();
+  const retryRefund = useRetryDepositRefund();
   const fmt = useVenueFormat();
   const isAdmin = useIsAdmin();
   const [amountInput, setAmountInput] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [showForm, setShowForm] = useState(false);
+  const [retryError, setRetryError] = useState<string | null>(null);
 
   const isCreating = createDeposit.isPending;
 
@@ -58,6 +60,16 @@ export function StaffDepositSection({
     }
   }, [amountInput, reservationId, createDeposit, fmt.currency, t]);
 
+  const handleRetryRefund = async () => {
+    setRetryError(null);
+    try {
+      const deposit = await retryRefund.mutateAsync({ reservationId });
+      if (deposit?.refundOwedCents) setRetryError(t("timeline.deposit.refundFailedAgain"));
+    } catch (err) {
+      setRetryError(describeApiError(err).detail);
+    }
+  };
+
   // The lookup owns this section's visibility before anything else does: a
   // stale fetchError from a prior render must never outrank a fresh
   // isLoading, and neither may fall through to the "+ Collect Deposit"
@@ -82,6 +94,11 @@ export function StaffDepositSection({
   }
 
   if (existingDeposit) {
+    const owedCents = existingDeposit.refundOwedCents ?? 0;
+    // A partly refunded deposit counts only what came on top of the planned refund here.
+    const paidBackCents =
+      (existingDeposit.postCaptureRefundCents ?? 0) -
+      (existingDeposit.status === "applied" ? owedCents : 0);
     return (
       <div className={styles.section}>
         <Text variant="label" as="h4">
@@ -109,18 +126,39 @@ export function StaffDepositSection({
         </div>
         {/* A refund issued in the Stripe dashboard after our own capture is
             reconciled onto the row without changing its status (#5725 item 2). */}
-        {existingDeposit.postCaptureRefundCents != null &&
-          existingDeposit.postCaptureRefundCents > 0 && (
-            <Text variant="caption" color="secondary">
-              {t("timeline.deposit.refundedVia", {
-                amount: formatCurrencyFromCents(
-                  existingDeposit.postCaptureRefundCents,
-                  existingDeposit.currency,
-                  fmt.locale
-                ),
-              })}
-            </Text>
-          )}
+        {paidBackCents > 0 && (
+          <Text variant="caption" color="secondary">
+            {t("timeline.deposit.refundedVia", {
+              amount: formatCurrencyFromCents(paidBackCents, existingDeposit.currency, fmt.locale),
+            })}
+          </Text>
+        )}
+        {owedCents > 0 && (
+          <Alert variant="warning" title={t("alertTitle.refundReturned")}>
+            {t(isAdmin ? "timeline.deposit.refundOwed" : "timeline.deposit.refundOwedAskAdmin", {
+              amount: formatCurrencyFromCents(owedCents, existingDeposit.currency, fmt.locale),
+            })}
+          </Alert>
+        )}
+        {owedCents > 0 && retryError && (
+          <Alert variant="error" title={t("alertTitle.refundNotSent")}>
+            {retryError}
+          </Alert>
+        )}
+        {owedCents > 0 && isAdmin && (
+          <div className={styles.formActions}>
+            <Button
+              variant="primary"
+              size="sm"
+              onClick={handleRetryRefund}
+              disabled={retryRefund.isPending}
+            >
+              {retryRefund.isPending
+                ? t("timeline.deposit.refundSending")
+                : t("timeline.deposit.refundAgain")}
+            </Button>
+          </div>
+        )}
       </div>
     );
   }

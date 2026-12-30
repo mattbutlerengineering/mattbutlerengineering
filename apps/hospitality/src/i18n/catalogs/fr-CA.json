@@ -1354,8 +1354,14 @@
         "forfeited": "Confisqué",
         "partialRefunded": "Partiellement remboursé",
         "uncollectable": "Irrécouvrable",
-        "upgradeFeeCharged": "Frais de surclassement facturés"
-      }
+        "upgradeFeeCharged": "Frais de surclassement facturés",
+        "refundFailed": "Le remboursement n’a pas abouti"
+      },
+      "refundOwed": "Le remboursement n’a pas abouti. {{amount}} sont encore dus au client. Si vous l’avez déjà payé autrement, ne le renvoyez pas.",
+      "refundOwedAskAdmin": "Le remboursement n’a pas abouti. {{amount}} sont encore dus au client. Demandez à un administrateur de le renvoyer.",
+      "refundAgain": "Renvoyer le remboursement",
+      "refundSending": "Envoi…",
+      "refundFailedAgain": "Le remboursement a encore échoué. Payez le client autrement."
     },
     "cancel": {
       "feeUnknown": "Nous n'avons pas pu vérifier les conditions d'annulation. L'annulation pourrait vous coûter une partie ou la totalité de votre dépôt.",
@@ -6430,7 +6436,9 @@
     "feedbackNotSent": "Avis non envoyé",
     "depositConfirming": "Dépôt en cours",
     "settingsSaveFailed": "Impossible d'enregistrer vos paramètres",
-    "formCheck": "Vérifiez le formulaire"
+    "formCheck": "Vérifiez le formulaire",
+    "refundReturned": "Remboursement non reçu",
+    "refundNotSent": "Remboursement non envoyé"
   },
   "presence": {
     "fallbackName": "Un collègue",

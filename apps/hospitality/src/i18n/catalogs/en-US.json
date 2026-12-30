@@ -1322,8 +1322,14 @@
         "forfeited": "Forfeited",
         "partialRefunded": "Partially Refunded",
         "uncollectable": "Uncollectable",
-        "upgradeFeeCharged": "Table upgrade fee charged"
-      }
+        "upgradeFeeCharged": "Table upgrade fee charged",
+        "refundFailed": "Refund didn't go through"
+      },
+      "refundOwed": "The refund didn't go through. {{amount}} is still owed to the guest. If you already paid them another way, don't send it again.",
+      "refundOwedAskAdmin": "The refund didn't go through. {{amount}} is still owed to the guest. Ask an admin to send it again.",
+      "refundAgain": "Send refund again",
+      "refundSending": "Sending…",
+      "refundFailedAgain": "The refund failed again. Pay the guest another way."
     },
     "cancel": {
       "feeUnknown": "We couldn't check the cancellation terms. Cancelling may cost you part or all of your deposit.",
@@ -6323,7 +6329,9 @@
     "feedbackNotSent": "Feedback not sent",
     "depositConfirming": "Deposit in progress",
     "settingsSaveFailed": "Couldn't save your settings",
-    "formCheck": "Check the form"
+    "formCheck": "Check the form",
+    "refundReturned": "Refund not received",
+    "refundNotSent": "Refund not sent"
   },
   "presence": {
     "fallbackName": "A coworker",

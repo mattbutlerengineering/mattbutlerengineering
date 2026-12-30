@@ -154,6 +154,8 @@ export const DepositSchema = z.object({
   // dashboard-issued refund after our own capture (#5725). Same
   // rolling-deploy-skew tolerance as uncollectableAt above.
   postCaptureRefundCents: z.number().nullable().optional(),
+  // What the guest is still owed after a refund failed later at their bank (#15129).
+  refundOwedCents: z.number().int().nullable().optional(),
   createdAt: z.string(),
   updatedAt: z.string(),
 });
@@ -174,6 +176,8 @@ export const DepositStatusViewSchema = z.object({
   forfeitedAt: z.string().nullable(),
   uncollectableAt: z.string().nullable().optional(),
   postCaptureRefundCents: z.number().int().nullable().optional(),
+  // What the guest is still owed after a refund failed later at their bank (#15129).
+  refundOwedCents: z.number().int().nullable().optional(),
   // Planned refund owed back to the guest for a `partial_refunded` deposit (not the full
   // amount). Written before the Stripe refund is confirmed (deposit.ts refundPartial), so
   // never present it as money already returned.

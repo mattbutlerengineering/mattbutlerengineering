@@ -1106,8 +1106,8 @@ describe("POST /api/v1/stripe/webhook", () => {
   });
 
   describe("charge.refund.updated for a closure refund (#7794)", () => {
-    const post = async (refund: Record<string, unknown>) => {
-      const event = { type: "charge.refund.updated", data: { object: refund } };
+    const post = async (object: Record<string, unknown>, type = "charge.refund.updated") => {
+      const event = { type, data: { object } };
       const response = await app.inject({
         method: "POST",
         url: ["", "api", "v1", "stripe", "webhook"].join("/"),
@@ -1125,6 +1125,14 @@ describe("POST /api/v1/stripe/webhook", () => {
       payment_intent: "pi_closure",
       metadata: { depositId: "dep_closure", leg: "closureRefund" },
     };
+    const partial = {
+      id: "dep_closure",
+      reservationId: "res_closure",
+      stripePaymentIntentId: "pi_closure",
+      status: "partial_refunded",
+      refundAmountCents: 3000,
+      refundOwedCents: null,
+    };
 
     beforeEach(() => {
       // No newer closure refund exists at Stripe unless a test scripts one.
@@ -1136,6 +1144,7 @@ describe("POST /api/v1/stripe/webhook", () => {
       });
       mockOutcomeUpdateMany.mockResolvedValue({ count: 1 });
       mockOutcomeFindFirst.mockResolvedValue(null);
+      mockDepositUpdateMany.mockResolvedValue({ count: 1 });
     });
 
     it.each(["failed", "canceled"])(
@@ -1160,6 +1169,53 @@ describe("POST /api/v1/stripe/webhook", () => {
       for (const call of mockOutcomeUpdateMany.mock.calls) {
         expect(call[0].where).toEqual({ reservationId: "res_closure", refund: "done" });
       }
+    });
+
+    it("records what the guest is still owed when a cancellation's refund fails (#15129)", async () => {
+      mockDepositFindFirst.mockResolvedValue(partial);
+      mockDepositFindUnique.mockResolvedValue(partial);
+      payments.respond("getChargeAmounts", () => ({ capturedCents: 5000, refundedCents: 0 }));
+
+      const response = await post({
+        ...ours,
+        amount: 3000,
+        currency: "usd",
+        metadata: { depositId: "dep_closure", leg: "refundPartial" },
+      });
+
+      expect(response.statusCode).toBe(200);
+      expect(mockDepositUpdateMany.mock.calls).toEqual([
+        [
+          {
+            where: { id: "dep_closure", refundOwedCents: null },
+            data: { refundOwedCents: 3000 },
+          },
+        ],
+      ]);
+      expect(mockOutcomeUpdateMany).not.toHaveBeenCalled();
+    });
+
+    it("clears what is owed once staff refund it in the Stripe dashboard (#15129)", async () => {
+      const owed = { ...partial, refundOwedCents: 3000 };
+      // The failure can be recorded between the handler's first read and its last.
+      mockDepositFindFirst.mockResolvedValue(partial);
+      mockDepositFindUnique.mockResolvedValue(owed);
+      payments.respond("getChargeAmounts", () => ({ capturedCents: 5000, refundedCents: 3000 }));
+
+      const response = await post(
+        { payment_intent: "pi_closure", amount_refunded: 3000, currency: "usd", refunded: false },
+        "charge.refunded"
+      );
+
+      expect(response.statusCode).toBe(200);
+      expect(mockDepositUpdateMany.mock.calls).toEqual([
+        [
+          {
+            where: { id: "dep_closure", refundOwedCents: 3000 },
+            data: { refundOwedCents: null },
+          },
+        ],
+      ]);
     });
 
     it("ignores a refund that is not ours (no closureRefund leg)", async () => {

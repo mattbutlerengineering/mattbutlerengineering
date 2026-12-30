@@ -22,6 +22,7 @@ const ROUTE_TABLE = [
   ["capture", "POST /api/v1/deposits/:id/capture"],
   ["create", "POST /api/v1/deposits"],
   ["forfeit", "POST /api/v1/deposits/:id/forfeit"],
+  ["retryRefund", "POST /api/v1/deposits/:id/retry-refund"],
   ["get", "GET /api/v1/deposits/:id"],
   ["lookup", "GET /api/v1/deposits"],
   ["refund", "POST /api/v1/deposits/:id/refund"],
@@ -66,7 +67,7 @@ describe("depositEndpoints", () => {
     expect(errorStatuses(e.create)).toEqual([400, 404]);
     expect(errorStatuses(e.lookup)).toEqual([400, 404]);
     expect(errorStatuses(e.get)).toEqual([404]);
-    for (const def of [e.capture, e.refund, e.forfeit]) {
+    for (const def of [e.capture, e.refund, e.forfeit, e.retryRefund]) {
       expect(errorStatuses(def)).toEqual([404, 409, 422]);
     }
   });
@@ -81,7 +82,7 @@ describe("depositEndpoints", () => {
     expect(e.create.responses[201].body.shape.data).toBe(DepositSchema);
   });
 
-  it("derives a response allowlist of exactly the 15 deposit fields", () => {
+  it("derives a response allowlist of exactly the 16 deposit fields", () => {
     const schema = toResponseJsonSchema(e.get.responses[200].body) as {
       properties: { data: { properties: Record<string, unknown> } };
     };
@@ -100,6 +101,7 @@ describe("depositEndpoints", () => {
         "forfeitedAt",
         "uncollectableAt",
         "postCaptureRefundCents",
+        "refundOwedCents",
         "createdAt",
         "updatedAt",
       ].sort()

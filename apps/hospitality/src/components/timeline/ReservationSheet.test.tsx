@@ -344,6 +344,19 @@ describe("ReservationSheet", () => {
   });
 
   describe("deposit visibility (#5725 item 1)", () => {
+    // A new element drops the section's state: a refund error must not follow staff to the next guest.
+    it("starts the deposit section afresh for another reservation (#15129)", () => {
+      const props = { ...baseProps(), expanded: true, onToggleExpanded: vi.fn() };
+      const { rerender } = render(
+        <ReservationSheet {...props} reservation={makeReservation({ id: "r1" })} />
+      );
+      const first = screen.getByTestId("staff-deposit-section");
+
+      rerender(<ReservationSheet {...props} reservation={makeReservation({ id: "r2" })} />);
+
+      expect(screen.getByTestId("staff-deposit-section")).not.toBe(first);
+    });
+
     it("reveals StaffDepositSection with the fetched deposit only once expanded", () => {
       mockUseDepositByReservation.mockReturnValue({
         data: { status: "forfeited" },

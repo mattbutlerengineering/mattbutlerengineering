@@ -103,6 +103,13 @@ export class DepositsClient {
   }
 
   /**
+   * Send again a refund that failed later at the guest's bank. Sends nothing when nothing is owed.
+   */
+  async retryRefund(id: string): Promise<Deposit> {
+    return (await this.client.call(depositEndpoints.retryRefund, { params: { id } })).data;
+  }
+
+  /**
    * Run a back-office deposit state transition (`capture` | `refund` | `forfeit`).
    */
   async transition(id: string, action: DepositTransition): Promise<Deposit> {

@@ -218,6 +218,72 @@ describe("StaffDepositSection", () => {
     expect(screen.queryByText(/via Stripe/)).toBeNull();
   });
 
+  describe("a refund the guest's bank sent back (#15129)", () => {
+    const owed = {
+      ...mockDeposit,
+      status: "applied",
+      postCaptureRefundCents: 2500,
+      refundOwedCents: 2500,
+    } as const;
+
+    it("says it is still owed instead of refunded, and sends it again", async () => {
+      mockFetch
+        .mockResolvedValueOnce(jsonResponse({ data: { ...mockDeposit, status: "applied" } }))
+        .mockResolvedValueOnce(jsonResponse({ data: { ...mockDeposit, status: "applied" } }));
+      renderSection({ existingDeposit: owed });
+
+      expect(screen.getByText(/\$25\.00 is still owed/)).toBeDefined();
+      expect(screen.queryByText(/via Stripe/)).toBeNull();
+      fireEvent.click(screen.getByText("Send refund again"));
+
+      await waitFor(() => expect(mockFetch).toHaveBeenCalledTimes(2));
+      const [url, init] = mockFetch.mock.calls[1]!;
+      expect(init?.method).toBe("POST");
+      expect(String(url)).toMatch(/\/dep-1\/retry-refund$/);
+    });
+
+    it("still shows what the guest did get back on a partly refunded deposit", () => {
+      renderSection({
+        existingDeposit: {
+          ...owed,
+          status: "partial_refunded",
+          postCaptureRefundCents: 500,
+          refundOwedCents: 1500,
+        },
+      });
+
+      expect(screen.getByText("Refunded $5.00 via Stripe")).toBeDefined();
+    });
+
+    it("says so when it failed again at once", async () => {
+      mockFetch
+        .mockResolvedValueOnce(jsonResponse({ data: { ...mockDeposit, status: "applied" } }))
+        .mockResolvedValueOnce(
+          jsonResponse({ data: { ...mockDeposit, status: "applied", refundOwedCents: 2500 } })
+        );
+      renderSection({ existingDeposit: owed });
+      fireEvent.click(screen.getByText("Send refund again"));
+
+      await waitFor(() => expect(screen.getByText(/failed again/)).toBeDefined());
+    });
+
+    it("says why when it could not be sent", async () => {
+      mockFetch.mockResolvedValueOnce(jsonResponse({ title: "Server", status: 500 }, 500));
+      renderSection({ existingDeposit: owed });
+      fireEvent.click(screen.getByText("Send refund again"));
+
+      await waitFor(() => expect(screen.getByText(ERROR_COPY.serverError.detail)).toBeDefined());
+    });
+
+    it("offers someone who is not an admin no button", () => {
+      adminState.isAdmin = false;
+      renderSection({ existingDeposit: owed });
+
+      expect(screen.getByText(/ask an admin/i)).toBeDefined();
+      expect(screen.queryByText("Send refund again")).toBeNull();
+    });
+  });
+
   it("shows deposit form when collect button clicked", () => {
     renderSection();
     fireEvent.click(screen.getByText("+ Collect Deposit"));

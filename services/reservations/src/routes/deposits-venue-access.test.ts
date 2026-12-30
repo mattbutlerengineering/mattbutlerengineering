@@ -61,6 +61,7 @@ const row = {
   upgradeFeeCents: null,
   upgradeFeeChargedCents: null,
   upgradeFeeCheckedAt: null,
+  refundOwedCents: null,
   uncollectableAt: null,
   feeAmountCents: null,
   refundAmountCents: null,
@@ -192,6 +193,7 @@ describe("deposit routes: venue membership vs platform admin (#9942)", () => {
       ["POST /deposits/:id/capture", "POST", `${BASE}/dep_1/capture`, undefined],
       ["POST /deposits/:id/refund", "POST", `${BASE}/dep_1/refund`, undefined],
       ["POST /deposits/:id/forfeit", "POST", `${BASE}/dep_1/forfeit`, undefined],
+      ["POST /deposits/:id/retry-refund", "POST", `${BASE}/dep_1/retry-refund`, undefined],
     ] as const)(
       "%s returns 403 for a venue member without admin",
       async (_n, method, url, payload) => {
