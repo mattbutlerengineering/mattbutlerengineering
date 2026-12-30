@@ -32,6 +32,13 @@ describe("post-deploy-check.yml 'Poll for deploy to land' step", () => {
     expect(WORKFLOW).toMatch(/SLEEP_SECS:\s*15\b/);
   });
 
+  it("leaves smoke tests to the newer deploy's own check when one is already live (#15122)", () => {
+    // Its failure would be blamed on, and could revert, the older commit.
+    expect(WORKFLOW).toMatch(
+      /- name: Run smoke tests\n\s+id: run-tests\n\s+if: steps\.poll-deploy\.outputs\.sha_confirmed != 'superseded'/
+    );
+  });
+
   it("scopes SHA confirmation to the trigger that can actually satisfy it", () => {
     // Widening MAX_ATTEMPTS/SLEEP_SECS further would not have fixed #5124 --
     // every occurrence was a "Deploy Services"/"Pulumi Deploy" trigger, and
