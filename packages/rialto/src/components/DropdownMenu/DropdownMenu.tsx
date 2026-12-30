@@ -4,6 +4,7 @@ import {
   useId,
   useCallback,
   useContext,
+  useEffect,
   useLayoutEffect,
   useMemo,
   forwardRef,
@@ -84,7 +85,10 @@ type MenuEntry = MenuItemDef | MenuDividerDef | MenuLabelDef;
  * @keyboard focus - Moves to the first item on open, returns to the trigger on close
  */
 export interface DropdownMenuProps {
-  /** The trigger element — rendered as-is, click opens the menu */
+  /**
+   * The trigger element — rendered as-is, click opens the menu.
+   * Give icon-only triggers a descriptive `aria-label`; the menu is named from the trigger.
+   */
   trigger: ReactElement;
   /** Menu entries: items, dividers, labels */
   items: MenuEntry[];
@@ -97,6 +101,33 @@ export interface DropdownMenuProps {
 /* ── Helpers ─────────────────────────────────── */
 function isItem(entry: MenuEntry): entry is MenuItemDef {
   return !entry.type || entry.type === "item";
+}
+
+/** Bundlers replace `process.env.NODE_ENV`; declared locally because rialto does not load Node types. */
+declare const process: { env: { NODE_ENV?: string } } | undefined;
+
+function triggerAccessibleName(el: HTMLElement): string {
+  const labelledBy = el.getAttribute("aria-labelledby");
+  if (labelledBy) {
+    const fromIds = labelledBy
+      .split(/\s+/)
+      .map((id) => document.getElementById(id)?.textContent ?? "")
+      .join(" ")
+      .replace(/\s+/g, " ")
+      .trim();
+    if (fromIds) return fromIds;
+  }
+  const ariaLabel = el.getAttribute("aria-label")?.trim();
+  if (ariaLabel) return ariaLabel;
+  const text = (el.textContent ?? "").replace(/\s+/g, " ").trim();
+  if (text) return text;
+  const title = el.getAttribute("title")?.trim();
+  if (title) return title;
+  return el.querySelector("img[alt]")?.getAttribute("alt")?.trim() ?? "";
+}
+
+function isMeaningfulAccessibleName(name: string): boolean {
+  return /[\p{L}\p{N}]/u.test(name);
 }
 
 /* ── Ref merge helper ────────────────────────── */
@@ -139,6 +170,17 @@ export const DropdownMenu = forwardRef<HTMLDivElement, DropdownMenuProps>(functi
   const slide = side === "top" ? 4 : -4;
 
   const skipReturnFocus = useReturnFocus(open);
+
+  useEffect(() => {
+    if (typeof process === "undefined" || process.env.NODE_ENV === "production") return;
+    const el = document.getElementById(triggerId);
+    if (!el) return;
+    if (!isMeaningfulAccessibleName(triggerAccessibleName(el))) {
+      console.warn(
+        'DropdownMenu: the trigger needs a descriptive accessible name. Icon-only triggers should set aria-label, for example "Actions for FP1 — Fiorano".'
+      );
+    }
+  }, [triggerId, trigger]);
 
   // Flat list of focusable item indices
   const focusableIndices = items.reduce<number[]>((acc, entry, i) => {
@@ -256,6 +298,26 @@ export const DropdownMenu = forwardRef<HTMLDivElement, DropdownMenuProps>(functi
           data-side={side}
           aria-labelledby={triggerId}
           onKeyDown={handleKeyDown}
+          onPointerDown={(e) => {
+            // Disabled items use the native disabled attribute, so they never
+            // receive the press. The menu still sees it: cancel the default
+            // blur and put focus back on the active item.
+            if (e.button !== 0) return;
+            const target = e.target as Element | null;
+            const pressed = target?.closest("button");
+            if (pressed?.disabled && menuRef.current?.contains(pressed)) {
+              e.preventDefault();
+              itemRefs.current.get(activeIndex)?.focus();
+            }
+          }}
+          onPointerUp={(e) => {
+            if (e.button !== 0) return;
+            const target = e.target as Element | null;
+            const pressed = target?.closest("button");
+            if (pressed?.disabled && menuRef.current?.contains(pressed)) {
+              itemRefs.current.get(activeIndex)?.focus();
+            }
+          }}
           initial={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.95, y: slide }}
           animate={{ opacity: 1, scale: 1, y: 0 }}
           exit={
@@ -292,6 +354,12 @@ export const DropdownMenu = forwardRef<HTMLDivElement, DropdownMenuProps>(functi
                 disabled={item.disabled}
                 data-active={activeIndex === i}
                 tabIndex={-1}
+                onMouseDown={(e) => {
+                  // Native disabled buttons cannot take focus, so the press
+                  // blurs the active item and keyboard navigation dies while
+                  // the menu stays open. Keep focus where it is.
+                  if (item.disabled) e.preventDefault();
+                }}
                 onClick={() => {
                   if (!item.disabled) {
                     item.onSelect?.();
