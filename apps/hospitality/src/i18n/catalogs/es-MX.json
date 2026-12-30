@@ -1479,6 +1479,25 @@
     "refreshFailedTitle": "No se pudo actualizar",
     "refreshFailed": "Es posible que lo que ves no esté al día."
   },
+  "staffRefusal": {
+    "slot-taken": "Esa mesa ya está reservada o apartada a esa hora. Elige otra mesa u otra hora.",
+    "booking-changed": "Alguien más cambió esta reserva mientras la tenías abierta. Ciérrala y vuelve a abrirla para ver cómo quedó.",
+    "table-needed-sooner": "Esta mesa se necesita de nuevo demasiado pronto para este grupo. Elige otra mesa.",
+    "table-not-free": "Esta mesa no está libre. Elige otra mesa o libera esta primero.",
+    "party-does-not-fit": "Esta mesa no es del tamaño adecuado para el grupo. Elige otra mesa o cambia el tamaño del grupo.",
+    "booking-busy": "Alguien más está cambiando esta reserva en este momento. Inténtalo de nuevo en un momento.",
+    "party-already-left": "Este grupo ya se sentó y se fue, así que no se puede marcar como inasistencia.",
+    "payment-settling": "El depósito aún se está procesando. Inténtalo de nuevo en unos minutos.",
+    "event-table-not-active": "Una de estas mesas ya no está en uso. Quítala de la propuesta e inténtalo de nuevo.",
+    "event-deposit-over-total": "El depósito no puede ser mayor que el precio total. Baja el depósito o sube el total.",
+    "event-already-accepted": "El cliente ya aceptó esta propuesta, así que no se puede cambiar.",
+    "event-link-already-sent": "Ya se envió un enlace con estas condiciones. Cambia la propuesta para enviar uno nuevo.",
+    "event-request-closed": "Esta solicitud se rechazó o venció.",
+    "event-started": "Este evento ya empezó, así que su enlace no funcionaría. Si la hora de inicio está mal, corrígela y envía de nuevo. Si no, rechaza la solicitud o pide al cliente una nueva fecha.",
+    "event-proposal-not-sent": "Esta propuesta aún no se ha enviado, así que no tiene un enlace que reemplazar. Envíala primero.",
+    "event-payment-in-progress": "El cliente está pagando ahora con el enlace actual. Inténtalo de nuevo en unos minutos.",
+    "event-accepted-cannot-decline": "El cliente ya aceptó, así que esta solicitud no se puede rechazar."
+  },
   "guestApiError": {
     "cancelConflict": "No pudimos cancelar tu reserva en este momento. Vuelve a cargar la página y, si sigue ahí, inténtalo de nuevo en unos minutos.",
     "memberCap": "Ya hiciste todas las reservas anticipadas que puedes por ahora. Inténtalo de nuevo en unos días o comunícate con el lugar.",

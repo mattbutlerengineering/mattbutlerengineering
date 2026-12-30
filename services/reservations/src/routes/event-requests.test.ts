@@ -284,5 +284,6 @@ describe("Owner event request routes", () => {
       headers: BEARER,
     });
     expect(conflictRes.statusCode).toBe(409);
+    expect(conflictRes.json().code).toBe("event-accepted-cannot-decline");
   });
 });

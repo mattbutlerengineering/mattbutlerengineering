@@ -95,6 +95,27 @@ describe("describeApiError", () => {
     });
   });
 
+  it("words a coded staff refusal in the staff member's language (#15133)", async () => {
+    const taken = new ApiClientError(
+      {
+        type: "about:blank",
+        title: "Conflict",
+        status: 409,
+        detail: "Time slot has a conflict with an existing reservation or hold",
+        code: "slot-taken",
+      } as never,
+      "PATCH",
+      PATH
+    );
+    expect(describeApiError(taken).detail).toBe(
+      "That table is already booked or held at that time. Pick another table or time."
+    );
+    await localeRuntime.changeLocale("fr-CA");
+    const { detail } = describeApiError(taken);
+    await localeRuntime.changeLocale("en-US");
+    expect(detail).toBe(frCA.staffRefusal["slot-taken"]);
+  });
+
   describe("problemDetails.detail precedence", () => {
     it.each([409, 422, 400])(
       "%i shows problemDetails.detail verbatim when it is non-empty",

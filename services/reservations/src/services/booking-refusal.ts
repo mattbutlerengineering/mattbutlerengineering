@@ -6,11 +6,25 @@
 import type { GateRejection } from "./assert-bookable.js";
 import { TABLE_NOT_IN_VENUE_DETAIL } from "./table-venue.js";
 
+/**
+ * Why a staff write failed, for the hospitality app to word in the staff member's language
+ * (`staffRefusal.*` in its catalogs). The `detail` sentence is English only.
+ */
+export type StaffRefusalCode =
+  | "slot-taken"
+  | "booking-changed"
+  | "booking-busy"
+  | "table-needed-sooner"
+  | "table-not-free"
+  | "party-does-not-fit"
+  | "party-already-left"
+  | "payment-settling";
+
 export type BookingRefusal =
   /** The request itself cannot be applied. */
   | { kind: "invalid_request"; detail: string }
   /** The slot or table cannot be had (conflict, pacing, window, nothing free). */
-  | { kind: "unavailable"; detail: string }
+  | { kind: "unavailable"; detail: string; code?: StaffRefusalCode }
   | { kind: "party_does_not_fit"; detail: string }
   /** The availability gate refused the slot. */
   | { kind: "gate_rejected"; rejection: GateRejection }

@@ -1,4 +1,4 @@
-import type { FastifyPluginAsync } from "fastify";
+import type { FastifyPluginAsync, FastifyReply } from "fastify";
 import { createProblemDetails } from "@mbe/types";
 import {
   EVENT_REQUEST_STATUSES,
@@ -36,16 +36,19 @@ const SAVE_FAILURES = {
   invalid_tables: {
     code: 422,
     title: "Unprocessable Entity",
+    refusal: "event-table-not-active",
     detail: "Every table must be an active table of this venue",
   },
   deposit_exceeds_total: {
     code: 422,
     title: "Unprocessable Entity",
+    refusal: "event-deposit-over-total",
     detail: "The deposit cannot exceed the total price",
   },
   already_accepted: {
     code: 409,
     title: "Conflict",
+    refusal: "event-already-accepted",
     detail: "The guest already accepted this proposal",
   },
 } as const;
@@ -56,16 +59,19 @@ const SEND_FAILURES = {
   already_sent: {
     code: 409,
     title: "Conflict",
+    refusal: "event-link-already-sent",
     detail: "A link was already sent for these terms; revise the proposal to send a new one",
   },
   request_closed: {
     code: 409,
     title: "Conflict",
+    refusal: "event-request-closed",
     detail: "This request was declined or has expired",
   },
   event_passed: {
     code: 409,
     title: "Conflict",
+    refusal: "event-started",
     detail:
       "This event has already started, so its link would not work. If the start time is wrong, correct it and send again; otherwise decline the request or ask the guest for a new date",
   },
@@ -77,11 +83,13 @@ const REISSUE_FAILURES = {
   not_sent: {
     code: 409,
     title: "Conflict",
+    refusal: "event-proposal-not-sent",
     detail: "Only a sent proposal can have its link reissued",
   },
   acceptance_in_progress: {
     code: 409,
     title: "Conflict",
+    refusal: "event-payment-in-progress",
     detail:
       "A guest is currently completing payment on the existing link; try again in a few minutes",
   },
@@ -95,9 +103,30 @@ const DECLINE_FAILURES = {
   already_accepted: {
     code: 409,
     title: "Conflict",
+    refusal: "event-accepted-cannot-decline",
     detail: "An accepted event request cannot be declined",
   },
 } as const;
+
+/** The answer to a refused proposal action; `refusal` is what the app words it from (#15134). */
+function sendFailure(
+  reply: FastifyReply,
+  failure: { code: number; title: string; detail: string; refusal?: string }
+) {
+  const extensions = failure.refusal ? { code: failure.refusal } : undefined;
+  return reply
+    .code(failure.code)
+    .send(
+      createProblemDetails(
+        failure.code,
+        failure.title,
+        failure.detail,
+        undefined,
+        undefined,
+        extensions
+      )
+    );
+}
 
 /** The inbox is the owner's: Manager access (owner or manager membership; Hosts get 403). */
 const ownerScope = { venue: "query", access: "manager" } as const;
@@ -226,10 +255,7 @@ export const eventRequestRoutes: FastifyPluginAsync = async (fastify) => {
     venueScoped(ownerScope, async (request, reply, { venueId }) => {
       const result = await eventRequestService.decline(venueId, request.params.id);
       if (result.ok) return { data: result.request };
-      const failure = DECLINE_FAILURES[result.reason];
-      return reply
-        .code(failure.code)
-        .send(createProblemDetails(failure.code, failure.title, failure.detail));
+      return sendFailure(reply, DECLINE_FAILURES[result.reason]);
     })
   );
 
@@ -283,15 +309,7 @@ export const eventRequestRoutes: FastifyPluginAsync = async (fastify) => {
       }
       const result = await eventProposalService.save(venueId, request.params.id, parsed.data);
       if (result.ok) return { data: result.proposal };
-      return reply
-        .code(SAVE_FAILURES[result.reason].code)
-        .send(
-          createProblemDetails(
-            SAVE_FAILURES[result.reason].code,
-            SAVE_FAILURES[result.reason].title,
-            SAVE_FAILURES[result.reason].detail
-          )
-        );
+      return sendFailure(reply, SAVE_FAILURES[result.reason]);
     })
   );
 
@@ -330,10 +348,7 @@ export const eventRequestRoutes: FastifyPluginAsync = async (fastify) => {
         );
         return { data: { proposal: result.proposal, link: result.link, emailSent } };
       }
-      const failure = SEND_FAILURES[result.reason];
-      return reply
-        .code(failure.code)
-        .send(createProblemDetails(failure.code, failure.title, failure.detail));
+      return sendFailure(reply, SEND_FAILURES[result.reason]);
     })
   );
 
@@ -367,10 +382,7 @@ export const eventRequestRoutes: FastifyPluginAsync = async (fastify) => {
         request.params.proposalId
       );
       if (result.ok) return { data: { proposal: result.proposal, link: result.link } };
-      const failure = REISSUE_FAILURES[result.reason];
-      return reply
-        .code(failure.code)
-        .send(createProblemDetails(failure.code, failure.title, failure.detail));
+      return sendFailure(reply, REISSUE_FAILURES[result.reason]);
     })
   );
 };

@@ -88,10 +88,17 @@ export type CreateReservationResult =
 class WaitlistEntryNotWaitingError extends Error {}
 
 /** A booking or an online hold needs the table before the walk-in would leave. */
-const WALK_IN_TABLE_TAKEN = "This table is not available for that long. Pick another table.";
+const WALK_IN_TABLE_TAKEN = refused({
+  kind: "unavailable",
+  detail: "This table is not available for that long. Pick another table.",
+  code: "table-needed-sooner",
+});
 /** Someone sits at the table, or it is still being cleared (#14731). */
-const WALK_IN_TABLE_NOT_FREE =
-  "This table is not free. Pick another table, or clear this one first.";
+const WALK_IN_TABLE_NOT_FREE = refused({
+  kind: "unavailable",
+  detail: "This table is not free. Pick another table, or clear this one first.",
+  code: "table-not-free",
+});
 
 /** Thrown inside the walk-in transaction when the table is not free, so nothing is written (#14731). */
 class TableNotFreeError extends Error {}
@@ -157,6 +164,7 @@ function overrideColumns(override: { reason: string } | undefined, limits: strin
 const SLOT_CONFLICT = refused({
   kind: "unavailable",
   detail: "Time slot has a conflict with an existing reservation or hold",
+  code: "slot-taken",
 });
 
 /** A staff create or move that {@link bookSlot} refused: the gate's verdict, else a conflict. */
@@ -216,7 +224,11 @@ async function readSittings(
 }
 
 /** A staff edit lost to a concurrent change; the route answers 409 so the client reloads. */
-const CHANGED_MEANWHILE = "Reservation changed meanwhile; reload and retry";
+const CHANGED_MEANWHILE = refused({
+  kind: "unavailable",
+  detail: "Reservation changed meanwhile; reload and retry",
+  code: "booking-changed",
+});
 
 export const reservationService = {
   async list(options: ListReservationsOptions): Promise<PaginatedResponse<Reservation>> {
@@ -802,7 +814,7 @@ export const reservationService = {
       isSlotMove(data) &&
       (NOT_BOOKED_STATUSES.includes(existing.status) || existing.status === "COMPLETED")
     ) {
-      return refused({ kind: "unavailable", detail: CHANGED_MEANWHILE });
+      return CHANGED_MEANWHILE;
     }
 
     // A move onto another venue's table is refused before the capacity and
@@ -1055,7 +1067,7 @@ export const reservationService = {
 
     if (!result.value) {
       // The status/start CAS missed (or the row vanished): a closure or another edit got there first.
-      return refused({ kind: "unavailable", detail: CHANGED_MEANWHILE });
+      return CHANGED_MEANWHILE;
     }
 
     return { success: true, reservation: toReservation(result.value) };
@@ -1145,7 +1157,7 @@ export const reservationService = {
       return refused({ kind: "party_does_not_fit", detail: bookingError.message });
     }
     if (bookingError?.code === "CONFLICT") {
-      return refused({ kind: "unavailable", detail: WALK_IN_TABLE_TAKEN });
+      return WALK_IN_TABLE_TAKEN;
     }
     if (bookingError?.code === "PACING_EXCEEDED") {
       return refused({ kind: "unavailable", detail: bookingError.message });
@@ -1236,10 +1248,10 @@ export const reservationService = {
       return refused({ kind: "waitlist_party_not_waiting" });
     }
     if (result === "not-free") {
-      return refused({ kind: "unavailable", detail: WALK_IN_TABLE_NOT_FREE });
+      return WALK_IN_TABLE_NOT_FREE;
     }
     if (!result.ok) {
-      return refused({ kind: "unavailable", detail: WALK_IN_TABLE_TAKEN });
+      return WALK_IN_TABLE_TAKEN;
     }
 
     return {

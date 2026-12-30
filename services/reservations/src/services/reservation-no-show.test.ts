@@ -144,7 +144,7 @@ describe("recordNoShow", () => {
 
     const result = await recordNoShow(makeReservation(), makeLogger(), deposits);
 
-    expect(result).toMatchObject({ success: false, status: 409 });
+    expect(result).toMatchObject({ success: false, status: 409, code: "party-already-left" });
     expect(depositService.forfeit).not.toHaveBeenCalled();
     expect(reservationService.update).not.toHaveBeenCalled();
   });
@@ -641,7 +641,7 @@ describe("recordNoShow", () => {
 
     expect(result.success).toBe(false);
     if (!result.success) {
-      expect(result.status).toBe(409);
+      expect(result).toMatchObject({ status: 409, code: "booking-changed" });
     }
   });
 
@@ -1046,7 +1046,7 @@ describe("recordNoShow", () => {
 
     expect(result.success).toBe(false);
     if (!result.success) {
-      expect(result.status).toBe(409);
+      expect(result).toMatchObject({ status: 409, code: "payment-settling" });
       expect(result.detail).toMatch(/settl|retry/i);
     }
     expect(reservationService.update).not.toHaveBeenCalled();

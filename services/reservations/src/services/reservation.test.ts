@@ -2030,6 +2030,7 @@ describe("reservationService", () => {
         refusal: {
           kind: "unavailable",
           detail: "Reservation changed meanwhile; reload and retry",
+          code: "booking-changed",
         },
       });
       expect(prisma.$transaction).not.toHaveBeenCalled();
