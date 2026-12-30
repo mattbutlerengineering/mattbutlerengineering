@@ -133,6 +133,8 @@ const FRESH_EVALS_REPORT = {
       evalPassRate: 0.865,
       evalsStale: false,
       evalsLastRun: "2026-09-25T12:00:00.000Z",
+      evalsWindowDays: 30,
+      evalsResultCount: 37,
     },
   },
 };
@@ -276,7 +278,9 @@ describe("AcmmPage", () => {
     render(<AcmmPage />);
     await waitFor(() => {
       expect(
-        screen.getByText(/Agent evals: 86.5% pass, last measured Sep 25, 2026/)
+        screen.getByText(
+          /Agent evals: 86.5% pass \(30-day average of 37 task results\), last run Sep 25, 2026/
+        )
       ).toBeInTheDocument();
     });
     expect(screen.queryByText(/not measured/)).not.toBeInTheDocument();

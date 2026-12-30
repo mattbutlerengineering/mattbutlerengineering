@@ -41,7 +41,15 @@ export function loadRootState(rootDir) {
 export function transformEvals(evalsReading, opts) {
   const { state, lastRun } = classifyEvalsReading(evalsReading, opts);
   if (state === "current") {
-    return { evalPassRate: evalsReading.passRate, evalsStale: false, evalsLastRun: lastRun };
+    return {
+      evalPassRate: evalsReading.passRate,
+      evalsStale: false,
+      evalsLastRun: lastRun,
+      // The rate averages every judged result in a rolling window (one per task per run), so it moves when
+      // old runs leave the window, with no new run (#15031).
+      evalsWindowDays: evalsReading.windowDays ?? null,
+      evalsResultCount: evalsReading.n ?? null,
+    };
   }
   return { evalPassRate: null, evalsStale: true, evalsLastRun: lastRun };
 }

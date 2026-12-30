@@ -1,7 +1,13 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Card, Badge, Button, Heading, Text, Spinner, Banner } from "@mattbutlerengineering/rialto";
-import { formatRatio, formatDate, isStale, clampPercent } from "../utils/formatters.js";
+import {
+  formatEvalWindow,
+  formatRatio,
+  formatDate,
+  isStale,
+  clampPercent,
+} from "../utils/formatters.js";
 import styles from "./MetricsPage.module.css";
 import { DashboardPurpose } from "../components/DashboardPurpose";
 
@@ -54,6 +60,8 @@ interface AcmmMetrics {
     /** Absent in metrics.json generated before staleness was tracked. */
     readonly evalsStale?: boolean;
     readonly evalsLastRun?: string | null;
+    readonly evalsWindowDays?: number | null;
+    readonly evalsResultCount?: number | null;
   };
   readonly history: readonly HistoryEntry[];
   /** Absent in metrics.json generated before this field existed. */
@@ -253,7 +261,12 @@ export function MetricsPage() {
             <Text className={styles.statValue}>{formatEvalPassRate(metrics.behavioral)}</Text>
             {!isEvalStaleOrMissing(metrics.behavioral) && metrics.behavioral.evalsLastRun && (
               <Text className={styles.statLabel}>
-                Last measured {formatDate(metrics.behavioral.evalsLastRun)} (weekly)
+                {[
+                  formatEvalWindow(metrics.behavioral),
+                  `Last run ${formatDate(metrics.behavioral.evalsLastRun)}`,
+                ]
+                  .filter(Boolean)
+                  .join(". ")}
               </Text>
             )}
           </Card>

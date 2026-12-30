@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { Badge, Button, Card, Heading, Spinner, Text } from "@mattbutlerengineering/rialto";
-import { clampPercent, formatDate, formatRatio } from "../utils/formatters.js";
+import { clampPercent, formatDate, formatEvalWindow, formatRatio } from "../utils/formatters.js";
 import styles from "./AcmmPage.module.css";
 import { DashboardPurpose } from "../components/DashboardPurpose";
 
@@ -30,6 +30,8 @@ interface RepoEntry {
     readonly evalPassRate: number | null;
     readonly evalsStale: boolean;
     readonly evalsLastRun: string | null;
+    readonly evalsWindowDays?: number | null;
+    readonly evalsResultCount?: number | null;
   };
   readonly checks: Record<string, { passed: boolean }>;
   readonly behavioralGates: readonly BehavioralGate[];
@@ -73,12 +75,14 @@ function EvalsSummary({ behavioral }: { behavioral: RepoEntry["behavioral"] }) {
       </Text>
     );
   }
-  const measured = behavioral.evalsLastRun
-    ? `, last measured ${formatDate(behavioral.evalsLastRun)}`
+  const average = formatEvalWindow(behavioral);
+  const lastRun = behavioral.evalsLastRun
+    ? `, last run ${formatDate(behavioral.evalsLastRun)}`
     : "";
   return (
     <Text>
-      Agent evals: {formatRatio(behavioral.evalPassRate)} pass{measured}
+      Agent evals: {formatRatio(behavioral.evalPassRate)} pass{average && ` (${average})`}
+      {lastRun}
     </Text>
   );
 }
