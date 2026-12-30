@@ -1,4 +1,11 @@
-import { forwardRef, useState, useRef, useCallback, type TextareaHTMLAttributes } from "react";
+import {
+  forwardRef,
+  useState,
+  useRef,
+  useCallback,
+  useLayoutEffect,
+  type TextareaHTMLAttributes,
+} from "react";
 import { Lock } from "lucide-react";
 import { cn } from "../../utils/class-composer";
 import { DisabledTooltip } from "../DisabledTooltip/DisabledTooltip";
@@ -81,10 +88,20 @@ export const TextArea = forwardRef<HTMLDivElement, TextAreaProps>(
 
     const handleAutoResize = useCallback(() => {
       const el = textareaRef.current;
-      if (!el || !autoResize) return;
+      if (!el) return;
+      if (!autoResize) {
+        el.style.height = "";
+        return;
+      }
       el.style.height = "auto";
       el.style.height = `${el.scrollHeight}px`;
     }, [autoResize]);
+
+    // Fit existing content when auto-resize turns on, and follow controlled
+    // value changes such as a parent clearing the field.
+    useLayoutEffect(() => {
+      handleAutoResize();
+    }, [handleAutoResize, value, rows]);
 
     const handleChange = useCallback(
       (e: React.ChangeEvent<HTMLTextAreaElement>) => {
