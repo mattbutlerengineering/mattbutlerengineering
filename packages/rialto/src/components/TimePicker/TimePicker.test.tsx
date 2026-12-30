@@ -7,6 +7,7 @@ import { describe, it, expect, vi } from "vitest";
 import { render, screen, act, waitFor, fireEvent } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { TimePicker } from "./TimePicker";
+import { Dialog } from "../Dialog/Dialog";
 
 const user = userEvent.setup();
 
@@ -130,6 +131,30 @@ describe("TimePicker", () => {
     expect(screen.getByRole("button", { name: "Before" })).toHaveFocus();
     expect(onChange).not.toHaveBeenCalled();
     expect((trigger as HTMLInputElement).value).toContain("9:00");
+  });
+
+  it.each([
+    ["Tab", false],
+    ["Shift+Tab", true],
+  ])("keeps focus inside an enclosing Dialog on %s from the last control", async (_key, shift) => {
+    render(
+      <>
+        <Dialog open onClose={vi.fn()} title="Edit">
+          <TimePicker label="Time" value="09:00" onChange={vi.fn()} locale="en-US" step={60} />
+        </Dialog>
+        <button type="button">Behind the modal</button>
+      </>
+    );
+    const trigger = screen.getByLabelText("Time");
+    act(() => trigger.focus());
+    await user.keyboard("{ArrowDown}");
+    await waitFor(() => expect(option("09:00")).toHaveFocus());
+
+    await user.tab({ shift });
+
+    await waitFor(() => expect(screen.queryByRole("listbox")).not.toBeInTheDocument());
+    expect(screen.getByRole("dialog")).toContainElement(document.activeElement as HTMLElement);
+    expect(screen.getByRole("button", { name: /close/i })).toHaveFocus();
   });
 
   it("disables out-of-range options when min/max bounds are set", async () => {

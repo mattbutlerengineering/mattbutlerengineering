@@ -1,4 +1,5 @@
 import { forwardRef, useCallback, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { Clock } from "lucide-react";
 import { useRialtoLocale } from "../../i18n/RialtoLocaleProvider";
 import { Popover } from "../Popover/Popover";
@@ -99,11 +100,12 @@ export const TimePicker = forwardRef<HTMLDivElement, TimePickerProps>(function T
   );
 
   const handleTabOut = useCallback(() => {
-    // Park focus on the trigger so Tab continues from the field, including
-    // inside an enclosing Dialog trap. Popover's preserveMovedFocus leaves
-    // the control Tab lands on.
+    // Park focus on the trigger so Tab continues from the field. Close
+    // synchronously so the Popover's focus trap is gone before the key reaches
+    // document, while an enclosing Dialog's trap still handles it.
     triggerRef.current?.focus();
-    setOpen(false);
+    // eslint-disable-next-line @eslint-react/dom-no-flush-sync -- the trap must unmount before this keydown reaches document
+    flushSync(() => setOpen(false));
   }, []);
 
   const display = value ? formatTimeDisplay(value, locale) : "";

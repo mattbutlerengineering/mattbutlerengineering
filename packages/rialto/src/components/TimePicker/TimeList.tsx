@@ -135,11 +135,9 @@ export function TimeList({
         return;
       }
       case "Tab":
-        // Do not preventDefault: after focus parks on the trigger, the browser
-        // moves to the next/previous control. stopPropagation keeps the Popover
-        // focus trap from wrapping Tab back onto this option. Highlighted time
-        // is not committed — Enter/Space/click still pick it.
-        event.stopPropagation();
+        // Do not preventDefault or stopPropagation: after focus parks on the
+        // trigger, the browser moves on, and an enclosing Dialog trap still sees
+        // the key. Highlighted time is not committed — Enter/Space/click pick it.
         onTabOut();
         return;
       default:
