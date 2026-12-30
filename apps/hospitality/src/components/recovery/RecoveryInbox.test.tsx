@@ -98,6 +98,51 @@ describe("RecoveryInbox", () => {
     expect(screen.queryByText("Waited 40 minutes for our table")).not.toBeInTheDocument();
   });
 
+  it("lists closed cases on request, with the saved reply and no actions (#15056)", async () => {
+    const user = userEvent.setup();
+    const dismissed = makeRecoveryCase({ id: "rc_4", status: "DISMISSED", summary: "Wrong table" });
+    api.list.mockResolvedValue([
+      open,
+      { ...resolved, resolutionNote: "Dessert is on us next time." },
+      dismissed,
+    ]);
+    renderInbox();
+    await screen.findByText("Waited 40 minutes for our table");
+
+    await user.click(screen.getByRole("radio", { name: "Closed" }));
+
+    expect(screen.getAllByRole("listitem")).toHaveLength(2);
+    expect(screen.getByText("Wrong table")).toBeInTheDocument();
+    expect(screen.queryByText("Waited 40 minutes for our table")).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: /Already handled/ }));
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByText("Dessert is on us next time.")).toBeInTheDocument();
+    for (const name of ["Dismiss", "Mark resolved", "Draft reply"]) {
+      expect(within(dialog).queryByRole("button", { name })).not.toBeInTheDocument();
+    }
+  });
+
+  it("still reaches closed cases when nothing is waiting (#15056)", async () => {
+    const user = userEvent.setup();
+    api.list.mockResolvedValue([resolved]);
+    renderInbox();
+    await screen.findByText("No cases need recovery");
+
+    await user.click(screen.getByRole("radio", { name: "Closed" }));
+
+    expect(screen.getByText("Already handled")).toBeInTheDocument();
+    expect(screen.queryByText("No cases need recovery")).not.toBeInTheDocument();
+  });
+
+  it("shows no filters when there has never been a case", async () => {
+    api.list.mockResolvedValue([]);
+    renderInbox();
+
+    await screen.findByText("No cases need recovery");
+    expect(screen.queryByRole("radio")).not.toBeInTheDocument();
+  });
+
   it("shows an EmptyState when nothing is open", async () => {
     api.list.mockResolvedValue([resolved]);
     renderInbox();

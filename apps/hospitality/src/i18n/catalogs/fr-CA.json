@@ -5558,9 +5558,10 @@
       "DISMISSED": "Écarté"
     },
     "filter": {
-      "all": "Tous",
+      "all": "En attente",
       "open": "Ouverts",
-      "drafted": "Brouillons"
+      "drafted": "Brouillons",
+      "closed": "Fermés"
     },
     "empty": {
       "heading": "Aucun dossier à récupérer",

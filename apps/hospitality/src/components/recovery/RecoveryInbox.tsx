@@ -19,7 +19,7 @@ import { caseSummary, visitLine } from "./evidence-words.js";
 import { RecoveryCaseDrawer } from "./RecoveryCaseDrawer.js";
 import styles from "./RecoveryInbox.module.css";
 
-type InboxFilter = "all" | "open" | "drafted";
+type InboxFilter = "all" | "open" | "drafted" | "closed";
 
 const FILTER_STATUS = { open: "OPEN", drafted: "DRAFTED" } as const;
 
@@ -29,6 +29,7 @@ function isActive(recoveryCase: RecoveryCase): boolean {
 }
 
 function matchesFilter(recoveryCase: RecoveryCase, filter: InboxFilter): boolean {
+  if (filter === "closed") return !isActive(recoveryCase);
   if (!isActive(recoveryCase)) return false;
   return filter === "all" || recoveryCase.status === FILTER_STATUS[filter];
 }
@@ -76,7 +77,7 @@ function RecoveryRow({
   );
 }
 
-/** Open and drafted recovery cases for the venue, with a quick filter and the case drawer. */
+/** The venue's recovery cases, those still waiting first, with a quick filter and the case drawer. */
 export function RecoveryInbox({ venueId }: { venueId: string }) {
   const { t } = useTranslation();
   const { data, isLoading, error, refetch } = useRecoveryCases({ venueId });
@@ -85,7 +86,9 @@ export function RecoveryInbox({ venueId }: { venueId: string }) {
 
   const errorDescription = error ? describeApiError(error, t) : null;
   const cases = (data ?? []).filter((c) => matchesFilter(c, filter));
-  const anyActive = (data ?? []).some(isActive);
+  const anyCase = (data ?? []).length > 0;
+  // Nothing waits: said in full, unless staff asked for a narrower list.
+  const allDone = !(data ?? []).some(isActive) && filter === "all";
   const selected = (data ?? []).find((c) => c.id === selectedId) ?? null;
 
   return (
@@ -111,7 +114,23 @@ export function RecoveryInbox({ venueId }: { venueId: string }) {
         </SkeletonGroup>
       )}
 
-      {!isLoading && !errorDescription && !anyActive && (
+      {!isLoading && anyCase && (
+        <div className={styles.toolbar}>
+          <SegmentedControl
+            size="sm"
+            value={filter}
+            onChange={(id) => setFilter(id as InboxFilter)}
+            segments={[
+              { id: "all", label: t("recovery.filter.all") },
+              { id: "open", label: t("recovery.filter.open") },
+              { id: "drafted", label: t("recovery.filter.drafted") },
+              { id: "closed", label: t("recovery.filter.closed") },
+            ]}
+          />
+        </div>
+      )}
+
+      {!isLoading && !errorDescription && allDone && (
         <EmptyState
           variant="flat"
           heading={t("recovery.empty.heading")}
@@ -119,30 +138,16 @@ export function RecoveryInbox({ venueId }: { venueId: string }) {
         />
       )}
 
-      {!isLoading && anyActive && (
-        <>
-          <div className={styles.toolbar}>
-            <SegmentedControl
-              size="sm"
-              value={filter}
-              onChange={(id) => setFilter(id as InboxFilter)}
-              segments={[
-                { id: "all", label: t("recovery.filter.all") },
-                { id: "open", label: t("recovery.filter.open") },
-                { id: "drafted", label: t("recovery.filter.drafted") },
-              ]}
-            />
-          </div>
-          {cases.length === 0 ? (
-            <EmptyState size="sm" variant="flat" heading={t("recovery.empty.filtered")} />
-          ) : (
-            <ul className={styles.list} aria-label={t("recovery.listLabel")}>
-              {cases.map((c) => (
-                <RecoveryRow key={c.id} recoveryCase={c} onSelect={setSelectedId} />
-              ))}
-            </ul>
-          )}
-        </>
+      {!isLoading && anyCase && !allDone && cases.length === 0 && (
+        <EmptyState size="sm" variant="flat" heading={t("recovery.empty.filtered")} />
+      )}
+
+      {cases.length > 0 && (
+        <ul className={styles.list} aria-label={t("recovery.listLabel")}>
+          {cases.map((c) => (
+            <RecoveryRow key={c.id} recoveryCase={c} onSelect={setSelectedId} />
+          ))}
+        </ul>
       )}
 
       <RecoveryCaseDrawer

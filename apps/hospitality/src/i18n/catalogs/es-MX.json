@@ -5558,9 +5558,10 @@
       "DISMISSED": "Descartado"
     },
     "filter": {
-      "all": "Todos",
+      "all": "Pendientes",
       "open": "Abiertos",
-      "drafted": "Con borrador"
+      "drafted": "Con borrador",
+      "closed": "Cerrados"
     },
     "empty": {
       "heading": "Ningún caso necesita recuperación",
