@@ -225,6 +225,30 @@ describe("installHistoryScrollRestoration", () => {
     expect(scrollY).toBe(0);
   });
 
+  it("still installs when crypto.randomUUID is unavailable", () => {
+    // randomUUID is limited to secure contexts. Plain http on a non-localhost
+    // host leaves it undefined, and mountApp calls install before React renders.
+    const original = crypto.randomUUID;
+    Object.defineProperty(crypto, "randomUUID", {
+      configurable: true,
+      value: undefined,
+    });
+    try {
+      setNavigationType("navigate");
+      history.replaceState({ idx: 0 }, "", "/metrics");
+      uninstall = installHistoryScrollRestoration();
+      const state = history.state as { mbeScrollEntry?: unknown };
+      expect(typeof state.mbeScrollEntry).toBe("string");
+      expect(String(state.mbeScrollEntry).length).toBeGreaterThan(0);
+    } finally {
+      Object.defineProperty(crypto, "randomUUID", {
+        configurable: true,
+        writable: true,
+        value: original,
+      });
+    }
+  });
+
   it("keeps the first visit's offset when a later visit reloads the same path", async () => {
     // Full `<a href>` loads restart React Router at `{ idx: 0 }` with no key.
     // Two /shipped entries in one tab therefore share idx and path.

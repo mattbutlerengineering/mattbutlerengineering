@@ -31,11 +31,20 @@ function historyState(): Record<string, unknown> {
  * idx plus the path is shared by every later visit to that path. A token
  * written onto this history entry survives Back, including a full reload.
  */
+function newEntryToken(): string {
+  // `crypto.randomUUID` exists only in a secure context. Plain http on a
+  // non-localhost host leaves it undefined, and this runs before React mounts.
+  if (typeof crypto.randomUUID === "function") return crypto.randomUUID();
+  const bytes = new Uint8Array(16);
+  crypto.getRandomValues(bytes);
+  return Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
 function ensureEntryToken(): string {
   const state = historyState();
   const existing = state[HISTORY_SCROLL_ENTRY_KEY];
   if (typeof existing === "string" && existing.length > 0) return existing;
-  const token = crypto.randomUUID();
+  const token = newEntryToken();
   history.replaceState({ ...state, [HISTORY_SCROLL_ENTRY_KEY]: token }, "");
   return token;
 }
