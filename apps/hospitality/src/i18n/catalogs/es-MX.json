@@ -2015,7 +2015,10 @@
       "previewMinimumSpend": "Consumo mínimo: {{amount}}",
       "previewNoFee": "Incluida sin costo adicional",
       "confirmTable": "Confirmar esta mesa",
-      "mapPricingLegend": "Selecciona una mesa en el mapa para ver sus características y precios."
+      "mapPricingLegend": "Selecciona una mesa en el mapa para ver sus características y precios.",
+      "mapAvailable": "Disponible",
+      "mapUnavailable": "No disponible",
+      "mapInstructions": "Elige una mesa disponible para ver sus detalles."
     },
     "title": "Haz una reserva",
     "subtitle": {

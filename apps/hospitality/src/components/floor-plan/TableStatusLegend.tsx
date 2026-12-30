@@ -8,12 +8,17 @@ import {
   STATUS_GLYPH_KEYS,
   STATUS_LABEL_KEY,
   statusFillToken,
+  type StatusGlyphKey,
+  type StatusLabelKeys,
 } from "./table-status-glyph.js";
 import styles from "./TableStatusLegend.module.css";
 
 export interface TableStatusLegendProps {
   /** The canvas's live statuses; undefined (editor-only usage) hides the legend. */
   statuses: ReadonlyMap<string, TableDisplayStatus> | undefined;
+  /** Entries to list and what to call them; defaults to every staff status. */
+  keys?: readonly StatusGlyphKey[];
+  labelKeys?: StatusLabelKeys;
 }
 
 /**
@@ -21,12 +26,16 @@ export interface TableStatusLegendProps {
  * colour is never the only cue. Swatches and glyphs are decorative here; the
  * entry's text is the only thing read.
  */
-export function TableStatusLegend({ statuses }: TableStatusLegendProps) {
+export function TableStatusLegend({
+  statuses,
+  keys = STATUS_GLYPH_KEYS,
+  labelKeys = STATUS_LABEL_KEY,
+}: TableStatusLegendProps) {
   const { t } = useTranslation();
   if (statuses === undefined) return null;
   return (
     <ul className={styles.legend} aria-label={t("floorPlan.statusLegend.title")}>
-      {STATUS_GLYPH_KEYS.map((key) => {
+      {keys.map((key) => {
         const glyph = STATUS_GLYPHS[key];
         return (
           <li key={key} className={styles.item}>
@@ -51,7 +60,7 @@ export function TableStatusLegend({ statuses }: TableStatusLegendProps) {
                 strokeLinejoin="round"
               />
             </svg>
-            <Text className={styles.label}>{t(STATUS_LABEL_KEY[key])}</Text>
+            <Text className={styles.label}>{t(labelKeys[key])}</Text>
           </li>
         );
       })}

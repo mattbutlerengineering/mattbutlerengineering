@@ -25,6 +25,7 @@ import {
 import { floorPlanGridStyle } from "./floor-plan-grid.js";
 import type { TableDisplayStatus } from "./table-status.js";
 import type { GuestSignalBadge } from "../timeline/guest-signal-badge.js";
+import { GUEST_GLYPH_KEYS, GUEST_STATUS_LABEL_KEY } from "./table-status-glyph.js";
 import { TableStatusLegend } from "./TableStatusLegend.js";
 import { FloorPlanGhostLayer } from "./proposal/FloorPlanGhostLayer.js";
 import type { TableGhost } from "./proposal/proposal-ghosts.js";
@@ -78,6 +79,8 @@ export interface FloorPlanCanvasProps {
    */
   selectedTableIds?: ReadonlySet<string>;
   readOnly?: boolean;
+  /** A guest choosing a table: no staff chrome, and only "available" or "not available" (#15294). */
+  guestView?: boolean;
   /**
    * Live per-table status, keyed by table id (see `useTableStatuses`).
    * Omitted in editor-only usage — tables then render `TableShape`'s
@@ -186,6 +189,7 @@ export function FloorPlanCanvas({
   focusTableId,
   onCandidateKey,
   suggestedTables,
+  guestView = false,
 }: FloorPlanCanvasProps) {
   const { t } = useTranslation();
   const instructionsId = useId();
@@ -434,13 +438,15 @@ export function FloorPlanCanvas({
         style={planMaterial ? undefined : gridStyle}
       >
         <Text id={instructionsId} className={styles.srOnly}>
-          {onDeleteRequest
-            ? t("floorPlan.canvas.instructionsWithDelete")
-            : t("floorPlan.canvas.instructions")}
+          {guestView
+            ? t("bookingWidget.tableChoice.mapInstructions")
+            : onDeleteRequest
+              ? t("floorPlan.canvas.instructionsWithDelete")
+              : t("floorPlan.canvas.instructions")}
         </Text>
 
         {/* Floor plan name overlay */}
-        {scale >= NAME_OVERLAY_MIN_SCALE && (
+        {!guestView && scale >= NAME_OVERLAY_MIN_SCALE && (
           <div className={styles.nameOverlay}>
             {floorPlan.name}
             {floorPlan.isActive && (
@@ -450,7 +456,7 @@ export function FloorPlanCanvas({
         )}
 
         {/* Zoom indicator */}
-        <div className={styles.zoomOverlay}>{Math.round(scale * 100)}%</div>
+        {!guestView && <div className={styles.zoomOverlay}>{Math.round(scale * 100)}%</div>}
 
         {/* Staleness indicator — connection dropped; last-known table
           statuses above are retained as-is, not cleared. */}
@@ -516,6 +522,8 @@ export function FloorPlanCanvas({
                 status={displayStatuses?.get(table.id)}
                 dimmed={dragCandidateTableIds ? !dragCandidateTableIds.has(table.id) : false}
                 stageScale={scale}
+                hideCovers={guestView}
+                draggable={!guestView}
               />
             ))}
           </Layer>
@@ -547,6 +555,7 @@ export function FloorPlanCanvas({
           guestSignalBadges={guestSignalBadges}
           suggestedTables={suggestedTables}
           onTableFocus={onTableFocus}
+          statusLabelKeys={guestView ? GUEST_STATUS_LABEL_KEY : undefined}
         />
 
         {presence && <PresenceOverlay tables={tables} scale={scale} presence={presence} />}
@@ -561,7 +570,11 @@ export function FloorPlanCanvas({
           </div>
         )}
       </div>
-      <TableStatusLegend statuses={displayStatuses} />
+      <TableStatusLegend
+        statuses={displayStatuses}
+        keys={guestView ? GUEST_GLYPH_KEYS : undefined}
+        labelKeys={guestView ? GUEST_STATUS_LABEL_KEY : undefined}
+      />
     </>
   );
 }

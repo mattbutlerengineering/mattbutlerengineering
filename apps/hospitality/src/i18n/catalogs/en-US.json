@@ -1972,7 +1972,10 @@
       "previewMinimumSpend": "Minimum spend: {{amount}}",
       "previewNoFee": "Included at no extra charge",
       "confirmTable": "Confirm this table",
-      "mapPricingLegend": "Select a table on the map to preview features and pricing."
+      "mapPricingLegend": "Select a table on the map to preview features and pricing.",
+      "mapAvailable": "Available",
+      "mapUnavailable": "Not available",
+      "mapInstructions": "Choose an available table to see its details."
     },
     "title": "Make a Reservation",
     "subtitle": {

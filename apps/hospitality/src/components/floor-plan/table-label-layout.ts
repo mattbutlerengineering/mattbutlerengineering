@@ -157,7 +157,7 @@ export function tableLabelLayout(input: TableLabelInput): TableLabelLayout {
       (plate.width / 2 <= footprint.halfW && plate.height / 2 <= footprint.halfH));
 
   const startFont = Math.max(LABEL_MIN_SCREEN_PX / input.stageScale, LABEL_MAX_FONT_SIZE);
-  const full = plateFor([input.number, input.covers], startFont, withGlyph);
+  const full = plateFor([input.number, input.covers].filter(Boolean), startFont, withGlyph);
   if (clear(full)) return { ...full, ellipsis: false };
 
   let plate = plateFor([input.number], startFont, withGlyph);

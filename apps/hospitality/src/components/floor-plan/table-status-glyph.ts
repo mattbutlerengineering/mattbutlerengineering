@@ -50,6 +50,16 @@ export const STATUS_LABEL_KEY = {
   inactive: "floorPlan.statusLegend.inactive",
 } as const satisfies Record<StatusGlyphKey, string>;
 
+/** A guest only picks: a table is either open to them or not (#15294). */
+export const GUEST_GLYPH_KEYS: readonly StatusGlyphKey[] = ["available", "inactive"];
+export const GUEST_STATUS_LABEL_KEY = {
+  ...STATUS_LABEL_KEY,
+  available: "bookingWidget.tableChoice.mapAvailable",
+  inactive: "bookingWidget.tableChoice.mapUnavailable",
+} as const satisfies Record<StatusGlyphKey, string>;
+
+export type StatusLabelKeys = typeof STATUS_LABEL_KEY | typeof GUEST_STATUS_LABEL_KEY;
+
 /**
  * Which glyph a table wears. No glyph without a supplied status (editor-only
  * usage has no legend to explain one); an inactive table is always "inactive".
