@@ -78,6 +78,8 @@
 
 /* ── Panel ───────────────────────────────────── */
 .panel {
+  composes: focusRing from "../../styles/surfaces.module.css";
+
   padding: var(--rialto-space-lg) 0;
 }
 
