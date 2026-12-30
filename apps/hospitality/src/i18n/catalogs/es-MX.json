@@ -1218,9 +1218,9 @@
       "tableStatusBanner": "No se cambió el estado de la mesa."
     },
     "depositWouldExpire": {
-      "titleNamed": "El depósito de {{name}} no durará hasta el {{date}}",
-      "title": "El depósito de esta reservación no durará hasta el {{date}}",
-      "description": "La retención en una tarjeta vence antes, así que no se podría cobrar si no se presenta. Si necesitas un depósito, pide al cliente que reserve la nueva fecha en línea y luego cancela esta reservación."
+      "titleNamed": "El depósito de {{name}} podría no durar hasta el {{date}}",
+      "title": "El depósito de esta reservación podría no durar hasta el {{date}}",
+      "description": "La retención en una tarjeta dura unos 7 días, así que quizá para entonces no se pueda cobrar si no se presenta. Si necesitas un depósito, pide al cliente que reserve la nueva fecha en línea y luego cancela esta reservación."
     },
     "announce": {
       "seatNotFinishedNamed": "No se terminó de sentar a {{name}}. Revisa la reservación y la mesa.",

@@ -1043,7 +1043,7 @@ describe("Reservation Routes", () => {
         expect(status).toBe(200);
         expect(body.data.startTime).toBe(at(9));
         expect(body.warningCode).toBe("DEPOSIT_WOULD_EXPIRE");
-        expect(body.warning).toMatch(/deposit.*run out/i);
+        expect(body.warning).toMatch(/deposit.*may run out/i);
       });
 
       it.each([

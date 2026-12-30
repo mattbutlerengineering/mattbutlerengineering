@@ -467,7 +467,7 @@ export const reservationRoutes: FastifyPluginAsync = async (fastify) => {
           return {
             data: result.reservation,
             ...(depositLapses && {
-              warning: "The guest's deposit is a card hold that will run out before the new date.",
+              warning: "The deposit's card hold may run out before the new date.",
               warningCode: "DEPOSIT_WOULD_EXPIRE" as const,
             }),
           };

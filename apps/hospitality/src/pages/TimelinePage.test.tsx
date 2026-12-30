@@ -1462,7 +1462,7 @@ describe("TimelinePage", () => {
 
     it.each([
       [
-        "warns when the deposit's card hold runs out before the new date",
+        "warns when the deposit's card hold may run out before the new date",
         "DEPOSIT_WOULD_EXPIRE",
         1,
       ],
@@ -1484,7 +1484,7 @@ describe("TimelinePage", () => {
       if (warnings) {
         expect(mockToast).toHaveBeenCalledWith(
           expect.objectContaining({
-            title: expect.stringMatching(/deposit won.t last to \w+ \d+/),
+            title: expect.stringMatching(/deposit may not last to \w+ \d+/),
             description: expect.stringMatching(/ask the guest to book .* online, then cancel/),
             duration: 0,
           })
@@ -1745,8 +1745,8 @@ describe("TimelinePage", () => {
       let settle: () => void = () => {};
       const updateTableStatus = vi.fn(
         () =>
-          new Promise<void>((resolve) => {
-            settle = resolve;
+          new Promise<{ table: Table }>((resolve) => {
+            settle = () => resolve({ table: makeTable() });
           })
       );
       vi.mocked(useTimelineData).mockReturnValue(makeTimelineData({ updateTableStatus }));

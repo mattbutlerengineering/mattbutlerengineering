@@ -41,7 +41,10 @@ export function jobOptionsFor(
   jobType: JobType
 ): typeof DEFAULT_JOB_OPTIONS | typeof CLOSURE_REFUND_JOB_OPTIONS {
   // An expired event hold asks Stripe too, and waits out a payment still going through (#14341).
-  return jobType === JOB_TYPES.CLOSURE_REFUND || jobType === JOB_TYPES.EVENT_HOLD_EXPIRY
+  // A departed party's booking settles its deposit, and nothing else would complete it (#14683).
+  return jobType === JOB_TYPES.CLOSURE_REFUND ||
+    jobType === JOB_TYPES.EVENT_HOLD_EXPIRY ||
+    jobType === JOB_TYPES.DEPARTED_PARTY
     ? CLOSURE_REFUND_JOB_OPTIONS
     : DEFAULT_JOB_OPTIONS;
 }
