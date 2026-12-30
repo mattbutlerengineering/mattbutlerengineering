@@ -11,7 +11,7 @@ import { useTables, useUpdateTableStatus } from "../hooks/useTables.js";
 import { useClearUndo } from "../hooks/useClearUndo.js";
 import { useWaitlist } from "../hooks/useWaitlist.js";
 import { useReservations } from "../hooks/useReservations.js";
-import { floorStatuses } from "../utils/floor-statuses.js";
+import { liveFloorStatuses } from "../utils/floor-statuses.js";
 import { useSSEStatus, useTableStatuses } from "../hooks/useSSESync.js";
 import { usePresence } from "../hooks/usePresence.js";
 import { usePublishChatFocus } from "../hooks/useChatFocus.js";
@@ -493,14 +493,8 @@ export function HostStandPage() {
   };
 
   const displayStatuses = useMemo(() => {
-    const next = floorStatuses(planTables, reservations.data ?? [], now);
-    // Until the bookings are known, the feed says which free tables are spoken for. After that the
-    // lists do, offline too: they are kept while the feed is down (#4216).
-    if (!reservations.data) {
-      for (const [id, shown] of next) {
-        if (shown === "available") next.set(id, statuses.get(id) ?? shown);
-      }
-    }
+    // The lists are kept while the feed is down, so colours hold offline too (#4216).
+    const next = liveFloorStatuses(planTables, reservations.data, now, statuses);
     for (const id of optimistic) next.set(id, "seated");
     return next;
   }, [statuses, planTables, reservations.data, now, optimistic]);

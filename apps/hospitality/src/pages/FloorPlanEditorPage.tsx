@@ -45,6 +45,13 @@ import { useVenueTeam } from "../hooks/useVenueTeam.js";
 import { useFloorPlanDraft, type PositionUpdate } from "../hooks/useFloorPlanDraft.js";
 import { REHEARSAL_PARAM } from "../utils/timeline-intent.js";
 import { useTableStatuses } from "../hooks/useSSESync.js";
+import { useNow } from "../hooks/useNow.js";
+import { useReservations } from "../hooks/useReservations.js";
+import { useStaffTonight } from "../hooks/useStaffTonight.js";
+import { useTables } from "../hooks/useTables.js";
+import { useVenueFormat } from "../hooks/useVenueFormat.js";
+import { liveFloorStatuses } from "../utils/floor-statuses.js";
+import { venueDate } from "../utils/service-day.js";
 import { useTableGuestSignalBadges } from "../hooks/useTableGuestSignalBadges.js";
 import { ChipBeside } from "../resource-identity/ChipBeside.js";
 import { identityProps } from "../resource-identity/identity-props.js";
@@ -69,7 +76,7 @@ function LiveFloorPlanEditorPage() {
   const navigate = useNavigate();
 
   const { data: floorPlan, isLoading, error, refetch } = useFloorPlan(id);
-  const { statuses: tableStatuses, isStale } = useTableStatuses();
+  const { statuses: feedStatuses, isStale } = useTableStatuses();
 
   const [selectedTableId, setSelectedTableId] = useState<string | null>(null);
   // The details form reports its own unsaved edits; selecting another table
@@ -120,6 +127,16 @@ function LiveFloorPlanEditorPage() {
 
   const sectionMutation = useUpdateFloorPlanSection();
   const venueId = floorPlan?.venueId;
+  // Table colours, worked out as on the Host Stand: the tables themselves and tonight's bookings.
+  const now = useNow();
+  const { timeZone } = useVenueFormat();
+  const { serviceDate } = useStaffTonight(venueId);
+  const venueTables = useTables({ venueId, enabled: !!venueId });
+  const reservations = useReservations({
+    venueId: venueId ?? "",
+    date: serviceDate ?? venueDate(now, timeZone),
+    enabled: !!venueId,
+  });
   // The Section field on the table form is a Manager's. The role is never guessed: until it has
   // loaded (or when the read fails) the viewer is treated as a Host and the field stays hidden.
   const team = useVenueTeam({ venueId: venueId ?? null });
@@ -198,6 +215,16 @@ function LiveFloorPlanEditorPage() {
     isSaving,
     saveFailure,
   } = useFloorPlanDraft({ serverTables: floorPlan?.tables, persist });
+  const tableStatuses = useMemo(() => {
+    // The plan's tables are not re-read when one is seated or cleared; the venue's tables are.
+    const live = new Map((venueTables.data ?? []).map((table) => [table.id, table]));
+    return liveFloorStatuses(
+      tables.map((table) => live.get(table.id) ?? table),
+      reservations.data,
+      now,
+      feedStatuses
+    );
+  }, [tables, venueTables.data, reservations.data, now, feedStatuses]);
   const chatProposal = useEditorProposal({
     floorPlanId: floorPlan?.id,
     serverTables: floorPlan?.tables,
