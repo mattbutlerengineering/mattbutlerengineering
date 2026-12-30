@@ -83,3 +83,4 @@
 {"timestamp":"2026-12-27T00:00:00.000Z","criterion":"ci-fix","old_value":1.417,"new_value":1.447,"trigger":"headroom"}
 {"timestamp":"2026-12-28T00:00:00.000Z","criterion":"ci-fix","old_value":1.447,"new_value":1.459,"trigger":"headroom"}
 {"timestamp":"2026-12-29T00:00:00.000Z","criterion":"ci-fix","old_value":1.459,"new_value":1.463,"trigger":"headroom"}
+{"timestamp":"2026-12-30T00:00:00.000Z","criterion":"ci-fix","old_value":1.463,"new_value":1.464,"trigger":"headroom"}
