@@ -19,6 +19,7 @@ export default defineVitestConfig({
     "src/components/factory/factory-palette.test.ts",
     "src/components/factory/factory-scene.test.ts",
     "src/utils/preload-reload.test.ts",
+    "src/history-scroll-restoration.test.ts",
   ],
   // jsdom is built once per worker instead of once per dom test file (#10158, #10009).
   // All DOM tests that override `@mattbutlerengineering/rialto` spread `importOriginal`
