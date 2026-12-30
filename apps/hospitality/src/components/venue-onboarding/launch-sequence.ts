@@ -31,6 +31,7 @@
  * No React, no react-konva.
  */
 
+import { describeApiError } from "../../lib/describe-api-error.js";
 import type {
   CreateVenueRequest,
   Venue,
@@ -244,9 +245,10 @@ export interface LaunchApi {
   };
 }
 
-/** Preserves the original Error (its message is the server's RFC 7807 detail) or falls back. */
+/** What every other page says about this failure, or the stage's own sentence if we can't tell. */
 function withFallback(err: unknown, fallback: string): Error {
-  return err instanceof Error && err.message ? err : new Error(fallback);
+  const { category, detail } = describeApiError(err);
+  return new Error(category === "unknown" ? fallback : detail, { cause: err });
 }
 
 /** The server refused venue creation for this account; retrying the same request cannot succeed. */

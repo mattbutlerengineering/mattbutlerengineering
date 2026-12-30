@@ -1,5 +1,6 @@
 import { useState, useCallback } from "react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
+import { ERROR_COPY } from "../lib/describe-api-error.js";
 import { render, screen, fireEvent, waitFor, act } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import type { Venue, FloorPlan, Table } from "@mbe/types";
@@ -911,14 +912,14 @@ describe("VenueOnboardingPage", () => {
   });
 
   it("shows an alert with the launch's error message when a stage fails, without refetching or toasting", async () => {
-    mockVenuesCreate.mockRejectedValueOnce(new Error("Slug already taken"));
+    mockVenuesCreate.mockRejectedValueOnce(new Error("boom"));
 
     renderPage();
     advanceToLaunchStep("Choose Blank");
     fireEvent.click(screen.getByText("Launch Venue"));
 
     await waitFor(() => {
-      expect(screen.getByRole("alert")).toHaveTextContent("Slug already taken");
+      expect(screen.getByRole("alert")).toHaveTextContent("Couldn't create the venue");
     });
 
     expect(mockRefetchVenues).not.toHaveBeenCalled();
@@ -927,13 +928,13 @@ describe("VenueOnboardingPage", () => {
 
   // #10567: a failed create-venue submit, then a reload, must not send the owner back to a blank form.
   it("#10567: after a failed submit and a reload, every answer is still there and a retry creates the venue", async () => {
-    mockVenuesCreate.mockRejectedValueOnce(new Error("Network down"));
+    mockVenuesCreate.mockRejectedValueOnce(new TypeError("Failed to fetch"));
 
     const first = renderPage();
     advanceToLaunchStep("Choose Blank", "Rosa's Table");
     fireEvent.click(screen.getByText("Launch Venue"));
     await waitFor(() => {
-      expect(screen.getByRole("alert")).toHaveTextContent("Network down");
+      expect(screen.getByRole("alert")).toHaveTextContent(ERROR_COPY.network.detail);
     });
     first.unmount();
 
@@ -1305,15 +1306,15 @@ describe("VenueOnboardingPage", () => {
   // rejection behind.
   it("#4824 Finding 2: a retry that fails again produces no unhandled promise rejection", async () => {
     mockVenuesCreate
-      .mockRejectedValueOnce(new Error("Slug already taken"))
-      .mockRejectedValueOnce(new Error("Slug already taken"));
+      .mockRejectedValueOnce(new Error("boom"))
+      .mockRejectedValueOnce(new Error("boom"));
 
     renderPage();
     advanceToLaunchStep("Choose Blank");
     fireEvent.click(screen.getByText("Launch Venue"));
 
     await waitFor(() => {
-      expect(screen.getByRole("alert")).toHaveTextContent("Slug already taken");
+      expect(screen.getByRole("alert")).toHaveTextContent("Couldn't create the venue");
     });
 
     fireEvent.click(screen.getByText("Retry"));
@@ -1326,6 +1327,6 @@ describe("VenueOnboardingPage", () => {
     // Vitest fails the currently-running test on an unhandled rejection.
     await flushMicrotasks();
 
-    expect(screen.getByRole("alert")).toHaveTextContent("Slug already taken");
+    expect(screen.getByRole("alert")).toHaveTextContent("Couldn't create the venue");
   });
 });
