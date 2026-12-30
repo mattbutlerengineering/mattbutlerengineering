@@ -13,6 +13,7 @@ import {
   DepositAlreadyCapturedError,
   DepositConcurrentUpdateError,
   DepositTransitionError,
+  DepositWrittenOffUncollectableError,
   type DepositService,
 } from "../services/deposit.js";
 import { getCurrentVenueId } from "../services/venue-context-store.js";
@@ -98,6 +99,7 @@ describe("depositTransitionHandler", () => {
     ["deposit-changed", 409, new DepositConcurrentUpdateError("dep-1", "refund")],
     ["deposit-already-done", 409, new DepositTransitionError("applied", "applied", [])],
     ["deposit-not-possible", 422, new DepositTransitionError("refunded", "applied", [])],
+    ["deposit-not-possible", 422, new DepositWrittenOffUncollectableError("dep-1")],
     [
       "deposit-already-charged",
       409,

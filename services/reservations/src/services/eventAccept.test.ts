@@ -60,7 +60,7 @@ Object.assign(tx.eventProposal, {
     return {
       ...p,
       request: state.requests.find((r) => r.id === p.requestId),
-      venue: { currencyCode: "USD", ianaTimezone: "America/New_York" },
+      venue: { currencyCode: p.currencyCode ?? "USD", ianaTimezone: "America/New_York" },
     };
   },
   update: async ({ where, data }: Row) =>
@@ -556,6 +556,17 @@ describe("acceptProposal", () => {
     expect(m.createPaymentIntent).not.toHaveBeenCalled();
     expect(state.proposals[0]!.status).toBe("ACCEPTED");
     expect(state.reservations[0]!.status).toBe("CONFIRMED");
+  });
+
+  it("takes no deposit in a currency we do not charge, even one saved before (#15104)", async () => {
+    seed([proposal("p1", TOKEN_A, ["t1"], { currencyCode: "KWD" })]);
+    const m = makeDeps();
+
+    expect((await acceptProposal(TOKEN_A, m.deps, NOW)).kind).toBe("accepted");
+    expect(m.createPaymentIntent).not.toHaveBeenCalled();
+    expect(state.reservations[0]!.status).toBe("CONFIRMED");
+    // What was agreed is what the guest and the venue read from now on.
+    expect(state.proposals[0]!.depositCents).toBe(0);
   });
 
   it("an already accepted proposal replays as accepted, holding nothing more", async () => {

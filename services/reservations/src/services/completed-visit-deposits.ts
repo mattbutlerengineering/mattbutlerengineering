@@ -2,7 +2,11 @@ import type { FastifyBaseLogger } from "fastify";
 import { captureHandledError } from "@mbe/sentry/node";
 import { prisma } from "./database.js";
 import { DepositTransitionError } from "./deposit-state-machine.js";
-import { DepositConcurrentUpdateError, type DepositService } from "./deposit.js";
+import {
+  DepositConcurrentUpdateError,
+  DepositWrittenOffUncollectableError,
+  type DepositService,
+} from "./deposit.js";
 import type { ReservationEventActor } from "./reservation-events.js";
 import { createSweepTimer, type SweepTimer } from "./sweep-timer.js";
 import { runWithVenueContext } from "./venue-context-store.js";
@@ -42,7 +46,11 @@ export async function releaseVisitDeposit(
     await deposits.settleVisit(depositId, options);
     return true;
   } catch (err) {
-    if (err instanceof DepositConcurrentUpdateError || err instanceof DepositTransitionError) {
+    if (
+      err instanceof DepositConcurrentUpdateError ||
+      err instanceof DepositTransitionError ||
+      err instanceof DepositWrittenOffUncollectableError
+    ) {
       return false;
     }
     throw err;

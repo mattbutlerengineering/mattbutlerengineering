@@ -2,7 +2,7 @@ import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from "fastify";
 import { requireAuth, requireAdmin } from "@mbe/auth/fastify";
 import { validateDateString } from "@mbe/database";
 import { registerEndpoint } from "@mbe/service-bootstrap";
-import { createProblemDetails, depositEndpoints } from "@mbe/types";
+import { createProblemDetails, depositEndpoints, takesDepositsIn } from "@mbe/types";
 import { resolveVenueId } from "../services/resolve-venue.js";
 import { venueScoped } from "./venue-scope.js";
 import { depositTransitionHandler } from "./deposit-transition-handler.js";
@@ -114,6 +114,17 @@ export const depositRoutes: FastifyPluginAsync = async (fastify) => {
                 400,
                 "Bad Request",
                 `Deposit currency must match the venue currency (${currency}).`
+              )
+            );
+        }
+        if (!takesDepositsIn(currency)) {
+          return reply
+            .code(400)
+            .send(
+              createProblemDetails(
+                400,
+                "Bad Request",
+                "Deposits are not available in this currency."
               )
             );
         }

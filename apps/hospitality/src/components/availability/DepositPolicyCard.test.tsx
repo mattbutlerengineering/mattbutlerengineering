@@ -264,30 +264,12 @@ describe("DepositPolicyCard", () => {
     });
   });
 
-  it("handles 3-decimal currencies (KWD) and rejects excessive fractional digits", async () => {
-    renderCard({
-      currencyCode: "KWD",
-      depositEnabled: true,
-      depositType: "flat",
-      depositAmountCents: 2500,
-      freeCancellationHours: 24,
-      lateCancellationFeePercent: 100,
-      noShowFeePercent: 100,
-    });
+  it("says deposits are not available in a currency we do not charge, and offers no form (#15104)", () => {
+    renderCard({ currencyCode: "KWD", depositEnabled: true, depositAmountCents: 2500 });
 
-    const amountInput = screen.getByLabelText(/deposit amount \(KWD\)/i);
-    expect(amountInput).toHaveValue("2.500");
-
-    fireEvent.change(amountInput, { target: { value: "1.2555" } });
-    expect(screen.getByRole("button", { name: /save deposit policy/i })).toBeDisabled();
-
-    fireEvent.change(amountInput, { target: { value: "1.255" } });
-    fireEvent.click(screen.getByRole("button", { name: /save deposit policy/i }));
-    await waitFor(() => expect(mutateAsync).toHaveBeenCalledTimes(1));
-    expect(mutateAsync).toHaveBeenCalledWith({
-      venueId: "venue-1",
-      data: expect.objectContaining({ depositAmountCents: 1255 }),
-    });
+    expect(screen.getByText(/deposits aren't available in KWD yet/i)).toBeInTheDocument();
+    expect(screen.queryByRole("switch")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button")).not.toBeInTheDocument();
   });
 
   it("rejects inputs with more than 2 decimals for USD instead of silently rounding", () => {

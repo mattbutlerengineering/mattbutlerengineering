@@ -1,5 +1,5 @@
 import { createHash, timingSafeEqual } from "node:crypto";
-import { toPublicVenueTheme, type VenueTheme } from "@mbe/types";
+import { depositIn, toPublicVenueTheme, type VenueTheme } from "@mbe/types";
 import { prisma } from "./database.js";
 import { assumeAppRole } from "./assume-app-role.js";
 import { answerClosed, resolveEventTimePair } from "./event-window.js";
@@ -148,7 +148,11 @@ export async function getProposalPublicView(
         seatCount: row.seatCount,
         pricePerHeadCents: row.pricePerHeadCents,
         minimumSpendCents: row.minimumSpendCents,
-        depositCents: row.depositCents,
+        // An accepted proposal states what was agreed, paid or not.
+        depositCents:
+          row.status === "ACCEPTED"
+            ? row.depositCents
+            : depositIn(row.venue.currencyCode, row.depositCents),
         arrangement: { tableIds },
         floorPlan: plan ? { id: plan.id, name: plan.name, layoutJson: plan.layoutJson } : null,
         tables: tables.map((t) => ({

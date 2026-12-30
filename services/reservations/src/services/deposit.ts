@@ -1,6 +1,6 @@
 import type { Deposit, DepositStatus, Prisma } from "../generated/prisma/index.js";
 import { prisma } from "./database.js";
-import type { OwedRefund } from "@mbe/types";
+import { takesDepositsIn, type OwedRefund } from "@mbe/types";
 import { inVenueTransaction } from "./in-venue-transaction.js";
 import { isProfileEmail } from "./guest-profile-email.js";
 import { getCurrentVenueId } from "./venue-context-store.js";
@@ -240,9 +240,7 @@ export class DepositWrittenOffUncollectableError extends Error {
   readonly depositId: string;
 
   constructor(depositId: string) {
-    super(
-      `Deposit ${depositId} was written off as uncollectable — its authorization was canceled before capture`
-    );
+    super(`Deposit ${depositId} was written off as uncollectable — nothing was charged`);
     this.name = "DepositWrittenOffUncollectableError";
     this.depositId = depositId;
   }
@@ -1688,6 +1686,12 @@ export class DepositService {
       throw new Error(
         `Deposit ${deposit.id} is missing saved customer or payment method for off-session charge`
       );
+    }
+
+    // Nothing was taken yet, and nothing can be: write it off so the visit or cancel can end (#15104).
+    if (!takesDepositsIn(deposit.currency)) {
+      await this._writeOffUncollectable(deposit.id, targetStatus, timestampField);
+      throw new DepositWrittenOffUncollectableError(deposit.id);
     }
 
     let charged: { id: string; status: string };

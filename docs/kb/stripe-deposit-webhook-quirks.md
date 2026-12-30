@@ -1,7 +1,7 @@
 ---
 summary: Deposit auth fires amount_capturable_updated (not succeeded); unknown cancel reasons mark uncollectable; pending refund throws 500.
 sources: services/reservations/src/services/completed-visit-deposits.ts, services/reservations/src/services/deposit.ts, services/reservations/src/transitions/index.ts, services/reservations/src/routes/stripe-webhook.ts, services/reservations/src/services/deposit-state-machine.ts, services/reservations/src/services/hold-expiry.ts, services/reservations/src/services/deposit-hold-rls-policy.test.ts, services/reservations/src/services/stripe-amount.ts
-verified: 5b50c28357723c182a11f6d5d41886ace4aa2990
+verified: 33f0d1d3fa37f8c72c2336636140fbc726ca3064
 related: postgres-rls-owner-and-force
 ---
 
@@ -17,7 +17,7 @@ related: postgres-rls-owner-and-force
 
 ## Amount units
 
-- Rows hold the minor unit `Intl` reports; Stripe differs for HUF, ISK, UGX, COP, IDR and others. Convert every amount to or from Stripe with `toStripeAmount` / `fromStripeAmount`, webhook payloads included (#15019). Read a refunded total with `refundedAppAmount`, which rounds down. A dashboard refund can be a fraction of an app unit (HUF 1.40), so refund only through `createPartialRefund`, which sends what Stripe has left (#15079). Three-decimal currencies are unconfirmed (#15104).
+- Rows hold the minor unit `Intl` reports; Stripe differs for HUF, ISK, UGX, COP, IDR and others. Convert every amount to or from Stripe with `toStripeAmount` / `fromStripeAmount`, webhook payloads included (#15019). Read a refunded total with `refundedAppAmount`, which rounds down. A dashboard refund can be a fraction of an app unit (HUF 1.40), so refund only through `createPartialRefund`, which sends what Stripe has left (#15079). Three-decimal currencies are unconfirmed, so nothing new is charged in them (#15104): read a stored deposit through `depositIn` and gate on `takesDepositsIn` (`@mbe/types`). A saved card there is written off, not charged.
 
 ## Cancellation & refund edge cases
 
