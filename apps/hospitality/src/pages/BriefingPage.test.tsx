@@ -578,6 +578,34 @@ describe("BriefingPage", () => {
       expect(newest.compareDocumentPosition(older)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
     });
 
+    it("says which day each staff note was written, by the venue's clock (#15193)", () => {
+      const entry = entryWith("");
+      mockBriefing({
+        data: [
+          {
+            ...entry,
+            guest: {
+              ...entry.guest!,
+              staffNotes: [
+                { text: "Likes the window", createdBy: "staff-1", createdAt: atLocal("12:00") },
+                {
+                  text: "Needs a low chair",
+                  createdBy: "staff-2",
+                  // Late evening at the venue; already the next day in UTC.
+                  createdAt: new Date("2024-03-09T22:30:00").toISOString(),
+                },
+              ],
+            },
+          },
+        ],
+      });
+      renderPage();
+      const dated = screen.getByText("Staff note, Mar 9, 2024");
+      const note = screen.getByText("Needs a low chair");
+      expect(dated.compareDocumentPosition(note)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+      expect(screen.getByText("Staff note, Sep 4, 2026")).toBeInTheDocument();
+    });
+
     it("sets the guest's words upright with the wrapping rule; the staff note stays italic (CSS text)", () => {
       const css = readFileSync(
         resolve(process.cwd(), "src/pages/BriefingPage.module.css"),

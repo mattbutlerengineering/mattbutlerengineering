@@ -97,7 +97,7 @@ describe("TableSuggestionList", () => {
     expect(topBtn).toHaveAttribute("aria-checked", "true");
     expect(topBtn).toHaveTextContent("Exact fit · quieter section");
     expect(runnerUpBtn).toHaveAttribute("aria-checked", "false");
-    expect(runnerUpBtn).toHaveTextContent("Smallest fit (+2 seats) · 120 min before next booking");
+    expect(runnerUpBtn).toHaveTextContent("Smallest fit (+2 seats) · 2 hr before next booking");
 
     fireEvent.click(runnerUpBtn);
     expect(onSelect).toHaveBeenCalledWith(tables[1]);

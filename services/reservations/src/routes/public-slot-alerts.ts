@@ -43,6 +43,7 @@ function toStatusView(alert: {
   partySize: number;
   status: SlotAlertStatusView["status"];
   notifiedAt: Date | null;
+  offeredStartTime: Date | null;
   expiresAt: Date | null;
   declinedAt?: Date | null;
   createdAt: Date;
@@ -55,6 +56,10 @@ function toStatusView(alert: {
     partySize: alert.partySize,
     status: alert.status,
     notifiedAt: alert.notifiedAt ? alert.notifiedAt.toISOString() : null,
+    offeredStartTime:
+      alert.status === "NOTIFIED" && alert.offeredStartTime
+        ? alert.offeredStartTime.toISOString()
+        : null,
     expiresAt: alert.expiresAt ? alert.expiresAt.toISOString() : null,
     declinedAt: alert.declinedAt ? alert.declinedAt.toISOString() : null,
     createdAt: alert.createdAt.toISOString(),

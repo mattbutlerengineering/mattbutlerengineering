@@ -46,6 +46,45 @@ describe("formatSuggestionReason", () => {
       at: new Date("2026-12-15T18:00:00Z"),
     });
 
-    expect(formatSuggestionReason(defaultT, suggestion!)).toBe("Over capacity by 2 guests");
+    expect(formatSuggestionReason(defaultT, suggestion!, "en-US")).toBe(
+      "Over capacity by 2 guests"
+    );
   });
+
+  it.each([
+    [4, 255, "Exact fit · free 4 hr 15 min before next booking"],
+    [2, 180, "Smallest fit (+2 seats) · 3 hr before next booking"],
+    [4, 125, "Tight turn — next booking in 2 hr 5 min"],
+  ])(
+    "gives the free time in hours and minutes (party of %i, %i min) (#15195)",
+    (party, free, said) => {
+      const at = new Date("2026-12-15T18:00:00Z");
+      const start = new Date(at.getTime() + free * 60_000);
+      const [suggestion] = suggestTables({
+        tables: [
+          {
+            id: "t4",
+            capacity: 4,
+            minCovers: 1,
+            maxCovers: 4,
+            isActive: true,
+            status: "AVAILABLE",
+          },
+        ],
+        bookings: [
+          {
+            id: "next",
+            partySize: 2,
+            tableId: "t4",
+            startTime: start,
+            endTime: new Date(start.getTime() + 7_200_000),
+          },
+        ],
+        partySize: party,
+        at,
+        durationMinutes: 120,
+      });
+      expect(formatSuggestionReason(defaultT, suggestion!, "en-US")).toBe(said);
+    }
+  );
 });
