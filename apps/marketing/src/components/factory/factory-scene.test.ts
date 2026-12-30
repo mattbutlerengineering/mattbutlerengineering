@@ -171,9 +171,9 @@ describe("startFactoryScene", () => {
     canvas.getContext = vi.fn(() => null) as unknown as HTMLCanvasElement["getContext"];
 
     const stop = startFactoryScene(canvas, INPUTS);
+    expect(stop).toBeNull();
 
     expect(built.renderers).toHaveLength(0);
-    expect(() => stop()).not.toThrow();
   });
 
   it("draws a frame while the canvas is on screen", () => {
@@ -182,7 +182,7 @@ describe("startFactoryScene", () => {
     runFrame();
 
     expect(drawCount()).toBeGreaterThan(0);
-    stop();
+    stop!();
   });
 
   it("stops requesting frames once the canvas scrolls off screen", () => {
@@ -195,7 +195,7 @@ describe("startFactoryScene", () => {
     runFrame();
 
     expect(drawCount()).toBe(drawnWhileVisible);
-    stop();
+    stop!();
   });
 
   it("resumes when the canvas scrolls back into view", () => {
@@ -208,7 +208,7 @@ describe("startFactoryScene", () => {
     runFrame();
 
     expect(drawCount()).toBeGreaterThan(drawnWhileHidden);
-    stop();
+    stop!();
   });
 
   it("disposes the renderer, every geometry and every material on teardown", () => {
@@ -216,7 +216,7 @@ describe("startFactoryScene", () => {
     expect(built.geometries.length).toBeGreaterThan(0);
     expect(built.materials.length).toBeGreaterThan(0);
 
-    stop();
+    stop!();
 
     expect(built.renderers[0]!.dispose).toHaveBeenCalledTimes(1);
     for (const geometry of built.geometries) expect(geometry.dispose).toHaveBeenCalledTimes(1);
@@ -226,7 +226,7 @@ describe("startFactoryScene", () => {
   it("releases the WebGL context so repeated mounts do not leak one", () => {
     const stop = startFactoryScene(mountCanvas(), INPUTS);
 
-    stop();
+    stop!();
 
     expect(built.renderers[0]!.forceContextLoss).toHaveBeenCalledTimes(1);
   });
@@ -235,7 +235,7 @@ describe("startFactoryScene", () => {
     const stop = startFactoryScene(mountCanvas(), INPUTS);
     runFrame();
 
-    stop();
+    stop!();
 
     expect(cancelled.length).toBeGreaterThan(0);
     for (const observer of observers) expect(observer.disconnect).toHaveBeenCalled();
@@ -243,9 +243,9 @@ describe("startFactoryScene", () => {
 
   it("survives being torn down twice", () => {
     const stop = startFactoryScene(mountCanvas(), INPUTS);
-    stop();
+    stop!();
 
-    expect(() => stop()).not.toThrow();
+    expect(() => stop!()).not.toThrow();
     expect(built.renderers[0]!.dispose).toHaveBeenCalledTimes(1);
   });
 
@@ -255,7 +255,7 @@ describe("startFactoryScene", () => {
     const shares = built.materials.map((material) => material.uniforms["uAgentShare"]?.value);
 
     expect(shares).toContain(0.42);
-    stop();
+    stop!();
   });
 
   it("repaints in the theme of the surrounding scope", () => {
@@ -265,7 +265,7 @@ describe("startFactoryScene", () => {
     const darkFlags = built.materials.map((material) => material.uniforms["uIsDark"]?.value);
 
     expect(darkFlags.every((flag) => flag === 1)).toBe(true);
-    stop();
+    stop!();
     document.documentElement.removeAttribute("data-theme");
   });
 });
