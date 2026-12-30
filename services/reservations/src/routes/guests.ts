@@ -14,6 +14,7 @@ import {
   cooldownDetail,
   defaultWinBackDeps,
   sendWinBack,
+  wentOut,
   type WinBackResult,
 } from "../services/win-back.js";
 import { guestHasUpcomingBooking, winBackStatusFor } from "../services/win-back-store.js";
@@ -53,25 +54,30 @@ function winBackProblem(
   result: WinBackResult,
   guestName: string,
   timeZone: string
-): { status: 409 | 424; title: string; detail: string } | null {
+): { status: 409 | 424; title: string; detail: string; extension: Record<string, unknown> } | null {
   switch (result.status) {
     case "cooldown":
       return {
         status: 409,
         title: "Conflict",
         detail: cooldownDetail(guestName, result, timeZone),
+        extension: {
+          code: wentOut(result) ? "win-back-sent-recently" : "win-back-tried-recently",
+        },
       };
     case "failed":
       return {
         status: 424,
         title: "Failed Dependency",
         detail: `The provider rejected the win-back message to ${guestName}. Nothing was sent. You can try again.`,
+        extension: { code: "win-back-rejected" },
       };
     case "unavailable":
       return {
         status: 424,
         title: "Failed Dependency",
         detail: `Email sending isn't set up here, so the win-back message to ${guestName} was not sent. Nothing was sent.`,
+        extension: { code: "win-back-unavailable" },
       };
     default:
       return null;
@@ -464,7 +470,16 @@ export const guestRoutes: FastifyPluginAsync = async (fastify) => {
         if (problem) {
           return reply
             .code(problem.status)
-            .send(createProblemDetails(problem.status, problem.title, problem.detail));
+            .send(
+              createProblemDetails(
+                problem.status,
+                problem.title,
+                problem.detail,
+                undefined,
+                undefined,
+                problem.extension
+              )
+            );
         }
         return { data: { sent: result.status === "sent" } };
       }

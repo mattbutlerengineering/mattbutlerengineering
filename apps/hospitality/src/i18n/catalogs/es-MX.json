@@ -1075,6 +1075,10 @@
     "winBackSent": "Invitación enviada a {{name}}",
     "winBackUnreachable": "No hay forma de contactar a este huésped según sus preferencias. Revisa su perfil.",
     "winBackGuestBooked": "Este huésped ya tiene una próxima reserva.",
+    "winBackSentRecently": "Ya se le envió una invitación en la última semana. Podrás enviar otra una semana después de esa.",
+    "winBackTriedRecently": "Se intentó enviar una invitación en la última semana y puede que no haya salido. Podrás enviar otra una semana después de ese intento.",
+    "winBackRejected": "El mensaje fue rechazado, así que no se envió nada. Puedes intentarlo de nuevo.",
+    "winBackUnavailable": "El envío de correos no está configurado para este local, así que no se envió nada.",
     "winBackUnconfirmed": "No se pudo confirmar la invitación para volver a {{name}}.",
     "winBackUnconfirmedDetail": "Puede que haya llegado al huésped, o no. Si llegó, volver a enviarla queda bloqueado por una semana.",
     "actions": {

@@ -47,6 +47,22 @@ const HOME_FEED_IGNORED_EVENTS = [
 
 const WIN_BACK_REASON_STATUSES: ReadonlySet<number> = new Set([409, 424]);
 
+type WinBackReasonKey =
+  | "home.winBackGuestBooked"
+  | "home.winBackSentRecently"
+  | "home.winBackTriedRecently"
+  | "home.winBackRejected"
+  | "home.winBackUnavailable";
+
+/** The server's reasons for not sending, each with its own sentence. */
+const WIN_BACK_REFUSALS = new Map<unknown, WinBackReasonKey>([
+  ["guest-booked", "home.winBackGuestBooked"],
+  ["win-back-sent-recently", "home.winBackSentRecently"],
+  ["win-back-tried-recently", "home.winBackTriedRecently"],
+  ["win-back-rejected", "home.winBackRejected"],
+  ["win-back-unavailable", "home.winBackUnavailable"],
+]);
+
 /** 4xx answers that do NOT prove the server finished with the request (a timeout, a rate limit). */
 const WIN_BACK_UNSURE_CLIENT_STATUSES: ReadonlySet<number> = new Set([408, 429]);
 
@@ -67,9 +83,8 @@ function describeWinBackFailure(
   };
   const status = typeof statusCode === "number" ? statusCode : null;
   const notSent = t("home.winBackFailed", { name });
-  if (problemDetails?.code === "guest-booked") {
-    return { title: notSent, detail: t("home.winBackGuestBooked") };
-  }
+  const reason = WIN_BACK_REFUSALS.get(problemDetails?.code);
+  if (reason) return { title: notSent, detail: t(reason) };
   const serverDetail =
     typeof problemDetails?.detail === "string" ? problemDetails.detail.trim() : "";
   if (status !== null && WIN_BACK_REASON_STATUSES.has(status) && serverDetail) {

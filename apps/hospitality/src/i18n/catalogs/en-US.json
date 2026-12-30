@@ -1051,6 +1051,10 @@
     "winBackSent": "Win-back sent to {{name}}",
     "winBackUnreachable": "There's no way to reach them under their contact preferences. Check their guest profile.",
     "winBackGuestBooked": "This guest already has an upcoming booking.",
+    "winBackSentRecently": "They were sent a win-back within the last week. Another can go out a week after it.",
+    "winBackTriedRecently": "A win-back was tried within the last week and may not have gone out. Another can go out a week after it.",
+    "winBackRejected": "The message was rejected, so nothing was sent. You can try again.",
+    "winBackUnavailable": "Email sending isn't set up for this venue, so nothing was sent.",
     "winBackUnconfirmed": "Couldn't confirm the win-back to {{name}}.",
     "winBackUnconfirmedDetail": "It may or may not have reached the guest. If it did, sending again is blocked for a week.",
     "actions": {

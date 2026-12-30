@@ -1075,6 +1075,10 @@
     "winBackSent": "Invitation envoyée à {{name}}",
     "winBackUnreachable": "Aucun moyen de joindre ce client selon ses préférences de contact. Vérifiez son profil.",
     "winBackGuestBooked": "Ce client a déjà une réservation à venir.",
+    "winBackSentRecently": "Une invitation lui a été envoyée au cours de la dernière semaine. Vous pourrez en envoyer une autre une semaine après celle-ci.",
+    "winBackTriedRecently": "L’envoi d’une invitation a été tenté au cours de la dernière semaine et n’a peut-être pas abouti. Vous pourrez en envoyer une autre une semaine après cette tentative.",
+    "winBackRejected": "Le message a été refusé; rien n’a été envoyé. Vous pouvez réessayer.",
+    "winBackUnavailable": "L’envoi de courriels n’est pas configuré pour cet établissement; rien n’a été envoyé.",
     "winBackUnconfirmed": "Impossible de confirmer l’invitation de retour à {{name}}.",
     "winBackUnconfirmedDetail": "Elle a pu atteindre le client, ou non. Si c’est le cas, un nouvel envoi est bloqué pendant une semaine.",
     "actions": {
