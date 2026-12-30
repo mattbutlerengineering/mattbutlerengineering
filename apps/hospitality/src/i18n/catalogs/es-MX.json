@@ -2097,6 +2097,8 @@
       "authorize": "Autorizar {{amount}}",
       "saveCard": "Guardar método de pago",
       "cancel": "Cancelar",
+      "depositExists": "Esta reserva ya tiene un depósito. No la canceles ni vuelvas a pagar. Comunícate con el restaurante.",
+      "depositNotNeeded": "Esta reserva no necesita un depósito en este momento. Recarga la página para reservar de nuevo o comunícate con el restaurante.",
       "errorTitle": "No se pudo procesar el pago",
       "sessionExpired": "Tu sesión de reserva expiró. Vuelve a iniciar tu reserva.",
       "failed": "El pago no se pudo procesar"

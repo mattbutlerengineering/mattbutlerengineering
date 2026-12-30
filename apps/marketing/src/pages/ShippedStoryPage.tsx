@@ -67,6 +67,10 @@ function StoryDetail({ slug }: { readonly slug: string }) {
 
   const video = findShippedVideo(feature.slug);
   const prs = feature.children.flatMap((child) => child.prs);
+  const proposalExcerpt =
+    typeof feature.proposalEvidence === "string" && feature.proposalEvidence.trim() !== ""
+      ? feature.proposalEvidence
+      : null;
 
   return (
     <>
@@ -89,10 +93,10 @@ function StoryDetail({ slug }: { readonly slug: string }) {
         </section>
       )}
 
-      {feature.proposalEvidence !== null && (
+      {proposalExcerpt !== null && (
         <section className={styles.section}>
           <Heading level={2}>Proposal</Heading>
-          <SafeMarkdown source={feature.proposalEvidence} />
+          <SafeMarkdown source={proposalExcerpt} />
           {feature.proposalIssue !== null && (
             <ExternalLink href={`${REPO_URL}/issues/${feature.proposalIssue}`}>
               {`Proposal #${feature.proposalIssue} on GitHub`}

@@ -28,8 +28,10 @@ catalog:
   framer-motion: "^15.0.3"
   jsdom: "^31.0.1"
   lucide-react: "^1.87.0"
-  "@playwright/test": "^1.66.1"
-  playwright: "^1.66.1"
+  # Exact, so a bump always edits this file, which re-captures the visual
+  # baselines on main (#14925).
+  "@playwright/test": "1.66.1"
+  playwright: "1.66.1"
   tsx: "^4.23.15"
   prisma: "^7.10.1"
   "@prisma/client": "^7.10.1"

@@ -79,6 +79,9 @@ on:
       - "scripts/visual-diff-refs.mjs"
       # Main-derived baselines: fetched by `<app>-visual` on PRs, published on main.
       - "scripts/visual-baselines.mjs"
+      # Every Playwright bump edits this file (the catalog pins it exactly), and
+      # a new browser draws text differently, so main must capture again (#14925).
+      - "pnpm-workspace.yaml"
       - ".github/workflows/apps-visual.yml"
   # PR visual regression is deferred behind CI Gate (#13169): e2e-after-ci.yml
   # dispatches this workflow on the PR branch after CI succeeds, so WIP pushes
@@ -151,6 +154,7 @@ jobs:
               - 'scripts/publish-visual-diffs.mjs'
               - 'scripts/visual-diff-*.mjs'
               - 'scripts/visual-baselines.mjs'
+              - 'pnpm-workspace.yaml'
               - '.github/workflows/apps-visual.yml'
             marketing:
               - *shared
