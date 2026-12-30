@@ -195,6 +195,15 @@ describe("ImageUpload", () => {
       const tile = screen.getByRole("button");
       expect(tile).toHaveAttribute("aria-describedby");
     });
+
+    // The !hasPreview branch announces its error via role="alert"; the
+    // hasPreview branch (replacing an existing image) must match, or a
+    // screen-reader user who already picked an image never hears a
+    // rejected-replacement error.
+    it("announces the error via an alert region when a preview is already shown", () => {
+      render(<ImageUpload value="blob:x" error="Too big" />);
+      expect(screen.getByRole("alert")).toHaveTextContent("Too big");
+    });
   });
 
   describe("disabled state", () => {
