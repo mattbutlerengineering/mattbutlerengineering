@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, it, expect, vi } from "vitest";
 import { render } from "@testing-library/react";
 import { MemoryRouter, Routes, Route } from "react-router";
@@ -90,5 +92,13 @@ describe("DashboardLayout command-palette hint: label in name", () => {
     expect(kbds[1]?.parentElement).toBe(row);
     expect(row?.querySelector("svg, [data-glyph]")).not.toBeNull();
     expect(row?.textContent).toBe("Ctrl K Search");
+  });
+
+  // The row wrapper is a rialto Text (body), which sets text-primary; the hint's tertiary colour
+  // and hover shift live on .commandHint, so the row must inherit them (#15217).
+  it("makes the row inherit the hint's tertiary colour and hover shift", () => {
+    const css = readFileSync(join(import.meta.dirname, "DashboardLayout.module.css"), "utf8");
+    const rule = /\.commandHint\s+\.commandHintContent\s*\{([^}]*)\}/.exec(css);
+    expect(rule?.[1]).toMatch(/color:\s*inherit/);
   });
 });

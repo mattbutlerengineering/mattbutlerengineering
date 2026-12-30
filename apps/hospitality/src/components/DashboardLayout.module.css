@@ -193,6 +193,11 @@
   gap: var(--rialto-space-xs);
 }
 
+/* Text sets text-primary on the row; inherit so the hint's tertiary colour and hover shift apply (#15217). */
+.commandHint .commandHintContent {
+  color: inherit;
+}
+
 /* ── Breadcrumb bar ─────────────────────────── */
 
 .breadcrumbBar {

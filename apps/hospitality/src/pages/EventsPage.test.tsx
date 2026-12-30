@@ -148,6 +148,28 @@ describe("EventsPage", () => {
     );
   });
 
+  it("rejects a malformed email the server would also reject, instead of round-tripping to a server error", async () => {
+    useEventRequests.mockReturnValue(result(page([])));
+    renderPage();
+
+    fireEvent.click(screen.getByRole("button", { name: "+ New Event Inquiry" }));
+    fireEvent.change(screen.getByLabelText(/^Guest/i), { target: { value: "Grace Hopper" } });
+    fireEvent.change(screen.getByLabelText(/^Email/i), { target: { value: "grace@" } });
+    fireEvent.change(screen.getByLabelText(/^Party size/i), { target: { value: "30" } });
+    fireEvent.change(screen.getByLabelText(/^Requested date/i), {
+      target: { value: "2027-06-20" },
+    });
+    fireEvent.change(screen.getByLabelText(/Start time/i), { target: { value: "18:00" } });
+    fireEvent.change(screen.getByLabelText(/End time/i), { target: { value: "22:00" } });
+
+    fireEvent.click(screen.getByRole("button", { name: "Add inquiry" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Enter a full email address, like name@example.com."
+    );
+    expect(createRequest).not.toHaveBeenCalled();
+  });
+
   it("adds an inquiry for an event that ends at midnight (#14423)", async () => {
     useEventRequests.mockReturnValue(result(page([])));
     createRequest.mockResolvedValueOnce(request());
