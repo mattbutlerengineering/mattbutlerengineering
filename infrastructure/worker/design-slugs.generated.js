@@ -2,4 +2,5 @@
 // Names of /designs/<name> pages. Any other single-segment name is an edge 404.
 export const DESIGN_SLUGS = [
   "tape-chart-overlaps",
+  "testing-model",
 ];
