@@ -5475,7 +5475,14 @@
         "cancelled": "Cancelled"
       }
     },
-    "noComment": "No comment left"
+    "noComment": "No comment left",
+    "notes": {
+      "title": "Notes from happy guests",
+      "loadError": "Couldn't load guest notes.",
+      "showAll_one": "Show all {{count}} notes",
+      "showAll_other": "Show all {{count}} notes",
+      "showFewer": "Show fewer"
+    }
   },
   "night": {
     "title": "The night in numbers",

@@ -8,6 +8,7 @@ import { z } from "zod";
 import { defineEndpoint, problem } from "./define.js";
 import {
   CreateRecoveryCaseBodySchema,
+  GuestNoteSchema,
   RecoveryCaseListQuerySchema,
   RecoveryCaseSchema,
   RecoveryCaseVenueQuerySchema,
@@ -28,6 +29,17 @@ export const recoveryCaseEndpoints = {
     query: RecoveryCaseListQuerySchema,
     responses: {
       200: { body: z.object({ data: z.array(RecoveryCaseSchema) }) },
+      400: problem(),
+      401: problem(),
+      403: problem(),
+    },
+  }),
+  guestNotes: defineEndpoint({
+    method: "GET",
+    path: `${RECOVERY_CASES_PREFIX}/guest-notes`,
+    query: RecoveryCaseVenueQuerySchema,
+    responses: {
+      200: { body: z.object({ data: z.array(GuestNoteSchema) }) },
       400: problem(),
       401: problem(),
       403: problem(),

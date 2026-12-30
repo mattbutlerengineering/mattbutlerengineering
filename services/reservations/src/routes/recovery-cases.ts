@@ -38,6 +38,18 @@ export const recoveryCaseRoutes: FastifyPluginAsync = async (fastify) => {
     }),
   });
 
+  registerEndpoint(fastify, recoveryCaseEndpoints.guestNotes, {
+    docs: {
+      summary: "List recent notes from guests who rated their visit 4 or 5, newest first",
+      tags: ["Recovery cases"],
+      security: [{ bearerAuth: [] }],
+    },
+    preValidation: requireAuth,
+    handler: venueScoped({ venue: "query" }, async (_request, _reply, { venueId }) => ({
+      data: await recoveryCaseService.listGuestNotes(venueId),
+    })),
+  });
+
   registerEndpoint(fastify, recoveryCaseEndpoints.get, {
     docs: {
       summary: "Get one recovery case with its night-of evidence snapshot",
