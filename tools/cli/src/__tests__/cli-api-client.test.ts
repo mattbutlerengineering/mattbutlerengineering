@@ -1,4 +1,7 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { readFileSync, readdirSync } from "node:fs";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 
 // Mock config before importing the module under test
 vi.mock("../config.js", () => ({
@@ -22,7 +25,11 @@ vi.mock("@mbe/api-client", () => ({
 
 import { getApiUrl, getAccessToken } from "../config.js";
 import { ApiClient } from "@mbe/api-client";
-import { createCliApiClient, createAgentApiClient } from "../cli-api-client.js";
+import {
+  createCliApiClient,
+  createAgentApiClient,
+  fetchAgentEventStream,
+} from "../cli-api-client.js";
 
 const mockGetApiUrl = vi.mocked(getApiUrl);
 const mockGetAccessToken = vi.mocked(getAccessToken);
@@ -102,18 +109,66 @@ describe("createAgentApiClient", () => {
     );
   });
 
-  it("does not pass a token callback (agent API is unauthenticated)", () => {
+  it("sends the login token, which every agent session route requires", async () => {
+    mockGetAccessToken.mockReturnValue("test-token");
+
     createAgentApiClient();
 
     const [firstCall] = MockApiClient.mock.calls;
     if (!firstCall) throw new Error("expected ApiClient to have been constructed");
     const [config] = firstCall;
-    expect(config.getAccessToken).toBeUndefined();
+    expect(await config.getAccessToken?.()).toBe("test-token");
   });
 
   it("disables retries (maxRetries: 0) for CLI use", () => {
     createAgentApiClient();
 
     expect(MockApiClient).toHaveBeenCalledWith(expect.objectContaining({ maxRetries: 0 }));
+  });
+});
+
+describe("fetchAgentEventStream", () => {
+  const mockFetch = vi.fn();
+
+  beforeEach(() => {
+    vi.resetAllMocks();
+    vi.stubGlobal("fetch", mockFetch);
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("sends the login token with the event-stream request", async () => {
+    mockGetAccessToken.mockReturnValue("test-token");
+
+    await fetchAgentEventStream("session-1");
+
+    expect(mockFetch).toHaveBeenCalledWith("http://localhost:3003/v1/sessions/session-1/events", {
+      headers: { Authorization: "Bearer test-token" },
+    });
+  });
+
+  it("sends no authorization header when logged out", async () => {
+    mockGetAccessToken.mockReturnValue(undefined);
+
+    await fetchAgentEventStream("session-1");
+
+    expect(mockFetch).toHaveBeenCalledWith("http://localhost:3003/v1/sessions/session-1/events", {
+      headers: {},
+    });
+  });
+});
+
+describe("agent service requests", () => {
+  it("are built only in cli-api-client.ts, so none can skip the token", () => {
+    const srcDir = fileURLToPath(new URL("..", import.meta.url));
+    const offenders = readdirSync(srcDir, { recursive: true, encoding: "utf8" })
+      .map((file) => file.replaceAll("\\", "/"))
+      .filter((file) => file.endsWith(".ts") && !file.includes("__tests__"))
+      .filter((file) => file !== "cli-api-client.ts")
+      .filter((file) => readFileSync(join(srcDir, file), "utf8").includes("AGENT_API_URL"));
+
+    expect(offenders).toEqual([]);
   });
 });
