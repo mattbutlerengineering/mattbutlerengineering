@@ -98,17 +98,12 @@ export function buildReviewCoverageTrail(rows, current, today) {
  *
  * Because `merged:>=` is date-granular, this search returns PRs merged up to
  * ~8.5 days ago. The reader then drops everything merged before exactly
- * READ_PRS_WINDOW_DAYS ago: without that trim, the 7-8.5-day slack spills
- * into baseline week 1 (days 7-14) as a 1-1.5-day slice that poses as the
- * whole 3-week baseline (`weeks_sampled: 1`) and fires false `composite` /
- * `first_pass_success_rate` regressions.
+ * READ_PRS_WINDOW_DAYS ago, so no commits are fetched for them.
  *
- * Scoped to the current window only, not the full 21-day/3-week baseline
- * window `collectQueueEfficiency` also computes, so the baseline is always
- * null under this reader (as it was in 100% of historical reports under the
- * old 45-PR-total cap). Populating it would multiply the batched
- * commit calls below roughly 4x (measured: ~110 AI PRs/8 days vs. ~430/30 days).
- * Revisit if a future change wants the 3-week baseline populated.
+ * Scoped to the current window only. The baseline comes from the recorded daily
+ * readings instead ({@link queueBaseline}): reading 30 days of PRs would
+ * multiply the batched commit calls below roughly 4x (measured: ~110 AI PRs/8
+ * days vs. ~430/30 days).
  */
 const READ_PRS_LOOKBACK_DAYS = 8;
 
@@ -178,6 +173,47 @@ function median(values) {
   const sorted = [...values].sort((a, b) => a - b);
   const mid = Math.floor(sorted.length / 2);
   return sorted.length % 2 === 0 ? (sorted[mid - 1] + sorted[mid]) / 2 : sorted[mid];
+}
+
+/** Fewest recorded days a baseline is taken from. */
+const BASELINE_MIN_DAYS = 7;
+
+/**
+ * What a normal score looks like: the median of the daily readings recorded 7
+ * to 28 days ago, before the current 7-day window (#15282).
+ * Null until {@link BASELINE_MIN_DAYS} days exist.
+ *
+ * @param {Array<object>|null} rows - process-metrics rows
+ * @param {Date} now
+ */
+function queueBaseline(rows, now) {
+  const day = (daysAgo) => new Date(+now - daysAgo * 86_400_000).toISOString().slice(0, 10);
+  const readings = [
+    ...new Map(
+      (rows ?? [])
+        .filter(
+          (r) =>
+            r?.sensor === "queueEfficiency" &&
+            r.available === true &&
+            typeof r.composite === "number" &&
+            r.date >= day(28) &&
+            r.date <= day(7)
+        )
+        .map((r) => [r.date, r])
+    ).values(),
+  ];
+  if (readings.length < BASELINE_MIN_DAYS) return null;
+  const medianOf = (valueOf) => {
+    const mid = median(readings.map(valueOf).filter((v) => typeof v === "number"));
+    return mid === null ? null : Math.round(mid * 1000) / 1000;
+  };
+  return {
+    composite_median: medianOf((r) => r.composite),
+    days_sampled: readings.length,
+    fps_median: medianOf((r) => r.sub_metrics?.first_pass_success_rate),
+    ttm_median: medianOf((r) => r.sub_metrics?.median_time_to_merge_hours),
+    cost_per_issue_median: medianOf((r) => r.sub_metrics?.cost_per_issue_usd),
+  };
 }
 
 /**
@@ -720,6 +756,8 @@ function defaultReadTelemetry() {
  * @param {() => Array<object>|null} [readTelemetry] - Injected telemetry reader.
  *   When provided rows cover all current-window PRs with `cost_usd`, the
  *   per-issue precise cost is preferred over the ccusage daily estimate.
+ * @param {() => Array<object>|null} [readHistory] - Reads the process-metrics
+ *   rows the baseline is taken from.
  * @returns {{
  *   available: boolean,
  *   reason?: string,
@@ -737,7 +775,8 @@ export function collectQueueEfficiency(
   readPrs = defaultReadPrs,
   readCcusage = defaultReadCcusage,
   now = new Date(),
-  readTelemetry = defaultReadTelemetry
+  readTelemetry = defaultReadTelemetry,
+  readHistory = () => []
 ) {
   let prs;
   try {
@@ -787,51 +826,25 @@ export function collectQueueEfficiency(
   // Pass telemetry rows for precise per-issue cost preference (falls back to ccusage).
   const currentMetrics = computeWindowMetrics(currentPrs, currentCcusageDays, telemetryRows);
 
-  // Rolling baseline from the 3 prior weekly windows (days 8–28).
-  const weekMetrics = [];
-  for (let w = 1; w <= 3; w++) {
-    const weekStart = new Date(+now - (w + 1) * 7 * 24 * 60 * 60 * 1000);
-    const weekEnd = new Date(+now - w * 7 * 24 * 60 * 60 * 1000);
-    const weekPrs = mergedAiPrs.filter((pr) => {
-      const d = new Date(pr.mergedAt);
-      return d >= weekStart && d < weekEnd;
-    });
-    if (weekPrs.length === 0) continue;
-    const weekCcusageDays = dailyEntries.filter((d) => {
-      const day = new Date(d.period);
-      return day >= weekStart && day < weekEnd;
-    });
-    weekMetrics.push(computeWindowMetrics(weekPrs, weekCcusageDays, telemetryRows));
-  }
-
   const fpScore = scoreFirstPass(currentMetrics.first_pass_success_rate);
   const costScore = scoreCost(currentMetrics.cost_per_issue_usd);
   const ttmScore = scoreTtm(currentMetrics.median_time_to_merge_hours);
   const compositeScore = computeComposite(fpScore, costScore, ttmScore);
 
-  const baseline =
-    weekMetrics.length === 0
-      ? null
-      : {
-          composite_median: median(
-            weekMetrics.map((m) =>
-              computeComposite(
-                scoreFirstPass(m.first_pass_success_rate),
-                scoreCost(m.cost_per_issue_usd),
-                scoreTtm(m.median_time_to_merge_hours)
-              )
-            )
-          ),
-          weeks_sampled: weekMetrics.length,
-          fps_median: median(weekMetrics.map((m) => m.first_pass_success_rate)),
-          ttm_median: median(weekMetrics.map((m) => m.median_time_to_merge_hours)),
-          cost_per_issue_median: median(
-            weekMetrics.map((m) => m.cost_per_issue_usd).filter((c) => c != null)
-          ),
-        };
+  let baseline;
+  try {
+    baseline = queueBaseline(readHistory(), now);
+  } catch {
+    baseline = null;
+  }
+  // The same floors as the comparison with the previous report (#5746, #7023).
+  const comparable =
+    currentMetrics.issues_merged >= QUEUE_EFFICIENCY_MIN_SAMPLE_SIZE &&
+    (currentMetrics.cost_per_issue_usd == null ||
+      currentMetrics.cost_coverage_n >= QUEUE_EFFICIENCY_MIN_SAMPLE_SIZE);
 
   const regressions = [];
-  if (baseline?.composite_median != null) {
+  if (comparable && baseline != null) {
     const delta = compositeScore - baseline.composite_median;
     if (delta < -QUEUE_EFFICIENCY_COMPOSITE_DROP) {
       regressions.push({
@@ -844,7 +857,7 @@ export function collectQueueEfficiency(
       });
     }
   }
-  if (baseline?.fps_median != null) {
+  if (comparable && baseline?.fps_median != null) {
     const fpsDelta = currentMetrics.first_pass_success_rate - baseline.fps_median;
     if (fpsDelta < -QUEUE_EFFICIENCY_FPS_DROP) {
       regressions.push({

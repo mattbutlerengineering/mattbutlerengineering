@@ -33,7 +33,7 @@ const HEALTHY_RESULT = {
   },
   baseline: {
     composite_median: 0.8,
-    weeks_sampled: 2,
+    days_sampled: 2,
     fps_median: 0.72,
     ttm_median: 19.0,
     cost_per_issue_median: 1.3,
@@ -57,7 +57,7 @@ const REGRESSED_RESULT = {
   },
   baseline: {
     composite_median: 0.8,
-    weeks_sampled: 3,
+    days_sampled: 3,
     fps_median: 0.78,
     ttm_median: 19.0,
     cost_per_issue_median: 1.3,

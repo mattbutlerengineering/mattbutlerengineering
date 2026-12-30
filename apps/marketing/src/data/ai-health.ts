@@ -10,7 +10,7 @@ export interface QueueEfficiencyTierStats {
 /** Rolling 3-week baseline for the composite score — null until enough history exists. */
 export interface QueueEfficiencyBaseline {
   readonly composite_median: number | null;
-  readonly weeks_sampled: number;
+  readonly days_sampled: number;
   readonly fps_median: number | null;
   readonly ttm_median: number | null;
   readonly cost_per_issue_median: number | null;
