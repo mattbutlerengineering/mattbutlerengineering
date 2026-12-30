@@ -1264,6 +1264,8 @@
       "time": "Time",
       "partySize": "Party Size",
       "table": "Table",
+      "cancellation": "Cancellation",
+      "venueClosed": "Venue closed",
       "preferredSection": "Preferred Section",
       "status": "Status",
       "seatFailed": "Guest not seated.",

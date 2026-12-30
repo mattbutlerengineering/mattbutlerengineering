@@ -1304,6 +1304,8 @@
       "cancel": "Annuler la réservation",
       "noShow": "Marquer comme absent",
       "occupied": "{{table}} est toujours occupée — libérez-la ou déplacez le groupe.",
+      "cancellation": "Annulation",
+      "venueClosed": "Établissement fermé",
       "preferredSection": "Section préférée"
     },
     "sheet": {

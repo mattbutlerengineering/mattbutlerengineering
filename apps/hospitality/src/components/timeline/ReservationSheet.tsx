@@ -4,6 +4,7 @@ import { Badge, Button, Drawer, Stack, Tag, Text } from "@mattbutlerengineering/
 import type { Reservation, Table } from "@mbe/types";
 import { ErrorRetryBanner } from "../ErrorRetryBanner.js";
 import { GuestCard } from "../crm/GuestCard.js";
+import { ProfileNotes } from "../crm/ProfileNotes.js";
 import {
   dietaryRestrictionText,
   getSegmentLabel,
@@ -26,6 +27,7 @@ import {
 import { canSeat } from "../../utils/seating.js";
 import { StaffDepositSection } from "./StaffDepositSection.js";
 import { BookingWishes } from "./BookingWishes.js";
+import { CancellationDetails } from "./CancellationDetails.js";
 import { SpecialRequestsTicket } from "./SpecialRequestsTicket.js";
 import { TimeUpgradeHistorySection } from "./TimeUpgradeHistorySection.js";
 import { reservationSheetSize } from "./sheet-size.js";
@@ -112,7 +114,7 @@ export function ReservationSheet({
       open={open}
       onClose={onClose}
       side="bottom"
-      size={reservationSheetSize(reservation, expanded)}
+      size={reservationSheetSize(reservation, expanded, guest?.notes)}
       title={reservation.guestName || t("timeline.guest")}
     >
       <Stack gap="md">
@@ -186,6 +188,11 @@ export function ReservationSheet({
             onRetry={() => void refetchGuest()}
           />
         )}
+
+        {/* Opened up, the guest card says it instead. */}
+        {!expanded && <ProfileNotes notes={guest?.notes} />}
+
+        <CancellationDetails reservation={reservation} />
 
         <BookingWishes reservation={reservation} />
 
