@@ -116,6 +116,14 @@ export function TimeWaitlistStatusView({
         </Text>
       )}
 
+      {status === "OFFERED" && data.offerExpiresAt && (
+        <Text className={styles.smsNote}>
+          {t("bookingWidget.timeWaitlist.claimBy", {
+            time: format.formatTime(data.offerExpiresAt),
+          })}
+        </Text>
+      )}
+
       {claimError && (
         <Alert variant="error" title={t("bookingWidget.timeWaitlist.claimFailedTitle")}>
           {claimError}

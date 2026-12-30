@@ -2246,6 +2246,7 @@
       "cancelledHeading": "Saliste de la lista de espera",
       "claimedHeading": "Mesa reclamada",
       "claim": "Reclamar mesa",
+      "claimBy": "Hora límite para reclamarla: {{time}}. Mientras no la reclames, alguien más podría reservarla primero.",
       "claiming": "Reclamando...",
       "joinOpenNow": "Buenas noticias: hay una mesa libre a esta hora. Regresa y elige la hora para reservarla.",
       "joinRefused": "Ya no puedes unirte a la lista de espera para esta hora. Regresa y elige otra hora.",

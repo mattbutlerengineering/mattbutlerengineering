@@ -2246,6 +2246,7 @@
       "cancelledHeading": "Vous avez quitté la liste d’attente",
       "claimedHeading": "Table réclamée",
       "claim": "Réclamer la table",
+      "claimBy": "Réclamez-la avant {{time}}. D’ici là, quelqu’un d’autre pourrait la réserver.",
       "claiming": "Réclamation en cours...",
       "joinOpenNow": "Bonne nouvelle : une table est libre à cette heure. Revenez en arrière et choisissez l’heure pour la réserver.",
       "joinRefused": "Vous ne pouvez plus rejoindre la liste d’attente pour cette heure. Revenez en arrière et choisissez une autre heure.",

@@ -66,6 +66,30 @@ describe("TimeWaitlistStatusView", () => {
     expect(screen.queryByText(/19:00/)).not.toBeInTheDocument();
   });
 
+  it("says when an offer runs out, on the venue's clock, and that the table is not held (#15177)", async () => {
+    timeWaitlistStatus.mockResolvedValue({
+      ...JOINED,
+      status: "OFFERED",
+      offerExpiresAt: "2026-05-20T22:30:00.000Z",
+      claimToken: "claim-1",
+    });
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <TimeWaitlistStatusView
+          api={api}
+          venueSlug="the-oak-table"
+          joined={{ ...JOINED, status: "OFFERED" as const }}
+          venueTimezone="America/New_York"
+          onClaim={vi.fn()}
+          onNewBooking={vi.fn()}
+        />
+      </QueryClientProvider>
+    );
+    const deadline = await screen.findByText(/Claim it by 6:30\sPM/);
+    expect(deadline).toHaveTextContent(/someone else could book it first/i);
+  });
+
   it("promises a text message when the venue can send one", () => {
     renderStatus({ smsEnabled: true });
     expect(screen.getByText(/we.ll text you/i)).toBeInTheDocument();

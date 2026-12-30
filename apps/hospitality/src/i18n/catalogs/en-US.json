@@ -2197,6 +2197,7 @@
       "cancelledHeading": "You left the waitlist",
       "claimedHeading": "Table claimed",
       "claim": "Claim table",
+      "claimBy": "Claim it by {{time}}. Until you do, someone else could book it first.",
       "claiming": "Claiming...",
       "joinOpenNow": "Good news: a table is free at this time. Go back and choose the time to book it.",
       "joinRefused": "You can’t join the waitlist for this time any more. Go back and choose another time.",
