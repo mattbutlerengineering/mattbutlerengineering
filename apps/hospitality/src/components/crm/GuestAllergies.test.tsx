@@ -46,6 +46,20 @@ describe("GuestAllergies (#15015)", () => {
     );
   });
 
+  it("shows the newest staff note too (#15063)", () => {
+    h.useGuest.mockReturnValue({
+      data: {
+        dietaryRestrictions: null,
+        staffNotes: [
+          { text: "Hates drafts", createdBy: "u1", createdAt: "2026-11-03T18:00:00.000Z" },
+        ],
+      },
+      error: null,
+    });
+    render(<GuestAllergies guestId="g1" />);
+    expect(screen.getByText("Hates drafts")).toBeDefined();
+  });
+
   it("keeps the tags while a later refresh fails", () => {
     h.useGuest.mockReturnValue({
       data: { dietaryRestrictions: ["Nut Allergy"] },

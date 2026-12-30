@@ -4,6 +4,7 @@ import { Badge, Button, Drawer, Stack, Tag, Text } from "@mattbutlerengineering/
 import type { Reservation, Table } from "@mbe/types";
 import { ErrorRetryBanner } from "../ErrorRetryBanner.js";
 import { GuestCard } from "../crm/GuestCard.js";
+import { LatestStaffNote } from "../crm/LatestStaffNote.js";
 import { ProfileNotes } from "../crm/ProfileNotes.js";
 import {
   dietaryRestrictionText,
@@ -191,6 +192,7 @@ export function ReservationSheet({
 
         {/* Opened up, the guest card says it instead. */}
         {!expanded && <ProfileNotes notes={guest?.notes} />}
+        {!expanded && <LatestStaffNote notes={guest?.staffNotes} />}
 
         <CancellationDetails reservation={reservation} />
 

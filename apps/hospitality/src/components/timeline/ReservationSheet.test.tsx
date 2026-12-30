@@ -407,6 +407,22 @@ describe("ReservationSheet", () => {
       expect(screen.queryByText("Severe shellfish allergy")).not.toBeInTheDocument();
     });
 
+    it("shows the newest staff note until More opens the guest card that has them all (#15063)", () => {
+      const staffNotes = [
+        { text: "Hates drafts", createdBy: "u1", createdAt: "2026-11-03T18:00:00.000Z" },
+      ];
+      mockUseGuest.mockReturnValue({
+        data: { id: "g1", visitCount: 1, tags: [], notes: null, staffNotes },
+        isLoading: false,
+        error: null,
+        refetch: vi.fn(),
+      });
+      renderSheet({ reservation: makeReservation({ guestId: "g1" }) });
+      expect(screen.getByText("Hates drafts")).toBeInTheDocument();
+      fireEvent.click(moreButton());
+      expect(screen.queryByText("Hates drafts")).not.toBeInTheDocument();
+    });
+
     it("says why a cancelled booking was cancelled (#15028)", () => {
       renderSheet({
         reservation: makeReservation({
