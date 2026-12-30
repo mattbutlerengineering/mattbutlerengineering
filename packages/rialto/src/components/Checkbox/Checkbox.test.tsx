@@ -180,6 +180,14 @@ describe("Checkbox", () => {
       render(<Checkbox label="Accept terms" />);
       expect(screen.queryByRole("checkbox")).not.toHaveAttribute("aria-invalid", "true");
     });
+
+    // role="alert" on a freshly-mounted node is spec-reliable for insertion-
+    // with-content announcement; without it, a screen-reader user who fails
+    // validation never hears why. See #4833/#4841.
+    it("announces the error via an alert region", () => {
+      render(<Checkbox label="Accept terms" error="You must accept the terms" />);
+      expect(screen.getByRole("alert")).toHaveTextContent("You must accept the terms");
+    });
   });
 });
 
@@ -385,6 +393,19 @@ describe("RadioGroup", () => {
       );
       const err = screen.getByText("Oops").closest("[id]")!;
       expect(err.querySelector("svg")).toBeInTheDocument();
+    });
+
+    it("announces the error via an alert region", () => {
+      render(
+        <RadioGroup
+          name="s"
+          value=""
+          onChange={vi.fn()}
+          error="Required choice"
+          options={[{ value: "a", label: "A" }]}
+        />
+      );
+      expect(screen.getByRole("alert")).toHaveTextContent("Required choice");
     });
 
     it("has no aria-invalid without error", () => {
