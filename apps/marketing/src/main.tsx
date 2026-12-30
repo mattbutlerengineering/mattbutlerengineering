@@ -13,7 +13,7 @@ import {
 
 import { unregisterStaleServiceWorkers } from "@mattbutlerengineering/rialto";
 import { registerServiceWorker } from "./utils/register-service-worker";
-import { initSentry, handleErrorBoundary } from "@mbe/sentry/react";
+import { initSentry, handleErrorBoundary, reportHandledError } from "@mbe/sentry/react";
 import { QueryProvider } from "./providers/QueryProvider.js";
 import { App } from "./App";
 import { installHistoryScrollRestoration } from "./history-scroll-restoration.js";
@@ -51,8 +51,21 @@ function Root() {
   );
 }
 
+// Scroll restoration runs before React mounts and is only a convenience, so a
+// browser that refuses one of its calls must not leave the page blank.
+function startHistoryScroll(): () => void {
+  try {
+    return installHistoryScrollRestoration();
+  } catch (error) {
+    reportHandledError(error, "history-scroll-restoration");
+    // The install may have stopped after switching native restoration off.
+    window.history.scrollRestoration = "auto";
+    return () => undefined;
+  }
+}
+
 export function mountApp(element: HTMLElement): () => void {
-  const stopHistoryScroll = installHistoryScrollRestoration();
+  const stopHistoryScroll = startHistoryScroll();
   const root = createRoot(element);
   root.render(
     <StrictMode>
