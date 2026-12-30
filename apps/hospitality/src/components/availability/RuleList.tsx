@@ -40,7 +40,9 @@ export function RuleList<Rule extends DatedRule>({
       {current.length > 0 && <ul className={styles.list}>{items(current)}</ul>}
       {past.length > 0 && (
         <>
-          <Heading level={3}>{t("availabilityV2.common.past")}</Heading>
+          <Heading level={2} size={5}>
+            {t("availabilityV2.common.past")}
+          </Heading>
           <ul className={styles.list} aria-label={t("availabilityV2.common.past")}>
             {items(past)}
           </ul>
