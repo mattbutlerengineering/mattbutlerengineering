@@ -1333,7 +1333,7 @@
         "refundSettled": "Refund paid another way"
       },
       "refundOwed": "The refund didn't go through. {{amount}} is still owed to the guest.",
-      "refundOwedAskAdmin": "The refund didn't go through. {{amount}} is still owed to the guest. Ask an admin to send it again.",
+      "refundOwedAskAdmin": "The refund didn't go through. {{amount}} is still owed to the guest. Ask an admin to send it again or mark it as paid.",
       "refundAgain": "Send refund again",
       "refundSending": "Sending…",
       "refundFailedAgain": "The refund failed again. Pay the guest another way.",
@@ -1345,7 +1345,7 @@
         "confirm": "Mark as paid",
         "cancel": "Cancel"
       },
-      "refundInProgress": "This refund changed or is being sent right now. Reload the page and try again in 5 minutes."
+      "refundInProgress": "This refund changed or is being sent right now. Check the amount and try again in 5 minutes."
     },
     "cancel": {
       "feeUnknown": "We couldn't check the cancellation terms. Cancelling may cost you part or all of your deposit.",

@@ -380,7 +380,8 @@ describe("home and timeline in es-MX", () => {
             postCaptureRefundCents: null,
           } as never
         }
-      />
+      />,
+      { wrapper: ToastProvider }
     );
     expect(screen.getByText("Depósito")).toBeInTheDocument();
     expect(screen.getByText(/Autorizado/)).toBeInTheDocument();
@@ -397,7 +398,7 @@ describe("home and timeline in es-MX", () => {
       onCancel: vi.fn(),
       onMarkNoShow: vi.fn(),
     };
-    const { unmount } = render(<ReservationDetails {...props} />);
+    const { unmount } = render(<ReservationDetails {...props} />, { wrapper: ToastProvider });
     expect(screen.getByText("Tamaño del grupo")).toBeInTheDocument();
     expect(screen.getByText("4 invitados")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Editar reservación" })).toBeInTheDocument();
@@ -411,7 +412,8 @@ describe("home and timeline in es-MX", () => {
         onClose={vi.fn()}
         expanded={false}
         onToggleExpanded={vi.fn()}
-      />
+      />,
+      { wrapper: ToastProvider }
     );
     expect(screen.getByText("grupo de 4")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Más/ })).toBeInTheDocument();

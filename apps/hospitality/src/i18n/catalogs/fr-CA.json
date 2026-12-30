@@ -1365,7 +1365,7 @@
         "refundSettled": "Remboursement payé autrement"
       },
       "refundOwed": "Le remboursement n’a pas abouti. {{amount}} sont encore dus au client.",
-      "refundOwedAskAdmin": "Le remboursement n’a pas abouti. {{amount}} sont encore dus au client. Demandez à un administrateur de le renvoyer.",
+      "refundOwedAskAdmin": "Le remboursement n’a pas abouti. {{amount}} sont encore dus au client. Demandez à un administrateur de le renvoyer ou de le marquer comme payé.",
       "refundAgain": "Renvoyer le remboursement",
       "refundSending": "Envoi…",
       "refundFailedAgain": "Le remboursement a encore échoué. Payez le client autrement.",
@@ -1377,7 +1377,7 @@
         "confirm": "Marquer comme payé",
         "cancel": "Annuler"
       },
-      "refundInProgress": "Ce remboursement a changé ou est en cours d’envoi. Rechargez la page et réessayez dans 5 minutes."
+      "refundInProgress": "Ce remboursement a changé ou est en cours d’envoi. Vérifiez le montant et réessayez dans 5 minutes."
     },
     "cancel": {
       "feeUnknown": "Nous n'avons pas pu vérifier les conditions d'annulation. L'annulation pourrait vous coûter une partie ou la totalité de votre dépôt.",

@@ -1,6 +1,6 @@
 import { useState, useCallback } from "react";
 import { useTranslation } from "react-i18next";
-import { Button, ConfirmDialog, Input, Alert, Text } from "@mattbutlerengineering/rialto";
+import { Button, ConfirmDialog, Input, Alert, Text, useToast } from "@mattbutlerengineering/rialto";
 import type { DepositStatusView } from "@mbe/types";
 import {
   useCreateDeposit,
@@ -36,6 +36,7 @@ export function StaffDepositSection({
   const settleRefund = useSettleDepositRefund();
   const fmt = useVenueFormat();
   const isAdmin = useIsAdmin();
+  const { toast } = useToast();
   const [amountInput, setAmountInput] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [showForm, setShowForm] = useState(false);
@@ -82,11 +83,17 @@ export function StaffDepositSection({
     }
   };
 
-  const handleSettleRefund = async (refundOwedCents: number) => {
+  const handleSettleRefund = async (refundOwedCents: number, currency: string) => {
     setIsConfirmingSettle(false);
     setSettleError(null);
     try {
       await settleRefund.mutateAsync({ reservationId, refundOwedCents });
+      toast({
+        title: t("timeline.deposit.refundSettled", {
+          amount: formatCurrencyFromCents(refundOwedCents, currency, fmt.locale),
+        }),
+        variant: "success",
+      });
     } catch (err) {
       setSettleError(describeRefundError(err));
     }
@@ -185,13 +192,14 @@ export function StaffDepositSection({
           <div className={styles.formActions}>
             <ConfirmDialog
               open={isConfirmingSettle}
+              variant="destructive"
               title={t("timeline.deposit.settleConfirm.title")}
               description={t("timeline.deposit.settleConfirm.description", {
                 amount: formatCurrencyFromCents(owedCents, existingDeposit.currency, fmt.locale),
               })}
               confirmLabel={t("timeline.deposit.settleConfirm.confirm")}
               cancelLabel={t("timeline.deposit.settleConfirm.cancel")}
-              onConfirm={() => void handleSettleRefund(owedCents)}
+              onConfirm={() => void handleSettleRefund(owedCents, existingDeposit.currency)}
               onCancel={() => setIsConfirmingSettle(false)}
             />
             <Button

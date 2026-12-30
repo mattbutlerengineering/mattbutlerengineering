@@ -1365,7 +1365,7 @@
         "refundSettled": "Reembolso pagado de otra forma"
       },
       "refundOwed": "El reembolso no llegó. Todavía se le deben {{amount}} al cliente.",
-      "refundOwedAskAdmin": "El reembolso no llegó. Todavía se le deben {{amount}} al cliente. Pide a un administrador que lo envíe de nuevo.",
+      "refundOwedAskAdmin": "El reembolso no llegó. Todavía se le deben {{amount}} al cliente. Pide a un administrador que lo envíe de nuevo o lo marque como pagado.",
       "refundAgain": "Enviar reembolso de nuevo",
       "refundSending": "Enviando…",
       "refundFailedAgain": "El reembolso volvió a fallar. Paga al cliente de otra forma.",
@@ -1377,7 +1377,7 @@
         "confirm": "Marcar como pagado",
         "cancel": "Cancelar"
       },
-      "refundInProgress": "Este reembolso cambió o se está enviando en este momento. Recarga la página e inténtalo de nuevo en 5 minutos."
+      "refundInProgress": "Este reembolso cambió o se está enviando en este momento. Revisa el monto e inténtalo de nuevo en 5 minutos."
     },
     "cancel": {
       "feeUnknown": "No pudimos consultar las condiciones de cancelación. Es posible que pierdas parte o la totalidad de tu depósito si cancelas.",

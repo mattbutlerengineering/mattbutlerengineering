@@ -46,6 +46,8 @@ function jsonResponse(body: unknown, status = 200): Response {
   });
 }
 
+const mockToast = vi.hoisted(() => vi.fn());
+
 vi.mock("@mattbutlerengineering/rialto", () => ({
   Button: ({
     children,
@@ -101,19 +103,22 @@ vi.mock("@mattbutlerengineering/rialto", () => ({
       />
     </div>
   ),
+  useToast: () => ({ toast: mockToast }),
   ConfirmDialog: ({
     open,
+    variant,
     description,
     confirmLabel,
     onConfirm,
   }: {
     open: boolean;
+    variant?: string;
     description?: React.ReactNode;
     confirmLabel?: string;
     onConfirm: () => void;
   }) =>
     open ? (
-      <div role="alertdialog">
+      <div role={variant === "destructive" ? "alertdialog" : "dialog"}>
         {description}
         <button onClick={onConfirm}>{confirmLabel}</button>
       </div>
@@ -280,6 +285,8 @@ describe("StaffDepositSection", () => {
 
       fireEvent.click(screen.getByText("Paid another way"));
       expect(mockFetch).not.toHaveBeenCalled();
+      // It cannot be undone, so the dialog starts on Cancel (#15154).
+      expect(screen.getByRole("alertdialog")).toBeDefined();
       fireEvent.click(screen.getByText("Mark as paid"));
 
       await waitFor(() => expect(mockFetch).toHaveBeenCalledTimes(2));
@@ -287,22 +294,29 @@ describe("StaffDepositSection", () => {
       expect(init?.method).toBe("POST");
       expect(String(url)).toMatch(/\/dep-1\/settle-refund$/);
       expect(JSON.parse(String(init?.body))).toEqual({ refundOwedCents: 2500 });
+      await waitFor(() =>
+        expect(mockToast).toHaveBeenCalledWith({
+          title: "$25.00 paid to the guest another way",
+          variant: "success",
+        })
+      );
     });
 
     it.each([
       ["Send refund again", null],
       ["Paid another way", "Mark as paid"],
-    ])("%s: says so when the refund is being sent already", async (button, confirm) => {
+    ])("%s: says so and reloads when the refund is being sent already", async (button, confirm) => {
       mockFetch
         .mockResolvedValueOnce(jsonResponse({ data: { ...mockDeposit, status: "applied" } }))
         .mockResolvedValueOnce(
           jsonResponse({ type: "about:blank", title: "Conflict", status: 409, detail: "x" }, 409)
         );
-      renderSection({ existingDeposit: owed });
+      const { invalidateSpy } = renderSection({ existingDeposit: owed });
       fireEvent.click(screen.getByText(button));
       if (confirm) fireEvent.click(screen.getByText(confirm));
 
       await waitFor(() => expect(screen.getByText(/is being sent right now/)).toBeDefined());
+      expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: [RESERVATIONS_QUERY_KEY] });
     });
 
     it("does not say money paid another way came back through Stripe (#15136)", () => {
