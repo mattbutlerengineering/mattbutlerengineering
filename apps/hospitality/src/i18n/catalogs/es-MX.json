@@ -6601,6 +6601,28 @@
     "commandFailed": "No se pudo ejecutar ese comando. Intenta de nuevo."
   },
   "availabilityV2": {
+    "refusal": {
+      "invalid": "Algo aquí no es válido. Revisa las fechas y las horas.",
+      "no_default_schedule": "Elige un horario semanal como predeterminado.",
+      "multiple_default_schedules": "Solo un horario semanal puede ser el predeterminado.",
+      "unknown_schedule": "Ese horario semanal ya no existe. Elige otro.",
+      "close_before_open": "La hora de cierre debe ser posterior a la de apertura.",
+      "last_seating_after_close": "La última mesa no puede ser después del cierre.",
+      "last_seating_before_open": "La última mesa no puede ser antes de la apertura.",
+      "seating_outside_service": "Los turnos deben estar entre la apertura y la última mesa.",
+      "duplicate_service_weekday": "Un servicio solo puede aparecer una vez por día en un horario semanal.",
+      "overlap": "Este servicio se traslapa con otro.",
+      "ends_before_start": "La fecha de fin no puede ser anterior a la de inicio.",
+      "window_ends_before_start": "La hora de fin debe ser posterior a la de inicio.",
+      "exception_conflict": "Estas fechas se traslapan con otra excepción de fecha.",
+      "cannot_modify_closed_date": "El local está cerrado en esa fecha, así que su horario no se puede cambiar. Primero reábrela.",
+      "different_hours_empty": "Agrega un servicio o un límite de ritmo.",
+      "pacing_cap_single_date_only": "El límite de ritmo solo funciona en una sola fecha.",
+      "pacing_cap_different_hours_only": "El límite de ritmo solo funciona con un horario distinto.",
+      "block_conflict": "Esto se traslapa con otro bloqueo del mismo tipo.",
+      "party_range_exceeds_venue_max": "El grupo más grande no puede superar el máximo del local.",
+      "unknown_reference": "Se eliminó algo que esto usa. Vuelve a cargar la página y elige de nuevo."
+    },
     "routes": {
       "schedules": "Horarios semanales",
       "exceptions": "Excepciones de fecha",

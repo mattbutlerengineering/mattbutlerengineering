@@ -538,7 +538,7 @@ export function AvailabilityExceptionsPage() {
         return;
       }
       setErrorKind("save");
-      setError(describeV2Refusal(err, t("alertTitle.saveFailed")));
+      setError(describeV2Refusal(err, t));
     }
   };
 
@@ -592,7 +592,7 @@ export function AvailabilityExceptionsPage() {
         return;
       }
       setErrorKind("save");
-      setError(describeV2Refusal(err, t("alertTitle.saveFailed")));
+      setError(describeV2Refusal(err, t));
     }
   };
 
@@ -613,7 +613,7 @@ export function AvailabilityExceptionsPage() {
       await retryRefunds.mutateAsync({ venueId: scope.venueId, ruleId });
     } catch (err) {
       setErrorKind("save");
-      setError(describeV2Refusal(err, t("alertTitle.saveFailed")));
+      setError(describeV2Refusal(err, t));
     }
   };
 
@@ -643,7 +643,7 @@ export function AvailabilityExceptionsPage() {
       onDone?.();
     } catch (err) {
       setErrorKind("save");
-      setError(describeV2Refusal(err, t("alertTitle.saveFailed")));
+      setError(describeV2Refusal(err, t));
     }
   };
 
@@ -662,7 +662,7 @@ export function AvailabilityExceptionsPage() {
         <PageHeader title={t("availabilityV2.routes.exceptions")} />
         <ErrorRetryBanner
           title={t("availabilityV2.common.loadError")}
-          error={describeV2Refusal(configQuery.error, t("availabilityV2.common.loadError"))}
+          error={describeV2Refusal(configQuery.error, t)}
           onRetry={() => void configQuery.refetch()}
         />
       </div>

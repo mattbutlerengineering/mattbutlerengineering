@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { renderHook, act, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createElement, type ReactNode } from "react";
+import { ApiClientError } from "@mbe/api-client";
 import type {
   AvailabilityConfigSaveResult,
   AvailabilityConfigV2State,
@@ -197,6 +198,19 @@ describe("useAvailabilityV2", () => {
     for (const key of EXPECTED_INVALIDATE_KEYS) {
       expect(invalidate).toHaveBeenCalledWith({ queryKey: [key] });
     }
+  });
+
+  it("reads the config again when a colleague saved first, so the next try can land (#15123)", async () => {
+    mockApi.availability.saveConfigV2.mockRejectedValue(
+      new ApiClientError({ type: "about:blank", title: "Conflict", status: 409, detail: "x" })
+    );
+    const { wrapper, invalidate } = makeWrapper();
+    const { result } = renderHook(() => useSaveAvailabilityConfigV2(), { wrapper });
+    const body = { expectedVersion: 3, changes: { upsert: {}, remove: {} } };
+    await act(async () => {
+      await result.current.mutateAsync({ venueId: "venue-1", body }).catch(() => undefined);
+    });
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: [AVAILABILITY_CONFIG_QUERY_KEY] });
   });
 
   it("does not invalidate queries on preview mutations", async () => {

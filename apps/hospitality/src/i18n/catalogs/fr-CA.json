@@ -6601,6 +6601,28 @@
     "commandFailed": "Impossible d'exécuter cette commande. Réessayez."
   },
   "availabilityV2": {
+    "refusal": {
+      "invalid": "Quelque chose n’est pas valide ici. Vérifiez les dates et les heures.",
+      "no_default_schedule": "Choisissez un horaire hebdomadaire par défaut.",
+      "multiple_default_schedules": "Un seul horaire hebdomadaire peut être celui par défaut.",
+      "unknown_schedule": "Cet horaire hebdomadaire n’existe plus. Choisissez-en un autre.",
+      "close_before_open": "L’heure de fermeture doit être après l’ouverture.",
+      "last_seating_after_close": "La dernière table ne peut pas être après la fermeture.",
+      "last_seating_before_open": "La dernière table ne peut pas être avant l’ouverture.",
+      "seating_outside_service": "Les heures d’accueil doivent être entre l’ouverture et la dernière table.",
+      "duplicate_service_weekday": "Un service ne peut apparaître qu’une fois par jour dans un horaire hebdomadaire.",
+      "overlap": "Ce service en chevauche un autre.",
+      "ends_before_start": "La date de fin ne peut pas précéder la date de début.",
+      "window_ends_before_start": "L’heure de fin doit être après l’heure de début.",
+      "exception_conflict": "Ces dates chevauchent une autre exception de date.",
+      "cannot_modify_closed_date": "L’établissement est fermé à cette date; ses heures ne peuvent donc pas être modifiées. Rouvrez-la d’abord.",
+      "different_hours_empty": "Ajoutez un service ou un plafond de cadence.",
+      "pacing_cap_single_date_only": "Un plafond de cadence ne fonctionne que pour une seule date.",
+      "pacing_cap_different_hours_only": "Un plafond de cadence ne fonctionne qu’avec des heures différentes.",
+      "block_conflict": "Ceci chevauche un autre blocage du même type.",
+      "party_range_exceeds_venue_max": "Le plus grand groupe ne peut pas dépasser le maximum de l’établissement.",
+      "unknown_reference": "Un élément utilisé ici a été supprimé. Rechargez la page et choisissez de nouveau."
+    },
     "routes": {
       "schedules": "Horaires hebdomadaires",
       "exceptions": "Exceptions de date",

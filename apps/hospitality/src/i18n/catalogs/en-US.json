@@ -6485,6 +6485,28 @@
     "commandFailed": "Could not run that command. Try again."
   },
   "availabilityV2": {
+    "refusal": {
+      "invalid": "Something here isn't valid. Check the dates and times.",
+      "no_default_schedule": "Choose one weekly schedule as the default.",
+      "multiple_default_schedules": "Only one weekly schedule can be the default.",
+      "unknown_schedule": "That weekly schedule no longer exists. Choose another.",
+      "close_before_open": "Closing time must be after opening.",
+      "last_seating_after_close": "Last seating can't be after closing.",
+      "last_seating_before_open": "Last seating can't be before opening.",
+      "seating_outside_service": "Seating times must fall between opening and last seating.",
+      "duplicate_service_weekday": "A service can appear only once per weekday in a weekly schedule.",
+      "overlap": "This service overlaps another one.",
+      "ends_before_start": "The end date can't be before the start date.",
+      "window_ends_before_start": "The end time must be after the start time.",
+      "exception_conflict": "These dates overlap another date exception.",
+      "cannot_modify_closed_date": "The venue is closed on that date, so its hours can't be changed. Reopen it first.",
+      "different_hours_empty": "Add a service or a pacing cap.",
+      "pacing_cap_single_date_only": "A pacing cap only works on a single date.",
+      "pacing_cap_different_hours_only": "A pacing cap only works with different hours.",
+      "block_conflict": "This overlaps another block of the same kind.",
+      "party_range_exceeds_venue_max": "The largest party can't be more than the venue's maximum.",
+      "unknown_reference": "Something this uses was removed. Reload the page and choose again."
+    },
     "routes": {
       "schedules": "Weekly schedules",
       "exceptions": "Date exceptions",

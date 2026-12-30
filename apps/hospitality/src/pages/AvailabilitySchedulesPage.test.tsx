@@ -351,7 +351,7 @@ describe("AvailabilitySchedulesPage", () => {
     useConfigV2.mockReturnValue({
       data: undefined,
       isLoading: false,
-      error: { problemDetails: { detail: "Backend unavailable." } },
+      error: { category: "badRequest", problemDetails: { detail: "Backend unavailable." } },
       refetch,
     });
     renderPage();
@@ -394,7 +394,7 @@ describe("AvailabilitySchedulesPage", () => {
     useConfigV2.mockReturnValue({
       data: BASE_V2,
       isLoading: false,
-      error: { problemDetails: { detail: "Backend unavailable." } },
+      error: { category: "badRequest", problemDetails: { detail: "Backend unavailable." } },
       refetch,
     });
     rerender(page());
@@ -409,7 +409,10 @@ describe("AvailabilitySchedulesPage", () => {
     ["New alternate schedule", "Save changes"],
     ["Apply starting on a date…", "Schedule change"],
   ])("says inside the form why %s was refused (#14947)", async (open, save) => {
-    saveMutate.mockRejectedValue({ problemDetails: { detail: "Version mismatch on save." } });
+    saveMutate.mockRejectedValue({
+      category: "badRequest",
+      problemDetails: { detail: "Version mismatch on save." },
+    });
     renderPage();
     fireEvent.click(screen.getByRole("button", { name: open }));
     fireEvent.change(screen.getByLabelText("Schedule name"), { target: { value: "Patio" } });
@@ -473,6 +476,7 @@ describe("AvailabilitySchedulesPage", () => {
 
   it("titles mutation errors as save failures, not load errors", async () => {
     saveMutate.mockRejectedValue({
+      category: "badRequest",
       problemDetails: { detail: "Version mismatch on save." },
     });
     renderPage();

@@ -745,7 +745,7 @@ describe("AvailabilityExceptionsPage", () => {
     useConfigV2.mockReturnValue({
       data: BASE_V2,
       isLoading: false,
-      error: { problemDetails: { detail: "Backend unavailable." } },
+      error: { category: "badRequest", problemDetails: { detail: "Backend unavailable." } },
       refetch: vi.fn(),
     });
     // Any render picks the failed read up.
@@ -760,7 +760,7 @@ describe("AvailabilityExceptionsPage", () => {
     useConfigV2.mockReturnValue({
       data: undefined,
       isLoading: false,
-      error: { problemDetails: { detail: "Cannot reach service." } },
+      error: { category: "badRequest", problemDetails: { detail: "Cannot reach service." } },
       refetch,
     });
     renderPage();
@@ -797,6 +797,7 @@ describe("AvailabilityExceptionsPage", () => {
 
   it("shows reopen errors inside the open reopen Dialog", async () => {
     reopenClosure.mockRejectedValue({
+      category: "badRequest",
       problemDetails: { detail: "Could not reopen this date." },
     });
     renderPage();
@@ -868,6 +869,7 @@ describe("AvailabilityExceptionsPage", () => {
 
   it("uses a non-conflict title for non-422 drawer errors", async () => {
     createClosure.mockRejectedValue({
+      category: "badRequest",
       problemDetails: { detail: "Unexpected server error." },
     });
     renderPage();
@@ -889,6 +891,7 @@ describe("AvailabilityExceptionsPage", () => {
       error: null,
     });
     retryRefunds.mockRejectedValue({
+      category: "badRequest",
       problemDetails: { detail: "Refund queue unavailable." },
     });
     renderPage();
@@ -1041,7 +1044,7 @@ describe("AvailabilityExceptionsPage", () => {
 
   it("reuses the same idempotencyKey when retrying the same exception save", async () => {
     createClosure
-      .mockRejectedValueOnce({ problemDetails: { detail: "Network blip" } })
+      .mockRejectedValueOnce({ category: "badRequest", problemDetails: { detail: "Network blip" } })
       .mockResolvedValueOnce({ ruleId: "ex-new", outcomes: [] });
     renderPage();
     fireEvent.click(screen.getByRole("button", { name: "Add date exception" }));
@@ -1061,7 +1064,7 @@ describe("AvailabilityExceptionsPage", () => {
 
   it("mints a new idempotencyKey when the draft payload changes after a failure", async () => {
     createClosure
-      .mockRejectedValueOnce({ problemDetails: { detail: "Network blip" } })
+      .mockRejectedValueOnce({ category: "badRequest", problemDetails: { detail: "Network blip" } })
       .mockResolvedValueOnce({ ruleId: "ex-new", outcomes: [] });
     renderPage();
     fireEvent.click(screen.getByRole("button", { name: "Add date exception" }));
@@ -1107,6 +1110,7 @@ describe("AvailabilityExceptionsPage", () => {
 
   it("clears drawer error when closing the drawer", async () => {
     createClosure.mockRejectedValue({
+      category: "badRequest",
       problemDetails: { detail: "Unexpected server error." },
     });
     renderPage();

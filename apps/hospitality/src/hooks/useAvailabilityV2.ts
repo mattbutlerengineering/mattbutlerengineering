@@ -57,6 +57,7 @@ export const useSaveAvailabilityConfigV2 = createMutationHook<
   AvailabilityConfigSaveResult
 >({
   invalidateKeys: INVALIDATE_CONFIG,
+  conflictKeys: [AVAILABILITY_CONFIG_QUERY_KEY],
   mutationFn: (api, { venueId, body }) =>
     trackOwnSave(venueId, () => api.availability.saveConfigV2(venueId, body)),
 });
