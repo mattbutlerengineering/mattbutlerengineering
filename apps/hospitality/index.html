@@ -36,6 +36,44 @@
       />
     </noscript>
     <!-- shared-fonts:end -->
+    <script>
+      // A file the entry imports can 404 during a deploy (#15321). The bundle then never
+      // runs, so src/lib/reload-on-stale-chunk.ts is never installed. Refetch and reload
+      // once; the guard key is shared with that module so the two cannot loop.
+      addEventListener(
+        "error",
+        function (event) {
+          var script = event.target;
+          if (!script || script.tagName !== "SCRIPT" || script.type !== "module") return;
+          try {
+            var key = "mbe-hospitality-stale-chunk-reload";
+            var last = Number(sessionStorage.getItem(key));
+            if (last > 0 && Date.now() - last < 30000) return;
+            sessionStorage.setItem(key, String(Date.now()));
+          } catch (e) {
+            // No guard means a reload could loop.
+            return;
+          }
+          var links = document.querySelectorAll('link[rel="modulepreload"]');
+          var urls = Array.prototype.map.call(links, function (link) {
+            return link.href;
+          });
+          // allSettled: one failed refetch must not cut the others off.
+          var refetched = Promise.allSettled(
+            urls.concat(script.src).map(function (url) {
+              return fetch(url, { cache: "reload" });
+            })
+          );
+          var timedOut = new Promise(function (resolve) {
+            setTimeout(resolve, 3000);
+          });
+          Promise.race([refetched, timedOut]).then(function () {
+            location.reload();
+          });
+        },
+        true
+      );
+    </script>
     <meta name="robots" content="index, follow" />
     <meta
       name="description"
