@@ -1,5 +1,7 @@
 # Hospitality page audit: staff (signed-in) routes
 
+> Status, 2026-12-30: every issue this report cites, other than #15215, has since been closed. Findings and screenshots predate some of those fixes, so recheck against `main` before filing anything.
+
 Half of #15215. Guest and public routes are audited separately. Ranking follows
 [PRODUCT.md](../../../PRODUCT.md): what a venue or guest feels comes first.
 
@@ -247,7 +249,7 @@ Already filed, so not repeated as new work: #15200 (closed), #15201, #15203 (clo
 
 - Two chip rows, an actor picker, two dates and a search box fill a phone screen before any entry. Collapse into one `Filter` button.
 - `From` / `To` repeat the `Tonight` preset. Show them only for a custom range.
-- Card content alignment is already filed as #15213 (not visible here: the mock returns no entries).
+- Card content alignment was filed as #15213, since closed (not visible here: the mock returns no entries).
 - Test drift: the shared e2e mock wraps this response in `{ data }`, the endpoint schema does not, so the page shows a load error under `mockApi`.
 
 **Verdict: keep, improve on phone.**
@@ -573,7 +575,7 @@ Already filed, so not repeated as new work: #15200 (closed), #15201, #15203 (clo
 **Improvements.**
 
 - Phone: the input is squeezed to about a third of the width beside `mic` and `Send`, and wraps its placeholder over three lines.
-- Related open issues: #15205, #15206, #15209.
+- Related issues, since closed: #15205, #15206, #15209.
 
 **Verdict: keep, fix phone input.**
 
@@ -727,7 +729,7 @@ Existing issue: none found.
 - [ ] At 375 px the text field spans the panel width, with mic and Send below or inside it.
 - [ ] The placeholder fits on at most two lines.
 
-Existing issue: none found; related open #15205, #15209.
+Existing issue: none found; related, since closed, #15205, #15209.
 
 ### 7. Hide time-upgrade surfaces while the feature is off
 
@@ -778,7 +780,7 @@ Existing issue: none found; related closed #14580.
 - [ ] Activity filters collapse into one control at 375 px.
 - [ ] Onboarding step 1 shows `Next` at 375×812 and no `Back`.
 
-Existing issue: related open #15213 (Activity card alignment).
+Existing issue: related, since closed, #15213 (Activity card alignment).
 
 ### 14. Small fixes: Group tile overflow, duplicate empty-state buttons, events `$0.00`, walk canvas
 
@@ -802,7 +804,7 @@ Existing issue: none found; closed #10235 noted Home duplicating Timeline.
 - [ ] Session countdown and user ID are gone from the staff UI.
 - [ ] `/profile` redirects.
 
-Existing issue: none found; related open #15201.
+Existing issue: none found; related, since closed, #15201.
 
 ### 17. Remove Admin users from the venue app (Owner: `ready-for-human`)
 

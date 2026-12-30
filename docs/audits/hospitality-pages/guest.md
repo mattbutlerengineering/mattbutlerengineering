@@ -1,5 +1,7 @@
 # Hospitality page audit: guest and public routes
 
+> Status, 2026-12-30: every issue this report cites, other than #15215, has since been closed. Findings and screenshots predate some of those fixes, so recheck against `main` before filing anything.
+
 Half of [#15215](https://github.com/mattbutlerengineering/mattbutlerengineering/issues/15215).
 Staff dashboard routes are audited separately. Routes come from
 `apps/hospitality/src/main.tsx` and the signed-out screens in `App.tsx`, judged
@@ -63,7 +65,7 @@ capture) and a 13-button party-size grid.
 - Shorten the first phone screen (change 3).
 - Drop "Make a Reservation" and the stepper once the booking is confirmed; they
   sit above "Reservation Confirmed!" (change 9).
-- The exact-time waitlist, shown inside this page, already has open bugs:
+- The exact-time waitlist, shown inside this page, had bugs, since fixed:
   #15177, #15204, #15212.
 
 | State                  | Desktop                                        | Phone                                        |
@@ -166,8 +168,8 @@ claims or declines an offer. The offer lasts 15 minutes.
   tell which table this is (change 1).
 - The display-size heading breaks into four lines on a phone inside the padded
   card, and pushes "Decline offer" off the first screen (changes 2 and 7).
-- Already filed: the time on offer is never shown (#15178), and the heading still
-  says "A table is available" after a refused claim (#15202).
+- Since fixed: the time on offer was not shown (#15178), and the heading still
+  said "A table is available" after a refused claim (#15202).
 
 | State    | Desktop                                 | Phone                                 |
 | -------- | --------------------------------------- | ------------------------------------- |
@@ -186,7 +188,7 @@ in" and "Can't make it" look the same: both use the default secondary button.
 
 - Make "I'm in" primary (change 6).
 - The invitee is a new guest for the venue and gets no way forward: no menu, no
-  "book your own table". The `ref` parameter is read and never used (change 8).
+  "book your own table". The `ref` parameter is only stamped on the page as `data-ref` (change 8).
 
 | State      | Desktop                               | Phone                               |
 | ---------- | ------------------------------------- | ----------------------------------- |
@@ -300,8 +302,8 @@ screen was not captured, because the mocked exchange fails at once.
 Guest-felt first. Duplicates were searched in this repository's issues on
 2026-12-30. "Related" means a nearby open issue that does not cover the change.
 
-Fix the open offer bugs alongside this list; they are already filed and lose a
-guest a table: #15177, #15178, #15202, #15204, #15212.
+The offer bugs found alongside this list (#15177, #15178, #15202, #15204,
+#15212) are now closed.
 
 1. **Name the venue on the opening-alert page.** Duplicate: none. Related:
    #15178, #15202.

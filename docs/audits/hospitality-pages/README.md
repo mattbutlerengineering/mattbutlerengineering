@@ -5,6 +5,8 @@ Every route of `apps/hospitality`: why it exists, what the user does there, a ve
 - [Signed-in staff pages](./staff.md)
 - [Guest and public pages](./guest.md)
 
+> Status, 2026-12-30: every issue this report cites, other than #15215, has since been closed. Findings and screenshots predate some of those fixes, so recheck against `main` before filing anything.
+
 ## What to do first
 
 Venue-felt and guest-felt changes from both halves. Each report holds its full ranked list and acceptance criteria.
@@ -18,7 +20,7 @@ Venue-felt and guest-felt changes from both halves. Each report holds its full r
 7. Offer "Book again" on a cancelled booking (guest 4).
 8. State deposit refund terms and venue contact on a proposal before payment (guest 5; the Owner supplies the terms).
 
-Merges and removals are the Owner's call (staff 15 to 18, and guest 10 and 13).
+Some changes need the Owner's decision: the merges and removals (staff 15 to 18), and guest 10 and 13.
 
 ## Limits
 
