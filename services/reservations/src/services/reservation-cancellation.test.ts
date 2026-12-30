@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { afterEach, describe, it, expect, vi, beforeEach } from "vitest";
 import type { Reservation } from "@mbe/types";
 
 // Stateful in-memory `prisma.deposit` so the REAL DepositService can run
@@ -216,6 +216,39 @@ describe("cancelReservationWithDeposit", () => {
       expect(result.success).toBe(true);
       expect(depositService.refund).toHaveBeenCalledWith("dep_1");
       expect(depositService.forfeit).not.toHaveBeenCalled();
+    });
+
+    afterEach(() => {
+      vi.mocked(partyCame).mockReset().mockResolvedValue(false);
+      vi.mocked(depositService.getById).mockReset();
+    });
+
+    it.each([
+      ["never landed: the hold is let go", "rolled-back-to-held", { refund: 1, refundPartial: 0 }],
+      ["landed: the rest still goes back", "succeeded", { refund: 0, refundPartial: 1 }],
+    ] as const)("retries a late fee that %s", async (_why, verified, calls) => {
+      const halfDone = {
+        ...heldDeposit,
+        status: "partial_refunded",
+        feeAmountCents: 5000,
+        refundAmountCents: 5000,
+      };
+      vi.mocked(partyCame).mockResolvedValue(true);
+      vi.mocked(depositService.getByReservationId).mockResolvedValueOnce(halfDone as never);
+      vi.mocked(depositService.verifyCaptureCompleted).mockResolvedValueOnce(verified);
+      vi.mocked(depositService.getById).mockResolvedValue(heldDeposit as never);
+
+      const result = await cancelReservationWithDeposit(reservation, "token123", makeDeps());
+
+      expect(result.success).toBe(true);
+      expect(depositService.verifyCaptureCompleted).toHaveBeenCalledWith(
+        "dep_1",
+        "partial_refunded",
+        "refundedAt",
+        false
+      );
+      expect(depositService.refund).toHaveBeenCalledTimes(calls.refund);
+      expect(depositService.refundPartial).toHaveBeenCalledTimes(calls.refundPartial);
     });
 
     it("gets no money back by itself from a deposit already paid towards the meal", async () => {

@@ -10,6 +10,7 @@ import {
   type ApiClient,
   type SavedSteps,
 } from "./gen-tool-support.js";
+import { refusalOf } from "./gen-tool-support.js";
 import { runWrite, type WriteSteps } from "./gen-write-outcome.js";
 
 /**
@@ -27,6 +28,11 @@ const TABLES_LIMIT = 100;
 
 const ALREADY_CANCELLED = {
   error: "This booking is already cancelled, so nothing was changed.",
+} as const;
+
+const PARTY_WAS_SEATED = {
+  error:
+    "This party is on record as seated, so nothing was changed. If they never sat down, staff can mark the no-show from the booking on the timeline, which asks them to confirm.",
 } as const;
 
 const ReservationIdSchema = z.string().min(1).describe("The reservation's ID, from a lookup");
@@ -173,8 +179,13 @@ export function createTimelineTools(
             if ("error" in found) return found;
             if (found.reservation.status === "CANCELLED") return ALREADY_CANCELLED;
             steps.sending("lookup_reservation");
-            const { warning } = await api.reservations.markNoShow(reservationId);
-            return { noShow: true, ...(warning ? { warning } : {}) };
+            try {
+              const { warning } = await api.reservations.markNoShow(reservationId);
+              return { noShow: true, ...(warning ? { warning } : {}) };
+            } catch (err) {
+              if (refusalOf(err)?.code === "party-was-seated") return PARTY_WAS_SEATED;
+              throw err;
+            }
           }
         ),
     }),

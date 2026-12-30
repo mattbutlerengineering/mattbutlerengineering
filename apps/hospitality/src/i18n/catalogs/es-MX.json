@@ -1387,7 +1387,7 @@
       "keep": "Conservar reservación",
       "confirmNeverSat": "No se sentó, marcar inasistencia",
       "seatedTitle": "¿Seguro?",
-      "seated": "El historial de mesas indica que este grupo se sentó. Márcalo como inasistencia solo si se sentó a la reservación equivocada.",
+      "seated": "El historial de mesas indica que este grupo se sentó. Márcalo como inasistencia solo si se registró como sentada la reservación equivocada.",
       "confirm": "Marcar inasistencia",
       "marking": "Marcando…"
     },

@@ -508,6 +508,33 @@ describe("ManageReservationPage", () => {
       );
     });
 
+    it.each([
+      ["held", /no cancellation fee|refund/i],
+      ["applied", null],
+    ])(
+      "quotes no fee once the party has sat down, with a deposit %s (#15086)",
+      async (status, banner) => {
+        mockUseVenuePolicy.mockReturnValue({ policy, currencyCode: "USD", isLoading: false });
+        mockSearchParams.set("token", "valid-token-abc");
+        const deposit = { amountCents: policy.depositAmountCents, currency: "usd", status };
+        const { data } = makeManagedPayload({
+          reservation: { startTime: reservationStart.toISOString() },
+        });
+        mockFetch.mockResolvedValueOnce(
+          makeOkResponse({ data: { ...data, partyCame: true, deposit } })
+        );
+        renderPage();
+        fireEvent.click(await screen.findByRole("button", { name: /cancel reservation/i }));
+        const dialog = await screen.findByRole("dialog");
+
+        const shown = within(dialog).queryByTestId("cancellation-fee-banner");
+        // Money already put towards the meal does not move, so nothing is promised.
+        if (banner) expect(shown?.textContent).toMatch(banner);
+        else expect(shown).toBeNull();
+        expect(dialog.textContent).not.toContain(expectedQuote!.label);
+      }
+    );
+
     it("quotes no fee to a guest who paid no deposit (#14305)", async () => {
       mockUseVenuePolicy.mockReturnValue({ policy, currencyCode: "USD", isLoading: false });
       mockSearchParams.set("token", "valid-token-no-deposit");

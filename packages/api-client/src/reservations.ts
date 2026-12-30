@@ -160,6 +160,8 @@ export interface ManageReservationData {
   venueCancellation?: ManagedVenueCancellation | null;
   /** Guest-safe deposit status when the reservation has a deposit; absent from an older API. */
   deposit?: ManagedDeposit | null;
+  /** The party is on record as seated, so cancelling costs no fee (#15086). */
+  partyCame?: boolean;
   /** Latest guest-safe time-upgrade summary when applicable; absent from an older API. */
   timeUpgrade?: ManagedTimeUpgradeSummary | null;
   /** Server-evaluated eligibility for enrolling in a time upgrade (#13625). */

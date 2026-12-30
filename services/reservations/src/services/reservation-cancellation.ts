@@ -401,6 +401,73 @@ async function resolveAppliedDeposit(
   }
 }
 
+/** When a deposit in each of these states was recorded as captured. */
+const CAPTURED_AT_FIELD = {
+  forfeited: "forfeitedAt",
+  applied: "appliedAt",
+  partial_refunded: "refundedAt",
+} as const;
+
+/** Finishes a late cancel whose card was captured but whose refund did not go out. */
+async function replayPartialRefund(
+  deposit: Deposit,
+  reservation: Reservation,
+  logger: FastifyBaseLogger,
+  deposits: DepositService
+): Promise<ResolveDepositOutcome> {
+  // Retry guard: a previous attempt captured the card but failed on refund.
+  // Re-deriving the action from the current clock risks crossing the
+  // no-show boundary and calling forfeit() on an already-captured deposit
+  // (DepositTransitionError → permanent 500). Replay refundPartial using
+  // the PERSISTED amounts instead.
+  if (deposit.refundAmountCents == null) {
+    logger.error(
+      { depositId: deposit.id, reservationId: reservation.id },
+      "partial_refunded deposit missing persisted refund amount; cannot replay"
+    );
+    return { ok: false, failure: DEPOSIT_FAILURE_RESULT };
+  }
+  try {
+    await deposits.refundPartial(deposit.id, deposit.refundAmountCents);
+  } catch (err) {
+    if (err instanceof DepositWrittenOffUncollectableError) {
+      // The authorization was canceled before this row's capture ever
+      // landed — nothing was ever charged. The cancellation can still
+      // proceed; there is simply no Stripe op left to name (#5722 R5
+      // LOW-2).
+      logger.warn(
+        { err, reservationId: reservation.id, depositId: deposit.id },
+        "Deposit authorization was canceled before capture; marked uncollectable and proceeding with cancellation"
+      );
+      return { ok: true, resolved: null };
+    }
+    if (err instanceof DepositConcurrentUpdateError) {
+      logger.warn(
+        { err, reservationId: reservation.id, depositId: deposit.id },
+        "The deposit's refund is already being sent; cancellation can be retried"
+      );
+      return { ok: false, failure: DEPOSIT_CONCURRENT_RETRY_RESULT };
+    }
+    logger.error(
+      { err, reservationId: reservation.id, depositId: deposit.id },
+      "Failed to replay partial refund on cancellation retry; aborting cancel"
+    );
+    // A re-entrant replay that couldn't confirm itself (#5722 R4 LOW-1) —
+    // never the generic "could not process" wording, since the card was
+    // almost certainly already charged.
+    return {
+      ok: false,
+      failure:
+        err instanceof DepositRefundLegIncompleteError
+          ? DEPOSIT_REFUND_LEG_INCOMPLETE_RESULT
+          : err instanceof DepositCaptureAmbiguousError
+            ? DEPOSIT_CAPTURE_UNVERIFIED_RESULT
+            : DEPOSIT_FAILURE_RESULT,
+    };
+  }
+  return { ok: true, resolved: { depositId: deposit.id, stripeOp: "refund_partial" } };
+}
+
 /**
  * Resolves the deposit associated with `reservation` — replaying a
  * `partial_refunded` retry from its persisted amounts, re-verifying a stuck
@@ -422,61 +489,17 @@ async function resolveDeposit(
   const deposit = await deposits.getByReservationId(reservation.id);
   if (!deposit) return { ok: true, resolved: null };
 
-  if (deposit.status === "partial_refunded") {
-    // Retry guard: a previous attempt captured the card but failed on refund.
-    // Re-deriving the action from the current clock risks crossing the
-    // no-show boundary and calling forfeit() on an already-captured deposit
-    // (DepositTransitionError → permanent 500). Replay refundPartial using
-    // the PERSISTED amounts instead.
-    if (deposit.refundAmountCents == null) {
-      logger.error(
-        { depositId: deposit.id, reservationId: reservation.id },
-        "partial_refunded deposit missing persisted refund amount; cannot replay"
-      );
-      return { ok: false, failure: DEPOSIT_FAILURE_RESULT };
-    }
-    try {
-      await deposits.refundPartial(deposit.id, deposit.refundAmountCents);
-    } catch (err) {
-      if (err instanceof DepositWrittenOffUncollectableError) {
-        // The authorization was canceled before this row's capture ever
-        // landed — nothing was ever charged. The cancellation can still
-        // proceed; there is simply no Stripe op left to name (#5722 R5
-        // LOW-2).
-        logger.warn(
-          { err, reservationId: reservation.id, depositId: deposit.id },
-          "Deposit authorization was canceled before capture; marked uncollectable and proceeding with cancellation"
-        );
-        return { ok: true, resolved: null };
-      }
-      if (err instanceof DepositConcurrentUpdateError) {
-        logger.warn(
-          { err, reservationId: reservation.id, depositId: deposit.id },
-          "The deposit's refund is already being sent; cancellation can be retried"
-        );
-        return { ok: false, failure: DEPOSIT_CONCURRENT_RETRY_RESULT };
-      }
-      logger.error(
-        { err, reservationId: reservation.id, depositId: deposit.id },
-        "Failed to replay partial refund on cancellation retry; aborting cancel"
-      );
-      // A re-entrant replay that couldn't confirm itself (#5722 R4 LOW-1) —
-      // never the generic "could not process" wording, since the card was
-      // almost certainly already charged.
-      return {
-        ok: false,
-        failure:
-          err instanceof DepositRefundLegIncompleteError
-            ? DEPOSIT_REFUND_LEG_INCOMPLETE_RESULT
-            : err instanceof DepositCaptureAmbiguousError
-              ? DEPOSIT_CAPTURE_UNVERIFIED_RESULT
-              : DEPOSIT_FAILURE_RESULT,
-      };
-    }
-    return { ok: true, resolved: { depositId: deposit.id, stripeOp: "refund_partial" } };
+  if (deposit.status === "partial_refunded" && !(await partyCame(reservation))) {
+    return replayPartialRefund(deposit, reservation, logger, deposits);
   }
 
-  if (deposit.status === "forfeited" || deposit.status === "applied") {
+  // A half-done late fee joins these once the party has sat: it is no longer owed, so replaying it
+  // could charge a card that was never charged (#15086).
+  if (
+    deposit.status === "forfeited" ||
+    deposit.status === "applied" ||
+    deposit.status === "partial_refunded"
+  ) {
     // Retry guard: a previous attempt's capture reconciliation couldn't
     // confirm the charge with Stripe (DepositCaptureAmbiguousError, #5722
     // M3) and left the row at this optimistic terminal status without ever
@@ -489,8 +512,7 @@ async function resolveDeposit(
     // row — that is always a no-show forfeit or the staff manual-capture
     // route — so recapture is never safe here; `allowRecapture` is always
     // `false` (#5722 R5 MED-1).
-    const isForfeited = deposit.status === "forfeited";
-    const timestampField = isForfeited ? "forfeitedAt" : "appliedAt";
+    const timestampField = CAPTURED_AT_FIELD[deposit.status];
     const verification = await deposits.verifyCaptureCompleted(
       deposit.id,
       deposit.status,
@@ -545,6 +567,10 @@ async function resolveDeposit(
       // call and must be tracked for reconciliation, unlike "succeeded"
       // below.
       return { ok: true, resolved: { depositId: deposit.id, stripeOp: "forfeit" } };
+    }
+    // The fee was charged before the party sat, so what is left to do is send the guest the rest.
+    if (deposit.status === "partial_refunded") {
+      return replayPartialRefund(deposit, reservation, logger, deposits);
     }
     // "succeeded": for a captured (`applied`) deposit with refundable balance remaining (e.g., an
     // immediately-captured Big Table deposit), refund according to staff waiver or guest policy.

@@ -1075,7 +1075,8 @@ export function registerInternalGuestAgentRoutes(
               feeAmountCents: fee.feeAmountCents,
               refundAmountCents:
                 came && deposit?.status === "held" ? deposit.amountCents : fee.refundAmountCents,
-              depositAction: fee.depositAction,
+              // Money already put towards the meal stays there.
+              depositAction: came && deposit?.status === "applied" ? "forfeit" : fee.depositAction,
               depositAmountCents: deposit?.amountCents ?? 0,
               depositStatus: deposit?.status ?? null,
               currencyCode: policy?.currencyCode ?? DEFAULT_CURRENCY_CODE,

@@ -359,7 +359,7 @@ describe("partyCame (#14683, #15077)", () => {
   });
   const minutesFromNow = (minutes: number) => new Date(NOW.getTime() + minutes * 60_000);
   const ask = (startTime = minutesFromNow(-90)) =>
-    partyCame({ id: "res-1", venueId: "venue-1", startTime: startTime.toISOString() }, NOW);
+    partyCame({ id: "res-1", venueId: "venue-1", startTime: startTime.toISOString() });
 
   it("is true just after its table was cleared", async () => {
     db.events.push(cleared(2));
@@ -398,8 +398,10 @@ describe("partyCame (#14683, #15077)", () => {
 
   it("is true while the party still sits there (#15086)", async () => {
     expect(await ask()).toBe(true);
-    // The booking was moved to a later visit, and nobody cleared the table.
-    expect(await ask(minutesFromNow(91))).toBe(false);
+    // Seated two hours early: the meal has begun, whatever time was booked.
+    expect(await ask(minutesFromNow(120))).toBe(true);
+    // The booking was moved to another day, and nobody cleared the table.
+    expect(await ask(minutesFromNow(24 * 60))).toBe(false);
   });
 
   it.each([["it never sat down", () => (db.events = [cleared(2)])]])(
