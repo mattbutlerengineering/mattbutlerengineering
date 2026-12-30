@@ -381,6 +381,9 @@
   display: flex;
   flex-direction: column;
   gap: var(--rialto-space-md);
+  container-type: inline-size;
+  container-name: tapechart-list;
+  min-inline-size: 0;
 }
 
 .listDayHeader {
@@ -445,6 +448,38 @@
   font-size: var(--rialto-text-xs);
   color: var(--rialto-text-secondary);
   white-space: nowrap;
+}
+
+/* Narrow list: the status/price track is nowrap, so a phone-width chart
+   squeezes the name to a few characters and wraps room · nights · source.
+   Stack heading above the daily summary, and name/details above status. */
+@container tapechart-list (max-width: 32rem) {
+  .listDayHeader {
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--rialto-space-2xs);
+  }
+
+  .listView .listRow {
+    grid-template-columns: minmax(0, 1fr);
+    align-items: start;
+  }
+
+  .listView .listRowSpacer {
+    display: none;
+  }
+
+  .listView .listRowGuestName {
+    white-space: normal;
+    overflow: visible;
+    text-overflow: unset;
+    overflow-wrap: anywhere;
+  }
+
+  .listView .listRowStatus {
+    justify-self: start;
+    white-space: normal;
+  }
 }
 
 /* ── Mobile stack view ──────────────────────── */

@@ -48,4 +48,21 @@ describe("Accessibility — DatePicker states", () => {
     await waitFor(() => expect(document.activeElement).toHaveAttribute("data-date", "2024-06-10"));
     expect(await check()).toHaveNoViolations();
   });
+
+  it("Tab from the open calendar closes it and leaves the field", async () => {
+    render(
+      <>
+        <DatePicker label="Date" value="2024-06-10" onChange={noop} locale="en-US" />
+        <button type="button">After</button>
+      </>
+    );
+    await user.click(screen.getByLabelText("Date"));
+    await waitFor(() => expect(document.activeElement).toHaveAttribute("data-date", "2024-06-10"));
+
+    await user.tab();
+
+    await waitFor(() => expect(screen.queryByRole("grid")).not.toBeInTheDocument());
+    expect(screen.getByRole("button", { name: "After" })).toHaveFocus();
+    expect(await check()).toHaveNoViolations();
+  });
 });
