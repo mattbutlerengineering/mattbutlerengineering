@@ -37,6 +37,8 @@ import { buildApp } from "../app.js";
 import { extractIssueIntent } from "@mbe/agent-core";
 
 const WEBHOOK_SECRET = "test-webhook-secret";
+const readEnv = () => [process.env.GITHUB_TOKEN, process.env.GITHUB_WEBHOOK_SECRET];
+const envBefore = readEnv();
 
 function signPayload(payload: string, secret: string): string {
   return `sha256=${createHmac("sha256", secret).update(payload).digest("hex")}`;
@@ -58,7 +60,6 @@ const issueLabeledPayload = {
 
 describe("Webhook Routes", () => {
   let app: FastifyInstance;
-  const originalEnv = { ...process.env };
 
   // One app per file. @fastify/rate-limit keeps its counter on the app instance,
   // so every request gets its own client IP unless a test pins one (#10806).
@@ -91,12 +92,12 @@ describe("Webhook Routes", () => {
   });
 
   beforeEach(() => {
-    process.env.GITHUB_WEBHOOK_SECRET = WEBHOOK_SECRET;
-    process.env.GITHUB_TOKEN = "test-github-token";
+    vi.stubEnv("GITHUB_WEBHOOK_SECRET", WEBHOOK_SECRET);
+    vi.stubEnv("GITHUB_TOKEN", "test-github-token");
   });
 
   afterEach(() => {
-    process.env = originalEnv;
+    vi.unstubAllEnvs();
     vi.clearAllMocks();
   });
 
@@ -122,7 +123,7 @@ describe("Webhook Routes", () => {
     });
 
     it("returns 401 when secret is not configured", async () => {
-      delete process.env.GITHUB_WEBHOOK_SECRET;
+      vi.stubEnv("GITHUB_WEBHOOK_SECRET", undefined);
       const response = await inject({
         method: "POST",
         url: "/v1/webhooks/github",
@@ -214,4 +215,9 @@ describe("Webhook Routes", () => {
       expect(codes.at(-1)).toBe(429);
     });
   });
+});
+
+// Test files share a worker, so a value left behind reaches the next file (#15074).
+it("leaves the environment as it found it", () => {
+  expect(readEnv()).toEqual(envBefore);
 });
