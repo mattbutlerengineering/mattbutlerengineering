@@ -1,10 +1,20 @@
 // @vitest-environment jsdom
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { installStaleChunkReload, RELOAD_GUARD_KEY } from "./reload-on-stale-chunk.js";
 
 function preloadError(): Event {
   return new Event("vite:preloadError", { cancelable: true });
 }
+
+describe("index.html entry reload (#15321)", () => {
+  it("shares the reload guard key, so the two handlers cannot loop", () => {
+    const html = readFileSync(join(import.meta.dirname, "../../index.html"), "utf-8");
+
+    expect(html).toContain(`"${RELOAD_GUARD_KEY}"`);
+  });
+});
 
 describe("installStaleChunkReload", () => {
   let reload: () => void;
