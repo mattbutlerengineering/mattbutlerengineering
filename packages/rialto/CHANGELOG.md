@@ -1,5 +1,15 @@
 # @mattbutlerengineering/rialto
 
+## 4.2.8
+
+### Patch Changes
+
+- [#14955](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/14955) [`7cd1f5b`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/7cd1f5b8af2537e2f98a8ce03923912a09fd9640) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - CommandPalette: ⌘K / Ctrl+K now works with Caps Lock on.
+
+- [#14934](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/14934) [`5771627`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/57716275d25d9f756e57414fd40b376e56979ad1) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - `GlobalNav` closes its mobile menu and dropdown when history moves within the document (`popstate`), so neither stays open over the next page.
+
+- [#14979](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/14979) [`d463cc8`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/d463cc870a62a11e8706f1600e52164b325f896f) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - `NumberInput` keeps typed and stepped values on the `step` grid when `min` has more decimal places than `step`.
+
 ## 4.2.7
 
 ### Patch Changes

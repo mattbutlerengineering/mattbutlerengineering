@@ -263,6 +263,8 @@ function CaseDrawerBody({
   };
 
   const previewing = reply !== null;
+  // The server refuses every change to a closed case, so it is there to read.
+  const closed = recoveryCase.status === "RESOLVED" || recoveryCase.status === "DISMISSED";
 
   const footer = previewing ? (
     <Stack direction="row" gap="sm" justify="end">
@@ -284,7 +286,7 @@ function CaseDrawerBody({
         {t("recovery.drawer.confirmDraft")}
       </Button>
     </Stack>
-  ) : (
+  ) : closed ? undefined : (
     <Stack direction="row" gap="sm" justify="end" className={styles.footer}>
       <Button
         variant="ghost"

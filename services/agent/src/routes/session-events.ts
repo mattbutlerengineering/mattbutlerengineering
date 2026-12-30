@@ -99,8 +99,18 @@ export const sessionEventsRoutes: FastifyPluginAsync = async (fastify) => {
         sentEventIds.add(event.id);
         sendEvent(event.type, event);
         if (TERMINAL_EVENT_TYPES.has(event.type)) {
-          closeStream("session_complete", session.status);
+          closeStream("session_complete", finalStatus(event));
         }
+      };
+
+      // `session` was read before the stream opened, so for a live stream only
+      // the terminal event knows the outcome. A `session:error` can precede the
+      // final status write, so it claims none.
+      const finalStatus = (event: AgentSessionEvent): string | undefined => {
+        if (TERMINAL_STATUSES.has(session.status)) return session.status;
+        if (event.type === "session:cancelled") return "cancelled";
+        if (event.type !== "session:complete") return undefined;
+        return (event.data as { status?: string }).status;
       };
 
       // Subscribe before the catch-up read so events added during catch-up are

@@ -1318,6 +1318,7 @@
       "noShow": "Marcar inasistencia",
       "occupied": "{{table}} sigue ocupada: libérala o cambia de mesa al grupo.",
       "cancellation": "Cancelación",
+      "override": "Reservación fuera de los límites",
       "venueClosed": "Local cerrado",
       "preferredSection": "Sección preferida"
     },
@@ -1514,7 +1515,8 @@
     "loaded": "Se cargaron las reservas del {{date}}.",
     "updated": "Actualizado {{when}}",
     "kpi": {
-      "total": "Total",
+      "covers": "Comensales",
+      "total": "Reservaciones",
       "confirmed": "Confirmadas",
       "pending": "Pendientes",
       "cancelled": "Canceladas"
@@ -1525,7 +1527,8 @@
       "PENDING": "Pendientes",
       "CANCELLED": "Canceladas",
       "NO_SHOW": "No se presentaron",
-      "COMPLETED": "Completadas"
+      "COMPLETED": "Completadas",
+      "withCount": "{{label}} · {{count}}"
     },
     "search": {
       "label": "Buscar por nombre, correo o teléfono",
@@ -1603,6 +1606,16 @@
       "createdDescription": "{{name}} — {{time}}",
       "cancelledTitle": "Reservación cancelada",
       "cancelledDescription": "Se canceló la reservación de {{name}} para {{time}}"
+    },
+    "group": {
+      "summary": "{{parties}} · {{covers}}",
+      "parties_one": "{{count}} reservación",
+      "parties_many": "{{count}} reservaciones",
+      "parties_other": "{{count}} reservaciones",
+      "covers_one": "{{count}} comensal",
+      "covers_many": "{{count}} comensales",
+      "covers_other": "{{count}} comensales",
+      "inactive": "Canceladas y no presentadas · {{count}}"
     }
   },
   "newReservation": {
@@ -1706,6 +1719,8 @@
       "contact": "Contacto",
       "occasionHistory": "Historial de ocasiones",
       "staffNotes": "Notas del personal",
+      "latestStaffNote": "Nota más reciente del personal, {{date}} ({{total}} en total)",
+      "staffNoteOn": "Nota del personal, {{date}}",
       "showAll": "Mostrar todas ({{count}})",
       "newNote": "Nueva nota del personal",
       "notePlaceholder": "Escribe una nota...",
@@ -5571,9 +5586,10 @@
       "DISMISSED": "Descartado"
     },
     "filter": {
-      "all": "Todos",
+      "all": "Pendientes",
       "open": "Abiertos",
-      "drafted": "Con borrador"
+      "drafted": "Con borrador",
+      "closed": "Cerrados"
     },
     "empty": {
       "heading": "Ningún caso necesita recuperación",

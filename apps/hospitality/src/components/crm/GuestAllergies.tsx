@@ -3,6 +3,7 @@ import { Stack, Tag, Text } from "@mattbutlerengineering/rialto";
 import { ErrorRetryBanner } from "../ErrorRetryBanner.js";
 import { useGuest } from "../../hooks/useGuests.js";
 import { dietaryRestrictionText, isAllergyTag } from "./guest-signals.js";
+import { LatestStaffNote } from "./LatestStaffNote.js";
 import { ProfileNotes } from "./ProfileNotes.js";
 
 /** The allergies and notes on a guest's profile, and what stands in for them until the profile is read. */
@@ -42,6 +43,7 @@ export function GuestAllergies({ guestId }: { guestId: string }) {
         </Stack>
       )}
       <ProfileNotes notes={guest?.notes} />
+      <LatestStaffNote notes={guest?.staffNotes} />
     </>
   );
 }

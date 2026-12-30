@@ -4,6 +4,7 @@ import { Badge, Button, Drawer, Stack, Tag, Text } from "@mattbutlerengineering/
 import type { Reservation, Table } from "@mbe/types";
 import { ErrorRetryBanner } from "../ErrorRetryBanner.js";
 import { GuestCard } from "../crm/GuestCard.js";
+import { LatestStaffNote } from "../crm/LatestStaffNote.js";
 import { ProfileNotes } from "../crm/ProfileNotes.js";
 import {
   dietaryRestrictionText,
@@ -28,6 +29,7 @@ import { canMarkNoShow, canSeat } from "../../utils/seating.js";
 import { StaffDepositSection } from "./StaffDepositSection.js";
 import { BookingWishes } from "./BookingWishes.js";
 import { CancellationDetails } from "./CancellationDetails.js";
+import { OverrideDetails } from "./OverrideDetails.js";
 import { SpecialRequestsTicket } from "./SpecialRequestsTicket.js";
 import { TimeUpgradeHistorySection } from "./TimeUpgradeHistorySection.js";
 import { reservationSheetSize } from "./sheet-size.js";
@@ -114,7 +116,7 @@ export function ReservationSheet({
       open={open}
       onClose={onClose}
       side="bottom"
-      size={reservationSheetSize(reservation, expanded, guest?.notes)}
+      size={reservationSheetSize(reservation, expanded, guest)}
       title={reservation.guestName || t("timeline.guest")}
     >
       <Stack gap="md">
@@ -191,8 +193,11 @@ export function ReservationSheet({
 
         {/* Opened up, the guest card says it instead. */}
         {!expanded && <ProfileNotes notes={guest?.notes} />}
+        {!expanded && <LatestStaffNote notes={guest?.staffNotes} />}
 
         <CancellationDetails reservation={reservation} />
+
+        <OverrideDetails reason={reservation.overrideReason} />
 
         <BookingWishes reservation={reservation} />
 

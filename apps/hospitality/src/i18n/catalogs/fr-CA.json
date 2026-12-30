@@ -1318,6 +1318,7 @@
       "noShow": "Marquer comme absent",
       "occupied": "{{table}} est toujours occupée — libérez-la ou déplacez le groupe.",
       "cancellation": "Annulation",
+      "override": "Réservation hors limites",
       "venueClosed": "Établissement fermé",
       "preferredSection": "Section préférée"
     },
@@ -1514,7 +1515,8 @@
     "loaded": "Les réservations du {{date}} sont chargées.",
     "updated": "Mis à jour {{when}}",
     "kpi": {
-      "total": "Total",
+      "covers": "Couverts",
+      "total": "Réservations",
       "confirmed": "Confirmées",
       "pending": "En attente",
       "cancelled": "Annulées"
@@ -1525,7 +1527,8 @@
       "PENDING": "En attente",
       "CANCELLED": "Annulées",
       "NO_SHOW": "Absences",
-      "COMPLETED": "Terminées"
+      "COMPLETED": "Terminées",
+      "withCount": "{{label}} · {{count}}"
     },
     "search": {
       "label": "Rechercher par nom, courriel ou téléphone",
@@ -1603,6 +1606,16 @@
       "createdDescription": "{{name}} — {{time}}",
       "cancelledTitle": "Réservation annulée",
       "cancelledDescription": "La réservation de {{name}} pour {{time}} a été annulée"
+    },
+    "group": {
+      "summary": "{{parties}} · {{covers}}",
+      "parties_one": "{{count}} réservation",
+      "parties_many": "{{count}} réservations",
+      "parties_other": "{{count}} réservations",
+      "covers_one": "{{count}} couvert",
+      "covers_many": "{{count}} couverts",
+      "covers_other": "{{count}} couverts",
+      "inactive": "Annulées et absences · {{count}}"
     }
   },
   "newReservation": {
@@ -1706,6 +1719,8 @@
       "contact": "Coordonnées",
       "occasionHistory": "Historique des occasions",
       "staffNotes": "Notes du personnel",
+      "latestStaffNote": "Note du personnel la plus récente, {{date}} ({{total}} au total)",
+      "staffNoteOn": "Note du personnel, {{date}}",
       "showAll": "Tout afficher ({{count}})",
       "newNote": "Nouvelle note du personnel",
       "notePlaceholder": "Saisissez une note...",
@@ -5571,9 +5586,10 @@
       "DISMISSED": "Écarté"
     },
     "filter": {
-      "all": "Tous",
+      "all": "En attente",
       "open": "Ouverts",
-      "drafted": "Brouillons"
+      "drafted": "Brouillons",
+      "closed": "Fermés"
     },
     "empty": {
       "heading": "Aucun dossier à récupérer",

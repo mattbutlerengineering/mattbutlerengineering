@@ -1278,6 +1278,7 @@
       "partySize": "Party Size",
       "table": "Table",
       "cancellation": "Cancellation",
+      "override": "Booked past a limit",
       "venueClosed": "Venue closed",
       "preferredSection": "Preferred Section",
       "status": "Status",
@@ -1481,7 +1482,8 @@
     "loaded": "Reservations for {{date}} loaded.",
     "updated": "Updated {{when}}",
     "kpi": {
-      "total": "Total",
+      "covers": "Covers",
+      "total": "Reservations",
       "confirmed": "Confirmed",
       "pending": "Pending",
       "cancelled": "Cancelled"
@@ -1492,7 +1494,8 @@
       "PENDING": "Pending",
       "CANCELLED": "Cancelled",
       "NO_SHOW": "No-show",
-      "COMPLETED": "Completed"
+      "COMPLETED": "Completed",
+      "withCount": "{{label}} · {{count}}"
     },
     "search": {
       "label": "Search by name, email or phone",
@@ -1569,6 +1572,14 @@
       "createdDescription": "{{name}} — {{time}}",
       "cancelledTitle": "Reservation cancelled",
       "cancelledDescription": "{{name}}'s reservation for {{time}} was cancelled"
+    },
+    "group": {
+      "summary": "{{parties}} · {{covers}}",
+      "parties_one": "{{count}} reservation",
+      "parties_other": "{{count}} reservations",
+      "covers_one": "{{count}} cover",
+      "covers_other": "{{count}} covers",
+      "inactive": "Cancelled and no-shows · {{count}}"
     }
   },
   "newReservation": {
@@ -1667,6 +1678,8 @@
       "contact": "Contact",
       "occasionHistory": "Occasion History",
       "staffNotes": "Staff Notes",
+      "latestStaffNote": "Latest staff note, {{date}} ({{total}} in all)",
+      "staffNoteOn": "Staff note, {{date}}",
       "showAll": "Show All ({{count}})",
       "newNote": "New Staff Note",
       "notePlaceholder": "Type a note...",
@@ -5439,9 +5452,10 @@
       "DISMISSED": "Dismissed"
     },
     "filter": {
-      "all": "All",
+      "all": "Waiting",
       "open": "Open",
-      "drafted": "Drafted"
+      "drafted": "Drafted",
+      "closed": "Closed"
     },
     "empty": {
       "heading": "No cases need recovery",

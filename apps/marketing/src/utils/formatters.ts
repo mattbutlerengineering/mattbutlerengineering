@@ -219,3 +219,16 @@ export function isReportStale(
   }
   return (nowMs - generatedMs) / MS_PER_HOUR > thresholdHours;
 }
+
+/**
+ * What an eval pass rate averages, or null for a report written before the
+ * window was published. The rate is a rolling average, not one run's result.
+ */
+export function formatEvalWindow(behavioral: {
+  readonly evalsWindowDays?: number | null;
+  readonly evalsResultCount?: number | null;
+}): string | null {
+  const { evalsWindowDays: days, evalsResultCount: results } = behavioral;
+  if (!days || !results) return null;
+  return `${days}-day average of ${results} task ${results === 1 ? "result" : "results"}`;
+}
