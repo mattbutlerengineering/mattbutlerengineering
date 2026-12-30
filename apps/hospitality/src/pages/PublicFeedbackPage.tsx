@@ -443,6 +443,7 @@ function PublicFeedbackPageContent() {
 
                   <Button
                     type="submit"
+                    variant="primary"
                     className={styles.submitButton}
                     disabled={submitMutation.isPending}
                   >

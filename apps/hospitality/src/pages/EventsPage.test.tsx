@@ -116,6 +116,20 @@ describe("EventsPage", () => {
     expect(pipelineRegion).toHaveTextContent("$10,900.00");
   });
 
+  it("shows no amount for a stage that has no price yet", () => {
+    useEventRequests.mockReturnValue(result(page([request()])));
+    useEventPipeline.mockReturnValue({
+      data: { ...defaultPipeline, newRevenueCents: 0 },
+      isLoading: false,
+      error: null,
+    });
+    renderPage();
+
+    const pipelineRegion = screen.getByRole("region", { name: "Events pipeline summary" });
+    expect(pipelineRegion).toHaveTextContent("New (2)");
+    expect(pipelineRegion).not.toHaveTextContent("$0.00");
+  });
+
   it("creates a new staff event inquiry from the + New Event Inquiry dialog", async () => {
     useEventRequests.mockReturnValue(result(page([])));
     createRequest.mockResolvedValueOnce(request());
