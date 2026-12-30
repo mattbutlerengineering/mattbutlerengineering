@@ -52,6 +52,7 @@ import { useSSEStatus } from "../hooks/useSSESync.js";
 import { useGuest } from "../hooks/useGuests.js";
 import { useGuestSignalBadges } from "../hooks/useGuestSignalBadges.js";
 import { useTimelineData } from "../hooks/useTimelineData.js";
+import { useTableCombinations } from "../hooks/useTableCombinations.js";
 import { useApproveAutopilotMove } from "../hooks/useApproveAutopilotMove.js";
 import { useTonightAutopilot } from "../hooks/useTonightAutopilot.js";
 import { useCancellationQuote } from "../hooks/useCancellationQuote.js";
@@ -209,6 +210,7 @@ function LiveTimelinePage() {
     updateTableStatus,
   } = useTimelineData({ venueId: selectedVenueId ?? undefined, date: selectedDate });
   const { data: availabilityConfig } = useAvailabilityConfig({ venueId: selectedVenueId ?? null });
+  const { data: combinations } = useTableCombinations({ venueId: selectedVenueId });
 
   // Derived from the id so the panel is never stale after a refetch.
   const selectedReservation = useMemo(
@@ -542,7 +544,9 @@ function LiveTimelinePage() {
     const created = await createWalkIn(data);
     setSelectedIdState(created.id);
     closeWalkInDialog();
-    announce(walkInSentence(created, tableName(created.tableId) ?? created.table?.name, t));
+    const join = combinations?.find(({ id }) => id === data.combinationId);
+    const seatedAt = join?.name ?? tableName(created.tableId) ?? created.table?.name;
+    announce(walkInSentence(created, seatedAt, t));
     // A walk-in is dated today: on another day neither its block nor its surface ever renders.
     // Selecting it closes any open surface — and a phone/tablet surface is a Drawer, whose own
     // close schedules its own restore frame to whatever opened it, racing this one (#11038, same
@@ -956,6 +960,7 @@ function LiveTimelinePage() {
       )}
       {walkInDialogOpen && selectedVenueId && (
         <WalkInDialog
+          combinations={combinations}
           tables={tables}
           venueId={selectedVenueId}
           reservations={reservations}

@@ -1,6 +1,8 @@
 import { GoldenHour } from "../components/golden-hour/golden-hour.js";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router";
+import { useTableCombinations } from "../hooks/useTableCombinations.js";
+import { placeOfTable, type SeatingPlace } from "../utils/seating.js";
 import { useTranslation } from "react-i18next";
 import type { PresenceMarker, Reservation, Table, TableStatus, WaitlistEntry } from "@mbe/types";
 import { suggestTables } from "@mbe/availability";
@@ -71,7 +73,7 @@ const TABLE_STATUS_KEYS = {
   READY: "floorPlan.tableStatus.ready",
 } as const satisfies Record<TableStatus, string>;
 
-function tableLabel(table: Table): string {
+function tableLabel(table: Pick<Table, "name"> & Partial<Pick<Table, "tableNumber">>): string {
   return table.tableNumber || table.name;
 }
 
@@ -227,12 +229,14 @@ export function HostStandPage() {
   const { text } = useTextGuest();
   const { seat: seatReservation } = useSeatReservation();
   const { focusAfter } = useFocusAfter();
-  const [pending, setPending] = useState<{ entry: WaitlistEntry; table: Table } | null>(null);
+  const [pending, setPending] = useState<{ entry: WaitlistEntry; place: SeatingPlace } | null>(
+    null
+  );
   const [pendingArrival, setPendingArrival] = useState<{
     reservation: Reservation;
     table: Table;
   } | null>(null);
-  const seatingTableId = pending?.table.id ?? pendingArrival?.table.id ?? null;
+  const seatingTableId = pending?.place.tableIds[0] ?? pendingArrival?.table.id ?? null;
   const hoveredTableIdRef = useRef<string | null>(null);
   const wasSeatingRef = useRef(false);
   const handleTableFocus = useCallback(
@@ -326,11 +330,14 @@ export function HostStandPage() {
     },
     [t, tell]
   );
-  const handleDrop = useCallback((entry: WaitlistEntry, table: Table) => {
-    setPending({ entry, table });
+  const { data: combinations } = useTableCombinations({ venueId: selectedVenueId });
+  const handleDrop = useCallback((entry: WaitlistEntry, place: SeatingPlace) => {
+    setPending({ entry, place });
   }, []);
   const seatDrag = useSeatDrag({
     tables: planTables,
+    combinations,
+    pausedTableIds,
     onDrop: handleDrop,
     onCancel: handleDragCancel,
   });
@@ -362,14 +369,17 @@ export function HostStandPage() {
         case "candidate":
           announce(
             t("hostStand.pickUp.candidate", {
-              table: tableLabel(event.table),
-              capacity: event.table.capacity,
+              table: tableLabel(event.place),
+              capacity: event.place.seats,
             })
           );
           return;
         case "cancelled":
           announce(t("hostStand.pickUp.cancelled", { name }));
           focusRow(event.entry.id);
+          return;
+        case "choose-first":
+          announce(t("hostStand.pickUp.chooseFirst"));
           return;
         case "no-table-fits":
           announce(t("hostStand.seat.noTableFits", { size: event.entry.partySize }));
@@ -379,7 +389,7 @@ export function HostStandPage() {
           focusWaitlist();
           return;
         case "table-taken":
-          announce(t("hostStand.seat.taken", { table: tableLabel(event.table) }));
+          announce(t("hostStand.seat.taken", { table: tableLabel(event.place) }));
           focusRow(event.entry.id);
       }
     },
@@ -387,6 +397,8 @@ export function HostStandPage() {
   );
   const pick = usePickUpPlace({
     tables: planTables,
+    combinations,
+    pausedTableIds,
     entries: waiting,
     onEvent: handlePickEvent,
     onPlace: handleDrop,
@@ -433,15 +445,18 @@ export function HostStandPage() {
 
   const handleConfirmSeat = async () => {
     if (!pending || isSeating) return;
-    const { entry, table } = pending;
-    const label = tableLabel(table);
+    const { entry, place } = pending;
+    const label = tableLabel(place);
+    const hold = (seated: boolean) =>
+      place.tableIds.forEach((id) => setOptimisticSeated(id, seated));
     setIsSeating(true);
-    setOptimisticSeated(table.id, true);
+    hold(true);
     const outcome: SeatOutcome = await seat({
       entryId: entry.id,
       guestName: entry.guestName,
       partySize: entry.partySize,
-      tableId: table.id,
+      tableId: place.tableIds[0],
+      combinationId: place.combinationId,
       venueId,
     });
     if (outcome.kind === "in-flight") return;
@@ -450,10 +465,10 @@ export function HostStandPage() {
     focusWaitlist();
     if (outcome.kind === "seated") {
       tell(t("waitlist.announce.seated", { name: entry.guestName, table: label }));
-      setTimeout(() => setOptimisticSeated(table.id, false), OPTIMISTIC_HOLD_MS);
+      setTimeout(() => hold(false), OPTIMISTIC_HOLD_MS);
       return;
     }
-    setOptimisticSeated(table.id, false);
+    hold(false);
     if (outcome.kind === "table-unavailable") tell(t("hostStand.seat.taken", { table: label }));
     else if (outcome.kind === "already-seated")
       tell(t("hostStand.seat.alreadySeated", { name: entry.guestName }));
@@ -524,11 +539,11 @@ export function HostStandPage() {
 
   // Publish active Host Stand table / waitlist entry / arrival focus for the chat ContextChip (#12944).
   const chatFocus = useMemo((): ChatFocus | undefined => {
-    const focusedTable = pending?.table ?? pendingArrival?.table ?? selectedTable;
+    const focusedTable = pending?.place ?? pendingArrival?.table ?? selectedTable;
     if (focusedTable) {
       return {
         kind: "table",
-        id: focusedTable.id,
+        id: "tableIds" in focusedTable ? focusedTable.tableIds[0] : focusedTable.id,
         label: t("chat.context.tableLabel", { name: tableLabel(focusedTable) }),
       };
     }
@@ -548,7 +563,7 @@ export function HostStandPage() {
     }
     return undefined;
   }, [
-    pending?.table,
+    pending?.place,
     pendingArrival?.table,
     selectedTable,
     selectedParty,
@@ -609,7 +624,7 @@ export function HostStandPage() {
 
   const handleSelectSuggestion = (chosen: Table) => {
     if (!activeParty) return;
-    if (activeParty.kind === "waitlist") handleDrop(activeParty.entry, chosen);
+    if (activeParty.kind === "waitlist") handleDrop(activeParty.entry, placeOfTable(chosen));
     else setPendingArrival({ reservation: activeParty.reservation, table: chosen });
   };
 
@@ -729,6 +744,7 @@ export function HostStandPage() {
               tablesKnown ? (entry, pointer) => seatDrag.start(entry, pointer) : undefined
             }
             tables={planTables}
+            combinations={combinations}
             onSeatAt={tablesKnown ? handleDrop : undefined}
             onPickUp={tablesKnown ? pick.pickUp : undefined}
             pickedEntryId={pick.pickedEntryId}
@@ -753,7 +769,7 @@ export function HostStandPage() {
       {pending && (
         <SeatDialog
           entry={liveEntry ?? pending.entry}
-          table={pending.table}
+          table={pending.place}
           isSeating={isSeating}
           isStale={isStale}
           onConfirm={() => void handleConfirmSeat()}

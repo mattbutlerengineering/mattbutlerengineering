@@ -24,6 +24,8 @@ const NO_DOMAIN_CONTEXT = { schemas: [] };
 const NOOP = () => {};
 // The server's draft limits (`GenFormFillBodySchema`): longer values would fail the whole turn.
 const MAX_DRAFT_VALUE_CHARS = 500;
+/** The agent rejects the whole turn over a longer name; a join's can reach 100. */
+const MAX_TABLE_NAME_CHARS = 80;
 const MAX_TABLES = 100;
 
 export interface FormChatTable {
@@ -164,7 +166,11 @@ export function FormChatPanel({
     draft: Object.fromEntries(
       Object.entries(draft).map(([key, value]) => [key, value.slice(0, MAX_DRAFT_VALUE_CHARS)])
     ),
-    tables: tables.slice(0, MAX_TABLES).map(({ id, name, capacity }) => ({ id, name, capacity })),
+    tables: tables.slice(0, MAX_TABLES).map(({ id, name, capacity }) => ({
+      id,
+      name: name.slice(0, MAX_TABLE_NAME_CHARS),
+      capacity,
+    })),
     locale: i18n.language,
     ...(serviceDay ? { date: serviceDay } : {}),
     ...(timeZone ? { timeZone } : {}),

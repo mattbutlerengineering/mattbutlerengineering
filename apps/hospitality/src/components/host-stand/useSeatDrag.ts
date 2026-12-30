@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { Table, WaitlistEntry } from "@mbe/types";
-import { tablesThatFit } from "../../utils/seating.js";
+import type { Table, TableCombination, WaitlistEntry } from "@mbe/types";
+import { isPausedPlace, placesThatFit, type SeatingPlace } from "../../utils/seating.js";
 
 /** A press must travel this far (px) before it is a drag; less is a tap. */
 const DRAG_THRESHOLD_PX = 6;
@@ -16,28 +16,39 @@ export interface SeatDragState {
 
 export interface UseSeatDragOptions {
   tables: readonly Table[];
-  /** A waiting party was dropped on a table that fits it. */
-  onDrop: (entry: WaitlistEntry, table: Table) => void;
+  combinations?: readonly TableCombination[];
+  pausedTableIds?: ReadonlySet<string>;
+  /** A waiting party was dropped on a table that fits it, alone or joined. */
+  onDrop: (entry: WaitlistEntry, place: SeatingPlace) => void;
   /** The drag ended without a valid drop (or could not start); Escape stays silent. */
   onCancel: (reason: SeatDragCancelReason, entry: WaitlistEntry) => void;
 }
+
+const NO_COMBINATIONS: readonly TableCombination[] = [];
+const NONE_PAUSED: ReadonlySet<string> = new Set();
 
 /**
  * Pointer-driven drag of a waiting party onto a table (pointer events, not HTML5 drag-and-drop,
  * which is unreliable on iOS). The canvas hit-tests the pointer-up and calls `drop`; a pointer-up
  * nobody claims cancels the drag so it can never get stuck.
  */
-export function useSeatDrag({ tables, onDrop, onCancel }: UseSeatDragOptions) {
+export function useSeatDrag({
+  tables,
+  combinations = NO_COMBINATIONS,
+  pausedTableIds = NONE_PAUSED,
+  onDrop,
+  onCancel,
+}: UseSeatDragOptions) {
   const [drag, setDrag] = useState<SeatDragState | null>(null);
   const active = drag !== null;
   const partySize = drag?.entry.partySize;
 
   const candidates = useMemo(
-    () => (partySize === undefined ? undefined : tablesThatFit(tables, partySize)),
-    [tables, partySize]
+    () => (partySize === undefined ? undefined : placesThatFit(tables, combinations, partySize)),
+    [tables, combinations, partySize]
   );
   const candidateIds = useMemo(
-    () => (candidates ? new Set(candidates.map((candidate) => candidate.id)) : undefined),
+    () => (candidates ? new Set(candidates.flatMap((place) => place.tableIds)) : undefined),
     [candidates]
   );
 
@@ -64,11 +75,13 @@ export function useSeatDrag({ tables, onDrop, onCancel }: UseSeatDragOptions) {
         onCancel("not-a-table", entry);
         return;
       }
-      const target = candidates?.find((candidate) => candidate.id === tableId);
+      // Single tables come first, so a table that fits alone is taken alone.
+      const hits = candidates?.filter((place) => place.tableIds.includes(tableId)) ?? [];
+      const target = hits.find((place) => !isPausedPlace(place, pausedTableIds)) ?? hits[0];
       if (target) onDrop(entry, target);
       else onCancel("not-a-fit", entry);
     },
-    [drag, candidates, onDrop, onCancel]
+    [drag, candidates, pausedTableIds, onDrop, onCancel]
   );
 
   useEffect(() => {
@@ -82,7 +95,7 @@ export function useSeatDrag({ tables, onDrop, onCancel }: UseSeatDragOptions) {
       if (!press) return;
       if (Math.hypot(event.clientX - press.x, event.clientY - press.y) < DRAG_THRESHOLD_PX) return;
       disarm();
-      if (tablesThatFit(tables, press.entry.partySize).length === 0) {
+      if (placesThatFit(tables, combinations, press.entry.partySize).length === 0) {
         onCancel("no-table-fits", press.entry);
         return;
       }
@@ -96,7 +109,7 @@ export function useSeatDrag({ tables, onDrop, onCancel }: UseSeatDragOptions) {
       window.removeEventListener("pointerup", disarm);
       window.removeEventListener("pointercancel", disarm);
     };
-  }, [isArmed, tables, onCancel]);
+  }, [isArmed, tables, combinations, onCancel]);
 
   useEffect(() => {
     if (!active) return;

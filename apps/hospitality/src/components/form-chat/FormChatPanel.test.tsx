@@ -37,7 +37,9 @@ function linesOf(...lines: unknown[]): AsyncIterable<unknown> {
 function Host({
   venueId = "venue-1",
   form = "newReservation",
+  tables = TABLES,
 }: {
+  tables?: typeof TABLES;
   venueId?: string | null;
   form?: FormChatAdapter["form"];
 }) {
@@ -64,7 +66,7 @@ function Host({
         onChange={(e) => setDraft((d) => ({ ...d, partySize: e.target.value }))}
       />
       <FormChatToggle chat={chat} />
-      <FormChatPanel chat={chat} adapter={adapter} venueId={venueId ?? ""} tables={TABLES} />
+      <FormChatPanel chat={chat} adapter={adapter} venueId={venueId ?? ""} tables={tables} />
     </div>
   );
 }
@@ -146,6 +148,14 @@ describe("FormChatPanel", () => {
       tables: TABLES,
     });
     expect(streamNDJSON.mock.calls[0]![0].headers).toEqual({ Authorization: "Bearer tok" });
+  });
+
+  it("cuts a long join name to the 80 characters the agent accepts (#15279)", async () => {
+    render(<Host tables={[{ id: "join-1", name: "j".repeat(100), capacity: 8 }]} />);
+    fireEvent.click(toggle());
+    await send("seat them");
+    const body = streamNDJSON.mock.calls[0]![0].body as { tables: { name: string }[] };
+    expect(body.tables[0]!.name).toBe("j".repeat(80));
   });
 
   it("sends a note whole, since what the chat writes replaces it (#14611)", async () => {
