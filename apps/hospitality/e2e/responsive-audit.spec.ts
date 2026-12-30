@@ -684,10 +684,7 @@ for (const { route } of pages) {
       await page.screenshot({ path: `${OUT}/${slug(route)}@${width}.png`, fullPage: true });
       const findings = await page.evaluate(RESPONSIVE_PROBE);
       // The probe ran in the page and measured something; an empty result would hide every defect.
-      expect(
-        Object.keys(findings.controlHeights).length,
-        `${route} measured no controls`
-      ).toBeGreaterThan(0);
+      expect(findings.interactiveCount, `${route} measured no controls`).toBeGreaterThan(0);
       writeFileSync(
         `${OUT}/${slug(route)}@${width}.json`,
         JSON.stringify({ route, width, ...findings })
