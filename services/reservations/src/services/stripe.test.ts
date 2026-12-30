@@ -185,6 +185,7 @@ describe("StripeService", () => {
     });
 
     it("captures only part of the hold when given an amount (#14805)", async () => {
+      mockPaymentIntents.retrieve.mockResolvedValueOnce({ id: "pi_test_123", currency: "usd" });
       mockPaymentIntents.capture.mockResolvedValueOnce({ id: "pi_test_123", status: "succeeded" });
 
       await stripeService.capturePaymentIntent("pi_test_123", "dep-123:visitFee:2500", 2500);
@@ -240,7 +241,7 @@ describe("StripeService", () => {
     it("expands latest_charge and returns Stripe's captured and refunded totals", async () => {
       mockPaymentIntents.retrieve.mockResolvedValueOnce({
         id: "pi_test_123",
-        latest_charge: { id: "ch_1", amount_captured: 3000, amount_refunded: 500 },
+        latest_charge: { id: "ch_1", currency: "usd", amount_captured: 3000, amount_refunded: 500 },
       });
 
       const result = await stripeService.getChargeAmounts("pi_test_123");
@@ -284,6 +285,7 @@ describe("StripeService", () => {
     it("tags the refund with depositId + leg metadata so a retry can find it specifically (#5722 MED-2)", async () => {
       mockPaymentIntents.retrieve.mockResolvedValueOnce({
         id: "pi_test_123",
+        currency: "usd",
         latest_charge: "ch_test_123",
       });
       mockRefunds.create.mockResolvedValueOnce({
@@ -316,6 +318,7 @@ describe("StripeService", () => {
           {
             id: "re_ours",
             amount: 3000,
+            currency: "usd",
             status: "succeeded",
             metadata: { depositId: "dep-123", leg: "refundPartial" },
           },
@@ -349,6 +352,7 @@ describe("StripeService", () => {
           {
             id: "re_other_dep",
             amount: 3000,
+            currency: "usd",
             metadata: { depositId: "dep-999", leg: "refundPartial" },
           },
         ],
@@ -379,6 +383,7 @@ describe("StripeService", () => {
           {
             id: "re_failed",
             amount: 3000,
+            currency: "usd",
             status: "failed",
             metadata: { depositId: "dep-123", leg: "refundPartial" },
           },
@@ -396,6 +401,7 @@ describe("StripeService", () => {
           {
             id: "re_canceled",
             amount: 3000,
+            currency: "usd",
             status: "canceled",
             metadata: { depositId: "dep-123", leg: "refundPartial" },
           },
@@ -413,6 +419,7 @@ describe("StripeService", () => {
           {
             id: "re_pending",
             amount: 3000,
+            currency: "usd",
             status: "pending",
             metadata: { depositId: "dep-123", leg: "refundPartial" },
           },
@@ -433,6 +440,7 @@ describe("StripeService", () => {
           {
             id: "re_requires_action",
             amount: 3000,
+            currency: "usd",
             status: "requires_action",
             metadata: { depositId: "dep-123", leg: "refundPartial" },
           },
@@ -703,7 +711,7 @@ describe("StripeService", () => {
     });
   });
 
-  describe.each(["huf", "isk", "ugx", "cop", "idr"])(
+  describe.each(["huf", "isk", "ugx", "cop", "idr", "pkr"])(
     "%s, which Stripe takes in two decimals",
     (currency) => {
       it("sends a new PaymentIntent and an off-session charge at 100x", async () => {
@@ -772,6 +780,79 @@ describe("StripeService", () => {
       });
     }
   );
+
+  // A dashboard refund can be a fraction of a forint, which the app cannot hold (#15079).
+  describe("a refund after a fractional one", () => {
+    const charge = (currency: string, amount_captured: number, amount_refunded: number) => ({
+      currency,
+      latest_charge: { id: "ch_1", currency, amount_captured, amount_refunded },
+    });
+    const refundSent = async (intent: ReturnType<typeof charge>, amountCents: number) => {
+      mockPaymentIntents.retrieve.mockResolvedValueOnce(intent);
+      mockRefunds.create.mockResolvedValueOnce({ id: "re_1", amount: 1 });
+      await stripeService.createPartialRefund("pi_1", amountCents, "dep_1");
+      return mockRefunds.create.mock.calls.at(-1)?.[0].amount;
+    };
+
+    it.each([
+      ["1.40", 140, 9860],
+      ["1.60", 160, 9840],
+      ["99.90", 9990, 10],
+    ])("sends exactly what is left after HUF %s of 100", async (_case, refunded, left) => {
+      const intent = charge("huf", 10_000, refunded);
+      mockPaymentIntents.retrieve.mockResolvedValueOnce(intent);
+      const { capturedCents, refundedCents } = await stripeService.getChargeAmounts("pi_1");
+
+      expect(await refundSent(intent, capturedCents - refundedCents)).toBe(left);
+    });
+
+    it("sends the exact remaining amount when nothing was fractional", async () => {
+      expect(await refundSent(charge("huf", 10_000, 100), 99)).toBe(9900);
+    });
+
+    // Read as 99, a retry would try to refund a guest who already has everything.
+    it("reads our own capped refund back as the amount that was asked for", async () => {
+      mockRefunds.list.mockResolvedValueOnce({
+        data: [
+          {
+            id: "re_1",
+            amount: 9940,
+            currency: "huf",
+            status: "succeeded",
+            metadata: { depositId: "dep_1", leg: "refundPartial" },
+          },
+        ],
+      });
+
+      expect(await stripeService.findDepositRefund("pi_1", "dep_1")).toMatchObject({ amount: 100 });
+    });
+
+    it("reads no charge totals without a currency", async () => {
+      mockPaymentIntents.retrieve.mockResolvedValueOnce({
+        latest_charge: { id: "ch_1", amount_captured: 100, amount_refunded: 0 },
+      });
+
+      await expect(stripeService.getChargeAmounts("pi_1")).rejects.toThrow(/currency/);
+    });
+
+    // Stripe must refuse these: more is asked for than rounding explains.
+    it.each([
+      ["huf", 10_000, 9000, 50, 5000],
+      ["usd", 5000, 4000, 1001, 1001],
+      ["jpy", 5000, 4000, 1001, 1001],
+    ])("does not hide a %s over-refund", async (currency, captured, refunded, asked, sent) => {
+      expect(await refundSent(charge(currency, captured, refunded), asked)).toBe(sent);
+    });
+  });
+
+  it("refuses to guess the scale of an amount with no currency", async () => {
+    mockPaymentIntents.retrieve.mockResolvedValueOnce({ latest_charge: "ch_1" });
+
+    await expect(stripeService.createPartialRefund("pi_1", 500, "dep_1")).rejects.toThrow(
+      /currency/
+    );
+    expect(mockRefunds.create).not.toHaveBeenCalled();
+  });
 
   it.each(["usd", "jpy", "krw", "kwd"])("sends %s amounts unchanged", async (currency) => {
     mockPaymentIntents.create.mockResolvedValueOnce({ id: "pi_1", status: "ok" });

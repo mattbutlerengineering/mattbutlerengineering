@@ -1,5 +1,11 @@
 import type Stripe from "stripe";
-import { fromStripeAmount, toStripeAmount } from "./stripe-amount.js";
+import {
+  fromStripeAmount,
+  ownRefundAmount,
+  refundedAppAmount,
+  toStripeAmount,
+  toStripeRefund,
+} from "./stripe-amount.js";
 
 /**
  * Typed wrapper for Stripe errors, enriched with `isRetriable` so callers can
@@ -361,11 +367,11 @@ export class StripeService {
   ): Promise<{ id: string; status: string; amount: number }> {
     try {
       const stripe = await this.getClient();
-      const intent = await stripe.paymentIntents.retrieve(paymentIntentId);
-      const chargeId =
-        typeof intent.latest_charge === "string"
-          ? intent.latest_charge
-          : (intent.latest_charge?.id ?? null);
+      const intent = await stripe.paymentIntents.retrieve(paymentIntentId, {
+        expand: ["latest_charge"],
+      });
+      const charge = intent.latest_charge;
+      const chargeId = typeof charge === "string" ? charge : (charge?.id ?? null);
 
       if (!chargeId) {
         throw new Error(
@@ -376,7 +382,10 @@ export class StripeService {
       const refund = await stripe.refunds.create(
         {
           charge: chargeId,
-          amount: toStripeAmount(refundAmountCents, intent.currency),
+          amount:
+            charge && typeof charge !== "string"
+              ? toStripeRefund(refundAmountCents, intent.currency, charge)
+              : toStripeAmount(refundAmountCents, intent.currency),
           // Tags this refund as OURS so a retry can find it specifically via
           // findDepositRefund, rather than reading the charge's aggregate
           // amount_refunded — which includes unrelated refunds (#5722 MED-2).
@@ -388,7 +397,7 @@ export class StripeService {
       return {
         id: refund.id,
         status: refund.status ?? "unknown",
-        amount: fromStripeAmount(refund.amount, intent.currency),
+        amount: ownRefundAmount(refund.amount, intent.currency),
       };
     } catch (err) {
       wrapStripeError(err);
@@ -434,7 +443,7 @@ export class StripeService {
       }
       return {
         capturedCents: fromStripeAmount(charge.amount_captured, charge.currency),
-        refundedCents: fromStripeAmount(charge.amount_refunded, charge.currency),
+        refundedCents: refundedAppAmount(charge.amount_refunded, charge.currency),
       };
     } catch (err) {
       wrapStripeError(err);
@@ -507,7 +516,7 @@ export class StripeService {
             refund.status === "pending" ||
             refund.status === "requires_action")
       );
-      return ours ? { id: ours.id, amount: fromStripeAmount(ours.amount, ours.currency) } : null;
+      return ours ? { id: ours.id, amount: ownRefundAmount(ours.amount, ours.currency) } : null;
     } catch (err) {
       wrapStripeError(err);
     }
