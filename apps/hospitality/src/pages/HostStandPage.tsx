@@ -672,7 +672,11 @@ export function HostStandPage() {
             onRetry={() => void Promise.all(queries.map((q) => q.refetch()))}
           />
         )}
-        <TimeUpgradeNoticesAlert venueId={selectedVenueId} date={today} />
+        <TimeUpgradeNoticesAlert
+          venueId={selectedVenueId}
+          date={today}
+          reservations={reservations.data}
+        />
         <div className={styles.layout}>
           <div className={styles.plan}>
             {plan && planTables.length > 0 ? (

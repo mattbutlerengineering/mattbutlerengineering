@@ -7257,7 +7257,7 @@
       "pendingTitle": "{{count}} avis de réservation déplacée en cours d’envoi",
       "pendingDescription": "L’envoi est en cours. Effectuez un suivi manuel si le client n’est pas avisé avant le service.",
       "markFollowedUp": "Marquer comme suivi",
-      "markFollowedUpLabel": "Marquer le suivi manuel terminé pour le déplacement de {{original}} à {{current}}",
+      "markFollowedUpLabel": "Marquer le suivi manuel terminé pour {{guest}}, de {{original}} à {{current}}",
       "followUpSuccess": "Suivi manuel enregistré"
     },
     "changes": {

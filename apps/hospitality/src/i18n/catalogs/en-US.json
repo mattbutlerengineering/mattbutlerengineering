@@ -7110,7 +7110,7 @@
       "pendingTitle": "{{count}} moved reservation notice still sending",
       "pendingDescription": "Delivery is in progress. Follow up manually if the guest has not been notified before service.",
       "markFollowedUp": "Mark followed up",
-      "markFollowedUpLabel": "Mark manual follow-up complete for move from {{original}} to {{current}}",
+      "markFollowedUpLabel": "Mark manual follow-up complete for {{guest}}, moved from {{original}} to {{current}}",
       "followUpSuccess": "Manual follow-up recorded"
     },
     "changes": {
