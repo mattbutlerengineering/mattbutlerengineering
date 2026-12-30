@@ -229,10 +229,27 @@ export const eventRequestService = {
             where: { status: { notIn: ["DECLINED", "EXPIRED"] } },
             orderBy: { createdAt: "desc" },
             take: 1,
-            select: { pricePerHeadCents: true, minimumSpendCents: true },
+            select: { pricePerHeadCents: true, minimumSpendCents: true, eventId: true },
           },
         },
       });
+
+      // Cancelling an event's tables leaves its request ACCEPTED (#15124).
+      const eventIds = rows.flatMap((row) =>
+        row.status === "ACCEPTED" ? (row.proposals[0]?.eventId ?? []) : []
+      );
+      const booked = eventIds.length
+        ? await tx.reservation.findMany({
+            where: {
+              venueId,
+              eventId: { in: eventIds },
+              status: { in: ["CONFIRMED", "COMPLETED"] },
+            },
+            distinct: ["eventId"],
+            select: { eventId: true },
+          })
+        : [];
+      const bookedEvents = new Set(booked.map((row) => row.eventId));
 
       const venue = await tx.venue.findUnique({
         where: { id: venueId },
@@ -251,6 +268,8 @@ export const eventRequestService = {
       };
 
       for (const row of rows) {
+        const eventId = row.proposals[0]?.eventId;
+        if (row.status === "ACCEPTED" && eventId && !bookedEvents.has(eventId)) continue;
         const revenue = estimateRequestRevenueCents(row, minorPerUnit);
         if (row.status === "NEW") {
           summary.newCount += 1;
