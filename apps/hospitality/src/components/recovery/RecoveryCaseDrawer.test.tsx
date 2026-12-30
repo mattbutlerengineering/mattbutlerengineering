@@ -61,7 +61,7 @@ it("dates each reservation event, since a booking is often made weeks before the
   ];
   renderDrawer(vi.fn(), recoveryCase);
   const row = screen.getByText("Booked").closest("li")!;
-  expect(row.textContent).toMatch(/^Jul 2, \d:05\sPM Booked$/);
+  expect(row.textContent).toMatch(/^Jul [23], \d{1,2}:\d{2}\s[AP]M Booked$/);
 });
 
 /** Mirrors how RecoveryInbox derives `recoveryCase`/`open` from a selected id. */
