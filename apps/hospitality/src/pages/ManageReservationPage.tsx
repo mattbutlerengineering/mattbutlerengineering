@@ -453,7 +453,7 @@ function ManageReservationPageContent() {
   return (
     <VenueThemeScope theme={venueTheme}>
       <main>
-        <Stack align="center" style={{ minHeight: "100vh", padding: "2rem" }}>
+        <Stack align="center" className={styles.page}>
           <Stack gap="lg" style={{ maxWidth: 600, width: "100%" }}>
             <WidgetLocalePicker />
             <PageHeader title={venue ? venue.name : t("manageReservation.fallbackTitle")} />
