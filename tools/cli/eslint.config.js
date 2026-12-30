@@ -13,4 +13,17 @@ export default [
       "no-console": "off",
     },
   },
+  {
+    files: ["src/**/*.ts"],
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        {
+          selector: "CallExpression[callee.name='Number'][arguments.0.object.name='options']",
+          message:
+            "Number(options.x) turns '80%' into NaN, which every comparison reads as false. Validate the value and reject it.",
+        },
+      ],
+    },
+  },
 ];

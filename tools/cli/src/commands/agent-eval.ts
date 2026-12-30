@@ -108,6 +108,19 @@ export const agentEvalCommand = new Command("eval")
       }
       const adapterType = options.adapter;
 
+      // Checked before the suite runs: a NaN pass-rate floor compares false
+      // against every rate, so the gate would pass a suite that failed it.
+      let threshold: number | undefined;
+      let maxCostRegression: number | undefined;
+      try {
+        threshold = parsePercent("--threshold", options.threshold, 100);
+        maxCostRegression = parsePercent("--max-cost-regression", options.maxCostRegression);
+      } catch (err) {
+        console.error(err instanceof Error ? err.message : String(err));
+        process.exitCode = 1;
+        return;
+      }
+
       const repoPath = resolve(process.cwd());
       const suiteDir = resolve(repoPath, resolveSuitePath(options.suite));
 
@@ -129,7 +142,7 @@ export const agentEvalCommand = new Command("eval")
       // the suite spends money, not after, when the report has nowhere to go.
       const logFile = findLogFile();
       const costBaseline =
-        options.maxCostRegression !== undefined ? loadCostBaseline(logFile, adapterType) : null;
+        maxCostRegression !== undefined ? loadCostBaseline(logFile, adapterType) : null;
 
       // Decided once per run: which adapters' reported `costUsd` is billed
       // money, and therefore whether the budget's cost arm applies. Threaded
@@ -168,9 +181,8 @@ export const agentEvalCommand = new Command("eval")
         printCalibration(calibrate(report));
       }
 
-      if (options.threshold !== undefined) {
-        const threshold = Number(options.threshold) / 100;
-        if (report.aggregate.passRate < threshold) {
+      if (threshold !== undefined) {
+        if (report.aggregate.passRate < threshold / 100) {
           console.error(
             `\nPass rate ${(report.aggregate.passRate * 100).toFixed(1)}% is below threshold ${options.threshold}%`
           );
@@ -178,10 +190,9 @@ export const agentEvalCommand = new Command("eval")
         }
       }
 
-      if (options.maxCostRegression !== undefined) {
-        const thresholdPct = Number(options.maxCostRegression);
+      if (maxCostRegression !== undefined) {
         const current = report.aggregate.meanCostUsd;
-        if (!checkCostRegression(current, costBaseline, thresholdPct)) {
+        if (!checkCostRegression(current, costBaseline, maxCostRegression)) {
           const pctIncrease = (((current - costBaseline!) / costBaseline!) * 100).toFixed(1);
           console.error(
             `\nCost regression detected: mean cost $${current.toFixed(4)} is ${pctIncrease}% above baseline $${costBaseline!.toFixed(4)} (threshold ${options.maxCostRegression}%)`
@@ -191,6 +202,17 @@ export const agentEvalCommand = new Command("eval")
       }
     }
   );
+
+/** A percent option's value, a plain number from 0 to `max`. Throws on anything else. */
+function parsePercent(flag: string, raw: string | undefined, max = Infinity): number | undefined {
+  if (raw === undefined) return undefined;
+  const value = Number(raw);
+  if (raw.trim() === "" || !Number.isFinite(value) || value < 0 || value > max) {
+    const range = max === Infinity ? "of 0 or more" : `from 0 to ${max}`;
+    throw new Error(`Invalid ${flag}: "${raw}". Expected a number ${range}, without a % sign.`);
+  }
+  return value;
+}
 
 /** Prints the report as JSON or the human-readable table, per `--json`. The JSON shape is unchanged. */
 function emitReport(report: EvalReport, json: boolean, costBasis: CostBasis): void {
