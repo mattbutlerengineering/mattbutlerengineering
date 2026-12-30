@@ -3228,9 +3228,6 @@
       "pendingApproval_many": "{{count}} approbations en attente",
       "pendingApproval_other": "{{count}} approbations en attente",
       "open": "Panneau de clavardage",
-      "openPending_one": "Panneau de clavardage ({{count}} approbation en attente)",
-      "openPending_many": "Panneau de clavardage ({{count}} approbations en attente)",
-      "openPending_other": "Panneau de clavardage ({{count}} approbations en attente)",
       "error": "L’agent demande votre attention",
       "unread": "Nouvelle réponse dans le clavardage"
     }

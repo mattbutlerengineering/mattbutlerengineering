@@ -209,10 +209,16 @@ vi.mock("@mattbutlerengineering/rialto", () => ({
   Text: ({
     children,
     "data-testid": testId,
+    "aria-hidden": hidden,
   }: {
     children: React.ReactNode;
     "data-testid"?: string;
-  }) => <span data-testid={testId}>{children}</span>,
+    "aria-hidden"?: "true";
+  }) => (
+    <span data-testid={testId} aria-hidden={hidden}>
+      {children}
+    </span>
+  ),
   Heading: ({ children }: { children: React.ReactNode }) => <h2>{children}</h2>,
   useToast: () => ({ toast: vi.fn() }),
   useThemeState: () => ({
@@ -1254,9 +1260,9 @@ describe("DashboardLayout docked sidecar, presence, Cmd+J, and launch handoff (#
 
     expect(screen.getByTestId("chat-pending-badge")).toHaveTextContent("2");
     expect(screen.getByTestId("chat-toggle-badge")).toHaveTextContent("2");
-    expect(
-      screen.getByRole("button", { name: "Chat panel (2 pending approvals)" })
-    ).toBeInTheDocument();
+    // Named by its content, so the name always holds the words and count it shows (WCAG 2.5.3).
+    const toggle = screen.getByRole("button", { name: "Chat panel 2 pending approvals" });
+    expect(toggle).not.toHaveAttribute("aria-label");
   });
 
   // The nav list links to pages; the panel has its own toggle (#15209).

@@ -3165,8 +3165,6 @@
       "pendingApproval_one": "{{count}} pending approval",
       "pendingApproval_other": "{{count}} pending approvals",
       "open": "Chat panel",
-      "openPending_one": "Chat panel ({{count}} pending approval)",
-      "openPending_other": "Chat panel ({{count}} pending approvals)",
       "error": "Agent needs attention",
       "unread": "New chat reply"
     }

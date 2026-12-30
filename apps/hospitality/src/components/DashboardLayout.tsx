@@ -719,17 +719,12 @@ function DashboardLayoutInner() {
                     className={styles.chatToggle}
                     onClick={toggleChat}
                     aria-expanded={chatOpen}
-                    aria-label={
-                      chatAgentState.pendingCount > 0
-                        ? t("chat.presence.openPending", { count: chatAgentState.pendingCount })
-                        : t("chat.presence.open")
-                    }
                   >
                     <Text as="span" className={styles.chatToggleContent}>
                       <ResourceChip resource="chat" size={20} />
                       <Text as="span" className={styles.chatToggleLabel}>
                         {t("chat.presence.open")}
-                      </Text>
+                      </Text>{" "}
                       {(chatAgentState.status === "working" ||
                         chatAgentState.status === "error") && (
                         <Text as="span" className={styles.chatToggleLed}>
@@ -741,13 +736,21 @@ function DashboardLayoutInner() {
                         </Text>
                       )}
                       {chatAgentState.pendingCount > 0 && (
-                        <Text
-                          as="span"
-                          className={styles.chatToggleBadge}
-                          data-testid="chat-toggle-badge"
-                        >
-                          {chatAgentState.pendingCount}
-                        </Text>
+                        <>
+                          <Text
+                            as="span"
+                            aria-hidden="true"
+                            className={styles.chatToggleBadge}
+                            data-testid="chat-toggle-badge"
+                          >
+                            {chatAgentState.pendingCount}
+                          </Text>{" "}
+                          <VisuallyHidden>
+                            {t("chat.presence.pendingApproval", {
+                              count: chatAgentState.pendingCount,
+                            })}
+                          </VisuallyHidden>
+                        </>
                       )}
                       {chatAgentState.status === "idle" &&
                         chatAgentState.pendingCount === 0 &&
