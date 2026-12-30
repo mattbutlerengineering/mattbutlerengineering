@@ -83,6 +83,10 @@ vi.mock("../components/recovery/RecoveryInbox.js", () => ({
   RecoveryInbox: () => <div data-testid="recovery-inbox" />,
 }));
 
+vi.mock("../components/recovery/GuestNotes.js", () => ({
+  GuestNotes: () => <div data-testid="guest-notes" />,
+}));
+
 vi.mock("../components/crm/GuestCard.js", () => ({
   GuestCard: ({ guestId }: { guestId: string | null | undefined }) => (
     <div data-testid="guest-card" data-guest-id={guestId} />
@@ -400,6 +404,16 @@ describe("GuestsPage", () => {
     });
     expect(screen.getAllByText("John Doe").length).toBeGreaterThan(0);
     expect(screen.getAllByText("Jane Smith").length).toBeGreaterThan(0);
+  });
+
+  it("shows happy guests' notes under the Recovery Desk (#15045)", () => {
+    renderPage();
+
+    expect(
+      screen
+        .getByTestId("recovery-inbox")
+        .compareDocumentPosition(screen.getByTestId("guest-notes"))
+    ).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
   });
 
   it("renders segment stats", () => {

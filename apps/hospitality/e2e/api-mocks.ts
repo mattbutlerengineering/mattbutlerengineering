@@ -1531,6 +1531,7 @@ export async function mockApi(page: Page, options?: MockApiOptions): Promise<Sse
   );
   // The Guests page Recovery Desk inbox (#13687): empty by default; recovery-desk.spec mounts its own.
   route("**/api/v1/recovery-cases?*", (route) => jsonOk(route, []));
+  route("**/api/v1/recovery-cases/guest-notes?*", (route) => jsonOk(route, []));
   // The Home dashboard's lapsing-guests widget. Empty by default; specs that render the widget
   // mount their own route after mockApi (locale-sweep, visual).
   route("**/api/v1/guests/lapsing?*", (route) => jsonOk(route, []));

@@ -36,7 +36,7 @@ export const EVENT_TIME: Intl.DateTimeFormatOptions = {
   minute: "2-digit",
 };
 
-const VISIT_TIME: Intl.DateTimeFormatOptions = { weekday: "short", ...EVENT_TIME };
+export const VISIT_TIME: Intl.DateTimeFormatOptions = { weekday: "short", ...EVENT_TIME };
 
 /** The visit a case is about: "Fri, Nov 20, 6:00 PM · Party of 4 · T4". Null without a booking. */
 export function visitLine(

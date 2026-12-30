@@ -106,6 +106,7 @@ vi.mock("../hooks/useRegularsClub.js", () => ({
   useRevokeMember: () => ({ mutateAsync: vi.fn(), isPending: false }),
 }));
 vi.mock("../hooks/useRecoveryCases.js", () => ({
+  useGuestNotes: () => ({ data: [], error: null, refetch: vi.fn() }),
   useRecoveryCases: () => ({ data: [], isLoading: false, error: null, refetch: vi.fn() }),
   useUpdateRecoveryCase: () => ({ mutateAsync: vi.fn(), isPending: false }),
 }));

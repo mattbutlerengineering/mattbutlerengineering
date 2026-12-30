@@ -5607,7 +5607,15 @@
         "cancelled": "Cancelado"
       }
     },
-    "noComment": "Sin comentario"
+    "noComment": "Sin comentario",
+    "notes": {
+      "title": "Notas de invitados contentos",
+      "loadError": "No se pudieron cargar las notas de los invitados.",
+      "showAll_one": "Ver las {{count}} notas",
+      "showAll_many": "Ver las {{count}} notas",
+      "showAll_other": "Ver las {{count}} notas",
+      "showFewer": "Ver menos"
+    }
   },
   "night": {
     "title": "La noche en números",

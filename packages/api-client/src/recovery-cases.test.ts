@@ -72,6 +72,30 @@ describe("RecoveryCasesClient", () => {
     });
   });
 
+  describe("listGuestNotes", () => {
+    it("GETs the venue's guest notes and returns them (#15045)", async () => {
+      const note = {
+        id: "fb_1",
+        rating: 5,
+        tags: ["service"],
+        comment: "Maria was wonderful.",
+        submittedAt: "2026-12-29T15:00:00.000Z",
+        reservation: {
+          id: "res_1",
+          guestName: null,
+          date: "2026-12-28",
+          startTime: "2026-12-29T00:30:00.000Z",
+        },
+      };
+      mockFetch.mockResolvedValueOnce(jsonResponse({ data: [note] }));
+
+      expect(await makeClient().listGuestNotes("venue_1")).toEqual([note]);
+      expect(mockFetch.mock.calls[0]![0]).toBe(
+        "https://api.test.com/api/v1/recovery-cases/guest-notes?venueId=venue_1"
+      );
+    });
+  });
+
   describe("get", () => {
     it("GETs /api/v1/recovery-cases/:id?venueId= and returns the validated case", async () => {
       mockFetch.mockResolvedValueOnce(jsonResponse({ data: fakeCase }));
