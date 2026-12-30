@@ -14,8 +14,8 @@ const INVALID_CONTROL_SELECTOR =
  * not call it; that would yank focus back to a field the user just left.
  *
  * The lookup runs after paint so `aria-invalid` is already on the control.
- * `fallbackSelector` covers a control that blocks submit without
- * `aria-invalid` (the sign-up terms checkbox).
+ * `fallbackSelector` covers a control that blocks submit when the invalid
+ * lookup misses it (the sign-up terms checkbox on a repeat submit).
  */
 export function useInvalidSubmitFocus(
   formRef: RefObject<HTMLFormElement | null>,

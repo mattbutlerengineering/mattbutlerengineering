@@ -1,3 +1,16 @@
+## 2026-12-10 — mbe-ui-quality
+
+- **State:** `state.mjs checkout` source `main` (`ui-quality/ledger` absent on origin; created from `origin/main` a42943a).
+- **Routes:** 40 due / 39 captured / 39 audited (34 `unreachable:auth`, 1 `unreachable:build` — rialto-web `*`, no fixture). Unjudged 0, dropped tells 0.
+- **Coverage before this fire:** 99.3% (155/156; uncovered `rialto-web components/kitchen-timer-loader`, audited this fire).
+- **Judged:** 0 judged tells across 39 routes.
+- **Calibration stamp:** `failed` (agreement 0.4, 3 inversions vs 0.8/0 pass mark) — `rate.mjs pairs`/`record` skipped, calibration not re-run.
+- **Mechanical:** 1 finding — marketing `shipped` bugs/failed-request (`/videos/venue-availability-…-7493.mp4`, `net::ERR_ABORTED`).
+- **Filing: stopped.** Plan = 1 create + 1 close. The `create` (issue title `ui-quality: marketing shipped — bugs/failed-request (rubric v3)`) was denied by the session's auto-mode permission classifier; not retried, not worked around. Created 0 / reopened 0 / commented 0. `close` recorded (seed `rialto-web|components/sidebar|r3|accessibility/heading-content-mismatch`, #11547 already closed). The finding re-plans next fire.
+- **Rubric migration:** keys at r1/r2 present; `migrate --from 1|2 --to 3` rekeyed 0, retired 0.
+- **Seeds:** 0. **Fix PRs:** none (no `fix_pr_candidate`). **P1 breaches escalated:** 0 (0 open P1).
+- **Not a rubric tell, noted for a human:** at 375 px the rialto-web cookie consent banner overlays demo pages and wraps one word per line (demos/auth-flow, dashboard, drivers*, login, signup, teams/new, telemetry, layouts).
+
 ## 2026-12-10 — mbe-learning-loop
 
 **Sensors:** 20/20 available. Status: Healthy.
@@ -1360,3 +1373,15 @@ none this run (0 `agent-skip`).
 **Step 4 (regression triage):** not run — `sensorResult.regressions` is `[]` (composite 0.788, no flagged regression this run). 0 issues filed under this step.
 **Step 5 (async eval):** fired detached per the routine (`mbe-evening` step 2, "either way"), never awaited synchronously — `nohup node tools/cli/dist/index.js agent eval --adapter agy > <scratchpad>/queue-eval.log 2>&1 &`, disowned, pid 3081.
 **Issues filed:** 0 (no regression, no tooling finding cleared the Step 3d bar).
+
+## 2026-12-29 — mbe-learning-loop
+
+**Sensors:** 19/20 available — ✅ Healthy (`agentCost` not available, same gap as prior fires)
+**Regressions:** 0 detected, 0 issues created
+**Sentry triage (1b):** skipped — stored Sentry MCP token rejected ("Authorization Expired"); no re-auth available from this session
+**Verifications:** 5 checked (48h window), 5 verified, 0 failed, 0 skipped
+**AI issue feedback (2b):** 8 categories, 0 over the 40% rejection threshold (highest: meta-improvement 2/24 = 8%); all budgets stayed at 3
+**Threshold tuning:** verify-fixes' auto-tuner applied 1 adjustment (`ci-fix` 1.459 → 1.463, headroom). 30-day fix-effectiveness (excluding unverifiable `confidence:"skip"` rows): 83/88 = 94.3% — above the 50% floor, no strategy-review note needed. False-positive proxy (AI issue feedback rejection rate): 5/200 = 2.5% — below the 30% loosen-threshold line.
+**Skill proposals:** not run — today is Tuesday, not the configured Friday extraction day
+**Fix-protocol PRs:** none opened — no regression surfaced this fire to root-cause or fix; no finding reached section 4 either.
+**Issues filed:** 0

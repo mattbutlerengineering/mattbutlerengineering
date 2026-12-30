@@ -38,8 +38,25 @@ export type DriverFormValues = Pick<
   "name" | "number" | "team" | "nationality" | "status" | "bio" | "dob"
 >;
 
-type FormField = "name" | "number" | "team" | "nationality";
+type FormField = "name" | "number" | "team" | "nationality" | "bio";
 type FieldErrors = Partial<Record<FormField, string>>;
+
+/** Matches the Bio TextArea counter (`maxLength={500}` + `countGraphemes`). */
+const BIO_MAX_LENGTH = 500;
+
+/** Same grapheme count the Bio counter uses, so submit agrees with "500 max". */
+function bioLength(value: string): number {
+  if (typeof Intl !== "undefined" && typeof Intl.Segmenter === "function") {
+    let count = 0;
+    for (const _segment of new Intl.Segmenter(undefined, { granularity: "grapheme" }).segment(
+      value
+    )) {
+      count += 1;
+    }
+    return count;
+  }
+  return Array.from(value).length;
+}
 
 /** Local form state: the car number is `null` until the user enters one. */
 interface DraftState {
@@ -74,10 +91,14 @@ function validateField(field: FormField, draft: DraftState): string | undefined 
       return draft.team ? undefined : "Team is required.";
     case "nationality":
       return draft.nationality.trim() ? undefined : "Nationality is required.";
+    case "bio":
+      return bioLength(draft.bio) > BIO_MAX_LENGTH
+        ? `Bio must be ${BIO_MAX_LENGTH} characters or fewer.`
+        : undefined;
   }
 }
 
-const VALIDATED_FIELDS: FormField[] = ["name", "number", "team", "nationality"];
+const VALIDATED_FIELDS: FormField[] = ["name", "number", "team", "nationality", "bio"];
 
 function validateAll(draft: DraftState): FieldErrors {
   return VALIDATED_FIELDS.reduce<FieldErrors>((errs, field) => {
@@ -244,11 +265,13 @@ export function DriverForm({
               label="Bio"
               value={draft.bio}
               onChange={(e) => update({ bio: e.target.value })}
+              onBlur={() => blur("bio")}
               autoResize
-              maxLength={500}
+              maxLength={BIO_MAX_LENGTH}
               countGraphemes
               showOptional
-              hint="Brief career summary"
+              error={!!errors.bio}
+              hint={errors.bio ?? "Brief career summary"}
             />
           </div>
         </Collapsible>
