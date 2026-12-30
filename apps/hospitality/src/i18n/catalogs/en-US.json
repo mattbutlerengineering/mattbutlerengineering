@@ -1452,7 +1452,7 @@
     "event-link-already-sent": "A link was already sent for these terms. Change the proposal to send a new one.",
     "event-request-closed": "This request was declined or has expired. Ask the guest to send a new one.",
     "event-started": "This event has already started, so its link would not work. If the start time is wrong, correct it and send again. Otherwise decline the request, or ask the guest for a new date.",
-    "event-proposal-not-sent": "This proposal hasn't been sent yet, so it has no link to replace. Send it first.",
+    "event-proposal-not-sent": "This proposal is no longer waiting for the guest's answer, so its link can't be replaced. Reload the page to see where it stands.",
     "event-payment-in-progress": "The guest may be paying through the current link right now. Try again in a few minutes.",
     "event-accepted-cannot-decline": "The guest already accepted, so this request can't be declined. To call the event off, cancel its tables on the Timeline.",
     "PARTY_SIZE_DEPOSIT_HELD": "This booking's deposit is priced per person, so its party size can't be changed. Cancel the booking and make a new one for the right number of guests.",

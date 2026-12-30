@@ -1485,7 +1485,7 @@
     "event-link-already-sent": "Ya se envió un enlace con estas condiciones. Cambia la propuesta para enviar uno nuevo.",
     "event-request-closed": "Esta solicitud se rechazó o venció. Pide al cliente que envíe una nueva.",
     "event-started": "Este evento ya empezó, así que su enlace no funcionaría. Si la hora de inicio está mal, corrígela y envía de nuevo. Si no, rechaza la solicitud o pide al cliente una nueva fecha.",
-    "event-proposal-not-sent": "Esta propuesta aún no se ha enviado, así que no tiene un enlace que reemplazar. Envíala primero.",
+    "event-proposal-not-sent": "Esta propuesta ya no espera la respuesta del cliente, así que no se puede reemplazar su enlace. Recarga la página para ver su estado.",
     "event-payment-in-progress": "Es posible que el cliente esté pagando ahora con el enlace actual. Inténtalo de nuevo en unos minutos.",
     "event-accepted-cannot-decline": "El cliente ya aceptó, así que esta solicitud no se puede rechazar. Para cancelar el evento, cancela sus mesas en la Cronología.",
     "PARTY_SIZE_DEPOSIT_HELD": "El depósito de esta reservación es por persona, así que el número de personas no se puede cambiar. Cancela la reservación y haz una nueva para el número correcto de clientes.",
