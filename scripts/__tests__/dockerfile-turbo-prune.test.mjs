@@ -13,9 +13,9 @@ const read = (rel) => readFileSync(resolve(ROOT, rel), "utf8");
  * the new values from the release's SHA256SUMS asset.
  */
 const PINNED = {
-  version: "2.11.13",
-  x86_64: "58533bbdb051dfa633d84200012e35817cee801bab9df47c33e24140e3ebfc43",
-  aarch64: "20142d3afa8c0978d812cde57d9e970f982620724836cee13cd0ba6cae0d0f4c",
+  version: "2.11.17",
+  x86_64: "d2697a6ef5786ed504a062d88f50f64c3b53e700b4fe11319ce10d30fc682899",
+  aarch64: "606b5ae64c2ea41c1eec18135a773693ee111c3d428ed94532936a5eb31bd5a5",
 };
 
 describe("service Dockerfiles: turbo prune layout", () => {

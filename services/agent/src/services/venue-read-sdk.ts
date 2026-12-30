@@ -342,7 +342,7 @@ export function createVenueReadSdk(options: VenueReadSdkOptions): CreatedVenueRe
       },
       listLapsing: async () => {
         const rows = await callUpstream(() => api.guests.getLapsing(venueId));
-        return rows.map((row) => projectLapsingGuest(row as unknown as Record<string, unknown>));
+        return rows.map((row) => projectLapsingGuest(row));
       },
     },
     briefing: {

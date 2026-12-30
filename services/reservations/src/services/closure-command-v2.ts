@@ -269,7 +269,7 @@ export function mayCloseV2(
   client: StoreClient = prisma
 ): Promise<boolean | null> {
   return inVenueTransaction(client, venueId, async (tx) =>
-    mayCloseForV2(tx as unknown as StoreDbV2, venueId, { isManager }, target, now)
+    mayCloseForV2(tx, venueId, { isManager }, target, now)
   );
 }
 
@@ -740,7 +740,7 @@ export async function createClosureV2(
   const { venueId, caller, body, idempotencyKey: key, now, allowSubsumedTonightRemovals } = input;
   try {
     const saved = await inVenueTransaction(client, venueId, async (tx) =>
-      commitV2(tx as unknown as DbV2, {
+      commitV2(tx, {
         venueId,
         caller,
         body,
