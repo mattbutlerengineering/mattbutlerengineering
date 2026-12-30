@@ -112,15 +112,44 @@ describe("AvatarGroup", () => {
     ).toHaveNoViolations();
   });
 
+  it("exposes role=group with an accessible name", async () => {
+    const { container } = render(
+      <AvatarGroup
+        max={3}
+        avatars={[
+          { name: "Charles Leclerc" },
+          { name: "Lewis Hamilton" },
+          { name: "Marc Newson" },
+          { name: "Adrian Newey" },
+        ]}
+      />
+    );
+
+    const group = screen.getByRole("group", {
+      name: "Charles Leclerc, Lewis Hamilton, Marc Newson, 1 more",
+    });
+    expect(group).toBeInTheDocument();
+    expect(
+      await axe(container, { rules: { "color-contrast": { enabled: false } } })
+    ).toHaveNoViolations();
+  });
+
+  it("lets callers override the group accessible name", () => {
+    render(
+      <AvatarGroup aria-label="Race engineers" avatars={[{ name: "Alice" }, { name: "Bob" }]} />
+    );
+    expect(screen.getByRole("group", { name: "Race engineers" })).toBeInTheDocument();
+  });
+
   it("packs a stretched group toward the start edge without changing stack order", () => {
     // jsdom does not apply CSS modules, so the rule under test is read from
-    // the stylesheet and injected. row-reverse keeps the first avatar on top;
-    // justify-content: flex-end is the inline-start in that direction, which
-    // is what stops a column-flex parent from pinning the stack to the end.
+    // the stylesheet and injected. Source order matches visual left-to-right;
+    // z-index keeps the first avatar on top. flex-start packs a stretched
+    // column to the inline-start edge.
     const css = fs.readFileSync(path.join(__dirname, "Avatar.module.css"), "utf8");
     const groupRule = css.match(/\.group\s*\{([^}]+)\}/)?.[1] ?? "";
-    expect(groupRule).toMatch(/flex-direction:\s*row-reverse/);
-    expect(groupRule).toMatch(/justify-content:\s*flex-end/);
+    expect(groupRule).toMatch(/flex-direction:\s*row;/);
+    expect(groupRule).toMatch(/justify-content:\s*flex-start/);
 
     const style = document.createElement("style");
     style.textContent = `.group { ${groupRule} }`;
@@ -143,13 +172,13 @@ describe("AvatarGroup", () => {
     const group = container.querySelector(".group");
     expect(group).not.toBeNull();
     const computed = getComputedStyle(group as HTMLElement);
-    expect(computed.flexDirection).toBe("row-reverse");
-    expect(computed.justifyContent).toBe("flex-end");
+    expect(computed.flexDirection).toBe("row");
+    expect(computed.justifyContent).toBe("flex-start");
 
-    const labels = [...(group as HTMLElement).querySelectorAll("[aria-label]")].map((el) =>
-      el.getAttribute("aria-label")
-    );
-    expect(labels).toEqual(["1 more", "Marc Newson", "Lewis Hamilton", "Charles Leclerc"]);
+    const labels = [...(group as HTMLElement).querySelectorAll("[aria-label]")]
+      .filter((el) => el !== group)
+      .map((el) => el.getAttribute("aria-label"));
+    expect(labels).toEqual(["Charles Leclerc", "Lewis Hamilton", "Marc Newson", "1 more"]);
 
     style.remove();
   });
