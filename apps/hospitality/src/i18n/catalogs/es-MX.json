@@ -1515,7 +1515,8 @@
     "loaded": "Se cargaron las reservas del {{date}}.",
     "updated": "Actualizado {{when}}",
     "kpi": {
-      "total": "Total",
+      "covers": "Comensales",
+      "total": "Reservaciones",
       "confirmed": "Confirmadas",
       "pending": "Pendientes",
       "cancelled": "Canceladas"
@@ -1526,7 +1527,8 @@
       "PENDING": "Pendientes",
       "CANCELLED": "Canceladas",
       "NO_SHOW": "No se presentaron",
-      "COMPLETED": "Completadas"
+      "COMPLETED": "Completadas",
+      "withCount": "{{label}} · {{count}}"
     },
     "search": {
       "label": "Buscar por nombre, correo o teléfono",
@@ -1604,6 +1606,16 @@
       "createdDescription": "{{name}} — {{time}}",
       "cancelledTitle": "Reservación cancelada",
       "cancelledDescription": "Se canceló la reservación de {{name}} para {{time}}"
+    },
+    "group": {
+      "summary": "{{parties}} · {{covers}}",
+      "parties_one": "{{count}} reservación",
+      "parties_many": "{{count}} reservaciones",
+      "parties_other": "{{count}} reservaciones",
+      "covers_one": "{{count}} comensal",
+      "covers_many": "{{count}} comensales",
+      "covers_other": "{{count}} comensales",
+      "inactive": "Canceladas y no presentadas · {{count}}"
     }
   },
   "newReservation": {

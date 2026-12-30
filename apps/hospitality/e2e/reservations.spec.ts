@@ -6,7 +6,7 @@ import { SERVER_ERROR_BODY } from "./problem-details.js";
 
 const statusFilter = (page: Page) => page.getByRole("combobox", { name: "Filter by status" });
 
-const KPI_LABELS = ["Total", "Confirmed", "Pending", "Cancelled"] as const;
+const KPI_LABELS = ["Covers", "Reservations", "Confirmed", "Pending", "Cancelled"] as const;
 
 test.describe("CF-6: Reservations page with filtering", () => {
   test("page loads with header and KPIs counted from the fixture", async ({ mockedPage }) => {
@@ -16,10 +16,13 @@ test.describe("CF-6: Reservations page with filtering", () => {
       mockedPage.getByRole("heading", { name: "Reservations", exact: true })
     ).toBeVisible();
 
-    // Four KPI groups, named by label (rialto Stat); the fixture holds 4 reservations.
+    // KPI groups, named by label (rialto Stat); the fixture holds 4 reservations, one cancelled.
     // AnimatedNumber exposes one accessible text node plus an aria-hidden visual twin.
-    await expect(mockedPage.getByRole("group", { name: "Total", exact: true })).toHaveText(
-      /^Total\s*44?$/
+    await expect(mockedPage.getByRole("group", { name: "Reservations", exact: true })).toHaveText(
+      /^Reservations\s*44?$/
+    );
+    await expect(mockedPage.getByRole("group", { name: "Covers", exact: true })).toHaveText(
+      /^Covers\s*\d+$/
     );
     await expect(mockedPage.getByRole("group", { name: "Cancelled", exact: true })).toHaveText(
       /^Cancelled\s*11?$/
@@ -31,13 +34,14 @@ test.describe("CF-6: Reservations page with filtering", () => {
     await mockedPage.goto("reservations");
 
     await statusFilter(mockedPage).click();
+    // Each option carries that status's count for the day.
     await expect(mockedPage.getByRole("option")).toHaveText([
-      "All statuses",
-      "Confirmed",
-      "Pending",
-      "Cancelled",
-      "No-show",
-      "Completed",
+      /^All statuses · 4$/,
+      /^Confirmed · \d+$/,
+      /^Pending · \d+$/,
+      /^Cancelled · \d+$/,
+      /^No-show · \d+$/,
+      /^Completed · \d+$/,
     ]);
     await mockedPage.keyboard.press("Escape");
 
@@ -53,7 +57,7 @@ test.describe("CF-6: Reservations page with filtering", () => {
     await mockedPage.goto("reservations");
 
     await statusFilter(mockedPage).click();
-    await mockedPage.getByRole("option", { name: "Confirmed", exact: true }).click();
+    await mockedPage.getByRole("option", { name: /^Confirmed · \d+$/ }).click();
 
     await expect(mockedPage).toHaveURL(/status=CONFIRMED/);
   });
@@ -141,8 +145,8 @@ test.describe("CF-6: Reservations page with filtering", () => {
     // options can also read "Alice Johnson" once it is open.
     await expect(mockedPage.getByRole("row").filter({ hasText: "Alice Johnson" })).toBeVisible();
     await expect(alert).toHaveCount(0);
-    await expect(mockedPage.getByRole("group", { name: "Total", exact: true })).toHaveText(
-      /^Total\s*44?$/
+    await expect(mockedPage.getByRole("group", { name: "Reservations", exact: true })).toHaveText(
+      /^Reservations\s*44?$/
     );
     await expect(mockedPage.getByRole("group", { name: /unavailable/ })).toHaveCount(0);
     await expect(
@@ -163,7 +167,7 @@ test.describe("Reservations on a phone (375px)", () => {
     await mockedPage.setViewportSize({ width: 375, height: 812 });
     await mockedPage.goto("reservations?status=COMPLETED");
 
-    await expect(statusFilter(mockedPage)).toHaveText("Completed");
+    await expect(statusFilter(mockedPage)).toHaveText(/^Completed · \d+$/);
     await expect(statusFilter(mockedPage)).toBeInViewport({ ratio: 1 });
   });
 
