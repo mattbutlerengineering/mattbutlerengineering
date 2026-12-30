@@ -78,4 +78,29 @@ export default [
       ],
     },
   },
+  {
+    // A field's single error message (id'd for aria-describedby, styled from a
+    // `styles.*Error*` class) is a fresh DOM insertion every time it appears, so
+    // role="alert" is the only thing that gets it announced — see Input,
+    // NumberInput, PinInput, Select, TextArea, Combobox (#4833/#4841/#4842) and
+    // Checkbox/RadioGroup/FileUpload/ImageUpload (#15230/#15231), four of which
+    // shipped without it before someone noticed. A multi-error list (e.g.
+    // Form's errorSummary, ProposalCard's formErrors) puts role="alert" on the
+    // wrapping live region instead, so this only targets elements carrying
+    // their own `id` — the aria-describedby target convention every singular
+    // field error above already follows.
+    files: ["src/components/**/*.tsx"],
+    ignores: ["**/*.test.tsx", "**/*.stories.tsx"],
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        {
+          selector:
+            "JSXOpeningElement:has(JSXAttribute[name.name='id']):has(JSXAttribute[name.name='className'] MemberExpression[property.name=/[Ee]rror/]):not(:has(JSXAttribute[name.name='role'][value.value='alert']))",
+          message:
+            'A field error element with an id (the aria-describedby target) and an "error" style class must also carry role="alert", or assistive tech never announces it (#15231).',
+        },
+      ],
+    },
+  },
 ];
