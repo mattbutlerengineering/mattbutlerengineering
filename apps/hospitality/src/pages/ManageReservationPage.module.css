@@ -1,6 +1,6 @@
 .page {
   min-block-size: 100vh;
-  padding: 2rem;
+  padding: var(--rialto-space-xl);
 }
 
 /* "Need help?" sits clear of the card above and the viewport edges */
