@@ -760,6 +760,7 @@ export function HostStandPage() {
             guestName: pendingArrival.reservation.guestName ?? t("hostStand.panel.unnamed"),
             partySize: pendingArrival.reservation.partySize,
           }}
+          reservation={pendingArrival.reservation}
           table={pendingArrival.table}
           isSeating={isSeating}
           isStale={isStale}
