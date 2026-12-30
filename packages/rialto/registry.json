@@ -688,6 +688,11 @@
           "name": "className",
           "type": "string | undefined",
           "required": false
+        },
+        {
+          "name": "style",
+          "type": "CSSProperties | undefined",
+          "required": false
         }
       ],
       "slots": [],
@@ -700,7 +705,7 @@
     },
     {
       "name": "AvatarGroup",
-      "description": "Displays a row of overlapping avatars with an overflow counter when the list exceeds `max`.\nAvatars are rendered in reverse DOM order so the first avatar visually overlaps the rest.",
+      "description": "Displays a row of overlapping avatars with an overflow counter when the list exceeds `max`.\nDOM order matches the visual left-to-right order; stacking uses z-index so the first avatar stays on top.",
       "importPath": "@mattbutlerengineering/rialto",
       "props": [
         {
@@ -731,6 +736,12 @@
           "name": "className",
           "type": "string | undefined",
           "required": false
+        },
+        {
+          "name": "aria-label",
+          "type": "string | undefined",
+          "required": false,
+          "description": "Accessible name for the group. Defaults to the member names."
         }
       ],
       "slots": []

@@ -83,6 +83,7 @@ export const frCA: RialtoMessages = {
   tagDuplicate: (label) => `${label} est déjà ajouté`,
   tagLimitReached: (max) => `Limite de ${max} étiquettes atteinte`,
   moreCount: (count) => `${count} de plus`,
+  avatarGroup: "Groupe d'avatars",
   digitOf: (index, length) => `Chiffre ${index} sur ${length}`,
   soldOut: "épuisé",
   selectAllRows: "Sélectionner toutes les lignes",
