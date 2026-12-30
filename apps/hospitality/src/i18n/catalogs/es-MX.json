@@ -7343,7 +7343,9 @@
       "coversSubsequent": "Comensales subsecuentes",
       "authorizationsAndFollowUp": "Autorizaciones y seguimiento",
       "authActive": "Activas",
+      "authConsumed": "Utilizadas",
       "authWithdrawn": "Retiradas",
+      "authExpired": "Vencidas",
       "notifPending": "Avisos pendientes",
       "notifSent": "Avisos enviados",
       "notifFailed": "Avisos fallidos"

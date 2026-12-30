@@ -7343,7 +7343,9 @@
       "coversSubsequent": "Couverts subséquents",
       "authorizationsAndFollowUp": "Autorisations et suivi",
       "authActive": "Actives",
+      "authConsumed": "Utilisées",
       "authWithdrawn": "Retirées",
+      "authExpired": "Expirées",
       "notifPending": "Avis en attente",
       "notifSent": "Avis envoyés",
       "notifFailed": "Avis échoués"

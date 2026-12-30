@@ -7182,7 +7182,9 @@
       "coversSubsequent": "Subsequent covers",
       "authorizationsAndFollowUp": "Authorizations & delivery follow-up",
       "authActive": "Active opt-ins",
+      "authConsumed": "Consumed",
       "authWithdrawn": "Withdrawn",
+      "authExpired": "Expired",
       "notifPending": "Notices pending",
       "notifSent": "Notices sent",
       "notifFailed": "Notices failed"
