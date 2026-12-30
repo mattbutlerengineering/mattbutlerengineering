@@ -65,6 +65,15 @@ export function createHoldDepositVoider(deps: HoldDepositVoiderDeps): HoldDeposi
       }
       return;
     }
+    if (deposit.status === "refunded" && deposit.stripePaymentIntentId) {
+      // refund() marks the row before Stripe answers, and puts it back if Stripe refuses. The caller
+      // may delete the hold next, which hides the row from that, so ask Stripe itself (#15308).
+      const intent = await deps.payments.retrievePaymentIntent?.(deposit.stripePaymentIntentId);
+      if (intent?.status === "requires_capture") {
+        await deps.payments.cancelPaymentIntent(deposit.stripePaymentIntentId, `${depositId}:void`);
+      }
+      return;
+    }
     if (deposit.status !== "pending") return;
 
     // Never authorised: cancel the intent so a late authorisation cannot land, then drop the row.

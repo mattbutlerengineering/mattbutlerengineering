@@ -385,9 +385,12 @@ async function bookHold(input: ConfirmHoldInput, hold: HoldRow): Promise<Confirm
           }
         }
 
-        // Delete the hold in the same transaction as the reservation insert.
+        // Delete the hold in the same transaction as the reservation insert. One that a refusal has
+        // ended meanwhile books nothing.
         try {
-          await tx.reservationHold.delete({ where: { id: holdId } });
+          await tx.reservationHold.delete({
+            where: { id: holdId, expiresAt: { gte: new Date() } },
+          });
         } catch (err: unknown) {
           if (isPrismaNotFound(err)) throw new HoldConsumedError();
           throw err;
