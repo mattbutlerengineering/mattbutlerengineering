@@ -14,6 +14,8 @@ vi.mock("../services/database.js", async () => {
       venue: { findUnique: vi.fn() },
       table: { findUnique: vi.fn() },
       guest: { findFirst: vi.fn() },
+      // Gone from the list by the time the host taps Seat.
+      waitlistEntry: { findFirst: vi.fn().mockResolvedValue(null) },
       reservation: {
         findUnique: vi.fn(),
         count: vi.fn(),
@@ -261,16 +263,24 @@ describe("POST /api/v1/reservations/walk-in", () => {
     precheckRefuses("PARTY_DOES_NOT_FIT", PARTY);
     expect(await walkIn()).toEqual({
       status: 422,
-      body: problem(422, "Unprocessable Entity", PARTY),
+      body: problem(422, "Unprocessable Entity", PARTY, { code: "party-does-not-fit" }),
     });
   });
 
   it.each([
-    ["CONFLICT", "overlap", "This table is not available for that long. Pick another table."],
-    ["PACING_EXCEEDED", "Pacing limit reached", "Pacing limit reached"],
-  ])("409 for a %s pre-check", async (code, message, detail) => {
+    [
+      "CONFLICT",
+      "overlap",
+      "This table is not available for that long. Pick another table.",
+      { code: "table-needed-sooner" },
+    ],
+    ["PACING_EXCEEDED", "Pacing limit reached", "Pacing limit reached", { code: "over-pacing" }],
+  ])("409 for a %s pre-check", async (code, message, detail, extra) => {
     precheckRefuses(code, message);
-    expect(await walkIn()).toEqual({ status: 409, body: problem(409, "Conflict", detail) });
+    expect(await walkIn()).toEqual({
+      status: 409,
+      body: problem(409, "Conflict", detail, extra),
+    });
   });
 
   it("409 when the slot is lost under the lock", async () => {
@@ -280,7 +290,8 @@ describe("POST /api/v1/reservations/walk-in", () => {
       body: problem(
         409,
         "Conflict",
-        "This table is not available for that long. Pick another table."
+        "This table is not available for that long. Pick another table.",
+        { code: "table-needed-sooner" }
       ),
     });
   });
@@ -325,18 +336,24 @@ describe("POST /api/v1/reservations", () => {
     precheckRefuses("PARTY_DOES_NOT_FIT", PARTY);
     expect(await create()).toEqual({
       status: 422,
-      body: problem(422, "Unprocessable Entity", PARTY),
+      body: problem(422, "Unprocessable Entity", PARTY, { code: "party-does-not-fit" }),
     });
   });
 
   it("409 for a conflicting pre-check", async () => {
     precheckRefuses("CONFLICT", "overlap");
-    expect(await create()).toEqual({ status: 409, body: problem(409, "Conflict", SLOT_CONFLICT) });
+    expect(await create()).toEqual({
+      status: 409,
+      body: problem(409, "Conflict", SLOT_CONFLICT, { code: "slot-taken" }),
+    });
   });
 
   it("409 when the slot is lost under the lock", async () => {
     slotRefuses({ code: "CONFLICT", message: "overlap" });
-    expect(await create()).toEqual({ status: 409, body: problem(409, "Conflict", SLOT_CONFLICT) });
+    expect(await create()).toEqual({
+      status: 409,
+      body: problem(409, "Conflict", SLOT_CONFLICT, { code: "slot-taken" }),
+    });
   });
 
   it("422 for a gate rejection", async () => {
@@ -376,7 +393,7 @@ describe("PATCH /api/v1/reservations/:id", () => {
     } as never);
     expect(await patch(move)).toEqual({
       status: 409,
-      body: problem(409, "Conflict", CHANGED_MEANWHILE),
+      body: problem(409, "Conflict", CHANGED_MEANWHILE, { code: "booking-changed" }),
     });
   });
 
@@ -392,7 +409,7 @@ describe("PATCH /api/v1/reservations/:id", () => {
     vi.mocked(loadTableFit).mockResolvedValue({ minCovers: 1, maxCovers: 4, capacity: 4 } as never);
     expect(await patch({ partySize: 9 })).toEqual({
       status: 422,
-      body: problem(422, "Unprocessable Entity", PARTY),
+      body: problem(422, "Unprocessable Entity", PARTY, { code: "party-does-not-fit" }),
     });
   });
 
@@ -400,7 +417,7 @@ describe("PATCH /api/v1/reservations/:id", () => {
     precheckRefuses("CONFLICT", "overlap");
     expect(await patch(move)).toEqual({
       status: 409,
-      body: problem(409, "Conflict", SLOT_CONFLICT),
+      body: problem(409, "Conflict", SLOT_CONFLICT, { code: "slot-taken" }),
     });
   });
 
@@ -408,7 +425,7 @@ describe("PATCH /api/v1/reservations/:id", () => {
     slotRefuses({ code: "CONFLICT", message: "overlap" });
     expect(await patch(move)).toEqual({
       status: 409,
-      body: problem(409, "Conflict", SLOT_CONFLICT),
+      body: problem(409, "Conflict", SLOT_CONFLICT, { code: "slot-taken" }),
     });
   });
 
@@ -416,7 +433,7 @@ describe("PATCH /api/v1/reservations/:id", () => {
     vi.mocked(bookSlot).mockResolvedValue({ ok: true, value: null } as never);
     expect(await patch(move)).toEqual({
       status: 409,
-      body: problem(409, "Conflict", CHANGED_MEANWHILE),
+      body: problem(409, "Conflict", CHANGED_MEANWHILE, { code: "booking-changed" }),
     });
   });
 
@@ -484,7 +501,7 @@ describe("POST /api/v1/holds", () => {
     precheckRefuses("PARTY_DOES_NOT_FIT", PARTY);
     expect(await create({ tableId: "table_1" })).toEqual({
       status: 422,
-      body: problem(422, "Unprocessable Entity", PARTY),
+      body: problem(422, "Unprocessable Entity", PARTY, { code: "party-does-not-fit" }),
     });
   });
 
@@ -623,11 +640,11 @@ describe("POST /public/v1/venues/:slug/holds/:holdId/confirm", () => {
     ["expired", 410, "Hold Expired", EXPIRED],
     ["conflict", 409, "Conflict", TAKEN],
     ["memberRequired", 403, "Member Link Required", MEMBER_REQUIRED],
-    ["memberCap", 422, "Early Booking Limit Reached", MEMBER_CAP],
+    ["memberCap", 422, "Early Booking Limit Reached", MEMBER_CAP, { code: "MEMBER_CAP_REACHED" }],
     ["memberSuspended", 403, "Early Booking Paused", MEMBER_SUSPENDED],
-  ] as const)("%s", async (name, status, title, detail) => {
+  ] as const)("%s", async (name, status, title, detail, extra: object = {}) => {
     CONFIRM_REFUSALS[name]();
-    expect(await confirm()).toEqual({ status, body: problem(status, title, detail) });
+    expect(await confirm()).toEqual({ status, body: problem(status, title, detail, extra) });
   });
 
   it("422 for a gate rejection", async () => {

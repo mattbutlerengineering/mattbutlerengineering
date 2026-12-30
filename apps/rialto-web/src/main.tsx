@@ -8,10 +8,10 @@ import {
   RialtoProvider,
   ToastProvider,
   ErrorBoundary,
-  unregisterStaleServiceWorkers,
   useTheme,
 } from "@mattbutlerengineering/rialto";
 
+import { unregisterStaleServiceWorkers } from "@mattbutlerengineering/rialto";
 import { initSentry, handleErrorBoundary } from "@mbe/sentry/react";
 import { ThemeContext } from "./ThemeContext";
 import { routeTree } from "./routes";
@@ -22,21 +22,18 @@ initSentry({
   environment: import.meta.env.MODE,
 });
 
-// Unregister stale service workers (e.g. from previous misconfigured builds)
-unregisterStaleServiceWorkers();
-
 /**
  * Uses createBrowserRouter (React Router v7 recommended API) instead of
  * BrowserRouter to ensure basename is correctly applied on deep links.
  */
-const router = createBrowserRouter(routeTree, { basename: "/rialto" });
+const createRouter = () => createBrowserRouter(routeTree, { basename: "/rialto" });
 
 /* ── Root component ───────────────────────────── */
 function ThemeBridge({ children }: { children: ReactNode }) {
   return <ThemeContext value={useTheme()}>{children}</ThemeContext>;
 }
 
-function Root() {
+function Root({ router }: { readonly router: ReturnType<typeof createRouter> }) {
   return (
     // RialtoProvider MUST wrap RouterProvider (outside it)
     <RialtoProvider persistTheme>
@@ -51,8 +48,23 @@ function Root() {
   );
 }
 
-createRoot(document.getElementById("root")!).render(
-  <StrictMode>
-    <Root />
-  </StrictMode>
-);
+export function mountApp(element: HTMLElement): () => void {
+  const router = createRouter();
+  const root = createRoot(element);
+  root.render(
+    <StrictMode>
+      <Root router={router} />
+    </StrictMode>
+  );
+  return () => {
+    root.unmount();
+    router.dispose();
+  };
+}
+
+// Inside the shell (ADR-084) the shell calls `mountApp`; a standalone page mounts itself.
+if (!window.__mbeHost) {
+  // Unregister stale service workers (e.g. from previous misconfigured builds)
+  unregisterStaleServiceWorkers();
+  mountApp(document.getElementById("root")!);
+}

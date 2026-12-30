@@ -145,7 +145,9 @@ export const WalkInBodySchema = z
       .number()
       .int()
       .min(1)
-      .describe("Expected duration in minutes (defaults to 90)")
+      .describe(
+        "Expected duration in minutes (defaults to the turn time of the service, else the venue's)"
+      )
       .optional(),
     occasion: OccasionSchema.describe("Occasion for the reservation").optional(),
     seatingPreference: SeatingPreferenceSchema.describe("Guest seating preference").optional(),
@@ -774,6 +776,11 @@ export const PublicDepositBodySchema = z.object({
   guestEmail: z.email().max(GUEST_EMAIL_MAX_LENGTH).optional(),
   guestName: z.string().max(GUEST_NAME_MAX_LENGTH).optional(),
   guestPhone: z.string().max(GUEST_PHONE_MAX_LENGTH).optional(),
+  /**
+   * The table upgrade fee the page told the guest is charged when they dine (#14805). Without it the
+   * whole deposit is released, since an older page promises that.
+   */
+  shownUpgradeFeeCents: z.number().int().min(0).optional(),
 });
 
 /**

@@ -1,4 +1,4 @@
-import type { RecoveryCase, UpdateRecoveryCaseBody } from "@mbe/types";
+import type { GuestNote, RecoveryCase, UpdateRecoveryCaseBody } from "@mbe/types";
 import { createMutationHook } from "./create-mutation-hook.js";
 import { createQueryHook } from "./create-query-hook.js";
 
@@ -12,6 +12,16 @@ export const useRecoveryCases = createQueryHook<RecoveryCase[], UseRecoveryCases
   fetcher: async (params, api) => {
     if (!params) return [];
     return api.recoveryCases.list(params.venueId);
+  },
+  getEnabled: (params) => Boolean(params?.venueId),
+});
+
+/** What guests who rated their visit 4 or 5 wrote in the last 30 days, newest first. */
+export const useGuestNotes = createQueryHook<GuestNote[], UseRecoveryCasesParams>({
+  key: "guest-notes",
+  fetcher: async (params, api) => {
+    if (!params) return [];
+    return api.recoveryCases.listGuestNotes(params.venueId);
   },
   getEnabled: (params) => Boolean(params?.venueId),
 });

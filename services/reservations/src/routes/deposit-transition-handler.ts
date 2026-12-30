@@ -1,3 +1,4 @@
+import type { FastifyRequest } from "fastify";
 import { createProblemDetails, type depositEndpoints, type EndpointRouteGeneric } from "@mbe/types";
 import {
   DepositAlreadyCapturedError,
@@ -7,6 +8,8 @@ import {
 } from "../services/deposit.js";
 import { depositToWire } from "./deposit-wire.js";
 import { venueScoped } from "./venue-scope.js";
+import { staffActor, type ReservationEventActor } from "../services/reservation-events.js";
+import type { StaffRefusalCode } from "../services/booking-refusal.js";
 import type { Deposit } from "../generated/prisma/index.js";
 
 /**
@@ -38,7 +41,11 @@ export type DepositTransitionRoute = EndpointRouteGeneric<typeof depositEndpoint
 
 export function depositTransitionHandler(
   deposits: DepositService,
-  transition: (id: string) => Promise<Deposit>
+  transition: (
+    id: string,
+    actor: ReservationEventActor,
+    request: FastifyRequest
+  ) => Promise<Deposit>
 ) {
   return venueScoped<DepositTransitionRoute, Deposit>(
     {
@@ -55,8 +62,17 @@ export function depositTransitionHandler(
     },
     async (request, reply) => {
       try {
-        return { data: depositToWire(await transition(request.params.id)) };
+        const actor = staffActor(request.user?.id, request.actedVia);
+        return {
+          data: depositToWire(await transition(request.params.id, actor, request)),
+        };
       } catch (err) {
+        const refuse = (status: 409 | 422, title: string, code: StaffRefusalCode, error: Error) =>
+          reply
+            .code(status)
+            .send(
+              createProblemDetails(status, title, error.message, undefined, undefined, { code })
+            );
         if (err instanceof DepositTransitionError) {
           // A repeat capture/refund/forfeit on a deposit already in that
           // terminal state is a conflict with its current state, not an
@@ -65,18 +81,15 @@ export function depositTransitionHandler(
           // `from === to` can only mean "already there" — never a genuinely
           // invalid cross-state transition, which keeps the generic 422
           // below for everything else.
-          if (err.from === err.to) {
-            return reply.code(409).send(createProblemDetails(409, "Conflict", err.message));
-          }
-          return reply
-            .code(422)
-            .send(createProblemDetails(422, "Unprocessable Entity", err.message));
+          return err.from === err.to
+            ? refuse(409, "Conflict", "deposit-already-done", err)
+            : refuse(422, "Unprocessable Entity", "deposit-not-possible", err);
         }
-        if (
-          err instanceof DepositConcurrentUpdateError ||
-          err instanceof DepositAlreadyCapturedError
-        ) {
-          return reply.code(409).send(createProblemDetails(409, "Conflict", err.message));
+        if (err instanceof DepositConcurrentUpdateError) {
+          return refuse(409, "Conflict", "deposit-changed", err);
+        }
+        if (err instanceof DepositAlreadyCapturedError) {
+          return refuse(409, "Conflict", "deposit-already-charged", err);
         }
         throw err;
       }

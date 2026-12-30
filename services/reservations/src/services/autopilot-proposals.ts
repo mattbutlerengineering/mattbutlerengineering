@@ -1,4 +1,5 @@
 import type { AutopilotMove, AutopilotProposals } from "@mbe/types";
+import { departuresOf } from "./departed-parties.js";
 import { buildLiveSnapshot } from "../autopilot/live-snapshot.js";
 import { proposeMoves, type Proposal } from "../autopilot/proposal-engine.js";
 import { bookableTableWhere } from "./bookable-tables.js";
@@ -81,16 +82,24 @@ async function getProposals(params: GetProposalsParams): Promise<AutopilotPropos
     venueId,
     reservations.map((r) => r.id)
   );
+  const live = reservations.map((r) => ({
+    ...r,
+    ...(r.combination?.members.length
+      ? { occupiedTableIds: r.combination.members.map((m) => m.tableId) }
+      : {}),
+  }));
+  const departures = await departuresOf(
+    prisma,
+    venueId,
+    now,
+    live.filter((r) => r.status === "CONFIRMED"),
+    tables
+  );
   const snapshot = buildLiveSnapshot({
     now,
     // The engine never proposes an inactive table; one staff paused is the same to it (#14412).
     tables: tables.map((t) => (paused.has(t.id) ? { ...t, isActive: false } : t)),
-    reservations: reservations.map((r) => ({
-      ...r,
-      ...(r.combination?.members.length
-        ? { occupiedTableIds: r.combination.members.map((m) => m.tableId) }
-        : {}),
-    })),
+    reservations: live.map((r) => ({ ...r, hasLeft: departures.get(r)?.kept.length === 0 })),
     waitlist,
     arrivedReservationIds: arrived,
   });

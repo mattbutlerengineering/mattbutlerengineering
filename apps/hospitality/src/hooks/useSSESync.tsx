@@ -111,6 +111,18 @@ const NOTICE_WHEN: Intl.DateTimeFormatOptions = {
   minute: "2-digit",
 };
 
+/* ── Table-status snapshot retry ─────────────────────────────────── */
+
+const SNAPSHOT_RETRY_MS = 5_000;
+const SNAPSHOT_RETRY_MAX_MS = 60_000;
+
+/** A refusal (4xx) stays a refusal; "too many requests" does not. Read by shape, as QueryProvider does. */
+function isRefusal(error: unknown): boolean {
+  const status =
+    error instanceof Error && "statusCode" in error ? Number(error.statusCode) : undefined;
+  return status !== undefined && status >= 400 && status < 500 && status !== 429;
+}
+
 /* ── Reconnect refetch ───────────────────────────────────────────── */
 
 // Every query key some event invalidates. Read from the catalog, not from
@@ -319,11 +331,13 @@ export function useSSESync(): { reconnect: () => void } {
         case "hold:confirmed":
         case "table:updated":
         case "floor-plan:created":
+        case "floor-plan:changed":
         case "guest:lapsing":
         case "table-status:changed":
         case "reservation:guest-signal":
         case "presence:changed":
         case "waitlist:changed":
+        case "availability:changed":
           break;
         default: {
           // A catalog name with no case above is a type error here.
@@ -430,11 +444,12 @@ export interface UseSSEEventFeedOptions {
   ignore?: readonly ReservationEventType[];
 }
 
-/** Subscribe to the live SSE event feed from context. */
+/** Subscribe to the live SSE event feed from context: the selected venue's events only. */
 export function useSSEEventFeed(options: UseSSEEventFeedOptions = {}): readonly ReservationEvent[] {
   const { maxItems = 5, ignore } = options;
   const ignoreKey = ignore?.join(",") ?? "";
   const { feedListeners } = useSSESyncContext();
+  const { selectedVenueId } = useVenue();
   const [events, setEvents] = useState<readonly ReservationEvent[]>([]);
 
   useEffect(() => {
@@ -449,7 +464,11 @@ export function useSSEEventFeed(options: UseSSEEventFeedOptions = {}): readonly 
     };
   }, [feedListeners, maxItems, ignoreKey]);
 
-  return events;
+  // The page stays mounted across a venue switch, so the list may still hold the last venue's.
+  return useMemo(
+    () => events.filter((event) => event.venueId === (selectedVenueId ?? "")),
+    [events, selectedVenueId]
+  );
 }
 
 /**
@@ -567,50 +586,61 @@ export function useTableStatuses(): UseTableStatusesResult {
     if (!isConnected || !selectedVenueId) return;
     let cancelled = false;
     const venueId = selectedVenueId;
-    const pendingDuringFetch = new Map<string, TableDisplayStatus>();
-    pendingDuringFetchRef.current = pendingDuringFetch;
+    let retryTimer: ReturnType<typeof setTimeout> | undefined;
 
-    const clearIfCurrent = () => {
-      if (pendingDuringFetchRef.current === pendingDuringFetch) {
-        pendingDuringFetchRef.current = null;
-      }
+    const loadSnapshot = (attempt: number) => {
+      const pendingDuringFetch = new Map<string, TableDisplayStatus>();
+      pendingDuringFetchRef.current = pendingDuringFetch;
+
+      api.tables
+        .getStatuses(venueId)
+        .then((deltas) => {
+          if (cancelled) return;
+          const next = new Map(deltas.map((delta) => [delta.tableId, delta.status]));
+          for (const [tableId, status] of pendingDuringFetch) {
+            next.set(tableId, status);
+          }
+          setStatuses(next);
+          setSyncedEpoch(connectionEpoch);
+          setCachedFallback(undefined);
+          // Best-effort write-through — a cache failure (e.g. IndexedDB
+          // unavailable) must never block rendering the freshly-fetched data.
+          void setCachedFloorPlanSnapshot(venueId, deltas).catch(() => undefined);
+        })
+        .catch((error: unknown) => {
+          // Already reported to Sentry via useApiClient's onError. Leave the
+          // prior statuses and isStale untouched, and ask again while the
+          // stream stays up: it may not drop for half an hour (#14880).
+          // Best-effort fall back to the last cached snapshot for this venue so the canvas
+          // doesn't render blank on a failed initial fetch; `effectiveStatuses`
+          // below is what keeps this from leaking across a venue switch.
+          if (cancelled) return;
+          if (!isRefusal(error)) {
+            retryTimer = setTimeout(
+              () => loadSnapshot(attempt + 1),
+              Math.min(SNAPSHOT_RETRY_MS * 2 ** attempt, SNAPSHOT_RETRY_MAX_MS)
+            );
+          }
+          getCachedFloorPlanSnapshot(venueId)
+            .then((cached) => {
+              if (cancelled) return;
+              setCachedFallback(cached !== null ? { venueId, snapshot: cached } : undefined);
+            })
+            .catch(() => undefined);
+        })
+        .finally(() => {
+          if (pendingDuringFetchRef.current === pendingDuringFetch) {
+            pendingDuringFetchRef.current = null;
+          }
+        });
     };
 
-    api.tables
-      .getStatuses(venueId)
-      .then((deltas) => {
-        if (cancelled) return;
-        const next = new Map(deltas.map((delta) => [delta.tableId, delta.status]));
-        for (const [tableId, status] of pendingDuringFetch) {
-          next.set(tableId, status);
-        }
-        setStatuses(next);
-        setSyncedEpoch(connectionEpoch);
-        setCachedFallback(undefined);
-        // Best-effort write-through — a cache failure (e.g. IndexedDB
-        // unavailable) must never block rendering the freshly-fetched data.
-        void setCachedFloorPlanSnapshot(venueId, deltas).catch(() => undefined);
-      })
-      .catch(() => {
-        // Already reported to Sentry via useApiClient's onError. Leave the
-        // prior statuses and isStale untouched — retrying on the next
-        // reconnect cycle beats showing a false all-clear. Best-effort fall
-        // back to the last cached snapshot for this venue so the canvas
-        // doesn't render blank on a failed initial fetch; `effectiveStatuses`
-        // below is what keeps this from leaking across a venue switch.
-        if (cancelled) return;
-        getCachedFloorPlanSnapshot(venueId)
-          .then((cached) => {
-            if (cancelled) return;
-            setCachedFallback(cached !== null ? { venueId, snapshot: cached } : undefined);
-          })
-          .catch(() => undefined);
-      })
-      .finally(clearIfCurrent);
+    loadSnapshot(0);
 
     return () => {
       cancelled = true;
-      clearIfCurrent();
+      clearTimeout(retryTimer);
+      pendingDuringFetchRef.current = null;
     };
   }, [isConnected, connectionEpoch, selectedVenueId, api]);
 

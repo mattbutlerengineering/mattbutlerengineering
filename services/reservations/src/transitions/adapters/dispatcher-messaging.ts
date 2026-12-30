@@ -85,6 +85,7 @@ export function createDispatcherMessaging(deps: DispatcherMessagingDeps): Messag
           venueName: venue.name,
           venueTimezone: venue.ianaTimezone,
           venueAddress: venueAddressLine(venue.settings),
+          venueSlug: venue.slug,
           manageToken,
           updatedAt: reservation.updatedAt,
           originHost: reservation.originHost ?? null,

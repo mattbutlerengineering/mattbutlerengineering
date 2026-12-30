@@ -1,9 +1,17 @@
-import type { TableStatus, VenueSettings } from "@mbe/types";
-import { estimateDuration, filterSuitableTables, type TableFilter } from "./slot-rules.js";
+import { estimateDurationForService } from "@mbe/availability";
+import type { DurationRule, TableStatus, VenueSettings } from "@mbe/types";
+import {
+  DEFAULT_WALK_IN_MINUTES,
+  estimateDuration,
+  filterSuitableTables,
+  type TableFilter,
+} from "./slot-rules.js";
 
 const MS_PER_MINUTE = 60_000;
 /** Default busser / overstay floor (minutes) for DIRTY or overstaying OCCUPIED tables. */
 const DIRTY_TURN_FLOOR_MS = 10 * MS_PER_MINUTE;
+/** How long after its booking ends a party still at the table counts as overstaying. */
+export const OVERSTAY_LOOKBACK_MS = 4 * 60 * MS_PER_MINUTE;
 /** Staff bookings default to PENDING; COMPLETED/CANCELLED/NO_SHOW free the table. */
 const OCCUPYING_STATUSES: ReadonlySet<string> = new Set(["PENDING", "CONFIRMED"]);
 
@@ -54,6 +62,8 @@ export interface EstimateQueueInput {
   blockedTableIds?: ReadonlySet<string>;
   queue: readonly EstimateQueueParty[];
   settings?: VenueSettings | null;
+  /** The running service's own turn times, which come before the venue's (#14819). */
+  durationRules?: readonly DurationRule[];
   /** Clean turn-time buffer (minutes) between seatings. Defaults to 0 for tight parity with turnover estimates. */
   turnBufferMinutes?: number;
 }
@@ -114,7 +124,7 @@ function tableEarliestFreeMs(
     } else {
       // Unlinked walk-in or overstaying party past scheduled endTime.
       const hadEnded = intervals.some(
-        (iv) => iv.endMs <= nowMs && iv.endMs > nowMs - 4 * 60 * MS_PER_MINUTE
+        (iv) => iv.endMs <= nowMs && iv.endMs > nowMs - OVERSTAY_LOOKBACK_MS
       );
       const floorMs = hadEnded ? DIRTY_TURN_FLOOR_MS : Math.round(defaultDurationMs * 0.5);
       freeAt = Math.max(freeAt, nowMs + floorMs);
@@ -178,8 +188,11 @@ export function estimateWaitlistQueue(input: EstimateQueueInput): Map<string, nu
     blockedTableIds,
     queue,
     settings,
+    durationRules,
     turnBufferMinutes = 0,
   } = input;
+  const stayMs = (size: number) =>
+    estimateDurationForService(size, settings, { durationRules }) * MS_PER_MINUTE;
   const nowMs = now.getTime();
   const bufferMs = Math.max(0, turnBufferMinutes) * MS_PER_MINUTE;
   const results = new Map<string, number | null>();
@@ -190,7 +203,7 @@ export function estimateWaitlistQueue(input: EstimateQueueInput): Map<string, nu
     .filter((t) => t.isActive && !blockedTableIds?.has(t.id))
     .map((table) => {
       const own = activeIntervalsForTable(table.id, nowMs, reservations, holds);
-      const defaultDurationMs = estimateDuration(table.capacity, settings) * MS_PER_MINUTE;
+      const defaultDurationMs = stayMs(table.capacity);
       const availableAtMs = tableEarliestFreeMs(table, nowMs, defaultDurationMs, own);
       const future = own
         .filter((iv) => iv.endMs + bufferMs > availableAtMs)
@@ -211,7 +224,9 @@ export function estimateWaitlistQueue(input: EstimateQueueInput): Map<string, nu
       continue;
     }
 
-    const durationMs = estimateDuration(party.partySize, settings) * MS_PER_MINUTE;
+    const durationMs = stayMs(party.partySize);
+    // As when they are seated: a longer stay alone does not keep them from a table.
+    const neededMs = Math.min(durationMs, DEFAULT_WALK_IN_MINUTES * MS_PER_MINUTE);
     let bestTable: (typeof simTables)[number] | null = null;
     let bestStartMs = Infinity;
     let bestWaste = Infinity;
@@ -221,7 +236,7 @@ export function estimateWaitlistQueue(input: EstimateQueueInput): Map<string, nu
       let candidateStart = st.availableAtMs;
       for (const block of st.future) {
         if (block.endMs <= candidateStart) continue;
-        if (block.startMs >= candidateStart + durationMs + bufferMs) break;
+        if (block.startMs >= candidateStart + neededMs + bufferMs) break;
         candidateStart = block.endMs;
       }
       const waste = st.table.capacity - party.partySize;

@@ -322,6 +322,32 @@ describe("TimeUpgradeCard (#13120)", () => {
     expect(checkbox.checked).toBe(false);
   });
 
+  it("names the time just asked for, not the one of the withdrawn request (#14860)", async () => {
+    mockApi.createManagedTimeUpgrade.mockResolvedValueOnce(ACTIVE_AUTH);
+
+    renderWithLocale({
+      token: "tok-1",
+      reservation: BASE_RESERVATION,
+      ianaTimezone: "America/New_York",
+      // As loaded before asking again; the refresh after it has not brought anything newer.
+      summary: {
+        ...ACTIVE_SUMMARY,
+        status: "withdrawn",
+        targetStartTime: "2026-07-10T22:00:00.000Z",
+        targetLocalTime: "18:00",
+      },
+      eligibility: ELIGIBLE,
+      preferredTime: "18:30",
+      now: BASE_NOW,
+    });
+    fireEvent.click(screen.getByRole("checkbox"));
+    fireEvent.click(screen.getByRole("button", { name: "Save time-upgrade request" }));
+
+    expect(await screen.findByRole("button", { name: "Withdraw request" })).toBeInTheDocument();
+    expect(screen.getAllByText(/6:30 PM/).length).toBeGreaterThan(1);
+    expect(screen.queryByText(/6:00 PM/)).toBeNull();
+  });
+
   it("renders expired state with NO withdraw button and NO enroll form", () => {
     renderWithLocale({
       token: "tok-1",
@@ -375,6 +401,20 @@ describe("TimeUpgradeCard (#13120)", () => {
       });
 
       expect(screen.queryByTestId("manage-time-upgrade-notice")).toBeNull();
+    });
+
+    it("offers an earlier time again when the upgrade no longer describes the booking (#14933)", () => {
+      renderWithLocale({
+        token: "tok-1",
+        reservation: moved,
+        ianaTimezone: "America/New_York",
+        summary: { ...ACTIVE_SUMMARY, status: "moved" },
+        eligibility: { ...ELIGIBLE, cutoffAt: "2026-07-10T20:00:00.000Z" },
+        now: BASE_NOW,
+      });
+
+      expect(screen.queryByTestId("manage-time-upgrade-notice")).toBeNull();
+      expect(screen.getByRole("checkbox")).not.toBeChecked();
     });
 
     it("drops an opt-in made earlier in the same visit", async () => {

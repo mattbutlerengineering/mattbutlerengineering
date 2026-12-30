@@ -8,6 +8,7 @@ vi.mock("./database.js", async () => {
       reservation: { findMany: vi.fn() },
       waitlistEntry: { findMany: vi.fn() },
       reservationEvent: { findMany: vi.fn() },
+      tableEvent: { findMany: vi.fn(async () => []) },
     },
   });
 });

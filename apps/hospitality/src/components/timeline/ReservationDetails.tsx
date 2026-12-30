@@ -15,8 +15,11 @@ import {
   useSeatGuest,
   type SeatFlights,
 } from "./seat-guest.js";
-import { canSeat } from "../../utils/seating.js";
+import { canMarkNoShow, canSeat } from "../../utils/seating.js";
 import { StaffDepositSection } from "./StaffDepositSection.js";
+import { BookingWishes } from "./BookingWishes.js";
+import { CancellationDetails } from "./CancellationDetails.js";
+import { OverrideDetails } from "./OverrideDetails.js";
 import { SpecialRequestsTicket } from "./SpecialRequestsTicket.js";
 import { TimeUpgradeHistorySection } from "./TimeUpgradeHistorySection.js";
 import styles from "./ReservationDetails.module.css";
@@ -83,7 +86,7 @@ export function ReservationDetails({
   const preferredSectionName = reservation.preferredSectionId
     ? sectionNames?.get(reservation.preferredSectionId)
     : undefined;
-  const caption = occupiedCaption(reservation, table, now, t);
+  const caption = occupiedCaption(reservation, table, now, t, seated);
   const { seating, failure, seatRef, seat } = useSeatGuest(reservation.id, onSeat, seatFlights);
   const {
     data: deposit,
@@ -197,11 +200,18 @@ export function ReservationDetails({
         )}
       </div>
 
+      <CancellationDetails reservation={reservation} />
+
+      <OverrideDetails reason={reservation.overrideReason} />
+
+      <BookingWishes reservation={reservation} />
+
       <SpecialRequestsTicket notes={reservation.notes} />
 
       <TimeUpgradeHistorySection venueId={reservation.venueId} reservationId={reservation.id} />
 
       <StaffDepositSection
+        key={reservation.id}
         reservationId={reservation.id}
         existingDeposit={deposit ?? null}
         isLoading={depositLoading}
@@ -248,7 +258,7 @@ export function ReservationDetails({
             {t("timeline.details.cancel")}
           </Button>
         )}
-        {reservation.status === "CONFIRMED" && (
+        {canMarkNoShow(reservation) && (
           <Button
             variant="ghost"
             onClick={(event) => onMarkNoShow(event.currentTarget)}

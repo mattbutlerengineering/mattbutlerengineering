@@ -62,10 +62,10 @@ export function EventRequestForm({
   date,
   today,
 }: EventRequestFormProps) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
-  const [partySizeInput, setPartySizeInput] = useState(String(partySize));
+  const [partySizeDraft, setPartySizeDraft] = useState<string | null>(null);
   const [phone, setPhone] = useState("");
   const [dateInput, setDateInput] = useState<string | null>(null);
   const [startTime, setStartTime] = useState("");
@@ -86,6 +86,8 @@ export function EventRequestForm({
   const submittingRef = useRef(false);
 
   const requestedDate = dateInput ?? date ?? "";
+  // Follows the selector's size until the guest types their own here.
+  const partySizeInput = partySizeDraft ?? String(partySize);
   const minPartySize = maxPartySize + 1;
   const enteredPartySize = /^\d+$/.test(partySizeInput.trim()) ? Number(partySizeInput) : NaN;
 
@@ -153,6 +155,7 @@ export function EventRequestForm({
           ? { budgetBand: budgetBand as (typeof EVENT_REQUEST_BUDGET_BANDS)[number] }
           : {}),
         ...(notes.trim() ? { notes: notes.trim() } : {}),
+        locale: i18n.language,
       };
       submittingRef.current = true;
       setPhase("sending");
@@ -214,6 +217,7 @@ export function EventRequestForm({
       api,
       venueSlug,
       t,
+      i18n.language,
     ]
   );
 
@@ -284,7 +288,7 @@ export function EventRequestForm({
               error={Boolean(fieldErrors.partySize)}
               hint={fieldErrors.partySize}
               value={partySizeInput}
-              onChange={(e) => setPartySizeInput(e.target.value)}
+              onChange={(e) => setPartySizeDraft(e.target.value)}
             />
             <Input
               label={t("bookingWidget.eventRequest.phone")}

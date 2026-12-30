@@ -44,16 +44,14 @@ interface AuthorizedGroupVenue {
   currencyCode: string;
 }
 
-/** Covers of the parties sat earlier than that, which the table history names (#14427). */
-async function coversSeatedEarly(venueId: string, serviceDate: Date, now: Date): Promise<number> {
+/**
+ * Covers of the parties sitting now, as the Timeline and Host Stand mean it (apps/hospitality
+ * utils/seated.ts): whoever the table history names at a table, however early (#14427) or late
+ * (#14828). Where it names nobody, the booking whose time it is.
+ */
+async function seatedCoversNow(venueId: string, serviceDate: Date, now: Date): Promise<number> {
   const rows = await prisma.reservation.findMany({
-    where: {
-      venueId,
-      date: serviceDate,
-      status: "CONFIRMED",
-      table: { status: "OCCUPIED" },
-      startTime: { gt: new Date(now.getTime() + SEATED_EARLY_WINDOW_MS) },
-    },
+    where: { venueId, date: serviceDate, status: "CONFIRMED", table: { status: "OCCUPIED" } },
     select: {
       id: true,
       tableId: true,
@@ -68,9 +66,16 @@ async function coversSeatedEarly(venueId: string, serviceDate: Date, now: Date):
     occupiedTableIds: combination?.members.map((m) => m.tableId) ?? [],
   }));
   const sittings = await sittingsOf(prisma, venueId, now, bookings);
-  return [...sittings]
-    .filter(([, { seated }]) => seated.length > 0)
-    .reduce((covers, [{ partySize }]) => covers + partySize, 0);
+  const taken = new Set([...sittings.values()].flatMap(({ seated }) => seated));
+  const isDue = (b: (typeof bookings)[number]) =>
+    b.startTime.getTime() <= now.getTime() + SEATED_EARLY_WINDOW_MS && b.endTime >= now;
+  return bookings
+    .filter((b) =>
+      sittings.get(b)?.seated.length
+        ? true
+        : isDue(b) && ![b.tableId, ...b.occupiedTableIds].some((id) => taken.has(id))
+    )
+    .reduce((covers, { partySize }) => covers + partySize, 0);
 }
 
 /**
@@ -100,62 +105,49 @@ async function aggregateVenueTonight(
   const listBegan = await serviceDayStart(venue.id, now);
   const serviceDateUtc = new Date(`${serviceDate}T00:00:00.000Z`);
 
-  const [reservationGroups, seatedAgg, waitlistAgg, openDepositAgg, lostDemandAgg] =
-    await Promise.all([
-      prisma.reservation.groupBy({
-        by: ["status"],
-        where: {
-          venueId: venue.id,
-          date: serviceDateUtc,
-          status: { in: ["PENDING", "CONFIRMED", "COMPLETED"] },
-        },
-        _sum: { partySize: true },
-      }),
-      prisma.reservation.aggregate({
-        where: {
-          venueId: venue.id,
-          date: serviceDateUtc,
-          // Seated as the Timeline and Host Stand mean it (apps/hospitality utils/seated.ts).
-          status: "CONFIRMED",
-          table: { status: "OCCUPIED" },
-          startTime: { lte: new Date(now.getTime() + SEATED_EARLY_WINDOW_MS) },
-          endTime: { gte: now },
-        },
-        _sum: { partySize: true },
-      }),
-      prisma.waitlistEntry.aggregate({
-        where: {
-          venueId: venue.id,
-          status: { in: ["waiting", "notified"] },
-          createdAt: { gte: listBegan },
-        },
-        _count: true,
-      }),
-      prisma.deposit.aggregate({
-        where: {
-          // A deposit never paid stays `pending` after its booking is gone (#14378).
-          OR: [
-            { status: "held" },
-            { status: "pending", reservation: { status: { in: ["PENDING", "CONFIRMED"] } } },
-          ],
-          reservation: {
-            venueId: venue.id,
-            date: serviceDateUtc,
-          },
-        },
-        _count: true,
-        _sum: { amountCents: true },
-      }),
-      prisma.noSlotSearch.aggregate({
-        where: {
+  const [reservationGroups, waitlistAgg, openDepositAgg, lostDemandAgg] = await Promise.all([
+    prisma.reservation.groupBy({
+      by: ["status"],
+      where: {
+        venueId: venue.id,
+        date: serviceDateUtc,
+        status: { in: ["PENDING", "CONFIRMED", "COMPLETED"] },
+      },
+      _sum: { partySize: true },
+    }),
+    prisma.waitlistEntry.aggregate({
+      where: {
+        venueId: venue.id,
+        status: { in: ["waiting", "notified"] },
+        createdAt: { gte: listBegan },
+      },
+      _count: true,
+    }),
+    prisma.deposit.aggregate({
+      where: {
+        // A deposit never paid stays `pending` after its booking is gone (#14378).
+        OR: [
+          { status: "held" },
+          { status: "pending", reservation: { status: { in: ["PENDING", "CONFIRMED"] } } },
+        ],
+        reservation: {
           venueId: venue.id,
           date: serviceDateUtc,
         },
-        _sum: { searches: true },
-      }),
-    ]);
+      },
+      _count: true,
+      _sum: { amountCents: true },
+    }),
+    prisma.noSlotSearch.aggregate({
+      where: {
+        venueId: venue.id,
+        date: serviceDateUtc,
+      },
+      _sum: { searches: true },
+    }),
+  ]);
 
-  const earlyCovers = await coversSeatedEarly(venue.id, serviceDateUtc, now);
+  const seatedCovers = await seatedCoversNow(venue.id, serviceDateUtc, now);
 
   let bookedCovers = 0;
   let completedCovers = 0;
@@ -177,7 +169,7 @@ async function aggregateVenueTonight(
     currencyCode: venue.currencyCode,
     serviceDate,
     bookedCovers,
-    seatedCovers: (seatedAgg._sum?.partySize ?? 0) + earlyCovers,
+    seatedCovers,
     completedCovers,
     activeWaitlistCount: waitlistAgg._count ?? 0,
     maxEstimatedWaitMinutes,

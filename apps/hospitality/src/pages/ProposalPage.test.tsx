@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { QueryClient, QueryClientProvider, focusManager } from "@tanstack/react-query";
 import { ProposalPage } from "./ProposalPage.js";
 
 const mockConfirmPayment = vi.fn();
@@ -67,7 +67,10 @@ const proposal = {
 };
 
 function renderPage() {
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  // The app's own defaults turn focus rereads off (QueryProvider).
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false } },
+  });
   return render(
     <QueryClientProvider client={queryClient}>
       <ProposalPage />
@@ -104,6 +107,35 @@ describe("ProposalPage", () => {
     const canvas = screen.getByTestId("canvas");
     expect(canvas.getAttribute("data-readonly")).toBe("true");
     expect(canvas.textContent).toBe("T1,T2");
+  });
+
+  it("shows where the venue is, with directions, before and after the client accepts (#15172)", async () => {
+    const venue = {
+      ...proposal.venue,
+      address: {
+        line1: "120 Dock Street",
+        city: "Brooklyn",
+        region: "NY",
+        postalCode: "11201",
+        country: "US",
+      },
+    };
+    for (const status of ["SENT", "ACCEPTED"]) {
+      mockFetch.mockResolvedValue(json(200, { data: { ...proposal, venue, status } }));
+      const { unmount } = renderPage();
+      expect(await screen.findByText(/120 Dock Street, Brooklyn/)).toBeInTheDocument();
+      expect(
+        screen.getByRole("link", { name: /directions to The Oak Table/i }).getAttribute("href")
+      ).toContain("120+Dock+Street");
+      unmount();
+    }
+  });
+
+  it("offers no directions when the venue has saved no address (#15172)", async () => {
+    mockFetch.mockResolvedValue(json(200, { data: proposal }));
+    renderPage();
+    expect(await screen.findByTestId("proposal-card")).toHaveTextContent("The Oak Table");
+    expect(screen.queryByRole("link", { name: /directions/i })).not.toBeInTheDocument();
   });
 
   it("accepts with a POST to the accept route and reloads the proposal", async () => {
@@ -191,6 +223,87 @@ describe("ProposalPage", () => {
 
     await screen.findByText(/this proposal was declined/i);
     expect(screen.queryByRole("button", { name: /accept/i })).toBeNull();
+  });
+
+  it("rereads on return, and drops the terms once their link is replaced", async () => {
+    const comeBack = async () => {
+      await act(async () => focusManager.setFocused(false));
+      await act(async () => focusManager.setFocused(true));
+    };
+    mockFetch.mockImplementation(async () => json(200, { data: proposal }));
+    renderPage();
+    expect(await screen.findByText("$90.00")).toBeDefined();
+    try {
+      mockFetch.mockImplementation(async () =>
+        json(200, { data: { ...proposal, pricePerHeadCents: 9500 } })
+      );
+      await comeBack();
+      expect(await screen.findByText("$95.00")).toBeDefined();
+
+      mockFetch.mockImplementation(async () => json(404, { title: "Not Found", status: 404 }));
+      await comeBack();
+      expect(await screen.findByText("Proposal not found")).toBeDefined();
+      expect(screen.queryByText("$95.00")).toBeNull();
+      expect(screen.queryByRole("button", { name: /accept/i })).toBeNull();
+      const reads = mockFetch.mock.calls.length;
+      await comeBack();
+      expect(mockFetch).toHaveBeenCalledTimes(reads);
+    } finally {
+      cleanup();
+      focusManager.setFocused(undefined);
+    }
+  });
+
+  it.each([/^accept/i, /decline/i])(
+    "shows that a replaced link is over when the guest answers it (%s)",
+    async (answer) => {
+      mockFetch.mockImplementation(async () => json(200, { data: proposal }));
+      renderPage();
+      const button = await screen.findByRole("button", { name: answer });
+      mockFetch.mockImplementation(async () => json(404, { title: "Not Found", status: 404 }));
+      fireEvent.click(button);
+      const confirm = screen.queryByRole("button", { name: "Decline proposal" });
+      if (confirm) fireEvent.click(confirm);
+      expect(await screen.findByText("Proposal not found")).toBeDefined();
+      expect(screen.queryByText("$90.00")).toBeNull();
+    }
+  );
+
+  it("keeps the deposit form through a reread while the guest is paying", async () => {
+    const comeBack = async () => {
+      await act(async () => focusManager.setFocused(false));
+      await act(async () => focusManager.setFocused(true));
+    };
+    mockFetch.mockImplementation(async (_url, init?: RequestInit) =>
+      init?.method === "POST"
+        ? json(200, {
+            data: {
+              status: "PAYMENT_REQUIRED",
+              clientSecret: "pi_1_secret_x",
+              amountCents: 50000,
+              currency: "usd",
+            },
+          })
+        : json(200, { data: proposal })
+    );
+    renderPage();
+    fireEvent.click(await screen.findByRole("button", { name: /^accept/i }));
+    const card = await screen.findByTestId("payment-element");
+    try {
+      const paying = mockFetch.mock.calls.length;
+      await comeBack();
+      expect(mockFetch.mock.calls.length).toBeGreaterThan(paying);
+      expect(screen.getByTestId("payment-element")).toBe(card);
+
+      const before = mockFetch.mock.calls.length;
+      mockFetch.mockImplementation(async () => json(500, { title: "Server Error", status: 500 }));
+      await comeBack();
+      expect(mockFetch.mock.calls.length).toBeGreaterThan(before);
+      expect(screen.getByTestId("payment-element")).toBe(card);
+    } finally {
+      cleanup();
+      focusManager.setFocused(undefined);
+    }
   });
 
   it("shows a friendly not-found page for an unknown token", async () => {
@@ -376,6 +489,8 @@ describe("ProposalPage", () => {
     await screen.findByTestId("payment-element");
     expect(capturedProposalElementsOptions.current).toMatchObject({
       clientSecret: "pi_prop_secret",
+      // Not Stripe's default, which follows the browser instead of the page (#14800).
+      locale: "en",
     });
     expect(JSON.stringify(capturedProposalElementsOptions.current)).not.toContain("var(");
 
@@ -542,5 +657,21 @@ describe("ProposalPage", () => {
 
     fireEvent.click(screen.getByRole("button", { name: /decline proposal/i }));
     await screen.findByText(/this proposal was declined/i);
+  });
+
+  it("draws only the tables that stand on the floor plan shown (#14852)", async () => {
+    mockFetch.mockImplementation(async () =>
+      json(200, {
+        data: {
+          ...proposal,
+          tables: [
+            proposal.tables[0],
+            { id: "t9", name: "Patio 9", capacity: 8, floorPlanId: "fp2", shapeMetadata: null },
+          ],
+        },
+      })
+    );
+    renderPage();
+    expect((await screen.findByTestId("canvas")).textContent).toBe("T1");
   });
 });

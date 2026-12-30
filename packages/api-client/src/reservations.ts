@@ -35,6 +35,7 @@ import {
   lostDemandEndpoints,
   bookingChannelEndpoints,
   publicFeedbackEndpoints,
+  reservationsEndpoints,
   paginatedResponseSchema,
 } from "@mbe/types";
 import type { ApiClient, PerRequestOptions, QueryParams } from "./client.js";
@@ -149,6 +150,8 @@ export interface ManagedDeposit {
   amountCents: number;
   currency: string;
   refundAmountCents?: number | null;
+  /** Set when the guest dined at an upgraded table: only this much was charged (#14805). */
+  upgradeFeeChargedCents?: number | null;
 }
 
 export interface ManageReservationData {
@@ -184,20 +187,37 @@ export interface InviteRsvp {
 }
 
 export interface InviteData {
-  venue: { name: string; slug: string };
+  /** `address` is present once the venue has saved it. */
+  venue: { name: string; slug: string; address?: ManagedVenueAddress };
   /** Venue-local calendar date, YYYY-MM-DD. */
   date: string;
   /** Venue-local start time, HH:mm. */
   time: string;
+  /** How long the table is booked; absent from an older API. */
+  durationMinutes?: number;
   partySize: number;
   rsvps: InviteRsvp[];
   status: string;
 }
 
+const managedVenueAddressSchema: z.ZodSchema<ManagedVenueAddress> = z.object({
+  line1: z.string(),
+  line2: z.string().optional(),
+  city: z.string(),
+  region: z.string(),
+  postalCode: z.string(),
+  country: z.string(),
+});
+
 const inviteDataSchema: z.ZodSchema<InviteData> = z.object({
-  venue: z.object({ name: z.string(), slug: z.string() }),
+  venue: z.object({
+    name: z.string(),
+    slug: z.string(),
+    address: managedVenueAddressSchema.optional(),
+  }),
   date: z.string(),
   time: z.string(),
+  durationMinutes: z.number().optional(),
   partySize: z.number(),
   rsvps: z.array(z.object({ firstName: z.string(), status: z.enum(["IN", "OUT"]) })),
   status: z.string(),
@@ -205,7 +225,14 @@ const inviteDataSchema: z.ZodSchema<InviteData> = z.object({
 
 /** Guest-safe Big Table proposal view (#11813). No requester identity, notes or ids. */
 export interface ProposalData {
-  venue: { name: string; slug: string; currencyCode: string; theme?: VenueTheme };
+  venue: {
+    name: string;
+    slug: string;
+    currencyCode: string;
+    /** Present once the venue has saved it. */
+    address?: ManagedVenueAddress;
+    theme?: VenueTheme;
+  };
   /** Requested event date, YYYY-MM-DD. */
   date: string;
   /** Venue-local start time, HH:MM, when set. */
@@ -233,6 +260,7 @@ const proposalDataSchema: z.ZodSchema<ProposalData> = z.object({
     name: z.string(),
     slug: z.string(),
     currencyCode: z.string(),
+    address: managedVenueAddressSchema.optional(),
     theme: VenueThemeSchema.optional(),
   }),
   date: z.string(),
@@ -298,6 +326,12 @@ const managedInviteSummarySchema: z.ZodSchema<ManagedInviteSummary> = z.object({
 const manageReservationDataSchema: z.ZodType<ManageReservationData> = ManageReservationLookupSchema;
 
 const RESERVATION_BASE_PATH = "/api/v1/reservations";
+
+/** A saved change, and what staff should know about it. */
+export interface ReservationUpdateResult {
+  reservation: Reservation;
+  warningCode?: "DEPOSIT_WOULD_EXPIRE";
+}
 
 export class ReservationsClient {
   constructor(private client: ApiClient) {}
@@ -409,6 +443,27 @@ export class ReservationsClient {
   }
 
   /**
+   * `update()`, plus the code of a warning about the saved change (#14695). An unknown code from a
+   * newer server is dropped, never a failed save.
+   */
+  async updateWithWarning(
+    id: string,
+    data: UpdateReservationRequest
+  ): Promise<ReservationUpdateResult> {
+    const { data: reservation, warningCode } = await this.client.call(
+      reservationsEndpoints.update,
+      {
+        params: { id },
+        body: data,
+      }
+    );
+    return {
+      reservation,
+      ...(warningCode === "DEPOSIT_WOULD_EXPIRE" && { warningCode }),
+    };
+  }
+
+  /**
    * Mark a reservation as a no-show. A thin wrapper over the same PATCH
    * `update()` uses, but reads through `patch()` (not `patchOne()`'s
    * `{ data: T }`-only envelope) to also surface the optional top-level
@@ -418,7 +473,11 @@ export class ReservationsClient {
    * besides `data` (#5719 M2).
    */
   async markNoShow(id: string): Promise<{ reservation: Reservation; warning?: string }> {
-    const envelopeSchema = z.object({ data: ReservationSchema, warning: z.string().optional() });
+    const envelopeSchema = z.object({
+      data: ReservationSchema,
+      warning: z.string().optional(),
+      warningCode: z.string().optional(),
+    });
     const response = await this.client.patch(
       `${RESERVATION_BASE_PATH}/${id}`,
       { status: "NO_SHOW" },

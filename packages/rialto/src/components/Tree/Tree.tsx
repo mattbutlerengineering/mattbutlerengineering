@@ -74,6 +74,8 @@ export interface TreeProps extends Omit<HTMLAttributes<HTMLDivElement>, "onSelec
 interface TreeItemProps {
   node: TreeNode;
   level: number;
+  posInSet: number;
+  setSize: number;
   expandedIds: Set<string>;
   onToggle: (id: string) => void;
   selectedId: string | null;
@@ -135,6 +137,8 @@ function TreeChevron({ open }: { open: boolean }) {
 function TreeItem({
   node,
   level,
+  posInSet,
+  setSize,
   expandedIds,
   onToggle,
   selectedId,
@@ -173,6 +177,9 @@ function TreeItem({
 
   return (
     <div className={styles.itemWrapper}>
+      {/* Keep the treeitem as a button so its accessible name is only this
+          node's label. Nesting the child group inside a button is invalid
+          HTML; aria-level / posinset / setsize expose the hierarchy instead. */}
       <button
         type="button"
         className={cn(
@@ -187,6 +194,9 @@ function TreeItem({
         aria-selected={isSelected}
         aria-expanded={hasChildren ? isExpanded : undefined}
         aria-disabled={isDisabled || node.disabled}
+        aria-level={level + 1}
+        aria-posinset={posInSet}
+        aria-setsize={setSize}
         tabIndex={tabIndex}
         data-tree-id={node.id}
       >
@@ -205,11 +215,13 @@ function TreeItem({
 
       {hasChildren && isExpanded && (
         <div role="group">
-          {node.children!.map((child) => (
+          {node.children!.map((child, index) => (
             <TreeItem
               key={child.id}
               node={child}
               level={level + 1}
+              posInSet={index + 1}
+              setSize={node.children!.length}
               expandedIds={expandedIds}
               onToggle={onToggle}
               selectedId={selectedId}
@@ -419,8 +431,12 @@ export const Tree = forwardRef<HTMLDivElement, TreeProps>(
     }, [data]);
 
     // Determine the item that should be tabbable (roving tabindex).
-    // If nothing is focused yet, the selected item or first item gets tabIndex=0.
-    const effectiveFocusedId = focusedId ?? selectedId ?? visibleNodes[0]?.node.id ?? null;
+    // The last focused item, else the selected one, else the first gets tabIndex=0.
+    // An item inside a collapsed branch is not rendered, so it cannot hold the tab stop.
+    const effectiveFocusedId =
+      [focusedId, selectedId].find((id) => visibleNodes.some((v) => v.node.id === id)) ??
+      visibleNodes[0]?.node.id ??
+      null;
 
     return (
       <div
@@ -439,11 +455,13 @@ export const Tree = forwardRef<HTMLDivElement, TreeProps>(
           if (!e.defaultPrevented) handleKeyDown(e);
         }}
       >
-        {data.map((node) => (
+        {data.map((node, index) => (
           <TreeItem
             key={node.id}
             node={node}
             level={0}
+            posInSet={index + 1}
+            setSize={data.length}
             expandedIds={expanded}
             onToggle={handleToggle}
             selectedId={selectedId}

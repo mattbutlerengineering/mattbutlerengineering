@@ -36,7 +36,12 @@ function depositView(deposit: Deposit) {
     ...(deposit.postCaptureRefundCents
       ? { postCaptureRefundCents: deposit.postCaptureRefundCents }
       : {}),
-    ...(deposit.refundAmountCents ? { refundAmountCents: deposit.refundAmountCents } : {}),
+    // The rest of an upgraded table's hold was released, not refunded (#14805).
+    ...(deposit.upgradeFeeChargedCents
+      ? { upgradeFeeChargedCents: deposit.upgradeFeeChargedCents }
+      : deposit.refundAmountCents
+        ? { refundAmountCents: deposit.refundAmountCents }
+        : {}),
   };
 }
 

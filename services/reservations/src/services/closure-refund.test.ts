@@ -419,6 +419,17 @@ describe("settleClosureRefund", () => {
     expect(state.row.refund).toBe("done");
   });
 
+  it("leaves out what the venue already gave the guest another way (#15136)", async () => {
+    seedDeposit({ status: "applied", refundSettledCents: 3000 });
+    const { deps, payments } = setup();
+    payments.respond("retrievePaymentIntent", (id) => ({ id, status: "succeeded" }));
+    payments.respond("getChargeAmounts", () => ({ capturedCents: 5000, refundedCents: 0 }));
+
+    await settleClosureRefund(deps, PAYLOAD);
+
+    expect(stripeOps(payments).map((c) => c.args.slice(0, 2))).toEqual([["pi_1", 2000]]);
+  });
+
   it("settles done without a refund when Stripe already shows the whole charge refunded", async () => {
     seedDeposit({ status: "applied" });
     const { deps, payments, state } = setup();

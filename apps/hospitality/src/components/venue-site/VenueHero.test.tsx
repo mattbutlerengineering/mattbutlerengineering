@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import type { ComponentProps } from "react";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import type { OperatingHours, VenueProfile } from "@mbe/types";
 import { VenueHero } from "./VenueHero.js";
@@ -77,6 +78,7 @@ describe("VenueHero", () => {
     expect(toggle).toHaveAttribute("aria-expanded", "false");
     expect(screen.queryByRole("list", { name: "Hours" })).not.toBeInTheDocument();
 
+    expect(screen.getByText("12 Main St & 5th, Brooklyn, NY 11201")).toBeInTheDocument();
     const directions = screen.getByRole("link", { name: /Get directions/ });
     const href = new URL(directions.getAttribute("href") ?? "");
     expect(href.searchParams.get("query")).toContain("12 Main St & 5th");
@@ -259,5 +261,40 @@ describe("VenueHero on a date with changed hours (#14540)", () => {
     );
     expect(screen.getByText(/Open now.*8:00 PM/)).toBeInTheDocument();
     expect(screen.getByTestId("venue-today-hours")).toHaveTextContent("5:00 PM – 8:00 PM");
+  });
+});
+
+describe("VenueHero while last night still runs (#14869)", () => {
+  const lateSaturday: OperatingHours = { ...hours, saturday: { open: "17:00", close: "02:00" } };
+  const renderAt = (now: string, over: Partial<ComponentProps<typeof VenueHero>> = {}) =>
+    render(
+      <VenueHero
+        name="The Grand Table"
+        profile={profile}
+        operatingHours={lateSaturday}
+        ianaTimezone="America/New_York"
+        now={new Date(now)}
+        {...over}
+      />
+    );
+
+  it("shows that night's hours next to the open-now line, not the closed day's", () => {
+    // Sunday 2026-12-20 00:30 in New York.
+    renderAt("2026-12-20T05:30:00Z");
+    expect(screen.getByText(/Open now.*2:00 AM/)).toBeInTheDocument();
+    expect(screen.getByTestId("venue-today-hours")).toHaveTextContent("5:00 PM – 2:00 AM");
+  });
+
+  it("reads that night's special hours the same way", () => {
+    renderAt("2026-12-20T05:30:00Z", {
+      dateOverrides: { "2026-12-19": [{ from: 1200, to: 1500 }] },
+    });
+    expect(screen.getByTestId("venue-today-hours")).toHaveTextContent("8:00 PM – 1:00 AM");
+  });
+
+  it("turns to the new day once that night has closed", () => {
+    // 03:00, an hour after closing.
+    renderAt("2026-12-20T08:00:00Z");
+    expect(screen.getByTestId("venue-today-hours")).toHaveTextContent("Closed");
   });
 });

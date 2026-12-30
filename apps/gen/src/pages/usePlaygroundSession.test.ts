@@ -1,3 +1,4 @@
+import { FAILED_REFINE_MARKER } from "../lib/entry-kind.js";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { resetInterruptedPromptCache } from "../lib/pending-prompt.js";
 import { renderHook, act } from "@testing-library/react";
@@ -495,6 +496,21 @@ describe("usePlaygroundSession", () => {
       expect(mockSend.mock.calls[0]?.[2]).toEqual({ target: { key: "card", type: "Stack" } });
     });
 
+    it("marks a failed node refine, also when its error-context retry fails", () => {
+      const { result, rerender } = setup();
+      act(() => result.current.refineNode("card", "grid"));
+      genStreamState = { ...genStreamState, spec: null, error: new Error("boom") };
+      rerender();
+      act(() => result.current.retry());
+      rerender();
+      act(() => {
+        capturedOnError?.(new Error("The model returned malformed output"));
+      });
+      expect(mockSaveSpec).toHaveBeenCalledWith(
+        expect.objectContaining({ kind: "failed", rawLines: [FAILED_REFINE_MARKER] })
+      );
+    });
+
     it("retries a row picked during a node refine as that row, not the failed refine", () => {
       specsApiState = {
         specs: [makeStoredSpec({ id: "s1", prompt: "draw a table" })],
@@ -799,6 +815,43 @@ describe("usePlaygroundSession", () => {
       expect(mockSend).toHaveBeenCalledWith("draw a form");
     });
 
+    it("does not replay or retry a failed refinement as a fresh generation", () => {
+      specsApiState = {
+        specs: [
+          makeStoredSpec({
+            id: "fr",
+            prompt: "make it blue",
+            kind: "failed",
+            rawLines: [FAILED_REFINE_MARKER],
+          }),
+        ],
+        isLoading: false,
+      };
+      const { result } = renderHook(() => usePlaygroundSession());
+      expect(result.current.canRetry).toBe(true);
+      act(() => result.current.replay("fr"));
+      act(() => result.current.selectHistory("fr"));
+      expect(result.current.canRetry).toBe(false);
+      act(() => result.current.retry());
+      expect(mockSend).not.toHaveBeenCalled();
+    });
+
+    it("records a failed refine with the refinement marker", () => {
+      const currentSpec = { type: "Card", children: [] } as unknown as Spec;
+      genStreamState = { ...genStreamState, spec: currentSpec, error: null, isStreaming: false };
+      const { result, rerender } = renderHook(() => usePlaygroundSession());
+      act(() => result.current.refine());
+      rerender();
+      act(() => result.current.submit("make it blue"));
+      rerender();
+      act(() => {
+        capturedOnError?.(new Error("The model returned malformed output"));
+      });
+      expect(mockSaveSpec).toHaveBeenCalledWith(
+        expect.objectContaining({ kind: "failed", rawLines: [FAILED_REFINE_MARKER] })
+      );
+    });
+
     it("does not replay a refine entry (its parent spec is not stored)", () => {
       specsApiState = {
         specs: [makeStoredSpec({ id: "s1", prompt: "make it blue", kind: "refine" })],
@@ -861,6 +914,21 @@ describe("usePlaygroundSession", () => {
         expect(mockSend).not.toHaveBeenCalled();
         expect(result.current.displaySpec).toEqual(REFINED);
         expect(onNotice).toHaveBeenCalledTimes(1);
+      });
+
+      it("re-applies the diff of a recovered node refine, never the bare instruction", () => {
+        specsApiState = {
+          specs: [
+            makeStoredSpec({ id: "parent", spec: PARENT }),
+            makeStoredSpec({ id: "child", kind: "recover", spec: REFINED, refinement }),
+          ],
+          isLoading: false,
+        };
+        const { result } = renderHook(() => usePlaygroundSession());
+        act(() => result.current.replay("child"));
+
+        expect(mockSend).not.toHaveBeenCalled();
+        expect(result.current.displaySpec).toEqual(REFINED);
       });
 
       it("stops an in-flight stream when replaying a diff-backed refine entry", () => {
@@ -1089,6 +1157,26 @@ describe("usePlaygroundSession", () => {
       const expected = createErrorRecoveryPrompt("draw a form", "Invalid nested layout");
       expect(mockSend).toHaveBeenNthCalledWith(2, expected);
       expect(mockSend).toHaveBeenNthCalledWith(3, expected);
+    });
+
+    it("saves a refine that succeeds on retry as a refine, so Replay is not offered", async () => {
+      const currentSpec = { type: "Card", children: [] } as unknown as Spec;
+      genStreamState = { ...genStreamState, spec: currentSpec, error: null, isStreaming: false };
+      const { result, rerender } = renderHook(() => usePlaygroundSession());
+
+      act(() => result.current.refine());
+      act(() => result.current.submit("make it red"));
+      genStreamState = { ...genStreamState, spec: null, error: new Error("boom") };
+      rerender();
+      act(() => result.current.retry());
+      await act(async () => {
+        capturedOnComplete?.(currentSpec, ["{line}"]);
+        await Promise.resolve();
+      });
+
+      expect(mockSaveSpec).toHaveBeenLastCalledWith(
+        expect.objectContaining({ kind: "refine", prompt: "make it red" })
+      );
     });
 
     it("keeps refinement spec context when retrying a failed refine attempt with error context", () => {

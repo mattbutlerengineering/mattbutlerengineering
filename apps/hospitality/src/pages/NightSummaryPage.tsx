@@ -92,24 +92,37 @@ function NightSatisfaction({
   locale: string;
 }) {
   const { t } = useTranslation();
-  const { data } = useRecoveryCases({ venueId });
-  if (!data) return null;
-
-  const openCount = data.filter((c) => c.status === "OPEN" || c.status === "DRAFTED").length;
+  const { data, error, refetch } = useRecoveryCases({ venueId });
+  const failure = error ? describeApiError(error, t) : null;
 
   return (
-    <div className={styles.figures}>
-      <Stat
-        size="md"
-        label={t("night.satisfaction.averageRating")}
-        value={average === null ? "—" : formatRating(average, locale)}
-      />
-      <Stat
-        size="md"
-        label={t("night.satisfaction.openCases")}
-        value={formatCount(openCount, locale)}
-      />
-    </div>
+    <>
+      <div className={styles.figures}>
+        <Stat
+          size="md"
+          label={t("night.satisfaction.averageRating")}
+          value={average === null ? "—" : formatRating(average, locale)}
+        />
+        {data && (
+          <Stat
+            size="md"
+            label={t("night.satisfaction.openCases")}
+            value={formatCount(
+              data.filter((c) => c.status === "OPEN" || c.status === "DRAFTED").length,
+              locale
+            )}
+          />
+        )}
+      </div>
+      {failure && (
+        <ErrorRetryBanner
+          title={t("recovery.loadError")}
+          error={failure.detail}
+          details={failure.raw}
+          onRetry={() => void refetch()}
+        />
+      )}
+    </>
   );
 }
 

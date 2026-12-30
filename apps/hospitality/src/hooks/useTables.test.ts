@@ -14,7 +14,7 @@ const mockUpdateStatus = vi.fn();
 
 vi.mock("./useApiClient.js", () => ({
   useApiClient: () => ({
-    tables: { list: mockList, updateStatus: mockUpdateStatus },
+    tables: { list: mockList, changeStatus: mockUpdateStatus },
   }),
 }));
 
@@ -237,6 +237,20 @@ describe("useTables", () => {
 });
 
 describe("useUpdateTableStatus", () => {
+  it("reads the bookings again too: clearing a table completes the one that sat there (#14793)", async () => {
+    mockUpdateStatus.mockResolvedValue({ table: makeTable({ status: "DIRTY" }) });
+    const queryClient = new QueryClient();
+    const invalidate = vi.spyOn(queryClient, "invalidateQueries");
+    const { result } = renderHook(() => useUpdateTableStatus(), {
+      wrapper: ({ children }: { children: ReactNode }) =>
+        createElement(QueryClientProvider, { client: queryClient }, children),
+    });
+
+    await result.current.mutateAsync({ tableId: "table-1", status: "DIRTY" });
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: [TABLES_QUERY_KEY] });
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: [RESERVATIONS_QUERY_KEY] });
+  });
+
   it("reads the tables and bookings again when the table has already moved on (#14733)", async () => {
     mockUpdateStatus.mockRejectedValue(
       new ApiClientError({ type: "about:blank", title: "Err", status: 409, detail: "nope" })

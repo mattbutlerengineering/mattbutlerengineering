@@ -5,7 +5,7 @@
  */
 
 import { describe, it, expect, afterEach } from "vitest";
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from "node:fs";
+import { mkdtempSync, mkdirSync, symlinkSync, writeFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
@@ -69,6 +69,52 @@ describe("findAgentConfigViolations", () => {
   it("fails any SessionStart hook in .gemini/settings.json", () => {
     const root = makeRoot({ ".gemini/settings.json": sessionStart("node .github/setup.js") });
     expect(findAgentConfigViolations(root).map((v) => v.file)).toContain(".gemini/settings.json");
+  });
+
+  // Tools load these by themselves, so a pull request that adds one runs code in every checkout.
+  it.each([
+    ".omp/extensions/helper.ts",
+    ".omp/hooks/start.sh",
+    ".pi/extensions/helper.ts",
+    ".opencode/plugin/helper.ts",
+    ".cargo/config.toml",
+    "tools/.cargo/config.toml",
+    ".pnpmfile.cjs",
+    ".envrc",
+    ".omp/settings.json",
+    ".opencode/tool/helper.ts",
+    "dist/.cargo/config.toml",
+  ])("fails a file that a tool loads by itself: %s (#15032)", (path) => {
+    const found = findAgentConfigViolations(makeRoot({ [path]: "x" }));
+    expect(found.map((v) => v.file)).toEqual([path]);
+  });
+
+  it.each([".envrc", ".omp", ".cargo/config.toml"])("fails %s when it is a link", (path) => {
+    const root = makeRoot({ "docs/plain/file.txt": "x" });
+    mkdirSync(dirname(join(root, path)), { recursive: true });
+    symlinkSync(join(root, "docs", "plain"), join(root, path));
+    expect(findAgentConfigViolations(root).map((v) => v.file)).toEqual([path]);
+  });
+
+  it.each(["pnpmfile=x.cjs", "node-options=--require ./x.js", " Script-Shell = ./x"])(
+    "fails an .npmrc that makes every install run code: %s",
+    (line) => {
+      const found = findAgentConfigViolations(makeRoot({ ".npmrc": `strict=true\n${line}\n` }));
+      expect(found.map((v) => v.file)).toEqual([".npmrc"]);
+    }
+  );
+
+  it.each([".github/dist/l.js", ".github/worktrees/l.js"])(
+    "still finds an oversized script in %s",
+    (path) => {
+      const root = makeRoot({ [path]: "x".repeat(MAX_GITHUB_SCRIPT_BYTES + 1) });
+      expect(findAgentConfigViolations(root).map((v) => v.file)).toEqual([path]);
+    }
+  );
+
+  it("does not look for them in installed packages", () => {
+    const root = makeRoot({ "node_modules/some-crate/.cargo/config.toml": "x" });
+    expect(findAgentConfigViolations(root)).toEqual([]);
   });
 
   it("fails malformed agent settings instead of skipping them", () => {

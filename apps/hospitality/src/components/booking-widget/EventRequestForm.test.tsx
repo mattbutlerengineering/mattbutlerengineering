@@ -4,6 +4,7 @@ import { act, render, screen, fireEvent, waitFor } from "@testing-library/react"
 import { ApiClientError } from "@mbe/api-client";
 import { EventRequestForm } from "./EventRequestForm.js";
 import enUS from "../../i18n/catalogs/en-US.json";
+import { localeRuntime } from "../../i18n/runtime.js";
 
 vi.mock("@mattbutlerengineering/rialto", () => ({
   Button: ({ children, ...props }: any) => <button {...props}>{children}</button>,
@@ -93,6 +94,23 @@ describe("EventRequestForm", () => {
     expect(requestEvent).not.toHaveBeenCalled();
   });
 
+  // The selector's exact-size field can change it while the form is open (#14835).
+  it("follows the selector's party size until the guest types their own", () => {
+    const props = {
+      api,
+      venueSlug: "the-oak-table",
+      maxPartySize: 25,
+      date: "2027-03-14",
+      today: "2027-01-10",
+    };
+    const { rerender } = render(<EventRequestForm {...props} partySize={30} />);
+    rerender(<EventRequestForm {...props} partySize={45} />);
+    expect(screen.getByLabelText(copy.partySize)).toHaveProperty("value", "45");
+    fill(copy.partySize, "50");
+    rerender(<EventRequestForm {...props} partySize={60} />);
+    expect(screen.getByLabelText(copy.partySize)).toHaveProperty("value", "50");
+  });
+
   it("names the venue maximum and the party size", () => {
     renderForm();
     expect(screen.getByText(copy.intro.replace("{{max}}", "10"))).toBeDefined();
@@ -157,11 +175,33 @@ describe("EventRequestForm", () => {
       partySize: 24,
       requestedDate: "2027-03-14",
       occasion: "Birthday",
+      locale: "en-US",
     });
     const status = await screen.findByRole("status");
     expect(status.textContent).toContain(copy.successHeading);
     expect(status.textContent).toContain("ada@example.com");
     expect(screen.queryByRole("button", { name: copy.submit })).toBeNull();
+  });
+
+  it("sends the page's language, for the emails that follow (#14896)", async () => {
+    await act(async () => {
+      await localeRuntime.i18n.changeLanguage("fr-CA");
+    });
+    try {
+      requestEvent.mockResolvedValue({ id: "evr-1", status: "NEW" });
+      const { container } = renderForm();
+      const [name, email] = container.querySelectorAll("input");
+      fireEvent.change(name!, { target: { value: "Ada" } });
+      fireEvent.change(email!, { target: { value: "ada@example.com" } });
+      fireEvent.submit(container.querySelector("form")!);
+      await waitFor(() =>
+        expect(requestEvent.mock.calls[0]?.[1]).toMatchObject({ locale: "fr-CA" })
+      );
+    } finally {
+      await act(async () => {
+        await localeRuntime.i18n.changeLanguage("en-US");
+      });
+    }
   });
 
   it("shows field errors inline and sends nothing for a missing name and email", () => {

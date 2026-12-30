@@ -36,6 +36,11 @@ export const ActivityQuerySchema = z.object({
   /** ISO-8601 date (`YYYY-MM-DD`) or timestamp (inclusive upper bound). */
   to: z.string().min(1).optional(),
   q: z.string().max(100).optional(),
+  /**
+   * Comma-separated codes of the entries whose words on the caller's screen hold `q`, e.g.
+   * `reservation:cancelled,table:DIRTY`. They match too, since `summary` is always English.
+   */
+  shown: z.string().max(1000).optional(),
   cursor: z.string().min(1).optional(),
   limit: z.coerce.number().int().min(1).max(ACTIVITY_MAX_LIMIT).default(ACTIVITY_DEFAULT_LIMIT),
 });
@@ -52,6 +57,12 @@ export const ActivityDetailSchema = z.object({
   partySize: z.number().int().positive().optional(),
   fromStatus: z.string().optional(),
   toStatus: z.string().optional(),
+  /** What the guest sent, e.g. "running-late" (`guest_signal`). */
+  signal: z.string().optional(),
+  /** How late the guest said they are, in minutes. */
+  signalMinutes: z.number().int().positive().optional(),
+  /** True when a `moved` reservation changed table, not only its date or time. */
+  movedTable: z.boolean().optional(),
   availabilityChangeId: z.string().optional(),
   notifiedGuests: z.boolean().optional(),
   reverted: z.boolean().optional(),

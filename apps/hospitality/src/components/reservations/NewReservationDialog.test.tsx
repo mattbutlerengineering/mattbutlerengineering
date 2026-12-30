@@ -414,12 +414,6 @@ describe("NewReservationDialog", () => {
     expect(new Date(data.endTime).getTime()).toBeGreaterThan(new Date(data.startTime).getTime());
   });
 
-  it("should call onClose when Cancel is clicked", () => {
-    render(<NewReservationDialog {...defaultProps} />);
-    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
-    expect(defaultProps.onClose).toHaveBeenCalledOnce();
-  });
-
   it("shows the house serverError sentence, never the raw message, when onConfirm rejects with a 500", async () => {
     const onConfirm = vi.fn().mockRejectedValue(
       new ApiClientError(

@@ -61,7 +61,7 @@ usersCommand
   .action(async (opts: { page: string; limit: string; json?: boolean }) => {
     const result = await usersListRun(opts);
 
-    if (result.kind === "rows" && result.rows.length === 0) {
+    if (!opts.json && result.kind === "rows" && result.rows.length === 0) {
       console.log("No users found");
       return;
     }

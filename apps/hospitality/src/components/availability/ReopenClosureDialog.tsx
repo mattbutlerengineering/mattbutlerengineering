@@ -277,10 +277,15 @@ export function ReopenClosureDialog(props: ReopenClosureDialogProps) {
     }
   };
 
+  // The reopen goes through once sent, so the dialog stays until it ends (ADR-057 rule 4).
+  const close = () => {
+    if (!isPending) onClose();
+  };
+
   return (
     <Dialog
       open
-      onClose={onClose}
+      onClose={close}
       title={
         words?.title ??
         t(`availabilitySpecial.reopen.${one ? "title" : titleKey(props)}`, { date: subject })
@@ -300,7 +305,7 @@ export function ReopenClosureDialog(props: ReopenClosureDialogProps) {
       }
       footer={
         <>
-          <Button variant="secondary" onClick={onClose}>
+          <Button variant="secondary" aria-disabled={isPending || undefined} onClick={close}>
             {words?.keep ??
               t(
                 isSeriesEdit

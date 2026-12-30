@@ -56,6 +56,16 @@ export interface WaitlistChangedEventData {
   venueId: string;
 }
 
+/** The venue whose tables, floor plans or sections changed. Clients refetch what they show. */
+export interface FloorPlanChangedEventData {
+  venueId: string;
+}
+
+/** The venue whose availability changed. Service screens refetch it; see the catalog row. */
+export interface AvailabilityChangedEventData {
+  venueId: string;
+}
+
 /** Payload carried in `data` for each SSE event name. */
 export interface SsePayloadMap {
   "reservation:created": Reservation;
@@ -66,11 +76,13 @@ export interface SsePayloadMap {
   "hold:confirmed": Reservation;
   "table:updated": Table;
   "floor-plan:created": FloorPlan;
+  "floor-plan:changed": FloorPlanChangedEventData;
   "guest:lapsing": LapsingGuest[];
   "table-status:changed": TableStatusDelta[];
   "reservation:guest-signal": GuestSignalEventData;
   "presence:changed": PresenceChangedEventData;
   "waitlist:changed": WaitlistChangedEventData;
+  "availability:changed": AvailabilityChangedEventData;
 }
 
 /** Every SSE event name the server can emit. */
@@ -82,7 +94,15 @@ export type SseEventName = keyof SsePayloadMap;
  * `satisfies` check and a test); @mbe/types never imports from an app.
  */
 export type SseQueryKey =
-  "reservations" | "tables" | "floorPlans" | "lapsingGuests" | "activity" | "waitlist" | "deposits";
+  | "reservations"
+  | "tables"
+  | "floorPlans"
+  | "floorPlan"
+  | "floorPlanSections"
+  | "lapsingGuests"
+  | "activity"
+  | "waitlist"
+  | "deposits";
 
 export interface SseEventDefinition {
   /** Query-key roots to invalidate when this event arrives (may be empty). */
@@ -93,15 +113,19 @@ export interface SseEventDefinition {
 export const SSE_EVENT_CATALOG = {
   // A walk-in is created already at its table (#14362). The quoted waits are worked out from the bookings and the tables (#14358).
   "reservation:created": { invalidates: ["reservations", "tables", "activity", "waitlist"] },
-  "reservation:updated": { invalidates: ["reservations", "activity", "waitlist"] },
+  // A booking moved to or from today takes its deposit along (#14961).
+  "reservation:updated": { invalidates: ["reservations", "activity", "waitlist", "deposits"] },
   // Cancelling one table of an event moves its deposit to another (#14702).
   "reservation:cancelled": { invalidates: ["reservations", "activity", "waitlist", "deposits"] },
   "hold:created": { invalidates: [] },
   "hold:released": { invalidates: [] },
-  "hold:confirmed": { invalidates: ["reservations", "activity"] },
+  // An online booking: it changes the quoted waits and may carry a deposit (#14961).
+  "hold:confirmed": { invalidates: ["reservations", "activity", "waitlist", "deposits"] },
   // Clearing a table marks its party as gone on the bookings list (#14357).
   "table:updated": { invalidates: ["tables", "reservations", "activity", "waitlist"] },
   "floor-plan:created": { invalidates: ["floorPlans"] },
+  // The editor reads one plan under its own key, apart from the list (#14886).
+  "floor-plan:changed": { invalidates: ["floorPlans", "floorPlan", "floorPlanSections", "tables"] },
   "guest:lapsing": { invalidates: ["lapsingGuests"] },
   "table-status:changed": { invalidates: [] },
   // Timeline bars read reservations; the floor plan reads tables + reservations.
@@ -109,6 +133,10 @@ export const SSE_EVENT_CATALOG = {
   // Ephemeral staff presence: carried in the event itself, nothing to refetch.
   "presence:changed": { invalidates: [] },
   "waitlist:changed": { invalidates: ["waitlist"] },
+  // Refetched by the service screens only (`useLiveAvailability`). An open availability editor
+  // saves its draft against the loaded version, so refreshing it here would let an old draft
+  // overwrite a colleague's change instead of being refused (#14959).
+  "availability:changed": { invalidates: [] },
 } as const satisfies { readonly [K in SseEventName]: SseEventDefinition };
 
 /** Every catalog event name, in catalog order — the client's subscription list. */

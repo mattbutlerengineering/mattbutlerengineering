@@ -375,4 +375,23 @@ describe("SharedSpecPage", () => {
     });
     expect(screen.queryByText(/days ago/)).toBeNull();
   });
+
+  it.each([
+    ["last night", new Date(2026, 5, 9, 23, 0), "Yesterday"],
+    ["two evenings ago", new Date(2026, 5, 8, 23, 0), "2 days ago"],
+    ["early this morning", new Date(2026, 5, 10, 0, 5), "Today"],
+  ])("dates a spec made %s by calendar day", async (_label, createdAt, expected) => {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date(2026, 5, 10, 8, 0) });
+    try {
+      mockRequest.mockResolvedValue({
+        data: { ...MOCK_SPEC, createdAt: createdAt.toISOString() },
+      });
+      renderWithRoute("calendar-day");
+      await waitFor(() => {
+        expect(screen.getByText(expected)).toBeDefined();
+      });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });

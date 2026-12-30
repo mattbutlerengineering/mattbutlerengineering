@@ -100,6 +100,24 @@ describe("DepositPolicyCard", () => {
     expect(await screen.findByText(/deposit policy saved/i)).toBeInTheDocument();
   });
 
+  it.each(["per_person", "flat"] as const)(
+    "previews free cancellation until the start for a zero-hour window on a %s deposit (#14685)",
+    (depositType) => {
+      renderCard({
+        depositEnabled: true,
+        depositType,
+        depositAmountCents: 2500,
+        freeCancellationHours: 0,
+        lateCancellationFeePercent: 50,
+        noShowFeePercent: 100,
+      });
+      const preview = screen.getByTestId("deposit-policy-preview").textContent;
+      expect(preview).toContain("Free cancellation until the reservation starts");
+      expect(preview).toContain("100% fee for no-shows");
+      expect(preview).not.toContain("50%");
+    }
+  );
+
   it("applies the Flat Table Hold preset and saves flat deposit policy", async () => {
     renderCard({ depositEnabled: false });
     fireEvent.click(screen.getByRole("button", { name: /flat table hold/i }));

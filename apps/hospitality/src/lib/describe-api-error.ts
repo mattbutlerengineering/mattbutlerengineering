@@ -82,7 +82,13 @@ const API_CATEGORIES: ReadonlySet<string> = new Set<ErrorCategory>([
 
 interface ApiClientErrorLike {
   readonly category: ErrorCategory;
-  readonly problemDetails: { readonly detail?: unknown };
+  readonly problemDetails: {
+    readonly detail?: unknown;
+    readonly code?: unknown;
+    readonly guestMessage?: unknown;
+    readonly reason?: unknown;
+    readonly limits?: unknown;
+  };
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -118,6 +124,62 @@ function humanProblemDetail(problemDetails: ApiClientErrorLike["problemDetails"]
   return detail;
 }
 
+type BookingCopy = (typeof enUS)["newReservation"]["check"];
+
+const hasKey = <T extends object>(copy: T, key: unknown): key is keyof T & string =>
+  typeof key === "string" && Object.hasOwn(copy, key);
+
+/** A refusal that carries a code we have words for, in the reader's language; else `null`. */
+function codedRefusal(
+  { code, reason, guestMessage, limits }: ApiClientErrorLike["problemDetails"],
+  t: TFunction
+): string | null {
+  const copy: BookingCopy = enUS.newReservation.check;
+  if (hasKey(enUS.staffRefusal, code)) return t(`staffRefusal.${code}`);
+  if (code === "outside-availability") {
+    if (typeof guestMessage === "string" && guestMessage.trim()) return guestMessage;
+    return hasKey(copy.reason, reason) ? t(`newReservation.check.reason.${reason}`) : null;
+  }
+  if (code !== "soft-limit" || !Array.isArray(limits)) return null;
+  const known = limits.filter((limit) => hasKey(copy.limit, limit));
+  if (known.length === 0) return null;
+  return t("newReservation.check.pastLimits", {
+    limits: known.map((limit) => t(`newReservation.check.limit.${limit}`)).join(", "),
+  });
+}
+
+/** Translated sentences for the refusals a guest meets that carry a code. */
+const GUEST_CODE_COPY: Readonly<Record<string, keyof typeof enUS.guestApiError>> = {
+  CONTACT_REQUIRED: "contactRequired",
+  INVALID_GUEST_PHONE: "invalidPhone",
+  MEMBER_CAP_REACHED: "memberCap",
+  "outside-availability": "timeUnavailable",
+  "soft-limit": "timeUnavailable",
+};
+
+/**
+ * The server's reason, if this guest can read it: the venue's own words always, and our own
+ * sentences, which are English only, when the page is in English (#14783).
+ */
+export function guestProblemDetail(
+  problemDetails: ApiClientErrorLike["problemDetails"],
+  t: TFunction
+): string | null {
+  const { guestMessage } = problemDetails;
+  if (typeof guestMessage === "string" && guestMessage.trim()) return guestMessage;
+  // A language without its own catalog sentence reads the en-US one.
+  const inEnglish = t("guestApiError.unknown") === enUS.guestApiError.unknown;
+  return inEnglish ? humanProblemDetail(problemDetails) : null;
+}
+
+function guestRefusal(
+  problemDetails: ApiClientErrorLike["problemDetails"],
+  t: TFunction
+): string | null {
+  const key = GUEST_CODE_COPY[String(problemDetails.code)];
+  return guestProblemDetail(problemDetails, t) ?? (key ? t(`guestApiError.${key}`) : null);
+}
+
 function describe(
   category: ApiErrorCategory,
   raw: string,
@@ -142,7 +204,9 @@ function describeWith(
 
   if (isApiClientError(error)) {
     const shown = SHOWS_PROBLEM_DETAIL.has(error.category)
-      ? humanProblemDetail(error.problemDetails)
+      ? copy === "guestApiError"
+        ? guestRefusal(error.problemDetails, t)
+        : (codedRefusal(error.problemDetails, t) ?? humanProblemDetail(error.problemDetails))
       : null;
     return describe(error.category, raw, t, copy, shown ?? undefined);
   }

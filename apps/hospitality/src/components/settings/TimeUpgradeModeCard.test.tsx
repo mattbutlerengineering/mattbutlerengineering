@@ -7,6 +7,7 @@ const mocks = vi.hoisted(() => ({
   toast: vi.fn(),
   mutateAsync: vi.fn(),
   refetch: vi.fn(),
+  error: null as Error | null,
   settings: {
     venueId: "v-1",
     timeUpgradeMode: "ACTIVE" as "DISABLED" | "OBSERVATION" | "ACTIVE",
@@ -27,7 +28,7 @@ vi.mock("../../hooks/useTimeUpgrades.js", () => ({
   useVenueTimeUpgradeSettings: () => ({
     data: mocks.settings,
     isLoading: false,
-    error: null,
+    error: mocks.error,
     refetch: mocks.refetch,
   }),
   useSetVenueTimeUpgradeMode: () => ({
@@ -46,6 +47,7 @@ import { TimeUpgradeModeCard } from "./TimeUpgradeModeCard.js";
 describe("TimeUpgradeModeCard (#13124)", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mocks.error = null;
     mocks.settings = {
       venueId: "v-1",
       timeUpgradeMode: "ACTIVE",
@@ -58,6 +60,15 @@ describe("TimeUpgradeModeCard (#13124)", () => {
     };
   });
 
+  it("keeps the mode on screen when a later refresh fails (#14862)", () => {
+    mocks.error = new Error("offline");
+
+    render(<TimeUpgradeModeCard />);
+
+    expect(screen.getByTestId("time-upgrade-mode-badge")).toHaveTextContent("Pilot active");
+    expect(screen.getByRole("alert")).toHaveTextContent("Couldn't refresh");
+  });
+
   it("shows active mode, counts, and pause button for managers", async () => {
     const user = userEvent.setup();
     mocks.mutateAsync.mockResolvedValue({ ...mocks.settings, timeUpgradeMode: "DISABLED" });
@@ -66,7 +77,7 @@ describe("TimeUpgradeModeCard (#13124)", () => {
 
     expect(screen.getByTestId("time-upgrade-mode-badge")).toHaveTextContent("Pilot active");
     expect(screen.getByText("3 active opt-ins")).toBeInTheDocument();
-    expect(screen.getByText("1 notices pending")).toBeInTheDocument();
+    expect(screen.getByText("1 notice pending")).toBeInTheDocument();
 
     await user.click(screen.getByTestId("time-upgrade-pause-button"));
 

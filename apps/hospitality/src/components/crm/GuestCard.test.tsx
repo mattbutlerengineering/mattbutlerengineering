@@ -114,6 +114,19 @@ describe("GuestCard", () => {
     });
   });
 
+  it("shows the notes saved on the profile (#15025)", () => {
+    mockUseGuest.mockReturnValue({
+      data: makeGuest({ notes: "Severe shellfish allergy" }),
+      isLoading: false,
+      error: null,
+      refetch: vi.fn(),
+    });
+    render(<GuestCard guestId="guest-1" />);
+    expect(screen.getByRole("group", { name: "Profile Notes" })).toHaveTextContent(
+      "Severe shellfish allergy"
+    );
+  });
+
   describe("error state", () => {
     it("renders error message when fetch fails", () => {
       mockUseGuest.mockReturnValue({
@@ -124,6 +137,19 @@ describe("GuestCard", () => {
       });
       render(<GuestCard guestId="guest-1" />);
       expect(screen.getByTestId("guest-card-error")).toBeDefined();
+    });
+
+    it("keeps the guest on screen when a later refresh fails (#14862)", () => {
+      mockUseGuest.mockReturnValue({
+        data: makeGuest(),
+        isLoading: false,
+        error: new Error("Network error"),
+        refetch: vi.fn(),
+      });
+      render(<GuestCard guestId="guest-1" />);
+      expect(screen.getByText("Alice Smith")).toBeInTheDocument();
+      expect(screen.queryByTestId("guest-card-error")).toBeNull();
+      expect(screen.getByText("Couldn't refresh")).toBeInTheDocument();
     });
 
     it("titles the load-failure alert", () => {

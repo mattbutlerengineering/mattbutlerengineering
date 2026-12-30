@@ -449,6 +449,41 @@ describe("ConfirmationView", () => {
     expect(screen.getByText("C".repeat(80)).className).toBe("detailValue");
   });
 
+  it.each([["Free cancellation up to 24 hours before."], [null]])(
+    "says the table upgrade fee is charged when the guest dines (#14805, policy: %s)",
+    (summary) => {
+      render(
+        <ConfirmationView
+          reservation={makeReservation()}
+          depositAmountCents={5000}
+          upgradeFeeCents={1500}
+          cancellationPolicySummary={summary}
+          onNewBooking={mockOnNewBooking}
+        />
+      );
+      const notice = screen.getByText(/secures a deposit/).textContent;
+      expect(notice).toContain("When you dine, only the $15.00 table upgrade fee is charged.");
+      expect(notice).toMatch(summary ? /up to \$50\.00/ : /no late-cancellation or no-show fee/);
+    }
+  );
+
+  it("says the deposit is only charged under a cancellation policy, never without one (#14685)", () => {
+    const view = (summary: string | null) => (
+      <ConfirmationView
+        reservation={makeReservation()}
+        depositAmountCents={5000}
+        cancellationPolicySummary={summary}
+        onNewBooking={mockOnNewBooking}
+      />
+    );
+    const { rerender } = render(view("Free cancellation up to 24 hours before."));
+    expect(screen.getByText(/secures a deposit/).textContent).toMatch(/if you cancel late/);
+    rerender(view(null));
+    const notice = screen.getByText(/secures a deposit/).textContent;
+    expect(notice).toMatch(/no late-cancellation or no-show fee/);
+    expect(notice).not.toMatch(/cancel late/);
+  });
+
   it("calls onNewBooking when 'Make Another Reservation' is clicked", () => {
     render(<ConfirmationView reservation={makeReservation()} onNewBooking={mockOnNewBooking} />);
     fireEvent.click(screen.getByText("Make Another Reservation"));

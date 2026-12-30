@@ -1,4 +1,4 @@
-import type { Deposit, DepositStatusView } from "@mbe/types";
+import type { Deposit, DepositStatusView, OwedRefund } from "@mbe/types";
 import type { CreateDepositRequest } from "@mbe/api-client";
 import { createQueryHook } from "./create-query-hook.js";
 import { createMutationHook } from "./create-mutation-hook.js";
@@ -28,6 +28,48 @@ const useDepositByReservationQuery = createQueryHook<
 export function useDepositByReservation(reservationId: string | null | undefined) {
   return useDepositByReservationQuery({ reservationId });
 }
+
+/* ── useRetryDepositRefund mutation ──────────────────── */
+
+/**
+ * Sends again a refund the guest's bank returned (#15129). The status view carries no deposit id,
+ * so this admin action looks it up first.
+ */
+export const useRetryDepositRefund = createMutationHook<{ reservationId: string }, Deposit | null>({
+  invalidateKeys: [RESERVATIONS_QUERY_KEY, DEPOSITS_QUERY_KEY],
+  conflictKeys: [RESERVATIONS_QUERY_KEY, DEPOSITS_QUERY_KEY],
+  mutationFn: async (api, { reservationId }) => {
+    const deposit = await api.deposits.getByReservation(reservationId);
+    return deposit && api.deposits.retryRefund(deposit.id);
+  },
+});
+
+/* ── useSettleDepositRefund mutation ─────────────────── */
+
+/** Records that the venue gave the guest that refund outside Stripe, for example in cash (#15136). */
+export const useSettleDepositRefund = createMutationHook<
+  { reservationId: string; refundOwedCents: number },
+  Deposit | null
+>({
+  invalidateKeys: [RESERVATIONS_QUERY_KEY, DEPOSITS_QUERY_KEY],
+  conflictKeys: [RESERVATIONS_QUERY_KEY, DEPOSITS_QUERY_KEY],
+  mutationFn: async (api, { reservationId, refundOwedCents }) => {
+    const deposit = await api.deposits.getByReservation(reservationId);
+    return deposit && api.deposits.settleRefund(deposit.id, refundOwedCents);
+  },
+});
+
+/* ── useOwedRefunds ──────────────────────────────────── */
+
+const useOwedRefundsQuery = createQueryHook<OwedRefund[], { owedAtVenue: string | null }>({
+  key: DEPOSITS_QUERY_KEY,
+  fetcher: (params, api) => api.deposits.listOwedRefunds(params!.owedAtVenue!),
+  getEnabled: (params) => !!params?.owedAtVenue,
+});
+
+/** The venue's bookings whose guest is still owed a deposit refund (#15137). */
+export const useOwedRefunds = (venueId: string | null) =>
+  useOwedRefundsQuery({ owedAtVenue: venueId });
 
 /* ── useCreateDeposit mutation ───────────────────────── */
 

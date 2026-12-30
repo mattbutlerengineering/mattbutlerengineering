@@ -16,7 +16,10 @@ import enUS from "../i18n/catalogs/en-US.json";
 /* ── Module mocks ─────────────────────────── */
 
 vi.mock("../contexts/VenueContext.js", () => ({ useVenue: vi.fn() }));
-vi.mock("../hooks/useReservations.js", () => ({ useReservations: vi.fn() }));
+vi.mock("../hooks/useReservations.js", () => ({
+  RESERVATIONS_QUERY_KEY: "reservations",
+  useReservations: vi.fn(),
+}));
 // The guest drawer's Fill with chat toggle is for signed-in staff; these suites render signed out
 // (the chat has its own suite, GuestDrawer.chat.test.tsx).
 vi.mock("@mbe/auth/react", () => ({
@@ -80,6 +83,10 @@ vi.mock("../components/recovery/RecoveryInbox.js", () => ({
   RecoveryInbox: () => <div data-testid="recovery-inbox" />,
 }));
 
+vi.mock("../components/recovery/GuestNotes.js", () => ({
+  GuestNotes: () => <div data-testid="guest-notes" />,
+}));
+
 vi.mock("../components/crm/GuestCard.js", () => ({
   GuestCard: ({ guestId }: { guestId: string | null | undefined }) => (
     <div data-testid="guest-card" data-guest-id={guestId} />
@@ -114,7 +121,12 @@ interface MockTextAreaProps {
 vi.mock("@mattbutlerengineering/rialto", () => ({
   // ResourceChip resolves its glyph through getIcon; no glyph is fine for these assertions.
   getIcon: () => undefined,
-  Alert: ({ children }: { children: React.ReactNode }) => <div data-testid="alert">{children}</div>,
+  Alert: ({ children, actions }: { children: React.ReactNode; actions?: React.ReactNode }) => (
+    <div data-testid="alert">
+      {children}
+      {actions}
+    </div>
+  ),
   Badge: ({ children }: { children: React.ReactNode }) => (
     <span data-testid="badge">{children}</span>
   ),
@@ -334,7 +346,7 @@ function makeDirectoryResult(
     selectedGuest: null,
     selectGuest: vi.fn(),
     clearSelection: vi.fn(),
-    addGuest: vi.fn().mockResolvedValue(undefined),
+    addGuest: vi.fn(async ({ name }: { name: string }) => makeGuest({ id: "new", name })),
     updateGuest: vi.fn().mockResolvedValue(undefined),
     isAddingGuest: false,
     isUpdatingGuest: false,
@@ -392,6 +404,16 @@ describe("GuestsPage", () => {
     });
     expect(screen.getAllByText("John Doe").length).toBeGreaterThan(0);
     expect(screen.getAllByText("Jane Smith").length).toBeGreaterThan(0);
+  });
+
+  it("shows happy guests' notes under the Recovery Desk (#15045)", () => {
+    renderPage();
+
+    expect(
+      screen
+        .getByTestId("recovery-inbox")
+        .compareDocumentPosition(screen.getByTestId("guest-notes"))
+    ).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
   });
 
   it("renders segment stats", () => {
@@ -691,7 +713,7 @@ describe("GuestsPage - add guest dialog", () => {
   beforeEach(() => vi.clearAllMocks());
 
   it("calls addGuest when form is submitted", async () => {
-    const addGuest = vi.fn().mockResolvedValue(undefined);
+    const addGuest = vi.fn(async ({ name }: { name: string }) => makeGuest({ id: "new", name }));
     const user = userEvent.setup();
     const directory = makeDirectoryResult({ guests: [], addGuest });
     vi.mocked(useVenue).mockReturnValue(makeVenueContext());
@@ -717,7 +739,7 @@ describe("GuestsPage - add guest dialog", () => {
   });
 
   it("rejects a name-only guest client-side — the API requires email or phone", async () => {
-    const addGuest = vi.fn().mockResolvedValue(undefined);
+    const addGuest = vi.fn(async ({ name }: { name: string }) => makeGuest({ id: "new", name }));
     const user = userEvent.setup();
     renderPage({ guests: [], addGuest });
 
@@ -732,7 +754,7 @@ describe("GuestsPage - add guest dialog", () => {
   });
 
   it("sends the Notes field to the API", async () => {
-    const addGuest = vi.fn().mockResolvedValue(undefined);
+    const addGuest = vi.fn(async ({ name }: { name: string }) => makeGuest({ id: "new", name }));
     const user = userEvent.setup();
     renderPage({ guests: [], addGuest });
 
@@ -751,6 +773,48 @@ describe("GuestsPage - add guest dialog", () => {
     );
   });
 
+  it("keeps the form open and says whose contact it is when it is another guest's (#14821)", async () => {
+    const addGuest = vi
+      .fn()
+      .mockResolvedValueOnce(makeGuest({ id: "g2", name: "Bob Smith" }))
+      .mockResolvedValueOnce(makeGuest({ id: "g3", name: "ana" }));
+    const selectGuest = vi.fn();
+    const user = userEvent.setup();
+    renderPage({ guests: [], addGuest, selectGuest });
+    const submit = () => fireEvent.click(screen.getAllByText("Add Guest").at(-1)!);
+
+    fireEvent.click(screen.getByText("Add Guest"));
+    await user.type(await screen.findByLabelText("Name"), "Ana");
+    await user.type(screen.getByLabelText("Phone"), "+12125550100");
+    submit();
+
+    expect((await screen.findByTestId("alert")).textContent).toContain("Bob Smith");
+    expect(screen.getByLabelText("Name")).toHaveValue("Ana");
+    expect(selectGuest).not.toHaveBeenCalled();
+
+    // Another number is Ana's own: she is added and the form closes.
+    await user.type(screen.getByLabelText("Phone"), "9");
+    submit();
+    await waitFor(() => expect(screen.queryByTestId("dialog")).toBeNull());
+    expect(selectGuest).not.toHaveBeenCalled();
+  });
+
+  it("opens the profile that has the contact when asked (#14821)", async () => {
+    const addGuest = vi.fn().mockResolvedValue(makeGuest({ id: "g2", name: "Bob Smith" }));
+    const selectGuest = vi.fn();
+    const user = userEvent.setup();
+    renderPage({ guests: [], addGuest, selectGuest });
+
+    fireEvent.click(screen.getByText("Add Guest"));
+    await user.type(await screen.findByLabelText("Name"), "Ana");
+    await user.type(screen.getByLabelText("Phone"), "+12125550100");
+    fireEvent.click(screen.getAllByText("Add Guest").at(-1)!);
+    fireEvent.click(await screen.findByText("Open profile"));
+
+    expect(selectGuest).toHaveBeenCalledWith("g2");
+    expect(screen.queryByTestId("dialog")).toBeNull();
+  });
+
   it("disables submit button when name is empty", async () => {
     renderPage({ guests: [] });
 
@@ -763,7 +827,7 @@ describe("GuestsPage - add guest dialog", () => {
   });
 
   it("closes dialog on successful add", async () => {
-    const addGuest = vi.fn().mockResolvedValue(undefined);
+    const addGuest = vi.fn(async ({ name }: { name: string }) => makeGuest({ id: "new", name }));
     const user = userEvent.setup();
     const directory = makeDirectoryResult({ guests: [], addGuest });
     vi.mocked(useVenue).mockReturnValue(makeVenueContext());

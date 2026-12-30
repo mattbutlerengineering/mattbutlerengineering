@@ -82,7 +82,10 @@ export interface ClosureRefundStore {
 }
 
 export interface ClosureRefundDeps {
-  deposits: Pick<DepositService, "getByReservationId" | "hold" | "refund" | "writeOffUncaptured">;
+  deposits: Pick<
+    DepositService,
+    "getByReservationId" | "hold" | "refund" | "writeOffUncaptured" | "sendOwedRefund"
+  >;
   payments: PaymentsPort;
   store: ClosureRefundStore;
 }
@@ -176,13 +179,18 @@ async function refundCaptured(
   // ever grows and so kept counting a closure refund that later failed (#7790). A dashboard
   // capture can be smaller than the deposit, so cap at what was captured.
   const { capturedCents, refundedCents } = await deps.payments.getChargeAmounts(pi);
-  const owed = Math.min(deposit.amountCents, capturedCents) - refundedCents;
+  const owed =
+    Math.min(deposit.amountCents, capturedCents) -
+    refundedCents -
+    (deposit.refundSettledCents ?? 0);
   if (owed <= 0) return "done";
   // An earlier attempt at this amount that failed at Stripe would be replayed from the
   // idempotency cache under the same key, so each failure moves the key on.
   const failed = await deps.payments.countFailedDepositRefunds(pi, deposit.id, "closureRefund");
   const key = `${deposit.id}:closureRefund:${owed}${failed > 0 ? `:${failed}` : ""}`;
-  await deps.payments.createPartialRefund(pi, owed, deposit.id, key, "closureRefund");
+  await deps.deposits.sendOwedRefund(deposit, () =>
+    deps.payments.createPartialRefund(pi, owed, deposit.id, key, "closureRefund")
+  );
   return "done";
 }
 

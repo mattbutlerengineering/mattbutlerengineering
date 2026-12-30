@@ -5,8 +5,9 @@ import React from "react";
 import { createApiClient, ApiClientError } from "@mbe/api-client";
 import { StaffDepositSection } from "./StaffDepositSection.js";
 import { ERROR_COPY } from "../../lib/describe-api-error.js";
+import { DEPOSITS_QUERY_KEY } from "../../hooks/useDeposits.js";
 import { RESERVATIONS_QUERY_KEY } from "../../hooks/useReservations.js";
-import type { Deposit } from "@mbe/types";
+import type { Deposit, DepositStatusView } from "@mbe/types";
 
 /* ── Mock transport ─────────────────────────────────── */
 
@@ -45,6 +46,8 @@ function jsonResponse(body: unknown, status = 200): Response {
     headers: { "Content-Type": "application/json" },
   });
 }
+
+const mockToast = vi.hoisted(() => vi.fn());
 
 vi.mock("@mattbutlerengineering/rialto", () => ({
   Button: ({
@@ -101,6 +104,26 @@ vi.mock("@mattbutlerengineering/rialto", () => ({
       />
     </div>
   ),
+  useToast: () => ({ toast: mockToast }),
+  ConfirmDialog: ({
+    open,
+    variant,
+    description,
+    confirmLabel,
+    onConfirm,
+  }: {
+    open: boolean;
+    variant?: string;
+    description?: React.ReactNode;
+    confirmLabel?: string;
+    onConfirm: () => void;
+  }) =>
+    open ? (
+      <div role={variant === "destructive" ? "alertdialog" : "dialog"}>
+        {description}
+        <button onClick={onConfirm}>{confirmLabel}</button>
+      </div>
+    ) : null,
 }));
 
 const mockDeposit: Deposit = {
@@ -120,7 +143,7 @@ const mockDeposit: Deposit = {
 };
 
 interface RenderOptions {
-  existingDeposit?: Deposit | null;
+  existingDeposit?: DepositStatusView | null;
   isLoading?: boolean;
   fetchError?: unknown;
 }
@@ -140,7 +163,14 @@ function renderSection({ existingDeposit, isLoading, fetchError }: RenderOptions
       />
     </QueryClientProvider>
   );
-  return { ...utils, invalidateSpy };
+  /** What the refetch brings back. */
+  const showDeposit = (next: RenderOptions["existingDeposit"]) =>
+    utils.rerender(
+      <QueryClientProvider client={queryClient}>
+        <StaffDepositSection reservationId="res-1" existingDeposit={next} />
+      </QueryClientProvider>
+    );
+  return { ...utils, invalidateSpy, showDeposit };
 }
 
 /** A 403 the way `@mbe/api-client` raises it — non-admin looking up a deposit. */
@@ -173,9 +203,31 @@ describe("StaffDepositSection", () => {
     expect(screen.getByText(/Uncollectable/)).toBeDefined();
   });
 
+  it("labels a deposit that was never charged as released, not refunded (#14411)", () => {
+    renderSection({ existingDeposit: { ...mockDeposit, status: "refunded" } });
+    expect(screen.getByText(/Released/)).toBeDefined();
+    expect(screen.queryByText(/Refunded/)).toBeNull();
+  });
+
   it("labels a partially refunded deposit (#5719 LOW)", () => {
     renderSection({ existingDeposit: { ...mockDeposit, status: "partial_refunded" } });
     expect(screen.getByText(/Partially Refunded/)).toBeDefined();
+  });
+
+  it("says what was charged after a visit at an upgraded table, not that it was refunded (#14805)", () => {
+    renderSection({
+      existingDeposit: {
+        ...mockDeposit,
+        amountCents: 7500,
+        status: "partial_refunded",
+        refundAmountCents: 2500,
+        upgradeFeeChargedCents: 5000,
+      },
+    });
+    expect(
+      screen.getByText("$75.00 — only the $50.00 table upgrade fee was charged")
+    ).toBeDefined();
+    expect(screen.queryByText(/Refunded/)).toBeNull();
   });
 
   it("shows a post-capture Stripe refund when one was reconciled (#5749 MEDIUM-B)", () => {
@@ -194,6 +246,186 @@ describe("StaffDepositSection", () => {
       existingDeposit: { ...mockDeposit, status: "applied", postCaptureRefundCents: cents },
     });
     expect(screen.queryByText(/via Stripe/)).toBeNull();
+  });
+
+  describe("a refund the guest's bank sent back (#15129)", () => {
+    const owed = {
+      ...mockDeposit,
+      status: "applied",
+      postCaptureRefundCents: 2500,
+      refundOwedCents: 2500,
+    } as const;
+
+    it("says it is still owed instead of refunded, and sends it again", async () => {
+      mockFetch
+        .mockResolvedValueOnce(jsonResponse({ data: { ...mockDeposit, status: "applied" } }))
+        .mockResolvedValueOnce(jsonResponse({ data: { ...mockDeposit, status: "applied" } }));
+      renderSection({ existingDeposit: owed });
+
+      expect(screen.getByText(/\$25\.00 is still owed/)).toBeDefined();
+      expect(screen.queryByText(/via Stripe/)).toBeNull();
+      fireEvent.click(screen.getByText("Send refund again"));
+
+      await waitFor(() => expect(mockFetch).toHaveBeenCalledTimes(2));
+      const [url, init] = mockFetch.mock.calls[1]!;
+      expect(init?.method).toBe("POST");
+      expect(String(url)).toMatch(/\/dep-1\/retry-refund$/);
+    });
+
+    it("still shows what the guest did get back on a partly refunded deposit", () => {
+      renderSection({
+        existingDeposit: {
+          ...owed,
+          status: "partial_refunded",
+          postCaptureRefundCents: 500,
+          refundOwedCents: 1500,
+        },
+      });
+
+      expect(screen.getByText("Refunded $5.00 via Stripe")).toBeDefined();
+    });
+
+    it("marks it as paid another way, after asking (#15136)", async () => {
+      mockFetch
+        .mockResolvedValueOnce(jsonResponse({ data: { ...mockDeposit, status: "applied" } }))
+        .mockResolvedValueOnce(jsonResponse({ data: { ...mockDeposit, status: "applied" } }));
+      renderSection({ existingDeposit: owed });
+
+      fireEvent.click(screen.getByText("Paid another way"));
+      expect(mockFetch).not.toHaveBeenCalled();
+      // It cannot be undone, so the dialog starts on Cancel (#15154).
+      expect(screen.getByRole("alertdialog")).toBeDefined();
+      fireEvent.click(screen.getByText("Mark as paid"));
+
+      await waitFor(() => expect(mockFetch).toHaveBeenCalledTimes(2));
+      const [url, init] = mockFetch.mock.calls[1]!;
+      expect(init?.method).toBe("POST");
+      expect(String(url)).toMatch(/\/dep-1\/settle-refund$/);
+      expect(JSON.parse(String(init?.body))).toEqual({ refundOwedCents: 2500 });
+      await waitFor(() =>
+        expect(mockToast).toHaveBeenCalledWith({
+          title: "$25.00 paid to the guest another way",
+          variant: "success",
+        })
+      );
+    });
+
+    it.each([
+      ["Send refund again", null],
+      ["Paid another way", "Mark as paid"],
+    ])("%s: says so and reloads when the refund is being sent already", async (button, confirm) => {
+      mockFetch
+        .mockResolvedValueOnce(jsonResponse({ data: { ...mockDeposit, status: "applied" } }))
+        .mockResolvedValueOnce(
+          jsonResponse(
+            {
+              type: "about:blank",
+              title: "Conflict",
+              status: 409,
+              detail: "x",
+              code: "deposit-changed",
+            },
+            409
+          )
+        );
+      const { invalidateSpy, showDeposit } = renderSection({ existingDeposit: owed });
+      fireEvent.click(screen.getByText(button));
+      if (confirm) fireEvent.click(screen.getByText(confirm));
+
+      await waitFor(() =>
+        expect(screen.getByText(/colleague already changed this deposit/)).toBeDefined()
+      );
+      expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: [RESERVATIONS_QUERY_KEY] });
+      expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: [DEPOSITS_QUERY_KEY] });
+      // The colleague settled it, so nothing is owed any more; the reason must stay on screen.
+      showDeposit({ ...owed, refundOwedCents: null, refundSettledCents: 2500 });
+      expect(screen.getByText(/colleague already changed this deposit/)).toBeDefined();
+    });
+
+    it.each([
+      ["Send refund again", null, "Paid another way", "Mark as paid"],
+      ["Paid another way", "Mark as paid", "Send refund again", null],
+    ])("%s was refused: trying the other way clears that", async (first, ok1, second, ok2) => {
+      const refusal = {
+        type: "about:blank",
+        title: "Conflict",
+        status: 409,
+        detail: "x",
+        code: "deposit-changed",
+      };
+      const found = () => jsonResponse({ data: { ...mockDeposit, status: "applied" } });
+      mockFetch
+        .mockResolvedValueOnce(found())
+        .mockResolvedValueOnce(jsonResponse(refusal, 409))
+        .mockResolvedValueOnce(found())
+        .mockResolvedValueOnce(found());
+      renderSection({ existingDeposit: owed });
+      fireEvent.click(screen.getByText(first));
+      if (ok1) fireEvent.click(screen.getByText(ok1));
+      await screen.findByText(/colleague already changed this deposit/);
+
+      fireEvent.click(screen.getByText(second));
+      if (ok2) fireEvent.click(screen.getByText(ok2));
+
+      await waitFor(() => expect(mockFetch).toHaveBeenCalledTimes(4));
+      expect(screen.queryByText(/colleague already changed this deposit/)).toBeNull();
+    });
+
+    it("does not say money paid another way came back through Stripe (#15136)", () => {
+      renderSection({
+        existingDeposit: { ...owed, refundOwedCents: null, refundSettledCents: 1500 },
+      });
+
+      expect(screen.getByText("Refunded $10.00 via Stripe")).toBeDefined();
+      expect(screen.getByText("$15.00 paid to the guest another way")).toBeDefined();
+      expect(screen.queryByText("Send refund again")).toBeNull();
+    });
+
+    it("says so when it failed again at once", async () => {
+      mockFetch
+        .mockResolvedValueOnce(jsonResponse({ data: { ...mockDeposit, status: "applied" } }))
+        .mockResolvedValueOnce(
+          jsonResponse({ data: { ...mockDeposit, status: "applied", refundOwedCents: 2500 } })
+        );
+      renderSection({ existingDeposit: owed });
+      fireEvent.click(screen.getByText("Send refund again"));
+
+      await waitFor(() => expect(screen.getByText(/failed again/)).toBeDefined());
+    });
+
+    it.each([
+      ["Send refund again", null],
+      ["Paid another way", "Mark as paid"],
+    ])("%s: a server error goes once the booking shows nothing owed", async (button, confirm) => {
+      if (confirm)
+        mockFetch.mockResolvedValueOnce(
+          jsonResponse({ data: { ...mockDeposit, status: "applied" } })
+        );
+      mockFetch.mockResolvedValue(jsonResponse({ title: "Server", status: 500 }, 500));
+      const { showDeposit } = renderSection({ existingDeposit: owed });
+      fireEvent.click(screen.getByText(button));
+      if (confirm) fireEvent.click(screen.getByText(confirm));
+      await screen.findByText(ERROR_COPY.serverError.detail);
+
+      showDeposit({ ...owed, refundOwedCents: null });
+      expect(screen.queryByText(ERROR_COPY.serverError.detail)).toBeNull();
+    });
+
+    it("says why when it could not be sent", async () => {
+      mockFetch.mockResolvedValueOnce(jsonResponse({ title: "Server", status: 500 }, 500));
+      renderSection({ existingDeposit: owed });
+      fireEvent.click(screen.getByText("Send refund again"));
+
+      await waitFor(() => expect(screen.getByText(ERROR_COPY.serverError.detail)).toBeDefined());
+    });
+
+    it("offers someone who is not an admin no button", () => {
+      adminState.isAdmin = false;
+      renderSection({ existingDeposit: owed });
+
+      expect(screen.getByText(/Ask an admin to send it again or mark it as paid/)).toBeDefined();
+      expect(screen.queryByText("Send refund again")).toBeNull();
+    });
   });
 
   it("shows deposit form when collect button clicked", () => {

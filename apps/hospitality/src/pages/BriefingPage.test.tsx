@@ -556,6 +556,28 @@ describe("BriefingPage", () => {
       expect(screen.getByText(STAFF_NOTE)).toBeDefined();
     });
 
+    it("shows every staff note, newest first (#15011)", () => {
+      const entry = entryWith("");
+      mockBriefing({
+        data: [
+          {
+            ...entry,
+            guest: {
+              ...entry.guest!,
+              staffNotes: [
+                { text: "Likes the window", createdBy: "staff-1", createdAt: atLocal("12:00") },
+                { text: "Carries an EpiPen", createdBy: "staff-2", createdAt: atLocal("09:00") },
+              ],
+            },
+          },
+        ],
+      });
+      renderPage();
+      const newest = screen.getByText("Likes the window");
+      const older = screen.getByText("Carries an EpiPen");
+      expect(newest.compareDocumentPosition(older)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    });
+
     it("sets the guest's words upright with the wrapping rule; the staff note stays italic (CSS text)", () => {
       const css = readFileSync(
         resolve(process.cwd(), "src/pages/BriefingPage.module.css"),
@@ -566,9 +588,9 @@ describe("BriefingPage", () => {
       expect(rule("requests")).toMatch(/white-space:\s*pre-wrap;/);
       expect(rule("requests")).toMatch(/overflow-wrap:\s*anywhere;/);
       expect(rule("requests")).not.toMatch(/italic/);
-      expect(rule("notes").trim()).toBe(
-        "color: var(--rialto-text-secondary);\n  font-style: italic;"
-      );
+      expect(rule("notes")).toMatch(/font-style:\s*italic;/);
+      // A long link in a note must not run past the card (#15011).
+      expect(rule("notes")).toMatch(/overflow-wrap:\s*anywhere;/);
     });
   });
 
@@ -749,6 +771,42 @@ describe("BriefingPage", () => {
       expect(screen.getByTestId("banner-details")).toHaveTextContent(error.message);
       // Segments stay operable beside the banner.
       expect(screen.getByTestId("segmented-control")).toBeInTheDocument();
+      expect(screen.queryByTestId("empty-state")).toBeNull();
+    });
+
+    it("keeps the guest cards, and says they may be out of date, when a refresh fails (#14877)", async () => {
+      const briefing = mockBriefing({ data: [makeEntry()], error: serverError() });
+
+      renderPage();
+
+      expect(screen.getByText("Jane Doe")).toBeInTheDocument();
+      expect(screen.getByTestId("banner-title")).toHaveTextContent(
+        enUS.errorBanner.refreshFailedTitle
+      );
+      await act(async () => {
+        fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+      });
+      expect(briefing.refetch).toHaveBeenCalledTimes(1);
+    });
+
+    it("says nothing about an empty night while its refresh is failing (#14877)", () => {
+      mockBriefing({ data: [], error: serverError() });
+
+      renderPage();
+
+      expect(screen.getByTestId("banner-title")).toHaveTextContent(
+        enUS.errorBanner.refreshFailedTitle
+      );
+      expect(screen.queryByTestId("empty-state")).toBeNull();
+    });
+
+    it("says nothing about an empty segment while its refresh is failing (#14877)", () => {
+      mockBriefing({ data: [makeEntry({ startTime: atLocal("19:00") })], error: serverError() });
+
+      renderPage();
+      fireEvent.click(screen.getByTestId("segment-early"));
+
+      expect(screen.queryByText("Jane Doe")).toBeNull();
       expect(screen.queryByTestId("empty-state")).toBeNull();
     });
 

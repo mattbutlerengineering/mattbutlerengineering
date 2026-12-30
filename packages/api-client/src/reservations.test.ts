@@ -207,6 +207,39 @@ describe("ReservationsClient", () => {
     });
   });
 
+  describe("updateWithWarning", () => {
+    it("returns the reservation and the code of a warning about the move (#14695)", async () => {
+      mockFetch.mockResolvedValueOnce(
+        jsonResponse({
+          data: fakeReservation,
+          warning: "The deposit will run out.",
+          warningCode: "DEPOSIT_WOULD_EXPIRE",
+        })
+      );
+
+      const result = await makeClient().updateWithWarning("r1", { partySize: 4 });
+
+      const [url, options] = mockFetch.mock.calls[0]!;
+      expect(url).toBe("https://api.test.com/api/v1/reservations/r1");
+      expect(options?.method).toBe("PATCH");
+      expect(JSON.parse(options?.body as string)).toEqual({ partySize: 4 });
+      expect(result).toEqual({
+        reservation: fakeReservation,
+        warningCode: "DEPOSIT_WOULD_EXPIRE",
+      });
+    });
+
+    it("keeps the saved reservation when the warning is one it does not know", async () => {
+      mockFetch.mockResolvedValueOnce(
+        jsonResponse({ data: fakeReservation, warningCode: "SOMETHING_NEWER" })
+      );
+
+      const result = await makeClient().updateWithWarning("r1", { partySize: 4 });
+
+      expect(result.reservation).toEqual(fakeReservation);
+    });
+  });
+
   describe("markNoShow", () => {
     it("sends PATCH with status NO_SHOW and returns both the reservation and an optional warning (#5719 M2)", async () => {
       const noShow = { ...fakeReservation, status: "NO_SHOW" };
@@ -874,9 +907,20 @@ describe("ReservationsClient invites", () => {
   });
 
   const invite = {
-    venue: { name: "The Oak Table", slug: "the-oak-table" },
+    venue: {
+      name: "The Oak Table",
+      slug: "the-oak-table",
+      address: {
+        line1: "1 Market St",
+        city: "Portland",
+        region: "OR",
+        postalCode: "97201",
+        country: "US",
+      },
+    },
     date: "2026-06-15",
     time: "19:00",
+    durationMinutes: 90,
     partySize: 4,
     rsvps: [{ firstName: "Sam", status: "IN" }],
     status: "CONFIRMED",
@@ -895,7 +939,18 @@ describe("ReservationsClient invites", () => {
 
   it("GETs /public/v1/proposals/:token with the URL-encoded token and unwraps data", async () => {
     const proposal = {
-      venue: { name: "The Oak Table", slug: "the-oak-table", currencyCode: "USD" },
+      venue: {
+        name: "The Oak Table",
+        slug: "the-oak-table",
+        currencyCode: "USD",
+        address: {
+          line1: "120 Dock Street",
+          city: "Brooklyn",
+          region: "NY",
+          postalCode: "11201",
+          country: "US",
+        },
+      },
       date: "2027-01-15",
       status: "SENT",
       seatCount: 16,

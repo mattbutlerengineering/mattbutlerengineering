@@ -101,6 +101,21 @@ describe("describeReadResult", () => {
   });
 
   describe("get_deposit_status (#11017)", () => {
+    it("shows a charged table upgrade fee as a charge, not a refund (#14805)", () => {
+      const card = describeReadResult("get_deposit_status", {
+        hasDeposit: true,
+        status: "partial_refunded",
+        amountCents: 5000,
+        currency: "usd",
+        upgradeFeeChargedCents: 1500,
+      });
+      expect(card?.fields.map((f) => [f.label, f.value])).toEqual([
+        ["Status", "Only the table upgrade fee was charged"],
+        ["Amount", "$50.00"],
+        ["Charged", "$15.00"],
+      ]);
+    });
+
     it("shows status and amount, never timestamps or payment detail", () => {
       const card = describeReadResult("get_deposit_status", {
         hasDeposit: true,
@@ -131,6 +146,16 @@ describe("describeReadResult", () => {
         refundAmountCents: 2000,
       });
       expect(card?.fields.at(-1)).toMatchObject({ label, value: "$20.00" });
+    });
+
+    it("labels a deposit that was never charged as released, not refunded (#14411)", () => {
+      const card = describeReadResult("get_deposit_status", {
+        hasDeposit: true,
+        status: "refunded",
+        amountCents: 5000,
+        currency: "usd",
+      });
+      expect(card?.fields[0]).toMatchObject({ label: "Status", value: "Released" });
     });
 
     it("reads a currency with no minor unit as whole units", () => {

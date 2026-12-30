@@ -241,6 +241,42 @@ describe("VenueProfileCard", () => {
       expect(mutateAsync).toHaveBeenCalledTimes(2);
     });
   });
+
+  it("saves the next venue's profile while the last venue's save still runs, and keeps that failure there (#14958)", async () => {
+    let failFirst: (error: Error) => void = () => {};
+    mutateAsync.mockReturnValueOnce(new Promise((_, reject) => (failFirst = reject)));
+    mutateAsync.mockResolvedValueOnce(makeVenue(null));
+    setVenue({ maxPartySize: 12, profile: PROFILE });
+    const card = (
+      <ToastProvider>
+        <VenueProfileCard />
+      </ToastProvider>
+    );
+    const { rerender } = render(card);
+    fireEvent.click(screen.getByRole("button", { name: "Save profile" }));
+
+    setVenue({ maxPartySize: 12, profile: PROFILE }, "venue-2");
+    rerender(
+      <ToastProvider>
+        <VenueProfileCard />
+      </ToastProvider>
+    );
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Save profile" }));
+    });
+    expect(mutateAsync).toHaveBeenCalledTimes(2);
+    expect(mutateAsync.mock.lastCall?.[0]).toMatchObject({ venueId: "venue-2" });
+
+    await act(async () => failFirst(new Error("boom")));
+    expect(screen.queryByText(/Something went wrong/)).toBeNull();
+    setVenue({ maxPartySize: 12, profile: PROFILE });
+    rerender(
+      <ToastProvider>
+        <VenueProfileCard />
+      </ToastProvider>
+    );
+    expect(screen.getByText(/Something went wrong/)).toBeInTheDocument();
+  });
 });
 
 describe("VenueProfileCard for a Host", () => {

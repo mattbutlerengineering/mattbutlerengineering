@@ -186,14 +186,19 @@ describe("dispatcher messaging adapter (send halves moved verbatim)", () => {
   );
 
   it("booking-cancelled: the booking payload plus the guest's channel preference", async () => {
-    const { messaging, dispatcher } = setup();
+    const { messaging, dispatcher } = setup(
+      vi.fn().mockResolvedValue({ ...venue, slug: "oak-table" })
+    );
     await messaging.send({
       kind: "booking-cancelled",
       reservation: res(),
       manageToken: "tok",
       initiator: "staff",
     });
-    expect(dispatcher.sendBookingCancelled).toHaveBeenCalledWith(bookingPayload, "email_only");
+    expect(dispatcher.sendBookingCancelled).toHaveBeenCalledWith(
+      { ...bookingPayload, venueSlug: "oak-table" },
+      "email_only"
+    );
   });
 
   it("booking-cancelled: a send failure is logged, not rethrown; a venue lookup failure rejects", async () => {

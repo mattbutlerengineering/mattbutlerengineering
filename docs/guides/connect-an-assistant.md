@@ -72,7 +72,7 @@ A read-only token (the default) gets five read-only tools and nothing else. Name
 | ------------------------- | ------------------------------------------------ | -------------------------------------------------------------------------------------- |
 | `list_venues`             | nothing                                          | Lists the venues you belong to: `id`, `name`, `ianaTimezone`.                          |
 | `check_availability`      | `venueId`, `date` (YYYY-MM-DD), `partySize`      | Lists the time slots open to online guests on a date (the online booking widget view). |
-| `lookup_reservation`      | `venueId`, optional `guestName`, optional `date` | Finds reservations by guest name and/or date.                                          |
+| `lookup_reservation`      | `venueId`, optional `guestName`, optional `date` | Finds reservations by guest name, date or both; needs one.                             |
 | `search_guests`           | `venueId`, `query`                               | Searches the guest directory by name, email or phone.                                  |
 | `list_today_reservations` | `venueId`, optional `date`, optional `status`    | Lists reservations for today (venue-local) or a given date, optionally by status.      |
 

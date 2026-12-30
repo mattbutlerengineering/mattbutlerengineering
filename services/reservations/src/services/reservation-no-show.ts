@@ -1,6 +1,7 @@
 import type { FastifyBaseLogger } from "fastify";
 import type { Reservation } from "@mbe/types";
 import type { Deposit } from "../generated/prisma/index.js";
+import type { StaffRefusalCode } from "./booking-refusal.js";
 import { reservationService } from "./reservation.js";
 import type { ReservationEventActor } from "./reservation-events.js";
 import {
@@ -13,11 +14,13 @@ import {
 } from "./deposit.js";
 import { venueService } from "./venue.js";
 import { evaluateCancellationFee } from "./cancellation-policy.js";
+import { partyHasLeft } from "./party-has-left.js";
 import { transitionReservation, ReservationTransitionError } from "./reservation-state-machine.js";
 
 export type RecordNoShowResult =
   | { success: true; reservation: Reservation; depositWarning?: string }
-  | { success: false; status: 409 | 500; title: string; detail: string };
+  | { success: false; status: 409; code: StaffRefusalCode; title: string; detail: string }
+  | { success: false; status: 500; title: string; detail: string };
 
 const DEPOSIT_FAILURE_RESULT: RecordNoShowResult = {
   success: false,
@@ -69,6 +72,7 @@ const DEPOSIT_REFUND_LEG_INCOMPLETE_RESULT: RecordNoShowResult = {
 const DEPOSIT_CONCURRENT_RETRY_RESULT: RecordNoShowResult = {
   success: false,
   status: 409,
+  code: "booking-busy",
   title: "Conflict",
   detail: "Another request is already processing this no-show. Please retry.",
 };
@@ -102,6 +106,7 @@ const DEPOSIT_CAPTURE_UNVERIFIED_RESULT: RecordNoShowResult = {
 const DEPOSIT_CAPTURE_IN_FLIGHT_RESULT: RecordNoShowResult = {
   success: false,
   status: 409,
+  code: "payment-settling",
   title: "Conflict",
   detail:
     "A previous deposit capture attempt may still be settling with Stripe. Please retry in a few minutes.",
@@ -416,9 +421,25 @@ export async function recordNoShow(
     transitionReservation(reservation.status, "NO_SHOW");
   } catch (err) {
     if (err instanceof ReservationTransitionError) {
-      return { success: false, status: 409, title: "Conflict", detail: err.message };
+      return {
+        success: false,
+        status: 409,
+        code: "booking-changed",
+        title: "Conflict",
+        detail: err.message,
+      };
     }
     throw err;
+  }
+
+  if (await partyHasLeft(reservation)) {
+    return {
+      success: false,
+      status: 409,
+      code: "party-already-left",
+      title: "Conflict",
+      detail: "This party was seated and has left, so it cannot be marked as a no-show.",
+    };
   }
 
   const deposit = await deposits.getByReservationId(reservation.id);
@@ -473,6 +494,12 @@ export async function recordNoShow(
         );
         depositWarning =
           "Deposit authorization could not be captured (it may have expired) — marked uncollectable.";
+      } else if (err instanceof DepositConcurrentUpdateError) {
+        logger.warn(
+          { err, reservationId: reservation.id, depositId: deposit.id },
+          "The deposit's refund is already being sent; the no-show can be retried"
+        );
+        return DEPOSIT_CONCURRENT_RETRY_RESULT;
       } else {
         logger.error(
           { err, reservationId: reservation.id, depositId: deposit.id },
@@ -577,7 +604,13 @@ export async function recordNoShow(
     if (forfeitedDepositId === null) {
       // No money moved this call — the ordinary concurrent-no-show loser.
       if (err instanceof ReservationTransitionError) {
-        return { success: false, status: 409, title: "Conflict", detail: err.message };
+        return {
+          success: false,
+          status: 409,
+          code: "booking-changed",
+          title: "Conflict",
+          detail: err.message,
+        };
       }
       throw err;
     }
@@ -614,6 +647,7 @@ export async function recordNoShow(
     return {
       success: false,
       status: 409,
+      code: "booking-changed",
       title: "Conflict",
       detail: "Reservation was already updated by a concurrent request",
     };

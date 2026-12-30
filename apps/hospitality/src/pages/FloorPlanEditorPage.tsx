@@ -11,7 +11,7 @@ import {
   Text,
   Toggle,
 } from "@mattbutlerengineering/rialto";
-import type { CreateTableRequest, FloorMaterial, WallLayout } from "@mbe/types";
+import type { CreateTableRequest, FloorMaterial, FloorPlan, WallLayout } from "@mbe/types";
 import { AddTableDialog, FloorPlanCanvas } from "../components/floor-plan";
 import { TableDetailsForm } from "../components/floor-plan/TableDetailsForm.js";
 import { WallsPanel } from "../components/floor-plan/WallsPanel.js";
@@ -54,6 +54,15 @@ import { compareTableNames } from "../utils/table-order.js";
 import styles from "./FloorPlanEditorPage.module.css";
 import { availabilityPath } from "../components/availability/availability-address.js";
 
+/** One change to the plan. It gets the plan as it is when it runs, so a retry never sends an old one. */
+type PlanAction = (plan: FloorPlan) => Promise<unknown>;
+
+interface ActionFailure {
+  readonly detail: string;
+  /** What Retry repeats; none when it was the walls, which saving sends again. */
+  readonly action?: PlanAction;
+}
+
 function LiveFloorPlanEditorPage() {
   const { t } = useTranslation();
   const { id } = useParams<{ id: string }>();
@@ -66,7 +75,7 @@ function LiveFloorPlanEditorPage() {
   // The details form reports its own unsaved edits; selecting another table
   // remounts the form (key={table.id}), so the flag resets with the selection.
   const [tableFormDirty, setTableFormDirty] = useState(false);
-  const [actionError, setActionError] = useState<string | null>(null);
+  const [actionFailure, setActionFailure] = useState<ActionFailure | null>(null);
   const [showAddDialog, setShowAddDialog] = useState(false);
   const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
 
@@ -114,57 +123,67 @@ function LiveFloorPlanEditorPage() {
   // loaded (or when the read fails) the viewer is treated as a Host and the field stays hidden.
   const team = useVenueTeam({ venueId: venueId ?? null });
   const isManager = team.data?.viewerRole === "manager";
+  // Everything but saving moved tables and walls, which Retry sends through handleSave.
+  const runAction = useCallback(
+    async (action: PlanAction) => {
+      if (!floorPlan) return;
+      setActionFailure(null);
+      try {
+        await action(floorPlan);
+      } catch (err) {
+        setActionFailure({ detail: describeApiError(err, t).detail, action });
+      }
+    },
+    [floorPlan, t]
+  );
   const handleMaterialChange = useCallback(
     async (sectionId: string, floorMaterial: FloorMaterial | null) => {
       if (!venueId) return;
-      setActionError(null);
-      try {
-        await sectionMutation.mutateAsync({ venueId, sectionId, data: { floorMaterial } });
-      } catch (err) {
-        setActionError(describeApiError(err, t).detail);
-      }
+      await runAction(() =>
+        sectionMutation.mutateAsync({ venueId, sectionId, data: { floorMaterial } })
+      );
     },
-    [venueId, sectionMutation, t]
+    [venueId, sectionMutation, runAction]
   );
 
   const handleGuestSelectableChange = useCallback(
     async (sectionId: string, guestSelectable: boolean) => {
       if (!venueId) return;
-      setActionError(null);
-      try {
-        await sectionMutation.mutateAsync({ venueId, sectionId, data: { guestSelectable } });
-      } catch (err) {
-        setActionError(describeApiError(err, t).detail);
-      }
+      await runAction(() =>
+        sectionMutation.mutateAsync({ venueId, sectionId, data: { guestSelectable } })
+      );
     },
-    [venueId, sectionMutation, t]
+    [venueId, sectionMutation, runAction]
   );
 
   // The plan floor saves on pick, like a section's. Spreading the whole saved layout keeps
   // every other key (walls, sections, grid) the write would otherwise replace.
   const handlePlanFloorChange = useCallback(
     async (floorMaterial: FloorMaterial | null) => {
-      if (!floorPlan) return;
-      setActionError(null);
-      try {
-        await layoutMutation.mutateAsync({
-          floorPlanId: floorPlan.id,
-          layoutJson: { ...floorPlan.layoutJson, floorMaterial },
-        });
-      } catch (err) {
-        setActionError(describeApiError(err, t).detail);
-      }
+      await runAction((plan) =>
+        layoutMutation.mutateAsync({
+          floorPlanId: plan.id,
+          layoutJson: { ...plan.layoutJson, floorMaterial },
+        })
+      );
     },
-    [floorPlan, layoutMutation, t]
+    [layoutMutation, runAction]
   );
 
   const floorPlanId = floorPlan?.id;
   const persist = useCallback(
-    (positions: PositionUpdate[]) => {
-      if (!floorPlanId) return Promise.reject(new Error(t("floorPlan.editor.notLoaded")));
-      return bulkUpdateMutation.mutateAsync({ floorPlanId, positions });
+    async (positions: PositionUpdate[]) => {
+      if (!floorPlanId) throw new Error(t("floorPlan.editor.notLoaded"));
+      try {
+        await bulkUpdateMutation.mutateAsync({ floorPlanId, positions });
+      } catch (err) {
+        // Someone deleted one of these tables, and one missing table refuses the whole save. Read
+        // the plan again so its move is dropped and a retry sends the rest (#14884).
+        if (isNotFound(err)) refetch();
+        throw err;
+      }
     },
-    [bulkUpdateMutation, floorPlanId, t]
+    [bulkUpdateMutation, floorPlanId, refetch, t]
   );
 
   const {
@@ -185,12 +204,12 @@ function LiveFloorPlanEditorPage() {
   });
   const guestSignalBadges = useTableGuestSignalBadges(floorPlan?.venueId);
   const draftSaveError = saveFailure ? describeApiError(saveFailure.error, t).detail : null;
-  const saveError = draftSaveError ?? actionError;
+  const saveError = draftSaveError ?? actionFailure?.detail ?? null;
   const hasChanges = tablesDirty || wallsDirty;
 
   // A new save attempt supersedes any stale set-active/delete error.
   const handleSave = useCallback(async () => {
-    setActionError(null);
+    setActionFailure(null);
     await saveDraft();
     if (wallsDirty && floorPlan && wallsDraft) {
       try {
@@ -198,11 +217,17 @@ function LiveFloorPlanEditorPage() {
           floorPlanId: floorPlan.id,
           layoutJson: { ...floorPlan.layoutJson, walls: wallsDraft },
         });
+        // Saved walls are the server's again: a draft kept here would undo a colleague's later
+        // change (#14886). One edited while the save was on its way stays.
+        setWallsDraft((current) => (current === wallsDraft ? null : current));
       } catch (err) {
-        setActionError(describeApiError(err, t).detail);
+        setActionFailure({ detail: describeApiError(err, t).detail });
       }
     }
   }, [saveDraft, wallsDirty, floorPlan, wallsDraft, layoutMutation, t]);
+
+  const retryFailed = () =>
+    !draftSaveError && actionFailure?.action ? runAction(actionFailure.action) : handleSave();
 
   // Warn on browser tab close / refresh when unsaved changes exist
   useEffect(() => {
@@ -222,17 +247,29 @@ function LiveFloorPlanEditorPage() {
       (hasChanges || tableFormDirty) && currentLocation.pathname !== nextLocation.pathname
   );
 
+  const isLayoutSaving = isSaving || layoutMutation.isPending;
+  // An edit put back by hand is no draft, or a colleague's later walls would look like an unsaved
+  // change here (#14886). While a save is on its way the server is about to hold other walls.
+  const toWallsDraft = useCallback(
+    (next: WallLayout[]) =>
+      !isLayoutSaving && JSON.stringify(next) === JSON.stringify(serverWalls ?? []) ? null : next,
+    [isLayoutSaving, serverWalls]
+  );
+  const handleWallsChange = (next: WallLayout[]) => setWallsDraft(toWallsDraft(next));
+
   // Stable identity (functional update over the draft-or-server walls) so WallShape's memo holds.
   const handleWallEndpointMove = useCallback(
     (wallId: string, end: WallEnd, p: Point) =>
       setWallsDraft((prev) =>
-        (prev ?? serverWalls ?? []).map((w) =>
-          w.id === wallId
-            ? moveWallEndpoint(w, end, p, GRID_SIZE, { width: planWidth, height: planHeight })
-            : w
+        toWallsDraft(
+          (prev ?? serverWalls ?? []).map((w) =>
+            w.id === wallId
+              ? moveWallEndpoint(w, end, p, GRID_SIZE, { width: planWidth, height: planHeight })
+              : w
+          )
         )
       ),
-    [serverWalls, planWidth, planHeight]
+    [serverWalls, planWidth, planHeight, toWallsDraft]
   );
 
   const requestDeleteTable = useCallback((tableId: string) => {
@@ -244,14 +281,12 @@ function LiveFloorPlanEditorPage() {
     if (!tableId) return;
     setPendingDeleteId(null);
 
-    try {
+    await runAction(async () => {
       await deleteTableMutation.mutateAsync(tableId);
       removeTable(tableId);
       setSelectedTableId((prev) => (prev === tableId ? null : prev));
-    } catch (err) {
-      setActionError(describeApiError(err, t).detail);
-    }
-  }, [pendingDeleteId, deleteTableMutation, removeTable, t]);
+    });
+  }, [pendingDeleteId, deleteTableMutation, removeTable, runAction]);
 
   // Auto-save with 1s debounce after changes.
   // Skip when the draft save failed — user must retry manually to avoid an infinite retry loop.
@@ -273,7 +308,7 @@ function LiveFloorPlanEditorPage() {
         return;
       }
 
-      if ((e.metaKey || e.ctrlKey) && e.key === "s") {
+      if ((e.metaKey || e.ctrlKey) && !e.shiftKey && e.key.toLowerCase() === "s") {
         e.preventDefault();
         handleSave();
         return;
@@ -288,14 +323,7 @@ function LiveFloorPlanEditorPage() {
     return () => window.removeEventListener("keydown", handler);
   }, [handleSave]);
 
-  const handleActivate = async () => {
-    if (!floorPlan) return;
-    try {
-      await activateMutation.mutateAsync(floorPlan.id);
-    } catch (err) {
-      setActionError(describeApiError(err, t).detail);
-    }
-  };
+  const handleActivate = () => runAction((plan) => activateMutation.mutateAsync(plan.id));
 
   const handleAddTable = async (data: CreateTableRequest) => {
     const newTable = await addTableMutation.mutateAsync(data);
@@ -388,7 +416,7 @@ function LiveFloorPlanEditorPage() {
 
       {/* Inline save/mutation error — shown without replacing the editor */}
       {displayError && <ErrorRetryBanner error={displayError} onRetry={refetch} />}
-      {saveError && <ErrorRetryBanner error={saveError} onRetry={handleSave} />}
+      {saveError && <ErrorRetryBanner error={saveError} onRetry={retryFailed} />}
       {chatProposal.announcement}
 
       {/* Add Table dialog */}
@@ -504,7 +532,7 @@ function LiveFloorPlanEditorPage() {
           <WallsPanel
             walls={walls}
             selectedId={selectedWallId}
-            onChange={setWallsDraft}
+            onChange={handleWallsChange}
             onSelect={setSelectedWallId}
             planWidth={planWidth}
             planHeight={planHeight}
@@ -593,7 +621,11 @@ function RehearsalFloorPlanPage() {
     return (
       <div className={styles.errorContainer}>
         <ErrorRetryBanner
-          error={error ? error.message : t("floorPlan.editor.notFound")}
+          error={
+            error && !isNotFound(error)
+              ? describeApiError(error, t).detail
+              : t("floorPlan.editor.notFound")
+          }
           onRetry={refetch}
         />
       </div>

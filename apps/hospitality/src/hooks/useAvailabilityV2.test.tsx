@@ -2,10 +2,12 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { renderHook, act, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createElement, type ReactNode } from "react";
+import { ApiClientError } from "@mbe/api-client";
 import type {
   AvailabilityConfigSaveResult,
   AvailabilityConfigV2State,
   ClosureResult,
+  CreateClosureV2Body,
   ReopenResult,
 } from "@mbe/types";
 
@@ -196,6 +198,50 @@ describe("useAvailabilityV2", () => {
     );
     for (const key of EXPECTED_INVALIDATE_KEYS) {
       expect(invalidate).toHaveBeenCalledWith({ queryKey: [key] });
+    }
+  });
+
+  it("reads the config again when a colleague saved first, so the next try can land (#15123)", async () => {
+    const refused = new ApiClientError({
+      type: "about:blank",
+      title: "Conflict",
+      status: 409,
+      detail: "x",
+    });
+    mockApi.availability.saveConfigV2.mockRejectedValue(refused);
+    mockApi.availability.createClosureV2.mockRejectedValue(refused);
+    mockApi.availability.reopenClosureV2.mockRejectedValue(refused);
+    const { wrapper, invalidate } = makeWrapper();
+    const { result } = renderHook(
+      () => ({
+        save: useSaveAvailabilityConfigV2(),
+        create: useCreateClosureV2(),
+        reopen: useReopenClosureV2(),
+      }),
+      { wrapper }
+    );
+    const venueId = "venue-1";
+    const attempts = [
+      () =>
+        result.current.save.mutateAsync({
+          venueId,
+          body: { expectedVersion: 3, changes: { upsert: {}, remove: {} } },
+        }),
+      () =>
+        result.current.create.mutateAsync({
+          venueId,
+          body: {} as CreateClosureV2Body,
+          idempotencyKey: "k",
+        }),
+      () =>
+        result.current.reopen.mutateAsync({ venueId, ruleId: "ex-1", tellCancelledGuests: false }),
+    ];
+    for (const attempt of attempts) {
+      invalidate.mockClear();
+      await act(async () => {
+        await attempt().catch(() => undefined);
+      });
+      expect(invalidate).toHaveBeenCalledWith({ queryKey: [AVAILABILITY_CONFIG_QUERY_KEY] });
     }
   });
 

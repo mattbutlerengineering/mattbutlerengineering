@@ -1,4 +1,5 @@
 import { describe, it, expect, vi } from "vitest";
+import { ERROR_COPY } from "../../lib/describe-api-error.js";
 import { ApiClientError } from "@mbe/api-client";
 import type {
   AvailabilityConfigV2,
@@ -669,12 +670,12 @@ describe("launch-sequence", () => {
       );
 
       expect(result.errorKind).toBeUndefined();
-      expect(result.errorMessage).toContain("slug taken");
+      expect(result.errorMessage).toBe("slug taken");
     });
 
     it("stops at a venue failure without calling anything else, and returns instead of throwing", async () => {
       const api = makeFakeApi();
-      api.venues.create = vi.fn().mockRejectedValue(new Error("Venue slug already exists"));
+      api.venues.create = vi.fn().mockRejectedValue(apiError(500, "Internal Server Error"));
       const draft = makeDraft();
 
       const result = await runLaunchSequence(
@@ -687,14 +688,14 @@ describe("launch-sequence", () => {
       );
 
       expect(result.failedStage).toBe("venue");
-      expect(result.errorMessage).toBe("Venue slug already exists");
+      expect(result.errorMessage).toBe(ERROR_COPY.serverError.detail);
       expect(result.inFlightStage).toBeNull();
       expect(api.floorPlans.create).not.toHaveBeenCalled();
     });
 
     it("stops at a floorPlan failure", async () => {
       const api = makeFakeApi();
-      api.floorPlans.create = vi.fn().mockRejectedValue(new Error("Could not reach service"));
+      api.floorPlans.create = vi.fn().mockRejectedValue(new TypeError("Failed to fetch"));
       const draft = makeDraft();
 
       const result = await runLaunchSequence(
@@ -707,7 +708,7 @@ describe("launch-sequence", () => {
       );
 
       expect(result.failedStage).toBe("floorPlan");
-      expect(result.errorMessage).toBe("Could not reach service");
+      expect(result.errorMessage).toBe(ERROR_COPY.network.detail);
       expect(api.tables.create).not.toHaveBeenCalled();
     });
 
@@ -719,7 +720,7 @@ describe("launch-sequence", () => {
           api.callLog.push(`tables.create:${data.name}`);
           return makeTable(data.name);
         })
-        .mockRejectedValueOnce(new Error("Table limit exceeded"));
+        .mockRejectedValueOnce(apiError(400, "Table limit exceeded"));
       const draft = makeDraft();
 
       const result = await runLaunchSequence(
@@ -752,7 +753,7 @@ describe("launch-sequence", () => {
       );
 
       expect(result.failedStage).toBe("activate");
-      expect(result.errorMessage).toBe("Could not activate");
+      expect(result.errorMessage).toBe("Couldn't make the plan live");
       expect(result.activated).toBe(false);
     });
 
@@ -879,9 +880,7 @@ describe("launch-sequence", () => {
 
     it("stops at an hours failure after the venue exists, before the floor plan", async () => {
       const api = makeFakeApi();
-      api.availability.saveConfigV2 = vi
-        .fn()
-        .mockRejectedValue(new Error("Could not reach service"));
+      api.availability.saveConfigV2 = vi.fn().mockRejectedValue(apiError(429, "Too Many Requests"));
 
       const result = await runLaunchSequence(
         api,
@@ -893,7 +892,7 @@ describe("launch-sequence", () => {
       );
 
       expect(result.failedStage).toBe("hours");
-      expect(result.errorMessage).toBe("Could not reach service");
+      expect(result.errorMessage).toBe(ERROR_COPY.rateLimited.detail);
       expect(result.venueId).toBe("venue-1");
       expect(result.hoursSaved).toBeUndefined();
       expect(api.floorPlans.create).not.toHaveBeenCalled();

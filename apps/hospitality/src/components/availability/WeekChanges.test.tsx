@@ -94,10 +94,23 @@ const schedule = (id: string, fields: Partial<WeeklySchedule> = {}): WeeklySched
   ...fields,
 });
 
+const dinnerOn = (weekdays: readonly number[]): AvailabilityConfigV2["weeklyScheduleServices"] =>
+  weekdays.map((weekday) => ({
+    id: `wss-${weekday}`,
+    weeklyScheduleId: schedule("Regular", { isDefault: true }).id,
+    venueServiceId: "vs-dinner",
+    weekday,
+    opensAt: 1020,
+    lastSeatingAt: 1260,
+    closesAt: 1350,
+    seating: { version: 1, interval: 30 },
+    bookingTypes: ["online"],
+  }));
+
 const config = (fields: Partial<AvailabilityConfigV2> = {}): AvailabilityConfigV2 => ({
   venueServices: [{ id: "vs-dinner", name: "Dinner", position: 0 }],
   weeklySchedules: [schedule("Regular", { isDefault: true })],
-  weeklyScheduleServices: [],
+  weeklyScheduleServices: dinnerOn([0, 1, 2, 3, 4, 5, 6]),
   dateExceptions: [],
   availabilityBlocks: [],
   availabilityBlockTables: [],
@@ -214,6 +227,33 @@ describe("WeekChanges", () => {
     expect(reopen).toHaveLength(1);
     fireEvent.click(reopen[0]!);
     expect(onOpenDay).toHaveBeenCalledWith("2026-11-27");
+  });
+
+  it("reopens on the next day the venue has hours, not a day it never opens (#14836)", () => {
+    renderWeek(
+      config({
+        // Closed Thursday to Saturday; the venue never opens on Sundays or Mondays.
+        weeklyScheduleServices: dinnerOn([2, 3, 4, 5, 6]),
+        availabilityBlocks: [closure("c1", "2026-11-26", "2026-11-28")],
+      })
+    );
+    expect(within(section()).queryByText(/Nov 29 · Reopens/)).toBeNull();
+    expect(within(section()).queryByText(/Nov 30 · Reopens/)).toBeNull();
+  });
+
+  it("says a closure that ran up to a day the venue never opens is over (#14836)", () => {
+    renderWeek(
+      config({
+        // Tuesday to Wednesday closed, never open Thursdays: back on Friday.
+        weeklyScheduleServices: dinnerOn([0, 1, 2, 3, 5, 6]),
+        availabilityBlocks: [closure("c1", "2026-11-24", "2026-11-25")],
+      })
+    );
+    expect(
+      within(section())
+        .getAllByText(/Reopens$/)
+        .map((r) => r.textContent)
+    ).toEqual(["Fri, Nov 27 · Reopens"]);
   });
 
   it("reads special hours with their range and opens the date", () => {

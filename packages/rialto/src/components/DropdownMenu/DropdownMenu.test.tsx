@@ -285,6 +285,59 @@ describe("DropdownMenu", () => {
     expect(onSelect).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ["a label", () => screen.getByText("Clipboard")],
+    ["a divider", () => screen.getByRole("separator")],
+    ["the menu's padding", () => screen.getByRole("menu")],
+  ])("keeps arrow keys working after pressing %s", async (_name, target) => {
+    render(
+      <DropdownMenu
+        trigger={<Button>Actions</Button>}
+        items={[
+          { type: "label", label: "Clipboard" },
+          { id: "copy", label: "Copy" },
+          { type: "divider" },
+          { id: "paste", label: "Paste" },
+        ]}
+      />
+    );
+    await user.click(screen.getByRole("button", { name: /actions/i }));
+    await user.click(target());
+    expect(screen.getByRole("menuitem", { name: /copy/i })).toHaveFocus();
+
+    await user.keyboard("{ArrowDown}");
+    expect(screen.getByRole("menuitem", { name: /paste/i })).toHaveFocus();
+  });
+
+  it("keeps keyboard focus in the open menu after a click on a disabled item", async () => {
+    const onSelect = vi.fn();
+    render(
+      <DropdownMenu
+        trigger={<Button>Actions</Button>}
+        items={[
+          { id: "copy", label: "Copy", onSelect },
+          { id: "archive", label: "Archive", disabled: true, onSelect },
+          { id: "paste", label: "Paste", onSelect },
+        ]}
+      />
+    );
+    await user.click(screen.getByRole("button", { name: /actions/i }));
+    const copy = screen.getByRole("menuitem", { name: /copy/i });
+    expect(copy).toHaveFocus();
+
+    await user.click(screen.getByRole("menuitem", { name: /archive/i }));
+    expect(onSelect).not.toHaveBeenCalled();
+    expect(screen.getByRole("menu")).toBeInTheDocument();
+    expect(copy).toHaveFocus();
+
+    await user.keyboard("{ArrowDown}");
+    expect(screen.getByRole("menuitem", { name: /paste/i })).toHaveFocus();
+
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("menu")).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.getByRole("button", { name: /actions/i })).toHaveFocus());
+  });
+
   it("sets aria-haspopup=menu on trigger", () => {
     render(<DropdownMenu trigger={<Button>Actions</Button>} items={basicItems} />);
     expect(screen.getByRole("button", { name: /actions/i })).toHaveAttribute(
@@ -405,6 +458,25 @@ describe("DropdownMenu", () => {
       expect(btn).toHaveAttribute("aria-expanded", "true");
       expect(onClick).toHaveBeenCalledTimes(1);
       basicItems.forEach((item) => expect(item.onSelect).not.toHaveBeenCalled());
+    });
+
+    it("warns in development when the trigger has no meaningful accessible name", () => {
+      const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+      render(<DropdownMenu trigger={<Button>•••</Button>} items={basicItems} />);
+      expect(warn).toHaveBeenCalledWith(expect.stringMatching(/DropdownMenu:.*accessible name/i));
+      warn.mockRestore();
+    });
+
+    it("does not warn when the trigger has a descriptive accessible name", () => {
+      const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+      render(
+        <DropdownMenu
+          trigger={<Button aria-label="Actions for FP1 — Fiorano">•••</Button>}
+          items={basicItems}
+        />
+      );
+      expect(warn).not.toHaveBeenCalled();
+      warn.mockRestore();
     });
 
     it("ignores ArrowDown/ArrowUp/Home/End safely when all items are disabled", async () => {

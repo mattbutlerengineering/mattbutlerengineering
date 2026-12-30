@@ -6,6 +6,7 @@ import { RehearsalTimeline } from "../components/rehearsal/RehearsalTimeline.js"
 import { ErrorRetryBanner } from "../components/ErrorRetryBanner.js";
 import { PageHeader } from "../components/PageHeader";
 import { useVenue } from "../contexts/VenueContext.js";
+import { useIsHost } from "../hooks/useIsManager.js";
 import { useNow } from "../hooks/useNow.js";
 import { useTables } from "../hooks/useTables.js";
 import { describeApiError } from "../lib/describe-api-error.js";
@@ -21,6 +22,7 @@ import { availabilityPath } from "../components/availability/availability-addres
 export function RehearsalTimelinePage() {
   const { t } = useTranslation();
   const { selectedVenueId } = useVenue();
+  const isHost = useIsHost();
   const now = useNow();
   const {
     data: tables,
@@ -59,14 +61,18 @@ export function RehearsalTimelinePage() {
             <EmptyState
               variant="flat"
               heading={t("timeline.page.noTablesHeading")}
-              description={t("timeline.page.noTablesDescription")}
+              description={
+                isHost ? t("floorPlan.askManager") : t("timeline.page.noTablesDescription")
+              }
               action={
-                <Link
-                  to={availabilityPath({ view: "floorPlans" })}
-                  className={styles.emptyStateLink}
-                >
-                  {t("timeline.page.floorPlans")}
-                </Link>
+                isHost ? undefined : (
+                  <Link
+                    to={availabilityPath({ view: "floorPlans" })}
+                    className={styles.emptyStateLink}
+                  >
+                    {t("timeline.page.floorPlans")}
+                  </Link>
+                )
               }
             />
           ) : (

@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { load } from "js-yaml";
 import { checkWorkflow } from "../check-action-pins.mjs";
 import {
   decideParallelReview,
@@ -237,6 +238,13 @@ describe("parallel-pr-review.yml security and hygiene pins", () => {
 
   it("pins every external action to a commit SHA", () => {
     expect(checkWorkflow("parallel-pr-review.yml", wf).errors).toEqual([]);
+  });
+
+  it("checks out the base branch, not the pull request's own files (#15032)", () => {
+    const checkouts = load(wf).jobs.review.steps.filter((s) =>
+      s.uses?.startsWith("actions/checkout@")
+    );
+    expect(checkouts.map((s) => s.with.ref)).toEqual(["${{ github.event.pull_request.base.ref }}"]);
   });
 
   it("never uses pull_request_target and gates on same-repo trusted authors", () => {

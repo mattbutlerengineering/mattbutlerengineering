@@ -91,6 +91,7 @@ vi.mock("../hooks/useTimeUpgrades.js", () => ({
 vi.mock("../hooks/useAvailabilityV2.js", () => ({
   useAvailabilityConfigV2: () => ({ data: null }),
 }));
+vi.mock("../hooks/useLiveAvailability.js", () => ({ useLiveAvailability: () => undefined }));
 vi.mock("../hooks/useAvailability.js", () => ({
   useAvailabilityConfig: () => ({ data: null }),
   useAvailabilityDays: () => ({ data: undefined }),
@@ -113,7 +114,7 @@ vi.mock("../hooks/useVenues.js", () => ({
   useUpdateVenue: () => ({ mutate: vi.fn(), mutateAsync: vi.fn(), isPending: false }),
 }));
 vi.mock("../hooks/useVenueTeam.js", () => ({
-  useVenueTeam: () => ({ data: undefined }),
+  useVenueTeam: () => ({ data: { viewerRole: "manager" } }),
 }));
 vi.mock("../hooks/useApproveAutopilotMove.js", () => ({
   useApproveAutopilotMove: () => ({ approve: vi.fn(), pendingMoveId: null }),
@@ -164,6 +165,9 @@ vi.mock("../hooks/useCancellationQuote.js", () => ({
 vi.mock("../hooks/useDeposits.js", () => ({
   useDepositByReservation: () => ({ data: null, isLoading: false, error: null }),
   useCreateDeposit: () => ({ isPending: false, mutateAsync: vi.fn() }),
+  useRetryDepositRefund: () => ({ isPending: false, mutateAsync: vi.fn() }),
+  useOwedRefunds: () => ({ data: [], error: null, refetch: vi.fn() }),
+  useSettleDepositRefund: () => ({ isPending: false, mutateAsync: vi.fn() }),
 }));
 vi.mock("../components/availability/TimelineTonight.js", () => ({ TimelineTonight: () => null }));
 vi.mock("../components/crm/GuestCard.js", () => ({ GuestCard: () => null }));
@@ -376,7 +380,8 @@ describe("home and timeline in es-MX", () => {
             postCaptureRefundCents: null,
           } as never
         }
-      />
+      />,
+      { wrapper: ToastProvider }
     );
     expect(screen.getByText("Depósito")).toBeInTheDocument();
     expect(screen.getByText(/Autorizado/)).toBeInTheDocument();
@@ -393,7 +398,7 @@ describe("home and timeline in es-MX", () => {
       onCancel: vi.fn(),
       onMarkNoShow: vi.fn(),
     };
-    const { unmount } = render(<ReservationDetails {...props} />);
+    const { unmount } = render(<ReservationDetails {...props} />, { wrapper: ToastProvider });
     expect(screen.getByText("Tamaño del grupo")).toBeInTheDocument();
     expect(screen.getByText("4 invitados")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Editar reservación" })).toBeInTheDocument();
@@ -407,7 +412,8 @@ describe("home and timeline in es-MX", () => {
         onClose={vi.fn()}
         expanded={false}
         onToggleExpanded={vi.fn()}
-      />
+      />,
+      { wrapper: ToastProvider }
     );
     expect(screen.getByText("grupo de 4")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Más/ })).toBeInTheDocument();
@@ -421,7 +427,8 @@ describe("home and timeline in es-MX", () => {
       { ...RESERVATION, status: "PENDING", startTime: "2999-01-01T00:00:00.000Z" } as Reservation,
       TABLE,
       new Date(),
-      t
+      t,
+      false
     );
     expect(caption).toBe("Mesa 1 sigue ocupada: libérala o cambia de mesa al grupo.");
   });

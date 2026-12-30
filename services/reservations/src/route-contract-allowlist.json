@@ -56,6 +56,10 @@
     "gaps": ["schema"]
   },
   {
+    "key": "POST /api/v1/deposits/:id/retry-refund",
+    "gaps": ["schema"]
+  },
+  {
     "key": "POST /api/v1/event-requests/:id/proposals",
     "gaps": ["schema"]
   },

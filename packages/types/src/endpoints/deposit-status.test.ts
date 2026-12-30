@@ -77,7 +77,7 @@ describe("depositStatusEndpoints", () => {
     expect(get.responses[200].body.safeParse({ data: null }).success).toBe(true);
   });
 
-  it("derives a response allowlist of exactly the ten member-facing fields", () => {
+  it("derives a response allowlist of exactly the thirteen member-facing fields", () => {
     const schema = toResponseJsonSchema(get.responses[200].body) as {
       properties: { data: { nullable: boolean; properties: Record<string, unknown> } };
     };
@@ -92,7 +92,10 @@ describe("depositStatusEndpoints", () => {
       "forfeitedAt",
       "uncollectableAt",
       "postCaptureRefundCents",
+      "refundOwedCents",
+      "refundSettledCents",
       "refundAmountCents",
+      "upgradeFeeChargedCents",
     ]);
     expect(JSON.stringify(schema)).not.toMatch(/stripe|required/i);
   });

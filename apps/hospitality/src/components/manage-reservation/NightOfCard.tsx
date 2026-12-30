@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 import { Alert, Button, Card, Stack, Text } from "@mattbutlerengineering/rialto";
 import { ApiClientError, type GuestSignal, type ManagedVenueAddress } from "@mbe/api-client";
 import { usePublicApiClient } from "../../hooks/usePublicApiClient.js";
-import { buildDirectionsUrl } from "../../utils/directions-url.js";
+import { VenueLocation } from "./VenueLocation.js";
 import { formatDurationLabel } from "../../utils/format.js";
 import { guestSignalAvailability, MAX_LATE_SIGNALS } from "../../utils/guest-signal.js";
 import styles from "./NightOfCard.module.css";
@@ -161,15 +161,7 @@ export function NightOfCard({
           </Text>
         </Stack>
 
-        <a
-          className={styles.directions}
-          href={buildDirectionsUrl(venueName, venue.address)}
-          target="_blank"
-          rel="noopener noreferrer"
-          aria-label={t("manageReservation.nightOf.directionsLabel", { venue: venueName })}
-        >
-          {t("manageReservation.nightOf.directions")}
-        </a>
+        <VenueLocation venueName={venueName} address={venue.address} />
 
         {venue.tonightNote && (
           <Stack gap="xs">

@@ -62,8 +62,8 @@ function stubJobs(): JobsPort {
   };
 }
 
-const ALLOWED_TOP = ["date", "partySize", "rsvps", "status", "time", "venue"];
-const ALLOWED_VENUE = ["name", "slug"];
+const ALLOWED_TOP = ["date", "durationMinutes", "partySize", "rsvps", "status", "time", "venue"];
+const ALLOWED_VENUE = ["address", "name", "slug"];
 
 describe("GET /public/v1/invites/:token", () => {
   let app: FastifyInstance;
@@ -90,12 +90,20 @@ describe("GET /public/v1/invites/:token", () => {
   const get = (token: string) => app.inject({ method: "GET", url: `/public/v1/invites/${token}` });
 
   it("returns only the allow-listed fields", async () => {
+    const address = {
+      line1: "1 Market St",
+      city: "Portland",
+      region: "OR",
+      postalCode: "97201",
+      country: "US",
+    };
     vi.mocked(getInvitePublicView).mockResolvedValue({
       kind: "ok",
       view: {
-        venue: { name: "The Oak Table", slug: "the-oak-table" },
+        venue: { name: "The Oak Table", slug: "the-oak-table", address },
         date: "2026-07-10",
         time: "18:00",
+        durationMinutes: 90,
         partySize: 4,
         rsvps: [],
         status: "CONFIRMED",
@@ -115,9 +123,10 @@ describe("GET /public/v1/invites/:token", () => {
     expect(Object.keys(body.data).sort()).toEqual(ALLOWED_TOP);
     expect(Object.keys(body.data.venue as object).sort()).toEqual(ALLOWED_VENUE);
     expect(body.data).toEqual({
-      venue: { name: "The Oak Table", slug: "the-oak-table" },
+      venue: { name: "The Oak Table", slug: "the-oak-table", address },
       date: "2026-07-10",
       time: "18:00",
+      durationMinutes: 90,
       partySize: 4,
       rsvps: [],
       status: "CONFIRMED",

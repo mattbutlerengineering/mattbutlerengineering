@@ -11,6 +11,35 @@ export default defineVitestConfig({
       branches: 80,
       functions: 90,
       statements: 90,
+      // `lastServiceDateV2`'s lookback loop and fallback, and
+      // `currentServiceDateV2`'s "neither today nor yesterday's overnight
+      // service is open" branch, had zero test coverage despite the
+      // package-wide thresholds above passing. Pinning this one small file
+      // at 100% keeps a future untested branch here from being averaged
+      // away by the rest of the package.
+      "src/current-service-date.ts": {
+        lines: 100,
+        branches: 100,
+        functions: 100,
+        statements: 100,
+      },
+      // The legacy `Venue.operatingHours` normaliser's malformed-input paths (non-string
+      // or >24h times, a non-array `overrides`/`windows`, a non-object override entry, a
+      // repeated override date, an unsorted multi-window day) had zero test coverage
+      // despite the package-wide thresholds above passing. Pinning this file keeps a
+      // future untested branch here from being averaged away by the rest of the package.
+      // Branches is 99, not 100: the version-1-lenient coercion's failure branch
+      // (legacy-hours.ts:288) is unreachable under current invariants — in lenient mode a
+      // day's unreadable time always closes that day (reader.unreadableDays), never fails
+      // the venue (reader.problems), so `fromWeekdayKeyed` can't return `ok: false` once
+      // its precondition (a weekday key present) already holds; a test can't drive a branch
+      // the code can't take.
+      "src/legacy-hours.ts": {
+        lines: 100,
+        branches: 99,
+        functions: 100,
+        statements: 100,
+      },
     },
   },
   extend: {

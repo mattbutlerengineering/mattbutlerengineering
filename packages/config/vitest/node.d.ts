@@ -10,10 +10,12 @@ export declare function defineVitestConfig(options: VitestPresetOptions): ViteUs
 export declare function requiresTestIsolation(fileName: string, source: string): boolean;
 
 /**
- * Walks `roots` (relative to `rootDir`) and partitions `*.test.ts` files into
- * `shared` (`isolate: false`) and `isolated` (`isolate: true`).
+ * Walks `roots` (relative to `rootDir`) and partitions test files matching
+ * `extensions` (default `[".test.ts"]`) into `shared` (`isolate: false`) and
+ * `isolated` (`isolate: true`).
  */
 export declare function partitionPureVitestFiles(
   rootDir: string,
-  roots: readonly string[]
+  roots: readonly string[],
+  extensions?: readonly string[]
 ): { shared: string[]; isolated: string[] };

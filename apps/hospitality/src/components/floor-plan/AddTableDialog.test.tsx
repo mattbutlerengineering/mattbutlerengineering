@@ -123,6 +123,19 @@ describe("AddTableDialog", () => {
     expect(defaultProps.onSubmit).not.toHaveBeenCalled();
   });
 
+  it("shows an error and does not submit when capacity is scientific notation", async () => {
+    render(<AddTableDialog {...defaultProps} />);
+    await userEvent.type(screen.getByLabelText(/Table Name/), "Table 1");
+    const capacityInput = screen.getByLabelText("Capacity");
+    await userEvent.clear(capacityInput);
+    await userEvent.type(capacityInput, "1e2");
+    await userEvent.click(screen.getByRole("button", { name: "Add Table" }));
+    await waitFor(() => {
+      expect(screen.getByText("Capacity must be at least 1.")).toBeInTheDocument();
+    });
+    expect(defaultProps.onSubmit).not.toHaveBeenCalled();
+  });
+
   it("shows an error and does not submit when min covers is a decimal", async () => {
     render(<AddTableDialog {...defaultProps} />);
     await userEvent.type(screen.getByLabelText(/Table Name/), "Table 1");

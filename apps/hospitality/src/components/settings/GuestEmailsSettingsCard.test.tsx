@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 const mocks = vi.hoisted(() => ({
@@ -280,5 +280,19 @@ describe("GuestEmailsSettingsCard (#13791)", () => {
       expect(screen.getByRole("alert")).toBeInTheDocument();
     });
     expect(mocks.toast).not.toHaveBeenCalled();
+  });
+
+  it("leaves the next venue's switches usable while the last venue's save runs (#14958)", async () => {
+    let finishFirst: (value: unknown) => void = () => {};
+    mocks.mutateAsync.mockReturnValueOnce(new Promise((resolve) => (finishFirst = resolve)));
+    const user = userEvent.setup();
+    const { rerender } = render(<GuestEmailsSettingsCard />);
+    await user.click(screen.getAllByRole("switch")[0]!);
+    expect(screen.getAllByRole("switch")[0]).toBeDisabled();
+
+    mocks.selectedVenueId = "v-2";
+    rerender(<GuestEmailsSettingsCard />);
+    expect(screen.getAllByRole("switch")[0]).toBeEnabled();
+    await act(async () => finishFirst({}));
   });
 });

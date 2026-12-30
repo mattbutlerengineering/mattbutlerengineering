@@ -521,6 +521,14 @@ model Deposit {
   /// what makes the one-time hold extension safe.
   holdId                String?       @unique @map("hold_id")
   amountCents           Int           @map("amount_cents")
+  /// The part of `amountCents` that is a table upgrade fee, charged when the guest dines (#14805).
+  /// Set only when the guest was told so before paying; null means a completed visit charges nothing.
+  upgradeFeeCents       Int?          @map("upgrade_fee_cents")
+  /// What was charged of that fee after the visit. Tells a `partial_refunded` deposit of a guest who
+  /// dined from one kept in part for a late cancel or no-show.
+  upgradeFeeChargedCents Int?         @map("upgrade_fee_charged_cents")
+  /// When the sweep finished checking that charge with Stripe. Null: still to check.
+  upgradeFeeCheckedAt   DateTime?    @map("upgrade_fee_checked_at")
   currency              String        @default("usd")
   status                DepositStatus @default(pending)
   stripePaymentIntentId String?       @map("stripe_payment_intent_id")
@@ -558,6 +566,13 @@ model Deposit {
   /// so the existing terminal status stays an accurate record of how our own
   /// state machine resolved the capture (#5725).
   postCaptureRefundCents Int?         @map("post_capture_refund_cents")
+  /// What the guest is still owed because a refund Stripe accepted failed later, for example at
+  /// their bank (#15129). Null when nothing is owed.
+  refundOwedCents       Int?          @map("refund_owed_cents")
+  // What the venue gave back outside Stripe after a returned refund (#15136): never sent again.
+  refundSettledCents    Int?          @map("refund_settled_cents")
+  // When a returned refund was last sent again. A fresh one means Stripe may still be paying.
+  refundRetriedAt      DateTime?     @map("refund_retried_at")
   createdAt             DateTime      @default(now()) @map("created_at")
   updatedAt             DateTime      @updatedAt @map("updated_at")
 
@@ -609,6 +624,8 @@ model TimeWaitlistEntry {
   /// High-entropy token minted when an offer is made; used to open the claim link and create a hold.
   claimToken     String?            @unique @map("claim_token")
   offerExpiresAt DateTime?          @map("offer_expires_at")
+  /// The session that claimed the offer, as `Reservation.originSessionId` on the booking (#14922).
+  claimSessionId String?            @map("claim_session_id")
   createdAt      DateTime           @default(now()) @map("created_at")
   updatedAt      DateTime           @updatedAt @map("updated_at")
 
@@ -847,7 +864,9 @@ model GuestAgentAudit {
 
 /// Post-visit guest feedback (#13683). One row per reservation (unique),
 /// venue-scoped with ENABLE + FORCE RLS (ADR-026). Written via the public
-/// HMAC feedback-token route; never exposes guest PII on read.
+/// HMAC feedback-token route. The public routes never expose guest PII on read.
+/// Venue staff read the guest's name and comment for 4 and 5 star feedback
+/// through `GET /api/v1/recovery-cases/guest-notes` (#15054).
 model GuestFeedback {
   id            String      @id @default(cuid())
   venueId       String      @map("venue_id")
@@ -1362,6 +1381,8 @@ model EventRequest {
   occasion      String?
   budgetBand    String?            @map("budget_band")
   notes         String?
+  /// Language of the guest's notices, as `Reservation.locale` (#14896).
+  locale        String             @default("en-US")
   status        EventRequestStatus @default(NEW)
   createdAt     DateTime           @default(now()) @map("created_at")
   updatedAt     DateTime           @updatedAt @map("updated_at")

@@ -44,6 +44,72 @@ test("Toggle page — clicking a toggle switches state", async ({ page }) => {
   expect(isNowChecked).toBe(!wasChecked);
 });
 
+test("Date Picker page — Tab and Shift+Tab close the open calendar and move on", async ({
+  page,
+}) => {
+  await consent(page);
+  await page.goto("components/date-picker");
+  await page.waitForLoadState("networkidle");
+
+  const trigger = page.getByRole("combobox", { name: "Event date" });
+  const popup = page.getByRole("dialog", { name: "Popover" });
+  await expect(trigger).toBeVisible();
+  await trigger.focus();
+  await page.keyboard.press("Enter");
+  await expect(popup.getByRole("grid")).toBeVisible();
+  await expect(popup.locator('[data-date="2026-07-15"]')).toBeFocused();
+
+  await page.keyboard.press("Tab");
+  await expect(popup).toHaveCount(0);
+  await expect(trigger).toHaveValue(/Jul/);
+  // The next control on this page is the inline Calendar under the field.
+  await expect(page.getByRole("button", { name: /previous month/i })).toBeFocused();
+
+  await trigger.focus();
+  await page.keyboard.press("Enter");
+  await expect(popup.getByRole("grid")).toBeVisible();
+  await expect(popup.locator('[data-date="2026-07-15"]')).toBeFocused();
+
+  await page.keyboard.press("Shift+Tab");
+  await expect(popup.getByRole("button", { name: /next month/i })).toBeFocused();
+  await page.keyboard.press("Shift+Tab");
+  await expect(popup.getByRole("button", { name: /previous month/i })).toBeFocused();
+  await page.keyboard.press("Shift+Tab");
+  await expect(popup).toHaveCount(0);
+  await expect(trigger).toHaveValue(/Jul/);
+  await expect(trigger).not.toBeFocused();
+});
+
+test("Time Picker page — Tab and Shift+Tab close the open list and move on", async ({ page }) => {
+  await consent(page);
+  await page.goto("components/time-picker");
+  await page.waitForLoadState("networkidle");
+
+  const trigger = page.getByRole("combobox", { name: "Reservation time" });
+  await expect(trigger).toBeVisible();
+  await trigger.focus();
+  await page.keyboard.press("ArrowDown");
+  await expect(page.getByRole("listbox")).toBeVisible();
+  await page.keyboard.press("ArrowDown");
+  await expect(page.getByRole("option", { name: "7:15 PM" })).toBeFocused();
+
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("listbox")).toHaveCount(0);
+  await expect(trigger).toHaveValue(/7:00/);
+  await expect(page.getByRole("combobox", { name: "Every 30 minutes" })).toBeFocused();
+
+  await trigger.focus();
+  await page.keyboard.press("ArrowDown");
+  await expect(page.getByRole("listbox")).toBeVisible();
+  await page.keyboard.press("ArrowDown");
+  await expect(page.getByRole("option", { name: "7:15 PM" })).toBeFocused();
+
+  await page.keyboard.press("Shift+Tab");
+  await expect(page.getByRole("listbox")).toHaveCount(0);
+  await expect(trigger).toHaveValue(/7:00/);
+  await expect(trigger).not.toBeFocused();
+});
+
 test("Select page — opening a select shows options", async ({ page }) => {
   await page.goto("components/select");
   await page.waitForLoadState("networkidle");

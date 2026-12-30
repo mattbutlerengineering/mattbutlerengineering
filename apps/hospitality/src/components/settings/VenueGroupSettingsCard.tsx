@@ -32,16 +32,11 @@ import {
   useVenueGroups,
 } from "../../hooks/useVenueGroups.js";
 import { describeApiError } from "../../lib/describe-api-error.js";
+import { blocksPage } from "../../lib/blocks-page.js";
 import { ErrorRetryBanner } from "../ErrorRetryBanner.js";
+import { RefreshFailedBanner } from "../RefreshFailedBanner.js";
+import { generateSlug } from "../venue-onboarding/generate-slug.js";
 import styles from "./VenueGroupSettingsCard.module.css";
-
-function toSlug(raw: string): string {
-  return raw
-    .trim()
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "");
-}
 
 function readGroupSettings(group: VenueGroup | null): VenueGroupSettings {
   const parsed = VenueGroupSettingsSchema.safeParse(group?.settings ?? {});
@@ -80,8 +75,18 @@ export function VenueGroupSettingsCard() {
   const updateGroupMutation = useUpdateVenueGroup();
   const updateVenueMutation = useUpdateVenue();
 
-  const groups = useMemo<VenueGroup[]>(() => groupsQuery.data ?? [], [groupsQuery.data]);
-  const [selectedGroupId, setSelectedGroupId] = useState<string | null>(null);
+  // A group no venue is in yet, which the API does not list: its link failed (#14856).
+  const [createdGroup, setCreatedGroup] = useState<VenueGroup | null>(null);
+  const listedGroups = groupsQuery.data;
+  const isCreatedListed = listedGroups?.some((g) => g.id === createdGroup?.id) ?? false;
+  const groups = useMemo<VenueGroup[]>(() => {
+    const listed = listedGroups ?? [];
+    return createdGroup && !isCreatedListed ? [...listed, createdGroup] : listed;
+  }, [listedGroups, createdGroup, isCreatedListed]);
+  // The picked group and a failed save belong to the venue they were made on, also when a request
+  // finishes after a venue switch (#14950).
+  const [picked, setPicked] = useState<{ venueId: string; groupId: string } | null>(null);
+  const selectedGroupId = picked?.venueId === selectedVenueId ? picked.groupId : null;
   const [isExpanded, setIsExpanded] = useState(false);
 
   const activeGroup = useMemo<VenueGroup | null>(() => {
@@ -107,7 +112,8 @@ export function VenueGroupSettingsCard() {
     overflowWindowInput: string;
     crossVenueRecognitionEnabled: boolean;
   } | null>(null);
-  const [formError, setFormError] = useState<string | null>(null);
+  const [failed, setFailed] = useState<{ venueId: string; message: string } | null>(null);
+  const formError = failed?.venueId === selectedVenueId ? failed.message : null;
   const [windowErrorState, setWindowErrorState] = useState<{
     groupId: string;
     message: string;
@@ -154,7 +160,7 @@ export function VenueGroupSettingsCard() {
     );
   }
 
-  if (groupsQuery.error) {
+  if (blocksPage(groupsQuery.error, groupsQuery.data)) {
     const failure = describeApiError(groupsQuery.error);
     return (
       <Card title={t("settings.venueGroup.title")} data-testid="venue-group-settings-card">
@@ -201,18 +207,21 @@ export function VenueGroupSettingsCard() {
   const handleNameChange = (value: string) => {
     setNewName(value);
     if (!slugEdited) {
-      setNewSlug(toSlug(value));
+      setNewSlug(generateSlug(value));
     }
   };
 
   const handleCreateGroup = async () => {
     const trimmedName = newName.trim();
-    const trimmedSlug = toSlug(newSlug || newName);
+    const trimmedSlug = generateSlug(newSlug || newName);
     if (!trimmedName || !trimmedSlug) {
-      setFormError(t("settings.venueGroup.nameSlugRequired"));
+      setFailed({
+        venueId: selectedVenueId,
+        message: t("settings.venueGroup.nameSlugRequired"),
+      });
       return;
     }
-    setFormError(null);
+    setFailed(null);
     try {
       const created = await createGroupMutation.mutateAsync({
         name: trimmedName,
@@ -223,19 +232,21 @@ export function VenueGroupSettingsCard() {
           crossVenueRecognitionEnabled: false,
         },
       });
+      // The group exists from here on: a failed link must not leave its slug in the form (#14856).
+      setCreatedGroup(created);
+      setPicked({ venueId: selectedVenueId, groupId: created.id });
+      setNewName("");
+      setNewSlug("");
+      setSlugEdited(false);
       if (selectedVenue && !selectedVenue.venueGroupId) {
         await updateVenueMutation.mutateAsync({
           venueId: selectedVenue.id,
           data: { venueGroupId: created.id },
         });
       }
-      setSelectedGroupId(created.id);
-      setNewName("");
-      setNewSlug("");
-      setSlugEdited(false);
       toast({ title: t("settings.venueGroup.createdToast"), variant: "success" });
     } catch (err) {
-      setFormError(describeApiError(err).detail);
+      setFailed({ venueId: selectedVenueId, message: describeApiError(err).detail });
     }
   };
 
@@ -261,7 +272,7 @@ export function VenueGroupSettingsCard() {
     }
 
     setWindowErrorState(null);
-    setFormError(null);
+    setFailed(null);
     try {
       const mergedSettings = {
         ...(activeGroup.settings ?? {}),
@@ -276,13 +287,13 @@ export function VenueGroupSettingsCard() {
       setDraftState(null);
       toast({ title: t("settings.venueGroup.savedToast"), variant: "success" });
     } catch (err) {
-      setFormError(describeApiError(err).detail);
+      setFailed({ venueId: selectedVenueId, message: describeApiError(err).detail });
     }
   };
 
   const handleToggleVenueLink = async (venueId: string, venueName: string, isLinked: boolean) => {
     if (!activeGroup || !isOwner) return;
-    setFormError(null);
+    setFailed(null);
     setLinkingVenueId(venueId);
     try {
       await updateVenueMutation.mutateAsync({
@@ -297,7 +308,7 @@ export function VenueGroupSettingsCard() {
         variant: "success",
       });
     } catch (err) {
-      setFormError(describeApiError(err).detail);
+      setFailed({ venueId: selectedVenueId, message: describeApiError(err).detail });
     } finally {
       setLinkingVenueId(null);
     }
@@ -308,6 +319,11 @@ export function VenueGroupSettingsCard() {
   return (
     <Card title={t("settings.venueGroup.title")} data-testid="venue-group-settings-card">
       <Stack gap="md">
+        <RefreshFailedBanner
+          error={groupsQuery.error}
+          data={groupsQuery.data}
+          onRetry={() => void groupsQuery.refetch()}
+        />
         <div className={styles.headerRow}>
           <Text variant="caption" color="secondary">
             {t("settings.venueGroup.description")}
@@ -335,7 +351,7 @@ export function VenueGroupSettingsCard() {
             label={t("settings.venueGroup.selectGroupLabel")}
             options={groupOptions}
             value={activeGroup.id}
-            onChange={(value) => setSelectedGroupId(value)}
+            onChange={(groupId) => setPicked({ venueId: selectedVenueId, groupId })}
             disabled={isBusy}
           />
         )}
@@ -406,7 +422,7 @@ export function VenueGroupSettingsCard() {
                 data-testid="venue-group-save-button"
                 onClick={() => void handleSaveSettings()}
                 isLoading={updateGroupMutation.isPending}
-                disabled={isBusy}
+                disabled={isBusy || (activeGroup.id === createdGroup?.id && !isCreatedListed)}
               >
                 {t("settings.venueGroup.saveButton")}
               </Button>

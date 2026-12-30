@@ -141,6 +141,7 @@ describe("win-back send record (#8041)", () => {
 
     expect(res.statusCode).toBe(409);
     const { detail } = JSON.parse(res.body);
+    expect(JSON.parse(res.body).code).toBe("win-back-sent-recently");
     expect(detail).toContain("was sent a win-back message on Oct 30, 2026, 2:00 AM PDT");
     expect(detail).toContain("after Nov 6, 2026, 1:00 AM PST");
     expect(detail).not.toMatch(/\d{4}-\d{2}-\d{2}T/);
@@ -158,6 +159,7 @@ describe("win-back send record (#8041)", () => {
 
     expect(res.statusCode).toBe(409);
     const { detail } = JSON.parse(res.body);
+    expect(JSON.parse(res.body)).toHaveProperty("code", "win-back-tried-recently");
     expect(detail).toContain("attempted on Oct 30, 2026, 2:00 AM PDT");
     expect(detail).not.toMatch(/\d{4}-\d{2}-\d{2}T/);
     expect(detail).toContain("may not have gone out");
@@ -191,6 +193,7 @@ describe("win-back send record (#8041)", () => {
     const res = await send();
 
     expect(res.statusCode).toBe(424);
+    expect(JSON.parse(res.body).code).toBe("win-back-rejected");
     expect(JSON.parse(res.body).detail).toMatch(/Nothing was sent.*try again/i);
     // The same refusal answers for a text, so it must not name a channel.
     expect(JSON.parse(res.body).detail).not.toMatch(/email/i);
@@ -205,6 +208,7 @@ describe("win-back send record (#8041)", () => {
     const res = await send();
 
     expect(res.statusCode).toBe(424);
+    expect(JSON.parse(res.body).code).toBe("win-back-unavailable");
     expect(JSON.parse(res.body).detail).toMatch(/isn't set up.*Nothing was sent/i);
     expect(releaseWinBackClaim).toHaveBeenCalledWith("venue-1", "guest-1", expect.any(Date), null);
     expect(markWinBackSent).not.toHaveBeenCalled();

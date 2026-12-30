@@ -48,6 +48,91 @@ describe("describeApiError", () => {
     });
   });
 
+  describe("a booking the venue's rules refuse (#15132)", () => {
+    const refusal = (extension: object) =>
+      new ApiClientError(
+        {
+          type: "about:blank",
+          title: "Outside Availability",
+          status: 422,
+          detail: "Server sentence.",
+          ...extension,
+        } as never,
+        "PATCH",
+        PATH
+      );
+    const inSpanish = async (error: unknown) => {
+      await localeRuntime.changeLocale("es-MX");
+      const { detail } = describeApiError(error);
+      await localeRuntime.changeLocale("en-US");
+      return detail;
+    };
+
+    it("gives the reason in the staff member's language", async () => {
+      const error = refusal({ code: "outside-availability", reason: "outside_service" });
+      expect(await inSpanish(error)).toBe(esMX.newReservation.check.reason.outside_service);
+    });
+
+    it("keeps the venue's own note as written", async () => {
+      const error = refusal({
+        code: "outside-availability",
+        reason: "closed",
+        guestMessage: "Private party tonight.",
+      });
+      expect(await inSpanish(error)).toBe("Private party tonight.");
+    });
+
+    it("names every limit the booking is past", () => {
+      const error = refusal({ code: "soft-limit", limits: ["pacing", "party_size"] });
+      expect(describeApiError(error).detail).toBe(
+        "Past a booking limit: over the pacing limit, outside the party sizes taken at this time."
+      );
+    });
+
+    it("falls back to the server's sentence for a reason this version doesn't know", () => {
+      const error = refusal({ code: "outside-availability", reason: "brand_new" });
+      expect(describeApiError(error).detail).toBe("Server sentence.");
+    });
+  });
+
+  it("tells staff what to do about a deposit that blocks a new party size (#15133)", () => {
+    const held = new ApiClientError(
+      {
+        type: "about:blank",
+        title: "Conflict",
+        status: 409,
+        detail: "Server sentence.",
+        code: "PARTY_SIZE_DEPOSIT_HELD",
+      } as never,
+      "PATCH",
+      PATH
+    );
+    expect(describeApiError(held).detail).toBe(
+      "This booking's deposit is priced per person, so its party size can't be changed. Cancel the booking and make a new one for the right number of guests."
+    );
+  });
+
+  it("words a coded staff refusal in the staff member's language (#15133)", async () => {
+    const taken = new ApiClientError(
+      {
+        type: "about:blank",
+        title: "Conflict",
+        status: 409,
+        detail: "Time slot has a conflict with an existing reservation or hold",
+        code: "slot-taken",
+      } as never,
+      "PATCH",
+      PATH
+    );
+    expect(describeApiError(taken).detail).toBe(
+      "That table is already booked or held at that time. Pick another table or time."
+    );
+    await localeRuntime.changeLocale("fr-CA");
+    const { detail } = describeApiError(taken);
+    await localeRuntime.changeLocale("en-US");
+    expect(detail).toBe(frCA.staffRefusal["slot-taken"]);
+  });
+
   describe("problemDetails.detail precedence", () => {
     it.each([409, 422, 400])(
       "%i shows problemDetails.detail verbatim when it is non-empty",
@@ -257,6 +342,73 @@ describe("describeGuestApiError (#14645)", () => {
     expect(describeGuestApiError(apiError(409, "This time was just taken.")).detail).toBe(
       "This time was just taken."
     );
+  });
+
+  describe("in the guest's language (#14783)", () => {
+    afterEach(() => localeRuntime.changeLocale("en-US"));
+
+    const coded = (code: string, detail: string) =>
+      new ApiClientError(
+        { type: "about:blank", title: "Bad Request", status: 400, detail, code },
+        "POST",
+        PATH
+      );
+
+    it.each([
+      ["es-MX", esMX.guestApiError],
+      ["fr-CA", frCA.guestApiError],
+    ] as const)("never shows the server's English in %s", async (locale, copy) => {
+      await localeRuntime.changeLocale(locale);
+      const taken = describeGuestApiError(apiError(409, "Time slot is no longer available"));
+      expect(taken.detail).toBe(copy.conflict);
+      expect(taken.raw).toContain("Time slot is no longer available");
+      expect(
+        describeGuestApiError(coded("INVALID_GUEST_PHONE", "Enter a valid phone number.")).detail
+      ).toBe(copy.invalidPhone);
+      expect(
+        describeGuestApiError(
+          coded("CONTACT_REQUIRED", "This venue requires an email address to book.")
+        ).detail
+      ).toBe(copy.contactRequired);
+      expect(
+        describeGuestApiError(
+          coded("MEMBER_CAP_REACHED", "This member has reached the weekly limit for early bookings")
+        ).detail
+      ).toBe(copy.memberCap);
+    });
+
+    const gate = (extra: object) =>
+      new ApiClientError(
+        {
+          type: "about:blank",
+          title: "Outside Availability",
+          status: 422,
+          detail: "The venue is closed at this time.",
+          code: "outside-availability",
+          ...extra,
+        },
+        "POST",
+        PATH
+      );
+
+    it("says the time is not available, and passes on the venue's own words", async () => {
+      await localeRuntime.changeLocale("es-MX");
+      expect(describeGuestApiError(gate({})).detail).toBe(esMX.guestApiError.timeUnavailable);
+      const wedding = { detail: "Cerrado por una boda", guestMessage: "Cerrado por una boda" };
+      expect(describeGuestApiError(gate(wedding)).detail).toBe("Cerrado por una boda");
+      expect(
+        describeGuestApiError(gate({ code: "soft-limit", detail: "This booking is late." })).detail
+      ).toBe(esMX.guestApiError.timeUnavailable);
+    });
+
+    it("keeps the server's exact reason in British English", async () => {
+      await localeRuntime.changeLocale("en-GB");
+      expect(
+        describeGuestApiError(
+          coded("CONTACT_REQUIRED", "This venue requires an email address to book.")
+        ).detail
+      ).toBe("This venue requires an email address to book.");
+    });
   });
 
   // PaymentStep.tsx is payment code: it changes in a pull request of its own.

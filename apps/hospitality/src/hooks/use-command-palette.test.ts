@@ -35,7 +35,20 @@ describe("useCommandPalette", () => {
     sections: mockSections,
     runAction: mockRunAction,
     toggleTheme: mockToggleTheme,
+    isManager: true,
   };
+
+  it("offers a manager New floor plan with its form open, and a host not at all (#14935)", () => {
+    const picked = (isManager: boolean) => {
+      const { result } = renderHook(() => useCommandPalette({ ...defaultOptions, isManager }));
+      mockRunAction.mockClear();
+      result.current.items.find((item) => item.id === "action-new-floor-plan")?.onSelect?.();
+      return mockRunAction.mock.calls;
+    };
+
+    expect(picked(true)).toEqual([[{ type: "route", path: "/availability/floor-plans?new=true" }]]);
+    expect(picked(false)).toEqual([]);
+  });
 
   it("returns open as false initially", () => {
     const { result } = renderHook(() => useCommandPalette(defaultOptions));

@@ -53,3 +53,30 @@ export const catalog = defineCatalog(schema, {
     },
   },
 });
+
+/* ── Validate a generated spec ───────────────── */
+
+/**
+ * Whether an issue sits inside one element's props or events. The registry
+ * deals with those one element at a time: it maps prop aliases, and shows a
+ * placeholder for props it cannot use.
+ */
+function isElementDetail(path: readonly PropertyKey[]): boolean {
+  const [root, , field] = path;
+  if (root !== "elements") return false;
+  return field === "on" || (field === "props" && path.length > 3);
+}
+
+/**
+ * Check that `spec` is a tree of catalog components. Use this, not
+ * `catalog.validate()`: since json-render 0.24 that also checks each element's
+ * props and events, so one aliased or odd prop would reject a whole UI that
+ * renders (#14913).
+ */
+export function validateSpec(spec: unknown): { success: boolean; error?: z.ZodError } {
+  const { error } = catalog.validate(spec);
+  const issues = error?.issues.filter((issue) => !isElementDetail(issue.path)) ?? [];
+  return issues.length === 0
+    ? { success: true }
+    : { success: false, error: new z.ZodError(issues) };
+}

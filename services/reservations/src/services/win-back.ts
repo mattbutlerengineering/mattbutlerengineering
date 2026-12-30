@@ -174,6 +174,11 @@ export async function sendWinBack(
   return { status: "sent" };
 }
 
+/** Whether the send behind this cooldown was confirmed, or only tried. */
+export function wentOut(c: WinBackCooldown): c is WinBackCooldown & { sentAt: Date } {
+  return c.sentAt !== null && !isUnconfirmed(c.claimedAt, c.sentAt);
+}
+
 /**
  * What a refused repeat tells the caller, in words that claim only what the record proves: a
  * confirmed send says sent; a claim with no matching send says one was attempted and may not
@@ -182,7 +187,7 @@ export async function sendWinBack(
 export function cooldownDetail(guestName: string, c: WinBackCooldown, timeZone: string): string {
   const at = (d: Date) => formatInZone(d, timeZone);
   const next = `Another can be sent after ${at(c.retryAfter)}.`;
-  if (c.sentAt !== null && !isUnconfirmed(c.claimedAt, c.sentAt)) {
+  if (wentOut(c)) {
     return `${guestName} was sent a win-back message on ${at(c.sentAt)}. Nothing was sent now. ${next}`;
   }
   return `A win-back message to ${guestName} was attempted on ${at(c.claimedAt)} and may not have gone out. Nothing was sent now. ${next}`;

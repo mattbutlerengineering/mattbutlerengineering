@@ -5,22 +5,29 @@ import type {
   EventRequestStatus,
   EventRequestSummary,
 } from "@mbe/types/schemas";
-import type { EventRequest } from "../generated/prisma/index.js";
+import type { EventRequest, Prisma } from "../generated/prisma/index.js";
 import { prisma } from "./database.js";
 import { inVenueTransaction } from "./in-venue-transaction.js";
 import { cancelPendingEvents } from "./eventAccept.js";
 import { stageBigTableEmail, type AfterCommit } from "./big-table-jobs.js";
+import { venueLocalDateString } from "./slot-rules.js";
 
 /** A repeat of the same submission inside this window is a double-click, not a second request. */
 const DEDUPE_WINDOW_MS = 60_000;
 
-/** Fallback midpoint estimates (in cents) when a request has no proposal yet. */
-const BUDGET_BAND_ESTIMATE_CENTS: Readonly<Record<string, number>> = {
-  under_1k: 75_000,
-  "1k_to_2_5k": 175_000,
-  "2_5k_to_5k": 375_000,
-  over_5k: 600_000,
+/** Fallback midpoint estimates, in whole units of the venue's currency, before any proposal. */
+const BUDGET_BAND_ESTIMATE: Readonly<Record<string, number>> = {
+  under_1k: 750,
+  "1k_to_2_5k": 1_750,
+  "2_5k_to_5k": 3_750,
+  over_5k: 6_000,
 };
+
+/** Minor units in one unit of `currency`: 100 for USD, 1 for JPY, 1000 for KWD. */
+function minorUnitsPerUnit(currency: string): number {
+  const format = new Intl.NumberFormat("en-US", { style: "currency", currency });
+  return 10 ** (format.resolvedOptions().maximumFractionDigits ?? 2);
+}
 
 export interface CreateEventRequestInput extends EventRequestBody {
   venueId: string;
@@ -42,6 +49,35 @@ export type DeclineRequestResult =
   | { ok: true; request: EventRequestSummary }
   | { ok: false; reason: "not_found" | "already_accepted" };
 
+/** Statuses of a request nobody has settled: past its date, it reads as EXPIRED (#14853). */
+const OPEN_STATUSES: readonly EventRequestStatus[] = ["NEW", "PROPOSED", "CHANGES_REQUESTED"];
+
+const isOpen = (status: EventRequestStatus): boolean => OPEN_STATUSES.includes(status);
+
+/** Today's date at the venue, as `requestedDate` stores one: midnight UTC. */
+async function venueToday(tx: Prisma.TransactionClient, venueId: string, now: Date): Promise<Date> {
+  const venue = await tx.venue.findUnique({
+    where: { id: venueId },
+    select: { ianaTimezone: true },
+  });
+  const today = venueLocalDateString(now, venue?.ianaTimezone ?? "UTC");
+  return new Date(`${today}T00:00:00.000Z`);
+}
+
+/** The rows that read as `status` today: expiry is worked out, not stored. */
+function whereStatus(status: EventRequestStatus, today: Date): Prisma.EventRequestWhereInput {
+  if (isOpen(status)) return { status, requestedDate: { gte: today } };
+  if (status !== "EXPIRED") return { status };
+  return {
+    OR: [{ status }, { status: { in: [...OPEN_STATUSES] }, requestedDate: { lt: today } }],
+  };
+}
+
+const toWireOn = (row: EventRequest, today: Date): EventRequestSummary => ({
+  ...toWire(row),
+  ...(isOpen(row.status) && row.requestedDate < today ? { status: "EXPIRED" } : {}),
+});
+
 function toWire(row: EventRequest): EventRequestSummary {
   return {
     id: row.id,
@@ -60,11 +96,14 @@ function toWire(row: EventRequest): EventRequestSummary {
   };
 }
 
-function estimateRequestRevenueCents(row: {
-  partySize: number;
-  budgetBand: string | null;
-  proposals: Array<{ pricePerHeadCents: number | null; minimumSpendCents: number | null }>;
-}): number {
+function estimateRequestRevenueCents(
+  row: {
+    partySize: number;
+    budgetBand: string | null;
+    proposals: Array<{ pricePerHeadCents: number | null; minimumSpendCents: number | null }>;
+  },
+  minorPerUnit: number
+): number {
   const latest = row.proposals[0];
   if (latest) {
     const proposalTotal = Math.max(
@@ -73,7 +112,7 @@ function estimateRequestRevenueCents(row: {
     );
     if (proposalTotal > 0) return proposalTotal;
   }
-  return row.budgetBand ? (BUDGET_BAND_ESTIMATE_CENTS[row.budgetBand] ?? 0) : 0;
+  return row.budgetBand ? (BUDGET_BAND_ESTIMATE[row.budgetBand] ?? 0) * minorPerUnit : 0;
 }
 
 /**
@@ -127,10 +166,15 @@ export const eventRequestService = {
   },
 
   /** The owner inbox: the venue's requests, newest first, one page at a time. */
-  async list(venueId: string, options: ListEventRequestsOptions): Promise<EventRequestList> {
+  async list(
+    venueId: string,
+    options: ListEventRequestsOptions,
+    now: Date = new Date()
+  ): Promise<EventRequestList> {
     const { status, page, pageSize } = options;
-    const where = status ? { venueId, status } : { venueId };
     return inVenueTransaction(prisma, venueId, async (tx) => {
+      const today = await venueToday(tx, venueId, now);
+      const where = { venueId, ...(status && whereStatus(status, today)) };
       const [rows, total] = await Promise.all([
         tx.eventRequest.findMany({
           where,
@@ -140,30 +184,43 @@ export const eventRequestService = {
         }),
         tx.eventRequest.count({ where }),
       ]);
-      return { data: rows.map(toWire), meta: { page, pageSize, total } };
+      return { data: rows.map((row) => toWireOn(row, today)), meta: { page, pageSize, total } };
     });
   },
 
   /** Null for an unknown id and for another venue's id alike, so existence never leaks. */
-  async getById(venueId: string, id: string): Promise<EventRequestSummary | null> {
-    const row = await inVenueTransaction(prisma, venueId, (tx) =>
-      tx.eventRequest.findFirst({ where: { id, venueId } })
-    );
-    return row ? toWire(row) : null;
+  async getById(
+    venueId: string,
+    id: string,
+    now: Date = new Date()
+  ): Promise<EventRequestSummary | null> {
+    return inVenueTransaction(prisma, venueId, async (tx) => {
+      const row = await tx.eventRequest.findFirst({ where: { id, venueId } });
+      return row ? toWireOn(row, await venueToday(tx, venueId, now)) : null;
+    });
   },
 
   /** Requests still awaiting the owner's response: the nav entry's unread count. */
-  async countNew(venueId: string): Promise<number> {
-    return inVenueTransaction(prisma, venueId, (tx) =>
-      tx.eventRequest.count({ where: { venueId, status: "NEW" } })
+  async countNew(venueId: string, now: Date = new Date()): Promise<number> {
+    return inVenueTransaction(prisma, venueId, async (tx) =>
+      tx.eventRequest.count({
+        where: { venueId, ...whereStatus("NEW", await venueToday(tx, venueId, now)) },
+      })
     );
   },
 
-  /** Venue-wide Big Table pipeline revenue summary (`NEW`, `PROPOSED`, `ACCEPTED`) in integer cents. */
-  async pipeline(venueId: string): Promise<EventPipelineSummary> {
+  /** Venue-wide Big Table pipeline revenue summary (`NEW`, `PROPOSED`, `ACCEPTED`) in the currency's minor units. */
+  async pipeline(venueId: string, now: Date = new Date()): Promise<EventPipelineSummary> {
     return inVenueTransaction(prisma, venueId, async (tx) => {
+      const today = await venueToday(tx, venueId, now);
       const rows = await tx.eventRequest.findMany({
-        where: { venueId, status: { in: ["NEW", "PROPOSED", "CHANGES_REQUESTED", "ACCEPTED"] } },
+        where: {
+          venueId,
+          OR: [
+            { status: { in: [...OPEN_STATUSES] }, requestedDate: { gte: today } },
+            { status: "ACCEPTED" },
+          ],
+        },
         select: {
           status: true,
           partySize: true,
@@ -172,10 +229,33 @@ export const eventRequestService = {
             where: { status: { notIn: ["DECLINED", "EXPIRED"] } },
             orderBy: { createdAt: "desc" },
             take: 1,
-            select: { pricePerHeadCents: true, minimumSpendCents: true },
+            select: { pricePerHeadCents: true, minimumSpendCents: true, eventId: true },
           },
         },
       });
+
+      // Cancelling an event's tables leaves its request ACCEPTED (#15124).
+      const eventIds = rows.flatMap((row) =>
+        row.status === "ACCEPTED" ? (row.proposals[0]?.eventId ?? []) : []
+      );
+      const booked = eventIds.length
+        ? await tx.reservation.findMany({
+            where: {
+              venueId,
+              eventId: { in: eventIds },
+              status: { in: ["CONFIRMED", "COMPLETED"] },
+            },
+            distinct: ["eventId"],
+            select: { eventId: true },
+          })
+        : [];
+      const bookedEvents = new Set(booked.map((row) => row.eventId));
+
+      const venue = await tx.venue.findUnique({
+        where: { id: venueId },
+        select: { currencyCode: true },
+      });
+      const minorPerUnit = minorUnitsPerUnit(venue?.currencyCode ?? "USD");
 
       const summary: EventPipelineSummary = {
         newCount: 0,
@@ -188,7 +268,9 @@ export const eventRequestService = {
       };
 
       for (const row of rows) {
-        const revenue = estimateRequestRevenueCents(row);
+        const eventId = row.proposals[0]?.eventId;
+        if (row.status === "ACCEPTED" && eventId && !bookedEvents.has(eventId)) continue;
+        const revenue = estimateRequestRevenueCents(row, minorPerUnit);
         if (row.status === "NEW") {
           summary.newCount += 1;
           summary.newRevenueCents += revenue;
@@ -207,7 +289,7 @@ export const eventRequestService = {
   },
 
   /** Declines an event request and any open proposals attached to it (releasing live holds). */
-  async decline(venueId: string, id: string): Promise<DeclineRequestResult> {
+  async decline(venueId: string, id: string, now = new Date()): Promise<DeclineRequestResult> {
     let afterCommit: AfterCommit | undefined;
     const result = await inVenueTransaction(
       prisma,
@@ -246,7 +328,10 @@ export const eventRequestService = {
           where: { id },
           data: { status: "DECLINED" },
         });
-        afterCommit = await stageBigTableEmail(tx, "request-declined", venueId, id);
+        // Once the date has passed the request had expired: the guest needs no answer about it.
+        if (current.requestedDate >= (await venueToday(tx, venueId, now))) {
+          afterCommit = await stageBigTableEmail(tx, "request-declined", venueId, id);
+        }
         return { ok: true, request: toWire(updated) };
       }
     );

@@ -329,6 +329,10 @@ const confirmFailure = (res: { status: number; code?: string; error: string }) =
 const CONFIRM_NEXT_STEP =
   "Show the guest this preview (including any deposit or cancellation fee) and ask them to confirm. Only after they agree, call the confirming tool with the exact confirmNonce. Never confirm on your own.";
 
+/** Added when the table has an upgrade fee: the guest agrees to it before booking (#14805). */
+const UPGRADE_FEE_STEP =
+  "Tell the guest that upgradeFee is charged to their card when they dine, and that the rest of the deposit is then released.";
+
 const refuseWithAudit = async (
   client: GuestMcpWriteClient,
   bearerToken: string,
@@ -344,6 +348,17 @@ const refuseWithAudit = async (
 const defaultVenueTimeZone = async (venueSlug: string): Promise<string | null> => {
   const config = await defaultFetchPublicConfig(venueSlug).catch(() => null);
   return config?.ianaTimezone ?? null;
+};
+
+/** `booking` with its times on the venue's clock added, or unchanged when it carries none. */
+const withLocalTimes = <T extends { readonly startTime?: string; readonly endTime?: string }>(
+  booking: T,
+  timeZone: string | null
+) => {
+  const { startTime, endTime } = booking;
+  return startTime && endTime
+    ? { ...booking, ...localTimes({ startTime, endTime }, timeZone) }
+    : booking;
 };
 
 /** `en-CA` formats a date as YYYY-MM-DD. */
@@ -366,7 +381,9 @@ export function registerGuestWriteTools(
   const { token, bearerToken, log } = ctx;
   const client = ctx.deps?.client ?? defaultGuestMcpWriteClient;
   const now = ctx.deps?.now ?? Date.now;
-  const venueTimeZone = ctx.deps?.venueTimeZone ?? defaultVenueTimeZone;
+  const readTimeZone = ctx.deps?.venueTimeZone ?? defaultVenueTimeZone;
+  // An unreadable zone must never make a change that was saved look failed.
+  const venueTimeZone = (venueSlug: string) => readTimeZone(venueSlug).catch(() => null);
 
   server.registerTool(
     "preview_and_hold",
@@ -515,7 +532,10 @@ export function registerGuestWriteTools(
         ),
         confirmNonce: signed.confirmToken,
         expiresAt: new Date(confirmExpiresAt).toISOString(),
-        next: CONFIRM_NEXT_STEP,
+        next:
+          res.data.upgradeFeeCents > 0
+            ? `${UPGRADE_FEE_STEP} ${CONFIRM_NEXT_STEP}`
+            : CONFIRM_NEXT_STEP,
       });
     }
   );
@@ -612,11 +632,14 @@ export function registerGuestWriteTools(
         );
       }
 
+      const timeZone = await venueTimeZone(token.venueSlug);
+
       call.end("ok");
       return mcpResult({
         status: "confirmed",
         source: "guest_agent",
-        reservation: res.data.reservation,
+        ...(timeZone ? { ianaTimezone: timeZone } : {}),
+        reservation: withLocalTimes(res.data.reservation, timeZone),
         dietaryShared: res.data.dietaryShared,
         ...(res.data.dietaryRestrictions && res.data.dietaryRestrictions.length > 0
           ? { dietaryRestrictions: res.data.dietaryRestrictions }
@@ -715,11 +738,14 @@ export function registerGuestWriteTools(
           return mcpResult(confirmFailure(res), true);
         }
 
+        const timeZone = await venueTimeZone(token.venueSlug);
+
         call.end("ok");
         return mcpResult({
           status: action === "cancel" ? "cancelled" : "modified",
           action,
-          reservation: res.data.reservation,
+          ...(timeZone ? { ianaTimezone: timeZone } : {}),
+          reservation: withLocalTimes(res.data.reservation, timeZone),
         });
       }
 
@@ -826,11 +852,18 @@ export function registerGuestWriteTools(
         now()
       );
 
-      const fee = preview.data.cancellationFee;
+      const timeZone = await venueTimeZone(token.venueSlug);
+      const { reservation, proposedChanges, cancellationFee: fee } = preview.data;
+      const shown = {
+        ...preview.data,
+        ...(timeZone ? { ianaTimezone: timeZone } : {}),
+        reservation: withLocalTimes(reservation, timeZone),
+        ...(proposedChanges ? { proposedChanges: withLocalTimes(proposedChanges, timeZone) } : {}),
+      };
       call.end("ok");
       return mcpResult({
         status: "preview",
-        preview: fee ? withPriceTexts(preview.data, fee.currencyCode) : preview.data,
+        preview: fee ? withPriceTexts(shown, fee.currencyCode) : shown,
         confirmNonce: signed.confirmToken,
         expiresAt: new Date(signed.expiresAt).toISOString(),
         next: CONFIRM_NEXT_STEP,

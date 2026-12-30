@@ -261,7 +261,7 @@ export async function listAvailabilityDaysV2(
   client: StoreClient = prisma
 ): Promise<AvailabilityDaySummary[] | null> {
   const state = await inVenueTransaction(client, venueId, async (tx) =>
-    loadConfigStateV2(tx as unknown as StoreDbV2, venueId, now)
+    loadConfigStateV2(tx, venueId, now)
   );
   if (!state) return null;
   const snapshot = {

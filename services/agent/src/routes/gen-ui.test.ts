@@ -1,6 +1,8 @@
 import { describe, it, expect, vi, beforeAll, afterAll, afterEach } from "vitest";
 import type { FastifyInstance } from "fastify";
 import type * as RialtoCatalog from "@mbe/rialto-catalog/catalog";
+import type * as Ai from "ai";
+import type { z } from "zod";
 
 // Must mock before importing buildApp
 vi.mock("ai", () => ({
@@ -35,12 +37,12 @@ vi.mock("../services/gen-spend-ceiling.js", async (importActual) => {
 
 // The real validator: the route decides what is cacheable with it.
 vi.mock("@mbe/rialto-catalog/catalog", async (importActual) => {
-  const { catalog } = await importActual<typeof RialtoCatalog>();
+  const { validateSpec } = await importActual<typeof RialtoCatalog>();
   return {
     catalog: {
       prompt: vi.fn(() => "mock system prompt"),
-      validate: (spec: unknown) => catalog.validate(spec),
     },
+    validateSpec,
   };
 });
 
@@ -297,7 +299,7 @@ describe("POST /api/gen/ui", () => {
     const call = vi.mocked(streamText).mock.calls[0]![0] as unknown as {
       tools: {
         render_component: {
-          inputSchema: { safeParse: (v: unknown) => { success: boolean } };
+          inputSchema: z.ZodType;
         };
       };
     };
@@ -327,6 +329,23 @@ describe("POST /api/gen/ui", () => {
         ],
       }).success
     ).toBe(true);
+
+    // Taught by the prompt since json-render 0.24 (#14913).
+    const accepts = (visible: unknown) =>
+      schema.safeParse({ elements: [{ key: "a", type: "Card", props: {}, visible }] }).success;
+    expect(accepts({ $value: { $item: "qty" }, gte: 1 })).toBe(true);
+    expect(accepts({ $state: "/qty", lt: { $state: "/limit" } })).toBe(true);
+    expect(accepts({ madeUp: true })).toBe(false);
+
+    // The real SDK turns every tool schema into JSON Schema before each request,
+    // and throws on one it cannot write that way.
+    const { asSchema } = await vi.importActual<typeof Ai>("ai");
+    const sent = (await asSchema(schema).jsonSchema) as {
+      properties: { elements: { items: { properties: { visible: unknown } } } };
+    };
+    expect(sent.properties.elements.items.properties.visible).toMatchObject({
+      anyOf: [{ type: "boolean" }, { type: "object" }, { type: "array" }],
+    });
   });
 
   it("streams raw flat elements as NDJSON — no envelope, matching apps/gen's useGenStream contract", async () => {

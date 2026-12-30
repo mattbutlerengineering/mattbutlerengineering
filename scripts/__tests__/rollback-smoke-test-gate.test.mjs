@@ -244,6 +244,23 @@ describe("isRegressionTransition", () => {
     }
   });
 
+  it("does not count a green run that skipped its smoke tests as proof of green (#15122)", () => {
+    const run = (conclusion, smoke) => [
+      {
+        name: "Playwright Smoke Tests",
+        conclusion,
+        steps: [
+          { name: "Poll for deploy to land", conclusion: "success" },
+          { name: "Run smoke tests", conclusion: smoke },
+        ],
+      },
+    ];
+    expect(isRegressionTransition(run("failure", "failure"), run("success", "skipped"))).toBe(
+      false
+    );
+    expect(isRegressionTransition(run("failure", "failure"), run("success", "success"))).toBe(true);
+  });
+
   it("returns false when nothing in the current run is a genuine failure", () => {
     const current = [
       {

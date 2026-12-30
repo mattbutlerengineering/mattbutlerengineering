@@ -1,11 +1,13 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, fireEvent, waitFor, act } from "@testing-library/react";
 import React from "react";
 import { ApiClientError } from "@mbe/api-client";
 import { PaymentStep } from "./PaymentStep.js";
 import type { BookingWidgetApiClient } from "./PaymentStep.js";
 import type { DepositConfig } from "@mbe/types";
-import { ERROR_COPY } from "../../lib/describe-api-error.js";
+import enUS from "../../i18n/catalogs/en-US.json";
+import frCA from "../../i18n/catalogs/fr-CA.json";
+import { localeRuntime } from "../../i18n/runtime.js";
 
 const capturedElementsOptions = vi.hoisted(() => ({ current: null as unknown }));
 
@@ -174,7 +176,117 @@ describe("PaymentStep", () => {
     const { loadStripe } = await import("@stripe/stripe-js/pure");
     render(<PaymentStep {...defaultProps} />);
     await waitFor(() => expect(screen.getByTestId("payment-element")).toBeDefined());
-    expect(loadStripe).toHaveBeenCalledWith("pk_test_key");
+    expect(loadStripe).toHaveBeenCalledWith("pk_test_key", { locale: "en" });
+  });
+
+  describe("in the language the guest picked (#14800)", () => {
+    afterEach(async () => {
+      await act(async () => {
+        await localeRuntime.changeLocale("en-US");
+      });
+    });
+
+    it.each([
+      [409, frCA.bookingWidget.payment.depositExists],
+      [422, frCA.bookingWidget.payment.depositNotNeeded],
+      [404, frCA.bookingWidget.errors.holdExpired],
+      [502, frCA.guestApiError.serverError],
+    ])("words a %i from the deposit request in French", async (status, sentence) => {
+      await localeRuntime.changeLocale("fr-CA");
+      mockApi.publicVenue.depositIntent.mockRejectedValueOnce(
+        new ApiClientError(
+          { type: "about:blank", title: "Refused", status, detail: "Our own English sentence." },
+          "POST",
+          "/public/v1/venues/test-venue/deposits/intent"
+        )
+      );
+
+      render(<PaymentStep {...defaultProps} />);
+
+      expect(await screen.findByText(sentence)).toBeDefined();
+      expect(screen.queryByText(/our own english/i)).toBeNull();
+    });
+
+    it("words a failed card confirmation for a guest, not for staff", async () => {
+      const { useStripe, useElements } = await import("@stripe/react-stripe-js");
+      vi.mocked(useStripe).mockReturnValue({
+        confirmPayment: vi.fn().mockRejectedValue(new TypeError("Failed to fetch")),
+      } as never);
+      vi.mocked(useElements).mockReturnValue({} as never);
+
+      render(<PaymentStep {...defaultProps} />);
+      await waitFor(() => expect(screen.getByTestId("payment-element")).toBeDefined());
+      fireEvent.click(screen.getByTestId("pay-button"));
+
+      expect(await screen.findByText(enUS.guestApiError.network)).toBeDefined();
+    });
+
+    const switchToFrench = () => act(() => localeRuntime.changeLocale("fr-CA"));
+
+    it("re-words a refused deposit when the guest switches language", async () => {
+      mockApi.publicVenue.depositIntent.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+      render(<PaymentStep {...defaultProps} />);
+      expect(await screen.findByText(enUS.guestApiError.network)).toBeDefined();
+
+      await switchToFrench();
+
+      expect(await screen.findByText(frCA.guestApiError.network)).toBeDefined();
+    });
+
+    // Stripe words a refusal in the language it was loaded with, and loading it again would
+    // empty the card form.
+    it("keeps Stripe's reason between two kinds of English", async () => {
+      const { useStripe, useElements } = await import("@stripe/react-stripe-js");
+      vi.mocked(useStripe).mockReturnValue({
+        confirmPayment: vi
+          .fn()
+          .mockResolvedValue({ error: { message: "Your card was declined." } }),
+      } as never);
+      vi.mocked(useElements).mockReturnValue({} as never);
+      render(<PaymentStep {...defaultProps} />);
+      await waitFor(() => expect(screen.getByTestId("payment-element")).toBeDefined());
+      await act(() => localeRuntime.changeLocale("en-GB"));
+
+      fireEvent.click(screen.getByTestId("pay-button"));
+
+      expect(await screen.findByText("Your card was declined.")).toBeDefined();
+    });
+
+    it("drops Stripe's own words once they are in the wrong language", async () => {
+      const { useStripe, useElements } = await import("@stripe/react-stripe-js");
+      vi.mocked(useStripe).mockReturnValue({
+        confirmPayment: vi
+          .fn()
+          .mockResolvedValue({ error: { message: "Your card was declined." } }),
+      } as never);
+      vi.mocked(useElements).mockReturnValue({} as never);
+      render(<PaymentStep {...defaultProps} />);
+      await waitFor(() => expect(screen.getByTestId("payment-element")).toBeDefined());
+      fireEvent.click(screen.getByTestId("pay-button"));
+      expect(await screen.findByText("Your card was declined.")).toBeDefined();
+
+      await switchToFrench();
+
+      expect(await screen.findByText(frCA.bookingWidget.payment.failed)).toBeDefined();
+      expect(screen.queryByText("Your card was declined.")).toBeNull();
+      expect(capturedElementsOptions.current).toMatchObject({ locale: "fr-CA" });
+    });
+
+    it.each([
+      ["en-US", "en"],
+      ["en-GB", "en-GB"],
+      ["es-MX", "es-419"],
+      ["fr-CA", "fr-CA"],
+    ] as const)("asks Stripe for %s card messages as %s", async (language, locale) => {
+      const { loadStripe } = await import("@stripe/stripe-js/pure");
+      await localeRuntime.changeLocale(language);
+
+      render(<PaymentStep {...defaultProps} />);
+      await waitFor(() => expect(screen.getByTestId("payment-element")).toBeDefined());
+
+      expect(loadStripe).toHaveBeenCalledWith("pk_test_key", { locale });
+      expect(capturedElementsOptions.current).toMatchObject({ locale });
+    });
   });
 
   it("renders Stripe Elements with clientSecret and PaymentElement (#12870)", async () => {
@@ -299,6 +411,87 @@ describe("PaymentStep", () => {
     expect(confirmPayment).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ["payment", /will be authorized for/i],
+    ["setup", /saved securely on file/i],
+  ] as const)(
+    "says before a %s deposit that dining costs the guest none of it (#14411)",
+    async (intentType, notice) => {
+      mockApi.publicVenue.depositIntent.mockResolvedValueOnce({
+        clientSecret: "secret",
+        intentType,
+        depositId: "dep-1",
+        amountCents: 2500,
+        currency: "usd",
+        holdExpiresAt: "2026-12-20T18:20:00.000Z",
+      });
+      const depositConfig = { ...defaultProps.depositConfig, freeCancellationHours: 24 };
+      render(<PaymentStep {...defaultProps} depositConfig={depositConfig} />);
+      const shown = (await screen.findByText(notice)).textContent;
+      expect(shown).toMatch(/only be charged .*if you cancel late or don't show up/);
+    }
+  );
+
+  it.each([
+    ["payment", 24],
+    ["payment", null],
+    ["setup", 24],
+    ["setup", null],
+  ] as const)(
+    "says before a %s deposit that dining costs the table upgrade fee (#14805, free cancellation %s)",
+    async (intentType, freeCancellationHours) => {
+      mockApi.publicVenue.depositIntent.mockResolvedValueOnce({
+        clientSecret: "secret",
+        intentType,
+        depositId: "dep-1",
+        amountCents: 2500,
+        currency: "usd",
+        holdExpiresAt: "2026-12-20T18:20:00.000Z",
+      });
+      const depositConfig = {
+        ...defaultProps.depositConfig,
+        freeCancellationHours,
+        upgradeFeeCents: 1000,
+      };
+      render(<PaymentStep {...defaultProps} depositConfig={depositConfig} />);
+      const shown = (
+        await screen.findByText(
+          intentType === "setup" ? /saved securely on file/i : /will be authorized for/i
+        )
+      ).textContent;
+      expect(shown).toMatch(/When you dine, .*\$10\.00 table upgrade fee/);
+      expect(shown).not.toMatch(/only be charged/);
+      expect(shown).toMatch(
+        freeCancellationHours === null ? /no late-cancellation or no-show fee/ : /up to \$25\.00/
+      );
+      expect(mockApi.publicVenue.depositIntent.mock.calls[0]![1]).toMatchObject({
+        shownUpgradeFeeCents: 1000,
+      });
+    }
+  );
+
+  it.each([
+    ["payment", /will be authorized for/i],
+    ["setup", /saved securely on file/i],
+  ] as const)(
+    "says before a %s deposit that nothing is charged when the venue has no cancellation policy (#14685)",
+    async (intentType, notice) => {
+      mockApi.publicVenue.depositIntent.mockResolvedValueOnce({
+        clientSecret: "secret",
+        intentType,
+        depositId: "dep-1",
+        amountCents: 2500,
+        currency: "usd",
+        holdExpiresAt: "2026-12-20T18:20:00.000Z",
+      });
+      const depositConfig = { ...defaultProps.depositConfig, freeCancellationHours: null };
+      render(<PaymentStep {...defaultProps} depositConfig={depositConfig} />);
+      const shown = (await screen.findByText(notice)).textContent;
+      expect(shown).toMatch(/no late-cancellation or no-show fee/);
+      expect(shown).not.toMatch(/cancel late/);
+    }
+  );
+
   it("reads scoped dark VenueThemeScope colors from the container over documentElement (#12869)", async () => {
     const darkScopeText = "#f8fafc";
     const scopeStyle = { "--rialto-text-primary": darkScopeText } as React.CSSProperties;
@@ -369,7 +562,7 @@ describe("PaymentStep", () => {
 
     await waitFor(() => {
       expect(screen.getByTestId("alert")).toBeDefined();
-      expect(screen.getByText(ERROR_COPY.serverError.detail)).toBeDefined();
+      expect(screen.getByText(enUS.guestApiError.serverError)).toBeDefined();
     });
     expect(screen.queryByText(/POST .* failed/i)).toBeNull();
   });

@@ -9,9 +9,10 @@ import {
 /**
  * Which agent writes can be reversed, and for how long (#12049, #12940).
  * Undoable writes are the 11 availability writes (which record an `AvailabilityChange`
- * with a stored inverse) plus `update_table_status` and `modify_reservation` (which
- * capture prior state before mutation in `UndoTokenStore`). Anything not listed here
- * fails closed until it is classified.
+ * with a stored inverse) plus `modify_reservation` (which captures prior state before
+ * mutation in `UndoTokenStore`). Anything not listed here fails closed until it is
+ * classified. `update_table_status` is not undoable: a table's status only moves forward,
+ * so the API refuses to put the previous one back (#14895).
  */
 
 /** How long after a change the agent's Undo is offered. */
@@ -33,10 +34,7 @@ const AVAILABILITY_UNDOABLE_TOOLS: ReadonlySet<string> = new Set([
 ]);
 
 /** Non-availability tools backed by pre-mutation snapshots in `UndoTokenStore` (#12940). */
-const SNAPSHOT_UNDOABLE_TOOLS: ReadonlySet<string> = new Set([
-  "update_table_status",
-  "modify_reservation",
-]);
+const SNAPSHOT_UNDOABLE_TOOLS: ReadonlySet<string> = new Set(["modify_reservation"]);
 
 export const UNDOABLE_WRITE_TOOLS: ReadonlySet<string> = new Set([
   ...AVAILABILITY_UNDOABLE_TOOLS,
@@ -69,7 +67,7 @@ export interface UndoSource {
   readonly venueId: string | undefined;
   /** The signed-in staff user making the write; an offer is made only for their own change. */
   readonly userId: string | undefined;
-  /** Test seam: store for snapshot-backed undo tokens (`update_table_status`, `modify_reservation`). */
+  /** Test seam: store for snapshot-backed undo tokens (`modify_reservation`). */
   readonly undoStore?: UndoTokenStore | undefined;
 }
 

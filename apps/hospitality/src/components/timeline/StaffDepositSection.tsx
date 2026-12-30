@@ -1,9 +1,13 @@
 import { useState, useCallback } from "react";
 import { useTranslation } from "react-i18next";
-import { Button, Input, Alert, Text } from "@mattbutlerengineering/rialto";
+import { Button, ConfirmDialog, Input, Alert, Text, useToast } from "@mattbutlerengineering/rialto";
 import type { DepositStatusView } from "@mbe/types";
-import { useCreateDeposit } from "../../hooks/useDeposits.js";
-import { describeApiError } from "../../lib/describe-api-error.js";
+import {
+  useCreateDeposit,
+  useRetryDepositRefund,
+  useSettleDepositRefund,
+} from "../../hooks/useDeposits.js";
+import { describeApiError, type ApiErrorDescription } from "../../lib/describe-api-error.js";
 import { currencyMinorUnits, currencySymbol, formatCurrencyFromCents } from "../../utils/format.js";
 import { useVenueFormat } from "../../hooks/useVenueFormat.js";
 import { useIsAdmin } from "../../hooks/useIsAdmin.js";
@@ -28,11 +32,18 @@ export function StaffDepositSection({
 }: StaffDepositSectionProps) {
   const { t } = useTranslation();
   const createDeposit = useCreateDeposit();
+  const retryRefund = useRetryDepositRefund();
+  const settleRefund = useSettleDepositRefund();
   const fmt = useVenueFormat();
   const isAdmin = useIsAdmin();
+  const { toast } = useToast();
   const [amountInput, setAmountInput] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [showForm, setShowForm] = useState(false);
+  const [retryError, setRetryError] = useState<ApiErrorDescription | null>(null);
+  const [hasFailedAgain, setHasFailedAgain] = useState(false);
+  const [settleError, setSettleError] = useState<ApiErrorDescription | null>(null);
+  const [isConfirmingSettle, setIsConfirmingSettle] = useState(false);
 
   const isCreating = createDeposit.isPending;
 
@@ -58,6 +69,38 @@ export function StaffDepositSection({
     }
   }, [amountInput, reservationId, createDeposit, fmt.currency, t]);
 
+  const clearRefundErrors = () => {
+    setRetryError(null);
+    setHasFailedAgain(false);
+    setSettleError(null);
+  };
+
+  const handleRetryRefund = async () => {
+    clearRefundErrors();
+    try {
+      const deposit = await retryRefund.mutateAsync({ reservationId });
+      setHasFailedAgain(!!deposit?.refundOwedCents);
+    } catch (err) {
+      setRetryError(describeApiError(err));
+    }
+  };
+
+  const handleSettleRefund = async (refundOwedCents: number, currency: string) => {
+    setIsConfirmingSettle(false);
+    clearRefundErrors();
+    try {
+      await settleRefund.mutateAsync({ reservationId, refundOwedCents });
+      toast({
+        title: t("timeline.deposit.refundSettled", {
+          amount: formatCurrencyFromCents(refundOwedCents, currency, fmt.locale),
+        }),
+        variant: "success",
+      });
+    } catch (err) {
+      setSettleError(describeApiError(err));
+    }
+  };
+
   // The lookup owns this section's visibility before anything else does: a
   // stale fetchError from a prior render must never outrank a fresh
   // isLoading, and neither may fall through to the "+ Collect Deposit"
@@ -82,6 +125,17 @@ export function StaffDepositSection({
   }
 
   if (existingDeposit) {
+    const owedCents = existingDeposit.refundOwedCents ?? 0;
+    const settledCents = existingDeposit.refundSettledCents ?? 0;
+    // A refusal stays when the reload shows nothing owed: a colleague may have settled it. Any
+    // other failure left the outcome open, and nothing owed answers it.
+    const isStillTrue = (failure: ApiErrorDescription) =>
+      owedCents > 0 || failure.category === "conflict";
+    const isRefundBusy = retryRefund.isPending || settleRefund.isPending;
+    // A partly refunded deposit counts only what came on top of the planned refund here.
+    const paidBackCents =
+      (existingDeposit.postCaptureRefundCents ?? 0) -
+      (existingDeposit.status === "applied" ? owedCents + settledCents : 0);
     return (
       <div className={styles.section}>
         <Text variant="label" as="h4">
@@ -95,24 +149,85 @@ export function StaffDepositSection({
                 existingDeposit.currency,
                 fmt.locale
               ),
-              status: depositStatusWord(existingDeposit.status, t) ?? existingDeposit.status,
+              status: existingDeposit.upgradeFeeChargedCents
+                ? t("timeline.deposit.upgradeFeeCharged", {
+                    charged: formatCurrencyFromCents(
+                      existingDeposit.upgradeFeeChargedCents,
+                      existingDeposit.currency,
+                      fmt.locale
+                    ),
+                  })
+                : (depositStatusWord(existingDeposit.status, t) ?? existingDeposit.status),
             })}
           </Text>
         </div>
         {/* A refund issued in the Stripe dashboard after our own capture is
             reconciled onto the row without changing its status (#5725 item 2). */}
-        {existingDeposit.postCaptureRefundCents != null &&
-          existingDeposit.postCaptureRefundCents > 0 && (
-            <Text variant="caption" color="secondary">
-              {t("timeline.deposit.refundedVia", {
-                amount: formatCurrencyFromCents(
-                  existingDeposit.postCaptureRefundCents,
-                  existingDeposit.currency,
-                  fmt.locale
-                ),
+        {paidBackCents > 0 && (
+          <Text variant="caption" color="secondary">
+            {t("timeline.deposit.refundedVia", {
+              amount: formatCurrencyFromCents(paidBackCents, existingDeposit.currency, fmt.locale),
+            })}
+          </Text>
+        )}
+        {settledCents > 0 && (
+          <Text variant="caption" color="secondary">
+            {t("timeline.deposit.refundSettled", {
+              amount: formatCurrencyFromCents(settledCents, existingDeposit.currency, fmt.locale),
+            })}
+          </Text>
+        )}
+        {owedCents > 0 && (
+          <Alert variant="warning" title={t("alertTitle.refundReturned")}>
+            {t(isAdmin ? "timeline.deposit.refundOwed" : "timeline.deposit.refundOwedAskAdmin", {
+              amount: formatCurrencyFromCents(owedCents, existingDeposit.currency, fmt.locale),
+            })}
+          </Alert>
+        )}
+        {owedCents > 0 && hasFailedAgain && (
+          <Alert variant="error" title={t("alertTitle.refundNotSent")}>
+            {t("timeline.deposit.refundFailedAgain")}
+          </Alert>
+        )}
+        {retryError && isStillTrue(retryError) && (
+          <Alert variant="error" title={t("alertTitle.refundNotSent")}>
+            {retryError.detail}
+          </Alert>
+        )}
+        {settleError && isStillTrue(settleError) && (
+          <Alert variant="error" title={t("alertTitle.saveFailed")}>
+            {settleError.detail}
+          </Alert>
+        )}
+        {owedCents > 0 && isAdmin && (
+          <div className={styles.formActions}>
+            <ConfirmDialog
+              open={isConfirmingSettle}
+              variant="destructive"
+              title={t("timeline.deposit.settleConfirm.title")}
+              description={t("timeline.deposit.settleConfirm.description", {
+                amount: formatCurrencyFromCents(owedCents, existingDeposit.currency, fmt.locale),
               })}
-            </Text>
-          )}
+              confirmLabel={t("timeline.deposit.settleConfirm.confirm")}
+              cancelLabel={t("timeline.deposit.settleConfirm.cancel")}
+              onConfirm={() => void handleSettleRefund(owedCents, existingDeposit.currency)}
+              onCancel={() => setIsConfirmingSettle(false)}
+            />
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => setIsConfirmingSettle(true)}
+              disabled={isRefundBusy}
+            >
+              {t("timeline.deposit.paidAnotherWay")}
+            </Button>
+            <Button variant="primary" size="sm" onClick={handleRetryRefund} disabled={isRefundBusy}>
+              {retryRefund.isPending
+                ? t("timeline.deposit.refundSending")
+                : t("timeline.deposit.refundAgain")}
+            </Button>
+          </div>
+        )}
       </div>
     );
   }

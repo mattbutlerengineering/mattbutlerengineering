@@ -10,6 +10,7 @@
         "from",
         "limit",
         "q",
+        "shown",
         "to",
         "venueGroupId",
         "venueId"
@@ -17,8 +18,8 @@
     },
     "configAbsent": true,
     "schemaHeadersAbsent": true,
-    "requestSha256": "2f1632e52ea55d524f07e3ef2160588f05d487272b327e3c69e159c6f2cb1d79",
-    "responseSha256": "94b81da505576337e38b5612a90092f25bc26066043a5137c345cc1b3328ce17"
+    "requestSha256": "04454edf3ebe440243cb149be40517d968028f8336dbe57cc05c31784231e9e9",
+    "responseSha256": "f31f8927ca296edab72c58b62cc26afc9ca842131dae67097a739872378901f4"
   },
   "guestsEndpoints.list": {
     "method": "GET",
@@ -287,7 +288,19 @@
     "configAbsent": true,
     "schemaHeadersAbsent": true,
     "requestSha256": "afdade8c2c9eb115379101814f6e6a760c6f20e906de07bdbd99fe60fe552550",
-    "responseSha256": "45439993da5b640c9937e5273baf1003a7ac3922651635a379d3cb32c0e1db87"
+    "responseSha256": "6775ad5927c0232d20f1d437dc7f908c35f96c4d7ffc363f02888da67cdba2a7"
+  },
+  "availabilityConfigEndpoints.stay": {
+    "method": "GET",
+    "url": "/api/v1/venues/:id/availability/stay",
+    "request": {
+      "params": ["id"],
+      "querystring": ["partySize", "start"]
+    },
+    "configAbsent": true,
+    "schemaHeadersAbsent": true,
+    "requestSha256": "0b62dc3221f3db5d5a3cb146dd42d4ee46538ced4c49c8f4c14c02c01079e993",
+    "responseSha256": "8255e74cdabfea425ccaf0cce2bbb456f0b24650807fdad37ecb28f88e66992c"
   },
   "availabilityConfigEndpoints.traceDay": {
     "method": "GET",
@@ -672,7 +685,7 @@
     "configAbsent": true,
     "schemaHeadersAbsent": true,
     "requestSha256": "573e070a6d74dcf05b19c450fb11475b56b7ab69e5724abf0607f895568f3a59",
-    "responseSha256": "97cf38018a78f9c73d0655b1d4e8945f733e4dad95e6042e25071600fb45502f"
+    "responseSha256": "1001a34a2fee9bd96844a867651a71b4267a2d79ad5391911da2118c1b5e4cfe"
   },
   "depositEndpoints.lookup": {
     "method": "GET",
@@ -683,7 +696,7 @@
     "configAbsent": true,
     "schemaHeadersAbsent": true,
     "requestSha256": "32326b3754dc672dee68cac9c365f978875bad6a6edc5ef839cd65c523405496",
-    "responseSha256": "8ab884e12e0135bf9e17a8ec724a44bfaaac7f333fe65ae75b4e1b5b2f4c2b76"
+    "responseSha256": "57676b72e29bdbd58228489f69c7f97ef8e3da3e7d5f36c67033d4823e800d9c"
   },
   "depositEndpoints.get": {
     "method": "GET",
@@ -694,7 +707,7 @@
     "configAbsent": true,
     "schemaHeadersAbsent": true,
     "requestSha256": "a4a89ce827b400216d16afe4601c0b6d3fbf29023185bc6afafee032345f5bff",
-    "responseSha256": "09b195c559cebf9a53d55c04f32722ffa044aa1a29d4072e706b89c25f111871"
+    "responseSha256": "1cbf106946953c81e67e16d8f0df42ff90d4eb38b8a36f91f22bf193857ca441"
   },
   "depositEndpoints.capture": {
     "method": "POST",
@@ -705,7 +718,7 @@
     "configAbsent": true,
     "schemaHeadersAbsent": true,
     "requestSha256": "a4a89ce827b400216d16afe4601c0b6d3fbf29023185bc6afafee032345f5bff",
-    "responseSha256": "0e3286bcf190460d5112e5b738188c01b984fc1159677424b2bb47d6948bf9d5"
+    "responseSha256": "e4cbcdfabcc618a88a99c58fcaad5a178e02ea4f2294de1e81a07610223a4c9a"
   },
   "depositEndpoints.refund": {
     "method": "POST",
@@ -716,7 +729,7 @@
     "configAbsent": true,
     "schemaHeadersAbsent": true,
     "requestSha256": "a4a89ce827b400216d16afe4601c0b6d3fbf29023185bc6afafee032345f5bff",
-    "responseSha256": "e0501d8d5fbd0e4c0c84ebdc5dd92bd715c37463a84961c5bf5300b3b40de568"
+    "responseSha256": "d6e7434d48b3e452b202a13cf1a4b9328692616a57395f7a3040127c34cff71c"
   },
   "depositEndpoints.forfeit": {
     "method": "POST",
@@ -727,7 +740,41 @@
     "configAbsent": true,
     "schemaHeadersAbsent": true,
     "requestSha256": "a4a89ce827b400216d16afe4601c0b6d3fbf29023185bc6afafee032345f5bff",
-    "responseSha256": "1b59080723c05da5bd5d3e81855e0f71241dae315c7d6687c65d47ed5ed2a536"
+    "responseSha256": "08af4a05a4db39501945fea4cc809e69953cee98452e194bcc9205dd6440aa54"
+  },
+  "depositEndpoints.retryRefund": {
+    "method": "POST",
+    "url": "/api/v1/deposits/:id/retry-refund",
+    "request": {
+      "params": ["id"]
+    },
+    "configAbsent": true,
+    "schemaHeadersAbsent": true,
+    "requestSha256": "a4a89ce827b400216d16afe4601c0b6d3fbf29023185bc6afafee032345f5bff",
+    "responseSha256": "c26fdb605bc2cd8c58e8721b194c72eccbd773573ec8a08622c4fcd8c005c8bc"
+  },
+  "depositEndpoints.settleRefund": {
+    "method": "POST",
+    "url": "/api/v1/deposits/:id/settle-refund",
+    "request": {
+      "params": ["id"],
+      "body": ["refundOwedCents"]
+    },
+    "configAbsent": true,
+    "schemaHeadersAbsent": true,
+    "requestSha256": "c36f1737cfa19a09fcfdb0603c66376366a7ec9733d96fb72f1f0f7a029b279b",
+    "responseSha256": "0d7adbc98e0a88dff3be3b24af663d68d4c09c1a5217921f66bcdc7931c192d7"
+  },
+  "depositEndpoints.owedRefunds": {
+    "method": "GET",
+    "url": "/api/v1/deposits/owed-refunds",
+    "request": {
+      "querystring": ["venueId"]
+    },
+    "configAbsent": true,
+    "schemaHeadersAbsent": true,
+    "requestSha256": "627f3bb3034bbb35764125485dab511b17016364d31d636536579ef86e5c0657",
+    "responseSha256": "0ae6bca00748a978f74bf4f791c61894dc1aff26f481e2ec7a421d6e2c61aaba"
   },
   "depositStatusEndpoints.get": {
     "method": "GET",
@@ -738,7 +785,7 @@
     "configAbsent": true,
     "schemaHeadersAbsent": true,
     "requestSha256": "a4a89ce827b400216d16afe4601c0b6d3fbf29023185bc6afafee032345f5bff",
-    "responseSha256": "61b7432d0b133df83ffd240b37210340ab23a99519c3636620f6ae06dbac15fd"
+    "responseSha256": "67975759322cc1d1a6ab55634bcbba6686e90675b75c89c94bd95668f702f066"
   },
   "floorPlanSectionEndpoints.list": {
     "method": "GET",
@@ -1102,7 +1149,7 @@
     "configAbsent": true,
     "schemaHeadersAbsent": true,
     "requestSha256": "d7d71d419b582408a051d990f6bd4ed4392e04df63310454de1d0c8366b09598",
-    "responseSha256": "3a18a68cb8a82d739538cec1101ff6ad299b860af4a9747e227c76ede825d318"
+    "responseSha256": "9928740b3e470d8be37c42ec2a94c868e6b5f5e4ab1e45959d487d60d1f52abd"
   },
   "publicAvailabilityEndpoints.hours": {
     "method": "GET",
@@ -1172,7 +1219,18 @@
     "configAbsent": true,
     "schemaHeadersAbsent": true,
     "requestSha256": "43e7171e73a35ceca2b9732b6cbdf430a76c725651170dfa2a669268df3aaebe",
-    "responseSha256": "492f9ffafd6bd321416216a471302b42c3bad5ca88a9c2758613760b5e675f38"
+    "responseSha256": "01bfb228cfebd18d3231f8141c8b931dfd806529b9f939d597ef43301b0eb9d9"
+  },
+  "recoveryCaseEndpoints.guestNotes": {
+    "method": "GET",
+    "url": "/api/v1/recovery-cases/guest-notes",
+    "request": {
+      "querystring": ["venueId"]
+    },
+    "configAbsent": true,
+    "schemaHeadersAbsent": true,
+    "requestSha256": "56400c018b8eb6775ba3b17f504f6493378e362aa224022b62cea8b6c36a6b42",
+    "responseSha256": "196181106870e6021cd154f70d605fa4b80dd3a7d14a208a8ba4ea88d2dc7ab8"
   },
   "recoveryCaseEndpoints.get": {
     "method": "GET",
@@ -1184,7 +1242,7 @@
     "configAbsent": true,
     "schemaHeadersAbsent": true,
     "requestSha256": "b4d5e92b14934f805d3ab6837e0b96bb2e7275e9c185b98ecd9b0b3efbd33298",
-    "responseSha256": "bbd8db654494c869e5c9c6b6ae1a848c0f8d6c4fd587efd73b3527fdd9c63c12"
+    "responseSha256": "4e49a8934baefb12427b1d6aab4cd9fa0dc7955cbd94a31eb51817dc34310459"
   },
   "recoveryCaseEndpoints.create": {
     "method": "POST",
@@ -1196,7 +1254,7 @@
     "configAbsent": true,
     "schemaHeadersAbsent": true,
     "requestSha256": "e46c98a6580f49ea8a1b23cdb4d0658b8add41777d40fddfa5339d80f6b73ab7",
-    "responseSha256": "31f771fc92fb06bd754a1880e5c7ccd296636a43d1074a878484aca6d452ed55"
+    "responseSha256": "262c3cbcd83ed52f7c9c9e5e066a6b80c528719f0801fbc7ee957ede48e96930"
   },
   "recoveryCaseEndpoints.update": {
     "method": "PATCH",
@@ -1209,7 +1267,7 @@
     "configAbsent": true,
     "schemaHeadersAbsent": true,
     "requestSha256": "519e0b1ea95b221f5a98fce1685929ada2cdc5dd98277a49bc5998532107831a",
-    "responseSha256": "4279a8c593f021a7207fbd54e296d32bf22341b43b430ce62a7bdcce23f6d8fb"
+    "responseSha256": "fedf3fea305ffbc5bd39498f71552cbb86e94c67e3b5f8afc4ddf2bd86083b10"
   },
   "briefingEndpoints.list": {
     "method": "GET",
@@ -1453,7 +1511,7 @@
     "configAbsent": true,
     "schemaHeadersAbsent": true,
     "requestSha256": "3c00885bb00314be00c4764a88a47687bbd1eacce325df3780640e4ccbebe11d",
-    "responseSha256": "52e9206accd7a3605f84673ca7cf2b167d574c7766b4cd883041391f88fb5974"
+    "responseSha256": "4cfaf0fdf6b66510c16ce1a50d2306c973585ded5800b5c995a1ea2a352ed978"
   },
   "tableEndpoints.delete": {
     "method": "DELETE",
@@ -1596,7 +1654,7 @@
     "configAbsent": true,
     "schemaHeadersAbsent": true,
     "requestSha256": "bdf07cb78df041ce3700a615850e888c9858a5aaecf5d4784b7cdc55cdb17e70",
-    "responseSha256": "73e26d980f11fbb5a8f7bab0449a8913f77600250e264e952ffbe6492ee51bc9"
+    "responseSha256": "6289cc5345339934dd656a13f57fc879022f9cccc0540e71af17ef49433f8b6f"
   },
   "availabilityEndpoints.dates": {
     "method": "GET",
@@ -1608,7 +1666,7 @@
     "configAbsent": true,
     "schemaHeadersAbsent": true,
     "requestSha256": "49c165ab2165cabfcebdd70e8658e0b2e34352b5485160a493bff16edc96f30f",
-    "responseSha256": "1e0cd06678d2773490334fcd3d3b3217995e2fdef20d842b25e1c2ea7cbd9145"
+    "responseSha256": "4743c394813b6ecfcc81bb93e5fd4d061bf7876a2c73fa22abb5beb93f7de020"
   },
   "holdEndpoints.create": {
     "method": "POST",
@@ -1894,7 +1952,7 @@
     },
     "configAbsent": true,
     "schemaHeadersAbsent": true,
-    "requestSha256": "e2a461e1af39b5ca13e3168ead7a7c4315c8fb30d2baca9e21d6dd0442f6835b",
+    "requestSha256": "7ad1d2517e9ebaa34b176920609b1cd16cfd1ef3fa77e526f4fa3f8b6b8e457d",
     "responseSha256": "55f854edc3e8e1f2bd0cbf1db482cd63da0eb0f7047a1f63efb0d32af89c72c6"
   },
   "reservationsEndpoints.create": {
@@ -1949,7 +2007,7 @@
     "configAbsent": true,
     "schemaHeadersAbsent": true,
     "requestSha256": "07105f27cf08722f3f4c16acec38d9e921ac23ef8f851168593e341c6a41df68",
-    "responseSha256": "775e3ae04a0de8150b17823c1526529f0acefaf60e6514dd468880dfd09be337"
+    "responseSha256": "a5a9f65582ca59dd030d912cbde28450bf7af1542c31432b51c548722ed9cdc6"
   },
   "reservationsEndpoints.cancel": {
     "method": "DELETE",

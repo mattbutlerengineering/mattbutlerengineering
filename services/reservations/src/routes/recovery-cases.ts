@@ -9,6 +9,7 @@ import {
 import { requireAuth } from "@mbe/auth/fastify";
 import { registerEndpoint } from "@mbe/service-bootstrap";
 import { venueScoped } from "./venue-scope.js";
+import { staffFailureProblem } from "./booking-refusal.js";
 
 const CASE_NOT_FOUND = "Recovery case not found";
 const RESERVATION_NOT_FOUND = "Reservation not found in this venue";
@@ -36,6 +37,18 @@ export const recoveryCaseRoutes: FastifyPluginAsync = async (fastify) => {
         data: await recoveryCaseService.list(venueId, { status: query.status }),
       };
     }),
+  });
+
+  registerEndpoint(fastify, recoveryCaseEndpoints.guestNotes, {
+    docs: {
+      summary: "List recent notes from guests who rated their visit 4 or 5, newest first",
+      tags: ["Recovery cases"],
+      security: [{ bearerAuth: [] }],
+    },
+    preValidation: requireAuth,
+    handler: venueScoped({ venue: "query" }, async (_request, _reply, { venueId }) => ({
+      data: await recoveryCaseService.listGuestNotes(venueId),
+    })),
   });
 
   registerEndpoint(fastify, recoveryCaseEndpoints.get, {
@@ -90,7 +103,14 @@ export const recoveryCaseRoutes: FastifyPluginAsync = async (fastify) => {
         if (result.reason === "not_found") {
           return reply.code(404).send(createProblemDetails(404, "Not Found", CASE_NOT_FOUND));
         }
-        return reply.code(409).send(createProblemDetails(409, "Conflict", ALREADY_CLOSED));
+        return reply.code(409).send(
+          staffFailureProblem({
+            status: 409,
+            title: "Conflict",
+            detail: ALREADY_CLOSED,
+            code: "recovery-case-closed",
+          })
+        );
       }
       return { data: result.data };
     }),

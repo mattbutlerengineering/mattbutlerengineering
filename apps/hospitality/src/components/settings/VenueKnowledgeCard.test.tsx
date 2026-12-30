@@ -194,6 +194,71 @@ describe("VenueKnowledgeCard (#12946)", () => {
     ).toBeTruthy();
   });
 
+  it("keeps the entry being edited when an earlier entry's save finishes", async () => {
+    mockList.mockResolvedValue([ENTRY_PUBLIC, ENTRY_STAFF]);
+    let finish = (_entry: VenueKnowledgeEntry) => {};
+    mockUpdate.mockReturnValueOnce(
+      new Promise<VenueKnowledgeEntry>((resolve) => {
+        finish = resolve;
+      })
+    );
+    renderCard();
+    fireEvent.click((await screen.findAllByRole("button", { name: "Edit" }))[0]!);
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(mockUpdate).toHaveBeenCalled());
+
+    fireEvent.click(screen.getByRole("button", { name: "Edit" }));
+    fireEvent.change(screen.getByLabelText("Edit details"), { target: { value: "Move inside." } });
+    const reads = mockList.mock.calls.length;
+    finish(ENTRY_PUBLIC);
+    await waitFor(() => expect(mockList.mock.calls.length).toBeGreaterThan(reads));
+
+    await waitFor(() => expect(screen.getByRole("button", { name: "Save" })).toBeEnabled());
+    expect(screen.getByLabelText("Edit details")).toHaveValue("Move inside.");
+  });
+
+  it("keeps what is typed in an entry while its save is running", async () => {
+    mockList.mockResolvedValue([ENTRY_PUBLIC]);
+    let finish = (_entry: VenueKnowledgeEntry) => {};
+    mockUpdate.mockReturnValueOnce(
+      new Promise<VenueKnowledgeEntry>((resolve) => {
+        finish = resolve;
+      })
+    );
+    renderCard();
+    fireEvent.click(await screen.findByRole("button", { name: "Edit" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(mockUpdate).toHaveBeenCalled());
+    fireEvent.change(screen.getByLabelText("Edit details"), { target: { value: "Dogs inside." } });
+    const reads = mockList.mock.calls.length;
+    finish(ENTRY_PUBLIC);
+    await waitFor(() => expect(mockList.mock.calls.length).toBeGreaterThan(reads));
+
+    await waitFor(() => expect(screen.getByRole("button", { name: "Save" })).toBeEnabled());
+    expect(screen.getByLabelText("Edit details")).toHaveValue("Dogs inside.");
+  });
+
+  it("keeps what is typed while a new entry is being added", async () => {
+    mockList.mockResolvedValue([]);
+    let finish = (_entry: VenueKnowledgeEntry) => {};
+    mockCreate.mockReturnValueOnce(
+      new Promise<VenueKnowledgeEntry>((resolve) => {
+        finish = resolve;
+      })
+    );
+    renderCard();
+    fireEvent.change(screen.getByLabelText("Entry title"), { target: { value: "Parking" } });
+    const details = screen.getAllByRole("textbox")[1]!;
+    fireEvent.change(details, { target: { value: "Behind the building." } });
+    fireEvent.click(screen.getByRole("button", { name: "Add entry" }));
+    await waitFor(() => expect(mockCreate).toHaveBeenCalled());
+    fireEvent.change(details, { target: { value: "Behind the building, free after 6." } });
+    finish(ENTRY_PUBLIC);
+
+    await waitFor(() => expect(screen.getByRole("button", { name: "Add entry" })).toBeEnabled());
+    expect(details).toHaveValue("Behind the building, free after 6.");
+  });
+
   it("does not show the empty-entries message while entries are still loading", async () => {
     mockList.mockReturnValue(new Promise<VenueKnowledgeEntry[]>(() => undefined));
 

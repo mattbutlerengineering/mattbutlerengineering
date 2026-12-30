@@ -1,6 +1,14 @@
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Alert, Button, Card, PaperEnvelope, Stack, Text } from "@mattbutlerengineering/rialto";
+import {
+  Alert,
+  Button,
+  Card,
+  Input,
+  PaperEnvelope,
+  Stack,
+  Text,
+} from "@mattbutlerengineering/rialto";
 import type { ManagedInviteSummary } from "@mbe/api-client";
 import { usePublicApiClient } from "../../hooks/usePublicApiClient.js";
 import { appUrl } from "../../lib/host-brand.js";
@@ -28,15 +36,17 @@ export function PartyInviteCard({ token }: PartyInviteCardProps) {
   const [pendingToken, setPendingToken] = useState<string | null>(null);
   const [shareOutcome, setShareOutcome] = useState<{
     token: string;
-    kind: "copied" | "failed";
+    /** `blocked`: the link exists, but the browser would neither share nor copy it. */
+    kind: "copied" | "failed" | "blocked";
   } | null>(null);
-  const inviteCacheRef = useRef<{ token: string; url: string } | null>(null);
+  const [invite, setInvite] = useState<{ token: string; url: string } | null>(null);
   const activeTokenRef = useRef<string | null>(token);
 
   const summary = summaryEntry?.token === token ? summaryEntry.data : null;
   const pending = pendingToken === token;
   const copied = shareOutcome?.token === token && shareOutcome.kind === "copied";
   const failed = shareOutcome?.token === token && shareOutcome.kind === "failed";
+  const blocked = shareOutcome?.token === token && shareOutcome.kind === "blocked";
 
   useEffect(() => {
     let live = true;
@@ -60,13 +70,13 @@ export function PartyInviteCard({ token }: PartyInviteCardProps) {
     const shareToken = token;
     setPendingToken(shareToken);
     setShareOutcome((prev) => (prev?.token === shareToken ? null : prev));
+    let url = invite?.token === shareToken ? invite.url : null;
     try {
-      let url = inviteCacheRef.current?.token === shareToken ? inviteCacheRef.current.url : null;
       if (url === null) {
         const inviteToken = await api.reservations.createManagedInvite(shareToken);
         if (activeTokenRef.current !== shareToken) return;
         url = appUrl(`/i/${encodeURIComponent(inviteToken)}`);
-        inviteCacheRef.current = { token: shareToken, url };
+        setInvite({ token: shareToken, url });
         api.reservations
           .getManagedInviteSummary(shareToken)
           .then((s) => {
@@ -91,7 +101,7 @@ export function PartyInviteCard({ token }: PartyInviteCardProps) {
       }
     } catch {
       if (activeTokenRef.current === shareToken) {
-        setShareOutcome({ token: shareToken, kind: "failed" });
+        setShareOutcome({ token: shareToken, kind: url === null ? "failed" : "blocked" });
       }
     } finally {
       setPendingToken((prev) => (prev === shareToken ? null : prev));
@@ -121,6 +131,19 @@ export function PartyInviteCard({ token }: PartyInviteCardProps) {
           <Alert variant="error" title={t("partyInvite.failedTitle")}>
             {t("partyInvite.failed")}
           </Alert>
+        )}
+        {blocked && invite?.token === token && (
+          <>
+            <Alert variant="warning" title={t("partyInvite.blockedTitle")}>
+              {t("partyInvite.blocked")}
+            </Alert>
+            <Input
+              label={t("partyInvite.linkLabel")}
+              value={invite.url}
+              readOnly
+              onFocus={(event) => event.currentTarget.select()}
+            />
+          </>
         )}
         <div role="status">{copied ? t("partyInvite.copied") : null}</div>
       </Stack>

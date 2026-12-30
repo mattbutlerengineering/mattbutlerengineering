@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc -b && vite build",
+    "build": "tsc -b && vite build && vite build -c vite.mfe.config.ts",
     "preview": "vite preview",
     "lint": "eslint src/ e2e/ --cache --cache-strategy content",
     "typecheck": "NODE_OPTIONS=--max-old-space-size=8192 node ../../scripts/run-typecheck.mjs tsconfig.json tsconfig.e2e.json",
@@ -30,22 +30,23 @@
     }
   ],
   "dependencies": {
-    "@json-render/react": "^0.23.2",
+    "@json-render/react": "^0.24.0",
     "@mattbutlerengineering/rialto": "workspace:*",
     "@mbe/api-client": "workspace:*",
     "@mbe/auth": "workspace:*",
+    "@mbe/mfe": "workspace:*",
     "@mbe/rialto-catalog": "workspace:*",
+    "@mbe/sentry": "workspace:*",
+    "@mbe/site-nav": "workspace:*",
     "react": "catalog:",
     "react-dom": "catalog:",
-    "react-router": "catalog:",
-    "@mbe/sentry": "workspace:*",
-    "@mbe/site-nav": "workspace:*"
+    "react-router": "catalog:"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",
     "@mbe/config": "workspace:*",
     "@playwright/test": "catalog:",
-    "@sentry/vite-plugin": "^11.23.0",
+    "@sentry/vite-plugin": "^11.29.0",
     "@testing-library/react": "catalog:",
     "@types/node": "catalog:",
     "@types/react": "catalog:",

@@ -52,6 +52,12 @@ const row = {
   refundedAt: new Date("2026-11-22T10:00:00.000Z"),
   forfeitedAt: null,
   forfeitOrigin: null,
+  upgradeFeeCents: null,
+  upgradeFeeChargedCents: null,
+  upgradeFeeCheckedAt: null,
+  refundOwedCents: null,
+  refundSettledCents: null,
+  refundRetriedAt: null,
   uncollectableAt: null,
   feeAmountCents: 1500,
   refundAmountCents: 3500,
@@ -129,7 +135,10 @@ describe("GET /api/v1/reservations/:id/deposit-status", () => {
         forfeitedAt: null,
         uncollectableAt: null,
         postCaptureRefundCents: null,
+        refundOwedCents: null,
+        refundSettledCents: null,
         refundAmountCents: 3500,
+        upgradeFeeChargedCents: null,
       },
     });
     expect(lookup).toHaveBeenCalledWith(expect.anything(), "venue_1");
@@ -211,7 +220,10 @@ describe("GET /api/v1/reservations/:id/deposit-status", () => {
             forfeitedAt: null,
             uncollectableAt: "2026-11-23T10:00:00.000Z",
             postCaptureRefundCents: 700,
+            refundOwedCents: null,
+            refundSettledCents: null,
             refundAmountCents: null,
+            upgradeFeeChargedCents: null,
           },
         })
       );

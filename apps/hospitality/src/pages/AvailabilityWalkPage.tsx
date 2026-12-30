@@ -19,7 +19,9 @@ import type { WalkResult, WalkStep } from "@mbe/types";
 import {
   availabilityPath,
   EXPLAIN_PARTY_MAX,
+  pickWalkTime,
   readWalkAddress,
+  walkClock,
   type WalkChannel,
 } from "../components/availability/availability-address.js";
 import { minuteText } from "../components/availability/closure-band.js";
@@ -69,6 +71,9 @@ export function AvailabilityWalkPage() {
   const address = readWalkAddress(useLocation());
   const date = address.date ?? scope.today;
   const { time, partySize, channel } = address;
+  const format = useVenueFormat();
+  const { clock, nextDay } = walkClock(time);
+  const clockText = format.formatLocalTime(clock);
   const { focusAfter } = useFocusAfter();
   useEffect(() => focusAfter({ kind: "pageHeading" }), [focusAfter]);
 
@@ -98,8 +103,9 @@ export function AvailabilityWalkPage() {
             />
             <TimePicker
               label={t("availabilityWalk.timeLabel")}
-              value={time}
-              onChange={(next) => next && go({ time: next })}
+              value={clock}
+              hint={nextDay ? t("availability.calendar.nextDay", { time: clockText }) : undefined}
+              onChange={(next) => next && go({ time: pickWalkTime(next, time) })}
             />
             <Select
               label={t("availabilityExplain.partySizeLabel")}

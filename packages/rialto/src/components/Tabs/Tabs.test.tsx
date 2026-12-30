@@ -1,4 +1,5 @@
-import { render, screen } from "@testing-library/react";
+import { useState } from "react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Tabs, type Tab } from "./Tabs";
 
@@ -280,6 +281,113 @@ describe("Tabs", () => {
       await userEvent.keyboard("{ArrowLeft}");
       expect(screen.getByRole("tab", { name: "History" })).toHaveFocus();
     });
+  });
+
+  describe("tab panel focus", () => {
+    it("makes a panel with no focusable content a tab stop so Tab enters it", async () => {
+      const user = userEvent.setup();
+      render(
+        <>
+          <Tabs tabs={tabs} />
+          <button type="button">After tabs</button>
+        </>
+      );
+
+      const panel = screen.getByRole("tabpanel");
+      expect(panel).toHaveAttribute("tabIndex", "0");
+
+      screen.getByRole("tab", { name: "Overview" }).focus();
+      await user.keyboard("{ArrowRight}");
+      expect(screen.getByRole("tab", { name: "Details" })).toHaveFocus();
+
+      await user.tab();
+      expect(screen.getByRole("tabpanel")).toHaveFocus();
+      expect(screen.getByRole("button", { name: "After tabs" })).not.toHaveFocus();
+    });
+
+    it("leaves a panel that already contains a tabbable control out of the tab order", async () => {
+      const user = userEvent.setup();
+      render(
+        <>
+          <Tabs
+            tabs={[
+              {
+                id: "form",
+                label: "Form",
+                content: <button type="button">Save</button>,
+              },
+              { id: "notes", label: "Notes", content: <p>Notes</p> },
+            ]}
+          />
+          <button type="button">After tabs</button>
+        </>
+      );
+
+      const panel = screen.getByRole("tabpanel");
+      expect(panel).not.toHaveAttribute("tabIndex", "0");
+
+      screen.getByRole("tab", { name: "Form" }).focus();
+      await user.tab();
+      expect(screen.getByRole("button", { name: "Save" })).toHaveFocus();
+      expect(panel).not.toHaveFocus();
+    });
+  });
+
+  it("makes a panel a tab stop when it swaps its only control for text by itself", async () => {
+    const user = userEvent.setup();
+    function Subscribe() {
+      const [done, setDone] = useState(false);
+      return done ? (
+        <p>Subscribed</p>
+      ) : (
+        <button type="button" onClick={() => setDone(true)}>
+          Subscribe
+        </button>
+      );
+    }
+    render(<Tabs tabs={[{ id: "news", label: "News", content: <Subscribe /> }]} />);
+    const panel = screen.getByRole("tabpanel");
+    expect(panel).not.toHaveAttribute("tabindex");
+
+    await user.click(screen.getByRole("button", { name: "Subscribe" }));
+    await waitFor(() => expect(panel).toHaveAttribute("tabindex", "0"));
+
+    screen.getByRole("tab", { name: "News" }).focus();
+    await user.tab();
+    expect(panel).toHaveFocus();
+  });
+
+  it("keeps focus on a panel whose control appears while the panel has focus", async () => {
+    const user = userEvent.setup();
+    let finishLoading = () => {};
+    function Slow() {
+      const [loaded, setLoaded] = useState(false);
+      finishLoading = () => setLoaded(true);
+      return loaded ? <button type="button">Edit</button> : <p>Loading</p>;
+    }
+    render(<Tabs tabs={[{ id: "slow", label: "Slow", content: <Slow /> }]} />);
+    const panel = screen.getByRole("tabpanel");
+    screen.getByRole("tab", { name: "Slow" }).focus();
+    await user.tab();
+    expect(panel).toHaveFocus();
+
+    // A browser drops the focus of an element that stops being focusable.
+    await act(async () => finishLoading());
+    expect(panel).toHaveFocus();
+    expect(panel).toHaveAttribute("tabindex", "0");
+
+    await user.tab();
+    expect(screen.getByRole("button", { name: "Edit" })).toHaveFocus();
+    expect(panel).not.toHaveAttribute("tabindex");
+  });
+
+  it("does not update again after a panel with a control settles", async () => {
+    // The warning guard fails this test on a state update outside act().
+    render(
+      <Tabs tabs={[{ id: "form", label: "Form", content: <button type="button">Save</button> }]} />
+    );
+    await Promise.resolve(); // the observer has reported by now
+    expect(screen.getByRole("tabpanel")).not.toHaveAttribute("tabindex");
   });
 
   describe("controlled value", () => {

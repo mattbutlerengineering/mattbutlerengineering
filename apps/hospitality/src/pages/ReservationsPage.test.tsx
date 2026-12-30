@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
+import { useLiveAvailability } from "../hooks/useLiveAvailability.js";
 import { identityOf } from "../resource-identity/registry.js";
 import { render, screen, waitFor, fireEvent, within, act } from "@testing-library/react";
 import { MemoryRouter, useLocation, useNavigate } from "react-router";
@@ -26,6 +27,7 @@ const today = "2026-05-14";
 vi.mock("../contexts/VenueContext.js", () => ({ useVenue: vi.fn() }));
 vi.mock("../hooks/useReservationDisplay.js", () => ({ useReservationDisplay: vi.fn() }));
 vi.mock("../hooks/useTables.js", () => ({ useTables: vi.fn() }));
+vi.mock("../hooks/useLiveAvailability.js", () => ({ useLiveAvailability: vi.fn() }));
 vi.mock("../hooks/useStaffTonight.js", () => ({
   useStaffTonight: () => ({
     serviceDate: "2026-05-14",
@@ -40,9 +42,10 @@ vi.mock("../hooks/useViewport.js", () => ({ useViewport: () => viewport.value })
 
 vi.mock("../components/PageHeader", () => ({
   // The real PageHeader's h1 carries tabIndex={-1} so `focusAfter({ kind: "pageHeading" })` lands.
-  PageHeader: ({ title }: { title: string }) => (
+  PageHeader: ({ title, aside }: { title: string; aside?: React.ReactNode }) => (
     <div data-testid="page-header">
       <h1 tabIndex={-1}>{title}</h1>
+      {aside}
     </div>
   ),
 }));
@@ -164,22 +167,28 @@ vi.mock("@mattbutlerengineering/rialto", () => ({
       aria-label={props["aria-label"]}
     />
   ),
-  SegmentedControl: ({
-    segments,
-    value: _value,
+  Select: ({
+    options,
+    value,
     onChange,
+    ...props
   }: {
-    segments?: Array<{ id: string; label: string }>;
+    options: Array<{ value: string; label: string }>;
     value?: string;
-    onChange?: (id: string) => void;
+    onChange?: (value: string) => void;
+    "aria-label"?: string;
   }) => (
-    <div data-testid="segmented-control">
-      {segments?.map((s) => (
-        <button key={s.id} data-testid={`segment-${s.id}`} onClick={() => onChange?.(s.id)}>
-          {s.label}
-        </button>
+    <select
+      value={value}
+      onChange={(e) => onChange?.(e.target.value)}
+      aria-label={props["aria-label"]}
+    >
+      {options.map((o) => (
+        <option key={o.value} value={o.value}>
+          {o.label}
+        </option>
       ))}
-    </div>
+    </select>
   ),
   Skeleton: () => <div data-testid="skeleton" />,
   SkeletonGroup: ({ children }: { children?: React.ReactNode }) => <>{children}</>,
@@ -203,6 +212,8 @@ vi.mock("@mattbutlerengineering/rialto", () => ({
   ),
   Text: ({ children }: { children: React.ReactNode }) => <span>{children}</span>,
 }));
+
+const statusFilter = () => screen.getByRole("combobox", { name: "Filter by status" });
 
 // ── Typed mock factories ─────────────────────────────────────────────────────
 
@@ -278,7 +289,7 @@ function serverError(): ApiClientError {
   );
 }
 
-const KPI_LABELS = ["Total", "Confirmed", "Pending", "Cancelled"] as const;
+const KPI_LABELS = ["Covers", "Reservations", "Confirmed", "Pending", "Cancelled"] as const;
 
 const defaultReservations: Reservation[] = [
   makeReservation({
@@ -357,6 +368,12 @@ describe("ReservationsPage", () => {
       </MemoryRouter>
     );
 
+  it("keeps availability live while the page stays open (#14966)", () => {
+    vi.mocked(useLiveAvailability).mockClear();
+    renderPage();
+    expect(useLiveAvailability).toHaveBeenCalled();
+  });
+
   it("lists the running service day after midnight, not the calendar date (#14278)", () => {
     renderPage();
     expect(vi.mocked(useReservationDisplay).mock.lastCall![0].date).toBe(today);
@@ -378,15 +395,28 @@ describe("ReservationsPage", () => {
 
   it("renders the page header", () => {
     renderPage();
-    expect(screen.getByText("Reservations")).toBeDefined();
+    expect(screen.getByRole("heading", { level: 1, name: "Reservations" })).toBeDefined();
   });
 
-  it("renders status filter segments", () => {
+  it("offers every status in the filter", () => {
     renderPage();
-    expect(screen.getByTestId("segmented-control")).toBeDefined();
-    expect(screen.getByTestId("segment-all")).toBeDefined();
-    expect(screen.getByTestId("segment-CONFIRMED")).toBeDefined();
-    expect(screen.getByTestId("segment-PENDING")).toBeDefined();
+    const options = within(statusFilter()).getAllByRole("option");
+    // Each status carries tonight's count, so a phone that drops the status cards still sees it.
+    expect(options.map((o) => o.textContent)).toEqual([
+      "All statuses · 3",
+      "Confirmed · 1",
+      "Pending · 1",
+      "Cancelled · 1",
+      "No-show · 0",
+      "Completed · 0",
+    ]);
+  });
+
+  it("leaves the counts off the status menu until the day has loaded", () => {
+    mockDisplayHook({ data: undefined, stats: ZERO_STATS, filteredData: [], isLoading: true });
+    renderPage();
+    const options = within(statusFilter()).getAllByRole("option");
+    expect(options[0]!.textContent).toBe("All statuses");
   });
 
   it("renders reservation stats", () => {
@@ -438,15 +468,18 @@ describe("ReservationsPage", () => {
     it("shows correct stat totals", () => {
       renderPage();
       const stats = screen.getAllByTestId("stat");
-      expect(stats).toHaveLength(4);
-      expect(stats[0]!.textContent).toContain("Total");
-      expect(stats[0]!.textContent).toContain("3");
-      expect(stats[1]!.textContent).toContain("Confirmed");
-      expect(stats[1]!.textContent).toContain("1");
-      expect(stats[2]!.textContent).toContain("Pending");
+      expect(stats).toHaveLength(5);
+      // Covers lead: Alice's 2 and Bob's 4; Carol's cancelled 6 never count.
+      expect(stats[0]!.textContent).toContain("Covers");
+      expect(stats[0]!.textContent).toContain("6");
+      expect(stats[1]!.textContent).toContain("Reservations");
+      expect(stats[1]!.textContent).toContain("3");
+      expect(stats[2]!.textContent).toContain("Confirmed");
       expect(stats[2]!.textContent).toContain("1");
-      expect(stats[3]!.textContent).toContain("Cancelled");
+      expect(stats[3]!.textContent).toContain("Pending");
       expect(stats[3]!.textContent).toContain("1");
+      expect(stats[4]!.textContent).toContain("Cancelled");
+      expect(stats[4]!.textContent).toContain("1");
     });
 
     it("shows zero totals when no reservations", () => {
@@ -459,14 +492,14 @@ describe("ReservationsPage", () => {
       renderPage();
 
       const stats = screen.getAllByTestId("stat");
-      expect(stats).toHaveLength(4);
+      expect(stats).toHaveLength(5);
       const zeroValues = stats.filter((s) => s.textContent?.includes("0"));
-      expect(zeroValues).toHaveLength(4);
+      expect(zeroValues).toHaveLength(5);
     });
   });
 
   describe("status filter", () => {
-    it("clicking CONFIRMED segment filters to confirmed only", async () => {
+    it("choosing Confirmed filters to confirmed only", async () => {
       renderPage();
 
       // Initially all shown (mock returns all)
@@ -481,7 +514,7 @@ describe("ReservationsPage", () => {
         filteredData: [defaultReservations[0]!], // only Alice
       });
 
-      fireEvent.click(screen.getByTestId("segment-CONFIRMED"));
+      fireEvent.change(statusFilter(), { target: { value: "CONFIRMED" } });
 
       await waitFor(() => {
         expect(screen.getByText("Alice")).toBeDefined();
@@ -490,7 +523,18 @@ describe("ReservationsPage", () => {
       });
     });
 
-    it("clicking PENDING segment filters to pending only", async () => {
+    it.each([
+      ["NO_SHOW", "No-show · 0", /No no-shows for/],
+      ["COMPLETED", "Completed · 0", /No completed reservations found for/],
+    ])("offers %s, and says so when there are none (#14794)", async (id, label, empty) => {
+      renderPage();
+      mockDisplayHook({ data: defaultReservations, stats: defaultStats, filteredData: [] });
+      expect(within(statusFilter()).getByRole("option", { name: label })).toBeDefined();
+      fireEvent.change(statusFilter(), { target: { value: id } });
+      expect(await screen.findByText(empty)).toBeDefined();
+    });
+
+    it("choosing Pending filters to pending only", async () => {
       renderPage();
 
       mockDisplayHook({
@@ -499,7 +543,7 @@ describe("ReservationsPage", () => {
         filteredData: [defaultReservations[1]!], // only Bob
       });
 
-      fireEvent.click(screen.getByTestId("segment-PENDING"));
+      fireEvent.change(statusFilter(), { target: { value: "PENDING" } });
 
       await waitFor(() => {
         expect(screen.queryByText("Alice")).toBeNull();
@@ -508,7 +552,7 @@ describe("ReservationsPage", () => {
       });
     });
 
-    it("clicking all segment shows all reservations again", async () => {
+    it("choosing All shows all reservations again", async () => {
       // Start with confirmed filter
       mockDisplayHook({
         data: defaultReservations,
@@ -517,7 +561,7 @@ describe("ReservationsPage", () => {
       });
       renderPage();
 
-      fireEvent.click(screen.getByTestId("segment-CONFIRMED"));
+      fireEvent.change(statusFilter(), { target: { value: "CONFIRMED" } });
       await waitFor(() => {
         expect(screen.queryByText("Bob")).toBeNull();
       });
@@ -529,7 +573,7 @@ describe("ReservationsPage", () => {
         filteredData: defaultReservations,
       });
 
-      fireEvent.click(screen.getByTestId("segment-all"));
+      fireEvent.change(statusFilter(), { target: { value: "all" } });
 
       await waitFor(() => {
         expect(screen.getByText("Alice")).toBeDefined();
@@ -580,9 +624,10 @@ describe("ReservationsPage", () => {
   describe("reservation row details", () => {
     it("displays party size for each reservation", () => {
       renderPage();
-      expect(screen.getByText("2")).toBeDefined();
-      expect(screen.getByText("4")).toBeDefined();
-      expect(screen.getByText("6")).toBeDefined();
+      const table = screen.getByRole("table");
+      expect(within(table).getByText("2")).toBeDefined();
+      expect(within(table).getByText("4")).toBeDefined();
+      expect(within(table).getByText("6")).toBeDefined();
     });
 
     it("displays status badges", () => {
@@ -848,8 +893,9 @@ describe("ReservationsPage", () => {
         expect(refetch).toHaveBeenCalledOnce();
         expect(screen.queryByRole("alert")).toBeNull();
       });
-      expect(screen.getAllByRole("row")).toHaveLength(4);
-      expect(screen.getByRole("group", { name: "Total" })).toHaveTextContent("3");
+      // 1 header, 3 reservations, and a band for each of 6 PM, 7 PM and the cancelled party.
+      expect(screen.getAllByRole("row")).toHaveLength(7);
+      expect(screen.getByRole("group", { name: "Reservations" })).toHaveTextContent("3");
       expect(screen.queryByRole("group", { name: /unavailable/ })).toBeNull();
       expect(screen.getByRole("status")).toHaveTextContent(
         `Reservations for ${formatServiceDate(today)} loaded.`
@@ -1038,9 +1084,9 @@ describe("ReservationsPage", () => {
       renderPage();
 
       // If a <tr> carries role="button" it stops being exposed as a "row" —
-      // this only resolves to 4 (1 header + 3 reservations) once the rows
-      // are plain <tr> elements again.
-      expect(screen.getAllByRole("row")).toHaveLength(4);
+      // this only resolves to 7 (1 header + 3 group bands + 3 reservations) once
+      // the rows are plain <tr> elements again.
+      expect(screen.getAllByRole("row")).toHaveLength(7);
     });
 
     it("exposes a visible, labeled per-row action distinct from the row itself (#4986)", () => {
@@ -1293,6 +1339,93 @@ describe("ReservationsPage", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  describe("service sheet (mbe-ui-studio)", () => {
+    const book = [
+      makeReservation({
+        id: "late",
+        guestName: "Late Party",
+        startTime: "2026-01-15T20:15:00Z",
+        partySize: 3,
+      }),
+      makeReservation({
+        id: "gone",
+        guestName: "Gone Party",
+        startTime: "2026-01-15T18:00:00Z",
+        partySize: 8,
+        status: "CANCELLED",
+      }),
+      makeReservation({
+        id: "early",
+        guestName: "Early Party",
+        startTime: "2026-01-15T18:00:00Z",
+        partySize: 4,
+      }),
+      makeReservation({
+        id: "soon",
+        guestName: "Soon Party",
+        startTime: "2026-01-15T18:30:00Z",
+        partySize: 2,
+        status: "PENDING",
+      }),
+    ];
+
+    beforeEach(() => {
+      mockDisplayHook({
+        data: book,
+        filteredData: book,
+        stats: { total: 4, confirmed: 2, pending: 1, cancelled: 1 },
+      });
+    });
+
+    const guestOrder = (root: HTMLElement) =>
+      within(root)
+        .getAllByText(/ Party$/)
+        .map((el) => el.textContent);
+
+    it("lists arrivals in time order, with cancelled and no-show parties last", () => {
+      renderPage();
+      expect(guestOrder(screen.getByRole("table"))).toEqual([
+        "Early Party",
+        "Soon Party",
+        "Late Party",
+        "Gone Party",
+      ]);
+    });
+
+    it("heads each hour with its parties and covers, and sets the parties that won't sit apart", () => {
+      renderPage();
+      const groups = screen.getAllByRole("rowheader").map((th) => th.textContent);
+      expect(groups).toEqual([
+        expect.stringContaining("2 reservations · 6 covers"),
+        expect.stringContaining("1 reservation · 3 covers"),
+        "Cancelled and no-shows · 1",
+      ]);
+    });
+
+    it("leads the summary with tonight's covers, counting no cancelled party", () => {
+      renderPage();
+      expect(screen.getByRole("group", { name: "Covers" })).toHaveTextContent("9");
+    });
+
+    it("keeps the phone cards in the same order as the table", () => {
+      viewport.value = "phone";
+      renderPage();
+      expect(guestOrder(screen.getByRole("list"))).toEqual([
+        "Early Party",
+        "Soon Party",
+        "Late Party",
+        "Gone Party",
+      ]);
+    });
+
+    it("puts New reservation in the page header, as the page's one primary action", () => {
+      renderPage();
+      expect(
+        within(screen.getByTestId("page-header")).getByRole("button", { name: "New reservation" })
+      ).toBeDefined();
+    });
   });
 
   it("renders OfflineBanner when data is served from the offline cache", () => {

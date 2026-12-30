@@ -5,7 +5,7 @@ import { guestClock } from "./guest-clock.js";
 import { escapeHtml, sanitizeUrl } from "./sanitize.js";
 import { escapeIcalText } from "./ical.js";
 import { longDate } from "./venue-time.js";
-import { buildManageUrl } from "./manage-url.js";
+import { buildManageUrl, buildVenueBookUrl } from "./manage-url.js";
 import { emailedManageToken } from "../services/manage-token.js";
 
 export { escapeHtml, sanitizeUrl, escapeIcalText };
@@ -42,6 +42,15 @@ function manageLinkHtml(manageBaseUrl: string, manageToken: string, label: strin
   return `<p><a href="${escapeHtml(safeUrl)}">${label}</a></p>`;
 }
 
+/** "Book again" link to the venue's booking page, or "" without a safe URL. */
+function bookAgainHtml(input: BookingEmailTemplateInput, locale: GuestNoticeLocale): string {
+  if (!input.venueSlug) return "";
+  const safeUrl = sanitizeUrl(buildVenueBookUrl(input.manageBaseUrl, input.venueSlug, "direct"));
+  if (!safeUrl) return "";
+  const label = bookingCatalog(locale).winBack.bookAgain(escapeHtml(input.venueName));
+  return `<p><a href="${escapeHtml(safeUrl)}">${label}</a></p>`;
+}
+
 /**
  * Single template shared by all four booking-notification email events
  * (confirmation, reminder, modified, cancelled). Consolidates HTML escaping,
@@ -66,9 +75,11 @@ export function buildBookingEmail(
     lines.push(`<p>${escapeHtml(input.venueAddress)}</p>`);
   }
 
-  if (!isCancelled) {
-    lines.push(manageLinkHtml(input.manageBaseUrl, input.manageToken, copy.manageLink));
-  }
+  lines.push(
+    isCancelled
+      ? bookAgainHtml(input, locale)
+      : manageLinkHtml(input.manageBaseUrl, input.manageToken, copy.manageLink)
+  );
 
   return { subject: copy.subject[event](input.venueName), html: lines.join("\n") };
 }

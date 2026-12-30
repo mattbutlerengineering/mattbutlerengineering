@@ -235,6 +235,18 @@ describe("PreviewPane", () => {
     expect(document.querySelector(".rendererWrapper")).not.toBeNull();
   });
 
+  it("offers no retry for an error that cannot be retried", () => {
+    render(
+      <PreviewPane
+        {...defaultProps}
+        error={new Error("This generation failed")}
+        onRetry={undefined}
+      />
+    );
+    screen.getByText("This generation failed");
+    expect(screen.queryByRole("button", { name: /retry/i })).toBeNull();
+  });
+
   it("calls onRetry when the retry-with-error-context button is clicked", () => {
     const onRetry = vi.fn();
     const error = new Error("Failed");

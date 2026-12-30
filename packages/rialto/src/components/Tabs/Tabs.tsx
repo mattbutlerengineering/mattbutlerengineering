@@ -13,6 +13,7 @@ import {
 import { motion } from "framer-motion";
 import { useMotionPreset } from "../../providers/useMotionPreset";
 import { useDirection } from "../../hooks/useDirection";
+import { FOCUSABLE_SELECTOR } from "../../hooks/useFocusTrap";
 import { cn } from "../../utils/class-composer";
 import styles from "./Tabs.module.css";
 
@@ -83,6 +84,11 @@ export const Tabs = forwardRef<HTMLDivElement, TabsProps>(
     const [indicator, setIndicator] = useState({ left: 0, width: 0 });
     const tabRefs = useRef<Map<string, HTMLButtonElement>>(new Map());
     const listRef = useRef<HTMLDivElement>(null);
+    const panelRef = useRef<HTMLDivElement>(null);
+    // APG: a tabpanel with no tabbable content is itself in the tab sequence.
+    // Start as a tab stop so the first paint is already reachable; drop it
+    // when the panel contains a control Tab should land on instead.
+    const [panelIsTabStop, setPanelIsTabStop] = useState(true);
     const motionPreset = useMotionPreset();
     const shouldReduceMotion = motionPreset.reduced;
     const baseId = useId();
@@ -193,6 +199,35 @@ export const Tabs = forwardRef<HTMLDivElement, TabsProps>(
     // fall back to the first enabled tab so the list stays keyboard reachable.
     const tabStopId = activeTab ? activeId : tabs.find((t) => !t.disabled)?.id;
 
+    useLayoutEffect(() => {
+      const panel = panelRef.current;
+      if (!panel) {
+        setPanelIsTabStop(false);
+        return;
+      }
+      const update = () => {
+        // A focused panel stays one until it loses focus: without its tabindex the browser
+        // would drop the focus to the page.
+        const next =
+          panel === document.activeElement || panel.querySelector(FOCUSABLE_SELECTOR) === null;
+        // The observer also sees the panel's own tabindex change; that is not news.
+        if (next !== panel.hasAttribute("tabindex")) setPanelIsTabStop(next);
+      };
+      update();
+      panel.addEventListener("blur", update);
+      // The content can also change by itself, without Tabs rendering again.
+      const observer = new MutationObserver(update);
+      observer.observe(panel, {
+        childList: true,
+        subtree: true,
+        attributeFilter: ["disabled", "href", "tabindex", "type"],
+      });
+      return () => {
+        panel.removeEventListener("blur", update);
+        observer.disconnect();
+      };
+    }, [activeId, activeTab?.content]);
+
     return (
       <div ref={ref} className={cn(styles.root, className)} {...props}>
         <div
@@ -238,10 +273,12 @@ export const Tabs = forwardRef<HTMLDivElement, TabsProps>(
         {activeTab && (
           <div
             key={activeTab.id}
+            ref={panelRef}
             className={styles.panel}
             role="tabpanel"
             id={`${baseId}-panel-${activeTab.id}`}
             aria-labelledby={`${baseId}-tab-${activeTab.id}`}
+            tabIndex={panelIsTabStop ? 0 : undefined}
           >
             {activeTab.content}
           </div>

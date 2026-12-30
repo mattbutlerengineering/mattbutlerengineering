@@ -1,4 +1,3 @@
-import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   Alert,
@@ -21,8 +20,11 @@ import {
   useSetTeamRole,
   useVenueTeam,
 } from "../../hooks/useVenueTeam.js";
+import { blocksPage } from "../../lib/blocks-page.js";
+import { useVenueSave } from "../../hooks/useVenueSave.js";
 import { describeApiError } from "../../lib/describe-api-error.js";
 import { ErrorRetryBanner } from "../ErrorRetryBanner.js";
+import { RefreshFailedBanner } from "../RefreshFailedBanner.js";
 import styles from "./TeamRolesCard.module.css";
 
 const ROLE_KEYS = {
@@ -77,27 +79,15 @@ function MemberRow({ member, editable, disabled, onRoleChange }: MemberRowProps)
 interface TeamBodyProps {
   readonly venueId: string;
   readonly team: VenueTeam;
+  readonly saving: ReturnType<typeof useVenueSave>;
 }
 
-function TeamBody({ venueId, team }: TeamBodyProps) {
+function TeamBody({ venueId, team, saving }: TeamBodyProps) {
   const { t } = useTranslation();
   const setRole = useSetTeamRole();
   const setGrant = useSetHostEmergencyClose();
-  const [isSaving, setIsSaving] = useState(false);
-  const [saveError, setSaveError] = useState<string | null>(null);
+  const { isSaving, saveError, save } = saving;
   const isManager = useIsManager();
-
-  const save = async (write: () => Promise<unknown>) => {
-    setIsSaving(true);
-    setSaveError(null);
-    try {
-      await write();
-    } catch (err) {
-      setSaveError(describeApiError(err).detail);
-    } finally {
-      setIsSaving(false);
-    }
-  };
 
   const handleRoleChange = (member: TeamMember, role: TeamRole) => {
     if (role === member.role) return;
@@ -169,6 +159,7 @@ function TeamBody({ venueId, team }: TeamBodyProps) {
 export function TeamRolesCard() {
   const { t } = useTranslation();
   const { selectedVenueId } = useVenue();
+  const saving = useVenueSave(selectedVenueId);
   const { data: team, isLoading, error, refetch } = useVenueTeam({ venueId: selectedVenueId });
   const showLoading = useDelayedLoading(isLoading);
 
@@ -185,7 +176,7 @@ export function TeamRolesCard() {
         <Skeleton variant="text" width="100%" height={96} />
       </SkeletonGroup>
     ) : null;
-  } else if (error || !team) {
+  } else if (blocksPage(error, team) || !team) {
     const failure = describeApiError(error);
     body = (
       <ErrorRetryBanner
@@ -196,7 +187,7 @@ export function TeamRolesCard() {
       />
     );
   } else {
-    body = <TeamBody venueId={selectedVenueId} team={team} />;
+    body = <TeamBody venueId={selectedVenueId} team={team} saving={saving} />;
   }
 
   return (
@@ -205,6 +196,7 @@ export function TeamRolesCard() {
         <Text variant="caption" color="secondary">
           {t("settings.team.description")}
         </Text>
+        <RefreshFailedBanner error={error} data={team} onRetry={() => void refetch()} />
         {body}
       </Stack>
     </Card>

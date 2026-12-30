@@ -166,6 +166,7 @@ export const closureRoutes: FastifyPluginAsync = async (fastify) => {
       if (outcome.kind !== "saved") {
         return sendAvailabilityRefusal(reply, outcome, CLOSURE_REFUSAL_COPY);
       }
+      fastify.reservationEvents.emitAvailabilityChanged(venueId);
       return { data: outcome.result };
     }),
   });
@@ -200,6 +201,7 @@ export const closureRoutes: FastifyPluginAsync = async (fastify) => {
       if (outcome.kind !== "saved") {
         return sendAvailabilityRefusal(reply, outcome, CLOSURE_REFUSAL_COPY);
       }
+      fastify.reservationEvents.emitAvailabilityChanged(venueId);
       return { data: outcome.result };
     }),
   });
@@ -233,7 +235,10 @@ export const closureRoutes: FastifyPluginAsync = async (fastify) => {
         now: new Date(),
         log: request.log,
       });
-      if (outcome.kind === "reopened") return { data: outcome.result };
+      if (outcome.kind === "reopened") {
+        fastify.reservationEvents.emitAvailabilityChanged(venueId);
+        return { data: outcome.result };
+      }
       return sendAvailabilityRefusal(reply, outcome, CLOSURE_REFUSAL_COPY);
     }),
   });

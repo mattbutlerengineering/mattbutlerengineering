@@ -854,7 +854,7 @@ async function getManagedSummary(input: {
       venueId: input.venueId,
       reservationId: input.reservationId,
     },
-    orderBy: [{ consumedAt: { sort: "desc", nulls: "last" } }, { authorizedAt: "desc" }],
+    orderBy: [{ authorizedAt: "desc" }],
     select: {
       status: true,
       originalStartTime: true,

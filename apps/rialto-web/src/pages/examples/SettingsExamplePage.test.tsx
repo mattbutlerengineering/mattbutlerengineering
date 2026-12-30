@@ -147,6 +147,27 @@ describe("SettingsExamplePage", () => {
     expect(screen.getByRole("status")).toHaveTextContent(/profile saved/i);
   });
 
+  it("clears name and email errors as soon as each field is valid again", () => {
+    render(<SettingsExamplePage />);
+    fireEvent.change(screen.getByLabelText("Full Name"), { target: { value: "" } });
+    fireEvent.change(screen.getByLabelText("Email"), { target: { value: "" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save Profile" }));
+
+    expect(screen.getByText(/full name is required/i)).toBeInTheDocument();
+    expect(screen.getByLabelText("Full Name")).toHaveAttribute("aria-invalid", "true");
+    expect(screen.getByLabelText("Email")).toHaveAttribute("aria-invalid", "true");
+
+    fireEvent.change(screen.getByLabelText("Full Name"), { target: { value: "Marcus Winters" } });
+    expect(screen.queryByText(/full name is required/i)).not.toBeInTheDocument();
+    expect(screen.getByLabelText("Full Name")).not.toHaveAttribute("aria-invalid", "true");
+    expect(screen.getByLabelText("Email")).toHaveAttribute("aria-invalid", "true");
+
+    fireEvent.change(screen.getByLabelText("Email"), { target: { value: "qa@example.com" } });
+    expect(screen.queryByText(/valid email/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/email is required/i)).not.toBeInTheDocument();
+    expect(screen.getByLabelText("Email")).not.toHaveAttribute("aria-invalid", "true");
+  });
+
   it("rejects a whitespace name and still submits when Enter is pressed on Save Profile", async () => {
     const user = userEvent.setup();
     render(<SettingsExamplePage />);

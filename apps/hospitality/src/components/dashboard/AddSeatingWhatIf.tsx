@@ -9,8 +9,10 @@ import {
   type LostDemand,
   type LostDemandWhatIf,
 } from "@mbe/types";
+import { blocksPage } from "../../lib/blocks-page.js";
 import { describeApiError } from "../../lib/describe-api-error.js";
 import { useLostDemandWhatIf } from "../../hooks/useLostDemandWhatIf.js";
+import { useIsManager } from "../../hooks/useIsManager.js";
 import { useVenueFormat } from "../../hooks/useVenueFormat.js";
 import { availabilityPath } from "../availability/availability-address.js";
 import { formatCalendarDate, formatLocalTime } from "../../utils/format.js";
@@ -23,7 +25,7 @@ interface AddSeatingWhatIfProps {
   readonly venueId: string | null;
   /** The venue's turned-away counts; the control needs timed demand to pick a starting slot. */
   readonly demand: LostDemand | null | undefined;
-  /** Optional handler invoked when the operator clicks "Apply this seating". Defaults to navigating to Availability Special Dates. */
+  /** Optional handler invoked when the operator clicks "Apply this seating". Defaults to opening the special hours form filled in with it. */
   readonly onApplySeating?: (draft: ApplySeatingDraft) => void;
 }
 
@@ -53,7 +55,9 @@ function RouterApplyButton({
       variant="primary"
       size="sm"
       onClick={() =>
-        void navigate(availabilityPath({ view: "specialDates", editDate: draft.date }))
+        void navigate(
+          availabilityPath({ view: "exceptions", seating: { date: draft.date, time: draft.time } })
+        )
       }
     >
       {label}
@@ -126,6 +130,8 @@ function AddSeatingCard({
   const locale = i18n.language;
   const format = useVenueFormat();
   const inRouter = useInRouterContext();
+  // Only a Manager can save hours; a Host reads the estimate.
+  const isManager = useIsManager();
   const [picked, setPicked] = useState<CandidateSeating | null>(null);
   const seating = picked ?? busiest;
   const slot = Math.floor(seating.minute / STEP_MINUTES) * STEP_MINUTES;
@@ -136,7 +142,7 @@ function AddSeatingCard({
     weekday: seating.weekday,
     time,
   });
-  const failure = error ? describeApiError(error) : null;
+  const failure = blocksPage(error, data) ? describeApiError(error) : null;
 
   const [today] = useState(() => venueDate(new Date(), format.timeZone));
   const draft = useMemo<ApplySeatingDraft>(
@@ -149,7 +155,8 @@ function AddSeatingCard({
     [seating.weekday, slot, time, today]
   );
 
-  const canApply = data?.outcome === "estimated" && (Boolean(onApplySeating) || inRouter);
+  const canApply =
+    isManager && data?.outcome === "estimated" && (Boolean(onApplySeating) || inRouter);
 
   return (
     <Card title={t("home.whatIf.title")}>

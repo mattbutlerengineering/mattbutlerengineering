@@ -28,7 +28,7 @@ const authConfig = buildGenAuthConfig(
 );
 
 /** Theme persistence and live OS tracking are owned by RialtoProvider (`persistTheme`). */
-function ThemedApp() {
+function ThemedApp({ router }: { readonly router: ReturnType<typeof createBrowserRouter> }) {
   return (
     <RialtoProvider persistTheme>
       <ToastProvider placement="top-end">
@@ -46,10 +46,21 @@ function ThemedApp() {
  * Uses createBrowserRouter (React Router v7 recommended API) instead of
  * BrowserRouter to ensure basename is correctly applied on deep links.
  */
-const router = createBrowserRouter(genRoutes, { basename: "/gen" });
+export function mountApp(element: HTMLElement): () => void {
+  const router = createBrowserRouter(genRoutes, { basename: "/gen" });
+  const root = createRoot(element);
+  root.render(
+    <StrictMode>
+      <ThemedApp router={router} />
+    </StrictMode>
+  );
+  return () => {
+    root.unmount();
+    router.dispose();
+  };
+}
 
-createRoot(document.getElementById("root")!).render(
-  <StrictMode>
-    <ThemedApp />
-  </StrictMode>
-);
+// Inside the shell (ADR-084) the shell calls `mountApp`; a standalone page mounts itself.
+if (!window.__mbeHost) {
+  mountApp(document.getElementById("root")!);
+}

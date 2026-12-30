@@ -144,6 +144,7 @@ describe("Table combination routes", () => {
       payload: { name: "T1 + T2", tableIds: ["t1", "t2"], minSeats: 5, maxSeats: 8 },
     });
     expect(dup.statusCode).toBe(409);
+    expect(dup.json().code).toBe("combination-name-taken");
 
     svc.update.mockResolvedValueOnce({ ok: true, combination: { ...combo, maxSeats: 10 } });
     const updated = await app.inject({
@@ -179,6 +180,7 @@ describe("Table combination routes", () => {
     });
     expect(blocked.statusCode).toBe(409);
     expect(blocked.json().detail).toMatch(/cancel those reservations/i);
+    expect(blocked.json().code).toBe("combination-has-upcoming");
   });
 
   // 409, not 404: staff screens show a conflict's own reason and replace a 404's (#14434).
@@ -192,6 +194,7 @@ describe("Table combination routes", () => {
     });
     expect(res.statusCode).toBe(409);
     expect(res.json().detail).toContain("active floor plan");
+    expect(res.json().code).toBe("combination-tables-unavailable");
   });
 
   it("returns 400 problem+json when Zod refinements fail after schema validation", async () => {

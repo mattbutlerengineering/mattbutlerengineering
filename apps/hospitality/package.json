@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc -b && vite build",
+    "build": "tsc -b && vite build && vite build -c vite.mfe.config.ts",
     "preview": "vite preview",
     "lint": "eslint src/ e2e/ --cache --cache-strategy content --concurrency 2",
     "typecheck": "node ../../scripts/run-typecheck.mjs tsconfig.test.json tsconfig.e2e.json",
@@ -32,9 +32,9 @@
       "limit": "500 kB"
     },
     {
-      "name": "Hospitality Startup Runtime (host brand, locales, i18n runtime and the en-US catalog; split out of index-*.js at #12469, preloaded with it; the old query-* chunk folded into index-* in the same reshuffle; 51.2 kB measured locally, limit 53 kB; raised to 54 kB with deposit policy copy, #12877 slot-alert notify & claim i18n keys, and #12879 NightSummary attribution and LapsingGuests auto win-back i18n keys; raised to 54.5 kB with #12870 SetupIntent card-on-file & PaymentElement i18n keys; raised to 55.5 kB after merging Big Table v2 event/proposal lifecycle copy at #12878; raised to 56 kB with #10483 floorPlan.combinations.* i18n keys; raised to 56.5 kB after #12940 and #12946 i18n keys pushed CI to 56.02 kB, +21 B over 56 kB, #12960; raised to 57.2 kB for #12944 page-specific chat suggestions, ContextChip labels, and PreServiceNudges actions/indicator i18n keys, 56.77 kB brotlied measured locally; raised to 57.7 kB after merging #12944 and #12949 guest concierge i18n keys; raised to 58.2 kB after merging #12840 ADR-041 availabilityV2.* and preFoldReadOnly i18n keys, 57.74 kB measured; raised to 67 kB after merging #13686, #13767, and #13694 i18n keys; raised to 67.3 kB for the #14092 post-visit email switch and delay copy, 67.06 kB brotlied measured locally; raised to 67.6 kB for the #14195 and #14197 Regulars Club booking window copy, 67.36 kB brotlied measured locally; raised to 67.8 kB for #14332 floorPlan.combinations.otherPlanTable, 67.61 kB measured in CI, over 67.6 by 8 B; raised to 68 kB at #14558, which added no code here: the chunk differs from main only in other chunks' content hashes and its Sentry debug id, and that alone moved it from 67.74 to 67.82 kB brotlied; raised to 68.5 kB for the #14645 guest error wording and the #14648 and #14652 copy, 68.26 kB brotlied measured locally; raised to 69 kB for the #14720 event cancel copy and the #14732 two-menu message, 68.52 kB brotlied measured locally)",
+      "name": "Hospitality Startup Runtime (host brand, locales, i18n runtime and the en-US catalog; split out of index-*.js at #12469, preloaded with it; the old query-* chunk folded into index-* in the same reshuffle; 51.2 kB measured locally, limit 53 kB; raised to 54 kB with deposit policy copy, #12877 slot-alert notify & claim i18n keys, and #12879 NightSummary attribution and LapsingGuests auto win-back i18n keys; raised to 54.5 kB with #12870 SetupIntent card-on-file & PaymentElement i18n keys; raised to 55.5 kB after merging Big Table v2 event/proposal lifecycle copy at #12878; raised to 56 kB with #10483 floorPlan.combinations.* i18n keys; raised to 56.5 kB after #12940 and #12946 i18n keys pushed CI to 56.02 kB, +21 B over 56 kB, #12960; raised to 57.2 kB for #12944 page-specific chat suggestions, ContextChip labels, and PreServiceNudges actions/indicator i18n keys, 56.77 kB brotlied measured locally; raised to 57.7 kB after merging #12944 and #12949 guest concierge i18n keys; raised to 58.2 kB after merging #12840 ADR-041 availabilityV2.* and preFoldReadOnly i18n keys, 57.74 kB measured; raised to 67 kB after merging #13686, #13767, and #13694 i18n keys; raised to 67.3 kB for the #14092 post-visit email switch and delay copy, 67.06 kB brotlied measured locally; raised to 67.6 kB for the #14195 and #14197 Regulars Club booking window copy, 67.36 kB brotlied measured locally; raised to 67.8 kB for #14332 floorPlan.combinations.otherPlanTable, 67.61 kB measured in CI, over 67.6 by 8 B; raised to 68 kB at #14558, which added no code here: the chunk differs from main only in other chunks' content hashes and its Sentry debug id, and that alone moved it from 67.74 to 67.82 kB brotlied; raised to 68.5 kB for the #14645 guest error wording and the #14648 and #14652 copy, 68.26 kB brotlied measured locally; raised to 69 kB for the #14720 event cancel copy and the #14732 two-menu message, 68.52 kB brotlied measured locally; raised to 69.5 kB for the #14846 activity log sentences and the #14851 filtered-empty copy, 69.04 kB brotlied measured locally; raised to 70 kB for the #15033 profile-note and cancellation-reason copy, 69.58 kB brotlied measured in CI; raised to 70 kB for the #14683 undo and #14695 deposit warning copy, 69.68 kB brotlied measured locally)",
       "path": "dist/assets/runtime-*.js",
-      "limit": "69 kB"
+      "limit": "70 kB"
     },
     {
       "name": "Hospitality App (CSS)",
@@ -277,8 +277,8 @@
       "limit": "3 kB"
     },
     {
-      "name": "Availability refresh + problem parser (shared by the availability page and its closure dialogs, hoisted since #8508); since #14259 also holds the closures hook, 2.25 kB brotlied measured",
-      "path": "dist/assets/useRefreshAvailability-*.js",
+      "name": "Closures hook + availability problem parser (shared by the availability page and its closure dialogs, hoisted since #8508; rollup names it for useClosures since #15123, 2.25 kB brotlied measured at #14259)",
+      "path": "dist/assets/useClosures-*.js",
       "limit": "4 kB"
     },
     {
@@ -312,9 +312,9 @@
       "limit": "4.2 kB"
     },
     {
-      "name": "Date exceptions page (ADR-041 Concept 2, #12840; 7.06 kB brotlied measured; 7.69 kB at #14262 with hours shown and edited per service)",
+      "name": "Date exceptions page (ADR-041 Concept 2, #12840; 7.06 kB brotlied measured; 7.69 kB at #14262 with hours shown and edited per service; raised to 8.5 kB for the seating \"Apply this seating\" fills in, 8.26 kB at #14943)",
       "path": "dist/assets/AvailabilityExceptionsPage-*.js",
-      "limit": "8 kB"
+      "limit": "8.5 kB"
     },
     {
       "name": "Blocks page (ADR-041 Concept 3, #12840; 4.10 kB brotlied measured; 4.86 kB at #14259 and #14260 for edits that replace their row, the given-back question and the Reopen dialog; raised to 5.3 kB for the weekday names and skip-date fix, #14506, 5.05 kB measured)",
@@ -365,49 +365,55 @@
       "name": "table-status-menu shared chunk (the recovery case shares the table status words, #14471; 2.61 kB gzip, 7.0 kB raw)",
       "path": "dist/assets/table-status-menu-*.js",
       "limit": "3.5 kB"
+    },
+    {
+      "name": "Special requests and cleared-table undo (chunk the booking screens share; crossed the 5 kB coverage floor when the #14683 undo hook joined it, 5.2 kB raw, 2.08 kB brotlied measured)",
+      "path": "dist/assets/SpecialRequestsTicket-*.js",
+      "limit": "2.6 kB"
     }
   ],
   "dependencies": {
-    "@json-render/react": "^0.23.2",
+    "@json-render/react": "^0.24.0",
     "@mattbutlerengineering/rialto": "workspace:*",
     "@mbe/api-client": "workspace:*",
     "@mbe/auth": "workspace:*",
     "@mbe/availability": "workspace:*",
     "@mbe/cancellation-policy": "workspace:*",
+    "@mbe/mfe": "workspace:*",
     "@mbe/rialto-catalog": "workspace:*",
     "@mbe/sentry": "workspace:*",
     "@mbe/site-nav": "workspace:*",
     "@mbe/types": "workspace:*",
     "@microsoft/fetch-event-source": "^2.0.1",
-    "@stripe/react-stripe-js": "^8.0.0",
-    "@stripe/stripe-js": "^10.5.0",
-    "@tanstack/react-query": "^5.108.5",
-    "i18next": "27.2.11",
+    "@stripe/react-stripe-js": "^8.0.1",
+    "@stripe/stripe-js": "^10.5.1",
+    "@tanstack/react-query": "^5.108.9",
+    "i18next": "27.2.16",
     "idb": "^8.0.4",
-    "konva": "^10.13.0",
+    "konva": "^10.14.0",
     "qrcode": "^1.5.4",
     "react": "catalog:",
     "react-dom": "catalog:",
-    "react-hook-form": "^7.92.0",
-    "react-i18next": "18.0.3",
+    "react-hook-form": "^7.94.0",
+    "react-i18next": "18.0.4",
     "react-konva": "^19.3.2",
     "react-router": "catalog:",
-    "three": "^0.187.0"
+    "three": "^0.188.0"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",
     "@mbe/config": "workspace:*",
     "@mbe/ui-quality-capture": "workspace:*",
     "@playwright/test": "catalog:",
-    "@sentry/vite-plugin": "^11.23.0",
+    "@sentry/vite-plugin": "^11.29.0",
     "@testing-library/jest-dom": "catalog:",
     "@testing-library/react": "catalog:",
-    "@testing-library/user-event": "^14.6.14",
+    "@testing-library/user-event": "^14.6.15",
     "@types/node": "catalog:",
     "@types/qrcode": "^1.5.6",
     "@types/react": "catalog:",
     "@types/react-dom": "catalog:",
-    "@types/three": "^0.187.0",
+    "@types/three": "^0.188.0",
     "@vitejs/plugin-react": "catalog:",
     "axe-core": "^4.14.1",
     "eslint": "^10.17.0",

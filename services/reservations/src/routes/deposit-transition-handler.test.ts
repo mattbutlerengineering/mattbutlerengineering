@@ -36,6 +36,12 @@ const APPLIED_DEPOSIT = {
   refundedAt: null,
   forfeitedAt: null,
   forfeitOrigin: null,
+  upgradeFeeCents: null,
+  upgradeFeeChargedCents: null,
+  upgradeFeeCheckedAt: null,
+  refundOwedCents: null,
+  refundSettledCents: null,
+  refundRetriedAt: null,
   uncollectableAt: null,
   feeAmountCents: null,
   refundAmountCents: null,
@@ -86,6 +92,25 @@ describe("depositTransitionHandler", () => {
     // venue through `app_resolve_venue_id("deposit", id)` before loading it.
     // Default to a resolvable venue.
     mockResolveVenueId.mockResolvedValue("venue-1");
+  });
+
+  it.each([
+    ["deposit-changed", 409, new DepositConcurrentUpdateError("dep-1", "refund")],
+    ["deposit-already-done", 409, new DepositTransitionError("applied", "applied", [])],
+    ["deposit-not-possible", 422, new DepositTransitionError("refunded", "applied", [])],
+    [
+      "deposit-already-charged",
+      409,
+      new DepositAlreadyCapturedError("dep-1", "pi_1", "succeeded", new Error("x")),
+    ],
+  ])("says why it refused with the code %s (#15144)", async (code, status, error) => {
+    vi.mocked(depositService.getById).mockResolvedValueOnce(APPLIED_DEPOSIT as never);
+    const reply = makeReply();
+
+    await handlerFor(vi.fn().mockRejectedValueOnce(error))(makeRequest("dep-1"), reply);
+
+    expect(reply.code).toHaveBeenCalledWith(status);
+    expect(reply.send).toHaveBeenCalledWith(expect.objectContaining({ status, code }));
   });
 
   it("returns 404 without calling the transition when the venue cannot be resolved", async () => {
@@ -285,7 +310,11 @@ describe("depositTransitionHandler", () => {
 
     const result = await handlerFor(transition)(makeRequest("dep-1"), reply);
 
-    expect(transition).toHaveBeenCalledWith("dep-1");
+    expect(transition).toHaveBeenCalledWith(
+      "dep-1",
+      { type: "staff", id: "admin-1" },
+      expect.anything()
+    );
     expect(result).toEqual({
       data: {
         id: "dep-1",
@@ -301,6 +330,8 @@ describe("depositTransitionHandler", () => {
         forfeitedAt: null,
         uncollectableAt: null,
         postCaptureRefundCents: null,
+        refundOwedCents: null,
+        refundSettledCents: null,
         createdAt: "2026-01-25T00:00:00.000Z",
         updatedAt: "2026-01-25T00:00:00.000Z",
       },

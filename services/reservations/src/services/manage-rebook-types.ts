@@ -20,6 +20,7 @@ export interface CancelOutcome {
 
 export interface RebookDeps {
   findCancelOutcome(reservationId: string, venueId: string): Promise<CancelOutcome | null>;
+  /** The booking the guest rebooked into; null once that one is cancelled too. */
   findRebooked(reservationId: string): Promise<{ id: string; startTime: Date } | null>;
   /** Whether a new booking for this guest would need a deposit (fails closed). */
   requiresDeposit(venueId: string, reservation: Reservation): Promise<boolean>;

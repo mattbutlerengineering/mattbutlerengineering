@@ -1,10 +1,10 @@
 import type { FastifyPluginAsync } from "fastify";
-import { createProblemDetails, tableEndpoints, titleForStatus } from "@mbe/types";
+import { AppError, createProblemDetails, tableEndpoints, titleForStatus } from "@mbe/types";
 import { requireAuth, requireVenueAccess } from "@mbe/auth/fastify";
 import { registerEndpoint } from "@mbe/service-bootstrap";
 import { parsePaginationQuery } from "@mbe/database";
 import { TableTransitionError, TableConcurrentUpdateError } from "../services/table.js";
-import { completeDepartedParty } from "../services/departed-party-completion.js";
+import type { StaffRefusalCode } from "../services/booking-refusal.js";
 import { staffActor } from "../services/reservation-events.js";
 import { bodyVenueId, inNamedVenueContext, queryVenueId } from "./named-venue.js";
 import { venueScoped } from "./venue-scope.js";
@@ -26,6 +26,15 @@ const tableVenue = {
   },
 } as const;
 
+function isNameTaken(error: unknown): boolean {
+  return error instanceof Error && error.message.includes("Unique constraint");
+}
+
+function tableNameTaken(status: 400 | 409): AppError {
+  const code: StaffRefusalCode = "table-name-taken";
+  return new AppError(code, status, "A table with this name already exists");
+}
+
 /** The 404 the table routes throw for a missing row (the error handler adds `instance`). */
 function tableNotFound(): Error {
   const error = new Error(TABLE_NOT_FOUND) as Error & { statusCode?: number };
@@ -41,8 +50,7 @@ export const tableRoutes: FastifyPluginAsync = async (fastify) => {
   // Resolve domain services from the buildApp seam (issue #3357) rather than
   // importing the sibling singleton directly — tests inject fakes via
   // buildApp({ services }).
-  const { tableService, floorPlanService, floorPlanSectionService, reservationService } =
-    fastify.services;
+  const { tableService, floorPlanService, floorPlanSectionService } = fastify.services;
 
   registerEndpoint(fastify, tableEndpoints.list, {
     docs: {
@@ -110,16 +118,10 @@ export const tableRoutes: FastifyPluginAsync = async (fastify) => {
         }
         try {
           const table = await tableService.create(request.body);
+          if (venueId) fastify.reservationEvents.emitFloorPlanChanged(venueId);
           return reply.code(201).send({ data: table });
         } catch (error) {
-          if (error instanceof Error && error.message.includes("Unique constraint")) {
-            const err = new Error("A table with this name already exists") as Error & {
-              statusCode?: number;
-            };
-            err.statusCode = 400;
-            throw err;
-          }
-          throw error;
+          throw isNameTaken(error) ? tableNameTaken(400) : error;
         }
       }),
   });
@@ -134,7 +136,7 @@ export const tableRoutes: FastifyPluginAsync = async (fastify) => {
       security: [{ bearerAuth: [] }],
     },
     preValidation: requireAuth,
-    handler: venueScoped(tableVenue, async (request, reply) => {
+    handler: venueScoped(tableVenue, async (request, reply, { venueId }) => {
       const { floorPlanId, sectionId } = request.body;
 
       // ADR-026 §3.3 item 5 / #5369 PR 7: the floor-plan reassignment
@@ -199,8 +201,13 @@ export const tableRoutes: FastifyPluginAsync = async (fastify) => {
         }
       }
 
-      const table = await tableService.update(request.params.id, request.body);
+      const table = await tableService
+        .update(request.params.id, request.body)
+        .catch((error: unknown) => {
+          throw isNameTaken(error) ? tableNameTaken(409) : error;
+        });
       if (!table) throw tableNotFound();
+      fastify.reservationEvents.emitFloorPlanChanged(venueId);
       return { data: table };
     }),
   });
@@ -228,23 +235,18 @@ export const tableRoutes: FastifyPluginAsync = async (fastify) => {
         if (!table) throw tableNotFound();
         fastify.reservationEvents.emitTableUpdated(table);
         // Clearing the table is how staff say the party has left (#14274).
-        if (status === "DIRTY") {
-          await completeDepartedParty(
-            request.params.id,
-            staffActor(request.user?.id, request.actedVia),
-            {
-              transitions: fastify.transitions,
-              reservations: reservationService,
-              logger: request.log,
-            }
-          );
-        }
-        return { data: table };
+        const undo =
+          status === "DIRTY"
+            ? await fastify.departedParties.tableCleared(
+                request.params.id,
+                staffActor(request.user?.id, request.actedVia)
+              )
+            : null;
+        return { data: table, ...(undo && { undo }) };
       } catch (err) {
         if (err instanceof TableTransitionError || err instanceof TableConcurrentUpdateError) {
-          const error = new Error(err.message) as Error & { statusCode?: number };
-          error.statusCode = 409;
-          throw error;
+          const code: StaffRefusalCode = "table-changed";
+          throw new AppError(code, 409, err.message);
         }
         throw err;
       }
@@ -261,9 +263,10 @@ export const tableRoutes: FastifyPluginAsync = async (fastify) => {
       security: [{ bearerAuth: [] }],
     },
     preValidation: requireAuth,
-    handler: venueScoped(tableVenue, async (request, reply) => {
+    handler: venueScoped(tableVenue, async (request, reply, { venueId }) => {
       const deleted = await tableService.delete(request.params.id);
       if (!deleted) throw tableNotFound();
+      fastify.reservationEvents.emitFloorPlanChanged(venueId);
       return reply.code(204).send();
     }),
   });

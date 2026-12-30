@@ -89,6 +89,7 @@ vi.mock("../hooks/useReservationDisplay.js", () => ({ useReservationDisplay: () 
 const TABLES_RESULT = { data: [TABLE], isLoading: false };
 vi.mock("../hooks/useTables.js", () => ({ useTables: () => TABLES_RESULT }));
 vi.mock("../hooks/useReservations.js", () => ({
+  RESERVATIONS_QUERY_KEY: "reservations",
   useCreateReservation: () => ({ mutateAsync: vi.fn() }),
   useReservations: () => ({ data: [], isLoading: false }),
 }));
@@ -105,6 +106,7 @@ vi.mock("../hooks/useRegularsClub.js", () => ({
   useRevokeMember: () => ({ mutateAsync: vi.fn(), isPending: false }),
 }));
 vi.mock("../hooks/useRecoveryCases.js", () => ({
+  useGuestNotes: () => ({ data: [], error: null, refetch: vi.fn() }),
   useRecoveryCases: () => ({ data: [], isLoading: false, error: null, refetch: vi.fn() }),
   useUpdateRecoveryCase: () => ({ mutateAsync: vi.fn(), isPending: false }),
 }));
@@ -121,6 +123,7 @@ vi.mock("../hooks/useStaffBookingCheck.js", () => ({
   useStaffBookingCheck: () => ({ phase: "idle", verdict: null }),
 }));
 const TONIGHT_RESULT = { serviceDate: null, rules: [], waitlistClosed: false };
+vi.mock("../hooks/useLiveAvailability.js", () => ({ useLiveAvailability: () => undefined }));
 vi.mock("../hooks/useStaffTonight.js", () => ({ useStaffTonight: () => TONIGHT_RESULT }));
 vi.mock("../hooks/useVenueTeam.js", () => ({
   useVenueTeam: () => ({ data: null, isLoading: false, error: null }),

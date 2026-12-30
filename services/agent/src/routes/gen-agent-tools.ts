@@ -2,7 +2,6 @@ import { tool } from "ai";
 import type { ToolSet } from "ai";
 import { z } from "zod";
 import type { FastifyBaseLogger } from "fastify";
-import { estimateDuration } from "@mbe/availability";
 import { createConversationTools } from "./gen-agent-conversation-tools.js";
 import { createMemoryTools } from "./gen-agent-memory-tools.js";
 import { createKnowledgeTools } from "./gen-agent-knowledge-tools.js";
@@ -54,6 +53,7 @@ import {
   refusalOf,
   resolveTable,
   saveUnsure,
+  localDateIn,
   todayIn,
   unsureFailure,
   type ApiClient,
@@ -63,7 +63,6 @@ import { runWrite } from "./gen-write-outcome.js";
 import { withUndoReport, withUndoSnapshot, type UndoSource } from "./gen-undo-window.js";
 import type { UndoTokenStore } from "../lib/gen-undo-store.js";
 import { currentServiceDayOf, listDayReservations, serviceDaysOf } from "../lib/tonight.js";
-import type { TableStatus } from "@mbe/types";
 import type { RunOnce } from "./gen-confirmed-runs.js";
 
 export { todayIn } from "./gen-tool-support.js";
@@ -108,19 +107,6 @@ export interface CreateAgentToolsOptions {
   readonly workingMemoryThresholdBytes?: number | undefined;
 }
 
-const VALID_TABLE_STATUSES: ReadonlySet<string> = new Set([
-  "AVAILABLE",
-  "OCCUPIED",
-  "DIRTY",
-  "READY",
-]);
-
-function asTableStatus(value: unknown): TableStatus | undefined {
-  return typeof value === "string" && VALID_TABLE_STATUSES.has(value)
-    ? (value as TableStatus)
-    : undefined;
-}
-
 /** The reservations API's page-size ceiling. */
 const LOOKUP_LIMIT = 100;
 /** The reservations API's page-size ceiling; a venue's tables fit in one page. */
@@ -136,18 +122,6 @@ function withLocalTime<T extends object>(
 ): T | (T & { localTime: string }) {
   const localTime = localTimeIn((item as Record<string, unknown>)[field], timeZone);
   return localTime ? { ...item, localTime } : item;
-}
-
-/** The venue-local YYYY-MM-DD of an ISO time, or undefined when it or the zone can't be read. */
-function localDateIn(iso: unknown, timeZone: string | undefined): string | undefined {
-  if (typeof iso !== "string") return undefined;
-  const instant = new Date(iso);
-  if (Number.isNaN(instant.getTime())) return undefined;
-  try {
-    return todayIn(timeZone, instant);
-  } catch {
-    return undefined; // unknown time zone (RangeError)
-  }
 }
 
 /** The epoch ms of an item's `startTime`, or Infinity when unreadable so it sorts last. */
@@ -306,7 +280,7 @@ const MS_PER_MINUTE = 60_000;
 
 /**
  * The booking's end when the user gave none: start plus the venue's own stay length for the
- * party (its duration rules, else the engine's defaults). The availability check and the
+ * party (the turn times of the service it starts in, else the venue's). The availability check and the
  * booking both use it, so they judge the same stay.
  */
 async function estimatedEnd(
@@ -315,8 +289,7 @@ async function estimatedEnd(
   start: string,
   partySize: number
 ): Promise<string> {
-  const venue = await api.venues.get(venueId);
-  const minutes = estimateDuration(partySize, venue.settings);
+  const minutes = await api.availability.stayMinutes(venueId, start, partySize);
   return new Date(Date.parse(start) + minutes * MS_PER_MINUTE).toISOString();
 }
 
@@ -520,6 +493,10 @@ export function gateWriteTools(
   return gated;
 }
 
+/** For a model reading the result, as over MCP; chat staff read the confirm summary (#15017). */
+const DEPOSIT_WOULD_EXPIRE =
+  "The change is saved, but tell the user: the deposit may not last to the new date. A card hold lasts about 7 days, so a no-show may not be chargeable by then. To have a deposit, the guest has to book the new date online.";
+
 export function createAgentTools(
   log: FastifyBaseLogger,
   api: ApiClient,
@@ -618,7 +595,7 @@ export function createAgentTools(
     }),
 
     lookup_reservation: tool({
-      description: "Find reservations by guest name and/or date",
+      description: "Find reservations by guest name, date or both (at least one)",
       inputSchema: z.object({
         guestName: z.string().optional().describe("Guest name (or part of it) to search"),
         date: z.string().optional().describe("Date in YYYY-MM-DD format"),
@@ -628,6 +605,13 @@ export function createAgentTools(
         log.info({ date, venueId }, "lookup_reservation tool called");
         const dateFilter = date ? { date } : {};
         const name = guestName?.trim();
+        // With neither, the list starts at the venue's first booking ever.
+        if (!name && !date) {
+          return {
+            error:
+              "Look up a booking by a guest name or a date. For today's bookings use list_today_reservations.",
+          };
+        }
         try {
           const venueList = await api.reservations.list({
             venueId,
@@ -673,7 +657,11 @@ export function createAgentTools(
         log.info({ venueId }, "search_guests tool called");
         try {
           const result = await api.guests.search({ venueId, query });
-          return maybeStash("search_guests", { guests: result.data });
+          const guests = result.data.map((g) => ({
+            ...g,
+            lastVisit: localDateIn(g.lastVisit, timeZone) ?? null,
+          }));
+          return maybeStash("search_guests", { guests });
         } catch (err) {
           log.error({ ...failureLog(err), venueId }, "search_guests failed");
           return readFailure(err, "the guests");
@@ -911,7 +899,17 @@ export function createAgentTools(
             }
             if ("notes" in changes.update) previous["notes"] = prior.notes ?? "";
             steps.sending("lookup_reservation");
-            const reservation = await api.reservations.update(reservationId, changes.update);
+            const { reservation, warningCode } = await api.reservations.updateWithWarning(
+              reservationId,
+              changes.update
+            );
+            const saved = {
+              reservation,
+              ...(warningCode === "DEPOSIT_WOULD_EXPIRE" && {
+                warningCode,
+                warning: DEPOSIT_WOULD_EXPIRE,
+              }),
+            };
             const after: Readonly<Record<string, unknown>> = { ...reservation };
             const written = {
               status: after["status"],
@@ -920,11 +918,13 @@ export function createAgentTools(
               ...("tableId" in previous ? { combinationId: after["combinationId"] ?? null } : {}),
             };
             return Object.keys(previous).length > 0
-              ? withUndoSnapshot(
-                  { reservation },
-                  { kind: "modify_reservation", reservationId, previous, written }
-                )
-              : { reservation };
+              ? withUndoSnapshot(saved, {
+                  kind: "modify_reservation",
+                  reservationId,
+                  previous,
+                  written,
+                })
+              : saved;
           }
         ),
     }),
@@ -991,21 +991,8 @@ export function createAgentTools(
             const resolved = resolveTable(tablesResult.data, tableRef);
             if ("error" in resolved) return resolved;
             const { table } = resolved;
-            const previousStatus = asTableStatus((table as { status?: unknown }).status);
             steps.sending("get_table_status");
-            const updated = await api.tables.updateStatus(table.id, newStatus);
-            return previousStatus && previousStatus !== newStatus
-              ? withUndoSnapshot(
-                  { table: updated },
-                  {
-                    kind: "table_status",
-                    tableId: table.id,
-                    previousStatus,
-                    newStatus,
-                    writtenAt: updated.updatedAt,
-                  }
-                )
-              : { table: updated };
+            return { table: await api.tables.updateStatus(table.id, newStatus) };
           }
         ),
     }),

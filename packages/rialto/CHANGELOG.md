@@ -1,5 +1,49 @@
 # @mattbutlerengineering/rialto
 
+## 4.2.8
+
+### Patch Changes
+
+- [#14955](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/14955) [`7cd1f5b`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/7cd1f5b8af2537e2f98a8ce03923912a09fd9640) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - CommandPalette: ⌘K / Ctrl+K now works with Caps Lock on.
+
+- [#14934](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/14934) [`5771627`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/57716275d25d9f756e57414fd40b376e56979ad1) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - `GlobalNav` closes its mobile menu and dropdown when history moves within the document (`popstate`), so neither stays open over the next page.
+
+- [#14979](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/14979) [`d463cc8`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/d463cc870a62a11e8706f1600e52164b325f896f) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - `NumberInput` keeps typed and stepped values on the `step` grid when `min` has more decimal places than `step`.
+
+## 4.2.7
+
+### Patch Changes
+
+- [#14883](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/14883) [`b3ea0be`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/b3ea0beeee1b13a40011d737654b05842b3c2c2f) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - Combobox: with `filter={false}`, a picked value keeps its chip or label after new results no longer include it.
+
+- [#14908](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/14908) [`81520ae`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/81520aea941688213bb92b624285f48eb6599b80) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - SegmentedControl scrolls its row to the selected segment when it opens or its value changes, and keeps the indicator under it in a scrolled right-to-left row.
+
+- [#14874](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/14874) [`d2e74ba`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/d2e74ba98f15808a70545a3ba87a33cf41bb03cb) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - TimePicker: Enter now chooses the focused time after the pointer moves or the list scrolls.
+
+- [#14928](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/14928) [`eda128f`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/eda128f5b5e8ce18d122d5587deef62c4875204d) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - Tree can be tabbed into again when the selected or last focused item is inside a collapsed branch.
+
+## 4.2.6
+
+### Patch Changes
+
+- [#14831](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/14831) [`9c2bffe`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/9c2bffe2e714a0e37860331aa3bd531148d2ab7e) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - `Autocomplete` now starts an uncontrolled field at `defaultValue` instead of empty.
+
+- [#14753](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/14753) [`7f2d8b7`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/7f2d8b7034a1a9ee1cd9db9c70573c657b91b45f) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - `Autocomplete` and `Tree` keep their keyboard support when the caller passes `onKeyDown` or `onFocus`.
+
+- [#14782](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/14782) [`b42239f`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/b42239f242d778fd76a8bbeb00bff7a78fb21474) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - `BarChart` reads "1 200,50 $", "CA$1,200" and a true minus sign by their value, so bars in French and Canadian series have the right height.
+
+- [#14717](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/14717) [`55254e0`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/55254e0688aae3d0351a6f42004006dcad6433f7) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - Opening `DateRangePicker` now focuses the selected start day (or today) instead of the previous-month button.
+
+- [#14791](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/14791) [`40f490c`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/40f490c764f5b0c9e37769a799eb592473430e21) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - NumberInput reads a typed comma as the decimal separator in comma-decimal locales, so "12,5" is 12.5 and no longer 125.
+
+- [#14809](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/14809) [`3fd5892`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/3fd589271282faf2f34668b65239056c4f8c447f) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - PinInput moves to the next cell when you type the character a cell already holds, so re-entering a code no longer shifts it.
+
+- [#14773](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/14773) [`6c56046`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/6c5604690217d71da89206a0be0d291fac7905e6) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - Search boxes (CommandPalette, Autocomplete, Combobox, ChatHistory) ignore accents, and an editable DatePicker reads "20 de junio", "1º de junio", "1er juillet" and month names typed without accents.
+
+- [#14782](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/14782) [`b42239f`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/b42239f242d778fd76a8bbeb00bff7a78fb21474) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - `Table` and `DataTable` sort numbers, amounts and clock times written as text by their value, and `DataTable` keeps blank cells last when descending.
+
+- [#14782](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/14782) [`b42239f`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/b42239f242d778fd76a8bbeb00bff7a78fb21474) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - Select: typing more letters keeps the current option while it still matches, so "10" stays on "10:00". Select, Listbox, Tree and ChatHistory ignore accents when you type to jump.
+
 ## 4.2.5
 
 ### Patch Changes

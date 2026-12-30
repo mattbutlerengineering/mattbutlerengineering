@@ -1,23 +1,25 @@
 {
   "schema": "acmm-report/v2",
-  "generatedAt": "2026-12-28T12:58:03.600Z",
+  "generatedAt": "2026-12-29T12:08:29.116Z",
   "repo": {
     "currentLevel": 6,
     "levelName": "Fully Autonomous",
     "role": "Strategist",
-    "lastRun": "2026-12-28T12:58:01.908Z",
+    "lastRun": "2026-12-29T12:08:27.821Z",
     "summary": {
       "detected": 83,
       "total": 83,
       "coverage": 1
     },
     "behavioral": {
-      "ciFlakeRate": 0.05711422845691383,
-      "agentPrAcceptanceRate": 0.9665697674418605,
-      "agentPrRevertRate": 0,
+      "ciFlakeRate": 0.056112224448897796,
+      "agentPrAcceptanceRate": 0.96875,
+      "agentPrRevertRate": 0.001466275659824047,
       "evalPassRate": 0.2857,
       "evalsStale": false,
-      "evalsLastRun": "2026-12-25T17:16:41.860Z"
+      "evalsLastRun": "2026-12-25T17:16:41.860Z",
+      "evalsWindowDays": 30,
+      "evalsResultCount": 14
     },
     "checks": {
       "acmm:prereq-test-suite": {
@@ -275,7 +277,7 @@
         "level": 3,
         "name": "ci-flake-rate",
         "passed": true,
-        "value": 0.05711422845691383,
+        "value": 0.056112224448897796,
         "threshold": 0.2,
         "unverifiable": false
       },
@@ -283,7 +285,7 @@
         "level": 4,
         "name": "agent-pr-acceptance",
         "passed": true,
-        "value": 0.9665697674418605,
+        "value": 0.96875,
         "threshold": 0.5,
         "unverifiable": false
       },
@@ -291,7 +293,7 @@
         "level": 5,
         "name": "auto-qa-tuning-history",
         "passed": true,
-        "value": 83,
+        "value": 84,
         "threshold": 1,
         "unverifiable": false
       },
@@ -299,7 +301,7 @@
         "level": 6,
         "name": "agent-pr-revert-rate",
         "passed": true,
-        "value": 0,
+        "value": 0.001466275659824047,
         "threshold": 0.1,
         "unverifiable": false
       },
@@ -307,7 +309,7 @@
         "level": 6,
         "name": "human-touch-ratio",
         "passed": true,
-        "value": 0.43007518796992483,
+        "value": 0.41642228739002934,
         "threshold": 0.5,
         "unverifiable": false
       }

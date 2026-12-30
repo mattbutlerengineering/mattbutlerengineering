@@ -195,6 +195,18 @@ describe("buildBookingEmailContent", () => {
       expect(result.html).not.toContain("Modify or Cancel");
     });
 
+    it("links to the venue's booking page on the site the guest booked on (#15143)", () => {
+      const input = { ...defaultInput, venueSlug: "oak-table" };
+      const link = (locale: string, baseUrl: string) =>
+        buildBookingEmailContent({ ...input, locale }, "cancelled", baseUrl).html;
+      expect(link("en-US", manageBaseUrl)).toContain(
+        `<a href="${manageBaseUrl}/hospitality/v/oak-table?src=direct">Book again at The Oak Table</a>`
+      );
+      expect(link("es-MX", "https://eat-sheet.com")).toContain(
+        '<a href="https://eat-sheet.com/v/oak-table?src=direct">Volver a reservar en The Oak Table</a>'
+      );
+    });
+
     it("escapes HTML special characters in venueName", () => {
       const input = { ...defaultInput, venueName: `<b>Evil</b>` };
       const result = buildBookingEmailContent(input, "cancelled", manageBaseUrl);

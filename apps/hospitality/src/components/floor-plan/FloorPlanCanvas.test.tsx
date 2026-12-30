@@ -189,6 +189,24 @@ const defaultProps = {
 
 /* ── Tests ────────────────────────────────────────────────────── */
 
+describe("FloorPlanCanvas picking several tables", () => {
+  it("marks every picked table and reports the id of one tapped again (#14852)", () => {
+    const onTableSelect = vi.fn();
+    render(
+      <FloorPlanCanvas
+        {...defaultProps}
+        selectedTableIds={new Set(["t1", "t2"])}
+        onTableSelect={onTableSelect}
+      />
+    );
+    expect(screen.getByTestId("table-shape-t1")).toHaveAttribute("data-selected", "true");
+    expect(screen.getByTestId("table-shape-t2")).toHaveAttribute("data-selected", "true");
+    const [first] = screen.getAllByRole("button", { pressed: true });
+    fireEvent.click(first!);
+    expect(onTableSelect).toHaveBeenCalledWith("t1");
+  });
+});
+
 describe("FloorPlanCanvas sections", () => {
   const zone = { id: "s1", name: "Patio", color: "#3366cc", x: 0, y: 0, width: 100, height: 100 };
 
@@ -825,6 +843,52 @@ describe("FloorPlanCanvas", () => {
       rerender(<FloorPlanCanvas {...defaultProps} />);
       // After resize 400/800 = 0.5 → 50%
       expect(screen.getByText("50%")).toBeDefined();
+    });
+
+    describe("when only the container changes width (#14872)", () => {
+      let notifyResize: () => void;
+      const setContainerWidth = (width: number) => {
+        vi.spyOn(Element.prototype, "getBoundingClientRect").mockReturnValue(
+          new DOMRect(0, 0, width, 300)
+        );
+        act(() => notifyResize());
+      };
+
+      beforeEach(() => {
+        vi.stubGlobal(
+          "ResizeObserver",
+          class {
+            constructor(callback: () => void) {
+              notifyResize = callback;
+            }
+            observe() {}
+            disconnect() {}
+          }
+        );
+      });
+      afterEach(() => {
+        vi.unstubAllGlobals();
+      });
+
+      it("rescales the plan, as when the chat opens beside it", () => {
+        render(<FloorPlanCanvas {...defaultProps} />);
+        expect(screen.getByText("100%")).toBeDefined();
+
+        setContainerWidth(400);
+        expect(screen.getByText("50%")).toBeDefined();
+
+        setContainerWidth(800);
+        expect(screen.getByText("100%")).toBeDefined();
+      });
+
+      it("settles when its own height brings a scrollbar in and out", () => {
+        render(<FloorPlanCanvas {...defaultProps} />);
+
+        // The plan is tall enough for a scrollbar, which narrows it, which removes the scrollbar.
+        setContainerWidth(784);
+        setContainerWidth(800);
+        expect(screen.getByText("98%")).toBeDefined();
+      });
     });
   });
   describe("keyboard manipulation (focus-scoped)", () => {

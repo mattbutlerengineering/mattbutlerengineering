@@ -8,6 +8,9 @@ on:
       - "apps/marketing/**"
       - "apps/hospitality/**"
       - "apps/rialto-web/**"
+      - "apps/nav/**"
+      - "apps/shell/**"
+      - "packages/mfe/**"
       - "scripts/ui-quality/derive-path.*"
       - "packages/rialto/**"
       - "packages/rialto-catalog/**"
@@ -66,6 +69,8 @@ jobs:
       marketing: ${{ steps.result.outputs.marketing }}
       hospitality: ${{ steps.result.outputs.hospitality }}
       rialto-web: ${{ steps.result.outputs.rialto-web }}
+      nav: ${{ steps.result.outputs.nav }}
+      shell: ${{ steps.result.outputs.shell }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -129,12 +134,14 @@ jobs:
             marketing:
               - '.github/workflows/deploy-static.yml'
               - 'apps/marketing/**'
+              - 'packages/mfe/**'
               - 'packages/rialto/**'
               - 'packages/sentry/**'
               - 'packages/site-nav/**'
             hospitality:
               - '.github/workflows/deploy-static.yml'
               - 'apps/hospitality/**'
+              - 'packages/mfe/**'
               - 'packages/rialto/**'
               - 'packages/auth/**'
               - 'packages/rialto-catalog/**'
@@ -147,30 +154,49 @@ jobs:
             rialto-web:
               - '.github/workflows/deploy-static.yml'
               - 'apps/rialto-web/**'
+              - 'packages/mfe/**'
               - 'scripts/ui-quality/derive-path.*'
               - 'packages/rialto/**'
               - 'packages/api-client/**'
               - 'packages/types/**'
               - 'packages/sentry/**'
               - 'packages/site-nav/**'
+            nav:
+              - '.github/workflows/deploy-static.yml'
+              - 'apps/nav/**'
+              - 'packages/mfe/**'
+              - 'packages/rialto/**'
+              - 'packages/site-nav/**'
+            shell:
+              - '.github/workflows/deploy-static.yml'
+              - 'apps/shell/**'
+              - 'packages/mfe/**'
+              - 'packages/rialto/**'
+              - 'scripts/vite-plugin-sri.mjs'
       - name: Set outputs
         id: result
         env:
           FILTER_MARKETING: ${{ steps.filter.outputs.marketing }}
           FILTER_HOSPITALITY: ${{ steps.filter.outputs.hospitality }}
           FILTER_RIALTO_WEB: ${{ steps.filter.outputs.rialto-web }}
+          FILTER_NAV: ${{ steps.filter.outputs.nav }}
+          FILTER_SHELL: ${{ steps.filter.outputs.shell }}
         run: |
           if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
             {
               echo "marketing=true"
               echo "hospitality=true"
               echo "rialto-web=true"
+              echo "nav=true"
+              echo "shell=true"
             } >> "$GITHUB_OUTPUT"
           else
             {
               echo "marketing=${FILTER_MARKETING}"
               echo "hospitality=${FILTER_HOSPITALITY}"
               echo "rialto-web=${FILTER_RIALTO_WEB}"
+              echo "nav=${FILTER_NAV}"
+              echo "shell=${FILTER_SHELL}"
             } >> "$GITHUB_OUTPUT"
           fi
 
@@ -480,6 +506,52 @@ jobs:
 
       - name: Deploy to Workers Static Assets
         run: npx wrangler@4.171.0 deploy --config apps/rialto-web/wrangler.toml
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.MBE_CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+
+  # The shared navigation remote and the shell that loads it (ADR-084). Each
+  # deploys on its own, and `wrangler rollback --name <worker>` undoes either one.
+  deploy-shell:
+    name: Deploy Shell and Navigation
+    needs: detect-changes
+    if: |
+      needs.detect-changes.outputs.blocked != 'true' &&
+      (needs.detect-changes.outputs.nav == 'true' || needs.detect-changes.outputs.shell == 'true')
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: ".nvmrc"
+          cache: "pnpm"
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: Build navigation remote
+        if: needs.detect-changes.outputs.nav == 'true'
+        run: pnpm build --filter @mbe/nav
+
+      - name: Build shell
+        if: needs.detect-changes.outputs.shell == 'true'
+        run: pnpm build --filter @mbe/shell
+
+      - name: Deploy navigation remote
+        if: needs.detect-changes.outputs.nav == 'true'
+        run: npx wrangler@4.171.0 deploy --config apps/nav/wrangler.toml
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.MBE_CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+
+      - name: Deploy shell
+        if: needs.detect-changes.outputs.shell == 'true'
+        run: npx wrangler@4.171.0 deploy --config apps/shell/wrangler.toml
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.MBE_CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}

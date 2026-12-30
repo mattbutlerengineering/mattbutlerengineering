@@ -298,6 +298,7 @@ async function holdTables(token: string, now: Date): Promise<HoldOutcome> {
           guestEmail: proposal.request.guestEmail,
           guestPhone: proposal.request.guestPhone,
           notes: `Big Table event (${tableIds.length} tables)`,
+          locale: proposal.request.locale,
         },
       });
       await recordReservationEvent(tx, {

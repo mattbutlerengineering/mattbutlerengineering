@@ -8,6 +8,7 @@ import { useApiClient } from "./useApiClient.js";
 
 export const TIME_UPGRADE_SETTINGS_QUERY_KEY = "timeUpgradeSettings" as const;
 export const TIME_UPGRADE_CHANGES_QUERY_KEY = "timeUpgradeChanges" as const;
+export const TIME_UPGRADE_CHANGES_REFRESH_MS = 60_000;
 const TIME_UPGRADE_REPORT_QUERY_KEY = "timeUpgradeReport" as const;
 const RESERVATION_EVENTS_QUERY_KEY = "reservationEvents" as const;
 
@@ -65,6 +66,8 @@ export function useVenueTimeUpgradeChanges(params: {
         ...(params.notificationStatus ? { notificationStatus: params.notificationStatus } : {}),
       }),
     enabled: Boolean(venueId) && params.enabled !== false,
+    // Polled: a notice that fails or goes out sends no live event.
+    refetchInterval: TIME_UPGRADE_CHANGES_REFRESH_MS,
   });
 }
 

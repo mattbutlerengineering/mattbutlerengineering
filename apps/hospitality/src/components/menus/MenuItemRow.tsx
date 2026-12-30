@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { DragEvent } from "react";
 import type { MenuItem } from "@mbe/types";
@@ -21,7 +21,8 @@ interface MenuItemRowProps {
   formatMoney: (cents: number) => string;
   onToggleSoldOut: (item: MenuItem, soldOut: boolean) => void;
   onMove: (item: MenuItem, delta: -1 | 1) => void;
-  onSave: (item: MenuItem, draft: ItemDraft) => Promise<boolean>;
+  /** Only what the edit changed, so a colleague's change to the rest stays. */
+  onSave: (item: MenuItem, changes: Partial<ItemDraft>) => Promise<boolean>;
   onDelete: (item: MenuItem) => void;
   handleProps: { draggable: true; onDragStart: (event: DragEvent) => void };
   rowProps: { onDragOver: (event: DragEvent) => void; onDrop: (event: DragEvent) => void };
@@ -42,18 +43,31 @@ export function MenuItemRow({
 }: MenuItemRowProps) {
   const { t } = useTranslation();
   const [editing, setEditing] = useState(false);
+  // The dish as it was when Edit was pressed: the live one may change under an open edit.
+  const [original, setOriginal] = useState(item);
   const [name, setName] = useState(item.name);
   const [description, setDescription] = useState(item.description ?? "");
   const [priceCents, setPriceCents] = useState<number | null>(item.priceCents);
   const [saving, setSaving] = useState(false);
   const savingRef = useRef(false);
   const soldOut = item.status === "SOLD_OUT";
+  const hidden = item.status === "HIDDEN";
+  const switchRef = useRef<HTMLInputElement>(null);
+  const showingRef = useRef(false);
 
-  const cancelEdit = () => {
+  // "Show to guests" goes away once pressed, so focus moves to the switch in its place.
+  useEffect(() => {
+    if (hidden || !showingRef.current) return;
+    showingRef.current = false;
+    switchRef.current?.focus();
+  }, [hidden]);
+
+  const startEdit = () => {
+    setOriginal(item);
     setName(item.name);
     setDescription(item.description ?? "");
     setPriceCents(item.priceCents);
-    setEditing(false);
+    setEditing(true);
   };
 
   const canSave = name.trim().length > 0 && priceCents !== null;
@@ -66,13 +80,21 @@ export function MenuItemRow({
           onSubmit={(event) => {
             event.preventDefault();
             if (!canSave || priceCents === null || saving || savingRef.current) return;
+            const nextDescription = description.trim() || null;
+            const changes: Partial<ItemDraft> = {
+              ...(name.trim() !== original.name && { name: name.trim() }),
+              ...(nextDescription !== (original.description || null) && {
+                description: nextDescription,
+              }),
+              ...(priceCents !== original.priceCents && { priceCents }),
+            };
+            if (Object.keys(changes).length === 0) {
+              setEditing(false);
+              return;
+            }
             savingRef.current = true;
             setSaving(true);
-            void onSave(item, {
-              name: name.trim(),
-              description: description.trim() === "" ? null : description.trim(),
-              priceCents,
-            })
+            void onSave(item, changes)
               .then((ok) => {
                 if (ok) setEditing(false);
               })
@@ -94,7 +116,7 @@ export function MenuItemRow({
           />
           <PriceInput
             label={t("menus.editor.price", { currency: currencyCode })}
-            valueCents={item.priceCents}
+            valueCents={original.priceCents}
             currency={currencyCode}
             onChange={setPriceCents}
           />
@@ -102,7 +124,13 @@ export function MenuItemRow({
             <Button type="submit" variant="primary" size="sm" disabled={!canSave || saving}>
               {t("menus.editor.saveItem")}
             </Button>
-            <Button type="button" variant="ghost" size="sm" onClick={cancelEdit} disabled={saving}>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => setEditing(false)}
+              disabled={saving}
+            >
               {t("menus.form.cancel")}
             </Button>
           </div>
@@ -140,11 +168,30 @@ export function MenuItemRow({
           {t("menus.editor.soldOut")}
         </Badge>
       )}
-      <Toggle
-        label={t("menus.editor.soldOutAria", { name: item.name })}
-        checked={soldOut}
-        onCheckedChange={(next) => onToggleSoldOut(item, next)}
-      />
+      {/* The switch would publish a hidden dish either way, so it is left out (#14824). */}
+      {hidden ? (
+        <>
+          <Badge size="sm">{t("menus.editor.hidden")}</Badge>
+          <Button
+            variant="secondary"
+            size="sm"
+            aria-label={t("menus.editor.showAria", { name: item.name })}
+            onClick={() => {
+              showingRef.current = true;
+              onToggleSoldOut(item, false);
+            }}
+          >
+            {t("menus.editor.show")}
+          </Button>
+        </>
+      ) : (
+        <Toggle
+          ref={switchRef}
+          label={t("menus.editor.soldOutAria", { name: item.name })}
+          checked={soldOut}
+          onCheckedChange={(next) => onToggleSoldOut(item, next)}
+        />
+      )}
       <div className={styles.actions}>
         <IconButton
           icon={
@@ -174,7 +221,7 @@ export function MenuItemRow({
           variant="ghost"
           size="sm"
           aria-label={t("menus.editor.editAria", { name: item.name })}
-          onClick={() => setEditing(true)}
+          onClick={startEdit}
         >
           {t("menus.editor.edit")}
         </Button>

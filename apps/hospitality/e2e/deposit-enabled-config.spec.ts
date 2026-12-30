@@ -99,6 +99,25 @@ test.describe("CancelReservationDialog fee banner — deposit-enabled venue", ()
       })
     );
 
+    // The banner quotes the deposit this booking holds, so without one it says nothing about money.
+    await directEntryPage.route("**/api/v1/reservations/*/deposit-status", (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          data: {
+            status: "held",
+            amountCents: 5000,
+            currency: "usd",
+            heldAt: "2026-05-10T12:00:00.000Z",
+            appliedAt: null,
+            refundedAt: null,
+            forfeitedAt: null,
+          },
+        }),
+      })
+    );
+
     await directEntryPage.goto("timeline");
 
     const reservationBlock = directEntryPage.getByTestId(/^reservation-block-/).first();

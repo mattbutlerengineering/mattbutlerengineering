@@ -9,6 +9,7 @@ import { requireAuth } from "@mbe/auth/fastify";
 import { registerEndpoint } from "@mbe/service-bootstrap";
 import { venueScoped } from "./venue-scope.js";
 import type { TableCombinationWriteError } from "../services/table-combination.js";
+import { staffFailureProblem } from "./booking-refusal.js";
 
 const COMBINATION_NOT_FOUND = "Table combination not found";
 const TABLES_NOT_FOUND = "One or more tables were not found in this venue";
@@ -27,12 +28,22 @@ function mapWriteError(error: TableCombinationWriteError) {
     case "too_few_tables":
       return {
         status: 400 as const,
-        body: createProblemDetails(400, "Bad Request", TOO_FEW_TABLES),
+        body: staffFailureProblem({
+          status: 400,
+          title: "Bad Request",
+          detail: TOO_FEW_TABLES,
+          code: "combination-too-few-tables",
+        }),
       };
     case "invalid_seats":
       return {
         status: 400 as const,
-        body: createProblemDetails(400, "Bad Request", INVALID_SEATS),
+        body: staffFailureProblem({
+          status: 400,
+          title: "Bad Request",
+          detail: INVALID_SEATS,
+          code: "combination-seats-invalid",
+        }),
       };
     case "tables_not_found":
       return {
@@ -42,7 +53,12 @@ function mapWriteError(error: TableCombinationWriteError) {
     case "tables_unavailable":
       return {
         status: 409 as const,
-        body: createProblemDetails(409, "Conflict", TABLES_UNAVAILABLE),
+        body: staffFailureProblem({
+          status: 409,
+          title: "Conflict",
+          detail: TABLES_UNAVAILABLE,
+          code: "combination-tables-unavailable",
+        }),
       };
     case "not_found":
       return {
@@ -50,11 +66,24 @@ function mapWriteError(error: TableCombinationWriteError) {
         body: createProblemDetails(404, "Not Found", COMBINATION_NOT_FOUND),
       };
     case "duplicate_name":
-      return { status: 409 as const, body: createProblemDetails(409, "Conflict", DUPLICATE_NAME) };
+      return {
+        status: 409 as const,
+        body: staffFailureProblem({
+          status: 409,
+          title: "Conflict",
+          detail: DUPLICATE_NAME,
+          code: "combination-name-taken",
+        }),
+      };
     case "has_upcoming_bookings":
       return {
         status: 409 as const,
-        body: createProblemDetails(409, "Conflict", HAS_UPCOMING_BOOKINGS),
+        body: staffFailureProblem({
+          status: 409,
+          title: "Conflict",
+          detail: HAS_UPCOMING_BOOKINGS,
+          code: "combination-has-upcoming",
+        }),
       };
   }
 }
@@ -109,7 +138,14 @@ export const tableCombinationRoutes: FastifyPluginAsync = async (fastify) => {
       const result = await tableCombinationService.delete(venueId, request.params.combinationId);
       if (!result.ok) {
         if (result.error === "has_upcoming_bookings") {
-          return reply.code(409).send(createProblemDetails(409, "Conflict", HAS_UPCOMING_BOOKINGS));
+          return reply.code(409).send(
+            staffFailureProblem({
+              status: 409,
+              title: "Conflict",
+              detail: HAS_UPCOMING_BOOKINGS,
+              code: "combination-has-upcoming",
+            })
+          );
         }
         return reply.code(404).send(createProblemDetails(404, "Not Found", COMBINATION_NOT_FOUND));
       }

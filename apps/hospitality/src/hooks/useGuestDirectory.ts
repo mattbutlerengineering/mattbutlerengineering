@@ -8,6 +8,7 @@ import {
   useGuests,
   useGuestSearch,
   useGuestSegments,
+  useUpdateGuest,
   GUESTS_QUERY_KEY,
   guestSegmentsQueryKey,
 } from "./useGuests.js";
@@ -47,7 +48,8 @@ export interface UseGuestDirectoryResult {
   clearSelection: () => void;
 
   // Mutations
-  addGuest: (data: FindOrCreateGuestRequest) => Promise<void>;
+  /** Resolves to the guest saved, or the one already on file with that email or phone. */
+  addGuest: (data: FindOrCreateGuestRequest) => Promise<Guest>;
   updateGuest: (guestId: string, data: UpdateGuestRequest) => Promise<void>;
   isAddingGuest: boolean;
   isUpdatingGuest: boolean;
@@ -127,21 +129,14 @@ export function useGuestDirectory({ venueId }: UseGuestDirectoryParams): UseGues
     },
   });
 
-  const updateGuestMutation = useMutation({
-    mutationFn: ({ guestId, data }: { guestId: string; data: UpdateGuestRequest }) =>
-      api.guests.update(guestId, data),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: [GUESTS_QUERY_KEY] });
-      void queryClient.invalidateQueries({ queryKey: guestSegmentsQueryKey(venueId) });
-    },
-  });
+  const updateGuestMutation = useUpdateGuest();
 
-  const addGuest = async (data: FindOrCreateGuestRequest): Promise<void> => {
-    await addGuestMutation.mutateAsync(data);
-  };
+  const addGuest = (data: FindOrCreateGuestRequest): Promise<Guest> =>
+    addGuestMutation.mutateAsync(data);
 
   const updateGuest = async (guestId: string, data: UpdateGuestRequest): Promise<void> => {
     await updateGuestMutation.mutateAsync({ guestId, data });
+    void queryClient.invalidateQueries({ queryKey: guestSegmentsQueryKey(venueId) });
   };
 
   return {

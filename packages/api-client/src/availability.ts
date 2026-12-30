@@ -485,6 +485,15 @@ export class AvailabilityClient {
     return response.data;
   }
 
+  /** Minutes a party starting at `start` keeps its table, by the turn times of its service. */
+  async stayMinutes(venueId: string, start: string, partySize: number): Promise<number> {
+    const response = await this.client.call(availabilityConfigEndpoints.stay, {
+      params: { id: venueId },
+      query: { start, partySize },
+    });
+    return response.data.minutes;
+  }
+
   // ── ADR-041 V2 endpoints (Stage 4/5, #12838 / #12839) ────────────────────
 
   /** A venue's V2 folded availability config and the `version` a save must send back. */

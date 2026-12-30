@@ -12,12 +12,14 @@ import {
 } from "@mattbutlerengineering/rialto";
 import type { RecoveryCase } from "@mbe/types";
 import { useRecoveryCases } from "../../hooks/useRecoveryCases.js";
+import { useVenueFormat } from "../../hooks/useVenueFormat.js";
 import { describeApiError } from "../../lib/describe-api-error.js";
 import { ErrorRetryBanner } from "../ErrorRetryBanner.js";
+import { caseSummary, visitLine } from "./evidence-words.js";
 import { RecoveryCaseDrawer } from "./RecoveryCaseDrawer.js";
 import styles from "./RecoveryInbox.module.css";
 
-type InboxFilter = "all" | "open" | "drafted";
+type InboxFilter = "all" | "open" | "drafted" | "closed";
 
 const FILTER_STATUS = { open: "OPEN", drafted: "DRAFTED" } as const;
 
@@ -27,6 +29,7 @@ function isActive(recoveryCase: RecoveryCase): boolean {
 }
 
 function matchesFilter(recoveryCase: RecoveryCase, filter: InboxFilter): boolean {
+  if (filter === "closed") return !isActive(recoveryCase);
   if (!isActive(recoveryCase)) return false;
   return filter === "all" || recoveryCase.status === FILTER_STATUS[filter];
 }
@@ -39,6 +42,7 @@ function RecoveryRow({
   onSelect: (id: string) => void;
 }) {
   const { t } = useTranslation();
+  const visit = visitLine(recoveryCase, useVenueFormat(), t);
   const rating = recoveryCase.evidenceSnapshot.feedback?.rating ?? null;
   const delay = recoveryCase.evidenceSnapshot.timing?.seatedDelayMinutes ?? null;
 
@@ -46,8 +50,13 @@ function RecoveryRow({
     <li>
       <Button variant="secondary" className={styles.row} onClick={() => onSelect(recoveryCase.id)}>
         <Text as="span" variant="body" color="primary">
-          {recoveryCase.summary}
+          {caseSummary(recoveryCase, t)}
         </Text>
+        {visit && (
+          <Text as="span" variant="caption" color="secondary">
+            {visit}
+          </Text>
+        )}
         <Text className={styles.meta}>
           {rating !== null && (
             <Badge variant={rating <= 2 ? "error" : "neutral"} size="sm">
@@ -68,7 +77,7 @@ function RecoveryRow({
   );
 }
 
-/** Open and drafted recovery cases for the venue, with a quick filter and the case drawer. */
+/** The venue's recovery cases, those still waiting first, with a quick filter and the case drawer. */
 export function RecoveryInbox({ venueId }: { venueId: string }) {
   const { t } = useTranslation();
   const { data, isLoading, error, refetch } = useRecoveryCases({ venueId });
@@ -77,7 +86,9 @@ export function RecoveryInbox({ venueId }: { venueId: string }) {
 
   const errorDescription = error ? describeApiError(error, t) : null;
   const cases = (data ?? []).filter((c) => matchesFilter(c, filter));
-  const anyActive = (data ?? []).some(isActive);
+  const anyCase = (data ?? []).length > 0;
+  // Nothing waits: said in full, unless staff asked for a narrower list and there are cases to narrow.
+  const allDone = !anyCase || (filter === "all" && !(data ?? []).some(isActive));
   const selected = (data ?? []).find((c) => c.id === selectedId) ?? null;
 
   return (
@@ -103,7 +114,23 @@ export function RecoveryInbox({ venueId }: { venueId: string }) {
         </SkeletonGroup>
       )}
 
-      {!isLoading && !errorDescription && !anyActive && (
+      {!isLoading && anyCase && (
+        <div className={styles.toolbar}>
+          <SegmentedControl
+            size="sm"
+            value={filter}
+            onChange={(id) => setFilter(id as InboxFilter)}
+            segments={[
+              { id: "all", label: t("recovery.filter.all") },
+              { id: "open", label: t("recovery.filter.open") },
+              { id: "drafted", label: t("recovery.filter.drafted") },
+              { id: "closed", label: t("recovery.filter.closed") },
+            ]}
+          />
+        </div>
+      )}
+
+      {!isLoading && !errorDescription && allDone && (
         <EmptyState
           variant="flat"
           heading={t("recovery.empty.heading")}
@@ -111,30 +138,16 @@ export function RecoveryInbox({ venueId }: { venueId: string }) {
         />
       )}
 
-      {!isLoading && anyActive && (
-        <>
-          <div className={styles.toolbar}>
-            <SegmentedControl
-              size="sm"
-              value={filter}
-              onChange={(id) => setFilter(id as InboxFilter)}
-              segments={[
-                { id: "all", label: t("recovery.filter.all") },
-                { id: "open", label: t("recovery.filter.open") },
-                { id: "drafted", label: t("recovery.filter.drafted") },
-              ]}
-            />
-          </div>
-          {cases.length === 0 ? (
-            <EmptyState size="sm" variant="flat" heading={t("recovery.empty.filtered")} />
-          ) : (
-            <ul className={styles.list} aria-label={t("recovery.listLabel")}>
-              {cases.map((c) => (
-                <RecoveryRow key={c.id} recoveryCase={c} onSelect={setSelectedId} />
-              ))}
-            </ul>
-          )}
-        </>
+      {!isLoading && anyCase && !allDone && cases.length === 0 && (
+        <EmptyState size="sm" variant="flat" heading={t("recovery.empty.filtered")} />
+      )}
+
+      {cases.length > 0 && (
+        <ul className={styles.list} aria-label={t("recovery.listLabel")}>
+          {cases.map((c) => (
+            <RecoveryRow key={c.id} recoveryCase={c} onSelect={setSelectedId} />
+          ))}
+        </ul>
       )}
 
       <RecoveryCaseDrawer

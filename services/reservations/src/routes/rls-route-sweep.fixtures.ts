@@ -1,6 +1,6 @@
 import { expect } from "vitest";
 import { randomUUID } from "node:crypto";
-import { venueThemeEndpoints, venueTimeUpgradeEndpoints } from "@mbe/types";
+import { DEPOSITS_PREFIX, venueThemeEndpoints, venueTimeUpgradeEndpoints } from "@mbe/types";
 import type { FastifyInstance, InjectOptions, LightMyRequestResponse } from "fastify";
 import {
   ACCESS_TOKENS_PREFIX,
@@ -1183,6 +1183,10 @@ const availabilityFixtures: Record<string, RouteFixture> = {
   "GET /api/v1/venues/:id/availability/days": okAvailabilityByParam(
     (venueId) =>
       `${AVAILABILITY_CONFIG_PREFIX}/${venueId}/availability/days?from=2026-10-01&to=2026-10-07`
+  ),
+  "GET /api/v1/venues/:id/availability/stay": okAvailabilityByParam(
+    (venueId) =>
+      `${AVAILABILITY_CONFIG_PREFIX}/${venueId}/availability/stay?start=2026-10-01T23:00:00.000Z&partySize=2`
   ),
   "GET /api/v1/venues/:id/availability/trace": okAvailabilityByParam(
     (venueId) =>
@@ -2418,6 +2422,7 @@ const waitlistFixtures: Record<string, RouteFixture> = {
   }),
   // Remedy Desk recovery cases (#13685): venue-named staff routes.
   "GET /api/v1/recovery-cases": okScopedByQuery(RECOVERY_CASES_URL),
+  "GET /api/v1/recovery-cases/guest-notes": okScopedByQuery(`${RECOVERY_CASES_URL}/guest-notes`),
   "POST /api/v1/recovery-cases": ok(async (ctx) => {
     const payload = { summary: "RLS Sweep Complaint" };
     const created = await asMember(ctx, {
@@ -2623,6 +2628,34 @@ const depositFixtures: Record<string, RouteFixture> = {
     });
     expect(res.statusCode, `forfeit: expected the pending-deposit 422, got ${res.statusCode}`).toBe(
       422
+    );
+  }),
+  "GET /api/v1/deposits/owed-refunds": ok(async (ctx) => {
+    expectOk(
+      await asAdmin(ctx, {
+        method: "GET",
+        url: `${DEPOSITS_PREFIX}/owed-refunds?venueId=${ctx.venueA}`,
+      }),
+      "list owed refunds"
+    );
+  }),
+  // Nothing is owed on a pending deposit, so naming an amount is refused before Stripe is asked.
+  "POST /api/v1/deposits/:id/settle-refund": ok(async (ctx) => {
+    const res = await asAdmin(ctx, {
+      method: "POST",
+      url: `${DEPOSITS_PREFIX}/${ctx.depositA}/settle-refund`,
+      payload: { refundOwedCents: 100 },
+    });
+    expect(res.statusCode, `settle-refund: expected 409, got ${res.statusCode}`).toBe(409);
+  }),
+  // Nothing is owed on a pending deposit, so this answers it unchanged and never reaches Stripe.
+  "POST /api/v1/deposits/:id/retry-refund": ok(async (ctx) => {
+    expectOk(
+      await asAdmin(ctx, {
+        method: "POST",
+        url: `${DEPOSITS_PREFIX}/${ctx.depositA}/retry-refund`,
+      }),
+      "retry a deposit refund"
     );
   }),
 };

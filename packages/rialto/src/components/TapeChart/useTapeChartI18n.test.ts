@@ -26,6 +26,17 @@ describe("useTapeChartI18n", () => {
     });
   });
 
+  describe("currency minor units", () => {
+    it.each([
+      ["JPY", 5000, "¥5,000"],
+      ["KWD", 1500, "KWD\u00a01.500"],
+      ["USD", 5000, "$50.00"],
+    ])("reads %s amounts in that currency's own minor unit", (code, amount, expected) => {
+      const { result } = renderHook(() => useTapeChartI18n("en-US", "UTC"));
+      expect(result.current.currency(amount, code)).toBe(expected);
+    });
+  });
+
   describe("pluralCategory", () => {
     it("returns 'one' for a singular count", () => {
       const { result } = renderHook(() => useTapeChartI18n("en-US", "UTC"));

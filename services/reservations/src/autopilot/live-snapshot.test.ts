@@ -69,6 +69,25 @@ describe("buildLiveSnapshot reservation phase mapping", () => {
     expect(phase(reservation("r", "CONFIRMED", "T2", "2026-11-24T20:30:00.000Z"))).toBe("booked");
   });
 
+  it("frees a table whose booking is over, unless its party may still sit there (#14832)", () => {
+    const lunch = (tableId: string) => ({
+      ...reservation("r", "CONFIRMED", tableId, "2026-11-24T17:00:00.000Z"),
+      endTime: "2026-11-24T18:15:00.000Z",
+    });
+    expect(phase(lunch("T1"))).toBe("done");
+    expect(phase(lunch("T1"), ["r"])).toBe("done");
+    expect(phase(lunch("T2"))).toBe("seated");
+  });
+
+  it("counts a party that has left as done before its booking is completed (#14683)", () => {
+    const left = {
+      ...reservation("r1", "CONFIRMED", "T1", "2026-11-24T18:00:00.000Z"),
+      hasLeft: true,
+    };
+    const { state } = buildLiveSnapshot(input({ reservations: [left] }));
+    expect(state.reservations[0]!.phase).toBe("done");
+  });
+
   it("maps COMPLETED, CANCELLED and NO_SHOW to done", () => {
     for (const status of ["COMPLETED", "CANCELLED", "NO_SHOW"] as const) {
       expect(phase(reservation("r", status, "T1", "2026-11-24T18:00:00.000Z"))).toBe("done");

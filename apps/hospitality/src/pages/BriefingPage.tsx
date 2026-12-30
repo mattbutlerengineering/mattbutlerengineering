@@ -21,11 +21,13 @@ import { useBriefing, type BriefingEntry } from "../hooks/useBriefing.js";
 import { useSSEEventFeed } from "../hooks/useSSESync.js";
 import { useStatusMessage } from "../hooks/useStatusMessage.js";
 import { useViewport } from "../hooks/useViewport.js";
+import { blocksPage } from "../lib/blocks-page.js";
 import { describeApiError } from "../lib/describe-api-error.js";
 import { formatWallHour, formatWallHourRange } from "../utils/format.js";
 import { ordinalVisitLabel, thisVisitNumber } from "../i18n/ordinal-visit.js";
 import { useVenueFormat } from "../hooks/useVenueFormat.js";
 import { minutesOfDayIn, venueDate } from "../utils/service-day.js";
+import { occasionText, seatingText } from "../utils/booking-wishes.js";
 import { specialRequestsText } from "../utils/reservation-display.js";
 import {
   dietaryRestrictionText,
@@ -35,6 +37,7 @@ import {
   segmentText,
 } from "../components/crm/guest-signals.js";
 import { ErrorRetryBanner } from "../components/ErrorRetryBanner.js";
+import { RefreshFailedBanner } from "../components/RefreshFailedBanner.js";
 import { LiveStatus } from "../components/LiveStatus.js";
 import { PageHeader } from "../components/PageHeader.js";
 import { PreServiceNudges } from "../components/PreServiceNudges.js";
@@ -126,19 +129,6 @@ function BriefingLoadingSkeleton() {
 
 /* ── Reservation card ────────────────────────────── */
 
-const OCCASIONS = ["birthday", "anniversary", "business", "date_night", "other"] as const;
-const SEATINGS = ["booth", "patio", "bar", "window", "quiet"] as const;
-
-function occasionText(t: TFunction, value: string): string {
-  const known = OCCASIONS.find((o) => o === value);
-  return known ? t(`reservations.occasion.${known}`) : value.replace(/_/g, " ");
-}
-
-function seatingText(t: TFunction, value: string): string {
-  const known = SEATINGS.find((o) => o === value);
-  return known ? t(`reservations.seating.${known}`) : value.replace(/_/g, " ");
-}
-
 function BriefingCard({ entry }: { entry: BriefingEntry }) {
   const fmt = useVenueFormat();
   const { t, i18n } = useTranslation();
@@ -146,6 +136,8 @@ function BriefingCard({ entry }: { entry: BriefingEntry }) {
   const profileNotesLabelId = useId();
   const { guest } = entry;
   const requests = specialRequestsText(entry.notes);
+  const occasion = occasionText(t, entry.occasion);
+  const seating = seatingText(t, entry.seatingPreference);
   const profileNotes = specialRequestsText(guest?.notes);
   const tableNames = entry.joinedTableNames ?? (entry.table ? [entry.table.name] : []);
   const visitNumber = thisVisitNumber(guest, entry.status);
@@ -166,9 +158,9 @@ function BriefingCard({ entry }: { entry: BriefingEntry }) {
               {name}
             </Badge>
           ))}
-          {entry.occasion && entry.occasion !== "none" && (
+          {occasion && (
             <Badge variant="accent" size="sm">
-              {occasionText(t, entry.occasion)}
+              {occasion}
             </Badge>
           )}
         </div>
@@ -189,9 +181,9 @@ function BriefingCard({ entry }: { entry: BriefingEntry }) {
               {ordinalVisitLabel(t, i18n.language, visitNumber)}
             </Text>
           )}
-          {entry.seatingPreference && entry.seatingPreference !== "no_preference" && (
+          {seating && (
             <Text variant="caption" color="secondary">
-              {t("briefing.prefers", { seating: seatingText(t, entry.seatingPreference) })}
+              {t("briefing.prefers", { seating })}
             </Text>
           )}
         </div>
@@ -236,11 +228,16 @@ function BriefingCard({ entry }: { entry: BriefingEntry }) {
           </Stack>
         )}
 
-        {guest?.staffNotes && guest.staffNotes.length > 0 && (
-          <Text variant="caption" color="secondary" className={styles.notes}>
-            {guest.staffNotes[0]?.text}
+        {guest?.staffNotes?.map((note) => (
+          <Text
+            key={`${note.createdAt}:${note.text}`}
+            variant="caption"
+            color="secondary"
+            className={styles.notes}
+          >
+            {note.text}
           </Text>
-        )}
+        ))}
       </div>
     </Card>
   );
@@ -279,7 +276,7 @@ export function BriefingPage() {
     enabled: Boolean(selectedVenueId),
   });
 
-  const errorDescription = queryError ? describeApiError(queryError) : null;
+  const errorDescription = blocksPage(queryError, entries) ? describeApiError(queryError) : null;
   const dateLabel = fmt.formatServiceDate(selectedDate);
 
   const handleRetry = useCallback(async () => {
@@ -337,9 +334,16 @@ export function BriefingPage() {
         </div>
       )}
 
+      {queryError && !errorDescription && (
+        <div className={styles.banner}>
+          <RefreshFailedBanner error={queryError} data={entries} onRetry={handleRetry} />
+        </div>
+      )}
+
       {showLoading && <BriefingLoadingSkeleton />}
 
-      {loaded && displayEntries.length === 0 && (
+      {/* Bookings may have come in since: only a refresh that worked can say there are none. */}
+      {loaded && !queryError && displayEntries.length === 0 && (
         <EmptyState
           variant="flat"
           heading={t("briefing.empty.heading", { date: dateLabel })}
@@ -352,9 +356,13 @@ export function BriefingPage() {
         />
       )}
 
-      {loaded && displayEntries.length > 0 && filtered.length === 0 && timeSlot !== "all" && (
-        <EmptyState size="sm" variant="flat" heading={t(`briefing.noSeatings.${timeSlot}`)} />
-      )}
+      {loaded &&
+        !queryError &&
+        displayEntries.length > 0 &&
+        filtered.length === 0 &&
+        timeSlot !== "all" && (
+          <EmptyState size="sm" variant="flat" heading={t(`briefing.noSeatings.${timeSlot}`)} />
+        )}
 
       {loaded && filtered.length > 0 && (
         <div className={styles.cards}>

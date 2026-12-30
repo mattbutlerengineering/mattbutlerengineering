@@ -22,8 +22,10 @@ import {
 } from "../../hooks/useAccessTokens.js";
 import { useDelayedLoading } from "../../hooks/useDelayedLoading.js";
 import { useVenueFormat } from "../../hooks/useVenueFormat.js";
+import { blocksPage } from "../../lib/blocks-page.js";
 import { describeApiError } from "../../lib/describe-api-error.js";
 import { ErrorRetryBanner } from "../ErrorRetryBanner.js";
+import { RefreshFailedBanner } from "../RefreshFailedBanner.js";
 import { hasExpired } from "../../lib/has-expired.js";
 import styles from "./AccessTokensCard.module.css";
 
@@ -226,7 +228,7 @@ export function AccessTokensCard() {
         <Skeleton variant="text" width="100%" height={64} />
       </SkeletonGroup>
     ) : null;
-  } else if (error || !tokens) {
+  } else if (blocksPage(error, tokens) || !tokens) {
     const failure = describeApiError(error);
     list = (
       <ErrorRetryBanner
@@ -300,6 +302,7 @@ export function AccessTokensCard() {
           </form>
         )}
         <Divider spacing="compact" />
+        <RefreshFailedBanner error={error} data={tokens} onRetry={() => void refetch()} />
         {list}
       </Stack>
       <ConfirmDialog

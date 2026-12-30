@@ -15,7 +15,10 @@ vi.mock("./venue.js", () => ({
   },
 }));
 
+vi.mock("./party-has-left.js", () => ({ partyHasLeft: vi.fn() }));
+
 import { reservationService } from "./reservation.js";
+import { partyHasLeft } from "./party-has-left.js";
 import {
   DepositConcurrentUpdateError,
   DepositRefundLegIncompleteError,
@@ -134,6 +137,16 @@ describe("recordNoShow", () => {
     if (result.success) {
       expect(result.reservation.status).toBe("NO_SHOW");
     }
+  });
+
+  it("refuses a party that sat down and has left, and keeps its deposit (#14683)", async () => {
+    vi.mocked(partyHasLeft).mockResolvedValueOnce(true);
+
+    const result = await recordNoShow(makeReservation(), makeLogger(), deposits);
+
+    expect(result).toMatchObject({ success: false, status: 409, code: "party-already-left" });
+    expect(depositService.forfeit).not.toHaveBeenCalled();
+    expect(reservationService.update).not.toHaveBeenCalled();
   });
 
   it("records NO_SHOW with no deposit — counter/risk path still runs, no forfeiture attempted", async () => {
@@ -520,6 +533,23 @@ describe("recordNoShow", () => {
     expect(logger.error).toHaveBeenCalled();
   });
 
+  it("asks to retry when the deposit's refund is already being sent (#15153)", async () => {
+    vi.mocked(depositService.getByReservationId).mockResolvedValueOnce({
+      ...heldDeposit,
+      status: "partial_refunded",
+      feeAmountCents: 6000,
+      refundAmountCents: 4000,
+    } as never);
+    vi.mocked(depositService.refundPartial).mockRejectedValueOnce(
+      new DepositConcurrentUpdateError("dep_1", "sendOwedRefund")
+    );
+
+    const result = await recordNoShow(makeReservation(), makeLogger(), deposits);
+
+    expect(result).toMatchObject({ success: false, status: 409 });
+    expect(reservationService.update).not.toHaveBeenCalled();
+  });
+
   it("captures only the disclosed noShowFeePercent and refunds the remainder (integer cents)", async () => {
     // The guest was disclosed a noShowFeePercent% fee (formatCancellationTerms),
     // but forfeit() captures the FULL deposit — a disclosure/charge mismatch.
@@ -628,7 +658,7 @@ describe("recordNoShow", () => {
 
     expect(result.success).toBe(false);
     if (!result.success) {
-      expect(result.status).toBe(409);
+      expect(result).toMatchObject({ status: 409, code: "booking-changed" });
     }
   });
 
@@ -971,6 +1001,12 @@ describe("recordNoShow", () => {
       ...heldDeposit,
       status: "forfeited",
       forfeitOrigin: null,
+      upgradeFeeCents: null,
+      upgradeFeeChargedCents: null,
+      upgradeFeeCheckedAt: null,
+      refundOwedCents: null,
+      refundSettledCents: null,
+      refundRetriedAt: null,
     } as never);
     vi.mocked(depositService.verifyCaptureCompleted).mockResolvedValueOnce("rolled-back-to-held");
     vi.mocked(depositService.getById).mockResolvedValueOnce({
@@ -1029,7 +1065,7 @@ describe("recordNoShow", () => {
 
     expect(result.success).toBe(false);
     if (!result.success) {
-      expect(result.status).toBe(409);
+      expect(result).toMatchObject({ status: 409, code: "payment-settling" });
       expect(result.detail).toMatch(/settl|retry/i);
     }
     expect(reservationService.update).not.toHaveBeenCalled();

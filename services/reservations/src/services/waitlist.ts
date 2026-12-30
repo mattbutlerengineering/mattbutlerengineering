@@ -3,14 +3,15 @@ import { calculatePosition, estimateWaitMinutes, recalculatePositions } from "./
 import { Prisma } from "../generated/prisma/index.js";
 import type { WaitlistStatus } from "../generated/prisma/index.js";
 import { inVenueTransaction } from "./in-venue-transaction.js";
-import { departuresOf } from "./departed-parties.js";
+import { sittingsOf, mayHaveLeft } from "./departed-parties.js";
 import { bookableTableWhere } from "./bookable-tables.js";
 import { currentServiceDateV2 } from "@mbe/availability";
 import { loadHours, serviceDayStart } from "./current-service-day.js";
 import { isWaitlistPaused } from "./availability-notices.js";
-import { pausedTableIds } from "./paused-tables.js";
+import { pausedTableIds, runningTurnRules } from "./paused-tables.js";
 import {
   estimateWaitlistQueue,
+  OVERSTAY_LOOKBACK_MS,
   type EstimateHold,
   type EstimateReservation,
   type EstimateTable,
@@ -83,6 +84,7 @@ interface EstimatorSnapshot {
   /** Tables staff paused: kept in `tables`, but no party is counted on to sit there. */
   blockedTableIds: ReadonlySet<string>;
   settings: VenueSettings | null | undefined;
+  durationRules: Awaited<ReturnType<typeof runningTurnRules>>;
 }
 
 /**
@@ -92,31 +94,34 @@ interface EstimatorSnapshot {
  */
 async function loadEstimatorSnapshot(venueId: string, now: Date): Promise<EstimatorSnapshot> {
   const lookahead = new Date(now.getTime() + LOOKAHEAD_MS);
-  const [venue, tables, rawReservations, rawHolds, blockedTableIds] = await Promise.all([
-    prisma.venue.findUnique({ where: { id: venueId }, select: { settings: true } }),
-    prisma.table.findMany({ where: bookableTableWhere(venueId) }),
-    prisma.reservation.findMany({
-      where: {
-        venueId,
-        status: { in: ["PENDING", "CONFIRMED"] },
-        endTime: { gt: now },
-        startTime: { lt: lookahead },
-      },
-      include: { combination: { select: { members: { select: { tableId: true } } } } },
-    }),
-    typeof prisma.reservationHold?.findMany === "function"
-      ? prisma.reservationHold.findMany({
-          where: {
-            venueId,
-            expiresAt: { gt: now },
-            endTime: { gt: now },
-            startTime: { lt: lookahead },
-          },
-          include: { combination: { select: { members: { select: { tableId: true } } } } },
-        })
-      : Promise.resolve([]),
-    pausedTableIds(venueId, now),
-  ]);
+  const [venue, tables, rawReservations, rawHolds, blockedTableIds, durationRules] =
+    await Promise.all([
+      prisma.venue.findUnique({ where: { id: venueId }, select: { settings: true } }),
+      prisma.table.findMany({ where: bookableTableWhere(venueId) }),
+      prisma.reservation.findMany({
+        where: {
+          venueId,
+          status: { in: ["PENDING", "CONFIRMED"] },
+          // Ended ones too: their party may still be at the table (#15192).
+          endTime: { gt: new Date(now.getTime() - OVERSTAY_LOOKBACK_MS) },
+          startTime: { lt: lookahead },
+        },
+        include: { combination: { select: { members: { select: { tableId: true } } } } },
+      }),
+      typeof prisma.reservationHold?.findMany === "function"
+        ? prisma.reservationHold.findMany({
+            where: {
+              venueId,
+              expiresAt: { gt: now },
+              endTime: { gt: now },
+              startTime: { lt: lookahead },
+            },
+            include: { combination: { select: { members: { select: { tableId: true } } } } },
+          })
+        : Promise.resolve([]),
+      pausedTableIds(venueId, now),
+      runningTurnRules(venueId, now),
+    ]);
 
   const reservations: EstimateReservation[] = rawReservations.map((r) => {
     const memberIds = (
@@ -148,9 +153,10 @@ async function loadEstimatorSnapshot(venueId: string, now: Date): Promise<Estima
   return {
     now,
     tables,
-    reservations: await withoutDepartedParties(venueId, now, tables, reservations),
+    reservations: await stillAtTables(venueId, now, tables, reservations),
     holds,
     blockedTableIds,
+    durationRules,
     settings: venue?.settings as VenueSettings | null | undefined,
   };
 }
@@ -170,26 +176,36 @@ export interface ImprovedPosition {
 /** Called after a queue shuffle with the parties that moved up (never with an empty list). */
 export type OnPositionsImproved = (changes: ImprovedPosition[]) => void;
 
-/** The bookings, less the tables whose party sat down and has gone (#14359). */
-async function withoutDepartedParties(
+/**
+ * The bookings, less the tables whose party sat down and has gone (#14359). One past its end holds
+ * only the tables its party is surely still sitting at (#15192).
+ */
+async function stillAtTables(
   venueId: string,
   now: Date,
   tables: readonly { id: string; status: string }[],
   reservations: EstimateReservation[]
 ): Promise<EstimateReservation[]> {
-  const departures = await departuresOf(prisma, venueId, now, reservations, tables);
+  const started = reservations.filter((r) => mayHaveLeft(r, now));
+  const sittings = await sittingsOf(prisma, venueId, now, started, tables);
   return reservations.flatMap((r) => {
-    const departure = departures.get(r);
-    if (!departure) return [r];
-    const { kept } = departure;
+    const { departure, seated = [] } = sittings.get(r) ?? {};
+    const kept = r.endTime <= now ? seated : departure?.kept;
+    if (!kept) return [r];
     return kept[0] ? [{ ...r, tableId: kept[0], occupiedTableIds: kept }] : [];
   });
 }
 
+/** A called party keeps its old position, so it can share one with a waiting party (#15150). */
+const LINE_ORDER = [
+  { position: "asc" },
+  { createdAt: "asc" },
+] satisfies Prisma.WaitlistEntryOrderByWithRelationInput[];
+
 /** Everyone the wait estimate counts: the parties waiting, and those called to a table. */
 const queueQuery = (inLine: Awaited<ReturnType<typeof tonight>>) => ({
   where: { ...inLine, status: { in: ["waiting" as const, "notified" as const] } },
-  orderBy: { position: "asc" as const },
+  orderBy: LINE_ORDER,
   select: { id: true, partySize: true, status: true },
 });
 
@@ -384,7 +400,7 @@ export const waitlistService = {
   async listWaiting(venueId: string): Promise<WaitlistEntryData[]> {
     return prisma.waitlistEntry.findMany({
       where: { ...(await tonight(venueId)), status: "waiting" },
-      orderBy: { position: "asc" },
+      orderBy: LINE_ORDER,
     });
   },
 
@@ -397,7 +413,7 @@ export const waitlistService = {
   async listSeatableNow(venueId: string): Promise<WaitlistEntryData[]> {
     const inLine = await prisma.waitlistEntry.findMany({
       where: { ...(await tonight(venueId)), status: { in: ["waiting", "notified"] } },
-      orderBy: { position: "asc" },
+      orderBy: LINE_ORDER,
     });
     const waiting = inLine.filter((entry) => entry.status === "waiting");
     if (waiting.length === 0) return waiting;
@@ -460,7 +476,7 @@ export const waitlistService = {
   async listActive(venueId: string): Promise<WaitlistEntryData[]> {
     return prisma.waitlistEntry.findMany({
       where: { ...(await tonight(venueId)), status: { in: ["waiting", "notified"] } },
-      orderBy: { position: "asc" },
+      orderBy: LINE_ORDER,
     });
   },
 

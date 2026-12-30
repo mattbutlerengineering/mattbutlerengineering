@@ -1,7 +1,11 @@
 import type { FastifyReply } from "fastify";
 import { AppError, createProblemDetails, titleForStatus, type ProblemDetails } from "@mbe/types";
 import { gateProblem } from "../services/assert-bookable.js";
-import { refusalDetail, type BookingRefusal } from "../services/booking-refusal.js";
+import {
+  refusalDetail,
+  type BookingRefusal,
+  type StaffRefusalCode,
+} from "../services/booking-refusal.js";
 
 /**
  * The one place a booking-write refusal becomes an HTTP answer. `STAFF` is the
@@ -48,12 +52,52 @@ const PUBLIC_CONFIRM: Partial<Record<Kind, Answer>> = {
 
 export const PUBLIC_CONFIRM_VIEW: RefusalView = (kind) => PUBLIC_CONFIRM[kind] ?? STAFF[kind];
 
+function staffCode(refusal: BookingRefusal): StaffRefusalCode | undefined {
+  if (refusal.kind === "party_does_not_fit") return "party-does-not-fit";
+  return refusal.kind === "unavailable" ? refusal.code : undefined;
+}
+
+/** The answer to a cancel or no-show that did not go through, as staff see it. */
+export function staffFailureProblem(failure: {
+  status: number;
+  title: string;
+  detail: string;
+  code?: StaffRefusalCode;
+}): ProblemDetails {
+  const { status, title, detail, code } = failure;
+  return createProblemDetails(
+    status,
+    title,
+    detail,
+    undefined,
+    undefined,
+    code ? { code } : undefined
+  );
+}
+
+/** The 409 for a status change the booking can no longer make: a colleague got there first. */
+export function transitionProblem(message: string): ProblemDetails {
+  return staffFailureProblem({
+    status: 409,
+    title: "Conflict",
+    detail: message,
+    code: "booking-changed",
+  });
+}
+
 function bookingProblem(refusal: BookingRefusal, view: RefusalView): ProblemDetails {
   if (refusal.kind === "gate_rejected") return gateProblem(refusal.rejection);
   const [status, title] = view(refusal.kind);
   const type =
     refusal.kind === "waitlist_party_not_waiting" ? WAITLIST_ENTRY_NOT_WAITING_TYPE : undefined;
-  return createProblemDetails(status, title, refusalDetail(refusal), type);
+  // The only public confirm refusal of its status the guest can do nothing about in the form.
+  const publicCode =
+    view === PUBLIC_CONFIRM_VIEW && refusal.kind === "member_cap_reached"
+      ? PUBLIC_BOOKING_CODE.member_cap_reached
+      : undefined;
+  const code = view === STAFF_VIEW ? staffCode(refusal) : publicCode;
+  const extensions = code ? { code } : undefined;
+  return createProblemDetails(status, title, refusalDetail(refusal), type, undefined, extensions);
 }
 
 export function sendBookingRefusal(

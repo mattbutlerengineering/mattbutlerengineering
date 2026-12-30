@@ -208,6 +208,25 @@ function formatSlotLabel(
   return `${time.slice(0, 16)} · ${partySize}`;
 }
 
+/** Chips for two dates can share a time, so each one then names its day. */
+function withDayLabels(
+  chips: PublicGuestBotSlotChip[],
+  locale: string | undefined
+): PublicGuestBotSlotChip[] {
+  if (new Set(chips.map((chip) => chip.date)).size < 2) return chips;
+  const options = { timeZone: "UTC", weekday: "short", month: "short", day: "numeric" } as const;
+  let format: Intl.DateTimeFormat;
+  try {
+    format = new Intl.DateTimeFormat(locale ?? "en-US", options);
+  } catch {
+    format = new Intl.DateTimeFormat("en-US", options);
+  }
+  return chips.map((chip) => ({
+    ...chip,
+    label: `${format.format(new Date(`${chip.date}T00:00:00Z`))} · ${chip.label}`,
+  }));
+}
+
 function unwrapData<T>(payload: unknown): T | null {
   if (payload && typeof payload === "object" && "data" in payload) {
     return (payload as { data: T }).data;
@@ -789,7 +808,7 @@ export const publicGuestBotRoutes: FastifyPluginAsync<PublicGuestBotDeps> = asyn
 
       const response: PublicGuestBotResponse = {
         reply: replyText,
-        slotChips,
+        slotChips: withDayLabels(slotChips, parsed.data.locale),
         citations,
         allergenDisclaimer,
       };

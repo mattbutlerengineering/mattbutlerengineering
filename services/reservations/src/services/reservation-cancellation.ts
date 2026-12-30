@@ -1,6 +1,7 @@
 import type { FastifyBaseLogger } from "fastify";
 import type { Reservation } from "@mbe/types";
 import type { Deposit } from "../generated/prisma/index.js";
+import type { StaffRefusalCode } from "./booking-refusal.js";
 import { reservationService } from "./reservation.js";
 import { SYSTEM_ACTOR, type ReservationEventActor } from "./reservation-events.js";
 import { cancelEventTable } from "./event-table-cancellation.js";
@@ -56,7 +57,8 @@ export type CancelReservationResult =
       /** One table of a Big Table event was cancelled and the event goes on (#14343). */
       eventContinues?: true;
     }
-  | { success: false; status: 409 | 500; title: string; detail: string };
+  | { success: false; status: 409; code: StaffRefusalCode; title: string; detail: string }
+  | { success: false; status: 500; title: string; detail: string };
 
 const DEPOSIT_FAILURE_RESULT: CancelReservationResult = {
   success: false,
@@ -143,6 +145,7 @@ const DEPOSIT_REFUND_LEG_INCOMPLETE_RESULT: CancelReservationResult = {
 const DEPOSIT_CONCURRENT_RETRY_RESULT: CancelReservationResult = {
   success: false,
   status: 409,
+  code: "booking-busy",
   title: "Conflict",
   detail: "Another request is already processing this cancellation. Please retry.",
 };
@@ -160,6 +163,7 @@ const DEPOSIT_CONCURRENT_RETRY_RESULT: CancelReservationResult = {
 const DEPOSIT_CAPTURE_IN_FLIGHT_RESULT: CancelReservationResult = {
   success: false,
   status: 409,
+  code: "payment-settling",
   title: "Conflict",
   detail:
     "A previous deposit capture attempt may still be settling with Stripe. Please retry in a few minutes.",
@@ -440,6 +444,13 @@ async function resolveDeposit(
         );
         return { ok: true, resolved: null };
       }
+      if (err instanceof DepositConcurrentUpdateError) {
+        logger.warn(
+          { err, reservationId: reservation.id, depositId: deposit.id },
+          "The deposit's refund is already being sent; cancellation can be retried"
+        );
+        return { ok: false, failure: DEPOSIT_CONCURRENT_RETRY_RESULT };
+      }
       logger.error(
         { err, reservationId: reservation.id, depositId: deposit.id },
         "Failed to replay partial refund on cancellation retry; aborting cancel"
@@ -604,7 +615,13 @@ export async function cancelReservationWithDeposit(
     transitionReservation(reservation.status, "CANCELLED");
   } catch (err) {
     if (err instanceof ReservationTransitionError) {
-      return { success: false, status: 409, title: "Conflict", detail: err.message };
+      return {
+        success: false,
+        status: 409,
+        code: "booking-changed",
+        title: "Conflict",
+        detail: err.message,
+      };
     }
     throw err;
   }
@@ -618,6 +635,7 @@ export async function cancelReservationWithDeposit(
     return {
       success: false,
       status: 409,
+      code: "booking-changed",
       title: "Conflict",
       detail: "Reservation was already cancelled by a concurrent request",
     };
@@ -653,7 +671,13 @@ export async function cancelReservationWithDeposit(
       // ghost state: preserve the harmless 409 for an invalid transition and
       // rethrow anything else (a genuine infra failure, exactly as before).
       if (err instanceof ReservationTransitionError) {
-        return { success: false, status: 409, title: "Conflict", detail: err.message };
+        return {
+          success: false,
+          status: 409,
+          code: "booking-changed",
+          title: "Conflict",
+          detail: err.message,
+        };
       }
       throw err;
     }
@@ -662,6 +686,7 @@ export async function cancelReservationWithDeposit(
       return {
         success: false,
         status: 409,
+        code: "booking-changed",
         title: "Conflict",
         detail: "Reservation was already cancelled by a concurrent request",
       };
@@ -688,6 +713,7 @@ export async function cancelReservationWithDeposit(
         return {
           success: false,
           status: 409,
+          code: "booking-changed",
           title: "Conflict",
           detail: "Reservation was already cancelled by a concurrent request",
         };
@@ -710,6 +736,7 @@ export async function cancelReservationWithDeposit(
     return {
       success: false,
       status: 409,
+      code: "booking-changed",
       title: "Conflict",
       detail: "Reservation was already cancelled by a concurrent request",
     };

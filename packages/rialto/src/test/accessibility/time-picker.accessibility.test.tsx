@@ -31,4 +31,24 @@ describe("Accessibility — TimePicker states", () => {
     await waitFor(() => expect(document.activeElement).toHaveAttribute("data-time", "09:00"));
     expect(await check()).toHaveNoViolations();
   });
+
+  it("Tab from the open list closes it and leaves the field", async () => {
+    render(
+      <main>
+        <TimePicker label="Time" value="09:00" onChange={noop} locale="en-US" step={60} />
+        <button type="button">After</button>
+      </main>
+    );
+    await user.tab();
+    await user.keyboard("{ArrowDown}");
+    await waitFor(() => expect(document.activeElement).toHaveAttribute("data-time", "09:00"));
+    await user.keyboard("{ArrowDown}");
+    await waitFor(() => expect(document.activeElement).toHaveAttribute("data-time", "10:00"));
+
+    await user.tab();
+
+    await waitFor(() => expect(screen.queryByRole("listbox")).not.toBeInTheDocument());
+    expect(screen.getByRole("button", { name: "After" })).toHaveFocus();
+    expect(await check()).toHaveNoViolations();
+  });
 });

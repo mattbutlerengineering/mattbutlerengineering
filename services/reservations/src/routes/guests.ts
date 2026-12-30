@@ -14,6 +14,7 @@ import {
   cooldownDetail,
   defaultWinBackDeps,
   sendWinBack,
+  wentOut,
   type WinBackResult,
 } from "../services/win-back.js";
 import { guestHasUpcomingBooking, winBackStatusFor } from "../services/win-back-store.js";
@@ -22,6 +23,14 @@ import { listMembers, revokeMember } from "../services/guest-membership.js";
 import { inviteRegular, toGuestMember } from "../services/member-invite.js";
 import { streamGuestCsv } from "../services/guest-export.js";
 import { venueScoped } from "./venue-scope.js";
+import { staffFailureProblem } from "./booking-refusal.js";
+
+const CONTACT_REQUIRED = staffFailureProblem({
+  status: 400,
+  title: "Bad Request",
+  detail: GUEST_CONTACT_REQUIRED_MESSAGE,
+  code: "guest-contact-required",
+});
 
 /** Writes one chunk and waits for `drain` when the client is slower than the database. */
 function writeWithBackpressure(stream: PassThrough, chunk: string): Promise<void> {
@@ -53,25 +62,30 @@ function winBackProblem(
   result: WinBackResult,
   guestName: string,
   timeZone: string
-): { status: 409 | 424; title: string; detail: string } | null {
+): { status: 409 | 424; title: string; detail: string; extension: Record<string, unknown> } | null {
   switch (result.status) {
     case "cooldown":
       return {
         status: 409,
         title: "Conflict",
         detail: cooldownDetail(guestName, result, timeZone),
+        extension: {
+          code: wentOut(result) ? "win-back-sent-recently" : "win-back-tried-recently",
+        },
       };
     case "failed":
       return {
         status: 424,
         title: "Failed Dependency",
         detail: `The provider rejected the win-back message to ${guestName}. Nothing was sent. You can try again.`,
+        extension: { code: "win-back-rejected" },
       };
     case "unavailable":
       return {
         status: 424,
         title: "Failed Dependency",
         detail: `Email sending isn't set up here, so the win-back message to ${guestName} was not sent. Nothing was sent.`,
+        extension: { code: "win-back-unavailable" },
       };
     default:
       return null;
@@ -246,16 +260,15 @@ export const guestRoutes: FastifyPluginAsync = async (fastify) => {
     preValidation: requireAuth,
     handler: venueScoped({ venue: "body" }, async (request, reply) => {
       if (!hasGuestContact(request.body)) {
-        return reply
-          .code(400)
-          .send(createProblemDetails(400, "Bad Request", GUEST_CONTACT_REQUIRED_MESSAGE));
+        return reply.code(400).send(CONTACT_REQUIRED);
       }
       const input = request.body;
-      const duplicate = createProblemDetails(
-        400,
-        "Bad Request",
-        "A guest with this email or phone already exists at this venue"
-      );
+      const duplicate = staffFailureProblem({
+        status: 400,
+        title: "Bad Request",
+        detail: "A guest with this email or phone already exists at this venue",
+        code: "guest-exists",
+      });
       // The unique key misses a phone stored in an old format (#14563).
       if (input.phone && (await guestService.findByPhone(input.venueId, input.phone))) {
         return reply.code(400).send(duplicate);
@@ -286,9 +299,7 @@ export const guestRoutes: FastifyPluginAsync = async (fastify) => {
     handler: venueScoped({ venue: "body" }, async (request, reply, { venueId }) => {
       const { email, phone, name, notes, dietaryRestrictions } = request.body;
       if (!hasGuestContact({ email, phone })) {
-        return reply
-          .code(400)
-          .send(createProblemDetails(400, "Bad Request", GUEST_CONTACT_REQUIRED_MESSAGE));
+        return reply.code(400).send(CONTACT_REQUIRED);
       }
       const guest = await guestService.findOrCreate(venueId, {
         email,
@@ -318,11 +329,13 @@ export const guestRoutes: FastifyPluginAsync = async (fastify) => {
       async (request, reply, { venueId }) => {
         const { id } = request.params;
         const data = request.body;
-        const taken = createProblemDetails(
-          400,
-          "Bad Request",
-          "Another guest at this venue already has this email or phone. Check it, or open that guest's profile instead."
-        );
+        const taken = staffFailureProblem({
+          status: 400,
+          title: "Bad Request",
+          detail:
+            "Another guest at this venue already has this email or phone. Check it, or open that guest's profile instead.",
+          code: "guest-exists",
+        });
         // The unique key misses a phone stored in an old format (#14563).
         const holder = data.phone ? await guestService.findByPhone(venueId, data.phone) : null;
         if (holder && holder.id !== id) return reply.code(400).send(taken);
@@ -335,10 +348,9 @@ export const guestRoutes: FastifyPluginAsync = async (fastify) => {
             return reply.code(400).send(taken);
           throw error;
         }
+        if (result.kind === "email_taken") return reply.code(400).send(taken);
         if (result.kind === "no_contact") {
-          return reply
-            .code(400)
-            .send(createProblemDetails(400, "Bad Request", GUEST_CONTACT_REQUIRED_MESSAGE));
+          return reply.code(400).send(CONTACT_REQUIRED);
         }
         if (!result.guest) {
           return reply.code(404).send(createProblemDetails(404, "Not Found", GUEST_NOT_FOUND));
@@ -463,7 +475,16 @@ export const guestRoutes: FastifyPluginAsync = async (fastify) => {
         if (problem) {
           return reply
             .code(problem.status)
-            .send(createProblemDetails(problem.status, problem.title, problem.detail));
+            .send(
+              createProblemDetails(
+                problem.status,
+                problem.title,
+                problem.detail,
+                undefined,
+                undefined,
+                problem.extension
+              )
+            );
         }
         return { data: { sent: result.status === "sent" } };
       }

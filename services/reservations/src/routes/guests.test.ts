@@ -445,6 +445,7 @@ describe("Guest Routes", () => {
 
       expect(response.statusCode).toBe(400);
       expect(JSON.parse(response.body).detail).toContain("already exists");
+      expect(response.json().code).toBe("guest-exists");
       expect(guestService.create).not.toHaveBeenCalled();
     });
 
@@ -645,6 +646,24 @@ describe("Guest Routes", () => {
       expect(response.statusCode).toBe(200);
     });
 
+    it("refuses an email another guest has (#14998)", async () => {
+      vi.mocked(jwtVerify).mockResolvedValueOnce({
+        payload: mockJWTPayload,
+        protectedHeader: { alg: "RS256" },
+      } as never);
+      vi.mocked(guestService.updateContactGuarded).mockResolvedValueOnce({ kind: "email_taken" });
+      const response = await app.inject({
+        method: "PATCH",
+        url: "/api/v1/guests/guest-123",
+        headers: { "x-auth-bypass": "true" },
+        payload: { email: "Ana@Example.com" },
+      });
+
+      expect(response.statusCode).toBe(400);
+      expect(JSON.parse(response.body).detail).toContain("already has this email");
+      expect(response.json().code).toBe("guest-exists");
+    });
+
     it("returns 404 when updating nonexistent guest", async () => {
       vi.mocked(jwtVerify).mockResolvedValueOnce({
         payload: mockJWTPayload,
@@ -687,6 +706,7 @@ describe("Guest Routes", () => {
       expect(response.statusCode).toBe(400);
       const body = JSON.parse(response.body);
       expect(body.detail).toContain("email or phone");
+      expect(body.code).toBe("guest-contact-required");
       expect(guestService.update).not.toHaveBeenCalled();
     });
 

@@ -8,15 +8,16 @@ import {
   RialtoProvider,
   ErrorBoundary,
   ToastProvider,
-  unregisterStaleServiceWorkers,
   useTheme,
 } from "@mattbutlerengineering/rialto";
 
+import { unregisterStaleServiceWorkers } from "@mattbutlerengineering/rialto";
+import { registerServiceWorker } from "./utils/register-service-worker";
 import { initSentry, handleErrorBoundary } from "@mbe/sentry/react";
 import { QueryProvider } from "./providers/QueryProvider.js";
 import { App } from "./App";
+import { installHistoryScrollRestoration } from "./history-scroll-restoration.js";
 import { installPreloadErrorReload } from "./utils/preload-reload";
-import { registerServiceWorker } from "./utils/register-service-worker";
 
 initSentry({
   appName: "marketing",
@@ -24,10 +25,7 @@ initSentry({
   environment: import.meta.env.MODE,
 });
 
-// Unregister stale service workers (e.g. from previous misconfigured builds)
-unregisterStaleServiceWorkers();
 installPreloadErrorReload();
-void registerServiceWorker();
 
 /* ── Root component ───────────────────────────── */
 function ThemedApp() {
@@ -53,8 +51,24 @@ function Root() {
   );
 }
 
-createRoot(document.getElementById("root")!).render(
-  <StrictMode>
-    <Root />
-  </StrictMode>
-);
+export function mountApp(element: HTMLElement): () => void {
+  const stopHistoryScroll = installHistoryScrollRestoration();
+  const root = createRoot(element);
+  root.render(
+    <StrictMode>
+      <Root />
+    </StrictMode>
+  );
+  return () => {
+    stopHistoryScroll();
+    root.unmount();
+  };
+}
+
+// Inside the shell (ADR-084) the shell calls `mountApp`; a standalone page mounts itself.
+if (!window.__mbeHost) {
+  // Unregister stale service workers (e.g. from previous misconfigured builds)
+  unregisterStaleServiceWorkers();
+  void registerServiceWorker();
+  mountApp(document.getElementById("root")!);
+}

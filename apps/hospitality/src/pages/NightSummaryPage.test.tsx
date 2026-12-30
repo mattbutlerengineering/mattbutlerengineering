@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { act, render, screen, waitFor, fireEvent } from "@testing-library/react";
+import { act, render, screen, waitFor, fireEvent, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
@@ -117,9 +117,28 @@ describe("NightSummaryPage", () => {
 
     const rating = await screen.findByRole("group", { name: "Average guest rating" });
     expect(rating).toHaveTextContent("3.5");
-    expect(screen.getByRole("group", { name: "Open recovery cases" })).toHaveTextContent("1");
+    expect(await screen.findByRole("group", { name: "Open recovery cases" })).toHaveTextContent(
+      "1"
+    );
     expect(screen.queryByText("Private comment")).not.toBeInTheDocument();
     expect(recoveryApi.list).toHaveBeenCalledWith("v1");
+  });
+
+  it("shows the rating, and says so, when the recovery cases can't be read (#14829)", async () => {
+    recoveryApi.list.mockRejectedValueOnce(new Error("down"));
+    api.getEndOfServiceSummary.mockResolvedValue(summary({ averageRating: 3.5 }));
+    renderPage();
+
+    const rating = await screen.findByRole("group", { name: "Average guest rating" });
+    expect(rating).toHaveTextContent("3.5");
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("Couldn't load recovery cases.");
+    expect(screen.queryByRole("group", { name: "Open recovery cases" })).toBeNull();
+
+    fireEvent.click(within(alert).getByRole("button", { name: "Retry" }));
+    expect(await screen.findByRole("group", { name: "Open recovery cases" })).toHaveTextContent(
+      "0"
+    );
   });
 
   it("shows a dash for the rating when no guest rated the night", async () => {
@@ -127,7 +146,9 @@ describe("NightSummaryPage", () => {
 
     const rating = await screen.findByRole("group", { name: "Average guest rating" });
     expect(rating).toHaveTextContent("—");
-    expect(screen.getByRole("group", { name: "Open recovery cases" })).toHaveTextContent("0");
+    expect(await screen.findByRole("group", { name: "Open recovery cases" })).toHaveTextContent(
+      "0"
+    );
   });
 
   it("shows covers, table turns and no-shows for the service date", async () => {

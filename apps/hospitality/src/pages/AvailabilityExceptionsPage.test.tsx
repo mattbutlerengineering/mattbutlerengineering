@@ -10,12 +10,16 @@ const previewImpact = vi.fn();
 const createClosure = vi.fn();
 const reopenClosure = vi.fn();
 const retryRefunds = vi.fn();
+const saving = vi.hoisted(() => ({ now: false, previewing: false, reopening: false }));
 
 vi.mock("../hooks/useAvailabilityV2.js", () => ({
   useAvailabilityConfigV2: () => useConfigV2(),
-  usePreviewClosureImpactV2: () => ({ mutateAsync: previewImpact, isPending: false }),
-  useCreateClosureV2: () => ({ mutateAsync: createClosure, isPending: false }),
-  useReopenClosureV2: () => ({ mutateAsync: reopenClosure, isPending: false }),
+  usePreviewClosureImpactV2: () => ({
+    mutateAsync: previewImpact,
+    isPending: saving.previewing,
+  }),
+  useCreateClosureV2: () => ({ mutateAsync: createClosure, isPending: saving.now }),
+  useReopenClosureV2: () => ({ mutateAsync: reopenClosure, isPending: saving.reopening }),
 }));
 
 const useClosureSummariesMock = vi.fn();
@@ -117,11 +121,11 @@ const BASE_V2: AvailabilityConfigV2State = {
   },
 };
 
-function renderPage() {
+function renderPage(address = "/availability/exceptions") {
   return render(
     <RialtoProvider>
       <ToastProvider>
-        <MemoryRouter initialEntries={["/availability/exceptions"]}>
+        <MemoryRouter initialEntries={[address]}>
           <AvailabilityExceptionsPage />
         </MemoryRouter>
       </ToastProvider>
@@ -134,6 +138,9 @@ describe("AvailabilityExceptionsPage", () => {
     Element.prototype.scrollIntoView = vi.fn();
   });
   beforeEach(() => {
+    saving.now = false;
+    saving.previewing = false;
+    saving.reopening = false;
     useConfigV2.mockReturnValue({ data: BASE_V2, isLoading: false, error: null, refetch: vi.fn() });
     useClosureSummariesMock.mockReturnValue({ data: [], isLoading: false, error: null });
     useAvailabilityScopeMock.mockReturnValue({
@@ -164,6 +171,18 @@ describe("AvailabilityExceptionsPage", () => {
     retryRefunds.mockReset().mockResolvedValue({ enqueued: 0 });
   });
 
+  // A save first asks which bookings it affects, then saves.
+  it.each(["previewing", "now"] as const)("stays open while its save runs (%s)", (step) => {
+    saving[step] = true;
+    renderPage();
+    fireEvent.click(screen.getByRole("button", { name: "Add date exception" }));
+    const cancel = screen.getByRole("button", { name: "Cancel" });
+    expect(cancel).toHaveAttribute("aria-disabled", "true");
+    fireEvent.click(cancel);
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+  });
+
   it("lists date exceptions and opens single-date reopen for bounded closed ranges", async () => {
     renderPage();
     expect(screen.getByText("Sun, Jul 4, 2027 to Tue, Jul 6, 2027")).toBeInTheDocument();
@@ -177,6 +196,50 @@ describe("AvailabilityExceptionsPage", () => {
     );
   });
 
+  it("lists what is still to come first, and what is over under Past, newest first (#15103)", () => {
+    const closed = (id: string, startsOn: string, endsOn: string) => ({
+      ...BASE_V2.config.dateExceptions[0]!,
+      id,
+      startsOn,
+      endsOn,
+      guestMessage: id,
+    });
+    useAvailabilityScopeMock.mockReturnValue({
+      ...useAvailabilityScopeMock(),
+      // Half past midnight: the night of June 30 is still running.
+      today: "2027-07-01",
+      serviceDate: "2027-06-30",
+    });
+    useConfigV2.mockReturnValue({
+      data: {
+        ...BASE_V2,
+        config: {
+          ...BASE_V2.config,
+          dateExceptions: [
+            closed("new year", "2027-01-01", "2027-01-01"),
+            closed("tonight", "2027-06-30", "2027-06-30"),
+            closed("easter", "2027-03-28", "2027-03-29"),
+            closed("labor day", "2027-09-06", "2027-09-06"),
+          ],
+        },
+      },
+      isLoading: false,
+      error: null,
+      refetch: vi.fn(),
+    });
+    renderPage();
+
+    const messages = screen.getAllByText(/^(new year|tonight|easter|labor day)$/);
+    expect(messages.map((el) => el.textContent)).toEqual([
+      "tonight",
+      "labor day",
+      "easter",
+      "new year",
+    ]);
+    const past = screen.getByRole("list", { name: "Past" });
+    expect(within(past).getAllByRole("listitem")).toHaveLength(2);
+  });
+
   it("shows ADR-044 conflict recovery with Replace existing on exception_conflict", async () => {
     renderPage();
     fireEvent.click(screen.getByRole("button", { name: "Add date exception" }));
@@ -188,6 +251,115 @@ describe("AvailabilityExceptionsPage", () => {
     fireEvent.click(screen.getByRole("button", { name: "Replace existing" }));
     await waitFor(() => expect(createClosure).toHaveBeenCalledTimes(1));
     expect(createClosure.mock.calls[0]?.[0]?.body.alongside.removeExceptions).toEqual(["ex-jul4"]);
+  });
+
+  describe('opened from "Apply this seating" (#14943)', () => {
+    const ADDRESS = "/availability/exceptions?seatingDate=2027-07-09&seatingTime=21:30";
+    // 2027-07-09 is a Friday.
+    const friday = {
+      id: "wss-fri",
+      weeklyScheduleId: "ws-default",
+      venueServiceId: "svc-dinner",
+      weekday: 5,
+      opensAt: 1020,
+      lastSeatingAt: 1260,
+      closesAt: 1320,
+      seating: { version: 1 as const, interval: 60 },
+      bookingTypes: ["online" as const],
+    };
+    const withFriday = (dateExceptions: unknown[] = []) =>
+      useConfigV2.mockReturnValue({
+        data: {
+          ...BASE_V2,
+          config: { ...BASE_V2.config, weeklyScheduleServices: [friday], dateExceptions },
+        },
+        isLoading: false,
+        error: null,
+        refetch: vi.fn(),
+      });
+
+    it("fills special hours in with the seating, ready to save", async () => {
+      withFriday();
+      renderPage(ADDRESS);
+
+      expect(await screen.findByLabelText("Starts on")).toHaveValue("2027-07-09");
+      expect(screen.getByLabelText("Ends on")).toHaveValue("2027-07-09");
+      expect(screen.getByText("Adds a seating at 21:30.")).toBeInTheDocument();
+      fireEvent.click(screen.getByRole("button", { name: "Save exception" }));
+
+      await waitFor(() => expect(createClosure).toHaveBeenCalledTimes(1));
+      expect(createClosure.mock.calls[0]?.[0]?.body.target.exception).toMatchObject({
+        kind: "different_hours",
+        startsOn: "2027-07-09",
+        endsOn: "2027-07-09",
+        services: {
+          services: [
+            {
+              venueServiceId: "svc-dinner",
+              opensAt: 1020,
+              lastSeatingAt: 1290,
+              closesAt: 1350,
+              seating: { version: 1, fixed: [1020, 1080, 1140, 1200, 1260, 1290] },
+            },
+          ],
+        },
+      });
+    });
+
+    it("adds it to the special hours that night already has", async () => {
+      withFriday([
+        {
+          id: "ex-fri",
+          kind: "different_hours",
+          startsOn: "2027-07-09",
+          endsOn: "2027-07-09",
+          source: "manual",
+          guestMessage: "Late jazz",
+          services: {
+            version: 1,
+            services: [
+              {
+                venueServiceId: "svc-dinner",
+                opensAt: 1080,
+                lastSeatingAt: 1200,
+                closesAt: 1290,
+                seating: { version: 1, fixed: [1080, 1200] },
+                bookingTypes: ["online"],
+              },
+            ],
+          },
+        },
+      ]);
+      renderPage(ADDRESS);
+
+      expect(await screen.findByDisplayValue("Late jazz")).toBeInTheDocument();
+      fireEvent.click(screen.getByRole("button", { name: "Save exception" }));
+
+      await waitFor(() => expect(createClosure).toHaveBeenCalledTimes(1));
+      const body = createClosure.mock.calls[0]?.[0]?.body;
+      expect(body.target.exception.services.services[0].seating.fixed).toEqual([1080, 1200, 1290]);
+      expect(body.alongside.removeExceptions).toEqual(["ex-fri"]);
+    });
+
+    it("opens once: closing the form does not bring it back", async () => {
+      withFriday();
+      renderPage(ADDRESS);
+
+      await screen.findByLabelText("Starts on");
+      fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+      await waitFor(() => expect(screen.queryByLabelText("Starts on")).toBeNull());
+    });
+
+    it("opens nothing for a Host", () => {
+      withFriday();
+      useAvailabilityScopeMock.mockReturnValue({
+        ...useAvailabilityScopeMock(),
+        isManager: false,
+      });
+      renderPage(ADDRESS);
+
+      expect(screen.queryByLabelText("Starts on")).toBeNull();
+    });
   });
 
   it("moves the end along when the start passes it (#14502)", () => {
@@ -290,6 +462,45 @@ describe("AvailabilityExceptionsPage", () => {
     expect(body.target.exception).toMatchObject({ endsOn: "2027-07-05" });
     // The server refuses an id it already holds.
     expect(body.target.exception.id).not.toBe("ex-jul4");
+  });
+
+  it("applies to every date when a change made for tonight is extended (#14834)", async () => {
+    const tonight = {
+      id: "ex-tonight",
+      kind: "different_hours" as const,
+      startsOn: "2027-07-01",
+      endsOn: "2027-07-01",
+      services: {
+        version: 1 as const,
+        services: [
+          {
+            venueServiceId: "svc-dinner",
+            opensAt: 1020,
+            lastSeatingAt: 1200,
+            closesAt: 1290,
+            seating: { version: 1 as const, interval: 30 },
+            bookingTypes: ["online" as const],
+          },
+        ],
+      },
+      source: "tonight" as const,
+      expiresAt: "2027-07-02T03:00:00.000Z",
+    };
+    useConfigV2.mockReturnValue({
+      data: { ...BASE_V2, config: { ...BASE_V2.config, dateExceptions: [tonight] } },
+      isLoading: false,
+      error: null,
+      refetch: vi.fn(),
+    });
+    renderPage();
+    fireEvent.click(screen.getByRole("button", { name: "Edit" }));
+    fireEvent.change(screen.getByLabelText("Ends on"), { target: { value: "2027-07-03" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save exception" }));
+
+    await waitFor(() => expect(createClosure).toHaveBeenCalledTimes(1));
+    const { exception } = createClosure.mock.calls[0]![0].body.target;
+    expect(exception).toMatchObject({ endsOn: "2027-07-03", source: "manual" });
+    expect(exception.expiresAt).toBeUndefined();
   });
 
   it("does not offer to replace another exception while editing one (#14259)", async () => {
@@ -527,12 +738,29 @@ describe("AvailabilityExceptionsPage", () => {
     });
   });
 
+  it("keeps the open form when a refresh fails (#14947)", () => {
+    renderPage();
+    fireEvent.click(screen.getByRole("button", { name: "Add date exception" }));
+    fireEvent.change(screen.getByLabelText(/staff note/i), { target: { value: "Call first" } });
+    useConfigV2.mockReturnValue({
+      data: BASE_V2,
+      isLoading: false,
+      error: { category: "badRequest", problemDetails: { detail: "Backend unavailable." } },
+      refetch: vi.fn(),
+    });
+    // Any render picks the failed read up.
+    fireEvent.change(screen.getByLabelText(/guest message/i), { target: { value: "Back soon" } });
+
+    expect(screen.getByLabelText(/staff note/i)).toHaveValue("Call first");
+    expect(screen.getByText("Couldn't refresh")).toBeInTheDocument();
+  });
+
   it("renders ErrorRetryBanner on load error and calls refetch when retrying", () => {
     const refetch = vi.fn();
     useConfigV2.mockReturnValue({
       data: undefined,
       isLoading: false,
-      error: { problemDetails: { detail: "Cannot reach service." } },
+      error: { category: "badRequest", problemDetails: { detail: "Cannot reach service." } },
       refetch,
     });
     renderPage();
@@ -555,8 +783,21 @@ describe("AvailabilityExceptionsPage", () => {
     expect(reopenClosure).not.toHaveBeenCalled();
   });
 
+  it("keeps the reopen dialog open, and sends nothing twice, while it runs", () => {
+    saving.reopening = true;
+    renderPage();
+    fireEvent.click(screen.getByRole("button", { name: "Reopen one date" }));
+    fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    fireEvent.keyDown(document, { key: "Escape" });
+
+    expect(screen.getByLabelText("Date to reopen")).toBeInTheDocument();
+    expect(reopenClosure).not.toHaveBeenCalled();
+  });
+
   it("shows reopen errors inside the open reopen Dialog", async () => {
     reopenClosure.mockRejectedValue({
+      category: "badRequest",
       problemDetails: { detail: "Could not reopen this date." },
     });
     renderPage();
@@ -567,6 +808,17 @@ describe("AvailabilityExceptionsPage", () => {
     const alert = await within(dialog).findByRole("alert");
     expect(alert).toHaveTextContent("Could not reopen this date.");
     expect(alert).toHaveTextContent("Couldn't save");
+  });
+
+  it("says to close and open Reopen again when a colleague changed the date (#15123)", async () => {
+    reopenClosure.mockRejectedValue({ problemDetails: { code: "version-conflict" } });
+    renderPage();
+    fireEvent.click(screen.getByRole("button", { name: "Reopen one date" }));
+    fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
+
+    expect(await within(screen.getByRole("dialog")).findByRole("alert")).toHaveTextContent(
+      /close this and open it again/
+    );
   });
 
   it("writes a clash the server finds in words (#14451)", async () => {
@@ -628,6 +880,7 @@ describe("AvailabilityExceptionsPage", () => {
 
   it("uses a non-conflict title for non-422 drawer errors", async () => {
     createClosure.mockRejectedValue({
+      category: "badRequest",
       problemDetails: { detail: "Unexpected server error." },
     });
     renderPage();
@@ -649,6 +902,7 @@ describe("AvailabilityExceptionsPage", () => {
       error: null,
     });
     retryRefunds.mockRejectedValue({
+      category: "badRequest",
       problemDetails: { detail: "Refund queue unavailable." },
     });
     renderPage();
@@ -801,7 +1055,7 @@ describe("AvailabilityExceptionsPage", () => {
 
   it("reuses the same idempotencyKey when retrying the same exception save", async () => {
     createClosure
-      .mockRejectedValueOnce({ problemDetails: { detail: "Network blip" } })
+      .mockRejectedValueOnce({ category: "badRequest", problemDetails: { detail: "Network blip" } })
       .mockResolvedValueOnce({ ruleId: "ex-new", outcomes: [] });
     renderPage();
     fireEvent.click(screen.getByRole("button", { name: "Add date exception" }));
@@ -821,7 +1075,7 @@ describe("AvailabilityExceptionsPage", () => {
 
   it("mints a new idempotencyKey when the draft payload changes after a failure", async () => {
     createClosure
-      .mockRejectedValueOnce({ problemDetails: { detail: "Network blip" } })
+      .mockRejectedValueOnce({ category: "badRequest", problemDetails: { detail: "Network blip" } })
       .mockResolvedValueOnce({ ruleId: "ex-new", outcomes: [] });
     renderPage();
     fireEvent.click(screen.getByRole("button", { name: "Add date exception" }));
@@ -867,6 +1121,7 @@ describe("AvailabilityExceptionsPage", () => {
 
   it("clears drawer error when closing the drawer", async () => {
     createClosure.mockRejectedValue({
+      category: "badRequest",
       problemDetails: { detail: "Unexpected server error." },
     });
     renderPage();

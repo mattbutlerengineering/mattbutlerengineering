@@ -37,6 +37,7 @@ import {
   runPipelineV2,
   type BookingSnapshot,
   type BookingSnapshotV2,
+  turnMinutesAtV2,
 } from "@mbe/availability";
 import { partyFitsTable, toDateString, type VenueSettings } from "@mbe/types";
 import type { Prisma } from "../generated/prisma/index.js";
@@ -48,7 +49,6 @@ import {
   activeHoldWindow,
   bookingWindow,
   checkGuestModificationPolicy,
-  estimateDuration,
   serviceDayConflictWindow,
 } from "./slot-rules.js";
 import { recordReservationEvent, toEventState } from "./reservation-events.js";
@@ -373,6 +373,8 @@ export function checkTimeUpgradeCommitTerms(input: {
   now: Date;
   requireActiveMode: boolean;
   availableChannels?: TimeUpgradeChannelAvailability;
+  /** How long this party stays at the target time, by the turn times of its service (#14745). */
+  requiredDurationMinutes: number;
 }): CommitTermsCheck {
   const {
     venue,
@@ -388,6 +390,7 @@ export function checkTimeUpgradeCommitTerms(input: {
     now,
     requireActiveMode,
     availableChannels,
+    requiredDurationMinutes,
   } = input;
 
   if (requireActiveMode && venue.timeUpgradeMode !== "ACTIVE") {
@@ -487,8 +490,7 @@ export function checkTimeUpgradeCommitTerms(input: {
     return { ok: false, reason: "modification_cutoff" };
   }
 
-  const requiredDuration = estimateDuration(auth.partySize, venue.settings);
-  if (requiredDuration > auth.durationMinutes) {
+  if (requiredDurationMinutes > auth.durationMinutes) {
     return { ok: false, reason: "duration_policy_exceeded" };
   }
 
@@ -1045,6 +1047,11 @@ async function evaluateOpeningInner(
           now,
           requireActiveMode: false,
           availableChannels,
+          requiredDurationMinutes: turnMinutesAtV2(
+            loaded.snapshotV2,
+            input.slotStartTime,
+            candidate.authorization.partySize
+          ),
         });
         if (!terms.ok) continue;
         if (readOnlyAvailabilityEligible(loaded, candidate, now)) {
@@ -1231,6 +1238,15 @@ async function evaluateOpeningInner(
             SELECT id FROM "deposits" WHERE reservation_id = ${lockedRes.id} FOR SHARE
           `;
 
+          const localDay = localDateTimeOf(input.slotStartTime, lockedVenueRow.ianaTimezone).date;
+          const { snapshotV2 } = await loadAvailabilitySnapshot(
+            input.venueId,
+            addDays(localDay, -1),
+            localDay,
+            now,
+            { db: tx }
+          );
+
           const terms = checkTimeUpgradeCommitTerms({
             venue: {
               id: lockedVenueRow.id,
@@ -1254,6 +1270,11 @@ async function evaluateOpeningInner(
             now,
             requireActiveMode: true,
             availableChannels,
+            requiredDurationMinutes: turnMinutesAtV2(
+              snapshotV2,
+              input.slotStartTime,
+              lockedAuth.partySize
+            ),
           });
           if (!terms.ok) {
             state.abort = { kind: "candidate", reason: terms.reason };

@@ -11,6 +11,8 @@ export interface BookingNotificationInput {
   venueName: string;
   venueTimezone: string;
   venueAddress: string | null;
+  /** Links a cancellation email to the venue's booking page; absent means no link. */
+  venueSlug?: string | null;
   manageToken: string;
   /**
    * The reservation's `updatedAt`. The iCal SEQUENCE for confirm/modify/cancel

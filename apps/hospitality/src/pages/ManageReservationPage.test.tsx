@@ -1,9 +1,9 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { render, screen, waitFor, fireEvent, within, act } from "@testing-library/react";
+import { render, screen, waitFor, fireEvent, within, act, cleanup } from "@testing-library/react";
 import { ManageReservationPage } from "./ManageReservationPage.js";
 import { evaluateCancellationQuote } from "../hooks/useCancellationQuote.js";
 import React from "react";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClient, QueryClientProvider, focusManager } from "@tanstack/react-query";
 import { formatLongDateWithYear, formatTimeIn } from "../utils/format.js";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
@@ -151,7 +151,8 @@ function makeManagedPayload(
 
 function createWrapper() {
   const queryClient = new QueryClient({
-    defaultOptions: { queries: { retry: false } },
+    // The app turns focus rereads off by default; this page turns its own on.
+    defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false } },
   });
   return function Wrapper({ children }: { children: React.ReactNode }) {
     return React.createElement(QueryClientProvider, { client: queryClient }, children);
@@ -672,6 +673,38 @@ describe("ManageReservationPage", () => {
       fireEvent.click(screen.getByRole("button", { name: "Retry" }));
       expect(await screen.findByText("6 guests")).toBeDefined();
       expect(screen.queryByText("Couldn't refresh your reservation")).toBeNull();
+    });
+
+    it("rereads the booking when the guest comes back to the page (#14976)", async () => {
+      mockSearchParams.set("token", "valid-token-abc");
+      mockFetch.mockResolvedValueOnce(makeOkResponse(makeManagedPayload()));
+      renderPage();
+      await waitFor(() => expect(screen.getByText("Jane Doe")).toBeDefined());
+
+      mockFetch.mockResolvedValueOnce(
+        makeOkResponse(makeManagedPayload({ reservation: { status: "CANCELLED" } }))
+      );
+      try {
+        await act(async () => focusManager.setFocused(false));
+        await act(async () => focusManager.setFocused(true));
+        await waitFor(() =>
+          expect(screen.queryByRole("button", { name: /change booking/i })).toBeNull()
+        );
+
+        // Once the link has expired that is final: a later read that fails in passing must not
+        // bring the old booking back.
+        mockFetch.mockResolvedValueOnce(makeErrorResponse(410, { status: 410, detail: "x" }));
+        await act(async () => focusManager.setFocused(false));
+        await act(async () => focusManager.setFocused(true));
+        await waitFor(() => expect(screen.queryByText("Jane Doe")).toBeNull());
+        const reads = mockFetch.mock.calls.length;
+        await act(async () => focusManager.setFocused(false));
+        await act(async () => focusManager.setFocused(true));
+        expect(mockFetch).toHaveBeenCalledTimes(reads);
+      } finally {
+        cleanup();
+        focusManager.setFocused(undefined);
+      }
     });
 
     it("shows a cancelled booking as cancelled when the reload fails (#14653)", async () => {
@@ -1602,7 +1635,7 @@ describe("ManageReservationPage brand match & deposit status (#12872)", () => {
     expect(card).toHaveTextContent(/held/i);
   });
 
-  it("shows refunded deposit status clearly in the deposit currency", async () => {
+  it("shows a released deposit in its currency, never as a refund (#14411)", async () => {
     mockSearchParams.set("token", "valid-token-abc");
     const base = makeManagedPayload({ reservation: { status: "CANCELLED" } });
     mockFetch.mockResolvedValueOnce(
@@ -1623,7 +1656,33 @@ describe("ManageReservationPage brand match & deposit status (#12872)", () => {
     await screen.findByText("Jane Doe");
     const card = screen.getByTestId("manage-deposit-status");
     expect(card).toHaveTextContent(/CA\$75\.00/);
-    expect(card).toHaveTextContent(/refunded/i);
+    expect(card).toHaveTextContent(/released/i);
+    expect(card).not.toHaveTextContent(/refunded/i);
+  });
+
+  it("names the table upgrade fee kept after the guest dined (#14805)", async () => {
+    mockSearchParams.set("token", "valid-token-abc");
+    const base = makeManagedPayload({ reservation: { status: "COMPLETED" } });
+    mockFetch.mockResolvedValueOnce(
+      makeOkResponse({
+        data: {
+          ...base.data,
+          deposit: {
+            status: "partial_refunded",
+            amountCents: 10000,
+            currency: "usd",
+            refundAmountCents: 7500,
+            upgradeFeeChargedCents: 2500,
+          },
+        },
+      })
+    );
+
+    renderPage();
+    await screen.findByText("Jane Doe");
+    const card = screen.getByTestId("manage-deposit-status");
+    expect(card).toHaveTextContent("Only the $25.00 table upgrade fee was charged");
+    expect(card).not.toHaveTextContent(/refunded/i);
   });
 
   it("shows partial refund amount when deposit is partially refunded", async () => {
@@ -1709,6 +1768,50 @@ describe("ManageReservationPage brand match & deposit status (#12872)", () => {
     renderPage();
     await screen.findByText("Jane Doe");
     expect(screen.queryByTestId("manage-time-upgrade-notice")).toBeNull();
+  });
+});
+
+describe("ManageReservationPage venue address (#15159)", () => {
+  const address = {
+    line1: "1 Market St",
+    city: "Portland",
+    region: "OR",
+    postalCode: "97201",
+    country: "US",
+  };
+
+  async function renderWithAddress(status: string, savedAddress?: typeof address) {
+    mockSearchParams.set("token", "valid-token-abc");
+    mockFetch.mockResolvedValueOnce(
+      makeOkResponse(
+        makeManagedPayload({
+          reservation: { status } as never,
+          venue: { address: savedAddress } as never,
+        })
+      )
+    );
+    renderPage();
+    await screen.findByTestId("manage-ticket");
+  }
+
+  it("says where the venue is before the day itself", async () => {
+    await renderWithAddress("CONFIRMED", address);
+
+    const ticket = within(screen.getByTestId("manage-ticket"));
+    expect(ticket.getByText("1 Market St, Portland, OR 97201")).toBeInTheDocument();
+    expect(ticket.getByRole("link", { name: /Get directions to/ })).toBeInTheDocument();
+  });
+
+  it("offers no directions when the venue has saved no address", async () => {
+    await renderWithAddress("CONFIRMED");
+
+    expect(screen.queryByRole("link", { name: /Get directions to/ })).not.toBeInTheDocument();
+  });
+
+  it("sends nobody to a cancelled booking", async () => {
+    await renderWithAddress("CANCELLED", address);
+
+    expect(screen.queryByRole("link", { name: /Get directions to/ })).not.toBeInTheDocument();
   });
 });
 

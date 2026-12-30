@@ -13,6 +13,7 @@ import {
   type QueryHookResult,
 } from "./create-query-hook.js";
 import { createMutationHook } from "./create-mutation-hook.js";
+import { RESERVATIONS_QUERY_KEY } from "./useReservations.js";
 
 export const GUESTS_QUERY_KEY = "guests" as const;
 export const GUEST_SEGMENTS_QUERY_KEY = "guestSegments" as const;
@@ -155,6 +156,8 @@ export function useLapsingGuests(venueId: string | null | undefined): UseLapsing
 
 export const useSendWinBack = createMutationHook<string, { sent: boolean }>({
   invalidateKeys: LAPSING_GUESTS_QUERY_KEY,
+  // The rows say who was already sent one, and which sends were never confirmed.
+  failureKeys: [LAPSING_GUESTS_QUERY_KEY],
   mutationFn: (api, guestId) => api.guests.sendWinBack(guestId),
 });
 
@@ -187,17 +190,20 @@ export const useAddGuest = createMutationHook<FindOrCreateGuestRequest>({
   },
 });
 
+/** A profile shows with the guest and with their bookings: the Briefing lists allergies and notes. */
+const GUEST_PROFILE_QUERY_KEYS = [GUESTS_QUERY_KEY, RESERVATIONS_QUERY_KEY] as const;
+
 /* ── useUpdateGuest mutation ─────────────────────────── */
 
 export const useUpdateGuest = createMutationHook<{ guestId: string; data: UpdateGuestRequest }>({
-  invalidateKeys: GUESTS_QUERY_KEY,
+  invalidateKeys: GUEST_PROFILE_QUERY_KEYS,
   mutationFn: (api, { guestId, data }) => api.guests.update(guestId, data),
 });
 
 /* ── useAddStaffNote mutation ────────────────────────── */
 
 export const useAddStaffNote = createMutationHook<{ guestId: string; text: string }>({
-  invalidateKeys: GUESTS_QUERY_KEY,
+  invalidateKeys: GUEST_PROFILE_QUERY_KEYS,
   // The `guests` prefix already covers the `[guests, { id }]` detail entry; no per-guest key needed.
   mutationFn: (api, { guestId, text }) => api.guests.addNote(guestId, text),
 });

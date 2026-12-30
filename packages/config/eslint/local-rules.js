@@ -22,6 +22,29 @@ function errorAlertAttrs(node) {
 
 export default {
   rules: {
+    "no-case-sensitive-shortcut": {
+      meta: { type: "problem", schema: [] },
+      create(context) {
+        return {
+          "BinaryExpression[operator='===']"(node) {
+            const sides = [node.left, node.right];
+            const readsKey = sides.some(
+              (n) => n.type === "MemberExpression" && n.property.name === "key"
+            );
+            const letter = sides.some((n) => n.type === "Literal" && /^[a-z]$/.test(n.value));
+            if (!readsKey || !letter) return;
+            let condition = node;
+            while (condition.parent.type === "LogicalExpression") condition = condition.parent;
+            if (!/\b(metaKey|ctrlKey)\b/.test(context.sourceCode.getText(condition))) return;
+            context.report({
+              node,
+              message:
+                "Caps Lock upper-cases event.key, so this shortcut stops working. Compare event.key.toLowerCase().",
+            });
+          },
+        };
+      },
+    },
     "no-tailwind-classes": {
       meta: {
         type: "problem",
@@ -1405,6 +1428,44 @@ export default {
               node,
               message:
                 "This paste handler reads clipboardData and splits it into a list, but never reads selectionStart/selectionEnd. Pasting over a selection, or at a caret mid-draft, will append to the end instead of splicing at the caret — read e.currentTarget.selectionStart/selectionEnd before building the new value (TagsInput.tsx).",
+            });
+          },
+        };
+      },
+    },
+    "no-unguarded-use-query": {
+      meta: {
+        type: "problem",
+        docs: {
+          description:
+            "A file that calls TanStack's useQuery directly must also use readError (create-query-hook.ts): offline, TanStack pauses the read instead of failing it (no error, no data), and code that trusts bare isLoading/data alone draws that as an empty result instead of an offline notice (#14688)",
+        },
+        schema: [],
+      },
+      // readError's own defining file (create-query-hook.ts) satisfies this by
+      // declaration, not import, so it must be excluded by the consumer's `ignores`
+      // (this rule reports on it otherwise).
+      create(context) {
+        let useQueryImport = null;
+        let hasReadError = false;
+
+        return {
+          ImportDeclaration(node) {
+            if (node.source.value !== "@tanstack/react-query") return;
+            const spec = node.specifiers.find(
+              (s) => s.type === "ImportSpecifier" && s.imported.name === "useQuery"
+            );
+            if (spec) useQueryImport = spec;
+          },
+          ImportSpecifier(node) {
+            if (node.imported.name === "readError") hasReadError = true;
+          },
+          "Program:exit"() {
+            if (!useQueryImport || hasReadError) return;
+            context.report({
+              node: useQueryImport,
+              message:
+                "useQuery is called here with no readError (create-query-hook.ts) in this file. Offline, TanStack pauses the read instead of failing it (no error, no data) — a bare isLoading/data check draws that as empty instead of offline. Use createQueryHook, or wrap this query's result in readError.",
             });
           },
         };

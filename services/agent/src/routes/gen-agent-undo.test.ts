@@ -55,10 +55,6 @@ function mockApi(items: object[] | Error = [entry()]) {
       getConfigV2: vi.fn().mockResolvedValue({ version: 7 }),
       revertChange: vi.fn().mockResolvedValue({ version: 8, changeId: "chg_2" }),
     },
-    tables: {
-      get: vi.fn().mockResolvedValue({ id: "t1", status: "DIRTY" }),
-      updateStatus: vi.fn().mockResolvedValue({ id: "t1", status: "OCCUPIED" }),
-    },
     reservations: {
       get: vi.fn().mockResolvedValue({ id: "r1", partySize: 4, notes: null }),
       update: vi.fn().mockResolvedValue({ id: "r1", partySize: 2 }),
@@ -160,7 +156,6 @@ describe("POST /api/gen/agent/undo", () => {
         getConfigV2: vi.fn().mockResolvedValue({ version: 7 }),
         revertChange: vi.fn(),
       },
-      tables: { get: vi.fn(), updateStatus: vi.fn() },
       reservations: { get: vi.fn(), update: vi.fn() },
     };
     await build();
@@ -262,8 +257,8 @@ describe("POST /api/gen/agent/undo", () => {
     expect(logged).not.toContain("staff-token");
   });
 
-  describe("snapshot-backed undo tokens (update_table_status & modify_reservation)", () => {
-    it("restores prior table status and rejects a second undo with 409 already-undone", async () => {
+  describe("snapshot-backed undo tokens (modify_reservation)", () => {
+    it("restores the booking and rejects a second undo with 409 already-undone", async () => {
       const undoStore = createMemoryUndoTokenStore();
       const rec = undoStore.put({
         venueId: "v1",
@@ -271,10 +266,10 @@ describe("POST /api/gen/agent/undo", () => {
         createdAt: new Date(NOW - 60_000).toISOString(),
         expiresAt: new Date(NOW - 60_000 + UNDO_WINDOW_MS).toISOString(),
         snapshot: {
-          kind: "table_status",
-          tableId: "t1",
-          previousStatus: "OCCUPIED",
-          newStatus: "DIRTY",
+          kind: "modify_reservation",
+          reservationId: "r1",
+          previous: { partySize: 2 },
+          written: { partySize: 4 },
         },
       });
       createApi.mockReturnValue(api);
@@ -285,12 +280,12 @@ describe("POST /api/gen/agent/undo", () => {
 
       const first = await post({ venueId: "v1", undoToken: rec.token });
       expect(first.statusCode).toBe(200);
-      expect(api.tables.updateStatus).toHaveBeenCalledWith("t1", "OCCUPIED");
+      expect(api.reservations.update).toHaveBeenCalledWith("r1", { partySize: 2 });
 
       const second = await post({ venueId: "v1", undoToken: rec.token });
       expect(second.statusCode).toBe(409);
       expect(second.json()).toMatchObject({ type: "/errors/already-undone" });
-      expect(api.tables.updateStatus).toHaveBeenCalledTimes(1);
+      expect(api.reservations.update).toHaveBeenCalledTimes(1);
     });
 
     it("restores prior reservation fields via undoToken", async () => {
@@ -322,16 +317,6 @@ describe("POST /api/gen/agent/undo", () => {
     });
 
     it.each([
-      {
-        what: "seated a party at the table",
-        snapshot: {
-          kind: "table_status",
-          tableId: "t1",
-          previousStatus: "DIRTY",
-          newStatus: "AVAILABLE",
-        },
-        now: { table: { id: "t1", status: "OCCUPIED" } },
-      },
       {
         what: "moved the booking again",
         snapshot: {
@@ -371,8 +356,7 @@ describe("POST /api/gen/agent/undo", () => {
         expiresAt: new Date(NOW - 60_000 + UNDO_WINDOW_MS).toISOString(),
         snapshot,
       });
-      if ("table" in now) api.tables.get.mockResolvedValue(now.table);
-      else api.reservations.get.mockResolvedValue(now.reservation);
+      api.reservations.get.mockResolvedValue(now.reservation);
       createApi.mockReturnValue(api);
       app = Fastify({ logger: false });
       await app.register(rateLimit, { global: true, max: 1000, timeWindow: "1 minute" });
@@ -386,7 +370,6 @@ describe("POST /api/gen/agent/undo", () => {
         detail: "A newer change was made, so this one can't be undone.",
         code: "superseded",
       });
-      expect(api.tables.updateStatus).not.toHaveBeenCalled();
       expect(api.reservations.update).not.toHaveBeenCalled();
     });
 
@@ -429,10 +412,10 @@ describe("POST /api/gen/agent/undo", () => {
         createdAt: new Date(NOW - 60_000).toISOString(),
         expiresAt: new Date(NOW - 60_000 + UNDO_WINDOW_MS).toISOString(),
         snapshot: {
-          kind: "table_status",
-          tableId: "t1",
-          previousStatus: "AVAILABLE",
-          newStatus: "DIRTY",
+          kind: "modify_reservation",
+          reservationId: "r1",
+          previous: { partySize: 2 },
+          written: { partySize: 4 },
         },
       });
       let clock = NOW;
@@ -453,7 +436,7 @@ describe("POST /api/gen/agent/undo", () => {
       const expired = await post({ venueId: "v1", undoToken: rec.token });
       expect(expired.statusCode).toBe(409);
       expect(expired.json()).toMatchObject({ type: "/errors/undo-window-closed" });
-      expect(api.tables.updateStatus).not.toHaveBeenCalled();
+      expect(api.reservations.update).not.toHaveBeenCalled();
     });
   });
 });

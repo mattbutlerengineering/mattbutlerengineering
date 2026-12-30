@@ -1,13 +1,11 @@
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Alert, Button, Card, Stack, TextArea, useToast } from "@mattbutlerengineering/rialto";
 import { TONIGHT_NOTE_MAX_LENGTH } from "@mbe/types/schemas";
 import { useVenue } from "../../contexts/VenueContext.js";
 import { useUpdateVenue } from "../../hooks/useVenues.js";
 import { useVenueTeam } from "../../hooks/useVenueTeam.js";
-import { describeApiError } from "../../lib/describe-api-error.js";
-
-type SavePhase = "idle" | "saving" | "failed";
+import { useVenueSave } from "../../hooks/useVenueSave.js";
 
 /**
  * Owner editor for `Venue.settings.tonightNote`, the line guests see on the
@@ -22,50 +20,34 @@ export function TonightNoteCard() {
   const isOwner = team.data?.viewerCanChangeOwners === true;
 
   const [note, setNote] = useState(selectedVenue?.settings?.tonightNote ?? "");
-  const [phase, setPhase] = useState<SavePhase>("idle");
-  const [saveError, setSaveError] = useState<string | null>(null);
-  const savingRef = useRef(false);
+  const { isSaving, saveError, save, clearError } = useVenueSave(selectedVenueId);
 
   const [seededVenueId, setSeededVenueId] = useState(selectedVenueId);
   if (selectedVenueId !== seededVenueId) {
     setSeededVenueId(selectedVenueId);
     setNote(selectedVenue?.settings?.tonightNote ?? "");
-    setPhase("idle");
-    setSaveError(null);
   }
 
   if (!selectedVenueId || !isOwner) return null;
 
   const handleSave = async () => {
-    if (savingRef.current) return;
-    savingRef.current = true;
-    setPhase("saving");
-    setSaveError(null);
-    try {
-      await updateVenueMutation.mutateAsync({
+    const saved = await save(() =>
+      updateVenueMutation.mutateAsync({
         venueId: selectedVenueId,
         data: {
           settingsPatch: {
             tonightNote: note.trim().length > 0 ? note.trim() : null,
           },
         },
-      });
-      setPhase("idle");
-      toast({ title: t("settings.tonightNote.saved"), variant: "success" });
-    } catch (err) {
-      setSaveError(describeApiError(err).detail);
-      setPhase("failed");
-    } finally {
-      savingRef.current = false;
-    }
+      })
+    );
+    if (saved) toast({ title: t("settings.tonightNote.saved"), variant: "success" });
   };
-
-  const isSaving = phase === "saving";
 
   return (
     <Card title={t("settings.tonightNote.title")}>
       <Stack gap="md">
-        {phase === "failed" && saveError && (
+        {saveError && (
           <Alert variant="error" title={t("alertTitle.saveFailed")}>
             {saveError}
           </Alert>
@@ -77,7 +59,7 @@ export function TonightNoteCard() {
           value={note}
           onChange={(event) => {
             setNote(event.target.value);
-            setPhase("idle");
+            clearError();
           }}
           disabled={isSaving}
         />

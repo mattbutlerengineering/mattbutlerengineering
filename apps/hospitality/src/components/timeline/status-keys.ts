@@ -14,7 +14,7 @@ export const RESERVATION_STATUS_KEYS = {
 } as const satisfies Record<ReservationStatus, string>;
 
 /** Catalog keys for a deposit's status word, shared by booking details and the recovery case. */
-const DEPOSIT_STATUS_KEYS = {
+export const DEPOSIT_STATUS_KEYS = {
   pending: "timeline.deposit.statuses.pending",
   held: "timeline.deposit.statuses.held",
   applied: "timeline.deposit.statuses.applied",
@@ -22,6 +22,11 @@ const DEPOSIT_STATUS_KEYS = {
   forfeited: "timeline.deposit.statuses.forfeited",
   partial_refunded: "timeline.deposit.statuses.partialRefunded",
   uncollectable: "timeline.deposit.statuses.uncollectable",
+  // Not a stored status: the Activity feed's code for a deposit settled by charging the fee (#14805).
+  upgrade_fee_charged: "timeline.deposit.statuses.upgradeFeeCharged",
+  // Not a stored status either: a refund the guest's bank sent back (#15129).
+  refund_failed: "timeline.deposit.statuses.refundFailed",
+  refund_settled: "timeline.deposit.statuses.refundSettled",
 } as const;
 
 /** Undefined for a status this build does not know (an API ahead of it). */

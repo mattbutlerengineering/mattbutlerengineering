@@ -29,6 +29,8 @@ export function depositToWire(deposit: Deposit): WireDeposit {
     forfeitedAt: isoOrNull(deposit.forfeitedAt),
     uncollectableAt: isoOrNull(deposit.uncollectableAt),
     postCaptureRefundCents: deposit.postCaptureRefundCents,
+    refundOwedCents: deposit.refundOwedCents,
+    refundSettledCents: deposit.refundSettledCents,
     createdAt: deposit.createdAt.toISOString(),
     updatedAt: deposit.updatedAt.toISOString(),
   };

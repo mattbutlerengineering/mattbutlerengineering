@@ -4,6 +4,7 @@ import {
   useId,
   useCallback,
   useContext,
+  useEffect,
   useLayoutEffect,
   useMemo,
   forwardRef,
@@ -23,6 +24,7 @@ import { useLayerFloating, placeMenu } from "../../hooks/useLayerFloating";
 import { useShiftIntoViewport } from "../../hooks/useShiftIntoViewport";
 import { DialogLayerContext } from "../Dialog/DialogLayerContext";
 import { cn } from "../../utils/class-composer";
+import { isDevelopment } from "../../utils/is-development";
 import styles from "./DropdownMenu.module.css";
 
 /* ── Types ───────────────────────────────────── */
@@ -84,7 +86,10 @@ type MenuEntry = MenuItemDef | MenuDividerDef | MenuLabelDef;
  * @keyboard focus - Moves to the first item on open, returns to the trigger on close
  */
 export interface DropdownMenuProps {
-  /** The trigger element — rendered as-is, click opens the menu */
+  /**
+   * The trigger element — rendered as-is, click opens the menu.
+   * Give icon-only triggers a descriptive `aria-label`; the menu is named from the trigger.
+   */
   trigger: ReactElement;
   /** Menu entries: items, dividers, labels */
   items: MenuEntry[];
@@ -97,6 +102,35 @@ export interface DropdownMenuProps {
 /* ── Helpers ─────────────────────────────────── */
 function isItem(entry: MenuEntry): entry is MenuItemDef {
   return !entry.type || entry.type === "item";
+}
+
+/** Whether a press landed on an item that can be chosen, not a disabled one, a label or a gap. */
+function isEnabledItemPress(target: EventTarget): boolean {
+  return (target as Element).closest('[role="menuitem"]:not(:disabled)') !== null;
+}
+
+function triggerAccessibleName(el: HTMLElement): string {
+  const labelledBy = el.getAttribute("aria-labelledby");
+  if (labelledBy) {
+    const fromIds = labelledBy
+      .split(/\s+/)
+      .map((id) => document.getElementById(id)?.textContent ?? "")
+      .join(" ")
+      .replace(/\s+/g, " ")
+      .trim();
+    if (fromIds) return fromIds;
+  }
+  const ariaLabel = el.getAttribute("aria-label")?.trim();
+  if (ariaLabel) return ariaLabel;
+  const text = (el.textContent ?? "").replace(/\s+/g, " ").trim();
+  if (text) return text;
+  const title = el.getAttribute("title")?.trim();
+  if (title) return title;
+  return el.querySelector("img[alt]")?.getAttribute("alt")?.trim() ?? "";
+}
+
+function isMeaningfulAccessibleName(name: string): boolean {
+  return /[\p{L}\p{N}]/u.test(name);
 }
 
 /* ── Ref merge helper ────────────────────────── */
@@ -139,6 +173,17 @@ export const DropdownMenu = forwardRef<HTMLDivElement, DropdownMenuProps>(functi
   const slide = side === "top" ? 4 : -4;
 
   const skipReturnFocus = useReturnFocus(open);
+
+  useEffect(() => {
+    if (!isDevelopment()) return;
+    const el = document.getElementById(triggerId);
+    if (!el) return;
+    if (!isMeaningfulAccessibleName(triggerAccessibleName(el))) {
+      console.warn(
+        'DropdownMenu: the trigger needs a descriptive accessible name. Icon-only triggers should set aria-label, for example "Actions for FP1 — Fiorano".'
+      );
+    }
+  }, [triggerId, trigger]);
 
   // Flat list of focusable item indices
   const focusableIndices = items.reduce<number[]>((acc, entry, i) => {
@@ -256,6 +301,24 @@ export const DropdownMenu = forwardRef<HTMLDivElement, DropdownMenuProps>(functi
           data-side={side}
           aria-labelledby={triggerId}
           onKeyDown={handleKeyDown}
+          onPointerDown={(e) => {
+            // Disabled items use the native disabled attribute, so they never
+            // receive the press. The menu still sees it, as it does a press on a
+            // label, a divider or its own padding: cancel the default blur and
+            // put focus back on the active item.
+            if (e.button !== 0 || isEnabledItemPress(e.target)) return;
+            e.preventDefault();
+            itemRefs.current.get(activeIndex)?.focus();
+          }}
+          onMouseDown={(e) => {
+            // The browser moves focus on mousedown, which a cancelled
+            // pointerdown does not always stop.
+            if (!isEnabledItemPress(e.target)) e.preventDefault();
+          }}
+          onPointerUp={(e) => {
+            if (e.button !== 0 || isEnabledItemPress(e.target)) return;
+            itemRefs.current.get(activeIndex)?.focus();
+          }}
           initial={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.95, y: slide }}
           animate={{ opacity: 1, scale: 1, y: 0 }}
           exit={

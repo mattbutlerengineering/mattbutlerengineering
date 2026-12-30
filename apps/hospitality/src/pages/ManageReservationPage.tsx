@@ -21,6 +21,7 @@ import { PageHeader } from "../components/PageHeader.js";
 import { ChangeBookingDialog } from "../components/manage-reservation/ChangeBookingDialog.js";
 import { GroupRecognitionCard } from "../components/manage-reservation/GroupRecognitionCard.js";
 import { NightOfCard } from "../components/manage-reservation/NightOfCard.js";
+import { VenueLocation } from "../components/manage-reservation/VenueLocation.js";
 import { GuestAssistantCard } from "../components/manage-reservation/GuestAssistantCard.js";
 import { PartyInviteCard } from "../components/manage-reservation/PartyInviteCard.js";
 import { TimeUpgradeCard } from "../components/manage-reservation/TimeUpgradeCard.js";
@@ -112,6 +113,12 @@ function DeadEndRescue({
   );
 }
 
+function isLinkOver(error: unknown): boolean {
+  return (
+    error instanceof ManageTokenError && (error.type === "expired" || error.type === "invalid")
+  );
+}
+
 /** Same guest locale scope as the booking page, so a choice made there carries here. */
 export function ManageReservationPage() {
   return (
@@ -150,17 +157,19 @@ function ManageReservationPageContent() {
         throw new ManageTokenError("Something went wrong", "error");
       }
     },
-    enabled: !!token,
+    // A link the server calls over stays over: a later read that fails in passing would hide that.
+    enabled: (query) => !!token && !isLinkOver(query.state.error),
     retry: false,
+    // Phones keep this page open for days, while the venue may move or cancel the booking.
+    refetchOnWindowFocus: true,
   });
 
   // A guest can be charged a late/no-show fee on self-service cancel (server:
   // reservation-cancellation.ts evaluates one whenever the manage-token route's
   // initiator isn't "staff" — which, reached by manage token rather than a staff
-  // session, it never is here) — quote it before they confirm, the same quote
-  // TimelinePage shows staff. Reads `useVenuePolicy` directly rather than through
-  // `useCancellationQuote`, whose `isAdmin` derivation needs an auth session this
-  // guest page doesn't have.
+  // session, it never is here) — quote it before they confirm. Reads
+  // `useVenuePolicy` directly rather than through `useCancellationQuote`, which works out
+  // whether the signed-in staff member pays a fee.
   const {
     policy: cancellationPolicy,
     cancellationTerms,
@@ -345,11 +354,15 @@ function ManageReservationPageContent() {
   const formattedEnd = format.formatTime(reservation.endTime);
   const depositAmountLabel = deposit ? format.formatMoney(deposit.amountCents) : null;
   const depositStatusLabel = deposit
-    ? deposit.status === "partial_refunded" && deposit.refundAmountCents != null
-      ? t("manageReservation.deposit.status.partial_refundedWithAmount", {
-          refunded: format.formatMoney(deposit.refundAmountCents),
+    ? deposit.upgradeFeeChargedCents
+      ? t("manageReservation.deposit.status.upgradeFeeCharged", {
+          charged: format.formatMoney(deposit.upgradeFeeChargedCents),
         })
-      : t(`manageReservation.deposit.status.${deposit.status}`)
+      : deposit.status === "partial_refunded" && deposit.refundAmountCents != null
+        ? t("manageReservation.deposit.status.partial_refundedWithAmount", {
+            refunded: format.formatMoney(deposit.refundAmountCents),
+          })
+        : t(`manageReservation.deposit.status.${deposit.status}`)
     : null;
   const isOpen = CANCELLABLE_STATUSES.has(reservation.status);
   // Staff may not have closed the booking yet; the server refuses both actions past its end.
@@ -533,6 +546,9 @@ function ManageReservationPageContent() {
                       </Text>
                     </div>
                   </dl>
+                  {venue?.address && reservation.status !== "CANCELLED" && (
+                    <VenueLocation venueName={venue.name} address={venue.address} />
+                  )}
                   {actions}
                 </Stack>
               </Card>

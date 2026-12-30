@@ -1,6 +1,9 @@
 import type { DepositConfig } from "@mbe/types";
 import { quoteDeposit } from "@mbe/cancellation-policy";
 
+/** What to collect for a booking, and the part of it that is charged when the guest dines (#14805). */
+export type EffectiveDepositPolicy = DepositConfig & { upgradeFeeCents?: number };
+
 export interface EffectiveDepositPolicyParams {
   depositConfig: DepositConfig | null;
   venueSlug: string | undefined;
@@ -30,7 +33,8 @@ export interface EffectiveDepositPolicyParams {
  *
  * When `tableUpgradeFeeCents > 0`, the returned config folds the upgrade fee
  * into the payable amount (adding it to the base deposit when the base applies,
- * or charging only the upgrade fee when the base policy is disabled).
+ * or charging only the upgrade fee when the base policy is disabled), and names
+ * it in `upgradeFeeCents` so the guest can be told that part is charged when they dine.
  */
 export function effectiveDepositPolicy({
   depositConfig,
@@ -40,7 +44,7 @@ export function effectiveDepositPolicy({
   tableUpgradeFeeCents,
   partySize = 1,
   currency,
-}: EffectiveDepositPolicyParams): DepositConfig | null {
+}: EffectiveDepositPolicyParams): EffectiveDepositPolicy | null {
   if (!venueSlug || !stripePublishableKey) return null;
 
   const upgradeFeeCents = Math.max(0, tableUpgradeFeeCents ?? 0);
@@ -57,6 +61,7 @@ export function effectiveDepositPolicy({
       enabled: true,
       depositType: "flat",
       amountCents: upgradeFeeCents,
+      upgradeFeeCents,
       currency: (depositConfig?.currency ?? currency ?? "usd").toLowerCase(),
       freeCancellationHours: depositConfig?.freeCancellationHours ?? null,
       lateCancellationFeePercent: depositConfig?.lateCancellationFeePercent ?? null,
@@ -69,6 +74,7 @@ export function effectiveDepositPolicy({
     ...depositConfig,
     depositType: "flat",
     amountCents: baseAmountCents + upgradeFeeCents,
+    upgradeFeeCents,
   };
 }
 

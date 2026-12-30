@@ -1355,6 +1355,7 @@ export async function mockApi(page: Page, options?: MockApiOptions): Promise<Sse
   // (depositAtRiskCount) plus one forfeited (noShowExposureCents), matching
   // the shape computeDepositStats expects.
   route("**/api/v1/deposits?*", (route) => jsonOk(route, buildDepositsFixture(clock.now())));
+  route("**/api/v1/deposits/owed-refunds?*", (route) => jsonOk(route, []));
   // The details surface's single-deposit lookup (getStatusByReservation, #9558)
   // expects one deposit status or null: these reservations have none.
   route("**/api/v1/reservations/*/deposit-status", (route) => jsonOk(route, null));
@@ -1372,6 +1373,13 @@ export async function mockApi(page: Page, options?: MockApiOptions): Promise<Sse
   function waitingEntries(): Array<Record<string, unknown>> {
     return waitlistEntries
       .filter((e) => e.status === "waiting")
+      .sort((a, b) => (a.position as number) - (b.position as number));
+  }
+
+  /** What the list endpoint returns: called parties stay on it until seated or removed. */
+  function activeEntries(): Array<Record<string, unknown>> {
+    return waitlistEntries
+      .filter((e) => e.status === "waiting" || e.status === "notified")
       .sort((a, b) => (a.position as number) - (b.position as number));
   }
 
@@ -1458,7 +1466,7 @@ export async function mockApi(page: Page, options?: MockApiOptions): Promise<Sse
     })
   );
 
-  route("**/api/v1/waitlist?*", (route) => jsonOk(route, waitingEntries()));
+  route("**/api/v1/waitlist?*", (route) => jsonOk(route, activeEntries()));
   route("**/api/v1/waitlist", (route) => {
     let body: Record<string, unknown> = {};
     try {
@@ -1531,6 +1539,7 @@ export async function mockApi(page: Page, options?: MockApiOptions): Promise<Sse
   );
   // The Guests page Recovery Desk inbox (#13687): empty by default; recovery-desk.spec mounts its own.
   route("**/api/v1/recovery-cases?*", (route) => jsonOk(route, []));
+  route("**/api/v1/recovery-cases/guest-notes?*", (route) => jsonOk(route, []));
   // The Home dashboard's lapsing-guests widget. Empty by default; specs that render the widget
   // mount their own route after mockApi (locale-sweep, visual).
   route("**/api/v1/guests/lapsing?*", (route) => jsonOk(route, []));

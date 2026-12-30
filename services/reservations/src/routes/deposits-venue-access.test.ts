@@ -58,6 +58,12 @@ const row = {
   refundedAt: null,
   forfeitedAt: null,
   forfeitOrigin: null,
+  upgradeFeeCents: null,
+  upgradeFeeChargedCents: null,
+  upgradeFeeCheckedAt: null,
+  refundOwedCents: null,
+  refundSettledCents: null,
+  refundRetriedAt: null,
   uncollectableAt: null,
   feeAmountCents: null,
   refundAmountCents: null,
@@ -116,6 +122,7 @@ describe("deposit routes: venue membership vs platform admin (#9942)", () => {
     ["GET /deposits?reservationId=", BY_RESERVATION],
     ["GET /deposits?venueId=&date=", BY_VENUE_DATE],
     ["GET /deposits/:id", `${BASE}/dep_1`],
+    ["GET /deposits/owed-refunds", `${BASE}/owed-refunds?venueId=venue_1`],
   ])("%s", (_name, url) => {
     it("returns 401 when not authenticated", async () => {
       const response = await app.inject({ method: "GET", url });
@@ -189,6 +196,13 @@ describe("deposit routes: venue membership vs platform admin (#9942)", () => {
       ["POST /deposits/:id/capture", "POST", `${BASE}/dep_1/capture`, undefined],
       ["POST /deposits/:id/refund", "POST", `${BASE}/dep_1/refund`, undefined],
       ["POST /deposits/:id/forfeit", "POST", `${BASE}/dep_1/forfeit`, undefined],
+      ["POST /deposits/:id/retry-refund", "POST", `${BASE}/dep_1/retry-refund`, undefined],
+      [
+        "POST /deposits/:id/settle-refund",
+        "POST",
+        `${BASE}/dep_1/settle-refund`,
+        { refundOwedCents: 1 },
+      ],
     ] as const)(
       "%s returns 403 for a venue member without admin",
       async (_n, method, url, payload) => {

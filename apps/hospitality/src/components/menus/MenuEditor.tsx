@@ -180,10 +180,11 @@ export function MenuEditor({
       )}
 
       <MenuDetailsForm
-        key={`${menu.id}:${menu.updatedAt}`}
+        key={menu.id}
         name={menu.name}
         slug={menu.slug}
         status={menu.status}
+        updatedAt={menu.updatedAt}
         onSave={(data) =>
           run(
             () => updateMenu.mutateAsync({ venueId, menuId, data }),
@@ -251,6 +252,7 @@ export function MenuEditor({
                 { venueId, menuId, sectionId: section.id, itemId: item.id, soldOut },
                 {
                   onError: (err) => {
+                    setLiveMessage("");
                     const description = describeApiError(err);
                     setFailure({
                       title: t("menus.saveFailed"),
@@ -274,14 +276,14 @@ export function MenuEditor({
                 reorderItems.mutateAsync({ venueId, menuId, sectionId: section.id, ids })
               )
             }
-            onSaveItem={(item, draft) =>
+            onSaveItem={(item, changes) =>
               run(() =>
                 updateItem.mutateAsync({
                   venueId,
                   menuId,
                   sectionId: section.id,
                   itemId: item.id,
-                  data: draft,
+                  data: changes,
                 })
               )
             }
@@ -324,7 +326,9 @@ interface MenuDetailsFormProps {
   name: string;
   slug: string;
   status: MenuStatus;
-  onSave: (data: { name: string; slug: string; status: MenuStatus }) => Promise<boolean>;
+  updatedAt: string;
+  /** Only what was edited here, so a colleague's change to the rest stays. */
+  onSave: (changes: { name?: string; slug?: string; status?: MenuStatus }) => Promise<boolean>;
 }
 
 function MenuDetailsForm(props: MenuDetailsFormProps) {
@@ -332,6 +336,17 @@ function MenuDetailsForm(props: MenuDetailsFormProps) {
   const [name, setName] = useState(props.name);
   const [slug, setSlug] = useState(props.slug);
   const [status, setStatus] = useState<MenuStatus>(props.status);
+  // What the server last had: from the newest reread, or from a save made since then.
+  const [saved, setSaved] = useState({ name: props.name, slug: props.slug, status: props.status });
+  const [seenAt, setSeenAt] = useState(props.updatedAt);
+  // A newer menu came in: only the fields left alone follow it.
+  if (seenAt !== props.updatedAt) {
+    setSeenAt(props.updatedAt);
+    setSaved({ name: props.name, slug: props.slug, status: props.status });
+    if (name.trim() === saved.name) setName(props.name);
+    if (slug === saved.slug) setSlug(props.slug);
+    if (status === saved.status) setStatus(props.status);
+  }
   const savingRef = useRef(false);
   const slugValid = SLUG_PATTERN.test(slug);
   const canSave = name.trim().length > 0 && slugValid;
@@ -343,10 +358,21 @@ function MenuDetailsForm(props: MenuDetailsFormProps) {
       onSubmit={(event) => {
         event.preventDefault();
         if (!canSave || savingRef.current) return;
+        const changes = {
+          ...(name.trim() !== saved.name && { name: name.trim() }),
+          ...(slug !== saved.slug && { slug }),
+          ...(status !== saved.status && { status }),
+        };
+        if (Object.keys(changes).length === 0) return;
         savingRef.current = true;
-        void props.onSave({ name: name.trim(), slug, status }).finally(() => {
-          savingRef.current = false;
-        });
+        void props
+          .onSave(changes)
+          .then((ok) => {
+            if (ok) setSaved((current) => ({ ...current, ...changes }));
+          })
+          .finally(() => {
+            savingRef.current = false;
+          });
       }}
     >
       <Input
@@ -396,7 +422,7 @@ interface SectionCardProps {
   onToggleSoldOut: (item: MenuItem, soldOut: boolean) => void;
   onMoveItem: (item: MenuItem, delta: -1 | 1) => void;
   onReorderItems: (ids: string[]) => void;
-  onSaveItem: (item: MenuItem, draft: ItemDraft) => Promise<boolean>;
+  onSaveItem: (item: MenuItem, changes: Partial<ItemDraft>) => Promise<boolean>;
   onDeleteItem: (item: MenuItem) => void;
 }
 
@@ -405,6 +431,7 @@ function SectionCard(props: SectionCardProps) {
   const { t } = useTranslation();
   const [renaming, setRenaming] = useState(false);
   const [name, setName] = useState(section.name);
+  const [renamedFrom, setRenamedFrom] = useState(section.name);
   const [savingRename, setSavingRename] = useState(false);
   const savingRenameRef = useRef(false);
   const itemDrag = useDragReorder(
@@ -430,6 +457,11 @@ function SectionCard(props: SectionCardProps) {
             onSubmit={(event) => {
               event.preventDefault();
               if (name.trim() === "" || savingRenameRef.current) return;
+              // Untouched: sending it would undo a colleague's rename made meanwhile.
+              if (name.trim() === renamedFrom) {
+                setRenaming(false);
+                return;
+              }
               savingRenameRef.current = true;
               setSavingRename(true);
               void props
@@ -499,6 +531,7 @@ function SectionCard(props: SectionCardProps) {
             onClick={() => {
               // Start from the live name, not a draft an earlier Cancel left behind.
               setName(section.name);
+              setRenamedFrom(section.name);
               setRenaming(true);
             }}
           >
@@ -523,7 +556,7 @@ function SectionCard(props: SectionCardProps) {
         <ul className={styles.items}>
           {section.items.map((item, itemIndex) => (
             <MenuItemRow
-              key={`${item.id}:${item.name}:${item.priceCents}:${item.description ?? ""}`}
+              key={item.id}
               item={item}
               index={itemIndex}
               count={section.items.length}

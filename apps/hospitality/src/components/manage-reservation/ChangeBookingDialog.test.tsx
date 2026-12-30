@@ -91,6 +91,15 @@ async function pickSlot() {
   fireEvent.click(option);
 }
 
+/** The button is there from the start, but a click does nothing until the table is held. */
+function readyConfirmButton() {
+  return waitFor(() => {
+    const button = screen.getByRole<HTMLButtonElement>("button", { name: /confirm change/i });
+    expect(button.disabled).toBe(false);
+    return button;
+  });
+}
+
 describe("ChangeBookingDialog", () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -146,6 +155,16 @@ describe("ChangeBookingDialog", () => {
       });
     });
 
+    it("words a closure the venue left without a message (#14787)", async () => {
+      const closure = { message: "Server English.", isDefault: true };
+      mockGetAvailability.mockResolvedValue({ data: [], closure });
+      setup();
+      fireEvent.click(day("2099-06-17"));
+      fireEvent.click(screen.getByRole("button", { name: /find available times/i }));
+      expect(await screen.findByText("Closed on this date.")).toBeDefined();
+      expect(screen.queryByText("Server English.")).toBeNull();
+    });
+
     it("marks the date closed in the dialog's calendar", async () => {
       await listClosedDate();
       fireEvent.click(screen.getByRole("button", { name: /see other dates/i }));
@@ -171,6 +190,16 @@ describe("ChangeBookingDialog", () => {
         partySize: 4,
       })
     );
+  });
+
+  it("does not say 'other' times when only an experience it can't offer is left (#15169)", async () => {
+    mockGetAvailability.mockResolvedValue({
+      data: [],
+      offers: [{ ...slot, experience: { id: "exp_1", name: "Golden Hour" } }],
+    });
+    setup();
+    fireEvent.click(screen.getByRole("button", { name: /find available times/i }));
+    expect(await screen.findByText("No available times")).toBeDefined();
   });
 
   it("shows the venue's pause notice from the listing, as the booking widget does", async () => {
@@ -316,7 +345,7 @@ describe("ChangeBookingDialog", () => {
     const { onChanged } = setup();
     await pickSlot();
     await waitFor(() => expect(mockCreateForVenue).toHaveBeenCalled());
-    fireEvent.click(await screen.findByRole("button", { name: /confirm change/i }));
+    fireEvent.click(await readyConfirmButton());
     await waitFor(() =>
       expect(onChanged).toHaveBeenCalledWith(expect.objectContaining({ id: "res_1" }))
     );
@@ -352,6 +381,33 @@ describe("ChangeBookingDialog", () => {
     resolveHold({ hold: { id: "h1" } });
     await screen.findByRole("button", { name: /confirm change/i });
     expect(mockCreateForVenue).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps the hold while the change is being confirmed, and says when it fails (#14973)", async () => {
+    let refuse!: (reason: Error) => void;
+    mockModifyManaged.mockImplementation(
+      () => new Promise((_resolve, reject) => (refuse = reject))
+    );
+    const { onClose } = setup();
+    await pickSlot();
+    fireEvent.click(await readyConfirmButton());
+    await waitFor(() => expect(mockModifyManaged).toHaveBeenCalledTimes(1));
+
+    const cancel = screen.getByRole("button", { name: /^cancel$/i });
+    expect(cancel).toHaveAttribute("aria-disabled", "true");
+    fireEvent.click(cancel);
+    fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
+    fireEvent.click(screen.getByRole("option", { name: /8:00/ }));
+    fireEvent.click(screen.getByRole("button", { name: /back/i }));
+    await act(async () => {});
+    expect(mockReleaseForVenue).not.toHaveBeenCalled();
+    expect(mockCreateForVenue).toHaveBeenCalledTimes(1);
+    expect(onClose).not.toHaveBeenCalled();
+
+    await act(async () => refuse(problem(409, "SLOT_UNAVAILABLE")));
+    expect(await screen.findByRole("alert")).toBeInTheDocument();
+    await act(async () => void fireEvent.click(cancel));
+    expect(onClose).toHaveBeenCalledTimes(1);
   });
 
   it("releases the hold when closed", async () => {
@@ -395,7 +451,7 @@ describe("ChangeBookingDialog", () => {
     mockModifyManaged.mockRejectedValueOnce(problem(409, code));
     setup();
     await pickSlot();
-    fireEvent.click(await screen.findByRole("button", { name: /confirm change/i }));
+    fireEvent.click(await readyConfirmButton());
     const alert = await screen.findByRole("alert");
     expect(alert.textContent).toMatch(pattern);
   });
@@ -409,7 +465,7 @@ describe("ChangeBookingDialog", () => {
     mockModifyManaged.mockRejectedValueOnce(problem(409, code));
     setup({ venue: { ...venue, phone: "+1 555 0100" } });
     await pickSlot();
-    fireEvent.click(await screen.findByRole("button", { name: /confirm change/i }));
+    fireEvent.click(await readyConfirmButton());
     const alert = await screen.findByRole("alert");
     const link = within(alert).getByRole("link", { name: /\+1 555 0100/ });
     expect(link.getAttribute("href")).toBe("tel:+1 555 0100");
@@ -419,7 +475,7 @@ describe("ChangeBookingDialog", () => {
     mockModifyManaged.mockRejectedValueOnce(problem(409, "PARTY_SIZE_DEPOSIT_HELD"));
     setup();
     await pickSlot();
-    fireEvent.click(await screen.findByRole("button", { name: /confirm change/i }));
+    fireEvent.click(await readyConfirmButton());
     const alert = await screen.findByRole("alert");
     expect(within(alert).queryByRole("link")).toBeNull();
   });
@@ -428,7 +484,7 @@ describe("ChangeBookingDialog", () => {
     mockModifyManaged.mockRejectedValueOnce(problem(409, "SLOT_UNAVAILABLE"));
     setup({ venue: { ...venue, phone: "+1 555 0100" } });
     await pickSlot();
-    fireEvent.click(await screen.findByRole("button", { name: /confirm change/i }));
+    fireEvent.click(await readyConfirmButton());
     const alert = await screen.findByRole("alert");
     expect(within(alert).queryByRole("link")).toBeNull();
   });
@@ -437,7 +493,7 @@ describe("ChangeBookingDialog", () => {
     mockModifyManaged.mockRejectedValueOnce(problem(409, "SLOT_UNAVAILABLE"));
     setup();
     await pickSlot();
-    fireEvent.click(await screen.findByRole("button", { name: /confirm change/i }));
+    fireEvent.click(await readyConfirmButton());
     const alert = await screen.findByRole("alert");
     expect(within(alert).getByText("Couldn't change your booking")).toBeDefined();
   });

@@ -14,6 +14,7 @@ import {
   WidgetLocalePicker,
   VenueThemeScope,
 } from "../components/booking-widget/index.js";
+import { VenueLocation } from "../components/manage-reservation/VenueLocation.js";
 import { FloorPlanCanvas } from "../components/floor-plan/index.js";
 import type { TableDisplayStatus } from "../components/floor-plan/table-status.js";
 import {
@@ -111,6 +112,9 @@ export function ProposalPage() {
   );
 }
 
+const isLinkOver = (error: unknown): boolean =>
+  error instanceof ProposalLoadError && error.type === "notFound";
+
 /** Paid, but the webhook that accepts the proposal has not landed yet. */
 const isUnsettled = (status: ProposalData["status"] | undefined): boolean =>
   status === "SENT" || status === "EXPIRED";
@@ -135,8 +139,11 @@ function ProposalPageContent() {
         throw new ProposalLoadError("error");
       }
     },
-    enabled: token !== "",
+    // A replaced link stays over: a later read that fails in passing would bring its terms back.
+    enabled: (query) => token !== "" && (awaiting || !isLinkOver(query.state.error)),
     retry: false,
+    // Guests keep an offer open for days, while the venue may revise or withdraw it.
+    refetchOnWindowFocus: true,
     // After paying, the deposit capture arrives by webhook: poll until the proposal turns ACCEPTED.
     refetchInterval: (query) => (awaiting && isUnsettled(query.state.data?.status) ? 2000 : false),
   });
@@ -166,7 +173,7 @@ function ProposalPageContent() {
     );
   }
 
-  if (!data) {
+  if (!data || (isLinkOver(error) && !awaiting)) {
     if (error instanceof ProposalLoadError && error.type === "busy") {
       return (
         <main>
@@ -197,6 +204,7 @@ function ProposalPageContent() {
   const money = (cents: number) =>
     formatCurrencyFromCents(cents, data.venue.currencyCode, i18n.language);
   const timeRange = formatProposalTimeRange(data.startTime, data.endTime, i18n.language);
+  const planTables = data.tables.filter((table) => table.floorPlanId === data.floorPlan?.id);
   const highlight = new Map<string, TableDisplayStatus>(
     data.tables.map((table) => [table.id, "reserved-soon"])
   );
@@ -229,6 +237,9 @@ function ProposalPageContent() {
               <Text variant="body" color="secondary">
                 {t("proposalPage.seats", { count: data.seatCount })}
               </Text>
+              {data.venue.address ? (
+                <VenueLocation venueName={data.venue.name} address={data.venue.address} />
+              ) : null}
             </Stack>
           </Card>
 
@@ -241,7 +252,7 @@ function ProposalPageContent() {
               >
                 <FloorPlanCanvas
                   floorPlan={toFloorPlan(data.floorPlan)}
-                  tables={data.tables.map(toTable)}
+                  tables={planTables.map(toTable)}
                   tableStatuses={highlight}
                   onTableMove={NO_OP}
                   onTableSelect={NO_OP}

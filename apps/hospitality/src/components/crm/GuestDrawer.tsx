@@ -1,4 +1,12 @@
-import { useReducer, useEffect, useCallback, useMemo, useState, type ChangeEvent } from "react";
+import {
+  useReducer,
+  useEffect,
+  useCallback,
+  useMemo,
+  useRef,
+  useState,
+  type ChangeEvent,
+} from "react";
 import { useTranslation } from "react-i18next";
 import {
   Alert,
@@ -26,6 +34,7 @@ import { useFormOffer } from "../form-chat/useFormOffer.js";
 import { GuestCard } from "./GuestCard.js";
 import { createGuestDrawerChatAdapter } from "./guest-drawer-chat-adapter.js";
 import { createGuestFormSchema, DIETARY_RESTRICTION_OPTIONS } from "./guest-form-schema.js";
+import { dietaryRestrictionText } from "./guest-signals.js";
 
 /* ── Reducer ────────────────────────────────── */
 
@@ -153,6 +162,9 @@ export function GuestDrawer({
   const { toast } = useToast();
   const { formatCalendarDate } = useVenueFormat();
 
+  /** What the form holds now, replaced on every edit. */
+  const latestEditRef = useRef<object | null>(null);
+
   const {
     fields,
     setField,
@@ -170,6 +182,7 @@ export function GuestDrawer({
     async (data) => {
       if (!guest) return;
       const original = seed ?? guest;
+      const submittedEdit = latestEditRef.current;
       await onSave(guest.id, {
         // Only what was edited here is sent, so a colleague's change made meanwhile stays.
         name: patchValue(data.name, original.name) ?? undefined,
@@ -191,12 +204,19 @@ export function GuestDrawer({
           dietaryRestrictions: extras.dietaryRestrictions,
         },
       });
-      dispatch({ type: "add_tag" });
-      dispatch({ type: "set_editing", isEditing: false });
+      // Edited again while the save was going: that change is not saved yet, so keep editing.
+      if (latestEditRef.current === submittedEdit) {
+        dispatch({ type: "add_tag" });
+        dispatch({ type: "set_editing", isEditing: false });
+      }
       toast({ title: t("crm.drawer.updated"), variant: "success" });
     },
     guestFormSchema
   );
+
+  useEffect(() => {
+    latestEditRef.current = { fields, extras };
+  }, [fields, extras]);
 
   useEffect(() => {
     if (guest && open) {
@@ -259,6 +279,7 @@ export function GuestDrawer({
   };
 
   const handleCancelEdit = useCallback(() => {
+    if (isPending) return;
     if (guest) {
       dispatch({ type: "reset", guest });
       resetForm();
@@ -267,13 +288,22 @@ export function GuestDrawer({
     // read-only view. The form is reset either way, which clears every chat mark.
     dispatch({ type: "set_editing", isEditing: chatOpen });
     if (chatOpen) setDiscardedNotice(t("formChat.guest.discarded"));
-  }, [guest, resetForm, chatOpen, t]);
+  }, [guest, resetForm, chatOpen, isPending, t]);
 
   // Same pre-existing bug RecoveryCaseDrawer.tsx had: this drawer also loses its exit
   // animation because GuestsPage nulls `guest` the instant it clears the selection.
   // Left unfixed here — out of scope for the fix this lint rule was added for.
   // eslint-disable-next-line mbe-local/no-early-return-before-open-prop
   if (!guest) return null;
+
+  // The assistant can save any restriction: one outside the standard list must be removable too.
+  const dietaryOptions = [
+    ...new Set<string>([
+      ...DIETARY_RESTRICTION_OPTIONS,
+      ...(seed?.dietaryRestrictions ?? []),
+      ...extras.dietaryRestrictions,
+    ]),
+  ];
 
   const isEmailValid =
     !fields.email.trim() || guestFormSchema.shape.email.safeParse(fields.email).success;
@@ -284,17 +314,29 @@ export function GuestDrawer({
   return (
     <Drawer
       open={open}
-      onClose={onClose}
+      // The save answers into this form, so it stays open until then (ADR-057 rule 4).
+      onClose={() => {
+        if (!isPending) onClose();
+      }}
       title={isEditing ? t("crm.drawer.editTitle", { name: guest.name }) : guest.name}
       side="right"
       size={chatOpen ? "wide" : "default"}
       footer={
         isEditing ? (
           <Stack direction="row" gap="sm" justify="end">
-            <Button variant="ghost" onClick={handleCancelEdit} disabled={isPending}>
+            <Button
+              variant="ghost"
+              onClick={handleCancelEdit}
+              aria-disabled={isPending || undefined}
+            >
               {t("crm.drawer.cancel")}
             </Button>
-            <Button variant="primary" onClick={handleSubmit} disabled={isPending || !isFormValid}>
+            <Button
+              variant="primary"
+              onClick={handleSubmit}
+              disabled={!isFormValid}
+              aria-disabled={isPending || undefined}
+            >
               {isPending ? t("crm.drawer.saving") : t("crm.drawer.save")}
             </Button>
           </Stack>
@@ -419,10 +461,10 @@ export function GuestDrawer({
                   {t("crm.card.dietary")}
                 </Text>
                 <Stack gap="xs">
-                  {DIETARY_RESTRICTION_OPTIONS.map((restriction) => (
+                  {dietaryOptions.map((restriction) => (
                     <Checkbox
                       key={restriction}
-                      label={t(`crm.drawer.dietaryOption.${restriction}`)}
+                      label={dietaryRestrictionText(restriction, t)}
                       checked={extras.dietaryRestrictions.includes(restriction)}
                       onCheckedChange={() => dispatch({ type: "toggle_dietary", restriction })}
                     />

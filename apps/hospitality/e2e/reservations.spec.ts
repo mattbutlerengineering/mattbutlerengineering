@@ -1,9 +1,12 @@
+import type { Page } from "@playwright/test";
 import { test, expect } from "./fixtures.js";
 import { DB_NAME } from "../src/lib/offline-cache.js";
 import { SERVER_ERROR_BODY } from "./problem-details.js";
 // Screenshots saved to e2e/screenshots/{spec}-{state}.png on test run
 
-const KPI_LABELS = ["Total", "Confirmed", "Pending", "Cancelled"] as const;
+const statusFilter = (page: Page) => page.getByRole("combobox", { name: "Filter by status" });
+
+const KPI_LABELS = ["Covers", "Reservations", "Confirmed", "Pending", "Cancelled"] as const;
 
 test.describe("CF-6: Reservations page with filtering", () => {
   test("page loads with header and KPIs counted from the fixture", async ({ mockedPage }) => {
@@ -13,10 +16,13 @@ test.describe("CF-6: Reservations page with filtering", () => {
       mockedPage.getByRole("heading", { name: "Reservations", exact: true })
     ).toBeVisible();
 
-    // Four KPI groups, named by label (rialto Stat); the fixture holds 4 reservations.
+    // KPI groups, named by label (rialto Stat); the fixture holds 4 reservations, one cancelled.
     // AnimatedNumber exposes one accessible text node plus an aria-hidden visual twin.
-    await expect(mockedPage.getByRole("group", { name: "Total", exact: true })).toHaveText(
-      /^Total\s*44?$/
+    await expect(mockedPage.getByRole("group", { name: "Reservations", exact: true })).toHaveText(
+      /^Reservations\s*44?$/
+    );
+    await expect(mockedPage.getByRole("group", { name: "Covers", exact: true })).toHaveText(
+      /^Covers\s*\d+$/
     );
     await expect(mockedPage.getByRole("group", { name: "Cancelled", exact: true })).toHaveText(
       /^Cancelled\s*11?$/
@@ -24,13 +30,20 @@ test.describe("CF-6: Reservations page with filtering", () => {
     await mockedPage.screenshot({ path: "e2e/screenshots/reservations-list.png", fullPage: true });
   });
 
-  test("displays status filter segments and search input", async ({ mockedPage }) => {
+  test("offers every status in the filter, and shows the search input", async ({ mockedPage }) => {
     await mockedPage.goto("reservations");
 
-    await expect(mockedPage.getByRole("radio", { name: "All" })).toBeVisible();
-    await expect(mockedPage.getByRole("radio", { name: "Confirmed" })).toBeVisible();
-    await expect(mockedPage.getByRole("radio", { name: "Pending" })).toBeVisible();
-    await expect(mockedPage.getByRole("radio", { name: "Cancelled" })).toBeVisible();
+    await statusFilter(mockedPage).click();
+    // Each option carries that status's count for the day.
+    await expect(mockedPage.getByRole("option")).toHaveText([
+      /^All statuses · 4$/,
+      /^Confirmed · \d+$/,
+      /^Pending · \d+$/,
+      /^Cancelled · \d+$/,
+      /^No-show · \d+$/,
+      /^Completed · \d+$/,
+    ]);
+    await mockedPage.keyboard.press("Escape");
 
     const searchInput = mockedPage.getByPlaceholder("Name, email or phone...");
     await expect(searchInput).toBeVisible();
@@ -43,7 +56,8 @@ test.describe("CF-6: Reservations page with filtering", () => {
   test("status filter updates list when Confirmed is selected", async ({ mockedPage }) => {
     await mockedPage.goto("reservations");
 
-    await mockedPage.getByRole("radio", { name: "Confirmed" }).click();
+    await statusFilter(mockedPage).click();
+    await mockedPage.getByRole("option", { name: /^Confirmed · \d+$/ }).click();
 
     await expect(mockedPage).toHaveURL(/status=CONFIRMED/);
   });
@@ -65,7 +79,8 @@ test.describe("CF-6: Reservations page with filtering", () => {
   test("All filter clears status selection", async ({ mockedPage }) => {
     await mockedPage.goto("reservations?status=CONFIRMED");
 
-    await mockedPage.getByRole("radio", { name: "All" }).click();
+    await statusFilter(mockedPage).click();
+    await mockedPage.getByRole("option", { name: "All statuses" }).click();
 
     await expect(mockedPage).not.toHaveURL(/status=CONFIRMED/);
   });
@@ -130,8 +145,8 @@ test.describe("CF-6: Reservations page with filtering", () => {
     // options can also read "Alice Johnson" once it is open.
     await expect(mockedPage.getByRole("row").filter({ hasText: "Alice Johnson" })).toBeVisible();
     await expect(alert).toHaveCount(0);
-    await expect(mockedPage.getByRole("group", { name: "Total", exact: true })).toHaveText(
-      /^Total\s*44?$/
+    await expect(mockedPage.getByRole("group", { name: "Reservations", exact: true })).toHaveText(
+      /^Reservations\s*44?$/
     );
     await expect(mockedPage.getByRole("group", { name: /unavailable/ })).toHaveCount(0);
     await expect(
@@ -146,6 +161,16 @@ test.describe("CF-6: Reservations page with filtering", () => {
 // #10060: hosts work from phones during service; at 375px the list is cards, not a table that
 // scrolls sideways (it measured 933px of content in a 293px area).
 test.describe("Reservations on a phone (375px)", () => {
+  test("a link to a filter opens with that filter named on screen (#14801)", async ({
+    mockedPage,
+  }) => {
+    await mockedPage.setViewportSize({ width: 375, height: 812 });
+    await mockedPage.goto("reservations?status=COMPLETED");
+
+    await expect(statusFilter(mockedPage)).toHaveText(/^Completed · \d+$/);
+    await expect(statusFilter(mockedPage)).toBeInViewport({ ratio: 1 });
+  });
+
   test("each reservation is a card with party, table, status and a 44px View; nothing scrolls sideways", async ({
     mockedPage,
   }) => {

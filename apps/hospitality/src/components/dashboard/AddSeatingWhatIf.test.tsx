@@ -9,6 +9,9 @@ import { useLostDemandWhatIf } from "../../hooks/useLostDemandWhatIf.js";
 
 vi.mock("../../hooks/useLostDemandWhatIf.js", () => ({ useLostDemandWhatIf: vi.fn() }));
 
+const role = vi.hoisted(() => ({ isManager: true }));
+vi.mock("../../hooks/useIsManager.js", () => ({ useIsManager: () => role.isManager }));
+
 // 2026-11-01 is a Sunday: the window holds four Fridays and four Saturdays.
 const demand: LostDemand = {
   venueId: "v1",
@@ -51,6 +54,7 @@ function respond(over: Partial<LostDemandWhatIf>) {
 describe("AddSeatingWhatIf", () => {
   beforeEach(() => {
     vi.mocked(useLostDemandWhatIf).mockReset();
+    role.isManager = true;
     respond({});
   });
 
@@ -111,9 +115,9 @@ describe("AddSeatingWhatIf", () => {
   });
 
   it("computes the next upcoming date for a weekday", () => {
-    // 2026-11-01 is Sunday (0); Friday (5) is 2026-11-06; Sunday (0) stays 2026-11-01.
+    // 2026-11-01 is Sunday (0). Its own weekday is a week off: the estimate starts tomorrow too.
     expect(nextDateForWeekday(5, "2026-11-01")).toBe("2026-11-06");
-    expect(nextDateForWeekday(0, "2026-11-01")).toBe("2026-11-01");
+    expect(nextDateForWeekday(0, "2026-11-01")).toBe("2026-11-08");
     expect(nextDateForWeekday(6, "2026-11-06")).toBe("2026-11-07");
   });
 
@@ -133,20 +137,29 @@ describe("AddSeatingWhatIf", () => {
     );
   });
 
-  it("navigates to Availability Special Dates pre-filled with editDate when inside a Router (#12873)", async () => {
+  it("asks the Exceptions page for the date and time when inside a Router (#14943)", async () => {
     const router = createMemoryRouter(
       [
         { path: "/", element: <AddSeatingWhatIf venueId="v1" demand={demand} /> },
-        { path: "/availability/special-dates", element: <div data-testid="special-dates-dest" /> },
+        { path: "/availability/exceptions", element: <div data-testid="exceptions-dest" /> },
       ],
       { initialEntries: ["/"] }
     );
     render(<RouterProvider router={router} />);
 
     await userEvent.click(screen.getByRole("button", { name: /apply this seating/i }));
-    expect(await screen.findByTestId("special-dates-dest")).toBeInTheDocument();
-    expect(router.state.location.pathname).toBe("/availability/special-dates");
-    expect(router.state.location.search).toMatch(/editDate=\d{4}-\d{2}-\d{2}/);
+    expect(await screen.findByTestId("exceptions-dest")).toBeInTheDocument();
+    const asked = new URLSearchParams(router.state.location.search);
+    expect(asked.get("seatingDate")).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    expect(asked.get("seatingTime")).toBe("21:00");
+  });
+
+  it("does not offer a Host hours they cannot change (#14943)", () => {
+    role.isManager = false;
+    render(<AddSeatingWhatIf venueId="v1" demand={demand} onApplySeating={vi.fn()} />);
+
+    expect(screen.getByText(/^Estimate:/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /apply this seating/i })).toBeNull();
   });
 
   it("shows a skeleton while the answer loads", () => {
@@ -175,6 +188,19 @@ describe("AddSeatingWhatIf", () => {
     expect(screen.getByText(/couldn't estimate this seating/i)).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: /retry|try again/i }));
     expect(refetch).toHaveBeenCalled();
+  });
+
+  it("keeps the estimate on screen when a later refresh fails (#14862)", () => {
+    vi.mocked(useLostDemandWhatIf).mockReturnValue({
+      data: answer,
+      isLoading: false,
+      error: new Error("boom"),
+      refetch: vi.fn(),
+    });
+    render(<AddSeatingWhatIf venueId="v1" demand={demand} />);
+
+    expect(screen.getByText(/^Estimate:/)).toBeInTheDocument();
+    expect(screen.queryByText(/couldn't estimate this seating/i)).toBeNull();
   });
 
   it("renders nothing, and asks nothing, without timed demand or a venue", () => {

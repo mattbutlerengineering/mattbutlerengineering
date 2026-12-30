@@ -4,6 +4,7 @@ import type { TimeSlot } from "@mbe/types";
 import type { ManagedReservation, ManagedReservationVenue } from "@mbe/api-client";
 import { Alert, Button, Dialog, Stack } from "@mattbutlerengineering/rialto";
 import { DatePartySelector, TimeSlotPicker } from "../booking-widget/index.js";
+import { closureMessages } from "../booking-widget/closure-messages.js";
 import { useBookingFlow } from "../booking-widget/useBookingFlow.js";
 import { useChangeBooking } from "../../hooks/useChangeBooking.js";
 import { usePublicApiClient } from "../../hooks/usePublicApiClient.js";
@@ -67,6 +68,7 @@ export function ChangeBookingDialog({
   // The draft starts from the reservation and a calendar pick never clears it.
   const date = data.selectedDate ?? reservation.date;
   const { partySize } = data;
+  const closures = closureMessages(data.closures, t);
 
   const durationMs =
     new Date(reservation.endTime).getTime() - new Date(reservation.startTime).getTime();
@@ -82,7 +84,11 @@ export function ChangeBookingDialog({
       ? Math.max(1, reservation.partySize - venue.maxPartySizeChange)
       : null;
 
+  // Leaving, or picking again, gives up the held table, which the change being confirmed needs.
+  const confirmingNow = status === "confirming" || undefined;
+
   const close = () => {
+    if (confirmingNow) return;
     void abandon();
     onClose();
   };
@@ -93,12 +99,14 @@ export function ChangeBookingDialog({
   };
 
   const backToDates = () => {
+    if (confirmingNow) return;
     void abandon();
     setSelected(null);
     actions.goToDateParty();
   };
 
   const pick = (slot: TimeSlot) => {
+    if (confirmingNow) return;
     setSelected(slot);
     void selectSlot({
       date,
@@ -123,7 +131,7 @@ export function ChangeBookingDialog({
       title={t("manageReservation.change.title")}
       footer={
         <div className={styles.actions}>
-          <Button variant="secondary" onClick={close} disabled={status === "confirming"}>
+          <Button variant="secondary" onClick={close} aria-disabled={confirmingNow}>
             {t("manageReservation.change.cancel")}
           </Button>
           <Button
@@ -151,14 +159,15 @@ export function ChangeBookingDialog({
             venueTimezone={venue.ianaTimezone}
             phone={venue.phone}
             maxDate={bookableThrough}
-            closedDates={data.closures}
+            closedDates={closures}
             fallbackOperatingHours={data.venueConfig?.operatingHours}
             closedDatesCoverageEnd={data.closedDatesCoverageEnd}
             keepSelectableDate={reservation.date}
           />
         ) : (
           <TimeSlotPicker
-            slots={data.slots}
+            // This dialog doesn't list experiences, so the picker must not count them (#15169).
+            slots={data.slots.filter((s) => !s.experience)}
             selectedSlot={selected}
             // Also loading while a hold request for a just-tapped slot is in
             // flight, so a second tap can't race it into holding (and then
@@ -170,7 +179,7 @@ export function ChangeBookingDialog({
             date={date}
             partySize={partySize}
             venueTimezone={venue.ianaTimezone}
-            closure={data.closures[date]}
+            closure={closures[date]}
             bookingPaused={data.bookingPaused}
           />
         )}

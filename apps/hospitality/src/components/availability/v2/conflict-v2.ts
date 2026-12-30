@@ -1,4 +1,5 @@
-import type { SharedBlockTarget } from "@mbe/availability";
+import type { ConfigIssueCodeV2, SharedBlockTarget } from "@mbe/availability";
+import type { TFunction } from "i18next";
 import { describeApiError } from "../../../lib/describe-api-error.js";
 
 /** Parsed ADR-044 conflict details returned by V2 endpoints on `422 invalid-config`. */
@@ -71,13 +72,56 @@ export function parseV2Conflict(error: unknown): V2Conflict | null {
   return null;
 }
 
-/** Extracts a concise human-readable error message from a V2 API refusal. */
-export function describeV2Refusal(error: unknown, fallback: string): string {
-  const details = (
-    error as { problemDetails?: { detail?: string; issues?: Array<{ message?: string }> } } | null
-  )?.problemDetails;
-  const issueMessage = details?.issues?.[0]?.message;
-  if (issueMessage) return issueMessage;
-  if (details?.detail) return details.detail;
-  return describeApiError(error).detail || fallback;
+/** Rules a save can break, each with its sentence in `availabilityV2.refusal`. */
+const REFUSAL_COPY: Readonly<
+  Record<ConfigIssueCodeV2 | "unknown_reference" | "strands_booking" | "cannot_cancel", true>
+> = {
+  invalid: true,
+  no_default_schedule: true,
+  multiple_default_schedules: true,
+  unknown_schedule: true,
+  close_before_open: true,
+  last_seating_after_close: true,
+  last_seating_before_open: true,
+  seating_outside_service: true,
+  duplicate_service_weekday: true,
+  overlap: true,
+  ends_before_start: true,
+  window_ends_before_start: true,
+  exception_conflict: true,
+  cannot_modify_closed_date: true,
+  different_hours_empty: true,
+  pacing_cap_single_date_only: true,
+  pacing_cap_different_hours_only: true,
+  block_conflict: true,
+  party_range_exceeds_venue_max: true,
+  unknown_reference: true,
+  strands_booking: true,
+  cannot_cancel: true,
+};
+
+function hasRefusalCopy(code: string | undefined): code is keyof typeof REFUSAL_COPY {
+  return code !== undefined && Object.hasOwn(REFUSAL_COPY, code);
+}
+
+/**
+ * Why the server refused an availability save, or what every other page says about the failure.
+ * `editing`: the save replaces a stored rule. The server refuses it as long as that rule isn't the
+ * one the editor opened, so reading the latest is not enough.
+ */
+export function describeV2Refusal(
+  error: unknown,
+  t: TFunction,
+  { editing = false }: { readonly editing?: boolean } = {}
+): string {
+  const details = (error as { problemDetails?: RawProblemDetails } | null)?.problemDetails;
+  if (details?.code === "version-conflict") {
+    return editing
+      ? t("availabilityV2.common.ruleChanged")
+      : t("availability.close.versionConflict");
+  }
+  if (details?.code === "stranded-bookings") return t("availabilityV2.refusal.strands_booking");
+  const issue = details?.issues?.[0];
+  if (hasRefusalCopy(issue?.code)) return t(`availabilityV2.refusal.${issue.code}`);
+  return issue?.message ?? describeApiError(error, t).detail;
 }

@@ -1,6 +1,7 @@
 import type { FastifyPluginAsync } from "fastify";
 import type Stripe from "stripe";
 import { createProblemDetails } from "@mbe/types";
+import { ownRefundAmount, refundedAppAmount } from "../services/stripe-amount.js";
 import type { DepositService } from "../services/deposit.js";
 import type { PaymentsPort } from "../transitions/ports.js";
 import type { DomainServices } from "../services/domain-services.js";
@@ -318,22 +319,30 @@ async function onChargeRefunded(event: Stripe.Event, deps: WebhookDeps): Promise
         { depositId: deposit.id, paymentIntentId, amountRefunded: charge.amount_refunded },
         "charge.refunded received for a captured deposit; reconciling post-capture refund"
       );
-      await deps.deposits.recordPostCaptureRefund(deposit.id, charge.amount_refunded);
+      // An old event still counts a refund that failed since. Once that money was paid another way,
+      // only Stripe's current total can be added to it (#15136).
+      const refundedCents = deposit.refundSettledCents
+        ? (await deps.payments.getChargeAmounts(paymentIntentId)).refundedCents
+        : refundedAppAmount(charge.amount_refunded, charge.currency);
+      const recorded = await deps.deposits.recordPostCaptureRefund(deposit.id, refundedCents);
+      // Staff may have paid back a failed refund by hand (#15129).
+      if (recorded.refundOwedCents) await deps.deposits.refreshRefundOwed(deposit.id);
     }
   });
 }
 
 /**
- * A closure refund is recorded `done` once Stripe accepts it, but a refund created `pending`
- * can still fail or be canceled afterwards (#7794). Only refunds tagged by our closureRefund
- * leg count; the outcome returns to `failed` so Manager Retry re-runs it (the failed-count
+ * A refund Stripe accepted can still fail or be canceled afterwards. Only our own refunds count.
+ * One made by a cancellation, a no-show or a lost event is recorded on the deposit as still owed
+ * (#15129). A closure refund is recorded `done` once accepted (#7794); its outcome returns to `failed` so Manager Retry re-runs it (the failed-count
  * idempotency key then makes a fresh refund).
  */
 async function onChargeRefundUpdated(event: Stripe.Event, deps: WebhookDeps): Promise<void> {
   const refund = event.data.object as Stripe.Refund;
   if (refund.status !== "failed" && refund.status !== "canceled") return;
   const depositId = refund.metadata?.depositId;
-  if (refund.metadata?.leg !== "closureRefund" || !depositId) return;
+  const leg = refund.metadata?.leg;
+  if ((leg !== "closureRefund" && leg !== "refundPartial") || !depositId) return;
   const paymentIntentId =
     typeof refund.payment_intent === "string" ? refund.payment_intent : refund.payment_intent?.id;
   if (!paymentIntentId) return;
@@ -341,6 +350,17 @@ async function onChargeRefundUpdated(event: Stripe.Event, deps: WebhookDeps): Pr
   await withDepositVenueContext(paymentIntentId, event.type, async () => {
     const deposit = await deps.deposits.getByPaymentIntentId(paymentIntentId);
     if (!deposit || deposit.id !== depositId) return;
+    if (leg === "refundPartial") {
+      logger.info(
+        { depositId, paymentIntentId, refundId: refund.id, status: refund.status },
+        "deposit refund failed at Stripe; recording what the guest is still owed"
+      );
+      await deps.deposits.refreshRefundOwed(
+        depositId,
+        ownRefundAmount(refund.amount, refund.currency)
+      );
+      return;
+    }
     logger.info(
       { depositId, paymentIntentId, refundId: refund.id, status: refund.status },
       "closure refund failed at Stripe; marking its outcome failed"

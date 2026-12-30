@@ -43,10 +43,9 @@ export interface TableDetailsFormProps {
 /**
  * Editable details for the table selected on the floor plan.
  *
- * Mount this with `key={table.id}` — the form seeds its fields from the table
- * once, and remounting on selection is what re-seeds them. That keeps the
- * component free of the useEffect+setState prop-sync that would otherwise be
- * needed, and means a half-typed edit can never leak onto another table.
+ * Mount this with `key={table.id}`, so a half-typed edit can never leak onto
+ * another table. While nothing is edited the fields follow the table, so a
+ * colleague's change shows here as it does on the canvas (#14888).
  *
  * Shape, size and position are deliberately not editable here: they are set at
  * creation and changed by dragging on the canvas, which autosaves separately.
@@ -98,6 +97,22 @@ export function TableDetailsForm({
     return () => onDirtyChange?.(false);
   }, [hasChanges, onDirtyChange]);
 
+  const seedKey = JSON.stringify(seeded);
+  // The table values already taken over: right after a save the table is still the old one.
+  const followedKeyRef = useRef(seedKey);
+  const latestKeyRef = useRef(seedKey);
+  useEffect(() => {
+    latestKeyRef.current = seedKey;
+    if (hasChanges || isSubmitting || seedKey === followedKeyRef.current) return;
+    followedKeyRef.current = seedKey;
+    const next = JSON.parse(seedKey) as TableDetailsFormValues;
+    setInitial(next);
+    setIsActive(next.isActive);
+    setSectionId(next.sectionId);
+    setFeatures(next.features);
+    reset(next);
+  }, [hasChanges, isSubmitting, seedKey, reset]);
+
   const onFormSubmit = async (values: TextFieldValues) => {
     if (submittingRef.current) return;
     const current: TableDetailsFormValues = { ...values, isActive, sectionId, features };
@@ -116,8 +131,21 @@ export function TableDetailsForm({
     setSubmitError(null);
     try {
       await onSave(table.id, changes);
-      setInitial(current);
-      reset(current);
+      let saved = current;
+      if (latestKeyRef.current !== followedKeyRef.current) {
+        // The table was read again during the save: only what this save changed goes over it.
+        const edited = Object.entries(current).filter(
+          ([key, value]) => String(value) !== String(initial[key as keyof typeof initial])
+        );
+        const latest = JSON.parse(latestKeyRef.current) as TableDetailsFormValues;
+        saved = { ...latest, ...Object.fromEntries(edited) };
+        followedKeyRef.current = latestKeyRef.current;
+      }
+      setInitial(saved);
+      setIsActive(saved.isActive);
+      setSectionId(saved.sectionId);
+      setFeatures(saved.features);
+      reset(saved);
     } catch (err) {
       setSubmitError(describeApiError(err, t).detail);
     } finally {
@@ -128,7 +156,11 @@ export function TableDetailsForm({
 
   return (
     <form noValidate onSubmit={(e) => handleSubmit(onFormSubmit)(e)} className={styles.form}>
-      {submitError && <div className={styles.errorBanner}>{submitError}</div>}
+      {submitError && (
+        <div role="alert" aria-live="assertive" className={styles.errorBanner}>
+          {submitError}
+        </div>
+      )}
 
       <Input
         label={t("floorPlan.editor.name")}

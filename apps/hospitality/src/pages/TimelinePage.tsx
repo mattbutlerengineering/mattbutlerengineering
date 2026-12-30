@@ -49,13 +49,16 @@ import { OfflineBanner } from "../components/OfflineBanner.js";
 import { PageHeader } from "../components/PageHeader";
 import { useVenue } from "../contexts/VenueContext.js";
 import { useSSEStatus } from "../hooks/useSSESync.js";
+import { useGuest } from "../hooks/useGuests.js";
 import { useGuestSignalBadges } from "../hooks/useGuestSignalBadges.js";
 import { useTimelineData } from "../hooks/useTimelineData.js";
 import { useApproveAutopilotMove } from "../hooks/useApproveAutopilotMove.js";
 import { useTonightAutopilot } from "../hooks/useTonightAutopilot.js";
 import { useCancellationQuote } from "../hooks/useCancellationQuote.js";
 import { SETTLE_AFTER_RESTORE, UNLESS_COVERED, useFocusAfter } from "../hooks/useFocusAfter.js";
+import { useIsHost } from "../hooks/useIsManager.js";
 import { useNow } from "../hooks/useNow.js";
+import { useLiveAvailability } from "../hooks/useLiveAvailability.js";
 import { useStaffTonight } from "../hooks/useStaffTonight.js";
 import { useAvailabilityConfig } from "../hooks/useAvailability.js";
 import { useSectionNames } from "../hooks/useSectionNames.js";
@@ -97,6 +100,7 @@ import {
 } from "./timeline-sentences.js";
 import { RehearsalTimelinePage } from "./RehearsalTimelinePage.js";
 import { ChevronLeftIcon, ChevronRightIcon, CloseIcon } from "./timeline-icons.js";
+import { useClearUndo } from "../hooks/useClearUndo.js";
 import styles from "./TimelinePage.module.css";
 import { availabilityPath } from "../components/availability/availability-address.js";
 
@@ -132,6 +136,8 @@ interface TableStatusFailure {
 function LiveTimelinePage() {
   const { t } = useTranslation();
   const { selectedVenueId, selectedVenue } = useVenue();
+  // Floor plans are managers' pages, so a host is told whom to ask instead.
+  const isHost = useIsHost();
   const fmt = useVenueFormat();
   const { isConnected } = useSSEStatus();
   const viewport = useViewport();
@@ -150,6 +156,7 @@ function LiveTimelinePage() {
   // "Today" is the service day, which trails the calendar date after midnight; the device date
   // only stands in until the venue's config has loaded.
   const tonight = useStaffTonight(selectedVenueId);
+  useLiveAvailability();
   const todayStr = tonight.serviceDate ?? deviceDate(now);
   const selectedDate = searchParams.has("date") ? params.date : todayStr;
   // For use after an `await` (same pattern as `surfaceRef`, timeline-focus.ts): a walk-in save in
@@ -208,6 +215,8 @@ function LiveTimelinePage() {
     () => (selectedId ? (reservations.find((r) => r.id === selectedId) ?? null) : null),
     [reservations, selectedId]
   );
+  // The sheet's height depends on the guest's notes, and the grid keeps clear of the sheet.
+  const { data: selectedGuest } = useGuest(selectedReservation?.guestId);
   const openPartyId = selectedReservation?.id ?? null;
   const seatFlights = useSeatFlights(openPartyId);
   // A dialog belongs to the party it was opened for: when that party stops being the one on the
@@ -263,20 +272,28 @@ function LiveTimelinePage() {
   // the executed cancel mutation.
   // An event's deposit covers all its tables, so the venue policy says nothing about one of them.
   const isEventTable = selectedReservation?.source === "event_proposal";
+  const {
+    data: heldDeposit,
+    isLoading: depositLoading,
+    error: depositError,
+  } = useDepositByReservation(selectedReservation?.id);
+  const heldDepositCents =
+    heldDeposit && (heldDeposit.status === "held" || heldDeposit.status === "applied")
+      ? heldDeposit.amountCents
+      : null;
   const { quote: policyQuote } = useCancellationQuote({
     slug: selectedVenue?.slug,
     reservationTime: selectedReservation ? new Date(selectedReservation.startTime) : undefined,
     partySize: selectedReservation?.partySize,
     currency: selectedVenue?.currencyCode?.toLowerCase(),
+    guestEmail: selectedReservation?.guestEmail,
+    depositAmountCents: heldDepositCents ?? undefined,
   });
-  const cancellationQuote = isEventTable ? null : policyQuote;
-  const { data: eventDeposit } = useDepositByReservation(
-    isEventTable ? selectedReservation?.id : null
-  );
+  // The refund is of the deposit this booking holds: no deposit, no money wording (#15003).
+  const cancellationQuote =
+    isEventTable || depositLoading || heldDepositCents === null ? null : policyQuote;
   const eventDepositLabel =
-    eventDeposit && (eventDeposit.status === "held" || eventDeposit.status === "applied")
-      ? fmt.formatMoney(eventDeposit.amountCents)
-      : null;
+    isEventTable && heldDepositCents !== null ? fmt.formatMoney(heldDepositCents) : null;
 
   const tableName = (tableId: string): string | undefined =>
     tables.find((table) => table.id === tableId)?.name;
@@ -483,8 +500,26 @@ function LiveTimelinePage() {
   const handleEdit = async (id: string, data: UpdateReservationRequest) => {
     if (!selectedReservation) return;
     const sentAt = surfaceRef.current.dialogEpoch;
-    const updated = await sendFromDialog(selectedReservation, () => updateReservation(id, data));
+    const { reservation: updated, warningCode } = await sendFromDialog(selectedReservation, () =>
+      updateReservation(id, data)
+    );
     announce(savedSentence(updated, t));
+    if (warningCode === "DEPOSIT_WOULD_EXPIRE") {
+      toast({
+        title: t(
+          updated.guestName
+            ? "timeline.depositWouldExpire.titleNamed"
+            : "timeline.depositWouldExpire.title",
+          {
+            name: updated.guestName,
+            date: fmt.formatInstant(updated.startTime, { day: "numeric", month: "long" }),
+          }
+        ),
+        description: t("timeline.depositWouldExpire.description"),
+        // Stays until dismissed: nothing else on the page says it.
+        duration: 0,
+      });
+    }
     if (surfaceRef.current.dialogEpoch !== sentAt) return;
     closeHoldingFocus(() => {
       setShowEditDrawer(false);
@@ -519,11 +554,13 @@ function LiveTimelinePage() {
     });
   };
 
+  const offerClearUndo = useClearUndo();
   const handleTableStatusChange = async (tableId: string, next: TableStatus) => {
     setTableStatusFailure(null);
     setPendingTableId(tableId);
     try {
-      await updateTableStatus(tableId, next);
+      const { undo } = await updateTableStatus(tableId, next);
+      if (undo) offerClearUndo(tableId, tableName(tableId) ?? t("timeline.announce.aTable"), undo);
       announce(
         t("timeline.announce.tableNow", {
           table: tableName(tableId) ?? t("timeline.announce.aTable"),
@@ -616,11 +653,13 @@ function LiveTimelinePage() {
         <EmptyState
           variant="flat"
           heading={t("timeline.page.noTablesHeading")}
-          description={t("timeline.page.noTablesDescription")}
+          description={isHost ? t("floorPlan.askManager") : t("timeline.page.noTablesDescription")}
           action={
-            <Link to={availabilityPath({ view: "floorPlans" })} className={styles.emptyStateLink}>
-              {t("timeline.page.floorPlans")}
-            </Link>
+            isHost ? undefined : (
+              <Link to={availabilityPath({ view: "floorPlans" })} className={styles.emptyStateLink}>
+                {t("timeline.page.floorPlans")}
+              </Link>
+            )
           }
         />
       );
@@ -651,7 +690,9 @@ function LiveTimelinePage() {
         ghosts={autopilot.moves}
         bottomInset={
           viewport === "tablet" && selectedReservation
-            ? SHEET_BLOCK_SIZE[reservationSheetSize(selectedReservation.notes, sheetExpanded)]
+            ? SHEET_BLOCK_SIZE[
+                reservationSheetSize(selectedReservation, sheetExpanded, selectedGuest)
+              ]
             : undefined
         }
         emptyNight={
@@ -795,6 +836,7 @@ function LiveTimelinePage() {
             venueId={selectedVenueId ?? null}
             date={selectedDate}
             tables={tables}
+            reservations={reservations}
             onSelectReservation={(reservationId) => {
               const target = reservations.find((r) => r.id === reservationId);
               if (target) selectReservation(target);
@@ -881,6 +923,8 @@ function LiveTimelinePage() {
           onConfirm={handleCancel}
           onClose={() => dismissConfirmDialog(setShowCancelDialog, selectedReservation)}
           quote={cancellationQuote}
+          isFeeUnknown={!heldDeposit && !!depositError}
+          isFeeLoading={depositLoading}
           isEventTable={isEventTable}
           eventDepositLabel={eventDepositLabel}
         />

@@ -297,15 +297,26 @@ export function TimeSlotPicker({
     );
   };
 
+  // Experiences are listed above this component, so "no times" would deny them (#15169).
+  const onlyExperiences = slots.length === 0 && allSlots.some((s) => s.experience);
+  const noTimesHeading = onlyExperiences
+    ? t("bookingWidget.timeSlot.noOtherTimesHeading")
+    : t("bookingWidget.timeSlot.noTimesHeading");
+
   const renderEmpty = () => {
     if (bookingPaused) {
+      const pausedMessage = !bookingPaused.isDefault
+        ? bookingPaused.message
+        : bookingPaused.phone
+          ? t("bookingWidget.timeSlot.pausedCallDefault")
+          : t("bookingWidget.timeSlot.pausedDefault");
       return (
         <EmptyState
           heading={t("bookingWidget.timeSlot.pausedHeading")}
           description={
             bookingPaused.phone
-              ? `${bookingPaused.message} ${t("bookingWidget.timeSlot.pausedCall", { phone: bookingPaused.phone })}`
-              : bookingPaused.message
+              ? `${pausedMessage} ${t("bookingWidget.timeSlot.pausedCall", { phone: bookingPaused.phone })}`
+              : pausedMessage
           }
         />
       );
@@ -348,9 +359,12 @@ export function TimeSlotPicker({
     if (selectedSection && onSelectSection) {
       return (
         <EmptyState
-          heading={t("bookingWidget.timeSlot.noTimesInSectionHeading", {
-            section: selectedSection.name,
-          })}
+          heading={t(
+            onlyExperiences
+              ? "bookingWidget.timeSlot.noOtherTimesInSectionHeading"
+              : "bookingWidget.timeSlot.noTimesInSectionHeading",
+            { section: selectedSection.name }
+          )}
           description={t("bookingWidget.timeSlot.noTimesInSectionDescription")}
           action={
             <Button variant="primary" onClick={() => onSelectSection(null)} type="button">
@@ -369,7 +383,7 @@ export function TimeSlotPicker({
       return (
         <div className={styles.noAvailabilityContainer}>
           <EmptyState
-            heading={t("bookingWidget.timeSlot.noTimesHeading")}
+            heading={noTimesHeading}
             description={t("bookingWidget.timeSlot.tryDifferent")}
           />
           {renderTimeWaitlistSection()}
@@ -391,7 +405,7 @@ export function TimeSlotPicker({
       return (
         <div className={styles.noAvailabilityContainer}>
           <EmptyState
-            heading={t("bookingWidget.timeSlot.noTimesHeading")}
+            heading={noTimesHeading}
             description={
               estimatedWaitMinutes != null
                 ? t("bookingWidget.estimatedWait", { minutes: estimatedWaitMinutes })
@@ -409,7 +423,7 @@ export function TimeSlotPicker({
       return (
         <div className={styles.noAvailabilityContainer}>
           <EmptyState
-            heading={t("bookingWidget.timeSlot.noTimesHeading")}
+            heading={noTimesHeading}
             description={t("bookingWidget.timeSlot.tryDifferent")}
           />
           <Button variant="primary" onClick={onNotifySlotAlert} type="button">
@@ -422,7 +436,7 @@ export function TimeSlotPicker({
     return (
       <div className={styles.noAvailabilityContainer}>
         <EmptyState
-          heading={t("bookingWidget.timeSlot.noTimesHeading")}
+          heading={noTimesHeading}
           description={t("bookingWidget.timeSlot.tryDifferent")}
         />
         {overflowSection}
@@ -518,11 +532,7 @@ export function TimeSlotPicker({
       {closedMidBooking ? (
         renderMidBooking(closedMidBooking)
       ) : slots.length === 0 ? (
-        allSlots.some((s) => s.experience) ? (
-          renderTimeWaitlistSection()
-        ) : (
-          renderEmpty()
-        )
+        (onlyExperiences && renderTimeWaitlistSection()) || renderEmpty()
       ) : (
         <>
           {renderGroups()}

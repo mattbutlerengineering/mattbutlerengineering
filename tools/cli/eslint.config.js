@@ -13,4 +13,24 @@ export default [
       "no-console": "off",
     },
   },
+  {
+    files: ["src/**/*.ts"],
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        {
+          selector:
+            "CallExpression[callee.name=/^(Number|parseFloat|parseInt)$/][arguments.0.object.name='options']",
+          message:
+            "Number(options.x) turns '80%' into NaN, which every comparison reads as false. Validate the value and reject it (see src/number-options.ts).",
+        },
+        {
+          selector:
+            "CallExpression[callee.property.name='option'] > Identifier[name=/^(Number|parseFloat|parseInt)$/]",
+          message:
+            "Commander calls the parser with (value, default), so parseInt reads the default as a number base. Use src/number-options.ts.",
+        },
+      ],
+    },
+  },
 ];

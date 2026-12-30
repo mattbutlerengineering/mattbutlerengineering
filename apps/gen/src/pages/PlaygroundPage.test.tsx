@@ -251,6 +251,7 @@ function makeSession(overrides: Partial<PlaygroundSession> = {}): PlaygroundSess
     lastChange: null,
     replay: vi.fn(),
     retry: vi.fn(),
+    canRetry: true,
     selectHistory: vi.fn(),
     toggleFavorite: mockToggleFavorite,
     deleteSpec: mockDeleteSpec,

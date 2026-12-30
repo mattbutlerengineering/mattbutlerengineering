@@ -230,9 +230,9 @@ describe("wrangler.toml sync: config bindings match [[services]] entries", () =>
     }
   });
 
-  it("every wrangler.toml [[services]] binding appears in config staticRoutes", () => {
+  it("every wrangler.toml [[services]] binding appears in config staticRoutes or shellRoutes", () => {
     const wranglerBindings = parseWranglerBindings(wranglerRaw);
-    const configBindings = config.staticRoutes.map((r) => r.binding);
+    const configBindings = [...config.staticRoutes, ...config.shellRoutes].map((r) => r.binding);
     for (const binding of wranglerBindings) {
       expect(configBindings).toContain(binding);
     }
@@ -240,7 +240,7 @@ describe("wrangler.toml sync: config bindings match [[services]] entries", () =>
 
   it("binding count matches between config and wrangler.toml", () => {
     const wranglerBindings = parseWranglerBindings(wranglerRaw);
-    const configBindings = config.staticRoutes.map((r) => r.binding);
+    const configBindings = [...config.staticRoutes, ...config.shellRoutes].map((r) => r.binding);
     expect(configBindings.length).toBe(wranglerBindings.length);
   });
 });

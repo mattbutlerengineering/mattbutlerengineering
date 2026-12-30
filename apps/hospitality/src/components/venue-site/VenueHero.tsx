@@ -3,14 +3,9 @@ import { useTranslation } from "react-i18next";
 import { Button, Heading, Text } from "@mattbutlerengineering/rialto";
 import type { OperatingHours, VenueProfile } from "@mbe/types";
 import { useVenueFormat } from "../../hooks/useVenueFormat.js";
+import { addressLine } from "../../utils/directions-url.js";
 import { directionsUrl } from "./directionsUrl.js";
-import {
-  getLocalDate,
-  getLocalWeekday,
-  getOpenStatus,
-  wallTime,
-  type DateOverrides,
-} from "./openNow.js";
+import { getOpenStatus, getTodayHours, type DateOverrides } from "./openNow.js";
 import styles from "./VenueHero.module.css";
 
 const WEEK = [
@@ -109,17 +104,8 @@ export function VenueHero({
 
   let todayHoursText: string | null = null;
   if (hasHours && dateOverrides) {
-    const today = getLocalWeekday(clock, ianaTimezone);
-    if (today) {
-      const todaySchedule = operatingHours[today];
-      const date = getLocalDate(clock, ianaTimezone);
-      const weekly =
-        todaySchedule && todaySchedule.closed !== true
-          ? [{ open: todaySchedule.open, close: todaySchedule.close }]
-          : [];
-      const real = date === null ? undefined : dateOverrides[date];
-      const hoursToday =
-        real?.map(({ from, to }) => ({ open: wallTime(from), close: wallTime(to) })) ?? weekly;
+    const hoursToday = getTodayHours(operatingHours, ianaTimezone, clock, dateOverrides);
+    if (hoursToday) {
       todayHoursText =
         hoursToday.length === 0
           ? t("publicBooking.venue.closed")
@@ -193,6 +179,7 @@ export function VenueHero({
         </div>
       ) : null}
 
+      {address ? <Text color="secondary">{addressLine(address)}</Text> : null}
       {address || website ? (
         <div className={styles.links}>
           {address ? (

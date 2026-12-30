@@ -273,7 +273,7 @@ const DEPOSIT_STATUS_LABELS: Readonly<Record<string, string>> = {
   pending: "Pending",
   held: "Held",
   applied: "Applied",
-  refunded: "Refunded",
+  refunded: "Released",
   partial_refunded: "Partially refunded",
   forfeited: "Forfeited",
   uncollectable: "Uncollectable",
@@ -301,13 +301,20 @@ function depositCard(output: Record<string, unknown>): ReadCard | undefined {
     textField(
       "status",
       "Status",
-      Object.hasOwn(DEPOSIT_STATUS_LABELS, output.status)
-        ? DEPOSIT_STATUS_LABELS[output.status]!
-        : output.status
+      typeof output.upgradeFeeChargedCents === "number"
+        ? "Only the table upgrade fee was charged"
+        : Object.hasOwn(DEPOSIT_STATUS_LABELS, output.status)
+          ? DEPOSIT_STATUS_LABELS[output.status]!
+          : output.status
     ),
   ];
   if (typeof output.amountCents === "number") {
     fields.push(textField("amount", "Amount", money(output.amountCents, output.currency)));
+  }
+  if (typeof output.upgradeFeeChargedCents === "number") {
+    fields.push(
+      textField("charged", "Charged", money(output.upgradeFeeChargedCents, output.currency))
+    );
   }
   if (typeof output.refundAmountCents === "number") {
     fields.push(

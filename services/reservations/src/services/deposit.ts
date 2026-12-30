@@ -1,5 +1,6 @@
 import type { Deposit, DepositStatus, Prisma } from "../generated/prisma/index.js";
 import { prisma } from "./database.js";
+import type { OwedRefund } from "@mbe/types";
 import { inVenueTransaction } from "./in-venue-transaction.js";
 import { isProfileEmail } from "./guest-profile-email.js";
 import { getCurrentVenueId } from "./venue-context-store.js";
@@ -111,6 +112,9 @@ function isOldEnoughToRollBack(capturedAt: Date): boolean {
   return Date.now() - capturedAt.getTime() >= ROLLBACK_SAFETY_WINDOW_MS;
 }
 
+/** Stripe keeps an idempotency key for at least 24 hours; past that, a replay could charge twice. */
+const IDEMPOTENT_REPLAY_WINDOW_MS = 23 * 60 * 60 * 1000;
+
 /** Wires the service's real logger in — called once at app bootstrap. */
 export function setDepositServiceLogger(next: DepositServiceLogger): void {
   logger = next;
@@ -122,6 +126,16 @@ class DepositNotFoundError extends Error {
     this.name = "DepositNotFoundError";
   }
 }
+
+/** How long a resent refund may still be on its way to Stripe. */
+const REFUND_SEND_WINDOW_MS = 5 * 60_000;
+
+/** Stripe turned the request down, so no money moved. Any other error leaves that open. */
+const REFUND_REFUSED_STRIPE_TYPES: ReadonlySet<string> = new Set([
+  "StripeInvalidRequestError",
+  "StripeAuthenticationError",
+  "StripePermissionError",
+]);
 
 export class DepositConcurrentUpdateError extends Error {
   constructor(id: string, action: string) {
@@ -240,6 +254,11 @@ export interface CreateDepositOptions {
   /** The hold this deposit is taken for, before its booking confirms. */
   holdId?: string;
   amountCents: number;
+  /**
+   * The table upgrade fee inside `amountCents`, charged when the guest dines (#14805). Pass it only
+   * where the guest is told so before paying.
+   */
+  upgradeFeeCents?: number | null;
   currency?: string;
   /**
    * Stripe PaymentIntent id, set at creation so the row is never orphaned in
@@ -282,6 +301,7 @@ export class DepositService {
         ...(options.reservationId ? { reservationId: options.reservationId } : {}),
         ...(options.holdId ? { holdId: options.holdId } : {}),
         amountCents: options.amountCents,
+        ...(options.upgradeFeeCents ? { upgradeFeeCents: options.upgradeFeeCents } : {}),
         currency: options.currency ?? "usd",
         status: "pending",
         ...(options.stripePaymentIntentId
@@ -519,9 +539,11 @@ export class DepositService {
     const { capturedCents, refundedCents: stripeRefundedCents } =
       await this.stripe.getChargeAmounts(pi);
     const maxRefundable = Math.min(deposit.amountCents, capturedCents) - stripeRefundedCents;
-    const owed = Math.min(targetCents - stripeRefundedCents, maxRefundable);
+    const owed =
+      Math.min(targetCents - stripeRefundedCents, maxRefundable) -
+      (deposit.refundSettledCents ?? 0);
     if (owed <= 0) {
-      if (stripeRefundedCents > alreadyRecorded) {
+      if (stripeRefundedCents + (deposit.refundSettledCents ?? 0) > alreadyRecorded) {
         await this.recordPostCaptureRefund(deposit.id, stripeRefundedCents);
       }
       return { refundedCents: 0 };
@@ -529,7 +551,9 @@ export class DepositService {
 
     const failed = await this.stripe.countFailedDepositRefunds(pi, deposit.id, "refundPartial");
     const key = `${deposit.id}:${keySuffix}:${owed}${failed > 0 ? `:${failed}` : ""}`;
-    await this.stripe.createPartialRefund(pi, owed, deposit.id, key);
+    await this.sendOwedRefund(deposit, () =>
+      this.stripe.createPartialRefund(pi, owed, deposit.id, key)
+    );
     await this.recordPostCaptureRefund(deposit.id, stripeRefundedCents + owed);
     return { refundedCents: owed };
   }
@@ -598,6 +622,143 @@ export class DepositService {
     }
 
     return updated;
+  }
+
+  /**
+   * Settles a held deposit once its guest has dined (#14805): charges the table upgrade fee they
+   * agreed to, if any, and lets the rest go. The fee is the smaller of what they agreed to and what
+   * the table they sat at costs now, so a party staff moved to a plain table pays nothing.
+   * `waiveFee` lets the whole deposit go.
+   *
+   * A card hold is captured for the fee alone, so the guest never sees the full amount charged and
+   * refunded. The row ends `partial_refunded` with `upgradeFeeChargedCents` set. A capture that
+   * provably failed puts it back to `held`; one with no clear answer is left for
+   * {@link confirmVisitCharge}.
+   */
+  async settleVisit(
+    depositId: string,
+    options: { actor?: ReservationEventActor; waiveFee?: boolean } = {}
+  ): Promise<Deposit> {
+    const { actor = SYSTEM_ACTOR, waiveFee = false } = options;
+    const deposit = await prisma.deposit.findUnique({
+      where: { id: depositId },
+      include: { reservation: { select: { table: { select: { upgradeFeeCents: true } } } } },
+    });
+    const feeCents =
+      waiveFee || !deposit
+        ? 0
+        : Math.min(
+            deposit.amountCents,
+            deposit.upgradeFeeCents ?? 0,
+            deposit.reservation?.table.upgradeFeeCents ?? 0
+          );
+    if (!deposit || feeCents <= 0) return this.refund(depositId, { actor });
+
+    const releasedCents = deposit.amountCents - feeCents;
+    // A saved card holds nothing: this charges it for the fee and no more.
+    if (deposit.stripeSetupIntentId)
+      return this.refundPartial(depositId, releasedCents, actor, feeCents);
+
+    transitionDeposit(deposit.status, "partial_refunded"); // throws if invalid
+    const count = await this._casWithEvent(
+      depositId,
+      deposit.status,
+      {
+        status: "partial_refunded",
+        refundedAt: new Date(),
+        feeAmountCents: feeCents,
+        refundAmountCents: releasedCents,
+        upgradeFeeChargedCents: feeCents,
+      },
+      actor
+    );
+    if (count === 0) throw new DepositConcurrentUpdateError(depositId, "settleVisit");
+
+    if (deposit.stripePaymentIntentId) {
+      try {
+        await this.stripe.capturePaymentIntent(
+          deposit.stripePaymentIntentId,
+          `${depositId}:visitFee:${feeCents}`,
+          feeCents
+        );
+      } catch (error) {
+        // Returns only when Stripe confirms the charge landed; every other case throws.
+        await this._reconcileCaptureFailure(
+          depositId,
+          deposit.stripePaymentIntentId,
+          "partial_refunded",
+          "refundedAt",
+          error
+        );
+      }
+    }
+    return this._requireDeposit(depositId);
+  }
+
+  /**
+   * Checks with Stripe that an upgrade fee recorded as charged really was, and finishes the job when
+   * it was not (#14805). {@link settleVisit} records the charge before making it, so a lost answer
+   * leaves a row nobody else looks at again. Call it only once the charge can no longer be in flight.
+   */
+  async confirmVisitCharge(
+    depositId: string,
+    actor: ReservationEventActor = SYSTEM_ACTOR
+  ): Promise<void> {
+    const deposit = await this._requireDeposit(depositId);
+    if (deposit.status !== "partial_refunded" || !deposit.upgradeFeeChargedCents) return;
+    const chargedAt = deposit.refundedAt;
+    if (!chargedAt || !isOldEnoughToRollBack(chargedAt)) return;
+
+    if (!deposit.stripePaymentIntentId) {
+      if (Date.now() - chargedAt.getTime() >= IDEMPOTENT_REPLAY_WINDOW_MS) {
+        // Reported once: another sweep could learn nothing more, so it is left to a person.
+        await this._finishVisitChargeCheck(depositId);
+        throw new DepositCaptureAmbiguousError(
+          depositId,
+          "unknown",
+          new Error("Off-session charge is too old to replay without risking a second charge")
+        );
+      }
+      try {
+        // Same idempotency key as the first try: Stripe charges once, whichever try reached it.
+        await this.refundPartial(depositId, deposit.refundAmountCents ?? 0, actor);
+      } catch (error) {
+        const cause = error instanceof DepositCaptureAmbiguousError ? error.cause : null;
+        // Under this key a decline is the first try's answer too. Any other refusal is about the
+        // replay alone, and the first try may have charged the card.
+        const declined =
+          cause instanceof StripeOperationError && cause.stripeType === "StripeCardError";
+        if (declined) await this._rollbackToHeld(depositId, "partial_refunded", "refundedAt");
+        throw error;
+      }
+      return;
+    }
+
+    const { status } = await this.stripe.retrievePaymentIntent(deposit.stripePaymentIntentId);
+    if (status === "processing") return;
+    if (status === "succeeded") return this._finishVisitChargeCheck(depositId);
+
+    if (status === "requires_capture") {
+      const count = await this._rollbackToHeld(depositId, "partial_refunded", "refundedAt");
+      if (count > 0) await this.settleVisit(depositId, { actor });
+      return;
+    }
+    // A saved card that needs its owner to act will never be charged: make sure, then write it off.
+    if (status !== "canceled") {
+      await this.stripe.cancelPaymentIntent(
+        deposit.stripePaymentIntentId,
+        `${depositId}:visitFee:cancel`
+      );
+    }
+    await this._writeOffUncollectable(depositId, "partial_refunded", "refundedAt");
+  }
+
+  /** Takes a charge off the sweep's list (#14965). */
+  private async _finishVisitChargeCheck(depositId: string): Promise<void> {
+    await prisma.deposit.update({
+      where: { id: depositId },
+      data: { upgradeFeeCheckedAt: new Date() },
+    });
   }
 
   /**
@@ -674,30 +835,23 @@ export class DepositService {
    * cumulative amount already includes what WE sent back. Subtracting our own
    * leg first means only a refund issued ON TOP of it (e.g. a further
    * dashboard refund) is ever recorded as post-capture; an amount at or below
-   * our own leg records nothing (#5725 HIGH-1). "Our own leg" is resolved via
-   * {@link _ownPartialRefundLegCents} against Stripe's ground truth, never
-   * the row's planned `refundAmountCents` directly (#5753 LOW-C) — see that
-   * method's doc comment for why the planned amount can lie.
+   * our own leg records nothing (#5725 HIGH-1). That holds whoever sent it: a refund staff made
+   * by hand because ours failed is the planned one, not an extra one (#15107).
    *
    * The write is also monotonic: Stripe webhooks can be redelivered or arrive
    * out of order, so a smaller/earlier cumulative amount must never regress an
    * already-recorded larger one (#5725 MEDIUM-2). This means a refund that
    * later FAILS — Stripe lowers `amount_refunded` and reports it via
-   * `charge.refund.updated` — is never reflected here: `postCaptureRefundCents`
-   * would stay at the higher, now-stale amount (#5753 LOW-D). Fixing that
-   * requires reconciling on `charge.refund.updated`, which needs a webhook-
-   * endpoint subscription change in the Stripe dashboard/API that cannot be
-   * verified from this repo alone — deliberately not implemented here.
-   * Deposits are refund/hold instruments, not charges we depend on for
-   * revenue, so an overstated `postCaptureRefundCents` after a rare refund
-   * failure is a stale reporting number, not a money-safety bug; the trade-
-   * off is accepted rather than guessed at.
+   * `charge.refund.updated` — is not taken off here: this stays what the guest
+   * is due, and {@link refreshRefundOwed} records what is missing (#15129).
    */
   async recordPostCaptureRefund(depositId: string, amountRefundedCents: number): Promise<Deposit> {
     const deposit = await this._requireDeposit(depositId);
 
-    const ownRefundCents = await this._ownPartialRefundLegCents(deposit);
-    const postCaptureCents = amountRefundedCents - ownRefundCents;
+    // What was paid outside Stripe is part of what the guest is due (#15136).
+    const settledCents = deposit.status === "applied" ? (deposit.refundSettledCents ?? 0) : 0;
+    const postCaptureCents =
+      amountRefundedCents - this._plannedRefundCents(deposit, amountRefundedCents) + settledCents;
 
     if (postCaptureCents <= 0) {
       return deposit;
@@ -717,32 +871,240 @@ export class DepositService {
     return this._requireDeposit(depositId);
   }
 
-  /**
-   * Resolves how much of `refundPartial`'s OWN refund leg actually reached
-   * Stripe for a `partial_refunded` deposit — ground truth via
-   * {@link StripePort.findDepositRefund}, never the row's planned
-   * `refundAmountCents` (#5753 LOW-C). `refundAmountCents` is written
-   * DB-first, before `refundPartial`'s own Stripe refund call runs, so it
-   * stays populated even when that call never reached Stripe (a thrown
-   * {@link DepositRefundLegIncompleteError}) or landed at a `failed` status.
-   * Subtracting the planned amount unconditionally can erase a genuine,
-   * later manual refund of the exact same amount: staff completing in the
-   * dashboard what our own leg never actually sent makes
-   * `amount_refunded - refundAmountCents` come out to 0, even though nothing
-   * of OURS was ever returned. `findDepositRefund` already excludes
-   * `failed`/`canceled` refunds, so a leg that never truly succeeded
-   * correctly resolves to 0 here too — no separate check needed.
-   */
-  private async _ownPartialRefundLegCents(deposit: Deposit): Promise<number> {
-    if (deposit.status !== "partial_refunded" || !deposit.stripePaymentIntentId) {
-      return 0;
+  /** What Stripe should have sent back in all, by the row's own record. */
+  private _refundDueCents(deposit: Deposit, failedCents: number): number {
+    if (deposit.status === "applied") {
+      return Math.max(deposit.postCaptureRefundCents ?? 0, failedCents);
     }
+    // A kept upgrade fee and a saved card's fee are charges with no refund behind them.
+    const isRefund =
+      deposit.status === "partial_refunded" &&
+      !deposit.upgradeFeeChargedCents &&
+      !deposit.stripeSetupIntentId;
+    return isRefund ? (deposit.refundAmountCents ?? 0) : 0;
+  }
 
-    const ownRefund = await this.stripe.findDepositRefund(
-      deposit.stripePaymentIntentId,
-      deposit.id
+  /**
+   * Records what the guest is still owed after a refund Stripe accepted failed later, for example
+   * at their bank (#15129). Reads Stripe's total rather than the event, so a late or repeated event
+   * about an old refund changes nothing once a newer one, ours or a dashboard one, went through.
+   * `failedCents` is the refund that failed; it counts when the row had not recorded it yet.
+   */
+  async refreshRefundOwed(
+    depositId: string,
+    failedCents = 0,
+    actor: ReservationEventActor = SYSTEM_ACTOR
+  ): Promise<Deposit> {
+    const deposit = await this._requireDeposit(depositId);
+    const dueCents = this._refundDueCents(deposit, failedCents);
+    if (!deposit.stripePaymentIntentId || dueCents <= 0) return deposit;
+
+    const charge = await this.stripe.getChargeAmounts(deposit.stripePaymentIntentId);
+    const owedCents =
+      Math.min(dueCents, charge.capturedCents) -
+      charge.refundedCents -
+      (deposit.refundSettledCents ?? 0);
+    const refundOwedCents = owedCents > 0 ? owedCents : null;
+    if (refundOwedCents === deposit.refundOwedCents) return deposit;
+
+    const venueId = getCurrentVenueId();
+    await inVenueTransaction(prisma, venueId, async (tx) => {
+      const { count } = await tx.deposit.updateMany({
+        where: {
+          id: depositId,
+          refundOwedCents: deposit.refundOwedCents,
+          refundSettledCents: deposit.refundSettledCents,
+        },
+        data: {
+          refundOwedCents,
+          ...(refundOwedCents !== null && deposit.status === "applied"
+            ? { postCaptureRefundCents: dueCents }
+            : {}),
+        },
+      });
+      const isNews = (refundOwedCents === null) !== (deposit.refundOwedCents === null);
+      if (count === 0 || !isNews || deposit.reservationId === null) return;
+      const settled = { depositStatus: deposit.status };
+      const failed = { depositStatus: "refund_failed" };
+      await recordReservationEvent(tx, {
+        reservationId: deposit.reservationId,
+        venueId,
+        kind: "deposit_transition",
+        actor,
+        from: refundOwedCents === null ? failed : settled,
+        to: refundOwedCents === null ? settled : failed,
+      });
+    });
+    return this._requireDeposit(depositId);
+  }
+
+  /** Sends what {@link refreshRefundOwed} found owing. Sends nothing when nothing is owed. */
+  async retryFailedRefund(
+    depositId: string,
+    actor: ReservationEventActor = SYSTEM_ACTOR
+  ): Promise<Deposit> {
+    const deposit = await this._requireDeposit(depositId);
+    const paymentIntentId = deposit.stripePaymentIntentId;
+    if (!deposit.refundOwedCents || !paymentIntentId) return deposit;
+
+    const dueCents = this._refundDueCents(deposit, 0);
+    if (deposit.status === "partial_refunded") {
+      await this.refundPartial(depositId, dueCents, actor);
+    } else {
+      const charge = await this.stripe.getChargeAmounts(paymentIntentId);
+      const toSend =
+        Math.min(dueCents, charge.capturedCents) -
+        charge.refundedCents -
+        (deposit.refundSettledCents ?? 0);
+      if (toSend > 0) {
+        const failed = await this.stripe.countFailedDepositRefunds(
+          paymentIntentId,
+          depositId,
+          "refundPartial"
+        );
+        const key = `${depositId}:retryRefund:${toSend}:${failed}`;
+        await this.sendOwedRefund(deposit, () =>
+          this.stripe.createPartialRefund(paymentIntentId, toSend, depositId, key)
+        );
+      }
+    }
+    const updated = await this.refreshRefundOwed(depositId, 0, actor);
+    // Stripe answered: if it failed again, it can be sent or marked as paid at once.
+    await prisma.deposit.updateMany({
+      where: { id: depositId, refundRetriedAt: updated.refundRetriedAt },
+      data: { refundRetriedAt: null },
+    });
+    return updated;
+  }
+
+  /**
+   * Sends an owed refund to Stripe with the deposit stamped, so {@link settleRefundOutsideStripe}
+   * cannot count it as paid meanwhile. Refuses when it was already marked as paid or is being sent
+   * (#15136). A clear refusal takes the stamp off again (#15153). Nothing owed needs no stamp.
+   */
+  async sendOwedRefund(deposit: Deposit, send: () => Promise<unknown>): Promise<void> {
+    if (!deposit.refundOwedCents) {
+      await send();
+      return;
+    }
+    const refundRetriedAt = new Date();
+    const { count } = await prisma.deposit.updateMany({
+      where: {
+        id: deposit.id,
+        refundOwedCents: deposit.refundOwedCents,
+        refundSettledCents: deposit.refundSettledCents,
+        OR: [
+          { refundRetriedAt: null },
+          { refundRetriedAt: { lt: new Date(refundRetriedAt.getTime() - REFUND_SEND_WINDOW_MS) } },
+        ],
+      },
+      data: { refundRetriedAt },
+    });
+    if (count === 0) throw new DepositConcurrentUpdateError(deposit.id, "sendOwedRefund");
+    try {
+      await send();
+    } catch (error) {
+      if (
+        error instanceof StripeOperationError &&
+        REFUND_REFUSED_STRIPE_TYPES.has(error.stripeType)
+      ) {
+        await prisma.deposit.updateMany({
+          where: { id: deposit.id, refundRetriedAt },
+          data: { refundRetriedAt: null },
+        });
+      }
+      throw error;
+    }
+  }
+
+  /**
+   * Records that the venue gave the guest what is owed outside Stripe, for example in cash (#15136).
+   * The amount stays on the row and every later refund leaves it out, so it is never paid twice.
+   */
+  async settleRefundOutsideStripe(
+    depositId: string,
+    expectedCents: number,
+    actor: ReservationEventActor = SYSTEM_ACTOR
+  ): Promise<Deposit> {
+    const conflict = () => new DepositConcurrentUpdateError(depositId, "settleRefundOutsideStripe");
+    // Read before Stripe is asked: a resend that starts after this changes the stamp, and the
+    // write below then finds no row.
+    const { refundOwedCents, refundRetriedAt } = await this._requireDeposit(depositId);
+    const isBeingSent =
+      refundRetriedAt !== null && refundRetriedAt.getTime() > Date.now() - REFUND_SEND_WINDOW_MS;
+    if (refundOwedCents !== expectedCents || isBeingSent) throw conflict();
+
+    // A resend that got through since is not the venue's cash.
+    const deposit = await this.refreshRefundOwed(depositId);
+    if (deposit.refundOwedCents !== expectedCents) throw conflict();
+
+    const venueId = getCurrentVenueId();
+    await inVenueTransaction(prisma, venueId, async (tx) => {
+      const { count } = await tx.deposit.updateMany({
+        where: {
+          id: depositId,
+          refundOwedCents: expectedCents,
+          refundSettledCents: deposit.refundSettledCents,
+          refundRetriedAt,
+        },
+        data: {
+          refundOwedCents: null,
+          refundSettledCents: (deposit.refundSettledCents ?? 0) + expectedCents,
+        },
+      });
+      if (count === 0) throw conflict();
+      if (deposit.reservationId === null) return;
+      await recordReservationEvent(tx, {
+        reservationId: deposit.reservationId,
+        venueId,
+        kind: "deposit_transition",
+        actor,
+        from: { depositStatus: "refund_failed" },
+        to: { depositStatus: "refund_settled" },
+      });
+    });
+    return this._requireDeposit(depositId);
+  }
+
+  /** The venue's deposits whose guest is still owed a refund, newest visit first (#15137). */
+  async listOwedRefunds(venueId: string): Promise<OwedRefund[]> {
+    const deposits = await prisma.deposit.findMany({
+      where: { reservation: { venueId }, refundOwedCents: { gt: 0 } },
+      select: {
+        refundOwedCents: true,
+        currency: true,
+        reservation: { select: { id: true, date: true, guestName: true } },
+      },
+      orderBy: { reservation: { date: "desc" } },
+    });
+    return deposits.flatMap(({ refundOwedCents, currency, reservation }) =>
+      reservation && refundOwedCents
+        ? [
+            {
+              reservationId: reservation.id,
+              guestName: reservation.guestName,
+              date: reservation.date.toISOString().slice(0, 10),
+              refundOwedCents,
+              currency,
+            },
+          ]
+        : []
     );
-    return ownRefund?.amount ?? 0;
+  }
+
+  /**
+   * How much of `amount_refunded` the row already counts in `refundAmountCents`. A saved card was
+   * only ever charged the fee, so nothing of it was.
+   *
+   * After {@link settleVisit} that amount is the part of the hold it let go. Stripe's docs do not
+   * say whether a partial capture's released remainder is counted in `amount_refunded`, so a total
+   * that reaches it is read as including it: at worst that understates a later refund in reports,
+   * and never moves money.
+   */
+  private _plannedRefundCents(deposit: Deposit, amountRefundedCents: number): number {
+    if (deposit.status !== "partial_refunded" || deposit.stripeSetupIntentId) return 0;
+    const plannedCents = deposit.refundAmountCents ?? 0;
+    return deposit.upgradeFeeChargedCents && amountRefundedCents < plannedCents ? 0 : plannedCents;
   }
 
   /**
@@ -785,7 +1147,8 @@ export class DepositService {
   async refundPartial(
     depositId: string,
     refundAmountCents: number,
-    actor: ReservationEventActor = SYSTEM_ACTOR
+    actor: ReservationEventActor = SYSTEM_ACTOR,
+    upgradeFeeChargedCents?: number
   ): Promise<Deposit> {
     const deposit = await this._requireDeposit(depositId);
 
@@ -816,6 +1179,7 @@ export class DepositService {
           refundedAt: new Date(),
           feeAmountCents,
           refundAmountCents,
+          ...(upgradeFeeChargedCents ? { upgradeFeeChargedCents } : {}),
         },
         actor
       );
@@ -867,6 +1231,12 @@ export class DepositService {
         }
       }
       return updated;
+    }
+
+    // The visit was completed meanwhile and its fee captured, which already released the rest:
+    // refunding that part again would come out of the fee (#14805).
+    if (!didTransition && deposit.upgradeFeeChargedCents) {
+      throw new DepositConcurrentUpdateError(depositId, "refundPartial");
     }
 
     if (deposit.stripePaymentIntentId) {
@@ -961,6 +1331,8 @@ export class DepositService {
       // idempotent (#5722 H1).
       if (refundAmountCents > 0) {
         let ourRefundAmountCents = 0;
+        let toRefundCents = refundAmountCents;
+        let failedRefunds = 0;
         if (!didTransition) {
           // Same TTL concern as the capture leg above: a replayed refund call
           // past the key's expiry could otherwise double-refund (#5722 H2).
@@ -975,20 +1347,43 @@ export class DepositService {
               depositId
             );
             ourRefundAmountCents = ourRefund?.amount ?? 0;
+            if (ourRefundAmountCents < refundAmountCents) {
+              // A refund staff made in the Stripe dashboard since counts toward this one, as in
+              // `refundCaptured`: otherwise the guest is paid twice, or Stripe refuses more than
+              // is left on every retry (#15105).
+              const charge = await this.stripe.getChargeAmounts(deposit.stripePaymentIntentId);
+              toRefundCents =
+                Math.min(refundAmountCents, charge.capturedCents) -
+                charge.refundedCents -
+                (deposit.refundSettledCents ?? 0);
+              failedRefunds = await this.stripe.countFailedDepositRefunds(
+                deposit.stripePaymentIntentId,
+                depositId,
+                "refundPartial"
+              );
+            }
           } catch (error) {
             throw new DepositRefundLegIncompleteError(depositId, error);
           }
         }
 
-        if (ourRefundAmountCents < refundAmountCents) {
+        if (ourRefundAmountCents < refundAmountCents && toRefundCents > 0) {
+          // Stripe answers a repeated key with its earlier reply, so a new amount, or a retry after
+          // a refund the bank rejected (#15128), needs a new one.
+          const isRepeat = toRefundCents === refundAmountCents && failedRefunds === 0;
+          const failedPart = failedRefunds > 0 ? `:${failedRefunds}` : "";
+          const paymentIntentId = deposit.stripePaymentIntentId;
           try {
-            await this.stripe.createPartialRefund(
-              deposit.stripePaymentIntentId,
-              refundAmountCents,
-              depositId,
-              refundKey
+            await this.sendOwedRefund(deposit, () =>
+              this.stripe.createPartialRefund(
+                paymentIntentId,
+                toRefundCents,
+                depositId,
+                isRepeat ? refundKey : `${refundKey}:${toRefundCents}${failedPart}`
+              )
             );
           } catch (error) {
+            if (error instanceof DepositConcurrentUpdateError) throw error;
             throw new DepositRefundLegIncompleteError(depositId, error);
           }
         }
@@ -1557,7 +1952,7 @@ export class DepositService {
         [timestampField]: null,
         forfeitOrigin: null,
         ...(fromStatus === "partial_refunded"
-          ? { feeAmountCents: null, refundAmountCents: null }
+          ? { feeAmountCents: null, refundAmountCents: null, upgradeFeeChargedCents: null }
           : {}),
       },
       SYSTEM_ACTOR
@@ -1596,7 +1991,7 @@ export class DepositService {
         [timestampField]: null,
         forfeitOrigin: null,
         ...(fromStatus === "partial_refunded"
-          ? { feeAmountCents: null, refundAmountCents: null }
+          ? { feeAmountCents: null, refundAmountCents: null, upgradeFeeChargedCents: null }
           : {}),
       },
       SYSTEM_ACTOR
@@ -1626,6 +2021,14 @@ export class DepositService {
   ): Promise<number> {
     const venueId = getCurrentVenueId();
     return inVenueTransaction(prisma, venueId, async (tx) => {
+      // Undoing a charged upgrade fee clears it, so history needs it read first (#14930).
+      const undone =
+        data.upgradeFeeChargedCents === null
+          ? await tx.deposit.findUnique({
+              where: { id: depositId },
+              select: { upgradeFeeChargedCents: true },
+            })
+          : null;
       const { count } = await tx.deposit.updateMany({
         where: { id: depositId, status: fromStatus, ...extraWhere },
         data,
@@ -1642,8 +2045,18 @@ export class DepositService {
             venueId,
             kind: "deposit_transition",
             actor,
-            from: { depositStatus: fromStatus },
-            to: { depositStatus: data.status },
+            from: {
+              depositStatus: fromStatus,
+              ...(undone?.upgradeFeeChargedCents
+                ? { upgradeFeeChargedCents: undone.upgradeFeeChargedCents }
+                : {}),
+            },
+            to: {
+              depositStatus: data.status,
+              ...(typeof data.upgradeFeeChargedCents === "number"
+                ? { upgradeFeeChargedCents: data.upgradeFeeChargedCents }
+                : {}),
+            },
           });
         }
       }

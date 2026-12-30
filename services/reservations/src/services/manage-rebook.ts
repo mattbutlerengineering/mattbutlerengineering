@@ -47,7 +47,7 @@ export interface VenueCancellation {
   /** The Manager's guest message for the closure; shown to the guest as plain text. */
   closureMessage: string | null;
   offers: RebookOffer[];
-  /** Set once the guest has rebooked; offers are then always empty. */
+  /** The guest's new booking, while it stands. Once they have rebooked, `offers` stays empty. */
   rebooked: { reservationId: string; startTime: string } | null;
 }
 

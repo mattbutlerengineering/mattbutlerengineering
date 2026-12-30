@@ -1,6 +1,8 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeAll, beforeEach, afterAll } from "vitest";
 import { act, render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { NewReservationDialog } from "./NewReservationDialog.js";
+import { localeRuntime } from "../../i18n/runtime.js";
+import esMX from "../../i18n/catalogs/es-MX.json";
 import type { Table, TimeSlot } from "@mbe/types";
 import type { StaffCheckParams, StaffCheckResult } from "../../hooks/useStaffBookingCheck.js";
 
@@ -60,6 +62,7 @@ const CLOSED: StaffCheckResult = {
     kind: "hard",
     reason: "closed",
     message: "Closed 10:00-11:00 PM, 'burst pipe'.",
+    guestMessage: "Closed 10:00-11:00 PM, 'burst pipe'.",
   },
 };
 
@@ -197,5 +200,37 @@ describe("NewReservationDialog live availability check", () => {
     fill();
     expect(screen.getByText(/not available/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Create Reservation" })).toBeDisabled();
+  });
+
+  describe("in another language (#15121)", () => {
+    beforeAll(async () => {
+      localeRuntime.i18n.addResourceBundle("es-MX", "translation", esMX, true, true);
+      await localeRuntime.i18n.changeLanguage("es-MX");
+    });
+    afterAll(() => localeRuntime.i18n.changeLanguage("en-US"));
+
+    const refuse = (guestMessage?: string) => {
+      mockCheck.mockReturnValue({
+        phase: "done",
+        verdict: {
+          kind: "hard",
+          reason: "closed",
+          message: guestMessage ?? "The venue is closed at this time.",
+          guestMessage,
+        },
+      });
+      render(<NewReservationDialog {...props} />);
+      return screen.getByRole("alert");
+    };
+
+    it("gives the reason in the host's language", () => {
+      expect(refuse()).toHaveTextContent(
+        "No se puede reservar: El local está cerrado a esta hora."
+      );
+    });
+
+    it("keeps the venue's own note as written", () => {
+      expect(refuse("Private event")).toHaveTextContent("No se puede reservar: Private event");
+    });
   });
 });

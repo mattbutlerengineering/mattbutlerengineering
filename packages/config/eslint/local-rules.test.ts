@@ -443,3 +443,28 @@ ruleTester.run("require-selection-aware-paste-splice", requireSelectionAwarePast
     },
   ],
 });
+
+const noUnguardedUseQuery = localRules.rules["no-unguarded-use-query"];
+if (!noUnguardedUseQuery) throw new Error("no-unguarded-use-query rule not found");
+
+// #14688: offline, TanStack pauses a read instead of failing it (no error, no data).
+// create-query-hook.ts's readError turns that pause into a real error; a file that
+// calls useQuery directly and skips readError reads the pause as an empty result.
+ruleTester.run("no-unguarded-use-query", noUnguardedUseQuery, {
+  valid: [
+    // No useQuery import at all — nothing to guard.
+    { code: 'import { useMutation } from "@tanstack/react-query";\nconst x = useMutation({});' },
+    // The established manual pattern: useQuery alongside an imported readError.
+    {
+      code: 'import { useQuery } from "@tanstack/react-query";\nimport { readError } from "./create-query-hook.js";\nconst q = useQuery({});\nconst error = readError(q);',
+    },
+  ],
+  invalid: [
+    // The exact pre-fix shape (useGroupTonight.ts, useDashboardStatsQuery.ts before #14711):
+    // useQuery called with no readError anywhere in the file.
+    {
+      code: 'import { useQuery } from "@tanstack/react-query";\nconst q = useQuery({});\nconst isLoading = q.isLoading;',
+      errors: 1,
+    },
+  ],
+});

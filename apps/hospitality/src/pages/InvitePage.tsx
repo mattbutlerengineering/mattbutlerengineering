@@ -11,6 +11,7 @@ import { useDocumentTitle } from "../hooks/useDocumentTitle.js";
 import { PageHeader } from "../components/PageHeader.js";
 import { WidgetLocaleScope, WidgetLocalePicker } from "../components/booking-widget/index.js";
 import { formatLocalTime, formatLongDateWithYear } from "../utils/format.js";
+import { VenueLocation } from "../components/manage-reservation/VenueLocation.js";
 import { buildReservationIcs, downloadIcsFile } from "../utils/ics.js";
 import { ErrorPage } from "../components/error-page/ErrorPage.js";
 import { isBusyError } from "../components/error-page/is-busy-error.js";
@@ -18,8 +19,8 @@ import styles from "./InvitePage.module.css";
 
 const API_BASE = import.meta.env.VITE_API_URL ?? "";
 
-/** The invite view carries no end time; the calendar entry assumes a two-hour sitting. */
-const ASSUMED_DURATION_MS = 2 * 60 * 60 * 1000;
+/** Used when an older API does not say how long the table is booked. */
+const ASSUMED_DURATION_MINUTES = 120;
 
 class InviteLoadError extends Error {
   constructor(public readonly type: "ended" | "notFound" | "busy" | "error") {
@@ -42,7 +43,8 @@ function prefersReducedMotion(): boolean {
  */
 function buildInviteIcs(invite: InviteData, t: TFunction): string {
   const start = new Date(`${invite.date}T${invite.time}:00Z`);
-  const end = new Date(start.getTime() + ASSUMED_DURATION_MS);
+  const minutes = invite.durationMinutes ?? ASSUMED_DURATION_MINUTES;
+  const end = new Date(start.getTime() + minutes * 60_000);
   const ics = buildReservationIcs(
     {
       id: `invite-${invite.venue.slug}-${invite.date}T${invite.time}`,
@@ -50,7 +52,7 @@ function buildInviteIcs(invite: InviteData, t: TFunction): string {
       endTime: end.toISOString(),
       partySize: invite.partySize,
     },
-    { name: invite.venue.name, ianaTimezone: "UTC" },
+    { name: invite.venue.name, ianaTimezone: "UTC", address: invite.venue.address },
     t
   );
   return ics.replace(/;TZID=UTC:/g, ":");
@@ -78,6 +80,10 @@ function EndedState({
       </Stack>
     </main>
   );
+}
+
+function isLinkOver(error: unknown): boolean {
+  return error instanceof InviteLoadError && (error.type === "ended" || error.type === "notFound");
 }
 
 /** Login-free party invitation at /i/:token. Never grants manage or cancel rights. */
@@ -125,8 +131,11 @@ function InvitePageContent() {
         throw new InviteLoadError("error");
       }
     },
-    enabled: token !== "",
+    // A link the server calls over stays over: a later read that fails in passing would hide that.
+    enabled: (query) => token !== "" && !isLinkOver(query.state.error),
     retry: false,
+    // Phones keep this page open for days, while the booking may move or be cancelled.
+    refetchOnWindowFocus: true,
   });
 
   const rsvp = useMutation({
@@ -199,8 +208,9 @@ function InvitePageContent() {
     );
   }
 
-  if (!data) {
-    const kind = error instanceof InviteLoadError ? error.type : "error";
+  const kind = error instanceof InviteLoadError ? error.type : "error";
+  // A failed reread keeps the invitation, unless it says the booking is over.
+  if (!data || kind === "ended") {
     if (kind === "busy") {
       return (
         <main>
@@ -229,6 +239,8 @@ function InvitePageContent() {
     );
   }
 
+  const { address } = data.venue;
+
   return (
     <main className={styles.page} data-ref={ref || undefined}>
       <Stack gap="lg" className={styles.column}>
@@ -254,6 +266,7 @@ function InvitePageContent() {
             <Text variant="body" color="secondary">
               {t("bookingWidget.guests", { count: data.partySize })}
             </Text>
+            {address && <VenueLocation venueName={data.venue.name} address={address} />}
           </Stack>
         </Card>
 

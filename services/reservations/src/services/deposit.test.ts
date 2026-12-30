@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { afterEach, describe, it, expect, vi, beforeEach } from "vitest";
 
 const { mockDepositDb, mockGuestDb, mockEventDb } = vi.hoisted(() => ({
   mockEventDb: { create: vi.fn() },
@@ -22,7 +22,11 @@ const { mockDepositDb, mockGuestDb, mockEventDb } = vi.hoisted(() => ({
 vi.mock("./database.js", async () => {
   const { createMockDatabaseService } = await import("@mbe/database/testing");
   return createMockDatabaseService({
-    prisma: { deposit: mockDepositDb, guest: mockGuestDb, reservationEvent: mockEventDb },
+    prisma: {
+      deposit: mockDepositDb,
+      guest: mockGuestDb,
+      reservationEvent: mockEventDb,
+    },
   });
 });
 
@@ -37,6 +41,7 @@ import {
   SETUP_INTENT_THRESHOLD_MS,
   setDepositServiceLogger,
   DepositCaptureAmbiguousError,
+  DepositConcurrentUpdateError,
   DepositAlreadyCapturedError,
   DepositRefundLegIncompleteError,
   DepositWrittenOffUncollectableError,
@@ -63,7 +68,7 @@ function createMockStripe() {
     retrievePaymentIntent: vi.fn(),
     findDepositRefund: vi.fn(),
     getChargeAmounts: vi.fn(),
-    countFailedDepositRefunds: vi.fn(),
+    countFailedDepositRefunds: vi.fn(async () => 0),
   };
 }
 
@@ -97,10 +102,16 @@ function makeDeposit(overrides: Partial<Deposit> = {}): Deposit {
     refundedAt: null,
     forfeitedAt: null,
     forfeitOrigin: null,
+    upgradeFeeCents: null,
+    upgradeFeeChargedCents: null,
+    upgradeFeeCheckedAt: null,
     uncollectableAt: null,
     feeAmountCents: null,
     refundAmountCents: null,
     postCaptureRefundCents: null,
+    refundOwedCents: null,
+    refundSettledCents: null,
+    refundRetriedAt: null,
     createdAt: new Date("2026-01-25T00:00:00.000Z"),
     updatedAt: new Date("2026-01-25T00:00:00.000Z"),
     ...overrides,
@@ -895,6 +906,12 @@ describe("DepositService", () => {
   });
 
   describe("recordPostCaptureRefund (#5725 item 2)", () => {
+    afterEach(() => {
+      mockDepositDb.findUnique.mockReset();
+      mockDepositDb.updateMany.mockReset();
+      mockStripe.findDepositRefund.mockReset();
+    });
+
     it("persists Stripe's cumulative amount_refunded for a forfeited deposit without changing status", async () => {
       const forfeitedDeposit = makeDeposit({
         status: "forfeited",
@@ -924,9 +941,7 @@ describe("DepositService", () => {
     // #5725 HIGH-1: refundPartial's OWN Stripe refund of refundAmountCents
     // fires this exact charge.refunded webhook, so amount_refunded already
     // includes money WE sent back — only the amount ABOVE our own leg is a
-    // genuine post-capture (dashboard) refund. #5753 LOW-C: "our own leg" is
-    // resolved via findDepositRefund (ground truth), never the row's planned
-    // refundAmountCents — see the dedicated LOW-C tests below for why.
+    // genuine post-capture (dashboard) refund.
     it("subtracts our own refundPartial leg for a partial_refunded deposit — equal amounts record nothing", async () => {
       const partiallyRefunded = makeDeposit({
         status: "partial_refunded",
@@ -934,11 +949,9 @@ describe("DepositService", () => {
         stripePaymentIntentId: "pi_test_123",
       });
       mockDepositDb.findUnique.mockResolvedValueOnce(partiallyRefunded);
-      mockStripe.findDepositRefund.mockResolvedValueOnce({ id: "re_ours", amount: 2000 });
 
       const result = await depositService.recordPostCaptureRefund("dep-123", 2000);
 
-      expect(mockStripe.findDepositRefund).toHaveBeenCalledWith("pi_test_123", "dep-123");
       expect(mockDepositDb.updateMany).not.toHaveBeenCalled();
       expect(result.postCaptureRefundCents).toBe(partiallyRefunded.postCaptureRefundCents);
     });
@@ -950,7 +963,6 @@ describe("DepositService", () => {
         stripePaymentIntentId: "pi_test_123",
       });
       mockDepositDb.findUnique.mockResolvedValueOnce(partiallyRefunded);
-      mockStripe.findDepositRefund.mockResolvedValueOnce({ id: "re_ours", amount: 2000 });
       mockDepositDb.updateMany.mockResolvedValueOnce({ count: 1 });
       mockDepositDb.findUnique.mockResolvedValueOnce({
         ...partiallyRefunded,
@@ -965,52 +977,48 @@ describe("DepositService", () => {
       expect(result.postCaptureRefundCents).toBe(1000);
     });
 
-    // #5753 LOW-C: refundPartial's refund leg failed (DepositRefundLegIncompleteError)
-    // — the planned refundAmountCents was written DB-first, but the Stripe
-    // refund call never actually landed. Staff then refund the same amount
-    // through the dashboard. The OLD code subtracted the planned
-    // refundAmountCents unconditionally: amount_refunded (2000, the manual
-    // refund) - refundAmountCents (2000, planned but never sent) = 0, so the
-    // manual refund was silently never recorded. findDepositRefund correctly
-    // reports our own leg as never-landed (null), so the manual refund is
-    // recorded in full.
-    it("does not erase a manual dashboard refund when refundPartial's own leg never actually reached Stripe (#5753 LOW-C)", async () => {
-      const partiallyRefunded = makeDeposit({
-        status: "partial_refunded",
-        refundAmountCents: 2000, // planned, but the Stripe call itself failed
-        stripePaymentIntentId: "pi_test_123",
-      });
-      mockDepositDb.findUnique.mockResolvedValueOnce(partiallyRefunded);
-      mockStripe.findDepositRefund.mockResolvedValueOnce(null); // our leg never landed
-      mockDepositDb.updateMany.mockResolvedValueOnce({ count: 1 });
-      mockDepositDb.findUnique.mockResolvedValueOnce({
-        ...partiallyRefunded,
-        postCaptureRefundCents: 2000,
-      });
-
-      const result = await depositService.recordPostCaptureRefund("dep-123", 2000);
-
-      expect(mockDepositDb.updateMany).toHaveBeenCalledWith(
-        expect.objectContaining({ data: { postCaptureRefundCents: 2000 } })
+    // Whoever sent it, a refund first covers the one the guest was promised (#15107). Readers
+    // subtract the planned refund and this figure, so counting it here too would show less kept.
+    it.each([
+      ["finishes the planned refund by hand", 2000, []],
+      ["sends part of the planned refund", 500, []],
+      ["finishes it and adds goodwill", 2600, [600]],
+    ])("records only money beyond the planned refund when staff %s", async (_case, total, want) => {
+      mockDepositDb.findUnique.mockResolvedValue(
+        makeDeposit({
+          status: "partial_refunded",
+          refundAmountCents: 2000,
+          stripePaymentIntentId: "pi_test_123",
+        })
       );
-      expect(result.postCaptureRefundCents).toBe(2000);
+      mockDepositDb.updateMany.mockResolvedValue({ count: 1 });
+      mockStripe.findDepositRefund.mockResolvedValue(null); // our own refund never landed
+
+      await depositService.recordPostCaptureRefund("dep-123", total);
+
+      expect(
+        mockDepositDb.updateMany.mock.calls.map(([c]) => c.data.postCaptureRefundCents)
+      ).toEqual(want);
     });
 
-    it("never calls findDepositRefund for a deposit that was never partial_refunded", async () => {
-      const forfeitedDeposit = makeDeposit({
-        status: "forfeited",
-        stripePaymentIntentId: "pi_test_123",
-      });
-      mockDepositDb.findUnique.mockResolvedValueOnce(forfeitedDeposit);
+    it("counts every refund of a saved card, which was only ever charged the fee", async () => {
+      mockDepositDb.findUnique.mockResolvedValueOnce(
+        makeDeposit({
+          status: "partial_refunded",
+          feeAmountCents: 3000,
+          refundAmountCents: 2000,
+          stripePaymentIntentId: "pi_test_123",
+          stripeSetupIntentId: "seti_1",
+        })
+      );
+      mockDepositDb.findUnique.mockResolvedValueOnce(makeDeposit());
       mockDepositDb.updateMany.mockResolvedValueOnce({ count: 1 });
-      mockDepositDb.findUnique.mockResolvedValueOnce({
-        ...forfeitedDeposit,
-        postCaptureRefundCents: 1500,
-      });
 
-      await depositService.recordPostCaptureRefund("dep-123", 1500);
+      await depositService.recordPostCaptureRefund("dep-123", 3000);
 
-      expect(mockStripe.findDepositRefund).not.toHaveBeenCalled();
+      expect(mockDepositDb.updateMany).toHaveBeenCalledWith(
+        expect.objectContaining({ data: { postCaptureRefundCents: 3000 } })
+      );
     });
 
     // #5725 MEDIUM-2: Stripe webhooks can be redelivered or arrive out of
@@ -1039,6 +1047,42 @@ describe("DepositService", () => {
       });
       // The stale write never landed — the row still reads the earlier, larger value.
       expect(result.postCaptureRefundCents).toBe(2500);
+    });
+  });
+
+  describe("recordPostCaptureRefund after a charged upgrade fee (#14805)", () => {
+    afterEach(() => {
+      mockDepositDb.findUnique.mockReset();
+      mockDepositDb.updateMany.mockReset();
+      mockStripe.findDepositRefund.mockReset();
+    });
+    const charged = makeDeposit({
+      status: "partial_refunded",
+      amountCents: 10_000,
+      upgradeFeeCents: 2_500,
+      upgradeFeeChargedCents: 2_500,
+      feeAmountCents: 2_500,
+      refundAmountCents: 7_500,
+      stripePaymentIntentId: "pi_1",
+    });
+    const recorded = () =>
+      mockDepositDb.updateMany.mock.calls.map(([call]) => call.data.postCaptureRefundCents);
+    beforeEach(() => {
+      mockDepositDb.findUnique.mockResolvedValue(charged);
+      mockDepositDb.updateMany.mockResolvedValue({ count: 1 });
+      mockStripe.findDepositRefund.mockResolvedValue(null);
+    });
+
+    it("does not count the released rest of the hold as money given back", async () => {
+      await depositService.recordPostCaptureRefund("dep-123", 7_500);
+      expect(recorded()).toEqual([]);
+      await depositService.recordPostCaptureRefund("dep-123", 8_500);
+      expect(recorded()).toEqual([1_000]);
+    });
+
+    it("counts a refund of the fee when Stripe leaves the released part out", async () => {
+      await depositService.recordPostCaptureRefund("dep-123", 2_500);
+      expect(recorded()).toEqual([2_500]);
     });
   });
 
@@ -1447,6 +1491,7 @@ describe("DepositService", () => {
     });
 
     it("is re-entrant: a retry already in partial_refunded replays Stripe without re-transitioning", async () => {
+      mockStripe.getChargeAmounts.mockResolvedValueOnce({ capturedCents: 5000, refundedCents: 0 });
       const partialDeposit = makeDeposit({
         status: "partial_refunded",
         stripePaymentIntentId: "pi_test_123",
@@ -1590,6 +1635,7 @@ describe("DepositService", () => {
     });
 
     it("skips the re-entrant capture replay when retrieve confirms it already succeeded (#5722 H2)", async () => {
+      mockStripe.getChargeAmounts.mockResolvedValueOnce({ capturedCents: 5000, refundedCents: 0 });
       const partialDeposit = makeDeposit({
         status: "partial_refunded",
         stripePaymentIntentId: "pi_test_123",
@@ -1616,6 +1662,114 @@ describe("DepositService", () => {
         "dep-123",
         "dep-123:refundPartial:refund"
       );
+    });
+
+    // Staff refunded by hand after our own refund failed, or another request's refund just landed
+    // (#15105). Either counts toward the 3000 owed, so the guest is never paid twice.
+    it.each([
+      ["part of what is owed, so only the rest is sent", 1000, 2000],
+      ["all that is owed, so nothing is sent", 3000, null],
+      ["the whole charge, so nothing is sent", 5000, null],
+    ])("settles a retry when Stripe already refunded %s", async (_case, refundedCents, sent) => {
+      mockDepositDb.findUnique.mockResolvedValueOnce(
+        makeDeposit({
+          status: "partial_refunded",
+          stripePaymentIntentId: "pi_test_123",
+          refundedAt: new Date(),
+        })
+      );
+      mockStripe.retrievePaymentIntent.mockResolvedValueOnce({
+        id: "pi_test_123",
+        status: "succeeded",
+      });
+      mockStripe.findDepositRefund.mockResolvedValueOnce(null);
+      mockStripe.getChargeAmounts.mockResolvedValueOnce({ capturedCents: 5000, refundedCents });
+
+      await depositService.refundPartial("dep-123", 3000);
+
+      // A new amount needs its own key, or Stripe replays the refused request.
+      expect(mockStripe.createPartialRefund.mock.calls).toEqual(
+        sent === null
+          ? []
+          : [["pi_test_123", sent, "dep-123", `dep-123:refundPartial:refund:${sent}`]]
+      );
+    });
+
+    // Stripe answers a repeated key with the first refund's old reply and sends no money (#15128).
+    it.each([
+      ["the full amount", 1, 0, 3000, "dep-123:refundPartial:refund:3000:1"],
+      ["the full amount again", 2, 0, 3000, "dep-123:refundPartial:refund:3000:2"],
+      ["what staff left to refund", 1, 1000, 2000, "dep-123:refundPartial:refund:2000:1"],
+    ])(
+      "sends %s under a new key after failed refunds",
+      async (_c, failed, refundedCents, sent, key) => {
+        mockDepositDb.findUnique.mockResolvedValueOnce(
+          makeDeposit({
+            status: "partial_refunded",
+            stripePaymentIntentId: "pi_test_123",
+            refundedAt: new Date(),
+          })
+        );
+        mockStripe.retrievePaymentIntent.mockResolvedValueOnce({
+          id: "pi_test_123",
+          status: "succeeded",
+        });
+        mockStripe.findDepositRefund.mockResolvedValueOnce(null);
+        mockStripe.getChargeAmounts.mockResolvedValueOnce({
+          capturedCents: 5000,
+          refundedCents,
+        });
+        mockStripe.countFailedDepositRefunds.mockResolvedValueOnce(failed);
+
+        await depositService.refundPartial("dep-123", 3000);
+
+        expect(mockStripe.createPartialRefund.mock.calls).toEqual([
+          ["pi_test_123", sent, "dep-123", key],
+        ]);
+      }
+    );
+
+    it("sends no refund when the failed refunds cannot be counted", async () => {
+      mockDepositDb.findUnique.mockResolvedValueOnce(
+        makeDeposit({
+          status: "partial_refunded",
+          stripePaymentIntentId: "pi_test_123",
+          refundedAt: new Date(),
+        })
+      );
+      mockStripe.retrievePaymentIntent.mockResolvedValueOnce({
+        id: "pi_test_123",
+        status: "succeeded",
+      });
+      mockStripe.findDepositRefund.mockResolvedValueOnce(null);
+      mockStripe.getChargeAmounts.mockResolvedValueOnce({ capturedCents: 5000, refundedCents: 0 });
+      mockStripe.countFailedDepositRefunds.mockRejectedValueOnce(new Error("stripe down"));
+
+      await expect(depositService.refundPartial("dep-123", 3000)).rejects.toThrow(
+        DepositRefundLegIncompleteError
+      );
+      expect(mockStripe.createPartialRefund).not.toHaveBeenCalled();
+    });
+
+    it("sends no refund when Stripe's totals cannot be read on a retry", async () => {
+      mockDepositDb.findUnique.mockResolvedValueOnce(
+        makeDeposit({
+          status: "partial_refunded",
+          stripePaymentIntentId: "pi_test_123",
+          refundedAt: new Date(),
+        })
+      );
+      mockStripe.retrievePaymentIntent.mockResolvedValueOnce({
+        id: "pi_test_123",
+        status: "succeeded",
+      });
+      mockStripe.findDepositRefund.mockResolvedValueOnce(null);
+      mockStripe.getChargeAmounts.mockRejectedValueOnce(new Error("Stripe is down"));
+
+      await expect(depositService.refundPartial("dep-123", 3000)).rejects.toBeInstanceOf(
+        DepositRefundLegIncompleteError
+      );
+      expect(mockStripe.createPartialRefund).not.toHaveBeenCalled();
     });
 
     it("skips the re-entrant refund replay when the charge is already refunded for the full amount (#5722 H2)", async () => {
@@ -2258,6 +2412,7 @@ describe("DepositService", () => {
           forfeitOrigin: null,
           feeAmountCents: null,
           refundAmountCents: null,
+          upgradeFeeChargedCents: null,
         },
       });
       expect(count).toBe(1);
@@ -2278,6 +2433,312 @@ describe("DepositService", () => {
         }),
         expect.stringContaining("lost a concurrent-update race")
       );
+    });
+  });
+
+  describe("settleVisit (#14805)", () => {
+    afterEach(() => {
+      mockDepositDb.findUnique.mockReset();
+      mockDepositDb.updateMany.mockReset();
+      mockStripe.findDepositRefund.mockReset();
+    });
+    const held = (overrides: Partial<Deposit> = {}) =>
+      makeDeposit({
+        status: "held",
+        amountCents: 10_000,
+        stripePaymentIntentId: "pi_1",
+        heldAt: new Date(),
+        upgradeFeeCents: 2_500,
+        ...overrides,
+      });
+    /** The deposit, seated at a table whose fee is now `tableFee`. */
+    const seat = (deposit: Deposit, tableFee: number | null = 2_500) =>
+      mockDepositDb.findUnique.mockResolvedValue({
+        ...deposit,
+        reservation: { table: { upgradeFeeCents: tableFee } },
+      });
+    const actor = { type: "staff", id: "user-1" } as const;
+
+    it("charges only the fee, which lets go of the rest of the hold", async () => {
+      seat(held());
+      mockDepositDb.updateMany.mockResolvedValue({ count: 1 });
+      await depositService.settleVisit("dep-123", { actor });
+      expect(mockDepositDb.updateMany).toHaveBeenCalledWith({
+        where: { id: "dep-123", status: "held" },
+        data: expect.objectContaining({
+          status: "partial_refunded",
+          feeAmountCents: 2_500,
+          refundAmountCents: 7_500,
+          upgradeFeeChargedCents: 2_500,
+        }),
+      });
+      expect(mockStripe.capturePaymentIntent).toHaveBeenCalledExactlyOnceWith(
+        "pi_1",
+        "dep-123:visitFee:2500",
+        2_500
+      );
+      expect(mockStripe.createPartialRefund).not.toHaveBeenCalled();
+      expect(mockStripe.cancelPaymentIntent).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ["the deposit has no upgrade fee", held({ upgradeFeeCents: null }), 2_500],
+      ["staff moved the party to a table without a fee", held(), null],
+    ])("releases everything when %s", async (_why, deposit, tableFee) => {
+      seat(deposit, tableFee);
+      mockDepositDb.updateMany.mockResolvedValue({ count: 1 });
+      await depositService.settleVisit("dep-123", { actor });
+      expect(mockStripe.cancelPaymentIntent).toHaveBeenCalledOnce();
+      expect(mockStripe.capturePaymentIntent).not.toHaveBeenCalled();
+    });
+
+    it("never charges more than the guest agreed to, nor more than the table they sat at", async () => {
+      mockDepositDb.updateMany.mockResolvedValue({ count: 1 });
+      seat(held(), 9_000);
+      await depositService.settleVisit("dep-123");
+      seat(held(), 1_000);
+      await depositService.settleVisit("dep-123");
+      expect(mockStripe.capturePaymentIntent.mock.calls.map((call) => call[2])).toEqual([
+        2_500, 1_000,
+      ]);
+    });
+
+    it("charges the whole deposit when it is only the fee", async () => {
+      seat(held({ amountCents: 2_500 }));
+      mockDepositDb.updateMany.mockResolvedValue({ count: 1 });
+      await depositService.settleVisit("dep-123", { actor });
+      expect(mockDepositDb.updateMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({ refundAmountCents: 0, upgradeFeeChargedCents: 2_500 }),
+        })
+      );
+      expect(mockStripe.capturePaymentIntent).toHaveBeenCalledExactlyOnceWith(
+        "pi_1",
+        "dep-123:visitFee:2500",
+        2_500
+      );
+    });
+
+    it("charges only the fee to a saved card", async () => {
+      seat(
+        held({
+          stripePaymentIntentId: null,
+          stripeSetupIntentId: "seti_1",
+          stripeCustomerId: "cus_1",
+          stripePaymentMethodId: "pm_1",
+        })
+      );
+      mockDepositDb.updateMany.mockResolvedValue({ count: 1 });
+      mockDepositDb.update.mockResolvedValue(held());
+      mockStripe.chargeOffSession.mockResolvedValue({ id: "pi_fee", status: "succeeded" });
+      await depositService.settleVisit("dep-123", { actor });
+      expect(mockStripe.chargeOffSession).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ amountCents: 2_500 })
+      );
+      expect(mockDepositDb.updateMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({ upgradeFeeChargedCents: 2_500 }),
+        })
+      );
+    });
+
+    it("gives up the fee when told to", async () => {
+      seat(held());
+      mockDepositDb.updateMany.mockResolvedValue({ count: 1 });
+      await depositService.settleVisit("dep-123", { actor, waiveFee: true });
+      expect(mockStripe.cancelPaymentIntent).toHaveBeenCalledOnce();
+      expect(mockStripe.capturePaymentIntent).not.toHaveBeenCalled();
+    });
+
+    it("goes back to held when Stripe refused the charge, so it can be tried again", async () => {
+      seat(held());
+      mockDepositDb.updateMany.mockResolvedValue({ count: 1 });
+      const refused = new StripeOperationError(
+        new Error("refused"),
+        "StripeInvalidRequestError",
+        false
+      );
+      mockStripe.capturePaymentIntent.mockRejectedValueOnce(refused);
+      mockStripe.retrievePaymentIntent.mockResolvedValue({ status: "requires_capture" });
+      await expect(depositService.settleVisit("dep-123")).rejects.toBe(refused);
+      expect(mockDepositDb.updateMany).toHaveBeenLastCalledWith({
+        where: { id: "dep-123", status: "partial_refunded" },
+        data: expect.objectContaining({
+          status: "held",
+          feeAmountCents: null,
+          refundAmountCents: null,
+        }),
+      });
+    });
+
+    it("counts a charge that landed although its answer was lost", async () => {
+      seat(held());
+      mockDepositDb.updateMany.mockResolvedValue({ count: 1 });
+      mockStripe.capturePaymentIntent.mockRejectedValueOnce(new Error("socket hang up"));
+      mockStripe.retrievePaymentIntent.mockResolvedValue({ status: "succeeded" });
+      await expect(depositService.settleVisit("dep-123")).resolves.toBeDefined();
+      expect(mockDepositDb.updateMany).toHaveBeenCalledOnce();
+    });
+  });
+
+  describe("confirmVisitCharge (#14805)", () => {
+    const LONG_AGO = new Date(Date.now() - 60 * 60 * 1000);
+    const charged = (overrides: Partial<Deposit> = {}) =>
+      makeDeposit({
+        status: "partial_refunded",
+        amountCents: 10_000,
+        stripePaymentIntentId: "pi_1",
+        refundedAt: LONG_AGO,
+        upgradeFeeCents: 2_500,
+        upgradeFeeChargedCents: 2_500,
+        feeAmountCents: 2_500,
+        refundAmountCents: 7_500,
+        ...overrides,
+      });
+    const savedCard = {
+      stripePaymentIntentId: null,
+      stripeSetupIntentId: "seti_1",
+      stripeCustomerId: "cus_1",
+      stripePaymentMethodId: "pm_1",
+    };
+    beforeEach(() => {
+      mockDepositDb.updateMany.mockResolvedValue({ count: 1 });
+      mockDepositDb.update.mockResolvedValue(charged());
+    });
+    afterEach(() => {
+      mockDepositDb.findUnique.mockReset();
+      mockDepositDb.updateMany.mockReset();
+      mockDepositDb.update.mockReset();
+    });
+    const statuses = () =>
+      mockDepositDb.updateMany.mock.calls.map(([call]) => call.data.status as string);
+
+    it.each(["succeeded", "processing"])("leaves a charge that is %s alone", async (status) => {
+      mockDepositDb.findUnique.mockResolvedValue(charged());
+      mockStripe.retrievePaymentIntent.mockResolvedValue({ status });
+      await depositService.confirmVisitCharge("dep-123");
+      expect(mockDepositDb.updateMany).not.toHaveBeenCalled();
+      // Settled for good only once Stripe says so: a processing charge is asked about again (#14965).
+      expect(mockDepositDb.update.mock.calls.map(([call]) => call.data)).toEqual(
+        status === "succeeded" ? [{ upgradeFeeCheckedAt: expect.any(Date) }] : []
+      );
+    });
+
+    it("does not touch a charge that may still be in flight, or another kind of partial refund", async () => {
+      mockDepositDb.findUnique.mockResolvedValueOnce(charged({ refundedAt: new Date() }));
+      await depositService.confirmVisitCharge("dep-123");
+      mockDepositDb.findUnique.mockResolvedValueOnce(charged({ upgradeFeeChargedCents: null }));
+      await depositService.confirmVisitCharge("dep-123");
+      expect(mockStripe.retrievePaymentIntent).not.toHaveBeenCalled();
+    });
+
+    it("charges the fee again when the first try never reached Stripe", async () => {
+      mockDepositDb.findUnique.mockResolvedValueOnce(charged()).mockResolvedValue({
+        ...charged({ status: "held", upgradeFeeChargedCents: null }),
+        reservation: { table: { upgradeFeeCents: 2_500 } },
+      });
+      mockStripe.retrievePaymentIntent.mockResolvedValue({ status: "requires_capture" });
+      await depositService.confirmVisitCharge("dep-123");
+      expect(statuses()).toEqual(["held", "partial_refunded"]);
+      expect(mockStripe.capturePaymentIntent).toHaveBeenCalledExactlyOnceWith(
+        "pi_1",
+        "dep-123:visitFee:2500",
+        2_500
+      );
+    });
+
+    it("writes the fee off when the hold is gone", async () => {
+      mockDepositDb.findUnique.mockResolvedValue(charged());
+      mockStripe.retrievePaymentIntent.mockResolvedValue({ status: "canceled" });
+      await depositService.confirmVisitCharge("dep-123");
+      expect(statuses()).toEqual(["uncollectable"]);
+      expect(mockStripe.cancelPaymentIntent).not.toHaveBeenCalled();
+    });
+
+    it("cancels and writes off a saved-card charge that waits for the cardholder", async () => {
+      mockDepositDb.findUnique.mockResolvedValue(
+        charged({ ...savedCard, stripePaymentIntentId: "pi_fee" })
+      );
+      mockStripe.retrievePaymentIntent.mockResolvedValue({ status: "requires_action" });
+      await depositService.confirmVisitCharge("dep-123");
+      expect(mockStripe.cancelPaymentIntent).toHaveBeenCalledOnce();
+      expect(statuses()).toEqual(["uncollectable"]);
+    });
+
+    it("replays an unanswered saved-card charge with the key of the first try", async () => {
+      mockDepositDb.findUnique.mockResolvedValue(charged(savedCard));
+      mockStripe.chargeOffSession.mockResolvedValue({ id: "pi_fee", status: "succeeded" });
+      await depositService.confirmVisitCharge("dep-123");
+      expect(mockStripe.chargeOffSession).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({
+          amountCents: 2_500,
+          idempotencyKey: "dep-123:refundPartial:offsession:2500",
+        })
+      );
+      expect(mockDepositDb.updateMany).not.toHaveBeenCalled();
+    });
+
+    it("goes back to held when the replay is declined, so the sweep can retry and then give up", async () => {
+      mockDepositDb.findUnique.mockResolvedValue(charged(savedCard));
+      mockStripe.chargeOffSession.mockRejectedValueOnce(
+        new StripeOperationError(new Error("declined"), "StripeCardError", false)
+      );
+      await expect(depositService.confirmVisitCharge("dep-123")).rejects.toThrow();
+      expect(statuses()).toEqual(["held"]);
+    });
+
+    it("keeps the charge on record when a replay fails without saying what the first try did", async () => {
+      mockDepositDb.findUnique.mockResolvedValue(charged(savedCard));
+      mockStripe.chargeOffSession.mockRejectedValueOnce(
+        new StripeOperationError(new Error("bad key"), "StripeAuthenticationError", false)
+      );
+      await expect(depositService.confirmVisitCharge("dep-123")).rejects.toThrow(
+        DepositCaptureAmbiguousError
+      );
+      expect(mockDepositDb.updateMany).not.toHaveBeenCalled();
+    });
+
+    it("never replays a saved-card charge once Stripe may have forgotten its key", async () => {
+      mockDepositDb.findUnique.mockResolvedValue(
+        charged({ ...savedCard, refundedAt: new Date(Date.now() - 24 * 60 * 60 * 1000) })
+      );
+      await expect(depositService.confirmVisitCharge("dep-123")).rejects.toThrow(
+        DepositCaptureAmbiguousError
+      );
+      expect(mockStripe.chargeOffSession).not.toHaveBeenCalled();
+      // Reported once, then left to a person (#14965).
+      expect(mockDepositDb.update).toHaveBeenCalledExactlyOnceWith({
+        where: { id: "dep-123" },
+        data: { upgradeFeeCheckedAt: expect.any(Date) },
+      });
+    });
+
+    it.each([
+      ["requires_capture", "held"],
+      ["canceled", "uncollectable"],
+    ])(
+      "undoes a charge that is %s without calling it a refund in history (#14930)",
+      async (status, to) => {
+        mockDepositDb.findUnique.mockResolvedValue(charged());
+        mockStripe.retrievePaymentIntent.mockResolvedValue({ status });
+        await runWithVenueContext("venue-1", () =>
+          depositService.confirmVisitCharge("dep-123").catch(() => {})
+        );
+        expect(mockEventDb.create).toHaveBeenCalledWith({
+          data: expect.objectContaining({
+            fromState: { depositStatus: "partial_refunded", upgradeFeeChargedCents: 2_500 },
+            toState: { depositStatus: to },
+          }),
+        });
+      }
+    );
+
+    it("refuses a cancel that would refund the released part out of the charged fee", async () => {
+      mockDepositDb.findUnique.mockResolvedValue(charged());
+      await expect(depositService.refundPartial("dep-123", 7_500)).rejects.toThrow(
+        DepositConcurrentUpdateError
+      );
+      expect(mockStripe.createPartialRefund).not.toHaveBeenCalled();
     });
   });
 
@@ -2519,6 +2980,325 @@ describe("DepositService", () => {
     });
   });
 
+  describe("a refund the bank sent back (#15129)", () => {
+    const partial = {
+      status: "partial_refunded",
+      stripePaymentIntentId: "pi_1",
+      refundAmountCents: 3000,
+    } as const;
+    const applied = { status: "applied", stripePaymentIntentId: "pi_1" } as const;
+    const refundedAtStripe = (refundedCents: number) =>
+      mockStripe.getChargeAmounts.mockResolvedValue({ capturedCents: 5000, refundedCents });
+    const storedAs = (overrides: Partial<Deposit>) =>
+      mockDepositDb.findUnique.mockResolvedValue(makeDeposit(overrides));
+
+    beforeEach(() => {
+      mockDepositDb.updateMany.mockResolvedValue({ count: 1 });
+    });
+    afterEach(() => {
+      mockDepositDb.findUnique.mockReset();
+      mockDepositDb.updateMany.mockReset();
+    });
+
+    it.each<[string, Partial<Deposit>, number, object]>([
+      ["a late cancellation", partial, 0, { refundOwedCents: 3000 }],
+      ["one staff partly refunded by hand", partial, 1000, { refundOwedCents: 2000 }],
+      [
+        "a charged deposit",
+        { ...applied, postCaptureRefundCents: 5000 },
+        0,
+        { refundOwedCents: 5000, postCaptureRefundCents: 5000 },
+      ],
+      [
+        "a charged deposit whose refund was not recorded yet",
+        applied,
+        0,
+        { refundOwedCents: 3000, postCaptureRefundCents: 3000 },
+      ],
+    ])("records what %s still owes", async (_case, stored, atStripe, data) => {
+      storedAs(stored);
+      refundedAtStripe(atStripe);
+
+      await depositService.refreshRefundOwed("dep-123", 3000);
+
+      expect(mockDepositDb.updateMany.mock.calls).toEqual([
+        [{ where: { id: "dep-123", refundOwedCents: null, refundSettledCents: null }, data }],
+      ]);
+    });
+
+    it.each<[string, Partial<Deposit>, number]>([
+      ["a newer refund went through", partial, 3000],
+      ["the visit's upgrade fee was kept", { ...partial, upgradeFeeChargedCents: 2000 }, 0],
+      ["only a saved card's fee was charged", { ...partial, stripeSetupIntentId: "seti_1" }, 0],
+      ["the deposit was forfeited", { ...applied, status: "forfeited" }, 0],
+    ])("owes nothing when %s", async (_case, stored, atStripe) => {
+      storedAs(stored);
+      refundedAtStripe(atStripe);
+
+      await depositService.refreshRefundOwed("dep-123", 3000);
+
+      expect(mockDepositDb.updateMany).not.toHaveBeenCalled();
+    });
+
+    it("puts the failed refund in the reservation's history", async () => {
+      storedAs(partial);
+      refundedAtStripe(0);
+
+      await runWithVenueContext("venue-1", () => depositService.refreshRefundOwed("dep-123", 3000));
+
+      expect(mockEventDb.create).toHaveBeenCalledExactlyOnceWith({
+        data: expect.objectContaining({
+          kind: "deposit_transition",
+          fromState: { depositStatus: "partial_refunded" },
+          toState: { depositStatus: "refund_failed" },
+        }),
+      });
+    });
+
+    it("sends a charged deposit's refund again and clears what is owed", async () => {
+      storedAs({ ...applied, postCaptureRefundCents: 5000, refundOwedCents: 4000 });
+      mockStripe.getChargeAmounts
+        .mockResolvedValueOnce({ capturedCents: 5000, refundedCents: 1000 })
+        .mockResolvedValueOnce({ capturedCents: 5000, refundedCents: 5000 });
+      mockStripe.countFailedDepositRefunds.mockResolvedValueOnce(2);
+
+      await depositService.retryFailedRefund("dep-123");
+
+      expect(mockStripe.createPartialRefund.mock.calls).toEqual([
+        ["pi_1", 4000, "dep-123", "dep-123:retryRefund:4000:2"],
+      ]);
+      expect(mockDepositDb.updateMany).toHaveBeenCalledWith({
+        where: { id: "dep-123", refundOwedCents: 4000, refundSettledCents: null },
+        data: { refundOwedCents: null },
+      });
+    });
+
+    it("sends a late cancellation's refund again", async () => {
+      storedAs({ ...partial, refundOwedCents: 3000 });
+      mockStripe.retrievePaymentIntent.mockResolvedValueOnce({ id: "pi_1", status: "succeeded" });
+      mockStripe.findDepositRefund.mockResolvedValueOnce(null);
+      mockStripe.getChargeAmounts
+        .mockResolvedValueOnce({ capturedCents: 5000, refundedCents: 0 })
+        .mockResolvedValueOnce({ capturedCents: 5000, refundedCents: 3000 });
+      mockStripe.countFailedDepositRefunds.mockResolvedValueOnce(1);
+
+      await depositService.retryFailedRefund("dep-123");
+
+      expect(mockStripe.createPartialRefund.mock.calls).toEqual([
+        ["pi_1", 3000, "dep-123", "dep-123:refundPartial:refund:3000:1"],
+      ]);
+      expect(mockDepositDb.updateMany).toHaveBeenCalledWith({
+        where: { id: "dep-123", refundOwedCents: 3000, refundSettledCents: null },
+        data: { refundOwedCents: null },
+      });
+    });
+
+    it.each<[string, number | null]>([
+      ["nothing is owed", null],
+      ["staff refunded it by hand meanwhile", 5000],
+    ])("sends nothing when %s", async (_case, refundOwedCents) => {
+      storedAs({ ...applied, postCaptureRefundCents: 5000, refundOwedCents });
+      refundedAtStripe(5000);
+
+      await depositService.retryFailedRefund("dep-123");
+
+      expect(mockStripe.createPartialRefund).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("a returned refund the venue paid another way (#15136)", () => {
+    const applied = {
+      status: "applied",
+      stripePaymentIntentId: "pi_1",
+      postCaptureRefundCents: 5000,
+    } as const;
+    const refundedAtStripe = (refundedCents: number) =>
+      mockStripe.getChargeAmounts.mockResolvedValue({ capturedCents: 5000, refundedCents });
+
+    beforeEach(() => {
+      mockDepositDb.updateMany.mockResolvedValue({ count: 1 });
+    });
+    afterEach(() => {
+      mockDepositDb.findUnique.mockReset();
+      mockDepositDb.updateMany.mockReset();
+    });
+
+    it("clears what is owed, keeps the amount, and records who did it", async () => {
+      mockDepositDb.findUnique.mockResolvedValue(
+        makeDeposit({ ...applied, refundOwedCents: 4000, refundSettledCents: 1000 })
+      );
+      refundedAtStripe(0);
+
+      await runWithVenueContext("venue-1", () =>
+        depositService.settleRefundOutsideStripe("dep-123", 4000, {
+          type: "staff",
+          id: "admin-1",
+        })
+      );
+
+      expect(mockDepositDb.updateMany.mock.calls).toEqual([
+        [
+          {
+            where: {
+              id: "dep-123",
+              refundOwedCents: 4000,
+              refundSettledCents: 1000,
+              refundRetriedAt: null,
+            },
+            data: { refundOwedCents: null, refundSettledCents: 5000 },
+          },
+        ],
+      ]);
+      expect(mockEventDb.create).toHaveBeenCalledExactlyOnceWith({
+        data: expect.objectContaining({
+          actorId: "admin-1",
+          fromState: { depositStatus: "refund_failed" },
+          toState: { depositStatus: "refund_settled" },
+        }),
+      });
+      expect(mockStripe.createPartialRefund).not.toHaveBeenCalled();
+    });
+
+    it.each<[string, Partial<Deposit>, number, number]>([
+      ["a resend got through first", { refundOwedCents: 5000 }, 5000, 1],
+      ["the admin saw another amount", { refundOwedCents: 4000 }, 1000, 1],
+      ["a resend is on its way", { refundOwedCents: 5000, refundRetriedAt: new Date() }, 0, 1],
+      // The row reads the same, but a resend stamped it after Stripe was asked.
+      ["a resend started meanwhile", { refundOwedCents: 5000 }, 0, 0],
+    ])("refuses when %s", async (_case, stored, atStripe, count) => {
+      let row = makeDeposit({ ...applied, ...stored });
+      mockDepositDb.findUnique.mockImplementation((async () => row) as never);
+      refundedAtStripe(atStripe);
+      mockDepositDb.updateMany.mockImplementation((async ({ data }: { data: Partial<Deposit> }) => {
+        if (count) row = { ...row, ...data };
+        return { count };
+      }) as never);
+
+      await expect(depositService.settleRefundOutsideStripe("dep-123", 5000)).rejects.toThrow(
+        DepositConcurrentUpdateError
+      );
+
+      const written = mockDepositDb.updateMany.mock.calls.map(([call]) => call.data);
+      if (count) expect(JSON.stringify(written)).not.toContain("refundSettledCents");
+    });
+
+    it("sends nothing when it was marked as paid just before the resend", async () => {
+      mockDepositDb.findUnique.mockResolvedValue(
+        makeDeposit({ ...applied, refundOwedCents: 5000 })
+      );
+      refundedAtStripe(0);
+      mockDepositDb.updateMany.mockResolvedValue({ count: 0 });
+
+      await expect(depositService.retryFailedRefund("dep-123")).rejects.toThrow(
+        DepositConcurrentUpdateError
+      );
+
+      expect(mockStripe.createPartialRefund).not.toHaveBeenCalled();
+    });
+
+    it("lets it be marked as paid at once when the resend failed too", async () => {
+      mockDepositDb.findUnique.mockResolvedValue(
+        makeDeposit({ ...applied, refundOwedCents: 5000 })
+      );
+      refundedAtStripe(0);
+
+      await depositService.retryFailedRefund("dep-123");
+
+      const stamps = mockDepositDb.updateMany.mock.calls.map(([call]) => call.data);
+      expect(stamps).toEqual([{ refundRetriedAt: expect.any(Date) }, { refundRetriedAt: null }]);
+    });
+
+    it.each([
+      ["unlocks it at once when Stripe clearly refuses", "StripeInvalidRequestError", 2],
+      // The refund may have gone through, so nobody may count it as paid another way yet.
+      ["keeps it locked when Stripe's answer is unclear", "StripeAPIError", 1],
+      [
+        "keeps it locked on a rate limit, which can follow a lost answer",
+        "StripeRateLimitError",
+        1,
+      ],
+    ])("%s (#15153)", async (_case, stripeType, writes) => {
+      mockDepositDb.findUnique.mockResolvedValue(
+        makeDeposit({ ...applied, refundOwedCents: 5000 })
+      );
+      refundedAtStripe(0);
+      const refusal = new StripeOperationError(new Error("no"), stripeType, false);
+      mockStripe.createPartialRefund.mockRejectedValueOnce(refusal);
+
+      await expect(depositService.retryFailedRefund("dep-123")).rejects.toBe(refusal);
+
+      const calls = mockDepositDb.updateMany.mock.calls.map(([call]) => call);
+      const claimed = calls[0]!.data.refundRetriedAt;
+      expect(claimed).toBeInstanceOf(Date);
+      expect(calls.slice(1)).toEqual(
+        writes === 2
+          ? [
+              {
+                where: { id: "dep-123", refundRetriedAt: claimed },
+                data: { refundRetriedAt: null },
+              },
+            ]
+          : []
+      );
+    });
+
+    it("does not owe it again when the bank's notice is repeated", async () => {
+      mockDepositDb.findUnique.mockResolvedValue(
+        makeDeposit({ ...applied, refundSettledCents: 5000 })
+      );
+      refundedAtStripe(0);
+
+      await depositService.refreshRefundOwed("dep-123", 5000);
+
+      expect(mockDepositDb.updateMany).not.toHaveBeenCalled();
+    });
+
+    it("sends only the part that was not paid another way", async () => {
+      mockDepositDb.findUnique.mockResolvedValue(
+        makeDeposit({ ...applied, refundOwedCents: 2000, refundSettledCents: 3000 })
+      );
+      refundedAtStripe(0);
+
+      await depositService.retryFailedRefund("dep-123");
+
+      expect(mockStripe.createPartialRefund.mock.calls.map((call) => call[1])).toEqual([2000]);
+    });
+
+    it("sends nothing when the cancellation is tried again", async () => {
+      mockDepositDb.findUnique.mockResolvedValue(
+        makeDeposit({
+          status: "partial_refunded",
+          stripePaymentIntentId: "pi_1",
+          refundAmountCents: 3000,
+          refundSettledCents: 3000,
+        })
+      );
+      mockStripe.retrievePaymentIntent.mockResolvedValueOnce({ id: "pi_1", status: "succeeded" });
+      mockStripe.findDepositRefund.mockResolvedValueOnce(null);
+      refundedAtStripe(0);
+
+      await depositService.refundPartial("dep-123", 3000);
+
+      expect(mockStripe.createPartialRefund).not.toHaveBeenCalled();
+    });
+
+    it("leaves it out when more of the deposit is refunded later", async () => {
+      mockDepositDb.findUnique.mockResolvedValue(
+        makeDeposit({ ...applied, postCaptureRefundCents: 3000, refundSettledCents: 3000 })
+      );
+      mockStripe.findDepositRefund.mockResolvedValueOnce(null);
+      refundedAtStripe(0);
+
+      await depositService.refundCaptured("dep-123", 5000);
+
+      expect(mockStripe.createPartialRefund.mock.calls.map((call) => call[1])).toEqual([2000]);
+      // The guest is due all of it, whichever way it was paid.
+      expect(mockDepositDb.updateMany.mock.lastCall![0].data).toEqual({
+        postCaptureRefundCents: 5000,
+      });
+    });
+  });
+
   describe("deposit_transition events (#6937)", () => {
     const inVenue = <T>(fn: () => Promise<T>) => runWithVenueContext("venue-1", fn);
 
@@ -2534,6 +3314,28 @@ describe("DepositService", () => {
           toState: { depositStatus: to },
         }),
       });
+
+    it("records the fee charged after a visit, so history does not read as a refund (#14805)", async () => {
+      const deposit = makeDeposit({
+        status: "held",
+        stripePaymentIntentId: "pi_1",
+        upgradeFeeCents: 2_500,
+      });
+      mockDepositDb.findUnique.mockResolvedValue({
+        ...deposit,
+        reservation: { table: { upgradeFeeCents: 2_500 } },
+      });
+      mockDepositDb.updateMany.mockResolvedValueOnce({ count: 1 });
+
+      await inVenue(() => depositService.settleVisit("dep-123", {}));
+
+      expect(mockEventDb.create).toHaveBeenCalledExactlyOnceWith({
+        data: expect.objectContaining({
+          toState: { depositStatus: "partial_refunded", upgradeFeeChargedCents: 2_500 },
+        }),
+      });
+      mockDepositDb.findUnique.mockReset();
+    });
 
     it("hold writes one event attributed to the stripe webhook", async () => {
       mockDepositDb.findUnique.mockResolvedValueOnce(makeDeposit({ status: "pending" }));

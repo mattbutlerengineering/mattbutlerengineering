@@ -40,6 +40,8 @@
 
 .aside {
   flex: 0 0 auto;
+  /* Actions wider than the row wrap instead of running past it (#14876). */
+  max-inline-size: 100%;
 }
 
 /* Matches the mobile breakpoint in DashboardLayout.module.css */

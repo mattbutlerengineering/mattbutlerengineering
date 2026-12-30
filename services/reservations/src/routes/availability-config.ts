@@ -4,6 +4,7 @@ import {
   ClosureImpactV2BodySchema,
   PreviewAvailabilityV2BodySchema,
   PutAvailabilityConfigV2BodySchema,
+  StayQuerySchema,
   availabilityConfigEndpoints,
   createProblemDetails,
   isRealServiceDate,
@@ -186,6 +187,26 @@ export const availabilityConfigRoutes: FastifyPluginAsync = async (fastify) => {
     })),
   });
 
+  registerEndpoint(fastify, availabilityConfigEndpoints.stay, {
+    docs: {
+      summary: "Get how long a booking lasts",
+      operationId: "getBookingStay",
+      description:
+        "Minutes a party starting at this time keeps its table: the turn times of the service it falls in, else the venue's.",
+      tags: ["Availability"],
+      security: [{ bearerAuth: [] }],
+    },
+    preValidation: requireAuth,
+    handler: venueScoped(VENUE_FROM_ID, async (request, reply, { venueId }) => {
+      const query = StayQuerySchema.parse(request.query);
+      const stay = await availabilityConfigService.stay(venueId, query, new Date());
+      if (!stay) {
+        return reply.code(404).send(createProblemDetails(404, "Not Found", VENUE_NOT_FOUND));
+      }
+      return { data: stay };
+    }),
+  });
+
   registerEndpoint(fastify, availabilityConfigEndpoints.getConfigV2, {
     docs: {
       summary: "Get a venue's V2 folded availability config",
@@ -230,6 +251,7 @@ export const availabilityConfigRoutes: FastifyPluginAsync = async (fastify) => {
         if (outcome.kind !== "saved") {
           return sendAvailabilityRefusal(reply, outcome, CONFIG_REFUSAL_COPY);
         }
+        fastify.reservationEvents.emitAvailabilityChanged(venueId);
         return { data: { version: outcome.version, changeId: outcome.changeId } };
       }
     ),

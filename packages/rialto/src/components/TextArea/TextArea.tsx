@@ -98,6 +98,11 @@ export const TextArea = forwardRef<HTMLDivElement, TextAreaProps>(
     const currentLength =
       typeof value === "string" ? measureLength(value, countGraphemes) : internalLength;
     const isOver = maxLength != null && currentLength > maxLength;
+    const counterId = `${field.id}-counter`;
+    const describedBy =
+      [field.controlProps["aria-describedby"], maxLength != null ? counterId : undefined]
+        .filter(Boolean)
+        .join(" ") || undefined;
     // The character counter is announced via the always-mounted polite status
     // region. The error message is handled separately by the errorProps
     // (role="alert") element below so the two are never rendered as
@@ -128,6 +133,11 @@ export const TextArea = forwardRef<HTMLDivElement, TextAreaProps>(
               readOnly={readOnly}
               // `maxLength` is pulled out of `rest` on purpose. See the prop doc.
               {...rest}
+              aria-describedby={
+                [...new Set([rest["aria-describedby"], describedBy].filter(Boolean))]
+                  .join(" ")
+                  .trim() || undefined
+              }
             />
             {disabled && disabledReason && (
               <Lock size={12} aria-hidden className={styles.lockIcon} />
@@ -146,7 +156,7 @@ export const TextArea = forwardRef<HTMLDivElement, TextAreaProps>(
                   </span>
                 ))}
               {maxLength != null && (
-                <span className={cn(styles.counter, isOver && styles.counterOver)}>
+                <span id={counterId} className={cn(styles.counter, isOver && styles.counterOver)}>
                   {currentLength}/{maxLength}
                 </span>
               )}

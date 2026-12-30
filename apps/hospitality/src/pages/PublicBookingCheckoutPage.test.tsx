@@ -238,6 +238,8 @@ describe("PublicBookingCheckoutPage (#13694)", () => {
     renderPage("/book/the-oak-table/checkout?holdId=hold_1#session=sess_secret");
 
     await waitFor(() => expect(screen.getByTestId("payment-step")).toBeInTheDocument());
+    // This venue has saved no address, so there is nowhere to send the guest.
+    expect(screen.queryByRole("link", { name: /Get directions to/ })).toBeNull();
     expect(window.sessionStorage.getItem("mbe:checkout-session:hold_1")).toBe("sess_secret");
     expect(window.location.hash).toBe("");
     expect(replaceSpy).toHaveBeenCalledWith(
@@ -254,6 +256,33 @@ describe("PublicBookingCheckoutPage (#13694)", () => {
     await waitFor(() => expect(screen.getByTestId("confirmation-view")).toHaveTextContent("res_1"));
     expect(mockConfirmForVenue).toHaveBeenCalledWith("the-oak-table", "hold_1", {});
     expect(window.sessionStorage.getItem("mbe:checkout-session:hold_1")).toBeNull();
+  });
+
+  it("says where the venue is once the booking is made (#15159)", async () => {
+    window.history.replaceState(null, "", "#session=sess_secret");
+    mockGetPublicConfig.mockResolvedValue({
+      ...venueConfigFixture,
+      profile: {
+        address: {
+          line1: "1 Market St",
+          city: "Portland",
+          region: "OR",
+          postalCode: "97201",
+          country: "US",
+        },
+      },
+    });
+    mockConfirmForVenue.mockResolvedValueOnce({
+      reservation: { id: "res_1", status: "CONFIRMED" },
+      manageToken: "manage_1",
+    });
+    renderPage("/book/the-oak-table/checkout?holdId=hold_1#session=sess_secret");
+
+    fireEvent.click(await screen.findByRole("button", { name: "Complete payment" }));
+    await screen.findByTestId("confirmation-view");
+
+    expect(screen.getByText("1 Market St, Portland, OR 97201")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Get directions to/ })).toBeInTheDocument();
   });
 
   it("recovers the session from sessionStorage after a reload and completes payment without contact fields when none are required", async () => {

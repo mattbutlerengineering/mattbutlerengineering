@@ -30,6 +30,16 @@ service = "mattbutlerengineering-rialto-web"
 binding = "GEN"
 service = "mattbutlerengineering-gen"
 
+# Microfrontend shell and navigation remote (ADR-084). Both Workers must exist
+# before this router deploys, or the deploy fails on the missing service.
+[[services]]
+binding = "SHELL"
+service = "mattbutlerengineering-shell"
+
+[[services]]
+binding = "NAV"
+service = "mattbutlerengineering-nav"
+
 # Health state KV — stores CI/deploy status written by GitHub Actions.
 # ID comes from: cd infrastructure/pulumi && pulumi stack output healthKvNamespaceId
 [[kv_namespaces]]

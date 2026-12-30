@@ -50,7 +50,9 @@ export function StaffCheckNotice({
     const isTableReason = TABLE_REASONS.has(verdict.reason);
     return (
       <div role="alert" className={styles.errorBanner}>
-        {t("newReservation.check.hardHeading", { message: verdict.message })}
+        {t("newReservation.check.hardHeading", {
+          message: verdict.guestMessage ?? t(`newReservation.check.reason.${verdict.reason}`),
+        })}
         <div>
           <Button
             type="button"

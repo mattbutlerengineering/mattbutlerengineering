@@ -396,6 +396,8 @@ export function EventsPage() {
     ...EVENT_REQUEST_STATUSES.map((value) => ({ value, label: t(`events.status.${value}`) })),
   ];
   const totalPages = data ? Math.max(1, Math.ceil(data.meta.total / data.meta.pageSize)) : 1;
+  // Requests that changed status can empty the page on screen: show the last one that exists.
+  if (data && page > totalPages) setPage(totalPages);
   const failure = error ? describeApiError(error) : null;
 
   return (
@@ -437,8 +439,8 @@ export function EventsPage() {
         </SkeletonGroup>
       ) : data && data.data.length === 0 ? (
         <EmptyState
-          heading={t("events.empty.heading")}
-          description={t("events.empty.description")}
+          heading={t(status ? "events.empty.filteredHeading" : "events.empty.heading")}
+          description={t(status ? "events.empty.filteredDescription" : "events.empty.description")}
         />
       ) : (
         data && (

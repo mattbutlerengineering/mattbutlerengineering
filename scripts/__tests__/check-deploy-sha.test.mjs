@@ -3,6 +3,7 @@ import {
   extractBuildId,
   isBuildConfirmed,
   isShaVerifiableTrigger,
+  liveBuildIncludes,
   pollForDeploy,
   resolveExpectedSha,
   isMarketingDeployed,
@@ -121,6 +122,29 @@ describe("pollForDeploy", () => {
     expect(sleepFn).toHaveBeenCalledTimes(2);
   });
 
+  it("returns 'superseded' when a newer deploy that contains the commit is already live (#15122)", async () => {
+    const serving = (id) => ({
+      text: () => Promise.resolve(`<meta name="build-id" content="${id}">`),
+    });
+    const fetchFn = vi
+      .fn()
+      .mockResolvedValueOnce(serving("older01"))
+      .mockResolvedValueOnce(serving("older01"))
+      .mockResolvedValueOnce(serving("newer01"));
+    const includesFn = vi.fn(async (_expected, live) => live === "newer01");
+
+    const result = await pollForDeploy({
+      url: "https://mattbutlerengineering.com/",
+      expectedShortSha: "9e98e2b",
+      maxAttempts: 5,
+      fetchFn,
+      sleepFn: async () => {},
+      includesFn,
+    });
+
+    expect(result).toEqual({ confirmed: "superseded", liveBuildId: "newer01", attempts: 3 });
+  });
+
   it("defaults to a budget of at least 12 minutes -- widened from the 6-minute default (24 attempts x 15s) that still timed out five times in ~24h (#5098, #5123, #5124, #5133, #5134)", async () => {
     const fetchFn = vi.fn().mockResolvedValue({
       text: () =>
@@ -161,6 +185,35 @@ describe("pollForDeploy", () => {
       sleepFn,
     });
     expect(result).toEqual({ confirmed: "confirmed", liveBuildId: "4364b7b", attempts: 2 });
+  });
+});
+
+describe("liveBuildIncludes", () => {
+  const answering = (response) =>
+    liveBuildIncludes({ repo: "o/r", expectedSha: "aaa", liveBuildId: "bbbbbbb", ...response });
+
+  it.each([
+    ["ahead", true],
+    ["identical", true],
+    ["behind", false],
+    ["diverged", false],
+  ])("reads a live build that is %s of the commit as %s", async (state, expected) => {
+    const fetchFn = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ status: state }) });
+    expect(await answering({ fetchFn })).toBe(expected);
+    expect(fetchFn.mock.calls[0][0]).toBe("https://api.github.com/repos/o/r/compare/aaa...bbbbbbb");
+  });
+
+  it("does not look up a build id that is not a commit, such as a branch name", async () => {
+    const fetchFn = vi
+      .fn()
+      .mockResolvedValue({ ok: true, json: async () => ({ status: "ahead" }) });
+    expect(await answering({ liveBuildId: "main", fetchFn })).toBe(false);
+    expect(fetchFn).not.toHaveBeenCalled();
+  });
+
+  it("does not confirm when GitHub cannot answer", async () => {
+    expect(await answering({ fetchFn: vi.fn().mockResolvedValue({ ok: false }) })).toBe(false);
+    expect(await answering({ fetchFn: vi.fn().mockRejectedValue(new Error("down")) })).toBe(false);
   });
 });
 

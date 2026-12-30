@@ -561,6 +561,18 @@ export function rejectionDetail(rejection: GateRejection): string {
   return `This booking is ${rejection.limits.map((l) => SOFT_LIMIT_DETAIL[l]).join(" and ")}.`;
 }
 
+/**
+ * The venue's own words, told apart from our English sentences for someone reading another
+ * language (#14783).
+ */
+export function venueWords(rejection: GateRejection): { guestMessage?: string } {
+  return rejection.code === "outside-availability" &&
+    rejection.message &&
+    rejection.message !== BOOKING_WINDOW_DETAIL
+    ? { guestMessage: rejection.message }
+    : {};
+}
+
 /** The 422 ProblemDetails (ADR-008) a route sends for a {@link GateRejection}. */
 export function gateProblem(rejection: GateRejection): ProblemDetails {
   const detail = rejectionDetail(rejection);
@@ -568,6 +580,7 @@ export function gateProblem(rejection: GateRejection): ProblemDetails {
     return createProblemDetails(422, "Outside Availability", detail, "about:blank", undefined, {
       code: rejection.code,
       reason: rejection.reason,
+      ...venueWords(rejection),
     });
   }
   if (rejection.code === "date-mismatch") {

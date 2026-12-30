@@ -16,12 +16,12 @@ vi.mock("./database.js", async () => {
       tableCombination: { updateMany: vi.fn().mockResolvedValue({ count: 0 }) },
       reservation: { findFirst: vi.fn() },
       reservationTimeUpgradeAuthorization: { updateMany: vi.fn().mockResolvedValue({ count: 0 }) },
-      tableEvent: { create: vi.fn() },
+      tableEvent: { create: vi.fn(), findFirst: vi.fn() },
     },
   });
 });
 
-import { tableService, TableConcurrentUpdateError } from "./table.js";
+import { tableService, TableConcurrentUpdateError, TableTransitionError } from "./table.js";
 import { bookableTableWhere } from "./bookable-tables.js";
 import { prisma } from "./database.js";
 
@@ -595,6 +595,58 @@ describe("tableService", () => {
       ]);
     });
 
+    describe("putting a party back after its table was cleared by mistake (#14683)", () => {
+      const putBack = (lastSitting: { reservationId: string | null } | null) => {
+        vi.mocked(prisma.table.findUnique).mockResolvedValueOnce(
+          makePrismaTable({ status: "DIRTY" }) as never
+        );
+        vi.mocked(prisma.reservation.findFirst).mockResolvedValueOnce({
+          combination: {
+            members: [{ tableId: "table-1" }, { tableId: "table-2" }, { tableId: "table-3" }],
+          },
+        } as never);
+        vi.mocked(prisma.tableEvent.findFirst).mockResolvedValueOnce(lastSitting as never);
+        return tableService.updateStatus("table-1", "OCCUPIED", "user-9", null, "res-1");
+      };
+
+      it("seats the last party again, at every table it sat at", async () => {
+        vi.mocked(prisma.table.updateMany).mockResolvedValue({ count: 1 } as never);
+        const result = putBack({ reservationId: "res-1" });
+        // Table 2 was the party's too; someone else has used table 3 since.
+        vi.mocked(prisma.tableEvent.findFirst)
+          .mockResolvedValueOnce({ reservationId: "res-1" } as never)
+          .mockResolvedValueOnce({ reservationId: "res-9" } as never);
+        vi.mocked(prisma.table.findUnique).mockResolvedValueOnce(
+          makePrismaTable({ status: "OCCUPIED" }) as never
+        );
+
+        expect((await result)!.status).toBe("OCCUPIED");
+        expect(vi.mocked(prisma.table.updateMany).mock.calls.map(([{ where }]) => where)).toEqual([
+          { id: "table-1", status: "DIRTY" },
+          { id: "table-2", status: "DIRTY" },
+        ]);
+        const seated = vi.mocked(prisma.tableEvent.create).mock.calls.map(([{ data }]) => data);
+        expect(seated).toEqual(
+          ["table-1", "table-2"].map((tableId) =>
+            expect.objectContaining({
+              tableId,
+              fromStatus: "DIRTY",
+              toStatus: "OCCUPIED",
+              reservationId: "res-1",
+            })
+          )
+        );
+      });
+
+      it.each([[{ reservationId: "res-2" }], [{ reservationId: null }], [null]])(
+        "refuses a dirty table to a party that was not the last there (%o)",
+        async (lastSitting) => {
+          await expect(putBack(lastSitting)).rejects.toThrow(TableTransitionError);
+          expect(prisma.table.updateMany).not.toHaveBeenCalled();
+        }
+      );
+    });
+
     it("throws TableConcurrentUpdateError when the compare-and-set loses the race", async () => {
       vi.mocked(prisma.table.findUnique).mockResolvedValueOnce(
         makePrismaTable({ status: "AVAILABLE" }) as never
@@ -890,6 +942,7 @@ describe("tableService", () => {
 
       await expect(tableService.delete("table-2")).rejects.toMatchObject({
         statusCode: 409,
+        code: "table-in-combination",
         message: expect.stringMatching(/cancel those reservations/i),
       });
       expect(txDeactivate).not.toHaveBeenCalled();

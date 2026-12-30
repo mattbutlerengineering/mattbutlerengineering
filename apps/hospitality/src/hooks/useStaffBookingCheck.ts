@@ -4,7 +4,7 @@ import type { AvailabilityCheckResult } from "@mbe/types";
 import { readError } from "./create-query-hook.js";
 import { useApiClient } from "./useApiClient.js";
 
-const STAFF_BOOKING_CHECK_QUERY_KEY = "staffBookingCheck" as const;
+export const STAFF_BOOKING_CHECK_QUERY_KEY = "staffBookingCheck" as const;
 /** The pause after the last change before the check runs (the API shares a per-IP rate bucket). */
 const DEBOUNCE_MS = 400;
 

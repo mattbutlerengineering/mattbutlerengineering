@@ -38,8 +38,11 @@ import { useNow } from "../hooks/useNow.js";
 import { useVenueFormat } from "../hooks/useVenueFormat.js";
 import { minutesOfDayIn } from "../utils/service-day.js";
 import { ErrorRetryBanner } from "../components/ErrorRetryBanner.js";
+import { RefreshFailedBanner } from "../components/RefreshFailedBanner.js";
+import { blocksPage } from "../lib/blocks-page.js";
 import { PageHeader } from "../components/PageHeader.js";
 import { CallListDialog } from "../components/availability/CallListDialog.js";
+import { RuleList } from "../components/availability/RuleList.js";
 import { CloseStepTwo } from "../components/availability/CloseStepTwo.js";
 import { GivenBackChoice } from "../components/availability/GivenBackChoice.js";
 import { ResumePauseDialog } from "../components/availability/hub/ResumePauseDialog.js";
@@ -62,6 +65,7 @@ import {
 import { weekdaySummary } from "../components/availability/weekday-summary.js";
 import { ruleDate, ruleDates } from "../components/availability/rule-subjects.js";
 import { describeV2Refusal, parseV2Conflict } from "../components/availability/v2/conflict-v2.js";
+import { editedSource } from "../components/availability/v2/edited-source.js";
 import { WEEKDAY_ORDER } from "../components/availability/v2/schedule-v2.js";
 import styles from "./AvailabilityV2Pages.module.css";
 
@@ -135,16 +139,23 @@ function isBlockDraftValid(draft: BlockDraft): boolean {
 }
 
 function toBlock(draft: BlockDraft): AvailabilityBlock {
+  const endsOn = draft.untilReopen ? null : draft.endsOn || draft.startsOn;
   const from = parseTimeMinutes(draft.fromTime) ?? 1020;
   const to = endMinuteOf(draft) ?? 1320;
   const base = {
     id: draft.id,
     startsOn: draft.startsOn,
-    endsOn: draft.untilReopen ? null : draft.endsOn || draft.startsOn,
+    endsOn,
     repeatWeekdays: draft.repeatWeekdays,
     excludedDates: draft.excludedDates,
     window: draft.allDay ? null : { version: 1 as const, from, to },
-    source: draft.source,
+    ...(draft.original
+      ? editedSource(draft.original, {
+          startsOn: draft.startsOn,
+          endsOn,
+          kindChanged: draft.original.targetKind !== draft.targetKind,
+        })
+      : { source: draft.source }),
     ...(draft.guestMessage.trim() ? { guestMessage: draft.guestMessage.trim() } : {}),
     ...(draft.staffNote.trim() ? { staffNote: draft.staffNote.trim() } : {}),
   };
@@ -191,6 +202,8 @@ export function AvailabilityBlocksPage() {
   const previewImpact = usePreviewClosureImpactV2();
   const createClosure = useCreateClosureV2();
   const reopenClosure = useReopenClosureV2();
+  // The version the last inline save left, which the reloaded config can lag behind.
+  const [inlineSaved, setInlineSaved] = useState<{ venueId: string; version: number } | null>(null);
   const retryRefunds = useRetryClosureRefunds();
 
   const [draft, setDraft] = useState<BlockDraft | null>(null);
@@ -289,6 +302,16 @@ export function AvailabilityBlocksPage() {
     });
   };
 
+  // A form being saved cannot be cancelled any more (ADR-057 rule 4). Saving starts with the
+  // preview, which goes straight on to the save when no booking is affected.
+  const savingNow = previewImpact.isPending || createClosure.isPending || undefined;
+  // One tap, one save: a repeat would be refused as out of date after the first one worked. That
+  // holds until the list on screen has caught up with the save.
+  const listBehindSave =
+    inlineSaved?.venueId === scope.venueId && (v2?.version ?? 0) < (inlineSaved?.version ?? 0);
+  const inlineSavingNow =
+    saveConfig.isPending || reopenClosure.isPending || listBehindSave || undefined;
+
   const commitBlock = async (
     block: AvailabilityBlock,
     alongside: ClosureAlongsideV2 | undefined,
@@ -334,7 +357,7 @@ export function AvailabilityBlocksPage() {
         return;
       }
       setErrorKind("save");
-      setError(describeV2Refusal(err, t("alertTitle.saveFailed")));
+      setError(describeV2Refusal(err, t, { editing: Boolean(draft?.original) }));
     }
   };
 
@@ -388,7 +411,7 @@ export function AvailabilityBlocksPage() {
         return;
       }
       setErrorKind("save");
-      setError(describeV2Refusal(err, t("alertTitle.saveFailed")));
+      setError(describeV2Refusal(err, t, { editing: Boolean(draft.original) }));
     }
   };
 
@@ -399,17 +422,18 @@ export function AvailabilityBlocksPage() {
   };
 
   const handleToggleExcludedDate = async (block: AvailabilityBlock, date: string) => {
-    if (!scope.venueId || !v2 || !date) return;
+    if (inlineSavingNow || !scope.venueId || !v2 || !date) return;
     const updated = toggleExcludedDate(block, date);
     clearError();
     try {
-      await saveConfig.mutateAsync({
+      const { version } = await saveConfig.mutateAsync({
         venueId: scope.venueId,
         body: {
           expectedVersion: v2.version,
           changes: { upsert: { availabilityBlocks: [updated] }, remove: {} },
         },
       });
+      setInlineSaved({ venueId: scope.venueId, version });
       setSkipDateInputs((prev) => ({ ...prev, [block.id]: "" }));
       toast({ title: t("availabilityV2.blocks.saved"), variant: "success" });
     } catch (err) {
@@ -422,7 +446,7 @@ export function AvailabilityBlocksPage() {
       setError(
         other
           ? t("availabilityV2.common.overlaps", { span: ruleDates(other, format, t) })
-          : describeV2Refusal(err, t("alertTitle.saveFailed"))
+          : describeV2Refusal(err, t)
       );
     }
   };
@@ -442,24 +466,25 @@ export function AvailabilityBlocksPage() {
       await retryRefunds.mutateAsync({ venueId: scope.venueId, ruleId });
     } catch (err) {
       setErrorKind("save");
-      setError(describeV2Refusal(err, t("alertTitle.saveFailed")));
+      setError(describeV2Refusal(err, t));
     }
   };
 
   const handleLiftBlock = async (block: AvailabilityBlock) => {
-    if (!scope.venueId) return;
+    if (inlineSavingNow || !scope.venueId) return;
     clearError();
     try {
-      await reopenClosure.mutateAsync({
+      const { version } = await reopenClosure.mutateAsync({
         venueId: scope.venueId,
         ruleId: block.id,
         tellCancelledGuests: false,
         seen: { kind: "block", block },
       });
+      setInlineSaved({ venueId: scope.venueId, version });
       toast({ title: t("availabilityV2.blocks.saved"), variant: "success" });
     } catch (err) {
       setErrorKind("save");
-      setError(describeV2Refusal(err, t("alertTitle.saveFailed")));
+      setError(describeV2Refusal(err, t));
     }
   };
 
@@ -472,13 +497,13 @@ export function AvailabilityBlocksPage() {
     );
   }
 
-  if (configQuery.error) {
+  if (blocksPage(configQuery.error, configQuery.data)) {
     return (
       <div className={styles.page}>
         <PageHeader title={t("availabilityV2.routes.blocks")} />
         <ErrorRetryBanner
           title={t("availabilityV2.common.loadError")}
-          error={describeV2Refusal(configQuery.error, t("availabilityV2.common.loadError"))}
+          error={describeV2Refusal(configQuery.error, t)}
           onRetry={() => void configQuery.refetch()}
         />
       </div>
@@ -557,10 +582,21 @@ export function AvailabilityBlocksPage() {
         asideBesideTitle
       />
 
+      <RefreshFailedBanner
+        error={configQuery.error}
+        data={configQuery.data}
+        onRetry={() => void configQuery.refetch()}
+      />
+
       {activePause && (
         <Alert variant="warning" title={t("availabilityV2.blocks.pauseActive")}>
           {scope.isManager && (
-            <Button variant="secondary" size="sm" onClick={() => void handleLiftBlock(activePause)}>
+            <Button
+              variant="secondary"
+              size="sm"
+              aria-disabled={inlineSavingNow}
+              onClick={() => void handleLiftBlock(activePause)}
+            >
               {t("availabilityV2.blocks.resumePause")}
             </Button>
           )}
@@ -576,13 +612,13 @@ export function AvailabilityBlocksPage() {
       {liveBlocks.length === 0 ? (
         <EmptyState heading={t("availabilityV2.blocks.empty")} headingLevel={3} />
       ) : (
-        <ul className={styles.cardList}>
-          {liveBlocks.map((block) => {
+        <RuleList rules={liveBlocks} serviceDate={scope.serviceDate ?? scope.today}>
+          {(block) => {
             const summary = summaryByRule.get(block.id);
             const isRepeating = (block.repeatWeekdays?.length ?? 0) > 0;
             const excluded = block.excludedDates ?? [];
             return (
-              <li key={block.id} className={styles.card}>
+              <li className={styles.card}>
                 <div className={styles.cardMeta}>
                   <div className={styles.tagRow}>
                     <Text variant="body">{targetSummary(block)}</Text>
@@ -620,6 +656,7 @@ export function AvailabilityBlocksPage() {
                           variant="secondary"
                           size="sm"
                           disabled={!skipDateInputs[block.id]}
+                          aria-disabled={inlineSavingNow}
                           onClick={() => handleSkipDate(block, skipDateInputs[block.id] ?? "")}
                         >
                           {t("availabilityV2.blocks.skipDate")}
@@ -635,6 +672,7 @@ export function AvailabilityBlocksPage() {
                               key={d}
                               variant="secondary"
                               size="sm"
+                              aria-disabled={inlineSavingNow}
                               onClick={() => void handleToggleExcludedDate(block, d)}
                             >
                               {t("availabilityV2.blocks.restoreDate")} {ruleDate(d, format)}
@@ -679,14 +717,15 @@ export function AvailabilityBlocksPage() {
                 </div>
               </li>
             );
-          })}
-        </ul>
+          }}
+        </RuleList>
       )}
 
       {draft && (
         <Drawer
           open
           onClose={() => {
+            if (savingNow) return;
             setDraft(null);
             setImpact(null);
             setConflictBlock(null);
@@ -697,7 +736,9 @@ export function AvailabilityBlocksPage() {
             <div className={styles.drawerFooter}>
               <Button
                 variant="secondary"
+                aria-disabled={savingNow}
                 onClick={() => {
+                  if (savingNow) return;
                   if (impact) {
                     setImpact(null);
                     setTellGivenBack(false);

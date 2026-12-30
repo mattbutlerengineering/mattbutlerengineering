@@ -243,6 +243,23 @@ describe("cancelReservationWithDeposit", () => {
     expect(reservationService.update).not.toHaveBeenCalled();
   });
 
+  it("asks to retry when the deposit's refund is already being sent (#15153)", async () => {
+    vi.mocked(depositService.getByReservationId).mockResolvedValueOnce({
+      ...heldDeposit,
+      status: "partial_refunded",
+      feeAmountCents: 5000,
+      refundAmountCents: 5000,
+    } as never);
+    vi.mocked(depositService.refundPartial).mockRejectedValueOnce(
+      new DepositConcurrentUpdateError("dep_1", "sendOwedRefund")
+    );
+
+    const result = await cancelReservationWithDeposit(makeReservation(), "token123", makeDeps());
+
+    expect(result).toMatchObject({ success: false, status: 409 });
+    expect(reservationService.update).not.toHaveBeenCalled();
+  });
+
   it("proceeds with the cancel when a stuck partial_refunded retry's replay is written off as uncollectable (#5722 R5 LOW-2)", async () => {
     // The authorization was canceled before this row's capture ever landed —
     // nothing was ever charged. The cancel can still proceed with no Stripe
@@ -408,7 +425,7 @@ describe("cancelReservationWithDeposit", () => {
 
     expect(result.success).toBe(false);
     if (!result.success) {
-      expect(result.status).toBe(409);
+      expect(result).toMatchObject({ status: 409, code: "payment-settling" });
       expect(result.detail).toMatch(/settl|retry/i);
     }
     expect(reservationService.update).not.toHaveBeenCalled();
@@ -515,7 +532,7 @@ describe("cancelReservationWithDeposit", () => {
 
     expect(result.success).toBe(false);
     if (!result.success) {
-      expect(result.status).toBe(409);
+      expect(result).toMatchObject({ status: 409, code: "booking-busy" });
     }
     expect(reservationService.update).not.toHaveBeenCalled();
   });

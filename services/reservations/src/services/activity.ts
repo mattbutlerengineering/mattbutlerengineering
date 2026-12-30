@@ -161,6 +161,13 @@ function positiveIntField(obj: Record<string, unknown> | null, key: string): num
   return typeof value === "number" && Number.isInteger(value) && value > 0 ? value : undefined;
 }
 
+/** `partial_refunded` would tell staff money went back, when an upgrade fee was charged (#14805). */
+function eventStatus(state: Record<string, unknown> | null): string | undefined {
+  return positiveIntField(state, "upgradeFeeChargedCents")
+    ? "upgrade_fee_charged"
+    : (stringField(state, "status") ?? stringField(state, "depositStatus"));
+}
+
 function toDateOnlyString(date: Date | null | undefined): string | undefined {
   if (!date) return undefined;
   return date.toISOString().slice(0, 10);
@@ -313,6 +320,8 @@ export interface ListActivityParams {
   from?: string;
   to?: string;
   q?: string;
+  /** See `ActivityQuerySchema.shown`. */
+  shown?: string;
   cursor?: string;
   limit?: number;
   userSub: string;
@@ -559,8 +568,8 @@ async function fetchVenueEvents(
     for (const row of reservationRows) {
       const fromObj = isRecord(row.fromState) ? row.fromState : null;
       const toObj = isRecord(row.toState) ? row.toState : null;
-      const fromStatus = stringField(fromObj, "status") ?? stringField(fromObj, "depositStatus");
-      const toStatus = stringField(toObj, "status") ?? stringField(toObj, "depositStatus");
+      const fromStatus = eventStatus(fromObj);
+      const toStatus = eventStatus(toObj);
       const partySize =
         positiveIntField(toObj, "partySize") ??
         positiveIntField(fromObj, "partySize") ??
@@ -574,6 +583,7 @@ async function fetchVenueEvents(
           : leftTables.get(tableId ?? "");
       const tableNumber = table?.tableNumber ?? table?.name ?? undefined;
       const fromTableId = stringField(fromObj, "tableId");
+      const keptTable = fromTableId !== undefined && fromTableId === stringField(toObj, "tableId");
       const serviceDate =
         stringField(toObj, "date")?.slice(0, 10) ??
         stringField(fromObj, "date")?.slice(0, 10) ??
@@ -595,6 +605,9 @@ async function fetchVenueEvents(
         ...(partySize ? { partySize } : {}),
         ...(fromStatus ? { fromStatus } : {}),
         ...(toStatus ? { toStatus } : {}),
+        ...(signal ? { signal } : {}),
+        ...(signalMinutes ? { signalMinutes } : {}),
+        ...(row.kind === "moved" ? { movedTable: !keptTable } : {}),
       };
 
       items.push({
@@ -616,7 +629,7 @@ async function fetchVenueEvents(
           toStatus,
           signal,
           signalMinutes,
-          keptTable: fromTableId !== undefined && fromTableId === stringField(toObj, "tableId"),
+          keptTable,
         }),
         detail,
       });
@@ -679,7 +692,19 @@ async function fetchVenueEvents(
   });
 }
 
-function matchesSearch(item: ActivityItem, query: string): boolean {
+/** The codes a caller can name an entry by (`ActivityQuerySchema.shown`). */
+function searchCodes({ category, kind, detail }: ActivityItem): string[] {
+  const codes = [`${category}:${kind}`];
+  if (detail?.signal) codes.push(`signal:${detail.signal}`);
+  const statusOf = kind === "deposit_transition" ? "deposit" : category;
+  if (kind === "status_changed" || kind === "deposit_transition") {
+    codes.push(`${statusOf}:${detail?.fromStatus}`, `${statusOf}:${detail?.toStatus}`);
+  }
+  return codes;
+}
+
+function matchesSearch(item: ActivityItem, query: string, shown: ReadonlySet<string>): boolean {
+  if (searchCodes(item).some((code) => shown.has(code))) return true;
   const haystack = [
     item.summary,
     item.kind,
@@ -703,6 +728,7 @@ export async function listActivity(params: ListActivityParams): Promise<Activity
   const toDate = params.to ? parseBoundDate(params.to, "to") : undefined;
   const cursor = params.cursor ? decodeActivityCursor(params.cursor) : undefined;
   const search = params.q?.trim().toLowerCase() ?? "";
+  const shown = new Set(params.shown?.split(","));
 
   const auth = await resolveAuthorizedVenues({
     venueGroupId: params.venueGroupId,
@@ -756,7 +782,7 @@ export async function listActivity(params: ListActivityParams): Promise<Activity
     let take = Math.min((limit + 1) * 4, MAX_SEARCH_SCAN);
     for (let pass = 0; pass < MAX_SEARCH_PASSES && found.length <= limit; pass++) {
       const scanned = await scan(after, take);
-      found.push(...scanned.filter((item) => matchesSearch(item, search)));
+      found.push(...scanned.filter((item) => matchesSearch(item, search, shown)));
       resumeAt = scanned.length === take ? scanned[take - 1] : undefined;
       if (!resumeAt) break;
       after = { occurredAt: new Date(resumeAt.occurredAt), id: resumeAt.id };

@@ -4,9 +4,10 @@
  * operation, and focus return to the trigger on select and Escape.
  */
 import { describe, it, expect, vi } from "vitest";
-import { render, screen, act, waitFor } from "@testing-library/react";
+import { render, screen, act, waitFor, fireEvent } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { TimePicker } from "./TimePicker";
+import { Dialog } from "../Dialog/Dialog";
 
 const user = userEvent.setup();
 
@@ -75,6 +76,85 @@ describe("TimePicker", () => {
 
     await waitFor(() => expect(screen.queryByRole("listbox")).not.toBeInTheDocument());
     await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText("Time")));
+  });
+
+  it("Tab closes the open listbox and moves focus to the next control without committing", async () => {
+    const onChange = vi.fn();
+    render(
+      <>
+        <button type="button">Before</button>
+        <TimePicker label="Time" value="09:00" onChange={onChange} locale="en-US" step={60} />
+        <button type="button">After</button>
+      </>
+    );
+    const trigger = screen.getByLabelText("Time");
+    await user.tab();
+    await user.tab();
+    expect(document.activeElement).toBe(trigger);
+
+    await user.keyboard("{ArrowDown}");
+    await waitFor(() => expect(option("09:00")).toHaveFocus());
+    await user.keyboard("{ArrowDown}");
+    expect(option("10:00")).toHaveAttribute("data-active", "true");
+    await waitFor(() => expect(option("10:00")).toHaveFocus());
+
+    await user.tab();
+
+    await waitFor(() => expect(screen.queryByRole("listbox")).not.toBeInTheDocument());
+    expect(screen.getByRole("button", { name: "After" })).toHaveFocus();
+    expect(onChange).not.toHaveBeenCalled();
+    expect((trigger as HTMLInputElement).value).toContain("9:00");
+  });
+
+  it("Shift+Tab closes the open listbox and moves focus to the previous control without committing", async () => {
+    const onChange = vi.fn();
+    render(
+      <>
+        <button type="button">Before</button>
+        <TimePicker label="Time" value="09:00" onChange={onChange} locale="en-US" step={60} />
+        <button type="button">After</button>
+      </>
+    );
+    const trigger = screen.getByLabelText("Time");
+    await user.tab();
+    await user.tab();
+    expect(document.activeElement).toBe(trigger);
+
+    await user.keyboard("{ArrowDown}");
+    await waitFor(() => expect(option("09:00")).toHaveFocus());
+    await user.keyboard("{ArrowDown}");
+    await waitFor(() => expect(option("10:00")).toHaveFocus());
+
+    await user.tab({ shift: true });
+
+    await waitFor(() => expect(screen.queryByRole("listbox")).not.toBeInTheDocument());
+    expect(screen.getByRole("button", { name: "Before" })).toHaveFocus();
+    expect(onChange).not.toHaveBeenCalled();
+    expect((trigger as HTMLInputElement).value).toContain("9:00");
+  });
+
+  it.each([
+    ["Tab", false],
+    ["Shift+Tab", true],
+  ])("keeps focus inside an enclosing Dialog on %s from the last control", async (_key, shift) => {
+    render(
+      <>
+        <Dialog open onClose={vi.fn()} title="Edit">
+          <TimePicker label="Time" value="09:00" onChange={vi.fn()} locale="en-US" step={60} />
+        </Dialog>
+        <button type="button">Behind the modal</button>
+      </>
+    );
+    const trigger = screen.getByLabelText("Time");
+    act(() => trigger.focus());
+    await user.keyboard("{ArrowDown}");
+    await waitFor(() => expect(option("09:00")).toHaveFocus());
+
+    await user.tab({ shift });
+
+    await waitFor(() => expect(screen.queryByRole("listbox")).not.toBeInTheDocument());
+    expect(screen.getByRole("dialog")).toContainElement(document.activeElement as HTMLElement);
+    expect(screen.getByRole("button", { name: /close/i })).toHaveFocus();
   });
 
   it("disables out-of-range options when min/max bounds are set", async () => {
@@ -151,6 +231,31 @@ describe("TimePicker", () => {
     await user.keyboard("{ArrowDown}");
     expect(screen.getByRole("listbox")).toBeInTheDocument();
     expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it("Enter selects the focused time after the pointer lands on another one", async () => {
+    const { onChange, trigger } = renderPicker({ value: "09:00" });
+    await user.click(trigger);
+    await waitFor(() => expect(option("09:00")).toHaveFocus());
+
+    await user.hover(option("10:00"));
+    expect(option("10:00")).toHaveFocus();
+    await user.keyboard("{Enter}");
+
+    expect(onChange).toHaveBeenCalledWith("10:00");
+  });
+
+  it("does not move the active time when the list scrolls under a resting pointer", async () => {
+    const { onChange, trigger } = renderPicker({ value: "09:00" });
+    await user.click(trigger);
+    await waitFor(() => expect(option("09:00")).toHaveFocus());
+
+    // Scrolling fires mouseenter/mouseover without any pointer movement.
+    fireEvent.mouseOver(option("10:00"));
+    fireEvent.mouseEnter(option("10:00"));
+    await user.keyboard("{Enter}");
+
+    expect(onChange).toHaveBeenCalledWith("09:00");
   });
 
   it("skips disabled options during keyboard navigation", async () => {
