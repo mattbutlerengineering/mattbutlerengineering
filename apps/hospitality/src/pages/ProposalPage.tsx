@@ -14,6 +14,7 @@ import {
   WidgetLocalePicker,
   VenueThemeScope,
 } from "../components/booking-widget/index.js";
+import { VenueLocation } from "../components/manage-reservation/VenueLocation.js";
 import { FloorPlanCanvas } from "../components/floor-plan/index.js";
 import type { TableDisplayStatus } from "../components/floor-plan/table-status.js";
 import {
@@ -236,6 +237,9 @@ function ProposalPageContent() {
               <Text variant="body" color="secondary">
                 {t("proposalPage.seats", { count: data.seatCount })}
               </Text>
+              {data.venue.address ? (
+                <VenueLocation venueName={data.venue.name} address={data.venue.address} />
+              ) : null}
             </Stack>
           </Card>
 

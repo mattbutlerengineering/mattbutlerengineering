@@ -107,6 +107,21 @@ describe("GET /public/v1/proposals/:token", () => {
     expect(res.json().data.venue.theme).toEqual(theme);
   });
 
+  it("forwards the venue address when present on the proposal view (#15172)", async () => {
+    const address = {
+      line1: "120 Dock Street",
+      city: "Brooklyn",
+      region: "NY",
+      postalCode: "11201",
+      country: "US",
+    };
+    vi.mocked(getProposalPublicView).mockResolvedValue({
+      kind: "ok",
+      view: { ...VIEW, venue: { ...VIEW.venue, address } },
+    });
+    expect((await get(TOKEN)).json().data.venue.address).toEqual(address);
+  });
+
   it("answers 404 for an unknown or malformed token", async () => {
     vi.mocked(getProposalPublicView).mockResolvedValue({ kind: "missing" });
     const res = await get("nope");

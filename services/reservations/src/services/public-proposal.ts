@@ -4,6 +4,7 @@ import { prisma } from "./database.js";
 import { assumeAppRole } from "./assume-app-role.js";
 import { answerClosed, resolveEventTimePair } from "./event-window.js";
 import { inVenueTransaction } from "./in-venue-transaction.js";
+import { nightOfVenueFields, type VenueAddress } from "./night-of-venue.js";
 
 /** A link token is 32 random bytes, base64url-encoded: 43 characters. */
 export const TOKEN_PATTERN = /^[A-Za-z0-9_-]{43}$/;
@@ -12,7 +13,13 @@ export type PublicProposalStatus =
   "SENT" | "ACCEPTED" | "CHANGES_REQUESTED" | "DECLINED" | "EXPIRED";
 
 export interface PublicProposalView {
-  venue: { name: string; slug: string; currencyCode: string; theme?: VenueTheme };
+  venue: {
+    name: string;
+    slug: string;
+    currencyCode: string;
+    address?: VenueAddress;
+    theme?: VenueTheme;
+  };
   /** The requested event date, YYYY-MM-DD. */
   date: string;
   /** Venue-local start time, HH:MM, when set on the proposal or request. */
@@ -122,6 +129,7 @@ export async function getProposalPublicView(
 
     const timePair = resolveEventTimePair(row, row.request);
     const theme = toPublicVenueTheme((row.venue.settings as { theme?: unknown } | null)?.theme);
+    const { address } = nightOfVenueFields(row.venue.settings);
 
     return {
       kind: "ok",
@@ -130,6 +138,7 @@ export async function getProposalPublicView(
           name: row.venue.name,
           slug: row.venue.slug,
           currencyCode: row.venue.currencyCode,
+          ...(address ? { address } : {}),
           ...(theme ? { theme } : {}),
         },
         date: row.request.requestedDate.toISOString().slice(0, 10),
