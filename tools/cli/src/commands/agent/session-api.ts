@@ -58,7 +58,7 @@ async function streamEvents(sessionId: string): Promise<void> {
           if (currentEvent === "events:truncated") {
             const data = JSON.parse(rawData) as { deliveredCount: number };
             console.error(
-              `\nHistory truncated after ${data.deliveredCount} events; later saved events are not shown.\n`
+              `\nHistory truncated after ${data.deliveredCount} events; later saved events may not be shown.\n`
             );
             currentEvent = "";
             continue;
