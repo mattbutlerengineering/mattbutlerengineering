@@ -1,0 +1,58 @@
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--rialto-space-sm);
+  margin-block-start: var(--rialto-space-lg);
+}
+
+.list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.row {
+  display: flex;
+  flex-direction: column;
+  gap: var(--rialto-space-xs);
+  padding-block: var(--rialto-space-sm);
+  border-block-end: 1px solid var(--rialto-border);
+}
+
+.row:last-child {
+  border-block-end: none;
+}
+
+/* Guests may write up to 2,000 characters, with their own line breaks. */
+.comment {
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: var(--rialto-space-sm);
+}
+
+.link {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: 44px;
+  color: var(--rialto-text-primary);
+  font-size: var(--rialto-text-sm);
+  text-decoration: underline;
+}
+
+.link:focus-visible {
+  border-radius: var(--rialto-radius-default);
+  outline: none;
+  box-shadow: var(--rialto-shadow-focus);
+}
+
+.more {
+  align-self: flex-start;
+}

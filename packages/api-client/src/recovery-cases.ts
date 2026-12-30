@@ -1,5 +1,6 @@
 import type {
   CreateRecoveryCaseBody,
+  GuestNote,
   RecoveryCase,
   RecoveryCaseStatus,
   UpdateRecoveryCaseBody,
@@ -14,6 +15,14 @@ export class RecoveryCasesClient {
   async list(venueId: string, params?: { status?: RecoveryCaseStatus }): Promise<RecoveryCase[]> {
     const { data } = await this.client.call(recoveryCaseEndpoints.list, {
       query: { venueId, ...(params?.status ? { status: params.status } : {}) },
+    });
+    return data;
+  }
+
+  /** Recent notes from guests who rated their visit 4 or 5, newest first (#15045). */
+  async listGuestNotes(venueId: string): Promise<GuestNote[]> {
+    const { data } = await this.client.call(recoveryCaseEndpoints.guestNotes, {
+      query: { venueId },
     });
     return data;
   }

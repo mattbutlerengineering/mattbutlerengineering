@@ -156,6 +156,15 @@ describe("sittingsOf: where a party is sitting now (#14427)", () => {
     expect(await departureOf([seated(-98), cleared(-5)], over)).toBeUndefined();
   });
 
+  it("knows a party that left after its booked end, for staff to put it back (#14683)", async () => {
+    const over = booking({ startTime: at(-100), endTime: at(-10) });
+    const read = async (events: Event[]) =>
+      (await sittingsOf(db(events), "v1", NOW, [over])).get(over)?.departure?.left;
+    expect(await read([seated(-98), cleared(-5)])).toEqual(["t1"]);
+    // The history does not say that it left.
+    expect(await read([seated(-98)])).toBeUndefined();
+  });
+
   it("knows the tables of a joined party", async () => {
     const events = [seated(-5), seated(-5, "r1", "t2")];
     expect(await seatedAt(events, { occupiedTableIds: ["t1", "t2"] })).toEqual(["t1", "t2"]);

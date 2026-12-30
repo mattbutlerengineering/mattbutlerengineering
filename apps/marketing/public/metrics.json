@@ -20,6 +20,8 @@
     "evalPassRate": 0.2857,
     "evalsStale": false,
     "evalsLastRun": "2026-12-25T17:16:41.860Z",
+    "evalsWindowDays": 30,
+    "evalsResultCount": 14,
     "evalMedianScore": 0.75
   },
   "history": [

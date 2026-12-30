@@ -15,15 +15,33 @@ export function isSeatableStatus(reservation: Pick<Reservation, "status">): bool
   return reservation.status === "PENDING" || reservation.status === "CONFIRMED";
 }
 
+/** A table just cleared can go back to the party that left it, while its booking is open (#14683). */
+function clearedByMistake(
+  reservation: Pick<Reservation, "status" | "leftTableIds">,
+  table: Pick<Table, "id" | "status">
+): boolean {
+  return (
+    reservation.status === "CONFIRMED" &&
+    table.status === "DIRTY" &&
+    Boolean(reservation.leftTableIds?.includes(table.id))
+  );
+}
+
+/** A party that sat down and left came, so it is no no-show. */
+export function canMarkNoShow(reservation: Pick<Reservation, "status" | "leftTableIds">): boolean {
+  return reservation.status === "CONFIRMED" && !reservation.leftTableIds?.length;
+}
+
 /**
  * Seat Guest shows when status ∈ {PENDING, CONFIRMED} and the party's table can become OCCUPIED.
  * An unknown table (`undefined`) stays seatable — the server is the authority on it.
  */
 export function canSeat(
-  reservation: Pick<Reservation, "status">,
-  table: Pick<Table, "status"> | undefined
+  reservation: Pick<Reservation, "status" | "leftTableIds">,
+  table: Pick<Table, "id" | "status"> | undefined
 ): boolean {
-  return isSeatableStatus(reservation) && (table === undefined || tableAcceptsParty(table));
+  if (!isSeatableStatus(reservation)) return false;
+  return table === undefined || tableAcceptsParty(table) || clearedByMistake(reservation, table);
 }
 
 /**

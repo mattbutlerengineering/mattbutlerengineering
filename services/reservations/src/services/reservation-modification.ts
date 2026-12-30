@@ -161,25 +161,24 @@ const DEPOSIT_WOULD_EXPIRE_RESULT: ModifyReservationResult = {
 };
 
 /**
- * Refuses a guest's move to a later date that the deposit's card authorisation would not live to
- * see (#14407): Stripe drops it after about 7 days, leaving the venue no deposit for a no-show.
- * Counts from when the card was authorised, on the same threshold that decides at booking whether
- * a card is authorised or saved. A saved card (SetupIntent) does not expire this way.
+ * Whether moving a booking to `newStart` outlives the deposit's card authorisation: Stripe drops
+ * it after about 7 days, leaving the venue no deposit for a no-show. Counts from when the card was
+ * authorised, on the same threshold that decides at booking whether a card is authorised or saved.
+ * A saved card (SetupIntent) does not expire this way.
  */
-async function checkDepositOutlivesMove(
+export async function moveOutlivesDeposit(
   reservation: Reservation,
   newStart: Date,
   deposits: DepositService
-): Promise<ModifyReservationResult | null> {
-  if (!(newStart > new Date(reservation.startTime))) return null;
+): Promise<boolean> {
+  if (!(newStart > new Date(reservation.startTime))) return false;
 
   const deposit = await deposits.getByReservationId(reservation.id);
-  if (!deposit || !DEPOSIT_HELD_STATUSES.has(deposit.status)) return null;
-  if (!deposit.stripePaymentIntentId || deposit.stripeSetupIntentId) return null;
+  if (!deposit || !DEPOSIT_HELD_STATUSES.has(deposit.status)) return false;
+  if (!deposit.stripePaymentIntentId || deposit.stripeSetupIntentId) return false;
 
   // Until Stripe's webhook lands `heldAt` is empty, though the card may already be authorised.
-  const authorisedAt = deposit.heldAt ?? deposit.createdAt;
-  return shouldUseSetupIntent(newStart, authorisedAt) ? DEPOSIT_WOULD_EXPIRE_RESULT : null;
+  return shouldUseSetupIntent(newStart, deposit.heldAt ?? deposit.createdAt);
 }
 
 type ModifyVenue = NonNullable<Awaited<ReturnType<typeof venueService.getById>>>;
@@ -320,8 +319,10 @@ async function modifyViaHold(
   if (depositGuardResult) {
     return depositGuardResult;
   }
-  const depositExpiry = await checkDepositOutlivesMove(reservation, held.startTime, deposits);
-  if (depositExpiry) return depositExpiry;
+  // A guest is refused (#14407); staff may still move the booking, and are warned (#14695).
+  if (await moveOutlivesDeposit(reservation, held.startTime, deposits)) {
+    return DEPOSIT_WOULD_EXPIRE_RESULT;
+  }
 
   const venue = await venueService.getById(venueId);
   if (venue) {

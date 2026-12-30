@@ -99,7 +99,10 @@ vi.mock("../services/floor-plan.js", () => ({
 // Mock the database (needed for health check registration)
 vi.mock("../services/database.js", async () => {
   const { createMockDatabaseService } = await import("@mbe/database/testing");
-  return createMockDatabaseService();
+  return createMockDatabaseService({
+    // No table history: nobody has sat down and left.
+    prisma: { tableEvent: { findMany: vi.fn(async () => []) } },
+  });
 });
 
 // ADR-026 §3.3 item 2 / #5369 PR 5: former `loadInVenueContext`/`resolveVenueId`
@@ -999,6 +1002,70 @@ describe("Reservation Routes", () => {
         });
 
         expect(response.statusCode).toBe(200);
+      });
+    });
+
+    describe("PATCH /v1/reservations/:id — a move past the deposit's card hold (#14695)", () => {
+      const DAY_MS = 24 * 60 * 60 * 1000;
+      const authorisedAt = new Date("2026-02-10T12:00:00.000Z");
+      const at = (days: number) => new Date(authorisedAt.getTime() + days * DAY_MS).toISOString();
+      const cardHold = {
+        id: "dep-1",
+        status: "held",
+        stripePaymentIntentId: "pi_1",
+        stripeSetupIntentId: null,
+        heldAt: authorisedAt,
+        createdAt: authorisedAt,
+      };
+
+      async function move(days: number, deposit: object | Error | null) {
+        vi.mocked(reservationService.getById).mockResolvedValueOnce(
+          createMockReservation({ id: "res-123", startTime: at(2) })
+        );
+        vi.mocked(reservationService.updateWithConflictCheck).mockResolvedValueOnce({
+          success: true,
+          reservation: createMockReservation({ id: "res-123", startTime: at(days) }),
+        });
+        if (deposit instanceof Error) {
+          vi.mocked(depositService.getByReservationId).mockRejectedValueOnce(deposit);
+        } else {
+          vi.mocked(depositService.getByReservationId).mockResolvedValueOnce(deposit as never);
+        }
+        const response = await app.inject({
+          method: "PATCH",
+          url: "/api/v1/reservations/res-123",
+          headers: { authorization: "Bearer valid-token" },
+          payload: { startTime: at(days) },
+        });
+        vi.mocked(depositService.getByReservationId).mockReset();
+        return { status: response.statusCode, body: JSON.parse(response.body) };
+      }
+
+      it("saves the move and warns that the hold runs out first", async () => {
+        const { status, body } = await move(9, cardHold);
+        expect(status).toBe(200);
+        expect(body.data.startTime).toBe(at(9));
+        expect(body.warningCode).toBe("DEPOSIT_WOULD_EXPIRE");
+        expect(body.warning).toMatch(/deposit.*may run out/i);
+      });
+
+      it.each([
+        ["a move the hold lasts to", 4, cardHold],
+        ["a saved card", 9, { ...cardHold, stripeSetupIntentId: "seti_1" }],
+        ["a deposit already released", 9, { ...cardHold, status: "refunded" }],
+        ["no deposit", 9, null],
+        ["an earlier time", 1, cardHold],
+      ])("says nothing for %s", async (_case, days, deposit) => {
+        const { status, body } = await move(days, deposit);
+        expect(status).toBe(200);
+        expect(body).not.toHaveProperty("warningCode");
+        expect(body).not.toHaveProperty("warning");
+      });
+
+      it("still answers a saved move when the deposit cannot be read", async () => {
+        const { status, body } = await move(9, new Error("database down"));
+        expect(status).toBe(200);
+        expect(body).not.toHaveProperty("warning");
       });
     });
 

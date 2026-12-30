@@ -41,8 +41,8 @@ describe("Users service — RFC 7807 problem-details regression", () => {
   let app: FastifyInstance;
 
   beforeAll(async () => {
-    process.env.AUTH_AUTHORITY = "https://test.auth0.com";
-    process.env.AUTH_AUDIENCE = "https://api.test.com";
+    vi.stubEnv("AUTH_AUTHORITY", "https://test.auth0.com");
+    vi.stubEnv("AUTH_AUDIENCE", "https://api.test.com");
     app = await buildApp({ logger: false });
     await app.ready();
   });
@@ -53,6 +53,7 @@ describe("Users service — RFC 7807 problem-details regression", () => {
 
   afterAll(async () => {
     await app.close();
+    vi.unstubAllEnvs();
   });
 
   function assertProblemDetails(body: Record<string, unknown>) {

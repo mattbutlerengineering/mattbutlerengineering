@@ -1077,6 +1077,25 @@ describe("HostStandPage", () => {
       expect(h.updateTableStatus).toHaveBeenCalledWith({ tableId: "t1", status: "DIRTY" });
     });
 
+    it("offers to undo a clear that ends the party's visit (#14683)", async () => {
+      h.updateTableStatus.mockResolvedValue({
+        table: { ...table, status: "DIRTY" },
+        undo: { reservationId: "r1", forMs: 300_000 },
+      });
+      h.tables.mockReturnValue(ok([{ ...table, status: "OCCUPIED" as const }]));
+      renderPage();
+      await userEvent.click(screen.getByRole("button", { name: "select-t1" }));
+      await userEvent.click(screen.getByRole("button", { name: /mark dirty/i }));
+
+      expect(h.toast).toHaveBeenCalledOnce();
+      await act(async () => h.toast.mock.calls[0]![0].action.onClick());
+      expect(h.updateTableStatus).toHaveBeenLastCalledWith({
+        tableId: "t1",
+        status: "OCCUPIED",
+        reservationId: "r1",
+      });
+    });
+
     describe("seating the guest it shows (#14365)", () => {
       const at = (minutes: number) => new Date(Date.now() + minutes * 60_000).toISOString();
       const guest = (over: Record<string, unknown> = {}) => ({

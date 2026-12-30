@@ -1156,6 +1156,14 @@
   "inviteRsvpChip": {
     "text": "{{in}} of {{total}} in"
   },
+  "tableClear": {
+    "cleared": "{{table}} is cleared",
+    "clearedDetail": "Its booking is completed in 5 minutes.",
+    "undo": "Undo",
+    "undone": "The party is back at {{table}}",
+    "undoFailed": "{{table}} could not be put back",
+    "undoFailedDetail": "Its booking may already be completed, or the table is in use again."
+  },
   "timeline": {
     "page": {
       "title": "Timeline",
@@ -1178,6 +1186,11 @@
       "closeDetails": "Close reservation details",
       "loadBanner": "Couldn't load tonight's reservations.",
       "tableStatusBanner": "Table status not changed."
+    },
+    "depositWouldExpire": {
+      "titleNamed": "{{name}}'s deposit may not last to {{date}}",
+      "title": "This booking's deposit may not last to {{date}}",
+      "description": "A card hold lasts about 7 days, so a no-show may not be chargeable by then. If you need a deposit, the guest has to book the new date online. This booking keeps its table until you cancel it."
     },
     "announce": {
       "seatNotFinishedNamed": "Seating {{name}} did not finish. Check the reservation and the table.",
@@ -1265,6 +1278,7 @@
       "partySize": "Party Size",
       "table": "Table",
       "cancellation": "Cancellation",
+      "override": "Booked past a limit",
       "venueClosed": "Venue closed",
       "preferredSection": "Preferred Section",
       "status": "Status",
@@ -1468,7 +1482,8 @@
     "loaded": "Reservations for {{date}} loaded.",
     "updated": "Updated {{when}}",
     "kpi": {
-      "total": "Total",
+      "covers": "Covers",
+      "total": "Reservations",
       "confirmed": "Confirmed",
       "pending": "Pending",
       "cancelled": "Cancelled"
@@ -1479,7 +1494,8 @@
       "PENDING": "Pending",
       "CANCELLED": "Cancelled",
       "NO_SHOW": "No-show",
-      "COMPLETED": "Completed"
+      "COMPLETED": "Completed",
+      "withCount": "{{label}} · {{count}}"
     },
     "search": {
       "label": "Search by name, email or phone",
@@ -1556,6 +1572,14 @@
       "createdDescription": "{{name}} — {{time}}",
       "cancelledTitle": "Reservation cancelled",
       "cancelledDescription": "{{name}}'s reservation for {{time}} was cancelled"
+    },
+    "group": {
+      "summary": "{{parties}} · {{covers}}",
+      "parties_one": "{{count}} reservation",
+      "parties_other": "{{count}} reservations",
+      "covers_one": "{{count}} cover",
+      "covers_other": "{{count}} covers",
+      "inactive": "Cancelled and no-shows · {{count}}"
     }
   },
   "newReservation": {
@@ -1654,6 +1678,8 @@
       "contact": "Contact",
       "occasionHistory": "Occasion History",
       "staffNotes": "Staff Notes",
+      "latestStaffNote": "Latest staff note, {{date}} ({{total}} in all)",
+      "staffNoteOn": "Staff note, {{date}}",
       "showAll": "Show All ({{count}})",
       "newNote": "New Staff Note",
       "notePlaceholder": "Type a note...",
@@ -5426,9 +5452,10 @@
       "DISMISSED": "Dismissed"
     },
     "filter": {
-      "all": "All",
+      "all": "Waiting",
       "open": "Open",
-      "drafted": "Drafted"
+      "drafted": "Drafted",
+      "closed": "Closed"
     },
     "empty": {
       "heading": "No cases need recovery",
@@ -5475,7 +5502,14 @@
         "cancelled": "Cancelled"
       }
     },
-    "noComment": "No comment left"
+    "noComment": "No comment left",
+    "notes": {
+      "title": "Notes from happy guests",
+      "loadError": "Couldn't load guest notes.",
+      "showAll_one": "Show all {{count}} notes",
+      "showAll_other": "Show all {{count}} notes",
+      "showFewer": "Show fewer"
+    }
   },
   "night": {
     "title": "The night in numbers",

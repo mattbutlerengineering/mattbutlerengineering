@@ -5,6 +5,7 @@ import type { FastifyBaseLogger } from "fastify";
 import {
   NO_VENUE,
   failureLog,
+  localDateIn,
   localTimeIn,
   readFailure,
   type ApiClient,
@@ -156,7 +157,7 @@ function seatingOf(entry: BriefingEntry, timeZone: string | undefined) {
     ...(guest
       ? {
           visitCount: guest.visitCount,
-          lastVisit: guest.lastVisit,
+          lastVisit: localDateIn(guest.lastVisit, timeZone) ?? null,
           dietaryRestrictions: guest.dietaryRestrictions ?? [],
           tags: guest.tags ?? [],
           guestNotes: guest.notes,

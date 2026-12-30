@@ -29,14 +29,28 @@ describe("reservationSheetSize", () => {
   });
 
   it("makes room for profile notes and for why a booking was cancelled", () => {
-    expect(reservationSheetSize(PLAIN, false, "Severe shellfish allergy")).toBe("default");
-    expect(reservationSheetSize(PLAIN, false, "  ")).toBe("compact");
+    expect(reservationSheetSize(PLAIN, false, { notes: "Severe shellfish allergy" })).toBe(
+      "default"
+    );
+    expect(reservationSheetSize(PLAIN, false, { notes: "  " })).toBe("compact");
     expect(
       reservationSheetSize(
         { ...PLAIN, status: "CANCELLED", cancellationReason: "other", cancellationNote: null },
         false
       )
     ).toBe("default");
+  });
+
+  it("makes room for a staff note about the guest (#15063)", () => {
+    const staffNote = (text: string) => ({
+      staffNotes: [{ text, createdBy: "u1", createdAt: "2026-11-03T18:00:00.000Z" }],
+    });
+    expect(reservationSheetSize(PLAIN, false, staffNote("Hates drafts"))).toBe("default");
+    expect(reservationSheetSize(PLAIN, false, staffNote(" "))).toBe("compact");
+  });
+
+  it("makes room for why a booking went past a limit (#15072)", () => {
+    expect(reservationSheetSize({ ...PLAIN, overrideReason: "Regular" }, false)).toBe("default");
   });
 
   it("stays compact for whitespace-only notes while collapsed", () => {
