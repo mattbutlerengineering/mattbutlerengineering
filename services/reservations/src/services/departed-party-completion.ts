@@ -13,7 +13,7 @@ import type { ReservationTransitions } from "../transitions/index.js";
 import { prisma } from "./database.js";
 import { mayHaveLeft } from "./departed-parties.js";
 import { inVenueTransaction } from "./in-venue-transaction.js";
-import { UNDO_WINDOW_MS } from "./party-just-left.js";
+import { UNDO_WINDOW_MS } from "./party-has-left.js";
 import type { reservationService } from "./reservation.js";
 import type { ReservationEventActor } from "./reservation-events.js";
 import { getCurrentVenueId } from "./venue-context-store.js";

@@ -13,7 +13,7 @@ import {
 } from "./deposit.js";
 import { venueService } from "./venue.js";
 import { evaluateCancellationFee } from "./cancellation-policy.js";
-import { partyJustLeft } from "./party-just-left.js";
+import { partyHasLeft } from "./party-has-left.js";
 import { transitionReservation, ReservationTransitionError } from "./reservation-state-machine.js";
 
 export type RecordNoShowResult =
@@ -422,12 +422,12 @@ export async function recordNoShow(
     throw err;
   }
 
-  if (await partyJustLeft(reservation)) {
+  if (await partyHasLeft(reservation)) {
     return {
       success: false,
       status: 409,
       title: "Conflict",
-      detail: "This party was seated and has just left, so it cannot be marked as a no-show.",
+      detail: "This party was seated and has left, so it cannot be marked as a no-show.",
     };
   }
 
