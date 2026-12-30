@@ -1962,7 +1962,7 @@
     "configAbsent": true,
     "schemaHeadersAbsent": true,
     "requestSha256": "07105f27cf08722f3f4c16acec38d9e921ac23ef8f851168593e341c6a41df68",
-    "responseSha256": "21c6bde01ff8f79c4ab4120b41ea01cc0d29c30c1a1e17d54c6c8c010e38845e"
+    "responseSha256": "a5a9f65582ca59dd030d912cbde28450bf7af1542c31432b51c548722ed9cdc6"
   },
   "reservationsEndpoints.cancel": {
     "method": "DELETE",
