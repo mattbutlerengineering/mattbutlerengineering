@@ -37,20 +37,3 @@
   gap: var(--rialto-space-xs);
   flex-shrink: 0;
 }
-
-.contact {
-  align-self: flex-start;
-  display: inline-flex;
-  align-items: center;
-  max-inline-size: 100%;
-  overflow-wrap: anywhere;
-  color: var(--rialto-text-primary);
-  text-decoration: underline;
-}
-
-/* Rialto Button gets 44px on a coarse pointer; this link matches it */
-@media (pointer: coarse) {
-  .contact {
-    min-block-size: 44px;
-  }
-}

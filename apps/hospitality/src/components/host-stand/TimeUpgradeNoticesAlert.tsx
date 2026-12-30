@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Alert, Badge, Button, Stack, Text, useToast } from "@mattbutlerengineering/rialto";
-import type { Reservation, TimeUpgradeChangeSummary } from "@mbe/types";
+import type { TimeUpgradeChangeSummary } from "@mbe/types";
 import { useVenueFormat } from "../../hooks/useVenueFormat.js";
 import {
   useAcknowledgeTimeUpgradeFollowUp,
@@ -13,25 +13,6 @@ import styles from "./TimeUpgradeNoticesAlert.module.css";
 export interface TimeUpgradeNoticesAlertProps {
   venueId: string | null | undefined;
   date: string;
-  /** The day's bookings: the change summary names no guest, so who to contact comes from here. */
-  reservations?: readonly Reservation[] | undefined;
-}
-
-/**
- * Still on the way: once a guest is at their table, has left, or is not coming, there is nobody to
- * contact. The bookings refresh live while the changes list polls, so the booking's status wins.
- */
-function isExpected(change: TimeUpgradeChangeSummary, booking: Reservation | undefined): boolean {
-  const status = booking?.status ?? change.reservationStatus;
-  const open = status === "CONFIRMED" || status === "PENDING";
-  return open && !booking?.seatedTableIds?.length && !booking?.leftTableIds?.length;
-}
-
-function contactOf(booking: Reservation | undefined): { href: string; text: string } | null {
-  if (booking?.guestPhone) return { href: `tel:${booking.guestPhone}`, text: booking.guestPhone };
-  if (booking?.guestEmail)
-    return { href: `mailto:${booking.guestEmail}`, text: booking.guestEmail };
-  return null;
 }
 
 function isUnresolvedNotice(change: TimeUpgradeChangeSummary): boolean {
@@ -46,11 +27,7 @@ function isUnresolvedNotice(change: TimeUpgradeChangeSummary): boolean {
  * to the host stand before service, with a manual follow-up action (#13123).
  * Never reverses a committed move; keeps provider delivery state honest.
  */
-export function TimeUpgradeNoticesAlert({
-  venueId,
-  date,
-  reservations,
-}: TimeUpgradeNoticesAlertProps) {
+export function TimeUpgradeNoticesAlert({ venueId, date }: TimeUpgradeNoticesAlertProps) {
   const { t } = useTranslation();
   const { toast } = useToast();
   const fmt = useVenueFormat();
@@ -66,10 +43,7 @@ export function TimeUpgradeNoticesAlert({
 
   if (!venueId) return null;
 
-  const bookings = new Map((reservations ?? []).map((r) => [r.id, r]));
-  const unresolved = (changesQuery.data ?? []).filter(
-    (change) => isUnresolvedNotice(change) && isExpected(change, bookings.get(change.reservationId))
-  );
+  const unresolved = (changesQuery.data ?? []).filter(isUnresolvedNotice);
   if (unresolved.length === 0) return null;
 
   const failedCount = unresolved.filter((c) => c.notification?.status === "FAILED").length;
@@ -118,9 +92,6 @@ export function TimeUpgradeNoticesAlert({
             <ul className={styles.list} data-testid="host-stand-time-upgrade-notices-list">
               {unresolved.map((change) => {
                 const notif = change.notification!;
-                const booking = bookings.get(change.reservationId);
-                const guest = booking?.guestName ?? t("hostStand.panel.unnamed");
-                const contact = contactOf(booking);
                 const original = fmt.formatTime(change.originalStartTime);
                 const current = fmt.formatTime(change.currentStartTime);
                 const isFailed = notif.status === "FAILED";
@@ -131,9 +102,6 @@ export function TimeUpgradeNoticesAlert({
                     <div className={styles.details}>
                       <div className={styles.header}>
                         <Text variant="body" color="primary" as="span">
-                          <strong>{guest}</strong>
-                        </Text>
-                        <Text variant="body" color="primary" as="span">
                           {t("timeUpgrades.changes.timeShift", { original, current })}
                         </Text>
                         <Text variant="caption" color="secondary" as="span">
@@ -143,12 +111,6 @@ export function TimeUpgradeNoticesAlert({
                           {t(`timeUpgrades.notification.${notif.status}`)}
                         </Badge>
                       </div>
-                      {/* tel/mailto anchor: no Rialto equivalent */}
-                      {contact && (
-                        <a href={contact.href} className={styles.contact}>
-                          {contact.text}
-                        </a>
-                      )}
                       {isFailed && (
                         <Text variant="caption" color="secondary">
                           {t("timeUpgrades.changes.deliveryFailure", {
@@ -168,7 +130,6 @@ export function TimeUpgradeNoticesAlert({
                         disabled={acknowledge.isPending}
                         data-testid={`follow-up-${change.authorizationId}`}
                         aria-label={t("timeUpgrades.hostStand.markFollowedUpLabel", {
-                          guest,
                           original,
                           current,
                         })}

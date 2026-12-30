@@ -147,7 +147,7 @@ describe("AvailabilitySchedulesPage", () => {
 
   it("disables Delete for alternate schedules referenced by a live DateException", () => {
     renderPage();
-    expect(screen.getByText("In use by 1 date exception")).toBeInTheDocument();
+    expect(screen.getByText("In use by 1 date exception(s)")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Delete" })).toBeDisabled();
   });
 

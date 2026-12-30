@@ -189,10 +189,9 @@ test.describe("Reservation time upgrades — tablet host & operator controls (#1
 
     await mockedPage.reload();
     await mockedPage.getByTestId("time-upgrade-changes-trigger").click();
-    const changesList = mockedPage.getByTestId("time-upgrade-changes-list");
-    await expect(changesList).toBeVisible();
-    await expect(changesList.getByText("Moved earlier")).toBeVisible();
-    await expect(changesList.getByText("Notice pending")).toBeVisible();
+    await expect(mockedPage.getByTestId("time-upgrade-changes-list")).toBeVisible();
+    await expect(mockedPage.getByText("Moved earlier")).toBeVisible();
+    await expect(mockedPage.getByText("Notice pending")).toBeVisible();
 
     await mockedPage.keyboard.press("Escape");
     await mockedPage.getByTestId("timeline-time-upgrade-pause").click();

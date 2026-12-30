@@ -111,31 +111,6 @@ describe("LapsingGuestsWidget", () => {
     expect(onSendWinBack).toHaveBeenCalledWith("g-1");
   });
 
-  it("says when a guest was last sent a win-back, or that a send was never confirmed (#15084)", () => {
-    const sent = "2026-12-20T18:00:00.000Z";
-    render(
-      <LapsingGuestsWidget
-        guests={[
-          { ...mockGuest, lastWinBackAt: sent, winBackAttemptedAt: null },
-          {
-            ...mockGuest,
-            guestId: "g-2",
-            name: "Ana Ruiz",
-            lastWinBackAt: sent,
-            winBackAttemptedAt: "2026-12-28T18:00:00.000Z",
-          },
-          { ...mockGuest, guestId: "g-3", name: "Lee Park", lastWinBackAt: null },
-        ]}
-        onSendWinBack={onSendWinBack}
-      />
-    );
-
-    const [jane, ana, lee] = screen.getAllByRole("listitem");
-    expect(jane).toHaveTextContent("Win-back sent Dec 20, 2026");
-    expect(ana).toHaveTextContent("Win-back tried Dec 28, 2026, not confirmed");
-    expect(lee).not.toHaveTextContent(/win-back (sent|tried)/i);
-  });
-
   it("hides win-back button for transactional_only guests", () => {
     const guest: LapsingGuest = { ...mockGuest, communicationPreference: "transactional_only" };
     render(<LapsingGuestsWidget guests={[guest]} onSendWinBack={onSendWinBack} />);

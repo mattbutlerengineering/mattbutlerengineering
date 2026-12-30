@@ -3,7 +3,6 @@ import { Badge, Stack, Text } from "@mattbutlerengineering/rialto";
 import { useVenueFormat } from "../../hooks/useVenueFormat.js";
 import { useReservationEvents, useVenueTimeUpgradeChanges } from "../../hooks/useTimeUpgrades.js";
 import { EVENT_TIME, eventWord } from "../recovery/evidence-words.js";
-import { timeUpgradeReasonText } from "./time-upgrade-reason.js";
 import styles from "./TimeUpgradeHistorySection.module.css";
 
 export interface TimeUpgradeHistorySectionProps {
@@ -36,7 +35,6 @@ export function TimeUpgradeHistorySection({
   const changes = changesQuery.data ?? [];
   const events = eventsQuery.data?.data ?? [];
   const latest = changes[0] ?? null;
-  const latestReason = latest && timeUpgradeReasonText(latest, t);
   const hasUpgradeEvent = events.some(
     (event) => event.kind === "moved" && event.actorId === "time-upgrade"
   );
@@ -88,9 +86,9 @@ export function TimeUpgradeHistorySection({
               })}
             </Text>
 
-            {latestReason && (
+            {latest.detailReason && (
               <Text variant="caption" color="secondary">
-                {t("timeUpgrades.changes.detailReason", { reason: latestReason })}
+                {t("timeUpgrades.changes.detailReason", { reason: latest.detailReason })}
               </Text>
             )}
           </Stack>
