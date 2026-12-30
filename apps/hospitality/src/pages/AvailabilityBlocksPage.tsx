@@ -42,6 +42,7 @@ import { RefreshFailedBanner } from "../components/RefreshFailedBanner.js";
 import { blocksPage } from "../lib/blocks-page.js";
 import { PageHeader } from "../components/PageHeader.js";
 import { CallListDialog } from "../components/availability/CallListDialog.js";
+import { RuleList } from "../components/availability/RuleList.js";
 import { CloseStepTwo } from "../components/availability/CloseStepTwo.js";
 import { GivenBackChoice } from "../components/availability/GivenBackChoice.js";
 import { ResumePauseDialog } from "../components/availability/hub/ResumePauseDialog.js";
@@ -611,13 +612,13 @@ export function AvailabilityBlocksPage() {
       {liveBlocks.length === 0 ? (
         <EmptyState heading={t("availabilityV2.blocks.empty")} headingLevel={3} />
       ) : (
-        <ul className={styles.cardList}>
-          {liveBlocks.map((block) => {
+        <RuleList rules={liveBlocks} serviceDate={scope.serviceDate ?? scope.today}>
+          {(block) => {
             const summary = summaryByRule.get(block.id);
             const isRepeating = (block.repeatWeekdays?.length ?? 0) > 0;
             const excluded = block.excludedDates ?? [];
             return (
-              <li key={block.id} className={styles.card}>
+              <li className={styles.card}>
                 <div className={styles.cardMeta}>
                   <div className={styles.tagRow}>
                     <Text variant="body">{targetSummary(block)}</Text>
@@ -716,8 +717,8 @@ export function AvailabilityBlocksPage() {
                 </div>
               </li>
             );
-          })}
-        </ul>
+          }}
+        </RuleList>
       )}
 
       {draft && (

@@ -156,6 +156,8 @@ export function useLapsingGuests(venueId: string | null | undefined): UseLapsing
 
 export const useSendWinBack = createMutationHook<string, { sent: boolean }>({
   invalidateKeys: LAPSING_GUESTS_QUERY_KEY,
+  // The rows say who was already sent one, and which sends were never confirmed.
+  failureKeys: [LAPSING_GUESTS_QUERY_KEY],
   mutationFn: (api, guestId) => api.guests.sendWinBack(guestId),
 });
 
