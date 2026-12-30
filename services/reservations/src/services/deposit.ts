@@ -696,6 +696,8 @@ export class DepositService {
 
     if (!deposit.stripePaymentIntentId) {
       if (Date.now() - chargedAt.getTime() >= IDEMPOTENT_REPLAY_WINDOW_MS) {
+        // Reported once: another sweep could learn nothing more, so it is left to a person.
+        await this._finishVisitChargeCheck(depositId);
         throw new DepositCaptureAmbiguousError(
           depositId,
           "unknown",
@@ -718,7 +720,8 @@ export class DepositService {
     }
 
     const { status } = await this.stripe.retrievePaymentIntent(deposit.stripePaymentIntentId);
-    if (status === "succeeded" || status === "processing") return;
+    if (status === "processing") return;
+    if (status === "succeeded") return this._finishVisitChargeCheck(depositId);
 
     if (status === "requires_capture") {
       const count = await this._rollbackToHeld(depositId, "partial_refunded", "refundedAt");
@@ -733,6 +736,14 @@ export class DepositService {
       );
     }
     await this._writeOffUncollectable(depositId, "partial_refunded", "refundedAt");
+  }
+
+  /** Takes a charge off the sweep's list (#14965). */
+  private async _finishVisitChargeCheck(depositId: string): Promise<void> {
+    await prisma.deposit.update({
+      where: { id: depositId },
+      data: { upgradeFeeCheckedAt: new Date() },
+    });
   }
 
   /**
@@ -1786,6 +1797,14 @@ export class DepositService {
   ): Promise<number> {
     const venueId = getCurrentVenueId();
     return inVenueTransaction(prisma, venueId, async (tx) => {
+      // Undoing a charged upgrade fee clears it, so history needs it read first (#14930).
+      const undone =
+        data.upgradeFeeChargedCents === null
+          ? await tx.deposit.findUnique({
+              where: { id: depositId },
+              select: { upgradeFeeChargedCents: true },
+            })
+          : null;
       const { count } = await tx.deposit.updateMany({
         where: { id: depositId, status: fromStatus, ...extraWhere },
         data,
@@ -1802,7 +1821,12 @@ export class DepositService {
             venueId,
             kind: "deposit_transition",
             actor,
-            from: { depositStatus: fromStatus },
+            from: {
+              depositStatus: fromStatus,
+              ...(undone?.upgradeFeeChargedCents
+                ? { upgradeFeeChargedCents: undone.upgradeFeeChargedCents }
+                : {}),
+            },
             to: {
               depositStatus: data.status,
               ...(typeof data.upgradeFeeChargedCents === "number"
