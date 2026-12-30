@@ -191,6 +191,8 @@ export interface UpdateTableStatusRequest {
 export interface WalkInRequest {
   partySize: number;
   tableId: string;
+  /** Seat the party on every table of this joinable combination instead (#15075). */
+  combinationId?: string;
   venueId: string;
   guestId?: string;
   guestName?: string;

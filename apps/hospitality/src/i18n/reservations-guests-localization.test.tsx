@@ -88,6 +88,9 @@ const DISPLAY = {
 vi.mock("../hooks/useReservationDisplay.js", () => ({ useReservationDisplay: () => DISPLAY }));
 const TABLES_RESULT = { data: [TABLE], isLoading: false };
 vi.mock("../hooks/useTables.js", () => ({ useTables: () => TABLES_RESULT }));
+vi.mock("../hooks/useTableCombinations.js", () => ({
+  useTableCombinations: () => ({ data: [] }),
+}));
 vi.mock("../hooks/useReservations.js", () => ({
   RESERVATIONS_QUERY_KEY: "reservations",
   useCreateReservation: () => ({ mutateAsync: vi.fn() }),
