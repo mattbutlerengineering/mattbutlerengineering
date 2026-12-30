@@ -99,7 +99,6 @@ export type SseQueryKey =
   | "floorPlans"
   | "floorPlan"
   | "floorPlanSections"
-  | "lapsingGuests"
   | "activity"
   | "waitlist"
   | "deposits";
@@ -126,7 +125,8 @@ export const SSE_EVENT_CATALOG = {
   "floor-plan:created": { invalidates: ["floorPlans"] },
   // The editor reads one plan under its own key, apart from the list (#14886).
   "floor-plan:changed": { invalidates: ["floorPlans", "floorPlan", "floorPlanSections", "tables"] },
-  "guest:lapsing": { invalidates: ["lapsingGuests"] },
+  // GET /guests/lapsing emits this, so refetching on it loops: read, event, read (#15237).
+  "guest:lapsing": { invalidates: [] },
   "table-status:changed": { invalidates: [] },
   // Timeline bars read reservations; the floor plan reads tables + reservations.
   "reservation:guest-signal": { invalidates: ["reservations", "tables", "activity"] },
