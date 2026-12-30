@@ -495,6 +495,37 @@ describe("POST /public/v1/venues/:slug/holds", () => {
       expect(response.json().manageToken).toBeUndefined();
       expect(response.json().data).toMatchObject({ guestName: null, guestEmail: null });
     });
+
+    // The row is read as it is now, so it can carry what staff wrote after the first confirm.
+    it("leaves out why staff cancelled, and the notes too when the retry typed something else", async () => {
+      vi.mocked(confirmHold).mockResolvedValue({
+        success: true,
+        reservation: {
+          ...booked,
+          status: "CANCELLED",
+          notes: "Window seat",
+          occasion: "BIRTHDAY",
+          seatingPreference: "INDOOR",
+          cancellationReason: "OTHER",
+          cancellationNote: "Written by staff",
+        } as never,
+        replayed: true,
+      });
+
+      const own = (await retry()).json().data;
+      expect(own).toMatchObject({ status: "CANCELLED", notes: "Window seat" });
+      expect(own).toMatchObject({ cancellationReason: null, cancellationNote: null });
+
+      const other = (await retry({ ...PAYLOAD, guestName: "Mallory" })).json().data;
+      expect(other).toMatchObject({
+        status: "CANCELLED",
+        notes: null,
+        occasion: null,
+        seatingPreference: null,
+        cancellationReason: null,
+        cancellationNote: null,
+      });
+    });
   });
 });
 

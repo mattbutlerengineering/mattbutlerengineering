@@ -19,3 +19,24 @@ export function typedTheBookingsContact(reservation: Reservation, typed: TypedCo
     (reservation.guestPhone ?? null) === (typed.phone ?? null)
   );
 }
+
+/**
+ * A replay reads the booking as it is now, so what staff wrote on it since the first confirm is
+ * left out. A caller who did not type the booking's contact gets none of what the guest typed.
+ */
+export function replayedBooking(reservation: Reservation, withheld: boolean): Reservation {
+  return {
+    ...reservation,
+    cancellationReason: null,
+    cancellationNote: null,
+    overrideReason: null,
+    ...(withheld && {
+      guestName: null,
+      guestEmail: null,
+      guestPhone: null,
+      notes: null,
+      occasion: null,
+      seatingPreference: null,
+    }),
+  };
+}

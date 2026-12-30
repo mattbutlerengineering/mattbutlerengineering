@@ -7,7 +7,7 @@ import { withoutGuestLink } from "../services/serializers.js";
 import { publicRateLimitHook } from "../middleware/public-rate-limit.js";
 import { decrementHoldCount } from "../middleware/public-rate-limit.js";
 import { publicVenueScoped } from "./public-venue-scope.js";
-import { typedTheBookingsContact } from "./replayed-contact.js";
+import { replayedBooking, typedTheBookingsContact } from "./replayed-contact.js";
 import { verifiedMember } from "./public-member.js";
 import { guestActor } from "../services/reservation-events.js";
 import { sendPublicBookingRefusal } from "./booking-refusal.js";
@@ -159,22 +159,13 @@ export const publicReservationRoutes: FastifyPluginAsync = async (fastify) => {
             email: guestEmail,
             phone: guestPhone,
           });
-        const reservation = withoutGuestLink(result.reservation);
+        const booking = withoutGuestLink(result.reservation);
+        const reservation = result.replayed ? replayedBooking(booking, withheld) : booking;
 
         // The confirmation email (sent in the background by the transition)
         // gets the linked reservation; the caller never learns of the link.
         return reply.status(201).send({
-          data: withheld
-            ? {
-                reservation: {
-                  ...reservation,
-                  guestName: null,
-                  guestEmail: null,
-                  guestPhone: null,
-                },
-                manageToken: "",
-              }
-            : { reservation, manageToken },
+          data: { reservation, manageToken: withheld ? "" : manageToken },
         });
       }
     )

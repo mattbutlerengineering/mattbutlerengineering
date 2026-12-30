@@ -626,6 +626,38 @@ describe("POST /public/v1/venues/:slug/reservations", () => {
       expect(response.json().data.manageToken).toBe("");
       expect(response.body).not.toMatch(/Jane|jane@example/);
     });
+
+    // The row is read as it is now, so it can carry what staff wrote after the first confirm.
+    it("leaves out why staff cancelled, and the notes too when the retry typed something else", async () => {
+      vi.mocked(confirmHold).mockResolvedValue({
+        success: true,
+        reservation: {
+          ...booked,
+          status: "CANCELLED",
+          notes: "Window seat",
+          occasion: "BIRTHDAY",
+          seatingPreference: "INDOOR",
+          cancellationReason: "OTHER",
+          cancellationNote: "Written by staff",
+        } as never,
+        replayed: true,
+      });
+
+      const own = (await retry()).json().data.reservation;
+      expect(own).toMatchObject({ status: "CANCELLED", notes: "Window seat" });
+      expect(own).toMatchObject({ cancellationReason: null, cancellationNote: null });
+
+      const other = (await retry({ ...PAYLOAD, guestEmail: "other@example.com" })).json().data
+        .reservation;
+      expect(other).toMatchObject({
+        status: "CANCELLED",
+        notes: null,
+        occasion: null,
+        seatingPreference: null,
+        cancellationReason: null,
+        cancellationNote: null,
+      });
+    });
   });
 });
 

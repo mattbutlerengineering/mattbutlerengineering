@@ -19,7 +19,7 @@ import { generateManageToken } from "../services/manage-token.js";
 import { withoutGuestLink } from "../services/serializers.js";
 import { publicRateLimitHook } from "../middleware/public-rate-limit.js";
 import { publicVenueScoped } from "./public-venue-scope.js";
-import { typedTheBookingsContact } from "./replayed-contact.js";
+import { replayedBooking, typedTheBookingsContact } from "./replayed-contact.js";
 import { verifiedMember } from "./public-member.js";
 import { bookingBeingChanged } from "./manage-token-scope.js";
 import {
@@ -556,12 +556,18 @@ export const publicHoldRoutes: FastifyPluginAsync = async (fastify) => {
           details.fromRecord ||
           (result.replayed === true && !typedTheBookingsContact(result.reservation, details));
 
+        const booking = withoutGuestLink(result.reservation);
+
         return (
           reply
             .status(201)
             // The deposit, if one was owed, is already authorised: nothing is left to pay.
             .send({
-              ...publicConfirmation(withoutGuestLink(result.reservation), manageToken, withheld),
+              ...publicConfirmation(
+                result.replayed ? replayedBooking(booking, withheld) : booking,
+                manageToken,
+                withheld
+              ),
               depositRequired: false,
             })
         );
