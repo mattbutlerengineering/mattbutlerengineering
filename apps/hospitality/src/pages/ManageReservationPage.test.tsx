@@ -825,6 +825,7 @@ describe("ManageReservationPage", () => {
       expect(screen.getByText(/deposit has been refunded/i)).toBeDefined();
       expect(screen.getAllByRole("button", { name: /^Rebook/ })).toHaveLength(1);
       expect(screen.queryByText("This reservation has been cancelled.")).toBeNull();
+      expect(screen.queryByRole("link", { name: enUS.manageReservation.bookAgain })).toBeNull();
     });
 
     it("says which date the venue is closed and quotes its message", async () => {

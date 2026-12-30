@@ -503,7 +503,7 @@ function PublicBookingCheckoutContent({
                       </a>
                     )}
                     <Link
-                      className={venue.phone ? styles.menuLink : styles.notFoundLink}
+                      className={venue.phone ? styles.backLink : styles.notFoundLink}
                       to={backHref}
                     >
                       {t("publicBooking.checkout.backToBooking")}

@@ -414,7 +414,8 @@ function ManageReservationPageContent() {
           })}
         </Text>
       )}
-      {(isOver || reservation.status === "CANCELLED") && venue && (
+      {/* When the venue cancelled, its own card above has the guest's next step. */}
+      {(isOver || (reservation.status === "CANCELLED" && !data.venueCancellation)) && venue && (
         <a className={styles.callLink} href={`${import.meta.env.BASE_URL}book/${venue.slug}`}>
           {t("manageReservation.bookAgain")}
         </a>
