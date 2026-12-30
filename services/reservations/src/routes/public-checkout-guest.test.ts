@@ -162,6 +162,25 @@ describe("confirm with a checkout guest token", () => {
     expect(response.body).not.toContain("ada@example.com");
   });
 
+  it("gives a replayed confirm no contact and no manage token either (#15066)", async () => {
+    vi.mocked(confirmHold).mockResolvedValueOnce({
+      success: true,
+      replayed: true,
+      reservation: {
+        id: "res_1",
+        guestName: "Ada Lovelace",
+        guestEmail: "ada@example.com",
+        guestPhone: "+15550100",
+      } as never,
+    });
+
+    const response = await confirm({}, token());
+
+    expect(response.statusCode).toBe(201);
+    expect(response.json().manageToken).toBeUndefined();
+    expect(response.body).not.toContain("ada@example.com");
+  });
+
   it("decides the deposit from the token's guest record", async () => {
     await confirm({}, token());
 

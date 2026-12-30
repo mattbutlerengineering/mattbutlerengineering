@@ -73,9 +73,16 @@ export interface ConfirmHoldInput {
    * rolls the whole confirm back (the hold survives for the caller to release).
    */
   inTransaction?: (tx: Prisma.TransactionClient, reservationId: string) => Promise<void>;
+  /**
+   * Answer a retried confirm with the booking the first one made (#15066), found by venue and
+   * session id. Only for callers whose session id identifies one hold, as the public routes' does.
+   */
+  replayBySession?: boolean;
 }
 
-export type ConfirmHoldResult = { success: true; reservation: Reservation } | Refused;
+/** `replayed` marks an earlier confirm's booking: nothing was written, so nothing is announced. */
+export type ConfirmHoldResult =
+  { success: true; reservation: Reservation; replayed?: true } | Refused;
 
 class HoldConsumedError extends Error {}
 
@@ -155,6 +162,34 @@ async function memberWindowRefusal(venueId: string, guestEmail: string): Promise
   return null;
 }
 
+/** The booking this session already made at this venue, whatever its status is now. */
+async function findReplay({
+  venueId,
+  sessionId,
+}: ConfirmHoldInput): Promise<ConfirmHoldResult | null> {
+  if (!venueId || !sessionId) return null;
+  const booked = await prisma.reservation.findFirst({
+    where: { venueId, originSessionId: sessionId },
+    orderBy: { createdAt: "asc" },
+    include: {
+      table: true,
+      guest: { select: { visitCount: true, communicationPreference: true } },
+    },
+  });
+  return booked ? { success: true, reservation: toReservation(booked), replayed: true } : null;
+}
+
+/**
+ * Confirms a hold. A refused public retry answers with the booking the first confirm made: its
+ * hold is gone, or its twin in flight took the table. A wrong session stays refused.
+ */
+export async function confirmHold(input: ConfirmHoldInput): Promise<ConfirmHoldResult> {
+  const result = await bookHold(input);
+  if (result.success || !input.replayBySession) return result;
+  if (result.refusal.kind === "hold_session_mismatch") return result;
+  return (await findReplay(input)) ?? result;
+}
+
 /**
  * Orchestrates hold-to-reservation confirmation.
  *
@@ -171,7 +206,7 @@ async function memberWindowRefusal(venueId: string, guestEmail: string): Promise
  * racing a walk-in create) on the same table serialize on the lock key and
  * cannot both pass their conflict checks and commit (write-skew double-booking).
  */
-export async function confirmHold(input: ConfirmHoldInput): Promise<ConfirmHoldResult> {
+async function bookHold(input: ConfirmHoldInput): Promise<ConfirmHoldResult> {
   const { holdId, sessionId, guestDetails, userId, venueId, actor = SYSTEM_ACTOR } = input;
 
   // Step 1: Look up hold

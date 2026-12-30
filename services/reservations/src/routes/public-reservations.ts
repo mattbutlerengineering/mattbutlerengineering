@@ -7,6 +7,7 @@ import { withoutGuestLink } from "../services/serializers.js";
 import { publicRateLimitHook } from "../middleware/public-rate-limit.js";
 import { decrementHoldCount } from "../middleware/public-rate-limit.js";
 import { publicVenueScoped } from "./public-venue-scope.js";
+import { typedTheBookingsContact } from "./replayed-contact.js";
 import { verifiedMember } from "./public-member.js";
 import { guestActor } from "../services/reservation-events.js";
 import { sendPublicBookingRefusal } from "./booking-refusal.js";
@@ -121,6 +122,7 @@ export const publicReservationRoutes: FastifyPluginAsync = async (fastify) => {
             venueId,
             holdId,
             sessionId,
+            replayBySession: true,
             depositRequired,
             voidDeposit: holdDepositVoider.voidDeposit,
             guestDetails: {
@@ -148,15 +150,31 @@ export const publicReservationRoutes: FastifyPluginAsync = async (fastify) => {
 
         if (!result.success) return sendPublicBookingRefusal(reply, result.refusal);
 
-        decrementHoldCount(ip);
+        // A replay consumed no hold, so it frees no slot under the per-IP cap.
+        if (!result.replayed) decrementHoldCount(ip);
+        const withheld =
+          result.replayed === true &&
+          !typedTheBookingsContact(result.reservation, {
+            name: guestName,
+            email: guestEmail,
+            phone: guestPhone,
+          });
+        const reservation = withoutGuestLink(result.reservation);
 
         // The confirmation email (sent in the background by the transition)
         // gets the linked reservation; the caller never learns of the link.
         return reply.status(201).send({
-          data: {
-            reservation: withoutGuestLink(result.reservation),
-            manageToken,
-          },
+          data: withheld
+            ? {
+                reservation: {
+                  ...reservation,
+                  guestName: null,
+                  guestEmail: null,
+                  guestPhone: null,
+                },
+                manageToken: "",
+              }
+            : { reservation, manageToken },
         });
       }
     )
