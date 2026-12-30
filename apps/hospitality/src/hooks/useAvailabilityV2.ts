@@ -35,6 +35,14 @@ const INVALIDATE_CONFIG = [
   VENUES_QUERY_KEY,
 ];
 
+/** What a refused save re-reads: someone else's change won, so the screen moves to it (#15123). */
+const CONFLICT_KEYS = [
+  AVAILABILITY_CONFIG_QUERY_KEY,
+  AVAILABILITY_DAYS_QUERY_KEY,
+  AVAILABILITY_DAY_TRACE_QUERY_KEY,
+  AVAILABILITY_WALK_QUERY_KEY,
+];
+
 /** Fetches the venue's ADR-041 folded V2 availability configuration. */
 export const useAvailabilityConfigV2 = createQueryHook<
   AvailabilityConfigV2State | null,
@@ -57,7 +65,7 @@ export const useSaveAvailabilityConfigV2 = createMutationHook<
   AvailabilityConfigSaveResult
 >({
   invalidateKeys: INVALIDATE_CONFIG,
-  conflictKeys: [AVAILABILITY_CONFIG_QUERY_KEY],
+  conflictKeys: CONFLICT_KEYS,
   mutationFn: (api, { venueId, body }) =>
     trackOwnSave(venueId, () => api.availability.saveConfigV2(venueId, body)),
 });
@@ -90,6 +98,7 @@ export type CreateClosureV2Variables = {
 /** Saves a V2 DateException or AvailabilityBlock with Step 2 decisions and Idempotency-Key. */
 export const useCreateClosureV2 = createMutationHook<CreateClosureV2Variables, ClosureResult>({
   invalidateKeys: INVALIDATE_CONFIG,
+  conflictKeys: CONFLICT_KEYS,
   mutationFn: (api, { venueId, body, idempotencyKey }) =>
     trackOwnSave(venueId, () => api.availability.createClosureV2(venueId, body, idempotencyKey)),
 });
@@ -105,6 +114,7 @@ export type ReopenClosureV2Variables = {
 /** Reopens a V2 DateException or AvailabilityBlock (whole rule or single date of a range). */
 export const useReopenClosureV2 = createMutationHook<ReopenClosureV2Variables, ReopenResult>({
   invalidateKeys: INVALIDATE_CONFIG,
+  conflictKeys: CONFLICT_KEYS,
   mutationFn: (api, { venueId, ruleId, tellCancelledGuests, seen, date }) =>
     trackOwnSave(venueId, () =>
       api.availability.reopenClosureV2(venueId, ruleId, tellCancelledGuests, undefined, seen, date)

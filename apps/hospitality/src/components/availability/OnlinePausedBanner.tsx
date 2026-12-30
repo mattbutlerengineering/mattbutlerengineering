@@ -5,7 +5,6 @@ import type { AvailabilityBlock, AvailabilityConfigV2State } from "@mbe/types";
 import { useReopenClosure } from "../../hooks/useClosures.js";
 import { useSaveAvailabilityConfigV2 } from "../../hooks/useAvailabilityV2.js";
 import { useNow } from "../../hooks/useNow.js";
-import { useRefreshAvailability } from "../../hooks/useRefreshAvailability.js";
 import { useVenueFormat } from "../../hooks/useVenueFormat.js";
 import { describeApiError } from "../../lib/describe-api-error.js";
 import { serviceClock } from "../../utils/current-service-date.js";
@@ -13,7 +12,6 @@ import { isPauseInForce } from "./close-draft.js";
 import { clockHour } from "../../utils/clock-hour.js";
 import { pauseEnd, pauseEndText } from "./pause-end.js";
 import { minuteText } from "./closure-band.js";
-import { conflictOf } from "./conflict-problem.js";
 import { onlineSeatingLeft } from "./online-seatings.js";
 import { ErrorRetryBanner } from "../ErrorRetryBanner.js";
 
@@ -35,7 +33,6 @@ export function OnlinePausedBanner({ venueId, state, rule, canResume }: OnlinePa
   const { toast } = useToast();
   const reopen = useReopenClosure();
   const saveV2 = useSaveAvailabilityConfigV2();
-  const refresh = useRefreshAvailability();
   const [resuming, setResuming] = useState(false);
   const [failure, setFailure] = useState<{ title: string; text: string } | null>(null);
   const resumingRef = useRef(false);
@@ -88,7 +85,6 @@ export function OnlinePausedBanner({ venueId, state, rule, canResume }: OnlinePa
         variant: "success",
       });
     } catch (error) {
-      if (conflictOf(error)?.code === "version-conflict") refresh();
       refused(describeApiError(error).detail);
     } finally {
       resumingRef.current = false;

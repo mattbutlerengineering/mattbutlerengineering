@@ -538,7 +538,7 @@ export function AvailabilityExceptionsPage() {
         return;
       }
       setErrorKind("save");
-      setError(describeV2Refusal(err, t));
+      setError(describeV2Refusal(err, t, { editing: Boolean(draft?.original) }));
     }
   };
 
@@ -592,7 +592,7 @@ export function AvailabilityExceptionsPage() {
         return;
       }
       setErrorKind("save");
-      setError(describeV2Refusal(err, t));
+      setError(describeV2Refusal(err, t, { editing: Boolean(draft.original) }));
     }
   };
 

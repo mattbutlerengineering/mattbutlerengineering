@@ -7,6 +7,7 @@ import type {
   AvailabilityConfigSaveResult,
   AvailabilityConfigV2State,
   ClosureResult,
+  CreateClosureV2Body,
   ReopenResult,
 } from "@mbe/types";
 
@@ -201,16 +202,47 @@ describe("useAvailabilityV2", () => {
   });
 
   it("reads the config again when a colleague saved first, so the next try can land (#15123)", async () => {
-    mockApi.availability.saveConfigV2.mockRejectedValue(
-      new ApiClientError({ type: "about:blank", title: "Conflict", status: 409, detail: "x" })
-    );
-    const { wrapper, invalidate } = makeWrapper();
-    const { result } = renderHook(() => useSaveAvailabilityConfigV2(), { wrapper });
-    const body = { expectedVersion: 3, changes: { upsert: {}, remove: {} } };
-    await act(async () => {
-      await result.current.mutateAsync({ venueId: "venue-1", body }).catch(() => undefined);
+    const refused = new ApiClientError({
+      type: "about:blank",
+      title: "Conflict",
+      status: 409,
+      detail: "x",
     });
-    expect(invalidate).toHaveBeenCalledWith({ queryKey: [AVAILABILITY_CONFIG_QUERY_KEY] });
+    mockApi.availability.saveConfigV2.mockRejectedValue(refused);
+    mockApi.availability.createClosureV2.mockRejectedValue(refused);
+    mockApi.availability.reopenClosureV2.mockRejectedValue(refused);
+    const { wrapper, invalidate } = makeWrapper();
+    const { result } = renderHook(
+      () => ({
+        save: useSaveAvailabilityConfigV2(),
+        create: useCreateClosureV2(),
+        reopen: useReopenClosureV2(),
+      }),
+      { wrapper }
+    );
+    const venueId = "venue-1";
+    const attempts = [
+      () =>
+        result.current.save.mutateAsync({
+          venueId,
+          body: { expectedVersion: 3, changes: { upsert: {}, remove: {} } },
+        }),
+      () =>
+        result.current.create.mutateAsync({
+          venueId,
+          body: {} as CreateClosureV2Body,
+          idempotencyKey: "k",
+        }),
+      () =>
+        result.current.reopen.mutateAsync({ venueId, ruleId: "ex-1", tellCancelledGuests: false }),
+    ];
+    for (const attempt of attempts) {
+      invalidate.mockClear();
+      await act(async () => {
+        await attempt().catch(() => undefined);
+      });
+      expect(invalidate).toHaveBeenCalledWith({ queryKey: [AVAILABILITY_CONFIG_QUERY_KEY] });
+    }
   });
 
   it("does not invalidate queries on preview mutations", async () => {

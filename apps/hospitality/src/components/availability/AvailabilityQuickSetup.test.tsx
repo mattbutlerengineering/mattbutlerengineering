@@ -135,6 +135,27 @@ describe("AvailabilityQuickSetup", () => {
     expect(screen.getByLabelText("Service name")).toHaveValue("Dinner");
   });
 
+  it("never overwrites a colleague's week unasked, then does when the manager saves again (#15123)", async () => {
+    mutateAsync.mockRejectedValue(problem(409, "version-conflict", "Version conflict"));
+    const onUnsavedChange = vi.fn();
+    const card = (state: AvailabilityConfigV2State) => (
+      <AvailabilityQuickSetup venueId="venue-1" state={state} onUnsavedChange={onUnsavedChange} />
+    );
+    const { rerender } = render(card(EMPTY));
+    rerender(card({ ...EMPTY, version: 5, source: "rows" }));
+    fireEvent.click(screen.getByRole("button", { name: "Dinner" }));
+    fireEvent.click(screen.getByRole("button", { name: "Weekdays" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save and open bookings" }));
+    await screen.findByRole("alert");
+    expect(mutateAsync.mock.calls[0]![0].body.expectedVersion).toBe(4);
+    expect(onUnsavedChange).toHaveBeenLastCalledWith(true);
+
+    mutateAsync.mockResolvedValue({ version: 6, changeId: "c1" });
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    await waitFor(() => expect(onUnsavedChange).toHaveBeenLastCalledWith(false));
+    expect(mutateAsync.mock.calls[1]![0].body.expectedVersion).toBe(5);
+  });
+
   it("shows the house sentence for a server error and does not toast", async () => {
     mutateAsync.mockRejectedValue(problem(500, "server-error", "boom"));
     setup();

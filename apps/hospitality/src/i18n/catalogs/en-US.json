@@ -6509,7 +6509,9 @@
       "pacing_cap_different_hours_only": "A pacing cap only works with different hours.",
       "block_conflict": "This overlaps another block of the same kind.",
       "party_range_exceeds_venue_max": "The largest party can't be more than the venue's maximum.",
-      "unknown_reference": "Something this uses was removed. Reload the page and choose again."
+      "unknown_reference": "Something this uses was removed. Reload the page and choose again.",
+      "strands_booking": "This would leave existing bookings without service. Move or cancel them first.",
+      "cannot_cancel": "A booking couldn't be cancelled because it changed. Review the bookings and save again."
     },
     "routes": {
       "schedules": "Weekly schedules",
@@ -6623,6 +6625,7 @@
       "noSections": "No sections found."
     },
     "common": {
+      "ruleChanged": "Availability changed since you opened this. Try saving again. If that's refused too, close this and open it again to see the change.",
       "cancel": "Cancel",
       "close": "Close",
       "confirm": "Confirm",

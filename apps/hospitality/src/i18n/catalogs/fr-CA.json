@@ -6625,7 +6625,9 @@
       "pacing_cap_different_hours_only": "Un plafond de cadence ne fonctionne qu’avec des heures différentes.",
       "block_conflict": "Ceci chevauche un autre blocage du même type.",
       "party_range_exceeds_venue_max": "Le plus grand groupe ne peut pas dépasser le maximum de l’établissement.",
-      "unknown_reference": "Un élément utilisé ici a été supprimé. Rechargez la page et choisissez de nouveau."
+      "unknown_reference": "Un élément utilisé ici a été supprimé. Rechargez la page et choisissez de nouveau.",
+      "strands_booking": "Ceci laisserait des réservations existantes sans service. Déplacez-les ou annulez-les d’abord.",
+      "cannot_cancel": "Une réservation n’a pas pu être annulée parce qu’elle a changé. Vérifiez les réservations et enregistrez de nouveau."
     },
     "routes": {
       "schedules": "Horaires hebdomadaires",
@@ -6741,6 +6743,7 @@
       "noSections": "Aucune section trouvée."
     },
     "common": {
+      "ruleChanged": "La disponibilité a changé depuis l’ouverture de cette fenêtre. Enregistrez de nouveau. Si c’est encore refusé, fermez puis rouvrez pour voir la modification.",
       "cancel": "Annuler",
       "close": "Fermer",
       "confirm": "Confirmer",

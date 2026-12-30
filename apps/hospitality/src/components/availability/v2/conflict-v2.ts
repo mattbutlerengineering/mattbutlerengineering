@@ -73,7 +73,9 @@ export function parseV2Conflict(error: unknown): V2Conflict | null {
 }
 
 /** Rules a save can break, each with its sentence in `availabilityV2.refusal`. */
-const REFUSAL_COPY: Readonly<Record<ConfigIssueCodeV2 | "unknown_reference", true>> = {
+const REFUSAL_COPY: Readonly<
+  Record<ConfigIssueCodeV2 | "unknown_reference" | "strands_booking" | "cannot_cancel", true>
+> = {
   invalid: true,
   no_default_schedule: true,
   multiple_default_schedules: true,
@@ -94,16 +96,31 @@ const REFUSAL_COPY: Readonly<Record<ConfigIssueCodeV2 | "unknown_reference", tru
   block_conflict: true,
   party_range_exceeds_venue_max: true,
   unknown_reference: true,
+  strands_booking: true,
+  cannot_cancel: true,
 };
 
 function hasRefusalCopy(code: string | undefined): code is keyof typeof REFUSAL_COPY {
   return code !== undefined && Object.hasOwn(REFUSAL_COPY, code);
 }
 
-/** Why the server refused an availability save, or what every other page says about the failure. */
-export function describeV2Refusal(error: unknown, t: TFunction): string {
+/**
+ * Why the server refused an availability save, or what every other page says about the failure.
+ * `editing`: the save replaces a stored rule. The server refuses it as long as that rule isn't the
+ * one the editor opened, so reading the latest is not enough.
+ */
+export function describeV2Refusal(
+  error: unknown,
+  t: TFunction,
+  { editing = false }: { readonly editing?: boolean } = {}
+): string {
   const details = (error as { problemDetails?: RawProblemDetails } | null)?.problemDetails;
-  if (details?.code === "version-conflict") return t("availability.close.versionConflict");
+  if (details?.code === "version-conflict") {
+    return editing
+      ? t("availabilityV2.common.ruleChanged")
+      : t("availability.close.versionConflict");
+  }
+  if (details?.code === "stranded-bookings") return t("availabilityV2.refusal.strands_booking");
   const issue = details?.issues?.[0];
   if (hasRefusalCopy(issue?.code)) return t(`availabilityV2.refusal.${issue.code}`);
   return issue?.message ?? describeApiError(error, t).detail;

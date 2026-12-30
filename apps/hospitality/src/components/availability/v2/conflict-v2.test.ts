@@ -88,6 +88,24 @@ describe("describeV2Refusal (#15123)", () => {
     );
   });
 
+  it("tells someone editing a rule how to get past a colleague's change to it", () => {
+    expect(
+      describeV2Refusal(refusal(409, { code: "version-conflict" }), t, { editing: true })
+    ).toBe(
+      "Availability changed since you opened this. Try saving again. If that's refused too, close this and open it again to see the change."
+    );
+  });
+
+  it.each([
+    [refusal(409, { code: "stranded-bookings" }), /bookings/],
+    [invalid("strands_booking"), /bookings/],
+    [invalid("cannot_cancel"), /couldn't be cancelled/],
+  ])("explains a refusal over existing bookings in its own words", (error, words) => {
+    const text = describeV2Refusal(error, t);
+    expect(text).toMatch(words);
+    expect(text).not.toMatch(/server's words|Raw rule/);
+  });
+
   it("says what every other page says about a server error, not its raw text", () => {
     expect(describeV2Refusal(refusal(500, {}), t)).toBe(ERROR_COPY.serverError.detail);
     expect(describeV2Refusal(new TypeError("Failed to fetch"), t)).toBe(ERROR_COPY.network.detail);
