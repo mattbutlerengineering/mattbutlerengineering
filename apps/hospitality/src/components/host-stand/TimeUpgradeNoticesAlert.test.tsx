@@ -192,13 +192,17 @@ describe("TimeUpgradeNoticesAlert", () => {
       expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     });
 
-    it("drops a guest who is already at their table", () => {
+    it.each<[string, Partial<Reservation>]>([
+      ["is at their table", { seatedTableIds: ["t2"] }],
+      ["has just left, while the table can still be un-cleared", { leftTableIds: ["t2"] }],
+      ["has cancelled since the list was read", { status: "CANCELLED" }],
+    ])("drops a guest who %s", (_, overrides) => {
       h.changesQuery.mockReturnValue({ data: [makeChange()] });
       render(
         <TimeUpgradeNoticesAlert
           venueId="v1"
           date="2026-07-10"
-          reservations={[booking({ seatedTableIds: ["t2"] })]}
+          reservations={[booking({ status: "CONFIRMED", ...overrides })]}
         />
       );
       expect(screen.queryByRole("alert")).not.toBeInTheDocument();

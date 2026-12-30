@@ -17,10 +17,14 @@ export interface TimeUpgradeNoticesAlertProps {
   reservations?: readonly Reservation[] | undefined;
 }
 
-/** Still on the way: once a guest is at their table, or not coming, there is nobody to contact. */
+/**
+ * Still on the way: once a guest is at their table, has left, or is not coming, there is nobody to
+ * contact. The bookings refresh live while the changes list polls, so the booking's status wins.
+ */
 function isExpected(change: TimeUpgradeChangeSummary, booking: Reservation | undefined): boolean {
-  const open = change.reservationStatus === "CONFIRMED" || change.reservationStatus === "PENDING";
-  return open && !booking?.seatedTableIds?.length;
+  const status = booking?.status ?? change.reservationStatus;
+  const open = status === "CONFIRMED" || status === "PENDING";
+  return open && !booking?.seatedTableIds?.length && !booking?.leftTableIds?.length;
 }
 
 function contactOf(booking: Reservation | undefined): { href: string; text: string } | null {
