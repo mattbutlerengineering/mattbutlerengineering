@@ -714,7 +714,9 @@ describe("reservation transitions — effects per entry point", () => {
 
         expect(response.statusCode).toBe(201);
         expect(response.json().data).toBeTruthy();
-        expect(vi.mocked(confirmHold).mock.lastCall![0]).toMatchObject({ replayBySession: true });
+        expect(vi.mocked(confirmHold).mock.lastCall![0]).toMatchObject({
+          replayEarlierConfirm: true,
+        });
         expect(Object.values(rec.effects).flat()).toEqual([]);
       }
     );

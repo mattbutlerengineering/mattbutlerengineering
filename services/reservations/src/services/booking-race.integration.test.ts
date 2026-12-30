@@ -166,7 +166,7 @@ describe.skipIf(!DATABASE_URL)("booking race (real Postgres)", () => {
           venueId,
           holdId,
           sessionId,
-          replayBySession: true,
+          replayEarlierConfirm: true,
           guestDetails: { guestName: "Racer" },
         })
       );
@@ -181,6 +181,23 @@ describe.skipIf(!DATABASE_URL)("booking race (real Postgres)", () => {
       expect(ids.length).toBeGreaterThanOrEqual(1);
       expect(new Set(ids).size).toBe(1);
       expect((await written(venueId)).reservations).toHaveLength(1);
+    });
+
+    it("never answers one hold's confirm with another's booking in the same session (#15179)", async () => {
+      const { venueId, tableIds } = await venue(2);
+      const [first] = await holdsFor(1, venueId, tableIds[0]!);
+      const [second] = await holdsFor(1, venueId, tableIds[1]!);
+      const sessionId = first!.sessionId;
+      const booked = await publicConfirm(first!);
+      // The second hold was let go before its confirm arrived.
+      const gone = { ...second!, sessionId, holdId: "hold-already-gone" };
+
+      expect(booked.success).toBe(true);
+      expect(await publicConfirm(first!)).toMatchObject({ success: true, replayed: true });
+      expect(await publicConfirm(gone)).toMatchObject({
+        success: false,
+        refusal: { kind: "hold_not_found" },
+      });
     });
 
     it("finds the booking by session in its own venue only", async () => {

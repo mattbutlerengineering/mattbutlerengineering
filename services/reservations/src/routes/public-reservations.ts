@@ -122,7 +122,7 @@ export const publicReservationRoutes: FastifyPluginAsync = async (fastify) => {
             venueId,
             holdId,
             sessionId,
-            replayBySession: true,
+            replayEarlierConfirm: true,
             depositRequired,
             voidDeposit: holdDepositVoider.voidDeposit,
             guestDetails: {

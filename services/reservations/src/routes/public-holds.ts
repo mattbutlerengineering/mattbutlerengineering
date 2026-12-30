@@ -512,7 +512,7 @@ export const publicHoldRoutes: FastifyPluginAsync = async (fastify) => {
             holdId,
             sessionId,
             venueId,
-            replayBySession: true,
+            replayEarlierConfirm: true,
             guestDetails: {
               ...(guestId ? { guestId } : {}),
               guestName,
