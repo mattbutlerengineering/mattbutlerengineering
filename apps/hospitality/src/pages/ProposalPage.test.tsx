@@ -109,6 +109,35 @@ describe("ProposalPage", () => {
     expect(canvas.textContent).toBe("T1,T2");
   });
 
+  it("shows where the venue is, with directions, before and after the client accepts (#15172)", async () => {
+    const venue = {
+      ...proposal.venue,
+      address: {
+        line1: "120 Dock Street",
+        city: "Brooklyn",
+        region: "NY",
+        postalCode: "11201",
+        country: "US",
+      },
+    };
+    for (const status of ["SENT", "ACCEPTED"]) {
+      mockFetch.mockResolvedValue(json(200, { data: { ...proposal, venue, status } }));
+      const { unmount } = renderPage();
+      expect(await screen.findByText(/120 Dock Street, Brooklyn/)).toBeInTheDocument();
+      expect(
+        screen.getByRole("link", { name: /directions to The Oak Table/i }).getAttribute("href")
+      ).toContain("120+Dock+Street");
+      unmount();
+    }
+  });
+
+  it("offers no directions when the venue has saved no address (#15172)", async () => {
+    mockFetch.mockResolvedValue(json(200, { data: proposal }));
+    renderPage();
+    expect(await screen.findByTestId("proposal-card")).toHaveTextContent("The Oak Table");
+    expect(screen.queryByRole("link", { name: /directions/i })).not.toBeInTheDocument();
+  });
+
   it("accepts with a POST to the accept route and reloads the proposal", async () => {
     mockFetch
       .mockResolvedValueOnce(json(200, { data: proposal }))

@@ -939,7 +939,18 @@ describe("ReservationsClient invites", () => {
 
   it("GETs /public/v1/proposals/:token with the URL-encoded token and unwraps data", async () => {
     const proposal = {
-      venue: { name: "The Oak Table", slug: "the-oak-table", currencyCode: "USD" },
+      venue: {
+        name: "The Oak Table",
+        slug: "the-oak-table",
+        currencyCode: "USD",
+        address: {
+          line1: "120 Dock Street",
+          city: "Brooklyn",
+          region: "NY",
+          postalCode: "11201",
+          country: "US",
+        },
+      },
       date: "2027-01-15",
       status: "SENT",
       seatCount: 16,

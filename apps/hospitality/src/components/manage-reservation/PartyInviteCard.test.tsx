@@ -92,6 +92,25 @@ describe("PartyInviteCard", () => {
     expect(alert.textContent).toContain("Invitation link not created");
   });
 
+  it.each([
+    [
+      "sharing",
+      () => setShare(vi.fn().mockRejectedValue(new DOMException("not allowed", "NotAllowedError"))),
+    ],
+    [
+      "copying",
+      () => setClipboard(vi.fn().mockRejectedValue(new DOMException("denied", "NotAllowedError"))),
+    ],
+  ])("hands the link over when the browser refuses %s it (#15166)", async (_, refuse) => {
+    refuse();
+    render(<PartyInviteCard token="tok-abc" />);
+    fireEvent.click(shareButton());
+
+    const link = await screen.findByRole("textbox", { name: "Invitation link" });
+    expect(link).toHaveValue(inviteUrl("venue_1.secret"));
+    expect(screen.queryByText("Invitation link not created")).not.toBeInTheDocument();
+  });
+
   it("shows the live RSVP count once the party has been invited", async () => {
     getManagedInviteSummary.mockResolvedValue({
       invited: true,

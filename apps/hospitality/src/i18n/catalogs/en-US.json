@@ -2610,6 +2610,9 @@
     "copied": "Link copied",
     "failedTitle": "Invitation link not created",
     "failed": "We couldn't create your invitation link. Please try again.",
+    "blockedTitle": "Your invitation link is ready",
+    "blocked": "This browser wouldn't share it for you. Copy the link below and send it to your guests.",
+    "linkLabel": "Invitation link",
     "summary": "{{confirmed}} of {{total}} confirmed"
   },
   "groupRecognition": {

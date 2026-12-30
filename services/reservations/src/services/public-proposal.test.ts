@@ -213,6 +213,38 @@ describe("getProposalPublicView", () => {
     expect(result.view.endTime).toBeNull();
   });
 
+  it("returns the venue's public address and no other profile or settings data (#15172)", async () => {
+    const address = {
+      line1: "120 Dock Street",
+      city: "Brooklyn",
+      region: "NY",
+      postalCode: "11201",
+      country: "US",
+    };
+    tx.eventProposal.findFirst.mockResolvedValue(
+      proposal({
+        venue: {
+          name: "The Oak Table",
+          slug: "the-oak-table",
+          currencyCode: "USD",
+          settings: {
+            profile: { address, ownerCell: "+15550100" },
+            tonightNote: "Side door is open",
+          },
+        },
+      })
+    );
+    const result = await getProposalPublicView(TOKEN, NOW);
+    expect(result.kind).toBe("ok");
+    if (result.kind !== "ok") return;
+    expect(result.view.venue).toEqual({
+      name: "The Oak Table",
+      slug: "the-oak-table",
+      currencyCode: "USD",
+      address,
+    });
+  });
+
   it("projects a valid venue theme and strips undeclared keys (#12872)", async () => {
     const validTheme = { accent: "#7a1f3d", accentHover: "#8c2a4a", source: "manual" };
     tx.eventProposal.findFirst.mockResolvedValue(

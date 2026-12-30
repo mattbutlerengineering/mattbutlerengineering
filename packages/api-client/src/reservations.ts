@@ -200,20 +200,20 @@ export interface InviteData {
   status: string;
 }
 
+const managedVenueAddressSchema: z.ZodSchema<ManagedVenueAddress> = z.object({
+  line1: z.string(),
+  line2: z.string().optional(),
+  city: z.string(),
+  region: z.string(),
+  postalCode: z.string(),
+  country: z.string(),
+});
+
 const inviteDataSchema: z.ZodSchema<InviteData> = z.object({
   venue: z.object({
     name: z.string(),
     slug: z.string(),
-    address: z
-      .object({
-        line1: z.string(),
-        line2: z.string().optional(),
-        city: z.string(),
-        region: z.string(),
-        postalCode: z.string(),
-        country: z.string(),
-      })
-      .optional(),
+    address: managedVenueAddressSchema.optional(),
   }),
   date: z.string(),
   time: z.string(),
@@ -225,7 +225,14 @@ const inviteDataSchema: z.ZodSchema<InviteData> = z.object({
 
 /** Guest-safe Big Table proposal view (#11813). No requester identity, notes or ids. */
 export interface ProposalData {
-  venue: { name: string; slug: string; currencyCode: string; theme?: VenueTheme };
+  venue: {
+    name: string;
+    slug: string;
+    currencyCode: string;
+    /** Present once the venue has saved it. */
+    address?: ManagedVenueAddress;
+    theme?: VenueTheme;
+  };
   /** Requested event date, YYYY-MM-DD. */
   date: string;
   /** Venue-local start time, HH:MM, when set. */
@@ -253,6 +260,7 @@ const proposalDataSchema: z.ZodSchema<ProposalData> = z.object({
     name: z.string(),
     slug: z.string(),
     currencyCode: z.string(),
+    address: managedVenueAddressSchema.optional(),
     theme: VenueThemeSchema.optional(),
   }),
   date: z.string(),
