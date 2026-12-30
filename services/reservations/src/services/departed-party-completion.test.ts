@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { JOB_TYPES } from "../jobs/index.js";
 import { createDepartedPartyCompletion } from "./departed-party-completion.js";
-import { partyJustLeft } from "./party-just-left.js";
+import { partyHasLeft } from "./party-has-left.js";
 
 interface FakeBooking {
   id: string;
@@ -22,6 +22,11 @@ interface FakeEvent {
 
 const NOW = new Date("2026-03-01T20:00:00.000Z");
 const at = (minutesAgo: number) => new Date(NOW.getTime() - minutesAgo * 60_000);
+
+const byCreatedAt = (orderBy?: { createdAt: "asc" | "desc" }) => (a: FakeEvent, b: FakeEvent) =>
+  orderBy
+    ? (a.createdAt.getTime() - b.createdAt.getTime()) * (orderBy.createdAt === "asc" ? 1 : -1)
+    : 0;
 
 const db = vi.hoisted(() => ({
   statuses: {} as Record<string, string>,
@@ -44,6 +49,7 @@ vi.mock("./in-venue-transaction.js", () => ({
       tableEvent: {
         findMany: async ({
           where,
+          orderBy,
         }: {
           where: {
             tableId?: { in: string[] };
@@ -51,16 +57,20 @@ vi.mock("./in-venue-transaction.js", () => ({
             toStatus: string;
             createdAt?: { gt: Date };
           };
+          orderBy?: { createdAt: "asc" | "desc" };
         }) =>
-          (db.events as FakeEvent[]).filter(
-            (e) =>
-              e.toStatus === where.toStatus &&
-              (!where.tableId || where.tableId.in.includes(e.tableId)) &&
-              (!where.reservationId || e.reservationId === where.reservationId) &&
-              (!where.createdAt || e.createdAt > where.createdAt.gt)
-          ),
+          (db.events as FakeEvent[])
+            .filter(
+              (e) =>
+                e.toStatus === where.toStatus &&
+                (!where.tableId || where.tableId.in.includes(e.tableId)) &&
+                (!where.reservationId || e.reservationId === where.reservationId) &&
+                (!where.createdAt || e.createdAt > where.createdAt.gt)
+            )
+            .sort(byCreatedAt(orderBy)),
         findFirst: async ({
           where,
+          orderBy,
         }: {
           where: {
             tableId?: string;
@@ -68,6 +78,7 @@ vi.mock("./in-venue-transaction.js", () => ({
             reservationId?: string;
             createdAt?: { gt: Date };
           };
+          orderBy?: { createdAt: "asc" | "desc" };
         }) =>
           (db.events as FakeEvent[])
             .filter(
@@ -77,7 +88,7 @@ vi.mock("./in-venue-transaction.js", () => ({
                 (!where.reservationId || e.reservationId === where.reservationId) &&
                 (!where.createdAt || e.createdAt > where.createdAt.gt)
             )
-            .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())[0] ?? null,
+            .sort(byCreatedAt(orderBy))[0] ?? null,
       },
       reservation: {
         findFirst: async ({ where }: { where: { id: string; status: string } }) => {
@@ -341,16 +352,36 @@ describe("departed party completion", () => {
   });
 });
 
-describe("partyJustLeft (#14683)", () => {
+describe("partyHasLeft (#14683, #15077)", () => {
   const cleared = (minutesAgo: number): FakeEvent => ({
     ...sat("t1", null, minutesAgo),
     toStatus: "DIRTY",
   });
-  const ask = () => partyJustLeft({ id: "res-1", venueId: "venue-1" }, NOW);
+  const minutesFromNow = (minutes: number) => new Date(NOW.getTime() + minutes * 60_000);
+  const ask = (startTime = minutesFromNow(-90)) =>
+    partyHasLeft({ id: "res-1", venueId: "venue-1", startTime: startTime.toISOString() });
 
   it("is true just after its table was cleared", async () => {
     db.events.push(cleared(2));
     expect(await ask()).toBe(true);
+  });
+
+  // An edit inside the undo window leaves the booking CONFIRMED for good.
+  it("is still true long after the clear, whatever table the booking now has", async () => {
+    db.events.push(cleared(60));
+    expect(await ask()).toBe(true);
+    expect(await ask(minutesFromNow(-60 + 90))).toBe(true);
+  });
+
+  it("is false once the booking is moved to a later visit", async () => {
+    db.events.push(cleared(60));
+    expect(await ask(minutesFromNow(-60 + 91))).toBe(false);
+  });
+
+  it("ignores a later party's clear of the same table", async () => {
+    // Seated by mistake a day early, then cleared; the clear just now ended another party's meal.
+    db.events = [sat("t1", "res-1", 1500), cleared(1495), sat("t1", "res-2", 90), cleared(2)];
+    expect(await ask(minutesFromNow(-60))).toBe(false);
   });
 
   it("is true when any of its joined tables was just cleared", async () => {
@@ -369,7 +400,6 @@ describe("partyJustLeft (#14683)", () => {
     ["it still sits there", () => undefined],
     ["it never sat down", () => (db.events = [cleared(2)])],
     ["the clear was before it sat down", () => db.events.push(cleared(85))],
-    ["it left longer ago", () => db.events.push(cleared(6))],
     ["it was put back", () => db.events.push(cleared(2), sat("t1", "res-1", 1))],
   ])("is false when %s", async (_case, arrange) => {
     arrange();
