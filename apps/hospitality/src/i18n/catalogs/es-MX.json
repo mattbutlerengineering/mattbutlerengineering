@@ -3228,9 +3228,6 @@
       "pendingApproval_many": "{{count}} aprobaciones pendientes",
       "pendingApproval_other": "{{count}} aprobaciones pendientes",
       "open": "Panel de chat",
-      "openPending_one": "Panel de chat ({{count}} aprobación pendiente)",
-      "openPending_many": "Panel de chat ({{count}} aprobaciones pendientes)",
-      "openPending_other": "Panel de chat ({{count}} aprobaciones pendientes)",
       "error": "El agente necesita atención",
       "unread": "Nueva respuesta del chat"
     }
