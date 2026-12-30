@@ -5,6 +5,7 @@ import { deriveReturnTo } from "./return-to.js";
 import type { SignInOptions } from "./return-to.js";
 import { isSilentAuthError } from "./auth-error.js";
 import { rememberPreAuthHistoryLength } from "./auth-history.js";
+import { markSignedOut, wasSignedOut } from "./signed-out.js";
 import { useSessionLifecycle } from "./session-lifecycle-context.js";
 
 /** The navigator react-oidc-context currently has in flight, if any. */
@@ -74,16 +75,22 @@ export function useAuth() {
      * app-relative path, defaulting to the current location relative to the
      * app base path) through the OIDC `state` so the destination survives the
      * round-trip. Consumers receive it back via the provider's
-     * `onSigninCallback(returnTo)`.
+     * `onSigninCallback(returnTo)`. Asks for credentials when someone signed out here last.
      */
     signIn: (options?: SignInOptions) => {
       rememberPreAuthHistoryLength();
       const returnTo =
         options?.returnTo ?? deriveReturnTo(window.location, auth.settings.redirect_uri);
-      return auth.signinRedirect({ state: { returnTo } });
+      return auth.signinRedirect({
+        state: { returnTo },
+        ...(wasSignedOut() ? { prompt: "login" } : {}),
+      });
     },
     /** Sign out - redirects to OIDC provider */
-    signOut: () => auth.signoutRedirect(),
+    signOut: () => {
+      markSignedOut();
+      return auth.signoutRedirect();
+    },
     /** Sign in silently (refresh token) */
     signInSilent,
     /** Interactive sign-in / sign-out error, if any — never a background refresh failure */

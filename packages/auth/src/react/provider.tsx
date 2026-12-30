@@ -6,6 +6,7 @@ import { useEffect, type ReactNode } from "react";
 import type { OIDCConfig } from "../types/index.js";
 import { extractReturnTo } from "./return-to.js";
 import { rememberSigninReturnTo } from "./signin-return-to.js";
+import { clearSignedOut } from "./signed-out.js";
 import { installAuthBackReload, installAuthBackSkip } from "./auth-history.js";
 import { SessionLifecycleProvider } from "./session-lifecycle.js";
 
@@ -52,6 +53,7 @@ export function AuthProvider({ config, children, onSigninCallback }: AuthProvide
       // The consent page is still behind this entry. Arm a Back skip when
       // sign-in recorded how long history was before the redirect.
       installAuthBackSkip();
+      clearSignedOut();
       const returnTo = user ? extractReturnTo(user.state) : undefined;
       rememberSigninReturnTo(returnTo);
       onSigninCallback?.(returnTo);

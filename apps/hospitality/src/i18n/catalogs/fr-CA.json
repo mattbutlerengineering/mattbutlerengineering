@@ -686,6 +686,7 @@
     "resizeChat": "Redimensionner le clavardage",
     "openSidebar": "Ouvrir la barre latérale",
     "closeSidebar": "Fermer la barre latérale",
+    "signedInAs": "Session de {{name}}",
     "search": "Rechercher",
     "ctrlKey": "Ctrl"
   },
