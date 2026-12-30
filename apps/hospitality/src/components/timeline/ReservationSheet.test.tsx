@@ -423,6 +423,13 @@ describe("ReservationSheet", () => {
       expect(screen.queryByText("Hates drafts")).not.toBeInTheDocument();
     });
 
+    it("says why staff booked past a limit (#15072)", () => {
+      renderSheet({ reservation: makeReservation({ overrideReason: "Regular" }) });
+      expect(screen.getByRole("group", { name: "Booked past a limit" })).toHaveTextContent(
+        "Regular"
+      );
+    });
+
     it("says why a cancelled booking was cancelled (#15028)", () => {
       renderSheet({
         reservation: makeReservation({

@@ -663,7 +663,7 @@ function LiveTimelinePage() {
         bottomInset={
           viewport === "tablet" && selectedReservation
             ? SHEET_BLOCK_SIZE[
-                reservationSheetSize(selectedReservation, sheetExpanded, selectedGuest?.notes)
+                reservationSheetSize(selectedReservation, sheetExpanded, selectedGuest)
               ]
             : undefined
         }

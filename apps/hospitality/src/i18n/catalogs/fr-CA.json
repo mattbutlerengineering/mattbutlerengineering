@@ -1305,6 +1305,7 @@
       "noShow": "Marquer comme absent",
       "occupied": "{{table}} est toujours occupée — libérez-la ou déplacez le groupe.",
       "cancellation": "Annulation",
+      "override": "Réservation hors limites",
       "venueClosed": "Établissement fermé",
       "preferredSection": "Section préférée"
     },

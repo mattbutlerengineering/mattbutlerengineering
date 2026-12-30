@@ -9,8 +9,8 @@ describe("LatestStaffNote (#15063)", () => {
     render(
       <LatestStaffNote
         notes={[
-          note("Offer an arm on the patio step", "2026-11-03T18:00:00.000Z"),
           note("Prefers Sam's section", "2025-02-01T18:00:00.000Z"),
+          note("Offer an arm on the patio step", "2026-11-03T18:00:00.000Z"),
         ]}
       />
     );

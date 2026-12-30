@@ -1305,6 +1305,7 @@
       "noShow": "Marcar inasistencia",
       "occupied": "{{table}} sigue ocupada: libérala o cambia de mesa al grupo.",
       "cancellation": "Cancelación",
+      "override": "Reservación fuera de los límites",
       "venueClosed": "Local cerrado",
       "preferredSection": "Sección preferida"
     },

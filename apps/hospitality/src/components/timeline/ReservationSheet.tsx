@@ -29,6 +29,7 @@ import { canSeat } from "../../utils/seating.js";
 import { StaffDepositSection } from "./StaffDepositSection.js";
 import { BookingWishes } from "./BookingWishes.js";
 import { CancellationDetails } from "./CancellationDetails.js";
+import { OverrideDetails } from "./OverrideDetails.js";
 import { SpecialRequestsTicket } from "./SpecialRequestsTicket.js";
 import { TimeUpgradeHistorySection } from "./TimeUpgradeHistorySection.js";
 import { reservationSheetSize } from "./sheet-size.js";
@@ -115,7 +116,7 @@ export function ReservationSheet({
       open={open}
       onClose={onClose}
       side="bottom"
-      size={reservationSheetSize(reservation, expanded, guest?.notes)}
+      size={reservationSheetSize(reservation, expanded, guest)}
       title={reservation.guestName || t("timeline.guest")}
     >
       <Stack gap="md">
@@ -195,6 +196,8 @@ export function ReservationSheet({
         {!expanded && <LatestStaffNote notes={guest?.staffNotes} />}
 
         <CancellationDetails reservation={reservation} />
+
+        <OverrideDetails reason={reservation.overrideReason} />
 
         <BookingWishes reservation={reservation} />
 

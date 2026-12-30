@@ -123,6 +123,11 @@ const seatButton = () => screen.queryByRole("button", { name: "Seat Guest" });
 /* ── Tests ──────────────────────────────────────────── */
 
 describe("ReservationDetails", () => {
+  it("says why staff booked past a limit (#15072)", () => {
+    renderDetails({ reservation: makeReservation({ overrideReason: "Regular" }) });
+    expect(screen.getByRole("group", { name: "Booked past a limit" })).toHaveTextContent("Regular");
+  });
+
   it("says why a cancelled booking was cancelled (#15028)", () => {
     renderDetails({
       reservation: makeReservation({

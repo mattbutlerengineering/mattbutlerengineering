@@ -1265,6 +1265,7 @@
       "partySize": "Party Size",
       "table": "Table",
       "cancellation": "Cancellation",
+      "override": "Booked past a limit",
       "venueClosed": "Venue closed",
       "preferredSection": "Preferred Section",
       "status": "Status",
