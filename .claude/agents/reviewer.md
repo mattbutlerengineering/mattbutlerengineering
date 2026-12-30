@@ -64,7 +64,8 @@ The worker wrote the acceptance criteria's tests from its own understanding, so 
    - **Narrow and translated UI:** a 375px column, fr-CA strings, keyboard-only use, a screen-reader name.
 2. Now read the diff and its tests. For each edge case on your list, find the test that exercises it, or the code path that handles it.
 3. An edge case that is neither tested nor handled, and for which you can name a concrete failing input, is an `incomplete` issue. It caps the score at 6. An edge case the code handles correctly but no test exercises is a minor defect (max 8). A class that does not apply to the task is skipped, not reported.
-4. Put your list in `assessment`, one line per edge case with where it is covered, so the next reader can see what you checked.
+4. Judge the committed tests against `.claude/rules/test-decisions.md`. A new test with no contract, invariant, regression or journey reason is a minor defect (max 8). An expected value copied from the code's output that contradicts the issue is `test_failure` (max 6).
+5. Put your list in `assessment`, one line per edge case with where it is covered, so the next reader can see what you checked.
 
 ## Issue categories
 

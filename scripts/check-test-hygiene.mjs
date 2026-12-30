@@ -1,13 +1,15 @@
 #!/usr/bin/env node
 
 /**
- * Architecture fitness test: test files and test configs follow three hygiene
+ * Architecture fitness test: test files and test configs follow four hygiene
  * rules. Decision: docs/adr/ADR-061-coverage-floors-only-rise.md (Enforcement).
  *
  * Rules (the identifier in parentheses is what the allowlist records):
  *   - only: no committed `.only(` in `**\/*.test.{ts,tsx,mjs}`.
  *   - skip-without-issue: every `.skip(` / `.todo(` carries an `#<issue>`
  *     reference on the same or the previous line.
+ *   - prose-only (ADR-085): no test that only reads `.md` files, importing no
+ *     code and starting no process.
  *   - retries: `retries` / `retry` in each `playwright.config.*` and
  *     `vitest*.config.*` is literally `0` (or absent).
  *
@@ -38,6 +40,25 @@ function insideString(prefix) {
   return ['"', "'", "`"].some((quote) => prefix.split(quote).length % 2 === 0);
 }
 
+const READS_FILE = /\breadFile(?:Sync)?\(/;
+const MARKDOWN_LITERAL = /["'`][^"'`\n]*\.md["'`]/;
+const IMPORT_SPECIFIER = /\bfrom\s+["']([^"']+)["']|^\s*import\s+["']([^"']+)["']/gm;
+const DYNAMIC_IMPORT = /\bimport\(/;
+const CODE_PACKAGE = /^(?:@\/|@mbe\/|@mattbutlerengineering\/|(?:node:)?child_process$)/;
+
+/** A sibling inside `__tests__` is a helper; any other relative import is code under test. */
+function isCodeImport(file, specifier) {
+  if (CODE_PACKAGE.test(specifier)) return true;
+  if (specifier.startsWith("../")) return true;
+  return specifier.startsWith("./") && !file.includes("__tests__/");
+}
+
+function isProseOnly(file, text) {
+  if (!READS_FILE.test(text) || !MARKDOWN_LITERAL.test(text)) return false;
+  if (DYNAMIC_IMPORT.test(text)) return false;
+  return ![...text.matchAll(IMPORT_SPECIFIER)].some((m) => isCodeImport(file, m[1] ?? m[2]));
+}
+
 /** Pure scan of one test file's text — returns findings, never logs or exits. */
 export function scanTestFile(file, text) {
   const lines = text.split("\n");
@@ -58,6 +79,13 @@ export function scanTestFile(file, text) {
       }
     }
   });
+  if (isProseOnly(file, text)) {
+    findings.push({
+      rule: "prose-only",
+      file,
+      message: "only reads markdown and runs no code (.claude/rules/test-decisions.md)",
+    });
+  }
   return findings;
 }
 

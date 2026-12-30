@@ -49,6 +49,53 @@ describe("scanTestFile", () => {
   });
 });
 
+// Built with a placeholder so this file does not itself read as a prose test.
+const readsDoc = (extra = "") =>
+  `import { readFileSync } from "node:fs";\n${extra}const doc = readFileSync("docs/guide.MD", "utf-8");\n`.replace(
+    ".MD",
+    ".md"
+  );
+
+describe("prose-only rule (ADR-085)", () => {
+  it("flags a test that reads a markdown file and runs no code", () => {
+    expect(rules(scanTestFile("scripts/__tests__/a.test.mjs", readsDoc()))).toEqual(["prose-only"]);
+  });
+
+  it("allows a test that imports code outside __tests__", () => {
+    const text = readsDoc(`import { parse } from "../parse.mjs";\n`);
+    expect(scanTestFile("scripts/__tests__/a.test.mjs", text)).toEqual([]);
+  });
+
+  it("allows a workspace or alias import", () => {
+    for (const spec of ["@mbe/types", "@/data/x", "@mattbutlerengineering/rialto"]) {
+      const text = readsDoc(`import { x } from "${spec}";\n`);
+      expect(scanTestFile("scripts/__tests__/a.test.mjs", text)).toEqual([]);
+    }
+  });
+
+  it("allows a sibling import outside __tests__", () => {
+    const text = readsDoc(`import { x } from "./x";\n`);
+    expect(scanTestFile("apps/a/src/x.test.ts", text)).toEqual([]);
+  });
+
+  it("still flags a test whose only relative import is a helper inside __tests__", () => {
+    const text = readsDoc(`import { x } from "./helpers.mjs";\n`);
+    expect(rules(scanTestFile("scripts/__tests__/a.test.mjs", text))).toEqual(["prose-only"]);
+  });
+
+  it("allows a test that starts a process or imports dynamically", () => {
+    const spawns = readsDoc(`import { execFileSync } from "node:child_process";\n`);
+    const dynamic = `${readsDoc()}await import(join(root, "x.mjs"));\n`;
+    expect(scanTestFile("scripts/__tests__/a.test.mjs", spawns)).toEqual([]);
+    expect(scanTestFile("scripts/__tests__/a.test.mjs", dynamic)).toEqual([]);
+  });
+
+  it("ignores a markdown path that is never read", () => {
+    const text = `expect(isDoc("docs/guide.MD")).toBe(true);\n`.replace(".MD", ".md");
+    expect(scanTestFile("scripts/__tests__/a.test.mjs", text)).toEqual([]);
+  });
+});
+
 describe("scanConfig", () => {
   it("passes retries: 0 and a config with no retries", () => {
     expect(scanConfig("playwright.config.ts", "export default { retries: 0 };\n")).toEqual([]);

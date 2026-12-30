@@ -1,4 +1,33 @@
 {
   "_comment": "Ratchet allowlist for scripts/check-test-hygiene.mjs (ADR-061). rule -> file -> count. Entries only shrink: fix the hit, lower or delete the entry.",
-  "retries": {}
+  "prose-only": {
+    "apps/hospitality/src/known-gaps-drift.test.ts": 1,
+    "apps/hospitality/src/no-decorative-gradient.test.ts": 1,
+    "packages/agent-core/src/__tests__/agent-references.test.ts": 1,
+    "packages/agent-core/src/__tests__/reviewer-read-only-clause.test.ts": 1,
+    "packages/rialto/scripts/component-guidance.test.ts": 1,
+    "packages/rialto/scripts/patterns-structure.test.ts": 1,
+    "scripts/__tests__/ai-attribution-comments.test.mjs": 1,
+    "scripts/__tests__/chat-path-deploy-probe-workflow.test.mjs": 1,
+    "scripts/__tests__/chat-probe-workflow.test.mjs": 1,
+    "scripts/__tests__/datastore-image-parity.test.mjs": 1,
+    "scripts/__tests__/docs-script-refs.test.mjs": 1,
+    "scripts/__tests__/ideate-partial-batch.test.mjs": 1,
+    "scripts/__tests__/implement-queue-prompt-scope.test.mjs": 1,
+    "scripts/__tests__/implement-queue-worker-contract.test.mjs": 1,
+    "scripts/__tests__/mbe-dev-speed-routine-prompt.test.mjs": 1,
+    "scripts/__tests__/mbe-weekly-improve-eval-streaks.test.mjs": 1,
+    "scripts/__tests__/merge-guard-call-sites.test.mjs": 1,
+    "scripts/__tests__/no-hand-rolled-ci-rollup.test.mjs": 1,
+    "scripts/__tests__/no-literal-body-at-file.test.mjs": 1,
+    "scripts/__tests__/pnpm-12-config.test.mjs": 1,
+    "scripts/__tests__/pr-batching.test.mjs": 1,
+    "scripts/__tests__/precheck-skill-doc-build-dedup.test.mjs": 1,
+    "scripts/__tests__/routine-eval-adapter.test.mjs": 1,
+    "scripts/__tests__/routine-merge-allow-rule.test.mjs": 1,
+    "scripts/__tests__/routine-prompts-neutral.test.mjs": 1,
+    "scripts/__tests__/routines-rest-only.test.mjs": 1,
+    "scripts/__tests__/scheduled-tasks-doc.test.mjs": 1,
+    "scripts/__tests__/turbo-task-inputs-md-snapshot.test.mjs": 1
+  }
 }
