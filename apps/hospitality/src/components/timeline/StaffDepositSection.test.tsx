@@ -407,8 +407,25 @@ describe("StaffDepositSection", () => {
       if (confirm) fireEvent.click(screen.getByText(confirm));
       await screen.findByText(ERROR_COPY.serverError.detail);
 
-      showDeposit({ ...owed, refundOwedCents: null });
+      showDeposit({
+        ...owed,
+        refundOwedCents: null,
+        refundSettledCents: confirm ? owed.refundOwedCents : null,
+      });
       expect(screen.queryByText(ERROR_COPY.serverError.detail)).toBeNull();
+    });
+
+    it("keeps a failed 'Paid another way' until the booking shows it (#15183)", async () => {
+      mockFetch
+        .mockResolvedValueOnce(jsonResponse({ data: { ...mockDeposit, status: "applied" } }))
+        .mockResolvedValue(jsonResponse({ title: "Server", status: 500 }, 500));
+      const { showDeposit } = renderSection({ existingDeposit: owed });
+      fireEvent.click(screen.getByText("Paid another way"));
+      fireEvent.click(screen.getByText("Mark as paid"));
+      await screen.findByText(ERROR_COPY.serverError.detail);
+
+      showDeposit({ ...owed, refundOwedCents: null });
+      expect(screen.getByText(ERROR_COPY.serverError.detail)).toBeDefined();
     });
 
     it("says why when it could not be sent", async () => {

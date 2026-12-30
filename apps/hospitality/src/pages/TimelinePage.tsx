@@ -281,7 +281,11 @@ function LiveTimelinePage() {
     heldDeposit && (heldDeposit.status === "held" || heldDeposit.status === "applied")
       ? heldDeposit.amountCents
       : null;
-  const { quote: policyQuote } = useCancellationQuote({
+  const {
+    quote: policyQuote,
+    isLoading: policyLoading,
+    isUnknown: policyUnknown,
+  } = useCancellationQuote({
     slug: selectedVenue?.slug,
     reservationTime: selectedReservation ? new Date(selectedReservation.startTime) : undefined,
     partySize: selectedReservation?.partySize,
@@ -290,8 +294,8 @@ function LiveTimelinePage() {
     depositAmountCents: heldDepositCents ?? undefined,
   });
   // The refund is of the deposit this booking holds: no deposit, no money wording (#15003).
-  const cancellationQuote =
-    isEventTable || depositLoading || heldDepositCents === null ? null : policyQuote;
+  const hasFee = !isEventTable && !depositLoading && heldDepositCents !== null;
+  const cancellationQuote = hasFee ? policyQuote : null;
   const eventDepositLabel =
     isEventTable && heldDepositCents !== null ? fmt.formatMoney(heldDepositCents) : null;
 
@@ -923,8 +927,8 @@ function LiveTimelinePage() {
           onConfirm={handleCancel}
           onClose={() => dismissConfirmDialog(setShowCancelDialog, selectedReservation)}
           quote={cancellationQuote}
-          isFeeUnknown={!heldDeposit && !!depositError}
-          isFeeLoading={depositLoading}
+          isFeeUnknown={hasFee ? policyUnknown && !policyLoading : !heldDeposit && !!depositError}
+          isFeeLoading={depositLoading || (hasFee && policyLoading)}
           isEventTable={isEventTable}
           eventDepositLabel={eventDepositLabel}
         />

@@ -194,7 +194,8 @@ export function StaffDepositSection({
             {retryError.detail}
           </Alert>
         )}
-        {settleError && isStillTrue(settleError) && (
+        {/* Nothing owed can also mean Stripe sent it: only "paid another way" shows this was saved. */}
+        {settleError && (settledCents === 0 || isStillTrue(settleError)) && (
           <Alert variant="error" title={t("alertTitle.saveFailed")}>
             {settleError.detail}
           </Alert>

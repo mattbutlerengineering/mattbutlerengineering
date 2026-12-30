@@ -373,12 +373,12 @@ describe("CancelReservationDialog", () => {
 
     it("tells staff when the deposit could not be checked (#15170)", () => {
       render(<CancelReservationDialog {...defaultProps} isFeeUnknown />);
-      expect(screen.getByText(/couldn't check this booking's deposit/)).toBeInTheDocument();
+      expect(screen.getByText(/couldn't check the deposit terms/)).toBeInTheDocument();
     });
 
     it("adds no second deposit line for one table of an event (#15170)", () => {
       render(<CancelReservationDialog {...defaultProps} isEventTable isFeeUnknown />);
-      expect(screen.queryByText(/couldn't check this booking's deposit/)).toBeNull();
+      expect(screen.queryByText(/couldn't check the deposit terms/)).toBeNull();
     });
 
     it("waits for the deposit before it lets staff cancel (#15170)", () => {
