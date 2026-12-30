@@ -211,7 +211,7 @@ test("resized staff chat drawer and resize handle", async ({ mockedPage: page, u
   await page.setViewportSize({ width: 1280, height: 720 });
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("timeline");
-  await page.getByRole("button", { name: "Chat", exact: true }).click();
+  await page.getByRole("button", { name: "Chat panel", exact: true }).click();
   const drawer = page.getByRole("complementary", { name: "Chat" });
   await drawer.getByRole("separator", { name: "Resize chat" }).press("End");
   await expect(drawer).toHaveCSS("width", "720px");

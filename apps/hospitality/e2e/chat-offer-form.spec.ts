@@ -41,7 +41,7 @@ async function offerForm(page: Page, form: unknown, label: string, destination: 
 async function askInDockedChat(page: Page, route: string, text: string) {
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto(route);
-  await page.getByRole("button", { name: "Chat", exact: true }).click();
+  await page.getByRole("button", { name: "Chat panel", exact: true }).click();
   const input = page.getByRole("complementary", { name: "Chat" }).getByRole("textbox", {
     name: "Chat input",
   });

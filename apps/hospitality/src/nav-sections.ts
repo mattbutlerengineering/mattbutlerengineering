@@ -112,7 +112,13 @@ function buildSetupSections(
   };
 
   const account = buildAccount(t);
-  return isAdmin ? [setupSection, account, buildAdmin(t)] : [setupSection, account];
+  const chat: NavSection = { items: [chatItem(t)] };
+  return isAdmin ? [setupSection, chat, account, buildAdmin(t)] : [setupSection, chat, account];
+}
+
+/** The chat page. It helps with every section, so it sits with Home rather than in one of them. */
+function chatItem(t: TFunction): NavItem {
+  return { id: "chat", label: t("nav.items.chat"), action: { type: "route", path: "/chat" } };
 }
 
 /* ── Operational nav sections ───────────────── */
@@ -144,7 +150,7 @@ function buildOperationalSections(
   });
 
   const HOME: NavSection = {
-    items: [route("home", t("nav.items.dashboard"), "/dashboard")],
+    items: [route("home", t("nav.items.dashboard"), "/dashboard"), chatItem(t)],
   };
 
   const TONIGHT: NavSection = {

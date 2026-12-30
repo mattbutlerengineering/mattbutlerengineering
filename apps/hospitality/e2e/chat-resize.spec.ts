@@ -6,7 +6,7 @@ async function openChat(page: Page) {
   const drawer = page
     .getByRole("complementary", { name: "Chat" })
     .or(page.getByRole("dialog", { name: "Chat" }));
-  const chatButton = page.getByRole("button", { name: "Chat", exact: true });
+  const chatButton = page.getByRole("button", { name: "Chat panel", exact: true });
   await expect(chatButton).toBeVisible();
   // #13633 persists chatOpen across reloads; only click to open when collapsed.
   if (!(await drawer.isVisible())) {

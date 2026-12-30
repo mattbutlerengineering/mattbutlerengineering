@@ -38,21 +38,18 @@
   min-height: 0;
 }
 
-/* ── Mobile chat trigger (hidden on desktop) ── */
+/* ── Chat panel toggle ──────────────────────── */
 
-.mobileChatTrigger {
+.chatToggle {
   position: relative;
-  display: none;
+  display: inline-flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  width: 2.75rem;
-  height: 2.75rem;
-  min-width: 44px;
-  min-height: 44px;
+  min-block-size: 2.25rem;
   margin-block: calc(-1 * var(--rialto-space-xs));
   margin-inline-start: var(--rialto-space-xs);
-  padding: 0;
+  padding-inline: var(--rialto-space-sm);
   border: none;
   border-radius: var(--rialto-radius-default);
   background: transparent;
@@ -63,27 +60,40 @@
     background-color var(--rialto-duration-standard) ease;
 }
 
-.mobileChatTrigger:hover {
+.chatToggle:hover {
   color: var(--rialto-text-primary);
   background: var(--rialto-surface-elevated);
 }
 
-.mobileChatTrigger:focus-visible {
+.chatToggle:focus-visible {
   outline: none;
   box-shadow: var(--rialto-shadow-focus);
 }
 
-.mobileChatLed {
-  position: absolute;
-  inset-block-start: 6px;
-  inset-inline-end: 6px;
+.chatToggle[aria-expanded="true"] {
+  color: var(--rialto-text-primary);
+  background: var(--rialto-surface-recessed);
+}
+
+/* Button wraps its children in one span, so the row needs its own flex box. */
+.chatToggleContent {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--rialto-space-xs);
+}
+
+.chatToggle .chatToggleContent,
+.chatToggle .chatToggleLabel {
+  color: inherit;
+  font-size: inherit;
+}
+
+.chatToggleLed {
+  display: inline-flex;
   pointer-events: none;
 }
 
-.mobileChatBadge {
-  position: absolute;
-  inset-block-start: 4px;
-  inset-inline-end: 4px;
+.chatToggleBadge {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -219,9 +229,31 @@
 /* ── Responsive: mobile layout ──────────────── */
 
 @media (max-width: 767px) {
-  .mobileChatTrigger,
   .mobileSidebarToggle {
     display: flex;
+  }
+
+  .chatToggle {
+    inline-size: 2.75rem;
+    block-size: 2.75rem;
+    padding: 0;
+  }
+
+  .chatToggleLabel {
+    display: none;
+  }
+
+  /* Icon only: the marks sit on its corner. */
+  .chatToggleLed {
+    position: absolute;
+    inset-block-start: 6px;
+    inset-inline-end: 6px;
+  }
+
+  .chatToggleBadge {
+    position: absolute;
+    inset-block-start: 4px;
+    inset-inline-end: 4px;
   }
 
   .content {
@@ -241,5 +273,11 @@
 
   .commandHint {
     display: none;
+  }
+}
+
+@media (pointer: coarse) {
+  .chatToggle {
+    min-block-size: 2.75rem;
   }
 }

@@ -624,8 +624,7 @@
       "getStarted": "Pour commencer",
       "manage": "Gérer",
       "tonight": "Ce soir",
-      "guestsInsights": "Clients et analyses",
-      "tools": "Outils"
+      "guestsInsights": "Clients et analyses"
     },
     "items": {
       "profile": "Profil",
@@ -3228,10 +3227,10 @@
       "pendingApproval_one": "{{count}} approbation en attente",
       "pendingApproval_many": "{{count}} approbations en attente",
       "pendingApproval_other": "{{count}} approbations en attente",
-      "open": "Ouvrir le clavardage",
-      "openPending_one": "Ouvrir le clavardage ({{count}} approbation en attente)",
-      "openPending_many": "Ouvrir le clavardage ({{count}} approbations en attente)",
-      "openPending_other": "Ouvrir le clavardage ({{count}} approbations en attente)",
+      "open": "Panneau de clavardage",
+      "openPending_one": "Panneau de clavardage ({{count}} approbation en attente)",
+      "openPending_many": "Panneau de clavardage ({{count}} approbations en attente)",
+      "openPending_other": "Panneau de clavardage ({{count}} approbations en attente)",
       "error": "L’agent demande votre attention",
       "unread": "Nouvelle réponse dans le clavardage"
     }
