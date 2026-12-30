@@ -358,6 +358,7 @@ export function GroupCommandCenterPage() {
                 <div className={styles.statTile}>
                   <Stat
                     size="sm"
+                    className={styles.stat}
                     label={t("groupCommandCenter.stats.bookedCovers")}
                     value={formatCount(data.totals.bookedCovers, locale)}
                   />
@@ -365,6 +366,7 @@ export function GroupCommandCenterPage() {
                 <div className={styles.statTile}>
                   <Stat
                     size="sm"
+                    className={styles.stat}
                     label={t("groupCommandCenter.stats.seatedCovers")}
                     value={formatCount(data.totals.seatedCovers, locale)}
                   />
@@ -372,6 +374,7 @@ export function GroupCommandCenterPage() {
                 <div className={styles.statTile}>
                   <Stat
                     size="sm"
+                    className={styles.stat}
                     label={t("groupCommandCenter.stats.completedCovers")}
                     value={formatCount(data.totals.completedCovers, locale)}
                   />
@@ -379,6 +382,7 @@ export function GroupCommandCenterPage() {
                 <div className={styles.statTile}>
                   <Stat
                     size="sm"
+                    className={styles.stat}
                     label={t("groupCommandCenter.stats.activeWaitlist")}
                     value={formatCount(data.totals.activeWaitlistCount, locale)}
                   />
@@ -393,6 +397,7 @@ export function GroupCommandCenterPage() {
                 <div className={styles.statTile}>
                   <Stat
                     size="sm"
+                    className={styles.stat}
                     label={t("groupCommandCenter.stats.depositExposure")}
                     value={formatGroupDepositExposure(data.venues, locale)}
                   />
@@ -405,6 +410,7 @@ export function GroupCommandCenterPage() {
                 <div className={styles.statTile}>
                   <Stat
                     size="sm"
+                    className={styles.stat}
                     label={t("groupCommandCenter.stats.lostDemand")}
                     value={formatCount(data.totals.lostDemandMissesToday, locale)}
                   />

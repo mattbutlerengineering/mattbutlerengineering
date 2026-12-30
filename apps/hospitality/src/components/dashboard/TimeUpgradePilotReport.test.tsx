@@ -88,7 +88,7 @@ describe("TimeUpgradePilotReport (#13124)", () => {
       venueId: "v-1",
       from: "2026-07-10",
       to: "2026-07-10",
-      timeUpgradeMode: "ACTIVE",
+      timeUpgradeMode: "DISABLED",
       preferredTimeMatches: {
         moved: 2,
         observedMatch: 1,
