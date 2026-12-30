@@ -32,6 +32,8 @@ const mockSectionsUpdate = vi.fn();
 const mockTablesCreate = vi.fn();
 const mockTablesDelete = vi.fn();
 const mockTablesUpdate = vi.fn();
+const mockTablesList = vi.fn();
+const mockReservationsList = vi.fn();
 const mockTeamGet = vi.fn();
 const mockTableCombinationsList = vi.fn().mockResolvedValue([]);
 const mockTableCombinationsCreate = vi.fn();
@@ -51,7 +53,9 @@ vi.mock("../hooks/useApiClient.js", () => ({
       create: mockTablesCreate,
       delete: mockTablesDelete,
       update: mockTablesUpdate,
+      list: mockTablesList,
     },
+    reservations: { list: mockReservationsList },
     venueTeam: { get: mockTeamGet },
     tableCombinations: {
       list: mockTableCombinationsList,
@@ -503,6 +507,8 @@ beforeEach(async () => {
   mockUseTableStatuses.mockReturnValue({ statuses: new Map(), isStale: false });
   mockGuestSignalBadges.mockReturnValue(new Map());
   mockSectionsList.mockResolvedValue([]);
+  mockTablesList.mockResolvedValue({ data: [] });
+  mockReservationsList.mockResolvedValue({ data: [] });
   mockTeamGet.mockResolvedValue({ viewerRole: "manager" });
   const mod = await import("./FloorPlanEditorPage.js");
   FloorPlanEditorPage = mod.FloorPlanEditorPage;
@@ -1593,24 +1599,25 @@ describe("FloorPlanEditorPage", () => {
   });
 
   describe("live status", () => {
-    it("threads useTableStatuses' map through to the canvas for each table", async () => {
+    it("keeps a seated table seated when the feed reports another booking on it (#15252)", async () => {
       mockUseTableStatuses.mockReturnValue({
-        statuses: new Map([["table-a", "seated"]]),
+        statuses: new Map([["table-a", "available"]]),
         isStale: false,
       });
       mockGetById.mockResolvedValue({ ...FLOOR_PLAN, tables: [TABLE_A] });
+      mockTablesList.mockResolvedValue({ data: [{ ...TABLE_A, status: "OCCUPIED" }] });
       renderPage();
 
       const tableButton = await screen.findByTestId("canvas-table-table-a");
-      expect(tableButton.getAttribute("data-status")).toBe("seated");
+      await waitFor(() => expect(tableButton.getAttribute("data-status")).toBe("seated"));
     });
 
-    it("leaves status undefined for a table with no live status data (no regression)", async () => {
+    it("shows a free table as available when nothing is booked on it", async () => {
       mockGetById.mockResolvedValue({ ...FLOOR_PLAN, tables: [TABLE_A] });
       renderPage();
 
       const tableButton = await screen.findByTestId("canvas-table-table-a");
-      expect(tableButton.getAttribute("data-status")).toBeNull();
+      await waitFor(() => expect(tableButton.getAttribute("data-status")).toBe("available"));
     });
 
     it("marks the canvas stale when useTableStatuses reports isStale", async () => {
