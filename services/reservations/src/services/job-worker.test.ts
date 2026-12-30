@@ -818,6 +818,26 @@ describe("EVENT_HOLD_EXPIRY handler (#14341)", () => {
     expect(venueId).toBe("venue_42");
     expect(handleEventHoldExpiry).toHaveBeenCalledWith({ eventId: "evt_1", venueId: "venue_42" });
   });
+
+  it("completes a departed party's booking inside its venue's context", async () => {
+    let venueId: string | null = null;
+    const completeDepartedParty = vi.fn().mockImplementation(async () => {
+      venueId = getCurrentVenueId();
+    });
+    const handlers = createReservationJobHandlers({ ...makeDeps(), completeDepartedParty });
+    const data = {
+      tableId: "t1",
+      reservationId: "res-1",
+      venueId: "venue_42",
+      clearedAt: "2026-03-01T20:00:00.000Z",
+      actor: { type: "staff", id: "user-1" },
+    };
+
+    await dispatchJob(handlers, { name: JOB_TYPES.DEPARTED_PARTY, data });
+
+    expect(venueId).toBe("venue_42");
+    expect(completeDepartedParty).toHaveBeenCalledWith(data);
+  });
 });
 
 describe("SLOT_ALERT_EXPIRY handler (#12877)", () => {

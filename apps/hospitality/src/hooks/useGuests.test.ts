@@ -242,6 +242,21 @@ describe("useSendWinBack", () => {
     await result.current.mutateAsync("g-1");
     expect(mockSendWinBack).toHaveBeenCalledWith("g-1");
   });
+
+  it("refreshes the lapsing list after a failed send, whose row says who was already sent one (#15095)", async () => {
+    const lapsingKey = ["lapsingGuests", { venueId: "venue-1" }];
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    queryClient.setQueryData(lapsingKey, []);
+    mockSendWinBack.mockRejectedValue(new Error("Not confirmed"));
+
+    const { result } = renderHook(() => useSendWinBack(), {
+      wrapper: ({ children }) =>
+        createElement(QueryClientProvider, { client: queryClient }, children),
+    });
+
+    await expect(result.current.mutateAsync("g-1")).rejects.toThrow("Not confirmed");
+    expect(queryClient.getQueryState(lapsingKey)?.isInvalidated).toBe(true);
+  });
 });
 
 /* ── Tests: useAddGuest invalidates the segments cache entry ── */

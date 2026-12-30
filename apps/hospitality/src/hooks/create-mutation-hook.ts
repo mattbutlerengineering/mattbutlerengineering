@@ -17,6 +17,8 @@ export interface CreateMutationHookOptions<TVariables, TData = unknown> {
   onSuccess?: (queryClient: QueryClient, data: TData, variables: TVariables) => void;
   /** Static query keys to invalidate when the write is refused as out of date (409). */
   conflictKeys?: readonly string[];
+  /** Static query keys to invalidate on any failure, for a write whose failure itself changes what the list shows. */
+  failureKeys?: readonly string[];
 }
 
 export interface MutationHookResult<TVariables, TData = unknown> {
@@ -40,7 +42,7 @@ export interface MutationHookResult<TVariables, TData = unknown> {
 export function createMutationHook<TVariables, TData = unknown>(
   options: CreateMutationHookOptions<TVariables, TData>
 ): () => MutationHookResult<TVariables, TData> {
-  const { invalidateKeys, mutationFn, onSuccess, conflictKeys = [] } = options;
+  const { invalidateKeys, mutationFn, onSuccess, conflictKeys = [], failureKeys = [] } = options;
 
   return function useMutationHook(): MutationHookResult<TVariables, TData> {
     const api = useApiClient();
@@ -59,6 +61,7 @@ export function createMutationHook<TVariables, TData = unknown>(
         onSuccess?.(queryClient, data, variables);
       },
       onError: (error) => {
+        invalidate(failureKeys);
         const isConflict = error instanceof ApiClientError && error.problemDetails.status === 409;
         if (isConflict) invalidate(conflictKeys);
       },

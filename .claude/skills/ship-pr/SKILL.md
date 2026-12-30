@@ -38,6 +38,10 @@ step on anything but a clean pass.
    it's a draft and `--ready` was not passed, stop and report "draft PR — pass
    `--ready` to proceed."
 
+   Run `node scripts/pr-branch-trust.mjs check <N>` from `main`. On exit
+   1, stop and report its reason: the branch is an outsider's, and checking it
+   out can run its code (#15032).
+
    Then check holds. The linked issues are the ones a GitHub closing keyword
    in the PR body names (`Closes` / `Fixes` / `Resolves #M`, any tense or
    case; none → only the PR's own labels count); read each one's labels with

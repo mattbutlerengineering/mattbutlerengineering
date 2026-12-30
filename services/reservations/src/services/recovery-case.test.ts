@@ -36,6 +36,7 @@ const BASE_RESERVATION = {
     forfeitOrigin: null,
     upgradeFeeCents: null,
     upgradeFeeChargedCents: null,
+    upgradeFeeCheckedAt: null,
     feeAmountCents: null,
     refundAmountCents: null,
     postCaptureRefundCents: null,
@@ -529,5 +530,74 @@ describe("recoveryCaseService", () => {
       "auth0|manager"
     );
     expect(res).toEqual({ ok: false, reason: "not_found" });
+  });
+});
+
+describe("listGuestNotes (#15045)", () => {
+  const NOW = new Date("2026-12-30T12:00:00.000Z");
+  const row = (id: string, comment: string | null) => ({
+    id,
+    rating: 5,
+    tags: ["service"],
+    comment,
+    submittedAt: new Date("2026-12-29T15:00:00.000Z"),
+    reservation: {
+      id: `res_${id}`,
+      guestName: "Ana Diaz",
+      date: new Date("2026-12-28T00:00:00.000Z"),
+      startTime: new Date("2026-12-29T00:30:00.000Z"),
+    },
+  });
+
+  function notesService(rows: ReturnType<typeof row>[]) {
+    const findMany = vi.fn(async (_args: unknown) => rows);
+    const tx = {
+      $executeRawUnsafe: vi.fn(async () => 1),
+      $executeRaw: vi.fn(async () => 1),
+      guestFeedback: { findMany },
+    };
+    const client = {
+      ...tx,
+      $transaction: vi.fn(async (fn: (inner: unknown) => unknown) => fn(tx)),
+    } as unknown as PrismaClient;
+    return { service: createRecoveryCaseService(client), findMany };
+  }
+
+  it("returns the notes of 4 and 5 star guests, with whose visit it was", async () => {
+    const { service, findMany } = notesService([row("fb_1", "Maria was wonderful.")]);
+
+    expect(await service.listGuestNotes("v1", NOW)).toEqual([
+      {
+        id: "fb_1",
+        rating: 5,
+        tags: ["service"],
+        comment: "Maria was wonderful.",
+        submittedAt: "2026-12-29T15:00:00.000Z",
+        reservation: {
+          id: "res_fb_1",
+          guestName: "Ana Diaz",
+          date: "2026-12-28",
+          startTime: "2026-12-29T00:30:00.000Z",
+        },
+      },
+    ]);
+    expect(findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          venueId: "v1",
+          rating: { gte: 4 },
+          comment: { not: null },
+          submittedAt: { gte: new Date("2026-11-30T12:00:00.000Z") },
+        },
+        orderBy: [{ submittedAt: "desc" }, { id: "desc" }],
+        take: 20,
+      })
+    );
+  });
+
+  it("leaves out a note that holds only spaces", async () => {
+    const { service } = notesService([row("fb_1", "  "), row("fb_2", "Lovely night")]);
+
+    expect((await service.listGuestNotes("v1", NOW)).map((note) => note.id)).toEqual(["fb_2"]);
   });
 });

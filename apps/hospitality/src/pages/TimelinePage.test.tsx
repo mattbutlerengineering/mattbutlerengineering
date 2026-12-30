@@ -5,6 +5,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, fireEvent, waitFor, within, act } from "@testing-library/react";
 import { Link, MemoryRouter, useLocation } from "react-router";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { useLiveAvailability } from "../hooks/useLiveAvailability.js";
 import { TimelinePage } from "./TimelinePage.js";
 import { DINNER_CONFIG } from "../utils/dinner-config.fixture.js";
 import { SHEET_BLOCK_SIZE } from "../components/timeline/sheet-size.js";
@@ -30,6 +31,7 @@ vi.mock("../hooks/useSSESync.js", () => ({
   useGuestSignals: vi.fn(() => new Map()),
 }));
 vi.mock("../hooks/useTimelineData.js", () => ({ useTimelineData: vi.fn() }));
+vi.mock("../hooks/useLiveAvailability.js", () => ({ useLiveAvailability: vi.fn() }));
 vi.mock("../hooks/useStaffTonight.js", () => ({ useStaffTonight: vi.fn() }));
 vi.mock("../hooks/useCancellationQuote.js", () => ({
   useCancellationQuote: vi.fn().mockReturnValue({ quote: null, isLoading: false }),
@@ -41,6 +43,12 @@ vi.mock("../hooks/useIsAdmin.js", () => ({ useIsAdmin: () => true }));
 vi.mock("../hooks/useReservations.js", () => ({
   useReservations: vi.fn(),
   RESERVATIONS_QUERY_KEY: "reservations",
+}));
+vi.mock("../hooks/useGuests.js", async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  useGuest: (id: string | null | undefined) => ({
+    data: id === "gst_notes" ? { id, notes: "Severe shellfish allergy" } : undefined,
+  }),
 }));
 vi.mock("../hooks/useTables.js", () => ({ useTables: vi.fn(), TABLES_QUERY_KEY: "tables" }));
 // ReservationDetails/ReservationSheet are stubbed via the "../components/timeline" barrel mock
@@ -350,10 +358,13 @@ vi.mock("../components/timeline/WalkInDialog", async () => {
   };
 });
 
+const mockToast = vi.hoisted(() => vi.fn());
+const offerClearUndo = vi.hoisted(() => vi.fn());
+vi.mock("../hooks/useClearUndo.js", () => ({ useClearUndo: () => offerClearUndo }));
 vi.mock("@mattbutlerengineering/rialto", async () => {
   const { useLayoutEffect, useRef } = await vi.importActual<typeof React>("react");
   return {
-    useToast: () => ({ toast: vi.fn() }),
+    useToast: () => ({ toast: mockToast }),
     Drawer: ({
       children,
       open,
@@ -621,10 +632,10 @@ function makeTimelineData(overrides: Partial<UseTimelineDataResult> = {}): UseTi
     refetch: vi.fn().mockResolvedValue(undefined),
     seatGuest: vi.fn().mockResolvedValue(defaultReservation),
     cancelReservation: vi.fn().mockResolvedValue(undefined),
-    updateReservation: vi.fn().mockResolvedValue(defaultReservation),
+    updateReservation: vi.fn().mockResolvedValue({ reservation: defaultReservation }),
     markNoShow: vi.fn().mockResolvedValue({ reservation: defaultReservation }),
     createWalkIn: vi.fn().mockResolvedValue(WALK_IN_RESERVATION),
-    updateTableStatus: vi.fn().mockResolvedValue(undefined),
+    updateTableStatus: vi.fn().mockResolvedValue({ table: defaultTable }),
     ...overrides,
   };
 }
@@ -738,6 +749,12 @@ describe("TimelinePage", () => {
     expect(vi.mocked(useTimelineData)).toHaveBeenCalledWith(
       expect.objectContaining({ date: "2020-02-02" })
     );
+  });
+
+  it("keeps availability live while the page stays open (#14959)", () => {
+    vi.mocked(useLiveAvailability).mockClear();
+    renderPage();
+    expect(useLiveAvailability).toHaveBeenCalled();
   });
 
   it("renders the timeline page header", async () => {
@@ -1172,6 +1189,19 @@ describe("TimelinePage", () => {
       });
     });
 
+    it("tells the quote whose booking it is, so staff are charged for their own (#15000)", async () => {
+      const data = makeTimelineData();
+      vi.mocked(useTimelineData).mockReturnValue({
+        ...data,
+        reservations: data.reservations.map((r) => ({ ...r, guestEmail: "ana@example.com" })),
+      });
+      renderPage();
+      fireEvent.click(await screen.findByTestId("res-r1"));
+      expect(useCancellationQuote).toHaveBeenLastCalledWith(
+        expect.objectContaining({ guestEmail: "ana@example.com" })
+      );
+    });
+
     it("quotes no policy refund for one table of an event (#14702)", async () => {
       const cancelReservation = vi.fn().mockResolvedValue(undefined);
       const data = makeTimelineData({ cancelReservation });
@@ -1409,7 +1439,7 @@ describe("TimelinePage", () => {
   describe("edit reservation flow", () => {
     it("opens edit drawer and calls updateReservation on save", async () => {
       const updated = { ...defaultReservation, partySize: 6 };
-      const updateReservation = vi.fn().mockResolvedValue(updated);
+      const updateReservation = vi.fn().mockResolvedValue({ reservation: updated });
       vi.mocked(useTimelineData).mockReturnValue(makeTimelineData({ updateReservation }));
 
       renderPage();
@@ -1430,9 +1460,41 @@ describe("TimelinePage", () => {
       });
     });
 
+    it.each([
+      [
+        "warns when the deposit's card hold may run out before the new date",
+        "DEPOSIT_WOULD_EXPIRE",
+        1,
+      ],
+      ["shows no deposit warning on any other save", undefined, 0],
+    ])("%s (#14695)", async (_case, warningCode, warnings) => {
+      mockToast.mockClear();
+      const updateReservation = vi
+        .fn()
+        .mockResolvedValue({ reservation: defaultReservation, warningCode });
+      vi.mocked(useTimelineData).mockReturnValue(makeTimelineData({ updateReservation }));
+
+      renderPage();
+      fireEvent.click(await screen.findByTestId("res-r1"));
+      fireEvent.click(await screen.findByText("Edit Reservation"));
+      fireEvent.click(await screen.findByTestId("edit-save"));
+
+      await waitFor(() => expect(screen.queryByTestId("edit-drawer")).toBeNull());
+      expect(mockToast).toHaveBeenCalledTimes(warnings);
+      if (warnings) {
+        expect(mockToast).toHaveBeenCalledWith(
+          expect.objectContaining({
+            title: expect.stringMatching(/deposit may not last to \w+ \d+/),
+            description: expect.stringMatching(/guest has to book the new date online/),
+            duration: 0,
+          })
+        );
+      }
+    });
+
     it("closes edit drawer after a successful save", async () => {
       const updated = { ...defaultReservation, partySize: 6 };
-      const updateReservation = vi.fn().mockResolvedValue(updated);
+      const updateReservation = vi.fn().mockResolvedValue({ reservation: updated });
       vi.mocked(useTimelineData).mockReturnValue(makeTimelineData({ updateReservation }));
 
       renderPage();
@@ -1630,7 +1692,7 @@ describe("TimelinePage", () => {
 
   describe("table status changes", () => {
     it("calls updateTableStatus from useTimelineData", async () => {
-      const updateTableStatus = vi.fn().mockResolvedValue(undefined);
+      const updateTableStatus = vi.fn().mockResolvedValue({ table: makeTable() });
       vi.mocked(useTimelineData).mockReturnValue(makeTimelineData({ updateTableStatus }));
 
       renderPage();
@@ -1641,6 +1703,19 @@ describe("TimelinePage", () => {
       await waitFor(() => {
         expect(updateTableStatus).toHaveBeenCalledWith("t1", "OCCUPIED");
       });
+    });
+
+    it("offers to undo a clear that ends the party's visit (#14683)", async () => {
+      const undo = { reservationId: "r1", forMs: 300_000 };
+      const updateTableStatus = vi.fn().mockResolvedValue({ table: makeTable(), undo });
+      vi.mocked(useTimelineData).mockReturnValue(makeTimelineData({ updateTableStatus }));
+
+      renderPage();
+      fireEvent.click(await screen.findByTestId("table-status-t1"));
+
+      await waitFor(() =>
+        expect(offerClearUndo).toHaveBeenCalledExactlyOnceWith("t1", expect.any(String), undo)
+      );
     });
 
     it("shows error message when updateTableStatus fails (e.g. 409 conflict)", async () => {
@@ -1670,8 +1745,8 @@ describe("TimelinePage", () => {
       let settle: () => void = () => {};
       const updateTableStatus = vi.fn(
         () =>
-          new Promise<void>((resolve) => {
-            settle = resolve;
+          new Promise<{ table: Table }>((resolve) => {
+            settle = () => resolve({ table: makeTable() });
           })
       );
       vi.mocked(useTimelineData).mockReturnValue(makeTimelineData({ updateTableStatus }));
@@ -1706,7 +1781,7 @@ describe("TimelinePage", () => {
       const updateTableStatus = vi
         .fn()
         .mockRejectedValueOnce(new Error("Invalid table transition"))
-        .mockResolvedValueOnce(undefined);
+        .mockResolvedValueOnce({ table: makeTable() });
       vi.mocked(useTimelineData).mockReturnValue(makeTimelineData({ updateTableStatus }));
 
       renderPage();
@@ -2139,7 +2214,7 @@ describe("TimelinePage", () => {
 
     it("opens edit drawer from mobile reservation details", async () => {
       setMobile();
-      const updateReservation = vi.fn().mockResolvedValue(defaultReservation);
+      const updateReservation = vi.fn().mockResolvedValue({ reservation: defaultReservation });
       vi.mocked(useTimelineData).mockReturnValue(makeTimelineData({ updateReservation }));
 
       renderPage();
@@ -2724,8 +2799,8 @@ describe("TimelinePage", () => {
     }
 
     it("an edit landing after Carol is selected leaves Carol's panel open and focus intact", async () => {
-      let finish: (r: Reservation) => void = () => undefined;
-      const held = new Promise<Reservation>((resolve) => {
+      let finish: (r: { reservation: Reservation }) => void = () => undefined;
+      const held = new Promise<{ reservation: Reservation }>((resolve) => {
         finish = resolve;
       });
       vi.mocked(useTimelineData).mockReturnValue(
@@ -2744,7 +2819,7 @@ describe("TimelinePage", () => {
       carolBlock.focus();
 
       await act(async () => {
-        finish(defaultReservation);
+        finish({ reservation: defaultReservation });
         await held;
       });
 
@@ -3135,6 +3210,15 @@ describe("TimelinePage", () => {
     it("insets the grid by the default sheet for a party with notes", async () => {
       renderPage();
       await selectReservation("r3");
+      expect(inset()).toHaveTextContent(SHEET_BLOCK_SIZE.default);
+    });
+
+    it("insets the grid by the default sheet for a guest whose profile has notes (#15025)", async () => {
+      vi.mocked(useTimelineData).mockReturnValue(
+        makeTimelineData({ reservations: [makeReservation({ id: "r1", guestId: "gst_notes" })] })
+      );
+      renderPage();
+      await selectReservation("r1");
       expect(inset()).toHaveTextContent(SHEET_BLOCK_SIZE.default);
     });
 

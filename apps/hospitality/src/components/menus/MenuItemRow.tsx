@@ -21,7 +21,8 @@ interface MenuItemRowProps {
   formatMoney: (cents: number) => string;
   onToggleSoldOut: (item: MenuItem, soldOut: boolean) => void;
   onMove: (item: MenuItem, delta: -1 | 1) => void;
-  onSave: (item: MenuItem, draft: ItemDraft) => Promise<boolean>;
+  /** Only what the edit changed, so a colleague's change to the rest stays. */
+  onSave: (item: MenuItem, changes: Partial<ItemDraft>) => Promise<boolean>;
   onDelete: (item: MenuItem) => void;
   handleProps: { draggable: true; onDragStart: (event: DragEvent) => void };
   rowProps: { onDragOver: (event: DragEvent) => void; onDrop: (event: DragEvent) => void };
@@ -42,6 +43,8 @@ export function MenuItemRow({
 }: MenuItemRowProps) {
   const { t } = useTranslation();
   const [editing, setEditing] = useState(false);
+  // The dish as it was when Edit was pressed: the live one may change under an open edit.
+  const [original, setOriginal] = useState(item);
   const [name, setName] = useState(item.name);
   const [description, setDescription] = useState(item.description ?? "");
   const [priceCents, setPriceCents] = useState<number | null>(item.priceCents);
@@ -59,11 +62,12 @@ export function MenuItemRow({
     switchRef.current?.focus();
   }, [hidden]);
 
-  const cancelEdit = () => {
+  const startEdit = () => {
+    setOriginal(item);
     setName(item.name);
     setDescription(item.description ?? "");
     setPriceCents(item.priceCents);
-    setEditing(false);
+    setEditing(true);
   };
 
   const canSave = name.trim().length > 0 && priceCents !== null;
@@ -76,13 +80,21 @@ export function MenuItemRow({
           onSubmit={(event) => {
             event.preventDefault();
             if (!canSave || priceCents === null || saving || savingRef.current) return;
+            const nextDescription = description.trim() || null;
+            const changes: Partial<ItemDraft> = {
+              ...(name.trim() !== original.name && { name: name.trim() }),
+              ...(nextDescription !== (original.description || null) && {
+                description: nextDescription,
+              }),
+              ...(priceCents !== original.priceCents && { priceCents }),
+            };
+            if (Object.keys(changes).length === 0) {
+              setEditing(false);
+              return;
+            }
             savingRef.current = true;
             setSaving(true);
-            void onSave(item, {
-              name: name.trim(),
-              description: description.trim() === "" ? null : description.trim(),
-              priceCents,
-            })
+            void onSave(item, changes)
               .then((ok) => {
                 if (ok) setEditing(false);
               })
@@ -104,7 +116,7 @@ export function MenuItemRow({
           />
           <PriceInput
             label={t("menus.editor.price", { currency: currencyCode })}
-            valueCents={item.priceCents}
+            valueCents={original.priceCents}
             currency={currencyCode}
             onChange={setPriceCents}
           />
@@ -112,7 +124,13 @@ export function MenuItemRow({
             <Button type="submit" variant="primary" size="sm" disabled={!canSave || saving}>
               {t("menus.editor.saveItem")}
             </Button>
-            <Button type="button" variant="ghost" size="sm" onClick={cancelEdit} disabled={saving}>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => setEditing(false)}
+              disabled={saving}
+            >
               {t("menus.form.cancel")}
             </Button>
           </div>
@@ -203,7 +221,7 @@ export function MenuItemRow({
           variant="ghost"
           size="sm"
           aria-label={t("menus.editor.editAria", { name: item.name })}
-          onClick={() => setEditing(true)}
+          onClick={startEdit}
         >
           {t("menus.editor.edit")}
         </Button>

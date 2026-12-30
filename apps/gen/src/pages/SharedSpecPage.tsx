@@ -26,11 +26,12 @@ function formatDate(iso: string): string {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return "";
   const now = new Date();
-  const diffMs = now.getTime() - date.getTime();
-  const diffDays = Math.floor(diffMs / (1000 * 60 * 60 * 24));
+  // Calendar days in the viewer's zone, not 24-hour periods; rounded for 23h/25h DST days.
+  const startOfDay = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+  const diffDays = Math.round((startOfDay(now) - startOfDay(date)) / 86_400_000);
 
   if (diffDays < 0) {
-    if (diffMs > -86_400_000) return "Today";
+    if (date.getTime() - now.getTime() < 86_400_000) return "Today";
     return date.toLocaleDateString("en-US", {
       month: "short",
       day: "numeric",

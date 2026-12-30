@@ -8,6 +8,7 @@ import { EmptyState, Skeleton, SkeletonGroup, Text, useToast } from "@mattbutler
 import { useVenue } from "../contexts/VenueContext.js";
 import { useFloorPlanSections, useFloorPlans } from "../hooks/useFloorPlans.js";
 import { useTables, useUpdateTableStatus } from "../hooks/useTables.js";
+import { useClearUndo } from "../hooks/useClearUndo.js";
 import { useWaitlist } from "../hooks/useWaitlist.js";
 import { useReservations } from "../hooks/useReservations.js";
 import { floorStatuses } from "../utils/floor-statuses.js";
@@ -22,6 +23,7 @@ import { SETTLE_AFTER_RESTORE, useFocusAfter } from "../hooks/useFocusAfter.js";
 import { useVenueFormat } from "../hooks/useVenueFormat.js";
 import { describeApiError } from "../lib/describe-api-error.js";
 import { useIsHost } from "../hooks/useIsManager.js";
+import { useLiveAvailability } from "../hooks/useLiveAvailability.js";
 import { useStaffTonight } from "../hooks/useStaffTonight.js";
 import { venueDate } from "../utils/service-day.js";
 import { usePausedTableIds } from "../hooks/usePausedTableIds.js";
@@ -128,6 +130,7 @@ export function HostStandPage() {
   // The service day trails the calendar date after midnight; the calendar date stands in until
   // the venue's hours have loaded.
   const tonight = useStaffTonight(selectedVenueId);
+  useLiveAvailability();
   const { serviceDate } = tonight;
   const today = serviceDate ?? venueDate(now, fmt.timeZone);
   const enabled = !!selectedVenueId;
@@ -196,6 +199,7 @@ export function HostStandPage() {
   );
   const pausedTableIds = usePausedTableIds(tonight, planTables, now);
   const updateTableStatus = useUpdateTableStatus();
+  const offerClearUndo = useClearUndo();
   const [selectedTableId, setSelectedTableId] = useState<string | null>(null);
   const [tableStatusError, setTableStatusError] = useState<string | null>(null);
   const [updatingTableStatus, setUpdatingTableStatus] = useState(false);
@@ -288,7 +292,14 @@ export function HostStandPage() {
           await updateTableStatus.mutateAsync({ tableId: targetTable.id, status: "READY" });
           await updateTableStatus.mutateAsync({ tableId: targetTable.id, status: "AVAILABLE" });
         } else {
-          await updateTableStatus.mutateAsync({ tableId: targetTable.id, status: targetStatus });
+          const { undo } = await updateTableStatus.mutateAsync({
+            tableId: targetTable.id,
+            status: targetStatus,
+          });
+          if (undo) {
+            offerClearUndo(targetTable.id, tableLabel(targetTable), undo);
+            return;
+          }
         }
         tell(
           t("hostStand.tableDrawer.statusUpdated", {
@@ -302,7 +313,7 @@ export function HostStandPage() {
         setUpdatingTableStatus(false);
       }
     },
-    [updatingTableStatus, updateTableStatus, tell, t]
+    [updatingTableStatus, updateTableStatus, offerClearUndo, tell, t]
   );
 
   const handleDragCancel = useCallback(
@@ -661,7 +672,11 @@ export function HostStandPage() {
             onRetry={() => void Promise.all(queries.map((q) => q.refetch()))}
           />
         )}
-        <TimeUpgradeNoticesAlert venueId={selectedVenueId} date={today} />
+        <TimeUpgradeNoticesAlert
+          venueId={selectedVenueId}
+          date={today}
+          reservations={reservations.data}
+        />
         <div className={styles.layout}>
           <div className={styles.plan}>
             {plan && planTables.length > 0 ? (
@@ -758,6 +773,7 @@ export function HostStandPage() {
             guestName: pendingArrival.reservation.guestName ?? t("hostStand.panel.unnamed"),
             partySize: pendingArrival.reservation.partySize,
           }}
+          reservation={pendingArrival.reservation}
           table={pendingArrival.table}
           isSeating={isSeating}
           isStale={isStale}

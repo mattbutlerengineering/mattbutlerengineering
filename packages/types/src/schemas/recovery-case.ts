@@ -136,6 +136,23 @@ export const RecoveryCaseVenueQuerySchema = z.object({
   venueId: z.string().min(1),
 });
 
+/** What a guest who rated their visit 4 or 5 wrote; lower ratings open a recovery case (#15045). */
+export const GuestNoteSchema = z.object({
+  id: z.string(),
+  rating: z.number().int().min(1).max(5),
+  tags: z.array(z.string()),
+  comment: z.string(),
+  submittedAt: z.string(),
+  reservation: z.object({
+    id: z.string(),
+    guestName: z.string().nullable(),
+    /** Service date, YYYY-MM-DD. */
+    date: z.string(),
+    startTime: z.string(),
+  }),
+});
+export type GuestNote = z.infer<typeof GuestNoteSchema>;
+
 export const CreateRecoveryCaseBodySchema = z.object({
   summary: z.string().min(1).max(RECOVERY_CASE_SUMMARY_MAX).regex(/\S/, "Summary cannot be blank"),
   reservationId: z.string().min(1).optional(),

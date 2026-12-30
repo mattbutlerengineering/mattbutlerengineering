@@ -128,6 +128,7 @@ const mockDeposit: Deposit = {
   forfeitOrigin: null,
   upgradeFeeCents: null,
   upgradeFeeChargedCents: null,
+  upgradeFeeCheckedAt: null,
   uncollectableAt: null,
   feeAmountCents: null,
   refundAmountCents: null,

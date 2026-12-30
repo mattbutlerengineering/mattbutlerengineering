@@ -123,6 +123,22 @@ const seatButton = () => screen.queryByRole("button", { name: "Seat Guest" });
 /* ── Tests ──────────────────────────────────────────── */
 
 describe("ReservationDetails", () => {
+  it("says why staff booked past a limit (#15072)", () => {
+    renderDetails({ reservation: makeReservation({ overrideReason: "Regular" }) });
+    expect(screen.getByRole("group", { name: "Booked past a limit" })).toHaveTextContent("Regular");
+  });
+
+  it("says why a cancelled booking was cancelled (#15028)", () => {
+    renderDetails({
+      reservation: makeReservation({
+        status: "CANCELLED",
+        cancellationReason: "guest_cancelled",
+        cancellationNote: "Flight delayed",
+      }),
+    });
+    expect(screen.getByRole("group", { name: "Cancellation" })).toHaveTextContent("Flight delayed");
+  });
+
   beforeEach(() => {
     mockUseDepositByReservation.mockReset();
     mockUseDepositByReservation.mockReturnValue({
@@ -153,6 +169,18 @@ describe("ReservationDetails", () => {
       renderDetails({ reservation: makeReservation() });
       expect(screen.queryByTestId("invite-rsvp-chip")).toBeNull();
     });
+  });
+
+  it("shows the occasion and the seating request, and nothing when neither was given (#15013)", () => {
+    const wishes = { occasion: "anniversary", seatingPreference: "window" } as const;
+    const { unmount } = renderDetails({ reservation: makeReservation(wishes) });
+    expect(screen.getByText("Anniversary")).toBeDefined();
+    expect(screen.getByText("Prefers: Window")).toBeDefined();
+    unmount();
+    renderDetails({
+      reservation: makeReservation({ occasion: "none", seatingPreference: "no_preference" }),
+    });
+    expect(screen.queryByText(/Anniversary|Prefers/)).toBeNull();
   });
 
   describe("deposit visibility (#5725 item 1)", () => {

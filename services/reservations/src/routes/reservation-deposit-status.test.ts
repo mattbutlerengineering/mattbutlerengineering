@@ -54,6 +54,7 @@ const row = {
   forfeitOrigin: null,
   upgradeFeeCents: null,
   upgradeFeeChargedCents: null,
+  upgradeFeeCheckedAt: null,
   uncollectableAt: null,
   feeAmountCents: 1500,
   refundAmountCents: 3500,

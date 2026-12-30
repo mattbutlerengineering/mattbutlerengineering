@@ -54,6 +54,7 @@ vi.mock("./database.js", async () => {
     prisma: {
       deposit: mockDepositDb,
       reservationEvent: { create: vi.fn() },
+      tableEvent: { findMany: vi.fn(async () => []) },
     },
   });
 });
@@ -144,6 +145,7 @@ describe("recordNoShow with SetupIntent card-on-file deposits (#12870)", () => {
       forfeitOrigin: null,
       upgradeFeeCents: null,
       upgradeFeeChargedCents: null,
+      upgradeFeeCheckedAt: null,
       uncollectableAt: null,
       feeAmountCents: null,
       refundAmountCents: null,

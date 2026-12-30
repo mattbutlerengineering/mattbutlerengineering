@@ -19,7 +19,7 @@ Default, hover, focus, selected and disabled. The panel content owns loading, er
 - `role="tablist"`, `role="tab"` and `role="tabpanel"`. The selected tab has `aria-selected` and `aria-controls` pointing at its panel; the panel is named by its tab.
 - Name the list with `aria-label` or `aria-labelledby`; both pass through to the tablist.
 - Keyboard: ArrowLeft and ArrowRight move to and select the previous or next enabled tab, wrapping, and mirror in right-to-left layouts. Home and End select the first or last tab.
-- The tab list is one tab stop. Tab moves into the panel; if every tab is disabled the first stays reachable.
+- The tab list is one tab stop. Tab moves into the panel: a panel with no tabbable content is itself a tab stop (`tabindex=0`); a panel that already contains a control is not an extra stop. If every tab is disabled the first stays reachable.
 - Disabled tabs carry `aria-disabled` and are skipped by the arrow keys.
 - Focus ring from `--rialto-shadow-focus`. The indicator and the active tab both show selection, so colour is not the only cue.
 - Reduced motion: the indicator moves without the spring.

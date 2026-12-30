@@ -50,7 +50,7 @@ function entry(fields: Record<string, unknown> = {}) {
       id: "g1",
       name: "Ada Lovelace",
       visitCount: 7,
-      lastVisit: "2026-09-01",
+      lastVisit: "2026-09-02T01:00:00.000Z",
       dietaryRestrictions: ["nuts"],
       notes: "Likes quiet",
       staffNotes: [{ text: "Regular", createdBy: "u1", createdAt: "" }],
@@ -463,6 +463,7 @@ describe("get_briefing chat tool", () => {
       seatingPreference: "Booth",
       notes: "Window seat",
       visitCount: 7,
+      lastVisit: "2026-09-01", // 01:00Z on Sep 2 is still Sep 1 there
       dietaryRestrictions: ["nuts"],
       tags: ["VIP"],
       staffNotes: ["Regular"],

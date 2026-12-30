@@ -46,7 +46,7 @@ Worktrees are bare checkouts without `node_modules`. Always include `pnpm bootst
 
 ## Feature Implementation
 
-Always use TDD: one failing test (RED) → confirm it fails → minimal code to pass (GREEN) → confirm → refactor. Never write implementation code before a failing test. `/tdd` is retired, so follow these steps directly.
+TDD always: failing test (RED) → minimal pass (GREEN) → refactor; no code before a failing test. Commit a test only per [test-decisions](./.claude/rules/test-decisions.md).
 
 ## Before Committing
 

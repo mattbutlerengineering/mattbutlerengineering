@@ -20,6 +20,7 @@ import {
 import { useVenue } from "../contexts/VenueContext.js";
 import { useReservationDisplay } from "../hooks/useReservationDisplay.js";
 import { useTables } from "../hooks/useTables.js";
+import { useLiveAvailability } from "../hooks/useLiveAvailability.js";
 import { useStaffTonight } from "../hooks/useStaffTonight.js";
 import { useCreateReservation } from "../hooks/useReservations.js";
 import { SETTLE_AFTER_RESTORE, useFocusAfter } from "../hooks/useFocusAfter.js";
@@ -43,6 +44,7 @@ import { PageHeader } from "../components/PageHeader";
 import { deviceDate } from "../utils/service-day.js";
 import { ChipBeside } from "../resource-identity/ChipBeside.js";
 import { identityProps } from "../resource-identity/identity-props.js";
+import { activeCovers, groupForService } from "../utils/reservation-service-groups.js";
 import styles from "./ReservationsPage.module.css";
 
 /* ── URL filter schema ──────────────────────── */
@@ -150,6 +152,7 @@ export function ReservationsPage() {
   // "Today" is the service running now (00:30 Friday is still Thursday's); the device date only
   // stands in until the venue's config has loaded.
   const tonight = useStaffTonight(selectedVenueId);
+  useLiveAvailability();
   const [deviceToday] = useState(() => deviceDate(new Date()));
   const defaultDate = tonight.serviceDate ?? deviceToday;
   const defaults = useMemo(() => ({ date: defaultDate, status: "all" as const }), [defaultDate]);
@@ -255,10 +258,93 @@ export function ReservationsPage() {
   const kpisUnknown = showLoading || errorDescription !== null;
   const kpi = (value: number) => (kpisUnknown ? null : value);
   const dayIsEmpty = loaded && (data ?? []).length === 0;
+  // The book as a host reads it: arrivals in time order, by the hour, with the parties that will
+  // not sit set apart at the end. Cards and table share the one order.
+  const groups = useMemo(
+    () => groupForService(filteredReservations, fmt.timeZone),
+    [filteredReservations, fmt.timeZone]
+  );
+  const ordered = useMemo(
+    () => [...groups.hours.flatMap((hour) => hour.reservations), ...groups.inactive],
+    [groups]
+  );
+  const covers = useMemo(() => activeCovers(data ?? []), [data]);
+  // The status menu carries each status's count, so a phone (which drops the three status
+  // cards) still sees where the night's parties are before it filters.
+  const statusCounts = useMemo(() => {
+    const counts = new Map<string, number>([["all", (data ?? []).length]]);
+    for (const reservation of data ?? []) {
+      counts.set(reservation.status, (counts.get(reservation.status) ?? 0) + 1);
+    }
+    return counts;
+  }, [data]);
+  const COLUMN_COUNT = 7;
+
+  const renderRow = (reservation: Reservation) => (
+    <tr key={reservation.id} {...identityProps("reservation")}>
+      <td className={`${styles.td} ${styles.tdTime}`}>
+        <Text as="span" className={`${styles.timeStamp} ${styles.timeStart}`}>
+          {formatReservationTime(reservation.startTime, fmt.locale, fmt.timeZone)} -
+        </Text>{" "}
+        <Text as="span" className={`${styles.timeStamp} ${styles.timeEnd}`}>
+          {formatReservationTime(reservation.endTime, fmt.locale, fmt.timeZone)}
+        </Text>
+      </td>
+      <td className={`${styles.td} ${styles.tdGuest}`}>
+        <ChipBeside resource="guest">
+          <Text variant="body" color="primary" className={styles.guestName}>
+            {reservation.guestName ?? t("reservations.guestFallback")}
+          </Text>
+        </ChipBeside>
+        {reservation.guestEmail && (
+          <Text variant="caption" color="secondary" className={styles.guestEmail}>
+            {reservation.guestEmail}
+          </Text>
+        )}
+        <VisitBadge reservation={reservation} />
+      </td>
+      <td className={`${styles.td} ${styles.tdParty}`}>{reservation.partySize}</td>
+      <td className={`${styles.td} ${styles.tdTable}`}>
+        <ChipBeside resource="table">{tableNameFor(reservation)}</ChipBeside>
+      </td>
+      <td className={styles.td}>
+        <Badge variant={STATUS_BADGE_VARIANT[reservation.status]}>
+          {t(`reservations.status.${reservation.status}`)}
+        </Badge>
+      </td>
+      <td className={styles.tdMuted}>{reservation.notes || "-"}</td>
+      <td className={styles.td}>
+        <Button
+          variant="ghost"
+          size="sm"
+          onClick={() => viewOnTimeline(reservation)}
+          aria-label={t("reservations.viewAria", {
+            name: reservation.guestName ?? t("reservations.guestFallback"),
+          })}
+        >
+          {t("reservations.view")}
+        </Button>
+      </td>
+    </tr>
+  );
 
   return (
     <div className={styles.container}>
-      <PageHeader title={t("reservations.title")} description={t("reservations.description")} />
+      <PageHeader
+        title={t("reservations.title")}
+        description={t("reservations.description")}
+        aside={
+          <Button
+            ref={newReservationButtonRef}
+            variant="primary"
+            className={styles.newReservation}
+            onClick={openNewReservation}
+            disabled={!selectedVenueId}
+          >
+            {t("reservations.newReservation")}
+          </Button>
+        }
+      />
       <LiveStatus status={status} />
 
       <div data-testid="primary-content">
@@ -266,32 +352,46 @@ export function ReservationsPage() {
         {lastUpdated && <UpdatedAgo lastUpdated={lastUpdated} />}
 
         <div className={styles.statsRow}>
+          <div className={styles.lead}>
+            <KpiStat label={t("reservations.kpi.covers")} value={kpi(covers)} size="md" />
+          </div>
           <KpiStat label={t("reservations.kpi.total")} value={kpi(stats.total)} />
-          <KpiStat label={t("reservations.kpi.confirmed")} value={kpi(stats.confirmed)} />
-          <KpiStat label={t("reservations.kpi.pending")} value={kpi(stats.pending)} />
-          <KpiStat label={t("reservations.kpi.cancelled")} value={kpi(stats.cancelled)} />
+          <div className={styles.statusStat}>
+            <KpiStat label={t("reservations.kpi.confirmed")} value={kpi(stats.confirmed)} />
+          </div>
+          <div className={styles.statusStat}>
+            <KpiStat label={t("reservations.kpi.pending")} value={kpi(stats.pending)} />
+          </div>
+          <div className={styles.statusStat}>
+            <KpiStat label={t("reservations.kpi.cancelled")} value={kpi(stats.cancelled)} />
+          </div>
         </div>
 
         <div className={styles.toolbar}>
-          {/* A menu, not a segmented row: six statuses do not fit beside the search field, and the
-              ones past the edge of a row are easy to miss. */}
-          <Select
-            aria-label={t("reservations.filterStatus")}
-            options={STATUS_FILTERS.map((status) => ({
-              value: status,
-              label: t(`reservations.filter.${status}`),
-            }))}
-            value={statusFilter}
-            onChange={(value) => {
-              setParam("status", value as typeof params.status);
-            }}
-          />
           <Input
             className={styles.search}
             aria-label={t("reservations.search.label")}
             placeholder={t("reservations.search.placeholder")}
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
+          />
+          {/* A menu, not a segmented row: six statuses do not fit beside the search field, and the
+              ones past the edge of a row are easy to miss. */}
+          <Select
+            aria-label={t("reservations.filterStatus")}
+            options={STATUS_FILTERS.map((status) => ({
+              value: status,
+              label: kpisUnknown
+                ? t(`reservations.filter.${status}`)
+                : t("reservations.filter.withCount", {
+                    label: t(`reservations.filter.${status}`),
+                    count: statusCounts.get(status) ?? 0,
+                  }),
+            }))}
+            value={statusFilter}
+            onChange={(value) => {
+              setParam("status", value as typeof params.status);
+            }}
           />
           <Input
             aria-label={t("reservations.filterDate")}
@@ -301,16 +401,6 @@ export function ReservationsPage() {
               setParam("date", e.target.value);
             }}
           />
-          <Button
-            ref={newReservationButtonRef}
-            variant="primary"
-            size="sm"
-            className={styles.newReservation}
-            onClick={openNewReservation}
-            disabled={!selectedVenueId}
-          >
-            {t("reservations.newReservation")}
-          </Button>
         </div>
 
         {tablesFailure && (
@@ -369,7 +459,7 @@ export function ReservationsPage() {
 
         {loaded && filteredReservations.length > 0 && isPhone && (
           <ReservationCardList
-            reservations={filteredReservations}
+            reservations={ordered}
             tableNameFor={tableNameFor}
             onView={viewOnTimeline}
           />
@@ -391,55 +481,36 @@ export function ReservationsPage() {
                     <th className={styles.th}>{t("reservations.col.actions")}</th>
                   </tr>
                 </thead>
-                <tbody className={styles.tbody}>
-                  {filteredReservations.map((reservation) => (
-                    <tr key={reservation.id} {...identityProps("reservation")}>
-                      <td className={`${styles.td} ${styles.tdTime}`}>
-                        <span className={styles.timeStamp}>
-                          {formatReservationTime(reservation.startTime, fmt.locale, fmt.timeZone)} -
-                        </span>{" "}
-                        <span className={styles.timeStamp}>
-                          {formatReservationTime(reservation.endTime, fmt.locale, fmt.timeZone)}
-                        </span>
-                      </td>
-                      <td className={styles.td}>
-                        <ChipBeside resource="guest">
-                          <Text variant="body" color="primary" className={styles.guestName}>
-                            {reservation.guestName ?? t("reservations.guestFallback")}
-                          </Text>
-                        </ChipBeside>
-                        {reservation.guestEmail && (
-                          <Text variant="caption" color="secondary" className={styles.guestEmail}>
-                            {reservation.guestEmail}
-                          </Text>
-                        )}
-                        <VisitBadge reservation={reservation} />
-                      </td>
-                      <td className={styles.td}>{reservation.partySize}</td>
-                      <td className={styles.td}>
-                        <ChipBeside resource="table">{tableNameFor(reservation)}</ChipBeside>
-                      </td>
-                      <td className={styles.td}>
-                        <Badge variant={STATUS_BADGE_VARIANT[reservation.status]}>
-                          {t(`reservations.status.${reservation.status}`)}
-                        </Badge>
-                      </td>
-                      <td className={styles.tdMuted}>{reservation.notes || "-"}</td>
-                      <td className={styles.td}>
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => viewOnTimeline(reservation)}
-                          aria-label={t("reservations.viewAria", {
-                            name: reservation.guestName ?? t("reservations.guestFallback"),
+                {groups.hours.map((hour) => (
+                  <tbody key={hour.startTime} className={styles.tbody}>
+                    <tr className={styles.groupRow}>
+                      <th scope="rowgroup" colSpan={COLUMN_COUNT} className={styles.groupHead}>
+                        <Text as="span" className={styles.groupHour}>
+                          {fmt.formatInstant(hour.startTime, { hour: "numeric" })}
+                        </Text>{" "}
+                        <Text as="span" className={styles.groupMeta}>
+                          {t("reservations.group.summary", {
+                            parties: t("reservations.group.parties", {
+                              count: hour.reservations.length,
+                            }),
+                            covers: t("reservations.group.covers", { count: hour.covers }),
                           })}
-                        >
-                          {t("reservations.view")}
-                        </Button>
-                      </td>
+                        </Text>
+                      </th>
                     </tr>
-                  ))}
-                </tbody>
+                    {hour.reservations.map(renderRow)}
+                  </tbody>
+                ))}
+                {groups.inactive.length > 0 && (
+                  <tbody className={`${styles.tbody} ${styles.inactive}`}>
+                    <tr className={styles.groupRow}>
+                      <th scope="rowgroup" colSpan={COLUMN_COUNT} className={styles.groupHead}>
+                        {t("reservations.group.inactive", { count: groups.inactive.length })}
+                      </th>
+                    </tr>
+                    {groups.inactive.map(renderRow)}
+                  </tbody>
+                )}
               </table>
               {/* eslint-enable mbe-local/prefer-rialto-components */}
             </div>

@@ -1,7 +1,7 @@
 ---
 summary: Deposit auth fires amount_capturable_updated (not succeeded); unknown cancel reasons mark uncollectable; pending refund throws 500.
-sources: services/reservations/src/services/completed-visit-deposits.ts, services/reservations/src/services/deposit.ts, services/reservations/src/transitions/index.ts, services/reservations/src/routes/stripe-webhook.ts, services/reservations/src/services/deposit-state-machine.ts, services/reservations/src/services/hold-expiry.ts, services/reservations/src/services/deposit-hold-rls-policy.test.ts
-verified: 2a39964080eab5c02bdf13ff3b62a5b460ddd61f
+sources: services/reservations/src/services/completed-visit-deposits.ts, services/reservations/src/services/deposit.ts, services/reservations/src/transitions/index.ts, services/reservations/src/routes/stripe-webhook.ts, services/reservations/src/services/deposit-state-machine.ts, services/reservations/src/services/hold-expiry.ts, services/reservations/src/services/deposit-hold-rls-policy.test.ts, services/reservations/src/services/stripe-amount.ts
+verified: 603f34dd8c404fec3a80501fc8a67e36928d127d
 related: postgres-rls-owner-and-force
 ---
 
@@ -13,6 +13,10 @@ related: postgres-rls-owner-and-force
 - `stripe_payment_intent_id` is indexed, not unique. `withDepositVenueContext` (and `withSetupIntentVenueContext`) resolves via `SECURITY DEFINER` `app_resolve_venue_id`; zero or multiple matches return `null`, log a `warn`, and HTTP-200 no-op so Stripe does not retry forever.
 - `deposits` has no `venue_id` column. Its `deposit_isolation` RLS policy checks `reservation_id` and `hold_id` independently and requires at least one non-null — an OR across both would let one venue's row vouch for another venue's row.
 - `releaseExpiringHolds` returns only hold IDs whose Stripe cancel succeeded; holds whose cancel failed must not be deleted because a hold-backed deposit is visible to its venue only through its hold row.
+
+## Amount units
+
+- Rows hold the minor unit `Intl` reports; Stripe differs for HUF, ISK, UGX, COP, IDR and others. Convert every amount to or from Stripe with `toStripeAmount` / `fromStripeAmount`, webhook payloads included (#15019).
 
 ## Cancellation & refund edge cases
 
@@ -27,6 +31,6 @@ related: postgres-rls-owner-and-force
 - A failed release never undoes the visit. It is logged and sent to Sentry, and the sweep in `completed-visit-deposits.ts` (#14685) tries again every 6 hours for 3 days. The sweep also releases a deposit whose webhook made it `held` after the visit was completed.
 - `deposits.upgrade_fee_cents` is the table upgrade fee the guest was told is charged when they dine (#14805). `DepositService.settleVisit` charges the smaller of it and the fee on the table they sat at, and releases the rest; null releases everything. Set it only where the guest is told before paying: the page sends `shownUpgradeFeeCents`, so one loaded before the notice existed records no fee.
 - The fee is a partial capture, so there is no Stripe refund behind the `partial_refunded` it ends in. `upgrade_fee_charged_cents` marks such a row; read it before calling a deposit refunded. Stripe allows one capture per card hold and releases the remainder. Its docs do not say whether `amount_refunded` counts that remainder, so `recordPostCaptureRefund` handles both.
-- `settleVisit` records the charge before making it. The sweep's `confirmVisitCharge` asks Stripe about each one for 3 days and retries or writes off what never landed. A saved-card charge with no recorded PaymentIntent is replayed only for 23 hours, while Stripe still holds its idempotency key. After that the Sentry report "Table upgrade fee is not confirmed as charged" needs a person: look the guest up in the Stripe dashboard.
+- `settleVisit` records the charge before making it. The sweep's `confirmVisitCharge` asks Stripe about each one until it is settled (`upgrade_fee_checked_at`) and retries or writes off what never landed. A saved-card charge with no recorded PaymentIntent is replayed only for 23 hours, while Stripe still holds its idempotency key. After that it is reported once: the Sentry report "Table upgrade fee is not confirmed as charged" needs a person: look the guest up in the Stripe dashboard.
 - After three days the sweep gives up the fee on a saved card that is still `held` and marks it released.
 - Big Table event deposits are charged up front and sit at `applied`, so completing a table leaves them alone.

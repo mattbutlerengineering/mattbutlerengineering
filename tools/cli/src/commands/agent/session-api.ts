@@ -1,15 +1,13 @@
 import { Command } from "commander";
 import { DEFAULT_SESSION_CONFIG } from "@mbe/agent-core";
 import type { AgentSession, ApiResponse, PaginatedResponse, AgentSessionEvent } from "@mbe/types";
-import { createAgentApiClient } from "../../cli-api-client.js";
+import { createAgentApiClient, fetchAgentEventStream } from "../../cli-api-client.js";
 import { formatStatus, formatTimestamp, formatCost, printSession } from "./shared.js";
-
-const AGENT_API_URL = process.env.AGENT_API_URL ?? "http://localhost:3003";
 
 // ── SSE streaming helper ─────────────────────────────────────────────────
 
 async function streamEvents(sessionId: string): Promise<void> {
-  const response = await fetch(`${AGENT_API_URL}/v1/sessions/${sessionId}/events`);
+  const response = await fetchAgentEventStream(sessionId);
 
   if (!response.ok) {
     throw new Error(`Failed to connect to event stream (${response.status})`);

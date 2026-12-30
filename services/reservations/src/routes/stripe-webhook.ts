@@ -1,6 +1,7 @@
 import type { FastifyPluginAsync } from "fastify";
 import type Stripe from "stripe";
 import { createProblemDetails } from "@mbe/types";
+import { fromStripeAmount } from "../services/stripe-amount.js";
 import type { DepositService } from "../services/deposit.js";
 import type { PaymentsPort } from "../transitions/ports.js";
 import type { DomainServices } from "../services/domain-services.js";
@@ -318,7 +319,10 @@ async function onChargeRefunded(event: Stripe.Event, deps: WebhookDeps): Promise
         { depositId: deposit.id, paymentIntentId, amountRefunded: charge.amount_refunded },
         "charge.refunded received for a captured deposit; reconciling post-capture refund"
       );
-      await deps.deposits.recordPostCaptureRefund(deposit.id, charge.amount_refunded);
+      await deps.deposits.recordPostCaptureRefund(
+        deposit.id,
+        fromStripeAmount(charge.amount_refunded, charge.currency)
+      );
     }
   });
 }

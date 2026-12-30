@@ -1,5 +1,5 @@
 import type { Table, TableStatus } from "@mbe/types";
-import type { ListTablesParams } from "@mbe/api-client";
+import type { ListTablesParams, TableStatusChange } from "@mbe/api-client";
 import { createMutationHook } from "./create-mutation-hook.js";
 import { createQueryHook } from "./create-query-hook.js";
 import { RESERVATIONS_QUERY_KEY } from "./useReservations.js";
@@ -24,12 +24,13 @@ export const useTables = createQueryHook<Table[], UseTablesParams>({
 
 /** Transitions a table's operational status (`AVAILABLE` / `OCCUPIED` / `DIRTY` / `READY`). */
 export const useUpdateTableStatus = createMutationHook<
-  { tableId: string; status: TableStatus },
-  Table
+  { tableId: string; status: TableStatus; reservationId?: string },
+  TableStatusChange
 >({
-  // Clearing a table also completes the booking that sat there.
+  // Clearing a table also completes the booking that sat there, a few minutes later.
   invalidateKeys: [TABLES_QUERY_KEY, RESERVATIONS_QUERY_KEY],
   // Another host moved the table on, perhaps by seating a booking there.
   conflictKeys: [TABLES_QUERY_KEY, RESERVATIONS_QUERY_KEY],
-  mutationFn: (api, { tableId, status }) => api.tables.updateStatus(tableId, status),
+  mutationFn: (api, { tableId, status, reservationId }) =>
+    api.tables.changeStatus(tableId, status, reservationId),
 });

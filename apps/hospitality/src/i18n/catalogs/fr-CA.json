@@ -1132,6 +1132,8 @@
       "cadence": "{{every}} · {{overdue}}",
       "sendWinBack": "Envoyer une invitation de retour",
       "sendWinBackTo": "Envoyer une invitation de retour à {{name}}",
+      "winBackSentOn": "Invitation de retour envoyée le {{date}}",
+      "winBackTried": "Invitation de retour tentée le {{date}}, non confirmée",
       "autoWinBackLabel": "Reconquête automatique",
       "autoWinBackHint": "Contacte automatiquement les habitués inactifs abonnés avec un lien de réservation direct (respecte les désabonnements et un délai de 7 jours).",
       "autoWinBackSaved": "Reconquête automatique mise à jour"
@@ -1186,6 +1188,14 @@
   "inviteRsvpChip": {
     "text": "{{in}} sur {{total}} confirmés"
   },
+  "tableClear": {
+    "cleared": "{{table}} : table libérée",
+    "clearedDetail": "Sa réservation sera terminée dans 5 minutes.",
+    "undo": "Annuler",
+    "undone": "{{table}} : le groupe est de retour à la table",
+    "undoFailed": "{{table}} : impossible d’annuler",
+    "undoFailedDetail": "La réservation est peut-être déjà terminée, ou la table est de nouveau occupée."
+  },
   "timeline": {
     "page": {
       "title": "Chronologie",
@@ -1208,6 +1218,11 @@
       "closeDetails": "Fermer les détails de la réservation",
       "loadBanner": "Impossible de charger les réservations de ce soir.",
       "tableStatusBanner": "Le statut de la table n'a pas été modifié."
+    },
+    "depositWouldExpire": {
+      "titleNamed": "Le dépôt de {{name}} pourrait ne pas durer jusqu’au {{date}}",
+      "title": "Le dépôt de cette réservation pourrait ne pas durer jusqu’au {{date}}",
+      "description": "Une retenue sur carte dure environ 7 jours; d’ici là, une absence pourrait ne plus être facturable. Si vous avez besoin d’un dépôt, le client doit réserver la nouvelle date en ligne. Cette réservation garde sa table jusqu’à ce que vous l’annuliez."
     },
     "announce": {
       "seatNotFinishedNamed": "L’installation de {{name}} n’a pas abouti. Vérifiez la réservation et la table.",
@@ -1304,6 +1319,9 @@
       "cancel": "Annuler la réservation",
       "noShow": "Marquer comme absent",
       "occupied": "{{table}} est toujours occupée — libérez-la ou déplacez le groupe.",
+      "cancellation": "Annulation",
+      "override": "Réservation hors limites",
+      "venueClosed": "Établissement fermé",
       "preferredSection": "Section préférée"
     },
     "sheet": {
@@ -1499,7 +1517,8 @@
     "loaded": "Les réservations du {{date}} sont chargées.",
     "updated": "Mis à jour {{when}}",
     "kpi": {
-      "total": "Total",
+      "covers": "Couverts",
+      "total": "Réservations",
       "confirmed": "Confirmées",
       "pending": "En attente",
       "cancelled": "Annulées"
@@ -1510,7 +1529,8 @@
       "PENDING": "En attente",
       "CANCELLED": "Annulées",
       "NO_SHOW": "Absences",
-      "COMPLETED": "Terminées"
+      "COMPLETED": "Terminées",
+      "withCount": "{{label}} · {{count}}"
     },
     "search": {
       "label": "Rechercher par nom, courriel ou téléphone",
@@ -1588,6 +1608,16 @@
       "createdDescription": "{{name}} — {{time}}",
       "cancelledTitle": "Réservation annulée",
       "cancelledDescription": "La réservation de {{name}} pour {{time}} a été annulée"
+    },
+    "group": {
+      "summary": "{{parties}} · {{covers}}",
+      "parties_one": "{{count}} réservation",
+      "parties_many": "{{count}} réservations",
+      "parties_other": "{{count}} réservations",
+      "covers_one": "{{count}} couvert",
+      "covers_many": "{{count}} couverts",
+      "covers_other": "{{count}} couverts",
+      "inactive": "Annulées et absences · {{count}}"
     }
   },
   "newReservation": {
@@ -1682,6 +1712,8 @@
     },
     "card": {
       "specialOccasion": "Occasion spéciale",
+      "profileNotes": "Notes du profil",
+      "checkingAllergies": "Vérification des allergies…",
       "loadFailedTitle": "Profil du client indisponible",
       "loadFailed": "Impossible de charger le profil du client.",
       "allergyAlert": "Alerte allergie",
@@ -1689,6 +1721,8 @@
       "contact": "Coordonnées",
       "occasionHistory": "Historique des occasions",
       "staffNotes": "Notes du personnel",
+      "latestStaffNote": "Note du personnel la plus récente, {{date}} ({{total}} au total)",
+      "staffNoteOn": "Note du personnel, {{date}}",
       "showAll": "Tout afficher ({{count}})",
       "newNote": "Nouvelle note du personnel",
       "notePlaceholder": "Saisissez une note...",
@@ -2097,6 +2131,8 @@
       "authorize": "Autoriser {{amount}}",
       "saveCard": "Enregistrer le mode de paiement",
       "cancel": "Annuler",
+      "depositExists": "Cette réservation a déjà un dépôt. N’annulez pas et ne payez pas de nouveau. Communiquez avec l’établissement.",
+      "depositNotNeeded": "Cette réservation n’a pas besoin de dépôt en ce moment. Rechargez la page pour réserver de nouveau ou communiquez avec l’établissement.",
       "errorTitle": "Le paiement n’a pas abouti",
       "sessionExpired": "Votre session de réservation a expiré. Veuillez recommencer votre réservation.",
       "failed": "Le paiement a échoué"
@@ -2217,6 +2253,7 @@
         "waitingBody": "Nous vous enverrons un lien valide 15 minutes si une table correspondante se libère.",
         "notifiedHeading": "Une table est disponible",
         "notifiedBody": "Une table correspondante est prête à être réclamée avant l’expiration de la retenue.",
+        "notifiedClaimHint": "Utilisez le lien dans le message que nous vous avons envoyé pour la réclamer.",
         "claimedHeading": "Table réclamée",
         "claimedBody": "Cette offre a déjà été réclamée. Retournez sur la page de réservation pour voir les disponibilités.",
         "expiredHeading": "Offre expirée",
@@ -2906,12 +2943,22 @@
       "briefingOverview": "Résumé avant l’ouverture"
     },
     "starterLive": {
-      "tonight": "{{covers}} couverts pour {{count}} réservations ce soir",
-      "waitlist": "{{count}} groupes actifs en attente",
-      "vips": "{{count}} arrivées VIP prévues ce soir",
-      "tables": "{{tables}} tables actives · {{seats}} places",
-      "eightySixed": "{{count}} plats marqués épuisés",
-      "overbooking": "{{count}} alertes de surréservation à vérifier"
+      "tonight_one": "{{count}} réservation ce soir · couverts : {{covers}}",
+      "tonight_many": "{{count}} réservations ce soir · couverts : {{covers}}",
+      "tonight_other": "{{count}} réservations ce soir · couverts : {{covers}}",
+      "waitlist_one": "{{count}} groupe actif en attente",
+      "waitlist_many": "{{count}} groupes actifs en attente",
+      "waitlist_other": "{{count}} groupes actifs en attente",
+      "vips_one": "{{count}} arrivée VIP prévue ce soir",
+      "vips_many": "{{count}} arrivées VIP prévues ce soir",
+      "vips_other": "{{count}} arrivées VIP prévues ce soir",
+      "tables": "Tables actives : {{tables}} · places : {{seats}}",
+      "eightySixed_one": "{{count}} plat marqué épuisé",
+      "eightySixed_many": "{{count}} plats marqués épuisés",
+      "eightySixed_other": "{{count}} plats marqués épuisés",
+      "overbooking_one": "{{count}} alerte de surréservation à vérifier",
+      "overbooking_many": "{{count}} alertes de surréservation à vérifier",
+      "overbooking_other": "{{count}} alertes de surréservation à vérifier"
     },
     "context": {
       "pages": {
@@ -3137,47 +3184,18 @@
   },
   "availabilitySpecial": {
     "tab": "Dates spéciales",
-    "filterLabel": "Filtrer les dates spéciales",
-    "filter": {
-      "all": "Toutes",
-      "closures": "Fermetures",
-      "special_hours": "Horaire spécial",
-      "repeating": "Récurrentes",
-      "past": "Passées"
-    },
-    "empty": {
-      "title": "Aucune date spéciale",
-      "description": "Ajoutez une fermeture ou un horaire différent pour une date."
-    },
     "kind": {
       "closure": "Fermé",
       "sectionClosed": "{{section}} fermée",
       "bookingPaused": "Réservations suspendues : {{channels}}",
       "specialHours": "Horaire spécial"
     },
-    "repeating": "Récurrente",
     "range": "Du {{from}} au {{to}}",
     "untilReopened": "{{from}} jusqu'à la réouverture",
     "fromOn": "À partir du {{from}}",
-    "counts": "Envoyés {{sent}} · Réservés de nouveau {{rebooked}} · Injoignables {{unreachable}}",
-    "refundFailed": "Remboursement échoué ({{count}})",
-    "refundFailedNamed": "Remboursement échoué : {{names}}",
-    "refundPending": "Remboursements en attente ({{count}})",
-    "retry": "Réessayer les remboursements",
     "retried": "Remboursements remis en file ({{count}})",
     "retryError": "Impossible de mettre les remboursements en file",
-    "callListOpen": "Liste d'appels",
-    "callListFor": "Liste d'appels pour {{date}}",
-    "summariesLoadError": "Impossible de charger les totaux des fermetures",
-    "remove": "Retirer",
-    "removeClosureFor": "Retirer la fermeture pour {{date}}",
-    "editClosure": "Modifier",
-    "editClosureFor": "Modifier la fermeture pour {{date}}",
     "hoursRange": "{{from}} – {{to}}",
-    "ended": {
-      "title": "Fermeture antérieure",
-      "detail": "N'est plus active, des remboursements restent ouverts"
-    },
     "reopen": {
       "title": "Rouvrir le {{date}} ?",
       "titleSpan": "Rouvrir cette fermeture ? ({{date}})",
@@ -3237,53 +3255,6 @@
         "countLoading": "Vérification du nombre de clients touchés par cette pause…"
       }
     },
-    "series": {
-      "editDates": "Modifier les dates…",
-      "editDatesFor": "Modifier les dates de la fermeture du {{date}}",
-      "title": "Modifier les dates",
-      "dateLabel": "Date",
-      "skip": "Ignorer cette date",
-      "editThis": "Modifier cette date…",
-      "save": "Enregistrer",
-      "cancel": "Annuler",
-      "weekdays": "Se répète le",
-      "endsLabel": "Se termine le",
-      "invalidDate": "Choisissez une date couverte par la série.",
-      "invalid": "Choisissez au moins un jour de la semaine compris entre le début et la date de fin.",
-      "skippedToast": "{{date}} ignoré. Le reste de la série reste inchangé.",
-      "savedToast": "Série mise à jour",
-      "skipped": "Ignoré : {{dates}}",
-      "stranded_one": "{{count}} réservation resterait sans service avec ce changement. Fermez la date depuis Modifier cette date… pour choisir ce qui arrive.",
-      "stranded_other": "{{count}} réservations resteraient sans service avec ce changement. Fermez la date depuis Modifier cette date… pour choisir ce qui arrive.",
-      "stranded_many": "{{count}} réservations resteraient sans service avec ce changement. Fermez la date depuis Modifier cette date… pour choisir ce qui arrive.",
-      "dateChanged": "Cette date a déjà son propre changement. Retirez-le d’abord.",
-      "alreadySkipped": "Cette date est déjà ignorée.",
-      "restore": "Rétablir cette date",
-      "restoreDate": "Rétablir le {{date}}",
-      "restoredToast": "{{date}} rétablie. La série la ferme de nouveau.",
-      "changed": "Quelqu'un d'autre a modifié cette série. Les jours et la date de fin ci-dessous sont maintenant les siens; vérifiez-les avant d'enregistrer.",
-      "gone": "Quelqu'un d'autre a retiré cette fermeture récurrente; il n'y a plus rien à modifier."
-    },
-    "rowStranded_one": "{{count}} réservation resterait sans service avec ce changement. Rien n’a été annulé.",
-    "rowStranded_other": "{{count}} réservations resteraient sans service avec ce changement. Rien n’a été annulé.",
-    "rowStranded_many": "{{count}} réservations resteraient sans service avec ce changement. Rien n’a été annulé.",
-    "hours": {
-      "edit": "Modifier",
-      "editFor": "Modifier l’horaire du {{date}}",
-      "editMany": "Modifier…",
-      "editRule": "Modifier les heures spéciales {{subject}}",
-      "scope": {
-        "title": "Modifier les heures spéciales"
-      },
-      "subjectDates": "pour {{dates}}",
-      "subjectRepeat": "chaque {{days}}",
-      "removeFor": "Retirer l’horaire spécial {{subject}}",
-      "removeTitle": "Retirer l’horaire spécial {{subject}} ?",
-      "removeDescription": "La date reprend son horaire habituel. Aucune réservation n’est annulée par ce changement.",
-      "removeDescriptionMany": "Cela retire l’horaire spécial de toutes ses dates, pas d’une seule. Aucune réservation n’est annulée par ce changement.",
-      "keep": "Garder l’horaire",
-      "removedToast": "Horaire spécial retiré {{subject}}"
-    },
     "callList": {
       "title": "Liste d'appels",
       "description": "Clients qui n'ont pas confirmé un avis ni réservé de nouveau.",
@@ -3299,41 +3270,7 @@
       "date": "Date"
     },
     "add": {
-      "open": "Ajouter des dates spéciales",
-      "title": "Ajouter des dates spéciales",
-      "rowLegend": "Date {{n}}",
-      "rowLegendNamed": "Date {{n}} : {{name}}",
-      "date": "Date",
-      "dateMissing": "Choisissez une date.",
-      "dateInvalid": "Choisissez une date d’aujourd’hui ou plus tard, une seule fois et sans horaire spécial déjà défini.",
-      "kindLabel": "Ce qui se passe à la date {{n}}",
-      "kind": {
-        "closed": "Fermé",
-        "hours": "Horaire spécial"
-      },
-      "hoursOneDate": "Une date à la fois : Horaire spécial ouvre l’éditeur de la journée. Retirez les autres dates ou choisissez Fermé pour elles.",
-      "hoursHandoff": "Suivant ouvre cette date dans l’éditeur de la journée, où vous réglez ses heures.",
-      "removeRow": "Retirer la date {{n}}",
-      "addRow": "Ajouter une autre date",
-      "shareMessage": "Utiliser un seul message pour toutes les dates",
-      "sharedMessage": "Message aux clients (toutes les dates)",
-      "next": "Suivant",
-      "saveMixed_one": "Enregistrer {{count}} date · {{parts}}",
-      "saveMixed_other": "Enregistrer {{count}} dates · {{parts}}",
-      "saveMixed_many": "Enregistrer {{count}} dates · {{parts}}",
-      "saved_one": "{{count}} date spéciale enregistrée",
-      "saved_other": "{{count}} dates spéciales enregistrées",
-      "saved_many": "{{count}} dates spéciales enregistrées",
-      "savedNotified_one": "{{count}} date spéciale enregistrée · {{notified}} avisés",
-      "savedNotified_other": "{{count}} dates spéciales enregistrées · {{notified}} avisés",
-      "savedNotified_many": "{{count}} dates spéciales enregistrées · {{notified}} avisés",
-      "nothingCancelled": "Aucune réservation n’a été annulée et aucun client n’a été avisé. Corrigez et enregistrez à nouveau.",
-      "maybeSaved": "Impossible de confirmer cet enregistrement. Il a peut-être été appliqué et des réservations annulées. Enregistrez de nouveau sans modification pour voir ce qui s'est passé, ou consultez les dates spéciales.",
-      "savedEarlier": {
-        "title": "Déjà enregistré",
-        "body": "Un essai précédent pour {{dates}} a été enregistré : {{summary}}. Les clients ont été traités selon les choix de cet essai; les modifications faites ensuite n'ont pas été appliquées. Ouvrez les dates spéciales pour voir le résultat.",
-        "bodyPlain": "Un essai précédent pour {{dates}} a été enregistré. Les modifications faites ensuite n'ont pas été appliquées. Ouvrez les dates spéciales pour voir le résultat."
-      }
+      "maybeSaved": "Impossible de confirmer cet enregistrement. Il a peut-être été appliqué et des réservations annulées. Enregistrez de nouveau sans modification pour voir ce qui s'est passé, ou consultez les dates spéciales."
     },
     "holidays": {
       "heading": "Jours fériés à venir",
@@ -3342,9 +3279,6 @@
       "closeUsual_other": "Fermer ces {{count}} jours",
       "closeUsual_many": "Fermer ces {{count}} jours",
       "closedToast": "Fermé : {{names}}",
-      "savedNotified_one": "{{title}} · {{count}} client avisé",
-      "savedNotified_other": "{{title}} · {{count}} clients avisés",
-      "savedNotified_many": "{{title}} · {{count}} clients avisés",
       "choice": {
         "closed": "Fermé",
         "openAsUsual": "Heures habituelles",
@@ -3412,206 +3346,26 @@
       "closeOneTitle": "Fermer {{name}} ?",
       "closeOneDescription": "Ceci remplace ce qui est planifié pour {{name}}, {{date}}. Les clients ne pourront pas réserver cette date.",
       "closeOneConfirm": "Fermer {{name}}"
-    },
-    "scope": {
-      "label": "Modifier",
-      "only": "Seulement le {{date}}",
-      "following": "Cette date et les suivantes à partir du {{date}}",
-      "all": "Toutes les dates",
-      "continue": "Continuer"
-    },
-    "repeatRange": "Chaque {{days}}, du {{from}} au {{to}}",
-    "repeatFrom": "Chaque {{days}}, à partir du {{from}}",
-    "listLabel": "Vos dates spéciales"
+    }
   },
   "availabilitySchedules": {
-    "tabsLabel": "Vue des disponibilités",
-    "tabCalendar": "Calendrier",
-    "tabSchedules": "Heures saisonnières",
-    "title": "Heures saisonnières",
     "regularMarker": "Heures habituelles",
-    "newTitle": "Nouvelles heures saisonnières",
-    "duplicateTitle": "Dupliquer les heures saisonnières",
-    "editTitle": "Modifier {{name}}",
-    "editNamed": "Modifier {{name}}",
-    "duplicateNamed": "Dupliquer {{name}}",
-    "deleteNamed": "Supprimer {{name}}",
-    "delete": "Supprimer",
-    "deleteTitle": "Supprimer {{name}} ?",
-    "deleteDescription": "Aucune date n’utilise ces heures saisonnières; rien ne change pour les clients. Cette action est irréversible.",
-    "deleteBlocked": "Utilisé le {{where}}; transférez d’abord ces jours à d’autres heures saisonnières",
-    "notUsed": "Pas encore utilisé",
-    "usedByRules_one": "Utilisé par {{count}} règle Utiliser des heures saisonnières",
-    "usedByRules_other": "Utilisé par {{count}} règles Utiliser des heures saisonnières",
-    "usedByRules_many": "Utilisé par {{count}} de règles Utiliser un horaire",
-    "deleteBlockedRules": "{{where}}; transférez d’abord ces dates à d’autres heures saisonnières",
     "everyDay": "tous les jours",
-    "usageRange": "{{from}} – {{to}}, {{days}}",
-    "usageFrom": "À partir du {{from}}, {{days}}",
-    "usageUntil": "Jusqu’au {{to}}, {{days}}",
     "copyName": "{{name}} (copie)",
-    "name": "Nom des heures saisonnières",
-    "useOn": "Utiliser le",
-    "startsOn": "Début",
-    "endsOn": "Fin",
-    "noStart": "Tout de suite",
-    "noEnd": "Sans fin",
-    "thisSchedule": "Ces heures saisonnières",
-    "suggest": {
-      "use": "Utiliser « {{name}} »",
-      "spring": "Horaire du printemps",
-      "summer": "Horaire d’été",
-      "autumn": "Horaire d’automne",
-      "winter": "Horaire d’hiver",
-      "from": "Horaire à partir du {{from}}",
-      "range": "Horaire du {{from}} au {{to}}"
-    },
-    "impactNone": "Pas encore utilisé à une date",
-    "overlap": "{{name}} chevauche {{other}}.",
-    "overlapNewWins": "{{name}} l’emporte",
-    "overlapExistingWins": "{{name}} l’emporte",
-    "keepTheirs": "Conserver les leurs",
-    "replaceThem": "Les remplacer",
     "save": "Enregistrer",
     "cancel": "Annuler",
-    "saved": "{{name}} enregistré",
-    "deleted": "{{name}} supprimé",
-    "saveError": "Enregistrement impossible",
-    "conflict": "Quelqu’un a modifié les disponibilités avant vous. La dernière version se charge. Vérifiez-la, puis réessayez.",
-    "invalid": "Ces réglages de disponibilité ne concordent pas. Vérifiez les heures et les dates, puis réessayez.",
-    "impact_one": "S’applique à {{count}} date à venir",
-    "impact_other": "S’applique à {{count}} dates à venir",
-    "impact_many": "S’applique à {{count}} de dates à venir",
-    "alsoApply": {
-      "legend": "Appliquer aussi à {{service}} dans :"
-    },
-    "ownChanges_one": "{{count}} date a déjà ses propres changements",
-    "ownChanges_other": "{{count}} dates ont déjà leurs propres changements",
-    "ownChanges_many": "{{count}} de dates ont déjà leurs propres changements",
-    "stranded_one": "{{count}} réservation à venir serait hors du nouvel horaire.",
-    "stranded_other": "{{count}} réservations à venir seraient hors du nouvel horaire.",
-    "stranded_many": "{{count}} de réservations à venir seraient hors du nouvel horaire.",
     "discard": {
       "title": "Abandonner vos modifications ?"
     },
-    "conflictReview": {
-      "alsoChanged": "Appliquer aussi à : {{names}} a changé en premier",
-      "alsoRemoved": "Appliquer aussi à : {{names}} n’offre plus ce service",
-      "loading": "Chargement de la dernière version…",
-      "gone": "Ces heures saisonnières ont été supprimées; vos modifications ne peuvent pas être enregistrées. Abandonnez-les pour fermer.",
-      "added": "Ajouté : {{names}}",
-      "removed": "Retiré : {{names}}",
-      "changed": "Heures modifiées : {{names}}",
-      "renamed": "Renommé en {{name}}",
-      "hint": "Réappliquer conserve les modifications de l’autre personne et ajoute les vôtres par-dessus. Vérifiez le résultat, puis enregistrez.",
-      "reapply": "Réappliquer mes modifications",
-      "startOver": "Recommencer",
-      "regularReplaced": "Les heures habituelles sont maintenant {{name}}"
-    },
     "regularWeek": {
-      "title": "Modifier les heures habituelles",
-      "appliesTo": "S’applique à {{days}}. Les autres jours gardent leurs heures.",
-      "becomes": "Elles deviennent vos heures habituelles : ouvert {{days}}.",
-      "closedDays_one": "{{days}} est fermé.",
-      "closedDays_other": "{{days}} sont fermés.",
-      "closedDays_many": "{{days}} sont fermés.",
-      "outside": "{{days}} utilisent « {{name}} ». Il figure sous Autres heures saisonnières.",
-      "noEnd": "Sans fin : elles deviennent les nouvelles heures habituelles",
-      "save": "Enregistrer les heures dès le {{date}}",
-      "saved": "{{name}} dès le {{date}}",
-      "savedWeek": "Heures habituelles modifiées dès le {{date}}",
-      "start": {
-        "today": "Commencer aujourd’hui",
-        "tomorrow": "Commencer demain"
-      },
       "duplicate": "Dupliquer les heures habituelles…"
     },
     "compare": {
       "open": "Comparer les services",
-      "title": "Comparer les services",
-      "service": "Service",
-      "opens": "Ouverture",
-      "lastSeating": "Dernier service à table",
-      "closes": "Fermeture",
-      "booking": "Réservations",
-      "select": "Sélectionner {{name}}",
-      "setSelected": "Définir la sélection à…",
-      "leaveAsIs": "Laisser tel quel",
-      "nothing": "Il faut un service proposé par au moins deux heures saisonnières pour comparer.",
-      "impact": "Modifie {{schedules}} · {{dates}}",
-      "apply_one": "Appliquer à {{count}} sélectionné",
-      "apply_other": "Appliquer à {{count}} sélectionnés",
-      "apply_many": "Appliquer à {{count}} de sélectionnés",
-      "impactSchedules_one": "{{count}} heures saisonnières",
-      "impactSchedules_other": "{{count}} heures saisonnières",
-      "impactSchedules_many": "{{count}} d’horaires",
-      "impactDates_one": "{{count}} date à venir",
-      "impactDates_other": "{{count}} dates à venir",
-      "impactDates_many": "{{count}} de dates à venir",
-      "save_one": "Enregistrer {{count}} heures saisonnières",
-      "save_other": "Enregistrer {{count}} heures saisonnières",
-      "save_many": "Enregistrer {{count}} d’horaires",
-      "saved_one": "{{count}} heures saisonnières mises à jour",
-      "saved_other": "{{count}} heures saisonnières mises à jour",
-      "saved_many": "{{count}} d’horaires mis à jour",
-      "blocked": "Modifiez une ligne pour enregistrer.",
-      "different": "+ heures différentes",
-      "editSchedule": "Modifier les heures saisonnières"
-    },
-    "copy": {
-      "title": "Copier le {{date}} vers d’autres jours",
-      "days": "Jours",
-      "everyWeek": "Chaque semaine…",
-      "everyWeekHint": "Chaque semaine… modifie vos heures habituelles à partir du {{date}}.",
-      "passed_one": "{{days}} est déjà passé cette semaine.",
-      "passed_many": "{{days}} sont déjà passés cette semaine.",
-      "passed_other": "{{days}} sont déjà passés cette semaine.",
-      "closedOn_one": "{{days}} est fermé le {{dates}}. Rouvrez-le pour modifier son horaire.",
-      "closedOn_many": "{{days}} sont fermés le {{dates}}. Rouvrez-les pour modifier leur horaire.",
-      "closedOn_other": "{{days}} sont fermés le {{dates}}. Rouvrez-les pour modifier leur horaire.",
-      "consequenceThisWeek": "{{days}} suivront l’horaire du {{weekday}} ({{hours}}) pour {{dates}}.",
-      "alreadySame_one": "{{days}} a déjà cet horaire.",
-      "alreadySame_many": "{{days}} ont déjà cet horaire.",
-      "alreadySame_other": "{{days}} ont déjà cet horaire.",
-      "allSame": "Ces jours ont déjà l’horaire du {{weekday}}.",
-      "saveTo": "Copier vers {{days}}",
-      "save": "Copier",
-      "closed": "fermé",
-      "copied": "Horaire du {{weekday}} copié vers {{dates}}",
-      "blocked": {
-        "daysRequired": "Choisissez au moins un jour où copier.",
-        "noDates": "Ces jours sont déjà passés cette semaine."
-      }
+      "title": "Comparer les services"
     },
     "nudge": {
-      "label": "Suggestion",
-      "text": "{{weekday}} a connu {{count}} changements ponctuels.",
-      "make": "Faire de ces heures les heures habituelles du {{weekday}}",
       "created": "Heures habituelles du {{weekday}} mises à jour"
-    },
-    "blocked": {
-      "conflict": "Répondez au message ci-dessus pour enregistrer.",
-      "startRequired": "Choisissez une date de début pour enregistrer.",
-      "endBeforeStart": "La date de fin est avant la date de début.",
-      "nameRequired": "Nommez ces heures saisonnières pour enregistrer.",
-      "nameRequiredPeriod": "Nommez cette période pour enregistrer.",
-      "servicesRequired": "Ajoutez un service pour enregistrer.",
-      "serviceNameRequired": "Nommez le nouveau service pour enregistrer.",
-      "replacesRegularWeek": "Sans date de fin, ceci remplace vos heures habituelles. Ajoutez une date de fin ou utilisez Modifier les heures habituelles…"
-    },
-    "edit": "Modifier",
-    "duplicate": "Dupliquer",
-    "layer": {
-      "regularWeek": "Heures habituelles",
-      "intro": "Votre semaine type. Les autres heures saisonnières et les dates spéciales la modifient les jours qu’elles couvrent.",
-      "add": "Ajouter des heures saisonnières…",
-      "other": "Autres heures saisonnières",
-      "booking": "Réservation : {{rules}} · Modifier",
-      "bookingUnset": "Réservation : pas encore configurée · Configurer",
-      "closeCompare": "Fermer",
-      "appliesFrom": "Les changements s’appliquent dès aujourd’hui, {{date}}.",
-      "startLater": "Commencer plus tard…",
-      "discard": "Abandonner"
     }
   },
   "availability": {
@@ -3706,7 +3460,6 @@
       }
     },
     "drawer": {
-      "useBlockedClosed": "Fermé toute la journée. Retirez la fermeture pour utiliser d’autres heures.",
       "summaryOpen": "Ouvert pour {{services}}.",
       "summaryClosed": "Fermé.",
       "closedRegular": "Fermé. Vos heures habituelles n'incluent pas le {{weekday}}.",
@@ -3717,32 +3470,6 @@
       "guestMessage": "Message pour les clients : « {{message}} »",
       "staffNote": "Note pour le personnel : {{note}}",
       "refreshError": "Impossible de vérifier s’il y a des horaires plus récents",
-      "finishDraftFirst": "Enregistrez ou annulez d’abord vos modifications de ce jour.",
-      "hoursDiffer": "Ces dates ont des horaires différents. Les lignes ci-dessous viennent du {{date}}.",
-      "waitForReload": "Vous pourrez modifier une fois les horaires les plus récents chargés.",
-      "reloadHours": "Recharger les horaires",
-      "ifRemoved": "Si retiré : {{result}}",
-      "removalNone": "aucun changement pour ce jour",
-      "schedule": {
-        "spanRange": "{{from}} – {{to}}",
-        "spanFrom": "à partir du {{from}}",
-        "spanUntil": "jusqu’au {{to}}",
-        "subjectDated": "{{name}} ({{span}})",
-        "subjectRule": "« {{label}} » le {{date}}",
-        "editNamed": "Modifier {{name}}",
-        "changeFor": "Modifier les heures saisonnières du {{date}}",
-        "removeFor": "Retirer {{subject}}",
-        "removeTitle": "Retirer {{subject}} ?",
-        "removeDescriptionDated": "{{name}} cesse de s’appliquer à toutes les dates de cette période, pas seulement à celle-ci. Ces dates reviennent à vos heures habituelles ou à d’autres heures saisonnières qui les couvrent. Les heures saisonnières restent dans l’onglet Heures saisonnières. Cela n’annule jamais de réservations.",
-        "removeDescriptionRule": "La date revient aux heures saisonnières qui la couvrent. Cela n’annule jamais de réservations.",
-        "removeDescriptionRuleMany": "Cela le retire de toutes les dates qu’il couvre, pas seulement d’une. Cela n’annule jamais de réservations.",
-        "keepSchedule": "Garder les heures saisonnières",
-        "keep": "Garder",
-        "removedToast": "{{subject}} retiré",
-        "scope": {
-          "title": "Modifier {{name}}"
-        }
-      },
       "layer": {
         "tonight": "Ce soir",
         "allDay": "Toute la journée",
@@ -3781,42 +3508,11 @@
         "pacing_many": "Cadence de {{count}} couverts"
       },
       "removal": {
-        "serviceOpens": "{{name}} ouvre {{from}} – {{to}}",
-        "serviceCloses": "{{name}} n'est plus ouvert",
-        "opensAt_one": "{{name}} ouvre à {{time}}",
-        "opensAt_other": "{{name}} ouvre à {{time}}",
-        "opensAt_many": "{{name}} ouvre à {{time}}",
-        "closesLater_one": "{{name}} ferme de nouveau à {{time}}",
-        "closesLater_other": "{{name}} ferme de nouveau à {{time}}",
-        "closesLater_many": "{{name}} ferme de nouveau à {{time}}",
-        "closesEarlier_one": "{{name}} ferme à {{time}}",
-        "closesEarlier_other": "{{name}} ferme à {{time}}",
-        "closesEarlier_many": "{{name}} ferme à {{time}}",
-        "lastSeating_one": "{{name}}, dernière table à {{time}}",
-        "lastSeating_other": "{{name}}, dernière table à {{time}}",
-        "lastSeating_many": "{{name}}, dernière table à {{time}}",
-        "reopens": "rouvre {{from}} – {{to}}",
-        "reopensAllDay": "rouvre toute la journée",
-        "serviceReopens": "{{name}} rouvre {{from}} – {{to}}",
-        "channelBackOn": "reprise : {{channels}}, {{from}} – {{to}}",
         "channel": {
           "online": "les réservations en ligne",
           "phone": "les réservations par téléphone",
           "waitlist": "la liste d'attente"
-        },
-        "closes": "fermé {{from}} – {{to}}",
-        "bookingOn": {
-          "online": "les réservations en ligne reprennent",
-          "phone": "les réservations par téléphone reprennent",
-          "waitlist": "la liste d'attente reprend"
-        },
-        "bookingOff": {
-          "online": "réservations en ligne désactivées",
-          "phone": "réservations par téléphone désactivées",
-          "waitlist": "liste d'attente désactivée"
-        },
-        "pacingLifted": "limite de cadence retirée",
-        "pacingSet": "cadence de {{covers}} couverts par service de places"
+        }
       },
       "loadError": "Impossible de charger pourquoi ce jour est ainsi"
     },
@@ -3930,7 +3626,6 @@
       }
     },
     "migrationBanner": "Vos heures ont été reprises. Rien n’a changé pour les clients.",
-    "historyButton": "Historique",
     "undo": {
       "action": "Annuler",
       "done": "Modification annulée",
@@ -4015,16 +3710,6 @@
       "viewAllActivity": "Voir toute l’activité de l’établissement"
     },
     "editor": {
-      "edit": "Modifier {{name}}",
-      "addService": "Ajouter un service",
-      "addServicePlaceholder": "Ajouter un service…",
-      "newService": "Un nouveau service…",
-      "newServiceName": "Nouveau service",
-      "serviceName": "Nom du service",
-      "serviceLine": "{{name}} {{from}} – {{to}}",
-      "opens": "Ouvre",
-      "lastSeating": "Dernière prise de table",
-      "closes": "Ferme",
       "fixedTimes": "Heures de prise de table fixes : {{times}}",
       "bookingOptions": {
         "onlinePhone": "En ligne + téléphone",
@@ -4038,137 +3723,12 @@
       "overnightNextDay_one": "Ferme à {{time}} le lendemain",
       "overnightNextDay_other": "Ferme à {{time}} le lendemain",
       "overnightNextDay_many": "Ferme à {{time}} le lendemain",
-      "held_one": "Votre modification de {{names}} ne sera pas enregistrée : ce service n’est pas dans ce que vous modifiez maintenant.",
-      "held_many": "Vos modifications de {{names}} ne seront pas enregistrées : ces services ne sont pas dans ce que vous modifiez maintenant.",
-      "held_other": "Vos modifications de {{names}} ne seront pas enregistrées : ces services ne sont pas dans ce que vous modifiez maintenant.",
-      "overridden_one": "Vos heures pour {{names}} ne seront pas utilisées : ce que vous modifiez les définit déjà.",
-      "overridden_many": "Vos heures pour {{names}} ne seront pas utilisées : ce que vous modifiez les définit déjà.",
-      "overridden_other": "Vos heures pour {{names}} ne seront pas utilisées : ce que vous modifiez les définit déjà.",
-      "remove": "Retirer {{name}}",
-      "scope": {
-        "label": "Vous modifiez",
-        "date": "Cette date seulement",
-        "weekday": "Chaque {{weekday}} à partir du {{date}}",
-        "schedule": "Partout où “{{name}}” est utilisé",
-        "regularWeekday": "Chaque {{weekday}} des heures habituelles"
-      },
-      "until": "Jusqu’au",
-      "noEnd": "Sans date de fin",
-      "tabsLabel": "Éditeur du jour",
-      "tabEdit": "Modifier",
-      "tabPreview": "Aperçu",
-      "previewEmpty": "Modifiez quelque chose pour voir l’aperçu.",
-      "scopeCount_one": "S’applique à {{count}} date",
-      "scopeCount_other": "S’applique à {{count}} dates",
-      "scopeCount_many": "S’applique à {{count}} dates",
-      "ownChanges_one": "{{count}} date de cette portée a déjà ses propres changements",
-      "ownChanges_other": "{{count}} dates de cette portée ont déjà leurs propres changements",
-      "ownChanges_many": "{{count}} dates de cette portée ont déjà leurs propres changements",
-      "keepTheirs": "Garder les leurs",
-      "replaceThem": "Les remplacer",
-      "save_one": "Enregistrer {{count}} date",
-      "save_other": "Enregistrer {{count}} dates",
-      "save_many": "Enregistrer {{count}} dates",
-      "cancel": "Annuler",
-      "savedOne": "{{date}} mis à jour",
-      "savedMany_one": "{{count}} date mise à jour",
-      "savedMany_other": "{{count}} dates mises à jour",
-      "savedMany_many": "{{count}} dates mises à jour",
-      "saveError": "Impossible d’enregistrer ces heures",
-      "stranded_one": "{{count}} réservation serait hors de ces heures. Modifiez les heures ou réglez d’abord la réservation.",
-      "stranded_other": "{{count}} réservations seraient hors de ces heures. Modifiez les heures ou réglez d’abord les réservations.",
-      "stranded_many": "{{count}} réservations seraient hors de ces heures. Modifiez les heures ou réglez d’abord les réservations.",
-      "strandedRule_one": "{{count}} réservation serait hors des nouvelles heures. Rien n’a été annulé. Modifiez les heures ou réglez d’abord la réservation.",
-      "strandedRule_other": "{{count}} réservations seraient hors des nouvelles heures. Rien n’a été annulé. Modifiez les heures ou réglez d’abord les réservations.",
-      "strandedRule_many": "{{count}} réservations seraient hors des nouvelles heures. Rien n’a été annulé. Modifiez les heures ou réglez d’abord les réservations.",
-      "conflict": {
-        "title": "Quelqu’un a modifié la disponibilité avant vous",
-        "theirs_one": "{{summary}} (enregistré par {{who}} à {{time}}).",
-        "theirs_other": "{{summary}} (enregistré par {{who}} à {{time}}).",
-        "theirs_many": "{{summary}} (enregistré par {{who}} à {{time}}).",
-        "theirsUnknown": "Un autre changement a été enregistré après le début de vos modifications.",
-        "since": "Ces changements ont été enregistrés après le début de vos modifications, du plus récent au plus ancien :",
-        "earlier_one": "Et {{count}} changement antérieur qui n’est pas listé.",
-        "earlier_many": "Et {{count}} de changements antérieurs qui ne sont pas listés.",
-        "earlier_other": "Et {{count}} changements antérieurs qui ne sont pas listés.",
-        "review": "Examiner son changement",
-        "overwrite": "Remplacer",
-        "discard": "Abandonner le mien",
-        "theirsHeading": "Son changement",
-        "yoursHeading": "Votre brouillon",
-        "yourService": "{{name}} {{from}} – {{to}}",
-        "back": "Retourner à mon brouillon",
-        "again": "Quelqu’un a enregistré de nouveau pendant votre réflexion. Vérifiez son dernier changement, puis écrasez ou retournez à votre brouillon.",
-        "unavailable": "L’écrasement n’est pas disponible pour le moment. Retournez à votre brouillon, ou abandonnez-le et recommencez."
-      },
-      "blocked": {
-        "serviceName": "Nommez le nouveau service pour enregistrer.",
-        "noChange": "Modifiez les heures pour enregistrer.",
-        "noDates": "Ce que vous modifiez ne touche aucune date : il n’y a rien à enregistrer.",
-        "keptOwn": "Chaque date garde ses propres modifications. Choisissez Les remplacer pour enregistrer."
-      },
-      "saveThisDate": "Enregistrer pour cette date",
-      "review_one": "Vérifier {{count}} date…",
-      "review_other": "Vérifier {{count}} dates…",
-      "review_many": "Vérifier {{count}} dates…",
-      "keepsOwn_one": "{{count}} conserve son horaire propre",
-      "keepsOwn_other": "{{count}} conservent leur horaire propre",
-      "keepsOwn_many": "{{count}} conservent leur horaire propre",
-      "confirm": {
-        "title": "Confirmer le changement sur plusieurs dates",
-        "back": "Retour",
-        "summary_one": "Cela modifie {{count}} date, jusqu’au {{end}}.",
-        "summary_other": "Cela modifie {{count}} dates, jusqu’au {{end}}.",
-        "summary_many": "Cela modifie {{count}} dates, jusqu’au {{end}}.",
-        "kept_one": "{{count}} date de cette portée conserve son horaire propre; {{saved}} sur {{total}} sont enregistrées.",
-        "kept_other": "{{count}} dates de cette portée conservent leur horaire propre; {{saved}} sur {{total}} sont enregistrées.",
-        "kept_many": "{{count}} dates de cette portée conservent leur horaire propre; {{saved}} sur {{total}} sont enregistrées.",
-        "replaced_one": "{{count}} date avec ses propres changements sera remplacée.",
-        "replaced_other": "{{count}} dates avec leurs propres changements seront remplacées.",
-        "replaced_many": "{{count}} dates avec leurs propres changements seront remplacées."
-      }
+      "remove": "Retirer {{name}}"
     },
     "preview": {
-      "title": "Aperçu pour les clients",
-      "draft": "Brouillon, non enregistré",
-      "summary": "{{added}} · {{removed}}",
-      "addedCount_one": "{{count}} heure ajoutée",
-      "addedCount_many": "{{count}} heures ajoutées",
-      "addedCount_other": "{{count}} heures ajoutées",
-      "removedCount_one": "{{count}} retirée",
-      "removedCount_many": "{{count}} retirées",
-      "removedCount_other": "{{count}} retirées",
-      "added": "{{time}} ajoutée",
-      "removed": "{{time}} retirée",
-      "slow": "L’aperçu prend plus de temps que d’habitude",
-      "unavailable": "Aperçu indisponible",
-      "noTimes": "Aucune heure à cette date",
-      "date": "Date de l’aperçu",
-      "summaryAffected": "{{summary}} · {{affected}}",
-      "affectedCount_one": "{{count}} réservation touchée",
-      "affectedCount_many": "{{count}} réservations touchées",
-      "affectedCount_other": "{{count}} réservations touchées",
-      "unavailableHelp": "Vous pouvez quand même enregistrer; la vérification des réservations est refaite à ce moment.",
-      "empty": "Faites un changement pour voir ce que verront les clients et quelles réservations sont touchées.",
-      "noDates": "Aucune date n’utilise cela pour l’instant; il n’y a rien à prévisualiser.",
-      "fields": "Remplissez les champs obligatoires pour voir l’aperçu.",
-      "conflict": "Revoyez d’abord l’autre changement. L’aperçu revient après que vous aurez réappliqué ou abandonné le vôtre.",
-      "movedNoReview": "Les heures ont changé depuis que vous avez commencé. Cet aperçu utilise les heures les plus récentes. Si Appliquer s’arrête, vérifiez et réessayez.",
       "moved": "Les heures ont changé depuis que vous avez commencé. Cet aperçu utilise les heures les plus récentes, et Enregistrer vous demandera de les revoir avant de remplacer quoi que ce soit.",
-      "retry": "Réessayer",
-      "stranded_one": "{{count}} réservation serait hors de ces heures",
-      "stranded_many": "{{count}} réservations seraient hors de ces heures",
-      "stranded_other": "{{count}} réservations seraient hors de ces heures",
       "strandedItem": "{{name}} · {{date}} · {{time}} · {{size}} personnes · {{reason}}",
-      "strandedMore": "et {{count}} de plus à des dates ultérieures de la portée",
-      "compare": "Comparer avec",
-      "compareSaved": "Dernier enregistrement",
-      "compareRegularWeek": "Heures habituelles",
       "party": "Groupe",
-      "prevDate": "Date précédente",
-      "nextDate": "Date suivante",
-      "strandedShow": "Afficher",
-      "strandedBack": "Retour au début",
       "reason": {
         "closed": "fermé",
         "outside_service": "hors service",
@@ -4305,7 +3865,6 @@
       "impact_other": "{{count}} réservations · {{guests}} personnes sont réservées durant cette fermeture",
       "impact_many": "{{count}} de réservations · {{guests}} personnes sont réservées durant cette fermeture",
       "impactNone": "Aucune réservation durant cette fermeture.",
-      "impactError": "Impossible de vérifier les réservations existantes. Modifiez un champ pour réessayer.",
       "impactFailed": "Impossible de vérifier les réservations existantes.",
       "checkAgain": "Vérifier de nouveau",
       "guestsWillSee": "Les clients verront : {{date}} · {{status}}",
@@ -4364,9 +3923,6 @@
       },
       "toast": {
         "paused": "Réservations en ligne en pause",
-        "notified_one": "{{date}} fermé · {{count}} réservation avisée",
-        "notified_other": "{{date}} fermé · {{count}} réservations avisées",
-        "notified_many": "{{date}} fermé · {{count}} réservations avisées",
         "many_one": "{{count}} date fermée",
         "many_other": "{{count}} dates fermées",
         "many_many": "{{count}} dates fermées",
@@ -4528,21 +4084,15 @@
       "clearChanges": "Effacer les modifications",
       "use": {
         "titleSchedule": "Utiliser des heures saisonnières pour les dates sélectionnées",
-        "titleDay": "Utiliser les heures d’un autre jour",
         "titleScheduleOne": "Utiliser des heures saisonnières le {{date}}",
-        "titleDayOne": "Utiliser les heures d’un autre jour le {{date}}",
-        "blockedSame": "C’est la date que vous modifiez. Choisissez un autre jour.",
         "schedule": "Heures saisonnières",
-        "from": "Copier les heures du",
         "cancel": "Annuler",
         "save_one": "Appliquer à {{count}} date",
         "save_other": "Appliquer à {{count}} dates",
         "save_many": "Appliquer à {{count}} dates",
         "saved_one": "{{count}} date mise à jour",
         "saved_other": "{{count}} dates mises à jour",
-        "saved_many": "{{count}} dates mises à jour",
-        "blockedDay": "Choisissez un jour dont copier les heures.",
-        "blockedClosed": "Ce jour n’a pas d’heures. Choisissez un jour ouvert."
+        "saved_many": "{{count}} dates mises à jour"
       },
       "clearDialog": {
         "title_one": "Effacer les modifications de {{count}} date ?",
@@ -4719,7 +4269,6 @@
       "heading": "Heures habituelles"
     },
     "bookingRules": {
-      "open": "Règles de réservation…",
       "title": "Règles de réservation",
       "description": "Quand les clients peuvent réserver en ligne, quelles que soient vos heures.",
       "daysAhead": "Combien de jours à l’avance (jours)",
@@ -4803,7 +4352,6 @@
       "reopens": "Réouverture",
       "seasonalStarts": "Début des heures saisonnières : {{name}}",
       "seasonalEnds": "Fin des heures saisonnières : {{name}}",
-      "regularHours": "Nouvelles heures habituelles en vigueur",
       "holiday": "{{name}} n’est pas encore planifié",
       "openDay": "{{change}}, voir la journée",
       "empty": "Rien d’autre ne change dans les 7 prochains jours",
@@ -5551,9 +5099,10 @@
       "DISMISSED": "Écarté"
     },
     "filter": {
-      "all": "Tous",
+      "all": "En attente",
       "open": "Ouverts",
-      "drafted": "Brouillons"
+      "drafted": "Brouillons",
+      "closed": "Fermés"
     },
     "empty": {
       "heading": "Aucun dossier à récupérer",
@@ -5575,6 +5124,7 @@
       "waitlistEntry": "Groupe de {{size}}, {{status}}",
       "deposit": "Dépôt",
       "depositState": "Dépôt de {{amount}}, {{status}}",
+      "bookingState": "Statut de la réservation : {{state}}",
       "savedReply": "Réponse enregistrée",
       "draftReply": "Rédiger une réponse",
       "resolve": "Marquer comme résolu",
@@ -5600,7 +5150,15 @@
         "cancelled": "Annulé"
       }
     },
-    "noComment": "Aucun commentaire"
+    "noComment": "Aucun commentaire",
+    "notes": {
+      "title": "Mots de clients satisfaits",
+      "loadError": "Impossible de charger les mots des clients.",
+      "showAll_one": "Afficher les {{count}} mots",
+      "showAll_many": "Afficher les {{count}} mots",
+      "showAll_other": "Afficher les {{count}} mots",
+      "showFewer": "Afficher moins"
+    }
   },
   "night": {
     "title": "La soirée en chiffres",
@@ -7056,13 +6614,16 @@
       "compare": "Comparer les services",
       "duplicate": "Dupliquer",
       "delete": "Supprimer",
-      "deleteBlocked": "Utilisé par {{count}} exception(s)",
+      "deleteBlocked_one": "Utilisé par {{count}} exception",
+      "deleteBlocked_many": "Utilisé par {{count}} exceptions",
+      "deleteBlocked_other": "Utilisé par {{count}} exceptions",
       "applyToDates": "Appliquer à des dates…",
       "edit": "Modifier",
       "closed": "Fermé",
       "open": "Ouvert",
       "addServiceDay": "Ajouter",
       "removeServiceDay": "Retirer",
+      "dayAction": "{{action}} : {{service}}, {{day}}",
       "service": "Service",
       "schedule": "Horaire",
       "interval": "Intervalle (min)",
@@ -7115,7 +6676,9 @@
       "targetChannel": "Canal de réservation",
       "targetSection": "Section",
       "targetTable": "Tables précises",
-      "sectionCount": "{{count}} tables",
+      "sectionCount_one": "{{count}} table",
+      "sectionCount_many": "{{count}} tables",
+      "sectionCount_other": "{{count}} tables",
       "startsOn": "Début",
       "endsOn": "Fin",
       "untilReopen": "Jusqu’à réouverture",
@@ -7148,6 +6711,7 @@
       "close": "Fermer",
       "confirm": "Confirmer",
       "callList": "Liste d’appels",
+      "past": "Passé",
       "retryRefunds": "Réessayer les remboursements",
       "loadError": "Impossible de charger la disponibilité.",
       "noVenue": "Sélectionnez un établissement.",
@@ -7203,9 +6767,15 @@
       "modeLabel": "Mode du restaurant",
       "savedToast": "Mode réglé sur {{mode}}",
       "pausedToast": "Changements d’heure mis en pause",
-      "activeAuthorizations": "{{count}} autorisations actives",
-      "pendingNotifications": "{{count}} avis en attente",
-      "failedNotifications": "{{count}} avis échoués",
+      "activeAuthorizations_one": "{{count}} autorisation active",
+      "activeAuthorizations_many": "{{count}} autorisations actives",
+      "activeAuthorizations_other": "{{count}} autorisations actives",
+      "pendingNotifications_one": "{{count}} avis en attente",
+      "pendingNotifications_many": "{{count}} avis en attente",
+      "pendingNotifications_other": "{{count}} avis en attente",
+      "failedNotifications_one": "{{count}} avis échoué",
+      "failedNotifications_many": "{{count}} avis échoués",
+      "failedNotifications_other": "{{count}} avis échoués",
       "readOnlyHint": "Seul un gestionnaire peut modifier ce mode.",
       "pauseGuarantee": "La pause bloque les changements en file et nouveaux. Les confirmations, retraits des clients et suivis d’avis continuent."
     },
@@ -7218,12 +6788,16 @@
     },
     "hostStand": {
       "regionLabel": "Avis clients de changement d’heure",
-      "failedTitle": "{{count}} avis de réservation déplacée a échoué",
+      "failedTitle_one": "{{count}} avis de réservation déplacée a échoué",
+      "failedTitle_many": "{{count}} avis de réservations déplacées ont échoué",
+      "failedTitle_other": "{{count}} avis de réservations déplacées ont échoué",
       "failedDescription": "Le déplacement est déjà confirmé. Contactez le client avant le service pour confirmer la nouvelle heure.",
-      "pendingTitle": "{{count}} avis de réservation déplacée en cours d’envoi",
+      "pendingTitle_one": "{{count}} avis de réservation déplacée en cours d’envoi",
+      "pendingTitle_many": "{{count}} avis de réservations déplacées en cours d’envoi",
+      "pendingTitle_other": "{{count}} avis de réservations déplacées en cours d’envoi",
       "pendingDescription": "L’envoi est en cours. Effectuez un suivi manuel si le client n’est pas avisé avant le service.",
       "markFollowedUp": "Marquer comme suivi",
-      "markFollowedUpLabel": "Marquer le suivi manuel terminé pour le déplacement de {{original}} à {{current}}",
+      "markFollowedUpLabel": "Marquer le suivi manuel terminé pour {{guest}}, de {{original}} à {{current}}",
       "followUpSuccess": "Suivi manuel enregistré"
     },
     "changes": {
@@ -7239,7 +6813,16 @@
       "modifiedAfterUpgrade": "Modifiée après",
       "deliveryFailure": "Échec d’envoi après {{attempts}} tentatives ({{error}}).",
       "unknownError": "erreur inconnue",
-      "viewReservation": "Ouvrir la réservation"
+      "viewReservation": "Ouvrir la réservation",
+      "viewReservationFor": "Ouvrir la réservation de {{guest}}"
+    },
+    "expiredReasons": {
+      "cancelled": "réservation annulée",
+      "manual_edit": "le personnel a modifié la réservation",
+      "seated": "le client est déjà à table",
+      "cutoff": "trop près de l’heure de la réservation",
+      "completed": "la visite est terminée",
+      "no_show": "le client ne s’est pas présenté"
     },
     "details": {
       "heading": "Historique de changement d’heure",

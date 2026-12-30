@@ -1,18 +1,43 @@
+import type { Guest, Reservation } from "@mbe/types";
+import { hasBookingWishes } from "../../utils/booking-wishes.js";
+import { cancellationParts } from "../../utils/cancellation-words.js";
 import { specialRequestsText } from "../../utils/reservation-display.js";
 
 export type ReservationSheetSize = "compact" | "default";
 
 /**
- * The tablet sheet's height, from the same two inputs everywhere: it opens at
- * the default height when More ▾ is open or the party has Special Requests
+ * The tablet sheet's height, from the same inputs everywhere: it opens at
+ * the default height when More ▾ is open or the party has Special Requests, an
+ * occasion, a seating request, profile or staff notes, or a cancellation or override to explain
  * (shown above the actions), and compact otherwise. The sheet's Drawer `size`
  * and the grid's `bottomInset` both read this, so they cannot disagree.
  */
 export function reservationSheetSize(
-  notes: string | null | undefined,
-  expanded: boolean
+  reservation: Pick<
+    Reservation,
+    | "notes"
+    | "occasion"
+    | "seatingPreference"
+    | "status"
+    | "cancellationReason"
+    | "cancellationNote"
+    | "overrideReason"
+  >,
+  expanded: boolean,
+  guest?: Partial<Pick<Guest, "notes" | "staffNotes">> | null
 ): ReservationSheetSize {
-  return expanded || specialRequestsText(notes) !== null ? "default" : "compact";
+  const { reason, note } = cancellationParts(reservation);
+  return expanded ||
+    reason !== null ||
+    note !== null ||
+    [guest?.notes, ...(guest?.staffNotes ?? []).map((note) => note.text)].some(
+      (text) => specialRequestsText(text) !== null
+    ) ||
+    specialRequestsText(reservation.overrideReason) !== null ||
+    specialRequestsText(reservation.notes) !== null ||
+    hasBookingWishes(reservation)
+    ? "default"
+    : "compact";
 }
 
 /**

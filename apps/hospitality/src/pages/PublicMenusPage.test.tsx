@@ -1,8 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 
 import { MemoryRouter, Route, Routes } from "react-router";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClient, QueryClientProvider, focusManager } from "@tanstack/react-query";
 
 const { mockGetBySlug, mockGetPublicConfig, mockListPublic, mockGetPublic } = vi.hoisted(() => ({
   mockGetBySlug: vi.fn(),
@@ -24,7 +24,10 @@ import { connectionLost, notFoundError } from "../test/api-errors.js";
 const venue = { id: "v1", name: "The Grand Table", slug: "grand", currencyCode: "USD" };
 
 function renderPage(path = "/menu/grand") {
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  // The app's own defaults turn focus rereads off (QueryProvider).
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false } },
+  });
   return render(
     <QueryClientProvider client={queryClient}>
       <MemoryRouter initialEntries={[path]}>
@@ -73,6 +76,46 @@ describe("PublicMenusPage", () => {
     );
     expect(mockListPublic).toHaveBeenCalledWith("grand");
     expect(mockGetPublic).not.toHaveBeenCalled();
+  });
+
+  it("rereads the menu when the guest comes back (#14989)", async () => {
+    const dinner = { id: "m1", name: "Dinner", slug: "dinner", description: null, displayOrder: 0 };
+    const withSteak = (status: string) => ({
+      ...dinner,
+      currencyCode: "USD",
+      sections: [
+        {
+          id: "s1",
+          name: "Mains",
+          displayOrder: 0,
+          items: [
+            {
+              id: "i1",
+              name: "Steak",
+              description: null,
+              priceCents: 3250,
+              status,
+              displayOrder: 0,
+            },
+          ],
+        },
+      ],
+    });
+    mockListPublic.mockResolvedValue([dinner]);
+    mockGetPublic.mockResolvedValue(withSteak("AVAILABLE"));
+    renderPage();
+    await screen.findByText("Steak");
+    expect(screen.queryByText("Sold out")).toBeNull();
+    try {
+      mockGetPublic.mockResolvedValue(withSteak("SOLD_OUT"));
+      await act(async () => focusManager.setFocused(false));
+      await act(async () => focusManager.setFocused(true));
+      expect(await screen.findByText("Sold out")).toBeTruthy();
+      expect(mockListPublic).toHaveBeenCalledTimes(2);
+    } finally {
+      cleanup();
+      focusManager.setFocused(undefined);
+    }
   });
 
   it("shows the only menu's sections and prices, instead of a card that hides them", async () => {

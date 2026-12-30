@@ -10,12 +10,17 @@ const previewImpact = vi.fn();
 const createClosure = vi.fn();
 const reopenClosure = vi.fn();
 const retryRefunds = vi.fn();
-const saving = vi.hoisted(() => ({ now: false, previewing: false, reopening: false }));
+const saving = vi.hoisted(() => ({
+  now: false,
+  previewing: false,
+  reopening: false,
+  config: false,
+}));
 const useClosureSummariesMock = vi.fn();
 
 vi.mock("../hooks/useAvailabilityV2.js", () => ({
   useAvailabilityConfigV2: () => useConfigV2(),
-  useSaveAvailabilityConfigV2: () => ({ mutateAsync: saveConfig, isPending: false }),
+  useSaveAvailabilityConfigV2: () => ({ mutateAsync: saveConfig, isPending: saving.config }),
   usePreviewClosureImpactV2: () => ({
     mutateAsync: previewImpact,
     isPending: saving.previewing,
@@ -117,16 +122,18 @@ const BASE_V2: AvailabilityConfigV2State = {
   },
 };
 
+const page = () => (
+  <RialtoProvider>
+    <ToastProvider>
+      <MemoryRouter initialEntries={["/availability/blocks"]}>
+        <AvailabilityBlocksPage />
+      </MemoryRouter>
+    </ToastProvider>
+  </RialtoProvider>
+);
+
 function renderPage() {
-  return render(
-    <RialtoProvider>
-      <ToastProvider>
-        <MemoryRouter initialEntries={["/availability/blocks"]}>
-          <AvailabilityBlocksPage />
-        </MemoryRouter>
-      </ToastProvider>
-    </RialtoProvider>
-  );
+  return render(page());
 }
 
 describe("AvailabilityBlocksPage", () => {
@@ -148,7 +155,7 @@ describe("AvailabilityBlocksPage", () => {
       groups: [],
     } satisfies ClosureImpact);
     createClosure.mockReset().mockResolvedValue({ ruleId: "blk-new", outcomes: [] });
-    reopenClosure.mockReset().mockResolvedValue({ ruleId: "blk-patio", cancelled: 0 });
+    reopenClosure.mockReset().mockResolvedValue({ version: 8, changeId: "chg-1" });
   });
 
   // A save first asks which bookings it affects, then saves.
@@ -161,6 +168,29 @@ describe("AvailabilityBlocksPage", () => {
     fireEvent.click(cancel);
     fireEvent.keyDown(document, { key: "Escape" });
     expect(screen.getByRole("dialog")).toBeInTheDocument();
+  });
+
+  it("keeps a block with no end among the current ones (#15103)", () => {
+    const block = BASE_V2.config.availabilityBlocks[0]!;
+    useConfigV2.mockReturnValue({
+      data: {
+        ...BASE_V2,
+        config: {
+          ...BASE_V2.config,
+          availabilityBlocks: [
+            { ...block, id: "over", startsOn: "2027-05-01", endsOn: "2027-06-09" },
+            { ...block, id: "open", startsOn: "2027-05-01", endsOn: null },
+          ],
+        },
+      },
+      isLoading: false,
+      error: null,
+      refetch: vi.fn(),
+    });
+    renderPage();
+    const past = screen.getByRole("list", { name: "Past" });
+    expect(within(past).getAllByRole("listitem")).toHaveLength(1);
+    expect(past).not.toHaveTextContent("Until I reopen it");
   });
 
   it("writes the dates of a block, its skipped dates and a clash out in words (#14451)", () => {
@@ -179,6 +209,29 @@ describe("AvailabilityBlocksPage", () => {
       id: "blk-patio",
       excludedDates: [],
     });
+  });
+
+  it("waits for the list to catch up before it takes another inline change (#14967)", async () => {
+    const { rerender } = renderPage();
+    const restore = () => screen.getByRole("button", { name: "Restore Mon, Jun 14, 2027" });
+    fireEvent.click(restore());
+    // The save answered, and the list on screen is still the one from before it.
+    await waitFor(() => expect(screen.getByText("Block saved")).toBeInTheDocument());
+    fireEvent.click(restore());
+    expect(saveConfig).toHaveBeenCalledTimes(1);
+    expect(restore()).toHaveAttribute("aria-disabled", "true");
+
+    useConfigV2.mockReturnValue({
+      data: { ...BASE_V2, version: 8 },
+      isLoading: false,
+      error: null,
+      refetch: vi.fn(),
+    });
+    rerender(page());
+    expect(restore()).not.toHaveAttribute("aria-disabled");
+    fireEvent.click(restore());
+    await waitFor(() => expect(saveConfig).toHaveBeenCalledTimes(2));
+    expect(saveConfig.mock.calls[1]?.[0]?.body.expectedVersion).toBe(8);
   });
 
   it("adds an excluded date inline on a repeating block", async () => {
@@ -219,6 +272,52 @@ describe("AvailabilityBlocksPage", () => {
     expect(await screen.findByText("Block conflict")).toBeInTheDocument();
     expect(screen.getByText(/Overlaps Tue, Jun 1, 2027 to Wed, Jun 30, 2027/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Edit existing block" })).toBeInTheDocument();
+  });
+
+  it("sends one save when an inline action is tapped again while it runs (#14967)", () => {
+    useConfigV2.mockReturnValue({
+      data: {
+        ...BASE_V2,
+        config: {
+          ...BASE_V2.config,
+          availabilityBlocks: [
+            ...BASE_V2.config.availabilityBlocks,
+            {
+              id: "blk-pause",
+              targetKind: "channel",
+              channels: ["online"],
+              startsOn: "2027-06-01",
+              endsOn: null,
+              repeatWeekdays: [],
+              excludedDates: [],
+              window: null,
+              source: "pause",
+            },
+          ],
+        },
+      },
+      isLoading: false,
+      error: null,
+      refetch: vi.fn(),
+    });
+    saving.reopening = true;
+    saving.config = true;
+    try {
+      renderPage();
+      const resume = screen.getByRole("button", { name: "Resume online" });
+      const restore = screen.getByRole("button", { name: "Restore Mon, Jun 14, 2027" });
+      fireEvent.change(screen.getByLabelText("Skip date"), { target: { value: "2027-06-21" } });
+      const skip = screen.getByRole("button", { name: "Skip date" });
+      for (const button of [resume, restore, skip]) {
+        expect(button).toHaveAttribute("aria-disabled", "true");
+        fireEvent.click(button);
+      }
+      expect(reopenClosure).not.toHaveBeenCalled();
+      expect(saveConfig).not.toHaveBeenCalled();
+    } finally {
+      saving.reopening = false;
+      saving.config = false;
+    }
   });
 
   it("shows active pause banner with Resume online when an online channel block is active", () => {

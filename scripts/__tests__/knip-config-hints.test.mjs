@@ -22,13 +22,15 @@ describe("knip configuration hints fail the check", () => {
   });
 
   it("knip.jsonc has no stale entries for knip's own hints to flag", () => {
+    // Hints only: `check:knip` fails on findings such as an unused file, and here one
+    // can be a fixture that a test in another worker has on disk (#15080).
     const result = spawnSync(
       join(repoRoot, "node_modules", ".bin", "knip"),
-      ["--treat-config-hints-as-errors", "--no-progress"],
+      ["--no-exit-code", "--no-progress"],
       { cwd: repoRoot, encoding: "utf8" }
     );
 
     expect(result.status, result.stdout + result.stderr).toBe(0);
-    expect(result.stdout).not.toMatch(/Configuration hints/);
+    expect(result.stderr).not.toMatch(/Configuration hints/);
   });
 });

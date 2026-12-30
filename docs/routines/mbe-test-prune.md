@@ -41,15 +41,18 @@ Heuristics only nominate. A candidate needs evidence from at least one measured 
 - Timing: per-file durations from the last 15 successful ci.yml runs on main (`gh api` REST only; GraphQL is blocked in cloud sessions). Rank by cost.
 - Flake history: ci-fix and re-run history for the file.
 
+Read .claude/rules/test-decisions.md first. Coverage and timing only nominate a candidate; they never justify a removal on their own.
+
 Candidate classes, in order of safety:
 
+0. Dead subject: the test's subject is gone, is a finished one-off, or was never wired in (delete the subject with it), or the test only pins the wording of docs or prompts (start from the prose-only entries in scripts/test-hygiene-allowlist.json).
 1. Exact or near-exact duplicate cases (same input, same assertion) inside one file: combine into `it.each`.
 2. Test files whose every assertion is also made by a faster, lower-layer test of the same behaviour (name the covering test).
 3. Tests asserting only that a mock was called, where the mock IS the implementation and no real behaviour is observed.
 4. Tests of deleted or replaced code that still pass because of a stub.
 5. Slow tests (top decile by duration) whose signal a named faster test already covers.
 
-Never prune: security, auth, RLS, payment, migration or accessibility tests; tests pinned by a guard script (grep scripts/ and .github/ for the filename first); tests covering the only path to a branch; anything you cannot name a covering replacement for.
+Never prune: security, auth, RLS, payment, migration or accessibility tests; tests pinned by a guard script (grep scripts/ and .github/ for the filename first); tests covering the only path to a branch; for classes 1-5, anything you cannot name a covering replacement for.
 
 ## 3. Act
 

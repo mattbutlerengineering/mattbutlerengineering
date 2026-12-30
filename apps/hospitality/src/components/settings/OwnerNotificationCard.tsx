@@ -5,7 +5,7 @@ import { OwnerNotificationEmailSchema } from "@mbe/types";
 import { useVenue } from "../../contexts/VenueContext.js";
 import { useUpdateVenue } from "../../hooks/useVenues.js";
 import { useVenueTeam } from "../../hooks/useVenueTeam.js";
-import { describeApiError } from "../../lib/describe-api-error.js";
+import { useVenueSave } from "../../hooks/useVenueSave.js";
 
 /**
  * Manager setting for `Venue.settings.ownerNotificationEmail`, where Big Table
@@ -15,20 +15,26 @@ import { describeApiError } from "../../lib/describe-api-error.js";
 export function OwnerNotificationCard() {
   const { selectedVenueId } = useVenue();
   const team = useVenueTeam({ venueId: selectedVenueId });
+  const saving = useVenueSave(selectedVenueId);
   if (!selectedVenueId || team.data?.viewerRole !== "manager") return null;
   // Keyed so a draft never carries over to another venue.
-  return <OwnerNotificationForm key={selectedVenueId} venueId={selectedVenueId} />;
+  return <OwnerNotificationForm key={selectedVenueId} venueId={selectedVenueId} saving={saving} />;
 }
 
-function OwnerNotificationForm({ venueId }: { venueId: string }) {
+function OwnerNotificationForm({
+  venueId,
+  saving,
+}: {
+  venueId: string;
+  saving: ReturnType<typeof useVenueSave>;
+}) {
   const { t } = useTranslation();
   const { toast } = useToast();
   const { selectedVenue } = useVenue();
   const updateVenue = useUpdateVenue();
   const [draft, setDraft] = useState<string | null>(null);
   const [isInvalid, setIsInvalid] = useState(false);
-  const [isSaving, setIsSaving] = useState(false);
-  const [saveError, setSaveError] = useState<string | null>(null);
+  const { isSaving, saveError, save } = saving;
   const value = draft ?? selectedVenue?.settings?.ownerNotificationEmail ?? "";
 
   const handleSubmit = async (event: FormEvent) => {
@@ -37,19 +43,13 @@ function OwnerNotificationForm({ venueId }: { venueId: string }) {
     const valid = email === "" || OwnerNotificationEmailSchema.safeParse(email).success;
     setIsInvalid(!valid);
     if (!valid) return;
-    setIsSaving(true);
-    setSaveError(null);
-    try {
-      await updateVenue.mutateAsync({
+    const saved = await save(() =>
+      updateVenue.mutateAsync({
         venueId,
         data: { settingsPatch: { ownerNotificationEmail: email === "" ? null : email } },
-      });
-      toast({ title: t("settings.ownerNotification.saved"), variant: "success" });
-    } catch (error) {
-      setSaveError(describeApiError(error).detail);
-    } finally {
-      setIsSaving(false);
-    }
+      })
+    );
+    if (saved) toast({ title: t("settings.ownerNotification.saved"), variant: "success" });
   };
 
   return (

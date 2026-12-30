@@ -112,6 +112,12 @@ function DeadEndRescue({
   );
 }
 
+function isLinkOver(error: unknown): boolean {
+  return (
+    error instanceof ManageTokenError && (error.type === "expired" || error.type === "invalid")
+  );
+}
+
 /** Same guest locale scope as the booking page, so a choice made there carries here. */
 export function ManageReservationPage() {
   return (
@@ -150,17 +156,19 @@ function ManageReservationPageContent() {
         throw new ManageTokenError("Something went wrong", "error");
       }
     },
-    enabled: !!token,
+    // A link the server calls over stays over: a later read that fails in passing would hide that.
+    enabled: (query) => !!token && !isLinkOver(query.state.error),
     retry: false,
+    // Phones keep this page open for days, while the venue may move or cancel the booking.
+    refetchOnWindowFocus: true,
   });
 
   // A guest can be charged a late/no-show fee on self-service cancel (server:
   // reservation-cancellation.ts evaluates one whenever the manage-token route's
   // initiator isn't "staff" — which, reached by manage token rather than a staff
-  // session, it never is here) — quote it before they confirm, the same quote
-  // TimelinePage shows staff. Reads `useVenuePolicy` directly rather than through
-  // `useCancellationQuote`, whose `isAdmin` derivation needs an auth session this
-  // guest page doesn't have.
+  // session, it never is here) — quote it before they confirm. Reads
+  // `useVenuePolicy` directly rather than through `useCancellationQuote`, which works out
+  // whether the signed-in staff member pays a fee.
   const {
     policy: cancellationPolicy,
     cancellationTerms,

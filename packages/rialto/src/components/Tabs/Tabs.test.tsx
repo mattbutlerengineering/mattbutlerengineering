@@ -282,6 +282,56 @@ describe("Tabs", () => {
     });
   });
 
+  describe("tab panel focus", () => {
+    it("makes a panel with no focusable content a tab stop so Tab enters it", async () => {
+      const user = userEvent.setup();
+      render(
+        <>
+          <Tabs tabs={tabs} />
+          <button type="button">After tabs</button>
+        </>
+      );
+
+      const panel = screen.getByRole("tabpanel");
+      expect(panel).toHaveAttribute("tabIndex", "0");
+
+      screen.getByRole("tab", { name: "Overview" }).focus();
+      await user.keyboard("{ArrowRight}");
+      expect(screen.getByRole("tab", { name: "Details" })).toHaveFocus();
+
+      await user.tab();
+      expect(screen.getByRole("tabpanel")).toHaveFocus();
+      expect(screen.getByRole("button", { name: "After tabs" })).not.toHaveFocus();
+    });
+
+    it("leaves a panel that already contains a tabbable control out of the tab order", async () => {
+      const user = userEvent.setup();
+      render(
+        <>
+          <Tabs
+            tabs={[
+              {
+                id: "form",
+                label: "Form",
+                content: <button type="button">Save</button>,
+              },
+              { id: "notes", label: "Notes", content: <p>Notes</p> },
+            ]}
+          />
+          <button type="button">After tabs</button>
+        </>
+      );
+
+      const panel = screen.getByRole("tabpanel");
+      expect(panel).not.toHaveAttribute("tabIndex", "0");
+
+      screen.getByRole("tab", { name: "Form" }).focus();
+      await user.tab();
+      expect(screen.getByRole("button", { name: "Save" })).toHaveFocus();
+      expect(panel).not.toHaveFocus();
+    });
+  });
+
   describe("controlled value", () => {
     it("selects the controlled value even when defaultTab differs", () => {
       render(<Tabs tabs={tabs} value="details" defaultTab="overview" />);

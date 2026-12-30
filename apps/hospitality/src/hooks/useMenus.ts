@@ -16,12 +16,16 @@ import { createMutationHook } from "./create-mutation-hook.js";
 const MENUS_QUERY_KEY = "menus" as const;
 const MENU_QUERY_KEY = "menu" as const;
 
+/** No live event says a colleague marked a dish sold out, so open menus ask (#14995). */
+const MENU_REFETCH_MS = 60_000;
+
 /* ── Queries ─────────────────────────────────────────── */
 
 export const useMenus = createQueryHook<Menu[], { venueId?: string | null }>({
   key: MENUS_QUERY_KEY,
   fetcher: (params, api) => api.menus.list(params!.venueId!),
   getEnabled: (params) => !!params?.venueId,
+  refetchInterval: MENU_REFETCH_MS,
 });
 
 interface MenuParams {
@@ -33,6 +37,7 @@ export const useMenu = createQueryHook<MenuWithSections, MenuParams>({
   key: MENU_QUERY_KEY,
   fetcher: (params, api) => api.menus.getById(params!.venueId!, params!.menuId!),
   getEnabled: (params) => !!params?.venueId && !!params?.menuId,
+  refetchInterval: MENU_REFETCH_MS,
 });
 
 /** The cache key useMenu({ venueId, menuId }) reads from. */

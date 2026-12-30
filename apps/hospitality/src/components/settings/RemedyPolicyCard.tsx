@@ -19,7 +19,7 @@ import {
 import { useVenue } from "../../contexts/VenueContext.js";
 import { useUpdateVenue } from "../../hooks/useVenues.js";
 import { useIsManager } from "../../hooks/useIsManager.js";
-import { describeApiError } from "../../lib/describe-api-error.js";
+import { useVenueSave } from "../../hooks/useVenueSave.js";
 
 const DEFAULT_LATE_SEATING_THRESHOLD_MINUTES = 15;
 
@@ -68,33 +68,25 @@ export function RemedyPolicyCard() {
   const [draft, setDraft] = useState<RemedyDraft>(() =>
     draftFrom(selectedVenue?.settings?.remedyPolicy)
   );
-  const [isSaving, setIsSaving] = useState(false);
-  const [saveError, setSaveError] = useState<string | null>(null);
+  const { isSaving, saveError, save } = useVenueSave(selectedVenueId);
 
   const [seededVenueId, setSeededVenueId] = useState(selectedVenueId);
   if (selectedVenueId !== seededVenueId) {
     setSeededVenueId(selectedVenueId);
     setDraft(draftFrom(selectedVenue?.settings?.remedyPolicy));
-    setSaveError(null);
   }
 
   // Saving a venue is Manager-only in the API.
   if (!selectedVenueId || !isManager) return null;
 
   const handleSave = async () => {
-    setIsSaving(true);
-    setSaveError(null);
-    try {
-      await updateVenueMutation.mutateAsync({
+    const saved = await save(() =>
+      updateVenueMutation.mutateAsync({
         venueId: selectedVenueId,
         data: { settingsPatch: { remedyPolicy: toSavedPolicy(draft) } },
-      });
-      toast({ title: t("settings.remedyPolicy.saved"), variant: "success" });
-    } catch (err) {
-      setSaveError(describeApiError(err, t).detail);
-    } finally {
-      setIsSaving(false);
-    }
+      })
+    );
+    if (saved) toast({ title: t("settings.remedyPolicy.saved"), variant: "success" });
   };
 
   return (

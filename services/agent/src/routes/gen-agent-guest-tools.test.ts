@@ -299,11 +299,14 @@ describe("guest chat tools", () => {
           avgFrequencyDays: 14,
           daysSinceLastVisit: 60,
           daysOverdue: 46,
-          lastWinBackAt: "2026-10-30T09:00:00.000Z",
-          winBackAttemptedAt: "2026-10-31T09:00:00.000Z",
+          lastWinBackAt: "2026-10-30T01:00:00.000Z",
+          winBackAttemptedAt: "2026-10-31T01:00:00.000Z",
         },
       ]);
-      const tools = createAgentTools(log, api as never, { venueId: "v1" });
+      const tools = createAgentTools(log, api as never, {
+        venueId: "v1",
+        timeZone: "America/New_York",
+      });
 
       const result = await tools.list_lapsing_guests!.execute!({} as never, toolCtx);
 
@@ -311,8 +314,9 @@ describe("guest chat tools", () => {
         guests: [
           {
             name: "Sam Park",
-            lastWinBackAt: "2026-10-30T09:00:00.000Z",
-            winBackAttemptedAt: "2026-10-31T09:00:00.000Z",
+            // The venue's own days: both fell on the evening before in New York.
+            lastWinBackAt: "2026-10-29",
+            winBackAttemptedAt: "2026-10-30",
           },
         ],
       });
@@ -615,7 +619,7 @@ describe("guest chat tools", () => {
       visitCount: 8,
       noShowCount: 1,
       riskScore: "trusted",
-      lastVisit: "2026-11-01",
+      lastVisit: "2026-11-01T18:00:00.000Z",
       tags: ["VIP", "Wine"],
       dietaryRestrictions: ["gluten-free"],
       notes: "Prefers corner booth",
@@ -659,6 +663,18 @@ describe("guest chat tools", () => {
       const tools = createAgentTools(log, api as never, opts);
       return tools.get_guest_dossier!.execute!(input as never, toolCtx);
     }
+
+    it("gives the last visit as the venue's own date, not the UTC one (#15062)", async () => {
+      api.guests.get.mockResolvedValue({ ...richGuest, lastVisit: "2026-11-13T01:00:00.000Z" });
+      api.reservations.list.mockResolvedValue({ data: [] });
+
+      const result = await runDossier(
+        { guestId: "g1" },
+        { venueId: "v1", timeZone: "America/New_York" }
+      );
+
+      expect(result).toMatchObject({ guest: { stats: { lastVisit: "2026-11-12" } } });
+    });
 
     it("loads profile, notes/allergies, stats, and reservations in parallel by guestId without exposing contact PII", async () => {
       api.guests.get.mockResolvedValue(richGuest);

@@ -132,7 +132,7 @@ export function DropdownMenuPage() {
           </div>
           <DropdownMenu
             trigger={
-              <Button variant="ghost" size="sm">
+              <Button variant="ghost" size="sm" aria-label="Actions for FP1 — Fiorano">
                 &bull;&bull;&bull;
               </Button>
             }

@@ -37,6 +37,7 @@ import { formatConfirmSummary, DEPOSIT_RELEASE_SAVED } from "./gen-confirm-summa
 import { createMemoryChatConversationRepository } from "../services/chat-conversation-repository.js";
 import type { ConfirmedRunStore, StoredRun } from "../lib/gen-confirmed-run-types.js";
 import type { AutonomySettingsMap } from "../services/agent-autonomy-policy.js";
+import { fakeUpdateWithWarning } from "./update-with-warning.test-helper.js";
 
 const AUTH = { authorization: "Bearer staff-jwt" };
 
@@ -94,6 +95,7 @@ function createMockApi() {
     reservations: {
       get: vi.fn(async () => booking),
       // Naming a table without a join drops the join.
+      updateWithWarning: fakeUpdateWithWarning(),
       update: vi.fn(async (_id: string, patch: Record<string, unknown>) => {
         booking = {
           ...booking,
@@ -254,6 +256,35 @@ describe("POST /api/gen/agent/confirm (#12940)", () => {
       notes: "Window seat",
     });
   });
+
+  it.each([
+    ["en-US", /^Reservation updated\. .*deposit may not last/],
+    ["es-MX", /^Reservación actualizada\. .*depósito podría no durar/],
+    ["fr-CA", /^Réservation mise à jour\. .*dépôt pourrait ne pas durer/],
+  ])(
+    "tells staff in %s that the deposit may not last to the new date (#15017)",
+    async (locale, text) => {
+      await build();
+      api.reservations.updateWithWarning.mockResolvedValueOnce({
+        reservation: { id: "r1", date: "2026-12-28" },
+        warningCode: "DEPOSIT_WOULD_EXPIRE",
+      });
+
+      const res = await post({
+        venueId: "v1",
+        timeZone: "UTC",
+        locale,
+        actionConfirm: {
+          actionId: `act-deposit-${locale}`,
+          toolName: "modify_reservation",
+          toolInput: { reservationId: "r1", date: "2026-12-28" },
+        },
+      });
+
+      expect(res.statusCode).toBe(200);
+      expect(res.json()).toMatchObject({ outcome: "saved", summary: expect.stringMatching(text) });
+    }
+  );
 
   it("undoes a note on a booking that was already completed (#14652)", async () => {
     await build();

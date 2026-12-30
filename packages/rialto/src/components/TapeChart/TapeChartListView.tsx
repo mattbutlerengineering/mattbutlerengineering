@@ -115,7 +115,7 @@ export function TapeChartListView(props: TapeChartListViewProps) {
             {r.source ? ` · ${r.source}` : ""}
           </span>
         </div>{" "}
-        <span />
+        <span className={styles.listRowSpacer} />
         <span className={styles.listRowStatus}>
           {status}
           {price && <span> · {price}</span>}

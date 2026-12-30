@@ -337,6 +337,7 @@ export function useSSESync(): { reconnect: () => void } {
         case "reservation:guest-signal":
         case "presence:changed":
         case "waitlist:changed":
+        case "availability:changed":
           break;
         default: {
           // A catalog name with no case above is a type error here.

@@ -158,6 +158,40 @@ function isPrismaUniqueViolation(err: unknown): boolean {
   );
 }
 
+/**
+ * Whether another guest at the venue has this address, in any capitals (#14998). The unique key is
+ * case-sensitive, so the lock is what stops two writes at once; it lasts until `tx` ends.
+ */
+async function isEmailTaken(
+  tx: Prisma.TransactionClient,
+  venueId: string,
+  email: string,
+  exceptId?: string
+): Promise<boolean> {
+  const lockKey = `guest_email:${venueId}:${email.toLowerCase()}`;
+  await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${lockKey})::bigint)`;
+  const holder = await tx.guest.findFirst({
+    where: { venueId, email: sameEmail(email), ...(exceptId ? { id: { not: exceptId } } : {}) },
+  });
+  return Boolean(holder);
+}
+
+/** Inserts a guest, refusing an address that another guest at the venue already has. */
+async function insertGuestRow(
+  venueId: string,
+  email: string | null | undefined,
+  insert: Prisma.GuestUncheckedCreateInput
+) {
+  if (!email) return prisma.guest.create({ data: insert });
+  return inVenueTransaction(prisma, venueId, async (tx) => {
+    if (await isEmailTaken(tx, venueId, email)) {
+      // Shaped like the unique-key violation, which callers already handle.
+      throw Object.assign(new Error("Unique constraint failed on the email"), { code: "P2002" });
+    }
+    return tx.guest.create({ data: insert });
+  });
+}
+
 interface FindOrCreateGuestInput {
   email?: string;
   phone?: string;
@@ -342,17 +376,15 @@ export const guestService = {
     // Create new guest — no no-shows yet. If a concurrent request inserted
     // the same email/phone first (P2002), re-read and merge the winning row.
     try {
-      const guest = await prisma.guest.create({
-        data: {
-          venueId,
-          email: data.email,
-          phone: data.phone,
-          name: data.name,
-          ...(data.notes ? { notes: data.notes } : {}),
-          ...(data.dietaryRestrictions && data.dietaryRestrictions.length > 0
-            ? { dietaryRestrictions: data.dietaryRestrictions }
-            : {}),
-        },
+      const guest = await insertGuestRow(venueId, data.email, {
+        venueId,
+        email: data.email,
+        phone: data.phone,
+        name: data.name,
+        ...(data.notes ? { notes: data.notes } : {}),
+        ...(data.dietaryRestrictions && data.dietaryRestrictions.length > 0
+          ? { dietaryRestrictions: data.dietaryRestrictions }
+          : {}),
       });
       return mapPrismaGuest(guest);
     } catch (err: unknown) {
@@ -366,18 +398,16 @@ export const guestService = {
 
   async create(data: CreateGuestRequest): Promise<Guest> {
     const country = await phoneCountryFor(data.venueId, data.phone);
-    const guest = await prisma.guest.create({
-      data: {
-        venueId: data.venueId,
-        email: data.email,
-        phone: normalizeGuestPhone(data.phone, country) ?? undefined,
-        name: data.name,
-        notes: data.notes,
-        tags: data.tags,
-        ...(data.dietaryRestrictions !== undefined
-          ? { dietaryRestrictions: data.dietaryRestrictions }
-          : {}),
-      },
+    const guest = await insertGuestRow(data.venueId, data.email, {
+      venueId: data.venueId,
+      email: data.email,
+      phone: normalizeGuestPhone(data.phone, country) ?? undefined,
+      name: data.name,
+      notes: data.notes,
+      tags: data.tags,
+      ...(data.dietaryRestrictions !== undefined
+        ? { dietaryRestrictions: data.dietaryRestrictions }
+        : {}),
     });
     return mapPrismaGuest(guest);
   },
@@ -407,14 +437,18 @@ export const guestService = {
   async updateContactGuarded(
     id: string,
     data: UpdateGuestRequest
-  ): Promise<{ kind: "ok"; guest: Guest | null } | { kind: "no_contact" }> {
+  ): Promise<
+    { kind: "ok"; guest: Guest | null } | { kind: "no_contact" } | { kind: "email_taken" }
+  > {
     if (data.email === undefined && data.phone === undefined) {
       return { kind: "ok", guest: await this.update(id, data) };
     }
     const country = await phoneCountryFor(getCurrentVenueId(), data.phone);
     return inVenueTransaction(prisma, getCurrentVenueId(), async (tx) => {
-      const [current] = await tx.$queryRaw<Array<{ email: string | null; phone: string | null }>>`
-        SELECT email, phone FROM guests WHERE id = ${id} FOR UPDATE
+      const [current] = await tx.$queryRaw<
+        Array<{ venue_id: string; email: string | null; phone: string | null }>
+      >`
+        SELECT venue_id, email, phone FROM guests WHERE id = ${id} FOR UPDATE
       `;
       if (!current) return { kind: "ok", guest: null };
 
@@ -423,6 +457,14 @@ export const guestService = {
         data.phone !== undefined ? normalizeGuestPhone(data.phone, country) : current.phone;
       if (!hasGuestContact({ email: nextEmail, phone: nextPhone })) {
         return { kind: "no_contact" };
+      }
+      // A profile that already has a case-variant twin keeps its own address.
+      if (
+        data.email &&
+        data.email.toLowerCase() !== current.email?.toLowerCase() &&
+        (await isEmailTaken(tx, current.venue_id, data.email, id))
+      ) {
+        return { kind: "email_taken" };
       }
 
       const guest = await tx.guest.update({ where: { id }, data: patchUpdateData(data, country) });

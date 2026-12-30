@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { MemoryRouter } from "react-router";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { makeRecoveryCase } from "./recovery-fixtures.js";
 
@@ -9,11 +10,11 @@ const api = vi.hoisted(() => ({ list: vi.fn(), update: vi.fn() }));
 vi.mock("../../hooks/useApiClient.js", () => ({
   useApiClient: vi.fn(() => ({ recoveryCases: api })),
 }));
-vi.mock("../../contexts/VenueContext.js", () => ({
-  useVenue: vi.fn(() => ({
-    selectedVenueId: "v1",
+vi.mock("../../contexts/venue-context-object.js", async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  useOptionalVenue: () => ({
     selectedVenue: { id: "v1", ianaTimezone: "America/Toronto", currencyCode: "CAD" },
-  })),
+  }),
 }));
 
 import { RecoveryInbox } from "./RecoveryInbox.js";
@@ -21,9 +22,11 @@ import { RecoveryInbox } from "./RecoveryInbox.js";
 function renderInbox() {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const view = render(
-    <QueryClientProvider client={queryClient}>
-      <RecoveryInbox venueId="v1" />
-    </QueryClientProvider>
+    <MemoryRouter>
+      <QueryClientProvider client={queryClient}>
+        <RecoveryInbox venueId="v1" />
+      </QueryClientProvider>
+    </MemoryRouter>
   );
   return { ...view, queryClient };
 }
@@ -66,6 +69,24 @@ describe("RecoveryInbox", () => {
     expect(api.list).toHaveBeenCalledWith("v1");
   });
 
+  it("says which visit each case is about (#15035)", async () => {
+    renderInbox();
+
+    const row = await screen.findByRole("button", { name: /Waited 40 minutes/ });
+    expect(row).toHaveTextContent("Fri, Nov 20, 1:00 PM · Party of 4 · T4");
+  });
+
+  it("shows no visit line for a case without a booking (#15035)", async () => {
+    const { evidenceSnapshot } = makeRecoveryCase();
+    api.list.mockResolvedValue([
+      makeRecoveryCase({ evidenceSnapshot: { ...evidenceSnapshot, reservation: null } }),
+    ]);
+    renderInbox();
+
+    const row = await screen.findByRole("button", { name: /Waited 40 minutes/ });
+    expect(row).not.toHaveTextContent("Party of");
+  });
+
   it("narrows to drafted cases with the quick filter", async () => {
     const user = userEvent.setup();
     renderInbox();
@@ -75,6 +96,63 @@ describe("RecoveryInbox", () => {
 
     expect(screen.getByText("Cold entree")).toBeInTheDocument();
     expect(screen.queryByText("Waited 40 minutes for our table")).not.toBeInTheDocument();
+  });
+
+  it("lists closed cases on request, with the saved reply and no actions (#15056)", async () => {
+    const user = userEvent.setup();
+    const dismissed = makeRecoveryCase({ id: "rc_4", status: "DISMISSED", summary: "Wrong table" });
+    api.list.mockResolvedValue([
+      open,
+      { ...resolved, resolutionNote: "Dessert is on us next time." },
+      dismissed,
+    ]);
+    renderInbox();
+    await screen.findByText("Waited 40 minutes for our table");
+
+    await user.click(screen.getByRole("radio", { name: "Closed" }));
+
+    expect(screen.getAllByRole("listitem")).toHaveLength(2);
+    expect(screen.getByText("Wrong table")).toBeInTheDocument();
+    expect(screen.queryByText("Waited 40 minutes for our table")).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: /Already handled/ }));
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByText("Dessert is on us next time.")).toBeInTheDocument();
+    for (const name of ["Dismiss", "Mark resolved", "Draft reply"]) {
+      expect(within(dialog).queryByRole("button", { name })).not.toBeInTheDocument();
+    }
+  });
+
+  it("still reaches closed cases when nothing is waiting (#15056)", async () => {
+    const user = userEvent.setup();
+    api.list.mockResolvedValue([resolved]);
+    renderInbox();
+    await screen.findByText("No cases need recovery");
+
+    await user.click(screen.getByRole("radio", { name: "Closed" }));
+
+    expect(screen.getByText("Already handled")).toBeInTheDocument();
+    expect(screen.queryByText("No cases need recovery")).not.toBeInTheDocument();
+  });
+
+  it("still says so when a chosen filter meets a venue with no cases (#15056)", async () => {
+    const user = userEvent.setup();
+    const { queryClient } = renderInbox();
+    await screen.findByText("Waited 40 minutes for our table");
+    await user.click(screen.getByRole("radio", { name: "Closed" }));
+
+    api.list.mockResolvedValue([]);
+    await act(() => queryClient.refetchQueries());
+
+    expect(await screen.findByText("No cases need recovery")).toBeInTheDocument();
+  });
+
+  it("shows no filters when there has never been a case", async () => {
+    api.list.mockResolvedValue([]);
+    renderInbox();
+
+    await screen.findByText("No cases need recovery");
+    expect(screen.queryByRole("radio")).not.toBeInTheDocument();
   });
 
   it("shows an EmptyState when nothing is open", async () => {

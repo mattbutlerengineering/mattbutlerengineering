@@ -1,6 +1,7 @@
 import {
   RECOVERY_CASE_SUMMARY_MAX,
   type CreateRecoveryCaseBody,
+  type GuestNote,
   type RecoveryCase,
   type RecoveryCaseEvidenceSnapshot,
   type RecoveryCaseStatus,
@@ -22,6 +23,11 @@ const WAITLIST_LOWER_PAD_MS = 14 * 60 * MS_PER_MINUTE;
 const WAITLIST_UPPER_PAD_MS = 38 * 60 * MS_PER_MINUTE;
 
 const LONGEST_SITTING_MS = 24 * 60 * MS_PER_MINUTE;
+
+/** The lowest rating that opens no recovery case, so its note is read on its own. */
+const HAPPY_RATING = 4;
+const GUEST_NOTES_WINDOW_MS = 30 * 24 * 60 * MS_PER_MINUTE;
+const GUEST_NOTES_MAX = 20;
 
 const TERMINAL_STATUSES: RecoveryCaseStatus[] = ["RESOLVED", "DISMISSED"];
 
@@ -455,6 +461,47 @@ export function createRecoveryCaseService(client: PrismaClient = prisma) {
           orderBy: [{ createdAt: "desc" }, { id: "desc" }],
         });
         return rows.map((row) => toWire(row));
+      });
+    },
+
+    /** What happy guests wrote in the last 30 days, newest first (#15045). */
+    async listGuestNotes(venueId: string, now: Date = new Date()): Promise<GuestNote[]> {
+      return inVenueTransaction(client, venueId, async (tx) => {
+        const rows = await tx.guestFeedback.findMany({
+          where: {
+            venueId,
+            rating: { gte: HAPPY_RATING },
+            comment: { not: null },
+            submittedAt: { gte: new Date(now.getTime() - GUEST_NOTES_WINDOW_MS) },
+          },
+          select: {
+            id: true,
+            rating: true,
+            tags: true,
+            comment: true,
+            submittedAt: true,
+            reservation: { select: { id: true, guestName: true, date: true, startTime: true } },
+          },
+          orderBy: [{ submittedAt: "desc" }, { id: "desc" }],
+          take: GUEST_NOTES_MAX,
+        });
+        return rows.flatMap(({ comment, submittedAt, reservation, ...row }) =>
+          comment?.trim()
+            ? [
+                {
+                  ...row,
+                  comment,
+                  submittedAt: submittedAt.toISOString(),
+                  reservation: {
+                    id: reservation.id,
+                    guestName: reservation.guestName,
+                    date: reservation.date.toISOString().slice(0, 10),
+                    startTime: reservation.startTime.toISOString(),
+                  },
+                },
+              ]
+            : []
+        );
       });
     },
 

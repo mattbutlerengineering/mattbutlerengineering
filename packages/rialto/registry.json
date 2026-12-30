@@ -1,5 +1,5 @@
 {
-  "version": "4.2.7",
+  "version": "4.2.8",
   "components": [
     {
       "name": "Accordion",
@@ -2819,9 +2819,13 @@
         {
           "press": "Escape",
           "action": "Closes the calendar"
+        },
+        {
+          "press": "Tab / Shift+Tab",
+          "action": "Moves among the calendar controls, then closes and moves on"
         }
       ],
-      "focus": "Moves into the calendar grid on open, stays trapped, returns to the trigger on close"
+      "focus": "Moves into the calendar grid on open, returns to the trigger on close"
     },
     {
       "name": "DateRange",
@@ -3431,7 +3435,7 @@
           "name": "trigger",
           "type": "ReactElement<unknown, string | JSXElementConstructor<any>>",
           "required": true,
-          "description": "The trigger element — rendered as-is, click opens the menu"
+          "description": "The trigger element — rendered as-is, click opens the menu.\nGive icon-only triggers a descriptive `aria-label`; the menu is named from the trigger."
         },
         {
           "name": "items",
@@ -5655,7 +5659,7 @@
     },
     {
       "name": "NumberInput",
-      "description": "Numeric input with increment/decrement stepper buttons and hold-to-repeat.\nAlways controlled — requires `value` and `onChange`. Stepper buttons and arrow keys\nclamp on each press. Typed text stays as entered until the field commits (blur),\nwhen it snaps to the `step` grid — whole numbers when `step` is an integer —\nand is clamped to `min`/`max`. A fractional `step` keeps decimal values.",
+      "description": "Numeric input with increment/decrement stepper buttons and hold-to-repeat.\nAlways controlled — requires `value` and `onChange`. Stepper buttons and arrow keys\nclamp on each press. Typed text stays as entered until the field commits (blur),\nwhen it snaps to the `step` grid measured from `min` — whole numbers when both\nare integers — and is clamped to `min`/`max`. A fractional `step` or `min`\nkeeps decimal values.",
       "importPath": "@mattbutlerengineering/rialto",
       "props": [
         {
@@ -9048,7 +9052,7 @@
     },
     {
       "name": "TimePicker",
-      "description": "A time field: a read-only trigger \n{@link \nInput \n}\n that opens a \n{@link \nPopover \n}\n\ncontaining a listbox of interval slots. Controlled via a 24h `HH:mm` string —\nno `Date` objects cross the public boundary. The list opens on click, Enter,\nSpace or ArrowDown, with the selected time active. Selecting a time (or\npressing Escape) closes the popover and returns focus to the trigger.",
+      "description": "A time field: a read-only trigger \n{@link \nInput \n}\n that opens a \n{@link \nPopover \n}\n\ncontaining a listbox of interval slots. Controlled via a 24h `HH:mm` string —\nno `Date` objects cross the public boundary. The list opens on click, Enter,\nSpace or ArrowDown, with the selected time active. Selecting a time (or\npressing Escape) closes the popover and returns focus to the trigger.\nTab / Shift+Tab close the list without changing the value and move focus on,\nmatching Combobox, Select, and Autocomplete.",
       "importPath": "@mattbutlerengineering/rialto",
       "props": [
         {
@@ -9164,9 +9168,13 @@
         {
           "press": "Escape",
           "action": "Closes the list"
+        },
+        {
+          "press": "Tab / Shift+Tab",
+          "action": "Closes the list and moves on"
         }
       ],
-      "focus": "Moves into the list on open, stays trapped, returns to the trigger on close"
+      "focus": "Moves into the list on open, returns to the trigger on close"
     },
     {
       "name": "TimeSlots",

@@ -522,6 +522,8 @@ describe("MetricsPage", () => {
           evalPassRate: 0.8,
           evalsStale: false,
           evalsLastRun: lastRun,
+          evalsWindowDays: 30,
+          evalsResultCount: 14,
         },
       }),
     });
@@ -530,7 +532,9 @@ describe("MetricsPage", () => {
     await waitFor(() => {
       expect(screen.getByText("80.0%")).toBeInTheDocument();
     });
-    expect(screen.getByText(`Last measured ${formatDate(lastRun)} (weekly)`)).toBeInTheDocument();
+    expect(
+      screen.getByText(`30-day average of 14 task results. Last run ${formatDate(lastRun)}`)
+    ).toBeInTheDocument();
   });
 
   it("renders a count gate as a count, not a percentage (auto-qa-tuning-history)", async () => {
@@ -679,7 +683,7 @@ describe("MetricsPage", () => {
       await screen.findByText("Current Level");
       expect(screen.getByText(`Stale — last measured ${formatDate(recent)}`)).toBeInTheDocument();
       expect(screen.queryByText("73.0%")).not.toBeInTheDocument();
-      expect(screen.queryByText(/Last measured .* \(weekly\)/)).not.toBeInTheDocument();
+      expect(screen.queryByText(/Last run /)).not.toBeInTheDocument();
     });
 
     it("renders 'No judged runs yet' when evalsStale is true with evalsLastRun null", async () => {

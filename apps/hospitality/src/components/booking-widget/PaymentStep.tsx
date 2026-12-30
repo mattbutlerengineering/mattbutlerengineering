@@ -8,10 +8,12 @@ import { Button, Alert, Text } from "@mattbutlerengineering/rialto";
 import type { EffectiveDepositPolicy } from "./effectiveDepositPolicy";
 import type { DepositIntentType } from "@mbe/types";
 import { quoteDeposit } from "@mbe/cancellation-policy";
+import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
 import { useVenueFormat } from "../../hooks/useVenueFormat.js";
 import { useDepositCancellationTerms } from "./formatDepositCancellationTerms.js";
-import { describeApiError } from "../../lib/describe-api-error.js";
+import { describeGuestApiError } from "../../lib/describe-api-error.js";
+import { toStripeLocale } from "../../lib/stripe-locale.js";
 import { buildStripeAppearance } from "../../lib/stripe-card-style.js";
 import styles from "./PaymentStep.module.css";
 
@@ -79,7 +81,7 @@ interface PaymentFormProps {
   displayAmount: string;
   onAuthorized: () => void;
   onSuccess: (intentId: string) => void;
-  onError: (message: string | null) => void;
+  onError: (failure: PaymentFailure | null) => void;
   onProcessingChange: (processing: boolean) => void;
   onCancel?: () => void;
   finalizing: boolean;
@@ -126,7 +128,7 @@ function PaymentForm({
         });
 
         if (result.error) {
-          onError(result.error.message ?? t("bookingWidget.payment.failed"));
+          onError({ source: "stripe", message: result.error.message });
         } else if (result.setupIntent) {
           authorizedIntentIdRef.current = result.setupIntent.id;
           onAuthorized();
@@ -139,7 +141,7 @@ function PaymentForm({
         });
 
         if (result.error) {
-          onError(result.error.message ?? t("bookingWidget.payment.failed"));
+          onError({ source: "stripe", message: result.error.message });
         } else if (result.paymentIntent) {
           authorizedIntentIdRef.current = result.paymentIntent.id;
           onAuthorized();
@@ -147,13 +149,13 @@ function PaymentForm({
         }
       }
     } catch (err) {
-      onError(describeApiError(err, t).detail);
+      onError({ source: "confirm", error: err });
     } finally {
       submittingRef.current = false;
       setIsProcessing(false);
       onProcessingChange(false);
     }
-  }, [stripe, elements, intentType, onAuthorized, onError, onProcessingChange, onSuccess, t]);
+  }, [stripe, elements, intentType, onAuthorized, onError, onProcessingChange, onSuccess]);
 
   const busy = isProcessing || finalizing;
   const cancelLocked = busy || cardAuthorized;
@@ -197,6 +199,28 @@ function PaymentForm({
   );
 }
 
+/** What went wrong, kept unworded so that it follows a change of language. */
+type PaymentFailure =
+  | { source: "deposit" | "confirm"; error: unknown }
+  | { source: "stripe"; message: string | undefined };
+
+function describeFailure(failure: PaymentFailure, t: TFunction, stripeSpeaksIt: boolean): string {
+  if (failure.source === "stripe") {
+    return (stripeSpeaksIt && failure.message) || t("bookingWidget.payment.failed");
+  }
+  if (failure.source === "deposit") return depositRefusal(failure.error, t);
+  return describeGuestApiError(failure.error, t).detail;
+}
+
+/** Why the server would not take a deposit. The shared sentences talk about times and forms. */
+function depositRefusal(error: unknown, t: TFunction): string {
+  const { category, detail } = describeGuestApiError(error, t);
+  if (category === "conflict") return t("bookingWidget.payment.depositExists");
+  if (category === "validationError") return t("bookingWidget.payment.depositNotNeeded");
+  if (category === "notFound") return t("bookingWidget.errors.holdExpired");
+  return detail;
+}
+
 interface ResolvedIntent {
   clientSecret: string;
   intentType: DepositIntentType;
@@ -221,19 +245,25 @@ export function PaymentStep({
   finalizing = false,
   finalizeError = null,
 }: PaymentStepProps) {
-  const [stripePromise] = useState<Promise<Stripe | null>>(() => loadStripe(stripePublishableKey));
   const [containerEl, setContainerEl] = useState<HTMLDivElement | null>(null);
   const [fetchState, setFetchState] = useState<{
     key: string;
     intent?: ResolvedIntent;
-    error?: string;
+    failure?: PaymentFailure;
   } | null>(null);
   const [isProcessing, setIsProcessing] = useState(false);
   const [cardAuthorized, setCardAuthorized] = useState(false);
-  const [submitError, setSubmitError] = useState<string | null>(null);
+  const [submitFailure, setSubmitFailure] = useState<PaymentFailure | null>(null);
   const [retryToken, setRetryToken] = useState(0);
 
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const stripeLocale = toStripeLocale(i18n.language);
+  // Stripe words card refusals in the locale it is loaded with. Loading it again would empty the
+  // card form, so after a language change only the form follows, through `elementsOptions`.
+  const [loadedLocale] = useState(stripeLocale);
+  const [stripePromise] = useState<Promise<Stripe | null>>(() =>
+    loadStripe(stripePublishableKey, { locale: loadedLocale })
+  );
   const amountCents = quoteDeposit(depositConfig, partySize);
   const currency = depositConfig.currency ?? "usd";
   const { formatMoney } = useVenueFormat({ ianaTimezone: "", currencyCode: currency });
@@ -249,12 +279,10 @@ export function PaymentStep({
   const onIntentCreatedRef = useRef(onIntentCreated);
   const onHoldExtendedRef = useRef(onHoldExtended);
   const guestRef = useRef(guest);
-  const tRef = useRef(t);
   useEffect(() => {
     onIntentCreatedRef.current = onIntentCreated;
     onHoldExtendedRef.current = onHoldExtended;
     guestRef.current = guest;
-    tRef.current = t;
   });
 
   // Deduplicates StrictMode double-mount so depositIntent is requested once per hold/retry.
@@ -300,7 +328,7 @@ export function PaymentStep({
           inFlightRef.current = null;
         }
         if (cancelled) return;
-        setFetchState({ key: requestKey, error: describeApiError(err, tRef.current).detail });
+        setFetchState({ key: requestKey, failure: { source: "deposit", error: err } });
       });
 
     return () => {
@@ -324,20 +352,25 @@ export function PaymentStep({
     return fetchState?.key === requestKey ? (fetchState.intent ?? null) : null;
   }, [existingClientSecret, existingIntentType, fetchState, requestKey]);
 
+  const describe = (failure: PaymentFailure | null | undefined) =>
+    failure
+      ? describeFailure(failure, t, stripeLocale.slice(0, 2) === loadedLocale.slice(0, 2))
+      : null;
   const initError = existingClientSecret
     ? null
     : sessionMissing
       ? t("bookingWidget.payment.sessionExpired")
       : fetchState?.key === requestKey
-        ? (fetchState.error ?? null)
+        ? describe(fetchState.failure)
         : null;
-  const error = submitError ?? initError;
+  const error = describe(submitFailure) ?? initError;
   const loadingIntent = !existingClientSecret && !sessionMissing && !intent && !initError;
 
   const appearance = useMemo(() => buildStripeAppearance(containerEl), [containerEl]);
   const elementsOptions: StripeElementsOptions | undefined = useMemo(
-    () => (intent ? { clientSecret: intent.clientSecret, appearance } : undefined),
-    [intent, appearance]
+    () =>
+      intent ? { clientSecret: intent.clientSecret, appearance, locale: stripeLocale } : undefined,
+    [intent, appearance, stripeLocale]
   );
 
   const busy = isProcessing || finalizing;
@@ -407,7 +440,7 @@ export function PaymentStep({
             displayAmount={displayAmount}
             onAuthorized={handleAuthorized}
             onSuccess={onSuccess}
-            onError={setSubmitError}
+            onError={setSubmitFailure}
             onProcessingChange={setIsProcessing}
             onCancel={onCancel}
             finalizing={finalizing}

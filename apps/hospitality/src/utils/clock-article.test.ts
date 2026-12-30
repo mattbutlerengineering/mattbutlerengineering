@@ -15,14 +15,9 @@ import { clockHour, clockHourOfInstant } from "./clock-hour.js";
 /** Every sentence that puts a time after "a", "desde" or "à". */
 const SENTENCES = [
   ["availability.drawer.layer.closesAt", "a"],
-  ["availability.drawer.removal.opensAt", "a"],
-  ["availability.drawer.removal.closesLater", "a"],
-  ["availability.drawer.removal.closesEarlier", "a"],
-  ["availability.drawer.removal.lastSeating", "a"],
   ["availability.quickSetup.lastSeatingHint", "a"],
   ["availability.editor.overnight", "a"],
   ["availability.editor.overnightNextDay", "a"],
-  ["availability.editor.conflict.theirs", "a"],
   ["availability.paused.waiting", "desde"],
   ["availability.paused.waitingNoneToday", "desde"],
   ["availability.tonight.toast.closed", "a"],

@@ -14,7 +14,7 @@
  *
  * The verdict only counts when the repository owner wrote it (routines post
  * as the owner), it names the CURRENT head SHA, and CI Gate is green on that
- * SHA. Gate paths and `needs-review` always wait for a human. A `fast-path`
+ * SHA. Fork PRs, guardrail paths (`lib/guardrail-paths.mjs`) and `needs-review` always wait for a human. A `fast-path`
  * verdict is trusted the same way as a score: both are the routine's own
  * finding, and the gate-path and hold checks above still run here.
  * `merge-guard.mjs` then re-checks it: a `fast-path` verdict on an agent PR
@@ -27,7 +27,8 @@
 
 import { execFileSync } from "node:child_process";
 import { pathToFileURL } from "node:url";
-import { GATE_PATH_MATCHERS, NEEDS_REVIEW_LABEL } from "./fast-path-decision.mjs";
+import { NEEDS_REVIEW_LABEL } from "./fast-path-decision.mjs";
+import { changedPaths, isGuardrailPath } from "./lib/guardrail-paths.mjs";
 
 export const REVIEWED_LABEL = "reviewed";
 export const MIN_SCORE = 7;
@@ -73,7 +74,7 @@ const skip = (reason) => ({ action: "skip", reason });
 /**
  * Pure decision.
  * @param {{
- *   pr: {number:number,state:string,draft:boolean,title:string,headSha:string,labels:string[],files:string[]},
+ *   pr: {number:number,state:string,draft:boolean,title:string,headSha:string,labels:string[],files:string[]|null,fromFork?:boolean},
  *   comments: Array<{body:string,user:{login:string},author_association:string,created_at:string}>,
  *   ownerLogin: string,
  *   ciGate: null | {status:string, conclusion:string|null},
@@ -84,7 +85,9 @@ export function decideReviewedMerge({ pr, comments, ownerLogin, ciGate }) {
   if (pr.draft) return skip("PR is a draft");
   if (!pr.labels.includes(REVIEWED_LABEL)) return skip(`no \`${REVIEWED_LABEL}\` label`);
   if (pr.labels.includes(NEEDS_REVIEW_LABEL)) return skip("`needs-review` hold");
-  const gate = pr.files.find((f) => GATE_PATH_MATCHERS.some((g) => g.matches(f)));
+  if (pr.fromFork) return skip("PR is from a fork");
+  if (!pr.files) return skip("GitHub did not list every changed file");
+  const gate = pr.files.find((f) => isGuardrailPath(f));
   if (gate) return skip(`gate path needs a human merge: ${gate}`);
 
   const verdicts = comments
@@ -127,9 +130,10 @@ async function main(argv) {
   const repo = process.env.GITHUB_REPOSITORY ?? "mattbutlerengineering/mattbutlerengineering";
   try {
     const p = gh([`repos/${repo}/pulls/${n}`]);
-    const files = gh(["--paginate", "--slurp", `repos/${repo}/pulls/${n}/files?per_page=100`])
-      .flat()
-      .map((f) => f.filename);
+    const files = changedPaths(
+      gh(["--paginate", "--slurp", `repos/${repo}/pulls/${n}/files?per_page=100`]).flat(),
+      p.changed_files
+    );
     const comments = gh([
       "--paginate",
       "--slurp",
@@ -148,6 +152,7 @@ async function main(argv) {
         draft: p.draft,
         title: p.title,
         headSha: p.head.sha,
+        fromFork: p.head.repo?.full_name !== p.base.repo.full_name,
         labels: p.labels.map((l) => l.name),
         files,
       },

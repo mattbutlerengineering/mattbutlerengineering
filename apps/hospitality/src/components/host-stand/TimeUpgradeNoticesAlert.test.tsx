@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import type { TimeUpgradeChangeSummary } from "@mbe/types";
+import type { Reservation, TimeUpgradeChangeSummary } from "@mbe/types";
 import enUS from "../../i18n/catalogs/en-US.json";
 import esMX from "../../i18n/catalogs/es-MX.json";
 import frCA from "../../i18n/catalogs/fr-CA.json";
@@ -139,6 +139,73 @@ describe("TimeUpgradeNoticesAlert", () => {
     expect(h.toast).toHaveBeenCalledWith({
       title: "Manual follow-up recorded",
       variant: "success",
+    });
+  });
+
+  describe("who to contact (#15087)", () => {
+    const booking = (overrides: Partial<Reservation>) =>
+      ({
+        id: "res-1",
+        guestName: "Dana Reyes",
+        guestPhone: null,
+        guestEmail: null,
+        ...overrides,
+      }) as Reservation;
+
+    it("names the guest, with a phone number to tap or else their email", () => {
+      h.changesQuery.mockReturnValue({
+        data: [makeChange(), makeChange({ authorizationId: "auth-2", reservationId: "res-2" })],
+      });
+      render(
+        <TimeUpgradeNoticesAlert
+          venueId="v1"
+          date="2026-07-10"
+          reservations={[
+            booking({ guestPhone: "+12125550142", guestEmail: "dana@example.com" }),
+            booking({ id: "res-2", guestName: "Ana Ruiz", guestEmail: "ana@example.com" }),
+          ]}
+        />
+      );
+
+      expect(screen.getByText("2 moved reservation notices failed")).toBeInTheDocument();
+      const [dana, ana] = screen.getAllByRole("listitem");
+      expect(within(dana!).getByText("Dana Reyes")).toBeInTheDocument();
+      expect(within(dana!).getByRole("link", { name: "+12125550142" })).toHaveAttribute(
+        "href",
+        "tel:+12125550142"
+      );
+      expect(within(ana!).getByText("Ana Ruiz")).toBeInTheDocument();
+      expect(within(ana!).getByRole("link", { name: "ana@example.com" })).toHaveAttribute(
+        "href",
+        "mailto:ana@example.com"
+      );
+      expect(
+        screen.getByRole("button", {
+          name: "Mark manual follow-up complete for Dana Reyes, moved from 7:00 PM to 6:00 PM",
+        })
+      ).toBeInTheDocument();
+    });
+
+    it.each(["CANCELLED", "COMPLETED", "NO_SHOW"])("drops a booking that is %s", (status) => {
+      h.changesQuery.mockReturnValue({ data: [makeChange({ reservationStatus: status })] });
+      render(<TimeUpgradeNoticesAlert venueId="v1" date="2026-07-10" />);
+      expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    });
+
+    it.each<[string, Partial<Reservation>]>([
+      ["is at their table", { seatedTableIds: ["t2"] }],
+      ["has just left, while the table can still be un-cleared", { leftTableIds: ["t2"] }],
+      ["has cancelled since the list was read", { status: "CANCELLED" }],
+    ])("drops a guest who %s", (_, overrides) => {
+      h.changesQuery.mockReturnValue({ data: [makeChange()] });
+      render(
+        <TimeUpgradeNoticesAlert
+          venueId="v1"
+          date="2026-07-10"
+          reservations={[booking({ status: "CONFIRMED", ...overrides })]}
+        />
+      );
+      expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     });
   });
 

@@ -30,6 +30,7 @@ The walk-in queue stays as it is.
 4. **Notification channel:** SMS only, reusing the existing waitlist notifier (`waitlist-notifier.ts`).
 5. **Unseatable parties:** do not offer the waitlist to a party that no bookable table at the venue could ever seat.
 6. **Widget walk-in button:** the walk-in "Join waitlist" button stays for today only; future dates use time-based waitlist eligibility.
+7. **A guest who has booked:** a guest who claims an offer and books it is passed over for that date's other waiting times. They keep their place in line, and are offered tables again if they cancel the booking (Owner, 2026-12-30, #14922).
 
 ## Consequences
 

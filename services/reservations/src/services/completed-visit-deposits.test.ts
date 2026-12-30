@@ -118,10 +118,8 @@ describe("sweepCompletedVisitDeposits (#14685)", () => {
       where: {
         status: "partial_refunded",
         upgradeFeeChargedCents: { not: null },
-        refundedAt: {
-          gte: new Date("2026-12-26T12:00:00Z"),
-          lt: new Date("2026-12-29T11:55:00Z"),
-        },
+        upgradeFeeCheckedAt: null,
+        refundedAt: { lt: new Date("2026-12-29T11:55:00Z") },
         reservation: { venueId: "v1" },
       },
       select: { id: true },
