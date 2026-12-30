@@ -272,21 +272,26 @@ function LiveTimelinePage() {
   // the executed cancel mutation.
   // An event's deposit covers all its tables, so the venue policy says nothing about one of them.
   const isEventTable = selectedReservation?.source === "event_proposal";
+  const { data: heldDeposit, isLoading: depositLoading } = useDepositByReservation(
+    selectedReservation?.id
+  );
+  const heldDepositCents =
+    heldDeposit && (heldDeposit.status === "held" || heldDeposit.status === "applied")
+      ? heldDeposit.amountCents
+      : null;
   const { quote: policyQuote } = useCancellationQuote({
     slug: selectedVenue?.slug,
     reservationTime: selectedReservation ? new Date(selectedReservation.startTime) : undefined,
     partySize: selectedReservation?.partySize,
     currency: selectedVenue?.currencyCode?.toLowerCase(),
     guestEmail: selectedReservation?.guestEmail,
+    depositAmountCents: heldDepositCents ?? undefined,
   });
-  const cancellationQuote = isEventTable ? null : policyQuote;
-  const { data: eventDeposit } = useDepositByReservation(
-    isEventTable ? selectedReservation?.id : null
-  );
+  // The refund is of the deposit this booking holds: no deposit, no money wording (#15003).
+  const cancellationQuote =
+    isEventTable || depositLoading || heldDepositCents === null ? null : policyQuote;
   const eventDepositLabel =
-    eventDeposit && (eventDeposit.status === "held" || eventDeposit.status === "applied")
-      ? fmt.formatMoney(eventDeposit.amountCents)
-      : null;
+    isEventTable && heldDepositCents !== null ? fmt.formatMoney(heldDepositCents) : null;
 
   const tableName = (tableId: string): string | undefined =>
     tables.find((table) => table.id === tableId)?.name;

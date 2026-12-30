@@ -421,6 +421,20 @@ describe("TimeSlotPicker", () => {
       render(<TimeSlotPicker {...defaultProps} slots={slots} onJoinWaitlist={vi.fn()} />);
       expect(screen.queryByText("Join Waitlist")).toBeNull();
     });
+
+    // The only slots left are Golden Hour experiences (ExperiencePicker shows those
+    // above this component). Standard `slots` is then empty, but the no-eligible-
+    // waitlist branch rendered nothing at all here, leaving a blank gap with no
+    // explanation (#12900).
+    it("falls back to the no-times empty state when the only slots are experiences and no waitlist is eligible", () => {
+      const experienceSlot: TimeSlot = {
+        time: "2026-05-20T20:00:00",
+        available: true,
+        experience: { id: "golden-1", name: "Golden Hour", end: "2026-05-20T21:00:00" },
+      };
+      render(<TimeSlotPicker {...defaultProps} slots={[experienceSlot]} />);
+      expect(screen.getByText("No available times")).toBeDefined();
+    });
   });
 
   // #4979 + ADR-042 (#10480): walk-in waitlist and its wait estimate only apply
