@@ -76,12 +76,7 @@ export function useTapeChartI18n(
     const getCurrency = (code: string) => {
       let fmt = currencyCache.get(code);
       if (!fmt) {
-        fmt = new Intl.NumberFormat(effectiveLocale, {
-          style: "currency",
-          currency: code,
-          minimumFractionDigits: 2,
-          maximumFractionDigits: 2,
-        });
+        fmt = new Intl.NumberFormat(effectiveLocale, { style: "currency", currency: code });
         currencyCache.set(code, fmt);
       }
       return fmt;
@@ -94,7 +89,9 @@ export function useTapeChartI18n(
       monthYearLong: (iso) => monthYearLong.format(parseISODate(iso)),
       currency: (minorUnits, code) => {
         const c = code ?? defaultCurrency ?? "USD";
-        return getCurrency(c).format(minorUnits / 100);
+        const fmt = getCurrency(c);
+        // Minor units differ by currency: none for JPY, three digits for KWD.
+        return fmt.format(minorUnits / 10 ** (fmt.resolvedOptions().maximumFractionDigits ?? 2));
       },
       number: (n) => numberFmt.format(n),
       pluralCategory: (n) => plural.select(n),
