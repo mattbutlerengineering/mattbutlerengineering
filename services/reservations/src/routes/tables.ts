@@ -26,6 +26,15 @@ const tableVenue = {
   },
 } as const;
 
+function isNameTaken(error: unknown): boolean {
+  return error instanceof Error && error.message.includes("Unique constraint");
+}
+
+function tableNameTaken(status: 400 | 409): AppError {
+  const code: StaffRefusalCode = "table-name-taken";
+  return new AppError(code, status, "A table with this name already exists");
+}
+
 /** The 404 the table routes throw for a missing row (the error handler adds `instance`). */
 function tableNotFound(): Error {
   const error = new Error(TABLE_NOT_FOUND) as Error & { statusCode?: number };
@@ -112,11 +121,7 @@ export const tableRoutes: FastifyPluginAsync = async (fastify) => {
           if (venueId) fastify.reservationEvents.emitFloorPlanChanged(venueId);
           return reply.code(201).send({ data: table });
         } catch (error) {
-          if (error instanceof Error && error.message.includes("Unique constraint")) {
-            const code: StaffRefusalCode = "table-name-taken";
-            throw new AppError(code, 400, "A table with this name already exists");
-          }
-          throw error;
+          throw isNameTaken(error) ? tableNameTaken(400) : error;
         }
       }),
   });
@@ -196,7 +201,11 @@ export const tableRoutes: FastifyPluginAsync = async (fastify) => {
         }
       }
 
-      const table = await tableService.update(request.params.id, request.body);
+      const table = await tableService
+        .update(request.params.id, request.body)
+        .catch((error: unknown) => {
+          throw isNameTaken(error) ? tableNameTaken(409) : error;
+        });
       if (!table) throw tableNotFound();
       fastify.reservationEvents.emitFloorPlanChanged(venueId);
       return { data: table };

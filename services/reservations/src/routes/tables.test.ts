@@ -782,6 +782,16 @@ describe("Table Routes", () => {
       });
     });
 
+    it("names a table name that is already in use when a table is renamed", async () => {
+      vi.mocked(tableService.update).mockRejectedValueOnce(new Error("Unique constraint failed"));
+      const res = await send("PATCH", `${TABLES_URL}/table-1`, { name: "T2" });
+      expect(res.statusCode).toBe(409);
+      expect(res.json()).toMatchObject({
+        code: "table-name-taken",
+        detail: "A table with this name already exists",
+      });
+    });
+
     it("answers the exact 409 and 403 problem bodies", async () => {
       const transition = new TableTransitionError("AVAILABLE", "DIRTY", ["OCCUPIED"]);
       vi.mocked(tableService.updateStatus).mockRejectedValueOnce(transition);
