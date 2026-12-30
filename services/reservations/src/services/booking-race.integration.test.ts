@@ -4,10 +4,13 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 // second wait; size it for the racers before it is imported. CI's Postgres allows 100.
 vi.hoisted(() => vi.stubEnv("PRISMA_CONNECTION_LIMIT", "50"));
 
+import { randomUUID } from "node:crypto";
 import pg from "pg";
+import type { Prisma } from "../generated/prisma/index.js";
 import { confirmHold } from "./confirm-hold.js";
 import { db as serviceDb } from "./database.js";
 import { acceptProposal, type AcceptDeps } from "./eventAccept.js";
+import { holdService } from "./hold.js";
 import { reservationService } from "./reservation.js";
 import { runWithVenueContext } from "./venue-context-store.js";
 import {
@@ -303,19 +306,142 @@ describe.skipIf(!DATABASE_URL)("booking race (real Postgres)", () => {
     });
   });
 
+  describe("a pacing cap (#15068)", () => {
+    const CAP = 6;
+    type Cap = (tx: Prisma.TransactionClient, venueId: string) => Promise<unknown>;
+    const venueCap: Cap = (tx, id) =>
+      tx.venue.update({
+        where: { id },
+        data: { settings: { pacingRules: [{ maxCoversPerSlot: CAP, timeWindowMinutes: 30 }] } },
+      });
+    const serviceCap: Cap = (tx, venueId) =>
+      tx.weeklyScheduleService.updateMany({
+        where: { venueId },
+        data: { rules: { version: 1, pacing: { covers: CAP, windowMinutes: 30 } } },
+      });
+    const dateCap: Cap = (tx, venueId) =>
+      tx.dateException.create({
+        data: {
+          venueId,
+          kind: "different_hours",
+          startsOn: bookingSlot().date,
+          endsOn: bookingSlot().date,
+          pacingCap: CAP,
+          createdBy: "test",
+        },
+      });
+
+    async function cappedVenue(tableCount: number, cap: Cap): Promise<SeededVenue> {
+      const seeded = await venue(tableCount);
+      await db.inVenue(seeded.venueId, (tx) => cap(tx, seeded.venueId));
+      return seeded;
+    }
+
+    /** One guest starts booking a table for two, through the public path. */
+    const startBooking = (venueId: string, tableId: string, daysLater = 0) =>
+      runWithVenueContext(venueId, () => {
+        const time = new Date(bookingSlot().startTime.getTime() + daysLater * 86_400_000);
+        const [date] = time.toISOString().split("T") as [string];
+        return holdService.create(
+          { venueId, tableId, date, time: time.toISOString(), partySize: 2 },
+          randomUUID()
+        );
+      });
+
+    it.each([
+      ["the venue", venueCap],
+      ["the service", serviceCap],
+      ["the date", dateCap],
+    ])("set on %s holds when guests book different tables at once", async (_where, cap) => {
+      const { venueId, tableIds } = await cappedVenue(10, cap);
+
+      const results = await race(10, (i) => startBooking(venueId, tableIds[i]!));
+
+      expect(results.filter((r) => r.success)).toHaveLength(CAP / 2);
+    });
+
+    it("makes only that venue's guests wait, and only for that date", async () => {
+      const capped = await cappedVenue(2, venueCap);
+      const elsewhere = await cappedVenue(1, venueCap);
+      const uncapped = await venue(1);
+      const first = new pg.Client({ connectionString: DATABASE_URL! });
+      await first.connect();
+      try {
+        // Another guest's booking in flight, on the locks it takes.
+        await first.query("BEGIN");
+        for (const { venueId } of [capped, uncapped]) {
+          await first.query("SELECT pg_advisory_xact_lock(hashtext($1), hashtext($2))", [
+            venueId,
+            bookingSlot().date.toISOString().slice(0, 10),
+          ]);
+        }
+
+        let finished = false;
+        const waiting = startBooking(capped.venueId, capped.tableIds[0]!).then((result) => {
+          finished = true;
+          return result;
+        });
+        await untilBlockedOn(first, "%pg_advisory_xact_lock%hashtext%");
+
+        expect(await startBooking(capped.venueId, capped.tableIds[1]!, 1)).toMatchObject({
+          success: true,
+        });
+        expect(await startBooking(elsewhere.venueId, elsewhere.tableIds[0]!)).toMatchObject({
+          success: true,
+        });
+        expect(await startBooking(uncapped.venueId, uncapped.tableIds[0]!)).toMatchObject({
+          success: true,
+        });
+        expect(finished).toBe(false);
+
+        await first.query("COMMIT");
+        expect(await waiting).toMatchObject({ success: true });
+      } finally {
+        await first.end();
+      }
+    });
+
+    it("waits for a closure command that goes on to lock its table, without deadlocking", async () => {
+      const { venueId, tableIds } = await cappedVenue(1, venueCap);
+      const closure = new pg.Client({ connectionString: DATABASE_URL! });
+      await closure.connect();
+      try {
+        await closure.query("BEGIN");
+        await closure.query("SELECT set_config('app.venue_id', $1, true)", [venueId]);
+        await closure.query(
+          "UPDATE venues SET availability_version = availability_version + 1 WHERE id = $1",
+          [venueId]
+        );
+        const booking = startBooking(venueId, tableIds[0]!);
+        await untilBlockedOn(closure, "%FROM venues%FOR SHARE%");
+        await closure.query("SELECT pg_advisory_xact_lock(hashtext($1)::bigint)", [tableIds[0]]);
+        await closure.query("COMMIT");
+
+        expect(await booking).toMatchObject({ success: true });
+      } finally {
+        await closure.end();
+      }
+    });
+  });
+
   /** Resolves once some backend is waiting on a venue share lock. */
-  async function untilShareLockBlocked(observer: pg.Client): Promise<void> {
+  const untilShareLockBlocked = (observer: pg.Client) =>
+    untilBlockedOn(observer, "%FROM venues%FOR SHARE%");
+
+  /** Resolves once some backend is waiting on a lock in a statement like `query`. */
+  async function untilBlockedOn(observer: pg.Client, query: string): Promise<void> {
     const deadline = Date.now() + BLOCKED_TIMEOUT_MS;
     while (Date.now() < deadline) {
       // pg_stat_activity is snapshotted once per transaction unless cleared.
       await observer.query("SELECT pg_stat_clear_snapshot()");
       const { rowCount } = await observer.query(
         `SELECT 1 FROM pg_stat_activity
-          WHERE wait_event_type = 'Lock' AND query LIKE '%FROM venues%FOR SHARE%'`
+          WHERE wait_event_type = 'Lock' AND query LIKE $1`,
+        [query]
       );
       if (rowCount) return;
       await new Promise((resolve) => setTimeout(resolve, POLL_MS));
     }
-    throw new Error("the acceptance never waited on the venue row");
+    throw new Error(`nothing waited on ${query}`);
   }
 });

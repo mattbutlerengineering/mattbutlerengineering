@@ -861,7 +861,8 @@ describe("confirmHold", () => {
         // the advisory-lock call itself is asserted/ordered here.
         const sqlText = sql.sql ?? String(sql);
         if (sqlText.includes("FOR SHARE")) callOrder.push("venue-lock");
-        if (sqlText.includes("pg_advisory_xact_lock")) {
+        if (sqlText.includes("date_exceptions")) callOrder.push("pacing-lock");
+        else if (sqlText.includes("pg_advisory_xact_lock")) {
           callOrder.push("lock");
           // The SQL must take the advisory lock keyed on the table id, and must
           // bind tableId as a parameter (never string-interpolated).
@@ -905,12 +906,12 @@ describe("confirmHold", () => {
       });
 
       expect(result.success).toBe(true);
-      // Three $executeRaw calls: setVenueContext's set_config (ADR-026 part 6),
-      // the gate's venue-row share lock, then the advisory lock — acquired
-      // before BOTH conflict checks (#7679).
-      expect(executeRaw).toHaveBeenCalledTimes(3);
+      // Four $executeRaw calls: setVenueContext's set_config (ADR-026 part 6),
+      // the gate's venue-row share lock, the pacing lock (#15068), then the
+      // table lock — acquired before BOTH conflict checks (#7679).
+      expect(executeRaw).toHaveBeenCalledTimes(4);
       // Venue row before table lock: the closure command's order (#7679).
-      expect(callOrder.slice(0, 2)).toEqual(["venue-lock", "lock"]);
+      expect(callOrder.slice(0, 3)).toEqual(["venue-lock", "pacing-lock", "lock"]);
       expect(callOrder.indexOf("lock")).toBeLessThan(callOrder.indexOf("reservation.findFirst"));
       expect(callOrder.indexOf("lock")).toBeLessThan(callOrder.indexOf("hold.findFirst"));
     });
