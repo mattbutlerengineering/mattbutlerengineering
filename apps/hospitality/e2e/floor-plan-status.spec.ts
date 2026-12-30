@@ -65,6 +65,22 @@ async function mockTableStatuses(page: Page, status: "available" | "seated"): Pr
   );
 }
 
+/** No bookings tonight, so the first "available" sample cannot read "reserved soon". The page derives
+ * that from bookings and the wall clock (#15252); the fixture's bookings are shifted to today, so
+ * which colour tbl_e2e_001 showed first depended on the time of day the suite ran (#15271). */
+async function mockNoBookings(page: Page): Promise<void> {
+  await page.route(/\/api\/v1\/reservations\?/, (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        data: [],
+        pagination: { page: 1, limit: 25, total: 0, totalPages: 0, hasNext: false, hasPrev: false },
+      }),
+    })
+  );
+}
+
 /** Seats tbl_e2e_001 as the server does: the table itself reads OCCUPIED from now on (#15252). */
 async function seatTable(page: Page): Promise<void> {
   await page.route(/\/api\/v1\/tables\?/, async (route) => {
@@ -120,6 +136,7 @@ test.describe("Floor plan: live table status colors (#3803)", () => {
   test("table shape re-colors when a table-status:changed event fires", async ({ page }) => {
     const sse = await mockApi(page);
     await mockTableStatuses(page, "available");
+    await mockNoBookings(page);
 
     await page.goto("availability/floor-plans/fp_e2e_001");
     await expect(page.getByRole("heading", { name: "Main Floor" })).toBeVisible();
