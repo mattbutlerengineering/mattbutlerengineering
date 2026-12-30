@@ -2819,9 +2819,13 @@
         {
           "press": "Escape",
           "action": "Closes the calendar"
+        },
+        {
+          "press": "Tab / Shift+Tab",
+          "action": "Moves among the calendar controls, then closes and moves on"
         }
       ],
-      "focus": "Moves into the calendar grid on open, stays trapped, returns to the trigger on close"
+      "focus": "Moves into the calendar grid on open, returns to the trigger on close"
     },
     {
       "name": "DateRange",

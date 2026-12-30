@@ -9,6 +9,7 @@ import {
 } from "react";
 import { Calendar as CalendarIcon } from "lucide-react";
 import { useRialtoLocale } from "../../i18n/RialtoLocaleProvider";
+import { FOCUSABLE_SELECTOR } from "../../hooks/useFocusTrap";
 import { Popover } from "../Popover/Popover";
 import { Input, type InputProps } from "../Input/Input";
 import { Calendar } from "../Calendar/Calendar";
@@ -17,12 +18,59 @@ import { bindCalendarFit } from "./fit-below";
 import { useTypedDate } from "./useTypedDate";
 import styles from "./DatePicker.module.css";
 
+function isReachable(el: HTMLElement): boolean {
+  if (!el.isConnected) return false;
+  if (el.closest("[hidden], [inert]")) return false;
+  const view = el.ownerDocument.defaultView;
+  if (!view) return true;
+  for (let node: HTMLElement | null = el; node; node = node.parentElement) {
+    const style = view.getComputedStyle(node);
+    if (style.display === "none" || style.visibility === "hidden") return false;
+  }
+  return true;
+}
+
+/** Tabbable controls under `root`, in document order. */
+function tabbableIn(root: ParentNode): HTMLElement[] {
+  return Array.from(root.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)).filter(isReachable);
+}
+
+/**
+ * After the calendar closes, land on the control Tab would have reached from
+ * the field. An enclosing Dialog wraps; the page does not.
+ */
+function moveFocusFromTrigger(trigger: HTMLElement, backwards: boolean): void {
+  const dialog = trigger.closest<HTMLElement>('[role="dialog"]');
+  const scope = dialog ?? trigger.ownerDocument.body;
+  const items = tabbableIn(scope);
+  const index = items.indexOf(trigger);
+  if (index === -1) {
+    trigger.focus();
+    return;
+  }
+  if (backwards) {
+    const previous = items[index - 1] ?? (dialog ? items[items.length - 1] : undefined);
+    (previous ?? trigger).focus();
+    return;
+  }
+  const next = items[index + 1] ?? (dialog ? items[0] : undefined);
+  (next ?? trigger).focus();
+}
+
 /**
  * The sheet is a child of the popover panel so its layout effect runs before
  * the panel is measured and placed. That is what lets a slightly-too-tall
  * month stay under the field instead of flipping over the page title.
  */
-function CalendarSheet({ children, fitBelow }: { children: ReactNode; fitBelow: boolean }) {
+function CalendarSheet({
+  children,
+  fitBelow,
+  onKeyDown,
+}: {
+  children: ReactNode;
+  fitBelow: boolean;
+  onKeyDown: (event: KeyboardEvent<HTMLDivElement>) => void;
+}) {
   const sheetRef = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const sheet = sheetRef.current;
@@ -31,7 +79,13 @@ function CalendarSheet({ children, fitBelow }: { children: ReactNode; fitBelow: 
     return bindCalendarFit(sheet);
   }, [fitBelow]);
   return (
-    <div ref={sheetRef} role="presentation" className={styles.panel} data-calendar-sheet="">
+    <div
+      ref={sheetRef}
+      role="presentation"
+      className={styles.panel}
+      data-calendar-sheet=""
+      onKeyDown={onKeyDown}
+    >
       {children}
     </div>
   );
@@ -57,7 +111,8 @@ type Placement = "top" | "bottom" | "left" | "right";
  * @keyboard ArrowDown - Opens the calendar from an editable field
  * @keyboard Enter - In an editable field, commits the typed date
  * @keyboard Escape - Closes the calendar
- * @keyboard focus - Moves into the calendar grid on open, stays trapped, returns to the trigger on close
+ * @keyboard Tab / Shift+Tab - Moves among the calendar controls, then closes and moves on
+ * @keyboard focus - Moves into the calendar grid on open, returns to the trigger on close
  */
 export interface DatePickerProps {
   /** Selected date as a `yyyy-mm-dd` ISO string, or `null` when empty. */
@@ -144,6 +199,7 @@ export const DatePicker = forwardRef<HTMLDivElement, DatePickerProps>(function D
   const { locale: contextLocale, messages } = useRialtoLocale();
   const locale = localeProp ?? contextLocale;
   const [open, setOpen] = useState(false);
+  const triggerRef = useRef<HTMLInputElement>(null);
   const typed = useTypedDate({ value, onChange, locale, min, max, isDateDisabled, messages });
   const { discard } = typed;
 
@@ -155,6 +211,30 @@ export const DatePicker = forwardRef<HTMLDivElement, DatePickerProps>(function D
     },
     [discard, onChange]
   );
+
+  const handleCalendarKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (event.key !== "Tab") return;
+    const panel = event.currentTarget.closest<HTMLElement>('[role="dialog"]');
+    if (!panel) return;
+    const focusable = tabbableIn(panel);
+    const first = focusable[0];
+    const last = focusable[focusable.length - 1];
+    const leaving = event.shiftKey
+      ? document.activeElement === first
+      : document.activeElement === last;
+    if (!leaving) return;
+    // Stop the Popover trap from wrapping, close, then move from the field.
+    // The calendar is portaled, so native Tab would otherwise leave from the
+    // panel rather than from the trigger. The date stays as it was.
+    event.preventDefault();
+    event.stopPropagation();
+    const trigger = triggerRef.current;
+    const backwards = event.shiftKey;
+    setOpen(false);
+    queueMicrotask(() => {
+      if (trigger) moveFocusFromTrigger(trigger, backwards);
+    });
+  };
 
   // The popover toggles on any click, Enter or Space that reaches it from the
   // trigger. A field being typed into keeps those for itself, and opens the
@@ -203,6 +283,7 @@ export const DatePicker = forwardRef<HTMLDivElement, DatePickerProps>(function D
 
   const trigger = (
     <Input
+      ref={triggerRef}
       id={id}
       label={label}
       value={typed.text}
@@ -228,7 +309,7 @@ export const DatePicker = forwardRef<HTMLDivElement, DatePickerProps>(function D
         trigger={trigger}
         placement={placement}
       >
-        <CalendarSheet fitBelow={placement === "bottom"}>
+        <CalendarSheet fitBelow={placement === "bottom"} onKeyDown={handleCalendarKeyDown}>
           <Calendar
             value={value}
             onChange={handleSelect}
