@@ -370,3 +370,34 @@ describe("prCreate", () => {
     ).toThrow(/No commits/);
   });
 });
+
+describe("prList --search through the Search API headRefName (#15289)", () => {
+  it("fetches the PR detail for a search item so headRefName is set when requested", () => {
+    const http = vi
+      .fn()
+      .mockReturnValueOnce({
+        status: 200,
+        body: JSON.stringify({
+          items: [{ number: 7, title: "x", state: "open", pull_request: { url: "u" } }],
+        }),
+      })
+      .mockReturnValueOnce({
+        status: 200,
+        body: JSON.stringify({ number: 7, head: { ref: "feat/issue-7-x" } }),
+      });
+    const result = prList(
+      makeCtx(http),
+      parseArgs(["--search", "free text", "--json", "number,headRefName"])
+    );
+    expect(result).toEqual([expect.objectContaining({ number: 7, headRefName: "feat/issue-7-x" })]);
+  });
+
+  it("makes no extra request when headRefName is not requested", () => {
+    const http = vi.fn().mockReturnValue({
+      status: 200,
+      body: JSON.stringify({ items: [{ number: 7, title: "x", state: "open" }] }),
+    });
+    prList(makeCtx(http), parseArgs(["--search", "free text", "--json", "number"]));
+    expect(http).toHaveBeenCalledTimes(1);
+  });
+});
