@@ -542,7 +542,9 @@ function LiveTimelinePage() {
     const created = await createWalkIn(data);
     setSelectedIdState(created.id);
     closeWalkInDialog();
-    announce(walkInSentence(created, tableName(created.tableId) ?? created.table?.name, t));
+    const join = combinations?.find(({ id }) => id === data.combinationId);
+    const seatedAt = join?.name ?? tableName(created.tableId) ?? created.table?.name;
+    announce(walkInSentence(created, seatedAt, t));
     // A walk-in is dated today: on another day neither its block nor its surface ever renders.
     // Selecting it closes any open surface — and a phone/tablet surface is a Drawer, whose own
     // close schedules its own restore frame to whatever opened it, racing this one (#11038, same

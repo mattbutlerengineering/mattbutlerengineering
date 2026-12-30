@@ -378,6 +378,9 @@ export function HostStandPage() {
           announce(t("hostStand.pickUp.cancelled", { name }));
           focusRow(event.entry.id);
           return;
+        case "choose-first":
+          announce(t("hostStand.pickUp.chooseFirst"));
+          return;
         case "no-table-fits":
           announce(t("hostStand.seat.noTableFits", { size: event.entry.partySize }));
           return;

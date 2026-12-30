@@ -8,6 +8,7 @@ import { useLiveAvailability } from "../hooks/useLiveAvailability.js";
 import { HostStandPage } from "./HostStandPage.js";
 import { DINNER_CONFIG } from "../utils/dinner-config.fixture.js";
 import { useChatFocus } from "../hooks/useChatFocus.js";
+import type * as PausedTables from "../hooks/usePausedTableIds.js";
 
 const h = vi.hoisted(() => ({
   floorPlans: vi.fn(),
@@ -28,6 +29,7 @@ const h = vi.hoisted(() => ({
   seatReservation: vi.fn(),
   onSeating: { current: null as null | ((m: unknown, tableId: string) => void) },
   combinations: { current: [] as unknown[] },
+  paused: { current: null as ReadonlySet<string> | null },
 }));
 
 vi.mock("@mattbutlerengineering/rialto", async (importOriginal) => ({
@@ -56,6 +58,15 @@ vi.mock("../hooks/useFloorPlans.js", () => ({
   useFloorPlans: h.floorPlans,
   useFloorPlanSections: h.floorPlanSections,
 }));
+vi.mock("../hooks/usePausedTableIds.js", async (importOriginal) => {
+  const actual = await importOriginal<typeof PausedTables>();
+  return {
+    usePausedTableIds: (...args: Parameters<typeof actual.usePausedTableIds>) => {
+      const real = actual.usePausedTableIds(...args);
+      return h.paused.current ?? real;
+    },
+  };
+});
 vi.mock("../hooks/useTableCombinations.js", () => ({
   useTableCombinations: () => ({ data: h.combinations.current }),
 }));
@@ -220,6 +231,7 @@ beforeEach(() => {
   h.notify.mockReset();
   h.seat.mockReset();
   h.combinations.current = [];
+  h.paused.current = null;
 });
 
 const renderPage = () =>
@@ -880,6 +892,17 @@ describe("HostStandPage", () => {
       await userEvent.click(screen.getByRole("option", { name: "Patio pair (seats 8)" }));
       await confirm();
       expect(h.seat).toHaveBeenCalledWith(sent);
+    });
+
+    it("says to use the arrows on Enter when only a paused join fits", () => {
+      h.paused.current = new Set(["t2"]);
+      renderPage();
+      fireEvent.keyDown(screen.getByTestId("waitlist-row-w1"), { key: " " });
+      fireEvent.click(screen.getByText("key-place"));
+      expect(screen.queryByRole("dialog")).toBeNull();
+      expect(
+        screen.getAllByText("Nothing is selected. Use the arrow keys, then press Enter.")
+      ).toHaveLength(1);
     });
 
     it("keyboard pick-up highlights every table of the join and places the party on it", async () => {

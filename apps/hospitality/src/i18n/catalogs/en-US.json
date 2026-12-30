@@ -6345,6 +6345,7 @@
       "rowLabel": "{{name}}, party of {{size}}. Press Space to pick up and seat.",
       "pickedUp": "{{name}}, party of {{size}}, picked up. Choose a table with the arrow keys, Enter to seat, Escape to cancel.",
       "candidate": "{{table}}, seats {{capacity}}, available.",
+      "chooseFirst": "Nothing is selected. Use the arrow keys, then press Enter.",
       "cancelled": "{{name}} put down. Nobody was seated."
     },
     "arrival": {

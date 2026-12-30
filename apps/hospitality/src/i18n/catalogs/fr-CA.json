@@ -6451,6 +6451,7 @@
       "rowLabel": "{{name}}, groupe de {{size}}. Appuyez sur Espace pour prendre et installer.",
       "pickedUp": "{{name}}, groupe de {{size}}, pris. Choisissez une table avec les flèches, Entrée pour installer, Échap pour annuler.",
       "candidate": "{{table}}, {{capacity}} places, disponible.",
+      "chooseFirst": "Rien n'est sélectionné. Utilisez les flèches, puis appuyez sur Entrée.",
       "cancelled": "{{name}} reposé. Personne n'a été installé."
     },
     "arrival": {

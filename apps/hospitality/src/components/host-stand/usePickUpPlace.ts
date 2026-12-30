@@ -7,6 +7,8 @@ export type PickUpEvent =
   | { kind: "picked-up"; entry: WaitlistEntry }
   | { kind: "candidate"; entry: WaitlistEntry; place: SeatingPlace }
   | { kind: "cancelled"; entry: WaitlistEntry }
+  /** Enter with nothing selected: only paused joins fit. */
+  | { kind: "choose-first"; entry: WaitlistEntry }
   | { kind: "no-table-fits"; entry: WaitlistEntry }
   /** Another host seated the party while this one was choosing. */
   | { kind: "entry-gone"; entry: WaitlistEntry }
@@ -116,7 +118,11 @@ export function usePickUpPlace({
 
   const place = useCallback(() => {
     const current = pickedRef.current;
-    if (!current || current.placeId === null) return;
+    if (!current) return;
+    if (current.placeId === null) {
+      onEventRef.current({ kind: "choose-first", entry: current.entry });
+      return;
+    }
     const target = fittingRef
       .current(current.entry.partySize)
       .find((candidate) => candidate.id === current.placeId);

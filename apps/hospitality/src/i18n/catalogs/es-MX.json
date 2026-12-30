@@ -6451,6 +6451,7 @@
       "rowLabel": "{{name}}, grupo de {{size}}. Pulsa Espacio para recoger y sentar.",
       "pickedUp": "{{name}}, grupo de {{size}}, recogido. Elige una mesa con las flechas, Intro para sentar, Escape para cancelar.",
       "candidate": "{{table}}, para {{capacity}}, disponible.",
+      "chooseFirst": "No hay nada seleccionado. Usa las flechas y luego pulsa Intro.",
       "cancelled": "{{name}} soltado. No se sentó a nadie."
     },
     "arrival": {
