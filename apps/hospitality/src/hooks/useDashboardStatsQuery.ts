@@ -112,10 +112,13 @@ export function computeStatsFromReservations(
 export function computeWaitlistStats(entries: readonly WaitlistEntry[]): WaitlistStats {
   if (entries.length === 0) return FALLBACK_WAITLIST_STATS;
 
-  const waits = entries.flatMap((e) => e.estimatedWaitMinutes ?? []);
+  // A called party keeps the quote it joined with; only those still waiting have a wait.
+  const waiting = entries.filter((e) => e.status === "waiting");
+  const waits = waiting.flatMap((e) => e.estimatedWaitMinutes ?? []);
+  const noEstimate = waiting.length > 0 ? null : 0;
   return {
     waitlistCount: entries.length,
-    longestWaitMinutes: waits.length > 0 ? Math.max(...waits) : null,
+    longestWaitMinutes: waits.length > 0 ? Math.max(...waits) : noEstimate,
   };
 }
 

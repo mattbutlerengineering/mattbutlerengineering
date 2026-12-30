@@ -792,6 +792,25 @@ describe("WaitlistPage", () => {
     expect(card!.querySelector('[data-resource="waitlist"]')).not.toBeNull();
   });
 
+  it("shows no wait quote for a party already called to its table", () => {
+    vi.mocked(useWaitlist).mockReturnValue({
+      data: [
+        makeEntry({
+          status: "notified",
+          notifiedAt: "2026-01-15T00:05:00.000Z",
+          estimatedWaitMinutes: 135,
+        }),
+      ],
+      isLoading: false,
+      error: null,
+      refetch: vi.fn(),
+    });
+
+    const { container } = renderPage();
+
+    expect(getRowCards(container)[0]?.textContent).not.toMatch(/135|2 h/);
+  });
+
   it("renders entries ordered by position with guest name, party size and wait", () => {
     const first = makeEntry({ id: "wl-1", position: 1, guestName: "Alice", partySize: 2 });
     const second = makeEntry({

@@ -180,6 +180,17 @@ describe("computeWaitlistStats", () => {
     expect(stats).toEqual({ waitlistCount: 1, longestWaitMinutes: null });
   });
 
+  it("leaves a called party's old quote out of the longest wait", () => {
+    const called = makeWaitlistEntry({ status: "notified", estimatedWaitMinutes: 135 });
+    const waiting = makeWaitlistEntry({ id: "wl-2", estimatedWaitMinutes: 75 });
+
+    expect(computeWaitlistStats([called, waiting])).toEqual({
+      waitlistCount: 2,
+      longestWaitMinutes: 75,
+    });
+    expect(computeWaitlistStats([called])).toEqual({ waitlistCount: 1, longestWaitMinutes: 0 });
+  });
+
   it("ignores entries with no estimate when finding the longest wait", () => {
     const entries = [
       makeWaitlistEntry({ id: "wl-1", estimatedWaitMinutes: null }),
