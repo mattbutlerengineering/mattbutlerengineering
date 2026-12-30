@@ -1,7 +1,7 @@
 import { useState, useCallback } from "react";
 import { useTranslation } from "react-i18next";
 import { Button, ConfirmDialog, Input, Alert, Text, useToast } from "@mattbutlerengineering/rialto";
-import type { DepositStatusView } from "@mbe/types";
+import { takesDepositsIn, type DepositStatusView } from "@mbe/types";
 import {
   useCreateDeposit,
   useRetryDepositRefund,
@@ -284,7 +284,7 @@ export function StaffDepositSection({
 
   // Creating a deposit moves money, so the server keeps it admin-only. Offering
   // the button to anyone else only produced a 403 (Sentry HOSPITALITY-17).
-  if (!isAdmin) {
+  if (!isAdmin || !takesDepositsIn(fmt.currency)) {
     return null;
   }
 

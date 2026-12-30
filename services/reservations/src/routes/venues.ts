@@ -952,7 +952,11 @@ export const venueRoutes: FastifyPluginAsync = async (fastify) => {
               )
             );
         }
-        if (effectiveEnabled) {
+        const changesDeposit =
+          body.depositEnabled !== undefined ||
+          body.depositType !== undefined ||
+          body.depositAmountCents !== undefined;
+        if (effectiveEnabled && changesDeposit) {
           if (effectiveType === null) {
             return reply
               .code(400)

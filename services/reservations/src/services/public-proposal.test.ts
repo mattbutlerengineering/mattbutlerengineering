@@ -97,6 +97,16 @@ describe("getProposalPublicView", () => {
     expect(JSON.stringify(result.view)).not.toMatch(/jane|internal|tokenHash/i);
   });
 
+  it("asks for no deposit in a currency we do not charge (#15104)", async () => {
+    const stored = proposal();
+    tx.eventProposal.findFirst.mockResolvedValue({
+      ...stored,
+      venue: { ...stored.venue, currencyCode: "KWD" },
+    });
+    const result = await getProposalPublicView(TOKEN, NOW);
+    expect(result).toMatchObject({ kind: "ok", view: { depositCents: 0 } });
+  });
+
   it("looks the proposal up by the token hash, scoped to the resolved venue", async () => {
     await getProposalPublicView(TOKEN, NOW);
     expect(tx.eventProposal.findFirst).toHaveBeenCalledWith(

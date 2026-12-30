@@ -33,7 +33,11 @@ export class StripeOperationError extends Error {
   }
 }
 
-/** Last line of defence: every new charge passes here, whatever its caller checked (#15104). */
+/**
+ * Last line of defence: every new payment passes here, whatever its caller checked (#15104). A
+ * charge to a saved card does not: it settles a deposit already taken, and refusing it would leave
+ * the guest unable to cancel.
+ */
 function assertChargeable(currency: string): void {
   if (takesDepositsIn(currency)) return;
   throw new StripeOperationError(
@@ -276,7 +280,6 @@ export class StripeService {
    * deterministic idempotency key so retries never double-charge.
    */
   async chargeOffSession(options: ChargeOffSessionOptions): Promise<PaymentIntentResult> {
-    assertChargeable(options.currency);
     const params: Stripe.PaymentIntentCreateParams = {
       amount: toStripeAmount(options.amountCents, options.currency),
       currency: options.currency,

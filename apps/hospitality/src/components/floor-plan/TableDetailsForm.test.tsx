@@ -5,6 +5,14 @@ import type { Table, UpdateTableRequest } from "@mbe/types";
 import { TableDetailsForm } from "./TableDetailsForm.js";
 import { ERROR_COPY } from "../../lib/describe-api-error.js";
 
+const venueState = vi.hoisted(() => ({
+  venue: null as { ianaTimezone: string; currencyCode: string } | null,
+}));
+
+vi.mock("../../contexts/venue-context-object.js", () => ({
+  useOptionalVenue: () => (venueState.venue ? { selectedVenue: venueState.venue } : null),
+}));
+
 vi.mock("./TableDetailsForm.module.css", () => ({
   default: {
     form: "form",
@@ -73,6 +81,7 @@ function fieldError(label: string): string | null | undefined {
 }
 
 beforeEach(() => {
+  venueState.venue = null;
   vi.clearAllMocks();
   onSave.mockResolvedValue(undefined);
 });
@@ -277,6 +286,21 @@ describe("TableDetailsForm", () => {
       await waitFor(() => {
         expect(onSave).toHaveBeenCalledWith("table-a", { features: ["window", "booth"] });
       });
+    });
+
+    it("offers no upgrade fee in a currency we do not charge, and leaves a stored one (#15104)", async () => {
+      const user = userEvent.setup();
+      venueState.venue = { ianaTimezone: "Asia/Kuwait", currencyCode: "KWD" };
+      renderForm({ ...TABLE, upgradeFeeCents: 2500 });
+
+      expect(screen.queryByLabelText(/upgrade fee/i)).not.toBeInTheDocument();
+      expect(screen.getByText(/upgrade fees aren't available in KWD yet/i)).toBeInTheDocument();
+
+      await user.clear(screen.getByLabelText("Capacity"));
+      await user.type(screen.getByLabelText("Capacity"), "6");
+      await user.click(screen.getByRole("button", { name: "Save Table" }));
+      await waitFor(() => expect(onSave).toHaveBeenCalled());
+      expect(onSave.mock.calls[0]![1]).not.toHaveProperty("upgradeFeeCents");
     });
 
     it("seeds, updates, and clears upgrade fee and minimum spend in venue currency (#12876)", async () => {

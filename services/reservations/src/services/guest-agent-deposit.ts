@@ -1,3 +1,4 @@
+import { depositIn } from "@mbe/types";
 import { StripeOperationError, type ChargeOffSessionOptions } from "./stripe.js";
 
 /**
@@ -58,7 +59,7 @@ export async function initiateGuestAgentDeposit(
   ports: GuestAgentDepositPorts,
   input: InitiateGuestAgentDepositInput
 ): Promise<GuestAgentDepositOutcome> {
-  if (input.amountCents <= 0) return { kind: "none" };
+  if (depositIn(input.currency, input.amountCents) <= 0) return { kind: "none" };
 
   // Mandate first: nothing below runs, and no Stripe call is made, above the cap.
   if (input.amountCents > input.maxDepositCents) {

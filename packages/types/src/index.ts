@@ -280,7 +280,7 @@ export { toDateString } from "./date.js";
 // Party-fits-table rule (shared by server availability and client seating)
 export type { PartyFitTable } from "./party-fit.js";
 export { partyFitsTable, tableMaxCovers } from "./party-fit.js";
-export { takesDepositsIn } from "./deposit-currency.js";
+export { depositIn, takesDepositsIn } from "./deposit-currency.js";
 export { namesAllergen } from "./allergens.js";
 export { phoneSearchForms } from "./phone-search.js";
 export { sameGuestName } from "./guest-name.js";

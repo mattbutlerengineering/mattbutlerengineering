@@ -124,6 +124,12 @@ describe("Big Table email job", () => {
     expect(send.mock.calls[0]![0].html).toContain("¥50,000");
   });
 
+  it("states no deposit in a currency we do not charge (#15104)", async () => {
+    tx.venue.findFirst.mockResolvedValue({ ...venue, currencyCode: "KWD" });
+    await run("confirmation");
+    expect(send.mock.calls[0]![0].html).not.toContain("50.000");
+  });
+
   it("confirms the date the table is booked for after a move", async () => {
     tx.reservation.findFirst.mockResolvedValue({ startTime: new Date("2027-03-21T22:00:00Z") });
     await run("confirmation");

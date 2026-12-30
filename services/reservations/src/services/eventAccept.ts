@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { tableMaxCovers } from "@mbe/types";
+import { depositIn, tableMaxCovers } from "@mbe/types";
 import type { Prisma } from "../generated/prisma/index.js";
 import type { PaymentsPort } from "../transitions/ports.js";
 import type { DepositService } from "./deposit.js";
@@ -235,6 +235,8 @@ async function holdTables(token: string, now: Date): Promise<HoldOutcome> {
     const tableIds = tableIdsOf(proposal.arrangement);
     if (tableIds.length === 0) return { kind: "conflict" };
     const currency = proposal.venue.currencyCode.toLowerCase();
+    // A proposal saved before may still carry one (#15104).
+    const depositCents = depositIn(currency, proposal.depositCents);
     const cutoff = new Date(now.getTime() - HOLD_MS);
 
     if (proposal.eventId) {
@@ -244,14 +246,7 @@ async function holdTables(token: string, now: Date): Promise<HoldOutcome> {
       });
       const anchor = live[0];
       if (anchor && live.length === tableIds.length) {
-        return holdResult(
-          venueId,
-          proposal.eventId,
-          anchor.id,
-          proposal.depositCents,
-          currency,
-          false
-        );
+        return holdResult(venueId, proposal.eventId, anchor.id, depositCents, currency, false);
       }
       // Only a complete hold may outlast the event's start; a broken one is not made again.
       if (proposalLapsed(proposal, now)) return { kind: "expired" };
@@ -321,7 +316,7 @@ async function holdTables(token: string, now: Date): Promise<HoldOutcome> {
       take: 1,
     });
     afterCommit = await stageEventHoldExpiry(tx, venueId, eventId);
-    return holdResult(venueId, eventId, anchor[0]!.id, proposal.depositCents, currency, true);
+    return holdResult(venueId, eventId, anchor[0]!.id, depositCents, currency, true);
   });
   await afterCommit?.();
   return outcome;

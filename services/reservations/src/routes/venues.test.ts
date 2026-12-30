@@ -1702,6 +1702,28 @@ describe("Venue Routes", () => {
         }
       );
 
+      it.each([
+        ["another setting", { name: "New name" }],
+        ["its currency unchanged", { currencyCode: "KWD" }],
+        ["deposits off", { depositEnabled: false }],
+      ])(
+        "still saves %s for a venue left with deposits on in KWD (#15104)",
+        async (_l, payload) => {
+          const stored = { ...mockVenue, currencyCode: "KWD", depositEnabled: true };
+          vi.mocked(venueService.getById).mockResolvedValue(stored);
+          vi.mocked(venueService.update).mockResolvedValueOnce(stored);
+
+          const response = await app.inject({
+            method: "PATCH",
+            url: `${VENUES_PATH}/venue-123`,
+            headers: { "x-auth-bypass": "true" },
+            payload,
+          });
+
+          expect(response.statusCode).toBe(200);
+        }
+      );
+
       it("allows partial PATCH enabling deposits when stored venue already has valid type and amount (#12867)", async () => {
         const stored = {
           ...mockVenue,

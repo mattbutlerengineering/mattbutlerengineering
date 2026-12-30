@@ -815,6 +815,7 @@
       "upgradeFee": "Frais de surclassement ({{currency}})",
       "upgradeFeePlaceholder": "0,00",
       "upgradeFeeHint": "Frais facultatifs ajoutés au dépôt lorsqu'un convive choisit cette table. Ils sont facturés lorsqu'il vient manger.",
+      "upgradeFeeUnsupported": "Les frais de surclassement ne sont pas encore offerts en {{currency}}.",
       "minimumSpend": "Dépense minimale ({{currency}})",
       "minimumSpendPlaceholder": "0,00",
       "minimumSpendHint": "Dépense minimale facultative affichée avant la réservation.",

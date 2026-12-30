@@ -798,6 +798,7 @@
       "upgradeFee": "Upgrade Fee ({{currency}})",
       "upgradeFeePlaceholder": "0.00",
       "upgradeFeeHint": "Optional fee added to the deposit when a guest picks this table. It is charged when they dine.",
+      "upgradeFeeUnsupported": "Upgrade fees aren't available in {{currency}} yet.",
       "minimumSpend": "Minimum Spend ({{currency}})",
       "minimumSpendPlaceholder": "0.00",
       "minimumSpendHint": "Optional minimum-spend guarantee shown before booking.",

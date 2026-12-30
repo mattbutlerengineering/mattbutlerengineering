@@ -815,6 +815,7 @@
       "upgradeFee": "Tarifa de mejora ({{currency}})",
       "upgradeFeePlaceholder": "0.00",
       "upgradeFeeHint": "Tarifa opcional que se suma al depósito cuando un invitado elige esta mesa. Se cobra cuando viene a comer.",
+      "upgradeFeeUnsupported": "Las tarifas de mejora aún no están disponibles en {{currency}}.",
       "minimumSpend": "Consumo mínimo ({{currency}})",
       "minimumSpendPlaceholder": "0.00",
       "minimumSpendHint": "Consumo mínimo opcional mostrado antes de reservar.",
