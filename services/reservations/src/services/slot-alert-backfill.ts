@@ -27,6 +27,8 @@ import { LONG_VISIT_MIN } from "./time-waitlist.js";
 import { runWithVenueContext } from "./venue-context-store.js";
 import { generateSlotAlertManageToken, hashSlotAlertManageToken } from "./waitlist-status-token.js";
 import { sameEmail } from "./email-match.js";
+import { normalizeGuestPhone } from "./guest-phone.js";
+import { getPhoneCountry } from "./venue-phone-country.js";
 import { buildSlotAlertClaimUrl } from "../notifications/manage-url.js";
 import { escapeHtml } from "../notifications/sanitize.js";
 import type { NotificationDispatcher } from "../notifications/index.js";
@@ -315,16 +317,33 @@ function normalizePhone(phone: string | undefined | null): string | null {
   return trimmed.startsWith("+") ? `+${digits}` : digits;
 }
 
-function createPrismaSlotAlertStore(): SlotAlertStore {
+/**
+ * Matches the waiting alerts a guest left for a date by email or phone. A phone is compared with the
+ * venue's country, so one typed without a country code matches the same one typed with it.
+ */
+async function sameGuestThatDate(
+  venueId: string,
+  date: string,
+  contact: { guestEmail: string | null; guestPhone: string | null }
+) {
+  const matches = contact.guestEmail ? [{ guestEmail: sameEmail(contact.guestEmail) }] : [];
+  if (!contact.guestPhone) return matches;
+  const country = await getPhoneCountry(prisma, venueId);
+  const phone = normalizeGuestPhone(contact.guestPhone, country);
+  const waiting = await prisma.slotAlert.findMany({
+    where: { venueId, date, status: "WAITING", guestPhone: { not: null } },
+    select: { id: true, guestPhone: true },
+  });
+  const ids = waiting
+    .filter((row) => normalizeGuestPhone(row.guestPhone, country) === phone)
+    .map((row) => row.id);
+  return [...matches, { id: { in: ids } }];
+}
+
+export function createPrismaSlotAlertStore(): SlotAlertStore {
   return {
     async findDuplicateWaiting(venueId, input) {
-      const contactOr: Array<Record<string, unknown>> = [];
-      if (input.guestEmail) {
-        contactOr.push({ guestEmail: sameEmail(input.guestEmail) });
-      }
-      if (input.guestPhone) {
-        contactOr.push({ guestPhone: input.guestPhone });
-      }
+      const contactOr = await sameGuestThatDate(venueId, input.date, input);
       if (contactOr.length === 0) return null;
 
       return prisma.slotAlert.findFirst({
@@ -438,12 +457,11 @@ function createPrismaSlotAlertStore(): SlotAlertStore {
         data: { status: "CLAIMED" },
       });
       for (const alert of notified) {
-        const email = normalizeEmail(alert.guestEmail);
-        const phone = normalizePhone(alert.guestPhone);
-        if (!email && !phone) continue;
-        const contactOr: Array<Record<string, unknown>> = [];
-        if (email) contactOr.push({ guestEmail: sameEmail(email) });
-        if (phone) contactOr.push({ guestPhone: phone });
+        const contactOr = await sameGuestThatDate(alert.venueId, alert.date, {
+          guestEmail: normalizeEmail(alert.guestEmail),
+          guestPhone: normalizePhone(alert.guestPhone),
+        });
+        if (contactOr.length === 0) continue;
         await prisma.slotAlert.updateMany({
           where: {
             venueId: alert.venueId,
@@ -495,13 +513,7 @@ function createPrismaSlotAlertStore(): SlotAlertStore {
     },
 
     async suppressWaitingForGuest(venueId, date, input) {
-      const contactOr: Array<Record<string, unknown>> = [];
-      if (input.guestEmail) {
-        contactOr.push({ guestEmail: sameEmail(input.guestEmail) });
-      }
-      if (input.guestPhone) {
-        contactOr.push({ guestPhone: input.guestPhone });
-      }
+      const contactOr = await sameGuestThatDate(venueId, date, input);
       if (contactOr.length === 0) return 0;
 
       const result = await prisma.slotAlert.updateMany({

@@ -7,6 +7,7 @@
   },
   "include": [
     "vite.config.ts",
+    "vite.mfe.config.ts",
     "pwa/workbox-options.ts",
     "pwa/workbox-options.test.ts",
     "pwa/route-html.ts",

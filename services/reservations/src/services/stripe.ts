@@ -1,4 +1,5 @@
 import type Stripe from "stripe";
+import { fromStripeAmount, toStripeAmount } from "./stripe-amount.js";
 
 /**
  * Typed wrapper for Stripe errors, enriched with `isRetriable` so callers can
@@ -163,7 +164,7 @@ export class StripeService {
    */
   async createPaymentIntent(options: CreatePaymentIntentOptions): Promise<PaymentIntentResult> {
     const params: Stripe.PaymentIntentCreateParams = {
-      amount: options.amountCents,
+      amount: toStripeAmount(options.amountCents, options.currency),
       currency: options.currency,
       capture_method: options.captureMethod ?? "manual",
       // PaymentStep and ProposalAccept confirm inline with `redirect: "if_required"` and no
@@ -258,7 +259,7 @@ export class StripeService {
    */
   async chargeOffSession(options: ChargeOffSessionOptions): Promise<PaymentIntentResult> {
     const params: Stripe.PaymentIntentCreateParams = {
-      amount: options.amountCents,
+      amount: toStripeAmount(options.amountCents, options.currency),
       currency: options.currency,
       customer: options.customerId,
       payment_method: options.paymentMethodId,
@@ -292,17 +293,29 @@ export class StripeService {
   /**
    * Captures a previously authorized PaymentIntent (authorize → charge).
    * An optional idempotency key makes safe retries — Stripe returns the
-   * original result instead of double-charging.
+   * original result instead of double-charging. With `amountCents`, only that much is charged and
+   * Stripe releases the rest of the hold.
    */
   async capturePaymentIntent(
     paymentIntentId: string,
-    idempotencyKey?: string
+    idempotencyKey?: string,
+    amountCents?: number
   ): Promise<{ id: string; status: string }> {
     try {
       const stripe = await this.getClient();
+      // A partial amount has to be scaled, and only the intent knows its currency.
+      const params =
+        amountCents === undefined
+          ? undefined
+          : {
+              amount_to_capture: toStripeAmount(
+                amountCents,
+                (await stripe.paymentIntents.retrieve(paymentIntentId))?.currency
+              ),
+            };
       const intent = await stripe.paymentIntents.capture(
         paymentIntentId,
-        undefined,
+        params,
         idempotencyKey ? { idempotencyKey } : undefined
       );
       return { id: intent.id, status: intent.status };
@@ -363,7 +376,7 @@ export class StripeService {
       const refund = await stripe.refunds.create(
         {
           charge: chargeId,
-          amount: refundAmountCents,
+          amount: toStripeAmount(refundAmountCents, intent.currency),
           // Tags this refund as OURS so a retry can find it specifically via
           // findDepositRefund, rather than reading the charge's aggregate
           // amount_refunded — which includes unrelated refunds (#5722 MED-2).
@@ -372,7 +385,11 @@ export class StripeService {
         idempotencyKey ? { idempotencyKey } : undefined
       );
 
-      return { id: refund.id, status: refund.status ?? "unknown", amount: refund.amount };
+      return {
+        id: refund.id,
+        status: refund.status ?? "unknown",
+        amount: fromStripeAmount(refund.amount, intent.currency),
+      };
     } catch (err) {
       wrapStripeError(err);
     }
@@ -415,7 +432,10 @@ export class StripeService {
       if (charge == null || typeof charge === "string") {
         throw new Error(`PaymentIntent ${paymentIntentId} has no charge to read amounts from`);
       }
-      return { capturedCents: charge.amount_captured, refundedCents: charge.amount_refunded };
+      return {
+        capturedCents: fromStripeAmount(charge.amount_captured, charge.currency),
+        refundedCents: fromStripeAmount(charge.amount_refunded, charge.currency),
+      };
     } catch (err) {
       wrapStripeError(err);
     }
@@ -487,7 +507,7 @@ export class StripeService {
             refund.status === "pending" ||
             refund.status === "requires_action")
       );
-      return ours ? { id: ours.id, amount: ours.amount } : null;
+      return ours ? { id: ours.id, amount: fromStripeAmount(ours.amount, ours.currency) } : null;
     } catch (err) {
       wrapStripeError(err);
     }

@@ -117,8 +117,9 @@ export function SignUp() {
   const [agreed, setAgreed] = useState(false);
   const [agreedError, setAgreedError] = useState(false);
   const formRef = useRef<HTMLFormElement>(null);
-  // The terms checkbox blocks submit but does not set aria-invalid; it is
-  // the focus target only when no field is already marked invalid.
+  // The terms checkbox is marked aria-invalid on a failed submit, so the
+  // invalid-control lookup finds it. The fallback covers a repeat submit
+  // before that attribute has painted.
   const focusFirstInvalid = useInvalidSubmitFocus(formRef, "input[type='checkbox']");
 
   const isLoading = phase === "submitting";
@@ -267,6 +268,8 @@ export function SignUp() {
             }}
             required
             disabled={controlsDisabled}
+            aria-invalid={agreedError || undefined}
+            aria-describedby={agreedError ? "terms-agreement-error" : undefined}
           />
           {agreedError && (
             <Text id="terms-agreement-error" variant="caption" color="error" role="alert">

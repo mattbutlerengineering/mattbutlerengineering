@@ -5,12 +5,14 @@ import { buildApp } from "../app.js";
 
 const recoveryCaseService = {
   list: vi.fn(),
+  listGuestNotes: vi.fn(),
   getById: vi.fn(),
   createManual: vi.fn(),
   update: vi.fn(),
 } as unknown as DomainServices["recoveryCaseService"];
 
 const list = vi.mocked(recoveryCaseService.list);
+const listGuestNotes = vi.mocked(recoveryCaseService.listGuestNotes);
 const getById = vi.mocked(recoveryCaseService.getById);
 const createManual = vi.mocked(recoveryCaseService.createManual);
 const update = vi.mocked(recoveryCaseService.update);
@@ -109,6 +111,39 @@ describe("/api/v1/recovery-cases", () => {
     ).toBe(401);
     expect(list).not.toHaveBeenCalled();
     expect(createManual).not.toHaveBeenCalled();
+  });
+
+  it("GET guest-notes lists what happy guests wrote, for venue members only (#15045)", async () => {
+    const note = {
+      id: "fb_1",
+      rating: 5,
+      tags: ["service"],
+      comment: "Maria was wonderful.",
+      submittedAt: "2026-12-29T15:00:00.000Z",
+      reservation: {
+        id: "res_1",
+        guestName: "Ana Diaz",
+        date: "2026-12-28",
+        startTime: "2026-12-29T00:30:00.000Z",
+      },
+    };
+    listGuestNotes.mockResolvedValue([note]);
+    const get = (venueId: string, headers = {}) =>
+      app.inject({
+        method: "GET",
+        url: `/api/v1/recovery-cases/guest-notes?venueId=${venueId}`,
+        headers,
+      });
+
+    expect((await get("venue-a")).statusCode).toBe(401);
+    expect((await get("venue-b", AUTH)).statusCode).toBe(403);
+    expect(listGuestNotes).not.toHaveBeenCalled();
+
+    const res = await get("venue-a", AUTH);
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toEqual({ data: [note] });
+    expect(listGuestNotes).toHaveBeenCalledWith("venue-a");
+    expect(getById).not.toHaveBeenCalled();
   });
 
   it("GET lists cases for an authorized venue member and filters by status", async () => {

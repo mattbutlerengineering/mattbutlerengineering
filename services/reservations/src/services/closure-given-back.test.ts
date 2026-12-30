@@ -353,22 +353,21 @@ describe("givenBackGuestsV2", () => {
       availabilityBlocks: [venue],
       availabilityBlockTables: [],
     };
-    const told = (id: string, time: string, tableId: string) => ({
+    const told = (id: string, time: string, tableId: string, joinedTo?: string) => ({
       id,
       reservation: {
         date: new Date("2026-12-24T00:00:00Z"),
         startTime: new Date(`2026-12-24T${time}:00Z`),
         endTime: new Date(Date.parse(`2026-12-24T${time}:00Z`) + 60 * 60_000),
         tableId,
+        combination: joinedTo ? { members: [{ tableId }, { tableId: joinedTo }] } : null,
       },
     });
-    const idsOf = async (next: Record<string, unknown>) => {
-      const findMany = vi
-        .fn()
-        .mockResolvedValue([
-          told("lunch-guest", "12:00", "t1"),
-          told("dinner-guest", "19:00", "t2"),
-        ]);
+    const idsOf = async (
+      next: Record<string, unknown>,
+      rows = [told("lunch-guest", "12:00", "t1"), told("dinner-guest", "19:00", "t2")]
+    ) => {
+      const findMany = vi.fn().mockResolvedValue(rows);
       const found = await givenBackGuestsV2({ closureOutcome: { findMany } } as never, {
         ...input(old, old),
         stored: config as unknown as Parameters<typeof givenBackGuestsV2>[1]["stored"],
@@ -390,6 +389,11 @@ describe("givenBackGuestsV2", () => {
 
     it("offers it only to guests seated outside the section the new block closes", async () => {
       expect(await idsOf({ targetKind: "section", sectionId: "patio" })).toEqual(["dinner-guest"]);
+    });
+
+    it("keeps a joined party whose second table is in the closed section (#14932)", async () => {
+      const joined = told("joined-guest", "19:00", "t2", "t1");
+      expect(await idsOf({ targetKind: "section", sectionId: "patio" }, [joined])).toBeNull();
     });
   });
 

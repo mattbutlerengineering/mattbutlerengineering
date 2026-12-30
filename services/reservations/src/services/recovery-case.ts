@@ -1,23 +1,33 @@
 import {
   RECOVERY_CASE_SUMMARY_MAX,
   type CreateRecoveryCaseBody,
+  type GuestNote,
   type RecoveryCase,
   type RecoveryCaseEvidenceSnapshot,
   type RecoveryCaseStatus,
   type RecoveryCaseTimingDeltas,
   type UpdateRecoveryCaseBody,
 } from "@mbe/types";
+import { currentServiceDateV2 } from "@mbe/availability";
 import type { Prisma, PrismaClient } from "../generated/prisma/index.js";
+import { loadHours } from "./current-service-day.js";
 import { prisma } from "./database.js";
+import { normalizeGuestPhone } from "./guest-phone.js";
 import { inVenueTransaction } from "./in-venue-transaction.js";
 import { actedViaFrom } from "./reservation-events.js";
 import { venueLocalDateString } from "./slot-rules.js";
+import { getPhoneCountry } from "./venue-phone-country.js";
 
 const MS_PER_MINUTE = 60_000;
 const WAITLIST_LOWER_PAD_MS = 14 * 60 * MS_PER_MINUTE;
 const WAITLIST_UPPER_PAD_MS = 38 * 60 * MS_PER_MINUTE;
 
 const LONGEST_SITTING_MS = 24 * 60 * MS_PER_MINUTE;
+
+/** The lowest rating that opens no recovery case, so its note is read on its own. */
+const HAPPY_RATING = 4;
+const GUEST_NOTES_WINDOW_MS = 30 * 24 * 60 * MS_PER_MINUTE;
+const GUEST_NOTES_MAX = 20;
 
 const TERMINAL_STATUSES: RecoveryCaseStatus[] = ["RESOLVED", "DISMISSED"];
 
@@ -169,6 +179,32 @@ async function loadSittingEvents(
 }
 
 /**
+ * The entries of the booking's guest, however the phone was typed, on the booking's service day:
+ * one made after midnight belongs to the night that is still running (ADR-029).
+ */
+async function sameGuestThatDay<T extends { guestPhone: string; createdAt: Date }>(
+  tx: Prisma.TransactionClient,
+  entries: readonly T[],
+  booking: { venueId: string; guestPhone: string | null; serviceDate: string; ianaTimezone: string }
+): Promise<T[]> {
+  if (entries.length === 0) return [];
+  const { venueId, serviceDate, ianaTimezone } = booking;
+  const country = await getPhoneCountry(tx, venueId);
+  const phone = normalizeGuestPhone(booking.guestPhone, country);
+  const sameGuest = entries.filter(
+    (entry) => phone !== null && normalizeGuestPhone(entry.guestPhone, country) === phone
+  );
+  if (sameGuest.length === 0) return [];
+  const hours = await loadHours(venueId, sameGuest[0]!.createdAt, undefined, tx);
+  return sameGuest.filter(({ createdAt }) => {
+    const day = hours
+      ? currentServiceDateV2(hours, createdAt)
+      : venueLocalDateString(createdAt, ianaTimezone);
+    return day === serviceDate;
+  });
+}
+
+/**
  * Deterministically assembles the night-of audit snapshot inside the caller's
  * venue-scoped transaction (RLS enforced). Carries zero guest PII (no name,
  * email, or phone). Missing optional records yield `null` or empty arrays.
@@ -238,6 +274,7 @@ export async function assembleRecoveryEvidence(
           forfeitOrigin: true,
           feeAmountCents: true,
           refundAmountCents: true,
+          upgradeFeeChargedCents: true,
           postCaptureRefundCents: true,
           heldAt: true,
           appliedAt: true,
@@ -289,7 +326,6 @@ export async function assembleRecoveryEvidence(
       ? tx.waitlistEntry.findMany({
           where: {
             venueId: input.venueId,
-            guestPhone: reservation.guestPhone,
             createdAt: {
               gte: new Date(reservation.date.getTime() - WAITLIST_LOWER_PAD_MS),
               lt: new Date(reservation.date.getTime() + WAITLIST_UPPER_PAD_MS),
@@ -298,6 +334,7 @@ export async function assembleRecoveryEvidence(
           orderBy: [{ createdAt: "asc" }, { id: "asc" }],
           select: {
             id: true,
+            guestPhone: true,
             status: true,
             partySize: true,
             position: true,
@@ -310,9 +347,12 @@ export async function assembleRecoveryEvidence(
       : Promise.resolve([]),
   ]);
 
-  const waitlistEntries = waitlistCandidates.filter(
-    (entry) => venueLocalDateString(entry.createdAt, ianaTimezone) === serviceDate
-  );
+  const waitlistEntries = await sameGuestThatDay(tx, waitlistCandidates, {
+    venueId: input.venueId,
+    guestPhone: reservation.guestPhone,
+    serviceDate,
+    ianaTimezone,
+  });
 
   const feedbackRow =
     feedbackSnapshot ??
@@ -392,6 +432,7 @@ export async function assembleRecoveryEvidence(
             forfeitOrigin: reservation.deposit.forfeitOrigin,
             feeAmountCents: reservation.deposit.feeAmountCents,
             refundAmountCents: reservation.deposit.refundAmountCents,
+            upgradeFeeChargedCents: reservation.deposit.upgradeFeeChargedCents,
             postCaptureRefundCents: reservation.deposit.postCaptureRefundCents,
             heldAt: reservation.deposit.heldAt?.toISOString() ?? null,
             appliedAt: reservation.deposit.appliedAt?.toISOString() ?? null,
@@ -420,6 +461,47 @@ export function createRecoveryCaseService(client: PrismaClient = prisma) {
           orderBy: [{ createdAt: "desc" }, { id: "desc" }],
         });
         return rows.map((row) => toWire(row));
+      });
+    },
+
+    /** What happy guests wrote in the last 30 days, newest first (#15045). */
+    async listGuestNotes(venueId: string, now: Date = new Date()): Promise<GuestNote[]> {
+      return inVenueTransaction(client, venueId, async (tx) => {
+        const rows = await tx.guestFeedback.findMany({
+          where: {
+            venueId,
+            rating: { gte: HAPPY_RATING },
+            comment: { not: null },
+            submittedAt: { gte: new Date(now.getTime() - GUEST_NOTES_WINDOW_MS) },
+          },
+          select: {
+            id: true,
+            rating: true,
+            tags: true,
+            comment: true,
+            submittedAt: true,
+            reservation: { select: { id: true, guestName: true, date: true, startTime: true } },
+          },
+          orderBy: [{ submittedAt: "desc" }, { id: "desc" }],
+          take: GUEST_NOTES_MAX,
+        });
+        return rows.flatMap(({ comment, submittedAt, reservation, ...row }) =>
+          comment?.trim()
+            ? [
+                {
+                  ...row,
+                  comment,
+                  submittedAt: submittedAt.toISOString(),
+                  reservation: {
+                    id: reservation.id,
+                    guestName: reservation.guestName,
+                    date: reservation.date.toISOString().slice(0, 10),
+                    startTime: reservation.startTime.toISOString(),
+                  },
+                },
+              ]
+            : []
+        );
       });
     },
 

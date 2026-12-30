@@ -91,6 +91,7 @@ vi.mock("../hooks/useTimeUpgrades.js", () => ({
 vi.mock("../hooks/useAvailabilityV2.js", () => ({
   useAvailabilityConfigV2: () => ({ data: null }),
 }));
+vi.mock("../hooks/useLiveAvailability.js", () => ({ useLiveAvailability: () => undefined }));
 vi.mock("../hooks/useAvailability.js", () => ({
   useAvailabilityConfig: () => ({ data: null }),
   useAvailabilityDays: () => ({ data: undefined }),
@@ -113,7 +114,7 @@ vi.mock("../hooks/useVenues.js", () => ({
   useUpdateVenue: () => ({ mutate: vi.fn(), mutateAsync: vi.fn(), isPending: false }),
 }));
 vi.mock("../hooks/useVenueTeam.js", () => ({
-  useVenueTeam: () => ({ data: undefined }),
+  useVenueTeam: () => ({ data: { viewerRole: "manager" } }),
 }));
 vi.mock("../hooks/useApproveAutopilotMove.js", () => ({
   useApproveAutopilotMove: () => ({ approve: vi.fn(), pendingMoveId: null }),

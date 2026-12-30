@@ -57,6 +57,33 @@ describe("GuestHistoryStrip", () => {
     expect(screen.queryByText(/Allergy: vegetarian/)).toBeNull();
   });
 
+  it("shows the newest staff note (#15063)", () => {
+    const staffNotes = [
+      { text: "Hates drafts", createdBy: "u1", createdAt: "2026-11-03T18:00:00.000Z" },
+    ];
+    render(
+      <GuestHistoryStrip guest={makeGuest({ staffNotes })} mode="linked" onClear={() => {}} />
+    );
+    expect(screen.getByText("Hates drafts")).toBeInTheDocument();
+  });
+
+  it("shows the notes saved on the profile, and nothing when they are blank (#15025)", () => {
+    const { rerender } = render(
+      <GuestHistoryStrip
+        guest={makeGuest({ notes: "Severe shellfish allergy" })}
+        mode="linked"
+        onClear={() => {}}
+      />
+    );
+    expect(screen.getByRole("group", { name: "Profile Notes" })).toHaveTextContent(
+      "Severe shellfish allergy"
+    );
+    rerender(
+      <GuestHistoryStrip guest={makeGuest({ notes: "  " })} mode="linked" onClear={() => {}} />
+    );
+    expect(screen.queryByText("Profile Notes")).toBeNull();
+  });
+
   it("clears through a ghost Button named for the guest", () => {
     const onClear = vi.fn();
     render(<GuestHistoryStrip guest={priya} mode="linked" onClear={onClear} />);

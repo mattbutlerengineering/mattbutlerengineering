@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { JOB_TYPES } from "./job-types.js";
+import { JOB_TYPES, jobOptionsFor } from "./job-types.js";
 import type { ReminderPayload, JobPayloadMap } from "./job-types.js";
 
 // Compile-time assertions: both job types must use the exact same ReminderPayload shape.
@@ -31,5 +31,12 @@ describe("ReminderPayload", () => {
     expect([JOB_TYPES.BOOKING_REMINDER, JOB_TYPES.DAY_OF_REMINDER]).toHaveLength(2);
     // The compile-time assertions above only bite if the consts are referenced.
     expect([_booking, _dayOf]).toEqual([true, true]);
+  });
+});
+
+describe("jobOptionsFor", () => {
+  // Nothing else completes the booking, so its deposit would never be settled (#14683).
+  it("keeps trying to complete a departed party's booking through a long outage", () => {
+    expect(jobOptionsFor(JOB_TYPES.DEPARTED_PARTY).attempts).toBe(8);
   });
 });

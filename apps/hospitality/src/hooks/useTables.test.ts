@@ -14,7 +14,7 @@ const mockUpdateStatus = vi.fn();
 
 vi.mock("./useApiClient.js", () => ({
   useApiClient: () => ({
-    tables: { list: mockList, updateStatus: mockUpdateStatus },
+    tables: { list: mockList, changeStatus: mockUpdateStatus },
   }),
 }));
 
@@ -238,7 +238,7 @@ describe("useTables", () => {
 
 describe("useUpdateTableStatus", () => {
   it("reads the bookings again too: clearing a table completes the one that sat there (#14793)", async () => {
-    mockUpdateStatus.mockResolvedValue(makeTable({ status: "DIRTY" }));
+    mockUpdateStatus.mockResolvedValue({ table: makeTable({ status: "DIRTY" }) });
     const queryClient = new QueryClient();
     const invalidate = vi.spyOn(queryClient, "invalidateQueries");
     const { result } = renderHook(() => useUpdateTableStatus(), {

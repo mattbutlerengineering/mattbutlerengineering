@@ -27,15 +27,17 @@ const { createCompletedVisitDepositSweeper, releaseVisitDeposit, sweepCompletedV
   await import("./completed-visit-deposits.js");
 
 const NOW = new Date("2026-12-29T12:00:00Z");
+const row = (id: string) => ({ id, heldAt: NOW, reservation: { updatedAt: NOW } });
 const log = { error: vi.fn(), info: vi.fn() };
 
 function setup(venueIds: string[] = ["v1"]) {
   const releasedIn: (string | null)[] = [];
   const deposits = {
-    refund: vi.fn(async (_id: string) => {
+    settleVisit: vi.fn(async (_id: string, _options?: object) => {
       releasedIn.push(currentVenue.id);
       return {} as never;
     }),
+    confirmVisitCharge: vi.fn(async (_id: string, _actor?: object) => {}),
   };
   return {
     releasedIn,
@@ -55,13 +57,13 @@ describe("releaseVisitDeposit (#14685)", () => {
     ["it is already settled", new DepositTransitionError("refunded", "refunded", [])],
   ])("treats a deposit as dealt with when %s", async (_why, error) => {
     const { deposits } = setup();
-    deposits.refund.mockRejectedValueOnce(error);
+    deposits.settleVisit.mockRejectedValueOnce(error);
     await expect(releaseVisitDeposit(deposits, "dep-1")).resolves.toBe(false);
   });
 
   it("passes any other failure on", async () => {
     const { deposits } = setup();
-    deposits.refund.mockRejectedValueOnce(new Error("stripe unavailable"));
+    deposits.settleVisit.mockRejectedValueOnce(new Error("stripe unavailable"));
     await expect(releaseVisitDeposit(deposits, "dep-1")).rejects.toThrow("stripe unavailable");
   });
 });
@@ -69,18 +71,21 @@ describe("releaseVisitDeposit (#14685)", () => {
 describe("sweepCompletedVisitDeposits (#14685)", () => {
   it("releases deposits still held on completed visits, inside each venue's context", async () => {
     const { deps, deposits, releasedIn } = setup(["v1", "v2"]);
-    findMany.mockResolvedValueOnce([{ id: "dep-1" }]).mockResolvedValueOnce([{ id: "dep-2" }]);
+    findMany
+      .mockResolvedValueOnce([row("dep-1")])
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([row("dep-2")]);
 
     await expect(sweepCompletedVisitDeposits(deps)).resolves.toBe(2);
 
-    expect(deposits.refund.mock.calls.map(([id]) => id)).toEqual(["dep-1", "dep-2"]);
+    expect(deposits.settleVisit.mock.calls.map(([id]) => id)).toEqual(["dep-1", "dep-2"]);
     expect(releasedIn).toEqual(["v1", "v2"]);
   });
 
   it("stops retrying a card hold after three days, since each try is written to the booking history", async () => {
     const { deps } = setup();
     await sweepCompletedVisitDeposits(deps);
-    expect(findMany).toHaveBeenCalledExactlyOnceWith({
+    expect(findMany).toHaveBeenNthCalledWith(1, {
       where: {
         status: "held",
         reservation: {
@@ -89,7 +94,7 @@ describe("sweepCompletedVisitDeposits (#14685)", () => {
           updatedAt: { lt: new Date("2026-12-29T11:55:00Z") },
         },
         OR: [
-          // A saved card has nothing at Stripe to release, so it cannot fail.
+          // A saved card is not held at Stripe: after the window its fee is given up instead.
           { stripePaymentIntentId: null },
           { heldAt: { gte: new Date("2026-12-26T12:00:00Z") } },
           { reservation: { updatedAt: { gte: new Date("2026-12-26T12:00:00Z") } } },
@@ -97,15 +102,51 @@ describe("sweepCompletedVisitDeposits (#14685)", () => {
       },
       orderBy: { heldAt: "asc" },
       take: 50,
+      select: { id: true, heldAt: true, reservation: { select: { updatedAt: true } } },
+    });
+  });
+
+  it("checks recent upgrade-fee charges with Stripe, reporting one it cannot confirm (#14805)", async () => {
+    const { deps, deposits } = setup();
+    findMany.mockResolvedValueOnce([]).mockResolvedValueOnce([{ id: "fee-1" }, { id: "fee-2" }]);
+    const err = new Error("still unknown");
+    deposits.confirmVisitCharge.mockRejectedValueOnce(err);
+
+    await sweepCompletedVisitDeposits(deps);
+
+    expect(findMany).toHaveBeenLastCalledWith({
+      where: {
+        status: "partial_refunded",
+        upgradeFeeChargedCents: { not: null },
+        upgradeFeeCheckedAt: null,
+        refundedAt: { lt: new Date("2026-12-29T11:55:00Z") },
+        reservation: { venueId: "v1" },
+      },
       select: { id: true },
     });
+    expect(deposits.confirmVisitCharge.mock.calls.map(([id]) => id)).toEqual(["fee-1", "fee-2"]);
+    expect(captureHandledError).toHaveBeenCalledExactlyOnceWith(err, { depositId: "fee-1" });
+  });
+
+  it("stops charging a saved card for its upgrade fee after three days, and lets it go (#14805)", async () => {
+    const { deps, deposits } = setup();
+    const long = new Date("2026-11-01T12:00:00Z");
+    findMany.mockResolvedValueOnce([
+      { id: "old", heldAt: long, reservation: { updatedAt: new Date("2026-12-26T11:59:00Z") } },
+      { id: "new", heldAt: long, reservation: { updatedAt: new Date("2026-12-26T12:01:00Z") } },
+    ]);
+    await sweepCompletedVisitDeposits(deps);
+    expect(deposits.settleVisit.mock.calls.map(([id, options]) => [id, options])).toEqual([
+      ["old", expect.objectContaining({ waiveFee: true })],
+      ["new", expect.objectContaining({ waiveFee: false })],
+    ]);
   });
 
   it("logs a failed release, reports it to Sentry and goes on with the next deposit", async () => {
     const { deps, deposits } = setup();
-    findMany.mockResolvedValueOnce([{ id: "dep-1" }, { id: "dep-2" }]);
+    findMany.mockResolvedValueOnce([row("dep-1"), row("dep-2")]);
     const err = new Error("stripe unavailable");
-    deposits.refund.mockRejectedValueOnce(err);
+    deposits.settleVisit.mockRejectedValueOnce(err);
 
     await expect(sweepCompletedVisitDeposits(deps)).resolves.toBe(1);
 
@@ -119,7 +160,7 @@ describe("sweepCompletedVisitDeposits (#14685)", () => {
   it("logs a venue that cannot be read and goes on with the next venue", async () => {
     const { deps } = setup(["v1", "v2"]);
     const err = new Error("db down");
-    findMany.mockRejectedValueOnce(err).mockResolvedValueOnce([{ id: "dep-2" }]);
+    findMany.mockRejectedValueOnce(err).mockResolvedValueOnce([row("dep-2")]);
 
     await expect(sweepCompletedVisitDeposits(deps)).resolves.toBe(1);
 
@@ -140,11 +181,12 @@ describe("createCompletedVisitDepositSweeper (#14685)", () => {
     sweeper.start();
     expect(findMany).not.toHaveBeenCalled();
     await vi.advanceTimersByTimeAsync(10);
-    expect(findMany).toHaveBeenCalledTimes(1);
-    await vi.advanceTimersByTimeAsync(100);
+    // Two queries a sweep: deposits still held, and fee charges to confirm.
     expect(findMany).toHaveBeenCalledTimes(2);
+    await vi.advanceTimersByTimeAsync(100);
+    expect(findMany).toHaveBeenCalledTimes(4);
     sweeper.stop();
     await vi.advanceTimersByTimeAsync(500);
-    expect(findMany).toHaveBeenCalledTimes(2);
+    expect(findMany).toHaveBeenCalledTimes(4);
   });
 });

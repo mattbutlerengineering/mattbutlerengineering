@@ -10,6 +10,7 @@ import {
   formatRatio,
   formatWallClock,
   formatDate,
+  formatEvalWindow,
   formatMeasuredAt,
   formatTimestamp,
   formatTimestampWithZone,
@@ -299,5 +300,16 @@ describe("isReportStale", () => {
     expect(isReportStale("", 26, now)).toBe(true);
     expect(isReportStale("2026-07-30T00:00:00Z", 26, new Date("invalid"))).toBe(true);
     expect(isReportStale("2026-07-30T00:00:00Z", Number.NaN, now)).toBe(true);
+  });
+});
+
+describe("formatEvalWindow (#15031)", () => {
+  it.each([
+    [{ evalsWindowDays: 30, evalsResultCount: 14 }, "30-day average of 14 task results"],
+    [{ evalsWindowDays: 30, evalsResultCount: 1 }, "30-day average of 1 task result"],
+    [{ evalsWindowDays: 30, evalsResultCount: null }, null],
+    [{}, null],
+  ])("%o reads %s", (behavioral, expected) => {
+    expect(formatEvalWindow(behavioral)).toBe(expected);
   });
 });

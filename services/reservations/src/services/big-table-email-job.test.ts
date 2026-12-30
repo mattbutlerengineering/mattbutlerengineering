@@ -80,6 +80,44 @@ describe("Big Table email job", () => {
     expect(mail.html).toContain("$500.00");
   });
 
+  it.each([
+    {
+      locale: "es-MX",
+      subject: "Tu evento en Demo <Bistro> está confirmado",
+      parts: ["Hola, Ada:", "24 personas", "14 de marzo de 2027", "6:00 pm", "500.00"],
+    },
+    {
+      locale: "fr-CA",
+      subject: "Votre événement chez Demo <Bistro> est confirmé",
+      parts: ["Bonjour Ada,", "24 personnes", "14 mars 2027", "18 h", "500,00"],
+    },
+  ])("confirms in the guest's language ($locale, #14896)", async ({ locale, subject, parts }) => {
+    tx.eventProposal.findFirst.mockResolvedValue({ ...proposal, request: { ...request, locale } });
+    await run("confirmation");
+    const mail = send.mock.calls[0]![0];
+    expect(mail.subject).toBe(subject);
+    for (const part of parts) expect(mail.html).toContain(part);
+  });
+
+  it("answers a declined request in the guest's language", async () => {
+    tx.eventRequest.findFirst.mockResolvedValue({
+      ...request,
+      status: "DECLINED",
+      locale: "es-MX",
+    });
+    await run("request-declined");
+    expect(send.mock.calls[0]![0].subject).toBe("Tu solicitud de evento en Demo <Bistro>");
+  });
+
+  it("keeps the venue's own notices in English", async () => {
+    tx.eventProposal.findFirst.mockResolvedValue({
+      ...proposal,
+      request: { ...request, locale: "es-MX" },
+    });
+    await run("accepted");
+    expect(send.mock.calls[0]![0].subject).toBe("Ada accepted the event proposal");
+  });
+
   it("states a deposit in a currency without minor units at its full value", async () => {
     tx.venue.findFirst.mockResolvedValue({ ...venue, currencyCode: "JPY" });
     await run("confirmation");

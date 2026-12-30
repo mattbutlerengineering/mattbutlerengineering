@@ -39,6 +39,7 @@ import { civilDateIn } from "./availability-migration.js";
 import { owesRefund, refundOwedCents } from "./closure-deposit.js";
 import { depositsStayingWithEvent } from "./closure-event-deposits.js";
 import { givenBackGuestsV2 } from "./closure-given-back.js";
+import { occupiedTableIdsOf } from "./occupied-tables.js";
 import { prisma } from "./database.js";
 import { inVenueTransaction } from "./in-venue-transaction.js";
 import { loadSectionIndex } from "./section-index.js";
@@ -65,18 +66,6 @@ export interface ImpactBooking {
   locale?: string | null;
   /** Money taken or authorized. A card that was only saved is not a deposit to refund. */
   heldDeposit: { amountCents: number; currency: string } | null;
-}
-
-function occupiedTableIdsOf(row: {
-  tableId: string | null;
-  combination?: { members: { tableId: string }[] } | null;
-}): string[] {
-  const ids = new Set<string>();
-  if (row.tableId) ids.add(row.tableId);
-  for (const member of row.combination?.members ?? []) {
-    ids.add(member.tableId);
-  }
-  return [...ids].sort();
 }
 
 /** Existing table occupancy (bookings and active holds) for proposed move collision checks. */

@@ -2,6 +2,7 @@ import { useTranslation } from "react-i18next";
 import { Badge, Stack, Text } from "@mattbutlerengineering/rialto";
 import { useVenueFormat } from "../../hooks/useVenueFormat.js";
 import { useReservationEvents, useVenueTimeUpgradeChanges } from "../../hooks/useTimeUpgrades.js";
+import { EVENT_TIME, eventWord } from "../recovery/evidence-words.js";
 import styles from "./TimeUpgradeHistorySection.module.css";
 
 export interface TimeUpgradeHistorySectionProps {
@@ -104,8 +105,8 @@ export function TimeUpgradeHistorySection({
                   <Text variant="caption" color="primary" as="div">
                     {event.actorId === "time-upgrade"
                       ? t("timeUpgrades.details.eventMovedBySystem")
-                      : event.kind}{" "}
-                    · {fmt.formatInstant(event.createdAt, { hour: "2-digit", minute: "2-digit" })}
+                      : eventWord(event.kind, t)}{" "}
+                    · {fmt.formatInstant(event.createdAt, EVENT_TIME)}
                   </Text>
                 </li>
               ))}

@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import type { FastifyBaseLogger } from "fastify";
 import { createAgentTools } from "./gen-agent-tools.js";
 import { NOT_EXECUTED } from "./gen-tool-support.js";
+import { fakeUpdateWithWarning } from "./update-with-warning.test-helper.js";
 
 /** The typed write outcome on the four reservation write tools (#11677). */
 
@@ -23,7 +24,13 @@ function createMockApiClient() {
   return {
     availability: { stayMinutes: vi.fn() },
     venues: { get: vi.fn() },
-    reservations: { get: vi.fn(), create: vi.fn(), update: vi.fn(), walkIn: vi.fn() },
+    reservations: {
+      get: vi.fn(),
+      create: vi.fn(),
+      update: vi.fn(),
+      updateWithWarning: fakeUpdateWithWarning(),
+      walkIn: vi.fn(),
+    },
     tables: { list: vi.fn(), updateStatus: vi.fn() },
   };
 }

@@ -347,6 +347,57 @@ describe("listActivity", () => {
     );
   });
 
+  it("tells a table upgrade fee charged after a visit from a refund (#14805)", async () => {
+    mockPrisma.reservationEvent.findMany.mockResolvedValue([
+      {
+        id: "rev-1",
+        reservationId: "res-1",
+        kind: "deposit_transition",
+        actorType: "system",
+        actorId: "completed-visit-sweep",
+        actedVia: null,
+        fromState: { depositStatus: "held" },
+        toState: { depositStatus: "partial_refunded", upgradeFeeChargedCents: 2_500 },
+        createdAt: new Date("2026-12-25T23:00:00.000Z"),
+        reservation: null,
+      },
+      {
+        id: "rev-0",
+        reservationId: "res-1",
+        kind: "deposit_transition",
+        actorType: "system",
+        actorId: "completed-visit-sweep",
+        actedVia: null,
+        fromState: { depositStatus: "partial_refunded", upgradeFeeChargedCents: 2_500 },
+        toState: { depositStatus: "held" },
+        createdAt: new Date("2026-12-25T22:00:00.000Z"),
+        reservation: null,
+      },
+      {
+        id: "rev-late-cancel",
+        reservationId: "res-2",
+        kind: "deposit_transition",
+        actorType: "staff",
+        actorId: "staff-1",
+        actedVia: null,
+        fromState: { depositStatus: "held" },
+        toState: { depositStatus: "partial_refunded" },
+        createdAt: new Date("2026-12-25T21:00:00.000Z"),
+        reservation: null,
+      },
+    ]);
+
+    const result = await listActivity({ venueId: "venue-a", userSub: "user-1", isAdmin: false });
+
+    expect(result.kind === "ok" && result.data.items.map((item) => item.detail)).toMatchObject([
+      { fromStatus: "held", toStatus: "upgrade_fee_charged" },
+      // A charge that failed is undone, not refunded (#14930).
+      { fromStatus: "upgrade_fee_charged", toStatus: "held" },
+      // A late cancel that kept part of the deposit really did refund the rest.
+      { fromStatus: "held", toStatus: "partial_refunded" },
+    ]);
+  });
+
   it("paginates deterministically with exact keyset tie-breaking on (occurredAt, id)", async () => {
     const sameTime = new Date("2026-12-25T21:00:00.000Z");
     mockPrisma.tableEvent.findMany.mockResolvedValue([

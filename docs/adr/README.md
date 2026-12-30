@@ -89,6 +89,8 @@ This directory contains Architecture Decision Records (ADRs) documenting signifi
 | [ADR-081](ADR-081-read-only-code-mode-alongside-narrow-mcp-and-cli-first-dev-tooling.md) | Read-Only Code Mode Alongside Narrow MCP, and CLI-First Developer Tooling                        | active                                          | 2026-12-24 |
 | [ADR-082](ADR-082-every-ci-fix-names-its-root-cause-and-adds-a-guard.md)                 | Every CI Fix Names Its Root Cause and Adds a Guard                                               | active                                          | 2026-12-24 |
 | [ADR-083](ADR-083-merge-workflows-consolidated-into-one-enqueuer.md)                     | Merge Workflows Consolidated into One Enqueuer                                                   | active                                          | 2026-12-25 |
+| [ADR-084](ADR-084-apps-load-as-federation-remotes-in-one-shell.md)                       | Apps Load as Module Federation Remotes in One Shell                                              | active                                          | 2026-12-29 |
+| [ADR-085](ADR-085-commit-a-test-only-for-a-reason.md)                                    | Commit a Test Only for a Reason                                                                  | active                                          | 2026-12-29 |
 
 ## Format
 

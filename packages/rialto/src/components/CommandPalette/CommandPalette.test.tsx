@@ -19,6 +19,23 @@ describe("CommandPalette", () => {
     items.forEach((item) => (item.onSelect as ReturnType<typeof vi.fn>).mockReset());
   });
 
+  describe("global shortcut", () => {
+    // Caps Lock reports the letter in upper case.
+    it.each(["k", "K"])("toggles on Ctrl+%s and keeps the browser out", (key) => {
+      const onOpenChange = vi.fn();
+      render(<CommandPalette open={false} onOpenChange={onOpenChange} items={items} />);
+      expect(fireEvent.keyDown(document, { key, ctrlKey: true })).toBe(false);
+      expect(onOpenChange).toHaveBeenCalledWith(true);
+    });
+
+    it("leaves Ctrl+Shift+K to the browser", () => {
+      const onOpenChange = vi.fn();
+      render(<CommandPalette open={false} onOpenChange={onOpenChange} items={items} />);
+      expect(fireEvent.keyDown(document, { key: "K", ctrlKey: true, shiftKey: true })).toBe(true);
+      expect(onOpenChange).not.toHaveBeenCalled();
+    });
+  });
+
   describe("rendering", () => {
     it("renders nothing when open=false", () => {
       render(<CommandPalette open={false} onOpenChange={() => {}} items={items} />);

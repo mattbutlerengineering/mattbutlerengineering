@@ -35,11 +35,14 @@ export function useCopyToClipboard() {
 
     if (!mountedRef.current) return succeeded;
 
-    setCopied(true);
-    timerRef.current = setTimeout(() => {
-      setCopied(false);
-      timerRef.current = null;
-    }, 2000);
+    // The prompt fallback copies nothing itself, so only a real write says "Copied!".
+    setCopied(succeeded);
+    if (succeeded) {
+      timerRef.current = setTimeout(() => {
+        setCopied(false);
+        timerRef.current = null;
+      }, 2000);
+    }
 
     return succeeded;
   }, []);

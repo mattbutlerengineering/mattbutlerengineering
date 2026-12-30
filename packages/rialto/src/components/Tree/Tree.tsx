@@ -419,8 +419,12 @@ export const Tree = forwardRef<HTMLDivElement, TreeProps>(
     }, [data]);
 
     // Determine the item that should be tabbable (roving tabindex).
-    // If nothing is focused yet, the selected item or first item gets tabIndex=0.
-    const effectiveFocusedId = focusedId ?? selectedId ?? visibleNodes[0]?.node.id ?? null;
+    // The last focused item, else the selected one, else the first gets tabIndex=0.
+    // An item inside a collapsed branch is not rendered, so it cannot hold the tab stop.
+    const effectiveFocusedId =
+      [focusedId, selectedId].find((id) => visibleNodes.some((v) => v.node.id === id)) ??
+      visibleNodes[0]?.node.id ??
+      null;
 
     return (
       <div

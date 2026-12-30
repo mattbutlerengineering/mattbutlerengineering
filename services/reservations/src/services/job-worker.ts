@@ -8,6 +8,7 @@ import type {
   PostVisitFeedbackPayload,
   ReminderPayload,
   SlotAlertExpiryPayload,
+  DepartedPartyPayload,
   EventHoldExpiryPayload,
   HoldExpiryPayload,
   TimeUpgradeNoticePayload,
@@ -83,6 +84,8 @@ export interface ReservationJobHandlerDeps {
   handleHoldExpiry?(input: HoldExpiryPayload): Promise<void>;
   /** Frees the tables of a Big Table event whose deposit was never paid (#14341). */
   handleEventHoldExpiry?(input: EventHoldExpiryPayload): Promise<void>;
+  /** Completes the booking of a party whose tables were cleared (#14683). */
+  completeDepartedParty?(input: DepartedPartyPayload): Promise<void>;
   /** Committed time-upgrade notice delivery + reminder/calendar reconciliation (#13123). */
   handleTimeUpgradeNotice?(
     input: TimeUpgradeNoticePayload,
@@ -254,6 +257,7 @@ export function createReservationJobHandlers(deps: ReservationJobHandlerDeps): J
     handleSlotAlertExpiry,
     handleHoldExpiry,
     handleEventHoldExpiry,
+    completeDepartedParty,
     handleTimeUpgradeNotice,
     postVisitNotifier,
   } = deps;
@@ -344,6 +348,12 @@ export function createReservationJobHandlers(deps: ReservationJobHandlerDeps): J
       ? {
           [JOB_TYPES.EVENT_HOLD_EXPIRY]: (payload: EventHoldExpiryPayload) =>
             runWithVenueContext(payload.venueId, () => handleEventHoldExpiry(payload)),
+        }
+      : {}),
+    ...(completeDepartedParty
+      ? {
+          [JOB_TYPES.DEPARTED_PARTY]: (payload: DepartedPartyPayload) =>
+            runWithVenueContext(payload.venueId, () => completeDepartedParty(payload)),
         }
       : {}),
     ...(handleHoldExpiry

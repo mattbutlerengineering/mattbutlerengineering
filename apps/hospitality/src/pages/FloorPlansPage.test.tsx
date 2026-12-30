@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 import { identityOf } from "../resource-identity/registry.js";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, waitFor, fireEvent, act, within } from "@testing-library/react";
-import { MemoryRouter } from "react-router";
+import { MemoryRouter, useLocation } from "react-router";
 import { FloorPlansPage } from "./FloorPlansPage.js";
 import { ApiClientError } from "@mbe/api-client";
 import { ERROR_COPY } from "../lib/describe-api-error.js";
@@ -72,6 +72,7 @@ vi.mock("../components/ErrorRetryBanner", () => ({
   ),
 }));
 vi.mock("../components/floor-plan", () => ({
+  createFloorPlanFromTemplate: (api: any, request: any) => api.floorPlans.create(request),
   NewFloorPlanDialog: ({ onClose, onCreated, onCreate }: any) => (
     <div data-testid="new-dialog">
       <button onClick={onClose}>Close</button>
@@ -185,11 +186,16 @@ const mockFloorPlan2 = {
 
 const mockNavigate = vi.fn();
 
-function renderPage() {
+function Address() {
+  return <span data-testid="address">{useLocation().search}</span>;
+}
+
+function renderPage(entry = "/") {
   const { Wrapper, queryClient } = createWrapper();
   const view = render(
     <Wrapper>
-      <MemoryRouter>
+      <MemoryRouter initialEntries={[entry]}>
+        <Address />
         <FloorPlansPage />
       </MemoryRouter>
     </Wrapper>
@@ -209,6 +215,30 @@ describe("FloorPlansPage", () => {
       isMultiVenue: false,
     } as any);
     mockFloorPlansList.mockResolvedValue({ data: [mockFloorPlan, mockFloorPlan2] });
+  });
+
+  it("opens the new plan form from a ?new=true link, once (#14935)", async () => {
+    renderPage("/?new=true&keep=1");
+
+    const dialog = await screen.findByTestId("new-dialog");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Close" }));
+
+    expect(screen.queryByTestId("new-dialog")).toBeNull();
+    expect(screen.getByTestId("address")).toHaveTextContent("?keep=1");
+  });
+
+  it("does not leave the form's link behind a plan made from it, so Back can't reopen it (#14935)", async () => {
+    mockFloorPlansCreate.mockResolvedValue(mockFloorPlan);
+    renderPage("/?new=true");
+    await screen.findByTestId("new-dialog");
+
+    fireEvent.click(screen.getByText("Create"));
+
+    await waitFor(() =>
+      expect(mockNavigate).toHaveBeenCalledWith(`/availability/floor-plans/${mockFloorPlan.id}`, {
+        replace: true,
+      })
+    );
   });
 
   it.each([

@@ -327,6 +327,20 @@ const healthKv = new cloudflare.WorkersKvNamespace("mattbutlerengineering-health
 // initialization — which surfaces as HTTP 403 for every route the worker covers.
 // The wrangler.toml `bundle` step (added to pulumi-up.yml) inlines all imports
 // into a single ESM file before Pulumi reads it.
+const shellMode = config.get("shellMode");
+// Microfrontend shell (ADR-084). A binding to a Worker that does not exist fails
+// the upload, so these stay off until the Owner sets `shellWorkers`. Declared
+// apart from `bindings` so the drift audit does not expect them while off.
+const shellBindings = config.getBoolean("shellWorkers")
+  ? [
+      { name: "SHELL", service: "mattbutlerengineering-shell", type: "service" },
+      { name: "NAV", service: "mattbutlerengineering-nav", type: "service" },
+    ]
+  : [];
+// "on" makes the shell the default, "off" disables it, unset is opt-in by cookie.
+const shellModeBindings = shellMode
+  ? [{ name: "SHELL_MODE", text: shellMode, type: "plain_text" }]
+  : [];
 const workerScript = new cloudflare.WorkersScript("mattbutlerengineering-edge-router", {
   accountId: cloudflareAccountId,
   scriptName: "mattbutlerengineering-edge-router",
@@ -339,6 +353,8 @@ const workerScript = new cloudflare.WorkersScript("mattbutlerengineering-edge-ro
     { name: "HOSPITALITY", service: "mattbutlerengineering-hospitality", type: "service" },
     { name: "RIALTO", service: "mattbutlerengineering-rialto-web", type: "service" },
     { name: "GEN", service: "mattbutlerengineering-gen", type: "service" },
+    ...shellBindings,
+    ...shellModeBindings,
     { name: "HEALTH_STATE", namespaceId: healthKv.id, type: "kv_namespace" },
     // Analytics Engine sink for edge-router.js writeAnalytics(). The dataset
     // is also declared in ../worker/wrangler.toml, but this resource is what

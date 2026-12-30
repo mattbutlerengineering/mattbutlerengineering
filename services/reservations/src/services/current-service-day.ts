@@ -5,15 +5,20 @@ import {
   resolveDaySummaryV2,
   serviceDayInstant,
 } from "@mbe/availability";
-import { loadConfigStateV2 } from "./availability-config-v2.js";
+import { loadConfigStateV2, type StoreDbV2 } from "./availability-config-v2.js";
 import { prisma } from "./database.js";
 import { venueLocalDateString } from "./slot-rules.js";
 
 const MINUTES_PER_DAY = 24 * 60;
 
 /** The venue's hours, or null when they cannot be read; `withoutId` leaves one date rule out. */
-export async function loadHours(venueId: string, now: Date, withoutId?: string) {
-  const stateV2 = await loadConfigStateV2(prisma, venueId, now);
+export async function loadHours(
+  venueId: string,
+  now: Date,
+  withoutId?: string,
+  db: StoreDbV2 = prisma
+) {
+  const stateV2 = await loadConfigStateV2(db, venueId, now);
   if (!stateV2) return null;
   const { effective } = stateV2;
   return {

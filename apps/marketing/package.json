@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "node scripts/write-rialto-component-count.mjs && tsc -b && vite build",
+    "build": "node scripts/write-rialto-component-count.mjs && tsc -b && vite build && vite build -c vite.mfe.config.ts",
     "preview": "vite preview",
     "lint": "eslint src/ e2e/ pwa/ vite.config.ts --cache --cache-strategy content",
     "typecheck": "NODE_OPTIONS=--max-old-space-size=8192 node ../../scripts/run-typecheck.mjs tsconfig.json tsconfig.node.json tsconfig.e2e.json",
@@ -51,13 +51,14 @@
   ],
   "dependencies": {
     "@mattbutlerengineering/rialto": "workspace:*",
+    "@mbe/mfe": "workspace:*",
+    "@mbe/sentry": "workspace:*",
+    "@mbe/site-nav": "workspace:*",
     "@tanstack/react-query": "^5.108.9",
     "framer-motion": "catalog:",
     "react": "catalog:",
     "react-dom": "catalog:",
     "react-router": "catalog:",
-    "@mbe/sentry": "workspace:*",
-    "@mbe/site-nav": "workspace:*",
     "three": "^0.188.0"
   },
   "devDependencies": {

@@ -240,6 +240,7 @@ export const eventProposalService = {
         venueName: eventRequest.venue.name,
         requestedDate: eventRequest.requestedDate.toISOString().slice(0, 10),
         partySize: eventRequest.partySize,
+        locale: eventRequest.locale,
       };
       return { ok: true, proposal: toWire(row), link, notice };
     });

@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
 import { ApiClientError } from "@mbe/api-client";
 import type { FloorPlan, Table } from "@mbe/types";
+import { useLiveAvailability } from "../hooks/useLiveAvailability.js";
 import { HostStandPage } from "./HostStandPage.js";
 import { DINNER_CONFIG } from "../utils/dinner-config.fixture.js";
 import { useChatFocus } from "../hooks/useChatFocus.js";
@@ -42,6 +43,8 @@ vi.mock("../hooks/usePresence.js", () => ({
 vi.mock("../contexts/VenueContext.js", () => ({
   useVenue: () => ({ selectedVenueId: "v1" }),
 }));
+const role = vi.hoisted(() => ({ isManager: true }));
+vi.mock("../hooks/useIsManager.js", () => ({ useIsHost: () => !role.isManager }));
 vi.mock("../hooks/useSeatWaitlistEntry.js", () => ({
   useSeatWaitlistEntry: () => ({ seat: h.seat }),
 }));
@@ -60,11 +63,18 @@ vi.mock("../hooks/useWaitlist.js", () => ({
   useWaitlist: h.waitlist,
   useNotifyWaitlistEntry: () => ({ mutateAsync: h.notify }),
 }));
-vi.mock("../hooks/useReservations.js", () => ({ useReservations: h.reservations }));
+vi.mock("../hooks/useReservations.js", () => ({
+  useReservations: h.reservations,
+  RESERVATIONS_QUERY_KEY: "reservations",
+}));
+vi.mock("../components/crm/GuestAllergies.js", () => ({
+  GuestAllergies: ({ guestId }: { guestId: string }) => <p>allergies of {guestId}</p>,
+}));
 vi.mock("../hooks/useTimeUpgrades.js", () => ({
   useVenueTimeUpgradeChanges: () => ({ data: [] }),
   useAcknowledgeTimeUpgradeFollowUp: () => ({ mutateAsync: vi.fn(), isPending: false }),
 }));
+vi.mock("../hooks/useLiveAvailability.js", () => ({ useLiveAvailability: vi.fn() }));
 vi.mock("../hooks/useStaffTonight.js", () => ({
   useStaffTonight: () => ({
     serviceDate: h.serviceDate.current,
@@ -215,6 +225,12 @@ const renderPage = () =>
   );
 
 describe("HostStandPage", () => {
+  it("keeps availability live while the page stays open (#14959)", () => {
+    vi.mocked(useLiveAvailability).mockClear();
+    renderPage();
+    expect(useLiveAvailability).toHaveBeenCalled();
+  });
+
   it("renders the read-only live plan, the clock and both lists", () => {
     renderPage();
     expect(screen.getByRole("heading", { level: 1, name: "Host stand" })).toBeTruthy();
@@ -316,6 +332,18 @@ describe("HostStandPage", () => {
     expect(screen.getByRole("link", { name: "Go to floor plans" }).getAttribute("href")).toBe(
       "/floor-plans"
     );
+  });
+
+  it("tells a host to ask a manager instead of linking to the managers' page (#14937)", () => {
+    h.floorPlans.mockReturnValue(ok([]));
+    role.isManager = false;
+    try {
+      renderPage();
+    } finally {
+      role.isManager = true;
+    }
+    expect(screen.queryByRole("link", { name: "Go to floor plans" })).toBeNull();
+    expect(screen.getByText("Ask a manager to set up a floor plan with tables.")).toBeTruthy();
   });
 
   it("links to floor plans when the active plan has no tables", () => {
@@ -835,6 +863,24 @@ describe("HostStandPage", () => {
       expect(screen.getAllByText("Seated Grace at T12.").length).toBeGreaterThan(0);
     });
 
+    it("shows allergies, requests and wishes before the Host confirms (#15018)", async () => {
+      const booking = {
+        ...arrival,
+        guestId: "g7",
+        notes: "Needs a high chair",
+        occasion: "anniversary",
+        seatingPreference: "window",
+      };
+      h.reservations.mockReturnValue(ok([booking]));
+      renderPage();
+      await userEvent.click(screen.getByRole("button", { name: "Seat Grace, party of 2" }));
+      const dialog = within(screen.getByRole("dialog"));
+      expect(dialog.getByText("allergies of g7")).toBeTruthy();
+      expect(dialog.getByText("Needs a high chair")).toBeTruthy();
+      expect(dialog.getByText("Anniversary")).toBeTruthy();
+      expect(dialog.getByText("Prefers: Window")).toBeTruthy();
+    });
+
     it("says why when the table was taken, with no second write", async () => {
       h.seatReservation.mockResolvedValue({ kind: "table-unavailable" });
       h.reservations.mockReturnValue({
@@ -1029,6 +1075,25 @@ describe("HostStandPage", () => {
 
       await userEvent.click(screen.getByRole("button", { name: /mark dirty/i }));
       expect(h.updateTableStatus).toHaveBeenCalledWith({ tableId: "t1", status: "DIRTY" });
+    });
+
+    it("offers to undo a clear that ends the party's visit (#14683)", async () => {
+      h.updateTableStatus.mockResolvedValue({
+        table: { ...table, status: "DIRTY" },
+        undo: { reservationId: "r1", forMs: 300_000 },
+      });
+      h.tables.mockReturnValue(ok([{ ...table, status: "OCCUPIED" as const }]));
+      renderPage();
+      await userEvent.click(screen.getByRole("button", { name: "select-t1" }));
+      await userEvent.click(screen.getByRole("button", { name: /mark dirty/i }));
+
+      expect(h.toast).toHaveBeenCalledOnce();
+      await act(async () => h.toast.mock.calls[0]![0].action.onClick());
+      expect(h.updateTableStatus).toHaveBeenLastCalledWith({
+        tableId: "t1",
+        status: "OCCUPIED",
+        reservationId: "r1",
+      });
     });
 
     describe("seating the guest it shows (#14365)", () => {

@@ -10,14 +10,23 @@ const previewImpact = vi.fn();
 const createClosure = vi.fn();
 const reopenClosure = vi.fn();
 const retryRefunds = vi.fn();
+const saving = vi.hoisted(() => ({
+  now: false,
+  previewing: false,
+  reopening: false,
+  config: false,
+}));
 const useClosureSummariesMock = vi.fn();
 
 vi.mock("../hooks/useAvailabilityV2.js", () => ({
   useAvailabilityConfigV2: () => useConfigV2(),
-  useSaveAvailabilityConfigV2: () => ({ mutateAsync: saveConfig, isPending: false }),
-  usePreviewClosureImpactV2: () => ({ mutateAsync: previewImpact, isPending: false }),
-  useCreateClosureV2: () => ({ mutateAsync: createClosure, isPending: false }),
-  useReopenClosureV2: () => ({ mutateAsync: reopenClosure, isPending: false }),
+  useSaveAvailabilityConfigV2: () => ({ mutateAsync: saveConfig, isPending: saving.config }),
+  usePreviewClosureImpactV2: () => ({
+    mutateAsync: previewImpact,
+    isPending: saving.previewing,
+  }),
+  useCreateClosureV2: () => ({ mutateAsync: createClosure, isPending: saving.now }),
+  useReopenClosureV2: () => ({ mutateAsync: reopenClosure, isPending: saving.reopening }),
 }));
 
 vi.mock("../hooks/useClosures.js", () => ({
@@ -113,16 +122,18 @@ const BASE_V2: AvailabilityConfigV2State = {
   },
 };
 
+const page = () => (
+  <RialtoProvider>
+    <ToastProvider>
+      <MemoryRouter initialEntries={["/availability/blocks"]}>
+        <AvailabilityBlocksPage />
+      </MemoryRouter>
+    </ToastProvider>
+  </RialtoProvider>
+);
+
 function renderPage() {
-  return render(
-    <RialtoProvider>
-      <ToastProvider>
-        <MemoryRouter initialEntries={["/availability/blocks"]}>
-          <AvailabilityBlocksPage />
-        </MemoryRouter>
-      </ToastProvider>
-    </RialtoProvider>
-  );
+  return render(page());
 }
 
 describe("AvailabilityBlocksPage", () => {
@@ -130,6 +141,9 @@ describe("AvailabilityBlocksPage", () => {
     Element.prototype.scrollIntoView = vi.fn();
   });
   beforeEach(() => {
+    saving.now = false;
+    saving.previewing = false;
+    saving.reopening = false;
     useConfigV2.mockReturnValue({ data: BASE_V2, isLoading: false, error: null, refetch: vi.fn() });
     useClosureSummariesMock.mockReturnValue({ data: [], isLoading: false, error: null });
     saveConfig.mockReset().mockResolvedValue({ version: 8, changeId: "chg-1" });
@@ -141,7 +155,19 @@ describe("AvailabilityBlocksPage", () => {
       groups: [],
     } satisfies ClosureImpact);
     createClosure.mockReset().mockResolvedValue({ ruleId: "blk-new", outcomes: [] });
-    reopenClosure.mockReset().mockResolvedValue({ ruleId: "blk-patio", cancelled: 0 });
+    reopenClosure.mockReset().mockResolvedValue({ version: 8, changeId: "chg-1" });
+  });
+
+  // A save first asks which bookings it affects, then saves.
+  it.each(["previewing", "now"] as const)("stays open while its save runs (%s)", (step) => {
+    saving[step] = true;
+    renderPage();
+    fireEvent.click(screen.getByRole("button", { name: "Add block" }));
+    const cancel = screen.getByRole("button", { name: "Cancel" });
+    expect(cancel).toHaveAttribute("aria-disabled", "true");
+    fireEvent.click(cancel);
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
   });
 
   it("writes the dates of a block, its skipped dates and a clash out in words (#14451)", () => {
@@ -160,6 +186,29 @@ describe("AvailabilityBlocksPage", () => {
       id: "blk-patio",
       excludedDates: [],
     });
+  });
+
+  it("waits for the list to catch up before it takes another inline change (#14967)", async () => {
+    const { rerender } = renderPage();
+    const restore = () => screen.getByRole("button", { name: "Restore Mon, Jun 14, 2027" });
+    fireEvent.click(restore());
+    // The save answered, and the list on screen is still the one from before it.
+    await waitFor(() => expect(screen.getByText("Block saved")).toBeInTheDocument());
+    fireEvent.click(restore());
+    expect(saveConfig).toHaveBeenCalledTimes(1);
+    expect(restore()).toHaveAttribute("aria-disabled", "true");
+
+    useConfigV2.mockReturnValue({
+      data: { ...BASE_V2, version: 8 },
+      isLoading: false,
+      error: null,
+      refetch: vi.fn(),
+    });
+    rerender(page());
+    expect(restore()).not.toHaveAttribute("aria-disabled");
+    fireEvent.click(restore());
+    await waitFor(() => expect(saveConfig).toHaveBeenCalledTimes(2));
+    expect(saveConfig.mock.calls[1]?.[0]?.body.expectedVersion).toBe(8);
   });
 
   it("adds an excluded date inline on a repeating block", async () => {
@@ -200,6 +249,52 @@ describe("AvailabilityBlocksPage", () => {
     expect(await screen.findByText("Block conflict")).toBeInTheDocument();
     expect(screen.getByText(/Overlaps Tue, Jun 1, 2027 to Wed, Jun 30, 2027/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Edit existing block" })).toBeInTheDocument();
+  });
+
+  it("sends one save when an inline action is tapped again while it runs (#14967)", () => {
+    useConfigV2.mockReturnValue({
+      data: {
+        ...BASE_V2,
+        config: {
+          ...BASE_V2.config,
+          availabilityBlocks: [
+            ...BASE_V2.config.availabilityBlocks,
+            {
+              id: "blk-pause",
+              targetKind: "channel",
+              channels: ["online"],
+              startsOn: "2027-06-01",
+              endsOn: null,
+              repeatWeekdays: [],
+              excludedDates: [],
+              window: null,
+              source: "pause",
+            },
+          ],
+        },
+      },
+      isLoading: false,
+      error: null,
+      refetch: vi.fn(),
+    });
+    saving.reopening = true;
+    saving.config = true;
+    try {
+      renderPage();
+      const resume = screen.getByRole("button", { name: "Resume online" });
+      const restore = screen.getByRole("button", { name: "Restore Mon, Jun 14, 2027" });
+      fireEvent.change(screen.getByLabelText("Skip date"), { target: { value: "2027-06-21" } });
+      const skip = screen.getByRole("button", { name: "Skip date" });
+      for (const button of [resume, restore, skip]) {
+        expect(button).toHaveAttribute("aria-disabled", "true");
+        fireEvent.click(button);
+      }
+      expect(reopenClosure).not.toHaveBeenCalled();
+      expect(saveConfig).not.toHaveBeenCalled();
+    } finally {
+      saving.reopening = false;
+      saving.config = false;
+    }
   });
 
   it("shows active pause banner with Resume online when an online channel block is active", () => {
@@ -475,6 +570,23 @@ describe("AvailabilityBlocksPage", () => {
     const rotatedKey = createClosure.mock.calls[2]?.[0]?.idempotencyKey;
     expect(typeof rotatedKey).toBe("string");
     expect(rotatedKey).not.toBe(firstKey);
+  });
+
+  it("keeps the open form when a refresh fails (#14947)", () => {
+    renderPage();
+    fireEvent.click(screen.getByRole("button", { name: "Add block" }));
+    fireEvent.change(screen.getByLabelText(/staff note/i), { target: { value: "Call first" } });
+    useConfigV2.mockReturnValue({
+      data: BASE_V2,
+      isLoading: false,
+      error: { problemDetails: { detail: "Backend unavailable." } },
+      refetch: vi.fn(),
+    });
+    // Any render picks the failed read up.
+    fireEvent.change(screen.getByLabelText(/guest message/i), { target: { value: "Back soon" } });
+
+    expect(screen.getByLabelText(/staff note/i)).toHaveValue("Call first");
+    expect(screen.getByText("Couldn't refresh")).toBeInTheDocument();
   });
 
   it("renders ErrorRetryBanner on load error and calls refetch when retrying", () => {

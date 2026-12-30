@@ -29,14 +29,17 @@ const DEFAULT_STARTUP_DELAY_MS = 2 * 60 * 1000;
 
 const SWEEP_ACTOR: ReservationEventActor = { type: "system", id: "completed-visit-deposits" };
 
-/** Releases a held deposit. False when something else settled it first, which is no failure. */
+/**
+ * Settles a held deposit after a visit: charges an agreed table upgrade fee and releases the rest.
+ * False when something else settled it first, which is no failure.
+ */
 export async function releaseVisitDeposit(
-  deposits: Pick<DepositService, "refund">,
+  deposits: Pick<DepositService, "settleVisit">,
   depositId: string,
-  actor?: ReservationEventActor
+  options: { actor?: ReservationEventActor; waiveFee?: boolean } = {}
 ): Promise<boolean> {
   try {
-    await deposits.refund(depositId, { actor });
+    await deposits.settleVisit(depositId, options);
     return true;
   } catch (err) {
     if (err instanceof DepositConcurrentUpdateError || err instanceof DepositTransitionError) {
@@ -48,7 +51,7 @@ export async function releaseVisitDeposit(
 
 export interface CompletedVisitDepositSweeperDeps {
   getVenueIds(): Promise<string[]>;
-  deposits: Pick<DepositService, "refund">;
+  deposits: Pick<DepositService, "settleVisit" | "confirmVisitCharge">;
   log: Pick<FastifyBaseLogger, "error">;
   now?: () => Date;
 }
@@ -68,7 +71,7 @@ async function sweepVenue(
         updatedAt: { lt: new Date(nowMs - GRACE_MS) },
       },
       OR: [
-        // A saved card has nothing at Stripe to release, so it cannot fail.
+        // A saved card is not held at Stripe: after the window its fee is given up instead.
         { stripePaymentIntentId: null },
         { heldAt: { gte: retryFrom } },
         { reservation: { updatedAt: { gte: retryFrom } } },
@@ -76,18 +79,48 @@ async function sweepVenue(
     },
     orderBy: { heldAt: "asc" },
     take: BATCH_SIZE,
-    select: { id: true },
+    select: { id: true, heldAt: true, reservation: { select: { updatedAt: true } } },
   });
   let released = 0;
-  for (const { id: depositId } of stuck) {
+  for (const { id: depositId, heldAt, reservation } of stuck) {
+    const waiveFee = ![heldAt, reservation?.updatedAt].some((at) => at && at >= retryFrom);
     try {
-      if (await releaseVisitDeposit(deposits, depositId, SWEEP_ACTOR)) released += 1;
+      if (await releaseVisitDeposit(deposits, depositId, { actor: SWEEP_ACTOR, waiveFee })) {
+        released += 1;
+      }
     } catch (err) {
       log.error({ err, venueId, depositId }, "Deposit still held after its visit was completed");
       captureHandledError(err, { depositId });
     }
   }
+  await confirmCharges({ deposits, log }, venueId, nowMs);
   return released;
+}
+
+/** Checks each upgrade-fee charge with Stripe once, since a lost answer leaves one unconfirmed. */
+async function confirmCharges(
+  { deposits, log }: Pick<CompletedVisitDepositSweeperDeps, "deposits" | "log">,
+  venueId: string,
+  nowMs: number
+): Promise<void> {
+  const charged = await prisma.deposit.findMany({
+    where: {
+      status: "partial_refunded",
+      upgradeFeeChargedCents: { not: null },
+      upgradeFeeCheckedAt: null,
+      refundedAt: { lt: new Date(nowMs - GRACE_MS) },
+      reservation: { venueId },
+    },
+    select: { id: true },
+  });
+  for (const { id: depositId } of charged) {
+    try {
+      await deposits.confirmVisitCharge(depositId, SWEEP_ACTOR);
+    } catch (err) {
+      log.error({ err, venueId, depositId }, "Table upgrade fee is not confirmed as charged");
+      captureHandledError(err, { depositId });
+    }
+  }
 }
 
 /** One sweep over every venue; returns how many deposits it released. */

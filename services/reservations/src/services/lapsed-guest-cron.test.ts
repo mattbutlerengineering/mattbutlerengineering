@@ -560,12 +560,15 @@ describe("dispatchAutoWinBacksForVenue (#12879)", () => {
     winBacks: unknown[] = []
   ) {
     const reservationFindMany = vi.fn().mockResolvedValue(upcoming);
-    const venueFindUnique = vi.fn().mockResolvedValue(venue);
+    const venueFindUnique = vi
+      .fn()
+      .mockResolvedValue({ ianaTimezone: "UTC", ...(venue as Record<string, unknown>) });
     const guestFindMany = vi.fn().mockResolvedValue(guests);
     const $transaction = vi.fn(async (fn: (tx: unknown) => unknown) =>
       fn({
         $executeRaw: vi.fn().mockResolvedValue(0),
         $executeRawUnsafe: vi.fn().mockResolvedValue(0),
+        $queryRaw: vi.fn().mockResolvedValue([{ id: "v1" }]),
         venue: { findUnique: venueFindUnique },
         guest: { findMany: guestFindMany },
         reservation: {
@@ -633,6 +636,7 @@ describe("dispatchAutoWinBacksForVenue (#12879)", () => {
 
     await dispatchAutoWinBacksForVenue(client, "v1", [makeLapsing("away")], port, makeLogger(), {
       winBackDeps: {
+        now: () => new Date("2026-12-20T12:00:00Z"),
         claim: vi.fn().mockResolvedValue({ claimed: true, previousClaimedAt: null }),
         markSent: vi.fn().mockResolvedValue(undefined),
         release: vi.fn(),
@@ -1037,5 +1041,121 @@ describe("dispatchAutoWinBacksForVenue (#12879)", () => {
       expect.objectContaining({ guestEmail: "g1@example.com" }),
       "both"
     );
+  });
+
+  describe("by the venue's clock (#14910)", () => {
+    const guest = {
+      id: "g1",
+      venueId: "v1",
+      name: "Jane",
+      email: "g1@example.com",
+      phone: null,
+      communicationPreference: "both",
+      unsubscribed: false,
+      visitCount: 4,
+      noShowCount: 0,
+    };
+    const venue = {
+      name: "Oak",
+      slug: "oak",
+      ianaTimezone: "America/Los_Angeles",
+      settings: { autoWinBackEnabled: true },
+    };
+    const deps = () => ({
+      claim: vi.fn().mockResolvedValue({ claimed: true, previousClaimedAt: null }),
+      markSent: vi.fn().mockResolvedValue(undefined),
+      release: vi.fn(),
+    });
+
+    it.each([
+      ["3 AM", "2026-12-20T11:00:00Z", "2026-12-20T17:00:00Z"],
+      ["8:59 AM", "2026-12-20T16:59:00Z", "2026-12-20T17:00:00Z"],
+      ["8 PM", "2026-12-21T04:00:00Z", "2026-12-21T17:00:00Z"],
+      // Clocks go forward at 2 AM on March 14, so 9 AM comes an hour sooner.
+      ["8 PM before the clocks change", "2027-03-14T04:00:00Z", "2027-03-14T16:00:00Z"],
+    ])("sends nothing at %s and names 9 AM as the next time", async (_label, at, next) => {
+      const sendWinBack = vi.fn();
+      const port = { smsEnabled: true, sendWinBack } as unknown as NotificationDispatcher;
+
+      const result = await dispatchAutoWinBacksForVenue(
+        makeAutoPrisma(venue, [guest]).client,
+        "v1",
+        [makeLapsing("g1")],
+        port,
+        makeLogger(),
+        { winBackDeps: { ...deps(), now: () => new Date(at) } }
+      );
+
+      expect(sendWinBack).not.toHaveBeenCalled();
+      expect(result).toMatchObject({ enabled: true, sent: 0, resumeAt: new Date(next) });
+    });
+
+    it.each([
+      ["9 AM", "2026-12-20T17:00:00Z"],
+      ["7:59 PM", "2026-12-21T03:59:00Z"],
+    ])("sends at %s", async (_label, at) => {
+      const sendWinBack = vi.fn().mockResolvedValue(undefined);
+      const port = { smsEnabled: true, sendWinBack } as unknown as NotificationDispatcher;
+
+      const result = await dispatchAutoWinBacksForVenue(
+        makeAutoPrisma(venue, [guest]).client,
+        "v1",
+        [makeLapsing("g1")],
+        port,
+        makeLogger(),
+        { winBackDeps: { ...deps(), now: () => new Date(at) } }
+      );
+
+      expect(sendWinBack).toHaveBeenCalledOnce();
+      expect(result.resumeAt).toBeUndefined();
+    });
+
+    describe("a scan that runs at night", () => {
+      const HOUR_MS = 60 * 60 * 1000;
+      const daysAgo = (n: number) => new Date(Date.now() - n * 24 * HOUR_MS);
+
+      beforeEach(() => {
+        vi.useFakeTimers();
+        vi.setSystemTime(new Date("2026-12-20T11:00:00Z"));
+      });
+      afterEach(() => vi.useRealTimers());
+
+      function nightMonitor() {
+        const scanned = {
+          ...guest,
+          reservations: [35, 28, 21].map((n) => ({ startTime: daysAgo(n) })),
+        };
+        const { client } = makeAutoPrisma(venue, [scanned]);
+        const sendWinBack = vi.fn().mockResolvedValue(undefined);
+        const monitor = createLapsedGuestMonitor({
+          prisma: client,
+          emitLapsingGuests: vi.fn(),
+          notificationPort: { smsEnabled: true, sendWinBack } as unknown as NotificationDispatcher,
+          winBackDeps: deps(),
+          startupDelayMs: 0,
+        });
+        monitor.start(makeLogger());
+        return { monitor, sendWinBack };
+      }
+
+      it("sends when the day begins, once", async () => {
+        const { monitor, sendWinBack } = nightMonitor();
+        await vi.advanceTimersByTimeAsync(6 * HOUR_MS - 1000);
+        expect(sendWinBack).not.toHaveBeenCalled();
+        await vi.advanceTimersByTimeAsync(2000);
+        expect(sendWinBack).toHaveBeenCalledOnce();
+        await vi.advanceTimersByTimeAsync(2 * HOUR_MS);
+        expect(sendWinBack).toHaveBeenCalledOnce();
+        monitor.stop();
+      });
+
+      it("sends nothing after stop()", async () => {
+        const { monitor, sendWinBack } = nightMonitor();
+        await vi.advanceTimersByTimeAsync(HOUR_MS);
+        monitor.stop();
+        await vi.advanceTimersByTimeAsync(12 * HOUR_MS);
+        expect(sendWinBack).not.toHaveBeenCalled();
+      });
+    });
   });
 });

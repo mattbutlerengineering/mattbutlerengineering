@@ -1,5 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { useLiveAvailability } from "../hooks/useLiveAvailability.js";
 import { render, screen, fireEvent, act } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import type * as ReactRouter from "react-router";
@@ -69,6 +70,7 @@ vi.mock("../hooks/useSSESync.js", () => ({
 }));
 
 const tonight = vi.hoisted(() => ({ summary: null as unknown }));
+vi.mock("../hooks/useLiveAvailability.js", () => ({ useLiveAvailability: vi.fn() }));
 vi.mock("../hooks/useStaffTonight.js", () => ({ useStaffTonight: () => tonight }));
 vi.mock("../hooks/useLostDemand.js", () => ({ useLostDemand: vi.fn() }));
 vi.mock("../hooks/useBookingChannels.js", () => ({ useBookingChannels: vi.fn() }));
@@ -344,6 +346,24 @@ describe("HomePage", () => {
       </MemoryRouter>
     );
 
+  it.each([
+    ["manager", true],
+    ["host", false],
+  ] as const)("a %s is offered the floor plans: %s (#14937)", (viewerRole, offered) => {
+    vi.mocked(useVenueTeam).mockReturnValue({
+      ...vi.mocked(useVenueTeam)(),
+      data: { viewerRole } as any,
+    });
+    renderPage();
+    expect(screen.queryByRole("button", { name: "View Floor Plan" }) !== null).toBe(offered);
+  });
+
+  it("keeps availability live while the page stays open (#14966)", () => {
+    vi.mocked(useLiveAvailability).mockClear();
+    renderPage();
+    expect(useLiveAvailability).toHaveBeenCalled();
+  });
+
   it("renders the dashboard page header with user name", () => {
     renderPage();
     expect(screen.getByText("Dashboard")).toBeDefined();
@@ -577,92 +597,98 @@ describe("HomePage", () => {
     expect(screen.getByText("Jane Doe")).toBeDefined();
   });
 
+  /** Shows Jane and Bob, then presses their win-back buttons in turn, one answer each. */
+  const pressWinBacks = async (answers: ReadonlyArray<() => Promise<{ sent: boolean }>>) => {
+    vi.mocked(useVenue).mockReturnValue(venueContextValue(VENUE));
+    vi.mocked(useLapsingGuests).mockReturnValue({
+      data: [
+        { guestId: "g-1", name: "Jane Doe" } as LapsingGuest,
+        { guestId: "g-2", name: "Bob Ray" } as LapsingGuest,
+      ],
+      isLoading: false,
+      error: null,
+      refetch: vi.fn(),
+    });
+    const mutateAsync = vi.fn<(guestId: string) => Promise<{ sent: boolean }>>();
+    for (const answer of answers) mutateAsync.mockImplementationOnce(answer);
+    vi.mocked(useSendWinBack).mockReturnValue({
+      ...vi.mocked(useSendWinBack)(),
+      mutateAsync,
+    });
+    const view = renderPage();
+    await act(async () => {
+      for (const name of ["Jane Doe", "Bob Ray"].slice(0, answers.length)) {
+        fireEvent.click(screen.getByText(name));
+      }
+    });
+    return { ...view, mutateAsync };
+  };
+
   describe("a refused or failed win-back send (#8041)", () => {
-    const failWith = (statusCode: number, detail: string) =>
-      vi.mocked(useSendWinBack).mockReturnValue({
-        mutate: vi.fn(),
-        mutateAsync: vi.fn(),
-        isPending: false,
-        isSuccess: false,
-        isError: true,
-        error: Object.assign(new Error("request failed"), {
-          statusCode,
-          category: statusCode === 409 ? "conflict" : "unknown",
-          problemDetails: { detail },
-        }),
-      } as never);
+    const failWith = (
+      statusCode: number,
+      problemDetails: Partial<{ detail: string; code: string }>
+    ) =>
+      pressWinBacks([
+        () =>
+          Promise.reject(
+            Object.assign(new Error("request failed"), { statusCode, problemDetails })
+          ),
+      ]);
 
-    it("shows the server's reason when the cooldown refuses the send", () => {
-      failWith(
-        409,
-        "Alice was sent a win-back message on 2026-10-30T09:00:01.000Z. Nothing was sent now."
-      );
-
-      renderPage();
+    it("shows the server's reason when the cooldown refuses the send", async () => {
+      await failWith(409, {
+        detail:
+          "Alice was sent a win-back message on 2026-10-30T09:00:01.000Z. Nothing was sent now.",
+      });
 
       const banner = screen.getByTestId("error-banner");
-      expect(banner.textContent).toContain("Couldn't send the win-back message.");
+      expect(banner.textContent).toContain("Couldn't send a win-back to Jane Doe.");
       expect(banner.textContent).toContain("Nothing was sent now.");
     });
 
-    it("says in the Host's language that the guest is already booked (#14398)", () => {
-      vi.mocked(useSendWinBack).mockReturnValue({
-        mutate: vi.fn(),
-        isPending: false,
-        isError: true,
-        error: Object.assign(new Error("request failed"), {
-          statusCode: 409,
-          problemDetails: { code: "guest-booked", detail: "server sentence" },
-        }),
-      } as never);
-
-      renderPage();
+    it("says in the Host's language that the guest is already booked (#14398)", async () => {
+      await failWith(409, { code: "guest-booked", detail: "server sentence" });
 
       const banner = screen.getByTestId("error-banner");
-      expect(banner.textContent).toContain("Couldn't send the win-back message.");
+      expect(banner.textContent).toContain("Couldn't send a win-back to Jane Doe.");
       expect(banner.textContent).toContain("This guest already has an upcoming booking.");
       expect(banner.textContent).not.toContain("server sentence");
     });
 
-    it("shows the server's reason when the provider rejected the send", () => {
-      failWith(424, "The email provider rejected the win-back message. Nothing was sent.");
-
-      renderPage();
+    it("shows the server's reason when the provider rejected the send", async () => {
+      await failWith(424, {
+        detail: "The email provider rejected the win-back message. Nothing was sent.",
+      });
 
       expect(screen.getByTestId("error-banner").textContent).toContain(
         "The email provider rejected the win-back message."
       );
     });
 
-    it("says it could not CONFIRM, not that it failed, when the server never answered cleanly", () => {
-      failWith(502, "Bad Gateway");
-
-      renderPage();
+    it("says it could not CONFIRM, not that it failed, when the server never answered cleanly", async () => {
+      await failWith(502, { detail: "Bad Gateway" });
 
       const banner = screen.getByTestId("error-banner");
-      expect(banner.textContent).toContain("Couldn't confirm the win-back message.");
+      expect(banner.textContent).toContain("Couldn't confirm the win-back to Jane Doe.");
       expect(banner.textContent).toContain("may or may not have reached the guest");
       expect(banner.textContent).not.toContain("Bad Gateway");
       expect(banner.textContent).not.toContain("Couldn't send");
     });
 
-    it("says it could not confirm after a 500 too: the provider may have accepted the send", () => {
-      failWith(500, "Internal Server Error");
-
-      renderPage();
+    it("says it could not confirm after a 500 too: the provider may have accepted the send", async () => {
+      await failWith(500, { detail: "Internal Server Error" });
 
       expect(screen.getByTestId("error-banner").textContent).toContain(
-        "Couldn't confirm the win-back message."
+        "Couldn't confirm the win-back to Jane Doe."
       );
     });
 
-    it("says nothing was sent, in the house sentence, for another definite refusal", () => {
-      failWith(403, "Forbidden");
-
-      renderPage();
+    it("says nothing was sent, in the house sentence, for another definite refusal", async () => {
+      await failWith(403, { detail: "Forbidden" });
 
       const banner = screen.getByTestId("error-banner");
-      expect(banner.textContent).toContain("Couldn't send the win-back message.");
+      expect(banner.textContent).toContain("Couldn't send a win-back to Jane Doe.");
       expect(banner.textContent).not.toContain("Couldn't confirm");
     });
 
@@ -812,10 +838,10 @@ describe("HomePage", () => {
       error: null,
       refetch: vi.fn(),
     });
-    const mutate = vi.fn();
+    const mutateAsync = vi.fn(() => new Promise<{ sent: boolean }>(() => {}));
     vi.mocked(useSendWinBack).mockReturnValue({
-      mutate,
-      mutateAsync: vi.fn(),
+      mutate: vi.fn(),
+      mutateAsync,
       isPending: false,
       isSuccess: false,
       isError: false,
@@ -824,7 +850,71 @@ describe("HomePage", () => {
 
     renderPage();
     fireEvent.click(screen.getByText("Jane Doe"));
-    expect(mutate).toHaveBeenCalledWith("g-1");
+    // A double click is one message: the second would be refused although the first went out.
+    fireEvent.click(screen.getByText("Jane Doe"));
+    expect(mutateAsync.mock.calls).toEqual([["g-1"]]);
+  });
+
+  describe("what a win-back press tells staff (#14940)", () => {
+    it("confirms a message that went out", async () => {
+      await pressWinBacks([() => Promise.resolve({ sent: true })]);
+      expect(mockToast).toHaveBeenCalledWith(
+        expect.objectContaining({ title: "Win-back sent to Jane Doe", variant: "success" })
+      );
+      expect(screen.queryByTestId("error-banner")).toBeNull();
+    });
+
+    it("says so when nothing was sent, until the venue changes", async () => {
+      const { rerender } = await pressWinBacks([() => Promise.resolve({ sent: false })]);
+      expect(mockToast).not.toHaveBeenCalled();
+      const banner = screen.getByTestId("error-banner");
+      expect(banner).toHaveTextContent("Couldn't send a win-back to Jane Doe.");
+      expect(banner).toHaveTextContent("contact preferences");
+
+      vi.mocked(useVenue).mockReturnValue(venueContextValue({ ...VENUE, id: "venue-2" }));
+      rerender(
+        <MemoryRouter>
+          <HomePage />
+        </MemoryRouter>
+      );
+      expect(screen.queryByTestId("error-banner")).toBeNull();
+    });
+
+    it("can be pressed again after a failed send, which clears what it said", async () => {
+      const { mutateAsync } = await pressWinBacks([() => Promise.reject(new Error("offline"))]);
+      expect(screen.getByTestId("error-banner")).toHaveTextContent("Jane Doe");
+
+      mutateAsync.mockResolvedValueOnce({ sent: true });
+      await act(async () => {
+        fireEvent.click(screen.getByText("Jane Doe"));
+      });
+      expect(mutateAsync).toHaveBeenCalledTimes(2);
+      expect(screen.queryByTestId("error-banner")).toBeNull();
+    });
+
+    it("keeps one guest's failure when another guest's message goes out after it", async () => {
+      let failJane = (_: Error) => {};
+      await pressWinBacks([
+        () => new Promise((_, reject) => (failJane = reject)),
+        () => Promise.resolve({ sent: true }),
+      ]);
+      await act(async () => failJane(new Error("offline")));
+
+      expect(mockToast).toHaveBeenCalledWith(
+        expect.objectContaining({ title: "Win-back sent to Bob Ray" })
+      );
+      expect(screen.getByTestId("error-banner")).toHaveTextContent("Jane Doe");
+    });
+
+    it("names every guest nothing was sent to", async () => {
+      const unsent = () => Promise.resolve({ sent: false });
+      await pressWinBacks([unsent, unsent]);
+      const banners = screen.getAllByTestId("error-banner").map((b) => b.textContent);
+      expect(banners).toEqual([
+        expect.stringContaining("Jane Doe"),
+        expect.stringContaining("Bob Ray"),
+      ]);
+    });
   });
 
   it("ActivityFeed receives isConnected status", () => {

@@ -161,6 +161,13 @@ function positiveIntField(obj: Record<string, unknown> | null, key: string): num
   return typeof value === "number" && Number.isInteger(value) && value > 0 ? value : undefined;
 }
 
+/** `partial_refunded` would tell staff money went back, when an upgrade fee was charged (#14805). */
+function eventStatus(state: Record<string, unknown> | null): string | undefined {
+  return positiveIntField(state, "upgradeFeeChargedCents")
+    ? "upgrade_fee_charged"
+    : (stringField(state, "status") ?? stringField(state, "depositStatus"));
+}
+
 function toDateOnlyString(date: Date | null | undefined): string | undefined {
   if (!date) return undefined;
   return date.toISOString().slice(0, 10);
@@ -561,8 +568,8 @@ async function fetchVenueEvents(
     for (const row of reservationRows) {
       const fromObj = isRecord(row.fromState) ? row.fromState : null;
       const toObj = isRecord(row.toState) ? row.toState : null;
-      const fromStatus = stringField(fromObj, "status") ?? stringField(fromObj, "depositStatus");
-      const toStatus = stringField(toObj, "status") ?? stringField(toObj, "depositStatus");
+      const fromStatus = eventStatus(fromObj);
+      const toStatus = eventStatus(toObj);
       const partySize =
         positiveIntField(toObj, "partySize") ??
         positiveIntField(fromObj, "partySize") ??

@@ -776,6 +776,11 @@ export const PublicDepositBodySchema = z.object({
   guestEmail: z.email().max(GUEST_EMAIL_MAX_LENGTH).optional(),
   guestName: z.string().max(GUEST_NAME_MAX_LENGTH).optional(),
   guestPhone: z.string().max(GUEST_PHONE_MAX_LENGTH).optional(),
+  /**
+   * The table upgrade fee the page told the guest is charged when they dine (#14805). Without it the
+   * whole deposit is released, since an older page promises that.
+   */
+  shownUpgradeFeeCents: z.number().int().min(0).optional(),
 });
 
 /**

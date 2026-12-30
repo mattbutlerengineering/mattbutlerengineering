@@ -183,6 +183,18 @@ describe("StripeService", () => {
         idempotencyKey: "dep-123:apply",
       });
     });
+
+    it("captures only part of the hold when given an amount (#14805)", async () => {
+      mockPaymentIntents.capture.mockResolvedValueOnce({ id: "pi_test_123", status: "succeeded" });
+
+      await stripeService.capturePaymentIntent("pi_test_123", "dep-123:visitFee:2500", 2500);
+
+      expect(mockPaymentIntents.capture).toHaveBeenCalledWith(
+        "pi_test_123",
+        { amount_to_capture: 2500 },
+        { idempotencyKey: "dep-123:visitFee:2500" }
+      );
+    });
   });
 
   describe("cancelPaymentIntent", () => {
@@ -689,5 +701,83 @@ describe("StripeService", () => {
       expect(result).toEqual({ id: "pi_retry_1", status: "requires_capture" });
       expect(mockStripeCtor).toHaveBeenCalledTimes(2);
     });
+  });
+
+  describe.each(["huf", "isk", "ugx", "cop", "idr"])(
+    "%s, which Stripe takes in two decimals",
+    (currency) => {
+      it("sends a new PaymentIntent and an off-session charge at 100x", async () => {
+        mockPaymentIntents.create.mockResolvedValue({ id: "pi_1", status: "ok" });
+
+        await stripeService.createPaymentIntent({ amountCents: 20000, currency });
+        await stripeService.chargeOffSession({
+          amountCents: 20000,
+          currency: currency.toUpperCase(),
+          customerId: "cus_1",
+          paymentMethodId: "pm_1",
+        });
+
+        for (const [params] of mockPaymentIntents.create.mock.calls) {
+          expect(params).toMatchObject({ amount: 2_000_000 });
+        }
+      });
+
+      it("scales a partial capture by the intent's currency", async () => {
+        mockPaymentIntents.retrieve.mockResolvedValueOnce({ id: "pi_1", currency });
+        mockPaymentIntents.capture.mockResolvedValueOnce({ id: "pi_1", status: "succeeded" });
+
+        await stripeService.capturePaymentIntent("pi_1", undefined, 500);
+
+        expect(mockPaymentIntents.capture).toHaveBeenCalledWith(
+          "pi_1",
+          { amount_to_capture: 50_000 },
+          undefined
+        );
+      });
+
+      it("scales a partial refund out and its result back", async () => {
+        mockPaymentIntents.retrieve.mockResolvedValueOnce({ currency, latest_charge: "ch_1" });
+        mockRefunds.create.mockResolvedValueOnce({ id: "re_1", amount: 50_000, currency });
+
+        const refund = await stripeService.createPartialRefund("pi_1", 500, "dep_1");
+
+        expect(mockRefunds.create.mock.calls[0]?.[0]).toMatchObject({ amount: 50_000 });
+        expect(refund.amount).toBe(500);
+      });
+
+      it("reads charge totals and our refund back in app units", async () => {
+        mockPaymentIntents.retrieve.mockResolvedValueOnce({
+          latest_charge: { amount_captured: 2_000_000, amount_refunded: 50_000, currency },
+        });
+        mockRefunds.list.mockResolvedValueOnce({
+          data: [
+            {
+              id: "re_1",
+              amount: 50_000,
+              currency,
+              status: "succeeded",
+              metadata: { depositId: "dep_1", leg: "refundPartial" },
+            },
+          ],
+        });
+
+        expect(await stripeService.getChargeAmounts("pi_1")).toEqual({
+          capturedCents: 20000,
+          refundedCents: 500,
+        });
+        expect(await stripeService.findDepositRefund("pi_1", "dep_1")).toEqual({
+          id: "re_1",
+          amount: 500,
+        });
+      });
+    }
+  );
+
+  it.each(["usd", "jpy", "krw", "kwd"])("sends %s amounts unchanged", async (currency) => {
+    mockPaymentIntents.create.mockResolvedValueOnce({ id: "pi_1", status: "ok" });
+
+    await stripeService.createPaymentIntent({ amountCents: 20000, currency });
+
+    expect(mockPaymentIntents.create.mock.calls[0]?.[0]).toMatchObject({ amount: 20000 });
   });
 });

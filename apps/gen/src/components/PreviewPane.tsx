@@ -67,7 +67,8 @@ export interface PreviewPaneProps {
   spec: Spec | null;
   isStreaming: boolean;
   error: Error | null;
-  onRetry: () => void;
+  /** Left out when the shown failure cannot be retried. */
+  onRetry?: () => void;
   /** Set when viewing a saved spec — enables Share and Refine buttons. */
   activeSpecId: string | null;
   /** Called with spec ID when user clicks Share — copies permalink to clipboard. */
@@ -258,9 +259,11 @@ export function PreviewPane({
             <Alert variant="error">
               <Text>{error.message}</Text>
             </Alert>
-            <Button variant="secondary" size="sm" onClick={onRetry}>
-              Retry with error context
-            </Button>
+            {onRetry ? (
+              <Button variant="secondary" size="sm" onClick={onRetry}>
+                Retry with error context
+              </Button>
+            ) : null}
           </div>
         ) : null}
         {error && !spec ? null : isStreaming && !spec ? (

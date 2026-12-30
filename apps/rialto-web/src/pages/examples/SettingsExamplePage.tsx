@@ -24,7 +24,11 @@ const SETTINGS_EXAMPLE_JSX = `<Stack gap="xl" className={styles.sections}>
       <Input
         label="Full Name"
         value={fullName}
-        onChange={(e) => { setFullName(e.target.value); setSaved(false); }}
+        onChange={(e) => {
+          setFullName(e.target.value);
+          setSaved(false);
+          if (liveValidate) setErrors(validateProfile({ fullName: e.target.value, email }));
+        }}
         error={Boolean(errors.fullName)}
         hint={errors.fullName}
         placeholder="Your name"
@@ -32,7 +36,11 @@ const SETTINGS_EXAMPLE_JSX = `<Stack gap="xl" className={styles.sections}>
       <Input
         label="Email"
         value={email}
-        onChange={(e) => { setEmail(e.target.value); setSaved(false); }}
+        onChange={(e) => {
+          setEmail(e.target.value);
+          setSaved(false);
+          if (liveValidate) setErrors(validateProfile({ fullName, email: e.target.value }));
+        }}
         error={Boolean(errors.email)}
         hint={errors.email}
         placeholder="Email address"
@@ -157,6 +165,7 @@ export function SettingsExamplePage() {
   const [fullName, setFullName] = useState("Marcus Winters");
   const [email, setEmail] = useState("m.winters@grandlakehotel.com");
   const [errors, setErrors] = useState<ProfileErrors>({});
+  const [liveValidate, setLiveValidate] = useState(false);
   const [saved, setSaved] = useState(false);
   const [role, setRole] = useState("operations-manager");
   const [timezone, setTimezone] = useState("America/Chicago");
@@ -170,6 +179,7 @@ export function SettingsExamplePage() {
   const handleSave = () => {
     const next = validateProfile({ fullName, email });
     setErrors(next);
+    setLiveValidate(Object.keys(next).length > 0);
     setSaved(Object.keys(next).length === 0);
   };
 
@@ -191,8 +201,10 @@ export function SettingsExamplePage() {
               label="Full Name"
               value={fullName}
               onChange={(event) => {
-                setFullName(event.target.value);
+                const nextName = event.target.value;
+                setFullName(nextName);
                 setSaved(false);
+                if (liveValidate) setErrors(validateProfile({ fullName: nextName, email }));
               }}
               error={Boolean(errors.fullName)}
               hint={errors.fullName}
@@ -202,8 +214,10 @@ export function SettingsExamplePage() {
               label="Email"
               value={email}
               onChange={(event) => {
-                setEmail(event.target.value);
+                const nextEmail = event.target.value;
+                setEmail(nextEmail);
                 setSaved(false);
+                if (liveValidate) setErrors(validateProfile({ fullName, email: nextEmail }));
               }}
               error={Boolean(errors.email)}
               hint={errors.email}

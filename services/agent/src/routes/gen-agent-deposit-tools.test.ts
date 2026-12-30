@@ -126,6 +126,17 @@ describe("get_deposit_status", () => {
     expect(result).toMatchObject({ status: "partial_refunded", refundAmountCents: 3500 });
   });
 
+  it("says what was charged after a visit at an upgraded table, not that the rest is a refund (#14805)", async () => {
+    api.deposits.getStatusByReservation.mockResolvedValue(
+      deposit({ status: "partial_refunded", refundAmountCents: 3500, upgradeFeeChargedCents: 1500 })
+    );
+
+    const result = await run();
+
+    expect(result).toMatchObject({ upgradeFeeChargedCents: 1500 });
+    expect(result).not.toHaveProperty("refundAmountCents");
+  });
+
   it("reads through the member status route, never the admin lookup", async () => {
     api.deposits.getStatusByReservation.mockResolvedValue(deposit());
 

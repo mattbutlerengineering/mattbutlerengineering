@@ -62,7 +62,7 @@ export function EventRequestForm({
   date,
   today,
 }: EventRequestFormProps) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [partySizeDraft, setPartySizeDraft] = useState<string | null>(null);
@@ -155,6 +155,7 @@ export function EventRequestForm({
           ? { budgetBand: budgetBand as (typeof EVENT_REQUEST_BUDGET_BANDS)[number] }
           : {}),
         ...(notes.trim() ? { notes: notes.trim() } : {}),
+        locale: i18n.language,
       };
       submittingRef.current = true;
       setPhase("sending");
@@ -216,6 +217,7 @@ export function EventRequestForm({
       api,
       venueSlug,
       t,
+      i18n.language,
     ]
   );
 

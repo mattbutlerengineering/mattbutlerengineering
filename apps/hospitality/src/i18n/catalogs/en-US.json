@@ -696,6 +696,7 @@
     "ctrlKey": "Ctrl"
   },
   "floorPlan": {
+    "askManager": "Ask a manager to set up a floor plan with tables.",
     "proposal": {
       "title": "Proposed changes",
       "summary": "Added: {{added}} · Removed: {{removed}} · Changed: {{changed}}",
@@ -816,7 +817,7 @@
       "saveTableFailed": "Failed to save table.",
       "upgradeFee": "Upgrade Fee ({{currency}})",
       "upgradeFeePlaceholder": "0.00",
-      "upgradeFeeHint": "Optional fee charged when a guest picks this table.",
+      "upgradeFeeHint": "Optional fee added to the deposit when a guest picks this table. It is charged when they dine.",
       "minimumSpend": "Minimum Spend ({{currency}})",
       "minimumSpendPlaceholder": "0.00",
       "minimumSpendHint": "Optional minimum-spend guarantee shown before booking.",
@@ -1046,9 +1047,11 @@
     "loadFailed": "Couldn't load the dashboard.",
     "lapsingLoadFailed": "Couldn't load lapsing guests.",
     "depositsLoadFailed": "Couldn't load deposits.",
-    "winBackFailed": "Couldn't send the win-back message.",
+    "winBackFailed": "Couldn't send a win-back to {{name}}.",
+    "winBackSent": "Win-back sent to {{name}}",
+    "winBackUnreachable": "There's no way to reach them under their contact preferences. Check their guest profile.",
     "winBackGuestBooked": "This guest already has an upcoming booking.",
-    "winBackUnconfirmed": "Couldn't confirm the win-back message.",
+    "winBackUnconfirmed": "Couldn't confirm the win-back to {{name}}.",
     "winBackUnconfirmedDetail": "It may or may not have reached the guest. If it did, sending again is blocked for a week.",
     "actions": {
       "walkIn": "Walk-in",
@@ -1153,6 +1156,14 @@
   "inviteRsvpChip": {
     "text": "{{in}} of {{total}} in"
   },
+  "tableClear": {
+    "cleared": "{{table}} is cleared",
+    "clearedDetail": "Its booking is completed in 5 minutes.",
+    "undo": "Undo",
+    "undone": "The party is back at {{table}}",
+    "undoFailed": "{{table}} could not be put back",
+    "undoFailedDetail": "Its booking may already be completed, or the table is in use again."
+  },
   "timeline": {
     "page": {
       "title": "Timeline",
@@ -1175,6 +1186,11 @@
       "closeDetails": "Close reservation details",
       "loadBanner": "Couldn't load tonight's reservations.",
       "tableStatusBanner": "Table status not changed."
+    },
+    "depositWouldExpire": {
+      "titleNamed": "{{name}}'s deposit may not last to {{date}}",
+      "title": "This booking's deposit may not last to {{date}}",
+      "description": "A card hold lasts about 7 days, so a no-show may not be chargeable by then. If you need a deposit, the guest has to book the new date online. This booking keeps its table until you cancel it."
     },
     "announce": {
       "seatNotFinishedNamed": "Seating {{name}} did not finish. Check the reservation and the table.",
@@ -1261,6 +1277,9 @@
       "time": "Time",
       "partySize": "Party Size",
       "table": "Table",
+      "cancellation": "Cancellation",
+      "override": "Booked past a limit",
+      "venueClosed": "Venue closed",
       "preferredSection": "Preferred Section",
       "status": "Status",
       "seatFailed": "Guest not seated.",
@@ -1288,6 +1307,7 @@
       "saving": "Saving...",
       "statusLine": "{{amount}} — {{status}}",
       "refundedVia": "Refunded {{amount}} via Stripe",
+      "upgradeFeeCharged": "only the {{charged}} table upgrade fee was charged",
       "statuses": {
         "pending": "Pending",
         "held": "Authorized",
@@ -1295,7 +1315,8 @@
         "refunded": "Released",
         "forfeited": "Forfeited",
         "partialRefunded": "Partially Refunded",
-        "uncollectable": "Uncollectable"
+        "uncollectable": "Uncollectable",
+        "upgradeFeeCharged": "Table upgrade fee charged"
       }
     },
     "cancel": {
@@ -1638,6 +1659,8 @@
     },
     "card": {
       "specialOccasion": "Special Occasion",
+      "profileNotes": "Profile Notes",
+      "checkingAllergies": "Checking for allergies…",
       "loadFailedTitle": "Guest profile unavailable",
       "loadFailed": "Failed to load guest profile.",
       "allergyAlert": "Allergy Alert",
@@ -1645,6 +1668,8 @@
       "contact": "Contact",
       "occasionHistory": "Occasion History",
       "staffNotes": "Staff Notes",
+      "latestStaffNote": "Latest staff note, {{date}} ({{total}} in all)",
+      "staffNoteOn": "Staff note, {{date}}",
       "showAll": "Show All ({{count}})",
       "newNote": "New Staff Note",
       "notePlaceholder": "Type a note...",
@@ -2035,8 +2060,12 @@
       "perPerson_other": "({{count}} guests × {{amount}})",
       "authorizeNotice": "Your card will be authorized for {{amount}}. You will only be charged (up to {{amount}}) if you cancel late or don't show up. The hold is released when you dine.",
       "authorizeNoticeNoFees": "Your card will be authorized for {{amount}} to hold your table. This venue has no late-cancellation or no-show fee, and the hold is released when you dine or cancel.",
+      "authorizeNoticeUpgrade": "Your card will be authorized for {{amount}}. When you dine, the {{fee}} table upgrade fee is charged and anything left of the hold is released. If you cancel late or don't show up, you can be charged up to {{amount}}.",
+      "authorizeNoticeUpgradeNoFees": "Your card will be authorized for {{amount}} to hold your table. When you dine, the {{fee}} table upgrade fee is charged and anything left of the hold is released. This venue has no late-cancellation or no-show fee.",
       "saveCardNotice": "Your payment method will be saved securely on file. You will only be charged (up to {{amount}}) if you cancel late or don't show up.",
       "saveCardNoticeNoFees": "Your payment method will be saved securely on file to hold your table. This venue has no late-cancellation or no-show fee.",
+      "saveCardNoticeUpgrade": "Your payment method will be saved securely on file. When you dine, it is charged the {{fee}} table upgrade fee. If you cancel late or don't show up, you can be charged up to {{amount}}.",
+      "saveCardNoticeUpgradeNoFees": "Your payment method will be saved securely on file to hold your table. When you dine, it is charged the {{fee}} table upgrade fee. This venue has no late-cancellation or no-show fee.",
       "cancellationPolicy": "Cancellation Policy",
       "cardDetails": "Card Details",
       "loadingForm": "Loading payment options...",
@@ -2044,6 +2073,8 @@
       "authorize": "Authorize {{amount}}",
       "saveCard": "Save Payment Method",
       "cancel": "Cancel",
+      "depositExists": "There is already a deposit on this booking. Don't cancel or pay again. Contact the venue.",
+      "depositNotNeeded": "This booking doesn't need a deposit right now. Reload the page to book again, or contact the venue.",
       "errorTitle": "Payment didn't go through",
       "sessionExpired": "Your booking session has expired. Please start your booking again.",
       "failed": "Payment failed"
@@ -2064,6 +2095,8 @@
       "deposit": "Deposit",
       "depositNotice": "Your card secures a deposit of {{amount}}. It is only charged if you cancel late or don't show up.",
       "depositNoticeNoFees": "Your card secures a deposit of {{amount}}. This venue has no late-cancellation or no-show fee.",
+      "depositNoticeUpgrade": "Your card secures a deposit of {{amount}}. When you dine, only the {{fee}} table upgrade fee is charged. If you cancel late or don't show up, you can be charged up to {{amount}}.",
+      "depositNoticeUpgradeNoFees": "Your card secures a deposit of {{amount}}. When you dine, only the {{fee}} table upgrade fee is charged. This venue has no late-cancellation or no-show fee.",
       "cancellationPolicy": "Cancellation Policy",
       "contactLine": "No confirmation email or text is sent for this booking, so save these details. The venue has {{contact}} on your reservation.",
       "emailSentLine": "We're emailing a confirmation to {{contact}}.",
@@ -2159,6 +2192,7 @@
         "waitingBody": "We'll send a 15-minute claim link if a matching table opens up.",
         "notifiedHeading": "A table is available",
         "notifiedBody": "A matching opening is ready for you to claim before the hold expires.",
+        "notifiedClaimHint": "Use the link in the message we sent you to claim it.",
         "claimedHeading": "Table claimed",
         "claimedBody": "This opening has already been claimed. Return to the booking page to view availability.",
         "expiredHeading": "Offer expired",
@@ -2356,6 +2390,7 @@
         "refunded": "Released",
         "partial_refunded": "Partially refunded",
         "partial_refundedWithAmount": "Partially refunded ({{refunded}} returned)",
+        "upgradeFeeCharged": "Only the {{charged}} table upgrade fee was charged",
         "forfeited": "Forfeited",
         "uncollectable": "Hold expired"
       }
@@ -5407,9 +5442,10 @@
       "DISMISSED": "Dismissed"
     },
     "filter": {
-      "all": "All",
+      "all": "Waiting",
       "open": "Open",
-      "drafted": "Drafted"
+      "drafted": "Drafted",
+      "closed": "Closed"
     },
     "empty": {
       "heading": "No cases need recovery",
@@ -5456,7 +5492,14 @@
         "cancelled": "Cancelled"
       }
     },
-    "noComment": "No comment left"
+    "noComment": "No comment left",
+    "notes": {
+      "title": "Notes from happy guests",
+      "loadError": "Couldn't load guest notes.",
+      "showAll_one": "Show all {{count}} notes",
+      "showAll_other": "Show all {{count}} notes",
+      "showFewer": "Show fewer"
+    }
   },
   "night": {
     "title": "The night in numbers",
@@ -6458,7 +6501,7 @@
       "table": "A place to seat guests. Its status moves from available to occupied, dirty and ready, then back to available.",
       "partySize": "The number of guests in a reservation or walk-in. It decides which tables fit.",
       "bookingWidget": "The page guests use to book online: date and party size, then a time, then their details, and a deposit if you ask for one.",
-      "deposit": "A hold on a guest's card to secure a reservation. It is released when the guest dines, and some or all of it can be kept for a late cancellation or a no-show.",
+      "deposit": "A hold on a guest's card to secure a reservation. It is released when the guest dines, and some or all of it can be kept for a late cancellation or a no-show. A table upgrade fee is charged when they dine.",
       "noShow": "A reservation where the guest did not arrive. Repeat no-shows can raise a guest's risk level and trigger a deposit.",
       "walkIn": "A guest who arrives without a reservation; seated when a table is free, or added to the waitlist.",
       "waitlist": "The queue of walk-in guests waiting for a table when the venue is full.",
@@ -6915,6 +6958,7 @@
       "emptyVenue": "No weekly schedule configured yet."
     },
     "exceptions": {
+      "addsSeating": "Adds a seating at {{time}}.",
       "staysClosed": "No service runs on this date. To open it, remove this exception and add special hours.",
       "noServices": "No services to give hours to. Pick a start date or add services to the schedule.",
       "add": "Add date exception",

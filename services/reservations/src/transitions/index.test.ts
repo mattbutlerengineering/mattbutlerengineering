@@ -494,7 +494,7 @@ describe("completing a visit releases its deposit (#14411)", () => {
     };
     const depositService = {
       getByReservationId: vi.fn(async () => deposit),
-      refund: vi.fn(async () => {
+      settleVisit: vi.fn(async () => {
         order.push("released");
       }),
       apply: vi.fn(),
@@ -510,12 +510,12 @@ describe("completing a visit releases its deposit (#14411)", () => {
     return { transitions, depositService, reservationService, logger, events, order };
   }
 
-  it("releases a held deposit, and never charges it, once the visit is saved as completed", async () => {
+  it("settles a held deposit once the visit is saved as completed", async () => {
     const { transitions, depositService, order } = visitSetup({ id: "dep-1", status: "held" });
     const actor = { type: "staff", id: "user-1" } as const;
     await transitions.updateByStaff(reservation, { status: "COMPLETED" }, actor);
     expect(depositService.getByReservationId).toHaveBeenCalledWith("res-1");
-    expect(depositService.refund).toHaveBeenCalledExactlyOnceWith("dep-1", { actor });
+    expect(depositService.settleVisit).toHaveBeenCalledExactlyOnceWith("dep-1", { actor });
     expect(depositService.apply).not.toHaveBeenCalled();
     expect(order).toEqual(["completed", "released"]);
   });
@@ -525,7 +525,7 @@ describe("completing a visit releases its deposit (#14411)", () => {
     async (status) => {
       const { transitions, depositService } = visitSetup({ id: "dep-1", status });
       await transitions.updateByStaff(reservation, { status: "COMPLETED" });
-      expect(depositService.refund).not.toHaveBeenCalled();
+      expect(depositService.settleVisit).not.toHaveBeenCalled();
     }
   );
 
@@ -533,7 +533,7 @@ describe("completing a visit releases its deposit (#14411)", () => {
     const { transitions, depositService, logger } = visitSetup(null);
     const result = await transitions.updateByStaff(reservation, { status: "COMPLETED" });
     expect(result.success).toBe(true);
-    expect(depositService.refund).not.toHaveBeenCalled();
+    expect(depositService.settleVisit).not.toHaveBeenCalled();
     expect(logger.error).not.toHaveBeenCalled();
   });
 
@@ -559,7 +559,7 @@ describe("completing a visit releases its deposit (#14411)", () => {
       status: "held",
     });
     const unavailable = new Error("stripe unavailable");
-    depositService.refund.mockRejectedValueOnce(unavailable);
+    depositService.settleVisit.mockRejectedValueOnce(unavailable);
     const result = await transitions.updateByStaff(reservation, { status: "COMPLETED" });
     expect(result).toEqual({ success: true, reservation: completed });
     expect(logger.error).toHaveBeenCalledWith(
@@ -571,11 +571,11 @@ describe("completing a visit releases its deposit (#14411)", () => {
 
   it("does not report a failure when something else settled the deposit first (#14685)", async () => {
     const { transitions, depositService, logger } = visitSetup({ id: "dep-1", status: "held" });
-    depositService.refund.mockRejectedValueOnce(
+    depositService.settleVisit.mockRejectedValueOnce(
       new DepositConcurrentUpdateError("dep-1", "refund")
     );
     await transitions.updateByStaff(reservation, { status: "COMPLETED" });
-    expect(depositService.refund).toHaveBeenCalledOnce();
+    expect(depositService.settleVisit).toHaveBeenCalledOnce();
     expect(logger.error).not.toHaveBeenCalled();
   });
 });

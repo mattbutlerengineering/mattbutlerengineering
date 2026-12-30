@@ -78,6 +78,45 @@ describe("TextArea — aria-invalid when over the character limit", () => {
     render(<TextArea label="Bio" error maxLength={10} value="hello" onChange={() => {}} />);
     expect(screen.getByLabelText("Bio")).toHaveAttribute("aria-invalid", "true");
   });
+
+  it("describes the textarea by the character counter", () => {
+    render(<TextArea label="Bio" maxLength={10} value="hello" onChange={() => {}} />);
+    const textarea = screen.getByLabelText("Bio");
+    const describedBy = textarea.getAttribute("aria-describedby");
+    expect(describedBy).toBeTruthy();
+    const counter = document.getElementById(describedBy!.split(" ")[0]!);
+    expect(counter).toHaveTextContent("5/10");
+  });
+
+  it("describes an over-limit textarea by the counter that shows the overflow", () => {
+    render(<TextArea label="Bio" maxLength={500} value={"x".repeat(2000)} onChange={() => {}} />);
+    const textarea = screen.getByLabelText("Bio");
+    expect(textarea).toHaveAttribute("aria-invalid", "true");
+    const describedBy = textarea.getAttribute("aria-describedby");
+    expect(describedBy).toBeTruthy();
+    const ids = describedBy!.split(" ");
+    const describedText = ids.map((id) => document.getElementById(id)?.textContent ?? "").join(" ");
+    expect(describedText).toMatch(/2000\/500/);
+  });
+
+  it("keeps the hint in aria-describedby alongside the counter", () => {
+    render(
+      <TextArea
+        label="Bio"
+        hint="Brief career summary"
+        maxLength={500}
+        value="hello"
+        onChange={() => {}}
+      />
+    );
+    const textarea = screen.getByLabelText("Bio");
+    const describedBy = textarea.getAttribute("aria-describedby");
+    expect(describedBy).toBeTruthy();
+    const ids = describedBy!.split(" ");
+    const describedText = ids.map((id) => document.getElementById(id)?.textContent ?? "").join(" ");
+    expect(describedText).toMatch(/Brief career summary/);
+    expect(describedText).toMatch(/5\/500/);
+  });
 });
 
 describe("TextArea — character count", () => {

@@ -133,6 +133,10 @@ import { setRlsTripwireLogger } from "./services/rls-context-mode.js";
 import { setDepositServiceLogger } from "./services/deposit.js";
 import { expireEventHold } from "./services/event-hold-expiry.js";
 import { setEventAcceptLogger } from "./services/eventAccept.js";
+import {
+  createDepartedPartyCompletion,
+  type DepartedPartyCompletion,
+} from "./services/departed-party-completion.js";
 import { setBigTableJobs } from "./services/big-table-jobs.js";
 import { createBigTableEmailJobs } from "./services/big-table-email-job.js";
 import { setServiceLogger } from "./services/service-log.js";
@@ -614,6 +618,13 @@ export async function buildApp(options: ReservationsAppOptions = {}): Promise<Fa
     },
   });
   fastify.decorate("transitions", transitions);
+  const departedParties = createDepartedPartyCompletion({
+    schedule: (...job) => (options.jobs ?? notifierRuntime.scheduler).schedule(...job),
+    transitions,
+    reservations: baseServices.reservationService,
+    logger: fastify.log,
+  });
+  fastify.decorate("departedParties", departedParties);
 
   // A hold that runs out releases the deposit its guest authorised (ADR-040, #10479): the intent is
   // cancelled and nothing is captured. The hold module stays free of the payments port, so the
@@ -843,6 +854,7 @@ export async function buildApp(options: ReservationsAppOptions = {}): Promise<Fa
       handleHoldExpiry: claimedHolds.check,
       handleEventHoldExpiry: (input) =>
         expireEventHold(input, { payments, deposits: services.depositService }),
+      completeDepartedParty: departedParties.complete,
       handleTimeUpgradeNotice: async (input, opts) => {
         await deliverTimeUpgradeNotice(input, timeUpgradeNoticeDeps, opts);
       },
@@ -935,6 +947,8 @@ declare module "fastify" {
     payments: PaymentsPort;
     /** Reservation transitions — one verb per transition, effects planned in one table. */
     transitions: ReservationTransitions;
+    /** Completes the booking of a party whose table was cleared, after the undo window. */
+    departedParties: DepartedPartyCompletion;
     /** Enqueues/retries a closure's refund jobs (services/closure-refund.ts). */
     closureRefunds: ClosureRefunds;
     venueMembershipLookup: VenueMembershipLookup;

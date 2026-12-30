@@ -82,6 +82,25 @@ export interface BookingCatalog {
   };
   /** The text that offers a guest the full time they waited for; candidates as above. */
   timeOfferSms(f: ReminderSmsFacts): readonly string[];
+  /** Emails about a large-party event the guest asked for. Every value is already HTML-escaped. */
+  readonly event: {
+    /** Venue name as plain text, not HTML, in each subject. */
+    readonly subject: {
+      proposal(venue: string): string;
+      confirmation(venue: string): string;
+      reminder(venue: string): string;
+      declined(venue: string): string;
+    };
+    hello(name: string): string;
+    proposal(f: EventFacts): string;
+    readonly proposalLink: string;
+    readonly proposalLinkNote: string;
+    confirmation(f: EventFacts & { time: string | null }): string;
+    deposit(amount: string): string;
+    reminder(f: EventFacts & { time: string | null }): string;
+    declined(f: EventFacts): string;
+    toChange(venue: string): string;
+  };
   /** The offer of a table that opened on a date a guest asked about. */
   readonly slotAlert: {
     /** `venue` is plain text, not HTML. */
@@ -93,6 +112,12 @@ export interface BookingCatalog {
     readonly claim: string;
     sms(f: Omit<ReminderSmsFacts, "name"> & { minutes: number }): string;
   };
+}
+
+export interface EventFacts {
+  venue: string;
+  date: string;
+  party: number;
 }
 
 type LinkText = (text: string) => string;

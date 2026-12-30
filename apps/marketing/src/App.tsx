@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import { Routes, Route, Navigate, useLocation } from "react-router";
-import { Footer, GlobalNav, Skeleton, Text } from "@mattbutlerengineering/rialto";
+import { Footer, Skeleton, Text } from "@mattbutlerengineering/rialto";
+import { SiteNav } from "@mbe/mfe/react";
 import { globalNavProps, siteCopyright, siteFooterColumns } from "@mbe/site-nav";
 import { routeFallbackProps, useMainContentFocus } from "./main-content-focus";
 import { useScrollToTop } from "./use-scroll-to-top";
@@ -86,7 +87,7 @@ export function App({ theme, onThemeToggle }: AppProps) {
       <a href="#main-content" className="skip-link">
         Skip to main content
       </a>
-      <GlobalNav
+      <SiteNav
         currentApp="marketing"
         theme={theme}
         onThemeToggle={onThemeToggle}

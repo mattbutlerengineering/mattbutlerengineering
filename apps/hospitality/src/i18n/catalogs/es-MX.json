@@ -705,6 +705,7 @@
     "ctrlKey": "Ctrl"
   },
   "floorPlan": {
+    "askManager": "Pide a un gerente que configure un plano con mesas.",
     "proposal": {
       "title": "Cambios propuestos",
       "summary": "Agregadas: {{added}} · Quitadas: {{removed}} · Modificadas: {{changed}}",
@@ -833,7 +834,7 @@
       "saveTableFailed": "No se pudo guardar la mesa.",
       "upgradeFee": "Tarifa de mejora ({{currency}})",
       "upgradeFeePlaceholder": "0.00",
-      "upgradeFeeHint": "Tarifa opcional cuando un invitado elige esta mesa.",
+      "upgradeFeeHint": "Tarifa opcional que se suma al depósito cuando un invitado elige esta mesa. Se cobra cuando viene a comer.",
       "minimumSpend": "Consumo mínimo ({{currency}})",
       "minimumSpendPlaceholder": "0.00",
       "minimumSpendHint": "Consumo mínimo opcional mostrado antes de reservar.",
@@ -1070,9 +1071,11 @@
     "loadFailed": "No se pudo cargar el panel.",
     "lapsingLoadFailed": "No se pudieron cargar los huéspedes inactivos.",
     "depositsLoadFailed": "No se pudieron cargar los depósitos.",
-    "winBackFailed": "No se pudo enviar la invitación para volver.",
+    "winBackFailed": "No se pudo enviar la invitación para volver a {{name}}.",
+    "winBackSent": "Invitación enviada a {{name}}",
+    "winBackUnreachable": "No hay forma de contactar a este huésped según sus preferencias. Revisa su perfil.",
     "winBackGuestBooked": "Este huésped ya tiene una próxima reserva.",
-    "winBackUnconfirmed": "No se pudo confirmar la invitación para volver.",
+    "winBackUnconfirmed": "No se pudo confirmar la invitación para volver a {{name}}.",
     "winBackUnconfirmedDetail": "Puede que haya llegado al huésped, o no. Si llegó, volver a enviarla queda bloqueado por una semana.",
     "actions": {
       "walkIn": "Sin reservación",
@@ -1183,6 +1186,14 @@
   "inviteRsvpChip": {
     "text": "{{in}} de {{total}} confirmados"
   },
+  "tableClear": {
+    "cleared": "{{table}}: mesa desocupada",
+    "clearedDetail": "Su reservación se completa en 5 minutos.",
+    "undo": "Deshacer",
+    "undone": "{{table}}: el grupo está de vuelta en la mesa",
+    "undoFailed": "{{table}}: no se pudo deshacer",
+    "undoFailedDetail": "Es posible que la reservación ya se haya completado o que la mesa esté en uso de nuevo."
+  },
   "timeline": {
     "page": {
       "title": "Cronograma",
@@ -1205,6 +1216,11 @@
       "closeDetails": "Cerrar detalles de la reservación",
       "loadBanner": "No se pudieron cargar las reservaciones de esta noche.",
       "tableStatusBanner": "No se cambió el estado de la mesa."
+    },
+    "depositWouldExpire": {
+      "titleNamed": "El depósito de {{name}} podría no durar hasta el {{date}}",
+      "title": "El depósito de esta reservación podría no durar hasta el {{date}}",
+      "description": "La retención en una tarjeta dura unos 7 días, así que quizá para entonces no se pueda cobrar si no se presenta. Si necesitas un depósito, el cliente debe reservar la nueva fecha en línea. Esta reservación conserva su mesa hasta que la canceles."
     },
     "announce": {
       "seatNotFinishedNamed": "No se terminó de sentar a {{name}}. Revisa la reservación y la mesa.",
@@ -1301,6 +1317,9 @@
       "cancel": "Cancelar reservación",
       "noShow": "Marcar inasistencia",
       "occupied": "{{table}} sigue ocupada: libérala o cambia de mesa al grupo.",
+      "cancellation": "Cancelación",
+      "override": "Reservación fuera de los límites",
+      "venueClosed": "Local cerrado",
       "preferredSection": "Sección preferida"
     },
     "sheet": {
@@ -1320,6 +1339,7 @@
       "saving": "Guardando...",
       "statusLine": "{{amount}} — {{status}}",
       "refundedVia": "Se reembolsaron {{amount}} mediante Stripe",
+      "upgradeFeeCharged": "solo se cobró la tarifa de mejora de mesa de {{charged}}",
       "statuses": {
         "pending": "Pendiente",
         "held": "Autorizado",
@@ -1327,7 +1347,8 @@
         "refunded": "Liberado",
         "forfeited": "Perdido",
         "partialRefunded": "Reembolsado parcialmente",
-        "uncollectable": "Incobrable"
+        "uncollectable": "Incobrable",
+        "upgradeFeeCharged": "Tarifa de mejora de mesa cobrada"
       }
     },
     "cancel": {
@@ -1677,6 +1698,8 @@
     },
     "card": {
       "specialOccasion": "Ocasión especial",
+      "profileNotes": "Notas del perfil",
+      "checkingAllergies": "Revisando alergias…",
       "loadFailedTitle": "Perfil del cliente no disponible",
       "loadFailed": "No se pudo cargar el perfil del cliente.",
       "allergyAlert": "Alerta de alergia",
@@ -1684,6 +1707,8 @@
       "contact": "Contacto",
       "occasionHistory": "Historial de ocasiones",
       "staffNotes": "Notas del personal",
+      "latestStaffNote": "Nota más reciente del personal, {{date}} ({{total}} en total)",
+      "staffNoteOn": "Nota del personal, {{date}}",
       "showAll": "Mostrar todas ({{count}})",
       "newNote": "Nueva nota del personal",
       "notePlaceholder": "Escribe una nota...",
@@ -2079,8 +2104,12 @@
       "perPerson_other": "({{count}} personas × {{amount}})",
       "authorizeNotice": "Se autorizará un cargo de {{amount}} en tu tarjeta. Solo se realizará un cargo (hasta {{amount}}) si cancelas tarde o no te presentas. La retención se libera cuando vienes a comer.",
       "authorizeNoticeNoFees": "Se autorizará un cargo de {{amount}} en tu tarjeta para apartar tu mesa. Este lugar no cobra por cancelar tarde ni por no presentarse, y la retención se libera cuando vienes a comer o si cancelas.",
+      "authorizeNoticeUpgrade": "Se autorizará un cargo de {{amount}} en tu tarjeta. Cuando vengas a comer, se cobra la tarifa de mejora de mesa de {{fee}} y se libera lo que quede de la retención. Si cancelas tarde o no te presentas, se te puede cobrar hasta {{amount}}.",
+      "authorizeNoticeUpgradeNoFees": "Se autorizará un cargo de {{amount}} en tu tarjeta para apartar tu mesa. Cuando vengas a comer, se cobra la tarifa de mejora de mesa de {{fee}} y se libera lo que quede de la retención. Este lugar no cobra por cancelar tarde ni por no presentarse.",
       "saveCardNotice": "Tu método de pago se guardará de forma segura. Solo se realizará un cargo (hasta {{amount}}) si cancelas tarde o no te presentas.",
       "saveCardNoticeNoFees": "Tu método de pago se guardará de forma segura para apartar tu mesa. Este lugar no cobra por cancelar tarde ni por no presentarse.",
+      "saveCardNoticeUpgrade": "Tu método de pago se guardará de forma segura. Cuando vengas a comer, se le cobra la tarifa de mejora de mesa de {{fee}}. Si cancelas tarde o no te presentas, se te puede cobrar hasta {{amount}}.",
+      "saveCardNoticeUpgradeNoFees": "Tu método de pago se guardará de forma segura para apartar tu mesa. Cuando vengas a comer, se le cobra la tarifa de mejora de mesa de {{fee}}. Este lugar no cobra por cancelar tarde ni por no presentarse.",
       "cancellationPolicy": "Política de cancelación",
       "cardDetails": "Datos de la tarjeta",
       "loadingForm": "Cargando opciones de pago...",
@@ -2088,6 +2117,8 @@
       "authorize": "Autorizar {{amount}}",
       "saveCard": "Guardar método de pago",
       "cancel": "Cancelar",
+      "depositExists": "Esta reserva ya tiene un depósito. No la canceles ni vuelvas a pagar. Comunícate con el restaurante.",
+      "depositNotNeeded": "Esta reserva no necesita un depósito en este momento. Recarga la página para reservar de nuevo o comunícate con el restaurante.",
       "errorTitle": "No se pudo procesar el pago",
       "sessionExpired": "Tu sesión de reserva expiró. Vuelve a iniciar tu reserva.",
       "failed": "El pago no se pudo procesar"
@@ -2109,6 +2140,8 @@
       "deposit": "Depósito",
       "depositNotice": "Tu tarjeta garantiza un depósito de {{amount}}. Solo se cobra si cancelas tarde o no te presentas.",
       "depositNoticeNoFees": "Tu tarjeta garantiza un depósito de {{amount}}. Este lugar no cobra por cancelar tarde ni por no presentarse.",
+      "depositNoticeUpgrade": "Tu tarjeta garantiza un depósito de {{amount}}. Cuando vengas a comer, solo se cobra la tarifa de mejora de mesa de {{fee}}. Si cancelas tarde o no te presentas, se te puede cobrar hasta {{amount}}.",
+      "depositNoticeUpgradeNoFees": "Tu tarjeta garantiza un depósito de {{amount}}. Cuando vengas a comer, solo se cobra la tarifa de mejora de mesa de {{fee}}. Este lugar no cobra por cancelar tarde ni por no presentarse.",
       "cancellationPolicy": "Política de cancelación",
       "contactLine": "No se envía ningún correo ni mensaje de confirmación para esta reserva, así que guarda estos datos. El restaurante tiene {{contact}} en tu reserva.",
       "emailSentLine": "Te estamos enviando la confirmación por correo a {{contact}}.",
@@ -2206,6 +2239,7 @@
         "waitingBody": "Te enviaremos un enlace de 15 minutos si se libera una mesa compatible.",
         "notifiedHeading": "Hay una mesa disponible",
         "notifiedBody": "Una mesa compatible está lista para que la reclames antes de que venza la retención.",
+        "notifiedClaimHint": "Usa el enlace del mensaje que te enviamos para reclamarla.",
         "claimedHeading": "Mesa reclamada",
         "claimedBody": "Esta oferta ya fue reclamada. Regresa a la página de reservaciones para consultar disponibilidad.",
         "expiredHeading": "La oferta venció",
@@ -2405,6 +2439,7 @@
         "refunded": "Liberado",
         "partial_refunded": "Reembolsado parcialmente",
         "partial_refundedWithAmount": "Reembolsado parcialmente ({{refunded}} devueltos)",
+        "upgradeFeeCharged": "Solo se cobró la tarifa de mejora de mesa de {{charged}}",
         "forfeited": "Retenido por política",
         "uncollectable": "Retención vencida"
       }
@@ -5539,9 +5574,10 @@
       "DISMISSED": "Descartado"
     },
     "filter": {
-      "all": "Todos",
+      "all": "Pendientes",
       "open": "Abiertos",
-      "drafted": "Con borrador"
+      "drafted": "Con borrador",
+      "closed": "Cerrados"
     },
     "empty": {
       "heading": "Ningún caso necesita recuperación",
@@ -5588,7 +5624,15 @@
         "cancelled": "Cancelado"
       }
     },
-    "noComment": "Sin comentario"
+    "noComment": "Sin comentario",
+    "notes": {
+      "title": "Notas de invitados contentos",
+      "loadError": "No se pudieron cargar las notas de los invitados.",
+      "showAll_one": "Ver las {{count}} notas",
+      "showAll_many": "Ver las {{count}} notas",
+      "showAll_other": "Ver las {{count}} notas",
+      "showFewer": "Ver menos"
+    }
   },
   "night": {
     "title": "La noche en números",
@@ -6592,7 +6636,7 @@
       "table": "Un lugar donde sentar clientes. Su estado pasa de disponible a ocupada, sucia y lista, y luego vuelve a disponible.",
       "partySize": "El número de personas en una reservación o de un cliente sin reservación. Decide qué mesas le quedan.",
       "bookingWidget": "La página que usan los clientes para reservar en línea: fecha y tamaño del grupo, luego una hora, luego sus datos y un depósito si lo pides.",
-      "deposit": "Una retención en la tarjeta del cliente para asegurar una reservación. Se libera cuando el cliente viene a comer, y se puede conservar todo o una parte si cancela tarde o no se presenta.",
+      "deposit": "Una retención en la tarjeta del cliente para asegurar una reservación. Se libera cuando el cliente viene a comer, y se puede conservar todo o una parte si cancela tarde o no se presenta. La tarifa de mejora de mesa se cobra cuando viene a comer.",
       "noShow": "Una reservación en la que el cliente no llegó. Las inasistencias repetidas pueden subir el nivel de riesgo de un cliente y activar un depósito.",
       "walkIn": "Un cliente que llega sin reservación; se sienta cuando hay una mesa libre o se agrega a la lista de espera.",
       "waitlist": "La fila de clientes sin reservación que esperan una mesa cuando el local está lleno.",
@@ -7061,6 +7105,7 @@
       "emptyVenue": "Aún no hay un horario semanal configurado."
     },
     "exceptions": {
+      "addsSeating": "Turno agregado: {{time}}.",
       "staysClosed": "Ningún servicio opera en esta fecha y guardar no lo cambia. Para abrirla, quita esta excepción y agrega una con horario.",
       "noServices": "No hay servicios a los que ponerles horario. Elige una fecha de inicio o agrega primero servicios al horario semanal.",
       "add": "Agregar excepción",

@@ -1,5 +1,6 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
+import { Link } from "react-router";
 import type { TFunction } from "i18next";
 import {
   Badge,
@@ -18,7 +19,15 @@ import { formatCurrencyFromCents } from "../../utils/format.js";
 import { ErrorRetryBanner } from "../ErrorRetryBanner.js";
 import { depositStatusWord } from "../timeline/status-keys.js";
 import { tableStatusWord } from "../timeline/table-status-menu.js";
-import { caseSummary, eventWord, humanize, waitlistWord } from "./evidence-words.js";
+import {
+  caseSummary,
+  EVENT_TIME,
+  eventWord,
+  humanize,
+  tagWords,
+  visitLine,
+  waitlistWord,
+} from "./evidence-words.js";
 import styles from "./RecoveryCaseDrawer.module.css";
 
 export interface RecoveryCaseDrawerProps {
@@ -54,18 +63,38 @@ function Evidence({ recoveryCase }: { recoveryCase: RecoveryCase }) {
   const { t } = useTranslation();
   const fmt = useVenueFormat();
   const evidence = recoveryCase.evidenceSnapshot;
-  const { feedback, deposit, reservationEvents, tableEvents, waitlistEntries } = evidence;
+  const { feedback, reservation, deposit, reservationEvents, tableEvents, waitlistEntries } =
+    evidence;
 
   return (
     <Stack gap="md">
       <Text variant="body" color="primary">
         {caseSummary(recoveryCase, t)}
       </Text>
+      {reservation && (
+        <div className={styles.visit}>
+          <Text variant="body" color="secondary">
+            {visitLine(recoveryCase, fmt, t)}
+          </Text>
+          {/* The booking names the guest and how to reach them, which the case does not. */}
+          <Link
+            className={styles.link}
+            to={`/timeline?date=${reservation.date}&selected=${reservation.id}`}
+          >
+            {t("waitlist.announce.viewOnTimeline")}
+          </Link>
+        </div>
+      )}
       {feedback && (
         <EvidenceSection title={t("recovery.drawer.feedback")}>
           <Badge variant={feedback.rating <= 2 ? "error" : "neutral"} size="sm">
             {t("recovery.rating", { rating: feedback.rating })}
           </Badge>
+          {feedback.tags.length > 0 && (
+            <Text variant="caption" color="secondary">
+              {tagWords(feedback.tags, t)}
+            </Text>
+          )}
           {feedback.comment && (
             <Text variant="body" color="secondary">
               {feedback.comment}
@@ -79,7 +108,7 @@ function Evidence({ recoveryCase }: { recoveryCase: RecoveryCase }) {
             {reservationEvents.map((event) => (
               <li key={event.id}>
                 <Text variant="caption" color="secondary">
-                  {fmt.formatTime(event.createdAt)}
+                  {fmt.formatInstant(event.createdAt, EVENT_TIME)}
                 </Text>{" "}
                 <Text as="span" variant="body" color="primary">
                   {eventWord(event.kind, t)}
@@ -129,7 +158,15 @@ function Evidence({ recoveryCase }: { recoveryCase: RecoveryCase }) {
           <Text variant="body" color="primary">
             {t("recovery.drawer.depositState", {
               amount: formatCurrencyFromCents(deposit.amountCents, deposit.currency, fmt.locale),
-              status: depositStatusWord(deposit.status, t) ?? humanize(deposit.status),
+              status: deposit.upgradeFeeChargedCents
+                ? t("timeline.deposit.upgradeFeeCharged", {
+                    charged: formatCurrencyFromCents(
+                      deposit.upgradeFeeChargedCents,
+                      deposit.currency,
+                      fmt.locale
+                    ),
+                  })
+                : (depositStatusWord(deposit.status, t) ?? humanize(deposit.status)),
             })}
           </Text>
         </EvidenceSection>
@@ -163,6 +200,10 @@ export function RecoveryCaseDrawer({
   const [lastCase, setLastCase] = useState(recoveryCase);
   if (recoveryCase !== null && recoveryCase !== lastCase) setLastCase(recoveryCase);
   const displayCase = recoveryCase ?? lastCase;
+  const shownIdRef = useRef(displayCase?.id);
+  useEffect(() => {
+    shownIdRef.current = displayCase?.id;
+  }, [displayCase?.id]);
   if (!displayCase) return null;
   return (
     <CaseDrawerBody
@@ -171,6 +212,10 @@ export function RecoveryCaseDrawer({
       recoveryCase={displayCase}
       open={open}
       onClose={onClose}
+      // The save may finish after staff opened another case, which must stay open.
+      onSettled={() => {
+        if (shownIdRef.current === displayCase.id) onClose();
+      }}
     />
   );
 }
@@ -180,9 +225,12 @@ function CaseDrawerBody({
   recoveryCase,
   open,
   onClose,
-}: RecoveryCaseDrawerProps & { recoveryCase: RecoveryCase }) {
+  onSettled,
+}: RecoveryCaseDrawerProps & { recoveryCase: RecoveryCase; onSettled: () => void }) {
   const { t } = useTranslation();
   const update = useUpdateRecoveryCase();
+  // Nothing leaves or changes the case until its save has ended (ADR-057 rule 4).
+  const pending = update.isPending || undefined;
   const [reply, setReply] = useState<string | null>(null);
   const [error, setError] = useState<ReturnType<typeof describeApiError> | null>(null);
 
@@ -203,52 +251,63 @@ function CaseDrawerBody({
     body: { status: RecoveryCaseStatus; resolutionNote?: string },
     closeAfter: boolean
   ) => {
+    if (pending) return;
     setError(null);
     try {
       await update.mutateAsync({ venueId, id: recoveryCase.id, body });
       setReply(null);
-      if (closeAfter) onClose();
+      if (closeAfter) onSettled();
     } catch (err) {
       setError(describeApiError(err, t));
     }
   };
 
-  const pending = update.isPending;
   const previewing = reply !== null;
+  // The server refuses every change to a closed case, so it is there to read.
+  const closed = recoveryCase.status === "RESOLVED" || recoveryCase.status === "DISMISSED";
 
   const footer = previewing ? (
     <Stack direction="row" gap="sm" justify="end">
-      <Button variant="ghost" onClick={() => setReply(null)} disabled={pending}>
+      <Button
+        variant="ghost"
+        aria-disabled={pending}
+        onClick={() => {
+          if (!pending) setReply(null);
+        }}
+      >
         {t("recovery.drawer.back")}
       </Button>
       <Button
         variant="primary"
-        disabled={pending || reply.trim().length === 0}
+        disabled={reply.trim().length === 0}
+        aria-disabled={pending}
         onClick={() => void apply({ status: "DRAFTED", resolutionNote: reply }, false)}
       >
         {t("recovery.drawer.confirmDraft")}
       </Button>
     </Stack>
-  ) : (
+  ) : closed ? undefined : (
     <Stack direction="row" gap="sm" justify="end" className={styles.footer}>
       <Button
         variant="ghost"
-        disabled={pending}
+        aria-disabled={pending}
         onClick={() => void apply({ status: "DISMISSED" }, true)}
       >
         {t("recovery.drawer.dismiss")}
       </Button>
       <Button
         variant="secondary"
-        disabled={pending}
+        aria-disabled={pending}
         onClick={() => void apply({ status: "RESOLVED" }, true)}
       >
         {t("recovery.drawer.resolve")}
       </Button>
       <Button
         variant="primary"
-        disabled={pending}
-        onClick={() => setReply(recoveryCase.resolutionNote ?? buildDraftReply(recoveryCase, t))}
+        aria-disabled={pending}
+        onClick={() => {
+          if (!pending) setReply(recoveryCase.resolutionNote ?? buildDraftReply(recoveryCase, t));
+        }}
       >
         {t("recovery.drawer.draftReply")}
       </Button>
@@ -258,7 +317,9 @@ function CaseDrawerBody({
   return (
     <Drawer
       open={open}
-      onClose={onClose}
+      onClose={() => {
+        if (!pending) onClose();
+      }}
       title={t("recovery.drawer.title")}
       side="right"
       footer={footer}
@@ -278,7 +339,7 @@ function CaseDrawerBody({
             rows={8}
             value={reply}
             onChange={(event) => setReply(event.target.value)}
-            disabled={pending}
+            readOnly={pending}
           />
         ) : (
           <Evidence recoveryCase={recoveryCase} />

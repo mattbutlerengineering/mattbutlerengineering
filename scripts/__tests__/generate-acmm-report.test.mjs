@@ -90,6 +90,9 @@ describe("transformRepoState", () => {
     expect(repo.behavioral.evalsStale).toBe(false);
     expect(repo.behavioral.evalPassRate).toBe(0.8);
     expect(repo.behavioral.evalsLastRun).toBe("2026-09-25T00:00:00.000Z");
+    // The rate averages a window, so the page has to be able to say so (#15031).
+    expect(repo.behavioral.evalsWindowDays).toBe(30);
+    expect(repo.behavioral.evalsResultCount).toBe(5);
   });
 
   it("a missing evals reading is treated as stale with no lastRun (never crashes)", () => {

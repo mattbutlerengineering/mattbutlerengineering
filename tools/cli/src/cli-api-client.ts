@@ -17,11 +17,20 @@ export function createCliApiClient(): ApiClient {
 
 /**
  * Creates an ApiClient configured for the local agent API service.
- * No auth token — the agent service is unauthenticated.
+ * Every session route there requires the same Bearer token as the main API.
  */
 export function createAgentApiClient(): ApiClient {
   return new ApiClient({
     baseUrl: AGENT_API_URL,
+    getAccessToken: () => getAccessToken() ?? null,
     maxRetries: 0,
+  });
+}
+
+/** Opens a session's event stream, which ApiClient cannot read as it is SSE. */
+export function fetchAgentEventStream(sessionId: string): Promise<Response> {
+  const token = getAccessToken();
+  return fetch(`${AGENT_API_URL}/v1/sessions/${sessionId}/events`, {
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
   });
 }

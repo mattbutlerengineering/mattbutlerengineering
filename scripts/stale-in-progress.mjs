@@ -10,6 +10,8 @@
  *  - PR lookup failed -> skip (labels unchanged)
  *  - any open PR that CLOSES the issue (closing keyword; a bare mention does not count),
  *    however old -> `has-pr`
+ *  - `ready-for-human` / `needs-human` -> skip (it waits for a person, and `ready` beside
+ *    either label fails the build of every open PR, #15010)
  *  - otherwise -> `ready`
  *
  * Pure decision logic with injected `now` and callbacks; the CLI wires it to `gh api`.
@@ -17,6 +19,7 @@
 
 import { execFileSync } from "node:child_process";
 import { pathToFileURL } from "node:url";
+import { HUMAN_BLOCKING_LABELS } from "./check-ready-label-exclusive.mjs";
 import { AUTOMATION_MARKER } from "./lib/automation-marker.mjs";
 
 const hasLabel = (issue, name) =>
@@ -62,6 +65,8 @@ export function decideStaleInProgress({ issue, prs, now, staleMs, repo }) {
       mentionsIssue(text(p), issue.number, repo) && now - new Date(p.updatedAt).getTime() < staleMs
   );
   if (driven) return { action: "skip", reason: `PR #${driven.number} mentions it and is recent` };
+  const waitsFor = HUMAN_BLOCKING_LABELS.find((label) => hasLabel(issue, label));
+  if (waitsFor) return { action: "skip", reason: waitsFor };
   return { action: "ready", reason: "no open closing PR" };
 }
 
