@@ -1160,7 +1160,7 @@ export const reservationService = {
       return WALK_IN_TABLE_TAKEN;
     }
     if (bookingError?.code === "PACING_EXCEEDED") {
-      return refused({ kind: "unavailable", detail: bookingError.message });
+      return refused({ kind: "unavailable", detail: bookingError.message, code: "over-pacing" });
     }
 
     // Shares the same advisory lock key as confirmHold so a walk-in create and

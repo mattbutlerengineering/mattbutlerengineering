@@ -95,6 +95,23 @@ describe("describeApiError", () => {
     });
   });
 
+  it("tells staff what to do about a deposit that blocks a new party size (#15133)", () => {
+    const held = new ApiClientError(
+      {
+        type: "about:blank",
+        title: "Conflict",
+        status: 409,
+        detail: "Server sentence.",
+        code: "PARTY_SIZE_DEPOSIT_HELD",
+      } as never,
+      "PATCH",
+      PATH
+    );
+    expect(describeApiError(held).detail).toBe(
+      "This booking's deposit is priced per person, so its party size can't be changed. Cancel the booking and make a new one for the right number of guests."
+    );
+  });
+
   it("words a coded staff refusal in the staff member's language (#15133)", async () => {
     const taken = new ApiClientError(
       {

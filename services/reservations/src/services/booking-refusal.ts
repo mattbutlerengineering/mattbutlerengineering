@@ -16,6 +16,8 @@ export type StaffRefusalCode =
   | "booking-busy"
   | "table-needed-sooner"
   | "table-not-free"
+  | "table-changed"
+  | "over-pacing"
   | "party-does-not-fit"
   | "party-already-left"
   | "payment-settling";

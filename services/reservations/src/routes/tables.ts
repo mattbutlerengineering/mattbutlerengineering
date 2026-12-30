@@ -1,9 +1,10 @@
 import type { FastifyPluginAsync } from "fastify";
-import { createProblemDetails, tableEndpoints, titleForStatus } from "@mbe/types";
+import { AppError, createProblemDetails, tableEndpoints, titleForStatus } from "@mbe/types";
 import { requireAuth, requireVenueAccess } from "@mbe/auth/fastify";
 import { registerEndpoint } from "@mbe/service-bootstrap";
 import { parsePaginationQuery } from "@mbe/database";
 import { TableTransitionError, TableConcurrentUpdateError } from "../services/table.js";
+import type { StaffRefusalCode } from "../services/booking-refusal.js";
 import { staffActor } from "../services/reservation-events.js";
 import { bodyVenueId, inNamedVenueContext, queryVenueId } from "./named-venue.js";
 import { venueScoped } from "./venue-scope.js";
@@ -238,9 +239,8 @@ export const tableRoutes: FastifyPluginAsync = async (fastify) => {
         return { data: table, ...(undo && { undo }) };
       } catch (err) {
         if (err instanceof TableTransitionError || err instanceof TableConcurrentUpdateError) {
-          const error = new Error(err.message) as Error & { statusCode?: number };
-          error.statusCode = 409;
-          throw error;
+          const code: StaffRefusalCode = "table-changed";
+          throw new AppError(code, 409, err.message);
         }
         throw err;
       }

@@ -564,6 +564,7 @@ describe("Table Routes", () => {
       expect(body.status).toBe(409);
       expect(body.title).toBe("Conflict");
       expect(body.detail).toContain("concurrent update conflict");
+      expect(body.code).toBe("table-changed");
     });
 
     it("returns 401 without auth", async () => {
@@ -781,6 +782,7 @@ describe("Table Routes", () => {
         title: "Conflict",
         status: 409,
         detail: transition.message,
+        code: "table-changed",
         instance: `${TABLES_URL}/table-9/status`,
       });
 

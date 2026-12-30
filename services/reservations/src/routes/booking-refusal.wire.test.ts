@@ -274,7 +274,7 @@ describe("POST /api/v1/reservations/walk-in", () => {
       "This table is not available for that long. Pick another table.",
       { code: "table-needed-sooner" },
     ],
-    ["PACING_EXCEEDED", "Pacing limit reached", "Pacing limit reached", {}],
+    ["PACING_EXCEEDED", "Pacing limit reached", "Pacing limit reached", { code: "over-pacing" }],
   ])("409 for a %s pre-check", async (code, message, detail, extra) => {
     precheckRefuses(code, message);
     expect(await walkIn()).toEqual({
