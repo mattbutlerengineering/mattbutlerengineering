@@ -1,75 +1,3 @@
-## 2026-12-10 — mbe-ui-quality
-
-- **State:** `state.mjs checkout` source `main` (`ui-quality/ledger` absent on origin; created from `origin/main` a42943a).
-- **Routes:** 40 due / 39 captured / 39 audited (34 `unreachable:auth`, 1 `unreachable:build` — rialto-web `*`, no fixture). Unjudged 0, dropped tells 0.
-- **Coverage before this fire:** 99.3% (155/156; uncovered `rialto-web components/kitchen-timer-loader`, audited this fire).
-- **Judged:** 0 judged tells across 39 routes.
-- **Calibration stamp:** `failed` (agreement 0.4, 3 inversions vs 0.8/0 pass mark) — `rate.mjs pairs`/`record` skipped, calibration not re-run.
-- **Mechanical:** 1 finding — marketing `shipped` bugs/failed-request (`/videos/venue-availability-…-7493.mp4`, `net::ERR_ABORTED`).
-- **Filing: stopped.** Plan = 1 create + 1 close. The `create` (issue title `ui-quality: marketing shipped — bugs/failed-request (rubric v3)`) was denied by the session's auto-mode permission classifier; not retried, not worked around. Created 0 / reopened 0 / commented 0. `close` recorded (seed `rialto-web|components/sidebar|r3|accessibility/heading-content-mismatch`, #11547 already closed). The finding re-plans next fire.
-- **Rubric migration:** keys at r1/r2 present; `migrate --from 1|2 --to 3` rekeyed 0, retired 0.
-- **Seeds:** 0. **Fix PRs:** none (no `fix_pr_candidate`). **P1 breaches escalated:** 0 (0 open P1).
-- **Not a rubric tell, noted for a human:** at 375 px the rialto-web cookie consent banner overlays demo pages and wraps one word per line (demos/auth-flow, dashboard, drivers*, login, signup, teams/new, telemetry, layouts).
-
-## 2026-12-10 — mbe-learning-loop
-
-**Sensors:** 20/20 available. Status: Healthy.
-**Sentry triage:** skipped — `mcp__sentry__whoami` still refuses with "Authorization Expired"; needs human re-auth, not actionable unattended.
-**Regressions:** 0 detected, 0 issues created, 0 fix PRs opened (nothing for the fix-protocol to root-cause this fire).
-**Verifications:** 2 checked (48h window) — #11713 verified (CI green after merge), #11675 skipped (no automated security verifier; needs manual `cors-audit.mjs` re-run by a human).
-**AI issue feedback:** 7 categories collected, 0 over the 40%-rejected threshold (audit highest at 29%); all budgets stay at default 3.
-**Skill proposals:** 0 (Thursday — not the Friday session-log day; `sessionLogs` sensor also read 0 sessions/0 commits in the 7d window).
-**Threshold notes:** fix-effectiveness rate over the last 30d of verifications.jsonl is 77.6% (38 verified / 11 reopened / 90 skipped of 139), well above the 50% floor — no loosening or tightening indicated.
-
-## 2026-12-11 — mbe-evening (progress-tracker)
-
-### Metrics
-
-| Metric                       | Value                                                                                                                                                                                                    | Status |
-| ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ |
-| Created (7d, audit+ci-fix)   | 29 (7 audit + 22 ci-fix)                                                                                                                                                                                 | -      |
-| Closed (7d, audit+ci-fix)    | 46 (12 audit + 34 ci-fix)                                                                                                                                                                                | -      |
-| Closure Rate                 | 159%                                                                                                                                                                                                     | Green  |
-| Time-to-Close                | mean 95.0h / median 24.8h (n=46; long-tail-skewed — same shape as 12-10's 96.1h/18.5h, not a new regression)                                                                                             | Yellow |
-| Agent Success                | 0 open `has-pr`, 0 open `agent-failed`, 1 `in-progress` → n/a (queue currently empty/clean)                                                                                                              | n/a    |
-| CI Pass (main, last 20 runs) | 11 success / 7 skipped (legit conditional-job skips) / 1 failure / 1 empty-conclusion → 91.7% of 12 terminal runs. The 1 failure is real (not skip-noise): root-caused and fixed this run (see Patterns) | Yellow |
-| Queue (ready)                | 0                                                                                                                                                                                                        | Green  |
-| Stale (ready >7d)            | 0                                                                                                                                                                                                        | Green  |
-| Blocked (agent-failed)       | 0                                                                                                                                                                                                        | Green  |
-| Skipped (agent-skip)         | 0                                                                                                                                                                                                        | Green  |
-| Daily Spend (attributed)     | $0 today (agent-core)                                                                                                                                                                                    | Green  |
-| 7d Spend                     | $3.26 attributed (9 agent-core sessions) + 218 queue-worker rows, 26 priced, 3,565,121 tokens — cost unknown for the rest                                                                                | n/a    |
-| Cost/Issue (attributed only) | ~$0.07 ($3.26 / 46 closed)                                                                                                                                                                               | Green  |
-| Reverts (7d)                 | 0 (1 `commits?sha=main&since=...` regex hit was a false positive — a docs commit whose body discusses a "Reverts" count column, not an actual `git revert`)                                              | Green  |
-
-### Patterns
-
-- **Main was red tonight at the start of this run's implement-queue iteration**: the scheduled `Release` workflow's `Version Packages` job has been failing since `.changeset/chat-card-wont-resend.md` landed — it bumped both `@mattbutlerengineering/rialto` (public) and `@mbe/agent-service` (`private: true`, so changesets treats it as ignored) in one changeset file, and changesets refuses mixed ignored/not-ignored changesets. `CI Gate` itself stayed green throughout (this only blocks the release-versioning cron, not PR merges), but per the queue profile's `preflight` hook, any main-branch run failure makes fixing it the iteration. Root-caused, reproduced locally (`pnpm exec changeset status`), fixed by splitting into two single-package changesets, and opened PR #11745 — not merged by this session (cloud-session auto-mode denies `gh pr merge`, and this session does not self-merge). No ready-issue batch was claimed this cycle as a result.
-- Queue is otherwise empty: 0 `ready`, 0 `has-pr`, 0 `agent-failed`; 1 `in-progress` left untouched (not this run's claim).
-- The 4 open PRs (#11744, #11743, #11732, #11731) are all foreign to this queue — authored by `mbe-dev-speed`, `mbe-hourly-fix`, and `acmm-regression` respectively — not gated or re-reviewed here.
-- Time-to-close's long tail is unchanged from 12-10 (mean ~95-96h, median ~19-25h): not flagged as a new regression.
-- 0 real reverts in 7d.
-
-### Recommendations
-
-- Merge PR #11745 (changeset split) once CI is green — needs a human or `reviewed-merge.yml`, this session cannot self-merge.
-- No circuit-breaker or threshold action needed otherwise.
-- No new meta-improvement issue: time-to-close's shape is unchanged from the prior entry, not a fresh multi-day signal.
-
-### Skipped Issues
-
-0 skipped after max retries (`agent-skip` label: empty).
-
-## 2026-12-11
-
-**queueEfficiency:** composite 0.890 (baseline n/a) — healthy
-**Difficulty distribution:** size:l:25, size:s:97, size:xs:60, size:m:53, size:xl:8
-**Issues filed:** 0
-
-**context:** median 127k tokens/worker, n=22 (prior 175k, -28%) · prompt 126 KB
-
-**tooling:** nothing new — checked Claude Code changelog/subagents/compaction and skill progressive-disclosure/tool-search; the only queue-relevant lead (lazy-loaded skill descriptions, mirroring ToolSearch, github.com/anthropics/claude-code#43816 and 7+ duplicate requests) is still unshipped as of this run.
-
 ## 2026-12-11 — mbe-weekly-improve
 
 **PR opened (step 2):** [#11775](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/11775) — `fix(scripts): weekly improve 2026-12-11 — suppress a scheduled streak a dispatch re-run already cleared`, closing [#11774](https://github.com/mattbutlerengineering/mattbutlerengineering/issues/11774). Reviewed three rounds (flag 4 → pass 8 → comment-only confirmation), handed to `reviewed-merge.yml`. **No step-3 fix PRs: the two remaining strong findings are both unfixable this fire, for reasons given below, not for want of a cap.** This session merged nothing (it is instructed not to, and the auto-mode classifier denies it anyway, #6125).
@@ -1399,3 +1327,15 @@ none this run (0 `agent-skip`).
 - P1 breaches escalated: 0 (0 open P1 issues).
 - Coverage before this fire: 100% (183/183).
 - Judge side-notes (not rubric tells, unfiled): rialto-web `demos/signup` cookie banner overlaps the form, text column collapses at 375px; rialto-web `examples/pricing-table` and `examples/reservations` full-page captures blank below the fold (capture timing or render); marketing `designs/:slug` capture renders the 404 page (fixture slug likely missing).
+
+## 2026-12-30 — mbe-learning-loop
+
+**Sensors:** 19/20 available — ✅ Healthy (`agentCost` not available, same gap as prior fires)
+**Regressions:** 0 detected, 0 issues created
+**Sentry triage (1b):** skipped — stored Sentry MCP token rejected ("Authorization Expired"); no re-auth available from this session
+**Verifications:** 5 checked (48h window), 5 verified, 0 failed, 0 skipped
+**AI issue feedback (2b):** 8 categories, 0 over the 40% rejection threshold (highest: meta-improvement 2/25 = 8%); all budgets stayed at 3
+**Threshold tuning:** verify-fixes' auto-tuner applied 1 adjustment (`ci-fix` 1.463 → 1.464, headroom). 30-day fix-effectiveness (excluding unverifiable `confidence:"skip"` rows): 83/88 = 94.3% — above the 50% floor, no strategy-review note needed. False-positive proxy (AI issue feedback rejection rate): 4/200 = 2.0% — below the 30% loosen-threshold line.
+**Skill proposals:** not run — today is Wednesday, not the configured Friday extraction day
+**Fix-protocol PRs:** none opened — no regression surfaced this fire to root-cause or fix; no finding reached section 4 either.
+**Issues filed:** 0
