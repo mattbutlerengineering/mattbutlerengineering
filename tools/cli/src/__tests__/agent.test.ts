@@ -670,7 +670,8 @@ describe("agent command", () => {
       globalThis.fetch = vi.fn().mockImplementation((url: string) => {
         const page = Number(new URL(url).searchParams.get("page") ?? "1");
         const body = {
-          data: [session(`sess-page-${page}`)],
+          // Page 2 repeats page 1's session, as when one is created mid-read.
+          data: page === 1 ? [session("sess-a")] : [session("sess-a"), session("sess-b")],
           pagination: { page, limit: 100, total: 2, totalPages: 2, hasNext: page < 2 },
         };
         return Promise.resolve({

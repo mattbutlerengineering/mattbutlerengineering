@@ -123,16 +123,17 @@ function printCostBreakdown(session: SessionWithMetrics): void {
 // The server returns at most 100 sessions a page, newest first.
 async function fetchAllSessions(): Promise<AgentSession[]> {
   const client = createAgentApiClient();
-  const sessions: AgentSession[] = [];
+  // Keyed by id: a session created mid-read pushes one onto the next page again.
+  const sessions = new Map<string, AgentSession>();
   let hasNext = true;
   for (let page = 1; hasNext; page++) {
     const response = await client.request<PaginatedResponse<AgentSession>>(
       `/v1/sessions?limit=100&page=${page}`
     );
-    sessions.push(...response.data);
+    for (const session of response.data) sessions.set(session.id, session);
     hasNext = response.pagination.hasNext;
   }
-  return sessions;
+  return [...sessions.values()];
 }
 
 export const costCommand = new Command("cost")
