@@ -24,6 +24,7 @@ import { useLayerFloating, placeMenu } from "../../hooks/useLayerFloating";
 import { useShiftIntoViewport } from "../../hooks/useShiftIntoViewport";
 import { DialogLayerContext } from "../Dialog/DialogLayerContext";
 import { cn } from "../../utils/class-composer";
+import { isDevelopment } from "../../utils/is-development";
 import styles from "./DropdownMenu.module.css";
 
 /* ── Types ───────────────────────────────────── */
@@ -103,8 +104,10 @@ function isItem(entry: MenuEntry): entry is MenuItemDef {
   return !entry.type || entry.type === "item";
 }
 
-/** Bundlers replace `process.env.NODE_ENV`; declared locally because rialto does not load Node types. */
-declare const process: { env: { NODE_ENV?: string } } | undefined;
+/** Whether a press landed on an item that can be chosen, not a disabled one, a label or a gap. */
+function isEnabledItemPress(target: EventTarget): boolean {
+  return (target as Element).closest('[role="menuitem"]:not(:disabled)') !== null;
+}
 
 function triggerAccessibleName(el: HTMLElement): string {
   const labelledBy = el.getAttribute("aria-labelledby");
@@ -172,7 +175,7 @@ export const DropdownMenu = forwardRef<HTMLDivElement, DropdownMenuProps>(functi
   const skipReturnFocus = useReturnFocus(open);
 
   useEffect(() => {
-    if (typeof process === "undefined" || process.env.NODE_ENV === "production") return;
+    if (!isDevelopment()) return;
     const el = document.getElementById(triggerId);
     if (!el) return;
     if (!isMeaningfulAccessibleName(triggerAccessibleName(el))) {
@@ -300,23 +303,21 @@ export const DropdownMenu = forwardRef<HTMLDivElement, DropdownMenuProps>(functi
           onKeyDown={handleKeyDown}
           onPointerDown={(e) => {
             // Disabled items use the native disabled attribute, so they never
-            // receive the press. The menu still sees it: cancel the default
-            // blur and put focus back on the active item.
-            if (e.button !== 0) return;
-            const target = e.target as Element | null;
-            const pressed = target?.closest("button");
-            if (pressed?.disabled && menuRef.current?.contains(pressed)) {
-              e.preventDefault();
-              itemRefs.current.get(activeIndex)?.focus();
-            }
+            // receive the press. The menu still sees it, as it does a press on a
+            // label, a divider or its own padding: cancel the default blur and
+            // put focus back on the active item.
+            if (e.button !== 0 || isEnabledItemPress(e.target)) return;
+            e.preventDefault();
+            itemRefs.current.get(activeIndex)?.focus();
+          }}
+          onMouseDown={(e) => {
+            // The browser moves focus on mousedown, which a cancelled
+            // pointerdown does not always stop.
+            if (!isEnabledItemPress(e.target)) e.preventDefault();
           }}
           onPointerUp={(e) => {
-            if (e.button !== 0) return;
-            const target = e.target as Element | null;
-            const pressed = target?.closest("button");
-            if (pressed?.disabled && menuRef.current?.contains(pressed)) {
-              itemRefs.current.get(activeIndex)?.focus();
-            }
+            if (e.button !== 0 || isEnabledItemPress(e.target)) return;
+            itemRefs.current.get(activeIndex)?.focus();
           }}
           initial={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.95, y: slide }}
           animate={{ opacity: 1, scale: 1, y: 0 }}
@@ -354,12 +355,6 @@ export const DropdownMenu = forwardRef<HTMLDivElement, DropdownMenuProps>(functi
                 disabled={item.disabled}
                 data-active={activeIndex === i}
                 tabIndex={-1}
-                onMouseDown={(e) => {
-                  // Native disabled buttons cannot take focus, so the press
-                  // blurs the active item and keyboard navigation dies while
-                  // the menu stays open. Keep focus where it is.
-                  if (item.disabled) e.preventDefault();
-                }}
                 onClick={() => {
                   if (!item.disabled) {
                     item.onSelect?.();

@@ -11,6 +11,7 @@ import { useMotionPreset } from "../../providers/useMotionPreset";
 import { cn } from "../../utils/class-composer";
 import { focusAfterRemoval } from "../../utils/focus-after-removal";
 import { useRialtoLocale } from "../../i18n/RialtoLocaleProvider";
+import { isDevelopment } from "../../utils/is-development";
 import styles from "./Banner.module.css";
 
 /**
@@ -124,9 +125,6 @@ const variantIcons: Record<string, ReactNode> = {
   ),
 };
 
-/** Bundlers replace `process.env.NODE_ENV`; declared locally because rialto does not load Node types. */
-declare const process: { env: { NODE_ENV?: string } } | undefined;
-
 /* "One per page" is guidance, not something a single component instance can
    see on its own — count how many are mounted at once and warn in dev when
    more than one is, instead of silently rendering every one requested. */
@@ -143,11 +141,7 @@ export const Banner = forwardRef<HTMLDivElement, BannerProps>(
 
     useEffect(() => {
       mountState.count += 1;
-      if (
-        mountState.count > 1 &&
-        typeof process !== "undefined" &&
-        process.env.NODE_ENV !== "production"
-      ) {
+      if (mountState.count > 1 && isDevelopment()) {
         console.warn("Banner is meant to be one-per-page, but more than one is mounted at once.");
       }
       return () => {
