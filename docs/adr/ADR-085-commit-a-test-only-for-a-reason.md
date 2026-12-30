@@ -13,7 +13,7 @@ Tracker #15037. Implemented by #15038.
 
 The testing pyramid is a cost model: unit tests are cheap, end-to-end tests are slow and brittle. AI agents removed the cost of writing a test. They did not remove the cost of running and maintaining it, and they did not make its expected value right. From 2026-10-01 to 2026-12-29 this repo gained about 440k net test lines against about 284k net source lines.
 
-One study found 8-17% of generated tests asserted faulty behavior ([arXiv 2610.11835](https://arxiv.org/abs/2610.11835)). It happened here: before #14942, two assertions required a button to say "Copied!" when nothing was copied.
+One preprint, using planted faults and one small model, found 8-17% of generated tests asserted faulty behavior ([arXiv 2610.11835](https://arxiv.org/abs/2610.11835)). It happened here: before #14942, two assertions required a button to say "Copied!" when nothing was copied.
 
 ## Decision
 
