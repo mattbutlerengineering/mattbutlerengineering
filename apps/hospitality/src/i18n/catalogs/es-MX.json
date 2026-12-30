@@ -1665,6 +1665,7 @@
         "pacing": "por encima del ritmo permitido",
         "party_size": "fuera de los tamaños de grupo que se aceptan a esa hora"
       },
+      "pastLimits": "Supera un límite de reservas: {{limits}}.",
       "hardHeading": "No se puede reservar: {{message}}",
       "reason": {
         "closed": "El local está cerrado a esta hora.",

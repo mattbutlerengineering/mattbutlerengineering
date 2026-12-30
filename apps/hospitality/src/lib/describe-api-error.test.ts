@@ -48,6 +48,53 @@ describe("describeApiError", () => {
     });
   });
 
+  describe("a booking the venue's rules refuse (#15132)", () => {
+    const refusal = (extension: object) =>
+      new ApiClientError(
+        {
+          type: "about:blank",
+          title: "Outside Availability",
+          status: 422,
+          detail: "Server sentence.",
+          ...extension,
+        } as never,
+        "PATCH",
+        PATH
+      );
+    const inSpanish = async (error: unknown) => {
+      await localeRuntime.changeLocale("es-MX");
+      const { detail } = describeApiError(error);
+      await localeRuntime.changeLocale("en-US");
+      return detail;
+    };
+
+    it("gives the reason in the staff member's language", async () => {
+      const error = refusal({ code: "outside-availability", reason: "outside_service" });
+      expect(await inSpanish(error)).toBe(esMX.newReservation.check.reason.outside_service);
+    });
+
+    it("keeps the venue's own note as written", async () => {
+      const error = refusal({
+        code: "outside-availability",
+        reason: "closed",
+        guestMessage: "Private party tonight.",
+      });
+      expect(await inSpanish(error)).toBe("Private party tonight.");
+    });
+
+    it("names every limit the booking is past", () => {
+      const error = refusal({ code: "soft-limit", limits: ["pacing", "party_size"] });
+      expect(describeApiError(error).detail).toBe(
+        "Past a booking limit: over the pacing limit, outside the party sizes taken at this time."
+      );
+    });
+
+    it("falls back to the server's sentence for a reason this version doesn't know", () => {
+      const error = refusal({ code: "outside-availability", reason: "brand_new" });
+      expect(describeApiError(error).detail).toBe("Server sentence.");
+    });
+  });
+
   describe("problemDetails.detail precedence", () => {
     it.each([409, 422, 400])(
       "%i shows problemDetails.detail verbatim when it is non-empty",

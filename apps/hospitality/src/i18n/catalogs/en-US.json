@@ -1628,6 +1628,7 @@
         "pacing": "over the pacing limit",
         "party_size": "outside the party sizes taken at this time"
       },
+      "pastLimits": "Past a booking limit: {{limits}}.",
       "hardHeading": "Can't book: {{message}}",
       "reason": {
         "closed": "The venue is closed at this time.",
