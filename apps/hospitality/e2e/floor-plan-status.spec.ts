@@ -31,7 +31,7 @@
 
 import { test, expect } from "@playwright/test";
 import type { Page } from "@playwright/test";
-import { mockApi } from "./api-mocks.js";
+import { loadFixture, mockApi } from "./api-mocks.js";
 
 // Mirrors CANVAS_WIDTH in src/components/floor-plan/floor-plan-geometry.ts.
 const CANVAS_WIDTH = 800;
@@ -63,6 +63,23 @@ async function mockTableStatuses(page: Page, status: "available" | "seated"): Pr
       body: JSON.stringify({ data: [{ tableId: "tbl_e2e_001", status }] }),
     })
   );
+}
+
+/** Seats tbl_e2e_001 as the server does: the table itself reads OCCUPIED from now on (#15252). */
+async function seatTable(page: Page): Promise<void> {
+  await page.route(/\/api\/v1\/tables\?/, async (route) => {
+    const tables = JSON.parse(loadFixture("tables-list")) as {
+      data: Array<{ id: string; status: string }>;
+    };
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        ...tables,
+        data: tables.data.map((t) => (t.id === "tbl_e2e_001" ? { ...t, status: "OCCUPIED" } : t)),
+      }),
+    });
+  });
 }
 
 /** Reads the rendered pixel at SAMPLE_POINT from the Konva scene canvas.
@@ -129,6 +146,7 @@ test.describe("Floor plan: live table status colors (#3803)", () => {
     // Drive the transition: reservation moves into its seated window.
     // Re-mock the snapshot AND pre-configure the next connection's SSE
     // event so both agree (see file header) — then reload to reconnect.
+    await seatTable(page);
     await mockTableStatuses(page, "seated");
     const sseEventPayload = {
       type: "table-status:changed",
