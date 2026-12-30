@@ -12,7 +12,7 @@ There is no visible text beyond numbers. `ariaLabel` names the control when a pa
 
 ## States
 
-Default, hover, focus, current page and disabled. Previous is disabled on page 1 and next on the last page. The caller owns loading and empty states; hide Pagination when `totalPages` is 1.
+Default, hover, focus, current page and disabled. Previous is disabled on page 1 and next on the last page. An out-of-range `page` is shown as the nearest page in `1..totalPages`, so the status never reads past the total. The caller owns loading and empty states; hide Pagination when `totalPages` is 1.
 
 ## Accessibility
 

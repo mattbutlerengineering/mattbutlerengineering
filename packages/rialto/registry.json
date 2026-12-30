@@ -5872,7 +5872,26 @@
       "name": "InputGroup",
       "description": "Visually connects adjacent form controls (Input, Button, Select) into a\nsingle row by stripping internal border-radii and collapsing double borders.\nThe row is as wide as its controls and never wider than its container.",
       "importPath": "@mattbutlerengineering/rialto",
-      "props": [],
+      "props": [
+        {
+          "name": "className",
+          "type": "string | undefined",
+          "required": false,
+          "description": "Extra class names applied to the group wrapper."
+        },
+        {
+          "name": "aria-label",
+          "type": "string | undefined",
+          "required": false,
+          "description": "Accessible name for the group. Pass this when the surrounding context\ndoes not already name the joined controls."
+        },
+        {
+          "name": "aria-labelledby",
+          "type": "string | undefined",
+          "required": false,
+          "description": "ID of the element that names the group."
+        }
+      ],
       "slots": [
         "children"
       ]

@@ -186,8 +186,10 @@ function ManageReservationPageContent() {
   });
   const terms = cancellationPolicy ?? cancellationTerms;
   // A fee is only ever kept from a deposit, so a guest who paid none is quoted none (#14305).
+  // Once the party has sat, a deposit put towards the meal stays there, so nothing is quoted either.
+  const isKeptForMeal = data?.partyCame === true && data.deposit?.status === "applied";
   const effectiveCancellationPolicy =
-    data?.deposit?.amountCents != null && terms
+    data?.deposit?.amountCents != null && terms && !isKeptForMeal
       ? {
           depositAmountCents: data.deposit.amountCents,
           freeCancellationHours: terms.freeCancellationHours,
@@ -201,7 +203,8 @@ function ManageReservationPageContent() {
         new Date(data.reservation.startTime),
         (data.deposit?.currency ?? currencyCode)?.toLowerCase() ?? "usd",
         undefined,
-        "guest"
+        // The server charges no fee to a party that sat down, as for a staff cancel (#15086).
+        data.partyCame ? "staff" : "guest"
       )
     : null;
 

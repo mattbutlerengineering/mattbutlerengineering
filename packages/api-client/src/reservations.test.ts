@@ -260,6 +260,17 @@ describe("ReservationsClient", () => {
       expect(result.warning).toMatch(/pending/i);
     });
 
+    it("says so when staff go ahead for a party on record as seated (#15086)", async () => {
+      mockFetch.mockResolvedValueOnce(
+        jsonResponse({ data: { ...fakeReservation, status: "NO_SHOW" } })
+      );
+      await makeClient().markNoShow("r1", true);
+      expect(JSON.parse(mockFetch.mock.calls[0]![1]?.body as string)).toEqual({
+        status: "NO_SHOW",
+        despiteSeating: true,
+      });
+    });
+
     it("omits warning when the response doesn't carry one", async () => {
       const noShow = { ...fakeReservation, status: "NO_SHOW" };
       mockFetch.mockResolvedValueOnce(jsonResponse({ data: noShow }));

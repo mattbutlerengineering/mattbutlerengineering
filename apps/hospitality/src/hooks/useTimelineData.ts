@@ -67,7 +67,10 @@ export interface UseTimelineDataResult {
     id: string,
     data: UpdateReservationRequest
   ) => Promise<ReservationUpdateResult>;
-  markNoShow: (id: string) => Promise<{ reservation: Reservation; warning?: string }>;
+  markNoShow: (
+    id: string,
+    despiteSeating?: boolean
+  ) => Promise<{ reservation: Reservation; warning?: string }>;
   createWalkIn: (data: WalkInRequest) => Promise<Reservation>;
   updateTableStatus: (tableId: string, status: TableStatus) => Promise<TableStatusChange>;
 }
@@ -183,8 +186,11 @@ export function useTimelineData({ venueId, date }: UseTimelineDataParams): UseTi
     data: UpdateReservationRequest
   ): Promise<ReservationUpdateResult> => write(() => api.reservations.updateWithWarning(id, data));
 
-  const markNoShow = (id: string): Promise<{ reservation: Reservation; warning?: string }> =>
-    write(() => api.reservations.markNoShow(id));
+  const markNoShow = (
+    id: string,
+    despiteSeating?: boolean
+  ): Promise<{ reservation: Reservation; warning?: string }> =>
+    write(() => api.reservations.markNoShow(id, despiteSeating));
 
   const createWalkIn = (data: WalkInRequest): Promise<Reservation> =>
     write(() => api.reservations.walkIn(data));

@@ -1446,8 +1446,8 @@ export class DepositService {
    */
   async verifyCaptureCompleted(
     depositId: string,
-    fromStatus: "applied" | "forfeited",
-    timestampField: "appliedAt" | "forfeitedAt",
+    fromStatus: "applied" | "forfeited" | "partial_refunded",
+    timestampField: "appliedAt" | "forfeitedAt" | "refundedAt",
     allowRecapture: boolean
   ): Promise<
     | "succeeded"

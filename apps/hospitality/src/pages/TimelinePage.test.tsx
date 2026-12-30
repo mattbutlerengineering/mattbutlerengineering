@@ -253,7 +253,7 @@ vi.mock("../components/timeline/MarkNoShowDialog", async () => {
       onConfirm,
       onClose,
     }: {
-      onConfirm: () => Promise<void>;
+      onConfirm: (despiteSeating: boolean) => Promise<void>;
       onClose: () => void;
     }) => {
       const [outcome, setOutcome] = useState("");
@@ -262,7 +262,7 @@ vi.mock("../components/timeline/MarkNoShowDialog", async () => {
           <button
             data-testid="no-show-confirm"
             onClick={() =>
-              onConfirm().then(
+              onConfirm(false).then(
                 () => setOutcome("resolved"),
                 () => setOutcome("rejected")
               )
@@ -1459,7 +1459,7 @@ describe("TimelinePage", () => {
       });
       fireEvent.click(screen.getByTestId("no-show-confirm"));
       await waitFor(() => {
-        expect(markNoShow).toHaveBeenCalledWith("r1");
+        expect(markNoShow).toHaveBeenCalledWith("r1", false);
       });
     });
 

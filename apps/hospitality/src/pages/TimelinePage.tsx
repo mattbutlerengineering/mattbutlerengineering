@@ -486,10 +486,12 @@ function LiveTimelinePage() {
   // return a `warning` when something non-fatal needs staff attention (e.g. the deposit was still
   // pending, or was written off as uncollectable — #5719 M2). Rejects on failure; MarkNoShowDialog
   // owns showing it.
-  const handleMarkNoShow = async () => {
+  const handleMarkNoShow = async (despiteSeating: boolean) => {
     if (!selectedReservation) return;
     const { id } = selectedReservation;
-    const { warning } = await sendFromDialog(selectedReservation, () => markNoShow(id));
+    const { warning } = await sendFromDialog(selectedReservation, () =>
+      markNoShow(id, despiteSeating)
+    );
     const sentence = noShowSentence(selectedReservation, t);
     announce(warning ? t("timeline.announce.withWarning", { sentence, warning }) : sentence);
     closeAfterOutcome(setShowNoShowDialog, selectedReservation.id);
