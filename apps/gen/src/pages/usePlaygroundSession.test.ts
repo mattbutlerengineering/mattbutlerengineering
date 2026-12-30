@@ -112,6 +112,20 @@ describe("usePlaygroundSession", () => {
     expect(onNotice).toHaveBeenCalledWith(expect.stringMatching(/interrupted/i));
   });
 
+  it("tells the user when a finished result cannot be saved to history", async () => {
+    mockSaveSpec.mockRejectedValueOnce(new Error("503"));
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+    const onNotice = vi.fn();
+    renderHook(() => usePlaygroundSession({ onNotice }));
+
+    await act(async () => {
+      capturedOnComplete?.({ root: "a", elements: {} }, []);
+    });
+
+    expect(onNotice).toHaveBeenCalledWith(expect.stringMatching(/not saved/i));
+    logged.mockRestore();
+  });
+
   it("drops the stashed prompt once the generation completes", async () => {
     const { result } = renderHook(() => usePlaygroundSession());
     act(() => result.current.submit("draw a table"));

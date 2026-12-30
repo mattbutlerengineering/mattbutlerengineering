@@ -282,6 +282,10 @@ export function usePlaygroundSession(options?: UsePlaygroundSessionOptions): Pla
           setActiveId((current) => (heldIdRef.current ? current : stored.id));
           setPinnedSpec(null);
         })
+        .catch((saveErr: unknown) => {
+          console.error("[usePlaygroundSession] Failed to save result to history:", saveErr);
+          options?.onNotice?.("This result was not saved to History.");
+        })
         .finally(() => {
           savePendingRef.current = false;
         });
