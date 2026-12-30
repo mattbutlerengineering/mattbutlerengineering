@@ -110,7 +110,11 @@ import { confirmHold } from "../services/confirm-hold.js";
 import { guestService } from "../services/guest.js";
 import { resolveVenueId } from "../services/resolve-venue.js";
 import { rebookRequiresDeposit } from "../services/manage-rebook-deps.js";
-import { resetRateLimitState } from "../middleware/public-rate-limit.js";
+import {
+  getActiveHoldCount,
+  incrementHoldCount,
+  resetRateLimitState,
+} from "../middleware/public-rate-limit.js";
 
 /** A syntactically valid email of exactly `length` characters. */
 function emailOfLength(length: number): string {
@@ -573,6 +577,55 @@ describe("POST /public/v1/venues/:slug/reservations", () => {
 
     expect(response.statusCode).toBe(201);
     expect(vi.mocked(confirmHold).mock.calls.at(-1)?.[0].guestDetails.guestPhone).toBe(guestPhone);
+  });
+
+  describe("a retried public booking (#15066)", () => {
+    const PAYLOAD = { holdId: "hold_1", guestName: "Jane Doe", guestEmail: "jane@example.com" };
+    const booked = { ...mockReservation, guestPhone: null };
+    beforeEach(() => {
+      resetRateLimitState();
+      vi.mocked(confirmHold).mockReset();
+      vi.mocked(confirmHold).mockResolvedValue({
+        success: true,
+        reservation: booked,
+        replayed: true,
+      });
+      vi.mocked(venueService.getBySlug).mockReset().mockResolvedValue(mockVenue);
+    });
+
+    const retry = (payload: object = PAYLOAD) =>
+      app.inject({
+        method: "POST",
+        url: "/public/v1/venues/the-oak-table/reservations",
+        headers: SESSION_HEADERS,
+        payload,
+      });
+
+    it("returns the booking with a fresh manage token and frees no hold slot", async () => {
+      incrementHoldCount("127.0.0.1");
+
+      const response = await retry();
+
+      expect(response.statusCode).toBe(201);
+      expect(response.json().data.reservation).toMatchObject({
+        id: "res_1",
+        guestEmail: "jane@example.com",
+      });
+      expect(verifyManageToken(response.json().data.manageToken)).toMatchObject({
+        valid: true,
+        reservationId: "res_1",
+        guestEmail: "jane@example.com",
+      });
+      expect(getActiveHoldCount("127.0.0.1")).toBe(1);
+    });
+
+    it("shows no contact and mints no token when the retry typed something else", async () => {
+      const response = await retry({ ...PAYLOAD, guestEmail: "other@example.com" });
+
+      expect(response.statusCode).toBe(201);
+      expect(response.json().data.manageToken).toBe("");
+      expect(response.body).not.toMatch(/Jane|jane@example/);
+    });
   });
 });
 

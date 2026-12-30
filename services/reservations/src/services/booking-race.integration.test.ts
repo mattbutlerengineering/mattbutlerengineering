@@ -159,6 +159,47 @@ describe.skipIf(!DATABASE_URL)("booking race (real Postgres)", () => {
     expect((await written(venueId)).reservations).toHaveLength(1);
   });
 
+  describe("a retried confirm (#15066)", () => {
+    const publicConfirm = ({ venueId, holdId, sessionId }: SeededHold) =>
+      runWithVenueContext(venueId, () =>
+        confirmHold({
+          venueId,
+          holdId,
+          sessionId,
+          replayBySession: true,
+          guestDetails: { guestName: "Racer" },
+        })
+      );
+
+    it("never books twice for two confirms of one hold in flight", async () => {
+      const { venueId, tableIds } = await venue(1);
+      const [hold] = await holdsFor(1, venueId, tableIds[0]!);
+
+      const results = await race(2, () => publicConfirm(hold!));
+
+      const ids = results.flatMap((r) => (r.success ? [r.reservation.id] : []));
+      expect(ids.length).toBeGreaterThanOrEqual(1);
+      expect(new Set(ids).size).toBe(1);
+      expect((await written(venueId)).reservations).toHaveLength(1);
+    });
+
+    it("finds the booking by session in its own venue only", async () => {
+      const { venueId, tableIds } = await venue(1);
+      const other = await venue(1);
+      const [hold] = await holdsFor(1, venueId, tableIds[0]!);
+      const first = await publicConfirm(hold!);
+
+      const retry = await publicConfirm(hold!);
+      const elsewhere = await publicConfirm({ ...hold!, venueId: other.venueId });
+
+      expect(first.success && retry.success && retry.replayed).toBe(true);
+      expect(retry.success && first.success && retry.reservation.id === first.reservation.id).toBe(
+        true
+      );
+      expect(elsewhere).toMatchObject({ success: false, refusal: { kind: "hold_not_found" } });
+    });
+  });
+
   describe("Big Table acceptance (#15065)", () => {
     // A zero-deposit proposal finalizes at once, so neither of these is ever called.
     const acceptDeps = { payments: {}, deposits: {} } as unknown as AcceptDeps;

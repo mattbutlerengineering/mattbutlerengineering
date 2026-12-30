@@ -420,7 +420,10 @@ export function createReservationTransitions(
 
     async confirmHold(input, options) {
       const result = await confirmHold(input);
-      if (result.success) {
+      if (result.success && result.replayed) {
+        // The first confirm announced this booking; the caller only needs its manage token.
+        options.manageToken?.(result.reservation);
+      } else if (result.success) {
         if (result.reservation.venueId && onHoldConfirmed) {
           try {
             await onHoldConfirmed({

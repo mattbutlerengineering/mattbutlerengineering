@@ -691,6 +691,97 @@ describe("confirmHold", () => {
     });
   });
 
+  describe("a retried confirm (#15066)", () => {
+    const retry = {
+      holdId: "hold-1",
+      sessionId: "session-abc",
+      venueId: "venue-1",
+      replayBySession: true,
+      guestDetails: { guestName: "Jane Doe", guestEmail: "jane@example.com" },
+    };
+    const original = (overrides: Record<string, unknown> = {}) => ({
+      ...makeReservationResult(makePrismaHold()),
+      ...overrides,
+    });
+
+    function holdGone(found: unknown) {
+      vi.mocked(prisma.reservationHold.findUnique).mockResolvedValueOnce(null as never);
+      vi.mocked(prisma.reservation.findFirst).mockResolvedValueOnce(found as never);
+    }
+
+    it("returns the session's booking in this venue, writing nothing", async () => {
+      holdGone(original());
+      const voidDeposit = vi.fn();
+
+      const result = await confirmHold({ ...retry, voidDeposit });
+
+      expect(result).toMatchObject({ success: true, replayed: true, reservation: { id: "res-1" } });
+      expect(vi.mocked(prisma.reservation.findFirst).mock.calls[0]![0]!.where).toEqual({
+        venueId: "venue-1",
+        originSessionId: "session-abc",
+      });
+      expect(prisma.$transaction).not.toHaveBeenCalled();
+      expect(voidDeposit).not.toHaveBeenCalled();
+    });
+
+    it("returns a cancelled booking as cancelled", async () => {
+      holdGone(original({ status: "CANCELLED" }));
+
+      const result = await confirmHold(retry);
+
+      expect(result).toMatchObject({ success: true, reservation: { status: "CANCELLED" } });
+    });
+
+    it("still answers hold_not_found for a session that never booked", async () => {
+      holdGone(null);
+
+      const result = await confirmHold(retry);
+
+      expect(result).toMatchObject({ success: false, refusal: { kind: "hold_not_found" } });
+    });
+
+    it.each([
+      ["a caller that did not ask for replays", { replayBySession: undefined }],
+      ["no session id", { sessionId: undefined }],
+      ["no venue", { venueId: undefined }],
+    ])("looks up nothing for %s", async (_label, override) => {
+      vi.mocked(prisma.reservationHold.findUnique).mockResolvedValueOnce(null as never);
+
+      const result = await confirmHold({ ...retry, ...override });
+
+      expect(result).toMatchObject({ success: false, refusal: { kind: "hold_not_found" } });
+      expect(prisma.reservation.findFirst).not.toHaveBeenCalled();
+    });
+
+    it("replays for the confirm that lost to its own twin in flight", async () => {
+      vi.mocked(prisma.reservationHold.findUnique).mockResolvedValueOnce(makePrismaHold() as never);
+      vi.mocked(prisma.$transaction).mockImplementationOnce(async (fn) =>
+        fn(
+          makeTxMock({
+            reservation: {
+              ...makeTxMock().reservation,
+              findFirst: vi.fn().mockResolvedValue({ id: "res-1", venueId: null }),
+            },
+          }) as never
+        )
+      );
+      vi.mocked(prisma.reservation.findFirst).mockResolvedValueOnce(original() as never);
+
+      const result = await confirmHold(retry);
+
+      expect(result).toMatchObject({ success: true, replayed: true, reservation: { id: "res-1" } });
+    });
+
+    it("never replays for a session that does not own the hold", async () => {
+      vi.mocked(prisma.reservationHold.findUnique).mockResolvedValueOnce(makePrismaHold() as never);
+
+      const result = await confirmHold({ ...retry, sessionId: "someone-else" });
+
+      expect(result).toMatchObject({ success: false, refusal: { kind: "hold_session_mismatch" } });
+      expect(prisma.reservation.findFirst).not.toHaveBeenCalled();
+    });
+  });
+
   describe("Slice 3: Hold expired", () => {
     it("returns EXPIRED and deletes expired hold inside the transaction (no reservation created)", async () => {
       vi.mocked(prisma.reservationHold.findUnique).mockResolvedValueOnce(

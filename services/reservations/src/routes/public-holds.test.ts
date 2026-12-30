@@ -78,14 +78,19 @@ vi.mock("jose", () => ({
   createRemoteJWKSet: vi.fn(() => vi.fn()),
 }));
 
-import { generateManageToken } from "../services/manage-token.js";
+import { generateManageToken, verifyManageToken } from "../services/manage-token.js";
 import { venueService } from "../services/venue.js";
 import { resolveGuestLink } from "../services/guest-link.js";
 import { confirmHold } from "../services/confirm-hold.js";
 import { verifyMemberToken } from "../services/member-token.js";
 import { resolveVenueId } from "../services/resolve-venue.js";
 import { rebookRequiresDeposit } from "../services/manage-rebook-deps.js";
-import { resetRateLimitState, MAX_ACTIVE_HOLDS } from "../middleware/public-rate-limit.js";
+import {
+  getActiveHoldCount,
+  incrementHoldCount,
+  resetRateLimitState,
+  MAX_ACTIVE_HOLDS,
+} from "../middleware/public-rate-limit.js";
 
 const mockVenue = {
   id: "venue_1",
@@ -433,6 +438,63 @@ describe("POST /public/v1/venues/:slug/holds", () => {
     });
 
     expect(response.statusCode).toBe(400);
+  });
+
+  describe("a retried public hold confirm (#15066)", () => {
+    const booked = {
+      id: "res_1",
+      venueId: "venue_1",
+      status: "CONFIRMED",
+      guestName: "Jane Doe",
+      guestEmail: "jane@example.com",
+      guestPhone: null,
+      guestId: null,
+      notes: null,
+    };
+    const PAYLOAD = { guestName: "Jane Doe", guestEmail: "jane@example.com" };
+    beforeEach(() => {
+      resetRateLimitState();
+      vi.mocked(confirmHold).mockReset();
+      vi.mocked(confirmHold).mockResolvedValue({
+        success: true,
+        reservation: booked as never,
+        replayed: true,
+      });
+    });
+
+    const retry = (payload: object = PAYLOAD) =>
+      app.inject({
+        method: "POST",
+        url: "/public/v1/venues/the-oak-table/holds/hold_1/confirm",
+        headers: { "x-session-id": "sess_1" },
+        payload,
+      });
+
+    it("answers like the first success, with a fresh manage token, freeing no hold slot", async () => {
+      incrementHoldCount("127.0.0.1");
+
+      const response = await retry();
+
+      expect(response.statusCode).toBe(201);
+      expect(response.json()).toMatchObject({
+        data: { id: "res_1", guestEmail: "jane@example.com" },
+        depositRequired: false,
+      });
+      expect(verifyManageToken(response.json().manageToken)).toMatchObject({
+        valid: true,
+        reservationId: "res_1",
+        guestEmail: "jane@example.com",
+      });
+      expect(getActiveHoldCount("127.0.0.1")).toBe(1);
+    });
+
+    it("shows no contact and mints no token when the retry typed something else", async () => {
+      const response = await retry({ ...PAYLOAD, guestName: "Mallory" });
+
+      expect(response.statusCode).toBe(201);
+      expect(response.json().manageToken).toBeUndefined();
+      expect(response.json().data).toMatchObject({ guestName: null, guestEmail: null });
+    });
   });
 });
 
@@ -841,6 +903,7 @@ describe("POST /public/v1/venues/:slug/holds/:holdId/confirm", () => {
     expect(response.json().data.id).toBe("res_1");
     expect(typeof response.json().manageToken).toBe("string");
     expect(confirmHold).toHaveBeenCalledWith({
+      replayBySession: true,
       holdId: "hold_1",
       sessionId: "sess_1",
       venueId: "venue_1",

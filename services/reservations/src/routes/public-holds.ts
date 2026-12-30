@@ -19,6 +19,7 @@ import { generateManageToken } from "../services/manage-token.js";
 import { withoutGuestLink } from "../services/serializers.js";
 import { publicRateLimitHook } from "../middleware/public-rate-limit.js";
 import { publicVenueScoped } from "./public-venue-scope.js";
+import { typedTheBookingsContact } from "./replayed-contact.js";
 import { verifiedMember } from "./public-member.js";
 import { bookingBeingChanged } from "./manage-token-scope.js";
 import {
@@ -511,6 +512,7 @@ export const publicHoldRoutes: FastifyPluginAsync = async (fastify) => {
             holdId,
             sessionId,
             venueId,
+            replayBySession: true,
             guestDetails: {
               ...(guestId ? { guestId } : {}),
               guestName,
@@ -547,19 +549,19 @@ export const publicHoldRoutes: FastifyPluginAsync = async (fastify) => {
         }
 
         // The hold is consumed, so it no longer counts against the per-IP
-        // active-hold cap — same bookkeeping the release path does.
-        decrementHoldCount(ip);
+        // active-hold cap — same bookkeeping the release path does. A replay
+        // consumed nothing, or retries would free slots the caller still holds.
+        if (!result.replayed) decrementHoldCount(ip);
+        const withheld =
+          details.fromRecord ||
+          (result.replayed === true && !typedTheBookingsContact(result.reservation, details));
 
         return (
           reply
             .status(201)
             // The deposit, if one was owed, is already authorised: nothing is left to pay.
             .send({
-              ...publicConfirmation(
-                withoutGuestLink(result.reservation),
-                manageToken,
-                details.fromRecord
-              ),
+              ...publicConfirmation(withoutGuestLink(result.reservation), manageToken, withheld),
               depositRequired: false,
             })
         );
