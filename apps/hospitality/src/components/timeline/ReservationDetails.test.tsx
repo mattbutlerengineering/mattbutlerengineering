@@ -123,6 +123,17 @@ const seatButton = () => screen.queryByRole("button", { name: "Seat Guest" });
 /* ── Tests ──────────────────────────────────────────── */
 
 describe("ReservationDetails", () => {
+  it("says why a cancelled booking was cancelled (#15028)", () => {
+    renderDetails({
+      reservation: makeReservation({
+        status: "CANCELLED",
+        cancellationReason: "guest_cancelled",
+        cancellationNote: "Flight delayed",
+      }),
+    });
+    expect(screen.getByRole("group", { name: "Cancellation" })).toHaveTextContent("Flight delayed");
+  });
+
   beforeEach(() => {
     mockUseDepositByReservation.mockReset();
     mockUseDepositByReservation.mockReturnValue({

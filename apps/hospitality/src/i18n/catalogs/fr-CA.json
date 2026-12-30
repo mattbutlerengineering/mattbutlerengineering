@@ -1304,6 +1304,8 @@
       "cancel": "Annuler la réservation",
       "noShow": "Marquer comme absent",
       "occupied": "{{table}} est toujours occupée — libérez-la ou déplacez le groupe.",
+      "cancellation": "Annulation",
+      "venueClosed": "Établissement fermé",
       "preferredSection": "Section préférée"
     },
     "sheet": {
@@ -1682,6 +1684,8 @@
     },
     "card": {
       "specialOccasion": "Occasion spéciale",
+      "profileNotes": "Notes du profil",
+      "checkingAllergies": "Vérification des allergies…",
       "loadFailedTitle": "Profil du client indisponible",
       "loadFailed": "Impossible de charger le profil du client.",
       "allergyAlert": "Alerte allergie",

@@ -1304,6 +1304,8 @@
       "cancel": "Cancelar reservación",
       "noShow": "Marcar inasistencia",
       "occupied": "{{table}} sigue ocupada: libérala o cambia de mesa al grupo.",
+      "cancellation": "Cancelación",
+      "venueClosed": "Local cerrado",
       "preferredSection": "Sección preferida"
     },
     "sheet": {
@@ -1682,6 +1684,8 @@
     },
     "card": {
       "specialOccasion": "Ocasión especial",
+      "profileNotes": "Notas del perfil",
+      "checkingAllergies": "Revisando alergias…",
       "loadFailedTitle": "Perfil del cliente no disponible",
       "loadFailed": "No se pudo cargar el perfil del cliente.",
       "allergyAlert": "Alerta de alergia",

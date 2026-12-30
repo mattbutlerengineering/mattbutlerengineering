@@ -114,6 +114,19 @@ describe("GuestCard", () => {
     });
   });
 
+  it("shows the notes saved on the profile (#15025)", () => {
+    mockUseGuest.mockReturnValue({
+      data: makeGuest({ notes: "Severe shellfish allergy" }),
+      isLoading: false,
+      error: null,
+      refetch: vi.fn(),
+    });
+    render(<GuestCard guestId="guest-1" />);
+    expect(screen.getByRole("group", { name: "Profile Notes" })).toHaveTextContent(
+      "Severe shellfish allergy"
+    );
+  });
+
   describe("error state", () => {
     it("renders error message when fetch fails", () => {
       mockUseGuest.mockReturnValue({

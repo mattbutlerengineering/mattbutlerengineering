@@ -1,0 +1,5 @@
+/* Staff's own words: keep their line breaks and wrap long links. */
+.notes {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
