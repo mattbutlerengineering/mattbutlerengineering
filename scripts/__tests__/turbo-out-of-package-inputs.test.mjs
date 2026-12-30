@@ -38,6 +38,21 @@ const tracked = execFileSync("git", ["ls-files", "-z"], { cwd: ROOT, encoding: "
   .split("\0")
   .filter(Boolean);
 
+/**
+ * apps/rialto-web/src/undefined-tokens.test.ts walks every
+ * packages/rialto/src/**\/*.{css,ts,tsx} file at runtime via a path resolved
+ * from __dirname, not a static import specifier or a "scripts/…" literal, so
+ * REL_IMPORT/SCRIPT_LITERAL above cannot see it. Its turbo inputs are
+ * declared and guarded directly (apps/rialto-web/turbo.json,
+ * scripts/__tests__/rialto-token-test-turbo-inputs.test.mjs); list them here
+ * only so the over-approximation check below does not flag them as unreached.
+ */
+const DIRECTORY_READS = {
+  "apps/rialto-web": tracked.filter(
+    (f) => f.startsWith("packages/rialto/src/") && /\.(css|tsx?)$/.test(f)
+  ),
+};
+
 const relImports = (file, text) =>
   [...text.matchAll(REL_IMPORT)].map((m) => relative(ROOT, resolve(ROOT, dirname(file), m[1])));
 
@@ -87,12 +102,13 @@ function testRoots(dir) {
  * no specifier mentions it, so the scanner above cannot reach it. Count a
  * tracked declaration sibling of a reached module as reached.
  */
-const reachable = (imports) =>
+const reachable = (imports, dir) =>
   new Set([
     // Every package's vitest.config.ts imports `@mbe/config/vitest/*`: a bare
     // package specifier the relative-import scanner cannot see, but a change
     // there alters how the suite runs, so it belongs in the test hash.
     ...tracked.filter((f) => f.startsWith("packages/config/vitest/")),
+    ...(DIRECTORY_READS[dir] ?? []),
     ...[...imports].flatMap((f) => [
       f,
       ...[".d.ts", ".d.mts", ".d.cts"]
@@ -145,7 +161,7 @@ describe.each(PACKAGES)("%s declares out-of-package imports as turbo inputs", (d
    */
   it.each(["test", "test:coverage"])("%s hashes no unreached out-of-package file", (task) => {
     const outside = [...inputsFor(task)].filter((f) => !f.startsWith(`${dir}/`));
-    expect(outside.filter((f) => !reachable(testImports).has(f))).toEqual([]);
+    expect(outside.filter((f) => !reachable(testImports, dir).has(f))).toEqual([]);
   });
 });
 

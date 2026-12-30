@@ -133,6 +133,47 @@ describe("TimeWaitlistStatusView", () => {
     expect(screen.getByTestId("alert")).toHaveTextContent(kept);
   });
 
+  it("clears the refusal of an earlier offer when a new offer arrives (#15212)", async () => {
+    const kept = "Someone else booked this table first. You’re still on the waitlist.";
+    const offered = (token: string) => ({
+      ...JOINED,
+      status: "OFFERED",
+      offerExpiresAt: "2026-05-20T22:30:00.000Z",
+      claimToken: token,
+    });
+    timeWaitlistStatus.mockResolvedValue(offered("claim-1"));
+    const client = new QueryClient();
+    function Page() {
+      const [error, setError] = useState<string | null>(null);
+      return (
+        <TimeWaitlistStatusView
+          api={api}
+          venueSlug="the-oak-table"
+          joined={{ ...JOINED, status: "OFFERED" as const }}
+          onClaim={() => {
+            timeWaitlistStatus.mockResolvedValue({ ...JOINED, status: "WAITING" });
+            setError(kept);
+          }}
+          claimError={error}
+          onNewBooking={vi.fn()}
+        />
+      );
+    }
+    render(
+      <QueryClientProvider client={client}>
+        <Page />
+      </QueryClientProvider>
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Claim table" }));
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Claim table" })).toBeNull());
+    expect(screen.getByTestId("alert")).toHaveTextContent(kept);
+
+    timeWaitlistStatus.mockResolvedValue(offered("claim-2"));
+    await client.invalidateQueries();
+    expect(await screen.findByRole("button", { name: "Claim table" })).toBeInTheDocument();
+    expect(screen.queryByTestId("alert")).not.toBeInTheDocument();
+  });
+
   it("promises a text message when the venue can send one", () => {
     renderStatus({ smsEnabled: true });
     expect(screen.getByText(/we.ll text you/i)).toBeInTheDocument();
