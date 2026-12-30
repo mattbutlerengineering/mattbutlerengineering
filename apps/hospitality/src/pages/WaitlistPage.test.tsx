@@ -1434,7 +1434,7 @@ describe("WaitlistPage", () => {
       expect(screen.queryByText(/failed: 500/)).toBeNull();
     });
 
-    it('notify success speaks "Notified <name>." once; the entry leaves the waiting list (the API lists status "waiting" only), so focus goes to the next entry\'s card', async () => {
+    it('notify success speaks "Notified <name>." once and keeps focus on that card, which stays listed', async () => {
       mockMutationHooks();
       vi.mocked(useWaitlist).mockReturnValue({
         data: [
@@ -1457,42 +1457,30 @@ describe("WaitlistPage", () => {
       // resolves — a later commit than the one that renders the status sentence
       // above. Synchronize on focus itself, not on a different signal.
       await waitFor(() => {
-        expect(document.activeElement).toBe(screen.getByTestId("waitlist-entry-wl-2"));
+        expect(document.activeElement).toBe(screen.getByTestId("waitlist-entry-wl-1"));
       });
     });
 
-    it('notifying the only entry focuses the "No one waiting" block once the refetch empties the list', async () => {
-      mockMutationHooks();
+    it("shows a queue number only for parties still waiting, so a notified party does not share #1", () => {
       vi.mocked(useWaitlist).mockReturnValue({
-        data: [makeEntry({ id: "wl-1", guestName: "Jordan Lee" })],
+        data: [
+          makeEntry({
+            id: "wl-1",
+            position: 1,
+            status: "notified",
+            notifiedAt: "2026-01-15T00:05:00.000Z",
+          }),
+          makeEntry({ id: "wl-2", position: 1, guestName: "Sam Okafor" }),
+        ],
         isLoading: false,
         error: null,
         refetch: vi.fn(),
       });
 
-      const view = renderPage();
-      fireEvent.click(screen.getByRole("button", { name: "Notify" }));
-      await waitFor(() => {
-        expect(pageStatus()).toHaveTextContent(/^Notified Jordan Lee\.$/);
-      });
+      renderPage();
 
-      // The refetch lands: the notified party is no longer "waiting", so the list is empty.
-      vi.mocked(useWaitlist).mockReturnValue({
-        data: [],
-        isLoading: false,
-        error: null,
-        refetch: vi.fn(),
-      });
-      view.rerender(
-        <MemoryRouter>
-          <WaitlistPage />
-        </MemoryRouter>
-      );
-
-      await waitFor(() => {
-        expect(document.activeElement).toBe(screen.getByTestId("waitlist-empty"));
-      });
-      expect(screen.getByTestId("waitlist-empty")).toHaveTextContent("No one waiting");
+      expect(screen.getAllByText("#1")).toHaveLength(1);
+      expect(screen.getByTestId("waitlist-entry-wl-2")).toHaveTextContent("#1");
     });
 
     it('cancel success speaks "Removed <name> from the waitlist." and focuses the next entry\'s card', async () => {

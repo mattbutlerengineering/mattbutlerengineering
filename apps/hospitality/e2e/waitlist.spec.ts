@@ -78,14 +78,16 @@ test.describe("Hospitality waitlist [6/6]: add -> list -> seat", () => {
     await expect(entryCard(mockedPage, "Dana Ortiz")).toHaveCount(0);
     await expect(mockedPage.getByRole("heading", { level: 1, name: "Waitlist" })).toBeFocused();
 
-    // Notify the first entry: the list is status "waiting" only (the service's listWaiting, the
-    // mock alike), so the notified party leaves it and focus goes to the next entry's card.
+    // Notify the first entry: the notified party stays listed (the service's listActive, the mock
+    // alike), loses its queue number, and keeps focus.
     await entryCard(mockedPage, "Priya Shah")
       .getByRole("button", { name: "Notify", exact: true })
       .click();
     await expect(spoken(mockedPage, "Notified Priya Shah.")).toHaveCount(1, { timeout: 1000 });
-    await expect(entryCard(mockedPage, "Priya Shah")).toHaveCount(0);
-    await expect(entryCard(mockedPage, "Marcus Lee")).toBeFocused();
+    await expect(entryCard(mockedPage, "Priya Shah")).toBeFocused();
+    await expect(entryCard(mockedPage, "Priya Shah").getByText("#1", { exact: true })).toHaveCount(
+      0
+    );
 
     // Seat the survivor — a table is auto-selected (smallest AVAILABLE table that fits a party
     // of 4 is Table 1), so "Seat" is immediately available without an explicit table pick.
@@ -99,9 +101,9 @@ test.describe("Hospitality waitlist [6/6]: add -> list -> seat", () => {
     await expect(spoken(mockedPage, "Seated Marcus Lee at Table 1.")).toHaveCount(1, {
       timeout: 1000,
     });
-    // The list is empty now, so focus goes to the empty block once it renders — which also proves
-    // the row left the list (the block renders only for an empty list).
-    await expect(mockedPage.getByTestId("waitlist-empty")).toBeFocused();
+    // The seated row leaves the list; it was the last card, so focus goes to the page heading.
+    await expect(entryCard(mockedPage, "Marcus Lee")).toHaveCount(0);
+    await expect(mockedPage.getByRole("heading", { level: 1, name: "Waitlist" })).toBeFocused();
 
     // The success toast carries the same sentence and a "View on Timeline" action that opens
     // today's Timeline with the walk-in reservation selected (its id from the walk-in response).

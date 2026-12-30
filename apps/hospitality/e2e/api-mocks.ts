@@ -1369,9 +1369,10 @@ export async function mockApi(page: Page, options?: MockApiOptions): Promise<Sse
   // Playwright spec is meant to catch).
   const waitlistEntries: Array<Record<string, unknown>> = [];
 
-  function waitingEntries(): Array<Record<string, unknown>> {
+  // Like the service's listActive: the list holds waiting and notified parties.
+  function listedEntries(): Array<Record<string, unknown>> {
     return waitlistEntries
-      .filter((e) => e.status === "waiting")
+      .filter((e) => e.status === "waiting" || e.status === "notified")
       .sort((a, b) => (a.position as number) - (b.position as number));
   }
 
@@ -1383,7 +1384,7 @@ export async function mockApi(page: Page, options?: MockApiOptions): Promise<Sse
       partySize: body.partySize ?? 2,
       guestName: body.guestName ?? "Guest",
       guestPhone: body.guestPhone ?? "555-0100",
-      position: waitingEntries().length + 1,
+      position: listedEntries().length + 1,
       estimatedWaitMinutes: 15,
       status: "waiting",
       notifiedAt: null,
@@ -1458,7 +1459,7 @@ export async function mockApi(page: Page, options?: MockApiOptions): Promise<Sse
     })
   );
 
-  route("**/api/v1/waitlist?*", (route) => jsonOk(route, waitingEntries()));
+  route("**/api/v1/waitlist?*", (route) => jsonOk(route, listedEntries()));
   route("**/api/v1/waitlist", (route) => {
     let body: Record<string, unknown> = {};
     try {
