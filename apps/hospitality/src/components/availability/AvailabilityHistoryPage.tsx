@@ -140,7 +140,8 @@ export function AvailabilityHistoryPage(props: AvailabilityHistoryPageProps) {
     limit: PAGE_SIZE,
     ...(kind !== ALL ? { kind } : {}),
     ...(person === ME && user ? { actorId: user.id } : {}),
-    ...(range.start && range.end ? { from: range.start, to: range.end } : {}),
+    // One day picked shows that date in the field, so list that day.
+    ...(range.start ? { from: range.start, to: range.end ?? range.start } : {}),
   };
   const history = useAvailabilityChanges({ venueId, query });
   const { items } = history;
