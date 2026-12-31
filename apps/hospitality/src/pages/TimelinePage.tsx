@@ -748,7 +748,12 @@ function LiveTimelinePage() {
 
   return (
     <div className={styles.root}>
-      <PageHeader title={t("timeline.page.title")} description={t("timeline.page.description")} />
+      <PageHeader
+        title={t("timeline.page.title")}
+        description={t("timeline.page.description")}
+        aside={<TimelineTonight selectedDate={selectedDate} />}
+        asideBesideTitle
+      />
 
       <LiveStatus status={status} />
 
@@ -794,7 +799,6 @@ function LiveTimelinePage() {
             >
               {t("timeline.page.walkIn")}
             </Button>
-            <TimelineTonight selectedDate={selectedDate} />
             {walkInDisabled && (
               <Text
                 as="span"

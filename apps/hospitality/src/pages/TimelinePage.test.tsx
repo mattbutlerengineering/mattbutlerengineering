@@ -70,11 +70,20 @@ vi.mock("../hooks/useDeposits.js", () => ({
   DEPOSITS_QUERY_KEY: "deposits",
 }));
 
+vi.mock("../components/availability/TimelineTonight", () => ({
+  TimelineTonight: ({ selectedDate }: { selectedDate?: string }) => (
+    <button type="button" data-testid="timeline-tonight" data-selected-date={selectedDate}>
+      Close or pause
+    </button>
+  ),
+}));
+
 vi.mock("../components/PageHeader", () => ({
   // tabIndex={-1} like the real one: useFocusAfter's pageHeading target lands here after Retry.
-  PageHeader: ({ title }: { title: string }) => (
+  PageHeader: ({ title, aside }: { title: string; aside?: React.ReactNode }) => (
     <div data-testid="page-header">
       <h1 tabIndex={-1}>{title}</h1>
+      {aside}
     </div>
   ),
 }));
@@ -3513,6 +3522,18 @@ describe("TimelinePage", () => {
       const walkIn = screen.getByRole("button", { name: "Walk-in" });
       expect(walkIn).toHaveAttribute("data-variant", "primary");
       expect(walkIn).toHaveAttribute("data-size", "md");
+    });
+
+    it("places the Close or pause control in the page header, outside the date row (#15549)", async () => {
+      renderPage(["/timeline?date=2026-01-01"]);
+      await waitFor(() => screen.getByTestId("date-navigation"));
+      const headerControl = within(screen.getByTestId("page-header")).getByTestId(
+        "timeline-tonight"
+      );
+      expect(headerControl).toHaveAttribute("data-selected-date", "2026-01-01");
+      expect(
+        within(screen.getByTestId("date-navigation")).queryByTestId("timeline-tonight")
+      ).toBeNull();
     });
   });
   describe("module CSS (item 15)", () => {
