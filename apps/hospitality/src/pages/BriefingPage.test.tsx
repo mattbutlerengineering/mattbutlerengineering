@@ -644,6 +644,18 @@ describe("BriefingPage", () => {
       );
     });
 
+    it.each([
+      ["one seating", ["19:00", "19:00"], "Busiest at 7:00 PM"],
+      ["a tie, the earlier time", ["20:00", "18:00"], "Busiest at 6:00 PM"],
+    ])("names the busiest time for %s", (_case, times, expected) => {
+      mockBriefing({
+        data: times.map((time, i) => makeEntry({ id: `t${i}`, startTime: atLocal(time) })),
+      });
+      renderPage();
+
+      expect(screen.getByTestId("briefing-summary")).toHaveTextContent(expected);
+    });
+
     it("says nothing about arrivals on a day that has passed", () => {
       mockBriefing({ data: book() });
       renderPage("/briefing?date=2026-09-03");

@@ -252,12 +252,11 @@ function BriefingCard({ entry }: { entry: BriefingEntry }) {
 /* ── Line-up summary ─────────────────────────────── */
 
 /** The arrival time with the most covers, the earlier one on a tie. */
-function busiestArrival(entries: readonly BriefingEntry[]): string | null {
+function busiestArrival(entries: readonly BriefingEntry[]): string {
   const covers = new Map<string, number>();
   for (const { startTime, partySize } of entries) {
     covers.set(startTime, (covers.get(startTime) ?? 0) + partySize);
   }
-  if (covers.size < 2) return null;
   return [...covers].sort(([a, m], [b, n]) => n - m || Date.parse(a) - Date.parse(b))[0]![0];
 }
 
@@ -265,13 +264,14 @@ function busiestArrival(entries: readonly BriefingEntry[]): string | null {
 function BriefingSummary({ entries }: { entries: readonly BriefingEntry[] }) {
   const { t } = useTranslation();
   const fmt = useVenueFormat();
-  const busiest = busiestArrival(entries);
   const occasions = entries.filter((entry) => occasionText(t, entry.occasion)).length;
   const requests = entries.filter((entry) => specialRequestsText(entry.notes) !== null).length;
   const parts = [
     t("briefing.summary.bookings", { count: entries.length }),
     t("briefing.covers", { count: entries.reduce((sum, entry) => sum + entry.partySize, 0) }),
-    busiest && t("briefing.summary.busiest", { time: fmt.formatTime(busiest) }),
+    // One booking is its own busiest time, and its card says when.
+    entries.length > 1 &&
+      t("briefing.summary.busiest", { time: fmt.formatTime(busiestArrival(entries)) }),
     occasions > 0 && t("briefing.summary.occasions", { count: occasions }),
     requests > 0 && t("briefing.summary.requests", { count: requests }),
   ];
