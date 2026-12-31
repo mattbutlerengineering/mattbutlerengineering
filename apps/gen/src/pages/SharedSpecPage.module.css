@@ -22,7 +22,7 @@
 
 .logoText {
   font-family: var(--rialto-font-display);
-  font-weight: 500;
+  font-weight: var(--rialto-weight-medium);
   letter-spacing: var(--rialto-tracking-tight);
 }
 
@@ -146,7 +146,7 @@
 
 .previewCard {
   position: relative;
-  z-index: 1;
+  z-index: var(--rialto-z-local);
   padding: var(--rialto-space-lg);
   inline-size: 100%;
 }
@@ -160,7 +160,7 @@
 .footerLink {
   color: var(--rialto-accent);
   text-decoration: none;
-  transition: opacity 0.15s var(--rialto-ease-precision);
+  transition: opacity var(--rialto-duration-standard) var(--rialto-ease-precision);
 }
 
 .footerLink:hover {
@@ -168,7 +168,7 @@
 }
 
 /* ── Responsive ── */
-@media (max-width: 640px) {
+@media (max-width: 639px) {
   .container {
     padding: var(--rialto-space-md) var(--rialto-space-sm);
   }
