@@ -6,6 +6,15 @@
   margin-block-end: var(--rialto-space-md);
 }
 
+/* As PageBody (ADR-086 rule 3). */
+.header[data-width="reading"] {
+  max-inline-size: 48rem;
+}
+
+.header[data-width="form"] {
+  max-inline-size: 40rem;
+}
+
 /* Chip beside the title; the row is a plain block when the page names no resource. */
 .titleRow {
   display: flex;
@@ -42,6 +51,15 @@
   flex: 0 0 auto;
   /* Actions wider than the row wrap instead of running past it (#14876). */
   max-inline-size: 100%;
+}
+
+/* Several actions passed as siblings. A page that wraps its own actions has one child and keeps
+   its own layout (ADR-086 rule 5). */
+.aside:has(> :nth-child(2)) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--rialto-space-sm);
 }
 
 /* Matches the mobile breakpoint in DashboardLayout.module.css */

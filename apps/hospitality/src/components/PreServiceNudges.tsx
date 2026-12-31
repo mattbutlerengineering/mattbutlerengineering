@@ -61,7 +61,7 @@ export function PreServiceNudges({ venueId }: { readonly venueId: string }) {
   const { serviceKey, nudges, suppressedSignals } = data;
 
   return (
-    <section className={styles.strip} aria-labelledby="pre-service-nudges-title">
+    <section aria-labelledby="pre-service-nudges-title">
       <Card>
         <div className={styles.inner}>
           <Text id="pre-service-nudges-title" variant="label" color="primary">

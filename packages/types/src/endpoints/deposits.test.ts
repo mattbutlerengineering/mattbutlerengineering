@@ -41,6 +41,10 @@ function _typeLevelAssertions(): void {
   }>();
   expectTypeOf<EndpointInput<typeof depositEndpoints.capture>>().toEqualTypeOf<{
     params: { id: string };
+    query: { despiteSeating?: "true" | undefined };
+  }>();
+  expectTypeOf<EndpointInput<typeof depositEndpoints.refund>>().toEqualTypeOf<{
+    params: { id: string };
   }>();
 }
 

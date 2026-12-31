@@ -230,7 +230,7 @@ describe("useReservationDisplay", () => {
         { wrapper: createWrapper() }
       );
 
-      expect(result.current.stats.total).toBe(6);
+      expect(result.current.stats.total).toBe(3); // cancelled parties have their own count
       expect(result.current.stats.confirmed).toBe(2);
       expect(result.current.stats.pending).toBe(1);
       expect(result.current.stats.cancelled).toBe(3);

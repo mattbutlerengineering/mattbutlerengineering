@@ -1,4 +1,4 @@
-/* The header's actions with, beneath them, the way back to the Availability map when the page came from it. */
+/* The header's actions. */
 .headerAside {
   display: flex;
   flex-direction: column;
@@ -24,15 +24,4 @@
 /* A phone's 44 px targets, on this page and the dialogs and drawers it renders in place. */
 .page {
   composes: phoneTargets from "../components/availability/phone-targets.module.css";
-}
-
-/* "Availability map" in the page header, shown when the page was opened from the map. */
-.backLink {
-  color: var(--rialto-text-secondary);
-  font-size: var(--rialto-text-sm);
-  text-decoration: underline;
-}
-
-.backLink:hover {
-  color: var(--rialto-text-primary);
 }

@@ -1,6 +1,34 @@
 {
-  "generatedAt": "2026-12-27T21:01:22.000Z",
+  "generatedAt": "2026-12-30T11:03:35.000Z",
   "features": [
+    {
+      "slug": "surge-phase-0-15069",
+      "title": "surge-phase-0",
+      "trackingIssue": 15069,
+      "proposalIssue": null,
+      "proposalEvidence": null,
+      "proposedAt": null,
+      "firstMergedAt": "2026-12-30T11:03:35.000Z",
+      "lastMergedAt": "2026-12-30T11:03:35.000Z",
+      "wallClockHours": 9,
+      "liveUrl": null,
+      "children": [
+        {
+          "issue": 15064,
+          "title": "[Feature] surge-phase-0 [1/4]: real-Postgres race test for guest confirms (one table, 50 racers, one winner)",
+          "prs": [
+            {
+              "number": 15229,
+              "title": "feat(reservations): surge phase 0, race tests, guarded writers, replayable confirms and a load baseline",
+              "mergedAt": "2026-12-30T11:03:35.000Z",
+              "mergeCommit": "fe6785b1f0f656e97a13254703d5541d771d0e31",
+              "reviewVerdict": null,
+              "ciGate": "success"
+            }
+          ]
+        }
+      ]
+    },
     {
       "slug": "regulars-club-early-booking-window-14203",
       "title": "Regulars Club early booking window",
@@ -792,6 +820,174 @@
               "title": "docs(eval): benchmark @playwright/cli vs @playwright/mcp for /site-audit (#13708)",
               "mergedAt": "2026-12-25T01:57:56.000Z",
               "mergeCommit": "b3b1c76e453882484955183de8f03fc828d5dd4d",
+              "reviewVerdict": null,
+              "ciGate": "success"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "tracking-reservation-time-upgrades-for-guests-who-accept-a-fallback-time-13115",
+      "title": "Reservation time upgrades for guests who accept a fallback time",
+      "trackingIssue": 13115,
+      "proposalIssue": null,
+      "proposalEvidence": null,
+      "proposedAt": null,
+      "firstMergedAt": "2026-12-22T21:26:31.000Z",
+      "lastMergedAt": "2026-12-24T19:43:00.000Z",
+      "wallClockHours": 47.8,
+      "liveUrl": "/hospitality/booking-widget",
+      "children": [
+        {
+          "issue": 13119,
+          "title": "Reservation time upgrades — Capture preferred times and distinguish missed searches from lost guests",
+          "prs": [
+            {
+              "number": 13156,
+              "title": "feat(reservations,hospitality): capture preferred times and distinguish miss outcomes (#13119)",
+              "mergedAt": "2026-12-22T23:52:37.000Z",
+              "mergeCommit": "f379a8eba8bf7c853df01fadbed7ca69cfcabdb2",
+              "reviewVerdict": "pass",
+              "ciGate": "failure"
+            }
+          ]
+        },
+        {
+          "issue": 13118,
+          "title": "Reservation time upgrades — Store revocable authorization for one reservation time change",
+          "prs": [
+            {
+              "number": 13142,
+              "title": "feat(reservations): store revocable time-upgrade authorization (#13118)",
+              "mergedAt": "2026-12-22T21:57:58.000Z",
+              "mergeCommit": "21b72dd2cfb1b7792fe50820d9912c80d4d0919e",
+              "reviewVerdict": "pass",
+              "ciGate": "success"
+            }
+          ]
+        },
+        {
+          "issue": 13117,
+          "title": "Reservation time upgrades — Define the pilot baseline and measure opportunities without moving guests",
+          "prs": [
+            {
+              "number": 13141,
+              "title": "feat(reservations): define time-upgrade pilot baseline and observation module (#13117)",
+              "mergedAt": "2026-12-22T21:26:31.000Z",
+              "mergeCommit": "7ef86093f928d6ad0457b2bd477b6064d6c6147d",
+              "reviewVerdict": "pass",
+              "ciGate": "success"
+            }
+          ]
+        },
+        {
+          "issue": 13625,
+          "title": "feat(reservations): expose public timeUpgradeEligibility contract and enforce venue timeUpgradeMode gate",
+          "prs": [
+            {
+              "number": 13645,
+              "title": "feat(reservations): expose public timeUpgradeEligibility contract and enforce timeUpgradeMode gate",
+              "mergedAt": "2026-12-24T11:36:56.000Z",
+              "mergeCommit": "52c414cea0ba969383b4909b68b28fee4e64f692",
+              "reviewVerdict": null,
+              "ciGate": "success"
+            }
+          ]
+        },
+        {
+          "issue": 13626,
+          "title": "feat(reservations): standardize future opening requests on SlotAlert with consent, cancel/decline tokens, unified opener, and pilot reporting",
+          "prs": [
+            {
+              "number": 13659,
+              "title": "feat(reservations): standardize future opening requests on SlotAlert",
+              "mergedAt": "2026-12-24T15:31:43.000Z",
+              "mergeCommit": "390eed0ffea67f27d8735dc046b2208d39ea8d61",
+              "reviewVerdict": null,
+              "ciGate": "success"
+            }
+          ]
+        },
+        {
+          "issue": 13120,
+          "title": "Reservation time upgrades — Let guests opt in, review and withdraw from the widget and manage page",
+          "prs": [
+            {
+              "number": 13658,
+              "title": "feat(hospitality): add guest time-upgrade opt-in, review, and withdraw UI",
+              "mergedAt": "2026-12-24T16:18:04.000Z",
+              "mergeCommit": "7461f951fbe7d50ea1e6c12148a67eb336ed5a74",
+              "reviewVerdict": null,
+              "ciGate": "success"
+            }
+          ]
+        },
+        {
+          "issue": 13121,
+          "title": "Reservation time upgrades — Match an opening to one eligible party and move it atomically",
+          "prs": [
+            {
+              "number": 13157,
+              "title": "feat(reservations): match time-upgrade openings and move atomically (#13121)",
+              "mergedAt": "2026-12-22T23:33:41.000Z",
+              "mergeCommit": "099a8c7a5a1ba3f52d9761dc34ef68b1d36ad58d",
+              "reviewVerdict": "pass",
+              "ciGate": "failure"
+            }
+          ]
+        },
+        {
+          "issue": 13122,
+          "title": "Reservation time upgrades — Capture future requests and offer released times to waiting guests",
+          "prs": [
+            {
+              "number": 13663,
+              "title": "feat(hospitality): SlotAlert consent and guest manage/claim/decline/cancel UI (#13122)",
+              "mergedAt": "2026-12-24T19:30:06.000Z",
+              "mergeCommit": "45d50e8b5d658a47f59f9f9a020a88261030f6a3",
+              "reviewVerdict": null,
+              "ciGate": "success"
+            }
+          ]
+        },
+        {
+          "issue": 13123,
+          "title": "Reservation time upgrades — Deliver the new time reliably and surface failed notices to hosts",
+          "prs": [
+            {
+              "number": 13669,
+              "title": "feat(reservations,hospitality): deliver time-upgrade notices reliably and surface failures to host stand (#13123)",
+              "mergedAt": "2026-12-24T18:47:50.000Z",
+              "mergeCommit": "669da5fd15b19831e47274eb9bc0b301ac014491",
+              "reviewVerdict": null,
+              "ciGate": "success"
+            }
+          ]
+        },
+        {
+          "issue": 13124,
+          "title": "Reservation time upgrades — Give hosts a venue pause control and a live view of changed reservations",
+          "prs": [
+            {
+              "number": 13170,
+              "title": "feat(reservations,hospitality): add host pause control, live change view, and pilot report (#13124)",
+              "mergedAt": "2026-12-23T00:10:54.000Z",
+              "mergeCommit": "1581e302c7b273adf8687944ef57324b90ac22b5",
+              "reviewVerdict": "pass",
+              "ciGate": "failure"
+            }
+          ]
+        },
+        {
+          "issue": 13125,
+          "title": "Reservation time upgrades — Verify the end-to-end flow and evaluate the single-party pilot",
+          "prs": [
+            {
+              "number": 13676,
+              "title": "test(reservations): time-upgrade pilot rehearsal suite and operations runbook (#13125)",
+              "mergedAt": "2026-12-24T19:43:00.000Z",
+              "mergeCommit": "25ba1ac861e1a06ffcf6d32311f9982ec0ecccbe",
               "reviewVerdict": null,
               "ciGate": "success"
             }

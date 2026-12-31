@@ -22,6 +22,7 @@ const mocks = vi.hoisted(() => ({
   settingsError: null as Error | null,
   changes: [] as Array<Record<string, unknown>> | undefined,
   changesError: null as Error | null,
+  changesIsLoading: false,
 }));
 
 vi.mock("../../hooks/useSSESync.js", () => ({
@@ -39,7 +40,7 @@ vi.mock("../../hooks/useTimeUpgrades.js", () => ({
   }),
   useVenueTimeUpgradeChanges: () => ({
     data: mocks.changes,
-    isLoading: false,
+    isLoading: mocks.changesIsLoading,
     error: mocks.changesError,
     refetch: mocks.refetchChanges,
   }),
@@ -80,6 +81,7 @@ describe("TimeUpgradeStatusBar (#13124)", () => {
     mocks.settingsError = null;
     mocks.changes = [];
     mocks.changesError = null;
+    mocks.changesIsLoading = false;
     mocks.settings = {
       venueId: "v-1",
       timeUpgradeMode: "ACTIVE",
@@ -156,12 +158,62 @@ describe("TimeUpgradeStatusBar (#13124)", () => {
     expect(screen.getByTestId("time-upgrade-status-bar")).toHaveTextContent("0 moved");
   });
 
+  it("shows while time upgrades are off only if something is left to see", () => {
+    mocks.settings = { ...mocks.settings!, timeUpgradeMode: "DISABLED", activeAuthorizations: 0 };
+    const { unmount } = renderBar();
+    expect(screen.queryByTestId("time-upgrade-status-bar")).toBeNull();
+    unmount();
+
+    mocks.settings = { ...mocks.settings!, failedNotifications: 1 };
+    const failed = renderBar();
+    expect(screen.getByTestId("time-upgrade-status-bar")).toBeInTheDocument();
+    failed.unmount();
+
+    mocks.settings = { ...mocks.settings!, failedNotifications: 0 };
+    mocks.changesError = new Error("down");
+    const unread = renderBar();
+    expect(screen.getByTestId("time-upgrade-status-bar")).toBeInTheDocument();
+    unread.unmount();
+
+    mocks.changesError = null;
+    mocks.changes = [{ authorizationId: "auth-1", status: "CONSUMED", consistent: true }];
+    renderBar();
+    expect(screen.getByTestId("time-upgrade-status-bar")).toHaveTextContent("1 moved");
+  });
+
+  it("stays, with focus on its other button, after a pause leaves nothing to see", async () => {
+    const user = userEvent.setup();
+    mocks.settings = { ...mocks.settings!, activeAuthorizations: 0 };
+    mocks.mutateAsync.mockImplementationOnce(async () => {
+      mocks.settings = { ...mocks.settings!, timeUpgradeMode: "DISABLED" };
+    });
+    renderBar();
+    await user.click(screen.getByTestId("timeline-time-upgrade-pause"));
+
+    await waitFor(() => expect(screen.getByTestId("time-upgrade-changes-trigger")).toHaveFocus());
+    expect(screen.queryByTestId("timeline-time-upgrade-pause")).toBeNull();
+  });
+
   it("opens drawer showing empty state when no changes exist", async () => {
     const user = userEvent.setup();
     renderBar();
 
     await user.click(screen.getByTestId("time-upgrade-changes-trigger"));
     expect(screen.getByText("No time-upgrade changes")).toBeInTheDocument();
+  });
+
+  it("shows a loading state in the drawer instead of going blank while changes refetch (#15428)", async () => {
+    const user = userEvent.setup();
+    mocks.changes = undefined;
+    mocks.changesIsLoading = true;
+    renderBar();
+
+    await user.click(screen.getByTestId("time-upgrade-changes-trigger"));
+
+    const drawer = screen.getByRole("dialog");
+    expect(within(drawer).getByRole("status")).toBeInTheDocument();
+    expect(within(drawer).queryByText("No time-upgrade changes")).not.toBeInTheDocument();
+    expect(within(drawer).queryByTestId("time-upgrade-changes-list")).not.toBeInTheDocument();
   });
 
   it("names each guest, and says why an opt-in ended in words (#15090)", async () => {

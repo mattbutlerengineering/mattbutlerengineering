@@ -121,3 +121,23 @@ describe("FactoryCanvas", () => {
     expect(stopScene).not.toHaveBeenCalled();
   });
 });
+
+describe("FactoryCanvas when the scene cannot run", () => {
+  it.each([
+    ["the browser has no WebGL 2", () => null],
+    [
+      "starting the scene throws",
+      () => {
+        throw new Error("shader compile failed");
+      },
+    ],
+  ])("reports it when %s", async (_case, start) => {
+    vi.mocked(startFactoryScene).mockImplementationOnce(start);
+    const onUnavailable = vi.fn();
+    render(<FactoryCanvas onUnavailable={onUnavailable} />);
+
+    observers[0]!.emit(true);
+
+    await waitFor(() => expect(onUnavailable).toHaveBeenCalledTimes(1));
+  });
+});

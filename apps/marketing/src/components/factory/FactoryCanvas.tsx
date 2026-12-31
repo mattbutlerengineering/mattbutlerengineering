@@ -15,7 +15,7 @@ const PREFETCH_MARGIN = "200px";
  * scene depicts is also present as text in `FactorySection`, so a canvas that
  * never loads costs the reader nothing.
  */
-export function FactoryCanvas() {
+export function FactoryCanvas({ onUnavailable }: { onUnavailable?: () => void }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {
@@ -32,10 +32,17 @@ export function FactoryCanvas() {
         // One scene per mount, whatever the observer reports afterwards.
         started = true;
         approaching.disconnect();
-        void import("./factory-scene.js").then(({ startFactoryScene }) => {
-          if (unmounted) return;
-          stopScene = startFactoryScene(canvas, factorySceneInputs(REPO_STATS));
-        });
+        void import("./factory-scene.js")
+          .then(({ startFactoryScene }) => {
+            if (unmounted) return;
+            const stop = startFactoryScene(canvas, factorySceneInputs(REPO_STATS));
+            if (stop) stopScene = stop;
+            else onUnavailable?.();
+          })
+          // A failed download or start leaves a still diagram, not an empty panel.
+          .catch(() => {
+            if (!unmounted) onUnavailable?.();
+          });
       },
       { rootMargin: PREFETCH_MARGIN }
     );
@@ -46,7 +53,7 @@ export function FactoryCanvas() {
       approaching.disconnect();
       stopScene?.();
     };
-  }, []);
+  }, [onUnavailable]);
 
   return <canvas ref={canvasRef} aria-hidden="true" className={styles.canvas} />;
 }

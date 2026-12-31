@@ -11,6 +11,7 @@ export function PaginationPage() {
   const [pageA, setPageA] = useState(1);
   const [pageB, setPageB] = useState(7);
   const [pageC, setPageC] = useState(50);
+  const [usagePage, setUsagePage] = useState(1);
 
   return (
     <ComponentPageLayout
@@ -81,7 +82,7 @@ export function PaginationPage() {
             }}
           >
             <Text variant="detail" color="tertiary">
-              Showing laps {(pageA - 1) * 10 + 1}–{Math.min(pageA * 10, 147)} of 147
+              Showing laps {(usagePage - 1) * 10 + 1}–{Math.min(usagePage * 10, 147)} of 147
             </Text>
           </div>
           <div
@@ -101,9 +102,9 @@ export function PaginationPage() {
           </div>
           <div style={{ display: "flex", justifyContent: "center" }}>
             <Pagination
-              page={pageA}
+              page={usagePage}
               totalPages={15}
-              onChange={setPageA}
+              onChange={setUsagePage}
               ariaLabel="Usage example pagination"
             />
           </div>

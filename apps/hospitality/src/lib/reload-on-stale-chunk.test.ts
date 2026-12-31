@@ -1,10 +1,20 @@
 // @vitest-environment jsdom
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { installStaleChunkReload, RELOAD_GUARD_KEY } from "./reload-on-stale-chunk.js";
 
 function preloadError(): Event {
   return new Event("vite:preloadError", { cancelable: true });
 }
+
+describe("index.html entry reload (#15321)", () => {
+  it("shares the reload guard key, so the two handlers cannot loop", () => {
+    const html = readFileSync(join(import.meta.dirname, "../../index.html"), "utf-8");
+
+    expect(html).toContain(`"${RELOAD_GUARD_KEY}"`);
+  });
+});
 
 describe("installStaleChunkReload", () => {
   let reload: () => void;
@@ -38,11 +48,25 @@ describe("installStaleChunkReload", () => {
   it("does not reload again inside the guard window, so a genuinely broken deploy cannot loop", () => {
     window.dispatchEvent(preloadError());
     now += 5_000;
+    // The reloaded page installs its own handler.
+    dispose();
+    dispose = installStaleChunkReload({ target: window, storage, reload, now: () => now });
     const second = preloadError();
     window.dispatchEvent(second);
 
     expect(reload).toHaveBeenCalledTimes(1);
     expect(second.defaultPrevented).toBe(false);
+  });
+
+  it("holds back the page's other failures while its reload is on the way (#15439)", () => {
+    // Vite reports a stale route's stylesheet and its script one after the other.
+    window.dispatchEvent(preloadError());
+    now += 1_000;
+    const script = preloadError();
+    window.dispatchEvent(script);
+
+    expect(reload).toHaveBeenCalledTimes(1);
+    expect(script.defaultPrevented).toBe(true);
   });
 
   it("reloads again once the guard window has passed", () => {

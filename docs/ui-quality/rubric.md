@@ -173,7 +173,7 @@ and [ADR-050](../adr/ADR-050-hospitality-styles-use-tokens-for-every-scale.md).
 Judge these three tells on `product-dashboard` routes of `apps/hospitality`
 only; on any other app or category they do not apply. Compare the page with
 the pattern, not with the other captures. Token and breakpoint drift is not
-judged here: `src/style-scales.test.ts` and `src/rialto-token-references.test.ts`
+judged here: `pnpm lint:css` and `src/rialto-token-references.test.ts`
 fail CI on it.
 
 ### consistency/header-action-drift

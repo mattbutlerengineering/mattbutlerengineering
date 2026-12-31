@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useId, useMemo, useRef, useState } from "react";
+import { Suspense, useEffect, useId, useMemo, useRef, useState } from "react";
 import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
 import { Link, Navigate, useLocation } from "react-router";
@@ -6,7 +6,6 @@ import { Heading, Skeleton, SkeletonGroup, Text } from "@mattbutlerengineering/r
 import {
   availabilityPath,
   legacyRedirect,
-  readAvailabilityAddress,
 } from "../components/availability/availability-address.js";
 import { OPENED_FROM_HUB } from "../components/availability/opened-from-hub.js";
 import { DateCheck } from "../components/availability/hub/DateCheck.js";
@@ -22,6 +21,7 @@ import { takeHubReturnRow } from "../components/availability/hub-return-focus.js
 import { shownOnlinePause } from "../components/availability/close-draft.js";
 import { TodayLine } from "../components/availability/TodayLine.js";
 import { ErrorRetryBanner } from "../components/ErrorRetryBanner.js";
+import { PageBody } from "../components/PageBody.js";
 import { PageHeader } from "../components/PageHeader.js";
 import { useAvailabilityHub } from "../hooks/useAvailabilityHub.js";
 import { useAvailabilityScope, type AvailabilityScope } from "../hooks/useAvailabilityScope.js";
@@ -31,12 +31,12 @@ import { useVenueFormat } from "../hooks/useVenueFormat.js";
 import { useVenueReadiness } from "../hooks/useVenueReadiness.js";
 import { serviceClock } from "../utils/current-service-date.js";
 import styles from "../components/availability/hub/Hub.module.css";
+import { lazyPage } from "../utils/lazy-page.js";
 
 // Opened only by Resume, so its reads and the Reopen dialog stay out of the hub's own chunk.
-const ResumePauseDialog = lazy(() =>
-  import("../components/availability/hub/ResumePauseDialog.js").then((m) => ({
-    default: m.ResumePauseDialog,
-  }))
+const ResumePauseDialog = lazyPage(
+  () => import("../components/availability/hub/ResumePauseDialog.js"),
+  "ResumePauseDialog"
 );
 
 /**
@@ -84,7 +84,7 @@ function AvailabilityHub() {
     <HubCloseMenu openClose={scope.openClose} openPause={scope.openPause} paused={paused} />
   );
   return (
-    <div className={styles.page}>
+    <>
       <PageHeader
         title={t("availability.title")}
         description={
@@ -93,15 +93,17 @@ function AvailabilityHub() {
         aside={<div className={styles.headerAside}>{closeMenu}</div>}
         asideBesideTitle
       />
-      {showStrip && <SetupProgressStrip readiness={readiness} />}
-      {venueId ? (
-        <HubBody scope={scope} />
-      ) : (
-        <Text variant="body" color="secondary">
-          {t("availability.noVenue")}
-        </Text>
-      )}
-    </div>
+      <PageBody>
+        {showStrip && <SetupProgressStrip readiness={readiness} />}
+        {venueId ? (
+          <HubBody scope={scope} />
+        ) : (
+          <Text variant="body" color="secondary">
+            {t("availability.noVenue")}
+          </Text>
+        )}
+      </PageBody>
+    </>
   );
 }
 
@@ -110,7 +112,6 @@ function HubBody({ scope }: { readonly scope: AvailabilityScope }) {
   const { t } = useTranslation();
   const { load, loadError, rolePending, isManager, refresh } = scope;
   const hub = useAvailabilityHub(scope);
-  const { from } = readAvailabilityAddress(useLocation());
 
   if (load === "error") {
     return (
@@ -133,8 +134,8 @@ function HubBody({ scope }: { readonly scope: AvailabilityScope }) {
   }
   if (hub.kind === "emptyVenue") {
     return isManager ? (
-      // Regular hours shows the first-setup card; `from=setup` is carried.
-      <Navigate to={availabilityPath({ view: "hours", ...(from && { from }) })} replace />
+      // Regular hours shows the first-setup card.
+      <Navigate to={availabilityPath({ view: "hours" })} replace />
     ) : (
       <Text variant="body" color="secondary">
         {t("availabilityHub.hub.hostEmpty")}

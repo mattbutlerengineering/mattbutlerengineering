@@ -18,6 +18,7 @@ import { DEPOSITS_QUERY_KEY } from "./useDeposits.js";
 import { useApiClient } from "./useApiClient.js";
 import { compareTableNames } from "../utils/table-order.js";
 import { withQuotedFeeNote, type CancellationQuote } from "./useCancellationQuote.js";
+import { dayTotals } from "../utils/reservation-service-groups.js";
 
 /* ── Params ─────────────────────────────────────────── */
 
@@ -67,7 +68,10 @@ export interface UseTimelineDataResult {
     id: string,
     data: UpdateReservationRequest
   ) => Promise<ReservationUpdateResult>;
-  markNoShow: (id: string) => Promise<{ reservation: Reservation; warning?: string }>;
+  markNoShow: (
+    id: string,
+    despiteSeating?: boolean
+  ) => Promise<{ reservation: Reservation; warning?: string }>;
   createWalkIn: (data: WalkInRequest) => Promise<Reservation>;
   updateTableStatus: (tableId: string, status: TableStatus) => Promise<TableStatusChange>;
 }
@@ -122,10 +126,8 @@ export function useTimelineData({ venueId, date }: UseTimelineDataParams): UseTi
   const stats = useMemo<TimelineStats>(() => {
     const confirmed = reservations.filter((r) => r.status === "CONFIRMED").length;
     const pending = reservations.filter((r) => r.status === "PENDING").length;
-    const totalCovers = reservations
-      .filter((r) => r.status !== "CANCELLED" && r.status !== "NO_SHOW")
-      .reduce((sum, r) => sum + r.partySize, 0);
-    return { confirmed, pending, totalCovers, total: reservations.length };
+    const { bookings, covers } = dayTotals(reservations);
+    return { confirmed, pending, totalCovers: covers, total: bookings };
   }, [reservations]);
 
   // Both queries settle before this resolves, so a Retry handler speaks about the whole grid.
@@ -183,8 +185,11 @@ export function useTimelineData({ venueId, date }: UseTimelineDataParams): UseTi
     data: UpdateReservationRequest
   ): Promise<ReservationUpdateResult> => write(() => api.reservations.updateWithWarning(id, data));
 
-  const markNoShow = (id: string): Promise<{ reservation: Reservation; warning?: string }> =>
-    write(() => api.reservations.markNoShow(id));
+  const markNoShow = (
+    id: string,
+    despiteSeating?: boolean
+  ): Promise<{ reservation: Reservation; warning?: string }> =>
+    write(() => api.reservations.markNoShow(id, despiteSeating));
 
   const createWalkIn = (data: WalkInRequest): Promise<Reservation> =>
     write(() => api.reservations.walkIn(data));

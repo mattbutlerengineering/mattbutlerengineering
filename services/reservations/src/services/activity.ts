@@ -693,8 +693,10 @@ async function fetchVenueEvents(
 }
 
 /** The codes a caller can name an entry by (`ActivityQuerySchema.shown`). */
-function searchCodes({ category, kind, detail }: ActivityItem): string[] {
+function searchCodes({ category, kind, detail, actorType, actorName }: ActivityItem): string[] {
   const codes = [`${category}:${kind}`];
+  // A screen names a nameless entry by its actor type ("By Staff").
+  if (!actorName) codes.push(`actor:${actorType}`);
   if (detail?.signal) codes.push(`signal:${detail.signal}`);
   const statusOf = kind === "deposit_transition" ? "deposit" : category;
   if (kind === "status_changed" || kind === "deposit_transition") {

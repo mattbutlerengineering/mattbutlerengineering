@@ -74,12 +74,10 @@ export interface ConfirmHoldInput {
    */
   inTransaction?: (tx: Prisma.TransactionClient, reservationId: string) => Promise<void>;
   /**
-   * Answer a retried confirm with the booking the first one made (#15066), found by venue and
-   * session id, and by the hold's own slot while the hold row can still be read. Only for callers
-   * whose session id identifies one hold, as the public routes' does: once the hold is gone, the
-   * session id is all that ties the booking to it.
+   * Answer a retried confirm with the booking the first one made from this hold (#15066, #15179),
+   * for the session that held it.
    */
-  replayBySession?: boolean;
+  replayEarlierConfirm?: boolean;
 }
 
 /** `replayed` marks an earlier confirm's booking: nothing was written, so nothing is announced. */
@@ -87,6 +85,10 @@ export type ConfirmHoldResult =
   { success: true; reservation: Reservation; replayed?: true } | Refused;
 
 class HoldConsumedError extends Error {}
+
+/** `hold_id` is the only unique column a confirm can repeat. */
+const isUniqueViolation = (err: unknown): boolean =>
+  typeof err === "object" && err !== null && (err as { code?: unknown }).code === "P2002";
 
 const normalizeEmail = (email: string) => email.trim().toLowerCase();
 
@@ -172,28 +174,15 @@ const findHold = (holdId: string) =>
 
 type HoldRow = NonNullable<Awaited<ReturnType<typeof findHold>>>;
 
-/**
- * The booking this session already made at this venue, whatever its status is now. A hold that
- * could still be read narrows it to that hold's slot, so a refused confirm of one slot is never
- * answered with the session's booking of another.
- */
-async function findReplay(
-  { venueId, sessionId }: ConfirmHoldInput,
-  hold: HoldRow | null
-): Promise<ConfirmHoldResult | null> {
+/** The booking an earlier confirm made from this hold, whatever its status is now. */
+async function findReplay({
+  holdId,
+  venueId,
+  sessionId,
+}: ConfirmHoldInput): Promise<ConfirmHoldResult | null> {
   if (!venueId || !sessionId) return null;
-  const slot = hold
-    ? {
-        tableId: hold.tableId,
-        date: hold.date,
-        startTime: hold.startTime,
-        endTime: hold.endTime,
-        partySize: hold.partySize,
-      }
-    : {};
   const booked = await prisma.reservation.findFirst({
-    where: { venueId, originSessionId: sessionId, ...slot },
-    orderBy: { createdAt: "asc" },
+    where: { venueId, holdId, originSessionId: sessionId },
     include: {
       table: true,
       guest: { select: { visitCount: true, communicationPreference: true } },
@@ -209,16 +198,16 @@ async function findReplay(
 export async function confirmHold(input: ConfirmHoldInput): Promise<ConfirmHoldResult> {
   const hold = await findHold(input.holdId);
   const result = hold ? await bookHold(input, hold) : refused({ kind: "hold_not_found" });
-  if (result.success || !input.replayBySession) return result;
+  if (result.success || !input.replayEarlierConfirm) return result;
   if (result.refusal.kind === "hold_session_mismatch") return result;
-  return (await findReplay(input, hold)) ?? result;
+  return (await findReplay(input)) ?? result;
 }
 
 /**
  * Orchestrates hold-to-reservation confirmation.
  *
  * Steps:
- * 1. Hold looked up by ID (by {@link confirmHold}, which keeps it for the replay)
+ * 1. Hold looked up by ID (by {@link confirmHold})
  * 2. If sessionId provided, validate it matches
  * 3. bookSlot: advisory lock -> expiry guard -> conflict re-check -> availability
  *    gate (pacing, closures) -> create reservation -> delete hold
@@ -273,11 +262,11 @@ async function bookHold(input: ConfirmHoldInput, hold: HoldRow): Promise<Confirm
   if (paymentRequired && !authorised && hold.expiresAt >= new Date()) {
     return refused({ kind: "payment_required" });
   }
-  // The deposit is visible to its venue only through the hold row (RLS), so it is voided BEFORE
-  // that row is deleted: after the delete the deposit could no longer be read, let alone cancelled.
-  const voidHoldDeposit = async () => {
-    if (holdDeposit) await input.voidDeposit?.(holdDeposit.id);
-  };
+  // Voiding asks Stripe, so it never happens inside the slot transaction, where other guests wait on
+  // its locks (#15308). The deposit is visible to its venue only through the hold row (RLS): once
+  // that row is deleted it can no longer be read, let alone cancelled.
+  // Not required of this guest and never authorised: cancel it rather than orphan it.
+  if (holdDeposit && !authorised) await input.voidDeposit?.(holdDeposit.id);
 
   // Step 3: Atomic slot write under the advisory lock + transaction.
   const holdTableIds = hold.combination?.members.map((m) => m.tableId);
@@ -317,9 +306,18 @@ async function bookHold(input: ConfirmHoldInput, hold: HoldRow): Promise<Confirm
         return undefined;
       },
       // Every unbookable outcome (expired, conflict, gate refusal) consumes the hold.
-      // The guest may have authorised a deposit for this hold: release it first, then the hold.
       onUnbookable: async (tx) => {
-        await voidHoldDeposit();
+        // A deposit is voided outside this transaction and is reachable only through the hold, so
+        // the hold is ended, which frees the table now. The expiry sweep deletes it once the
+        // deposit is released (#15308).
+        if (holdDeposit) {
+          const now = new Date();
+          await tx.reservationHold.updateMany({
+            where: { id: holdId, expiresAt: { gt: now } },
+            data: { expiresAt: now },
+          });
+          return;
+        }
         try {
           await tx.reservationHold.delete({ where: { id: holdId } });
         } catch (err: unknown) {
@@ -348,6 +346,7 @@ async function bookHold(input: ConfirmHoldInput, hold: HoldRow): Promise<Confirm
             userId: userId ?? null,
             // Ownership proof for the public deposit route (#6304).
             originSessionId: hold.sessionId,
+            holdId,
             memberWindow: hold.memberWindow,
             // The host the guest booked on (#7892); null for non-public confirm
             // paths or an unrecognized origin.
@@ -384,14 +383,14 @@ async function bookHold(input: ConfirmHoldInput, hold: HoldRow): Promise<Confirm
           if (linked.count !== 1) {
             throw new Error(`deposit ${holdDeposit.id} is no longer held and unlinked`);
           }
-        } else {
-          // Not required of this guest and never authorised: cancel it rather than orphan it.
-          await voidHoldDeposit();
         }
 
-        // Delete the hold in the same transaction as the reservation insert.
+        // Delete the hold in the same transaction as the reservation insert. One that a refusal has
+        // ended meanwhile books nothing.
         try {
-          await tx.reservationHold.delete({ where: { id: holdId } });
+          await tx.reservationHold.delete({
+            where: { id: holdId, expiresAt: { gte: new Date() } },
+          });
         } catch (err: unknown) {
           if (isPrismaNotFound(err)) throw new HoldConsumedError();
           throw err;
@@ -403,7 +402,8 @@ async function bookHold(input: ConfirmHoldInput, hold: HoldRow): Promise<Confirm
       },
     });
   } catch (err: unknown) {
-    if (err instanceof HoldConsumedError) {
+    // One hold makes one booking, so a twin's insert fails when the first one got there (#15179).
+    if (err instanceof HoldConsumedError || isUniqueViolation(err)) {
       return refused({ kind: "hold_not_found" });
     }
     throw err;
@@ -411,6 +411,17 @@ async function bookHold(input: ConfirmHoldInput, hold: HoldRow): Promise<Confirm
 
   if (!result.ok) {
     const { conflict } = result;
+    if (holdDeposit && authorised) {
+      try {
+        await input.voidDeposit?.(holdDeposit.id);
+      } catch (err: unknown) {
+        // The expiry sweep tries again before it deletes the hold.
+        serviceLog().warn(
+          { err, holdId, depositId: holdDeposit.id },
+          "could not release the deposit of a refused booking"
+        );
+      }
+    }
     if (conflict.code === "NOT_BOOKABLE") {
       return refused({ kind: "gate_rejected", rejection: conflict.rejection });
     }

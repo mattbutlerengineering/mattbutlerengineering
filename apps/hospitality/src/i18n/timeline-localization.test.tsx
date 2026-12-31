@@ -1,3 +1,4 @@
+import type * as CancellationQuoteModule from "../hooks/useCancellationQuote.js";
 import { describe, it, expect, vi, beforeAll, afterAll } from "vitest";
 import { render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
@@ -159,7 +160,8 @@ vi.mock("../hooks/useTimelineData.js", () => ({
     refetch: vi.fn(),
   }),
 }));
-vi.mock("../hooks/useCancellationQuote.js", () => ({
+vi.mock("../hooks/useCancellationQuote.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof CancellationQuoteModule>()),
   useCancellationQuote: () => ({ quote: null, isLoading: false }),
 }));
 vi.mock("../hooks/useDeposits.js", () => ({
@@ -241,6 +243,7 @@ describe("home and timeline in es-MX", () => {
       name: "Jane Doe",
       communicationPreference: "both",
       avgFrequencyDays: 7,
+      canReceiveWinBack: true,
       daysOverdue: 3,
     } as unknown as LapsingGuest;
     render(<LapsingGuestsWidget guests={[guest]} onSendWinBack={vi.fn()} />);
@@ -456,7 +459,7 @@ describe("home and timeline in es-MX", () => {
         </ToastProvider>
       </QueryClientProvider>
     );
-    expect(screen.getByRole("heading", { name: "Cronograma" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Cronología" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Día anterior" })).toBeInTheDocument();
     expect(screen.getByText("Aún no hay mesas.")).toBeInTheDocument();
     expect(

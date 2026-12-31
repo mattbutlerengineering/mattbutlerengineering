@@ -12,6 +12,7 @@ import {
   Toggle,
 } from "@mattbutlerengineering/rialto";
 import type { CreateTableRequest, FloorMaterial, FloorPlan, WallLayout } from "@mbe/types";
+import { useRecordCrumb } from "../components/availability/record-crumb.js";
 import { AddTableDialog, FloorPlanCanvas } from "../components/floor-plan";
 import { TableDetailsForm } from "../components/floor-plan/TableDetailsForm.js";
 import { WallsPanel } from "../components/floor-plan/WallsPanel.js";
@@ -29,6 +30,7 @@ import {
 } from "../components/floor-plan/floor-plan-geometry.js";
 import { RehearsalFloorPlan } from "../components/rehearsal/RehearsalFloorPlan.js";
 import { ErrorRetryBanner } from "../components/ErrorRetryBanner";
+import { PageBody } from "../components/PageBody.js";
 import { PageHeader } from "../components/PageHeader.js";
 import {
   useFloorPlan,
@@ -76,6 +78,7 @@ function LiveFloorPlanEditorPage() {
   const navigate = useNavigate();
 
   const { data: floorPlan, isLoading, error, refetch } = useFloorPlan(id);
+  useRecordCrumb(blocksPage(error, floorPlan) ? null : (floorPlan?.name ?? null));
   const { statuses: feedStatuses, isStale } = useTableStatuses();
 
   const [selectedTableId, setSelectedTableId] = useState<string | null>(null);
@@ -465,133 +468,136 @@ function LiveFloorPlanEditorPage() {
         />
       )}
 
-      {/* Main content */}
-      <div className={styles.content}>
-        {/* Canvas */}
-        <div className={styles.canvasArea}>
-          <FloorPlanCanvas
-            floorPlan={floorPlan}
-            tables={tables}
-            onTableMove={handleTableMove}
-            onTableSelect={(id) => {
-              setSelectedTableId(id);
-              setTableFormDirty(false);
-            }}
-            selectedTableId={selectedTableId}
-            onDeleteRequest={requestDeleteTable}
-            sections={sectionZones}
-            walls={walls}
-            selectedWallId={selectedWallId}
-            onWallSelect={setSelectedWallId}
-            onWallEndpointMove={handleWallEndpointMove}
-            tableStatuses={tableStatuses}
-            guestSignalBadges={guestSignalBadges}
-            isStale={isStale}
-            ghosts={chatProposal.ghosts}
-          />
-        </div>
-
-        {/* Sidebar - Table details */}
-        <div className={styles.sidebar}>
-          {chatProposal.panel}
-          <div className={styles.sidebarBlock}>
-            <Heading className={styles.sidebarTitle}>{t("floorPlan.editor.detailsTitle")}</Heading>
-            {selectedTable ? (
-              <TableDetailsForm
-                key={selectedTable.id}
-                table={selectedTable}
-                sections={isManager ? sectionRows : undefined}
-                onSave={async (tableId, changes) => {
-                  await updateTableMutation.mutateAsync({ tableId, changes });
-                  setTableFormDirty(false);
-                }}
-                onDelete={requestDeleteTable}
-                onDirtyChange={setTableFormDirty}
-              />
-            ) : (
-              <div className={styles.noSelection}>{t("floorPlan.editor.noSelection")}</div>
-            )}
-          </div>
-
-          <div className={styles.sidebarBlock}>
-            <Text className={styles.detailLabel}>{t("floorPlan.planFloor.label")}</Text>
-            <PlanFloorMaterialPicker
-              value={floorPlan.layoutJson.floorMaterial}
-              disabled={layoutMutation.isPending}
-              onChange={handlePlanFloorChange}
+      <PageBody layout="fill">
+        <div className={styles.content}>
+          {/* Canvas */}
+          <div className={styles.canvasArea}>
+            <FloorPlanCanvas
+              floorPlan={floorPlan}
+              tables={tables}
+              onTableMove={handleTableMove}
+              onTableSelect={(id) => {
+                setSelectedTableId(id);
+                setTableFormDirty(false);
+              }}
+              selectedTableId={selectedTableId}
+              onDeleteRequest={requestDeleteTable}
+              sections={sectionZones}
+              walls={walls}
+              selectedWallId={selectedWallId}
+              onWallSelect={setSelectedWallId}
+              onWallEndpointMove={handleWallEndpointMove}
+              tableStatuses={tableStatuses}
+              guestSignalBadges={guestSignalBadges}
+              isStale={isStale}
+              ghosts={chatProposal.ghosts}
             />
           </div>
 
-          {sectionRows && sectionRows.length > 0 && (
-            <section className={styles.sidebarBlock} aria-labelledby="floor-plan-sections-title">
-              <Heading id="floor-plan-sections-title" className={styles.sidebarTitle}>
-                {t("floorPlan.sections.title")}
+          {/* Sidebar - Table details */}
+          <div className={styles.sidebar}>
+            {chatProposal.panel}
+            <div className={styles.sidebarBlock}>
+              <Heading level={2} size={6}>
+                {t("floorPlan.editor.detailsTitle")}
               </Heading>
-              {/* Safari drops list semantics under `list-style: none` without the explicit role. */}
-              {/* eslint-disable-next-line jsx-a11y/no-redundant-roles */}
-              <ul className={styles.sectionList} role="list">
-                {sectionRows.map((row) => (
-                  <li key={row.id} className={styles.sectionRow} {...identityProps("section")}>
-                    <ChipBeside resource="section">
-                      <Text className={styles.detailLabel}>{row.name}</Text>
-                    </ChipBeside>
-                    <Text className={styles.detailValue}>
-                      {t("floorPlan.sections.tableCount", {
-                        count: tables.filter((table) => table.sectionId === row.id).length,
-                      })}
-                    </Text>
-                    <SectionMaterialPicker
-                      section={row}
-                      disabled={sectionMutation.isPending}
-                      onChange={(material) => handleMaterialChange(row.id, material)}
-                    />
-                    <Toggle
-                      label={t("floorPlan.sections.guestSelectable")}
-                      aria-label={t("floorPlan.sections.guestSelectableFor", { name: row.name })}
-                      checked={row.guestSelectable ?? false}
-                      disabled={sectionMutation.isPending}
-                      onCheckedChange={(checked) =>
-                        void handleGuestSelectableChange(row.id, checked)
-                      }
-                    />
-                  </li>
+              {selectedTable ? (
+                <TableDetailsForm
+                  key={selectedTable.id}
+                  table={selectedTable}
+                  sections={isManager ? sectionRows : undefined}
+                  onSave={async (tableId, changes) => {
+                    await updateTableMutation.mutateAsync({ tableId, changes });
+                    setTableFormDirty(false);
+                  }}
+                  onDelete={requestDeleteTable}
+                  onDirtyChange={setTableFormDirty}
+                />
+              ) : (
+                <div className={styles.noSelection}>{t("floorPlan.editor.noSelection")}</div>
+              )}
+            </div>
+
+            <div className={styles.sidebarBlock}>
+              <Text className={styles.detailLabel}>{t("floorPlan.planFloor.label")}</Text>
+              <PlanFloorMaterialPicker
+                value={floorPlan.layoutJson.floorMaterial}
+                disabled={layoutMutation.isPending}
+                onChange={handlePlanFloorChange}
+              />
+            </div>
+
+            {sectionRows && sectionRows.length > 0 && (
+              <section className={styles.sidebarBlock} aria-labelledby="floor-plan-sections-title">
+                <Heading level={2} size={6} id="floor-plan-sections-title">
+                  {t("floorPlan.sections.title")}
+                </Heading>
+                {/* Safari drops list semantics under `list-style: none` without the explicit role. */}
+                {/* eslint-disable-next-line jsx-a11y/no-redundant-roles */}
+                <ul className={styles.sectionList} role="list">
+                  {sectionRows.map((row) => (
+                    <li key={row.id} className={styles.sectionRow} {...identityProps("section")}>
+                      <ChipBeside resource="section">
+                        <Text className={styles.detailLabel}>{row.name}</Text>
+                      </ChipBeside>
+                      <Text className={styles.detailValue}>
+                        {t("floorPlan.sections.tableCount", {
+                          count: tables.filter((table) => table.sectionId === row.id).length,
+                        })}
+                      </Text>
+                      <SectionMaterialPicker
+                        section={row}
+                        disabled={sectionMutation.isPending}
+                        onChange={(material) => handleMaterialChange(row.id, material)}
+                      />
+                      <Toggle
+                        label={t("floorPlan.sections.guestSelectable")}
+                        aria-label={t("floorPlan.sections.guestSelectableFor", { name: row.name })}
+                        checked={row.guestSelectable ?? false}
+                        disabled={sectionMutation.isPending}
+                        onCheckedChange={(checked) =>
+                          void handleGuestSelectableChange(row.id, checked)
+                        }
+                      />
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
+
+            <WallsPanel
+              walls={walls}
+              selectedId={selectedWallId}
+              onChange={handleWallsChange}
+              onSelect={setSelectedWallId}
+              planWidth={planWidth}
+              planHeight={planHeight}
+            />
+
+            {venueId && <TableCombinationsPanel venueId={venueId} tables={listedTables} />}
+
+            {/* Table list */}
+            <div className={styles.sidebarBlock}>
+              <Heading level={2} size={6}>
+                {t("floorPlan.editor.allTables", { n: tables.length })}
+              </Heading>
+              <div className={styles.tableListStack} data-testid="floor-plan-table-list">
+                {listedTables.map((table) => (
+                  <Button
+                    key={table.id}
+                    onClick={() => setSelectedTableId(table.id)}
+                    className={`${styles.tableListButton} ${
+                      table.id === selectedTableId ? styles.tableListButtonSelected : ""
+                    }`}
+                  >
+                    {table.tableNumber || table.name}
+                  </Button>
                 ))}
-              </ul>
-            </section>
-          )}
-
-          <WallsPanel
-            walls={walls}
-            selectedId={selectedWallId}
-            onChange={handleWallsChange}
-            onSelect={setSelectedWallId}
-            planWidth={planWidth}
-            planHeight={planHeight}
-          />
-
-          {venueId && <TableCombinationsPanel venueId={venueId} tables={listedTables} />}
-
-          {/* Table list */}
-          <div className={styles.sidebarBlock}>
-            <Heading className={styles.sidebarTitle}>
-              {t("floorPlan.editor.allTables", { n: tables.length })}
-            </Heading>
-            <div className={styles.tableListStack} data-testid="floor-plan-table-list">
-              {listedTables.map((table) => (
-                <Button
-                  key={table.id}
-                  onClick={() => setSelectedTableId(table.id)}
-                  className={`${styles.tableListButton} ${
-                    table.id === selectedTableId ? styles.tableListButtonSelected : ""
-                  }`}
-                >
-                  {table.tableNumber || table.name}
-                </Button>
-              ))}
+              </div>
             </div>
           </div>
         </div>
-      </div>
+      </PageBody>
 
       {/* Unsaved changes navigation warning */}
       {blocker.state === "blocked" && (
@@ -633,6 +639,7 @@ function RehearsalFloorPlanPage() {
   const { t } = useTranslation();
   const { id } = useParams<{ id: string }>();
   const { data: floorPlan, isLoading, error, refetch } = useFloorPlan(id);
+  useRecordCrumb(blocksPage(error, floorPlan) ? null : (floorPlan?.name ?? null));
 
   if (isLoading) {
     return (
@@ -664,16 +671,14 @@ function RehearsalFloorPlanPage() {
   }
   return (
     <div className={styles.root}>
-      <div className={styles.header}>
-        <div className={styles.floorPlanTitle}>
-          <PageHeader title={floorPlan.name} />
+      <PageHeader title={floorPlan.name} />
+      <PageBody layout="fill">
+        <div className={styles.content}>
+          <div className={styles.canvasArea}>
+            <RehearsalFloorPlan floorPlan={floorPlan} />
+          </div>
         </div>
-      </div>
-      <div className={styles.content}>
-        <div className={styles.canvasArea}>
-          <RehearsalFloorPlan floorPlan={floorPlan} />
-        </div>
-      </div>
+      </PageBody>
     </div>
   );
 }

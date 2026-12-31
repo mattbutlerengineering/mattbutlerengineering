@@ -57,6 +57,14 @@ function range(start: number, end: number): number[] {
   return result;
 }
 
+/** Keep the displayed page inside 1..totalPages so status never reads past the total. */
+function clampPage(page: number, totalPages: number): number {
+  const lastPage = totalPages >= 1 ? totalPages : 1;
+  if (page < 1) return 1;
+  if (page > lastPage) return lastPage;
+  return page;
+}
+
 /**
  * Build the page items to display.
  * Returns an array of page numbers and "ellipsis" markers.
@@ -143,7 +151,8 @@ function assignRef<T>(ref: ForwardedRef<T>, node: T | null) {
 export const Pagination = forwardRef<HTMLElement, PaginationProps>(
   ({ page, totalPages, onChange, siblingCount = 1, className = "", ariaLabel }, ref) => {
     const { messages } = useRialtoLocale();
-    const pages = buildPages(page, totalPages, siblingCount);
+    const currentPage = clampPage(page, totalPages);
+    const pages = buildPages(currentPage, totalPages, siblingCount);
     const navRef = useRef<HTMLElement | null>(null);
     const pendingArrowRef = useRef<{ direction: ArrowDirection; target: number } | null>(null);
 
@@ -174,7 +183,7 @@ export const Pagination = forwardRef<HTMLElement, PaginationProps>(
         window.removeEventListener("resize", syncOverflow);
         observer?.disconnect();
       };
-    }, [syncOverflow, page, totalPages, siblingCount]);
+    }, [syncOverflow, currentPage, totalPages, siblingCount]);
 
     // Activating an arrow can land on the first/last page and disable that very
     // button, dropping focus to <body>. Hand focus to the current page instead,
@@ -182,11 +191,11 @@ export const Pagination = forwardRef<HTMLElement, PaginationProps>(
     useEffect(() => {
       const pending = pendingArrowRef.current;
       pendingArrowRef.current = null;
-      if (!pending || page !== pending.target) return;
-      const atBound = pending.direction === "prev" ? page <= 1 : page >= totalPages;
+      if (!pending || currentPage !== pending.target) return;
+      const atBound = pending.direction === "prev" ? currentPage <= 1 : currentPage >= totalPages;
       if (!atBound) return;
       navRef.current?.querySelector<HTMLElement>('[aria-current="page"]')?.focus();
-    }, [page, totalPages]);
+    }, [currentPage, totalPages]);
 
     const goTo = (target: number, direction: ArrowDirection | null) => {
       const pending = direction ? { direction, target } : null;
@@ -212,8 +221,8 @@ export const Pagination = forwardRef<HTMLElement, PaginationProps>(
             <motion.button
               type="button"
               className={styles.arrow}
-              onClick={() => goTo(page - 1, "prev")}
-              disabled={page <= 1}
+              onClick={() => goTo(currentPage - 1, "prev")}
+              disabled={currentPage <= 1}
               aria-label={messages.previousPage}
             >
               {ChevronLeft}
@@ -230,10 +239,10 @@ export const Pagination = forwardRef<HTMLElement, PaginationProps>(
               <li key={item} className={styles.listItem}>
                 <motion.button
                   type="button"
-                  className={cn(styles.page, item === page && styles.active)}
+                  className={cn(styles.page, item === currentPage && styles.active)}
                   onClick={() => goTo(item, null)}
                   aria-label={messages.pageNumber(item)}
-                  aria-current={item === page ? "page" : undefined}
+                  aria-current={item === currentPage ? "page" : undefined}
                 >
                   {item}
                 </motion.button>
@@ -246,8 +255,8 @@ export const Pagination = forwardRef<HTMLElement, PaginationProps>(
             <motion.button
               type="button"
               className={styles.arrow}
-              onClick={() => goTo(page + 1, "next")}
-              disabled={page >= totalPages}
+              onClick={() => goTo(currentPage + 1, "next")}
+              disabled={currentPage >= totalPages}
               aria-label={messages.nextPage}
             >
               {ChevronRight}
@@ -256,7 +265,7 @@ export const Pagination = forwardRef<HTMLElement, PaginationProps>(
         </ul>
         {/* Announces the new page to screen readers; the text changes, never mounts late. */}
         <span role="status" aria-live="polite" className={styles.srOnly}>
-          {messages.pageStatus(page, totalPages)}
+          {messages.pageStatus(currentPage, totalPages)}
         </span>
       </nav>
     );

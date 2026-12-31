@@ -160,3 +160,17 @@ for (const viewport of VIEWPORTS) {
     });
   }
 }
+
+test("centers the hero buttons under the hero text on a phone", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 740 });
+  await page.goto("/");
+
+  for (const name of [/read the code/i, "Live metrics"]) {
+    const link = page.getByRole("main").getByRole("link", { name }).first();
+    const offCentre = async () => {
+      const box = await link.boundingBox();
+      return box ? Math.abs(box.x + box.width / 2 - 375 / 2) : Number.POSITIVE_INFINITY;
+    };
+    await expect.poll(offCentre).toBeLessThanOrEqual(CENTER_TOLERANCE_PX);
+  }
+});

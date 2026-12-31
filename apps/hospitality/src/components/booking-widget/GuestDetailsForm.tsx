@@ -355,9 +355,7 @@ export function GuestDetailsForm({
               })
             : t("bookingWidget.details.welcomeBackPlain", { name: recognition.firstName })}
           {recognition.hasPreferences && (
-            <Badge variant="success" size="sm">
-              {t("bookingWidget.details.preferencesOnFile")}
-            </Badge>
+            <Badge variant="success">{t("bookingWidget.details.preferencesOnFile")}</Badge>
           )}
         </Banner>
       )}

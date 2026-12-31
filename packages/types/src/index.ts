@@ -28,6 +28,7 @@ export { TABLE_FEATURES } from "./table.js";
 export type { TableFeature } from "./table.js";
 export type {
   ReservationStatus,
+  EventHoldReleaseReason,
   ReservationSource,
   PublicReservationSource,
   DepositStatus,
@@ -47,6 +48,7 @@ export type {
 } from "./reservation.js";
 export {
   TABLE_VALID_TRANSITIONS,
+  EVENT_HOLD_RELEASE_REASONS,
   RESERVATION_SOURCES,
   PUBLIC_RESERVATION_SOURCES,
 } from "./reservation.js";
@@ -280,6 +282,7 @@ export { toDateString } from "./date.js";
 // Party-fits-table rule (shared by server availability and client seating)
 export type { PartyFitTable } from "./party-fit.js";
 export { partyFitsTable, tableMaxCovers } from "./party-fit.js";
+export { depositIn, takesDepositsIn } from "./deposit-currency.js";
 export { namesAllergen } from "./allergens.js";
 export { phoneSearchForms } from "./phone-search.js";
 export { sameGuestName } from "./guest-name.js";

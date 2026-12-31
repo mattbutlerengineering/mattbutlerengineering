@@ -16,6 +16,6 @@ main:has(.container) {
 }
 
 /* The panel under the header: let it shrink below its content so a long log scrolls inside it. */
-.container > :last-child {
+.container > [data-layout] > :last-child {
   min-block-size: 0;
 }

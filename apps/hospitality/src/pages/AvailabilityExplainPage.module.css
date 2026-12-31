@@ -1,10 +1,4 @@
 /* Explain this day: the header, the date and party controls, then the rules and every time. */
-.page {
-  display: flex;
-  flex-direction: column;
-  gap: var(--rialto-space-md);
-}
-
 /* Side by side where there is room, stacked on a phone. */
 .controls {
   display: flex;

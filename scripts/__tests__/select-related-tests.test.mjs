@@ -3,7 +3,7 @@
  * because a test it leaves out is a failure nobody sees.
  */
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -271,7 +271,7 @@ describe("summarizeRun", () => {
 
 describe("listVitestFiles against the installed Vitest", () => {
   it("lists only the tests that import a changed file", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "related-tests-"));
+    const dir = realpathSync(mkdtempSync(join(tmpdir(), "related-tests-")));
     const git = (...args) => {
       const result = spawnSync(
         "git",

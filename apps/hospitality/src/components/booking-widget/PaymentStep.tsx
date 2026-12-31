@@ -3,6 +3,7 @@ import { Elements, PaymentElement, useStripe, useElements } from "@stripe/react-
 // "/pure" does not inject js.stripe.com on import; only loadStripe() does, at the payment step.
 import { loadStripe } from "@stripe/stripe-js/pure";
 import type { Stripe, StripeElementsOptions } from "@stripe/stripe-js";
+import { ApiClientError } from "@mbe/api-client";
 import type { createApiClient } from "@mbe/api-client";
 import { Button, Alert, Text } from "@mattbutlerengineering/rialto";
 import type { EffectiveDepositPolicy } from "./effectiveDepositPolicy";
@@ -65,7 +66,12 @@ export interface PaymentStepProps {
   /** Reused intentType hoisted alongside existingClientSecret (`payment` vs `setup`). */
   existingIntentType?: DepositIntentType | null;
   /** Called once an intent is created for this hold so its secret and type survive unmount. */
-  onIntentCreated?: (holdId: string, clientSecret: string, intentType: DepositIntentType) => void;
+  onIntentCreated?: (
+    holdId: string,
+    clientSecret: string,
+    intentType: DepositIntentType,
+    amountCents: number
+  ) => void;
   /** Returns to guest details so the guest can review/edit details without losing the hold. */
   onBack?: () => void;
   /** Cancels checkout, releasing the hold and returning to the start of the booking flow. */
@@ -74,6 +80,11 @@ export interface PaymentStepProps {
   finalizing?: boolean;
   /** Why confirming after payment failed, shown beside the payment form. */
   finalizeError?: string | null;
+  /**
+   * The hold already has a deposit, perhaps authorised before a reload (#15455). Resolves with the
+   * error when the booking was refused for another reason than the deposit (#15460).
+   */
+  onDepositExists?: () => Promise<unknown>;
 }
 
 interface PaymentFormProps {
@@ -244,6 +255,7 @@ export function PaymentStep({
   onCancel,
   finalizing = false,
   finalizeError = null,
+  onDepositExists,
 }: PaymentStepProps) {
   const [containerEl, setContainerEl] = useState<HTMLDivElement | null>(null);
   const [fetchState, setFetchState] = useState<{
@@ -279,7 +291,9 @@ export function PaymentStep({
   const onIntentCreatedRef = useRef(onIntentCreated);
   const onHoldExtendedRef = useRef(onHoldExtended);
   const guestRef = useRef(guest);
+  const onDepositExistsRef = useRef(onDepositExists);
   useEffect(() => {
+    onDepositExistsRef.current = onDepositExists;
     onIntentCreatedRef.current = onIntentCreated;
     onHoldExtendedRef.current = onHoldExtended;
     guestRef.current = guest;
@@ -320,7 +334,7 @@ export function PaymentStep({
         if (cancelled) return;
         const intentType: DepositIntentType = res.intentType ?? "payment";
         setFetchState({ key: requestKey, intent: { clientSecret: res.clientSecret, intentType } });
-        onIntentCreatedRef.current?.(holdId, res.clientSecret, intentType);
+        onIntentCreatedRef.current?.(holdId, res.clientSecret, intentType, res.amountCents);
         if (res.holdExpiresAt) onHoldExtendedRef.current(res.holdExpiresAt);
       })
       .catch((err: unknown) => {
@@ -329,6 +343,11 @@ export function PaymentStep({
         }
         if (cancelled) return;
         setFetchState({ key: requestKey, failure: { source: "deposit", error: err } });
+        if (!(err instanceof ApiClientError) || err.statusCode !== 409) return;
+        void onDepositExistsRef.current?.().then((refusal) => {
+          if (cancelled || !refusal) return;
+          setFetchState({ key: requestKey, failure: { source: "confirm", error: refusal } });
+        });
       });
 
     return () => {

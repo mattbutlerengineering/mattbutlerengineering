@@ -92,8 +92,8 @@ describe("reservation transitions — verbs", () => {
       status: 409,
       detail: "x",
     } as never);
-    await transitions.noShow(reservation, log);
-    expect(recordNoShow).toHaveBeenCalledWith(reservation, log, deposits, undefined);
+    await transitions.noShow(reservation, log, undefined, true);
+    expect(recordNoShow).toHaveBeenCalledWith(reservation, log, deposits, undefined, true);
   });
 
   it("cancel: a committed cancel sets off its planned effects", async () => {
@@ -250,7 +250,7 @@ describe("reservation transitions — verbs", () => {
     await transitions.createByStaff({} as never, "user-1", actor);
 
     expect(vi.mocked(cancelReservationWithDeposit).mock.calls[0]![3]).toMatchObject({ actor });
-    expect(recordNoShow).toHaveBeenCalledWith(reservation, log, deposits, actor);
+    expect(recordNoShow).toHaveBeenCalledWith(reservation, log, deposits, actor, undefined);
     expect(reservationService.updateWithConflictCheck).toHaveBeenCalledWith(
       "res-1",
       { notes: "x" },

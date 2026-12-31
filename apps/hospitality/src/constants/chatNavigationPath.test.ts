@@ -51,6 +51,13 @@ describe("chatNavigationPath (#12619)", () => {
     ).toBe("/availability/floor-plans");
   });
 
+  it("opens a section of Settings, and Settings itself for a name it does not know (#15391)", () => {
+    const at = (id: string) => chatNavigationPath({ page: "settings", focus: { kind: "tab", id } });
+    expect(at("venue")).toBe("/settings?section=venue");
+    expect(at("billing")).toBe("/settings");
+    expect(chatNavigationPath({ page: "settings" })).toBe("/settings");
+  });
+
   it("returns null for a page the app does not know", () => {
     expect(chatNavigationPath({ page: "billing" })).toBeNull();
   });

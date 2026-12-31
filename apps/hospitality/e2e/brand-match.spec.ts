@@ -24,7 +24,7 @@ test.describe("Brand Match", () => {
     mockedPage,
   }) => {
     const mock = await mockBrandMatch(mockedPage, { colors: [GREEN, MAROON] });
-    await mockedPage.goto("settings");
+    await mockedPage.goto("settings?section=booking");
 
     await mockedPage.getByRole("textbox", { name: "Your website" }).fill("https://bistro.example");
     await mockedPage.getByRole("button", { name: "Find brand colours" }).click();
@@ -49,7 +49,7 @@ test.describe("Brand Match", () => {
     mockedPage,
   }) => {
     const mock = await mockBrandMatch(mockedPage, { colors: null });
-    await mockedPage.goto("settings");
+    await mockedPage.goto("settings?section=booking");
 
     await mockedPage.getByRole("textbox", { name: "Your website" }).fill("https://nope.example");
     await mockedPage.getByRole("button", { name: "Find brand colours" }).click();

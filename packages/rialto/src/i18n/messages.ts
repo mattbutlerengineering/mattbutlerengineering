@@ -237,6 +237,8 @@ export interface RialtoMessages {
   readonly tagLimitReached: (max: number) => string;
   /** Accessible name of an AvatarGroup overflow count. */
   readonly moreCount: (count: number) => string;
+  /** Accessible name of an AvatarGroup when no member names are available. */
+  readonly avatarGroup: string;
   /** Accessible name of one PinInput digit cell (1-based `index`). */
   readonly digitOf: (index: number, length: number) => string;
   /** Chalkboard item sold-out marker. */
@@ -309,8 +311,6 @@ export interface RialtoMessages {
   readonly chatSavingElsewhere: string;
   /** ChatPanel: why Confirm and Retry are disabled during another chat's confirmed write. */
   readonly chatHeldElsewhere: string;
-  /** ChatPanel button that starts handing the conversation to a manager. */
-  readonly handoffAction: string;
   /** ChatPanel toolbar toggle for incognito mode (pauses memory and persistence). */
   readonly chatIncognito: string;
   /** ChatPanel status bar shown while incognito mode is active. */
@@ -319,32 +319,6 @@ export interface RialtoMessages {
   readonly chatMemoryUpdated: string;
   /** ChatPanel action beside the memory pill to open memory settings. */
   readonly chatManageMemory: string;
-  /** ChatPanel handoff card title, asking staff to confirm. */
-  readonly handoffTitle: string;
-  /** ChatPanel handoff card label for why the conversation is handed off. */
-  readonly handoffReason: string;
-  /** ChatPanel handoff card label for recipient selector. */
-  readonly handoffRecipient: string;
-  /** ChatPanel handoff card label for optional shift note. */
-  readonly handoffNote: string;
-  /** ChatPanel handoff card placeholder for optional shift note. */
-  readonly handoffNotePlaceholder: string;
-  /** ChatPanel handoff card label for pending actions list. */
-  readonly handoffPendingActions: string;
-  /** ChatPanel handoff card label for the AI summary. */
-  readonly handoffSummary: string;
-  /** ChatPanel handoff card label for the suggested next step. */
-  readonly handoffNextStep: string;
-  /** ChatPanel handoff card confirm button. */
-  readonly handoffConfirm: string;
-  /** ChatPanel handoff card confirm button while the handoff is sent. */
-  readonly handoffSending: string;
-  /** ChatPanel handoff waiting state; `manager` is who the host named, if anyone. */
-  readonly handoffWaiting: (manager?: string) => string;
-  /** ChatPanel link to the conversation transcript on the handoff card. */
-  readonly handoffTranscript: string;
-  /** ChatPanel error when the handoff was not sent; the composer stays on. */
-  readonly handoffFailed: string;
   /** ChatPanel note under a message that waits for the reply in flight to finish. */
   readonly chatQueued: string;
   /** ChatPanel button that interrupts the current stream and sends the note now. */
@@ -720,6 +694,7 @@ export const enUS: RialtoMessages = {
   tagDuplicate: (label) => `${label} is already added`,
   tagLimitReached: (max) => `Tag limit of ${max} reached`,
   moreCount: (count) => `${count} more`,
+  avatarGroup: "Avatar group",
   digitOf: (index, length) => `Digit ${index} of ${length}`,
   soldOut: "sold out",
   selectAllRows: "Select all rows",
@@ -757,24 +732,10 @@ export const enUS: RialtoMessages = {
     "Saving a change. Start a new chat once it finishes. If it does not, reload and check that it saved.",
   chatSavingElsewhere: "Another chat is saving a change. Send once it finishes.",
   chatHeldElsewhere: "Another chat is saving a change. Wait for it to finish.",
-  handoffAction: "Hand off to manager",
   chatIncognito: "Incognito",
   chatIncognitoNotice: "Incognito is on — memory and chat history are paused.",
   chatMemoryUpdated: "Memory updated",
   chatManageMemory: "Manage",
-  handoffTitle: "Hand off to a manager?",
-  handoffReason: "Reason",
-  handoffRecipient: "Hand off to",
-  handoffNote: "Shift note (optional)",
-  handoffNotePlaceholder: "Add context for your teammate…",
-  handoffPendingActions: "Pending actions",
-  handoffSummary: "Summary",
-  handoffNextStep: "Suggested next step",
-  handoffConfirm: "Hand off",
-  handoffSending: "Handing off",
-  handoffWaiting: (manager) => (manager ? `Waiting for ${manager}` : "Waiting for a manager"),
-  handoffTranscript: "View transcript",
-  handoffFailed: "The handoff did not go through. Nothing was sent. Try again.",
   chatQueued: "Sends when the reply finishes",
   chatSteer: "Steer",
   chatQueue: "Queue",

@@ -1,4 +1,11 @@
-import { forwardRef, useEffect, useRef, useState } from "react";
+import {
+  forwardRef,
+  useEffect,
+  useImperativeHandle,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import { motion } from "framer-motion";
 import { useRialtoLocale } from "../../i18n/RialtoLocaleProvider";
 import { useMotionPreset } from "../../providers/useMotionPreset";
@@ -75,6 +82,22 @@ export const Steps = forwardRef<HTMLDivElement, StepsProps>(
     const motionPreset = useMotionPreset();
     const prevStepRef = useRef(currentStep);
     const [announcement, setAnnouncement] = useState("");
+    const rowRef = useRef<HTMLDivElement>(null);
+    useImperativeHandle(ref, () => rowRef.current as HTMLDivElement, []);
+    const labels = steps.map((step) => step.label).join("\n");
+
+    // On a phone the row can be wider than the screen: bring the current step into it. Not
+    // scrollIntoView, which also scrolls the page.
+    useLayoutEffect(() => {
+      const row = rowRef.current;
+      const step = row?.children[currentStep];
+      if (!row || !step || orientation !== "horizontal") return;
+      if (row.scrollWidth <= row.clientWidth + 1) return;
+      const view = row.getBoundingClientRect();
+      const box = step.getBoundingClientRect();
+      if (box.left < view.left) row.scrollLeft += box.left - view.left;
+      else if (box.right > view.right) row.scrollLeft += box.right - view.right;
+    }, [currentStep, labels, orientation]);
 
     useEffect(() => {
       if (!announce) {
@@ -100,7 +123,7 @@ export const Steps = forwardRef<HTMLDivElement, StepsProps>(
     );
 
     const list = (
-      <div ref={ref} className={containerClass} role="list" aria-label={messages.progressSteps}>
+      <div ref={rowRef} className={containerClass} role="list" aria-label={messages.progressSteps}>
         {steps.map((step, i) => {
           const state =
             i < currentStep

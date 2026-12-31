@@ -6,6 +6,7 @@ import { useBookingRulesUndo } from "../../hooks/useBookingRulesUndo.js";
 import { useUpdateVenue } from "../../hooks/useVenues.js";
 import { useFocusAfter } from "../../hooks/useFocusAfter.js";
 import { describeApiError } from "../../lib/describe-api-error.js";
+import { PageBody } from "../PageBody.js";
 import { PageHeader } from "../PageHeader.js";
 import { FilledField } from "../form-chat/FilledField.js";
 import { FormChatPanel } from "../form-chat/FormChatPanel.js";
@@ -22,9 +23,9 @@ import {
   type BookingRulesForm,
 } from "./booking-rules.js";
 import { useDraftGuard } from "./use-draft-guard.js";
+import { ContactRulesCard } from "./ContactRulesCard.js";
 import { DepositPolicyCard } from "./DepositPolicyCard.js";
 import styles from "./ScheduleFormParts.module.css";
-import pageStyles from "./BookingRulesPage.module.css";
 
 export interface BookingRulesPageProps {
   /** Leaves the page's address. With an unsaved change the leave guard asks first. */
@@ -51,6 +52,7 @@ export function BookingRulesPage({ onClose }: BookingRulesPageProps) {
   const [failure, setFailure] = useState<string | null>(null);
   const [leaving, setLeaving] = useState(false);
   const [depositDirty, setDepositDirty] = useState(false);
+  const [contactDirty, setContactDirty] = useState(false);
   const savingRef = useRef(false);
 
   const [seededVenueId, setSeededVenueId] = useState(selectedVenueId);
@@ -62,13 +64,17 @@ export function BookingRulesPage({ onClose }: BookingRulesPageProps) {
     setFailure(null);
     setLeaving(false);
     setDepositDirty(false);
+    setContactDirty(false);
   }
   const invalid = invalidBookingRules(form);
   const chatAdapter = createBookingRulesChatAdapter({ form, t, setForm });
   const chat = useFormChat(chatAdapter, selectedVenueId);
   const showChat = chat.available && chat.open && selectedVenueId !== null;
+  // The page widens to hold the chat beside the form.
+  const width = showChat ? "full" : "form";
   const rulesDirty = (Object.keys(form) as BookingRulesField[]).some((k) => form[k] !== saved[k]);
-  const dirty = rulesDirty || depositDirty;
+  const cardDirty = depositDirty || contactDirty;
+  const dirty = rulesDirty || cardDirty;
 
   /** Saves the draft and offers Undo; false when nothing was saved, with the reason shown. */
   const save = async (): Promise<boolean> => {
@@ -97,7 +103,7 @@ export function BookingRulesPage({ onClose }: BookingRulesPageProps) {
   const guard = useDraftGuard({
     dirty,
     title: t("availabilitySchedules.discard.title"),
-    onSave: rulesDirty && !depositDirty && invalid.length === 0 ? save : undefined,
+    onSave: rulesDirty && !cardDirty && invalid.length === 0 ? save : undefined,
   });
 
   const saveAndClose = async () => {
@@ -133,16 +139,14 @@ export function BookingRulesPage({ onClose }: BookingRulesPageProps) {
 
   return (
     <>
-      <div
-        className={showChat ? `${pageStyles.page} ${pageStyles.pageWide}` : pageStyles.page}
-        data-testid="booking-rules-page"
-      >
-        <PageHeader
-          title={t("availability.bookingRules.title")}
-          description={t("availability.bookingRules.description")}
-          aside={chat.available ? <FormChatToggle chat={chat} /> : undefined}
-          asideBesideTitle
-        />
+      <PageHeader
+        title={t("availability.bookingRules.title")}
+        description={t("availability.bookingRules.description")}
+        aside={chat.available ? <FormChatToggle chat={chat} /> : undefined}
+        asideBesideTitle
+        width={width}
+      />
+      <PageBody width={width} data-testid="booking-rules-page">
         <div className={showChat ? layoutStyles.twoColumn : undefined}>
           {selectedVenueId !== null && (
             <FormChatPanel
@@ -206,8 +210,9 @@ export function BookingRulesPage({ onClose }: BookingRulesPageProps) {
             {t("availabilitySchedules.save")}
           </Button>
         </div>
+        <ContactRulesCard key={`contact-${selectedVenueId}`} onDirtyChange={setContactDirty} />
         <DepositPolicyCard key={selectedVenueId ?? "none"} onDirtyChange={setDepositDirty} />
-      </div>
+      </PageBody>
       {/* After the page, so its prompt opens above it. */}
       {guard.element}
     </>

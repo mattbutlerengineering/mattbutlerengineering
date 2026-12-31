@@ -1,3 +1,4 @@
+import { settingsPath } from "../components/settings/settings-sections.js";
 import { availabilityPath } from "../components/availability/availability-address.js";
 
 /**
@@ -54,11 +55,17 @@ const closures = to(availabilityPath({ view: "closures" }));
 const guests = to("/guests");
 const waitlist = to("/waitlist");
 const menus = to("/menus");
-const settings = to("/settings");
 
 function regularHours(input: unknown): string {
   const service = field(input, "service");
   return availabilityPath({ view: "hours", ...(service ? { service } : {}) });
+}
+
+/** Guest emails are in Settings; the nearest page for the rest is Booking rules. */
+function venueSettings(input: unknown): string {
+  const named = typeof input === "object" && input !== null ? Object.keys(input) : [];
+  const onlyEmails = named.length > 0 && named.every((key) => key.endsWith("EmailEnabled"));
+  return onlyEmails ? settingsPath("messages") : availabilityPath({ view: "bookingRules" });
 }
 
 const DESTINATIONS: Readonly<Record<string, Destination>> = {
@@ -93,9 +100,7 @@ const DESTINATIONS: Readonly<Record<string, Destination>> = {
   update_guest: guests,
   add_guest_note: guests,
   send_win_back: guests,
-  // No Recovery Desk page exists yet (Durable Lifecycle & Recovery Desk [8/8], #13687);
-  // the guest-facing follow-up lands on Guests in the meantime, like send_win_back.
-  send_recovery_reply: guests,
+  send_recovery_reply: to("/guests?tab=recovery"),
   add_to_waitlist: waitlist,
   notify_waitlist_party: waitlist,
   seat_waitlist_party: waitlist,
@@ -105,8 +110,8 @@ const DESTINATIONS: Readonly<Record<string, Destination>> = {
   create_menu: menus,
   reorder_menu_sections: menus,
   reorder_menu_items: menus,
-  update_venue_settings: settings,
-  update_venue_profile: settings,
+  update_venue_settings: venueSettings,
+  update_venue_profile: to(settingsPath("venue")),
 };
 
 export function chatActionDestination(toolName: string, toolInput: unknown): string | null {

@@ -118,7 +118,7 @@ test.describe("Reservation time upgrades — tablet host & operator controls (#1
     };
     await mockTimeUpgrades(mockedPage, state);
 
-    await mockedPage.goto("settings");
+    await mockedPage.goto("settings?section=booking");
 
     const badge = mockedPage.getByTestId("time-upgrade-mode-badge");
     await expect(badge).toBeVisible();

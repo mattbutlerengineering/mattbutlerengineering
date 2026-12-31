@@ -363,7 +363,10 @@ export const generatedSchemas = {
     endIcon: z.string().optional(),
     showOptional: z.boolean().optional(),
   }),
-  InputGroup: z.object({}),
+  InputGroup: z.object({
+    "aria-label": z.string().optional(),
+    "aria-labelledby": z.string().optional(),
+  }),
   Kbd: z.object({
     children: z.string().max(12),
   }),

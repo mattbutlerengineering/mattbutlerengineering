@@ -50,6 +50,8 @@ export interface ProposalAcceptProps {
   onSettled: () => void;
   /** The proposal was declined, expired or already settled externally: reload without deposit polling. */
   onDeclined?: () => void;
+  /** The formatted deposit charged on accept; null when the venue takes none. Named on the button. */
+  dueToday?: string | null;
 }
 
 /** Accept & pay (or decline / request changes) for a Big Table proposal (#11814, #12878). */
@@ -58,6 +60,7 @@ export function ProposalAccept({
   onDecline,
   onSettled,
   onDeclined,
+  dueToday = null,
 }: ProposalAcceptProps) {
   const { t } = useTranslation();
   const [busy, setBusy] = useState(false);
@@ -178,7 +181,11 @@ export function ProposalAccept({
       ) : (
         <div className={styles.actionRow}>
           <Button variant="primary" onClick={() => void accept()} disabled={busy}>
-            {busy ? t("proposalPage.accepting") : t("proposalPage.accept")}
+            {busy
+              ? t("proposalPage.accepting")
+              : dueToday
+                ? t("proposalPage.acceptAndPay", { amount: dueToday })
+                : t("proposalPage.acceptNoDeposit")}
           </Button>
           {onDecline ? (
             <Button variant="secondary" onClick={() => setDeclining(true)} disabled={busy}>
@@ -235,8 +242,14 @@ function PaymentForm({ due, onPaid }: { due: PaymentDue; onPaid: () => void }) {
         elements,
         redirect: "if_required",
       });
-      if (result.error) setError(failureOf(result.error, t, "accept"));
-      else onPaid();
+      if (result.error) {
+        // Stripe words its own refusals for the guest; its error is not an API error (#15474).
+        setError({
+          detail: result.error.message || t("bookingWidget.payment.failed"),
+          retryable: true,
+          action: "accept",
+        });
+      } else onPaid();
     } catch (err) {
       setError(failureOf(err, t, "accept"));
     } finally {

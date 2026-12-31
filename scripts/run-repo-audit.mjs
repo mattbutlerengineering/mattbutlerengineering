@@ -205,6 +205,7 @@ export const REPO_AUDIT_CHECKS = [
     command: "node",
     args: ["scripts/check-phantom-tokens.mjs"],
   },
+  { name: "check-stylelint", command: "node", args: ["scripts/check-stylelint.mjs"] },
   {
     name: "check-rialto-changeset",
     command: "node",
@@ -263,6 +264,11 @@ export const REPO_AUDIT_CHECKS = [
     args: ["scripts/check-route-tools-test-coverage.mjs"],
   },
   {
+    name: "check-reservations-service-helper-test-coverage",
+    command: "node",
+    args: ["scripts/check-reservations-service-helper-test-coverage.mjs"],
+  },
+  {
     name: "check-date-validation-coverage",
     command: "node",
     args: ["scripts/check-date-validation-coverage.mjs"],
@@ -315,6 +321,11 @@ export const REPO_AUDIT_CHECKS = [
   },
   { name: "check-adr-index", command: "node", args: ["scripts/check-adr-index.mjs"] },
   { name: "check-kb", command: "node", args: ["scripts/check-kb.mjs"] },
+  {
+    name: "check-next-steps-package-refs",
+    command: "node",
+    args: ["scripts/check-next-steps-package-refs.mjs"],
+  },
   {
     name: "check-visual-regression",
     command: "node",

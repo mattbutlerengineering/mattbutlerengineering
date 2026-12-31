@@ -16,10 +16,10 @@ test.describe("CF-6: Reservations page with filtering", () => {
       mockedPage.getByRole("heading", { name: "Reservations", exact: true })
     ).toBeVisible();
 
-    // KPI groups, named by label (rialto Stat); the fixture holds 4 reservations, one cancelled.
+    // KPI groups, named by label (rialto Stat); the fixture holds 3 live reservations and a cancelled one.
     // AnimatedNumber exposes one accessible text node plus an aria-hidden visual twin.
     await expect(mockedPage.getByRole("group", { name: "Reservations", exact: true })).toHaveText(
-      /^Reservations\s*44?$/
+      /^Reservations\s*33?$/
     );
     await expect(mockedPage.getByRole("group", { name: "Covers", exact: true })).toHaveText(
       /^Covers\s*\d+$/
@@ -146,7 +146,7 @@ test.describe("CF-6: Reservations page with filtering", () => {
     await expect(mockedPage.getByRole("row").filter({ hasText: "Alice Johnson" })).toBeVisible();
     await expect(alert).toHaveCount(0);
     await expect(mockedPage.getByRole("group", { name: "Reservations", exact: true })).toHaveText(
-      /^Reservations\s*44?$/
+      /^Reservations\s*33?$/
     );
     await expect(mockedPage.getByRole("group", { name: /unavailable/ })).toHaveCount(0);
     await expect(
@@ -204,7 +204,10 @@ test.describe("Reservations on a phone (375px)", () => {
       fullPage: true,
     });
 
-    await view.click();
+    // Tapping the card's corner, far from the button, opens it too (#15393). Held as long as a
+    // finger press, so the button's press animation runs before the release.
+    const card = await alice.boundingBox();
+    await mockedPage.mouse.click(card!.x + 12, card!.y + 12, { delay: 200 });
     await expect(mockedPage).toHaveURL(/\/hospitality\/timeline\?(?:[^#]*&)?selected=/);
   });
 });

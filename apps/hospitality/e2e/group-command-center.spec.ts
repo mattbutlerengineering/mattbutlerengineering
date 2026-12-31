@@ -30,7 +30,7 @@ function groupVenue() {
     completedCovers: 12,
     activeWaitlistCount: 3,
     maxEstimatedWaitMinutes: 25,
-    openDepositExposureCents: 24000,
+    openDepositExposureCents: 1_248_000,
     openDepositCount: 4,
     lostDemandMissesToday: 2,
   };
@@ -52,7 +52,7 @@ async function mockGroupTonight(page: Page): Promise<void> {
             completedCovers: 12,
             activeWaitlistCount: 3,
             maxEstimatedWaitMinutes: 25,
-            openDepositExposureCents: 24000,
+            openDepositExposureCents: 1_248_000,
             openDepositCount: 4,
             lostDemandMissesToday: 2,
           },
@@ -85,6 +85,19 @@ for (const viewport of VIEWPORTS) {
         "E2E Test Bistro"
       );
       await expectNoHorizontalOverflow(directEntryPage);
+
+      // A long total stays inside its tile.
+      const total = directEntryPage.getByText("$12,480.00", { exact: true }).first();
+      await expect(total).toBeVisible();
+      expect(
+        await total.evaluate((el) => {
+          const text = document.createRange();
+          text.selectNodeContents(el);
+          return (
+            text.getBoundingClientRect().right <= el.parentElement!.getBoundingClientRect().right
+          );
+        })
+      ).toBe(true);
     });
 
     test("drilling into a venue opens its host stand", async ({ directEntryPage }) => {

@@ -417,6 +417,10 @@ model Reservation {
   /// reservation. Proof of ownership for the public deposit route (#6304).
   /// Null for reservations created outside the widget.
   originSessionId    String?            @map("origin_session_id")
+  /// The hold this booking was made from (#15179). The hold row is deleted when it is confirmed, so
+  /// this is no foreign key: it lets a retried confirm find the booking its first try made.
+  /// Null for a booking made without a hold, and for those made before this column existed.
+  holdId             String?            @unique @map("hold_id")
   /// The host the guest booked on (e.g. "eat-sheet.com", "mattbutlerengineering.com"),
   /// captured from the public booking request's Origin header when the reservation is
   /// created (#7892). NULL for reservations created outside the public booking page

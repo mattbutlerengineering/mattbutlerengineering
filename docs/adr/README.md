@@ -91,6 +91,11 @@ This directory contains Architecture Decision Records (ADRs) documenting signifi
 | [ADR-083](ADR-083-merge-workflows-consolidated-into-one-enqueuer.md)                     | Merge Workflows Consolidated into One Enqueuer                                                   | active                                          | 2026-12-25 |
 | [ADR-084](ADR-084-apps-load-as-federation-remotes-in-one-shell.md)                       | Apps Load as Module Federation Remotes in One Shell                                              | active                                          | 2026-12-29 |
 | [ADR-085](ADR-085-commit-a-test-only-for-a-reason.md)                                    | Commit a Test Only for a Reason                                                                  | active                                          | 2026-12-29 |
+| [ADR-086](ADR-086-dashboard-pages-share-one-rhythm-and-three-widths.md)                  | Dashboard Pages Share One Rhythm and Three Widths                                                | active                                          | 2026-12-30 |
+| [ADR-087](ADR-087-subheadings-are-smaller-than-the-page-title.md)                        | Subheadings Are Smaller Than the Page Title                                                      | active                                          | 2026-12-30 |
+| [ADR-088](ADR-088-a-destination-has-one-name.md)                                         | A Destination Has One Name                                                                       | active                                          | 2026-12-30 |
+| [ADR-089](ADR-089-each-figure-and-action-has-one-home.md)                                | Each Figure and Action Has One Home                                                              | active                                          | 2026-12-30 |
+| [ADR-090](ADR-090-stylesheets-are-linted-with-stylelint.md)                              | Stylesheets Are Linted With Stylelint                                                            | active                                          | 2026-12-31 |
 
 ## Format
 

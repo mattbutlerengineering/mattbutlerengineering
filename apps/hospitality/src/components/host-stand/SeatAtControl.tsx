@@ -1,21 +1,32 @@
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { Select } from "@mattbutlerengineering/rialto";
-import type { Table, WaitlistEntry } from "@mbe/types";
-import { tablesThatFit } from "../../utils/seating.js";
+import type { Table, TableCombination, WaitlistEntry } from "@mbe/types";
+import { placesThatFit, type SeatingPlace } from "../../utils/seating.js";
 
 export interface SeatAtControlProps {
   entry: WaitlistEntry;
-  /** The active plan's tables; only those that fit the party are offered. */
+  /** The active plan's tables; only those that fit the party, alone or joined, are offered. */
   tables: readonly Table[];
-  /** A table was chosen: the page opens the same SeatDialog a drop does. */
-  onChoose: (entry: WaitlistEntry, table: Table) => void;
+  combinations?: readonly TableCombination[];
+  /** A table or join was chosen: the page opens the same SeatDialog a drop does. */
+  onChoose: (entry: WaitlistEntry, place: SeatingPlace) => void;
 }
 
+const NO_COMBINATIONS: readonly TableCombination[] = [];
+
 /** The "Seat at..." menu on a waiting row: the keyboard, switch and touch way to seat a party. */
-export function SeatAtControl({ entry, tables, onChoose }: SeatAtControlProps) {
+export function SeatAtControl({
+  entry,
+  tables,
+  combinations = NO_COMBINATIONS,
+  onChoose,
+}: SeatAtControlProps) {
   const { t } = useTranslation();
-  const fits = useMemo(() => tablesThatFit(tables, entry.partySize), [tables, entry.partySize]);
+  const fits = useMemo(
+    () => placesThatFit(tables, combinations, entry.partySize),
+    [tables, combinations, entry.partySize]
+  );
   const label = t("hostStand.seatAt.label", { name: entry.guestName });
 
   if (fits.length === 0) {
@@ -29,15 +40,15 @@ export function SeatAtControl({ entry, tables, onChoose }: SeatAtControlProps) {
       placeholder={t("hostStand.seatAt.placeholder")}
       // Uncontrolled on purpose: the choice opens a dialog, and the control returns to "Seat at…".
       value=""
-      options={fits.map((table) => ({
-        value: table.id,
+      options={fits.map((place) => ({
+        value: place.id,
         label: t("hostStand.seatAt.option", {
-          name: table.tableNumber || table.name,
-          capacity: table.capacity,
+          name: place.tableNumber || place.name,
+          capacity: place.seats,
         }),
       }))}
-      onChange={(tableId) => {
-        const chosen = fits.find((table) => table.id === tableId);
+      onChange={(placeId) => {
+        const chosen = fits.find((place) => place.id === placeId);
         if (chosen) onChoose(entry, chosen);
       }}
     />

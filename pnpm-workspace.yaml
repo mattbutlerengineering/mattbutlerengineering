@@ -112,7 +112,7 @@ overrides:
   "ioredis@<7": "^6.2.0"
   "form-data@<4.0.6": "^4.0.6"
   "axios@<1.22.0": ">=1.22.0 <2"
-  "js-yaml@<4.3.2": "^4.3.2"
+  "js-yaml@<4.3.3": "^4.3.3"
   "read-yaml-file>js-yaml": "3.15.1"
   "@fastify/static@<10.1.2": ">=10.1.2 <11"
   "body-parser@<1.20.9": "^1.20.9"
@@ -128,6 +128,7 @@ overrides:
   "@modelcontextprotocol/sdk@<1.31.0": "^1.31.0"
   "http-cache-semantics@<=4.2.0": "^4.3.0"
   "launch-editor@<2.14.2": "^2.14.2"
+  "ws@>=8.0.0 <8.23.2": "^8.23.2"
 
 patchedDependencies:
   "@stryker-mutator/vitest-runner@10.1.1": "patches/@stryker-mutator__vitest-runner@10.1.1.patch"

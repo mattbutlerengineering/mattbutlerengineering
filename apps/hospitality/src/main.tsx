@@ -1,6 +1,6 @@
 import "@mattbutlerengineering/rialto/styles";
 import "./index.css";
-import { StrictMode, Suspense, lazy, type ReactNode } from "react";
+import { StrictMode, Suspense, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { createBrowserRouter as buildRouter, Navigate, RouterProvider } from "react-router";
 import { RialtoProvider, ErrorBoundary } from "@mattbutlerengineering/rialto";
@@ -25,6 +25,7 @@ import { SetupRedirect } from "./components/availability/SetupRedirect.js";
 import { NOT_FOUND_ROUTE_HANDLE } from "./hooks/useIsNotFoundRoute.js";
 import { identitySheetRoutes } from "./resource-identity/identity-sheet-route.js";
 import { installStaleChunkReload } from "./lib/reload-on-stale-chunk.js";
+import { lazyPage } from "./utils/lazy-page.js";
 
 // Before anything lazy loads: a tab opened before a deploy must recover from dead chunk hashes.
 installStaleChunkReload();
@@ -39,182 +40,118 @@ initSentry({
 // The manager guard reads the venue context and team hooks, which the public
 // landing must not download (#9976). It only renders under the signed-in
 // layout, whose <Suspense> covers the load.
-const RequireManager = lazy(() =>
-  import("./components/RequireManager.js").then((m) => ({ default: m.RequireManager }))
+const RequireManager = lazyPage(() => import("./components/RequireManager.js"), "RequireManager");
+const DashboardLayout = lazyPage(
+  () => import("./components/DashboardLayout.js"),
+  "DashboardLayout"
 );
-const DashboardLayout = lazy(() =>
-  import("./components/DashboardLayout.js").then((m) => ({
-    default: m.DashboardLayout,
-  }))
+const OnboardingLayout = lazyPage(
+  () => import("./layouts/OnboardingLayout.js"),
+  "OnboardingLayout"
 );
-const OnboardingLayout = lazy(() =>
-  import("./layouts/OnboardingLayout.js").then((m) => ({
-    default: m.OnboardingLayout,
-  }))
+const TimelinePage = lazyPage(() => import("./pages/TimelinePage.js"), "TimelinePage");
+const HomePage = lazyPage(() => import("./pages/HomePage.js"), "HomePage");
+const GroupCommandCenterPage = lazyPage(
+  () => import("./pages/GroupCommandCenterPage.js"),
+  "GroupCommandCenterPage"
 );
-const TimelinePage = lazy(() =>
-  import("./pages/TimelinePage.js").then((m) => ({ default: m.TimelinePage }))
+const ActivityPage = lazyPage(() => import("./pages/ActivityPage.js"), "ActivityPage");
+const ReservationsPage = lazyPage(() => import("./pages/ReservationsPage.js"), "ReservationsPage");
+const GuestsPage = lazyPage(() => import("./pages/GuestsPage.js"), "GuestsPage");
+const HostStandPage = lazyPage(() => import("./pages/HostStandPage.js"), "HostStandPage");
+const WaitlistPage = lazyPage(() => import("./pages/WaitlistPage.js"), "WaitlistPage");
+const EventsPage = lazyPage(() => import("./pages/EventsPage.js"), "EventsPage");
+const EventRequestDetailPage = lazyPage(
+  () => import("./pages/EventRequestDetailPage.js"),
+  "EventRequestDetailPage"
 );
-const HomePage = lazy(() => import("./pages/HomePage.js").then((m) => ({ default: m.HomePage })));
-const GroupCommandCenterPage = lazy(() =>
-  import("./pages/GroupCommandCenterPage.js").then((m) => ({
-    default: m.GroupCommandCenterPage,
-  }))
+const FloorPlansPage = lazyPage(() => import("./pages/FloorPlansPage.js"), "FloorPlansPage");
+const MenusPage = lazyPage(() => import("./pages/MenusPage.js"), "MenusPage");
+const FloorPlanEditorPage = lazyPage(
+  () => import("./pages/FloorPlanEditorPage.js"),
+  "FloorPlanEditorPage"
 );
-const ActivityPage = lazy(() =>
-  import("./pages/ActivityPage.js").then((m) => ({
-    default: m.ActivityPage,
-  }))
+const BookingWidgetDemoPage = lazyPage(
+  () => import("./pages/BookingWidgetDemoPage.js"),
+  "BookingWidgetDemoPage"
 );
-const ReservationsPage = lazy(() =>
-  import("./pages/ReservationsPage.js").then((m) => ({
-    default: m.ReservationsPage,
-  }))
+const AvailabilityLayout = lazyPage(
+  () => import("./pages/AvailabilityLayout.js"),
+  "AvailabilityLayout"
 );
-const GuestsPage = lazy(() =>
-  import("./pages/GuestsPage.js").then((m) => ({ default: m.GuestsPage }))
+const AvailabilityHubPage = lazyPage(
+  () => import("./pages/AvailabilityHubPage.js"),
+  "AvailabilityHubPage"
 );
-const HostStandPage = lazy(() =>
-  import("./pages/HostStandPage.js").then((m) => ({ default: m.HostStandPage }))
+const BookingRulesRoute = lazyPage(
+  () => import("./components/availability/BookingRulesRoute.js"),
+  "BookingRulesRoute"
 );
-const WaitlistPage = lazy(() =>
-  import("./pages/WaitlistPage.js").then((m) => ({ default: m.WaitlistPage }))
+const AvailabilityHistoryRoute = lazyPage(
+  () => import("./components/availability/AvailabilityHistoryRoute.js"),
+  "AvailabilityHistoryRoute"
 );
-const EventsPage = lazy(() =>
-  import("./pages/EventsPage.js").then((m) => ({ default: m.EventsPage }))
+const AvailabilitySchedulesPage = lazyPage(
+  () => import("./pages/AvailabilitySchedulesPage.js"),
+  "AvailabilitySchedulesPage"
 );
-const EventRequestDetailPage = lazy(() =>
-  import("./pages/EventRequestDetailPage.js").then((m) => ({ default: m.EventRequestDetailPage }))
+const AvailabilityExceptionsPage = lazyPage(
+  () => import("./pages/AvailabilityExceptionsPage.js"),
+  "AvailabilityExceptionsPage"
 );
-const FloorPlansPage = lazy(() =>
-  import("./pages/FloorPlansPage.js").then((m) => ({
-    default: m.FloorPlansPage,
-  }))
+const AvailabilityBlocksPage = lazyPage(
+  () => import("./pages/AvailabilityBlocksPage.js"),
+  "AvailabilityBlocksPage"
 );
-const MenusPage = lazy(() =>
-  import("./pages/MenusPage.js").then((m) => ({ default: m.MenusPage }))
+const AvailabilityPage = lazyPage(() => import("./pages/AvailabilityPage.js"), "AvailabilityPage");
+const AvailabilityExplainPage = lazyPage(
+  () => import("./pages/AvailabilityExplainPage.js"),
+  "AvailabilityExplainPage"
 );
-const FloorPlanEditorPage = lazy(() =>
-  import("./pages/FloorPlanEditorPage.js").then((m) => ({
-    default: m.FloorPlanEditorPage,
-  }))
+const AvailabilityWalkPage = lazyPage(
+  () => import("./pages/AvailabilityWalkPage.js"),
+  "AvailabilityWalkPage"
 );
-const BookingWidgetDemoPage = lazy(() =>
-  import("./pages/BookingWidgetDemoPage.js").then((m) => ({
-    default: m.BookingWidgetDemoPage,
-  }))
+const AvailabilityGuidePage = lazyPage(
+  () => import("./pages/AvailabilityGuidePage.js"),
+  "AvailabilityGuidePage"
 );
-const AvailabilityLayout = lazy(() =>
-  import("./pages/AvailabilityLayout.js").then((m) => ({ default: m.AvailabilityLayout }))
+const TerminologyPage = lazyPage(() => import("./pages/TerminologyPage.js"), "TerminologyPage");
+const ProfilePage = lazyPage(() => import("./pages/ProfilePage.js"), "ProfilePage");
+const SettingsPage = lazyPage(() => import("./pages/SettingsPage.js"), "SettingsPage");
+const AdminPage = lazyPage(() => import("./pages/AdminPage.js"), "AdminPage");
+const VenueOnboardingPage = lazyPage(
+  () => import("./pages/VenueOnboardingPage.js"),
+  "VenueOnboardingPage"
 );
-const AvailabilityHubPage = lazy(() =>
-  import("./pages/AvailabilityHubPage.js").then((m) => ({ default: m.AvailabilityHubPage }))
+const PublicBookingPage = lazyPage(
+  () => import("./pages/PublicBookingPage.js"),
+  "PublicBookingPage"
 );
-const BookingRulesRoute = lazy(() =>
-  import("./components/availability/BookingRulesRoute.js").then((m) => ({
-    default: m.BookingRulesRoute,
-  }))
+const PublicBookingCheckoutPage = lazyPage(
+  () => import("./pages/PublicBookingCheckoutPage.js"),
+  "PublicBookingCheckoutPage"
 );
-const AvailabilityHistoryRoute = lazy(() =>
-  import("./components/availability/AvailabilityHistoryRoute.js").then((m) => ({
-    default: m.AvailabilityHistoryRoute,
-  }))
+const PublicMenusPage = lazyPage(() => import("./pages/PublicMenusPage.js"), "PublicMenusPage");
+const PublicMenuPage = lazyPage(() => import("./pages/PublicMenuPage.js"), "PublicMenuPage");
+const ManageReservationPage = lazyPage(
+  () => import("./pages/ManageReservationPage.js"),
+  "ManageReservationPage"
 );
-const AvailabilitySchedulesPage = lazy(() =>
-  import("./pages/AvailabilitySchedulesPage.js").then((m) => ({
-    default: m.AvailabilitySchedulesPage,
-  }))
+const ManageSlotAlertPage = lazyPage(
+  () => import("./pages/ManageSlotAlertPage.js"),
+  "ManageSlotAlertPage"
 );
-const AvailabilityExceptionsPage = lazy(() =>
-  import("./pages/AvailabilityExceptionsPage.js").then((m) => ({
-    default: m.AvailabilityExceptionsPage,
-  }))
+const ProposalPage = lazyPage(() => import("./pages/ProposalPage.js"), "ProposalPage");
+const InvitePage = lazyPage(() => import("./pages/InvitePage.js"), "InvitePage");
+const PublicFeedbackPage = lazyPage(
+  () => import("./pages/PublicFeedbackPage.js"),
+  "PublicFeedbackPage"
 );
-const AvailabilityBlocksPage = lazy(() =>
-  import("./pages/AvailabilityBlocksPage.js").then((m) => ({
-    default: m.AvailabilityBlocksPage,
-  }))
-);
-const AvailabilityPage = lazy(() =>
-  import("./pages/AvailabilityPage.js").then((m) => ({ default: m.AvailabilityPage }))
-);
-const AvailabilityExplainPage = lazy(() =>
-  import("./pages/AvailabilityExplainPage.js").then((m) => ({
-    default: m.AvailabilityExplainPage,
-  }))
-);
-const AvailabilityWalkPage = lazy(() =>
-  import("./pages/AvailabilityWalkPage.js").then((m) => ({ default: m.AvailabilityWalkPage }))
-);
-const AvailabilityGuidePage = lazy(() =>
-  import("./pages/AvailabilityGuidePage.js").then((m) => ({ default: m.AvailabilityGuidePage }))
-);
-const TerminologyPage = lazy(() =>
-  import("./pages/TerminologyPage.js").then((m) => ({ default: m.TerminologyPage }))
-);
-const ProfilePage = lazy(() =>
-  import("./pages/ProfilePage.js").then((m) => ({ default: m.ProfilePage }))
-);
-const SettingsPage = lazy(() =>
-  import("./pages/SettingsPage.js").then((m) => ({ default: m.SettingsPage }))
-);
-const AdminPage = lazy(() =>
-  import("./pages/AdminPage.js").then((m) => ({ default: m.AdminPage }))
-);
-const VenueOnboardingPage = lazy(() =>
-  import("./pages/VenueOnboardingPage.js").then((m) => ({
-    default: m.VenueOnboardingPage,
-  }))
-);
-const PublicBookingPage = lazy(() =>
-  import("./pages/PublicBookingPage.js").then((m) => ({
-    default: m.PublicBookingPage,
-  }))
-);
-const PublicBookingCheckoutPage = lazy(() =>
-  import("./pages/PublicBookingCheckoutPage.js").then((m) => ({
-    default: m.PublicBookingCheckoutPage,
-  }))
-);
-const PublicMenusPage = lazy(() =>
-  import("./pages/PublicMenusPage.js").then((m) => ({
-    default: m.PublicMenusPage,
-  }))
-);
-const PublicMenuPage = lazy(() =>
-  import("./pages/PublicMenuPage.js").then((m) => ({
-    default: m.PublicMenuPage,
-  }))
-);
-const ManageReservationPage = lazy(() =>
-  import("./pages/ManageReservationPage.js").then((m) => ({
-    default: m.ManageReservationPage,
-  }))
-);
-const ManageSlotAlertPage = lazy(() =>
-  import("./pages/ManageSlotAlertPage.js").then((m) => ({
-    default: m.ManageSlotAlertPage,
-  }))
-);
-const ProposalPage = lazy(() =>
-  import("./pages/ProposalPage.js").then((m) => ({ default: m.ProposalPage }))
-);
-const InvitePage = lazy(() =>
-  import("./pages/InvitePage.js").then((m) => ({ default: m.InvitePage }))
-);
-const PublicFeedbackPage = lazy(() =>
-  import("./pages/PublicFeedbackPage.js").then((m) => ({ default: m.PublicFeedbackPage }))
-);
-const ChatPage = lazy(() => import("./pages/ChatPage.js").then((m) => ({ default: m.ChatPage })));
-const BriefingPage = lazy(() =>
-  import("./pages/BriefingPage.js").then((m) => ({ default: m.BriefingPage }))
-);
-const NightSummaryPage = lazy(() =>
-  import("./pages/NightSummaryPage.js").then((m) => ({ default: m.NightSummaryPage }))
-);
-const NotFoundPage = lazy(() =>
-  import("./pages/NotFoundPage.js").then((m) => ({ default: m.NotFoundPage }))
-);
+const ChatPage = lazyPage(() => import("./pages/ChatPage.js"), "ChatPage");
+const BriefingPage = lazyPage(() => import("./pages/BriefingPage.js"), "BriefingPage");
+const NightSummaryPage = lazyPage(() => import("./pages/NightSummaryPage.js"), "NightSummaryPage");
+const NotFoundPage = lazyPage(() => import("./pages/NotFoundPage.js"), "NotFoundPage");
 
 // Validate auth config at startup — fail fast with a user-friendly error
 const authConfigResult = validateAuthConfig();

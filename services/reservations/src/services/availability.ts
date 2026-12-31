@@ -30,6 +30,7 @@ import type { Table } from "../generated/prisma/index.js";
 import { prisma } from "./database.js";
 import { loadTaken } from "./departed-parties.js";
 import { bookableTableWhere } from "./bookable-tables.js";
+import { nightOfVenueFields } from "./night-of-venue.js";
 import { withHeldTable, type HeldTable } from "./own-table.js";
 import {
   selectBestTable,
@@ -287,7 +288,7 @@ function noticesFor(loaded: LoadedSnapshot, date: string, seatingCount: number |
   return dayNoticesV2(
     loaded.snapshot,
     date,
-    loaded.venueSettings?.phone ?? null,
+    nightOfVenueFields(loaded.venueSettings).phone ?? null,
     seatingCount,
     loaded.unconfigured
   );

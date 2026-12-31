@@ -7,7 +7,7 @@ import { RialtoLocaleProvider, ToastProvider } from "@mattbutlerengineering/rial
 import { CommandPalette, parseQuickCommand } from "./CommandPalette.js";
 
 const mockApi = {
-  briefing: { list: vi.fn() },
+  reservations: { list: vi.fn() },
   tables: { list: vi.fn(), updateStatus: vi.fn() },
   waitlist: { list: vi.fn() },
   availability: { getConfigV2: vi.fn(), setTonight: vi.fn() },
@@ -97,10 +97,12 @@ describe("CommandPalette deterministic Tier 0 quick commands (#12945)", () => {
     vi.clearAllMocks();
     Element.prototype.scrollIntoView = vi.fn();
     fetchSpy = vi.spyOn(globalThis, "fetch");
-    mockApi.briefing.list.mockResolvedValue([
-      { id: "r1", partySize: 4, status: "CONFIRMED", startTime: "2026-12-20T23:00:00Z" },
-      { id: "r2", partySize: 2, status: "PENDING", startTime: "2026-12-20T23:30:00Z" },
-    ]);
+    mockApi.reservations.list.mockResolvedValue({
+      data: [
+        { id: "r1", partySize: 4, status: "CONFIRMED", startTime: "2026-12-20T23:00:00Z" },
+        { id: "r2", partySize: 2, status: "PENDING", startTime: "2026-12-20T23:30:00Z" },
+      ],
+    });
     mockApi.tables.list.mockResolvedValue({
       data: [
         { id: "t1", name: "T1", tableNumber: "1", status: "AVAILABLE", capacity: 4 },
@@ -157,7 +159,7 @@ describe("CommandPalette deterministic Tier 0 quick commands (#12945)", () => {
 
     // No `waitFor`: a local command is a chain of promises, so its call has landed when the click
     // resolves, and any delay fails here. A wall-clock budget measured the runner's load (#13823).
-    expect(mockApi.briefing.list).toHaveBeenCalledTimes(1);
+    expect(mockApi.reservations.list).toHaveBeenCalledTimes(1);
     expect(mockApi.tables.list).toHaveBeenCalledTimes(1);
     expect(mockApi.waitlist.list).toHaveBeenCalledTimes(1);
     expect(fetchSpy).not.toHaveBeenCalled();
@@ -166,6 +168,32 @@ describe("CommandPalette deterministic Tier 0 quick commands (#12945)", () => {
     const summaryDialog = await screen.findByRole("dialog", { name: /tonight's service/i });
     expect(summaryDialog).toHaveTextContent(/6/);
     expect(summaryDialog).toHaveTextContent(/2/);
+  });
+
+  it("keeps finished parties in tonight's covers and bookings (#15274)", async () => {
+    const row = (id: string, partySize: number, status: string) => ({
+      id,
+      partySize,
+      status,
+      startTime: "2026-12-20T23:00:00Z",
+    });
+    mockApi.reservations.list
+      .mockResolvedValueOnce({
+        data: [row("r1", 8, "COMPLETED"), row("r2", 5, "CANCELLED")],
+        pagination: { hasNext: true },
+      })
+      .mockResolvedValueOnce({
+        data: [row("r3", 3, "CONFIRMED"), row("r4", 7, "NO_SHOW")],
+      });
+    const user = userEvent.setup();
+    renderPalette();
+
+    await user.type(screen.getByRole("combobox"), "tonight");
+    await user.click(await screen.findByRole("option", { name: /tonight/i }));
+
+    const dialog = await screen.findByRole("dialog", { name: /tonight's service/i });
+    expect(dialog).toHaveTextContent(/Covers\s*11/);
+    expect(dialog).toHaveTextContent(/Bookings\s*2/);
   });
 
   it("does not count a table staff have blocked as open", async () => {
@@ -206,7 +234,7 @@ describe("CommandPalette deterministic Tier 0 quick commands (#12945)", () => {
   });
 
   it("shows an unknown figure, never 0, for a read that failed (#14460)", async () => {
-    mockApi.briefing.list.mockRejectedValue(new Error("offline"));
+    mockApi.reservations.list.mockRejectedValue(new Error("offline"));
     const user = userEvent.setup();
     renderPalette();
 
@@ -611,7 +639,7 @@ describe("CommandPalette deterministic Tier 0 quick commands (#12945)", () => {
       await user.keyboard("{Enter}");
 
       if (typed.includes("tonight")) {
-        await waitFor(() => expect(mockApi.briefing.list).toHaveBeenCalledTimes(1));
+        await waitFor(() => expect(mockApi.reservations.list).toHaveBeenCalledTimes(1));
       } else if (typed.includes("pause")) {
         expect(await screen.findByRole("button", { name: /confirm/i })).toBeInTheDocument();
       } else if (typed.includes("clean")) {

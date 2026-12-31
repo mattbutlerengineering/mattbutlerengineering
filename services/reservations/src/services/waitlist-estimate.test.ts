@@ -190,6 +190,87 @@ describe("estimateWaitlistQueue (multi-class DES)", () => {
     expect(quotes.get("second")).toBe(wait === 0 ? 160 : 310);
   });
 
+  describe("joined tables (#15075)", () => {
+    const combinations = [{ tableIds: ["t1", "t2"], minSeats: 5, maxSeats: 8 }];
+    const quote = (
+      reservations: EstimateReservation[],
+      queue: { id: string; partySize: number }[],
+      more: Partial<Parameters<typeof estimateWaitlistQueue>[0]> = {}
+    ) =>
+      Object.fromEntries(
+        estimateWaitlistQueue({
+          now: NOW,
+          tables: [table("t1"), table("t2")],
+          reservations,
+          combinations,
+          queue,
+          ...more,
+        })
+      );
+
+    it("waits for the last of the tables to free", () => {
+      expect(
+        quote(
+          [reservation("t1", -30, 20), reservation("t2", -30, 45)],
+          [{ id: "eight", partySize: 8 }]
+        )
+      ).toEqual({ eight: 45 });
+    });
+
+    it("looks for a gap long enough on every table at once", () => {
+      // t1 is free until 60, t2 is taken from 0 to 30: no 90 minutes on both before t1's booking ends.
+      expect(
+        quote(
+          [reservation("t1", 60, 120), reservation("t2", 0, 30)],
+          [{ id: "eight", partySize: 8 }]
+        )
+      ).toEqual({ eight: 120 });
+    });
+
+    it("keeps both tables from the parties behind", () => {
+      const quotes = quote(
+        [],
+        [
+          { id: "eight", partySize: 8 },
+          { id: "two", partySize: 2 },
+        ]
+      );
+      expect(quotes.eight).toBe(0);
+      expect(quotes.two).toBeGreaterThan(0);
+    });
+
+    it("lets a small party use a table until the join it belongs to starts", () => {
+      expect(
+        quote(
+          [reservation("t2", 30, 200)],
+          [
+            { id: "eight", partySize: 8 },
+            { id: "two", partySize: 2 },
+          ]
+        )
+      ).toEqual({ eight: 200, two: 0 });
+    });
+
+    it("seats a party at one table that fits before joining two", () => {
+      const quotes = quote(
+        [],
+        [
+          { id: "six", partySize: 6 },
+          { id: "two", partySize: 2 },
+        ],
+        { tables: [table("t1"), table("t2"), table("t6", { capacity: 6, minCovers: 5 })] }
+      );
+      expect(quotes).toEqual({ six: 0, two: 0 });
+    });
+
+    it.each([
+      ["a paused table", { blockedTableIds: new Set(["t2"]) }],
+      ["a table no longer in use", { tables: [table("t1"), table("t2", { isActive: false })] }],
+    ])("offers no join with %s", (_name, more) => {
+      expect(quote([], [{ id: "eight", partySize: 8 }], more)).toEqual({ eight: null });
+    });
+  });
+
   it("jumps past future blocking reservations and respects unexpired holds & combination occupancy", () => {
     const tables = [table("t1"), table("t2")];
     const reservations: EstimateReservation[] = [

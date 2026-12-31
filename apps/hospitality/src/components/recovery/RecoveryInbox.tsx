@@ -15,7 +15,7 @@ import { useRecoveryCases } from "../../hooks/useRecoveryCases.js";
 import { useVenueFormat } from "../../hooks/useVenueFormat.js";
 import { describeApiError } from "../../lib/describe-api-error.js";
 import { ErrorRetryBanner } from "../ErrorRetryBanner.js";
-import { caseSummary, visitLine } from "./evidence-words.js";
+import { caseSummary, isWaiting, visitLine } from "./evidence-words.js";
 import { RecoveryCaseDrawer } from "./RecoveryCaseDrawer.js";
 import styles from "./RecoveryInbox.module.css";
 
@@ -23,14 +23,9 @@ type InboxFilter = "all" | "open" | "drafted" | "closed";
 
 const FILTER_STATUS = { open: "OPEN", drafted: "DRAFTED" } as const;
 
-/** Cases the desk still owes an answer on. */
-function isActive(recoveryCase: RecoveryCase): boolean {
-  return recoveryCase.status === "OPEN" || recoveryCase.status === "DRAFTED";
-}
-
 function matchesFilter(recoveryCase: RecoveryCase, filter: InboxFilter): boolean {
-  if (filter === "closed") return !isActive(recoveryCase);
-  if (!isActive(recoveryCase)) return false;
+  if (filter === "closed") return !isWaiting(recoveryCase);
+  if (!isWaiting(recoveryCase)) return false;
   return filter === "all" || recoveryCase.status === FILTER_STATUS[filter];
 }
 
@@ -88,12 +83,12 @@ export function RecoveryInbox({ venueId }: { venueId: string }) {
   const cases = (data ?? []).filter((c) => matchesFilter(c, filter));
   const anyCase = (data ?? []).length > 0;
   // Nothing waits: said in full, unless staff asked for a narrower list and there are cases to narrow.
-  const allDone = !anyCase || (filter === "all" && !(data ?? []).some(isActive));
+  const allDone = !anyCase || (filter === "all" && !(data ?? []).some(isWaiting));
   const selected = (data ?? []).find((c) => c.id === selectedId) ?? null;
 
   return (
     <section aria-labelledby="recovery-desk-heading">
-      <Heading level={2} size={4} id="recovery-desk-heading">
+      <Heading level={2} size={5} id="recovery-desk-heading">
         {t("recovery.title")}
       </Heading>
 

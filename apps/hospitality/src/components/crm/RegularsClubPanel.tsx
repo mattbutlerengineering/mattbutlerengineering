@@ -131,7 +131,7 @@ export function RegularsClubPanel() {
   const canInvite = name.trim().length > 0 && trimmedEmail.length > 0 && !invite.isPending;
 
   return (
-    <Card className={styles.panel} data-testid="regulars-club">
+    <Card data-testid="regulars-club">
       <Stack gap="md">
         <div>
           <Heading level={2} size={5}>

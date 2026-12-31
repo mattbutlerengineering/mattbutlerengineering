@@ -13,6 +13,7 @@ import {
   Stat,
   Text,
 } from "@mattbutlerengineering/rialto";
+import { PageBody } from "../components/PageBody.js";
 import { PageHeader } from "../components/PageHeader.js";
 import { ErrorRetryBanner } from "../components/ErrorRetryBanner.js";
 import { useVenue } from "../contexts/VenueContext.js";
@@ -140,7 +141,7 @@ function VenueCard({ row, venueRecord, now, locale, onDrillIn }: VenueCardProps)
     <Card variant="flat" className={styles.venueCard} data-testid={`group-venue-card-${row.slug}`}>
       <div className={styles.venueHeader}>
         <div className={styles.venueTitleBlock}>
-          <Heading level={3} size={5} className={styles.venueName}>
+          <Heading level={3} size={6} className={styles.venueName}>
             {row.name}
           </Heading>
           <Text variant="caption" color="secondary">
@@ -305,14 +306,14 @@ export function GroupCommandCenterPage() {
   ) : undefined;
 
   return (
-    <div>
+    <>
       <PageHeader
         title={t("groupCommandCenter.title")}
         description={t("groupCommandCenter.description")}
         aside={aside}
       />
 
-      <div data-testid="primary-content">
+      <PageBody data-testid="primary-content">
         {!groupId && (
           <EmptyState
             heading={t("groupCommandCenter.emptyGroup.heading")}
@@ -345,10 +346,10 @@ export function GroupCommandCenterPage() {
 
         {groupId && data && data.venues.length > 0 && (
           <>
-            <section aria-labelledby="group-totals-heading" className={styles.section}>
+            <section aria-labelledby="group-totals-heading">
               <Heading
                 level={2}
-                size={4}
+                size={5}
                 id="group-totals-heading"
                 className={styles.sectionHeading}
               >
@@ -357,28 +358,32 @@ export function GroupCommandCenterPage() {
               <div className={styles.statsGrid}>
                 <div className={styles.statTile}>
                   <Stat
-                    size="md"
+                    size="sm"
+                    className={styles.stat}
                     label={t("groupCommandCenter.stats.bookedCovers")}
                     value={formatCount(data.totals.bookedCovers, locale)}
                   />
                 </div>
                 <div className={styles.statTile}>
                   <Stat
-                    size="md"
+                    size="sm"
+                    className={styles.stat}
                     label={t("groupCommandCenter.stats.seatedCovers")}
                     value={formatCount(data.totals.seatedCovers, locale)}
                   />
                 </div>
                 <div className={styles.statTile}>
                   <Stat
-                    size="md"
+                    size="sm"
+                    className={styles.stat}
                     label={t("groupCommandCenter.stats.completedCovers")}
                     value={formatCount(data.totals.completedCovers, locale)}
                   />
                 </div>
                 <div className={styles.statTile}>
                   <Stat
-                    size="md"
+                    size="sm"
+                    className={styles.stat}
                     label={t("groupCommandCenter.stats.activeWaitlist")}
                     value={formatCount(data.totals.activeWaitlistCount, locale)}
                   />
@@ -392,7 +397,8 @@ export function GroupCommandCenterPage() {
                 </div>
                 <div className={styles.statTile}>
                   <Stat
-                    size="md"
+                    size="sm"
+                    className={styles.stat}
                     label={t("groupCommandCenter.stats.depositExposure")}
                     value={formatGroupDepositExposure(data.venues, locale)}
                   />
@@ -404,7 +410,8 @@ export function GroupCommandCenterPage() {
                 </div>
                 <div className={styles.statTile}>
                   <Stat
-                    size="md"
+                    size="sm"
+                    className={styles.stat}
                     label={t("groupCommandCenter.stats.lostDemand")}
                     value={formatCount(data.totals.lostDemandMissesToday, locale)}
                   />
@@ -412,10 +419,10 @@ export function GroupCommandCenterPage() {
               </div>
             </section>
 
-            <section aria-labelledby="group-venues-heading" className={styles.section}>
+            <section aria-labelledby="group-venues-heading">
               <Heading
                 level={2}
-                size={4}
+                size={5}
                 id="group-venues-heading"
                 className={styles.sectionHeading}
               >
@@ -436,7 +443,7 @@ export function GroupCommandCenterPage() {
             </section>
           </>
         )}
-      </div>
-    </div>
+      </PageBody>
+    </>
   );
 }

@@ -423,5 +423,49 @@ describe("HostStandPanel", () => {
       );
       expect(screen.queryByRole("button", { name: /seat grace/i })).toBeNull();
     });
+
+    it.each([
+      ["OCCUPIED", "Table T2 is taken"],
+      ["DIRTY", "Table T2 isn't ready yet"],
+      ["READY", "Table T2 needs marking available"],
+    ] as const)("says why there is no Seat when the table is %s (#15385)", (status, reason) => {
+      render(
+        <HostStandPanel
+          now={NOW}
+          waitlist={[]}
+          reservations={[res({ id: "r1", tableId: "t2", guestName: "Grace" })]}
+          tables={[{ ...occupied, tableNumber: "T2", status }]}
+          onSeatArrival={vi.fn()}
+        />
+      );
+      expect(screen.getByText(reason)).toBeInTheDocument();
+    });
+
+    it("blames no floor plan while the tables are unknown", () => {
+      render(
+        <HostStandPanel
+          now={NOW}
+          waitlist={[]}
+          reservations={[res({ id: "r1", tableId: "t2", guestName: "Grace" })]}
+          tables={[]}
+          onSeatArrival={vi.fn()}
+        />
+      );
+      expect(screen.getByText("Grace")).toBeInTheDocument();
+      expect(screen.queryByText("Its table isn't on this floor plan")).toBeNull();
+    });
+
+    it("says when the arrival's table is on another floor plan", () => {
+      render(
+        <HostStandPanel
+          now={NOW}
+          waitlist={[]}
+          reservations={[res({ id: "r1", tableId: "elsewhere", guestName: "Grace" })]}
+          tables={[occupied]}
+          onSeatArrival={vi.fn()}
+        />
+      );
+      expect(screen.getByText("Its table isn't on this floor plan")).toBeInTheDocument();
+    });
   });
 });

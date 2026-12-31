@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { useAuth } from "@mbe/auth/react";
 import { ChatPanel } from "@mattbutlerengineering/rialto";
 import { registry } from "@mbe/rialto-catalog";
+import { PageBody } from "../components/PageBody.js";
 import { PageHeader } from "../components/PageHeader.js";
 import {
   HOSPITALITY_DOMAIN_CONTEXT,
@@ -27,8 +28,6 @@ import { useChatFeedback } from "../hooks/useChatFeedback.js";
 import { useChatUndo } from "../hooks/useChatUndo.js";
 import { chatResourceIcon } from "../resource-identity/chat-resource-icon.js";
 import { ResourceChip } from "../resource-identity/ResourceChip.js";
-import { useChatHandoffPanel } from "../hooks/useChatHandoff.js";
-import { OpenHandoffsBanner } from "../components/chat/OpenHandoffsBanner.js";
 import { LoadingPage } from "./LoadingPage.js";
 import styles from "./ChatPage.module.css";
 
@@ -55,7 +54,6 @@ export function ChatPage() {
   const chatStream = useRefreshingChatStream();
   const sendFeedback = useChatFeedback();
   const onUndo = useChatUndo();
-  const { handoffDraft, onHandoff } = useChatHandoffPanel();
 
   const getAccessToken = useCallback(() => accessToken, [accessToken]);
   const handleManageMemory = useCallback(() => navigate("/settings#chat-memory"), [navigate]);
@@ -80,48 +78,47 @@ export function ChatPage() {
   return (
     <div className={styles.container}>
       <PageHeader title={t("chat.title")} />
-      <OpenHandoffsBanner />
-      {/* The panel remounts when its key changes: wait, so nothing typed before is lost. */}
-      {storageKey ? (
-        <ChatPanel
-          key={panelKey}
-          storageKey={storageKey}
-          remote={remote}
-          standalone
-          focusOnMount
-          onClose={NOOP}
-          api="/api/gen/agent"
-          stream={chatStream}
-          domainContext={HOSPITALITY_DOMAIN_CONTEXT}
-          getAccessToken={getAccessToken}
-          registry={registry}
-          requestContext={requestContext}
-          suggestions={suggestions}
-          describeAction={describeAction}
-          describeDenial={describeDenial}
-          resourceIcon={chatResourceIcon}
-          headerIcon={<ResourceChip resource="chat" size={24} />}
-          headerTitle={t("chat.title")}
-          welcome={welcome}
-          describeTool={describeTool}
-          toolSkeleton={hospitalityToolSkeleton}
-          onHighlightRecord={setChatHighlight}
-          resolveRecordRef={resolveChatRecordRef}
-          onFeedback={sendFeedback}
-          onUndo={onUndo}
-          onNavigate={onChatNavigate}
-          history={history}
-          agentScope={agentScope}
-          voiceInput
-          handoffDraft={handoffDraft}
-          onHandoff={onHandoff}
-          incognito={incognito}
-          onIncognitoChange={setIncognito}
-          onManageMemory={handleManageMemory}
-        />
-      ) : (
-        <LoadingPage />
-      )}
+      <PageBody layout="fill">
+        {/* The panel remounts when its key changes: wait, so nothing typed before is lost. */}
+        {storageKey ? (
+          <ChatPanel
+            key={panelKey}
+            storageKey={storageKey}
+            remote={remote}
+            standalone
+            focusOnMount
+            onClose={NOOP}
+            api="/api/gen/agent"
+            stream={chatStream}
+            domainContext={HOSPITALITY_DOMAIN_CONTEXT}
+            getAccessToken={getAccessToken}
+            registry={registry}
+            requestContext={requestContext}
+            suggestions={suggestions}
+            describeAction={describeAction}
+            describeDenial={describeDenial}
+            resourceIcon={chatResourceIcon}
+            headerIcon={<ResourceChip resource="chat" size={24} />}
+            headerTitle={t("chat.title")}
+            welcome={welcome}
+            describeTool={describeTool}
+            toolSkeleton={hospitalityToolSkeleton}
+            onHighlightRecord={setChatHighlight}
+            resolveRecordRef={resolveChatRecordRef}
+            onFeedback={sendFeedback}
+            onUndo={onUndo}
+            onNavigate={onChatNavigate}
+            history={history}
+            agentScope={agentScope}
+            voiceInput
+            incognito={incognito}
+            onIncognitoChange={setIncognito}
+            onManageMemory={handleManageMemory}
+          />
+        ) : (
+          <LoadingPage />
+        )}
+      </PageBody>
     </div>
   );
 }

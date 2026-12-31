@@ -75,6 +75,19 @@ describe("Breadcrumb", () => {
     expect(screen.getByText("Tonight")).not.toHaveAttribute("aria-current");
   });
 
+  it("styles a section label apart from the current page (#15463)", () => {
+    render(
+      <Breadcrumb
+        items={[{ label: "Home", href: "/" }, { label: "Manage" }, { label: "Availability" }]}
+      />
+    );
+    const section = screen.getByText("Manage");
+    const current = screen.getByText("Availability");
+    expect(current).toHaveAttribute("aria-current", "page");
+    expect(section.className).not.toBe(current.className);
+    expect(section.className).toMatch(/section/);
+  });
+
   it("calls onClick on button-style breadcrumb item", async () => {
     const onClick = vi.fn();
     render(<Breadcrumb items={[{ label: "Home", onClick }, { label: "Current" }]} />);

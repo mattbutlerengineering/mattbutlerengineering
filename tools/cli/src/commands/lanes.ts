@@ -269,8 +269,11 @@ function countPrsByLane(deps: LanesDeps, state: "open" | "merged"): Map<string, 
     "list",
     "--state",
     state,
+    // Filtered by GitHub: the repo's newest PRs rarely include a lane's.
+    "--search",
+    "head:lane/",
     "--limit",
-    "50",
+    "1000", // the most a GitHub search returns
     "--json",
     "number,headRefName",
   ]);

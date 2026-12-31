@@ -27,6 +27,7 @@ const ANA = {
 } as unknown as Guest;
 
 const auth = { isAuthenticated: true, accessToken: "tok" };
+vi.mock("../../hooks/useReservations.js", () => ({ useReservations: () => ({ data: [] }) }));
 vi.mock("../../hooks/useGuestUsualTable.js", () => ({ useGuestUsualTable: () => null }));
 vi.mock("@mbe/auth/react", () => ({ useAuth: () => auth }));
 vi.mock("@mbe/sentry/react", () => ({ reportHandledError: vi.fn() }));

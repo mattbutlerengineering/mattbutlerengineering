@@ -37,6 +37,8 @@ export interface RawPr {
   labels?: (RawLabel | string)[];
   created_at?: string;
   merged_at?: string | null;
+  /** Search API items only: they carry the merge time here, not at the top level. */
+  pull_request?: { merged_at?: string | null };
   closed_at?: string | null;
   user?: RawUser | null;
   additions?: number;
@@ -114,22 +116,18 @@ export function mapIssue(raw: RawIssue): Record<string, unknown> {
   };
 }
 
-/** `raw.merged_at` disambiguates gh's 3-way OPEN/CLOSED/MERGED PR state. */
-function mapPrState(raw: RawPr): string {
-  if (raw.merged_at) return "MERGED";
-  return String(raw.state ?? "").toUpperCase();
-}
-
+/** `mergedAt` disambiguates gh's 3-way OPEN/CLOSED/MERGED PR state. */
 export function mapPr(raw: RawPr): Record<string, unknown> {
+  const mergedAt = raw.merged_at ?? raw.pull_request?.merged_at ?? null;
   return {
     number: raw.number,
     title: raw.title,
     body: raw.body ?? "",
-    state: mapPrState(raw),
+    state: mergedAt ? "MERGED" : String(raw.state ?? "").toUpperCase(),
     headRefName: raw.head?.ref,
     labels: (raw.labels ?? []).map(mapLabelEntry),
     createdAt: raw.created_at,
-    mergedAt: raw.merged_at ?? null,
+    mergedAt,
     closedAt: raw.closed_at ?? null,
     author: raw.user ? { login: raw.user.login } : undefined,
     additions: raw.additions,

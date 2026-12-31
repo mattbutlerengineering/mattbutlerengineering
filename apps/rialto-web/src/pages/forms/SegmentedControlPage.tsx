@@ -116,8 +116,17 @@ function LapAnalysisExample() {
 // Page
 // ---------------------------------------------------------------------------
 
+const SIZE_SEGMENTS = [
+  { id: "a", label: "Segment A" },
+  { id: "b", label: "Segment B" },
+  { id: "c", label: "Segment C" },
+];
+
 export function SegmentedControlPage() {
   const [segmentedView, setSegmentedView] = useState("grid");
+  const [mediumSize, setMediumSize] = useState("a");
+  const [smallSize, setSmallSize] = useState("a");
+  const [driveMode, setDriveMode] = useState("sport");
 
   return (
     <ComponentPageLayout
@@ -140,23 +149,11 @@ export function SegmentedControlPage() {
       {/* ── Sizes ─────────────────────────────────────────────────── */}
       <Section title="Sizes">
         <div className={styles.stack}>
+          <SegmentedControl segments={SIZE_SEGMENTS} value={mediumSize} onChange={setMediumSize} />
           <SegmentedControl
-            segments={[
-              { id: "a", label: "Segment A" },
-              { id: "b", label: "Segment B" },
-              { id: "c", label: "Segment C" },
-            ]}
-            value="a"
-            onChange={() => {}}
-          />
-          <SegmentedControl
-            segments={[
-              { id: "a", label: "Segment A" },
-              { id: "b", label: "Segment B" },
-              { id: "c", label: "Segment C" },
-            ]}
-            value="a"
-            onChange={() => {}}
+            segments={SIZE_SEGMENTS}
+            value={smallSize}
+            onChange={setSmallSize}
             size="sm"
           />
         </div>
@@ -172,8 +169,8 @@ export function SegmentedControlPage() {
               { id: "race", label: "Race" },
               { id: "wet", label: "Wet", disabled: true },
             ]}
-            value="sport"
-            onChange={() => {}}
+            value={driveMode}
+            onChange={setDriveMode}
           />
         </div>
       </Section>

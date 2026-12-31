@@ -23,6 +23,7 @@ import {
   useToast,
 } from "@mattbutlerengineering/rialto";
 import type { DataListItem } from "@mattbutlerengineering/rialto";
+import { PageBody } from "../components/PageBody";
 import { PageHeader } from "../components/PageHeader";
 import { ErrorRetryBanner } from "../components/ErrorRetryBanner";
 import { describeApiError } from "../lib/describe-api-error.js";
@@ -208,42 +209,46 @@ export function ProfilePage() {
 
   if (isLoading) {
     return (
-      <div>
+      <>
         <PageHeader title={t("profile.title")} description={t("profile.loading")} />
-        <Stack gap="lg">
-          <SkeletonGroup>
-            <Card>
-              <div className={styles.heroSkeleton}>
-                <Skeleton variant="circle" width={96} />
-                <div className={styles.heroSkeletonText}>
-                  <Skeleton variant="heading" width="60%" />
-                  <Skeleton variant="text" width="40%" />
+        <PageBody>
+          <Stack gap="lg">
+            <SkeletonGroup>
+              <Card>
+                <div className={styles.heroSkeleton}>
+                  <Skeleton variant="circle" width={96} />
+                  <div className={styles.heroSkeletonText}>
+                    <Skeleton variant="heading" width="60%" />
+                    <Skeleton variant="text" width="40%" />
+                  </div>
                 </div>
-              </div>
-            </Card>
-          </SkeletonGroup>
-          <SkeletonGroup>
-            <Card>
-              <Skeleton variant="text" lines={3} width="100%" />
-            </Card>
-          </SkeletonGroup>
-        </Stack>
-      </div>
+              </Card>
+            </SkeletonGroup>
+            <SkeletonGroup>
+              <Card>
+                <Skeleton variant="text" lines={3} width="100%" />
+              </Card>
+            </SkeletonGroup>
+          </Stack>
+        </PageBody>
+      </>
     );
   }
 
   if (error && !user) {
     const loadFailure = describeApiError(error);
     return (
-      <div>
+      <>
         <PageHeader title={t("profile.title")} description={t("profile.manage")} />
-        <ErrorRetryBanner
-          title={t("profile.loadError")}
-          error={loadFailure.detail}
-          details={loadFailure.raw}
-          onRetry={refetch}
-        />
-      </div>
+        <PageBody>
+          <ErrorRetryBanner
+            title={t("profile.loadError")}
+            error={loadFailure.detail}
+            details={loadFailure.raw}
+            onRetry={refetch}
+          />
+        </PageBody>
+      </>
     );
   }
 
@@ -272,10 +277,10 @@ export function ProfilePage() {
   ];
 
   return (
-    <div>
+    <>
       <PageHeader title={t("profile.title")} description={t("profile.description")} />
 
-      <Stack gap="lg" data-testid="primary-content">
+      <PageBody data-testid="primary-content">
         {saveError && (
           <Alert variant="error" title={t("profile.saveError")}>
             {saveError}
@@ -401,44 +406,7 @@ export function ProfilePage() {
           </div>
           <DataList items={accountItems} orientation="horizontal" striped />
         </Card>
-
-        {/* Activity summary */}
-        <Card>
-          <div className={styles.sectionHeader}>
-            <Text variant="label" color="primary">
-              {t("profile.activity.title")}
-            </Text>
-          </div>
-          <div className={styles.activityGrid}>
-            <div className={styles.activityItem}>
-              <Text variant="caption" color="secondary">
-                {t("profile.memberSince")}
-              </Text>
-              <Text variant="body" color="primary">
-                {user?.createdAt ? formatMemberSince(user.createdAt, fmt) : t("profile.unknown")}
-              </Text>
-            </div>
-            <div className={styles.activityItem}>
-              <Text variant="caption" color="secondary">
-                {t("profile.lastUpdated")}
-              </Text>
-              <Text variant="body" color="primary">
-                {user?.updatedAt
-                  ? formatRelativeTime(user.updatedAt, fmt, t)
-                  : t("profile.unknown")}
-              </Text>
-            </div>
-            <div className={styles.activityItem}>
-              <Text variant="caption" color="secondary">
-                {t("profile.activity.emailStatus")}
-              </Text>
-              <Badge variant={user?.emailVerified ? "success" : "warning"} dot>
-                {user?.emailVerified ? t("profile.verified") : t("profile.notVerified")}
-              </Badge>
-            </div>
-          </div>
-        </Card>
-      </Stack>
-    </div>
+      </PageBody>
+    </>
   );
 }

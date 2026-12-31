@@ -1,4 +1,4 @@
-import { forwardRef, type HTMLAttributes } from "react";
+import { forwardRef, type HTMLAttributes, type ReactNode } from "react";
 import { cn } from "../../utils/class-composer";
 import styles from "./InputGroup.module.css";
 
@@ -13,7 +13,19 @@ import styles from "./InputGroup.module.css";
  *   <Button variant="primary">Go</Button>
  * </InputGroup>
  */
-export type InputGroupProps = HTMLAttributes<HTMLDivElement>;
+export interface InputGroupProps extends HTMLAttributes<HTMLDivElement> {
+  /** Adjacent form controls joined into one row. */
+  children?: ReactNode;
+  /** Extra class names applied to the group wrapper. */
+  className?: string;
+  /**
+   * Accessible name for the group. Pass this when the surrounding context
+   * does not already name the joined controls.
+   */
+  "aria-label"?: string;
+  /** ID of the element that names the group. */
+  "aria-labelledby"?: string;
+}
 
 export const InputGroup = forwardRef<HTMLDivElement, InputGroupProps>(
   ({ className, children, ...props }, ref) => {

@@ -129,6 +129,11 @@ export const WalkInBodySchema = z
   .object({
     partySize: z.number().int().min(1).describe("Number of guests"),
     tableId: z.string().describe("ID of the table to seat guests at"),
+    combinationId: z
+      .string()
+      .min(1)
+      .describe("Seat the party on every table of this joinable combination instead")
+      .optional(),
     venueId: z.string().describe("ID of the venue"),
     guestId: z
       .string()
@@ -205,6 +210,10 @@ export const UpdateReservationBodySchema = z
       .describe("Optional joinable table combination ID (#10483), or null to clear")
       .optional(),
     status: ReservationStatusSchema.describe("New status").optional(),
+    despiteSeating: z
+      .boolean()
+      .describe("Mark NO_SHOW though the party is on record as seated")
+      .optional(),
     notes: z.string().describe("Updated notes").optional(),
     cancellationReason: z
       .string()

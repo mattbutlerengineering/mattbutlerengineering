@@ -362,22 +362,27 @@ export function AvailabilityCalendar(props: AvailabilityCalendarProps) {
         ? inMonth.filter((d) => d >= today)
         : inMonth;
     return (
-      <AvailabilityAgenda
-        dates={listed}
-        label={gridLabel}
-        byDate={byDate}
-        today={today}
-        selectedDate={selectedDate}
-        draftDates={draftDates}
-        picked={picked}
-        isLoading={isLoading}
-        loadFailed={loadFailed}
-        handlersFor={handlersFor}
-        holidays={holidays}
-        serviceFilter={serviceFilter}
-        sectionNames={sectionNames}
-        onToggle={toggleSelected}
-      />
+      <>
+        {listed.length < inMonth.length && (
+          <p className={styles.earlierHidden}>{t("availability.calendar.earlierHidden")}</p>
+        )}
+        <AvailabilityAgenda
+          dates={listed}
+          label={gridLabel}
+          byDate={byDate}
+          today={today}
+          selectedDate={selectedDate}
+          draftDates={draftDates}
+          picked={picked}
+          isLoading={isLoading}
+          loadFailed={loadFailed}
+          handlersFor={handlersFor}
+          holidays={holidays}
+          serviceFilter={serviceFilter}
+          sectionNames={sectionNames}
+          onToggle={toggleSelected}
+        />
+      </>
     );
   }
 

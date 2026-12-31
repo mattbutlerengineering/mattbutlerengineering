@@ -27,7 +27,7 @@ import { TimeWaitlistJoinView } from "./TimeWaitlistJoinView.js";
 import { TimeWaitlistStatusView } from "./TimeWaitlistStatusView.js";
 import { closureMessages } from "./closure-messages.js";
 import { useBookingFlow } from "./useBookingFlow.js";
-import { effectiveDepositPolicy } from "./effectiveDepositPolicy.js";
+import { effectiveDepositPolicy, withChargedAmount } from "./effectiveDepositPolicy.js";
 import { useMemberStatus } from "./useMemberStatus.js";
 import { useDepositCancellationTerms } from "./formatDepositCancellationTerms.js";
 import {
@@ -393,7 +393,8 @@ export function BookingWidget({
     .filter((key): key is keyof typeof STEP_LABEL_KEYS => key in STEP_LABEL_KEYS)
     .map((key) => ({ label: t(STEP_LABEL_KEYS[key]) }));
 
-  const effectivePaymentConfig = effectiveDepositPolicy({
+  const intent = data.paymentIntentSecret;
+  const quotedPaymentConfig = effectiveDepositPolicy({
     depositConfig: data.depositConfig,
     venueSlug,
     stripePublishableKey,
@@ -402,6 +403,11 @@ export function BookingWidget({
     partySize: data.partySize,
     currency: data.venueConfig?.currencyCode,
   });
+  const effectivePaymentConfig = withChargedAmount(
+    quotedPaymentConfig,
+    data.partySize,
+    intent && intent.holdId === data.hold?.id ? intent.amountCents : data.chargedDepositCents
+  );
 
   // `data.depositRequired` is the final, risk-aware outcome resolved at
   // confirm time — gating on it (rather than raw depositConfig presence)
@@ -453,9 +459,11 @@ export function BookingWidget({
       {/* Header */}
       <div ref={headerRef} className={styles.header}>
         <WidgetLocalePicker />
-        <Text variant="display" as="h2" align="center">
-          {t("bookingWidget.title")}
-        </Text>
+        {state !== "confirmation" && (
+          <Text variant="display" as="h2" align="center">
+            {t("bookingWidget.title")}
+          </Text>
+        )}
         {state !== "confirmation" && !isWaitlistState && (
           <Text
             ref={stepHeadingRef}

@@ -31,6 +31,7 @@ import {
   summaryText,
 } from "../components/availability/explain-day.js";
 import { ErrorRetryBanner } from "../components/ErrorRetryBanner.js";
+import { PageBody } from "../components/PageBody.js";
 import { PageHeader } from "../components/PageHeader.js";
 import { useVenueFloorPlanSections } from "../hooks/useFloorPlans.js";
 import { useAvailabilityScope, type AvailabilityScope } from "../hooks/useAvailabilityScope.js";
@@ -66,39 +67,36 @@ export function AvailabilityExplainPage() {
     });
 
   return (
-    <div className={styles.page}>
+    <>
       <PageHeader
         title={t("availabilityExplain.title")}
         description={t("availabilityExplain.description")}
-        aside={
-          <Link to={availabilityPath({ view: "hub" })} className={styles.link}>
-            {t("availabilityHub.seasonal.back")}
-          </Link>
-        }
       />
-      {scope.venueId ? (
-        <>
-          <div className={styles.controls}>
-            <DatePicker
-              label={t("availabilityExplain.dateLabel")}
-              value={date}
-              onChange={(next) => next && go({ date: next })}
-            />
-            <Select
-              label={t("availabilityExplain.partySizeLabel")}
-              options={PARTY_OPTIONS}
-              value={String(partySize)}
-              onChange={(next) => go({ partySize: Number(next) })}
-            />
-          </div>
-          <TraceBody venueId={scope.venueId} date={date} partySize={partySize} scope={scope} />
-        </>
-      ) : (
-        <Text variant="body" color="secondary">
-          {t("availability.noVenue")}
-        </Text>
-      )}
-    </div>
+      <PageBody>
+        {scope.venueId ? (
+          <>
+            <div className={styles.controls}>
+              <DatePicker
+                label={t("availabilityExplain.dateLabel")}
+                value={date}
+                onChange={(next) => next && go({ date: next })}
+              />
+              <Select
+                label={t("availabilityExplain.partySizeLabel")}
+                options={PARTY_OPTIONS}
+                value={String(partySize)}
+                onChange={(next) => go({ partySize: Number(next) })}
+              />
+            </div>
+            <TraceBody venueId={scope.venueId} date={date} partySize={partySize} scope={scope} />
+          </>
+        ) : (
+          <Text variant="body" color="secondary">
+            {t("availability.noVenue")}
+          </Text>
+        )}
+      </PageBody>
+    </>
   );
 }
 
@@ -186,7 +184,7 @@ function TraceResult(props: {
         </Text>
       )}
       <section aria-labelledby="explain-rules">
-        <Heading level={2} size={4} id="explain-rules">
+        <Heading level={2} size={5} id="explain-rules">
           {t("availabilityExplain.rulesHeading")}
         </Heading>
         {configFailure ? (
@@ -211,7 +209,7 @@ function TraceResult(props: {
         )}
       </section>
       <section aria-labelledby="explain-times">
-        <Heading level={2} size={4} id="explain-times">
+        <Heading level={2} size={5} id="explain-times">
           {t("availabilityExplain.timesHeading")}
         </Heading>
         {result.times.length === 0 ? (
@@ -225,7 +223,7 @@ function TraceResult(props: {
             </Text>
             {groups.map((group) => (
               <div key={group.serviceId}>
-                <Heading level={3} size={5}>
+                <Heading level={3} size={6}>
                   {group.serviceName}
                 </Heading>
                 <ul className={styles.times}>

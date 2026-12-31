@@ -154,10 +154,14 @@ test.describe("Venue onboarding wizard", () => {
     await expect(mockedPage.getByLabel("Venue Name")).toBeVisible();
   });
 
-  test("Back button is disabled on step 1", async ({ mockedPage }) => {
+  test("a phone shows step 1's Next without scrolling, and no Back (#15393)", async ({
+    mockedPage,
+  }) => {
+    await mockedPage.setViewportSize({ width: 375, height: 812 });
     await mockedPage.goto("onboarding");
 
-    await expect(mockedPage.getByRole("button", { name: "Back" })).toBeDisabled();
+    await expect(mockedPage.getByRole("button", { name: "Next" })).toBeInViewport({ ratio: 1 });
+    await expect(mockedPage.getByRole("button", { name: "Back" })).toHaveCount(0);
   });
 
   test("advances through all 6 steps, picks a template, and reaches the Launch review", async ({

@@ -285,8 +285,9 @@ function ArrivalStep({
           label="Confirm the guest has arrived"
           checked={state.arrivalConfirmed}
           onCheckedChange={(arrivalConfirmed) => onChange({ arrivalConfirmed })}
+          error={Boolean(errors.arrivalConfirmed)}
+          hint={errors.arrivalConfirmed}
         />
-        <FieldError message={errors.arrivalConfirmed} />
       </div>
     </Stack>
   );
@@ -327,8 +328,9 @@ function IdentityStep({
           label="Photo matches the guest"
           checked={identity.photoMatches}
           onCheckedChange={(photoMatches) => onChange({ photoMatches })}
+          error={Boolean(errors.photoMatches)}
+          hint={errors.photoMatches}
         />
-        <FieldError message={errors.photoMatches} />
       </div>
     </Stack>
   );

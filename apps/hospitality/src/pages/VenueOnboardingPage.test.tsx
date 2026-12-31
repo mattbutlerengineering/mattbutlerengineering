@@ -624,10 +624,10 @@ describe("VenueOnboardingPage", () => {
     expect(screen.getByText(/give your venue a home/i)).toBeTruthy();
   });
 
-  it("should disable Back button on step 1", () => {
+  it("offers no Back on step 1 (#15393)", () => {
     renderPage();
-    const backButton = screen.getByText("Back") as HTMLButtonElement;
-    expect(backButton.disabled).toBe(true);
+    expect(screen.getByRole("button", { name: /^Next:/ })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Back" })).toBeNull();
   });
 
   it("should show validation error on step 2 when timezone is not selected", () => {

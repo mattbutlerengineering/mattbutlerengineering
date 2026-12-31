@@ -34,6 +34,30 @@ test.describe("Booking Widget — mobile target sizes (#4981)", () => {
     await expectTargetSizes(directEntryPage, 'button:has-text("Find Available Times")');
   });
 
+  test("the next step is on the first screen of a phone, and covers nothing in use (#15400)", async ({
+    directEntryPage,
+  }) => {
+    await directEntryPage.setViewportSize({ width: 390, height: 844 });
+    await directEntryPage.goto(`book/${VENUE_SLUG}`);
+    const findTimes = directEntryPage.getByRole("button", { name: "Find Available Times" });
+    await expect(findTimes).toBeInViewport({ ratio: 1 });
+
+    // Pinned, it still shows where the keyboard is.
+    const shadow = () => findTimes.evaluate((el) => getComputedStyle(el).boxShadow);
+    const atRest = await shadow();
+    await directEntryPage.keyboard.press("Tab");
+    await findTimes.focus();
+    await expect.poll(shadow).not.toBe(atRest);
+
+    // Reached by keyboard, a control scrolls clear of the pinned button.
+    const partySizes = directEntryPage.getByRole("group", { name: /party size/i });
+    const last = partySizes.getByRole("button").last();
+    await last.focus();
+    await expect(findTimes).toBeInViewport({ ratio: 1 });
+    const [button, option] = [await findTimes.boundingBox(), await last.boundingBox()];
+    expect(option!.y + option!.height).toBeLessThanOrEqual(button!.y);
+  });
+
   test("time-slot options meet the 44px minimum at 390x844", async ({ directEntryPage }) => {
     await directEntryPage.setViewportSize({ width: 390, height: 844 });
     await directEntryPage.goto(`book/${VENUE_SLUG}`);

@@ -3,7 +3,6 @@ import { useQueryClient } from "@tanstack/react-query";
 import { ApiClientError, type ChatConversationsClient } from "@mbe/api-client";
 import type { ChatPanelProps } from "@mattbutlerengineering/rialto";
 import { useVenue } from "../contexts/VenueContext.js";
-import { notifyChatThreadUpdated } from "./useChatHandoff.js";
 import { useApiClient } from "./useApiClient.js";
 import { CHAT_CONVERSATIONS_QUERY_KEY } from "./useChatHistory.js";
 
@@ -62,7 +61,6 @@ export function createChatRemote(
     create: async () => (await client.create(venueId)).id,
     putMessage: async (conversationId, key, message) => {
       await client.putMessage(conversationId, key, { venueId, ...message });
-      notifyChatThreadUpdated();
       options.onSaved?.();
     },
     async setProposal(conversationId, key, state) {

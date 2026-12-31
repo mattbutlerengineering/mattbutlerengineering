@@ -14,18 +14,26 @@
   text-decoration: underline;
 }
 
+@media (pointer: coarse) {
+  .bookLink {
+    display: inline-flex;
+    align-items: center;
+    min-block-size: 44px;
+  }
+}
+
 .center {
   display: flex;
   align-items: center;
   justify-content: center;
   min-block-size: 60vh;
-  max-inline-size: 32rem;
+  max-inline-size: 40rem;
   margin-inline: auto;
 }
 
 .header,
 .content {
-  max-inline-size: 36rem;
+  max-inline-size: 40rem;
   margin-inline: auto;
 }
 

@@ -1,3 +1,4 @@
+import type * as CancellationQuoteModule from "../hooks/useCancellationQuote.js";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, resolve } from "node:path";
@@ -33,7 +34,8 @@ vi.mock("../hooks/useSSESync.js", () => ({
 vi.mock("../hooks/useTimelineData.js", () => ({ useTimelineData: vi.fn() }));
 vi.mock("../hooks/useLiveAvailability.js", () => ({ useLiveAvailability: vi.fn() }));
 vi.mock("../hooks/useStaffTonight.js", () => ({ useStaffTonight: vi.fn() }));
-vi.mock("../hooks/useCancellationQuote.js", () => ({
+vi.mock("../hooks/useCancellationQuote.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof CancellationQuoteModule>()),
   useCancellationQuote: vi
     .fn()
     .mockReturnValue({ quote: null, isLoading: false, isUnknown: false }),
@@ -253,7 +255,7 @@ vi.mock("../components/timeline/MarkNoShowDialog", async () => {
       onConfirm,
       onClose,
     }: {
-      onConfirm: () => Promise<void>;
+      onConfirm: (despiteSeating: boolean) => Promise<void>;
       onClose: () => void;
     }) => {
       const [outcome, setOutcome] = useState("");
@@ -262,7 +264,7 @@ vi.mock("../components/timeline/MarkNoShowDialog", async () => {
           <button
             data-testid="no-show-confirm"
             onClick={() =>
-              onConfirm().then(
+              onConfirm(false).then(
                 () => setOutcome("resolved"),
                 () => setOutcome("rejected")
               )
@@ -317,6 +319,13 @@ vi.mock("../components/timeline/EditReservationDrawer", async () => {
   };
 });
 
+// Set by a test to have the dialog mock seat the walk-in on a join.
+const joined = vi.hoisted(() => ({ id: "" }));
+vi.mock("../hooks/useTableCombinations.js", async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  useTableCombinations: () => ({ data: [{ id: "join-1", name: "Patio pair" }] }),
+}));
+
 vi.mock("../components/timeline/WalkInDialog", async () => {
   const { useState } = await vi.importActual<typeof React>("react");
   return {
@@ -336,6 +345,7 @@ vi.mock("../components/timeline/WalkInDialog", async () => {
         venueId?: string;
         guestName: string;
         guestId?: string;
+        combinationId?: string;
       }) => Promise<void>;
       onClose: () => void;
     }) => {
@@ -351,6 +361,7 @@ vi.mock("../components/timeline/WalkInDialog", async () => {
                 venueId,
                 guestName: "Walk-in Guest",
                 guestId: "gst_1",
+                ...(joined.id ? { combinationId: joined.id } : {}),
               }).then(
                 () => setOutcome("resolved"),
                 () => setOutcome("rejected")
@@ -520,6 +531,7 @@ vi.mock("@mattbutlerengineering/rialto", async () => {
       </div>
     ),
     Stack: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
+    Heading: ({ children }: { children: React.ReactNode }) => <h2>{children}</h2>,
     Text: ({ children, className }: { children: React.ReactNode; className?: string }) => (
       <span className={className}>{children}</span>
     ),
@@ -1231,6 +1243,101 @@ describe("TimelinePage", () => {
       } as ReturnType<typeof useDepositByReservation>);
     });
 
+    it.each([
+      ["partly", 4_000, 5_000],
+      ["fully", 5_000, undefined],
+    ])(
+      "quotes only what is left of a %s refunded deposit (#15376)",
+      async (_name, postCaptureRefundCents, depositAmountCents) => {
+        vi.mocked(useDepositByReservation).mockReturnValue({
+          data: {
+            status: "applied",
+            amountCents: 5_000,
+            currency: "usd",
+            postCaptureRefundCents,
+          },
+          isLoading: false,
+          error: null,
+        } as ReturnType<typeof useDepositByReservation>);
+        renderPage();
+        fireEvent.click(await screen.findByTestId("res-r1"));
+        expect(useCancellationQuote).toHaveBeenLastCalledWith(
+          expect.objectContaining({
+            depositAmountCents,
+            alreadyRefundedCents: postCaptureRefundCents,
+          })
+        );
+        vi.mocked(useDepositByReservation).mockReturnValue({
+          data: null,
+          isLoading: false,
+          error: null,
+        } as ReturnType<typeof useDepositByReservation>);
+      }
+    );
+
+    it("quotes the refund still being retried, as the assistant does (#15387)", async () => {
+      vi.mocked(useDepositByReservation).mockReturnValue({
+        data: {
+          status: "partial_refunded",
+          amountCents: 5_000,
+          currency: "usd",
+          refundAmountCents: 2_000,
+        },
+        isLoading: false,
+        error: null,
+      } as ReturnType<typeof useDepositByReservation>);
+      const cancelReservation = vi.fn().mockResolvedValue(undefined);
+      vi.mocked(useTimelineData).mockReturnValue(makeTimelineData({ cancelReservation }));
+      renderPage();
+      fireEvent.click(await screen.findByTestId("res-r1"));
+      fireEvent.click(await screen.findByText("Cancel Reservation"));
+      fireEvent.click(await screen.findByTestId("cancel-confirm"));
+      await waitFor(() => {
+        expect(cancelReservation).toHaveBeenCalledWith(
+          "r1",
+          expect.objectContaining({
+            quote: expect.objectContaining({
+              label: "Late cancellation fee: $30.00 — refund $20.00",
+            }),
+          })
+        );
+      });
+      vi.mocked(useDepositByReservation).mockReturnValue({
+        data: null,
+        isLoading: false,
+        error: null,
+      } as ReturnType<typeof useDepositByReservation>);
+    });
+
+    it("names the deposit already kept in the staff cancel dialog (#15399)", async () => {
+      vi.mocked(useDepositByReservation).mockReturnValue({
+        data: { status: "forfeited", amountCents: 5_000, currency: "usd" },
+        isLoading: false,
+        error: null,
+      } as ReturnType<typeof useDepositByReservation>);
+      const cancelReservation = vi.fn().mockResolvedValue(undefined);
+      vi.mocked(useTimelineData).mockReturnValue(makeTimelineData({ cancelReservation }));
+      renderPage();
+      fireEvent.click(await screen.findByTestId("res-r1"));
+      fireEvent.click(await screen.findByText("Cancel Reservation"));
+      fireEvent.click(await screen.findByTestId("cancel-confirm"));
+      await waitFor(() => {
+        expect(cancelReservation).toHaveBeenCalledWith(
+          "r1",
+          expect.objectContaining({
+            quote: expect.objectContaining({
+              label: "The $50.00 deposit was already kept and won't be returned",
+            }),
+          })
+        );
+      });
+      vi.mocked(useDepositByReservation).mockReturnValue({
+        data: null,
+        isLoading: false,
+        error: null,
+      } as ReturnType<typeof useDepositByReservation>);
+    });
+
     it("says nothing about money when the booking holds no deposit (#15003)", async () => {
       const cancelReservation = vi.fn().mockResolvedValue(undefined);
       vi.mocked(useTimelineData).mockReturnValue(makeTimelineData({ cancelReservation }));
@@ -1450,7 +1557,7 @@ describe("TimelinePage", () => {
       });
       fireEvent.click(screen.getByTestId("no-show-confirm"));
       await waitFor(() => {
-        expect(markNoShow).toHaveBeenCalledWith("r1");
+        expect(markNoShow).toHaveBeenCalledWith("r1", false);
       });
     });
 
@@ -1695,6 +1802,16 @@ describe("TimelinePage", () => {
   });
 
   describe("walk-in flow", () => {
+    it("names the join a walk-in was seated on (#15279)", async () => {
+      joined.id = "join-1";
+      vi.mocked(useTimelineData).mockReturnValue(makeTimelineData());
+      renderPage();
+      fireEvent.click(await screen.findByText("Walk-in"));
+      fireEvent.click(await screen.findByTestId("walkin-confirm"));
+      expect((await screen.findAllByText(/Patio pair/)).length).toBeGreaterThan(0);
+      joined.id = "";
+    });
+
     it("calls createWalkIn from useTimelineData", async () => {
       const createWalkIn = vi.fn().mockResolvedValue(WALK_IN_RESERVATION);
       vi.mocked(useTimelineData).mockReturnValue(
@@ -2308,6 +2425,30 @@ describe("TimelinePage", () => {
 
     afterEach(() => {
       resetDesktop();
+    });
+
+    it("sums the night up on one line, so bookings start higher", async () => {
+      setMobile();
+      renderPage();
+      const stats = screen.getByTestId("timeline-stats");
+      await waitFor(() => {
+        expect(stats).toHaveTextContent("Reservations 1 · Covers 4 · Confirmed 1 · Pending 0");
+      });
+      expect(within(stats).queryByRole("group")).toBeNull();
+    });
+
+    it("says the totals are unavailable when the night could not load", () => {
+      setMobile();
+      vi.mocked(useTimelineData).mockReturnValue(
+        makeTimelineData({ fetchError: new Error("Network error"), reservations: [], tables: [] })
+      );
+      renderPage();
+      const stats = screen.getByTestId("timeline-stats");
+      expect(within(stats).getByText(/Covers, unavailable/)).toHaveClass("srOnly");
+      expect(within(stats).getByText(/^Reservations — · Covers —/).parentElement).toHaveAttribute(
+        "aria-hidden",
+        "true"
+      );
     });
 
     it("renders mobile drawer when matchMedia matches", async () => {
@@ -3398,8 +3539,9 @@ describe("TimelinePage", () => {
       expect(tabletBlock).not.toBeNull();
       expect(tabletBlock?.[1]).toMatch(/\.sidebar\s*\{[^}]*display:\s*none/);
       // The phone block keeps its compact header rules; the sidebar rule no longer lives there.
-      const phoneBlock = css.match(/@media \(max-width: 768px\) \{([\s\S]*?)\n\}/);
-      expect(phoneBlock?.[1] ?? "").not.toMatch(/\.sidebar/);
+      const phoneBlock = css.match(/@media \(max-width: 767px\) \{([\s\S]*?)\n\}/);
+      expect(phoneBlock).not.toBeNull();
+      expect(phoneBlock?.[1]).not.toMatch(/\.sidebar/);
     });
 
     it("wraps the date row and the stats row across the tablet band, so 768 px never scrolls sideways (#11238)", () => {

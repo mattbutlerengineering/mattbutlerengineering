@@ -15,7 +15,6 @@ import { genFormFillRoutes } from "./routes/gen-form-fill.js";
 import { floorPlanImportRoutes } from "./routes/floor-plan-import-route.js";
 import { feedbackRoutes } from "./routes/feedback.js";
 import { chatConversationRoutes } from "./routes/chat-conversations.js";
-import { chatHandoffRoutes } from "./routes/chat-handoffs.js";
 import { agentMemoryRoutes } from "./routes/agent-memory.js";
 import { venueKnowledgeRoutes } from "./routes/venue-knowledge.js";
 import { agentAutonomyRoutes } from "./routes/agent-autonomy.js";
@@ -68,7 +67,6 @@ export async function buildApp(options: AppOptions = {}): Promise<FastifyInstanc
   await fastify.register(floorPlanImportRoutes);
   await fastify.register(feedbackRoutes);
   await fastify.register(chatConversationRoutes);
-  await fastify.register(chatHandoffRoutes);
   await fastify.register(agentMemoryRoutes);
   await fastify.register(venueKnowledgeRoutes);
   await fastify.register(agentAutonomyRoutes);

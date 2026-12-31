@@ -1,6 +1,6 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, afterEach, beforeEach } from "vitest";
 import { identityOf } from "../resource-identity/registry.js";
-import { render, screen, fireEvent, waitFor, within } from "@testing-library/react";
+import { act, render, screen, fireEvent, waitFor, within } from "@testing-library/react";
 import { MemoryRouter, useNavigate } from "react-router";
 import { useLiveAvailability } from "../hooks/useLiveAvailability.js";
 import { WaitlistPage } from "./WaitlistPage.js";
@@ -16,15 +16,17 @@ import {
   useRefreshWaitlist,
 } from "../hooks/useWaitlist.js";
 import { useTables } from "../hooks/useTables.js";
+import { useTableCombinations } from "../hooks/useTableCombinations.js";
 import { useApiClient } from "../hooks/useApiClient.js";
 import { useStaffTonight, type StaffTonight } from "../hooks/useStaffTonight.js";
+import { useViewport } from "../hooks/useViewport.js";
 import { useVenueTeam } from "../hooks/useVenueTeam.js";
 import {
   apiWrapper,
   fakeApi,
   resetFakeApi,
 } from "../components/availability/closure-api-test-helpers.js";
-import type { AvailabilityBlock, Guest, Table, WaitlistEntry } from "@mbe/types";
+import type { AvailabilityBlock, Guest, Table, TableCombination, WaitlistEntry } from "@mbe/types";
 import type { UseGuestLookupParams, UseGuestLookupResult } from "../hooks/useGuestLookup.js";
 import { pickAnnouncement } from "../components/crm/guest-lookup-rows.js";
 import React from "react";
@@ -60,8 +62,10 @@ vi.mock("../hooks/useWaitlist.js", () => ({
   useRefreshWaitlist: vi.fn(),
 }));
 vi.mock("../hooks/useTables.js", () => ({ useTables: vi.fn() }));
+vi.mock("../hooks/useTableCombinations.js", () => ({ useTableCombinations: vi.fn() }));
 vi.mock("../hooks/useApiClient.js", () => ({ useApiClient: vi.fn() }));
 vi.mock("../hooks/useLiveAvailability.js", () => ({ useLiveAvailability: vi.fn() }));
+vi.mock("../hooks/useViewport.js", () => ({ useViewport: vi.fn(() => "desktop") }));
 vi.mock("../hooks/useStaffTonight.js", () => ({ useStaffTonight: vi.fn() }));
 vi.mock("../hooks/useVenueTeam.js", () => ({ useVenueTeam: vi.fn() }));
 const mockRefreshList = vi.fn();
@@ -72,10 +76,13 @@ vi.mock("../hooks/useRefreshAvailability.js", () => ({
 
 vi.mock("../components/PageHeader", () => ({
   // tabIndex={-1} like the real one: useFocusAfter's pageHeading target lands here.
-  PageHeader: ({ title }: { title: string }) => (
-    <h1 tabIndex={-1} data-testid="page-header">
-      {title}
-    </h1>
+  PageHeader: ({ title, aside }: { title: string; aside?: React.ReactNode }) => (
+    <>
+      <h1 tabIndex={-1} data-testid="page-header">
+        {title}
+      </h1>
+      {aside}
+    </>
   ),
 }));
 
@@ -252,6 +259,15 @@ const makeEntry = (overrides: Partial<WaitlistEntry> = {}): WaitlistEntry => ({
   ...overrides,
 });
 
+function mockQueue(data: WaitlistEntry[]) {
+  vi.mocked(useWaitlist).mockReturnValue({
+    data,
+    isLoading: false,
+    error: null,
+    refetch: vi.fn(),
+  });
+}
+
 function renderPage() {
   return render(
     <MemoryRouter>
@@ -329,6 +345,19 @@ const makeTable = (overrides: Partial<Table> = {}): Table => ({
   ...overrides,
 });
 
+const makeJoin = (overrides: Partial<TableCombination> = {}): TableCombination => ({
+  id: "join-1",
+  venueId: "venue-abc",
+  name: "Window pair",
+  tableIds: [],
+  minSeats: 5,
+  maxSeats: 8,
+  isActive: true,
+  createdAt: "2026-01-01T00:00:00.000Z",
+  updatedAt: "2026-01-01T00:00:00.000Z",
+  ...overrides,
+});
+
 const OPEN_TONIGHT: StaffTonight = {
   serviceDate: "2026-10-23",
   waitlistClosed: false,
@@ -398,6 +427,12 @@ describe("WaitlistPage", () => {
     vi.mocked(useVenue).mockReturnValue(mockVenue);
     vi.mocked(useTables).mockReturnValue({
       data: [makeTable()],
+      isLoading: false,
+      error: null,
+      refetch: vi.fn(),
+    });
+    vi.mocked(useTableCombinations).mockReturnValue({
+      data: [],
       isLoading: false,
       error: null,
       refetch: vi.fn(),
@@ -695,22 +730,82 @@ describe("WaitlistPage", () => {
     expect(screen.getByTestId("empty-state")).toHaveTextContent("No one waiting");
   });
 
-  it("offers an action inside the empty state that focuses the add-to-waitlist form", () => {
-    window.HTMLElement.prototype.scrollIntoView = vi.fn();
-    vi.mocked(useWaitlist).mockReturnValue({
-      data: [],
-      isLoading: false,
-      error: null,
-      refetch: vi.fn(),
+  it("doesn't repeat the add form's button in the empty message", () => {
+    mockQueue([]);
+    renderPage();
+    expect(within(screen.getByTestId("empty-state")).queryByRole("button")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Add a Guest" })).toBeNull();
+  });
+
+  describe("on a phone", () => {
+    beforeEach(() => {
+      vi.mocked(useViewport).mockReturnValue("phone");
+    });
+    afterEach(() => {
+      vi.mocked(useViewport).mockReturnValue("desktop");
     });
 
-    renderPage();
+    const addButton = () => screen.getByRole("button", { name: "Add a Guest" });
+    const guestName = () => screen.getByLabelText(/guest name/i);
 
-    const empty = screen.getByTestId("empty-state");
-    const actionButton = within(empty).getByRole("button");
-    fireEvent.click(actionButton);
+    it("keeps the add form closed until it's asked for, so the queue comes first", () => {
+      mockQueue([makeEntry({ id: "w1" })]);
+      renderPage();
 
-    expect(screen.getByLabelText(/guest name/i)).toHaveFocus();
+      expect(guestName()).not.toBeVisible();
+      expect(addButton()).toHaveAttribute("aria-expanded", "false");
+      fireEvent.click(addButton());
+
+      expect(guestName()).toBeVisible();
+      expect(guestName()).toHaveFocus();
+      expect(addButton()).toHaveAttribute("aria-expanded", "true");
+    });
+
+    it("opens the form above the queue, where a live update can't move it", () => {
+      mockQueue([makeEntry({ id: "w1" })]);
+      renderPage();
+      fireEvent.click(addButton());
+
+      expect(guestName().compareDocumentPosition(screen.getByTestId("waitlist-entry-w1"))).toBe(
+        Node.DOCUMENT_POSITION_FOLLOWING
+      );
+    });
+
+    it("keeps a half-typed party when the form is closed and opened again", () => {
+      mockQueue([]);
+      renderPage();
+      fireEvent.click(addButton());
+      fireEvent.change(guestName(), { target: { value: "Rivera" } });
+      fireEvent.click(addButton());
+      expect(guestName()).not.toBeVisible();
+
+      fireEvent.click(addButton());
+      expect(guestName()).toHaveValue("Rivera");
+    });
+
+    it("keeps the form open when the phone is turned upright while someone is typing", () => {
+      vi.mocked(useViewport).mockReturnValue("tablet");
+      mockQueue([]);
+      const { rerender } = renderPage();
+      act(() => guestName().focus());
+
+      vi.mocked(useViewport).mockReturnValue("phone");
+      rerender(
+        <MemoryRouter>
+          <WaitlistPage />
+        </MemoryRouter>
+      );
+      expect(guestName()).toBeVisible();
+      expect(guestName()).toHaveFocus();
+    });
+
+    it("offers no add button while the waitlist is closed, and says it is closed", () => {
+      vi.mocked(useStaffTonight).mockReturnValue({ ...OPEN_TONIGHT, waitlistClosed: true });
+      mockQueue([]);
+      renderPage();
+      expect(screen.queryByRole("button", { name: "Add a Guest" })).toBeNull();
+      expect(screen.getByTestId("waitlist-closed")).toBeVisible();
+    });
   });
 
   it('a load failure shows "Couldn\'t load the waitlist." with the house sentence and a Retry — never the request line', () => {
@@ -1610,6 +1705,49 @@ describe("WaitlistPage", () => {
       await waitFor(() => expect(mockRefreshList).toHaveBeenCalled());
     });
 
+    it("seats a party no single table fits on tables that join (#15075)", async () => {
+      const walkIn = vi.fn().mockResolvedValue({ id: "res-1" });
+      vi.mocked(useApiClient).mockReturnValue({
+        reservations: { walkIn },
+      } as unknown as ReturnType<typeof useApiClient>);
+      vi.mocked(useTables).mockReturnValue({
+        data: [makeTable({ id: "t1" }), makeTable({ id: "t2" })],
+        isLoading: false,
+        error: null,
+        refetch: vi.fn(),
+      });
+      vi.mocked(useTableCombinations).mockReturnValue({
+        data: [makeJoin({ tableIds: ["t1", "t2"] })],
+        isLoading: false,
+        error: null,
+        refetch: vi.fn(),
+      });
+      vi.mocked(useWaitlist).mockReturnValue({
+        data: [makeEntry({ id: "wl-1", partySize: 8, guestName: "Jane Doe" })],
+        isLoading: false,
+        error: null,
+        refetch: vi.fn(),
+      });
+
+      renderPage();
+      expect(screen.getByRole("option", { name: "Window pair (seats 8)" })).toBeInTheDocument();
+      fireEvent.click(screen.getByRole("button", { name: "Seat" }));
+
+      await waitFor(() => {
+        expect(walkIn).toHaveBeenCalledWith({
+          partySize: 8,
+          guestName: "Jane Doe",
+          venueId: "venue-abc",
+          tableId: "t1",
+          combinationId: "join-1",
+          waitlistEntryId: "wl-1",
+        });
+      });
+      await waitFor(() =>
+        expect(pageStatus()).toHaveTextContent(/^Seated Jane Doe at Window pair/)
+      );
+    });
+
     it('seat success speaks the sentence once, toasts a "View on Timeline" handoff to the booking\'s day on the Timeline with the party selected, and focuses the next card', async () => {
       const walkIn = vi.fn().mockResolvedValue({ id: "res-77", date: "2026-05-14" });
       vi.mocked(useApiClient).mockReturnValue({
@@ -1860,6 +1998,31 @@ describe("WaitlistPage", () => {
       vi.mocked(useStaffTonight).mockReturnValue(pausedTonight(["t4", "t6"]));
       rerender(page);
       expect(screen.getByLabelText("Table")).toHaveValue("t4");
+    });
+
+    it("never preselects a join with a paused table, but lets the host pick it", async () => {
+      vi.mocked(useStaffTonight).mockReturnValue(pausedTonight(["t6"]));
+      vi.mocked(useWaitlist).mockReturnValue({
+        data: [makeEntry({ id: "wl-1", partySize: 8 })],
+        isLoading: false,
+        error: null,
+        refetch: vi.fn(),
+      });
+      vi.mocked(useTableCombinations).mockReturnValue({
+        data: [makeJoin({ tableIds: ["t4", "t6"] })],
+        isLoading: false,
+        error: null,
+        refetch: vi.fn(),
+      });
+      renderPage();
+      const seat = screen.getByRole("button", { name: "Seat" });
+      expect(seat).toBeDisabled();
+
+      fireEvent.change(screen.getByLabelText("Table"), { target: { value: "join-1" } });
+      fireEvent.click(seat);
+      await waitFor(() =>
+        expect(walkIn).toHaveBeenCalledWith(expect.objectContaining({ combinationId: "join-1" }))
+      );
     });
 
     it("holds Seat until the host picks one when every table that fits is paused", () => {

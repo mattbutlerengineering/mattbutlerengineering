@@ -42,7 +42,7 @@ describe("AgentAutonomyCard (#12056)", () => {
     vi.clearAllMocks();
   });
 
-  it("renders per-task autonomy tiers, updates a tier, and keeps Autonomous disabled", async () => {
+  it("renders per-task autonomy tiers, updates a tier, and explains Autonomous once", async () => {
     mockGet.mockResolvedValue(SETTINGS);
     mockUpdate.mockResolvedValue({ ...SETTINGS, reservations: "observe" });
 
@@ -55,11 +55,8 @@ describe("AgentAutonomyCard (#12056)", () => {
       expect(mockUpdate).toHaveBeenCalledWith("venue-1", { reservations: "observe" });
     });
 
-    const autonomousButtons = screen.getAllByRole("button", { name: "Autonomous" });
-    expect(autonomousButtons).toHaveLength(5);
-    for (const btn of autonomousButtons) {
-      expect(btn).toBeDisabled();
-    }
+    expect(screen.queryByRole("button", { name: "Autonomous" })).toBeNull();
+    expect(screen.getAllByText(/Autonomous execution is not enabled yet/)).toHaveLength(1);
   });
 
   it("claims no level it has not read, and reads again on Retry (#14707)", async () => {

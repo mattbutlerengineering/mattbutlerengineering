@@ -107,9 +107,9 @@
       "limit": "4.5 kB"
     },
     {
-      "name": "Host stand page (read-only live floor plan, waitlist and arrivals panel, minute clock, presence rings; 2.82 kB measured in #12381; 3.97 kB once the seat drag, confirm dialog and optimistic rollback joined it, #12382; 5.69 kB once the Seat at control, keyboard pick-up and arrival Seat joined it, #12383; 6.68 kB once the text-first action, its confirm step, the claim countdown badge and the notify hook joined it, #12384; 7.14 kB once the suggested-table top-pick/runner-up highlight and party selection joined it, #12760; raised to 9 kB at #12944 for usePublishChatFocus table/waitlist/arrival focus publishing, 8.63 kB brotlied measured locally)",
+      "name": "Host stand page (read-only live floor plan, waitlist and arrivals panel, minute clock, presence rings; 2.82 kB measured in #12381; 3.97 kB once the seat drag, confirm dialog and optimistic rollback joined it, #12382; 5.69 kB once the Seat at control, keyboard pick-up and arrival Seat joined it, #12383; 6.68 kB once the text-first action, its confirm step, the claim countdown badge and the notify hook joined it, #12384; 7.14 kB once the suggested-table top-pick/runner-up highlight and party selection joined it, #12760; raised to 9 kB at #12944 for usePublishChatFocus table/waitlist/arrival focus publishing, 8.63 kB brotlied measured locally; raised to 11.8 kB for the table list and the reasons an arrival has no Seat, 11.23 kB at #15385)",
       "path": "dist/assets/HostStandPage-*.js",
-      "limit": "11 kB"
+      "limit": "11.8 kB"
     },
     {
       "name": "Close Dialog + Call list (shared by the availability page and the timeline's Tonight panel; rollup named the chunk for CallListDialog until #8538 and now names it for tonight-state; +0.7 kB for the holiday calendar behind 'Closed for Thanksgiving'; +2.5 kB for Close on several dates: a closure per date, the per-date impact and the date list; +1 kB at #8528 for the Tonight/Tomorrow/holiday chips and the opening-to-close Starting-at list, 14.19 kB measured; +0.5 kB at #8538 for tonight-state, which the header Today line now shares with this chunk, 14.73 kB measured; +0.4 kB at #8689 for the date-first Close dialog: the incomplete-label text, the What summary line, the end-date and holiday fields, the note disclosure and the post-save focus, 15.1 kB measured; 15.2 kB (15,196 B) measured once availability-hub C2.3, #8803, and E4.1, #8806, moved the chunk's imports, the conflict-problem parser splitting into its own chunk, without adding Close dialog code: the brotlied size moves by tens of bytes with chunk hashes, so the limit has 0.2 kB of room; the hub (H1.6, PR 8810) moved the Today line and holiday decisions into their own budgeted chunk, so rollup names this one for CallListDialog again, 13.83 kB measured; 13.86 kB (13,859 B) at availability-hub C2.5; at C2.4 the Availability layout loads the Close dialog with its own lazy import, so rollup names the chunk for CloseDialog and the Call list (1,000 B) goes to a chunk of its own below the coverage floor: 13.45 kB (13,447 B) measured, then 13.43 kB re-measured at #8761, limit unchanged)",
@@ -307,9 +307,9 @@
       "limit": "4 kB"
     },
     {
-      "name": "Weekly schedules page (ADR-041 Concept 1, #12840; 3.48 kB brotlied measured)",
+      "name": "Weekly schedules page (ADR-041 Concept 1, #12840; 3.48 kB brotlied measured; raised to 4.6 kB for the rows of equal days and their day picker, 4.3 kB at #15377)",
       "path": "dist/assets/AvailabilitySchedulesPage-*.js",
-      "limit": "4.2 kB"
+      "limit": "4.6 kB"
     },
     {
       "name": "Date exceptions page (ADR-041 Concept 2, #12840; 7.06 kB brotlied measured; 7.69 kB at #14262 with hours shown and edited per service; raised to 8.5 kB for the seating \"Apply this seating\" fills in, 8.26 kB at #14943)",
@@ -352,9 +352,9 @@
       "limit": "3 kB"
     },
     {
-      "name": "PublicBookingCheckoutPage lazy chunk (#13694; 2.56 kB brotlied measured)",
+      "name": "PublicBookingCheckoutPage lazy chunk (#13694; raised to 4 kB for finishing, wording and pricing a checkout after a reload, #15455 #15457 #15460 #15467, 3.56 kB brotlied measured)",
       "path": "dist/assets/PublicBookingCheckoutPage-*.js",
-      "limit": "3.5 kB"
+      "limit": "4 kB"
     },
     {
       "name": "PreServiceNudges shared chunk (crossed the 5 kB raw floor with the dismiss and re-enable error alerts, #13767; 1.89 kB gzip, 5.3 kB raw)",

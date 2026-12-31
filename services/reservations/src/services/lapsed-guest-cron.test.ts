@@ -315,7 +315,7 @@ describe("createLapsedGuestMonitor (prisma interface)", () => {
       communicationPreference: true,
       reservations: expect.objectContaining({
         where: { status: "COMPLETED" },
-        select: { startTime: true },
+        select: { startTime: true, eventId: true },
       }),
     });
   });
@@ -549,6 +549,7 @@ describe("dispatchAutoWinBacksForVenue (#12879)", () => {
     communicationPreference: "both",
     avgFrequencyDays: 7,
     daysSinceLastVisit: 21,
+    canReceiveWinBack: true,
     daysOverdue: 7,
     ...over,
   });

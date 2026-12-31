@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from "vitest";
 import { renderHook, act } from "@testing-library/react";
-import type { Table, WaitlistEntry } from "@mbe/types";
+import type { Table, TableCombination, WaitlistEntry } from "@mbe/types";
 import { useSeatDrag } from "./useSeatDrag.js";
 
 function table(id: string, capacity: number, status: Table["status"] = "AVAILABLE"): Table {
@@ -59,7 +59,7 @@ describe("useSeatDrag", () => {
     const { result, onDrop } = setup();
     begin(result);
     act(() => result.current.drop("t4"));
-    expect(onDrop).toHaveBeenCalledWith(entry, tables[1]);
+    expect(onDrop).toHaveBeenCalledWith(entry, expect.objectContaining({ tableIds: ["t4"] }));
     expect(result.current.drag).toBeNull();
     expect(result.current.candidateIds).toBeUndefined();
   });
@@ -132,5 +132,28 @@ describe("useSeatDrag", () => {
     act(() => result.current.start(entry, { clientX: 0, clientY: 0, button: 2 } as PointerEvent));
     move(80, 0);
     expect(result.current.drag).toBeNull();
+  });
+});
+
+describe("useSeatDrag with joined tables (#15279)", () => {
+  const eight = { ...entry, partySize: 8 } as WaitlistEntry;
+  const four = [table("a", 4), table("b", 4), table("c", 4)];
+  const join = (id: string, tableIds: string[]) =>
+    ({ id, name: id, tableIds, minSeats: 5, maxSeats: 8, isActive: true }) as TableCombination;
+
+  it("drop on a shared table takes the join with no paused table", () => {
+    const onDrop = vi.fn();
+    const { result } = renderHook(() =>
+      useSeatDrag({
+        tables: four,
+        combinations: [join("ab", ["a", "b"]), join("bc", ["b", "c"])],
+        pausedTableIds: new Set(["a"]),
+        onDrop,
+        onCancel: vi.fn(),
+      })
+    );
+    begin(result, eight);
+    act(() => result.current.drop("b"));
+    expect(onDrop).toHaveBeenCalledWith(eight, expect.objectContaining({ combinationId: "bc" }));
   });
 });

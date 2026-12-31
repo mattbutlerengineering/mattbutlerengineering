@@ -7,8 +7,8 @@ const PAGE_CSS = readFileSync(
   "utf-8"
 );
 const PAGE_TSX = readFileSync(resolve(process.cwd(), "src/pages/FloorPlanEditorPage.tsx"), "utf-8");
-const WALLS_CSS = readFileSync(
-  resolve(process.cwd(), "src/components/floor-plan/WallsPanel.module.css"),
+const WALLS_TSX = readFileSync(
+  resolve(process.cwd(), "src/components/floor-plan/WallsPanel.tsx"),
   "utf-8"
 );
 const LEGEND_CSS = readFileSync(
@@ -37,10 +37,6 @@ function rule(block: string, selector: string): string {
   return match?.[1] ?? "";
 }
 
-function declaration(block: string, property: string): string | undefined {
-  return new RegExp(`(?:^|[;\\s])${property}:\\s*([^;]+);`).exec(block)?.[1];
-}
-
 describe("FloorPlanEditorPage sidebar rhythm (#12551)", () => {
   it("renders the sections list without bullets or indent, keeping list semantics", () => {
     const list = rule(PAGE_CSS, "sectionList");
@@ -61,10 +57,10 @@ describe("FloorPlanEditorPage sidebar rhythm (#12551)", () => {
   );
 
   it("styles 'Walls and windows' like the other sidebar headings", () => {
-    const title = rule(WALLS_CSS, "title");
-    const sidebarTitle = rule(PAGE_CSS, "sidebarTitle");
-    expect(declaration(title, "font-size")).toBe(declaration(sidebarTitle, "font-size"));
-    expect(declaration(title, "font-weight")).toBe(declaration(sidebarTitle, "font-weight"));
+    const sidebar = [...PAGE_TSX.matchAll(/<Heading level=\{2\} size=\{(\d)\}/g)].map((m) => m[1]);
+    const walls = /<Heading level=\{2\} size=\{(\d)\} id="walls-panel-title"/.exec(WALLS_TSX)?.[1];
+    expect(sidebar).toHaveLength(3);
+    expect(new Set([...sidebar, walls])).toEqual(new Set(["6"]));
   });
 });
 
@@ -86,10 +82,8 @@ describe("FloorPlanEditorPage narrow layout (phones, and beside the open chat)",
     expect(rule(narrow, "sidebar")).toMatch(/flex-shrink:\s*0/);
   });
 
-  it("wraps the header so the title and actions never overflow the viewport", () => {
-    expect(rule(narrow, "header")).toMatch(/flex-wrap:\s*wrap/);
-    expect(rule(narrow, "header")).toMatch(/gap:\s*var\(--rialto-space-/);
-    expect(rule(narrow, "headerRight")).toMatch(/flex-wrap:\s*wrap/);
+  it("wraps the header actions so they never overflow the viewport", () => {
+    expect(rule(PAGE_CSS, "headerActions")).toMatch(/flex-wrap:\s*wrap/);
   });
 
   it("never introduces horizontal scroll", () => {

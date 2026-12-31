@@ -11,8 +11,11 @@ import { read } from "./metrics-store.mjs";
 
 export const WEEK_OVER_WEEK_DROP_THRESHOLD = 0.3;
 export const MIN_BASELINE_IMPRESSIONS = 20;
-export const MIN_BASELINE_CLICKS = 5;
 const DAY_MS = 86_400_000;
+
+/** Counts vary by about their square root, so two weeks this close can differ by chance. */
+const couldBeChance = (baseline, current) =>
+  baseline - current <= 2 * Math.sqrt(baseline + current);
 
 const dateAtOffset = (date, offset) => {
   const value = new Date(`${date}T00:00:00.000Z`);
@@ -95,9 +98,9 @@ export function evaluateSearchConsoleRegression(rows) {
   const regressions = [];
   for (const metric of ["clicks", "impressions"]) {
     const baseline = previous[metric];
-    if (metric === "clicks" ? baseline < MIN_BASELINE_CLICKS : baseline <= 0) continue;
+    if (baseline <= 0) continue;
     const decline = (baseline - current[metric]) / baseline;
-    if (decline >= WEEK_OVER_WEEK_DROP_THRESHOLD) {
+    if (decline >= WEEK_OVER_WEEK_DROP_THRESHOLD && !couldBeChance(baseline, current[metric])) {
       regressions.push({
         metric,
         baseline,

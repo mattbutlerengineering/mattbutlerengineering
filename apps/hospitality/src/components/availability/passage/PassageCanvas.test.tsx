@@ -44,8 +44,12 @@ describe("PassageCanvas", () => {
     start.mockImplementationOnce(() => {
       throw failure;
     });
-    const { rerender, unmount } = render(<PassageCanvas step={{ gate: 1, outcome: "booked" }} />);
+    const { container, rerender, unmount } = render(
+      <PassageCanvas step={{ gate: 1, outcome: "booked" }} />
+    );
     await waitFor(() => expect(reportHandledError).toHaveBeenCalledTimes(1));
+    // No scene, no box: an empty canvas would hold its height above the answer.
+    await waitFor(() => expect(container).toBeEmptyDOMElement());
     expect(reportHandledError).toHaveBeenCalledWith(failure, "passage-scene");
     expect(() => rerender(<PassageCanvas step={{ gate: 3, outcome: "booked" }} />)).not.toThrow();
     expect(setStep).not.toHaveBeenCalled();

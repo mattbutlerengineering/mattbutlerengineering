@@ -8,11 +8,22 @@
 
 .column {
   width: 100%;
-  max-width: 28rem;
+  max-width: 40rem;
 }
 
 .cardInset {
   padding: var(--rialto-space-lg);
+}
+
+/* A phone has no width to spare for a second inset inside the card's own padding. */
+@media (max-width: 639px) {
+  .page {
+    padding-inline: var(--rialto-space-md);
+  }
+
+  .cardInset {
+    padding: 0;
+  }
 }
 
 .card[data-reveal="animated"] {
@@ -60,4 +71,20 @@
 
 .actions > * {
   flex: 1 1 auto;
+}
+
+/* What an invited friend can do besides reply: quiet links under the cards. */
+.next {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  column-gap: var(--rialto-space-lg);
+}
+
+.nextLink {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: 44px;
+  color: var(--rialto-text-primary);
+  text-decoration: underline;
 }

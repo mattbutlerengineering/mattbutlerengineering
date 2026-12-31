@@ -545,7 +545,8 @@
       "connecting": "Connecting your browser to Identity",
       "signIn": "Sign In",
       "busy": "Heading to sign-in",
-      "caption": "Manage reservations, guests, and floor plans"
+      "caption": "Manage reservations, guests, and floor plans",
+      "guestHint": "Here about a booking? Use the link in your confirmation email."
     },
     "callback": {
       "label": "Verifying your sign-in",
@@ -798,6 +799,7 @@
       "upgradeFee": "Upgrade Fee ({{currency}})",
       "upgradeFeePlaceholder": "0.00",
       "upgradeFeeHint": "Optional fee added to the deposit when a guest picks this table. It is charged when they dine.",
+      "upgradeFeeUnsupported": "Upgrade fees aren't available in {{currency}} yet.",
       "minimumSpend": "Minimum Spend ({{currency}})",
       "minimumSpendPlaceholder": "0.00",
       "minimumSpendHint": "Optional minimum-spend guarantee shown before booking.",
@@ -1343,8 +1345,10 @@
       "cancelling": "Cancelling…",
       "fee": {
         "none": "No cancellation fee — full refund of {{refund}}",
+        "noneRemaining": "No cancellation fee — refund of the remaining {{refund}}",
         "late": "Late cancellation fee: {{fee}} — refund {{refund}}",
-        "noshow": "No-show fee: {{fee}} forfeited — refund {{refund}}"
+        "noshow": "No-show fee: {{fee}} forfeited — refund {{refund}}",
+        "kept": "The {{kept}} deposit was already kept and won't be returned"
       }
     },
     "noShowDialog": {
@@ -1352,6 +1356,9 @@
       "body": "Marking <guest/> as a no-show cannot be undone. If a deposit is on file, the venue's no-show fee policy applies — this may capture some or all of it, or refund it if no fee applies.",
       "failed": "Reservation not marked as no-show.",
       "keep": "Keep Reservation",
+      "confirmNeverSat": "They Never Sat, Mark No-Show",
+      "seatedTitle": "Are you sure?",
+      "seated": "The table history shows this party sat down. Mark them as a no-show only if the wrong booking was seated.",
       "confirm": "Mark No-Show",
       "marking": "Marking…"
     },
@@ -1444,10 +1451,11 @@
     "table-not-free": "This table is not free. Pick another table, or clear this one first.",
     "party-does-not-fit": "This table is not the right size for the party. Pick another table or change the party size.",
     "booking-busy": "This booking is being updated right now. Try again in a moment.",
-    "party-already-left": "This party was seated and has left, so it can't be marked as a no-show. Leave the booking as it is.",
+    "party-was-seated": "This party is on record as seated. Confirm that you want to go ahead.",
     "payment-settling": "The deposit is still being processed. Try again in a few minutes.",
     "event-table-not-active": "One of these tables is no longer in use. Take it off the proposal and try again.",
     "event-deposit-over-total": "The deposit can't be more than the total price. Lower the deposit or raise the total.",
+    "event-deposit-currency": "Deposits aren't available in this venue's currency yet. Set the deposit to zero.",
     "event-already-accepted": "The guest already accepted this proposal, so it can't be changed. Contact the guest about any change.",
     "event-link-already-sent": "A link was already sent for these terms. Change the proposal to send a new one.",
     "event-request-closed": "This request was declined or has expired. Ask the guest to send a new one.",
@@ -1470,6 +1478,7 @@
     "combination-too-few-tables": "Choose at least two tables to combine.",
     "combination-seats-invalid": "Min guests must be at least 1 and no more than max guests.",
     "combination-tables-unavailable": "One or more of these tables are deleted, switched off or not on the active floor plan. Delete this combination and create a new one with tables from the active floor plan.",
+    "combination-new-tables-unavailable": "One or more of these tables are switched off. Switch them on in the floor plan, or pick other tables.",
     "combination-has-upcoming": "This combination has upcoming bookings. Move or cancel them first. If someone is booking it right now, wait a few minutes and try again.",
     "floor-plan-active": "This is the active floor plan. Activate another one before you delete it.",
     "floor-plan-has-upcoming": "This floor plan's tables have upcoming bookings. Move or cancel them before you delete it.",
@@ -1933,7 +1942,6 @@
       "cancel": "Cancel",
       "cancelling": "Cancelling…",
       "selectTable": "Please select a table.",
-      "theTable": "the table",
       "alreadySeated": "{{name}} was already seated.",
       "notNotified": "Not notified.",
       "notRemoved": "Not removed.",
@@ -1968,7 +1976,10 @@
       "previewMinimumSpend": "Minimum spend: {{amount}}",
       "previewNoFee": "Included at no extra charge",
       "confirmTable": "Confirm this table",
-      "mapPricingLegend": "Select a table on the map to preview features and pricing."
+      "mapPricingLegend": "Select a table on the map to preview features and pricing.",
+      "mapAvailable": "Available",
+      "mapUnavailable": "Not available",
+      "mapInstructions": "Choose an available table to see its details."
     },
     "title": "Make a Reservation",
     "subtitle": {
@@ -2249,6 +2260,7 @@
       "manageLink": "Manage or cancel request",
       "manage": {
         "documentTitle": "Manage Opening Request",
+        "venueDocumentTitle": "Manage Opening Request — {{venue}}",
         "loading": "Loading your request...",
         "invalidHeading": "Invalid or missing link",
         "invalidDescription": "This opening request link is missing, invalid, or no longer available. You can search for another time on the booking page.",
@@ -2357,6 +2369,8 @@
       "invalidLinkDescription": "This link has expired or does not match this booking. Ask for a new link.",
       "missingLinkHeading": "Checkout link incomplete",
       "missingLinkDescription": "This checkout link is missing your hold or session details. Return to the booking page to start a new reservation.",
+      "alreadyConfirmedHeading": "Your booking is confirmed",
+      "alreadyConfirmedDescription": "This booking is already confirmed, so there is nothing more to pay. Check your email for the confirmation and a link to manage it.",
       "expiredHeading": "Reservation hold expired",
       "expiredDescription": "We could no longer find an active hold for this link. Choose a new time on the booking page to reserve.",
       "unavailableHeading": "Online deposit unavailable",
@@ -2456,6 +2470,7 @@
         "refunded": "Released",
         "partial_refunded": "Partially refunded",
         "partial_refundedWithAmount": "Partially refunded ({{refunded}} returned)",
+        "partial_refundedUnsent": "Partially refunded ({{refunded}} refund on its way)",
         "upgradeFeeCharged": "Only the {{charged}} table upgrade fee was charged",
         "forfeited": "Forfeited",
         "uncollectable": "Hold expired"
@@ -2636,16 +2651,12 @@
     "documentTitle": "Your event proposal — Hospitality",
     "venueDocumentTitle": "Your event proposal from {{venue}}",
     "loading": "Loading your proposal...",
-    "heading": "Your event proposal",
+    "heading": "Your event at {{venue}}",
     "cardLabel": "Proposal from {{venue}}",
     "seats_one": "{{count}} seat",
     "seats_other": "{{count}} seats",
     "arrangementLabel": "Table arrangement",
-    "termsTitle": "Terms",
-    "pricePerHead": "Price per guest",
     "minimumSpend": "Minimum spend",
-    "deposit": "Deposit due on acceptance",
-    "accept": "Accept & pay deposit",
     "accepting": "Holding your tables...",
     "acceptConflict": "One of these tables is no longer available. Ask the venue to send you a new proposal.",
     "confirmingDeposit": "Confirming your deposit. This page updates on its own.",
@@ -2662,7 +2673,7 @@
     "retry": "Try again",
     "payNotice": "Your card will be charged {{amount}} now to confirm your event deposit.",
     "payDeposit": "Pay {{amount}} deposit",
-    "declineAction": "Decline / Request changes",
+    "declineAction": "Request changes or decline",
     "declineFormHeading": "Decline or request changes",
     "declineNoteLabel": "Note for the venue (optional)",
     "declineNotePlaceholder": "Let the venue know if you need a different time, date, or setup…",
@@ -2676,7 +2687,17 @@
     "summaryDate": "Date",
     "summaryTime": "Time",
     "summarySeats": "Seats",
-    "summaryDepositPaid": "Deposit paid"
+    "summaryDepositPaid": "Deposit paid",
+    "detailsTitle": "Event details",
+    "summaryTables": "Tables",
+    "quoteTitle": "Your quote",
+    "dueToday": "Deposit due today",
+    "dueTodayNote": "Charged when you accept, to hold your tables.",
+    "acceptAndPay": "Accept & pay {{amount}}",
+    "acceptNoDeposit": "Accept proposal",
+    "tablesAndMore_one": "{{names}} and {{count}} more",
+    "tablesAndMore_other": "{{names}} and {{count}} more",
+    "pricePerHead": "Price per guest"
   },
   "invite": {
     "documentTitle": "You're invited — Hospitality",
@@ -2693,8 +2714,10 @@
     "firstNameRequired": "Enter your first name.",
     "imIn": "I'm in",
     "cantMakeIt": "Can't make it",
+    "bookOwn": "Book your own table",
     "replied": "Thanks, {{name}}. Your reply is on the list.",
     "full": "This invitation has no spots left.",
+    "nameRefused": "Start your name with a letter, and use letters only (spaces, apostrophes, periods and hyphens are fine).",
     "gone": "This invitation is no longer available. Refresh the page for details.",
     "error": "Something went wrong. Please try again.",
     "endedHeading": "This invitation has ended",
@@ -2974,6 +2997,7 @@
     "denial": {
       "openTimeline": "Open Timeline",
       "openGuests": "Open Guests",
+      "openRecovery": "Open Recovery Desk",
       "openWaitlist": "Open Waitlist",
       "openMenus": "Open Menus",
       "openSettings": "Open Settings",
@@ -3130,27 +3154,6 @@
         "busy": "The assistant is busy right now. Wait a minute, then try again.",
         "failed": "I couldn't finish that reply. Try again, or ask for less at once."
       }
-    },
-    "handoff": {
-      "openQueue": "Open shift queue",
-      "defaultReason": "Shift handoff",
-      "defaultSummary": "Handing off this active chat thread to the shift team.",
-      "defaultNextStep": "Review the note and follow up with the guest or floor team.",
-      "queueTitle": "Shift handoffs ({{count}})",
-      "statusOpen": "Open",
-      "statusClaimed": "Claimed",
-      "claim": "Claim",
-      "resolve": "Resolve",
-      "recipientWithRole": "{{name}} ({{role}})",
-      "numberedRole": "{{role}} #{{index}}",
-      "speakerStaff": "Staff",
-      "speakerAssistant": "Assistant",
-      "followUpRequest": "Follow up on: {{request}}",
-      "indicatorRegion": "Open shift handoffs",
-      "indicatorLabel_one": "{{count}} shift handoff",
-      "indicatorLabel_other": "{{count}} shift handoffs",
-      "indicatorDetail": "{{recipient}}: {{detail}}",
-      "openChat": "Open chat"
     },
     "undo": {
       "failed": "Couldn't undo that change. Try again.",
@@ -3375,6 +3378,7 @@
     "calendar": {
       "label": "Availability calendar",
       "cellName": "{{date}}: {{details}}",
+      "earlierHidden": "Earlier days this month are hidden.",
       "loadingDay": "loading",
       "serviceNotRunning": "No {{name}}",
       "services_one": "{{count}} service",
@@ -4245,6 +4249,19 @@
       "pacingMinutesDefault": "Seating interval",
       "pacingMinutesHint": "Leave empty to use your seating interval."
     },
+    "contactRules": {
+      "title": "Guest contact details",
+      "description": "What guests must give to book online, and how they reach you.",
+      "requireEmail": "Require an email address",
+      "requirePhone": "Require a phone number",
+      "either": "Guests give either one.",
+      "phone": "Your phone number",
+      "phoneHint": "Guests see it when their party is too large to book online, and with their booking.",
+      "phoneTooLong": "Use at most 40 characters.",
+      "save": "Save contact details",
+      "saved": "Contact details saved",
+      "saveError": "Couldn't save contact details"
+    },
     "depositPolicy": {
       "title": "Deposits & No-Show Protection",
       "description": "Require a card hold to reduce no-shows and late cancellations.",
@@ -4277,6 +4294,7 @@
       },
       "previewHeading": "What guests will see",
       "previewDisabled": "No deposit required. Guests can book online without entering a card.",
+      "currencyUnsupported": "Deposits aren't available in {{currency}} yet. Guests can book online without entering a card.",
       "previewPerPerson": "A {{amount}} per-person deposit hold is required to book. Free cancellation up to {{hours}} hours before; {{latePercent}}% fee for late cancellations; {{noShowPercent}}% fee for no-shows.",
       "previewFlat": "A {{amount}} flat deposit hold is required to book. Free cancellation up to {{hours}} hours before; {{latePercent}}% fee for late cancellations; {{noShowPercent}}% fee for no-shows.",
       "previewPerPersonNoFree": "A {{amount}} per-person deposit hold is required to book. Free cancellation until the reservation starts; {{noShowPercent}}% fee for no-shows.",
@@ -4379,7 +4397,6 @@
   "availabilityWalk": {
     "title": "Walk a request through the gates",
     "description": "Replay one booking request gate by gate, and see which setting decided each step.",
-    "back": "Back to Explain this day",
     "timeLabel": "Time",
     "channelLabel": "Booked by",
     "channel": {
@@ -4706,12 +4723,6 @@
       "close": "Close the venue or part of it",
       "pause": "Pause online booking"
     },
-    "hours": {
-      "back": "Back to Availability"
-    },
-    "seasonal": {
-      "back": "Back to Availability"
-    },
     "closuresPage": {
       "title": "Closures and pauses",
       "resumeAria": "Resume online booking"
@@ -4938,6 +4949,15 @@
       }
     },
     "guest": "Guest",
+    "summary": {
+      "bookings_one": "{{count}} booking still to arrive",
+      "bookings_other": "{{count}} bookings still to arrive",
+      "busiest": "Busiest at {{time}}",
+      "occasions_one": "{{count}} occasion",
+      "occasions_other": "{{count}} occasions",
+      "requests_one": "{{count}} request",
+      "requests_other": "{{count}} requests"
+    },
     "covers_one": "{{count}} cover",
     "covers_other": "{{count}} covers",
     "prefers": "Prefers: {{seating}}",
@@ -4969,6 +4989,7 @@
   },
   "recovery": {
     "title": "Recovery Desk",
+    "tabWaiting": "Recovery Desk ({{count}})",
     "listLabel": "Recovery cases",
     "loadError": "Couldn't load recovery cases.",
     "rating": "{{rating}} of 5",
@@ -5056,7 +5077,8 @@
     "turnedAway": "Turned away",
     "satisfaction": {
       "averageRating": "Average guest rating",
-      "openCases": "Open recovery cases"
+      "openCases": "Open recovery cases",
+      "openDesk": "Open the Recovery Desk"
     },
     "attribution": {
       "title": "Booking channels & direct revenue",
@@ -5131,10 +5153,6 @@
       "title": "Account Details",
       "userId": "User ID",
       "emailVerified": "Email Verified"
-    },
-    "activity": {
-      "title": "Activity Summary",
-      "emailStatus": "Email Status"
     }
   },
   "arrivalAlerts": {
@@ -5151,8 +5169,13 @@
     "saved": "Settings saved",
     "loadError": "Couldn't load settings.",
     "sections": {
-      "personal": "Personal preferences",
-      "venue": "Venue settings"
+      "label": "Settings sections",
+      "you": "You",
+      "venue": "Venue",
+      "booking": "Booking",
+      "messages": "Messages",
+      "assistant": "Assistant",
+      "team": "Team"
     },
     "theme": {
       "label": "Theme",
@@ -5164,13 +5187,9 @@
       "title": "Appearance",
       "description": "Control how the application looks and feels."
     },
-    "venue": {
-      "title": "Venue",
-      "description": "Manage the days and times your venue is open for reservations."
-    },
-    "help": {
-      "title": "Help",
-      "description": "Look up what the words in your dashboard mean."
+    "practice": {
+      "title": "Practice night",
+      "description": "Run a simulated Friday. Nothing you do there touches real bookings."
     },
     "team": {
       "title": "Team",
@@ -5420,8 +5439,7 @@
       "levels": {
         "observe": "Observe",
         "propose": "Propose",
-        "confirm": "Confirm",
-        "autonomous": "Autonomous"
+        "confirm": "Confirm"
       },
       "tasks": {
         "reservations": {
@@ -5534,6 +5552,8 @@
   "menus": {
     "title": "Menus",
     "description": "Build the menus guests read and mark dishes sold out during service.",
+    "viewAsGuest": "View as a guest",
+    "viewAsGuestLabel": "View as a guest (opens in a new tab)",
     "newButton": "New menu",
     "emptyHeading": "No menus yet",
     "emptyDescription": "Create your first menu, add sections and dishes, then set it to Active to publish it.",
@@ -5944,7 +5964,6 @@
   "terminology": {
     "title": "Terminology",
     "description": "What each word in the dashboard means, so everyone on your team says the same thing.",
-    "back": "Back to settings",
     "groups": {
       "availability": "Availability",
       "venueSetup": "Your venue",
@@ -6225,7 +6244,6 @@
   },
   "alertTitle": {
     "nudgeUpdateFailed": "Couldn't update the nudge",
-    "handoffUpdateFailed": "Couldn't update the handoff",
     "saveFailed": "Couldn't save",
     "tokenCopyFailed": "Couldn't copy the token",
     "tokenUpdateFailed": "Couldn't update the token",
@@ -6343,12 +6361,17 @@
       "rowLabel": "{{name}}, party of {{size}}. Press Space to pick up and seat.",
       "pickedUp": "{{name}}, party of {{size}}, picked up. Choose a table with the arrow keys, Enter to seat, Escape to cancel.",
       "candidate": "{{table}}, seats {{capacity}}, available.",
+      "chooseFirst": "Nothing is selected. Use the arrow keys, then press Enter.",
       "cancelled": "{{name}} put down. Nobody was seated."
     },
     "arrival": {
       "seat": "Seat",
       "seatLabel": "Seat {{name}}, party of {{size}}",
-      "notSeatable": "{{name}} can't be seated: the reservation is no longer active."
+      "notSeatable": "{{name}} can't be seated: the reservation is no longer active.",
+      "tableTaken": "Table {{table}} is taken",
+      "tableNotReady": "Table {{table}} isn't ready yet",
+      "otherPlan": "Its table isn't on this floor plan",
+      "tableToMark": "Table {{table}} needs marking available"
     },
     "tableDrawer": {
       "title": "Table {{table}}",
@@ -6368,6 +6391,10 @@
       "close": "Close",
       "updateFailedTitle": "Couldn't update table status",
       "statusUpdated": "{{table}} marked {{status}}."
+    },
+    "tableList": {
+      "toggle": "Tables as a list",
+      "label": "Tables"
     }
   },
   "suggestedTable": {
@@ -6485,12 +6512,17 @@
       "open": "Open",
       "addServiceDay": "Add",
       "removeServiceDay": "Remove",
+      "days": "Days",
+      "daysHint": "Untick a day to leave it as it is.",
+      "daysNone": "Choose at least one day.",
+      "sameHours": "Same hours, different settings",
       "dayAction": "{{action}}: {{service}}, {{day}}",
       "service": "Service",
       "schedule": "Schedule",
       "interval": "Interval (min)",
       "online": "Online",
       "phone": "Phone",
+      "hideComparison": "Hide comparison",
       "backToSchedules": "Back to schedules",
       "compareEmpty": "Select a service to compare across schedules.",
       "emptyVenue": "No weekly schedule configured yet."
@@ -6820,6 +6852,8 @@
       "availability": "Availability"
     },
     "filters": {
+      "toggle": "Filters",
+      "toggleSet": "Filters · {{set}}",
       "venueLabel": "Venue",
       "allVenues": "All venues in group",
       "actorLabel": "Actor",

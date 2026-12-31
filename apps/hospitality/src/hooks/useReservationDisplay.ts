@@ -2,6 +2,7 @@ import { useMemo } from "react";
 import { phoneSearchForms } from "@mbe/types";
 import type { Reservation, ReservationStatus } from "@mbe/types";
 import { searchText } from "../utils/search-text.js";
+import { dayTotals } from "../utils/reservation-service-groups.js";
 import { useReservations } from "./useReservations.js";
 
 /** Text that can only be a phone number, or part of one. A pasted number may use any dash. */
@@ -19,6 +20,7 @@ export interface UseReservationDisplayParams {
 }
 
 export interface ReservationDisplayStats {
+  /** Without cancelled and no-show parties. */
   total: number;
   confirmed: number;
   pending: number;
@@ -67,7 +69,7 @@ export function useReservationDisplay({
     const confirmed = allReservations.filter((r) => r.status === "CONFIRMED").length;
     const pending = allReservations.filter((r) => r.status === "PENDING").length;
     const cancelled = allReservations.filter((r) => r.status === "CANCELLED").length;
-    return { total: allReservations.length, confirmed, pending, cancelled };
+    return { total: dayTotals(allReservations).bookings, confirmed, pending, cancelled };
   }, [allReservations]);
 
   const filteredData = useMemo<Reservation[]>(() => {

@@ -1339,3 +1339,69 @@ none this run (0 `agent-skip`).
 **Skill proposals:** not run — today is Wednesday, not the configured Friday extraction day
 **Fix-protocol PRs:** none opened — no regression surfaced this fire to root-cause or fix; no finding reached section 4 either.
 **Issues filed:** 0
+## 2026-12-31 — mbe-evening (progress-tracker)
+
+### Metrics
+
+| Metric                        | Value                                                                                                                                                                                                                                                                                                                                                               | vs Target             |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------- |
+| Created (7d)                  | 46 (audit 9 + ci-fix 37, non-PR issues)                                                                                                                                                                                                                                                                                                                             | -                     |
+| Closed (7d)                   | 43 (audit 7 + ci-fix 36)                                                                                                                                                                                                                                                                                                                                            | -                     |
+| Closure Rate                  | 93.5%                                                                                                                                                                                                                                                                                                                                                               | >80% ✅               |
+| Time-to-Close                 | median 0.59h, mean 2.58h                                                                                                                                                                                                                                                                                                                                            | <24h ✅               |
+| Agent Success                 | 2/2 = 100% (has-pr 2, agent-failed 0)                                                                                                                                                                                                                                                                                                                               | >70% ✅               |
+| CI Pass                       | 13/14 = 92.9% completed `ci.yml` runs success on main (50-run window, skipped excluded); the shortfall is 1 run still `in_progress` at query time, not a failure — 0 actual failed runs in the window                                                                                                                                                               | >95% ⚠️ (no real red) |
+| Queue (ready)                 | 2 (#15375, #15369 — both opened today, <1h old)                                                                                                                                                                                                                                                                                                                     | <5 ✅                 |
+| Stale (ready>7d)              | 0                                                                                                                                                                                                                                                                                                                                                                   | 0 ✅                  |
+| Blocked (agent-failed)        | 0                                                                                                                                                                                                                                                                                                                                                                   | 0 ✅                  |
+| Skipped (agent-skip)          | 0                                                                                                                                                                                                                                                                                                                                                                   | 0 ✅                  |
+| Daily/7d/Cost-per-issue Spend | unknown (attributed) — `.claude/agent-spend/sessions.jsonl` still has no entries since 2026-12-18 (unchanged from yesterday's reading — same frozen ledger, not worsening). `agentCost` sensor: 0 attributed sessions ($0/$0), but 10 queue-worker sessions (7d), 1,391,799 tokens, cost unknown (459 rows without usage). Reporting tokens, not $0, per skill rule | n/a                   |
+| Merged PRs (7d)               | 48 (first 50-row page of closed PRs sorted by `updated`, all `merged_at != null`)                                                                                                                                                                                                                                                                                   | -                     |
+| Reverts (7d)                  | 0                                                                                                                                                                                                                                                                                                                                                                   | well under >3/week    |
+
+### Patterns
+
+- All tracked metrics green except CI Pass, which reads 92.9% only because one `ci.yml` run on `main` was still `in_progress` when queried; the window has zero actual failures, so this is not a real regression.
+- `agent-failed` and `agent-skip` both empty; no recurring failure type to report.
+- `agent-spend/sessions.jsonl` staleness (frozen at 2026-12-18, trailing rows `$0`/`failed`) is unchanged from the 2026-12-30 reading — same already-observed gap, not a new occurrence. Given the long history of near-identical closed meta issues for this exact symptom (#1830, #2974, #3695, #4618, #5627, #5696, #5885, #6919, #9098, #9238), and no change since yesterday, this is noted but not re-filed; `optimize-implement-queue`'s token-ledger note (below) tracks the related `queue-telemetry.jsonl` gap.
+- Reverts stayed at 0; no churn signal.
+- A fresh cloud worktree has no `.metrics-data` checkout (only the primary checkout has it as a linked worktree), so `agentCost` reads `queue_telemetry_unreadable`/`$undefined` until `node scripts/metrics-data.mjs pull` is run — same worktree quirk the 2026-12-30 entry already noted; ran it here and the sensor reported correctly afterward.
+
+### Recommendations
+
+- None — no pattern has met the 3+-day-consistent bar for a new meta-improvement issue this run.
+
+### Skipped Issues
+
+none this run (0 `agent-skip`).
+
+## 2026-12-31
+
+**queueEfficiency:** composite 0.759 (baseline n/a) — healthy
+**Difficulty distribution:** size:s:18, size:xl:7, size:xs:407, size:l:7, size:m:14
+**Issues filed:** 0
+
+**context:** median 139k tokens/worker, n=10 · prompt 15 KB
+
+**Biggest context cost (from data):** largest prompt file measurable here is `.claude/implement-queue.md` at 14,759 bytes (plugin skill dir unavailable in this cloud session — `idea-to-prod` loads locally only, #6332). The largest worker row is still PR #14114 at 177,784 subagent tokens, same as 2026-12-29/30 — `report.recent`/`report.largest` have not changed because **zero** merged PRs since have an in-session telemetry row: of 322 PRs merged after PR #14111 (2026-12-27T02:00:38Z, the newest row with `subagent_tokens` set), all 322 are backfill-only (`collect-queue-telemetry-from-github.mjs`, #5921), which writes `subagent_tokens`/`cost_usd`/`model_tier` as null by design (fidelity tradeoff documented in its own header and in `docs/fixes/queue-telemetry-root-cause.md`). Root-caused, not a regression: `docs/routines/mbe-feature-drain.md:118` now reads "Do not open metrics or telemetry PRs — the GitHub Actions collector back-fills queue telemetry from merged PRs" — a deliberate policy change (not dated in-repo) trading per-PR token/cost fidelity for fewer telemetry PRs on the merge train, not a broken write path. `report.regressed` is `false` for the same reason the composite's regression check saw nothing: there is no non-backfill "recent" data to compare against, so this would read as a silent false-negative if `isRealRegression`/`buildContextReport` ever needed to catch a _real_ token-recording outage — worth a future `queue_telemetry: backfill_share` freshness check, but not actioned here (scope: this fire's remit is metrics, not editing `mbe-feature-drain.md` or `scripts/`).
+
+**tooling:** nothing new that meets the bar. Checked (3/3 searches): (1) [official changelog](https://code.claude.com/docs/en/changelog) — entries through Dec 16 are a macOS sandbox flag and VS Code UI/reliability fixes, none applicable to this Linux cloud queue. (2) subagents/worktrees/compaction search surfaced only third-party guides restating mechanisms already in use, plus an unverified "95% capacity" compaction claim with no official source. (3) [Tool Search Tool docs](https://code.claude.com/docs/en/agent-sdk/tool-search) — already active in this session; the one concrete lead, a "SkillSearch" lazy-load-skill-descriptions feature request ([GitHub #43816](https://github.com/anthropics/claude-code/issues/43816)), is an open request, not a shipped change, so it does not meet the bar.
+
+**Step 3d (file-or-fix, max 1):** no action — the one candidate finding (context-budget's frozen token-ledger) root-caused to an intentional policy line in `mbe-feature-drain.md`, not a bug to fix or ticket; no tooling finding met the bar either.
+**Step 4 (regression triage):** not run — `sensorResult.regressions` is `[]` (composite 0.759, carried over from 2026-12-30T11:41:43Z per `carried_over_from` — live `gh`/GraphQL collection hit the usual CCR 403, so the prior `available:true` reading was reused per `carryOverEnvironmentUnavailable`'s <48h rule, not a fresh measurement). 0 issues filed under this step.
+**Step 5 (async eval):** fired detached per the routine ("either way", unconditional on regression) — see command below.
+**Issues filed:** 0 (no regression, no tooling finding cleared the Step 3d bar; the context-budget finding resolved to a documented policy decision, not a defect).
+
+## 2026-12-31 — mbe-ui-quality
+
+- State: `state.mjs checkout` source `branch` (ui-quality/ledger, merged origin/main fc286dd3, no conflicts).
+- Routes: 20 due / 19 captured / 19 audited; 35 `unreachable:auth`, 1 `unreachable:build` (rialto-web `*`, no-fixture). All 3 app builds green; marketing had no routes planned this fire (capture skipped), rialto-web 9 and hospitality 10 captured.
+- Judged: 19 routes, 0 unjudged, 0 dropped tells, 0 judged findings. Note: yesterday's judge named `agent-built/gray-card-border` on hospitality `i/:token` and `p/:token`; this fire judged them clean (separate stacked cards, not boxes-in-boxes) — judge disagreement across fires, consistent with the failed calibration.
+- Mechanical findings: 0.
+- Calibration stamp: `failed` (claude-opus-5-5 / r3: agreement 0.4, 3 inversions vs pass 0.8/0). Rating pairs + record skipped.
+- Rubric migration: none needed (all r1/r2 keys closed).
+- Issues created 0 / reopened 0 / commented 0; seeds 0.
+- Fix PRs: none (no `fix_pr_candidate` actions).
+- P1 breaches escalated: 0 (0 open P1 issues).
+- Coverage before this fire: 100% (183/183).
+- Judge side-notes (not rubric tells, unfiled): hospitality `book/:venueSlug` @375 the sticky "Find Available Times" CTA overlaps the Party Size label and first row of buttons in the full-page capture; rialto-web `components/textarea` @375 full-page capture blank below "Features" (capture timing or inner scroll).

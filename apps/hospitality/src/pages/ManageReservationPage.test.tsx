@@ -3,7 +3,12 @@ import { render, screen, waitFor, fireEvent, within, act, cleanup } from "@testi
 import { ManageReservationPage } from "./ManageReservationPage.js";
 import { evaluateCancellationQuote } from "../hooks/useCancellationQuote.js";
 import React from "react";
-import { QueryClient, QueryClientProvider, focusManager } from "@tanstack/react-query";
+import {
+  QueryClient,
+  QueryClientProvider,
+  focusManager,
+  onlineManager,
+} from "@tanstack/react-query";
 import { formatLongDateWithYear, formatTimeIn } from "../utils/format.js";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
@@ -406,6 +411,62 @@ describe("ManageReservationPage", () => {
       expect(status.textContent).toMatch(/this reservation has been cancelled/i);
       expect(status.textContent).not.toMatch(/your booking has been updated/i);
     });
+
+    // The client replays a DELETE whose answer was lost, and the server refuses the repeat.
+    it.each([
+      ["shows the booking cancelled", "CANCELLED", false],
+      ["keeps the failure on screen", "PENDING", true],
+    ])(
+      "%s when the cancel is refused and the booking reads back %s",
+      async (_name, status, open) => {
+        mockSearchParams.set("token", "valid-token-abc");
+        mockFetch.mockResolvedValueOnce(makeOkResponse(makeManagedPayload()));
+
+        renderPage();
+        await waitFor(() => expect(screen.getByText("Jane Doe")).toBeDefined());
+
+        fireEvent.click(screen.getByRole("button", { name: /cancel reservation/i }));
+        const dialog = await screen.findByRole("dialog");
+        mockFetch.mockResolvedValueOnce(
+          makeErrorResponse(409, { title: "Conflict", status: 409, detail: "Already cancelled" })
+        );
+        mockFetch.mockImplementation(async () =>
+          makeOkResponse(makeManagedPayload({ reservation: { status } }))
+        );
+        fireEvent.click(within(dialog).getByRole("button", { name: /^cancel reservation$/i }));
+
+        if (open) {
+          await waitFor(() => expect(within(dialog).getByRole("alert")).toBeDefined());
+        } else {
+          await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+          expect((await screen.findByRole("status")).textContent).toMatch(
+            /this reservation has been cancelled/i
+          );
+        }
+        mockFetch.mockReset();
+      }
+    );
+  });
+
+  // A network error also pauses react-query reads, which must not hold the dialog open.
+  it("shows the failure when the device is offline for the cancel", async () => {
+    mockSearchParams.set("token", "valid-token-abc");
+    mockFetch.mockResolvedValueOnce(makeOkResponse(makeManagedPayload()));
+
+    renderPage();
+    await waitFor(() => expect(screen.getByText("Jane Doe")).toBeDefined());
+
+    fireEvent.click(screen.getByRole("button", { name: /cancel reservation/i }));
+    const dialog = await screen.findByRole("dialog");
+    mockFetch.mockRejectedValue(new Error("offline"));
+    onlineManager.setOnline(false);
+    try {
+      fireEvent.click(within(dialog).getByRole("button", { name: /^cancel reservation$/i }));
+      await waitFor(() => expect(within(dialog).getByRole("alert")).toBeDefined());
+    } finally {
+      onlineManager.setOnline(true);
+      mockFetch.mockReset();
+    }
   });
 
   describe("cancellation fee disclosure (guest cancel never showed a charged fee)", () => {
@@ -470,6 +531,72 @@ describe("ManageReservationPage", () => {
       expect(body.cancellationNote).toContain(expectedQuote!.label);
     });
 
+    it.each([
+      ["fully refunded", 5000, false],
+      ["partly refunded", 2000, true],
+    ])(
+      "an applied deposit that is %s quotes a fee only if money is left (#15360)",
+      async (_name, postCaptureRefundCents, quoted) => {
+        mockUseVenuePolicy.mockReturnValue({ policy, currencyCode: "USD", isLoading: false });
+        mockSearchParams.set("token", "valid-token-applied-refund");
+        const { data } = makeManagedPayload({
+          reservation: { startTime: reservationStart.toISOString() },
+        });
+        mockFetch.mockResolvedValueOnce(
+          makeOkResponse({
+            data: {
+              ...data,
+              deposit: {
+                amountCents: 5000,
+                currency: "usd",
+                status: "applied",
+                postCaptureRefundCents,
+              },
+            },
+          })
+        );
+        renderPage();
+        fireEvent.click(await screen.findByRole("button", { name: /cancel reservation/i }));
+        const dialog = await screen.findByRole("dialog");
+
+        expect(within(dialog).queryByTestId("cancellation-fee-banner") !== null).toBe(quoted);
+      }
+    );
+
+    // The late fee on this $50 deposit is $25, and the server counts what it gave back before.
+    it.each([
+      ["above what is left", 4000, "Late cancellation fee: $10.00 — refund $0.00"],
+      ["below what is left", 1000, "Late cancellation fee: $25.00 — refund $15.00"],
+    ])(
+      "quotes only money still held after a partial refund, fee %s (#15371)",
+      async (_name, postCaptureRefundCents, label) => {
+        mockUseVenuePolicy.mockReturnValue({ policy, currencyCode: "USD", isLoading: false });
+        mockSearchParams.set("token", "valid-token-partial-refund");
+        const { data } = makeManagedPayload({
+          reservation: { startTime: reservationStart.toISOString() },
+        });
+        const deposit = {
+          amountCents: 5000,
+          currency: "usd",
+          status: "applied",
+          postCaptureRefundCents,
+        };
+        mockFetch.mockResolvedValue(makeOkResponse({ data: { ...data, deposit } }));
+        renderPage();
+        fireEvent.click(await screen.findByRole("button", { name: /cancel reservation/i }));
+        const dialog = await screen.findByRole("dialog");
+        expect(within(dialog).getByTestId("cancellation-fee-banner")).toHaveTextContent(label);
+
+        fireEvent.click(within(dialog).getByRole("button", { name: /^cancel reservation$/i }));
+        const cancelCall = await waitFor(() => {
+          const call = mockFetch.mock.calls.find(([, init]) => init?.method === "DELETE");
+          expect(call).toBeDefined();
+          return call!;
+        });
+        expect(JSON.parse(cancelCall[1].body).cancellationNote).toContain(label);
+      }
+    );
+
     it("still quotes an already-paid deposit when the venue later disabled deposits (policy null, cancellationTerms present)", async () => {
       mockUseVenuePolicy.mockReturnValue({
         policy: null,
@@ -508,6 +635,106 @@ describe("ManageReservationPage", () => {
       );
     });
 
+    it("quotes the refund still being retried, as the assistant does (#15387)", async () => {
+      mockSearchParams.set("token", "valid-token-unsent-refund");
+      const deposit = {
+        amountCents: 5000,
+        currency: "usd",
+        status: "partial_refunded",
+        refundAmountCents: 2000,
+      };
+      const { data } = makeManagedPayload({
+        reservation: { startTime: reservationStart.toISOString() },
+      });
+      mockFetch.mockResolvedValueOnce(makeOkResponse({ data: { ...data, deposit } }));
+      renderPage();
+      fireEvent.click(await screen.findByRole("button", { name: /cancel reservation/i }));
+      const dialog = await screen.findByRole("dialog");
+      expect(within(dialog).getByTestId("cancellation-fee-banner")).toHaveTextContent(
+        "Late cancellation fee: $30.00 — refund $20.00"
+      );
+    });
+
+    it("names the deposit already kept, which cancelling will not return (#15399)", async () => {
+      mockSearchParams.set("token", "valid-token-kept-deposit");
+      const deposit = { amountCents: 5000, currency: "usd", status: "forfeited" };
+      const { data } = makeManagedPayload({
+        reservation: { startTime: reservationStart.toISOString() },
+      });
+      mockFetch.mockResolvedValueOnce(makeOkResponse({ data: { ...data, deposit } }));
+      renderPage();
+      fireEvent.click(await screen.findByRole("button", { name: /cancel reservation/i }));
+      const dialog = await screen.findByRole("dialog");
+      expect(within(dialog).getByTestId("cancellation-fee-banner")).toHaveTextContent(
+        "The $50.00 deposit was already kept and won't be returned"
+      );
+    });
+
+    it("says a refund still being retried is on its way, not returned (#15399)", async () => {
+      mockSearchParams.set("token", "valid-token-unsent-wording");
+      const deposit = {
+        amountCents: 5000,
+        currency: "usd",
+        status: "partial_refunded",
+        refundAmountCents: 2000,
+      };
+      const { data } = makeManagedPayload({
+        reservation: { startTime: reservationStart.toISOString() },
+      });
+      mockFetch.mockResolvedValueOnce(makeOkResponse({ data: { ...data, deposit } }));
+      renderPage();
+      await screen.findByText("Jane Doe");
+      const card = screen.getByTestId("manage-deposit-status");
+      expect(card).toHaveTextContent("$20.00 refund on its way");
+      expect(card).not.toHaveTextContent(/returned/i);
+    });
+
+    // The server moves no money for a deposit it no longer holds (#15356).
+    it.each(["pending", "refunded", "partial_refunded", "uncollectable"])(
+      "quotes no fee when the deposit is %s (#15356)",
+      async (status) => {
+        mockUseVenuePolicy.mockReturnValue({ policy, currencyCode: "USD", isLoading: false });
+        mockSearchParams.set("token", "valid-token-abc");
+        const deposit = { amountCents: policy.depositAmountCents, currency: "usd", status };
+        const { data } = makeManagedPayload({
+          reservation: { startTime: reservationStart.toISOString() },
+        });
+        mockFetch.mockResolvedValueOnce(makeOkResponse({ data: { ...data, deposit } }));
+        renderPage();
+        fireEvent.click(await screen.findByRole("button", { name: /cancel reservation/i }));
+        const dialog = await screen.findByRole("dialog");
+
+        expect(within(dialog).queryByTestId("cancellation-fee-banner")).toBeNull();
+      }
+    );
+
+    it.each([
+      ["held", /no cancellation fee|refund/i],
+      ["applied", null],
+    ])(
+      "quotes no fee once the party has sat down, with a deposit %s (#15086)",
+      async (status, banner) => {
+        mockUseVenuePolicy.mockReturnValue({ policy, currencyCode: "USD", isLoading: false });
+        mockSearchParams.set("token", "valid-token-abc");
+        const deposit = { amountCents: policy.depositAmountCents, currency: "usd", status };
+        const { data } = makeManagedPayload({
+          reservation: { startTime: reservationStart.toISOString() },
+        });
+        mockFetch.mockResolvedValueOnce(
+          makeOkResponse({ data: { ...data, partyCame: true, deposit } })
+        );
+        renderPage();
+        fireEvent.click(await screen.findByRole("button", { name: /cancel reservation/i }));
+        const dialog = await screen.findByRole("dialog");
+
+        const shown = within(dialog).queryByTestId("cancellation-fee-banner");
+        // Money already put towards the meal does not move, so nothing is promised.
+        if (banner) expect(shown?.textContent).toMatch(banner);
+        else expect(shown).toBeNull();
+        expect(dialog.textContent).not.toContain(expectedQuote!.label);
+      }
+    );
+
     it("quotes no fee to a guest who paid no deposit (#14305)", async () => {
       mockUseVenuePolicy.mockReturnValue({ policy, currencyCode: "USD", isLoading: false });
       mockSearchParams.set("token", "valid-token-no-deposit");
@@ -529,33 +756,40 @@ describe("ManageReservationPage", () => {
     });
 
     it.each([
-      ["warns a guest who paid a deposit", 2500, true],
-      ["says nothing to a guest who paid none", null, false],
-    ])("when the terms could not be read, %s (#14704)", async (_name, amountCents, warned) => {
-      const refetchTerms = vi.fn();
-      mockUseVenuePolicy.mockReturnValue({
-        policy: null,
-        currencyCode: null,
-        isLoading: false,
-        isUnknown: true,
-        refetch: refetchTerms,
-      });
-      mockSearchParams.set("token", "valid-token-no-terms");
-      const deposit = { id: "dep-1", amountCents, currency: "USD", status: "held" };
-      mockFetch.mockResolvedValueOnce(
-        makeOkResponse({
-          data: { ...makeManagedPayload({}).data, deposit: amountCents === null ? null : deposit },
-        })
-      );
+      ["warns a guest who paid a deposit", 2500, "held", true],
+      ["says nothing to a guest who paid none", null, "held", false],
+      ["says nothing to a guest whose deposit was released", 2500, "refunded", false],
+    ])(
+      "when the terms could not be read, %s (#14704)",
+      async (_name, amountCents, status, warned) => {
+        const refetchTerms = vi.fn();
+        mockUseVenuePolicy.mockReturnValue({
+          policy: null,
+          currencyCode: null,
+          isLoading: false,
+          isUnknown: true,
+          refetch: refetchTerms,
+        });
+        mockSearchParams.set("token", "valid-token-no-terms");
+        const deposit = { id: "dep-1", amountCents, currency: "USD", status };
+        mockFetch.mockResolvedValueOnce(
+          makeOkResponse({
+            data: {
+              ...makeManagedPayload({}).data,
+              deposit: amountCents === null ? null : deposit,
+            },
+          })
+        );
 
-      renderPage();
-      await waitFor(() => expect(screen.getByText("Jane Doe")).toBeDefined());
-      fireEvent.click(screen.getByRole("button", { name: /cancel reservation/i }));
-      const dialog = await screen.findByRole("dialog");
-      const warning = within(dialog).queryByText(/may cost you part or all of your deposit/);
-      expect(warning !== null).toBe(warned);
-      expect(refetchTerms).toHaveBeenCalledTimes(1);
-    });
+        renderPage();
+        await waitFor(() => expect(screen.getByText("Jane Doe")).toBeDefined());
+        fireEvent.click(screen.getByRole("button", { name: /cancel reservation/i }));
+        const dialog = await screen.findByRole("dialog");
+        const warning = within(dialog).queryByText(/may cost you part or all of your deposit/);
+        expect(warning !== null).toBe(warned);
+        expect(refetchTerms).toHaveBeenCalledTimes(1);
+      }
+    );
 
     it("prefers stored data.deposit.amountCents over venue config (including 0)", async () => {
       const perPersonPolicy = { ...policy, depositAmountCents: 2500 };
@@ -798,6 +1032,7 @@ describe("ManageReservationPage", () => {
       expect(screen.getByText(/deposit has been refunded/i)).toBeDefined();
       expect(screen.getAllByRole("button", { name: /^Rebook/ })).toHaveLength(1);
       expect(screen.queryByText("This reservation has been cancelled.")).toBeNull();
+      expect(screen.queryByRole("link", { name: enUS.manageReservation.bookAgain })).toBeNull();
     });
 
     it("says which date the venue is closed and quotes its message", async () => {
@@ -1118,6 +1353,15 @@ describe("ManageReservationPage change booking", () => {
     );
     expect(screen.queryByRole("button", { name: /change booking/i })).toBeNull();
     expect(screen.queryByRole("button", { name: enUS.manageReservation.cancel })).toBeNull();
+  });
+
+  it("offers a new booking on a cancelled one (#15328)", async () => {
+    mockPayload({ status: "CANCELLED" });
+    renderPage();
+    expect(
+      await screen.findByRole("link", { name: enUS.manageReservation.bookAgain })
+    ).toHaveAttribute("href", expect.stringContaining("book/the-oak-table"));
+    expect(screen.queryByText(enUS.manageReservation.over)).toBeNull();
   });
 
   it("keeps change and cancel while a late guest's table is still booked", async () => {

@@ -5,6 +5,7 @@ import {
   PageResourceContext,
 } from "../resource-identity/PageResourceContext.js";
 import { ResourceChip } from "../resource-identity/ResourceChip.js";
+import type { PageWidth } from "./PageBody.js";
 import edge from "../resource-identity/identity-edge.module.css";
 import styles from "./PageHeader.module.css";
 
@@ -16,6 +17,8 @@ interface PageHeaderProps {
   aside?: ReactNode;
   /** On a phone keep the aside on the title's row (a short action row) instead of a row of its own. */
   asideBesideTitle?: boolean;
+  /** The page body's width, so the actions end where the content ends. */
+  width?: PageWidth;
 }
 
 export function PageHeader({
@@ -23,6 +26,7 @@ export function PageHeader({
   description,
   aside,
   asideBesideTitle = false,
+  width = "full",
 }: PageHeaderProps) {
   const resource = useContext(PageResourceContext);
   const concept = useContext(PageConceptContext);
@@ -36,7 +40,7 @@ export function PageHeader({
     .filter(Boolean)
     .join(" ");
   return (
-    <div className={className} data-identity-edge={resource ? "" : undefined}>
+    <div className={className} data-width={width} data-identity-edge={resource ? "" : undefined}>
       <Stack gap="xs">
         <div className={styles.titleRow}>
           {sticker && <ResourceChip resource={sticker} size={32} />}

@@ -69,6 +69,12 @@ export function resolveConnectionLimit(): number {
 const POOL_IDLE_TIMEOUT_MS = 10_000;
 /** Fail a connection checkout instead of waiting forever (pg default 0). */
 const POOL_CONNECTION_TIMEOUT_MS = 5_000;
+/**
+ * A transaction waits for a connection as long as a plain query does. Prisma's own 2 seconds is too
+ * short here: the pool is small on purpose (#9963) and reservations runs every query in a
+ * transaction, so one page load could queue past it and get a 500 (#15437).
+ */
+const TRANSACTION_OPTIONS = { maxWait: POOL_CONNECTION_TIMEOUT_MS };
 
 interface SlowQuery {
   model: string;
@@ -117,7 +123,7 @@ export interface PrismaLike {
 }
 
 interface PrismaConstructor {
-  new (opts: { adapter: PrismaPg }): PrismaLike;
+  new (opts: { adapter: PrismaPg; transactionOptions: typeof TRANSACTION_OPTIONS }): PrismaLike;
 }
 
 export function createDatabase<T extends PrismaLike>(
@@ -198,7 +204,7 @@ export function createDatabase<T extends PrismaLike>(
   let isShutDown = false;
 
   const adapter = new PrismaPg(pool);
-  const basePrisma = new PrismaClient({ adapter });
+  const basePrisma = new PrismaClient({ adapter, transactionOptions: TRANSACTION_OPTIONS });
 
   const prisma = basePrisma.$extends({
     query: {

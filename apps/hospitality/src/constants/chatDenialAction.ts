@@ -2,21 +2,33 @@ import { useCallback } from "react";
 import { useTranslation } from "react-i18next";
 import type { DenialDescription, PermissionDenial } from "@mattbutlerengineering/rialto";
 import { availabilityPath } from "../components/availability/availability-address.js";
+import { settingsPath } from "../components/settings/settings-sections.js";
 import { chatActionDestination } from "./chatActionDestination.js";
+import type { ChatNavigationInput } from "./chatNavigationPath.js";
 
 const AVAILABILITY_HUB = availabilityPath({ view: "hub" });
 
-const ROUTE_TARGET_LABELS: Readonly<Record<string, { page: string; labelKey: string }>> = {
+const ROUTE_TARGET_LABELS: Readonly<Record<string, ChatNavigationInput & { labelKey: string }>> = {
   "/timeline": { page: "timeline", labelKey: "chat.denial.openTimeline" },
   "/guests": { page: "guests", labelKey: "chat.denial.openGuests" },
+  "/guests?tab=recovery": {
+    page: "guests",
+    focus: { kind: "tab", id: "recovery" },
+    labelKey: "chat.denial.openRecovery",
+  },
   "/waitlist": { page: "waitlist", labelKey: "chat.denial.openWaitlist" },
   "/menus": { page: "menus", labelKey: "chat.denial.openMenus" },
-  "/settings": { page: "settings", labelKey: "chat.denial.openSettings" },
+  [settingsPath("venue")]: {
+    page: "settings",
+    focus: { kind: "tab", id: "venue" },
+    labelKey: "chat.denial.openSettings",
+  },
   [AVAILABILITY_HUB]: { page: "availability", labelKey: "chat.denial.openAvailability" },
 };
 
 function matchRoute(path: string | null): string | null {
   if (!path) return null;
+  if (Object.hasOwn(ROUTE_TARGET_LABELS, path)) return path;
   const base = path.split("?")[0] ?? "";
   if (Object.hasOwn(ROUTE_TARGET_LABELS, base)) return base;
   if (base.startsWith(`${AVAILABILITY_HUB}/`)) return AVAILABILITY_HUB;
@@ -25,7 +37,7 @@ function matchRoute(path: string | null): string | null {
 
 /**
  * Pure mapper turning a `permission_denied` event into an inline recovery action
- * (direct route link to the manual screen plus 1-tap manager handoff) (#13632).
+ * (direct route link to the manual screen) (#13632).
  */
 export function describeChatDenial(
   denial: PermissionDenial,
@@ -35,14 +47,11 @@ export function describeChatDenial(
   const matched = matchRoute(destination);
   const entry = matched ? ROUTE_TARGET_LABELS[matched] : undefined;
   if (!entry) {
-    return { allowHandoff: true };
+    return {};
   }
+  const { labelKey, ...target } = entry;
   return {
-    primaryAction: {
-      label: t(entry.labelKey),
-      target: { page: entry.page },
-    },
-    allowHandoff: true,
+    primaryAction: { label: t(labelKey), target },
   };
 }
 

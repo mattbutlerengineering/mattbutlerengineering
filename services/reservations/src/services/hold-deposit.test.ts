@@ -11,6 +11,7 @@ vi.mock("./database.js", async () => {
 });
 
 import { createHoldDepositVoider } from "./hold-deposit.js";
+import { StripeOperationError } from "./stripe.js";
 import { getCurrentVenueId } from "./venue-context-store.js";
 import type { Deposit } from "../generated/prisma/index.js";
 
@@ -26,7 +27,11 @@ const deposit = (overrides: Partial<Deposit> = {}) =>
 
 describe("createHoldDepositVoider", () => {
   const deposits = { getById: vi.fn(), getByHoldId: vi.fn(), refund: vi.fn() };
-  const payments = { cancelPaymentIntent: vi.fn(), cancelSetupIntent: vi.fn() };
+  const payments = {
+    cancelPaymentIntent: vi.fn(),
+    cancelSetupIntent: vi.fn(),
+    retrievePaymentIntent: vi.fn(),
+  };
   const logger = { warn: vi.fn() };
   const voider = createHoldDepositVoider({
     deposits: deposits as never,
@@ -97,6 +102,59 @@ describe("createHoldDepositVoider", () => {
     expect(payments.cancelPaymentIntent).toHaveBeenCalledWith("pi_1", "dep-2:void");
   });
 
+  // The row says refunded before Stripe has answered, and deleting the hold is final (#15308).
+  it("keeps the hold of a refunded deposit until Stripe agrees it is released", async () => {
+    deposits.getByHoldId.mockResolvedValue(deposit({ status: "refunded" }));
+    deposits.getById.mockResolvedValue(deposit({ status: "refunded" }));
+    const sweep = () => voider.onHoldsExpiring([{ id: "hold-1", venueId: "venue-1" }]);
+
+    payments.retrievePaymentIntent.mockResolvedValue({ status: "requires_capture" });
+    payments.cancelPaymentIntent.mockRejectedValueOnce(new Error("Stripe is down"));
+    expect(await sweep()).toEqual([]);
+
+    expect(await sweep()).toEqual(["hold-1"]);
+    expect(payments.cancelPaymentIntent).toHaveBeenLastCalledWith("pi_1", "dep-1:void");
+
+    // Another request's cancel landed first.
+    payments.retrievePaymentIntent
+      .mockResolvedValueOnce({ status: "requires_capture" })
+      .mockResolvedValueOnce({ status: "canceled" });
+    payments.cancelPaymentIntent.mockRejectedValueOnce(
+      new StripeOperationError(
+        { code: "payment_intent_unexpected_state" },
+        "StripeInvalidRequestError",
+        false
+      )
+    );
+    expect(await sweep()).toEqual(["hold-1"]);
+
+    payments.cancelPaymentIntent.mockClear();
+    payments.retrievePaymentIntent.mockResolvedValue({ status: "canceled" });
+    expect(await sweep()).toEqual(["hold-1"]);
+    expect(payments.cancelPaymentIntent).not.toHaveBeenCalled();
+  });
+
+  it("treats a payment as released when Stripe has lost it, but not when Stripe cannot say", async () => {
+    deposits.getByHoldId.mockResolvedValue(deposit({ status: "refunded" }));
+    deposits.getById.mockResolvedValue(deposit({ status: "refunded" }));
+    const sweep = () => voider.onHoldsExpiring([{ id: "hold-1", venueId: "venue-1" }]);
+    const stripeError = (code: string) =>
+      new StripeOperationError({ code }, "StripeInvalidRequestError", false);
+
+    payments.retrievePaymentIntent.mockRejectedValueOnce(stripeError("lock_timeout"));
+    expect(await sweep()).toEqual([]);
+
+    // The cancel is refused and the payment is still there.
+    payments.retrievePaymentIntent.mockResolvedValue({ status: "requires_capture" });
+    payments.cancelPaymentIntent.mockRejectedValueOnce(
+      stripeError("payment_intent_unexpected_state")
+    );
+    expect(await sweep()).toEqual([]);
+
+    payments.retrievePaymentIntent.mockRejectedValueOnce(stripeError("resource_missing"));
+    expect(await sweep()).toEqual(["hold-1"]);
+  });
+
   it("does nothing for an expiring hold that has no deposit", async () => {
     deposits.getByHoldId.mockResolvedValueOnce(null);
 
@@ -126,7 +184,6 @@ describe("createHoldDepositVoider", () => {
   });
 
   it("drops a pending SetupIntent deposit when Stripe reports setup_intent_unexpected_state", async () => {
-    const { StripeOperationError } = await import("./stripe.js");
     deposits.getById.mockResolvedValueOnce(
       deposit({
         status: "pending",

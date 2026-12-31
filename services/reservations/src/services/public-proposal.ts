@@ -1,5 +1,5 @@
 import { createHash, timingSafeEqual } from "node:crypto";
-import { toPublicVenueTheme, type VenueTheme } from "@mbe/types";
+import { depositIn, toPublicVenueTheme, type VenueTheme } from "@mbe/types";
 import { prisma } from "./database.js";
 import { assumeAppRole } from "./assume-app-role.js";
 import { answerClosed, resolveEventTimePair } from "./event-window.js";
@@ -18,6 +18,7 @@ export interface PublicProposalView {
     slug: string;
     currencyCode: string;
     address?: VenueAddress;
+    phone?: string;
     theme?: VenueTheme;
   };
   /** The requested event date, YYYY-MM-DD. */
@@ -129,7 +130,7 @@ export async function getProposalPublicView(
 
     const timePair = resolveEventTimePair(row, row.request);
     const theme = toPublicVenueTheme((row.venue.settings as { theme?: unknown } | null)?.theme);
-    const { address } = nightOfVenueFields(row.venue.settings);
+    const { address, phone } = nightOfVenueFields(row.venue.settings);
 
     return {
       kind: "ok",
@@ -139,6 +140,7 @@ export async function getProposalPublicView(
           slug: row.venue.slug,
           currencyCode: row.venue.currencyCode,
           ...(address ? { address } : {}),
+          ...(phone ? { phone } : {}),
           ...(theme ? { theme } : {}),
         },
         date: row.request.requestedDate.toISOString().slice(0, 10),
@@ -148,7 +150,11 @@ export async function getProposalPublicView(
         seatCount: row.seatCount,
         pricePerHeadCents: row.pricePerHeadCents,
         minimumSpendCents: row.minimumSpendCents,
-        depositCents: row.depositCents,
+        // An accepted proposal states what was agreed, paid or not.
+        depositCents:
+          row.status === "ACCEPTED"
+            ? row.depositCents
+            : depositIn(row.venue.currencyCode, row.depositCents),
         arrangement: { tableIds },
         floorPlan: plan ? { id: plan.id, name: plan.name, layoutJson: plan.layoutJson } : null,
         tables: tables.map((t) => ({

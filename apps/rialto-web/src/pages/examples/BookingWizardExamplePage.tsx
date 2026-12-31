@@ -101,8 +101,9 @@ function DatesStep({ state, errors, onChange }: DatesStepProps) {
             onChange={(checkIn) => onChange({ checkIn })}
             min={today}
             locale="en-US"
+            error={Boolean(errors.checkIn)}
+            hint={errors.checkIn}
           />
-          <FieldError message={errors.checkIn} />
         </div>
         <div className={styles.dateField}>
           <DatePicker
@@ -112,8 +113,9 @@ function DatesStep({ state, errors, onChange }: DatesStepProps) {
             onChange={(checkOut) => onChange({ checkOut })}
             min={laterIso(nextIsoDay(state.checkIn), today)}
             locale="en-US"
+            error={Boolean(errors.checkOut)}
+            hint={errors.checkOut}
           />
-          <FieldError message={errors.checkOut} />
         </div>
       </div>
     </Stack>

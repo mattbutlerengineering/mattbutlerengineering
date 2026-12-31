@@ -10,6 +10,7 @@ import type {
   Reservation,
   SeatingPreference,
   Table,
+  TableCombination,
   WalkInRequest,
 } from "@mbe/types";
 import { ErrorRetryBanner } from "../ErrorRetryBanner.js";
@@ -20,7 +21,7 @@ import { pickAnnouncement } from "../crm/guest-lookup-rows.js";
 import { UNLESS_COVERED, useFocusAfter } from "../../hooks/useFocusAfter.js";
 import { useStatusMessage } from "../../hooks/useStatusMessage.js";
 import { describeApiError, type ApiErrorDescription } from "../../lib/describe-api-error.js";
-import { tablesThatFit } from "../../utils/seating.js";
+import { isPausedPlace, placesThatFit } from "../../utils/seating.js";
 import { isOtherPartySizeInvalid, parseOtherPartySize } from "../../utils/party-size.js";
 import { OccasionSeatingFields } from "../reservations/OccasionSeatingFields.js";
 import { useApiClient } from "../../hooks/useApiClient.js";
@@ -36,6 +37,8 @@ import styles from "./WalkInDialog.module.css";
 
 interface WalkInDialogProps {
   tables: Table[];
+  /** The venue's table joins, offered after the single tables. */
+  combinations?: readonly TableCombination[];
   venueId: string;
   /** Today's reservations for booking-fit and section-balance table suggestions. */
   reservations?: readonly Reservation[];
@@ -53,13 +56,17 @@ interface WalkInFormData {
 const PARTY_SIZE_OPTIONS = [1, 2, 3, 4, 5, 6, 7, 8];
 
 const NONE_PAUSED: ReadonlySet<string> = new Set();
+const NO_COMBINATIONS: readonly TableCombination[] = [];
 
-function findBestTable(
+/** The id of the first table or join that fits and has nothing paused. */
+function findBestPlace(
   tables: Table[],
+  combinations: readonly TableCombination[],
   partySize: number,
   pausedTableIds: ReadonlySet<string>
 ): string {
-  return tablesThatFit(tables, partySize).find(({ id }) => !pausedTableIds.has(id))?.id ?? "";
+  const places = placesThatFit(tables, combinations, partySize);
+  return places.find((place) => !isPausedPlace(place, pausedTableIds))?.id ?? "";
 }
 
 /**
@@ -71,6 +78,7 @@ function findBestTable(
  */
 export function WalkInDialog({
   tables,
+  combinations = NO_COMBINATIONS,
   venueId,
   reservations,
   pausedTableIds = NONE_PAUSED,
@@ -85,9 +93,10 @@ export function WalkInDialog({
   const [chatGuestCache] = useState(() => new Map<string, Guest>());
   const [partySize, setPartySize] = useState(2);
   const [otherPartySize, setOtherPartySize] = useState("");
-  const [chosenTableId, setTableId] = useState<string>(() => {
+  // `chosen.id` is a table's id or a join's. `byHost` tells a pick from the dialog's own choice.
+  const [chosen, setChosen] = useState(() => {
     const bookings = toSuggestBookings(reservations);
-    return (
+    const id =
       suggestTables({
         tables,
         partySize: 2,
@@ -95,9 +104,10 @@ export function WalkInDialog({
         bookings,
         blockedTableIds: pausedTableIds,
         limit: 1,
-      })[0]?.tableId ?? findBestTable(tables, 2, pausedTableIds)
-    );
+      })[0]?.tableId ?? findBestPlace(tables, combinations, 2, pausedTableIds);
+    return { id, byHost: false };
   });
+  const setTableId = (id: string) => setChosen({ id, byHost: true });
   const [occasion, setOccasion] = useState<Occasion>("none");
   const [seatingPreference, setSeatingPreference] = useState<SeatingPreference>("no_preference");
   const [isLoading, setIsLoading] = useState(false);
@@ -146,8 +156,8 @@ export function WalkInDialog({
     announce(t("timeline.walkInDialog.guestCleared"));
   };
 
-  const availableTables = tablesThatFit(tables, partySize);
-  const noTableFits = availableTables.length === 0;
+  const places = placesThatFit(tables, combinations, partySize);
+  const noTableFits = places.length === 0;
   // The Table control goes with the last table that fits: keep focus in the dialog.
   useEffect(() => {
     if (!noTableFits || document.activeElement !== document.body) return;
@@ -170,24 +180,30 @@ export function WalkInDialog({
     [tables, partySize, openedAt, suggestBookings, pausedTableIds, seatingPreference, usualTableId]
   );
 
+  const chosenPlace = places.find(({ id }) => id === chosen.id);
+  // A join the dialog chose itself is dropped once one of its tables is paused.
+  const chosenTableId =
+    !chosen.byHost && chosenPlace?.combinationId && isPausedPlace(chosenPlace, pausedTableIds)
+      ? ""
+      : chosen.id;
   // The chosen table was taken meanwhile: ask again rather than swap it without a word.
   const takenTable =
-    chosenTableId && !availableTables.some(({ id }) => id === chosenTableId)
-      ? tables.find(({ id }) => id === chosenTableId)
+    chosenTableId && !chosenPlace
+      ? [...tables, ...combinations].find(({ id }) => id === chosenTableId)
       : undefined;
   // Nothing chosen yet: take the best table as soon as one is free to suggest.
   const tableId = takenTable
     ? ""
     : chosenTableId ||
-      (suggestions[0]?.tableId ?? findBestTable(tables, partySize, pausedTableIds));
+      (suggestions[0]?.tableId ?? findBestPlace(tables, combinations, partySize, pausedTableIds));
   // `tableId` is also empty when every table that fits is paused, until the host picks one.
-  const allPaused = !noTableFits && availableTables.every(({ id }) => pausedTableIds.has(id));
+  const allPaused = !noTableFits && places.every((place) => isPausedPlace(place, pausedTableIds));
   const seatHint =
     !tableId && (noTableFits || allPaused || takenTable) ? noTableCaptionId : undefined;
 
-  const tableOptions = availableTables.map((table) => ({
-    value: table.id,
-    label: t("timeline.walkInDialog.tableOption", { name: table.name, capacity: table.capacity }),
+  const tableOptions = places.map(({ id, name, seats }) => ({
+    value: id,
+    label: t("timeline.walkInDialog.tableOption", { name, capacity: seats }),
   }));
 
   const handlePartySizeChange = useCallback(
@@ -202,13 +218,23 @@ export function WalkInDialog({
         preference: { seatingPreference, preferredTableId: usualTableId },
         limit: 1,
       })[0];
-      setTableId(top?.tableId ?? findBestTable(tables, size, pausedTableIds));
+      const id = top?.tableId ?? findBestPlace(tables, combinations, size, pausedTableIds);
+      setChosen({ id, byHost: false });
     },
-    [tables, openedAt, suggestBookings, pausedTableIds, seatingPreference, usualTableId]
+    [
+      tables,
+      combinations,
+      openedAt,
+      suggestBookings,
+      pausedTableIds,
+      seatingPreference,
+      usualTableId,
+    ]
   );
 
   const chatAdapter = createWalkInChatAdapter({
     tables,
+    combinations,
     draft: {
       guestId: pickedGuest?.id ?? "",
       guestName,
@@ -234,7 +260,8 @@ export function WalkInDialog({
 
   const onFormSubmit = async (data: WalkInFormData) => {
     // Seat now is disabled while `tableId` is empty.
-    if (!tableId || submittingRef.current) return;
+    const place = places.find(({ id }) => id === tableId);
+    if (!place || submittingRef.current) return;
     submittingRef.current = true;
 
     setIsLoading(true);
@@ -242,7 +269,8 @@ export function WalkInDialog({
     try {
       await onConfirm({
         partySize,
-        tableId,
+        tableId: place.tableIds[0],
+        ...(place.combinationId ? { combinationId: place.combinationId } : {}),
         venueId,
         guestName: data.guestName.trim() || undefined,
         ...(pickedGuest ? { guestId: pickedGuest.id } : {}),
@@ -302,7 +330,13 @@ export function WalkInDialog({
               chat={chat}
               adapter={chatAdapter}
               venueId={venueId}
-              tables={tables.filter((table) => table.isActive)}
+              tables={[
+                ...tables.filter((table) => table.isActive),
+                // Joins too, so the chat can name one.
+                ...combinations
+                  .filter((join) => join.isActive)
+                  .map(({ id, name, maxSeats }) => ({ id, name, capacity: maxSeats })),
+              ]}
             />
           </div>
         )}

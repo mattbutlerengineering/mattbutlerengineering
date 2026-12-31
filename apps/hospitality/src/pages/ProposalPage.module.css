@@ -8,11 +8,31 @@
 
 .column {
   width: 100%;
-  max-width: 40rem;
+  max-width: 48rem;
 }
 
 .cardInset {
   padding: var(--rialto-space-lg);
+}
+
+/* A phone has no width to spare for a second inset inside the card's own padding. */
+@media (max-width: 639px) {
+  .page {
+    padding-inline: var(--rialto-space-md);
+  }
+
+  .cardInset {
+    padding: 0;
+  }
+}
+
+.call {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  min-block-size: 44px;
+  color: var(--rialto-text-primary);
+  text-decoration: underline;
 }
 
 /* The canvas keeps its drawn size; at 375px it scrolls inside its own box. */
@@ -40,4 +60,79 @@
 
 .termValue {
   text-align: end;
+}
+
+/* One column: details, then the decision, then the drawn arrangement. */
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas:
+    "details"
+    "decision"
+    "plan";
+  gap: var(--rialto-space-lg);
+  align-items: start;
+}
+
+.details {
+  grid-area: details;
+}
+
+.decision {
+  grid-area: decision;
+}
+
+.plan {
+  grid-area: plan;
+}
+
+.due {
+  display: flex;
+  flex-direction: column;
+  gap: var(--rialto-space-xs);
+}
+
+.dueAmount {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Date, time and seats: the three facts a guest checks first, read at a glance. */
+.facts {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--rialto-space-md);
+  margin: 0;
+}
+
+.fact {
+  display: flex;
+  flex-direction: column;
+  gap: var(--rialto-space-xs);
+}
+
+.factValue {
+  margin: 0;
+  font-family: var(--rialto-font-display);
+  font-size: var(--rialto-text-lg);
+  line-height: var(--rialto-leading-tight);
+  color: var(--rialto-text-primary);
+}
+
+.tables {
+  display: flex;
+  flex-direction: column;
+  gap: var(--rialto-space-xs);
+  overflow-wrap: anywhere;
+}
+
+@media (min-width: 768px) {
+  .facts {
+    grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+  }
+}
+
+.dueLabel {
+  margin: 0;
+  font-weight: var(--rialto-weight-medium);
 }

@@ -1,7 +1,7 @@
 import { useTranslation } from "react-i18next";
 import type { ParseKeys } from "i18next";
-import { Link } from "react-router";
 import { Heading, Text } from "@mattbutlerengineering/rialto";
+import { PageBody } from "../components/PageBody.js";
 import { PageHeader } from "../components/PageHeader.js";
 import { TerminologyDiagram } from "../components/terminology/TerminologyDiagram.js";
 import { TERM_GROUPS, type TermGroup } from "../i18n/terminology.js";
@@ -17,29 +17,27 @@ import styles from "./TerminologyPage.module.css";
 export function TerminologyPage() {
   const { t } = useTranslation();
   return (
-    <div className={styles.page}>
+    <>
       <PageHeader
+        width="reading"
         title={t("terminology.title")}
         description={t("terminology.description")}
-        aside={
-          <Link to="/settings" className={styles.link}>
-            {t("terminology.back")}
-          </Link>
-        }
       />
-      {TERM_GROUPS.map((group) => (
-        <TermSection key={group.id} group={group} />
-      ))}
+      <PageBody width="reading">
+        {TERM_GROUPS.map((group) => (
+          <TermSection key={group.id} group={group} />
+        ))}
+      </PageBody>
       <section
         aria-labelledby="terminology-diagram"
         className={`${styles.section} ${styles.diagramSection}`}
       >
-        <Heading level={2} id="terminology-diagram">
+        <Heading level={2} size={5} id="terminology-diagram">
           {t("terminology.diagram.title")}
         </Heading>
         <TerminologyDiagram />
       </section>
-    </div>
+    </>
   );
 }
 
@@ -50,7 +48,7 @@ function TermSection({ group }: { group: TermGroup }) {
   const headingId = `terminology-${group.id}`;
   return (
     <section aria-labelledby={headingId} className={styles.section}>
-      <Heading level={2} id={headingId}>
+      <Heading level={2} size={5} id={headingId}>
         {t(`terminology.groups.${group.id}` as ParseKeys)}
       </Heading>
       <dl className={styles.terms}>

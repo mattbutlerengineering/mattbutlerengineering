@@ -3,7 +3,7 @@
  */
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { describe, it, expect, vi } from "vitest";
+import { describe, it, expect, vi, afterEach, beforeEach } from "vitest";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { axe } from "vitest-axe";
@@ -217,5 +217,78 @@ describe("Steps", () => {
 
     rerender(<Steps steps={steps} currentStep={1} announce />);
     expect(screen.getByRole("status")).toHaveTextContent("Step 2 of 4: Shipping");
+  });
+});
+
+// jsdom has no layout: a 200px row at x=0 holding four 100px steps, moved by its own scroll offset.
+describe("Steps in a row that scrolls (#15364)", () => {
+  let offset = 0;
+  let rowWidth = 400;
+  const row = () => screen.getByRole("list");
+
+  beforeEach(() => {
+    offset = 0;
+    rowWidth = 400;
+    vi.spyOn(Element.prototype, "clientWidth", "get").mockReturnValue(200);
+    vi.spyOn(Element.prototype, "scrollWidth", "get").mockImplementation(() => rowWidth);
+    vi.spyOn(Element.prototype, "scrollLeft", "get").mockImplementation(() => offset);
+    vi.spyOn(Element.prototype, "scrollLeft", "set").mockImplementation((value: number) => {
+      offset = value;
+    });
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (
+      this: HTMLElement
+    ) {
+      if (this.getAttribute("role") === "list") return new DOMRect(0, 0, 200, 40);
+      const index = Array.from(this.parentElement?.children ?? []).indexOf(this);
+      const start = document.dir === "rtl" ? 100 - index * 100 : index * 100;
+      return new DOMRect(start - offset, 0, 100, 40);
+    });
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    document.dir = "";
+  });
+
+  it("shows the whole current step on first render, and after each change", () => {
+    const { rerender } = render(<Steps steps={steps} currentStep={3} />);
+    expect(row().scrollLeft).toBe(200);
+    rerender(<Steps steps={steps} currentStep={0} />);
+    expect(row().scrollLeft).toBe(0);
+  });
+
+  it("goes the other way right to left", () => {
+    document.dir = "rtl";
+    render(<Steps steps={steps} currentStep={3} />);
+    expect(row().scrollLeft).toBe(-200);
+  });
+
+  it("leaves a guest's own scrolling alone while the step is the same", () => {
+    const { rerender } = render(<Steps steps={steps} currentStep={3} />);
+    row().scrollLeft = 50;
+    rerender(<Steps steps={steps.map((step) => ({ ...step }))} currentStep={3} />);
+    expect(row().scrollLeft).toBe(50);
+  });
+
+  it("shows the whole step again when a language change makes the labels wider", () => {
+    const { rerender } = render(<Steps steps={steps} currentStep={3} />);
+    offset = 50;
+    rerender(
+      <Steps
+        steps={steps.map((step) => ({ ...step, label: `${step.label} (fr)` }))}
+        currentStep={3}
+      />
+    );
+    expect(row().scrollLeft).toBe(200);
+  });
+
+  it("does not move a row that fits, or a vertical list", () => {
+    rowWidth = 200;
+    const { unmount } = render(<Steps steps={steps} currentStep={3} />);
+    expect(row().scrollLeft).toBe(0);
+    unmount();
+    rowWidth = 400;
+    render(<Steps steps={steps} currentStep={3} orientation="vertical" />);
+    expect(row().scrollLeft).toBe(0);
   });
 });

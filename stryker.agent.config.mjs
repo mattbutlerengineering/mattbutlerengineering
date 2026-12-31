@@ -3,7 +3,7 @@
  *
  * Third scope of the mutation pilot, next to services/users (stryker.config.mjs)
  * and services/reservations (stryker.reservations.config.mjs). Covers the agent's
- * form-fill, conversation handoff, write-outcome, undo-window, confirmed-run
+ * form-fill, write-outcome, undo-window, confirmed-run
  * replay guard, and tool-support logic — the deterministic write-safety boundary
  * where a surviving mutant could put bad reservation values into staff forms or
  * misclassify a failed write.

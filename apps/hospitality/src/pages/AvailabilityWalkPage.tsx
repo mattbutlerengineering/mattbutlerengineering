@@ -37,6 +37,7 @@ import {
 import { PassageCanvas } from "../components/availability/passage/PassageCanvas.js";
 import { passageStepFor } from "../components/availability/passage/passage-step.js";
 import { ErrorRetryBanner } from "../components/ErrorRetryBanner.js";
+import { PageBody } from "../components/PageBody.js";
 import { PageHeader } from "../components/PageHeader.js";
 import { useAvailabilityScope } from "../hooks/useAvailabilityScope.js";
 import { useFocusAfter } from "../hooks/useFocusAfter.js";
@@ -83,58 +84,55 @@ export function AvailabilityWalkPage() {
     });
 
   return (
-    <div className={styles.page}>
+    <>
       <PageHeader
         title={t("availabilityWalk.title")}
         description={t("availabilityWalk.description")}
-        aside={
-          <Link to={availabilityPath({ view: "explain", date, partySize })} className={styles.link}>
-            {t("availabilityWalk.back")}
-          </Link>
-        }
       />
-      {scope.venueId ? (
-        <>
-          <div className={styles.controls}>
-            <DatePicker
-              label={t("availabilityExplain.dateLabel")}
-              value={date}
-              onChange={(next) => next && go({ date: next })}
+      <PageBody>
+        {scope.venueId ? (
+          <>
+            <div className={styles.controls}>
+              <DatePicker
+                label={t("availabilityExplain.dateLabel")}
+                value={date}
+                onChange={(next) => next && go({ date: next })}
+              />
+              <TimePicker
+                label={t("availabilityWalk.timeLabel")}
+                value={clock}
+                hint={nextDay ? t("availability.calendar.nextDay", { time: clockText }) : undefined}
+                onChange={(next) => next && go({ time: pickWalkTime(next, time) })}
+              />
+              <Select
+                label={t("availabilityExplain.partySizeLabel")}
+                options={PARTY_OPTIONS}
+                value={String(partySize)}
+                onChange={(next) => go({ partySize: Number(next) })}
+              />
+              <SegmentedControl
+                aria-label={t("availabilityWalk.channelLabel")}
+                segments={[
+                  { id: "online", label: t("availabilityWalk.channel.online") },
+                  { id: "phone", label: t("availabilityWalk.channel.phone") },
+                ]}
+                value={channel}
+                onChange={(next) => go({ channel: next === "phone" ? "phone" : "online" })}
+              />
+            </div>
+            <WalkBody
+              request={{ venueId: scope.venueId, date, time, partySize, channel }}
+              past={date < scope.today}
+              isManager={scope.isManager}
             />
-            <TimePicker
-              label={t("availabilityWalk.timeLabel")}
-              value={clock}
-              hint={nextDay ? t("availability.calendar.nextDay", { time: clockText }) : undefined}
-              onChange={(next) => next && go({ time: pickWalkTime(next, time) })}
-            />
-            <Select
-              label={t("availabilityExplain.partySizeLabel")}
-              options={PARTY_OPTIONS}
-              value={String(partySize)}
-              onChange={(next) => go({ partySize: Number(next) })}
-            />
-            <SegmentedControl
-              aria-label={t("availabilityWalk.channelLabel")}
-              segments={[
-                { id: "online", label: t("availabilityWalk.channel.online") },
-                { id: "phone", label: t("availabilityWalk.channel.phone") },
-              ]}
-              value={channel}
-              onChange={(next) => go({ channel: next === "phone" ? "phone" : "online" })}
-            />
-          </div>
-          <WalkBody
-            request={{ venueId: scope.venueId, date, time, partySize, channel }}
-            past={date < scope.today}
-            isManager={scope.isManager}
-          />
-        </>
-      ) : (
-        <Text variant="body" color="secondary">
-          {t("availability.noVenue")}
-        </Text>
-      )}
-    </div>
+          </>
+        ) : (
+          <Text variant="body" color="secondary">
+            {t("availability.noVenue")}
+          </Text>
+        )}
+      </PageBody>
+    </>
   );
 }
 
@@ -264,7 +262,7 @@ function GatePanel(props: {
   const lines = factLines(step, t, format);
   return (
     <section className={styles.panel} aria-labelledby="walk-panel-heading" aria-live="polite">
-      <Heading level={2} size={4} id="walk-panel-heading">
+      <Heading level={2} size={5} id="walk-panel-heading">
         {t("availabilityWalk.panelHeading", { index: step.index, total: count, name })}
       </Heading>
       <Badge variant={BADGE_VARIANT[step.status]}>

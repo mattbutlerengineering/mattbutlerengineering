@@ -60,6 +60,12 @@ vi.mock("../hooks/useSpecsApi.js", () => ({
   }),
 }));
 
+const mockGet = vi.fn();
+vi.mock("../hooks/useApi.js", () => {
+  const client = { get: (path: string) => mockGet(path) };
+  return { useApi: () => client };
+});
+
 const mockValidateSpec = vi.fn();
 vi.mock("../lib/validate-spec.js", () => ({
   validateSpecAgainstCatalog: (spec: Spec) => mockValidateSpec(spec),
@@ -110,6 +116,20 @@ describe("usePlaygroundSession", () => {
     const { result } = renderHook(() => usePlaygroundSession({ onNotice }));
     expect(result.current.interruptedPrompt).toBe("pricing page");
     expect(onNotice).toHaveBeenCalledWith(expect.stringMatching(/interrupted/i));
+  });
+
+  it("tells the user when a finished result cannot be saved to history", async () => {
+    mockSaveSpec.mockRejectedValueOnce(new Error("503"));
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+    const onNotice = vi.fn();
+    renderHook(() => usePlaygroundSession({ onNotice }));
+
+    await act(async () => {
+      capturedOnComplete?.({ root: "a", elements: {} }, []);
+    });
+
+    expect(onNotice).toHaveBeenCalledWith(expect.stringMatching(/not saved/i));
+    logged.mockRestore();
   });
 
   it("drops the stashed prompt once the generation completes", async () => {
@@ -1644,10 +1664,14 @@ describe("usePlaygroundSession", () => {
         genStreamState = { ...genStreamState, isStreaming: false };
         rerender();
         mockClear.mockClear();
+        mockClear.mockImplementationOnce(() => {
+          genStreamState = { ...genStreamState, spec: null };
+        });
 
         act(() => result.current.deleteSpec("held"));
 
         expect(mockClear).toHaveBeenCalled();
+        expect(result.current.displaySpec).toBeNull();
       });
 
       it("clears the streamed subtree when the row of a just-finished refine is deleted (#14786)", async () => {
@@ -2003,6 +2027,55 @@ describe("usePlaygroundSession", () => {
 
       expect(consoleError).toHaveBeenCalled();
       consoleError.mockRestore();
+    });
+  });
+
+  describe("a shared spec opened in the playground", () => {
+    const shared: Spec = { root: "a", elements: { a: { type: "Text", props: {} } } };
+
+    it("shows the spec named by ?spec= without calling the model", async () => {
+      mockGet.mockResolvedValue({ data: makeStoredSpec({ id: "abc", spec: shared }) });
+      window.history.pushState({}, "", "/?spec=abc&keep=1");
+      const { result } = renderHook(() => usePlaygroundSession());
+      await act(async () => {});
+
+      expect(mockGet).toHaveBeenCalledWith("/api/gen/specs/abc");
+      expect(result.current.displaySpec).toEqual(shared);
+      expect(window.location.search).toBe("?keep=1");
+      expect(mockSend).not.toHaveBeenCalled();
+    });
+
+    it("refines the shared spec instead of replacing it", async () => {
+      mockGet.mockResolvedValue({ data: makeStoredSpec({ id: "abc", spec: shared }) });
+      window.history.pushState({}, "", "/?spec=abc");
+      const { result } = renderHook(() => usePlaygroundSession());
+      await act(async () => {});
+      act(() => result.current.submit("make it primary"));
+
+      expect(mockSend).toHaveBeenCalledWith(createRefinementPrompt(shared, "make it primary"));
+    });
+
+    it("says so when the shared spec cannot be loaded", async () => {
+      mockGet.mockRejectedValue(new Error("404"));
+      window.history.pushState({}, "", "/?spec=gone");
+      vi.spyOn(console, "error").mockImplementation(() => {});
+      const onNotice = vi.fn();
+      renderHook(() => usePlaygroundSession({ onNotice }));
+      await act(async () => {});
+
+      expect(onNotice).toHaveBeenCalledWith(expect.stringMatching(/could not be opened/i));
+    });
+
+    it("does not replace a generation started while the spec was loading", async () => {
+      let resolve: (value: unknown) => void = () => {};
+      mockGet.mockReturnValue(new Promise((r) => (resolve = r)));
+      window.history.pushState({}, "", "/?spec=abc");
+      const { result } = renderHook(() => usePlaygroundSession());
+      await act(async () => {});
+      act(() => result.current.submit("a pricing page"));
+      await act(async () => resolve({ data: makeStoredSpec({ id: "abc", spec: shared }) }));
+
+      expect(result.current.displaySpec).toBe(null);
     });
   });
 });

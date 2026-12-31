@@ -20,6 +20,18 @@ const NO_BARE_ERROR_ALERT_FILES = [
   "src/components/availability/AvailabilityHistoryPage.tsx",
 ];
 
+// Files confirmed free of raw <button>/<input>/<select>/etc. (CLAUDE.md:
+// "Uses Rialto components exclusively"). mbe-local/prefer-rialto-components is
+// repo-wide "warn" (packages/config/eslint/react.js) so a new violation here
+// never fails CI lint on its own — the guest-facing golden-hour time filter
+// shipped a raw <input type="time"> this way (experience-picker.tsx). Each
+// file moves here as it's swept; the rule becomes error on src/**/*.tsx once
+// the sweep is done.
+const RIALTO_COMPONENTS_FILES = [
+  "src/components/golden-hour/experience-picker.tsx",
+  "src/components/booking-widget/DatePartySelector.tsx",
+];
+
 export default [
   ...reactConfig,
   {
@@ -105,6 +117,11 @@ export default [
     // A failed read needs Retry, not just a title (ADR-057). See NO_BARE_ERROR_ALERT_FILES above.
     files: NO_BARE_ERROR_ALERT_FILES,
     rules: { "mbe-local/no-bare-error-alert": "error" },
+  },
+  {
+    // See RIALTO_COMPONENTS_FILES above.
+    files: RIALTO_COMPONENTS_FILES,
+    rules: { "mbe-local/prefer-rialto-components": "error" },
   },
   {
     // The TonightNoteCard bug: `team.data?.members.some((m) => m.isViewer && m.isOwner)`

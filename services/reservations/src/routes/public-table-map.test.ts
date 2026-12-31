@@ -33,6 +33,7 @@ const mockVenue = {
   name: "The Oak Table",
   slug: "the-oak-table",
   ianaTimezone: "America/Los_Angeles",
+  currencyCode: "USD",
   settings: {},
   guestTableChoice: true,
 };
@@ -104,6 +105,15 @@ describe("GET /public/v1/venues/:slug/table-map", () => {
         planTable("t3", { isActive: false }),
       ],
     } as never);
+  });
+
+  it("shows no upgrade fee in a currency we do not charge (#15104)", async () => {
+    vi.mocked(venueService.getBySlug).mockResolvedValue({
+      ...mockVenue,
+      currencyCode: "KWD",
+    } as never);
+    const res = await app.inject({ method: "GET", url: URL });
+    expect(res.json().data.tables[0]).toMatchObject({ id: "t1", upgradeFeeCents: null });
   });
 
   it("returns only the allowed fields, flagging tables free for the slot", async () => {

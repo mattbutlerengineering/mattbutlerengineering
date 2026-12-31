@@ -141,3 +141,19 @@ describe("decideSentryDedup guards its own contract", () => {
     });
   });
 });
+
+describe("an issue that tracks several Sentry issues", () => {
+  const body = [
+    "- https://sentry.io/organizations/mattbutlerengineering/issues/111/ (A-1)",
+    "- https://sentry.io/organizations/mattbutlerengineering/issues/222/ (B-2)",
+  ].join("\n");
+
+  test.each(["111", "222"])("matches Sentry id %s", async (id) => {
+    const { decideSentryDedup } = await import("../sentry-triage-dedup.mjs");
+    expect(decideSentryDedup(id, [{ number: 7, state: "open", body }])).toEqual({
+      action: "skip",
+      reason: "open-match",
+      matchedIssue: 7,
+    });
+  });
+});

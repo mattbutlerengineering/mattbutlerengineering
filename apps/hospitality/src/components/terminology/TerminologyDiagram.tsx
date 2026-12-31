@@ -305,7 +305,9 @@ export function TerminologyDiagram() {
           <div data-testid="diagram-panel" className={styles.panel}>
             {panelTerm ? (
               <>
-                <Heading level={3}>{term(panelTerm)}</Heading>
+                <Heading level={3} size={6}>
+                  {term(panelTerm)}
+                </Heading>
                 <Text variant="body" color="primary" className={styles.prose}>
                   {t(`terminology.definitions.${panelTerm}` as ParseKeys)}
                 </Text>
@@ -318,7 +320,9 @@ export function TerminologyDiagram() {
           </div>
         </div>
       </div>
-      <Heading level={3}>{t("terminology.diagram.listLabel")}</Heading>
+      <Heading level={3} size={6}>
+        {t("terminology.diagram.listLabel")}
+      </Heading>
       <ul id={listId} className={styles.list}>
         {TERM_RELATIONS.map((relation) => (
           <li key={`${relation.from}-${relation.label}-${relation.to}`}>

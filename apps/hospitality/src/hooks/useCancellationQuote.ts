@@ -9,8 +9,19 @@
  * dialog and the cancel mutation consume, so a single evaluation drives both.
  */
 import { useAuth } from "@mbe/auth/react";
-import { evaluateCancellationFee, quoteDeposit } from "@mbe/cancellation-policy";
-import type { CancellationPolicy, CancellationFeeResult } from "@mbe/cancellation-policy";
+import {
+  evaluateCancellationFee,
+  feeAfterRefunds,
+  quoteDeposit,
+  unsentRefundFee,
+  keptDepositFee,
+} from "@mbe/cancellation-policy";
+import type {
+  CancellationPolicy,
+  CancellationFeeResult,
+  UnsentRefundDeposit,
+  KeptDeposit,
+} from "@mbe/cancellation-policy";
 import { defaultT } from "../i18n/default-t.js";
 import { localeRuntime } from "../i18n/runtime.js";
 import { formatCurrencyFromCents } from "../utils/format.js";
@@ -37,7 +48,8 @@ const AUDIT_LOCALE = "en-US";
 function buildFeeLabel(
   fee: CancellationFeeResult,
   currency: string,
-  locale: string = localeRuntime.i18n.language
+  locale: string = localeRuntime.i18n.language,
+  isPartlyRefunded = false
 ): string {
   const t =
     locale === localeRuntime.i18n.language ? defaultT : localeRuntime.i18n.getFixedT(locale);
@@ -45,7 +57,10 @@ function buildFeeLabel(
   const refund = formatCurrencyFromCents(fee.refundAmountCents, currency, locale);
   switch (fee.feeType) {
     case "none":
-      return t("timeline.cancel.fee.none", { refund });
+      return t(
+        isPartlyRefunded ? "timeline.cancel.fee.noneRemaining" : "timeline.cancel.fee.none",
+        { refund }
+      );
     case "late":
       return t("timeline.cancel.fee.late", { fee: feeAmount, refund });
     case "noshow":
@@ -65,16 +80,20 @@ export type CancellationInitiator = "staff" | "guest";
  * full, so no fee is quoted or recorded. `guest` (default) applies the policy.
  *
  * `now` is injectable for deterministic testing; production callers omit it.
+ *
+ * `alreadyRefundedCents` is what an applied deposit gave back before. The server counts it towards
+ * the refund, so the fee is at most what is left, and the refund is the rest (#15371).
  */
 export function evaluateCancellationQuote(
   policy: CancellationPolicy | null,
   reservationTime: Date,
   currency = "usd",
   now: Date = new Date(),
-  initiator: CancellationInitiator = "guest"
+  initiator: CancellationInitiator = "guest",
+  alreadyRefundedCents = 0
 ): CancellationQuote | null {
   if (!policy) return null;
-  const fee: CancellationFeeResult =
+  const evaluated: CancellationFeeResult =
     initiator === "staff"
       ? {
           feeType: "none",
@@ -83,7 +102,29 @@ export function evaluateCancellationQuote(
           depositAction: "refund_full",
         }
       : evaluateCancellationFee(policy, reservationTime, now);
-  return { fee, label: buildFeeLabel(fee, currency), currency };
+  const fee = feeAfterRefunds(evaluated, policy.depositAmountCents, alreadyRefundedCents);
+  const label = buildFeeLabel(fee, currency, undefined, alreadyRefundedCents > 0);
+  return { fee, label, currency };
+}
+
+/** The quote for a late fee already decided: its refund is still being retried (#15387). */
+export function unsentRefundQuote(
+  deposit: UnsentRefundDeposit | null | undefined,
+  currency = "usd"
+): CancellationQuote | null {
+  const fee = deposit ? unsentRefundFee(deposit) : null;
+  return fee && { fee, label: buildFeeLabel(fee, currency), currency };
+}
+
+/** The quote for a deposit already kept: cancelling returns nothing of it (#15399). */
+export function keptDepositQuote(
+  deposit: KeptDeposit | null | undefined,
+  currency = "usd"
+): CancellationQuote | null {
+  const fee = deposit ? keptDepositFee(deposit) : null;
+  if (!fee) return null;
+  const kept = formatCurrencyFromCents(fee.feeAmountCents, currency, localeRuntime.i18n.language);
+  return { fee, label: defaultT("timeline.cancel.fee.kept", { kept }), currency };
 }
 
 /**
@@ -109,6 +150,8 @@ export interface UseCancellationQuoteParams {
   partySize?: number;
   /** Actual stored deposit amount in cents when known (overrides venue config calculation). */
   depositAmountCents?: number | null;
+  /** What that deposit already gave back, in cents. */
+  alreadyRefundedCents?: number;
   /** ISO currency code (e.g. "usd"). Defaults to "usd". */
   currency?: string;
   /** The booking's own email: staff cancelling a booking of theirs are charged as its guest. */
@@ -126,6 +169,7 @@ export function useCancellationQuote({
   reservationTime,
   partySize,
   depositAmountCents,
+  alreadyRefundedCents = 0,
   currency = "usd",
   guestEmail,
 }: UseCancellationQuoteParams): {
@@ -161,7 +205,8 @@ export function useCancellationQuote({
         reservationTime,
         currency,
         undefined,
-        isOwnBooking ? "guest" : "staff"
+        isOwnBooking ? "guest" : "staff",
+        alreadyRefundedCents
       )
     : null;
   return { quote, isLoading, isUnknown };

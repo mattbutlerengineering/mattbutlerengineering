@@ -23,7 +23,6 @@ import { PlanPreview } from "../PlanPreview/PlanPreview.js";
 import { ResourceCard } from "./ResourceCard.js";
 import { UndoToast } from "../UndoToast/UndoToast.js";
 import { ContextChip } from "../ContextChip/ContextChip.js";
-import { HandoffCard, type HandoffConfirmOverrides, type HandoffPhase } from "./HandoffCard.js";
 import { ReplyFeedback } from "./ReplyFeedback.js";
 import { useReplyFeedback } from "./useReplyFeedback.js";
 import { useReplyAnnouncement } from "./useReplyAnnouncement.js";
@@ -35,13 +34,7 @@ import { FollowUpChips } from "../FollowUpChips/FollowUpChips.js";
 import { ChoiceCard } from "../ChoiceCard/ChoiceCard.js";
 import { Button } from "../Button/Button.js";
 import { useChatStream, type ChatStreamFn } from "./useChatStream.js";
-import type {
-  ChatFeedback,
-  ChatRemote,
-  DomainContext,
-  HandoffDraft,
-  HandoffRequest,
-} from "./types.js";
+import type { ChatFeedback, ChatRemote, DomainContext } from "./types.js";
 import type { ChatMessageElement, PendingAction, PermissionDenial } from "./useChatStream.js";
 import { sanitizeElementProps } from "./sanitize.js";
 import { noteText } from "./noteText.js";
@@ -142,8 +135,6 @@ export interface DenialDescription {
   message?: string;
   primaryAction?: DenialRecoveryAction;
   secondaryAction?: DenialRecoveryAction;
-  /** Offers a 1-tap handoff trigger when `onHandoff` and `handoffDraft` are wired. */
-  allowHandoff?: boolean;
 }
 
 /** Header popover configuration for Agent Scope & Memory transparency. */
@@ -326,14 +317,6 @@ export interface ChatPanelProps {
   /** Called when staff stop sharing the screen with the agent. */
   onContextRemove?: () => void;
   /**
-   * Hands the conversation to a manager. Called once, after staff confirm what the manager will
-   * receive. Resolve and the panel stops sending messages and shows who it waits for; reject and
-   * the composer stays on with an error. Rialto delivers nothing itself. Needs `handoffDraft`.
-   */
-  onHandoff?: (request: HandoffRequest) => Promise<void>;
-  /** What the manager would receive (reason, summary, next step) and who they are. Needs `onHandoff`. */
-  handoffDraft?: HandoffDraft;
-  /**
    * Adds a microphone button to the composer for dictation. It appears only where the browser
    * can listen. What is heard lands in the composer for staff to review; nothing is sent.
    */
@@ -386,7 +369,7 @@ export interface ChatPanelProps {
   agentScope?: ChatAgentScope;
   /**
    * Maps a `permission_denied` event to custom message copy and inline recovery actions
-   * (direct `onNavigate` link or 1-tap manager handoff) instead of dead-end text.
+   * (direct `onNavigate` link) instead of dead-end text.
    */
   describeDenial?: (denial: PermissionDenial) => DenialDescription | undefined;
 }
@@ -419,8 +402,6 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
     screenContext,
     onContextRemove,
     onUndo,
-    onHandoff,
-    handoffDraft,
     onNavigate,
     voiceInput = false,
     incognito = false,
@@ -448,14 +429,10 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
   }
   const [showHistory, setShowHistory] = useState(false);
   const [scopeOpen, setScopeOpen] = useState(false);
-  // null: no handoff started. A finished handoff stays `waiting` for the life of the panel.
-  const [handoffPhase, setHandoffPhase] = useState<HandoffPhase | null>(null);
-  const handedOff = handoffPhase === "sending" || handoffPhase === "waiting";
   const voice = useSpeechInput(
     voiceInput,
     (phrase) =>
       setInputValue((current) => (current.trim() ? `${current.trimEnd()} ${phrase}` : phrase)),
-    handedOff,
     locale
   );
   // Keyed by label: moving to another record shares that screen afresh.
@@ -739,72 +716,37 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
   // A starter, chip or answer is the next user turn.
   const sendGuided = useCallback(
     (text: string) => {
-      if (handedOff) return;
       followingRef.current = true;
       setUnseenAnchorSig(null);
       focusComposer();
       void send(text);
     },
-    [send, focusComposer, handedOff]
+    [send, focusComposer]
   );
 
   const handleSubmit = useCallback(() => {
     const trimmed = inputValue.trim();
-    if (!trimmed || isConfirmingElsewhere || handedOff) return;
+    if (!trimmed || isConfirmingElsewhere) return;
     focusComposer();
     setInputValue("");
     followingRef.current = true;
     setUnseenAnchorSig(null);
     // Mid-stream, send() queues the message until the reply in flight finishes.
     void send(trimmed);
-  }, [inputValue, send, focusComposer, isConfirmingElsewhere, handedOff]);
+  }, [inputValue, send, focusComposer, isConfirmingElsewhere]);
 
   const handleSteer = useCallback(() => {
     const trimmed = inputValue.trim();
-    if (!trimmed || isConfirmingElsewhere || isConfirming || handedOff) return;
+    if (!trimmed || isConfirmingElsewhere || isConfirming) return;
     focusComposer();
     setInputValue("");
     followingRef.current = true;
     setUnseenAnchorSig(null);
     void steer(trimmed);
-  }, [inputValue, steer, focusComposer, isConfirmingElsewhere, isConfirming, handedOff]);
-
-  // Bumped by handleNewChat so a handoff promise that resolves after the
-  // user has already moved on can't resurrect handoffPhase (#12368).
-  const handoffGenerationRef = useRef(0);
-
-  const handleHandoffConfirm = useCallback(
-    (overrides?: HandoffConfirmOverrides) => {
-      if (!onHandoff || !handoffDraft) return;
-      const { reason, summary, suggestedNextStep, pendingActions } = handoffDraft;
-      const generation = handoffGenerationRef.current;
-      setHandoffPhase("sending");
-      onHandoff({
-        reason,
-        summary,
-        suggestedNextStep,
-        ...(pendingActions && pendingActions.length > 0 ? { pendingActions } : {}),
-        ...(overrides?.recipientId !== undefined ? { recipientId: overrides.recipientId } : {}),
-        ...(overrides?.recipientLabel !== undefined
-          ? { recipientLabel: overrides.recipientLabel }
-          : {}),
-        ...(overrides?.note !== undefined ? { note: overrides.note } : {}),
-      }).then(
-        () => {
-          if (handoffGenerationRef.current === generation) setHandoffPhase("waiting");
-        },
-        () => {
-          if (handoffGenerationRef.current === generation) setHandoffPhase("failed");
-        }
-      );
-    },
-    [onHandoff, handoffDraft]
-  );
+  }, [inputValue, steer, focusComposer, isConfirmingElsewhere, isConfirming]);
 
   const handleNewChat = useCallback(() => {
     setProposalEdits({});
-    handoffGenerationRef.current += 1;
-    setHandoffPhase(null);
     reset();
     focusComposer();
   }, [reset, focusComposer]);
@@ -1235,13 +1177,10 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
                   Boolean(action && (action.onClick || (action.target && onNavigate)));
                 const showPrimary = canShowAction(described?.primaryAction);
                 const showSecondary = canShowAction(described?.secondaryAction);
-                const showHandoff = Boolean(
-                  described?.allowHandoff && onHandoff && handoffDraft && handoffPhase === null
-                );
                 return (
                   <div key={i} className={styles.assistantMessage} role="alert">
                     <span className={styles.messageText}>{message}</span>
-                    {(showPrimary || showSecondary || showHandoff) && (
+                    {(showPrimary || showSecondary) && (
                       <div className={styles.confirmActions}>
                         {showPrimary && described?.primaryAction && (
                           <Button
@@ -1259,15 +1198,6 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
                             onClick={() => runAction(described.secondaryAction!)}
                           >
                             {described.secondaryAction.label}
-                          </Button>
-                        )}
-                        {showHandoff && (
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => setHandoffPhase("confirm")}
-                          >
-                            {t.handoffAction}
                           </Button>
                         )}
                       </div>
@@ -1383,25 +1313,6 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
               </div>
             </div>
           )}
-          {onHandoff && handoffDraft && handoffPhase === null && (
-            <div className={styles.contextRow}>
-              <button
-                type="button"
-                className={styles.newChat}
-                onClick={() => setHandoffPhase("confirm")}
-              >
-                {t.handoffAction}
-              </button>
-            </div>
-          )}
-          {onHandoff && handoffDraft && handoffPhase !== null && (
-            <HandoffCard
-              draft={handoffDraft}
-              phase={handoffPhase}
-              onConfirm={handleHandoffConfirm}
-              onCancel={() => setHandoffPhase(null)}
-            />
-          )}
           {isConfirmingElsewhere && (
             <div id={elsewhereId} className={styles.composerNote}>
               {t.chatSavingElsewhere}
@@ -1446,68 +1357,80 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
                 onChange={(e) => setInputValue(e.target.value)}
                 onKeyDown={handleKeyDown}
                 placeholder={t.chatPlaceholder}
-                disabled={handedOff}
                 rows={1}
               />
             </div>
-            {voice.supported && (
-              <button
-                type="button"
-                className={styles.voiceButton}
-                aria-pressed={voice.listening}
-                aria-label={voice.listening ? t.voiceStop : t.voiceStart}
-                onClick={voice.toggle}
-                disabled={handedOff && !voice.listening}
-              >
-                {voice.listening && (
-                  <span
-                    className={styles.voicePulse}
-                    data-reduced-motion={reduced ? "true" : undefined}
-                    aria-hidden="true"
-                  />
-                )}
-                <svg
-                  viewBox="0 0 24 24"
-                  width="20"
-                  height="20"
-                  aria-hidden="true"
-                  focusable="false"
-                >
-                  <rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor" />
-                  <path
-                    d="M6 11a6 6 0 0 0 12 0M12 17v4"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                    strokeLinecap="round"
-                  />
-                </svg>
-              </button>
-            )}
-            {isStreaming && hasDraft ? (
-              <div className={styles.streamActions}>
+            <div className={styles.inputActions}>
+              {voice.supported && (
                 <button
                   type="button"
-                  className={styles.sendButton}
-                  onClick={handleSteer}
-                  disabled={isConfirmingElsewhere || isConfirming || handedOff}
-                  aria-label={t.chatSteer}
+                  className={styles.voiceButton}
+                  aria-pressed={voice.listening}
+                  aria-label={voice.listening ? t.voiceStop : t.voiceStart}
+                  onClick={voice.toggle}
                 >
-                  <span>{t.chatSteer}</span>
+                  {voice.listening && (
+                    <span
+                      className={styles.voicePulse}
+                      data-reduced-motion={reduced ? "true" : undefined}
+                      aria-hidden="true"
+                    />
+                  )}
+                  <svg
+                    viewBox="0 0 24 24"
+                    width="20"
+                    height="20"
+                    aria-hidden="true"
+                    focusable="false"
+                  >
+                    <rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor" />
+                    <path
+                      d="M6 11a6 6 0 0 0 12 0M12 17v4"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                      strokeLinecap="round"
+                    />
+                  </svg>
                 </button>
+              )}
+              {isStreaming && hasDraft ? (
+                <div className={styles.streamActions}>
+                  <button
+                    type="button"
+                    className={styles.sendButton}
+                    onClick={handleSteer}
+                    disabled={isConfirmingElsewhere || isConfirming}
+                    aria-label={t.chatSteer}
+                  >
+                    <span>{t.chatSteer}</span>
+                  </button>
+                  <button
+                    type="button"
+                    className={cn(styles.sendButton, styles.stopButton)}
+                    onClick={handleSubmit}
+                    disabled={isConfirmingElsewhere}
+                    aria-label={t.chatQueue}
+                    title={t.chatQueueHint}
+                  >
+                    <span>{t.chatQueue}</span>
+                  </button>
+                  <button
+                    type="button"
+                    className={cn(styles.sendButton, styles.stopIconButton)}
+                    onClick={() => {
+                      focusComposer();
+                      stop();
+                    }}
+                    aria-label={t.stop}
+                  >
+                    <Square size={12} fill="currentColor" aria-hidden="true" />
+                  </button>
+                </div>
+              ) : isStreaming ? (
                 <button
                   type="button"
                   className={cn(styles.sendButton, styles.stopButton)}
-                  onClick={handleSubmit}
-                  disabled={isConfirmingElsewhere || handedOff}
-                  aria-label={t.chatQueue}
-                  title={t.chatQueueHint}
-                >
-                  <span>{t.chatQueue}</span>
-                </button>
-                <button
-                  type="button"
-                  className={cn(styles.sendButton, styles.stopIconButton)}
                   onClick={() => {
                     focusComposer();
                     stop();
@@ -1515,34 +1438,22 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
                   aria-label={t.stop}
                 >
                   <Square size={12} fill="currentColor" aria-hidden="true" />
+                  <span>{t.stop}</span>
                 </button>
-              </div>
-            ) : isStreaming ? (
-              <button
-                type="button"
-                className={cn(styles.sendButton, styles.stopButton)}
-                onClick={() => {
-                  focusComposer();
-                  stop();
-                }}
-                aria-label={t.stop}
-              >
-                <Square size={12} fill="currentColor" aria-hidden="true" />
-                <span>{t.stop}</span>
-              </button>
-            ) : (
-              <button
-                type="button"
-                className={styles.sendButton}
-                onClick={handleSubmit}
-                disabled={!hasDraft || isConfirmingElsewhere || handedOff}
-                aria-describedby={isConfirmingElsewhere ? elsewhereId : undefined}
-                aria-label={t.send}
-              >
-                <ArrowUp size={16} aria-hidden="true" />
-                <span>{t.send}</span>
-              </button>
-            )}
+              ) : (
+                <button
+                  type="button"
+                  className={styles.sendButton}
+                  onClick={handleSubmit}
+                  disabled={!hasDraft || isConfirmingElsewhere}
+                  aria-describedby={isConfirmingElsewhere ? elsewhereId : undefined}
+                  aria-label={t.send}
+                >
+                  <ArrowUp size={16} aria-hidden="true" />
+                  <span>{t.send}</span>
+                </button>
+              )}
+            </div>
           </div>
         </>
       )}

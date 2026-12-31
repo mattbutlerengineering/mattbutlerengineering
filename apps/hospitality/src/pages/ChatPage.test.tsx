@@ -44,13 +44,6 @@ vi.mock("../hooks/useChatUndo.js", () => ({
   useChatUndo: () => mockOnUndo,
 }));
 
-vi.mock("../hooks/useChatHandoff.js", () => ({
-  useChatHandoffPanel: () => ({
-    handoffDraft: { recipients: [] },
-    onHandoff: vi.fn(),
-  }),
-}));
-
 vi.mock("../hooks/useChatHistory.js", () => ({
   useChatHistoryPanel: () => ({
     history: {
@@ -66,10 +59,6 @@ vi.mock("../hooks/useChatHistory.js", () => ({
 
 vi.mock("../components/chat/ChatScopePopover.js", () => ({
   ChatScopePopover: () => <div data-testid="chat-scope-popover">Scope</div>,
-}));
-
-vi.mock("../components/chat/OpenHandoffsBanner.js", () => ({
-  OpenHandoffsBanner: () => null,
 }));
 
 vi.mock("@mattbutlerengineering/rialto", () => ({

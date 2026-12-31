@@ -8,13 +8,14 @@ import { randomBytes } from "node:crypto";
  * Defaults are sized conservatively for DigitalOcean `apps-s-1vcpu-0.5gb`:
  * - 15 min TTL
  * - 128 max entries
- * - 64 KB max per entry (oversized payloads are truncated before caching)
+ * - 512 KB max per entry, room for every booking of a busy date (oversized payloads are
+ *   truncated before caching)
  * - 4 MB max total cached payload bytes across the entire store
  */
 
 export const WORKING_MEMORY_TTL_MS = 15 * 60 * 1000;
 const WORKING_MEMORY_MAX_ENTRIES = 128;
-const WORKING_MEMORY_MAX_BYTES_PER_ENTRY = 64 * 1024;
+const WORKING_MEMORY_MAX_BYTES_PER_ENTRY = 512 * 1024;
 const WORKING_MEMORY_MAX_TOTAL_BYTES = 4 * 1024 * 1024;
 export const WORKING_MEMORY_HANDLE_THRESHOLD_BYTES = 8 * 1024;
 

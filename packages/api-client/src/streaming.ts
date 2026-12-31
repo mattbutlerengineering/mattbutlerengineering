@@ -6,6 +6,8 @@
  * useGenStream (apps/gen) and useChatStream (packages/rialto).
  */
 
+import { anySignal } from "./any-signal.js";
+
 export interface StreamConfig {
   /** URL to POST to */
   url: string;
@@ -102,7 +104,7 @@ export async function* streamNDJSON<T>(config: StreamConfig): AsyncGenerator<T> 
     clearTimeout(idle);
     idle = setTimeout(expire, IDLE_TIMEOUT_MS);
   };
-  const signal = config.signal ? AbortSignal.any([config.signal, timeout.signal]) : timeout.signal;
+  const signal = config.signal ? anySignal([config.signal, timeout.signal]) : timeout.signal;
   try {
     yield* readNDJSON<T>(config, signal, heard);
   } catch (error) {

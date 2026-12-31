@@ -5,9 +5,11 @@
   background: var(--rialto-surface);
 }
 
+/* One decision, stacked: the accept button spans the quote it answers, the way out sits beneath it. */
 .actionRow {
   display: flex;
-  flex-wrap: wrap;
+  flex-direction: column;
+  align-items: stretch;
   gap: var(--rialto-space-sm);
 }
 

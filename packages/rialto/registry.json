@@ -1,5 +1,5 @@
 {
-  "version": "4.2.8",
+  "version": "4.2.9",
   "components": [
     {
       "name": "Accordion",
@@ -688,6 +688,11 @@
           "name": "className",
           "type": "string | undefined",
           "required": false
+        },
+        {
+          "name": "style",
+          "type": "CSSProperties | undefined",
+          "required": false
         }
       ],
       "slots": [],
@@ -700,7 +705,7 @@
     },
     {
       "name": "AvatarGroup",
-      "description": "Displays a row of overlapping avatars with an overflow counter when the list exceeds `max`.\nAvatars are rendered in reverse DOM order so the first avatar visually overlaps the rest.",
+      "description": "Displays a row of overlapping avatars with an overflow counter when the list exceeds `max`.\nDOM order matches the visual left-to-right order; stacking uses z-index so the first avatar stays on top.",
       "importPath": "@mattbutlerengineering/rialto",
       "props": [
         {
@@ -731,6 +736,12 @@
           "name": "className",
           "type": "string | undefined",
           "required": false
+        },
+        {
+          "name": "aria-label",
+          "type": "string | undefined",
+          "required": false,
+          "description": "Accessible name for the group. Defaults to the member names."
         }
       ],
       "slots": []
@@ -1815,18 +1826,6 @@
           "description": "Called when staff stop sharing the screen with the agent."
         },
         {
-          "name": "onHandoff",
-          "type": "((request: HandoffRequest) => Promise<void>) | undefined",
-          "required": false,
-          "description": "Hands the conversation to a manager. Called once, after staff confirm what the manager will\nreceive. Resolve and the panel stops sending messages and shows who it waits for; reject and\nthe composer stays on with an error. Rialto delivers nothing itself. Needs `handoffDraft`."
-        },
-        {
-          "name": "handoffDraft",
-          "type": "HandoffDraft | undefined",
-          "required": false,
-          "description": "What the manager would receive (reason, summary, next step) and who they are. Needs `onHandoff`."
-        },
-        {
           "name": "voiceInput",
           "type": "boolean | undefined",
           "required": false,
@@ -1916,7 +1915,7 @@
           "name": "describeDenial",
           "type": "((denial: PermissionDenial) => DenialDescription | undefined) | undefined",
           "required": false,
-          "description": "Maps a `permission_denied` event to custom message copy and inline recovery actions\n(direct `onNavigate` link or 1-tap manager handoff) instead of dead-end text."
+          "description": "Maps a `permission_denied` event to custom message copy and inline recovery actions\n(direct `onNavigate` link) instead of dead-end text."
         }
       ],
       "slots": [],
@@ -3579,12 +3578,6 @@
           "name": "secondaryAction",
           "type": "DenialRecoveryAction | undefined",
           "required": false
-        },
-        {
-          "name": "allowHandoff",
-          "type": "boolean | undefined",
-          "required": false,
-          "description": "Offers a 1-tap handoff trigger when `onHandoff` and `handoffDraft` are wired."
         }
       ],
       "slots": []
@@ -5063,173 +5056,6 @@
       "slots": []
     },
     {
-      "name": "HandoffCard",
-      "description": "Shows exactly what a teammate or manager will receive, then the wait once it is sent.",
-      "importPath": "@mattbutlerengineering/rialto",
-      "props": [
-        {
-          "name": "draft",
-          "type": "HandoffDraft",
-          "required": true
-        },
-        {
-          "name": "phase",
-          "type": "HandoffPhase",
-          "required": true,
-          "values": [
-            "confirm",
-            "failed",
-            "sending",
-            "waiting"
-          ]
-        },
-        {
-          "name": "onConfirm",
-          "type": "(overrides?: HandoffConfirmOverrides | undefined) => void",
-          "required": true
-        },
-        {
-          "name": "onCancel",
-          "type": "() => void",
-          "required": true
-        }
-      ],
-      "slots": []
-    },
-    {
-      "name": "HandoffDraft",
-      "description": "The handoff the host offers: what the manager gets, plus how to name and reach them.",
-      "importPath": "@mattbutlerengineering/rialto",
-      "props": [
-        {
-          "name": "manager",
-          "type": "string | undefined",
-          "required": false,
-          "description": "Who is waited on, e.g. \"Sam\". Defaults to \"a manager\"."
-        },
-        {
-          "name": "transcriptHref",
-          "type": "string | undefined",
-          "required": false,
-          "description": "Same-origin relative path or https URL to the transcript; anything else shows no link."
-        },
-        {
-          "name": "recipients",
-          "type": "readonly HandoffRecipient[] | undefined",
-          "required": false,
-          "description": "Optional teammate / shift queue choices (#12606)."
-        },
-        {
-          "name": "defaultRecipientId",
-          "type": "string | undefined",
-          "required": false,
-          "description": "Preselected recipient id when `recipients` is provided (#12606)."
-        },
-        {
-          "name": "editableNote",
-          "type": "boolean | undefined",
-          "required": false,
-          "description": "Shows an editable shift note field before confirming (#12606)."
-        },
-        {
-          "name": "reason",
-          "type": "string",
-          "required": true
-        },
-        {
-          "name": "summary",
-          "type": "string",
-          "required": true,
-          "description": "AI summary, written by the host."
-        },
-        {
-          "name": "suggestedNextStep",
-          "type": "string",
-          "required": true
-        },
-        {
-          "name": "recipientId",
-          "type": "string | undefined",
-          "required": false,
-          "description": "Chosen recipient id when a recipient list was offered (#12606)."
-        },
-        {
-          "name": "recipientLabel",
-          "type": "string | undefined",
-          "required": false,
-          "description": "Chosen recipient display label (#12606)."
-        },
-        {
-          "name": "note",
-          "type": "string | undefined",
-          "required": false,
-          "description": "Optional shift note entered by staff before confirming (#12606)."
-        },
-        {
-          "name": "pendingActions",
-          "type": "readonly string[] | undefined",
-          "required": false,
-          "description": "Pending actions attached to the handoff (#12606)."
-        }
-      ],
-      "slots": []
-    },
-    {
-      "name": "HandoffPhase",
-      "description": "`confirm` waits for staff, `sending` is in flight, `waiting` is done, `failed` kept the composer on.",
-      "importPath": "@mattbutlerengineering/rialto",
-      "props": [],
-      "slots": []
-    },
-    {
-      "name": "HandoffRequest",
-      "description": "What a teammate/manager receives when staff hand a conversation off. Never holds transcript text.",
-      "importPath": "@mattbutlerengineering/rialto",
-      "props": [
-        {
-          "name": "reason",
-          "type": "string",
-          "required": true
-        },
-        {
-          "name": "summary",
-          "type": "string",
-          "required": true,
-          "description": "AI summary, written by the host."
-        },
-        {
-          "name": "suggestedNextStep",
-          "type": "string",
-          "required": true
-        },
-        {
-          "name": "recipientId",
-          "type": "string | undefined",
-          "required": false,
-          "description": "Chosen recipient id when a recipient list was offered (#12606)."
-        },
-        {
-          "name": "recipientLabel",
-          "type": "string | undefined",
-          "required": false,
-          "description": "Chosen recipient display label (#12606)."
-        },
-        {
-          "name": "note",
-          "type": "string | undefined",
-          "required": false,
-          "description": "Optional shift note entered by staff before confirming (#12606)."
-        },
-        {
-          "name": "pendingActions",
-          "type": "readonly string[] | undefined",
-          "required": false,
-          "description": "Pending actions attached to the handoff (#12606)."
-        }
-      ],
-      "slots": []
-    },
-    {
       "name": "Handshake",
       "description": "Instrument that visualises a handshake between two or more stations —\nan OIDC sign-in, a webhook confirmation, a device pairing. Each station is\na recessed LED; the legs between them are machined grooves, and during\nnegotiation a single gold credential pulse shuttles along the active leg.\nGold is the one jewel accent, so it appears only while something is in\nflight; success and error use their semantic tokens.\n\nRenders as a single `role=\"img\"` — the track is decorative and assistive\ntech hears only the required `aria-label`.",
       "importPath": "@mattbutlerengineering/rialto",
@@ -5861,7 +5687,26 @@
       "name": "InputGroup",
       "description": "Visually connects adjacent form controls (Input, Button, Select) into a\nsingle row by stripping internal border-radii and collapsing double borders.\nThe row is as wide as its controls and never wider than its container.",
       "importPath": "@mattbutlerengineering/rialto",
-      "props": [],
+      "props": [
+        {
+          "name": "className",
+          "type": "string | undefined",
+          "required": false,
+          "description": "Extra class names applied to the group wrapper."
+        },
+        {
+          "name": "aria-label",
+          "type": "string | undefined",
+          "required": false,
+          "description": "Accessible name for the group. Pass this when the surrounding context\ndoes not already name the joined controls."
+        },
+        {
+          "name": "aria-labelledby",
+          "type": "string | undefined",
+          "required": false,
+          "description": "ID of the element that names the group."
+        }
+      ],
       "slots": [
         "children"
       ]

@@ -11,7 +11,7 @@ Bad chat turn to GitHub issue pipeline for `/api/gen/*` chat (#11653). Reads sco
 
 ## Prerequisites
 
-`LANGFUSE_PUBLIC_KEY` and `LANGFUSE_SECRET_KEY` in the environment (and `LANGFUSE_BASEURL` if not cloud). Without them, stop and report "skipped: no Langfuse credentials". Never print or log the keys.
+`LANGFUSE_PUBLIC_KEY` and `LANGFUSE_SECRET_KEY` in the environment (and `LANGFUSE_BASE_URL` if not cloud). Without them, stop and report "skipped: no Langfuse credentials". Never print or log the keys.
 
 ## Workflow
 

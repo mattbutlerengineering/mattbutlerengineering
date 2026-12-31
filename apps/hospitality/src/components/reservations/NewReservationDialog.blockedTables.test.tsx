@@ -4,6 +4,7 @@ import { NewReservationDialog } from "./NewReservationDialog.js";
 import type { AvailabilityBlock, Table } from "@mbe/types";
 import { DINNER_CONFIG } from "../../utils/dinner-config.fixture.js";
 
+vi.mock("../../hooks/useReservations.js", () => ({ useReservations: () => ({ data: [] }) }));
 vi.mock("../../hooks/useGuestUsualTable.js", () => ({ useGuestUsualTable: () => null }));
 vi.mock("@mbe/auth/react", () => ({
   useAuth: () => ({ isAuthenticated: false, accessToken: null, signInSilent: vi.fn() }),

@@ -342,6 +342,29 @@ describe("lanesStatus, lanesResume, and lanesStop", () => {
     expect(stdout.join("")).toContain("ready-for-human (1): #12999");
   });
 
+  it("counts a lane's PRs when many newer PRs belong to no lane", async () => {
+    // `gh pr list` answers only the newest --limit matches of --search, newest first.
+    const merged = [
+      ...Array.from({ length: 60 }, (_, i) => ({ number: 200 - i, headRefName: `fix/other-${i}` })),
+      { number: 12, headRefName: "lane/infra-12-pin" },
+      { number: 11, headRefName: "lane/infra-11-cache" },
+    ];
+    const { deps } = makeDeps((cmd, args) => {
+      if (cmd === "git" && args.includes("--git-common-dir")) return ok("/repo/.git\n");
+      if (cmd !== "gh" || args[0] !== "pr") return ok("[]");
+      if (!args.includes("merged")) return ok("[]");
+      const search = args.includes("--search") ? args[args.indexOf("--search") + 1] : undefined;
+      const limit = Number(args[args.indexOf("--limit") + 1]);
+      const matches = merged.filter(
+        (pr) => search !== "head:lane/" || pr.headRefName.startsWith("lane/")
+      );
+      return ok(JSON.stringify(matches.slice(0, limit)));
+    });
+
+    const rows = await lanesStatus({ lanes: "infra" }, deps);
+    expect(rows[0]?.mergedPrs).toBe(2);
+  });
+
   it("resume skips working, active-timer, and dirty panes and only prompts clean drained lanes", async () => {
     const { deps, calls } = makeDeps(
       (cmd, args, cwd) => {

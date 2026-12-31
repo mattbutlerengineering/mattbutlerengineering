@@ -88,6 +88,9 @@ const DISPLAY = {
 vi.mock("../hooks/useReservationDisplay.js", () => ({ useReservationDisplay: () => DISPLAY }));
 const TABLES_RESULT = { data: [TABLE], isLoading: false };
 vi.mock("../hooks/useTables.js", () => ({ useTables: () => TABLES_RESULT }));
+vi.mock("../hooks/useTableCombinations.js", () => ({
+  useTableCombinations: () => ({ data: [] }),
+}));
 vi.mock("../hooks/useReservations.js", () => ({
   RESERVATIONS_QUERY_KEY: "reservations",
   useCreateReservation: () => ({ mutateAsync: vi.fn() }),
@@ -190,7 +193,9 @@ describe("reservations and guests in es-MX", () => {
   it("translates the guests page, its segments and table", () => {
     render(
       <ToastProvider>
-        <GuestsPage _useGuestDirectory={() => DIRECTORY} />
+        <MemoryRouter>
+          <GuestsPage _useGuestDirectory={() => DIRECTORY} />
+        </MemoryRouter>
       </ToastProvider>
     );
     expect(screen.getByRole("heading", { name: "Clientes" })).toBeInTheDocument();
@@ -280,7 +285,7 @@ describe("reservations and guests in fr-CA", () => {
         </ToastProvider>
       </MemoryRouter>
     );
-    expect(screen.getByRole("heading", { name: "Liste d’attente" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Liste d'attente" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Installer" })).toBeInTheDocument();
 
     render(<GuestHistoryStrip guest={GUEST} mode="recognised" onClear={vi.fn()} />);

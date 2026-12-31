@@ -60,7 +60,7 @@ Object.assign(tx.eventProposal, {
     return {
       ...p,
       request: state.requests.find((r) => r.id === p.requestId),
-      venue: { currencyCode: "USD", ianaTimezone: "America/New_York" },
+      venue: { currencyCode: p.currencyCode ?? "USD", ianaTimezone: "America/New_York" },
     };
   },
   update: async ({ where, data }: Row) =>
@@ -105,7 +105,19 @@ Object.assign(tx.table, {
   findMany: async ({ where }: Row) => state.tables.filter((t) => matches(t, where)),
 });
 
-vi.mock("./database.js", () => ({ prisma: { reservation: tx.reservation } }));
+vi.mock("./database.js", () => ({
+  prisma: {
+    reservation: tx.reservation,
+    eventProposal: {
+      findFirst: async ({ where }: Row) => {
+        const found = state.proposals.find((p) => matches(p, where));
+        return found ? { request: state.requests.find((r) => r.id === found.requestId) } : null;
+      },
+    },
+  },
+}));
+const resolveGuestLink = vi.hoisted(() => vi.fn(async () => ({ ok: true, guestId: null })));
+vi.mock("./guest-link.js", () => ({ resolveGuestLink }));
 vi.mock("./in-venue-transaction.js", () => ({
   inVenueTransaction: (_c: unknown, _v: unknown, work: (t: unknown) => unknown) => work(tx),
 }));
@@ -233,6 +245,28 @@ describe("acceptProposal", () => {
     expect(state.proposals[0]!.status).toBe("SENT");
   });
 
+  it("links every table to the requester's existing guest profile (#15293)", async () => {
+    resolveGuestLink.mockResolvedValueOnce({ ok: true, guestId: "guest-ada" } as never);
+
+    await acceptProposal(TOKEN_A, makeDeps().deps, NOW);
+
+    expect(resolveGuestLink).toHaveBeenLastCalledWith({
+      venueId: "venue-1",
+      guestEmail: "ada@example.com",
+      guestPhone: null,
+    });
+    expect(state.reservations.map((r) => r.guestId)).toEqual(["guest-ada", "guest-ada"]);
+  });
+
+  it("still holds the tables when the profile lookup fails", async () => {
+    resolveGuestLink.mockRejectedValueOnce(new Error("db down"));
+
+    const out = await acceptProposal(TOKEN_A, makeDeps().deps, NOW);
+
+    expect(out.kind).toBe("payment_required");
+    expect(state.reservations).toHaveLength(2);
+  });
+
   it("share-locks its own venue row before any row or table lock (#15065)", async () => {
     tx.$executeRaw.mockClear();
     tx.$queryRaw.mockClear();
@@ -262,6 +296,18 @@ describe("acceptProposal", () => {
     expect(state.reservations.map((r) => [r.tableId, r.partySize])).toEqual([
       ["t1", 8],
       ["t2", 12],
+    ]);
+  });
+
+  it("adds no guest for a table the party does not need", async () => {
+    seed([proposal("p1", TOKEN_A, ["t1", "t2", "t3"])]);
+    state.requests[0]!.partySize = 12;
+    await acceptProposal(TOKEN_A, makeDeps().deps, NOW);
+
+    expect(state.reservations.map((r) => [r.tableId, r.partySize])).toEqual([
+      ["t1", 8],
+      ["t2", 3],
+      ["t3", 1],
     ]);
   });
 
@@ -556,6 +602,17 @@ describe("acceptProposal", () => {
     expect(m.createPaymentIntent).not.toHaveBeenCalled();
     expect(state.proposals[0]!.status).toBe("ACCEPTED");
     expect(state.reservations[0]!.status).toBe("CONFIRMED");
+  });
+
+  it("takes no deposit in a currency we do not charge, even one saved before (#15104)", async () => {
+    seed([proposal("p1", TOKEN_A, ["t1"], { currencyCode: "KWD" })]);
+    const m = makeDeps();
+
+    expect((await acceptProposal(TOKEN_A, m.deps, NOW)).kind).toBe("accepted");
+    expect(m.createPaymentIntent).not.toHaveBeenCalled();
+    expect(state.reservations[0]!.status).toBe("CONFIRMED");
+    // What was agreed is what the guest and the venue read from now on.
+    expect(state.proposals[0]!.depositCents).toBe(0);
   });
 
   it("an already accepted proposal replays as accepted, holding nothing more", async () => {

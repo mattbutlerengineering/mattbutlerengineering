@@ -10,7 +10,7 @@ const registered = new Set<string>();
 const failed = new Set<string>();
 
 async function load<T>(name: string, entry: string): Promise<T> {
-  // `force` drops a failed attempt, so entering the app again refetches it.
+  // `force` drops a rejected attempt. A hung one only a reload clears (see the shell's retry).
   if (!registered.has(name) || failed.has(name)) {
     registerRemotes([{ name, entry, type: "module" }], { force: failed.has(name) });
     registered.add(name);

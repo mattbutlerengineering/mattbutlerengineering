@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { useSearchParams } from "react-router";
+import { Link, useSearchParams } from "react-router";
 import { useTranslation } from "react-i18next";
 import type { ChannelAttributionSummary, EndOfServiceSummary } from "@mbe/types";
 import {
@@ -17,6 +17,7 @@ import {
 import { useVenue } from "../contexts/VenueContext.js";
 import { useLastServiceDate } from "../hooks/useLastServiceDate.js";
 import { useEndOfService } from "../hooks/useEndOfService.js";
+import { isWaiting } from "../components/recovery/evidence-words.js";
 import { useRecoveryCases } from "../hooks/useRecoveryCases.js";
 import { useStatusMessage } from "../hooks/useStatusMessage.js";
 import { useVenueFormat } from "../hooks/useVenueFormat.js";
@@ -26,6 +27,7 @@ import { formatCount, formatRating } from "../utils/format.js";
 import { ErrorRetryBanner } from "../components/ErrorRetryBanner.js";
 import { LiveStatus } from "../components/LiveStatus.js";
 import { ChevronLeftIcon, ChevronRightIcon } from "./timeline-icons.js";
+import { PageBody } from "../components/PageBody.js";
 import { PageHeader } from "../components/PageHeader.js";
 import { TimeUpgradePilotReport } from "../components/dashboard/TimeUpgradePilotReport.js";
 import styles from "./NightSummaryPage.module.css";
@@ -94,6 +96,7 @@ function NightSatisfaction({
   const { t } = useTranslation();
   const { data, error, refetch } = useRecoveryCases({ venueId });
   const failure = error ? describeApiError(error, t) : null;
+  const waiting = data?.filter(isWaiting).length ?? 0;
 
   return (
     <>
@@ -107,13 +110,15 @@ function NightSatisfaction({
           <Stat
             size="md"
             label={t("night.satisfaction.openCases")}
-            value={formatCount(
-              data.filter((c) => c.status === "OPEN" || c.status === "DRAFTED").length,
-              locale
-            )}
+            value={formatCount(waiting, locale)}
           />
         )}
       </div>
+      {waiting > 0 && (
+        <Link className={styles.link} to="/guests?tab=recovery">
+          {t("night.satisfaction.openDesk")}
+        </Link>
+      )}
       {failure && (
         <ErrorRetryBanner
           title={t("recovery.loadError")}
@@ -140,7 +145,7 @@ function NightAttribution({
   return (
     <section aria-labelledby="night-attribution-heading" className={styles.attribution}>
       <Divider spacing="compact" />
-      <Heading level={3} size={5} id="night-attribution-heading">
+      <Heading level={3} size={6} id="night-attribution-heading">
         {t("night.attribution.title")}
       </Heading>
       <div className={styles.figures}>
@@ -230,92 +235,92 @@ export function NightSummaryPage() {
   const quiet = loaded && summary.covers === 0 && summary.tableTurns === 0 && summary.noShows === 0;
 
   return (
-    <div>
+    <>
       <PageHeader title={t("night.title")} description={t("night.description")} />
       <LiveStatus status={status} />
 
-      <div className={styles.toolbar}>
-        <IconButton
-          icon={<ChevronLeftIcon />}
-          aria-label={t("night.previous")}
-          variant="secondary"
-          className={styles.step}
-          disabled={!selectedDate}
-          onClick={() => selectedDate && goTo(addDays(selectedDate, -1))}
-        />
-        <Input
-          aria-label={t("night.serviceDate")}
-          type="date"
-          value={selectedDate ?? ""}
-          onChange={(e) => e.target.value && goTo(e.target.value)}
-        />
-        <IconButton
-          icon={<ChevronRightIcon />}
-          aria-label={t("night.next")}
-          variant="secondary"
-          className={styles.step}
-          disabled={!selectedDate || !latestDate || selectedDate >= latestDate}
-          onClick={() => selectedDate && goTo(addDays(selectedDate, 1))}
-        />
-      </div>
+      <PageBody>
+        <div className={styles.toolbar}>
+          <IconButton
+            icon={<ChevronLeftIcon />}
+            aria-label={t("night.previous")}
+            variant="secondary"
+            className={styles.step}
+            disabled={!selectedDate}
+            onClick={() => selectedDate && goTo(addDays(selectedDate, -1))}
+          />
+          <Input
+            aria-label={t("night.serviceDate")}
+            type="date"
+            value={selectedDate ?? ""}
+            onChange={(e) => e.target.value && goTo(e.target.value)}
+          />
+          <IconButton
+            icon={<ChevronRightIcon />}
+            aria-label={t("night.next")}
+            variant="secondary"
+            className={styles.step}
+            disabled={!selectedDate || !latestDate || selectedDate >= latestDate}
+            onClick={() => selectedDate && goTo(addDays(selectedDate, 1))}
+          />
+        </div>
 
-      {hoursFailed && !searchParams.get("date") && (
-        <Text variant="caption" color="secondary" className={styles.note}>
-          {t("night.hoursUnknown")}
-        </Text>
-      )}
+        {hoursFailed && !searchParams.get("date") && (
+          <Text variant="caption" color="secondary" className={styles.note}>
+            {t("night.hoursUnknown")}
+          </Text>
+        )}
 
-      {errorDescription && (
-        <div className={styles.banner}>
+        {errorDescription && (
           <ErrorRetryBanner
             title={t("night.loadError")}
             error={errorDescription.detail}
             details={errorDescription.raw}
             onRetry={() => void refetch()}
           />
-        </div>
-      )}
+        )}
 
-      {(isLoading || selectedDate === null) && <NightLoadingSkeleton />}
+        {(isLoading || selectedDate === null) && <NightLoadingSkeleton />}
 
-      {loaded && quiet && (
-        <EmptyState
-          variant="flat"
-          heading={t("night.empty.heading", { date: dateLabel })}
-          description={t("night.empty.description")}
+        {loaded && quiet && (
+          <EmptyState
+            variant="flat"
+            heading={t("night.empty.heading", { date: dateLabel })}
+            description={t("night.empty.description")}
+          />
+        )}
+
+        {loaded && !quiet && (
+          <PaperReceipt>
+            <div className={styles.results}>
+              <Heading level={2} size={5}>
+                {dateLabel}
+              </Heading>
+              <NightFigures summary={summary} locale={fmt.locale} />
+              {selectedVenueId && (
+                <NightSatisfaction
+                  venueId={selectedVenueId}
+                  average={summary.averageRating ?? null}
+                  locale={fmt.locale}
+                />
+              )}
+              {summary.attribution && summary.attribution.bySource.length > 0 && (
+                <NightAttribution
+                  attribution={summary.attribution}
+                  locale={fmt.locale}
+                  formatMoney={fmt.formatMoney}
+                />
+              )}
+            </div>
+          </PaperReceipt>
+        )}
+
+        <TimeUpgradePilotReport
+          venueId={selectedVenueId ?? null}
+          date={selectedDate}
+          locale={fmt.locale}
         />
-      )}
-
-      {loaded && !quiet && (
-        <PaperReceipt>
-          <div className={styles.results}>
-            <Heading level={2} size={4}>
-              {dateLabel}
-            </Heading>
-            <NightFigures summary={summary} locale={fmt.locale} />
-            {selectedVenueId && (
-              <NightSatisfaction
-                venueId={selectedVenueId}
-                average={summary.averageRating ?? null}
-                locale={fmt.locale}
-              />
-            )}
-            {summary.attribution && summary.attribution.bySource.length > 0 && (
-              <NightAttribution
-                attribution={summary.attribution}
-                locale={fmt.locale}
-                formatMoney={fmt.formatMoney}
-              />
-            )}
-          </div>
-        </PaperReceipt>
-      )}
-
-      <TimeUpgradePilotReport
-        venueId={selectedVenueId ?? null}
-        date={selectedDate}
-        locale={fmt.locale}
-      />
-    </div>
+      </PageBody>
+    </>
   );
 }

@@ -62,9 +62,6 @@ vi.mock("../hooks/useReservations.js", () => ({
 vi.mock("../hooks/useRefreshingChatStream.js", () => ({
   useRefreshingChatStream: () => vi.fn(),
 }));
-vi.mock("../hooks/useChatHandoff.js", () => ({
-  useChatHandoffPanel: () => ({ handoffDraft: undefined, onHandoff: undefined }),
-}));
 vi.mock("../hooks/useChatHistory.js", () => ({
   useChatHistoryPanel: () => ({
     history: {

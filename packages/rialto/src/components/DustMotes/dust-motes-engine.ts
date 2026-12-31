@@ -98,9 +98,11 @@ export function startDustMotes(canvas: HTMLCanvasElement): () => void {
     if (glow?.palette !== palette) {
       const { x0, y0, x1, y1 } = shaftGradientLine(width, height);
       const gradient = ctx.createLinearGradient(x0, y0, x1, y1);
-      gradient.addColorStop(0, palette.surface);
-      gradient.addColorStop(0.5, palette.accent);
-      gradient.addColorStop(1, palette.surface);
+      // A theme can leave a token empty, and addColorStop throws on "".
+      const surface = palette.surface || "transparent";
+      gradient.addColorStop(0, surface);
+      gradient.addColorStop(0.5, palette.accent || "transparent");
+      gradient.addColorStop(1, surface);
       glow = { palette, gradient };
     }
     ctx.globalAlpha = palette.glowAlpha;

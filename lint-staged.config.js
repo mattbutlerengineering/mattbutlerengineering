@@ -34,7 +34,13 @@ const prettierWrite = (files) => `prettier --config .prettierrc.js --write ${quo
 // separate globs concurrently, so an overlapping glob would let `eslint --fix`
 // and `prettier --write` write the same file at the same time. Within one
 // glob, commands run in order, which is why the other entries chain them.
-const PRETTIER_ONLY_GLOB = "**/*.{js,jsx,cjs,json,css,scss,less,html,md,yml,yaml,graphql}";
+const PRETTIER_ONLY_GLOB = "**/*.{js,jsx,cjs,json,scss,less,html,md,yml,yaml,graphql}";
+
+/** The stylesheets `stylelint.config.js` governs (ADR-090), the same set `pnpm lint:css` checks. */
+const isStyleSource = (file) =>
+  /^(?:apps|packages)\/[^/]+\/src\//.test(
+    path.relative(process.cwd(), file).split(path.sep).join("/")
+  );
 
 export default {
   "**/*.{ts,tsx}": (files) => {
@@ -74,6 +80,13 @@ export default {
     const filtered = files.filter((f) => !isGeneratedDirPath(f));
     if (filtered.length === 0) return [];
     return [`eslint --fix ${quote(filtered)}`, prettierWrite(filtered)];
+  },
+
+  // Stylelint before Prettier, in one glob, so the two never touch a file at once.
+  "**/*.css": (files) => {
+    const sources = files.filter((f) => isStyleSource(f) && !isGeneratedDirPath(f));
+    const lint = sources.length ? [`stylelint --allow-empty-input ${quote(sources)}`] : [];
+    return [...lint, prettierWrite(files)];
   },
 
   [PRETTIER_ONLY_GLOB]: (files) => [prettierWrite(files)],

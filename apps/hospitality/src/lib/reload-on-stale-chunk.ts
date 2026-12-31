@@ -9,7 +9,9 @@
  * immutable (#11512), so the failed URL and the preloaded assets are refetched first.
  *
  * One reload per guard window: if the fresh HTML also points at a missing chunk (a genuinely
- * broken deploy), the second error is left to surface instead of looping.
+ * broken deploy), the second error is left to surface instead of looping. One stale route fails
+ * more than once (its CSS, then its JS), so a page that has already asked for its reload holds the
+ * other failures back too (#15439).
  */
 
 export const RELOAD_GUARD_KEY = "mbe-hospitality-stale-chunk-reload";
@@ -80,9 +82,16 @@ export function installStaleChunkReload({
   now = Date.now,
   refetch = (url) => fetch(url, { cache: "reload" }),
 }: StaleChunkReloadOptions = {}): () => void {
+  let reloadAskedAt = -Infinity;
+
   function onPreloadError(event: Event) {
     const at = now();
+    if (at - reloadAskedAt < RELOAD_GUARD_WINDOW_MS) {
+      event.preventDefault();
+      return;
+    }
     if (reloadedRecently(storage, at) || !recordReload(storage, at)) return;
+    reloadAskedAt = at;
     event.preventDefault();
     const suspects = suspectAssets(event);
     if (suspects.length === 0) {

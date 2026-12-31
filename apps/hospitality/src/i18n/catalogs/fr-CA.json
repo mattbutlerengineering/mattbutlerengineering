@@ -554,7 +554,8 @@
       "connecting": "Connexion de votre navigateur à Identité",
       "signIn": "Se connecter",
       "busy": "Direction la connexion",
-      "caption": "Gérez les réservations, les clients et les plans de salle"
+      "caption": "Gérez les réservations, les clients et les plans de salle",
+      "guestHint": "Vous venez pour une réservation? Utilisez le lien dans votre courriel de confirmation."
     },
     "callback": {
       "label": "Vérification de votre connexion",
@@ -815,6 +816,7 @@
       "upgradeFee": "Frais de surclassement ({{currency}})",
       "upgradeFeePlaceholder": "0,00",
       "upgradeFeeHint": "Frais facultatifs ajoutés au dépôt lorsqu'un convive choisit cette table. Ils sont facturés lorsqu'il vient manger.",
+      "upgradeFeeUnsupported": "Les frais de surclassement ne sont pas encore offerts en {{currency}}.",
       "minimumSpend": "Dépense minimale ({{currency}})",
       "minimumSpendPlaceholder": "0,00",
       "minimumSpendHint": "Dépense minimale facultative affichée avant la réservation.",
@@ -1375,8 +1377,10 @@
       "cancelling": "Annulation…",
       "fee": {
         "none": "Aucuns frais d'annulation — remboursement complet de {{refund}}",
+        "noneRemaining": "Aucuns frais d'annulation — remboursement du solde de {{refund}}",
         "late": "Frais d'annulation tardive : {{fee}} — remboursement de {{refund}}",
-        "noshow": "Frais de non-présentation : {{fee}} retenus — remboursement de {{refund}}"
+        "noshow": "Frais de non-présentation : {{fee}} retenus — remboursement de {{refund}}",
+        "kept": "Le dépôt de {{kept}} a déjà été retenu et ne sera pas remboursé"
       }
     },
     "noShowDialog": {
@@ -1384,6 +1388,9 @@
       "body": "Marquer <guest/> comme absent ne peut pas être annulé. Si un dépôt est au dossier, la politique de frais d'absence de l'établissement s'applique : il peut être perçu en partie ou en totalité, ou remboursé si aucun frais ne s'applique.",
       "failed": "La réservation n'a pas été marquée comme une absence.",
       "keep": "Garder la réservation",
+      "confirmNeverSat": "Jamais placé, marquer absent",
+      "seatedTitle": "Êtes-vous sûr?",
+      "seated": "L'historique des tables indique que ce groupe a été placé. Marquez-le comme absent seulement si la mauvaise réservation a été placée.",
       "confirm": "Marquer comme absent",
       "marking": "Marquage…"
     },
@@ -1477,10 +1484,11 @@
     "table-not-free": "Cette table n’est pas libre. Choisissez une autre table ou libérez celle-ci d’abord.",
     "party-does-not-fit": "Cette table n’a pas la bonne taille pour le groupe. Choisissez une autre table ou changez la taille du groupe.",
     "booking-busy": "Cette réservation est en cours de mise à jour. Réessayez dans un instant.",
-    "party-already-left": "Ce groupe a été placé puis est parti; il ne peut pas être marqué comme absent. Laissez la réservation telle quelle.",
+    "party-was-seated": "Ce groupe est inscrit comme placé. Confirmez que vous voulez continuer.",
     "payment-settling": "Le dépôt est encore en cours de traitement. Réessayez dans quelques minutes.",
     "event-table-not-active": "Une de ces tables n’est plus en service. Retirez-la de la proposition et réessayez.",
     "event-deposit-over-total": "Le dépôt ne peut pas dépasser le prix total. Réduisez le dépôt ou augmentez le total.",
+    "event-deposit-currency": "Les dépôts ne sont pas encore offerts dans la devise de cet établissement. Mettez le dépôt à zéro.",
     "event-already-accepted": "Le client a déjà accepté cette proposition; elle ne peut plus être modifiée. Communiquez avec le client pour tout changement.",
     "event-link-already-sent": "Un lien a déjà été envoyé pour ces conditions. Modifiez la proposition pour en envoyer un nouveau.",
     "event-request-closed": "Cette demande a été refusée ou a expiré. Demandez au client d’en envoyer une nouvelle.",
@@ -1503,6 +1511,7 @@
     "combination-too-few-tables": "Choisissez au moins deux tables à combiner.",
     "combination-seats-invalid": "Le minimum de convives doit être d’au moins 1 et ne pas dépasser le maximum.",
     "combination-tables-unavailable": "Une ou plusieurs de ces tables ont été supprimées, sont désactivées ou ne figurent pas sur le plan de salle actif. Supprimez cette combinaison et créez-en une nouvelle avec des tables du plan de salle actif.",
+    "combination-new-tables-unavailable": "Une ou plusieurs de ces tables sont désactivées. Activez-les dans le plan de salle ou choisissez d’autres tables.",
     "combination-has-upcoming": "Cette combinaison a des réservations à venir. Déplacez-les ou annulez-les d’abord. Si quelqu’un la réserve en ce moment, attendez quelques minutes et réessayez.",
     "floor-plan-active": "C’est le plan de salle actif. Activez-en un autre avant de le supprimer.",
     "floor-plan-has-upcoming": "Les tables de ce plan de salle ont des réservations à venir. Déplacez-les ou annulez-les avant de le supprimer.",
@@ -1920,7 +1929,7 @@
     }
   },
   "waitlist": {
-    "title": "Liste d’attente",
+    "title": "Liste d'attente",
     "description": "Clients en attente d’une table",
     "closed": {
       "message": "Liste d’attente fermée ce soir.",
@@ -1976,7 +1985,6 @@
       "cancel": "Annuler",
       "cancelling": "Annulation…",
       "selectTable": "Veuillez sélectionner une table.",
-      "theTable": "la table",
       "alreadySeated": "{{name}} était déjà installé.",
       "notNotified": "Non avisé.",
       "notRemoved": "Non retiré.",
@@ -2011,7 +2019,10 @@
       "previewMinimumSpend": "Dépense minimale : {{amount}}",
       "previewNoFee": "Incluse sans frais supplémentaires",
       "confirmTable": "Confirmer cette table",
-      "mapPricingLegend": "Sélectionnez une table sur le plan pour voir ses caractéristiques et ses tarifs."
+      "mapPricingLegend": "Sélectionnez une table sur le plan pour voir ses caractéristiques et ses tarifs.",
+      "mapAvailable": "Libre",
+      "mapUnavailable": "Non disponible",
+      "mapInstructions": "Choisissez une table libre pour voir ses détails."
     },
     "title": "Faire une réservation",
     "subtitle": {
@@ -2298,6 +2309,7 @@
       "manageLink": "Gérer ou annuler la demande",
       "manage": {
         "documentTitle": "Gérer la demande de disponibilité",
+        "venueDocumentTitle": "Gérer la demande de disponibilité — {{venue}}",
         "loading": "Chargement de votre demande...",
         "invalidHeading": "Lien invalide ou manquant",
         "invalidDescription": "Ce lien est manquant, invalide ou n’est plus disponible. Vous pouvez rechercher une autre heure sur la page de réservation.",
@@ -2407,6 +2419,8 @@
       "invalidLinkDescription": "Ce lien est expiré ou ne correspond pas à cette réservation. Demandez un nouveau lien.",
       "missingLinkHeading": "Lien de paiement incomplet",
       "missingLinkDescription": "Il manque les détails de votre réservation retenue ou de votre session dans ce lien. Retournez à la page de réservation pour recommencer.",
+      "alreadyConfirmedHeading": "Votre réservation est confirmée",
+      "alreadyConfirmedDescription": "Cette réservation est déjà confirmée; il n'y a plus rien à payer. Consultez votre courriel pour la confirmation et un lien pour la gérer.",
       "expiredHeading": "La réservation retenue a expiré",
       "expiredDescription": "Nous ne trouvons plus de réservation retenue active pour ce lien. Choisissez une nouvelle heure sur la page de réservation.",
       "unavailableHeading": "Dépôt en ligne indisponible",
@@ -2507,6 +2521,7 @@
         "refunded": "Libéré",
         "partial_refunded": "Partiellement remboursé",
         "partial_refundedWithAmount": "Partiellement remboursé ({{refunded}} remis)",
+        "partial_refundedUnsent": "Partiellement remboursé (remboursement de {{refunded}} en route)",
         "upgradeFeeCharged": "Seuls les frais de surclassement de {{charged}} ont été facturés",
         "forfeited": "Retenu selon la politique",
         "uncollectable": "Retenue expirée"
@@ -2689,17 +2704,13 @@
     "documentTitle": "Votre proposition d'événement — Hospitality",
     "venueDocumentTitle": "Votre proposition d'événement de {{venue}}",
     "loading": "Chargement de votre proposition...",
-    "heading": "Votre proposition d'événement",
+    "heading": "Votre événement chez {{venue}}",
     "cardLabel": "Proposition de {{venue}}",
     "seats_one": "{{count}} place",
     "seats_many": "{{count}} de places",
     "seats_other": "{{count}} places",
     "arrangementLabel": "Disposition des tables",
-    "termsTitle": "Conditions",
-    "pricePerHead": "Prix par convive",
     "minimumSpend": "Dépense minimale",
-    "deposit": "Dépôt exigible à l'acceptation",
-    "accept": "Accepter et payer le dépôt",
     "accepting": "Réservation de vos tables...",
     "acceptConflict": "L'une de ces tables n'est plus disponible. Demandez à l'établissement de vous envoyer une nouvelle proposition.",
     "confirmingDeposit": "Confirmation de votre dépôt. Cette page se met à jour automatiquement.",
@@ -2716,7 +2727,7 @@
     "retry": "Réessayer",
     "payNotice": "Votre carte sera débitée de {{amount}} immédiatement pour confirmer le dépôt de votre événement.",
     "payDeposit": "Payer le dépôt de {{amount}}",
-    "declineAction": "Refuser / Demander des changements",
+    "declineAction": "Demander des changements ou refuser",
     "declineFormHeading": "Refuser ou demander des changements",
     "declineNoteLabel": "Note pour l’établissement (facultatif)",
     "declineNotePlaceholder": "Indiquez si vous souhaitez une autre heure, date ou configuration…",
@@ -2730,7 +2741,18 @@
     "summaryDate": "Date",
     "summaryTime": "Horaire",
     "summarySeats": "Places",
-    "summaryDepositPaid": "Dépôt payé"
+    "summaryDepositPaid": "Dépôt payé",
+    "detailsTitle": "Détails de l'événement",
+    "summaryTables": "Tables",
+    "quoteTitle": "Votre devis",
+    "dueToday": "Dépôt à payer aujourd'hui",
+    "dueTodayNote": "Débité à l'acceptation, pour retenir vos tables.",
+    "acceptAndPay": "Accepter et payer {{amount}}",
+    "acceptNoDeposit": "Accepter la proposition",
+    "tablesAndMore_one": "{{names}} et {{count}} autre",
+    "tablesAndMore_many": "{{names}} et {{count}} autres",
+    "tablesAndMore_other": "{{names}} et {{count}} autres",
+    "pricePerHead": "Prix par convive"
   },
   "invite": {
     "documentTitle": "Vous êtes invité — Hospitality",
@@ -2747,8 +2769,10 @@
     "firstNameRequired": "Entrez votre prénom.",
     "imIn": "Je viens",
     "cantMakeIt": "Je ne peux pas venir",
+    "bookOwn": "Réserver votre propre table",
     "replied": "Merci, {{name}}. Votre réponse figure sur la liste.",
     "full": "Il ne reste plus de places pour cette invitation.",
+    "nameRefused": "Commencez votre prénom par une lettre et n’utilisez que des lettres (espaces, apostrophes, points et traits d’union permis).",
     "gone": "Cette invitation n'est plus disponible. Actualisez la page pour en savoir plus.",
     "error": "Une erreur s'est produite. Veuillez réessayer.",
     "endedHeading": "Cette invitation est terminée",
@@ -3034,6 +3058,7 @@
     "denial": {
       "openTimeline": "Ouvrir le calendrier",
       "openGuests": "Ouvrir les clients",
+      "openRecovery": "Ouvrir le bureau de récupération",
       "openWaitlist": "Ouvrir la liste d'attente",
       "openMenus": "Ouvrir les menus",
       "openSettings": "Ouvrir les paramètres",
@@ -3191,28 +3216,6 @@
         "busy": "L'assistant est occupé en ce moment. Attendez une minute, puis réessayez.",
         "failed": "Je n'ai pas pu terminer cette réponse. Réessayez ou demandez-en moins à la fois."
       }
-    },
-    "handoff": {
-      "openQueue": "File de quart ouverte",
-      "defaultReason": "Relève de quart",
-      "defaultSummary": "Transfert de cette conversation active à l’équipe de quart.",
-      "defaultNextStep": "Consultez la note et assurez le suivi auprès du client ou de l’équipe.",
-      "queueTitle": "Relèves de quart ({{count}})",
-      "statusOpen": "Ouverte",
-      "statusClaimed": "Prise en charge",
-      "claim": "Prendre en charge",
-      "resolve": "Résoudre",
-      "recipientWithRole": "{{name}} ({{role}})",
-      "numberedRole": "{{role}} n° {{index}}",
-      "speakerStaff": "Personnel",
-      "speakerAssistant": "Assistant",
-      "followUpRequest": "Assurer le suivi : {{request}}",
-      "indicatorRegion": "Relèves de quart ouvertes",
-      "indicatorLabel_one": "{{count}} relève de quart",
-      "indicatorLabel_many": "{{count}} relèves de quart",
-      "indicatorLabel_other": "{{count}} relèves de quart",
-      "indicatorDetail": "{{recipient}} : {{detail}}",
-      "openChat": "Ouvrir le clavardage"
     },
     "undo": {
       "failed": "Impossible d’annuler cette modification. Réessayez.",
@@ -3440,6 +3443,7 @@
     "calendar": {
       "label": "Calendrier de disponibilité",
       "cellName": "{{date}} : {{details}}",
+      "earlierHidden": "Les jours précédents de ce mois sont masqués.",
       "loadingDay": "chargement",
       "serviceNotRunning": "Pas de {{name}}",
       "services_one": "{{count}} service",
@@ -4329,6 +4333,19 @@
       "pacingMinutesDefault": "Intervalle de service",
       "pacingMinutesHint": "Laissez vide pour utiliser votre intervalle de service."
     },
+    "contactRules": {
+      "title": "Coordonnées des clients",
+      "description": "Ce que les clients doivent fournir pour réserver en ligne, et comment ils vous joignent.",
+      "requireEmail": "Exiger une adresse courriel",
+      "requirePhone": "Exiger un numéro de téléphone",
+      "either": "Les clients fournissent l’un ou l’autre.",
+      "phone": "Votre numéro de téléphone",
+      "phoneHint": "Les clients le voient quand leur groupe est trop grand pour réserver en ligne, et avec leur réservation.",
+      "phoneTooLong": "Utilisez au plus 40 caractères.",
+      "save": "Enregistrer les coordonnées",
+      "saved": "Coordonnées enregistrées",
+      "saveError": "Impossible d’enregistrer les coordonnées"
+    },
     "depositPolicy": {
       "title": "Dépôts et protection contre les absences",
       "description": "Exigez une retenue sur carte pour réduire les absences et les annulations tardives.",
@@ -4361,6 +4378,7 @@
       },
       "previewHeading": "Ce que les clients verront",
       "previewDisabled": "Aucun dépôt requis. Les clients peuvent réserver en ligne sans saisir de carte.",
+      "currencyUnsupported": "Les dépôts ne sont pas encore offerts en {{currency}}. Les clients peuvent réserver en ligne sans saisir de carte.",
       "previewPerPerson": "Une retenue de {{amount}} par personne est requise pour réserver. Annulation gratuite jusqu’à {{hours}} heures avant ; frais de {{latePercent}} % pour annulation tardive ; frais de {{noShowPercent}} % en cas d’absence.",
       "previewFlat": "Une retenue fixe de {{amount}} est requise pour réserver. Annulation gratuite jusqu’à {{hours}} heures avant ; frais de {{latePercent}} % pour annulation tardive ; frais de {{noShowPercent}} % en cas d’absence.",
       "previewPerPersonNoFree": "Une retenue de {{amount}} par personne est requise pour réserver. Annulation gratuite jusqu’au début de la réservation ; frais de {{noShowPercent}} % en cas d’absence.",
@@ -4465,7 +4483,6 @@
   "availabilityWalk": {
     "title": "Parcourir une demande porte par porte",
     "description": "Rejouez une demande de réservation porte par porte et voyez quel réglage a décidé chaque étape.",
-    "back": "Retour à Expliquer cette journée",
     "timeLabel": "Heure",
     "channelLabel": "Réservée par",
     "channel": {
@@ -4796,12 +4813,6 @@
       "close": "Fermer l'établissement ou une partie",
       "pause": "Suspendre les réservations en ligne"
     },
-    "hours": {
-      "back": "Retour à Disponibilité"
-    },
-    "seasonal": {
-      "back": "Retour à Disponibilité"
-    },
     "closuresPage": {
       "title": "Fermetures et pauses",
       "resumeAria": "Reprendre les réservations en ligne"
@@ -5035,6 +5046,18 @@
       }
     },
     "guest": "Client",
+    "summary": {
+      "bookings_one": "{{count}} réservation à venir",
+      "bookings_many": "{{count}} de réservations à venir",
+      "bookings_other": "{{count}} réservations à venir",
+      "busiest": "Pointe à {{time}}",
+      "occasions_one": "{{count}} occasion",
+      "occasions_many": "{{count}} d’occasions",
+      "occasions_other": "{{count}} occasions",
+      "requests_one": "{{count}} demande",
+      "requests_many": "{{count}} de demandes",
+      "requests_other": "{{count}} demandes"
+    },
     "covers_one": "{{count}} couvert",
     "covers_many": "{{count}} de couverts",
     "covers_other": "{{count}} couverts",
@@ -5067,6 +5090,7 @@
   },
   "recovery": {
     "title": "Bureau de récupération",
+    "tabWaiting": "Bureau de récupération ({{count}})",
     "listLabel": "Dossiers de récupération",
     "loadError": "Impossible de charger les dossiers de récupération.",
     "rating": "{{rating}} sur 5",
@@ -5155,7 +5179,8 @@
     "turnedAway": "Clients refusés",
     "satisfaction": {
       "averageRating": "Note moyenne des clients",
-      "openCases": "Dossiers de récupération ouverts"
+      "openCases": "Dossiers de récupération ouverts",
+      "openDesk": "Ouvrir le bureau de récupération"
     },
     "attribution": {
       "title": "Canaux de réservation et revenus directs",
@@ -5231,10 +5256,6 @@
       "title": "Détails du compte",
       "userId": "ID d'utilisateur",
       "emailVerified": "Courriel vérifié"
-    },
-    "activity": {
-      "title": "Résumé de l'activité",
-      "emailStatus": "État du courriel"
     }
   },
   "arrivalAlerts": {
@@ -5251,8 +5272,13 @@
     "saved": "Paramètres enregistrés",
     "loadError": "Impossible de charger les paramètres.",
     "sections": {
-      "personal": "Préférences personnelles",
-      "venue": "Paramètres de l'établissement"
+      "label": "Sections des paramètres",
+      "you": "Vous",
+      "venue": "Établissement",
+      "booking": "Réservation",
+      "messages": "Messages",
+      "assistant": "Assistant",
+      "team": "Équipe"
     },
     "theme": {
       "label": "Thème",
@@ -5264,13 +5290,9 @@
       "title": "Apparence",
       "description": "Contrôlez l'apparence de l'application."
     },
-    "venue": {
-      "title": "Établissement",
-      "description": "Gérez les jours et les heures où votre établissement accepte les réservations."
-    },
-    "help": {
-      "title": "Aide",
-      "description": "Consultez ce que signifient les mots de votre tableau de bord."
+    "practice": {
+      "title": "Soirée d’entraînement",
+      "description": "Vivez un vendredi simulé. Rien de ce que vous y faites ne touche aux vraies réservations."
     },
     "team": {
       "title": "Équipe",
@@ -5520,8 +5542,7 @@
       "levels": {
         "observe": "Observer",
         "propose": "Proposer",
-        "confirm": "Confirmer",
-        "autonomous": "Autonome"
+        "confirm": "Confirmer"
       },
       "tasks": {
         "reservations": {
@@ -5635,6 +5656,8 @@
   "menus": {
     "title": "Menus",
     "description": "Composez les menus que lisent les convives et marquez les plats épuisés pendant le service.",
+    "viewAsGuest": "Voir comme un client",
+    "viewAsGuestLabel": "Voir comme un client (s’ouvre dans un nouvel onglet)",
     "newButton": "Nouveau menu",
     "emptyHeading": "Aucun menu pour le moment",
     "emptyDescription": "Créez votre premier menu, ajoutez des sections et des plats, puis passez-le à Actif pour le publier.",
@@ -6045,7 +6068,6 @@
   "terminology": {
     "title": "Terminologie",
     "description": "Ce que signifie chaque mot du tableau de bord, pour que toute votre équipe parle le même langage.",
-    "back": "Retour aux paramètres",
     "groups": {
       "availability": "Disponibilité",
       "venueSetup": "Votre établissement",
@@ -6329,7 +6351,6 @@
   },
   "alertTitle": {
     "nudgeUpdateFailed": "Impossible de mettre à jour le rappel",
-    "handoffUpdateFailed": "Impossible de mettre à jour le transfert",
     "saveFailed": "Impossible d'enregistrer",
     "tokenCopyFailed": "Impossible de copier le jeton",
     "tokenUpdateFailed": "Impossible de mettre à jour le jeton",
@@ -6449,12 +6470,17 @@
       "rowLabel": "{{name}}, groupe de {{size}}. Appuyez sur Espace pour prendre et installer.",
       "pickedUp": "{{name}}, groupe de {{size}}, pris. Choisissez une table avec les flèches, Entrée pour installer, Échap pour annuler.",
       "candidate": "{{table}}, {{capacity}} places, disponible.",
+      "chooseFirst": "Rien n'est sélectionné. Utilisez les flèches, puis appuyez sur Entrée.",
       "cancelled": "{{name}} reposé. Personne n'a été installé."
     },
     "arrival": {
       "seat": "Installer",
       "seatLabel": "Installer {{name}}, groupe de {{size}}",
-      "notSeatable": "{{name}} ne peut pas être installé : la réservation n'est plus active."
+      "notSeatable": "{{name}} ne peut pas être installé : la réservation n'est plus active.",
+      "tableTaken": "La table {{table}} est occupée",
+      "tableNotReady": "La table {{table}} n'est pas encore prête",
+      "otherPlan": "Sa table n'est pas sur ce plan de salle",
+      "tableToMark": "La table {{table}} doit être marquée disponible"
     },
     "tableDrawer": {
       "title": "Table {{table}}",
@@ -6475,6 +6501,10 @@
       "close": "Fermer",
       "updateFailedTitle": "Impossible de mettre à jour le statut de la table",
       "statusUpdated": "{{table}} marquée comme {{status}}."
+    },
+    "tableList": {
+      "toggle": "Tables en liste",
+      "label": "Tables"
     }
   },
   "suggestedTable": {
@@ -6599,12 +6629,17 @@
       "open": "Ouvert",
       "addServiceDay": "Ajouter",
       "removeServiceDay": "Retirer",
+      "days": "Jours",
+      "daysHint": "Décochez un jour pour le laisser tel quel.",
+      "daysNone": "Choisissez au moins un jour.",
+      "sameHours": "Même horaire, autres réglages",
       "dayAction": "{{action}} : {{service}}, {{day}}",
       "service": "Service",
       "schedule": "Horaire",
       "interval": "Intervalle (min)",
       "online": "En ligne",
       "phone": "Téléphone",
+      "hideComparison": "Masquer la comparaison",
       "backToSchedules": "Retour aux horaires",
       "compareEmpty": "Sélectionnez un service à comparer.",
       "emptyVenue": "Aucun horaire hebdomadaire configuré."
@@ -6941,6 +6976,8 @@
       "availability": "Disponibilité"
     },
     "filters": {
+      "toggle": "Filtres",
+      "toggleSet": "Filtres · {{set}}",
       "venueLabel": "Établissement",
       "allVenues": "Tous les établissements du groupe",
       "actorLabel": "Auteur",

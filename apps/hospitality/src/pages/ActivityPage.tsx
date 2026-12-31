@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate, useSearchParams } from "react-router";
 import type { ActivityCategory, ActivityItem, ActivityQueryActorType } from "@mbe/types";
@@ -14,6 +14,7 @@ import {
   StatusLED,
   Text,
 } from "@mattbutlerengineering/rialto";
+import { PageBody } from "../components/PageBody.js";
 import { PageHeader } from "../components/PageHeader.js";
 import { ErrorRetryBanner } from "../components/ErrorRetryBanner.js";
 import { useVenue } from "../contexts/VenueContext.js";
@@ -229,6 +230,17 @@ export function ActivityPage() {
   );
 
   const activity = useActivity(queryParams);
+
+  // A phone keeps the filters behind one button; wider screens always show them.
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const filtersId = useId();
+  const filtersSet = [
+    preset !== "tonight",
+    categoryFilter !== "all",
+    actorFilter !== "all",
+    isMultiVenue && venueFilter !== null,
+    urlQuery !== "",
+  ].filter(Boolean).length;
   const loadFailure = activity.error ? describeApiError(activity.error) : null;
 
   const firstPage = activity.pages[0];
@@ -323,15 +335,30 @@ export function ActivityPage() {
     ) : undefined;
 
   return (
-    <div>
+    <>
       <PageHeader
         title={t("activity.title")}
         description={t("activity.description", { scope: scopeTitle })}
         aside={headerAside}
       />
 
-      <div data-testid="primary-content">
-        <div className={styles.controls}>
+      <PageBody data-testid="primary-content">
+        <div className={styles.filterToggle}>
+          <Button
+            variant="secondary"
+            aria-expanded={filtersOpen}
+            aria-controls={filtersId}
+            onClick={() => setFiltersOpen(!filtersOpen)}
+          >
+            {filtersSet > 0
+              ? t("activity.filters.toggleSet", { set: filtersSet })
+              : t("activity.filters.toggle")}
+          </Button>
+        </div>
+        <div
+          id={filtersId}
+          className={filtersOpen ? styles.controls : `${styles.controls} ${styles.controlsClosed}`}
+        >
           <div className={styles.presetRow} role="group" aria-label={t("activity.presets.label")}>
             {PRESET_IDS.map((id) => (
               <Button
@@ -473,14 +500,10 @@ export function ActivityPage() {
         )}
 
         {groupedByDay.map((group) => (
-          <section
-            key={group.dayKey}
-            className={styles.dayGroup}
-            aria-labelledby={`activity-day-${group.dayKey}`}
-          >
+          <section key={group.dayKey} aria-labelledby={`activity-day-${group.dayKey}`}>
             <Heading
               level={2}
-              size={4}
+              size={5}
               id={`activity-day-${group.dayKey}`}
               className={styles.dayHeading}
             >
@@ -551,7 +574,7 @@ export function ActivityPage() {
             </Button>
           </div>
         )}
-      </div>
-    </div>
+      </PageBody>
+    </>
   );
 }

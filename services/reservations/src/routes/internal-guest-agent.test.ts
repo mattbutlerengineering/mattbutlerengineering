@@ -22,6 +22,7 @@ vi.mock("../services/reservation.js", () => ({
   },
 }));
 
+vi.mock("../services/party-came.js", () => ({ partyCame: vi.fn(async () => false) }));
 vi.mock("../services/venue.js", () => ({
   venueService: { list: vi.fn(), getById: vi.fn(), getBySlug: vi.fn(), getPolicyById: vi.fn() },
   venueGroupService: {},
@@ -63,6 +64,7 @@ vi.mock("../services/reservation-modification.js", async () => {
 
 import { resolveVenueId } from "../services/resolve-venue.js";
 import { reservationService } from "../services/reservation.js";
+import { partyCame } from "../services/party-came.js";
 import { venueService } from "../services/venue.js";
 import { guestService } from "../services/guest.js";
 import { holdService } from "../services/hold.js";
@@ -415,6 +417,178 @@ describe("internal guest-agent routes (#13692, #13693)", () => {
     expect(replayed.statusCode).toBe(409);
     expect(replayed.json().code).toBe("CONFIRM_NONCE_REUSED");
   });
+
+  it.each([
+    ["held", 5_000, "refund_full"],
+    // Money already put towards the meal stays there.
+    ["applied", 0, "forfeit"],
+  ])(
+    "quotes no fee once the party has sat down, deposit %s (#15086)",
+    async (status, refundAmountCents, depositAction) => {
+      vi.mocked(reservationService.getById).mockResolvedValue({
+        ...baseReservation,
+        startTime: new Date(Date.now() - 60 * 60_000).toISOString(),
+      } as never);
+      vi.mocked(venueService.getPolicyById).mockResolvedValueOnce({
+        freeCancellationHours: 24,
+        lateCancellationFeePercent: 100,
+        noShowFeePercent: 100,
+        currencyCode: "USD",
+      } as never);
+      vi.mocked(depositService.getByReservationId).mockResolvedValueOnce({
+        id: "dep_1",
+        amountCents: 5_000,
+        status,
+      } as never);
+      vi.mocked(partyCame).mockResolvedValueOnce(true);
+
+      const preview = await app.inject({
+        method: "POST",
+        url: "/api/v1/internal/guest-agent/reservations/res_1/preview",
+        headers: authHeaders,
+        payload: { action: "cancel", holdId: "hold_1", sessionId: "sess_1" },
+      });
+
+      expect(preview.json().data.cancellationFee).toMatchObject({
+        feeAmountCents: 0,
+        refundAmountCents,
+        depositAction,
+      });
+    }
+  );
+
+  it.each([
+    ["applied", 4_000, 1_000, 0],
+    ["applied", 1_000, 2_500, 1_500],
+    ["applied", 5_000, 0, 0],
+    // Nothing is held any more, so a cancel moves no money.
+    ["refunded", null, 0, 0],
+  ])(
+    "quotes only what is left of a deposit that is %s with %s cents refunded (#15376)",
+    async (status, postCaptureRefundCents, feeAmountCents, refundAmountCents) => {
+      vi.mocked(reservationService.getById).mockResolvedValue({
+        ...baseReservation,
+        startTime: new Date(Date.now() + 60 * 60_000).toISOString(),
+      } as never);
+      vi.mocked(venueService.getPolicyById).mockResolvedValueOnce({
+        freeCancellationHours: 24,
+        lateCancellationFeePercent: 50,
+        noShowFeePercent: 100,
+        currencyCode: "USD",
+      } as never);
+      vi.mocked(depositService.getByReservationId).mockResolvedValueOnce({
+        id: "dep_1",
+        amountCents: 5_000,
+        status,
+        postCaptureRefundCents,
+      } as never);
+
+      const preview = await app.inject({
+        method: "POST",
+        url: "/api/v1/internal/guest-agent/reservations/res_1/preview",
+        headers: authHeaders,
+        payload: { action: "cancel", holdId: "hold_1", sessionId: "sess_1" },
+      });
+
+      expect(preview.json().data.cancellationFee).toMatchObject({
+        feeAmountCents,
+        refundAmountCents,
+      });
+    }
+  );
+
+  it.each([
+    // The fee was taken but its refund never went out: a retry sends that refund, whatever the time.
+    [
+      "a late fee left half done",
+      { status: "partial_refunded", feeAmountCents: 2_500, refundAmountCents: 2_500 },
+      24,
+      false,
+      { feeAmountCents: 2_500, refundAmountCents: 2_500, depositAction: "refund_partial" },
+    ],
+    [
+      "a late fee left half done before the party sat down",
+      { status: "partial_refunded", feeAmountCents: 2_500, refundAmountCents: 2_500 },
+      24,
+      true,
+      { feeAmountCents: 2_500, refundAmountCents: 2_500 },
+    ],
+    [
+      "a visit that already paid its upgrade fee",
+      { status: "partial_refunded", refundAmountCents: 4_000, upgradeFeeChargedCents: 1_000 },
+      24,
+      true,
+      { feeAmountCents: 0, refundAmountCents: 0 },
+    ],
+    [
+      "a venue with no cancellation terms",
+      { status: "held" },
+      null,
+      false,
+      { feeAmountCents: 0, refundAmountCents: 5_000, depositAction: "refund_full" },
+    ],
+  ])(
+    "quotes the refund a cancel sends for %s (#15376)",
+    async (_name, deposit, freeCancellationHours, came, expected) => {
+      vi.mocked(reservationService.getById).mockResolvedValue({
+        ...baseReservation,
+        startTime: new Date(Date.now() + 48 * 60 * 60_000).toISOString(),
+      } as never);
+      vi.mocked(venueService.getPolicyById).mockResolvedValueOnce({
+        freeCancellationHours,
+        lateCancellationFeePercent: 50,
+        noShowFeePercent: 100,
+        currencyCode: "USD",
+      } as never);
+      vi.mocked(depositService.getByReservationId).mockResolvedValueOnce({
+        id: "dep_1",
+        amountCents: 5_000,
+        ...deposit,
+      } as never);
+      vi.mocked(partyCame).mockResolvedValueOnce(came);
+
+      const preview = await app.inject({
+        method: "POST",
+        url: "/api/v1/internal/guest-agent/reservations/res_1/preview",
+        headers: authHeaders,
+        payload: { action: "cancel", holdId: "hold_1", sessionId: "sess_1" },
+      });
+
+      expect(preview.json().data.cancellationFee).toMatchObject(expected);
+    }
+  );
+
+  // A kept deposit on a booking still active: an earlier cancel stopped half way.
+  it.each([
+    ["forfeited", 0, 5_000, "forfeit"],
+    ["forfeited", 1_000, 4_000, "forfeit"],
+    ["uncollectable", 0, 0, "refund_full"],
+    ["pending", 0, 0, "refund_full"],
+  ])(
+    "quotes what is kept of a %s deposit with %s cents refunded (#15387)",
+    async (status, postCaptureRefundCents, feeAmountCents, depositAction) => {
+      vi.mocked(reservationService.getById).mockResolvedValue(baseReservation as never);
+      vi.mocked(depositService.getByReservationId).mockResolvedValueOnce({
+        id: "dep_1",
+        amountCents: 5_000,
+        status,
+        postCaptureRefundCents,
+      } as never);
+
+      const preview = await app.inject({
+        method: "POST",
+        url: "/api/v1/internal/guest-agent/reservations/res_1/preview",
+        headers: authHeaders,
+        payload: { action: "cancel", holdId: "hold_1", sessionId: "sess_1" },
+      });
+
+      expect(preview.json().data.cancellationFee).toMatchObject({
+        feeAmountCents,
+        refundAmountCents: 0,
+        depositAction,
+      });
+    }
+  );
 
   it("previews cancellation fee, enforces allowCancel, and executes cancel/modify with holdId and sessionId", async () => {
     vi.mocked(reservationService.getById).mockResolvedValue(baseReservation as never);

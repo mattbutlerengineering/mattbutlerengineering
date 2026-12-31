@@ -121,6 +121,10 @@ const SHOWN_TEXTS = [
   ...codesFor("reservation", RESERVATION_STATUS_KEYS),
   ...codesFor("deposit", DEPOSIT_STATUS_KEYS),
   ...codesFor("table", TABLE_STATUS_KEYS),
+  // `ActivityPage` shows these on an entry with no actor name.
+  ["actor:staff", "activity.actors.staff"],
+  ["actor:guest", "activity.actors.guest"],
+  ["actor:system", "activity.actors.system"],
 ] as const;
 
 /** What the API should also match for a search: the entries whose words on this page hold it. */

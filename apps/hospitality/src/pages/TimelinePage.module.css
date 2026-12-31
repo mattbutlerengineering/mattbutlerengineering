@@ -10,21 +10,6 @@
   display: contents;
 }
 
-/* Header bar */
-.header {
-  padding: var(--rialto-space-md);
-  border-block-end: 1px solid var(--rialto-border);
-  background: var(--rialto-surface);
-  flex-shrink: 0;
-}
-
-.headerTop {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  /* PageHeader's own bottom margin already separates it from the date row. */
-}
-
 /* Date navigation row */
 .dateNav {
   display: flex;
@@ -130,17 +115,32 @@
   color: var(--rialto-text-tertiary);
 }
 
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border-width: 0;
+}
+
 /* Main content area */
 .content {
   flex: 1;
+  /* Room for the focus rings this box would clip, without moving its content off the page edge. */
+  margin: calc(-1 * var(--rialto-space-2xs));
   display: flex;
+  gap: var(--rialto-space-sm);
   overflow: hidden;
 }
 
 /* Timeline area */
 .timelineArea {
   flex: 1;
-  padding: var(--rialto-space-md);
+  padding: var(--rialto-space-2xs);
   overflow: auto;
 }
 
@@ -181,12 +181,6 @@
   align-items: center;
   justify-content: space-between;
   margin-block-end: var(--rialto-space-md);
-}
-
-.sidebarTitle {
-  font-size: var(--rialto-text-base);
-  font-weight: var(--rialto-weight-medium);
-  color: var(--rialto-text-primary);
 }
 
 .closeButton {
@@ -295,11 +289,6 @@
 }
 
 @media (max-width: 767px) {
-  /* Compact header */
-  .headerTop {
-    margin-block-end: var(--rialto-space-xs);
-  }
-
   /* Stack date nav vertically */
   .dateNav {
     flex-direction: column;
@@ -314,7 +303,11 @@
     justify-content: center;
   }
 
+  /* The date takes what the two 44px arrows and their gaps leave, so they stay beside it. */
   .dateLabel {
+    flex: 1 1 calc(100% - 88px - 2 * var(--rialto-space-xs));
+    min-inline-size: 0;
+    text-align: center;
     font-size: var(--rialto-text-base);
   }
 
@@ -323,10 +316,5 @@
     justify-content: center;
     gap: var(--rialto-space-sm);
     flex-wrap: wrap;
-  }
-
-  /* Reduce timeline area padding on mobile */
-  .timelineArea {
-    padding: var(--rialto-space-xs);
   }
 }

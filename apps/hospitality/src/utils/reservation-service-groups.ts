@@ -26,9 +26,16 @@ export interface ServiceGroups {
 const byArrival = (a: Reservation, b: Reservation) =>
   Date.parse(a.startTime) - Date.parse(b.startTime) || a.id.localeCompare(b.id);
 
-/** Guests still expected or already dined. */
-export function activeCovers(reservations: readonly Reservation[]): number {
-  return reservations.reduce((sum, r) => (isInactive(r) ? sum : sum + r.partySize), 0);
+/**
+ * A day's bookings and guests, counting only parties still expected or already dined. Every page
+ * that shows a day's totals uses this, so they agree (#15329).
+ */
+export function dayTotals(reservations: readonly Reservation[]): {
+  bookings: number;
+  covers: number;
+} {
+  const active = reservations.filter((r) => !isInactive(r));
+  return { bookings: active.length, covers: active.reduce((sum, r) => sum + r.partySize, 0) };
 }
 
 /**

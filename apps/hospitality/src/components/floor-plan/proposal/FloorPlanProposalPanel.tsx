@@ -113,7 +113,7 @@ export function FloorPlanProposalPanel(props: FloorPlanProposalPanelProps) {
   return (
     // eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- Escape from any control inside returns to the chat
     <section className={styles.panel} aria-labelledby={titleId} onKeyDown={handleKeyDown}>
-      <Heading id={titleId} level={2} className={styles.title}>
+      <Heading level={2} size={6} id={titleId}>
         {t("floorPlan.proposal.title")}
       </Heading>
       <Text variant="caption" color="secondary">

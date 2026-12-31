@@ -44,6 +44,7 @@ function walkIn() {
     handlePick: vi.fn(),
   };
   const adapter = createWalkInChatAdapter({
+    combinations: [],
     tables: TABLES,
     draft: WALK_IN_DRAFT,
     api: { guests: { get: vi.fn(async (id: string) => ({ id }) as Guest) } } as never,

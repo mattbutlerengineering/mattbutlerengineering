@@ -95,6 +95,35 @@ export function evaluateCancellationFee(
 }
 
 /**
+ * What a cancellation still moves on a deposit that was partly refunded before. Earlier refunds
+ * count towards the refund, so the fee is at most what is left, and the refund is the rest.
+ */
+export function feeAfterRefunds(
+  fee: CancellationFeeResult,
+  depositAmountCents: number,
+  alreadyRefundedCents: number
+): CancellationFeeResult {
+  if (alreadyRefundedCents <= 0) return fee;
+  const leftCents = Math.max(0, depositAmountCents - alreadyRefundedCents);
+  if (leftCents === 0) {
+    return {
+      feeType: "none",
+      feeAmountCents: 0,
+      refundAmountCents: 0,
+      depositAction: "refund_full",
+    };
+  }
+  const feeAmountCents = Math.min(fee.feeAmountCents, leftCents);
+  const refundAmountCents = leftCents - feeAmountCents;
+  return {
+    ...fee,
+    feeAmountCents,
+    refundAmountCents,
+    depositAction: refundAmountCents > 0 ? "refund_partial" : "forfeit",
+  };
+}
+
+/**
  * Structured, locale-free description of a cancellation policy. Carries no
  * prose and no currency formatting: callers render it through their own
  * message catalog and venue formatters.
@@ -168,4 +197,51 @@ function formatCents(cents: number, currency: string): string {
   });
   // `cents` are the currency's minor units: whole yen for JPY.
   return format.format(cents / 10 ** (format.resolvedOptions().maximumFractionDigits ?? 2));
+}
+
+/** The parts of a deposit record that say whether a late fee's refund is still waiting to go out. */
+export interface UnsentRefundDeposit {
+  status: string;
+  amountCents: number;
+  refundAmountCents?: number | null;
+  upgradeFeeChargedCents?: number | null;
+}
+
+/**
+ * The late fee and refund already decided for a deposit whose refund is still being retried:
+ * cancelling sends the saved amount, whatever the policy says now. Null for any other deposit,
+ * including a visit that paid its upgrade fee, which has the same status and nothing to send.
+ */
+export function unsentRefundFee(deposit: UnsentRefundDeposit): CancellationFeeResult | null {
+  const { status, amountCents, refundAmountCents, upgradeFeeChargedCents } = deposit;
+  if (status !== "partial_refunded" || upgradeFeeChargedCents || refundAmountCents == null) {
+    return null;
+  }
+  return {
+    feeType: "late",
+    feeAmountCents: amountCents - refundAmountCents,
+    refundAmountCents,
+    depositAction: "refund_partial",
+  };
+}
+
+/** The parts of a deposit record that say whether it was already kept. */
+export interface KeptDeposit {
+  status: string;
+  amountCents: number;
+  postCaptureRefundCents?: number | null;
+}
+
+/**
+ * What is already kept of a deposit forfeited by an earlier cancel or no-show that never finished
+ * cancelling the booking: cancelling now returns nothing (#15387). Null for any other deposit.
+ */
+export function keptDepositFee(deposit: KeptDeposit): CancellationFeeResult | null {
+  if (deposit.status !== "forfeited") return null;
+  return {
+    feeType: "late",
+    feeAmountCents: deposit.amountCents - (deposit.postCaptureRefundCents ?? 0),
+    refundAmountCents: 0,
+    depositAction: "forfeit",
+  };
 }

@@ -173,6 +173,13 @@ describe("SharedSpecPage", () => {
     expect(screen.getByTestId("renderer")).toBeDefined();
   });
 
+  it("opens this spec, not an empty playground, from Open in Playground", async () => {
+    mockRequest.mockResolvedValue({ data: MOCK_SPEC });
+    renderWithRoute("abc-123");
+    const link = await screen.findByRole("link", { name: "Open in Playground" });
+    expect(link.getAttribute("href")).toBe("/?spec=abc-123");
+  });
+
   it("shows an invalid-format message when the stored spec is malformed", async () => {
     mockRequest.mockResolvedValue({
       data: { ...MOCK_SPEC, spec: { type: "Stack", children: [] } },

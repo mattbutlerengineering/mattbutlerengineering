@@ -93,7 +93,7 @@ describe("validateSecurityHeaders", () => {
     "x-content-type-options": "nosniff",
     "x-xss-protection": "0",
     "referrer-policy": "strict-origin-when-cross-origin",
-    "permissions-policy": "camera=(), microphone=(), geolocation=(), payment=()",
+    "permissions-policy": "camera=(), microphone=(self), geolocation=(), payment=()",
     "reporting-endpoints": 'csp-endpoint="/csp-report"',
     "content-security-policy":
       "default-src 'self'; script-src 'nonce-abc123' 'self'; connect-src 'self' https://api.mattbutlerengineering.com https://mattbutlerengineering.com",

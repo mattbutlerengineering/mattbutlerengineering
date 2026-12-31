@@ -13,6 +13,8 @@ import { staffFailureProblem } from "./booking-refusal.js";
 
 const COMBINATION_NOT_FOUND = "Table combination not found";
 const TABLES_NOT_FOUND = "One or more tables were not found in this venue";
+const NEW_TABLES_UNAVAILABLE =
+  "One or more of these tables are switched off. Switch them on, or pick other tables.";
 const TABLES_UNAVAILABLE =
   "One or more of its tables are deleted, switched off or not on the active floor plan. " +
   "Put them back, or create a new combination.";
@@ -58,6 +60,16 @@ function mapWriteError(error: TableCombinationWriteError) {
           title: "Conflict",
           detail: TABLES_UNAVAILABLE,
           code: "combination-tables-unavailable",
+        }),
+      };
+    case "new_tables_unavailable":
+      return {
+        status: 409 as const,
+        body: staffFailureProblem({
+          status: 409,
+          title: "Conflict",
+          detail: NEW_TABLES_UNAVAILABLE,
+          code: "combination-new-tables-unavailable",
         }),
       };
     case "not_found":

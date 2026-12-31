@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import {
-  MIN_BASELINE_CLICKS,
   MIN_BASELINE_IMPRESSIONS,
   WEEK_OVER_WEEK_DROP_THRESHOLD,
   evaluateSearchConsoleRegression,
@@ -42,7 +41,7 @@ function rowForWeeks({
 describe("evaluateSearchConsoleRegression", () => {
   it("compares consecutive seven-day windows and flags material clicks and impression drops", () => {
     const result = evaluateSearchConsoleRegression([
-      rowForWeeks({ currentClicks: 10, currentImpressions: 60 }),
+      rowForWeeks({ baselineClicks: 70, currentClicks: 35, currentImpressions: 60 }),
     ]);
 
     expect(result.status).toBe("evaluated");
@@ -77,6 +76,20 @@ describe("evaluateSearchConsoleRegression", () => {
     });
   });
 
+  // 22 to 14 is 36% down, and an ordinary week at this volume (#15269).
+  it("reports a small site's drop only when it is too large to be chance", () => {
+    const weeks = (previous, current) => {
+      const row = rowForWeeks({ baselineClicks: 0, currentClicks: 0 });
+      row.daily = row.daily.map((day) => ({ ...day, impressions: 0 }));
+      row.daily[0].impressions = previous;
+      row.daily[7].impressions = current;
+      return evaluateSearchConsoleRegression([row]).regressions.map((r) => r.metric);
+    };
+    expect(weeks(22, 14)).toEqual([]);
+    expect(weeks(22, 0)).toEqual(["impressions"]);
+    expect(weeks(200, 130)).toEqual(["impressions"]);
+  });
+
   it("does not report a regression when the measured change stays under threshold", () => {
     const result = evaluateSearchConsoleRegression([
       rowForWeeks({ currentClicks: 15, currentImpressions: 80 }),
@@ -86,20 +99,22 @@ describe("evaluateSearchConsoleRegression", () => {
     expect(result.regressions).toEqual([]);
   });
 
-  it("does not report a click regression when baseline clicks are below minimum volume (#12931)", () => {
+  it("does not report a click drop small enough to be chance (#12931)", () => {
     const row = rowForWeeks({
       baselineClicks: 0,
       currentClicks: 0,
       baselineImpressions: 28,
       currentImpressions: 28,
     });
-    row.daily[0].clicks = MIN_BASELINE_CLICKS - 1;
-    const result = evaluateSearchConsoleRegression([row]);
+    const clicks = (previous, current) => {
+      row.daily[0].clicks = previous;
+      row.daily[7].clicks = current;
+      return evaluateSearchConsoleRegression([row]).regressions.map((r) => r.metric);
+    };
 
-    expect(result.status).toBe("evaluated");
-    expect(result.previous.clicks).toBe(MIN_BASELINE_CLICKS - 1);
-    expect(result.current.clicks).toBe(0);
-    expect(result.regressions).toEqual([]);
+    expect(clicks(4, 0)).toEqual([]);
+    expect(clicks(14, 7)).toEqual([]);
+    expect(clicks(5, 0)).toEqual(["clicks"]);
   });
 
   it("skips when there is no data row", () => {
