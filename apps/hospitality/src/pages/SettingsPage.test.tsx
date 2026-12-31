@@ -412,17 +412,20 @@ describe("SettingsPage", () => {
       expect(screen.queryByTestId("team-roles-card")).toBeNull();
     });
 
-    // "DISABLED" is what their own Pause leaves: the card has to stay to say so.
-    it.each(["ACTIVE", "DISABLED"])(
-      "shows Booking to a Host who can pause time upgrades, in mode %s",
-      async (timeUpgradeMode) => {
-        access = { isManager: false, isPending: false };
-        timeUpgrades = { canManage: false, canPause: true, timeUpgradeMode };
-        renderPage("/settings?section=booking");
-        expect(await sectionLinks()).toEqual(["You", "Booking", "Assistant"]);
-        expect(screen.getByTestId("time-upgrade-settings-card")).toBeVisible();
-      }
-    );
+    it("shows Booking to a Host who can pause time upgrades, and keeps it once they have", async () => {
+      access = { isManager: false, isPending: false };
+      timeUpgrades = { canManage: false, canPause: true, timeUpgradeMode: "ACTIVE" };
+      const { unmount } = renderPage("/settings?section=booking");
+      expect(await sectionLinks()).toEqual(["You", "Booking", "Assistant"]);
+
+      timeUpgrades = { ...timeUpgrades, timeUpgradeMode: "DISABLED" };
+      fireEvent.click(screen.getByRole("link", { name: "Booking" }));
+      expect(screen.getByTestId("time-upgrade-settings-card")).toBeVisible();
+      unmount();
+
+      renderPage("/settings?section=booking");
+      expect(await sectionLinks()).toEqual(["You", "Assistant"]);
+    });
 
     it("keeps Booking for a Host when their pause permission can't be read", async () => {
       access = { isManager: false, isPending: false };

@@ -61,7 +61,7 @@ function regularHours(input: unknown): string {
   return availabilityPath({ view: "hours", ...(service ? { service } : {}) });
 }
 
-/** Guest emails are in Settings; everything else this tool changes is a booking rule. */
+/** Guest emails are in Settings; the nearest page for the rest is Booking rules. */
 function venueSettings(input: unknown): string {
   const named = typeof input === "object" && input !== null ? Object.keys(input) : [];
   const onlyEmails = named.length > 0 && named.every((key) => key.endsWith("EmailEnabled"));

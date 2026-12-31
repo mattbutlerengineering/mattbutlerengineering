@@ -66,7 +66,7 @@ const themeOptions = (t: TFunction) => [
  * The section the address asks for, and the ones to list. A Host sees only sections with
  * something they can save; `current` is null while the viewer's role is still being read.
  */
-function useSettingsSections(): {
+function useSettingsSections(opened: readonly SettingsSection[]): {
   readonly current: SettingsSection | null;
   readonly listed: readonly SettingsSection[];
 } {
@@ -75,9 +75,12 @@ function useSettingsSections(): {
   const { selectedVenueId } = useVenue();
   const { isManager, isPending } = useManagerAccess();
   const upgrades = useVenueTimeUpgradeSettings({ venueId: selectedVenueId });
-  // On a failed read the section stays, so its card can say so and offer Retry.
-  const mayPauseUpgrades = upgrades.data
-    ? upgrades.data.canManage || upgrades.data.canPause
+  const { data } = upgrades;
+  // Once a Host has paused there is nothing left to save, but the open card stays to say so. It
+  // also stays on a failed read, to offer Retry.
+  const mayPauseUpgrades = data
+    ? data.canManage ||
+      (data.canPause && (data.timeUpgradeMode !== "DISABLED" || opened.includes("booking")))
     : Boolean(upgrades.error);
 
   const requested = requestedSettingsSection(searchParams, hash);
@@ -127,13 +130,13 @@ export function SettingsPage() {
   const { data: user, isLoading, error: loadError, refetch } = useCurrentUser();
   const updatePreferencesMutation = useUpdatePreferences();
 
-  const { current, listed } = useSettingsSections();
   const { hash } = useLocation();
   const { selectedVenueId } = useVenue();
   const team = useVenueTeam({ venueId: selectedVenueId });
   const roleFailure = team.error && !team.data ? describeApiError(team.error) : null;
   // Opened sections stay mounted, so unsaved text is still there on the way back.
   const [opened, setOpened] = useState<readonly SettingsSection[]>([]);
+  const { current, listed } = useSettingsSections(opened);
   if (current && !opened.includes(current)) setOpened([...opened, current]);
 
   const [isSaving, setIsSaving] = useState(false);
