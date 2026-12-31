@@ -282,10 +282,17 @@ function ManageReservationPageContent() {
     );
 
   const handleCancelConfirm = async (reason: string, note: string): Promise<void> => {
-    await publicApiClient.reservations.cancelManaged(token!, {
-      cancellationReason: reason,
-      cancellationNote: withQuotedFeeNote(note, cancellationQuote),
-    });
+    try {
+      await publicApiClient.reservations.cancelManaged(token!, {
+        cancellationReason: reason,
+        cancellationNote: withQuotedFeeNote(note, cancellationQuote),
+      });
+    } catch (error) {
+      // The client replays a DELETE whose answer was lost and the server refuses the repeat,
+      // so the booking itself says whether the cancel happened (#15493).
+      const { data: latest } = await refetch();
+      if (latest?.reservation.status !== "CANCELLED") throw error;
+    }
     showSaved({ status: "CANCELLED" });
     await refetch();
     setShowCancelDialog(false);
