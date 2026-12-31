@@ -480,6 +480,7 @@ function reducer(state: BookingFlowState, action: BookingFlowAction): BookingFlo
           reservation: null,
           manageToken: null,
           paymentIntentSecret: null,
+          chargedDepositCents: null,
           depositRequired: action.depositRequired,
           slotsLoading: true,
           slotsError: null,
