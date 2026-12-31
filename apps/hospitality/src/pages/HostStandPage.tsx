@@ -1,12 +1,19 @@
 import { GoldenHour } from "../components/golden-hour/golden-hour.js";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Link } from "react-router";
+import { Link, useNavigate } from "react-router";
 import { useTableCombinations } from "../hooks/useTableCombinations.js";
 import { placeOfTable, type SeatingPlace } from "../utils/seating.js";
 import { useTranslation } from "react-i18next";
 import type { PresenceMarker, Reservation, Table, TableStatus, WaitlistEntry } from "@mbe/types";
 import { suggestTables } from "@mbe/availability";
-import { EmptyState, Skeleton, SkeletonGroup, Text, useToast } from "@mattbutlerengineering/rialto";
+import {
+  Button,
+  EmptyState,
+  Skeleton,
+  SkeletonGroup,
+  Text,
+  useToast,
+} from "@mattbutlerengineering/rialto";
 import { useVenue } from "../contexts/VenueContext.js";
 import { useFloorPlanSections, useFloorPlans } from "../hooks/useFloorPlans.js";
 import { useTables, useUpdateTableStatus } from "../hooks/useTables.js";
@@ -23,6 +30,7 @@ import { useSeatWaitlistEntry, type SeatOutcome } from "../hooks/useSeatWaitlist
 import { useSeatReservation } from "../hooks/useSeatReservation.js";
 import { SETTLE_AFTER_RESTORE, useFocusAfter } from "../hooks/useFocusAfter.js";
 import { useVenueFormat } from "../hooks/useVenueFormat.js";
+import { useViewport } from "../hooks/useViewport.js";
 import { describeApiError } from "../lib/describe-api-error.js";
 import { useIsHost } from "../hooks/useIsManager.js";
 import { useLiveAvailability } from "../hooks/useLiveAvailability.js";
@@ -37,6 +45,7 @@ import { LiveStatus } from "../components/LiveStatus.js";
 import { presenceName } from "../components/floor-plan/PresenceOverlay.js";
 import { FloorPlanCanvas } from "../components/floor-plan";
 import { ARRIVAL_WINDOW_MS, HostStandPanel } from "../components/host-stand/HostStandPanel.js";
+import { HostStandTableList } from "../components/host-stand/HostStandTableList.js";
 import { TimeUpgradeNoticesAlert } from "../components/host-stand/TimeUpgradeNoticesAlert.js";
 import { SeatDialog } from "../components/host-stand/SeatDialog.js";
 import { TableActionDrawer } from "../components/host-stand/TableActionDrawer.js";
@@ -124,6 +133,8 @@ function activeReservationForTable(
  */
 export function HostStandPage() {
   const { t, i18n } = useTranslation();
+  const navigate = useNavigate();
+  const onPhone = useViewport() === "phone";
   const { selectedVenueId, selectedVenue } = useVenue();
   // Floor plans are managers' pages, so a host is told whom to ask instead.
   const isHost = useIsHost();
@@ -638,10 +649,16 @@ export function HostStandPage() {
     <PageHeader
       title={t("hostStand.title")}
       description={t("hostStand.description")}
+      asideBesideTitle
       aside={
-        <Text variant="label" color="primary" data-testid="host-stand-clock">
-          {fmt.formatInstant(now, { hour: "numeric", minute: "2-digit" })}
-        </Text>
+        <div className={styles.headerActions}>
+          <Text variant="label" color="primary" data-testid="host-stand-clock">
+            {fmt.formatInstant(now, { hour: "numeric", minute: "2-digit" })}
+          </Text>
+          <Button variant="secondary" onClick={() => navigate("/timeline?walkin=true")}>
+            {t("timeline.page.walkIn")}
+          </Button>
+        </div>
       }
     />
   );
@@ -716,6 +733,13 @@ export function HostStandPage() {
                   walls={plan.layoutJson.walls}
                   suggestedTables={floorPlanSuggestions}
                 />
+                {onPhone && (
+                  <HostStandTableList
+                    tables={planTables}
+                    statuses={displayStatuses}
+                    onSelect={handleTableSelect}
+                  />
+                )}
               </>
             ) : (
               plans.data &&

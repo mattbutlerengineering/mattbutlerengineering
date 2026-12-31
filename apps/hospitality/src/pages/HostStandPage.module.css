@@ -52,3 +52,9 @@
   background: var(--rialto-surface);
   box-shadow: var(--rialto-shadow-md);
 }
+
+.headerActions {
+  display: flex;
+  align-items: center;
+  gap: var(--rialto-space-sm);
+}

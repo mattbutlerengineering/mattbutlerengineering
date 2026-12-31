@@ -34,11 +34,15 @@
 }
 
 .name {
-  flex: 1;
+  /* A long name takes a line of its own before it breaks inside a word. */
+  flex: 1 1 9rem;
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
+}
+
+/* Why an arrival has no Seat button, on its own line under the row. */
+.reason {
+  flex-basis: 100%;
 }
 
 /* A waiting party can be dragged onto a table: touch-action none hands the gesture to the page. */

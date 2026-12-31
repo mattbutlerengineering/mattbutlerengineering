@@ -1,7 +1,7 @@
 import { useTranslation } from "react-i18next";
 import { useMemo, type KeyboardEvent } from "react";
 import { Button, Text } from "@mattbutlerengineering/rialto";
-import type { Reservation, Table, TableCombination, WaitlistEntry } from "@mbe/types";
+import type { TableStatus, Reservation, Table, TableCombination, WaitlistEntry } from "@mbe/types";
 import { useVenueFormat } from "../../hooks/useVenueFormat.js";
 import { canSeat } from "../../utils/seating.js";
 import { seatedReservationIds } from "../../utils/seated.js";
@@ -46,6 +46,14 @@ export interface HostStandPanelProps {
   /** Seat on an arrival row (shown only when its table can take a party). Omitted = no action. */
   onSeatArrival?: (reservation: Reservation, table: Table | undefined) => void;
 }
+
+/** Why an arrival at a table in this status has no Seat button. */
+const NO_SEAT_REASON = {
+  AVAILABLE: "hostStand.arrival.tableNotReady",
+  OCCUPIED: "hostStand.arrival.tableTaken",
+  DIRTY: "hostStand.arrival.tableNotReady",
+  READY: "hostStand.arrival.tableToMark",
+} as const satisfies Record<TableStatus, string>;
 
 /** The docked, read-only lists beside the live floor plan: who is waiting, who is due next. */
 export function HostStandPanel({
@@ -171,9 +179,7 @@ export function HostStandPanel({
                   onSeatDragStart ? (event) => onSeatDragStart(entry, event.nativeEvent) : undefined
                 }
               >
-                <Text className={styles.name} data-truncate>
-                  {entry.guestName}
-                </Text>
+                <Text className={styles.name}>{entry.guestName}</Text>
                 <Text color="secondary">
                   {t("hostStand.panel.party", { count: entry.partySize })}
                 </Text>
@@ -231,9 +237,7 @@ export function HostStandPanel({
                     onSelectParty ? () => onSelectParty({ kind: "arrival", id: r.id }) : undefined
                   }
                 >
-                  <Text className={styles.name} data-truncate>
-                    {name}
-                  </Text>
+                  <Text className={styles.name}>{name}</Text>
                   <Text color="secondary">
                     {t("hostStand.panel.party", { count: r.partySize })}
                   </Text>
@@ -252,6 +256,17 @@ export function HostStandPanel({
                     >
                       {t("hostStand.arrival.seat")}
                     </Button>
+                  )}
+                  {onSeatArrival && table && !canSeat(r, table) && (
+                    <Text variant="caption" color="secondary" className={styles.reason}>
+                      {t(NO_SEAT_REASON[table.status], { table: table.tableNumber || table.name })}
+                    </Text>
+                  )}
+                  {/* With no tables loaded, nothing is known about where theirs is. */}
+                  {onSeatArrival && !table && tables.length > 0 && (
+                    <Text variant="caption" color="secondary" className={styles.reason}>
+                      {t("hostStand.arrival.otherPlan")}
+                    </Text>
                   )}
                 </div>
               </li>

@@ -1,7 +1,7 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { afterEach, describe, it, expect, vi, beforeEach } from "vitest";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { MemoryRouter } from "react-router";
+import { MemoryRouter, Route, Routes, useLocation } from "react-router";
 import { ApiClientError } from "@mbe/api-client";
 import type { FloorPlan, Table } from "@mbe/types";
 import { useLiveAvailability } from "../hooks/useLiveAvailability.js";
@@ -101,6 +101,11 @@ vi.mock("../hooks/useSSESync.js", () => ({
   useTableStatuses: h.statuses,
   useSSEStatus: h.sse,
 }));
+const viewport = vi.hoisted(() => {
+  let current = "desktop";
+  return { get: () => current, set: (next: string) => (current = next) };
+});
+vi.mock("../hooks/useViewport.js", () => ({ useViewport: () => viewport.get() }));
 vi.mock("../hooks/useVenueFormat.js", () => ({
   useVenueFormat: () => ({
     timeZone: "UTC",
@@ -241,6 +246,8 @@ const renderPage = () =>
     </MemoryRouter>
   );
 
+const ShownSearch = () => <p>{useLocation().search}</p>;
+
 describe("HostStandPage", () => {
   it("keeps availability live while the page stays open (#14959)", () => {
     vi.mocked(useLiveAvailability).mockClear();
@@ -317,6 +324,49 @@ describe("HostStandPage", () => {
 
     it("frees it when the booking is cancelled", () => {
       expect(shown(20, 120, { status: "CANCELLED" })).toBe("available");
+    });
+  });
+
+  it("starts a walk-in from the stand", async () => {
+    render(
+      <MemoryRouter initialEntries={["/host"]}>
+        <Routes>
+          <Route path="/host" element={<HostStandPage />} />
+          <Route path="/timeline" element={<ShownSearch />} />
+        </Routes>
+      </MemoryRouter>
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Walk-in" }));
+    expect(screen.getByText("?walkin=true")).toBeInTheDocument();
+  });
+
+  describe("tables as a list on a phone (#15385)", () => {
+    afterEach(() => viewport.set("desktop"));
+
+    it("opens the table panel from a list of tables with their status", async () => {
+      viewport.set("phone");
+      h.tables.mockReturnValue(
+        ok([
+          { ...table, id: "t10", tableNumber: "10", status: "OCCUPIED" },
+          { ...table, id: "t2", tableNumber: "2" },
+        ])
+      );
+      renderPage();
+      const toggle = screen.getByRole("button", { name: "Tables as a list" });
+      expect(toggle).toHaveAttribute("aria-expanded", "false");
+      expect(screen.queryByRole("list", { name: "Tables" })).toBeNull();
+
+      await userEvent.click(toggle);
+      const rows = within(screen.getByRole("list", { name: "Tables" })).getAllByRole("button");
+      expect(rows.map((row) => row.textContent)).toEqual(["2Available", "10Seated"]);
+      await userEvent.click(rows[1]!);
+      expect(rows[1]).toHaveAccessibleName("Table 10, Seated");
+      expect(screen.getByRole("dialog")).toHaveAccessibleName(/Table 10/);
+    });
+
+    it("is not offered where the plan is large enough to tap", () => {
+      renderPage();
+      expect(screen.queryByRole("button", { name: "Tables as a list" })).toBeNull();
     });
   });
 

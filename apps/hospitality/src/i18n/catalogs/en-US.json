@@ -6382,7 +6382,11 @@
     "arrival": {
       "seat": "Seat",
       "seatLabel": "Seat {{name}}, party of {{size}}",
-      "notSeatable": "{{name}} can't be seated: the reservation is no longer active."
+      "notSeatable": "{{name}} can't be seated: the reservation is no longer active.",
+      "tableTaken": "Table {{table}} is taken",
+      "tableNotReady": "Table {{table}} isn't ready yet",
+      "otherPlan": "Its table isn't on this floor plan",
+      "tableToMark": "Table {{table}} needs marking available"
     },
     "tableDrawer": {
       "title": "Table {{table}}",
@@ -6402,6 +6406,10 @@
       "close": "Close",
       "updateFailedTitle": "Couldn't update table status",
       "statusUpdated": "{{table}} marked {{status}}."
+    },
+    "tableList": {
+      "toggle": "Tables as a list",
+      "label": "Tables"
     }
   },
   "suggestedTable": {
