@@ -5,7 +5,7 @@ import type { Venue } from "@mbe/types";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router";
 import { useAuth } from "@mbe/auth/react";
-import { Button, NeonSign, Skeleton, SkeletonGroup, useToast } from "@mattbutlerengineering/rialto";
+import { Button, NeonSign, useToast } from "@mattbutlerengineering/rialto";
 import { PageBody } from "../components/PageBody";
 import { PageHeader } from "../components/PageHeader";
 import { ErrorRetryBanner } from "../components/ErrorRetryBanner";
@@ -18,6 +18,7 @@ import {
   OwedRefundsCard,
   ChannelAttributionWidget,
   StatRow,
+  StatRowSkeleton,
   TurnedAwayHeatmap,
   AddSeatingWhatIf,
 } from "../components/dashboard";
@@ -104,16 +105,6 @@ function describeWinBackFailure(
     title: t("home.winBackUnconfirmed", { name }),
     detail: t("home.winBackUnconfirmedDetail"),
   };
-}
-
-function StatsLoading() {
-  return (
-    <SkeletonGroup className={styles.skeletonStats}>
-      {Array.from({ length: 4 }, (_, i) => (
-        <Skeleton key={i} className={styles.skeletonStat} />
-      ))}
-    </SkeletonGroup>
-  );
 }
 
 type WinBackFailure =
@@ -301,7 +292,7 @@ export function HomePage() {
           );
         })}
 
-        {isLoading ? <StatsLoading /> : showData && <StatRow stats={stats} />}
+        {isLoading ? <StatRowSkeleton /> : showData && <StatRow stats={stats} />}
 
         <div className={styles.actionsRow}>
           {!isHost && (

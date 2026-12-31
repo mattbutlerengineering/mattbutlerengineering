@@ -1,4 +1,5 @@
 import { useTranslation } from "react-i18next";
+import { Skeleton, SkeletonGroup } from "@mattbutlerengineering/rialto";
 import type { DashboardStats } from "../../hooks/useDashboardStatsQuery.js";
 import { formatPercent } from "../../utils/format.js";
 import { KpiStat } from "../KpiStat.js";
@@ -24,6 +25,19 @@ export function StatRow({ stats }: StatRowProps) {
           value={formatPercent(stats.cancellationRate, i18n.language)}
         />
       </div>
+    </div>
+  );
+}
+
+/** Holds the row's place, tile for tile, while the figures load. */
+export function StatRowSkeleton() {
+  return (
+    <div className={styles.container}>
+      <SkeletonGroup className={styles.statsRow}>
+        {Array.from({ length: 6 }, (_, i) => (
+          <Skeleton key={i} className={styles.skeletonTile} />
+        ))}
+      </SkeletonGroup>
     </div>
   );
 }
