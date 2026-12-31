@@ -16,6 +16,7 @@ import {
   DepositConcurrentUpdateError,
   DepositTransitionError,
 } from "./deposit.js";
+import { acceptedTermsForReservation, withAcceptedTerms } from "./accepted-event-terms.js";
 import { evaluateCancellationFee } from "./cancellation-policy.js";
 import { transitionReservation, ReservationTransitionError } from "./reservation-state-machine.js";
 import type { CancelInitiator } from "../transitions/ports.js";
@@ -233,9 +234,10 @@ async function resolveHeldDeposit(
     return { ok: true, resolved: { depositId: deposit.id, stripeOp: "refund" } };
   }
 
-  const venuePolicy = reservation.venueId
-    ? await venueService.getPolicyById(reservation.venueId)
-    : null;
+  const venuePolicy = withAcceptedTerms(
+    reservation.venueId ? await venueService.getPolicyById(reservation.venueId) : null,
+    await acceptedTermsForReservation(reservation)
+  );
 
   const policy =
     venuePolicy?.freeCancellationHours != null
@@ -352,9 +354,10 @@ async function resolveAppliedDeposit(
   if (initiator === "staff") {
     refundAmountCents = deposit.amountCents;
   } else {
-    const venuePolicy = reservation.venueId
-      ? await venueService.getPolicyById(reservation.venueId)
-      : null;
+    const venuePolicy = withAcceptedTerms(
+      reservation.venueId ? await venueService.getPolicyById(reservation.venueId) : null,
+      await acceptedTermsForReservation(reservation)
+    );
     const policy =
       venuePolicy?.freeCancellationHours != null
         ? {

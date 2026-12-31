@@ -191,7 +191,7 @@ function renderControl(props: Partial<TonightControlProps> = {}) {
 }
 
 function open() {
-  fireEvent.click(screen.getByRole("button", { name: /^Tonight/ }));
+  fireEvent.click(screen.getByRole("button", { name: /^Close or pause/ }));
 }
 
 describe("TonightControl", () => {
@@ -814,7 +814,7 @@ describe("TonightControl", () => {
     it("applies the time the Host clicked with the mouse, not the default", async () => {
       const user = userEvent.setup();
       renderControl();
-      await user.click(screen.getByRole("button", { name: /^Tonight/ }));
+      await user.click(screen.getByRole("button", { name: /^Close or pause/ }));
       await user.click(screen.getByRole("combobox", { name: "Close early at" }));
       await user.click(screen.getByRole("option", { name: "9:30 PM" }));
       expect(screen.getByRole("combobox", { name: "Close early at" })).toHaveTextContent("9:30 PM");
@@ -829,7 +829,7 @@ describe("TonightControl", () => {
     it("keeps the panel open when Enter commits a select option", async () => {
       const user = userEvent.setup();
       renderControl();
-      await user.click(screen.getByRole("button", { name: /^Tonight/ }));
+      await user.click(screen.getByRole("button", { name: /^Close or pause/ }));
       screen.getByRole("combobox", { name: "Close early at" }).focus();
       await user.keyboard("{ArrowUp}{ArrowUp}{Enter}");
       expect(screen.getByTestId("tonight-panel")).toBeInTheDocument();
@@ -1045,22 +1045,24 @@ describe("TonightControl", () => {
     });
   });
 
-  describe("the trigger and drawer on another date (#8955)", () => {
-    it("says plain Tonight, with no note, when the selected date is tonight", () => {
+  describe("the trigger and drawer on another date (#8955, #15549)", () => {
+    it("says plain Close or pause, with no note, when the selected date is tonight", () => {
       renderControl({ selectedDate: "2026-10-30" });
-      fireEvent.click(screen.getByRole("button", { name: /^Tonight/ }));
-      expect(screen.getByRole("button", { name: "Tonight" })).toBeInTheDocument();
+      fireEvent.click(screen.getByRole("button", { name: /^Close or pause/ }));
+      expect(screen.getByRole("button", { name: "Close or pause" })).toBeInTheDocument();
       expect(screen.queryByText(/These changes apply to tonight/)).not.toBeInTheDocument();
     });
 
-    it("keeps Tonight and adds tonight's date when another date is selected", () => {
+    it("keeps Close or pause and adds tonight's date when another date is selected", () => {
       renderControl({ selectedDate: "2026-11-21" });
-      expect(screen.getByRole("button", { name: "Tonight · Fri, Oct 30" })).toBeInTheDocument();
+      expect(
+        screen.getByRole("button", { name: "Close or pause · Fri, Oct 30" })
+      ).toBeInTheDocument();
     });
 
     it("tells the user the changes apply to tonight, not the selected date", () => {
       renderControl({ selectedDate: "2026-11-21" });
-      fireEvent.click(screen.getByRole("button", { name: /^Tonight/ }));
+      fireEvent.click(screen.getByRole("button", { name: /^Close or pause/ }));
       expect(
         within(screen.getByRole("dialog", { name: "Tonight" })).getByText(
           "These changes apply to tonight, not Sat, Nov 21."
@@ -1072,7 +1074,7 @@ describe("TonightControl", () => {
   describe("on desktop", () => {
     it("opens as a slide-out dialog, not a popover, and closes on Escape", async () => {
       renderControl({ selectedDate: "2026-11-21" });
-      fireEvent.click(screen.getByRole("button", { name: /^Tonight/ }));
+      fireEvent.click(screen.getByRole("button", { name: /^Close or pause/ }));
       const dialog = screen.getByRole("dialog", { name: "Tonight" });
       expect(within(dialog).getByTestId("tonight-panel")).toHaveAttribute("data-layout", "drawer");
       fireEvent.keyDown(dialog, { key: "Escape" });

@@ -123,6 +123,10 @@ export const frCA: BookingCatalog = {
     confirmation: (f) =>
       `Votre événement chez ${f.venue} est confirmé pour ${people(f.party)} : ${f.date}${f.time ? ` à ${f.time}` : ""}.`,
     deposit: (amount) => `Nous avons reçu votre dépôt de ${amount}.`,
+    depositTerms: (terms) =>
+      terms
+        ? `Si vous annulez tout l'événement au moins ${terms.freeHours} ${terms.freeHours === 1 ? "heure" : "heures"} avant son début, le dépôt vous est remboursé en entier. Si vous annulez plus tard, l'établissement peut garder ${terms.lateFee}. Si vous ne venez pas, il peut garder tout le dépôt.`
+        : "Si vous annulez tout l'événement avant son début, le dépôt vous est remboursé en entier. Si vous ne venez pas, l'établissement peut le garder.",
     reminder: (f) =>
       `${f.venue} attend votre groupe de ${people(f.party)} : ${f.date}${f.time ? ` à ${f.time}` : ""}.`,
     declined: (f) =>

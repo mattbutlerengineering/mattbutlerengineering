@@ -2,11 +2,11 @@
  * offline-cache — IndexedDB-backed key/value cache for "today's" reservations
  * and floor-plan snapshot.
  *
- * Foundation piece for the offline-first shell: later code writes to this
- * cache on a successful fetch/SSE snapshot, and reads from it on fetch
- * failure or cold boot while offline. Every entry is stamped with the time it
- * was cached: saving a list drops those over a day old, and signing out clears
- * the store.
+ * Callers write here on a successful fetch/SSE snapshot and read it back when
+ * a fetch fails, so an open screen keeps its data if the connection drops.
+ * There is no service worker, so the app itself cannot load while offline.
+ * Every entry is stamped with the time it was cached: saving a list drops
+ * those over a day old, and signing out clears the store.
  */
 
 import { openDB, type DBSchema, type IDBPDatabase } from "idb";

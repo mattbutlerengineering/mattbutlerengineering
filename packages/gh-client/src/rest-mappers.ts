@@ -116,6 +116,18 @@ export function mapIssue(raw: RawIssue): Record<string, unknown> {
   };
 }
 
+/**
+ * `mapPr` fields `GET /search/issues` cannot supply because the Search API's
+ * PR items carry no `head`, `additions`, `deletions` or `merge_commit_sha`
+ * (#15287, #15289). A caller reading one of these off a Search-sourced PR
+ * must fetch the single-PR detail itself (`enrichPrStats`, `prList`'s
+ * `headRefName` backfill) — `mapPr` cannot invent what the raw payload never
+ * had. Adding a field to `RawPr`/`mapPr` that a Search item also lacks means
+ * adding it here too, so `rest-mappers.test.ts`'s completeness check stays a
+ * deliberate decision rather than a silent gap.
+ */
+export const SEARCH_API_GAP_FIELDS = ["headRefName", "additions", "deletions", "mergeCommit"];
+
 /** `mergedAt` disambiguates gh's 3-way OPEN/CLOSED/MERGED PR state. */
 export function mapPr(raw: RawPr): Record<string, unknown> {
   const mergedAt = raw.merged_at ?? raw.pull_request?.merged_at ?? null;
