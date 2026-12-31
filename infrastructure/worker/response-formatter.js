@@ -28,7 +28,8 @@ function buildSecurityHeaders(nonce, kvPolicy, extraConnectSrc) {
     "X-Content-Type-Options": "nosniff",
     "X-XSS-Protection": "0",
     "Referrer-Policy": "strict-origin-when-cross-origin",
-    "Permissions-Policy": "camera=(), microphone=(), geolocation=(), payment=()",
+    // Chat dictation asks for the microphone (#15462); the browser still prompts.
+    "Permissions-Policy": "camera=(), microphone=(self), geolocation=(), payment=()",
     "Content-Security-Policy": buildCspDirectives(nonce, { kvPolicy, extraConnectSrc }),
     "Reporting-Endpoints": `${CSP_REPORT_GROUP}="${CSP_REPORT_PATH}"`,
   };
