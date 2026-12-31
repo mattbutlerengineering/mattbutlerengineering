@@ -1934,8 +1934,13 @@
       "seating": "Seating…",
       "notify": "Notify",
       "notifying": "Notifying…",
-      "cancel": "Cancel",
-      "cancelling": "Cancelling…",
+      "remove": "Remove",
+      "removing": "Removing…",
+      "removeConfirm": {
+        "title": "Remove {{name}} from the waitlist?",
+        "description": "Party of {{size}}. They lose their place in line.",
+        "keep": "Keep on waitlist"
+      },
       "selectTable": "Please select a table.",
       "alreadySeated": "{{name}} was already seated.",
       "notNotified": "Not notified.",

@@ -16,6 +16,7 @@ import {
   Stack,
   Text,
   useToast,
+  ConfirmDialog,
 } from "@mattbutlerengineering/rialto";
 import { SLOT_ALERT_GUEST_EMAIL_MAX_LENGTH, isValidGuestPhone } from "@mbe/types";
 import type { Guest, Reservation, Table, TableCombination, WaitlistEntry } from "@mbe/types";
@@ -358,6 +359,7 @@ function WaitlistRow({
   const { seat: seatEntry } = useSeatWaitlistEntry();
   const [failure, setFailure] = useState<ActionFailure | null>(null);
   const [isSeating, setIsSeating] = useState(false);
+  const [confirmingRemoval, setConfirmingRemoval] = useState(false);
 
   const places = placesThatFit(tables ?? NO_TABLES, combinations, entry.partySize);
   const isPaused = (place: SeatingPlace) => place.tableIds.some((id) => pausedTableIds.has(id));
@@ -411,7 +413,8 @@ function WaitlistRow({
     }
   };
 
-  const handleCancel = async () => {
+  const handleRemove = async () => {
+    setConfirmingRemoval(false);
     setFailure(null);
     try {
       await cancelEntry(entry.id);
@@ -543,14 +546,24 @@ function WaitlistRow({
           <Button
             variant="ghost"
             size="sm"
-            onClick={handleCancel}
+            onClick={() => setConfirmingRemoval(true)}
             isLoading={isCancelling}
-            loadingText={t("waitlist.row.cancelling")}
+            loadingText={t("waitlist.row.removing")}
           >
-            {t("waitlist.row.cancel")}
+            {t("waitlist.row.remove")}
           </Button>
         </div>
       </div>
+      <ConfirmDialog
+        open={confirmingRemoval}
+        variant="destructive"
+        title={t("waitlist.row.removeConfirm.title", { name: entry.guestName })}
+        description={t("waitlist.row.removeConfirm.description", { size: entry.partySize })}
+        confirmLabel={t("waitlist.row.remove")}
+        cancelLabel={t("waitlist.row.removeConfirm.keep")}
+        onCancel={() => setConfirmingRemoval(false)}
+        onConfirm={handleRemove}
+      />
     </Card>
   );
 }

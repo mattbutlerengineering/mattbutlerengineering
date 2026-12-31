@@ -32,8 +32,14 @@ const browserLocalToday = (page: Page): Promise<string> =>
     return `${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())}`;
   });
 
+/** Presses the row's Remove button, then confirms in the dialog. */
+async function removeParty(page: Page, card: Locator) {
+  await card.getByRole("button", { name: "Remove", exact: true }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Remove", exact: true }).click();
+}
+
 test.describe("Hospitality waitlist [6/6]: add -> list -> seat", () => {
-  test("every outcome is spoken within a second and focus lands on the named control — add, cancel, notify, seat, then the toast to the Timeline", async ({
+  test("every outcome is spoken within a second and focus lands on the named control — add, remove, notify, seat, then the toast to the Timeline", async ({
     mockedPage,
   }) => {
     await mockedPage.goto("waitlist");
@@ -68,10 +74,8 @@ test.describe("Hospitality waitlist [6/6]: add -> list -> seat", () => {
       { timeout: 1000 }
     );
 
-    // Cancel the last entry while others remain: no next card, so focus goes to the page heading.
-    await entryCard(mockedPage, "Dana Ortiz")
-      .getByRole("button", { name: "Cancel", exact: true })
-      .click();
+    // Remove the last entry while others remain: no next card, so focus goes to the page heading.
+    await removeParty(mockedPage, entryCard(mockedPage, "Dana Ortiz"));
     await expect(spoken(mockedPage, "Removed Dana Ortiz from the waitlist.")).toHaveCount(1, {
       timeout: 1000,
     });
@@ -89,7 +93,7 @@ test.describe("Hospitality waitlist [6/6]: add -> list -> seat", () => {
     await expect(called).toBeFocused();
 
     // Remove them: the row leaves, so focus goes to the next entry's card.
-    await called.getByRole("button", { name: "Cancel", exact: true }).click();
+    await removeParty(mockedPage, called);
     await expect(called).toHaveCount(0);
     await expect(entryCard(mockedPage, "Marcus Lee")).toBeFocused();
 
@@ -158,13 +162,13 @@ test.describe("Hospitality waitlist [6/6]: add -> list -> seat", () => {
 test.describe("Hospitality waitlist — row controls at 1024 × 768 (NF INCLUSIVE)", () => {
   test.use({ viewport: { width: 1024, height: 768 } });
 
-  test("Seat, Notify and Cancel are each at least 44 × 44", async ({ mockedPage }) => {
+  test("Seat, Notify and Remove are each at least 44 × 44", async ({ mockedPage }) => {
     await mockedPage.goto("waitlist");
     await addGuest(mockedPage, "Priya Shah", "(555) 234-5678", 2);
     const card = entryCard(mockedPage, "Priya Shah");
     await expect(card).toBeVisible();
 
-    for (const name of ["Seat", "Notify", "Cancel"]) {
+    for (const name of ["Seat", "Notify", "Remove"]) {
       const box = await card.getByRole("button", { name, exact: true }).boundingBox();
       expect(box, `${name} has a box`).not.toBeNull();
       expect(box!.width, `${name} width`).toBeGreaterThanOrEqual(44);
@@ -180,7 +184,7 @@ for (const width of [375, 768]) {
   test.describe(`Hospitality waitlist — row wraps at ${width} px (#10035)`, () => {
     test.use({ viewport: { width, height: 900 } });
 
-    test("main never scrolls sideways and Seat, Notify and Cancel sit inside it", async ({
+    test("main never scrolls sideways and Seat, Notify and Remove sit inside it", async ({
       mockedPage,
     }) => {
       await mockedPage.goto("waitlist");
@@ -203,7 +207,7 @@ for (const width of [375, 768]) {
 
       const mainBox = await main.boundingBox();
       expect(mainBox, "main has a box").not.toBeNull();
-      for (const name of ["Seat", "Notify", "Cancel"]) {
+      for (const name of ["Seat", "Notify", "Remove"]) {
         const box = await card.getByRole("button", { name, exact: true }).boundingBox();
         expect(box, `${name} has a box`).not.toBeNull();
         expect(box!.x, `${name} left edge`).toBeGreaterThanOrEqual(mainBox!.x);
