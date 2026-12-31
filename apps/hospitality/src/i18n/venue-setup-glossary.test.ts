@@ -113,7 +113,12 @@ const RETIRED_WHOLE: Readonly<Record<LocaleId, readonly string[]>> = {
 };
 
 /** Section headings are headings, not destination names (ux.md S-Nav). */
-const HEADING_KEYS: ReadonlySet<string> = new Set(["nav.sections.getStarted"]);
+/** Plural page and group headings the page standard names "Floor plans" (docs/design/hospitality-page-standard.md). */
+const HEADING_KEYS: ReadonlySet<string> = new Set([
+  "nav.sections.getStarted",
+  "floorPlan.list.title",
+  "availabilityHub.rail.groups.sit",
+]);
 
 /** The sign-in screen's decorative board spells "FLOOR PLANS"; it is not a destination name. */
 const DECORATIVE_KEYS: ReadonlySet<string> = new Set(["auth.login.boardPhrases.floorPlans"]);

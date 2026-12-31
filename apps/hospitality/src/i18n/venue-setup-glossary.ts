@@ -43,7 +43,6 @@ export const VENUE_SETUP_GLOSSARY: readonly VenueSetupEntry[] = [
     term: { "en-US": "Floor Plan", "es-MX": "Plano de sala", "fr-CA": "Plan de salle" },
     exact: [
       "layout.routes.floorPlan",
-      "floorPlan.list.title",
       "setup.hub.strip.steps.floorPlan",
       "timeline.page.floorPlans",
     ],
@@ -77,7 +76,11 @@ export const VENUE_SETUP_GLOSSARY: readonly VenueSetupEntry[] = [
   {
     id: "specialDate",
     concept: "One-date difference",
-    term: { "en-US": "Special dates", "es-MX": "Fechas especiales", "fr-CA": "Dates spéciales" },
+    term: {
+      "en-US": "Date exceptions",
+      "es-MX": "Excepciones de fecha",
+      "fr-CA": "Exceptions de date",
+    },
     exact: ["availabilitySpecial.tab"],
     contains: [],
   },
