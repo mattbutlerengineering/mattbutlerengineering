@@ -78,6 +78,12 @@ describe("buildAvailabilityRail", () => {
     );
   });
 
+  it("marks the links that leave Availability with the page they open", () => {
+    const mark = (id: string) => find(all(rail()), id)?.resource;
+    expect(mark("history")).toBe("activity");
+    expect(mark("help")).toBe("help");
+  });
+
   it("links Explain this day after History, for a Host too", () => {
     const views = rail({ isManager: false }).find((g) => g.id === "views");
     expect(views?.nodes.map((n) => n.id)).toEqual(["calendar", "history", "explain", "help"]);
@@ -87,14 +93,9 @@ describe("buildAvailabilityRail", () => {
     });
   });
 
-  it("keeps Explain selected on the gate walkthrough inside it", () => {
-    const groups = rail();
-    expect(selectedRailId(groups, { pathname: "/availability/explain", search: "" })).toBe(
-      "explain"
-    );
-    expect(
-      selectedRailId(groups, { pathname: "/availability/explain/walk", search: "?time=19:00" })
-    ).toBe("explain");
+  it("keeps Explain selected while a request is walked in it", () => {
+    const at = { pathname: "/availability/explain", search: "?time=19:00&channel=online" };
+    expect(selectedRailId(rail(), at)).toBe("explain");
   });
 
   it("links the How availability works guide last in the views group", () => {

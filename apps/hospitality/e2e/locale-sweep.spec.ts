@@ -560,6 +560,9 @@ function gatedPath(route: string): string {
   return path.replace(/^\//, "");
 }
 
+/** What a route's address adds so more of it shows: one time walked through the gates (#10474). */
+const QUERY: Record<string, string> = { "availability/explain": "?time=19:00" };
+
 /** Designed redirect: an operational venue's index route lands on the timeline. */
 const LANDS_ON: Record<string, string> = { "/": "timeline" };
 
@@ -812,7 +815,7 @@ async function mockGatedRoutes(page: Page, route: string): Promise<void> {
       })
     );
   });
-  // `availability/explain/walk` (#10474) replays one request through the eight gates.
+  // `availability/explain` walks one of its times through the eight gates (#10474).
   await mockWalk(page, day);
   if (route === "availability/floor-plans/:id") {
     await page.route(/\/api\/v1\/floor-plans\/[^/?]+(\?.*)?$/, (r) => r.fulfill(ok(EDITOR_PLAN)));
@@ -991,7 +994,7 @@ async function openGatedRoute(
   // No fixture load of the app root precedes this one (#12712); keep the list to this route's own.
   unmocked.splice(0);
   const path = gatedPath(route);
-  await page.goto(path);
+  await page.goto(`${path}${QUERY[route] ?? ""}`);
   await page.waitForLoadState("networkidle");
   const landing = LANDS_ON[route] ?? path;
   const requested = new URL(landing, test.info().project.use.baseURL).pathname;

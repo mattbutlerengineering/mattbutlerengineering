@@ -5,7 +5,8 @@ import {
   isTodaysPage,
   parseAvailabilityEntry,
 } from "../availability-address.js";
-import type { ResourceId } from "../../../resource-identity/registry.js";
+import type { StickerId } from "../../../resource-identity/registry.js";
+import { conceptForPath } from "../../../resource-identity/concept-for-path.js";
 import { resourceForAddress } from "../../../resource-identity/resource-for-path.js";
 
 /**
@@ -43,7 +44,7 @@ export interface RailNode {
   readonly to: string;
   readonly children?: readonly RailNode[];
   /** The resource the node's address is about; set by `buildAvailabilityRail`. */
-  readonly resource?: ResourceId;
+  readonly resource?: StickerId;
 }
 
 export interface RailGroup {
@@ -73,7 +74,8 @@ const V2_ROUTE_LABELS = {
 } as const;
 
 const withResource = (node: RailNode): RailNode => {
-  const resource = resourceForAddress(node.to);
+  // History and the guide leave Availability, so they wear the sticker of the page they open.
+  const resource = resourceForAddress(node.to) ?? conceptForPath(node.to.split(/[?#]/)[0]!);
   const children = node.children?.map(withResource);
   return {
     ...node,
@@ -208,10 +210,6 @@ export function selectedRailId(
   groups.forEach((g) => visit(g.nodes));
   const found = (best as { id: string } | null)?.id ?? null;
   if (found) return found;
-  // The gate walkthrough is a page inside Explain (ADR-043), so Explain stays selected on it.
-  if (pathname === normalPath(availabilityPath({ view: "walk" })) && hasNode(groups, "explain")) {
-    return "explain";
-  }
   // Today's Schedules layer edits the weekly hours, regular and seasonal alike (until #9944 S6).
   const tab = isTodaysPage(location.pathname) ? parseAvailabilityEntry(params).tab : undefined;
   if (tab === "schedules" && hasNode(groups, "hours")) return "hours";

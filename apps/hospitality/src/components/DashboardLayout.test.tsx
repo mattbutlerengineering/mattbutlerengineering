@@ -555,28 +555,6 @@ describe("DashboardLayout", () => {
       expect(document.title).toBe("Settings · Hospitality");
     });
 
-    it("names the Explain page then the walk page in the breadcrumb of the walk address", () => {
-      renderLayout("/availability/explain/walk");
-      const crumbs = screen.getAllByTestId(/^breadcrumb-item-/).map((item) => item.textContent);
-      expect(crumbs).toEqual([
-        "Home",
-        "Manage",
-        "Availability",
-        "Explain this day",
-        "Walk a request",
-      ]);
-    });
-
-    it("returns from the walk to the day and party being explained", async () => {
-      renderLayout(
-        "/availability/explain/walk?date=2026-12-04&time=19:00&partySize=6&channel=online"
-      );
-      await userEvent.click(screen.getByRole("button", { name: "Explain this day" }));
-      expect(screen.getByTestId("address")).toHaveTextContent(
-        "/availability/explain?date=2026-12-04&partySize=6"
-      );
-    });
-
     it("titles the Explain page by its own name, not as details", () => {
       renderLayout("/availability/explain");
       expect(document.title).toBe("Explain this day · Hospitality");

@@ -132,8 +132,8 @@
       "limit": "4 kB"
     },
     {
-      "name": "Gate walkthrough page (lazy chunk: the controls, the gate stepper, the per-gate panel and its fact lines, ADR-043, #10474; 3.01 kB (3,010 B) brotlied measured, 3.46 kB (3,458 B) once the Passage canvas and its step mapping joined it, #10475; the three.js scene is a separate chunk with its own budget)",
-      "path": "dist/assets/AvailabilityWalkPage-*.js",
+      "name": "Gate walkthrough (lazy chunk opened by a row of Explain this day, #15351: the gate stepper, the per-gate panel and its fact lines, ADR-043, #10474; 3.01 kB (3,010 B) brotlied measured, 3.46 kB (3,458 B) once the Passage canvas and its step mapping joined it, #10475; the three.js scene is a separate chunk with its own budget)",
+      "path": "dist/assets/WalkPanel-*.js",
       "limit": "5 kB"
     },
     {
@@ -332,9 +332,9 @@
       "limit": "3.5 kB"
     },
     {
-      "name": "ActivityPage lazy chunk (#13898; 3.90 kB brotlied measured)",
+      "name": "ActivityPage lazy chunk (#13898; 3.90 kB brotlied measured; raised from 5 kB to 6 kB at #15351, which moved Availability History's change wording and Undo here and dropped its own 3 kB chunk; 5.05 kB measured)",
       "path": "dist/assets/ActivityPage-*.js",
-      "limit": "5 kB"
+      "limit": "6 kB"
     },
     {
       "name": "useCancellationQuote shared hook chunk (crossed 5 kB raw floor once sentryVitePlugin always injects debug IDs, #13722; 1.99 kB brotlied measured)",

@@ -85,7 +85,7 @@ const VIEWPORTS = [
 /**
  * Captures a route gets on top of VIEWPORTS (#10235). The sidebar's Account section sits below
  * the fold of the sidebar's own `overflow-y: auto` container, which a fullPage capture cannot
- * reach at 720px; `profile` at 1100px tall shows it.
+ * reach at 720px; `settings` at 1100px tall shows it.
  */
 const EXTRA_VIEWPORTS: Record<string, readonly { width: number; height: number }[]> = {};
 
@@ -603,7 +603,11 @@ async function mockDepositCheckout(page: Page): Promise<void> {
 }
 
 /** A route whose populated state needs a query string the ledger path lacks. */
-const QUERY: Record<string, string> = { "reservations/manage": "?token=vr-manage-token" };
+const QUERY: Record<string, string> = {
+  "reservations/manage": "?token=vr-manage-token",
+  // One time walked through the gates (#10474), in place.
+  "availability/explain": "?time=19:00",
+};
 
 const test = base.extend<{ unmockedApi: string[] }>({
   // eslint-disable-next-line no-empty-pattern -- Playwright's fixture signature

@@ -66,7 +66,7 @@ import { CommandPalette } from "./CommandPalette.js";
 import { FeedbackControl } from "./FeedbackControl.js";
 import { SignedInUser } from "./SignedInUser.js";
 import { SystemHealthBadge } from "./SystemHealthBadge.js";
-import { availabilityPath, readExplainAddress } from "./availability/availability-address.js";
+import { availabilityPath } from "./availability/availability-address.js";
 import { OnlinePausedPill } from "./availability/OnlinePausedPill.js";
 import { ChatScopePopover } from "./chat/ChatScopePopover.js";
 import { hospitalityToolSkeleton } from "./chat/chatToolSkeleton.js";
@@ -539,9 +539,6 @@ function DashboardLayoutInner() {
     const sectionLabel = sectionLabelForSegment(sections, segments[0]!);
     if (sectionLabel) items.push({ label: sectionLabel });
 
-    const { date, partySize } = readExplainAddress(location);
-    const explained = { partySize, ...(date ? { date } : {}) };
-
     // Build intermediate + final crumbs
     let accumulated = "";
     for (let i = 0; i < segments.length; i++) {
@@ -556,11 +553,7 @@ function DashboardLayoutInner() {
       if (isLast) {
         items.push({ label });
       } else {
-        // The walk replays one day and party, so its way back returns to them.
-        const target =
-          accumulated === availabilityPath({ view: "explain" })
-            ? availabilityPath({ view: "explain", ...explained })
-            : accumulated;
+        const target = accumulated;
         items.push({ label, onClick: () => navigate(target) });
       }
     }

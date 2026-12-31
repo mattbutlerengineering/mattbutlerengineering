@@ -4459,9 +4459,6 @@
     }
   },
   "availabilityWalk": {
-    "title": "Parcourir une demande",
-    "description": "Rejouez une demande de réservation porte par porte et voyez quel réglage a décidé chaque étape.",
-    "timeLabel": "Heure",
     "channelLabel": "Réservée par",
     "channel": {
       "online": "Client en ligne",
@@ -4469,7 +4466,6 @@
     },
     "loading": "Parcours de la demande à travers les portes",
     "loadError": "Impossible de parcourir cette demande",
-    "pastDate": "Cette date est passée. Le parcours utilise les règles d’aujourd’hui et ignore la fenêtre de réservation; il se peut donc que cette heure n’ait pas été offerte aux clients.",
     "hint": "Utilisez les flèches du clavier pour passer d’une porte à l’autre.",
     "previous": "Porte précédente",
     "next": "Porte suivante",

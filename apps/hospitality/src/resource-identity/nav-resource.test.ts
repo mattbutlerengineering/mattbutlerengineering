@@ -72,7 +72,8 @@ describe("rail nodes carry the resource their address names", () => {
     const nodes = groups.flatMap((g) => flatten(g.nodes));
     // ADR-041 folded legacy availability nav entries down to 10 nodes.
     expect(nodes.length).toBeGreaterThanOrEqual(10);
-    for (const node of nodes) {
+    // These two leave Availability: `availability-rail.test.ts` pins the page sticker they wear.
+    for (const node of nodes.filter((n) => n.id !== "history" && n.id !== "help")) {
       expect(node.resource ?? null, node.id).toBe(resourceOfAddress(node.to));
     }
     expect(nodes.find((n) => n.id === "floorPlan:fp-1")?.resource).toBe("floorPlan");

@@ -4459,9 +4459,6 @@
     }
   },
   "availabilityWalk": {
-    "title": "Recorrer una solicitud",
-    "description": "Repite una solicitud de reservación puerta por puerta y ve qué ajuste decidió cada paso.",
-    "timeLabel": "Hora",
     "channelLabel": "Reservada por",
     "channel": {
       "online": "Cliente en línea",
@@ -4469,7 +4466,6 @@
     },
     "loading": "Recorriendo la solicitud por las puertas",
     "loadError": "No se pudo recorrer esta solicitud",
-    "pastDate": "Esta fecha ya pasó. El recorrido usa las reglas de hoy y omite la ventana de reservación, así que quizá a los clientes no se les ofreció esta hora.",
     "hint": "Usa las flechas del teclado para moverte entre puertas.",
     "previous": "Puerta anterior",
     "next": "Puerta siguiente",

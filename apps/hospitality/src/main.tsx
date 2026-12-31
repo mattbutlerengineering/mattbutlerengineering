@@ -18,6 +18,7 @@ import { currentHostConfig, legacyPathRedirect } from "./lib/host-brand.js";
 import { I18nextProvider } from "react-i18next";
 import { localeRuntime, LocaleBridge } from "./i18n/runtime.js";
 import { ToastLocaleOverride } from "./components/booking-widget/ToastLocaleOverride.js";
+import { WalkRedirect } from "./components/availability/WalkRedirect.js";
 import { settingsPath } from "./components/settings/settings-sections.js";
 import {
   AVAILABILITY_HISTORY_PATH,
@@ -106,10 +107,6 @@ const AvailabilityPage = lazyPage(() => import("./pages/AvailabilityPage.js"), "
 const AvailabilityExplainPage = lazyPage(
   () => import("./pages/AvailabilityExplainPage.js"),
   "AvailabilityExplainPage"
-);
-const AvailabilityWalkPage = lazyPage(
-  () => import("./pages/AvailabilityWalkPage.js"),
-  "AvailabilityWalkPage"
 );
 const HelpPage = lazyPage(() => import("./pages/HelpPage.js"), "HelpPage");
 const SettingsPage = lazyPage(() => import("./pages/SettingsPage.js"), "SettingsPage");
@@ -588,13 +585,9 @@ const createRouter = createBrowserRouter(
                   ),
                 },
                 {
-                  // Read by a Host too: the walk is read-only (ADR-043).
+                  // The walk opens inside Explain now (#15351): old links keep their request.
                   path: "explain/walk",
-                  element: (
-                    <Suspense fallback={<LoadingPage />}>
-                      <AvailabilityWalkPage />
-                    </Suspense>
-                  ),
+                  element: <WalkRedirect />,
                 },
                 {
                   // The retired Availability map (#10032): old links land on the hub.

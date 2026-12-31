@@ -4372,9 +4372,6 @@
     }
   },
   "availabilityWalk": {
-    "title": "Walk a request",
-    "description": "Replay one booking request gate by gate, and see which setting decided each step.",
-    "timeLabel": "Time",
     "channelLabel": "Booked by",
     "channel": {
       "online": "Online guest",
@@ -4382,7 +4379,6 @@
     },
     "loading": "Walking the request through the gates",
     "loadError": "Couldn't walk this request",
-    "pastDate": "This date has passed. The walk uses today's rules and skips the booking window, so guests may not have been offered this time.",
     "hint": "Use the arrow keys to move between gates.",
     "previous": "Previous gate",
     "next": "Next gate",

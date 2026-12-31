@@ -1,8 +1,9 @@
-import { useEffect, useMemo } from "react";
+import { Suspense, useEffect, useId, useMemo, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useLocation, useNavigate } from "react-router";
 import {
   Badge,
+  Button,
   DatePicker,
   Heading,
   Select,
@@ -17,7 +18,8 @@ import {
   availabilityPath,
   EXPLAIN_PARTY_MAX,
   readExplainAddress,
-  walkPathForTime,
+  walkMinuteOf,
+  walkTimeOf,
   type WalkChannel,
 } from "../components/availability/availability-address.js";
 import { minuteText } from "../components/availability/closure-band.js";
@@ -39,6 +41,7 @@ import { useDayTrace } from "../hooks/useDayTrace.js";
 import { useFocusAfter } from "../hooks/useFocusAfter.js";
 import { useVenueFormat } from "../hooks/useVenueFormat.js";
 import { describeApiError } from "../lib/describe-api-error.js";
+import { lazyPage } from "../utils/lazy-page.js";
 import styles from "./AvailabilityExplainPage.module.css";
 
 const PARTY_OPTIONS = Array.from({ length: EXPLAIN_PARTY_MAX }, (_, i) => ({
@@ -49,7 +52,9 @@ const PARTY_OPTIONS = Array.from({ length: EXPLAIN_PARTY_MAX }, (_, i) => ({
 /**
  * `availability/explain` (#10047): pick a date and a party size, read the rules that set the
  * day's hours and the outcome of every time the engine considers, each removed time with the rule
- * that removed it and the screen that edits that rule. Date and party size live in the address.
+ * that removed it and the screen that edits that rule. Any row opens the walk of that request
+ * through the eight gates, in place (ADR-043). Date, party size and the open walk live in the
+ * address.
  */
 export function AvailabilityExplainPage() {
   const { t } = useTranslation();
@@ -57,14 +62,27 @@ export function AvailabilityExplainPage() {
   const navigate = useNavigate();
   const address = readExplainAddress(useLocation());
   const date = address.date ?? scope.today;
-  const { partySize } = address;
+  const { partySize, time, channel } = address;
   const { focusAfter } = useFocusAfter();
   useEffect(() => focusAfter({ kind: "pageHeading" }), [focusAfter]);
 
-  const go = (next: { date?: string; partySize?: number }) =>
-    void navigate(availabilityPath({ view: "explain", date, partySize, ...next }), {
-      replace: true,
-    });
+  const go = (next: {
+    date?: string;
+    partySize?: number;
+    time?: string | undefined;
+    channel?: WalkChannel;
+  }) =>
+    void navigate(
+      availabilityPath({
+        view: "explain",
+        date,
+        partySize,
+        ...(time !== null && { time }),
+        channel,
+        ...next,
+      }),
+      { replace: true }
+    );
 
   return (
     <>
@@ -88,7 +106,13 @@ export function AvailabilityExplainPage() {
                 onChange={(next) => go({ partySize: Number(next) })}
               />
             </div>
-            <TraceBody venueId={scope.venueId} date={date} partySize={partySize} scope={scope} />
+            <TraceBody
+              venueId={scope.venueId}
+              date={date}
+              partySize={partySize}
+              scope={scope}
+              walk={{ time, channel, change: go }}
+            />
           </>
         ) : (
           <Text variant="body" color="secondary">
@@ -102,13 +126,26 @@ export function AvailabilityExplainPage() {
 
 AvailabilityExplainPage.displayName = "AvailabilityExplainPage";
 
+const WalkPanel = lazyPage(() => import("../components/availability/WalkPanel.js"), "WalkPanel");
+
+/** The one request being walked, as the address names it, and how to name another. */
+interface Walk {
+  /** `null` when none is open. */
+  readonly time: string | null;
+  readonly channel: WalkChannel;
+  readonly change: (next: { time?: string | undefined; channel?: WalkChannel }) => void;
+}
+
+const rowKey = (time: TracedTime): string => `${time.serviceId}-${time.minute}`;
+
 function TraceBody(props: {
   readonly venueId: string;
   readonly date: string;
   readonly partySize: number;
   readonly scope: AvailabilityScope;
+  readonly walk: Walk;
 }) {
-  const { venueId, date, partySize, scope } = props;
+  const { venueId, date, partySize, scope, walk } = props;
   const { t } = useTranslation();
   const trace = useDayTrace({ venueId, date, partySize });
   if (trace.error && !trace.data) {
@@ -146,6 +183,7 @@ function TraceBody(props: {
           : null
       }
       onRetryConfig={scope.refresh}
+      walk={walk}
     />
   );
 }
@@ -162,10 +200,12 @@ function TraceResult(props: {
   /** Set when the config read failed: the rules cannot be resolved, so the banner stands in. */
   readonly configFailure: { readonly detail: string } | null;
   readonly onRetryConfig: () => void;
+  readonly walk: Walk;
 }) {
   const { venueId, result, past, isManager, stale, config, timezone } = props;
-  const { configFailure, onRetryConfig } = props;
+  const { configFailure, onRetryConfig, walk } = props;
   const { t } = useTranslation();
+  const format = useVenueFormat();
   const day = useMemo(
     () => (config ? resolveDayV2({ timezone, config }, result.serviceDate) : null),
     [config, timezone, result.serviceDate]
@@ -176,6 +216,36 @@ function TraceResult(props: {
     [sections.data]
   );
   const groups = groupByService(result.times);
+  // Two services can offer the same minute, and one request is walked once: under the row pressed.
+  const [pressed, setPressed] = useState<string | null>(null);
+  const walked = result.times.filter((row) => walkTimeOf(row.minute) === walk.time).map(rowKey);
+  const openRow = walked.find((key) => key === pressed) ?? walked[0];
+  const panel = walk.time !== null && (
+    <Suspense
+      fallback={
+        <SkeletonGroup>
+          <Skeleton variant="text" lines={6} />
+        </SkeletonGroup>
+      }
+    >
+      <WalkPanel
+        request={{
+          venueId,
+          date: result.serviceDate,
+          time: walk.time,
+          partySize: result.partySize,
+          channel: walk.channel,
+        }}
+        isManager={isManager}
+        onChannelChange={(channel) => walk.change({ channel })}
+      />
+    </Suspense>
+  );
+  const toggle = (row: TracedTime) => {
+    const key = rowKey(row);
+    setPressed(key);
+    walk.change({ time: key === openRow ? undefined : walkTimeOf(row.minute) });
+  };
   return (
     <Stack gap="md" aria-busy={stale}>
       {past && (
@@ -208,6 +278,17 @@ function TraceResult(props: {
           </SkeletonGroup>
         )}
       </section>
+      {panel && openRow === undefined && (
+        // A shared link can name a time this day does not offer; its gates still say why.
+        <section aria-labelledby="explain-walk">
+          <Heading level={2} size={5} id="explain-walk">
+            {t("availabilityExplain.walkLabel", {
+              time: minuteText(walkMinuteOf(walk.time), t, format),
+            })}
+          </Heading>
+          {panel}
+        </section>
+      )}
       <section aria-labelledby="explain-times">
         <Heading level={2} size={5} id="explain-times">
           {t("availabilityExplain.timesHeading")}
@@ -229,12 +310,12 @@ function TraceResult(props: {
                 <ul className={styles.times}>
                   {group.times.map((time) => (
                     <TimeRow
-                      key={`${time.serviceId}-${time.minute}`}
+                      key={rowKey(time)}
                       time={time}
                       date={result.serviceDate}
                       isManager={isManager}
-                      partySize={result.partySize}
-                      channel={result.channel}
+                      onWalk={() => toggle(time)}
+                      panel={rowKey(time) === openRow ? panel : null}
                     />
                   ))}
                 </ul>
@@ -251,10 +332,12 @@ function TimeRow(props: {
   readonly time: TracedTime;
   readonly date: string;
   readonly isManager: boolean;
-  readonly partySize: number;
-  readonly channel: WalkChannel;
+  readonly onWalk: () => void;
+  /** The walk of this time, when it is the one open. */
+  readonly panel: ReactNode;
 }) {
-  const { time, date, isManager, partySize, channel } = props;
+  const { time, date, isManager, onWalk, panel } = props;
+  const panelId = useId();
   const { t } = useTranslation();
   const format = useVenueFormat();
   const label = minuteText(time.minute, t, format);
@@ -263,34 +346,44 @@ function TimeRow(props: {
   const linked = destination !== null && (isManager || !isManagerOnly(destination));
   const linkText = destination ? t(`availabilityExplain.link.${destination}`) : "";
   return (
-    <li className={styles.time} data-outcome={time.outcome} data-testid="explain-time">
-      <Text as="span" variant="label" color="primary">
-        {label}
-      </Text>
-      <Badge variant={time.outcome === "bookable" ? "success" : "warning"}>
-        {t(`availabilityExplain.outcome.${time.outcome}`)}
-      </Badge>
-      {reason && (
-        <Text as="span" variant="body" color="secondary" className={styles.reason}>
-          {reasonText(reason, time, t, format)}
+    <li data-outcome={time.outcome} data-testid="explain-time">
+      <div className={styles.time}>
+        <Text as="span" variant="label" color="primary">
+          {label}
         </Text>
-      )}
-      {linked && destination && (
-        <Link
-          to={destinationPath(destination, time, date)}
-          className={styles.link}
-          aria-label={t("availabilityExplain.link.label", { link: linkText, time: label })}
+        <Badge variant={time.outcome === "bookable" ? "success" : "warning"}>
+          {t(`availabilityExplain.outcome.${time.outcome}`)}
+        </Badge>
+        {reason && (
+          <Text as="span" variant="body" color="secondary" className={styles.reason}>
+            {reasonText(reason, time, t, format)}
+          </Text>
+        )}
+        {linked && destination && (
+          <Link
+            to={destinationPath(destination, time, date)}
+            className={styles.link}
+            aria-label={t("availabilityExplain.link.label", { link: linkText, time: label })}
+          >
+            {linkText}
+          </Link>
+        )}
+        <Button
+          variant="secondary"
+          size="sm"
+          aria-expanded={Boolean(panel)}
+          aria-controls={panel ? panelId : undefined}
+          aria-label={t("availabilityExplain.walkLabel", { time: label })}
+          onClick={onWalk}
         >
-          {linkText}
-        </Link>
+          {t("availabilityExplain.walk")}
+        </Button>
+      </div>
+      {panel && (
+        <div id={panelId} className={styles.walk}>
+          {panel}
+        </div>
       )}
-      <Link
-        to={walkPathForTime({ date, minute: time.minute, partySize, channel })}
-        className={styles.link}
-        aria-label={t("availabilityExplain.walkLabel", { time: label })}
-      >
-        {t("availabilityExplain.walk")}
-      </Link>
     </li>
   );
 }

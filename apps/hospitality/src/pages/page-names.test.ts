@@ -50,10 +50,6 @@ const PAGES: Readonly<Record<string, Names>> = {
     "availabilityHub.routes.explain",
     "availabilityExplain.title"
   ),
-  "explain/walk": {
-    crumb: "availabilityHub.routes.explainWalk",
-    title: "availabilityWalk.title",
-  },
 };
 
 /** Routes that only redirect, so they show no page. */
@@ -66,6 +62,7 @@ const REDIRECTS = new Set([
   "special-dates",
   "closures",
   "history",
+  "explain/walk",
   "map",
   "profile",
   "terminology",
@@ -101,7 +98,6 @@ const PAGE_FILES: Readonly<Record<string, string>> = {
   blocks: "AvailabilityBlocksPage",
   "floor-plans": "FloorPlansPage",
   explain: "AvailabilityExplainPage",
-  "explain/walk": "AvailabilityWalkPage",
 };
 
 const RECORD_PAGES: Readonly<Record<string, string>> = {

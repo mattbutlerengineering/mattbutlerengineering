@@ -30,6 +30,20 @@
   padding-block: var(--rialto-space-xs);
 }
 
+/* The walk of one row, set in from the rows it opened between. */
+.walk {
+  padding: var(--rialto-space-md);
+  margin-block-end: var(--rialto-space-sm);
+  border-inline-start: 2px solid var(--rialto-border);
+}
+
+@media (pointer: coarse), (max-width: 1024px) {
+  .time > button {
+    min-block-size: 44px;
+    min-inline-size: 44px;
+  }
+}
+
 .reason {
   flex: 1 1 16rem;
   min-inline-size: 0;
