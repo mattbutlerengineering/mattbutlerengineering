@@ -44,8 +44,9 @@ export async function runLapsedGuestScan(
         "marketing"
       ),
       avgFrequencyDays,
-      daysSinceLastVisit,
-      daysOverdue: daysSinceLastVisit - avgFrequencyDays * 2,
+      // Whole days: chat and the API show these counts as they are.
+      daysSinceLastVisit: Math.round(daysSinceLastVisit),
+      daysOverdue: Math.round(daysSinceLastVisit - avgFrequencyDays * 2),
     });
   }
 
