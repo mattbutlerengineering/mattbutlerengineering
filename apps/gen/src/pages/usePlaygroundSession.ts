@@ -200,6 +200,8 @@ export function usePlaygroundSession(options?: UsePlaygroundSessionOptions): Pla
   const [validationError, setValidationError] = useState<Error | null>(null);
   const nodeRefineRef = useRef<NodeRefine | null>(null);
   const savePendingRef = useRef(false);
+  // Bumped whenever the user moves on, so a late save leaves the new view alone.
+  const viewRef = useRef(0);
   const diffHistory = useSpecDiffHistory();
   const { push: pushDiff, clear: clearDiffs } = diffHistory;
   const [lastChange, setLastChange] = useState<SpecDiff | null>(null);
@@ -291,6 +293,7 @@ export function usePlaygroundSession(options?: UsePlaygroundSessionOptions): Pla
       options?.onGenerationComplete?.();
       // Undo/redo wait for the save: its late .then would otherwise overwrite them.
       savePendingRef.current = true;
+      const view = viewRef.current;
       void saveSpec({
         prompt: promptRef.current,
         kind: kindRef.current,
@@ -299,6 +302,7 @@ export function usePlaygroundSession(options?: UsePlaygroundSessionOptions): Pla
         refinement,
       })
         .then((stored) => {
+          if (view !== viewRef.current) return;
           setActiveId((current) => (heldIdRef.current ? current : stored.id));
           setPinnedSpec(null);
         })
@@ -372,6 +376,7 @@ export function usePlaygroundSession(options?: UsePlaygroundSessionOptions): Pla
 
   const clearNodeRefine = useCallback(() => {
     movedOnRef.current = true;
+    viewRef.current += 1;
     nodeRefineRef.current = null;
     setPinnedSpec(null);
     setRefineError(null);
@@ -450,6 +455,7 @@ export function usePlaygroundSession(options?: UsePlaygroundSessionOptions): Pla
       }
       heldIdRef.current = null;
       setHeldId(null);
+      viewRef.current += 1;
       const ancestors = ancestorChain(base, key);
       const basePrompt = createSubtreeRefinementPrompt(subtree, ancestors, instruction);
       const promptToSend = recoveryError
