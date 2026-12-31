@@ -37,7 +37,9 @@ function createRecordingContext() {
     moveTo: vi.fn(),
     arc: vi.fn(),
     fill: vi.fn(),
-    createLinearGradient: vi.fn(() => ({ addColorStop: vi.fn() })),
+    createLinearGradient: vi.fn(() => ({
+      addColorStop: vi.fn() as (offset: number, color: string) => void,
+    })),
   };
 
   return { ctx, fillStyles, alphas };
@@ -207,6 +209,18 @@ describe("DustMotes", () => {
       expect(harness.ctx.fill.mock.calls.length).toBeGreaterThan(0);
       expect(harness.ctx.fill.mock.calls.length).toBeLessThanOrEqual(4);
       expect(harness.ctx.arc).toHaveBeenCalledTimes(moteCount(CANVAS_WIDTH, CANVAS_HEIGHT));
+    });
+
+    // A theme that leaves the tokens empty: addColorStop throws on "" (MATTBUTLERENGINEERING-N).
+    it("draws frames without throwing when the colour tokens are empty", () => {
+      harness.ctx.createLinearGradient.mockReturnValue({
+        addColorStop: vi.fn((_offset: number, color: string) => {
+          if (!color) throw new SyntaxError("The value provided could not be parsed as a color.");
+        }),
+      });
+      render(<DustMotes />);
+      expect(step).not.toThrow();
+      expect(harness.ctx.arc).toHaveBeenCalled();
     });
 
     it("paints the shaft glow with a gradient built once, not every frame", () => {
