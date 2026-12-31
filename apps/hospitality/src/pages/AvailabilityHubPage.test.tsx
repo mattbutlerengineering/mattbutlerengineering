@@ -185,9 +185,9 @@ describe("AvailabilityHubPage", () => {
     expect(hrefOf(within(row(2)).getByRole("link", { name: "Add Seasonal hours" }))).toBe(
       "/availability/seasonal/new"
     );
-    expect(
-      hrefOf(within(row(3)).getByRole("link", { name: "Edit Date exceptions" }))
-    ).toBe("/availability/special-dates");
+    expect(hrefOf(within(row(3)).getByRole("link", { name: "Edit Date exceptions" }))).toBe(
+      "/availability/special-dates"
+    );
     expect(hrefOf(within(row(4)).getByRole("link", { name: "View Blocks" }))).toBe(
       "/availability/closures"
     );
@@ -327,9 +327,7 @@ describe("AvailabilityHubPage", () => {
   it("shows a Host no edit control: View on rows 3 and 4, and services as plain text", () => {
     renderHub(scopeOf({ isManager: false }));
     expect(screen.queryByRole("link", { name: /^(Edit|Add)/ })).not.toBeInTheDocument();
-    expect(
-      within(row(3)).getByRole("link", { name: "View Date exceptions" })
-    ).toBeVisible();
+    expect(within(row(3)).getByRole("link", { name: "View Date exceptions" })).toBeVisible();
     expect(within(row(4)).getByRole("link", { name: "View Blocks" })).toBeVisible();
     for (const n of [1, 2, 5]) expect(within(row(n)).queryByRole("link")).not.toBeInTheDocument();
     expect(within(row(1)).getByText(/^Dinner 5:00 PM–10:00 PM/)).toBeVisible();

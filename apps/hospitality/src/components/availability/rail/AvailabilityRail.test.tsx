@@ -49,7 +49,7 @@ describe("AvailabilityRail", () => {
   it("is one labelled navigation landmark whose nodes are links to their addresses", () => {
     renderRail();
     const nav = screen.getByRole("navigation", { name: "Availability sections" });
-    expect(within(nav).getByRole("link", { name: "Availability", exact: true })).toHaveAttribute(
+    expect(within(nav).getByRole("link", { name: "Availability" })).toHaveAttribute(
       "href",
       "/availability"
     );
