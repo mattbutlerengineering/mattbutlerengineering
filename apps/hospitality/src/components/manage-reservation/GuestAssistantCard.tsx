@@ -689,11 +689,10 @@ export function GuestAssistantCard({
                   type="submit"
                   variant="primary"
                   className={styles.touchTarget}
-                  disabled={isMinting}
+                  isLoading={isMinting}
+                  loadingText={t("manageReservation.assistant.form.creating")}
                 >
-                  {isMinting
-                    ? t("manageReservation.assistant.form.creating")
-                    : t("manageReservation.assistant.form.submit")}
+                  {t("manageReservation.assistant.form.submit")}
                 </Button>
               </div>
             </form>

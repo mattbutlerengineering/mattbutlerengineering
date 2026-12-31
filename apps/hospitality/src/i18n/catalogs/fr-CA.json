@@ -6412,7 +6412,8 @@
       "markAvailable": "Marquer disponible",
       "close": "Fermer",
       "updateFailedTitle": "Impossible de mettre à jour le statut de la table",
-      "statusUpdated": "{{table}} marquée comme {{status}}."
+      "statusUpdated": "{{table}} marquée comme {{status}}.",
+      "onlyMarkedReady": "{{table}} est marquée prête, mais n’a pas pu être marquée disponible. {{detail}}"
     },
     "tableList": {
       "toggle": "Tables en liste",

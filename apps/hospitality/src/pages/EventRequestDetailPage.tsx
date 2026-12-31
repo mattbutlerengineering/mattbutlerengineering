@@ -468,11 +468,10 @@ function EventRequestDetailContent({
               <Button
                 variant="primary"
                 onClick={() => void handleConfirmDecline()}
-                disabled={declineMutation.isPending}
+                isLoading={declineMutation.isPending}
+                loadingText={t("events.detail.declining")}
               >
-                {declineMutation.isPending
-                  ? t("events.detail.declining")
-                  : t("events.detail.declineConfirm")}
+                {t("events.detail.declineConfirm")}
               </Button>
             </Stack>
           }

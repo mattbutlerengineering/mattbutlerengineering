@@ -299,8 +299,14 @@ export function GroupCommandCenterPage() {
           {t("groupCommandCenter.updatedAt", { time: formattedUpdatedAt })}
         </Text>
       )}
-      <Button variant="secondary" size="sm" onClick={handleRetry} disabled={isFetching}>
-        {isFetching ? t("groupCommandCenter.refreshing") : t("groupCommandCenter.refresh")}
+      <Button
+        variant="secondary"
+        size="sm"
+        onClick={handleRetry}
+        isLoading={isFetching}
+        loadingText={t("groupCommandCenter.refreshing")}
+      >
+        {t("groupCommandCenter.refresh")}
       </Button>
     </div>
   ) : undefined;

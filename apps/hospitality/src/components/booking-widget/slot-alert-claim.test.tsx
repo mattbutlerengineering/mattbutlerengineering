@@ -1,3 +1,4 @@
+import type * as RialtoModule from "@mattbutlerengineering/rialto";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { act, fireEvent, render, renderHook, screen, waitFor } from "@testing-library/react";
 import { ApiClientError } from "@mbe/api-client";
@@ -25,7 +26,7 @@ vi.mock("@stripe/stripe-js/pure", () => ({
   loadStripe: vi.fn().mockResolvedValue(null),
 }));
 
-vi.mock("@mattbutlerengineering/rialto", () => ({
+vi.mock("@mattbutlerengineering/rialto", async () => ({
   PaperTicket: ({ children }: { children?: React.ReactNode }) => <div>{children}</div>,
   PaperStamp: ({ children }: { children?: React.ReactNode }) => <div>{children}</div>,
   Stack: ({ children }: { children?: React.ReactNode }) => <div>{children}</div>,
@@ -65,12 +66,7 @@ vi.mock("@mattbutlerengineering/rialto", () => ({
       </select>
     </div>
   ),
-  Button: ({
-    children,
-    ...props
-  }: React.ButtonHTMLAttributes<HTMLButtonElement> & { variant?: string; size?: string }) => (
-    <button {...props}>{children}</button>
-  ),
+  Button: (await vi.importActual<typeof RialtoModule>("@mattbutlerengineering/rialto")).Button,
   Input: ({
     label,
     error: _error,

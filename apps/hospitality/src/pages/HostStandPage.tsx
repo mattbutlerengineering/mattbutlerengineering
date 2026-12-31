@@ -216,7 +216,7 @@ export function HostStandPage() {
   const offerClearUndo = useClearUndo();
   const [selectedTableId, setSelectedTableId] = useState<string | null>(null);
   const [tableStatusError, setTableStatusError] = useState<string | null>(null);
-  const [updatingTableStatus, setUpdatingTableStatus] = useState(false);
+  const [updatingTableStatus, setUpdatingTableStatus] = useState<TableStatus | null>(null);
   const selectedTable = useMemo(
     () =>
       selectedTableId
@@ -301,11 +301,13 @@ export function HostStandPage() {
   const handleTableStatusChange = useCallback(
     async (targetTable: Table, targetStatus: TableStatus) => {
       if (updatingTableStatus) return;
-      setUpdatingTableStatus(true);
+      setUpdatingTableStatus(targetStatus);
       setTableStatusError(null);
+      let markedReady = false;
       try {
         if (targetTable.status === "DIRTY" && targetStatus === "AVAILABLE") {
           await updateTableStatus.mutateAsync({ tableId: targetTable.id, status: "READY" });
+          markedReady = true;
           await updateTableStatus.mutateAsync({ tableId: targetTable.id, status: "AVAILABLE" });
         } else {
           const { undo } = await updateTableStatus.mutateAsync({
@@ -324,9 +326,14 @@ export function HostStandPage() {
           })
         );
       } catch (err) {
-        setTableStatusError(describeApiError(err).detail);
+        const { detail } = describeApiError(err);
+        setTableStatusError(
+          markedReady
+            ? t("hostStand.tableDrawer.onlyMarkedReady", { table: tableLabel(targetTable), detail })
+            : detail
+        );
       } finally {
-        setUpdatingTableStatus(false);
+        setUpdatingTableStatus(null);
       }
     },
     [updatingTableStatus, updateTableStatus, offerClearUndo, tell, t]
@@ -837,7 +844,7 @@ export function HostStandPage() {
             selectedTable.sectionId ? sectionNameById.get(selectedTable.sectionId) : null
           }
           reservation={selectedTableReservation}
-          isUpdating={updatingTableStatus}
+          updatingTo={updatingTableStatus}
           error={tableStatusError}
           formatTime={fmt.formatTime}
           onStatusChange={handleTableStatusChange}
