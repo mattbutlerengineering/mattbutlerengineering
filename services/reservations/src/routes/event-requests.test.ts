@@ -99,6 +99,7 @@ describe("Owner event request routes", () => {
   });
 
   afterEach(() => {
+    vi.useRealTimers();
     vi.resetAllMocks();
   });
 
@@ -235,7 +236,7 @@ describe("Owner event request routes", () => {
         guestName: "Ada",
         guestEmail: "ada@example.com",
         partySize: 24,
-        requestedDate: "2027-03-14",
+        requestedDate: "2099-03-14",
         startTime: "18:00",
         endTime: "22:00",
       },
@@ -265,7 +266,6 @@ describe("Owner event request routes", () => {
 
     svc.createByStaff.mockResolvedValueOnce(summary);
     expect((await post("2026-12-31")).statusCode).toBe(201);
-    vi.useRealTimers();
   });
 
   it("returns pipeline revenue summary", async () => {

@@ -140,7 +140,7 @@ describe("EventsPage", () => {
     fireEvent.change(screen.getByLabelText(/^Email/i), { target: { value: "grace@example.com" } });
     fireEvent.change(screen.getByLabelText(/^Party size/i), { target: { value: "30" } });
     fireEvent.change(screen.getByLabelText(/^Requested date/i), {
-      target: { value: "2027-06-20" },
+      target: { value: "2099-06-20" },
     });
     fireEvent.change(screen.getByLabelText(/Start time/i), { target: { value: "18:00" } });
     fireEvent.change(screen.getByLabelText(/End time/i), { target: { value: "22:00" } });
@@ -154,7 +154,7 @@ describe("EventsPage", () => {
           guestName: "Grace Hopper",
           guestEmail: "grace@example.com",
           partySize: 30,
-          requestedDate: "2027-06-20",
+          requestedDate: "2099-06-20",
           startTime: "18:00",
           endTime: "22:00",
         }),
@@ -187,7 +187,7 @@ describe("EventsPage", () => {
     fireEvent.change(screen.getByLabelText(/^Email/i), { target: { value: "grace@" } });
     fireEvent.change(screen.getByLabelText(/^Party size/i), { target: { value: "30" } });
     fireEvent.change(screen.getByLabelText(/^Requested date/i), {
-      target: { value: "2027-06-20" },
+      target: { value: "2099-06-20" },
     });
     fireEvent.change(screen.getByLabelText(/Start time/i), { target: { value: "18:00" } });
     fireEvent.change(screen.getByLabelText(/End time/i), { target: { value: "22:00" } });
@@ -210,7 +210,7 @@ describe("EventsPage", () => {
     fireEvent.change(screen.getByLabelText(/^Email/i), { target: { value: "grace@example.com" } });
     fireEvent.change(screen.getByLabelText(/^Party size/i), { target: { value: "30" } });
     fireEvent.change(screen.getByLabelText(/^Requested date/i), {
-      target: { value: "2027-06-20" },
+      target: { value: "2099-06-20" },
     });
     fireEvent.change(screen.getByLabelText(/Start time/i), { target: { value: "19:00" } });
     fireEvent.change(screen.getByLabelText(/End time/i), { target: { value: "00:00" } });
@@ -238,7 +238,7 @@ describe("EventsPage", () => {
     fireEvent.change(screen.getByLabelText(/^Email/i), { target: { value: "grace@example.com" } });
     fireEvent.change(screen.getByLabelText(/^Party size/i), { target: { value: "30" } });
     fireEvent.change(screen.getByLabelText(/^Requested date/i), {
-      target: { value: "2027-06-20" },
+      target: { value: "2099-06-20" },
     });
 
     const submitBtn = screen.getByRole("button", { name: "Add inquiry" });
