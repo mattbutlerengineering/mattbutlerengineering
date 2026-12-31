@@ -18,7 +18,7 @@
     color-mix(in srgb, var(--rialto-accent) 6%, transparent) 60%,
     transparent 100%
   );
-  animation: shimmer 1.8s ease-in-out infinite;
+  animation: shimmer calc(var(--rialto-duration-cinematic) * 1.5) ease-in-out infinite;
 }
 
 @keyframes shimmer {

@@ -28,11 +28,13 @@
     0 2px 6px color-mix(in srgb, var(--rialto-text-primary) 6%, transparent);
 }
 
-.secondary:hover {
-  box-shadow:
-    0 2px 4px color-mix(in srgb, var(--rialto-text-primary) 8%, transparent),
-    0 4px 12px color-mix(in srgb, var(--rialto-text-primary) 8%, transparent),
-    0 0 0 0.5px var(--rialto-accent-glow);
+@media (hover: hover) and (pointer: fine) {
+  .secondary:hover {
+    box-shadow:
+      0 2px 4px color-mix(in srgb, var(--rialto-text-primary) 8%, transparent),
+      0 4px 12px color-mix(in srgb, var(--rialto-text-primary) 8%, transparent),
+      0 0 0 0.5px var(--rialto-accent-glow);
+  }
 }
 
 /* ── Primary (gold accent fill) ──────────────── */
@@ -67,15 +69,17 @@
   transition: background-position var(--rialto-duration-scene) var(--rialto-ease-smooth);
 }
 
-.primary:hover::after {
-  background-position: -50% center;
-}
+@media (hover: hover) and (pointer: fine) {
+  .primary:hover::after {
+    background-position: -50% center;
+  }
 
-.primary:hover {
-  box-shadow:
-    0 2px 4px color-mix(in srgb, var(--rialto-text-primary) 12%, transparent),
-    0 4px 12px color-mix(in srgb, var(--rialto-accent) 25%, transparent),
-    0 0 20px color-mix(in srgb, var(--rialto-accent) 18%, transparent);
+  .primary:hover {
+    box-shadow:
+      0 2px 4px color-mix(in srgb, var(--rialto-text-primary) 12%, transparent),
+      0 4px 12px color-mix(in srgb, var(--rialto-accent) 25%, transparent),
+      0 0 20px color-mix(in srgb, var(--rialto-accent) 18%, transparent);
+  }
 }
 
 /* ── Ghost (transparent) ─────────────────────── */
@@ -85,10 +89,12 @@
   color: var(--rialto-text-secondary);
 }
 
-.ghost:hover {
-  background: var(--rialto-button-ghost-bg-hover);
-  color: var(--rialto-text-primary);
-  border-color: var(--rialto-border);
+@media (hover: hover) and (pointer: fine) {
+  .ghost:hover {
+    background: var(--rialto-button-ghost-bg-hover);
+    color: var(--rialto-text-primary);
+    border-color: var(--rialto-border);
+  }
 }
 
 /* ── Pressed state (all variants) ────────────── */
@@ -146,7 +152,7 @@
 }
 
 .spinner {
-  animation: spin 1s linear infinite;
+  animation: spin var(--rialto-duration-cinematic) linear infinite;
   margin-inline-end: var(--rialto-space-xs);
 }
 
@@ -201,13 +207,15 @@
 
 /* The plum tint is translucent: layer it over the opaque sheet so plum text
    never sits on a band (velvet) showing through. */
-.secondary:hover {
-  background:
-    linear-gradient(
-      var(--rialto-button-secondary-bg-hover),
-      var(--rialto-button-secondary-bg-hover)
-    ),
-    var(--rialto-button-secondary-bg);
+@media (hover: hover) and (pointer: fine) {
+  .secondary:hover {
+    background:
+      linear-gradient(
+        var(--rialto-button-secondary-bg-hover),
+        var(--rialto-button-secondary-bg-hover)
+      ),
+      var(--rialto-button-secondary-bg);
+  }
 }
 
 .secondary:active {

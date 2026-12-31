@@ -12,8 +12,8 @@
   --neon-pad-i: var(--rialto-space-md);
   --neon-caption: var(--rialto-text-sm);
   --neon-weight: var(--rialto-weight-light);
-  --neon-strike: 0.9s;
-  --neon-warm-cycle: 2.4s;
+  --neon-strike: calc(var(--rialto-duration-scene) * 1.5);
+  --neon-warm-cycle: calc(var(--rialto-duration-cinematic) * 2);
 
   display: inline-flex;
   flex-direction: column;

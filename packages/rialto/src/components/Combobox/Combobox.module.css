@@ -205,7 +205,7 @@
   border: 2px solid var(--rialto-border);
   border-top-color: var(--rialto-accent);
   border-radius: 50%;
-  animation: rialto-combobox-spin 0.7s linear infinite;
+  animation: rialto-combobox-spin var(--rialto-duration-scene) linear infinite;
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -12,7 +12,7 @@
   --handshake-pulse-h: 5px;
   --handshake-gap: var(--rialto-space-sm);
   --handshake-label: var(--rialto-text-xs);
-  --handshake-shuttle: 2.4s;
+  --handshake-shuttle: calc(var(--rialto-duration-cinematic) * 2);
 
   display: inline-flex;
   inline-size: 100%;

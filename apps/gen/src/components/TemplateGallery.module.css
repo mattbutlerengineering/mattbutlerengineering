@@ -262,7 +262,7 @@
 /* ── Staggered entrance animation ────── */
 
 .cardEnter {
-  animation: cardSlideIn 300ms var(--rialto-ease-smooth) both;
+  animation: cardSlideIn var(--rialto-duration-slow) var(--rialto-ease-smooth) both;
 }
 
 @keyframes cardSlideIn {

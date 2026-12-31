@@ -48,16 +48,15 @@
   transition: color var(--rialto-duration-fast) var(--rialto-ease-precision);
 }
 
-.sortable:hover {
-  color: var(--rialto-text-secondary);
-}
-
 .sortActive {
   color: var(--rialto-text-primary);
 }
 
-.sortActive:hover {
-  color: var(--rialto-text-secondary);
+@media (hover: hover) and (pointer: fine) {
+  .sortable:hover,
+  .sortActive:hover {
+    color: var(--rialto-text-secondary);
+  }
 }
 
 /* ── Sort button ─────────────────────────────── */
@@ -135,16 +134,20 @@
   transition: background var(--rialto-duration-fast) var(--rialto-ease-precision);
 }
 
-.tr:hover {
-  background: color-mix(in srgb, var(--rialto-accent) 6%, transparent);
+@media (hover: hover) and (pointer: fine) {
+  .tr:hover {
+    background: color-mix(in srgb, var(--rialto-accent) 6%, transparent);
+  }
 }
 
 .tr[aria-selected="true"] {
   background: color-mix(in srgb, var(--rialto-accent) 10%, transparent);
 }
 
-.tr[aria-selected="true"]:hover {
-  background: color-mix(in srgb, var(--rialto-accent) 14%, transparent);
+@media (hover: hover) and (pointer: fine) {
+  .tr[aria-selected="true"]:hover {
+    background: color-mix(in srgb, var(--rialto-accent) 14%, transparent);
+  }
 }
 
 /* ── Striped rows ────────────────────────────── */
@@ -152,8 +155,10 @@
   background: var(--rialto-surface-recessed);
 }
 
-.striped .tr:nth-child(even):hover {
-  background: color-mix(in srgb, var(--rialto-accent) 8%, transparent);
+@media (hover: hover) and (pointer: fine) {
+  .striped .tr:nth-child(even):hover {
+    background: color-mix(in srgb, var(--rialto-accent) 8%, transparent);
+  }
 }
 
 /* ── Density ─────────────────────────────────── */

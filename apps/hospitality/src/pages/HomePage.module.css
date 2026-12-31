@@ -152,7 +152,7 @@
   block-size: 6px;
   border-radius: var(--rialto-radius-round);
   background: var(--rialto-warning);
-  animation: pulse 1.5s ease-in-out infinite;
+  animation: pulse var(--rialto-duration-cinematic) var(--rialto-ease-smooth) infinite;
 }
 
 @keyframes pulse {
