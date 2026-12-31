@@ -2767,6 +2767,7 @@
     "firstNameRequired": "Entrez votre prénom.",
     "imIn": "Je viens",
     "cantMakeIt": "Je ne peux pas venir",
+    "bookOwn": "Réserver votre propre table",
     "replied": "Merci, {{name}}. Votre réponse figure sur la liste.",
     "full": "Il ne reste plus de places pour cette invitation.",
     "gone": "Cette invitation n'est plus disponible. Actualisez la page pour en savoir plus.",
@@ -4350,6 +4351,19 @@
       "pacingMinutes": "Plage (minutes)",
       "pacingMinutesDefault": "Intervalle de service",
       "pacingMinutesHint": "Laissez vide pour utiliser votre intervalle de service."
+    },
+    "contactRules": {
+      "title": "Coordonnées des clients",
+      "description": "Ce que les clients doivent fournir pour réserver en ligne, et comment ils vous joignent.",
+      "requireEmail": "Exiger une adresse courriel",
+      "requirePhone": "Exiger un numéro de téléphone",
+      "either": "Les clients fournissent l’un ou l’autre.",
+      "phone": "Votre numéro de téléphone",
+      "phoneHint": "Les clients le voient quand leur groupe est trop grand pour réserver en ligne, et avec leur réservation.",
+      "phoneTooLong": "Utilisez au plus 40 caractères.",
+      "save": "Enregistrer les coordonnées",
+      "saved": "Coordonnées enregistrées",
+      "saveError": "Impossible d’enregistrer les coordonnées"
     },
     "depositPolicy": {
       "title": "Dépôts et protection contre les absences",
@@ -6989,6 +7003,8 @@
       "availability": "Disponibilité"
     },
     "filters": {
+      "toggle": "Filtres",
+      "toggleSet": "Filtres · {{set}}",
       "venueLabel": "Établissement",
       "allVenues": "Tous les établissements du groupe",
       "actorLabel": "Auteur",

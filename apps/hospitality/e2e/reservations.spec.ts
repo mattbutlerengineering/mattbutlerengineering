@@ -204,7 +204,10 @@ test.describe("Reservations on a phone (375px)", () => {
       fullPage: true,
     });
 
-    await view.click();
+    // Tapping the card's corner, far from the button, opens it too (#15393). Held as long as a
+    // finger press, so the button's press animation runs before the release.
+    const card = await alice.boundingBox();
+    await mockedPage.mouse.click(card!.x + 12, card!.y + 12, { delay: 200 });
     await expect(mockedPage).toHaveURL(/\/hospitality\/timeline\?(?:[^#]*&)?selected=/);
   });
 });

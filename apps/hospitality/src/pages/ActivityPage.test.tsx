@@ -468,6 +468,23 @@ describe("ActivityPage", () => {
     expect(mockRefetch).toHaveBeenCalledTimes(1);
   });
 
+  it("puts the filters behind one phone button that says how many are set (#15393)", () => {
+    const { unmount } = renderPage();
+    const toggle = screen.getByRole("button", { name: "Filters" });
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+    fireEvent.click(toggle);
+    expect(toggle).toHaveAttribute("aria-expanded", "true");
+    const panel = document.getElementById(toggle.getAttribute("aria-controls")!)!;
+    expect(within(panel).getByRole("group", { name: "Time range" })).toBeInTheDocument();
+    expect(within(panel).getByRole("searchbox", { name: "Search" })).toBeInTheDocument();
+    unmount();
+
+    // One venue has no venue filter to open or clear, so a venue in the link is not counted.
+    mockVenueContext = { ...mockVenueContext, venues: [VENUE_ALPHA], isMultiVenue: false };
+    renderPage(`/activity?preset=7d&category=table&actor=staff&q=T4&venue=${VENUE_ALPHA.id}`);
+    expect(screen.getByRole("button", { name: "Filters · 4" })).toBeInTheDocument();
+  });
+
   it("passes axe accessibility checks", async () => {
     const { container } = renderPage();
     const results = await axe(container);

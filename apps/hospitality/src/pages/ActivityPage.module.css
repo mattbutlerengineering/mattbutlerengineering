@@ -20,6 +20,21 @@
   margin-block-end: var(--rialto-space-xl);
 }
 
+.filterToggle {
+  display: none;
+}
+
+@media (max-width: 639px) {
+  .filterToggle {
+    display: block;
+    margin-block-end: var(--rialto-space-md);
+  }
+
+  .controlsClosed {
+    display: none;
+  }
+}
+
 .presetRow {
   display: flex;
   flex-wrap: wrap;

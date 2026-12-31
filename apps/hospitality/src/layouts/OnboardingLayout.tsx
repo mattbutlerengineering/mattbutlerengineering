@@ -1,6 +1,6 @@
 import { Outlet } from "react-router";
 import { useTranslation } from "react-i18next";
-import { Heading, Text, Stack } from "@mattbutlerengineering/rialto";
+import { Heading, Text } from "@mattbutlerengineering/rialto";
 import { VenueProvider } from "../contexts/VenueContext.js";
 import {
   OnboardingWizardProvider,
@@ -21,14 +21,14 @@ function OnboardingBrandPanel() {
   const launchInFlight = launch.inFlightStage !== null;
   return (
     <aside className={styles.brand}>
-      <Stack gap="md">
+      <div className={styles.identity}>
         <Heading level={1} color="primary">
           {PRODUCT_NAME}
         </Heading>
         <Text variant="body" color="secondary">
           {t("auth.login.taglineDefault")}
         </Text>
-      </Stack>
+      </div>
       <div className={styles.stepContext}>
         <VerticalStepRail
           currentStep={step}

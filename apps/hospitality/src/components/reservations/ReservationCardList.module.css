@@ -13,8 +13,16 @@
   min-width: 0;
 }
 
+.top {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--rialto-space-sm);
+}
+
 .heading {
   display: flex;
+  flex: 1;
+  min-width: 0;
   flex-wrap: wrap;
   column-gap: var(--rialto-space-sm);
   margin: 0;
@@ -56,8 +64,18 @@
   overflow-wrap: anywhere;
 }
 
-/* WCAG 2.5.8: a full-width action, never under 44px tall, on every pointer type. */
-.view {
-  inline-size: 100%;
+/* One named button per booking whose tap area is the whole card. It stays unpositioned and
+   unclipped, so its ::after fills the Card, the nearest positioned box. Button's inline press
+   transform would make the button that box mid-press and lose the tap, hence !important. */
+.top .view {
+  position: static;
+  transform: none !important;
+  overflow: visible;
   min-block-size: 44px;
+}
+
+.top .view::after {
+  content: "";
+  position: absolute;
+  inset: 0;
 }

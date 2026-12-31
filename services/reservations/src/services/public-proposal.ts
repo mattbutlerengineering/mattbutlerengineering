@@ -18,6 +18,7 @@ export interface PublicProposalView {
     slug: string;
     currencyCode: string;
     address?: VenueAddress;
+    phone?: string;
     theme?: VenueTheme;
   };
   /** The requested event date, YYYY-MM-DD. */
@@ -130,6 +131,9 @@ export async function getProposalPublicView(
     const timePair = resolveEventTimePair(row, row.request);
     const theme = toPublicVenueTheme((row.venue.settings as { theme?: unknown } | null)?.theme);
     const { address } = nightOfVenueFields(row.venue.settings);
+    // Settings are stored loosely, and one bad value must not fail the client's whole page.
+    const storedPhone = (row.venue.settings as { phone?: unknown } | null)?.phone;
+    const phone = typeof storedPhone === "string" ? storedPhone.trim() : "";
 
     return {
       kind: "ok",
@@ -139,6 +143,7 @@ export async function getProposalPublicView(
           slug: row.venue.slug,
           currencyCode: row.venue.currencyCode,
           ...(address ? { address } : {}),
+          ...(phone ? { phone } : {}),
           ...(theme ? { theme } : {}),
         },
         date: row.request.requestedDate.toISOString().slice(0, 10),

@@ -408,14 +408,12 @@ export function VenueOnboardingPage() {
                 />
               )}
 
-              <Stack direction="row" gap="md" justify="between">
-                <Button
-                  variant="secondary"
-                  onClick={actions.back}
-                  disabled={step === 1 || launchInFlight}
-                >
-                  {t("onboarding.actions.back")}
-                </Button>
+              <Stack direction="row" gap="md" justify={step === 1 ? "end" : "between"}>
+                {step > 1 && (
+                  <Button variant="secondary" onClick={actions.back} disabled={launchInFlight}>
+                    {t("onboarding.actions.back")}
+                  </Button>
+                )}
 
                 {step < TOTAL_STEPS && (
                   <Button variant="primary" onClick={actions.next}>

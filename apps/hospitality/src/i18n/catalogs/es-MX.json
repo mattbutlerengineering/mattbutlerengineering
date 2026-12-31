@@ -2767,6 +2767,7 @@
     "firstNameRequired": "Escribe tu nombre.",
     "imIn": "Me apunto",
     "cantMakeIt": "No puedo ir",
+    "bookOwn": "Reserva tu propia mesa",
     "replied": "Gracias, {{name}}. Tu respuesta ya está en la lista.",
     "full": "Esta invitación ya no tiene lugares disponibles.",
     "gone": "Esta invitación ya no está disponible. Actualiza la página para ver los detalles.",
@@ -4350,6 +4351,19 @@
       "pacingMinutes": "Ventana (minutos)",
       "pacingMinutesDefault": "Intervalo de asientos",
       "pacingMinutesHint": "Déjalo vacío para usar tu intervalo de asientos."
+    },
+    "contactRules": {
+      "title": "Datos de contacto de los clientes",
+      "description": "Qué deben dar los clientes para reservar en línea y cómo te contactan.",
+      "requireEmail": "Pedir un correo electrónico",
+      "requirePhone": "Pedir un número de teléfono",
+      "either": "Los clientes dan cualquiera de los dos.",
+      "phone": "Tu número de teléfono",
+      "phoneHint": "Los clientes lo ven cuando su grupo es demasiado grande para reservar en línea y junto a su reserva.",
+      "phoneTooLong": "Usa 40 caracteres como máximo.",
+      "save": "Guardar datos de contacto",
+      "saved": "Datos de contacto guardados",
+      "saveError": "No se pudieron guardar los datos de contacto"
     },
     "depositPolicy": {
       "title": "Depósitos y protección contra ausencias",
@@ -6989,6 +7003,8 @@
       "availability": "Disponibilidad"
     },
     "filters": {
+      "toggle": "Filtros",
+      "toggleSet": "Filtros · {{set}}",
       "venueLabel": "Local",
       "allVenues": "Todos los locales del grupo",
       "actorLabel": "Responsable",

@@ -72,3 +72,19 @@
 .actions > * {
   flex: 1 1 auto;
 }
+
+/* What an invited friend can do besides reply: quiet links under the cards. */
+.next {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  column-gap: var(--rialto-space-lg);
+}
+
+.nextLink {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: 44px;
+  color: var(--rialto-text-primary);
+  text-decoration: underline;
+}

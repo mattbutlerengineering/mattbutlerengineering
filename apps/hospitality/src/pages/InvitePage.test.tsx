@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { act, cleanup, render, screen, waitFor, fireEvent } from "@testing-library/react";
 import { QueryClient, QueryClientProvider, focusManager } from "@tanstack/react-query";
@@ -20,12 +21,17 @@ vi.mock("../utils/ics.js", async (importOriginal) => {
 const mockParams: { token?: string } = {};
 const mockSearchParams = new URLSearchParams();
 vi.mock("react-router", () => ({
+  Link: ({ to, children }: { to: string; children: ReactNode }) => <a href={to}>{children}</a>,
   useParams: () => mockParams,
   useSearchParams: () => [mockSearchParams, vi.fn()],
 }));
 
 const mockFetch = vi.fn();
-vi.stubGlobal("fetch", mockFetch);
+/** The venue's published menus, read on their own so they never shift the invite's call order. */
+const mockMenusFetch = vi.fn();
+const routedFetch = (url: string, ...rest: unknown[]) =>
+  url.includes("/menus") ? mockMenusFetch(url) : mockFetch(url, ...rest);
+vi.stubGlobal("fetch", routedFetch);
 
 function json(status: number, body: unknown) {
   return new Response(JSON.stringify(body), {
@@ -78,6 +84,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   localStorage.clear();
   mockFetch.mockReset();
+  mockMenusFetch.mockReset().mockImplementation(async () => json(200, { data: [] }));
   mockParams.token = "venue_1.secret";
   for (const k of [...mockSearchParams.keys()]) mockSearchParams.delete(k);
   mockReducedMotion(false);
@@ -86,7 +93,7 @@ beforeEach(() => {
 afterEach(() => {
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
-  vi.stubGlobal("fetch", mockFetch);
+  vi.stubGlobal("fetch", routedFetch);
 });
 
 describe("InvitePage", () => {
@@ -103,6 +110,34 @@ describe("InvitePage", () => {
     expect(screen.getByText(/7:00\s?PM/)).toBeDefined();
     expect(screen.getByText(/4 guests/)).toBeDefined();
     expect(document.title).toContain("The Oak Table");
+  });
+
+  it("offers the menu and a table of their own below the reply (#15400)", async () => {
+    mockFetch.mockResolvedValueOnce(json(200, { data: invite }));
+    mockMenusFetch.mockResolvedValueOnce(
+      json(200, {
+        data: [{ id: "m1", name: "Dinner", slug: "dinner", description: null, displayOrder: 0 }],
+      })
+    );
+    renderPage();
+
+    const menu = await screen.findByRole("link", { name: "View menu" });
+    expect(menu).toHaveAttribute("href", "/menu/the-oak-table");
+    const book = screen.getByRole("link", { name: "Book your own table" });
+    expect(book).toHaveAttribute("href", "/book/the-oak-table");
+    const reply = screen.getByRole("button", { name: "I'm in" });
+    expect(reply.compareDocumentPosition(menu)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+  });
+
+  it("leaves out only the menu link when the venue has no menu or it can't be read", async () => {
+    mockFetch.mockResolvedValueOnce(json(200, { data: invite }));
+    mockMenusFetch.mockImplementation(async () => json(500, {}));
+    renderPage();
+
+    expect(await screen.findByRole("link", { name: "Book your own table" })).toBeVisible();
+    await waitFor(() => expect(mockMenusFetch).toHaveBeenCalled());
+    expect(screen.queryByRole("link", { name: "View menu" })).toBeNull();
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 
   it("lists RSVPs with first names only", async () => {

@@ -2712,6 +2712,7 @@
     "firstNameRequired": "Enter your first name.",
     "imIn": "I'm in",
     "cantMakeIt": "Can't make it",
+    "bookOwn": "Book your own table",
     "replied": "Thanks, {{name}}. Your reply is on the list.",
     "full": "This invitation has no spots left.",
     "gone": "This invitation is no longer available. Refresh the page for details.",
@@ -4265,6 +4266,19 @@
       "pacingMinutes": "Window (minutes)",
       "pacingMinutesDefault": "Seating interval",
       "pacingMinutesHint": "Leave empty to use your seating interval."
+    },
+    "contactRules": {
+      "title": "Guest contact details",
+      "description": "What guests must give to book online, and how they reach you.",
+      "requireEmail": "Require an email address",
+      "requirePhone": "Require a phone number",
+      "either": "Guests give either one.",
+      "phone": "Your phone number",
+      "phoneHint": "Guests see it when their party is too large to book online, and with their booking.",
+      "phoneTooLong": "Use at most 40 characters.",
+      "save": "Save contact details",
+      "saved": "Contact details saved",
+      "saveError": "Couldn't save contact details"
     },
     "depositPolicy": {
       "title": "Deposits & No-Show Protection",
@@ -6864,6 +6878,8 @@
       "availability": "Availability"
     },
     "filters": {
+      "toggle": "Filters",
+      "toggleSet": "Filters · {{set}}",
       "venueLabel": "Venue",
       "allVenues": "All venues in group",
       "actorLabel": "Actor",
