@@ -11,6 +11,9 @@ const LIST_GAP = 4;
 /** Matches `max-height` of the listbox `.dropdown` rules. */
 const LISTBOX_MAX_HEIGHT = 240;
 
+/** The trigger counts as at rest after this many frames in one place. */
+const SETTLED_FRAMES = 10;
+
 type Place = (anchor: DOMRect, panel: HTMLElement) => Partial<FloatingStyle>;
 
 /**
@@ -18,6 +21,8 @@ type Place = (anchor: DOMRect, panel: HTMLElement) => Partial<FloatingStyle>;
  * `active`, by imperative style writes (no setState). Re-runs on resize, on any
  * scroll (capture, so a dialog body's scroll counts), and when the panel's
  * content or size changes, so a panel that grows after opening is re-capped.
+ * An animation moves the anchor without any of those (a dialog scales in), so
+ * the anchor is also followed frame by frame from opening until it settles.
  * `place` must be stable (`useCallback`).
  */
 export function useLayerFloating(
@@ -50,8 +55,21 @@ export function useLayerFloating(
     // The anchor moves the panel too: a multi-select control that wraps its
     // chips grows downward under an open list.
     resizes?.observe(anchor);
+    let follow = 0;
+    let still = 0;
+    let last = anchor.getBoundingClientRect();
+    const followAnchor = () => {
+      const now = anchor.getBoundingClientRect();
+      const moved = (["left", "top", "right", "bottom"] as const).some((e) => now[e] !== last[e]);
+      last = now;
+      still = moved ? 0 : still + 1;
+      if (moved) update();
+      if (still < SETTLED_FRAMES) follow = requestAnimationFrame(followAnchor);
+    };
+    follow = requestAnimationFrame(followAnchor);
     return () => {
       cancelAnimationFrame(frame);
+      cancelAnimationFrame(follow);
       window.removeEventListener("resize", update);
       window.removeEventListener("scroll", update, true);
       mutations.disconnect();
