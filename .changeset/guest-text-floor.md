@@ -2,4 +2,4 @@
 "@mbe/hospitality": patch
 ---
 
-The smallest text on guest pages (booking, managing a booking, invitations, feedback) is now 12px instead of 11px (#15335).
+Labels, hints and other fine print on guest pages (booking, managing a booking, invitations, feedback) are now 12px instead of 11px (#15335).

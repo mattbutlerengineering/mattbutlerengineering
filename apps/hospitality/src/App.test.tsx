@@ -333,6 +333,11 @@ describe("App", () => {
     expect(gate.container.querySelector("[data-guest-surface]")).toBeNull();
   });
 
+  it("raises the smallest text to 12px on guest pages (#15335)", () => {
+    const css = readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), "index.css"), "utf8");
+    expect(css).toMatch(/html:has\(\[data-guest-surface\]\) \{\s*--rialto-text-xs: 0\.75rem;/);
+  });
+
   it("gives the nav the landing's sky, and none on any other screen", async () => {
     const { container } = renderAt({ phase: "signed-out", afterSignOut: false });
     const navSky = container.querySelector("[data-nav-sky]");
