@@ -151,10 +151,10 @@ test.describe("Late failures with focus loose inside the palette (#8047 item 2)"
           .getByRole("button", { name: /^Cancel reservation$/i })
           .first()
           .click();
-        await page
-          .getByRole("dialog", { name: "Cancel Reservation" })
-          .getByRole("button", { name: "Cancel Reservation", exact: true })
-          .click();
+        const dialog = page.getByRole("dialog", { name: "Cancel Reservation" });
+        await dialog.getByRole("combobox", { name: /reason/i }).click();
+        await page.getByRole("option", { name: "Guest Cancelled" }).click();
+        await dialog.getByRole("button", { name: "Cancel Reservation", exact: true }).click();
       },
     },
   ];

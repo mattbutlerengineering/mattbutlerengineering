@@ -1322,6 +1322,8 @@
       "eventTable": "This table is part of an event. Any deposit stays with the event while it has other tables, and is settled when its last table is cancelled.",
       "eventDeposit": "The event's deposit: {{amount}}.",
       "reasonLabel": "Reason",
+      "reasonPlaceholder": "Choose a reason",
+      "reasonRequired": "Choose why this reservation is being cancelled.",
       "reasons": {
         "guestCancelled": "Guest Cancelled",
         "noShow": "No Show",
@@ -2182,7 +2184,7 @@
     },
     "calendar": {
       "title": "Add to Calendar",
-      "downloadIcs": "Download .ics",
+      "appleOrOther": "Apple or other calendar",
       "google": "Google Calendar",
       "outlook": "Outlook",
       "entryTitle": "{{venue}} Reservation",
@@ -2616,6 +2618,7 @@
   "partyInvite": {
     "heading": "Invite your party",
     "hint": "Send a link so your guests can say whether they're coming. It never lets anyone change or cancel your booking.",
+    "envelopeFront": "For your party",
     "share": "Invite your party",
     "shareTitle": "You're invited to dinner",
     "copied": "Link copied",
