@@ -65,6 +65,10 @@
   margin-bottom: var(--rialto-space-2xl);
 }
 
+.section h2 {
+  margin-block-end: var(--rialto-space-md);
+}
+
 .list {
   display: flex;
   flex-direction: column;

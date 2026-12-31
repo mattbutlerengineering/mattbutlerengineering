@@ -8,7 +8,9 @@
  * - the locale's numeric order with `/`, `.` or `-` (`6/20/2024` in en-US,
  *   `20/6/2024` in en-GB)
  * - a short or long month name with a day, in either order (`Jun 20, 2024`,
- *   `20 juin 2024`), which covers what the field itself displays, with the
+ *   `20 juin 2024`), which covers what the field itself displays, or three or
+ *   more letters that start only one long month name (`Sep` in en-GB, whose
+ *   short name is `Sept`), with the
  *   Spanish `de` or `del` between the parts (`20 de junio de 2024`), a first
  *   written `1er` or `1º`, and month names with or without their accents
  *
@@ -42,28 +44,44 @@ function normalise(word: string, locale: string | undefined): string {
   return withoutAccents(word.toLocaleLowerCase(locale)).replace(/\.$/, "");
 }
 
-const monthNameCache = new Map<string, Map<string, number>>();
+/** Fewer letters than this is too little to say which month was meant. */
+const SHORTEST_ABBREVIATION = 3;
+
+interface MonthNames {
+  readonly exact: Map<string, number>;
+  readonly long: readonly string[]; // January first
+}
+
+const monthNameCache = new Map<string, MonthNames>();
 const dayFirstCache = new Map<string, boolean>();
 
-/** 1-12 for a short or long month name in `locale`, or `null`. */
+/** 1-12 for a month name or unambiguous abbreviation in `locale`, or `null`. */
 function monthFromName(word: string, locale: string | undefined): number | null {
   const key = locale ?? "";
-  let byName = monthNameCache.get(key);
-  if (!byName) {
-    byName = new Map<string, number>();
-    const formats = (["short", "long"] as const).map(
-      (month) => new Intl.DateTimeFormat(locale, { month, timeZone: "UTC" })
-    );
-    for (let month = 0; month < 12; month += 1) {
-      const date = new Date(Date.UTC(2023, month, 1));
-      for (const format of formats) {
-        const name = normalise(format.format(date), locale);
-        if (!byName.has(name)) byName.set(name, month + 1);
-      }
+  let names = monthNameCache.get(key);
+  if (!names) {
+    const monthsIn = (style: "short" | "long"): string[] => {
+      const format = new Intl.DateTimeFormat(locale, { month: style, timeZone: "UTC" });
+      return Array.from({ length: 12 }, (_, month) =>
+        normalise(format.format(new Date(Date.UTC(2023, month, 1))), locale)
+      );
+    };
+    const long = monthsIn("long");
+    const exact = new Map<string, number>();
+    for (const list of [monthsIn("short"), long]) {
+      list.forEach((name, month) => {
+        if (!exact.has(name)) exact.set(name, month + 1);
+      });
     }
-    monthNameCache.set(key, byName);
+    names = { exact, long };
+    monthNameCache.set(key, names);
   }
-  return byName.get(normalise(word, locale)) ?? null;
+  const typed = normalise(word, locale);
+  const match = names.exact.get(typed);
+  if (match !== undefined) return match;
+  if (typed.length < SHORTEST_ABBREVIATION) return null;
+  const starts = names.long.flatMap((name, index) => (name.startsWith(typed) ? [index + 1] : []));
+  return starts.length === 1 ? (starts[0] ?? null) : null;
 }
 
 /** Whether `locale` writes the day before the month in a numeric date. */

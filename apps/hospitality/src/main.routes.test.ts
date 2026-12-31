@@ -51,23 +51,19 @@ describe("the retired Availability map route (#10032)", () => {
   });
 });
 
-describe("the How availability works guide route (#10034)", () => {
-  it("mounts help/availability inside the signed-in layout, lazily", () => {
-    expect(mainTsxSource).toMatch(
-      /path:\s*"help\/availability",[\s\S]{0,200}AvailabilityGuidePage/
+describe("the Help route (#15351)", () => {
+  it("mounts help inside the signed-in layout, lazily", () => {
+    expect(mainTsxSource).toMatch(/path:\s*"help",[\s\S]{0,200}HelpPage/);
+    expect(mainTsxSource).toMatch(/import\("\.\/pages\/HelpPage\.js"\)/);
+  });
+
+  it.each([
+    ["help/availability", "availability"],
+    ["terminology", "terminology"],
+  ])("sends the old /%s to its part of Help", (path, part) => {
+    expect(mainTsxSource).toContain(
+      `path: "${path}",\n              element: <Navigate to="/help#${part}" replace />`
     );
-    expect(mainTsxSource).toMatch(/import\("\.\/pages\/AvailabilityGuidePage\.js"\)/);
-  });
-
-  it("keeps the guide path out of the /availability tree a peer owns", () => {
-    expect(mainTsxSource).not.toMatch(/path:\s*"availability\/guide"/);
-  });
-});
-
-describe("the Terminology route (#10031)", () => {
-  it("mounts terminology inside the signed-in layout, lazily", () => {
-    expect(mainTsxSource).toMatch(/path:\s*"terminology",[\s\S]{0,200}TerminologyPage/);
-    expect(mainTsxSource).toMatch(/import\("\.\/pages\/TerminologyPage\.js"\)/);
   });
 });
 

@@ -90,7 +90,7 @@ test.describe("Public booking flow — Add to Calendar", () => {
     // Download the .ics and assert its contents.
     const [download] = await Promise.all([
       mockedPage.waitForEvent("download"),
-      mockedPage.getByRole("button", { name: "Download .ics" }).click(),
+      mockedPage.getByRole("button", { name: "Apple or other calendar" }).click(),
     ]);
     const downloadPath = await download.path();
     if (!downloadPath) throw new Error("Download did not produce a local file");

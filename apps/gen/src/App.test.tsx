@@ -25,6 +25,7 @@ vi.mock("@mattbutlerengineering/rialto", () => ({
   Text: ({ children, as: As = "span" }: { children: ReactNode; as?: ElementType }) => (
     <As>{children}</As>
   ),
+  Spinner: ({ label }: { label: string }) => <div role="status" aria-label={label} />,
   GlobalNav: () => (
     <nav aria-label="Global">
       <a href="/">MBE</a>
@@ -77,11 +78,14 @@ describe("App", () => {
     window.history.replaceState({}, "", "/");
   });
 
-  it.each(["loading", "callback", "signing-out"] as const)("shows Loading... for %s", (phase) => {
-    renderAt({ phase });
-    expect(screen.getByText("Loading...")).toBeDefined();
-    expect(screen.queryByTestId("outlet")).toBeNull();
-  });
+  it.each(["loading", "callback", "signing-out"] as const)(
+    "shows a loading indicator for %s",
+    (phase) => {
+      renderAt({ phase });
+      expect(screen.getByRole("status", { name: "Loading" })).toBeDefined();
+      expect(screen.queryByTestId("outlet")).toBeNull();
+    }
+  );
 
   it("surfaces the error message for the error phase", () => {
     renderAt({ phase: "error", error: new Error("Auth failed"), onCallback: true });
@@ -92,7 +96,7 @@ describe("App", () => {
   it.each([true, false])("renders the sign-in landing when signed out (afterSignOut=%s)", (a) => {
     renderAt({ phase: "signed-out", afterSignOut: a }, "/gen/callback");
     expect(screen.getByTestId("login-landing")).toBeDefined();
-    expect(screen.queryByText("Loading...")).toBeNull();
+    expect(screen.queryByRole("status")).toBeNull();
   });
 
   it("keeps a way back to the site (header home link + footer) and a main landmark on the error screen", () => {

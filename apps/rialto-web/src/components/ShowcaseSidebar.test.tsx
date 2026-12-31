@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent } from "@testing-library/react";
-import { MemoryRouter } from "react-router";
+import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { createMemoryRouter, MemoryRouter, RouterProvider } from "react-router";
 import { ShowcaseSidebar } from "./ShowcaseSidebar.js";
 import type { NavSection, NavItem } from "../data/nav-sections.js";
 
@@ -44,6 +44,32 @@ function renderSidebar(props: Partial<React.ComponentProps<typeof ShowcaseSideba
 }
 
 describe("ShowcaseSidebar", () => {
+  it("cross-fades to the page it opens where the browser can (ADR-075)", async () => {
+    const startViewTransition = vi.fn((update: () => void) => {
+      update();
+      const done = Promise.resolve();
+      return { ready: done, finished: done, updateCallbackDone: done, skipTransition: vi.fn() };
+    });
+    Object.assign(document, { startViewTransition });
+    try {
+      const sidebar = (
+        <ShowcaseSidebar
+          sections={MOCK_SECTIONS}
+          demoPages={MOCK_DEMO_PAGES}
+          activePath="/"
+          onNavigate={vi.fn()}
+        />
+      );
+      const router = createMemoryRouter([{ path: "*", element: sidebar }]);
+      render(<RouterProvider router={router} />);
+      fireEvent.click(screen.getByRole("link", { name: "Card" }));
+      await waitFor(() => expect(router.state.location.pathname).toBe("/components/card"));
+      expect(startViewTransition).toHaveBeenCalledOnce();
+    } finally {
+      Reflect.deleteProperty(document, "startViewTransition");
+    }
+  });
+
   beforeEach(() => {
     localStorage.clear();
   });

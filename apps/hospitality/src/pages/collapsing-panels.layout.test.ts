@@ -11,7 +11,6 @@ import { describe, it, expect } from "vitest";
  * keeps the collapse/reveal animation without creating a scroll container.
  */
 const SRC_DIR = resolve(import.meta.dirname, "..");
-const PROFILE_CSS_PATH = resolve(import.meta.dirname, "ProfilePage.module.css");
 
 function listCssFiles(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
@@ -38,31 +37,6 @@ function extractRules(css: string): Array<{ selector: string; body: string }> {
   }
   return rules;
 }
-
-describe("ProfilePage edit panel reveal", () => {
-  const css = readFileSync(PROFILE_CSS_PATH, "utf8");
-  const rules = extractRules(css);
-  const childRule = rules.find((rule) => rule.selector === ".editPanel > *");
-
-  it("clips .editPanel > * without creating a programmatic scroll container", () => {
-    expect(childRule, "expected a `.editPanel > *` rule in ProfilePage.module.css").toBeDefined();
-    expect(childRule!.body).toMatch(/\boverflow\s*:\s*clip\b/);
-    expect(childRule!.body).not.toMatch(/\boverflow(?:-[xy]|-block|-inline)?\s*:\s*hidden\b/);
-  });
-
-  it("resets min-block-size (or min-height) to 0 so the 0fr track collapses", () => {
-    expect(childRule, "expected a `.editPanel > *` rule in ProfilePage.module.css").toBeDefined();
-    expect(childRule!.body).toMatch(
-      /\bmin-(?:block-size|height)\s*:\s*0(?:px|rem|em|%)?\s*(?:;|$)/
-    );
-  });
-
-  // #13878: `clip`, unlike `hidden`, keeps the automatic minimum on both axes, so a
-  // long translated button label would widen the card past its panel.
-  it("resets min-inline-size to 0 so translated content cannot widen the panel", () => {
-    expect(childRule!.body).toMatch(/\bmin-(?:inline-size|width)\s*:\s*0\s*(?:;|$)/);
-  });
-});
 
 describe("collapsing 0fr grid panels across apps/hospitality/src", () => {
   const cssFiles = listCssFiles(SRC_DIR);

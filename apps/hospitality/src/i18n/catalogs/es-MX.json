@@ -625,9 +625,8 @@
       "guestsInsights": "Invitados y análisis"
     },
     "items": {
-      "profile": "Perfil",
       "settings": "Configuración",
-      "terminology": "Terminología",
+      "help": "Ayuda",
       "tonightsService": "Servicio de esta noche",
       "night": "La noche en números",
       "timeline": "Cronología",
@@ -663,9 +662,7 @@
       "floorPlan": "Plano de sala",
       "bookingWidget": "Widget de reservas",
       "onboarding": "Nuevo local",
-      "profile": "Perfil",
       "settings": "Configuración",
-      "terminology": "Terminología",
       "help": "Ayuda",
       "dashboard": "Panel",
       "group": "Todos los locales",
@@ -1186,7 +1183,7 @@
       "nextDay": "Día siguiente",
       "today": "Hoy",
       "walkIn": "Sin reservación",
-      "walkInDisabled": "Para registrar clientes sin reservación se necesitan las mesas cargadas — reintenta arriba.",
+      "walkInDisabled": "Para registrar clientes sin reservación se necesitan las mesas cargadas. Reintenta primero.",
       "live": "En vivo",
       "offline": "Sin conexión",
       "kpiReservations": "Reservaciones",
@@ -1357,6 +1354,8 @@
       "eventTable": "Esta mesa es parte de un evento. Si hay un depósito, se queda con el evento mientras tenga otras mesas y se liquida al cancelar la última.",
       "eventDeposit": "Depósito del evento: {{amount}}.",
       "reasonLabel": "Motivo",
+      "reasonPlaceholder": "Elige un motivo",
+      "reasonRequired": "Elige por qué se cancela esta reservación.",
       "reasons": {
         "guestCancelled": "Canceló el invitado",
         "noShow": "No asistió",
@@ -2232,7 +2231,7 @@
     },
     "calendar": {
       "title": "Agregar al calendario",
-      "downloadIcs": "Descargar .ics",
+      "appleOrOther": "Apple u otro calendario",
       "google": "Google Calendar",
       "outlook": "Outlook",
       "entryTitle": "Reserva en {{venue}}",
@@ -2672,6 +2671,7 @@
   "partyInvite": {
     "heading": "Invita a tu grupo",
     "hint": "Envía un enlace para que tus invitados confirmen si asistirán. Nadie podrá modificar ni cancelar tu reservación con él.",
+    "envelopeFront": "Para tu grupo",
     "share": "Invita a tu grupo",
     "shareTitle": "Estás invitado a cenar",
     "copied": "Enlace copiado",
@@ -3689,32 +3689,11 @@
       "unknown": "Alguien más cambió la disponibilidad antes."
     },
     "history": {
-      "title": "Historial",
-      "byWhen": "por {{who}} · {{when}}",
       "you": "ti",
       "teammate": "un compañero",
       "guestsTold": "Se avisó a los comensales",
       "undone": "Deshecho",
-      "viewDay": "Ver día",
       "revert": "Deshacer",
-      "empty": "Aún no hay cambios.",
-      "noMatch": "Ningún cambio coincide con estos filtros.",
-      "loadError": "No se pudo cargar el historial",
-      "showMore": "Mostrar más",
-      "typeLabel": "Tipo",
-      "typeAll": "Todos los cambios",
-      "typeConfig": "Cambios de horario",
-      "typeClosure": "Cierres",
-      "typeReopen": "Reaperturas",
-      "typeTonight": "Cambios de esta noche",
-      "typeTonightEnded": "Esta noche terminada",
-      "typeRevert": "Deshacer",
-      "personLabel": "Persona",
-      "personAll": "Todos",
-      "personMe": "Solo yo",
-      "rangeLabel": "Hechos entre",
-      "rangePlaceholder": "Cualquier fecha",
-      "rangeClear": "Borrar fechas",
       "entry": {
         "range": "del {{from}} al {{to}}",
         "onward": "desde el {{from}} en adelante",
@@ -3747,9 +3726,7 @@
         "tonightPacing_many": "Esta noche: ritmo reducido a {{count}} de cubiertos",
         "reverted": "Deshecho: {{summary}}",
         "regularWeekChanged": "Horario habitual cambiado desde el {{from}}: {{days}}"
-      },
-      "preFoldReadOnly": "Antes del cambio de modelo — solo lectura",
-      "viewAllActivity": "Ver toda la actividad del local"
+      }
     },
     "editor": {
       "fixedTimes": "Horarios fijos de asignación: {{times}}",
@@ -4485,12 +4462,10 @@
         "venue": "Ritmo: {{covers}} de {{limit}} cubiertos ya reservados a las {{time}}, así que un grupo de {{partySize}} lo superaría.",
         "service": "Ritmo de {{service}}: {{covers}} de {{limit}} cubiertos ya reservados a las {{time}}, así que un grupo de {{partySize}} lo superaría."
       }
-    }
+    },
+    "closeWalk": "Cerrar el recorrido"
   },
   "availabilityWalk": {
-    "title": "Recorrer una solicitud",
-    "description": "Repite una solicitud de reservación puerta por puerta y ve qué ajuste decidió cada paso.",
-    "timeLabel": "Hora",
     "channelLabel": "Reservada por",
     "channel": {
       "online": "Cliente en línea",
@@ -4498,7 +4473,6 @@
     },
     "loading": "Recorriendo la solicitud por las puertas",
     "loadError": "No se pudo recorrer esta solicitud",
-    "pastDate": "Esta fecha ya pasó. El recorrido usa las reglas de hoy y omite la ventana de reservación, así que quizá a los clientes no se les ofreció esta hora.",
     "hint": "Usa las flechas del teclado para moverte entre puertas.",
     "previous": "Puerta anterior",
     "next": "Puerta siguiente",
@@ -4628,7 +4602,8 @@
         "table_blocked": "Hay mesas bloqueadas",
         "table_unavailable": "No hay mesa disponible"
       }
-    }
+    },
+    "otherService": "{{service}} también cubre las {{time}}, y una solicitud para esa hora va a {{service}}. Este recorrido es de {{service}}."
   },
   "availabilityHub": {
     "routes": {
@@ -5217,34 +5192,8 @@
     }
   },
   "profile": {
-    "title": "Perfil",
-    "loading": "Cargando tu perfil...",
-    "manage": "Administra tu perfil",
-    "description": "Consulta y administra la información de tu perfil",
-    "loadError": "No se pudo cargar tu perfil.",
-    "fallbackName": "Usuario",
-    "unknown": "Desconocido",
-    "verified": "Verificado",
-    "notVerified": "Sin verificar",
-    "memberSince": "Miembro desde",
-    "lastUpdated": "Última actualización",
     "edit": "Editar perfil",
     "saveError": "No se guardaron los cambios.",
-    "relative": {
-      "justNow": "Justo ahora",
-      "minutes": "hace {{count}} min",
-      "hours": "hace {{count}} h",
-      "days": "hace {{count}} d"
-    },
-    "session": {
-      "title": "Sesión",
-      "active": "Sesión activa",
-      "refreshing": "Se renovará pronto",
-      "expired": "Sesión vencida",
-      "none": "No hay un token de sesión activo para leer.",
-      "timerLabel": "Tiempo hasta que venza el token de sesión",
-      "lifetimeElapsed": "Vida útil del token transcurrida"
-    },
     "saved": {
       "title": "Perfil actualizado",
       "body": "Tus cambios se guardaron correctamente."
@@ -5258,11 +5207,6 @@
       "save": "Guardar cambios",
       "cancel": "Cancelar",
       "picturePlaceholder": "https://example.com/foto.jpg"
-    },
-    "account": {
-      "title": "Detalles de la cuenta",
-      "userId": "ID de usuario",
-      "emailVerified": "Correo verificado"
     }
   },
   "arrivalAlerts": {
@@ -5433,7 +5377,6 @@
     },
     "account": {
       "title": "Cuenta",
-      "signedInAs": "Sesión iniciada como",
       "signOut": "Cerrar sesión"
     },
     "accessTokens": {
@@ -6028,6 +5971,11 @@
     "errorBody": "Tu mensaje sigue aquí. Revisa tu conexión e inténtalo de nuevo.",
     "successTitle": "Gracias, lo recibimos",
     "successBody": "Nuestro equipo lo leerá."
+  },
+  "help": {
+    "title": "Ayuda",
+    "description": "Cómo funciona la disponibilidad y qué significa cada palabra del panel.",
+    "contents": "En esta página"
   },
   "terminology": {
     "title": "Terminología",

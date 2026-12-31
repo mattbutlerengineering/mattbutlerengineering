@@ -656,7 +656,7 @@ function ManageReservationPageContent() {
                         )
                       }
                     >
-                      {t("bookingWidget.calendar.downloadIcs")}
+                      {t("bookingWidget.calendar.appleOrOther")}
                     </Button>
                     <a
                       className={styles.calendarLink}

@@ -39,9 +39,20 @@ interface MemberRowProps {
   readonly onRoleChange: (member: TeamMember, role: TeamRole) => void;
 }
 
+/**
+ * Label shown for a venue member: their display name when present and safe
+ * (never blank, never an email), falling back to their sign-in ID.
+ */
+function memberLabel(member: TeamMember): string {
+  const name = member.displayName?.trim();
+  if (!name || /@/.test(name)) return member.userSub;
+  return name;
+}
+
 /** One member: their role as a Select when the viewer may change it, otherwise as a badge. */
 function MemberRow({ member, editable, disabled, onRoleChange }: MemberRowProps) {
   const { t } = useTranslation();
+  const label = memberLabel(member);
   const options = (Object.keys(ROLE_KEYS) as TeamRole[]).map((role) => ({
     value: role,
     label: t(ROLE_KEYS[role]),
@@ -51,7 +62,7 @@ function MemberRow({ member, editable, disabled, onRoleChange }: MemberRowProps)
     <li className={styles.member}>
       <Text as="div" className={styles.identity}>
         <Text as="span" variant="body" color="primary">
-          {member.userSub}
+          {label}
         </Text>
         {member.isViewer && (
           <Badge size="sm" variant="accent">
@@ -61,7 +72,7 @@ function MemberRow({ member, editable, disabled, onRoleChange }: MemberRowProps)
       </Text>
       {editable ? (
         <Select
-          aria-label={t("settings.team.roleLabel", { member: member.userSub })}
+          aria-label={t("settings.team.roleLabel", { member: label })}
           options={options}
           value={member.role}
           onChange={(value) => onRoleChange(member, value as TeamRole)}

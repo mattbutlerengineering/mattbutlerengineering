@@ -306,7 +306,7 @@ export function ConfirmationView({
               variant="secondary"
               onClick={() => downloadReservationIcs(reservation, venueConfig, t, cancellationUrl)}
             >
-              {t("bookingWidget.calendar.downloadIcs")}
+              {t("bookingWidget.calendar.appleOrOther")}
             </Button>
             <a
               href={buildGoogleCalendarUrl(reservation, calendarVenue(venueConfig), t, {

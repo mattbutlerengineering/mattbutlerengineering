@@ -460,7 +460,7 @@ export function BookingWidget({
       <div ref={headerRef} className={styles.header}>
         <WidgetLocalePicker />
         {state !== "confirmation" && (
-          <Text variant="display" as="h2" align="center">
+          <Text variant="display" as="h2" align="center" className={styles.title}>
             {t("bookingWidget.title")}
           </Text>
         )}

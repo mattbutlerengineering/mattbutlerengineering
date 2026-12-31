@@ -278,4 +278,178 @@ describe("D8 staff time-change chain (Review ruling 2026-10-05)", () => {
     expect(jobs.jobs.get("day-of-reminder_res-1")?.delayMs).toBe(94 * HOUR);
     expect(logger.error).toHaveBeenCalledTimes(1);
   });
+
+  it("moving close-in and then back out restores the originally scheduled 24h reminder (#15242)", async () => {
+    const HOUR = 60 * 60 * 1000;
+    const now = new Date("2030-06-01T12:00:00.000Z");
+    const at = (hours: number) => new Date(now.getTime() + hours * HOUR).toISOString();
+    const resAt = (hours: number) =>
+      ({
+        id: "res-1",
+        venueId: "venue-1",
+        status: "CONFIRMED",
+        date: at(hours).slice(0, 10),
+        startTime: at(hours),
+        endTime: at(hours + 2),
+      }) as Reservation;
+
+    const { ports, logger, jobs } = setup();
+    await jobs.schedule("booking-reminder", payload, 144 * HOUR, "booking-reminder_res-1");
+    await jobs.schedule("day-of-reminder", payload, 166 * HOUR, "day-of-reminder_res-1");
+
+    // Move 1: close-in (5h out) -> 24h reminder move-cancelled, 2h replaced.
+    await runEffects(
+      planEffects(
+        {
+          kind: "staff-updated",
+          before: resAt(168),
+          after: resAt(5),
+          patch: { startTime: at(5) },
+        },
+        { outbound: "live" },
+        now
+      ),
+      ports,
+      logger
+    );
+    await flush();
+    expect(jobs.jobs.has("booking-reminder_res-1")).toBe(false);
+    expect(jobs.movedCancelled.has("booking-reminder_res-1")).toBe(true);
+    expect(jobs.jobs.get("day-of-reminder_res-1")?.delayMs).toBe(3 * HOUR);
+
+    // Move 2: repeated close-in move (4h out) -> 24h marker survives.
+    await runEffects(
+      planEffects(
+        {
+          kind: "staff-updated",
+          before: resAt(5),
+          after: resAt(4),
+          patch: { startTime: at(4) },
+        },
+        { outbound: "live" },
+        now
+      ),
+      ports,
+      logger
+    );
+    await flush();
+    expect(jobs.movedCancelled.has("booking-reminder_res-1")).toBe(true);
+
+    // Move 3: back out to 1 week -> both 24h and 2h reminders are pending at the new times.
+    await runEffects(
+      planEffects(
+        {
+          kind: "staff-updated",
+          before: resAt(4),
+          after: resAt(168),
+          patch: { startTime: at(168) },
+        },
+        { outbound: "live" },
+        now
+      ),
+      ports,
+      logger
+    );
+    await flush();
+    expect(jobs.jobs.get("booking-reminder_res-1")?.delayMs).toBe(144 * HOUR);
+    expect(jobs.jobs.get("day-of-reminder_res-1")?.delayMs).toBe(166 * HOUR);
+    expect(jobs.movedCancelled.size).toBe(0);
+  });
+
+  it("moving close-in and back out never creates a reminder for a booking that never had one (#15242)", async () => {
+    const HOUR = 60 * 60 * 1000;
+    const now = new Date("2030-06-01T12:00:00.000Z");
+    const at = (hours: number) => new Date(now.getTime() + hours * HOUR).toISOString();
+    const resAt = (hours: number) =>
+      ({
+        id: "res-1",
+        venueId: "venue-1",
+        status: "CONFIRMED",
+        date: at(hours).slice(0, 10),
+        startTime: at(hours),
+        endTime: at(hours + 2),
+      }) as Reservation;
+
+    const { ports, logger, jobs } = setup();
+    await runEffects(
+      planEffects(
+        { kind: "staff-updated", before: resAt(168), after: resAt(5), patch: { startTime: at(5) } },
+        { outbound: "live" },
+        now
+      ),
+      ports,
+      logger
+    );
+    await flush();
+    await runEffects(
+      planEffects(
+        {
+          kind: "staff-updated",
+          before: resAt(5),
+          after: resAt(168),
+          patch: { startTime: at(168) },
+        },
+        { outbound: "live" },
+        now
+      ),
+      ports,
+      logger
+    );
+    await flush();
+    expect(jobs.jobs.size).toBe(0);
+    expect(jobs.movedCancelled.size).toBe(0);
+  });
+
+  it("cancelling a booking after a close-in move clears its move-cancel marker (#15242)", async () => {
+    const HOUR = 60 * 60 * 1000;
+    const now = new Date("2030-06-01T12:00:00.000Z");
+    const at = (hours: number) => new Date(now.getTime() + hours * HOUR).toISOString();
+    const resAt = (hours: number) =>
+      ({
+        id: "res-1",
+        venueId: "venue-1",
+        status: "CONFIRMED",
+        date: at(hours).slice(0, 10),
+        startTime: at(hours),
+        endTime: at(hours + 2),
+        updatedAt: now.toISOString(),
+      }) as Reservation;
+
+    const { ports, logger, jobs } = setup();
+    await jobs.schedule("booking-reminder", payload, 144 * HOUR, "booking-reminder_res-1");
+
+    // Move close-in -> sets move-cancel marker.
+    await runEffects(
+      planEffects(
+        { kind: "staff-updated", before: resAt(168), after: resAt(5), patch: { startTime: at(5) } },
+        { outbound: "live" },
+        now
+      ),
+      ports,
+      logger
+    );
+    await flush();
+    expect(jobs.movedCancelled.has("booking-reminder_res-1")).toBe(true);
+
+    // Permanent cancel -> clears move-cancel marker.
+    await runEffects(
+      planEffects(
+        {
+          kind: "cancelled",
+          door: "staff-patch",
+          reservation: resAt(5),
+          updated: { ...resAt(5), status: "CANCELLED" },
+          manageToken: "tok",
+          initiator: "staff",
+        },
+        { outbound: "live" },
+        now
+      ),
+      ports,
+      logger
+    );
+    await flush();
+    expect(jobs.movedCancelled.size).toBe(0);
+    expect(jobs.jobs.size).toBe(0);
+  });
 });

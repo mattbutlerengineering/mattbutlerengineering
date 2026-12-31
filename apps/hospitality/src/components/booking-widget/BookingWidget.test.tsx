@@ -1004,7 +1004,7 @@ describe("BookingWidget", () => {
 
     await waitFor(() => expect(screen.getByText("Reservation Confirmed!")).toBeDefined());
     expect(screen.getByText("Add to Calendar")).toBeDefined();
-    expect(screen.getByText("Download .ics")).toBeDefined();
+    expect(screen.getByText("Apple or other calendar")).toBeDefined();
     expect(screen.getByText("Google Calendar")).toBeDefined();
     expect(screen.getByText("Outlook")).toBeDefined();
   });

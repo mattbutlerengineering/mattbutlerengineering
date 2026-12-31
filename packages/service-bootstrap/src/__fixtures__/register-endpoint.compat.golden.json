@@ -19,7 +19,7 @@
     "configAbsent": true,
     "schemaHeadersAbsent": true,
     "requestSha256": "04454edf3ebe440243cb149be40517d968028f8336dbe57cc05c31784231e9e9",
-    "responseSha256": "f31f8927ca296edab72c58b62cc26afc9ca842131dae67097a739872378901f4"
+    "responseSha256": "4223f9fe381f666fdf5f3b0b95f8859f4624dac31cb0dd7dc936d82152d024c8"
   },
   "guestsEndpoints.list": {
     "method": "GET",
@@ -919,7 +919,7 @@
     "configAbsent": true,
     "schemaHeadersAbsent": true,
     "requestSha256": "a4a89ce827b400216d16afe4601c0b6d3fbf29023185bc6afafee032345f5bff",
-    "responseSha256": "c7f867ef97a694f95ae8da47136ed5b32e42b92b095183f3ea012ec6be7d70af"
+    "responseSha256": "6433c57a149f7e8086b91879037108d46e2f2562131ec6c128fac6566fd55187"
   },
   "venueTeamEndpoints.setHostEmergencyClose": {
     "method": "PATCH",

@@ -8,11 +8,13 @@ import type * as Jobs from "../jobs/index.js";
 
 const bullScheduleSpy = vi.fn().mockResolvedValue("bull-job-1");
 const bullCancelSpy = vi.fn().mockResolvedValue(true);
+const bullReplaceIfPresentSpy = vi.fn().mockResolvedValue(true);
 const bullRequeueSpy = vi.fn().mockResolvedValue("added");
 const jobSchedulerCtor = vi.fn();
 
 const pgScheduleSpy = vi.fn().mockResolvedValue("pg-job-1");
 const pgCancelSpy = vi.fn().mockResolvedValue(true);
+const pgReplaceIfPresentSpy = vi.fn().mockResolvedValue(true);
 const pgRequeueSpy = vi.fn().mockResolvedValue("added");
 const postgresJobSchedulerCtor = vi.fn();
 
@@ -21,6 +23,7 @@ vi.mock("../jobs/index.js", async (importOriginal) => {
   class FakeJobScheduler {
     schedule = bullScheduleSpy;
     cancel = bullCancelSpy;
+    replaceIfPresent = bullReplaceIfPresentSpy;
     requeue = bullRequeueSpy;
     constructor(config: { redisUrl: string }) {
       jobSchedulerCtor(config);
@@ -33,6 +36,7 @@ vi.mock("./postgres-job-scheduler.js", () => {
   class FakePostgresJobScheduler {
     schedule = pgScheduleSpy;
     cancel = pgCancelSpy;
+    replaceIfPresent = pgReplaceIfPresentSpy;
     requeue = pgRequeueSpy;
     constructor(config: { prisma: unknown }) {
       postgresJobSchedulerCtor(config);

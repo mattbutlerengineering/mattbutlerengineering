@@ -34,7 +34,7 @@ function renderPicker(
 ) {
   return render(
     <I18nextProvider i18n={runtime.i18n}>
-      <LocalePicker variant="sidebar" runtime={runtime} {...props} />
+      <LocalePicker variant="compact" runtime={runtime} {...props} />
     </I18nextProvider>
   );
 }
@@ -44,18 +44,6 @@ function openMenu() {
 }
 
 describe("LocalePicker", () => {
-  it("opens the sidebar menu upward (the picker is pinned to the sidebar bottom) and the compact menu downward", () => {
-    const { runtime } = makeRuntime();
-    const { unmount } = renderPicker(runtime);
-    openMenu();
-    expect(screen.getByRole("menu")).toHaveAttribute("data-side", "top");
-    unmount();
-
-    renderPicker(runtime, { variant: "compact" });
-    openMenu();
-    expect(screen.getByRole("menu")).toHaveAttribute("data-side", "bottom");
-  });
-
   it("lists all four endonyms, machine-translation tags on es-MX and fr-CA only", () => {
     const { runtime } = makeRuntime();
     renderPicker(runtime);
@@ -82,7 +70,7 @@ describe("LocalePicker", () => {
     expect(endonym.closest("[role=menuitem]")).not.toBeNull();
   });
 
-  it("stacks the machine-translation tag under the endonym, not in the end-aligned shortcut slot the sidebar clips (#6866)", () => {
+  it("stacks the machine-translation tag under the endonym (#6866)", () => {
     const { runtime } = makeRuntime();
     renderPicker(runtime);
     openMenu();
@@ -91,13 +79,6 @@ describe("LocalePicker", () => {
     expect(tag.className).toMatch(/mtTag/);
     expect(tag.parentElement).toBe(endonym.parentElement);
     expect(tag.parentElement!.className).toMatch(/itemLabel/);
-  });
-
-  it("names the trigger with the current locale, including when the sidebar is collapsed", () => {
-    const { runtime } = makeRuntime();
-    renderPicker(runtime, { collapsed: true });
-    const trigger = screen.getByRole("button", { name: "Language: English (US)" });
-    expect(trigger).not.toHaveTextContent("English");
   });
 
   it("compact variant shows the language name", () => {
@@ -120,7 +101,9 @@ describe("LocalePicker", () => {
     fireEvent.click(screen.getByRole("menuitem", { name: /Español/ }));
     await waitFor(() => expect(runtime.i18n.language).toBe("es-MX"));
     expect(store.get("mbe-hospitality-locale")).toBe("es-MX");
-    expect(screen.getByRole("button", { name: "Idioma: Español (México)" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Español (México), Idioma: Español (México)" })
+    ).toBeInTheDocument();
   });
 
   it("shows a spinner and keeps the current text while the load is pending", async () => {
@@ -136,7 +119,9 @@ describe("LocalePicker", () => {
     openMenu();
     fireEvent.click(screen.getByRole("menuitem", { name: /Español/ }));
     expect(await screen.findByRole("status", { name: "Loading Español (México)…" })).toBeVisible();
-    expect(screen.getByRole("button", { name: "Language: English (US)" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "English (US), Language: English (US)" })
+    ).toBeInTheDocument();
     release();
     await waitFor(() => expect(screen.queryByRole("status")).not.toBeInTheDocument());
   });
@@ -214,7 +199,9 @@ describe("LocalePicker", () => {
     const alert = await screen.findByRole("alert");
     expect(alert).toHaveTextContent("Couldn't load Español (México)");
     expect(runtime.i18n.language).toBe("en-US");
-    expect(screen.getByRole("button", { name: "Language: English (US)" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "English (US), Language: English (US)" })
+    ).toBeInTheDocument();
 
     fail = false;
     fireEvent.click(screen.getByRole("button", { name: "Retry" }));

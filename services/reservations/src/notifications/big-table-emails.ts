@@ -83,6 +83,8 @@ export interface UpcomingEvent extends EventDetails {
 export interface ConfirmedEvent extends UpcomingEvent {
   /** Formatted money, or null for a free proposal. */
   deposit: string | null;
+  /** The cancellation terms the guest accepted; `null` when the whole deposit always comes back. */
+  depositTerms: { freeHours: number; lateFee: string } | null;
 }
 
 /** "18:00" as the guest's language writes it. */
@@ -103,7 +105,14 @@ const toGuest = (to: string, subject: string, hello: string, body: string): Clos
 
 export function confirmationEmail(to: string, event: ConfirmedEvent): ClosureEmailInput {
   const { copy, facts, locale } = guestCopy(event);
-  const deposit = event.deposit ? ` ${copy.deposit(escapeHtml(event.deposit))}` : "";
+  const deposit = event.deposit
+    ? ` ${copy.deposit(escapeHtml(event.deposit))} ${copy.depositTerms(
+        event.depositTerms && {
+          freeHours: event.depositTerms.freeHours,
+          lateFee: escapeHtml(event.depositTerms.lateFee),
+        }
+      )}`
+    : "";
   return toGuest(
     to,
     copy.subject.confirmation(event.venueName),

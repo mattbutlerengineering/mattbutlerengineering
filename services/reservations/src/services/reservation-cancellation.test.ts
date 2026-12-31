@@ -46,6 +46,7 @@ vi.mock("./database.js", async () => {
       reservationEvent: { create: vi.fn() },
       // No event: an ordinary booking.
       reservation: { findUnique: vi.fn(async () => ({ eventId: null })) },
+      eventProposal: { findFirst: vi.fn(async () => null) },
     },
   });
 });
@@ -74,6 +75,7 @@ vi.mock("./venue.js", () => ({
   },
 }));
 
+import { prisma } from "./database.js";
 import { reservationService } from "./reservation.js";
 import { partyCame } from "./party-came.js";
 import { venueService } from "./venue.js";
@@ -169,6 +171,40 @@ const heldDeposit = {
 describe("cancelReservationWithDeposit", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+  });
+
+  it("refunds an event deposit by the terms the guest accepted, not the venue's policy today (#15534)", async () => {
+    const reservation = makeReservation({
+      startTime: new Date(Date.now() + 2 * 60 * 60 * 1000).toISOString(),
+    });
+    vi.mocked(prisma.reservation.findUnique).mockResolvedValueOnce({ eventId: "evt_1" } as never);
+    vi.mocked(prisma.eventProposal.findFirst).mockResolvedValueOnce({
+      acceptedTerms: {
+        freeCancellationHours: 24,
+        lateCancellationFeePercent: 50,
+        noShowFeePercent: 100,
+      },
+    } as never);
+    // The venue has since made the free window one hour: today's policy would refund in full.
+    vi.mocked(venueService.getPolicyById).mockResolvedValue({
+      ...venuePolicy,
+      freeCancellationHours: 1,
+    });
+    vi.mocked(depositService.getByReservationId).mockResolvedValueOnce({
+      ...heldDeposit,
+      status: "applied",
+      amountCents: 10000,
+    } as never);
+    depositService.refundCaptured.mockResolvedValueOnce({ refundedCents: 5000 } as never);
+    vi.mocked(reservationService.update).mockResolvedValueOnce({
+      ...reservation,
+      status: "CANCELLED",
+    } as never);
+
+    const result = await cancelReservationWithDeposit(reservation, "token123", makeDeps());
+
+    expect(result.success).toBe(true);
+    expect(depositService.refundCaptured).toHaveBeenCalledWith("dep_1", 5000, "cancelRefund");
   });
 
   it("forfeits the deposit at the no-show boundary (reservation already started)", async () => {

@@ -393,6 +393,27 @@ describe("DatePartySelector", () => {
       render(<DatePartySelector {...defaultProps} maxPartySize={8} partySize={9} />);
       expect(screen.queryByRole("textbox", { name: "Party Size" })).toBeNull();
     });
+
+    // Change-booking's floor on how far a guest may shrink a party (#4979 / ChangeBookingDialog):
+    // once minPartySize forces the typed field (because it exceeds the rendered button cap too),
+    // that field must refuse a size below the floor the same way it already refuses one above
+    // typedSizeLimit — not silently commit it and leave the guest with only the unrelated
+    // "choose a date" hint to explain the disabled button.
+    it("explains an unusable size below minPartySize and waits", () => {
+      const { field, onPartySizeChange } = typeSize({ minPartySize: 23 });
+      fireEvent.change(field, { target: { value: "15" } });
+      fireEvent.blur(field);
+      expect(onPartySizeChange).not.toHaveBeenCalled();
+      expect(screen.getByText(/enter a whole number of guests from 23 to/i)).toBeDefined();
+      expect(screen.getByText("Find Available Times")).toHaveProperty("disabled", true);
+    });
+
+    it("still takes a typed size at or above minPartySize", () => {
+      const { field, type, onPartySizeChange } = typeSize({ minPartySize: 23 });
+      type("23");
+      fireEvent.blur(field);
+      expect(onPartySizeChange).toHaveBeenCalledWith(23);
+    });
   });
 
   // A caller that knows there is genuinely no cap (e.g. the change-booking dialog, when the

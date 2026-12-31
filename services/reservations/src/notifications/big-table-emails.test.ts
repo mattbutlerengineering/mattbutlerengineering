@@ -72,7 +72,14 @@ describe("Big Table emails in the guest's language (#14896)", () => {
       "ne peut pas recevoir votre groupe de 24 personnes le dimanche 14 mars 2027.",
     ],
   ])("sends the yes and the no in %s", (locale, confirmed, yes, declined, no) => {
-    const upcoming = { ...event, startTime: "18:00", venueAddress: null, deposit: "$500", locale };
+    const upcoming = {
+      ...event,
+      startTime: "18:00",
+      venueAddress: null,
+      deposit: "$500",
+      depositTerms: null,
+      locale,
+    };
     const accepted = confirmationEmail("ada@example.com", upcoming);
     expect(accepted.subject).toBe(confirmed);
     expect(accepted.html).toContain(yes);
@@ -80,5 +87,19 @@ describe("Big Table emails in the guest's language (#14896)", () => {
     const refused = requestDeclinedEmail("ada@example.com", { ...event, locale });
     expect(refused.subject).toBe(declined);
     expect(refused.html).toContain(no);
+  });
+});
+
+describe("confirmationEmail deposit terms (#15534)", () => {
+  it("states the terms the guest accepted under", () => {
+    const mail = confirmationEmail("ada@example.com", {
+      ...event,
+      startTime: "18:00",
+      venueAddress: null,
+      deposit: "$500",
+      depositTerms: { freeHours: 48, lateFee: "$150" },
+    });
+    expect(mail.html).toContain("at least 48 hours before it starts");
+    expect(mail.html).toContain("the venue may keep $150");
   });
 });

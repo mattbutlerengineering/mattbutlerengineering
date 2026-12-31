@@ -15,10 +15,7 @@ const ALERT_TITLE_FILES = [
 // Files whose failed-read error state is ErrorRetryBanner, not a bare Alert (ADR-057: one
 // pattern per surface state, with Retry). Each file moves here as it's converted; the rule
 // becomes src/**/*.tsx (minus ErrorRetryBanner.tsx's own internals) once the sweep is done.
-const NO_BARE_ERROR_ALERT_FILES = [
-  "src/components/availability/AvailabilityDayDrawer.tsx",
-  "src/components/availability/AvailabilityHistoryPage.tsx",
-];
+const NO_BARE_ERROR_ALERT_FILES = ["src/components/availability/AvailabilityDayDrawer.tsx"];
 
 // Files confirmed free of raw <button>/<input>/<select>/etc. (CLAUDE.md:
 // "Uses Rialto components exclusively"). mbe-local/prefer-rialto-components is

@@ -51,6 +51,13 @@ const tx = vi.hoisted(() => ({
   reservationEvent: { create: vi.fn() },
   scheduledJob: { createMany: vi.fn() },
   table: {} as Row,
+  venue: {
+    findUnique: vi.fn().mockResolvedValue({
+      freeCancellationHours: 48,
+      lateCancellationFeePercent: 30,
+      noShowFeePercent: 100,
+    }),
+  },
 }));
 
 Object.assign(tx.eventProposal, {
@@ -424,6 +431,18 @@ describe("acceptProposal", () => {
     await expireEventHold({ venueId: "venue-1", eventId }, stripe.deps);
     expect(state.reservations.every((r) => r.status === "CONFIRMED")).toBe(true);
     expect(stripe.cancelPaymentIntent).not.toHaveBeenCalled();
+  });
+
+  it("stores the cancellation terms the guest accepted under (#15534)", async () => {
+    const m = makeDeps();
+    await acceptProposal(TOKEN_A, m.deps, NOW);
+    const eventId = state.proposals[0]!.eventId as string;
+    await finalizeEventAccept("venue-1", eventId);
+    expect(state.proposals[0]!.acceptedTerms).toEqual({
+      freeCancellationHours: 48,
+      lateCancellationFeePercent: 30,
+      noShowFeePercent: 100,
+    });
   });
 
   it("keeps an event paid in time whose payment notice is late", async () => {

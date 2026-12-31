@@ -761,13 +761,16 @@ model TableCombinationMember {
 /// `sub`; queried per request by requireVenueAccess so a revoked membership
 /// denies access immediately, without waiting for a JWT refresh.
 model VenueMembership {
-  id        String    @id @default(cuid())
-  userSub   String    @map("user_sub")
-  venueId   String    @map("venue_id")
-  venue     Venue     @relation(fields: [venueId], references: [id], onDelete: Cascade)
-  role      VenueRole @default(staff)
-  createdAt DateTime  @default(now()) @map("created_at")
-  updatedAt DateTime  @updatedAt @map("updated_at")
+  id          String    @id @default(cuid())
+  userSub     String    @map("user_sub")
+  venueId     String    @map("venue_id")
+  venue       Venue     @relation(fields: [venueId], references: [id], onDelete: Cascade)
+  role        VenueRole @default(staff)
+  /// Member's own sign-in display name (#15145), shown only to managers of this
+  /// venue. Never stores an email address.
+  displayName String?   @map("display_name")
+  createdAt   DateTime  @default(now()) @map("created_at")
+  updatedAt   DateTime  @updatedAt @map("updated_at")
 
   @@unique([userSub, venueId])
   @@index([userSub])
@@ -1416,6 +1419,8 @@ model EventProposal {
   expiresAt         DateTime?           @map("expires_at")
   status            EventProposalStatus @default(DRAFT)
   acceptedAt        DateTime?           @map("accepted_at")
+  /// The cancellation terms the guest accepted under (#15534). Null for a proposal accepted before they were kept: it follows the venue's current policy.
+  acceptedTerms     Json?               @map("accepted_terms")
   declineNote       String?             @map("decline_note")
   eventId           String?             @map("event_id")
   createdAt         DateTime            @default(now()) @map("created_at")
@@ -1593,10 +1598,11 @@ model ScheduledJob {
   runAt       DateTime           @map("run_at") @db.Timestamptz(3)
   lockedAt    DateTime?          @map("locked_at") @db.Timestamptz(3)
   lockedBy    String?            @map("locked_by")
-  attempts    Int                @default(0)
-  maxAttempts Int                @default(3) @map("max_attempts")
-  status      ScheduledJobStatus @default(PENDING)
-  lastError   String?            @map("last_error")
+  attempts         Int                @default(0)
+  maxAttempts      Int                @default(3) @map("max_attempts")
+  status           ScheduledJobStatus @default(PENDING)
+  cancelledForMove Boolean            @default(false) @map("cancelled_for_move")
+  lastError        String?            @map("last_error")
   createdAt   DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt   DateTime           @updatedAt @map("updated_at") @db.Timestamptz(3)
 

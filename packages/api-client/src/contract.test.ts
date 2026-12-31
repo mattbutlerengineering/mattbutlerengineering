@@ -132,8 +132,10 @@ describe("API Client ↔ Service Schema Contracts", () => {
         zodKeys(TeamMemberSchema),
         jsonSchemaKeys(members.members!.items as Record<string, unknown>)
       );
-      // No name or email crosses the wire: members are keyed by Auth0 sub only.
+      // Members are keyed by Auth0 sub; the sign-in display name (#15145) is
+      // the only name on the wire and no email crosses it.
       expect([...zodKeys(TeamMemberSchema)].sort()).toEqual([
+        "displayName",
         "isOwner",
         "isViewer",
         "role",

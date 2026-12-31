@@ -136,10 +136,11 @@ function reservationEvent(
 /** All a reminder needs to know about a reservation. */
 type ReminderSubject = Pick<Reservation, "id" | "venueId" | "startTime">;
 
-function cancelReminders(reservationId: string): JobOp[] {
+function cancelReminders(reservationId: string, forMove = false): JobOp[] {
   return REMINDERS.map(({ jobType }) => ({
     op: "cancel" as const,
     jobId: reminderJobId(jobType, reservationId),
+    ...(forMove ? { forMove: true as const } : {}),
   }));
 }
 
@@ -177,7 +178,7 @@ function reminderOps(
       const op = { op: mode, jobType, jobId, delayMs, payload };
       return [rerun && mode === "schedule" ? { ...op, op: mode, rerun: true } : op];
     }
-    return mode === "replace-if-present" ? [{ op: "cancel", jobId }] : [];
+    return mode === "replace-if-present" ? [{ op: "cancel", jobId, forMove: true }] : [];
   });
 }
 
@@ -270,7 +271,7 @@ function planForFact(fact: TransitionFact, now: Date): PlannedEffect[] {
       return [
         ...(fact.timeChanged
           ? [
-              ...cancelReminders(fact.after.id).map((op) => background(job(op), "log")),
+              ...cancelReminders(fact.after.id, true).map((op) => background(job(op), "log")),
               // The modified email below carries the new details: no second confirmation.
               ...reminderOps(fact.after, now, "schedule", true).map((op) =>
                 background(job(op), "log")

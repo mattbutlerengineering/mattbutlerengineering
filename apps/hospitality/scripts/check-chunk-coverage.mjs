@@ -42,7 +42,6 @@ export const UNBUDGETED_CHUNK_ALLOWLIST = [
   "dist/assets/InvitePage-*.js",
   "dist/assets/ManageReservationPage-*.js",
   "dist/assets/MenusPage-*.js",
-  "dist/assets/ProfilePage-*.js",
   "dist/assets/ReservationsPage-*.js",
   "dist/assets/SettingsPage-*.js",
   "dist/assets/TimelinePage-*.js",

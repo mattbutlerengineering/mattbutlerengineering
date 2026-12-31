@@ -2,6 +2,7 @@ import type { Page } from "@playwright/test";
 import { test, expect } from "./fixtures.js";
 import { localDay } from "./local-day.js";
 import { waitForPageIdle } from "./pages/page-idle.js";
+import { chooseCancelReason } from "./pages/cancel-dialog.js";
 import { TimelinePage } from "./pages/timeline-page.js";
 
 // #8046: Seat now over Bob's open details surface opens the walk-in's surface. Escape on it must
@@ -53,6 +54,7 @@ test("Cancel after Seat now lands on the walk-in's block at phone width (#8098)"
   await seatWalkInOverBob(mockedPage, PHONE);
   await mockedPage.getByRole("button", { name: "Cancel Reservation", exact: true }).click();
   const dialog = mockedPage.getByRole("dialog", { name: "Cancel Reservation" });
+  await chooseCancelReason(dialog);
   await dialog.getByRole("button", { name: "Cancel Reservation", exact: true }).click();
 
   await settleAfterClose(mockedPage);

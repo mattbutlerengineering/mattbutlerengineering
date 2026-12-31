@@ -9,9 +9,19 @@ export const TEAM_ROLES = ["manager", "host"] as const;
 
 export const TeamRoleSchema = z.enum(TEAM_ROLES);
 
-/** One venue member. Members are keyed by their Auth0 `sub`; the service stores no name or email. */
+/**
+ * One venue member. Members are keyed by their Auth0 `sub`. A member's own
+ * sign-in display name may be stored on their membership (#15145), visible
+ * only to managers of that venue; emails are never stored or returned.
+ */
 export const TeamMemberSchema = z.object({
   userSub: z.string(),
+  /**
+   * Member's sign-in display name, visible only to managers of this venue.
+   * `null` for Hosts, before the member has signed in with a usable name, or
+   * when their sign-in carried only an email address.
+   */
+  displayName: z.string().nullable(),
   role: TeamRoleSchema,
   /** True for the caller's own membership row. */
   isViewer: z.boolean(),

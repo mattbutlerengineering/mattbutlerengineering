@@ -283,9 +283,27 @@ export function buildDepositEnabledPublicVenueConfigFixture(): PublicVenueConfig
 export function buildVenueTeamFixture(): VenueTeam {
   return VenueTeamSchema.parse({
     members: [
-      { userSub: "auth0|e2e-owner", role: "manager", isViewer: false, isOwner: true },
-      { userSub: "auth0|e2e-manager", role: "manager", isViewer: true, isOwner: false },
-      { userSub: "auth0|e2e-host", role: "host", isViewer: false, isOwner: false },
+      {
+        userSub: "auth0|e2e-owner",
+        displayName: "Olive Chen",
+        role: "manager",
+        isViewer: false,
+        isOwner: true,
+      },
+      {
+        userSub: "auth0|e2e-manager",
+        displayName: "Maria Lopez",
+        role: "manager",
+        isViewer: true,
+        isOwner: false,
+      },
+      {
+        userSub: "auth0|e2e-host",
+        displayName: "Sam Rivera",
+        role: "host",
+        isViewer: false,
+        isOwner: false,
+      },
     ],
     hostEmergencyClose: false,
     viewerRole: "manager",
