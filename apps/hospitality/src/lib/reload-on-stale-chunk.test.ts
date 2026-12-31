@@ -48,11 +48,25 @@ describe("installStaleChunkReload", () => {
   it("does not reload again inside the guard window, so a genuinely broken deploy cannot loop", () => {
     window.dispatchEvent(preloadError());
     now += 5_000;
+    // The reloaded page installs its own handler.
+    dispose();
+    dispose = installStaleChunkReload({ target: window, storage, reload, now: () => now });
     const second = preloadError();
     window.dispatchEvent(second);
 
     expect(reload).toHaveBeenCalledTimes(1);
     expect(second.defaultPrevented).toBe(false);
+  });
+
+  it("holds back the page's other failures while its reload is on the way (#15439)", () => {
+    // Vite reports a stale route's stylesheet and its script one after the other.
+    window.dispatchEvent(preloadError());
+    now += 1_000;
+    const script = preloadError();
+    window.dispatchEvent(script);
+
+    expect(reload).toHaveBeenCalledTimes(1);
+    expect(script.defaultPrevented).toBe(true);
   });
 
   it("reloads again once the guard window has passed", () => {
