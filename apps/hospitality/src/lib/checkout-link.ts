@@ -70,7 +70,8 @@ export function storeCheckoutAmount(holdId: string, amountCents: number): void {
 
 export function readCheckoutAmount(holdId: string): number | null {
   const stored = tryStorage((storage) => storage.getItem(`${AMOUNT_PREFIX}${holdId}`), null);
-  return stored === null ? null : Number(stored);
+  const cents = Number(stored);
+  return Number.isInteger(cents) && cents > 0 ? cents : null;
 }
 
 /** Remembers that this hold became a booking, so a reload says so instead of "link incomplete" (#15457). */

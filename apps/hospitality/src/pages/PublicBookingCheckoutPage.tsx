@@ -208,7 +208,10 @@ function PublicBookingCheckoutContent({
     };
   }, [venueConfig]);
 
-  const resumedCents = confirmed?.resumedAmountCents;
+  // After a reload the server does not say the amount again while the deposit stands.
+  const resumedCents = confirmed
+    ? confirmed.resumedAmountCents
+    : hold && (readCheckoutAmount(hold.id) ?? undefined);
   const chargedCents =
     existingIntent && existingIntent.holdId === activeHold?.id
       ? existingIntent.amountCents

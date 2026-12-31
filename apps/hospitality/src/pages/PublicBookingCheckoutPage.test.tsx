@@ -387,7 +387,8 @@ describe("PublicBookingCheckoutPage (#13694)", () => {
     first.unmount();
 
     const second = renderPage(url);
-    fireEvent.click(await screen.findByRole("button", { name: "Deposit exists" }));
+    expect((await screen.findByTestId("payment-amount")).textContent).toBe("1500");
+    fireEvent.click(screen.getByRole("button", { name: "Deposit exists" }));
     expect((await screen.findByTestId("confirmation-deposit")).textContent).toBe("1500:usd");
     second.unmount();
 
@@ -395,8 +396,12 @@ describe("PublicBookingCheckoutPage (#13694)", () => {
     expect(screen.getByText("Your booking is confirmed")).toBeInTheDocument();
   });
 
-  it("shows no amount after a reload when it does not know what was authorised (#15467)", async () => {
+  it.each([
+    ["is missing", null],
+    ["is not an amount", "undefined"],
+  ])("shows no amount after a reload when the stored one %s (#15467)", async (_case, stored) => {
     window.sessionStorage.setItem("mbe:checkout-session:hold_1", "sess_from_storage");
+    if (stored) window.sessionStorage.setItem("mbe:checkout-amount:hold_1", stored);
     mockConfirmForVenue.mockResolvedValueOnce({ reservation: { id: "res_1" }, manageToken: null });
     renderPage("/book/the-oak-table/checkout?holdId=hold_1");
 
