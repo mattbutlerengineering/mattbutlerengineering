@@ -131,7 +131,9 @@ export async function getProposalPublicView(
     const timePair = resolveEventTimePair(row, row.request);
     const theme = toPublicVenueTheme((row.venue.settings as { theme?: unknown } | null)?.theme);
     const { address } = nightOfVenueFields(row.venue.settings);
-    const phone = (row.venue.settings as { phone?: string } | null)?.phone;
+    // Settings are stored loosely, and one bad value must not fail the client's whole page.
+    const storedPhone = (row.venue.settings as { phone?: unknown } | null)?.phone;
+    const phone = typeof storedPhone === "string" ? storedPhone.trim() : "";
 
     return {
       kind: "ok",

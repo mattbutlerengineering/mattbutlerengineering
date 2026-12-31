@@ -265,6 +265,25 @@ describe("getProposalPublicView", () => {
     });
   });
 
+  it.each([5550142, "   ", null])(
+    "leaves out a stored phone that is not a usable string: %j (#15403)",
+    async (phone) => {
+      tx.eventProposal.findFirst.mockResolvedValue(
+        proposal({
+          venue: {
+            name: "The Oak Table",
+            slug: "the-oak-table",
+            currencyCode: "USD",
+            settings: { phone },
+          },
+        })
+      );
+      const result = await getProposalPublicView(TOKEN, NOW);
+      if (result.kind !== "ok") throw new Error(result.kind);
+      expect(result.view.venue).not.toHaveProperty("phone");
+    }
+  );
+
   it("projects a valid venue theme and strips undeclared keys (#12872)", async () => {
     const validTheme = { accent: "#7a1f3d", accentHover: "#8c2a4a", source: "manual" };
     tx.eventProposal.findFirst.mockResolvedValue(
