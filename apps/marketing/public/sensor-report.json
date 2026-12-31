@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-31T01:20:36.032Z",
+  "generated_at": "2026-12-31T19:05:36.383Z",
   "period": {
     "start": "2026-12-24",
     "end": "2026-12-31"
@@ -42,94 +42,94 @@
         {
           "metric": "review-burden",
           "state": "fresh",
-          "age_days": 0.28,
-          "latest": "2026-12-30T18:37:14.076Z",
+          "age_days": 0.01,
+          "latest": "2026-12-31T18:55:27.226Z",
           "max_age_days": 3
         },
         {
           "metric": "queue-telemetry",
           "state": "fresh",
-          "age_days": 0.02,
-          "latest": "2026-12-31T00:49:11.000Z",
+          "age_days": 0.04,
+          "latest": "2026-12-31T18:07:10.000Z",
           "max_age_days": 3
         },
         {
           "metric": "queueEfficiency",
           "state": "fresh",
-          "age_days": 1.06,
-          "latest": "2026-12-30T00:00:00.000Z",
+          "age_days": 0.8,
+          "latest": "2026-12-31T00:00:00.000Z",
           "max_age_days": 5
         },
         {
           "metric": "sdlcSpeed",
           "state": "fresh",
-          "age_days": 3.06,
+          "age_days": 3.8,
           "latest": "2026-12-28T00:00:00.000Z",
           "max_age_days": 14
         },
         {
           "metric": "lighthouse",
           "state": "fresh",
-          "age_days": 3.06,
+          "age_days": 3.8,
           "latest": "2026-12-28T00:00:00.000Z",
           "max_age_days": 21
         },
         {
           "metric": "sentry-errors",
           "state": "fresh",
-          "age_days": 1.06,
+          "age_days": 1.8,
           "latest": "2026-12-30T00:00:00.000Z",
           "max_age_days": 5
         },
         {
           "metric": "audit-coverage",
           "state": "fresh",
-          "age_days": 2.06,
+          "age_days": 2.8,
           "latest": "2026-12-29T00:00:00.000Z",
           "max_age_days": 21
         },
         {
           "metric": "mutation-score",
           "state": "fresh",
-          "age_days": 10.06,
+          "age_days": 10.8,
           "latest": "2026-12-21T00:00:00.000Z",
           "max_age_days": 21
         },
         {
           "metric": "ai-issue-feedback",
           "state": "fresh",
-          "age_days": 0.25,
-          "latest": "2026-12-30T19:16:16.096Z",
+          "age_days": 0,
+          "latest": "2026-12-31T19:00:06.198Z",
           "max_age_days": 5
         },
         {
           "metric": "shipped-features",
           "state": "fresh",
-          "age_days": 0.6,
+          "age_days": 1.33,
           "latest": "2026-12-30T11:03:35.000Z",
           "max_age_days": 14
         },
         {
           "metric": "marketing-metrics",
           "state": "fresh",
-          "age_days": 0.57,
+          "age_days": 1.31,
           "latest": "2026-12-30T11:41:43.065Z",
           "max_age_days": 3
         },
         {
           "metric": "search-console",
           "state": "fresh",
-          "age_days": 0.28,
-          "latest": "2026-12-30T18:40:56.531Z",
+          "age_days": 0,
+          "latest": "2026-12-31T19:00:06.253Z",
           "max_age_days": 5
         }
       ]
     },
     "reviewBurden": {
       "available": true,
-      "collected_at": "2026-12-30T18:37:14.076Z",
+      "collected_at": "2026-12-31T18:55:27.226Z",
       "window_days": 7,
-      "total_closed_prs": 825,
+      "total_closed_prs": 802,
       "total_reviewers": 0,
       "total_reviews": 0,
       "overall_rubber_stamp_ratio": 0,
@@ -140,74 +140,74 @@
     },
     "productionHealth": {
       "available": true,
-      "collected_at": "2026-12-30T23:16:06Z",
+      "collected_at": "2026-12-31T13:54:20Z",
       "endpoints": [
         {
           "name": "users-health",
           "status": "healthy",
           "http_code": 200,
-          "latency_ms": 289
+          "latency_ms": 1037
         },
         {
           "name": "reservations-health",
           "status": "healthy",
           "http_code": 200,
-          "latency_ms": 215
+          "latency_ms": 176
         },
         {
           "name": "agent-health",
           "status": "healthy",
           "http_code": 200,
-          "latency_ms": 212
+          "latency_ms": 194
         },
         {
           "name": "marketing-site",
           "status": "healthy",
           "http_code": 200,
-          "latency_ms": 363
+          "latency_ms": 235
         },
         {
           "name": "hospitality-site",
           "status": "healthy",
           "http_code": 200,
-          "latency_ms": 118
+          "latency_ms": 135
         },
         {
           "name": "rialto-storybook",
           "status": "healthy",
           "http_code": 200,
-          "latency_ms": 217
+          "latency_ms": 197
         }
       ]
     },
     "prCategoryMetrics": {
       "available": true,
-      "total_prs": 95,
-      "total_merged": 92,
-      "total_closed_without_merge": 3,
+      "total_prs": 92,
+      "total_merged": 91,
+      "total_closed_without_merge": 1,
       "by_category": {
-        "tier:sensitive": {
-          "merged": 26,
-          "closed_without_merge": 0,
-          "acceptance_rate": 1
-        },
         "tier:standard": {
-          "merged": 57,
+          "merged": 54,
           "closed_without_merge": 1,
           "acceptance_rate": 0.98
         },
-        "dependencies": {
-          "merged": 1,
+        "tier:sensitive": {
+          "merged": 24,
           "closed_without_merge": 0,
           "acceptance_rate": 1
         },
-        "priority:critical": {
-          "merged": 0,
-          "closed_without_merge": 1,
-          "acceptance_rate": 0
+        "dependencies": {
+          "merged": 3,
+          "closed_without_merge": 0,
+          "acceptance_rate": 1
         },
         "tier:critical": {
           "merged": 6,
+          "closed_without_merge": 0,
+          "acceptance_rate": 1
+        },
+        "audit": {
+          "merged": 2,
           "closed_without_merge": 0,
           "acceptance_rate": 1
         },
@@ -215,11 +215,6 @@
           "merged": 2,
           "closed_without_merge": 0,
           "acceptance_rate": 1
-        },
-        "audit": {
-          "merged": 0,
-          "closed_without_merge": 1,
-          "acceptance_rate": 0
         }
       }
     },
@@ -235,7 +230,7 @@
       "avg_turns_per_session": 0,
       "queue": {
         "sessions_7d": 10,
-        "sessions_without_usage_7d": 492,
+        "sessions_without_usage_7d": 475,
         "tokens_7d": 1391799,
         "cost_7d_usd": null,
         "cost_known_sessions_7d": 0
@@ -246,36 +241,36 @@
       "spend_today_usd": 0,
       "spend_7d_usd": 0,
       "spend_30d_usd": 0,
-      "cache_read_tokens": 5729820,
-      "output_tokens": 26070,
-      "cache_creation_tokens": 105489,
-      "cache_hit_rate": 0.9819,
+      "cache_read_tokens": 243403,
+      "output_tokens": 1004,
+      "cache_creation_tokens": 42699,
+      "cache_hit_rate": 0.8507,
       "by_model": {
         "claude-sonnet-5": {
           "cost": 0,
-          "input_tokens": 88,
-          "output_tokens": 26070,
-          "cache_read_tokens": 5729820,
-          "cache_creation_tokens": 105489
+          "input_tokens": 6,
+          "output_tokens": 1004,
+          "cache_read_tokens": 243403,
+          "cache_creation_tokens": 42699
         }
       }
     },
     "ciHealth": {
       "available": true,
       "total_runs": 30,
-      "completed": 29,
-      "passed": 9,
+      "completed": 28,
+      "passed": 11,
       "failed": 0,
       "phantom": 0,
       "pass_rate_pct": 100,
       "most_recent": {
-        "databaseId": 52877682585,
-        "status": "completed",
-        "conclusion": "success",
-        "createdAt": "2026-12-31T01:19:41Z",
-        "name": "Circuit Breaker",
+        "databaseId": 53022284111,
+        "status": "queued",
+        "conclusion": null,
+        "createdAt": "2026-12-31T19:05:35Z",
+        "name": "Merge Queue",
         "headBranch": "main",
-        "headSha": "5bfec519b0e295d553118b6cc26ca0c4b530f3ef",
+        "headSha": "3203fe2e4e80531a23f3c248762522dd8267ee80",
         "event": "workflow_run"
       }
     },
@@ -483,39 +478,46 @@
     },
     "issues": {
       "available": true,
-      "open": 57,
+      "open": 51,
       "created_7d": 200,
       "closed_7d": 200,
       "closure_rate": 100,
-      "queue_depth": 2,
+      "queue_depth": 1,
       "agent_failed": 0
     },
     "issueFeedback": {
       "available": true,
-      "collected_at": "2026-12-30T19:16:16.096Z",
+      "collected_at": "2026-12-31T19:00:06.198Z",
       "category_count": 8,
       "unhealthy_categories": [],
       "categories": {
-        "feature": {
-          "total": 92,
-          "accepted": 81,
-          "rejected": 1,
-          "wontfix": 10,
-          "rejection_rate": 0.010869565217391304
-        },
         "meta-improvement": {
-          "total": 25,
-          "accepted": 19,
-          "rejected": 2,
+          "total": 27,
+          "accepted": 20,
+          "rejected": 3,
           "wontfix": 4,
-          "rejection_rate": 0.08
+          "rejection_rate": 0.1111111111111111
+        },
+        "sentry": {
+          "total": 9,
+          "accepted": 9,
+          "rejected": 0,
+          "wontfix": 0,
+          "rejection_rate": 0
+        },
+        "feature": {
+          "total": 83,
+          "accepted": 73,
+          "rejected": 1,
+          "wontfix": 9,
+          "rejection_rate": 0.012048192771084338
         },
         "ci-fix": {
-          "total": 57,
-          "accepted": 26,
+          "total": 60,
+          "accepted": 28,
           "rejected": 1,
-          "wontfix": 30,
-          "rejection_rate": 0.017543859649122806
+          "wontfix": 31,
+          "rejection_rate": 0.016666666666666666
         },
         "dependencies": {
           "total": 9,
@@ -525,27 +527,20 @@
           "rejection_rate": 0
         },
         "acmm": {
-          "total": 3,
+          "total": 2,
           "accepted": 1,
           "rejected": 0,
-          "wontfix": 2,
+          "wontfix": 1,
           "rejection_rate": 0
         },
         "audit": {
-          "total": 12,
-          "accepted": 7,
+          "total": 9,
+          "accepted": 5,
           "rejected": 0,
-          "wontfix": 5,
+          "wontfix": 4,
           "rejection_rate": 0
         },
         "agent-failed": {
-          "total": 1,
-          "accepted": 1,
-          "rejected": 0,
-          "wontfix": 0,
-          "rejection_rate": 0
-        },
-        "sentry": {
           "total": 1,
           "accepted": 1,
           "rejected": 0,
@@ -574,9 +569,9 @@
     },
     "codeChurn": {
       "available": true,
-      "churn_rate": 0.001,
-      "total_lines_added_7d": 1639182,
-      "lines_churned_7d": 2103,
+      "churn_rate": 0.003,
+      "total_lines_added_7d": 1646513,
+      "lines_churned_7d": 4625,
       "window_days": 7,
       "churn_threshold": 0.3
     },
@@ -689,15 +684,15 @@
       "available": true,
       "flaky_count": 0,
       "flaky_tests": [],
-      "total_runs": 4398793,
-      "window_shas": 93
+      "total_runs": 4468558,
+      "window_shas": 96
     },
     "e2eStability": {
       "available": true,
       "consecutive_failures": 0,
       "total_runs": 30,
-      "total_non_frontend_runs": 2,
-      "summary": "E2E stable: no consecutive failures on non-frontend runs (2 runs checked)"
+      "total_non_frontend_runs": 6,
+      "summary": "E2E stable: no consecutive failures on non-frontend runs (6 runs checked)"
     },
     "queueEfficiency": {
       "available": true,
