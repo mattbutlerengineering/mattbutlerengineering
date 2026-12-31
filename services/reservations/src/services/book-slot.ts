@@ -99,11 +99,11 @@ async function combinationStillTakes(
   partySize: number,
   combinationId?: string | null
 ): Promise<boolean> {
-  for (const id of tableIds) {
-    const [table] = await tx.$queryRaw<
-      Array<{ isActive: boolean }>
-    >`SELECT is_active AS "isActive" FROM "tables" WHERE id = ${id} FOR SHARE`;
-    if (!table || !table.isActive) return false;
+  const members = await tx.$queryRaw<
+    Array<{ id: string; isActive: boolean }>
+  >`SELECT id, is_active AS "isActive" FROM "tables" WHERE id IN (${Prisma.join(tableIds)}) FOR SHARE`;
+  if (members.length !== tableIds.length || members.some((table) => !table.isActive)) {
+    return false;
   }
   if (combinationId) {
     const [combo] = await tx.$queryRaw<
