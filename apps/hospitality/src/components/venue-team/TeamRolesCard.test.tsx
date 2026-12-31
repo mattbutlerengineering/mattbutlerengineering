@@ -131,8 +131,20 @@ describe("TeamRolesCard", () => {
     teamQuery.value = {
       data: {
         members: [
-          { userSub: "auth0|missing", displayName: null, role: "manager", isViewer: true, isOwner: true },
-          { userSub: "auth0|blank", displayName: "   ", role: "host", isViewer: false, isOwner: false },
+          {
+            userSub: "auth0|missing",
+            displayName: null,
+            role: "manager",
+            isViewer: true,
+            isOwner: true,
+          },
+          {
+            userSub: "auth0|blank",
+            displayName: "   ",
+            role: "host",
+            isViewer: false,
+            isOwner: false,
+          },
           {
             userSub: "auth0|email",
             displayName: "sam@example.com",
