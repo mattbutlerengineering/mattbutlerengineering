@@ -2,7 +2,13 @@
 
 .root {
   position: relative;
-  padding: var(--rialto-space-sm);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  box-sizing: border-box;
+  block-size: var(--hospitality-chrome-row);
+  flex-shrink: 0;
+  padding-inline: var(--rialto-space-sm);
   border-block-end: 1px solid var(--rialto-border);
 }
 

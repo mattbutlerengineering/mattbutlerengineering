@@ -239,6 +239,7 @@
     width: 280px;
     max-width: 80vw;
     height: 100dvh;
+    border-inline-end: 1px solid var(--rialto-border);
     box-shadow: var(--rialto-shadow-lg);
     transform: translateX(-100%);
     transition: transform var(--rialto-duration-slow) ease;

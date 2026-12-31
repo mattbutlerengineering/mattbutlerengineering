@@ -18,6 +18,7 @@ const RULES = [
   "spacing",
   "motion-timing",
   "raw-color",
+  "borderless-panel",
   "breakpoint",
 ] as const;
 

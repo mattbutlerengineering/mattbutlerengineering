@@ -55,9 +55,8 @@
 
 .menuLink {
   display: block;
+  composes: panel from "../styles/panel.module.css";
   padding: var(--rialto-space-md);
-  border-radius: var(--rialto-radius-default);
-  box-shadow: var(--rialto-shadow-md);
   color: inherit;
   text-decoration: none;
 }

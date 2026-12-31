@@ -28,6 +28,8 @@
   overflow: hidden;
   background: var(--rialto-surface);
   color: var(--rialto-text-primary);
+  /* ADR-090: the venue switcher and the breadcrumb bar end on one divider. */
+  --hospitality-chrome-row: 3.5rem;
 }
 
 /* ── Docked sidecar chat wrapper ────────────── */
@@ -53,6 +55,7 @@
   border: none;
   border-radius: var(--rialto-radius-default);
   background: transparent;
+  box-shadow: none;
   color: var(--rialto-text-secondary);
   cursor: pointer;
   transition:
@@ -169,6 +172,8 @@
   gap: var(--rialto-space-xs);
   padding: var(--rialto-space-sm) var(--rialto-space-md);
   border: none;
+  border-radius: 0;
+  box-shadow: none;
   border-block-start: 1px solid var(--rialto-border);
   background: var(--rialto-surface-elevated);
   color: var(--rialto-text-tertiary);
@@ -209,7 +214,10 @@
   margin-inline: calc(-1 * var(--rialto-space-lg));
   margin-block-start: calc(-1 * var(--rialto-space-lg));
   padding-inline: var(--rialto-space-lg);
-  padding-block: var(--rialto-space-sm);
+  box-sizing: border-box;
+  /* A floor, not a height: on a phone the trail wraps and the bar grows with it. */
+  min-block-size: var(--hospitality-chrome-row);
+  padding-block: var(--rialto-space-xs);
   border-block-end: 1px solid var(--rialto-border);
   background: var(--rialto-surface);
   flex-shrink: 0;

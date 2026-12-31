@@ -1,0 +1,10 @@
+/*
+ * ADR-090: a resting panel. The same outline, radius, fill and shadow as rialto's `Card`, for the
+ * places a panel cannot be one (a list, a strip, a row of its own).
+ */
+.panel {
+  border: 1px solid var(--rialto-border);
+  border-radius: var(--rialto-radius-soft);
+  background: var(--rialto-surface-elevated);
+  box-shadow: var(--rialto-shadow-sm);
+}

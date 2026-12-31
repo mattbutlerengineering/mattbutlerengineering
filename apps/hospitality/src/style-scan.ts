@@ -116,9 +116,33 @@ function cssRules(file: string, css: string): Offender[] {
   return found;
 }
 
+/** A cast shadow tier. Focus, pressed and glow shadows are states, not elevation. */
+const PANEL_SHADOW = /(?:^|[;\s])box-shadow\s*:[^;]*var\(--rialto-shadow-(?:sm|md|lg|elevated)\)/;
+const OUTLINE =
+  /(?:^|[;\s])(?:border(?:-(?:block|inline)-(?:start|end))?\s*:(?!\s*(?:none|0)\b)|composes\s*:[^;]*panel\.module\.css)/;
+
+/** ADR-090: a surface that casts a resting shadow also has an outline, as rialto `Card` does. */
+function borderlessPanels(file: string, css: string): Offender[] {
+  const clean = stripComments(css);
+  return [...clean.matchAll(/([^{}]+)\{([^{}]*)\}/g)]
+    .filter(([, selector = "", body = ""]) => {
+      return (
+        !/:(?:hover|focus|active)/.test(selector) && PANEL_SHADOW.test(body) && !OUTLINE.test(body)
+      );
+    })
+    .map((m) => ({
+      rule: "borderless-panel",
+      file,
+      line: clean.slice(0, m.index + m[0].indexOf("{")).split("\n").length,
+    }));
+}
+
 /** Every ADR-050 style-scale offender in the app's CSS. Empty after the allowlists are applied = passes. */
 export function scanCss(): Offender[] {
-  return walk(SRC, [".css"]).flatMap((path) => cssRules(rel(path), readFileSync(path, "utf8")));
+  return walk(SRC, [".css"]).flatMap((path) => {
+    const css = readFileSync(path, "utf8");
+    return [...cssRules(rel(path), css), ...borderlessPanels(rel(path), css)];
+  });
 }
 
 function flatten(node: object, prefix = ""): [string, string][] {

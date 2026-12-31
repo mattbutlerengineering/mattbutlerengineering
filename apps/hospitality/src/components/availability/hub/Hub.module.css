@@ -39,14 +39,13 @@
 
 /* The date field, its answer, and the way to the whole month, in one strip. */
 .check {
+  composes: panel from "../../../styles/panel.module.css";
+
   display: flex;
   flex-wrap: wrap;
   align-items: flex-end;
   gap: var(--rialto-space-sm) var(--rialto-space-lg);
   padding: var(--rialto-space-md) var(--rialto-space-lg);
-  border-radius: var(--rialto-radius-soft);
-  background: var(--rialto-surface-elevated);
-  box-shadow: var(--rialto-shadow-sm);
 }
 
 /* Beside the field where there is room, so the answer moves nothing; else on its own line. */
@@ -64,12 +63,11 @@
 }
 
 .rows {
+  composes: panel from "../../../styles/panel.module.css";
+
   margin: 0;
   padding: 0;
   overflow: hidden;
-  border-radius: var(--rialto-radius-soft);
-  background: var(--rialto-surface-elevated);
-  box-shadow: var(--rialto-shadow-sm);
   /* Empty, not `none`: Safari stops announcing a list whose style is `none`. */
   list-style-type: "";
   counter-reset: hub-row;

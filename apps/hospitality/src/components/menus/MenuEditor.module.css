@@ -5,13 +5,12 @@
 }
 
 .panel {
+  composes: panel from "../../styles/panel.module.css";
+
   display: flex;
   flex-direction: column;
   gap: var(--rialto-space-md);
   padding: var(--rialto-space-md);
-  background: var(--rialto-surface);
-  border-radius: var(--rialto-radius-soft);
-  box-shadow: var(--rialto-shadow-sm);
 }
 
 .sectionHeader {

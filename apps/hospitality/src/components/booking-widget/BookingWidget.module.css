@@ -1,6 +1,7 @@
 .widget {
   background: var(--rialto-surface);
   border-radius: var(--rialto-radius-soft);
+  border: 1px solid var(--rialto-border);
   box-shadow: var(--rialto-shadow-lg);
   padding: var(--rialto-space-lg);
   max-inline-size: 28rem;
