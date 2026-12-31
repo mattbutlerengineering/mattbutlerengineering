@@ -1339,6 +1339,7 @@ none this run (0 `agent-skip`).
 **Skill proposals:** not run — today is Wednesday, not the configured Friday extraction day
 **Fix-protocol PRs:** none opened — no regression surfaced this fire to root-cause or fix; no finding reached section 4 either.
 **Issues filed:** 0
+
 ## 2026-12-31 — mbe-evening (progress-tracker)
 
 ### Metrics
