@@ -242,8 +242,14 @@ function PaymentForm({ due, onPaid }: { due: PaymentDue; onPaid: () => void }) {
         elements,
         redirect: "if_required",
       });
-      if (result.error) setError(failureOf(result.error, t, "accept"));
-      else onPaid();
+      if (result.error) {
+        // Stripe words its own refusals for the guest; its error is not an API error (#15474).
+        setError({
+          detail: result.error.message || t("bookingWidget.payment.failed"),
+          retryable: true,
+          action: "accept",
+        });
+      } else onPaid();
     } catch (err) {
       setError(failureOf(err, t, "accept"));
     } finally {

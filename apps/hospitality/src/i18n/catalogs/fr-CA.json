@@ -2772,6 +2772,7 @@
     "bookOwn": "Réserver votre propre table",
     "replied": "Merci, {{name}}. Votre réponse figure sur la liste.",
     "full": "Il ne reste plus de places pour cette invitation.",
+    "nameRefused": "N’utilisez que des lettres dans votre prénom (espaces, apostrophes, points et traits d’union permis).",
     "gone": "Cette invitation n'est plus disponible. Actualisez la page pour en savoir plus.",
     "error": "Une erreur s'est produite. Veuillez réessayer.",
     "endedHeading": "Cette invitation est terminée",

@@ -2772,6 +2772,7 @@
     "bookOwn": "Reserva tu propia mesa",
     "replied": "Gracias, {{name}}. Tu respuesta ya está en la lista.",
     "full": "Esta invitación ya no tiene lugares disponibles.",
+    "nameRefused": "Usa solo letras en tu nombre (se permiten espacios, apóstrofos, puntos y guiones).",
     "gone": "Esta invitación ya no está disponible. Actualiza la página para ver los detalles.",
     "error": "Algo salió mal. Inténtalo de nuevo.",
     "endedHeading": "Esta invitación ha terminado",

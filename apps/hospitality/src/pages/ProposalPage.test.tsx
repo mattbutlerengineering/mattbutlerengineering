@@ -595,6 +595,30 @@ describe("ProposalPage", () => {
     await screen.findByText(/this proposal has been accepted/i, undefined, { timeout: 4000 });
   });
 
+  it("says why the card was refused (#15474)", async () => {
+    mockConfirmPayment.mockResolvedValueOnce({
+      error: { type: "card_error", message: "Your card was declined." },
+    });
+    mockFetch.mockResolvedValueOnce(json(200, { data: proposal })).mockResolvedValueOnce(
+      json(200, {
+        data: {
+          status: "PAYMENT_REQUIRED",
+          clientSecret: "pi_prop_secret",
+          amountCents: 50000,
+          currency: "usd",
+        },
+      })
+    );
+    renderPage();
+
+    fireEvent.click(await screen.findByRole("button", { name: /^accept & pay/i }));
+    await screen.findByTestId("payment-element");
+    fireEvent.click(screen.getByRole("button", { name: /pay \$500\.00 deposit/i }));
+
+    expect(await screen.findByText("Your card was declined.")).toBeInTheDocument();
+    expect(screen.queryByText(/something went wrong/i)).not.toBeInTheDocument();
+  });
+
   it("recovers busy state and surfaces error if stripe.confirmPayment rejects unexpectedly (#12870)", async () => {
     mockConfirmPayment.mockRejectedValueOnce(new Error("Stripe iframe disconnected"));
     mockFetch.mockResolvedValueOnce(json(200, { data: proposal })).mockResolvedValueOnce(
