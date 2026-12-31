@@ -1354,6 +1354,8 @@
       "eventTable": "Cette table fait partie d’un événement. S’il y a un dépôt, il reste avec l’événement tant qu’il a d’autres tables et est réglé à l’annulation de la dernière.",
       "eventDeposit": "Dépôt de l’événement : {{amount}}.",
       "reasonLabel": "Motif",
+      "reasonPlaceholder": "Choisissez un motif",
+      "reasonRequired": "Choisissez pourquoi cette réservation est annulée.",
       "reasons": {
         "guestCancelled": "Annulée par le client",
         "noShow": "Absent",
@@ -2229,7 +2231,7 @@
     },
     "calendar": {
       "title": "Ajouter au calendrier",
-      "downloadIcs": "Télécharger le fichier .ics",
+      "appleOrOther": "Apple ou autre calendrier",
       "google": "Google Agenda",
       "outlook": "Outlook",
       "entryTitle": "Réservation – {{venue}}",
@@ -2669,6 +2671,7 @@
   "partyInvite": {
     "heading": "Invitez votre groupe",
     "hint": "Envoyez un lien pour que vos invités confirment leur présence. Il ne permet à personne de modifier ou d'annuler votre réservation.",
+    "envelopeFront": "Pour votre groupe",
     "share": "Invitez votre groupe",
     "shareTitle": "Vous êtes invité à souper",
     "copied": "Lien copié",

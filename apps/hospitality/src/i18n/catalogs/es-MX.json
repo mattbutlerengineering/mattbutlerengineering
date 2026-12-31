@@ -1354,6 +1354,8 @@
       "eventTable": "Esta mesa es parte de un evento. Si hay un depósito, se queda con el evento mientras tenga otras mesas y se liquida al cancelar la última.",
       "eventDeposit": "Depósito del evento: {{amount}}.",
       "reasonLabel": "Motivo",
+      "reasonPlaceholder": "Elige un motivo",
+      "reasonRequired": "Elige por qué se cancela esta reservación.",
       "reasons": {
         "guestCancelled": "Canceló el invitado",
         "noShow": "No asistió",
@@ -2229,7 +2231,7 @@
     },
     "calendar": {
       "title": "Agregar al calendario",
-      "downloadIcs": "Descargar .ics",
+      "appleOrOther": "Apple u otro calendario",
       "google": "Google Calendar",
       "outlook": "Outlook",
       "entryTitle": "Reserva en {{venue}}",
@@ -2669,6 +2671,7 @@
   "partyInvite": {
     "heading": "Invita a tu grupo",
     "hint": "Envía un enlace para que tus invitados confirmen si asistirán. Nadie podrá modificar ni cancelar tu reservación con él.",
+    "envelopeFront": "Para tu grupo",
     "share": "Invita a tu grupo",
     "shareTitle": "Estás invitado a cenar",
     "copied": "Enlace copiado",

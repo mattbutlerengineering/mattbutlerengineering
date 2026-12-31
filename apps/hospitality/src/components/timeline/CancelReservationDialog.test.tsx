@@ -26,6 +26,11 @@ function serverError(method: string, path: string): ApiClientError {
 // Mock scrollIntoView for JSDOM
 window.HTMLElement.prototype.scrollIntoView = vi.fn();
 
+const chooseReason = (name = "Guest Cancelled") => {
+  fireEvent.click(screen.getByRole("combobox", { name: /reason/i }));
+  fireEvent.click(screen.getByRole("option", { name }));
+};
+
 describe("CancelReservationDialog", () => {
   const defaultProps = {
     reservationId: "res-123",
@@ -117,6 +122,7 @@ describe("CancelReservationDialog", () => {
           })
       );
       render(<CancelReservationDialog {...defaultProps} onConfirm={onConfirm} />);
+      chooseReason();
       fireEvent.click(screen.getByRole("button", { name: "Cancel Reservation" }));
       return { fail: (error: unknown) => fail(error) };
     }
@@ -176,10 +182,20 @@ describe("CancelReservationDialog", () => {
     expect(within(listbox).getByText("Other")).toBeDefined();
   });
 
-  it("should have guest cancelled as default reason", () => {
+  it("asks for a reason before it cancels, and takes staff to the field", async () => {
     render(<CancelReservationDialog {...defaultProps} />);
-    const trigger = screen.getByRole("combobox", { name: /reason/i });
-    expect(trigger).toHaveTextContent("Guest Cancelled");
+    const reason = screen.getByRole("combobox", { name: /reason/i });
+    expect(reason).toHaveTextContent("Choose a reason");
+
+    fireEvent.click(screen.getByRole("button", { name: "Cancel Reservation" }));
+    expect(defaultProps.onConfirm).not.toHaveBeenCalled();
+    expect(reason).toHaveFocus();
+    expect(reason).toHaveAccessibleDescription("Choose why this reservation is being cancelled.");
+
+    chooseReason();
+    expect(reason).not.toHaveAccessibleDescription();
+    fireEvent.click(screen.getByRole("button", { name: "Cancel Reservation" }));
+    await waitFor(() => expect(defaultProps.onConfirm).toHaveBeenCalledWith("guest_cancelled", ""));
   });
 
   it("should allow selecting different reasons", async () => {
@@ -199,14 +215,6 @@ describe("CancelReservationDialog", () => {
     const textarea = screen.getByLabelText(/note/i);
     fireEvent.change(textarea, { target: { value: "Test note" } });
     expect((textarea as HTMLTextAreaElement).value).toBe("Test note");
-  });
-
-  it("should call onConfirm when Cancel Reservation is clicked", async () => {
-    render(<CancelReservationDialog {...defaultProps} />);
-    fireEvent.click(screen.getByRole("button", { name: "Cancel Reservation" }));
-    await waitFor(() => {
-      expect(defaultProps.onConfirm).toHaveBeenCalledWith("guest_cancelled", "");
-    });
   });
 
   it("should pass reason and note to onConfirm", async () => {
@@ -232,6 +240,7 @@ describe("CancelReservationDialog", () => {
   it("speaks the house sentence for a plain Error, never its debug message", async () => {
     const onConfirm = vi.fn().mockRejectedValue(new Error("Network error"));
     render(<CancelReservationDialog {...defaultProps} onConfirm={onConfirm} />);
+    chooseReason();
     fireEvent.click(screen.getByRole("button", { name: "Cancel Reservation" }));
 
     const alert = await screen.findByRole("alert");
@@ -253,6 +262,7 @@ describe("CancelReservationDialog", () => {
         })
     );
     render(<CancelReservationDialog {...defaultProps} onConfirm={onConfirm} />);
+    chooseReason();
 
     fireEvent.click(screen.getByRole("button", { name: "Cancel Reservation" }));
 
@@ -277,6 +287,7 @@ describe("CancelReservationDialog", () => {
       .mockImplementationOnce(() => firstAttempt)
       .mockResolvedValueOnce(undefined);
     render(<CancelReservationDialog {...defaultProps} onConfirm={onConfirm} />);
+    chooseReason();
 
     const button = screen.getByRole("button", { name: "Cancel Reservation" });
     act(() => {
@@ -401,6 +412,7 @@ describe("CancelReservationDialog", () => {
     it("renders 'Reservation not cancelled.' with the house sentence, the raw line behind Show details, and stays open", async () => {
       const onConfirm = vi.fn().mockRejectedValue(failure);
       render(<CancelReservationDialog {...defaultProps} onConfirm={onConfirm} />);
+      chooseReason();
 
       fireEvent.click(screen.getByRole("button", { name: "Cancel Reservation" }));
 
@@ -442,6 +454,7 @@ describe("CancelReservationDialog", () => {
     it("leaves focus on Cancel Reservation after the failure, so pressing again is the retry", async () => {
       const onConfirm = vi.fn().mockRejectedValue(failure);
       render(<CancelReservationDialog {...defaultProps} onConfirm={onConfirm} />);
+      chooseReason();
 
       fireEvent.click(screen.getByRole("button", { name: "Cancel Reservation" }));
 

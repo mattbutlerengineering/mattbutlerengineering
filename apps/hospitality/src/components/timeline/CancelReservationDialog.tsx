@@ -66,13 +66,15 @@ export function CancelReservationDialog({
   variant = "staff",
 }: CancelReservationDialogProps) {
   const { t } = useTranslation();
-  const [reason, setReason] = useState<string>("guest_cancelled");
+  const [reason, setReason] = useState<string>(variant === "guest" ? "guest_cancelled" : "");
+  const [reasonMissing, setReasonMissing] = useState(false);
   const [note, setNote] = useState<string>("");
   const [isLoading, setIsLoading] = useState(false);
   const [failure, setFailure] = useState<ApiErrorDescription | null>(null);
 
   const confirmRef = useRef<HTMLButtonElement>(null);
   const confirmingRef = useRef(false);
+  const reasonRef = useRef<HTMLDivElement>(null);
   const { focusAfter } = useFocusAfter();
 
   // A save in flight can only be left when it ends: closing now would hide a failure.
@@ -88,6 +90,11 @@ export function CancelReservationDialog({
 
   const handleConfirm = async () => {
     if (confirmingRef.current) return;
+    if (!reason) {
+      setReasonMissing(true);
+      reasonRef.current?.querySelector("button")?.focus();
+      return;
+    }
     confirmingRef.current = true;
     setIsLoading(true);
     setFailure(null);
@@ -171,9 +178,17 @@ export function CancelReservationDialog({
         <Stack gap="md">
           {variant === "staff" && (
             <Select
+              ref={reasonRef}
               label={t("timeline.cancel.reasonLabel")}
+              placeholder={t("timeline.cancel.reasonPlaceholder")}
+              required
+              error={reasonMissing}
+              hint={reasonMissing ? t("timeline.cancel.reasonRequired") : undefined}
               value={reason}
-              onChange={setReason}
+              onChange={(next) => {
+                setReason(next);
+                setReasonMissing(false);
+              }}
               options={reasonOptions}
               disabled={isLoading}
             />

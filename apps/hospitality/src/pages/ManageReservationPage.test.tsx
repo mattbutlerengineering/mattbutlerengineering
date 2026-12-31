@@ -307,7 +307,7 @@ describe("ManageReservationPage", () => {
       renderPage();
       await waitFor(() => expect(screen.getByText("Jane Doe")).toBeDefined());
 
-      expect(screen.getByRole("button", { name: /download \.ics/i })).toBeDefined();
+      expect(screen.getByRole("button", { name: "Apple or other calendar" })).toBeDefined();
       expect(screen.getByRole("link", { name: /google calendar/i })).toBeDefined();
       expect(screen.getByRole("link", { name: /outlook/i })).toBeDefined();
       const callLink = screen.getByRole("link", { name: /call the oak table/i });
@@ -326,7 +326,7 @@ describe("ManageReservationPage", () => {
       expect(new URL(google.href).searchParams.get("details")).toContain(link);
       const outlook = screen.getByRole<HTMLAnchorElement>("link", { name: /outlook/i });
       expect(new URL(outlook.href).searchParams.get("body")).toContain(link);
-      fireEvent.click(screen.getByRole("button", { name: /download \.ics/i }));
+      fireEvent.click(screen.getByRole("button", { name: "Apple or other calendar" }));
       expect(JSON.stringify(mockBuildIcs.mock.lastCall)).toContain(link);
     });
 
@@ -1407,7 +1407,7 @@ describe("ManageReservationPage change booking", () => {
     expect(screen.queryByRole("button", { name: "mock-change-done" })).toBeNull();
 
     await waitFor(() => {
-      fireEvent.click(screen.getByRole("button", { name: /download \.ics/i }));
+      fireEvent.click(screen.getByRole("button", { name: "Apple or other calendar" }));
       expect(mockBuildIcs).toHaveBeenLastCalledWith(
         expect.objectContaining({ startTime: newStart }),
         expect.anything(),
@@ -1583,7 +1583,7 @@ describe("ManageReservationPage night-of layout", () => {
     mockFetch.mockReturnValueOnce(new Promise<Response>((r) => (release = r)));
     fireEvent.click(screen.getByRole("button", { name: "Change booking" }));
     fireEvent.click(screen.getByRole("button", { name: "mock-change-done" }));
-    const calendar = await screen.findByRole("button", { name: /download \.ics/i });
+    const calendar = await screen.findByRole("button", { name: "Apple or other calendar" });
     act(() => calendar.focus());
     release(makeOkResponse(nightPayload(NIGHT)));
     await screen.findByRole("heading", { name: "Tonight at The Oak Table" });
