@@ -7,10 +7,12 @@ import {
   isRealServiceDate,
   type PublicMenu,
   type PublicMenuDetail,
+  type PublicOpenHours,
   type PublicSection,
   type PublicVenueConfig,
   type VerifiedGuestAgentToken,
 } from "@mbe/types";
+import { localDateTimeOf } from "@mbe/availability";
 import {
   prismaVenueKnowledgeRepository,
   type VenueKnowledgeCategory,
@@ -62,6 +64,9 @@ const MAX_KNOWLEDGE_ENTRIES = 10;
 const MAX_RESERVATION_NOTES_CHARS = 200;
 const MAX_RESERVATION_ROWS = 50;
 const DEFAULT_RESERVATION_ROWS = 20;
+/** Yesterday, for a service still running after midnight, through 13 days ahead. */
+const DATED_HOURS_FIRST_DAY = -1;
+const DATED_HOURS_LAST_DAY = 13;
 
 export interface GuestAvailabilitySlot {
   readonly time: string;
@@ -120,6 +125,10 @@ export interface GuestMcpReadDeps {
     slug: string,
     query: { date: string; partySize: number; sectionId?: string }
   ) => Promise<GuestAvailabilityPayload>;
+  readonly fetchPublicHours?: (
+    slug: string,
+    range: { from: string; to: string }
+  ) => Promise<readonly PublicOpenHours[]>;
   readonly fetchPublicSections?: (slug: string) => Promise<readonly PublicSection[]>;
   readonly fetchPublicMenus?: (slug: string) => Promise<GuestMenuList>;
   readonly listGuestReservations?: (input: {
@@ -246,6 +255,18 @@ export async function defaultFetchPublicConfig(slug: string): Promise<PublicVenu
   return fetchJson<PublicVenueConfig>(`${origin}/public/v1/venues/${encodeURIComponent(slug)}`);
 }
 
+async function defaultFetchPublicHours(
+  slug: string,
+  range: { from: string; to: string }
+): Promise<readonly PublicOpenHours[]> {
+  const origin = agentApiOrigin(process.env.API_BASE_URL);
+  const data = await fetchJson<PublicOpenHours[]>(
+    `${origin}/public/v1/venues/${encodeURIComponent(slug)}/availability/hours?${new URLSearchParams(range).toString()}`
+  );
+  if (!Array.isArray(data)) throw new Error("Upstream hours response was not a list");
+  return data;
+}
+
 async function defaultFetchPublicSections(slug: string): Promise<PublicSection[]> {
   const origin = agentApiOrigin(process.env.API_BASE_URL);
   const data = await fetchJson<PublicSection[]>(
@@ -291,6 +312,44 @@ async function defaultFetchPublicMenus(slug: string): Promise<GuestMenuList> {
   return readGuestMenus(Array.isArray(listed) ? listed : [], (menuSlug) =>
     fetchJson<PublicMenuDetail>(`${menusUrl}/${encodeURIComponent(menuSlug)}`)
   );
+}
+
+/** Minutes from a date's midnight as a wall-clock time; past 24:00 is the next morning. */
+function clockTime(minutes: number): string {
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${pad(Math.floor(minutes / 60) % 24)}:${pad(minutes % 60)}`;
+}
+
+/** The hours really kept on the coming dates, after special hours and closures. */
+async function readDatedHours(
+  slug: string,
+  timeZone: string,
+  fetchHours: NonNullable<GuestMcpReadDeps["fetchPublicHours"]>
+) {
+  const today = localDateTimeOf(new Date(), timeZone).date;
+  const dayFromToday = (days: number) =>
+    new Date(Date.parse(`${today}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
+  try {
+    const days = await fetchHours(slug, {
+      from: dayFromToday(DATED_HOURS_FIRST_DAY),
+      to: dayFromToday(DATED_HOURS_LAST_DAY),
+    });
+    return {
+      datedHours: days.map(({ date, windows }) =>
+        windows.length === 0
+          ? { date, closed: true }
+          : {
+              date,
+              open: windows.map((w) => ({ from: clockTime(w.from), to: clockTime(w.to) })),
+            }
+      ),
+    };
+  } catch {
+    return {
+      datedHoursNotice:
+        "Closures and special hours could not be read. operatingHours is only the usual week, so tell the guest to confirm a date with the venue.",
+    };
+  }
 }
 
 function projectSlot(slot: GuestAvailabilitySlot, timeZone: string | undefined) {
@@ -414,6 +473,7 @@ export function registerGuestReadTools(
   const fetchPublicConfig = ctx.deps?.fetchPublicConfig ?? defaultFetchPublicConfig;
   const fetchPublicAvailability =
     ctx.deps?.fetchPublicAvailability ?? defaultFetchPublicAvailability;
+  const fetchPublicHours = ctx.deps?.fetchPublicHours ?? defaultFetchPublicHours;
   const fetchPublicSections = ctx.deps?.fetchPublicSections ?? defaultFetchPublicSections;
   const fetchPublicMenus = ctx.deps?.fetchPublicMenus ?? defaultFetchPublicMenus;
   const listGuestReservations =
@@ -539,6 +599,7 @@ export function registerGuestReadTools(
       title: mcpToolTitle("get_venue_info"),
       description:
         "Read operating hours, published guest menus, and public guest-facing venue policies and FAQs for the linked venue. " +
+        "operatingHours is the usual week; datedHours lists closures and special hours for coming dates and wins over it. " +
         INCOMPLETE_MENU_RULE,
       inputSchema: GET_VENUE_INFO_INPUT_SCHEMA,
       annotations: READ_ONLY,
@@ -593,6 +654,7 @@ export function registerGuestReadTools(
           ianaTimezone: config.ianaTimezone,
           currencyCode: config.currencyCode,
           operatingHours: config.operatingHours,
+          ...(await readDatedHours(config.slug, config.ianaTimezone, fetchPublicHours)),
           ...(config.profile ? { profile: config.profile } : {}),
           ...guestMenusPayload(menus, { withCents: true }),
           knowledge: projectPublicKnowledge(rawKnowledge),
