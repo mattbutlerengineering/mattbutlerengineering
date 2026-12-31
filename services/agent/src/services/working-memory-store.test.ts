@@ -415,3 +415,17 @@ describe("createAgentTools working memory integration (#13719)", () => {
     expect(activeToolNames({ workingMemoryEnabled: false }, [])).not.toContain("inspect_ref");
   });
 });
+
+describe("default per-entry cap", () => {
+  it("keeps every booking of a busy date (#15408)", () => {
+    const rows = Array.from({ length: 300 }, (_, i) => ({ id: `r${i}`, notes: "x".repeat(900) }));
+
+    const stored = createWorkingMemoryStore().put(
+      { userId: "u1", venueId: "v1" },
+      { reservations: rows },
+      { toolName: "lookup_reservation" }
+    );
+
+    expect(stored.truncated).toBe(false);
+  });
+});
