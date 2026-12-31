@@ -187,8 +187,14 @@ function ManageReservationPageContent() {
   const terms = cancellationPolicy ?? cancellationTerms;
   // A fee is only ever kept from a deposit, so a guest who paid none is quoted none (#14305).
   // The server moves money only for a held or applied one, so no other status quotes it (#15356).
+  // An applied deposit refunded in full has nothing left to keep either (#15360).
   const liveDeposit =
-    data?.deposit?.status === "held" || data?.deposit?.status === "applied" ? data.deposit : null;
+    data?.deposit &&
+    (data.deposit.status === "held" ||
+      (data.deposit.status === "applied" &&
+        (data.deposit.postCaptureRefundCents ?? 0) < data.deposit.amountCents))
+      ? data.deposit
+      : null;
   // Once the party has sat, a deposit put towards the meal stays there, so nothing is quoted either.
   const isKeptForMeal = data?.partyCame === true && data.deposit?.status === "applied";
   const effectiveCancellationPolicy =

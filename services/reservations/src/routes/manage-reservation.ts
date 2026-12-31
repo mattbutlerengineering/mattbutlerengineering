@@ -49,6 +49,7 @@ export const manageReservationRoutes: FastifyPluginAsync = async (fastify) => {
               amountCents: depositRecord.amountCents,
               currency: depositRecord.currency,
               refundAmountCents: depositRecord.refundAmountCents ?? null,
+              postCaptureRefundCents: depositRecord.postCaptureRefundCents ?? null,
               upgradeFeeChargedCents: depositRecord.upgradeFeeChargedCents ?? null,
             }
           : null;
