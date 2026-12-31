@@ -303,6 +303,15 @@ const TEST_BLOCK_SPLIT_RE = new RegExp(
   "g"
 );
 
+/**
+ * Matches a `describe(` header (with the same modifier chain `it`/`test` allow),
+ * used only by `coldBuildAppPerTest` to stop a test block early: see there for why.
+ */
+const DESCRIBE_SPLIT_RE = new RegExp(
+  String.raw`(?:^|\n)[ \t]*describe(?:\.(?:${TEST_DECLARATION_MODIFIERS.join("|")}))*[ \t]*[(\`]`,
+  "g"
+);
+
 export function splitTestBlocks(content) {
   // Segment 0 is the text before the first declaration — never a test block.
   return content.split(TEST_BLOCK_SPLIT_RE).slice(1);
@@ -538,14 +547,27 @@ const SCANNERS = {
     // it is not flagged — see splitTestBlocks() for what counts as a test
     // block, and COLD_BUILD_APP_RE's \b for why `buildAppWithMembership(`
     // and `scopedBuildApp(` do not match the bare identifier.
+    //
+    // A test block runs from one it()/test() to the next, with no reset at a
+    // `describe(` boundary in between. When the LAST it() of one describe has
+    // no sibling it() until a later describe's own it(), that block swallows
+    // the later describe's header and its beforeAll's own (correct,
+    // once-per-suite) buildApp() call — a false positive, not a cold build
+    // inside the earlier test. A `describe(` between blockStart and the next
+    // it()/test() ends the block early so that sibling suite's setup is never
+    // attributed to this test (#15541).
     const found = [];
     for (const f of files.filter(isTestFile)) {
       const content = readCached(f, cache);
       if (!/\bbeforeAll\s*\(/.test(content)) continue;
       const decls = [...content.matchAll(TEST_BLOCK_SPLIT_RE)];
+      const describeStarts = [...content.matchAll(DESCRIBE_SPLIT_RE)].map((m) => m.index);
       decls.forEach((decl, i) => {
         const blockStart = decl.index + decl[0].length;
-        const block = content.slice(blockStart, decls[i + 1]?.index ?? content.length);
+        let blockEnd = decls[i + 1]?.index ?? content.length;
+        const nextDescribe = describeStarts.find((idx) => idx > blockStart && idx < blockEnd);
+        if (nextDescribe !== undefined) blockEnd = nextDescribe;
+        const block = content.slice(blockStart, blockEnd);
         const m = COLD_BUILD_APP_RE.exec(block);
         if (m) found.push(occurrenceAt(f, content, blockStart + m.index));
       });
