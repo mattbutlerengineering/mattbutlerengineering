@@ -569,7 +569,7 @@ Each page has a co-located `.module.css` file. All values use Rialto design toke
 
 **Constraints:**
 
-- Never hardcode a value on any scale: `var(--rialto-*)` tokens for colors, spacing, font size, weight and tracking, radii, shadows, z-index, and transition timing and easing ([ADR-050](../../../docs/adr/ADR-050-hospitality-styles-use-tokens-for-every-scale.md)). `src/style-scales.test.ts` fails on a new raw value
+- Never hardcode a value on any scale: `var(--rialto-*)` tokens for colors, spacing, font size, weight and tracking, radii, shadows, z-index, and transition timing and easing ([ADR-050](../../../docs/adr/ADR-050-hospitality-styles-use-tokens-for-every-scale.md)). `pnpm lint:css` fails on a new raw value
 - Use logical properties: `margin-block-end` not `margin-bottom`, `padding-inline-start` not `padding-left`
 - Breakpoints are a fixed set: `max-width` 639px, 767px or 1024px, and `min-width` 640px, 768px or 1025px. No other width, no `rem` widths
 - z-index uses the `--rialto-z-*` tiers; stack inside a component with `isolation: isolate`

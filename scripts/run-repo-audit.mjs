@@ -205,6 +205,7 @@ export const REPO_AUDIT_CHECKS = [
     command: "node",
     args: ["scripts/check-phantom-tokens.mjs"],
   },
+  { name: "check-stylelint", command: "node", args: ["scripts/check-stylelint.mjs"] },
   {
     name: "check-rialto-changeset",
     command: "node",
