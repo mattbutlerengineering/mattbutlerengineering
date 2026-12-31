@@ -100,7 +100,6 @@ export const ROUTE_LABEL_KEYS = {
   menus: "layout.routes.menus",
   "booking-widget": "layout.routes.bookingWidget",
   onboarding: "layout.routes.onboarding",
-  profile: "layout.routes.profile",
   settings: "layout.routes.settings",
   terminology: "layout.routes.terminology",
   help: "layout.routes.help",

@@ -52,7 +52,6 @@ describe("every sidebar item wears a sticker (concept) or a line glyph (control)
       "menus",
       "events",
       "chat",
-      "profile",
       "settings",
       "terminology",
     ]) {

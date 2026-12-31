@@ -625,7 +625,6 @@
       "guestsInsights": "Clients et analyses"
     },
     "items": {
-      "profile": "Profil",
       "settings": "Paramètres",
       "terminology": "Terminologie",
       "tonightsService": "Service de ce soir",
@@ -663,7 +662,6 @@
       "floorPlan": "Plan de salle",
       "bookingWidget": "Widget de réservation",
       "onboarding": "Nouvel établissement",
-      "profile": "Profil",
       "settings": "Paramètres",
       "terminology": "Terminologie",
       "help": "Aide",
@@ -5214,34 +5212,8 @@
     }
   },
   "profile": {
-    "title": "Profil",
-    "loading": "Chargement de votre profil...",
-    "manage": "Gérez votre profil",
-    "description": "Consultez et gérez les renseignements de votre profil",
-    "loadError": "Impossible de charger votre profil.",
-    "fallbackName": "Utilisateur",
-    "unknown": "Inconnu",
-    "verified": "Vérifié",
-    "notVerified": "Non vérifié",
-    "memberSince": "Membre depuis",
-    "lastUpdated": "Dernière mise à jour",
     "edit": "Modifier le profil",
     "saveError": "Les modifications n'ont pas été enregistrées.",
-    "relative": {
-      "justNow": "À l'instant",
-      "minutes": "il y a {{count}} min",
-      "hours": "il y a {{count}} h",
-      "days": "il y a {{count}} j"
-    },
-    "session": {
-      "title": "Session",
-      "active": "Session active",
-      "refreshing": "Renouvellement bientôt",
-      "expired": "Session expirée",
-      "none": "Aucun jeton de session actif à lire.",
-      "timerLabel": "Temps avant l'expiration du jeton de session",
-      "lifetimeElapsed": "Durée de vie du jeton écoulée"
-    },
     "saved": {
       "title": "Profil mis à jour",
       "body": "Vos modifications ont été enregistrées."
@@ -5255,11 +5227,6 @@
       "save": "Enregistrer les modifications",
       "cancel": "Annuler",
       "picturePlaceholder": "https://example.com/photo.jpg"
-    },
-    "account": {
-      "title": "Détails du compte",
-      "userId": "ID d'utilisateur",
-      "emailVerified": "Courriel vérifié"
     }
   },
   "arrivalAlerts": {
@@ -5430,7 +5397,6 @@
     },
     "account": {
       "title": "Compte",
-      "signedInAs": "Connecté en tant que",
       "signOut": "Se déconnecter"
     },
     "accessTokens": {

@@ -40,7 +40,7 @@ describe("buildNavSections", () => {
       await localeRuntime.i18n.changeLanguage("es-MX");
 
       const sections = buildNavSections(OPERATIONAL_READINESS);
-      const account = sections.find((s) => s.items.some((i) => i.id === "profile"));
+      const account = sections.find((s) => s.items.some((i) => i.id === "settings"));
 
       expect(account?.label).toBe(esMX.nav.sections.account);
       expect(account?.label).not.toBe("Account");
@@ -106,7 +106,7 @@ describe("buildNavSections", () => {
     it("links the Terminology page from Account in both readiness states", () => {
       for (const readiness of [SETUP_READINESS, OPERATIONAL_READINESS]) {
         const account = buildNavSections(readiness).find((s) =>
-          s.items.some((i) => i.id === "profile")
+          s.items.some((i) => i.id === "settings")
         );
         const item = account?.items.find((i) => i.id === "terminology");
         expect(item?.label).toBe("Terminology");
@@ -139,7 +139,7 @@ describe("buildNavSections", () => {
         ["Tonight", ["briefing", "timeline", "reservations", "waitlist", "host"]],
         ["Guests & insights", ["guests", "night", "activity"]],
         ["Manage", ["availability", "menus", "booking-widget"]],
-        ["Account", ["profile", "settings", "terminology"]],
+        ["Account", ["settings", "terminology"]],
       ]);
     });
 

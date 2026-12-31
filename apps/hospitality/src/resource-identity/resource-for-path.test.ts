@@ -46,7 +46,6 @@ describe("resourceForPath", () => {
     "/menus",
     "/menus/menu-1",
     "/chat",
-    "/profile",
     "/settings",
     "/terminology",
     "/setup",

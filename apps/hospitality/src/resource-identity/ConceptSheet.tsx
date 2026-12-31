@@ -18,7 +18,6 @@ const NAMES: Readonly<Record<ConceptId, string>> = {
   menus: "Menus",
   events: "Events",
   chat: "Chat",
-  profile: "Profile",
   settings: "Settings",
   terminology: "Terminology",
   activity: "Activity",

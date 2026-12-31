@@ -616,7 +616,6 @@
       "guestsInsights": "Guests & insights"
     },
     "items": {
-      "profile": "Profile",
       "settings": "Settings",
       "terminology": "Terminology",
       "tonightsService": "Tonight's Service",
@@ -654,7 +653,6 @@
       "floorPlan": "Floor Plan",
       "bookingWidget": "Booking Widget",
       "onboarding": "New Venue",
-      "profile": "Profile",
       "settings": "Settings",
       "terminology": "Terminology",
       "help": "Help",
@@ -5110,34 +5108,8 @@
     }
   },
   "profile": {
-    "title": "Profile",
-    "loading": "Loading your profile...",
-    "manage": "Manage your profile",
-    "description": "View and manage your profile information",
-    "loadError": "Couldn't load your profile.",
-    "fallbackName": "User",
-    "unknown": "Unknown",
-    "verified": "Verified",
-    "notVerified": "Not verified",
-    "memberSince": "Member Since",
-    "lastUpdated": "Last Updated",
     "edit": "Edit Profile",
     "saveError": "Changes not saved.",
-    "relative": {
-      "justNow": "Just now",
-      "minutes": "{{count}}m ago",
-      "hours": "{{count}}h ago",
-      "days": "{{count}}d ago"
-    },
-    "session": {
-      "title": "Session",
-      "active": "Session active",
-      "refreshing": "Refreshing soon",
-      "expired": "Session expired",
-      "none": "No active session token to read.",
-      "timerLabel": "Time until the session token expires",
-      "lifetimeElapsed": "Token lifetime elapsed"
-    },
     "saved": {
       "title": "Profile updated",
       "body": "Your changes have been saved successfully."
@@ -5151,11 +5123,6 @@
       "save": "Save Changes",
       "cancel": "Cancel",
       "picturePlaceholder": "https://example.com/photo.jpg"
-    },
-    "account": {
-      "title": "Account Details",
-      "userId": "User ID",
-      "emailVerified": "Email Verified"
     }
   },
   "arrivalAlerts": {
@@ -5326,7 +5293,6 @@
     },
     "account": {
       "title": "Account",
-      "signedInAs": "Signed in as",
       "signOut": "Sign Out"
     },
     "accessTokens": {

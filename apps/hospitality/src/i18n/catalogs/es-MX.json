@@ -625,7 +625,6 @@
       "guestsInsights": "Invitados y análisis"
     },
     "items": {
-      "profile": "Perfil",
       "settings": "Configuración",
       "terminology": "Terminología",
       "tonightsService": "Servicio de esta noche",
@@ -663,7 +662,6 @@
       "floorPlan": "Plano de sala",
       "bookingWidget": "Widget de reservas",
       "onboarding": "Nuevo local",
-      "profile": "Perfil",
       "settings": "Configuración",
       "terminology": "Terminología",
       "help": "Ayuda",
@@ -5214,34 +5212,8 @@
     }
   },
   "profile": {
-    "title": "Perfil",
-    "loading": "Cargando tu perfil...",
-    "manage": "Administra tu perfil",
-    "description": "Consulta y administra la información de tu perfil",
-    "loadError": "No se pudo cargar tu perfil.",
-    "fallbackName": "Usuario",
-    "unknown": "Desconocido",
-    "verified": "Verificado",
-    "notVerified": "Sin verificar",
-    "memberSince": "Miembro desde",
-    "lastUpdated": "Última actualización",
     "edit": "Editar perfil",
     "saveError": "No se guardaron los cambios.",
-    "relative": {
-      "justNow": "Justo ahora",
-      "minutes": "hace {{count}} min",
-      "hours": "hace {{count}} h",
-      "days": "hace {{count}} d"
-    },
-    "session": {
-      "title": "Sesión",
-      "active": "Sesión activa",
-      "refreshing": "Se renovará pronto",
-      "expired": "Sesión vencida",
-      "none": "No hay un token de sesión activo para leer.",
-      "timerLabel": "Tiempo hasta que venza el token de sesión",
-      "lifetimeElapsed": "Vida útil del token transcurrida"
-    },
     "saved": {
       "title": "Perfil actualizado",
       "body": "Tus cambios se guardaron correctamente."
@@ -5255,11 +5227,6 @@
       "save": "Guardar cambios",
       "cancel": "Cancelar",
       "picturePlaceholder": "https://example.com/foto.jpg"
-    },
-    "account": {
-      "title": "Detalles de la cuenta",
-      "userId": "ID de usuario",
-      "emailVerified": "Correo verificado"
     }
   },
   "arrivalAlerts": {
@@ -5430,7 +5397,6 @@
     },
     "account": {
       "title": "Cuenta",
-      "signedInAs": "Sesión iniciada como",
       "signOut": "Cerrar sesión"
     },
     "accessTokens": {

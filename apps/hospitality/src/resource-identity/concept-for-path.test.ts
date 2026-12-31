@@ -13,7 +13,6 @@ describe("conceptForPath", () => {
     ["/menus", "menus"],
     ["/events", "events"],
     ["/chat", "chat"],
-    ["/profile", "profile"],
     ["/settings", "settings"],
     ["/terminology", "terminology"],
     ["/Settings/", "settings"],

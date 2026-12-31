@@ -18,6 +18,7 @@ import { currentHostConfig, legacyPathRedirect } from "./lib/host-brand.js";
 import { I18nextProvider } from "react-i18next";
 import { localeRuntime, LocaleBridge } from "./i18n/runtime.js";
 import { ToastLocaleOverride } from "./components/booking-widget/ToastLocaleOverride.js";
+import { settingsPath } from "./components/settings/settings-sections.js";
 import { availabilityPath } from "./components/availability/availability-address.js";
 import { FloorPlansRedirect } from "./components/availability/FloorPlansRedirect.js";
 import { SetupRedirect } from "./components/availability/SetupRedirect.js";
@@ -116,7 +117,6 @@ const AvailabilityGuidePage = lazyPage(
   "AvailabilityGuidePage"
 );
 const TerminologyPage = lazyPage(() => import("./pages/TerminologyPage.js"), "TerminologyPage");
-const ProfilePage = lazyPage(() => import("./pages/ProfilePage.js"), "ProfilePage");
 const SettingsPage = lazyPage(() => import("./pages/SettingsPage.js"), "SettingsPage");
 const VenueOnboardingPage = lazyPage(
   () => import("./pages/VenueOnboardingPage.js"),
@@ -663,12 +663,9 @@ const createRouter = createBrowserRouter(
               ),
             },
             {
+              // The retired Profile page (#15351): name, picture and chime are in Settings.
               path: "profile",
-              element: (
-                <Suspense fallback={<LoadingPage />}>
-                  <ProfilePage />
-                </Suspense>
-              ),
+              element: <Navigate to={settingsPath("you")} replace />,
             },
             {
               path: "settings",

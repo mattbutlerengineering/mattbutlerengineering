@@ -35,7 +35,6 @@ Build-time env vars (set in CI and `.env`):
 | BookingWidgetDemoPage | `/booking-widget`          | Embeddable booking widget preview                           |
 | VenueOnboardingPage   | `/onboarding`              | Multi-step venue setup wizard                               |
 | AvailabilityHubPage   | `/availability`            | Availability rules; `/availability/map`, `/setup` redirect  |
-| ProfilePage           | `/profile`                 | User profile                                                |
 | SettingsPage          | `/settings`                | App settings                                                |
 | TerminologyPage       | `/terminology`             | What the app's venue terms mean, from the glossary modules  |
 

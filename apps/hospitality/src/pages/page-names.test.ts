@@ -35,7 +35,6 @@ const PAGES: Readonly<Record<string, Names>> = {
   menus: top("menus", "menus", "menus.title"),
   "booking-widget": top("bookingWidget", "bookingWidget", "widgetDemo.title"),
   chat: top("chat", "chat", "chat.title"),
-  profile: top("profile", "profile", "profile.title"),
   settings: top("settings", "settings", "settings.title"),
   terminology: top("terminology", "terminology", "terminology.title"),
   // Inside Availability, its own rail lists the hub as Overview.
@@ -73,6 +72,7 @@ const REDIRECTS = new Set([
   "special-dates",
   "closures",
   "map",
+  "profile",
   "setup",
   "setup/hours",
   "*",
@@ -94,7 +94,6 @@ const PAGE_FILES: Readonly<Record<string, string>> = {
   menus: "MenusPage",
   "booking-widget": "BookingWidgetDemoPage",
   chat: "ChatPage",
-  profile: "ProfilePage",
   settings: "SettingsPage",
   terminology: "TerminologyPage",
   availability: "AvailabilityHubPage",

@@ -60,7 +60,6 @@ function buildAccount(t: TFunction): NavSection {
     label: t("nav.sections.account"),
     placement: "end",
     items: [
-      { id: "profile", label: t("nav.items.profile"), action: { type: "route", path: "/profile" } },
       {
         id: "settings",
         label: t("nav.items.settings"),

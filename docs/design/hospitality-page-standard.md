@@ -69,7 +69,6 @@ Page `PageHeader`, section `level={2} size={5}`, subsection `level={3} size={6}`
 | `/menus`                     | Menus                  | menus and sold-out dishes           |
 | `/booking-widget`            | Booking widget         | the public link, QR and embed       |
 | `/settings`                  | Settings               | venue and personal configuration    |
-| `/profile`                   | Profile                | your own account                    |
 
 ## New page checklist
 
