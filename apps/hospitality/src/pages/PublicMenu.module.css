@@ -54,8 +54,8 @@
 }
 
 .menuLink {
+  composes: row from "../styles/panel.module.css";
   display: block;
-  composes: panel from "../styles/panel.module.css";
   padding: var(--rialto-space-md);
   color: inherit;
   text-decoration: none;

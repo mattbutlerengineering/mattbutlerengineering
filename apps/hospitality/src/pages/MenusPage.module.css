@@ -8,7 +8,7 @@
 }
 
 .menuRow {
-  composes: panel from "../styles/panel.module.css";
+  composes: row from "../styles/panel.module.css";
 
   display: flex;
   align-items: center;

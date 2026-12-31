@@ -32,7 +32,7 @@ How a dashboard page is built. The decisions are [ADR-046](../adr/ADR-046-every-
 ## Surfaces
 
 - A panel is rialto `Card`; where it cannot be, compose `panel` from `src/styles/panel.module.css` ([ADR-090](../adr/ADR-090-surfaces-share-one-outline-and-docked-chrome-one-row.md)).
-- A tile or row is outlined, `--rialto-radius-default`, no shadow.
+- A tile or row composes `row` from the same file: outlined, `--rialto-radius-default`, no shadow.
 
 ## Width
 

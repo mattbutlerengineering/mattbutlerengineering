@@ -300,3 +300,14 @@
     min-block-size: 2.75rem;
   }
 }
+
+/* ADR-090: docked controls stay flat. Rialto's secondary Button raises on hover and press at
+   (0,2,0); the focus ring still wins because these skip a focused button. */
+.root .commandHint:hover:not(:focus-visible),
+.root .commandHint:active:not(:focus-visible),
+.root .chatToggle:hover:not(:focus-visible),
+.root .chatToggle:active:not(:focus-visible),
+.root .mobileSidebarToggle:hover:not(:focus-visible),
+.root .mobileSidebarToggle:active:not(:focus-visible) {
+  box-shadow: none;
+}

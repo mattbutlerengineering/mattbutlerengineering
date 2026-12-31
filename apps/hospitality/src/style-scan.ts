@@ -117,18 +117,20 @@ function cssRules(file: string, css: string): Offender[] {
 }
 
 /** A cast shadow tier. Focus, pressed and glow shadows are states, not elevation. */
-const PANEL_SHADOW = /(?:^|[;\s])box-shadow\s*:[^;]*var\(--rialto-shadow-(?:sm|md|lg|elevated)\)/;
+const PANEL_SHADOW =
+  /(?:^|[;\s])box-shadow\s*:[^;]*var\(--rialto-shadow-(?:sm|md|lg|elevated)\s*[,)]/;
+/** A border, or one ruled edge of a docked sheet; `none`, zero width and `transparent` draw none. */
 const OUTLINE =
-  /(?:^|[;\s])(?:border(?:-(?:block|inline)-(?:start|end))?\s*:(?!\s*(?:none|0)\b)|composes\s*:[^;]*panel\.module\.css)/;
+  /(?:^|[;\s])(?:border(?:-(?:block|inline)-(?:start|end))?\s*:(?!\s*(?:none|0(?:px)?)\b)(?![^;]*\btransparent\b)|composes\s*:[^;]*panel\.module\.css)/;
+const STATE = /:(?:hover|focus|active)/;
 
 /** ADR-090: a surface that casts a resting shadow also has an outline, as rialto `Card` does. */
-function borderlessPanels(file: string, css: string): Offender[] {
+export function borderlessPanels(file: string, css: string): Offender[] {
   const clean = stripComments(css);
   return [...clean.matchAll(/([^{}]+)\{([^{}]*)\}/g)]
     .filter(([, selector = "", body = ""]) => {
-      return (
-        !/:(?:hover|focus|active)/.test(selector) && PANEL_SHADOW.test(body) && !OUTLINE.test(body)
-      );
+      const resting = selector.split(",").some((part) => !STATE.test(part));
+      return resting && PANEL_SHADOW.test(body) && !OUTLINE.test(body);
     })
     .map((m) => ({
       rule: "borderless-panel",
