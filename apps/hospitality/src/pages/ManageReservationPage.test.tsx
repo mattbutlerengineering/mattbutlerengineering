@@ -540,6 +540,25 @@ describe("ManageReservationPage", () => {
       );
     });
 
+    // The server moves no money for a deposit it no longer holds (#15356).
+    it.each(["pending", "refunded", "partial_refunded", "forfeited", "uncollectable"])(
+      "quotes no fee when the deposit is %s (#15356)",
+      async (status) => {
+        mockUseVenuePolicy.mockReturnValue({ policy, currencyCode: "USD", isLoading: false });
+        mockSearchParams.set("token", "valid-token-abc");
+        const deposit = { amountCents: policy.depositAmountCents, currency: "usd", status };
+        const { data } = makeManagedPayload({
+          reservation: { startTime: reservationStart.toISOString() },
+        });
+        mockFetch.mockResolvedValueOnce(makeOkResponse({ data: { ...data, deposit } }));
+        renderPage();
+        fireEvent.click(await screen.findByRole("button", { name: /cancel reservation/i }));
+        const dialog = await screen.findByRole("dialog");
+
+        expect(within(dialog).queryByTestId("cancellation-fee-banner")).toBeNull();
+      }
+    );
+
     it.each([
       ["held", /no cancellation fee|refund/i],
       ["applied", null],
@@ -588,33 +607,40 @@ describe("ManageReservationPage", () => {
     });
 
     it.each([
-      ["warns a guest who paid a deposit", 2500, true],
-      ["says nothing to a guest who paid none", null, false],
-    ])("when the terms could not be read, %s (#14704)", async (_name, amountCents, warned) => {
-      const refetchTerms = vi.fn();
-      mockUseVenuePolicy.mockReturnValue({
-        policy: null,
-        currencyCode: null,
-        isLoading: false,
-        isUnknown: true,
-        refetch: refetchTerms,
-      });
-      mockSearchParams.set("token", "valid-token-no-terms");
-      const deposit = { id: "dep-1", amountCents, currency: "USD", status: "held" };
-      mockFetch.mockResolvedValueOnce(
-        makeOkResponse({
-          data: { ...makeManagedPayload({}).data, deposit: amountCents === null ? null : deposit },
-        })
-      );
+      ["warns a guest who paid a deposit", 2500, "held", true],
+      ["says nothing to a guest who paid none", null, "held", false],
+      ["says nothing to a guest whose deposit was released", 2500, "refunded", false],
+    ])(
+      "when the terms could not be read, %s (#14704)",
+      async (_name, amountCents, status, warned) => {
+        const refetchTerms = vi.fn();
+        mockUseVenuePolicy.mockReturnValue({
+          policy: null,
+          currencyCode: null,
+          isLoading: false,
+          isUnknown: true,
+          refetch: refetchTerms,
+        });
+        mockSearchParams.set("token", "valid-token-no-terms");
+        const deposit = { id: "dep-1", amountCents, currency: "USD", status };
+        mockFetch.mockResolvedValueOnce(
+          makeOkResponse({
+            data: {
+              ...makeManagedPayload({}).data,
+              deposit: amountCents === null ? null : deposit,
+            },
+          })
+        );
 
-      renderPage();
-      await waitFor(() => expect(screen.getByText("Jane Doe")).toBeDefined());
-      fireEvent.click(screen.getByRole("button", { name: /cancel reservation/i }));
-      const dialog = await screen.findByRole("dialog");
-      const warning = within(dialog).queryByText(/may cost you part or all of your deposit/);
-      expect(warning !== null).toBe(warned);
-      expect(refetchTerms).toHaveBeenCalledTimes(1);
-    });
+        renderPage();
+        await waitFor(() => expect(screen.getByText("Jane Doe")).toBeDefined());
+        fireEvent.click(screen.getByRole("button", { name: /cancel reservation/i }));
+        const dialog = await screen.findByRole("dialog");
+        const warning = within(dialog).queryByText(/may cost you part or all of your deposit/);
+        expect(warning !== null).toBe(warned);
+        expect(refetchTerms).toHaveBeenCalledTimes(1);
+      }
+    );
 
     it("prefers stored data.deposit.amountCents over venue config (including 0)", async () => {
       const perPersonPolicy = { ...policy, depositAmountCents: 2500 };
