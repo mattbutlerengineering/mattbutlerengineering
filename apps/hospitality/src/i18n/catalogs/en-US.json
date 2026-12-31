@@ -1476,6 +1476,7 @@
     "combination-too-few-tables": "Choose at least two tables to combine.",
     "combination-seats-invalid": "Min guests must be at least 1 and no more than max guests.",
     "combination-tables-unavailable": "One or more of these tables are deleted, switched off or not on the active floor plan. Delete this combination and create a new one with tables from the active floor plan.",
+    "combination-new-tables-unavailable": "One or more of these tables are switched off. Switch them on in the floor plan, or pick other tables.",
     "combination-has-upcoming": "This combination has upcoming bookings. Move or cancel them first. If someone is booking it right now, wait a few minutes and try again.",
     "floor-plan-active": "This is the active floor plan. Activate another one before you delete it.",
     "floor-plan-has-upcoming": "This floor plan's tables have upcoming bookings. Move or cancel them before you delete it.",
