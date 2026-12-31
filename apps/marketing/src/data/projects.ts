@@ -40,9 +40,10 @@ export const PROJECTS: Project[] = [
   {
     title: "Hospitality Platform",
     description:
-      "A full-stack restaurant management app with Auth0 authentication, dark mode, " +
-      "offline-capable PWA support, and route-level code splitting. Built on the Rialto design system.",
-    stack: ["React", "Fastify", "Prisma", "PostgreSQL", "Auth0", "PWA"],
+      "A full-stack restaurant management app with Auth0 authentication, dark mode, and " +
+      "route-level code splitting. Today's bookings stay on an open screen if the connection " +
+      "drops. Built on the Rialto design system.",
+    stack: ["React", "Fastify", "Prisma", "PostgreSQL", "Auth0"],
     // ?ref=marketing lets LoginGate show a "you came from the portfolio site"
     // tagline — the app is fully auth-gated, so this is the only context a
     // visitor from this card can carry through to the login screen.

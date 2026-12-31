@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  CreateVenueBodySchema,
   GUEST_EMAIL_MAX_LENGTH,
   GUEST_NAME_MAX_LENGTH,
   GUEST_NOTES_MAX_LENGTH,
@@ -258,6 +259,22 @@ describe("every public body JSON schema caps its guest contact fields", () => {
       }
     }
     expect(unbounded).toEqual([]);
+  });
+});
+
+describe("venue booking length", () => {
+  it.each([15, 480, 14, 481, 60.5, "90", false])("validates %j on all writes", (value) => {
+    const settings = { defaultReservationDuration: value };
+    const valid = value === 15 || value === 480;
+    const venue = { name: "V", slug: "v", ianaTimezone: "America/Toronto", settings };
+    expect(CreateVenueBodySchema.safeParse(venue).success).toBe(valid);
+    expect(UpdateVenueBodySchema.safeParse({ settings }).success).toBe(valid);
+    expect(UpdateVenueBodySchema.safeParse({ settingsPatch: settings }).success).toBe(valid);
+  });
+
+  it("preserves an explicit booking length clear", () => {
+    const body = { settingsPatch: { defaultReservationDuration: null } };
+    expect(UpdateVenueBodySchema.parse(body)).toEqual(body);
   });
 });
 

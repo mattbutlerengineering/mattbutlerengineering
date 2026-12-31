@@ -1272,7 +1272,6 @@
       "empty": "No hay reservaciones",
       "unassigned": "Sin asignar",
       "cardLabel": "{{guest}} {{time}} · {{guests}} · {{table}} {{status}}",
-      "tableContext": "mesa {{table}}",
       "seated": "Sentados"
     },
     "emptyNight": {
@@ -1565,7 +1564,7 @@
     "updated": "Actualizado {{when}}",
     "kpi": {
       "covers": "Comensales",
-      "total": "Reservaciones",
+      "total": "Activas",
       "confirmed": "Confirmadas",
       "pending": "Pendientes",
       "cancelled": "Canceladas"
@@ -2726,8 +2725,12 @@
     "declineFormHeading": "Rechazar o pedir cambios",
     "declineNoteLabel": "Nota para el lugar (opcional)",
     "declineNotePlaceholder": "Cuéntale al lugar si necesitas otra hora, fecha o distribución…",
-    "declineCancel": "Cancelar",
+    "declineBack": "Volver",
     "declineConfirm": "Rechazar propuesta",
+    "declineDialogTitle": "¿Rechazar esta propuesta?",
+    "declineDialogDescription": "Esto es definitivo y cierra el enlace de tu propuesta. Si prefieres ajustar los detalles, vuelve y elige Pedir cambios.",
+    "declineDialogConfirm": "Sí, rechazar propuesta",
+    "declineDialogCancel": "Mantener propuesta",
     "requestChanges": "Pedir cambios",
     "changesRequestedHeading": "Cambios solicitados",
     "changesRequestedDescription": "El lugar recibió tu solicitud y puede enviarte una propuesta revisada. Llegará con un enlace nuevo; este ya está cerrado.",
@@ -4202,8 +4205,8 @@
           "bodyPlain": "Un intento anterior se guardó. Los cambios posteriores no se aplicaron."
         }
       },
-      "open": "Esta noche",
-      "openOnDate": "Esta noche · {{date}}",
+      "open": "Cerrar o pausar",
+      "openOnDate": "Cerrar o pausar · {{date}}",
       "notSelectedDate": "Estos cambios se aplican a esta noche, no al {{date}}.",
       "chips": "Cambios de esta noche",
       "pause": "Pausar reservas en línea",
