@@ -6,6 +6,7 @@ import { ApiClientError } from "@mbe/api-client";
 import { WalkInDialog } from "./WalkInDialog.js";
 import { ERROR_COPY } from "../../lib/describe-api-error.js";
 import type { Guest, Table } from "@mbe/types";
+import enUS from "../../i18n/catalogs/en-US.json";
 import type { UseGuestLookupParams, UseGuestLookupResult } from "../../hooks/useGuestLookup.js";
 import { pickAnnouncement } from "../crm/guest-lookup-rows.js";
 
@@ -702,7 +703,7 @@ describe("WalkInDialog", () => {
 
       const alert = await screen.findByRole("alert");
       expect(alert).toHaveTextContent("Table 1 was just taken.");
-      expect(alert).not.toHaveTextContent(ERROR_COPY.conflict.detail);
+      expect(alert).not.toHaveTextContent(enUS.bookingApiError.conflict);
       await waitFor(() => {
         expect(screen.getByRole("combobox", { name: /table/i })).toHaveFocus();
       });

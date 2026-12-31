@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 import { useQueryClient } from "@tanstack/react-query";
 import { useToast } from "@mattbutlerengineering/rialto";
 import type { AutopilotMove } from "@mbe/types";
-import { describeApiError } from "../lib/describe-api-error.js";
+import { describeBookingError } from "../lib/describe-api-error.js";
 import { RESERVATIONS_QUERY_KEY } from "./useReservations.js";
 import { TABLES_QUERY_KEY } from "./useTables.js";
 import { focusOffToast, UNDO_TOAST_MS } from "./useAvailabilityUndo.js";
@@ -160,7 +160,7 @@ export function useApproveAutopilotMove(
       } catch (error) {
         setFailure({
           title: t("timeline.autopilot.applyFailed"),
-          detail: describeApiError(error).detail,
+          detail: describeBookingError(error).detail,
         });
         return "failed";
       } finally {

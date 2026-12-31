@@ -3,7 +3,12 @@ import { ApiClientError } from "@mbe/api-client";
 import esMX from "../i18n/catalogs/es-MX.json";
 import frCA from "../i18n/catalogs/fr-CA.json";
 import { browserDeps, createLocaleRuntime, localeRuntime } from "../i18n/runtime.js";
-import { describeApiError, describeGuestApiError, ERROR_COPY } from "./describe-api-error.js";
+import {
+  describeApiError,
+  describeBookingError,
+  describeGuestApiError,
+  ERROR_COPY,
+} from "./describe-api-error.js";
 
 const PATH = "/api/v1/reservations/walk-in";
 
@@ -164,6 +169,30 @@ describe("describeApiError", () => {
     );
   });
 
+  describe("only booking screens talk about bookings (#15542)", () => {
+    const BOOKING_WORDS = /reservation|reservaci|réservation|party size|table/i;
+
+    it.each([404, 409, 422, 400])("the default sentence for a %i names no booking", (status) => {
+      expect(describeApiError(apiError(status)).detail).not.toMatch(BOOKING_WORDS);
+    });
+
+    it.each([
+      [404, "That reservation's gone — it may have been cancelled or moved. Refreshing the grid."],
+      [409, "Someone got there first — that table or time was just taken. Pick another."],
+      [422, "Something in the form didn't pass. Check party size, time and table."],
+      [400, "Something in the form didn't pass. Check party size, time and table."],
+      [500, "The reservations service hit a snag. Try again in a moment."],
+    ])("a booking screen keeps its own wording for a %i", (status, sentence) => {
+      expect(describeBookingError(apiError(status)).detail).toBe(sentence);
+    });
+
+    it("a booking screen still shows the server's own sentence for a refusal", () => {
+      expect(describeBookingError(apiError(409, "Table 3 was just taken.")).detail).toBe(
+        "Table 3 was just taken."
+      );
+    });
+  });
+
   describe("the two non-HTTP cases", () => {
     it("network: a TypeError (fetch failed after the client's retries) is retryable", () => {
       expect(describeApiError(new TypeError("Failed to fetch"))).toEqual({
@@ -251,17 +280,17 @@ describe("describeApiError", () => {
 
     expect(sentences).toMatchInlineSnapshot(`
       {
-        "badRequest": "Something in the form didn't pass. Check party size, time and table.",
-        "conflict": "Someone got there first — that table or time was just taken. Pick another.",
+        "badRequest": "Something you entered didn't pass. Check it, then try again.",
+        "conflict": "Someone else changed this first. Refresh, then try again.",
         "forbidden": "That's above your role. Ask a manager to make this change.",
         "network": "Can't reach the reservations service. Check the venue's connection, then try again.",
-        "notFound": "That reservation's gone — it may have been cancelled or moved. Refreshing the grid.",
+        "notFound": "That's no longer here. It may have been removed or changed. Refresh to see the latest.",
         "rateLimited": "Too many requests at once. Give it a few seconds, then try again.",
         "serverError": "The reservations service hit a snag. Try again in a moment.",
         "timeout": "That took too long. The service didn't answer in time — try again.",
         "unauthorized": "Your session ended. Sign in again to keep working.",
         "unknown": "Something went wrong. Try again — if it keeps happening, tell your manager.",
-        "validationError": "Something in the form didn't pass. Check party size, time and table.",
+        "validationError": "Something you entered didn't pass. Check it, then try again.",
       }
     `);
   });
