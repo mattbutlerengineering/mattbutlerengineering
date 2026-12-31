@@ -61,8 +61,20 @@
   padding: 2px 0;
 }
 
+/* A section label: a parent with nowhere to go, muted so only the current page carries weight */
+.section {
+  font-size: var(--rialto-text-sm);
+  color: var(--rialto-text-secondary);
+  padding: 2px 0;
+}
+
 .link,
 .current {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.section {
   min-width: 0;
   overflow-wrap: anywhere;
 }
