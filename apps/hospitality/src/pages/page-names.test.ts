@@ -43,7 +43,7 @@ const PAGES: Readonly<Record<string, Names>> = {
   availability: top("availability", "availability", "availability.title"),
   "booking-rules": rail("availabilityHub.routes.bookingRules", "availability.bookingRules.title"),
   history: rail("availabilityHub.routes.history", "availability.history.title"),
-  calendar: rail("availabilityHub.routes.calendar", "availability.title"),
+  calendar: rail("availabilityHub.routes.calendar", "availabilityHub.routes.calendar"),
   schedules: rail("availabilityV2.routes.schedules", "availabilityV2.routes.schedules"),
   exceptions: rail("availabilityV2.routes.exceptions", "availabilityV2.routes.exceptions"),
   blocks: rail("availabilityV2.routes.blocks", "availabilityV2.routes.blocks"),
@@ -66,7 +66,6 @@ const PAGES: Readonly<Record<string, Names>> = {
 
 const KNOWN_MISMATCHES = [
   "admin",
-  "calendar",
   "explain/walk",
   "floor-plans",
   "group",

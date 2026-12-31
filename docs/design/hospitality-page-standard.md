@@ -55,7 +55,7 @@ Page `PageHeader`, section `level={2} size={5}`, subsection `level={3} size={6}`
 | `/events`                    | Events                 | large-party requests                |                                              |
 | `/group`                     | All venues             | cross-venue figures                 | title "Group Command Center"                 |
 | `/availability`              | Availability           | what guests can book                |                                              |
-| `/availability/calendar`     | Calendar               | one month of hours                  | title "Availability"                         |
+| `/availability/calendar`     | Calendar               | one month of hours                  | none                                         |
 | `/availability/floor-plans`  | Floor plans            | room layouts                        | crumb "Where guests sit", title "Floor Plan" |
 | `/availability/explain`      | Explain this day       | why a time is or is not bookable    |                                              |
 | `/availability/explain/walk` | Walk a request         | one request, gate by gate           | title "Walk a request through the gates"     |

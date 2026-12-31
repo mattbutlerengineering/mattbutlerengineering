@@ -29,7 +29,7 @@ Not checked: open dialogs and drawers, the Host and Manager roles, dark theme, a
 | Labels    | Record pages do not name the record ("Details", or "Floor Plan")               | Events, Menus, Floor plan                                 | ADR-048 | #15348 |
 | Labels    | "Back to" links in the header                                                  | 6 pages, mostly Availability                              | ADR-046 | #15348 |
 | Labels    | es-MX title and nav differ; fr-CA apostrophes differ                           | Timeline, Waitlist                                        | ADR-088 | #15348 |
-| Labels    | Nav, crumb and title disagree                                                  | Admin, Group, Floor plans, Calendar, Walk, guide          | ADR-088 | #15350 |
+| Labels    | Nav, crumb and title disagree                                                  | Admin, Group, Floor plans, Walk, guide                    | ADR-088 | #15350 |
 | Labels    | Old and new words for one concept                                              | Availability overview, Terminology                        | ADR-088 | #15350 |
 | URLs      | Segment does not match the label                                               | `/night`, `/briefing`, `/host`, `/admin`, `/group`        | ADR-088 | #15350 |
 | Text      | Member since, last updated and email status appear twice                       | Profile                                                   | ADR-089 | #15349 |
@@ -56,7 +56,7 @@ Not checked: open dialogs and drawers, the Host and Manager roles, dark theme, a
 | `/availability`                                                               | words, width/body          |
 | `/availability/booking-rules`, `history`, `schedules`                         | width/body                 |
 | `/availability/exceptions`, `blocks`                                          | words, width/body          |
-| `/availability/calendar`                                                      | title                      |
+| `/availability/calendar`                                                      | clean                      |
 | `/availability/explain`, `explain/walk`                                       | headings, back link        |
 | `/availability/floor-plans`, `:id`                                            | spacing, names, crumb      |
 | `/help/availability`, `/terminology`                                          | headings, back link, names |
