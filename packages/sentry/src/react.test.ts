@@ -72,6 +72,11 @@ describe("initSentry (react)", () => {
     }
   });
 
+  it("does NOT call Sentry.init when the browser build mode is development (#15440)", () => {
+    initSentry({ appName: "my-app", dsn: "https://key@sentry.io/456", environment: "development" });
+    expect(mockSentryInit).not.toHaveBeenCalled();
+  });
+
   it("calls Sentry.init when DSN is provided", () => {
     initSentry({ appName: "my-app", dsn: "https://key@sentry.io/456" });
     expect(mockSentryInit).toHaveBeenCalledTimes(1);
