@@ -3,7 +3,7 @@
  * read a token, so each module writes these literals; `stylelint.config.js` fails on any other
  * width. Keep the two lists in step.
  */
-export const BREAKPOINTS = {
+const BREAKPOINTS = {
   smallPhone: { max: 639, min: 640 },
   phone: { max: 767, min: 768 },
   tablet: { max: 1024, min: 1025 },
