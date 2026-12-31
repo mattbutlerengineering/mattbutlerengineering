@@ -17,7 +17,10 @@ function makeClient() {
 }
 
 const team = {
-  members: [{ userSub: "auth0|a", role: "manager", isViewer: true, isOwner: true }],
+  members: [
+    { userSub: "auth0|a", displayName: "Ana Ruiz", role: "manager", isViewer: true, isOwner: true },
+    { userSub: "auth0|b", displayName: null, role: "host", isViewer: false, isOwner: false },
+  ],
   hostEmergencyClose: false,
   viewerRole: "manager",
   viewerCanChangeOwners: true,

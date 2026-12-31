@@ -2,6 +2,7 @@ import type { FastifyPluginAsync } from "fastify";
 import { createProblemDetails, venueTeamEndpoints } from "@mbe/types";
 import { requireAuth } from "@mbe/auth/fastify";
 import { registerEndpoint } from "@mbe/service-bootstrap";
+import { isPatRequest } from "../middleware/pat-auth.js";
 import { LastManagerError, OwnerProtectedError } from "../services/venue-team.js";
 import { venueScoped } from "./venue-scope.js";
 import { staffFailureProblem } from "./booking-refusal.js";
@@ -25,7 +26,15 @@ export const venueTeamRoutes: FastifyPluginAsync = async (fastify) => {
     docs: { summary: "List a venue's team with each member's role", tags: ["Venues"] },
     preValidation: requireAuth,
     handler: venueScoped(venueFromRouteId, async (request, reply, { venueId, isAdmin }) => {
-      const team = await venueTeamService.get(venueId, request.user?.raw.sub ?? "", isAdmin);
+      // Read the sign-in display name strictly from the verified JWT identity
+      // (never from request input, and never for a PAT).
+      const viewerDisplayName = isPatRequest(request) ? null : (request.user?.name ?? null);
+      const team = await venueTeamService.get(
+        venueId,
+        request.user?.raw.sub ?? "",
+        isAdmin,
+        viewerDisplayName
+      );
       if (!team) {
         return reply.code(404).send(createProblemDetails(404, "Not Found", VENUE_NOT_FOUND));
       }
