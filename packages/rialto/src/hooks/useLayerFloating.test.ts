@@ -27,7 +27,7 @@ describe("useLayerFloating", () => {
   it("follows a trigger that is still moving when the panel opens", () => {
     const { panel, nextFrame, moveTo } = openPanel();
     expect(panel.style.left).toBe("100px");
-    for (const left of [103, 105, 106]) {
+    for (const left of [103, 105, 106, 108, 110, 111, 113, 115]) {
       moveTo(left);
       nextFrame();
       nextFrame();
