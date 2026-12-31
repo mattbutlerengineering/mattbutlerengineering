@@ -15,7 +15,7 @@ const mockPrisma = vi.hoisted(() => ({
   reservationEvent: { findMany: vi.fn() },
   tableEvent: { findMany: vi.fn() },
   table: { findMany: vi.fn() },
-  availabilityChange: { findMany: vi.fn() },
+  availabilityChange: { findMany: vi.fn(), findFirst: vi.fn() },
 }));
 
 vi.mock("./member-venues.js", () => ({
@@ -269,10 +269,13 @@ describe("listActivity", () => {
     expect(result.data.items[0]?.summary).toBe("Reservation created for party of 4 · 12");
     expect(result.data.items[1]?.actedVia).toBe("agent");
     expect(result.data.items[2]?.detail).toEqual({
-      availabilityChangeId: "chg-1",
       serviceDate: "2026-12-25",
-      notifiedGuests: true,
-      reverted: false,
+      change: expect.objectContaining({
+        id: "chg-1",
+        notifiedGuests: true,
+        revertedById: null,
+        revertible: false,
+      }),
     });
 
     // Verify runWithVenueContext was called for both venues
@@ -525,6 +528,42 @@ describe("listActivity", () => {
         where: expect.objectContaining({ actedVia: "agent" }),
       })
     );
+  });
+
+  it("offers undo on the newest change in force only, as the change list does (#15351)", async () => {
+    const row = (id: string, minute: number) => ({
+      id,
+      actorId: "s1",
+      actorName: "Jordan",
+      actedVia: null,
+      at: new Date(Date.UTC(2026, 11, 25, 20, minute)),
+      kind: "config",
+      summary: "Availability updated",
+      summaryDetail: { code: "config_saved", added: 1, changed: 0, removed: 0 },
+      affectedFrom: null,
+      affectedTo: null,
+      notifiedGuests: false,
+      revertedById: null,
+      inverse: { version: 2 },
+    });
+    mockPrisma.availabilityChange.findMany.mockResolvedValue([row("new", 2), row("old", 1)]);
+    mockPrisma.availabilityChange.findFirst.mockResolvedValue(row("new", 2));
+
+    const res = await listActivity({
+      venueId: "venue-a",
+      categories: "availability",
+      userSub: "user-1",
+      isAdmin: false,
+    });
+
+    expect(res.kind).toBe("ok");
+    if (res.kind !== "ok") return;
+    const changes = res.data.items.map((item) => item.detail?.change);
+    expect(changes.map((change) => [change?.id, change?.revertible])).toEqual([
+      ["new", true],
+      ["old", false],
+    ]);
+    expect(changes[0]?.detail).toMatchObject({ code: "config_saved", added: 1 });
   });
 
   it("filters case-insensitively with q and uses bounded search scan", async () => {
