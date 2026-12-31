@@ -122,6 +122,10 @@ export const esMX: BookingCatalog = {
     confirmation: (f) =>
       `Tu evento en ${f.venue} está confirmado para ${people(f.party)}: ${f.date}${f.time ? `, ${f.time}` : ""}.`,
     deposit: (amount) => `Recibimos tu depósito de ${amount}.`,
+    depositTerms: (terms) =>
+      terms
+        ? `Si cancelas todo el evento al menos ${terms.freeHours} ${terms.freeHours === 1 ? "hora" : "horas"} antes de que empiece, se te devuelve todo el depósito. Si cancelas después, el establecimiento puede quedarse con ${terms.lateFee}. Si no vienes, puede quedarse con todo el depósito.`
+        : "Si cancelas todo el evento antes de que empiece, se te devuelve todo el depósito. Si no vienes, el establecimiento puede quedarse con él.",
     reminder: (f) =>
       `${f.venue} espera a tu grupo de ${people(f.party)}: ${f.date}${f.time ? `, ${f.time}` : ""}.`,
     declined: (f) => `${f.venue} no puede recibir a tu grupo de ${people(f.party)} el ${f.date}.`,

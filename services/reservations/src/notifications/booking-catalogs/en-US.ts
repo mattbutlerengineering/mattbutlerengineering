@@ -113,6 +113,10 @@ export const enUS: BookingCatalog = {
     confirmation: (f) =>
       `Your event at ${f.venue} is confirmed for a party of ${f.party} on ${f.date}${f.time ? ` at ${f.time}` : ""}.`,
     deposit: (amount) => `We received your ${amount} deposit.`,
+    depositTerms: (terms) =>
+      terms
+        ? `Cancel the whole event at least ${terms.freeHours} ${terms.freeHours === 1 ? "hour" : "hours"} before it starts and you get the deposit back in full. Cancel later and the venue may keep ${terms.lateFee}. If you don't come, it may keep the whole deposit.`
+        : "Cancel the whole event before it starts and you get the deposit back in full. If you don't come, the venue may keep it.",
     reminder: (f) =>
       `${f.venue} is expecting your party of ${f.party} on ${f.date}${f.time ? ` at ${f.time}` : ""}.`,
     declined: (f) => `${f.venue} can't host your party of ${f.party} on ${f.date}.`,

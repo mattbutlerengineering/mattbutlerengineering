@@ -3,20 +3,18 @@ import { useTranslation } from "react-i18next";
 import type { ParseKeys } from "i18next";
 import { Link } from "react-router";
 import { Card, Heading, Text } from "@mattbutlerengineering/rialto";
-import { availabilityPath } from "../components/availability/availability-address.js";
+import { availabilityPath } from "../availability/availability-address.js";
 import {
   GUIDE_EXAMPLES,
   runGuideCheck,
   type GuideExample,
   type OfferedTime,
-} from "../components/availability-guide/availability-guide-examples.js";
-import { PageBody } from "../components/PageBody.js";
-import { PageHeader } from "../components/PageHeader.js";
-import { formatLocalTime } from "../utils/format.js";
-import styles from "./AvailabilityGuidePage.module.css";
+} from "../availability-guide/availability-guide-examples.js";
+import { formatLocalTime } from "../../utils/format.js";
+import styles from "./AvailabilityGuide.module.css";
 
 /**
- * `help/availability`: a staff-facing guide to how the availability engine (`@mbe/availability`)
+ * "How availability works" on the Help page: a staff-facing guide to how the availability engine (`@mbe/availability`)
  * turns hours, closures and booking rules into the times a guest can book. Sections follow the
  * Availability rail: overview, When you're open, Where guests sit, then examples and a checklist.
  * Every worked example is run through the engine (`availability-guide-examples.ts`).
@@ -71,32 +69,31 @@ const TROUBLESHOOTING = [
   "availabilityHub.guide.troubleshooting.steps.whyThisDay",
 ] as const satisfies readonly Key[];
 
-export function AvailabilityGuidePage() {
-  const { t } = useTranslation();
+/** The guide's sections in order, for the Help page's contents list. */
+export const GUIDE_SECTIONS = [
+  { id: "guide-overview", title: "availabilityHub.guide.overview.heading" },
+  { id: "guide-open", title: "availabilityHub.guide.whenOpen.heading" },
+  { id: "guide-sit", title: "availabilityHub.guide.sections.heading" },
+  { id: "guide-examples", title: "availabilityHub.guide.examples.heading" },
+  { id: "guide-troubleshooting", title: "availabilityHub.guide.troubleshooting.heading" },
+] as const satisfies readonly { id: string; title: Key }[];
+
+export function AvailabilityGuide() {
   return (
     <>
-      <PageHeader
-        width="reading"
-        title={t("availabilityHub.guide.title")}
-        description={t("availabilityHub.guide.description")}
-      />
-      <PageBody width="reading">
-        <Overview />
-        <WhenOpen />
-        <WhereGuestsSit />
-        <Examples />
-        <Troubleshooting />
-      </PageBody>
+      <Overview />
+      <WhenOpen />
+      <WhereGuestsSit />
+      <Examples />
+      <Troubleshooting />
     </>
   );
 }
 
-AvailabilityGuidePage.displayName = "AvailabilityGuidePage";
-
 function GuideSection({ id, title, children }: { id: string; title: string; children: ReactNode }) {
   return (
     <section aria-labelledby={id} className={styles.section}>
-      <Heading level={2} size={5} id={id}>
+      <Heading level={3} size={6} id={id} tabIndex={-1}>
         {title}
       </Heading>
       {children}
@@ -107,9 +104,9 @@ function GuideSection({ id, title, children }: { id: string; title: string; chil
 function Topic({ title, children }: { title: string; children: ReactNode }) {
   return (
     <div className={styles.topic}>
-      <Heading level={3} size={6}>
+      <Text as="h4" variant="label" color="primary">
         {title}
-      </Heading>
+      </Text>
       {children}
     </div>
   );
@@ -247,7 +244,7 @@ function ExampleCard({ example }: { example: GuideExample }) {
   const { t } = useTranslation();
   const at = (field: string) => `${G}.examples.${example.id}.${field}` as Key;
   return (
-    <Card title={t(at("title"))} headingLevel={3} data-testid="guide-example">
+    <Card title={t(at("title"))} headingLevel={4} data-testid="guide-example">
       <div className={styles.example}>
         <Text variant="body" color="primary" className={styles.prose}>
           {t(at("scenario"))}

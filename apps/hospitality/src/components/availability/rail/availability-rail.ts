@@ -1,6 +1,12 @@
 import type { AvailabilityConfigV2 } from "@mbe/types";
-import { availabilityPath, isTodaysPage, parseAvailabilityEntry } from "../availability-address.js";
-import type { ResourceId } from "../../../resource-identity/registry.js";
+import {
+  availabilityHistoryPath,
+  availabilityPath,
+  isTodaysPage,
+  parseAvailabilityEntry,
+} from "../availability-address.js";
+import type { StickerId } from "../../../resource-identity/registry.js";
+import { conceptForPath } from "../../../resource-identity/concept-for-path.js";
 import { resourceForAddress } from "../../../resource-identity/resource-for-path.js";
 
 /**
@@ -38,7 +44,7 @@ export interface RailNode {
   readonly to: string;
   readonly children?: readonly RailNode[];
   /** The resource the node's address is about; set by `buildAvailabilityRail`. */
-  readonly resource?: ResourceId;
+  readonly resource?: StickerId;
 }
 
 export interface RailGroup {
@@ -49,6 +55,7 @@ export interface RailGroup {
 }
 
 export interface RailInput {
+  readonly venueId: string | null;
   /** `null` while the config loads: the rules still show, with no records under them yet. */
   readonly config: AvailabilityConfigV2 | null;
   /** The service date superseded regular weeks are judged on (`currentServiceDate`). */
@@ -59,7 +66,7 @@ export interface RailInput {
 }
 
 /** The "How availability works" guide (#10034); not an Availability address, so no address builder. */
-const GUIDE_PATH = "/help/availability";
+const GUIDE_PATH = "/help#availability";
 
 const V2_ROUTE_LABELS = {
   schedules: "availabilityV2.routes.schedules",
@@ -68,7 +75,8 @@ const V2_ROUTE_LABELS = {
 } as const;
 
 const withResource = (node: RailNode): RailNode => {
-  const resource = resourceForAddress(node.to);
+  // History and the guide leave Availability, so they wear the sticker of the page they open.
+  const resource = resourceForAddress(node.to) ?? conceptForPath(node.to.split(/[?#]/)[0]!);
   const children = node.children?.map(withResource);
   return {
     ...node,
@@ -147,7 +155,7 @@ function railGroups(input: RailInput): RailGroup[] {
         {
           id: "history",
           label: { key: "availabilityHub.routes.history" },
-          to: availabilityPath({ view: "history" }),
+          to: availabilityHistoryPath(input.venueId),
         },
         {
           id: "explain",
@@ -203,10 +211,6 @@ export function selectedRailId(
   groups.forEach((g) => visit(g.nodes));
   const found = (best as { id: string } | null)?.id ?? null;
   if (found) return found;
-  // The gate walkthrough is a page inside Explain (ADR-043), so Explain stays selected on it.
-  if (pathname === normalPath(availabilityPath({ view: "walk" })) && hasNode(groups, "explain")) {
-    return "explain";
-  }
   // Today's Schedules layer edits the weekly hours, regular and seasonal alike (until #9944 S6).
   const tab = isTodaysPage(location.pathname) ? parseAvailabilityEntry(params).tab : undefined;
   if (tab === "schedules" && hasNode(groups, "hours")) return "hours";

@@ -1,5 +1,6 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import { depositIn, toPublicVenueTheme, type VenueTheme } from "@mbe/types";
+import { readAcceptedTerms } from "./accepted-event-terms.js";
 import { prisma } from "./database.js";
 import { assumeAppRole } from "./assume-app-role.js";
 import { answerClosed, resolveEventTimePair } from "./event-window.js";
@@ -132,6 +133,7 @@ export async function getProposalPublicView(
         })
       : null;
 
+    const terms = row.status === "ACCEPTED" ? readAcceptedTerms(row.acceptedTerms) : null;
     const timePair = resolveEventTimePair(row, row.request);
     const theme = toPublicVenueTheme((row.venue.settings as { theme?: unknown } | null)?.theme);
     const { address, phone } = nightOfVenueFields(row.venue.settings);
@@ -160,8 +162,12 @@ export async function getProposalPublicView(
             ? row.depositCents
             : depositIn(row.venue.currencyCode, row.depositCents),
         cancellation: {
-          freeHours: row.venue.freeCancellationHours ?? null,
-          lateFeePercent: row.venue.lateCancellationFeePercent ?? 0,
+          freeHours: terms
+            ? terms.freeCancellationHours
+            : (row.venue.freeCancellationHours ?? null),
+          lateFeePercent: terms
+            ? (terms.lateCancellationFeePercent ?? 0)
+            : (row.venue.lateCancellationFeePercent ?? 0),
         },
         arrangement: { tableIds },
         floorPlan: plan ? { id: plan.id, name: plan.name, layoutJson: plan.layoutJson } : null,

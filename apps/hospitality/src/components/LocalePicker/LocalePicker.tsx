@@ -8,10 +8,8 @@ import { UtilityIcon } from "../../resource-identity/UtilityIcon.js";
 import styles from "./LocalePicker.module.css";
 
 export interface LocalePickerProps {
-  /** `sidebar`: globe + endonym menu (icon-only when `collapsed`); `settings`: labelled select with MT note; `compact`: language-name menu for headers. */
-  variant: "sidebar" | "settings" | "compact";
-  /** Sidebar only: show just the globe. The accessible name still carries the current locale. */
-  collapsed?: boolean;
+  /** `settings`: labelled select with MT note; `compact`: language-name menu for guest headers. */
+  variant: "settings" | "compact";
   /** Which runtime to switch. Defaults to the dashboard's; the booking widget passes its own. */
   runtime?: LocaleRuntime;
 }
@@ -25,11 +23,7 @@ function endonymOf(tag: string): string {
  * it is pending the current text stays and a spinner shows; on rejection the
  * value is unchanged and an inline Retry is offered.
  */
-export function LocalePicker({
-  variant,
-  collapsed = false,
-  runtime = localeRuntime,
-}: LocalePickerProps) {
+export function LocalePicker({ variant, runtime = localeRuntime }: LocalePickerProps) {
   const { t, i18n } = useTranslation(undefined, { i18n: runtime.i18n });
   const current = i18n.language as LocaleTag;
   const [pending, setPending] = useState<LocaleTag | null>(null);
@@ -51,9 +45,9 @@ export function LocalePicker({
   const currentEndonym = endonymOf(current);
   const currentLocale = SUPPORTED_LOCALES.find((l) => l.tag === current);
   const localizedName = t("localePicker.triggerName", { locale: currentEndonym });
-  // WCAG 2.5.3 (axe label-content-name-mismatch): the compact trigger's visible text is the
-  // language name, so the accessible name must start with it.
-  const triggerName = variant === "compact" ? `${currentEndonym}, ${localizedName}` : localizedName;
+  // WCAG 2.5.3 (axe label-content-name-mismatch): the visible text is the language name, so the
+  // accessible name must start with it.
+  const triggerName = `${currentEndonym}, ${localizedName}`;
 
   return (
     <div className={styles.root} data-variant={variant} aria-busy={pending !== null || undefined}>
@@ -74,18 +68,13 @@ export function LocalePicker({
           />
         ) : (
           <DropdownMenu
-            // The sidebar picker sits at the bottom of a clipped column (over the
-            // command-palette hint), so it opens upward; the header-style compact
-            // picker has room below.
-            side={variant === "sidebar" ? "top" : "bottom"}
+            side="bottom"
             trigger={
               <Button variant="ghost" size="sm" className={styles.trigger} aria-label={triggerName}>
                 <UtilityIcon glyph="language" context="inline" />
-                {!collapsed && (
-                  <Text as="span" aria-hidden lang={current}>
-                    {currentEndonym}
-                  </Text>
-                )}
+                <Text as="span" aria-hidden lang={current}>
+                  {currentEndonym}
+                </Text>
               </Button>
             }
             items={SUPPORTED_LOCALES.map((l) => ({

@@ -13,7 +13,6 @@ function rule(css: string, selector: string): string {
 
 describe("sidebar footer controls", () => {
   const sidebar = read("./DashboardSidebar.module.css");
-  const picker = read("./LocalePicker/LocalePicker.module.css");
 
   it("start-aligns every footer button instead of centring its label", () => {
     const footerButtons = rule(sidebar, ".footer > button");
@@ -23,16 +22,5 @@ describe("sidebar footer controls", () => {
 
   it("does not restyle descendant buttons such as the feedback dialog actions", () => {
     expect(rule(sidebar, ".footer button")).toBe("");
-  });
-
-  it("start-aligns the sidebar language trigger without touching Retry or compact", () => {
-    const trigger = rule(picker, '.root[data-variant="sidebar"] button.trigger');
-    expect(trigger).toMatch(/justify-content:\s*flex-start/);
-    expect(trigger).toMatch(/width:\s*100%/);
-  });
-
-  it("spaces the globe from the endonym on the span Button wraps its children in", () => {
-    const trigger = rule(picker, "button.trigger > span");
-    expect(trigger).toMatch(/gap:\s*var\(--rialto-space-sm\)/);
   });
 });

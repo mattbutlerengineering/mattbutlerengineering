@@ -1416,6 +1416,8 @@ model EventProposal {
   expiresAt         DateTime?           @map("expires_at")
   status            EventProposalStatus @default(DRAFT)
   acceptedAt        DateTime?           @map("accepted_at")
+  /// The cancellation terms the guest accepted under (#15534). Null for a proposal accepted before they were kept: it follows the venue's current policy.
+  acceptedTerms     Json?               @map("accepted_terms")
   declineNote       String?             @map("decline_note")
   eventId           String?             @map("event_id")
   createdAt         DateTime            @default(now()) @map("created_at")

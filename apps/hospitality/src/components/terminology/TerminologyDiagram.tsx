@@ -1,7 +1,7 @@
 import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { ParseKeys } from "i18next";
-import { Button, Heading, Text } from "@mattbutlerengineering/rialto";
+import { Button, Text } from "@mattbutlerengineering/rialto";
 import { TERM_POSITIONS, TERM_RELATIONS } from "../../i18n/terminology.js";
 import { TERM_SCENARIOS } from "../../i18n/terminology-scenarios.js";
 import {
@@ -305,9 +305,9 @@ export function TerminologyDiagram() {
           <div data-testid="diagram-panel" className={styles.panel}>
             {panelTerm ? (
               <>
-                <Heading level={3} size={6}>
+                <Text as="h4" variant="label" color="primary">
                   {term(panelTerm)}
-                </Heading>
+                </Text>
                 <Text variant="body" color="primary" className={styles.prose}>
                   {t(`terminology.definitions.${panelTerm}` as ParseKeys)}
                 </Text>
@@ -320,9 +320,9 @@ export function TerminologyDiagram() {
           </div>
         </div>
       </div>
-      <Heading level={3} size={6}>
+      <Text as="h4" variant="label" color="primary">
         {t("terminology.diagram.listLabel")}
-      </Heading>
+      </Text>
       <ul id={listId} className={styles.list}>
         {TERM_RELATIONS.map((relation) => (
           <li key={`${relation.from}-${relation.label}-${relation.to}`}>

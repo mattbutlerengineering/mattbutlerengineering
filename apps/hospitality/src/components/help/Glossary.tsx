@@ -1,38 +1,38 @@
 import { useTranslation } from "react-i18next";
 import type { ParseKeys } from "i18next";
 import { Heading, Text } from "@mattbutlerengineering/rialto";
-import { PageBody } from "../components/PageBody.js";
-import { PageHeader } from "../components/PageHeader.js";
-import { TerminologyDiagram } from "../components/terminology/TerminologyDiagram.js";
-import { TERM_GROUPS, type TermGroup } from "../i18n/terminology.js";
-import { ResourceChip } from "../resource-identity/ResourceChip.js";
-import { identityForTerm } from "../resource-identity/registry.js";
-import styles from "./TerminologyPage.module.css";
+import { TerminologyDiagram } from "../terminology/TerminologyDiagram.js";
+import { TERM_GROUPS, type TermGroup } from "../../i18n/terminology.js";
+import { ResourceChip } from "../../resource-identity/ResourceChip.js";
+import { identityForTerm } from "../../resource-identity/registry.js";
+import styles from "./Glossary.module.css";
 
 /**
- * `terminology`: what each word the dashboard uses means, grouped by area. The terms come from
+ * "Terminology" on the Help page: what each word the dashboard uses means, grouped by area. The terms come from
  * the glossary modules (`i18n/terminology.ts`), so the page cannot drift from the app's labels;
  * `terminology.test.ts` fails on a glossary entry with no definition.
  */
-export function TerminologyPage() {
+/** The glossary's sections in order, for the Help page's contents list. */
+export const GLOSSARY_SECTIONS: readonly { id: string; title: ParseKeys }[] = [
+  ...TERM_GROUPS.map(({ id }) => ({
+    id: `terminology-${id}`,
+    title: `terminology.groups.${id}` as ParseKeys,
+  })),
+  { id: "terminology-diagram", title: "terminology.diagram.title" },
+];
+
+export function Glossary() {
   const { t } = useTranslation();
   return (
     <>
-      <PageHeader
-        width="reading"
-        title={t("terminology.title")}
-        description={t("terminology.description")}
-      />
-      <PageBody width="reading">
-        {TERM_GROUPS.map((group) => (
-          <TermSection key={group.id} group={group} />
-        ))}
-      </PageBody>
+      {TERM_GROUPS.map((group) => (
+        <TermSection key={group.id} group={group} />
+      ))}
       <section
         aria-labelledby="terminology-diagram"
         className={`${styles.section} ${styles.diagramSection}`}
       >
-        <Heading level={2} size={5} id="terminology-diagram">
+        <Heading level={3} size={6} id="terminology-diagram" tabIndex={-1}>
           {t("terminology.diagram.title")}
         </Heading>
         <TerminologyDiagram />
@@ -41,14 +41,12 @@ export function TerminologyPage() {
   );
 }
 
-TerminologyPage.displayName = "TerminologyPage";
-
 function TermSection({ group }: { group: TermGroup }) {
   const { t } = useTranslation();
   const headingId = `terminology-${group.id}`;
   return (
     <section aria-labelledby={headingId} className={styles.section}>
-      <Heading level={2} size={5} id={headingId}>
+      <Heading level={3} size={6} id={headingId} tabIndex={-1}>
         {t(`terminology.groups.${group.id}` as ParseKeys)}
       </Heading>
       <dl className={styles.terms}>

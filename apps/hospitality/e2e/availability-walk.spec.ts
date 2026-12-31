@@ -7,9 +7,9 @@ import { mockClosures } from "./helpers/close-mock.js";
 import { localDay } from "./local-day.js";
 
 /**
- * The gate walkthrough (ADR-043, #10474): one request replayed through the eight gates. The page
- * opens on the gate that decided the outcome, steps with the arrow keys, links to the setting, and
- * works with no WebGL (there is no scene yet, so the flat list is the whole page).
+ * The gate walkthrough (ADR-043, #10474): one request replayed through the eight gates, under
+ * its row of Explain this day. It opens on the gate that decided the outcome, steps with the arrow keys, links to the setting, and
+ * works with no WebGL (the flat list holds every fact).
  */
 
 const venues = JSON.parse(loadFixture("venues-list")) as { data: Array<{ id: string }> };
@@ -52,6 +52,38 @@ function blockedWalk(date: string, time: string, partySize: number, channel: str
 async function serveWalk(page: Page, status = 200): Promise<string[]> {
   await mockClosures(page);
   const urls: string[] = [];
+  await page.route(`${base}/availability/trace?*`, (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        data: {
+          serviceDate: DATE,
+          partySize: 2,
+          channel: "online",
+          basis: "current_rules",
+          day: {
+            serviceDate: DATE,
+            scheduleId: "regular",
+            services: [],
+            closures: [],
+            bookingOpen: { online: true, phone: true, waitlist: false },
+            explanation: [],
+          },
+          times: [
+            {
+              serviceId: "vs-dinner",
+              serviceName: "Dinner",
+              minute: 1140,
+              time: "19:00",
+              startsAt: null,
+              outcome: "bookable",
+            },
+          ],
+        },
+      }),
+    })
+  );
   await page.route(`${base}/availability/walk?*`, (route) => {
     const url = new URL(route.request().url());
     urls.push(url.toString());
@@ -79,7 +111,7 @@ async function serveWalk(page: Page, status = 200): Promise<string[]> {
   return urls;
 }
 
-const WALK = `availability/explain/walk?date=${DATE}&time=19:00&partySize=2&channel=online`;
+const WALK = `availability/explain?date=${DATE}&time=19:00&partySize=2&channel=online`;
 
 test.describe("Gate walkthrough", () => {
   test("opens on the deciding gate, with the answer in one sentence and the setting to edit", async ({
@@ -89,15 +121,12 @@ test.describe("Gate walkthrough", () => {
     await mockedPage.goto(WALK);
 
     await expect(
-      mockedPage.getByRole("heading", { level: 1, name: "Walk a request" })
-    ).toBeVisible();
-    await expect(
       mockedPage.getByText(
         "7:00 PM for a party of 2 is not bookable. It stopped at Blocks: a closure covers this time."
       )
     ).toBeVisible();
     await expect(
-      mockedPage.getByRole("heading", { level: 2, name: "Gate 6 of 8: Blocks" })
+      mockedPage.getByRole("heading", { level: 4, name: "Gate 6 of 8: Blocks" })
     ).toBeVisible();
     await expect(mockedPage.getByRole("link", { name: "Edit closures" })).toHaveAttribute(
       "href",
@@ -114,12 +143,12 @@ test.describe("Gate walkthrough", () => {
     await mockedPage.getByRole("button", { name: /Blocks/ }).focus();
 
     await mockedPage.keyboard.press("ArrowRight");
-    await expect(mockedPage.getByRole("heading", { level: 2, name: /Gate 7 of 8/ })).toBeVisible();
+    await expect(mockedPage.getByRole("heading", { level: 4, name: /Gate 7 of 8/ })).toBeVisible();
     await expect(mockedPage.getByText("Not reached").first()).toBeVisible();
     await mockedPage.keyboard.press("Home");
-    await expect(mockedPage.getByRole("heading", { level: 2, name: /Gate 1 of 8/ })).toBeVisible();
+    await expect(mockedPage.getByRole("heading", { level: 4, name: /Gate 1 of 8/ })).toBeVisible();
     await mockedPage.keyboard.press("End");
-    await expect(mockedPage.getByRole("heading", { level: 2, name: /Gate 8 of 8/ })).toBeVisible();
+    await expect(mockedPage.getByRole("heading", { level: 4, name: /Gate 8 of 8/ })).toBeVisible();
   });
 
   test("a changed input rides in the address and asks again", async ({ mockedPage }) => {
@@ -131,45 +160,12 @@ test.describe("Gate walkthrough", () => {
   });
 
   test("opens from a row of Explain this day, carrying that time", async ({ mockedPage }) => {
-    await mockClosures(mockedPage);
-    await mockedPage.route(`${base}/availability/trace?*`, (route) =>
-      route.fulfill({
-        status: 200,
-        contentType: "application/json",
-        body: JSON.stringify({
-          data: {
-            serviceDate: DATE,
-            partySize: 2,
-            channel: "online",
-            basis: "current_rules",
-            day: {
-              serviceDate: DATE,
-              scheduleId: "regular",
-              services: [],
-              closures: [],
-              bookingOpen: { online: true, phone: true, waitlist: false },
-              explanation: [],
-            },
-            times: [
-              {
-                serviceId: "vs-dinner",
-                serviceName: "Dinner",
-                minute: 1140,
-                time: "19:00",
-                startsAt: null,
-                outcome: "bookable",
-              },
-            ],
-          },
-        }),
-      })
-    );
     await serveWalk(mockedPage);
     await mockedPage.goto(`availability/explain?date=${DATE}`);
-    await mockedPage.getByRole("link", { name: "Walk 7:00 PM through the gates" }).click();
-    await expect(mockedPage).toHaveURL(new RegExp(`/availability/explain/walk\\?date=${DATE}`));
+    await mockedPage.getByRole("button", { name: "Walk 7:00 PM through the gates" }).click();
+    await expect(mockedPage).toHaveURL(new RegExp(`/availability/explain\\?date=${DATE}`));
     await expect(mockedPage).toHaveURL(/time=19:00/);
-    await expect(mockedPage.getByRole("heading", { level: 2, name: /Gate 6 of 8/ })).toBeVisible();
+    await expect(mockedPage.getByRole("heading", { level: 4, name: /Gate 6 of 8/ })).toBeVisible();
   });
 
   test("says when a date has passed", async ({ mockedPage }) => {
@@ -191,7 +187,7 @@ test.describe("Gate walkthrough", () => {
       await mockedPage.setViewportSize({ width, height: 900 });
       await mockedPage.goto(WALK);
       await expect(
-        mockedPage.getByRole("heading", { level: 2, name: /Gate 6 of 8/ })
+        mockedPage.getByRole("heading", { level: 4, name: /Gate 6 of 8/ })
       ).toBeVisible();
       const results = await new AxeBuilder({ page: mockedPage })
         .withTags(WCAG_A_AA_TAGS)

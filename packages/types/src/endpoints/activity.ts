@@ -5,6 +5,7 @@
  * `AvailabilityChange`) with zero guest PII in summaries.
  */
 import { z } from "zod";
+import { AvailabilityChangeEntrySchema } from "../schemas/availability-config-api.js";
 import { defineEndpoint, problem } from "./define.js";
 
 // Split so the route-string ratchet counts the definition site cleanly (matches venue-groups.ts / app.ts).
@@ -63,9 +64,8 @@ export const ActivityDetailSchema = z.object({
   signalMinutes: z.number().int().positive().optional(),
   /** True when a `moved` reservation changed table, not only its date or time. */
   movedTable: z.boolean().optional(),
-  availabilityChangeId: z.string().optional(),
-  notifiedGuests: z.boolean().optional(),
-  reverted: z.boolean().optional(),
+  /** The change itself, on an `availability` entry: its facts, and whether undo is on offer. */
+  change: AvailabilityChangeEntrySchema.optional(),
 });
 export type ActivityDetail = z.infer<typeof ActivityDetailSchema>;
 

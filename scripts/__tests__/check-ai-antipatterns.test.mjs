@@ -819,6 +819,29 @@ describe("check-ai-antipatterns", () => {
       const { scanForPattern } = await import("../check-ai-antipatterns.mjs");
       expect(scanForPattern(tmpDir, "coldBuildAppPerTest")).toBe(0);
     });
+
+    test("does not flag a sibling describe's own beforeAll build as the previous test's cold build", async () => {
+      // The last it() of "Routes A" has no next it()/test() declaration until
+      // "Routes B"'s own it(), so a naive slice from A's it() to B's it() swallows
+      // B's unrelated `describe(` header and its beforeAll's own helper call,
+      // misreading B's correct once-per-suite build as a cold build inside A's test.
+      fs.writeFileSync(
+        path.join(tmpDir, "src", "routes.test.ts"),
+        [
+          'describe("Routes A", () => {',
+          `  beforeAll(async () => { app = await ${BUILD_APP}({ logger: false }); });`,
+          '  it("returns 200", async () => { await app.inject({ method: "GET", url: "/" }); });',
+          "});",
+          "",
+          'describe("Routes B", () => {',
+          `  beforeAll(async () => { app = await ${BUILD_APP}({ logger: false, services: { other } }); });`,
+          '  it("returns 201", async () => { await app.inject({ method: "POST", url: "/" }); });',
+          "});",
+        ].join("\n")
+      );
+      const { scanForPattern } = await import("../check-ai-antipatterns.mjs");
+      expect(scanForPattern(tmpDir, "coldBuildAppPerTest")).toBe(0);
+    });
   });
 
   // ── compareWithBaseline ──────────────────────────────────────────────────────

@@ -8,7 +8,6 @@ import {
   Alert,
   Button,
   Card,
-  Divider,
   Heading,
   Select,
   Skeleton,
@@ -39,6 +38,8 @@ import { GuestBotSettingsCard } from "../components/settings/GuestBotSettingsCar
 import { GuestEmailsSettingsCard } from "../components/settings/GuestEmailsSettingsCard.js";
 import { OwnerNotificationCard } from "../components/settings/OwnerNotificationCard.js";
 import { TimeUpgradeModeCard } from "../components/settings/TimeUpgradeModeCard.js";
+import { ProfileCard } from "../components/settings/ProfileCard.js";
+import { ArrivalAlertsCard } from "../components/settings/ArrivalAlertsCard.js";
 import { VenueGroupSettingsCard } from "../components/settings/VenueGroupSettingsCard.js";
 import { describeApiError } from "../lib/describe-api-error.js";
 import {
@@ -129,7 +130,7 @@ export function SettingsPage() {
   const navigate = useNavigate();
   const { t } = useTranslation();
   const { toast } = useToast();
-  const { isLoading: isAuthLoading, signOut } = useAuth();
+  const { isLoading: isAuthLoading } = useAuth();
   const { theme: localTheme, setTheme: setLocalTheme } = useTheme();
 
   const { data: user, isLoading, error: loadError, refetch } = useCurrentUser();
@@ -202,6 +203,8 @@ export function SettingsPage() {
   const cards: Record<SettingsSection, ReactNode> = {
     you: (
       <>
+        {user && <ProfileCard user={user} />}
+
         <Card title={t("settings.appearance.title")}>
           <Stack gap="sm">
             <Text variant="caption" color="secondary">
@@ -225,6 +228,8 @@ export function SettingsPage() {
 
         <LanguageRegionCard />
 
+        <ArrivalAlertsCard />
+
         <Card title={t("settings.practice.title")}>
           <Stack gap="md">
             <Text variant="caption" color="secondary">
@@ -239,25 +244,6 @@ export function SettingsPage() {
         </Card>
 
         <AccessTokensCard />
-
-        <Card title={t("settings.account.title")}>
-          <Stack gap="md">
-            <div>
-              <Text variant="caption" color="secondary">
-                {t("settings.account.signedInAs")}
-              </Text>
-              <Text variant="body" color="primary">
-                {user?.email}
-              </Text>
-            </div>
-            <Divider spacing="compact" />
-            <div>
-              <Button variant="secondary" onClick={() => signOut()}>
-                {t("settings.account.signOut")}
-              </Button>
-            </div>
-          </Stack>
-        </Card>
       </>
     ),
     venue: (

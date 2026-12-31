@@ -1,5 +1,5 @@
 import { afterAll, describe, expect, it } from "vitest";
-import type { AvailabilityChangeSummary } from "@mbe/types";
+import type { AvailabilityChangeEntry, AvailabilityChangeSummary } from "@mbe/types";
 import { localeRuntime } from "../../i18n/runtime.js";
 import esMX from "../../i18n/catalogs/es-MX.json";
 import frCA from "../../i18n/catalogs/fr-CA.json";
@@ -225,5 +225,141 @@ describe("changeSummaryText falls back to the stored English summary", () => {
     expect(await textOf("es-MX", change("Tonight: pacing", { code: "tonight_pacing" }))).toBe(
       "Tonight: pacing"
     );
+  });
+});
+
+describe("a row saved before codes, from its kind, dates and counts", () => {
+  const entry = (over: Partial<AvailabilityChangeEntry>): AvailabilityChangeEntry => ({
+    ...BASE,
+    summary: "Availability updated: 1 added, 0 changed, 0 removed",
+    affectedFrom: "2026-11-06",
+    affectedTo: "2026-11-06",
+    notifiedGuests: false,
+    revertedById: null,
+    revertible: false,
+    ...over,
+  });
+  const closure = (over: Partial<AvailabilityChangeEntry>) =>
+    entry({
+      kind: "closure",
+      summary: "Closure saved for 2026-12-24: 14 cancelled, 0 moved, 0 kept",
+      affectedFrom: "2026-12-24",
+      affectedTo: "2026-12-24",
+      outcome: { cancelled: 14, moved: 0, kept: 0, closeEarly: false },
+      ...over,
+    });
+
+  it("words a closure with a full date and the cancelled count, never the stored English", async () => {
+    const text = await textOf("en-US", closure({}));
+    expect(text).toBe("Closed Thu, Dec 24: 14 bookings cancelled");
+    expect(text).not.toContain("2026-12-24");
+    expect(text).not.toContain("Closure saved for");
+  });
+
+  it("names a date range, joins the outcomes and singularises one booking", async () => {
+    const text = await textOf(
+      "en-US",
+      closure({
+        affectedTo: "2026-12-26",
+        outcome: { cancelled: 1, moved: 2, kept: 1, closeEarly: false },
+      })
+    );
+    expect(text).toBe(
+      "Closed Thu, Dec 24 to Sat, Dec 26: 1 booking cancelled, 2 bookings moved, and 1 booking kept"
+    );
+  });
+
+  it("words the edited rule's own dates, not the wider range a series edit touched", async () => {
+    const text = await textOf(
+      "en-US",
+      closure({
+        affectedFrom: "2026-09-07",
+        affectedTo: null,
+        outcome: {
+          cancelled: 0,
+          moved: 0,
+          kept: 0,
+          closeEarly: false,
+          startsOn: "2026-11-02",
+          endsOn: "2026-11-02",
+        },
+      })
+    );
+    expect(text).toBe("Closed Mon, Nov 2: no bookings affected");
+  });
+
+  it("says onward when the closure has no end", async () => {
+    const text = await textOf(
+      "en-US",
+      closure({
+        outcome: {
+          cancelled: 2,
+          moved: 0,
+          kept: 0,
+          closeEarly: false,
+          startsOn: "2026-11-02",
+          endsOn: null,
+        },
+      })
+    );
+    expect(text).toBe("Closed from Mon, Nov 2 onward: 2 bookings cancelled");
+  });
+
+  it("says onward for an open-ended row saved before the rule's dates were recorded", async () => {
+    const text = await textOf("en-US", closure({ affectedTo: null }));
+    expect(text).toBe("Closed from Thu, Dec 24 onward: 14 bookings cancelled");
+  });
+
+  it("uses singular forms for a single moved and a single kept booking", async () => {
+    const text = await textOf(
+      "en-US",
+      closure({ outcome: { cancelled: 0, moved: 1, kept: 1, closeEarly: false } })
+    );
+    expect(text).toBe("Closed Thu, Dec 24: 1 booking moved and 1 booking kept");
+  });
+
+  it("says when no booking was affected", async () => {
+    const text = await textOf(
+      "en-US",
+      closure({ outcome: { cancelled: 0, moved: 0, kept: 0, closeEarly: false } })
+    );
+    expect(text).toBe("Closed Thu, Dec 24: no bookings affected");
+  });
+
+  it("words a reopening from its kind and date", async () => {
+    const text = await textOf(
+      "en-US",
+      entry({
+        kind: "reopen",
+        summary: "Closure reopened (2026-12-24)",
+        affectedFrom: "2026-12-24",
+        affectedTo: "2026-12-24",
+      })
+    );
+    expect(text).toBe("Reopened Thu, Dec 24");
+    expect(text).not.toContain("Closure reopened");
+  });
+
+  it("words a close-early as closing early", async () => {
+    const text = await textOf(
+      "en-US",
+      closure({
+        summary: "Closing early 2026-10-26: 1 cancelled, 0 moved, 0 kept",
+        affectedFrom: "2026-10-26",
+        affectedTo: "2026-10-26",
+        outcome: { cancelled: 1, moved: 0, kept: 0, closeEarly: true },
+      })
+    );
+    expect(text).toBe("Closed early Mon, Oct 26: 1 booking cancelled");
+  });
+
+  it("falls back to the stored summary for a closure row saved without counts", async () => {
+    const text = await textOf("en-US", closure({ outcome: undefined }));
+    expect(text).toBe("Closure saved for 2026-12-24: 14 cancelled, 0 moved, 0 kept");
+  });
+
+  it("falls back to the stored summary for kinds it does not word", async () => {
+    const text = await textOf("en-US", entry({}));
+    expect(text).toBe("Availability updated: 1 added, 0 changed, 0 removed");
   });
 });
