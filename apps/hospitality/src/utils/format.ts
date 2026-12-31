@@ -342,10 +342,10 @@ export function formatPercent(percent: number, locale: string = LOCALE): string 
   const key = `percent\0${locale}`;
   let formatter = numberFormatters.get(key);
   if (!formatter) {
-    formatter = new Intl.NumberFormat(locale, { style: "percent" });
+    formatter = new Intl.NumberFormat(locale, { style: "unit", unit: "percent" });
     numberFormatters.set(key, formatter);
   }
-  return formatter.format(percent / 100);
+  return formatter.format(percent);
 }
 
 /** An average rating to one decimal in the locale's digits (4.2 / 4,2). */
