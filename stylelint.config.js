@@ -20,12 +20,15 @@ const only = (...parts) => new RegExp(`^(?:${parts.join("|")})$`);
 /** Skips a match that sits inside a `var()` fallback. */
 const OUTSIDE_VAR = String.raw`(?<!var\([^()]*)(?<![\w.-])`;
 /** `1px` is a hairline and `-1px` is the visually-hidden clip-rect margin; neither is a step. */
-const RAW_LENGTH = new RegExp(String.raw`${OUTSIDE_VAR}(?!-?1px\b)-?\d*\.?\d+(?:px|rem|em)\b`);
-const RAW_TIME = new RegExp(String.raw`${OUTSIDE_VAR}\d*\.?\d+m?s\b`);
-const TRANSITION_ALL = /(?:^|,\s*)all(?=\s|,|$)/;
+const RAW_LENGTH = new RegExp(String.raw`${OUTSIDE_VAR}(?!-?1px\b)-?\d*\.?\d+(?:px|rem|em)\b`, "i");
+const RAW_TIME = new RegExp(String.raw`${OUTSIDE_VAR}\d*\.?\d+m?s\b`, "i");
+const TRANSITION_ALL = /(?:^|,\s*)all(?=\s|,|$)/i;
+/** A hex color drawn inside an inline image, which `color-no-hex` cannot see. */
+const HEX_IN_DATA_URI = /url\(\s*["']?data:.*(?:#|%23)[0-9a-f]{3,8}\b/i;
 
 /** Token family to name in the message for a property. */
-const family = (prop) => {
+const family = (name) => {
+  const prop = name.toLowerCase();
   if (prop.endsWith("radius")) return "--rialto-radius-*";
   if (prop.startsWith("transition")) return "--rialto-duration-* and name each property";
   if (prop === "z-index") return "--rialto-z-*";
@@ -53,29 +56,34 @@ export default {
     "color-no-hex": [true, { message: COLOR_MESSAGE }],
     "color-named": ["never", { message: COLOR_MESSAGE }],
     "function-disallowed-list": [
-      ["rgb", "rgba", "hsl", "hsla", "oklch", "cubic-bezier"],
+      ["/^(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color)$/i", "/^cubic-bezier$/i"],
       {
         message: (name) =>
-          name === "cubic-bezier"
+          name.toLowerCase() === "cubic-bezier"
             ? "Use --rialto-ease-precision or --rialto-ease-smooth (ADR-090)"
             : COLOR_MESSAGE,
       },
     ],
     "declaration-property-value-disallowed-list": [
       {
-        "/^(?:padding|margin|gap|row-gap|column-gap)(?:-[a-z-]+)?$/": [RAW_LENGTH],
-        "/^transition(?:-duration|-delay)?$/": [RAW_TIME, TRANSITION_ALL],
+        "/^(?:padding|margin|gap|grid-gap|row-gap|column-gap)(?:-[a-z-]+)?$/i": [RAW_LENGTH],
+        "/^(?:-[a-z]+-)?transition(?:-duration|-delay)?$/i": [RAW_TIME, TRANSITION_ALL],
+        "/^(?:background|background-image|mask|mask-image|content)$/i": [HEX_IN_DATA_URI],
       },
-      { message: tokenMessage },
+      {
+        message: (prop, value) =>
+          HEX_IN_DATA_URI.test(value) ? COLOR_MESSAGE : tokenMessage(prop, value),
+      },
     ],
     "declaration-property-value-allowed-list": [
       {
-        "z-index": [only(VAR, "auto", "0", String.raw`calc\(\s*${VAR} [+-] \d+\s*\)`)],
-        "font-weight": [only(VAR, "inherit")],
-        "letter-spacing": [only(VAR, "0", "normal", "inherit")],
-        "font-family": [only(VAR, "inherit")],
-        "font-size": [only(VAR, CALC, "inherit")],
-        "/radius$/": [each(VAR, CALC, "0", "50%", "100%", "inherit")],
+        "/^z-index$/i": [only(VAR, "auto", "0", String.raw`calc\(\s*${VAR} [+-] \d+\s*\)`)],
+        "/^font-weight$/i": [only(VAR, "inherit")],
+        "/^letter-spacing$/i": [only(VAR, "0", "normal", "inherit")],
+        "/^font-family$/i": [only(VAR, "inherit")],
+        "/^font-size$/i": [only(VAR, CALC, "inherit")],
+        "/^font$/i": [only(VAR, "inherit")],
+        "/radius$/i": [each(VAR, CALC, "0", "50%", "100%", "inherit")],
       },
       { message: tokenMessage },
     ],
@@ -88,10 +96,12 @@ export default {
       "flow-relative",
       { ignoreProperties: ["transform-origin", "resize"], ignoreKeywords: ["top", "bottom"] },
     ],
+    // Range syntax (`width <= 700px`) would slip past the width list below.
+    "media-feature-range-notation": "prefix",
     "media-feature-name-value-allowed-list": [
       {
-        "max-width": ["639px", "767px", "1024px"],
-        "min-width": ["640px", "768px", "1025px"],
+        "/^max-width$/i": ["639px", "767px", "1024px"],
+        "/^min-width$/i": ["640px", "768px", "1025px"],
       },
       { message: "Use a breakpoint width from ADR-050: 639, 767 or 1024px (min: 640, 768, 1025)" },
     ],

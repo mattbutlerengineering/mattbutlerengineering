@@ -15,7 +15,7 @@ The styling rules (Rialto tokens, logical properties, fixed breakpoints) applied
 
 - One root `stylelint.config.js` covers `{apps,packages}/*/src/**/*.css`. The token sheets in `packages/rialto/src/tokens` are exempt because they define the values.
 - It enforces color and scale tokens, easing and duration tokens in transitions, left/right logical properties and the ADR-050 `@media` widths, in every app.
-- Existing debt is counted per file and rule in `stylelint-suppressions.json`. `scripts/check-stylelint.mjs` (`pnpm lint:css`, in `pnpm repo-audit`) fails on a new violation and on a count that a fix left too high. `pnpm lint:css --prune` lowers counts and never raises them.
+- Existing debt is counted per file and rule in `stylelint-suppressions.json`. `scripts/check-stylelint.mjs` (`pnpm lint:css`, in `pnpm repo-audit`) fails on a new violation and on a count that a fix left too high. `pnpm lint:css --prune` lowers counts and never raises them. The check compares the files with the record in the same checkout, so a hand-raised count passes it: review rejects any increase to `stylelint-suppressions.json`.
 - lint-staged runs Stylelint on staged source stylesheets.
 - A value that must stay raw takes a `stylelint-disable-next-line` comment with a reason.
 

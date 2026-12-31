@@ -31,6 +31,12 @@ describe("color tokens", () => {
     "color: oklch(0.5 0.1 90);",
     "color: var(--rialto-text-primary, #000);",
     "--brand: #123456;",
+    "color: Rgba(0, 0, 0, 0.5);",
+    "color: HSL(0 0% 0%);",
+    "color: hwb(0 0% 0%);",
+    "color: lab(50% 0 0);",
+    "color: color(srgb 1 0 0);",
+    `background: url("data:image/svg+xml;utf8,<svg fill='#ff0000'/>");`,
   ])("rejects %s", async (declaration) => {
     expect(await rulesFor(declaration)).not.toEqual([]);
   });
@@ -48,6 +54,15 @@ describe("color tokens", () => {
 describe("scale tokens", () => {
   it.each([
     "padding: 4px;",
+    "PADDING: 4px;",
+    "padding: 4PX;",
+    "Z-INDEX: 10;",
+    "Font-Size: 14px;",
+    "grid-gap: 8px;",
+    "font: 600 14px/1.2 sans-serif;",
+    "Transition: color 1S;",
+    "-webkit-transition: color 1s;",
+    "transition: ALL var(--rialto-duration-fast);",
     "margin-block-start: 0.5rem;",
     "gap: 2em;",
     "margin: -4px;",
@@ -90,6 +105,8 @@ describe("scale tokens", () => {
     "font-weight: var(--rialto-weight-medium);",
     "font-weight: inherit;",
     "font-family: var(--rialto-font-sans);",
+    "font: inherit;",
+    "filter: url(#grain);",
     "letter-spacing: 0;",
     "letter-spacing: normal;",
     "transition: color var(--rialto-duration-fast) var(--rialto-ease-precision);",
@@ -136,6 +153,13 @@ describe("breakpoints", () => {
   const media = async (query) => warnings(`@media (${query}) { .a { padding: 0; } }`);
 
   it.each(["max-width: 700px", "min-width: 720px", "max-width: 48rem", "max-width: 640px"])(
+    "rejects %s",
+    async (query) => {
+      expect(await media(query)).not.toEqual([]);
+    }
+  );
+
+  it.each(["width <= 700px", "width >= 48rem", "400px <= width <= 700px", "MAX-WIDTH: 700px"])(
     "rejects %s",
     async (query) => {
       expect(await media(query)).not.toEqual([]);
