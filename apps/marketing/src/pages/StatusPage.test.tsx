@@ -128,7 +128,7 @@ describe("StatusPage", () => {
     expect(gridRule).toMatch(/minmax\(16rem,\s*1fr\)/);
 
     const cardRule = css.match(/\.serviceGrid\s+\.card\s*\{([^}]*)\}/)?.[1] ?? "";
-    expect(cardRule).toMatch(/padding:\s*1rem/);
+    expect(cardRule).toMatch(/padding:\s*var\(--rialto-space-md\)/);
     expect(cardRule).toMatch(/display:\s*flex/);
     expect(cardRule).toMatch(/flex-direction:\s*column/);
     expect(cardRule).toMatch(/justify-content:\s*space-between/);

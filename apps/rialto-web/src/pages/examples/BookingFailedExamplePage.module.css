@@ -40,7 +40,7 @@
   width: 100%;
   max-width: 32rem;
   margin-block-start: var(--rialto-space-sm);
-  text-align: left;
+  text-align: start;
 }
 
 .summaryTitle {

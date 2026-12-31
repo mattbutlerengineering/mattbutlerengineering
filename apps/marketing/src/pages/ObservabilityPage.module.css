@@ -1,14 +1,14 @@
 .container {
   max-width: 56rem;
   margin: 0 auto;
-  padding: 2rem 1rem;
+  padding: var(--rialto-space-xl) var(--rialto-space-md);
 }
 
 .heading {
-  margin-bottom: 0.5rem;
+  margin-bottom: var(--rialto-space-xs);
 }
 
-@media (max-width: 480px) {
+@media (max-width: 639px) {
   /* Heading size 1 is 4.3rem. "Observability" is one word and paints about
      377px wide, so on a phone it runs past the padded content box (343px at
      375, 328px at 360) and the page scrolls sideways. One step down fits.
@@ -20,35 +20,35 @@
 
 .subtitle {
   color: var(--rialto-text-secondary);
-  margin-bottom: 2rem;
+  margin-bottom: var(--rialto-space-xl);
 }
 
 .tools {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 1rem;
-  margin-bottom: 2.5rem;
+  gap: var(--rialto-space-md);
+  margin-bottom: var(--rialto-space-2xl);
 }
 
-@media (max-width: 640px) {
+@media (max-width: 639px) {
   .tools {
     grid-template-columns: minmax(0, 1fr);
   }
 }
 
 .tools .card {
-  padding: 1rem;
+  padding: var(--rialto-space-md);
   min-width: 0;
 }
 
 .toolName {
-  margin-bottom: 0.25rem;
+  margin-bottom: var(--rialto-space-2xs);
   overflow-wrap: anywhere;
 }
 
 .collects {
-  font-weight: 600;
-  margin-bottom: 0.5rem;
+  font-weight: var(--rialto-weight-medium);
+  margin-bottom: var(--rialto-space-xs);
 }
 
 .detail {
@@ -56,14 +56,14 @@
 }
 
 .sectionHeading {
-  margin-bottom: 0.75rem;
+  margin-bottom: var(--rialto-space-sm);
 }
 
 .flow {
-  margin: 0 0 2.5rem;
-  padding-left: 1.5rem;
+  margin: 0 0 var(--rialto-space-2xl);
+  padding-inline-start: var(--rialto-space-lg);
   display: grid;
-  gap: 0.5rem;
+  gap: var(--rialto-space-xs);
 }
 
 .link {
