@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { depositIn, tableMaxCovers } from "@mbe/types";
+import { depositIn, tableMaxCovers, type EventHoldReleaseReason } from "@mbe/types";
 import type { Prisma } from "../generated/prisma/index.js";
 import type { PaymentsPort } from "../transitions/ports.js";
 import type { DepositService } from "./deposit.js";
@@ -121,7 +121,7 @@ export async function cancelPendingEvents(
   tx: Prisma.TransactionClient,
   venueId: string,
   where: Prisma.ReservationWhereInput,
-  reason: string
+  reason: EventHoldReleaseReason
 ): Promise<string[]> {
   const seeds = await tx.reservation.findMany({
     where: { venueId, eventId: { not: null }, status: "PENDING", ...where },
@@ -369,7 +369,7 @@ function holdResult(
 export async function releaseEventHold(
   venueId: string,
   eventId: string,
-  reason = "event_deposit_failed"
+  reason: EventHoldReleaseReason = "event_deposit_failed"
 ): Promise<void> {
   await inVenueTransaction(prisma, venueId, async (tx) => {
     await tx.$queryRaw`SELECT id FROM event_proposals WHERE event_id = ${eventId} FOR UPDATE`;

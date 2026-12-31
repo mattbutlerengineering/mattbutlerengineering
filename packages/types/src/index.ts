@@ -28,6 +28,7 @@ export { TABLE_FEATURES } from "./table.js";
 export type { TableFeature } from "./table.js";
 export type {
   ReservationStatus,
+  EventHoldReleaseReason,
   ReservationSource,
   PublicReservationSource,
   DepositStatus,
@@ -47,6 +48,7 @@ export type {
 } from "./reservation.js";
 export {
   TABLE_VALID_TRANSITIONS,
+  EVENT_HOLD_RELEASE_REASONS,
   RESERVATION_SOURCES,
   PUBLIC_RESERVATION_SOURCES,
 } from "./reservation.js";
