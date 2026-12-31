@@ -46,19 +46,38 @@ export interface InMemoryJob {
 
 export interface InMemoryJobs extends JobsPort {
   readonly jobs: ReadonlyMap<string, InMemoryJob>;
+  /** Unsent reminder job ids cancelled by a move, eligible for restore on move-back (#15242). */
+  readonly movedCancelled: ReadonlySet<string>;
+  replaceIfPresent: NonNullable<JobsPort["replaceIfPresent"]>;
 }
 
 export function createInMemoryJobs(): InMemoryJobs {
   const jobs = new Map<string, InMemoryJob>();
+  const movedCancelled = new Set<string>();
   return {
     jobs,
+    movedCancelled,
     async schedule(jobType, payload, delayMs, jobId) {
       const id = jobId ?? `${jobType}:${jobs.size}`;
+      movedCancelled.delete(id);
       jobs.set(id, { jobType, delayMs, payload });
       return id;
     },
-    async cancel(jobId) {
-      return jobs.delete(jobId);
+    async cancel(jobId, options) {
+      const removed = jobs.delete(jobId);
+      if (options?.forMove) {
+        if (removed) movedCancelled.add(jobId);
+      } else {
+        movedCancelled.delete(jobId);
+      }
+      return removed;
+    },
+    async replaceIfPresent(jobType, payload, delayMs, jobId) {
+      const wasPending = jobs.delete(jobId);
+      const wasMoved = movedCancelled.delete(jobId);
+      if (!wasPending && !wasMoved) return false;
+      jobs.set(jobId, { jobType, delayMs, payload });
+      return true;
     },
   };
 }
