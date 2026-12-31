@@ -1,6 +1,6 @@
 import { ExperienceSettings } from "../components/golden-hour/experience-settings.js";
-import { useState, useCallback } from "react";
-import { useNavigate } from "react-router";
+import { useEffect, useState, useCallback, type ReactNode } from "react";
+import { Link, useLocation, useNavigate, useSearchParams } from "react-router";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
 import { useAuth } from "@mbe/auth/react";
@@ -9,12 +9,14 @@ import {
   Button,
   Card,
   Divider,
+  Heading,
   Select,
   Skeleton,
   SkeletonGroup,
   Stack,
   Text,
   useToast,
+  VisuallyHidden,
 } from "@mattbutlerengineering/rialto";
 import type { UserPreferences } from "@mbe/types";
 import { useCurrentUser, useUpdatePreferences } from "../hooks/useUsers.js";
@@ -38,7 +40,15 @@ import { OwnerNotificationCard } from "../components/settings/OwnerNotificationC
 import { TimeUpgradeModeCard } from "../components/settings/TimeUpgradeModeCard.js";
 import { VenueGroupSettingsCard } from "../components/settings/VenueGroupSettingsCard.js";
 import { describeApiError } from "../lib/describe-api-error.js";
-import { availabilityPath } from "../components/availability/availability-address.js";
+import {
+  requestedSettingsSection,
+  SETTINGS_SECTIONS,
+  settingsPath,
+  type SettingsSection,
+} from "../components/settings/settings-sections.js";
+import { useVenue } from "../contexts/VenueContext.js";
+import { useManagerAccess } from "../hooks/useIsManager.js";
+import { useVenueTimeUpgradeSettings } from "../hooks/useTimeUpgrades.js";
 import styles from "./SettingsPage.module.css";
 
 /* ── Constants ──────────────────────────────── */
@@ -49,27 +59,55 @@ const themeOptions = (t: TFunction) => [
   { value: "dark", label: t("settings.theme.dark") },
 ];
 
+/* ── Sections ───────────────────────────────── */
+
+/**
+ * The section the address asks for, and the ones to list. A Host sees only sections with
+ * something they can save; `current` is null while the viewer's role is still being read.
+ */
+function useSettingsSections(): {
+  readonly current: SettingsSection | null;
+  readonly listed: readonly SettingsSection[];
+} {
+  const [searchParams] = useSearchParams();
+  const { hash } = useLocation();
+  const { selectedVenueId } = useVenue();
+  const { isManager, isPending } = useManagerAccess();
+  const upgrades = useVenueTimeUpgradeSettings({ venueId: selectedVenueId });
+  const canStopUpgrades =
+    upgrades.data?.canManage === true ||
+    (upgrades.data?.canPause === true && upgrades.data.timeUpgradeMode !== "DISABLED");
+
+  const requested = requestedSettingsSection(searchParams, hash);
+  const listed = SETTINGS_SECTIONS.filter(
+    (id) => isManager || id === "you" || id === "assistant" || (id === "booking" && canStopUpgrades)
+  );
+  if (listed.includes(requested)) return { current: requested, listed };
+  const stillReading = isPending || (requested === "booking" && upgrades.isLoading);
+  return { current: stillReading ? null : "you", listed };
+}
+
 /* ── Loading skeleton ───────────────────────── */
+
+function SettingsCardsSkeleton() {
+  return (
+    <SkeletonGroup>
+      <Stack gap="lg">
+        <Skeleton variant="card" width="100%" height={160} />
+        <Skeleton variant="card" width="100%" height={200} />
+      </Stack>
+    </SkeletonGroup>
+  );
+}
 
 function SettingsLoadingSkeleton() {
   const { t } = useTranslation();
   return (
     <div>
       <PageHeader title={t("settings.title")} description={t("settings.description")} />
-      <SkeletonGroup>
-        <div className={styles.layout}>
-          <div className={styles.main}>
-            <Stack gap="lg">
-              <Skeleton variant="card" width="100%" height={160} />
-              <Skeleton variant="card" width="100%" height={200} />
-              <Skeleton variant="card" width="100%" height={260} />
-            </Stack>
-          </div>
-          <div className={styles.sidebar}>
-            <Skeleton variant="card" width="100%" height={160} />
-          </div>
-        </div>
-      </SkeletonGroup>
+      <div className={styles.layout}>
+        <SettingsCardsSkeleton />
+      </div>
     </div>
   );
 }
@@ -85,6 +123,12 @@ export function SettingsPage() {
 
   const { data: user, isLoading, error: loadError, refetch } = useCurrentUser();
   const updatePreferencesMutation = useUpdatePreferences();
+
+  const { current, listed } = useSettingsSections();
+  const { hash } = useLocation();
+  // Opened sections stay mounted, so unsaved text is still there on the way back.
+  const [opened, setOpened] = useState<readonly SettingsSection[]>([]);
+  if (current && !opened.includes(current)) setOpened([...opened, current]);
 
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -105,6 +149,14 @@ export function SettingsPage() {
     },
     [updatePreferencesMutation, t, toast]
   );
+
+  const isReady = !isAuthLoading && !isLoading && current !== null;
+  useEffect(() => {
+    if (!isReady || !hash) return;
+    const card = document.getElementById(hash.slice(1));
+    card?.scrollIntoView?.({ block: "start" });
+    card?.focus({ preventScroll: true });
+  }, [isReady, hash]);
 
   // Show skeleton while auth is loading or data is being fetched
   if (isAuthLoading || isLoading) {
@@ -127,155 +179,148 @@ export function SettingsPage() {
     );
   }
 
+  const cards: Record<SettingsSection, ReactNode> = {
+    you: (
+      <>
+        <Card title={t("settings.appearance.title")}>
+          <Stack gap="sm">
+            <Text variant="caption" color="secondary">
+              {t("settings.appearance.description")}
+            </Text>
+            <div className={styles.fieldRow}>
+              <Select
+                label={t("settings.theme.label")}
+                options={themeOptions(t)}
+                value={localTheme}
+                onChange={(value) => {
+                  const next = value as "light" | "dark" | "system";
+                  setLocalTheme(next);
+                  updatePreference("theme", next);
+                }}
+                disabled={isSaving}
+              />
+            </div>
+          </Stack>
+        </Card>
+
+        <LanguageRegionCard />
+
+        <Card title={t("settings.practice.title")}>
+          <Stack gap="md">
+            <Text variant="caption" color="secondary">
+              {t("settings.practice.description")}
+            </Text>
+            <div>
+              <Button variant="secondary" onClick={() => navigate("/timeline?rehearsal=true")}>
+                {t("rehearsal.entry.cta")}
+              </Button>
+            </div>
+          </Stack>
+        </Card>
+
+        <AccessTokensCard />
+
+        <Card title={t("settings.account.title")}>
+          <Stack gap="md">
+            <div>
+              <Text variant="caption" color="secondary">
+                {t("settings.account.signedInAs")}
+              </Text>
+              <Text variant="body" color="primary">
+                {user?.email}
+              </Text>
+            </div>
+            <Divider spacing="compact" />
+            <div>
+              <Button variant="secondary" onClick={() => signOut()}>
+                {t("settings.account.signOut")}
+              </Button>
+            </div>
+          </Stack>
+        </Card>
+      </>
+    ),
+    venue: (
+      <>
+        <VenueProfileCard />
+        {/* Owner-only line shown on the night-of manage page */}
+        <TonightNoteCard />
+        <VenueGroupSettingsCard />
+      </>
+    ),
+    booking: (
+      <>
+        <ExperienceSettings />
+        <GuestTableChoiceCard />
+        <TimeUpgradeModeCard />
+        <VenueThemeCard />
+      </>
+    ),
+    messages: (
+      <>
+        <GuestEmailsSettingsCard />
+        <OwnerNotificationCard />
+        {/* Grounds the agent's Recovery Desk reply drafts */}
+        <RemedyPolicyCard />
+      </>
+    ),
+    assistant: (
+      <>
+        <AgentMemoryCard />
+        <AgentAutonomyCard />
+        <VenueKnowledgeCard />
+        <GuestBotSettingsCard />
+      </>
+    ),
+    team: <TeamRolesCard />,
+  };
+
   return (
     <div>
       <PageHeader title={t("settings.title")} description={t("settings.description")} />
 
-      <Stack gap="md">
+      <div className={styles.layout} data-testid="primary-content">
+        <nav aria-label={t("settings.sections.label")}>
+          <ul className={styles.sectionLinks}>
+            {listed.map((id) => (
+              <li key={id}>
+                <Link
+                  to={settingsPath(id)}
+                  className={styles.sectionLink}
+                  aria-current={id === current ? "page" : undefined}
+                >
+                  {t(`settings.sections.${id}`)}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </nav>
+
         {error && (
           <Alert variant="error" title={t("alertTitle.settingsSaveFailed")}>
             {error}
           </Alert>
         )}
-      </Stack>
 
-      <div className={styles.layout} data-testid="primary-content">
-        {/* ── Main column ─────────────────────── */}
-        <div className={styles.main}>
-          <Stack gap="xl">
-            <section aria-labelledby="settings-personal-heading">
-              <Stack gap="lg">
-                <Text
-                  as="h2"
-                  id="settings-personal-heading"
-                  variant="label"
-                  color="secondary"
-                  className={styles.sectionLabel}
-                >
-                  {t("settings.sections.personal")}
-                </Text>
+        {current === null && <SettingsCardsSkeleton />}
 
-                {/* Appearance */}
-                <Card title={t("settings.appearance.title")}>
-                  <Stack gap="sm">
-                    <Text variant="caption" color="secondary">
-                      {t("settings.appearance.description")}
-                    </Text>
-                    <div className={styles.fieldRow}>
-                      <Select
-                        label={t("settings.theme.label")}
-                        options={themeOptions(t)}
-                        value={localTheme}
-                        onChange={(value) => {
-                          const next = value as "light" | "dark" | "system";
-                          setLocalTheme(next);
-                          updatePreference("theme", next);
-                        }}
-                        disabled={isSaving}
-                      />
-                    </div>
-                  </Stack>
-                </Card>
-
-                <LanguageRegionCard />
-
-                <AgentMemoryCard />
-                <AgentAutonomyCard />
-              </Stack>
+        {opened
+          .filter((id) => listed.includes(id))
+          .map((id) => (
+            <section
+              key={id}
+              hidden={id !== current}
+              className={styles.section}
+              aria-labelledby={`settings-${id}-heading`}
+            >
+              <VisuallyHidden>
+                <Heading level={2} id={`settings-${id}-heading`}>
+                  {t(`settings.sections.${id}`)}
+                </Heading>
+              </VisuallyHidden>
+              <Stack gap="lg">{cards[id]}</Stack>
             </section>
-
-            <section aria-labelledby="settings-venue-heading">
-              <Stack gap="lg">
-                <Text
-                  as="h2"
-                  id="settings-venue-heading"
-                  variant="label"
-                  color="secondary"
-                  className={styles.sectionLabel}
-                >
-                  {t("settings.sections.venue")}
-                </Text>
-
-                {/* Venue Profile — what guests see on the public booking page */}
-                <VenueProfileCard />
-
-                {/* Tonight note — owner-only line shown on the night-of manage page */}
-                <TonightNoteCard />
-
-                {/* Shared Venue Knowledge Base — policies, FAQs, dietary notes, shift playbooks */}
-                <VenueKnowledgeCard />
-
-                {/* Remedy policy — grounds the agent's Recovery Desk reply drafts */}
-                <RemedyPolicyCard />
-
-                <ExperienceSettings />
-                <GuestTableChoiceCard />
-                <GuestEmailsSettingsCard />
-                <OwnerNotificationCard />
-                <TimeUpgradeModeCard />
-                <GuestBotSettingsCard />
-                <VenueGroupSettingsCard />
-
-                {/* Team — Manager / Host roles and the Host emergency-close grant */}
-                <TeamRolesCard />
-              </Stack>
-            </section>
-          </Stack>
-        </div>
-
-        {/* ── Sidebar column ──────────────────── */}
-        <div className={styles.sidebar}>
-          <Stack gap="lg">
-            <Card title={t("settings.venue.title")}>
-              <Stack gap="md">
-                <Text variant="caption" color="secondary">
-                  {t("settings.venue.description")}
-                </Text>
-                <Button
-                  variant="secondary"
-                  onClick={() => navigate(availabilityPath({ view: "hub" }))}
-                >
-                  {t("nav.items.availability")}
-                </Button>
-                <Button variant="secondary" onClick={() => navigate("/timeline?rehearsal=true")}>
-                  {t("rehearsal.entry.cta")}
-                </Button>
-              </Stack>
-            </Card>
-
-            <Card title={t("settings.help.title")}>
-              <Stack gap="md">
-                <Text variant="caption" color="secondary">
-                  {t("settings.help.description")}
-                </Text>
-                <Button variant="secondary" onClick={() => navigate("/terminology")}>
-                  {t("terminology.title")}
-                </Button>
-              </Stack>
-            </Card>
-
-            <VenueThemeCard />
-
-            <AccessTokensCard />
-
-            <Card title={t("settings.account.title")}>
-              <Stack gap="md">
-                <div>
-                  <Text variant="caption" color="secondary">
-                    {t("settings.account.signedInAs")}
-                  </Text>
-                  <Text variant="body" color="primary">
-                    {user?.email}
-                  </Text>
-                </div>
-                <Divider spacing="compact" />
-                <Button variant="secondary" onClick={() => signOut()}>
-                  {t("settings.account.signOut")}
-                </Button>
-              </Stack>
-            </Card>
-          </Stack>
-        </div>
+          ))}
       </div>
     </div>
   );

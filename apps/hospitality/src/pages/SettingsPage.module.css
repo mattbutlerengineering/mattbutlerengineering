@@ -1,40 +1,56 @@
-/* ── Layout ──────────────────────────────────── */
-
 .layout {
-  display: grid;
-  grid-template-columns: 1fr;
+  display: flex;
+  flex-direction: column;
   gap: var(--rialto-space-lg);
   max-width: 800px;
   margin-block-start: var(--rialto-space-lg);
 }
 
-/* The cards beside the form wrap below it where the docked chat leaves less room (#14876). */
-@media (min-width: 1025px) {
-  .layout {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: stretch;
-  }
+/* ── Section links ──────────────────────────── */
 
-  .main {
-    flex: 9999 1 18rem;
-  }
-
-  .sidebar {
-    flex: 1 1 260px;
-  }
-}
-
-.main {
-  min-width: 0;
-}
-
-.sidebar {
-  min-width: 0;
-}
-
-.sectionLabel {
+.sectionLinks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--rialto-space-xs);
+  list-style: none;
   margin: 0;
+  padding: 0;
+}
+
+.sectionLink {
+  display: flex;
+  align-items: center;
+  min-block-size: 44px;
+  padding-inline: var(--rialto-space-md);
+  border: 1px solid var(--rialto-border);
+  border-radius: var(--rialto-radius-default);
+  font-size: var(--rialto-text-sm);
+  color: var(--rialto-text-primary);
+  text-decoration: none;
+}
+
+.sectionLink:hover {
+  background: var(--rialto-surface-recessed);
+}
+
+.sectionLink:focus-visible {
+  outline: 2px solid var(--rialto-focus-ring);
+  outline-offset: 1px;
+}
+
+.sectionLink[aria-current="page"] {
+  background: var(--rialto-accent-muted);
+  border-color: var(--rialto-accent);
+  font-weight: var(--rialto-weight-medium);
+}
+
+.section {
+  min-width: 0;
+}
+
+/* Chat links to these cards: keep their titles clear of the phone's sticky bar. */
+.section [id^="chat-"] {
+  scroll-margin-block-start: calc(var(--rialto-space-2xl) * 2);
 }
 
 /* ── Field rows ─────────────────────────────── */

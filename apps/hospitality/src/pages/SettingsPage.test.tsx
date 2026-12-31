@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, waitFor, fireEvent } from "@testing-library/react";
+import { render, screen, waitFor, fireEvent, within } from "@testing-library/react";
+import { MemoryRouter, useLocation } from "react-router";
 import { SettingsPage } from "./SettingsPage.js";
 import { ApiClientError } from "@mbe/api-client";
 import { ERROR_COPY } from "../lib/describe-api-error.js";
@@ -14,9 +15,12 @@ vi.mock("../hooks/use-theme.js", () => ({
   useTheme: vi.fn(),
 }));
 
-const mockNavigate = vi.fn();
-vi.mock("react-router", () => ({
-  useNavigate: () => mockNavigate,
+let access: { isManager: boolean; isPending: boolean };
+vi.mock("../hooks/useIsManager.js", () => ({ useManagerAccess: () => access }));
+vi.mock("../contexts/VenueContext.js", () => ({ useVenue: () => ({ selectedVenueId: "v1" }) }));
+let timeUpgrades: { canManage: boolean; canPause: boolean; timeUpgradeMode: string } | undefined;
+vi.mock("../hooks/useTimeUpgrades.js", () => ({
+  useVenueTimeUpgradeSettings: () => ({ data: timeUpgrades, isLoading: false }),
 }));
 
 const mockApiClient = {
@@ -54,7 +58,7 @@ vi.mock("../components/LanguageRegionCard.js", () => ({
 // at components/venue-profile/VenueProfileCard.test.tsx; this page only has to
 // place it.
 vi.mock("../components/venue-profile/VenueProfileCard.js", () => ({
-  VenueProfileCard: () => <div data-testid="venue-profile-card" />,
+  VenueProfileCard: () => <input aria-label="Venue name" data-testid="venue-profile-card" />,
 }));
 
 vi.mock("../components/golden-hour/experience-settings.js", () => ({
@@ -78,7 +82,7 @@ vi.mock("../components/access-tokens/AccessTokensCard.js", () => ({
 }));
 
 vi.mock("../components/agent-memory/AgentMemoryCard.js", () => ({
-  AgentMemoryCard: () => <div data-testid="agent-memory-card" />,
+  AgentMemoryCard: () => <div id="chat-memory" tabIndex={-1} data-testid="agent-memory-card" />,
 }));
 vi.mock("../components/agent-autonomy/AgentAutonomyCard.js", () => ({
   AgentAutonomyCard: () => <div data-testid="agent-autonomy-card" />,
@@ -176,6 +180,9 @@ vi.mock("@mattbutlerengineering/rialto", () => ({
     </div>
   ),
   Divider: () => <hr />,
+  Heading: ({ children, id }: { children: React.ReactNode; id?: string }) => (
+    <h2 id={id}>{children}</h2>
+  ),
   Select: (props: {
     label?: string;
     value?: string;
@@ -202,6 +209,7 @@ vi.mock("@mattbutlerengineering/rialto", () => ({
     <div data-testid="skeleton-group">{children}</div>
   ),
   Stack: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
+  VisuallyHidden: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
   Text: ({ children }: { children: React.ReactNode }) => <span>{children}</span>,
 }));
 
@@ -261,14 +269,27 @@ function createWrapper() {
   };
 }
 
-function renderPage() {
+function Address() {
+  const { pathname, search } = useLocation();
+  return <output data-testid="address">{pathname + search}</output>;
+}
+
+function renderPage(address = "/settings") {
   const Wrapper = createWrapper();
   return render(
     <Wrapper>
-      <SettingsPage />
+      <MemoryRouter initialEntries={[address]}>
+        <SettingsPage />
+        <Address />
+      </MemoryRouter>
     </Wrapper>
   );
 }
+
+const sectionLinks = async () =>
+  within(await screen.findByRole("navigation", { name: "Settings sections" }))
+    .getAllByRole("link")
+    .map((link) => link.textContent);
 
 const defaultUser = {
   id: "u1",
@@ -281,6 +302,8 @@ describe("SettingsPage", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     localStorage.clear();
+    access = { isManager: true, isPending: false };
+    timeUpgrades = undefined;
 
     vi.mocked(useAuth).mockReturnValue(makeAuthResult());
 
@@ -306,35 +329,10 @@ describe("SettingsPage", () => {
     });
   });
 
-  it("navigates to the Availability hub when it is clicked", async () => {
+  it("opens the practice night (#15391)", async () => {
     renderPage();
-    await waitFor(() => {
-      expect(screen.getByText("Venue")).toBeDefined();
-    });
-
-    expect(screen.queryByText("Availability map")).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Availability" }));
-    expect(mockNavigate).toHaveBeenCalledWith("/availability");
-  });
-
-  it("links to the Friday-night rehearsal from the venue card", async () => {
-    renderPage();
-    await waitFor(() => {
-      expect(screen.getByText("Venue")).toBeDefined();
-    });
-
-    fireEvent.click(screen.getByRole("button", { name: "Run a Friday night" }));
-    expect(mockNavigate).toHaveBeenCalledWith("/timeline?rehearsal=true");
-  });
-
-  it("opens the Terminology page from the Help card (#10031)", async () => {
-    renderPage();
-    await waitFor(() => {
-      expect(screen.getByText("Help")).toBeDefined();
-    });
-
-    fireEvent.click(screen.getByRole("button", { name: "Terminology" }));
-    expect(mockNavigate).toHaveBeenCalledWith("/terminology");
+    fireEvent.click(await screen.findByRole("button", { name: "Run a Friday night" }));
+    expect(screen.getByTestId("address")).toHaveTextContent("/timeline?rehearsal=true");
   });
 
   it("removes the placebo Venue Defaults and disabled Data & Privacy cards (#12874)", async () => {
@@ -351,31 +349,65 @@ describe("SettingsPage", () => {
     expect(localStorage.getItem("mbe-hospitality-auto-confirm")).toBeNull();
   });
 
-  it("renders the venue profile editor after loading (#7250)", async () => {
-    renderPage();
-    await waitFor(() => {
-      expect(screen.getByTestId("venue-profile-card")).toBeDefined();
+  describe("sections (#15391)", () => {
+    it.each([
+      ["You", "/settings", "language-region-card"],
+      ["Venue", "/settings?section=venue", "venue-group-settings-card"],
+      ["Booking", "/settings?section=booking", "guest-table-choice-card"],
+      ["Messages", "/settings?section=messages", "guest-emails-settings-card"],
+      ["Assistant", "/settings?section=assistant", "agent-memory-card"],
+      ["Team", "/settings?section=team", "team-roles-card"],
+    ])("opens %s alone from its own address", async (name, address, card) => {
+      renderPage(address);
+      expect(await screen.findByTestId(card)).toBeVisible();
+      expect(screen.getByRole("link", { name })).toHaveAttribute("aria-current", "page");
+      if (name !== "You") expect(screen.queryByTestId("language-region-card")).toBeNull();
+      if (name !== "Team") expect(screen.queryByTestId("team-roles-card")).toBeNull();
     });
-  });
 
-  it("renders the Team roles card after loading (#7510)", async () => {
-    renderPage();
-    await waitFor(() => {
-      expect(screen.getByTestId("team-roles-card")).toBeDefined();
+    it("keeps unsaved text while another section is open", async () => {
+      renderPage("/settings?section=venue");
+      fireEvent.change(await screen.findByLabelText("Venue name"), { target: { value: "Marlo" } });
+
+      fireEvent.click(screen.getByRole("link", { name: "Team" }));
+      expect(screen.getByTestId("address")).toHaveTextContent("/settings?section=team");
+      expect(screen.getByTestId("team-roles-card")).toBeVisible();
+      expect(screen.getByLabelText("Venue name")).not.toBeVisible();
+
+      fireEvent.click(screen.getByRole("link", { name: "Venue" }));
+      expect(screen.getByLabelText("Venue name")).toBeVisible();
+      expect(screen.getByLabelText("Venue name")).toHaveValue("Marlo");
     });
-  });
 
-  it("renders the Venue group settings card after loading (#13698)", async () => {
-    renderPage();
-    await waitFor(() => {
-      expect(screen.getByTestId("venue-group-settings-card")).toBeDefined();
+    it("shows a Host only the sections they can save in", async () => {
+      access = { isManager: false, isPending: false };
+      renderPage("/settings?section=team");
+      expect(await sectionLinks()).toEqual(["You", "Assistant"]);
+      expect(screen.getByText("Appearance")).toBeVisible();
+      expect(screen.queryByTestId("team-roles-card")).toBeNull();
     });
-  });
 
-  it("renders the Guest emails settings card after loading (#13791)", async () => {
-    renderPage();
-    await waitFor(() => {
-      expect(screen.getByTestId("guest-emails-settings-card")).toBeDefined();
+    it("shows Booking to a Host who can pause time upgrades", async () => {
+      access = { isManager: false, isPending: false };
+      timeUpgrades = { canManage: false, canPause: true, timeUpgradeMode: "AUTOMATIC" };
+      renderPage();
+      expect(await sectionLinks()).toEqual(["You", "Booking", "Assistant"]);
+    });
+
+    it("waits for the viewer's role before leaving a Manager's section", async () => {
+      access = { isManager: false, isPending: true };
+      renderPage("/settings?section=team");
+      expect(await screen.findByRole("navigation")).toBeInTheDocument();
+      expect(screen.queryByText("Appearance")).toBeNull();
+    });
+
+    it("opens chat's link to its memory at that card", async () => {
+      const scrollIntoView = vi.fn();
+      Element.prototype.scrollIntoView = scrollIntoView;
+      renderPage("/settings#chat-memory");
+      expect(await screen.findByTestId("agent-memory-card")).toBeVisible();
+      expect(scrollIntoView.mock.contexts[0]).toBe(screen.getByTestId("agent-memory-card"));
+      expect(screen.getByTestId("agent-memory-card")).toHaveFocus();
     });
   });
 
@@ -567,15 +599,6 @@ describe("SettingsPage", () => {
 
       await waitFor(() => {
         expect(screen.getByText("test@example.com")).toBeDefined();
-      });
-    });
-
-    it("groups personal settings separately from venue settings (#12874)", async () => {
-      renderPage();
-
-      await waitFor(() => {
-        expect(screen.getByText("Personal preferences")).toBeDefined();
-        expect(screen.getByText("Venue settings")).toBeDefined();
       });
     });
   });

@@ -1,14 +1,6 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import {
-  Button,
-  Card,
-  DisabledTooltip,
-  SegmentedControl,
-  Stack,
-  Text,
-  type Segment,
-} from "@mattbutlerengineering/rialto";
+import { Card, SegmentedControl, Stack, Text, type Segment } from "@mattbutlerengineering/rialto";
 import type { AgentAutonomyLevel, AgentAutonomyTaskType } from "@mbe/api-client";
 import { useVenue } from "../../contexts/VenueContext.js";
 import { useAgentAutonomy, useUpdateAgentAutonomy } from "../../hooks/useAgentAutonomy.js";
@@ -58,7 +50,7 @@ export function AgentAutonomyCard() {
   };
 
   return (
-    <div id="chat-autonomy">
+    <div id="chat-autonomy" tabIndex={-1}>
       <Card title={t("settings.autonomy.title")}>
         <Stack gap="md">
           <Text variant="caption" color="secondary">
@@ -93,19 +85,17 @@ export function AgentAutonomyCard() {
                       value={value}
                       onChange={(id) => void handleChange(taskType, id)}
                     />
-                    <DisabledTooltip
-                      disabled
-                      disabledReason={t("settings.autonomy.autonomousDisabledReason")}
-                    >
-                      <Button size="sm" variant="ghost" disabled>
-                        {t("settings.autonomy.levels.autonomous")}
-                      </Button>
-                    </DisabledTooltip>
                   </div>
                 </div>
               );
             })}
           </div>
+
+          {settings && (
+            <Text variant="caption" color="secondary">
+              {t("settings.autonomy.autonomousDisabledReason")}
+            </Text>
+          )}
 
           {error && (
             <Text role="alert" className={styles.error}>

@@ -1,3 +1,4 @@
+import { settingsPath } from "../components/settings/settings-sections.js";
 import { availabilityPath } from "../components/availability/availability-address.js";
 
 /**
@@ -54,7 +55,7 @@ const closures = to(availabilityPath({ view: "closures" }));
 const guests = to("/guests");
 const waitlist = to("/waitlist");
 const menus = to("/menus");
-const settings = to("/settings");
+const settings = to(settingsPath("venue"));
 
 function regularHours(input: unknown): string {
   const service = field(input, "service");

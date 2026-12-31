@@ -5182,8 +5182,13 @@
     "saved": "Settings saved",
     "loadError": "Couldn't load settings.",
     "sections": {
-      "personal": "Personal preferences",
-      "venue": "Venue settings"
+      "label": "Settings sections",
+      "you": "You",
+      "venue": "Venue",
+      "booking": "Booking",
+      "messages": "Messages",
+      "assistant": "Assistant",
+      "team": "Team"
     },
     "theme": {
       "label": "Theme",
@@ -5195,13 +5200,9 @@
       "title": "Appearance",
       "description": "Control how the application looks and feels."
     },
-    "venue": {
-      "title": "Venue",
-      "description": "Manage the days and times your venue is open for reservations."
-    },
-    "help": {
-      "title": "Help",
-      "description": "Look up what the words in your dashboard mean."
+    "practice": {
+      "title": "Practice night",
+      "description": "Run a simulated Friday. Nothing you do there touches real bookings."
     },
     "team": {
       "title": "Team",
@@ -5451,8 +5452,7 @@
       "levels": {
         "observe": "Observe",
         "propose": "Propose",
-        "confirm": "Confirm",
-        "autonomous": "Autonomous"
+        "confirm": "Confirm"
       },
       "tasks": {
         "reservations": {

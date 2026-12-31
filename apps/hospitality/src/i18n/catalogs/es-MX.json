@@ -5286,8 +5286,13 @@
     "saved": "Configuración guardada",
     "loadError": "No se pudo cargar la configuración.",
     "sections": {
-      "personal": "Preferencias personales",
-      "venue": "Ajustes del local"
+      "label": "Secciones de configuración",
+      "you": "Tú",
+      "venue": "Local",
+      "booking": "Reservas",
+      "messages": "Mensajes",
+      "assistant": "Asistente",
+      "team": "Equipo"
     },
     "theme": {
       "label": "Tema",
@@ -5299,13 +5304,9 @@
       "title": "Apariencia",
       "description": "Controla el aspecto de la aplicación."
     },
-    "venue": {
-      "title": "Local",
-      "description": "Administra los días y horarios en que tu local acepta reservas."
-    },
-    "help": {
-      "title": "Ayuda",
-      "description": "Consulta qué significan las palabras de tu panel."
+    "practice": {
+      "title": "Noche de práctica",
+      "description": "Vive un viernes simulado. Nada de lo que hagas ahí toca las reservas reales."
     },
     "team": {
       "title": "Equipo",
@@ -5555,8 +5556,7 @@
       "levels": {
         "observe": "Observar",
         "propose": "Proponer",
-        "confirm": "Confirmar",
-        "autonomous": "Autónomo"
+        "confirm": "Confirmar"
       },
       "tasks": {
         "reservations": {

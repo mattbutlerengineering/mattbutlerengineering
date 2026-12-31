@@ -59,7 +59,7 @@ describe("chatActionDestination", () => {
     expect(chatActionDestination("update_menu_item", {})).toBe("/menus");
     expect(chatActionDestination("create_menu", {})).toBe("/menus");
     expect(chatActionDestination("activate_floor_plan", {})).toBe("/availability/floor-plans");
-    expect(chatActionDestination("update_venue_settings", {})).toBe("/settings");
+    expect(chatActionDestination("update_venue_settings", {})).toBe("/settings?section=venue");
   });
 
   it("drops a value that could break out of the query string", () => {
