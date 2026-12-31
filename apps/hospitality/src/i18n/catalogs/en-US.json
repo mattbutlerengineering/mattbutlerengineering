@@ -4264,6 +4264,19 @@
       "pacingMinutesDefault": "Seating interval",
       "pacingMinutesHint": "Leave empty to use your seating interval."
     },
+    "contactRules": {
+      "title": "Guest contact details",
+      "description": "What guests must give to book online, and how they reach you.",
+      "requireEmail": "Require an email address",
+      "requirePhone": "Require a phone number",
+      "either": "Guests give either one.",
+      "phone": "Your phone number",
+      "phoneHint": "Guests see it when their party is too large to book online, and with their booking.",
+      "phoneTooLong": "Use at most 40 characters.",
+      "save": "Save contact details",
+      "saved": "Contact details saved",
+      "saveError": "Couldn't save contact details"
+    },
     "depositPolicy": {
       "title": "Deposits & No-Show Protection",
       "description": "Require a card hold to reduce no-shows and late cancellations.",

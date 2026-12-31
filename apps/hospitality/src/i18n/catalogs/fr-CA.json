@@ -4349,6 +4349,19 @@
       "pacingMinutesDefault": "Intervalle de service",
       "pacingMinutesHint": "Laissez vide pour utiliser votre intervalle de service."
     },
+    "contactRules": {
+      "title": "Coordonnées des clients",
+      "description": "Ce que les clients doivent fournir pour réserver en ligne, et comment ils vous joignent.",
+      "requireEmail": "Exiger une adresse courriel",
+      "requirePhone": "Exiger un numéro de téléphone",
+      "either": "Les clients fournissent l’un ou l’autre.",
+      "phone": "Votre numéro de téléphone",
+      "phoneHint": "Les clients le voient quand leur groupe est trop grand pour réserver en ligne, et avec leur réservation.",
+      "phoneTooLong": "Utilisez au plus 40 caractères.",
+      "save": "Enregistrer les coordonnées",
+      "saved": "Coordonnées enregistrées",
+      "saveError": "Impossible d’enregistrer les coordonnées"
+    },
     "depositPolicy": {
       "title": "Dépôts et protection contre les absences",
       "description": "Exigez une retenue sur carte pour réduire les absences et les annulations tardives.",

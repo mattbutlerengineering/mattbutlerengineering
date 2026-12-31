@@ -179,6 +179,14 @@ describe("BookingRulesPage", () => {
     expect(screen.getAllByRole("button", { name: /cancel/i })).toHaveLength(1);
   });
 
+  it("asks before leaving with an unsaved contact change (#15396)", () => {
+    const { onClose } = renderPage({});
+    fireEvent.click(screen.getByRole("switch", { name: "Require a phone number" }));
+    expect(save()).toBeDisabled();
+    expect(window.dispatchEvent(new Event("beforeunload", { cancelable: true }))).toBe(false);
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
   it("re-seeds the form when the selected venue changes", () => {
     const { rerender, client, onClose } = renderPage({ maxAdvanceBooking: 60, maxPartySize: 10 });
     expect(daysAhead()).toHaveValue(60);

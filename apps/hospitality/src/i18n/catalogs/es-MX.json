@@ -4349,6 +4349,19 @@
       "pacingMinutesDefault": "Intervalo de asientos",
       "pacingMinutesHint": "Déjalo vacío para usar tu intervalo de asientos."
     },
+    "contactRules": {
+      "title": "Datos de contacto de los clientes",
+      "description": "Qué deben dar los clientes para reservar en línea y cómo te contactan.",
+      "requireEmail": "Pedir un correo electrónico",
+      "requirePhone": "Pedir un número de teléfono",
+      "either": "Los clientes dan cualquiera de los dos.",
+      "phone": "Tu número de teléfono",
+      "phoneHint": "Los clientes lo ven cuando su grupo es demasiado grande para reservar en línea y junto a su reserva.",
+      "phoneTooLong": "Usa 40 caracteres como máximo.",
+      "save": "Guardar datos de contacto",
+      "saved": "Datos de contacto guardados",
+      "saveError": "No se pudieron guardar los datos de contacto"
+    },
     "depositPolicy": {
       "title": "Depósitos y protección contra ausencias",
       "description": "Solicita una retención con tarjeta para reducir ausencias y cancelaciones tardías.",
