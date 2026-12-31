@@ -114,7 +114,7 @@
 }
 
 .optionSelected {
-  color: var(--rialto-accent);
+  color: var(--rialto-text-primary);
   font-weight: var(--rialto-weight-medium);
 }
 

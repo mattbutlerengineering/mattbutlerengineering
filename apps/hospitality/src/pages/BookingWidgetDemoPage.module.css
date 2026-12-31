@@ -44,7 +44,7 @@
   display: inline-flex;
   align-items: center;
   min-block-size: 2.25rem;
-  color: var(--rialto-accent);
+  color: var(--rialto-text-primary);
   font-size: var(--rialto-text-sm);
   font-weight: var(--rialto-weight-medium);
   text-decoration: underline;
@@ -150,7 +150,7 @@
 /* ── Syntax highlighting ─────────────────── */
 
 .syntaxTag {
-  color: var(--rialto-accent);
+  color: var(--rialto-text-primary);
 }
 
 .syntaxString {

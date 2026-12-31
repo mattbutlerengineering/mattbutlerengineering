@@ -70,7 +70,6 @@
 
 .manageLink:hover {
   border-color: var(--rialto-accent);
-  color: var(--rialto-accent);
 }
 
 .manageLink:focus-visible {

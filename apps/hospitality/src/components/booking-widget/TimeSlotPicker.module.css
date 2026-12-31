@@ -111,11 +111,11 @@
 
 .selectedSummaryText {
   font-size: var(--rialto-text-sm);
-  color: var(--rialto-accent);
+  color: var(--rialto-text-primary);
 }
 
 .selectedSummaryNote {
-  color: var(--rialto-accent);
+  color: var(--rialto-text-secondary);
 }
 
 /* No availability + waitlist container */
