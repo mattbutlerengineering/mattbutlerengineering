@@ -152,14 +152,9 @@
       "limit": "21 kB"
     },
     {
-      "name": "How availability works guide (lazy chunk: the page, its section lists and the worked-example data the page and its test share, #10034; 2.63 kB measured)",
-      "path": "dist/assets/AvailabilityGuidePage-*.js",
-      "limit": "4 kB"
-    },
-    {
-      "name": "Terminology page (lazy chunk: the page, its relationship diagram and the glossary-built term list, #10031; 3.22 kB measured; 4.49 kB at #10765 for the scenario picker, step walk and term panel)",
-      "path": "dist/assets/TerminologyPage-*.js",
-      "limit": "6 kB"
+      "name": "Help page (lazy chunk: how availability works with its worked examples, then the glossary and its diagram, which were two chunks of 4 and 6 kB before #15351)",
+      "path": "dist/assets/HelpPage-*.js",
+      "limit": "9 kB"
     },
     {
       "name": "Closure band + weekday summary + schedule changes (hoisted at availability-hub H1.6, when the hub's wording began sharing minute and weekday text with today's page; 3.01 kB measured; at availability-hub C2.4 the Close dialog left the chunks it shared, and rollup names this one for weekday-summary, 3.06 kB (3,058 B) measured, limit unchanged; at availability-hub C2.6 History left today's page for its own route and the closure band went to a chunk of its own below the coverage floor, 2.55 kB (2,547 B) measured, limit unchanged)",

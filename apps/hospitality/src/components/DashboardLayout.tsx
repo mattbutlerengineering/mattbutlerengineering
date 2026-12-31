@@ -100,7 +100,8 @@ export const ROUTE_LABEL_KEYS = {
   "booking-widget": "layout.routes.bookingWidget",
   onboarding: "layout.routes.onboarding",
   settings: "layout.routes.settings",
-  terminology: "layout.routes.terminology",
+  // `/terminology` and `/help/availability` only redirect to Help (#15351).
+  terminology: "layout.routes.help",
   help: "layout.routes.help",
   dashboard: "layout.routes.dashboard",
   group: "layout.routes.group",
@@ -112,7 +113,6 @@ export const ROUTE_LABEL_KEYS = {
   chat: "layout.routes.chat",
   // The children of `availability`. A key with a slash names a segment under that parent, where
   // the segment alone does not say what the page is; `*` stands for an id.
-  "help/availability": "availabilityHub.guide.title",
   "availability/hours": "availabilityHub.routes.regularHours",
   "availability/schedules": "availabilityV2.routes.schedules",
   "availability/exceptions": "availabilityV2.routes.exceptions",
@@ -149,7 +149,7 @@ function routeLabel(t: TFunction, segment: string, parent?: string): string {
 
 /** The label of the whole page at `segments`. */
 function pageLabelFor(t: TFunction, segments: string[]): string {
-  if (isUnmatchedNonRouteSegment(segments, segments.length - 1)) return t("layout.notFound");
+  if (isUnmatchedHelpChild(segments, segments.length - 1)) return t("layout.notFound");
   return routeLabel(t, segments.at(-1) ?? "", segments.at(-2));
 }
 
@@ -199,31 +199,9 @@ function useIsDockedViewport(): boolean {
   return isDocked;
 }
 
-/** Intermediate path segments with no route of their own (e.g. "/help" only
- * exists as a parent of "/help/availability"), so their crumb must not link
- * anywhere (#12429). */
-const NON_ROUTE_CRUMB_SEGMENTS = new Set(["help"]);
-
-/** For each `NON_ROUTE_CRUMB_SEGMENTS` parent, the children that are real declared routes under
- * it (see main.tsx) — currently only "/help/availability". Any other child of that parent matches
- * no route either, so it must read "Page not found" too, not fall through to the generic
- * record-id-style "Details" label (#12429). */
-const NON_ROUTE_CRUMB_CHILDREN: Readonly<Record<string, ReadonlySet<string>>> = {
-  help: new Set(["availability"]),
-};
-
-/** True when `segments[index]` matches no route: either it is a `NON_ROUTE_CRUMB_SEGMENTS` entry
- * with nothing after it (bare "/help"), or it is a child of one that isn't itself a declared
- * route under that parent (e.g. "/help/nope", as opposed to "/help/availability"). Either way the
- * segment must read like every other unmatched URL, not its parent's label or "Details" (#12429). */
-function isUnmatchedNonRouteSegment(segments: string[], index: number): boolean {
-  const segment = segments[index]!;
-  if (index === segments.length - 1 && NON_ROUTE_CRUMB_SEGMENTS.has(segment)) return true;
-  const parent = segments[index - 1];
-  if (parent !== undefined && NON_ROUTE_CRUMB_SEGMENTS.has(parent)) {
-    return !(NON_ROUTE_CRUMB_CHILDREN[parent]?.has(segment) ?? false);
-  }
-  return false;
+/** `/help` has no pages under it, so "/help/nope" is an unmatched URL, not a record (#12429). */
+function isUnmatchedHelpChild(segments: string[], index: number): boolean {
+  return index > 0 && segments[0] === "help";
 }
 
 /** Operational pages that should redirect to the Availability hub when not yet ready */
@@ -571,11 +549,11 @@ function DashboardLayoutInner() {
       const isLast = i === segments.length - 1;
       const label =
         (isLast && recordLabel) ||
-        (isUnmatchedNonRouteSegment(segments, i)
+        (isUnmatchedHelpChild(segments, i)
           ? t("layout.notFound")
           : routeLabel(t, segments[i]!, segments[i - 1]));
 
-      if (isLast || NON_ROUTE_CRUMB_SEGMENTS.has(segments[i]!)) {
+      if (isLast) {
         items.push({ label });
       } else {
         // The walk replays one day and party, so its way back returns to them.
@@ -585,14 +563,6 @@ function DashboardLayoutInner() {
             : accumulated;
         items.push({ label, onClick: () => navigate(target) });
       }
-    }
-
-    // The guide explains the hub, and "/help" has no page of its own, so its way back is the hub.
-    if (segments.join("/") === "help/availability") {
-      items.splice(-2, 1, {
-        label: t("layout.routes.availability"),
-        onClick: () => navigate(availabilityPath({ view: "hub" })),
-      });
     }
 
     return items;

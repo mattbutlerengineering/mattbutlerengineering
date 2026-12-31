@@ -66,9 +66,9 @@ function buildAccount(t: TFunction): NavSection {
         action: { type: "route", path: "/settings" },
       },
       {
-        id: "terminology",
-        label: t("nav.items.terminology"),
-        action: { type: "route", path: "/terminology" },
+        id: "help",
+        label: t("nav.items.help"),
+        action: { type: "route", path: "/help" },
       },
     ],
   };

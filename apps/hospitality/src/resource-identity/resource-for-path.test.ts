@@ -30,7 +30,6 @@ describe("resourceForPath", () => {
     ["/availability/explain", "", "availability"],
     ["/availability/explain/walk", "?date=2026-01-02", "availability"],
     ["/availability/map", "", "availability"],
-    ["/help/availability", "", "availability"],
     ["/availability/", "", "availability"],
     ["/Availability/Hours", "", "regularHours"],
   ] as const)("%s%s -> %s", (path, search, expected) => {
@@ -47,7 +46,7 @@ describe("resourceForPath", () => {
     "/menus/menu-1",
     "/chat",
     "/settings",
-    "/terminology",
+    "/help",
     "/setup",
     "/",
     "/no-such-page",

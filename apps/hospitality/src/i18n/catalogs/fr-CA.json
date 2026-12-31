@@ -626,7 +626,7 @@
     },
     "items": {
       "settings": "Paramètres",
-      "terminology": "Terminologie",
+      "help": "Aide",
       "tonightsService": "Service de ce soir",
       "night": "La soirée en chiffres",
       "timeline": "Chronologie",
@@ -663,7 +663,6 @@
       "bookingWidget": "Widget de réservation",
       "onboarding": "Nouvel établissement",
       "settings": "Paramètres",
-      "terminology": "Terminologie",
       "help": "Aide",
       "dashboard": "Tableau de bord",
       "group": "Tous les établissements",
@@ -5991,6 +5990,11 @@
     "errorBody": "Votre message est toujours là. Vérifiez votre connexion et réessayez.",
     "successTitle": "Merci, c'est bien reçu",
     "successBody": "Notre équipe le lira."
+  },
+  "help": {
+    "title": "Aide",
+    "description": "Comment fonctionne la disponibilité, et ce que veut dire chaque mot du tableau de bord.",
+    "contents": "Sur cette page"
   },
   "terminology": {
     "title": "Terminologie",

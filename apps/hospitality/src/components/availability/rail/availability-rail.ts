@@ -59,7 +59,7 @@ export interface RailInput {
 }
 
 /** The "How availability works" guide (#10034); not an Availability address, so no address builder. */
-const GUIDE_PATH = "/help/availability";
+const GUIDE_PATH = "/help#availability";
 
 const V2_ROUTE_LABELS = {
   schedules: "availabilityV2.routes.schedules",

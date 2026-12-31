@@ -305,7 +305,7 @@ export function TerminologyDiagram() {
           <div data-testid="diagram-panel" className={styles.panel}>
             {panelTerm ? (
               <>
-                <Heading level={3} size={6}>
+                <Heading level={4} size={6}>
                   {term(panelTerm)}
                 </Heading>
                 <Text variant="body" color="primary" className={styles.prose}>
@@ -320,7 +320,7 @@ export function TerminologyDiagram() {
           </div>
         </div>
       </div>
-      <Heading level={3} size={6}>
+      <Heading level={4} size={6}>
         {t("terminology.diagram.listLabel")}
       </Heading>
       <ul id={listId} className={styles.list}>

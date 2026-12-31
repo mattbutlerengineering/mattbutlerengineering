@@ -36,7 +36,7 @@ const PAGES: Readonly<Record<string, Names>> = {
   "booking-widget": top("bookingWidget", "bookingWidget", "widgetDemo.title"),
   chat: top("chat", "chat", "chat.title"),
   settings: top("settings", "settings", "settings.title"),
-  terminology: top("terminology", "terminology", "terminology.title"),
+  help: top("help", "help", "help.title"),
   // Inside Availability, its own rail lists the hub as Overview.
   availability: top("availability", "availability", "availability.title"),
   "booking-rules": rail("availabilityHub.routes.bookingRules", "availability.bookingRules.title"),
@@ -55,11 +55,6 @@ const PAGES: Readonly<Record<string, Names>> = {
     crumb: "availabilityHub.routes.explainWalk",
     title: "availabilityWalk.title",
   },
-  "help/availability": same(
-    "availabilityHub.guide.title",
-    "availabilityHub.guide.title",
-    "availabilityHub.guide.title"
-  ),
 };
 
 /** Routes that only redirect, so they show no page. */
@@ -73,6 +68,8 @@ const REDIRECTS = new Set([
   "closures",
   "map",
   "profile",
+  "terminology",
+  "help/availability",
   "setup",
   "setup/hours",
   "*",
@@ -95,7 +92,7 @@ const PAGE_FILES: Readonly<Record<string, string>> = {
   "booking-widget": "BookingWidgetDemoPage",
   chat: "ChatPage",
   settings: "SettingsPage",
-  terminology: "TerminologyPage",
+  help: "HelpPage",
   availability: "AvailabilityHubPage",
   "booking-rules": "../components/availability/BookingRulesPage",
   history: "../components/availability/AvailabilityHistoryPage",
@@ -106,7 +103,6 @@ const PAGE_FILES: Readonly<Record<string, string>> = {
   "floor-plans": "FloorPlansPage",
   explain: "AvailabilityExplainPage",
   "explain/walk": "AvailabilityWalkPage",
-  "help/availability": "AvailabilityGuidePage",
 };
 
 const RECORD_PAGES: Readonly<Record<string, string>> = {

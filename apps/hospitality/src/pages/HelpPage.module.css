@@ -1,0 +1,59 @@
+/* Help: a contents list, then each part in one reading column. The diagram is wider, so a part is
+   not capped here; its text is capped where it is set. */
+.contents {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--rialto-space-md) var(--rialto-space-2xl);
+}
+
+.sections {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.partLink,
+.link {
+  display: flex;
+  align-items: center;
+  min-block-size: 44px;
+  color: var(--rialto-text-primary);
+  text-decoration: underline;
+}
+
+.partLink {
+  font-weight: var(--rialto-weight-demi);
+}
+
+.partLink:hover,
+.link:hover {
+  color: var(--rialto-text-secondary);
+}
+
+.partLink:focus-visible,
+.link:focus-visible {
+  outline: none;
+  border-radius: var(--rialto-radius-default);
+  box-shadow: var(--rialto-shadow-focus);
+}
+
+.part {
+  display: flex;
+  flex-direction: column;
+  gap: var(--rialto-space-lg);
+  margin-block-start: var(--rialto-space-2xl);
+}
+
+.lead {
+  max-inline-size: 65ch;
+}
+
+/* A heading the contents list leads to stops below the bars that stay at the top. */
+.part :is(h2, h3) {
+  scroll-margin-block-start: calc(var(--rialto-space-2xl) + var(--rialto-space-md));
+}
+
+/* Focus is moved here for the keyboard and screen readers; nothing to press. */
+.part :is(h2, h3):focus {
+  outline: none;
+}

@@ -36,7 +36,7 @@ Build-time env vars (set in CI and `.env`):
 | VenueOnboardingPage   | `/onboarding`              | Multi-step venue setup wizard                               |
 | AvailabilityHubPage   | `/availability`            | Availability rules; `/availability/map`, `/setup` redirect  |
 | SettingsPage          | `/settings`                | App settings                                                |
-| TerminologyPage       | `/terminology`             | What the app's venue terms mean, from the glossary modules  |
+| HelpPage              | `/help`                    | How availability works, and what the venue terms mean       |
 
 ## Key Components
 

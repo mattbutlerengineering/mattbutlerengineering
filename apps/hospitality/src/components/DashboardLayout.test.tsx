@@ -815,35 +815,18 @@ describe("DashboardLayout", () => {
       expect(document.title).toContain("Host stand");
     });
 
-    it("leads from the availability guide back to Availability (#15346)", async () => {
-      renderLayout("/help/availability");
-      const items = screen.getAllByTestId(/^breadcrumb-item-/);
-      expect(items.map((item) => item.textContent)).toEqual([
-        "Home",
-        "Availability",
-        "How availability works",
-      ]);
-      await userEvent.click(within(items[1]!).getByRole("button"));
-      expect(screen.getByText("Availability Hub Content")).toBeInTheDocument();
-    });
-
-    it("titles bare /help as not found, since only /help/availability is a route (#12429)", () => {
+    it("titles /help by its name (#15351)", () => {
       renderLayout("/help");
       const items = screen.getAllByTestId(/^breadcrumb-item-/);
-      expect(items).toHaveLength(2);
-      expect(items[1]).toHaveTextContent("Page not found");
-      expect(document.title).toBe("Page not found · Hospitality");
+      expect(items.map((item) => item.textContent)).toEqual(["Home", "Account", "Help"]);
+      expect(document.title).toBe("Help · Hospitality");
     });
 
-    it("titles /help/nope as not found, since only /help/availability is a route under help (#12429)", () => {
+    it("titles /help/nope as not found, since /help has no pages under it (#12429)", () => {
       renderLayout("/help/nope");
       const items = screen.getAllByTestId(/^breadcrumb-item-/);
-      expect(items).toHaveLength(3);
-      expect(items[0]).toHaveTextContent("Home");
-      expect(items[1]).toHaveTextContent("Help");
-      // "/help" is not itself a route, so its crumb must not link there.
-      expect(items[1]!.querySelector("button")).toBeNull();
-      expect(items[2]).toHaveTextContent("Page not found");
+      const crumbs = items.map((item) => item.textContent);
+      expect(crumbs).toEqual(["Home", "Account", "Help", "Page not found"]);
       expect(document.title).toBe("Page not found · Hospitality");
     });
 
@@ -1099,7 +1082,7 @@ describe("ROUTE_LABEL_KEYS covers the routes in main.tsx (ADR-048)", () => {
   const source = readFileSync(resolve(__dirname, "../main.tsx"), "utf8");
   const block = source.slice(
     source.indexOf('path: "availability"'),
-    source.indexOf('path: "help/availability"')
+    source.indexOf('path: "help"')
   );
   // `map` only redirects to the hub, so it never shows a crumb.
   const declared = [...block.matchAll(/path: "([^"]+)"/g)]
@@ -1141,7 +1124,7 @@ describe("ROUTE_LABEL_KEYS covers every static segment of every DashboardLayout 
   const topLevelStart = source.indexOf('path: "timeline"');
   const availabilityStart = source.indexOf('path: "availability"');
   const availabilityChildrenStart = source.indexOf("children: [", availabilityStart);
-  const helpStart = source.indexOf('path: "help/availability"');
+  const helpStart = source.indexOf('path: "help"');
   const catchAllStart = source.indexOf('path: "*"');
   // Everything up to the availability route's own children, then everything after them, up to
   // (not including) the catch-all "Page not found" route.
@@ -1169,7 +1152,7 @@ describe("ROUTE_LABEL_KEYS covers every static segment of every DashboardLayout 
     expect(declaredTopLevelPaths.length).toBeGreaterThan(15);
     expect(declaredTopLevelPaths).toContain("events");
     expect(declaredTopLevelPaths).toContain("host");
-    expect(declaredTopLevelPaths).toContain("help/availability");
+    expect(declaredTopLevelPaths).toContain("help");
   });
 
   it('labels every static top-level route segment, so none reads "Page not found"', () => {

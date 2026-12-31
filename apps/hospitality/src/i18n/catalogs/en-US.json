@@ -617,7 +617,7 @@
     },
     "items": {
       "settings": "Settings",
-      "terminology": "Terminology",
+      "help": "Help",
       "tonightsService": "Tonight's Service",
       "night": "The night in numbers",
       "timeline": "Timeline",
@@ -654,7 +654,6 @@
       "bookingWidget": "Booking Widget",
       "onboarding": "New Venue",
       "settings": "Settings",
-      "terminology": "Terminology",
       "help": "Help",
       "dashboard": "Dashboard",
       "group": "All venues",
@@ -5887,6 +5886,11 @@
     "errorBody": "Your message is still here. Check your connection and try again.",
     "successTitle": "Thanks, we got it",
     "successBody": "Our team will read it."
+  },
+  "help": {
+    "title": "Help",
+    "description": "How availability works, and what each word in the dashboard means.",
+    "contents": "On this page"
   },
   "terminology": {
     "title": "Terminology",

@@ -384,7 +384,7 @@ const HOSPITALITY_NARROW_RULES = [
   // Settings, Theme, Profile, Access Tokens, Venue Site, Team, Venue Knowledge
   {
     pattern:
-      /^apps\/hospitality\/src\/(components\/(settings|venue-theme|venue-profile|venue-team|venue-site|access-tokens|terminology|LanguageRegionCard|StaffLocaleSwitcher)[^/]*|pages\/(SettingsPage|ProfilePage|TerminologyPage)[^/]*$|hooks\/use(AccessTokens|Users|VenueKnowledge|VenuePolicy|VenueTeam|VenueReadiness)[^/]*$|lib\/venue-theme[^/]*$)/,
+      /^apps\/hospitality\/src\/(components\/(settings|venue-theme|venue-profile|venue-team|venue-site|access-tokens|terminology|help|LanguageRegionCard|StaffLocaleSwitcher)[^/]*|pages\/(SettingsPage|HelpPage)[^/]*$|hooks\/use(AccessTokens|Users|VenueKnowledge|VenuePolicy|VenueTeam|VenueReadiness)[^/]*$|lib\/venue-theme[^/]*$)/,
     domains: ["settings"],
   },
 

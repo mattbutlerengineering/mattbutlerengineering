@@ -95,7 +95,7 @@ describe("buildAvailabilityRail", () => {
     expect(views?.nodes.map((n) => n.id)).toEqual(["calendar", "history", "explain", "help"]);
     expect(find(all(rail()), "help")).toMatchObject({
       label: { key: "availabilityHub.guide.title" },
-      to: "/help/availability",
+      to: "/help#availability",
     });
   });
 });

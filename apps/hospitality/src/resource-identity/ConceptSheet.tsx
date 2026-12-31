@@ -19,7 +19,7 @@ const NAMES: Readonly<Record<ConceptId, string>> = {
   events: "Events",
   chat: "Chat",
   settings: "Settings",
-  terminology: "Terminology",
+  help: "Help",
   activity: "Activity",
 };
 

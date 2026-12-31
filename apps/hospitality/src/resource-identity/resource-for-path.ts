@@ -48,7 +48,6 @@ const ROUTES: readonly (readonly [string, Resolver])[] = [
   [viewPath({ view: "floorPlans" }), "floorPlan"],
   [viewPath({ view: "calendar" }), calendarResource],
   // The staff guide lives outside the Availability layout; it is still about Availability.
-  ["/help/availability", "availability"],
 ];
 
 /**
@@ -67,6 +66,7 @@ export const NEUTRAL_ROUTES: readonly string[] = [
   "/menus",
   "/chat",
   "/settings",
+  "/help",
   "/terminology",
   "/profile",
   "/setup",

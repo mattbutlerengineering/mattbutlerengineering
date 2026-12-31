@@ -55,7 +55,7 @@ describe("nav items carry the resource their route names", () => {
     expect(byId.get("guests")).toBe("guest");
     expect(byId.get("availability")).toBe("availability");
     expect(byId.get("booking-widget")).toBe("bookingWidget");
-    for (const id of ["settings", "terminology", "home", "menus"]) {
+    for (const id of ["settings", "help", "home", "menus"]) {
       expect(byId.get(id), id).toBeUndefined();
     }
   });

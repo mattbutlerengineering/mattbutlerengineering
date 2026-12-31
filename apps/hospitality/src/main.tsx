@@ -112,11 +112,7 @@ const AvailabilityWalkPage = lazyPage(
   () => import("./pages/AvailabilityWalkPage.js"),
   "AvailabilityWalkPage"
 );
-const AvailabilityGuidePage = lazyPage(
-  () => import("./pages/AvailabilityGuidePage.js"),
-  "AvailabilityGuidePage"
-);
-const TerminologyPage = lazyPage(() => import("./pages/TerminologyPage.js"), "TerminologyPage");
+const HelpPage = lazyPage(() => import("./pages/HelpPage.js"), "HelpPage");
 const SettingsPage = lazyPage(() => import("./pages/SettingsPage.js"), "SettingsPage");
 const VenueOnboardingPage = lazyPage(
   () => import("./pages/VenueOnboardingPage.js"),
@@ -613,22 +609,22 @@ const createRouter = createBrowserRouter(
               ],
             },
             {
-              // How availability works: a staff guide, outside the Availability layout.
-              path: "help/availability",
+              // How availability works, and what the dashboard's words mean (#10034, #10031).
+              path: "help",
               element: (
                 <Suspense fallback={<LoadingPage />}>
-                  <AvailabilityGuidePage />
+                  <HelpPage />
                 </Suspense>
               ),
             },
             {
-              // What the dashboard's words mean, built from the glossary modules (#10031).
+              // The two pages Help replaced (#15351): each old address opens its part.
+              path: "help/availability",
+              element: <Navigate to="/help#availability" replace />,
+            },
+            {
               path: "terminology",
-              element: (
-                <Suspense fallback={<LoadingPage />}>
-                  <TerminologyPage />
-                </Suspense>
-              ),
+              element: <Navigate to="/help#terminology" replace />,
             },
             {
               path: "menus",

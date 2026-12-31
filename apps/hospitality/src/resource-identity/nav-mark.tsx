@@ -15,7 +15,7 @@ const CONCEPT_BY_NAV_ID: Readonly<Record<string, ConceptId>> = {
   chat: "chat",
   "chat-panel": "chat",
   settings: "settings",
-  terminology: "terminology",
+  help: "help",
   activity: "activity",
 };
 

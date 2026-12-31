@@ -168,8 +168,8 @@ export function SettingsSticker(): ReactElement {
   );
 }
 
-/** An open glossary with a bookmark ribbon and a line of text on each page. */
-export function TerminologySticker(): ReactElement {
+/** An open handbook with a bookmark ribbon and a line of text on each page. */
+export function HelpSticker(): ReactElement {
   return (
     <>
       <path

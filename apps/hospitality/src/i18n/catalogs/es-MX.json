@@ -626,7 +626,7 @@
     },
     "items": {
       "settings": "Configuración",
-      "terminology": "Terminología",
+      "help": "Ayuda",
       "tonightsService": "Servicio de esta noche",
       "night": "La noche en números",
       "timeline": "Cronología",
@@ -663,7 +663,6 @@
       "bookingWidget": "Widget de reservas",
       "onboarding": "Nuevo local",
       "settings": "Configuración",
-      "terminology": "Terminología",
       "help": "Ayuda",
       "dashboard": "Panel",
       "group": "Todos los locales",
@@ -5991,6 +5990,11 @@
     "errorBody": "Tu mensaje sigue aquí. Revisa tu conexión e inténtalo de nuevo.",
     "successTitle": "Gracias, lo recibimos",
     "successBody": "Nuestro equipo lo leerá."
+  },
+  "help": {
+    "title": "Ayuda",
+    "description": "Cómo funciona la disponibilidad y qué significa cada palabra del panel.",
+    "contents": "En esta página"
   },
   "terminology": {
     "title": "Terminología",

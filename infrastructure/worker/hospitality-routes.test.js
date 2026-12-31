@@ -61,6 +61,7 @@ const PRODUCTION_ROUTES = [
   "/availability/explain",
   "/availability/explain/walk",
   "/availability/map",
+  "/help",
   "/help/availability",
   "/terminology",
   "/menus",
