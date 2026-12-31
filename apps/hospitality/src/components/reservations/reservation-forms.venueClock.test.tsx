@@ -76,13 +76,13 @@ function createWith(date: string, time: string) {
 describe("NewReservationDialog on the venue clock", () => {
   beforeEach(() => vi.clearAllMocks());
 
-  it("creates 7:00 PM on 2026-05-10 as 2026-05-11T02:00Z, plus the 90 minute default", async () => {
+  it("creates 7:00 PM on 2026-05-10 as 2026-05-11T02:00Z, plus a couple's 75 minutes", async () => {
     const onConfirm = createWith("2026-05-10", "19:00");
     await waitFor(() => expect(onConfirm).toHaveBeenCalledOnce());
     const data = onConfirm.mock.calls[0]![0];
     expect(data.date).toBe("2026-05-10");
     expect(data.startTime).toBe("2026-05-11T02:00:00.000Z");
-    expect(data.endTime).toBe("2026-05-11T03:30:00.000Z");
+    expect(data.endTime).toBe("2026-05-11T03:15:00.000Z");
   });
 
   it("uses the offset in force on the date at a DST edge (spring-forward 2026-03-08)", async () => {
