@@ -286,7 +286,7 @@ export function TimelineGrid({
         onKeyDown={handleGridKeyDown}
         style={bottomInset ? { scrollPaddingBlockEnd: bottomInset } : undefined}
       >
-        <div style={{ width: totalWidth, height: totalHeight }}>
+        <div className={styles.gridCanvas} style={{ width: totalWidth, height: totalHeight }}>
           <div className={styles.headerRow} role="row" style={{ height: HEADER_HEIGHT }}>
             <div
               className={styles.tableColumnHeader}
@@ -339,6 +339,11 @@ export function TimelineGrid({
                     tableName={table.name}
                     status={table.status}
                     pending={pendingTableId === table.id}
+                    side={
+                      rowIndex === sortedTables.length - 1 && sortedTables.length > 1
+                        ? "top"
+                        : "bottom"
+                    }
                     onChange={(next) => onTableStatusChange?.(table.id, next)}
                   />
                 </div>
