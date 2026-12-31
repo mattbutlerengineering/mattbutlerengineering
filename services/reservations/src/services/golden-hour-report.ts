@@ -37,10 +37,32 @@ export async function goldenHourReport(
   });
   const seats = await prisma.tableEvent.findMany({
     where: { venueId, toStatus: "OCCUPIED", reservationId: { in: rows.map((r) => r.id) } },
-    select: { reservationId: true, createdAt: true },
+    select: { reservationId: true, tableId: true, createdAt: true },
     orderBy: { createdAt: "desc" },
   });
   const arrivals = new Map(seats.map((e) => [e.reservationId, e.createdAt]));
+  const clears = await prisma.tableEvent.findMany({
+    where: { venueId, toStatus: "DIRTY", tableId: { in: seats.map((e) => e.tableId) } },
+    select: { tableId: true, createdAt: true },
+    orderBy: { createdAt: "desc" },
+  });
+  // A booking completes some minutes after its table is cleared (#15405), so the party left at the
+  // first clear after its last sitting at each table. With no clear, completion is the evidence.
+  const departedAt = (id: string, completedAt: Date) => {
+    const sittings = new Map<string, Date>();
+    for (const seat of seats) {
+      if (seat.reservationId === id && !sittings.has(seat.tableId))
+        sittings.set(seat.tableId, seat.createdAt);
+    }
+    const left = [...sittings].flatMap(([tableId, satAt]) => {
+      // Newest first, so the last match is the first clear after the sitting.
+      const clear = clears
+        .filter((c) => c.tableId === tableId && c.createdAt > satAt && c.createdAt <= completedAt)
+        .at(-1);
+      return clear ? [+clear.createdAt] : [];
+    });
+    return left.length ? new Date(Math.max(...left)) : completedAt;
+  };
   const next = new Map<string, (typeof rows)[number]>();
   const history = new Map<string, GoldenHourReport["history"][number]>();
   const commitments: GoldenHourReport["commitments"] = [];
@@ -76,7 +98,8 @@ export async function goldenHourReport(
     total.completed++;
     total.covers += row.partySize;
     total.revenue += row.partySize * e.spend;
-    const departure = row.events[0]?.createdAt;
+    const completedAt = row.events[0]?.createdAt;
+    const departure = completedAt && departedAt(row.id, completedAt);
     if (departure && departure <= row.endTime) total.onTime++;
     const arrival = following && arrivals.get(following.id);
     if (following && +following.date === +row.date && arrival) {
