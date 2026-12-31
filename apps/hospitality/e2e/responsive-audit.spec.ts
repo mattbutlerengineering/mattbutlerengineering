@@ -16,8 +16,7 @@
  * fixed clock never shows), so `/` and `timeline` baseline a populated grid.
  *
  * Every row asserts it landed on the route it asked for before the shot — a
- * guard redirect would otherwise baseline the page it redirected to. `admin`
- * is captured with the `admin` permission on the stored session (review M5).
+ * guard redirect would otherwise baseline the page it redirected to.
  *
  * A baseline of an error state records the error as correct, so three things
  * are pinned here rather than trusted (Verify's e2e-selector-drift-reviewer

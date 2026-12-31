@@ -321,7 +321,6 @@ Assertions:
 | Floor Plans loads  | `/floor-plans`  | Grid or empty state visible          |
 | Settings loads     | `/settings`     | Theme selector visible               |
 | Profile loads      | `/profile`      | Avatar visible                       |
-| Admin loads        | `/admin`        | User list or error                   |
 
 ---
 
