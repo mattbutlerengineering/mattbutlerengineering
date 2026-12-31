@@ -38,6 +38,12 @@ export function extractSentryIssueId(body) {
   return match ? match[1] : null;
 }
 
+/** Every Sentry issue ID linked in a body: one issue can track several (#15433). */
+function extractSentryIssueIds(body) {
+  if (typeof body !== "string") return [];
+  return Array.from(body.matchAll(new RegExp(SENTRY_ISSUE_URL_RE, "g")), (match) => match[1]);
+}
+
 /**
  * Decides file-vs-skip for a candidate Sentry issue ID.
  *
@@ -63,7 +69,9 @@ export function decideSentryDedup(sentryIssueId, existingIssues) {
     return { action: "skip", reason: "unparseable-candidate-id" };
   }
 
-  const match = existingIssues.find((issue) => extractSentryIssueId(issue.body) === sentryIssueId);
+  const match = existingIssues.find((issue) =>
+    extractSentryIssueIds(issue.body).includes(sentryIssueId)
+  );
   if (!match) {
     return { action: "file", reason: "no-match" };
   }
