@@ -1,11 +1,13 @@
-import { lazy, Suspense, useState } from "react";
+import { Suspense, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@mattbutlerengineering/rialto";
 import type { PublicGuestBotSlotChip } from "@mbe/types";
 import styles from "./GuestConciergeTrigger.module.css";
+import { lazyPage } from "../../utils/lazy-page.js";
 
-const LazyGuestConciergeSheet = lazy(() =>
-  import("./GuestConciergeSheet.js").then((mod) => ({ default: mod.GuestConciergeSheet }))
+const LazyGuestConciergeSheet = lazyPage(
+  () => import("./GuestConciergeSheet.js"),
+  "GuestConciergeSheet"
 );
 
 export interface BookingPrefill {

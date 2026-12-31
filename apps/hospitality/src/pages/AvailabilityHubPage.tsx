@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useId, useMemo, useRef, useState } from "react";
+import { Suspense, useEffect, useId, useMemo, useRef, useState } from "react";
 import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
 import { Link, Navigate, useLocation } from "react-router";
@@ -31,12 +31,12 @@ import { useVenueFormat } from "../hooks/useVenueFormat.js";
 import { useVenueReadiness } from "../hooks/useVenueReadiness.js";
 import { serviceClock } from "../utils/current-service-date.js";
 import styles from "../components/availability/hub/Hub.module.css";
+import { lazyPage } from "../utils/lazy-page.js";
 
 // Opened only by Resume, so its reads and the Reopen dialog stay out of the hub's own chunk.
-const ResumePauseDialog = lazy(() =>
-  import("../components/availability/hub/ResumePauseDialog.js").then((m) => ({
-    default: m.ResumePauseDialog,
-  }))
+const ResumePauseDialog = lazyPage(
+  () => import("../components/availability/hub/ResumePauseDialog.js"),
+  "ResumePauseDialog"
 );
 
 /**

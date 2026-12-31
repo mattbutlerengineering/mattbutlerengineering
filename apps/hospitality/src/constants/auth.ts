@@ -24,6 +24,15 @@ export interface AuthConfigFailure {
   readonly missing: readonly string[];
 }
 
+/** A malformed value has no origin. `URL.canParse` is missing on Chrome Mobile 113. */
+function originOf(value: string): string | undefined {
+  try {
+    return new URL(value).origin;
+  } catch {
+    return undefined;
+  }
+}
+
 /**
  * The OIDC redirect URI (also the post-logout return URL) for the host serving
  * the app. The app is served from more than one host (#7709), so a build-time
@@ -34,10 +43,9 @@ export function resolveRedirectUri(
   configured: string | undefined,
   location: Pick<Location, "origin" | "hostname">
 ): string {
-  // A malformed value is treated as unset.
-  const sameOrigin =
-    !!configured && URL.canParse(configured) && new URL(configured).origin === location.origin;
-  return sameOrigin ? configured : appUrl("/callback", location);
+  return configured && originOf(configured) === location.origin
+    ? configured
+    : appUrl("/callback", location);
 }
 
 /**

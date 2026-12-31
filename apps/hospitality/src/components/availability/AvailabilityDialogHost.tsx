@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect } from "react";
+import { Suspense, useEffect } from "react";
 import { useLocation, useNavigate } from "react-router";
 import type { AvailabilityDialogs } from "../../hooks/useAvailabilityDialogs.js";
 import type { AvailabilityScope } from "../../hooks/useAvailabilityScope.js";
@@ -6,14 +6,11 @@ import { useNow } from "../../hooks/useNow.js";
 import { currentServiceDate } from "../../utils/current-service-date.js";
 import { dialogSearch, readAvailabilityAddress } from "./availability-address.js";
 import { closeDialogStart } from "./close-dialog-start.js";
+import { lazyPage } from "../../utils/lazy-page.js";
 
 // Loaded on first open, so the hub's first paint does not carry either dialog.
-const CloseDialog = lazy(() =>
-  import("./CloseDialog.js").then((m) => ({ default: m.CloseDialog }))
-);
-const PauseOnlineDialog = lazy(() =>
-  import("./PauseOnlineDialog.js").then((m) => ({ default: m.PauseOnlineDialog }))
-);
+const CloseDialog = lazyPage(() => import("./CloseDialog.js"), "CloseDialog");
+const PauseOnlineDialog = lazyPage(() => import("./PauseOnlineDialog.js"), "PauseOnlineDialog");
 
 interface AvailabilityDialogHostProps {
   readonly scope: AvailabilityScope;

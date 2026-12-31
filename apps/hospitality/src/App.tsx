@@ -1,4 +1,4 @@
-import { lazy, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import { Outlet, Navigate, useLocation } from "react-router";
 import { useTranslation } from "react-i18next";
@@ -20,11 +20,13 @@ import { AuthFailurePage } from "./pages/AuthFailurePage";
 import { SignOutPage } from "./pages/SignOutPage";
 import { clearChatConversations } from "./constants/chatStorageKey.js";
 import styles from "./App.module.css";
+import { lazyPage } from "./utils/lazy-page.js";
 
 // The signed-out landing is a long, animated page that staff never see once
 // signed in, so it stays out of the main bundle.
-const ShowcaseLanding = lazy(() =>
-  import("./components/showcase/ShowcaseLanding.js").then((m) => ({ default: m.ShowcaseLanding }))
+const ShowcaseLanding = lazyPage(
+  () => import("./components/showcase/ShowcaseLanding.js"),
+  "ShowcaseLanding"
 );
 
 type NavSky = "light" | "dark" | null;
@@ -79,13 +81,12 @@ function UnauthenticatedShell({
 }
 
 // Only an unknown URL renders it, and main.tsx already splits it into its own chunk.
-const NotFoundPage = lazy(() =>
-  import("./pages/NotFoundPage.js").then((m) => ({ default: m.NotFoundPage }))
-);
+const NotFoundPage = lazyPage(() => import("./pages/NotFoundPage.js"), "NotFoundPage");
 
 // Signed-in only; lazy so the venue/query hooks stay off the public landing (#9976).
-const ThemeServerSync = lazy(() =>
-  import("./components/ThemeServerSync.js").then((m) => ({ default: m.ThemeServerSync }))
+const ThemeServerSync = lazyPage(
+  () => import("./components/ThemeServerSync.js"),
+  "ThemeServerSync"
 );
 
 /** The screen for each not-yet-ready auth gate phase. */
