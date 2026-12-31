@@ -9,14 +9,22 @@ const LOOP_WINDOW_MS = 60_000;
  * flag holds the last reload's time: a failure within LOOP_WINDOW_MS of it is a
  * genuinely missing asset, so it throws instead of looping. A later failure is
  * a later deploy and reloads again (#9868).
+ *
+ * One stale route fails more than once (its CSS, then its JS), so once this page
+ * has asked for a reload its other failures are held back too (#15439).
  */
 export function installPreloadErrorReload(
   target: EventTarget = window,
   reload: () => void = () => window.location.reload(),
   now: () => number = Date.now
 ): void {
+  let reloadAskedAt = -Infinity;
   target.addEventListener("vite:preloadError", (event) => {
     const at = now();
+    if (at - reloadAskedAt < LOOP_WINDOW_MS) {
+      event.preventDefault();
+      return;
+    }
     try {
       const last = Number(sessionStorage.getItem(RELOAD_FLAG));
       if (last > 0 && at - last < LOOP_WINDOW_MS) return;
@@ -24,6 +32,7 @@ export function installPreloadErrorReload(
     } catch {
       return;
     }
+    reloadAskedAt = at;
     event.preventDefault();
     reload();
   });
