@@ -122,7 +122,7 @@ const MOCK_REPORT = {
   generated_at: "2026-05-09T05:48:08.683Z",
   sensors: {
     acmm: { available: true, level: 6, criteria_met: 99, criteria_total: 100 },
-    ciHealth: { available: true, pass_rate_pct: 95, completed: 10 },
+    ciHealth: { available: true, pass_rate_pct: 95, passed: 19, failed: 1, completed: 28 },
     prMetrics: { available: true, latest: { merged: 16 } },
     issues: { available: true, created_7d: 20, closed_7d: 14, queue_depth: 3 },
     lighthouse: { available: false, note: "needs first run" },
@@ -200,6 +200,14 @@ describe("AiHealthPage", () => {
       expect(screen.getByText("PRs Merged (30d)")).toBeInTheDocument();
       expect(screen.getByText("16")).toBeInTheDocument();
     });
+  });
+
+  // #15571: `completed` also counts skipped and cancelled runs, which the rate leaves out.
+  it("shows the passed and failed runs the CI rate is worked out from", async () => {
+    mockFetch.mockResolvedValue({ ok: true, json: async () => MOCK_REPORT });
+    renderPage();
+    expect(await screen.findByText("19 passed, 1 failed")).toBeInTheDocument();
+    expect(screen.queryByText(/28/)).not.toBeInTheDocument();
   });
 
   // #8632: prMetrics.latest.date only updates weekly while every other Key

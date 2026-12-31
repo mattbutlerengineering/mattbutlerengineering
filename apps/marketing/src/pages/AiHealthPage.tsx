@@ -559,7 +559,9 @@ export function AiHealthPage() {
             <Text className={styles.statValue}>
               {metrics.ciPassRate == null ? PLACEHOLDER : formatPercent(metrics.ciPassRate)}
             </Text>
-            <Text className={styles.statNote}>{formatCount(metrics.ciRecentRuns)} recent runs</Text>
+            <Text className={styles.statNote}>
+              {formatCount(metrics.ciPassed)} passed, {formatCount(metrics.ciFailed)} failed
+            </Text>
           </Card>
           <Card className={styles.statCard}>
             <Text className={styles.statLabel}>PRs Merged (30d)</Text>

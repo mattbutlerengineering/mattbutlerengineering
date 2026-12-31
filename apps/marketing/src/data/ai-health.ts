@@ -325,7 +325,7 @@ export interface AcmmMetrics {
 export const AI_HEALTH_READ_FIELDS = {
   summary: ["sensors_available", "sensors_total"],
   sensors: {
-    ciHealth: ["pass_rate_pct", "completed"],
+    ciHealth: ["pass_rate_pct", "passed", "failed"],
     prMetrics: ["latest"],
     issues: ["queue_depth", "open"],
   },
@@ -335,7 +335,8 @@ export const AI_HEALTH_READ_FIELDS = {
 export interface HealthMetrics {
   readonly timestamp: string | null;
   readonly ciPassRate: number | null;
-  readonly ciRecentRuns: number | null;
+  readonly ciPassed: number | null;
+  readonly ciFailed: number | null;
   readonly prsMerged: number | null;
   /** Date (YYYY-MM-DD) of the prMetrics snapshot behind `prsMerged`; it updates weekly, not daily. */
   readonly prMetricsAsOf: string | null;
@@ -693,7 +694,8 @@ export function normalizeSensorReport(report: unknown): HealthMetrics {
   return {
     timestamp: readString(raw.timestamp) ?? readString(raw.generated_at),
     ciPassRate: readNumber(ciHealth.pass_rate_pct),
-    ciRecentRuns: readNumber(ciHealth.completed),
+    ciPassed: readNumber(ciHealth.passed),
+    ciFailed: readNumber(ciHealth.failed),
     prsMerged: readNumber(prMetricsLatest.merged),
     prMetricsAsOf: readString(prMetricsLatest.date),
     issuesReady: readNumber(issues.queue_depth),

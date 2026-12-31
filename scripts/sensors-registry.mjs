@@ -813,7 +813,8 @@ export const SENSORS = [
       // rerun) conclusions are neither passes nor failures — excluding them from
       // the denominator keeps the metric scoped to real pass/fail outcomes.
       const scored = passed.length + failed.length;
-      const passRate = scored > 0 ? Math.round((passed.length / scored) * 100) : 100;
+      // #15571: no run passed or failed means no rate, not a perfect one.
+      const passRate = scored > 0 ? Math.round((passed.length / scored) * 100) : null;
 
       return {
         available: true,
@@ -830,10 +831,13 @@ export const SENSORS = [
       // #4713: report the same denominator pass_rate_pct is computed over
       // (passed + failed) — `completed` also includes skipped/cancelled
       // runs, so it used to disagree with the rate (e.g. "100% (11/30)").
-      `${name}: ${data.pass_rate_pct}% pass rate (${data.passed}/${data.passed + data.failed})`,
+      data.pass_rate_pct == null
+        ? `${name}: no pass rate (${data.passed} passed, ${data.failed} failed)`
+        : `${name}: ${data.pass_rate_pct}% pass rate (${data.passed}/${data.passed + data.failed})`,
     thresholds: { ci_pass_rate_drop: 5 },
     detectRegression: (current, previous, thresholds) => {
       if (!current?.available || !previous?.available) return [];
+      if (current.pass_rate_pct == null || previous.pass_rate_pct == null) return [];
       const delta = current.pass_rate_pct - previous.pass_rate_pct;
       if (delta < -thresholds.ci_pass_rate_drop) {
         return [

@@ -546,6 +546,26 @@ describe("sensors-registry", () => {
     });
 
     // #6344: zero-job failures on bot branches are phantoms, not CI failures.
+    // #15571: 100% with no run behind it reads as "all green".
+    it("ci sensor gives no rate, and reports no drop, when no run passed or failed", () => {
+      const runs = ["skipped", "cancelled", "skipped"].map((conclusion) => ({
+        status: "completed",
+        conclusion,
+        createdAt: "2026-12-30T00:00:00Z",
+        name: "CI",
+      }));
+      const ghClient = { workflow: { runs: vi.fn().mockReturnValue(runs) } };
+      const sensor = SENSORS.find((s) => s.id === "ci");
+
+      const result = sensor.collect({ ghClient });
+
+      expect(result).toMatchObject({ passed: 0, failed: 0, pass_rate_pct: null });
+      expect(sensor.format(result, "ci")).toBe("ci: no pass rate (0 passed, 0 failed)");
+      const scored = { available: true, pass_rate_pct: 90 };
+      expect(sensor.detectRegression(result, scored, sensor.thresholds)).toEqual([]);
+      expect(sensor.detectRegression(scored, result, sensor.thresholds)).toEqual([]);
+    });
+
     it("ci sensor reports zero-job bot-branch failures as phantom, outside failed and the denominator", () => {
       const runs = [
         { status: "completed", conclusion: "success", headBranch: "main", jobCount: 4 },
