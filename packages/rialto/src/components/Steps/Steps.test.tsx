@@ -270,6 +270,18 @@ describe("Steps in a row that scrolls (#15364)", () => {
     expect(row().scrollLeft).toBe(50);
   });
 
+  it("shows the whole step again when a language change makes the labels wider", () => {
+    const { rerender } = render(<Steps steps={steps} currentStep={3} />);
+    offset = 50;
+    rerender(
+      <Steps
+        steps={steps.map((step) => ({ ...step, label: `${step.label} (fr)` }))}
+        currentStep={3}
+      />
+    );
+    expect(row().scrollLeft).toBe(200);
+  });
+
   it("does not move a row that fits, or a vertical list", () => {
     rowWidth = 200;
     const { unmount } = render(<Steps steps={steps} currentStep={3} />);
