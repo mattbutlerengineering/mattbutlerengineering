@@ -27,6 +27,7 @@ import {
   evaluateCancellationFee,
   feeAfterRefunds,
   unsentRefundFee,
+  keptDepositFee,
 } from "../services/cancellation-policy.js";
 import { partyCame } from "../services/party-came.js";
 import {
@@ -142,15 +143,8 @@ function quoteCancellation(
 ): CancellationFeeResult {
   const unsent = deposit && unsentRefundFee(deposit);
   if (unsent) return unsent;
-  // Kept by an earlier cancel or no-show that never finished cancelling the booking (#15387).
-  if (deposit?.status === "forfeited") {
-    return {
-      feeType: "late",
-      feeAmountCents: deposit.amountCents - (deposit.postCaptureRefundCents ?? 0),
-      refundAmountCents: 0,
-      depositAction: "forfeit",
-    };
-  }
+  const kept = deposit && keptDepositFee(deposit);
+  if (kept) return kept;
   const isLive = deposit?.status === "held" || deposit?.status === "applied";
   if (!isLive || came) return evaluateCancellationFee(null, startTime, new Date());
   const fee = evaluateCancellationFee(

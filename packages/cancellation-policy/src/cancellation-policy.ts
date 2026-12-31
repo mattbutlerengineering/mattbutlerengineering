@@ -224,3 +224,24 @@ export function unsentRefundFee(deposit: UnsentRefundDeposit): CancellationFeeRe
     depositAction: "refund_partial",
   };
 }
+
+/** The parts of a deposit record that say whether it was already kept. */
+export interface KeptDeposit {
+  status: string;
+  amountCents: number;
+  postCaptureRefundCents?: number | null;
+}
+
+/**
+ * What is already kept of a deposit forfeited by an earlier cancel or no-show that never finished
+ * cancelling the booking: cancelling now returns nothing (#15387). Null for any other deposit.
+ */
+export function keptDepositFee(deposit: KeptDeposit): CancellationFeeResult | null {
+  if (deposit.status !== "forfeited") return null;
+  return {
+    feeType: "late",
+    feeAmountCents: deposit.amountCents - (deposit.postCaptureRefundCents ?? 0),
+    refundAmountCents: 0,
+    depositAction: "forfeit",
+  };
+}
