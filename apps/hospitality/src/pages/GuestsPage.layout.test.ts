@@ -62,17 +62,18 @@ describe("GuestsPage search field", () => {
     expect(toolbar).toMatch(/flex-wrap:\s*nowrap/);
   });
 
-  it("pushes the controls and the caption to the end of their row with auto margins (#10283)", () => {
+  it("starts the controls at the edge the tiles start at, the caption at the end of its row (#10283, #15550)", () => {
     const controls = CSS.match(/\n\.headerControls \{([^}]*)\}/)?.[1] ?? "";
     const caption = CSS.match(/\n\.resultCount \{([^}]*)\}/)?.[1] ?? "";
-    expect(controls).toMatch(/margin-inline-start:\s*auto/);
+    expect(controls).toMatch(/margin-inline-end:\s*auto/);
+    expect(controls).not.toMatch(/margin-inline-start:\s*auto/);
     expect(caption).toMatch(/margin-inline-start:\s*auto/);
   });
 
   it("clears those auto margins in the column layout, where they would stop the stretch", () => {
     const narrow = CSS.match(/@media \(max-width: 767px\) \{([\s\S]*?)\n\}/)?.[1] ?? "";
     const reset = narrow.match(/\.headerControls,\s*\.resultCount \{([^}]*)\}/)?.[1] ?? "";
-    expect(reset).toMatch(/margin-inline-start:\s*0/);
+    expect(reset).toMatch(/margin-inline:\s*0/);
   });
 
   it("applies the class to the Input that carries the search label", () => {

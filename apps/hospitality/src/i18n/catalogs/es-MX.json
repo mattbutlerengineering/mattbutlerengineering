@@ -1183,7 +1183,7 @@
       "nextDay": "Día siguiente",
       "today": "Hoy",
       "walkIn": "Sin reservación",
-      "walkInDisabled": "Para registrar clientes sin reservación se necesitan las mesas cargadas — reintenta arriba.",
+      "walkInDisabled": "Para registrar clientes sin reservación se necesitan las mesas cargadas. Reintenta primero.",
       "live": "En vivo",
       "offline": "Sin conexión",
       "kpiReservations": "Reservaciones",

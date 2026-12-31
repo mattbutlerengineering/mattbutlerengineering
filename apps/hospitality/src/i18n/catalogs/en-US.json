@@ -1153,7 +1153,7 @@
       "nextDay": "Next day",
       "today": "Today",
       "walkIn": "Walk-in",
-      "walkInDisabled": "Walk-ins need the tables loaded — Retry above.",
+      "walkInDisabled": "Walk-ins need the tables loaded. Retry first.",
       "live": "Live",
       "offline": "Offline",
       "kpiReservations": "Reservations",

@@ -46,6 +46,21 @@
   margin-inline: auto;
 }
 
+/* The venue's name, then the booking: a phone's first screen has room for no more (#15550). */
+@media (max-width: 639px) {
+  .page {
+    padding-block-start: var(--rialto-space-md);
+  }
+
+  .layout {
+    row-gap: var(--rialto-space-md);
+  }
+
+  .tagline {
+    display: none;
+  }
+}
+
 .intro {
   grid-area: intro;
   min-inline-size: 0;

@@ -2260,7 +2260,7 @@ describe("TimelinePage", () => {
       expect(screen.queryByRole("alert")).toBeNull();
       const walkIn = screen.getByRole("button", { name: "Walk-in" });
       expect(walkIn).toBeDisabled();
-      expect(screen.getByText("Walk-ins need the tables loaded — Retry above.")).toBeDefined();
+      expect(screen.getByText("Walk-ins need the tables loaded. Retry first.")).toBeDefined();
       expect(screen.getAllByText("—")).toHaveLength(4);
       expect(screen.getByRole("group", { name: "Reservations, unavailable" })).toBeDefined();
 
