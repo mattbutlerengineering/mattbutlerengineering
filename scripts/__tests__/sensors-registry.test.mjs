@@ -667,73 +667,64 @@ describe("sensors-registry", () => {
       expect(result.error).toMatch(/auth/i);
     });
 
-    // #4641: a single `--limit 50 --state all` fetch sorted by createdAt desc
-    // gets crowded out by a creation burst — issues closed in the window but
-    // created before it fall off the top-50 and silently vanish from
-    // closed_7d, even though they really did close. Scoping created/closed
-    // counts to two independent server-side searches (rather than filtering
-    // one shared, capped array) means closed_7d can never be truncated by
-    // creation volume.
-    it("issues sensor scopes created/closed counts to independent search queries, not one shared capped list", () => {
-      const now = new Date("2026-08-29T00:00:00Z");
-      const ghClient = {
-        issue: {
-          list: vi
-            .fn()
-            // 1st call: issues created in the window
-            .mockReturnValueOnce([{ number: 1 }, { number: 2 }])
-            // 2nd call: issues closed in the window — #3 was created well
-            // before the window and would have been pushed out of any
-            // shared, creation-sorted, capped fetch.
-            .mockReturnValueOnce([{ number: 3 }])
-            // 3rd call: currently-open issues, for queue_depth/agent_failed
-            .mockReturnValueOnce([
-              { number: 4, labels: [{ name: "ready" }] },
-              { number: 5, labels: [{ name: "agent-failed" }] },
-            ]),
-        },
-      };
+    // #4641: created and closed are read separately, so a burst of new issues
+    // can't push closed ones out of the count. #15574: neither stops at a cap.
+    it("issues sensor counts every issue created and closed in a week past GitHub's 1,000", () => {
+      const created = spreadOverWeek(1200, (number, createdAt) => ({ number, createdAt }));
+      const closed = [
+        ...spreadOverWeek(900, (number, closedAt) => ({ number: 5000 + number, closedAt })),
+        // The range is whole days, so it also returns the morning before the window.
+        { number: 9001, closedAt: "2026-12-24T11:59:59Z" },
+      ];
+      const open = Array.from({ length: 260 }, (_, i) => ({
+        number: i + 1,
+        labels: [{ name: i < 230 ? "ready" : "agent-failed" }],
+      }));
       const sensor = SENSORS.find((s) => s.id === "issues");
 
-      const result = sensor.collect({ ghClient, now });
+      const result = sensor.collect({
+        ghClient: { issue: { list: rangeList({ created, closed, open }) } },
+        now: WEEK_NOW,
+      });
 
       expect(result).toEqual({
         available: true,
-        open: 2,
-        created_7d: 2,
-        closed_7d: 1,
-        closure_rate: 50,
-        queue_depth: 1,
-        agent_failed: 1,
+        window_days: 7,
+        partial: false,
+        open: 260,
+        created_7d: 1200,
+        closed_7d: 900,
+        closure_rate: 75,
+        queue_depth: 230,
+        agent_failed: 30,
       });
-      expect(ghClient.issue.list).toHaveBeenNthCalledWith(1, [
-        "--state",
-        "all",
-        "--search",
-        "created:>=2026-08-22",
-        "--limit",
-        "200",
-        "--json",
-        "number,createdAt",
-      ]);
-      expect(ghClient.issue.list).toHaveBeenNthCalledWith(2, [
-        "--state",
-        "closed",
-        "--search",
-        "closed:>=2026-08-22",
-        "--limit",
-        "200",
-        "--json",
-        "number,closedAt",
-      ]);
-      expect(ghClient.issue.list).toHaveBeenNthCalledWith(3, [
-        "--state",
-        "open",
-        "--limit",
-        "200",
-        "--json",
-        "number,labels",
-      ]);
+    });
+
+    it("issues sensor gives no rate, and reports no drop, when a count can't be completed", () => {
+      const created = Array.from({ length: 1000 }, (_, i) => ({
+        number: i + 1,
+        createdAt: "2026-12-30T10:00:00Z",
+      }));
+      const closed = [{ number: 9001, closedAt: "2026-12-30T10:00:00Z" }];
+      const sensor = SENSORS.find((s) => s.id === "issues");
+
+      const result = sensor.collect({
+        ghClient: { issue: { list: rangeList({ created, closed }) } },
+        now: WEEK_NOW,
+      });
+
+      expect(result).toMatchObject({
+        available: true,
+        partial: true,
+        created_7d: null,
+        closed_7d: 1,
+        closure_rate: null,
+      });
+      expect(sensor.format(result, "issues")).toBe(
+        "issues: unknown created, 1 closed, 0 ready (partial)"
+      );
+      const complete = { available: true, closure_rate: 80 };
+      expect(sensor.detectRegression(result, complete)).toEqual([]);
     });
 
     // readQueueEfficiencyPrs is exercised directly (rather than through the
