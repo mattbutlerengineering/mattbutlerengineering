@@ -535,6 +535,7 @@ const STRIPE_STUB = `window.Stripe = () => {
   const element = {
     mount(target) {
       const field = document.createElement("div");
+      field.dataset.testid = "stripe-stub-field";
       field.style.blockSize = "230px";
       (typeof target === "string" ? document.querySelector(target) : target).append(field);
     },
@@ -785,7 +786,9 @@ for (const { route } of pages) {
       // Before the unmocked check: a font file with no frozen copy must be on the list by then.
       await page.evaluate(() => document.fonts.ready);
       if (route === CHECKOUT) {
-        await expect(page.getByTestId("card-details-element")).toBeVisible();
+        await expect(
+          page.getByTestId("card-details-element").getByTestId("stripe-stub-field")
+        ).toBeVisible();
       }
       const landing = LANDS_ON[route] ?? path ?? "";
       const requested = new URL(landing, test.info().project.use.baseURL).pathname;

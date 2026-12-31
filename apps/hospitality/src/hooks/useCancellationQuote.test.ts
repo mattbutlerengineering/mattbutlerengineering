@@ -49,6 +49,11 @@ describe("evaluateCancellationQuote", () => {
     expect(quote?.label).toContain("$50.00");
   });
 
+  it("refunds only what is left when a free cancellation follows a partial refund (#15371)", () => {
+    const quote = evaluateCancellationQuote(basePolicy, hoursFromNow(4), "usd", NOW, "guest", 4000);
+    expect(quote?.fee).toMatchObject({ feeAmountCents: 0, refundAmountCents: 1000 });
+  });
+
   it("yields a late-cancellation fee and label after the free window", () => {
     // 1h before reservation, 2h free window → late; 50% of $50 = $25.
     const quote = evaluateCancellationQuote(basePolicy, hoursFromNow(1), "usd", NOW);
