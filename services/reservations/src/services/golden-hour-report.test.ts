@@ -74,6 +74,10 @@ it("counts a party on time when its table was cleared before the end, then compl
     { ...base, id: "early", events: [{ createdAt: at("19:32") }] },
     // cleared by mistake, seated again, really cleared after the end
     { ...base, id: "late", tableId: "bar", events: [{ createdAt: at("19:50") }] },
+    // joined tables, only one cleared, so completion is the evidence
+    { ...base, id: "half", tableId: "booth", events: [{ createdAt: at("19:45") }] },
+    // joined tables, the second cleared after the end
+    { ...base, id: "joined", tableId: "patio", events: [{ createdAt: at("19:45") }] },
   ]);
   const events = [
     { reservationId: "early", tableId: "window", toStatus: "OCCUPIED", createdAt: at("18:00") },
@@ -82,10 +86,17 @@ it("counts a party on time when its table was cleared before the end, then compl
     { reservationId: null, tableId: "bar", toStatus: "DIRTY", createdAt: at("19:00") },
     { reservationId: "late", tableId: "bar", toStatus: "OCCUPIED", createdAt: at("19:01") },
     { reservationId: null, tableId: "bar", toStatus: "DIRTY", createdAt: at("19:45") },
+    { reservationId: "half", tableId: "booth", toStatus: "OCCUPIED", createdAt: at("18:00") },
+    { reservationId: "half", tableId: "booth2", toStatus: "OCCUPIED", createdAt: at("18:00") },
+    { reservationId: null, tableId: "booth", toStatus: "DIRTY", createdAt: at("19:20") },
+    { reservationId: "joined", tableId: "patio", toStatus: "OCCUPIED", createdAt: at("18:00") },
+    { reservationId: "joined", tableId: "patio2", toStatus: "OCCUPIED", createdAt: at("18:00") },
+    { reservationId: null, tableId: "patio", toStatus: "DIRTY", createdAt: at("19:20") },
+    { reservationId: null, tableId: "patio2", toStatus: "DIRTY", createdAt: at("19:40") },
   ];
   mocks.seats.mockImplementation(async ({ where }) =>
     events.filter((e) => e.toStatus === where.toStatus).sort((a, b) => +b.createdAt - +a.createdAt)
   );
   const report = await goldenHourReport("venue", "2026-12-19", [], false);
-  expect(report.history[0]).toMatchObject({ completed: 2, onTime: 1 });
+  expect(report.history[0]).toMatchObject({ completed: 4, onTime: 1 });
 });

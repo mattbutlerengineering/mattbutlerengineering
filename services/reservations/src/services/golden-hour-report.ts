@@ -41,13 +41,23 @@ export async function goldenHourReport(
     orderBy: { createdAt: "desc" },
   });
   const arrivals = new Map(seats.map((e) => [e.reservationId, e.createdAt]));
-  const clears = await prisma.tableEvent.findMany({
-    where: { venueId, toStatus: "DIRTY", tableId: { in: seats.map((e) => e.tableId) } },
-    select: { tableId: true, createdAt: true },
-    orderBy: { createdAt: "desc" },
-  });
+  // Only history reads clears, and none before the earliest sitting can end one of these.
+  const clears =
+    live || !seats.length
+      ? []
+      : await prisma.tableEvent.findMany({
+          where: {
+            venueId,
+            toStatus: "DIRTY",
+            tableId: { in: seats.map((e) => e.tableId) },
+            createdAt: { gte: seats.at(-1)!.createdAt },
+          },
+          select: { tableId: true, createdAt: true },
+          orderBy: { createdAt: "desc" },
+        });
   // A booking completes some minutes after its table is cleared (#15405), so the party left at the
-  // first clear after its last sitting at each table. With no clear, completion is the evidence.
+  // first clear after its last sitting at each table. Unless every table it sat at was cleared,
+  // completion is the evidence.
   const departedAt = (id: string, completedAt: Date) => {
     const sittings = new Map<string, Date>();
     for (const seat of seats) {
@@ -61,7 +71,7 @@ export async function goldenHourReport(
         .at(-1);
       return clear ? [+clear.createdAt] : [];
     });
-    return left.length ? new Date(Math.max(...left)) : completedAt;
+    return left.length && left.length === sittings.size ? new Date(Math.max(...left)) : completedAt;
   };
   const next = new Map<string, (typeof rows)[number]>();
   const history = new Map<string, GoldenHourReport["history"][number]>();
