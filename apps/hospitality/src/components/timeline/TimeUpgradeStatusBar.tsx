@@ -7,6 +7,8 @@ import {
   Button,
   Drawer,
   EmptyState,
+  Skeleton,
+  SkeletonGroup,
   Stack,
   Text,
   useToast,
@@ -345,6 +347,15 @@ export function TimeUpgradeStatusBar({
               details={describeApiError(changesQuery.error).raw}
               onRetry={() => void changesQuery.refetch()}
             />
+          )}
+
+          {changesQuery.isLoading && (
+            <SkeletonGroup>
+              <Stack gap="sm">
+                <Skeleton variant="rect" height={64} />
+                <Skeleton variant="rect" height={64} />
+              </Stack>
+            </SkeletonGroup>
           )}
 
           {!changesQuery.isLoading && !changesQuery.error && changes.length === 0 && (
