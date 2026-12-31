@@ -27,7 +27,10 @@ const NO_BARE_ERROR_ALERT_FILES = [
 // shipped a raw <input type="time"> this way (experience-picker.tsx). Each
 // file moves here as it's swept; the rule becomes error on src/**/*.tsx once
 // the sweep is done.
-const RIALTO_COMPONENTS_FILES = ["src/components/golden-hour/experience-picker.tsx"];
+const RIALTO_COMPONENTS_FILES = [
+  "src/components/golden-hour/experience-picker.tsx",
+  "src/components/booking-widget/DatePartySelector.tsx",
+];
 
 export default [
   ...reactConfig,
