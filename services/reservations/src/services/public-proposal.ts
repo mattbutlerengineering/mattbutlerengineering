@@ -32,6 +32,8 @@ export interface PublicProposalView {
   pricePerHeadCents: number | null;
   minimumSpendCents: number | null;
   depositCents: number;
+  /** What the venue keeps when the guest cancels. `freeHours` is null when it keeps nothing. */
+  cancellation: { freeHours: number | null; lateFeePercent: number };
   arrangement: { tableIds: string[] };
   floorPlan: { id: string; name: string; layoutJson: unknown } | null;
   tables: Array<{
@@ -96,6 +98,8 @@ export async function getProposalPublicView(
             currencyCode: true,
             ianaTimezone: true,
             settings: true,
+            freeCancellationHours: true,
+            lateCancellationFeePercent: true,
           },
         },
       },
@@ -155,6 +159,10 @@ export async function getProposalPublicView(
           row.status === "ACCEPTED"
             ? row.depositCents
             : depositIn(row.venue.currencyCode, row.depositCents),
+        cancellation: {
+          freeHours: row.venue.freeCancellationHours ?? null,
+          lateFeePercent: row.venue.lateCancellationFeePercent ?? 0,
+        },
         arrangement: { tableIds },
         floorPlan: plan ? { id: plan.id, name: plan.name, layoutJson: plan.layoutJson } : null,
         tables: tables.map((t) => ({

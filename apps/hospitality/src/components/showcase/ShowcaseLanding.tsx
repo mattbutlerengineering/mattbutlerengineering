@@ -70,7 +70,11 @@ export function ShowcaseLanding({ onSkyChange, preferredTheme }: ShowcaseLanding
 
   return (
     <div className={styles.night} data-testid="login-prompt" data-sky={theme} data-theme={theme}>
-      <PaperNightHero onSignIn={handleSignIn} signingIn={signingIn} />
+      <PaperNightHero
+        onSignIn={handleSignIn}
+        onOpenVenue={() => void signIn({ returnTo: "/onboarding" })}
+        signingIn={signingIn}
+      />
       <PrepScene />
       <DoorsScene />
       <RushScene />

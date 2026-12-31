@@ -4,7 +4,7 @@ import { useState, useCallback, useEffect, useId, useMemo, useRef } from "react"
 import { useForm } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 import { Button, Dialog, Input, Select, Stack, Text } from "@mattbutlerengineering/rialto";
-import { suggestTables, turnMinutesAtV2 } from "@mbe/availability";
+import { suggestTables } from "@mbe/availability";
 import { isValidGuestPhone, partyFitsTable } from "@mbe/types";
 import type {
   CreateReservationRequest,
@@ -27,6 +27,7 @@ import { isOtherPartySizeInvalid, parseOtherPartySize } from "../../utils/party-
 import { useStaffBookingCheck } from "../../hooks/useStaffBookingCheck.js";
 import { useOpenTimes } from "../../hooks/useOpenTimes.js";
 import { useStaffTonight } from "../../hooks/useStaffTonight.js";
+import { stayMinutesAt } from "../../utils/stay-minutes.js";
 import { closedTableIdsAt } from "../../utils/tonight-blocks.js";
 import { useOptionalVenue } from "../../contexts/venue-context-object.js";
 import { useApiClient } from "../../hooks/useApiClient.js";
@@ -71,9 +72,6 @@ interface GuestLink {
   guest: Guest;
   snapshot: PrefillSnapshot;
 }
-
-/** How long a party stays until the venue's own turn times have loaded. */
-const DEFAULT_DURATION_MINUTES = 90;
 
 const NO_BLOCKED: ReadonlySet<string> = new Set();
 
@@ -162,23 +160,18 @@ export function NewReservationDialog({
   // `date` is the service day, so an after-midnight time sits on the next calendar date.
   // It lasts as long as an online booking would: the turn times of its service (#14816).
   const { bookingWindow, stayMinutes } = useMemo(() => {
-    const unknown = { bookingWindow: null, stayMinutes: DEFAULT_DURATION_MINUTES };
+    const rules = { config: tonight.config, settings: venueSettings, timeZone };
+    const unknown = { bookingWindow: null, stayMinutes: stayMinutesAt(rules, openedAt, partySize) };
     if (!date || !startTime) return unknown;
     const start = serviceDayStartInstant(tonight.config, timeZone, date, startTime);
     if (Number.isNaN(start.getTime())) return unknown;
-    const stayMinutes = tonight.config
-      ? turnMinutesAtV2(
-          { timezone: timeZone, config: tonight.config, settings: venueSettings },
-          start,
-          partySize
-        )
-      : DEFAULT_DURATION_MINUTES;
+    const stayMinutes = stayMinutesAt(rules, start, partySize);
     const end = new Date(start.getTime() + stayMinutes * 60_000);
     return {
       bookingWindow: { start: start.toISOString(), end: end.toISOString() },
       stayMinutes,
     };
-  }, [date, startTime, timeZone, tonight.config, venueSettings, partySize]);
+  }, [date, startTime, timeZone, tonight.config, venueSettings, partySize, openedAt]);
 
   const handlePick = (guest: Guest) => {
     setValue("guestName", guest.name);

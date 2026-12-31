@@ -16,9 +16,7 @@ describe("conceptForPath", () => {
     ["/profile", "profile"],
     ["/settings", "settings"],
     ["/terminology", "terminology"],
-    ["/admin", "users"],
     ["/Settings/", "settings"],
-    ["/admin/users", "users"],
   ])("%s is the %s concept", (path, concept) => {
     expect(conceptForPath(path)).toBe(concept);
   });

@@ -48,7 +48,7 @@ describe("buildAvailabilityRail", () => {
     ]);
   });
 
-  it("lists each floor plan under Where guests sit", () => {
+  it("lists each floor plan under Floor plans", () => {
     const sit = rail().find((g) => g.id === "sit")!;
     expect(sit.nodes.map((n) => [n.label, n.to])).toEqual([
       [{ text: "Main floor" }, "/availability/floor-plans/fp-main"],

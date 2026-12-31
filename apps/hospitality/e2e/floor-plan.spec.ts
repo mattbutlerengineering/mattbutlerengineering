@@ -19,7 +19,7 @@ test.describe("CF-4: Floor plan editor", () => {
     await mockedPage.goto("floor-plans");
 
     await expect(
-      mockedPage.getByRole("heading", { name: "Floor Plan", exact: true })
+      mockedPage.getByRole("heading", { name: "Floor plans", exact: true })
     ).toBeVisible();
     await mockedPage.screenshot({ path: "e2e/screenshots/floor-plan-cards.png", fullPage: true });
   });

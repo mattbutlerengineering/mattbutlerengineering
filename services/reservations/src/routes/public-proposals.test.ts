@@ -50,6 +50,7 @@ const VIEW = {
   pricePerHeadCents: 9000,
   minimumSpendCents: null,
   depositCents: 50_000,
+  cancellation: { freeHours: 48, lateFeePercent: 50 },
   arrangement: { tableIds: ["t1"] },
   floorPlan: { id: "fp1", name: "Main", layoutJson: { width: 800, height: 600 } },
   tables: [{ id: "t1", name: "T1", capacity: 8, floorPlanId: "fp1", shapeMetadata: null }],

@@ -24,8 +24,8 @@ describe("hubRowTexts", () => {
     expect(hubRowTexts(rowsOf(venue()), TODAY, TEXT).map((r) => r.title)).toEqual([
       "Regular hours",
       "Seasonal hours",
-      "Special dates and holidays",
-      "Closures and pauses",
+      "Date exceptions and holidays",
+      "Blocks",
       "Booking rules",
     ]);
   });
@@ -34,7 +34,7 @@ describe("hubRowTexts", () => {
     const empty = { ...venue(), weeklyScheduleServices: [] };
     expect(lines(1, empty)).toEqual(["No regular hours yet"]);
     expect(lines(2, venue())).toEqual(["None"]);
-    expect(lines(3, venue())).toEqual(["No special dates."]);
+    expect(lines(3, venue())).toEqual(["No date exceptions."]);
     expect(lines(4, venue())).toEqual(["None"]);
     expect(lines(5, venue())).toEqual(["Not set up yet"]);
   });
@@ -85,7 +85,7 @@ describe("hubRowTexts", () => {
     });
   });
 
-  describe("row 3, special dates and holidays", () => {
+  describe("row 3, date exceptions and holidays", () => {
     it("lists the next two with what each is, then the holidays not planned", () => {
       const config = venue(
         [block("r-closed", { startsOn: "2026-11-26", endsOn: "2026-11-26" })],
@@ -98,10 +98,10 @@ describe("hubRowTexts", () => {
       ]);
     });
 
-    it("keeps the holiday count when no special date is set", () => {
+    it("keeps the holiday count when no date exception is set", () => {
       const holidays = [{ state: { kind: "undecided" } as const }];
       expect(lines(3, venue(), { holidays })).toEqual([
-        "No special dates.",
+        "No date exceptions.",
         "1 holiday not planned",
       ]);
     });

@@ -18,7 +18,7 @@ type Resolver = ResourceId | ((search: string) => ResourceId | null);
 const calendarResource = (search: string): ResourceId => {
   const { tab } = parseAvailabilityEntry(search);
   if (tab === "schedules") return "regularHours";
-  if (tab === "special") return "specialDate";
+  if (tab === "special") return "dateException";
   return "availability";
 };
 
@@ -38,11 +38,11 @@ const ROUTES: readonly (readonly [string, Resolver])[] = [
   ["/floor-plans", "floorPlan"],
   [viewPath({ view: "hub" }), "availability"],
   [viewPath({ view: "schedules" }), "regularHours"],
-  [viewPath({ view: "exceptions" }), "specialDate"],
+  [viewPath({ view: "exceptions" }), "dateException"],
   [viewPath({ view: "blocks" }), "closure"],
   [viewPath({ view: "hours" }), hoursResource],
   [viewPath({ view: "seasonal" }), "seasonalHours"],
-  [viewPath({ view: "specialDates" }), "specialDate"],
+  [viewPath({ view: "specialDates" }), "dateException"],
   [viewPath({ view: "closures" }), "closure"],
   [viewPath({ view: "bookingRules" }), "bookingRules"],
   [viewPath({ view: "floorPlans" }), "floorPlan"],
@@ -70,7 +70,6 @@ export const NEUTRAL_ROUTES: readonly string[] = [
   "/settings",
   "/terminology",
   "/help",
-  "/admin",
   "/setup",
   "/callback",
   "/onboarding",

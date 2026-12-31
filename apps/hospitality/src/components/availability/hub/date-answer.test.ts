@@ -140,7 +140,7 @@ describe("dateAnswer", () => {
     expect(answer?.services).toEqual([{ name: "Dinner", opensAt: 1020, closesAt: 1260 }]);
   });
 
-  it("names a special date over seasonal hours", () => {
+  it("names a date exception over seasonal hours", () => {
     const answer = dateAnswer(venue([], [SPECIAL_DEC_24]), TIMEZONE, DEC_24);
     expect(answer).toMatchObject({
       deciding: { kind: "special", ruleId: "r-special" },
@@ -151,7 +151,7 @@ describe("dateAnswer", () => {
     expect(answer?.services).toEqual([{ name: "Dinner", opensAt: 960, closesAt: 1200 }]);
   });
 
-  it("names a closure from a time over a special date", () => {
+  it("names a closure from a time over a date exception", () => {
     expect(dateAnswer(venue([CLOSED_FROM_SIX], [SPECIAL_DEC_24]), TIMEZONE, DEC_24)).toEqual({
       date: DEC_24,
       services: [{ name: "Dinner", opensAt: 960, closesAt: 1200 }],

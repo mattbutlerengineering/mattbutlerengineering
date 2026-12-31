@@ -11,7 +11,7 @@ vi.mock("./useApiClient.js", () => ({
 }));
 
 describe("useCreateClosure", () => {
-  it("refreshes the Special dates counts, which a close from Edit this date changes (#7975)", async () => {
+  it("refreshes the Date exceptions counts, which a close from Edit this date changes (#7975)", async () => {
     createClosureV2.mockResolvedValue({ ruleId: "r", version: 2, changeId: "c" });
     const queryClient = new QueryClient();
     const invalidate = vi.spyOn(queryClient, "invalidateQueries");

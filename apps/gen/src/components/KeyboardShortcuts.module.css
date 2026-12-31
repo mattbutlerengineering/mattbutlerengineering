@@ -8,7 +8,7 @@
   align-items: center;
   justify-content: center;
   padding: var(--rialto-space-lg);
-  z-index: 100;
+  z-index: var(--rialto-z-dropdown);
   animation: fadeIn 150ms var(--rialto-ease-smooth) both;
 }
 
@@ -62,8 +62,8 @@
   cursor: pointer;
   flex-shrink: 0;
   transition:
-    background 150ms var(--rialto-ease-precision),
-    color 150ms var(--rialto-ease-precision);
+    background var(--rialto-duration-standard) var(--rialto-ease-precision),
+    color var(--rialto-duration-standard) var(--rialto-ease-precision);
 }
 
 .closeButton:hover {
@@ -92,10 +92,10 @@
 .sectionTitle {
   font-family: var(--rialto-font-sans);
   font-size: var(--rialto-text-xs);
-  font-weight: 500;
+  font-weight: var(--rialto-weight-medium);
   color: var(--rialto-text-tertiary);
   text-transform: uppercase;
-  letter-spacing: 0.05em;
+  letter-spacing: var(--rialto-tracking-wide);
   margin: 0 0 var(--rialto-space-sm) 0;
 }
 
@@ -159,12 +159,12 @@
   color: var(--rialto-text-secondary);
   font-family: var(--rialto-font-sans);
   font-size: var(--rialto-text-sm);
-  font-weight: 500;
+  font-weight: var(--rialto-weight-medium);
   cursor: pointer;
   transition:
-    background-color 150ms var(--rialto-ease-precision),
-    color 150ms var(--rialto-ease-precision),
-    border-color 150ms var(--rialto-ease-precision);
+    background-color var(--rialto-duration-standard) var(--rialto-ease-precision),
+    color var(--rialto-duration-standard) var(--rialto-ease-precision),
+    border-color var(--rialto-duration-standard) var(--rialto-ease-precision);
 }
 
 .helpButton:hover {
@@ -201,7 +201,7 @@
 
 /* ── Responsive: mobile ──────────────── */
 
-@media (max-width: 480px) {
+@media (max-width: 639px) {
   .overlay {
     padding: var(--rialto-space-sm);
   }

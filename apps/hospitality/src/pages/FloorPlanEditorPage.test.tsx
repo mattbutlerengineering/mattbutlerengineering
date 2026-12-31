@@ -1511,12 +1511,12 @@ describe("FloorPlanEditorPage", () => {
       });
     });
 
-    it("shows Back to Floor Plan button in error state", async () => {
+    it("shows Back to floor plans button in error state", async () => {
       mockGetById.mockRejectedValue(new Error("Not found"));
       renderPage();
 
       await waitFor(() => {
-        expect(screen.getByText("Back to Floor Plan")).toBeDefined();
+        expect(screen.getByText("Back to floor plans")).toBeDefined();
       });
     });
 
@@ -1524,8 +1524,8 @@ describe("FloorPlanEditorPage", () => {
       mockGetById.mockRejectedValue(new Error("Not found"));
       renderPage();
 
-      await waitFor(() => screen.getByText("Back to Floor Plan"));
-      fireEvent.click(screen.getByText("Back to Floor Plan"));
+      await waitFor(() => screen.getByText("Back to floor plans"));
+      fireEvent.click(screen.getByText("Back to floor plans"));
 
       expect(mockNavigate).toHaveBeenCalledWith("/availability/floor-plans");
     });

@@ -74,6 +74,7 @@ import { PreServiceNudgesIndicator } from "./PreServiceNudges.js";
 import { RecordCrumbContext, type RecordCrumb } from "./availability/record-crumb.js";
 import { SubnavSlotContext, type SubnavSlot } from "./availability/rail/subnav-slot.js";
 import { VenueSwitcher } from "./VenueSwitcher.js";
+import { useViewport } from "../hooks/useViewport.js";
 import { PageIdentityScope } from "../resource-identity/PageIdentityScope.js";
 import { resourceForPath } from "../resource-identity/resource-for-path.js";
 import { conceptForPath } from "../resource-identity/concept-for-path.js";
@@ -102,7 +103,6 @@ export const ROUTE_LABEL_KEYS = {
   settings: "layout.routes.settings",
   terminology: "layout.routes.terminology",
   help: "layout.routes.help",
-  admin: "layout.routes.admin",
   dashboard: "layout.routes.dashboard",
   group: "layout.routes.group",
   activity: "layout.routes.activity",
@@ -146,10 +146,8 @@ function routeLabel(t: TFunction, segment: string, parent?: string): string {
   return parent === undefined ? t("layout.notFound") : t("layout.details");
 }
 
-/** The label of the whole page at `segments`: the Availability hub is its sidebar item, Overview. */
+/** The label of the whole page at `segments`. */
 function pageLabelFor(t: TFunction, segments: string[]): string {
-  if (segments.length === 1 && segments[0] === "availability")
-    return t("availabilityHub.rail.overview");
   if (isUnmatchedNonRouteSegment(segments, segments.length - 1)) return t("layout.notFound");
   return routeLabel(t, segments.at(-1) ?? "", segments.at(-2));
 }
@@ -486,8 +484,8 @@ function DashboardLayoutInner() {
   );
 
   const sections = useMemo(
-    () => buildNavSections(readiness, isAdmin, t, navOptions),
-    [readiness, isAdmin, t, navOptions]
+    () => buildNavSections(readiness, t, navOptions),
+    [readiness, t, navOptions]
   );
 
   const onChatPage = path === "/chat";
@@ -528,6 +526,8 @@ function DashboardLayoutInner() {
   const pageResource = resourceForPath(location.pathname, location.search);
 
   // Build breadcrumb items from current route
+  // A phone's bar has room for the parent and the page, not the whole trail (#15506).
+  const isPhone = useViewport() === "phone";
   const breadcrumbs = useMemo((): BreadcrumbItem[] => {
     const pathname = location.pathname;
     // Strip the basename "/hospitality" if present
@@ -572,13 +572,6 @@ function DashboardLayoutInner() {
             : accumulated;
         items.push({ label, onClick: () => navigate(target) });
       }
-    }
-
-    // The hub is the section and, as its own page, Overview: one crumb per route level.
-    if (segments.length === 1 && segments[0] === "availability") {
-      const last = items.pop()!;
-      items.push({ label: last.label, onClick: () => navigate(availabilityPath({ view: "hub" })) });
-      items.push({ label: t("availabilityHub.rail.overview") });
     }
 
     return items;
@@ -700,7 +693,7 @@ function DashboardLayoutInner() {
                 </Banner>
               )}
               <div className={styles.breadcrumbBar}>
-                <Breadcrumb items={breadcrumbs} />
+                <Breadcrumb items={isPhone ? breadcrumbs.slice(-2) : breadcrumbs} />
                 <SystemHealthBadge />
                 <OnlinePausedPill />
                 {/* Opens the panel beside the page; the side nav's Chat goes to the full page (#15209). */}

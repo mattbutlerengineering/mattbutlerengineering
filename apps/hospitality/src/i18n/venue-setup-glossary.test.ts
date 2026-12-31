@@ -96,20 +96,14 @@ const RETIRED_ANYWHERE: Readonly<Record<LocaleId, readonly RegExp[]>> = {
 
 /** Retired as a whole destination name or label (a value that is exactly the term). */
 const RETIRED_WHOLE: Readonly<Record<LocaleId, readonly string[]>> = {
-  "en-US": ["Setup", "Venue Setup", "Floor Plans", "Create Floor Plan", "Set Operating Hours"],
+  "en-US": ["Setup", "Venue Setup", "Create Floor Plan", "Set Operating Hours"],
   "es-MX": [
     "Configuración inicial",
     "Configuración del local",
-    "Planos de sala",
     "Crear plano",
     "Crear plano de sala",
   ],
-  "fr-CA": [
-    "Configuration",
-    "Configuration de l'établissement",
-    "Plans de salle",
-    "Créer un plan de salle",
-  ],
+  "fr-CA": ["Configuration", "Configuration de l'établissement", "Créer un plan de salle"],
 };
 
 /** Section headings are headings, not destination names (ux.md S-Nav). */

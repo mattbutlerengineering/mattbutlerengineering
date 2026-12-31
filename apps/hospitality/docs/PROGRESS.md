@@ -26,7 +26,6 @@ Every CSS file uses `var(--rialto-*)` tokens. No hardcoded hex colors remain (ex
 | VenueOnboardingPage   | —          | partial                                 | —        | ✅                  | —             |
 | ProfilePage           | ✅         | ✅ full                                 | ✅       | ✅                  | —             |
 | SettingsPage          | ✅         | ✅ full                                 | ✅       | ✅                  | —             |
-| AdminPage             | ✅         | ✅ full                                 | ✅       | ✅                  | ✅            |
 
 ### Infrastructure Built
 

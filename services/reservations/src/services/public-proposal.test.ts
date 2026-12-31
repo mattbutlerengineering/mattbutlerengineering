@@ -73,6 +73,7 @@ describe("getProposalPublicView", () => {
     if (result.kind !== "ok") return;
     expect(Object.keys(result.view).sort()).toEqual([
       "arrangement",
+      "cancellation",
       "date",
       "depositCents",
       "endTime",
@@ -95,6 +96,18 @@ describe("getProposalPublicView", () => {
     });
     expect(result.view.status).toBe("SENT");
     expect(JSON.stringify(result.view)).not.toMatch(/jane|internal|tokenHash/i);
+  });
+
+  it("states the venue's cancellation terms, which decide what a cancelled event gets back (#15402)", async () => {
+    const venue = { name: "The Oak Table", slug: "the-oak-table", currencyCode: "USD" };
+    tx.eventProposal.findFirst.mockResolvedValue(
+      proposal({ venue: { ...venue, freeCancellationHours: 48, lateCancellationFeePercent: 50 } })
+    );
+    const result = await getProposalPublicView(TOKEN, NOW);
+    expect(result).toMatchObject({
+      kind: "ok",
+      view: { cancellation: { freeHours: 48, lateFeePercent: 50 } },
+    });
   });
 
   it("asks for no deposit in a currency we do not charge (#15104)", async () => {

@@ -185,4 +185,11 @@ describe("TableStatusMenu", () => {
       expect(triggerRule).toMatch(/min-inline-size:\s*44px/);
     });
   });
+
+  it("forwards side='top' to the dropdown menu so the last row opens upward (#15503)", async () => {
+    const user = userEvent.setup();
+    renderMenu({ side: "top" });
+    await user.click(screen.getByRole("button", { name: TRIGGER_NAME }));
+    expect(screen.getByRole("menu")).toHaveAttribute("data-side", "top");
+  });
 });

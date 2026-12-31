@@ -35,10 +35,8 @@ describe("nav items carry the resource their route names", () => {
     ["setup", SETUP],
   ] as const;
   it.each(cases)("%s sections", (_name, readiness) => {
-    const items = [true, false].flatMap((admin) =>
-      buildNavSections(readiness, admin).flatMap((s) => s.items)
-    );
-    expect(items.length).toBeGreaterThan(5);
+    const items = buildNavSections(readiness).flatMap((s) => s.items);
+    expect(items.length).toBeGreaterThan(4);
     for (const item of items) {
       expect(item.action.type).toBe("route");
       if (item.action.type !== "route") continue;
@@ -48,7 +46,7 @@ describe("nav items carry the resource their route names", () => {
 
   it("names the five resource items and leaves utility items bare", () => {
     const byId = new Map(
-      buildNavSections(OPERATIONAL, true)
+      buildNavSections(OPERATIONAL)
         .flatMap((s) => s.items)
         .map((i) => [i.id, i.resource] as const)
     );
@@ -57,7 +55,7 @@ describe("nav items carry the resource their route names", () => {
     expect(byId.get("guests")).toBe("guest");
     expect(byId.get("availability")).toBe("availability");
     expect(byId.get("booking-widget")).toBe("bookingWidget");
-    for (const id of ["profile", "settings", "terminology", "admin", "home", "menus"]) {
+    for (const id of ["profile", "settings", "terminology", "home", "menus"]) {
       expect(byId.get(id), id).toBeUndefined();
     }
   });
@@ -79,7 +77,7 @@ describe("rail nodes carry the resource their address names", () => {
     }
     expect(nodes.find((n) => n.id === "floorPlan:fp-1")?.resource).toBe("floorPlan");
     expect(nodes.find((n) => n.id === "schedules")?.resource).toBe("regularHours");
-    expect(nodes.find((n) => n.id === "exceptions")?.resource).toBe("specialDate");
+    expect(nodes.find((n) => n.id === "exceptions")?.resource).toBe("dateException");
     expect(nodes.find((n) => n.id === "blocks")?.resource).toBe("closure");
   });
 });

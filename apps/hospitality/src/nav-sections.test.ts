@@ -39,7 +39,7 @@ describe("buildNavSections", () => {
       localeRuntime.i18n.addResourceBundle("es-MX", "translation", esMX, true, true);
       await localeRuntime.i18n.changeLanguage("es-MX");
 
-      const sections = buildNavSections(OPERATIONAL_READINESS, false);
+      const sections = buildNavSections(OPERATIONAL_READINESS);
       const account = sections.find((s) => s.items.some((i) => i.id === "settings"));
 
       expect(account?.label).toBe(esMX.nav.sections.account);
@@ -49,7 +49,7 @@ describe("buildNavSections", () => {
 
   describe("setup readiness", () => {
     it("returns a 'Get Started' section holding one Availability item with the progress count", () => {
-      const sections = buildNavSections(SETUP_READINESS, false);
+      const sections = buildNavSections(SETUP_READINESS);
       const getStarted = sections.find((s) => s.label === "Get Started");
 
       expect(getStarted).toBeDefined();
@@ -65,20 +65,20 @@ describe("buildNavSections", () => {
     });
 
     it("links the chat page while the venue is still in setup (#15209)", () => {
-      const chat = buildNavSections(SETUP_READINESS, false)
+      const chat = buildNavSections(SETUP_READINESS)
         .flatMap((s) => s.items)
         .find((i) => i.id === "chat");
       expect(chat?.action).toEqual({ type: "route", path: "/chat" });
     });
 
     it("counts completed steps, and never locks an item", () => {
-      const none = buildNavSections(NO_VENUE_READINESS, false).flatMap((s) => s.items);
+      const none = buildNavSections(NO_VENUE_READINESS).flatMap((s) => s.items);
       expect(none.find((i) => i.id === "availability")?.badge).toBe("0 of 3");
 
-      const two = buildNavSections(
-        { ...SETUP_READINESS, completedSteps: ["onboarding", "operating-hours"] },
-        false
-      ).flatMap((s) => s.items);
+      const two = buildNavSections({
+        ...SETUP_READINESS,
+        completedSteps: ["onboarding", "operating-hours"],
+      }).flatMap((s) => s.items);
       expect(two.find((i) => i.id === "availability")?.badge).toBe("2 of 3");
 
       for (const item of [...none, ...two]) {
@@ -88,7 +88,7 @@ describe("buildNavSections", () => {
     });
 
     it("drops the three step items and Floor Plans", () => {
-      const ids = buildNavSections(SETUP_READINESS, false).flatMap((s) => s.items.map((i) => i.id));
+      const ids = buildNavSections(SETUP_READINESS).flatMap((s) => s.items.map((i) => i.id));
       expect(ids).not.toContain("setup-onboarding");
       expect(ids).not.toContain("setup-operating-hours");
       expect(ids).not.toContain("setup-floor-plan");
@@ -96,7 +96,7 @@ describe("buildNavSections", () => {
     });
 
     it("includes Account section", () => {
-      const sections = buildNavSections(SETUP_READINESS, false);
+      const sections = buildNavSections(SETUP_READINESS);
       const account = sections.find((s) => s.label === "Account");
       expect(account).toBeDefined();
     });
@@ -105,7 +105,7 @@ describe("buildNavSections", () => {
   describe("Help link (#15351)", () => {
     it("links the unified Help page from Account in both readiness states", () => {
       for (const readiness of [SETUP_READINESS, OPERATIONAL_READINESS]) {
-        const account = buildNavSections(readiness, false).find((s) =>
+        const account = buildNavSections(readiness).find((s) =>
           s.items.some((i) => i.id === "settings")
         );
         const item = account?.items.find((i) => i.id === "help");
@@ -117,7 +117,7 @@ describe("buildNavSections", () => {
 
   describe("same destination, same label in both readiness states", () => {
     it("shows one 'Availability' item at the hub before and after launch, and no map", () => {
-      const items = (r: VenueReadiness) => buildNavSections(r, false).flatMap((s) => s.items);
+      const items = (r: VenueReadiness) => buildNavSections(r).flatMap((s) => s.items);
       const find = (r: VenueReadiness) =>
         items(r).filter((i) => i.action.type === "route" && i.action.path === "/availability");
       const before = find(SETUP_READINESS);
@@ -133,7 +133,7 @@ describe("buildNavSections", () => {
 
   describe("operational readiness", () => {
     it("groups the operational nav: Dashboard and Chat, Tonight, Guests & insights, Manage", () => {
-      const sections = buildNavSections(OPERATIONAL_READINESS, false);
+      const sections = buildNavSections(OPERATIONAL_READINESS);
       expect(sections.map((s) => [s.label, s.items.map((i) => i.id)])).toEqual([
         [undefined, ["home", "chat"]],
         ["Tonight", ["briefing", "timeline", "reservations", "waitlist", "host"]],
@@ -144,35 +144,33 @@ describe("buildNavSections", () => {
     });
 
     it("gives every labelled group a stable, locale-independent id", () => {
-      const ids = buildNavSections(OPERATIONAL_READINESS, true)
+      const ids = buildNavSections(OPERATIONAL_READINESS)
         .filter((s) => s.label)
         .map((s) => s.id);
-      expect(ids).toEqual(["Tonight", "Guests & insights", "Manage", "Account", "Admin"]);
+      expect(ids).toEqual(["Tonight", "Guests & insights", "Manage", "Account"]);
     });
 
     it("includes a Manage section", () => {
-      const sections = buildNavSections(OPERATIONAL_READINESS, false);
+      const sections = buildNavSections(OPERATIONAL_READINESS);
       const manage = sections.find((s) => s.label === "Manage");
       expect(manage).toBeDefined();
       expect(manage!.items.length).toBeGreaterThan(0);
     });
 
     it("lists one Availability item in Manage, with no map and no Floor Plans item", () => {
-      const manage = buildNavSections(OPERATIONAL_READINESS, false).find(
-        (s) => s.label === "Manage"
-      )!;
+      const manage = buildNavSections(OPERATIONAL_READINESS).find((s) => s.label === "Manage")!;
       expect(manage.items.map((i) => i.id)).toEqual(["availability", "menus", "booking-widget"]);
       expect(manage.items.map((i) => i.label)).toEqual(["Availability", "Menus", "Booking Widget"]);
     });
 
     it("includes an Account section", () => {
-      const sections = buildNavSections(OPERATIONAL_READINESS, false);
+      const sections = buildNavSections(OPERATIONAL_READINESS);
       const account = sections.find((s) => s.label === "Account");
       expect(account).toBeDefined();
     });
 
     it("does not include a 'Get Started' section", () => {
-      const sections = buildNavSections(OPERATIONAL_READINESS, false);
+      const sections = buildNavSections(OPERATIONAL_READINESS);
       const getStarted = sections.find((s) => s.label === "Get Started");
       expect(getStarted).toBeUndefined();
     });
@@ -180,24 +178,24 @@ describe("buildNavSections", () => {
 
   describe("no-venue readiness", () => {
     it("returns a 'Get Started' section", () => {
-      const sections = buildNavSections(NO_VENUE_READINESS, false);
+      const sections = buildNavSections(NO_VENUE_READINESS);
       const getStarted = sections.find((s) => s.label === "Get Started");
       expect(getStarted).toBeDefined();
     });
 
     it("does not include a Manage section", () => {
-      const sections = buildNavSections(NO_VENUE_READINESS, false);
+      const sections = buildNavSections(NO_VENUE_READINESS);
       const manage = sections.find((s) => s.label === "Manage");
       expect(manage).toBeUndefined();
     });
   });
 
   describe("utility groups sit at the end", () => {
-    it("marks Account and Admin placement 'end' in every readiness state, and nothing else", () => {
+    it("marks Account placement 'end' in every readiness state, and nothing else", () => {
       for (const readiness of [NO_VENUE_READINESS, SETUP_READINESS, OPERATIONAL_READINESS]) {
-        const sections = buildNavSections(readiness, true);
+        const sections = buildNavSections(readiness);
         const ended = sections.filter((s) => s.placement === "end").map((s) => s.label);
-        expect(ended).toEqual(["Account", "Admin"]);
+        expect(ended).toEqual(["Account"]);
       }
     });
 
@@ -205,7 +203,7 @@ describe("buildNavSections", () => {
       localeRuntime.i18n.addResourceBundle("es-MX", "translation", esMX, true, true);
       await localeRuntime.i18n.changeLanguage("es-MX");
       try {
-        const labels = buildNavSections(OPERATIONAL_READINESS, false).map((s) => s.label);
+        const labels = buildNavSections(OPERATIONAL_READINESS).map((s) => s.label);
         expect(labels).toContain(esMX.nav.sections.tonight);
         expect(labels).toContain(esMX.nav.sections.guestsInsights);
         expect(esMX.nav.sections.tonight).not.toBe("Tonight");
@@ -215,27 +213,9 @@ describe("buildNavSections", () => {
     });
   });
 
-  describe("admin gating (#3069)", () => {
-    it("includes the Admin section only for admins in operational mode", () => {
-      const asAdmin = buildNavSections(OPERATIONAL_READINESS, true);
-      expect(asAdmin.find((s) => s.label === "Admin")).toBeDefined();
-
-      const asNonAdmin = buildNavSections(OPERATIONAL_READINESS, false);
-      expect(asNonAdmin.find((s) => s.label === "Admin")).toBeUndefined();
-    });
-
-    it("includes the Admin section only for admins in setup mode", () => {
-      const asAdmin = buildNavSections(SETUP_READINESS, true);
-      expect(asAdmin.find((s) => s.label === "Admin")).toBeDefined();
-
-      const asNonAdmin = buildNavSections(SETUP_READINESS, false);
-      expect(asNonAdmin.find((s) => s.label === "Admin")).toBeUndefined();
-    });
-  });
-
   describe("Events entry (#11811)", () => {
-    const eventsItem = (options?: Parameters<typeof buildNavSections>[3]) =>
-      buildNavSections(OPERATIONAL_READINESS, false, undefined, options)
+    const eventsItem = (options?: Parameters<typeof buildNavSections>[2]) =>
+      buildNavSections(OPERATIONAL_READINESS, undefined, options)
         .flatMap((s) => s.items)
         .find((i) => i.id === "events");
 
@@ -258,7 +238,7 @@ describe("buildNavSections", () => {
 });
 
 describe("sectionLabelForSegment", () => {
-  const operational = buildNavSections(OPERATIONAL_READINESS, true);
+  const operational = buildNavSections(OPERATIONAL_READINESS);
 
   it.each([
     ["timeline", "Tonight"],
@@ -267,7 +247,6 @@ describe("sectionLabelForSegment", () => {
     ["activity", "Guests & insights"],
     ["availability", "Manage"],
     ["settings", "Account"],
-    ["admin", "Admin"],
   ])("names the section that owns /%s", (segment, label) => {
     expect(sectionLabelForSegment(operational, segment)).toBe(label);
   });
@@ -279,7 +258,7 @@ describe("sectionLabelForSegment", () => {
   });
 
   it("puts Availability under Get Started while the venue is still in setup", () => {
-    expect(sectionLabelForSegment(buildNavSections(SETUP_READINESS, false), "availability")).toBe(
+    expect(sectionLabelForSegment(buildNavSections(SETUP_READINESS), "availability")).toBe(
       "Get Started"
     );
   });

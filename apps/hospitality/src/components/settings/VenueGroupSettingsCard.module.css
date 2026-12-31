@@ -29,7 +29,7 @@
 }
 
 .toggleHint {
-  margin-left: var(--rialto-space-lg);
+  margin-inline-start: var(--rialto-space-lg);
 }
 
 .venueList {

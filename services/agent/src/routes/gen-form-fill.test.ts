@@ -473,7 +473,7 @@ describe("proposeFormPatch for the booking rules form", () => {
     expect(
       proposeFormPatch({
         form: "bookingRules",
-        data: { daysAhead: "30", noticeHours: "", largestParty: "12", pacingCovers: "20" },
+        data: { daysAhead: "30", noticeHours: "", largestParty: "12", bookingLength: "60" },
       }).ok
     ).toBe(true);
   });
@@ -485,6 +485,7 @@ describe("proposeFormPatch for the booking rules form", () => {
     ["largestParty", "0"],
     ["pacingCovers", "abc"],
     ["pacingMinutes", "4"],
+    ["bookingLength", "14"],
   ])("refuses %s = %s", (field, value) => {
     expect(proposeFormPatch({ form: "bookingRules", data: { [field]: value } }).ok).toBe(false);
   });

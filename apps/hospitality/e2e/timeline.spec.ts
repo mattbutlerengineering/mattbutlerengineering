@@ -148,7 +148,7 @@ test.describe("Timeline load axis: skeleton, fetch failure, and no tables are th
       directEntryPage.getByRole("heading", { name: "No tables yet.", exact: true })
     ).toBeVisible();
     await expect(
-      directEntryPage.getByRole("link", { name: "Floor Plan", exact: true })
+      directEntryPage.getByRole("link", { name: "Floor plans", exact: true })
     ).toBeVisible();
     await expect(
       directEntryPage

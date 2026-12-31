@@ -44,7 +44,7 @@ describe("the guide's worked examples run through @mbe/availability", () => {
       );
     });
 
-    it("lets the special date's Special hours replace the seasonal hours", () => {
+    it("lets the date exception's Special hours replace the seasonal hours", () => {
       expect(outcome("seasonalAndSpecial", "specialDate").offered).toEqual(
         bookable([PM(4), PM(5)])
       );
@@ -52,7 +52,7 @@ describe("the guide's worked examples run through @mbe/availability", () => {
   });
 
   describe("closureBeatsSpecial", () => {
-    it("offers nothing on the special date, online or by phone", () => {
+    it("offers nothing on the date exception, online or by phone", () => {
       expect(outcome("closureBeatsSpecial", "online").offered).toEqual([]);
       expect(outcome("closureBeatsSpecial", "phone").offered).toEqual([]);
     });

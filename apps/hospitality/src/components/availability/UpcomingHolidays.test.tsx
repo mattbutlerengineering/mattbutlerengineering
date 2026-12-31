@@ -676,7 +676,7 @@ describe("UpcomingHolidays", () => {
       decided();
       const toggle = within(panel()).getByRole("button", { name: "Decided (4)" });
       expect(toggle).toHaveAttribute("aria-expanded", "false");
-      expect(within(panel()).queryByText("Has special dates")).toBeNull();
+      expect(within(panel()).queryByText("Has date exceptions")).toBeNull();
 
       fireEvent.click(toggle);
       const lines = within(panel())
@@ -686,7 +686,7 @@ describe("UpcomingHolidays", () => {
         "ThanksgivingThu, Nov 26ClosedChange",
         "Christmas EveThu, Dec 24Open as usualChange",
         "New Year’s EveThu, Dec 31Special hoursChange",
-        "New Year’s DayFri, Jan 1Has special datesChange",
+        "New Year’s DayFri, Jan 1Has date exceptionsChange",
       ]);
       // They are no longer in the list of holidays to decide.
       expect(screen.queryByRole("group", { name: THANKSGIVING })).toBeNull();

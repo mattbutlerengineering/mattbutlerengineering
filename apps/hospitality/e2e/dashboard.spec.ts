@@ -43,7 +43,7 @@ test.describe("CF-2: Dashboard morning load", () => {
     await mockedPage.goto("dashboard");
 
     await expect(mockedPage.getByRole("button", { name: "Walk-in", exact: true })).toBeVisible();
-    await expect(mockedPage.getByRole("button", { name: /View Floor Plan/i })).toBeVisible();
+    await expect(mockedPage.getByRole("button", { name: /View floor plans/i })).toBeVisible();
     await expect(mockedPage.getByRole("button", { name: /Guest Lookup/i })).toBeVisible();
   });
 

@@ -72,7 +72,7 @@ describe("AvailabilityRail", () => {
   it("heads each group, and leaves out a group with nothing in it", () => {
     renderRail();
     expect(screen.getByText("When you're open")).toBeInTheDocument();
-    expect(screen.getByText("Where guests sit")).toBeInTheDocument();
+    expect(screen.getByText("Floor plans")).toBeInTheDocument();
     expect(screen.queryByText("Views")).not.toBeInTheDocument();
   });
 

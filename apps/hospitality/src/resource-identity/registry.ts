@@ -18,7 +18,7 @@ const FAMILIES: readonly (readonly [Family, string, string, string])[] = [
   ["place", "venueGroup", "venue", "floorPlan"],
   ["seating", "section", "table", "partySize"],
   ["hours", "regularHours", "seasonalHours", "specialHours"],
-  ["rules", "specialDate", "closure", "bookingRules"],
+  ["rules", "dateException", "closure", "bookingRules"],
   ["guest", "guest", "reservation", "walkIn"],
   ["queue", "waitlist", "deposit", "noShow"],
   ["offering", "service", "availability", "bookingWidget"],
@@ -35,7 +35,7 @@ export const RESOURCE_IDS = [
   "regularHours",
   "seasonalHours",
   "specialHours",
-  "specialDate",
+  "dateException",
   "closure",
   "bookingRules",
   "guest",
@@ -87,7 +87,6 @@ export const CONCEPT_IDS = [
   "profile",
   "settings",
   "terminology",
-  "users",
   "activity",
 ] as const;
 

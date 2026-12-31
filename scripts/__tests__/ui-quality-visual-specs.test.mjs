@@ -247,11 +247,6 @@ describe("hospitality visual spec — every row lands where it asked, on a popul
     expect(now.getUTCHours()).toBeLessThan(firstStart + 1);
   });
 
-  it("captures `admin` with an admin session instead of letting it redirect", () => {
-    expect(spec).toMatch(/permissions:\s*\["admin"\]/);
-    expect(spec).toMatch(/route === "admin"/);
-  });
-
   it("captures `availability/special-dates` with a closure and a special-hours date, for that route only", () => {
     // The shared config has no date rules, which baselines the page's empty state (#10260).
     const fixture = spec.slice(

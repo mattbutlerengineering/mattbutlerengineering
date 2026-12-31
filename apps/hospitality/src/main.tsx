@@ -18,7 +18,6 @@ import { AuthConfigError } from "./components/AuthConfigError";
 import { GuestSurface } from "./components/GuestSurface";
 import { LoadingPage } from "./pages/LoadingPage";
 import { RouteErrorPage } from "./components/error-page/RouteErrorPage.js";
-import { RequireAdmin } from "./components/RequireAdmin";
 import { validateAuthConfig } from "./constants/auth";
 import { currentHostConfig, legacyPathRedirect } from "./lib/host-brand.js";
 import { I18nextProvider } from "react-i18next";
@@ -114,7 +113,6 @@ const AvailabilityExplainPage = lazyPage(
 );
 const HelpPage = lazyPage(() => import("./pages/HelpPage.js"), "HelpPage");
 const SettingsPage = lazyPage(() => import("./pages/SettingsPage.js"), "SettingsPage");
-const AdminPage = lazyPage(() => import("./pages/AdminPage.js"), "AdminPage");
 const VenueOnboardingPage = lazyPage(
   () => import("./pages/VenueOnboardingPage.js"),
   "VenueOnboardingPage"
@@ -687,16 +685,6 @@ const createRouter = createBrowserRouter(
                 <Suspense fallback={<LoadingPage />}>
                   <SettingsPage />
                 </Suspense>
-              ),
-            },
-            {
-              path: "admin",
-              element: (
-                <RequireAdmin>
-                  <Suspense fallback={<LoadingPage />}>
-                    <AdminPage />
-                  </Suspense>
-                </RequireAdmin>
               ),
             },
             {

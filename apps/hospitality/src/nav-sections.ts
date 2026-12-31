@@ -74,26 +74,9 @@ function buildAccount(t: TFunction): NavSection {
   };
 }
 
-/* ── Admin ──────────────────────────────────── */
-
-function buildAdmin(t: TFunction): NavSection {
-  return {
-    id: "Admin",
-    label: t("nav.sections.admin"),
-    placement: "end",
-    items: [
-      { id: "admin", label: t("nav.items.users"), action: { type: "route", path: "/admin" } },
-    ],
-  };
-}
-
 /* ── Setup nav sections ─────────────────────── */
 
-function buildSetupSections(
-  readiness: VenueReadiness,
-  isAdmin: boolean,
-  t: TFunction
-): readonly NavSection[] {
+function buildSetupSections(readiness: VenueReadiness, t: TFunction): readonly NavSection[] {
   const setupSection: NavSection = {
     id: "Get Started",
     label: t("nav.sections.getStarted"),
@@ -112,7 +95,7 @@ function buildSetupSections(
 
   const account = buildAccount(t);
   const chat: NavSection = { items: [chatItem(t)] };
-  return isAdmin ? [setupSection, chat, account, buildAdmin(t)] : [setupSection, chat, account];
+  return [setupSection, chat, account];
 }
 
 /** The chat page. It helps with every section, so it sits with Home rather than in one of them. */
@@ -138,7 +121,6 @@ function eventsItem(newCount: number, t: TFunction): NavItem {
 }
 
 function buildOperationalSections(
-  isAdmin: boolean,
   t: TFunction,
   options: NavSectionsOptions
 ): readonly NavSection[] {
@@ -186,9 +168,7 @@ function buildOperationalSections(
   };
 
   const account = buildAccount(t);
-  return isAdmin
-    ? [HOME, TONIGHT, INSIGHTS, MANAGE, account, buildAdmin(t)]
-    : [HOME, TONIGHT, INSIGHTS, MANAGE, account];
+  return [HOME, TONIGHT, INSIGHTS, MANAGE, account];
 }
 
 /* ── Public API ─────────────────────────────── */
@@ -206,14 +186,13 @@ function withResources(sections: readonly NavSection[]): readonly NavSection[] {
 
 export function buildNavSections(
   readiness: VenueReadiness,
-  isAdmin: boolean,
   t: TFunction = defaultT,
   options: NavSectionsOptions = {}
 ): readonly NavSection[] {
   return withResources(
     readiness.status !== "operational"
-      ? buildSetupSections(readiness, isAdmin, t)
-      : buildOperationalSections(isAdmin, t, options)
+      ? buildSetupSections(readiness, t)
+      : buildOperationalSections(t, options)
   );
 }
 

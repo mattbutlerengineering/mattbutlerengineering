@@ -16,8 +16,7 @@
  * fixed clock never shows), so `/` and `timeline` baseline a populated grid.
  *
  * Every row asserts it landed on the route it asked for before the shot — a
- * guard redirect would otherwise baseline the page it redirected to. `admin`
- * is captured with the `admin` permission on the stored session (review M5).
+ * guard redirect would otherwise baseline the page it redirected to.
  *
  * A baseline of an error state records the error as correct, so three things
  * are pinned here rather than trusted (Verify's e2e-selector-drift-reviewer
@@ -594,17 +593,6 @@ for (const { route } of pages) {
             ? r.fulfill({ status: 200, json: { data: specialDates } })
             : r.fallback()
         );
-      }
-      if (route === "admin") {
-        // RequireAdmin reads the `admin` permission off the OIDC profile.
-        await page.addInitScript(() => {
-          for (const key of Object.keys(localStorage)) {
-            if (!key.startsWith("oidc.user:")) continue;
-            const user = JSON.parse(localStorage.getItem(key) ?? "{}") as Record<string, unknown>;
-            const profile = { ...(user.profile as object), permissions: ["admin"] };
-            localStorage.setItem(key, JSON.stringify({ ...user, profile }));
-          }
-        });
       }
       await page.setViewportSize({ width, height });
       await page.emulateMedia({ reducedMotion: "reduce" });

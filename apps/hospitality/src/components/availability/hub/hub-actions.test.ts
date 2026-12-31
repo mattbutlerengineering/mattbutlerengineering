@@ -18,7 +18,7 @@ describe("hubActions", () => {
     });
   });
 
-  it("gives a Host only View, on special dates and on closures", () => {
+  it("gives a Host only View, on date exceptions and on closures", () => {
     expect(kinds(hubActions(rowsOf(venue()), false))).toEqual([null, null, "view", "view", null]);
   });
 

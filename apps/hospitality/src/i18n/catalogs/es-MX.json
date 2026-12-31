@@ -115,7 +115,7 @@
         "description": "Dime el nombre del horario, las fechas y las horas del servicio."
       },
       "specialDates": {
-        "title": "¿Configuras fechas especiales?",
+        "title": "¿Configuras excepciones de fecha?",
         "description": "Dime qué fechas cerrar y cualquier mensaje para compartir con los invitados."
       },
       "closeVenue": {
@@ -155,6 +155,7 @@
       "daysAhead": "Días de anticipación",
       "noticeHours": "Aviso mínimo",
       "largestParty": "Grupo más grande en línea",
+      "bookingLength": "Duración de la reservación",
       "pacingCovers": "Límite de ritmo",
       "pacingMinutes": "Ventana de ritmo",
       "service": "Servicio",
@@ -397,13 +398,10 @@
       "intro": "Ya llenamos nuestros valores recomendados. Consérvalos o cámbialos.",
       "durationLabel": "Duración predeterminada de la reserva (minutos)",
       "defaultPlaceholder": "Predeterminado: {{value}}",
-      "durationHint": "Si lo dejas en blanco, se usan {{value}} minutos",
+      "durationHint": "Para un grupo de 3 o 4. Los grupos más pequeños tienen menos tiempo y los más grandes, más. Si lo dejas en blanco, se usan {{value}} minutos",
       "maxPartyHint": "Si lo dejas en blanco, se usan {{value}} invitados",
       "advanceHint": "Si lo dejas en blanco, los invitados pueden reservar cualquier fecha futura",
       "advanceNoLimit": "Sin límite",
-      "errors": {
-        "durationInvalid": "La duración debe ser un número positivo"
-      },
       "reset": "Restablecer los recomendados"
     },
     "floorPlan": {
@@ -621,7 +619,6 @@
     "backToMain": "Menú principal",
     "sections": {
       "account": "Cuenta",
-      "admin": "Administración",
       "getStarted": "Primeros pasos",
       "manage": "Gestionar",
       "tonight": "Esta noche",
@@ -630,7 +627,6 @@
     "items": {
       "settings": "Configuración",
       "help": "Ayuda",
-      "users": "Usuarios",
       "tonightsService": "Servicio de esta noche",
       "night": "La noche en números",
       "timeline": "Cronología",
@@ -670,7 +666,6 @@
       "settings": "Configuración",
       "terminology": "Terminología",
       "help": "Ayuda",
-      "admin": "Administración",
       "dashboard": "Panel",
       "group": "Todos los locales",
       "hours": "Disponibilidad",
@@ -744,7 +739,7 @@
       "applied_other": "{{count}} cambios aplicados"
     },
     "list": {
-      "title": "Plano de sala",
+      "title": "Planos de sala",
       "description": "Diseña y administra la distribución de tu local",
       "newButton": "Nuevo plano",
       "createButton": "Agregar plano de sala",
@@ -773,7 +768,7 @@
       "loading": "Cargando",
       "notFound": "No se encontró el plano de sala",
       "notLoaded": "El plano de sala no está cargado",
-      "backToList": "Volver al plano de sala",
+      "backToList": "Volver a los planos de sala",
       "active": "Activo",
       "setActive": "Establecer como activo",
       "addTable": "+ Agregar mesa",
@@ -1059,7 +1054,7 @@
     "winBackUnconfirmedDetail": "Puede que haya llegado al huésped, o no. Si llegó, volver a enviarla queda bloqueado por una semana.",
     "actions": {
       "walkIn": "Sin reservación",
-      "floorPlan": "Ver plano de sala",
+      "floorPlan": "Ver planos de sala",
       "guestLookup": "Buscar invitado",
       "bookingWidget": "Widget de reservaciones",
       "activityLog": "Ver registro de actividad"
@@ -1199,7 +1194,7 @@
       "retry": "Reintentar",
       "noTablesHeading": "Aún no hay mesas.",
       "noTablesDescription": "Configura un plano de sala y la cuadrícula se llenará.",
-      "floorPlans": "Plano de sala",
+      "floorPlans": "Planos de sala",
       "detailsTitle": "Detalles de la reservación",
       "closeDetails": "Cerrar detalles de la reservación",
       "loadBanner": "No se pudieron cargar las reservaciones de esta noche.",
@@ -1934,7 +1929,7 @@
       "message": "Lista de espera cerrada esta noche.",
       "withNote": "Lista de espera cerrada esta noche: {{note}}",
       "reopen": "Reabrir lista de espera",
-      "manage": "Administrar este cierre en Disponibilidad, Fechas especiales",
+      "manage": "Administrar este cierre en Disponibilidad, Excepciones de fecha",
       "reopening": "Reabriendo…",
       "reopened": "Lista de espera reabierta.",
       "reopenError": "No se pudo reabrir la lista de espera.",
@@ -2746,6 +2741,12 @@
     "quoteTitle": "Tu cotización",
     "dueToday": "Depósito a pagar hoy",
     "dueTodayNote": "Se cobra al aceptar, para apartar tus mesas.",
+    "depositTerms": {
+      "free": "Si cancelas todo el evento antes de que empiece, se te devuelve todo el depósito. Si no vienes, el establecimiento puede quedarse con él.",
+      "window_one": "Si cancelas todo el evento al menos {{count}} hora antes de que empiece, se te devuelve todo el depósito. Si cancelas después, el establecimiento puede quedarse con {{lateFee}}. Si no vienes, puede quedarse con todo el depósito.",
+      "window_many": "Si cancelas todo el evento al menos {{count}} de horas antes de que empiece, se te devuelve todo el depósito. Si cancelas después, el establecimiento puede quedarse con {{lateFee}}. Si no vienes, puede quedarse con todo el depósito.",
+      "window_other": "Si cancelas todo el evento al menos {{count}} horas antes de que empiece, se te devuelve todo el depósito. Si cancelas después, el establecimiento puede quedarse con {{lateFee}}. Si no vienes, puede quedarse con todo el depósito."
+    },
     "acceptAndPay": "Aceptar y pagar {{amount}}",
     "acceptNoDeposit": "Aceptar propuesta",
     "tablesAndMore_one": "{{names}} y {{count}} más",
@@ -3235,7 +3236,7 @@
     }
   },
   "availabilitySpecial": {
-    "tab": "Fechas especiales",
+    "tab": "Excepciones de fecha",
     "kind": {
       "closure": "Cerrado",
       "sectionClosed": "{{section}} cerrada",
@@ -3322,7 +3323,7 @@
       "date": "Fecha"
     },
     "add": {
-      "maybeSaved": "No pudimos confirmar este guardado. Pudo haberse aplicado y cancelado reservaciones. Guarda de nuevo sin cambios para ver qué pasó, o revisa las fechas especiales."
+      "maybeSaved": "No pudimos confirmar este guardado. Pudo haberse aplicado y cancelado reservaciones. Guarda de nuevo sin cambios para ver qué pasó, o revisa las excepciones de fecha."
     },
     "holidays": {
       "heading": "Próximos días festivos",
@@ -3345,7 +3346,7 @@
         "closed": "Cerrado",
         "openAsUsual": "Horario habitual",
         "specialHours": "Horario especial",
-        "other": "Fechas especiales"
+        "other": "Excepciones de fecha"
       },
       "change": "Cambiar",
       "changeName": "Cambiar {{name}}, {{date}}",
@@ -3787,7 +3788,7 @@
         "title": "Editar cierre",
         "save": "Guardar cambios",
         "toast": "Se cambió el cierre del {{date}}",
-        "gone": "Este cierre se quitó. Cierra esta ventana y revisa la pestaña de fechas especiales.",
+        "gone": "Este cierre se quitó. Cierra esta ventana y revisa la pestaña de excepciones de fecha.",
         "changed": "Alguien cambió este cierre mientras lo tenías abierto. Cierra esta ventana y ábrelo de nuevo para ver su cambio.",
         "givenBackIntro": "Este cambio abre fechas en las que el cierre había cancelado reservaciones.",
         "tellGivenBack_one": "Avisar al cliente ({{count}}) cuya reservación cancelamos en una fecha que se abre que ya está abierta, con un enlace para volver a reservar",
@@ -3814,19 +3815,19 @@
       "moveUnavailableCount_one": "{{count}} reservación",
       "moveUnavailableCount_other": "{{count}} reservaciones",
       "moveUnavailableCount_many": "{{count}} reservaciones",
-      "alreadySaved": "Este cierre ya se guardó y sus reservaciones se atendieron. Revisa las fechas especiales antes de cerrar de nuevo.",
+      "alreadySaved": "Este cierre ya se guardó y sus reservaciones se atendieron. Revisa las excepciones de fecha antes de cerrar de nuevo.",
       "maybeSaved": "No pudimos confirmar este guardado. Pudo haberse aplicado. Intenta de nuevo sin cambios para ver qué pasó.",
       "savedEarlier": {
         "title": "Ya está cerrado",
-        "body": "Un intento anterior de este cierre se guardó: {{summary}}. Los comensales se atendieron como eligió ese intento; los cambios posteriores no se aplicaron. Abre las fechas especiales para ver el resultado.",
-        "bodyPlain": "Un intento anterior de este cierre se guardó. Los cambios posteriores no se aplicaron. Abre las fechas especiales para ver el resultado.",
+        "body": "Un intento anterior de este cierre se guardó: {{summary}}. Los comensales se atendieron como eligió ese intento; los cambios posteriores no se aplicaron. Abre las excepciones de fecha para ver el resultado.",
+        "bodyPlain": "Un intento anterior de este cierre se guardó. Los cambios posteriores no se aplicaron. Abre las excepciones de fecha para ver el resultado.",
         "done": "Listo"
       },
       "discard": {
         "title": "¿Descartar este cierre?",
         "description": "No se ha cerrado nada. Se perderán las decisiones que tomaste aquí.",
         "titleMaybeSaved": "¿Salir de este cierre?",
-        "descriptionMaybeSaved": "El último guardado no terminó, así que pudo haberse aplicado y cancelado reservaciones. Revisa las fechas especiales antes de cerrar de nuevo.",
+        "descriptionMaybeSaved": "El último guardado no terminó, así que pudo haberse aplicado y cancelado reservaciones. Revisa las excepciones de fecha antes de cerrar de nuevo.",
         "leave": "Salir"
       },
       "staffNote": "Nota para el personal",
@@ -4316,10 +4317,13 @@
       "largestParty": "Grupo más grande en línea",
       "partyDefault": "{{count}}",
       "largestPartyHint": "A los grupos más grandes se les muestra tu teléfono.",
+      "bookingLength": "Duración de la reservación (minutos)",
+      "bookingLengthHint": "Para un grupo de 3 o 4. Uno o dos clientes tienen 15 minutos menos y los grupos más grandes, más. Las duraciones propias de un servicio van primero.",
       "invalid": {
         "daysAhead": "Usa un número entero de días de 0 a 730.",
         "noticeHours": "Usa un número entero de horas de 0 a 720.",
         "largestParty": "Usa un número entero de 1 a 100.",
+        "bookingLength": "Usa un número entero de minutos de 15 a 480.",
         "pacingCovers": "Usa un número entero de cubiertos de 1 a 1000.",
         "pacingMinutes": "Usa un número entero de minutos de 5 a 240.",
         "pacingNeedsCap": "Define un límite para usar una ventana."
@@ -4480,7 +4484,7 @@
     }
   },
   "availabilityWalk": {
-    "title": "Recorrer una solicitud por las puertas",
+    "title": "Recorrer una solicitud",
     "description": "Repite una solicitud de reservación puerta por puerta y ve qué ajuste decidió cada paso.",
     "timeLabel": "Hora",
     "channelLabel": "Reservada por",
@@ -4629,7 +4633,7 @@
       "seasonalNew": "Nuevo horario de temporada",
       "seasonalEdit": "Editar horario de temporada",
       "seasonalCompare": "Editar un servicio en todos los horarios",
-      "specialDates": "Fechas especiales",
+      "specialDates": "Excepciones de fecha",
       "calendar": "Calendario",
       "bookingRules": "Reglas de reserva",
       "history": "Historial",
@@ -4641,7 +4645,7 @@
       "overview": "Resumen",
       "groups": {
         "open": "Cuándo abres",
-        "sit": "Dónde se sientan los clientes",
+        "sit": "Planos de sala",
         "views": "Vistas"
       }
     },
@@ -4723,9 +4727,9 @@
         "empty": "Ninguno",
         "set": "{{name}}: {{usage}}",
         "unused": "aún sin usar",
-        "byDates_one": "se usa en {{count}} fecha especial",
-        "byDates_many": "se usa en {{count}} fechas especiales",
-        "byDates_other": "se usa en {{count}} fechas especiales",
+        "byDates_one": "usado por {{count}} excepción de fecha",
+        "byDates_many": "usado por {{count}} excepciones de fecha",
+        "byDates_other": "usado por {{count}} excepciones de fecha",
         "range": "{{from}}–{{to}}, {{days}}",
         "from": "desde el {{from}}, {{days}}",
         "until": "hasta el {{to}}, {{days}}",
@@ -4735,8 +4739,8 @@
         "more_other": "y {{count}} más"
       },
       "special": {
-        "title": "Fechas especiales y días festivos",
-        "empty": "Sin fechas especiales.",
+        "title": "Excepciones de fecha y días festivos",
+        "empty": "Sin excepciones de fecha.",
         "next": "Próximas: {{dates}}",
         "item": "{{date}} {{kind}}",
         "kind": {
@@ -4749,7 +4753,7 @@
         "holidays_other": "{{count}} días festivos sin planear"
       },
       "closures": {
-        "title": "Cierres y pausas",
+        "title": "Bloqueos",
         "empty": "Ninguno",
         "pauseTonight": "Reservas en línea en pausa hasta que termine esta noche",
         "pauseUntilResumed": "Reservas en línea en pausa hasta que se reanuden",
@@ -4802,7 +4806,7 @@
       "serviceClosedBetween": "{{name}} cerrado {{from}}–{{to}}",
       "rule": {
         "regular": "tu horario habitual",
-        "special": "tu fecha especial",
+        "special": "tu excepción de fecha",
         "closure": "un cierre",
         "tonight": "un cambio hecho para esta noche"
       }
@@ -4813,12 +4817,12 @@
       "pause": "Pausar reservas en línea"
     },
     "closuresPage": {
-      "title": "Cierres y pausas",
+      "title": "Bloqueos",
       "resumeAria": "Reanudar las reservas en línea"
     },
     "guide": {
       "title": "Cómo funciona la disponibilidad",
-      "description": "Cómo se combinan el horario habitual, los horarios de temporada, las fechas especiales, los cierres, las pausas y las reglas de reserva para dar los horarios que un cliente puede reservar.",
+      "description": "Cómo se combinan el horario habitual, los horarios de temporada, las excepciones de fecha, los cierres, las pausas y las reglas de reserva para dar los horarios que un cliente puede reservar.",
       "overview": {
         "heading": "Resumen",
         "intro": "La disponibilidad se construye por capas. Cada capa puede cambiar las capas de abajo, y la capa más cercana a la parte superior gana en una fecha. Usa Consultar una fecha en el área de Disponibilidad para ver qué pasa en un día y la regla que lo decidió.",
@@ -4827,7 +4831,7 @@
           "regular": "Horario habitual: tu patrón semanal.",
           "seasonal": "Horarios de temporada: horarios con nombre que sustituyen al horario habitual en las fechas y los días de la semana que cubren.",
           "otherHours": "Otro horario para una fecha: una fecha configurada para usar un horario distinto.",
-          "special": "Horario especial: el horario que tiene una fecha especial, que sustituye a los horarios de abajo en esa fecha.",
+          "special": "Horario especial: el horario que tiene una excepción de fecha, que sustituye a los horarios de abajo en esa fecha.",
           "closures": "Cierres y pausas: un cierre deja sin clientes, y una pausa detiene las reservas en un canal.",
           "tonight": "Cambios hechos para esta noche: Cerrar antes, una pausa para esta noche o menos ritmo de reservas. Aplican solo a esa fecha."
         },
@@ -4849,9 +4853,9 @@
         "overlap": "Cuando dos horarios cubren la misma fecha, gana el de mayor prioridad. Si empatan, gana el que aparece primero en la lista."
       },
       "special": {
-        "what": "Una fecha especial es una fecha que difiere del horario que la cubre. Una fecha puede tener su propio horario especial.",
+        "what": "Una excepción de fecha es una fecha que difiere del horario que la cubre. Una fecha puede tener su propio horario especial.",
         "replaces": "El horario especial sustituye por completo los servicios de esa fecha. Solo funcionan los servicios que aparecen en el horario especial, con las horas que se indican ahí, sin importar lo que digan el horario habitual o los horarios de temporada.",
-        "repeat": "Una fecha especial puede repetirse en los días de la semana elegidos. Quitar una fecha de la repetición, o editar una sola fecha, sustituye la repetición solo en esa fecha. Una fecha quitada vuelve al horario que tiene debajo.",
+        "repeat": "Una excepción de fecha puede repetirse en los días de la semana elegidos. Quitar una fecha de la repetición, o editar una sola fecha, sustituye la repetición solo en esa fecha. Una fecha quitada vuelve al horario que tiene debajo.",
         "overlap": "Si dos horarios especiales cubren la misma fecha, solo se usa uno (el posterior en el orden almacenado). Lo mismo pasa con dos fechas configuradas para usar otro horario. Evita fechas que se traslapen.",
         "otherHours": "En cambio, una fecha puede configurarse para usar otro horario. Ese horario sustituye al que cubriría la fecha de otro modo, a menos que la fecha también tenga horario especial, que gana sobre él."
       },
@@ -4882,7 +4886,7 @@
         }
       },
       "sections": {
-        "heading": "Dónde se sientan los clientes",
+        "heading": "Planos de sala",
         "what": "Una sección es un grupo de mesas. Cerrar una sección bloquea sus mesas en la fecha, o en la parte del día, que elijas. Nunca quita por sí sola un servicio ni un horario.",
         "tables": "Un horario sigue reservable mientras haya otra mesa adecuada libre para el grupo. Si la sección cerrada tenía las únicas mesas con lugar para un grupo, todos los horarios de ese grupo aparecen en la lista, pero ninguno se puede reservar.",
         "membership": "Un cierre de sección recuerda la sección, no una lista de mesas. Bloquea las mesas que la sección tiene ahora, así que mover una mesa a la sección o fuera de ella cambia lo que bloquean sus cierres. Una sección que el sistema no conoce no bloquea nada.",
@@ -4892,8 +4896,8 @@
         "heading": "Ejemplos prácticos",
         "intro": "Cada ejemplo se ejecuta en el mismo motor de disponibilidad que usan las páginas de reservas. Los horarios que se muestran son su respuesta, no una descripción.",
         "seasonalAndSpecial": {
-          "title": "Los horarios de temporada cubren diciembre, pero el 24 de diciembre es una fecha especial",
-          "scenario": "El horario habitual asigna mesas para la cena cada hora por la tarde-noche. Los horarios de diciembre son horarios de temporada que cubren del 1 al 31 de diciembre, con la cena empezando una hora antes. El 24 de diciembre es una fecha especial con un horario especial más corto.",
+          "title": "Los horarios de temporada cubren diciembre, pero el 24 de diciembre es una excepción de fecha",
+          "scenario": "El horario habitual asigna mesas para la cena cada hora por la tarde-noche. Los horarios de diciembre son horarios de temporada que cubren del 1 al 31 de diciembre, con la cena empezando una hora antes. El 24 de diciembre es una excepción de fecha con un horario especial más corto.",
           "checks": {
             "beforeSeason": "Martes 30 de noviembre de 2027, un cliente en línea, grupo de 2",
             "inSeason": "Jueves 23 de diciembre de 2027, un cliente en línea, grupo de 2",
@@ -4955,7 +4959,7 @@
           "regular": "Horario habitual: si nada de lo anterior aplica, ¿el viernes tiene un servicio abierto a las 7 p. m., con las 7 p. m. en o antes de su última asignación de mesa?",
           "seatEvery": "Asignar mesas cada: ¿las 7 p. m. son uno de los horarios que el servicio asigna? Asignar mesas cada 45 minutos desde las 5 p. m. ofrece 5:00, 5:45, 6:30 y 7:15 p. m., no las 7:00.",
           "bookedBy": "Se reserva por: ¿el servicio indica el canal que usó el cliente? Un servicio que se reserva solo por teléfono nunca aparece en línea.",
-          "closures": "Cierres: ¿el local, ese servicio o un intervalo que cubre las 7 p. m. está cerrado en esa fecha? Revisa Cierres y pausas.",
+          "closures": "Cierres: ¿el local, ese servicio o un intervalo que cubre las 7 p. m. está cerrado en esa fecha? Revisa Bloqueos.",
           "pause": "Pausa: ¿están en pausa las reservas en línea? La reserva por teléfono puede seguir funcionando.",
           "tonight": "Esta noche: si la fecha es hoy, ¿se fijó Cerrar antes o menos ritmo de reservas para esta noche?",
           "tables": "Mesas y tamaño del grupo: ¿alguna mesa da lugar al grupo? ¿Está cerrada la sección de esa mesa? ¿Está ocupada durante toda la estancia cada mesa que cabe?",
@@ -5566,50 +5570,6 @@
       }
     }
   },
-  "admin": {
-    "title": "Administración",
-    "loading": "Cargando usuarios...",
-    "management": "Administración de usuarios",
-    "description": "Administra los usuarios y la configuración del sistema",
-    "loadError": "No se pudieron cargar los usuarios.",
-    "shown_one": "{{count}} usuario mostrado",
-    "shown_many": "{{count}} de usuarios mostrados",
-    "shown_other": "{{count}} usuarios mostrados",
-    "filter": {
-      "all": "Todos",
-      "verified": "Verificados",
-      "unverified": "Sin verificar"
-    },
-    "detail": {
-      "userId": "ID de usuario",
-      "created": "Creado",
-      "updated": "Actualizado",
-      "theme": "Tema"
-    },
-    "stats": {
-      "total": "Usuarios totales",
-      "verified": "Verificados",
-      "newThisMonth": "Nuevos este mes"
-    },
-    "search": {
-      "label": "Buscar por nombre o correo",
-      "placeholder": "Buscar por nombre o correo..."
-    },
-    "col": {
-      "user": "Usuario",
-      "email": "Correo",
-      "status": "Estado",
-      "joined": "Se unió"
-    },
-    "row": {
-      "collapse": "Contraer detalles de {{name}}",
-      "expand": "Expandir detalles de {{name}}"
-    },
-    "empty": {
-      "filtered": "Ningún usuario coincide con tus filtros",
-      "none": "No se encontraron usuarios"
-    }
-  },
   "widgetDemo": {
     "title": "Widget de reservas",
     "loading": "Cargando tu kit de reservas directas…",
@@ -5833,7 +5793,8 @@
       "concept": "Concepto"
     },
     "hero": {
-      "start": "Empezar la noche"
+      "start": "Empezar la noche",
+      "open": "Abrir un restaurante"
     },
     "scenes": {
       "hero": {
@@ -6075,7 +6036,7 @@
     "terms": {
       "regularHours": "Horario habitual",
       "seasonalHours": "Horarios de temporada",
-      "specialDate": "Fecha especial",
+      "dateException": "Excepción de fecha",
       "specialHours": "Horario especial",
       "closure": "Cierre",
       "closeEarly": "Cerrar antes",
@@ -6088,7 +6049,7 @@
       "checkADate": "Revisar una fecha",
       "calendar": "Calendario",
       "availability": "Disponibilidad",
-      "floorPlan": "Plano de sala",
+      "floorPlan": "Planos de sala",
       "service": "Servicio",
       "booking": "Reservas",
       "bookingRules": "Reglas de reserva",
@@ -6119,10 +6080,10 @@
       "vipRegular": "VIP / Cliente frecuente"
     },
     "definitions": {
-      "regularHours": "El patrón semanal de días y horas en que tu local está abierto. Rige en toda fecha que no cubran un horario de temporada ni una fecha especial.",
+      "regularHours": "El patrón semanal de días y horas en que tu local está abierto. Rige en toda fecha que no cubran un horario de temporada ni una excepción de fecha.",
       "seasonalHours": "Horarios con nombre que reemplazan tu horario habitual en las fechas que cubren, como las semanas de verano o de fiestas.",
-      "specialDate": "Una sola fecha que difiere del horario que la cubre, como un día festivo con horas más cortas.",
-      "specialHours": "Las horas que sigue una fecha especial en lugar de las habituales.",
+      "dateException": "Una sola fecha que difiere del horario que la cubre, como un día festivo con horas más cortas.",
+      "specialHours": "Las horas que sigue una excepción de fecha en lugar de las habituales.",
       "closure": "Fechas en las que todo el local, o una sección, no recibe clientes. Un cierre siempre se impone sobre el horario.",
       "closeEarly": "Dejar de recibir clientes antes de que termine el horario del día, por ejemplo si a la cocina se le acabó un ingrediente.",
       "pause": "Las reservas en línea detenidas por un tiempo. Los clientes no pueden reservar con el widget de reservas hasta que reanudes.",
@@ -6216,8 +6177,8 @@
         },
         "holiday": {
           "title": "Cierre por un día festivo",
-          "step1": "Una fecha especial difiere de tu horario regular.",
-          "step2": "La fecha especial tiene su propio horario especial.",
+          "step1": "Una excepción de fecha difiere de tu horario regular.",
+          "step2": "La excepción de fecha tiene su propio horario especial.",
           "step3": "Un cierre cierra una sección ese día.",
           "step4": "Una pausa detiene las nuevas reservaciones del widget."
         },
@@ -6908,7 +6869,7 @@
     }
   },
   "groupCommandCenter": {
-    "title": "Centro de control del grupo",
+    "title": "Todos los locales",
     "description": "Servicio en vivo de esta noche en todos tus locales.",
     "loadFailed": "No se cargó el resumen del grupo.",
     "updatedAt": "Actualizado {{time}}",

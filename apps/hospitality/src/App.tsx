@@ -170,7 +170,12 @@ export function App() {
   // `navSky`. `display: contents` keeps the nav sticky against the layout.
   const nav = (
     <div className={styles.navSky} data-nav-sky data-theme={navSky ?? undefined}>
-      <AppNav host={currentHostConfig()} theme={resolved} onThemeToggle={handleThemeToggle} />
+      <AppNav
+        host={currentHostConfig()}
+        signedIn={gate.phase === "ready"}
+        theme={resolved}
+        onThemeToggle={handleThemeToggle}
+      />
     </div>
   );
 
