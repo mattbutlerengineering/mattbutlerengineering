@@ -1,15 +1,14 @@
-import { Component, Suspense, lazy, useMemo, type ReactNode } from "react";
+import { Component, Suspense, useMemo, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Skeleton, SkeletonGroup, Text } from "@mattbutlerengineering/rialto";
 import type { FloorPlan, Table, TableDisplayStatus } from "@mbe/types";
 import type { PublicTableMapTable } from "@mbe/api-client";
 import { tableBounds } from "../floor-plan/room-geometry.js";
 import styles from "./TableChoiceStep.module.css";
+import { lazyPage } from "../../utils/lazy-page.js";
 
 // Konva is heavy and the widget is embedded: load the canvas only when a map is drawn.
-const FloorPlanCanvas = lazy(() =>
-  import("../floor-plan/FloorPlanCanvas").then((m) => ({ default: m.FloorPlanCanvas }))
-);
+const FloorPlanCanvas = lazyPage(() => import("../floor-plan/FloorPlanCanvas"), "FloorPlanCanvas");
 
 // Smallest plan to draw, so a room with one or two tables isn't blown up to fill the card.
 const MIN_WIDTH = 400;

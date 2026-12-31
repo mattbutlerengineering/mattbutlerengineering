@@ -1,14 +1,13 @@
-import { Component, Suspense, lazy, useMemo, type ReactNode } from "react";
+import { Component, Suspense, useMemo, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Text } from "@mattbutlerengineering/rialto";
 import type { FloorPlan, Table } from "@mbe/types";
 import type { PublicFloorPlanPeekTable } from "@mbe/api-client";
 import styles from "./FloorPlanPeek.module.css";
+import { lazyPage } from "../../utils/lazy-page.js";
 
 // Konva is heavy and this is a public page: load the canvas only when a peek is drawn.
-const FloorPlanCanvas = lazy(() =>
-  import("./FloorPlanCanvas").then((m) => ({ default: m.FloorPlanCanvas }))
-);
+const FloorPlanCanvas = lazyPage(() => import("./FloorPlanCanvas"), "FloorPlanCanvas");
 
 const MIN_WIDTH = 800;
 const MIN_HEIGHT = 600;
