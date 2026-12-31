@@ -470,6 +470,38 @@ describe("ManageReservationPage", () => {
       expect(body.cancellationNote).toContain(expectedQuote!.label);
     });
 
+    it.each([
+      ["fully refunded", 5000, false],
+      ["partly refunded", 2000, true],
+    ])(
+      "an applied deposit that is %s quotes a fee only if money is left (#15360)",
+      async (_name, postCaptureRefundCents, quoted) => {
+        mockUseVenuePolicy.mockReturnValue({ policy, currencyCode: "USD", isLoading: false });
+        mockSearchParams.set("token", "valid-token-applied-refund");
+        const { data } = makeManagedPayload({
+          reservation: { startTime: reservationStart.toISOString() },
+        });
+        mockFetch.mockResolvedValueOnce(
+          makeOkResponse({
+            data: {
+              ...data,
+              deposit: {
+                amountCents: 5000,
+                currency: "usd",
+                status: "applied",
+                postCaptureRefundCents,
+              },
+            },
+          })
+        );
+        renderPage();
+        fireEvent.click(await screen.findByRole("button", { name: /cancel reservation/i }));
+        const dialog = await screen.findByRole("dialog");
+
+        expect(within(dialog).queryByTestId("cancellation-fee-banner") !== null).toBe(quoted);
+      }
+    );
+
     it("still quotes an already-paid deposit when the venue later disabled deposits (policy null, cancellationTerms present)", async () => {
       mockUseVenuePolicy.mockReturnValue({
         policy: null,
