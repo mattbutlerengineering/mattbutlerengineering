@@ -78,7 +78,9 @@ describe("initSentry (node)", () => {
     savedEnv.NODE_ENV = process.env.NODE_ENV;
     savedEnv.SENTRY_ENVIRONMENT = process.env.SENTRY_ENVIRONMENT;
     delete process.env.SENTRY_DSN;
-    delete process.env.NODE_ENV;
+    // Sane default for tests that aren't about environment gating itself;
+    // the dev-guard test below overrides it.
+    process.env.NODE_ENV = "production";
     delete process.env.SENTRY_ENVIRONMENT;
   });
 
@@ -111,6 +113,15 @@ describe("initSentry (node)", () => {
     expect(callArg.dsn).toBe("https://key@sentry.io/123");
     expect(callArg.serverName).toBe("my-service");
     expect(callArg.environment).toBe("production");
+  });
+
+  it("does NOT call Sentry.init when NODE_ENV is development (#15440)", () => {
+    process.env.SENTRY_DSN = "https://key@sentry.io/123";
+    process.env.NODE_ENV = "development";
+
+    initSentry({ serviceName: "my-service" });
+
+    expect(mockSentryInit).not.toHaveBeenCalled();
   });
 
   it("does not opt in to Sentry's own OpenTelemetry tracer provider setup", () => {

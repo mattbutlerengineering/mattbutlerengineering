@@ -53,6 +53,12 @@ export function initSentry(options: InitOptions): void {
     return;
   }
 
+  // A local dev server must not report: matches the browser guard in
+  // react.ts (#15440), which this entry point lacked.
+  if (config.environment === "development") {
+    return;
+  }
+
   Sentry.init({
     dsn: config.dsn,
     environment: config.environment,
