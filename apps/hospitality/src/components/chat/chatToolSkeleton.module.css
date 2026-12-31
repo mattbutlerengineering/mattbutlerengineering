@@ -1,8 +1,7 @@
 .card {
+  composes: panel from "../../styles/panel.module.css";
+
   padding: var(--rialto-space-md);
-  border-radius: var(--rialto-radius-soft);
-  background: var(--rialto-surface-elevated);
-  box-shadow: var(--rialto-shadow-sm);
 }
 
 .stack {

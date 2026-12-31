@@ -96,6 +96,7 @@ This directory contains Architecture Decision Records (ADRs) documenting signifi
 | [ADR-088](ADR-088-a-destination-has-one-name.md)                                         | A Destination Has One Name                                                                       | active                                          | 2026-12-30 |
 | [ADR-089](ADR-089-each-figure-and-action-has-one-home.md)                                | Each Figure and Action Has One Home                                                              | active                                          | 2026-12-30 |
 | [ADR-090](ADR-090-stylesheets-are-linted-with-stylelint.md)                              | Stylesheets Are Linted With Stylelint                                                            | active                                          | 2026-12-31 |
+| [ADR-091](ADR-091-surfaces-share-one-outline-and-docked-chrome-one-row.md)               | Surfaces Share One Outline and Docked Chrome One Row                                             | active                                          | 2026-12-31 |
 
 ## Format
 

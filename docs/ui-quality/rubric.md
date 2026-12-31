@@ -112,6 +112,9 @@ faint shadow, boxes inside boxes, the border doing the work spacing should.
 (rialto `--rialto-space-*`, surface tokens), using a rule only where two
 regions genuinely need separating.
 
+Not this tell: the outline of a rialto `Card`, or a hospitality panel matching it
+([ADR-091](../adr/ADR-091-surfaces-share-one-outline-and-docked-chrome-one-row.md)).
+
 ### agent-built/three-feature-card-row
 
 **Looks like:** exactly three side-by-side cards of equal weight — "Fast",

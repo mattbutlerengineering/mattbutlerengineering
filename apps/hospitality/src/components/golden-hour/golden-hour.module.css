@@ -1,9 +1,8 @@
 .panel {
-  background: var(--rialto-surface);
-  border-radius: var(--rialto-radius-soft);
+  composes: panel from "../../styles/panel.module.css";
+
   padding: var(--rialto-space-md);
   margin-block-end: var(--rialto-space-sm);
-  box-shadow: var(--rialto-shadow-sm);
   max-block-size: 24rem;
   overflow: auto;
   flex-shrink: 0;
