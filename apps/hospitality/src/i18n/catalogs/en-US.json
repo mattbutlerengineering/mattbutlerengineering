@@ -545,7 +545,8 @@
       "connecting": "Connecting your browser to Identity",
       "signIn": "Sign In",
       "busy": "Heading to sign-in",
-      "caption": "Manage reservations, guests, and floor plans"
+      "caption": "Manage reservations, guests, and floor plans",
+      "guestHint": "Here about a booking? Use the link in your confirmation email."
     },
     "callback": {
       "label": "Verifying your sign-in",
@@ -5549,6 +5550,8 @@
   "menus": {
     "title": "Menus",
     "description": "Build the menus guests read and mark dishes sold out during service.",
+    "viewAsGuest": "View as a guest",
+    "viewAsGuestLabel": "View as a guest (opens in a new tab)",
     "newButton": "New menu",
     "emptyHeading": "No menus yet",
     "emptyDescription": "Create your first menu, add sections and dishes, then set it to Active to publish it.",

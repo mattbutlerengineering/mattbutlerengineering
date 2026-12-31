@@ -119,6 +119,9 @@ export function LoginGate({ signedOut = false }: LoginGateProps = {}) {
           <Text variant="caption" color="tertiary">
             {t("auth.login.caption")}
           </Text>
+          <Text variant="caption" color="secondary" align="center">
+            {t("auth.login.guestHint")}
+          </Text>
         </Stack>
       </div>
     </div>

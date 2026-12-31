@@ -17,6 +17,7 @@ export const SRC = dirname(fileURLToPath(import.meta.url));
  */
 const OUTSIDE_DASHBOARD_LAYOUT = new Set([
   "pages/InvitePage.module.css",
+  "pages/ManageReservationPage.module.css",
   "pages/ManageSlotAlertPage.module.css",
   "pages/ProposalPage.module.css",
   "pages/PublicBookingPage.module.css",

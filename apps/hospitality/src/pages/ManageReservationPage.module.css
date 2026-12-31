@@ -1,3 +1,8 @@
+.page {
+  min-block-size: 100vh;
+  padding: var(--rialto-space-xl);
+}
+
 /* "Need help?" sits clear of the card above and the viewport edges */
 .supportLine {
   margin-block-start: var(--rialto-space-lg);
@@ -51,6 +56,17 @@
 /* The Special Requests card: token inset, the guest's line breaks kept */
 .cardInset {
   padding: var(--rialto-space-lg);
+}
+
+/* A phone has no width to spare for a second inset inside the card's own padding. */
+@media (max-width: 639px) {
+  .page {
+    padding-inline: var(--rialto-space-md);
+  }
+
+  .cardInset {
+    padding: 0;
+  }
 }
 
 .requestsText {

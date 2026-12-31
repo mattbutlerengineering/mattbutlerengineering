@@ -15,6 +15,17 @@
   padding: var(--rialto-space-lg);
 }
 
+/* A phone has no width to spare for a second inset inside the card's own padding. */
+@media (max-width: 639px) {
+  .page {
+    padding-inline: var(--rialto-space-md);
+  }
+
+  .cardInset {
+    padding: 0;
+  }
+}
+
 /* The canvas keeps its drawn size; at 375px it scrolls inside its own box. */
 .canvas {
   max-inline-size: 100%;

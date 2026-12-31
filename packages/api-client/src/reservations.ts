@@ -150,6 +150,8 @@ export interface ManagedDeposit {
   amountCents: number;
   currency: string;
   refundAmountCents?: number | null;
+  /** Refunded after the deposit was applied; at the full amount, a cancel moves no money (#15360). */
+  postCaptureRefundCents?: number | null;
   /** Set when the guest dined at an upgraded table: only this much was charged (#14805). */
   upgradeFeeChargedCents?: number | null;
 }

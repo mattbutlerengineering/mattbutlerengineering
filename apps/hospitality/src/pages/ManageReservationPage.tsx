@@ -187,8 +187,14 @@ function ManageReservationPageContent() {
   const terms = cancellationPolicy ?? cancellationTerms;
   // A fee is only ever kept from a deposit, so a guest who paid none is quoted none (#14305).
   // The server moves money only for a held or applied one, so no other status quotes it (#15356).
+  // An applied deposit refunded in full has nothing left to keep either (#15360).
   const liveDeposit =
-    data?.deposit?.status === "held" || data?.deposit?.status === "applied" ? data.deposit : null;
+    data?.deposit &&
+    (data.deposit.status === "held" ||
+      (data.deposit.status === "applied" &&
+        (data.deposit.postCaptureRefundCents ?? 0) < data.deposit.amountCents))
+      ? data.deposit
+      : null;
   // Once the party has sat, a deposit put towards the meal stays there, so nothing is quoted either.
   const isKeptForMeal = data?.partyCame === true && data.deposit?.status === "applied";
   const effectiveCancellationPolicy =
@@ -456,7 +462,7 @@ function ManageReservationPageContent() {
   return (
     <VenueThemeScope theme={venueTheme}>
       <main>
-        <Stack align="center" style={{ minHeight: "100vh", padding: "2rem" }}>
+        <Stack align="center" className={styles.page}>
           <Stack gap="lg" style={{ maxWidth: 600, width: "100%" }}>
             <WidgetLocalePicker />
             <PageHeader title={venue ? venue.name : t("manageReservation.fallbackTitle")} />
@@ -608,7 +614,7 @@ function ManageReservationPageContent() {
 
             {venue && !isNightOf && reservation.status !== "CANCELLED" && (
               <Card>
-                <Stack gap="md" style={{ padding: "1.5rem" }}>
+                <Stack gap="md" className={styles.cardInset}>
                   <Text as="h2" variant="label">
                     {t("bookingWidget.calendar.title")}
                   </Text>

@@ -1450,64 +1450,78 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
                 rows={1}
               />
             </div>
-            {voice.supported && (
-              <button
-                type="button"
-                className={styles.voiceButton}
-                aria-pressed={voice.listening}
-                aria-label={voice.listening ? t.voiceStop : t.voiceStart}
-                onClick={voice.toggle}
-                disabled={handedOff && !voice.listening}
-              >
-                {voice.listening && (
-                  <span
-                    className={styles.voicePulse}
-                    data-reduced-motion={reduced ? "true" : undefined}
-                    aria-hidden="true"
-                  />
-                )}
-                <svg
-                  viewBox="0 0 24 24"
-                  width="20"
-                  height="20"
-                  aria-hidden="true"
-                  focusable="false"
-                >
-                  <rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor" />
-                  <path
-                    d="M6 11a6 6 0 0 0 12 0M12 17v4"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                    strokeLinecap="round"
-                  />
-                </svg>
-              </button>
-            )}
-            {isStreaming && hasDraft ? (
-              <div className={styles.streamActions}>
+            <div className={styles.inputActions}>
+              {voice.supported && (
                 <button
                   type="button"
-                  className={styles.sendButton}
-                  onClick={handleSteer}
-                  disabled={isConfirmingElsewhere || isConfirming || handedOff}
-                  aria-label={t.chatSteer}
+                  className={styles.voiceButton}
+                  aria-pressed={voice.listening}
+                  aria-label={voice.listening ? t.voiceStop : t.voiceStart}
+                  onClick={voice.toggle}
+                  disabled={handedOff && !voice.listening}
                 >
-                  <span>{t.chatSteer}</span>
+                  {voice.listening && (
+                    <span
+                      className={styles.voicePulse}
+                      data-reduced-motion={reduced ? "true" : undefined}
+                      aria-hidden="true"
+                    />
+                  )}
+                  <svg
+                    viewBox="0 0 24 24"
+                    width="20"
+                    height="20"
+                    aria-hidden="true"
+                    focusable="false"
+                  >
+                    <rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor" />
+                    <path
+                      d="M6 11a6 6 0 0 0 12 0M12 17v4"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                      strokeLinecap="round"
+                    />
+                  </svg>
                 </button>
+              )}
+              {isStreaming && hasDraft ? (
+                <div className={styles.streamActions}>
+                  <button
+                    type="button"
+                    className={styles.sendButton}
+                    onClick={handleSteer}
+                    disabled={isConfirmingElsewhere || isConfirming || handedOff}
+                    aria-label={t.chatSteer}
+                  >
+                    <span>{t.chatSteer}</span>
+                  </button>
+                  <button
+                    type="button"
+                    className={cn(styles.sendButton, styles.stopButton)}
+                    onClick={handleSubmit}
+                    disabled={isConfirmingElsewhere || handedOff}
+                    aria-label={t.chatQueue}
+                    title={t.chatQueueHint}
+                  >
+                    <span>{t.chatQueue}</span>
+                  </button>
+                  <button
+                    type="button"
+                    className={cn(styles.sendButton, styles.stopIconButton)}
+                    onClick={() => {
+                      focusComposer();
+                      stop();
+                    }}
+                    aria-label={t.stop}
+                  >
+                    <Square size={12} fill="currentColor" aria-hidden="true" />
+                  </button>
+                </div>
+              ) : isStreaming ? (
                 <button
                   type="button"
                   className={cn(styles.sendButton, styles.stopButton)}
-                  onClick={handleSubmit}
-                  disabled={isConfirmingElsewhere || handedOff}
-                  aria-label={t.chatQueue}
-                  title={t.chatQueueHint}
-                >
-                  <span>{t.chatQueue}</span>
-                </button>
-                <button
-                  type="button"
-                  className={cn(styles.sendButton, styles.stopIconButton)}
                   onClick={() => {
                     focusComposer();
                     stop();
@@ -1515,34 +1529,22 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
                   aria-label={t.stop}
                 >
                   <Square size={12} fill="currentColor" aria-hidden="true" />
+                  <span>{t.stop}</span>
                 </button>
-              </div>
-            ) : isStreaming ? (
-              <button
-                type="button"
-                className={cn(styles.sendButton, styles.stopButton)}
-                onClick={() => {
-                  focusComposer();
-                  stop();
-                }}
-                aria-label={t.stop}
-              >
-                <Square size={12} fill="currentColor" aria-hidden="true" />
-                <span>{t.stop}</span>
-              </button>
-            ) : (
-              <button
-                type="button"
-                className={styles.sendButton}
-                onClick={handleSubmit}
-                disabled={!hasDraft || isConfirmingElsewhere || handedOff}
-                aria-describedby={isConfirmingElsewhere ? elsewhereId : undefined}
-                aria-label={t.send}
-              >
-                <ArrowUp size={16} aria-hidden="true" />
-                <span>{t.send}</span>
-              </button>
-            )}
+              ) : (
+                <button
+                  type="button"
+                  className={styles.sendButton}
+                  onClick={handleSubmit}
+                  disabled={!hasDraft || isConfirmingElsewhere || handedOff}
+                  aria-describedby={isConfirmingElsewhere ? elsewhereId : undefined}
+                  aria-label={t.send}
+                >
+                  <ArrowUp size={16} aria-hidden="true" />
+                  <span>{t.send}</span>
+                </button>
+              )}
+            </div>
           </div>
         </>
       )}
