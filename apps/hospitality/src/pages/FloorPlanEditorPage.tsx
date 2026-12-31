@@ -12,6 +12,7 @@ import {
   Toggle,
 } from "@mattbutlerengineering/rialto";
 import type { CreateTableRequest, FloorMaterial, FloorPlan, WallLayout } from "@mbe/types";
+import { useRecordCrumb } from "../components/availability/record-crumb.js";
 import { AddTableDialog, FloorPlanCanvas } from "../components/floor-plan";
 import { TableDetailsForm } from "../components/floor-plan/TableDetailsForm.js";
 import { WallsPanel } from "../components/floor-plan/WallsPanel.js";
@@ -76,6 +77,7 @@ function LiveFloorPlanEditorPage() {
   const navigate = useNavigate();
 
   const { data: floorPlan, isLoading, error, refetch } = useFloorPlan(id);
+  useRecordCrumb(floorPlan?.name ?? null);
   const { statuses: feedStatuses, isStale } = useTableStatuses();
 
   const [selectedTableId, setSelectedTableId] = useState<string | null>(null);
@@ -635,6 +637,7 @@ function RehearsalFloorPlanPage() {
   const { t } = useTranslation();
   const { id } = useParams<{ id: string }>();
   const { data: floorPlan, isLoading, error, refetch } = useFloorPlan(id);
+  useRecordCrumb(floorPlan?.name ?? null);
 
   if (isLoading) {
     return (

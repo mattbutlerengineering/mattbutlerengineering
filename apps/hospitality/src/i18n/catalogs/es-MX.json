@@ -1185,7 +1185,7 @@
   },
   "timeline": {
     "page": {
-      "title": "Cronograma",
+      "title": "Cronología",
       "description": "Vista de reservaciones en tiempo real",
       "previousDay": "Día anterior",
       "nextDay": "Día siguiente",
@@ -4502,7 +4502,6 @@
   "availabilityWalk": {
     "title": "Recorrer una solicitud por las puertas",
     "description": "Repite una solicitud de reservación puerta por puerta y ve qué ajuste decidió cada paso.",
-    "back": "Volver a Explicar este día",
     "timeLabel": "Hora",
     "channelLabel": "Reservada por",
     "channel": {
@@ -4832,12 +4831,6 @@
       "open": "Cerrar o pausar",
       "close": "Cerrar el local o una parte",
       "pause": "Pausar reservas en línea"
-    },
-    "hours": {
-      "back": "Volver a Disponibilidad"
-    },
-    "seasonal": {
-      "back": "Volver a Disponibilidad"
     },
     "closuresPage": {
       "title": "Cierres y pausas",
@@ -6094,7 +6087,6 @@
   "terminology": {
     "title": "Terminología",
     "description": "Qué significa cada palabra del panel, para que todo tu equipo hable el mismo idioma.",
-    "back": "Volver a configuración",
     "groups": {
       "availability": "Disponibilidad",
       "venueSetup": "Tu local",
@@ -6667,6 +6659,7 @@
       "interval": "Intervalo (min)",
       "online": "En línea",
       "phone": "Teléfono",
+      "hideComparison": "Ocultar comparación",
       "backToSchedules": "Volver a horarios",
       "compareEmpty": "Selecciona un servicio para comparar horarios.",
       "emptyVenue": "Aún no hay un horario semanal configurado."

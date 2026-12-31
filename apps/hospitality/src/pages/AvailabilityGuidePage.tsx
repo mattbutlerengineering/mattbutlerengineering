@@ -77,11 +77,6 @@ export function AvailabilityGuidePage() {
       <PageHeader
         title={t("availabilityHub.guide.title")}
         description={t("availabilityHub.guide.description")}
-        aside={
-          <Link to={availabilityPath({ view: "hub" })} className={styles.link}>
-            {t("availabilityHub.seasonal.back")}
-          </Link>
-        }
       />
       <Overview />
       <WhenOpen />

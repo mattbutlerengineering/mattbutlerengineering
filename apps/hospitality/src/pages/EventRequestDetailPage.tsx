@@ -20,6 +20,7 @@ import type {
   EventProposalSummary,
   EventRequestSummary,
 } from "@mbe/types/schemas";
+import { useRecordCrumb } from "../components/availability/record-crumb.js";
 import { ProposalBuilder } from "../components/events/ProposalBuilder.js";
 import { ErrorRetryBanner } from "../components/ErrorRetryBanner.js";
 import { PageHeader } from "../components/PageHeader.js";
@@ -280,6 +281,7 @@ export function EventRequestDetailPage() {
   const { focusAfter } = useFocusAfter();
   useEffect(() => focusAfter({ kind: "pageHeading" }), [focusAfter]);
   const { data, isLoading, error, refetch } = useEventRequest({ venueId: selectedVenueId, id });
+  useRecordCrumb(data?.guestName ?? null);
   const proposalsQuery = useEventProposals({ venueId: selectedVenueId, requestId: id });
 
   const failure = error ? describeApiError(error) : null;

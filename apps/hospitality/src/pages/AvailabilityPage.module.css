@@ -25,14 +25,3 @@
 .page {
   composes: phoneTargets from "../components/availability/phone-targets.module.css";
 }
-
-/* "Availability map" in the page header, shown when the page was opened from the map. */
-.backLink {
-  color: var(--rialto-text-secondary);
-  font-size: var(--rialto-text-sm);
-  text-decoration: underline;
-}
-
-.backLink:hover {
-  color: var(--rialto-text-primary);
-}

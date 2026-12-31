@@ -36,14 +36,7 @@
     "pages/TimelinePage.tsx": "predates ADR-086 enforcement",
     "pages/WaitlistPage.tsx": "predates ADR-086 enforcement"
   },
-  "header-back-link": {
-    "pages/AvailabilityExplainPage.tsx": "predates ADR-046 enforcement",
-    "pages/AvailabilityGuidePage.tsx": "predates ADR-046 enforcement",
-    "pages/AvailabilityPage.tsx": "predates ADR-046 enforcement",
-    "pages/AvailabilitySchedulesPage.tsx": "predates ADR-046 enforcement",
-    "pages/AvailabilityWalkPage.tsx": "predates ADR-046 enforcement",
-    "pages/TerminologyPage.tsx": "predates ADR-046 enforcement"
-  },
+  "header-back-link": {},
   "custom-page-width": {
     "components/availability/AvailabilityHistoryPage.module.css": "predates ADR-086",
     "components/availability/BookingRulesPage.module.css": "predates ADR-086",

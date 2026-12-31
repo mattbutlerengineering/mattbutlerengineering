@@ -65,14 +65,6 @@ describe("TerminologyPage", () => {
     expect(container.textContent).not.toContain("terminology.");
   });
 
-  it("links back to settings", () => {
-    renderPage();
-    expect(screen.getByRole("link", { name: "Back to settings" })).toHaveAttribute(
-      "href",
-      "/settings"
-    );
-  });
-
   describe("relationship diagram", () => {
     it("draws every node as a term the page defines", () => {
       renderPage();

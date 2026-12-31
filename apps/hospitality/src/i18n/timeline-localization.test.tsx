@@ -458,7 +458,7 @@ describe("home and timeline in es-MX", () => {
         </ToastProvider>
       </QueryClientProvider>
     );
-    expect(screen.getByRole("heading", { name: "Cronograma" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Cronología" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Día anterior" })).toBeInTheDocument();
     expect(screen.getByText("Aún no hay mesas.")).toBeInTheDocument();
     expect(

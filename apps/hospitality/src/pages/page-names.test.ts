@@ -11,7 +11,7 @@ import frCA from "../i18n/catalogs/fr-CA.json" with { type: "json" };
 /**
  * ADR-088: a destination has one name. The sidebar or rail item, the breadcrumb and the page
  * title read the same in every catalog, and a record route names its record in the crumb.
- * `KNOWN_MISMATCHES` and `UNNAMED_RECORDS` are debt: entries only shrink.
+ * `KNOWN_MISMATCHES` is debt: entries only shrink.
  */
 type Names = { readonly nav?: string; readonly crumb?: string; readonly title: string };
 
@@ -64,15 +64,7 @@ const PAGES: Readonly<Record<string, Names>> = {
   ),
 };
 
-const KNOWN_MISMATCHES = [
-  "admin",
-  "explain/walk",
-  "floor-plans",
-  "group",
-  "help/availability",
-  "timeline",
-  "waitlist",
-];
+const KNOWN_MISMATCHES = ["admin", "explain/walk", "floor-plans", "group", "help/availability"];
 
 /** Routes that only redirect, so they show no page. */
 const REDIRECTS = new Set([
@@ -127,8 +119,6 @@ const RECORD_PAGES: Readonly<Record<string, string>> = {
   "menus/:menuId": "MenusPage.tsx",
   "floor-plans/:id": "FloorPlanEditorPage.tsx",
 };
-
-const UNNAMED_RECORDS = ["events/:id", "floor-plans/:id", "menus/:menuId"];
 
 const read = (catalog: object, key: string): string | undefined => {
   const value = key
@@ -199,13 +189,13 @@ describe("ADR-088 one name per destination", () => {
     expect(mismatched.sort()).toEqual(KNOWN_MISMATCHES);
   });
 
-  it("names the record in a record route's crumb, apart from the known debt", () => {
+  it("names the record in a record route's crumb", () => {
     const records = dashboardRoutes.filter((p) => p.includes("/:") && !REDIRECTS.has(p));
     expect(records.filter((p) => !(p in RECORD_PAGES))).toEqual([]);
     const unnamed = records.filter(
       (p) =>
         !/^\s*useRecordCrumb\(/m.test(readFileSync(resolve(__dirname, RECORD_PAGES[p]!), "utf8"))
     );
-    expect(unnamed.sort()).toEqual(UNNAMED_RECORDS);
+    expect(unnamed).toEqual([]);
   });
 });

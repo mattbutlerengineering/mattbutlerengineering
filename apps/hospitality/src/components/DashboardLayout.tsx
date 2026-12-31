@@ -68,7 +68,7 @@ import { FeedbackControl } from "./FeedbackControl.js";
 import { LocalePicker } from "./LocalePicker/index.js";
 import { SignedInUser } from "./SignedInUser.js";
 import { SystemHealthBadge } from "./SystemHealthBadge.js";
-import { availabilityPath } from "./availability/availability-address.js";
+import { availabilityPath, readExplainAddress } from "./availability/availability-address.js";
 import { OnlinePausedPill } from "./availability/OnlinePausedPill.js";
 import { OpenHandoffsIndicator } from "./chat/OpenHandoffsBanner.js";
 import { ChatScopePopover } from "./chat/ChatScopePopover.js";
@@ -563,6 +563,9 @@ function DashboardLayoutInner() {
     const sectionLabel = sectionLabelForSegment(sections, segments[0]!);
     if (sectionLabel) items.push({ label: sectionLabel });
 
+    const { date, partySize } = readExplainAddress(location);
+    const explained = { partySize, ...(date ? { date } : {}) };
+
     // Build intermediate + final crumbs
     let accumulated = "";
     for (let i = 0; i < segments.length; i++) {
@@ -577,7 +580,11 @@ function DashboardLayoutInner() {
       if (isLast || NON_ROUTE_CRUMB_SEGMENTS.has(segments[i]!)) {
         items.push({ label });
       } else {
-        const target = accumulated;
+        // The walk replays one day and party, so its way back returns to them.
+        const target =
+          accumulated === availabilityPath({ view: "explain" })
+            ? availabilityPath({ view: "explain", ...explained })
+            : accumulated;
         items.push({ label, onClick: () => navigate(target) });
       }
     }
@@ -590,7 +597,7 @@ function DashboardLayoutInner() {
     }
 
     return items;
-  }, [location.pathname, navigate, t, recordLabel, sections]);
+  }, [location, navigate, t, recordLabel, sections]);
 
   // Render-time gate: decide before painting any dashboard chrome, instead of
   // in a post-commit effect (#3889). All hooks above must still run

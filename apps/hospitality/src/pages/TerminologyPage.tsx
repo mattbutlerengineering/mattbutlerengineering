@@ -1,6 +1,5 @@
 import { useTranslation } from "react-i18next";
 import type { ParseKeys } from "i18next";
-import { Link } from "react-router";
 import { Heading, Text } from "@mattbutlerengineering/rialto";
 import { PageHeader } from "../components/PageHeader.js";
 import { TerminologyDiagram } from "../components/terminology/TerminologyDiagram.js";
@@ -18,15 +17,7 @@ export function TerminologyPage() {
   const { t } = useTranslation();
   return (
     <div className={styles.page}>
-      <PageHeader
-        title={t("terminology.title")}
-        description={t("terminology.description")}
-        aside={
-          <Link to="/settings" className={styles.link}>
-            {t("terminology.back")}
-          </Link>
-        }
-      />
+      <PageHeader title={t("terminology.title")} description={t("terminology.description")} />
       {TERM_GROUPS.map((group) => (
         <TermSection key={group.id} group={group} />
       ))}

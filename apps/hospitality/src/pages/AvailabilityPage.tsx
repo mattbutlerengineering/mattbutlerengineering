@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import { useTranslation } from "react-i18next";
-import { Link, Navigate, useLocation, useNavigate, useSearchParams } from "react-router";
+import { Navigate, useLocation, useNavigate, useSearchParams } from "react-router";
 import { Skeleton, SkeletonGroup, Stack, Text } from "@mattbutlerengineering/rialto";
 import { regularScheduleOn, resolveDayV2 } from "@mbe/availability";
 import { useVenue } from "../contexts/VenueContext.js";
@@ -360,18 +360,7 @@ function AvailabilityContent({ rootRef }: { readonly rootRef: RefObject<HTMLDivE
       title={t("availabilityHub.routes.calendar")}
       description={description ?? t("availability.description")}
       asideBesideTitle
-      aside={
-        actions || entry.from === "setup" ? (
-          <div className={styles.headerAside}>
-            {actions}
-            {entry.from === "setup" && (
-              <Link to={availabilityPath({ view: "hub" })} className={styles.backLink}>
-                {t("availabilityHub.hours.back")}
-              </Link>
-            )}
-          </div>
-        ) : undefined
-      }
+      aside={actions ? <div className={styles.headerAside}>{actions}</div> : undefined}
     />
   );
 

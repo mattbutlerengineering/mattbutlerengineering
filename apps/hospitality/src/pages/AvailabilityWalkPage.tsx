@@ -87,11 +87,6 @@ export function AvailabilityWalkPage() {
       <PageHeader
         title={t("availabilityWalk.title")}
         description={t("availabilityWalk.description")}
-        aside={
-          <Link to={availabilityPath({ view: "explain", date, partySize })} className={styles.link}>
-            {t("availabilityWalk.back")}
-          </Link>
-        }
       />
       {scope.venueId ? (
         <>

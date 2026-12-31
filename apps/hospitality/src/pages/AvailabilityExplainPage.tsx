@@ -70,11 +70,6 @@ export function AvailabilityExplainPage() {
       <PageHeader
         title={t("availabilityExplain.title")}
         description={t("availabilityExplain.description")}
-        aside={
-          <Link to={availabilityPath({ view: "hub" })} className={styles.link}>
-            {t("availabilityHub.seasonal.back")}
-          </Link>
-        }
       />
       {scope.venueId ? (
         <>
