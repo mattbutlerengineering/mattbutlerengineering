@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { reportHandledError } from "@mbe/sentry/react";
 import type { PassageScene } from "./passage-scene";
 import type { PassageStep } from "./passage-layout";
@@ -23,6 +23,7 @@ export function PassageCanvas({ step, className }: PassageCanvasProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const sceneRef = useRef<PassageScene | null>(null);
   const stepRef = useRef(step);
+  const [failed, setFailed] = useState(false);
 
   // Declared first so the mount effect below reads the step it mounted with.
   useEffect(() => {
@@ -46,8 +47,11 @@ export function PassageCanvas({ step, className }: PassageCanvasProps) {
         sceneRef.current = scene;
       })
       // A stale chunk hash after a deploy, or a renderer that throws: the gate list beside the
-      // canvas carries every fact, so keep no scene (setStep and dispose are optional-chained).
-      .catch((error: unknown) => reportHandledError(error, "passage-scene"));
+      // canvas carries every fact, so drop the canvas and its empty box.
+      .catch((error: unknown) => {
+        reportHandledError(error, "passage-scene");
+        if (!cancelled) setFailed(true);
+      });
     return () => {
       cancelled = true;
       sceneRef.current?.dispose();
@@ -59,5 +63,6 @@ export function PassageCanvas({ step, className }: PassageCanvasProps) {
     sceneRef.current?.setStep(step);
   }, [step]);
 
+  if (failed) return null;
   return <canvas ref={canvasRef} className={className} aria-hidden="true" />;
 }
