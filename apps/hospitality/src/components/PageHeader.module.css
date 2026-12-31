@@ -44,6 +44,15 @@
   max-inline-size: 100%;
 }
 
+/* Several actions passed as siblings. A page that wraps its own actions has one child and keeps
+   its own layout (ADR-086 rule 5). */
+.aside:has(> :nth-child(2)) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--rialto-space-sm);
+}
+
 /* Matches the mobile breakpoint in DashboardLayout.module.css */
 @media (max-width: 767px) {
   .aside {

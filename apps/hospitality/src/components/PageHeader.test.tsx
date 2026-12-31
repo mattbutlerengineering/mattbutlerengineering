@@ -236,3 +236,17 @@ describe("vertical spend above content (#6367 WO-3)", () => {
     });
   });
 });
+
+describe("space between actions (#15345)", () => {
+  // The layout audit measures this in a browser, but it does not run in CI.
+  const css = readFileSync(
+    resolve(dirname(fileURLToPath(import.meta.url)), "PageHeader.module.css"),
+    "utf-8"
+  );
+
+  it("sets a gap between several actions passed straight to the aside", () => {
+    const rule = css.match(/\.aside:has\(> :nth-child\(2\)\)\s*\{([^}]*)\}/)?.[1] ?? "";
+    expect(rule).toMatch(/display:\s*flex/);
+    expect(rule).toMatch(/gap:\s*var\(--rialto-space-sm\)/);
+  });
+});
