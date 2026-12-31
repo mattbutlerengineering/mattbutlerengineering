@@ -95,6 +95,35 @@ export function evaluateCancellationFee(
 }
 
 /**
+ * What a cancellation still moves on a deposit that was partly refunded before. Earlier refunds
+ * count towards the refund, so the fee is at most what is left, and the refund is the rest.
+ */
+export function feeAfterRefunds(
+  fee: CancellationFeeResult,
+  depositAmountCents: number,
+  alreadyRefundedCents: number
+): CancellationFeeResult {
+  if (alreadyRefundedCents <= 0) return fee;
+  const leftCents = Math.max(0, depositAmountCents - alreadyRefundedCents);
+  if (leftCents === 0) {
+    return {
+      feeType: "none",
+      feeAmountCents: 0,
+      refundAmountCents: 0,
+      depositAction: "refund_full",
+    };
+  }
+  const feeAmountCents = Math.min(fee.feeAmountCents, leftCents);
+  const refundAmountCents = leftCents - feeAmountCents;
+  return {
+    ...fee,
+    feeAmountCents,
+    refundAmountCents,
+    depositAction: refundAmountCents > 0 ? "refund_partial" : "forfeit",
+  };
+}
+
+/**
  * Structured, locale-free description of a cancellation policy. Carries no
  * prose and no currency formatting: callers render it through their own
  * message catalog and venue formatters.

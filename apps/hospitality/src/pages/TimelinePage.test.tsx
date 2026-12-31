@@ -1240,6 +1240,38 @@ describe("TimelinePage", () => {
       } as ReturnType<typeof useDepositByReservation>);
     });
 
+    it.each([
+      ["partly", 4_000, 5_000],
+      ["fully", 5_000, undefined],
+    ])(
+      "quotes only what is left of a %s refunded deposit (#15376)",
+      async (_name, postCaptureRefundCents, depositAmountCents) => {
+        vi.mocked(useDepositByReservation).mockReturnValue({
+          data: {
+            status: "applied",
+            amountCents: 5_000,
+            currency: "usd",
+            postCaptureRefundCents,
+          },
+          isLoading: false,
+          error: null,
+        } as ReturnType<typeof useDepositByReservation>);
+        renderPage();
+        fireEvent.click(await screen.findByTestId("res-r1"));
+        expect(useCancellationQuote).toHaveBeenLastCalledWith(
+          expect.objectContaining({
+            depositAmountCents,
+            alreadyRefundedCents: postCaptureRefundCents,
+          })
+        );
+        vi.mocked(useDepositByReservation).mockReturnValue({
+          data: null,
+          isLoading: false,
+          error: null,
+        } as ReturnType<typeof useDepositByReservation>);
+      }
+    );
+
     it("says nothing about money when the booking holds no deposit (#15003)", async () => {
       const cancelReservation = vi.fn().mockResolvedValue(undefined);
       vi.mocked(useTimelineData).mockReturnValue(makeTimelineData({ cancelReservation }));

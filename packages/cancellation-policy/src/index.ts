@@ -8,6 +8,7 @@ export type {
 export {
   describeCancellationPolicy,
   evaluateCancellationFee,
+  feeAfterRefunds,
   formatCancellationTerms,
 } from "./cancellation-policy.js";
 export type { DepositType, DepositQuoteConfig } from "./deposit-quote.js";

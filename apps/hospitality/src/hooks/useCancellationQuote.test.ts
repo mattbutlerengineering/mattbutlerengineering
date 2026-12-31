@@ -52,6 +52,7 @@ describe("evaluateCancellationQuote", () => {
   it("refunds only what is left when a free cancellation follows a partial refund (#15371)", () => {
     const quote = evaluateCancellationQuote(basePolicy, hoursFromNow(4), "usd", NOW, "guest", 4000);
     expect(quote?.fee).toMatchObject({ feeAmountCents: 0, refundAmountCents: 1000 });
+    expect(quote?.label).toBe("No cancellation fee — refund of the remaining $10.00");
   });
 
   it("yields a late-cancellation fee and label after the free window", () => {
@@ -212,6 +213,25 @@ describe("useCancellationQuote", () => {
     );
     expect(result.current.quote?.fee.feeType).toBe("none");
     expect(withQuotedFeeNote("n", result.current.quote)).toBe("n");
+  });
+
+  it("quotes staff the refund of what is left after a partial refund (#15376)", () => {
+    vi.mocked(useVenuePolicy).mockReturnValue({
+      policy: basePolicy,
+      currencyCode: null,
+      isLoading: false,
+      isUnknown: false,
+      refetch: vi.fn(),
+    });
+    const { result } = renderHook(() =>
+      useCancellationQuote({
+        slug: "the-oak-table",
+        reservationTime: new Date(Date.now() + 60 * 60 * 1000),
+        depositAmountCents: 5000,
+        alreadyRefundedCents: 4000,
+      })
+    );
+    expect(result.current.quote?.fee.refundAmountCents).toBe(1000);
   });
 
   it.each([

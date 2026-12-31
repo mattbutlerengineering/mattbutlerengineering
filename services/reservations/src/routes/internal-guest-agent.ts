@@ -21,7 +21,9 @@ import {
 } from "@mbe/types";
 import { registerEndpoint } from "@mbe/service-bootstrap";
 import { validateDateString } from "@mbe/database";
-import { evaluateCancellationFee } from "../services/cancellation-policy.js";
+import type { CancellationFeeResult } from "@mbe/cancellation-policy";
+import type { Deposit } from "../generated/prisma/index.js";
+import { evaluateCancellationFee, feeAfterRefunds } from "../services/cancellation-policy.js";
 import { partyCame } from "../services/party-came.js";
 import {
   DuplicateGuestAgentConfirmNonceError,
@@ -125,6 +127,37 @@ function computeBaseDepositCents(
   return policy.depositType === "per_person"
     ? policy.depositAmountCents * partySize
     : policy.depositAmountCents;
+}
+
+/** The fee and refund a guest's cancel would really make now, as `resolveDeposit` decides them. */
+function quoteCancellation(
+  deposit: Deposit | null,
+  policy: VenuePolicy | null,
+  came: boolean,
+  startTime: Date
+): CancellationFeeResult {
+  // A late fee whose refund never went out: cancelling again sends the saved amount.
+  if (deposit?.status === "partial_refunded" && !came && deposit.refundAmountCents !== null) {
+    return {
+      feeType: "late",
+      feeAmountCents: deposit.amountCents - deposit.refundAmountCents,
+      refundAmountCents: deposit.refundAmountCents,
+      depositAction: "refund_partial",
+    };
+  }
+  const isLive = deposit?.status === "held" || deposit?.status === "applied";
+  if (!isLive || came) return evaluateCancellationFee(null, startTime, new Date());
+  const fee = evaluateCancellationFee(
+    {
+      depositAmountCents: deposit.amountCents,
+      freeCancellationHours: policy?.freeCancellationHours ?? null,
+      lateCancellationFeePercent: policy?.lateCancellationFeePercent ?? null,
+      noShowFeePercent: policy?.noShowFeePercent ?? null,
+    },
+    startTime,
+    new Date()
+  );
+  return feeAfterRefunds(fee, deposit.amountCents, deposit.postCaptureRefundCents ?? 0);
 }
 
 const DIETARY_PREFIX = "Dietary restrictions:";
@@ -1052,18 +1085,7 @@ export function registerInternalGuestAgentRoutes(
           venueService.getPolicyById(venueId),
           partyCame(reservation),
         ]);
-        const fee = evaluateCancellationFee(
-          deposit && policy?.freeCancellationHours != null && !came
-            ? {
-                depositAmountCents: deposit.amountCents,
-                freeCancellationHours: policy.freeCancellationHours,
-                lateCancellationFeePercent: policy.lateCancellationFeePercent ?? null,
-                noShowFeePercent: policy.noShowFeePercent ?? null,
-              }
-            : null,
-          new Date(reservation.startTime),
-          new Date()
-        );
+        const fee = quoteCancellation(deposit, policy, came, new Date(reservation.startTime));
 
         await recordAuditSafe(venueId, token.id, "modify_or_cancel_reservation", 200);
         return reply.code(200).send({

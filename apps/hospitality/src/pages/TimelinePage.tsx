@@ -279,8 +279,11 @@ function LiveTimelinePage() {
     isLoading: depositLoading,
     error: depositError,
   } = useDepositByReservation(selectedReservation?.id);
+  const alreadyRefundedCents = heldDeposit?.postCaptureRefundCents ?? 0;
   const heldDepositCents =
-    heldDeposit && (heldDeposit.status === "held" || heldDeposit.status === "applied")
+    heldDeposit &&
+    (heldDeposit.status === "held" || heldDeposit.status === "applied") &&
+    alreadyRefundedCents < heldDeposit.amountCents
       ? heldDeposit.amountCents
       : null;
   const {
@@ -294,6 +297,7 @@ function LiveTimelinePage() {
     currency: selectedVenue?.currencyCode?.toLowerCase(),
     guestEmail: selectedReservation?.guestEmail,
     depositAmountCents: heldDepositCents ?? undefined,
+    alreadyRefundedCents,
   });
   // The refund is of the deposit this booking holds: no deposit, no money wording (#15003).
   const hasFee = !isEventTable && !depositLoading && heldDepositCents !== null;
