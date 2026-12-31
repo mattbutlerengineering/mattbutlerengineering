@@ -7,7 +7,7 @@ const GUEST_URL = `menu/${VENUE_SLUG}/dinner`;
 /** Owner creates the Draft "Dinner" menu with a Starters section holding Soup and Bread. */
 async function buildDinnerMenu(page: Page): Promise<void> {
   await page.goto("menus");
-  await page.getByRole("button", { name: "New menu" }).first().click();
+  await page.getByRole("button", { name: "New menu" }).click();
 
   const newMenu = page.getByRole("form", { name: "New menu" });
   await newMenu.getByLabel("Name", { exact: true }).fill("Dinner");

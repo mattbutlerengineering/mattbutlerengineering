@@ -63,23 +63,6 @@
   margin-block-end: var(--rialto-space-md);
 }
 
-/* ── Activity Summary Grid ──────────────────── */
-
-.activityGrid {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: var(--rialto-space-lg);
-}
-
-.activityItem {
-  display: flex;
-  flex-direction: column;
-  gap: var(--rialto-space-xs);
-  padding: var(--rialto-space-md);
-  background: var(--rialto-surface-recessed);
-  border-radius: var(--rialto-radius-default);
-}
-
 /* ── Session Instrument Cluster ─────────────── */
 
 .sessionCluster {
@@ -155,10 +138,6 @@
 
   .heroAction {
     align-self: stretch;
-  }
-
-  .activityGrid {
-    grid-template-columns: 1fr;
   }
 
   .sessionReadout {
