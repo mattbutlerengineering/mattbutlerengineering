@@ -230,6 +230,7 @@ function TraceResult(props: {
   const walked = result.times.filter((row) => walkTimeOf(row.minute) === walk.time).map(rowKey);
   const openRow = walked.find((key) => key === pressed) ?? walked[0];
   const openServiceId = result.times.find((row) => rowKey(row) === openRow)?.serviceId;
+  const { focusAfter } = useFocusAfter();
   // A shared link opens far down a long list: bring its walk into view, once. Braces, because
   // newer browsers return a promise here, which React would take for a cleanup.
   const sharedRef = useRef<HTMLDivElement>(null);
@@ -312,7 +313,10 @@ function TraceResult(props: {
               <Button
                 variant="secondary"
                 size="sm"
-                onClick={() => walk.change({ time: undefined })}
+                onClick={() => {
+                  walk.change({ time: undefined });
+                  focusAfter({ kind: "pageHeading" });
+                }}
               >
                 {t("availabilityExplain.closeWalk")}
               </Button>

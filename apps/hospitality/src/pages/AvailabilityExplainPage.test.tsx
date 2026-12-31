@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { createMemoryRouter, Outlet, RouterProvider, useLocation } from "react-router";
 import { axe } from "vitest-axe";
@@ -265,6 +265,9 @@ describe("AvailabilityExplainPage", () => {
 
     it("brings the walk a shared link opens into view, and leaves a pressed one where it is", () => {
       const scrolled = vi.fn();
+      onTestFinished(() => {
+        Reflect.deleteProperty(window.HTMLElement.prototype, "scrollIntoView");
+      });
       window.HTMLElement.prototype.scrollIntoView = function (this: HTMLElement) {
         scrolled(this.textContent);
         // As newer browsers do.
@@ -309,7 +312,11 @@ describe("AvailabilityExplainPage", () => {
       expect(
         await within(section).findByRole("heading", { name: "Gate 6 of 8: Blocks" })
       ).toBeInTheDocument();
-      fireEvent.click(within(section).getByRole("button", { name: "Close the walk" }));
+      const close = within(section).getByRole("button", { name: "Close the walk" });
+      close.focus();
+      fireEvent.click(close);
+      // The button goes with its walk, so focus has to land somewhere that stays.
+      expect(screen.getByRole("heading", { level: 1 })).toHaveFocus();
       expect(screen.queryByRole("heading", { name: /^Gate/ })).not.toBeInTheDocument();
       expect(where()).toBe(ENTRY);
     });
