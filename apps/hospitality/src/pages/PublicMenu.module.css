@@ -137,8 +137,10 @@
   white-space: nowrap;
 }
 
+/* Inherit the link's colour: the rialto Text span would otherwise pin it to primary. */
 .courseLink .courseName {
   min-inline-size: 0;
+  color: inherit;
   font-size: var(--rialto-text-sm);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -188,7 +190,8 @@
     align-items: stretch;
     max-block-size: calc(100dvh - 2 * var(--rialto-space-xl));
     margin: 0;
-    padding: 0;
+    /* Room for the outset focus ring, which the scrolling column would otherwise clip. */
+    padding: var(--rialto-space-xs);
     overflow-y: auto;
     background: none;
     border-block-end: none;

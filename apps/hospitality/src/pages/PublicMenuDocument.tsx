@@ -8,7 +8,7 @@ import styles from "./PublicMenu.module.css";
 
 /**
  * Guest-facing menu, set like a printed menu card: the courses as an index the guest can jump
- * through (a sticky strip on a phone, a column beside the menu from 1024px), each course under a
+ * through (a sticky strip on a phone, a column beside the menu from 1025px), each course under a
  * display heading, each dish with its price on a dotted leader, and Book a table as the main action.
  */
 export function PublicMenuDocument({
