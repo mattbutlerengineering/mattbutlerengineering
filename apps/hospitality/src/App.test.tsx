@@ -338,6 +338,19 @@ describe("App", () => {
     expect(css).toMatch(/html:has\(\[data-guest-surface\]\) \{\s*--rialto-text-xs: 0\.75rem;/);
   });
 
+  it.each([
+    ["PublicBookingPage", "menuLink"],
+    ["PublicMenu", "bookLink"],
+    ["PublicFeedbackPage", "submitButton"],
+  ])("gives %s .%s a 44px touch height (#15335)", (file, rule) => {
+    const css = readFileSync(
+      resolve(dirname(fileURLToPath(import.meta.url)), `pages/${file}.module.css`),
+      "utf8"
+    );
+    const touch = css.slice(css.indexOf("@media (pointer: coarse)"));
+    expect(touch).toMatch(new RegExp(`^[^{]*\\{\\s*\\.${rule} \\{[^}]*min-block-size: 44px;`));
+  });
+
   it("gives the nav the landing's sky, and none on any other screen", async () => {
     const { container } = renderAt({ phase: "signed-out", afterSignOut: false });
     const navSky = container.querySelector("[data-nav-sky]");
