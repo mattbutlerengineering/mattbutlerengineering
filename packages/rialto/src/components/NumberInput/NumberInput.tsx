@@ -224,14 +224,20 @@ export const NumberInput = forwardRef<HTMLDivElement, NumberInputProps>(
       intervalRef.current = null;
     }, []);
 
-    const startRepeat = useCallback((event: React.PointerEvent, action: () => void) => {
-      // A right or middle click is not a press, and its context menu can swallow the release.
-      if (event.button !== 0) return;
-      action();
-      timerRef.current = setTimeout(() => {
-        intervalRef.current = setInterval(action, REPEAT_INTERVAL);
-      }, INITIAL_DELAY);
-    }, []);
+    const startRepeat = useCallback(
+      (event: React.PointerEvent, action: () => void) => {
+        // A right or middle click is not a press, and its context menu can swallow the release.
+        if (event.button !== 0) return;
+        // A second finger can press before the first lifts. Without this its timers
+        // overwrite the first press's, which nothing can then clear.
+        stopRepeat();
+        action();
+        timerRef.current = setTimeout(() => {
+          intervalRef.current = setInterval(action, REPEAT_INTERVAL);
+        }, INITIAL_DELAY);
+      },
+      [stopRepeat]
+    );
 
     useEffect(() => stopRepeat, [stopRepeat]);
 
