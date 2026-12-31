@@ -264,12 +264,17 @@ export function HomePage() {
         title={t("home.title")}
         description={user?.name ? t("home.welcomeNamed", { name: user.name }) : t("home.welcome")}
         aside={
-          openState && (
-            <NeonSign
-              state={openState.state}
-              aria-label={formatVenueOpenLabel(openState, fmt.formatLocalTime, t)}
-            />
-          )
+          <>
+            {openState && (
+              <NeonSign
+                state={openState.state}
+                aria-label={formatVenueOpenLabel(openState, fmt.formatLocalTime, t)}
+              />
+            )}
+            <Button variant="primary" onClick={() => navigate("/timeline?walkin=true")}>
+              {t("home.actions.walkIn")}
+            </Button>
+          </>
         }
       />
 
@@ -299,9 +304,6 @@ export function HomePage() {
         {isLoading ? <StatsLoading /> : showData && <StatRow stats={stats} />}
 
         <div className={styles.actionsRow}>
-          <Button variant="secondary" size="sm" onClick={() => navigate("/timeline?walkin=true")}>
-            {t("home.actions.walkIn")}
-          </Button>
           {!isHost && (
             <Button
               variant="secondary"

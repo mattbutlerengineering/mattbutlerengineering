@@ -751,8 +751,27 @@ function LiveTimelinePage() {
       <PageHeader
         title={t("timeline.page.title")}
         description={t("timeline.page.description")}
-        aside={<TimelineTonight selectedDate={selectedDate} />}
-        asideBesideTitle
+        aside={
+          <>
+            <TimelineTonight selectedDate={selectedDate} />
+            {walkInDisabled && (
+              <Text as="span" id={walkInCaptionId} variant="caption" color="secondary">
+                {t("timeline.page.walkInDisabled")}
+              </Text>
+            )}
+            <Button
+              ref={walkInButtonRef}
+              variant="primary"
+              size="md"
+              onClick={(event) => openWalkInDialog(event.currentTarget)}
+              className={styles.walkInButton}
+              disabled={walkInDisabled}
+              aria-describedby={walkInDisabled ? walkInCaptionId : undefined}
+            >
+              {t("timeline.page.walkIn")}
+            </Button>
+          </>
+        }
       />
 
       <LiveStatus status={status} />
@@ -787,28 +806,6 @@ function LiveTimelinePage() {
               >
                 {t("timeline.page.today")}
               </Button>
-            )}
-            <Button
-              ref={walkInButtonRef}
-              variant="primary"
-              size="md"
-              onClick={(event) => openWalkInDialog(event.currentTarget)}
-              className={styles.walkInButton}
-              disabled={walkInDisabled}
-              aria-describedby={walkInDisabled ? walkInCaptionId : undefined}
-            >
-              {t("timeline.page.walkIn")}
-            </Button>
-            {walkInDisabled && (
-              <Text
-                as="span"
-                id={walkInCaptionId}
-                variant="caption"
-                color="secondary"
-                className={styles.walkInCaption}
-              >
-                {t("timeline.page.walkInDisabled")}
-              </Text>
             )}
           </div>
 
