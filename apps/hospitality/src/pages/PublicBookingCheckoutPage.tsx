@@ -35,6 +35,8 @@ import { homeUrl, manageReservationUrl } from "../lib/host-brand.js";
 import {
   clearStoredCheckout,
   markCheckoutConfirmed,
+  readCheckoutAmount,
+  storeCheckoutAmount,
   wasCheckoutConfirmed,
   readCheckoutFragment,
   readStoredCheckout,
@@ -95,6 +97,8 @@ function PublicBookingCheckoutContent({
     manageToken?: string;
     /** Absent when the booking was finished after a reload. */
     paymentIntentId?: string;
+    /** Set after a reload: what was authorised before it, or null when that is not known. */
+    resumedAmountCents?: number | null;
     hold: ReservationHold;
   } | null>(null);
   const confirmingRef = useRef<string | null>(null);
@@ -204,10 +208,15 @@ function PublicBookingCheckoutContent({
     };
   }, [venueConfig]);
 
+  const resumedCents = confirmed?.resumedAmountCents;
   const chargedCents =
-    existingIntent && existingIntent.holdId === activeHold?.id ? existingIntent.amountCents : null;
+    existingIntent && existingIntent.holdId === activeHold?.id
+      ? existingIntent.amountCents
+      : (resumedCents ?? null);
   const effectivePaymentConfig = useMemo(() => {
     if (!activeHold || !venue || !venueConfig) return null;
+    // The local quote can differ from what was authorised, so an unknown amount is not shown (#15467).
+    if (resumedCents === null) return null;
     const quoted = effectiveDepositPolicy({
       depositConfig,
       venueSlug: venue.slug,
@@ -218,7 +227,15 @@ function PublicBookingCheckoutContent({
       currency: venueConfig.currencyCode,
     });
     return withChargedAmount(quoted, activeHold.partySize, chargedCents);
-  }, [depositConfig, activeHold, venue, venueConfig, stripePublishableKey, chargedCents]);
+  }, [
+    depositConfig,
+    activeHold,
+    venue,
+    venueConfig,
+    stripePublishableKey,
+    chargedCents,
+    resumedCents,
+  ]);
 
   const cancellationPolicySummary = useDepositCancellationTerms(
     effectivePaymentConfig,
@@ -237,6 +254,7 @@ function PublicBookingCheckoutContent({
     amountCents: number
   ) => {
     setExistingIntent({ holdId: createdHoldId, clientSecret, intentType, amountCents });
+    storeCheckoutAmount(createdHoldId, amountCents);
   };
 
   const handleHoldExtended = (expiresAt: string) => {
@@ -309,8 +327,10 @@ function PublicBookingCheckoutContent({
         body
       );
       if (!mountedRef.current) return undefined;
+      const resumedAmountCents = readCheckoutAmount(hold.id);
       clearStoredCheckout(hold.id);
-      setConfirmed({ reservation, manageToken, hold });
+      markCheckoutConfirmed(hold.id);
+      setConfirmed({ reservation, manageToken, hold, resumedAmountCents });
       return undefined;
     } catch (err) {
       if (!mountedRef.current) return undefined;

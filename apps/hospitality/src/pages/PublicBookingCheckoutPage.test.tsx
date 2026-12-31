@@ -373,6 +373,38 @@ describe("PublicBookingCheckoutPage (#13694)", () => {
     expect(window.sessionStorage.getItem("mbe:checkout-session:hold_1")).toBeNull();
   });
 
+  it("shows the amount authorised before the reload, then that the booking is confirmed (#15467)", async () => {
+    // Deposits off with a stored amount: the server charged the table's fee alone.
+    mockGetPublicConfig.mockResolvedValue({
+      ...venueConfigFixture,
+      deposit: { ...venueConfigFixture.deposit, enabled: false },
+    });
+    mockGetForVenue.mockResolvedValue({ ...holdFixture, upgradeFeeCents: 1500 });
+    mockConfirmForVenue.mockResolvedValueOnce({ reservation: { id: "res_1" }, manageToken: null });
+    const url = "/book/the-oak-table/checkout?holdId=hold_1";
+    const first = renderPage(`${url}#session=sess_secret`);
+    fireEvent.click(await screen.findByRole("button", { name: "Open intent" }));
+    first.unmount();
+
+    const second = renderPage(url);
+    fireEvent.click(await screen.findByRole("button", { name: "Deposit exists" }));
+    expect((await screen.findByTestId("confirmation-deposit")).textContent).toBe("1500:usd");
+    second.unmount();
+
+    renderPage(url);
+    expect(screen.getByText("Your booking is confirmed")).toBeInTheDocument();
+  });
+
+  it("shows no amount after a reload when it does not know what was authorised (#15467)", async () => {
+    window.sessionStorage.setItem("mbe:checkout-session:hold_1", "sess_from_storage");
+    mockConfirmForVenue.mockResolvedValueOnce({ reservation: { id: "res_1" }, manageToken: null });
+    renderPage("/book/the-oak-table/checkout?holdId=hold_1");
+
+    fireEvent.click(await screen.findByRole("button", { name: "Deposit exists" }));
+
+    expect((await screen.findByTestId("confirmation-deposit")).textContent).toBe("none:none");
+  });
+
   it("stays on the payment step when the existing deposit was never authorised", async () => {
     window.sessionStorage.setItem("mbe:checkout-session:hold_1", "sess_from_storage");
     mockConfirmForVenue.mockRejectedValueOnce(
