@@ -351,8 +351,10 @@ export function TimeUpgradeStatusBar({
 
           {changesQuery.isLoading && (
             <SkeletonGroup>
-              <Skeleton variant="rect" height={64} />
-              <Skeleton variant="rect" height={64} />
+              <Stack gap="sm">
+                <Skeleton variant="rect" height={64} />
+                <Skeleton variant="rect" height={64} />
+              </Stack>
             </SkeletonGroup>
           )}
 
