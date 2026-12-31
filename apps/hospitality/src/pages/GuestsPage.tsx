@@ -61,19 +61,15 @@ const ADD_GUEST_INITIAL: AddGuestFormValues = { name: "", email: "", phone: "", 
 /* ── Loading skeleton ───────────────────────── */
 
 function GuestsLoadingSkeleton() {
-  const { t } = useTranslation();
   return (
-    <div className={styles.container}>
-      <PageHeader title={t("guests.title")} description={t("guests.description")} />
-      <SkeletonGroup>
-        <div className={styles.segmentsGrid}>
-          {Array.from({ length: 4 }, (_, i) => (
-            <Skeleton key={i} variant="card" width="100%" height={80} />
-          ))}
-        </div>
-        <Skeleton variant="card" width="100%" height={300} />
-      </SkeletonGroup>
-    </div>
+    <SkeletonGroup>
+      <div className={styles.segmentsGrid}>
+        {Array.from({ length: 4 }, (_, i) => (
+          <Skeleton key={i} variant="card" width="100%" height={80} />
+        ))}
+      </div>
+      <Skeleton variant="card" width="100%" height={300} />
+    </SkeletonGroup>
   );
 }
 
@@ -316,94 +312,93 @@ export function GuestsPage({ _useGuestDirectory }: GuestsPageProps = {}) {
     );
   }
 
-  if (isLoading && guests.length === 0 && tab === "guests") {
-    return <GuestsLoadingSkeleton />;
-  }
+  const directoryPanel =
+    isLoading && guests.length === 0 ? (
+      <GuestsLoadingSkeleton />
+    ) : (
+      <>
+        <SearchOrchestrator
+          searchQuery={searchQuery}
+          onSearchChange={setSearchQuery}
+          onAddGuest={() => setAddDialogOpen(true)}
+          guestCount={guests.length}
+          totalCount={totalCount}
+          isSearchActive={isSearchActive}
+          isLoading={isLoading || guestsUnknown}
+          isEmpty={!error && guests.length === 0}
+        />
 
-  const directoryPanel = (
-    <>
-      <SearchOrchestrator
-        searchQuery={searchQuery}
-        onSearchChange={setSearchQuery}
-        onAddGuest={() => setAddDialogOpen(true)}
-        guestCount={guests.length}
-        totalCount={totalCount}
-        isSearchActive={isSearchActive}
-        isLoading={isLoading || guestsUnknown}
-        isEmpty={!error && guests.length === 0}
-      />
+        <div data-testid="primary-content">
+          {/* Segments Overview */}
+          {(segments ?? []).length > 0 && (
+            <div className={styles.segmentsGrid}>
+              {(segments ?? []).map((segment: GuestSegment, index: number) => (
+                <Card
+                  key={segment.name}
+                  className={styles.segmentCard}
+                  style={{
+                    borderInlineStartColor:
+                      SEGMENT_ACCENT_COLORS[index % SEGMENT_ACCENT_COLORS.length],
+                  }}
+                >
+                  <Stat label={segmentName(segment.name, t)} value={segment.count} />
+                </Card>
+              ))}
+            </div>
+          )}
 
-      <div data-testid="primary-content">
-        {/* Segments Overview */}
-        {(segments ?? []).length > 0 && (
-          <div className={styles.segmentsGrid}>
-            {(segments ?? []).map((segment: GuestSegment, index: number) => (
-              <Card
-                key={segment.name}
-                className={styles.segmentCard}
-                style={{
-                  borderInlineStartColor:
-                    SEGMENT_ACCENT_COLORS[index % SEGMENT_ACCENT_COLORS.length],
-                }}
+          {loadFailure && (
+            <ErrorRetryBanner
+              title={t("guests.loadFailed")}
+              error={loadFailure.detail}
+              details={loadFailure.raw}
+              onRetry={refetch}
+            />
+          )}
+
+          <Text className={styles.srOnly} aria-live="polite" role="status">
+            {guestsUnknown ? "" : t("guests.shown", { count: guests.length })}
+          </Text>
+
+          {!isLoading && guests.length > 0 && (
+            <GuestTable
+              guests={guests}
+              selectedGuestId={selectedGuestId}
+              onRowClick={selectGuest}
+              isBusy={isPlaceholderData}
+            />
+          )}
+
+          {!isSearchActive && (totalPages > 1 || page > 1) && (
+            <Stack direction="row" gap="sm" align="center" justify="center">
+              <Button
+                variant="ghost"
+                aria-label={t("guests.pagination.previousAria")}
+                disabled={page <= 1}
+                onClick={() => setPage(page - 1)}
               >
-                <Stat label={segmentName(segment.name, t)} value={segment.count} />
-              </Card>
-            ))}
-          </div>
-        )}
+                {t("guests.pagination.previous")}
+              </Button>
+              <Text variant="caption" color="secondary">
+                {guestsUnknown
+                  ? t("guests.pagination.pageOnly", { page })
+                  : t("guests.pagination.page", { page, total: totalPages })}
+              </Text>
+              <Button
+                variant="ghost"
+                aria-label={t("guests.pagination.nextAria")}
+                disabled={page >= totalPages}
+                onClick={() => setPage(page + 1)}
+              >
+                {t("guests.pagination.next")}
+              </Button>
+            </Stack>
+          )}
+        </div>
 
-        {loadFailure && (
-          <ErrorRetryBanner
-            title={t("guests.loadFailed")}
-            error={loadFailure.detail}
-            details={loadFailure.raw}
-            onRetry={refetch}
-          />
-        )}
-
-        <Text className={styles.srOnly} aria-live="polite" role="status">
-          {guestsUnknown ? "" : t("guests.shown", { count: guests.length })}
-        </Text>
-
-        {!isLoading && guests.length > 0 && (
-          <GuestTable
-            guests={guests}
-            selectedGuestId={selectedGuestId}
-            onRowClick={selectGuest}
-            isBusy={isPlaceholderData}
-          />
-        )}
-
-        {!isSearchActive && (totalPages > 1 || page > 1) && (
-          <Stack direction="row" gap="sm" align="center" justify="center">
-            <Button
-              variant="ghost"
-              aria-label={t("guests.pagination.previousAria")}
-              disabled={page <= 1}
-              onClick={() => setPage(page - 1)}
-            >
-              {t("guests.pagination.previous")}
-            </Button>
-            <Text variant="caption" color="secondary">
-              {guestsUnknown
-                ? t("guests.pagination.pageOnly", { page })
-                : t("guests.pagination.page", { page, total: totalPages })}
-            </Text>
-            <Button
-              variant="ghost"
-              aria-label={t("guests.pagination.nextAria")}
-              disabled={page >= totalPages}
-              onClick={() => setPage(page + 1)}
-            >
-              {t("guests.pagination.next")}
-            </Button>
-          </Stack>
-        )}
-      </div>
-
-      <RegularsClubPanel />
-    </>
-  );
+        <RegularsClubPanel />
+      </>
+    );
 
   return (
     <div className={styles.container}>

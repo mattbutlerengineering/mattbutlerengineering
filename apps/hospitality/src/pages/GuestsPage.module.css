@@ -6,7 +6,7 @@
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  margin-block-end: var(--rialto-space-lg);
+  margin-block-end: var(--rialto-space-sm);
   gap: var(--rialto-space-md);
   /* The search controls (flex-shrink: 0) and the result-count caption do not always fit one row:
      at 769 to 815px (fr-CA) and 769 to 829px (es-MX) the caption was squeezed to one word and

@@ -462,6 +462,24 @@ describe("GuestsPage", () => {
     expect(screen.getByTestId("recovery-inbox")).toBeInTheDocument();
   });
 
+  it("keeps the tabs in place while the directory loads, so the one just pressed stays focused", () => {
+    renderPage({ isLoading: true, guests: [] }, {}, "/guests?tab=recovery");
+    const guestsTab = screen.getByRole("tab", { name: "Guests" });
+
+    fireEvent.click(guestsTab);
+
+    expect(guestsTab).toBeInTheDocument();
+    expect(screen.getAllByTestId("skeleton").length).toBeGreaterThan(0);
+  });
+
+  it("opens a linked guest without leaving the Recovery Desk", () => {
+    const selectGuest = vi.fn();
+    renderPage({ selectGuest }, {}, "/guests?tab=recovery&guest=g1");
+
+    expect(selectGuest).toHaveBeenCalledWith("g1");
+    expect(screen.getByTestId("recovery-inbox")).toBeInTheDocument();
+  });
+
   it("shows happy guests' notes under the Recovery Desk (#15045)", () => {
     renderPage({}, {}, "/guests?tab=recovery");
 

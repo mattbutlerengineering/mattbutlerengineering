@@ -53,6 +53,7 @@ describe("chatActionDestination", () => {
   it("sends the other resources to their own pages", () => {
     expect(chatActionDestination("add_guest", {})).toBe("/guests");
     expect(chatActionDestination("send_win_back", {})).toBe("/guests");
+    expect(chatActionDestination("send_recovery_reply", {})).toBe("/guests?tab=recovery");
     expect(chatActionDestination("add_to_waitlist", {})).toBe("/waitlist");
     expect(chatActionDestination("seat_waitlist_party", {})).toBe("/waitlist");
     expect(chatActionDestination("update_menu_item", {})).toBe("/menus");
