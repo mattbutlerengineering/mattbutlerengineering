@@ -79,26 +79,28 @@
   width: 24px;
   height: 24px;
   border-radius: var(--rialto-radius-round);
+  /* stylelint-disable color-named -- specular top highlight mixes elevated surface toward pure white */
   background: linear-gradient(
     180deg,
     color-mix(in srgb, var(--rialto-surface-elevated) 70%, white) 0%,
     var(--rialto-surface-elevated) 100%
   );
+  /* stylelint-enable color-named */
   border: 1px solid var(--rialto-border-strong);
   box-shadow:
-    0 1px 3px rgb(26 25 24 / 0.15),
-    0 0 1px rgb(26 25 24 / 0.1);
+    0 1px 3px color-mix(in srgb, var(--rialto-text-primary) 15%, transparent),
+    0 0 1px color-mix(in srgb, var(--rialto-text-primary) 10%, transparent);
   inset-inline-start: 0;
   transform: translate(-50%, -50%);
   cursor: grab;
   pointer-events: auto;
-  z-index: 1;
+  z-index: var(--rialto-z-local);
 }
 
 .knob:hover {
   border-color: var(--rialto-accent);
   box-shadow:
-    0 1px 3px rgb(26 25 24 / 0.15),
+    0 1px 3px color-mix(in srgb, var(--rialto-text-primary) 15%, transparent),
     0 0 0 3px var(--rialto-accent-muted);
 }
 

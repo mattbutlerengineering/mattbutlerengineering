@@ -14,7 +14,7 @@
   display: inline-flex;
   padding: var(--rialto-space-2xs);
   border-radius: var(--rialto-radius-round);
-  gap: 2px;
+  gap: calc(var(--rialto-space-2xs) / 2);
   min-inline-size: 0;
   max-inline-size: 100%;
 }
@@ -74,7 +74,7 @@
   composes: focusRing from "../../styles/surfaces.module.css";
 
   position: relative;
-  z-index: 1;
+  z-index: var(--rialto-z-local);
   padding: var(--rialto-space-xs) var(--rialto-space-md);
   font-family: var(--rialto-font-sans);
   font-size: var(--rialto-text-sm);

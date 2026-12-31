@@ -15,11 +15,13 @@
    Slightly more reflective for elevated interactive elements.
    ──────────────────────────────────────────────── */
 .aluminumPolished {
+  /* stylelint-disable color-named -- specular top highlight mixes elevated surface toward pure white */
   background: linear-gradient(
     180deg,
     color-mix(in srgb, var(--rialto-surface-elevated) 70%, white) 0%,
     var(--rialto-surface-elevated) 100%
   );
+  /* stylelint-enable color-named */
   border: 1px solid var(--rialto-border);
   box-shadow: var(--rialto-shadow-elevated);
 }
@@ -31,6 +33,7 @@
    every theme: a translucent fill let page content
    show through modals and menus (#9869).
    ──────────────────────────────────────────────── */
+/* stylelint-disable function-disallowed-list -- glass edge specular highlights use translucent white */
 .glass {
   background: var(--rialto-surface-elevated);
   border: 1px solid rgb(255 255 255 / 0.5);
@@ -52,6 +55,7 @@
     inset 0 1px 0 rgb(255 255 255 / 0.08),
     inset 1px 0 0 rgb(255 255 255 / 0.04);
 }
+/* stylelint-enable function-disallowed-list */
 
 /* ── Recessed Channel ────────────────────────────
    Inner shadow + slightly darker surface.
@@ -80,6 +84,7 @@
    components (Input, Button, Badge, etc.) adapt
    automatically — no prop changes needed.
    ──────────────────────────────────────────────── */
+/* stylelint-disable color-no-hex, function-disallowed-list -- darkSurface defines local dark-theme token overrides */
 .darkSurface {
   position: relative;
   overflow: hidden;
@@ -95,6 +100,7 @@
   --rialto-border: rgb(255 255 255 / 0.35); /* 3.24:1 on #1a1918 — WCAG AA UI */
   --rialto-border-strong: rgb(255 255 255 / 0.5); /* 5.24:1 on #1a1918 — WCAG AA UI */
 }
+/* stylelint-enable color-no-hex, function-disallowed-list */
 
 /* ── Atmosphere ────────────────────────────────
    Warm gold ambient orbs and vignette.
@@ -104,11 +110,13 @@
   position: absolute;
   inset: 0;
   pointer-events: none;
+  /* stylelint-disable function-disallowed-list -- multi-tone amber atmospheric orbs and vignette */
   background:
     radial-gradient(ellipse 700px 550px at 25% 15%, rgb(196 146 42 / 0.12) 0%, transparent 65%),
     radial-gradient(ellipse 500px 400px at 80% 75%, rgb(180 120 40 / 0.08) 0%, transparent 65%),
     radial-gradient(ellipse 300px 300px at 55% 40%, rgb(212 162 58 / 0.04) 0%, transparent 60%),
     radial-gradient(ellipse at 50% 50%, rgb(40 36 32 / 0) 0%, rgb(20 18 16 / 0.6) 100%);
+  /* stylelint-enable function-disallowed-list */
 }
 
 /* ── Grain ─────────────────────────────────────
@@ -136,6 +144,7 @@
   overflow: hidden;
 }
 
+/* stylelint-disable function-disallowed-list -- brushed-metal specular sheen uses translucent white */
 .shimmer::before {
   content: "";
   position: absolute;
@@ -165,6 +174,7 @@
   );
   background-size: 250% 100%;
 }
+/* stylelint-enable function-disallowed-list */
 
 @media (prefers-reduced-motion: reduce) {
   .shimmer::before {

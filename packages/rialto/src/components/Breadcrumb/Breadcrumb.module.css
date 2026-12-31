@@ -40,8 +40,8 @@
   color: var(--rialto-text-secondary);
   text-decoration: none;
   border-radius: var(--rialto-radius-sharp);
-  padding: 4px 4px;
-  margin: -4px -4px;
+  padding: var(--rialto-space-2xs);
+  margin: calc(var(--rialto-space-2xs) * -1);
   cursor: pointer;
   transition:
     color var(--rialto-duration-fast) var(--rialto-ease-precision),
@@ -58,14 +58,14 @@
   font-size: var(--rialto-text-sm);
   font-weight: var(--rialto-weight-medium);
   color: var(--rialto-text-primary);
-  padding: 2px 0;
+  padding: calc(var(--rialto-space-2xs) / 2) 0;
 }
 
 /* A section label: a parent with nowhere to go, muted so only the current page carries weight */
 .section {
   font-size: var(--rialto-text-sm);
   color: var(--rialto-text-secondary);
-  padding: 2px 0;
+  padding: calc(var(--rialto-space-2xs) / 2) 0;
 }
 
 .link,
@@ -95,9 +95,9 @@
 .ellipsis {
   font-size: var(--rialto-text-sm);
   color: var(--rialto-text-tertiary);
-  padding: 2px 2px;
+  padding: calc(var(--rialto-space-2xs) / 2);
   cursor: default;
-  letter-spacing: 0.1em;
+  letter-spacing: var(--rialto-tracking-wide);
 }
 
 /* Touch devices: the link is a 44px target without moving the trail (WCAG 2.5.8, ADR-054). */

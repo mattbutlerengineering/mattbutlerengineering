@@ -11,7 +11,7 @@
   position: absolute;
   top: calc(100% + 4px);
   inset-inline-start: 0;
-  z-index: 100;
+  z-index: var(--rialto-z-dropdown);
   min-width: 180px;
   max-inline-size: calc(100vw - 16px);
   padding: var(--rialto-space-2xs) 0;
@@ -154,7 +154,7 @@
   font-size: var(--rialto-text-xs);
   font-family: var(--rialto-font-mono);
   color: var(--rialto-text-tertiary);
-  letter-spacing: 0.02em;
+  letter-spacing: var(--rialto-tracking-wide);
 }
 
 /* Tertiary text is 4.07:1 on the recessed hover/active row (light); one tier darker. */
@@ -171,7 +171,7 @@
   font-size: var(--rialto-text-xs);
   font-weight: var(--rialto-weight-medium);
   color: var(--rialto-text-tertiary);
-  letter-spacing: 0.04em;
+  letter-spacing: var(--rialto-tracking-wide);
   text-transform: uppercase;
 }
 

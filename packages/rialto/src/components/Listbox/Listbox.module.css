@@ -32,7 +32,7 @@
 
 .selected {
   background: var(--rialto-accent-muted);
-  font-weight: 500;
+  font-weight: var(--rialto-weight-medium);
 }
 
 .active {

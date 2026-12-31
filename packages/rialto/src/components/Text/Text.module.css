@@ -46,9 +46,9 @@
 .display {
   font-family: var(--rialto-font-display);
   font-size: var(--rialto-text-xl);
-  font-weight: 400;
+  font-weight: var(--rialto-weight-regular);
   line-height: var(--rialto-leading-tight);
-  letter-spacing: -0.01em;
+  letter-spacing: var(--rialto-tracking-tight);
   color: var(--rialto-text-primary);
 }
 

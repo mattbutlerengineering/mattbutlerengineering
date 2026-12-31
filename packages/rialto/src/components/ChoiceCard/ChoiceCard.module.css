@@ -128,7 +128,7 @@
 .tag {
   padding-inline: var(--rialto-space-2xs);
   font-size: var(--rialto-text-xs);
-  font-weight: 600;
+  font-weight: var(--rialto-weight-medium);
   color: var(--rialto-accent);
   background: var(--rialto-accent-muted);
   border-radius: var(--rialto-radius-default);

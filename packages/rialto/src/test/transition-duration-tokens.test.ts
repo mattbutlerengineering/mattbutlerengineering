@@ -27,8 +27,6 @@ const LITERAL_TIME_PATTERN = /(?<![\w.-])\d*\.?\d+m?s(?![\w-])/;
 const ALLOWLIST: Readonly<Record<string, string>> = {
   "styles/global.css":
     "prefers-reduced-motion rule forces 0.01ms on everything; it must be a literal to override every token",
-  "components/Button/Button.module.css":
-    "0.6s background-position shimmer sweep is a decorative effect longer than any duration token, not a feedback transition",
 };
 
 function findCssFiles(dir: string): string[] {

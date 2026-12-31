@@ -48,7 +48,7 @@
 
 .logo {
   font-size: var(--rialto-text-lg);
-  font-weight: 300;
+  font-weight: var(--rialto-weight-light);
   color: var(--rialto-text-primary);
   margin-block-end: var(--rialto-space-xl);
   letter-spacing: var(--rialto-tracking-tight);
@@ -76,10 +76,10 @@
 
 .columnTitle {
   font-size: var(--rialto-text-xs);
-  font-weight: 500;
+  font-weight: var(--rialto-weight-medium);
   color: var(--rialto-text-primary);
   text-transform: uppercase;
-  letter-spacing: 0.1em;
+  letter-spacing: var(--rialto-tracking-wide);
   margin: 0;
   margin-block-end: var(--rialto-space-sm);
 }
@@ -114,11 +114,11 @@
 .copyright {
   font-size: var(--rialto-text-xs);
   color: var(--rialto-text-tertiary);
-  letter-spacing: 0.05em;
+  letter-spacing: var(--rialto-tracking-wide);
 }
 
 /* ── Responsive ─────────────────────────────── */
-@media (max-width: 640px) {
+@media (max-width: 639px) {
   .minimal {
     flex-direction: column;
     text-align: center;

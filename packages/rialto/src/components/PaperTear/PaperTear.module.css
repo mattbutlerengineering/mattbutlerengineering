@@ -45,12 +45,14 @@
 
 .paperTear .upper {
   padding-block-end: calc(var(--rialto-space-lg) + var(--papertear-tooth));
+  /* stylelint-disable-next-line color-no-hex -- alpha-channel conic mask for torn paper teeth */
   mask: conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) 50% /
     var(--papertear-tooth) 100%;
 }
 
 .paperTear .lower {
   padding-block-start: calc(var(--rialto-space-lg) + var(--papertear-tooth));
+  /* stylelint-disable-next-line color-no-hex -- alpha-channel conic mask for torn paper teeth */
   mask: conic-gradient(from 135deg at top, #0000, #000 1deg 89deg, #0000 90deg) 50% /
     var(--papertear-tooth) 100%;
 }

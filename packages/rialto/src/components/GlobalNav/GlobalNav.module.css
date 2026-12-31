@@ -4,6 +4,7 @@
    Rialto vibes (`presenting`, `default`, `transacting`, `game`) cannot shift
    the shared header across `/`, `/hospitality`, `/rialto/`, and `/gen/`
    (#12884). Theme colors, font family, and motion tokens stay tokenized. */
+/* stylelint-disable declaration-property-value-allowed-list, declaration-property-value-disallowed-list -- cross-app header insulates layout, typography, weight, and radii from vibe overrides (#12884, pinned by GlobalNav.vibe-insulation.test.ts) */
 
 .globalNav {
   position: sticky;

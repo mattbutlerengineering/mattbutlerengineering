@@ -36,6 +36,7 @@
   inset: 0;
   pointer-events: none;
   background:
+    /* stylelint-disable function-disallowed-list -- multi-tone amber atmospheric orb gradients with animated alpha custom properties */
     radial-gradient(
       ellipse 80% 60% at 30% 25%,
       rgb(196 146 42 / var(--hero-orb1-alpha)) 0%,
@@ -56,6 +57,7 @@
       rgb(196 146 42 / var(--hero-orb4-alpha)) 0%,
       transparent 40%
     );
+  /* stylelint-enable function-disallowed-list */
 }
 
 /* Machined edge line at bottom */
@@ -79,7 +81,7 @@
 /* ── Content ────────────────────────────────── */
 .content {
   position: relative;
-  z-index: 1;
+  z-index: var(--rialto-z-local);
   max-width: 720px;
   display: flex;
   flex-direction: column;
@@ -89,17 +91,17 @@
 
 .eyebrow {
   font-size: var(--rialto-text-xs);
-  font-weight: 500;
+  font-weight: var(--rialto-weight-medium);
   text-transform: uppercase;
-  letter-spacing: 0.2em;
+  letter-spacing: var(--rialto-tracking-wide);
   color: var(--rialto-text-tertiary);
 }
 
 .title {
   font-family: var(--rialto-font-display);
   font-size: var(--rialto-text-4xl);
-  font-weight: 400;
-  letter-spacing: -0.01em;
+  font-weight: var(--rialto-weight-regular);
+  letter-spacing: var(--rialto-tracking-tight);
   color: var(--rialto-text-primary);
   line-height: 1.1;
   margin: 0;
@@ -113,7 +115,7 @@
 
 /* Gold on light surfaces fails WCAG at weight 300 — darken for readability */
 :root .title :global(.accent) {
-  color: color-mix(in oklch, var(--rialto-accent) 100%, black 35%);
+  color: color-mix(in oklch, var(--rialto-accent) 100%, var(--rialto-text-primary) 35%);
 }
 
 .subtitle {
@@ -143,13 +145,13 @@
 }
 
 /* ── Responsive ─────────────────────────────── */
-@media (max-width: 768px) {
+@media (max-width: 767px) {
   .title {
     font-size: var(--rialto-text-3xl);
   }
 }
 
-@media (max-width: 640px) {
+@media (max-width: 639px) {
   .hero {
     padding: var(--rialto-space-2xl) var(--rialto-space-md);
   }

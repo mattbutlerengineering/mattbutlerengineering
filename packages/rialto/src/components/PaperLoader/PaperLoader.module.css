@@ -54,7 +54,7 @@
 }
 
 .folding {
-  z-index: 1;
+  z-index: var(--rialto-z-local);
   transform-origin: right center;
   animation: fold-across var(--paperloader-cycle) var(--rialto-ease-smooth) infinite;
 }

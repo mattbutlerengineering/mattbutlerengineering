@@ -18,6 +18,7 @@
 
   /* Default finish — warm aluminium, ruby jewels */
   --watch-cycle: 2s;
+  /* stylelint-disable color-no-hex -- decorative horology metallic palette (aluminium & ruby) */
   --watch-rotor: #b8b0a4;
   --watch-rotor-edge: #8c857a;
   --watch-gear: #a89e8c;
@@ -27,6 +28,7 @@
   --watch-plate-lo: #16140f;
   --watch-balance: #cdbf9c;
   --watch-jewel: #d23b54;
+  /* stylelint-enable color-no-hex */
 }
 
 /* ── Size presets ─────────────────────────────── */
@@ -48,6 +50,7 @@
   /* uses the base palette declared on .watchLoader */
 }
 
+/* stylelint-disable color-no-hex -- decorative horology metallic finish palettes (gold, steel, rose) */
 .variantGold {
   --watch-rotor: #d9bd6b;
   --watch-rotor-edge: #9c7c2a;
@@ -83,6 +86,7 @@
   --watch-balance: #ecc4b1;
   --watch-jewel: #e0405c;
 }
+/* stylelint-enable color-no-hex */
 
 /* ── SVG canvas ───────────────────────────────── */
 .svg {

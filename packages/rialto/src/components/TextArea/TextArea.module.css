@@ -86,7 +86,7 @@
   box-shadow:
     0 0 0 2px var(--rialto-surface),
     0 0 0 4px var(--rialto-error),
-    0 0 12px rgb(184 74 60 / 0.2);
+    0 0 12px color-mix(in srgb, var(--rialto-error) 20%, transparent);
 }
 
 /* ── Footer (hint + counter) ─────────────────── */

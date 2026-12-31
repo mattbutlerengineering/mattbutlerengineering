@@ -18,7 +18,7 @@
 
 .title {
   font-size: var(--rialto-text-lg);
-  font-weight: 500;
+  font-weight: var(--rialto-weight-medium);
   color: var(--rialto-text-primary);
   letter-spacing: var(--rialto-tracking-tight);
 }
@@ -41,7 +41,7 @@
 
 .sectionTitle {
   font-size: var(--rialto-text-xl);
-  font-weight: 500;
+  font-weight: var(--rialto-weight-medium);
   color: var(--rialto-text-primary);
   letter-spacing: var(--rialto-tracking-tight);
   margin-block-end: var(--rialto-space-lg);
@@ -55,7 +55,7 @@
 
 .subsectionTitle {
   font-size: var(--rialto-text-sm);
-  font-weight: 500;
+  font-weight: var(--rialto-weight-medium);
   color: var(--rialto-text-secondary);
   text-transform: uppercase;
   letter-spacing: var(--rialto-tracking-wide);

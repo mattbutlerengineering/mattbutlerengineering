@@ -80,7 +80,7 @@
 .impactBadge {
   font-weight: var(--rialto-weight-medium);
   text-transform: uppercase;
-  letter-spacing: 0.03em;
+  letter-spacing: var(--rialto-tracking-wide);
 }
 
 .impactExternal .impactBadge {

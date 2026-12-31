@@ -24,7 +24,7 @@
 
   width: 100%;
   padding: var(--rialto-space-xs) var(--rialto-space-sm);
-  padding-inline-start: 36px;
+  padding-inline-start: calc(var(--rialto-space-xl) + var(--rialto-space-2xs));
   border-radius: var(--rialto-radius-default);
   font-family: var(--rialto-font-sans);
   font-size: var(--rialto-text-base);
@@ -94,7 +94,7 @@
   top: 100%;
   inset-inline-start: 0;
   inset-inline-end: 0;
-  z-index: 100;
+  z-index: var(--rialto-z-dropdown);
   margin-top: var(--rialto-space-2xs);
   padding: var(--rialto-space-2xs);
   border-radius: var(--rialto-radius-soft);

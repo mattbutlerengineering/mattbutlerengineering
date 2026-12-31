@@ -40,7 +40,7 @@
 
 .now {
   color: var(--rialto-text-primary);
-  font-weight: 500;
+  font-weight: var(--rialto-weight-medium);
 }
 
 /* Visually hidden, still announced: the "was" and "now" words. */

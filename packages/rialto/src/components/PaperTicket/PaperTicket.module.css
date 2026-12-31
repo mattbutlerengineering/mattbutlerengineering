@@ -45,6 +45,7 @@
 .paperTicket .body {
   border-block-end: 1px dashed var(--rialto-border);
   mask-image:
+    /* stylelint-disable color-named -- alpha-channel radial mask cutouts for ticket notches */
     radial-gradient(
       circle at 0 100%,
       transparent var(--paperticket-notch),
@@ -55,11 +56,13 @@
       transparent var(--paperticket-notch),
       black var(--paperticket-notch)
     );
+  /* stylelint-enable color-named */
 }
 
 .paperTicket .stub {
   border-block-start: 1px dashed var(--rialto-border);
   mask-image:
+    /* stylelint-disable color-named -- alpha-channel radial mask cutouts for ticket notches */
     radial-gradient(
       circle at 0 0,
       transparent var(--paperticket-notch),
@@ -70,6 +73,7 @@
       transparent var(--paperticket-notch),
       black var(--paperticket-notch)
     );
+  /* stylelint-enable color-named */
   transform-origin: center top;
   transition: transform var(--rialto-duration-scene) var(--rialto-ease-precision)
     var(--rialto-duration-scene);

@@ -5,6 +5,7 @@
   font-family: var(--rialto-font-sans);
 }
 
+/* stylelint-disable color-no-hex, function-disallowed-list -- skeuomorphic wood frame, slate/greenboard surfaces, and chalk-dust textures */
 .framed {
   padding: var(--rialto-space-md);
   background: linear-gradient(135deg, #5c3b1e 0%, #3d2410 50%, #5c3b1e 100%);
@@ -64,8 +65,7 @@
 .chalkDust {
   position: absolute;
   bottom: 0;
-  left: 0;
-  right: 0;
+  inset-inline: 0;
   height: 12px;
   background: linear-gradient(
     180deg,
@@ -83,28 +83,34 @@
   padding-bottom: var(--rialto-space-md);
   border-bottom: 1px dashed rgb(255 255 255 / 0.15);
 }
+/* stylelint-enable color-no-hex, function-disallowed-list */
 
 .title {
   margin: 0;
+  /* stylelint-disable declaration-property-value-allowed-list -- handwritten chalk display typeface, size, and bold weight */
   font-family: "Caveat", "Bradley Hand", "Chalkduster", cursive;
   font-size: 2.25rem;
   font-weight: 700;
+  /* stylelint-enable declaration-property-value-allowed-list */
   line-height: 1.1;
-  letter-spacing: 0.02em;
+  letter-spacing: var(--rialto-tracking-wide);
   color: inherit;
 
   /* Subtle chalky texture via double text-shadow */
+  /* stylelint-disable function-disallowed-list -- chalk letter drop-shadow and edge halo */
   text-shadow:
     0 1px 0 rgb(0 0 0 / 0.2),
     0 0 2px rgb(255 255 255 / 0.05);
+  /* stylelint-enable function-disallowed-list */
 }
 
 .subtitle {
   margin: var(--rialto-space-xs) 0 0;
+  /* stylelint-disable-next-line declaration-property-value-allowed-list -- handwritten chalk typeface */
   font-family: "Caveat", "Bradley Hand", "Chalkduster", cursive;
-  font-size: 1rem;
-  font-weight: 400;
-  letter-spacing: 0.05em;
+  font-size: var(--rialto-text-base);
+  font-weight: var(--rialto-weight-regular);
+  letter-spacing: var(--rialto-tracking-wide);
   opacity: 0.75;
 }
 
@@ -122,13 +128,16 @@
 
 .sectionHeading {
   margin: 0 0 var(--rialto-space-sm);
+  /* stylelint-disable declaration-property-value-allowed-list -- handwritten chalk section heading typeface, size, and weight */
   font-family: "Caveat", "Bradley Hand", "Chalkduster", cursive;
   font-size: 1.5rem;
   font-weight: 700;
+  /* stylelint-enable declaration-property-value-allowed-list */
   text-decoration: underline;
   text-decoration-thickness: 1px;
   text-underline-offset: 4px;
   text-decoration-style: wavy;
+  /* stylelint-disable-next-line function-disallowed-list -- translucent chalk underline */
   text-decoration-color: rgb(255 255 255 / 0.3);
   opacity: 0.9;
 }
@@ -144,10 +153,12 @@
 }
 
 .item {
+  /* stylelint-disable declaration-property-value-allowed-list -- handwritten chalk menu item typeface and size */
   font-family: "Caveat", "Bradley Hand", "Chalkduster", cursive;
   font-size: 1.15rem;
+  /* stylelint-enable declaration-property-value-allowed-list */
   line-height: 1.3;
-  letter-spacing: 0.01em;
+  letter-spacing: var(--rialto-tracking-normal);
 }
 
 .itemRow {
@@ -159,21 +170,23 @@
 
 .itemName {
   flex: 1;
-  font-weight: 500;
+  font-weight: var(--rialto-weight-medium);
 }
 
 .itemPrice {
-  font-weight: 500;
+  font-weight: var(--rialto-weight-medium);
   white-space: nowrap;
   opacity: 0.9;
   font-variant-numeric: tabular-nums;
 }
 
 .itemDescription {
-  margin: 2px 0 0;
+  margin: calc(var(--rialto-space-2xs) / 2) 0 0;
+  /* stylelint-disable declaration-property-value-allowed-list -- handwritten chalk item description typeface and size */
   font-family: "Caveat", "Bradley Hand", "Chalkduster", cursive;
   font-size: 0.95rem;
-  font-weight: 400;
+  /* stylelint-enable declaration-property-value-allowed-list */
+  font-weight: var(--rialto-weight-regular);
   opacity: 0.65;
   line-height: 1.3;
 }
@@ -182,13 +195,14 @@
 .soldOut .itemName,
 .soldOut .itemPrice {
   text-decoration: line-through;
+  /* stylelint-disable-next-line function-disallowed-list -- translucent chalk strikethrough */
   text-decoration-color: rgb(255 255 255 / 0.4);
   opacity: 0.55;
 }
 
 .soldOutLabel {
-  font-weight: 400;
-  font-size: 0.9em;
+  font-weight: var(--rialto-weight-regular);
+  font-size: calc(var(--rialto-text-base) * 0.9);
   font-style: italic;
   opacity: 0.7;
 }

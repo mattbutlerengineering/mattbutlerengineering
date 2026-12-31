@@ -125,7 +125,7 @@
 /* ── Check icon ──────────────────────────────── */
 .check {
   position: absolute;
-  color: white;
+  color: var(--rialto-text-on-accent);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -240,7 +240,7 @@
   font-size: var(--rialto-text-xs);
   font-weight: var(--rialto-weight-medium);
   color: var(--rialto-text-tertiary);
-  letter-spacing: 0.04em;
+  letter-spacing: var(--rialto-tracking-wide);
   text-transform: uppercase;
   margin-bottom: var(--rialto-space-xs);
   padding: 0;

@@ -78,7 +78,7 @@
   font-size: var(--rialto-text-sm);
   font-weight: var(--rialto-weight-medium);
   color: var(--rialto-text-primary);
-  margin-bottom: 2px;
+  margin-bottom: calc(var(--rialto-space-2xs) / 2);
 }
 
 .description {
@@ -114,8 +114,8 @@
   cursor: pointer;
   border: none;
   background: none;
-  margin-top: -2px;
-  margin-inline-end: -4px;
+  margin-top: calc(var(--rialto-space-2xs) / -2);
+  margin-inline-end: calc(var(--rialto-space-2xs) * -1);
   transition:
     background var(--rialto-duration-fast) var(--rialto-ease-precision),
     color var(--rialto-duration-fast) var(--rialto-ease-precision);

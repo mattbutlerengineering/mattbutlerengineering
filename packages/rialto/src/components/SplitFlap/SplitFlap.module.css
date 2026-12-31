@@ -1,14 +1,16 @@
 /* ── Board ──────────────────────────────── */
 .board {
   display: inline-flex;
-  gap: 3px;
+  gap: calc(var(--rialto-space-2xs) * 0.75);
   padding: var(--rialto-space-xs);
   background: var(--rialto-surface-recessed);
   border: 1px solid var(--rialto-border-strong);
   border-radius: var(--rialto-radius-default);
+  /* stylelint-disable function-disallowed-list -- recessed shadow for mechanical split-flap housing */
   box-shadow:
     inset 0 2px 6px rgb(0 0 0 / 0.4),
     var(--rialto-shadow-sm);
+  /* stylelint-enable function-disallowed-list */
 
   /* Cell size variables — overridden per size preset */
   --sf-cell-width: 1.4em;
@@ -39,15 +41,16 @@
   position: relative;
   width: var(--sf-cell-width);
   height: var(--sf-cell-height);
+  /* stylelint-disable-next-line color-no-hex -- matte-black mechanical Solari split-flap cell */
   background: #0d0d0c;
-  border-radius: 3px;
+  border-radius: calc(var(--rialto-radius-sharp) * 1.5);
   overflow: hidden;
 
   font-family: var(--rialto-font-sans);
   /* A parent (DepartureBoard) may set --sf-fit-font-size so em-sized cells
      shrink into a narrow container. Alone, the preset size is used. */
   font-size: var(--sf-fit-font-size, var(--sf-font-size));
-  font-weight: 500;
+  font-weight: var(--rialto-weight-medium);
   color: var(--rialto-accent);
   text-transform: uppercase;
   line-height: 1;
@@ -71,6 +74,7 @@
   top: 0;
   height: 50%;
   align-items: flex-end;
+  /* stylelint-disable-next-line color-no-hex -- matte-black mechanical Solari flap shading */
   background: linear-gradient(180deg, #1a1a18 0%, #121210 100%);
 }
 
@@ -82,6 +86,7 @@
   bottom: 0;
   height: 50%;
   align-items: flex-start;
+  /* stylelint-disable-next-line color-no-hex -- matte-black mechanical Solari flap shading */
   background: linear-gradient(180deg, #0e0e0c 0%, #070706 100%);
 }
 
@@ -92,16 +97,18 @@
 /* ── Seam — horizontal crease between halves ── */
 .seam {
   position: absolute;
-  left: 0;
-  right: 0;
+  inset-inline: 0;
   top: 50%;
   height: 1px;
+  /* stylelint-disable-next-line color-no-hex -- mechanical split-flap hinge crease */
   background: #000;
+  /* stylelint-disable function-disallowed-list -- hinge shadow and bottom-edge specular catchlight */
   box-shadow:
     0 -1px 0 rgb(0 0 0 / 0.5),
     0 1px 0 rgb(255 255 255 / 0.03);
+  /* stylelint-enable function-disallowed-list */
   pointer-events: none;
-  z-index: 3;
+  z-index: calc(var(--rialto-z-local) + 2);
 }
 
 /* ── Flap — the top half that rotates on character change ── */
@@ -113,7 +120,7 @@
   transform-origin: bottom center;
   transform-style: preserve-3d;
   will-change: transform;
-  z-index: 2;
+  z-index: calc(var(--rialto-z-local) + 1);
 }
 
 .flapFace {
@@ -127,6 +134,7 @@
 }
 
 .flapFace[data-face="front"] {
+  /* stylelint-disable-next-line color-no-hex -- matte-black mechanical Solari flap shading */
   background: linear-gradient(180deg, #1a1a18 0%, #121210 100%);
 }
 
@@ -135,6 +143,7 @@
 }
 
 .flapFace[data-face="back"] {
+  /* stylelint-disable-next-line color-no-hex -- matte-black mechanical Solari flap shading */
   background: linear-gradient(0deg, #0e0e0c 0%, #070706 100%);
   transform: rotateX(180deg);
   /* The back face needs the char's BOTTOM half anchored at the top of

@@ -6,6 +6,7 @@
   align-items: center;
   justify-content: center;
   padding: var(--rialto-space-lg);
+  /* stylelint-disable-next-line declaration-property-value-allowed-list -- overlay ladder pinned by Dialog.layering.test.ts */
   z-index: 10000;
 }
 

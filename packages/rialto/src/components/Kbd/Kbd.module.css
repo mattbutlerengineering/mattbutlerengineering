@@ -7,7 +7,7 @@
   height: 22px;
   padding: 0 var(--rialto-space-2xs);
   font-family: var(--rialto-font-mono);
-  font-size: 11px;
+  font-size: var(--rialto-text-xs);
   font-weight: var(--rialto-weight-medium);
   line-height: 1;
   color: var(--rialto-text-secondary);
@@ -21,8 +21,8 @@
   border-bottom-color: var(--rialto-border-strong);
   border-radius: var(--rialto-radius-sharp);
   box-shadow:
-    0 1px 0 rgb(26 25 24 / 0.04),
-    inset 0 1px 0 rgb(255 255 255 / 0.15);
+    0 1px 0 color-mix(in srgb, var(--rialto-text-primary) 4%, transparent),
+    inset 0 1px 0 color-mix(in srgb, var(--rialto-surface-elevated) 15%, transparent);
   white-space: nowrap;
   user-select: none;
   vertical-align: baseline;
@@ -32,11 +32,11 @@
 .shortcut {
   display: inline-flex;
   align-items: center;
-  gap: 3px;
+  gap: calc(var(--rialto-space-2xs) * 0.75);
 }
 
 .separator {
-  font-size: 10px;
+  font-size: calc(var(--rialto-text-xs) * 0.9);
   color: var(--rialto-text-tertiary);
   font-family: var(--rialto-font-mono);
 }

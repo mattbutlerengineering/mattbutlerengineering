@@ -93,12 +93,12 @@
   background:
     radial-gradient(
       circle 400px at var(--tilt-glow-x, 50%) var(--tilt-glow-y, 50%),
-      rgb(255 255 255 / 0.12) 0%,
+      color-mix(in srgb, var(--rialto-surface-elevated) 12%, transparent) 0%,
       transparent 60%
     ),
     radial-gradient(
       circle 200px at var(--tilt-glow-x, 50%) var(--tilt-glow-y, 50%),
-      rgb(196 146 42 / 0.06) 0%,
+      color-mix(in srgb, var(--rialto-accent) 6%, transparent) 0%,
       transparent 50%
     );
   transition: opacity var(--rialto-duration-slow) var(--rialto-ease-precision);

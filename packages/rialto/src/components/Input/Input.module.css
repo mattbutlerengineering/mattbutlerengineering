@@ -70,11 +70,11 @@
 }
 
 .inputWithStartIcon {
-  padding-inline-start: 36px;
+  padding-inline-start: calc(var(--rialto-space-xl) + var(--rialto-space-2xs));
 }
 
 .inputWithEndIcon {
-  padding-inline-end: 44px;
+  padding-inline-end: calc(var(--rialto-space-xl) + var(--rialto-space-sm));
 }
 
 .lockIcon {
@@ -96,7 +96,7 @@
   box-shadow:
     0 0 0 2px var(--rialto-surface),
     0 0 0 4px var(--rialto-error),
-    0 0 12px rgb(184 74 60 / 0.2);
+    0 0 12px color-mix(in srgb, var(--rialto-error) 20%, transparent);
 }
 
 .hint {

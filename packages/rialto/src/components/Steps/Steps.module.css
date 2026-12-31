@@ -107,14 +107,14 @@
     color var(--rialto-duration-slow) var(--rialto-ease-precision),
     box-shadow var(--rialto-duration-slow) var(--rialto-ease-precision);
   position: relative;
-  z-index: 1;
+  z-index: var(--rialto-z-local);
 }
 
 /* Completed: gold filled */
 .completed .node {
   border-color: var(--rialto-accent);
   background: var(--rialto-accent);
-  color: white;
+  color: var(--rialto-text-on-accent);
 }
 
 /* Current: gold ring with glow */
@@ -123,8 +123,8 @@
   color: var(--rialto-text-primary);
   box-shadow:
     0 0 0 3px var(--rialto-surface),
-    0 0 0 5px rgb(196 146 42 / 0.3),
-    0 0 12px rgb(196 146 42 / 0.15);
+    0 0 0 5px color-mix(in srgb, var(--rialto-accent) 30%, transparent),
+    0 0 12px color-mix(in srgb, var(--rialto-accent) 15%, transparent);
 }
 
 /* Check mark icon */
@@ -142,7 +142,7 @@
 .content {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: calc(var(--rialto-space-2xs) / 2);
 }
 
 .horizontal .content {
@@ -151,7 +151,7 @@
 }
 
 .vertical .content {
-  padding-top: 3px;
+  padding-top: calc(var(--rialto-space-2xs) * 0.75);
 }
 
 .stepLabel {
@@ -253,7 +253,7 @@
 }
 
 /* ── Responsive: horizontal → stacked on mobile ─ */
-@media (max-width: 640px) {
+@media (max-width: 639px) {
   /* Labels such as "Scrutineering" are wider than an equal slice of a 375px
      column. Scroll the row instead of letting those words collide or break. */
   .horizontal {
