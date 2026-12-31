@@ -48,10 +48,6 @@ vi.mock("../hooks/useVenueFormat.js", () => ({
   }),
 }));
 
-vi.mock("../hooks/useFocusAfter.js", () => ({
-  useFocusAfter: () => ({ focusAfter: vi.fn() }),
-}));
-
 import { localeRuntime } from "../i18n/runtime.js";
 import esMX from "../i18n/catalogs/es-MX.json";
 import { AvailabilitySchedulesPage } from "./AvailabilitySchedulesPage.js";
@@ -121,6 +117,11 @@ const page = (initialEntry = "/availability/schedules") => (
   </RialtoProvider>
 );
 const renderPage = (initialEntry?: string) => render(page(initialEntry));
+
+function removeDinner() {
+  fireEvent.click(screen.getByRole("button", { name: "Edit: Dinner, Monday" }));
+  fireEvent.click(screen.getByRole("button", { name: "Remove" }));
+}
 
 describe("AvailabilitySchedulesPage", () => {
   beforeAll(() => {
@@ -258,6 +259,80 @@ describe("AvailabilitySchedulesPage", () => {
     });
   });
 
+  describe("days that share the same hours (#15377)", () => {
+    const DINNER = BASE_V2.config.weeklyScheduleServices[0]!;
+    const onDays = (weekdays: readonly number[], hours: object = {}) =>
+      weekdays.map((weekday) => ({ ...DINNER, id: `wss-d${weekday}`, weekday, ...hours }));
+    const withDinner = (rows: AvailabilityConfigV2State["config"]["weeklyScheduleServices"]) =>
+      useConfigV2.mockReturnValue({
+        data: { ...BASE_V2, config: { ...BASE_V2.config, weeklyScheduleServices: rows } },
+        isLoading: false,
+        error: null,
+        refetch: vi.fn(),
+      });
+    const saved = async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
+      await waitFor(() => expect(saveMutate).toHaveBeenCalledTimes(1));
+      return saveMutate.mock.calls[0]![0].body.changes;
+    };
+
+    it("shows them as one row with one Edit, and the days without service once", () => {
+      withDinner([...onDays([1, 2, 3, 4, 5]), ...onDays([6], { closesAt: 1410 })]);
+      renderPage();
+
+      expect(screen.getByText("Mon – Fri")).toBeInTheDocument();
+      expect(screen.getByText("Sat")).toBeInTheDocument();
+      expect(screen.getByText("Sun")).toBeInTheDocument();
+      expect(screen.getAllByRole("button", { name: /^Edit: Dinner/ })).toHaveLength(2);
+      expect(screen.getByRole("button", { name: "Add: Dinner, Sunday" })).toBeInTheDocument();
+    });
+
+    it("changes every day in the row", async () => {
+      withDinner(onDays([1, 2, 3]));
+      renderPage();
+      fireEvent.click(screen.getByRole("button", { name: "Edit: Dinner, Monday – Wednesday" }));
+      fireEvent.click(screen.getByLabelText("Phone"));
+      fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
+
+      const { upsert } = await saved();
+      expect(
+        upsert.weeklyScheduleServices.map((row: { id: string; bookingTypes: string[] }) => [
+          row.id,
+          row.bookingTypes,
+        ])
+      ).toEqual([
+        ["wss-d1", ["online"]],
+        ["wss-d2", ["online"]],
+        ["wss-d3", ["online"]],
+      ]);
+    });
+
+    it("leaves an unticked day as it was", async () => {
+      withDinner(onDays([1, 2, 3]));
+      renderPage();
+      fireEvent.click(screen.getByRole("button", { name: "Edit: Dinner, Monday – Wednesday" }));
+      fireEvent.click(screen.getByRole("checkbox", { name: "Tuesday" }));
+      fireEvent.click(screen.getByRole("button", { name: "Remove" }));
+
+      expect(screen.getByRole("button", { name: "Edit: Dinner, Tuesday" })).toBeInTheDocument();
+      await waitFor(() =>
+        expect(screen.getByRole("button", { name: /^Add: Dinner, Monday, Wed/ })).toHaveFocus()
+      );
+      expect((await saved()).remove).toEqual({ weeklyScheduleServices: ["wss-d1", "wss-d3"] });
+    });
+
+    it("needs at least one day", () => {
+      withDinner(onDays([1, 2]));
+      renderPage();
+      fireEvent.click(screen.getByRole("button", { name: "Edit: Dinner, Monday, Tuesday" }));
+      fireEvent.click(screen.getByRole("checkbox", { name: "Monday" }));
+      fireEvent.click(screen.getByRole("checkbox", { name: "Tuesday" }));
+
+      expect(screen.getByRole("button", { name: "Confirm" })).toBeDisabled();
+      expect(screen.getByRole("button", { name: "Remove" })).toBeDisabled();
+    });
+  });
+
   describe("while edits are unsaved (#14501)", () => {
     const DINNER = BASE_V2.config.weeklyScheduleServices[0]!;
     const withRows = (rows: readonly object[]) => ({
@@ -270,9 +345,6 @@ describe("AvailabilitySchedulesPage", () => {
     });
     const refetchAs = (data: unknown) =>
       useConfigV2.mockReturnValue({ data, isLoading: false, error: null, refetch: vi.fn() });
-    const removeDinner = () =>
-      fireEvent.click(screen.getByRole("button", { name: "Remove: Dinner, Monday" }));
-
     it("saves only the edited service when others were stored meanwhile", async () => {
       renderPage();
       removeDinner();
@@ -313,13 +385,13 @@ describe("AvailabilitySchedulesPage", () => {
       const { rerender } = renderPage();
       saving.now = true;
       rerender(page());
-      for (const name of [/^Edit: /, /^Remove: /, /^Add: /]) {
+      for (const name of [/^Edit: /, /^Add: /]) {
         const button = screen.getAllByRole("button", { name })[0]!;
         expect(button).toHaveAttribute("aria-disabled", "true");
         fireEvent.click(button);
       }
       expect(screen.queryByRole("dialog")).toBeNull();
-      expect(screen.getByRole("button", { name: "Remove: Dinner, Monday" })).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Edit: Dinner, Monday" })).toBeInTheDocument();
     });
 
     it("leaves them behind when the venue is switched", () => {
@@ -334,7 +406,7 @@ describe("AvailabilitySchedulesPage", () => {
     it("copies the week as shown into the next dated change", async () => {
       refetchAs(withRows([{ ...DINNER, id: "wss-tue", weekday: 2, opensAt: 1050 }]));
       renderPage();
-      fireEvent.click(screen.getAllByRole("button", { name: "Remove: Dinner, Monday" })[0]!);
+      removeDinner();
       fireEvent.click(screen.getByRole("button", { name: "Apply starting on a date…" }));
       fireEvent.change(screen.getByLabelText("Schedule name"), { target: { value: "Autumn" } });
       fireEvent.click(screen.getByRole("button", { name: "Schedule change" }));
@@ -429,7 +501,7 @@ describe("AvailabilitySchedulesPage", () => {
 
   it("does not send a second save while one is running (#14947)", () => {
     const { rerender } = renderPage();
-    fireEvent.click(screen.getByRole("button", { name: "Remove: Dinner, Monday" }));
+    removeDinner();
     saving.now = true;
     rerender(page());
     const press = (name: string) => {

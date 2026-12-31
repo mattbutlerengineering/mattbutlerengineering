@@ -14,6 +14,7 @@ import {
   duplicateWeeklySchedule,
   getAlternateSchedules,
   getDefaultSchedule,
+  groupServiceDays,
   scheduleReferences,
   upsertWeekdayService,
 } from "./schedule-v2.js";
@@ -554,5 +555,46 @@ describe("regularServicesOn", () => {
       venueServices: [{ ...config.venueServices[0]!, archivedAt: "2027-01-01T00:00:00Z" }],
     };
     expect(opens("2027-07-05", archived)).toEqual([]);
+  });
+});
+
+describe("groupServiceDays", () => {
+  const row = (weekday: number, over: object = {}) =>
+    ({
+      id: `r${weekday}`,
+      weeklyScheduleId: "ws",
+      venueServiceId: "svc",
+      weekday,
+      opensAt: 1020,
+      lastSeatingAt: 1290,
+      closesAt: 1380,
+      seating: { version: 1, interval: 15 },
+      bookingTypes: ["online"],
+      ...over,
+    }) as WeeklyScheduleService;
+  const weekdaysOf = (rows: readonly WeeklyScheduleService[]) =>
+    groupServiceDays(Object.fromEntries(rows.map((r) => [r.weekday, r]))).map((g) => [
+      g.weekdays,
+      g.service !== null,
+    ]);
+
+  it("joins equal days from Monday to Sunday and puts days without service last", () => {
+    expect(weekdaysOf([row(0), row(1), row(3, { closesAt: 1410 }), row(5)])).toEqual([
+      [[1, 5, 0], true],
+      [[3], true],
+      [[2, 4, 6], false],
+    ]);
+  });
+
+  it("keeps days apart when only their rules differ, whatever order the keys come in", () => {
+    const a = { version: 1, bufferMinutes: 15, pacing: { covers: 20, windowMinutes: 30 } };
+    const same = { pacing: { windowMinutes: 30, covers: 20 }, bufferMinutes: 15, version: 1 };
+    expect(
+      weekdaysOf([row(1, { rules: a }), row(2, { rules: same }), row(3, { rules: { version: 1 } })])
+    ).toEqual([
+      [[1, 2], true],
+      [[3], true],
+      [[4, 5, 6, 0], false],
+    ]);
   });
 });
