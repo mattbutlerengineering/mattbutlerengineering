@@ -65,9 +65,11 @@
 }
 
 /* One named button per booking whose tap area is the whole card. It stays unpositioned and
-   unclipped, so its ::after fills the Card, the nearest positioned box. */
+   unclipped, so its ::after fills the Card, the nearest positioned box. Button's inline press
+   transform would make the button that box mid-press and lose the tap, hence !important. */
 .top .view {
   position: static;
+  transform: none !important;
   overflow: visible;
   min-block-size: 44px;
 }

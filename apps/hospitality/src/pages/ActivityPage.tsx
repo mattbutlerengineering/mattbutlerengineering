@@ -237,7 +237,7 @@ export function ActivityPage() {
     preset !== "tonight",
     categoryFilter !== "all",
     actorFilter !== "all",
-    venueFilter !== null,
+    isMultiVenue && venueFilter !== null,
     urlQuery !== "",
   ].filter(Boolean).length;
   const loadFailure = activity.error ? describeApiError(activity.error) : null;

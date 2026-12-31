@@ -479,7 +479,9 @@ describe("ActivityPage", () => {
     expect(within(panel).getByRole("searchbox", { name: "Search" })).toBeInTheDocument();
     unmount();
 
-    renderPage("/activity?preset=7d&category=table&actor=staff&q=T4");
+    // One venue has no venue filter to open or clear, so a venue in the link is not counted.
+    mockVenueContext = { ...mockVenueContext, venues: [VENUE_ALPHA], isMultiVenue: false };
+    renderPage(`/activity?preset=7d&category=table&actor=staff&q=T4&venue=${VENUE_ALPHA.id}`);
     expect(screen.getByRole("button", { name: "Filters · 4" })).toBeInTheDocument();
   });
 
