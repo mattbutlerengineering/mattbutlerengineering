@@ -124,10 +124,9 @@ describe("ChatPanel enhancements (#13632)", () => {
     ]);
   });
 
-  it("renders actionable primary recovery and handoff buttons on permission_denied", async () => {
+  it("renders actionable the direct screen link on permission_denied", async () => {
     const user = userEvent.setup();
     const onNavigate = vi.fn();
-    const onHandoff = vi.fn(() => Promise.resolve());
     const stream: ChatStreamFn = async function* () {
       yield { type: "permission_denied", toolName: "update_venue_settings", reason: "denied" };
     };
@@ -137,12 +136,6 @@ describe("ChatPanel enhancements (#13632)", () => {
         {...BASE}
         stream={stream}
         onNavigate={onNavigate}
-        onHandoff={onHandoff}
-        handoffDraft={{
-          reason: "Manager permission needed",
-          summary: "Staff tried to change settings",
-          suggestedNextStep: "Review settings",
-        }}
         describeDenial={(denial) =>
           denial.toolName === "update_venue_settings"
             ? {
@@ -151,7 +144,6 @@ describe("ChatPanel enhancements (#13632)", () => {
                   label: "Open settings",
                   target: { page: "settings" },
                 },
-                allowHandoff: true,
               }
             : undefined
         }
@@ -164,9 +156,6 @@ describe("ChatPanel enhancements (#13632)", () => {
 
     await user.click(within(alert).getByRole("button", { name: "Open settings" }));
     expect(onNavigate).toHaveBeenCalledWith({ page: "settings" });
-
-    await user.click(within(alert).getByRole("button", { name: "Hand off to manager" }));
-    expect(screen.getByText("Hand off to a manager?")).toBeInTheDocument();
   });
 
   it("sends selected and skipped steps when proceeding with a partial plan", async () => {

@@ -25,12 +25,4 @@ export type {
   PermissionDenial,
   UseChatStreamReturn,
 } from "./useChatStream.js";
-export { HandoffCard } from "./HandoffCard.js";
-export type { HandoffCardProps, HandoffPhase } from "./HandoffCard.js";
-export type {
-  ChatRecordRef,
-  DomainContext,
-  DomainContextSchema,
-  HandoffDraft,
-  HandoffRequest,
-} from "./types.js";
+export type { ChatRecordRef, DomainContext, DomainContextSchema } from "./types.js";

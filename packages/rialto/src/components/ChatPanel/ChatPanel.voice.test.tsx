@@ -189,34 +189,6 @@ describe("ChatPanel voice input (#12052)", () => {
     expect(heardBy.onend).toBeNull();
   });
 
-  it("stops listening when the conversation is handed to a manager", async () => {
-    const user = userEvent.setup();
-    render(
-      <ChatPanel
-        standalone
-        voiceInput
-        onClose={() => {}}
-        api="/api/gen/agent"
-        stream={async function* () {}}
-        domainContext={{ schemas: [] }}
-        getAccessToken={() => "token"}
-        onHandoff={() => Promise.resolve()}
-        handoffDraft={{
-          reason: "Guest wants a refund",
-          summary: "Avery asked to cancel Friday.",
-          suggestedNextStep: "Call Avery.",
-          manager: "Sam",
-          transcriptHref: "/chats/c1",
-        }}
-      />
-    );
-    await user.click(mic()!);
-    await user.click(screen.getByRole("button", { name: "Hand off to manager" }));
-    await user.click(screen.getByRole("button", { name: "Hand off" }));
-    expect(recognition().stop).toHaveBeenCalled();
-    expect(mic()).toHaveAttribute("aria-pressed", "false");
-  });
-
   it("goes quietly back to idle after a silence, with no alert", async () => {
     const { user } = renderPanel({ voiceInput: true });
     await user.click(mic()!);

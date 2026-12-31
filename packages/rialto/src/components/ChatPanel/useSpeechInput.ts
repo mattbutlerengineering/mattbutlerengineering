@@ -56,7 +56,6 @@ const QUIET = new Set(["no-speech", "aborted"]);
 export function useSpeechInput(
   enabled: boolean,
   onPhrase: (phrase: string) => void,
-  suspended = false,
   lang?: string
 ): SpeechInput {
   const Ctor = enabled ? recognitionCtor() : undefined;
@@ -82,11 +81,6 @@ export function useSpeechInput(
     },
     []
   );
-
-  // Dictation cannot go on once the conversation moves to a person.
-  useEffect(() => {
-    if (suspended) activeRef.current?.stop();
-  }, [suspended]);
 
   const toggle = useCallback(() => {
     if (!Ctor) return;

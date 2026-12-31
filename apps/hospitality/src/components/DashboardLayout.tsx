@@ -34,7 +34,6 @@ import { useDescribeChatTool } from "../constants/chatToolLabel.js";
 import { useRefreshingChatStream } from "../hooks/useRefreshingChatStream.js";
 import { useChatFeedback } from "../hooks/useChatFeedback.js";
 import { useChatUndo } from "../hooks/useChatUndo.js";
-import { useChatHandoffPanel } from "../hooks/useChatHandoff.js";
 import { useChatLaunchListener, type ChatLaunchRequest } from "../hooks/useChatLaunch.js";
 import { FloorPlanProposalProvider, useFloorPlanProposal } from "../hooks/useFloorPlanProposal.js";
 import { getSessionLapseCopy } from "../constants/session-lapse-copy.js";
@@ -70,7 +69,6 @@ import { SignedInUser } from "./SignedInUser.js";
 import { SystemHealthBadge } from "./SystemHealthBadge.js";
 import { availabilityPath, readExplainAddress } from "./availability/availability-address.js";
 import { OnlinePausedPill } from "./availability/OnlinePausedPill.js";
-import { OpenHandoffsIndicator } from "./chat/OpenHandoffsBanner.js";
 import { ChatScopePopover } from "./chat/ChatScopePopover.js";
 import { hospitalityToolSkeleton } from "./chat/chatToolSkeleton.js";
 import { PreServiceNudgesIndicator } from "./PreServiceNudges.js";
@@ -287,7 +285,6 @@ function DashboardLayoutInner() {
   const chatStream = useRefreshingChatStream();
   const sendChatFeedback = useChatFeedback();
   const onChatUndo = useChatUndo();
-  const { handoffDraft: chatHandoffDraft, onHandoff: onChatHandoff } = useChatHandoffPanel();
   useSSESync();
   useArrivalAlerts();
 
@@ -800,7 +797,6 @@ function DashboardLayoutInner() {
                   <UtilityIcon glyph="menu" />
                 </Button>
               </div>
-              <OpenHandoffsIndicator />
               {selectedVenue && <PreServiceNudgesIndicator venueId={selectedVenue.id} />}
               <ErrorBoundary fallback={<BrokenPage />}>
                 <PageIdentityScope
@@ -862,8 +858,6 @@ function DashboardLayoutInner() {
                   agentScope={chatAgentScope}
                   onNavigate={onChatNavigate}
                   voiceInput
-                  handoffDraft={chatHandoffDraft}
-                  onHandoff={onChatHandoff}
                   incognito={chatIncognito}
                   onIncognitoChange={setChatIncognito}
                   onManageMemory={() => {
