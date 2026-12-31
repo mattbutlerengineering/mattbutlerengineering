@@ -31,6 +31,8 @@ import { describeGuestApiError } from "../lib/describe-api-error.js";
 import { homeUrl, manageReservationUrl } from "../lib/host-brand.js";
 import {
   clearStoredCheckout,
+  markCheckoutConfirmed,
+  wasCheckoutConfirmed,
   readCheckoutFragment,
   readStoredCheckout,
   storeCheckout,
@@ -253,6 +255,7 @@ function PublicBookingCheckoutContent({
             );
             if (!mountedRef.current) return;
             clearStoredCheckout(hold.id);
+            markCheckoutConfirmed(hold.id);
             setConfirmed({ reservation, manageToken, paymentIntentId, hold });
             return;
           } catch (err) {
@@ -323,6 +326,13 @@ function PublicBookingCheckoutContent({
       </div>
     </main>
   );
+
+  if (venueSlug && holdId && !sessionId && !confirmed && wasCheckoutConfirmed(holdId)) {
+    return renderRecovery(
+      t("publicBooking.checkout.alreadyConfirmedHeading"),
+      t("publicBooking.checkout.alreadyConfirmedDescription")
+    );
+  }
 
   if (!venueSlug || !holdId || (!sessionId && !confirmed)) {
     return renderRecovery(

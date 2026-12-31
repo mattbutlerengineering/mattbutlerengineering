@@ -5,6 +5,7 @@
  */
 const SESSION_PREFIX = "mbe:checkout-session:";
 const GUEST_PREFIX = "mbe:checkout-guest:";
+const CONFIRMED_PREFIX = "mbe:checkout-confirmed:";
 
 export interface CheckoutCredentials {
   sessionId: string | null;
@@ -55,4 +56,13 @@ export function clearStoredCheckout(holdId: string): void {
     storage.removeItem(`${SESSION_PREFIX}${holdId}`);
     storage.removeItem(`${GUEST_PREFIX}${holdId}`);
   }, undefined);
+}
+
+/** Remembers that this hold became a booking, so a reload says so instead of "link incomplete" (#15457). */
+export function markCheckoutConfirmed(holdId: string): void {
+  tryStorage((storage) => storage.setItem(`${CONFIRMED_PREFIX}${holdId}`, "1"), undefined);
+}
+
+export function wasCheckoutConfirmed(holdId: string): boolean {
+  return tryStorage((storage) => storage.getItem(`${CONFIRMED_PREFIX}${holdId}`) === "1", false);
 }
