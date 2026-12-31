@@ -4,19 +4,14 @@
   },
   "oversized-subheading": {},
   "missing-page-body": {
-    "components/availability/AvailabilityHistoryPage.tsx": "predates ADR-086 enforcement",
-    "components/availability/BookingRulesPage.tsx": "predates ADR-086 enforcement",
     "pages/ActivityPage.tsx": "predates ADR-086 enforcement",
     "pages/AdminPage.tsx": "predates ADR-086 enforcement",
-    "pages/AvailabilityBlocksPage.tsx": "predates ADR-086 enforcement",
-    "pages/AvailabilityExceptionsPage.tsx": "predates ADR-086 enforcement",
     "pages/AvailabilityExplainPage.tsx": "predates ADR-086 enforcement",
     "pages/AvailabilityGuidePage.tsx": "predates ADR-086 enforcement",
     "pages/AvailabilityHubPage.tsx": "predates ADR-086 enforcement",
     "pages/AvailabilityPage.tsx": "predates ADR-086 enforcement",
     "pages/AvailabilitySchedulesPage.tsx": "predates ADR-086 enforcement",
     "pages/AvailabilityWalkPage.tsx": "predates ADR-086 enforcement",
-    "pages/BookingWidgetDemoPage.tsx": "predates ADR-086 enforcement",
     "pages/BriefingPage.tsx": "predates ADR-086 enforcement",
     "pages/ChatPage.tsx": "predates ADR-086 enforcement",
     "pages/EventRequestDetailPage.tsx": "predates ADR-086 enforcement",
@@ -31,19 +26,13 @@
     "pages/ProfilePage.tsx": "predates ADR-086 enforcement",
     "pages/RehearsalTimelinePage.tsx": "predates ADR-086 enforcement",
     "pages/ReservationsPage.tsx": "predates ADR-086 enforcement",
-    "pages/SettingsPage.tsx": "predates ADR-086 enforcement",
     "pages/TerminologyPage.tsx": "predates ADR-086 enforcement",
     "pages/TimelinePage.tsx": "predates ADR-086 enforcement",
     "pages/WaitlistPage.tsx": "predates ADR-086 enforcement"
   },
   "header-back-link": {},
   "custom-page-width": {
-    "components/availability/AvailabilityHistoryPage.module.css": "predates ADR-086",
-    "components/availability/BookingRulesPage.module.css": "predates ADR-086",
     "pages/AvailabilityGuidePage.module.css": "predates ADR-086",
-    "pages/AvailabilityV2Pages.module.css": "predates ADR-086",
-    "pages/BookingWidgetDemoPage.module.css": "predates ADR-086",
-    "pages/SettingsPage.module.css": "predates ADR-086",
     "pages/TerminologyPage.module.css": "predates ADR-086"
   }
 }

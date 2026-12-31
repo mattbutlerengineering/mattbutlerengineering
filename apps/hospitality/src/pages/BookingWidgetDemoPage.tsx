@@ -14,6 +14,7 @@ import {
   Stack,
   Text,
 } from "@mattbutlerengineering/rialto";
+import { PageBody } from "../components/PageBody";
 import { PageHeader } from "../components/PageHeader";
 import { ErrorRetryBanner } from "../components/ErrorRetryBanner";
 import { describeApiError } from "../lib/describe-api-error.js";
@@ -72,14 +73,16 @@ function escapeHtml(value: string): string {
 function BookingWidgetDemoSkeleton() {
   const { t } = useTranslation();
   return (
-    <div className={styles.container}>
+    <>
       <PageHeader title={t("widgetDemo.title")} description={t("widgetDemo.loading")} />
-      <SkeletonGroup>
-        <Skeleton variant="card" width="100%" height={180} />
-        <Skeleton variant="card" width="100%" height={400} />
-        <Skeleton variant="card" width="100%" height={180} />
-      </SkeletonGroup>
-    </div>
+      <PageBody>
+        <SkeletonGroup>
+          <Skeleton variant="card" width="100%" height={180} />
+          <Skeleton variant="card" width="100%" height={400} />
+          <Skeleton variant="card" width="100%" height={180} />
+        </SkeletonGroup>
+      </PageBody>
+    </>
   );
 }
 
@@ -169,230 +172,231 @@ export function BookingWidgetDemoPage() {
   }
 
   return (
-    <div className={styles.container}>
+    <>
       <PageHeader title={t("widgetDemo.title")} description={t("widgetDemo.description")} />
+      <PageBody>
+        {loadFailure && (
+          <ErrorRetryBanner
+            title={t("widgetDemo.loadError")}
+            error={loadFailure.detail}
+            details={loadFailure.raw}
+            onRetry={refetchVenues}
+          />
+        )}
 
-      {loadFailure && (
-        <ErrorRetryBanner
-          title={t("widgetDemo.loadError")}
-          error={loadFailure.detail}
-          details={loadFailure.raw}
-          onRetry={refetchVenues}
-        />
-      )}
+        {/* Direct Booking & Share Kit */}
+        {selectedVenue && publicUrl ? (
+          <section>
+            <Stack gap="md">
+              <div className={styles.sectionHeading}>
+                <Text variant="label" color="primary">
+                  {t("widgetDemo.share.title")}
+                </Text>
+                <Badge variant="success" size="sm">
+                  {t("widgetDemo.share.liveBadge")}
+                </Badge>
+              </div>
 
-      {/* Direct Booking & Share Kit */}
-      {selectedVenue && publicUrl ? (
+              <Card
+                variant="flat"
+                className={styles.shareCard}
+                data-testid="direct-booking-share-kit"
+              >
+                <div className={styles.shareGrid}>
+                  <Stack gap="md" className={styles.shareDetails}>
+                    <Stack gap="xs">
+                      <Text variant="label" color="primary">
+                        {t("widgetDemo.share.linkHeading")}
+                      </Text>
+                      <Text variant="caption" color="secondary">
+                        {t("widgetDemo.share.linkDescription")}
+                      </Text>
+                    </Stack>
+
+                    <div className={styles.urlBox}>
+                      <code className={styles.urlCode}>{publicUrl}</code>
+                    </div>
+
+                    <div className={styles.shareActions}>
+                      <Button
+                        variant="primary"
+                        size="sm"
+                        onClick={() => void copyText(publicUrl, setLinkCopyState)}
+                      >
+                        {t("widgetDemo.share.copyLink")}
+                      </Button>
+                      <a
+                        className={styles.openLink}
+                        href={publicUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >
+                        {t("widgetDemo.share.openPage")}
+                      </a>
+                    </div>
+
+                    <div role="status" aria-live="polite">
+                      {linkCopyStatus === "copied" && (
+                        <Text variant="caption" color="success">
+                          {t("widgetDemo.share.linkCopied")}
+                        </Text>
+                      )}
+                      {linkCopyStatus === "failed" && (
+                        <Text variant="caption" color="error">
+                          {t("widgetDemo.share.copyFailed")}
+                        </Text>
+                      )}
+                    </div>
+                  </Stack>
+
+                  <div className={styles.qrPanel} data-testid="booking-qr-section">
+                    <div className={styles.qrFrame}>
+                      {qrSvg ? (
+                        <img
+                          className={styles.qrImage}
+                          src={qrSvgToDataUrl(qrSvg)}
+                          alt={t("widgetDemo.share.qrAlt", { venue: selectedVenue.name })}
+                        />
+                      ) : qrFailed ? (
+                        <Text variant="caption" color="error">
+                          {t("widgetDemo.share.qrFailed")}
+                        </Text>
+                      ) : (
+                        <SkeletonGroup>
+                          <Skeleton variant="rect" width={160} height={160} />
+                        </SkeletonGroup>
+                      )}
+                    </div>
+                    <Text variant="caption" color="secondary" align="center">
+                      {t("widgetDemo.share.qrHint")}
+                    </Text>
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      onClick={handleDownloadQr}
+                      disabled={!qrSvg}
+                    >
+                      {t("widgetDemo.share.downloadQr")}
+                    </Button>
+                  </div>
+                </div>
+              </Card>
+            </Stack>
+          </section>
+        ) : null}
+
+        {/* Branded live preview */}
+        <section>
+          <Stack gap="md">
+            <div className={styles.previewHeader}>
+              <div className={styles.sectionHeading}>
+                <Text variant="label" color="primary">
+                  {t("widgetDemo.preview.title")}
+                </Text>
+                <Badge variant="accent" size="sm">
+                  {t("widgetDemo.preview.badge")}
+                </Badge>
+              </div>
+              <SegmentedControl
+                segments={deviceSegments(t)}
+                value={deviceFrame}
+                onChange={setDeviceFrame}
+                size="sm"
+              />
+            </div>
+
+            {/* The embedded widget is what a guest sees, so dashboard identity is cleared and Brand Match takes over. */}
+            <Card variant="flat" className={styles.previewCard} data-identity="none">
+              <div className={styles.deviceFrameWrapper}>
+                <div
+                  className={styles.deviceFrame}
+                  style={{ maxInlineSize: DEVICE_WIDTHS[deviceFrame] }}
+                >
+                  {selectedVenueId ? (
+                    <WidgetLocaleScope followDashboardOnce>
+                      <VenueThemeScope theme={selectedVenue?.settings?.theme}>
+                        <BookingWidget
+                          venueId={selectedVenueId}
+                          // The preview holds real slots through the public,
+                          // slug-scoped route (#4487) — without the slug it could
+                          // browse but never hold.
+                          venueSlug={selectedVenue?.slug}
+                          audience="staff"
+                          hasOperatingHours={hasOperatingHours(selectedVenue?.operatingHours)}
+                          venueTimezone={selectedVenue?.ianaTimezone}
+                          onSetHours={handleSetHours}
+                        />
+                      </VenueThemeScope>
+                    </WidgetLocaleScope>
+                  ) : (
+                    <Alert variant="info" title={t("alertTitle.noVenues")}>
+                      {t("widgetDemo.noVenues")}
+                    </Alert>
+                  )}
+                </div>
+                <Text variant="caption" color="tertiary" className={styles.frameSizeLabel}>
+                  {deviceLabel(t, deviceFrame)}
+                </Text>
+              </div>
+            </Card>
+            <Text variant="caption" color="secondary">
+              {t("widgetDemo.preview.note")}
+            </Text>
+          </Stack>
+        </section>
+
+        <Divider />
+
+        {/* Website button snippet */}
         <section>
           <Stack gap="md">
             <div className={styles.sectionHeading}>
               <Text variant="label" color="primary">
-                {t("widgetDemo.share.title")}
+                {t("widgetDemo.embed.title")}
               </Text>
-              <Badge variant="success" size="sm">
-                {t("widgetDemo.share.liveBadge")}
-              </Badge>
             </div>
 
-            <Card
-              variant="flat"
-              className={styles.shareCard}
-              data-testid="direct-booking-share-kit"
-            >
-              <div className={styles.shareGrid}>
-                <Stack gap="md" className={styles.shareDetails}>
-                  <Stack gap="xs">
-                    <Text variant="label" color="primary">
-                      {t("widgetDemo.share.linkHeading")}
-                    </Text>
-                    <Text variant="caption" color="secondary">
-                      {t("widgetDemo.share.linkDescription")}
-                    </Text>
-                  </Stack>
-
-                  <div className={styles.urlBox}>
-                    <code className={styles.urlCode}>{publicUrl}</code>
-                  </div>
-
-                  <div className={styles.shareActions}>
-                    <Button
-                      variant="primary"
-                      size="sm"
-                      onClick={() => void copyText(publicUrl, setLinkCopyState)}
-                    >
-                      {t("widgetDemo.share.copyLink")}
-                    </Button>
-                    <a
-                      className={styles.openLink}
-                      href={publicUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                    >
-                      {t("widgetDemo.share.openPage")}
-                    </a>
-                  </div>
-
-                  <div role="status" aria-live="polite">
-                    {linkCopyStatus === "copied" && (
-                      <Text variant="caption" color="success">
-                        {t("widgetDemo.share.linkCopied")}
-                      </Text>
-                    )}
-                    {linkCopyStatus === "failed" && (
-                      <Text variant="caption" color="error">
-                        {t("widgetDemo.share.copyFailed")}
-                      </Text>
-                    )}
-                  </div>
-                </Stack>
-
-                <div className={styles.qrPanel} data-testid="booking-qr-section">
-                  <div className={styles.qrFrame}>
-                    {qrSvg ? (
-                      <img
-                        className={styles.qrImage}
-                        src={qrSvgToDataUrl(qrSvg)}
-                        alt={t("widgetDemo.share.qrAlt", { venue: selectedVenue.name })}
-                      />
-                    ) : qrFailed ? (
-                      <Text variant="caption" color="error">
-                        {t("widgetDemo.share.qrFailed")}
-                      </Text>
-                    ) : (
-                      <SkeletonGroup>
-                        <Skeleton variant="rect" width={160} height={160} />
-                      </SkeletonGroup>
-                    )}
-                  </div>
-                  <Text variant="caption" color="secondary" align="center">
-                    {t("widgetDemo.share.qrHint")}
+            <Card variant="flat" className={styles.codeCard} data-testid="embed-snippet-section">
+              <Stack gap="sm">
+                <div className={styles.codeHeader}>
+                  <Text variant="caption" color="tertiary">
+                    {t("widgetDemo.embed.buttonLabel")}
                   </Text>
                   <Button
                     variant="secondary"
                     size="sm"
-                    onClick={handleDownloadQr}
-                    disabled={!qrSvg}
+                    onClick={() => void copyText(embedCode, setEmbedCopyState)}
                   >
-                    {t("widgetDemo.share.downloadQr")}
+                    {t("widgetDemo.embed.copy")}
                   </Button>
                 </div>
-              </div>
+                <div className={styles.codeBlock}>
+                  <pre className={styles.codeBlockPre} data-testid="embed-code">
+                    <code>{highlightEmbedCode(embedCode)}</code>
+                  </pre>
+                </div>
+              </Stack>
             </Card>
+
+            <div role="status" aria-live="polite">
+              {embedCopyStatus === "copied" && (
+                <Text variant="caption" color="success">
+                  {t("widgetDemo.embed.copied")}
+                </Text>
+              )}
+              {embedCopyStatus === "failed" && (
+                <Text variant="caption" color="error">
+                  {t("widgetDemo.share.copyFailed")}
+                </Text>
+              )}
+            </div>
+
+            <Text variant="caption" color="secondary">
+              {t("widgetDemo.embed.note")}
+            </Text>
           </Stack>
         </section>
-      ) : null}
-
-      {/* Branded live preview */}
-      <section>
-        <Stack gap="md">
-          <div className={styles.previewHeader}>
-            <div className={styles.sectionHeading}>
-              <Text variant="label" color="primary">
-                {t("widgetDemo.preview.title")}
-              </Text>
-              <Badge variant="accent" size="sm">
-                {t("widgetDemo.preview.badge")}
-              </Badge>
-            </div>
-            <SegmentedControl
-              segments={deviceSegments(t)}
-              value={deviceFrame}
-              onChange={setDeviceFrame}
-              size="sm"
-            />
-          </div>
-
-          {/* The embedded widget is what a guest sees, so dashboard identity is cleared and Brand Match takes over. */}
-          <Card variant="flat" className={styles.previewCard} data-identity="none">
-            <div className={styles.deviceFrameWrapper}>
-              <div
-                className={styles.deviceFrame}
-                style={{ maxInlineSize: DEVICE_WIDTHS[deviceFrame] }}
-              >
-                {selectedVenueId ? (
-                  <WidgetLocaleScope followDashboardOnce>
-                    <VenueThemeScope theme={selectedVenue?.settings?.theme}>
-                      <BookingWidget
-                        venueId={selectedVenueId}
-                        // The preview holds real slots through the public,
-                        // slug-scoped route (#4487) — without the slug it could
-                        // browse but never hold.
-                        venueSlug={selectedVenue?.slug}
-                        audience="staff"
-                        hasOperatingHours={hasOperatingHours(selectedVenue?.operatingHours)}
-                        venueTimezone={selectedVenue?.ianaTimezone}
-                        onSetHours={handleSetHours}
-                      />
-                    </VenueThemeScope>
-                  </WidgetLocaleScope>
-                ) : (
-                  <Alert variant="info" title={t("alertTitle.noVenues")}>
-                    {t("widgetDemo.noVenues")}
-                  </Alert>
-                )}
-              </div>
-              <Text variant="caption" color="tertiary" className={styles.frameSizeLabel}>
-                {deviceLabel(t, deviceFrame)}
-              </Text>
-            </div>
-          </Card>
-          <Text variant="caption" color="secondary">
-            {t("widgetDemo.preview.note")}
-          </Text>
-        </Stack>
-      </section>
-
-      <Divider />
-
-      {/* Website button snippet */}
-      <section>
-        <Stack gap="md">
-          <div className={styles.sectionHeading}>
-            <Text variant="label" color="primary">
-              {t("widgetDemo.embed.title")}
-            </Text>
-          </div>
-
-          <Card variant="flat" className={styles.codeCard} data-testid="embed-snippet-section">
-            <Stack gap="sm">
-              <div className={styles.codeHeader}>
-                <Text variant="caption" color="tertiary">
-                  {t("widgetDemo.embed.buttonLabel")}
-                </Text>
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  onClick={() => void copyText(embedCode, setEmbedCopyState)}
-                >
-                  {t("widgetDemo.embed.copy")}
-                </Button>
-              </div>
-              <div className={styles.codeBlock}>
-                <pre className={styles.codeBlockPre} data-testid="embed-code">
-                  <code>{highlightEmbedCode(embedCode)}</code>
-                </pre>
-              </div>
-            </Stack>
-          </Card>
-
-          <div role="status" aria-live="polite">
-            {embedCopyStatus === "copied" && (
-              <Text variant="caption" color="success">
-                {t("widgetDemo.embed.copied")}
-              </Text>
-            )}
-            {embedCopyStatus === "failed" && (
-              <Text variant="caption" color="error">
-                {t("widgetDemo.share.copyFailed")}
-              </Text>
-            )}
-          </div>
-
-          <Text variant="caption" color="secondary">
-            {t("widgetDemo.embed.note")}
-          </Text>
-        </Stack>
-      </section>
-    </div>
+      </PageBody>
+    </>
   );
 }

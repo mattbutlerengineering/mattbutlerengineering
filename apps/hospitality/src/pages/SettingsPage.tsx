@@ -21,6 +21,7 @@ import {
 import type { UserPreferences } from "@mbe/types";
 import { useCurrentUser, useUpdatePreferences } from "../hooks/useUsers.js";
 import { useTheme } from "../hooks/use-theme";
+import { PageBody } from "../components/PageBody";
 import { PageHeader } from "../components/PageHeader";
 import { ErrorRetryBanner } from "../components/ErrorRetryBanner";
 import { LanguageRegionCard } from "../components/LanguageRegionCard.js";
@@ -110,10 +111,14 @@ function SettingsLoadingSkeleton() {
   const { t } = useTranslation();
   return (
     <div>
-      <PageHeader title={t("settings.title")} description={t("settings.description")} />
-      <div className={styles.layout}>
+      <PageHeader
+        width="form"
+        title={t("settings.title")}
+        description={t("settings.description")}
+      />
+      <PageBody width="form">
         <SettingsCardsSkeleton />
-      </div>
+      </PageBody>
     </div>
   );
 }
@@ -177,13 +182,19 @@ export function SettingsPage() {
     const loadFailure = describeApiError(loadError);
     return (
       <div>
-        <PageHeader title={t("settings.title")} description={t("settings.description")} />
-        <ErrorRetryBanner
-          title={t("settings.loadError")}
-          error={loadFailure.detail}
-          details={loadFailure.raw}
-          onRetry={refetch}
+        <PageHeader
+          width="form"
+          title={t("settings.title")}
+          description={t("settings.description")}
         />
+        <PageBody width="form">
+          <ErrorRetryBanner
+            title={t("settings.loadError")}
+            error={loadFailure.detail}
+            details={loadFailure.raw}
+            onRetry={refetch}
+          />
+        </PageBody>
       </div>
     );
   }
@@ -286,9 +297,13 @@ export function SettingsPage() {
 
   return (
     <div>
-      <PageHeader title={t("settings.title")} description={t("settings.description")} />
+      <PageHeader
+        width="form"
+        title={t("settings.title")}
+        description={t("settings.description")}
+      />
 
-      <div className={styles.layout} data-testid="primary-content">
+      <PageBody width="form" data-testid="primary-content">
         <nav aria-label={t("settings.sections.label")}>
           <ul className={styles.sectionLinks}>
             {listed.map((id) => (
@@ -339,7 +354,7 @@ export function SettingsPage() {
               </section>
             </Activity>
           ))}
-      </div>
+      </PageBody>
     </div>
   );
 }
