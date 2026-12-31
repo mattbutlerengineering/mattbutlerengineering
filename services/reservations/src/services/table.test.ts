@@ -16,7 +16,7 @@ vi.mock("./database.js", async () => {
       tableCombination: { updateMany: vi.fn().mockResolvedValue({ count: 0 }) },
       reservation: { findFirst: vi.fn() },
       reservationTimeUpgradeAuthorization: { updateMany: vi.fn().mockResolvedValue({ count: 0 }) },
-      tableEvent: { create: vi.fn(), findFirst: vi.fn(), findMany: vi.fn() },
+      tableEvent: { create: vi.fn(), findFirst: vi.fn() },
     },
   });
 });
@@ -613,9 +613,8 @@ describe("tableService", () => {
         vi.mocked(prisma.table.updateMany).mockResolvedValue({ count: 1 } as never);
         const result = putBack({ reservationId: "res-1" });
         // Table 2 was the party's too; someone else has used table 3 since.
-        // One batched findMany covers both joined tables (mbe-auditor perf audit): no
-        // per-table findFirst round trip.
-        vi.mocked(prisma.tableEvent.findMany).mockResolvedValueOnce([
+        // One query, one row per joined table: never their whole history (#15480).
+        vi.mocked(prisma.$queryRaw).mockResolvedValueOnce([
           { tableId: "table-2", reservationId: "res-1" },
           { tableId: "table-3", reservationId: "res-9" },
         ] as never);
@@ -625,11 +624,7 @@ describe("tableService", () => {
 
         expect((await result)!.status).toBe("OCCUPIED");
         expect(prisma.tableEvent.findFirst).toHaveBeenCalledTimes(1);
-        expect(prisma.tableEvent.findMany).toHaveBeenCalledExactlyOnceWith({
-          where: { tableId: { in: ["table-2", "table-3"] }, toStatus: "OCCUPIED" },
-          orderBy: { createdAt: "desc" },
-          select: { tableId: true, reservationId: true },
-        });
+        expect(prisma.$queryRaw).toHaveBeenCalledTimes(1);
         expect(vi.mocked(prisma.table.updateMany).mock.calls.map(([{ where }]) => where)).toEqual([
           { id: "table-1", status: "DIRTY" },
           { id: "table-2", status: "DIRTY" },
