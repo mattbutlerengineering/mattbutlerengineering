@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate, useSearchParams } from "react-router";
 import type { ActivityCategory, ActivityItem, ActivityQueryActorType } from "@mbe/types";
@@ -229,6 +229,17 @@ export function ActivityPage() {
   );
 
   const activity = useActivity(queryParams);
+
+  // A phone keeps the filters behind one button; wider screens always show them.
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const filtersId = useId();
+  const filtersSet = [
+    preset !== "tonight",
+    categoryFilter !== "all",
+    actorFilter !== "all",
+    venueFilter !== null,
+    urlQuery !== "",
+  ].filter(Boolean).length;
   const loadFailure = activity.error ? describeApiError(activity.error) : null;
 
   const firstPage = activity.pages[0];
@@ -331,7 +342,22 @@ export function ActivityPage() {
       />
 
       <div data-testid="primary-content">
-        <div className={styles.controls}>
+        <div className={styles.filterToggle}>
+          <Button
+            variant="secondary"
+            aria-expanded={filtersOpen}
+            aria-controls={filtersId}
+            onClick={() => setFiltersOpen(!filtersOpen)}
+          >
+            {filtersSet > 0
+              ? t("activity.filters.toggleSet", { set: filtersSet })
+              : t("activity.filters.toggle")}
+          </Button>
+        </div>
+        <div
+          id={filtersId}
+          className={filtersOpen ? styles.controls : `${styles.controls} ${styles.controlsClosed}`}
+        >
           <div className={styles.presetRow} role="group" aria-label={t("activity.presets.label")}>
             {PRESET_IDS.map((id) => (
               <Button

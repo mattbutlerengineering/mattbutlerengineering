@@ -6862,6 +6862,8 @@
       "availability": "Availability"
     },
     "filters": {
+      "toggle": "Filters",
+      "toggleSet": "Filters · {{set}}",
       "venueLabel": "Venue",
       "allVenues": "All venues in group",
       "actorLabel": "Actor",

@@ -6987,6 +6987,8 @@
       "availability": "Disponibilité"
     },
     "filters": {
+      "toggle": "Filtres",
+      "toggleSet": "Filtres · {{set}}",
       "venueLabel": "Établissement",
       "allVenues": "Tous les établissements du groupe",
       "actorLabel": "Auteur",

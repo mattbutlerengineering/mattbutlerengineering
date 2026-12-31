@@ -6987,6 +6987,8 @@
       "availability": "Disponibilidad"
     },
     "filters": {
+      "toggle": "Filtros",
+      "toggleSet": "Filtros · {{set}}",
       "venueLabel": "Local",
       "allVenues": "Todos los locales del grupo",
       "actorLabel": "Responsable",

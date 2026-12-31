@@ -468,6 +468,21 @@ describe("ActivityPage", () => {
     expect(mockRefetch).toHaveBeenCalledTimes(1);
   });
 
+  it("puts the filters behind one phone button that says how many are set (#15393)", () => {
+    const { unmount } = renderPage();
+    const toggle = screen.getByRole("button", { name: "Filters" });
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+    fireEvent.click(toggle);
+    expect(toggle).toHaveAttribute("aria-expanded", "true");
+    const panel = document.getElementById(toggle.getAttribute("aria-controls")!)!;
+    expect(within(panel).getByRole("group", { name: "Time range" })).toBeInTheDocument();
+    expect(within(panel).getByRole("searchbox", { name: "Search" })).toBeInTheDocument();
+    unmount();
+
+    renderPage("/activity?preset=7d&category=table&actor=staff&q=T4");
+    expect(screen.getByRole("button", { name: "Filters · 4" })).toBeInTheDocument();
+  });
+
   it("passes axe accessibility checks", async () => {
     const { container } = renderPage();
     const results = await axe(container);
