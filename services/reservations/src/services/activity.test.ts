@@ -600,6 +600,35 @@ describe("listActivity", () => {
     expect(res.kind === "ok" && res.data.items.map((i) => i.id)).toEqual(["table:e2"]);
   });
 
+  it("finds a nameless row by the actor the reader's page shows on it (#15472)", async () => {
+    const row = (id: string, actorType: string, minute: number) => ({
+      id,
+      tableId: "t1",
+      fromStatus: "AVAILABLE",
+      toStatus: "OCCUPIED",
+      actorType,
+      actorId: "a1",
+      reservationId: null,
+      actedVia: null,
+      createdAt: new Date(Date.UTC(2026, 11, 25, 19, minute)),
+      table: { name: "T", tableNumber: "1", floorPlanId: null },
+    });
+    mockPrisma.tableEvent.findMany.mockResolvedValue([
+      row("e2", "system", 2),
+      row("e1", "staff", 1),
+    ]);
+    const res = await listActivity({
+      venueId: "venue-a",
+      categories: "table",
+      q: "staff",
+      shown: "actor:staff",
+      limit: 10,
+      userSub: "user-1",
+      isAdmin: false,
+    });
+    expect(res.kind === "ok" && res.data.items.map((i) => i.id)).toEqual(["table:e1"]);
+  });
+
   describe("search further back than one scan", () => {
     /** `count` seatings, one a minute, newest first; only the oldest is at table "Patio". */
     const seatings = (count: number) =>
