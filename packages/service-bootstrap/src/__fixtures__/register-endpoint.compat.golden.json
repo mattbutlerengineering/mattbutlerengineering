@@ -131,7 +131,7 @@
     "configAbsent": true,
     "schemaHeadersAbsent": true,
     "requestSha256": "4fede820231a629d46c391446edbf0a6fc8c7ca6c3308672006d1dba660f149a",
-    "responseSha256": "34ad16370c68464e4faed764fd0fc3fcc0591f61d0e0f87de2387e1fb55678be"
+    "responseSha256": "b4209ec85e9220f45fa33d71db55a4540deb3ee28df04f7ed37f470a6c4e2924"
   },
   "guestsEndpoints.sendWinBack": {
     "method": "POST",

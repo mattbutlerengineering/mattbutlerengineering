@@ -82,6 +82,7 @@ describe("runLapsedGuestScan", () => {
     const [lapsingGuest] = result;
     if (!lapsingGuest) throw new Error("expected a lapsing guest");
     expect(lapsingGuest.communicationPreference).toBe("transactional_only");
+    expect(lapsingGuest.canReceiveWinBack).toBe(false);
   });
 
   it("marks an unsubscribed guest as not able to receive a win-back (#15417)", async () => {
