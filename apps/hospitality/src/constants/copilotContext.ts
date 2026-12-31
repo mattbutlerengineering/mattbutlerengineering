@@ -21,6 +21,7 @@ import { useTables } from "../hooks/useTables.js";
 import { usePreServiceNudges } from "../hooks/usePreServiceNudges.js";
 import { useWaitlist } from "../hooks/useWaitlist.js";
 import { useReservations } from "../hooks/useReservations.js";
+import { useStaffTonight } from "../hooks/useStaffTonight.js";
 import { ResourceChip } from "../resource-identity/ResourceChip.js";
 import type { StickerId } from "../resource-identity/registry.js";
 import { formatCalendarDate, formatLocalTime, resolveTimeZone } from "../utils/format.js";
@@ -299,10 +300,14 @@ export function useChatSuggestions(): readonly Starter[] {
   const { selectedVenue } = useVenue();
   const venueId = selectedVenue?.id ?? "";
   const enabled = Boolean(venueId);
-  const today = useMemo(
+  // The running service day, which after midnight is still the one that opened; the venue's date
+  // stands in until its hours load.
+  const { serviceDate } = useStaffTonight(venueId);
+  const calendarDate = useMemo(
     () => venueDate(new Date(), selectedVenue?.ianaTimezone),
     [selectedVenue?.ianaTimezone]
   );
+  const today = serviceDate ?? calendarDate;
 
   const { data: nudgesData } = usePreServiceNudges({ venueId, enabled });
   const { data: waitlist } = useWaitlist({ venueId, enabled });
