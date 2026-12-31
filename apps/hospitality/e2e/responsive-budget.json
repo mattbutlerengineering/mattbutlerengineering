@@ -7,7 +7,8 @@
       "tapTarget": 35,
       "unevenRow": 0,
       "smallText": 136,
-      "clippedBox": 0
+      "clippedBox": 0,
+      "touching": 24
     }
   },
   "stress": {
@@ -18,7 +19,8 @@
       "tapTarget": 35,
       "unevenRow": 0,
       "smallText": 136,
-      "clippedBox": 0
+      "clippedBox": 0,
+      "touching": 60
     }
   }
 }

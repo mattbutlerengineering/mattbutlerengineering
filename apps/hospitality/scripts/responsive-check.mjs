@@ -41,13 +41,15 @@ const TYPES = {
   unevenRow: (r) => r.uneven,
   smallText: (r) => r.smallText,
   clippedBox: (r) => r.clippedBox ?? [],
+  touching: (r) => r.touching ?? [],
 };
 
 const counts = {};
 const samples = {};
 for (const [type, pick] of Object.entries(TYPES)) {
   const hits = rows.filter((r) => pick(r).length > 0);
-  counts[type] = hits.length;
+  // `touching` counts pairs, so a second pair on an already failing capture still fails.
+  counts[type] = type === "touching" ? hits.flatMap(pick).length : hits.length;
   samples[type] = hits.slice(0, 3).map((r) => `${r.route}@${r.width}: ${pick(r)[0]}`);
 }
 

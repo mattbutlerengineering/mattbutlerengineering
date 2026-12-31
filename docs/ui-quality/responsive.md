@@ -17,6 +17,8 @@ the 150-row stress data, before opening the PR.
       wraps or truncates with `data-truncate`, nothing is clipped in a fixed box.
 - [ ] Tablet is a real layout. 768 is not a stretched phone or a squeezed
       desktop; check the sidebar leaves the content a usable width.
+- [ ] Two controls or cards never sit under 4px apart, except joined controls
+      ([ADR-086](../adr/ADR-086-dashboard-pages-share-one-rhythm-and-three-widths.md)).
 - [ ] Run `pnpm --dir apps/hospitality responsive:check` before a UI PR. A
       count above `e2e/responsive-budget.json` fails; lower the budget when a
       fix drops a count (`node scripts/responsive-check.mjs --write`).
