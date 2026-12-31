@@ -503,17 +503,33 @@ describe("internal guest-agent routes (#13692, #13693)", () => {
       "a late fee left half done",
       { status: "partial_refunded", feeAmountCents: 2_500, refundAmountCents: 2_500 },
       24,
+      false,
       { feeAmountCents: 2_500, refundAmountCents: 2_500, depositAction: "refund_partial" },
+    ],
+    [
+      "a late fee left half done before the party sat down",
+      { status: "partial_refunded", feeAmountCents: 2_500, refundAmountCents: 2_500 },
+      24,
+      true,
+      { feeAmountCents: 2_500, refundAmountCents: 2_500 },
+    ],
+    [
+      "a visit that already paid its upgrade fee",
+      { status: "partial_refunded", refundAmountCents: 4_000, upgradeFeeChargedCents: 1_000 },
+      24,
+      true,
+      { feeAmountCents: 0, refundAmountCents: 0 },
     ],
     [
       "a venue with no cancellation terms",
       { status: "held" },
       null,
+      false,
       { feeAmountCents: 0, refundAmountCents: 5_000, depositAction: "refund_full" },
     ],
   ])(
     "quotes the refund a cancel sends for %s (#15376)",
-    async (_name, deposit, freeCancellationHours, expected) => {
+    async (_name, deposit, freeCancellationHours, came, expected) => {
       vi.mocked(reservationService.getById).mockResolvedValue({
         ...baseReservation,
         startTime: new Date(Date.now() + 48 * 60 * 60_000).toISOString(),
@@ -529,6 +545,7 @@ describe("internal guest-agent routes (#13692, #13693)", () => {
         amountCents: 5_000,
         ...deposit,
       } as never);
+      vi.mocked(partyCame).mockResolvedValueOnce(came);
 
       const preview = await app.inject({
         method: "POST",

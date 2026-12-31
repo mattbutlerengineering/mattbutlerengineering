@@ -136,8 +136,13 @@ function quoteCancellation(
   came: boolean,
   startTime: Date
 ): CancellationFeeResult {
-  // A late fee whose refund never went out: cancelling again sends the saved amount.
-  if (deposit?.status === "partial_refunded" && !came && deposit.refundAmountCents !== null) {
+  // A late fee whose refund never went out: cancelling again sends the saved amount. A visit that
+  // paid its upgrade fee has the same status, and nothing left to send.
+  if (
+    deposit?.status === "partial_refunded" &&
+    !deposit.upgradeFeeChargedCents &&
+    deposit.refundAmountCents !== null
+  ) {
     return {
       feeType: "late",
       feeAmountCents: deposit.amountCents - deposit.refundAmountCents,
