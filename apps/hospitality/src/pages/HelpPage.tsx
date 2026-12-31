@@ -71,7 +71,7 @@ export function HelpPage() {
       </PageBody>
       {PARTS.map((part) => (
         <section key={part.id} aria-labelledby={part.id} className={styles.part}>
-          <Heading level={2} size={4} id={part.id} tabIndex={-1}>
+          <Heading level={2} size={5} id={part.id} tabIndex={-1}>
             {t(part.title)}
           </Heading>
           <Text variant="body" color="secondary" className={styles.lead}>

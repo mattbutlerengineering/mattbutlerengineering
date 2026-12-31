@@ -25,7 +25,7 @@
  *    recorded and fails the row, so a new endpoint cannot bake an error card
  *    into a baseline;
  *  - the stored session's `expires_at` (and the `iat`/`exp` claims
- *    ProfilePage counts down from) is re-based on FIXED_NOW. A token
+ *    the session timer reads) is re-based on FIXED_NOW. A token
  *    minted today sits months past the fixed instant, and `useAccessToken`
  *    schedules its refresh as a `setTimeout` of that distance — past the
  *    2^31-1 ms ceiling, which fires at once and paints "Your session couldn't

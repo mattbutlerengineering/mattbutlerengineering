@@ -32,7 +32,7 @@ export function Glossary() {
         aria-labelledby="terminology-diagram"
         className={`${styles.section} ${styles.diagramSection}`}
       >
-        <Heading level={3} size={5} id="terminology-diagram" tabIndex={-1}>
+        <Heading level={3} size={6} id="terminology-diagram" tabIndex={-1}>
           {t("terminology.diagram.title")}
         </Heading>
         <TerminologyDiagram />
@@ -46,7 +46,7 @@ function TermSection({ group }: { group: TermGroup }) {
   const headingId = `terminology-${group.id}`;
   return (
     <section aria-labelledby={headingId} className={styles.section}>
-      <Heading level={3} size={5} id={headingId} tabIndex={-1}>
+      <Heading level={3} size={6} id={headingId} tabIndex={-1}>
         {t(`terminology.groups.${group.id}` as ParseKeys)}
       </Heading>
       <dl className={styles.terms}>

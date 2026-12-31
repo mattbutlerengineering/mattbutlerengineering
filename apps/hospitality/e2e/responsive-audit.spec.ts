@@ -25,7 +25,7 @@
  *    recorded and fails the row, so a new endpoint cannot bake an error card
  *    into a baseline;
  *  - the stored session's `expires_at` (and the `iat`/`exp` claims
- *    ProfilePage counts down from) is re-based on FIXED_NOW. A token
+ *    the session timer reads) is re-based on FIXED_NOW. A token
  *    minted today sits months past the fixed instant, and `useAccessToken`
  *    schedules its refresh as a `setTimeout` of that distance — past the
  *    2^31-1 ms ceiling, which fires at once and paints "Your session couldn't
@@ -639,7 +639,7 @@ const test = base.extend<{ unmockedApi: string[] }>({
       unmockedApi.push(`${route.request().method()} ${url.host}${url.pathname}`);
       return route.fulfill({ status: 599, contentType: "text/plain", body: "unmocked" });
     });
-    // The claims too: ProfilePage counts the session down from `profile.exp`.
+    // The claims too: the session timer reads `profile.exp`.
     await page.addInitScript(
       (iat) => {
         const exp = iat + 3600;

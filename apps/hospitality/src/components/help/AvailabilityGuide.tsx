@@ -93,7 +93,7 @@ export function AvailabilityGuide() {
 function GuideSection({ id, title, children }: { id: string; title: string; children: ReactNode }) {
   return (
     <section aria-labelledby={id} className={styles.section}>
-      <Heading level={3} size={5} id={id} tabIndex={-1}>
+      <Heading level={3} size={6} id={id} tabIndex={-1}>
         {title}
       </Heading>
       {children}
@@ -104,9 +104,9 @@ function GuideSection({ id, title, children }: { id: string; title: string; chil
 function Topic({ title, children }: { title: string; children: ReactNode }) {
   return (
     <div className={styles.topic}>
-      <Heading level={4} size={6}>
+      <Text as="h4" variant="label" color="primary">
         {title}
-      </Heading>
+      </Text>
       {children}
     </div>
   );
