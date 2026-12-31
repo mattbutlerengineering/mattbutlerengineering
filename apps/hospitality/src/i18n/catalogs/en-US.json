@@ -1240,7 +1240,6 @@
       "empty": "No reservations",
       "unassigned": "Unassigned",
       "cardLabel": "{{guest}} {{time}} · {{guests}} · {{table}} {{status}}",
-      "tableContext": "table {{table}}",
       "seated": "Seated"
     },
     "emptyNight": {
@@ -1532,7 +1531,7 @@
     "updated": "Updated {{when}}",
     "kpi": {
       "covers": "Covers",
-      "total": "Reservations",
+      "total": "Active",
       "confirmed": "Confirmed",
       "pending": "Pending",
       "cancelled": "Cancelled"

@@ -81,11 +81,7 @@ describe("en-US output is unchanged without a venue (device zone)", () => {
     expect(screen.getByText(new RegExp(`last synced ${legacyTime()}`))).toBeDefined();
   });
 
-  it("formatReservationTime keeps the 2-digit hour shape", () => {
-    const legacy = new Date(INSTANT).toLocaleTimeString([], {
-      hour: "2-digit",
-      minute: "2-digit",
-    });
-    expect(formatReservationTime(INSTANT, "en-US")).toBe(legacy);
+  it("formatReservationTime matches the numeric-hour format used across other screens", () => {
+    expect(formatReservationTime(INSTANT, "en-US")).toBe(legacyTime());
   });
 });
