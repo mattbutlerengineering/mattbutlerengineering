@@ -2369,6 +2369,8 @@
       "invalidLinkDescription": "This link has expired or does not match this booking. Ask for a new link.",
       "missingLinkHeading": "Checkout link incomplete",
       "missingLinkDescription": "This checkout link is missing your hold or session details. Return to the booking page to start a new reservation.",
+      "alreadyConfirmedHeading": "Your booking is confirmed",
+      "alreadyConfirmedDescription": "This booking is already confirmed, so there is nothing more to pay. Check your email for the confirmation and a link to manage it.",
       "expiredHeading": "Reservation hold expired",
       "expiredDescription": "We could no longer find an active hold for this link. Choose a new time on the booking page to reserve.",
       "unavailableHeading": "Online deposit unavailable",

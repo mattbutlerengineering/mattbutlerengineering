@@ -327,6 +327,25 @@ describe("PublicBookingCheckoutPage (#13694)", () => {
     expect(mockGetForVenue).not.toHaveBeenCalled();
   });
 
+  it("does not invite a second booking when the guest reloads after paying (#15457)", async () => {
+    window.history.replaceState(null, "", "#session=sess_secret");
+    mockConfirmForVenue.mockResolvedValueOnce({
+      reservation: { id: "res_1", status: "CONFIRMED" },
+      manageToken: "manage_1",
+    });
+    const first = renderPage("/book/the-oak-table/checkout?holdId=hold_1#session=sess_secret");
+    fireEvent.click(await screen.findByRole("button", { name: "Complete payment" }));
+    await screen.findByTestId("confirmation-view");
+    first.unmount();
+
+    // The reload: same URL, fragment stripped, session already cleared from storage.
+    renderPage("/book/the-oak-table/checkout?holdId=hold_1");
+
+    expect(screen.getByText("Your booking is confirmed")).toBeInTheDocument();
+    expect(screen.queryByText("Checkout link incomplete")).toBeNull();
+    expect(screen.queryByText(/start a new reservation/i)).toBeNull();
+  });
+
   it("lets the guest call when a deposit cannot be taken online (#15328)", async () => {
     window.sessionStorage.setItem("mbe:checkout-session:hold_1", "sess_secret");
     renderPage("/book/the-oak-table/checkout?holdId=hold_1", "");
