@@ -798,8 +798,9 @@
   composes: newChat;
 }
 
+/* Every toolbar button composes .newChat, so the row keeps one height on touch. */
 @media (pointer: coarse) {
-  .toolbarButton {
+  .newChat {
     min-block-size: 44px;
   }
 }

@@ -10,11 +10,11 @@ Rules: [page standard](../design/hospitality-page-standard.md), ADR-086 to 089.
 - Screens: the responsive audit at 375, 768, 1024 and 1440 with a fake session and mocked API.
 - Checks: `page-anatomy.test.ts`, `page-names.test.ts` and the probe's `touching` count.
 
-Not checked: open dialogs and drawers, the Host and Manager roles, dark theme, and rendered pages in en-GB, es-MX and fr-CA. Public checkout and menu pages did not render in the audit (#15335).
+Not checked: open dialogs and drawers, the Host and Manager roles, dark theme, and rendered pages in en-GB, es-MX and fr-CA. Public checkout and menu pages were not reviewed: they did not render during the audit (#15335, fixed since by #15366).
 
 ## Findings
 
-#15336, #15338 and #15352 merged during the audit. Rows they fixed say so.
+#15336, #15338 and #15352 merged during the audit. Rows they fixed say so. #15357 merged later and names the menu in the menu record's title; its crumb still reads "Details".
 
 | Topic     | Finding                                                                        | Where                                                     | Rule    | Issue  |
 | --------- | ------------------------------------------------------------------------------ | --------------------------------------------------------- | ------- | ------ |
@@ -70,4 +70,4 @@ Not checked: open dialogs and drawers, the Host and Manager roles, dark theme, a
 | redirects (`/floor-plans`, `/setup`, old availability URLs, `/callback`)      | no page                    |
 | `/book`, `/v`, `/reservations/manage`                                         | clean (guest layout)       |
 | `/slot-alerts/manage`, `/i`, `/p`, `/feedback`                                | width                      |
-| `/book/:venueSlug/checkout`, `/menu/:venueSlug`, `/menu/:venueSlug/:menuSlug` | not rendered (#15335)      |
+| `/book/:venueSlug/checkout`, `/menu/:venueSlug`, `/menu/:venueSlug/:menuSlug` | not reviewed (#15335)      |

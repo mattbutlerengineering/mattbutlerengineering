@@ -127,6 +127,12 @@
   width: 100%;
 }
 
+@media (pointer: coarse) {
+  .submitButton {
+    min-block-size: 44px;
+  }
+}
+
 .bookAgainLink,
 .secondaryLink {
   box-sizing: border-box;

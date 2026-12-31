@@ -14,6 +14,14 @@
   text-decoration: underline;
 }
 
+@media (pointer: coarse) {
+  .bookLink {
+    display: inline-flex;
+    align-items: center;
+    min-block-size: 44px;
+  }
+}
+
 .center {
   display: flex;
   align-items: center;

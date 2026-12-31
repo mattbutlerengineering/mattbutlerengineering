@@ -4954,6 +4954,15 @@
       }
     },
     "guest": "Guest",
+    "summary": {
+      "bookings_one": "{{count}} booking still to arrive",
+      "bookings_other": "{{count}} bookings still to arrive",
+      "busiest": "Busiest at {{time}}",
+      "occasions_one": "{{count}} occasion",
+      "occasions_other": "{{count}} occasions",
+      "requests_one": "{{count}} request",
+      "requests_other": "{{count}} requests"
+    },
     "covers_one": "{{count}} cover",
     "covers_other": "{{count}} covers",
     "prefers": "Prefers: {{seating}}",

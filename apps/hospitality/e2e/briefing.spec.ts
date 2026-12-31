@@ -114,9 +114,9 @@ test.describe("Briefing: Tonight's Service", () => {
     // the full label as the radio's accessible name, which is what `name`
     // matches (#10238).
     // All: three parties, no leading zeros.
-    await expect(mockedPage.getByText("5:30 PM")).toBeVisible();
-    await expect(mockedPage.getByText("6:30 PM")).toBeVisible();
-    await expect(mockedPage.getByText("9:00 PM")).toBeVisible();
+    await expect(mockedPage.getByText("5:30 PM", { exact: true })).toBeVisible();
+    await expect(mockedPage.getByText("6:30 PM", { exact: true })).toBeVisible();
+    await expect(mockedPage.getByText("9:00 PM", { exact: true })).toBeVisible();
 
     await mockedPage.getByRole("radio", { name: /^Early/ }).click();
     await expect(mockedPage.getByText("Early Guest")).toBeVisible();
