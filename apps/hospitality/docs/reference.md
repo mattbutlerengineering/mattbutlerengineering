@@ -35,9 +35,8 @@ Build-time env vars (set in CI and `.env`):
 | BookingWidgetDemoPage | `/booking-widget`          | Embeddable booking widget preview                           |
 | VenueOnboardingPage   | `/onboarding`              | Multi-step venue setup wizard                               |
 | AvailabilityHubPage   | `/availability`            | Availability rules; `/availability/map`, `/setup` redirect  |
-| ProfilePage           | `/profile`                 | User profile                                                |
 | SettingsPage          | `/settings`                | App settings                                                |
-| TerminologyPage       | `/terminology`             | What the app's venue terms mean, from the glossary modules  |
+| HelpPage              | `/help`                    | How availability works, and what the venue terms mean       |
 
 ## Key Components
 
@@ -63,7 +62,7 @@ Build-time env vars (set in CI and `.env`):
 
 ### Known Gaps (see backlog for full list)
 
-- **P0:** `ErrorRetryBanner` retry is wired on 11 pages (BookingWidgetDemoPage, BriefingPage, FloorPlanEditorPage, FloorPlansPage, GuestsPage, HomePage, ProfilePage, ReservationsPage, SettingsPage, TimelinePage, WaitlistPage) — no per-request timeout or staleness warning yet (see `docs/IMPROVEMENT-BACKLOG.md` P0 #1)
+- **P0:** `ErrorRetryBanner` retry is wired on 10 pages (BookingWidgetDemoPage, BriefingPage, FloorPlanEditorPage, FloorPlansPage, GuestsPage, HomePage, ReservationsPage, SettingsPage, TimelinePage, WaitlistPage) — no per-request timeout or staleness warning yet (see `docs/IMPROVEMENT-BACKLOG.md` P0 #1)
 - **P0:** Timeline unusable on mobile (grid + sidebar = no room)
 - **P0:** Cross-page data divergence (no SSE on ReservationsPage)
 - **P1:** Multi-venue filtering inconsistent (some pages have it, some don't)

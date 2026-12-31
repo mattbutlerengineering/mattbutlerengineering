@@ -100,6 +100,12 @@ vi.mock("../components/venue-team/TeamRolesCard.js", () => ({
 }));
 
 // Settings → Connect an AI assistant has its own suite at components/access-tokens/AccessTokensCard.test.tsx.
+vi.mock("../components/settings/ProfileCard.js", () => ({
+  ProfileCard: ({ user }: { user: { email: string } }) => <div>{`Account ${user.email}`}</div>,
+}));
+vi.mock("../components/settings/ArrivalAlertsCard.js", () => ({
+  ArrivalAlertsCard: () => <div>Arrival alerts</div>,
+}));
 vi.mock("../components/access-tokens/AccessTokensCard.js", () => ({
   AccessTokensCard: () => <div data-testid="access-tokens-card" />,
 }));
@@ -354,6 +360,12 @@ describe("SettingsPage", () => {
     });
   });
 
+  it("opens on the signed-in person's account and their arrival chime (#15351)", async () => {
+    renderPage();
+    expect(await screen.findByText("Account test@example.com")).toBeInTheDocument();
+    expect(screen.getByText("Arrival alerts")).toBeInTheDocument();
+  });
+
   it("opens the practice night (#15391)", async () => {
     renderPage();
     fireEvent.click(await screen.findByRole("button", { name: "Run a Friday night" }));
@@ -478,13 +490,6 @@ describe("SettingsPage", () => {
     expect(screen.queryByText("Marketing emails")).toBeNull();
   });
 
-  it("renders sign out button", async () => {
-    renderPage();
-    await waitFor(() => {
-      expect(screen.getByText("Sign Out")).toBeDefined();
-    });
-  });
-
   describe("error state", () => {
     it("shows ErrorRetryBanner when user data fails to load", async () => {
       mockApiClient.users.me.mockRejectedValue(serverError("GET", "/api/v1/users/me"));
@@ -586,22 +591,6 @@ describe("SettingsPage", () => {
     });
   });
 
-  describe("sign out", () => {
-    it("calls signOut when sign out button is clicked", async () => {
-      const mockSignOut = vi.fn();
-      vi.mocked(useAuth).mockReturnValue(makeAuthResult({ signOut: mockSignOut }));
-
-      renderPage();
-
-      await waitFor(() => {
-        expect(screen.getByText("Sign Out")).toBeDefined();
-      });
-
-      fireEvent.click(screen.getByText("Sign Out"));
-      expect(mockSignOut).toHaveBeenCalled();
-    });
-  });
-
   describe("save success and error alerts", () => {
     it("confirms with a success toast after saving preferences", async () => {
       mockApiClient.users.updatePreferences.mockResolvedValue({
@@ -647,16 +636,6 @@ describe("SettingsPage", () => {
       });
       expect(screen.queryByText(/failed: 500/)).toBeNull();
       expect(screen.queryByText(/Failed to save settings/)).toBeNull();
-    });
-  });
-
-  describe("account sidebar", () => {
-    it("displays user email in sidebar", async () => {
-      renderPage();
-
-      await waitFor(() => {
-        expect(screen.getByText("test@example.com")).toBeDefined();
-      });
     });
   });
 });

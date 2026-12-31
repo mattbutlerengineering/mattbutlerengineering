@@ -25,8 +25,6 @@ const PLACEHOLDER = "e2e_id";
  * is added to `e2e/api-mocks.ts`, remove the entry here.
  */
 const SPEC_OWNED_STAFF_GET_ENDPOINTS: Readonly<Record<string, string>> = {
-  "availability.listChanges":
-    "mounted by e2e/helpers/shared-config-mock.ts and e2e/helpers/empty-venue-mock.ts",
   "availability.traceDay":
     "mounted by e2e/availability-explain-day.spec.ts and e2e/availability-walk.spec.ts",
   "availability.walkRequest": "mounted by mockWalk() helper and e2e/availability-walk.spec.ts",

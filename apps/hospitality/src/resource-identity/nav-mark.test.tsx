@@ -52,9 +52,8 @@ describe("every sidebar item wears a sticker (concept) or a line glyph (control)
       "menus",
       "events",
       "chat",
-      "profile",
       "settings",
-      "terminology",
+      "help",
     ]) {
       expect(ids.has(id), id).toBe(true);
     }

@@ -36,20 +36,10 @@ beforeAll(() => {
 });
 
 describe("LocalePicker accessibility (axe)", () => {
-  it("sidebar, open menu", async () => {
-    const { container } = renderPicker(makeRuntime(), { variant: "sidebar" });
+  it("compact, open menu", async () => {
+    const { container } = renderPicker(makeRuntime(), { variant: "compact" });
     fireEvent.click(screen.getByRole("button", { name: /Language/ }));
     expect(screen.getAllByRole("menuitem")).toHaveLength(4);
-    expect((await axe(container, AXE_OPTIONS)).violations).toEqual([]);
-  });
-
-  it("sidebar, collapsed", async () => {
-    const { container } = renderPicker(makeRuntime(), { variant: "sidebar", collapsed: true });
-    expect((await axe(container, AXE_OPTIONS)).violations).toEqual([]);
-  });
-
-  it("compact", async () => {
-    const { container } = renderPicker(makeRuntime(), { variant: "compact" });
     expect((await axe(container, AXE_OPTIONS)).violations).toEqual([]);
   });
 
@@ -64,7 +54,7 @@ describe("LocalePicker accessibility (axe)", () => {
         throw new Error("offline");
       },
     });
-    const { container } = renderPicker(runtime, { variant: "sidebar" });
+    const { container } = renderPicker(runtime, { variant: "compact" });
     fireEvent.click(screen.getByRole("button", { name: /Language/ }));
     fireEvent.click(screen.getByRole("menuitem", { name: /Español/ }));
     expect(await screen.findByRole("alert")).toBeInTheDocument();

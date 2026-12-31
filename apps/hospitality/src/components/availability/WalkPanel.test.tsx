@@ -1,15 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
-import { createMemoryRouter, Outlet, RouterProvider, useLocation } from "react-router";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { MemoryRouter } from "react-router";
 import { axe } from "vitest-axe";
 import type { WalkResult } from "@mbe/types";
-import { venue } from "../components/availability/hub/hub-rows-test-helpers.js";
-import {
-  AVAILABLE_WALK,
-  BLOCKED_WALK,
-  PACING_WALK,
-} from "../components/availability/walk-test-fixtures.js";
+import { AVAILABLE_WALK, BLOCKED_WALK, PACING_WALK } from "./walk-test-fixtures.js";
 
 const walk = vi.hoisted(() => ({
   value: {
@@ -26,77 +20,41 @@ const scene = vi.hoisted(() => {
   return { setStep, dispose, start: vi.fn(() => ({ setStep, dispose })) };
 });
 
-vi.mock("../hooks/useWalkRequest.js", () => ({
+vi.mock("../../hooks/useWalkRequest.js", () => ({
   useWalkRequest: (params: unknown) => {
     walk.params(params);
     return walk.value;
   },
 }));
-vi.mock("../contexts/VenueContext.js", () => ({
+vi.mock("../../contexts/VenueContext.js", () => ({
   useVenue: () => ({
     selectedVenue: { id: "venue-1", ianaTimezone: "America/Los_Angeles", currencyCode: "USD" },
   }),
 }));
 
-vi.mock("../components/availability/passage/passage-scene.js", () => ({
+vi.mock("./passage/passage-scene.js", () => ({
   startPassageScene: scene.start,
 }));
 
-import type { AvailabilityScope } from "../hooks/useAvailabilityScope.js";
-import {
-  testScope,
-  type ScopeFields,
-} from "../components/availability/availability-scope-test-helpers.js";
-import { AvailabilityWalkPage } from "./AvailabilityWalkPage.js";
+import { WalkPanel } from "./WalkPanel.js";
 
-function scopeOf(rest: Partial<ScopeFields> = {}): AvailabilityScope {
-  return testScope({
-    venueId: "venue-1",
-    timezone: "America/Los_Angeles",
-    today: "2026-11-27",
-    state: { config: venue(), version: 1, source: "rows" as const },
-    load: "ready",
-    loadError: null,
-    isManager: true,
-    rolePending: false,
-    refresh: vi.fn(),
-    offerUndo: vi.fn(),
-    openClose: vi.fn(),
-    openPause: vi.fn(),
-    ...rest,
-  });
-}
+const REQUEST = {
+  venueId: "venue-1",
+  date: "2026-12-04",
+  time: "19:00",
+  partySize: 2,
+  channel: "online",
+} as const;
 
-function Where() {
-  const { pathname, search } = useLocation();
-  return <output data-testid="where">{`${pathname}${search}`}</output>;
-}
-
-const ENTRY = "/availability/explain/walk?date=2026-12-04&time=19:00&partySize=2&channel=online";
-
-function renderPage(entry = ENTRY, scope = scopeOf()) {
-  const router = createMemoryRouter(
-    [
-      {
-        path: "availability",
-        element: (
-          <>
-            <Outlet context={scope} />
-            <Where />
-          </>
-        ),
-        children: [{ path: "explain/walk", element: <AvailabilityWalkPage /> }],
-      },
-    ],
-    { initialEntries: [entry] }
-  );
-  const rendered = render(
+const onChannelChange = vi.fn();
+const ui = (isManager: boolean) => (
+  <MemoryRouter>
     <main>
-      <RouterProvider router={router} />
+      <WalkPanel request={{ ...REQUEST }} isManager={isManager} onChannelChange={onChannelChange} />
     </main>
-  );
-  return { ...rendered, router };
-}
+  </MemoryRouter>
+);
+const renderPanel = (isManager = true) => render(ui(isManager));
 
 const serve = (data: WalkResult) => {
   walk.value = { data, isLoading: false, error: null, refetch: vi.fn() };
@@ -104,75 +62,28 @@ const serve = (data: WalkResult) => {
 
 const panel = () => screen.getByRole("region", { name: /^Gate \d of 8/ });
 
-describe("AvailabilityWalkPage", () => {
+describe("WalkPanel", () => {
   beforeEach(() => {
     walk.params.mockClear();
     serve(BLOCKED_WALK);
   });
 
-  it("reads the whole request from the address, with one h1", () => {
-    renderPage();
-    expect(walk.params).toHaveBeenCalledWith({
-      venueId: "venue-1",
-      date: "2026-12-04",
-      time: "19:00",
-      partySize: 2,
-      channel: "online",
-    });
-    expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
-  });
-
-  it("defaults to today, 7:00 PM, a party of 2, online", () => {
-    renderPage("/availability/explain/walk");
-    expect(walk.params).toHaveBeenCalledWith({
-      venueId: "venue-1",
-      date: "2026-11-27",
-      time: "19:00",
-      partySize: 2,
-      channel: "online",
-    });
-  });
-
-  it("writes a changed input back to the address and keeps the rest", () => {
-    renderPage();
+  it("walks the request it is given, and asks for it again as a phone booking", () => {
+    renderPanel();
+    expect(walk.params).toHaveBeenCalledWith(REQUEST);
     fireEvent.click(screen.getByRole("radio", { name: "Phone" }));
-    expect(screen.getByTestId("where")).toHaveTextContent(
-      "/availability/explain/walk?date=2026-12-04&partySize=2&time=19:00&channel=phone"
-    );
-  });
-
-  describe("a time after midnight, which belongs to the night before", () => {
-    const LATE = "/availability/explain/walk?date=2026-12-04&partySize=2&time=24:30";
-
-    it("shows the time, and that it is the next day", () => {
-      renderPage(LATE);
-      expect(screen.getByRole("combobox", { name: "Time" })).toHaveValue("12:30 AM");
-      expect(screen.getByText("12:30 AM (next day)")).toBeInTheDocument();
-    });
-
-    it.each([
-      ["another time that night", "1:00 AM", "25:00"],
-      ["a time that evening", "8:00 PM", "20:00"],
-    ])("picks %s", async (_what, label, time) => {
-      const user = userEvent.setup();
-      renderPage(LATE);
-      await user.click(screen.getByRole("combobox", { name: "Time" }));
-      await user.click(screen.getByRole("option", { name: label }));
-      expect(screen.getByTestId("where")).toHaveTextContent(
-        `/availability/explain/walk?date=2026-12-04&partySize=2&time=${time}`
-      );
-    });
+    expect(onChannelChange).toHaveBeenCalledWith("phone");
   });
 
   it("answers in one sentence, then opens on the gate that decided it", () => {
-    renderPage();
+    renderPanel();
     expect(
       screen.getByText(
         "7:00 PM for a party of 2 is not bookable. It stopped at Blocks: a closure covers this time."
       )
     ).toBeInTheDocument();
     expect(
-      within(panel()).getByRole("heading", { level: 2, name: "Gate 6 of 8: Blocks" })
+      within(panel()).getByRole("heading", { level: 4, name: "Gate 6 of 8: Blocks" })
     ).toBeVisible();
     expect(within(panel()).getByText("Stopped here")).toBeVisible();
     expect(within(panel()).getByText("blocked")).toBeVisible();
@@ -184,33 +95,33 @@ describe("AvailabilityWalkPage", () => {
   });
 
   it("steps through the gates with the arrow keys, Home and End", () => {
-    renderPage();
+    renderPanel();
     const step = screen.getByRole("button", { name: /Blocks/ });
     step.focus();
     fireEvent.keyDown(step, { key: "ArrowRight" });
-    expect(within(panel()).getByRole("heading", { level: 2, name: /Gate 7 of 8/ })).toBeVisible();
+    expect(within(panel()).getByRole("heading", { level: 4, name: /Gate 7 of 8/ })).toBeVisible();
     fireEvent.keyDown(step, { key: "ArrowLeft" });
     fireEvent.keyDown(step, { key: "ArrowUp" });
-    expect(within(panel()).getByRole("heading", { level: 2, name: /Gate 5 of 8/ })).toBeVisible();
+    expect(within(panel()).getByRole("heading", { level: 4, name: /Gate 5 of 8/ })).toBeVisible();
     fireEvent.keyDown(step, { key: "End" });
-    expect(within(panel()).getByRole("heading", { level: 2, name: /Gate 8 of 8/ })).toBeVisible();
+    expect(within(panel()).getByRole("heading", { level: 4, name: /Gate 8 of 8/ })).toBeVisible();
     fireEvent.keyDown(step, { key: "Home" });
-    expect(within(panel()).getByRole("heading", { level: 2, name: /Gate 1 of 8/ })).toBeVisible();
+    expect(within(panel()).getByRole("heading", { level: 4, name: /Gate 1 of 8/ })).toBeVisible();
     fireEvent.keyDown(step, { key: "ArrowLeft" });
-    expect(within(panel()).getByRole("heading", { level: 2, name: /Gate 1 of 8/ })).toBeVisible();
+    expect(within(panel()).getByRole("heading", { level: 4, name: /Gate 1 of 8/ })).toBeVisible();
   });
 
   it("steps with Previous and Next, and disables each at the end of the line", () => {
-    renderPage();
+    renderPanel();
     fireEvent.click(screen.getByRole("button", { name: "Next gate" }));
-    expect(within(panel()).getByRole("heading", { level: 2, name: /Gate 7 of 8/ })).toBeVisible();
+    expect(within(panel()).getByRole("heading", { level: 4, name: /Gate 7 of 8/ })).toBeVisible();
     fireEvent.click(screen.getByRole("button", { name: "Next gate" }));
     expect(screen.getByRole("button", { name: "Next gate" })).toBeDisabled();
   });
 
   it("explains a gate that did not run and a gate never reached", () => {
     serve(AVAILABLE_WALK);
-    renderPage();
+    renderPanel();
     fireEvent.click(screen.getByRole("button", { name: /Guest access/ }));
     expect(within(panel()).getByText("Skipped")).toBeVisible();
     expect(
@@ -221,9 +132,9 @@ describe("AvailabilityWalkPage", () => {
 
   it("shows a soft limit with its numbers and the screen that sets it", () => {
     serve(PACING_WALK);
-    renderPage();
+    renderPanel();
     expect(
-      within(panel()).getByRole("heading", { level: 2, name: "Gate 8 of 8: Capacity" })
+      within(panel()).getByRole("heading", { level: 4, name: "Gate 8 of 8: Capacity" })
     ).toBeVisible();
     expect(within(panel()).getByText("Limit reached, needs an override")).toBeVisible();
     expect(within(panel()).getByRole("link", { name: "Edit booking rules" })).toHaveAttribute(
@@ -234,14 +145,14 @@ describe("AvailabilityWalkPage", () => {
 
   it("works with no WebGL: the gates stay a flat list and the canvas is decorative", () => {
     expect("WebGLRenderingContext" in window).toBe(false);
-    renderPage();
+    renderPanel();
     expect(document.querySelector("canvas")?.getAttribute("aria-hidden")).toBe("true");
     expect(screen.getAllByRole("listitem")).toHaveLength(8);
     expect(within(panel()).getByText(/Closure applies to/)).toBeVisible();
   });
 
   it("starts the Passage on the opening gate and follows the open gate", async () => {
-    renderPage();
+    renderPanel();
     await waitFor(() => expect(scene.start).toHaveBeenCalledTimes(1));
     expect(scene.start).toHaveBeenCalledWith(
       expect.any(HTMLCanvasElement),
@@ -253,25 +164,22 @@ describe("AvailabilityWalkPage", () => {
     );
   });
 
-  it("does not re-send the same gate to the Passage when the page re-renders", async () => {
-    const { router } = renderPage();
+  it("does not re-send the same gate to the Passage when it re-renders", async () => {
+    const { rerender } = renderPanel();
     await waitFor(() => expect(scene.start).toHaveBeenCalledTimes(1));
     scene.setStep.mockClear();
-    await act(async () => {
-      await router.navigate(`${ENTRY}&unrelated=1`);
-    });
-    await waitFor(() => expect(screen.getByTestId("where").textContent).toContain("unrelated=1"));
+    rerender(ui(true));
     expect(scene.setStep).not.toHaveBeenCalled();
   });
 
   it("gives a Host no link to a screen only a Manager can open", () => {
     serve(PACING_WALK);
-    renderPage(undefined, scopeOf({ isManager: false }));
+    renderPanel(false);
     expect(within(panel()).queryByRole("link", { name: "Edit booking rules" })).toBeNull();
   });
 
   it("marks only gates that passed as complete, never the stopped gate", () => {
-    renderPage();
+    renderPanel();
     const step = screen.getByRole("button", { name: /Blocks/ });
     fireEvent.keyDown(step, { key: "End" });
     const item = (name: RegExp) =>
@@ -283,18 +191,13 @@ describe("AvailabilityWalkPage", () => {
 
   it("tells a Host a Manager-only setting needs a Manager", () => {
     serve(PACING_WALK);
-    renderPage(undefined, scopeOf({ isManager: false }));
+    renderPanel(false);
     expect(within(panel()).getByText("Only a Manager can change this setting.")).toBeVisible();
-  });
-
-  it("says when the date has passed", () => {
-    renderPage(undefined, scopeOf({ today: "2026-12-10" }));
-    expect(screen.getByText(/This date has passed/)).toBeVisible();
   });
 
   it("shows a loading state, then an actionable error with a retry", () => {
     walk.value = { data: undefined, isLoading: true, error: null, refetch: vi.fn() };
-    const { unmount } = renderPage();
+    const { unmount } = renderPanel();
     expect(
       screen.getByRole("status", { name: "Walking the request through the gates" })
     ).toBeVisible();
@@ -302,14 +205,14 @@ describe("AvailabilityWalkPage", () => {
 
     const refetch = vi.fn();
     walk.value = { data: undefined, isLoading: false, error: new Error("boom"), refetch };
-    renderPage();
+    renderPanel();
     expect(screen.getByText("Couldn't walk this request")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Retry" }));
     expect(refetch).toHaveBeenCalled();
   });
 
   it("has no axe violations", async () => {
-    renderPage();
+    renderPanel();
     const results = await axe(document.body, { rules: { "color-contrast": { enabled: false } } });
     expect(results.violations).toEqual([]);
   });
