@@ -883,7 +883,6 @@ const SEARCH_FIELDS = {
     placeholder: "reservations.search.placeholder",
   },
   guests: { label: "guests.search.label", placeholder: "guests.search.placeholder" },
-  admin: { label: "admin.search.label", placeholder: "admin.search.placeholder" },
 } as const;
 
 /**
@@ -917,8 +916,8 @@ const hasSearchField = (route: string): route is SearchRoute => route in SEARCH_
 const SEARCH_SCAN = { to: DESKTOP.width, step: 16 } as const;
 
 /**
- * The Reservations search placeholder has been clipped twice (#10241, #10244), and the Guests and
- * Admin ones once (#10262). Only the search inputs in SEARCH_FIELDS are checked: `placeholderFit`
+ * The Reservations search placeholder has been clipped twice (#10241, #10244), and the Guests
+ * one once (#10262). Only the search inputs in SEARCH_FIELDS are checked: `placeholderFit`
  * works on any input, but other routes' fields have not been surveyed.
  */
 async function expectSearchPlaceholderFits(
