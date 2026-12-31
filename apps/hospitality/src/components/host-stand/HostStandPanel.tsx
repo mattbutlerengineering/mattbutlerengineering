@@ -171,9 +171,7 @@ export function HostStandPanel({
                   onSeatDragStart ? (event) => onSeatDragStart(entry, event.nativeEvent) : undefined
                 }
               >
-                <Text className={styles.name} data-truncate>
-                  {entry.guestName}
-                </Text>
+                <Text className={styles.name}>{entry.guestName}</Text>
                 <Text color="secondary">
                   {t("hostStand.panel.party", { count: entry.partySize })}
                 </Text>
@@ -231,9 +229,7 @@ export function HostStandPanel({
                     onSelectParty ? () => onSelectParty({ kind: "arrival", id: r.id }) : undefined
                   }
                 >
-                  <Text className={styles.name} data-truncate>
-                    {name}
-                  </Text>
+                  <Text className={styles.name}>{name}</Text>
                   <Text color="secondary">
                     {t("hostStand.panel.party", { count: r.partySize })}
                   </Text>
@@ -252,6 +248,18 @@ export function HostStandPanel({
                     >
                       {t("hostStand.arrival.seat")}
                     </Button>
+                  )}
+                  {onSeatArrival && !(table && canSeat(r, table)) && (
+                    <Text variant="caption" color="secondary" className={styles.reason}>
+                      {!table
+                        ? t("hostStand.arrival.otherPlan")
+                        : t(
+                            table.status === "OCCUPIED"
+                              ? "hostStand.arrival.tableTaken"
+                              : "hostStand.arrival.tableNotReady",
+                            { table: table.tableNumber || table.name }
+                          )}
+                    </Text>
                   )}
                 </div>
               </li>

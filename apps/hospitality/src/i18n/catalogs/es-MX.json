@@ -6491,7 +6491,10 @@
     "arrival": {
       "seat": "Sentar",
       "seatLabel": "Sentar a {{name}}, grupo de {{size}}",
-      "notSeatable": "No se puede sentar a {{name}}: la reservación ya no está activa."
+      "notSeatable": "No se puede sentar a {{name}}: la reservación ya no está activa.",
+      "tableTaken": "La mesa {{table}} está ocupada",
+      "tableNotReady": "La mesa {{table}} aún no está lista",
+      "otherPlan": "Su mesa no está en este plano"
     },
     "tableDrawer": {
       "title": "Mesa {{table}}",
@@ -6512,6 +6515,10 @@
       "close": "Cerrar",
       "updateFailedTitle": "No se pudo actualizar el estado de la mesa",
       "statusUpdated": "{{table}} marcada como {{status}}."
+    },
+    "tableList": {
+      "toggle": "Mesas en lista",
+      "label": "Mesas"
     }
   },
   "suggestedTable": {

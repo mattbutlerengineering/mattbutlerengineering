@@ -6491,7 +6491,10 @@
     "arrival": {
       "seat": "Installer",
       "seatLabel": "Installer {{name}}, groupe de {{size}}",
-      "notSeatable": "{{name}} ne peut pas être installé : la réservation n'est plus active."
+      "notSeatable": "{{name}} ne peut pas être installé : la réservation n'est plus active.",
+      "tableTaken": "La table {{table}} est occupée",
+      "tableNotReady": "La table {{table}} n'est pas encore prête",
+      "otherPlan": "Sa table n'est pas sur ce plan de salle"
     },
     "tableDrawer": {
       "title": "Table {{table}}",
@@ -6512,6 +6515,10 @@
       "close": "Fermer",
       "updateFailedTitle": "Impossible de mettre à jour le statut de la table",
       "statusUpdated": "{{table}} marquée comme {{status}}."
+    },
+    "tableList": {
+      "toggle": "Tables en liste",
+      "label": "Tables"
     }
   },
   "suggestedTable": {
