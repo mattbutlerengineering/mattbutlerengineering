@@ -1,0 +1,1037 @@
+{
+  "apps/marketing/src/global.css": {
+    "declaration-property-value-allowed-list": {
+      "count": 1
+    },
+    "declaration-property-value-disallowed-list": {
+      "count": 3
+    },
+    "property-layout-mappings": {
+      "count": 1
+    }
+  },
+  "apps/rialto-web/src/global.css": {
+    "declaration-property-value-allowed-list": {
+      "count": 1
+    },
+    "declaration-property-value-disallowed-list": {
+      "count": 3
+    },
+    "property-layout-mappings": {
+      "count": 1
+    }
+  },
+  "apps/shell/src/shell.css": {
+    "declaration-property-value-allowed-list": {
+      "count": 1
+    },
+    "declaration-property-value-disallowed-list": {
+      "count": 1
+    }
+  },
+  "packages/hospitality-sidenav/src/SideNav.module.css": {
+    "declaration-property-value-allowed-list": {
+      "count": 3
+    },
+    "declaration-property-value-disallowed-list": {
+      "count": 4
+    }
+  },
+  "apps/gen/src/components/AppShell.module.css": {
+    "declaration-property-value-allowed-list": {
+      "count": 4
+    },
+    "declaration-property-value-disallowed-list": {
+      "count": 2
+    }
+  },
+  "apps/gen/src/components/HistoryPanel.module.css": {
+    "declaration-property-value-allowed-list": {
+      "count": 10
+    },
+    "declaration-property-value-disallowed-list": {
+      "count": 14
+    }
+  },
+  "apps/gen/src/components/JsonInspector.module.css": {
+    "declaration-property-value-allowed-list": {
+      "count": 5
+    },
+    "declaration-property-value-disallowed-list": {
+      "count": 2
+    }
+  },
+  "apps/gen/src/components/KeyboardShortcuts.module.css": {
+    "declaration-property-value-allowed-list": {
+      "count": 4
+    },
+    "declaration-property-value-disallowed-list": {
+      "count": 2
+    },
+    "media-feature-name-value-allowed-list": {
+      "count": 1
+    }
+  },
+  "apps/gen/src/components/LoginLanding.module.css": {
+    "media-feature-name-value-allowed-list": {
+      "count": 1
+    },
+    "property-layout-mappings": {
+      "count": 1
+    }
+  },
+  "apps/gen/src/components/PreviewPane.module.css": {
+    "declaration-property-value-allowed-list": {
+      "count": 1
+    },
+    "declaration-property-value-disallowed-list": {
+      "count": 1
+    }
+  },
+  "apps/gen/src/components/PromptBar.module.css": {
+    "declaration-property-value-disallowed-list": {
+      "count": 1
+    }
+  },
+  "apps/gen/src/components/SiteChrome.module.css": {
+    "declaration-property-value-allowed-list": {
+      "count": 1
+    }
+  },
+  "apps/gen/src/components/TemplateGallery.module.css": {
+    "declaration-property-value-allowed-list": {
+      "count": 4
+    },
+    "declaration-property-value-disallowed-list": {
+      "count": 4
+    },
+    "media-feature-name-value-allowed-list": {
+      "count": 2
+    }
+  },
+  "apps/gen/src/pages/SharedSpecPage.module.css": {
+    "declaration-property-value-allowed-list": {
+      "count": 2
+    },
+    "declaration-property-value-disallowed-list": {
+      "count": 1
+    },
+    "media-feature-name-value-allowed-list": {
+      "count": 1
+    }
+  },
+  "apps/marketing/src/components/TrendChart.module.css": {
+    "declaration-property-value-allowed-list": {
+      "count": 3
+    },
+    "declaration-property-value-disallowed-list": {
+      "count": 3
+    }
+  },
+  "apps/marketing/src/components/safe-markdown.module.css": {
+    "declaration-property-value-disallowed-list": {
+      "count": 1
+    }
+  },
+  "apps/marketing/src/pages/AcmmPage.module.css": {
+    "declaration-property-value-allowed-list": {
+      "count": 8
+    },
+    "declaration-property-value-disallowed-list": {
+      "count": 7
+    },
+    "property-layout-mappings": {
+      "count": 1
+    }
+  },
+  "apps/marketing/src/pages/AiHealthPage.module.css": {
+    "declaration-property-value-allowed-list": {
+      "count": 14
+    },
+    "declaration-property-value-disallowed-list": {
+      "count": 19
+    },
+    "media-feature-name-value-allowed-list": {
+      "count": 1
+    }
+  },
+  "apps/marketing/src/pages/Designs.module.css": {
+    "media-feature-name-value-allowed-list": {
+      "count": 1
+    }
+  },
+  "apps/marketing/src/pages/HomePage.module.css": {
+    "media-feature-name-value-allowed-list": {
+      "count": 1
+    }
+  },
+  "apps/marketing/src/pages/MetricsPage.module.css": {
+    "declaration-property-value-allowed-list": {
+      "count": 29
+    },
+    "declaration-property-value-disallowed-list": {
+      "count": 29
+    },
+    "value-keyword-layout-mappings": {
+      "count": 1
+    }
+  },
+  "apps/marketing/src/pages/NotFoundPage.module.css": {
+    "declaration-property-value-disallowed-list": {
+      "count": 3
+    },
+    "function-disallowed-list": {
+      "count": 10
+    }
+  },
+  "apps/marketing/src/pages/ObservabilityPage.module.css": {
+    "declaration-property-value-allowed-list": {
+      "count": 1
+    },
+    "declaration-property-value-disallowed-list": {
+      "count": 12
+    },
+    "media-feature-name-value-allowed-list": {
+      "count": 2
+    },
+    "property-layout-mappings": {
+      "count": 1
+    }
+  },
+  "apps/marketing/src/pages/ShippedIndexPage.module.css": {
+    "media-feature-name-value-allowed-list": {
+      "count": 1
+    }
+  },
+  "apps/marketing/src/pages/ShippedStoryPage.module.css": {
+    "media-feature-name-value-allowed-list": {
+      "count": 2
+    },
+    "property-layout-mappings": {
+      "count": 2
+    }
+  },
+  "apps/marketing/src/pages/StatusPage.module.css": {
+    "declaration-property-value-allowed-list": {
+      "count": 8
+    },
+    "declaration-property-value-disallowed-list": {
+      "count": 12
+    }
+  },
+  "apps/marketing/src/pages/WorkChatFillsFormsPage.module.css": {
+    "media-feature-name-value-allowed-list": {
+      "count": 1
+    },
+    "property-layout-mappings": {
+      "count": 1
+    }
+  },
+  "apps/hospitality/src/components/OfflineBanner.module.css": {
+    "function-disallowed-list": {
+      "count": 1
+    }
+  },
+  "apps/rialto-web/src/components/ShowcaseSidebar.module.css": {
+    "declaration-property-value-allowed-list": {
+      "count": 7
+    },
+    "declaration-property-value-disallowed-list": {
+      "count": 10
+    },
+    "function-disallowed-list": {
+      "count": 2
+    }
+  },
+  "apps/rialto-web/src/layouts/DemoLayout.module.css": {
+    "declaration-property-value-allowed-list": {
+      "count": 1
+    },
+    "declaration-property-value-disallowed-list": {
+      "count": 2
+    },
+    "function-disallowed-list": {
+      "count": 5
+    }
+  },
+  "apps/rialto-web/src/layouts/ShowcaseLayout.module.css": {
+    "declaration-property-value-disallowed-list": {
+      "count": 1
+    }
+  },
+  "apps/rialto-web/src/pages/OverviewPage.module.css": {
+    "declaration-property-value-allowed-list": {
+      "count": 2
+    },
+    "declaration-property-value-disallowed-list": {
+      "count": 2
+    },
+    "media-feature-name-value-allowed-list": {
+      "count": 1
+    }
+  },
+  "apps/hospitality/src/pages/AvailabilityV2Pages.module.css": {
+    "property-layout-mappings": {
+      "count": 1
+    },
+    "value-keyword-layout-mappings": {
+      "count": 1
+    }
+  },
+  "apps/hospitality/src/pages/FloorPlansPage.module.css": {
+    "property-layout-mappings": {
+      "count": 1
+    }
+  },
+  "apps/hospitality/src/pages/ReservationsPage.module.css": {
+    "function-disallowed-list": {
+      "count": 1
+    }
+  },
+  "apps/hospitality/src/pages/TimelinePage.module.css": {
+    "function-disallowed-list": {
+      "count": 1
+    }
+  },
+  "packages/rialto/src/showcase/showcase.module.css": {
+    "declaration-property-value-allowed-list": {
+      "count": 3
+    }
+  },
+  "packages/rialto/src/styles/global.css": {
+    "declaration-property-value-disallowed-list": {
+      "count": 1
+    }
+  },
+  "packages/rialto/src/styles/surfaces.module.css": {
+    "color-named": {
+      "count": 1
+    },
+    "color-no-hex": {
+      "count": 1
+    },
+    "function-disallowed-list": {
+      "count": 30
+    }
+  },
+  "apps/marketing/src/components/factory/FactorySection.module.css": {
+    "color-no-hex": {
+      "count": 1
+    },
+    "declaration-property-value-disallowed-list": {
+      "count": 1
+    },
+    "media-feature-name-value-allowed-list": {
+      "count": 2
+    },
+    "property-layout-mappings": {
+      "count": 1
+    }
+  },
+  "apps/hospitality/src/components/floor-plan/FloorPlanCanvas.module.css": {
+    "function-disallowed-list": {
+      "count": 1
+    }
+  },
+  "apps/hospitality/src/components/floor-plan/TemplateMiniPreview.module.css": {
+    "property-layout-mappings": {
+      "count": 1
+    }
+  },
+  "apps/hospitality/src/components/seating/TableSuggestionList.module.css": {
+    "value-keyword-layout-mappings": {
+      "count": 1
+    }
+  },
+  "apps/hospitality/src/components/settings/VenueGroupSettingsCard.module.css": {
+    "property-layout-mappings": {
+      "count": 1
+    }
+  },
+  "apps/hospitality/src/components/timeline/ReservationBlock.module.css": {
+    "property-layout-mappings": {
+      "count": 1
+    }
+  },
+  "apps/hospitality/src/components/timeline/TimeUpgradeHistorySection.module.css": {
+    "property-layout-mappings": {
+      "count": 2
+    }
+  },
+  "apps/rialto-web/src/pages/auth/AuthFlowPage.module.css": {
+    "declaration-property-value-allowed-list": {
+      "count": 1
+    },
+    "media-feature-name-value-allowed-list": {
+      "count": 1
+    }
+  },
+  "apps/rialto-web/src/pages/auth/AuthLayout.module.css": {
+    "declaration-property-value-allowed-list": {
+      "count": 2
+    },
+    "declaration-property-value-disallowed-list": {
+      "count": 2
+    },
+    "property-layout-mappings": {
+      "count": 1
+    }
+  },
+  "apps/rialto-web/src/components/CookieConsent/CookieConsent.module.css": {
+    "declaration-property-value-allowed-list": {
+      "count": 2
+    },
+    "declaration-property-value-disallowed-list": {
+      "count": 1
+    },
+    "function-disallowed-list": {
+      "count": 1
+    }
+  },
+  "apps/rialto-web/src/pages/dashboard/Dashboard.module.css": {
+    "declaration-property-value-disallowed-list": {
+      "count": 1
+    }
+  },
+  "apps/rialto-web/src/pages/drivers/DriverForm.module.css": {
+    "media-feature-name-value-allowed-list": {
+      "count": 1
+    }
+  },
+  "apps/rialto-web/src/pages/drivers/DriverLayout.module.css": {
+    "color-no-hex": {
+      "count": 1
+    },
+    "declaration-property-value-allowed-list": {
+      "count": 1
+    },
+    "declaration-property-value-disallowed-list": {
+      "count": 1
+    },
+    "function-disallowed-list": {
+      "count": 13
+    }
+  },
+  "apps/rialto-web/src/pages/drivers/DriverList.module.css": {
+    "declaration-property-value-disallowed-list": {
+      "count": 1
+    }
+  },
+  "apps/rialto-web/src/pages/examples/BookingConfirmedExamplePage.module.css": {
+    "value-keyword-layout-mappings": {
+      "count": 1
+    }
+  },
+  "apps/rialto-web/src/pages/examples/BookingFailedExamplePage.module.css": {
+    "value-keyword-layout-mappings": {
+      "count": 1
+    }
+  },
+  "apps/rialto-web/src/pages/examples/BookingWizardExamplePage.module.css": {
+    "media-feature-name-value-allowed-list": {
+      "count": 2
+    }
+  },
+  "apps/rialto-web/src/pages/examples/CheckoutExamplePage.module.css": {
+    "media-feature-name-value-allowed-list": {
+      "count": 1
+    }
+  },
+  "apps/rialto-web/src/pages/examples/GuestCheckinExamplePage.module.css": {
+    "media-feature-name-value-allowed-list": {
+      "count": 1
+    }
+  },
+  "apps/rialto-web/src/pages/examples/OnboardingExamplePage.module.css": {
+    "media-feature-name-value-allowed-list": {
+      "count": 2
+    }
+  },
+  "apps/rialto-web/src/pages/examples/PricingTableExamplePage.module.css": {
+    "declaration-property-value-disallowed-list": {
+      "count": 1
+    }
+  },
+  "apps/rialto-web/src/pages/layouts/LayoutDemo.module.css": {
+    "declaration-property-value-allowed-list": {
+      "count": 3
+    },
+    "declaration-property-value-disallowed-list": {
+      "count": 1
+    }
+  },
+  "apps/rialto-web/src/pages/teams/TeamCreate.module.css": {
+    "media-feature-name-value-allowed-list": {
+      "count": 1
+    }
+  },
+  "apps/rialto-web/src/pages/tokens/MotionPage.module.css": {
+    "media-feature-name-value-allowed-list": {
+      "count": 1
+    }
+  },
+  "apps/rialto-web/src/pages/telemetry/Telemetry.module.css": {
+    "declaration-property-value-allowed-list": {
+      "count": 1
+    },
+    "media-feature-name-value-allowed-list": {
+      "count": 3
+    }
+  },
+  "packages/rialto/src/components/Alert/Alert.module.css": {
+    "declaration-property-value-disallowed-list": {
+      "count": 3
+    }
+  },
+  "packages/rialto/src/components/AgentActivity/AgentActivity.module.css": {
+    "declaration-property-value-disallowed-list": {
+      "count": 1
+    }
+  },
+  "packages/rialto/src/components/AgentLabel/AgentLabel.module.css": {
+    "declaration-property-value-disallowed-list": {
+      "count": 1
+    }
+  },
+  "packages/rialto/src/components/Badge/Badge.module.css": {
+    "declaration-property-value-allowed-list": {
+      "count": 1
+    },
+    "declaration-property-value-disallowed-list": {
+      "count": 1
+    }
+  },
+  "packages/rialto/src/components/Autocomplete/Autocomplete.module.css": {
+    "declaration-property-value-allowed-list": {
+      "count": 1
+    },
+    "declaration-property-value-disallowed-list": {
+      "count": 1
+    }
+  },
+  "packages/rialto/src/components/Avatar/Avatar.module.css": {
+    "declaration-property-value-allowed-list": {
+      "count": 5
+    },
+    "declaration-property-value-disallowed-list": {
+      "count": 1
+    },
+    "function-disallowed-list": {
+      "count": 4
+    }
+  },
+  "packages/rialto/src/components/Breadcrumb/Breadcrumb.module.css": {
+    "declaration-property-value-allowed-list": {
+      "count": 1
+    },
+    "declaration-property-value-disallowed-list": {
+      "count": 5
+    }
+  },
+  "packages/rialto/src/components/Card/Card.module.css": {
+    "function-disallowed-list": {
+      "count": 2
+    }
+  },
+  "packages/rialto/src/components/Chalkboard/Chalkboard.module.css": {
+    "color-no-hex": {
+      "count": 11
+    },
+    "declaration-property-value-allowed-list": {
+      "count": 21
+    },
+    "declaration-property-value-disallowed-list": {
+      "count": 1
+    },
+    "function-disallowed-list": {
+      "count": 19
+    },
+    "property-layout-mappings": {
+      "count": 2
+    }
+  },
+  "packages/rialto/src/components/Button/Button.module.css": {
+    "color-no-hex": {
+      "count": 1
+    },
+    "declaration-property-value-disallowed-list": {
+      "count": 1
+    },
+    "function-disallowed-list": {
+      "count": 16
+    }
+  },
+  "packages/rialto/src/components/Calendar/Calendar.module.css": {
+    "declaration-property-value-allowed-list": {
+      "count": 3
+    },
+    "declaration-property-value-disallowed-list": {
+      "count": 3
+    }
+  },
+  "packages/rialto/src/components/ChoiceCard/ChoiceCard.module.css": {
+    "declaration-property-value-allowed-list": {
+      "count": 1
+    }
+  },
+  "packages/rialto/src/components/Checkbox/Checkbox.module.css": {
+    "color-named": {
+      "count": 1
+    },
+    "declaration-property-value-allowed-list": {
+      "count": 1
+    }
+  },
+  "packages/rialto/src/components/CommandPalette/CommandPalette.module.css": {
+    "declaration-property-value-allowed-list": {
+      "count": 6
+    },
+    "declaration-property-value-disallowed-list": {
+      "count": 4
+    }
+  },
+  "packages/rialto/src/components/Combobox/Combobox.module.css": {
+    "declaration-property-value-allowed-list": {
+      "count": 1
+    },
+    "declaration-property-value-disallowed-list": {
+      "count": 1
+    }
+  },
+  "packages/rialto/src/components/ContextChip/ContextChip.module.css": {
+    "declaration-property-value-disallowed-list": {
+      "count": 1
+    }
+  },
+  "packages/rialto/src/components/ChatPanel/ChatPanel.module.css": {
+    "color-named": {
+      "count": 1
+    },
+    "declaration-property-value-allowed-list": {
+      "count": 5
+    },
+    "declaration-property-value-disallowed-list": {
+      "count": 3
+    }
+  },
+  "packages/rialto/src/components/ChatPanel/FieldDiff.module.css": {
+    "declaration-property-value-allowed-list": {
+      "count": 1
+    }
+  },
+  "packages/rialto/src/components/ChatPanel/ResourceCards.module.css": {
+    "declaration-property-value-allowed-list": {
+      "count": 1
+    }
+  },
+  "packages/rialto/src/components/ContextMenu/ContextMenu.module.css": {
+    "declaration-property-value-allowed-list": {
+      "count": 3
+    },
+    "function-disallowed-list": {
+      "count": 1
+    }
+  },
+  "packages/rialto/src/components/DataTable/DataTable.module.css": {
+    "declaration-property-value-allowed-list": {
+      "count": 1
+    },
+    "function-disallowed-list": {
+      "count": 4
+    }
+  },
+  "packages/rialto/src/components/DateRange/DateRange.module.css": {
+    "declaration-property-value-allowed-list": {
+      "count": 3
+    }
+  },
+  "packages/rialto/src/components/DepartureBoard/DepartureBoard.module.css": {
+    "declaration-property-value-allowed-list": {
+      "count": 1
+    }
+  },
+  "packages/rialto/src/components/Dialog/Dialog.module.css": {
+    "declaration-property-value-allowed-list": {
+      "count": 1
+    }
+  },
+  "packages/rialto/src/components/DropdownMenu/DropdownMenu.module.css": {
+    "declaration-property-value-allowed-list": {
+      "count": 3
+    }
+  },
+  "packages/rialto/src/components/Drawer/Drawer.module.css": {
+    "declaration-property-value-allowed-list": {
+      "count": 3
+    },
+    "declaration-property-value-disallowed-list": {
+      "count": 1
+    }
+  },
+  "packages/rialto/src/components/Divider/Divider.module.css": {
+    "declaration-property-value-allowed-list": {
+      "count": 1
+    },
+    "function-disallowed-list": {
+      "count": 2
+    }
+  },
+  "packages/rialto/src/components/ErrorBoundary/ErrorBoundary.module.css": {
+    "declaration-property-value-allowed-list": {
+      "count": 1
+    }
+  },
+  "packages/rialto/src/components/FileUpload/FileUpload.module.css": {
+    "declaration-property-value-allowed-list": {
+      "count": 1
+    }
+  },
+  "packages/rialto/src/components/Footer/Footer.module.css": {
+    "declaration-property-value-allowed-list": {
+      "count": 4
+    },
+    "media-feature-name-value-allowed-list": {
+      "count": 1
+    }
+  },
+  "packages/rialto/src/components/Form/Form.module.css": {
+    "declaration-property-value-allowed-list": {
+      "count": 1
+    }
+  },
+  "packages/rialto/src/components/GlobalNav/GlobalNav.module.css": {
+    "declaration-property-value-allowed-list": {
+      "count": 15
+    },
+    "declaration-property-value-disallowed-list": {
+      "count": 14
+    }
+  },
+  "packages/rialto/src/components/Handshake/Handshake.module.css": {
+    "declaration-property-value-allowed-list": {
+      "count": 1
+    }
+  },
+  "packages/rialto/src/components/Heading/Heading.module.css": {
+    "declaration-property-value-allowed-list": {
+      "count": 1
+    }
+  },
+  "packages/rialto/src/components/Hero/Hero.module.css": {
+    "color-named": {
+      "count": 1
+    },
+    "declaration-property-value-allowed-list": {
+      "count": 5
+    },
+    "function-disallowed-list": {
+      "count": 4
+    },
+    "media-feature-name-value-allowed-list": {
+      "count": 2
+    }
+  },
+  "packages/rialto/src/components/HoverCard/HoverCard.module.css": {
+    "declaration-property-value-allowed-list": {
+      "count": 1
+    }
+  },
+  "packages/rialto/src/components/Input/Input.module.css": {
+    "declaration-property-value-disallowed-list": {
+      "count": 2
+    },
+    "function-disallowed-list": {
+      "count": 1
+    }
+  },
+  "packages/rialto/src/components/InputGroup/InputGroup.module.css": {
+    "declaration-property-value-allowed-list": {
+      "count": 3
+    }
+  },
+  "packages/rialto/src/components/Kbd/Kbd.module.css": {
+    "declaration-property-value-allowed-list": {
+      "count": 2
+    },
+    "declaration-property-value-disallowed-list": {
+      "count": 1
+    },
+    "function-disallowed-list": {
+      "count": 2
+    }
+  },
+  "packages/rialto/src/components/Letterboard/Letterboard.module.css": {
+    "declaration-property-value-allowed-list": {
+      "count": 1
+    },
+    "declaration-property-value-disallowed-list": {
+      "count": 4
+    },
+    "function-disallowed-list": {
+      "count": 4
+    }
+  },
+  "packages/rialto/src/components/LoyaltyCard/LoyaltyCard.module.css": {
+    "declaration-property-value-disallowed-list": {
+      "count": 5
+    }
+  },
+  "packages/rialto/src/components/Navbar/Navbar.module.css": {
+    "declaration-property-value-allowed-list": {
+      "count": 5
+    },
+    "declaration-property-value-disallowed-list": {
+      "count": 4
+    },
+    "media-feature-name-value-allowed-list": {
+      "count": 1
+    }
+  },
+  "packages/rialto/src/components/Listbox/Listbox.module.css": {
+    "declaration-property-value-allowed-list": {
+      "count": 1
+    }
+  },
+  "packages/rialto/src/components/NavigationMenu/NavigationMenu.module.css": {
+    "declaration-property-value-allowed-list": {
+      "count": 1
+    }
+  },
+  "packages/rialto/src/components/PageHeader/PageHeader.module.css": {
+    "declaration-property-value-allowed-list": {
+      "count": 1
+    },
+    "media-feature-name-value-allowed-list": {
+      "count": 2
+    }
+  },
+  "packages/rialto/src/components/Pagination/Pagination.module.css": {
+    "declaration-property-value-allowed-list": {
+      "count": 2
+    }
+  },
+  "packages/rialto/src/components/PaperEnvelope/PaperEnvelope.module.css": {
+    "declaration-property-value-allowed-list": {
+      "count": 3
+    },
+    "declaration-property-value-disallowed-list": {
+      "count": 1
+    }
+  },
+  "packages/rialto/src/components/PaperFold/PaperFold.module.css": {
+    "declaration-property-value-allowed-list": {
+      "count": 2
+    }
+  },
+  "packages/rialto/src/components/PaperReceipt/PaperReceipt.module.css": {
+    "color-no-hex": {
+      "count": 3
+    }
+  },
+  "packages/rialto/src/components/PaperStamp/PaperStamp.module.css": {
+    "color-named": {
+      "count": 2
+    },
+    "declaration-property-value-allowed-list": {
+      "count": 2
+    },
+    "function-disallowed-list": {
+      "count": 2
+    }
+  },
+  "packages/rialto/src/components/PaperLoader/PaperLoader.module.css": {
+    "declaration-property-value-allowed-list": {
+      "count": 1
+    }
+  },
+  "packages/rialto/src/components/PaperTear/PaperTear.module.css": {
+    "color-no-hex": {
+      "count": 6
+    }
+  },
+  "packages/rialto/src/components/PaperTicket/PaperTicket.module.css": {
+    "color-named": {
+      "count": 4
+    }
+  },
+  "packages/rialto/src/components/PinInput/PinInput.module.css": {
+    "function-disallowed-list": {
+      "count": 1
+    }
+  },
+  "packages/rialto/src/components/PaymentCard/PaymentCard.module.css": {
+    "declaration-property-value-allowed-list": {
+      "count": 1
+    },
+    "declaration-property-value-disallowed-list": {
+      "count": 6
+    }
+  },
+  "packages/rialto/src/components/Popover/Popover.module.css": {
+    "declaration-property-value-allowed-list": {
+      "count": 1
+    }
+  },
+  "packages/rialto/src/components/Progress/Progress.module.css": {
+    "function-disallowed-list": {
+      "count": 3
+    }
+  },
+  "packages/rialto/src/components/Select/Select.module.css": {
+    "declaration-property-value-allowed-list": {
+      "count": 1
+    },
+    "function-disallowed-list": {
+      "count": 5
+    }
+  },
+  "packages/rialto/src/components/SegmentedControl/SegmentedControl.module.css": {
+    "declaration-property-value-allowed-list": {
+      "count": 1
+    },
+    "declaration-property-value-disallowed-list": {
+      "count": 1
+    }
+  },
+  "packages/rialto/src/components/Slider/Slider.module.css": {
+    "color-named": {
+      "count": 1
+    },
+    "declaration-property-value-allowed-list": {
+      "count": 1
+    },
+    "function-disallowed-list": {
+      "count": 3
+    }
+  },
+  "packages/rialto/src/components/SourceChip/SourceChip.module.css": {
+    "declaration-property-value-disallowed-list": {
+      "count": 1
+    }
+  },
+  "packages/rialto/src/components/Skeleton/Skeleton.module.css": {
+    "function-disallowed-list": {
+      "count": 3
+    }
+  },
+  "packages/rialto/src/components/SplitFlap/SplitFlap.module.css": {
+    "color-no-hex": {
+      "count": 10
+    },
+    "declaration-property-value-allowed-list": {
+      "count": 4
+    },
+    "declaration-property-value-disallowed-list": {
+      "count": 1
+    },
+    "function-disallowed-list": {
+      "count": 3
+    },
+    "property-layout-mappings": {
+      "count": 2
+    }
+  },
+  "packages/rialto/src/components/FlipDot/FlipDot.module.css": {
+    "color-no-hex": {
+      "count": 2
+    },
+    "function-disallowed-list": {
+      "count": 3
+    }
+  },
+  "packages/rialto/src/components/StatusLED/StatusLED.module.css": {
+    "declaration-property-value-disallowed-list": {
+      "count": 1
+    }
+  },
+  "packages/rialto/src/components/Steps/Steps.module.css": {
+    "color-named": {
+      "count": 1
+    },
+    "declaration-property-value-allowed-list": {
+      "count": 1
+    },
+    "declaration-property-value-disallowed-list": {
+      "count": 2
+    },
+    "function-disallowed-list": {
+      "count": 2
+    },
+    "media-feature-name-value-allowed-list": {
+      "count": 1
+    }
+  },
+  "packages/rialto/src/components/Table/Table.module.css": {
+    "declaration-property-value-allowed-list": {
+      "count": 1
+    }
+  },
+  "packages/rialto/src/components/Tabs/Tabs.module.css": {
+    "function-disallowed-list": {
+      "count": 2
+    }
+  },
+  "packages/rialto/src/components/Text/Text.module.css": {
+    "declaration-property-value-allowed-list": {
+      "count": 2
+    }
+  },
+  "packages/rialto/src/components/TextArea/TextArea.module.css": {
+    "function-disallowed-list": {
+      "count": 1
+    }
+  },
+  "packages/rialto/src/components/TapeChart/TapeChart.module.css": {
+    "declaration-property-value-allowed-list": {
+      "count": 5
+    },
+    "declaration-property-value-disallowed-list": {
+      "count": 4
+    }
+  },
+  "packages/rialto/src/components/Toast/Toast.module.css": {
+    "declaration-property-value-allowed-list": {
+      "count": 1
+    },
+    "declaration-property-value-disallowed-list": {
+      "count": 2
+    },
+    "media-feature-name-value-allowed-list": {
+      "count": 3
+    }
+  },
+  "packages/rialto/src/components/Toggle/Toggle.module.css": {
+    "color-named": {
+      "count": 1
+    },
+    "declaration-property-value-disallowed-list": {
+      "count": 1
+    }
+  },
+  "packages/rialto/src/components/Timeline/Timeline.module.css": {
+    "declaration-property-value-allowed-list": {
+      "count": 2
+    },
+    "declaration-property-value-disallowed-list": {
+      "count": 4
+    },
+    "function-disallowed-list": {
+      "count": 2
+    }
+  },
+  "packages/rialto/src/components/Tree/Tree.module.css": {
+    "declaration-property-value-disallowed-list": {
+      "count": 2
+    }
+  },
+  "packages/rialto/src/components/Tooltip/Tooltip.module.css": {
+    "declaration-property-value-allowed-list": {
+      "count": 1
+    }
+  },
+  "packages/rialto/src/components/WatchLoader/WatchLoader.module.css": {
+    "color-no-hex": {
+      "count": 36
+    }
+  }
+}

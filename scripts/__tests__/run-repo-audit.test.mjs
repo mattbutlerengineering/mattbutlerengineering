@@ -362,6 +362,7 @@ describe("REPO_AUDIT_CHECKS is the audit's source of truth", () => {
       "check-audit-persistence-caller",
       "check-story-coverage",
       "check-phantom-tokens",
+      "check-stylelint",
       "check-rialto-changeset",
       "check-changeset-tree",
       "check-claude-md-table-drift",

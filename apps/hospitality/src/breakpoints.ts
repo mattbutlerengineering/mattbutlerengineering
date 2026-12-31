@@ -1,6 +1,6 @@
 /**
  * The viewport widths the hospitality app switches layout at (ADR-050). CSS `@media` rules cannot
- * read a token, so each module writes these literals; `style-scales.test.ts` fails on any other
+ * read a token, so each module writes these literals; `stylelint.config.js` fails on any other
  * width. Keep the two lists in step.
  */
 export const BREAKPOINTS = {
