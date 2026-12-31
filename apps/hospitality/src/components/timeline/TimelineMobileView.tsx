@@ -60,10 +60,8 @@ function ReservationCard({
   const fmt = useVenueFormat();
   const { t } = useTranslation();
   const guest = reservation.guestName || t("timeline.guest");
-  const tableNames = reservationTableNames(
-    reservation,
-    tables,
-    (table) => table.tableNumber || table.name
+  const tableNames = reservationTableNames(reservation, tables, (table) =>
+    table.tableNumber ? t("timeline.grid.rowLabel", { name: table.tableNumber }) : table.name
   );
   const tableLabel = tableNames || t("timeline.mobile.unassigned");
   const timeLabel = `${fmt.formatTime(reservation.startTime)} – ${fmt.formatTime(reservation.endTime)}`;
@@ -72,8 +70,6 @@ function ReservationCard({
   // WCAG 2.5.3: the name is the visible words in on-screen order (see `cardLabel`). The literal
   // `{" "}` text nodes between siblings keep axe from gluing them ("Doe7"); in flex containers
   // whitespace-only text is not rendered, so layout is unchanged.
-  // The visible table text is a bare "1"; say what it is, after the visible run, once assigned.
-  const tableContext = tableNames ? t("timeline.mobile.tableContext", { table: tableLabel }) : null;
   const spokenLabel = t("timeline.mobile.cardLabel", {
     guest,
     time: timeLabel,
@@ -86,7 +82,7 @@ function ReservationCard({
     <Button
       className={`${styles.card} ${isSelected ? styles.cardSelected : ""}`}
       onClick={() => onClick(reservation)}
-      aria-label={[spokenLabel, tableContext, seated ? t("timeline.block.seatedWord") : null]
+      aria-label={[spokenLabel, seated ? t("timeline.block.seatedWord") : null]
         .filter(Boolean)
         .join(", ")}
       type="button"

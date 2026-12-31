@@ -18,15 +18,16 @@ export const STATUS_BADGE_VARIANT: Record<
 };
 
 /**
- * Formats an ISO datetime string to a localised HH:MM time display.
- * Used in reservation list rows (ReservationsPage) and detail views.
+ * Formats an ISO datetime string to a localised time display without zero-padded hours
+ * (e.g. "6:00 PM" in en-US), matching `formatTime` and `formatTimeIn` across other screens.
+ * Used in reservation list rows (ReservationsPage) and phone cards (ReservationCardList).
  */
 export function formatReservationTime(
   isoString: string,
   locale?: string,
   timeZone?: string
 ): string {
-  return formatInstant(isoString, { hour: "2-digit", minute: "2-digit" }, locale, timeZone);
+  return formatInstant(isoString, { hour: "numeric", minute: "2-digit" }, locale, timeZone);
 }
 
 /**
