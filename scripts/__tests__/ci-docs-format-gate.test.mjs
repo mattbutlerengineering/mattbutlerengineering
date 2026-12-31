@@ -76,6 +76,10 @@ describe("ci.yml docs-only formatting gate", () => {
     expect(checkout.with["fetch-depth"]).toBe(0);
   });
 
+  it("checks changeset names, which a changeset-only PR can get wrong (#15429)", () => {
+    expect(jobRunText(requireJob(JOB))).toMatch(/^node scripts\/check-changeset-tree\.mjs\s*$/m);
+  });
+
   it("runs exactly when the Build chain does NOT, so it is not redundant work", () => {
     const block = requireJob(JOB);
     expect(block.needs).toEqual(["prepare"]);

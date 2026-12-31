@@ -30,6 +30,7 @@ import { describe, it, expect } from "vitest";
 import {
   findInvalidChangesetTreeEdges,
   findMixedSkipChangesets,
+  findUnknownChangesetPackages,
   loadChangesetFiles,
   loadWorkspacePackages,
 } from "../check-changeset-tree.mjs";
@@ -238,5 +239,38 @@ describe("check-changeset-tree mixed-skip check against the real repo (regressio
     );
     const changesetFiles = loadChangesetFiles(root);
     expect(findMixedSkipChangesets({ changesetFiles, packages, ignore })).toEqual([]);
+  });
+});
+
+describe("findUnknownChangesetPackages", () => {
+  const packages = [{ name: "@mbe/agent-service", private: true, deps: {} }];
+  const changeset = (name) => ({
+    path: ".changeset/a.md",
+    content: `---\n"${name}": patch\n---\n\nnote\n`,
+  });
+
+  it("fails when a changeset names a package the workspace does not have", () => {
+    const findings = findUnknownChangesetPackages({
+      changesetFiles: [changeset("@mbe/agent")],
+      packages,
+    });
+    expect(findings).toHaveLength(1);
+    expect(findings[0]).toContain(".changeset/a.md");
+    expect(findings[0]).toContain("@mbe/agent");
+  });
+
+  it("passes for a workspace package and for an empty changeset", () => {
+    const empty = { path: ".changeset/b.md", content: "---\n---\n" };
+    const changesetFiles = [changeset("@mbe/agent-service"), empty];
+    expect(findUnknownChangesetPackages({ changesetFiles, packages })).toEqual([]);
+  });
+
+  it("reports zero findings for the actual pending changesets", () => {
+    expect(
+      findUnknownChangesetPackages({
+        changesetFiles: loadChangesetFiles(root),
+        packages: loadWorkspacePackages(root),
+      })
+    ).toEqual([]);
   });
 });
