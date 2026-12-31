@@ -312,6 +312,8 @@ export function GuestDrawer({
     !fields.phone.trim() || guestFormSchema.shape.phone.safeParse(fields.phone).success;
   const isFormValid = fields.name.trim().length > 0 && isEmailValid && isPhoneValid;
 
+  const visits = recentVisits(guestReservations);
+
   return (
     <Drawer
       open={open}
@@ -500,14 +502,14 @@ export function GuestDrawer({
               </Text>
             )}
 
-            {!isLoadingHistory && guestReservations.length > 0 && (
+            {!isLoadingHistory && visits.length > 0 && (
               <>
                 <Divider />
                 <Stack gap="xs">
                   <Text variant="label" color="secondary">
                     {t("crm.drawer.recent")}
                   </Text>
-                  {recentVisits(guestReservations).map((r) => (
+                  {visits.map((r) => (
                     <Text key={r.id} variant="caption" color="secondary">
                       {formatCalendarDate(r.date, {
                         month: "short",
