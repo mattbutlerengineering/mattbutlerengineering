@@ -22,6 +22,7 @@ const mocks = vi.hoisted(() => ({
   settingsError: null as Error | null,
   changes: [] as Array<Record<string, unknown>> | undefined,
   changesError: null as Error | null,
+  changesIsLoading: false,
 }));
 
 vi.mock("../../hooks/useSSESync.js", () => ({
@@ -39,7 +40,7 @@ vi.mock("../../hooks/useTimeUpgrades.js", () => ({
   }),
   useVenueTimeUpgradeChanges: () => ({
     data: mocks.changes,
-    isLoading: false,
+    isLoading: mocks.changesIsLoading,
     error: mocks.changesError,
     refetch: mocks.refetchChanges,
   }),
@@ -80,6 +81,7 @@ describe("TimeUpgradeStatusBar (#13124)", () => {
     mocks.settingsError = null;
     mocks.changes = [];
     mocks.changesError = null;
+    mocks.changesIsLoading = false;
     mocks.settings = {
       venueId: "v-1",
       timeUpgradeMode: "ACTIVE",
@@ -198,6 +200,20 @@ describe("TimeUpgradeStatusBar (#13124)", () => {
 
     await user.click(screen.getByTestId("time-upgrade-changes-trigger"));
     expect(screen.getByText("No time-upgrade changes")).toBeInTheDocument();
+  });
+
+  it("shows a loading state in the drawer instead of going blank while changes refetch (#15428)", async () => {
+    const user = userEvent.setup();
+    mocks.changes = undefined;
+    mocks.changesIsLoading = true;
+    renderBar();
+
+    await user.click(screen.getByTestId("time-upgrade-changes-trigger"));
+
+    const drawer = screen.getByRole("dialog");
+    expect(within(drawer).getByRole("status")).toBeInTheDocument();
+    expect(within(drawer).queryByText("No time-upgrade changes")).not.toBeInTheDocument();
+    expect(within(drawer).queryByTestId("time-upgrade-changes-list")).not.toBeInTheDocument();
   });
 
   it("names each guest, and says why an opt-in ended in words (#15090)", async () => {
