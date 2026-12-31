@@ -14,12 +14,12 @@ Not checked: open dialogs and drawers, the Host and Manager roles, dark theme, a
 
 ## Findings
 
-#15336, #15338 and #15352 merged during the audit. Rows they fixed say so. #15357 merged later and names the menu in the menu record's title; its crumb still reads "Details".
+#15336, #15338 and #15352 merged during the audit. Rows they fixed say so. #15357 merged later and names the menu in the menu record's title, and #15413 names it in the crumb.
 
 | Topic     | Finding                                                                            | Where                                                     | Rule    | Issue  |
 | --------- | ---------------------------------------------------------------------------------- | --------------------------------------------------------- | ------- | ------ |
-| Spacing   | Header buttons touch                                                               | Guests, Event detail                                      | ADR-086 | #15345 |
-| Spacing   | Card buttons and stacked cards touch                                               | Floor plans, Guests, Dashboard                            | ADR-086 | #15345 |
+| Spacing   | Header buttons touch (fixed by #15412)                                             | Guests, Event detail                                      | ADR-086 | #15345 |
+| Spacing   | Card buttons and stacked cards touch (fixed by #15412)                             | Floor plans, Guests, Dashboard                            | ADR-086 | #15345 |
 | Spacing   | Dining experiences form unstyled (fixed by #15336)                                 | Settings                                                  | ADR-049 | #15334 |
 | Spacing   | 31 files draw a header with no `PageBody`, so section gaps differ                  | dashboard pages                                           | ADR-086 | #15346 |
 | Width     | 7 stylesheets cap or centre their page, so headers start in different places       | availability pages, Booking widget, Settings, Terminology | ADR-086 | #15346 |
@@ -28,7 +28,7 @@ Not checked: open dialogs and drawers, the Host and Manager roles, dark theme, a
 | Hierarchy | 22 files have a subheading as large as or larger than the title (fixed by #15413)  | Terminology is the clearest                               | ADR-087 | #15347 |
 | Labels    | Record pages do not name the record ("Details", or "Floor Plan") (fixed by #15413) | Events, Menus, Floor plan                                 | ADR-048 | #15348 |
 | Labels    | "Back to" links in the header (fixed by #15413)                                    | 6 pages, mostly Availability                              | ADR-046 | #15348 |
-| Labels    | es-MX title and nav differ; fr-CA apostrophes differ                               | Timeline, Waitlist                                        | ADR-088 | #15348 |
+| Labels    | es-MX title and nav differ; fr-CA apostrophes differ (fixed by #15413)             | Timeline, Waitlist                                        | ADR-088 | #15348 |
 | Labels    | Nav, crumb and title disagree                                                      | Admin, Group, Availability, Floor plans, Walk, guide      | ADR-088 | #15350 |
 | Labels    | Old and new words for one concept                                                  | Availability overview, Terminology                        | ADR-088 | #15350 |
 | URLs      | Segment does not match the label                                                   | `/night`, `/briefing`, `/host`, `/admin`, `/group`        | ADR-088 | #15350 |
@@ -42,29 +42,29 @@ Not checked: open dialogs and drawers, the Host and Manager roles, dark theme, a
 
 | Route                                                                         | Findings                 |
 | ----------------------------------------------------------------------------- | ------------------------ |
-| `/dashboard`                                                                  | spacing, function        |
-| `/timeline`, `/`                                                              | function                 |
+| `/dashboard`                                                                  | function, width/body     |
+| `/timeline`, `/`                                                              | function, width/body     |
 | `/reservations`, `/briefing`                                                  | width/body, function     |
-| `/waitlist`                                                                   | clean                    |
+| `/waitlist`                                                                   | width/body               |
 | `/host`                                                                       | URL                      |
-| `/guests`                                                                     | spacing, tiles           |
-| `/night`                                                                      | URL                      |
-| `/activity`                                                                   | function                 |
+| `/guests`                                                                     | tiles, width/body        |
+| `/night`                                                                      | URL, width/body          |
+| `/activity`                                                                   | function, width/body     |
 | `/events`                                                                     | width/body               |
-| `/events/:id`                                                                 | spacing                  |
-| `/group`                                                                      | names                    |
+| `/events/:id`                                                                 | width/body               |
+| `/group`                                                                      | names, width/body        |
 | `/availability`                                                               | names, words, width/body |
 | `/availability/booking-rules`, `history`, `schedules`                         | width/body               |
 | `/availability/exceptions`, `blocks`                                          | words, width/body        |
-| `/availability/calendar`                                                      | clean                    |
-| `/availability/explain`, `explain/walk`                                       | clean                    |
-| `/availability/floor-plans`, `:id`                                            | spacing, names           |
-| `/help/availability`, `/terminology`                                          | names                    |
-| `/menus`, `/menus/:menuId`                                                    | clean                    |
-| `/booking-widget`                                                             | width                    |
-| `/settings`                                                                   | width, function          |
-| `/profile`                                                                    | function                 |
-| `/admin`                                                                      | names                    |
+| `/availability/calendar`                                                      | width/body               |
+| `/availability/explain`, `explain/walk`                                       | width/body               |
+| `/availability/floor-plans`, `:id`                                            | names, width/body        |
+| `/help/availability`, `/terminology`                                          | names, width/body        |
+| `/menus`, `/menus/:menuId`                                                    | width/body               |
+| `/booking-widget`                                                             | width/body               |
+| `/settings`                                                                   | function, width/body     |
+| `/profile`                                                                    | function, width/body     |
+| `/admin`                                                                      | names, width/body        |
 | `/chat`                                                                       | width/body               |
 | `/onboarding`                                                                 | clean                    |
 | redirects (`/floor-plans`, `/setup`, old availability URLs, `/callback`)      | no page                  |

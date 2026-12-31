@@ -13,9 +13,9 @@ const PAGE_STYLES = /^(?:pages|components\/availability)\/\w*Pages?\.module\.css
 /** `PageHeader`'s h1 is `text-xl`, which `Heading` reaches at size 4; 5 and 6 are smaller. */
 const SMALLEST_OVERSIZE = 4;
 
-/** The class names a page stylesheet gives its root element, alone or with one direct child. */
+/** The class names a page stylesheet gives its root element, alone or with a direct child. */
 const ROOT_SELECTOR =
-  /^\.(?:container|page|root|body|layout)(?:\s*>\s*(?:[^\s>+~()]|\([^)]*\))+)?$/;
+  /^\.(?:container|page|root|body|layout)(?:\s*>\s*[^\s>+~]+(?:\s*[+~]\s*[^\s>+~]+)*)?$/;
 
 const CAP = /(?:^|[;\s])(?:max-width|max-inline-size)\s*:/;
 const CENTRED = /(?:^|[;\s])margin(?:-inline)?\s*:[^;]*\bauto\b/;
@@ -53,29 +53,42 @@ function oversizedHeadings(source: string): number[] {
   return found;
 }
 
-/** The statement starting at `start`: up to its `;`, or to the end of a function's body. */
-function statement(source: string, start: number): string {
-  if (source.startsWith("function", start)) {
-    return braced(source, source.indexOf("{", source.indexOf(")", start)));
+/** Blank the text inside string literals, keeping every offset. */
+const unquote = (source: string) =>
+  source.replace(/(["'`])((?:\\.|(?!\1)[^\\\n])*)\1/g, (_, quote: string, text: string) =>
+    [quote, " ".repeat(text.length), quote].join("")
+  );
+
+/** Where the statement at `start` ends: its `;`, the block around it, or its function's body. */
+function statementEnd(code: string, start: number): number {
+  if (code.startsWith("function", start)) {
+    const body = code.indexOf("{", code.indexOf(")", start));
+    return body + braced(code, body).length;
   }
   let depth = 0;
-  for (let i = start; i < source.length; i += 1) {
-    if ("{([".includes(source[i]!)) depth += 1;
-    if ("})]".includes(source[i]!)) depth -= 1;
-    if (source[i] === ";" && depth === 0) return source.slice(start, i);
+  for (let i = start; i < code.length; i += 1) {
+    if ("{([".includes(code[i]!)) depth += 1;
+    if ("})]".includes(code[i]!)) depth -= 1;
+    if (depth < 0 || (code[i] === ";" && depth === 0)) return i;
   }
-  return source.slice(start);
+  return code.length;
 }
+
+/** A function, a variable, or an assignment that starts a statement. */
+const DECLARATION =
+  /\bfunction\s+(\w+)|\b(?:const|let|var)\s+(\w+)|(?<=[;{})]\s*)(\w+)\s*=(?![=>{"])/g;
 
 /** Every `aside` expression, plus what this file assigns to or declares for the names in it. */
 function asideSources(source: string): string[] {
+  const code = unquote(source);
   return [...source.matchAll(/\baside=\{/g)].map((m) => {
-    const expression = braced(source, m.index + m[0].length - 1);
-    const names = new Set(expression.match(/\b[A-Za-z_]\w*\b/g));
-    const declared = [...source.matchAll(/\bfunction\s+(\w+)\s*\(|(?<![.\w-])(\w+)\s*=(?![=>{"])/g)]
-      .filter(([, fn, variable]) => names.has(fn ?? variable ?? ""))
-      .map((d) => statement(source, d.index));
-    return [expression, ...declared].join("\n");
+    const open = m.index + m[0].length - 1;
+    const end = open + braced(code, open).length;
+    const names = new Set(code.slice(open, end).match(/\b[A-Za-z_]\w*\b/g));
+    const declared = [...code.matchAll(DECLARATION)]
+      .filter(([, fn, variable, assigned]) => names.has(fn ?? variable ?? assigned ?? ""))
+      .map((d) => source.slice(d.index, statementEnd(code, d.index)));
+    return [source.slice(open, end), ...declared].join("\n");
   });
 }
 
@@ -108,12 +121,20 @@ export function pageSourceRules(
   return found;
 }
 
+/** A selector list without the arguments of `:not()` and the like, which hold commas of their own. */
+function withoutArguments(selectors: string): string {
+  const next = selectors.replace(/\([^()]*\)/g, "");
+  return next === selectors ? next : withoutArguments(next);
+}
+
 export function pageStyleRules(file: string, css: string): PageOffender[] {
   if (!PAGE_STYLES.test(file) || GUEST_SURFACE.test(file)) return [];
   const clean = uncomment(css);
   return [...clean.matchAll(/(?<=^|[{}])([^{}@]+)\{([^{}]*)\}/g)]
     .filter(([, selectors = "", body = ""]) => {
-      const root = selectors.split(",").some((one) => ROOT_SELECTOR.test(one.trim()));
+      const root = withoutArguments(selectors)
+        .split(",")
+        .some((one) => ROOT_SELECTOR.test(one.trim()));
       return root && (CAP.test(body) || CENTRED.test(body));
     })
     .map((m) => ({

@@ -181,6 +181,10 @@ describe("ADR-088 one name per destination", () => {
       ((key: string) => key) as never,
       { events: { newCount: 0 } }
     ).flatMap((section) => section.items);
+    const layout = readFileSync(resolve(__dirname, "../components/DashboardLayout.tsx"), "utf8");
+    const hubCrumb = /segments\[0\] === "availability"\)\s*return t\("([\w.]+)"\)/.exec(
+      layout
+    )?.[1];
     for (const [path, names] of Object.entries(PAGES)) {
       if (names.crumb) {
         const segment = path.split("/")[0]!;
@@ -189,7 +193,7 @@ describe("ADR-088 one name per destination", () => {
           path === "help/availability"
             ? crumbs.availability
             : path === "availability"
-              ? "availabilityHub.rail.overview"
+              ? hubCrumb
               : used;
         expect(key, segment).toBe(names.crumb);
       }
