@@ -5282,8 +5282,13 @@
     "saved": "Paramètres enregistrés",
     "loadError": "Impossible de charger les paramètres.",
     "sections": {
-      "personal": "Préférences personnelles",
-      "venue": "Paramètres de l'établissement"
+      "label": "Sections des paramètres",
+      "you": "Vous",
+      "venue": "Établissement",
+      "booking": "Réservation",
+      "messages": "Messages",
+      "assistant": "Assistant",
+      "team": "Équipe"
     },
     "theme": {
       "label": "Thème",
@@ -5295,13 +5300,9 @@
       "title": "Apparence",
       "description": "Contrôlez l'apparence de l'application."
     },
-    "venue": {
-      "title": "Établissement",
-      "description": "Gérez les jours et les heures où votre établissement accepte les réservations."
-    },
-    "help": {
-      "title": "Aide",
-      "description": "Consultez ce que signifient les mots de votre tableau de bord."
+    "practice": {
+      "title": "Soirée d’entraînement",
+      "description": "Vivez un vendredi simulé. Rien de ce que vous y faites ne touche aux vraies réservations."
     },
     "team": {
       "title": "Équipe",
@@ -5551,8 +5552,7 @@
       "levels": {
         "observe": "Observer",
         "propose": "Proposer",
-        "confirm": "Confirmer",
-        "autonomous": "Autonome"
+        "confirm": "Confirmer"
       },
       "tasks": {
         "reservations": {

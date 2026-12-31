@@ -6,10 +6,10 @@ describe("describeChatDenial (#13632)", () => {
   const t = (key: string) => `t:${key}`;
 
   it("maps guest-facing and operational tools to their manual routes with handoff enabled", () => {
-    expect(describeChatDenial({ toolName: "update_venue_settings", reason: "denied" }, t)).toEqual({
+    expect(describeChatDenial({ toolName: "update_venue_profile", reason: "denied" }, t)).toEqual({
       primaryAction: {
         label: "t:chat.denial.openSettings",
-        target: { page: "settings" },
+        target: { page: "settings", focus: { kind: "tab", id: "venue" } },
       },
       allowHandoff: true,
     });

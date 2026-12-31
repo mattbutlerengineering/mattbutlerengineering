@@ -40,6 +40,7 @@ import {
 } from "./tonight-state.js";
 import { currentServiceDate } from "../../utils/current-service-date.js";
 import { serviceMinuteOf } from "../../utils/service-day.js";
+import { settingsPath } from "../settings/settings-sections.js";
 import styles from "./TonightControl.module.css";
 
 export interface TonightControlProps {
@@ -528,7 +529,7 @@ export function TonightControl(props: TonightControlProps) {
           </Button>
         )}
         {viewerRole === "manager" ? (
-          <Link to="/settings" className={styles.footerLink}>
+          <Link to={settingsPath("team")} className={styles.footerLink}>
             {t("availability.tonight.whoCanClose")}
           </Link>
         ) : (
