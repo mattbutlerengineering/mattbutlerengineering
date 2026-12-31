@@ -1975,8 +1975,13 @@
       "seating": "Installation…",
       "notify": "Aviser",
       "notifying": "Envoi de l’avis…",
-      "cancel": "Annuler",
-      "cancelling": "Annulation…",
+      "remove": "Retirer",
+      "removing": "Retrait…",
+      "removeConfirm": {
+        "title": "Retirer {{name}} de la liste d’attente?",
+        "description": "Groupe de {{size}}. Il perdra sa place dans la file.",
+        "keep": "Garder sur la liste"
+      },
       "selectTable": "Veuillez sélectionner une table.",
       "alreadySeated": "{{name}} était déjà installé.",
       "notNotified": "Non avisé.",

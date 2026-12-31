@@ -1975,8 +1975,13 @@
       "seating": "Sentando…",
       "notify": "Notificar",
       "notifying": "Notificando…",
-      "cancel": "Cancelar",
-      "cancelling": "Cancelando…",
+      "remove": "Quitar",
+      "removing": "Quitando…",
+      "removeConfirm": {
+        "title": "¿Quitar a {{name}} de la lista de espera?",
+        "description": "Grupo de {{size}}. Perderá su lugar en la fila.",
+        "keep": "Dejar en la lista"
+      },
       "selectTable": "Selecciona una mesa.",
       "alreadySeated": "{{name}} ya estaba sentado.",
       "notNotified": "No se notificó.",
