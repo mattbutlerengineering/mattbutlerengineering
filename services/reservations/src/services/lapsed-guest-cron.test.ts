@@ -315,7 +315,7 @@ describe("createLapsedGuestMonitor (prisma interface)", () => {
       communicationPreference: true,
       reservations: expect.objectContaining({
         where: { status: "COMPLETED" },
-        select: { startTime: true },
+        select: { startTime: true, eventId: true },
       }),
     });
   });

@@ -239,6 +239,7 @@ const closesTable = (status: string) =>
  * What closing a table adds to its guest's history, given the other tables of the same event: one
  * visit if any table completes, else one no-show when the last table closes. An unused table of a
  * party that came is not a no-show, and an event with every table cancelled counts nothing.
+ * A venue closure cancels tables itself (`closure-apply.ts`) and never counts against a guest.
  */
 function countedForGuest(
   status: string,

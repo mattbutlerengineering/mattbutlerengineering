@@ -3259,6 +3259,7 @@ describe("one Big Table dinner counts once against the guest (#15293)", () => {
     siblings: readonly ReservationStatus[]
   ) {
     const row = makePrismaReservation({ status: "CONFIRMED", guestId: "g1", eventId: "evt_1" });
+    const lock = vi.fn().mockResolvedValue([]);
     const findMany = vi.fn().mockResolvedValue(siblings.map((sibling) => ({ status: sibling })));
     vi.mocked(prisma.reservation.findUnique).mockResolvedValue(row as never);
     vi.mocked(prisma.$transaction).mockImplementationOnce(((
@@ -3267,7 +3268,7 @@ describe("one Big Table dinner counts once against the guest (#15293)", () => {
       fn({
         $executeRawUnsafe: vi.fn(),
         $executeRaw: vi.fn(),
-        $queryRaw: vi.fn().mockResolvedValue([]),
+        $queryRaw: lock,
         reservation: {
           updateMany: vi.fn().mockResolvedValue({ count: 1 }),
           findUnique: vi.fn().mockResolvedValue({ ...row, status }),
@@ -3283,7 +3284,13 @@ describe("one Big Table dinner counts once against the guest (#15293)", () => {
 
     await reservationService.update("res-1", { status });
 
-    return { visits: visit.mock.calls.length, noShows: noShow.mock.calls.length, findMany };
+    return {
+      visits: visit.mock.calls.length,
+      noShows: noShow.mock.calls.length,
+      findMany,
+      lock,
+      row,
+    };
   }
 
   it.each([
@@ -3304,16 +3311,28 @@ describe("one Big Table dinner counts once against the guest (#15293)", () => {
     ["CANCELLED", ["CANCELLED"], "nothing"],
     ["CANCELLED", [], "nothing"],
   ] as const)("marking %s beside %j tables counts %s", async (status, siblings, counted) => {
-    const { visits, noShows, findMany } = await close(status, siblings);
+    const { visits, noShows } = await close(status, siblings);
 
     expect({ visits, noShows }).toEqual({
       visits: counted === "visit" ? 1 : 0,
       noShows: counted === "no-show" ? 1 : 0,
     });
-    expect(findMany).toHaveBeenCalledWith(
-      expect.objectContaining({
-        where: expect.objectContaining({ eventId: "evt_1", guestId: "g1" }),
-      })
+  });
+
+  it("locks the guest, then reads the event's other tables", async () => {
+    const { findMany, lock, row } = await close("COMPLETED", []);
+
+    // Without `not: id` the table would see itself as completed, and no visit would ever count.
+    expect(findMany).toHaveBeenCalledWith({
+      where: { id: { not: "res-1" }, venueId: row.venueId, eventId: "evt_1", guestId: "g1" },
+      select: { status: true },
+    });
+    const guestLock = lock.mock.calls.findIndex(
+      ([sql, guestId]) => sql.join("").includes("FROM guests") && guestId === "g1"
+    );
+    expect(lock.mock.calls[guestLock]?.[0].join("")).toContain("FOR NO KEY UPDATE");
+    expect(lock.mock.invocationCallOrder[guestLock]).toBeLessThan(
+      findMany.mock.invocationCallOrder[0]!
     );
   });
 });
