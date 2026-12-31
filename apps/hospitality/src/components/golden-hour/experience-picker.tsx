@@ -1,7 +1,7 @@
 import { useTranslation } from "react-i18next";
 import { useState } from "react";
 import type { TimeSlot } from "@mbe/types";
-import { Button } from "@mattbutlerengineering/rialto";
+import { Button, Input, Text } from "@mattbutlerengineering/rialto";
 import styles from "./golden-hour.module.css";
 import { minutesOfDayIn } from "../../utils/service-day.js";
 import { useVenueFormat } from "../../hooks/useVenueFormat.js";
@@ -25,21 +25,23 @@ export function ExperiencePicker({
   );
   return (
     <section className={styles.panel} aria-label={t("goldenHour.title")}>
-      <strong>{t("goldenHour.title")}</strong>
+      <Text variant="label">{t("goldenHour.title")}</Text>
       <div className={styles.row}>
-        <label>
-          {t("goldenHour.by")}
-          <input type="time" value={by} onChange={(e) => setBy(e.target.value)} />
-        </label>
+        <Input
+          type="time"
+          label={t("goldenHour.by")}
+          value={by}
+          onChange={(e) => setBy(e.target.value)}
+        />
       </div>
-      {matches.length === 0 && <p>{t("goldenHour.none")}</p>}
+      {matches.length === 0 && <Text>{t("goldenHour.none")}</Text>}
       {matches.map(
         (slot) =>
           slot.experience && (
             <div key={slot.experience.id + slot.time} className={styles.row}>
-              <strong>
+              <Text variant="label">
                 {slot.experience.name} · {formatTime(slot.time)}
-              </strong>
+              </Text>
               <Button type="button" disabled={busy} onClick={() => select(slot)}>
                 {t("goldenHour.accept", { time: formatTime(slot.experience.end) })}
               </Button>
