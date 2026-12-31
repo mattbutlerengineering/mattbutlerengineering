@@ -4,6 +4,7 @@ import type { Prisma } from "../generated/prisma/index.js";
 import type { PaymentsPort } from "../transitions/ports.js";
 import type { DepositService } from "./deposit.js";
 import { StripeOperationError } from "./stripe.js";
+import { acceptedTermsOf } from "./accepted-event-terms.js";
 import { prisma } from "./database.js";
 import {
   answerClosed,
@@ -418,9 +419,21 @@ export async function finalizeEventAccept(
           to: toEventState({ ...row, status: "CONFIRMED" }),
         });
       }
+      const venue = await tx.venue.findUnique({
+        where: { id: venueId },
+        select: {
+          freeCancellationHours: true,
+          lateCancellationFeePercent: true,
+          noShowFeePercent: true,
+        },
+      });
       await tx.eventProposal.update({
         where: { id: proposal.id },
-        data: { status: "ACCEPTED", acceptedAt: new Date() },
+        data: {
+          status: "ACCEPTED",
+          acceptedAt: new Date(),
+          acceptedTerms: acceptedTermsOf(venue),
+        },
       });
       await tx.eventRequest.update({
         where: { id: proposal.requestId },

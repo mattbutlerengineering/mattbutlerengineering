@@ -97,6 +97,8 @@ export interface BookingCatalog {
     readonly proposalLinkNote: string;
     confirmation(f: EventFacts & { time: string | null }): string;
     deposit(amount: string): string;
+    /** What the guest gets back on cancelling; `null` when the whole deposit always comes back. */
+    depositTerms(terms: { freeHours: number; lateFee: string } | null): string;
     reminder(f: EventFacts & { time: string | null }): string;
     declined(f: EventFacts): string;
     toChange(venue: string): string;

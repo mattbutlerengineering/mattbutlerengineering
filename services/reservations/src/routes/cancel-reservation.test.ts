@@ -15,6 +15,11 @@ vi.mock("../services/reservation.js", () => ({
   },
 }));
 
+// An ordinary booking: no accepted event terms (the lookup needs a database this suite lacks).
+vi.mock("../services/accepted-event-terms.js", () => ({
+  acceptedTermsForReservation: vi.fn(async () => null),
+  withAcceptedTerms: (policy: unknown) => policy,
+}));
 vi.mock("../services/party-came.js", () => ({ partyCame: vi.fn(async () => false) }));
 vi.mock("../services/venue.js", () => ({
   venueService: {
