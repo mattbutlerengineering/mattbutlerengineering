@@ -1146,6 +1146,31 @@ describe("AiHealthPage", () => {
       expect(panel.getByText("Unavailable")).toBeInTheDocument();
     });
 
+    it("says which days the counts cover (#15572)", async () => {
+      const { sensors } = withCategories;
+      const panel = await renderWith({
+        ...withCategories,
+        sensors: {
+          ...sensors,
+          prCategoryMetrics: { ...sensors.prCategoryMetrics, window_days: 7 },
+        },
+      });
+      expect(panel.getByText("7-day window")).toBeInTheDocument();
+    });
+
+    it("says so when the whole window couldn't be read (#15572)", async () => {
+      const panel = await renderWith({
+        ...MOCK_REPORT,
+        sensors: {
+          ...MOCK_REPORT.sensors,
+          prCategoryMetrics: { available: false, partial: true, window_days: 7 },
+        },
+      });
+      expect(
+        panel.getByText("Not every PR in the 7-day window could be read, so no counts are shown.")
+      ).toBeInTheDocument();
+    });
+
     it("says no categories reported when available but empty", async () => {
       const panel = await renderWith({
         ...MOCK_REPORT,

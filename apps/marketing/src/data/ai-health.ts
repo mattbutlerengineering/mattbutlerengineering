@@ -77,6 +77,9 @@ export interface PrCategoryStats {
  */
 export interface PrCategoryMetrics {
   readonly available: boolean;
+  /** True when some of the window's PRs couldn't be read; no counts then. */
+  readonly partial?: boolean;
+  readonly window_days?: number;
   readonly total_prs?: number;
   readonly total_merged?: number;
   readonly total_closed_without_merge?: number;
@@ -298,6 +301,8 @@ export interface PrCategoryBreakdownStats {
 /** Safe view model for the prCategoryBreakdown panel — null/empty fields when unavailable. */
 export interface PrCategoryBreakdownMetrics {
   readonly available: boolean;
+  readonly partial: boolean;
+  readonly windowDays: number | null;
   readonly totalPrs: number | null;
   readonly totalMerged: number | null;
   readonly totalClosedWithoutMerge: number | null;
@@ -559,6 +564,8 @@ function normalizePrCategoryMetrics(sensors: Record<string, unknown>): PrCategor
 
   return {
     available: prCategoryMetrics.available === true,
+    partial: prCategoryMetrics.partial === true,
+    windowDays: readNumber(prCategoryMetrics.window_days),
     totalPrs: readNumber(prCategoryMetrics.total_prs),
     totalMerged: readNumber(prCategoryMetrics.total_merged),
     totalClosedWithoutMerge: readNumber(prCategoryMetrics.total_closed_without_merge),

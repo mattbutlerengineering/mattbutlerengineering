@@ -28,6 +28,8 @@ import {
   CODE_CHURN_THRESHOLD,
 } from "./collect-code-churn.mjs";
 import { computePrCategoryMetrics } from "./collect-pr-metrics.mjs";
+import { isoDay, RangeTruncatedError } from "./fetch-day-range.mjs";
+import { fetchClosedPrsInRange } from "./pr-metrics.mjs";
 import { computeFlakyTests } from "./collect-flaky-tests.mjs";
 import { computeE2eStability, suiteRanFromJobs } from "./collect-e2e-stability.mjs";
 import {
@@ -52,6 +54,10 @@ import { describeGhError, listRunArtifacts, downloadArtifactZip } from "@mbe/gh-
 import { extractZipEntries } from "./extract-zip-entries.mjs";
 import { parseJUnitXml } from "./parse-junit-xml.mjs";
 import { partitionPhantomRuns } from "./phantom-runs.mjs";
+
+const MS_PER_DAY = 24 * 60 * 60 * 1000;
+/** Trailing window of the PR and issue counts. */
+const COUNT_WINDOW_DAYS = 7;
 
 /**
  * @typedef {{ verified: boolean; reason: string; confidence?: string }} VerifyResult
@@ -713,23 +719,27 @@ export const SENSORS = [
   {
     id: "prCategoryMetrics",
     category: "quality",
-    collect: ({ ghClient }) => {
+    collect: ({ ghClient, now = new Date() }) => {
+      const sinceMs = now.getTime() - COUNT_WINDOW_DAYS * MS_PER_DAY;
       let prs;
       try {
-        prs = ghClient.pr.list([
-          "--state",
-          "all",
-          "--limit",
-          "100",
-          "--json",
-          "number,state,headRefName,mergedAt,closedAt,labels",
-        ]);
+        prs = fetchClosedPrsInRange(
+          ghClient,
+          isoDay(sinceMs),
+          isoDay(now.getTime()),
+          undefined,
+          "number,state,mergedAt,closedAt,labels"
+        ).filter((pr) => Date.parse(pr.closedAt) >= sinceMs);
       } catch (err) {
+        // #15572: part of a week is not the week, so it gets no counts.
+        if (err instanceof RangeTruncatedError) {
+          return { available: false, partial: true, window_days: COUNT_WINDOW_DAYS };
+        }
         // Distinguishable from "no PRs" (#3937) — a thrown error (e.g. auth
         // failure) is a query failure, not an empty-but-valid result.
         return { available: false, error: describeGhError(err) };
       }
-      return computePrCategoryMetrics(prs);
+      return { ...computePrCategoryMetrics(prs), window_days: COUNT_WINDOW_DAYS };
     },
     format: (data, name) => {
       const categoryList = Object.keys(data.by_category ?? {}).join(", ") || "none";

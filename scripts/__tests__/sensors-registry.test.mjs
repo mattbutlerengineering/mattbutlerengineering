@@ -426,32 +426,75 @@ describe("sensors-registry", () => {
   });
 
   describe('collectors use the injected ghClient, not raw execFileSync("gh")', () => {
-    it("prCategoryMetrics collects PRs via ghClient.pr.list", () => {
-      const prs = [
-        {
-          number: 1,
-          state: "MERGED",
-          headRefName: "agent-feature-1",
-          mergedAt: "2026-06-01T10:00:00Z",
-          closedAt: "2026-06-01T10:00:00Z",
-          labels: [{ name: "feature" }],
-        },
+    /**
+     * Answers `--search <field>:<day>..<day>` the way GitHub does: at most
+     * `--limit` rows, with no sign that any were left out.
+     */
+    const rangeList = (rowsByField) =>
+      vi.fn((args) => {
+        const limit = Number(args[args.indexOf("--limit") + 1]);
+        const search = args[args.indexOf("--search") + 1];
+        const range = /^(\w+):(.+)\.\.(.+)$/.exec(args.includes("--search") ? search : "");
+        if (!range) return (rowsByField.open ?? []).slice(0, limit);
+        const [, field, from, to] = range;
+        const day = (row) => row[`${field}At`].slice(0, 10);
+        return rowsByField[field].filter((r) => day(r) >= from && day(r) <= to).slice(0, limit);
+      });
+    const WEEK_NOW = new Date("2026-12-31T12:00:00Z");
+    /** `count` rows spread evenly over the seven days before WEEK_NOW. */
+    const spreadOverWeek = (count, build) =>
+      Array.from({ length: count }, (_, i) => {
+        const ms = WEEK_NOW.getTime() - ((i + 0.5) / count) * 7 * 24 * 60 * 60 * 1000;
+        return build(i + 1, new Date(ms).toISOString());
+      });
+
+    // #15572: the newest 100 PRs were half a day's work, shown without a window.
+    it("prCategoryMetrics counts every PR decided in the last 7 days, and no older one", () => {
+      const decided = (number, closedAt) => ({
+        number,
+        state: number % 4 === 0 ? "CLOSED" : "MERGED",
+        mergedAt: number % 4 === 0 ? null : closedAt,
+        closedAt,
+        labels: [{ name: "tier:standard" }],
+      });
+      const closed = [
+        ...spreadOverWeek(1200, decided),
+        // The range is whole days, so it also returns the morning before the window.
+        decided(5001, "2026-12-24T11:59:59Z"),
       ];
-      const ghClient = { pr: { list: vi.fn().mockReturnValue(prs) } };
       const sensor = SENSORS.find((s) => s.id === "prCategoryMetrics");
 
-      const result = sensor.collect({ ghClient });
+      const result = sensor.collect({
+        ghClient: { pr: { list: rangeList({ closed }) } },
+        now: WEEK_NOW,
+      });
 
-      expect(ghClient.pr.list).toHaveBeenCalledWith([
-        "--state",
-        "all",
-        "--limit",
-        "100",
-        "--json",
-        "number,state,headRefName,mergedAt,closedAt,labels",
-      ]);
-      expect(result.available).toBe(true);
-      expect(result.total_prs).toBe(1);
+      expect(result).toMatchObject({
+        available: true,
+        window_days: 7,
+        total_prs: 1200,
+        total_merged: 900,
+        total_closed_without_merge: 300,
+      });
+    });
+
+    it("prCategoryMetrics gives no counts when it can't read the whole window", () => {
+      const closed = Array.from({ length: 1000 }, (_, i) => ({
+        number: i + 1,
+        state: "MERGED",
+        mergedAt: "2026-12-30T10:00:00Z",
+        closedAt: "2026-12-30T10:00:00Z",
+        labels: [],
+      }));
+      const sensor = SENSORS.find((s) => s.id === "prCategoryMetrics");
+
+      const result = sensor.collect({
+        ghClient: { pr: { list: rangeList({ closed }) } },
+        now: WEEK_NOW,
+      });
+
+      expect(result).toMatchObject({ available: false, partial: true, window_days: 7 });
+      expect(result).not.toHaveProperty("total_prs");
     });
 
     // #3946: same swallow #3937/#3944 fixed for ci/issues/issueFeedback — also

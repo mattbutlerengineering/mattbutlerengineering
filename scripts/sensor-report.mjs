@@ -159,7 +159,8 @@ function main() {
   const JSON_ONLY = args.includes("--json");
 
   const now = new Date();
-  const ghClient = createGhClient();
+  // A week of PRs or issues is well past the 15 s default.
+  const ghClient = createGhClient({ timeoutMs: 5 * 60 * 1000 });
   const ctx = { root: ROOT, now, ghClient };
 
   /* ── Collect (IO) — iterates the registry so adding a sensor needs no shim change ── */

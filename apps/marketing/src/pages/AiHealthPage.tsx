@@ -434,6 +434,16 @@ function PrCategoryBreakdownPanel({ breakdown }: { breakdown: PrCategoryBreakdow
 
   return (
     <div role="region" aria-label="PR categories">
+      {breakdown.partial ? (
+        <Text className={styles.panelNote}>
+          Not every PR in the {breakdown.windowDays}-day window could be read, so no counts are
+          shown.
+        </Text>
+      ) : (
+        breakdown.windowDays != null && (
+          <Text className={styles.panelNote}>{breakdown.windowDays}-day window</Text>
+        )
+      )}
       {body}
     </div>
   );
