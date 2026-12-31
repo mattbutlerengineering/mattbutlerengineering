@@ -13,15 +13,18 @@ const PAGE_STYLES = /^(?:pages|components\/availability)\/\w*Pages?\.module\.css
 /** `PageHeader`'s h1 is `text-xl`, which `Heading` reaches at size 4; 5 and 6 are smaller. */
 const SMALLEST_OVERSIZE = 4;
 
-/** The class names a page stylesheet gives its root element. */
-const ROOT_SELECTOR = /^\.(?:container|page|root|body|layout)(?:\s*>.*)?$/;
+/** The class names a page stylesheet gives its root element, alone or with one direct child. */
+const ROOT_SELECTOR =
+  /^\.(?:container|page|root|body|layout)(?:\s*>\s*(?:[^\s>+~()]|\([^)]*\))+)?$/;
 
 const CAP = /(?:^|[;\s])(?:max-width|max-inline-size)\s*:/;
 const CENTRED = /(?:^|[;\s])margin(?:-inline)?\s*:[^;]*\bauto\b/;
 
-/** Blank out block comments, keeping newlines so line numbers hold. */
+/** Blank out block comments (not `/*` inside a string), keeping newlines so line numbers hold. */
 const uncomment = (source: string) =>
-  source.replace(/\/\*[\s\S]*?\*\//g, (m) => m.replace(/[^\n]/g, " "));
+  source.replace(/(["'`])(?:\\.|(?!\1)[^\\\n])*\1|\/\*[\s\S]*?\*\//g, (m) =>
+    m.startsWith("/*") ? m.replace(/[^\n]/g, " ") : m
+  );
 
 const lineAt = (source: string, index: number) => source.slice(0, index).split("\n").length;
 
@@ -50,14 +53,29 @@ function oversizedHeadings(source: string): number[] {
   return found;
 }
 
-/** The `aside` expression, plus its declaration when it is a variable. */
+/** The statement starting at `start`: up to its `;`, or to the end of a function's body. */
+function statement(source: string, start: number): string {
+  if (source.startsWith("function", start)) {
+    return braced(source, source.indexOf("{", source.indexOf(")", start)));
+  }
+  let depth = 0;
+  for (let i = start; i < source.length; i += 1) {
+    if ("{([".includes(source[i]!)) depth += 1;
+    if ("})]".includes(source[i]!)) depth -= 1;
+    if (source[i] === ";" && depth === 0) return source.slice(start, i);
+  }
+  return source.slice(start);
+}
+
+/** Every `aside` expression, plus what this file assigns to or declares for the names in it. */
 function asideSources(source: string): string[] {
   return [...source.matchAll(/\baside=\{/g)].map((m) => {
     const expression = braced(source, m.index + m[0].length - 1);
-    const name = /^\{(\w+)\}$/.exec(expression)?.[1];
-    if (!name) return expression;
-    const declared = source.indexOf(`const ${name} =`);
-    return declared < 0 ? "" : source.slice(declared, source.indexOf(";", declared));
+    const names = new Set(expression.match(/\b[A-Za-z_]\w*\b/g));
+    const declared = [...source.matchAll(/\bfunction\s+(\w+)\s*\(|(?<![.\w-])(\w+)\s*=(?![=>{"])/g)]
+      .filter(([, fn, variable]) => names.has(fn ?? variable ?? ""))
+      .map((d) => statement(source, d.index));
+    return [expression, ...declared].join("\n");
   });
 }
 

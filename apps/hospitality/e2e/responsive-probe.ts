@@ -168,7 +168,7 @@ export const RESPONSIVE_PROBE = () => {
   }
 
   return {
-    touching: touching.slice(0, 10),
+    touching,
     clippedBox,
     pageOverflowPx,
     overflowing,

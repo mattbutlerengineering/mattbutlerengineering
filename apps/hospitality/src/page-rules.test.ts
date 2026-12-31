@@ -38,6 +38,26 @@ describe("pageSourceRules", () => {
     ]);
   });
 
+  it("does not take a comment opener inside a string for a comment", () => {
+    const source = `<input accept="image/*" /><Heading level={2}>a</Heading>{/* note */}`;
+    expect(rules("components/x/Y.tsx", source)).toEqual(["oversized-subheading"]);
+  });
+
+  it.each([
+    ["let", `let back = null; if (x) back = <Link to="/s">{t("terms.back")}</Link>;`, "back"],
+    ["function", `function back() { return <Link to="/s">{t("terms.back")}</Link>; }`, "back()"],
+    [
+      "arrow function",
+      `const back = () => { const to = "/s"; return <Link to={to}>{t("terms.back")}</Link>; };`,
+      "back()",
+    ],
+    ["component", `function Back() { return <a href="/s">{t("terms.back")}</a>; }`, "<Back />"],
+  ])("follows a back link built with a %s", (_kind, declaration, use) => {
+    const header = (aside: string) => `${declaration} <PageHeader aside={${aside}} /><PageBody />`;
+    expect(rules("pages/XPage.tsx", header(use))).toEqual(["header-back-link"]);
+    expect(rules("pages/XPage.tsx", header("<Other />"))).toEqual([]);
+  });
+
   it("follows a back link held in a variable, after a JSX description", () => {
     const source = `const back = <Link to="/s">{t("terms.back")}</Link>;
       <PageHeader description={<Line />} aside={back} /><PageBody />`;
@@ -67,6 +87,7 @@ describe("pageStyleRules", () => {
     expect(styles(".page { max-inline-size: 48rem; }")).toEqual(["custom-page-width"]);
     expect(styles(".container {\n  margin-inline: auto;\n}")).toEqual(["custom-page-width"]);
     expect(styles(".card { max-inline-size: 16rem; }")).toEqual([]);
+    expect(styles(".page > .card .thumb { max-inline-size: 16rem; }")).toEqual([]);
     expect(styles(".page { max-width: 28rem; }", "pages/InvitePage.module.css")).toEqual([]);
   });
 });
