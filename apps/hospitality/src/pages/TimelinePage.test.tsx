@@ -2329,6 +2329,30 @@ describe("TimelinePage", () => {
       resetDesktop();
     });
 
+    it("sums the night up on one line, so bookings start higher", async () => {
+      setMobile();
+      renderPage();
+      const stats = screen.getByTestId("timeline-stats");
+      await waitFor(() => {
+        expect(stats).toHaveTextContent("Reservations 1 · Covers 4 · Confirmed 1 · Pending 0");
+      });
+      expect(within(stats).queryByRole("group")).toBeNull();
+    });
+
+    it("says the totals are unavailable when the night could not load", () => {
+      setMobile();
+      vi.mocked(useTimelineData).mockReturnValue(
+        makeTimelineData({ fetchError: new Error("Network error"), reservations: [], tables: [] })
+      );
+      renderPage();
+      const stats = screen.getByTestId("timeline-stats");
+      expect(within(stats).getByText(/Covers, unavailable/)).toHaveClass("srOnly");
+      expect(within(stats).getByText(/^Reservations — · Covers —/)).toHaveAttribute(
+        "aria-hidden",
+        "true"
+      );
+    });
+
     it("renders mobile drawer when matchMedia matches", async () => {
       setMobile();
       renderPage();

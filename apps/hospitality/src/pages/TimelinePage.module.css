@@ -130,6 +130,18 @@
   color: var(--rialto-text-tertiary);
 }
 
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border-width: 0;
+}
+
 /* Main content area */
 .content {
   flex: 1;
@@ -295,9 +307,13 @@
 }
 
 @media (max-width: 767px) {
+  .header {
+    padding: 0 0 var(--rialto-space-xs);
+  }
+
   /* Compact header */
   .headerTop {
-    margin-block-end: var(--rialto-space-xs);
+    margin-block-end: calc(-1 * var(--rialto-space-xs));
   }
 
   /* Stack date nav vertically */
@@ -314,7 +330,11 @@
     justify-content: center;
   }
 
+  /* The date takes what the two 44px arrows and their gaps leave, so they stay beside it. */
   .dateLabel {
+    flex: 1 1 calc(100% - 88px - 2 * var(--rialto-space-xs));
+    min-inline-size: 0;
+    text-align: center;
     font-size: var(--rialto-text-base);
   }
 
