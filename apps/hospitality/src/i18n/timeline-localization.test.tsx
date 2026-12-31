@@ -243,6 +243,7 @@ describe("home and timeline in es-MX", () => {
       name: "Jane Doe",
       communicationPreference: "both",
       avgFrequencyDays: 7,
+      canReceiveWinBack: true,
       daysOverdue: 3,
     } as unknown as LapsingGuest;
     render(<LapsingGuestsWidget guests={[guest]} onSendWinBack={vi.fn()} />);

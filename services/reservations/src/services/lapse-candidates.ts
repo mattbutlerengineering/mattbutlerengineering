@@ -100,6 +100,7 @@ export function findLapseCandidates(client: VenueTransactionClient, venueId: str
         email: true,
         phone: true,
         communicationPreference: true,
+        unsubscribed: true,
         reservations: {
           where: { status: "COMPLETED" },
           select: { startTime: true },

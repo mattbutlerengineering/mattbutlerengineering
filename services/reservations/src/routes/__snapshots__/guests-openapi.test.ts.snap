@@ -329,6 +329,9 @@ exports[`guests OpenAPI baseline > matches the recorded swagger paths for the gu
                         "avgFrequencyDays": {
                           "type": "number",
                         },
+                        "canReceiveWinBack": {
+                          "type": "boolean",
+                        },
                         "communicationPreference": {
                           "enum": [
                             "email_only",

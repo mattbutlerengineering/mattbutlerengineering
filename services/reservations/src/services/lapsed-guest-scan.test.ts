@@ -14,6 +14,7 @@ function makeGuest(overrides: Record<string, unknown> = {}) {
     email: "jane@example.com",
     phone: "+15551234567",
     communicationPreference: "both",
+    unsubscribed: false,
     reservations: [] as { startTime: Date }[],
     ...overrides,
   };
@@ -81,6 +82,23 @@ describe("runLapsedGuestScan", () => {
     const [lapsingGuest] = result;
     if (!lapsingGuest) throw new Error("expected a lapsing guest");
     expect(lapsingGuest.communicationPreference).toBe("transactional_only");
+  });
+
+  it("marks an unsubscribed guest as not able to receive a win-back (#15417)", async () => {
+    const deps = makeDeps([
+      makeGuest({
+        unsubscribed: true,
+        reservations: [
+          { startTime: daysAgo(35) },
+          { startTime: daysAgo(28) },
+          { startTime: daysAgo(21) },
+        ],
+      }),
+    ]);
+
+    const result = await runLapsedGuestScan("venue-1", deps);
+
+    expect(result).toEqual([expect.objectContaining({ canReceiveWinBack: false })]);
   });
 
   it("handles multiple guests with mixed lapse status", async () => {
