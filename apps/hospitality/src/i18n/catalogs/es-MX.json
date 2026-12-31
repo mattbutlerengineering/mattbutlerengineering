@@ -1537,13 +1537,19 @@
     "timeout": "Tardó demasiado. El servicio no respondió a tiempo; inténtalo de nuevo.",
     "serverError": "El servicio de reservaciones tuvo un problema. Inténtalo de nuevo en un momento.",
     "rateLimited": "Demasiadas solicitudes a la vez. Espera unos segundos e inténtalo de nuevo.",
-    "conflict": "Alguien se adelantó: esa mesa u hora acaba de ocuparse. Elige otra.",
-    "validationError": "Algo del formulario no pasó. Revisa el tamaño del grupo, la hora y la mesa.",
-    "badRequest": "Algo del formulario no pasó. Revisa el tamaño del grupo, la hora y la mesa.",
+    "conflict": "Alguien más cambió esto primero. Actualiza e inténtalo de nuevo.",
+    "validationError": "Algo de lo que ingresaste no pasó. Revísalo e inténtalo de nuevo.",
+    "badRequest": "Algo de lo que ingresaste no pasó. Revísalo e inténtalo de nuevo.",
     "unauthorized": "Tu sesión terminó. Inicia sesión de nuevo para seguir trabajando.",
     "forbidden": "Eso requiere un rol superior. Pide a un gerente que haga este cambio.",
-    "notFound": "Esa reservación ya no está; puede que se haya cancelado o movido. Actualizando la cuadrícula.",
+    "notFound": "Esto ya no está. Puede que se haya eliminado o cambiado. Actualiza para ver lo más reciente.",
     "unknown": "Algo salió mal. Inténtalo de nuevo; si sigue pasando, avisa a tu gerente."
+  },
+  "bookingApiError": {
+    "notFound": "Esa reservación ya no está; puede que se haya cancelado o movido. Actualizando la cuadrícula.",
+    "conflict": "Alguien se adelantó: esa mesa u hora acaba de ocuparse. Elige otra.",
+    "validationError": "Algo del formulario no pasó. Revisa el tamaño del grupo, la hora y la mesa.",
+    "badRequest": "Algo del formulario no pasó. Revisa el tamaño del grupo, la hora y la mesa."
   },
   "kpi": {
     "unavailable": "{{label}}, no disponible"

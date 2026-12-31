@@ -13,7 +13,7 @@ import type {
   SeatingPreference,
   Table,
 } from "@mbe/types";
-import { describeApiError } from "../../lib/describe-api-error.js";
+import { describeBookingError } from "../../lib/describe-api-error.js";
 import { isValidGuestEmail } from "../booking-widget/guest-email.js";
 import { useStatusMessage } from "../../hooks/useStatusMessage.js";
 import { LiveStatus } from "../LiveStatus.js";
@@ -383,7 +383,7 @@ export function NewReservationDialog({
         ...(needsOverride ? { override: { reason: trimmedReason } } : {}),
       });
     } catch (err) {
-      setError(describeApiError(err).detail);
+      setError(describeBookingError(err).detail);
       setIsLoading(false);
     } finally {
       submittingRef.current = false;

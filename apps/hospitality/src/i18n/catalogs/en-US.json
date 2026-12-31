@@ -1504,13 +1504,19 @@
     "timeout": "That took too long. The service didn't answer in time — try again.",
     "serverError": "The reservations service hit a snag. Try again in a moment.",
     "rateLimited": "Too many requests at once. Give it a few seconds, then try again.",
-    "conflict": "Someone got there first — that table or time was just taken. Pick another.",
-    "validationError": "Something in the form didn't pass. Check party size, time and table.",
-    "badRequest": "Something in the form didn't pass. Check party size, time and table.",
+    "conflict": "Someone else changed this first. Refresh, then try again.",
+    "validationError": "Something you entered didn't pass. Check it, then try again.",
+    "badRequest": "Something you entered didn't pass. Check it, then try again.",
     "unauthorized": "Your session ended. Sign in again to keep working.",
     "forbidden": "That's above your role. Ask a manager to make this change.",
-    "notFound": "That reservation's gone — it may have been cancelled or moved. Refreshing the grid.",
+    "notFound": "That's no longer here. It may have been removed or changed. Refresh to see the latest.",
     "unknown": "Something went wrong. Try again — if it keeps happening, tell your manager."
+  },
+  "bookingApiError": {
+    "notFound": "That reservation's gone — it may have been cancelled or moved. Refreshing the grid.",
+    "conflict": "Someone got there first — that table or time was just taken. Pick another.",
+    "validationError": "Something in the form didn't pass. Check party size, time and table.",
+    "badRequest": "Something in the form didn't pass. Check party size, time and table."
   },
   "kpi": {
     "unavailable": "{{label}}, unavailable"

@@ -51,7 +51,7 @@ import { pickAnnouncement } from "../components/crm/guest-lookup-rows.js";
 import { applyClear, applyPick, type PrefillSnapshot } from "../components/crm/guest-prefill.js";
 import { useStatusMessage } from "../hooks/useStatusMessage.js";
 import { useFocusAfter } from "../hooks/useFocusAfter.js";
-import { describeApiError } from "../lib/describe-api-error.js";
+import { describeApiError, describeBookingError } from "../lib/describe-api-error.js";
 import { placesThatFit, type SeatingPlace } from "../utils/seating.js";
 import { classifySmsFailure } from "../components/host-stand/useTextGuest.js";
 import { ChipBeside } from "../resource-identity/ChipBeside.js";
@@ -75,8 +75,8 @@ interface ActionFailure {
   raw?: string;
 }
 
-function actionFailure(title: string, err: unknown): ActionFailure {
-  const description = describeApiError(err);
+function actionFailure(title: string, err: unknown, describe = describeApiError): ActionFailure {
+  const description = describe(err);
   return { title, detail: description.detail, raw: description.raw };
 }
 
@@ -451,7 +451,7 @@ function WaitlistRow({
     if (outcome.kind === "already-seated") {
       setFailure({ detail: t("waitlist.row.alreadySeated", { name: entry.guestName }) });
     } else {
-      setFailure(actionFailure(t("waitlist.row.notSeated"), outcome.error));
+      setFailure(actionFailure(t("waitlist.row.notSeated"), outcome.error, describeBookingError));
     }
     setIsSeating(false);
   };
