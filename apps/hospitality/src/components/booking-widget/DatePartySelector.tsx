@@ -1,6 +1,13 @@
 import { useMemo, useState, type Ref } from "react";
 import { Trans, useTranslation } from "react-i18next";
-import { Calendar, Input, Button, Select, type SelectOption } from "@mattbutlerengineering/rialto";
+import {
+  Calendar,
+  Input,
+  Button,
+  Select,
+  Text,
+  type SelectOption,
+} from "@mattbutlerengineering/rialto";
 import type { OperatingHours } from "@mbe/types";
 import { useVenueFormat } from "../../hooks/useVenueFormat.js";
 import { formatLocalTime } from "../../utils/format.js";
@@ -236,9 +243,9 @@ export function DatePartySelector({
         </>
       ) : (
         <div className={styles.field}>
-          <span className={`${styles.label} ${styles.dateLabel}`}>
+          <Text className={`${styles.label} ${styles.dateLabel}`}>
             {t("bookingWidget.dateParty.date")}
-          </span>
+          </Text>
           <div className={styles.calendarWrap}>
             <Calendar
               value={selectedDate}
@@ -274,16 +281,16 @@ export function DatePartySelector({
               }}
             />
           </div>
-          <p role="status" className={styles.closureNote}>
+          <Text role="status" className={styles.closureNote}>
             {focusedClosure}
-          </p>
+          </Text>
         </div>
       )}
 
       <div className={styles.field}>
-        <span className={styles.label} id="party-size-label">
+        <Text className={styles.label} id="party-size-label">
           {t("bookingWidget.dateParty.partySize")}
-        </span>
+        </Text>
         <div className={styles.partyGrid} role="group" aria-labelledby="party-size-label">
           {partySizes.map((size) => (
             <Button
@@ -342,7 +349,7 @@ export function DatePartySelector({
           />
         )}
         {isOverflowSelected && !(api && venueSlug) && (
-          <p className={styles.partySizeNote}>
+          <Text className={styles.partySizeNote}>
             {phone ? (
               <Trans
                 i18nKey="bookingWidget.dateParty.largePartyCall"
@@ -359,7 +366,7 @@ export function DatePartySelector({
             ) : (
               t("bookingWidget.dateParty.largePartyContact", { max: overflowLabel })
             )}
-          </p>
+          </Text>
         )}
       </div>
 
@@ -396,7 +403,7 @@ export function DatePartySelector({
         </Button>
       )}
       {!canProceed && !isOverflowSelected && (
-        <p className={styles.ctaHint}>{t("bookingWidget.dateParty.dateHint")}</p>
+        <Text className={styles.ctaHint}>{t("bookingWidget.dateParty.dateHint")}</Text>
       )}
     </div>
   );

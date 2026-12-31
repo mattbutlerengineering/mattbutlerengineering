@@ -6,6 +6,7 @@ import React from "react";
 
 vi.mock("@mattbutlerengineering/rialto", async (importActual) => ({
   Calendar: (await importActual<Record<string, React.ComponentType<any>>>()).Calendar,
+  Text: (await importActual<Record<string, React.ComponentType<any>>>()).Text,
   Input: (props: any) => {
     const id = props.id || props.label?.replace(/\s+/g, "-").toLowerCase() || "input";
     return (
@@ -148,6 +149,19 @@ describe("DatePartySelector", () => {
   it("does not show the date hint once a valid date is selected", () => {
     render(<DatePartySelector {...defaultProps} selectedDate="2026-05-20" minDate="2026-05-20" />);
     expect(screen.queryByText(/choose a date from today onward/i)).toBeNull();
+  });
+
+  // CLAUDE.md: "Uses Rialto components exclusively" / "no raw <button>, <input>, <select> in
+  // pages". A bare <span>/<p> here renders with none of Text's touch-target, focus-ring or
+  // token styling; Text's own base CSS-module class (built as `_text_<hash>`, Text.module.css
+  // `.text`) only appears when the guest-facing party-size label and the disabled-CTA hint
+  // actually render through rialto's Text, not a raw element with the same visible copy.
+  it("renders the party-size label and the disabled-CTA hint with the rialto Text component, not a raw <span>/<p>", () => {
+    render(<DatePartySelector {...defaultProps} selectedDate="2026-05-19" minDate="2026-05-20" />);
+    const partySizeLabel = document.getElementById("party-size-label");
+    expect(partySizeLabel?.className).toMatch(/\b_text_/);
+    const hint = screen.getByText(/choose a date from today onward/i);
+    expect(hint.className).toMatch(/\b_text_/);
   });
 
   it("calls onDateChange when date is changed", () => {
