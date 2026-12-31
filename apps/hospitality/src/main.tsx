@@ -21,7 +21,6 @@ import { ToastLocaleOverride } from "./components/booking-widget/ToastLocaleOver
 import { WalkRedirect } from "./components/availability/WalkRedirect.js";
 import { settingsPath } from "./components/settings/settings-sections.js";
 import { availabilityPath } from "./components/availability/availability-address.js";
-import { HistoryRedirect } from "./components/availability/HistoryRedirect.js";
 import { FloorPlansRedirect } from "./components/availability/FloorPlansRedirect.js";
 import { SetupRedirect } from "./components/availability/SetupRedirect.js";
 import { NOT_FOUND_ROUTE_HANDLE } from "./hooks/useIsNotFoundRoute.js";
@@ -102,6 +101,11 @@ const AvailabilityBlocksPage = lazyPage(
   "AvailabilityBlocksPage"
 );
 const AvailabilityPage = lazyPage(() => import("./pages/AvailabilityPage.js"), "AvailabilityPage");
+// Lazy: it reads the venue, which the public landing's first load must not carry (#9976).
+const HistoryRedirect = lazyPage(
+  () => import("./components/availability/HistoryRedirect.js"),
+  "HistoryRedirect"
+);
 const AvailabilityExplainPage = lazyPage(
   () => import("./pages/AvailabilityExplainPage.js"),
   "AvailabilityExplainPage"
