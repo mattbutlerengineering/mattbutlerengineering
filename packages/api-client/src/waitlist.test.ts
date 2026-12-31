@@ -175,6 +175,16 @@ describe("WaitlistClient", () => {
       expect(url).toBe("https://api.test.com/api/v1/waitlist/w1/notify");
       expect(options?.method).toBe("PUT");
     });
+
+    // Notify sends the guest a message, so the default PUT retry must not replay it.
+    it.each([502, 503, 504])("sends one request when the server answers %i", async (status) => {
+      mockFetch.mockImplementation(async () => jsonResponse({ status }, status));
+      const client = new WaitlistClient(new ApiClient({ baseUrl: "https://api.test.com" }));
+
+      await expect(client.notify("w1")).rejects.toThrow(String(status));
+
+      expect(mockFetch).toHaveBeenCalledTimes(1);
+    });
   });
 
   describe("expire", () => {

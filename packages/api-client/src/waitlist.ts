@@ -48,10 +48,12 @@ export class WaitlistClient {
   }
 
   /**
-   * Notify a guest their table is ready
+   * Notify a guest their table is ready. Never retried: it sends a message, and
+   * the route answers 502/503 as its final word.
    */
   async notify(id: string): Promise<WaitlistEntry> {
-    return (await this.client.call(waitlistEndpoints.notify, { params: { id } })).data;
+    const options = { maxRetries: 0 };
+    return (await this.client.call(waitlistEndpoints.notify, { params: { id } }, options)).data;
   }
 
   /**
