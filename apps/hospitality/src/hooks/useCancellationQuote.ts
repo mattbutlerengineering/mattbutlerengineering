@@ -65,16 +65,20 @@ export type CancellationInitiator = "staff" | "guest";
  * full, so no fee is quoted or recorded. `guest` (default) applies the policy.
  *
  * `now` is injectable for deterministic testing; production callers omit it.
+ *
+ * `alreadyRefundedCents` is what an applied deposit gave back before. The server counts it towards
+ * the refund, so the fee is at most what is left, and the refund is the rest (#15371).
  */
 export function evaluateCancellationQuote(
   policy: CancellationPolicy | null,
   reservationTime: Date,
   currency = "usd",
   now: Date = new Date(),
-  initiator: CancellationInitiator = "guest"
+  initiator: CancellationInitiator = "guest",
+  alreadyRefundedCents = 0
 ): CancellationQuote | null {
   if (!policy) return null;
-  const fee: CancellationFeeResult =
+  const evaluated: CancellationFeeResult =
     initiator === "staff"
       ? {
           feeType: "none",
@@ -83,6 +87,12 @@ export function evaluateCancellationQuote(
           depositAction: "refund_full",
         }
       : evaluateCancellationFee(policy, reservationTime, now);
+  const leftCents = Math.max(0, policy.depositAmountCents - alreadyRefundedCents);
+  const feeAmountCents = Math.min(evaluated.feeAmountCents, leftCents);
+  const fee: CancellationFeeResult =
+    alreadyRefundedCents > 0
+      ? { ...evaluated, feeAmountCents, refundAmountCents: leftCents - feeAmountCents }
+      : evaluated;
   return { fee, label: buildFeeLabel(fee, currency), currency };
 }
 

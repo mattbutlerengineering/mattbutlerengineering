@@ -213,7 +213,8 @@ function ManageReservationPageContent() {
         (data.deposit?.currency ?? currencyCode)?.toLowerCase() ?? "usd",
         undefined,
         // The server charges no fee to a party that sat down, as for a staff cancel (#15086).
-        data.partyCame ? "staff" : "guest"
+        data.partyCame ? "staff" : "guest",
+        liveDeposit?.postCaptureRefundCents ?? 0
       )
     : null;
 

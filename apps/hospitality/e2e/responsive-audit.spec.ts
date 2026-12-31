@@ -60,10 +60,12 @@ mkdirSync(OUT, { recursive: true });
 import {
   buildAvailabilityConfigFixture,
   buildBriefingTableFixture,
+  buildDepositEnabledPublicVenueConfigFixture,
   buildDepositsFixture,
   buildSlotsBody,
   mockWalk,
 } from "./api-mocks.js";
+import type { Page } from "@playwright/test";
 import { test as base, expect } from "./fixtures.js";
 import { HIDDEN_GROUP_RECOGNITION } from "./fixtures/group-recognition-mock.js";
 
@@ -93,6 +95,9 @@ const EXTRA_VIEWPORTS: Record<string, readonly { width: number; height: number }
  * scrolls its grid to "now", so a morning instant leaves every block off-screen.
  */
 const FIXED_NOW = new Date("2026-06-15T17:30:00Z");
+
+/** Captured with its deposit form showing, not the expired-hold screen (#15365). */
+const CHECKOUT = "book/:venueSlug/checkout";
 
 /** Same-origin API traffic: what the preview server would otherwise 404/502. */
 const isAppApi = (url: URL) =>
@@ -522,6 +527,84 @@ function specialDatesConfigFixture() {
   };
 }
 
+/**
+ * Stands in for js.stripe.com: the page calls this instead of Stripe, and gets a card field as
+ * tall as the real one's three rows. Only what `<Elements>` and `<PaymentElement>` touch.
+ */
+const STRIPE_STUB = `window.Stripe = () => {
+  const element = {
+    mount(target) {
+      const field = document.createElement("div");
+      field.dataset.testid = "stripe-stub-field";
+      field.style.blockSize = "230px";
+      (typeof target === "string" ? document.querySelector(target) : target).append(field);
+    },
+    on() { return element; },
+    off() { return element; },
+    update() {},
+    destroy() {},
+    unmount() {},
+  };
+  const elements = { create: () => element, getElement: () => element, update() {} };
+  const refuse = () => Promise.reject(new Error("no payments in the layout audit"));
+  return {
+    elements: () => elements,
+    createToken: refuse,
+    createPaymentMethod: refuse,
+    confirmCardPayment: refuse,
+    confirmPayment: refuse,
+    _registerWrapper() {},
+    registerAppInfo() {},
+  };
+};`;
+
+/** A live hold at a venue that takes a deposit, so checkout shows its payment step (#15365). */
+async function mockDepositCheckout(page: Page): Promise<void> {
+  await page.route(/\/public\/v1\/venues\/[^/?]+$/, (r) =>
+    r.fulfill({ status: 200, json: { data: buildDepositEnabledPublicVenueConfigFixture() } })
+  );
+  await page.route(/\/public\/v1\/venues\/[^/]+\/holds\/[^/?]+$/, (r) =>
+    r.fulfill({
+      status: 200,
+      json: {
+        data: {
+          id: "hold_e2e_1",
+          venueId: "ven_e2e_001",
+          tableId: "tbl_e2e_001",
+          date: DAY,
+          startTime: at("18:30"),
+          endTime: at("20:00"),
+          partySize: 4,
+          sessionId: "sess_e2e_1",
+          expiresAt: at("17:40"),
+          createdAt: at("17:29"),
+          // On record already, so checkout goes straight to payment.
+          guestContactMissing: { email: false, phone: false },
+        },
+      },
+    })
+  );
+  await page.route(/\/public\/v1\/venues\/[^/]+\/deposits\/payment-intent$/, (r) =>
+    r.fulfill({
+      status: 201,
+      json: {
+        data: {
+          clientSecret: "pi_audit_secret_audit",
+          intentType: "payment",
+          depositId: "dep_audit",
+          amountCents: 5000,
+          currency: "usd",
+        },
+      },
+    })
+  );
+  await page.route(/^https:\/\/[^/]*stripe\.(com|network)\//, (r) =>
+    new URL(r.request().url()).hostname === "js.stripe.com"
+      ? r.fulfill({ status: 200, contentType: "text/javascript", body: STRIPE_STUB })
+      : r.abort()
+  );
+}
+
 /** A route whose populated state needs a query string the ledger path lacks. */
 const QUERY: Record<string, string> = { "reservations/manage": "?token=vr-manage-token" };
 
@@ -661,6 +744,7 @@ for (const { route } of pages) {
       });
       // The walkthrough (#10474) replays one request through the gates; answer from the address.
       await mockWalk(page, DAY);
+      if (route === CHECKOUT) await mockDepositCheckout(page);
       if (route === "availability/seasonal/:scheduleId") {
         // The edit form only renders for a schedule the venue's config holds (#10235); the
         // shared one-schedule config would baseline "These seasonal hours are no longer there".
@@ -701,6 +785,11 @@ for (const { route } of pages) {
       await page.waitForLoadState("networkidle");
       // Before the unmocked check: a font file with no frozen copy must be on the list by then.
       await page.evaluate(() => document.fonts.ready);
+      if (route === CHECKOUT) {
+        await expect(
+          page.getByTestId("card-details-element").getByTestId("stripe-stub-field")
+        ).toBeVisible();
+      }
       const landing = LANDS_ON[route] ?? path ?? "";
       const requested = new URL(landing, test.info().project.use.baseURL).pathname;
       const trim = (p: string) => p.replace(/\/$/, "");

@@ -502,6 +502,40 @@ describe("ManageReservationPage", () => {
       }
     );
 
+    // The late fee on this $50 deposit is $25, and the server counts what it gave back before.
+    it.each([
+      ["above what is left", 4000, "Late cancellation fee: $10.00 — refund $0.00"],
+      ["below what is left", 1000, "Late cancellation fee: $25.00 — refund $15.00"],
+    ])(
+      "quotes only money still held after a partial refund, fee %s (#15371)",
+      async (_name, postCaptureRefundCents, label) => {
+        mockUseVenuePolicy.mockReturnValue({ policy, currencyCode: "USD", isLoading: false });
+        mockSearchParams.set("token", "valid-token-partial-refund");
+        const { data } = makeManagedPayload({
+          reservation: { startTime: reservationStart.toISOString() },
+        });
+        const deposit = {
+          amountCents: 5000,
+          currency: "usd",
+          status: "applied",
+          postCaptureRefundCents,
+        };
+        mockFetch.mockResolvedValue(makeOkResponse({ data: { ...data, deposit } }));
+        renderPage();
+        fireEvent.click(await screen.findByRole("button", { name: /cancel reservation/i }));
+        const dialog = await screen.findByRole("dialog");
+        expect(within(dialog).getByTestId("cancellation-fee-banner")).toHaveTextContent(label);
+
+        fireEvent.click(within(dialog).getByRole("button", { name: /^cancel reservation$/i }));
+        const cancelCall = await waitFor(() => {
+          const call = mockFetch.mock.calls.find(([, init]) => init?.method === "DELETE");
+          expect(call).toBeDefined();
+          return call!;
+        });
+        expect(JSON.parse(cancelCall[1].body).cancellationNote).toContain(label);
+      }
+    );
+
     it("still quotes an already-paid deposit when the venue later disabled deposits (policy null, cancellationTerms present)", async () => {
       mockUseVenuePolicy.mockReturnValue({
         policy: null,
