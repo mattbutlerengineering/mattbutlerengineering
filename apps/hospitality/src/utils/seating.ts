@@ -1,4 +1,10 @@
-import { TABLE_VALID_TRANSITIONS, partyFitsTable, type Reservation, type Table } from "@mbe/types";
+import {
+  TABLE_VALID_TRANSITIONS,
+  partyFitsTable,
+  type Reservation,
+  type Table,
+  type TableCombination,
+} from "@mbe/types";
 
 /**
  * The client's one reading of "can this party sit at this table?". The table rule comes from
@@ -27,9 +33,9 @@ function clearedByMistake(
   );
 }
 
-/** A party that sat down and left came, so it is no no-show. */
-export function canMarkNoShow(reservation: Pick<Reservation, "status" | "leftTableIds">): boolean {
-  return reservation.status === "CONFIRMED" && !reservation.leftTableIds?.length;
+/** A party on record as seated may still be one, so the server asks staff to confirm (#15086). */
+export function canMarkNoShow(reservation: Pick<Reservation, "status">): boolean {
+  return reservation.status === "CONFIRMED";
 }
 
 /**
@@ -57,4 +63,47 @@ export function tablesThatFit<
       (table) => table.isActive && tableAcceptsParty(table) && partyFitsTable(table, partySize)
     )
     .sort((a, b) => a.capacity - b.capacity);
+}
+
+/** Somewhere to seat a party: one table, or tables that join. */
+export interface SeatingPlace {
+  id: string;
+  name: string;
+  /** A single table's number, shown in place of its name where the floor plan does. */
+  tableNumber?: Table["tableNumber"];
+  seats: number;
+  /** Every table the party takes; the first stands for a join in the booking. */
+  tableIds: readonly [string, ...string[]];
+  combinationId?: string;
+}
+
+export function placeOfTable({ id, name, tableNumber, capacity }: Table): SeatingPlace {
+  return { id, name, tableNumber, seats: capacity, tableIds: [id] };
+}
+
+export function isPausedPlace(place: SeatingPlace, pausedTableIds: ReadonlySet<string>): boolean {
+  return place.tableIds.some((id) => pausedTableIds.has(id));
+}
+
+/** {@link tablesThatFit}, then the joins the party fits whose tables can all be sat at now. */
+export function placesThatFit(
+  tables: readonly Table[],
+  combinations: readonly Pick<
+    TableCombination,
+    "id" | "name" | "tableIds" | "minSeats" | "maxSeats" | "isActive"
+  >[],
+  partySize: number
+): SeatingPlace[] {
+  const free = new Set(
+    tables.filter((table) => table.isActive && tableAcceptsParty(table)).map(({ id }) => id)
+  );
+  const joins = combinations
+    .filter((c) => c.isActive && c.minSeats <= partySize && partySize <= c.maxSeats)
+    .sort((a, b) => a.maxSeats - b.maxSeats)
+    .flatMap(({ id, name, maxSeats, tableIds: [first, ...rest] }): SeatingPlace[] =>
+      first !== undefined && [first, ...rest].every((tableId) => free.has(tableId))
+        ? [{ id, name, seats: maxSeats, tableIds: [first, ...rest], combinationId: id }]
+        : []
+    );
+  return [...tablesThatFit(tables, partySize).map(placeOfTable), ...joins];
 }

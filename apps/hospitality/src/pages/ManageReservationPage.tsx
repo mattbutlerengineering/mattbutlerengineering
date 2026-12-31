@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { unsentRefundFee } from "@mbe/cancellation-policy";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { z } from "zod";
 import { useTranslation } from "react-i18next";
@@ -27,7 +28,12 @@ import { PartyInviteCard } from "../components/manage-reservation/PartyInviteCar
 import { TimeUpgradeCard } from "../components/manage-reservation/TimeUpgradeCard.js";
 import { VenueCancelledCard } from "../components/manage-reservation/VenueCancelledCard.js";
 import { CancelReservationDialog } from "../components/timeline/CancelReservationDialog.js";
-import { evaluateCancellationQuote, withQuotedFeeNote } from "../hooks/useCancellationQuote.js";
+import {
+  evaluateCancellationQuote,
+  withQuotedFeeNote,
+  unsentRefundQuote,
+  keptDepositQuote,
+} from "../hooks/useCancellationQuote.js";
 import { useVenuePolicy } from "../hooks/useVenuePolicy.js";
 import { buildReservationIcs, downloadIcsFile } from "../utils/ics.js";
 import { manageReservationUrl } from "../lib/host-brand.js";
@@ -186,24 +192,46 @@ function ManageReservationPageContent() {
   });
   const terms = cancellationPolicy ?? cancellationTerms;
   // A fee is only ever kept from a deposit, so a guest who paid none is quoted none (#14305).
+  // The server moves money only for a held or applied one, so no other status quotes it (#15356).
+  // An applied deposit refunded in full has nothing left to keep either (#15360).
+  const liveDeposit =
+    data?.deposit &&
+    (data.deposit.status === "held" ||
+      (data.deposit.status === "applied" &&
+        (data.deposit.postCaptureRefundCents ?? 0) < data.deposit.amountCents))
+      ? data.deposit
+      : null;
+  // Once the party has sat, a deposit put towards the meal stays there, so nothing is quoted either.
+  const isKeptForMeal = data?.partyCame === true && data.deposit?.status === "applied";
   const effectiveCancellationPolicy =
-    data?.deposit?.amountCents != null && terms
+    liveDeposit?.amountCents != null && terms && !isKeptForMeal
       ? {
-          depositAmountCents: data.deposit.amountCents,
+          depositAmountCents: liveDeposit.amountCents,
           freeCancellationHours: terms.freeCancellationHours,
           lateCancellationFeePercent: terms.lateCancellationFeePercent,
           noShowFeePercent: terms.noShowFeePercent,
         }
       : null;
-  const cancellationQuote = data?.reservation
+  const retriedQuote = unsentRefundQuote(
+    data?.deposit,
+    (data?.deposit?.currency ?? currencyCode)?.toLowerCase()
+  );
+  const policyQuote = data?.reservation
     ? evaluateCancellationQuote(
         effectiveCancellationPolicy,
         new Date(data.reservation.startTime),
         (data.deposit?.currency ?? currencyCode)?.toLowerCase() ?? "usd",
         undefined,
-        "guest"
+        // The server charges no fee to a party that sat down, as for a staff cancel (#15086).
+        data.partyCame ? "staff" : "guest",
+        liveDeposit?.postCaptureRefundCents ?? 0
       )
     : null;
+  const keptQuote = keptDepositQuote(
+    data?.deposit,
+    (data?.deposit?.currency ?? currencyCode)?.toLowerCase()
+  );
+  const cancellationQuote = retriedQuote ?? keptQuote ?? policyQuote;
 
   // Ticks so the night-of layout switches at venue midnight and the signal window opens and closes.
   const now = useNow(NIGHT_OF_TICK_MS);
@@ -359,9 +387,13 @@ function ManageReservationPageContent() {
           charged: format.formatMoney(deposit.upgradeFeeChargedCents),
         })
       : deposit.status === "partial_refunded" && deposit.refundAmountCents != null
-        ? t("manageReservation.deposit.status.partial_refundedWithAmount", {
-            refunded: format.formatMoney(deposit.refundAmountCents),
-          })
+        ? // Until the booking is cancelled the refund is still being retried, not returned (#15399).
+          t(
+            CANCELLABLE_STATUSES.has(reservation.status) && unsentRefundFee(deposit)
+              ? "manageReservation.deposit.status.partial_refundedUnsent"
+              : "manageReservation.deposit.status.partial_refundedWithAmount",
+            { refunded: format.formatMoney(deposit.refundAmountCents) }
+          )
         : t(`manageReservation.deposit.status.${deposit.status}`)
     : null;
   const isOpen = CANCELLABLE_STATUSES.has(reservation.status);
@@ -411,17 +443,16 @@ function ManageReservationPageContent() {
           })}
         </Text>
       )}
+      {/* When the venue cancelled, its own card above has the guest's next step. */}
+      {(isOver || (reservation.status === "CANCELLED" && !data.venueCancellation)) && venue && (
+        <a className={styles.callLink} href={`${import.meta.env.BASE_URL}book/${venue.slug}`}>
+          {t("manageReservation.bookAgain")}
+        </a>
+      )}
       {isOver && (
-        <>
-          {venue && (
-            <a className={styles.callLink} href={`${import.meta.env.BASE_URL}book/${venue.slug}`}>
-              {t("manageReservation.bookAgain")}
-            </a>
-          )}
-          <Text variant="caption" color="secondary" align="center" className={styles.fullRow}>
-            {t("manageReservation.over")}
-          </Text>
-        </>
+        <Text variant="caption" color="secondary" align="center" className={styles.fullRow}>
+          {t("manageReservation.over")}
+        </Text>
       )}
       {canCancel ? (
         <Button
@@ -451,7 +482,7 @@ function ManageReservationPageContent() {
   return (
     <VenueThemeScope theme={venueTheme}>
       <main>
-        <Stack align="center" style={{ minHeight: "100vh", padding: "2rem" }}>
+        <Stack align="center" className={styles.page}>
           <Stack gap="lg" style={{ maxWidth: 600, width: "100%" }}>
             <WidgetLocalePicker />
             <PageHeader title={venue ? venue.name : t("manageReservation.fallbackTitle")} />
@@ -603,7 +634,7 @@ function ManageReservationPageContent() {
 
             {venue && !isNightOf && reservation.status !== "CANCELLED" && (
               <Card>
-                <Stack gap="md" style={{ padding: "1.5rem" }}>
+                <Stack gap="md" className={styles.cardInset}>
                   <Text as="h2" variant="label">
                     {t("bookingWidget.calendar.title")}
                   </Text>
@@ -686,7 +717,7 @@ function ManageReservationPageContent() {
                 returnFocusTo(cancelTriggerRef.current);
               }}
               quote={cancellationQuote}
-              isFeeUnknown={isPolicyUnknown && (deposit?.amountCents ?? 0) > 0}
+              isFeeUnknown={isPolicyUnknown && (liveDeposit?.amountCents ?? 0) > 0}
             />
           )}
         </Stack>

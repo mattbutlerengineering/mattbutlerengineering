@@ -4,10 +4,6 @@
   gap: var(--rialto-space-xs);
 }
 
-.title {
-  font-size: var(--rialto-text-base);
-}
-
 .rows,
 .bookings {
   list-style: none;

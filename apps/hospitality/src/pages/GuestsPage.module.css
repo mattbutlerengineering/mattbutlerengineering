@@ -1,12 +1,14 @@
-.container {
-  /* Padding provided by DashboardLayout .content — no extra wrapper padding needed */
+/* Follows the tab panel, whose bottom padding already sets the gap. */
+.regularsClub {
+  margin-block-start: calc(-1 * var(--rialto-space-lg));
+  padding-block-end: var(--rialto-space-lg);
 }
 
 .toolbar {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  margin-block-end: var(--rialto-space-lg);
+  margin-block-end: var(--rialto-space-sm);
   gap: var(--rialto-space-md);
   /* The search controls (flex-shrink: 0) and the result-count caption do not always fit one row:
      at 769 to 815px (fr-CA) and 769 to 829px (es-MX) the caption was squeezed to one word and
@@ -50,10 +52,6 @@
   );
   gap: var(--rialto-space-md);
   margin-block-end: var(--rialto-space-lg);
-}
-
-.segmentCard {
-  border-inline-start: 3px solid var(--rialto-border);
 }
 
 /* Result count */

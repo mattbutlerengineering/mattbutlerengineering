@@ -1,4 +1,4 @@
-import { useState, useCallback } from "react";
+import { useState, useCallback, useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import type {
@@ -55,7 +55,7 @@ export function TimeWaitlistStatusView({
   const [leaveError, setLeaveError] = useState<string | null>(null);
   const [localStatus, setLocalStatus] = useState<TimeWaitlistStatus | null>(null);
 
-  const { data } = useQuery<TimeWaitlistStatusView>({
+  const { data, refetch } = useQuery<TimeWaitlistStatusView>({
     queryKey: ["time-waitlist-status", venueSlug, joined.statusToken],
     queryFn: () => api.publicVenue.timeWaitlistStatus(venueSlug, joined.statusToken),
     initialData: {
@@ -75,7 +75,22 @@ export function TimeWaitlistStatusView({
     retry: false,
   });
 
+  // A refused claim has already moved the entry on, to expired or back in line.
+  useEffect(() => {
+    if (claimError) void refetch();
+  }, [claimError, refetch]);
+
+  // The offer a refusal was about, so a later offer doesn't inherit its message (#15212).
+  const [seenError, setSeenError] = useState<string | null>(null);
+  const [refusedToken, setRefusedToken] = useState<string | null>(null);
+  if (claimError !== seenError) {
+    setSeenError(claimError);
+    setRefusedToken(claimError ? data.claimToken : null);
+  }
+
   const status: TimeWaitlistStatus = localStatus ?? data.status;
+  const refusalIsStale =
+    status === "OFFERED" && data.claimToken !== null && data.claimToken !== refusedToken;
 
   const handleLeave = useCallback(async () => {
     setLeaving(true);
@@ -116,7 +131,15 @@ export function TimeWaitlistStatusView({
         </Text>
       )}
 
-      {claimError && (
+      {status === "OFFERED" && data.offerExpiresAt && (
+        <Text className={styles.smsNote}>
+          {t("bookingWidget.timeWaitlist.claimBy", {
+            time: format.formatTime(data.offerExpiresAt),
+          })}
+        </Text>
+      )}
+
+      {claimError && !refusalIsStale && (
         <Alert variant="error" title={t("bookingWidget.timeWaitlist.claimFailedTitle")}>
           {claimError}
         </Alert>

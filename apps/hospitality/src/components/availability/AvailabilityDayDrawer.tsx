@@ -135,7 +135,7 @@ export function DayBody({
       </Stack>
       {showStack && (
         <section aria-labelledby="why-this-day">
-          <Heading level={3} size={4} id="why-this-day">
+          <Heading level={3} size={6} id="why-this-day">
             {t("availability.drawer.whyTitle")}
           </Heading>
           <ol className={styles.layers}>

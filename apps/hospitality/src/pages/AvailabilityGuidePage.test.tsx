@@ -125,12 +125,4 @@ describe("AvailabilityGuidePage", () => {
     const { container } = renderPage();
     expect(container.textContent).not.toContain("availabilityHub.guide");
   });
-
-  it("links back to the Availability hub", () => {
-    renderPage();
-    expect(screen.getByRole("link", { name: /back to availability/i })).toHaveAttribute(
-      "href",
-      "/availability"
-    );
-  });
 });

@@ -55,7 +55,7 @@ export function OpenHandoffsBanner() {
 
   return (
     <section className={styles.container} aria-labelledby="open-handoffs-heading">
-      <Heading id="open-handoffs-heading" level={3}>
+      <Heading id="open-handoffs-heading" level={2} size={5}>
         {t("chat.handoff.queueTitle", { count: handoffs.length })}
       </Heading>
       {mutationError && (

@@ -215,6 +215,20 @@ describe("MenuEditor", () => {
     );
   });
 
+  it("does not move a section after its drag was cancelled", async () => {
+    renderEditor();
+
+    fireEvent.dragStart(await screen.findByRole("img", { name: "Drag Mains to reorder" }));
+    // Escape, or a release outside every section: the drag ends without a drop.
+    fireEvent.dragEnd(screen.getByRole("img", { name: "Drag Mains to reorder" }));
+
+    fireEvent.dragStart(screen.getByRole("img", { name: "Drag Bread to reorder" }));
+    fireEvent.drop(screen.getByText("Soup").closest("li") as HTMLElement);
+
+    await waitFor(() => expect(api.reorderItems).toHaveBeenCalled());
+    expect(api.reorderSections).not.toHaveBeenCalled();
+  });
+
   it("reorders sections with the move buttons", async () => {
     renderEditor();
 
@@ -401,7 +415,9 @@ describe("MenuEditor", () => {
     const details = within(await screen.findByRole("form", { name: "Menu details" }));
     await user.type(details.getByLabelText("Name"), " and drinks");
     await user.click(screen.getByRole("button", { name: "Save changes" }));
-    await screen.findByRole("alert");
+    // Beside Save: the top of the editor is off screen from here.
+    expect(await details.findByRole("alert")).toBeInTheDocument();
+    expect(screen.getAllByRole("alert")).toHaveLength(1);
     await user.click(screen.getByRole("button", { name: "Save changes" }));
     expect(api.update).toHaveBeenCalledTimes(2);
     expect(api.update).toHaveBeenLastCalledWith("v1", "m1", { name: "Dinner and drinks" });
@@ -692,8 +708,8 @@ describe("MenuEditor", () => {
     const rename = () =>
       fireEvent.change(screen.getByDisplayValue("Starters"), { target: { value: "Small plates" } });
     rename();
-    const saveButtons = screen.getAllByRole("button", { name: "Save changes" });
-    const saveBtn = saveButtons[saveButtons.length - 1]!;
+    // The section's own Save comes before the menu details' one.
+    const saveBtn = screen.getAllByRole("button", { name: "Save changes" })[0]!;
     act(() => {
       saveBtn.click();
       saveBtn.click();
@@ -713,7 +729,7 @@ describe("MenuEditor", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Rename Starters" }));
     rename();
-    fireEvent.click(screen.getAllByRole("button", { name: "Save changes" }).at(-1)!);
+    fireEvent.click(screen.getAllByRole("button", { name: "Save changes" })[0]!);
     await waitFor(() => expect(api.updateSection).toHaveBeenCalledTimes(2));
   });
 

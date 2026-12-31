@@ -22,6 +22,8 @@ async function streamEvents(sessionId: string): Promise<void> {
   const reader = response.body.getReader();
 
   let buffer = "";
+  // Outside the read loop: an `event:`/`data:` pair can span two network chunks.
+  let currentEvent = "";
 
   try {
     while (true) {
@@ -33,8 +35,6 @@ async function streamEvents(sessionId: string): Promise<void> {
       // Parse SSE lines
       const lines = buffer.split("\n");
       buffer = lines.pop() ?? "";
-
-      let currentEvent = "";
 
       for (const line of lines) {
         if (line.startsWith("event: ")) {
@@ -52,6 +52,16 @@ async function streamEvents(sessionId: string): Promise<void> {
             const data = JSON.parse(rawData) as { message: string };
             console.error(`\nStream error: ${data.message}`);
             return;
+          }
+
+          // A control frame, not a session event: it has no `data` or `createdAt`.
+          if (currentEvent === "events:truncated") {
+            const data = JSON.parse(rawData) as { deliveredCount: number };
+            console.error(
+              `\nHistory truncated after ${data.deliveredCount} events; later saved events may not be shown.\n`
+            );
+            currentEvent = "";
+            continue;
           }
 
           const event = JSON.parse(rawData) as AgentSessionEvent;

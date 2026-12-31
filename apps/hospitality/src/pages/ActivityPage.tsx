@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate, useSearchParams } from "react-router";
 import type { ActivityCategory, ActivityItem, ActivityQueryActorType } from "@mbe/types";
@@ -14,6 +14,7 @@ import {
   StatusLED,
   Text,
 } from "@mattbutlerengineering/rialto";
+import { PageBody } from "../components/PageBody.js";
 import { PageHeader } from "../components/PageHeader.js";
 import { ErrorRetryBanner } from "../components/ErrorRetryBanner.js";
 import { useVenue } from "../contexts/VenueContext.js";
@@ -117,7 +118,6 @@ export function ActivityPage() {
   const now = useNow();
 
   const preset = parsePreset(searchParams.get("preset"));
-  const venueFilter = searchParams.get("venue") ?? "";
   const categoryFilter = parseCategory(searchParams.get("category"));
   const actorFilter = parseActor(searchParams.get("actor"));
   const customFrom = searchParams.get("from") ?? "";
@@ -191,6 +191,15 @@ export function ActivityPage() {
   }, [preset, tonightFrom, todayKey, customFrom, customTo]);
 
   const venueGroupId = selectedVenue?.venueGroupId ?? undefined;
+  // From the app's own list: the server names only the venue it was asked for.
+  const availableVenues = useMemo(() => {
+    if (venueGroupId) return venues.filter((v) => v.venueGroupId === venueGroupId);
+    return selectedVenue ? [selectedVenue] : [];
+  }, [venueGroupId, venues, selectedVenue]);
+  const isMultiVenue = availableVenues.length > 1;
+  // A filter left from another group's venue names nothing here.
+  const venueParam = searchParams.get("venue");
+  const venueFilter = availableVenues.some((v) => v.id === venueParam) ? venueParam : null;
 
   const shown = activitySearchCodes(urlQuery, t);
   const queryParams = useMemo(
@@ -221,22 +230,22 @@ export function ActivityPage() {
   );
 
   const activity = useActivity(queryParams);
+
+  // A phone keeps the filters behind one button; wider screens always show them.
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const filtersId = useId();
+  const filtersSet = [
+    preset !== "tonight",
+    categoryFilter !== "all",
+    actorFilter !== "all",
+    isMultiVenue && venueFilter !== null,
+    urlQuery !== "",
+  ].filter(Boolean).length;
   const loadFailure = activity.error ? describeApiError(activity.error) : null;
 
   const firstPage = activity.pages[0];
   const items = useMemo(() => activity.pages.flatMap((page) => page.items), [activity.pages]);
 
-  const availableVenues = useMemo(() => {
-    if (firstPage && firstPage.venues.length > 0) return firstPage.venues;
-    if (venueGroupId) {
-      return venues
-        .filter((v) => v.venueGroupId === venueGroupId)
-        .map((v) => ({ id: v.id, name: v.name }));
-    }
-    return selectedVenue ? [{ id: selectedVenue.id, name: selectedVenue.name }] : [];
-  }, [firstPage, venueGroupId, venues, selectedVenue]);
-
-  const isMultiVenue = availableVenues.length > 1;
   const scopeTitle = firstPage?.venueGroup?.name ?? selectedVenue?.name ?? t("activity.title");
 
   const groupedByDay = useMemo(() => {
@@ -326,15 +335,30 @@ export function ActivityPage() {
     ) : undefined;
 
   return (
-    <div>
+    <>
       <PageHeader
         title={t("activity.title")}
         description={t("activity.description", { scope: scopeTitle })}
         aside={headerAside}
       />
 
-      <div data-testid="primary-content">
-        <div className={styles.controls}>
+      <PageBody data-testid="primary-content">
+        <div className={styles.filterToggle}>
+          <Button
+            variant="secondary"
+            aria-expanded={filtersOpen}
+            aria-controls={filtersId}
+            onClick={() => setFiltersOpen(!filtersOpen)}
+          >
+            {filtersSet > 0
+              ? t("activity.filters.toggleSet", { set: filtersSet })
+              : t("activity.filters.toggle")}
+          </Button>
+        </div>
+        <div
+          id={filtersId}
+          className={filtersOpen ? styles.controls : `${styles.controls} ${styles.controlsClosed}`}
+        >
           <div className={styles.presetRow} role="group" aria-label={t("activity.presets.label")}>
             {PRESET_IDS.map((id) => (
               <Button
@@ -476,14 +500,10 @@ export function ActivityPage() {
         )}
 
         {groupedByDay.map((group) => (
-          <section
-            key={group.dayKey}
-            className={styles.dayGroup}
-            aria-labelledby={`activity-day-${group.dayKey}`}
-          >
+          <section key={group.dayKey} aria-labelledby={`activity-day-${group.dayKey}`}>
             <Heading
               level={2}
-              size={4}
+              size={5}
               id={`activity-day-${group.dayKey}`}
               className={styles.dayHeading}
             >
@@ -506,32 +526,34 @@ export function ActivityPage() {
                       onClick={() => handleEntryClick(item)}
                       data-testid={`activity-entry-${item.id}`}
                     >
-                      <div className={styles.entryTop}>
-                        <div className={styles.entryBadges}>
-                          <Badge variant={categoryBadgeVariant(item.category)}>
-                            {t(`activity.categories.${item.category}`)}
-                          </Badge>
-                          {isMultiVenue && <Badge variant="neutral">{item.venueName}</Badge>}
-                          {item.actedVia === "agent" && (
-                            <Badge variant="accent">{t("activity.viaAgent")}</Badge>
-                          )}
+                      <div className={styles.entryContent}>
+                        <div className={styles.entryTop}>
+                          <div className={styles.entryBadges}>
+                            <Badge variant={categoryBadgeVariant(item.category)}>
+                              {t(`activity.categories.${item.category}`)}
+                            </Badge>
+                            {isMultiVenue && <Badge variant="neutral">{item.venueName}</Badge>}
+                            {item.actedVia === "agent" && (
+                              <Badge variant="accent">{t("activity.viaAgent")}</Badge>
+                            )}
+                          </div>
+                          <div className={styles.entryTime}>
+                            <Text variant="caption" color="secondary">
+                              {relTime}
+                            </Text>
+                            <Text variant="caption" color="tertiary">
+                              {exactTime}
+                            </Text>
+                          </div>
                         </div>
-                        <div className={styles.entryTime}>
-                          <Text variant="caption" color="secondary">
-                            {relTime}
-                          </Text>
-                          <Text variant="caption" color="tertiary">
-                            {exactTime}
-                          </Text>
-                        </div>
-                      </div>
-                      <Text variant="body" color="primary" className={styles.entrySummary}>
-                        {activitySummary(item, t)}
-                      </Text>
-                      <div className={styles.entryMeta}>
-                        <Text variant="caption" color="secondary">
-                          {t("activity.byActor", { actor: actorLabel(item) })}
+                        <Text variant="body" color="primary" className={styles.entrySummary}>
+                          {activitySummary(item, t)}
                         </Text>
+                        <div className={styles.entryMeta}>
+                          <Text variant="caption" color="secondary">
+                            {t("activity.byActor", { actor: actorLabel(item) })}
+                          </Text>
+                        </div>
                       </div>
                     </Button>
                   </li>
@@ -552,7 +574,7 @@ export function ActivityPage() {
             </Button>
           </div>
         )}
-      </div>
-    </div>
+      </PageBody>
+    </>
   );
 }

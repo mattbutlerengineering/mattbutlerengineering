@@ -11,13 +11,13 @@
 
 .centered {
   width: 100%;
-  max-inline-size: 28rem;
+  max-inline-size: 40rem;
   min-block-size: 60vh;
 }
 
 .column {
   width: 100%;
-  max-inline-size: 28rem;
+  max-inline-size: 40rem;
   min-inline-size: 0;
 }
 
@@ -29,6 +29,13 @@
 .cardInset {
   padding: var(--rialto-space-lg);
   min-inline-size: 0;
+}
+
+/* A phone has no width to spare for a second inset inside the card's own padding. */
+@media (max-width: 639px) {
+  .cardInset {
+    padding: 0;
+  }
 }
 
 .form {
@@ -118,6 +125,12 @@
 .submitButton {
   min-block-size: var(--rialto-button-md-height);
   width: 100%;
+}
+
+@media (pointer: coarse) {
+  .submitButton {
+    min-block-size: 44px;
+  }
 }
 
 .bookAgainLink,

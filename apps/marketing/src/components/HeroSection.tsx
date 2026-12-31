@@ -13,7 +13,7 @@ export function HeroSection() {
         subtitle="A production monorepo run by one engineer and a fleet of coding agents — design system, booking platform, CI, infrastructure. The dashboards are live. Look around."
         minHeight="90vh"
         actions={
-          <Stack direction="row" gap="md" wrap>
+          <Stack direction="row" gap="md" justify="center" wrap>
             <a
               href={REPO_URL}
               target="_blank"

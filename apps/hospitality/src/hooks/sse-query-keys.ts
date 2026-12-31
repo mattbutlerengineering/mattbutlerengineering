@@ -7,7 +7,6 @@ import {
   FLOOR_PLAN_SECTIONS_QUERY_KEY,
   FLOOR_PLANS_QUERY_KEY,
 } from "./useFloorPlans.js";
-import { LAPSING_GUESTS_QUERY_KEY } from "./useGuests.js";
 import { DEPOSITS_QUERY_KEY } from "./useDeposits.js";
 import { ACTIVITY_QUERY_KEY } from "./useActivity.js";
 
@@ -24,7 +23,6 @@ export const SSE_INVALIDATION_QUERY_KEYS = [
   FLOOR_PLANS_QUERY_KEY,
   FLOOR_PLAN_QUERY_KEY,
   FLOOR_PLAN_SECTIONS_QUERY_KEY,
-  LAPSING_GUESTS_QUERY_KEY,
   ACTIVITY_QUERY_KEY,
   WAITLIST_QUERY_KEY,
   DEPOSITS_QUERY_KEY,

@@ -47,6 +47,7 @@ export type TableCombinationWriteError =
   | "invalid_seats"
   | "tables_not_found"
   | "tables_unavailable"
+  | "new_tables_unavailable"
   | "duplicate_name"
   | "not_found"
   | "has_upcoming_bookings";
@@ -129,7 +130,15 @@ export const tableCombinationService = {
         const count = await tx.table.count({
           where: { id: { in: tableIds }, venueId },
         });
-        if (count !== tableIds.length) return null;
+        if (count !== tableIds.length) return "tables_not_found" as const;
+
+        // Availability drops any set with a switched-off table, so it cannot be saved as active.
+        if (data.isActive !== false) {
+          const switchedOn = await tx.table.count({
+            where: { id: { in: tableIds }, venueId, isActive: true },
+          });
+          if (switchedOn !== tableIds.length) return "new_tables_unavailable" as const;
+        }
 
         return tx.tableCombination.create({
           data: {
@@ -146,7 +155,7 @@ export const tableCombinationService = {
         });
       });
 
-      if (!row) return { ok: false, error: "tables_not_found" };
+      if (typeof row === "string") return { ok: false, error: row };
       return { ok: true, combination: serialize(row) };
     } catch (error) {
       if (isUniqueViolation(error)) return { ok: false, error: "duplicate_name" };

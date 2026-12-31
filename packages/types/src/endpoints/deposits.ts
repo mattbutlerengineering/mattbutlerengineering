@@ -20,6 +20,8 @@ export const DEPOSITS_PREFIX = "/api/v1/deposits";
 const DEPOSIT_PATH = `${DEPOSITS_PREFIX}/:id` as const;
 
 const depositParams = z.object({ id: z.string() });
+/** Set once staff confirm keeping the money of a party on record as seated (#15086). */
+const keepQuery = z.object({ despiteSeating: z.enum(["true"]).optional() });
 const depositBody = z.object({ data: DepositSchema });
 
 const depositNotFound = problem("Not found");
@@ -78,6 +80,7 @@ export const depositEndpoints = {
     method: "POST",
     path: `${DEPOSIT_PATH}/capture`,
     params: depositParams,
+    query: keepQuery,
     responses: transitionResponses("Deposit applied"),
   }),
   refund: defineEndpoint({
@@ -90,6 +93,7 @@ export const depositEndpoints = {
     method: "POST",
     path: `${DEPOSIT_PATH}/forfeit`,
     params: depositParams,
+    query: keepQuery,
     responses: transitionResponses("Deposit forfeited"),
   }),
   retryRefund: defineEndpoint({

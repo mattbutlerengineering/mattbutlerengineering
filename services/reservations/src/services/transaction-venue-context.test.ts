@@ -30,7 +30,8 @@ type UnscopedReason =
   | "scheduled job queue cross-venue claim"
   | "scheduled job cancel by key"
   | "venue-group sibling recognition lookup"
-  | "venue-group overflow sibling lookup";
+  | "venue-group overflow sibling lookup"
+  | "integration test seeding, which sets app.venue_id itself";
 
 // Every site below assumes `app_reservations` via `assumeAppRole` and reads
 // through a SECURITY DEFINER function (ADR-026 §3.1), except the wrapper,
@@ -48,6 +49,8 @@ const UNSCOPED_TRANSACTIONS: Readonly<Record<string, UnscopedReason>> = {
   "services/group-guest-consent.ts:lookupSiblingGroupRecognition":
     "venue-group sibling recognition lookup",
   "services/group-overflow.ts:listOverflowSiblings": "venue-group overflow sibling lookup",
+  "test/booking-race-helpers.ts:inVenue":
+    "integration test seeding, which sets app.venue_id itself",
 };
 
 /** Functions that set venue context on the transaction handed to them. */

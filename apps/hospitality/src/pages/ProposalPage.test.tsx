@@ -94,19 +94,67 @@ describe("ProposalPage", () => {
     mockFetch.mockResolvedValueOnce(json(200, { data: proposal }));
     renderPage();
 
-    await waitFor(() => expect(screen.getByText("The Oak Table")).toBeDefined());
+    await screen.findByRole("heading", { level: 1, name: /The Oak Table/ });
     const calledUrl = mockFetch.mock.calls[0]![0] as string;
     expect(new URL(calledUrl, "http://localhost").pathname).toBe(
       `/public/v1/proposals/${"A".repeat(43)}`
     );
     expect(screen.getByText(/Friday, January 15, 2027/)).toBeDefined();
-    expect(screen.getByText(/16 seats/)).toBeDefined();
-    expect(screen.getByText(/\$90\.00/)).toBeDefined();
-    expect(screen.getByText(/\$1,500\.00/)).toBeDefined();
-    expect(screen.getByText(/\$500\.00/)).toBeDefined();
+    expect(screen.getByTestId("proposal-card")).toHaveTextContent("16 seats");
+    const quote = screen.getByRole("region", { name: "Your quote" });
+    expect(quote).toHaveTextContent("$90.00");
+    expect(quote).toHaveTextContent("$1,500.00");
+    expect(quote).toHaveTextContent("$500.00");
     const canvas = screen.getByTestId("canvas");
     expect(canvas.getAttribute("data-readonly")).toBe("true");
     expect(canvas.textContent).toBe("T1,T2");
+  });
+
+  it("leads with the venue and puts what is due today on the accept button", async () => {
+    mockFetch.mockResolvedValueOnce(json(200, { data: proposal }));
+    renderPage();
+
+    expect(
+      await screen.findByRole("heading", { level: 1, name: "Your event at The Oak Table" })
+    ).toBeInTheDocument();
+    const quote = screen.getByRole("region", { name: "Your quote" });
+    expect(quote).toHaveTextContent("Price per guest$90.00");
+    // seatCount is table capacity, not the billed party size: never multiply it into a total.
+    expect(quote).not.toHaveTextContent("$1,440.00");
+    expect(quote).toHaveTextContent("$1,500.00");
+    expect(quote).toHaveTextContent("Deposit due today");
+    expect(quote).toHaveTextContent("$500.00");
+    expect(screen.getByRole("button", { name: "Accept & pay $500.00" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Request changes or decline" })).toBeInTheDocument();
+    // The tables being held are named, not only drawn.
+    expect(screen.getByTestId("proposal-card")).toHaveTextContent("T1, T2");
+  });
+
+  it("names the first six tables held and counts the rest", async () => {
+    const tables = Array.from({ length: 8 }, (_, i) => ({
+      id: `t${i + 1}`,
+      name: `T${i + 1}`,
+      capacity: 2,
+      floorPlanId: "fp1",
+      shapeMetadata: null,
+    }));
+    mockFetch.mockResolvedValueOnce(json(200, { data: { ...proposal, tables } }));
+    renderPage();
+
+    expect(await screen.findByTestId("proposal-card")).toHaveTextContent(
+      "T1, T2, T3, T4, T5, T6 and 2 more"
+    );
+  });
+
+  it("asks only to accept, with nothing due today, when the venue takes no deposit", async () => {
+    mockFetch.mockResolvedValueOnce(
+      json(200, { data: { ...proposal, depositCents: 0, pricePerHeadCents: null } })
+    );
+    renderPage();
+
+    expect(await screen.findByRole("button", { name: "Accept proposal" })).toBeInTheDocument();
+    const quote = screen.getByRole("region", { name: "Your quote" });
+    expect(quote).not.toHaveTextContent("Deposit due today");
   });
 
   it("shows where the venue is, with directions, before and after the client accepts (#15172)", async () => {
@@ -131,10 +179,25 @@ describe("ProposalPage", () => {
     }
   });
 
+  it("offers a call to the venue before and after the client accepts, if it saved a phone (#15403)", async () => {
+    const venue = { ...proposal.venue, phone: "555 0142" };
+    for (const status of ["SENT", "ACCEPTED"]) {
+      mockFetch.mockResolvedValue(json(200, { data: { ...proposal, venue, status } }));
+      const { unmount } = renderPage();
+      const call = await screen.findByRole("link", { name: "Call The Oak Table" });
+      expect(call).toHaveAttribute("href", "tel:555 0142");
+      unmount();
+    }
+    mockFetch.mockResolvedValue(json(200, { data: proposal }));
+    renderPage();
+    expect(await screen.findByTestId("proposal-card")).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /^Call/ })).not.toBeInTheDocument();
+  });
+
   it("offers no directions when the venue has saved no address (#15172)", async () => {
     mockFetch.mockResolvedValue(json(200, { data: proposal }));
     renderPage();
-    expect(await screen.findByTestId("proposal-card")).toHaveTextContent("The Oak Table");
+    expect(await screen.findByTestId("proposal-card")).toHaveTextContent("16 seats");
     expect(screen.queryByRole("link", { name: /directions/i })).not.toBeInTheDocument();
   });
 
@@ -145,7 +208,7 @@ describe("ProposalPage", () => {
       .mockResolvedValueOnce(json(200, { data: { ...proposal, status: "ACCEPTED" } }));
     renderPage();
 
-    fireEvent.click(await screen.findByRole("button", { name: /accept & pay deposit/i }));
+    fireEvent.click(await screen.findByRole("button", { name: /^accept & pay/i }));
 
     await screen.findByText(/this proposal has been accepted/i);
     const [url, init] = mockFetch.mock.calls[1]! as [string, RequestInit];
@@ -165,7 +228,7 @@ describe("ProposalPage", () => {
       .mockResolvedValueOnce(json(200, { data: { ...proposal, status: "ACCEPTED" } }));
     renderPage();
 
-    fireEvent.click(await screen.findByRole("button", { name: /accept & pay deposit/i }));
+    fireEvent.click(await screen.findByRole("button", { name: /^accept & pay/i }));
 
     const alert = await screen.findByRole("alert");
     expect(alert.textContent).not.toMatch(/500|POST \//);
@@ -181,10 +244,10 @@ describe("ProposalPage", () => {
       );
     renderPage();
 
-    fireEvent.click(await screen.findByRole("button", { name: /accept & pay deposit/i }));
+    fireEvent.click(await screen.findByRole("button", { name: /^accept & pay/i }));
 
     await screen.findByText(/no longer available/i);
-    expect(screen.getByRole("button", { name: /accept & pay deposit/i })).toBeDefined();
+    expect(screen.getByRole("button", { name: /^accept & pay/i })).toBeDefined();
   });
 
   it("shows confirmation and no accept button once accepted", async () => {
@@ -344,7 +407,7 @@ describe("ProposalPage", () => {
       );
     renderPage();
 
-    fireEvent.click(await screen.findByRole("button", { name: /decline \/ request changes/i }));
+    fireEvent.click(await screen.findByRole("button", { name: /request changes or decline/i }));
     fireEvent.change(screen.getByLabelText(/note for the venue/i), {
       target: { value: "Could we start at 7pm instead?" },
     });
@@ -371,7 +434,7 @@ describe("ProposalPage", () => {
       );
     renderPage();
 
-    fireEvent.click(await screen.findByRole("button", { name: /decline \/ request changes/i }));
+    fireEvent.click(await screen.findByRole("button", { name: /request changes or decline/i }));
     fireEvent.change(screen.getByLabelText(/note for the venue/i), { target: { value: "7pm?" } });
     fireEvent.click(screen.getByRole("button", { name: /^request changes$/i }));
 
@@ -393,7 +456,7 @@ describe("ProposalPage", () => {
       );
     renderPage();
 
-    fireEvent.click(await screen.findByRole("button", { name: /decline \/ request changes/i }));
+    fireEvent.click(await screen.findByRole("button", { name: /request changes or decline/i }));
     fireEvent.change(screen.getByLabelText(/note for the venue/i), {
       target: { value: "Retry me" },
     });
@@ -424,7 +487,7 @@ describe("ProposalPage", () => {
       .mockResolvedValueOnce(json(200, { data: { ...proposal, status: "ACCEPTED" } }));
     renderPage();
 
-    fireEvent.click(await screen.findByRole("button", { name: /decline \/ request changes/i }));
+    fireEvent.click(await screen.findByRole("button", { name: /request changes or decline/i }));
     fireEvent.click(screen.getByRole("button", { name: /decline proposal/i }));
 
     expect(await screen.findByText(/this proposal has been accepted/i)).toBeInTheDocument();
@@ -458,7 +521,7 @@ describe("ProposalPage", () => {
     );
     renderPage();
 
-    await screen.findByText("The Oak Table");
+    await screen.findByRole("heading", { level: 1, name: /The Oak Table/ });
     await waitFor(() => {
       const main = screen.getByRole("main");
       expect((main.parentElement as HTMLElement).style.getPropertyValue("--rialto-accent")).toBe(
@@ -484,7 +547,7 @@ describe("ProposalPage", () => {
       .mockResolvedValueOnce(json(200, { data: { ...proposal, status: "ACCEPTED" } }));
     renderPage();
 
-    fireEvent.click(await screen.findByRole("button", { name: /accept & pay deposit/i }));
+    fireEvent.click(await screen.findByRole("button", { name: /^accept & pay/i }));
 
     await screen.findByTestId("payment-element");
     expect(capturedProposalElementsOptions.current).toMatchObject({
@@ -522,7 +585,7 @@ describe("ProposalPage", () => {
       .mockResolvedValueOnce(json(200, { data: { ...proposal, status: "ACCEPTED" } }));
     renderPage();
 
-    fireEvent.click(await screen.findByRole("button", { name: /accept & pay deposit/i }));
+    fireEvent.click(await screen.findByRole("button", { name: /^accept & pay/i }));
     await screen.findByTestId("payment-element");
     fireEvent.click(screen.getByRole("button", { name: /pay \$500\.00 deposit/i }));
 
@@ -546,7 +609,7 @@ describe("ProposalPage", () => {
     );
     renderPage();
 
-    fireEvent.click(await screen.findByRole("button", { name: /accept & pay deposit/i }));
+    fireEvent.click(await screen.findByRole("button", { name: /^accept & pay/i }));
     await screen.findByTestId("payment-element");
 
     const payBtn = screen.getByRole("button", { name: /pay \$500\.00 deposit/i });
@@ -574,7 +637,7 @@ describe("ProposalPage", () => {
       .mockResolvedValueOnce(json(200, { data: { ...proposal, status: "ACCEPTED" } }));
     renderPage();
 
-    const acceptBtn = await screen.findByRole("button", { name: /accept & pay deposit/i });
+    const acceptBtn = await screen.findByRole("button", { name: /^accept & pay/i });
     act(() => {
       acceptBtn.click();
       acceptBtn.click();
@@ -632,7 +695,7 @@ describe("ProposalPage", () => {
       );
     renderPage();
 
-    fireEvent.click(await screen.findByRole("button", { name: /decline \/ request changes/i }));
+    fireEvent.click(await screen.findByRole("button", { name: /request changes or decline/i }));
     const sendBtn = screen.getByRole("button", { name: /decline proposal/i });
     act(() => {
       sendBtn.click();

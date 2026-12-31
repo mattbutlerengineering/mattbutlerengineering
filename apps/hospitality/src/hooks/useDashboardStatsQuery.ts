@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import type { Reservation, WaitlistEntry, Deposit } from "@mbe/types";
+import { dayTotals } from "../utils/reservation-service-groups.js";
 import type { ListReservationsParams } from "@mbe/api-client";
 import { deviceDate } from "../utils/service-day.js";
 import { useVenue } from "../contexts/VenueContext.js";
@@ -95,14 +96,14 @@ export function computeStatsFromReservations(
 ): ReservationStats {
   if (reservations.length === 0) return FALLBACK_RESERVATION_STATS;
 
-  const active = reservations.filter((r) => r.status !== "CANCELLED" && r.status !== "NO_SHOW");
+  const { bookings, covers } = dayTotals(reservations);
   const cancelled = reservations.filter((r) => r.status === "CANCELLED");
   const rate =
     reservations.length > 0 ? Math.round((cancelled.length / reservations.length) * 100) : 0;
 
   return {
-    totalReservations: active.length,
-    expectedCovers: active.reduce((sum, r) => sum + r.partySize, 0),
+    totalReservations: bookings,
+    expectedCovers: covers,
     upcomingCount: computeUpcoming(reservations),
     cancellationRate: rate,
     cancellationTrend: rate > 10 ? "up" : rate < 5 ? "down" : "neutral",

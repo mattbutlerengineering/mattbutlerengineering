@@ -114,6 +114,7 @@
   flex: 1;
   height: auto;
   min-block-size: 0;
+  padding-block-start: var(--rialto-space-sm);
 }
 
 .messagesWrap {
@@ -502,17 +503,26 @@
   min-inline-size: 0;
 }
 
+/* The field asks for a readable line. Where the buttons leave it less, they move below it. */
 .inputBar {
   display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
   align-items: flex-end;
   gap: var(--rialto-space-xs);
   padding: var(--rialto-space-sm) var(--rialto-space-md) var(--rialto-space-md);
 }
 
+.inputActions {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--rialto-space-xs);
+}
+
 /* The composer grows with its text: a hidden copy of the text shares the textarea's cell, so the
    cell is as tall as the copy and the textarea stretches to it. */
 .composer {
-  flex: 1;
+  flex: 1 1 16rem;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   min-inline-size: 0;
@@ -692,6 +702,7 @@
 
 .toolbar {
   display: flex;
+  flex-wrap: wrap;
   justify-content: flex-end;
   align-items: center;
   gap: var(--rialto-space-sm);
@@ -782,10 +793,19 @@
   box-shadow: var(--rialto-shadow-focus);
 }
 
+.toolbarButton,
 .incognitoToggle {
   composes: newChat;
 }
 
+/* Every toolbar button composes .newChat, so the row keeps one height on touch. */
+@media (pointer: coarse) {
+  .newChat {
+    min-block-size: 44px;
+  }
+}
+
+.toolbarButton[aria-expanded="true"],
 .incognitoToggle[aria-pressed="true"] {
   background: var(--rialto-surface-recessed);
   color: var(--rialto-text-primary);
@@ -825,49 +845,6 @@
 .memoryLink:focus-visible {
   outline: var(--rialto-focus-ring-width) solid transparent;
   box-shadow: var(--rialto-shadow-focus);
-}
-
-.headerActions {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--rialto-space-2xs);
-  flex-shrink: 0;
-}
-
-.headerActionButton {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  inline-size: 28px;
-  block-size: 28px;
-  border: 1px solid var(--rialto-border);
-  border-radius: var(--rialto-radius-default);
-  background: transparent;
-  color: var(--rialto-text-secondary);
-  cursor: pointer;
-  transition:
-    border-color var(--rialto-duration-fast) var(--rialto-ease-precision),
-    color var(--rialto-duration-fast) var(--rialto-ease-precision);
-}
-
-.headerActionButton:hover,
-.headerActionButton[aria-pressed="true"],
-.headerActionButton[aria-expanded="true"] {
-  border-color: var(--rialto-border-strong);
-  color: var(--rialto-text-primary);
-  background: var(--rialto-surface-recessed);
-}
-
-.headerActionButton:focus-visible {
-  outline: var(--rialto-focus-ring-width) solid transparent;
-  box-shadow: var(--rialto-shadow-focus);
-}
-
-@media (pointer: coarse) {
-  .headerActionButton {
-    inline-size: 44px;
-    block-size: 44px;
-  }
 }
 
 .historyView {

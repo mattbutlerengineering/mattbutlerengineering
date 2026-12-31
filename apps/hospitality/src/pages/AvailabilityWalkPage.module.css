@@ -1,10 +1,4 @@
 /* The gate walkthrough: controls, the one-line answer, then the gates beside the open gate's panel. */
-.page {
-  display: flex;
-  flex-direction: column;
-  gap: var(--rialto-space-md);
-}
-
 /* Side by side where there is room, stacked on a phone. */
 .controls {
   display: flex;

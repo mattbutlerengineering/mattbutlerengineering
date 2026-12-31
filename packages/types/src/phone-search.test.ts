@@ -10,6 +10,10 @@ describe("phoneSearchForms", () => {
     ["0789", ["0789"]],
     ["78", []],
     ["José", []],
+    ["sam1987@gmail.com", []],
+    ["sam1987", []],
+    ["José 1987", []],
+    ["\u202A+44 7700 900123\u202C", ["447700900123"]],
   ])("reads %j as %j", (typed, forms) => {
     expect(phoneSearchForms(typed)).toEqual(forms);
   });

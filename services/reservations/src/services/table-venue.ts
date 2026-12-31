@@ -1,4 +1,5 @@
 import type { PartyFitTable } from "@mbe/types";
+import { takesDepositsIn } from "@mbe/types";
 import { prisma } from "./database.js";
 
 /** ADR-002 problem detail for a request whose table is not in its venue. */
@@ -51,14 +52,21 @@ export async function loadTableFitWithPricing(
 ): Promise<TableFitWithPricing | undefined> {
   const table = await prisma.table.findUnique({
     where: { id: tableId },
-    select: { capacity: true, minCovers: true, maxCovers: true, upgradeFeeCents: true },
+    select: {
+      capacity: true,
+      minCovers: true,
+      maxCovers: true,
+      upgradeFeeCents: true,
+      venue: { select: { currencyCode: true } },
+    },
   });
-  return table
-    ? {
-        capacity: table.capacity,
-        minCovers: table.minCovers,
-        maxCovers: table.maxCovers,
-        upgradeFeeCents: table.upgradeFeeCents ?? null,
-      }
-    : undefined;
+  if (!table) return undefined;
+  const currencyCode = table.venue?.currencyCode;
+  return {
+    capacity: table.capacity,
+    minCovers: table.minCovers,
+    maxCovers: table.maxCovers,
+    upgradeFeeCents:
+      currencyCode && !takesDepositsIn(currencyCode) ? null : (table.upgradeFeeCents ?? null),
+  };
 }

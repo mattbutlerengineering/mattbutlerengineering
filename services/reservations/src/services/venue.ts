@@ -12,7 +12,12 @@ import type {
   UpdateVenueGroupRequest,
   PaginatedResponse,
 } from "@mbe/types";
-import { toPublicBookingExperiences, toPublicVenueProfile, toPublicVenueTheme } from "@mbe/types";
+import {
+  takesDepositsIn,
+  toPublicBookingExperiences,
+  toPublicVenueProfile,
+  toPublicVenueTheme,
+} from "@mbe/types";
 import {
   paginate,
   toPaginationMeta,
@@ -24,6 +29,7 @@ import { prisma } from "./database.js";
 import { runWithVenueContext } from "./venue-context-store.js";
 import { publicOperatingHours } from "./public-hours.js";
 import { getMemberVenueIds } from "./member-venues.js";
+import { nightOfVenueFields } from "./night-of-venue.js";
 import { inVenueTransaction } from "./in-venue-transaction.js";
 import { assumeAppRole } from "./assume-app-role.js";
 
@@ -77,13 +83,15 @@ function mapVenuePolicy(row: {
   lateCancellationFeePercent: number | null;
   noShowFeePercent: number | null;
 }): VenuePolicy {
+  const deposits = takesDepositsIn(row.currencyCode);
   return {
     id: row.id,
     slug: row.slug,
     currencyCode: row.currencyCode,
-    depositEnabled: row.depositEnabled,
+    depositEnabled: deposits && row.depositEnabled,
     depositType: row.depositType,
-    depositAmountCents: row.depositAmountCents,
+    // No amount also stops the deposit a risky guest owes while the venue's policy is off (#11764).
+    depositAmountCents: deposits ? row.depositAmountCents : null,
     freeCancellationHours: row.freeCancellationHours,
     lateCancellationFeePercent: row.lateCancellationFeePercent,
     noShowFeePercent: row.noShowFeePercent,
@@ -499,7 +507,7 @@ export const venueService = {
       operatingHours: (await publicOperatingHours(venue)) as PublicVenue["operatingHours"],
       settings:
         settings?.maxPartySize != null ? { maxPartySize: settings.maxPartySize } : undefined,
-      phone: settings?.phone,
+      phone: nightOfVenueFields(settings).phone,
     };
   },
 
@@ -564,6 +572,7 @@ export const venueService = {
 
     const settings = venue.settings as VenueSettings | null;
     const experiences = toPublicBookingExperiences(settings?.experiences);
+    const deposits = takesDepositsIn(venue.currencyCode);
 
     return {
       name: venue.name,
@@ -581,9 +590,9 @@ export const venueService = {
         ...(settings?.requirePhone === true ? { requirePhone: true } : {}),
       },
       deposit: {
-        enabled: venue.depositEnabled,
+        enabled: deposits && venue.depositEnabled,
         depositType: venue.depositType,
-        amountCents: venue.depositAmountCents,
+        amountCents: deposits ? venue.depositAmountCents : null,
         freeCancellationHours: venue.freeCancellationHours,
         lateCancellationFeePercent: venue.lateCancellationFeePercent,
         noShowFeePercent: venue.noShowFeePercent,

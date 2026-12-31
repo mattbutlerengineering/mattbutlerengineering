@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
 import { useAuth, useAccessToken } from "@mbe/auth/react";
 import {
+  Avatar,
   Banner,
   Breadcrumb,
   ErrorBoundary,
@@ -12,6 +13,7 @@ import {
   Button,
   StatusLED,
   Text,
+  VisuallyHidden,
 } from "@mattbutlerengineering/rialto";
 import type { BreadcrumbItem, ChatAgentState } from "@mattbutlerengineering/rialto";
 import { registry } from "@mbe/rialto-catalog";
@@ -42,7 +44,12 @@ import { useTheme } from "../hooks/use-theme.js";
 import { useVenueReadiness } from "../hooks/useVenueReadiness.js";
 import { useIsManager } from "../hooks/useIsManager.js";
 import { useEventRequestNewCount } from "../hooks/useEventRequests.js";
-import { buildNavSections, sectionLabelForSegment, ACCOUNT_SECTION_ID } from "../nav-sections.js";
+import {
+  buildNavSections,
+  sectionLabelForSegment,
+  ACCOUNT_SECTION_ID,
+  type NavItem,
+} from "../nav-sections.js";
 import { runNavAction } from "../nav-actions.js";
 import type { NavAction } from "../nav-actions.js";
 import { VenueProvider, useVenue } from "../contexts/VenueContext.js";
@@ -59,8 +66,9 @@ import { DashboardSidebar } from "./DashboardSidebar.js";
 import { CommandPalette } from "./CommandPalette.js";
 import { FeedbackControl } from "./FeedbackControl.js";
 import { LocalePicker } from "./LocalePicker/index.js";
+import { SignedInUser } from "./SignedInUser.js";
 import { SystemHealthBadge } from "./SystemHealthBadge.js";
-import { availabilityPath } from "./availability/availability-address.js";
+import { availabilityPath, readExplainAddress } from "./availability/availability-address.js";
 import { OnlinePausedPill } from "./availability/OnlinePausedPill.js";
 import { OpenHandoffsIndicator } from "./chat/OpenHandoffsBanner.js";
 import { ChatScopePopover } from "./chat/ChatScopePopover.js";
@@ -106,6 +114,7 @@ export const ROUTE_LABEL_KEYS = {
   chat: "layout.routes.chat",
   // The children of `availability`. A key with a slash names a segment under that parent, where
   // the segment alone does not say what the page is; `*` stands for an id.
+  "help/availability": "availabilityHub.guide.title",
   "availability/hours": "availabilityHub.routes.regularHours",
   "availability/schedules": "availabilityV2.routes.schedules",
   "availability/exceptions": "availabilityV2.routes.exceptions",
@@ -238,7 +247,8 @@ function DashboardLayoutInner() {
     [navigate]
   );
   const location = useLocation();
-  const { signIn, signOut, accessToken, activeNavigator } = useAuth();
+  const { signIn, signOut, accessToken, activeNavigator, user } = useAuth();
+  const userName = user?.name?.trim() || user?.email;
   const { refreshError } = useAccessToken();
   const { resolvedTheme, setTheme } = useTheme();
   const readiness = useVenueReadiness();
@@ -492,36 +502,35 @@ function DashboardLayoutInner() {
   );
 
   const sections = useMemo(
-    () => [
-      ...buildNavSections(readiness, isAdmin, t, navOptions).map((section) =>
-        section.id === ACCOUNT_SECTION_ID
-          ? {
-              ...section,
-              items: [
-                ...section.items,
-                {
-                  id: "signout",
-                  label: t("nav.items.signOut"),
-                  action: { type: "signout" } as const,
-                },
-              ],
-            }
-          : section
-      ),
-      {
-        id: "Tools",
-        label: t("nav.sections.tools"),
-        items: [
-          {
-            id: "chat",
-            label: t("nav.items.chat"),
-            action: { type: "chat" } as const,
-          },
-        ],
-      },
-    ],
+    () => buildNavSections(readiness, isAdmin, t, navOptions),
     [readiness, isAdmin, t, navOptions]
   );
+
+  const onChatPage = path === "/chat";
+
+  // The palette also lists what the chrome offers outside the nav list: Sign Out with the account
+  // pages, and the chat panel after the chat page (which has no panel of its own).
+  const paletteSections = useMemo(() => {
+    const chatPanel: NavItem = {
+      id: "chat-panel",
+      label: t("chat.presence.open"),
+      action: { type: "chat" },
+    };
+    const signOutItem: NavItem = {
+      id: "signout",
+      label: t("nav.items.signOut"),
+      action: { type: "signout" },
+    };
+    return sections.map((section) => ({
+      ...section,
+      items: [
+        ...section.items.flatMap((item) =>
+          item.id === "chat" && !onChatPage ? [item, chatPanel] : [item]
+        ),
+        ...(section.id === ACCOUNT_SECTION_ID ? [signOutItem] : []),
+      ],
+    }));
+  }, [sections, t, onChatPage]);
 
   // Command palette state — receives dynamic sections so items stay in sync
   const {
@@ -529,7 +538,7 @@ function DashboardLayoutInner() {
     setOpen: setPaletteOpen,
     items: paletteItems,
     groups: paletteGroups,
-  } = useCommandPalette({ sections, runAction, toggleTheme, isManager });
+  } = useCommandPalette({ sections: paletteSections, runAction, toggleTheme, isManager });
 
   const activePath = location.pathname;
   const pageResource = resourceForPath(location.pathname, location.search);
@@ -555,6 +564,9 @@ function DashboardLayoutInner() {
     const sectionLabel = sectionLabelForSegment(sections, segments[0]!);
     if (sectionLabel) items.push({ label: sectionLabel });
 
+    const { date, partySize } = readExplainAddress(location);
+    const explained = { partySize, ...(date ? { date } : {}) };
+
     // Build intermediate + final crumbs
     let accumulated = "";
     for (let i = 0; i < segments.length; i++) {
@@ -569,9 +581,21 @@ function DashboardLayoutInner() {
       if (isLast || NON_ROUTE_CRUMB_SEGMENTS.has(segments[i]!)) {
         items.push({ label });
       } else {
-        const target = accumulated;
+        // The walk replays one day and party, so its way back returns to them.
+        const target =
+          accumulated === availabilityPath({ view: "explain" })
+            ? availabilityPath({ view: "explain", ...explained })
+            : accumulated;
         items.push({ label, onClick: () => navigate(target) });
       }
+    }
+
+    // The guide explains the hub, and "/help" has no page of its own, so its way back is the hub.
+    if (segments.join("/") === "help/availability") {
+      items.splice(-2, 1, {
+        label: t("layout.routes.availability"),
+        onClick: () => navigate(availabilityPath({ view: "hub" })),
+      });
     }
 
     // The hub is the section and, as its own page, Overview: one crumb per route level.
@@ -582,7 +606,7 @@ function DashboardLayoutInner() {
     }
 
     return items;
-  }, [location.pathname, navigate, t, recordLabel, sections]);
+  }, [location, navigate, t, recordLabel, sections]);
 
   // Render-time gate: decide before painting any dashboard chrome, instead of
   // in a post-commit effect (#3889). All hooks above must still run
@@ -657,6 +681,7 @@ function DashboardLayoutInner() {
                   <>
                     <FeedbackControl />
                     <LocalePicker variant="sidebar" />
+                    <SignedInUser name={userName} onSignOut={() => void signOut()} />
                   </>
                 }
               />
@@ -668,12 +693,14 @@ function DashboardLayoutInner() {
                 {/* No aria-label: the name is the visible "<modifier> K Search" (WCAG 2.5.3). The
                 trailing spaces keep the words apart in the name; a trailing space in an
                 inline-flex keycap collapses, so nothing shifts visually. */}
-                <UtilityIcon glyph="search" context="inline" />
-                <Kbd>
-                  {navigator.platform?.includes("Mac") ? "\u2318 " : `${t("layout.ctrlKey")} `}
-                </Kbd>
-                <Kbd>{`${SEARCH_KEY} `}</Kbd>
-                <Text className={styles.commandHintLabel}>{t("layout.search")}</Text>
+                <Text as="span" className={styles.commandHintContent}>
+                  <UtilityIcon glyph="search" context="inline" />
+                  <Kbd>
+                    {navigator.platform?.includes("Mac") ? "\u2318 " : `${t("layout.ctrlKey")} `}
+                  </Kbd>
+                  <Kbd>{`${SEARCH_KEY} `}</Kbd>
+                  <Text>{t("layout.search")}</Text>
+                </Text>
               </Button>
             </div>
 
@@ -701,46 +728,67 @@ function DashboardLayoutInner() {
                 <Breadcrumb items={breadcrumbs} />
                 <SystemHealthBadge />
                 <OnlinePausedPill />
-                {/* 1-tap chat trigger on narrow viewports (< 768px) with 44px+ touch floor. */}
-                <Button
-                  type="button"
-                  className={styles.mobileChatTrigger}
-                  onClick={toggleChat}
-                  aria-expanded={chatOpen}
-                  aria-label={
-                    chatAgentState.pendingCount > 0
-                      ? t("chat.presence.openPending", { count: chatAgentState.pendingCount })
-                      : t("chat.presence.open")
-                  }
-                  data-testid="mobile-chat-trigger"
-                >
-                  <ResourceChip resource="chat" size={20} />
-                  {(chatAgentState.status === "working" || chatAgentState.status === "error") && (
-                    <Text as="span" className={styles.mobileChatLed}>
-                      <StatusLED
-                        variant={chatAgentState.status === "error" ? "danger" : "accent"}
-                        size="xs"
-                        pulse={chatAgentState.status === "working"}
-                      />
+                {/* Opens the panel beside the page; the side nav's Chat goes to the full page (#15209). */}
+                {!onChatPage && (
+                  <Button
+                    type="button"
+                    className={styles.chatToggle}
+                    onClick={toggleChat}
+                    aria-expanded={chatOpen}
+                  >
+                    <Text as="span" className={styles.chatToggleContent}>
+                      <ResourceChip resource="chat" size={20} />
+                      <Text as="span" className={styles.chatToggleLabel}>
+                        {t("chat.presence.open")}
+                      </Text>{" "}
+                      {(chatAgentState.status === "working" ||
+                        chatAgentState.status === "error") && (
+                        <Text as="span" className={styles.chatToggleLed}>
+                          <StatusLED
+                            variant={chatAgentState.status === "error" ? "danger" : "accent"}
+                            size="xs"
+                            pulse={chatAgentState.status === "working"}
+                          />
+                        </Text>
+                      )}
+                      {chatAgentState.pendingCount > 0 && (
+                        <>
+                          <Text
+                            as="span"
+                            aria-hidden="true"
+                            className={styles.chatToggleBadge}
+                            data-testid="chat-toggle-badge"
+                          >
+                            {chatAgentState.pendingCount}
+                          </Text>{" "}
+                          <VisuallyHidden>
+                            {t("chat.presence.pendingApproval", {
+                              count: chatAgentState.pendingCount,
+                            })}
+                          </VisuallyHidden>
+                        </>
+                      )}
+                      {chatAgentState.status === "idle" &&
+                        chatAgentState.pendingCount === 0 &&
+                        chatAgentState.hasUnread && (
+                          <Text as="span" className={styles.chatToggleLed}>
+                            <StatusLED variant="accent" size="xs" />
+                          </Text>
+                        )}
                     </Text>
-                  )}
-                  {chatAgentState.pendingCount > 0 && (
-                    <Text
-                      as="span"
-                      className={styles.mobileChatBadge}
-                      data-testid="mobile-chat-badge"
-                    >
-                      {chatAgentState.pendingCount}
-                    </Text>
-                  )}
-                  {chatAgentState.status === "idle" &&
-                    chatAgentState.pendingCount === 0 &&
-                    chatAgentState.hasUnread && (
-                      <Text as="span" className={styles.mobileChatLed}>
-                        <StatusLED variant="accent" size="xs" />
-                      </Text>
-                    )}
-                </Button>
+                  </Button>
+                )}
+                {userName && (
+                  <Button
+                    className={styles.mobileSidebarToggle}
+                    onClick={handleMobileToggle}
+                    aria-expanded={isMobileMenuOpen}
+                    type="button"
+                  >
+                    <Avatar name={userName} alt="" size="sm" title="" />{" "}
+                    <VisuallyHidden>{t("layout.signedInAs", { name: userName })}</VisuallyHidden>
+                  </Button>
+                )}
                 {/* In the bar rather than floating, so it never sits over the page (visible < 768px). */}
                 <Button
                   className={styles.mobileSidebarToggle}
@@ -764,7 +812,7 @@ function DashboardLayoutInner() {
               </ErrorBoundary>
             </main>
 
-            {chatMounted && path !== "/chat" && (
+            {chatMounted && !onChatPage && (
               <div
                 data-chat-wrapper=""
                 className={isDockedViewport && chatOpen ? styles.dockedChatWrapper : undefined}

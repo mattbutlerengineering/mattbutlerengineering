@@ -72,6 +72,7 @@ const mockGuest: LapsingGuest = {
   email: "jane@example.com",
   phone: null,
   communicationPreference: "both",
+  canReceiveWinBack: true,
   avgFrequencyDays: 7,
   daysSinceLastVisit: 21,
   daysOverdue: 7,
@@ -136,10 +137,10 @@ describe("LapsingGuestsWidget", () => {
     expect(lee).not.toHaveTextContent(/win-back (sent|tried)/i);
   });
 
-  it("hides win-back button for transactional_only guests", () => {
-    const guest: LapsingGuest = { ...mockGuest, communicationPreference: "transactional_only" };
-    render(<LapsingGuestsWidget guests={[guest]} onSendWinBack={onSendWinBack} />);
-    expect(screen.queryByRole("button", { name: /send win-back/i })).not.toBeInTheDocument();
+  it("hides win-back button when the server says the guest can't receive one (#15417)", () => {
+    const guest: LapsingGuest = { ...mockGuest, canReceiveWinBack: false };
+    render(<LapsingGuestsWidget guests={[guest]} onSendWinBack={vi.fn()} />);
+    expect(screen.queryByRole("button", { name: /win.?back/i })).toBeNull();
   });
 
   it("renders auto win-back toggle when onToggleAutoWinBack is provided and fires on change (#12879)", () => {

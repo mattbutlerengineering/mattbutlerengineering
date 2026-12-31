@@ -97,6 +97,24 @@ describe("getProposalPublicView", () => {
     expect(JSON.stringify(result.view)).not.toMatch(/jane|internal|tokenHash/i);
   });
 
+  it("asks for no deposit in a currency we do not charge (#15104)", async () => {
+    const stored = proposal();
+    tx.eventProposal.findFirst.mockResolvedValue({
+      ...stored,
+      venue: { ...stored.venue, currencyCode: "KWD" },
+    });
+    const result = await getProposalPublicView(TOKEN, NOW);
+    expect(result).toMatchObject({ kind: "ok", view: { depositCents: 0 } });
+
+    tx.eventProposal.findFirst.mockResolvedValue({
+      ...stored,
+      status: "ACCEPTED",
+      venue: { ...stored.venue, currencyCode: "KWD" },
+    });
+    const paid = await getProposalPublicView(TOKEN, NOW);
+    expect(paid).toMatchObject({ kind: "ok", view: { depositCents: 50_000 } });
+  });
+
   it("looks the proposal up by the token hash, scoped to the resolved venue", async () => {
     await getProposalPublicView(TOKEN, NOW);
     expect(tx.eventProposal.findFirst).toHaveBeenCalledWith(
@@ -213,7 +231,7 @@ describe("getProposalPublicView", () => {
     expect(result.view.endTime).toBeNull();
   });
 
-  it("returns the venue's public address and no other profile or settings data (#15172)", async () => {
+  it("returns the venue's public address and phone, and no other settings data (#15172, #15403)", async () => {
     const address = {
       line1: "120 Dock Street",
       city: "Brooklyn",
@@ -230,6 +248,7 @@ describe("getProposalPublicView", () => {
           settings: {
             profile: { address, ownerCell: "+15550100" },
             tonightNote: "Side door is open",
+            phone: "555 0142",
           },
         },
       })
@@ -242,8 +261,28 @@ describe("getProposalPublicView", () => {
       slug: "the-oak-table",
       currencyCode: "USD",
       address,
+      phone: "555 0142",
     });
   });
+
+  it.each([5550142, "   ", null])(
+    "leaves out a stored phone that is not a usable string: %j (#15403)",
+    async (phone) => {
+      tx.eventProposal.findFirst.mockResolvedValue(
+        proposal({
+          venue: {
+            name: "The Oak Table",
+            slug: "the-oak-table",
+            currencyCode: "USD",
+            settings: { phone },
+          },
+        })
+      );
+      const result = await getProposalPublicView(TOKEN, NOW);
+      if (result.kind !== "ok") throw new Error(result.kind);
+      expect(result.view.venue).not.toHaveProperty("phone");
+    }
+  );
 
   it("projects a valid venue theme and strips undeclared keys (#12872)", async () => {
     const validTheme = { accent: "#7a1f3d", accentHover: "#8c2a4a", source: "manual" };

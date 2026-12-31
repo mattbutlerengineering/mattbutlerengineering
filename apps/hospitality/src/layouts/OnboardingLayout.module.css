@@ -16,11 +16,11 @@
 
 /* ── Brand panel (left column / top on mobile) ── */
 
+/* A strip on a phone, so the first step's Next is on the first screen (#15393). */
 .brand {
   display: flex;
   flex-direction: column;
-  gap: var(--rialto-space-lg);
-  padding: var(--rialto-space-xl);
+  padding: var(--rialto-space-md) var(--rialto-space-xl);
   background: var(--rialto-surface-recessed);
   border-block-end: 1px solid var(--rialto-border);
 }
@@ -29,7 +29,13 @@
    69 px display size overflows there once the web font falls back to a wider system face.
    Desktop restores the full size below. */
 .brand h1 {
-  font-size: var(--rialto-text-3xl);
+  font-size: var(--rialto-text-xl);
+}
+
+.identity {
+  display: flex;
+  flex-direction: column;
+  gap: var(--rialto-space-2xs);
 }
 
 /* Reserved slot for per-step context; grows to fill the panel on desktop. */
@@ -55,11 +61,16 @@
     height: 100dvh;
   }
 
+  .identity {
+    gap: var(--rialto-space-md);
+  }
+
   .brand h1 {
     font-size: var(--rialto-text-4xl);
   }
 
   .brand {
+    gap: var(--rialto-space-lg);
     border-block-end: none;
     border-inline-end: 1px solid var(--rialto-border);
     padding: var(--rialto-space-3xl) var(--rialto-space-2xl);

@@ -71,14 +71,17 @@
 /* Main content area */
 .content {
   flex: 1;
+  /* Room for the focus rings this box would clip, without moving its content off the page edge. */
+  margin: calc(-1 * var(--rialto-space-2xs));
   display: flex;
+  gap: var(--rialto-space-sm);
   overflow: hidden;
 }
 
 /* Canvas area */
 .canvasArea {
   flex: 1;
-  padding: var(--rialto-space-md);
+  padding: var(--rialto-space-2xs);
   overflow: auto;
 }
 
@@ -120,12 +123,6 @@
 /* The row's gap spaces the name; its own margin would push it off the icon's centre */
 .sectionRow .detailLabel {
   margin-block-end: 0;
-}
-
-.sidebarTitle {
-  font-size: var(--rialto-text-base);
-  font-weight: var(--rialto-weight-medium);
-  color: var(--rialto-text-primary);
 }
 
 .detailsStack {
@@ -193,16 +190,6 @@
 /* Without room for both, stack the canvas full width above the side panel; the page scrolls
  * vertically instead of squeezing the canvas into a ~70px column. */
 @container (max-width: 735px) {
-  .header {
-    flex-wrap: wrap;
-    gap: var(--rialto-space-xs);
-  }
-
-  .headerLeft,
-  .headerRight {
-    flex-wrap: wrap;
-  }
-
   .content {
     flex-direction: column;
     overflow-y: auto;

@@ -1,6 +1,4 @@
-import { todayIn } from "../lib/gen-tool-helpers.js";
-
-export { todayIn };
+export { localDateIn, todayIn } from "../lib/gen-tool-helpers.js";
 export type { ApiClient } from "../lib/gen-tool-helpers.js";
 export { minorDigits, priceText, withPriceTexts } from "../lib/price-text.js";
 
@@ -22,18 +20,6 @@ export function calledBy<T>(typed: string, rows: readonly T[], nameOf: (row: T) 
       .replace(/[\u0300-\u036f]/g, "");
   const exact = rows.filter((row) => cased(nameOf(row)) === cased(typed));
   return exact.length > 0 ? exact : rows.filter((row) => plain(nameOf(row)) === plain(typed));
-}
-
-/** The venue-local YYYY-MM-DD of an ISO time, or undefined when it or the zone can't be read. */
-export function localDateIn(iso: unknown, timeZone: string | undefined): string | undefined {
-  if (typeof iso !== "string") return undefined;
-  const instant = new Date(iso);
-  if (Number.isNaN(instant.getTime())) return undefined;
-  try {
-    return todayIn(timeZone, instant);
-  } catch {
-    return undefined; // unknown time zone (RangeError)
-  }
 }
 
 /**

@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -214,6 +216,19 @@ describe("ActivityPage", () => {
     };
   });
 
+  // Button centres its content and wraps it in one inline span, so each card needs a full-width
+  // column of its own or every card floats at a different indent (#15213).
+  it("lays each entry out in one full-width column that can wrap", () => {
+    renderPage();
+    const column = screen.getByTestId("activity-entry-reservation:rev-1").querySelector("div");
+    expect(column).toHaveClass("entryContent");
+    expect(column).toHaveTextContent("Party of 4");
+    const css = readFileSync(join(__dirname, "ActivityPage.module.css"), "utf8");
+    expect(css).toMatch(/\.entryButton\s*\{[^}]*display:\s*block;[^}]*white-space:\s*normal;/);
+    expect(css).toMatch(/\.entryBadges > \*\s*\{[^}]*white-space:\s*normal;/);
+    expect(css).toMatch(/\.entryTime\s*\{[^}]*margin-inline-start:\s*auto;/);
+  });
+
   it("renders day-grouped activity entries with venue chip, AI agent badge, and live indicator", () => {
     renderPage();
 
@@ -224,6 +239,38 @@ describe("ActivityPage", () => {
     expect(screen.getByText("via AI agent")).toBeInTheDocument();
     const resEntry = screen.getByTestId("activity-entry-reservation:rev-1");
     expect(within(resEntry).getByText("Osteria Beta")).toBeInTheDocument();
+  });
+
+  it("keeps the venue filter once one venue is chosen, so all venues can be shown again (#15197)", async () => {
+    const user = userEvent.setup();
+    // The server lists only the venue it was asked for.
+    mockActivityResult = {
+      ...mockActivityResult,
+      pages: [{ ...SAMPLE_PAGE, venues: [{ id: "venue-b", name: "Osteria Beta" }] }],
+    };
+    renderPage("/activity?venue=venue-b");
+    expect(mockUseActivity).toHaveBeenLastCalledWith(
+      expect.objectContaining({ venueId: "venue-b" })
+    );
+    await user.click(screen.getByRole("combobox", { name: "Venue" }));
+    await user.click(screen.getByRole("option", { name: "All venues in group" }));
+    expect(mockUseActivity).toHaveBeenLastCalledWith(
+      expect.not.objectContaining({ venueId: expect.anything() })
+    );
+  });
+
+  it("ignores a venue filter left from another group's venue (#15197)", () => {
+    const solo: Venue = { ...VENUE_ALPHA, id: "venue-c", venueGroupId: null, name: "Cafe Solo" };
+    mockVenueContext = {
+      ...mockVenueContext,
+      venues: [VENUE_ALPHA, VENUE_BETA, solo],
+      selectedVenueId: solo.id,
+      selectedVenue: solo,
+    };
+    renderPage("/activity?venue=venue-b");
+    expect(mockUseActivity).toHaveBeenLastCalledWith(
+      expect.objectContaining({ venueId: "venue-c" })
+    );
   });
 
   it("switches venue when clicking another venue's entry and navigates to the destination", async () => {
@@ -419,6 +466,23 @@ describe("ActivityPage", () => {
     expect(screen.getByRole("alert")).toHaveTextContent("Activity timeline could not be loaded.");
     await userEvent.click(screen.getByRole("button", { name: "Retry" }));
     expect(mockRefetch).toHaveBeenCalledTimes(1);
+  });
+
+  it("puts the filters behind one phone button that says how many are set (#15393)", () => {
+    const { unmount } = renderPage();
+    const toggle = screen.getByRole("button", { name: "Filters" });
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+    fireEvent.click(toggle);
+    expect(toggle).toHaveAttribute("aria-expanded", "true");
+    const panel = document.getElementById(toggle.getAttribute("aria-controls")!)!;
+    expect(within(panel).getByRole("group", { name: "Time range" })).toBeInTheDocument();
+    expect(within(panel).getByRole("searchbox", { name: "Search" })).toBeInTheDocument();
+    unmount();
+
+    // One venue has no venue filter to open or clear, so a venue in the link is not counted.
+    mockVenueContext = { ...mockVenueContext, venues: [VENUE_ALPHA], isMultiVenue: false };
+    renderPage(`/activity?preset=7d&category=table&actor=staff&q=T4&venue=${VENUE_ALPHA.id}`);
+    expect(screen.getByRole("button", { name: "Filters · 4" })).toBeInTheDocument();
   });
 
   it("passes axe accessibility checks", async () => {

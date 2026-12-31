@@ -41,6 +41,8 @@ export const ManagedDepositViewSchema = z.object({
   amountCents: z.number().int(),
   currency: z.string(),
   refundAmountCents: z.number().int().nullable().optional(),
+  /** Refunded after the deposit was applied; at the full amount, a cancel moves no money (#15360). */
+  postCaptureRefundCents: z.number().int().nullable().optional(),
   /** Set when the guest dined at an upgraded table: only this much was charged (#14805). */
   upgradeFeeChargedCents: z.number().int().nullable().optional(),
 });
@@ -57,6 +59,8 @@ export const ManagedDepositViewSchema = z.object({
 export const ManageReservationLookupSchema = z.object({
   reservation: ManagedReservationViewSchema,
   deposit: ManagedDepositViewSchema.nullable().optional(),
+  /** The party is on record as seated, so cancelling costs no fee (#15086). */
+  partyCame: z.boolean().optional(),
   venue: z
     .object({
       id: z.string(),

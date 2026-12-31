@@ -282,6 +282,30 @@ describe("venue-read-sdk", () => {
     });
   });
 
+  it("gives a guest's past dates as the venue's days, not UTC's (#15194)", async () => {
+    const api = mockApi();
+    const evening = "2026-11-15T04:30:00.000Z"; // Nov 14, 8:30 PM in Los Angeles
+    vi.mocked(api.guests.get).mockResolvedValue({
+      id: "g_1",
+      venueId: "venue_1",
+      name: "Alice VIP",
+      lastVisit: evening,
+    } as never);
+    vi.mocked(api.guests.getLapsing).mockResolvedValue([
+      { guestId: "g_2", name: "Carol", lastWinBackAt: evening, winBackAttemptedAt: evening },
+    ] as never);
+    const { venue } = createVenueReadSdk({
+      api,
+      venueId: "venue_1",
+      timeZone: "America/Los_Angeles",
+    });
+
+    expect(await venue.guests.get("g_1")).toMatchObject({ lastVisit: "2026-11-14" });
+    expect(await venue.guests.listLapsing()).toEqual([
+      expect.objectContaining({ lastWinBackAt: "2026-11-14", winBackAttemptedAt: "2026-11-14" }),
+    ]);
+  });
+
   it("enforces the max 6 subrequests limit with an RFC 7807 error", async () => {
     const sdk = createVenueReadSdk({ api: mockApi(), venueId: "venue_1" });
     expect(DEFAULT_MAX_SUBREQUESTS).toBe(6);

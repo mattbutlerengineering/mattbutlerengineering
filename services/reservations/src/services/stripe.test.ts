@@ -47,6 +47,15 @@ describe("StripeService", () => {
   });
 
   describe("createPaymentIntent", () => {
+    it("never starts a charge in a currency Stripe may read ten times too large (#15104)", async () => {
+      const charge = { amountCents: 2500, currency: "kwd" };
+      await expect(stripeService.createPaymentIntent(charge)).rejects.toThrow(/KWD/);
+      await expect(
+        stripeService.chargeOffSession({ ...charge, customerId: "cus_1", paymentMethodId: "pm_1" })
+      ).rejects.toThrow(/KWD/);
+      expect(mockPaymentIntents.create).not.toHaveBeenCalled();
+    });
+
     it("creates a PaymentIntent with manual capture method", async () => {
       const mockIntent = {
         id: "pi_test_123",
@@ -806,6 +815,13 @@ describe("StripeService", () => {
       expect(await refundSent(intent, capturedCents - refundedCents)).toBe(left);
     });
 
+    it("reads a fractional capture that went back in full as nothing left (#15184)", async () => {
+      mockPaymentIntents.retrieve.mockResolvedValueOnce(charge("huf", 9960, 9960));
+      const { capturedCents, refundedCents } = await stripeService.getChargeAmounts("pi_1");
+
+      expect(refundedCents).toBe(capturedCents);
+    });
+
     it("sends the exact remaining amount when nothing was fractional", async () => {
       expect(await refundSent(charge("huf", 10_000, 100), 99)).toBe(9900);
     });
@@ -854,7 +870,7 @@ describe("StripeService", () => {
     expect(mockRefunds.create).not.toHaveBeenCalled();
   });
 
-  it.each(["usd", "jpy", "krw", "kwd"])("sends %s amounts unchanged", async (currency) => {
+  it.each(["usd", "jpy", "krw"])("sends %s amounts unchanged", async (currency) => {
     mockPaymentIntents.create.mockResolvedValueOnce({ id: "pi_1", status: "ok" });
 
     await stripeService.createPaymentIntent({ amountCents: 20000, currency });

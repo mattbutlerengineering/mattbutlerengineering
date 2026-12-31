@@ -318,6 +318,7 @@ describe("evaluateMergeGuard review evidence", () => {
       ...view,
     }),
     fetchCheckRuns: () => [],
+    fetchRequiredChecks: () => ({ "Hospitality E2E": "success", actionlint: "success" }),
     fetchComments: vi.fn(() => comments),
     fetchCommitMessages: vi.fn(() => messages),
     fetchFiles: vi.fn(() => ["src/a.ts"]),

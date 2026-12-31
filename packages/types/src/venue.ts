@@ -79,6 +79,8 @@ export interface DaySchedule {
   open: string; // "09:00" 24-hour format
   close: string; // "22:00"
   closed?: boolean;
+  /** Public reads only: each opening period of a day that closes between services. */
+  periods?: { open: string; close: string }[];
 }
 
 export interface PacingRule {

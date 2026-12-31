@@ -2,6 +2,8 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { BREAKPOINTS } from "./breakpoints.js";
+import enUS from "./i18n/catalogs/en-US.json" with { type: "json" };
+import { pageSourceRules, pageStyleRules } from "./page-rules.js";
 
 /**
  * File scanner behind `style-scales.test.ts` and `pages/page-anatomy.test.ts` (ADR-049, ADR-050).
@@ -15,6 +17,7 @@ export const SRC = dirname(fileURLToPath(import.meta.url));
  */
 const OUTSIDE_DASHBOARD_LAYOUT = new Set([
   "pages/InvitePage.module.css",
+  "pages/ManageReservationPage.module.css",
   "pages/ManageSlotAlertPage.module.css",
   "pages/ProposalPage.module.css",
   "pages/PublicBookingPage.module.css",
@@ -118,13 +121,23 @@ export function scanCss(): Offender[] {
   return walk(SRC, [".css"]).flatMap((path) => cssRules(rel(path), readFileSync(path, "utf8")));
 }
 
-/** ADR-049 page-anatomy offenders. */
+function flatten(node: object, prefix = ""): [string, string][] {
+  return Object.entries(node).flatMap(([key, value]) =>
+    typeof value === "string"
+      ? [[`${prefix}${key}`, value] as [string, string]]
+      : flatten(value as object, `${prefix}${key}.`)
+  );
+}
+
+/** ADR-049, ADR-086 and ADR-087 page-anatomy offenders. */
 export function scanAnatomy(): Offender[] {
   const found: Offender[] = [];
+  const copy = Object.fromEntries(flatten(enUS));
   for (const path of walk(SRC, [".tsx"])) {
     if (/\.test\.tsx$/.test(path)) continue;
     const file = rel(path);
     const source = readFileSync(path, "utf8");
+    found.push(...pageSourceRules(file, source, copy));
     if (/<div\b[^>]*\brole=["']dialog["']/s.test(source))
       found.push({ rule: "hand-built-dialog", file, line: 1 });
     // A `<div className={styles.header}>` whose first child is `PageHeader` wraps it to put
@@ -139,6 +152,7 @@ export function scanAnatomy(): Offender[] {
   for (const path of walk(SRC, [".css"])) {
     const file = rel(path);
     const css = stripComments(readFileSync(path, "utf8"));
+    found.push(...pageStyleRules(file, css));
     if (/@keyframes\s+spin\b/.test(css) || /(?:^|\s)\.spinner\b/.test(css))
       found.push({ rule: "custom-spinner", file, line: 1 });
     if (

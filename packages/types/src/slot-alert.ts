@@ -43,6 +43,8 @@ export interface SlotAlertStatusView {
   partySize: number;
   status: SlotAlertStatus;
   notifiedAt: string | null;
+  /** Start of the time on offer (ISO instant); set only while the offer is open. */
+  offeredStartTime?: string | null;
   expiresAt: string | null;
   declinedAt: string | null;
   createdAt: string;

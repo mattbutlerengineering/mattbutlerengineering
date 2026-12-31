@@ -7,6 +7,7 @@ import React from "react";
 import { Link, MemoryRouter, Route, Routes } from "react-router";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { FloorPlan, Table } from "@mbe/types";
+import { RecordCrumbContext } from "../components/availability/record-crumb.js";
 
 /* ── Mock react-router (preserve MemoryRouter/Routes/Route) ─ */
 
@@ -32,6 +33,8 @@ const mockSectionsUpdate = vi.fn();
 const mockTablesCreate = vi.fn();
 const mockTablesDelete = vi.fn();
 const mockTablesUpdate = vi.fn();
+const mockTablesList = vi.fn();
+const mockReservationsList = vi.fn();
 const mockTeamGet = vi.fn();
 const mockTableCombinationsList = vi.fn().mockResolvedValue([]);
 const mockTableCombinationsCreate = vi.fn();
@@ -51,7 +54,9 @@ vi.mock("../hooks/useApiClient.js", () => ({
       create: mockTablesCreate,
       delete: mockTablesDelete,
       update: mockTablesUpdate,
+      list: mockTablesList,
     },
+    reservations: { list: mockReservationsList },
     venueTeam: { get: mockTeamGet },
     tableCombinations: {
       list: mockTableCombinationsList,
@@ -481,13 +486,25 @@ function createWrapper(
   };
 }
 
-function renderPage(id = "fp-1", search = "", queryClient?: QueryClient) {
+function renderPage(
+  id = "fp-1",
+  search = "",
+  queryClient?: QueryClient,
+  setLabel: (label: string | null) => void = vi.fn()
+) {
   const Wrapper = createWrapper(queryClient);
   return render(
     <Wrapper>
       <MemoryRouter initialEntries={[`/availability/floor-plans/${id}${search}`]}>
         <Routes>
-          <Route path="/availability/floor-plans/:id" element={<FloorPlanEditorPage />} />
+          <Route
+            path="/availability/floor-plans/:id"
+            element={
+              <RecordCrumbContext.Provider value={{ label: null, setLabel }}>
+                <FloorPlanEditorPage />
+              </RecordCrumbContext.Provider>
+            }
+          />
         </Routes>
       </MemoryRouter>
     </Wrapper>
@@ -503,6 +520,8 @@ beforeEach(async () => {
   mockUseTableStatuses.mockReturnValue({ statuses: new Map(), isStale: false });
   mockGuestSignalBadges.mockReturnValue(new Map());
   mockSectionsList.mockResolvedValue([]);
+  mockTablesList.mockResolvedValue({ data: [] });
+  mockReservationsList.mockResolvedValue({ data: [] });
   mockTeamGet.mockResolvedValue({ viewerRole: "manager" });
   const mod = await import("./FloorPlanEditorPage.js");
   FloorPlanEditorPage = mod.FloorPlanEditorPage;
@@ -601,8 +620,10 @@ describe("FloorPlanEditorPage", () => {
     it("keeps the plan on screen when a refresh fails, but not once it is gone (#14654)", async () => {
       const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
       mockGetById.mockResolvedValue({ ...FLOOR_PLAN, tables: [TABLE_A] });
-      renderPage("fp-1", "", queryClient);
+      const setLabel = vi.fn();
+      renderPage("fp-1", "", queryClient, setLabel);
       await waitFor(() => expect(screen.getByText("A1")).toBeDefined());
+      expect(setLabel).toHaveBeenLastCalledWith(FLOOR_PLAN.name);
 
       mockGetById.mockRejectedValue(new Error("offline"));
       await act(() => queryClient.invalidateQueries());
@@ -620,6 +641,7 @@ describe("FloorPlanEditorPage", () => {
       );
       await act(() => queryClient.invalidateQueries());
       await waitFor(() => expect(screen.queryByText("A1")).toBeNull());
+      expect(setLabel).toHaveBeenLastCalledWith(null);
     });
 
     it("retries fetch when retry button is clicked", async () => {
@@ -1352,6 +1374,27 @@ describe("FloorPlanEditorPage", () => {
       });
     });
 
+    it("keeps the failed wall save on screen when the plan is set active (#15181)", async () => {
+      mockGetById.mockResolvedValue({ ...FLOOR_PLAN, tables: [] });
+      mockUpdate.mockRejectedValueOnce(new Error("walls refused"));
+      mockSetActive.mockResolvedValue({ ...FLOOR_PLAN, isActive: true });
+      renderPage();
+      fireEvent.click(await screen.findByText("Stub add wall"));
+      fireEvent.click(screen.getByText("Save Changes"));
+      await screen.findByTestId("error-retry-banner");
+
+      fireEvent.click(screen.getByText("Set as Active"));
+      await waitFor(() => expect(mockSetActive).toHaveBeenCalledTimes(1));
+      await act(async () => {});
+      expect(screen.getByTestId("error-retry-banner")).toBeDefined();
+
+      mockUpdate.mockResolvedValue(FLOOR_PLAN);
+      fireEvent.click(screen.getByText("Retry"));
+      await waitFor(() => expect(mockUpdate).toHaveBeenCalledTimes(2));
+      await waitFor(() => expect(screen.queryByTestId("error-retry-banner")).toBeNull());
+      expect(mockSetActive).toHaveBeenCalledTimes(1);
+    });
+
     // Retry used to run the table save, which cleared the message and changed nothing (#15112).
     describe("Retry repeats what failed (#15112)", () => {
       const retry = async () => {
@@ -1572,24 +1615,25 @@ describe("FloorPlanEditorPage", () => {
   });
 
   describe("live status", () => {
-    it("threads useTableStatuses' map through to the canvas for each table", async () => {
+    it("keeps a seated table seated when the feed reports another booking on it (#15252)", async () => {
       mockUseTableStatuses.mockReturnValue({
-        statuses: new Map([["table-a", "seated"]]),
+        statuses: new Map([["table-a", "available"]]),
         isStale: false,
       });
       mockGetById.mockResolvedValue({ ...FLOOR_PLAN, tables: [TABLE_A] });
+      mockTablesList.mockResolvedValue({ data: [{ ...TABLE_A, status: "OCCUPIED" }] });
       renderPage();
 
       const tableButton = await screen.findByTestId("canvas-table-table-a");
-      expect(tableButton.getAttribute("data-status")).toBe("seated");
+      await waitFor(() => expect(tableButton.getAttribute("data-status")).toBe("seated"));
     });
 
-    it("leaves status undefined for a table with no live status data (no regression)", async () => {
+    it("shows a free table as available when nothing is booked on it", async () => {
       mockGetById.mockResolvedValue({ ...FLOOR_PLAN, tables: [TABLE_A] });
       renderPage();
 
       const tableButton = await screen.findByTestId("canvas-table-table-a");
-      expect(tableButton.getAttribute("data-status")).toBeNull();
+      await waitFor(() => expect(tableButton.getAttribute("data-status")).toBe("available"));
     });
 
     it("marks the canvas stale when useTableStatuses reports isStale", async () => {

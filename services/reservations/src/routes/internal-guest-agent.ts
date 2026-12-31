@@ -21,7 +21,15 @@ import {
 } from "@mbe/types";
 import { registerEndpoint } from "@mbe/service-bootstrap";
 import { validateDateString } from "@mbe/database";
-import { evaluateCancellationFee } from "../services/cancellation-policy.js";
+import type { CancellationFeeResult } from "@mbe/cancellation-policy";
+import type { Deposit } from "../generated/prisma/index.js";
+import {
+  evaluateCancellationFee,
+  feeAfterRefunds,
+  unsentRefundFee,
+  keptDepositFee,
+} from "../services/cancellation-policy.js";
+import { partyCame } from "../services/party-came.js";
 import {
   DuplicateGuestAgentConfirmNonceError,
   hashGuestAgentToken,
@@ -124,6 +132,32 @@ function computeBaseDepositCents(
   return policy.depositType === "per_person"
     ? policy.depositAmountCents * partySize
     : policy.depositAmountCents;
+}
+
+/** The fee and refund a guest's cancel would really make now, as `resolveDeposit` decides them. */
+function quoteCancellation(
+  deposit: Deposit | null,
+  policy: VenuePolicy | null,
+  came: boolean,
+  startTime: Date
+): CancellationFeeResult {
+  const unsent = deposit && unsentRefundFee(deposit);
+  if (unsent) return unsent;
+  const kept = deposit && keptDepositFee(deposit);
+  if (kept) return kept;
+  const isLive = deposit?.status === "held" || deposit?.status === "applied";
+  if (!isLive || came) return evaluateCancellationFee(null, startTime, new Date());
+  const fee = evaluateCancellationFee(
+    {
+      depositAmountCents: deposit.amountCents,
+      freeCancellationHours: policy?.freeCancellationHours ?? null,
+      lateCancellationFeePercent: policy?.lateCancellationFeePercent ?? null,
+      noShowFeePercent: policy?.noShowFeePercent ?? null,
+    },
+    startTime,
+    new Date()
+  );
+  return feeAfterRefunds(fee, deposit.amountCents, deposit.postCaptureRefundCents ?? 0);
 }
 
 const DIETARY_PREFIX = "Dietary restrictions:";
@@ -1046,22 +1080,12 @@ export function registerInternalGuestAgentRoutes(
           );
         }
 
-        const [deposit, policy] = await Promise.all([
+        const [deposit, policy, came] = await Promise.all([
           depositService.getByReservationId(reservation.id),
           venueService.getPolicyById(venueId),
+          partyCame(reservation),
         ]);
-        const fee = evaluateCancellationFee(
-          deposit && policy?.freeCancellationHours != null
-            ? {
-                depositAmountCents: deposit.amountCents,
-                freeCancellationHours: policy.freeCancellationHours,
-                lateCancellationFeePercent: policy.lateCancellationFeePercent ?? null,
-                noShowFeePercent: policy.noShowFeePercent ?? null,
-              }
-            : null,
-          new Date(reservation.startTime),
-          new Date()
-        );
+        const fee = quoteCancellation(deposit, policy, came, new Date(reservation.startTime));
 
         await recordAuditSafe(venueId, token.id, "modify_or_cancel_reservation", 200);
         return reply.code(200).send({
@@ -1071,8 +1095,10 @@ export function registerInternalGuestAgentRoutes(
             cancellationFee: {
               feeType: fee.feeType,
               feeAmountCents: fee.feeAmountCents,
-              refundAmountCents: fee.refundAmountCents,
-              depositAction: fee.depositAction,
+              refundAmountCents:
+                came && deposit?.status === "held" ? deposit.amountCents : fee.refundAmountCents,
+              // Money already put towards the meal stays there.
+              depositAction: came && deposit?.status === "applied" ? "forfeit" : fee.depositAction,
               depositAmountCents: deposit?.amountCents ?? 0,
               depositStatus: deposit?.status ?? null,
               currencyCode: policy?.currencyCode ?? DEFAULT_CURRENCY_CODE,

@@ -15,10 +15,13 @@ vi.mock("./venue.js", () => ({
   },
 }));
 
-vi.mock("./party-has-left.js", () => ({ partyHasLeft: vi.fn() }));
+vi.mock("./party-came.js", () => ({
+  partyCame: vi.fn(),
+  PARTY_WAS_SEATED_DETAIL: "seated",
+}));
 
 import { reservationService } from "./reservation.js";
-import { partyHasLeft } from "./party-has-left.js";
+import { partyCame } from "./party-came.js";
 import {
   DepositConcurrentUpdateError,
   DepositRefundLegIncompleteError,
@@ -139,12 +142,25 @@ describe("recordNoShow", () => {
     }
   });
 
-  it("refuses a party that sat down and has left, and keeps its deposit (#14683)", async () => {
-    vi.mocked(partyHasLeft).mockResolvedValueOnce(true);
+  it("records it when staff say that the party never sat down (#15086)", async () => {
+    vi.mocked(partyCame).mockResolvedValueOnce(true);
+    vi.mocked(depositService.getByReservationId).mockResolvedValueOnce(null as never);
+    vi.mocked(reservationService.update).mockResolvedValueOnce({
+      ...makeReservation(),
+      status: "NO_SHOW",
+    } as never);
+
+    const result = await recordNoShow(makeReservation(), makeLogger(), deposits, undefined, true);
+
+    expect(result.success).toBe(true);
+  });
+
+  it("asks first about a party that sat down, and keeps its deposit (#14683)", async () => {
+    vi.mocked(partyCame).mockResolvedValueOnce(true);
 
     const result = await recordNoShow(makeReservation(), makeLogger(), deposits);
 
-    expect(result).toMatchObject({ success: false, status: 409, code: "party-already-left" });
+    expect(result).toMatchObject({ success: false, status: 409, code: "party-was-seated" });
     expect(depositService.forfeit).not.toHaveBeenCalled();
     expect(reservationService.update).not.toHaveBeenCalled();
   });

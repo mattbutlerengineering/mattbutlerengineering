@@ -287,7 +287,7 @@ describe("TonightControl", () => {
       open();
       expect(screen.getByRole("link", { name: "Who can close in an emergency?" })).toHaveAttribute(
         "href",
-        "/settings"
+        "/settings?section=team"
       );
       fireEvent.click(screen.getByRole("button", { name: "Emergency: close tonight…" }));
       expect(screen.getByRole("dialog", { name: "Close dialog" })).toHaveAttribute(

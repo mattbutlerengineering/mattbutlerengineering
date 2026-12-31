@@ -1,4 +1,5 @@
 import type Stripe from "stripe";
+import { takesDepositsIn } from "@mbe/types";
 import {
   fromStripeAmount,
   ownRefundAmount,
@@ -30,6 +31,16 @@ export class StripeOperationError extends Error {
     this.code = typeof code === "string" ? code : undefined;
     this.isRetriable = isRetriable;
   }
+}
+
+/** Last line of defence: every new charge passes here, whatever its caller checked (#15104). */
+function assertChargeable(currency: string): void {
+  if (takesDepositsIn(currency)) return;
+  throw new StripeOperationError(
+    new Error(`Card payments are not available in ${currency.toUpperCase()}`),
+    "StripeInvalidRequestError",
+    false
+  );
 }
 
 /** Stripe error types that are transient and safe to retry. */
@@ -169,6 +180,7 @@ export class StripeService {
    * immediate automatic capture when `captureMethod: "automatic"` is requested).
    */
   async createPaymentIntent(options: CreatePaymentIntentOptions): Promise<PaymentIntentResult> {
+    assertChargeable(options.currency);
     const params: Stripe.PaymentIntentCreateParams = {
       amount: toStripeAmount(options.amountCents, options.currency),
       currency: options.currency,
@@ -264,6 +276,7 @@ export class StripeService {
    * deterministic idempotency key so retries never double-charge.
    */
   async chargeOffSession(options: ChargeOffSessionOptions): Promise<PaymentIntentResult> {
+    assertChargeable(options.currency);
     const params: Stripe.PaymentIntentCreateParams = {
       amount: toStripeAmount(options.amountCents, options.currency),
       currency: options.currency,
@@ -441,10 +454,13 @@ export class StripeService {
       if (charge == null || typeof charge === "string") {
         throw new Error(`PaymentIntent ${paymentIntentId} has no charge to read amounts from`);
       }
-      return {
-        capturedCents: fromStripeAmount(charge.amount_captured, charge.currency),
-        refundedCents: refundedAppAmount(charge.amount_refunded, charge.currency),
-      };
+      const capturedCents = fromStripeAmount(charge.amount_captured, charge.currency);
+      // The two round differently, so a fractional capture refunded in full would look owed.
+      const refundedCents =
+        charge.amount_refunded >= charge.amount_captured
+          ? capturedCents
+          : refundedAppAmount(charge.amount_refunded, charge.currency);
+      return { capturedCents, refundedCents };
     } catch (err) {
       wrapStripeError(err);
     }

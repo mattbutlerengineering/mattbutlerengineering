@@ -23,10 +23,10 @@ const SETUP: VenueReadiness = {
   progress: 33,
 };
 
-/** What `DashboardLayout` adds around `buildNavSections`: Sign Out (a control) and Chat (a concept). */
+/** What `DashboardLayout` adds around `buildNavSections`: Sign Out (a control) and the chat panel (a concept). */
 const LAYOUT_ITEMS: readonly NavItem[] = [
   { id: "signout", label: "Sign Out", action: { type: "signout" } },
-  { id: "chat", label: "Chat", action: { type: "chat" } },
+  { id: "chat-panel", label: "Chat panel", action: { type: "chat" } },
 ];
 
 const CONTROL_NAV_IDS: readonly string[] = ["signout"];

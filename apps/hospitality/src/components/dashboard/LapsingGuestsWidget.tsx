@@ -80,7 +80,7 @@ export function LapsingGuestsWidget({
                 </Text>
                 <LastWinBack guest={guest} />
               </div>
-              {guest.communicationPreference !== "transactional_only" && (
+              {guest.canReceiveWinBack && (
                 <Button
                   variant="secondary"
                   size="sm"

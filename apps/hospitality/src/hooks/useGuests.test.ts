@@ -193,6 +193,7 @@ function makeLapsingGuest(overrides: Partial<LapsingGuest> = {}): LapsingGuest {
     communicationPreference: "both",
     avgFrequencyDays: 7,
     daysSinceLastVisit: 21,
+    canReceiveWinBack: true,
     daysOverdue: 7,
     ...overrides,
   };

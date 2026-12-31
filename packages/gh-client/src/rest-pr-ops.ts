@@ -56,11 +56,13 @@ export function prList(ctx: RestContext, parsed: ParsedArgs): unknown[] {
     wantsCommits || wantsJsonField(parsed, "additions") || wantsJsonField(parsed, "deletions");
 
   let items: unknown[];
+  let searchedViaApi = false;
   const filters = search === undefined ? null : parseSearchFilters(search, parsed);
   if (search !== undefined && filters) {
     // Prefer repo-scoped endpoints: CCR sessions block the Search API (#6445).
     items = listPrsByFilters(ctx, parsed, filters, limit);
   } else if (search !== undefined) {
+    searchedViaApi = true;
     const query = buildSearchQuery(ctx, "pr", parsed, search);
     items = fetchAllPages(ctx, `/search/issues?q=${encodeURIComponent(query)}`, limit, "items");
   } else {
@@ -71,6 +73,14 @@ export function prList(ctx: RestContext, parsed: ParsedArgs): unknown[] {
   }
 
   const mapped = (items as RawPr[]).map(mapPr);
+  if (searchedViaApi && wantsJsonField(parsed, "headRefName")) {
+    // Search API items carry no `head`; one detail request per PR fills it in (#15289).
+    mapped.forEach((pr, i) => {
+      if (pr.headRefName !== undefined) return;
+      const { json } = apiRequest(ctx, "GET", `${pullsPath(ctx)}/${prNumberOf(items[i])}`);
+      pr.headRefName = (json as RawPr).head?.ref;
+    });
+  }
   if (!wantsStats) return mapped;
 
   return mapped.map((pr, i) => enrichPrStats(ctx, prNumberOf(items[i]), pr, wantsCommits));

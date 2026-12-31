@@ -1,6 +1,7 @@
 import type { TFunction } from "i18next";
 import type { Reservation } from "@mbe/types";
 import type { SuggestBooking, TableSuggestion } from "@mbe/availability";
+import { formatDurationLabel } from "../../utils/format.js";
 
 /** Converts API reservations to the pure engine's Date-backed booking shape, skipping invalid dates. */
 export function toSuggestBookings(
@@ -28,9 +29,13 @@ export function toSuggestBookings(
 }
 
 /** Formats a pure engine suggestion's structured reason into a crisp localized one-line sentence. */
-export function formatSuggestionReason(t: TFunction, suggestion: TableSuggestion): string {
+export function formatSuggestionReason(
+  t: TFunction,
+  suggestion: TableSuggestion,
+  locale: string
+): string {
   const { reason } = suggestion;
-  const minutes = reason.freeMinutes ?? 0;
+  const duration = formatDurationLabel((reason.freeMinutes ?? 0) * 60_000, locale);
   const count = reason.wastedSeats;
 
   switch (reason.code) {
@@ -51,7 +56,7 @@ export function formatSuggestionReason(t: TFunction, suggestion: TableSuggestion
     case "exact_fit_clear":
       return t("suggestedTable.reason.exactFitClear");
     case "exact_fit_before_next":
-      return t("suggestedTable.reason.exactFitBeforeNext", { minutes });
+      return t("suggestedTable.reason.exactFitBeforeNext", { duration });
     case "exact_fit":
       return t("suggestedTable.reason.exactFit");
     case "best_fit_quiet_section":
@@ -59,12 +64,12 @@ export function formatSuggestionReason(t: TFunction, suggestion: TableSuggestion
     case "best_fit_clear":
       return t("suggestedTable.reason.bestFitClear", { count });
     case "best_fit_before_next":
-      return t("suggestedTable.reason.bestFitBeforeNext", { count, minutes });
+      return t("suggestedTable.reason.bestFitBeforeNext", { count, duration });
     case "best_fit":
       return t("suggestedTable.reason.bestFit", { count });
     case "over_capacity":
       return t("suggestedTable.reason.overCapacity", { count: -count });
     case "tight_turn":
-      return t("suggestedTable.reason.tightTurn", { minutes });
+      return t("suggestedTable.reason.tightTurn", { duration });
   }
 }

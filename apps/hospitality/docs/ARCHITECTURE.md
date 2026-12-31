@@ -234,7 +234,7 @@ The vocabulary is owned by `SSE_EVENT_CATALOG` in `packages/types/src/sse-events
 | `hold:released`            | `ReservationHold`          | Remove hold indicator                                   |
 | `hold:confirmed`           | `Reservation`              | Convert to reservation                                  |
 | `floor-plan:created`       | `FloorPlan`                | Refetch the floor-plan list                             |
-| `guest:lapsing`            | `LapsingGuest[]`           | Refetch the lapsing-guests widget                       |
+| `guest:lapsing`            | `LapsingGuest[]`           | No refetch: the lapsing-guests GET emits it             |
 | `table-status:changed`     | `TableStatusDelta[]`       | Merge deltas into live table statuses (no refetch)      |
 | `reservation:guest-signal` | `GuestSignalEventData`     | Refetch reservations and tables (timeline, floor plan)  |
 | `presence:changed`         | `PresenceChangedEventData` | Full staff-presence snapshot for the venue (no refetch) |

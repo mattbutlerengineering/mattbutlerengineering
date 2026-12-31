@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, it, expect, vi } from "vitest";
 import { render, screen, fireEvent, within } from "@testing-library/react";
 import type { ComponentPropsWithRef, HTMLAttributes, ReactNode } from "react";
@@ -5,6 +7,8 @@ import { TableChoiceStep } from "./TableChoiceStep.js";
 import type { PublicTableMapTable } from "@mbe/api-client";
 
 vi.mock("@mattbutlerengineering/rialto", () => ({
+  Skeleton: () => <div data-testid="map-skeleton" />,
+  SkeletonGroup: ({ children }: { children: ReactNode }) => <div role="status">{children}</div>,
   Button: ({ children, ...props }: ComponentPropsWithRef<"button">) => (
     <button {...props}>{children}</button>
   ),
@@ -45,8 +49,18 @@ vi.mock("../floor-plan/FloorPlanCanvas", () => ({
     onTableSelect,
     selectedTableId,
     readOnly,
+    guestView,
+    floorPlan,
   }: {
-    tables: Array<{ id: string; name: string; maxCovers: number | null }>;
+    guestView?: boolean;
+    floorPlan: { layoutJson: { width: number; height: number } };
+    tables: Array<{
+      id: string;
+      name: string;
+      maxCovers: number | null;
+      isActive: boolean;
+      shapeMetadata: { x: number; y: number };
+    }>;
     tableStatuses: Map<string, string>;
     onTableSelect: (id: string | null) => void;
     selectedTableId: string | null;
@@ -54,13 +68,21 @@ vi.mock("../floor-plan/FloorPlanCanvas", () => ({
   }) => {
     if (canvasProps.throwOnRender) throw new Error("konva boom");
     return (
-      <div data-testid="map" data-readonly={String(readOnly)} data-selected={selectedTableId ?? ""}>
+      <div
+        data-testid="map"
+        data-readonly={String(readOnly)}
+        data-selected={selectedTableId ?? ""}
+        data-guest={String(guestView ?? false)}
+        data-plan={`${floorPlan.layoutJson.width}x${floorPlan.layoutJson.height}`}
+      >
         {tables.map((t) => (
           <button
             key={t.id}
             type="button"
             data-status={tableStatuses.get(t.id)}
             data-most={t.maxCovers}
+            data-active={String(t.isActive)}
+            data-at={`${t.shapeMetadata.x},${t.shapeMetadata.y}`}
             onClick={() => onTableSelect(t.id)}
           >
             map:{t.name}
@@ -287,6 +309,41 @@ describe("TableChoiceStep", () => {
   });
 });
 
+describe("TableChoiceStep layout", () => {
+  it("stacks a row's name and details inside their own column (#15296)", () => {
+    render(<TableChoiceStep tables={tables} notice={null} onChoose={vi.fn()} />);
+    const option = screen.getAllByRole("option")[0]!;
+    const column = within(option).getByText("Window 1").parentElement!;
+    expect(column).not.toBe(option);
+    expect(column.className).toContain("optionBody");
+  });
+
+  it("puts the preview after the list so it can stay at the bottom of the screen (#15295)", () => {
+    render(<TableChoiceStep tables={tables} notice={null} onChoose={vi.fn()} />);
+    fireEvent.click(screen.getAllByRole("option")[0]!);
+    const list = screen.getByRole("listbox");
+    const preview = screen.getByTestId("table-selection-preview");
+    expect(list.compareDocumentPosition(preview) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+});
+
+describe("guest concierge clearance", () => {
+  const css = (path: string) => readFileSync(join(import.meta.dirname, path), "utf-8");
+
+  it("pins the preview above the concierge pill where there is one (#15295)", () => {
+    expect(css("../../pages/PublicBookingPage.module.css")).toMatch(
+      /\.withConciergeClearance\s*\{[^}]*--concierge-clearance:/
+    );
+    expect(css("TableChoiceStep.module.css")).toMatch(
+      /\.preview\s*\{[^}]*inset-block-end:\s*var\(--concierge-clearance,/
+    );
+    // A focused row has to clear the raised preview too (WCAG 2.4.11).
+    expect(css("TableChoiceStep.module.css")).toMatch(
+      /scroll-margin-block-end:\s*calc\(14rem \+ var\(--concierge-clearance, 0px\)\)/
+    );
+  });
+});
+
 describe("TableChoiceStep map", () => {
   const placed = { x: 100, y: 80, width: 60, height: 60, shape: "square" };
   const mapped = [
@@ -327,13 +384,47 @@ describe("TableChoiceStep map", () => {
     expect(onChoose).toHaveBeenCalledWith("t2");
   });
 
+  it("asks for the guest view and marks an unpickable table inactive, not seated (#15294)", async () => {
+    render(<TableChoiceStep tables={mapped} notice={null} onChoose={vi.fn()} />);
+    const map = await screen.findByTestId("map");
+    expect(map.dataset.guest).toBe("true");
+    const taken = within(map).getByRole("button", { name: "map:Taken 3" });
+    expect(taken.dataset.active).toBe("false");
+    expect(taken.dataset.status).toBe("available");
+    expect(within(map).getByRole("button", { name: "map:Window 1" }).dataset.active).toBe("true");
+  });
+
+  it("frames the plan around the placed tables (#15297)", async () => {
+    const far = [
+      table({ id: "a", name: "A", shapeMetadata: { ...placed, x: 900, y: 700 } }),
+      table({ id: "b", name: "B", shapeMetadata: { ...placed, x: 1300, y: 900 } }),
+    ];
+    render(<TableChoiceStep tables={far} notice={null} onChoose={vi.fn()} />);
+    const map = await screen.findByTestId("map");
+    // 48 of padding outside each table's own footprint (60x60, centred on x/y).
+    expect(within(map).getByRole("button", { name: "map:A" }).dataset.at).toBe("78,78");
+    expect(within(map).getByRole("button", { name: "map:B" }).dataset.at).toBe("478,278");
+    expect(map.dataset.plan).toBe("556x356");
+  });
+
+  it("frames a rotated table by the space it actually takes (#15297)", async () => {
+    const long = { x: 500, y: 500, width: 300, height: 60, rotation: 90, shape: "rectangle" };
+    render(
+      <TableChoiceStep
+        tables={[table({ id: "a", name: "A", shapeMetadata: long })]}
+        notice={null}
+        onChoose={vi.fn()}
+      />
+    );
+    const map = await screen.findByTestId("map");
+    // Turned a quarter, it is 60 wide and 300 tall: 300 + 48 of padding each side.
+    expect(map.dataset.plan).toBe("400x396");
+  });
+
   it("highlights free fitting tables and leaves out tables with no position", async () => {
     render(<TableChoiceStep tables={mapped} notice={null} onChoose={vi.fn()} />);
     const map = await screen.findByTestId("map");
     expect(within(map).getByRole("button", { name: "map:Window 1" }).dataset.status).toBe(
-      "available"
-    );
-    expect(within(map).getByRole("button", { name: "map:Taken 3" }).dataset.status).not.toBe(
       "available"
     );
     expect(within(map).queryByRole("button", { name: "map:Unplaced 5" })).toBeNull();

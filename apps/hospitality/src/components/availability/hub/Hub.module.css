@@ -1,10 +1,4 @@
 /* The Availability hub: a date check, then five numbered rows, each a title, its lines and one action. */
-.page {
-  display: flex;
-  flex-direction: column;
-  gap: var(--rialto-space-md);
-}
-
 /* A link on the hub: underlined text with a target of at least 24 px, more on a phone. */
 .link {
   display: inline-flex;

@@ -56,6 +56,50 @@ export function buildDefaultMatrix(
   });
 }
 
+/** The days of one service that share their hours and rules, or that have none (`service: null`). */
+export interface ServiceDayGroup {
+  /** In display order, Monday first. */
+  readonly weekdays: readonly number[];
+  readonly service: WeeklyScheduleService | null;
+}
+
+/** Everything staff can set on a day, whatever order its keys were stored in. */
+const daySettings = (row: WeeklyScheduleService) =>
+  JSON.stringify(
+    [
+      row.opensAt,
+      row.lastSeatingAt,
+      row.closesAt,
+      row.seating,
+      [...row.bookingTypes].sort(),
+      row.rules ?? null,
+    ],
+    (_key, value: unknown) =>
+      value !== null && typeof value === "object" && !Array.isArray(value)
+        ? Object.fromEntries(Object.entries(value).sort(([a], [b]) => (a < b ? -1 : 1)))
+        : value
+  );
+
+/** One service's week as rows of equal days, by first day, with the days it does not run last. */
+export function groupServiceDays(
+  days: Readonly<Record<number, WeeklyScheduleService | null>>
+): ServiceDayGroup[] {
+  const groups = new Map<string, { weekdays: number[]; service: WeeklyScheduleService }>();
+  const without: number[] = [];
+  for (const weekday of WEEKDAY_ORDER) {
+    const service = days[weekday];
+    if (!service) {
+      without.push(weekday);
+      continue;
+    }
+    const key = daySettings(service);
+    const group = groups.get(key);
+    if (group) group.weekdays.push(weekday);
+    else groups.set(key, { weekdays: [weekday], service });
+  }
+  return [...groups.values(), ...(without.length ? [{ weekdays: without, service: null }] : [])];
+}
+
 /** Returns a new service-row array with the target `(schedule, service, weekday)` updated or removed. */
 export function upsertWeekdayService(
   rows: readonly WeeklyScheduleService[],

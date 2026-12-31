@@ -94,8 +94,6 @@ vi.mock("./ProfilePage.module.css", () => ({
     editPanelOpen: "editPanelOpen",
     editHeader: "editHeader",
     sectionHeader: "sectionHeader",
-    activityGrid: "activityGrid",
-    activityItem: "activityItem",
     retryWrapper: "retryWrapper",
     heroSkeleton: "heroSkeleton",
     heroSkeletonText: "heroSkeletonText",
@@ -312,15 +310,13 @@ describe("ProfilePage", () => {
       expect(screen.getAllByText("Verified").length).toBeGreaterThan(0);
     });
 
-    it("shows member since and last updated in account details", async () => {
+    it("states member since, last updated and email status once each (#15349)", async () => {
       renderPage();
 
-      await waitFor(() => {
-        expect(screen.getAllByText("Member Since").length).toBeGreaterThan(0);
-      });
-
-      expect(screen.getAllByText("January 2025").length).toBeGreaterThan(0);
-      expect(screen.getAllByText("Last Updated").length).toBeGreaterThan(0);
+      expect(await screen.findByText("Member Since")).toBeInTheDocument();
+      expect(screen.getByText("January 2025")).toBeInTheDocument();
+      expect(screen.getByText("Last Updated")).toBeInTheDocument();
+      expect(screen.getByText("Verified")).toBeInTheDocument();
     });
   });
 

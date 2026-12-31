@@ -3,7 +3,6 @@
   display: flex;
   align-items: center;
   gap: var(--rialto-space-md);
-  margin-block-end: var(--rialto-space-md);
 }
 
 .liveIndicator {
@@ -63,7 +62,6 @@
   display: grid;
   grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: var(--rialto-space-md);
-  margin-block-end: var(--rialto-space-lg);
 }
 
 .statsRow > * {
@@ -101,16 +99,10 @@
   }
 }
 
-/* Error banner between the toolbar and the table region (ux.md Screen 8) */
-.banner {
-  margin-block: var(--rialto-space-md);
-}
-
 /* Five text-row skeletons standing in for the table while it loads */
 .loading {
   display: grid;
   gap: var(--rialto-space-sm);
-  margin-block: var(--rialto-space-md);
 }
 
 .container {
@@ -122,7 +114,6 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--rialto-space-md);
-  margin-block-end: var(--rialto-space-lg);
   flex-wrap: wrap;
 }
 

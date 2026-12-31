@@ -13,6 +13,7 @@ import {
   DepositAlreadyCapturedError,
   DepositConcurrentUpdateError,
   DepositTransitionError,
+  DepositWrittenOffUncollectableError,
   type DepositService,
 } from "../services/deposit.js";
 import { getCurrentVenueId } from "../services/venue-context-store.js";
@@ -98,6 +99,7 @@ describe("depositTransitionHandler", () => {
     ["deposit-changed", 409, new DepositConcurrentUpdateError("dep-1", "refund")],
     ["deposit-already-done", 409, new DepositTransitionError("applied", "applied", [])],
     ["deposit-not-possible", 422, new DepositTransitionError("refunded", "applied", [])],
+    ["deposit-not-possible", 422, new DepositWrittenOffUncollectableError("dep-1")],
     [
       "deposit-already-charged",
       409,
@@ -111,6 +113,39 @@ describe("depositTransitionHandler", () => {
 
     expect(reply.code).toHaveBeenCalledWith(status);
     expect(reply.send).toHaveBeenCalledWith(expect.objectContaining({ status, code }));
+  });
+
+  describe("money kept from a party that sat down (#15086)", () => {
+    const keep = vi.fn();
+    const send = async (query: { despiteSeating?: "true" }, came = true) => {
+      vi.mocked(depositService.getById).mockResolvedValueOnce(APPLIED_DEPOSIT as never);
+      keep.mockResolvedValueOnce(APPLIED_DEPOSIT);
+      const partyCame = vi.fn().mockResolvedValue(came);
+      const reply = makeReply();
+      const handler = depositTransitionHandler(deposits, keep, partyCame).bind({} as never) as (
+        request: DepositTransitionRequest,
+        reply: FastifyReply
+      ) => Promise<unknown>;
+      await handler(Object.assign(makeRequest("dep-1"), { query }), reply);
+      return { reply, partyCame };
+    };
+
+    it("asks staff to confirm first", async () => {
+      const { reply, partyCame } = await send({});
+      expect(partyCame).toHaveBeenCalledWith("res-1");
+      expect(reply.code).toHaveBeenCalledWith(409);
+      expect(reply.send).toHaveBeenCalledWith(
+        expect.objectContaining({ code: "party-was-seated" })
+      );
+      expect(keep).not.toHaveBeenCalled();
+    });
+
+    it("goes ahead once they do, or when the party never sat down", async () => {
+      await send({ despiteSeating: "true" });
+      expect(keep).toHaveBeenCalledTimes(1);
+      await send({}, false);
+      expect(keep).toHaveBeenCalledTimes(2);
+    });
   });
 
   it("returns 404 without calling the transition when the venue cannot be resolved", async () => {

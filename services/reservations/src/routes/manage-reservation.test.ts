@@ -1,9 +1,16 @@
 import { describe, it, expect, vi, beforeAll, afterAll } from "vitest";
 import { buildApp } from "../app.js";
+import type * as PartyCame from "../services/party-came.js";
+import { partyCame } from "../services/party-came.js";
 import type { DomainServices } from "../services/domain-services.js";
 import type { FastifyInstance } from "fastify";
 import { generateManageToken, verifyManageToken } from "../services/manage-token.js";
 import { ManageReservationLookupSchema } from "@mbe/types";
+
+vi.mock("../services/party-came.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof PartyCame>()),
+  partyCame: vi.fn(async () => false),
+}));
 
 vi.mock("../notifications/index.js", () => {
   class MockResendNotificationAdapter {
@@ -355,6 +362,25 @@ describe("GET /public/v1/reservations/manage", () => {
     expect(response.json().data.venueCancellation).toBeNull();
   });
 
+  it.each([true, false])("says whether the party has sat down: %s (#15086)", async (came) => {
+    vi.mocked(partyCame).mockResolvedValueOnce(came);
+    vi.mocked(reservationService.getById).mockResolvedValueOnce(mockReservation as never);
+    vi.mocked(venueService.getById).mockResolvedValueOnce(mockVenue as never);
+    vi.mocked(depositService.getByReservationId).mockResolvedValueOnce({
+      amountCents: 5000,
+      currency: "usd",
+      status: "held",
+    } as never);
+
+    const response = await app.inject({
+      method: "GET",
+      url: `/public/v1/reservations/manage?token=${generateManageToken("res_1", "jane@example.com")}`,
+      remoteAddress: "10.0.0.2",
+    });
+
+    expect(response.json().data.partyCame).toBe(came);
+  });
+
   it("exposes a guest-safe deposit projection when a deposit exists (#12872)", async () => {
     const token = generateManageToken("res_1", "jane@example.com");
     vi.mocked(reservationService.getById).mockResolvedValueOnce(mockReservation as never);
@@ -383,11 +409,37 @@ describe("GET /public/v1/reservations/manage", () => {
       amountCents: 5000,
       currency: "usd",
       refundAmountCents: null,
+      postCaptureRefundCents: null,
       upgradeFeeChargedCents: null,
     });
     expect(response.body).not.toContain("pi_secret_123");
     expect(response.body).not.toContain("dep_internal");
     expect(ManageReservationLookupSchema.safeParse(body.data).success).toBe(true);
+  });
+
+  it("sends how much of an applied deposit was already refunded (#15360)", async () => {
+    const token = generateManageToken("res_1", "jane@example.com");
+    vi.mocked(reservationService.getById).mockResolvedValueOnce(mockReservation as never);
+    vi.mocked(venueService.getById).mockResolvedValueOnce(mockVenue as never);
+    vi.mocked(depositService.getByReservationId).mockResolvedValueOnce({
+      id: "dep_internal",
+      reservationId: "res_1",
+      amountCents: 5000,
+      currency: "usd",
+      status: "applied",
+      refundAmountCents: null,
+      postCaptureRefundCents: 5000,
+    } as never);
+
+    const response = await app.inject({
+      method: "GET",
+      url: `/public/v1/reservations/manage?token=${token}`,
+      remoteAddress: "10.0.0.2",
+    });
+
+    expect(response.statusCode).toBe(200);
+    expect(response.json().data.deposit.postCaptureRefundCents).toBe(5000);
+    expect(ManageReservationLookupSchema.safeParse(response.json().data).success).toBe(true);
   });
 
   it("returns 404 with a code extension when reservation not found", async () => {

@@ -22,6 +22,7 @@ import {
 import { useAvailabilityConfigV2 } from "../../hooks/useAvailabilityV2.js";
 import { useVenueFormat } from "../../hooks/useVenueFormat.js";
 import { changeSummaryText } from "./change-summary-text.js";
+import { PageBody } from "../PageBody.js";
 import { PageHeader } from "../PageHeader.js";
 import { ErrorRetryBanner } from "../ErrorRetryBanner.js";
 import { describeApiError } from "../../lib/describe-api-error.js";
@@ -140,7 +141,8 @@ export function AvailabilityHistoryPage(props: AvailabilityHistoryPageProps) {
     limit: PAGE_SIZE,
     ...(kind !== ALL ? { kind } : {}),
     ...(person === ME && user ? { actorId: user.id } : {}),
-    ...(range.start && range.end ? { from: range.start, to: range.end } : {}),
+    // One day picked shows that date in the field, so list that day.
+    ...(range.start ? { from: range.start, to: range.end ?? range.start } : {}),
   };
   const history = useAvailabilityChanges({ venueId, query });
   const { items } = history;
@@ -225,8 +227,9 @@ export function AvailabilityHistoryPage(props: AvailabilityHistoryPageProps) {
   }
 
   return (
-    <div className={styles.page} data-testid="history-page">
+    <div data-testid="history-page">
       <PageHeader
+        width="form"
         title={t("availability.history.title")}
         aside={
           onViewAllActivity ? (
@@ -236,52 +239,54 @@ export function AvailabilityHistoryPage(props: AvailabilityHistoryPageProps) {
           ) : undefined
         }
       />
-      <Stack gap="md">
-        <div className={styles.filters}>
-          <Select
-            label={t("availability.history.typeLabel")}
-            value={kind}
-            onChange={setKind}
-            options={[
-              { value: ALL, label: t("availability.history.typeAll") },
-              { value: "config", label: t("availability.history.typeConfig") },
-              { value: "closure", label: t("availability.history.typeClosure") },
-              { value: "reopen", label: t("availability.history.typeReopen") },
-              { value: "tonight", label: t("availability.history.typeTonight") },
-              { value: "tonight_end", label: t("availability.history.typeTonightEnded") },
-              { value: "revert", label: t("availability.history.typeRevert") },
-            ]}
-          />
-          <Select
-            label={t("availability.history.personLabel")}
-            value={person}
-            onChange={setPerson}
-            options={[
-              { value: ALL, label: t("availability.history.personAll") },
-              { value: ME, label: t("availability.history.personMe") },
-            ]}
-          />
-          <DateRangePicker
-            ref={rangeRef}
-            label={t("availability.history.rangeLabel")}
-            placeholder={t("availability.history.rangePlaceholder")}
-            locale={format.locale}
-            value={range}
-            onChange={setRange}
-          />
-          {range.start !== null && (
-            <Button
-              variant="secondary"
-              size="sm"
-              className={styles.clearRange}
-              onClick={clearRange}
-            >
-              {t("availability.history.rangeClear")}
-            </Button>
-          )}
-        </div>
-        {body}
-      </Stack>
+      <PageBody width="form">
+        <Stack gap="md">
+          <div className={styles.filters}>
+            <Select
+              label={t("availability.history.typeLabel")}
+              value={kind}
+              onChange={setKind}
+              options={[
+                { value: ALL, label: t("availability.history.typeAll") },
+                { value: "config", label: t("availability.history.typeConfig") },
+                { value: "closure", label: t("availability.history.typeClosure") },
+                { value: "reopen", label: t("availability.history.typeReopen") },
+                { value: "tonight", label: t("availability.history.typeTonight") },
+                { value: "tonight_end", label: t("availability.history.typeTonightEnded") },
+                { value: "revert", label: t("availability.history.typeRevert") },
+              ]}
+            />
+            <Select
+              label={t("availability.history.personLabel")}
+              value={person}
+              onChange={setPerson}
+              options={[
+                { value: ALL, label: t("availability.history.personAll") },
+                { value: ME, label: t("availability.history.personMe") },
+              ]}
+            />
+            <DateRangePicker
+              ref={rangeRef}
+              label={t("availability.history.rangeLabel")}
+              placeholder={t("availability.history.rangePlaceholder")}
+              locale={format.locale}
+              value={range}
+              onChange={setRange}
+            />
+            {range.start !== null && (
+              <Button
+                variant="secondary"
+                size="sm"
+                className={styles.clearRange}
+                onClick={clearRange}
+              >
+                {t("availability.history.rangeClear")}
+              </Button>
+            )}
+          </div>
+          {body}
+        </Stack>
+      </PageBody>
     </div>
   );
 }

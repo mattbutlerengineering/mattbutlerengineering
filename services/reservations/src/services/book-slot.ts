@@ -37,13 +37,39 @@ export function tableAdvisoryLockSql(tableId: string): Prisma.Sql {
  * makes an in-flight booking and that save serialise: either the save waits for this commit and
  * its scan sees the booking, or this waits for the save and the gate reads the new config.
  *
- * Lock order is venue row -> table advisory lock, so call it BEFORE `tableAdvisoryLockSql`. The
+ * Lock order is venue row -> venue and date -> table advisory lock, so call it BEFORE both. The
  * closure command CASes the venue row and then, moving a booking, takes the table advisory lock
  * (`closure-apply.ts` `targetTaken`); the same order on both sides cannot form a cycle. Share locks
  * do not conflict with each other, so bookings never block one another here (#7679).
  */
-function venueShareLockSql(venueId: string): Prisma.Sql {
+export function venueShareLockSql(venueId: string): Prisma.Sql {
   return Prisma.sql`SELECT 1 FROM venues WHERE id = ${venueId} FOR SHARE`;
+}
+
+/**
+ * Serialises guest bookings for one venue and date where a pacing cap may apply (#15068), so two
+ * guests booking different tables at once cannot both read the covers from before the other's.
+ * Takes nothing when no cap is set for the venue, its services or the date.
+ *
+ * Lock order is venue row -> venue and date -> tables. The two-key form keeps it apart from the
+ * one-key table locks. It must be its own statement before the gate reads: under read committed,
+ * only a statement that starts after the lock is granted sees what the last holder wrote.
+ */
+function pacingLockSql(venueId: string, serviceDate: string): Prisma.Sql {
+  return Prisma.sql`SELECT pg_advisory_xact_lock(hashtext(${venueId}), hashtext(${serviceDate}))
+    WHERE EXISTS (
+      SELECT 1 FROM venues
+      WHERE id = ${venueId} AND settings #> '{pacingRules,0,maxCoversPerSlot}' IS NOT NULL
+    ) OR EXISTS (
+      SELECT 1 FROM weekly_schedule_services
+      WHERE venue_id = ${venueId} AND rules -> 'pacing' IS NOT NULL
+    ) OR EXISTS (
+      SELECT 1 FROM date_exceptions
+      WHERE venue_id = ${venueId} AND deleted_at IS NULL
+        AND starts_on <= ${serviceDate}::date AND (ends_on IS NULL OR ends_on >= ${serviceDate}::date)
+        AND (pacing_cap IS NOT NULL
+          OR jsonb_path_exists(services, '$.services[*].rules.pacing'))
+    )`;
 }
 
 const TABLE_CHANGED_MESSAGE = "Table has changed and can no longer take this party";
@@ -195,7 +221,8 @@ async function hasLeft(
  * invariant lives in exactly one place and cannot be silently dropped by a
  * call site. Under a per-table advisory lock inside a single transaction it:
  *
- *   1. acquires the advisory lock (serializes writes for this table),
+ *   1. acquires the advisory locks (serializes writes for this table, and for a guest's
+ *      booking under a pacing cap, for the venue and date),
  *   2. runs the optional caller guard (e.g. hold-expiry),
  *   3. re-checks conflicting reservations (and holds, when requested),
  *   4. judges the availability gate (when requested; pacing, closures),
@@ -229,6 +256,10 @@ export async function bookSlot<T>(intent: BookSlotIntent<T>): Promise<SlotWriteR
 
   return inVenueTransaction(prisma, venueId, async (tx): Promise<SlotWriteResult<T>> => {
     if (gate && venueId) await tx.$executeRaw(venueShareLockSql(venueId));
+    // Pacing is a soft limit for staff, who may override it, so only guests wait here.
+    if (gate?.channel === "online" && venueId) {
+      await tx.$executeRaw(pacingLockSql(venueId, toDateString(date)));
+    }
 
     for (const lockId of lockTableIds) {
       await tx.$executeRaw(tableAdvisoryLockSql(lockId));

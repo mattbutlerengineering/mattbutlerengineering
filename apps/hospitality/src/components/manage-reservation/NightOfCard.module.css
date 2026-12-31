@@ -2,6 +2,13 @@
   padding: var(--rialto-space-lg);
 }
 
+/* A phone has no width to spare for a second inset inside the card's own padding. */
+@media (max-width: 639px) {
+  .inset {
+    padding: 0;
+  }
+}
+
 /* The venue's own line breaks are kept; the text is rendered as text, never markup */
 .note {
   white-space: pre-wrap;

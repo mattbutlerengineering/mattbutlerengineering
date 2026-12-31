@@ -6,6 +6,7 @@ export interface LegacyDayHours {
   open: string;
   close: string;
   closed?: boolean;
+  periods?: { open: string; close: string }[];
 }
 
 export type LegacyOperatingHours = Record<Weekday, LegacyDayHours>;
@@ -88,4 +89,39 @@ export function weeklyHoursOf(
   };
 
   return Object.fromEntries(WEEKDAYS.map((day) => [day, dayHours(day)])) as LegacyOperatingHours;
+}
+
+/**
+ * Adds `periods` to each day of `hours` whose services leave a gap, so lunch and dinner do not
+ * read as open straight through. A day whose range does not match `rows` is left as it is.
+ */
+export function withOpeningPeriods(
+  hours: LegacyOperatingHours,
+  rows: readonly Pick<WeeklyScheduleService, "weekday" | "opensAt" | "closesAt">[]
+): LegacyOperatingHours {
+  const result = { ...hours };
+  for (const day of WEEKDAYS) {
+    const stored = hours[day];
+    // WEEKDAYS is Monday-first; stored weekday is 0 = Sunday .. 6 = Saturday.
+    const storedWeekday = (WEEKDAYS.indexOf(day) + 1) % 7;
+    const merged: { from: number; to: number }[] = [];
+    const services = rows
+      .filter((r) => r.weekday === storedWeekday)
+      .sort((a, b) => a.opensAt - b.opensAt);
+    for (const { opensAt, closesAt } of services) {
+      const last = merged[merged.length - 1];
+      if (last && opensAt <= last.to) last.to = Math.max(last.to, closesAt);
+      else merged.push({ from: opensAt, to: closesAt });
+    }
+    if (!stored || stored.closed || merged.length < 2) continue;
+    const matches =
+      clock(merged[0]!.from) === stored.open &&
+      clock(merged[merged.length - 1]!.to) === stored.close;
+    if (!matches) continue;
+    result[day] = {
+      ...stored,
+      periods: merged.map(({ from, to }) => ({ open: clock(from), close: clock(to) })),
+    };
+  }
+  return result;
 }

@@ -59,7 +59,7 @@ function buildNavItems(
       label: item.label,
       group,
       icon: iconFor(item.id, item.resource),
-      ...(item.id === "chat" ? { shortcut: [modKey, "J"] } : {}),
+      ...(item.id === "chat-panel" ? { shortcut: [modKey, "J"] } : {}),
       onSelect: () => runAction(item.action),
     }));
   });

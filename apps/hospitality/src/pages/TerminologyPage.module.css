@@ -1,18 +1,9 @@
 /* Terminology: a reading page, one column, comfortable measure, fine at 375px.
-   The relationship diagram widens past the reading column so all four node columns sit
+   The relationship diagram sits below that column and is wider, so all four node columns fit
    beside the term panel without clipping on wide screens. */
-.page {
-  display: flex;
-  flex-direction: column;
-  gap: var(--rialto-space-xl);
-}
-
-.page > :not(.diagramSection) {
-  max-inline-size: 48rem;
-}
-
 .diagramSection {
   max-inline-size: 64rem;
+  margin-block-start: var(--rialto-space-lg);
 }
 
 .section {
@@ -48,24 +39,4 @@
 .prose {
   max-inline-size: 65ch;
   overflow-wrap: anywhere;
-}
-
-/* As the other help pages: underlined text with a target of at least 24 px. */
-.link {
-  display: inline-flex;
-  align-items: center;
-  min-block-size: var(--rialto-space-lg);
-  min-inline-size: var(--rialto-space-lg);
-  color: var(--rialto-text-primary);
-  text-decoration: underline;
-}
-
-.link:hover {
-  color: var(--rialto-text-secondary);
-}
-
-.link:focus-visible {
-  outline: none;
-  border-radius: var(--rialto-radius-default);
-  box-shadow: var(--rialto-shadow-focus);
 }

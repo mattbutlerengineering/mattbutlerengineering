@@ -40,6 +40,11 @@ test.describe("Chat page viewport fit", () => {
       await page.evaluate(() => document.fonts.ready);
 
       await expect.poll(() => fit(input)).toEqual(FITS);
+
+      // On a phone the buttons sit below the field, so the hint has the full width (#15355).
+      const field = (await input.boundingBox())!;
+      const send = (await page.getByRole("button", { name: "Send", exact: true }).boundingBox())!;
+      expect(send.y >= field.y + field.height).toBe(viewport.width < 640);
     });
   }
 
@@ -67,8 +72,7 @@ test.describe("Chat page viewport fit", () => {
     await page.emulateMedia({ reducedMotion: "reduce" });
     await page.setViewportSize({ width: 375, height: 812 });
     await page.goto("timeline");
-    await page.getByRole("button", { name: "Open sidebar" }).click();
-    await page.getByRole("button", { name: "Chat", exact: true }).click();
+    await page.getByRole("button", { name: "Chat panel", exact: true }).click();
     const drawer = page.getByRole("dialog", { name: "Chat" });
     await expect(drawer).toBeVisible();
     await expect(drawer.getByTestId("resource-sticker-chat")).toHaveCount(1);
@@ -94,7 +98,7 @@ test.describe("Chat page viewport fit", () => {
     await page.emulateMedia({ reducedMotion: "reduce" });
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.goto("timeline");
-    await page.getByRole("button", { name: "Chat", exact: true }).click();
+    await page.getByRole("button", { name: "Chat panel", exact: true }).click();
     const drawer = page.getByRole("complementary", { name: "Chat" });
     await expect(drawer.getByTestId("resource-sticker-chat")).toHaveCount(1);
 
@@ -122,7 +126,7 @@ test.describe("Chat page viewport fit", () => {
     expect(pageInfinite).toBe(0);
 
     await page.goto("timeline");
-    await page.getByRole("button", { name: "Chat", exact: true }).click();
+    await page.getByRole("button", { name: "Chat panel", exact: true }).click();
     await expect(page.getByRole("complementary", { name: "Chat" })).toBeVisible();
     const drawerInfinite = await page.evaluate(
       () =>

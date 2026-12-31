@@ -12,7 +12,8 @@ const PAGE_HEADER_ROUTES: ReadonlySet<string> = new Set(["guests"]);
  * Both toolbar checks for one width, in a single browser round trip (#12721): the controls beside
  * the search field, then, on a page-header route, the header row. Returns one message per failure.
  *
- * The toolbar is the nearest ancestor of the input that is a flex container with another child.
+ * The toolbar is the nearest ancestor of the input that is a flex or grid container with another child
+ * (Reservations lays its toolbar out as a grid on a narrow page).
  * Beside the field, each other child is checked two ways: every button or radio inside it ends
  * inside the toolbar's content box, and nothing inside it is clipped by its own overflow (#10262:
  * the Admin status filter shrank from 190px to 110px under a 19rem search field and lost
@@ -25,10 +26,10 @@ export async function toolbarProblems(input: Locator, route: string): Promise<st
     let toolbar: HTMLElement | null = el.parentElement;
     while (toolbar) {
       const hasOther = Array.from(toolbar.children).some((child) => !child.contains(el));
-      if (hasOther && getComputedStyle(toolbar).display.includes("flex")) break;
+      if (hasOther && /flex|grid/.test(getComputedStyle(toolbar).display)) break;
       toolbar = toolbar.parentElement;
     }
-    if (!toolbar) throw new Error("search field has no flex toolbar with a sibling control");
+    if (!toolbar) throw new Error("search field has no toolbar with a sibling control");
     const slack = 0.5; // sub-pixel layout rounding
     const name = (node: Element) => (node.textContent ?? "").trim().slice(0, 24) || node.tagName;
     const contentBox = (node: HTMLElement) => {

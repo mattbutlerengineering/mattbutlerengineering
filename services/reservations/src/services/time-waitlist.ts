@@ -82,11 +82,12 @@ export interface TimeWaitlistStore {
   /**
    * The ids of the waiting entries whose guest claimed an offer for that date and has a booking
    * for it (#14922). The claim is what shows the phone is theirs: the offer was texted to it.
+   * An entry they made after booking is not one of these: they still want that time (#15188).
    */
   findAlreadyBooked(
     venueId: string,
     serviceDate: string,
-    waiting: readonly Pick<TimeWaitlistEntryRecord, "id" | "guestPhone">[]
+    waiting: readonly Pick<TimeWaitlistEntryRecord, "id" | "guestPhone" | "createdAt">[]
   ): Promise<ReadonlySet<string>>;
   findActiveOfferedForSlot(
     venueId: string,
@@ -250,7 +251,7 @@ export function createPrismaTimeWaitlistStore(): TimeWaitlistStore {
     async findAlreadyBooked(venueId, serviceDate, waiting) {
       const claimed = await prisma.timeWaitlistEntry.findMany({
         where: { venueId, serviceDate, status: "CLAIMED" },
-        select: { guestPhone: true, claimSessionId: true },
+        select: { guestPhone: true, claimSessionId: true, updatedAt: true },
       });
       if (claimed.length === 0) return new Set();
 
@@ -261,22 +262,43 @@ export function createPrismaTimeWaitlistStore(): TimeWaitlistStore {
             date: new Date(serviceDate),
             status: { notIn: [...NOT_BOOKED_STATUSES] },
           },
-          select: { originSessionId: true, guestPhone: true, guest: { select: { phone: true } } },
+          select: {
+            createdAt: true,
+            originSessionId: true,
+            guestPhone: true,
+            guest: { select: { phone: true } },
+          },
         }),
         getPhoneCountry(prisma, venueId),
       ]);
       const phoneOf = (phone: string | null | undefined) => normalizeGuestPhone(phone, country);
-      // The booking form takes a phone or an email, so the claimed table's booking may have no phone.
-      const sessions = new Set(bookings.map((b) => b.originSessionId));
-      const bookedPhones = new Set(bookings.map((b) => phoneOf(b.guestPhone ?? b.guest?.phone)));
-      const done = new Set<string | null>();
-      for (const { guestPhone, claimSessionId } of claimed) {
+      // When each guest last booked, by the phone their offer was texted to.
+      const bookedAt = new Map<string, Date>();
+      // Nothing changes an entry after its claim, so `updatedAt` is when it was claimed.
+      for (const { guestPhone, claimSessionId, updatedAt } of claimed) {
         const phone = phoneOf(guestPhone);
-        const hasBooked =
-          (claimSessionId !== null && sessions.has(claimSessionId)) || bookedPhones.has(phone);
-        if (phone !== null && hasBooked) done.add(phone);
+        if (phone === null) continue;
+        for (const booking of bookings) {
+          // The booking form takes a phone or an email, so the claimed table's booking may have no
+          // phone: the session finds it. The phone finds a guest who claims in one session and
+          // starts over in another. A booking from before the claim is another table, and leaves
+          // them in line (#15187).
+          const isTheirs =
+            (claimSessionId !== null && booking.originSessionId === claimSessionId) ||
+            (booking.createdAt >= updatedAt &&
+              phoneOf(booking.guestPhone ?? booking.guest?.phone) === phone);
+          const last = bookedAt.get(phone);
+          if (isTheirs && (!last || booking.createdAt > last)) {
+            bookedAt.set(phone, booking.createdAt);
+          }
+        }
       }
-      return new Set(waiting.filter((e) => done.has(phoneOf(e.guestPhone))).map((e) => e.id));
+      const hasBookedSinceJoining = (entry: (typeof waiting)[number]) => {
+        const phone = phoneOf(entry.guestPhone);
+        const last = phone === null ? undefined : bookedAt.get(phone);
+        return last !== undefined && last >= entry.createdAt;
+      };
+      return new Set(waiting.filter(hasBookedSinceJoining).map((entry) => entry.id));
     },
     findActiveOfferedForSlot(venueId, serviceDate, requestedTime, now) {
       return prisma.timeWaitlistEntry.findFirst({
@@ -512,7 +534,7 @@ export function createTimeWaitlistService(deps: TimeWaitlistServiceDeps) {
   /**
    * Re-runs the full availability pipeline for the entries waiting for one of the freed times,
    * longest-waiting first, each at the exact time it asked for. A guest who booked the table they
-   * were offered is passed over for that day, and keeps their place (#14922). Offers ONLY the first whose
+   * were offered is passed over for the times they joined before, and keeps their place (#14922). Offers ONLY the first whose
    * pipeline run returns `available`, sends SMS, and schedules a 30-min expiry job. No hold is
    * created until the guest opens the claim link.
    */

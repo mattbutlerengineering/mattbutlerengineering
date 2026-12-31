@@ -29,6 +29,7 @@ export const publicProposalRoutes: FastifyPluginAsync = async (fastify) => {
             slug: v.venue.slug,
             currencyCode: v.venue.currencyCode,
             ...(v.venue.address ? { address: v.venue.address } : {}),
+            ...(v.venue.phone ? { phone: v.venue.phone } : {}),
             ...(v.venue.theme ? { theme: v.venue.theme } : {}),
           },
           date: v.date,

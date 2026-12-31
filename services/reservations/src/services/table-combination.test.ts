@@ -123,7 +123,7 @@ describe("tableCombinationService", () => {
   });
 
   it("creates a combination when all tableIds belong to the venue", async () => {
-    mockTx.table.count.mockResolvedValueOnce(2);
+    mockTx.table.count.mockResolvedValue(2);
     mockTx.tableCombination.create.mockResolvedValueOnce(ROW);
     const res = await tableCombinationService.create("venue-1", {
       name: " T1 + T2 ",
@@ -138,7 +138,7 @@ describe("tableCombinationService", () => {
   });
 
   it("maps duplicate combination name unique violations to duplicate_name", async () => {
-    mockTx.table.count.mockResolvedValueOnce(2);
+    mockTx.table.count.mockResolvedValue(2);
     mockTx.tableCombination.create.mockRejectedValueOnce(
       new Prisma.PrismaClientKnownRequestError("Unique failed", {
         code: "P2002",
@@ -283,6 +283,26 @@ describe("tableCombinationService", () => {
     });
   });
 
+  describe("creating a set with a switched-off table (#15379)", () => {
+    const request = { name: "T1 + T2", tableIds: ["t1", "t2"], minSeats: 5, maxSeats: 8 };
+
+    it("is refused when the set would be active", async () => {
+      mockTx.table.count.mockResolvedValueOnce(2).mockResolvedValueOnce(1);
+      expect(await tableCombinationService.create("venue-1", request)).toEqual({
+        ok: false,
+        error: "new_tables_unavailable",
+      });
+      expect(mockTx.tableCombination.create).not.toHaveBeenCalled();
+    });
+
+    it("is allowed when the set is saved switched off", async () => {
+      mockTx.table.count.mockResolvedValueOnce(2);
+      mockTx.tableCombination.create.mockResolvedValueOnce({ ...ROW, isActive: false });
+      const res = await tableCombinationService.create("venue-1", { ...request, isActive: false });
+      expect(res.ok).toBe(true);
+    });
+  });
+
   describe("switching a set back on (#14434)", () => {
     it.each([
       ["a deleted table", [{ tableId: "t1" }], 1],
@@ -333,7 +353,7 @@ describe("tableCombinationService", () => {
     ).toBeNull();
   });
 
-  it("rejects foreign-venue combinationId on hold creation, reservation creation, and reservation move", async () => {
+  it("rejects foreign-venue combinationId on hold creation, reservation creation, reservation move, and walk-in", async () => {
     const future = new Date(Date.now() + 2 * 24 * 60 * 60 * 1000);
     const dateStr = future.toISOString().slice(0, 10);
     const startIso = `${dateStr}T18:00:00.000Z`;
@@ -388,5 +408,14 @@ describe("tableCombinationService", () => {
       combinationId: "foreign-comb",
     });
     expect(updateRes).toEqual({ success: false, refusal: { kind: "table_not_in_venue" } });
+
+    mockTx.tableCombination.findFirst.mockResolvedValueOnce(null);
+    const walkInRes = await reservationService.createWalkIn({
+      venueId: "venue-1",
+      tableId: "t1",
+      combinationId: "foreign-comb",
+      partySize: 8,
+    });
+    expect(walkInRes).toEqual({ success: false, refusal: { kind: "table_not_in_venue" } });
   });
 });

@@ -14,6 +14,7 @@ import {
 } from "@mattbutlerengineering/rialto";
 import { useVenueFormat } from "../../hooks/useVenueFormat.js";
 import { describeGuestApiError } from "../../lib/describe-api-error.js";
+import { arrivalDate } from "../../utils/service-day.js";
 import { mayLoadLater } from "../error-page/load-failure.js";
 import { appUrl } from "../../lib/host-brand.js";
 import { formatSlotAlertWindow } from "./WaitlistJoinView.js";
@@ -271,7 +272,6 @@ export function SlotAlertManageView({
     );
   }
 
-  const formattedDate = format.formatLongDate(currentAlert.date);
   const windowLabel = formatSlotAlertWindow(
     currentAlert.windowStartMin,
     currentAlert.windowEndMin,
@@ -281,6 +281,11 @@ export function SlotAlertManageView({
   const offerEnded = claimOutcome?.kind === "already_claimed" || claimOutcome?.kind === "expired";
   const isWaiting = currentAlert.status === "WAITING";
   const isNotified = currentAlert.status === "NOTIFIED" && !offerEnded;
+  // Without the venue's zone this would read on the device's clock, a wrong time to turn up at.
+  const offeredStart = isNotified && venueTimezone ? currentAlert.offeredStartTime : null;
+  const formattedDate = format.formatLongDate(
+    offeredStart ? arrivalDate(currentAlert.date, offeredStart, venueTimezone) : currentAlert.date
+  );
   const isTerminal =
     currentAlert.status === "CANCELLED" ||
     currentAlert.status === "CLAIMED" ||
@@ -290,11 +295,20 @@ export function SlotAlertManageView({
   return (
     <div className={styles.container}>
       <Card>
-        <Stack gap="md" className={styles.cardInset}>
-          <Heading level={1}>{t(statusHeadingKey(currentAlert))}</Heading>
-          <Text variant="body" color="secondary">
-            {t(statusBodyKey(currentAlert))}
-          </Text>
+        <Stack gap="md">
+          <Heading level={1} size={3}>
+            {claimOutcome?.kind === "already_claimed"
+              ? t("bookingWidget.slotAlert.manage.alreadyClaimedTitle")
+              : claimOutcome?.kind === "expired"
+                ? t("bookingWidget.slotAlert.manage.offerExpiredTitle")
+                : t(statusHeadingKey(currentAlert))}
+          </Heading>
+          {/* A refused claim is explained in the warning below. */}
+          {!offerEnded && (
+            <Text variant="body" color="secondary">
+              {t(statusBodyKey(currentAlert))}
+            </Text>
+          )}
           {isNotified && !claimToken && (
             <Text variant="body">{t("bookingWidget.slotAlert.manage.notifiedClaimHint")}</Text>
           )}
@@ -312,6 +326,14 @@ export function SlotAlertManageView({
               </Text>
               <Text variant="body">{formattedDate}</Text>
             </div>
+            {offeredStart && (
+              <div className={styles.detailRow}>
+                <Text variant="body" color="secondary">
+                  {t("bookingWidget.slotAlert.manage.offeredTimeLabel")}
+                </Text>
+                <Text variant="body">{format.formatTime(offeredStart)}</Text>
+              </div>
+            )}
             <div className={styles.detailRow}>
               <Text variant="body" color="secondary">
                 {t("bookingWidget.slotAlert.manage.windowLabel")}
@@ -339,13 +361,13 @@ export function SlotAlertManageView({
       </Card>
 
       {claimOutcome?.kind === "already_claimed" && (
-        <Alert variant="warning" title={t("bookingWidget.slotAlert.manage.alreadyClaimedTitle")}>
+        <Alert variant="warning" title={t("bookingWidget.slotAlert.claimFailedTitle")}>
           {t("bookingWidget.slotAlert.manage.alreadyClaimedBody")}
         </Alert>
       )}
 
       {claimOutcome?.kind === "expired" && (
-        <Alert variant="warning" title={t("bookingWidget.slotAlert.manage.offerExpiredTitle")}>
+        <Alert variant="warning" title={t("bookingWidget.slotAlert.claimFailedTitle")}>
           {t("bookingWidget.slotAlert.manage.offerExpiredBody")}
         </Alert>
       )}

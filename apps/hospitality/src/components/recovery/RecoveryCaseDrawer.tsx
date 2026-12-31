@@ -18,6 +18,7 @@ import { useVenueFormat } from "../../hooks/useVenueFormat.js";
 import { describeApiError } from "../../lib/describe-api-error.js";
 import { formatCurrencyFromCents } from "../../utils/format.js";
 import { ErrorRetryBanner } from "../ErrorRetryBanner.js";
+import { isNotFound } from "../../lib/blocks-page.js";
 import { depositStatusWord } from "../timeline/status-keys.js";
 import { tableStatusWord } from "../timeline/table-status-menu.js";
 import {
@@ -60,29 +61,32 @@ function EvidenceSection({ title, children }: { title: string; children: ReactNo
   );
 }
 
-/** The Timeline drops these bookings, so a link to one would open with nothing selected. */
-const OFF_TIMELINE = new Set(["CANCELLED", "NO_SHOW"]);
+/** A link alone would not say why the guest never sat down. */
+const NEVER_SAT = new Set(["CANCELLED", "NO_SHOW"]);
 
 /**
  * The booking names the guest and how to reach them, which the case does not. Reads the booking
- * as it is now: the snapshot's date is frozen at case creation. Unreadable (still loading, or
- * another venue's id answering 404) shows nothing.
+ * as it is now, since the case's date is frozen at its creation; that date only stands in when the
+ * server can't say. Still loading, or not found (another venue's id), shows nothing.
  */
-function BookingLink({ reservationId }: { reservationId: string }) {
+function BookingLink({ reservationId, caseDate }: { reservationId: string; caseDate: string }) {
   const { t } = useTranslation();
-  const { data: booking } = useReservationById(reservationId);
-  if (!booking) return null;
-  if (OFF_TIMELINE.has(booking.status)) {
-    return (
-      <Text variant="body" color="secondary">
-        {t("recovery.drawer.bookingState", { state: t(`reservations.status.${booking.status}`) })}
-      </Text>
-    );
-  }
+  const { data: booking, error } = useReservationById(reservationId);
+  if (!booking && (!error || isNotFound(error))) return null;
   return (
-    <Link className={styles.link} to={`/timeline?date=${booking.date}&selected=${booking.id}`}>
-      {t("waitlist.announce.viewOnTimeline")}
-    </Link>
+    <>
+      {booking && NEVER_SAT.has(booking.status) && (
+        <Text variant="body" color="secondary">
+          {t("recovery.drawer.bookingState", { state: t(`reservations.status.${booking.status}`) })}
+        </Text>
+      )}
+      <Link
+        className={styles.link}
+        to={`/timeline?date=${booking?.date ?? caseDate}&selected=${reservationId}`}
+      >
+        {t("waitlist.announce.viewOnTimeline")}
+      </Link>
+    </>
   );
 }
 
@@ -103,7 +107,7 @@ function Evidence({ recoveryCase }: { recoveryCase: RecoveryCase }) {
           <Text variant="body" color="secondary">
             {visitLine(recoveryCase, fmt, t)}
           </Text>
-          <BookingLink reservationId={reservation.id} />
+          <BookingLink reservationId={reservation.id} caseDate={reservation.date} />
         </div>
       )}
       {feedback && (

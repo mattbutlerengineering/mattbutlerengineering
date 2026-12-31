@@ -43,7 +43,7 @@ vi.mock("./database.js", async () => {
     seatingPreference: null,
     ...data,
   });
-  // `create` now runs in an explicit transaction (it also appends the `created`
+  // A create runs in an explicit transaction (it also appends the `created`
   // event), so the transaction client is the same in-memory store.
   const prisma: Record<string, any> = {
     $executeRawUnsafe: vi.fn().mockResolvedValue(0),
@@ -53,6 +53,7 @@ vi.mock("./database.js", async () => {
     reservationTimeUpgradeAuthorization: {
       updateMany: vi.fn().mockResolvedValue({ count: 0 }),
     },
+    table: { findUnique: vi.fn(async () => table) },
     reservation: {
       create: vi.fn(async ({ data }: { data: Record<string, any> }) => {
         const row = hydrate(data);
@@ -74,6 +75,20 @@ vi.mock("./database.js", async () => {
   return createMockDatabaseService({ prisma });
 });
 
+// The slot lock and gate have their own suites; this one is about what the write stores.
+vi.mock("./book-slot.js", async () => {
+  const { prisma } = await import("./database.js");
+  return {
+    bookSlot: async ({ write }: { write: (tx: unknown, gated: object) => Promise<unknown> }) => ({
+      ok: true,
+      value: await write(prisma, {}),
+    }),
+  };
+});
+vi.mock("./availability.js", () => ({
+  availabilityService: { fetchConflictData: async () => ({ reservations: [], holds: [] }) },
+}));
+
 import { reservationService } from "./reservation.js";
 import { briefingService } from "./briefing.js";
 
@@ -87,13 +102,19 @@ const request = {
   guestName: "Dana",
 };
 
+async function book(data: Parameters<typeof reservationService.createWithConflictCheck>[0]) {
+  const result = await reservationService.createWithConflictCheck(data);
+  if (!result.success) throw new Error(`booking refused: ${result.refusal.kind}`);
+  return result.reservation;
+}
+
 describe("occasion and seatingPreference reach the Briefing (#6597)", () => {
   beforeEach(() => {
     store.rows.length = 0;
   });
 
   it("a created reservation's occasion and seating preference appear in the Briefing", async () => {
-    await reservationService.create({
+    await book({
       ...request,
       occasion: "birthday",
       seatingPreference: "booth",
@@ -106,7 +127,7 @@ describe("occasion and seatingPreference reach the Briefing (#6597)", () => {
   });
 
   it("an update after creation changes what the Briefing shows", async () => {
-    const created = await reservationService.create(request);
+    const created = await book(request);
 
     await reservationService.update(created.id, {
       occasion: "anniversary",
@@ -119,7 +140,7 @@ describe("occasion and seatingPreference reach the Briefing (#6597)", () => {
   });
 
   it("a reservation created without them still briefs as null, not undefined", async () => {
-    await reservationService.create(request);
+    await book(request);
 
     const [entry] = await briefingService.getBriefing({ date: "2026-05-15", venueId: "venue-1" });
     expect(entry!.occasion).toBeNull();

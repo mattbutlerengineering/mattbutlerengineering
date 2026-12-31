@@ -14,7 +14,7 @@ const PAGES = [
   { path: "reservations", heading: "Reservations", loaded: "Alice Johnson" },
   { path: "guests", heading: "Guests", loaded: "Alice Johnson" },
   { path: "profile", heading: "Profile", loaded: "Session active" },
-  { path: "settings", heading: "Settings", loaded: "Venue theme" },
+  { path: "settings?section=booking", heading: "Settings", loaded: "Venue theme" },
   { path: "booking-widget", heading: "Booking Widget", loaded: "Copy link" },
 ];
 
@@ -24,7 +24,7 @@ async function openBesideChat(page: Page, { path, heading, loaded }: (typeof PAG
   await expect(page.getByRole("heading", { level: 1, name: heading })).toBeVisible();
   // The page's own data, not the skeletons in its place.
   await expect(page.getByRole("main").getByText(loaded).first()).toBeVisible();
-  await page.getByRole("button", { name: "Chat", exact: true }).click();
+  await page.getByRole("button", { name: "Chat panel", exact: true }).click();
   await expect(page.getByRole("complementary", { name: "Chat" })).toHaveCSS("width", "400px");
 }
 
@@ -65,7 +65,11 @@ test("the share kit's link keeps a readable width beside the chat", async ({
 
 test("the Settings form keeps its width beside the widest chat", async ({ mockedPage: page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
-  await openBesideChat(page, { path: "settings", heading: "Settings", loaded: "Venue theme" });
+  await openBesideChat(page, {
+    path: "settings?section=assistant",
+    heading: "Settings",
+    loaded: "Chat memory",
+  });
   await page.getByRole("separator", { name: "Resize chat" }).press("End");
   await expect(page.getByRole("complementary", { name: "Chat" })).toHaveCSS("width", "720px");
 

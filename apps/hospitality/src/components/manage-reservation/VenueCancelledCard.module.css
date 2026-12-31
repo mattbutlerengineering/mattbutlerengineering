@@ -2,6 +2,13 @@
   padding: var(--rialto-space-lg);
 }
 
+/* A phone has no width to spare for a second inset inside the card's own padding. */
+@media (max-width: 639px) {
+  .inset {
+    padding: 0;
+  }
+}
+
 .otherDates {
   display: inline-flex;
   align-items: center;

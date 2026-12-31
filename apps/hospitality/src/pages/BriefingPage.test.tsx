@@ -278,9 +278,9 @@ function serverError(): ApiClientError {
   );
 }
 
-function renderPage() {
+function renderPage(path = "/briefing") {
   return render(
-    <MemoryRouter>
+    <MemoryRouter initialEntries={[path]}>
       <BriefingPage />
     </MemoryRouter>
   );
@@ -578,6 +578,34 @@ describe("BriefingPage", () => {
       expect(newest.compareDocumentPosition(older)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
     });
 
+    it("says which day each staff note was written, by the venue's clock (#15193)", () => {
+      const entry = entryWith("");
+      mockBriefing({
+        data: [
+          {
+            ...entry,
+            guest: {
+              ...entry.guest!,
+              staffNotes: [
+                { text: "Likes the window", createdBy: "staff-1", createdAt: atLocal("12:00") },
+                {
+                  text: "Needs a low chair",
+                  createdBy: "staff-2",
+                  // Late evening at the venue; already the next day in UTC.
+                  createdAt: new Date("2024-03-09T22:30:00").toISOString(),
+                },
+              ],
+            },
+          },
+        ],
+      });
+      renderPage();
+      const dated = screen.getByText("Staff note, Mar 9, 2024");
+      const note = screen.getByText("Needs a low chair");
+      expect(dated.compareDocumentPosition(note)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+      expect(screen.getByText("Staff note, Sep 4, 2026")).toBeInTheDocument();
+    });
+
     it("sets the guest's words upright with the wrapping rule; the staff note stays italic (CSS text)", () => {
       const css = readFileSync(
         resolve(process.cwd(), "src/pages/BriefingPage.module.css"),
@@ -591,6 +619,48 @@ describe("BriefingPage", () => {
       expect(rule("notes")).toMatch(/font-style:\s*italic;/);
       // A long link in a note must not run past the card (#15011).
       expect(rule("notes")).toMatch(/overflow-wrap:\s*anywhere;/);
+    });
+  });
+
+  describe("line-up summary (#15359)", () => {
+    const book = () => [
+      makeEntry({ id: "a", partySize: 2, startTime: atLocal("17:30"), notes: null }),
+      makeEntry({ id: "b", partySize: 6, startTime: atLocal("19:00"), occasion: "birthday" }),
+      makeEntry({ id: "c", partySize: 3, startTime: atLocal("19:00"), notes: null }),
+      makeEntry({ id: "d", partySize: 5, startTime: atLocal("21:00"), notes: null }),
+    ];
+
+    it("adds up who is still to arrive, and follows the chosen period", () => {
+      mockBriefing({ data: book() });
+      renderPage();
+
+      expect(screen.getByTestId("briefing-summary")).toHaveTextContent(
+        "4 bookings still to arrive · 16 covers · Busiest at 7:00 PM · 1 occasion · 1 request"
+      );
+
+      fireEvent.click(screen.getByTestId("segment-late"));
+      expect(screen.getByTestId("briefing-summary")).toHaveTextContent(
+        /^1 booking still to arrive · 5 covers$/
+      );
+    });
+
+    it.each([
+      ["one seating", ["19:00", "19:00"], "Busiest at 7:00 PM"],
+      ["a tie, the earlier time", ["20:00", "18:00"], "Busiest at 6:00 PM"],
+    ])("names the busiest time for %s", (_case, times, expected) => {
+      mockBriefing({
+        data: times.map((time, i) => makeEntry({ id: `t${i}`, startTime: atLocal(time) })),
+      });
+      renderPage();
+
+      expect(screen.getByTestId("briefing-summary")).toHaveTextContent(expected);
+    });
+
+    it("says nothing about arrivals on a day that has passed", () => {
+      mockBriefing({ data: book() });
+      renderPage("/briefing?date=2026-09-03");
+
+      expect(screen.queryByTestId("briefing-summary")).toBeNull();
     });
   });
 

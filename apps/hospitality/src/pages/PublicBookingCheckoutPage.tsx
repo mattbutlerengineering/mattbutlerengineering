@@ -496,9 +496,19 @@ function PublicBookingCheckoutContent({
                     : t("publicBooking.checkout.unavailableDescription")
                 }
                 action={
-                  <Link className={styles.notFoundLink} to={backHref}>
-                    {t("publicBooking.checkout.backToBooking")}
-                  </Link>
+                  <Stack gap="sm" align="center">
+                    {venue.phone && (
+                      <a className={styles.notFoundLink} href={`tel:${venue.phone}`}>
+                        {venue.phone}
+                      </a>
+                    )}
+                    <Link
+                      className={venue.phone ? styles.backLink : styles.notFoundLink}
+                      to={backHref}
+                    >
+                      {t("publicBooking.checkout.backToBooking")}
+                    </Link>
+                  </Stack>
                 }
               />
             )}

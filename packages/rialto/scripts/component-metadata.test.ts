@@ -115,6 +115,26 @@ describe("introspectComponents", () => {
     expect(alert!.description!.length).toBeGreaterThan(0);
   });
 
+  it.each([
+    ["AccordionItem", ["id", "title", "content", "disabled"]],
+    ["CommandItem", ["id", "label", "group", "shortcut", "icon", "onSelect", "alwaysShow"]],
+    ["NavItem", ["label", "href", "children"]],
+  ] as const)(
+    "%s documents its own fields when there is no matching Props interface",
+    (name, fields) => {
+      const entry = getComponents().find((c) => c.name === name);
+      expect(entry, `${name} missing from the canonical model`).toBeDefined();
+      expect(entry!.props.map((p) => p.name)).toEqual([...fields]);
+    }
+  );
+
+  it("does not dump locale dictionaries or hook contracts into the registry props", () => {
+    const messages = getComponents().find((c) => c.name === "RialtoMessages");
+    const hook = getComponents().find((c) => c.name === "UseChatStreamReturn");
+    expect(messages?.props ?? []).toEqual([]);
+    expect(hook?.props ?? []).toEqual([]);
+  });
+
   it("props include declaredInRialto flag", () => {
     // Button variant is declared in the rialto src, not inherited from HTML
     const button = getComponents().find((c) => c.name === "Button");

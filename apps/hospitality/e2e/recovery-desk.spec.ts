@@ -99,7 +99,7 @@ test.describe("Recovery Desk", () => {
     await expect.poll(() => cases.length).toBe(1);
 
     // Operator side: the case is in the inbox with its rating and wait delta.
-    await page.goto("guests");
+    await page.goto("guests?tab=recovery");
     const inbox = page.getByRole("region", { name: "Recovery Desk" });
     await expect(inbox.getByText("Waited 40 minutes for our table")).toBeVisible();
     await expect(inbox.getByText("2 of 5")).toBeVisible();
@@ -125,7 +125,7 @@ test.describe("Recovery Desk", () => {
 
   test("an empty inbox renders the EmptyState", async ({ directEntryPage: page }) => {
     await mockRecoveryBackend(page, []);
-    await page.goto("guests");
+    await page.goto("guests?tab=recovery");
 
     await expect(page.getByText("No cases need recovery")).toBeVisible();
   });
@@ -151,7 +151,7 @@ test.describe("Recovery Desk", () => {
       }
       return route.fallback();
     });
-    await page.goto("guests");
+    await page.goto("guests?tab=recovery");
 
     await expect(page.getByText("Couldn't load recovery cases.")).toBeVisible();
     failing = false;
@@ -165,7 +165,7 @@ test.describe("Recovery Desk", () => {
     }) => {
       await mockRecoveryBackend(page, [buildCase(2, "Too long a wait.")]);
       await page.setViewportSize({ width, height: 800 });
-      await page.goto("guests");
+      await page.goto("guests?tab=recovery");
       await expect(page.getByText("Waited 40 minutes for our table")).toBeVisible();
 
       const overflow = await page.evaluate(

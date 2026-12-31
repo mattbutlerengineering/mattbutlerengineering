@@ -28,6 +28,11 @@ const { mockDepositDb, mockGuestDb, mockVenueDb, mockQueryRaw } = vi.hoisted(() 
   mockQueryRaw: vi.fn(),
 }));
 
+vi.mock("../services/party-came.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof PartyCame>()),
+  partyCame: vi.fn(async () => false),
+}));
+
 vi.mock("../services/database.js", async () => {
   const { createMockDatabaseService } = await import("@mbe/database/testing");
   return createMockDatabaseService({
@@ -35,6 +40,7 @@ vi.mock("../services/database.js", async () => {
       deposit: mockDepositDb,
       guest: mockGuestDb,
       venue: mockVenueDb,
+      reservation: { findUnique: vi.fn(async () => null) },
       reservationEvent: { create: vi.fn() },
       $queryRaw: mockQueryRaw,
     },
@@ -95,6 +101,9 @@ vi.mock("@mbe/auth/fastify", () => ({
 }));
 
 import { requireAuth } from "@mbe/auth/fastify";
+import type * as PartyCame from "../services/party-came.js";
+import { partyCame } from "../services/party-came.js";
+import { reservationService } from "../services/reservation.js";
 import { buildApp } from "../app.js";
 import {
   createInMemoryPayments,
@@ -179,6 +188,28 @@ describe("Deposit API routes", () => {
     mockVenueDb.findUnique.mockResolvedValue({ currencyCode: "USD" });
   });
 
+  it.each([
+    ["capture", 409],
+    ["forfeit", 409],
+    ["refund", 200],
+  ])("%s answers %i for a party on record as seated (#15086)", async (action, status) => {
+    vi.spyOn(reservationService, "getById").mockResolvedValue({ id: "res-123" } as never);
+    vi.mocked(partyCame).mockResolvedValue(true);
+    const held = makeDeposit({ status: "held", heldAt: new Date() });
+    mockDepositDb.findUnique.mockResolvedValue(held);
+    mockDepositDb.updateMany.mockResolvedValue({ count: 1 });
+    const send = (query = "") =>
+      app.inject({
+        method: "POST",
+        url: `${depositUrl("dep-123", action)}${query}`,
+        headers: { authorization: ADMIN_TOKEN },
+      });
+
+    expect((await send()).statusCode).toBe(status);
+    expect((await send("?despiteSeating=true")).statusCode).toBe(200);
+    vi.mocked(partyCame).mockResolvedValue(false);
+  });
+
   describe("POST /api/v1/deposits", () => {
     it("creates a deposit and returns 201 with pending status", async () => {
       const mockDeposit = makeDeposit();
@@ -198,6 +229,20 @@ describe("Deposit API routes", () => {
       expect(response.statusCode).toBe(201);
       const body = JSON.parse(response.body) as { data: Deposit };
       expect(body.data.status).toBe("pending");
+    });
+
+    it("records no deposit in a currency we do not charge (#15104)", async () => {
+      mockVenueDb.findUnique.mockResolvedValue({ currencyCode: "KWD" });
+
+      const response = await app.inject({
+        method: "POST",
+        url: DEPOSITS_URL,
+        headers: { authorization: ADMIN_TOKEN },
+        payload: { reservationId: "res-123", amountCents: 5000 },
+      });
+
+      expect(response.statusCode).toBe(400);
+      expect(mockDepositDb.create).not.toHaveBeenCalled();
     });
 
     it("stores the reservation's venue currency, lowercased, when the body omits it", async () => {

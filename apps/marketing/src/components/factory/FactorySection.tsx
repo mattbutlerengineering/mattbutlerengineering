@@ -9,6 +9,7 @@ import {
   staggerReveal,
 } from "@mattbutlerengineering/rialto";
 import { motion } from "framer-motion";
+import { useCallback, useState } from "react";
 import { Link } from "react-router";
 import { FactoryCanvas } from "./FactoryCanvas.js";
 import { FactoryStill } from "./FactoryStill.js";
@@ -29,11 +30,13 @@ export const OPERATING_MANUAL_URL =
  * text; the factory floor above them is a decorative WebGL layer that adds
  * motion to a story the DOM already tells in full. Under
  * `prefers-reduced-motion` the same composition is posed as a still diagram and
- * nothing moves.
+ * nothing moves. The still also stands in when the scene cannot run.
  */
 export function FactorySection() {
   const { reduced: shouldReduceMotion } = useMotionPreset();
   const { ref, controls } = useScrollReveal();
+  const [sceneFailed, setSceneFailed] = useState(false);
+  const showStill = useCallback(() => setSceneFailed(true), []);
 
   return (
     <section id="machinery" className={homeStyles.section}>
@@ -61,7 +64,11 @@ export function FactorySection() {
 
           <div className={styles.floor}>
             <div data-factory-stage-layer aria-hidden="true" className={styles.stageLayer}>
-              {shouldReduceMotion ? <FactoryStill /> : <FactoryCanvas />}
+              {shouldReduceMotion || sceneFailed ? (
+                <FactoryStill />
+              ) : (
+                <FactoryCanvas onUnavailable={showStill} />
+              )}
             </div>
 
             <motion.div
@@ -90,7 +97,7 @@ export function FactorySection() {
                     </Text>
                     {stage.metric ? (
                       <Badge variant="neutral" size="sm" className={styles.stageMetric}>
-                        {stage.metric.value} {stage.metric.label}
+                        {stage.metric.value.toLocaleString("en-US")} {stage.metric.label}
                       </Badge>
                     ) : null}
                   </Card>

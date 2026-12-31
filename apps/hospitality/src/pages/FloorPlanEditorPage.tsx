@@ -12,6 +12,7 @@ import {
   Toggle,
 } from "@mattbutlerengineering/rialto";
 import type { CreateTableRequest, FloorMaterial, FloorPlan, WallLayout } from "@mbe/types";
+import { useRecordCrumb } from "../components/availability/record-crumb.js";
 import { AddTableDialog, FloorPlanCanvas } from "../components/floor-plan";
 import { TableDetailsForm } from "../components/floor-plan/TableDetailsForm.js";
 import { WallsPanel } from "../components/floor-plan/WallsPanel.js";
@@ -29,6 +30,7 @@ import {
 } from "../components/floor-plan/floor-plan-geometry.js";
 import { RehearsalFloorPlan } from "../components/rehearsal/RehearsalFloorPlan.js";
 import { ErrorRetryBanner } from "../components/ErrorRetryBanner";
+import { PageBody } from "../components/PageBody.js";
 import { PageHeader } from "../components/PageHeader.js";
 import {
   useFloorPlan,
@@ -45,6 +47,13 @@ import { useVenueTeam } from "../hooks/useVenueTeam.js";
 import { useFloorPlanDraft, type PositionUpdate } from "../hooks/useFloorPlanDraft.js";
 import { REHEARSAL_PARAM } from "../utils/timeline-intent.js";
 import { useTableStatuses } from "../hooks/useSSESync.js";
+import { useNow } from "../hooks/useNow.js";
+import { useReservations } from "../hooks/useReservations.js";
+import { useStaffTonight } from "../hooks/useStaffTonight.js";
+import { useTables } from "../hooks/useTables.js";
+import { useVenueFormat } from "../hooks/useVenueFormat.js";
+import { liveFloorStatuses } from "../utils/floor-statuses.js";
+import { venueDate } from "../utils/service-day.js";
 import { useTableGuestSignalBadges } from "../hooks/useTableGuestSignalBadges.js";
 import { ChipBeside } from "../resource-identity/ChipBeside.js";
 import { identityProps } from "../resource-identity/identity-props.js";
@@ -59,8 +68,8 @@ type PlanAction = (plan: FloorPlan) => Promise<unknown>;
 
 interface ActionFailure {
   readonly detail: string;
-  /** What Retry repeats; none when it was the walls, which saving sends again. */
-  readonly action?: PlanAction;
+  /** What Retry repeats. */
+  readonly action: PlanAction;
 }
 
 function LiveFloorPlanEditorPage() {
@@ -69,13 +78,15 @@ function LiveFloorPlanEditorPage() {
   const navigate = useNavigate();
 
   const { data: floorPlan, isLoading, error, refetch } = useFloorPlan(id);
-  const { statuses: tableStatuses, isStale } = useTableStatuses();
+  useRecordCrumb(blocksPage(error, floorPlan) ? null : (floorPlan?.name ?? null));
+  const { statuses: feedStatuses, isStale } = useTableStatuses();
 
   const [selectedTableId, setSelectedTableId] = useState<string | null>(null);
   // The details form reports its own unsaved edits; selecting another table
   // remounts the form (key={table.id}), so the flag resets with the selection.
   const [tableFormDirty, setTableFormDirty] = useState(false);
   const [actionFailure, setActionFailure] = useState<ActionFailure | null>(null);
+  const [wallFailure, setWallFailure] = useState<string | null>(null);
   const [showAddDialog, setShowAddDialog] = useState(false);
   const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
 
@@ -119,6 +130,16 @@ function LiveFloorPlanEditorPage() {
 
   const sectionMutation = useUpdateFloorPlanSection();
   const venueId = floorPlan?.venueId;
+  // Table colours, worked out as on the Host Stand: the tables themselves and tonight's bookings.
+  const now = useNow();
+  const { timeZone } = useVenueFormat();
+  const { serviceDate } = useStaffTonight(venueId);
+  const venueTables = useTables({ venueId, enabled: !!venueId });
+  const reservations = useReservations({
+    venueId: venueId ?? "",
+    date: serviceDate ?? venueDate(now, timeZone),
+    enabled: !!venueId,
+  });
   // The Section field on the table form is a Manager's. The role is never guessed: until it has
   // loaded (or when the read fails) the viewer is treated as a Host and the field stays hidden.
   const team = useVenueTeam({ venueId: venueId ?? null });
@@ -197,6 +218,16 @@ function LiveFloorPlanEditorPage() {
     isSaving,
     saveFailure,
   } = useFloorPlanDraft({ serverTables: floorPlan?.tables, persist });
+  const tableStatuses = useMemo(() => {
+    // The plan's tables are not re-read when one is seated or cleared; the venue's tables are.
+    const live = new Map((venueTables.data ?? []).map((table) => [table.id, table]));
+    return liveFloorStatuses(
+      tables.map((table) => live.get(table.id) ?? table),
+      reservations.data,
+      now,
+      feedStatuses
+    );
+  }, [tables, venueTables.data, reservations.data, now, feedStatuses]);
   const chatProposal = useEditorProposal({
     floorPlanId: floorPlan?.id,
     serverTables: floorPlan?.tables,
@@ -204,12 +235,15 @@ function LiveFloorPlanEditorPage() {
   });
   const guestSignalBadges = useTableGuestSignalBadges(floorPlan?.venueId);
   const draftSaveError = saveFailure ? describeApiError(saveFailure.error, t).detail : null;
-  const saveError = draftSaveError ?? actionFailure?.detail ?? null;
+  // The walls stay unsaved whatever else is done, so their failure outlasts another action's.
+  const saveError =
+    draftSaveError ?? actionFailure?.detail ?? (wallsDirty ? wallFailure : null) ?? null;
   const hasChanges = tablesDirty || wallsDirty;
 
   // A new save attempt supersedes any stale set-active/delete error.
   const handleSave = useCallback(async () => {
     setActionFailure(null);
+    setWallFailure(null);
     await saveDraft();
     if (wallsDirty && floorPlan && wallsDraft) {
       try {
@@ -221,13 +255,13 @@ function LiveFloorPlanEditorPage() {
         // change (#14886). One edited while the save was on its way stays.
         setWallsDraft((current) => (current === wallsDraft ? null : current));
       } catch (err) {
-        setActionFailure({ detail: describeApiError(err, t).detail });
+        setWallFailure(describeApiError(err, t).detail);
       }
     }
   }, [saveDraft, wallsDirty, floorPlan, wallsDraft, layoutMutation, t]);
 
   const retryFailed = () =>
-    !draftSaveError && actionFailure?.action ? runAction(actionFailure.action) : handleSave();
+    !draftSaveError && actionFailure ? runAction(actionFailure.action) : handleSave();
 
   // Warn on browser tab close / refresh when unsaved changes exist
   useEffect(() => {
@@ -434,133 +468,136 @@ function LiveFloorPlanEditorPage() {
         />
       )}
 
-      {/* Main content */}
-      <div className={styles.content}>
-        {/* Canvas */}
-        <div className={styles.canvasArea}>
-          <FloorPlanCanvas
-            floorPlan={floorPlan}
-            tables={tables}
-            onTableMove={handleTableMove}
-            onTableSelect={(id) => {
-              setSelectedTableId(id);
-              setTableFormDirty(false);
-            }}
-            selectedTableId={selectedTableId}
-            onDeleteRequest={requestDeleteTable}
-            sections={sectionZones}
-            walls={walls}
-            selectedWallId={selectedWallId}
-            onWallSelect={setSelectedWallId}
-            onWallEndpointMove={handleWallEndpointMove}
-            tableStatuses={tableStatuses}
-            guestSignalBadges={guestSignalBadges}
-            isStale={isStale}
-            ghosts={chatProposal.ghosts}
-          />
-        </div>
-
-        {/* Sidebar - Table details */}
-        <div className={styles.sidebar}>
-          {chatProposal.panel}
-          <div className={styles.sidebarBlock}>
-            <Heading className={styles.sidebarTitle}>{t("floorPlan.editor.detailsTitle")}</Heading>
-            {selectedTable ? (
-              <TableDetailsForm
-                key={selectedTable.id}
-                table={selectedTable}
-                sections={isManager ? sectionRows : undefined}
-                onSave={async (tableId, changes) => {
-                  await updateTableMutation.mutateAsync({ tableId, changes });
-                  setTableFormDirty(false);
-                }}
-                onDelete={requestDeleteTable}
-                onDirtyChange={setTableFormDirty}
-              />
-            ) : (
-              <div className={styles.noSelection}>{t("floorPlan.editor.noSelection")}</div>
-            )}
-          </div>
-
-          <div className={styles.sidebarBlock}>
-            <Text className={styles.detailLabel}>{t("floorPlan.planFloor.label")}</Text>
-            <PlanFloorMaterialPicker
-              value={floorPlan.layoutJson.floorMaterial}
-              disabled={layoutMutation.isPending}
-              onChange={handlePlanFloorChange}
+      <PageBody layout="fill">
+        <div className={styles.content}>
+          {/* Canvas */}
+          <div className={styles.canvasArea}>
+            <FloorPlanCanvas
+              floorPlan={floorPlan}
+              tables={tables}
+              onTableMove={handleTableMove}
+              onTableSelect={(id) => {
+                setSelectedTableId(id);
+                setTableFormDirty(false);
+              }}
+              selectedTableId={selectedTableId}
+              onDeleteRequest={requestDeleteTable}
+              sections={sectionZones}
+              walls={walls}
+              selectedWallId={selectedWallId}
+              onWallSelect={setSelectedWallId}
+              onWallEndpointMove={handleWallEndpointMove}
+              tableStatuses={tableStatuses}
+              guestSignalBadges={guestSignalBadges}
+              isStale={isStale}
+              ghosts={chatProposal.ghosts}
             />
           </div>
 
-          {sectionRows && sectionRows.length > 0 && (
-            <section className={styles.sidebarBlock} aria-labelledby="floor-plan-sections-title">
-              <Heading id="floor-plan-sections-title" className={styles.sidebarTitle}>
-                {t("floorPlan.sections.title")}
+          {/* Sidebar - Table details */}
+          <div className={styles.sidebar}>
+            {chatProposal.panel}
+            <div className={styles.sidebarBlock}>
+              <Heading level={2} size={6}>
+                {t("floorPlan.editor.detailsTitle")}
               </Heading>
-              {/* Safari drops list semantics under `list-style: none` without the explicit role. */}
-              {/* eslint-disable-next-line jsx-a11y/no-redundant-roles */}
-              <ul className={styles.sectionList} role="list">
-                {sectionRows.map((row) => (
-                  <li key={row.id} className={styles.sectionRow} {...identityProps("section")}>
-                    <ChipBeside resource="section">
-                      <Text className={styles.detailLabel}>{row.name}</Text>
-                    </ChipBeside>
-                    <Text className={styles.detailValue}>
-                      {t("floorPlan.sections.tableCount", {
-                        count: tables.filter((table) => table.sectionId === row.id).length,
-                      })}
-                    </Text>
-                    <SectionMaterialPicker
-                      section={row}
-                      disabled={sectionMutation.isPending}
-                      onChange={(material) => handleMaterialChange(row.id, material)}
-                    />
-                    <Toggle
-                      label={t("floorPlan.sections.guestSelectable")}
-                      aria-label={t("floorPlan.sections.guestSelectableFor", { name: row.name })}
-                      checked={row.guestSelectable ?? false}
-                      disabled={sectionMutation.isPending}
-                      onCheckedChange={(checked) =>
-                        void handleGuestSelectableChange(row.id, checked)
-                      }
-                    />
-                  </li>
+              {selectedTable ? (
+                <TableDetailsForm
+                  key={selectedTable.id}
+                  table={selectedTable}
+                  sections={isManager ? sectionRows : undefined}
+                  onSave={async (tableId, changes) => {
+                    await updateTableMutation.mutateAsync({ tableId, changes });
+                    setTableFormDirty(false);
+                  }}
+                  onDelete={requestDeleteTable}
+                  onDirtyChange={setTableFormDirty}
+                />
+              ) : (
+                <div className={styles.noSelection}>{t("floorPlan.editor.noSelection")}</div>
+              )}
+            </div>
+
+            <div className={styles.sidebarBlock}>
+              <Text className={styles.detailLabel}>{t("floorPlan.planFloor.label")}</Text>
+              <PlanFloorMaterialPicker
+                value={floorPlan.layoutJson.floorMaterial}
+                disabled={layoutMutation.isPending}
+                onChange={handlePlanFloorChange}
+              />
+            </div>
+
+            {sectionRows && sectionRows.length > 0 && (
+              <section className={styles.sidebarBlock} aria-labelledby="floor-plan-sections-title">
+                <Heading level={2} size={6} id="floor-plan-sections-title">
+                  {t("floorPlan.sections.title")}
+                </Heading>
+                {/* Safari drops list semantics under `list-style: none` without the explicit role. */}
+                {/* eslint-disable-next-line jsx-a11y/no-redundant-roles */}
+                <ul className={styles.sectionList} role="list">
+                  {sectionRows.map((row) => (
+                    <li key={row.id} className={styles.sectionRow} {...identityProps("section")}>
+                      <ChipBeside resource="section">
+                        <Text className={styles.detailLabel}>{row.name}</Text>
+                      </ChipBeside>
+                      <Text className={styles.detailValue}>
+                        {t("floorPlan.sections.tableCount", {
+                          count: tables.filter((table) => table.sectionId === row.id).length,
+                        })}
+                      </Text>
+                      <SectionMaterialPicker
+                        section={row}
+                        disabled={sectionMutation.isPending}
+                        onChange={(material) => handleMaterialChange(row.id, material)}
+                      />
+                      <Toggle
+                        label={t("floorPlan.sections.guestSelectable")}
+                        aria-label={t("floorPlan.sections.guestSelectableFor", { name: row.name })}
+                        checked={row.guestSelectable ?? false}
+                        disabled={sectionMutation.isPending}
+                        onCheckedChange={(checked) =>
+                          void handleGuestSelectableChange(row.id, checked)
+                        }
+                      />
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
+
+            <WallsPanel
+              walls={walls}
+              selectedId={selectedWallId}
+              onChange={handleWallsChange}
+              onSelect={setSelectedWallId}
+              planWidth={planWidth}
+              planHeight={planHeight}
+            />
+
+            {venueId && <TableCombinationsPanel venueId={venueId} tables={listedTables} />}
+
+            {/* Table list */}
+            <div className={styles.sidebarBlock}>
+              <Heading level={2} size={6}>
+                {t("floorPlan.editor.allTables", { n: tables.length })}
+              </Heading>
+              <div className={styles.tableListStack} data-testid="floor-plan-table-list">
+                {listedTables.map((table) => (
+                  <Button
+                    key={table.id}
+                    onClick={() => setSelectedTableId(table.id)}
+                    className={`${styles.tableListButton} ${
+                      table.id === selectedTableId ? styles.tableListButtonSelected : ""
+                    }`}
+                  >
+                    {table.tableNumber || table.name}
+                  </Button>
                 ))}
-              </ul>
-            </section>
-          )}
-
-          <WallsPanel
-            walls={walls}
-            selectedId={selectedWallId}
-            onChange={handleWallsChange}
-            onSelect={setSelectedWallId}
-            planWidth={planWidth}
-            planHeight={planHeight}
-          />
-
-          {venueId && <TableCombinationsPanel venueId={venueId} tables={listedTables} />}
-
-          {/* Table list */}
-          <div className={styles.sidebarBlock}>
-            <Heading className={styles.sidebarTitle}>
-              {t("floorPlan.editor.allTables", { n: tables.length })}
-            </Heading>
-            <div className={styles.tableListStack} data-testid="floor-plan-table-list">
-              {listedTables.map((table) => (
-                <Button
-                  key={table.id}
-                  onClick={() => setSelectedTableId(table.id)}
-                  className={`${styles.tableListButton} ${
-                    table.id === selectedTableId ? styles.tableListButtonSelected : ""
-                  }`}
-                >
-                  {table.tableNumber || table.name}
-                </Button>
-              ))}
+              </div>
             </div>
           </div>
         </div>
-      </div>
+      </PageBody>
 
       {/* Unsaved changes navigation warning */}
       {blocker.state === "blocked" && (
@@ -602,6 +639,7 @@ function RehearsalFloorPlanPage() {
   const { t } = useTranslation();
   const { id } = useParams<{ id: string }>();
   const { data: floorPlan, isLoading, error, refetch } = useFloorPlan(id);
+  useRecordCrumb(blocksPage(error, floorPlan) ? null : (floorPlan?.name ?? null));
 
   if (isLoading) {
     return (
@@ -633,16 +671,14 @@ function RehearsalFloorPlanPage() {
   }
   return (
     <div className={styles.root}>
-      <div className={styles.header}>
-        <div className={styles.floorPlanTitle}>
-          <PageHeader title={floorPlan.name} />
+      <PageHeader title={floorPlan.name} />
+      <PageBody layout="fill">
+        <div className={styles.content}>
+          <div className={styles.canvasArea}>
+            <RehearsalFloorPlan floorPlan={floorPlan} />
+          </div>
         </div>
-      </div>
-      <div className={styles.content}>
-        <div className={styles.canvasArea}>
-          <RehearsalFloorPlan floorPlan={floorPlan} />
-        </div>
-      </div>
+      </PageBody>
     </div>
   );
 }

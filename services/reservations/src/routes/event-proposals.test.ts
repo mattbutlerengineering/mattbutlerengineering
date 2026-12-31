@@ -132,6 +132,7 @@ describe("Owner event proposal routes", () => {
     ["request_not_found", 404],
     ["invalid_tables", 422],
     ["deposit_exceeds_total", 422],
+    ["deposit_currency_unsupported", 422],
     ["already_accepted", 409],
   ])("maps %s to %i", async (reason, code) => {
     signInAs("owner");

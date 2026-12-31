@@ -163,3 +163,25 @@ describe("resolveRedirectUri (#7709)", () => {
     expect(resolveRedirectUri("not a url", EAT_SHEET)).toBe("https://eat-sheet.com/callback");
   });
 });
+
+describe("resolveRedirectUri without URL.canParse (Chrome Mobile 113)", () => {
+  const canParse = URL.canParse;
+  beforeEach(() => {
+    Reflect.set(URL, "canParse", undefined);
+  });
+  afterEach(() => {
+    Reflect.set(URL, "canParse", canParse);
+  });
+
+  const location = { origin: "https://example.com", hostname: "example.com" };
+
+  it("honors a configured URI on the serving origin", async () => {
+    const { resolveRedirectUri } = await import("./auth.js");
+    expect(resolveRedirectUri("https://example.com/cb", location)).toBe("https://example.com/cb");
+  });
+
+  it("treats a malformed value as unset", async () => {
+    const { resolveRedirectUri } = await import("./auth.js");
+    expect(resolveRedirectUri("not a url", location)).toBe(resolveRedirectUri(undefined, location));
+  });
+});

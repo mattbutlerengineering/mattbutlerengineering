@@ -220,6 +220,37 @@ const DATA_COMPONENTS = [
   "NeonSign",
 ] as const;
 
+describe("manifest drift guard — InputGroup props", () => {
+  it("lists InputGroup wrapper props so the showcase Props table has rows", () => {
+    const entry = manifest.components.find((c) => c.name === "InputGroup");
+    expect(entry, "InputGroup is missing from the rialto manifest.").toBeDefined();
+    expect(
+      entry!.props.map((p) => p.name),
+      'InputGroup is in the manifest with no props, so its Props table renders "No data". ' +
+        'Declare the wrapper props on InputGroupProps and run "pnpm build --filter @mattbutlerengineering/rialto".'
+    ).toEqual(expect.arrayContaining(["className", "aria-label", "aria-labelledby"]));
+  });
+});
+
+describe("manifest drift guard — documented data shapes", () => {
+  it.each([
+    ["AccordionItem", ["id", "title", "content", "disabled"]],
+    ["CommandItem", ["id", "label", "group", "shortcut", "icon", "onSelect", "alwaysShow"]],
+    ["NavItem", ["label", "href", "children"]],
+  ] as const)("%s lists its fields in the compiled manifest", (name, fields) => {
+    const entry = manifest.components.find((c) => c.name === name);
+    expect(
+      entry,
+      `Shape "${name}" is documented in the showcase but missing from the rialto manifest.`
+    ).toBeDefined();
+    expect(
+      entry!.props.map((p) => p.name),
+      `Shape "${name}" is in the manifest with no fields, so its Type table renders "No data". ` +
+        `Run "pnpm build --filter @mattbutlerengineering/rialto" after teaching introspectComponents() to read the shape's own interface.`
+    ).toEqual([...fields]);
+  });
+});
+
 describe("manifest drift guard — data category", () => {
   const manifestNames = new Set(manifest.components.map((c) => c.name));
 

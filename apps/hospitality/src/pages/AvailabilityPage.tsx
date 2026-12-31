@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import { useTranslation } from "react-i18next";
-import { Link, Navigate, useLocation, useNavigate, useSearchParams } from "react-router";
+import { Navigate, useLocation, useNavigate, useSearchParams } from "react-router";
 import { Skeleton, SkeletonGroup, Stack, Text } from "@mattbutlerengineering/rialto";
 import { regularScheduleOn, resolveDayV2 } from "@mbe/availability";
 import { useVenue } from "../contexts/VenueContext.js";
@@ -56,6 +56,7 @@ import {
 } from "../components/availability/selection.js";
 import { pickHoursSource } from "../components/availability/selection-hours.js";
 import { ErrorRetryBanner } from "../components/ErrorRetryBanner.js";
+import { PageBody } from "../components/PageBody.js";
 import { PageHeader } from "../components/PageHeader.js";
 import { periodLabel, weekSummary } from "../components/availability/period.js";
 import { ServicesFilterSelect } from "../components/availability/ServicesFilterSelect.js";
@@ -132,7 +133,7 @@ function AvailabilityContent({ rootRef }: { readonly rootRef: RefObject<HTMLDivE
   const today = venueDate(now, timeZone);
 
   const [view, setView] = useState<CalendarView>("month");
-  // How another page opened this one (?date=, ?from=setup), read once on mount.
+  // How another page opened this one (?date=), read once on mount.
   const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
   const [entry] = useState(() => parseAvailabilityEntry(searchParams));
@@ -357,59 +358,52 @@ function AvailabilityContent({ rootRef }: { readonly rootRef: RefObject<HTMLDivE
     );
   const pageHeader = (actions: ReactNode, description?: ReactNode) => (
     <PageHeader
-      title={t("availability.title")}
+      title={t("availabilityHub.routes.calendar")}
       description={description ?? t("availability.description")}
       asideBesideTitle
-      aside={
-        actions || entry.from === "setup" ? (
-          <div className={styles.headerAside}>
-            {actions}
-            {entry.from === "setup" && (
-              <Link to={availabilityPath({ view: "hub" })} className={styles.backLink}>
-                {t("availabilityHub.hours.back")}
-              </Link>
-            )}
-          </div>
-        ) : undefined
-      }
+      aside={actions ? <div className={styles.headerAside}>{actions}</div> : undefined}
     />
   );
 
   if (!selectedVenueId) {
     return (
-      <Stack gap="md">
+      <>
         {pageHeader(null)}
-        <Text variant="body" color="secondary">
-          {t("availability.noVenue")}
-        </Text>
-      </Stack>
+        <PageBody>
+          <Text variant="body" color="secondary">
+            {t("availability.noVenue")}
+          </Text>
+        </PageBody>
+      </>
     );
   }
 
   // A venue with no hours sees the quick-setup card instead of an empty calendar (S1).
   if (config.data && settingUp) {
     return (
-      <Stack gap="md">
+      <>
         {pageHeader(null)}
-        {isManager ? (
-          <AvailabilityQuickSetup
-            key={selectedVenueId}
-            venueId={selectedVenueId}
-            state={config.data}
-            onUnsavedChange={(unsaved) => setTypingWeekFor(unsaved ? selectedVenueId : null)}
-          />
-        ) : team?.viewerRole ? (
-          <Text variant="body" color="secondary">
-            {t("availability.quickSetup.hostEmpty")}
-          </Text>
-        ) : teamRead.error ? (
-          loadFailureBanner
-        ) : (
-          <SkeletonGroup>
-            <Skeleton variant="text" lines={3} />
-          </SkeletonGroup>
-        )}
-      </Stack>
+        <PageBody>
+          {isManager ? (
+            <AvailabilityQuickSetup
+              key={selectedVenueId}
+              venueId={selectedVenueId}
+              state={config.data}
+              onUnsavedChange={(unsaved) => setTypingWeekFor(unsaved ? selectedVenueId : null)}
+            />
+          ) : team?.viewerRole ? (
+            <Text variant="body" color="secondary">
+              {t("availability.quickSetup.hostEmpty")}
+            </Text>
+          ) : teamRead.error ? (
+            loadFailureBanner
+          ) : (
+            <SkeletonGroup>
+              <Skeleton variant="text" lines={3} />
+            </SkeletonGroup>
+          )}
+        </PageBody>
+      </>
     );
   }
 
@@ -704,7 +698,7 @@ function AvailabilityContent({ rootRef }: { readonly rootRef: RefObject<HTMLDivE
   );
 
   return (
-    <Stack gap="md">
+    <>
       {pageHeader(
         headerActions,
         // A phone's "Next 7 days" shares the Today line's row when it fits, so it adds no row
@@ -714,27 +708,29 @@ function AvailabilityContent({ rootRef }: { readonly rootRef: RefObject<HTMLDivE
           {onPhone && weekChanges}
         </div>
       )}
-      {pause && config.data && (
-        <OnlinePausedBanner
-          venueId={selectedVenueId}
-          state={config.data}
-          rule={pause}
-          canResume={isManager}
+      <PageBody>
+        {pause && config.data && (
+          <OnlinePausedBanner
+            venueId={selectedVenueId}
+            state={config.data}
+            rule={pause}
+            canResume={isManager}
+          />
+        )}
+        {loadFailureBanner}
+        {!onPhone && weekChanges}
+        {layer}
+        <GoToDateDialog
+          open={goToOpen}
+          initial={anchor}
+          onGo={(date) => {
+            moveTo(date);
+            setJumpTo(date);
+          }}
+          onClose={() => setGoToOpen(false)}
         />
-      )}
-      {loadFailureBanner}
-      {!onPhone && weekChanges}
-      {layer}
-      <GoToDateDialog
-        open={goToOpen}
-        initial={anchor}
-        onGo={(date) => {
-          moveTo(date);
-          setJumpTo(date);
-        }}
-        onClose={() => setGoToOpen(false)}
-      />
-      {guard.element}
-    </Stack>
+        {guard.element}
+      </PageBody>
+    </>
   );
 }

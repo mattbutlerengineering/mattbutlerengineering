@@ -110,6 +110,17 @@ describe("buildManifest", () => {
     expect(iconButton!.props.map((p) => p.name)).toContain("aria-label");
   });
 
+  it("lists InputGroup wrapper props so the showcase Props table has rows", () => {
+    const manifest = buildManifest(components, "0.0.0", "2026-01-01T00:00:00.000Z");
+
+    const inputGroup = manifest.components.find((c) => c.name === "InputGroup");
+    expect(inputGroup).toBeDefined();
+    expect(inputGroup!.props.map((p) => p.name)).toEqual(
+      expect.arrayContaining(["className", "aria-label", "aria-labelledby"])
+    );
+    expect(inputGroup!.slots).toContain("children");
+  });
+
   it("keeps props declared outside src/components (RialtoProvider vibe/vibeOverrides/theme/persistTheme/locale/messages)", () => {
     // Regression for #3375: RialtoProviderProps is declared in src/providers,
     // not src/components. When the declaredInRialto boundary was scoped to

@@ -447,10 +447,10 @@ describe("useTimelineData", () => {
 
       let returnValue: { reservation: Reservation; warning?: string } | undefined;
       await act(async () => {
-        returnValue = await result.current.markNoShow("r1");
+        returnValue = await result.current.markNoShow("r1", true);
       });
 
-      expect(mockReservationsMarkNoShow).toHaveBeenCalledWith("r1");
+      expect(mockReservationsMarkNoShow).toHaveBeenCalledWith("r1", true);
       expect(returnValue?.reservation.status).toBe("NO_SHOW");
       expect(returnValue?.warning).toMatch(/pending/i);
     });
@@ -680,7 +680,7 @@ describe("useTimelineData", () => {
 
       expect(result.current.stats.confirmed).toBe(1);
       expect(result.current.stats.pending).toBe(1);
-      expect(result.current.stats.total).toBe(3);
+      expect(result.current.stats.total).toBe(2); // the Dashboard counts the same way (#15329)
       expect(result.current.stats.totalCovers).toBe(6); // 4 + 2 (CANCELLED excluded)
     });
 

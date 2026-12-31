@@ -10,6 +10,7 @@ export const DayScheduleSchema = z.object({
   open: z.string(),
   close: z.string(),
   closed: z.boolean().optional(),
+  periods: z.array(z.object({ open: z.string(), close: z.string() })).optional(),
 });
 
 const HH_MM = /^([01]\d|2[0-3]):[0-5]\d$/;

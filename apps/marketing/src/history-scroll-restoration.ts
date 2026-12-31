@@ -188,7 +188,10 @@ export function installHistoryScrollRestoration(): () => void {
     observer = new MutationObserver(attempt);
     observer.observe(document.documentElement, { childList: true, subtree: true });
     timeout = window.setTimeout(attempt, RESTORE_TIMEOUT_MS);
-    attempt();
+    // A client-side popstate fires before the router swaps the DOM, so an
+    // immediate check can see the page being left, not the one this offset
+    // was saved for. One frame gives that render a chance to land first.
+    frame = requestAnimationFrame(attempt);
   };
 
   const restoreIfNeeded = (persisted: boolean) => {

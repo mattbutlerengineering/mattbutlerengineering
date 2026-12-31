@@ -23,6 +23,11 @@ const WAITLIST_KEYS = {
   cancelled: "recovery.drawer.waitlistStatus.cancelled",
 } as const satisfies Record<WaitlistStatus, string>;
 
+/** Cases the desk still owes an answer on. */
+export function isWaiting({ status }: Pick<RecoveryCase, "status">): boolean {
+  return status === "OPEN" || status === "DRAFTED";
+}
+
 /** For a value this build has no word for (an API ahead of it): the raw value, readable. */
 export function humanize(value: string): string {
   return value.replace(/_/g, " ").toLowerCase();

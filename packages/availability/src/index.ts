@@ -180,6 +180,7 @@ export {
   projectLegacyOperatingHoursV2,
   projectLegacyOperatingHoursV2 as projectLegacyOperatingHours,
   weeklyHoursOf,
+  withOpeningPeriods,
   type LegacyDayHours,
   type LegacyOperatingHours,
 } from "./legacy-projection-v2.js";

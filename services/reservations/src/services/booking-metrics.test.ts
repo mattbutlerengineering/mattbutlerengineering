@@ -8,6 +8,7 @@ vi.mock("./database.js", async () => {
       deposit: { count: vi.fn() },
       reservationEvent: { groupBy: vi.fn() },
       scheduledJob: { groupBy: vi.fn() },
+      venue: { findUnique: vi.fn() },
     },
   });
 });
@@ -28,9 +29,38 @@ describe("bookingMetricsService", () => {
     vi.mocked(prisma.deposit.count).mockResolvedValue(0 as never);
     vi.mocked(prisma.reservationEvent.groupBy).mockResolvedValue([] as never);
     vi.mocked(prisma.scheduledJob.groupBy).mockResolvedValue([] as never);
+    vi.mocked(prisma.venue.findUnique).mockResolvedValue({ ianaTimezone: "UTC" } as never);
   });
 
   describe("getDailyBookingMetrics", () => {
+    it.each([
+      // An ordinary day, then the 23-hour day the clocks spring forward.
+      ["2026-05-15", "2026-05-15T07:00:00.000Z", "2026-05-16T07:00:00.000Z"],
+      ["2026-03-08", "2026-03-08T08:00:00.000Z", "2026-03-09T07:00:00.000Z"],
+    ])("counts deposits and events over the venue's day %s", async (date, start, end) => {
+      vi.mocked(prisma.venue.findUnique).mockResolvedValue({
+        ianaTimezone: "America/Los_Angeles",
+      } as never);
+
+      await bookingMetricsService.getDailyBookingMetrics({ date, venueId: "venue-1" });
+
+      const range = { gte: new Date(start), lt: new Date(end) };
+      for (const column of ["heldAt", "appliedAt", "refundedAt", "forfeitedAt"]) {
+        expect(prisma.deposit.count).toHaveBeenCalledWith({
+          where: { reservation: { venueId: "venue-1" }, [column]: range },
+        });
+      }
+      expect(prisma.reservationEvent.groupBy).toHaveBeenCalledWith(
+        expect.objectContaining({ where: { venueId: "venue-1", createdAt: range } })
+      );
+      // Reservation.date is already the venue's date, so it stays a bare date.
+      expect(prisma.reservation.groupBy).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { venueId: "venue-1", date: new Date(`${date}T00:00:00.000Z`) },
+        })
+      );
+    });
+
     it("groups reservations by status for the venue and day", async () => {
       await bookingMetricsService.getDailyBookingMetrics({
         date: TARGET_DATE,

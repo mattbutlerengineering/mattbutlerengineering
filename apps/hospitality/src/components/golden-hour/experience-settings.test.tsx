@@ -57,3 +57,17 @@ describe("ExperienceSettings", () => {
     });
   });
 });
+
+describe("ExperienceSettings fields", () => {
+  it("saves edited values with numbers as numbers and times as strings", async () => {
+    mutateAsync.mockClear();
+    render(<ExperienceSettings />);
+    fireEvent.change(screen.getByLabelText(/^Minutes/), { target: { value: "60" } });
+    fireEvent.change(screen.getByLabelText(/^Latest departure/), { target: { value: "20:00" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save experiences" }));
+    await waitFor(() => expect(mutateAsync).toHaveBeenCalledTimes(1));
+    expect(
+      mutateAsync.mock.calls[0]?.[0].data.settingsPatch.goldenHourExperiences[0]
+    ).toMatchObject({ durationMinutes: 60, until: "20:00" });
+  });
+});

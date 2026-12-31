@@ -169,7 +169,12 @@ export function VenueHero({
                     <Text>
                       {closed
                         ? t("publicBooking.venue.closed")
-                        : `${format.formatLocalTime(d.open)} – ${format.formatLocalTime(d.close)}`}
+                        : (d.periods ?? [d])
+                            .map(
+                              ({ open, close }) =>
+                                `${format.formatLocalTime(open)} – ${format.formatLocalTime(close)}`
+                            )
+                            .join(", ")}
                     </Text>
                   </li>
                 );

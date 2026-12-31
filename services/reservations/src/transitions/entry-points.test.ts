@@ -700,6 +700,27 @@ describe("reservation transitions — effects per entry point", () => {
       ]);
     });
 
+    it.each(["public-booking", "public-hold"] as const)(
+      "%s answers a replay as the first success did, with no effect at all (#15066)",
+      async (door) => {
+        arrangeConfirm();
+        vi.mocked(confirmHold).mockResolvedValue({
+          success: true,
+          reservation: makeReservation(),
+          replayed: true,
+        });
+
+        const response = await send(doors[door]());
+
+        expect(response.statusCode).toBe(201);
+        expect(response.json().data).toBeTruthy();
+        expect(vi.mocked(confirmHold).mock.lastCall![0]).toMatchObject({
+          replayEarlierConfirm: true,
+        });
+        expect(Object.values(rec.effects).flat()).toEqual([]);
+      }
+    );
+
     it("public-booking starting within 24h schedules only the day-of reminder", async () => {
       arrangeConfirm({ startTime: at(5), endTime: at(7) });
       await send(doors["public-booking"]());
@@ -830,7 +851,7 @@ describe("reservation transitions — effects per entry point", () => {
       vi.mocked(reservationService.createWalkIn).mockResolvedValue({
         success: true,
         reservation: makeReservation(),
-        table: { ...createMockTable({ id: "table-1" }), venueId: "venue-1" },
+        tables: [{ ...createMockTable({ id: "table-1" }), venueId: "venue-1" }],
       } as never);
       const response = await send({
         method: "POST",

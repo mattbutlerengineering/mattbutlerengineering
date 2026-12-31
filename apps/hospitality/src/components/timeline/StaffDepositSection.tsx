@@ -1,7 +1,7 @@
 import { useState, useCallback } from "react";
 import { useTranslation } from "react-i18next";
 import { Button, ConfirmDialog, Input, Alert, Text, useToast } from "@mattbutlerengineering/rialto";
-import type { DepositStatusView } from "@mbe/types";
+import { takesDepositsIn, type DepositStatusView } from "@mbe/types";
 import {
   useCreateDeposit,
   useRetryDepositRefund,
@@ -43,6 +43,8 @@ export function StaffDepositSection({
   const [retryError, setRetryError] = useState<ApiErrorDescription | null>(null);
   const [hasFailedAgain, setHasFailedAgain] = useState(false);
   const [settleError, setSettleError] = useState<ApiErrorDescription | null>(null);
+  /** What was already paid another way when that error came: only more than this answers it. */
+  const [settledAtError, setSettledAtError] = useState(0);
   const [isConfirmingSettle, setIsConfirmingSettle] = useState(false);
 
   const isCreating = createDeposit.isPending;
@@ -98,6 +100,7 @@ export function StaffDepositSection({
       });
     } catch (err) {
       setSettleError(describeApiError(err));
+      setSettledAtError(existingDeposit?.refundSettledCents ?? 0);
     }
   };
 
@@ -194,7 +197,8 @@ export function StaffDepositSection({
             {retryError.detail}
           </Alert>
         )}
-        {settleError && isStillTrue(settleError) && (
+        {/* Nothing owed can also mean Stripe sent it: only "paid another way" shows this was saved. */}
+        {settleError && (settledCents <= settledAtError || isStillTrue(settleError)) && (
           <Alert variant="error" title={t("alertTitle.saveFailed")}>
             {settleError.detail}
           </Alert>
@@ -280,7 +284,7 @@ export function StaffDepositSection({
 
   // Creating a deposit moves money, so the server keeps it admin-only. Offering
   // the button to anyone else only produced a 403 (Sentry HOSPITALITY-17).
-  if (!isAdmin) {
+  if (!isAdmin || !takesDepositsIn(fmt.currency)) {
     return null;
   }
 

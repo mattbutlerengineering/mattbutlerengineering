@@ -317,17 +317,19 @@ describe("planEffects — the effects table", () => {
   });
 
   describe("created", () => {
-    it("walk-in: reservation:created then table:updated (D3)", () => {
+    it("walk-in: reservation:created then table:updated for each table (D3, #15075)", () => {
       const planned = plan({
         kind: "created",
         door: "walk-in",
         reservation: res(),
-        table,
+        tables: [table, { ...table, id: "table-2" }],
       });
       expect(view(planned)).toEqual([
         "events:reservation:created [await/log]",
         "events:table:updated [await/log]",
+        "events:table:updated [await/log]",
       ]);
+      expect(planned[2]!.effect).toMatchObject({ event: { data: { id: "table-2" } } });
       expect(planned[1]!.effect).toMatchObject({
         event: { venueId: "venue-1", data: { id: "table-1" } },
       });

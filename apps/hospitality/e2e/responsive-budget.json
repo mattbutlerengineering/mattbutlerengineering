@@ -1,24 +1,26 @@
 {
   "default": {
-    "captures": 160,
+    "captures": 176,
     "budget": {
       "pageOverflow": 0,
       "offscreen": 0,
-      "tapTarget": 58,
+      "tapTarget": 26,
       "unevenRow": 0,
-      "smallText": 144,
-      "clippedBox": 0
+      "smallText": 136,
+      "clippedBox": 0,
+      "touching": 0
     }
   },
   "stress": {
-    "captures": 160,
+    "captures": 176,
     "budget": {
       "pageOverflow": 0,
       "offscreen": 0,
-      "tapTarget": 58,
+      "tapTarget": 26,
       "unevenRow": 0,
-      "smallText": 144,
-      "clippedBox": 0
+      "smallText": 136,
+      "clippedBox": 0,
+      "touching": 0
     }
   }
 }

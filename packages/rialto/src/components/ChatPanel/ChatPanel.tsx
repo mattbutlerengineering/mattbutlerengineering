@@ -12,7 +12,7 @@ import {
   type WheelEvent,
   type ReactNode,
 } from "react";
-import { ArrowDown, ArrowUp, History, ShieldCheck, Square } from "lucide-react";
+import { ArrowDown, ArrowUp, Square } from "lucide-react";
 import { MessageMarkdown } from "./MessageMarkdown.js";
 import { ProposalCard, type ProposalImpact } from "./ProposalCard.js";
 import { AgentActivity } from "../AgentActivity/AgentActivity.js";
@@ -376,13 +376,13 @@ export interface ChatPanelProps {
    */
   resolveRecordRef?: (context: ChatRecordRefContext) => ChatRecordRef | undefined;
   /**
-   * Built-in toggleable thread history view shown from the header. ChatHistory is rendered
+   * Built-in toggleable thread history view shown from the toolbar. ChatHistory is rendered
    * without its own live region so ChatPanel keeps strictly one `role="status"` region.
    */
   history?: Omit<ChatHistoryProps, "className" | "announce">;
   /** Optional extra controls rendered inline-end in the header (before Close in drawer mode). */
   headerActions?: ReactNode;
-  /** Optional Agent Scope & Memory popover rendered in the header. */
+  /** Optional Agent Scope & Memory popover opened from the toolbar. */
   agentScope?: ChatAgentScope;
   /**
    * Maps a `permission_denied` event to custom message copy and inline recovery actions
@@ -727,7 +727,13 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
   }, [focusComposer]);
   // Runs after the drawer's own focus trap, so the composer wins over the first suggestion.
   useEffect(() => {
-    if (standalone ? focusOnMount : open) focusComposer();
+    if (standalone) {
+      if (focusOnMount) focusComposer();
+      return;
+    }
+    // The drawer is still off-screen as it slides in, so scrolling to the composer would drag the
+    // page beside a docked panel sideways (#15206).
+    if (open) inputRef.current?.focus({ preventScroll: true });
   }, [standalone, focusOnMount, open, focusComposer]);
 
   // A starter, chip or answer is the next user turn.
@@ -816,50 +822,39 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
   );
 
   const hasDraft = Boolean(inputValue.trim());
-  const resolvedHeaderActions =
-    history || agentScope || headerActions ? (
-      <div className={styles.headerActions}>
-        {headerActions}
-        {agentScope && (
-          <Popover
-            open={scopeOpen}
-            onOpenChange={setScopeOpen}
-            placement="bottom"
-            solid
-            title={agentScope.title ?? agentScope.label ?? t.chatScopeButton}
-            trigger={
-              <button
-                type="button"
-                className={styles.headerActionButton}
-                aria-label={agentScope.label ?? t.chatScopeButton}
-                aria-expanded={scopeOpen}
-              >
-                <ShieldCheck size={16} aria-hidden="true" />
-              </button>
-            }
-          >
-            {agentScope.content}
-          </Popover>
-        )}
-        {history && (
-          <button
-            type="button"
-            className={styles.headerActionButton}
-            aria-pressed={showHistory}
-            aria-label={showHistory ? t.chatHistoryClose : t.chatHistoryToggle}
-            onClick={() => setShowHistory((prev) => !prev)}
-          >
-            <History size={16} aria-hidden="true" />
-          </button>
-        )}
-      </div>
-    ) : undefined;
+  const hasMessagesToClear = !incognito && Boolean(storageKey) && messages.length > 0;
+  const showChatTools = !showHistory && (hasMessagesToClear || Boolean(onIncognitoChange));
 
   const content = (
     <div className={styles.body}>
-      {((!incognito && storageKey && messages.length > 0) || onIncognitoChange) && !showHistory && (
+      {(history || agentScope || showChatTools) && (
         <div className={styles.toolbar}>
-          {onIncognitoChange && (
+          {agentScope && (
+            <Popover
+              open={scopeOpen}
+              onOpenChange={setScopeOpen}
+              placement="bottom"
+              solid
+              title={agentScope.title ?? agentScope.label ?? t.chatScopeButton}
+              trigger={
+                <button type="button" className={styles.toolbarButton} aria-expanded={scopeOpen}>
+                  {agentScope.label ?? t.chatScopeButton}
+                </button>
+              }
+            >
+              {agentScope.content}
+            </Popover>
+          )}
+          {history && (
+            <button
+              type="button"
+              className={styles.toolbarButton}
+              onClick={() => setShowHistory((prev) => !prev)}
+            >
+              {showHistory ? t.chatHistoryClose : t.chatHistoryToggle}
+            </button>
+          )}
+          {showChatTools && onIncognitoChange && (
             <button
               type="button"
               className={styles.incognitoToggle}
@@ -870,12 +865,12 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
               {t.chatIncognito}
             </button>
           )}
-          {isConfirming && (
+          {showChatTools && isConfirming && (
             <span id={savingId} className={styles.savingNote}>
               {t.chatSaving}
             </span>
           )}
-          {!incognito && storageKey && messages.length > 0 && (
+          {showChatTools && hasMessagesToClear && (
             <button
               type="button"
               className={styles.newChat}
@@ -1455,64 +1450,78 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
                 rows={1}
               />
             </div>
-            {voice.supported && (
-              <button
-                type="button"
-                className={styles.voiceButton}
-                aria-pressed={voice.listening}
-                aria-label={voice.listening ? t.voiceStop : t.voiceStart}
-                onClick={voice.toggle}
-                disabled={handedOff && !voice.listening}
-              >
-                {voice.listening && (
-                  <span
-                    className={styles.voicePulse}
-                    data-reduced-motion={reduced ? "true" : undefined}
-                    aria-hidden="true"
-                  />
-                )}
-                <svg
-                  viewBox="0 0 24 24"
-                  width="20"
-                  height="20"
-                  aria-hidden="true"
-                  focusable="false"
-                >
-                  <rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor" />
-                  <path
-                    d="M6 11a6 6 0 0 0 12 0M12 17v4"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                    strokeLinecap="round"
-                  />
-                </svg>
-              </button>
-            )}
-            {isStreaming && hasDraft ? (
-              <div className={styles.streamActions}>
+            <div className={styles.inputActions}>
+              {voice.supported && (
                 <button
                   type="button"
-                  className={styles.sendButton}
-                  onClick={handleSteer}
-                  disabled={isConfirmingElsewhere || isConfirming || handedOff}
-                  aria-label={t.chatSteer}
+                  className={styles.voiceButton}
+                  aria-pressed={voice.listening}
+                  aria-label={voice.listening ? t.voiceStop : t.voiceStart}
+                  onClick={voice.toggle}
+                  disabled={handedOff && !voice.listening}
                 >
-                  <span>{t.chatSteer}</span>
+                  {voice.listening && (
+                    <span
+                      className={styles.voicePulse}
+                      data-reduced-motion={reduced ? "true" : undefined}
+                      aria-hidden="true"
+                    />
+                  )}
+                  <svg
+                    viewBox="0 0 24 24"
+                    width="20"
+                    height="20"
+                    aria-hidden="true"
+                    focusable="false"
+                  >
+                    <rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor" />
+                    <path
+                      d="M6 11a6 6 0 0 0 12 0M12 17v4"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                      strokeLinecap="round"
+                    />
+                  </svg>
                 </button>
+              )}
+              {isStreaming && hasDraft ? (
+                <div className={styles.streamActions}>
+                  <button
+                    type="button"
+                    className={styles.sendButton}
+                    onClick={handleSteer}
+                    disabled={isConfirmingElsewhere || isConfirming || handedOff}
+                    aria-label={t.chatSteer}
+                  >
+                    <span>{t.chatSteer}</span>
+                  </button>
+                  <button
+                    type="button"
+                    className={cn(styles.sendButton, styles.stopButton)}
+                    onClick={handleSubmit}
+                    disabled={isConfirmingElsewhere || handedOff}
+                    aria-label={t.chatQueue}
+                    title={t.chatQueueHint}
+                  >
+                    <span>{t.chatQueue}</span>
+                  </button>
+                  <button
+                    type="button"
+                    className={cn(styles.sendButton, styles.stopIconButton)}
+                    onClick={() => {
+                      focusComposer();
+                      stop();
+                    }}
+                    aria-label={t.stop}
+                  >
+                    <Square size={12} fill="currentColor" aria-hidden="true" />
+                  </button>
+                </div>
+              ) : isStreaming ? (
                 <button
                   type="button"
                   className={cn(styles.sendButton, styles.stopButton)}
-                  onClick={handleSubmit}
-                  disabled={isConfirmingElsewhere || handedOff}
-                  aria-label={t.chatQueue}
-                  title={t.chatQueueHint}
-                >
-                  <span>{t.chatQueue}</span>
-                </button>
-                <button
-                  type="button"
-                  className={cn(styles.sendButton, styles.stopIconButton)}
                   onClick={() => {
                     focusComposer();
                     stop();
@@ -1520,34 +1529,22 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
                   aria-label={t.stop}
                 >
                   <Square size={12} fill="currentColor" aria-hidden="true" />
+                  <span>{t.stop}</span>
                 </button>
-              </div>
-            ) : isStreaming ? (
-              <button
-                type="button"
-                className={cn(styles.sendButton, styles.stopButton)}
-                onClick={() => {
-                  focusComposer();
-                  stop();
-                }}
-                aria-label={t.stop}
-              >
-                <Square size={12} fill="currentColor" aria-hidden="true" />
-                <span>{t.stop}</span>
-              </button>
-            ) : (
-              <button
-                type="button"
-                className={styles.sendButton}
-                onClick={handleSubmit}
-                disabled={!hasDraft || isConfirmingElsewhere || handedOff}
-                aria-describedby={isConfirmingElsewhere ? elsewhereId : undefined}
-                aria-label={t.send}
-              >
-                <ArrowUp size={16} aria-hidden="true" />
-                <span>{t.send}</span>
-              </button>
-            )}
+              ) : (
+                <button
+                  type="button"
+                  className={styles.sendButton}
+                  onClick={handleSubmit}
+                  disabled={!hasDraft || isConfirmingElsewhere || handedOff}
+                  aria-describedby={isConfirmingElsewhere ? elsewhereId : undefined}
+                  aria-label={t.send}
+                >
+                  <ArrowUp size={16} aria-hidden="true" />
+                  <span>{t.send}</span>
+                </button>
+              )}
+            </div>
           </div>
         </>
       )}
@@ -1566,7 +1563,7 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
             <span className={styles.standaloneTitle}>{resolvedTitle}</span>
             <div className={styles.standaloneStatus}>{resolvedHeaderStatus}</div>
           </div>
-          {resolvedHeaderActions}
+          {headerActions}
         </div>
         {content}
       </div>
@@ -1581,7 +1578,7 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
       title={resolvedTitle}
       icon={resolvedHeaderIcon}
       headerStatus={resolvedHeaderStatus}
-      headerActions={resolvedHeaderActions}
+      headerActions={headerActions}
       active={isStreaming}
       side="right"
       resize={drawerResize}

@@ -58,6 +58,12 @@ export function initSentry(options: InitOptions): void {
     return;
   }
 
+  // A local dev server (Vite MODE "development") must not report: HMR
+  // removeChild noise reached the production project (#15440).
+  if (options.environment === "development") {
+    return;
+  }
+
   Sentry.init({
     dsn: config.dsn,
     environment: options.environment ?? config.environment,

@@ -1,18 +1,20 @@
-import { Component, Suspense, lazy, useMemo, type ReactNode } from "react";
+import { Component, Suspense, useMemo, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { Text } from "@mattbutlerengineering/rialto";
+import { Skeleton, SkeletonGroup, Text } from "@mattbutlerengineering/rialto";
 import type { FloorPlan, Table, TableDisplayStatus } from "@mbe/types";
 import type { PublicTableMapTable } from "@mbe/api-client";
+import { tableBounds } from "../floor-plan/room-geometry.js";
 import styles from "./TableChoiceStep.module.css";
+import { lazyPage } from "../../utils/lazy-page.js";
 
 // Konva is heavy and the widget is embedded: load the canvas only when a map is drawn.
-const FloorPlanCanvas = lazy(() =>
-  import("../floor-plan/FloorPlanCanvas").then((m) => ({ default: m.FloorPlanCanvas }))
-);
+const FloorPlanCanvas = lazyPage(() => import("../floor-plan/FloorPlanCanvas"), "FloorPlanCanvas");
 
-const MIN_WIDTH = 800;
-const MIN_HEIGHT = 600;
-const EDGE_PADDING = 40;
+// Smallest plan to draw, so a room with one or two tables isn't blown up to fill the card.
+const MIN_WIDTH = 400;
+const MIN_HEIGHT = 240;
+const EDGE_PADDING = 48;
+const DEFAULT_TABLE_SIZE = 80;
 const NOOP = () => {};
 
 type PlacedTable = PublicTableMapTable & {
@@ -24,16 +26,36 @@ const isPlaced = (table: PublicTableMapTable): table is PlacedTable => {
   return !!meta && typeof meta.x === "number" && typeof meta.y === "number";
 };
 
-/** The public table map carries no plan, so the canvas gets one synthesized around the tables. */
+/** The box the tables occupy. `x`/`y` are each table's centre (see TableShape). */
+function boundsOf(placed: PlacedTable[]) {
+  const boxes = placed.map(({ shapeMetadata: m }) =>
+    tableBounds({
+      x: m.x ?? 0,
+      y: m.y ?? 0,
+      width: m.width ?? DEFAULT_TABLE_SIZE,
+      height: m.height ?? DEFAULT_TABLE_SIZE,
+      rotation: m.rotation ?? 0,
+    })
+  );
+  const left = Math.min(...boxes.map((box) => box.left));
+  const top = Math.min(...boxes.map((box) => box.top));
+  const contentWidth = Math.max(...boxes.map((box) => box.right)) - left;
+  const contentHeight = Math.max(...boxes.map((box) => box.bottom)) - top;
+  const width = Math.max(MIN_WIDTH, contentWidth + EDGE_PADDING * 2);
+  const height = Math.max(MIN_HEIGHT, contentHeight + EDGE_PADDING * 2);
+  return {
+    width,
+    height,
+    offsetX: (width - contentWidth) / 2 - left,
+    offsetY: (height - contentHeight) / 2 - top,
+  };
+}
+
+/** The public table map carries no plan, so the canvas gets one framed around the tables. */
 function toFloorPlan(placed: PlacedTable[], fits: (table: PublicTableMapTable) => boolean) {
-  let width = MIN_WIDTH;
-  let height = MIN_HEIGHT;
+  const { width, height, offsetX, offsetY } = boundsOf(placed);
   const tables: Table[] = placed.map((t) => {
     const m = t.shapeMetadata;
-    const w = m.width ?? 80;
-    const h = m.height ?? 80;
-    width = Math.max(width, (m.x ?? 0) + w + EDGE_PADDING);
-    height = Math.max(height, (m.y ?? 0) + h + EDGE_PADDING);
     const shape = m.shape === "circle" || m.shape === "rectangle" ? m.shape : "square";
     return {
       id: t.id,
@@ -43,7 +65,8 @@ function toFloorPlan(placed: PlacedTable[], fits: (table: PublicTableMapTable) =
       minCovers: 1,
       maxCovers: t.maxCovers ?? t.capacity,
       location: null,
-      isActive: true,
+      // Out of play for this guest reads as the quiet inactive look, never as a staff status.
+      isActive: fits(t),
       priority: 0,
       status: "AVAILABLE",
       venueId: null,
@@ -51,10 +74,10 @@ function toFloorPlan(placed: PlacedTable[], fits: (table: PublicTableMapTable) =
       upgradeFeeCents: t.upgradeFeeCents ?? null,
       minimumSpendCents: t.minimumSpendCents ?? null,
       shapeMetadata: {
-        x: m.x ?? 0,
-        y: m.y ?? 0,
-        width: w,
-        height: h,
+        x: (m.x ?? 0) + offsetX,
+        y: (m.y ?? 0) + offsetY,
+        width: m.width ?? DEFAULT_TABLE_SIZE,
+        height: m.height ?? DEFAULT_TABLE_SIZE,
         rotation: m.rotation,
         shape,
         color: m.color,
@@ -73,10 +96,7 @@ function toFloorPlan(placed: PlacedTable[], fits: (table: PublicTableMapTable) =
     createdAt: "",
     updatedAt: "",
   };
-  // Free tables that fit read as available (highlighted); everything else is out of play.
-  const statuses = new Map<string, TableDisplayStatus>(
-    placed.map((t) => [t.id, fits(t) ? "available" : "seated"])
-  );
+  const statuses = new Map<string, TableDisplayStatus>(placed.map((t) => [t.id, "available"]));
   return { floorPlan, tables, statuses };
 }
 
@@ -126,7 +146,20 @@ export function TableMap({ tables, fits, selectedTableId = null, onChoose }: Tab
             {t("bookingWidget.tableChoice.mapPricingLegend")}
           </Text>
         )}
-        <Suspense fallback={null}>
+        <Suspense
+          fallback={
+            <SkeletonGroup>
+              <div
+                style={{
+                  aspectRatio: `${built.floorPlan.layoutJson.width} / ${built.floorPlan.layoutJson.height}`,
+                }}
+              >
+                <Skeleton width="100%" height="100%" />
+              </div>
+              <Skeleton variant="text" />
+            </SkeletonGroup>
+          }
+        >
           <FloorPlanCanvas
             floorPlan={built.floorPlan}
             tables={built.tables}
@@ -137,6 +170,7 @@ export function TableMap({ tables, fits, selectedTableId = null, onChoose }: Tab
             }}
             selectedTableId={selectedTableId}
             readOnly
+            guestView
             tableStatuses={built.statuses}
           />
         </Suspense>

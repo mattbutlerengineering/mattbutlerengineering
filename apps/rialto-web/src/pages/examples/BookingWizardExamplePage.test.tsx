@@ -75,22 +75,36 @@ vi.mock("@mattbutlerengineering/rialto", () => {
     value,
     onChange,
     min,
+    error,
+    hint,
   }: {
     label?: string;
     value?: string | null;
     onChange?: (value: string | null) => void;
     min?: string;
-  }) => (
-    <label>
-      {label}
-      <input
-        aria-label={label}
-        value={value ?? ""}
-        min={min}
-        onChange={(e) => onChange?.(e.target.value || null)}
-      />
-    </label>
-  );
+    error?: boolean;
+    hint?: string;
+  }) => {
+    const hintId = hint && label ? `${label}-hint` : undefined;
+    return (
+      <label>
+        {label}
+        <input
+          aria-label={label}
+          value={value ?? ""}
+          min={min}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={hintId}
+          onChange={(e) => onChange?.(e.target.value || null)}
+        />
+        {hint ? (
+          <span id={hintId} role={error ? "alert" : "note"}>
+            {hint}
+          </span>
+        ) : null}
+      </label>
+    );
+  };
   const DataList = ({ items }: { items: { label: string; value: ReactNode }[] }) => (
     <dl>
       {items.map((item) => (

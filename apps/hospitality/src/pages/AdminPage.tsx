@@ -6,7 +6,6 @@ import {
   Avatar,
   Badge,
   Card,
-  Divider,
   EmptyState,
   Input,
   Pagination,
@@ -17,6 +16,7 @@ import {
   Text,
 } from "@mattbutlerengineering/rialto";
 import type { User } from "@mbe/types";
+import { PageBody } from "../components/PageBody";
 import { PageHeader } from "../components/PageHeader";
 import { ErrorRetryBanner } from "../components/ErrorRetryBanner";
 import { RefreshFailedBanner } from "../components/RefreshFailedBanner";
@@ -79,28 +79,30 @@ function formatShortDate(dateString: string, fmt: VenueFormat): string {
 function LoadingSkeleton() {
   const { t } = useTranslation();
   return (
-    <div>
+    <>
       <PageHeader title={t("admin.title")} description={t("admin.loading")} />
-      <SkeletonGroup className={styles.statsRow}>
-        {Array.from({ length: 3 }, (_, i) => (
-          <Skeleton key={i} variant="rect" width="100%" height={72} />
-        ))}
-      </SkeletonGroup>
-      <Card>
-        <SkeletonGroup>
-          <div className={styles.skeletonTable}>
-            {Array.from({ length: 5 }, (_, i) => (
-              <div key={i} className={styles.skeletonRow}>
-                <Skeleton variant="circle" width={32} />
-                <Skeleton variant="text" width="40%" />
-                <Skeleton variant="rect" width={64} height={22} />
-                <Skeleton variant="text" width="15%" />
-              </div>
-            ))}
-          </div>
+      <PageBody>
+        <SkeletonGroup className={styles.statsRow}>
+          {Array.from({ length: 3 }, (_, i) => (
+            <Skeleton key={i} variant="rect" width="100%" height={72} />
+          ))}
         </SkeletonGroup>
-      </Card>
-    </div>
+        <Card>
+          <SkeletonGroup>
+            <div className={styles.skeletonTable}>
+              {Array.from({ length: 5 }, (_, i) => (
+                <div key={i} className={styles.skeletonRow}>
+                  <Skeleton variant="circle" width={32} />
+                  <Skeleton variant="text" width="40%" />
+                  <Skeleton variant="rect" width={64} height={22} />
+                  <Skeleton variant="text" width="15%" />
+                </div>
+              ))}
+            </div>
+          </SkeletonGroup>
+        </Card>
+      </PageBody>
+    </>
   );
 }
 
@@ -215,165 +217,169 @@ export function AdminPage() {
   if (blocksPage(error, data)) {
     const loadFailure = describeApiError(error);
     return (
-      <div>
+      <>
         <PageHeader title={t("admin.title")} description={t("admin.management")} />
-        <ErrorRetryBanner
-          title={t("admin.loadError")}
-          error={loadFailure.detail}
-          details={loadFailure.raw}
-          onRetry={refetch}
-        />
-      </div>
+        <PageBody>
+          <ErrorRetryBanner
+            title={t("admin.loadError")}
+            error={loadFailure.detail}
+            details={loadFailure.raw}
+            onRetry={refetch}
+          />
+        </PageBody>
+      </>
     );
   }
 
   return (
-    <div>
+    <>
       <PageHeader title={t("admin.title")} description={t("admin.description")} />
 
-      <RefreshFailedBanner error={error} data={data} onRetry={refetch} />
+      <PageBody>
+        <RefreshFailedBanner error={error} data={data} onRetry={refetch} />
 
-      <div className={styles.statsRow}>
-        <Stat label={t("admin.stats.total")} value={stats.total} size="sm" />
-        <Stat label={t("admin.stats.verified")} value={stats.verified} size="sm" />
-        <Stat label={t("admin.stats.newThisMonth")} value={stats.newThisMonth} size="sm" />
-      </div>
-
-      <Divider spacing="compact" />
-
-      <Card className={styles.card}>
-        <div className={styles.toolbar}>
-          <Input
-            className={styles.search}
-            aria-label={t("admin.search.label")}
-            placeholder={t("admin.search.placeholder")}
-            value={searchQuery}
-            onChange={handleSearchChange}
-            startIcon={SearchIcon}
-          />
-          <SegmentedControl
-            className={styles.status}
-            segments={statusSegments(t)}
-            value={statusFilter}
-            onChange={handleStatusFilterChange}
-            size="sm"
-          />
+        <div className={styles.statsRow}>
+          <Stat label={t("admin.stats.total")} value={stats.total} size="sm" />
+          <Stat label={t("admin.stats.verified")} value={stats.verified} size="sm" />
+          <Stat label={t("admin.stats.newThisMonth")} value={stats.newThisMonth} size="sm" />
         </div>
 
-        <div className={styles.tableWrapper}>
-          {/* eslint-disable-next-line mbe-local/prefer-rialto-components -- Rialto Table requires columns/data/rowKey API; this table uses expandable detail rows via Fragment which is unsupported */}
-          <table className={styles.table}>
-            <thead>
-              <tr>
-                <th className={styles.th}>{t("admin.col.user")}</th>
-                <th className={styles.th}>{t("admin.col.email")}</th>
-                <th className={styles.th}>{t("admin.col.status")}</th>
-                <th className={styles.th}>{t("admin.col.joined")}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {filteredUsers.map((user, index) => (
-                <Fragment key={user.id}>
-                  <tr
-                    className={[
-                      styles.row,
-                      index % 2 === 1 ? styles.rowAlt : "",
-                      expandedUserId === user.id ? styles.rowExpanded : "",
-                    ]
-                      .filter(Boolean)
-                      .join(" ")}
-                  >
-                    <td className={styles.td}>
-                      <div className={styles.userCell}>
-                        {/* eslint-disable-next-line mbe-local/prefer-rialto-components -- full-row-clickable "stretched link" control requires a native, unstyled button element positioned over the <tr> */}
-                        <button
-                          type="button"
-                          className={styles.rowButton}
-                          onClick={() => handleToggleExpand(user.id)}
-                          onKeyDown={(e) => {
-                            if (e.key === "Enter" || e.key === " ") {
-                              e.preventDefault();
-                              handleToggleExpand(user.id);
-                            }
-                          }}
-                          aria-expanded={expandedUserId === user.id}
-                          aria-label={t(
-                            expandedUserId === user.id ? "admin.row.collapse" : "admin.row.expand",
-                            { name: user.name ?? user.email }
-                          )}
-                        />
-                        <Avatar
-                          src={user.picture ?? undefined}
-                          name={user.name ?? user.email}
-                          size="sm"
-                        />
-                        <Text variant="body" color="primary">
-                          {user.name ?? "—"}
-                        </Text>
-                      </div>
-                    </td>
-                    <td className={styles.td}>
-                      <Text variant="body" color="secondary">
-                        {user.email}
-                      </Text>
-                    </td>
-                    <td className={styles.td}>
-                      {user.emailVerified ? (
-                        <Badge variant="success" size="sm" dot>
-                          {t("admin.filter.verified")}
-                        </Badge>
-                      ) : (
-                        <Badge variant="neutral" size="sm">
-                          {t("admin.filter.unverified")}
-                        </Badge>
-                      )}
-                    </td>
-                    <td className={styles.td}>
-                      <Text variant="detail" color="secondary">
-                        {formatShortDate(user.createdAt, fmt)}
-                      </Text>
-                    </td>
-                  </tr>
-                  {expandedUserId === user.id && (
-                    <UserDetailRow key={`${user.id}-detail`} user={user} />
-                  )}
-                </Fragment>
-              ))}
-            </tbody>
-            {/* eslint-disable-next-line mbe-local/prefer-rialto-components */}
-          </table>
-        </div>
-
-        <Text className={styles.srOnly} aria-live="polite" role="status">
-          {t("admin.shown", { count: filteredUsers.length })}
-        </Text>
-
-        {filteredUsers.length === 0 && (
-          <div aria-live="polite" role="status">
-            <EmptyState
+        <Card className={styles.card}>
+          <div className={styles.toolbar}>
+            <Input
+              className={styles.search}
+              aria-label={t("admin.search.label")}
+              placeholder={t("admin.search.placeholder")}
+              value={searchQuery}
+              onChange={handleSearchChange}
+              startIcon={SearchIcon}
+            />
+            <SegmentedControl
+              className={styles.status}
+              segments={statusSegments(t)}
+              value={statusFilter}
+              onChange={handleStatusFilterChange}
               size="sm"
-              description={
-                searchQuery || statusFilter !== "all"
-                  ? t("admin.empty.filtered")
-                  : t("admin.empty.none")
-              }
             />
           </div>
-        )}
 
-        {/* Paging through filtered results isn't supported — searching only
+          <div className={styles.tableWrapper}>
+            {/* eslint-disable-next-line mbe-local/prefer-rialto-components -- Rialto Table requires columns/data/rowKey API; this table uses expandable detail rows via Fragment which is unsupported */}
+            <table className={styles.table}>
+              <thead>
+                <tr>
+                  <th className={styles.th}>{t("admin.col.user")}</th>
+                  <th className={styles.th}>{t("admin.col.email")}</th>
+                  <th className={styles.th}>{t("admin.col.status")}</th>
+                  <th className={styles.th}>{t("admin.col.joined")}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {filteredUsers.map((user, index) => (
+                  <Fragment key={user.id}>
+                    <tr
+                      className={[
+                        styles.row,
+                        index % 2 === 1 ? styles.rowAlt : "",
+                        expandedUserId === user.id ? styles.rowExpanded : "",
+                      ]
+                        .filter(Boolean)
+                        .join(" ")}
+                    >
+                      <td className={styles.td}>
+                        <div className={styles.userCell}>
+                          {/* eslint-disable-next-line mbe-local/prefer-rialto-components -- full-row-clickable "stretched link" control requires a native, unstyled button element positioned over the <tr> */}
+                          <button
+                            type="button"
+                            className={styles.rowButton}
+                            onClick={() => handleToggleExpand(user.id)}
+                            onKeyDown={(e) => {
+                              if (e.key === "Enter" || e.key === " ") {
+                                e.preventDefault();
+                                handleToggleExpand(user.id);
+                              }
+                            }}
+                            aria-expanded={expandedUserId === user.id}
+                            aria-label={t(
+                              expandedUserId === user.id
+                                ? "admin.row.collapse"
+                                : "admin.row.expand",
+                              { name: user.name ?? user.email }
+                            )}
+                          />
+                          <Avatar
+                            src={user.picture ?? undefined}
+                            name={user.name ?? user.email}
+                            size="sm"
+                          />
+                          <Text variant="body" color="primary">
+                            {user.name ?? "—"}
+                          </Text>
+                        </div>
+                      </td>
+                      <td className={styles.td}>
+                        <Text variant="body" color="secondary">
+                          {user.email}
+                        </Text>
+                      </td>
+                      <td className={styles.td}>
+                        {user.emailVerified ? (
+                          <Badge variant="success" size="sm" dot>
+                            {t("admin.filter.verified")}
+                          </Badge>
+                        ) : (
+                          <Badge variant="neutral" size="sm">
+                            {t("admin.filter.unverified")}
+                          </Badge>
+                        )}
+                      </td>
+                      <td className={styles.td}>
+                        <Text variant="detail" color="secondary">
+                          {formatShortDate(user.createdAt, fmt)}
+                        </Text>
+                      </td>
+                    </tr>
+                    {expandedUserId === user.id && (
+                      <UserDetailRow key={`${user.id}-detail`} user={user} />
+                    )}
+                  </Fragment>
+                ))}
+              </tbody>
+              {/* eslint-disable-next-line mbe-local/prefer-rialto-components */}
+            </table>
+          </div>
+
+          <Text className={styles.srOnly} aria-live="polite" role="status">
+            {t("admin.shown", { count: filteredUsers.length })}
+          </Text>
+
+          {filteredUsers.length === 0 && (
+            <div aria-live="polite" role="status">
+              <EmptyState
+                size="sm"
+                description={
+                  searchQuery || statusFilter !== "all"
+                    ? t("admin.empty.filtered")
+                    : t("admin.empty.none")
+                }
+              />
+            </div>
+          )}
+
+          {/* Paging through filtered results isn't supported — searching only
             widens the fetch to the first 100 rows, so the control has
             nothing to page through while a filter is active. */}
-        {!isFiltering && pagination && pagination.totalPages > 1 && (
-          <div className={styles.paginationRow}>
-            <Pagination
-              page={currentPage}
-              totalPages={pagination.totalPages}
-              onChange={setCurrentPage}
-            />
-          </div>
-        )}
-      </Card>
-    </div>
+          {!isFiltering && pagination && pagination.totalPages > 1 && (
+            <div className={styles.paginationRow}>
+              <Pagination
+                page={currentPage}
+                totalPages={pagination.totalPages}
+                onChange={setCurrentPage}
+              />
+            </div>
+          )}
+        </Card>
+      </PageBody>
+    </>
   );
 }

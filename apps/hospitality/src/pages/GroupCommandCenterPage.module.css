@@ -1,9 +1,5 @@
 /* ── Group Command Center (/group) ───────────── */
 
-.section {
-  margin-block-end: var(--rialto-space-xl);
-}
-
 .sectionHeading {
   margin-block-end: var(--rialto-space-md);
 }
@@ -23,7 +19,7 @@
 
 .statsGrid {
   display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: var(--rialto-space-md);
 }
 
@@ -37,6 +33,14 @@
   border-radius: var(--rialto-radius-soft);
   background: var(--rialto-surface-recessed);
   border: 1px solid var(--rialto-border);
+}
+
+/* The tile is the surface. A second one inside it left too little width for the deposit total. */
+.statTile > .stat {
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
 }
 
 .statMeta {
@@ -123,7 +127,7 @@
 
 .skeletonStats {
   display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: var(--rialto-space-md);
   margin-block-end: var(--rialto-space-xl);
 }
@@ -149,14 +153,12 @@
 @media (max-width: 1024px) {
   .statsGrid,
   .skeletonStats {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-}
-
-@media (max-width: 639px) {
-  .statsGrid,
-  .skeletonStats {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  /* The deposit total can hold several currencies, so it gets a whole row, and so does the last. */
+  .statTile:nth-child(n + 5) {
+    grid-column: 1 / -1;
   }
 }
 

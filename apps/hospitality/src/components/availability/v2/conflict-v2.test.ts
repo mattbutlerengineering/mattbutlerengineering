@@ -78,6 +78,22 @@ describe("describeV2Refusal (#15123)", () => {
     expect(text).toBe("Este servicio se traslapa con otro. Cambia las horas de uno de ellos.");
   });
 
+  it("names the venue's largest party (#15182)", () => {
+    const issue = {
+      path: "a",
+      code: "party_range_exceeds_venue_max",
+      message: "Party size maximum cannot exceed the venue maximum (8).",
+    };
+    const say = (extra: object) =>
+      describeV2Refusal(
+        refusal(422, { code: "invalid-config", issues: [{ ...issue, ...extra }] }),
+        t
+      );
+    expect(say({ limit: 8 })).toBe("The largest party can't be more than the venue's maximum (8).");
+    // A server from before the limit was sent apart still names it in its own sentence.
+    expect(say({})).toBe(issue.message);
+  });
+
   it("shows the server's sentence for a rule this version doesn't know", () => {
     expect(describeV2Refusal(invalid("brand_new_rule", "A new rule."), t)).toBe("A new rule.");
   });

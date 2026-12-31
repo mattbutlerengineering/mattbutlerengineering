@@ -54,6 +54,9 @@ export default defineConfig({
       VITE_AUTH_AUTHORITY: "https://responsive-audit.invalid",
       VITE_AUTH_CLIENT_ID: "responsive-audit",
       VITE_API_URL: "http://localhost:3002",
+      // Checkout shows no deposit form without a key. This one opens nothing: the audit
+      // answers js.stripe.com itself.
+      VITE_STRIPE_PUBLISHABLE_KEY: "pk_test_responsive_audit",
     },
   },
 });

@@ -187,6 +187,12 @@ describe("StaffDepositSection", () => {
     mockFetch.mockReset();
   });
 
+  it("offers no deposit in a currency we do not charge (#15104)", () => {
+    venueState.venue = { ianaTimezone: "Asia/Kuwait", currencyCode: "KWD" };
+    renderSection({ existingDeposit: null });
+    expect(screen.queryByText("+ Collect Deposit")).not.toBeInTheDocument();
+  });
+
   it("shows collect deposit button when no existing deposit", () => {
     renderSection();
     expect(screen.getByText("+ Collect Deposit")).toBeDefined();
@@ -407,8 +413,39 @@ describe("StaffDepositSection", () => {
       if (confirm) fireEvent.click(screen.getByText(confirm));
       await screen.findByText(ERROR_COPY.serverError.detail);
 
-      showDeposit({ ...owed, refundOwedCents: null });
+      showDeposit({
+        ...owed,
+        refundOwedCents: null,
+        refundSettledCents: confirm ? owed.refundOwedCents : null,
+      });
       expect(screen.queryByText(ERROR_COPY.serverError.detail)).toBeNull();
+    });
+
+    it("keeps a failed 'Paid another way' until the booking shows it (#15183)", async () => {
+      mockFetch
+        .mockResolvedValueOnce(jsonResponse({ data: { ...mockDeposit, status: "applied" } }))
+        .mockResolvedValue(jsonResponse({ title: "Server", status: 500 }, 500));
+      const { showDeposit } = renderSection({ existingDeposit: owed });
+      fireEvent.click(screen.getByText("Paid another way"));
+      fireEvent.click(screen.getByText("Mark as paid"));
+      await screen.findByText(ERROR_COPY.serverError.detail);
+
+      showDeposit({ ...owed, refundOwedCents: null });
+      expect(screen.getByText(ERROR_COPY.serverError.detail)).toBeDefined();
+    });
+
+    it("an earlier 'Paid another way' does not count as this one (#15183)", async () => {
+      mockFetch
+        .mockResolvedValueOnce(jsonResponse({ data: { ...mockDeposit, status: "applied" } }))
+        .mockResolvedValue(jsonResponse({ title: "Server", status: 500 }, 500));
+      const settledBefore = { ...owed, refundSettledCents: 1000 };
+      const { showDeposit } = renderSection({ existingDeposit: settledBefore });
+      fireEvent.click(screen.getByText("Paid another way"));
+      fireEvent.click(screen.getByText("Mark as paid"));
+      await screen.findByText(ERROR_COPY.serverError.detail);
+
+      showDeposit({ ...settledBefore, refundOwedCents: null });
+      expect(screen.getByText(ERROR_COPY.serverError.detail)).toBeDefined();
     });
 
     it("says why when it could not be sent", async () => {

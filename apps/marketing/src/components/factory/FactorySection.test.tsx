@@ -172,7 +172,7 @@ describe("FactorySection", () => {
     ["components shipped", REPO_STATS.rialtoComponents],
   ])("shows the measured %s figure", (label, value) => {
     renderSection();
-    expect(screen.getByText(`${value} ${label}`)).toBeInTheDocument();
+    expect(screen.getByText(`${value.toLocaleString("en-US")} ${label}`)).toBeInTheDocument();
   });
 
   it("labels the feedback arc that closes the loop", () => {
@@ -237,7 +237,8 @@ describe("FactorySection under prefers-reduced-motion", () => {
     renderSection();
     for (const stage of PIPELINE_STAGES) {
       if (!stage.metric) continue;
-      expect(screen.getByText(`${stage.metric.value} ${stage.metric.label}`)).toBeInTheDocument();
+      const value = stage.metric.value.toLocaleString("en-US");
+      expect(screen.getByText(`${value} ${stage.metric.label}`)).toBeInTheDocument();
     }
   });
 

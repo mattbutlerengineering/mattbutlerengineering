@@ -14,7 +14,7 @@ import {
 } from "./deposit.js";
 import { venueService } from "./venue.js";
 import { evaluateCancellationFee } from "./cancellation-policy.js";
-import { partyHasLeft } from "./party-has-left.js";
+import { PARTY_WAS_SEATED_DETAIL, partyCame } from "./party-came.js";
 import { transitionReservation, ReservationTransitionError } from "./reservation-state-machine.js";
 
 export type RecordNoShowResult =
@@ -415,7 +415,9 @@ export async function recordNoShow(
   reservation: Reservation,
   logger: FastifyBaseLogger,
   deposits: DepositService,
-  actor?: ReservationEventActor
+  actor?: ReservationEventActor,
+  /** Staff confirmed the no-show though the party is on record as seated (#15086). */
+  despiteSeating = false
 ): Promise<RecordNoShowResult> {
   try {
     transitionReservation(reservation.status, "NO_SHOW");
@@ -432,13 +434,13 @@ export async function recordNoShow(
     throw err;
   }
 
-  if (await partyHasLeft(reservation)) {
+  if (!despiteSeating && (await partyCame(reservation))) {
     return {
       success: false,
       status: 409,
-      code: "party-already-left",
+      code: "party-was-seated",
       title: "Conflict",
-      detail: "This party was seated and has left, so it cannot be marked as a no-show.",
+      detail: PARTY_WAS_SEATED_DETAIL,
     };
   }
 

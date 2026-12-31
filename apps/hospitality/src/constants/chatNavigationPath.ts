@@ -1,4 +1,5 @@
 import { availabilityPath } from "../components/availability/availability-address.js";
+import { SETTINGS_SECTIONS, settingsPath } from "../components/settings/settings-sections.js";
 import { openFormOffer } from "../components/form-chat/form-offer.js";
 import { CHAT_PAGES } from "./chatPageContext.js";
 
@@ -52,6 +53,14 @@ export function chatNavigationPath(target: ChatNavigationInput): string | null {
         view: "floorPlans",
         floorPlanId: focus?.kind === "floorPlan" ? id : undefined,
       });
+    case "guests":
+      return withParams("/guests", {
+        tab: focus?.kind === "tab" && id === "recovery" ? id : undefined,
+      });
+    case "settings":
+      return settingsPath(
+        SETTINGS_SECTIONS.find((s) => focus?.kind === "tab" && s === id) ?? "you"
+      );
     default:
       return withParams(`/${page}`, { date });
   }

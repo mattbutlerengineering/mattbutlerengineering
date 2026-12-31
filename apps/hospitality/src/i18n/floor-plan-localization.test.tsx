@@ -100,6 +100,11 @@ vi.mock("../hooks/useFloorPlanDraft.js", () => ({
 vi.mock("../hooks/useSSESync.js", () => ({
   useTableStatuses: () => ({ statuses: new Map(), isStale: true }),
 }));
+vi.mock("../hooks/useStaffTonight.js", () => ({
+  useStaffTonight: () => ({ serviceDate: null }),
+}));
+vi.mock("../hooks/useTables.js", () => ({ useTables: () => ({ data: undefined }) }));
+vi.mock("../hooks/useReservations.js", () => ({ useReservations: () => ({ data: undefined }) }));
 vi.mock("../hooks/useTableGuestSignalBadges.js", () => ({
   useTableGuestSignalBadges: () => new Map(),
 }));

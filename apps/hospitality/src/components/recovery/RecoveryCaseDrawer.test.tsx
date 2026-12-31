@@ -48,7 +48,9 @@ stubMatchMedia(false);
 import { RecoveryCaseDrawer } from "./RecoveryCaseDrawer.js";
 
 function renderDrawer(onClose = vi.fn(), recoveryCase = makeRecoveryCase()) {
-  const queryClient = new QueryClient({ defaultOptions: { mutations: { retry: false } } });
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { retryDelay: 0 }, mutations: { retry: false } },
+  });
   render(
     <MemoryRouter>
       <QueryClientProvider client={queryClient}>
@@ -148,13 +150,16 @@ describe("RecoveryCaseDrawer", () => {
     ["CANCELLED", "Cancelled"],
     ["NO_SHOW", "No Show"],
   ])(
-    "a %s booking has no Timeline link, since the Timeline drops it; the state shows in words (#15085)",
+    "a %s booking says so and still opens on the Timeline, where the guest's contact is (#15190)",
     async (status, word) => {
       reservationApi.get.mockResolvedValue({ id: "res_1", date: "2026-11-20", status });
       renderDrawer();
 
       expect(await screen.findByText(`Booking status: ${word}`)).toBeInTheDocument();
-      expect(screen.queryByRole("link")).not.toBeInTheDocument();
+      expect(screen.getByRole("link", { name: "View on Timeline" })).toHaveAttribute(
+        "href",
+        "/timeline?date=2026-11-20&selected=res_1"
+      );
     }
   );
 
@@ -169,12 +174,24 @@ describe("RecoveryCaseDrawer", () => {
   });
 
   it("offers no link or state for a booking it cannot read, such as another venue's (#15085)", async () => {
-    reservationApi.get.mockRejectedValue(new Error("not found"));
+    reservationApi.get.mockRejectedValue(
+      Object.assign(new Error("not found"), { statusCode: 404 })
+    );
     renderDrawer();
 
     await vi.waitFor(() => expect(reservationApi.get).toHaveBeenCalled());
     expect(screen.queryByRole("link")).not.toBeInTheDocument();
     expect(screen.queryByText(/Booking status/)).not.toBeInTheDocument();
+  });
+
+  it("keeps the link, by the day the case knows, when the server can't read the booking (#15190)", async () => {
+    reservationApi.get.mockRejectedValue(Object.assign(new Error("down"), { statusCode: 500 }));
+    renderDrawer();
+
+    expect(await screen.findByRole("link", { name: "View on Timeline" })).toHaveAttribute(
+      "href",
+      "/timeline?date=2026-11-20&selected=res_1"
+    );
   });
 
   it("speaks the booking state in fr-CA (#15085)", async () => {

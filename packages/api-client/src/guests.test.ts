@@ -238,6 +238,7 @@ describe("GuestsClient", () => {
           communicationPreference: "email_only",
           avgFrequencyDays: 30,
           daysSinceLastVisit: 75,
+          canReceiveWinBack: true,
           daysOverdue: 45,
         },
       ];

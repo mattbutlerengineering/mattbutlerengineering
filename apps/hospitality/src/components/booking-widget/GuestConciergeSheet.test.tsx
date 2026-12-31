@@ -131,6 +131,30 @@ describe("GuestConciergeSheet (#12949)", () => {
     }
   });
 
+  it("sends a large party's question in a shape the server accepts", async () => {
+    const user = userEvent.setup();
+    vi.mocked(globalThis.fetch).mockResolvedValueOnce(new Response("{}", { status: 500 }));
+    render(
+      <GuestConciergeSheet
+        venueSlug="the-oak"
+        venueName="The Oak Table"
+        apiBaseUrl=""
+        defaultPartySize={25}
+        open
+        onClose={vi.fn()}
+      />
+    );
+
+    await user.type(screen.getByPlaceholderText("Ask about tables or menu…"), "Private room?");
+    await user.click(screen.getByRole("button", { name: "Ask" }));
+
+    await waitFor(() => expect(globalThis.fetch).toHaveBeenCalled());
+    const [, init] = vi.mocked(globalThis.fetch).mock.calls[0]!;
+    const sent = PublicGuestBotRequestSchema.safeParse(JSON.parse(String(init?.body)));
+    expect(sent.error?.issues).toBeUndefined();
+    expect(sent.data?.partySize).toBe(25);
+  });
+
   it("shows an error alert when the bot request fails", async () => {
     const user = userEvent.setup();
     vi.mocked(globalThis.fetch).mockResolvedValueOnce(

@@ -377,6 +377,65 @@ describe("agent command", () => {
     });
   });
 
+  // ── agent logs ────────────────────────────────────────────────────────────
+
+  describe("agent logs subcommand", () => {
+    const frame = (event: string, data: unknown): string =>
+      `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`;
+
+    const liveEvent = {
+      id: "ev-1",
+      type: "session:text",
+      createdAt: new Date().toISOString(),
+      data: { message: "still working" },
+    };
+    const end = frame("stream:end", { reason: "session_complete", status: "succeeded" });
+
+    async function runLogs(chunks: string[]): Promise<string> {
+      const body = new ReadableStream<Uint8Array>({
+        start(controller) {
+          for (const chunk of chunks) controller.enqueue(new TextEncoder().encode(chunk));
+          controller.close();
+        },
+      });
+      globalThis.fetch = vi
+        .fn()
+        .mockResolvedValueOnce({
+          ok: true,
+          status: 200,
+          json: () => Promise.resolve({ data: { id: "sess-123", status: "running" } }),
+        })
+        .mockResolvedValueOnce({ ok: true, status: 200, body });
+
+      const { agentCommand } = await import("../commands/agent.js");
+      await agentCommand.parseAsync(["logs", "sess-123"], { from: "user" });
+      return logSpy.mock.calls.flat().join("\n");
+    }
+
+    it("reports truncated history and keeps streaming", async () => {
+      const output = await runLogs([
+        frame("events:truncated", { sessionId: "sess-123", deliveredCount: 1100 }),
+        frame(liveEvent.type, liveEvent),
+        end,
+      ]);
+
+      expect(exitSpy).not.toHaveBeenCalled();
+      expect(errorSpy.mock.calls.flat().join("\n")).toContain(
+        "History truncated after 1100 events"
+      );
+      expect(output).toContain("still working");
+      expect(output).toContain("Stream ended: session_complete (succeeded)");
+    });
+
+    it("reads a frame split between its event and data lines", async () => {
+      const split = end.indexOf("data: ");
+      const output = await runLogs([end.slice(0, split), end.slice(split)]);
+
+      expect(exitSpy).not.toHaveBeenCalled();
+      expect(output).toContain("Stream ended: session_complete (succeeded)");
+    });
+  });
+
   // ── agent list ────────────────────────────────────────────────────────────
 
   describe("agent list subcommand", () => {
@@ -604,6 +663,30 @@ describe("agent command", () => {
       expect(allOutput).toContain("Cost Summary");
       expect(allOutput).toContain("2 total");
       expect(exitSpy).not.toHaveBeenCalled();
+    });
+
+    it("totals every page of sessions, not only the first", async () => {
+      const session = (id: string) => ({ id, status: "succeeded", costUsd: 1, numTurns: 1 });
+      globalThis.fetch = vi.fn().mockImplementation((url: string) => {
+        const page = Number(new URL(url).searchParams.get("page") ?? "1");
+        const body = {
+          // Page 2 repeats page 1's session, as when one is created mid-read.
+          data: page === 1 ? [session("sess-a")] : [session("sess-a"), session("sess-b")],
+          pagination: { page, limit: 100, total: 2, totalPages: 2, hasNext: page < 2 },
+        };
+        return Promise.resolve({
+          ok: true,
+          status: 200,
+          json: () => Promise.resolve(body),
+        });
+      });
+
+      const { agentCommand } = await import("../commands/agent.js");
+      await agentCommand.parseAsync(["cost", "--summary"], { from: "user" });
+
+      const allOutput = logSpy.mock.calls.map((c: unknown[]) => c[0]).join("\n");
+      expect(allOutput).toContain("2 total");
+      expect(allOutput).toContain("Total cost: $2.0000");
     });
 
     it("shows per-session breakdown when id is provided", async () => {

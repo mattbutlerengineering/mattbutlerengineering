@@ -20,6 +20,7 @@ import {
 import { manageTokenScoped } from "./manage-token-scope.js";
 import { reservationNotFoundProblem } from "./load-reservation-for-manage.js";
 import { generateManageToken } from "../services/manage-token.js";
+import { partyCame } from "../services/party-came.js";
 
 const getConsentEndpoint = groupRecognitionEndpoints.get;
 const enableConsentEndpoint = groupRecognitionEndpoints.enable;
@@ -48,6 +49,7 @@ export const manageReservationRoutes: FastifyPluginAsync = async (fastify) => {
               amountCents: depositRecord.amountCents,
               currency: depositRecord.currency,
               refundAmountCents: depositRecord.refundAmountCents ?? null,
+              postCaptureRefundCents: depositRecord.postCaptureRefundCents ?? null,
               upgradeFeeChargedCents: depositRecord.upgradeFeeChargedCents ?? null,
             }
           : null;
@@ -83,6 +85,8 @@ export const manageReservationRoutes: FastifyPluginAsync = async (fastify) => {
           data: {
             reservation: serializeManagedReservation(reservation),
             deposit,
+            // Only a deposit can lose a fee, so only it pays for the history read.
+            partyCame: depositRecord !== null && (await partyCame(reservation)),
             venueCancellation,
             timeUpgrade,
             timeUpgradeEligibility,
@@ -97,7 +101,6 @@ export const manageReservationRoutes: FastifyPluginAsync = async (fastify) => {
                   name: venue.name,
                   slug: venue.slug,
                   ianaTimezone: venue.ianaTimezone,
-                  phone: venue.settings?.phone,
                   modificationCutoffHours: venue.settings?.guestModificationCutoffHours ?? null,
                   maxPartySizeChange: venue.settings?.guestMaxPartySizeChange ?? null,
                   ...nightOfVenueFields(venue.settings),

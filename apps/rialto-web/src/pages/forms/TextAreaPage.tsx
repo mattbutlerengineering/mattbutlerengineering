@@ -69,6 +69,8 @@ function TextAreaPlayground() {
 
 export function TextAreaPage() {
   const [notes, setNotes] = useState("");
+  const [driverFeedback, setDriverFeedback] = useState("");
+  const [engineerNotes, setEngineerNotes] = useState("");
 
   return (
     <ComponentPageLayout
@@ -145,14 +147,25 @@ export function TextAreaPage() {
               autoResize
               maxLength={500}
               countGraphemes
+              value={driverFeedback}
+              onChange={(e) => setDriverFeedback(e.target.value)}
             />
             <TextArea
               label="Engineer Notes"
               placeholder="Technical observations and data anomalies..."
               rows={3}
+              value={engineerNotes}
+              onChange={(e) => setEngineerNotes(e.target.value)}
             />
             <Stack direction="row" gap="sm" align="center" justify="end" wrap>
-              <Button variant="ghost" size="sm">
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => {
+                  setDriverFeedback("");
+                  setEngineerNotes("");
+                }}
+              >
                 Discard
               </Button>
               <Button variant="primary" size="sm">

@@ -12,6 +12,7 @@ import {
   useToast,
 } from "@mattbutlerengineering/rialto";
 import {
+  takesDepositsIn,
   MAX_DEPOSIT_AMOUNT_CENTS,
   type DepositType,
   type UpdateVenueRequest,
@@ -171,6 +172,15 @@ export function DepositPolicyCard({ onDirtyChange }: DepositPolicyCardProps = {}
   const savingRef = useRef(false);
 
   if (!selectedVenueId) return null;
+  if (!takesDepositsIn(currencyCode)) {
+    return (
+      <Card title={t("availability.depositPolicy.title")} data-testid="deposit-policy-card">
+        <Text color="secondary">
+          {t("availability.depositPolicy.currencyUnsupported", { currency: currencyCode })}
+        </Text>
+      </Card>
+    );
+  }
 
   const presets = buildPresets(currencyCode);
   const amountCents = parseDepositAmount(draft.amountText, currencyCode);

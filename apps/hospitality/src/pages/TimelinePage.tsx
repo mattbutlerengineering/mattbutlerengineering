@@ -13,6 +13,7 @@ import {
   Card,
   Drawer,
   EmptyState,
+  Heading,
   IconButton,
   Text,
   useToast,
@@ -46,15 +47,21 @@ import { ErrorRetryBanner } from "../components/ErrorRetryBanner.js";
 import { KpiStat } from "../components/KpiStat.js";
 import { LiveStatus } from "../components/LiveStatus.js";
 import { OfflineBanner } from "../components/OfflineBanner.js";
+import { PageBody } from "../components/PageBody";
 import { PageHeader } from "../components/PageHeader";
 import { useVenue } from "../contexts/VenueContext.js";
 import { useSSEStatus } from "../hooks/useSSESync.js";
 import { useGuest } from "../hooks/useGuests.js";
 import { useGuestSignalBadges } from "../hooks/useGuestSignalBadges.js";
 import { useTimelineData } from "../hooks/useTimelineData.js";
+import { useTableCombinations } from "../hooks/useTableCombinations.js";
 import { useApproveAutopilotMove } from "../hooks/useApproveAutopilotMove.js";
 import { useTonightAutopilot } from "../hooks/useTonightAutopilot.js";
-import { useCancellationQuote } from "../hooks/useCancellationQuote.js";
+import {
+  useCancellationQuote,
+  unsentRefundQuote,
+  keptDepositQuote,
+} from "../hooks/useCancellationQuote.js";
 import { SETTLE_AFTER_RESTORE, UNLESS_COVERED, useFocusAfter } from "../hooks/useFocusAfter.js";
 import { useIsHost } from "../hooks/useIsManager.js";
 import { useNow } from "../hooks/useNow.js";
@@ -209,6 +216,7 @@ function LiveTimelinePage() {
     updateTableStatus,
   } = useTimelineData({ venueId: selectedVenueId ?? undefined, date: selectedDate });
   const { data: availabilityConfig } = useAvailabilityConfig({ venueId: selectedVenueId ?? null });
+  const { data: combinations } = useTableCombinations({ venueId: selectedVenueId });
 
   // Derived from the id so the panel is never stale after a refetch.
   const selectedReservation = useMemo(
@@ -277,21 +285,36 @@ function LiveTimelinePage() {
     isLoading: depositLoading,
     error: depositError,
   } = useDepositByReservation(selectedReservation?.id);
+  const alreadyRefundedCents = heldDeposit?.postCaptureRefundCents ?? 0;
   const heldDepositCents =
-    heldDeposit && (heldDeposit.status === "held" || heldDeposit.status === "applied")
+    heldDeposit &&
+    (heldDeposit.status === "held" || heldDeposit.status === "applied") &&
+    alreadyRefundedCents < heldDeposit.amountCents
       ? heldDeposit.amountCents
       : null;
-  const { quote: policyQuote } = useCancellationQuote({
+  const {
+    quote: policyQuote,
+    isLoading: policyLoading,
+    isUnknown: policyUnknown,
+  } = useCancellationQuote({
     slug: selectedVenue?.slug,
     reservationTime: selectedReservation ? new Date(selectedReservation.startTime) : undefined,
     partySize: selectedReservation?.partySize,
     currency: selectedVenue?.currencyCode?.toLowerCase(),
     guestEmail: selectedReservation?.guestEmail,
     depositAmountCents: heldDepositCents ?? undefined,
+    alreadyRefundedCents,
   });
   // The refund is of the deposit this booking holds: no deposit, no money wording (#15003).
-  const cancellationQuote =
-    isEventTable || depositLoading || heldDepositCents === null ? null : policyQuote;
+  const hasFee = !isEventTable && !depositLoading && heldDepositCents !== null;
+  // A late fee already decided is sent whatever the policy says, so it replaces the policy quote.
+  const retriedQuote = isEventTable
+    ? null
+    : unsentRefundQuote(heldDeposit, selectedVenue?.currencyCode?.toLowerCase());
+  const keptQuote = isEventTable
+    ? null
+    : keptDepositQuote(heldDeposit, selectedVenue?.currencyCode?.toLowerCase());
+  const cancellationQuote = retriedQuote ?? keptQuote ?? (hasFee ? policyQuote : null);
   const eventDepositLabel =
     isEventTable && heldDepositCents !== null ? fmt.formatMoney(heldDepositCents) : null;
 
@@ -480,10 +503,12 @@ function LiveTimelinePage() {
   // return a `warning` when something non-fatal needs staff attention (e.g. the deposit was still
   // pending, or was written off as uncollectable — #5719 M2). Rejects on failure; MarkNoShowDialog
   // owns showing it.
-  const handleMarkNoShow = async () => {
+  const handleMarkNoShow = async (despiteSeating: boolean) => {
     if (!selectedReservation) return;
     const { id } = selectedReservation;
-    const { warning } = await sendFromDialog(selectedReservation, () => markNoShow(id));
+    const { warning } = await sendFromDialog(selectedReservation, () =>
+      markNoShow(id, despiteSeating)
+    );
     const sentence = noShowSentence(selectedReservation, t);
     announce(warning ? t("timeline.announce.withWarning", { sentence, warning }) : sentence);
     closeAfterOutcome(setShowNoShowDialog, selectedReservation.id);
@@ -536,7 +561,9 @@ function LiveTimelinePage() {
     const created = await createWalkIn(data);
     setSelectedIdState(created.id);
     closeWalkInDialog();
-    announce(walkInSentence(created, tableName(created.tableId) ?? created.table?.name, t));
+    const join = combinations?.find(({ id }) => id === data.combinationId);
+    const seatedAt = join?.name ?? tableName(created.tableId) ?? created.table?.name;
+    announce(walkInSentence(created, seatedAt, t));
     // A walk-in is dated today: on another day neither its block nor its surface ever renders.
     // Selecting it closes any open surface — and a phone/tablet surface is a Drawer, whose own
     // close schedules its own restore frame to whatever opened it, racing this one (#11038, same
@@ -710,17 +737,20 @@ function LiveTimelinePage() {
     );
   }
 
+  const totals = [
+    [t("timeline.page.kpiReservations"), kpi(stats.total)],
+    [t("timeline.page.kpiCovers"), kpi(stats.totalCovers)],
+    [t("timeline.status.confirmed"), kpi(stats.confirmed)],
+    [t("timeline.status.pending"), kpi(stats.pending)],
+  ] as const;
+
   return (
     <div className={styles.root}>
-      {/* Header */}
-      <div className={styles.header}>
-        <div className={styles.headerTop}>
-          <PageHeader
-            title={t("timeline.page.title")}
-            description={t("timeline.page.description")}
-          />
-        </div>
+      <PageHeader title={t("timeline.page.title")} description={t("timeline.page.description")} />
 
+      <LiveStatus status={status} />
+
+      <PageBody layout="fill">
         {/* Date navigation */}
         <div className={styles.dateNav} data-testid="date-navigation">
           <div className={styles.dateNavLeft}>
@@ -787,93 +817,107 @@ function LiveTimelinePage() {
                 {isConnected ? t("timeline.page.live") : t("timeline.page.offline")}
               </Text>
             </div>
-            <KpiStat label={t("timeline.page.kpiReservations")} value={kpi(stats.total)} />
-            <KpiStat label={t("timeline.page.kpiCovers")} value={kpi(stats.totalCovers)} />
-            <KpiStat label={t("timeline.status.confirmed")} value={kpi(stats.confirmed)} />
-            <KpiStat label={t("timeline.status.pending")} value={kpi(stats.pending)} />
+            {viewport === "phone" ? (
+              <>
+                <div aria-hidden={statsReady ? undefined : true}>
+                  <Text variant="caption" color="secondary">
+                    {totals.map(([label, value]) => `${label} ${value ?? "—"}`).join(" · ")}
+                  </Text>
+                </div>
+                {!statsReady && (
+                  <Text variant="caption" className={styles.srOnly}>
+                    {totals.map(([label]) => t("kpi.unavailable", { label })).join(" · ")}
+                  </Text>
+                )}
+              </>
+            ) : (
+              totals.map(([label, value]) => <KpiStat key={label} label={label} value={value} />)
+            )}
           </div>
         </div>
-      </div>
 
-      <LiveStatus status={status} />
+        {(isFromCache || !isConnected) && <OfflineBanner lastSyncedAt={lastSyncedAt} />}
 
-      {(isFromCache || !isConnected) && <OfflineBanner lastSyncedAt={lastSyncedAt} />}
-
-      {/* Main content */}
-      <div className={styles.content} data-testid="primary-content">
-        {/* Timeline */}
-        <div className={styles.timelineArea}>
-          {showLoadBanner && loadFailure && (
-            <ErrorRetryBanner
-              title={t("timeline.page.loadBanner")}
-              error={loadFailure.detail}
-              details={loadFailure.raw}
-              onRetry={handleRetry}
+        {/* Main content */}
+        <div className={styles.content} data-testid="primary-content">
+          {/* Timeline */}
+          <div className={styles.timelineArea}>
+            {showLoadBanner && loadFailure && (
+              <ErrorRetryBanner
+                title={t("timeline.page.loadBanner")}
+                error={loadFailure.detail}
+                details={loadFailure.raw}
+                onRetry={handleRetry}
+              />
+            )}
+            {tableStatusFailure && (
+              <ErrorRetryBanner
+                title={t("timeline.page.tableStatusBanner")}
+                error={tableStatusFailure.error.detail}
+                details={tableStatusFailure.error.raw}
+                onRetry={() =>
+                  void handleTableStatusChange(tableStatusFailure.tableId, tableStatusFailure.next)
+                }
+              />
+            )}
+            {approveFailure && (
+              <ErrorRetryBanner title={approveFailure.title} error={approveFailure.detail} />
+            )}
+            <AutopilotPanel
+              moves={autopilot.moves}
+              approvingMoveId={approvingMoveId}
+              onApproveMove={handleApproveAutopilotMove}
+              onDismissMove={handleDismissAutopilotMove}
+              onDismissNight={handleDismissAutopilotNight}
             />
-          )}
-          {tableStatusFailure && (
-            <ErrorRetryBanner
-              title={t("timeline.page.tableStatusBanner")}
-              error={tableStatusFailure.error.detail}
-              details={tableStatusFailure.error.raw}
-              onRetry={() =>
-                void handleTableStatusChange(tableStatusFailure.tableId, tableStatusFailure.next)
-              }
-            />
-          )}
-          {approveFailure && (
-            <ErrorRetryBanner title={approveFailure.title} error={approveFailure.detail} />
-          )}
-          <AutopilotPanel
-            moves={autopilot.moves}
-            approvingMoveId={approvingMoveId}
-            onApproveMove={handleApproveAutopilotMove}
-            onDismissMove={handleDismissAutopilotMove}
-            onDismissNight={handleDismissAutopilotNight}
-          />
-          <TimelineClosureNotice venueId={selectedVenueId ?? null} date={selectedDate} />
-          <TimeUpgradeStatusBar
-            venueId={selectedVenueId ?? null}
-            date={selectedDate}
-            tables={tables}
-            reservations={reservations}
-            onSelectReservation={(reservationId) => {
-              const target = reservations.find((r) => r.id === reservationId);
-              if (target) selectReservation(target);
-            }}
-          />
-          {selectedVenue?.settings?.goldenHourExperiences?.length ? (
-            <GoldenHour
-              key={selectedVenue.id}
-              venue={selectedVenue}
+            <TimelineClosureNotice venueId={selectedVenueId ?? null} date={selectedDate} />
+            <TimeUpgradeStatusBar
+              venueId={selectedVenueId ?? null}
               date={selectedDate}
-              renderGrid={renderGridArea}
+              tables={tables}
+              reservations={reservations}
+              onSelectReservation={(reservationId) => {
+                const target = reservations.find((r) => r.id === reservationId);
+                if (target) selectReservation(target);
+              }}
             />
-          ) : (
-            renderGridArea()
+            {selectedVenue?.settings?.goldenHourExperiences?.length ? (
+              <GoldenHour
+                key={selectedVenue.id}
+                venue={selectedVenue}
+                date={selectedDate}
+                renderGrid={renderGridArea}
+              />
+            ) : (
+              renderGridArea()
+            )}
+          </div>
+
+          {/* Desktop (≥ 1025 px): the detail sidebar */}
+          {surfaceViewport === "desktop" && selectedReservation && (
+            <Card
+              className={styles.sidebar}
+              variant="elevated"
+              data-testid={DETAILS_SIDEBAR_TEST_ID}
+            >
+              <div className={styles.sidebarHeader}>
+                <Heading level={2} size={6}>
+                  {t("timeline.page.detailsTitle")}
+                </Heading>
+                <IconButton
+                  icon={<CloseIcon />}
+                  aria-label={t("timeline.page.closeDetails")}
+                  variant="ghost"
+                  size="md"
+                  onClick={closeDetails}
+                  className={styles.closeButton}
+                />
+              </div>
+              {detailSurface}
+            </Card>
           )}
         </div>
-
-        {/* Desktop (≥ 1025 px): the detail sidebar */}
-        {surfaceViewport === "desktop" && selectedReservation && (
-          <Card className={styles.sidebar} variant="elevated" data-testid={DETAILS_SIDEBAR_TEST_ID}>
-            <div className={styles.sidebarHeader}>
-              <Text variant="display" as="h2" className={styles.sidebarTitle}>
-                {t("timeline.page.detailsTitle")}
-              </Text>
-              <IconButton
-                icon={<CloseIcon />}
-                aria-label={t("timeline.page.closeDetails")}
-                variant="ghost"
-                size="md"
-                onClick={closeDetails}
-                className={styles.closeButton}
-              />
-            </div>
-            {detailSurface}
-          </Card>
-        )}
-      </div>
+      </PageBody>
 
       {/* Inert with nothing selected: a Drawer on its way out holds no focus and takes no keys. */}
       <div
@@ -923,8 +967,8 @@ function LiveTimelinePage() {
           onConfirm={handleCancel}
           onClose={() => dismissConfirmDialog(setShowCancelDialog, selectedReservation)}
           quote={cancellationQuote}
-          isFeeUnknown={!heldDeposit && !!depositError}
-          isFeeLoading={depositLoading}
+          isFeeUnknown={hasFee ? policyUnknown && !policyLoading : !heldDeposit && !!depositError}
+          isFeeLoading={depositLoading || (hasFee && policyLoading)}
           isEventTable={isEventTable}
           eventDepositLabel={eventDepositLabel}
         />
@@ -950,6 +994,7 @@ function LiveTimelinePage() {
       )}
       {walkInDialogOpen && selectedVenueId && (
         <WalkInDialog
+          combinations={combinations}
           tables={tables}
           venueId={selectedVenueId}
           reservations={reservations}

@@ -148,6 +148,80 @@ export function TableChoiceStep({
         selectedTableId={selectedTable?.id ?? null}
         onChoose={busy ? () => {} : previewTable}
       />
+      {choices.length > 0 && (
+        <div
+          className={styles.list}
+          role="listbox"
+          aria-label={t("bookingWidget.tableChoice.listLabel")}
+        >
+          {choices.map((table, index) => {
+            const upgrade = hasUpgradeFee(table);
+            const minSpend = hasMinimumSpend(table);
+            return (
+              <Button
+                key={table.id}
+                ref={(el) => {
+                  if (el) itemRefsRef.current.set(index, el);
+                  else itemRefsRef.current.delete(index);
+                }}
+                role="option"
+                aria-selected={selectedTable?.id === table.id}
+                disabled={busy}
+                tabIndex={boundedActiveIndex === index ? 0 : -1}
+                className={[
+                  styles.option,
+                  selectedTable?.id === table.id ? styles.optionSelected : "",
+                ].join(" ")}
+                onFocus={() => setActiveIndex(index)}
+                onClick={() => {
+                  setActiveIndex(index);
+                  setSelectedId(table.id);
+                }}
+                onKeyDown={(event) => handleKeyDown(event, index)}
+              >
+                <Text as="span" className={styles.optionBody}>
+                  <Text as="span" className={styles.name}>
+                    {table.name}
+                  </Text>
+                  <Text as="span" className={styles.meta}>
+                    {t("bookingWidget.tableChoice.seats", { count: mostSeats(table) })}
+                    {table.features.length > 0
+                      ? ` · ${table.features
+                          .map((feature) =>
+                            t(`floorPlan.editor.feature.${feature}`, { defaultValue: feature })
+                          )
+                          .join(", ")}`
+                      : ""}
+                  </Text>
+                  {(upgrade || minSpend || anyTablePriced) && (
+                    <Text as="span" className={styles.badges}>
+                      {upgrade && (
+                        <Text as="span" className={styles.upgradeBadge}>
+                          {t("bookingWidget.tableChoice.upgradeFeeBadge", {
+                            amount: formatMoney(table.upgradeFeeCents!),
+                          })}
+                        </Text>
+                      )}
+                      {minSpend && (
+                        <Text as="span" className={styles.minSpendBadge}>
+                          {t("bookingWidget.tableChoice.minimumSpendBadge", {
+                            amount: formatMoney(table.minimumSpendCents!),
+                          })}
+                        </Text>
+                      )}
+                      {!upgrade && !minSpend && (
+                        <Text as="span" className={styles.freeBadge}>
+                          {t("bookingWidget.tableChoice.free")}
+                        </Text>
+                      )}
+                    </Text>
+                  )}
+                </Text>
+              </Button>
+            );
+          })}
+        </div>
+      )}
       {selectedTable && (
         <div
           role="region"
@@ -201,78 +275,6 @@ export function TableChoiceStep({
           >
             {t("bookingWidget.tableChoice.confirmTable")}
           </Button>
-        </div>
-      )}
-      {choices.length > 0 && (
-        <div
-          className={styles.list}
-          role="listbox"
-          aria-label={t("bookingWidget.tableChoice.listLabel")}
-        >
-          {choices.map((table, index) => {
-            const upgrade = hasUpgradeFee(table);
-            const minSpend = hasMinimumSpend(table);
-            return (
-              <Button
-                key={table.id}
-                ref={(el) => {
-                  if (el) itemRefsRef.current.set(index, el);
-                  else itemRefsRef.current.delete(index);
-                }}
-                role="option"
-                aria-selected={selectedTable?.id === table.id}
-                disabled={busy}
-                tabIndex={boundedActiveIndex === index ? 0 : -1}
-                className={[
-                  styles.option,
-                  selectedTable?.id === table.id ? styles.optionSelected : "",
-                ].join(" ")}
-                onFocus={() => setActiveIndex(index)}
-                onClick={() => {
-                  setActiveIndex(index);
-                  setSelectedId(table.id);
-                }}
-                onKeyDown={(event) => handleKeyDown(event, index)}
-              >
-                <Text as="span" className={styles.name}>
-                  {table.name}
-                </Text>
-                <Text as="span" className={styles.meta}>
-                  {t("bookingWidget.tableChoice.seats", { count: mostSeats(table) })}
-                  {table.features.length > 0
-                    ? ` · ${table.features
-                        .map((feature) =>
-                          t(`floorPlan.editor.feature.${feature}`, { defaultValue: feature })
-                        )
-                        .join(", ")}`
-                    : ""}
-                </Text>
-                {(upgrade || minSpend || anyTablePriced) && (
-                  <Text as="span" className={styles.badges}>
-                    {upgrade && (
-                      <Text as="span" className={styles.upgradeBadge}>
-                        {t("bookingWidget.tableChoice.upgradeFeeBadge", {
-                          amount: formatMoney(table.upgradeFeeCents!),
-                        })}
-                      </Text>
-                    )}
-                    {minSpend && (
-                      <Text as="span" className={styles.minSpendBadge}>
-                        {t("bookingWidget.tableChoice.minimumSpendBadge", {
-                          amount: formatMoney(table.minimumSpendCents!),
-                        })}
-                      </Text>
-                    )}
-                    {!upgrade && !minSpend && (
-                      <Text as="span" className={styles.freeBadge}>
-                        {t("bookingWidget.tableChoice.free")}
-                      </Text>
-                    )}
-                  </Text>
-                )}
-              </Button>
-            );
-          })}
         </div>
       )}
       {onBack && (

@@ -6,7 +6,7 @@ Architectural constraints for AI agents writing code in this app. Each pattern i
 
 ## 1. Page Structure Pattern
 
-**When:** Creating a new page component.
+**When:** Creating a new page component. Follow the [page standard](../../../docs/design/hospitality-page-standard.md) for layout, width, headings and names.
 
 Every page follows this file layout:
 

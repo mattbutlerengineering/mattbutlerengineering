@@ -35,7 +35,7 @@ export function TableSuggestionList({
   onSelect,
   disabled = false,
 }: TableSuggestionListProps) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
 
   if (suggestions.length === 0) return null;
 
@@ -50,7 +50,7 @@ export function TableSuggestionList({
         suggestion,
         table,
         label: formatTableLabel(table),
-        reason: formatSuggestionReason(t, suggestion),
+        reason: formatSuggestionReason(t, suggestion, i18n.language),
         rankLabel:
           suggestion.rank === 1 ? t("suggestedTable.topPick") : t("suggestedTable.runnerUp"),
       };

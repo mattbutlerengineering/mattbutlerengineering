@@ -86,6 +86,7 @@ export const esMX: RialtoMessages = {
   tagDuplicate: (label) => `${label} ya está agregado`,
   tagLimitReached: (max) => `Se alcanzó el límite de ${max} etiquetas`,
   moreCount: (count) => `${count} más`,
+  avatarGroup: "Grupo de avatares",
   digitOf: (index, length) => `Dígito ${index} de ${length}`,
   soldOut: "agotado",
   selectAllRows: "Seleccionar todas las filas",
