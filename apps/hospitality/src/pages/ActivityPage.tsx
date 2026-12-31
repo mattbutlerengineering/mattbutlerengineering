@@ -506,7 +506,7 @@ export function ActivityPage() {
           >
             <Heading
               level={2}
-              size={4}
+              size={5}
               id={`activity-day-${group.dayKey}`}
               className={styles.dayHeading}
             >

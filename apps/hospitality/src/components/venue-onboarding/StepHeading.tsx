@@ -14,7 +14,7 @@ export function StepHeading({ title, intro, note }: StepHeadingProps) {
     // Focusable so the chat's Review can bring the owner to the form (see OnboardingChat).
     <div data-step-heading tabIndex={-1}>
       <Stack gap="xs">
-        <Heading level={2} size={4}>
+        <Heading level={2} size={5}>
           {title}
         </Heading>
         <Text variant="body" color="secondary">

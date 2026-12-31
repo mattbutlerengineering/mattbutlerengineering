@@ -179,7 +179,7 @@ export function ProposalBuilder({
   return (
     <Card>
       <section className={styles.builder} aria-labelledby="proposal-builder-heading">
-        <Heading level={2} size={4} id="proposal-builder-heading">
+        <Heading level={2} size={5} id="proposal-builder-heading">
           {t("events.proposal.title")}
         </Heading>
 

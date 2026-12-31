@@ -122,12 +122,6 @@
   margin-block-end: 0;
 }
 
-.sidebarTitle {
-  font-size: var(--rialto-text-base);
-  font-weight: var(--rialto-weight-medium);
-  color: var(--rialto-text-primary);
-}
-
 .detailsStack {
   display: flex;
   flex-direction: column;

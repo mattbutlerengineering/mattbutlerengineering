@@ -95,7 +95,7 @@ export function TimeUpgradePilotReport({ venueId, date, locale }: TimeUpgradePil
       <Card>
         <Stack gap="md">
           <Stack direction="row" justify="between" align="center">
-            <Heading level={2} size={4} id="time-upgrade-report-heading">
+            <Heading level={2} size={5} id="time-upgrade-report-heading">
               {t("timeUpgrades.report.title")}
             </Heading>
             <Badge

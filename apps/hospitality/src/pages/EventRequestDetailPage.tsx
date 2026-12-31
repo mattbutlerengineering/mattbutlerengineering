@@ -158,7 +158,7 @@ function ProposalsSection({
 
   return (
     <section className={styles.proposals} aria-labelledby="existing-proposals-heading">
-      <Heading level={2} size={4} id="existing-proposals-heading">
+      <Heading level={2} size={5} id="existing-proposals-heading">
         {t("events.detail.proposalsHeading")}
       </Heading>
       {copyError ? (

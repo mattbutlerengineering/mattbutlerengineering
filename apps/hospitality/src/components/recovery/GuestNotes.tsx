@@ -61,7 +61,7 @@ export function GuestNotes({ venueId }: { readonly venueId: string }) {
 
   return (
     <section aria-labelledby={headingId} className={styles.section}>
-      <Heading level={2} size={4} id={headingId}>
+      <Heading level={2} size={5} id={headingId}>
         {t("recovery.notes.title")}
       </Heading>
       {failure && (

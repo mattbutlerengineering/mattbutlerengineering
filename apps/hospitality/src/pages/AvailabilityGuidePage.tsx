@@ -97,7 +97,7 @@ AvailabilityGuidePage.displayName = "AvailabilityGuidePage";
 function GuideSection({ id, title, children }: { id: string; title: string; children: ReactNode }) {
   return (
     <section aria-labelledby={id} className={styles.section}>
-      <Heading level={2} id={id}>
+      <Heading level={2} size={5} id={id}>
         {title}
       </Heading>
       {children}
@@ -108,7 +108,9 @@ function GuideSection({ id, title, children }: { id: string; title: string; chil
 function Topic({ title, children }: { title: string; children: ReactNode }) {
   return (
     <div className={styles.topic}>
-      <Heading level={3}>{title}</Heading>
+      <Heading level={3} size={6}>
+        {title}
+      </Heading>
       {children}
     </div>
   );

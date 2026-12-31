@@ -2,30 +2,7 @@
   "z-index": {
     "components/crm/GuestLookup.module.css": "portaled list must clear rialto Dialog (10000), which has no token"
   },
-  "oversized-subheading": {
-    "components/availability/AvailabilityDayDrawer.tsx": "predates ADR-087",
-    "components/availability/CloseStepTwo.tsx": "predates ADR-087",
-    "components/chat/OpenHandoffsBanner.tsx": "predates ADR-087",
-    "components/dashboard/TimeUpgradePilotReport.tsx": "predates ADR-087",
-    "components/events/ProposalBuilder.tsx": "predates ADR-087",
-    "components/floor-plan/TableCombinationsPanel.tsx": "predates ADR-087",
-    "components/floor-plan/WallsPanel.tsx": "predates ADR-087",
-    "components/floor-plan/proposal/FloorPlanProposalPanel.tsx": "predates ADR-087",
-    "components/recovery/GuestNotes.tsx": "predates ADR-087",
-    "components/recovery/RecoveryInbox.tsx": "predates ADR-087",
-    "components/terminology/TerminologyDiagram.tsx": "predates ADR-087",
-    "components/venue-onboarding/StepHeading.tsx": "predates ADR-087",
-    "pages/ActivityPage.tsx": "predates ADR-087",
-    "pages/AvailabilityExplainPage.tsx": "predates ADR-087",
-    "pages/AvailabilityGuidePage.tsx": "predates ADR-087",
-    "pages/AvailabilityWalkPage.tsx": "predates ADR-087",
-    "pages/EventRequestDetailPage.tsx": "predates ADR-087",
-    "pages/FloorPlanEditorPage.tsx": "predates ADR-087",
-    "pages/GroupCommandCenterPage.tsx": "predates ADR-087",
-    "pages/NightSummaryPage.tsx": "predates ADR-087",
-    "pages/TerminologyPage.tsx": "predates ADR-087",
-    "pages/TimelinePage.tsx": "predates ADR-087"
-  },
+  "oversized-subheading": {},
   "missing-page-body": {
     "components/availability/AvailabilityHistoryPage.tsx": "predates ADR-086 enforcement",
     "components/availability/BookingRulesPage.tsx": "predates ADR-086 enforcement",
