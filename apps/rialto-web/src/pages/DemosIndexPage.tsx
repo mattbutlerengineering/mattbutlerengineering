@@ -15,7 +15,7 @@ export function DemosIndexPage() {
       <ul className={styles.list}>
         {DEMO_PAGES.map((page) => (
           <li key={page.id}>
-            <Link to={page.path} className={styles.card}>
+            <Link to={page.path} className={styles.card} viewTransition>
               {page.label}
             </Link>
           </li>
