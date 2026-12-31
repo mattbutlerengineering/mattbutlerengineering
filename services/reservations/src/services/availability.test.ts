@@ -1053,6 +1053,18 @@ describe("availabilityService.getDayAvailability", () => {
     });
   });
 
+  it("leaves an unusable stored phone out of the booking pause (#15407)", async () => {
+    stubOpenVenue({ settings: { phone: 5550142 } });
+    vi.mocked(prisma.availabilityBlock.findMany).mockResolvedValueOnce([
+      blockRow({ targetKind: "channel", channels: ["online"], endsOn: null }),
+    ] as never);
+
+    const day = await availabilityService.getDayAvailability(VENUE_ID, "2026-05-05", 2);
+
+    expect(day.bookingPaused).toBeDefined();
+    expect(day.bookingPaused).not.toHaveProperty("phone");
+  });
+
   it("reads the availability rows, not the legacy column, once they exist", async () => {
     // Rows say Tuesday 17:00-19:00 at 60 minutes; the legacy column says 11:00-22:00.
     stubOpenVenue();
