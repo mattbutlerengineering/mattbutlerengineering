@@ -155,19 +155,6 @@ export function ChatSticker(): ReactElement {
   );
 }
 
-/** A name badge on a clip: a head and shoulders and three lines of text. */
-export function ProfileSticker(): ReactElement {
-  return (
-    <>
-      <rect className={tone("own")} x="6" y="10" width="36" height="31" rx="4" />
-      <rect className={tone("deep")} x="19" y="4.500" width="10" height="8" rx="2.500" />
-      <circle className={tone("pale")} cx="17" cy="23" r="5" />
-      <path className={tone("pale")} d="M9 36a8 8 0 0 1 16 0z" />
-      <path className={tone("line", "thin")} d="M29 21h8M29 26h8M29 31h5" />
-    </>
-  );
-}
-
 /** A mixing desk: three faders on their slots, each knob a different colour. */
 export function SettingsSticker(): ReactElement {
   return (
@@ -181,8 +168,8 @@ export function SettingsSticker(): ReactElement {
   );
 }
 
-/** An open glossary with a bookmark ribbon and a line of text on each page. */
-export function TerminologySticker(): ReactElement {
+/** An open guide and glossary with a bookmark ribbon and a line of text on each page. */
+export function HelpSticker(): ReactElement {
   return (
     <>
       <path

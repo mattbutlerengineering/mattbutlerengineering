@@ -85,7 +85,7 @@ export function HelpPage() {
           aria-labelledby="help-availability-heading"
           className={styles.majorSection}
         >
-          <Heading level={2} size={4} id="help-availability-heading">
+          <Heading level={2} size={5} id="help-availability-heading">
             {t("availabilityHub.guide.title")}
           </Heading>
           <Text variant="body" color="secondary">
@@ -100,7 +100,7 @@ export function HelpPage() {
           aria-labelledby="help-terminology-heading"
           className={styles.majorSection}
         >
-          <Heading level={2} size={4} id="help-terminology-heading">
+          <Heading level={2} size={5} id="help-terminology-heading">
             {t("terminology.title")}
           </Heading>
           <Text variant="body" color="secondary">

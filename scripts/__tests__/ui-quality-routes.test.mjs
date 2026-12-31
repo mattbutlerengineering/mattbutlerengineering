@@ -47,9 +47,9 @@ describe("hospitality adapter", () => {
   const rows = extractApp("hospitality", io);
   const byRoute = Object.fromEntries(rows.map((r) => [r.route, r]));
 
-  it("yields 57 route templates (51 leaf paths + 3 index routes, plus 3 ADR-041 routes, slot-alerts/manage, group, activity, feedback/:token, and book/:venueSlug/checkout)", () => {
-    expect(rows).toHaveLength(57);
-    expect(new Set(rows.map((r) => r.route)).size).toBe(57);
+  it("yields 58 route templates (51 leaf paths + 3 index routes, plus 3 ADR-041 routes, slot-alerts/manage, group, activity, feedback/:token, book/:venueSlug/checkout, and unified help)", () => {
+    expect(rows).toHaveLength(58);
+    expect(new Set(rows.map((r) => r.route)).size).toBe(58);
   });
 
   it("reads the closing summary at `night` (#9483)", () => {
@@ -69,12 +69,8 @@ describe("hospitality adapter", () => {
       "apps/hospitality/src/components/availability/BookingRulesRoute.tsx",
       "apps/hospitality/src/main.tsx",
     ]);
-    // History is a page of its own (#9944 S5b), not a drawer over the hub.
-    expect(byRoute["availability/history"].kind).toBe("page");
-    expect(byRoute["availability/history"].source_files).toEqual([
-      "apps/hospitality/src/components/availability/AvailabilityHistoryRoute.tsx",
-      "apps/hospitality/src/main.tsx",
-    ]);
+    // Availability History moved into Activity (#15351); the old path redirects.
+    expect(byRoute["availability/history"].kind).toBe("redirect");
     expect(byRoute["availability/calendar"].kind).toBe("page");
     expect(byRoute["availability/calendar"].source_files).toEqual([
       "apps/hospitality/src/pages/AvailabilityPage.tsx",
@@ -117,15 +113,15 @@ describe("hospitality adapter", () => {
     expect(byRoute["reservations/manage"].auth).toBe("public");
     expect(byRoute["timeline"].auth).toBe("auth0");
     expect(byRoute["/"].auth).toBe("auth0");
-    expect(rows.filter((r) => r.auth === "auth0")).toHaveLength(47);
+    expect(rows.filter((r) => r.auth === "auth0")).toHaveLength(48);
   });
 
   it("classifies callback as a redirect and * as not-found", () => {
     expect(byRoute["callback"].kind).toBe("redirect");
     expect(byRoute["*"].kind).toBe("not-found");
     expect(byRoute["timeline"].kind).toBe("page");
-    // 44 after adding group command center (#13700), public feedback/:token (#13684), book/:venueSlug/checkout (#13694), and activity (#13898).
-    expect(rows.filter((r) => r.kind === "page")).toHaveLength(43);
+    // 39 after #15535 removed /admin and #15351 merged 5 duplicate pages into redirects + unified /help.
+    expect(rows.filter((r) => r.kind === "page")).toHaveLength(39);
     // /setup/hours moved to the Availability page (#7513); the old path stays as a <Navigate>.
     expect(byRoute["setup/hours"].kind).toBe("redirect");
     // /setup moved to the Availability map (#8864), then the hub (#10032); it stays a redirect.
@@ -300,7 +296,7 @@ describe("routes.mjs all", () => {
       .trimEnd()
       .split("\n")
       .map((l) => JSON.parse(l));
-    expect(rows).toHaveLength(57 + 16 + 162);
+    expect(rows).toHaveLength(58 + 16 + 162);
     const keys = rows.map((r) => `${r.app}\u0000${r.route}`);
     expect(keys).toEqual([...keys].sort());
     expect([...new Set(rows.map((r) => r.app))]).toEqual([

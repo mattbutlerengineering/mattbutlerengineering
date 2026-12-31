@@ -146,7 +146,7 @@ const BriefingPage = lazyPage(() => import("./pages/BriefingPage.js"), "Briefing
 const NightSummaryPage = lazyPage(() => import("./pages/NightSummaryPage.js"), "NightSummaryPage");
 const NotFoundPage = lazyPage(() => import("./pages/NotFoundPage.js"), "NotFoundPage");
 
-/** Redirects legacy `/availability/explain/walk` links into Explain this day with the walk open (#15351). */
+/** Redirects legacy availability/explain/walk links into Explain this day with the walk open (#15351). */
 function ExplainWalkRedirect() {
   const addr = readWalkAddress(useLocation());
   return (

@@ -246,7 +246,8 @@ describe("AvailabilityLayout", () => {
       access.isManager = false;
       renderLayout();
       expect(within(rail()).queryByRole("link", { name: "Regular hours" })).not.toBeInTheDocument();
-      expect(within(rail()).getByRole("link", { name: "History" })).toBeInTheDocument();
+      expect(within(rail()).queryByRole("link", { name: "History" })).not.toBeInTheDocument();
+      expect(within(rail()).getByRole("link", { name: "Explain this day" })).toBeInTheDocument();
     });
   });
 });

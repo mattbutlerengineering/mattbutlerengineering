@@ -13,15 +13,30 @@ describe("the Explain this day address", () => {
     expect(availabilityPath({ view: "explain", date: "2026-02-31" })).toBe("/availability/explain");
   });
 
-  it("reads the date and party size back, with 2 for a party that is missing or out of range", () => {
+  it("reads the date, party size, and optional inline walk params back", () => {
     expect(readExplainAddress({ search: "?date=2026-12-04&partySize=6" })).toEqual({
       date: "2026-12-04",
       partySize: 6,
+      time: null,
+      channel: "online",
     });
-    expect(readExplainAddress({ search: "" })).toEqual({ date: null, partySize: 2 });
+    expect(readExplainAddress({ search: "?date=2026-12-04&time=19:00&channel=phone" })).toEqual({
+      date: "2026-12-04",
+      partySize: 2,
+      time: "19:00",
+      channel: "phone",
+    });
+    expect(readExplainAddress({ search: "" })).toEqual({
+      date: null,
+      partySize: 2,
+      time: null,
+      channel: "online",
+    });
     expect(readExplainAddress({ search: "?date=nope&partySize=0" })).toEqual({
       date: null,
       partySize: 2,
+      time: null,
+      channel: "online",
     });
     expect(readExplainAddress({ search: "?partySize=21" }).partySize).toBe(2);
     expect(readExplainAddress({ search: "?partySize=2.5" }).partySize).toBe(2);

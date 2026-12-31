@@ -90,6 +90,7 @@ function renderAt(url: string) {
   const router = createMemoryRouter(
     [
       { path: "setup", element: <div>Setup Hub</div> },
+      { path: "activity", element: <div data-testid="activity-page">Activity page</div> },
       {
         path: "availability",
         element: <Outlet context={scope()} />,
@@ -143,8 +144,8 @@ describe("History at /availability/history", () => {
   it("opened from the hub's History link, Back returns to the hub", async () => {
     const router = renderAt("/availability");
     await userEvent.setup().click(historyLink());
-    await waitFor(() => expect(address(router)).toBe("/availability/history"));
-    expect(page()).toBeInTheDocument();
+    await waitFor(() => expect(address(router)).toBe("/activity?category=availability&preset=all"));
+    expect(screen.getByTestId("activity-page")).toBeInTheDocument();
     await back(router);
     expect(address(router)).toBe("/availability");
   });
@@ -152,7 +153,7 @@ describe("History at /availability/history", () => {
   it("Back from History puts focus on the hub's heading, as from every other hub page", async () => {
     const router = renderAt("/availability");
     await userEvent.setup().click(historyLink());
-    await waitFor(() => expect(page()).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByTestId("activity-page")).toBeInTheDocument());
     await back(router);
     // The hub mounts afresh, so it takes focus as on any arrival (#10292).
     const heading = screen.getByRole("heading", { level: 1, name: "Availability" });

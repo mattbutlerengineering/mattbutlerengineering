@@ -129,7 +129,7 @@
     {
       "name": "Explain this day page (lazy chunk: the controls, the per-service time list, reason copy and inline gate walkthrough, #10047, #15351; 5.62 kB brotlied measured; the three.js scene is a separate chunk with its own budget)",
       "path": "dist/assets/AvailabilityExplainPage-*.js",
-      "limit": "7 kB"
+      "limit": "6.5 kB"
     },
     {
       "name": "Passage scene (lazy chunk: the three.js scene's own code, loaded by dynamic import, #10475; 1.85 kB (1,850 B) brotlied measured)",
@@ -147,9 +147,9 @@
       "limit": "21 kB"
     },
     {
-      "name": "Help page (lazy chunk: combines How availability works guide and Terminology glossary + diagram with contents list, #15351; 7.44 kB brotlied measured)",
+      "name": "Help page (lazy chunk: combines How availability works guide and Terminology glossary + diagram with contents list, #15351; 7.47 kB brotlied measured)",
       "path": "dist/assets/HelpPage-*.js",
-      "limit": "9 kB"
+      "limit": "8.5 kB"
     },
     {
       "name": "Closure band + weekday summary + schedule changes (hoisted at availability-hub H1.6, when the hub's wording began sharing minute and weekday text with today's page; 3.01 kB measured; at availability-hub C2.4 the Close dialog left the chunks it shared, and rollup names this one for weekday-summary, 3.06 kB (3,058 B) measured, limit unchanged; at availability-hub C2.6 History left today's page for its own route and the closure band went to a chunk of its own below the coverage floor, 2.55 kB (2,547 B) measured, limit unchanged)",

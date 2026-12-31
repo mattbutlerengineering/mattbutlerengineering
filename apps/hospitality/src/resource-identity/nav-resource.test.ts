@@ -36,7 +36,7 @@ describe("nav items carry the resource their route names", () => {
   ] as const;
   it.each(cases)("%s sections", (_name, readiness) => {
     const items = buildNavSections(readiness).flatMap((s) => s.items);
-    expect(items.length).toBeGreaterThan(4);
+    expect(items.length).toBeGreaterThanOrEqual(4);
     for (const item of items) {
       expect(item.action.type).toBe("route");
       if (item.action.type !== "route") continue;
@@ -55,7 +55,7 @@ describe("nav items carry the resource their route names", () => {
     expect(byId.get("guests")).toBe("guest");
     expect(byId.get("availability")).toBe("availability");
     expect(byId.get("booking-widget")).toBe("bookingWidget");
-    for (const id of ["profile", "settings", "terminology", "home", "menus"]) {
+    for (const id of ["settings", "help", "home", "menus"]) {
       expect(byId.get(id), id).toBeUndefined();
     }
   });
@@ -70,8 +70,8 @@ describe("rail nodes carry the resource their address names", () => {
       isManager: true,
     });
     const nodes = groups.flatMap((g) => flatten(g.nodes));
-    // ADR-041 folded legacy availability nav entries down to 10 nodes.
-    expect(nodes.length).toBeGreaterThanOrEqual(10);
+    // ADR-041 folded legacy availability nav entries to 10 nodes; #15351 moved History to Activity.
+    expect(nodes.length).toBeGreaterThanOrEqual(9);
     for (const node of nodes) {
       expect(node.resource ?? null, node.id).toBe(resourceOfAddress(node.to));
     }

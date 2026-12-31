@@ -41,7 +41,7 @@ const sidebarItems = (): readonly NavItem[] => [
 ];
 
 describe("every sidebar item wears a sticker (concept) or a line glyph (control)", () => {
-  it("covers the 11 concepts that had no sticker", () => {
+  it("covers the 10 concepts that had no sticker", () => {
     const ids = new Set(sidebarItems().map((item) => item.id));
     for (const id of [
       "home",
@@ -52,9 +52,8 @@ describe("every sidebar item wears a sticker (concept) or a line glyph (control)
       "menus",
       "events",
       "chat",
-      "profile",
       "settings",
-      "terminology",
+      "help",
     ]) {
       expect(ids.has(id), id).toBe(true);
     }

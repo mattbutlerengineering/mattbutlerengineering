@@ -85,7 +85,10 @@ function renderPage(entry = ENTRY, scope = scopeOf()) {
             <Where />
           </>
         ),
-        children: [{ path: "explain/walk", element: <AvailabilityWalkPage /> }],
+        children: [
+          { path: "explain", element: <AvailabilityWalkPage /> },
+          { path: "explain/walk", element: <AvailabilityWalkPage /> },
+        ],
       },
     ],
     { initialEntries: [entry] }
@@ -137,7 +140,7 @@ describe("AvailabilityWalkPage", () => {
     renderPage();
     fireEvent.click(screen.getByRole("radio", { name: "Phone" }));
     expect(screen.getByTestId("where")).toHaveTextContent(
-      "/availability/explain/walk?date=2026-12-04&partySize=2&time=19:00&channel=phone"
+      "/availability/explain?date=2026-12-04&partySize=2&time=19:00&channel=phone"
     );
   });
 
@@ -159,7 +162,7 @@ describe("AvailabilityWalkPage", () => {
       await user.click(screen.getByRole("combobox", { name: "Time" }));
       await user.click(screen.getByRole("option", { name: label }));
       expect(screen.getByTestId("where")).toHaveTextContent(
-        `/availability/explain/walk?date=2026-12-04&partySize=2&time=${time}`
+        `/availability/explain?date=2026-12-04&partySize=2&time=${time}`
       );
     });
   });
