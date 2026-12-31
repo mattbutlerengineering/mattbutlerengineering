@@ -10,6 +10,7 @@ const FORM: BookingRulesForm = {
   daysAhead: "30",
   noticeHours: "",
   largestParty: "",
+  bookingLength: "",
   pacingCovers: "",
   pacingMinutes: "",
 };

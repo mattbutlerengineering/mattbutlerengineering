@@ -19,11 +19,12 @@ interface RejectedFixture {
  * their year: the live prompt holds the real date, so a bare "June 1" would drift.
  */
 
-/** Booking rules: 60 days ahead, 2 hours notice, parties up to 8, no pacing. */
+/** Booking rules: 60 days ahead, 2 hours notice, parties up to 8 for 90 minutes, no pacing. */
 export const BOOKING_RULES_DRAFT: Readonly<Record<string, string>> = {
   daysAhead: "60",
   noticeHours: "2",
   largestParty: "8",
+  bookingLength: "90",
   pacingCovers: "",
   pacingMinutes: "",
 };
@@ -40,7 +41,7 @@ export const BOOKING_RULES_FIXTURES: readonly ChatFixture[] = [
     phrasing: "Book 90 days ahead with 24 hours of notice",
     expected: { daysAhead: "90", noticeHours: "24" },
   },
-  { phrasing: "Online bookings up to parties of 10", expected: { largestParty: "10" } },
+  { phrasing: "Bookings last an hour", expected: { bookingLength: "60" } },
   { phrasing: "Remove the notice requirement", expected: { noticeHours: "" } },
   { phrasing: "Clear the online party size limit", expected: { largestParty: "" } },
   {

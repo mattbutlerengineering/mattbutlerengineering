@@ -92,12 +92,12 @@ describe("estimateDuration", () => {
     expect(estimateDuration(6, settings)).toBe(90);
   });
 
-  it("falls back to defaultReservationDuration when no rule matches", () => {
+  it("uses the venue's own length for a party larger than its rules (#15398)", () => {
     const settings = {
       durationRules: [{ minPartySize: 1, maxPartySize: 2, durationMinutes: 60 }],
       defaultReservationDuration: 120,
     };
-    expect(estimateDuration(8, settings)).toBe(120);
+    expect(estimateDuration(8, settings)).toBe(150);
   });
 
   it("extrapolates from venue rules when no default and no match", () => {
@@ -106,6 +106,38 @@ describe("estimateDuration", () => {
     };
     // party 6, max = 4, extra = 2, ceil(2/2)*15 = 15
     expect(estimateDuration(6, settings)).toBe(60 + 15);
+  });
+});
+
+describe("the venue's own booking length (#15398)", () => {
+  // [party, venue on 60, venue on the suggested 90, venue on 120]
+  it.each([
+    [1, 45, 75, 105],
+    [2, 45, 75, 105],
+    [3, 60, 90, 120],
+    [4, 60, 90, 120],
+    [6, 75, 105, 135],
+    [7, 90, 120, 150],
+    [10, 90, 120, 150],
+    [12, 105, 135, 165],
+  ])("a party of %i gets %i, %i or %i minutes", (partySize, on60, on90, on120) => {
+    const minutes = [60, 90, 120].map((defaultReservationDuration) =>
+      estimateDuration(partySize, { defaultReservationDuration })
+    );
+    expect(minutes).toEqual([on60, on90, on120]);
+  });
+
+  it("never gives a party less than 15 minutes", () => {
+    expect(estimateDuration(2, { defaultReservationDuration: 15 })).toBe(15);
+  });
+
+  it("a service's own lengths still win, and extend to a party larger than all of them", () => {
+    const settings = { defaultReservationDuration: 60 };
+    const service = {
+      durationRules: [{ minPartySize: 1, maxPartySize: 4, durationMinutes: 150 }],
+    };
+    expect(estimateDurationForService(2, settings, service)).toBe(150);
+    expect(estimateDurationForService(6, settings, service)).toBe(165);
   });
 });
 
@@ -122,9 +154,9 @@ describe("party sizes no turn-time rule covers (#14743)", () => {
     expect(estimateDuration(partySize, { durationRules: [large] })).toBe(minutes);
   });
 
-  it("the venue's default length still comes first", () => {
+  it("the venue's own length sets the sizes its rules leave out", () => {
     const settings = { durationRules: [large], defaultReservationDuration: 100 };
-    expect(estimateDuration(2, settings)).toBe(100);
+    expect(estimateDuration(2, settings)).toBe(85);
   });
 
   it("a service's rules leave the other sizes to the venue's rules", () => {
@@ -134,7 +166,7 @@ describe("party sizes no turn-time rule covers (#14743)", () => {
     };
     const service = { durationRules: [large] };
     expect(estimateDurationForService(2, settings, service)).toBe(60);
-    expect(estimateDurationForService(5, settings, service)).toBe(100);
+    expect(estimateDurationForService(5, settings, service)).toBe(115);
     expect(estimateDurationForService(2, null, service)).toBe(75);
     expect(estimateDurationForService(8, settings, service)).toBe(180);
   });

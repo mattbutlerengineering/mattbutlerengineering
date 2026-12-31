@@ -23,15 +23,15 @@ function venueInCache(queryClient: QueryClient, venueId: string): Venue | null {
 
 export interface BookingRulesUndoOffer {
   readonly venueId: string;
-  /** The three rules as they were before the save. */
+  /** The rules as they were before the save. */
   readonly previous: BookingRulesForm;
 }
 
 /**
  * The undo toast after a booking rules save (availability-hub architecture.md "Booking rules
- * Undo"). Venue settings have no version and no history, so Undo is a second save: the three
+ * Undo"). Venue settings have no version and no history, so Undo is a second save: the
  * previous values written onto the settings the venue has at that moment, every other key kept.
- * If someone else changed the rules meanwhile, their three values are replaced.
+ * If someone else changed the rules meanwhile, their values are replaced.
  *
  * The offer reads the venue list's cache and outlives the component that made it, which closes
  * with the save.

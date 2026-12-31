@@ -35,7 +35,7 @@ interface SettingsStepProps {
 
 /**
  * Validate settings step data. All fields are optional; only rejects invalid non-blank values.
- * Largest party and days ahead follow Availability → Booking rules, which edits them later: whole
+ * The three fields follow Availability → Booking rules, which edits them later: whole
  * numbers in the same ranges, 0 days meaning today only. Onboarding can't save what that refuses.
  */
 export function validateSettings(
@@ -44,22 +44,19 @@ export function validateSettings(
 ): Partial<Record<keyof SettingsData, string>> {
   const errors: Partial<Record<keyof SettingsData, string>> = {};
 
-  if (data.defaultReservationDuration !== "") {
-    const val = Number(data.defaultReservationDuration);
-    if (isNaN(val) || val <= 0) {
-      errors.defaultReservationDuration = t("onboarding.settings.errors.durationInvalid");
-    }
-  }
-
   const invalid = invalidBookingRules({
     daysAhead: data.advanceBookingDays,
     noticeHours: "",
     largestParty: data.maxPartySize,
+    bookingLength: data.defaultReservationDuration,
     pacingCovers: "",
     pacingMinutes: "",
   });
   if (invalid.includes("largestParty")) {
     errors.maxPartySize = t("availability.bookingRules.invalid.largestParty");
+  }
+  if (invalid.includes("bookingLength")) {
+    errors.defaultReservationDuration = t("availability.bookingRules.invalid.bookingLength");
   }
   if (invalid.includes("daysAhead")) {
     errors.advanceBookingDays = t("availability.bookingRules.invalid.daysAhead");
