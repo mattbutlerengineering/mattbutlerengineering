@@ -66,7 +66,12 @@ export interface PaymentStepProps {
   /** Reused intentType hoisted alongside existingClientSecret (`payment` vs `setup`). */
   existingIntentType?: DepositIntentType | null;
   /** Called once an intent is created for this hold so its secret and type survive unmount. */
-  onIntentCreated?: (holdId: string, clientSecret: string, intentType: DepositIntentType) => void;
+  onIntentCreated?: (
+    holdId: string,
+    clientSecret: string,
+    intentType: DepositIntentType,
+    amountCents: number
+  ) => void;
   /** Returns to guest details so the guest can review/edit details without losing the hold. */
   onBack?: () => void;
   /** Cancels checkout, releasing the hold and returning to the start of the booking flow. */
@@ -326,7 +331,7 @@ export function PaymentStep({
         if (cancelled) return;
         const intentType: DepositIntentType = res.intentType ?? "payment";
         setFetchState({ key: requestKey, intent: { clientSecret: res.clientSecret, intentType } });
-        onIntentCreatedRef.current?.(holdId, res.clientSecret, intentType);
+        onIntentCreatedRef.current?.(holdId, res.clientSecret, intentType, res.amountCents);
         if (res.holdExpiresAt) onHoldExtendedRef.current(res.holdExpiresAt);
       })
       .catch((err: unknown) => {
