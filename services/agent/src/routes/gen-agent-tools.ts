@@ -613,14 +613,17 @@ export function createAgentTools(
           };
         }
         try {
+          // A busy date runs past one page, so read them all.
+          if (!name && date) {
+            const rows = await listDayReservations(api, { venueId, date });
+            return maybeStash("lookup_reservation", { reservations: toLocal(rows) });
+          }
           const venueList = await api.reservations.list({
             venueId,
             ...dateFilter,
             ...(name ? { guestName: name } : {}),
             limit: LOOKUP_LIMIT,
           });
-          if (!name)
-            return maybeStash("lookup_reservation", { reservations: toLocal(venueList.data) });
           // The list is paginated, so a name filter over it alone misses most
           // of a busy venue: resolve the guest first, then list their bookings.
           const guests = await api.guests.search({ venueId, query: guestName! });
