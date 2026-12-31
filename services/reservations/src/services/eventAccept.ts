@@ -93,12 +93,13 @@ type SeatedTable = Parameters<typeof tableMaxCovers>[0];
 
 /**
  * Guests spread over the arrangement: each table to its usual seats in turn, then up to the most
- * it takes (#14538), never below 1. Staff may send fewer seats than the party, so the last table
- * takes everyone left (#14521).
+ * it takes (#14538). Every table starts with one guest, so a spare table adds none to the total
+ * (#15483). Staff may send fewer seats than the party, so the last table takes everyone left
+ * (#14521).
  */
 function splitParty(partySize: number, tables: readonly SeatedTable[]): number[] {
-  const sizes = tables.map(() => 0);
-  let left = partySize;
+  const sizes = tables.map(() => 1);
+  let left = Math.max(0, partySize - tables.length);
   const fillTo = (limitOf: (table: SeatedTable) => number) => {
     for (const [i, table] of tables.entries()) {
       const take = Math.min(left, Math.max(0, limitOf(table) - sizes[i]!));
@@ -108,7 +109,7 @@ function splitParty(partySize: number, tables: readonly SeatedTable[]): number[]
   };
   fillTo((table) => Math.min(table.capacity, tableMaxCovers(table)));
   fillTo(tableMaxCovers);
-  return sizes.map((size, i) => Math.max(1, i === sizes.length - 1 ? size + left : size));
+  return sizes.map((size, i) => (i === sizes.length - 1 ? size + left : size));
 }
 
 function tableIdsOf(arrangement: unknown): string[] {

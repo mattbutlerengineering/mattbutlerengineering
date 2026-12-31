@@ -299,6 +299,18 @@ describe("acceptProposal", () => {
     ]);
   });
 
+  it("adds no guest for a table the party does not need", async () => {
+    seed([proposal("p1", TOKEN_A, ["t1", "t2", "t3"])]);
+    state.requests[0]!.partySize = 12;
+    await acceptProposal(TOKEN_A, makeDeps().deps, NOW);
+
+    expect(state.reservations.map((r) => [r.tableId, r.partySize])).toEqual([
+      ["t1", 8],
+      ["t2", 3],
+      ["t3", 1],
+    ]);
+  });
+
   it("uses the room up to each table's maximum before going over one (#14538)", async () => {
     state.requests[0]!.partySize = 20;
     for (const table of state.tables) Object.assign(table, { maxCovers: 10 });
